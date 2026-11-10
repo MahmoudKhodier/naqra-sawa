@@ -232,7 +232,7 @@
         </div>
       </header>
           <div class="row-btns bp-actions">
-            <button class="btn big" data-act="read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}${last > 1 ? L(`كمّل من ص ${L.num(last)}`, `Continue from p. ${last}`, `تابِع من ص ${L.num(last)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</button>
+            <button class="btn big" data-act="read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}${pct >= 1 ? L('افتح الكتاب', 'Open the book', 'افتح الكتاب') : last > 1 ? L(`كمّل من ص ${L.num(last)}`, `Continue from p. ${last}`, `تابِع من ص ${L.num(last)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</button>
             ${b.status === 'done' && V.memoryBook ? `<button class="btn ghost" data-act="memory-book" data-b="${esc(b.id)}" aria-label="${L('ذكرى الكتاب', 'A keepsake', 'ذكرى الكتاب')}">${icon('trophy')}<span class="hide-xs">${L('ذكرى الكتاب', 'Keepsake', 'ذكرى الكتاب')}</span></button>` : ''}
             <button class="btn ghost" data-act="send-copy" data-b="${esc(b.id)}" aria-label="${L('ابعت نسخة', 'Send a copy', 'أرسل نسخة')}">${icon('share')}<span class="hide-xs">${L('ابعت نسخة', 'Send a copy', 'أرسل نسخة')}</span></button>
             <button class="btn ghost icon-only" data-act="book-menu" data-b="${esc(b.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button>
