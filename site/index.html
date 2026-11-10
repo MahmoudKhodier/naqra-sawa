@@ -310,46 +310,64 @@ textarea { resize: vertical; line-height: 1.55; }
   .screen { padding-bottom: 60px; padding-top: 24px; }
 }
 
-/* HUD: level, XP and streak always in view. On «اليوم» it is the greeting header. */
-.hud { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; display: flex; flex-direction: column; gap: 10px; padding: 10px var(--gut-r) 10px var(--gut-l); background: var(--glass); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); border-bottom: 1px solid var(--line); }
+/* HUD. On «اليوم» it is the greeting header (mark, greeting, streak / «ورقات» / level chips). Elsewhere a slim,
+   quiet bar: my mark in its level ring, the level's title, one pill with the streak and «ورقات», the bell. */
+.hud { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; display: flex; flex-direction: column; gap: 10px; padding: 8px var(--gut-r) 8px var(--gut-l); background: var(--glass); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); border-bottom: 1px solid var(--line); }
 .hud.is-home { position: static; border-bottom: 0; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; padding-top: 16px; padding-bottom: 2px; }
 .hud-row { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 1180px; margin: 0 auto; }
-.hud-me { position: relative; display: flex; align-items: center; flex: none; }
-.hud-me .av { box-shadow: none; }
-.hud-me .lvl { --sz: 24px; position: absolute; inset-inline-end: -6px; bottom: -6px; }
+/* the level ring: a thin gold arc as long as the level's progress, around the mark (nothing laid over the face) */
+.hud-me { position: relative; display: grid; place-items: center; flex: none; padding: 3px; border-radius: 50%; background: conic-gradient(var(--gold) var(--p, 0%), color-mix(in srgb, var(--gold) 20%, var(--bg2)) 0); }
+.hud-me::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
+.hud-me .av { box-shadow: 0 0 0 2px var(--bg); }
 .hud-hi { flex: 1; min-width: 0; overflow: hidden; display: flex; flex-direction: column; margin-inline-start: 2px; }
 .hud-greet { font: 700 1.2rem/1.35 var(--f-disp); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hud-hi small { font-size: .8rem; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hud-xp { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px; max-width: 420px; margin-inline-start: 6px; }
-.hud-t { grid-column: 1 / -1; font: 600 .8rem var(--f-disp); color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hud-xp small { font-size: .72rem; color: var(--ink3); white-space: nowrap; font-variant-numeric: tabular-nums; }
-@media (max-width: 520px) {
-  .hud:not(.is-home) .hud-row { gap: 8px; }
-  .hud-xp { margin-inline-start: 2px; }
-}
+.hud-xp { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; margin-inline-start: 2px; }
+.hud-t { font: 600 .88rem/1.3 var(--f-disp); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-xp small { font-size: .75rem; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .ib.round { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
 .ib.round:hover { background: var(--card2); }
 .ib.round .nv-b { position: absolute; top: -3px; inset-inline-end: -3px; border: 2px solid var(--bg); line-height: 15px; height: 20px; min-width: 20px; }
+.hud:not(.is-home) .hud-bell { width: 40px; height: 40px; }
+.hud:not(.is-home) .hud-bell::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; }
 .hud-chips { display: flex; gap: 8px; width: 100%; max-width: 1180px; margin: 0 auto; }
-.hchip { height: 36px; padding: 0 12px; border-radius: 18px; display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; font-weight: 700; background: var(--bg2); color: var(--ink3); flex: none; white-space: nowrap; }
+.hchip { position: relative; height: 36px; padding: 0 12px; border-radius: 18px; display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; font-weight: 700; background: var(--bg2); color: var(--ink2); flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hchip .ic { width: 19px; height: 19px; }
 .hchip span { font-weight: 600; }
+.hchip.flame.cold .ic { color: var(--ink3); }
 .hchip.flame.hot { background: var(--flame-s); color: var(--flame-t); }
 .hchip.flame.hot .ic { fill: var(--flame); stroke: var(--flame); animation: flicker 1.8s ease-in-out infinite; transform-origin: 50% 90%; }
 .hchip.flame.risk { background: var(--gold-s); color: var(--gold-t); }
 .hchip.flame.risk .ic { animation: wobble 1.4s ease-in-out infinite; }
-.hud:not(.is-home) .hchip.flame { margin-inline-start: auto; height: 34px; padding: 0 10px; }
-.hchip.coins-h { background: color-mix(in srgb, var(--gold) 14%, var(--bg2)); color: var(--gold-t); padding: 0 10px; gap: 4px; }
-.hud:not(.is-home) .hchip.coins-h { height: 34px; padding: 0 9px; }
-.hchip.lvl { flex: 1; min-width: 0; max-width: 380px; background: var(--gold-s); color: var(--gold-t); gap: 8px; }
+.hchip.coins-h { background: color-mix(in srgb, var(--gold) 12%, var(--card)); color: var(--gold-t); padding: 0 10px; gap: 5px; }
+.hchip.coins-h .coin { width: 20px; height: 20px; }
+.hchip.lvl { flex: 1; min-width: 0; max-width: 380px; background: var(--gold-s); color: var(--gold-t); gap: 8px; overflow: hidden; }
 .hchip.lvl .star8 { --sz: 18px; }
-.hchip.lvl .bar { height: 6px; background: color-mix(in srgb, var(--gold) 26%, transparent); }
-.hchip.flame { position: relative; }
-.fz-b { position: absolute; top: -7px; inset-inline-end: -6px; height: 20px; min-width: 20px; padding: 0 4px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; gap: 1px; background: var(--sky-s); color: var(--sky-t); border: 2px solid var(--bg); font-style: normal; font-size: .7rem; font-weight: 800; line-height: 1; }
-.hchip.flame .fz-b .ic { width: 12px; height: 12px; fill: none; stroke: currentColor; animation: none; }
-.hchip.lvl { overflow: hidden; }
+.hchip.lvl .bar { flex: 1 1 24px; min-width: 24px; height: 6px; background: color-mix(in srgb, var(--gold) 26%, transparent); }
 .hchip.lvl b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.hchip.lvl .bar { flex: 1 1 24px; min-width: 24px; }
+/* a streak freeze: inside the flame chip after a hairline, in ice blue (never laid over the chip's edge) */
+.fz-b { display: inline-flex; align-items: center; gap: 2px; margin-inline-start: 2px; padding-inline-start: 7px; border-inline-start: 1px solid color-mix(in srgb, currentColor 30%, transparent); color: var(--sky-t); font-style: normal; font-size: .82rem; font-weight: 700; line-height: 1; }
+.hchip.flame .fz-b .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; animation: none; }
+.hchip.flame.cold .fz-b .ic { color: inherit; }
+/* elsewhere: streak and «ورقات» share one quiet pill on the card colour */
+.hud-stats { display: inline-flex; align-items: center; flex: none; height: 38px; border-radius: 19px; border: 1px solid var(--line); background: var(--card); }
+.hud-stats .hchip::after { content: ""; position: absolute; inset: -4px 0; }
+.hud-stats .hchip { height: 36px; padding: 0 11px; border-radius: 0; background: none; font-size: .88rem; }
+.hud-stats .hchip.flame.hot, .hud-stats .hchip.flame.risk, .hud-stats .hchip.coins-h { background: none; }
+.hud-stats .hchip + .hchip { border-inline-start: 1px solid var(--line); }
+.hud-stats .hchip .ic { width: 18px; height: 18px; }
+.hud-stats .coin { width: 18px; height: 18px; font-size: .55rem; }
+.hud-stats .fz-b { font-size: .78rem; }
+@media (max-width: 380px) { .hud-stats .hchip { padding: 0 8px; } .hud:not(.is-home) .hud-row { gap: 8px; } }
+/* Today on a phone: three chips share the row; the level's word stays whole and its bar gives way first */
+@media (max-width: 520px) {
+  .hud.is-home .hud-chips { gap: 6px; }
+  .hud.is-home .hchip { padding: 0 10px; gap: 5px; font-size: .86rem; }
+  .hud.is-home .hchip.lvl { gap: 6px; }
+  .hud.is-home .hchip.lvl b { flex: none; }
+  .hud.is-home .hchip.lvl .bar { min-width: 14px; }
+}
+@media (max-width: 400px) { .hud.is-home .hchip.lvl .star8 { display: none; } }
 @keyframes flicker { 50% { transform: scale(1.12) rotate(-3deg); } }
 @keyframes wobble { 25% { transform: rotate(-10deg); } 75% { transform: rotate(10deg); } }
 .ro-banner { display: flex; gap: 10px; align-items: flex-start; padding: 10px var(--gut-r) 10px var(--gut-l); background: var(--gold-s); color: var(--ink); font-size: .88rem; border-bottom: 1px solid var(--line); }
@@ -2813,14 +2831,7 @@ button.wm-c:hover { border-color: var(--line); }
   .screen { padding-block: 12px 32px; }
   .hud { gap: 8px; padding-top: 5px; padding-bottom: 5px; }
   .hud-me .av { width: 32px; height: 32px; font-size: 13px; }
-  .hud-me .lvl { --sz: 19px; inset-inline-end: -5px; bottom: -5px; }
   .hud .ib.round { width: 36px; height: 36px; }
-  /* title and numbers on one line (the title gives way), the bar under them: nothing runs under the chips */
-  .hud-xp { grid-template-columns: minmax(0, 1fr) auto; row-gap: 3px; max-width: 520px; }
-  .hud-t { grid-column: 1; grid-row: 1; }
-  .hud-xp small { grid-column: 2; grid-row: 1; }
-  .hud-xp > .bar { grid-column: 1 / -1; grid-row: 2; }
-  .hud:not(.is-home) .hchip.flame { height: 30px; }
   .hud.is-home { flex-direction: row; align-items: center; gap: 10px; padding-top: 8px; padding-bottom: 4px; }
   .hud.is-home .hud-row { display: contents; }
   .hud.is-home .hud-hi { flex: 1 1 auto; }

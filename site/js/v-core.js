@@ -385,21 +385,24 @@
     const pct = s.span ? s.cur / s.span : 0;
     const unread = V.inboxUnread ? V.inboxUnread() : 0;
     const flameTitle = sv.hint;
-    const me = `<button class="hud-me" data-go="me" aria-label="${L('ملفي', 'My profile')}">${D.avatar(S.me, 'md')}${V.star(L.num(s.lv), 'gold lvl')}</button>`;
+    const toNext = L(`فاضل ${L.num(s.toNext)} XP للمستوى الجاي`, `${s.toNext} XP to next level`, `بقي ${L.num(s.toNext)} XP للمستوى التالي`);
+    // my mark in a thin gold ring that fills as the level fills (no badge laid over the face)
+    const me = `<button class="hud-me" data-go="me" style="--p:${Math.round(pct * 100)}%" title="${esc(toNext)}" aria-label="${L(`ملفي — المستوى ${L.num(s.lv)}`, `My profile — level ${s.lv}`, `ملفي — المستوى ${L.num(s.lv)}`)}">${D.avatar(S.me, home ? 'md' : 'sm')}</button>`;
     const btns = `${V.inboxUnread ? `<button class="ib round hud-bell" data-act="inbox" aria-label="${L('الجديد ليك', 'For you', 'الجديد لك')}">${icon('bell')}${unread ? `<i class="nv-b">${L.num(Math.min(unread, 99))}</i>` : ''}</button>` : ''}`;
-    // a streak freeze is a small badge on the flame (it protects the streak), not a chip of its own
+    // a streak freeze rides inside the flame chip (it protects the streak), not a chip of its own; a zero shows no number
     const fzBadge = s.freezes ? `<i class="fz-b" title="${L(`حماية للسلسلة ×${L.num(s.freezes)}: لو فوّت يوم بتحميها`, `Streak freeze ×${s.freezes}: protects a missed day`, `حماية للسلسلة ×${L.num(s.freezes)}: تحميها إن فاتك يوم`)}">${icon('snow')}<b>${L.num(s.freezes)}</b></i>` : '';
-    const flameChip = `<span class="hchip flame ${flame}${sv.weekly ? ' weekly' : ''}" title="${esc(flameTitle)}">${icon('flame')}<b>${L.num(sv.n)}</b>${home ? `<span>${sv.unit}</span>` : ''}${fzBadge}</span>`;
+    const flameChip = `<span class="hchip flame ${flame}${sv.weekly ? ' weekly' : ''}" title="${esc(flameTitle)}">${icon('flame')}${sv.n ? `<b>${L.num(sv.n)}</b>${home ? `<span>${sv.unit}</span>` : ''}` : ''}${fzBadge}</span>`;
     const coins = V.hudCoins ? V.hudCoins(home) : '';
     let html;
     if (home) {
       const date = `${esc(L.day(U.today()))}${V.showHijri && V.showHijri() && L.hijriShort ? ` • ${esc(L.hijriShort())}` : ''}`;
       html = `<div class="hud-row">${me}<div class="hud-hi"><h1 class="hud-greet">${greeting()}${L('، ', ', ')}<span dir="auto">${esc(D.name(S.me))}</span></h1><small class="hijri">${date}</small></div>${btns}</div>
         <div class="hud-chips">${flameChip}${coins}
-          <span class="hchip lvl" title="${L(`فاضل ${L.num(s.toNext)} XP للمستوى الجاي`, `${s.toNext} XP to next level`, `بقي ${L.num(s.toNext)} XP للمستوى التالي`)}">${V.star('', 'gold xs')}<b>${L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`)}</b>${V.bar(pct, 'gold')}</span>
+          <span class="hchip lvl" title="${esc(toNext)}">${V.star('', 'gold xs')}<b>${L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`)}</b>${V.bar(pct, 'gold')}</span>
         </div>`;
     } else {
-      html = `<div class="hud-row">${me}<div class="hud-xp" title="${L(`فاضل ${L.num(s.toNext)} XP للمستوى الجاي`, `${s.toNext} XP to next level`, `بقي ${L.num(s.toNext)} XP للمستوى التالي`)}"><span class="hud-t">${esc(G.title(s.lv))}</span>${V.bar(pct, 'gold')}<small>${L.num(s.cur)} / ${L.num(s.span)}<span class="xpw"> XP</span></small></div>${flameChip}${coins}${btns}</div>`;
+      // elsewhere a slim, quiet bar: who I am (mark, title, level), then streak + «ورقات» in one pill, then the bell
+      html = `<div class="hud-row">${me}<div class="hud-xp" title="${esc(toNext)}"><span class="hud-t">${esc(G.title(s.lv))}</span><small>${L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`)}</small></div><div class="hud-stats">${flameChip}${coins}</div>${btns}</div>`;
     }
     el.classList.toggle('is-home', home);
     if (el.dataset.rtH !== html) {
