@@ -313,6 +313,9 @@
       st.theme = v;
       st.root.querySelector('.rd').dataset.theme = v;
       sysRefresh();
+      // ⋯ may be open: its page colour follows (the sheet lives outside the reader)
+      const look = document.querySelector('.rd-more .rdm-look');
+      if (look) look.innerHTML = lookHtml();
     };
     st.themeObs = new MutationObserver(st.onAppTheme);
     st.themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -1092,6 +1095,15 @@
         tags.push({ y: r.y + Math.min(r.h, 0.03) / 2, html: (top) => `<button class="mt k-${U.esc(n.kind || 'hl')}${n.priv ? ' priv' : ''}" data-nid="${U.esc(n.id)}" data-priv="${pv}" data-tag="1" style="top:${top * 100}%;--c:${U.esc(col)}" tabindex="-1" aria-label="${label}">${D.authorAvatar(n, 'xs')}${n.kind === 'q' ? '<b>؟</b>' : ''}${rc + likes ? `<i>${L.num(rc + likes)}</i>` : ''}</button>` });
       }
     }
+    // «الفهرس»: a small mark in the margin by each heading's line (◆ فصل ● مبحث ○ مطلب • فرع)
+    if (A.Hd) {
+      // in the same margin column as the others' marks (CSS: --tx0 / --tx1), stacked with them
+      for (const h of A.Hd.hand(st.bookId)) {
+        if (h.page !== p || !R.showsHead(h)) continue;
+        const l = U.clamp(+h.l || 1, 1, 4);
+        tags.push({ y: U.clamp(+h.y || 0, 0, 1), html: (top) => `<button class="hdm l${l}${h.by === S.me ? ' mine' : ''}${h.t ? '' : ' noname'}" data-act="hd-mark" data-hid="${U.esc(h.id)}" style="top:${top * 100}%" aria-label="${U.esc(A.Hd.name(l) + (h.t ? ': ' + A.Hd.title(Object.assign({ src: 'hand', p: h.page, b: h.b }, h)) : ''))}">${A.Hd.icon(l)}</button>` });
+      }
+    }
     // one under the other: at least a mark's height apart (24px on screen), and clear of «وقفت هنا»'s ribbon
     const gap = 24 / Math.max(120, st.hs[p] || 800);
     const pl0 = placeOf(st.bookId);
@@ -1104,16 +1116,7 @@
       last = y;
       html += t.html(Math.min(y, 0.995));
     }
-    // «الفهرس»: a small mark in the margin by each heading's line (◆ فصل ● مبحث ○ مطلب • فرع)
-    if (A.Hd) {
-      // in the start margin, just outside the words (CSS: --tx0 / --tx1)
-      for (const h of A.Hd.hand(st.bookId)) {
-        if (h.page !== p || !R.showsHead(h)) continue;
-        const l = U.clamp(+h.l || 1, 1, 4);
-        html += `<button class="hdm l${l}${h.by === S.me ? ' mine' : ''}${h.t ? '' : ' noname'}" data-act="hd-mark" data-hid="${U.esc(h.id)}" style="top:${U.clamp(+h.y || 0, 0, 1) * 100}%" aria-label="${U.esc(A.Hd.name(l) + (h.t ? ': ' + A.Hd.title(Object.assign({ src: 'hand', p: h.page, b: h.b }, h)) : ''))}">${A.Hd.icon(l)}</button>`;
-      }
-    }
-    // reactions: one small bubble per line on the inner margin, the two most used emoji and how many
+    // reactions: one small bubble per line on the inner margin, the most used emoji and how many
     const lines = new Map();
     for (const r of S.reacts.values()) {
       if (r.b !== st.bookId || r.page !== p || !r.e || !R.showsReact(r)) continue;
