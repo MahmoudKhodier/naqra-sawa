@@ -451,7 +451,7 @@
         <div class="ar-stars"></div>
         <div class="ar-plate">
           <div class="ar-t"><span>${L('زعيم الأسبوع:', 'Boss of the week:', 'زعيم الأسبوع:')} <b>${esc(name)}</b></span><small>${b.dead ? L('اتهزم! 🎉', 'Defeated! 🎉', 'هُزم! 🎉') : L(`فاضل ${L.count(daysLeft, 'day')}`, `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`, `بقي ${L.count(daysLeft, 'day', 'nom')}`)}</small></div>
-          <div class="ar-hp"><i class="lag" style="width:${(b.hp / b.goal) * 100}%"></i><i class="now" style="width:${(b.hp / b.goal) * 100}%"></i><span class="seg"></span><b>${L.num(b.hp)} / ${L.num(b.goal)}</b></div>
+          <div class="ar-hp"><i class="lag" style="width:${(b.hp / b.goal) * 100}%"></i><i class="now" style="width:${(b.hp / b.goal) * 100}%"></i><span class="seg"></span><b>${L.of(b.hp, b.goal)}</b></div>
         </div>
         <div class="ar-floor"></div>
         <div class="ar-mon"><i class="lot" data-lot="${code}" data-key="boss-${b.ws}"></i></div>
@@ -499,7 +499,7 @@
       const w = (Math.max(0, hp) / b.goal) * 100 + '%';
       arena.querySelector('.ar-hp .now').style.width = w;
       if (now) arena.querySelector('.ar-hp .lag').style.width = w;
-      arena.querySelector('.ar-hp b').textContent = `${L.num(Math.max(0, hp))} / ${L.num(b.goal)}`;
+      arena.querySelector('.ar-hp b').textContent = L.of(Math.max(0, hp), b.goal);
     };
     // everyone back to «not yet» until their turn
     const mates = [...arena.querySelectorAll('.ar-mate')];

@@ -135,7 +135,7 @@
       return '';
     }
     return `<section class="card start">
-      <header><h3>${icon('target')}${L('ابدأ صح', 'Get started', 'خطوات البداية')}</h3><span class="muted sm">${L.num(n)}/${L.num(steps.length)}</span><button class="ib sm" data-act="start-hide" aria-label="${L('إخفاء', 'Hide')}">${icon('close')}</button></header>
+      <header><h3>${icon('target')}${L('ابدأ صح', 'Get started', 'خطوات البداية')}</h3><span class="muted sm">${L.of(n, steps.length)}</span><button class="ib sm" data-act="start-hide" aria-label="${L('إخفاء', 'Hide')}">${icon('close')}</button></header>
       ${V.bar(n / steps.length, 'jade')}
       <ul class="start-list">${steps.map((x) => `<li class="${x.done ? 'done' : ''}"><button data-act="${x.done ? '' : x.act}" ${x.done ? 'disabled' : ''}><span class="q-ic">${icon(x.done ? 'check' : 'fwd', x.done ? '' : 'flip')}</span><span>${x.t}</span></button></li>`).join('')}</ul>
     </section>`;

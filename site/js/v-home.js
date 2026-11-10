@@ -283,7 +283,7 @@
         const isLate = !done && w.due < today;
         if (isLate) late++;
         const t = done ? L('خلّص', 'done', 'أنهى') : isLate ? L('فاته', 'missed', 'فاته') : seen ? L('بدأ', 'started', 'بدأ') : L('لسه', 'not yet', 'ليس بعد');
-        body += `<i class="rc-mx-c${done ? ' d' : seen ? ' h' : ''}${isLate ? ' late' : ''}${w.id === cur.id ? ' cur' : ''}"${seen ? ` style="--f:${f}%"` : ''} title="${esc(D.name(u))} • ${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}: ${t}${seen ? ` (${L.num(seen)}/${L.num(w.to - w.from + 1)})` : ''}"></i>`;
+        body += `<i class="rc-mx-c${done ? ' d' : seen ? ' h' : ''}${isLate ? ' late' : ''}${w.id === cur.id ? ' cur' : ''}"${seen ? ` style="--f:${f}%"` : ''} title="${esc(D.name(u))} • ${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}: ${t}${seen ? ` (${L.of(seen, w.to - w.from + 1)})` : ''}"></i>`;
       }
       if (late && u !== S.me) missed.push({ u, late });
     }
@@ -317,7 +317,7 @@
     return `<ul class="rc-lanes">${people.map((x) => `<li class="${x.u === S.me ? 'me' : ''}"><button class="rc-lane" data-act="who" data-uid="${esc(x.u)}" data-b="${esc(b.id)}">
         <b dir="auto">${x.u === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(x.u))}</b>
         <span class="rc-tr"><span class="rc-tk">${ticks}</span><i class="rc-fill" style="width:${Math.round(x.f * 100)}%"></i>${x.at ? `<span class="rc-at" style="inset-inline-start:${pos(x.at)}%">${D.avatar(x.u, 'xs')}</span>` : ''}</span>
-        <small>${L.num(Math.round(x.f * 100))}٪${ws.length ? ` • ${L(`${L.num(x.done)}/${L.num(ws.length)} ورد`, `${x.done}/${ws.length}`, `${L.num(x.done)}/${L.num(ws.length)} ورد`)}` : ''}</small></button></li>`).join('')}</ul>
+        <small>${L.num(Math.round(x.f * 100))}٪${ws.length ? ` • ${L(`${L.num(x.done)} من ${L.count(ws.length, 'wird')}`, `${x.done} of ${ws.length}`, `${L.num(x.done)} من ${L.count(ws.length, 'wird')}`)}` : ''}</small></button></li>`).join('')}</ul>
       <p class="rc-labels"><span>${L(`الحلقة كلها قرت ${L.num(Math.round(avg * 100))}٪ من الكتاب`, `The circle has read ${Math.round(avg * 100)}% of the book together`, `قرأت الحلقة ${L.num(Math.round(avg * 100))}٪ من الكتاب`)}</span><span>${L.count(N, 'page')}</span></p>`;
   }
 
@@ -379,13 +379,13 @@
     if (questOnly) return `<div class="hcards one">${questsBlock()}</div>`;
     return `<div class="hcards" aria-label="${L('مهام وتحديات', 'Quests and challenges')}">
       <button class="hcard quest${chestReady ? ' ready' : ''}" data-act="${chestReady ? 'chest' : 'quests'}">
-        <span class="hc-h"><span class="hc-ic">${icon(chestReady ? 'chest' : 'target')}</span><b>${L('مهام اليوم', "Today's quests")}</b><small>${L.num(nDone)}/${L.num(q.length)}</small></span>
+        <span class="hc-h"><span class="hc-ic">${icon(chestReady ? 'chest' : 'target')}</span><b>${L('مهام اليوم', "Today's quests")}</b><small>${L.of(nDone, q.length)}</small></span>
         <span class="hc-t">${next ? G.questText(next) : opened ? L('خلّصت مهام النهارده ✓', 'All done for today ✓', 'أنهيت مهام اليوم ✓') : L('افتح الصندوق!', 'Open the chest!')}</span>
         ${V.bar(next ? next.have / next.need : 1, next ? 'gold' : 'jade')}
-        <small>${next && next.need > 1 ? `${L.num(Math.min(next.have, next.need))} / ${L.num(next.need)} • ` : ''}${!opened ? `${L('الصندوق', 'Chest')} +${L.num(G.XP.quests)} XP` : ''}</small>
+        <small>${next && next.need > 1 ? `${L.of(Math.min(next.have, next.need), next.need)} • ` : ''}${!opened ? `${L('الصندوق', 'Chest')} +${L.num(G.XP.quests)} XP` : ''}</small>
       </button>
       <button class="hcard week" data-go="me">
-        <span class="hc-h"><b>${L('الأسبوع ده', 'This week', 'هذا الأسبوع')}</b><small>${L.num(readDays)}/${L.num(7)}</small></span>
+        <span class="hc-h"><b>${L('الأسبوع ده', 'This week', 'هذا الأسبوع')}</b><small>${L.of(readDays, 7)}</small></span>
         <span class="hc-t">${s.streak ? L(`${L.count(s.streak, 'day')} ورا بعض`, `${s.streak}-day streak`, `${L.count(s.streak, 'day')} على التوالي`) : L('ابدأ سلسلة النهارده', 'Start a streak today', 'ابدأ سلسلتك اليوم')}</span>
         <ol class="wk">${days}</ol>
       </button>
@@ -498,7 +498,7 @@
     const hrs = Math.max(1, Math.ceil((mid - now) / 36e5));
     const canSwap = Q && Q.canSwap();
     const row = (x) => `<li class="${x.done ? 'done' : ''}${x.bonus ? ' bonus' : ''}">
-        <button class="q-go" data-act="quest-go" data-i="${x.i}" data-close ${x.act && !x.done ? '' : 'disabled'}><span class="q-ic">${icon(x.done ? 'check' : x.ic)}</span><div><span>${x.bonus ? `<i class="q-tag">${L(`إضافي +${L.num(G.XP.bonus)} XP`, `Bonus +${G.XP.bonus} XP`, `إضافية +${L.num(G.XP.bonus)} XP`)}</i>` : ''}${G.questText(x)}</span>${x.need > 1 ? V.bar(x.have / x.need, x.done ? 'jade' : 'gold') : ''}</div><small>${x.done ? '' : x.need > 1 ? `${L.num(Math.min(x.have, x.need))}/${L.num(x.need)}` : x.act ? icon('fwd', 'flip-rtl') : ''}</small></button>
+        <button class="q-go" data-act="quest-go" data-i="${x.i}" data-close ${x.act && !x.done ? '' : 'disabled'}><span class="q-ic">${icon(x.done ? 'check' : x.ic)}</span><div><span>${x.bonus ? `<i class="q-tag">${L(`إضافي +${L.num(G.XP.bonus)} XP`, `Bonus +${G.XP.bonus} XP`, `إضافية +${L.num(G.XP.bonus)} XP`)}</i>` : ''}${G.questText(x)}</span>${x.need > 1 ? V.bar(x.have / x.need, x.done ? 'jade' : 'gold') : ''}</div><small>${x.done ? '' : x.need > 1 ? L.of(Math.min(x.have, x.need), x.need) : x.act ? icon('fwd', 'flip-rtl') : ''}</small></button>
         ${canSwap && x.swappable ? `<button class="lnk sm q-swap" data-act="quest-swap" data-i="${x.i}">${icon('refresh')}${L('بدّلها', 'Swap', 'بدّلها')}</button>` : ''}</li>`;
     const s = G.of(S.me);
     const bigN = G.bigChestDays(); // five, or fewer in a week with days off

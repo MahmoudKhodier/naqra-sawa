@@ -233,7 +233,7 @@
     return order
       .map(
         (g) => `<section class="qn-wird">
-        <h3>${g.w ? `<span class="qw-n">${L('الورد', 'Portion', 'الورد')} ${L.num(g.w.n)}</span><small>${L('ص', 'p.')} ${L.num(g.w.from)}–${L.num(g.w.to)}</small>` : `<span class="qw-n">${L('برّه الأوراد', 'Outside the portions', 'خارج الأوراد')}</span>`}<i>${L.num(g.list.length)}</i></h3>
+        <h3>${g.w ? `<span class="qw-n">${L('الورد', 'Portion', 'الورد')} ${L.num(g.w.n)}</span><small>${L('ص', 'p.')} ${L.num(g.w.from)}–${L.num(g.w.to)}</small>` : `<span class="qw-n">${L('برّه الأوراد', 'Outside the portions', 'خارج الأوراد')}</span>`}<i class="cnt">${L.num(g.list.length)}</i></h3>
         <div class="qn-list">${cards(g.list)}</div>
       </section>`,
       )

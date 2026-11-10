@@ -53,7 +53,7 @@
     const all = [...S.books.values()].sort((a, b) => String(b.addedAt).localeCompare(String(a.addedAt)));
     const by = (st) => all.filter((b) => (b.status || 'reading') === st);
     const sec = (title, list, empty, rows) =>
-      `<section class="lib-sec"><h2>${title} <small class="muted">${L.num(list.length)}</small></h2>${list.length ? (rows ? `<div class="rcards">${list.map(rcard).join('')}</div>` : `<div class="tiles">${list.map(tile).join('')}</div>`) : `<p class="muted sm">${empty}</p>`}</section>`;
+      `<section class="lib-sec"><h2>${title}${list.length ? ` <small class="cnt">${L.num(list.length)}</small>` : ''}</h2>${list.length ? (rows ? `<div class="rcards">${list.map(rcard).join('')}</div>` : `<div class="tiles">${list.map(tile).join('')}</div>`) : `<p class="muted sm">${empty}</p>`}</section>`;
     const q = String((V.state.opts || {}).q || '').trim();
     const search = all.length ? `<label class="sh-search lib-search">${icon('search')}<input id="lib-q" type="search" dir="auto" enterkeyhint="search" autocomplete="off" placeholder="${L('دوّر على كتاب أو اسم فصل…', 'Search a book or a chapter’s name…', 'ابحث عن كتاب أو اسم فصل…')}" value="${esc(q)}" aria-label="${L('دوّر في كتبنا', 'Search our books', 'ابحث في كتبنا')}"></label>` : '';
     return `<div class="books">
@@ -87,8 +87,8 @@
         .join('')}</section>`);
     }
     if (!books.length && !groups.length) return `<p class="muted lib-none">${L(`مالقيتش كتاب ولا فصل فيه «${esc(q)}».`, `No book or chapter matches «${esc(q)}».`, `لم أجد كتابًا ولا فصلًا فيه «${esc(q)}».`)}</p>`;
-    return `${books.length ? `<section class="lib-sec"><h2>${L('كتب', 'Books', 'كتب')} <small class="muted">${L.num(books.length)}</small></h2><div class="rcards">${books.map(rcard).join('')}</div></section>` : ''}
-      ${groups.length ? `<section class="lib-sec"><h2>${L('في الفهارس', 'In the contents', 'في الفهارس')} <small class="muted">${L.num(n)}</small></h2>${groups.join('')}</section>` : ''}`;
+    return `${books.length ? `<section class="lib-sec"><h2>${L('كتب', 'Books', 'كتب')} <small class="cnt">${L.num(books.length)}</small></h2><div class="rcards">${books.map(rcard).join('')}</div></section>` : ''}
+      ${groups.length ? `<section class="lib-sec"><h2>${L('في الفهارس', 'In the contents', 'في الفهارس')} <small class="cnt">${L.num(n)}</small></h2>${groups.join('')}</section>` : ''}`;
   }
   document.addEventListener('input', (e) => {
     if (e.target.id !== 'lib-q' || V.state.route !== 'books') return;
@@ -121,7 +121,7 @@
       ${V.cover(b, 'md')}
       <span class="t-title" dir="auto">${esc(b.title)}</span>
       ${b.author ? `<span class="t-auth" dir="auto">${esc(b.author)}</span>` : ''}
-      <span class="t-meta">${V.bar(pct, pct >= 1 ? 'jade' : 'lapis')}<small>${ws.length ? (w ? L(`الورد ${L.num(w.n)}/${L.num(ws.length)}`, `Portion ${w.n}/${ws.length}`) : L('خلّصت الأوراد', 'All portions done', 'أنهيت الأوراد')) : L.count(b.pages || 0, 'page')}</small></span>
+      <span class="t-meta">${V.bar(pct, pct >= 1 ? 'jade' : 'lapis')}<small>${ws.length ? (w ? L(`الورد ${L.of(w.n, ws.length)}`, `Portion ${L.of(w.n, ws.length)}`) : L('خلّصت الأوراد', 'All portions done', 'أنهيت الأوراد')) : L.count(b.pages || 0, 'page')}</small></span>
       ${readers ? `<span class="t-live"><span class="pulse"></span>${L.num(readers)}</span>` : ''}
     </button>`;
   }
@@ -532,7 +532,7 @@
         ${!done && seen && D.canWrite() ? `<button class="lnk sm ws-edit" data-act="wird-uncount" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('close')}${L(`مقرتش فيه؟ شيل الصفحات اللي اتحسبت (${L.num(seen)})`, `Didn't read it? Remove the counted pages (${seen})`, `لم تقرأ فيه؟ أزل الصفحات المحسوبة (${L.num(seen)})`)}</button>` : ''}
         ${A.Hd ? A.Hd.coverHtml(b.id, w, { ahead: !done && !seen }) : ''}
         ${V.canPlan(b) ? planTools(b, w) : ''}
-        <div class="ws-fins"><b>${L('خلّصوه', 'Finished', 'أنهوه')}</b>${fins.length ? `<span class="mavs">${fins.map((x, i) => `<span class="fin${i === 0 ? ' first' : ''}" title="${esc(D.name(x.u))}">${D.avatar(x.u, 'sm')}</span>`).join('')}</span><small>${L.num(fins.length)}/${L.num(members.length)}</small>` : `<small>${L('لسه محدش', 'Nobody yet', 'لا أحد بعد')}</small>`}</div>
+        <div class="ws-fins"><b>${L('خلّصوه', 'Finished', 'أنهوه')}</b>${fins.length ? `<span class="mavs">${fins.map((x, i) => `<span class="fin${i === 0 ? ' first' : ''}" title="${esc(D.name(x.u))}">${D.avatar(x.u, 'sm')}</span>`).join('')}</span><small>${L.of(fins.length, members.length)}</small>` : `<small>${L('لسه محدش', 'Nobody yet', 'لا أحد بعد')}</small>`}</div>
         <div class="row-btns">
           <button class="btn big" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-close>${icon('play', 'flip-rtl')}${startAt > w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('اقرأ الورد', 'Read it')}</button>
           <button class="btn ghost" data-act="book-tab" data-b="${esc(b.id)}" data-tab="talk" data-ch="${esc(w.id)}" data-close>${icon('chat')}${L('نقاش الورد', 'Discussion')}${talk ? ` (${L.num(talk)})` : ''}</button>
@@ -1366,7 +1366,7 @@
           sizes.push([Math.round(vp.width), Math.round(vp.height)]);
           if (p === 1) info = { cover: await coverOf(page) };
           page.cleanup();
-          if (p % 25 === 0) progress(L('بقيس الصفحات…', 'Measuring pages…', 'أقيس الصفحات…'), p / N, `${L.num(p)} / ${L.num(N)}`);
+          if (p % 25 === 0) progress(L('بقيس الصفحات…', 'Measuring pages…', 'أقيس الصفحات…'), p / N, L.of(p, N));
         }
         const fp = (pdf.fingerprints && pdf.fingerprints[0]) || '';
         let toc = [];
@@ -1790,7 +1790,7 @@
       if (unknown.length) D.checkLocalBooks(unknown).then((changed) => changed && V.render());
       const add = D.canWrite() ? `<button class="btn ghost sm" data-act="my-add">${icon('plus')}${L('ضيف كتاب ليا أنا بس', 'Add a book just for me', 'أضف كتابًا لي وحدي')}</button>` : '';
       return `<section class="card mylib" id="mylib">
-        <header><div><h2>${icon('lock')}${L('كتب بقراها لوحدي', 'Books I read on my own', 'كتب أقرؤها وحدي')} ${list.length ? `<small class="muted">${L.num(list.length)}</small>` : ''}</h2>
+        <header><div><h2>${icon('lock')}${L('كتب بقراها لوحدي', 'Books I read on my own', 'كتب أقرؤها وحدي')} ${list.length ? `<small class="cnt">${L.num(list.length)}</small>` : ''}</h2>
           <p class="muted sm">${L('ليك أنت بس: الملف بيفضل على موبايلك، ومحدش في الحلقة بيشوف الكتاب ولا ملاحظاتك عليه. صفحاته بتتحسب في يومك وسلسلتك.', 'Only you see these: the file stays on your phone, and nobody in the circle sees the book or your notes on it. Its pages count for your day and streak.', 'لك وحدك: يبقى الملف على هاتفك، ولا يرى أحد في الحلقة الكتاب ولا ملاحظاتك عليه. وتُحسب صفحاته في يومك وسلسلتك.')}</p></div>${list.length ? add : ''}</header>
         ${list.length ? `<ul class="my-list">${list.map(myRow).join('')}</ul>` : `<div class="my-empty"><p class="muted sm">${L('عندك PDF عايز تقراه لنفسك؟ اختاره من موبايلك واقراه على طول في نفس القارئ، من غير ما يترفع.', 'Have a PDF you want to read for yourself? Pick it from your phone and read it right away in the same reader, without uploading it.', 'لديك ملف PDF تريد قراءته لنفسك؟ اختره من هاتفك واقرأه فورًا في القارئ نفسه، دون رفعه.')}</p>${add}</div>`}
       </section>`;

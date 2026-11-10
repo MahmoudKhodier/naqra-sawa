@@ -53,6 +53,9 @@
     return nf[key].format(n || 0);
   };
 
+  /* «x of y» one way everywhere: «٢ من ٤» / «2 of 4» (a slash reads backwards in a right-to-left line) */
+  L.of = (a, b) => (lang === 'en' ? `${L.num(a)} of ${L.num(b)}` : `${L.num(a)} من ${L.num(b)}`);
+
   const pr = { ar: new Intl.PluralRules('ar'), en: new Intl.PluralRules('en') };
   /* forms: {one, two, two_nom, few (3–10), many (11–99), other} with {n} placeholder. فصحى duals are genitive/accusative
      («منذ يومين», «قرأت صفحتين») unless L.count(n, noun, 'nom') asks for the subject form («بقي يومان»). */

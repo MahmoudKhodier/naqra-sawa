@@ -203,7 +203,7 @@ const closeAll = async (p) => {
       await H.shot(a, 'play-boss');
       await until(a, 'replay done', () => !window.A.Play._replaying(), null, 10000);
       const r = await a.evaluate(() => ({ dmg: window.__dmg, hp0: window.__hp0 }));
-      assert(/٣٠٠ \/ ٣٠٠/.test(r.hp0), 'did not start at full health: ' + r.hp0);
+      assert(/٣٠٠ من ٣٠٠/.test(r.hp0), 'did not start at full health: ' + r.hp0);
       assert(r.dmg.length === 2 && /٢٠/.test(r.dmg[0]) && /٣٥/.test(r.dmg[1]), 'order: ' + JSON.stringify(r.dmg));
       const t = await a.textContent('.cweek.boss .ar-hp b');
       assert(/٢٤٥/.test(t), 'health after: ' + t);

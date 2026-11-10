@@ -20,7 +20,7 @@
     return `<span class="ring ${cls}" style="--s:${size}px"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="rg-bg" cx="50" cy="50" r="${r}"/><circle class="rg-fg" cx="50" cy="50" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg><span class="rg-in">${inner}</span></span>`;
   };
   V.stars = (n, editable = false, id = '') => {
-    let h = `<span class="stars${editable ? ' edit' : ''}" ${id ? `id="${id}"` : ''} data-v="${n || 0}" role="${editable ? 'radiogroup' : 'img'}" aria-label="${L.num(n || 0)} / ${L.num(5)}">`;
+    let h = `<span class="stars${editable ? ' edit' : ''}" ${id ? `id="${id}"` : ''} data-v="${n || 0}" role="${editable ? 'radiogroup' : 'img'}" aria-label="${L.of(n || 0, 5)}">`;
     for (let i = 1; i <= 5; i++) h += editable ? `<button type="button" class="st${i <= n ? ' on' : ''}" data-star="${i}" aria-label="${L.num(i)}">★</button>` : `<i class="st${i <= n ? ' on' : ''}">★</i>`;
     return h + '</span>';
   };
@@ -463,6 +463,14 @@
     } catch (e) {}
   };
 
+  /* Focus rings for the keyboard only: Tab (or an arrow key outside a text box) shows them, a tap or click hides
+     them, so a sheet that puts focus on its ✕ when it opens doesn't draw a ring for someone using a finger. */
+  const kbd = (on) => document.documentElement.classList.toggle('kbd', on);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab' || (/^Arrow/.test(e.key) && !(e.target.matches && e.target.matches('input, textarea, select, [contenteditable]')))) kbd(true);
+  }, true);
+  document.addEventListener('pointerdown', () => kbd(false), true);
+
   V.sheet = ({ title = '', html = '', cls = '', onMount, onData, wide = false, top = false, side = '' }) => {
     const wrap = document.createElement('div');
     // top: drops down from the top (notifications); side 'l' | 'r': a panel down that side, the rest of the screen in view
@@ -772,7 +780,7 @@
       ${V.badgeIcon(show.b, !!grp.top)}
       <b>${esc(L(...show.b.t))}</b>
       <span class="bdg-dots" aria-label="${L(`${L.num(grp.tiers.filter((x) => x.got).length)} من ${L.num(grp.tiers.length)}`, `${grp.tiers.filter((x) => x.got).length} of ${grp.tiers.length}`)}">${grp.tiers.map((x) => `<i class="tier${x.b.tier}${x.got ? ' on' : ''}"></i>`).join('')}</span>
-      ${nx ? `<small>${L.num(nx.v)} / ${L.num(nx.b.n)}</small>${V.bar(nx.v / nx.b.n, 'gold')}` : `<small class="gold-t">${L('خلّصت كل المستويات ✓', 'All levels done ✓', 'أنهيت كل المستويات ✓')}</small>`}
+      ${nx ? `<small>${L.of(nx.v, nx.b.n)}</small>${V.bar(nx.v / nx.b.n, 'gold')}` : `<small class="gold-t">${L('خلّصت كل المستويات ✓', 'All levels done ✓', 'أنهيت كل المستويات ✓')}</small>`}
     </button>`;
   };
 
@@ -1072,7 +1080,7 @@
             const h = holders(x.b);
             return `<li class="${x.got ? 'got' : ''}">${V.badgeIcon(x.b, x.got, 'sm')}
               <div><b>${esc(L(...x.b.t))} <small class="muted">• ${V.tierName(x.b.tier)}</small></b><small>${esc(L(...x.b.d))}</small>
-                ${x.got ? `<small class="jade-t">${icon('check')}${L('اتفتح', 'Earned', 'مفتوح')}</small>` : `<div class="bd-prog">${V.bar(x.v / x.b.n, 'gold')}<small>${L.num(x.v)} / ${L.num(x.b.n)}</small></div>`}
+                ${x.got ? `<small class="jade-t">${icon('check')}${L('اتفتح', 'Earned', 'مفتوح')}</small>` : `<div class="bd-prog">${V.bar(x.v / x.b.n, 'gold')}<small>${L.of(x.v, x.b.n)}</small></div>`}
                 ${h.length ? `<span class="bd-who">${h.slice(0, 6).map((u) => D.avatar(u, 'xs')).join('')}<small>${h.length === 1 ? esc(D.name(h[0])) : L(`${L.num(h.length)} من الحلقة`, `${h.length} in the circle`)}</small></span>` : ''}
               </div></li>`;
           })
