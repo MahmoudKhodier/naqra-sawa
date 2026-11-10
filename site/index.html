@@ -2654,6 +2654,132 @@ button.wm-c:hover { border-color: var(--line); }
 .rd.land .rd-browse .rb-acts { flex: none; flex-wrap: nowrap; gap: 6px; }
 .rd.land .rd-browse .rb-acts .btn { flex: none; min-height: 34px; }
 .rd.land.browsing .rd-cheer { bottom: 70px; }
+/* ---- reader, calmer (polish round r1) ---- */
+/* The scroller counts left to right in every language (reader.js places pages and zoom anchors that way; in a
+   right-to-left scroller scrollLeft runs negative and a zoomed page jumped to its right edge). */
+.rd-scroll { direction: ltr; }
+[dir="rtl"] .rd-pages { direction: rtl; }
+/* Top bar: back, the title over one short portion line, three buttons (bookmark, contents and notes, ⋯).
+   «إنت فين» is the bar's own second row, quiet; the page box and the 👀 count live in the dock. */
+.rd { --rd-th: 58px; }
+.rd.has-hstrip { --rd-th: 84px; }
+.rd:not(.land) .rd-top { flex-wrap: wrap; row-gap: 0; padding-top: calc(4px + env(safe-area-inset-top, 0px)); padding-bottom: 2px; }
+.rd:not(.land) .rd-top .ib { width: 42px; height: 42px; }
+.rd-title { line-height: 1.3; gap: 1px; }
+.rd-title b { font-size: 1rem; }
+.rd-title #rd-wird { font-size: .8rem; color: var(--rd-ink3); }
+.rd-wprog { height: 4px; margin-top: 3px; max-width: 200px; }
+.rd:not(.land) .rd-hstrip { position: static; order: 9; flex: 1 0 100%; min-width: 0; min-height: 28px; margin-top: 2px; padding: 3px 4px 4px; gap: 6px; background: none; border: 0; border-top: 1px solid var(--rd-sep); -webkit-backdrop-filter: none; backdrop-filter: none; font: 600 .8rem/1.4 var(--f-ui); color: var(--rd-ink); }
+.rd-hstrip .ic { width: 14px; height: 14px; color: var(--rd-ink3); }
+.rd[data-theme="night"] .rd-hstrip .ic { color: var(--rd-ink3); }
+.rd-hstrip .par { font-size: .78rem; color: var(--rd-ink3); }
+.rd-hint { top: calc(var(--rd-th) + 8px + env(safe-area-inset-top, 0px)); }
+.rd-orient, .rd-foffer { top: calc(var(--rd-th) + 12px + env(safe-area-inset-top, 0px)); }
+.rd-focus { top: calc(var(--rd-th) + 8px + env(safe-area-inset-top, 0px)); }
+.rd.land .rd-hint { top: 10px; }
+.rd.ui-off .rd-foffer, .rd.land .rd-foffer { top: calc(12px + env(safe-area-inset-top, 0px)); }
+.rd.ui-off .rd-focus { top: calc(10px + env(safe-area-inset-top, 0px)); }
+.rd.land .rd-focus { top: 10px; }
+/* The dock: tools, the slider, «١٧ من ٢٤٠» (a box to type a page in). */
+.rd:not(.land) .rd-bot { background: var(--rd-bar); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); }
+.rd-bot .rd-pg { flex: none; display: flex; align-items: center; gap: 4px; font-size: .8rem; color: var(--rd-ink3); white-space: nowrap; }
+.rd-bot .rd-pg span { display: inline; }
+.rd-bot .rd-pg input { width: 46px !important; height: 34px; padding: 2px !important; font: 700 .92rem var(--f-ui); }
+.rd:not(.land) .rd-botrow { gap: 8px; }
+.rd:not(.land) .rd-tools { gap: 4px; }
+.rd:not(.land) .tool { min-width: 42px; min-height: 42px; padding: 0 10px; }
+.rd.land .rd-bot .rd-pg { flex-direction: column; gap: 0; padding-top: 6px; border-top: 1px solid var(--rd-sep); font-size: .75rem; }
+.rd.land .rd-bot .rd-pg input { width: 44px !important; height: 30px; }
+.tool-eye-w { position: relative; display: inline-flex; }
+.tool-eye-w .rd-ahead { position: absolute; top: -7px; inset-inline-start: -5px; padding: 0 5px; border-radius: 99px; background: var(--gold-s); color: var(--gold-t); box-shadow: 0 0 0 1.5px var(--rd-bar); font: 700 .75rem/18px var(--f-ui); pointer-events: none; }
+.tool-eye-w .rd-ahead b { margin-inline-start: 1px; }
+.eye-n { min-width: 18px; height: 18px; font: 700 .75rem/18px var(--f-ui); }
+/* the slider: the pages read, the portion you are in, bookmarks and chapters as small marks; friends above */
+.rd-scrub .trk { inset: 20px 0 auto; height: 4px; }
+.rd-scrub .seg { border: 0; background: none; }
+.rd-scrub .seg.s-now { background: color-mix(in srgb, var(--gold) 45%, transparent); border-radius: 2px; }
+.rd-scrub .seen { top: 0; bottom: 0; opacity: .5; border-radius: 2px; }
+.rd-scrub .bm-tick { top: -3px; bottom: auto; height: 10px; width: 2px; }
+.rd-scrub .front-tick { top: -3px; bottom: auto; height: 10px; width: 3px; }
+.rd-scrub .hd-tick { top: 6px; bottom: auto; height: 4px; width: 2px; opacity: .55; }
+.rd-scrub .thumb { top: 11px; width: 22px; height: 22px; margin-inline: -11px; }
+.rd-scrub .thumb b { display: none; }
+.sm-av { top: -4px; }
+.sm-av .av { width: 18px; height: 18px; font-size: 9px; }
+.rd.land .rd-scrub .trk { inset: 0 auto 0 20px; width: 4px; }
+.rd.land .rd-scrub .thumb { left: 11px; margin: -11px 0 0; }
+.rd.land .rd-scrub .bm-tick, .rd.land .rd-scrub .front-tick, .rd.land .rd-scrub .hd-tick { top: auto; height: 2px; left: -3px; right: auto; width: 10px; }
+/* Marks in the margins, never on the words: the start of a line (right in an Arabic book) has who highlighted,
+   pinned notes, headings and «وقفت هنا»; the end has reactions. --tx0 / --tx1 = where the words begin and end
+   across the page (reader.js textBounds). */
+.pg-ov .mt, .pg-ov .pinb.mg { position: absolute; left: calc(var(--tx1, 93%) + 12px); transform: translate(-50%, -50%); }
+.rd-pages.ltr .pg-ov .mt, .rd-pages.ltr .pg-ov .pinb.mg { left: calc(var(--tx0, 7%) - 12px); }
+.mt { z-index: 2; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.mt .av { box-shadow: 0 0 0 1.5px var(--rd-page), 0 0 0 2.5px color-mix(in srgb, var(--c) 85%, transparent); }
+.mt.priv .av { box-shadow: 0 0 0 1.5px var(--rd-page), 0 0 0 3px var(--rd-page); outline: 2px dotted var(--c); outline-offset: 1px; }
+.mt i, .pinb.mg i { position: absolute; top: -8px; inset-inline-end: -7px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--rd-ink); color: var(--rd-page); font: 700 .75rem/16px var(--f-ui); font-style: normal; text-align: center; }
+.mt b { position: absolute; bottom: -6px; inset-inline-end: -7px; width: 16px; height: 16px; border-radius: 50%; background: var(--k-q, var(--lapis)); color: #fff; display: grid; place-items: center; font: 700 .75rem/1 var(--f-ui); }
+.pinb.mg { z-index: 2; padding: 2px; border-radius: 50% 50% 50% 4px; }
+.rd-pages.ltr .pinb.mg { border-radius: 50% 50% 4px 50%; }
+.pinb.mg.moving { transform: translate(-50%, -50%) scale(1.25); }
+.pinb.mg .av { box-shadow: none; }
+.hlb { border-bottom: 0; } /* who made it is the mark in the margin; a line under it read as a rule through the next line */
+.hl-tag { display: none; }
+.hdm { left: calc(var(--tx1, 93.8%) + 12px); }
+.rd-pages.ltr .hdm { left: calc(var(--tx0, 6.2%) - 12px); }
+/* reactions: one small round bubble at the end of the line, the most used emoji and how many */
+.rx-m, .pg[data-side="l"] .rx-m { left: calc(var(--tx0, 7%) - 12px); right: auto; transform: translate(-50%, -50%); justify-content: center; width: 22px; height: 22px; padding: 0; gap: 0; background: var(--rd-page); color: var(--rd-ink); box-shadow: 0 0 0 1px var(--rd-line), 0 1px 3px rgb(0 0 0 / .14); font-size: 14px; line-height: 1; }
+.rd-pages.ltr .rx-m { left: calc(var(--tx1, 93%) + 12px); }
+.rx-m i { position: absolute; top: -7px; inset-inline-start: -8px; min-width: 16px; height: 16px; padding: 0 4px; margin: 0; border-radius: 8px; background: var(--rd-ink); color: var(--rd-page); font: 700 .75rem/16px var(--f-ui); text-align: center; }
+.rx-m.mine { box-shadow: 0 0 0 1.5px var(--gold), 0 1px 3px rgb(0 0 0 / .14); }
+/* «وقفت هنا»: a light band behind the line from where it starts, and a ribbon in the margin */
+.place-line { left: var(--tx0, 7%); right: calc(100% - var(--tx1, 93%)); height: 2.6%; border: 0; transform: translateY(-50%); border-radius: 4px; background: linear-gradient(to left, color-mix(in srgb, var(--place-c) 22%, transparent), color-mix(in srgb, var(--place-c) 4%, transparent) 75%); z-index: 1; }
+.rd-pages.ltr .place-line { background: linear-gradient(to right, color-mix(in srgb, var(--place-c) 22%, transparent), color-mix(in srgb, var(--place-c) 4%, transparent) 75%); }
+.place-line::before { display: none; }
+.pl-tab, .pg[data-side="r"] .pl-tab, .pg[data-side="l"] .pl-tab { top: 50%; right: auto; left: calc(100% + 4px); transform: translateY(-50%); width: 19px; height: 22px; padding: 0 0 0 4px; gap: 0; justify-content: center; border-radius: 0 4px 4px 0; clip-path: polygon(6px 0, 100% 0, 100% 100%, 6px 100%, 0 50%); box-shadow: none; }
+.rd-pages.ltr .pl-tab { left: auto; right: calc(100% + 4px); padding: 0 4px 0 0; border-radius: 4px 0 0 4px; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 0 100%); }
+.pl-tab .ic { width: 12px; height: 12px; }
+.rd .pill-edge.on, .rd.paged.booky .pill-edge.on { opacity: 0; }
+/* the dots that put «وقفت هنا» on a line: small and quiet, in the start margin past the marks */
+.rd:not(.paged) .pill-edge, .rd.paged:not(.booky) .pill-edge { left: min(calc(var(--tx1, 93%) + 19px), calc(100% - 6px)); right: auto; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; background: color-mix(in srgb, var(--rd-ink) 18%, transparent); }
+.rd-pages.ltr .pill-edge { left: max(calc(var(--tx0, 7%) - 19px), 6px) !important; }
+/* the ⋯ sheet: the page's look on top, then short groups */
+.rd-more .rdm-look { display: flex; flex-direction: column; gap: 12px; padding: 2px 2px 14px; margin-bottom: 2px; border-bottom: 1px solid var(--line); outline: none; }
+.rdm-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rdm-l { font-weight: 700; font-size: .9rem; color: var(--ink2); }
+.rdm-zoom { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 99px; background: var(--bg2); }
+.rdm-zoom button { display: grid; place-items: center; width: 44px; height: 40px; border-radius: 99px; color: var(--ink); }
+.rdm-zoom .rdm-pct { display: flex; flex-direction: column; align-items: center; width: auto; min-width: 82px; padding: 0 8px; line-height: 1.15; }
+.rdm-pct b { font: 700 .95rem var(--f-ui); font-variant-numeric: tabular-nums; }
+.rdm-pct small { font-size: .75rem; color: var(--ink2); }
+.rdm-pct.on { background: var(--card); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+.rdm-text { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 14px; background: var(--bg2); color: var(--ink); text-align: start; }
+.rdm-text .ic { color: var(--ink3); flex: none; }
+.rdm-text span { display: flex; flex-direction: column; font-weight: 700; }
+.rdm-text small { font-weight: 400; font-size: .8rem; color: var(--ink2); }
+.rdm-text.on { background: var(--lapis-s); color: var(--lapis); box-shadow: inset 0 0 0 1.5px var(--lapis); }
+.rdm-text.on .ic { color: var(--lapis); }
+.rdm-th { display: flex; gap: 6px; }
+.rdm-th button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 54px; padding: 2px; font-size: .8rem; font-weight: 600; color: var(--ink2); }
+.rdm-th i { width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line); }
+.rdm-th .th-day i { background: #fff; }
+.rdm-th .th-sepia i { background: #f3e6c9; }
+.rdm-th .th-night i { background: #1f1d1a; }
+.rdm-th .on { color: var(--ink); }
+.rdm-th .on i { box-shadow: inset 0 0 0 1.5px var(--line), 0 0 0 2px var(--card), 0 0 0 4px var(--lapis); }
+.rdm-g h4 { margin: 12px 10px 2px; font: 700 .8rem var(--f-ui); color: var(--ink3); }
+.rdm-g .mi { padding-block: 10px; }
+/* small text in the reader, up to 12px */
+.rx-l { font-size: .75rem; }
+.rd-wline .wl-t { font-size: .75rem; }
+.rp-tabs button small, .mk-kinds small { font-size: .75rem; }
+.mk-p { font-size: .78rem; }
+.mk-p i { font-size: .75rem; }
+.mk-foot { font-size: .78rem; }
+.mk-ns small { font-size: .78rem; color: var(--ink2); } /* --ink3 on --bg2 is under 4.5:1 */
+.rd.land .rd-today, .rd.land .rd-acts .zl, .rd.land .tool-eye-w .rd-ahead { font-size: .75rem; }
+.hd-here, .hd-cr .p, .hd-cont, .hd-lv button small, .hd-side .hd-path, .hd-side .hd-hint, .hd-pop-l { font-size: .75rem; }
+.hd-lv button small { color: var(--ink2); }
 /* Landscape phones (short and wide): the tab bar becomes a slim rail on the start side, the top bar one slim row,
    and sheets sit in the middle using the height. Portrait and desktop are unchanged. */
 @media (orientation: landscape) and (max-height: 500px) {

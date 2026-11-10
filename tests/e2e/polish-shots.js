@@ -874,14 +874,14 @@ async function shoot(p, S0) {
     else document.querySelector('#rd-eye').click();
   });
   await view(p, 'reader-sepia', async () => {
-    await click(p, '#reader .rd-top [data-act="theme"]');
+    await p.evaluate(() => window.A.R._theme('sepia'));
     await T(500);
   }, rd);
   await view(p, 'reader-night', async () => {
-    await click(p, '#reader .rd-top [data-act="theme"]');
+    await p.evaluate(() => window.A.R._theme('night'));
     await T(500);
   }, rd);
-  await click(p, '#reader .rd-top [data-act="theme"]');
+  await p.evaluate(() => { window.A.R._theme('day'); window.A.U.store.del('rdThemeSet'); });
   await view(p, 'reader-focus-sheet', async () => {
     await p.evaluate(() => window.A.R.focusOpen());
     await sheetUp(p);
@@ -898,10 +898,11 @@ async function shoot(p, S0) {
   await closeAll(p);
   // page by page, with the book look (a setting of this phone), then back to scrolling
   await view(p, 'reader-page-by-page', async () => {
-    await p.evaluate(() => {
+    await p.evaluate((b) => {
       const U = window.A.U;
-      U.store.set('readerPrefs', Object.assign({ zoom: 1, theme: 'day' }, U.store.get('readerPrefs', {}), { paged: true, zoom: 1 }));
-    });
+      U.store.del('zoom:' + b); // the zoom kept for the book would reopen it in free scrolling
+      U.store.set('readerPrefs', Object.assign({ zoom: 1, theme: 'day' }, U.store.get('readerPrefs', {}), { paged: true, zoom: 0.3 })); // the whole page (a zoom past it reopens in free scrolling)
+    }, B1);
     await openReader(17);
   }, rd);
   await closeAll(p);
@@ -909,6 +910,7 @@ async function shoot(p, S0) {
     const U = window.A.U;
     U.store.set('readerPrefs', Object.assign({}, U.store.get('readerPrefs', {}), { paged: false, zoom: 1, theme: 'day' }));
     U.store.del('zoom:' + b);
+    U.store.del('rdThemeSet');
   }, B1);
 
   // ---- الحلقة

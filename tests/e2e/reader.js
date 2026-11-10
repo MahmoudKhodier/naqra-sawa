@@ -122,6 +122,15 @@ async function menu(p, text) {
   await T(400);
 }
 
+/** The ⋯ sheet, open. */
+async function openMore(p) {
+  await closeSheets(p);
+  await showBars(p);
+  await p.click('.rd [data-act="more"]', { timeout: 8000 });
+  await p.waitForSelector('.rd-more .rdm-look', { timeout: 5000 });
+  await T(300);
+}
+
 /** A setting shown as one button with a menu of choices (V.pick): open it, pick one. */
 async function pickOpt(p, act, v) {
   await p.click(`[data-act="pick-open"][data-pk="${act}"]`);
@@ -244,25 +253,32 @@ async function pickOpt(p, act, v) {
       return `zoom ${z}: ${mp.toFixed(1)} MP`;
     }, ['open', 'cdp']);
 
-    await step('Back to fit width from the menu', async () => {
+    await step('Back to fit width from the ⋯ sheet (its size row keeps the sheet open)', async () => {
       await showBars(p);
-      await menu(p, 'ملء العرض');
+      await openMore(p);
+      await p.click('.rd-more [data-lk="fit"]');
+      await closeSheets(p);
       await T(800);
       const z = await p.evaluate(() => JSON.parse(localStorage.getItem('qs:readerPrefs')).zoom);
       assert(z === 1, 'zoom ' + z);
     }, ['open']);
 
-    await step('Page colour: day → sepia → night', async () => {
+    await step('Page colour from the ⋯ sheet: day → sepia → night, kept once picked', async () => {
       const seen = [];
-      for (let i = 0; i < 3; i++) {
-        await p.click('.rd [data-act="theme"]');
+      await openMore(p);
+      for (const v of ['sepia', 'night', 'day']) {
+        await p.click(`.rd-more [data-act="theme"][data-v="${v}"]`);
         seen.push(await p.$eval('.rd', (e) => e.dataset.theme));
       }
-      await p.click('.rd [data-act="theme"]');
-      await p.click('.rd [data-act="theme"]');
+      await p.click('.rd-more [data-act="theme"][data-v="night"]');
+      await closeSheets(p);
       await H.shot(p, 'r04-night');
-      await p.click('.rd [data-act="theme"]');
+      const kept = await p.evaluate(() => [JSON.parse(localStorage.getItem('qs:readerPrefs')).theme, JSON.parse(localStorage.getItem('qs:rdThemeSet'))]);
+      await openMore(p);
+      await p.click('.rd-more [data-act="theme"][data-v="day"]');
+      await closeSheets(p);
       assert(seen.join() === 'sepia,night,day', seen.join());
+      assert(kept[0] === 'night' && kept[1] === true, 'not kept: ' + kept);
     }, ['open']);
 
     await step('Page-by-page mode: swipe and edge taps turn pages in the Arabic direction', async () => {
@@ -445,7 +461,8 @@ async function pickOpt(p, act, v) {
       await until(p, "the other person's highlight drawn", (pg) => !!document.querySelector(`.pg[data-p="${pg}"] .hlb[data-nid="other-hl-1"]`), c, 6000);
       const count = () => p.evaluate((pg) => ({ all: document.querySelectorAll(`.pg[data-p="${pg}"] .hlb, .pg[data-p="${pg}"] .pinb`).length, other: document.querySelectorAll(`.pg[data-p="${pg}"] [data-nid="other-hl-1"]`).length }), c);
       const before = await count();
-      const shown = () => p.evaluate((pg) => [...document.querySelectorAll(`.pg[data-p="${pg}"] [data-nid^="other-"]`)].map((e) => e.dataset.nid).sort().join(','), c);
+      // a highlight and its mark in the margin share the note's id: each note once
+      const shown = () => p.evaluate((pg) => [...new Set([...document.querySelectorAll(`.pg[data-p="${pg}"] [data-nid^="other-"]`)].map((e) => e.dataset.nid))].sort().join(','), c);
       await showBars(p);
       await p.click('#rd-eye');
       await p.waitForSelector('#rd-mk:not([hidden]) [data-act="mk-pre"]');
@@ -513,18 +530,20 @@ async function pickOpt(p, act, v) {
         return n && { id: n.id, x: n.rect.x, y: n.rect.y };
       }, c);
       assert(myPin, 'no pin of mine on this page');
+      const under = await p.evaluate((sel) => { const e = document.querySelector(sel); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); const t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return (t && t.outerHTML.slice(0, 120)) + ' @' + [b.left, b.top, b.width].map(Math.round); }, `.pg[data-p="${c}"] .pinb[data-nid="${myPin.id}"]`);
       await hold(`.pg[data-p="${c}"] .pinb[data-nid="${myPin.id}"]`, -50, -60);
       const moved = await p.evaluate((id) => window.A.S.notes.get(id).rect, myPin.id);
-      assert(Math.abs(moved.x - myPin.x) > 0.05 && Math.abs(moved.y - myPin.y) > 0.03, `my pin did not move: ${JSON.stringify(myPin)} → ${JSON.stringify(moved)}`);
+      assert(Math.abs(moved.x - myPin.x) > 0.05 && Math.abs(moved.y - myPin.y) > 0.03, `my pin did not move: ${JSON.stringify(myPin)} → ${JSON.stringify(moved)}; under the finger: ${under}`);
       const db = await env.fake.sql("select data->'rect' as r from public.docs where col = 'notes' and id = $1", [myPin.id]);
       assert(Math.abs(db[0].r.x - moved.x) < 0.001, 'the move did not reach the database (others would not see it)');
       assert(!(await p.$('.sheet-wrap')), 'the note sheet opened after a drag');
       // someone else's
       const before = (await env.fake.sql("select data->'rect' as r from public.docs where id = 'other-pin-1'"))[0].r;
-      await hold(`.pg[data-p="${c}"] .pinb[data-nid="other-pin-1"]`, 70, 50);
+      // pinned notes sit in the margin by their line: moving one is moving it up or down
+      await hold(`.pg[data-p="${c}"] .pinb[data-nid="other-pin-1"]`, -30, 50);
       const mv = await p.evaluate(() => window.A.S.priv && window.A.S.priv.moved && window.A.S.priv.moved['other-pin-1']);
       const after = (await env.fake.sql("select data->'rect' as r from public.docs where id = 'other-pin-1'"))[0].r;
-      assert(mv && mv.x > before.x, 'not moved on my screen: ' + JSON.stringify(mv));
+      assert(mv && mv.y > before.y + 0.03, 'not moved on my screen: ' + JSON.stringify(mv) + ' from ' + JSON.stringify(before));
       assert(after.x === before.x && after.y === before.y, "someone else's note changed in the database");
       await H.shot(p, 'r08b-moved-notes');
       // put back, hide for me, bring back

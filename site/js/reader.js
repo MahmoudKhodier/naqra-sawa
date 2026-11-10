@@ -11,7 +11,7 @@
   const R = (A.R = {});
 
   const GAP = 14;
-  const TOP_PAD = 72;
+  const TOP_PAD = 88; // the top bar, with its «إنت فين» row
   const BOT_PAD = 150;
   /* Phones held sideways: the bars become side rails so the page gets the whole height. */
   const isLand = () => window.innerWidth > window.innerHeight && window.innerHeight <= 560;
@@ -85,8 +85,9 @@
   R.bookPref = () => U.store.get('rdBook', true) !== false;
   /* «وقفت هنا» marks on the edge: when they show (always / with the bars / off), how many, the line colour. */
   R.pillShow = () => {
-    const v = U.store.get('rdPillShow', U.store.get('rdPills', true) === false ? 'off' : 'always');
-    return v === 'bars' || v === 'off' ? v : 'always';
+    // by default the dots show with the bars only: while reading, the margin stays clear
+    const v = U.store.get('rdPillShow', U.store.get('rdPills', true) === false ? 'off' : 'bars');
+    return v === 'always' || v === 'off' ? v : 'bars';
   };
   R.pillsPref = () => R.pillShow() !== 'off';
   R.pillCount = () => ({ 8: 8, 12: 12, 20: 20 })[U.store.get('rdPillCount', 12)] || 12;
@@ -216,8 +217,9 @@
     // read stay as they were (any other page is looked around at; «كمّل من هنا» makes it reading)
     const noteVisit = !!opts.flash;
     if (opts.page && !noteVisit && (opts.read || (myW && start >= myW.from && start <= myW.to) || Math.abs(start - front) <= 2)) front = start;
+    const th = themeAtOpen(prefs);
     st = {
-      bookId, book, N: book.pages || 1, zoom: 1, theme: prefs.theme || 'day', mode: 'none',
+      bookId, book, N: book.pages || 1, zoom: 1, theme: th.theme, themeAuto: th.auto, mode: 'none',
       parts: (book.parts || []).map((p) => Object.assign({}, p, { pdf: null, loading: null })),
       sizeFix: {}, els: new Map(), want: [], busy: false, gen: 0, cur: start, lastSaved: start,
       pending: new Set(), dwell: new Map(), sessionPages: 0, flash: opts.flash || null, uiHidden: false,
@@ -239,11 +241,20 @@
     st.root = root;
     st.sc = root.querySelector('#rd-scroll');
     st.pagesEl = root.querySelector('#rd-pages');
+    st.pagesEl.classList.toggle('ltr', book.lang === 'en'); // which margin is the start of a line
     bind();
     marksUi();
     geom();
-    // Back to the zoom this book was read at (each PDF has its own), else the last zoom used.
-    const z0 = +U.store.get('zoom:' + bookId, prefs.zoom || 1) || 1;
+    // Back to the zoom this book was read at (each PDF has its own). «على قد الكلام» is kept as itself ('text') and
+    // fits again for the screen (upright on a phone; the page width when sideways). The first time a book opens on
+    // a phone held upright in free scrolling, that is where it starts (fitText below, before the first paint);
+    // otherwise the first time takes the last zoom used.
+    const zKept = U.store.get('zoom:' + bookId, null);
+    const upright = !st.land && (st.sc.clientWidth || window.innerWidth) < 640;
+    st.fitMode = !st.pagedPref && (zKept === 'text' || (zKept == null && upright));
+    st.autoFit = st.holdPaint = st.fitMode && upright;
+    const zNum = typeof zKept === 'number' ? zKept : null;
+    const z0 = st.fitMode ? 1 : zNum != null ? zNum : zKept === 'text' ? (st.pagedPref ? 0.01 : 1) : +prefs.zoom || 1;
     const [zMin, zMax] = zoomRange();
     if (st.pagedPref) {
       if (z0 > st.fitZ * 1.02) {
@@ -290,9 +301,23 @@
         st.root.querySelector('.rd').classList.toggle('land', land);
       }
       relayout();
+      if (st.fitMode && !st.paged) fitText('refit'); // turned sideways or back: fit the words to this screen
       chrome();
     }, 150);
     window.addEventListener('resize', st.onResize);
+    // a page colour never picked follows the app's look while the book is open too
+    st.onAppTheme = () => {
+      if (!st || !st.themeAuto) return;
+      const v = A.V && A.V.isDark && A.V.isDark() ? 'night' : 'day';
+      if (v === st.theme) return;
+      st.theme = v;
+      st.root.querySelector('.rd').dataset.theme = v;
+      sysRefresh();
+    };
+    st.themeObs = new MutationObserver(st.onAppTheme);
+    st.themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    st.darkQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    if (st.darkQ && st.darkQ.addEventListener) st.darkQ.addEventListener('change', st.onAppTheme);
     keepAwake(true);
     sysRefresh();
     if (A.Sys && R.fullPref()) A.Sys.fullscreen(true);
@@ -302,9 +327,21 @@
     try {
       await prepareSource();
       if (!st) return;
+      const s0 = st;
+      if (st.autoFit) {
+        // the first paint waits (a moment at most, once the file is here) for «على قد الكلام», so the page
+        // doesn't draw at one size and jump to another
+        await loadPart(partOf(st.cur)).catch(() => {});
+        if (st !== s0) return;
+        await Promise.race([fitText('auto'), new Promise((r) => setTimeout(r, 1500))]);
+        if (st !== s0) return;
+      }
+      st.holdPaint = false;
       update();
+      if (!st.autoFit) textBounds().then(() => st === s0 && zoomUi());
     } catch (e) {
       console.warn(e);
+      if (st) st.holdPaint = false;
       showError(e);
     }
   };
@@ -332,6 +369,8 @@
     keepAwake(false);
     document.removeEventListener('visibilitychange', st.onVis);
     window.removeEventListener('resize', st.onResize);
+    if (st.themeObs) st.themeObs.disconnect();
+    if (st.darkQ && st.darkQ.removeEventListener) st.darkQ.removeEventListener('change', st.onAppTheme);
     document.removeEventListener('keydown', onKey);
     for (const el of st.els.values()) freeEl(el);
     for (const p of st.parts) if (p.pdf) p.pdf.destroy().catch(() => {});
@@ -519,6 +558,7 @@
   /* a0: the point of the page that was under (ax, ay) before, e.g. where a pinch started; it is put back
      under (ax, ay), so the page follows the fingers. */
   function setZoom(z, ax, ay, a0) {
+    st.fitMode = false; // a zoom of your own (fitText sets it back after its own)
     const [zMin, zMax] = zoomRange();
     z = U.clamp(Math.round(z * 1000) / 1000, zMin, zMax);
     if (st.pagedPref && z < st.fitZ * 1.02) z = st.fitZ; // close enough to the whole page: settle on it
@@ -543,14 +583,121 @@
     const zl = st.root.querySelector('#rd-zoom');
     if (zl) zl.textContent = zoomText();
   }
+
+  /* ---------- «على قد الكلام»: the printed text block ---------- */
+  /* Where the words sit across the page, [from, to] in fractions of its width: from the words of the page on
+     screen and a few near it (the middle of what they say, so one wide table doesn't decide), kept per book.
+     It places the marks in the margins (beside the words, also when the white margins are cropped), and sets
+     the zoom of «على قد الكلام». A scanned book has no words: null, and nothing changes. */
+  const MARGIN = 24; // room kept on each side of the words for the marks, in screen pixels
+  async function textBounds() {
+    if (st.tb !== undefined) return st.tb;
+    const key = 'tb:' + st.bookId;
+    const kept = U.store.get(key, null);
+    if (Array.isArray(kept) && kept.length === 2) return setTb(kept[0] < kept[1] ? kept : null);
+    if (kept === 0) return setTb(null);
+    const s0 = st;
+    const lib = await R.pdfjs();
+    if (st !== s0) return null;
+    const x0s = [], x1s = [];
+    for (const p of [st.cur, st.cur + 1, st.cur + 2, st.cur - 1, st.cur + 3]) {
+      if (p < 1 || p > st.N || x0s.length >= 3) continue;
+      try {
+        const part = partOf(p);
+        const pdf = await loadPart(part);
+        if (st !== s0) return null;
+        const page = await pdf.getPage(p - part.from + 1);
+        const vp = page.getViewport({ scale: 1 });
+        if (vp.rotation) continue;
+        const tc = await page.getTextContent();
+        if (st !== s0) return null;
+        let a = 1, z = 0, n = 0;
+        for (const it of tc.items) {
+          if (!it.str || !it.str.trim() || !(it.width > 0)) continue;
+          const t = lib.Util.transform(vp.transform, it.transform);
+          const x = t[4] / vp.width, w = it.width / vp.width;
+          if (x < 0 || x + w > 1.001) continue;
+          a = Math.min(a, x);
+          z = Math.max(z, x + w);
+          n++;
+        }
+        if (n >= 6 && z - a > 0.3) x0s.push(a), x1s.push(z);
+      } catch (e) {}
+    }
+    if (st !== s0) return null;
+    if (!x0s.length) {
+      U.store.set(key, 0);
+      return setTb(null);
+    }
+    const mid = (xs) => xs.sort((a, b) => a - b)[(xs.length - 1) >> 1];
+    const tb = [r4(Math.max(0, mid(x0s) - 0.01)), r4(Math.min(1, mid(x1s) + 0.01))];
+    U.store.set(key, tb);
+    return setTb(tb);
+  }
+  function setTb(tb) {
+    st.tb = tb;
+    // the marks' columns: just outside the words, on each side (CSS: .pg-ov children use --tx0 / --tx1)
+    const el = st.pagesEl;
+    el.style.setProperty('--tx0', ((tb ? tb[0] : 0.07) * 100).toFixed(2) + '%');
+    el.style.setProperty('--tx1', ((tb ? tb[1] : 0.93) * 100).toFixed(2) + '%');
+    return tb;
+  }
+  /* The zoom that fits the words and a strip of margin for the marks across the screen; 0 when that is hardly
+     more than the page width (the margins are thin already). */
+  function textZoom(tb) {
+    const z = ((st.sc.clientWidth || st.baseW) - MARGIN * 2) / (st.baseW * (tb[1] - tb[0]));
+    return z >= 1.06 ? U.clamp(Math.round(z * 100) / 100, 1, 1.9) : 0;
+  }
+  /* To «على قد الكلام»: the words across the screen, centred, the line a third down the screen staying put; kept
+     for the book as 'text' (st.fitMode), so it fits again on another screen. Sideways or on a wide screen the
+     words are big already: the page width. how: 'user' (the ⋯ sheet: says so when there is nothing to crop),
+     'auto' (the first time a book opens: only while nothing was touched), 'refit' (the screen changed). */
+  async function fitText(how) {
+    if (!st || st.paged) return;
+    const s0 = st, u0 = st.userAt;
+    const user = how === 'user';
+    const tb = await textBounds();
+    if (st !== s0) return;
+    if (how === 'auto' && (st.userAt !== u0 || Math.abs(st.zoom - 1) > 0.002 || st.paged)) return;
+    const wide = st.land || st.sc.clientWidth >= 640;
+    const z = tb && !wide ? textZoom(tb) : 0;
+    if (user && !z) U.toast(!tb ? L('الكتاب ده مالوش هوامش نقصّها', 'This book has no margins to crop', 'لا توجد هوامش لقصّها في هذا الكتاب') : wide ? L('الكلام كبير كفاية على الشاشة دي', 'The text is big enough on this screen', 'النص كبير بما يكفي على هذه الشاشة') : L('الكلام مالي الصفحة بالفعل', 'The text already fills the page', 'النص يملأ الصفحة بالفعل'));
+    if (!z && !wide) return; // nothing to crop: the zoom stays what it is
+    const w = st.sc.clientWidth, h = st.sc.clientHeight;
+    const a = anchorAt(w / 2, h * 0.33);
+    if (z) a.fx = (tb[0] + tb[1]) / 2;
+    setZoom(z || 1, w / 2, h * 0.33, a);
+    st.fitMode = true;
+    savePrefs();
+  }
   function savePrefs() {
-    U.store.set('readerPrefs', { zoom: st.zoom, theme: st.theme, paged: st.pagedPref });
-    U.store.set('zoom:' + st.bookId, st.zoom);
+    // a page colour the reader never picked follows the app (night when the app is dark) and is not kept
+    const theme = st.themeAuto ? U.store.get('readerPrefs', {}).theme || 'day' : st.theme;
+    U.store.set('readerPrefs', { zoom: st.zoom, theme, paged: st.pagedPref });
+    U.store.set('zoom:' + st.bookId, st.fitMode ? 'text' : st.zoom);
+  }
+  /* Page colour: day / sepia / night, from the ⋯ sheet. Once picked it stays, whatever the app's look. */
+  function setTheme(v) {
+    if (!st || !['day', 'sepia', 'night'].includes(v)) return;
+    st.theme = v;
+    st.themeAuto = false;
+    U.store.set('rdThemeSet', true);
+    st.root.querySelector('.rd').dataset.theme = v;
+    savePrefs();
+    sysRefresh();
+  }
+  /* The page colour to open with: the one picked, else night when the app is dark (a cream page between dark
+     bars glares at night), else day. A sepia or night page from before counts as picked. */
+  function themeAtOpen(prefs) {
+    const picked = U.store.get('rdThemeSet', false) || (prefs.theme && prefs.theme !== 'day');
+    if (picked) return { theme: prefs.theme || 'day', auto: false };
+    return { theme: A.V && A.V.isDark && A.V.isDark() ? 'night' : 'day', auto: true };
   }
   function setPaged(on) {
     if (!st || (st.paged === on && st.pagedPref === on)) return;
     const p = st.cur;
     if (on || st.paged) st.zoom = 1; // leaving page-by-page: from the whole page to the page width
+    st.fitMode = false;
     st.paged = st.pagedPref = on;
     st.root.querySelector('.rd').classList.toggle('paged', on);
     savePrefs();
@@ -657,7 +804,7 @@
   }
 
   async function pump() {
-    if (!st || st.busy || !st.parts.length) return;
+    if (!st || st.busy || st.holdPaint || !st.parts.length) return;
     const p = st.want.find((x) => {
       const el = st.els.get(x);
       return el && !el.failed && !partOf(x).failed && Math.abs((el.rw || 0) - targetPx(x)) > 2;
@@ -925,6 +1072,9 @@
     let html = marks && marks[p] ? `<span class="pg-mark" title="${U.esc(L('علامة', 'Bookmark'))}">${U.icon('bookmark')}</span>` : '';
     const moved = (S.priv && S.priv.moved) || {};
     const hidden = (S.priv && S.priv.hidden) || {};
+    // People's marks never sit on the words: the highlight's colour stays on its lines, and who made it (or a
+    // pinned note) is a small mark in the margin where the line starts, one under the other when lines are close.
+    const tags = [];
     for (const n of ns) {
       if (!R.showsNote(n)) continue;
       if (n.by !== S.me && hidden[n.id]) continue;
@@ -936,18 +1086,31 @@
       const label = U.esc(D.authorName(n) + (n.text ? ': ' + n.text.slice(0, 80) : ''));
       const pv = n.my ? 'my' : n.priv ? 1 : '';
       if (r.w < 0.012 && r.h < 0.012) {
-        html += `<button class="pinb${n.priv ? ' priv' : ''}${mv ? ' moved' : ''}" data-nid="${U.esc(n.id)}" data-priv="${pv}" style="left:${r.x * 100}%;top:${r.y * 100}%;--c:${U.esc(col)}" aria-label="${label}">${D.authorAvatar(n, 'xs')}${rc ? `<i>${L.num(rc)}</i>` : ''}</button>`;
+        tags.push({ y: r.y, html: (top) => `<button class="pinb mg${n.priv ? ' priv' : ''}${mv ? ' moved' : ''}" data-nid="${U.esc(n.id)}" data-priv="${pv}" style="top:${top * 100}%;--c:${U.esc(col)}" aria-label="${label}">${D.authorAvatar(n, 'xs')}${rc ? `<i>${L.num(rc)}</i>` : ''}</button>` });
       } else {
-        html += `<button class="hlb k-${U.esc(n.kind || 'hl')}${n.priv ? ' priv' : ''}" data-nid="${U.esc(n.id)}" data-priv="${pv}" style="left:${r.x * 100}%;top:${r.y * 100}%;width:${r.w * 100}%;height:${r.h * 100}%;--c:${U.esc(col)};--a:${U.esc(D.color(n.by))}" aria-label="${label}"><span class="hl-tag">${D.authorAvatar(n, 'xs')}${n.kind === 'q' ? '<b>؟</b>' : ''}${rc + likes ? `<i>${L.num(rc + likes)}</i>` : ''}</span></button>`;
+        html += `<button class="hlb k-${U.esc(n.kind || 'hl')}${n.priv ? ' priv' : ''}" data-nid="${U.esc(n.id)}" data-priv="${pv}" style="left:${r.x * 100}%;top:${r.y * 100}%;width:${r.w * 100}%;height:${r.h * 100}%;--c:${U.esc(col)};--a:${U.esc(D.color(n.by))}" aria-label="${label}"></button>`;
+        tags.push({ y: r.y + Math.min(r.h, 0.03) / 2, html: (top) => `<button class="mt k-${U.esc(n.kind || 'hl')}${n.priv ? ' priv' : ''}" data-nid="${U.esc(n.id)}" data-priv="${pv}" data-tag="1" style="top:${top * 100}%;--c:${U.esc(col)}" tabindex="-1" aria-label="${label}">${D.authorAvatar(n, 'xs')}${n.kind === 'q' ? '<b>؟</b>' : ''}${rc + likes ? `<i>${L.num(rc + likes)}</i>` : ''}</button>` });
       }
+    }
+    // one under the other: at least a mark's height apart (24px on screen), and clear of «وقفت هنا»'s ribbon
+    const gap = 24 / Math.max(120, st.hs[p] || 800);
+    const pl0 = placeOf(st.bookId);
+    const plY = pl0 && pl0.p === p && (pl0.manual || pl0.y > 0.02) ? pl0.y : null;
+    tags.sort((a, b) => a.y - b.y);
+    let last = -1;
+    for (const t of tags) {
+      let y = Math.max(t.y, last + gap);
+      if (plY != null && Math.abs(y - plY) < gap) y = plY + gap;
+      last = y;
+      html += t.html(Math.min(y, 0.995));
     }
     // «الفهرس»: a small mark in the margin by each heading's line (◆ فصل ● مبحث ○ مطلب • فرع)
     if (A.Hd) {
-      const ltr = (st.book.lang || 'ar') === 'en';
+      // in the start margin, just outside the words (CSS: --tx0 / --tx1)
       for (const h of A.Hd.hand(st.bookId)) {
         if (h.page !== p || !R.showsHead(h)) continue;
         const l = U.clamp(+h.l || 1, 1, 4);
-        html += `<button class="hdm l${l}${h.by === S.me ? ' mine' : ''}${h.t ? '' : ' noname'}" data-act="hd-mark" data-hid="${U.esc(h.id)}" style="left:${ltr ? 6.2 : 93.8}%;top:${U.clamp(+h.y || 0, 0, 1) * 100}%" aria-label="${U.esc(A.Hd.name(l) + (h.t ? ': ' + A.Hd.title(Object.assign({ src: 'hand', p: h.page, b: h.b }, h)) : ''))}">${A.Hd.icon(l)}</button>`;
+        html += `<button class="hdm l${l}${h.by === S.me ? ' mine' : ''}${h.t ? '' : ' noname'}" data-act="hd-mark" data-hid="${U.esc(h.id)}" style="top:${U.clamp(+h.y || 0, 0, 1) * 100}%" aria-label="${U.esc(A.Hd.name(l) + (h.t ? ': ' + A.Hd.title(Object.assign({ src: 'hand', p: h.page, b: h.b }, h)) : ''))}">${A.Hd.icon(l)}</button>`;
       }
     }
     // reactions: one small bubble per line on the inner margin, the two most used emoji and how many
@@ -961,16 +1124,17 @@
     for (const [k, rs] of lines) {
       const cnt = new Map();
       for (const r of rs) cnt.set(r.e, (cnt.get(r.e) || 0) + 1);
-      const top = [...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map((x) => x[0]).join('');
+      const top = [...cnt.entries()].sort((a, b) => b[1] - a[1])[0][0]; // the most used one; how many as a badge
       const mine = rs.some((r) => r.by === S.me);
       const popIt = st.rxPop === p + ':' + k && mine;
       if (popIt) st.rxPop = null;
       html += `<button class="rx-m${mine ? ' mine' : ''}${popIt ? ' pop' : ''}" data-act="rx-show" data-p="${p}" data-k="${k}" style="top:${(k / RX_LINES) * 100}%" aria-label="${L(`ردود فعل: ${L.num(rs.length)}`, `Reactions: ${rs.length}`)}">${top}${rs.length > 1 ? `<i>${L.num(rs.length)}</i>` : ''}</button>`;
     }
-    // «وقفت هنا»: a line across the page, and pills along the edge to put it on any line with one tap.
+    // «وقفت هنا»: a ribbon in the start margin and a light band behind the line (never a rule through the words),
+    // and dots along the margin to put it on any line with one tap.
     const pl = placeOf(st.bookId);
     if (pl && pl.p === p && (pl.manual || pl.y > 0.02))
-      html += `<div class="place-line" style="top:${pl.y * 100}%"><button class="pl-tab" data-act="place-off" aria-label="${L('شيل علامة وقفت هنا', 'Remove the stopped-here line', 'أزل علامة وقفت هنا')}">${U.icon('bookmark')}<span>${L('وقفت هنا', 'Stopped here')}</span></button></div>`;
+      html += `<div class="place-line" style="top:${pl.y * 100}%"><button class="pl-tab" data-act="place-off" title="${L('وقفت هنا — دوس تشيلها', 'Stopped here — tap to remove', 'توقفت هنا — اضغط لإزالتها')}" aria-label="${L('شيل علامة وقفت هنا', 'Remove the stopped-here line', 'أزل علامة وقفت هنا')}">${U.icon('bookmark')}</button></div>`;
     if (R.pillsPref() && D.canWrite()) {
       const n = R.pillCount();
       for (let i = 0; i < n; i++) {
@@ -1469,17 +1633,14 @@
       <header class="rd-top">
         <button class="ib" data-act="close" aria-label="${L('رجوع', 'Back')}">${U.icon('back', 'flip')}</button>
         <div class="rd-title"><b dir="auto">${st.priv ? `<span class="rd-lock" title="${L('كتاب ليك لوحدك', 'A book only you can see', 'كتاب لك وحدك')}">${U.icon('lock')}</span>` : ''}${U.esc(b.title)}</b><span id="rd-wird"></span><span class="rd-wprog" id="rd-wprog" hidden></span></div>
-        <button class="rd-ahead" id="rd-ahead" data-act="ahead" hidden></button>
         <span class="rd-today" id="rd-today" title="${L('صفحات قريتها في الجلسة دي', 'Pages read this session', 'صفحات قرأتها في هذه الجلسة')}">${U.icon('scroll')}<b>+${L.num(0)}</b></span>
-        <label class="rd-pg"><input id="rd-pgin" inputmode="numeric" aria-label="${L('رقم الصفحة', 'Page number')}" value="${L.num(st.cur, { useGrouping: false })}"><span>/ ${L.num(st.N, { useGrouping: false })}</span></label>
         <div class="rd-acts">
           <button class="ib hide-sm" data-act="zout" aria-label="${L('تصغير', 'Zoom out')}">${U.icon('zout')}</button>
           <button class="ib hide-sm zl" data-act="fit" id="rd-zoom" aria-label="${L('ملء العرض', 'Fit width')}">${zoomText()}</button>
           <button class="ib hide-sm" data-act="zin" aria-label="${L('تكبير', 'Zoom in')}">${U.icon('zin')}</button>
-          <button class="ib rd-bm" data-act="bmark" id="rd-bm" aria-label="${L('علّم الصفحة', 'Bookmark this page')}">${U.icon('bookmark')}</button>
-          <button class="ib" data-act="theme" aria-label="${L('لون الصفحة', 'Page colour')}">${U.icon(st.theme === 'night' ? 'moon' : st.theme === 'sepia' ? 'scroll' : 'sun')}</button>
-          <button class="ib" data-act="panel" aria-label="${L('الملاحظات', 'Notes')}">${U.icon('list')}<i class="dot" id="rd-ncount" hidden></i></button>
-          <button class="ib" data-act="more" aria-label="${L('المزيد', 'More')}">${U.icon('more')}</button>
+          <button class="ib rd-bm" data-act="bmark" id="rd-bm" aria-label="${L('علّم الصفحة', 'Bookmark this page')}" title="${L('علّم الصفحة', 'Bookmark this page')}">${U.icon('bookmark')}</button>
+          <button class="ib" data-act="panel" aria-label="${L('الفهرس والملاحظات', 'Contents and notes', 'الفهرس والملاحظات')}" title="${L('الفهرس والملاحظات', 'Contents and notes', 'الفهرس والملاحظات')}">${U.icon('list')}<i class="dot" id="rd-ncount" hidden></i></button>
+          <button class="ib" data-act="more" aria-label="${L('الشكل والاختيارات', 'Look and options', 'الشكل والخيارات')}" title="${L('الشكل والاختيارات', 'Look and options', 'الشكل والخيارات')}">${U.icon('more')}</button>
         </div>
         <button class="rd-hstrip" id="rd-hstrip" data-act="hd-toc" hidden></button>
       </header>
@@ -1499,9 +1660,10 @@
             <button class="tool" data-tool="hl" data-act="tool">${U.icon('hl')}<span>${L('ظلّل', 'Highlight')}</span></button>
             <button class="tool" data-tool="pin" data-act="tool">${U.icon('pin')}<span>${L('ملاحظة', 'Note')}</span></button>
             ${A.Hd && A.Hd.canAdd(st.bookId) ? `<button class="tool tool-hd" data-tool="head" data-act="tool" aria-label="${L('عنوان للفهرس', 'A heading for the contents', 'عنوان للفهرس')}">${A.Hd.icon(1)}<span>${L('عنوان', 'Heading', 'عنوان')}</span></button>` : ''}
-            <button class="tool tool-eye" data-act="marks" id="rd-eye"></button>
+            <span class="tool-eye-w"><button class="tool tool-eye" data-act="marks" id="rd-eye"></button><span class="rd-ahead" id="rd-ahead" hidden></span></span>
           </div>
           <div class="rd-scrub" id="rd-scrub" dir="${dirBook}" role="slider" tabindex="0" aria-label="${L('مكانك في الكتاب', 'Position in book')}" aria-valuemin="1" aria-valuemax="${st.N}"></div>
+          <label class="rd-pg" title="${L('روح لصفحة', 'Go to a page', 'انتقل إلى صفحة')}"><input id="rd-pgin" inputmode="numeric" aria-label="${L('رقم الصفحة', 'Page number')}" value="${L.num(st.cur, { useGrouping: false })}"><span>${L('من', 'of', 'من')} ${L.num(st.N, { useGrouping: false })}</span></label>
         </div>
       </footer>
       <aside class="rd-panel" id="rd-panel" hidden></aside>
@@ -1521,6 +1683,7 @@
     const to = i >= 0 ? (ws[i + 1] || curW).to : reach + 30;
     const n = st.priv || !A.V.noSpoil || !A.V.noSpoil() ? 0 : [...S.notes.values()].filter((x) => x.b === st.bookId && x.by !== S.me && x.kind !== 'take' && x.page > reach && x.page <= to).length;
     el.hidden = !n;
+    st.ahead = n; // also said in the eye's panel, by «من غير حرق»
     if (n && el.dataset.n !== String(n)) {
       el.dataset.n = String(n);
       el.innerHTML = `👀<b>${L.num(n)}</b>`;
@@ -1895,15 +2058,13 @@
       if (curW) for (let p = curW.from; p <= curW.to; p++) if (st.pending.has(p) || (prog && U.rangesHas(prog.seen, p))) read++;
       const total = curW ? curW.to - curW.from + 1 : 0;
       const doneAt = curW && prog && prog.done && prog.done[curW.id];
-      const where = curW ? L(`صفحة ${L.num(st.cur - curW.from + 1)} من ${L.num(total)}`, `page ${st.cur - curW.from + 1} of ${total}`) : '';
+      // one short line under the title: the portion, the page in it, then a ✓ or the stars reached
+      const where = curW ? L(`ص ${L.num(st.cur - curW.from + 1)} من ${L.num(total)}`, `p. ${st.cur - curW.from + 1} of ${total}`) : '';
+      const sts = curW && read && read < total && !doneAt ? stations(curW, prog) : null;
       wEl.textContent = !curW
         ? L(`صفحة ${L.num(st.cur)} من ${L.num(st.N)}`, `Page ${st.cur} of ${st.N}`)
-        : doneAt
-          ? `${L(`الورد ${L.num(curW.n)} ✓`, `Portion ${curW.n} ✓`)} • ${L(`خلّصته ${L.day(U.isoKey(doneAt))}`, `done ${L.day(U.isoKey(doneAt))}`, `أنهيته ${L.day(U.isoKey(doneAt))}`)} • ${where}`
-          : `${L(`الورد ${L.num(curW.n)}`, `Portion ${curW.n}`)} • ${where} • ${read >= total ? L('قريت كل صفحاته', 'all pages read', 'قرأت كل صفحاته') : read ? (() => {
-              const sts = stations(curW, prog);
-              return `⭐ ${L(`${L.num(sts.done)} من ${L.num(sts.n)}`, `${sts.done} of ${sts.n}`)}`;
-            })() : L('لسه بادئ', 'just starting', 'في البداية')}`;
+        : `${L(`الورد ${L.num(curW.n)}`, `Portion ${curW.n}`)}${doneAt || read >= total ? ' ✓' : ''} · ${where}${sts && sts.done ? ` · ⭐ ${L(`${L.num(sts.done)} من ${L.num(sts.n)}`, `${sts.done} of ${sts.n}`)}` : ''}`;
+      wEl.title = doneAt ? L(`خلّصته ${L.day(U.isoKey(doneAt))}`, `Done ${L.day(U.isoKey(doneAt))}`, `أنهيته ${L.day(U.isoKey(doneAt))}`) : '';
     }
     wirdProgress(curW, prog);
     aheadUi(curW);
@@ -2145,13 +2306,8 @@
       else if (act === 'zin') setZoom(st.zoom * 1.2);
       else if (act === 'zout') setZoom(st.zoom / 1.2);
       else if (act === 'fit') setZoom(baseZoom());
-      else if (act === 'theme') {
-        st.theme = { day: 'sepia', sepia: 'night', night: 'day' }[st.theme] || 'day';
-        root.dataset.theme = st.theme;
-        t.innerHTML = U.icon(st.theme === 'night' ? 'moon' : st.theme === 'sepia' ? 'scroll' : 'sun');
-        savePrefs();
-        sysRefresh();
-      } else if (act === 'tool') setMode(t.dataset.tool);
+      else if (act === 'theme') setTheme(t.dataset.v || { day: 'sepia', sepia: 'night', night: 'day' }[st.theme] || 'day');
+      else if (act === 'tool') setMode(t.dataset.tool);
       else if (act === 'hd-mark') {
         st.cardTop = st.sc.scrollTop;
         A.Hd.card(t, st.bookId, t.dataset.hid);
@@ -2393,7 +2549,7 @@
         ${people.length ? `<section><span class="mk-l">${L('الناس', 'People', 'الأشخاص')}<span class="mk-pl"><button class="lnk sm" data-act="mk-people" data-v="all">${L('الكل', 'All')}</button>•<button class="lnk sm" data-act="mk-people" data-v="none">${L('محدش', 'Nobody', 'لا أحد')}</button></span></span>
           <div class="mk-people">${people.map((u) => `<button class="mk-p${pOn(u) ? '' : ' off'}" aria-pressed="${pOn(u)}" data-act="mk-person" data-u="${U.esc(u)}">${D.avatar(u, 'sm')}<span dir="auto">${U.esc(D.name(u))}</span>${cnt((n) => n.by === u) ? `<i>${L.num(cnt((n) => n.by === u))}</i>` : ''}</button>`).join('')}</div></section>` : ''}
       </div>
-      <button class="mk-ns" data-act="mk-nospoil" aria-pressed="${!!(A.V.noSpoil && A.V.noSpoil())}"><span>${L('من غير حرق', 'No spoilers', 'بلا حرق')}<small>${L('إضافات الصفحات اللي لسه ماوصلتهاش تستناك', "Notes on pages you haven't reached wait for you", 'إضافات الصفحات التي لم تصلها تنتظرك')}</small></span><i class="sw${A.V.noSpoil && A.V.noSpoil() ? ' on' : ''}"></i></button>
+      <button class="mk-ns" data-act="mk-nospoil" aria-pressed="${!!(A.V.noSpoil && A.V.noSpoil())}"><span>${L('من غير حرق', 'No spoilers', 'بلا حرق')}<small>${st.ahead ? `👀 ${L(`${L.count(st.ahead, 'note')} من الحلقة مستنياك في الصفحات الجاية`, `${st.ahead} note${st.ahead > 1 ? 's' : ''} from the circle wait for you ahead`, `${L.count(st.ahead, 'note')} من الحلقة بانتظارك في الصفحات القادمة`)}` : L('إضافات الصفحات اللي لسه ماوصلتهاش تستناك', "Notes on pages you haven't reached wait for you", 'إضافات الصفحات التي لم تصلها تنتظرك')}</small></span><i class="sw${A.V.noSpoil && A.V.noSpoil() ? ' on' : ''}"></i></button>
       <p class="mk-foot">${L('إضافاتك إنت بتفضل ظاهرة، إلا في «صفحة نضيفة».', 'Your own marks always show, except on a clean page.', 'إضافاتك تبقى ظاهرة دائمًا، إلا في «صفحة نظيفة».')}</p>`;
   }
   /* A kind or a person on or off. From «بتاعي بس» or «صفحة نضيفة» everything starts shown again first. */
@@ -2496,40 +2652,90 @@
     </button>`;
   }
 
+  /* ⋯: the page's look on top (size and colour: taps there keep the sheet open, so the change shows behind it),
+     then the rest in four short groups: reading, this portion, the book, the view. */
   function moreMenu() {
     const b = st.book;
     const marks = (S.priv && S.priv.marks && S.priv.marks[st.bookId]) || {};
     const marked = !!marks[st.cur];
-    A.V.menu([
-      { ic: 'list', t: L('الفهرس', 'Contents'), fn: () => R.showContents() },
-      { ic: 'bookmark', t: marked ? L('شيل العلامة من الصفحة دي', 'Remove bookmark here', 'أزل العلامة من هذه الصفحة') : L('علّم الصفحة دي', 'Bookmark this page', 'علّم هذه الصفحة'), fn: () => A.V.toggleMark(st.bookId, st.cur) },
-      st.focus ? { ic: 'clock', t: L('خلّص قعدة التركيز', 'End the focus session', 'أنهِ جلسة التركيز'), fn: () => focusEnd(false) } : { ic: 'clock', t: L('قعدة تركيز', 'Focus session', 'جلسة تركيز'), fn: focusSheet },
-      st.pagedPref
-        ? { ic: 'scroll', t: L('تمرير متواصل', 'Continuous scrolling'), fn: () => setPaged(false) }
-        : { ic: 'book', t: L('صفحة صفحة (زي الكتاب)', 'Page by page (like a book)', 'صفحة صفحة (مثل الكتاب)'), fn: () => setPaged(true) },
-      S.sample ? { ic: 'claude', t: L('اسأل Claude عن الصفحة دي', 'Ask Claude about this page', 'اسأل Claude عن هذه الصفحة'), fn: () => A.V.askPage(st.bookId, st.cur) } : null,
-      ...boundItems(),
-      st.priv ? null : { ic: 'chat', t: L('نقاش الكتاب', 'Book discussion'), fn: () => { R.close(); A.V.go('book-' + b.id, { tab: 'talk' }); } },
-      A.V.exportSheet ? { ic: 'share', t: L('ابعت نسخة', 'Send a copy', 'أرسل نسخة'), fn: () => A.V.exportSheet({ b: b.id, send: true }) } : null,
-      ...(() => {
-        const v = R.marksPref();
-        const o = {
-          all: { ic: 'eye', t: L('اظهر إضافات الكل', "Show everyone's highlights and notes", 'أظهر إضافات الجميع'), fn: () => R.setMarks('all') },
-          mine: { ic: v === 'all' ? 'eyeoff' : 'eye', t: v === 'all' ? L('اخفي إضافات الباقيين', "Hide others' highlights and notes", 'أخفِ إضافات الآخرين') : L('اظهر إضافاتي بس', 'Show only mine', 'أظهر إضافاتي فقط'), fn: () => R.setMarks('mine') },
-          none: { ic: 'eyeoff', t: L('صفحة نضيفة (اخفي كل الإضافات)', 'Clean page (hide all highlights and notes)', 'صفحة نظيفة (أخفِ كل الإضافات)'), fn: () => R.setMarks('none') },
-        };
-        return MARKS.filter((k) => k !== v).map((k) => o[k]);
-      })(),
-      st.paged ? { ic: 'book', t: R.bookPref() ? L('شكل عادي للصفحة', 'Plain page') : L('شكل الكتاب', 'Book look'), fn: () => R.setBookLook(!R.bookPref()) } : null,
-      A.Sys && A.Sys.canOrient() ? (isLand() ? { ic: 'swap', t: L('اقلب بالطول', 'Turn upright'), fn: () => orientTo('portrait') } : { ic: 'swap', t: L('اقلب بالعرض', 'Turn sideways'), fn: () => orientTo('landscape') }) : null,
-      st.oriented ? { ic: 'swap', t: L('لف مع الموبايل', 'Follow the phone', 'اتبع اتجاه الهاتف'), fn: () => orientTo('auto') } : null,
-      st.counted.size || (D.prog(st.bookId) || {}).seen ? { ic: 'scroll', t: L('شيل صفحات من المقروء', 'Un-count pages', 'أزل صفحات من المقروء'), fn: uncountSheet } : null,
-      R.hiddenHere().length ? { ic: 'eye', t: L(`رجّع الملاحظات اللي خبّيتها (${L.num(R.hiddenHere().length)})`, `Show the notes you hid (${R.hiddenHere().length})`, `أظهر الملاحظات التي أخفيتها (${L.num(R.hiddenHere().length)})`), fn: () => { const ids = R.hiddenHere(); D.privUpdate((cur) => { const h = Object.assign({}, cur.hidden); for (const id of ids) delete h[id]; return Object.assign(cur, { hidden: h }); }); } } : null,
-      st.land ? { ic: 'swap', t: R.toolsSide() === 'left' ? L('انقل الأدوات لليمين', 'Move the tools to the right', 'انقل الأدوات إلى اليمين') : L('انقل الأدوات للشمال', 'Move the tools to the left', 'انقل الأدوات إلى اليسار'), fn: () => R.setToolsSide(R.toolsSide() === 'left' ? 'right' : 'left') } : null,
-      { ic: 'zin', t: L('تكبير', 'Zoom in'), fn: () => setZoom(st.zoom * 1.25), cls: 'show-sm' },
-      { ic: 'zout', t: L('تصغير', 'Zoom out'), fn: () => setZoom(st.zoom / 1.25), cls: 'show-sm' },
-      { ic: 'fit', t: L('ملء العرض', 'Fit width'), fn: () => setZoom(1), cls: 'show-sm' },
-    ].filter(Boolean));
+    const hid = R.hiddenHere().length;
+    const groups = [
+      [L('القراية', 'Reading', 'القراءة'), [
+        { ic: 'list', t: L('الفهرس', 'Contents'), fn: () => R.showContents() },
+        { ic: 'bookmark', t: marked ? L('شيل علامة الصفحة', 'Remove the bookmark', 'أزل علامة الصفحة') : L('علّم الصفحة دي', 'Bookmark this page', 'علّم هذه الصفحة'), fn: () => A.V.toggleMark(st.bookId, st.cur) },
+        st.focus ? { ic: 'clock', t: L('خلّص قعدة التركيز', 'End the focus session', 'أنهِ جلسة التركيز'), fn: () => focusEnd(false) } : { ic: 'clock', t: L('قعدة تركيز', 'Focus session', 'جلسة تركيز'), fn: focusSheet },
+        hid ? { ic: 'eye', t: L(`رجّع الملاحظات اللي خبّيتها (${L.num(hid)})`, `Show the notes you hid (${hid})`, `أظهر الملاحظات التي أخفيتها (${L.num(hid)})`), fn: () => { const ids = R.hiddenHere(); D.privUpdate((cur) => { const h = Object.assign({}, cur.hidden); for (const id of ids) delete h[id]; return Object.assign(cur, { hidden: h }); }); } } : null,
+      ]],
+      [L('الورد ده', 'This portion', 'هذا الورد'), [
+        ...boundItems(),
+        st.counted.size || (D.prog(st.bookId) || {}).seen ? { ic: 'scroll', t: L('شيل صفحات من المقروء', 'Un-count pages', 'أزل صفحات من المقروء'), fn: uncountSheet } : null,
+      ]],
+      [L('الكتاب', 'The book', 'الكتاب'), [
+        st.priv ? null : { ic: 'chat', t: L('نقاش الكتاب', 'Book discussion'), fn: () => { R.close(); A.V.go('book-' + b.id, { tab: 'talk' }); } },
+        A.V.exportSheet ? { ic: 'share', t: L('ابعت نسخة', 'Send a copy', 'أرسل نسخة'), fn: () => A.V.exportSheet({ b: b.id, send: true }) } : null,
+        S.sample ? { ic: 'claude', t: L('اسأل Claude عن الصفحة دي', 'Ask Claude about this page', 'اسأل Claude عن هذه الصفحة'), fn: () => A.V.askPage(st.bookId, st.cur) } : null,
+      ]],
+      [L('العرض', 'View', 'العرض'), [
+        st.pagedPref
+          ? { ic: 'scroll', t: L('تمرير متواصل', 'Continuous scrolling'), fn: () => setPaged(false) }
+          : { ic: 'book', t: L('صفحة صفحة', 'Page by page', 'صفحة صفحة'), fn: () => setPaged(true) },
+        st.paged ? { ic: 'book', t: R.bookPref() ? L('شكل عادي للصفحة', 'Plain page') : L('شكل الكتاب', 'Book look'), fn: () => R.setBookLook(!R.bookPref()) } : null,
+        A.Sys && A.Sys.canOrient() ? (isLand() ? { ic: 'swap', t: L('اقلب بالطول', 'Turn upright'), fn: () => orientTo('portrait') } : { ic: 'swap', t: L('اقلب بالعرض', 'Turn sideways'), fn: () => orientTo('landscape') }) : null,
+        st.oriented ? { ic: 'swap', t: L('لف مع الموبايل', 'Follow the phone', 'اتبع اتجاه الهاتف'), fn: () => orientTo('auto') } : null,
+        st.land ? { ic: 'swap', t: R.toolsSide() === 'left' ? L('انقل الأدوات لليمين', 'Move the tools to the right', 'انقل الأدوات إلى اليمين') : L('انقل الأدوات للشمال', 'Move the tools to the left', 'انقل الأدوات إلى اليسار'), fn: () => R.setToolsSide(R.toolsSide() === 'left' ? 'right' : 'left') } : null,
+      ]],
+    ];
+    const items = [];
+    const html = `<div class="rdm-look" tabindex="-1" autofocus>${lookHtml()}</div>${groups
+      .map(([t, list]) => {
+        list = list.filter(Boolean);
+        if (!list.length) return '';
+        return `<section class="rdm-g"><h4>${t}</h4><div class="menu">${list.map((it) => `<button class="mi" data-i="${items.push(it) - 1}">${U.icon(it.ic)}<span>${it.t}</span></button>`).join('')}</div></section>`;
+      })
+      .join('')}`;
+    A.V.sheet({
+      title: L('اختيارات القراية', 'Reading options', 'خيارات القراءة'),
+      html,
+      cls: 'menu-sheet rd-more',
+      onMount: (body, api) =>
+        body.addEventListener('click', (e) => {
+          const lk = e.target.closest('[data-lk]');
+          if (lk && st) {
+            const v = lk.dataset.lk;
+            if (v === 'zin') setZoom(st.zoom * 1.15);
+            else if (v === 'zout') setZoom(st.zoom / 1.15);
+            else if (v === 'fit') setZoom(baseZoom());
+            else if (v === 'text') fitText('user');
+            else setTheme(v);
+            const box = body.querySelector('.rdm-look');
+            if (box) {
+              box.innerHTML = lookHtml();
+              // the tapped button is gone: keep the focus in the sheet (Escape and the back button still close it)
+              box.focus({ preventScroll: true });
+              if (v === 'text') setTimeout(() => body.contains(box) && ((box.innerHTML = lookHtml()), box.focus({ preventScroll: true })), 400);
+            }
+            return;
+          }
+          const it = e.target.closest('[data-i]');
+          if (!it) return;
+          api.close();
+          items[+it.dataset.i].fn();
+        }),
+    });
+  }
+  /* The look row of the ⋯ sheet: − size + (the size in the middle goes back to the page width), «على قد
+     الكلام» (the printed margins cropped) and three page colours. */
+  function lookHtml() {
+    const tb = st.tb;
+    const textZ = tb && textZoom(tb);
+    const atText = st.fitMode && textZ;
+    const atFit = !st.fitMode && Math.abs(st.zoom - baseZoom()) < 0.01;
+    const sw = [['day', L('نهار', 'Day', 'نهار')], ['sepia', L('سيبيا', 'Sepia', 'سيبيا')], ['night', L('ليل', 'Night', 'ليل')]];
+    return `<div class="rdm-row"><span class="rdm-l">${L('حجم الصفحة', 'Page size', 'حجم الصفحة')}</span>
+        <div class="rdm-zoom"><button type="button" data-lk="zout" aria-label="${L('صغّر', 'Smaller', 'صغّر')}">${U.icon('zout')}</button><button type="button" class="rdm-pct${atFit ? ' on' : ''}" data-lk="fit" data-v="fit" aria-label="${L('ملء العرض', 'Fit width')}"><b>${zoomText()}</b><small>${L('ملء العرض', 'Fit width')}</small></button><button type="button" data-lk="zin" aria-label="${L('كبّر', 'Bigger', 'كبّر')}">${U.icon('zin')}</button></div></div>
+      ${textZ && !st.paged ? `<button type="button" class="rdm-text${atText ? ' on' : ''}" data-lk="text" aria-pressed="${!!atText}">${U.icon('fit')}<span>${L('على قد الكلام', 'Fit the text', 'على قدر النص')}<small>${L('من غير الهوامش البيضا', 'without the white margins', 'دون الهوامش البيضاء')}</small></span></button>` : ''}
+      <div class="rdm-row"><span class="rdm-l">${L('لون الصفحة', 'Page colour', 'لون الصفحة')}</span>
+        <div class="rdm-th" role="radiogroup">${sw.map(([k, t]) => `<button type="button" role="radio" class="th-${k}${st.theme === k ? ' on' : ''}" aria-checked="${st.theme === k}" data-lk="${k}" data-act="theme" data-v="${k}"><i></i><span>${t}</span></button>`).join('')}</div></div>`;
   }
 
   /* For whoever plans the book (owner, admins, who added it): end a portion on the page on screen, so a
@@ -2965,6 +3171,8 @@
   R._anchor = () => st && anchorAt(st.sc.clientWidth / 2, st.sc.clientHeight * 0.3);
   R._fitZ = () => st && st.fitZ;
   R._zoom = (z) => st && setZoom(z);
+  R._theme = (v) => st && setTheme(v); // for tests: the ⋯ sheet's page colours
+  R._tb = () => st && st.tb; // for tests: where the words sit across the page
   R._paged = (on) => st && setPaged(on);
   R._counted = (p) => !!st && (st.pending.has(p) || U.rangesHas((D.prog(st.bookId) || {}).seen, p) || D.outboxHas(st.bookId, p));
   R._awake = () => !!st && (nativeAwake || (!!wakeLock && wakeLock !== 'pending') || !!st.awakeTried);
