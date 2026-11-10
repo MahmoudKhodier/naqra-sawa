@@ -1274,9 +1274,10 @@
     st.root.querySelector('.rd').appendChild(el);
     if (A.Lot) A.Lot.mount(el);
     else el.querySelectorAll('.lot').forEach((i) => (i.textContent = i.dataset.fb));
-    const r = el.getBoundingClientRect();
+    // its size as laid out: it pops in from small, so the box on screen is scaled down at first
+    const r = { width: el.offsetWidth, height: el.offsetHeight };
     const host = st.root.querySelector('.rd').getBoundingClientRect();
-    el.style.left = U.clamp(x - host.left - r.width / 2, 8, host.width - r.width - 8) + 'px';
+    el.style.left = U.clamp(x - host.left - r.width / 2, 8, Math.max(8, host.width - r.width - 8)) + 'px';
     // well above the finger, so it doesn't hide the line and the finger has to move up to pick
     el.style.top = U.clamp(y - host.top - r.height - 58, 8, host.height - r.height - 8) + 'px';
     st.rx = { p, k, el };
