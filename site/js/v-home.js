@@ -112,7 +112,7 @@
       const fin = prog && prog.finished;
       return `<section class="card wcard hero">${head(`<p class="hi-w">${L('خلّصت كل الأوراد!', 'All portions done!', 'أنهيت كل الأوراد!')}</p><p class="hi-sub">${fin ? L('وخلّصت الكتاب كمان. شجّع الباقيين 👏', 'And you finished the book. Cheer the others on 👏', 'وأنهيت الكتاب أيضًا. شجّع الآخرين 👏') : L('فاضل تعلّم إنك خلّصت الكتاب', 'Mark the book as finished', 'بقي أن تعلّم أنك أنهيت الكتاب')}</p>`)}
         ${pathStrip(b, ws, null)}
-        <div class="hero-acts">${!fin && D.canWrite() ? `<button class="btn gold big" data-act="finish-book" data-b="${esc(b.id)}">${icon('trophy')}${L('خلّصت الكتاب', 'I finished the book', 'أنهيت الكتاب')}</button>` : ''}<button class="btn ghost big" data-go="book-${esc(b.id)}">${L('صفحة الكتاب', 'Book page')}</button></div>
+        <div class="hero-acts">${!fin && D.canWrite() ? `<button class="btn big" data-act="finish-book" data-b="${esc(b.id)}">${icon('trophy')}${L('خلّصت الكتاب', 'I finished the book', 'أنهيت الكتاب')}</button>` : ''}<button class="btn ghost big" data-go="book-${esc(b.id)}">${L('صفحة الكتاب', 'Book page')}</button></div>
       </section>`;
     }
     const total = w.to - w.from + 1;
@@ -135,7 +135,7 @@
       ? `<div class="catchup">
           ${ready.length > 1
             ? `<button class="btn jade sm" data-act="mark-wirds" data-b="${esc(b.id)}" data-ws="${esc(ready.map((x) => x.id).join(','))}">${icon('check')}${L(`علّم الأوراد ${L.num(ready[0].n)}–${L.num(ready[ready.length - 1].n)} خلصوا`, `Mark portions ${ready[0].n}–${ready[ready.length - 1].n} done`, `علّم أنك أنهيت الأوراد ${L.num(ready[0].n)}–${L.num(ready[ready.length - 1].n)}`)}</button>`
-            : `<span>${icon('bolt')}${L(`اقرا ${L.count(Math.min(10, bh.pages), 'page')} بس النهارده وانت كده بتقرّب`, `Just ${Math.min(10, bh.pages)} pages today and you're closer`, `اقرأ ${L.count(Math.min(10, bh.pages), 'page')} فقط اليوم وستقترب`)}</span><button class="btn gold sm" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}">${icon('play', 'flip-rtl')}${L(`يلا ${L.count(Math.min(10, bh.pages), 'page')}`, `Go: ${Math.min(10, bh.pages)} pages`, `هيا: ${L.count(Math.min(10, bh.pages), 'page')}`)}</button>`}
+            : `<span>${icon('bolt')}${L(`اقرا ${L.count(Math.min(10, bh.pages), 'page')} بس النهارده وانت كده بتقرّب`, `Just ${Math.min(10, bh.pages)} pages today and you're closer`, `اقرأ ${L.count(Math.min(10, bh.pages), 'page')} فقط اليوم وستقترب`)}</span><button class="btn ghost sm" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}">${icon('play', 'flip-rtl')}${L(`يلا ${L.count(Math.min(10, bh.pages), 'page')}`, `Go: ${Math.min(10, bh.pages)} pages`, `هيا: ${L.count(Math.min(10, bh.pages), 'page')}`)}</button>`}
           <button class="lnk" data-act="catch-up" data-b="${esc(b.id)}">${L('خطة اللحاق', 'Catch-up plan')}</button>
         </div>`
       : '';
@@ -478,7 +478,7 @@
             ? L(`تشجيع من ${esc(D.name(p.from))} 👏`, `${esc(D.name(p.from))} is cheering you on 👏`)
             : L(`تذكير من ${esc(D.name(p.from))} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراية'} 👋`, `${esc(D.name(p.from))} nudged you${w ? ` about portion ${w.n}` : ''} 👋`, `تذكير من ${esc(D.name(p.from))} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراءة'} 👋`);
         return `<div class="poke ${p.kind}">${D.avatar(p.from, 'sm')}<span>${txt}<small>${L.ago(p.at)}</small></span>
-          ${p.kind === 'poke' && b ? `<button class="btn sm" data-act="read" data-b="${esc(b.id)}">${L('اقرأ', 'Read')}</button>` : D.canWrite() ? `<button class="btn sm ghost" data-act="poke" data-to="${esc(p.from)}" data-kind="cheer">${L('رد التشجيع', 'Cheer back')}</button>` : ''}
+          ${p.kind === 'poke' && b ? `<button class="btn sm ghost" data-act="read" data-b="${esc(b.id)}">${L('اقرأ', 'Read')}</button>` : D.canWrite() ? `<button class="btn sm ghost" data-act="poke" data-to="${esc(p.from)}" data-kind="cheer">${L('رد التشجيع', 'Cheer back')}</button>` : ''}
           <button class="ib sm" data-act="dismiss-poke" data-id="${esc(p.id)}" aria-label="${L('إخفاء', 'Dismiss')}">${icon('close')}</button></div>`;
       })
       .join('')}</section>`;
@@ -713,7 +713,7 @@
           <input id="join-name" maxlength="40" required autocomplete="nickname" dir="auto" value="${esc(pname)}" placeholder="${L('مثلا: محمود', 'e.g. Sam', 'مثلًا: محمود')}">
           <span class="lbl">${L('اختار علامة (اختياري — تقدر تغيّرها بعدين من الإعدادات)', 'Pick a mark (optional — you can change it later in Settings)', 'اختر علامة (اختياري — يمكنك تغييرها لاحقًا من الإعدادات)')}</span>
           <div class="emo" role="radiogroup">${(V.firstMarks ? V.firstMarks() : V.EMOJI.slice(0, 16)).map((e) => `<button type="button" class="emo-b char" data-emo="${e}" aria-label="${e}">${A.Lot ? `<i class="lot" data-lot="${A.Lot.code(e)}" data-key="ob-${A.Lot.code(e)}" data-fb="${e}"></i>` : e}</button>`).join('')}</div>
-          <button class="btn gold big full" type="submit">${L('انضم للحلقة', 'Join the circle', 'انضم إلى الحلقة')}</button>
+          <button class="btn big full" type="submit">${L('انضم للحلقة', 'Join the circle', 'انضم إلى الحلقة')}</button>
         </form>`
           : `<div class="ro-note">${icon('eye')}<p>${L('مش قادر تكتب في الحلقة دي دلوقتي. اطلب لينك دعوة جديد من صاحب الحلقة.', 'You cannot write in this circle right now. Ask the owner for a new invite link.', 'لا يمكنك الكتابة في هذه الحلقة الآن. اطلب رابط دعوة جديدًا من صاحب الحلقة.')}</p><button class="btn ghost" data-act="view-only">${L('اتفرّج بس', 'Just look around', 'تصفّح فقط')}</button></div>`}
       </div>

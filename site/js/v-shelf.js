@@ -225,7 +225,7 @@
       html: `<span class="lbl">${L('التقييم', 'Rating')}</span><div class="chips wrap" data-g="rating">${[0, 3, 4, 5].map((n) => chip('rating', n, n ? `★ ${L.num(n)}${n < 5 ? '+' : ''}` : L('أي تقييم', 'Any', 'أي تقييم'), pick.rating === n)).join('')}</div>
         ${tags.length ? `<span class="lbl">${L('التصنيف', 'Tag')}</span><div class="chips wrap" data-g="tag">${chip('tag', '', L('الكل', 'All'), !pick.tag)}${tags.map(([k]) => chip('tag', k, tagName(k), pick.tag === k)).join('')}</div>` : ''}
         ${lists.length ? `<span class="lbl">${L('الرف', 'Shelf')}</span><div class="chips wrap" data-g="list">${chip('list', '', L('الكل', 'All'), !pick.list)}${lists.map(([n, c]) => chip('list', n, `${esc(n)} (${L.num(c)})`, pick.list === n)).join('')}</div>` : ''}
-        <div class="row-btns end"><button class="btn ghost" data-clear>${L('شيل الكل', 'Clear all', 'أزل الكل')}</button><button class="btn gold" data-apply>${icon('check')}${L('وريني', 'Show', 'اعرض')}</button></div>`,
+        <div class="row-btns end"><button class="btn ghost" data-clear>${L('شيل الكل', 'Clear all', 'أزل الكل')}</button><button class="btn" data-apply>${icon('check')}${L('وريني', 'Show', 'اعرض')}</button></div>`,
       onMount: (body, api) =>
         body.addEventListener('click', (e) => {
           const c = e.target.closest('[data-k]');
@@ -292,7 +292,7 @@
       let done = false;
       const api = V.sheet({
         title: label,
-        html: `<form class="form" id="ask-f"><input id="ask-v" maxlength="40" dir="auto" value="${esc(value)}" autofocus><div class="row-btns end"><button class="btn gold">${icon('check')}${L('تمام', 'OK', 'حسنًا')}</button></div></form>`,
+        html: `<form class="form" id="ask-f"><input id="ask-v" maxlength="40" dir="auto" value="${esc(value)}" autofocus><div class="row-btns end"><button class="btn">${icon('check')}${L('تمام', 'OK', 'حسنًا')}</button></div></form>`,
         onMount: (body) =>
           body.addEventListener('submit', (e) => {
             e.preventDefault();
@@ -370,7 +370,7 @@
         <span class="lbl">${L('رفوفي', 'My shelves', 'رفوفي')} <small class="muted">${L('(اختياري: «كلاسيكيات»، «أعيده»…)', '(optional: “Classics”, “Re-read”…)', '(اختياري: «كلاسيكيات»، «أعيده»…)')}</small></span>
         <div class="chips wrap" id="sf-lists">${[...new Set([...V.shelfLists(S.me).map(([n]) => n), ...(v.lists || [])])].map((n) => `<button type="button" class="chip${(v.lists || []).includes(n) ? ' on' : ''}" data-list="${esc(n)}"><span dir="auto">${esc(n)}</span></button>`).join('')}
           <span class="sf-newlist"><input id="sf-list-new" maxlength="40" dir="auto" placeholder="${L('رف جديد…', 'New shelf…', 'رف جديد…')}" aria-label="${L('اسم رف جديد', 'New shelf name', 'اسم رف جديد')}"><button type="button" class="chip" data-addlist aria-label="${L('ضيف الرف', 'Add shelf', 'أضف الرف')}">${icon('plus')}</button></span></div>
-        <div class="row-btns end"><button class="btn gold">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
+        <div class="row-btns end"><button class="btn">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
       onMount: (body, api) => {
         V.bindStars(body);
         if (A.B) {
@@ -509,12 +509,12 @@
           ${it.reads && it.reads.length ? `<p class="sd-reads">${icon('refresh')}${L(`قريته ${L.num(it.reads.length + 1)} مرات`, `Read ${it.reads.length + 1} times`, `قرأته ${L.num(it.reads.length + 1)} مرات`)}<small>${[...it.reads.map((r) => r.finished), it.finished].filter(Boolean).map((f2) => (f2.length === 4 ? L.num(+f2, { useGrouping: false }) : L.monthYear(f2))).join(' • ')}</small></p>` : ''}
         </div></div>
         ${it.review ? `<blockquote class="review" dir="auto">${esc(it.review)}</blockquote>` : ''}
-        ${mine && D.canWrite() && !it.virtual ? `<div class="sd-move">${it.status === 'want' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('بدأت أقرأه', 'Started it', 'بدأت قراءته')}</button>` : ''}${it.status === 'dnf' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('رجعت أقرأه', 'Reading it again', 'عدت إلى قراءته')}</button>` : ''}${it.status === 'want' || it.status === 'reading' ? `<button class="btn gold" data-move="read">${icon('check')}${L('خلّصته', 'Finished it', 'أنهيته')}</button>` : ''}${it.status === 'reading' ? `<button class="btn ghost" data-move="dnf">${icon('close')}${L('سبته', 'Didn’t finish', 'لم أكمله')}</button>` : ''}${it.status === 'read' ? `<button class="btn ghost" data-reread>${icon('refresh')}${L('قريته تاني', 'Read it again', 'قرأته مرة أخرى')}</button>` : ''}</div>` : ''}
+        ${mine && D.canWrite() && !it.virtual ? `<div class="sd-move">${it.status === 'want' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('بدأت أقرأه', 'Started it', 'بدأت قراءته')}</button>` : ''}${it.status === 'dnf' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('رجعت أقرأه', 'Reading it again', 'عدت إلى قراءته')}</button>` : ''}${it.status === 'want' || it.status === 'reading' ? `<button class="btn jade" data-move="read">${icon('check')}${L('خلّصته', 'Finished it', 'أنهيته')}</button>` : ''}${it.status === 'reading' ? `<button class="btn ghost" data-move="dnf">${icon('close')}${L('سبته', 'Didn’t finish', 'لم أكمله')}</button>` : ''}${it.status === 'read' ? `<button class="btn ghost" data-reread>${icon('refresh')}${L('قريته تاني', 'Read it again', 'قرأته مرة أخرى')}</button>` : ''}</div>` : ''}
         ${others.length ? `<div class="sd-others"><h4>${L('في الحلقة', 'In the circle')}</h4>${others
           .map((o) => `<button class="sd-o" data-act="shelf-of" data-uid="${esc(o.u)}">${D.avatar(o.u, 'sm')}<span><b>${esc(D.name(o.u))}</b><small>${esc(L(...STATUS[o.x.status]))}${o.x.together ? ` • ${L('مع الحلقة', 'with the circle')}` : ''}</small></span>${o.x.rating ? V.stars(o.x.rating) : ''}</button>`)
           .join('')}</div>` : ''}
         <div class="row-btns">
-          ${mine && D.canWrite() ? `<button class="btn" data-edit>${icon('edit')}${it.virtual ? L('قيّم الكتاب', 'Rate it') : L('عدّل', 'Edit')}</button>${!it.virtual ? `<button class="btn ghost" data-del>${icon('trash')}${L('شيله', 'Remove', 'احذفه')}</button>` : ''}` : ''}
+          ${mine && D.canWrite() ? `<button class="btn ghost" data-edit>${icon('edit')}${it.virtual ? L('قيّم الكتاب', 'Rate it') : L('عدّل', 'Edit')}</button>${!it.virtual ? `<button class="btn ghost" data-del>${icon('trash')}${L('شيله', 'Remove', 'احذفه')}</button>` : ''}` : ''}
           ${!mine && D.canWrite() ? `<button class="btn" data-want>${icon('bookmark')}${L('عايز أقرأه', 'I want to read it', 'أريد قراءته')}</button>` : ''}
           ${D.canWrite() && !it.together ? `<button class="btn ghost" data-prop>${icon('vote')}${L('اقترحه على الحلقة', 'Suggest to the circle')}</button>` : ''}
         </div>`,
@@ -568,7 +568,7 @@
     V.sheet({
       title: L('قريته تاني', 'Read it again', 'قرأته مرة أخرى'),
       html: `<form class="form" id="rr-f"><p class="muted" dir="auto">${esc(it.title)}</p><label for="rr-m">${L('خلّصته المرة دي إمتى؟', 'When did you finish it this time?', 'متى أنهيته هذه المرة؟')}</label><input id="rr-m" type="month" value="${month}" max="${month}">
-        <div class="row-btns end"><button class="btn gold">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
+        <div class="row-btns end"><button class="btn">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
       onMount: (body, api) =>
         body.addEventListener('submit', async (e) => {
           e.preventDefault();
@@ -591,7 +591,7 @@
       html: `<form id="goal-form" class="form"><label for="goal-n">${L('عايز تقرأ كام كتاب السنة دي؟', 'How many books this year?', 'كم كتابًا تريد أن تقرأ هذا العام؟')}</label>
         <div class="stepper"><button type="button" class="ib" data-d="-1" aria-label="-">−</button><input id="goal-n" type="number" min="1" max="365" value="${cur}"><button type="button" class="ib" data-d="1" aria-label="+">+</button></div>
         <div class="chips">${[6, 12, 24, 52].map((n) => `<button type="button" class="chip" data-n="${n}">${L.num(n)}</button>`).join('')}</div>
-        <div class="row-btns end"><button class="btn gold">${icon('target')}${L('احفظ الهدف', 'Save goal')}</button></div></form>`,
+        <div class="row-btns end"><button class="btn">${icon('target')}${L('احفظ الهدف', 'Save goal')}</button></div></form>`,
       onMount: (body, api) => {
         const inp = body.querySelector('#goal-n');
         body.addEventListener('click', (e) => {

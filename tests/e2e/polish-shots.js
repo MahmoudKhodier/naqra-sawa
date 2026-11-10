@@ -415,7 +415,7 @@ async function seed(browser, env) {
   await p.click('#ab-form button.btn.gold');
   await p.waitForSelector('#pl-form', { timeout: 30000 });
   await p.fill('#pl-per', '4');
-  await p.click('#pl-form button.btn.gold');
+  await p.click('#pl-form .row-btns.end > .btn:last-child');
   await p.waitForFunction(() => [...window.A.S.books.values()].some((b) => (b.wirds || []).length), null, { timeout: 20000 });
   VIEWER.uid = await p.evaluate(() => window.A.S.me);
   VIEWER.page = p;

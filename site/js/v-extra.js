@@ -70,7 +70,7 @@
         </div>
         ${s.streak ? `<p class="ss-streak">${icon('flame')}${L(`سلسلتك ${L.count(s.streak, 'day')}`, `Streak: ${L.count(s.streak, 'day')}`, `سلسلتك ${L.count(s.streak, 'day', 'nom')}`)}${s.freezes ? ` • ${icon('snow')}${L(`حماية ×${L.num(s.freezes)}`, `${s.freezes} freeze${s.freezes > 1 ? 's' : ''}`)}` : ''}</p>` : ''}
         ${wird}
-        <button class="btn full" data-close autofocus>${L('تمام', 'Nice', 'رائع')}</button>
+        <button class="btn gold full" data-close autofocus>${L('تمام', 'Nice', 'رائع')}</button>
       </div>`,
     });
   };

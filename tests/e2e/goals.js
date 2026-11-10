@@ -158,7 +158,7 @@ async function pickOpt(p, act, v) {
       const pv = await text(p, '#pl-pv .pv-time');
       assert(pv.includes('كل ورد حوالي ١٠ دقايق') && pv.includes('الكتاب كله حوالي ٥٠ دقيقة'), 'preview: ' + pv);
       await H.shot(p, 'goals-plan');
-      await p.click('#pl-form button.btn.gold');
+      await p.click('#pl-form .row-btns.end > .btn:last-child');
       await p.waitForFunction(() => [...window.A.S.books.values()].some((b) => (b.wirds || []).length === 5));
       bookId = await p.evaluate(() => [...window.A.S.books.values()][0].id);
       await drain(p);

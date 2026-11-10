@@ -222,7 +222,7 @@
       html: `<div class="inv-card" id="inv-card"><div class="inv-ph"></div></div>
         <p class="muted">${L('ابعت الكارت واللينك. اللي يفتحه يدخل بإيميله وينضم للحلقة على طول.', 'Send the card and the link. Whoever opens it signs in with their email and joins straight away.', 'أرسل البطاقة والرابط. من يفتحه يدخل ببريده وينضم إلى الحلقة مباشرة.')}</p>
         <div class="copy-row"><code id="inv-url">${esc(link)}</code></div>
-        <div class="row-btns"><button class="btn gold" data-share-card>${icon('share')}${L('ابعت الكارت واللينك', 'Send card and link', 'أرسل البطاقة والرابط')}</button>${navigator.share ? `<button class="btn" data-share>${L('اللينك بس', 'Link only', 'الرابط فقط')}</button>` : ''}<button class="btn ghost" data-copy>${L('انسخ اللينك', 'Copy link', 'انسخ الرابط')}</button></div>
+        <div class="row-btns"><button class="btn gold" data-share-card>${icon('share')}${L('ابعت الكارت واللينك', 'Send card and link', 'أرسل البطاقة والرابط')}</button>${navigator.share ? `<button class="btn ghost" data-share>${L('اللينك بس', 'Link only', 'الرابط فقط')}</button>` : ''}<button class="btn ghost" data-copy>${L('انسخ اللينك', 'Copy link', 'انسخ الرابط')}</button></div>
         <p class="muted sm">${L('أو الكود:', 'Or the code:', 'أو الرمز:')} <b class="code" dir="ltr">${esc(c.invite_code)}</b></p>
         ${canAdmin ? `<button class="lnk sm" data-reset>${L('اعمل لينك جديد (القديم يبطل)', 'Make a new link (the old one stops working)', 'أنشئ رابطًا جديدًا (يتوقف القديم)')}</button>` : ''}`,
       onMount: (body) => {

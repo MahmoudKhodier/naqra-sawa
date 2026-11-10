@@ -42,7 +42,7 @@ const closeAll = async (p) => {
     await a.click('#ab-form button.btn.gold');
     await a.waitForSelector('#pl-form', { timeout: 30000 });
     await a.fill('#pl-per', '3');
-    await a.click('#pl-form button.btn.gold');
+    await a.click('#pl-form .row-btns.end > .btn:last-child');
     await a.waitForFunction(() => [...window.A.S.books.values()].some((x) => (x.wirds || []).length), null, { timeout: 20000 });
     const bookId = await a.evaluate(() => [...window.A.S.books.keys()][0]);
     // portion 1 = pages 1–3, portion 2 = page 4; a highlight and a note on page 1 beside the headings

@@ -150,7 +150,7 @@
         </div>
         ${lost ? `<p class="warn-t" id="en-lost" hidden>${icon('info')}<span>${L('لو خلّيتها ليك بس، الإعجابات والردود اللي عليها هتتشال.', 'Making it private removes its likes and replies.', 'إن جعلتها لك فقط، ستُزال الإعجابات والردود التي عليها.')}</span></p>` : ''}`}
         <p class="err-t" hidden></p>
-        <div class="row-btns en-btns"><button type="button" class="btn ghost danger" data-del>${icon('trash')}${L('امسحها', 'Delete', 'احذفها')}</button><span class="sp-grow"></span><button class="btn ghost" data-close>${L('إلغاء', 'Cancel')}</button><button class="btn gold" data-save>${icon('check')}${L('احفظ', 'Save')}</button></div>`,
+        <div class="row-btns en-btns"><button type="button" class="btn ghost danger" data-del>${icon('trash')}${L('امسحها', 'Delete', 'احذفها')}</button><span class="sp-grow"></span><button class="btn ghost" data-close>${L('إلغاء', 'Cancel')}</button><button class="btn" data-save>${icon('check')}${L('احفظ', 'Save')}</button></div>`,
       onMount: (body, api) =>
         body.addEventListener('click', async (e) => {
           const k = e.target.closest('[data-kind]');

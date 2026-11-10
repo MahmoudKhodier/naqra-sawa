@@ -127,7 +127,7 @@ const pickFile = async (p, clickSel, file) => {
       await a.click('#ab-form button.btn.gold');
       await a.waitForSelector('#pl-form', { timeout: 30000 });
       await a.fill('#pl-per', '4');
-      await a.click('#pl-form button.btn.gold');
+      await a.click('#pl-form .row-btns.end > .btn:last-child');
       await a.waitForFunction(() => [...window.A.S.books.values()].some((x) => (x.wirds || []).length), null, { timeout: 20000 });
       bookId = await a.evaluate(() => [...window.A.S.books.keys()][0]);
       cid = await a.evaluate(() => window.A.P.circle().id);
@@ -615,7 +615,7 @@ const pickFile = async (p, clickSel, file) => {
       await a.click('#ab-form button.btn.gold');
       await a.waitForSelector('#pl-form', { timeout: 30000 });
       await a.fill('#pl-per', '5');
-      await a.click('#pl-form button.btn.gold');
+      await a.click('#pl-form .row-btns.end > .btn:last-child');
       await a.waitForFunction(() => [...window.A.S.books.values()].some((x) => (x.wirds || []).length), null, { timeout: 20000 });
       await T(1200);
       await closeAll(a);

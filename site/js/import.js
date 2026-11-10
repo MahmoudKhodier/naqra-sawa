@@ -311,7 +311,7 @@
         ${reviewed ? `<label class="check"><input type="checkbox" id="imp-reviews" checked><span>${L(`هات مراجعاتي (${L.num(reviewed)})`, `Bring my reviews (${reviewed})`, `اجلب مراجعاتي (${L.num(reviewed)})`)}</span></label>` : ''}
         <p class="err-t" id="imp-err" hidden></p>
         <div class="row-btns end"><button class="btn ghost" data-imp-back>${L('ملف تاني', 'Another file', 'ملف آخر')}</button>
-          <button class="btn gold" data-imp-go ${plan.add.length + plan.fill.length ? '' : 'disabled'}>${icon('check')}${plan.add.length + plan.fill.length ? L(`استورد ${L.count(plan.add.length + plan.fill.length, 'book')}`, `Import ${plan.add.length + plan.fill.length} books`) : L('مفيش جديد', 'Nothing new', 'لا جديد')}</button></div>`;
+          <button class="btn" data-imp-go ${plan.add.length + plan.fill.length ? '' : 'disabled'}>${icon('check')}${plan.add.length + plan.fill.length ? L(`استورد ${L.count(plan.add.length + plan.fill.length, 'book')}`, `Import ${plan.add.length + plan.fill.length} books`) : L('مفيش جديد', 'Nothing new', 'لا جديد')}</button></div>`;
     }
   };
   V.actions['import-shelf'] = () => V.importShelf();

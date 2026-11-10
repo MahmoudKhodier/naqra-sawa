@@ -101,7 +101,7 @@ async function addHead(p, page, y) {
       await a.click('#ab-form button.btn.gold');
       await a.waitForSelector('#pl-form', { timeout: 30000 });
       await a.fill('#pl-per', '3');
-      await a.click('#pl-form button.btn.gold');
+      await a.click('#pl-form .row-btns.end > .btn:last-child');
       await a.waitForFunction(() => [...window.A.S.books.values()].some((x) => (x.wirds || []).length), null, { timeout: 20000 });
       bookId = await a.evaluate(() => [...window.A.S.books.keys()][0]);
       await a.evaluate(async (id) => {
@@ -414,7 +414,7 @@ async function addHead(p, page, y) {
       await a.click('.sheet [data-act="wird-chend"]');
       await a.waitForSelector('#wp-form');
       await a.click('#wp-form [data-mode="next"]');
-      await a.click('#wp-form button.btn.gold');
+      await a.click('#wp-form .row-btns.end > .btn:last-child');
       await until(a, 'portion 1 ends with the chapter', (id) => {
         const ws = window.A.S.books.get(id).wirds;
         return ws[0].to === 2 && ws[1].from === 3 && ws[1].to === 4;
@@ -430,7 +430,7 @@ async function addHead(p, page, y) {
       await a.waitForSelector('#rp-form .rp-by [data-by="ch"].on');
       assert(/فصل/.test(await a.textContent('#rp-form .rp-ch')), 'no chapter line');
       await shot(a, 'hd2-11-bych');
-      await a.click('#rp-form button.btn.gold');
+      await a.click('#rp-form .row-btns.end > .btn:last-child');
       await until(a, 'split by chapter', (id) => JSON.stringify(window.A.S.books.get(id).wirds.map((w) => [w.from, w.to])) === '[[1,2],[3,4]]', bookId);
       await until(a, 'the news line', () => window.A.Off.items().some((o) => o.kind === 'plan' && o.what && o.what.ch));
       const news = await a.evaluate(() => window.A.Off.text(window.A.Off.items().find((o) => o.kind === 'plan' && o.what && o.what.ch)));

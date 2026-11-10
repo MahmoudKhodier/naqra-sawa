@@ -170,7 +170,7 @@ async function pickOpt(p, act, v) {
       await p.selectOption('#ab-lang', 'ar'); // read it as an Arabic (right-to-left) book
       await p.click('#ab-form button.btn.gold');
       await p.waitForSelector('#pl-form', { timeout: 30000 });
-      await p.click('#pl-form button.btn.gold');
+      await p.click('#pl-form .row-btns.end > .btn:last-child');
       await until(p, 'book with plan', () => [...window.A.S.books.values()].some((b) => (b.wirds || []).length > 0), null, 20000);
       const b = await p.evaluate(() => [...window.A.S.books.values()][0]);
       ctx.book = b;
@@ -691,7 +691,7 @@ async function pickOpt(p, act, v) {
       await p.click(`.rp-bm [data-act="bm-name"][data-p="${c}"]`);
       await p.waitForSelector('#et-text');
       await p.fill('#et-text', 'تعريف مهم');
-      await p.click('[data-edit-text] button.gold');
+      await p.click('[data-edit-text] .row-btns.end > .btn:last-child');
       await until(p, 'named', ({ id, pg }) => (((window.A.S.priv.marks || {})[id] || {})[pg] || {}).t === 'تعريف مهم', { id: ctx.book.id, pg: c }, 5000);
       await T(300);
       const listed = await p.$eval('.rp-bms', (e) => e.textContent);

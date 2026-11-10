@@ -170,13 +170,18 @@ textarea { resize: vertical; line-height: 1.55; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes spinIn { from { transform: scale(.2) rotate(-120deg); opacity: 0; } to { transform: none; opacity: 1; } }
 
-/* ---------- buttons ---------- */
-.btn { --b: var(--lapis); --bd: var(--lapis-d); --t: var(--on-lapis); display: inline-flex; align-items: center; justify-content: center; gap: .45em; padding: .62em 1.05em; border-radius: 14px; background: var(--b); color: var(--t); font-weight: 700; box-shadow: 0 4px 0 var(--bd); transition: transform .08s, box-shadow .08s, filter .15s; white-space: nowrap; min-height: 44px; position: relative; top: 0; }
+/* ---------- buttons ----------
+   One role per colour. Blue (.btn) = the main action of a screen or sheet: read on, save, send, enter, confirm.
+   Gold (.btn.gold) = the game and the circle: rewards and moments, invite, add a book, make a plan, a new circle,
+   a new challenge, cheer / throw back. Green is a state: «خلّصته» is a tonal green button (.btn.jade), never a
+   second filled one. One filled button per screen or sheet; the rest are ghost or tonal. */
+.btn { --b: var(--lapis-f); --bd: var(--lapis-fd); --t: var(--on-lapis-f); display: inline-flex; align-items: center; justify-content: center; gap: .45em; padding: .62em 1.05em; border-radius: 14px; background: var(--b); color: var(--t); font-weight: 700; box-shadow: 0 4px 0 var(--bd); transition: transform .08s, box-shadow .08s, filter .15s; white-space: nowrap; min-height: 44px; position: relative; top: 0; }
 .btn:hover { filter: brightness(1.06); }
 .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--bd); }
 .btn:disabled { filter: grayscale(.7) opacity(.6); }
 .btn.gold { --b: var(--gold); --bd: var(--gold-d); --t: var(--gold-ink); }
-.btn.jade { --b: var(--jade); --bd: var(--jade-d); --t: var(--on-jade); }
+.btn.jade { --b: var(--jade-s); --bd: color-mix(in srgb, var(--jade) 32%, transparent); --t: var(--jade-t); border: 1.5px solid color-mix(in srgb, var(--jade) 45%, transparent); box-shadow: 0 3px 0 var(--bd); }
+.btn.jade .ic { color: var(--jade); stroke-width: 2.6; }
 .btn.rubric { --b: var(--rubric); --bd: var(--rubric-d); --t: var(--on-rubric); }
 .btn.ghost { --b: var(--card); --bd: var(--line); --t: var(--ink); border: 2px solid var(--line); box-shadow: 0 3px 0 var(--line); }
 .btn.sm { min-height: 36px; padding: .4em .8em; font-size: .88rem; border-radius: 12px; }
@@ -498,8 +503,8 @@ textarea { resize: vertical; line-height: 1.55; }
 .wp-modes > span { font-size: .82rem; font-weight: 800; color: var(--ink2); }
 .wp-mode { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); text-align: start; color: var(--ink); font: inherit; font-size: .9rem; font-weight: 600; }
 .wp-mode i { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); }
-.wp-mode.on { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 9%, var(--card)); }
-.wp-mode.on i { border: 5px solid var(--gold); }
+.wp-mode.on { border-color: var(--lapis); background: var(--lapis-s); }
+.wp-mode.on i { border: 5px solid var(--lapis); }
 .wp-sum { margin: 8px 0 0; }
 /* the planner's tools in a portion's sheet */
 .ws-plan { display: grid; gap: 6px; margin: 4px 0 10px; padding: 10px 12px; border-radius: 14px; background: var(--bg2); }

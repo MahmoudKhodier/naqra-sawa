@@ -71,7 +71,7 @@ async function closeAll(p) {
     await a.click('#ab-form button.btn.gold');
     await a.waitForSelector('#pl-form', { timeout: 30000 });
     await a.fill('#pl-per', '8');
-    await a.click('#pl-form button.btn.gold');
+    await a.click('#pl-form .row-btns.end > .btn:last-child');
     await a.waitForFunction(() => [...window.A.S.books.values()].some((b) => (b.wirds || []).length));
     const cid = await a.evaluate(() => window.A.P.circle().id);
     const code = (await env.fake.sql('select invite_code from public.circles where id = $1', [cid]))[0].invite_code;

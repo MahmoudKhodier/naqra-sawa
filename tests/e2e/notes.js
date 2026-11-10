@@ -66,7 +66,7 @@ const closeAll = async (p) => {
       await a.waitForSelector('#ab-form', { timeout: 30000 });
       await a.click('#ab-form button.btn.gold');
       await a.waitForSelector('#pl-form', { timeout: 30000 });
-      await a.click('#pl-form button.btn.gold');
+      await a.click('#pl-form .row-btns.end > .btn:last-child');
       await a.waitForFunction(() => [...window.A.S.books.values()].some((x) => (x.wirds || []).length));
       await a.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
       bookId = await a.evaluate(() => [...window.A.S.books.keys()][0]);

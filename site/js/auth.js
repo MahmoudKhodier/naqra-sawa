@@ -33,14 +33,14 @@
         ? `<form id="auth-code" class="ob-form">
             <label for="auth-otp">${L(`الكود اللي وصل على ${esc(state.email)}`, `The code sent to ${esc(state.email)}`, `الرمز الذي وصل إلى ${esc(state.email)}`)}</label>
             <input id="auth-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required dir="ltr" class="otp" placeholder="••••••">
-            <button class="btn gold big full" type="submit">${L('ادخل', 'Sign in')}</button>
+            <button class="btn big full" type="submit">${L('ادخل', 'Sign in')}</button>
             <p class="muted sm">${L('ملقتش الإيميل؟ بص في الـSpam. وممكن تدوس على اللينك اللي في الإيميل بدل الكود.', "Can't find it? Check spam. You can also tap the link in the email instead.", 'لم تجد الرسالة؟ ابحث في الرسائل المزعجة (Spam). ويمكنك أيضًا الضغط على الرابط الذي في الرسالة بدل الرمز.')}</p>
             <div class="row-btns"><button type="button" class="btn ghost sm" data-auth="back">${L('غيّر الإيميل', 'Change email', 'غيّر البريد الإلكتروني')}</button><button type="button" class="btn ghost sm" data-auth="resend" id="auth-resend">${L('ابعت تاني', 'Resend', 'أعد الإرسال')}</button></div>
           </form>`
         : `<form id="auth-email" class="ob-form">
             <label for="auth-mail">${L('الإيميل', 'Email', 'البريد الإلكتروني')}</label>
             <input id="auth-mail" type="email" inputmode="email" autocomplete="email" required dir="ltr" value="${esc(state.email || '')}" placeholder="name@example.com">
-            <button class="btn gold big full" type="submit">${L('ابعتلي الكود', 'Send me a code', 'أرسل لي الرمز')}</button>
+            <button class="btn big full" type="submit">${L('ابعتلي الكود', 'Send me a code', 'أرسل لي الرمز')}</button>
           </form>`}
       <p class="err-t" id="auth-err" hidden></p>`);
     const f = app().querySelector('form');
@@ -300,7 +300,7 @@
       ${V.reminderSettings ? V.reminderSettings() : ''}
       ${V.exportSheet && D.canWrite() ? `<div class="set-row"><span>${icon('note')}<span>${L('ملاحظاتي', 'My notes', 'ملاحظاتي')}<small class="muted">${L('نسخة احتياطية ترجّع بيها كل حاجة، أو استورد من نسخة أو Kindle', 'A backup that brings everything back, or import from one or a Kindle', 'نسخة احتياطية تستعيد بها كل شيء، أو استورد من نسخة أو Kindle')}</small></span></span><div class="row-btns" style="margin:0"><button class="btn ghost sm" data-act="set-backup">${L('نسخة احتياطية', 'Backup', 'نسخة احتياطية')}</button><button class="btn ghost sm" data-act="qn-import">${L('استورد', 'Import', 'استورد')}</button></div></div>` : ''}
       ${A.Upd ? A.Upd.settingsRow() : ''}
-      ${installable ? `<div class="set-row"><span>${icon('download')}${L('ثبّت التطبيق على موبايلك', 'Install the app on this device', 'ثبّت التطبيق على جهازك')}</span><button class="btn sm gold" data-act="install">${L('ثبّت', 'Install')}</button></div>` : ''}
+      ${installable ? `<div class="set-row"><span>${icon('download')}${L('ثبّت التطبيق على موبايلك', 'Install the app on this device', 'ثبّت التطبيق على جهازك')}</span><button class="btn sm" data-act="install">${L('ثبّت', 'Install')}</button></div>` : ''}
       ${apk && !P.native ? `<div class="set-row"><span>${icon('download')}${L('تطبيق أندرويد (APK)', 'Android app (APK)')}</span><a class="btn ghost sm" href="${esc(apk)}" target="_blank" rel="noopener">${L('نزّل', 'Download', 'تنزيل')}</a></div>` : ''}
       <div class="set-row"><span>${icon('user')}<span dir="ltr">${esc(Auth.email || '')}</span></span><button class="btn ghost sm" data-auth="signout">${L('خروج', 'Sign out')}</button></div>`;
   };

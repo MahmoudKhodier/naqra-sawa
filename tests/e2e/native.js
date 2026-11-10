@@ -267,7 +267,7 @@ function nativeStub() {
       await p.waitForSelector('#pl-form', { timeout: 30000 });
       await p.fill('#pl-per', '8');
       await T(200);
-      await p.click('#pl-form button.btn.gold');
+      await p.click('#pl-form .row-btns.end > .btn:last-child');
       await p.waitForFunction(() => [...window.A.S.books.values()].some((b) => (b.wirds || []).length === 5), null, { timeout: 15000 });
       bookId = await p.evaluate(() => [...window.A.S.books.values()][0].id);
       await closeSheets(p);

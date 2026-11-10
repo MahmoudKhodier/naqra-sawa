@@ -161,7 +161,7 @@ const appState = (page) =>
       await p.click('#ab-form button.btn.gold');
       await p.waitForSelector('#pl-form', { timeout: 30000 });
       await H.shot(p, '04-A-plan');
-      await p.click('#pl-form button.btn.gold');
+      await p.click('#pl-form .row-btns.end > .btn:last-child');
       await until(p, 'book with a plan in A’s state', () => [...window.A.S.books.values()].some((b) => (b.wirds || []).length > 0), null, 20000);
       const b = (await appState(p)).books[0];
       ctx.bookId = b.id;
@@ -280,7 +280,7 @@ const appState = (page) =>
       await p.evaluate((b) => window.A.V.planWizard(b), ctx.bookId);
       await p.waitForSelector('#pl-form .warn-t', { timeout: 8000 });
       await p.fill('#pl-per', '3');
-      await p.click('#pl-form button.btn.gold');
+      await p.click('#pl-form .row-btns.end > .btn:last-child');
       await until(p, 'new plan saved', ([b, n]) => window.A.S.books.get(b).wirds.length !== n, [ctx.bookId, before.length]);
       const after = await p.evaluate((b) => window.A.S.books.get(b).wirds, ctx.bookId);
       const w1a = JSON.stringify(after[0]), w1b = JSON.stringify(before[0]);

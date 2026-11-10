@@ -724,7 +724,7 @@
       title,
       html: `<form class="form" data-edit-text><textarea id="et-text" rows="${rows}" dir="auto" maxlength="${max}" autofocus>${esc(value)}</textarea>
         <p class="err-t" hidden></p>
-        <div class="row-btns end"><button type="button" class="btn ghost" data-close>${L('إلغاء', 'Cancel')}</button><button class="btn gold">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
+        <div class="row-btns end"><button type="button" class="btn ghost" data-close>${L('إلغاء', 'Cancel')}</button><button class="btn">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
       onMount: (body, api) => {
         const f = body.querySelector('form');
         const ta = f.querySelector('textarea');
@@ -931,7 +931,7 @@
       html: `<p class="muted">${L('إيه أكتر فكرة عجبتك أو فرقت معاك في الورد ده؟', 'What idea stood out or stayed with you in this portion?', 'ما أكثر فكرة أعجبتك أو أثّرت فيك في هذا الورد؟')}</p>
         ${A.Hd && w ? A.Hd.coverHtml(bookId, w) : ''}
         <textarea id="take-text" rows="5" dir="auto" maxlength="${U.MAX.take}" autofocus placeholder="${L('اكتب هنا…', 'Write here…')}">${esc(existing ? existing.text : U.store.get(`draft:take:${bookId}:${wid}`, ''))}</textarea>
-        <div class="row-btns end"><button class="btn gold" data-save>${icon('sparkle')}${L('انشر الخلاصة', 'Share takeaway')}</button></div>`,
+        <div class="row-btns end"><button class="btn" data-save>${icon('sparkle')}${L('انشر الخلاصة', 'Share takeaway')}</button></div>`,
       onMount: (body, api) =>
         body.addEventListener('click', async (e) => {
           if (!e.target.closest('[data-save]')) return;
@@ -962,7 +962,7 @@
         <p>${L('قيّم الكتاب واكتب رأيك — هيتحط في مكتبتك تحت «قرأناه سوا»', "Rate it and add a review — it goes on your shelf under 'Read together'", 'قيّم الكتاب واكتب رأيك — سنضعه في مكتبتك تحت «قرأناه معًا»')}</p>
         ${V.stars(0, true, 'fin-stars')}
         <textarea id="fin-review" rows="3" dir="auto" maxlength="${U.MAX.review}" placeholder="${L('رأيك في سطرين (اختياري)', 'Your review (optional)')}"></textarea>
-        <div class="row-btns center"><button class="btn gold" data-save autofocus>${L('احفظ في مكتبتي', 'Save to my shelf')}</button></div></div>`,
+        <div class="row-btns center"><button class="btn" data-save autofocus>${L('احفظ في مكتبتي', 'Save to my shelf')}</button></div></div>`,
       onMount: (body, api) => {
         V.bindStars(body);
         body.addEventListener('click', async (e) => {

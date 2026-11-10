@@ -68,7 +68,7 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       await a.click('#ab-form button.btn.gold');
       await a.waitForSelector('#pl-form', { timeout: 30000 });
       await a.fill('#pl-per', '8');
-      await a.click('#pl-form button.btn.gold');
+      await a.click('#pl-form .row-btns.end > .btn:last-child');
       await a.waitForFunction(() => [...window.A.S.books.values()].some((x) => (x.wirds || []).length));
       bookId = await a.evaluate(() => [...window.A.S.books.keys()][0]);
       cid = await a.evaluate(() => window.A.P.circle().id);
@@ -134,7 +134,7 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       await a.click('#wp-form [data-step="to"][data-d="-1"]');
       const shown = await a.textContent('#wp-form');
       assert(/كان/.test(shown), 'no "was" in the preview: ' + shown);
-      await a.click('#wp-form button.btn.gold');
+      await a.click('#wp-form .row-btns.end > .btn:last-child');
       await until(a, 'saved', () => [...window.A.S.books.values()][0].wirds[1].to === 17);
       await until(b, 'the member sees it', () => [...window.A.S.books.values()][0].wirds[2].from === 18);
       const r = await ranges(a);
@@ -169,7 +169,7 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       await a.click('.mi:has-text("الورد ٣ يخلص في الصفحة دي")');
       await a.waitForSelector('#wp-form');
       await a.click('#wp-form [data-mode="next"]');
-      await a.click('#wp-form button.btn.gold');
+      await a.click('#wp-form .row-btns.end > .btn:last-child');
       await until(a, 'saved', () => [...window.A.S.books.values()][0].wirds[2].to === 21);
       const r = await ranges(a);
       assert(r === '1-8 9-17 18-21 22-32 33-40', 'ranges: ' + r);
@@ -179,7 +179,7 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       await a.evaluate(() => document.querySelector('.rd [data-act="more"]').click());
       await a.click('.mi:has-text("الورد ٣ يكمّل لحد الصفحة دي")');
       await a.waitForSelector('#wp-form');
-      await a.click('#wp-form button.btn.gold');
+      await a.click('#wp-form .row-btns.end > .btn:last-child');
       await until(a, 'extended', () => [...window.A.S.books.values()][0].wirds[2].to === 23);
       await a.evaluate(() => window.A.R.close(true));
       return await ranges(a);
@@ -233,7 +233,7 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       sum = await a.textContent('#wp-form .wp-sum');
       assert(/بنفس أحجامها/.test(sum) && /ورد جديد/.test(sum), 'summary (5): ' + sum);
       await H.shot(a, 'plan-roll');
-      await a.click('#wp-form button.btn.gold');
+      await a.click('#wp-form .row-btns.end > .btn:last-child');
       await until(a, 'saved', () => [...window.A.S.books.values()][0].wirds.length === 6);
       const after = await a.evaluate(() => [...window.A.S.books.values()][0].wirds);
       const size = (w) => w.to - w.from + 1;
@@ -255,7 +255,7 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       const sum = await a.textContent('#wp-form .wp-sum');
       assert(/بيتقسم عليهم الفرق/.test(sum), 'summary: ' + sum);
       await H.shot(a, 'plan-spread');
-      await a.click('#wp-form button.btn.gold');
+      await a.click('#wp-form .row-btns.end > .btn:last-child');
       await until(a, 'saved', (t) => [...window.A.S.books.values()][0].wirds[0].to === t, before[0].to + 3);
       const after = await a.evaluate(() => [...window.A.S.books.values()][0].wirds);
       assert(after.length === before.length, 'portions: ' + after.length);

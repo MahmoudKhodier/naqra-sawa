@@ -362,7 +362,7 @@
       cap.textContent = list.length > shown.length ? L(`و${L.num(list.length - shown.length)} كمان — عايز ترد؟`, `and ${list.length - shown.length} more — throw something back?`, `و${L.num(list.length - shown.length)} غيرها — أتريد الرد؟`) : L('عايز ترد؟ 😏', 'Throw something back? 😏', 'أتريد الرد؟ 😏');
       const acts = box.querySelector('.pl-sc-acts');
       acts.hidden = false;
-      acts.innerHTML = who.map((u) => `<button class="btn gold sm" data-back="${esc(u)}">${L(`ردّ على ${esc(D.name(u))}`, `Back at ${esc(D.name(u))}`, `ردّ على ${esc(D.name(u))}`)}</button>`).join('') + `<button class="btn sm" data-ok>${L('تمام', 'OK', 'حسنًا')}</button>`;
+      acts.innerHTML = who.map((u) => `<button class="btn gold sm" data-back="${esc(u)}">${L(`ردّ على ${esc(D.name(u))}`, `Back at ${esc(D.name(u))}`, `ردّ على ${esc(D.name(u))}`)}</button>`).join('') + `<button class="btn ghost sm" data-ok>${L('تمام', 'OK', 'حسنًا')}</button>`;
       box.querySelector('.pl-sc-skip').hidden = true;
     };
     const next = () => {

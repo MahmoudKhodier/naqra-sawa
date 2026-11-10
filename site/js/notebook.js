@@ -118,7 +118,7 @@
       return `<div class="quotes-page">${head(title0, false, '')}${V.empty(
         L('الدفتر لسه فاضي', 'Your notebook is empty', 'الدفتر فارغ بعد'),
         L('وإنت بتقرأ، دوس مطوّل على جملة عجبتك واختار «اقتباس» أو «ظلّل»، أو حط «ملاحظة» أو «سؤال». كل اللي بتكتبه في الكتب — حتى الخاص بيك لوحدك — هيتجمع هنا.', 'While reading, long-press a sentence you like and choose “Quote” or “Highlight”, or add a “Note” or “Question”. Everything you write in the books — even the private ones — gathers here.', 'أثناء القراءة، اضغط مطولًا على جملة أعجبتك واختر «اقتباس» أو «ظلّل»، أو أضف «ملاحظة» أو «سؤال». كل ما تكتبه في الكتب — حتى الخاص بك وحدك — يُجمع هنا.'),
-        `<div class="row-btns center">${S.books.size ? `<button class="btn gold" data-go="books">${icon('books')}${L('روح لكتبنا', 'Go to Our books', 'اذهب إلى كتبنا')}</button>` : ''}<button class="btn ghost" data-act="qn-import">${icon('upload')}${L('استورد ملاحظات', 'Import notes', 'استورد ملاحظات')}</button></div>`,
+        `<div class="row-btns center">${S.books.size ? `<button class="btn" data-go="books">${icon('books')}${L('روح لكتبنا', 'Go to Our books', 'اذهب إلى كتبنا')}</button>` : ''}<button class="btn ghost" data-act="qn-import">${icon('upload')}${L('استورد ملاحظات', 'Import notes', 'استورد ملاحظات')}</button></div>`,
       )}</div>`;
     }
     const match = (n) => {

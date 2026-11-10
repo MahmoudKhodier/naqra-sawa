@@ -39,7 +39,7 @@ const closeAll = async (p) => {
     await a.click('#ab-form button.btn.gold');
     await a.waitForSelector('#pl-form', { timeout: 30000 });
     await a.fill('#pl-per', '3');
-    await a.click('#pl-form button.btn.gold');
+    await a.click('#pl-form .row-btns.end > .btn:last-child');
     await a.waitForFunction(() => [...window.A.S.books.values()].some((x) => (x.wirds || []).length), null, { timeout: 20000 });
     const bookId = await a.evaluate(() => [...window.A.S.books.keys()][0]);
     // the three headings above the فرع, so the sheet has a path to show

@@ -288,7 +288,7 @@
             <div class="st-parts">${parts.map((pt, i) => `<button type="button" class="st-part on" data-part="${i}" aria-pressed="true" dir="auto">${esc(pt.t)}</button>`).join('')}</div>
             <div class="row-btns"><button type="button" class="btn ghost sm" data-parts="all">${L('الكلام كله', 'All of it', 'النص كله')}</button></div></div>` : ''}
         </details>
-        <div class="row-btns center"><button class="btn gold" data-story-share>${icon('share')}<span>${L('شارك', 'Share')}</span></button></div>`,
+        <div class="row-btns center"><button class="btn" data-story-share>${icon('share')}<span>${L('شارك', 'Share')}</span></button></div>`,
       onMount: (body) => {
         const remember = () => U.store.set('storyOpts', { size: o.size, theme: o.theme, name: o.name, meta: o.meta, cover: o.cover });
         const draw = async () => {

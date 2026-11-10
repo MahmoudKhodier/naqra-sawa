@@ -88,7 +88,7 @@ const views = (p, id) =>
       await a.click('#ab-form button.btn.gold');
       await a.waitForSelector('#pl-form', { timeout: 30000 });
       await a.fill('#pl-per', '4');
-      await a.click('#pl-form button.btn.gold');
+      await a.click('#pl-form .row-btns.end > .btn:last-child');
       await a.waitForFunction(() => [...window.A.S.books.values()].some((x) => (x.wirds || []).length), null, { timeout: 20000 });
       bookId = await a.evaluate(() => [...window.A.S.books.keys()][0]);
       await a.evaluate(async (id) => {
@@ -220,7 +220,7 @@ const views = (p, id) =>
       const sum = await a.textContent('#rp-form .rp-sum');
       assert(/٥ أوراد/.test(sum) && /كل ورد ٦ صفحات|٦/.test(sum), 'summary: ' + sum);
       await shot(a, 'pe-replan');
-      await a.click('#rp-form button.btn.gold');
+      await a.click('#rp-form .row-btns.end > .btn:last-child');
       await until(a, 'saved', (id) => window.A.S.books.get(id).wirds.length === 8, bookId);
       const after = await plan(a, bookId);
       assert(after.slice(0, 3).every((w, i) => JSON.stringify(w) === JSON.stringify(before[i])), 'the first three moved');
@@ -243,7 +243,7 @@ const views = (p, id) =>
       for (let i = 0; i < 2; i++) await a.click('#wp-form [data-step="to"][data-d="-1"]');
       const sum = await a.textContent('#wp-form .wp-sum');
       assert(/اتضافت على آخر ورد/.test(sum), 'summary: ' + sum);
-      await a.click('#wp-form button.btn.gold');
+      await a.click('#wp-form .row-btns.end > .btn:last-child');
       await until(a, 'saved', (id) => window.A.S.books.get(id).wirds[4].to === 22, bookId);
       const after = await plan(a, bookId);
       assert(after.length === 8 && after[7].from === 35 && after[7].to === 40, 'end: ' + after.map((w) => `${w.from}-${w.to}`).join(' '));
@@ -256,7 +256,7 @@ const views = (p, id) =>
       await a.waitForSelector('#wp-form');
       await a.click('#wp-form [data-mode="next"]');
       for (let i = 0; i < 5; i++) await a.click('#wp-form [data-step="to"][data-d="1"]');
-      await a.click('#wp-form button.btn.gold');
+      await a.click('#wp-form .row-btns.end > .btn:last-child');
       await until(a, 'saved', (id) => window.A.S.books.get(id).wirds[5].to - window.A.S.books.get(id).wirds[5].from + 1 === 11, bookId);
       await closeAll(a);
       await a.waitForSelector('.wcal .wc-c[data-w="w6"] small.odd');

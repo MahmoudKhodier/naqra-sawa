@@ -150,7 +150,7 @@
         <label for="pr-title">${L('اسم الكتاب', 'Title')}</label><input id="pr-title" required maxlength="140" dir="auto" value="${esc(pre.title || '')}" autofocus>
         <label for="pr-author">${L('المؤلف', 'Author')}</label><input id="pr-author" maxlength="100" dir="auto" value="${esc(pre.author || '')}">
         <label for="pr-note">${L('ليه الكتاب ده؟', 'Why this book?', 'لماذا هذا الكتاب؟')}</label><textarea id="pr-note" rows="3" maxlength="${U.MAX.suggest}" dir="auto">${esc(pre.note || '')}</textarea>
-        <div class="row-btns end"><button class="btn gold">${icon(pre.editId ? 'check' : 'vote')}${pre.editId ? L('احفظ', 'Save') : L('اقترح', 'Suggest')}</button></div></form>`,
+        <div class="row-btns end"><button class="btn">${icon(pre.editId ? 'check' : 'vote')}${pre.editId ? L('احفظ', 'Save') : L('اقترح', 'Suggest')}</button></div></form>`,
       onMount: (body, api) => {
         if (A.B) {
           A.B.bindCover(body, 'pr-cover', () => body.querySelector('#pr-title').value);
@@ -674,7 +674,7 @@
         return `<button class="chip${k === ch ? ' on' : ''}${gcur && gcur.id === k ? ' cur' : ''}" data-act="book-tab" data-b="${esc(b.id)}" data-tab="talk" data-ch="${esc(k)}">${t}${u ? `<i class="nv-b">${L.num(u)}</i>` : ''}</button>`;
       })
       .join('')}</div>
-      ${w ? `<section class="takes"><header><h3>${icon('sparkle')}${L(`خلاصات الورد ${L.num(w.n)}`, `Takeaways • Portion ${w.n}`)}</h3><small class="muted">${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}</small>${D.canWrite() ? `<button class="btn sm ${myTake ? 'ghost' : 'gold'}" data-act="write-take" data-b="${esc(b.id)}" data-w="${esc(w.id)}" ${myTake ? `data-nid="${esc(myTake.id)}"` : ''}>${myTake ? L('عدّل خلاصتي', 'Edit mine') : L('اكتب خلاصتك', 'Write yours')}</button>` : ''}</header>
+      ${w ? `<section class="takes"><header><h3>${icon('sparkle')}${L(`خلاصات الورد ${L.num(w.n)}`, `Takeaways • Portion ${w.n}`)}</h3><small class="muted">${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}</small>${D.canWrite() ? `<button class="btn sm ghost" data-act="write-take" data-b="${esc(b.id)}" data-w="${esc(w.id)}" ${myTake ? `data-nid="${esc(myTake.id)}"` : ''}>${myTake ? L('عدّل خلاصتي', 'Edit mine') : L('اكتب خلاصتك', 'Write yours')}</button>` : ''}</header>
         ${takes.length ? `<div class="take-list">${takes.map((n) => V.noteCard(n)).join('')}</div>` : `<p class="muted sm">${L('لما تخلّص الورد اكتب أهم فكرة خرجت بيها.', 'When you finish the portion, share the main idea you took away.', 'عندما تنهي الورد، اكتب أهم فكرة خرجت بها.')}</p>`}</section>` : ''}
       ${V.thread(b.id, ch, { placeholder: w ? L(`اكتب رأيك في الورد ${L.num(w.n)}…`, `Your thoughts on portion ${w.n}…`) : L('اكتب للحلقة عن الكتاب…', 'Write to the circle about this book…') })}`;
   }
@@ -1067,7 +1067,7 @@
     };
     V.sheet({
       title: L(`قسّم الأوراد من الورد ${L.num(ws0[k].n)}`, `Re-split from portion ${ws0[k].n}`, `أعد تقسيم الأوراد من الورد ${L.num(ws0[k].n)}`),
-      html: `<form id="rp-form" class="wp-form"><div id="rp-body">${html()}</div><div class="row-btns end"><button class="btn gold big">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
+      html: `<form id="rp-form" class="wp-form"><div id="rp-body">${html()}</div><div class="row-btns end"><button class="btn big">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
       onMount: (body, api) => {
         const redraw = () => (body.querySelector('#rp-body').innerHTML = html());
         body.addEventListener('click', (e) => {
@@ -1190,7 +1190,7 @@
     V.sheet({
       title: L(`صفحات الورد ${L.num(ws0[k].n)}`, `Pages of portion ${ws0[k].n}`),
       html: `<form id="wp-form" class="wp-form"><div id="wp-body">${html()}</div>
-        <div class="row-btns end"><button class="btn gold big">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
+        <div class="row-btns end"><button class="btn big">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
       onMount: (body, api) => {
         const redraw = () => (body.querySelector('#wp-body').innerHTML = html());
         body.addEventListener('click', (e) => {
@@ -1234,7 +1234,7 @@
         <label for="eb-lang">${L('اتجاه الكتاب', 'Book direction')}</label><select id="eb-lang"><option value="ar" ${b.lang !== 'en' ? 'selected' : ''}>${L('عربي (يمين لشمال)', 'Arabic (right to left)', 'عربي (من اليمين إلى اليسار)')}</option><option value="en" ${b.lang === 'en' ? 'selected' : ''}>${L('إنجليزي (شمال ليمين)', 'English (left to right)', 'إنجليزي (من اليسار إلى اليمين)')}</option></select>
         <label for="eb-status">${L('الحالة', 'Status')}</label><select id="eb-status">${['reading', 'planned', 'done'].map((s) => `<option value="${s}" ${(b.status || 'reading') === s ? 'selected' : ''}>${{ reading: L('بنقرأه دلوقتي', 'Reading now', 'نقرؤه الآن'), planned: L('الجاي', 'Up next', 'التالي'), done: L('خلّصناه', 'Finished', 'أنهيناه') }[s]}</option>`).join('')}</select>
         <p class="err-t" id="eb-err" hidden></p>
-        <div class="row-btns end"><button class="btn gold">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
+        <div class="row-btns end"><button class="btn">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
       onMount: (body, api) => {
         const f = body.querySelector('#eb-form');
         if (A.B) A.B.bindCover(body, 'eb-cover', () => f.querySelector('#eb-title').value);
@@ -1645,7 +1645,7 @@
           <div id="pl-end-w" hidden><label for="pl-end">${L('نخلّص يوم', 'Finish by', 'تاريخ الانتهاء')}</label><input id="pl-end" type="date" value="${st.end}"></div></div>
         <div class="pv" id="pl-pv">${preview()}</div>
         ${keepN ? `<p class="warn-t">${icon('info')}${L(`أوراد لحد الورد ${L.num(keepN)} متعلّم عليها «خلّصته»، فهتفضل زي ما هي. التغيير هيمشي على اللي بعدها بس.`, `Portions up to ${keepN} are already marked done, so they stay as they are; the change applies to the ones after.`, `توجد علامات «أنهيته» حتى الورد ${L.num(keepN)}، لذا ستبقى هذه الأوراد كما هي، ويسري التغيير على ما بعدها فقط.`)}</p>` : ''}
-        <div class="row-btns end"><button class="btn gold big">${icon('check')}${L('احفظ الخطة', 'Save plan')}</button></div></form>`,
+        <div class="row-btns end"><button class="btn big">${icon('check')}${L('احفظ الخطة', 'Save plan')}</button></div></form>`,
       onMount: (body, api) => {
         const read = () => {
           st.from = +body.querySelector('#pl-from').value;
@@ -1723,7 +1723,7 @@
     V.sheet({
       title: L('حمّل الكتاب', 'Download the book'),
       html: `<p class="muted">${L(`الكتاب مترفع ${L.num(parts.length)} أجزاء. ممكن نجمّعهم ملف واحد أو تحمّل كل جزء لوحده.`, `This book is stored in ${parts.length} parts. Merge them into one file, or download each part.`, `الكتاب مرفوع في ${L.num(parts.length)} أجزاء. يمكن دمجها في ملف واحد أو تحميل كل جزء وحده.`)}</p>
-        <button class="btn gold full" data-merge>${icon('layers')}${L('ملف واحد كامل', 'One complete file')}</button><div id="dl-prog"></div>
+        <button class="btn full" data-merge>${icon('layers')}${L('ملف واحد كامل', 'One complete file')}</button><div id="dl-prog"></div>
         <ul class="dl-parts">${parts.map((p, i) => `<li><span>${L(`الجزء ${L.num(i + 1)} • ص ${L.num(p.from)}–${L.num(p.to)}`, `Part ${i + 1} • p. ${p.from}–${p.to}`)}</span><button class="btn ghost sm" data-part="${i}">${icon('download')}</button></li>`).join('')}</ul>`,
       onMount: (body) =>
         body.addEventListener('click', async (e) => {
@@ -1804,7 +1804,7 @@
     const away = fileAway(b);
     const act = away
       ? `<label class="btn sm my-repick">${icon('upload')}${L('اختار الملف تاني', 'Pick the file again', 'اختر الملف مرة أخرى')}<input type="file" accept="application/pdf,.pdf" data-repick="${esc(b.id)}" hidden></label>`
-      : `<button class="btn sm" data-act="my-read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}${last > 1 && !done ? L('كمّل', 'Continue', 'تابِع') : done ? L('افتح', 'Open', 'افتح') : L('ابدأ', 'Start', 'ابدأ')}</button>`;
+      : `<button class="btn ghost sm" data-act="my-read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}${last > 1 && !done ? L('كمّل', 'Continue', 'تابِع') : done ? L('افتح', 'Open', 'افتح') : L('ابدأ', 'Start', 'ابدأ')}</button>`;
     return `<li class="my-it${away ? ' away' : ''}" data-b="${esc(b.id)}">
       <button class="my-cv" data-act="my-read" data-b="${esc(b.id)}" aria-label="${esc(b.title)}">${V.cover(b, 'sm')}</button>
       <span class="my-b"><b class="t-title" dir="auto">${esc(b.title)}</b>${b.author ? `<small dir="auto">${esc(b.author)}</small>` : ''}
@@ -1885,7 +1885,7 @@
         <label for="mr-title">${L('اسم الكتاب', 'Title')}</label><input id="mr-title" required maxlength="140" dir="auto" enterkeyhint="done" value="${esc(b.title)}">
         <label for="mr-author">${L('المؤلف', 'Author')}</label><input id="mr-author" maxlength="100" dir="auto" enterkeyhint="done" value="${esc(b.author || '')}">
         <p class="err-t" id="mr-err" hidden></p>
-        <div class="row-btns end"><button class="btn gold">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
+        <div class="row-btns end"><button class="btn">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
       onMount: (body, api) => {
         const f = body.querySelector('#mr-form');
         f.addEventListener('submit', async (e) => {
@@ -1945,7 +1945,7 @@
         <p>${L('تحب تحطه على رفّك كـ«قرأته»؟ هيظهر للحلقة اسم الكتاب وتقييمك بس — الملف وملاحظاتك بيفضلوا ليك لوحدك.', 'Put it on your shelf as read? The circle will see only the title and your rating — the file and your notes stay yours alone.', 'هل تضعه على رفّك كـ«قرأته»؟ سيرى أعضاء الحلقة العنوان وتقييمك فقط — ويبقى الملف وملاحظاتك لك وحدك.')}</p>
         ${V.stars(0, true, 'mf-stars')}
         <textarea id="mf-review" rows="3" dir="auto" maxlength="${U.MAX.review}" placeholder="${L('رأيك في سطرين (اختياري)', 'Your review (optional)')}"></textarea>
-        <div class="row-btns center"><button class="btn ghost" data-close>${L('لأ، خليه ليا', 'No, keep it to myself', 'لا، أبقِه لي')}</button><button class="btn gold" data-save autofocus>${icon('books')}${L('حطه على رفّي', 'Put it on my shelf', 'ضعه على رفّي')}</button></div></div>`,
+        <div class="row-btns center"><button class="btn ghost" data-close>${L('لأ، خليه ليا', 'No, keep it to myself', 'لا، أبقِه لي')}</button><button class="btn" data-save autofocus>${icon('books')}${L('حطه على رفّي', 'Put it on my shelf', 'ضعه على رفّي')}</button></div></div>`,
       onMount: (body, api) => {
         V.bindStars(body);
         body.addEventListener('click', async (e) => {

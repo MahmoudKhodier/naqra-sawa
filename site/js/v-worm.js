@@ -169,7 +169,7 @@
         <div class="wm-pi"><h2 dir="auto" class="wm-pt">${esc(cur.title)}</h2>${cur.author ? `<p class="muted" dir="auto">${esc(cur.author)}</p>` : ''}
           <div class="meta-chips">${p ? `<span>${icon('scroll')}${L.count(p, 'page')}</span><span class="wm-time">${icon('clock')}${L(`حوالي ${esc(L.duration(p * 60))}`, `about ${esc(L.duration(p * 60))}`, `نحو ${esc(L.duration(p * 60))}`)}</span>` : ''}${(cur.tags || []).map((t) => `<span>${esc(tagName(t))}</span>`).join('')}</div></div></div>
         <p class="muted sm wm-pc">${L(`واحد من ${L.count(pool.length, 'book')}`, `One of ${L.count(pool.length, 'book')}`, `واحد من ${L.count(pool.length, 'book')}`)}</p>
-        <div class="row-btns center"><button class="btn ghost" data-again ${pool.length > 1 ? '' : 'disabled'}>${icon('swap')}${L('غيره', 'Another', 'غيره')}</button><button class="btn gold" data-start>${icon('play', 'flip-rtl')}${L('هبدأ فيه', "I'll start it", 'سأبدأ به')}</button></div>`;
+        <div class="row-btns center"><button class="btn ghost" data-again ${pool.length > 1 ? '' : 'disabled'}>${icon('swap')}${L('غيره', 'Another', 'غيره')}</button><button class="btn" data-start>${icon('play', 'flip-rtl')}${L('هبدأ فيه', "I'll start it", 'سأبدأ به')}</button></div>`;
     };
     if (!want.length) {
       V.sheet({
@@ -375,7 +375,7 @@
         <label for="wm-ch-per">${L('المدة', 'Period')}</label><select id="wm-ch-per"><option value="month" ${per0 === 'month' ? 'selected' : ''}>${L('الشهر ده', 'This month', 'هذا الشهر')}</option><option value="year" ${per0 === 'year' ? 'selected' : ''}>${L('السنة دي', 'This year', 'هذا العام')}</option><option value="custom" ${per0 === 'custom' ? 'selected' : ''}>${L('من يوم لِيوم', 'Choose dates', 'اختر التواريخ')}</option></select>
         <div class="grid2 wm-dates"><div><label for="wm-ch-from">${L('من', 'From')}</label><input id="wm-ch-from" type="date" value="${esc(c.from)}"></div><div><label for="wm-ch-to">${L('لحد', 'To', 'إلى')}</label><input id="wm-ch-to" type="date" value="${esc(c.to)}"></div></div>
         <p class="muted sm wm-ch-hint"></p>
-        <div class="row-btns end"><button class="btn gold">${icon('target')}${L('احفظ التحدي', 'Save challenge', 'احفظ التحدي')}</button></div></form>`,
+        <div class="row-btns end"><button class="btn">${icon('target')}${L('احفظ التحدي', 'Save challenge', 'احفظ التحدي')}</button></div></form>`,
       onMount: (body, api) => {
         const $ = (s) => body.querySelector(s);
         let pre = c.pre || '';

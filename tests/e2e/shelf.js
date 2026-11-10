@@ -179,7 +179,7 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
       await p.click('[data-move="read"]');
       await p.waitForSelector('#sf-form', { timeout: 4000 });
       await p.click('#sf-stars [data-star="4"]');
-      await p.click('#sf-form button.btn.gold');
+      await p.click('#sf-form .row-btns.end > .btn:last-child');
       await until(p, 'finished and rated', () => Object.values(window.A.S.shelf.get(window.A.S.me).items).some((x) => /Sapiens/.test(x.title) && x.status === 'read' && x.rating === 4 && x.finished));
       return 'Sapiens: want → reading → read ★4';
     }, ['imported']);
@@ -189,7 +189,7 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
       await p.click('[data-act="shelf-add"]');
       await p.fill('#sf-title', 'الايام'); // different hamza spelling
       await p.fill('#sf-author', 'طه حسين');
-      await p.click('#sf-form button.btn.gold');
+      await p.click('#sf-form .row-btns.end > .btn:last-child');
       await p.waitForSelector('.sheet-wrap.in [data-ok], .confirm', { timeout: 4000 }).catch(() => {});
       const asked = await p.evaluate(() => /موجود في مكتبتك/.test(document.body.textContent));
       assert(asked, 'no duplicate warning');
@@ -275,14 +275,14 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
       await p.click('.sheet [data-edit]');
       await p.fill('#sf-list-new', 'أعيده');
       await p.click('[data-addlist]');
-      await p.click('#sf-form button.btn.gold');
+      await p.click('#sf-form .row-btns.end > .btn:last-child');
       await until(p, 'on my shelf «أعيده»', () => Object.values(window.A.S.shelf.get(window.A.S.me).items).some((x) => /الأيام/.test(x.title) && (x.lists || []).includes('أعيده')));
       // read it again: the old date goes into its history
       await T(400);
       await p.click('.shelf-list li button:has-text("الأيام")');
       await p.click('.sheet [data-reread]');
       await p.fill('#rr-m', '2026-09');
-      await p.click('#rr-f button.btn.gold');
+      await p.click('#rr-f .row-btns.end > .btn:last-child');
       await until(p, 'second read saved', () => Object.values(window.A.S.shelf.get(window.A.S.me).items).some((x) => /الأيام/.test(x.title) && x.finished === '2026-09' && (x.reads || []).length === 1));
       // reading → didn't finish → back to reading
       await p.evaluate(async () => window.A.V.saveShelfItem('dnf1', { title: 'كتاب طويل', author: '', status: 'reading', rating: 0, review: '', tags: [], pages: 900 }));
@@ -392,7 +392,7 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
       await p.waitForSelector('#pl-form');
       await p.click('#pl-form [data-preset="p10"]');
       await T(200);
-      await p.click('#pl-form button.btn.gold');
+      await p.click('#pl-form .row-btns.end > .btn:last-child');
       await T(1000);
       await closeSheets(p);
       const bid = await p.evaluate(() => [...window.A.S.books.keys()][0]);
@@ -420,7 +420,7 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
       await p.click('[data-editrep]');
       await p.waitForSelector('#et-text');
       await p.fill('#et-text', 'رد بعد التعديل');
-      await p.click('[data-edit-text] button.gold');
+      await p.click('[data-edit-text] .row-btns.end > .btn:last-child');
       await until(p, 'reply edited', (nid) => Object.values(window.A.S.notes.get(nid).replies || {}).some((r) => r.text === 'رد بعد التعديل' && r.edited), nid);
       await T(400);
       const tag = await p.evaluate(() => document.querySelectorAll('.sheet .edited').length);
@@ -438,12 +438,12 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
       await p.click('.menu .mi:has-text("عدّل الرسالة")');
       await p.waitForSelector('#et-text');
       await p.fill('#et-text', 'رسالة من غير غلطة');
-      await p.click('[data-edit-text] button.gold');
+      await p.click('[data-edit-text] .row-btns.end > .btn:last-child');
       await until(p, 'message edited', () => window.A.S.msgs.some((m) => m.text === 'رسالة من غير غلطة' && m.edited));
       // a suggestion
       await p.evaluate(() => window.A.V.propose());
       await p.fill('#pr-title', 'كتاب مقترح');
-      await p.click('#prop-form button.btn.gold');
+      await p.click('#prop-form .row-btns.end > .btn:last-child');
       await until(p, 'suggested', () => [...window.A.S.proposals.values()].some((x) => x.title === 'كتاب مقترح'));
       await until(p, 'sheet gone', () => !document.querySelector('.sheet-wrap'));
       const pid = await p.evaluate(() => [...window.A.S.proposals.values()].find((x) => x.title === 'كتاب مقترح').id);
@@ -452,7 +452,7 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
       await p.waitForSelector('#prop-form');
       await p.fill('#pr-title', 'كتاب مقترح (اسم صح)');
       await p.fill('#pr-note', 'عشان جميل');
-      await p.click('#prop-form button.btn.gold');
+      await p.click('#prop-form .row-btns.end > .btn:last-child');
       await until(p, 'suggestion edited', (pid) => { const x = window.A.S.proposals.get(pid); return x.title === 'كتاب مقترح (اسم صح)' && x.note === 'عشان جميل'; }, pid);
       // book cover removed + title
       await p.evaluate((bid) => window.A.V.editBook(bid), bid);
