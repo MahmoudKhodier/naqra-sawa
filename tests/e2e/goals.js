@@ -48,7 +48,9 @@ async function until(p, what, fn, arg, timeout = 8000) {
   }
 }
 /* Close every sheet that pops up (level-ups, firsts…) until things are quiet; returns the firsts that showed. */
-async function drain(p, quietMs = 2600, maxMs = 20000) {
+/* `want`: keep waiting (up to maxMs) until that first has shown — on a busy machine the portion's
+   celebration can come later than the quiet window (saving progress is debounced). */
+async function drain(p, quietMs = 2600, maxMs = 20000, want = '') {
   const firsts = [];
   const t0 = Date.now();
   let quietSince = Date.now();
@@ -71,7 +73,7 @@ async function drain(p, quietMs = 2600, maxMs = 20000) {
       quietSince = Date.now();
       continue;
     }
-    if (Date.now() - quietSince > quietMs) break;
+    if (Date.now() - quietSince > quietMs && (!want || firsts.includes(want))) break;
     await T(200);
   }
   return firsts;
@@ -338,7 +340,9 @@ async function pickOpt(p, act, v) {
       await until(p, 'daily again', () => window.A.G.streakPref().mode === 'day');
       await go(p, 'home');
       const d = await p.$eval('.hud .hchip.flame', (c) => c.innerText.replace(/\s+/g, ' ').trim());
-      assert(/يوم$/.test(d), 'daily HUD: ' + d);
+      const dn = await p.evaluate(() => window.A.G.streakView(window.A.S.me).n);
+      // a zero streak shows the flame only (no lone «٠»); otherwise the count and «يوم»
+      assert(dn ? /يوم$/.test(d) : d === '', 'daily HUD: ' + d + ' (n=' + dn + ')');
       return chip.t;
     });
 
@@ -347,10 +351,10 @@ async function pickOpt(p, act, v) {
         const { D, S, U } = window.A;
         await D.set(`notes/${D.newId()}`, { b, page: 2, kind: 'quote', text: 'القراءة سفر بلا حقائب.', rect: { x: 0.12, y: 0.3, w: 0.7, h: 0.06 }, by: S.me, at: U.nowIso(), wid: 'w1', likes: {}, replies: {} });
       }, bookId);
-      let f = await drain(p);
+      let f = await drain(p, 2600, 20000, 'quote');
       assert(JSON.stringify(f) === '["quote"]', 'quote: ' + JSON.stringify(f));
       await p.evaluate((b) => window.A.D.saveProg(b, (c) => ({ done: Object.assign({}, c.done, { w1: new Date().toISOString() }) })), bookId);
-      f = await drain(p);
+      f = await drain(p, 2600, 20000, 'wird');
       assert(JSON.stringify(f) === '["wird"]', 'portion: ' + JSON.stringify(f));
       await p.evaluate((b) => window.A.V.finishBook(b), bookId);
       await p.waitForSelector('.sheet.celebrate #fin-stars');
