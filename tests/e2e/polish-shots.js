@@ -1078,7 +1078,7 @@ async function moments(p, S0) {
     const { G, S, V, U, L } = window.A;
     const got = G.of(S.me).badges.filter((x) => x.got);
     const b = (got.find((x) => x.b.id === 'streak7') || got[got.length - 1]).b;
-    U.toast(`${V.badgeIcon(b, true, 'xs')}<span><b>${L('وسام جديد!', 'New badge!')}</b> ${U.esc(L(...b.t))}</span>`, 'badge');
+    U.toast(`${V.badgeIcon(b, true, 'xs')}<span class="no-lines"><b>${L('وسام جديد!', 'New badge!')}</b> ${U.esc(L(...b.t))}</span>`, 'badge');
   });
   await view(p, 'moment-badge-toast', async () => {}, mo({
     each: async () => {

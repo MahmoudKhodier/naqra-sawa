@@ -700,7 +700,7 @@
     if (newB.length > 3) {
       setTimeout(() => {
         U.chime('ok');
-        U.toast(`${icon('trophy')}<span><b>${L(`${L.num(newB.length)} أوسمة جديدة!`, `${newB.length} new badges!`, `أوسمة جديدة: ${L.num(newB.length)}!`)}</b> ${L('شوفهم في صفحة «أنا»', 'See them on your profile', 'شاهدها في صفحة «أنا»')}</span>`, 'badge');
+        U.toast(`${icon('trophy')}<span class="no-lines"><b>${L(`${L.num(newB.length)} أوسمة جديدة!`, `${newB.length} new badges!`, `أوسمة جديدة: ${L.num(newB.length)}!`)}</b> ${L('شوفهم في صفحة «أنا»', 'See them on your profile', 'شاهدها في صفحة «أنا»')}</span>`, 'badge');
       }, 900);
       return;
     }
@@ -708,7 +708,7 @@
       const b = G.BADGES.find((x) => x.id === id);
       setTimeout(() => {
         U.chime('ok');
-        U.toast(`${V.badgeIcon(b, true, 'xs')}<span><b>${L('وسام جديد!', 'New badge!')}</b> ${esc(L(...b.t))}</span>`, 'badge');
+        U.toast(`${V.badgeIcon(b, true, 'xs')}<span class="no-lines"><b>${L('وسام جديد!', 'New badge!')}</b> ${esc(L(...b.t))}</span>`, 'badge');
       }, 900 + i * 1200);
     });
     if (now.qdone && !(prev.qday === now.qday && prev.qdone)) {

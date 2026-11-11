@@ -1447,22 +1447,24 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .xp-help b { font: 700 .95rem var(--f-disp); color: var(--gold-t); }
 /* the name, title and XP sit beside the picture (never under it), so the page starts with less scrolling */
 .pf-hero { display: flex; gap: 18px; align-items: center; margin-bottom: 18px; }
-.pf-av { position: relative; flex: none; display: grid; justify-items: center; gap: 8px; }
-.pf-av .lvl-big { --sz: 38px; position: relative; }
+.pf-av { position: relative; flex: none; display: grid; justify-items: center; }
+/* the level sits on the picture's lower corner, toward the name, like a badge pinned to it */
+.pf-av .lvl-big { --sz: 38px; position: absolute; bottom: -6px; inset-inline-end: -8px; filter: drop-shadow(0 0 1.5px var(--bg)) drop-shadow(0 0 1.5px var(--bg)) drop-shadow(0 2px 3px rgb(0 0 0 / .18)); }
 .pf-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .pf-t h1 { overflow-wrap: anywhere; }
 @media (max-width: 520px) {
-  .pf-hero { gap: 16px; align-items: flex-start; }
+  .pf-hero { gap: 20px; align-items: flex-start; } /* room for the level star that sticks out of the picture */
   .pf-av .av.av-xl { width: 72px; height: 72px; font-size: 30px; }
-  .pf-av .lvl-big { --sz: 32px; }
+  .pf-av .lvl-big { --sz: 34px; }
   .pf-t { gap: 3px; }
   .pf-t h1 { font-size: 1.35rem; }
-  .pf-title { font-size: .9rem; }
+  .pf-title { font-size: .86rem; }
   .pf-xp small { font-size: .76rem; }
 }
-.pf-title { color: var(--ink2); font: 600 1rem var(--f-disp); }
+.pf-title { color: var(--ink2); font: 500 .9rem/1.5 var(--f-ui); }
 .pf-xp { display: flex; flex-direction: column; gap: 4px; max-width: 440px; }
 .pf-xp small { color: var(--ink3); }
+.pf-xp .bar { flex: none; } /* in a column, flex: 1 squashed the XP bar to nothing */
 .pf-t .row-btns { margin-top: 4px; }
 .stat-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
 @media (min-width: 640px) { .stat-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -1563,7 +1565,8 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .settings .set-h { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 1rem; color: var(--lapis); }
 .settings .set-h + .set-row { border-top: 0; }
 .settings-page .set-group { margin-bottom: 16px; }
-.set-group-title { font: 700 1.05rem var(--f-disp); color: var(--lapis); margin: 0 0 8px; }
+/* a group's name is a quiet label: blue stays for what you tap */
+.set-group-title { font: 700 .9rem var(--f-ui); color: var(--ink2); margin: 0 0 4px; }
 .set-group > .set-row:first-of-type { border-top: 0; }
 .settings .set-row { line-height: 1.65; }
 .settings .set-row > span small { font-size: .8rem; line-height: 1.65; color: var(--ink2); }
@@ -1631,6 +1634,7 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .emo-b.letter { font: 700 1.15rem var(--f-ui); color: var(--ink2); }
 .set-me { display: flex; align-items: center; gap: 14px; margin: 4px 0 10px; }
 .set-me-av { flex: none; border-radius: 50%; }
+@media (max-width: 520px) { .set-me-av .av.av-xl { width: 72px; height: 72px; font-size: 30px; } } /* the same size as on «أنا»; the name box gets the room */
 .set-me .form { flex: 1; min-width: 0; margin: 0; }
 .set-lbl { display: block; margin-top: 4px; }
 .emo-pick { margin: 6px 0 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); }
@@ -1724,9 +1728,17 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .toast.in { transform: none; opacity: 1; }
 .toast.warn { background: var(--rubric); color: #fff; }
 .toast.gold, .toast.xp { background: var(--gold); color: var(--gold-ink); }
-.toast.badge { background: var(--card); color: var(--ink); border: 2px solid var(--gold); }
-#toasts:has(.toast.badge) { top: calc(76px + env(safe-area-inset-top, 0px)); }
-body:has(.hud.is-home) #toasts:has(.toast.badge) { top: calc(132px + env(safe-area-inset-top, 0px)); }
+.toast.badge { background: var(--card); color: var(--ink); border: 1.5px solid color-mix(in srgb, var(--gold) 75%, transparent); border-radius: 999px; padding-block: 6px; padding-inline: 8px 18px; min-height: 44px; gap: 10px; }
+.toast.badge > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.toast.badge b { color: var(--gold-t); margin-inline-end: 2px; }
+/* a new badge is a slim pill just above the tab bar, where it hides nothing on any screen (the headers stay clear);
+   over a bottom sheet or in the reader it goes to the top instead, so it never sits on a sheet's buttons */
+.toast.badge > .ic { color: var(--gold-t); }
+#toasts:has(.toast.badge) { top: auto; bottom: calc(90px + env(safe-area-inset-bottom, 0px)); }
+#toasts .toast.badge:not(.in) { transform: translateY(14px) scale(.96); }
+body:has(.sheet-wrap:not(.top)) #toasts:has(.toast.badge), body:has(.rd) #toasts:has(.toast.badge) { top: calc(10px + env(safe-area-inset-top, 0px)); bottom: auto; }
+body:has(.sheet-wrap:not(.top)) #toasts .toast.badge:not(.in), body:has(.rd) #toasts .toast.badge:not(.in) { transform: translateY(-14px) scale(.96); }
+@media (min-width: 900px) { #toasts:has(.toast.badge) { bottom: 24px; } }
 .toast .ic { width: 22px; height: 22px; }
 .xp-chip { font: 700 1rem var(--f-disp); background: rgb(255 255 255 / .4); padding: 0 8px; border-radius: 8px; }
 .ptr { position: fixed; top: calc(env(safe-area-inset-top, 0px) - 44px); left: 50%; z-index: 70; width: 40px; height: 40px; margin-left: -20px; border-radius: 50%; background: var(--card); box-shadow: var(--shadow-lg); display: grid; place-items: center; transform: translateY(var(--pull, 0px)); opacity: 0; transition: opacity .2s; pointer-events: none; }
@@ -2258,6 +2270,8 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .pl-sc-in { padding-top: 64px; border-radius: var(--r); gap: 14px; }
 .pl-sc-t { font-size: 1.3rem; text-align: center; }
 .pl-sc-from { font-size: .8rem; gap: 4px; }
+/* who threw it: a small name tag under their character, so the corner reads as a person, not a stray label */
+.pl-sc-from small { font: 600 .8rem/1.5 var(--f-ui); padding: 1px 10px; border-radius: 999px; background: rgb(255 255 255 / .14); max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl-sc-cap { font-size: 1rem; line-height: 1.7; color: #fff; }
 .pl-sc-acts { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); justify-self: stretch; gap: 6px; }
 .pl-sc-acts[hidden] { display: none; }
@@ -2630,6 +2644,14 @@ img { max-width: 100%; }
 .mst-n { background: var(--card2); border-radius: 12px; padding: 8px 10px; display: grid; gap: 1px; min-width: 0; }
 .mst-n b { font: 700 1.15rem/1.2 var(--f-disp); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mst-n small { font-size: .75rem; color: var(--ink2); line-height: 1.6; }
+/* on a phone the extra numbers are a short list (what it is ↔ the number), not tiles that wrap to three lines */
+@media (max-width: 520px) {
+  .mst-nums { display: block; background: var(--card2); border-radius: var(--r-md); padding: 2px 14px; }
+  .mst-n { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px 0; background: none; border-radius: 0; border-bottom: 1px solid var(--line); }
+  .mst-n:last-child { border-bottom: 0; }
+  .mst-n small { order: -1; font-size: .85rem; line-height: 1.5; }
+  .mst-n b { flex: none; font-size: 1.05rem; }
+}
 .qn-entry { display: flex; align-items: center; gap: 12px; width: 100%; text-align: start; color: inherit; font: inherit; cursor: pointer; padding: 14px 16px; }
 .qn-entry:hover { border-color: var(--gold); }
 .qn-entry > .ic { width: 18px; height: 18px; color: var(--ink3); flex: none; }
@@ -2828,8 +2850,10 @@ button.wm-c:hover { border-color: var(--line); }
 .mylib h2 { font-size: 1.05rem; }
 .mylib h2 .ic, .my-note .ic { width: 18px; height: 18px; color: var(--gold-t); flex: none; }
 .mylib > header p { margin: 2px 0 0; }
-.my-heading { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 4px; }
-.my-heading > .btn { flex: none; margin-top: 2px; min-height: 44px; }
+/* the add button sits on the title's row; the explanation under it takes the card's full width */
+.my-heading { position: relative; margin-bottom: 4px; }
+.my-heading > .btn { position: absolute; top: 2px; inset-inline-end: 0; margin: 0; min-height: 44px; }
+.my-heading .my-help summary { padding-inline-end: 108px; }
 .my-help { flex: 1; min-width: 0; }
 .my-help summary { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; min-height: 48px; }
 .my-help summary::-webkit-details-marker { display: none; }

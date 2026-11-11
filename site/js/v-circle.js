@@ -367,8 +367,8 @@
           ? `<div class="stile flame ${s.weekStreak ? (s.weekAtRisk ? 'risk' : 'hot') : ''}"><span class="st-v">${icon('flame')}<b>${L.num(s.weekStreak)}</b></span><small>${L('أسابيع ورا بعض', 'week streak', 'أسابيع متتالية')}</small><small class="st-x">${L('الأحسن', 'best', 'الأفضل')} ${L.num(s.bestWeekStreak)}</small></div>`
           : `<div class="stile flame ${s.streak ? (s.atRisk ? 'risk' : 'hot') : ''}"><span class="st-v">${icon('flame')}<b>${L.num(s.streak)}</b></span><small>${L('أيام ورا بعض', 'day streak', 'أيام متتالية')}</small><small class="st-x">${L('الأحسن', 'best', 'الأفضل')} ${L.num(s.best)}${s.freezes ? ` • ${L(`حماية ×${L.num(s.freezes)}`, `${s.freezes} freeze`)}` : ''}</small></div>`}
         <div class="stile" title="${esc(L.duration(s.secs))}"><span class="st-v">${icon('clock')}<b>${esc(L.durShort(s.secs))}</b></span><small>${L('وقت القراية', 'time reading', 'وقت القراءة')}</small><small class="st-x">${s.secsWeek && s.secsWeek !== s.secs ? `${L('الأسبوع ده', 'this week', 'هذا الأسبوع')} ${esc(L.durShort(s.secsWeek))}` : s.secsWeek ? L('كله الأسبوع ده', 'all this week', 'كله هذا الأسبوع') : '&nbsp;'}</small></div>
-        <div class="stile"><span class="st-v">${icon('scroll')}<b>${L.num(s.pages)}</b></span><small>${L('صفحة', 'pages')}</small><small class="st-x">&nbsp;</small></div>
-        <div class="stile"><span class="st-v">${icon('shelf')}<b>${L.num(shelf.length)}</b></span><small>${L('كتب في المكتبة', 'books on shelf')}</small><small class="st-x">&nbsp;</small></div>
+        <div class="stile"><span class="st-v">${icon('scroll')}<b>${L.num(s.pages)}</b></span><small>${L('صفحة', 'pages')}</small><small class="st-x">${s.pagesWeek ? `${L('الأسبوع ده', 'this week', 'هذا الأسبوع')} ${L.num(s.pagesWeek)}` : '&nbsp;'}</small></div>
+        <div class="stile"><span class="st-v">${icon('shelf')}<b>${L.num(shelf.length)}</b></span><small>${L('كتب في المكتبة', 'books on shelf')}</small><small class="st-x">${(() => { const y = String(new Date().getFullYear()); const n = shelf.filter((x) => String(x.finished || '').startsWith(y)).length; return n ? `${L('السنة دي', 'this year', 'هذا العام')} ${L.num(n)}` : '&nbsp;'; })()}</small></div>
       </section>
       ${V.sections('me', { uid, mine, s })}
       <section class="card">
@@ -434,7 +434,7 @@
         row.querySelector('.row-btns').remove();
         groups.get('notes').rows.push(row.outerHTML);
         for (const [button, title] of [[backup, L('نسخة من ملاحظاتي', 'Back up my notes', 'نسخة من ملاحظاتي')], [imp, L('رجّع ملاحظات أو هات من Kindle', 'Restore notes or import from Kindle', 'استعد الملاحظات أو استورد من Kindle')]]) {
-          groups.get('notes').rows.push(`<div class="set-row"><span>${title}</span>${button.outerHTML}</div>`);
+          groups.get('notes').rows.push(`<div class="set-row sub"><span>${title}</span>${button.outerHTML}</div>`);
         }
         reading = false;
         continue;
