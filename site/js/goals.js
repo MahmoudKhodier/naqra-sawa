@@ -28,11 +28,15 @@
       ? `${todayLine}<br>${L('بيكبر لما تحققه ٥ أيام من ٧', 'Grows when you hit it 5 days out of 7', 'يزيد عندما تحققه ٥ أيام من ٧')}`
       : mode === 'num'
         ? `${todayLine}<br>${L('عدد صفحات ثابت كل يوم', 'The same number of pages every day', 'عدد صفحات ثابت كل يوم')}`
-        : L('مقفول', 'Off', 'متوقف');
+        : L('مفيش هدف صفحات لكل يوم', 'No daily page target', 'لا هدف صفحات لكل يوم');
     const streakSub = sp.mode === 'week'
       ? L(`أسابيع ورا بعض فيها ${L.count(sp.n, 'day')} قراية على الأقل`, `Weeks in a row with at least ${sp.n} reading day${sp.n === 1 ? '' : 's'}`, `أسابيع متتالية فيها ${L.count(sp.n, 'day')} قراءة على الأقل`)
       : L('كل يوم تقرأ فيه ولو صفحة', 'Every day you read at least a page', 'كل يوم تقرأ فيه ولو صفحة');
-    return `<div class="set-row" id="set-goal-row"><span>${icon('target')}<span>${L('هدف يومي', 'Daily goal')}<small class="muted">${goalSub}</small></span></span>${V.pick('goal-mode', mode, [['off', L('مقفول', 'Off', 'متوقف')], ['auto', L('تلقائي', 'Auto')], ['num', L('رقم', 'Number', 'عدد')]], L('هدف يومي', 'Daily goal'))}</div>
+    return `<div class="set-row" id="set-goal-row"><span>${icon('target')}<span>${L('هدف يومي', 'Daily goal')}<small class="muted">${goalSub}</small></span></span>${V.pick('goal-mode', mode, [
+        ['auto', L('يكبر معايا', 'Grows with me', 'يكبر معي'), L('يبدأ صغيّر ويزيد لما تحققه ٥ أيام من ٧', 'Starts small and grows when you hit it 5 days out of 7', 'يبدأ صغيرًا ويزيد عندما تحققه ٥ أيام من ٧')],
+        ['num', L('رقم ثابت', 'Fixed number', 'عدد ثابت'), L('إنت تختار كام صفحة كل يوم', 'You choose how many pages a day', 'أنت تختار عدد الصفحات كل يوم')],
+        ['off', L('من غير هدف', 'No goal', 'بلا هدف'), L('مفيش عدد صفحات مطلوب كل يوم', 'No page count asked of you each day', 'لا عدد صفحات مطلوب كل يوم')],
+      ], L('هدفك اليومي', 'Your daily goal', 'هدفك اليومي'))}</div>
       ${mode === 'num' ? `<div class="set-row sub"><label for="set-goal-n">${L('صفحات في اليوم', 'Pages a day')}</label><input id="set-goal-n" class="set-num" type="number" min="1" max="500" inputmode="numeric" value="${g.pages}"></div>` : ''}
       <div class="set-row" id="set-streak-row"><span>${icon('flame')}<span>${L('السلسلة', 'Streak')}<small class="muted">${streakSub}</small></span></span>${seg('streak-mode', sp.mode, [['day', L('يومية', 'Daily')], ['week', L('أسبوعية', 'Weekly')]])}</div>
       ${sp.mode === 'week' ? `<div class="set-row sub"><label for="set-streak-n">${L('أيام القراية في الأسبوع', 'Reading days a week', 'أيام القراءة في الأسبوع')}</label><select id="set-streak-n" class="set-num">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<option value="${n}" ${n === sp.n ? 'selected' : ''}>${L.num(n)}</option>`).join('')}</select></div>` : ''}`;

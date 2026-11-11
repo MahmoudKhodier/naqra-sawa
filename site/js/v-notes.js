@@ -36,7 +36,7 @@
           <button type="button" class="sp on" data-vis="all">${icon('users')}<span>${L('للحلقة كلها', 'Whole circle')}</span></button>
           <button type="button" class="sp" data-vis="me">${icon('lock')}<span>${L('ليا بس', 'Only me', 'لي فقط')}</span></button>
         </div>`}
-        <div class="row-btns end"><button class="btn ghost" data-close>${L('إلغاء', 'Cancel')}</button><button class="btn" data-save>${icon('check')}${L('احفظ', 'Save')} <small class="xp-hint">+${L.num(G.XP.note)} XP</small></button></div>`,
+        <div class="row-btns end"><button class="btn ghost" data-close>${L('إلغاء', 'Cancel')}</button><button class="btn" data-save>${icon('check')}${L('احفظ', 'Save')} <small class="xp-hint">${L.xp(G.XP.note)}</small></button></div>`,
       onMount: (body) => {
         // A long note is kept as a draft until it is saved, so a failed save or an accidental close loses nothing.
         const draftKey = `draft:nk:${ctx.bookId}:${ctx.page}`;
@@ -150,7 +150,7 @@
         </div>
         ${lost ? `<p class="warn-t" id="en-lost" hidden>${icon('info')}<span>${L('لو خلّيتها ليك بس، الإعجابات والردود اللي عليها هتتشال.', 'Making it private removes its likes and replies.', 'إن جعلتها لك فقط، ستُزال الإعجابات والردود التي عليها.')}</span></p>` : ''}`}
         <p class="err-t" hidden></p>
-        <div class="row-btns en-btns"><button type="button" class="btn ghost danger" data-del>${icon('trash')}${L('امسحها', 'Delete', 'احذفها')}</button><span class="sp-grow"></span><button class="btn ghost" data-close>${L('إلغاء', 'Cancel')}</button><button class="btn" data-save>${icon('check')}${L('احفظ', 'Save')}</button></div>`,
+        <div class="row-btns en-btns foot"><button type="button" class="btn ghost danger" data-del>${icon('trash')}${L('امسحها', 'Delete', 'احذفها')}</button><span class="sp-grow"></span><button class="btn ghost" data-close>${L('إلغاء', 'Cancel')}</button><button class="btn" data-save>${icon('check')}${L('احفظ', 'Save')}</button></div>`,
       onMount: (body, api) =>
         body.addEventListener('click', async (e) => {
           const k = e.target.closest('[data-kind]');
@@ -272,7 +272,7 @@
           ${V.toggleStar && D.canWrite() ? `<button class="nt-q nt-star${V.isStar(n.id) ? ' on' : ''}" data-star aria-pressed="${V.isStar(n.id)}">${icon('star')}<span>${V.isStar(n.id) ? L('في المفضلة', 'Favourite', 'في المفضلة') : L('المفضلة', 'Favourite', 'المفضلة')}</span></button>` : ''}
           ${(n.text || n.crop) && n.kind !== 'q' && V.storySheet ? `<button class="nt-q" data-story>${icon('share')}<span>${L('شارك كصورة', 'Share as picture', 'شارك كصورة')}</span></button>` : ''}
           ${n.text ? `<button class="nt-q" data-copy>${icon('copy')}<span>${L('انسخ', 'Copy', 'انسخ')}</span></button>` : ''}
-          ${!n.priv && V.canPin() ? `<button class="nt-q${V.pinOf(n.id) ? ' on' : ''}" data-pin><b class="nt-tack" aria-hidden="true">📌</b><span>${V.pinOf(n.id) ? L('متثبّتة في الأخبار', 'Pinned in the news', 'مثبّتة في الأخبار') : L('ثبّت في الأخبار', 'Pin in the news', 'ثبّت في الأخبار')}</span></button>` : ''}
+          ${!n.priv && V.canPin() ? `<button class="nt-q${V.pinOf(n.id) ? ' on' : ''}" data-pin>${icon('tack')}<span>${V.pinOf(n.id) ? L('متثبّتة', 'Pinned', 'مثبّتة') : L('ثبّت', 'Pin', 'ثبّت')}</span></button>` : ''}
           ${mine && !n.my && D.canWrite() ? `<button class="nt-q" data-editnote>${icon('edit')}<span>${L('عدّل', 'Edit')}</span></button>` : ''}
           ${n.my && D.canWrite() ? `<button class="nt-q" data-editmy>${icon('edit')}<span>${L('عدّل', 'Edit')}</span></button><button class="nt-q danger" data-delmy>${icon('trash')}<span>${L('امسح', 'Delete', 'احذف')}</span></button>` : ''}
           ${!mine && !n.my && n.rect && S.priv && S.priv.moved && S.priv.moved[n.id] ? `<button class="nt-q" data-unmove>${icon('refresh')}<span>${L('رجّعها مكانها', 'Put it back', 'أعدها إلى مكانها')}</span></button>` : ''}
@@ -408,7 +408,7 @@
   V.lockedCard = (n, opts = {}) => {
     const book = D.book(n.b);
     return `<article class="ncard locked k-${esc(n.kind)}">
-      <header>${D.avatar(n.by, 'sm')}<div class="nc-who"><b>${esc(D.name(n.by))}</b><small><span class="nc-k">${V.kindLabel(n.kind)}</span>${opts.showBook && book ? ` <span dir="auto">${esc(book.title)}</span>` : ''}${n.page ? ` • ${L('ص', 'p.')} ${L.num(n.page)}` : ''} • ${L.ago(n.at)}</small></div></header>
+      <header>${D.avatar(n.by, 'sm')}<div class="nc-who"><b>${esc(D.name(n.by))}</b><small>${L.ago(n.at)}${n.page ? ` • ${L('ص', 'p.')} ${L.num(n.page)}` : ''}${opts.showBook && book ? ` • <span dir="auto" class="nc-bk">${esc(book.title)}</span>` : ''}</small></div><span class="nc-k">${V.kindLabel(n.kind)}</span></header>
       <p class="nc-lock">${icon('lock')}<span>${L(`مستنياك لما توصل ص ${L.num(n.page || 0)} — من غير حرق 👀`, `Waiting for you at p. ${n.page || 0} — no spoilers 👀`, `بانتظارك حين تصل ص ${L.num(n.page || 0)} — بلا حرق 👀`)}</span></p>
     </article>`;
   };
@@ -432,19 +432,20 @@
     const pin = (days) => () =>
       savePins((ps) => [...ps.filter((p) => p.nid !== n.id), { nid: n.id, until: days ? new Date(Date.now() + days * 864e5).toISOString() : '', by: S.me, at: U.nowIso() }]).then(() => U.toast(`📌 ${L('اتثبّتت فوق الأخبار', 'Pinned on top of the news', 'ثُبّتت أعلى الأخبار')}`));
     const items = [
-      { ic: 'pin', t: L('يوم', 'A day', 'يوم'), fn: pin(1) },
-      { ic: 'pin', t: L('٣ أيام', '3 days', '٣ أيام'), fn: pin(3) },
-      { ic: 'pin', t: L('أسبوع', 'A week', 'أسبوع'), fn: pin(7) },
-      { ic: 'pin', t: L('لحد ما أشيلها', 'Until I take it off', 'حتى أزيلها'), fn: pin(0) },
+      { ic: 'tack', t: L('يوم', 'A day', 'يوم'), fn: pin(1) },
+      { ic: 'tack', t: L('٣ أيام', '3 days', '٣ أيام'), fn: pin(3) },
+      { ic: 'tack', t: L('أسبوع', 'A week', 'أسبوع'), fn: pin(7) },
+      { ic: 'tack', t: L('لحد ما أشيلها', 'Until I take it off', 'حتى أزيلها'), fn: pin(0) },
     ];
     if (cur) items.push({ ic: 'close', t: L('شيل التثبيت', 'Unpin', 'ألغِ التثبيت'), danger: true, fn: () => savePins((ps) => ps.filter((p) => p.nid !== n.id)).then(() => U.toast(L('اتشال التثبيت', 'Unpinned', 'أُلغي التثبيت'))) });
-    V.menu(items, cur ? L(`متثبّتة${cur.until ? ` لحد ${L.day(cur.until.slice(0, 10))}` : ''} — غيّر المدة`, `Pinned${cur.until ? ` until ${L.day(cur.until.slice(0, 10))}` : ''} — change it`, `مثبّتة${cur.until ? ` حتى ${L.day(cur.until.slice(0, 10))}` : ''} — غيّر المدة`) : L('ثبّتها فوق الأخبار قد إيه؟', 'Pin on top of the news for how long?', 'ثبّتها أعلى الأخبار لأي مدة؟'));
+    // the title asks one thing; while pinned it says till when (the durations below change it)
+    V.menu(items, cur ? (cur.until ? L(`متثبّتة لحد ${L.day(cur.until.slice(0, 10))}`, `Pinned until ${L.day(cur.until.slice(0, 10))}`, `مثبّتة حتى ${L.day(cur.until.slice(0, 10))}`) : L('متثبّتة لحد ما تتشال', 'Pinned until taken off', 'مثبّتة حتى تُزال')) : L('ثبّتها فوق الأخبار قد إيه؟', 'Pin on top of the news for how long?', 'ثبّتها أعلى الأخبار لأي مدة؟'));
   };
   /* The pinned notes, on top of the news. */
   V.pinnedBlock = () => {
     const ps = pinsNow();
     if (!ps.length) return '';
-    return `<section class="pinned"><h3>📌 ${L('متثبّت', 'Pinned', 'مثبّت')}</h3>${ps
+    return `<section class="pinned"><h3>${icon('tack')}${L('متثبّت', 'Pinned', 'مثبّت')}</h3>${ps
       .slice()
       .reverse()
       .map((p) => V.noteCard(S.notes.get(p.nid), { showBook: true, pinned: true }))
@@ -469,17 +470,17 @@
     const rc = replies(n).length;
     const isTake = n.kind === 'take';
     const w = book && n.wid ? G.wirds(book).find((x) => x.id === n.wid) : null;
+    /* One kind marker: the coloured label at the head's end. Under the words: react and reply (44px each), and the
+       page on the far side; share, copy, pin, ⭐ and edit are in the note's sheet (a tap on the words opens it). */
     return `<article class="ncard k-${esc(n.kind)}${isTake ? ' take' : ''}${opts.pinned ? ' is-pinned' : ''}">
-      <header>${D.avatar(n.by, 'sm')}<div class="nc-who"><b data-act="member" data-uid="${esc(n.by)}">${esc(D.name(n.by))}</b><small><span class="nc-k">${V.kindLabel(n.kind)}</span>${opts.showBook && book ? ` <span dir="auto">${esc(book.title)}</span>` : ''}${n.page && !isTake && !book ? ` • ${L('ص', 'p.')} ${L.num(n.page)}` : ''}${isTake && w ? ` • ${L('الورد', 'Portion')} ${L.num(w.n)}` : ''} • ${L.ago(n.at)} ${V.editedTag(n)}</small></div></header>
+      <header>${D.avatar(n.by, 'sm')}<div class="nc-who"><b data-act="member" data-uid="${esc(n.by)}">${esc(D.name(n.by))}</b><small>${L.ago(n.at)} ${V.editedTag(n)}${isTake && w ? ` • ${L('الورد', 'Portion')} ${L.num(w.n)}` : ''}${n.page && !isTake && !book ? ` • ${L('ص', 'p.')} ${L.num(n.page)}` : ''}${opts.showBook && book ? ` • <span dir="auto" class="nc-bk">${esc(book.title)}</span>` : ''}</small></div><span class="nc-k">${V.kindLabel(n.kind)}</span></header>
       ${n.crop ? `<button class="nc-crop" data-act="open-note" data-nid="${esc(n.id)}" style="--c:${U.col(n.color)}"><img src="${esc(n.crop)}" alt="${esc(L('الجزء المظلّل', 'Highlighted passage'))}" loading="lazy"></button>` : ''}
       ${n.text ? `<p class="nc-text${n.kind === 'quote' ? ' quote' : ''}" dir="auto" data-act="open-note" data-nid="${esc(n.id)}">${esc(n.text.length > 420 ? n.text.slice(0, 400).replace(/\s+\S*$/, '') + '…' : n.text)}</p>${n.text.length > 420 ? `<button class="lnk nc-more" data-act="open-note" data-nid="${esc(n.id)}">${L('اقرأ الباقي', 'Read more', 'اقرأ البقية')}</button>` : ''}` : ''}
       <footer class="nc-acts">
         ${V.rxPill ? V.rxPill('note', n.id) : ''}
-        <button class="pill icon-n" data-act="open-note" data-nid="${esc(n.id)}" aria-label="${L('رد', 'Reply')}${rc ? ' • ' + L.num(rc) : ''}">${icon('chat')}${rc ? `<span>${L.num(rc)}</span>` : ''}</button>
+        <button class="pill nc-reply" data-act="open-note" data-nid="${esc(n.id)}" aria-label="${L('ردّ', 'Reply', 'ردّ')}${rc ? ' • ' + L.num(rc) : ''}">${icon('chat')}<span>${rc ? L.num(rc) : L('ردّ', 'Reply', 'ردّ')}</span></button>
         <span class="nc-gap"></span>
-        ${n.page && book && !isTake ? `<button class="pill ghost nc-page" data-act="note-page" data-nid="${esc(n.id)}" aria-label="${L(`روح لمكانها في ص ${L.num(n.page)}`, `Go to it on p. ${n.page}`, `اذهب إلى مكانها في ص ${L.num(n.page)}`)}" title="${L(`مكانها في الكتاب • ص ${L.num(n.page)}`, `Where it is in the book • p. ${n.page}`, `مكانها في الكتاب • ص ${L.num(n.page)}`)}">${icon('book')}<span>${L('ص', 'p.')} ${L.num(n.page)}</span></button>` : ''}
-        ${(n.text || n.crop) && n.kind !== 'q' && V.storySheet ? `<button class="pill ghost icon" data-act="note-share" data-nid="${esc(n.id)}" aria-label="${L('شارك كصورة', 'Share as picture', 'شارك كصورة')}" title="${L('شارك كصورة', 'Share as picture', 'شارك كصورة')}">${icon('share')}</button>` : ''}
-        ${n.by === S.me && D.canWrite() ? `<button class="pill ghost icon" data-act="note-edit" data-nid="${esc(n.id)}" aria-label="${L('عدّل', 'Edit')}" title="${L('عدّل', 'Edit')}">${icon('edit')}</button>` : ''}
+        ${n.page && book && !isTake ? `<button class="nc-page" data-act="note-page" data-nid="${esc(n.id)}" aria-label="${L(`روح لمكانها في ص ${L.num(n.page)}`, `Go to it on p. ${n.page}`, `اذهب إلى مكانها في ص ${L.num(n.page)}`)}" title="${L(`مكانها في الكتاب • ص ${L.num(n.page)}`, `Where it is in the book • p. ${n.page}`, `مكانها في الكتاب • ص ${L.num(n.page)}`)}">${icon('book')}<span>${L('ص', 'p.')} ${L.num(n.page)}</span></button>` : ''}
       </footer>
     </article>`;
   };

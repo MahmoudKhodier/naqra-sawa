@@ -588,7 +588,7 @@ const appState = (page) =>
       const mA = await mark(pages.A);
       await pages.B.click('[data-act="edit-circle"]');
       await pages.B.fill('#ec-name', 'حلقة القراءة الكبيرة');
-      await pages.B.click('#ec-form button');
+      await pages.B.click('#ec-form .row-btns .btn');
       await until(pages.A, 'A sees the new circle name', () => window.A.P.circle().name === 'حلقة القراءة الكبيرة' && /حلقة القراءة الكبيرة/.test(document.body.textContent));
       const db = await env.fake.sql('select name, settings from public.circles where id = $1', [ctx.circleId]);
       assert(db[0].name === 'حلقة القراءة الكبيرة', 'name not saved: ' + JSON.stringify(db[0]));
@@ -605,7 +605,7 @@ const appState = (page) =>
       const errsBefore = pages.B.__errors.length;
       await pages.B.click('[data-act="edit-circle"]');
       await pages.B.fill('#ec-name', 'اسم ماينفعش يتحفظ');
-      await pages.B.click('#ec-form button');
+      await pages.B.click('#ec-form .row-btns .btn');
       await T(1500);
       const db = await env.fake.sql('select name from public.circles where id = $1', [ctx.circleId]);
       const shown = await pages.B.evaluate(() => window.A.P.circle().name);

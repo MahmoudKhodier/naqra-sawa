@@ -51,11 +51,13 @@
   };
   /* The mark picker in Settings: the animated characters only (open, or with the pages still to go). An older
      plain mark stays until its owner picks a character. */
+  // characters whose animation is mostly far away and tiny (the bee flies off): a still frame where they're big
+  const STILL = { '1f41d': 300 };
   V.markPicker = (m) => {
     const pages = P.appPages();
     const chars = P.CHARS.map(([e, need]) => {
       const open = pages >= need || m.emoji === e;
-      return `<button type="button" class="emo-b char${m.emoji === e ? ' on' : ''}${open ? '' : ' locked'}" data-act="set-emoji" data-emo="${e}" role="radio" aria-checked="${m.emoji === e}" aria-label="${e}${open ? '' : ' ' + L(`يتفتح بعد ${L.count(need, 'page')}`, `opens at ${need} pages`, `يُفتح بعد ${L.count(need, 'page')}`)}"${open ? '' : ' aria-disabled="true"'}>${open ? `<i class="lot" data-lot="${codeOf(e)}" data-key="pick-${codeOf(e)}" data-fb="${e}"></i>` : `<span class="char-poster">${e}</span>`}${open ? '' : `<small>${icon('lock')}${L.count(need, 'page')}</small>`}</button>`;
+      return `<button type="button" class="emo-b char${m.emoji === e ? ' on' : ''}${open ? '' : ' locked'}" data-act="set-emoji" data-emo="${e}" role="radio" aria-checked="${m.emoji === e}" aria-label="${e}${open ? '' : ' ' + L(`يتفتح بعد ${L.count(need, 'page')}`, `opens at ${need} pages`, `يُفتح بعد ${L.count(need, 'page')}`)}"${open ? '' : ' aria-disabled="true"'}>${open ? `<i class="lot" data-lot="${codeOf(e)}" data-key="pick-${codeOf(e)}" data-fb="${e}"${STILL[codeOf(e)] ? ` data-still="${STILL[codeOf(e)]}"` : ''}></i>` : `<span class="char-poster">${e}</span>`}${open ? '' : `<small>${icon('lock')}${L.count(need, 'page')}</small>`}</button>`;
     }).join('');
     const old = m.emoji && !P.CHARS.some((c) => c[0] === m.emoji);
     return `<p class="emo-h">${L('شخصيات متحركة', 'Animated characters', 'شخصيات متحركة')}<small>${L(`بتتفتح بالقراية جوه التطبيق • قريت ${L.count(pages, 'page')}`, `They open as you read in the app • ${pages} pages read`, `تُفتح بالقراءة داخل التطبيق • قرأت ${L.count(pages, 'page')}`)}</small></p>
@@ -403,7 +405,7 @@
       title: L(`ارمي حاجة على ${esc(D.name(to))}`, `Throw something at ${esc(D.name(to))}`, `ارمِ شيئًا على ${esc(D.name(to))}`),
       html: `<div class="ts"><div class="ts-to"><span class="pl-st">${P.mascot(to, 'sheet')}</span></div>
         <p class="muted sm"><span class="coin sm">📄</span> ${L(`معاك ${L.num(P.coins())} ورقة`, `You have ${P.coins()} sheets`, `لديك ${L.num(P.coins())} ورقة`)}</p>
-        <div class="throw-items">${P.ITEMS.map(([id, e, price]) => `<button class="ti${P.coins() < price ? ' poor' : ''}" data-it="${id}" aria-label="${esc(names[id])}"><span class="ti-e">${e}</span><small><span class="coin sm">📄</span>${L.num(price)}</small></button>`).join('')}</div></div>`,
+        <div class="throw-items">${P.ITEMS.map(([id, e, price]) => `<button class="ti${P.coins() < price ? ' poor' : ''}" data-it="${id}" aria-label="${esc(names[id])}"><span class="ti-e">${e}</span><span class="ti-n" aria-hidden="true">${esc(names[id])}</span><small><span class="coin sm">📄</span>${L.num(price)}</small></button>`).join('')}</div></div>`,
       onMount: (body) =>
         body.addEventListener('click', (e) => {
           const b = e.target.closest('[data-it]');
@@ -456,7 +458,7 @@
         <div class="ar-floor"></div>
         <div class="ar-mon"><i class="lot" data-lot="${code}" data-key="boss-${b.ws}"></i></div>
         ${b.dead ? `<div class="ar-win"><i class="lot" data-lot="1f381" data-key="boss-gift" data-fb="🎁"></i><b>${L(`هزمنا ${esc(name)}!`, `We beat ${esc(name)}!`, `هزمنا ${esc(name)}!`)}</b><span class="ar-prize" dir="ltr">+${L.num(G.XP.boss)} XP</span><small>${L('لكل اللي شارك بصفحاته', 'For everyone who read a page', 'لكل من ساهم بصفحاته')}</small></div>` : ''}
-        <div class="ar-party${party.length > 5 ? ' many' : ''}">${party.map((x, i) => `<div class="ar-mate" data-uid="${esc(x.u)}" data-w="${WEAPONS[i % WEAPONS.length]}"><span class="pl-st sm">${P.mascot(x.u, 'boss')}</span><b dir="auto">${x.u === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(x.u))}</b><small>${x.n ? '−' + L.num(x.n) : L('لسه', 'not yet', 'ليس بعد')}</small></div>`).join('')}</div>
+        <div class="ar-party${party.length > 5 ? ' many' : ''}">${party.map((x, i) => `<div class="ar-mate" data-uid="${esc(x.u)}" data-w="${WEAPONS[i % WEAPONS.length]}"><span class="pl-st sm">${P.mascot(x.u, 'boss')}</span><b dir="auto">${x.u === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(x.u))}</b><small>${x.n ? L.signed(-x.n) : L('لسه', 'not yet', 'ليس بعد')}</small></div>`).join('')}</div>
       </div>
       <p class="ar-line muted sm"><span>${esc(line)}</span><span>${L('كل صفحة يقراها أي حد بتضربه.', 'Every page anyone reads hits it.', 'كل صفحة يقرؤها أي عضو تضربه.')}</span></p>
       ${b.dead ? `<button class="btn gold full" data-go="books">${L('نكمّل القراية', 'Keep reading', 'نواصل القراءة')}</button>` : ''}

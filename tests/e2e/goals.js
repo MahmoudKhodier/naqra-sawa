@@ -170,7 +170,7 @@ async function pickOpt(p, act, v) {
     await step('Estimates on «اليوم» and the book page (1.2 min a page until there is reading time)', async () => {
       await go(p, 'home');
       const sub = await text(p, '.hero .hi-sub');
-      assert(sub.includes('٨ صفحات • الورد ده حوالي ١٠ دقايق'), 'hero: ' + sub);
+      assert(sub.includes('٨ صفحات • حوالي ١٠ دقايق'), 'hero: ' + sub);
       assert(!(await p.$('.fcast')), 'a forecast without enough data');
       await go(p, 'book-' + bookId);
       const bt = await text(p, '.bp-time');
@@ -195,7 +195,7 @@ async function pickOpt(p, act, v) {
       return fc;
     });
 
-    await step('Forecast: ahead of the plan, on the main card and the book page', async () => {
+    await step('Forecast: ahead of the plan, on the book page (not on the main card)', async () => {
       await p.evaluate(async (b) => {
         const { D, U } = window.A;
         await D.saveProg(b, (c) => ({ seen: U.rangesAdd(c.seen, [1, 2, 3, 4, 5, 6, 7, 8]), last: 8 }));
@@ -205,12 +205,12 @@ async function pickOpt(p, act, v) {
       await drain(p);
       await go(p, 'home');
       const want = await p.evaluate(() => window.A.L.dayShort(window.A.U.addDays(window.A.U.today(), 2)));
-      const fc = await text(p, '.hero .fcast');
-      assert(fc.includes(want) && fc.includes('قبل الخطة بيومين'), 'forecast: ' + fc);
+      // ahead of the plan is good news for the book page; the main card keeps to one status line
+      assert(!(await p.$('.hero .fcast')), 'an ahead-of-plan forecast on the main card');
       await H.shot(p, 'goals-home');
       await go(p, 'book-' + bookId);
       const bf = await text(p, '.bp-fc');
-      assert(bf.includes('قبل الخطة بيومين'), 'book page: ' + bf);
+      assert(bf.includes(want) && bf.includes('قبل الخطة بيومين'), 'book page: ' + bf);
       await H.shot(p, 'goals-book');
       await lang(p, 'en');
       const en = await text(p, '.bp-fc');
@@ -221,7 +221,7 @@ async function pickOpt(p, act, v) {
       const ar = await text(p, '.bp-fc');
       assert(ar.includes('ستنهي الكتاب يوم') && ar.includes('قبل الخطة بيومين'), 'فصحى: ' + ar);
       await lang(p, 'eg');
-      return fc;
+      return bf;
     });
 
     await step('With reading time, estimates follow my own speed', async () => {

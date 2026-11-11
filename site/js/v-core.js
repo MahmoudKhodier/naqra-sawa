@@ -11,6 +11,12 @@
   const esc = U.esc;
   const icon = U.icon;
 
+  /* ---------- numbers that carry a sign or a Latin unit ----------
+     «+٢٠ XP», «−٤٦»: kept in a left-to-right island (Unicode isolates, so it works in text, titles and HTML alike);
+     without it Arabic lines show «XP ٢٠+» and «٤٦−». */
+  L.xp = (n, sign = '+') => `\u2066${sign}${L.num(n)} XP\u2069`;
+  L.signed = (n) => `\u2066${n < 0 ? '−' : '+'}${L.num(Math.abs(n))}\u2069`;
+
   /* ---------- small widgets ---------- */
   V.star = (content = '', cls = '') => `<span class="star8 ${cls}">${content ? `<b>${content}</b>` : ''}</span>`;
   V.bar = (f, cls = '') => `<span class="bar ${cls}"><i style="width:${Math.round(U.clamp(f, 0, 1) * 100)}%"></i></span>`;
@@ -393,16 +399,22 @@
     const fzBadge = s.freezes ? `<i class="fz-b" title="${L(`حماية للسلسلة ×${L.num(s.freezes)}: لو فوّت يوم بتحميها`, `Streak freeze ×${s.freezes}: protects a missed day`, `حماية للسلسلة ×${L.num(s.freezes)}: تحميها إن فاتك يوم`)}">${icon('snow')}<b>${L.num(s.freezes)}</b></i>` : '';
     const flameChip = `<span class="hchip flame ${flame}${sv.weekly ? ' weekly' : ''}" title="${esc(flameTitle)}">${icon('flame')}${sv.n ? `<b>${L.num(sv.n)}</b>${home ? `<span>${sv.unit}</span>` : ''}` : ''}${fzBadge}</span>`;
     const coins = V.hudCoins ? V.hudCoins(home) : '';
+    // One bar, one look on every tab: my mark, my name, the game pill, the bell. «اليوم» has the whole pill (streak,
+    // «ورقات», level); the other tabs keep streak + «ورقات»; quiet screens (settings, the notebook, my profile,
+    // which shows all of it anyway) keep only the bell. A circle with no book yet has nothing to count: no pill.
+    const route = V.state.route;
+    const quiet = route === 'settings' || route === 'quotes' || route === 'me';
+    const game = S.books.size > 0;
+    const sub = `${esc(G.title(s.lv))} • ${L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`)}`;
     let html;
     if (home) {
       const date = `${esc(L.day(U.today()))}${V.showHijri && V.showHijri() && L.hijriShort ? ` • ${esc(L.hijriShort())}` : ''}`;
       html = `<div class="hud-row">${me}<div class="hud-hi"><h1 class="hud-greet">${greeting()}${L('، ', ', ')}<span dir="auto">${esc(D.name(S.me))}</span></h1><small class="hijri">${date}</small></div>${btns}</div>
-        <div class="hud-chips">${flameChip}${coins}
-          <span class="hchip lvl" title="${esc(toNext)}">${V.star('', 'gold xs')}<b>${L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`)}</b>${V.bar(pct, 'gold')}</span>
-        </div>`;
+        ${game ? `<div class="hud-stats full">${flameChip}${coins}<button class="hchip lvl" data-go="me" title="${esc(toNext)}" aria-label="${esc(`${L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`)} — ${toNext}`)}">${V.star(L.num(s.lv), 'gold')}${V.bar(pct, 'gold')}</button></div>` : ''}`;
     } else {
-      // elsewhere a slim, quiet bar: who I am (mark, title, level), then streak + «ورقات» in one pill, then the bell
-      html = `<div class="hud-row">${me}<div class="hud-xp" title="${esc(toNext)}"><span class="hud-t">${esc(G.title(s.lv))}</span><small>${L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`)}</small></div><div class="hud-stats">${flameChip}${coins}</div>${btns}</div>`;
+      // with the pill beside it there is room for the level only (the title is in the tooltip and on «أنا»)
+      const pill = game && !quiet;
+      html = `<div class="hud-row">${me}<div class="hud-xp" title="${esc(`${G.title(s.lv)} • ${toNext}`)}"><span class="hud-t" dir="auto">${esc(D.name(S.me))}</span><small>${pill ? L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`) : sub}</small></div>${pill ?`<div class="hud-stats">${flameChip}${coins}</div>` : ''}${btns}</div>`;
     }
     el.classList.toggle('is-home', home);
     if (el.dataset.rtH !== html) {
@@ -508,12 +520,83 @@
     if (!side) swipeToClose(api, top);
     requestAnimationFrame(() => wrap.classList.add('in'));
     onMount && onMount(api.body, api);
+    V.arFields(api.body);
     A.Lot && A.Lot.mount(api.body);
     setTimeout(() => {
       const f = api.body.querySelector('[autofocus]') || api.el.querySelector('.sh-head .ib');
       f && f.focus({ preventScroll: true });
     }, 60);
     return api;
+  };
+  /* Number and date boxes in the app's Arabic digits (when it shows ١٢٣): a number box shows and takes ١٢٣ while the
+     code still reads «123» from .value (min/max still refuse a value outside them); a date box keeps the phone's own
+     picker but shows the date in words («السبت ٧ نوفمبر») instead of «11/07/2026». */
+  const VAL = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  const toAr = (s) => String(s).replace(/[0-9]/g, (d) => String.fromCharCode(0x660 + +d));
+  const toLa = (s) => String(s).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0));
+  const dayWords = (k) => {
+    if (/^\d{4}-\d\d$/.test(k)) return new Intl.DateTimeFormat('ar-EG', { month: 'long', year: 'numeric' }).format(U.parseD(k + '-15'));
+    const d = U.parseD(k);
+    if (!/^\d{4}-\d\d-\d\d$/.test(k) || isNaN(d)) return '';
+    return new Intl.DateTimeFormat('ar-EG', Object.assign({ weekday: 'long', day: 'numeric', month: 'long' }, k.slice(0, 4) !== U.today().slice(0, 4) ? { year: 'numeric' } : {})).format(d);
+  };
+  V.arFields = (root) => {
+    if (!root || !L.isAr() || L.digits() === 'latn') return;
+    root.querySelectorAll('input[type="number"]:not([data-ar])').forEach((el) => {
+      const v = VAL.get.call(el);
+      el.dataset.ar = 'n';
+      el.type = 'text';
+      el.inputMode = 'numeric';
+      el.autocomplete = 'off';
+      const check = () => {
+        const raw = el.value, n = +raw;
+        const bad = raw !== '' && (!/^-?\d+(\.\d+)?$/.test(raw) || (el.min !== '' && n < +el.min) || (el.max !== '' && n > +el.max));
+        el.setCustomValidity(bad ? L(`اكتب رقم${el.min !== '' ? ` من ${L.num(+el.min)}` : ''}${el.max !== '' ? ` لحد ${L.num(+el.max)}` : ''}`, `Enter a number${el.min !== '' ? ` from ${el.min}` : ''}${el.max !== '' ? ` to ${el.max}` : ''}`, `اكتب رقمًا${el.min !== '' ? ` من ${L.num(+el.min)}` : ''}${el.max !== '' ? ` إلى ${L.num(+el.max)}` : ''}`) : '');
+      };
+      Object.defineProperty(el, 'value', {
+        configurable: true,
+        get() { return toLa(VAL.get.call(this)); },
+        set(x) { VAL.set.call(this, toAr(x == null ? '' : x)); check(); },
+      });
+      el.value = v;
+      el.addEventListener('input', () => {
+        const raw = VAL.get.call(el), ar = toAr(toLa(raw));
+        if (ar !== raw) {
+          const at = el.selectionStart;
+          VAL.set.call(el, ar);
+          try { el.setSelectionRange(at, at); } catch (e) {}
+        }
+        check();
+      });
+    });
+    root.querySelectorAll('input[type="date"]:not([data-ar]), input[type="month"]:not([data-ar])').forEach((el) => {
+      el.dataset.ar = 'd';
+      const w = document.createElement('span');
+      w.className = 'ar-date';
+      el.parentNode.insertBefore(w, el);
+      w.appendChild(el);
+      const t = document.createElement('span');
+      t.className = 'ar-date-t';
+      t.setAttribute('aria-hidden', 'true');
+      w.appendChild(t);
+      w.insertAdjacentHTML('beforeend', icon('calendar'));
+      const show = () => {
+        // empty: a quiet «اختار» instead of the browser's «mm/dd/yyyy» or «-------»
+        const words = dayWords(VAL.get.call(el));
+        t.textContent = words || (el.type === 'month' ? L('اختار الشهر', 'Pick the month', 'اختر الشهر') : L('اختار اليوم', 'Pick the day', 'اختر اليوم'));
+        w.classList.add('has');
+        w.classList.toggle('blank', !words);
+      };
+      Object.defineProperty(el, 'value', {
+        configurable: true,
+        get() { return VAL.get.call(this); },
+        set(x) { VAL.set.call(this, x); show(); },
+      });
+      el.addEventListener('input', show);
+      el.addEventListener('change', show);
+      el.addEventListener('click', () => { try { el.showPicker && el.showPicker(); } catch (e) {} });
+      show();
+    });
   };
   /* A sheet follows a finger pulling it down (a top sheet: up) from its scrolled-to-the-top edge, and closes when
      let go far or fast enough; anything less springs back. Text boxes and sideways rows keep their own gestures. */
@@ -556,7 +639,7 @@
     sh.addEventListener('touchcancel', end);
   }
   function refreshSheets() {
-    for (const s of V.sheets) if (s.onData) try { s.onData(s.body, s); A.Lot && A.Lot.mount(s.body); } catch (e) { console.error(e); }
+    for (const s of V.sheets) if (s.onData) try { s.onData(s.body, s); V.arFields(s.body); A.Lot && A.Lot.mount(s.body); } catch (e) { console.error(e); }
   }
   V.refreshSheets = refreshSheets;
 
@@ -815,11 +898,11 @@
       html: `<div class="celeb">${V.star(L.num(w.n), 'jade huge spin-in')}
         <h2>${L('عاش! خلّصت الورد', 'Well done — portion complete!', 'أحسنت! أنهيت الورد')}</h2>
         <div class="xp-lines">
-          <span>${L('الورد', 'Portion')} <b>+${L.num(G.XP.wird)} XP</b></span>
-          ${onTime ? `<span>${L('في الميعاد', 'On time', 'في الموعد')} <b>+${L.num(G.XP.onTime)} XP</b></span>` : ''}
-          ${!someoneFirst ? `<span class="gold-t">${L('أول واحد يخلّص!', 'First to finish!', 'أول من أنهاه!')} <b>+${L.num(G.XP.first)} XP</b></span>` : ''}
+          <span>${L('الورد', 'Portion')} <b>${L.xp(G.XP.wird)}</b></span>
+          ${onTime ? `<span>${L('في الميعاد', 'On time', 'في الموعد')} <b>${L.xp(G.XP.onTime)}</b></span>` : ''}
+          ${!someoneFirst ? `<span class="gold-t">${L('أول واحد يخلّص!', 'First to finish!', 'أول من أنهاه!')} <b>${L.xp(G.XP.first)}</b></span>` : ''}
         </div>
-        <p>${L('اكتب خلاصتك في سطرين عشان صحابك يستفيدوا', 'Share your takeaway in a couple of lines so friends can learn from it', 'اكتب خلاصتك في سطرين ليستفيد منها أصدقاؤك')} (+${L.num(G.XP.take)} XP)</p>
+        <p>${L('اكتب خلاصتك في سطرين عشان صحابك يستفيدوا', 'Share your takeaway in a couple of lines so friends can learn from it', 'اكتب خلاصتك في سطرين ليستفيد منها أصدقاؤك')} (${L.xp(G.XP.take)})</p>
         <div class="row-btns center"><button class="btn gold" data-take autofocus>${icon('sparkle')}${L('اكتب خلاصتي', 'Write my takeaway')}</button><button class="btn ghost" data-close>${L('بعدين', 'Later', 'لاحقًا')}</button></div>
         ${others ? `<small class="muted">${L('شوف مين لسه، وشجّعهم من صفحة الكتاب', 'See who is still reading and cheer them on from the book page', 'شاهد من ما زالوا يقرؤون، وشجّعهم من صفحة الكتاب')}</small>` : ''}
       </div>`,
@@ -859,7 +942,7 @@
       cls: 'celebrate',
       html: `<div class="celeb">${V.star(L.num(ws.length), 'jade huge spin-in')}
         <h2>${L(`خلّصت ${L.count(ws.length, 'wird')}`, `${ws.length} portions marked done`, `أنهيت ${L.count(ws.length, 'wird')}`)}</h2>
-        <div class="xp-lines"><span>${L('الأوراد', 'Portions')} <b>+${L.num(G.XP.wird * ws.length)} XP</b></span></div>
+        <div class="xp-lines"><span>${L('الأوراد', 'Portions')} <b>${L.xp(G.XP.wird * ws.length)}</b></span></div>
         <button class="btn gold" data-close autofocus>${L('يلا نكمّل', 'Keep going', 'هيا نواصل')}</button></div>`,
     });
   };
@@ -969,7 +1052,7 @@
       title: L('خلّصت الكتاب!', 'Book finished!', 'أنهيت الكتاب!'),
       cls: 'celebrate',
       html: `<div class="celeb">${V.cover(book, 'lg spin-in')}<h2 dir="auto">${esc(book.title)}</h2>
-        <div class="xp-lines"><span class="gold-t">${L('خاتم الكتاب', 'Book finisher')} <b>+${L.num(G.XP.book)} XP</b></span></div>
+        <div class="xp-lines"><span class="gold-t">${L('خاتم الكتاب', 'Book finisher')} <b>${L.xp(G.XP.book)}</b></span></div>
         <p>${L('قيّم الكتاب واكتب رأيك — هيتحط في مكتبتك تحت «قرأناه سوا»', "Rate it and add a review — it goes on your shelf under 'Read together'", 'قيّم الكتاب واكتب رأيك — سنضعه في مكتبتك تحت «قرأناه معًا»')}</p>
         ${V.stars(0, true, 'fin-stars')}
         <textarea id="fin-review" rows="3" dir="auto" maxlength="${U.MAX.review}" placeholder="${L('رأيك في سطرين (اختياري)', 'Your review (optional)')}"></textarea>
@@ -1057,7 +1140,8 @@
     try {
       opts = JSON.parse(a.dataset.opts || '[]');
     } catch (e) {}
-    V.menu(opts.map(([k, t]) => ({ ic: 'check', cls: k === cur ? 'on' : 'blank', v: k, t, fn: () => V.actions[act] && V.actions[act]({ dataset: { v: k } }) })), a.dataset.t || undefined);
+    // a choice may carry a line saying what it does: [key, name, what]
+    V.menu(opts.map(([k, t, d]) => ({ ic: 'check', cls: k === cur ? 'on' : 'blank', v: k, t: d ? `${t}<small class="mi-d">${d}</small>` : t, fn: () => V.actions[act] && V.actions[act]({ dataset: { v: k } }) })), a.dataset.t || undefined);
   };
   V.actions.badge = (a) => V.badgeSheet(a.dataset.g, a.dataset.uid || S.me);
   V.badgeSheet = (g, uid0) => {

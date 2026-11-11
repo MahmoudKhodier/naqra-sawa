@@ -102,7 +102,7 @@ const closeAll = async (p) => {
         return { acts: bs.map((b) => b.dataset.act), tops: new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size };
       });
       const has = await a.$eval(`${card} .nc-acts`, (f) => !!f.querySelector('[data-rx="note"]'));
-      assert(!has && ['open-note', 'note-page', 'note-share', 'note-edit'].every((x) => row.acts.includes(x)), 'buttons: ' + row.acts + (has ? ' (a reaction button on my own note with none)' : ''));
+      assert(!has && ['open-note', 'note-page'].every((x) => row.acts.includes(x)) && !row.acts.includes('note-share') && !row.acts.includes('note-edit'), 'buttons: ' + row.acts + (has ? ' (a reaction button on my own note with none)' : ''));
       assert(row.tops === 1, 'buttons on ' + row.tops + ' rows');
       await H.shot(a, 'notes-card');
       await a.click(`${card} .nc-text`);
@@ -151,7 +151,10 @@ const closeAll = async (p) => {
     await step('«عدّل»: only me, back to the circle, then delete from inside', async () => {
       await closeAll(a);
       await a.evaluate(() => window.A.V.go('circle'));
-      await a.click(`.feed .ncard:has([data-nid="${nid}"]) [data-act="note-edit"]`);
+      // «عدّل» lives in the note's sheet (the card keeps react, reply and the page)
+      await a.click(`.feed .ncard:has([data-nid="${nid}"]) .nc-text`);
+      await a.waitForSelector('.sheet [data-editnote]');
+      await a.click('.sheet [data-editnote]');
       await a.waitForSelector('.sheet [data-vis="me"]');
       await a.click('.sheet [data-vis="me"]');
       await a.click('.sheet [data-save]');

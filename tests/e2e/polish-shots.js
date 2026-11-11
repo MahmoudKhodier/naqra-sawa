@@ -58,6 +58,7 @@ const OTHERS = [
 ];
 const LONG = 'الجزء ده من أحلى ما قريت في الكتاب لحد دلوقتي. الكاتب بيقول إن نادي القراءة مش مكان نستعرض فيه إحنا قرينا قد إيه، لكنه مكان نسمع فيه إزاي غيرنا شاف نفس السطور بعين تانية. وأنا فعلًا حسيت بده معاكم: الملاحظة اللي عمر كتبها على الفصل الأول خلتني أرجع أقرا الصفحة من الأول، وسؤال يوسف خلاني آخد بالي إني كنت بعدّي على الكلام من غير ما أقف عنده. اقتراحي إننا في آخر كل فصل كل واحد يكتب سطرين: إيه اللي اتغير في دماغه؟ مش لازم يكون كلام كبير. ساعات جملة واحدة صادقة بتفتح نقاش أحسن من صفحة كاملة. ولو حد شايف إن الورد طويل عليه يقول، نقسّمه من غير أي حرج — المهم نفضل ماشيين سوا ومحدش يحس إنه بيجري ورا الباقيين.';
 // h = hours ago; rect in fractions of the page (w = 0: a pinned note); col = index in the reader's colours
+// (page 17's rects are its real lines, from `pdftotext -bbox-layout`: the shots show highlights on the words)
 const NOTES = [
   { id: 'pn01', by: 'sara', page: 4, kind: 'quote', h: 96, text: 'القراءة لا تمنحنا أجوبةً جاهزة، لكنها تعلّمنا كيف نسأل.', rect: { x: 0.08, y: 0.31, w: 0.84, h: 0.026 }, col: 0 },
   { id: 'pn02', by: 'omar', page: 5, kind: 'hl', h: 90, text: 'جملة تستاهل تتعلّق على الحيطة 👌', rect: { x: 0.08, y: 0.42, w: 0.84, h: 0.053 }, col: 1 },
@@ -68,10 +69,10 @@ const NOTES = [
   { id: 'pn07', by: 'sara', page: 12, kind: 'note', h: 40, text: LONG, rect: { x: 0.25, y: 0.4, w: 0, h: 0 }, col: 0 },
   { id: 'pn08', by: 'omar', page: 14, kind: 'q', h: 30, text: 'إنتو بتفضّلوا النقاش بعد كل ورد، ولا مرة واحدة في آخر الأسبوع؟', rect: { x: 0.5, y: 0.3, w: 0, h: 0 }, col: 0 },
   { id: 'pn09', by: 'me', page: 15, kind: 'hl', h: 26, text: 'الحوار الجيد يبدأ بسؤالٍ صادق.', rect: { x: 0.08, y: 0.46, w: 0.84, h: 0.026 }, col: 3 },
-  { id: 'pn10', by: 'sara', page: 17, kind: 'quote', h: 20, text: 'فالعادة تُبنى بالتكرار لا بالاندفاع.', rect: { x: 0.08, y: 0.259, w: 0.84, h: 0.027 }, col: 0 },
-  { id: 'pn11', by: 'omar', page: 17, kind: 'hl', h: 6, text: 'بيت الحكمة ده لوحده محتاج كتاب 😍', rect: { x: 0.08, y: 0.331, w: 0.84, h: 0.055 }, col: 1 },
-  { id: 'pn12', by: 'me', page: 17, kind: 'hl', h: 3, text: 'حواشي أشهر من المتون نفسها! 👀', rect: { x: 0.08, y: 0.459, w: 0.84, h: 0.027 }, col: 2 },
-  { id: 'pn13', by: 'sara', page: 17, kind: 'q', h: 5, text: 'إيه أشهر حاشية سمعتوا عنها؟', rect: { x: 0.45, y: 0.535, w: 0, h: 0 }, col: 0 },
+  { id: 'pn10', by: 'sara', page: 17, kind: 'quote', h: 20, text: 'فالعادة تُبنى بالتكرار لا بالاندفاع.', rect: { x: 0.099, y: 0.2449, w: 0.802, h: 0.0369 }, col: 0 },
+  { id: 'pn11', by: 'omar', page: 17, kind: 'hl', h: 6, text: 'بيت الحكمة ده لوحده محتاج كتاب 😍', rect: { x: 0.099, y: 0.3369, w: 0.802, h: 0.0748 }, col: 1 },
+  { id: 'pn12', by: 'me', page: 17, kind: 'hl', h: 3, text: 'حواشي أشهر من المتون نفسها! 👀', rect: { x: 0.099, y: 0.4668, w: 0.802, h: 0.076 }, col: 2 },
+  { id: 'pn13', by: 'sara', page: 17, kind: 'q', h: 5, text: 'إيه أشهر حاشية سمعتوا عنها؟', rect: { x: 0.45, y: 0.563, w: 0, h: 0 }, col: 0 },
   { id: 'pn14', by: 'omar', page: 18, kind: 'note', h: 2, text: 'الجزء ده محتاج قراية تانية على رواقة.', rect: { x: 0.3, y: 0.62, w: 0, h: 0 }, col: 0 },
   { id: 'pn15', by: 'sara', page: 22, kind: 'quote', h: 18, text: 'الهامش حوارٌ صامت بين قارئٍ وكاتب.', rect: { x: 0.08, y: 0.3, w: 0.84, h: 0.026 }, col: 0 },
   { id: 'pn16', by: 'sara', page: 26, kind: 'note', h: 10, text: 'الفصل ده غيّر رأيي في المكتبات العامة خالص.', rect: { x: 0.3, y: 0.3, w: 0, h: 0 }, col: 0 },
@@ -120,7 +121,7 @@ const MSGS = [
 const MRX = [['pm03', 'sara', '😂'], ['pm03', 'omar', '😂'], ['pm04', 'sara', '❤️'], ['pm04', 'me', '👍'], ['pm06', 'me', '🔥'], ['pc00', 'sara', '❤️'], ['pc00', 'omar', '🔥'], ['pc02', 'me', '🔥'], ['pc04', 'sara', '❤️'], ['pc06', 'omar', '👍'], ['pc06', 'sara', '👍'], ['pc06', 'me', '❤️']];
 const POKES = [{ id: 'pk1', from: 'omar', to: 'me', kind: 'cheer', h: 8 }, { id: 'pk2', from: 'sara', to: 'me', kind: 'cheer', h: 1.5 }, { id: 'pk3', from: 'me', to: 'youssef', kind: 'poke', h: 20, wn: 3 }, { id: 'pk4', from: 'sara', to: 'youssef', kind: 'cheer', h: 19 }];
 const THROWS = [{ id: 'pw1', by: 'omar', to: 'me', it: 'tomato', h: 60 }, { id: 'pw2', by: 'me', to: 'sara', it: 'balloon', h: 55 }, { id: 'pw3', by: 'sara', to: 'omar', it: 'flowers', h: 50 }];
-const HEADS = [{ id: 'ph1', by: 'omar', page: 5, y: 0.2, l: 2, t: 'متعة القراءة' }, { id: 'ph2', by: 'me', page: 12, y: 0.3, l: 2, t: 'آداب الحوار في النادي' }, { id: 'ph3', by: 'sara', page: 17, y: 0.344, l: 2, t: 'بيت الحكمة والترجمة' }];
+const HEADS = [{ id: 'ph1', by: 'omar', page: 5, y: 0.2, l: 2, t: 'متعة القراءة' }, { id: 'ph2', by: 'me', page: 12, y: 0.3, l: 2, t: 'آداب الحوار في النادي' }, { id: 'ph3', by: 'sara', page: 17, y: 0.355, l: 2, t: 'بيت الحكمة والترجمة' }];
 const CHAPTERS = [[3, 'الفصل الأول: لماذا نقرأ؟'], [10, 'الفصل الثاني: نوادي القراءة والحوار'], [17, 'الفصل الثالث: هوامش القرّاء'], [24, 'الفصل الرابع: المكتبات والمخطوطات'], [31, 'الفصل الخامس: عادة القراءة اليومية']];
 const LINE_RX = [{ by: 'sara', page: 17, k: 10, e: '🔥' }, { by: 'omar', page: 17, k: 16, e: '❤️' }, { by: 'sara', page: 17, k: 20, e: '😮' }];
 const SHELF = [
@@ -243,7 +244,7 @@ const failed = [];
 /* One picture, in every theme. o.each(theme): after the theme is set (re-open what a re-draw closes);
    o.burst: the confetti that goes with a moment, fired again for each theme. */
 async function shot(p, name, o = {}) {
-  seq++;
+  if (!o.sub) seq++; // o.sub: an extra picture of the screen before it («59b-…»), so later numbers stay the same
   if (ONLY && !ONLY.test(name)) return;
   fs.mkdirSync(OUT, { recursive: true });
   for (const theme of THEMES) {
@@ -255,7 +256,7 @@ async function shot(p, name, o = {}) {
       await p.evaluate((n) => window.A.U.confetti(n), o.burst);
       await T(560);
     }
-    const file = `${LANG}-${theme}-${String(seq).padStart(2, '0')}-${name}.png`;
+    const file = `${LANG}-${theme}-${String(seq).padStart(2, '0')}${o.sub || ''}-${name}.png`;
     await p.screenshot({ path: path.join(OUT, file) });
     made.push(file);
   }
@@ -432,7 +433,7 @@ async function seed(browser, env) {
     await D.set(`books/${B2}`, { title: 'الأيام', author: 'طه حسين', lang: 'ar', pages: 120, parts: [], cover: null, addedBy: S.me, addedAt: new Date(Date.now() - 34 * 864e5).toISOString(), status: 'done', doneAt: new Date(Date.now() - 21 * 864e5).toISOString(), wirds: w2 });
     await D.set(`books/${B3}`, { title: 'في صحبة الكتب', author: 'علي حسين', lang: 'ar', pages: 240, parts: [], cover: null, addedBy: S.me, addedAt: new Date(Date.now() - 3 * 36e5).toISOString(), status: 'planned', wirds: [] });
     // the chapters, if the file's own contents didn't give them
-    if (!Hd.list(B1).some((h) => h.l === 1)) for (const [page, t] of CHAPTERS) await D.set(`heads/pch${page}`, { b: B1, page, y: 0.12, l: 1, t, by: S.me, at: new Date(Date.now() - 5 * 864e5).toISOString() });
+    if (!Hd.list(B1).some((h) => h.l === 1)) for (const [page, t] of CHAPTERS) await D.set(`heads/pch${page}`, { b: B1, page, y: 0.147, l: 1, t, by: S.me, at: new Date(Date.now() - 5 * 864e5).toISOString() });
     return { B2, B3 };
   }, { B1, CHAPTERS });
   const { B2, B3 } = ids;
@@ -802,6 +803,36 @@ async function shoot(p, S0) {
   };
   await closeAll(p);
   await view(p, 'reader', () => openReader(17), rd);
+  // marks on one line fold into one bubble; a tap fans them out
+  await view(p, 'reader-marks-fanned', async () => {
+    await click(p, '.pg[data-p="17"] .mg-grp');
+    await T(300);
+  }, Object.assign({ sub: 'b' }, rd));
+  await p.evaluate(() => document.querySelector('#rd-pages').click());
+  // a highlight while the finger drags: it sits on the line's words, not where the finger is
+  await view(p, 'reader-hl-drag', async () => {
+    await click(p, '#reader [data-tool="hl"]');
+    await T(300);
+    const r = await p.$eval('.pg[data-p="17"]', (e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, w: b.width, h: b.height }; });
+    await p.mouse.move(r.l + r.w * 0.86, r.t + r.h * 0.296);
+    await p.mouse.down();
+    for (let i = 1; i <= 6; i++) await p.mouse.move(r.l + r.w * (0.86 - i * 0.07), r.t + r.h * (0.296 + i * 0.002));
+    await T(200);
+  }, Object.assign({ sub: 'c' }, rd));
+  await p.mouse.up();
+  await T(400);
+  await closeAll(p, true);
+  await p.evaluate(() => {
+    for (const k of Object.keys(localStorage)) if (/draft:nk:/.test(k)) localStorage.removeItem(k);
+    const on = document.querySelector('#reader .tool.on');
+    if (on) on.click();
+  });
+  // «صفحة نضيفة» from the eye: just the words
+  await view(p, 'reader-clean-page', async () => {
+    await p.evaluate(() => window.A.R.setMarks('none', true));
+    await T(300);
+  }, Object.assign({ sub: 'd' }, rd));
+  await p.evaluate(() => window.A.R.setMarks('all', true));
   await view(p, 'reader-tool-highlight', async () => {
     await click(p, '#reader [data-tool="hl"]');
     await T(400);

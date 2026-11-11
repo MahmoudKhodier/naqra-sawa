@@ -305,7 +305,7 @@
           ${plan.fill.length ? `<li>${L(`${L.count(plan.fill.length, 'book')} موجود عندك — هنكمّل الناقص (تقييم، رأي، تاريخ…)`, `${plan.fill.length} already on your shelf — missing details will be filled in`, `لديك من قبل ${L.count(plan.fill.length, 'book', 'nom')} — سنكمل البيانات الناقصة (التقييم، الرأي، التاريخ…)`)}</li>` : ''}
           ${plan.same ? `<li class="muted">${L(`${L.count(plan.same, 'book')} موجود بالفعل زي ما هو`, `${plan.same} already there as they are`, `لا تغيير في ${L.count(plan.same, 'book')}`)}</li>` : ''}
           ${others.length ? `<li class="muted">${L(`مش هنستورد رفوف تانية: ${others.map(([k, n]) => `${esc(k)} (${L.num(n)})`).join('، ')}`, `Not importing other shelves: ${others.map(([k, n]) => `${esc(k)} (${n})`).join(', ')}`, `لن نستورد الرفوف الأخرى: ${others.map(([k, n]) => `${esc(k)} (${L.num(n)})`).join('، ')}`)}</li>` : ''}
-          ${xp ? `<li class="gold-t">+${L.num(xp)} XP</li>` : ''}
+          ${xp ? `<li class="gold-t">${L.xp(xp)}</li>` : ''}
         </ul>
         ${plan.add.length ? `<div class="imp-list">${plan.add.slice(0, 6).map((x) => `<span>${V.coverOf(x, 'xs')}<b dir="auto">${esc(x.title)}</b></span>`).join('')}${plan.add.length > 6 ? `<small class="muted">${L(`و${L.num(plan.add.length - 6)} كمان…`, `and ${plan.add.length - 6} more…`, `و${L.num(plan.add.length - 6)} أخرى…`)}</small>` : ''}</div>` : ''}
         ${reviewed ? `<label class="check"><input type="checkbox" id="imp-reviews" checked><span>${L(`هات مراجعاتي (${L.num(reviewed)})`, `Bring my reviews (${reviewed})`, `اجلب مراجعاتي (${L.num(reviewed)})`)}</span></label>` : ''}

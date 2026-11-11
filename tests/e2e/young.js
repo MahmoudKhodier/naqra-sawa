@@ -117,8 +117,9 @@ const readHere = async (p) => {
         if (c && seen[seen.length - 1] !== c) seen.push(c);
       }
       assert(seen.some((c) => /محطة ١ من ٣/.test(c)), 'station cheer: ' + seen.join(' | '));
-      const label = await b.evaluate(() => window.A.R._wird().label);
-      assert(/⭐/.test(label), 'label: ' + label);
+      // the stations reached are the lit stars between the squares (no ⭐ count in the words any more)
+      const wd = await b.evaluate(() => window.A.R._wird());
+      assert(wd.starsLit >= 1 && /^[1-9]\/3$/.test(wd.stars), 'stars: ' + JSON.stringify(wd));
       await closeReader(b);
       return seen.join(' | ');
     });

@@ -1214,7 +1214,7 @@
         <p class="lead" dir="auto">«${esc(b.title)}»</p>
         <p class="muted">${L('ملف PDF تحتفظوا بيه: مين قرا وإمتى، الأرقام، أحلى الاقتباسات، الأكتر تفاعل، الأسئلة وإجاباتها، خلاصات كل واحد، والوحوش اللي غلبتوها.', 'A PDF to keep: who read it and when, the numbers, the best quotes, the most loved, questions and answers, everyone’s takeaways, and the bosses you beat.', 'ملف PDF تحتفظون به: من قرأ ومتى، الأرقام، أجمل الاقتباسات، الأكثر تفاعلًا، الأسئلة وإجاباتها، خلاصات كل واحد، والوحوش التي هزمتموها.')}</p>
         <div class="ex-prog" id="ex-prog"></div>
-        <div class="row-btns ex-go"><button type="button" class="btn" data-run>${icon(A.P && A.P.native ? 'share' : 'download')}${A.P && A.P.native ? L('اعمله وابعته', 'Make and send it', 'اصنعه وأرسله') : L('اعمله', 'Make it', 'اصنعه')}</button></div>
+        <div class="row-btns ex-go foot"><button type="button" class="btn" data-run>${icon(A.P && A.P.native ? 'share' : 'download')}${A.P && A.P.native ? L('اعمله وابعته', 'Make and send it', 'اصنعه وأرسله') : L('اعمله', 'Make it', 'اصنعه')}</button></div>
       </div>`,
       onMount: (el) =>
         el.addEventListener('click', async (e) => {
@@ -1328,7 +1328,7 @@
         return `<div class="ex">
           <div class="ex-fmts" role="radiogroup">${fmts.map((f) => `<button type="button" class="ex-fmt${o.fmt === f.k ? ' on' : ''}" data-fmt="${f.k}" role="radio" aria-checked="${o.fmt === f.k}">${icon(f.ic)}<b>${f.t()}</b><small>${f.d()}</small></button>`).join('')}</div>
           <p class="muted sm ex-hint">${icon('info')}<span>${parts > 1 ? L(`الكتاب مترفع ${L.num(parts)} أجزاء: تقدر تجمّعهم في ملف واحد.`, `The book is stored in ${parts} parts: you can put them together in one file.`, `الكتاب مرفوع في ${L.num(parts)} أجزاء: يمكنك جمعها في ملف واحد.`) : L('من غير ملاحظات. البرنامج نفسه محتفظ بالكتاب وبيفتحه من غير نت.', 'Without notes. The app keeps the book itself and opens it offline.', 'دون ملاحظات. البرنامج يحتفظ بالكتاب ويفتحه دون إنترنت.')}</span></p>
-          <div class="row-btns ex-go"><button type="button" class="btn" data-run>${go[0]}${go[1]}</button></div>
+          <div class="row-btns ex-go foot"><button type="button" class="btn" data-run>${go[0]}${go[1]}</button></div>
         </div>`;
       }
       return `<div class="ex">
@@ -1348,7 +1348,7 @@
         ${o.fmt === 'book' ? `<p class="muted sm ex-hint">${icon('info')}<span>${L('بيتفتح في أي برنامج PDF. الكتب الكبيرة بتاخد شوية وقت على الموبايل.', 'Opens in any PDF app. Big books take a little while on a phone.', 'يُفتح في أي برنامج PDF. الكتب الكبيرة تستغرق وقتًا على الهاتف.')}</span></p>` : ''}
         ${o.fmt === 'backup' ? `<p class="muted sm ex-hint">${icon('info')}<span>${L('احتفظ بالملف ده. من «استورد» في الدفتر بترجّع كل حاجة، في الحلقة دي أو في حلقة تانية.', 'Keep this file. «Import» in the notebook brings everything back, in this circle or another.', 'احتفظ بهذا الملف. من «استورد» في الدفتر تستعيد كل شيء، في هذه الحلقة أو في حلقة أخرى.')}</span></p>` : ''}
         <div class="ex-prog" id="ex-prog"></div>
-        <div class="row-btns ex-go">${o.fmt === 'text' ? `<button type="button" class="btn ghost" data-copytext ${notes.length ? '' : 'disabled'}>${icon('copy')}${L('انسخ', 'Copy', 'انسخ')}</button>` : ''}<button type="button" class="btn" data-run ${notes.length ? '' : 'disabled'}>${go[0]}${go[1]}</button></div>
+        <div class="row-btns ex-go foot">${o.fmt === 'text' ? `<button type="button" class="btn ghost" data-copytext ${notes.length ? '' : 'disabled'}>${icon('copy')}${L('انسخ', 'Copy', 'انسخ')}</button>` : ''}<button type="button" class="btn" data-run ${notes.length ? '' : 'disabled'}>${go[0]}${go[1]}</button></div>
       </div>`;
     };
     const remember = () => U.store.set('exportOpts', { who: o.who === 'some' ? 'me' : o.who, kinds: [...o.kinds], replies: o.replies, fmt: o.fmt === 'file' ? pref.fmt : o.fmt, colorBy: o.colorBy, onPage: o.onPage });

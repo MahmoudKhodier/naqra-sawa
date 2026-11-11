@@ -112,8 +112,10 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       await closeAll(a);
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
       await a.waitForSelector('.wcal');
-      const small = await a.$$eval('.wcal .wc-c:not(.cont) small', (x) => x.map((e) => e.textContent.trim()));
-      assert(small.length === 5 && small.every((t) => /ص$/.test(t)), 'page counts in the calendar: ' + small.join('|'));
+      // the page count: a pages icon and the number (a bare «٤ ص» read as «page 4»); the legend says what the icon is
+      const small = await a.$$eval('.wcal .wc-c:not(.cont) small', (x) => x.map((e) => (e.querySelector('.ic') ? '📄' : '') + e.textContent.trim()));
+      assert(small.length === 5 && small.every((t) => /^📄[٠-٩]+$/.test(t)), 'page counts in the calendar: ' + small.join('|'));
+      assert(/عدد صفحات الورد/.test(await a.textContent('.wc-key')), 'the legend does not say what the icon is');
       await a.click('.plan-views [data-v="list"]');
       await a.waitForSelector('.wlist .wl-r');
       const rows = await a.$$eval('.wlist .wl-r', (x) => x.map((e) => e.querySelector('.wl-t').textContent.replace(/\s+/g, ' ').trim()));

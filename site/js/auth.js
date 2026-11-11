@@ -213,7 +213,7 @@
         <label for="cn-name">${L('أو اعمل حلقة جديدة', 'Or start a new circle', 'أو أنشئ حلقة جديدة')}</label>
         <div class="row"><input id="cn-name" dir="auto" maxlength="60" placeholder="${L('مثلا: حلقة العيلة', 'e.g. Family circle', 'مثلًا: حلقة العائلة')}" required><button class="btn gold">${L('اعمل', 'Create', 'أنشئ')}</button></div>
       </form>
-      <div class="row-btns end"><button class="btn ghost sm" data-auth="signout">${icon('back', 'flip')}${L('خروج', 'Sign out')}</button></div>
+      <div class="row-btns end"><button class="btn ghost sm" data-auth="signout">${icon('logout', 'flip-rtl')}${L('خروج', 'Sign out')}</button></div>
       </div>`);
   };
 

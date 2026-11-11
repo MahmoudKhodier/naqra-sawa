@@ -533,7 +533,8 @@ async function pickOpt(p, act, v) {
       const under = await p.evaluate((sel) => { const e = document.querySelector(sel); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); const t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return (t && t.outerHTML.slice(0, 120)) + ' @' + [b.left, b.top, b.width].map(Math.round); }, `.pg[data-p="${c}"] .pinb[data-nid="${myPin.id}"]`);
       await hold(`.pg[data-p="${c}"] .pinb[data-nid="${myPin.id}"]`, -50, -60);
       const moved = await p.evaluate((id) => window.A.S.notes.get(id).rect, myPin.id);
-      assert(Math.abs(moved.x - myPin.x) > 0.05 && Math.abs(moved.y - myPin.y) > 0.03, `my pin did not move: ${JSON.stringify(myPin)} → ${JSON.stringify(moved)}; under the finger: ${under}`);
+      // a pin shows in the margin column by its line: the move that matters is up or down (x is where the finger let go)
+      assert(Math.abs(moved.x - myPin.x) > 0.01 && Math.abs(moved.y - myPin.y) > 0.03, `my pin did not move: ${JSON.stringify(myPin)} → ${JSON.stringify(moved)}; under the finger: ${under}`);
       const db = await env.fake.sql("select data->'rect' as r from public.docs where col = 'notes' and id = $1", [myPin.id]);
       assert(Math.abs(db[0].r.x - moved.x) < 0.001, 'the move did not reach the database (others would not see it)');
       assert(!(await p.$('.sheet-wrap')), 'the note sheet opened after a drag');

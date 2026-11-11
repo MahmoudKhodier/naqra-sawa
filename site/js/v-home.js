@@ -48,7 +48,7 @@
         ${primary ? heroCard(primary) : fresh ? startList() : noBooks()}
         ${primary ? raceCard(primary) : ''}
       </div>
-      <div class="home-side">${D.canWrite() && !fresh ? homeCards(true) : ''}</div>
+      <div class="home-side">${D.canWrite() && !fresh ? homeCards() : ''}</div>
     </div>`;
   };
 
@@ -84,34 +84,6 @@
       <div class="row-btns center">${canUp ? `<button class="btn gold" data-act="add-book">${icon('upload')}${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}</button>` : ''}<button class="btn ghost" data-act="bulk-shelf">${icon('shelf')}${L('ضيف كتب قريتها', 'Add books I have read', 'أضف كتبًا قرأتها')}</button></div>
     </section>`;
   }
-
-  /* Today's small goal: a ring with the pages read today, the pages left and about how long they take. */
-  function goalStrip() {
-    if (!D.joined()) return '';
-    const g = G.goalOf(S.me);
-    const sv = G.streakView(S.me);
-    const wk = sv.weekly && sv.risk ? `<span class="dg-wk">${icon('flame')}${sv.hint}</span>` : '';
-    if (!g.on) return wk ? `<div class="dgoal only-wk">${wk}</div>` : '';
-    const left = Math.max(0, g.pages - g.have);
-    const sub = g.done
-      ? L('هدف النهارده اتحقق 🎯', "Today's goal is done 🎯", 'تحقق هدف اليوم 🎯')
-      : L(`فاضل ${L.count(left, 'page')} • حوالي ${G.timeText(G.minutesFor(left))}`, `${left} to go • about ${G.timeText(G.minutesFor(left))}`, `بقي ${L.count(left, 'page', 'nom')} • نحو ${G.timeText(G.minutesFor(left))}`);
-    return `<button class="dgoal${g.done ? ' done' : ''}" data-go="settings" aria-label="${L('هدفك اليومي — غيّره من الإعدادات', 'Your daily goal — change it in Settings', 'هدفك اليومي — غيّره من الإعدادات')}">
-      ${V.ring(g.have / g.pages, icon(g.done ? 'check' : 'target'), g.done ? 'jade' : 'gold', 42)}
-      <span class="dg-t"><b>${g.have > g.pages
-        ? L(`${L.count(g.have, 'page')} النهارده ✓ (الهدف ${L.num(g.pages)})`, `${g.have} pages today ✓ (goal ${g.pages})`, `${L.count(g.have, 'page')} اليوم ✓ (الهدف ${L.num(g.pages)})`)
-        : L(`${L.num(g.have)} من ${L.count(g.pages, 'page')} النهارده`, `${g.have} of ${g.pages} pages today`, `${L.num(g.have)} من ${L.count(g.pages, 'page')} اليوم`)}</b>
-        <small>${sub}${g.auto ? ` • ${L('هدف بيكبر معاك', 'a goal that grows with you', 'هدف ينمو معك')}` : ''}</small>${wk}</span>
-    </button>`;
-  }
-
-  /* "At this pace you'll finish on …" and how that compares with the plan (only with enough reading to go on). */
-  V.forecastLine = (b, cls = '') => {
-    const f = G.forecast(b);
-    if (!f) return '';
-    const cmp = G.forecastCompare(f);
-    return `<p class="fcast ${cls}${f.diff != null && f.diff < 0 ? ' behind' : ''}">${icon('flag')}<span>${G.forecastText(f)}${cmp ? `<small>${cmp}</small>` : ''}</span></p>`;
-  };
 
   /* The hero's forecast in one line: «هتخلّص الكتاب يوم ١٥ نوفمبر • قبل الخطة بيوم» (as on the book page). */
   function heroForecast(b) {
@@ -159,10 +131,13 @@
     const sub = behind
       ? L(`فاضل ${L.count(bh.pages, 'page')} عشان تلحق الحلقة • حوالي ${t}`, `${bh.pages} pages to catch up • about ${t}`, `بقي ${L.count(bh.pages, 'page', 'nom')} لتلحق بالحلقة • نحو ${t}`)
       : left === total
-        ? L(`${L.count(total, 'page')} • الورد ده حوالي ${t}`, `${total} pages • this portion takes about ${t}`, `${L.count(total, 'page')} • هذا الورد نحو ${t}`)
+        ? L(`${L.count(total, 'page')} • حوالي ${t}`, `${total} pages • about ${t}`, `${L.count(total, 'page')} • نحو ${t}`)
         : left
           ? L(`فاضل ${L.count(left, 'page')} • حوالي ${t}`, `${left} pages left • about ${t}`, `بقي ${L.count(left, 'page', 'nom')} • نحو ${t}`)
           : L('قريت صفحاته كلها — علّم إنك خلّصته', 'You read every page — mark it done', 'قرأت صفحاته كلها — علّم أنك أنهيته');
+    // When it is due, said calmly (a portion due today is the normal day, not an alarm); late is the tag's job.
+    const dd = U.diffDays(U.today(), w.due);
+    const dueTxt = behind || dd < 0 ? '' : dd === 0 ? L('ورد النهارده', "Today's portion", 'ورد اليوم') : dd === 1 ? L('ميعاده بكرة', 'Due tomorrow', 'موعده غدًا') : L(`قدامك ${L.count(dd, 'day')}`, `${L.count(dd, 'day')} to go`, `أمامك ${L.count(dd, 'day')}`);
     const ready = bh.readyToMark;
     const catchRow = behind && !G.offToday() // no push to catch up on a day off
       ? `<div class="catchup">
@@ -172,24 +147,27 @@
           <button class="lnk" data-act="catch-up" data-b="${esc(b.id)}">${L('خطة اللحاق', 'Catch-up plan')}</button>
         </div>`
       : '';
-    // Beside the cover: the book, this portion (its chapter) and its day. Under it, two quiet lines: the time
-    // left, and where this pace ends the book. Then the path and the buttons.
+    // Beside the cover: the book, this portion and its chapter. Under it ONE status line (when, how much, how long);
+    // the finish-date forecast lives on the book page and only comes here when it says I'm behind the plan.
+    // Then the path, one full-width read button, and a quiet row: «خلّصته» and «مستعجل؟».
+    const f = G.forecast(b);
     return `<section class="card wcard hero${behind ? ' behind' : ''}">
       ${head(`${behind ? `<span class="tag late">${L(`متأخر ${L.count(bh.late.length, 'wird')}`, `${bh.late.length} portion${bh.late.length > 1 ? 's' : ''} behind`, `متأخر بـ${L.count(bh.late.length, 'wird')}`)}</span>` : ''}<p class="hi-w">${L(`الورد ${L.num(w.n)} • ص ${L.num(w.from)}–${L.num(w.to)}`, `Portion ${w.n} • p. ${w.from}–${w.to}`)}</p>
-        ${A.Hd && A.Hd.portionLine(b.id, w) ? `<p class="hi-hd">${icon('list')}<span dir="auto">${esc(A.Hd.portionLine(b.id, w))}</span></p>` : ''}
-        <p class="due ${st}">${L.due(w.due)}</p>`)}
+        ${A.Hd && A.Hd.portionLine(b.id, w) ? `<p class="hi-hd">${icon('list')}<span dir="auto">${esc(A.Hd.portionLine(b.id, w))}</span></p>` : ''}`)}
       <div class="hi-meta">
-        <p class="hi-sub">${icon('clock')}<span>${sub}</span></p>
+        <p class="hi-sub">${icon('clock')}<span>${dueTxt ? `<b class="due ${st}">${dueTxt}</b> • ` : ''}${sub}</span></p>
         ${G.gapDay(b) ? `<p class="hi-gap">🔄 ${behind ? L('النهارده يوم تعويض: الحق اللي فاتك', 'Today is a catch-up day: catch up', 'اليوم يوم تعويض: الحق ما فاتك') : L('النهارده يوم تعويض: مفيش ورد جديد', 'Today is a catch-up day: no new portion', 'اليوم يوم تعويض: لا ورد جديد')}</p>` : ''}
-        ${heroForecast(b)}
+        ${f && f.diff != null && f.diff < 0 && !behind ? heroForecast(b) : ''}
       </div>
       ${catchRow}
       ${pathStrip(b, ws, w)}
       <div class="hero-acts">
         <button class="btn big cta" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}">${startAt > w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('يلا نقرأ', 'Start reading', 'لنقرأ')}${icon('play', 'flip-rtl')}</button>
-        ${D.canWrite() ? `<button class="btn jade big" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" aria-label="${L('خلّصته', 'Done', 'أنهيته')}">${icon('check')}<span>${L('خلّصته', 'Done', 'أنهيته')}</span></button>` : ''}
       </div>
-      <button class="lnk sm hero-quick" data-act="read-quick" data-b="${esc(b.id)}" data-p="${startAt}">${icon('clock')}${L(`مستعجل؟ ${L.count(5, 'minute')} بس`, 'In a hurry? Just 5 minutes', `مستعجل؟ ${L.count(5, 'minute')} فقط`)}</button>
+      <div class="hero-more">
+        ${D.canWrite() ? `<button class="btn jade sm hero-done" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('check')}<span>${L('خلّصته', 'Done', 'أنهيته')}</span></button>` : ''}
+        <button class="lnk sm hero-quick" data-act="read-quick" data-b="${esc(b.id)}" data-p="${startAt}">${icon('clock')}${L(`مستعجل؟ ${L.count(5, 'minute')} بس`, 'In a hurry? Just 5 minutes', `مستعجل؟ ${L.count(5, 'minute')} فقط`)}</button>
+      </div>
     </section>`;
   }
 
@@ -320,8 +298,8 @@
         const f = seen ? Math.max(8, Math.round((seen / (w.to - w.from + 1)) * 100)) : 0; // how much of it, as a slice
         const isLate = !done && w.due < today;
         if (isLate) late++;
-        const t = done ? L('خلّص', 'done', 'أنهى') : isLate ? L('فاته', 'missed', 'فاته') : seen ? L('بدأ', 'started', 'بدأ') : L('لسه', 'not yet', 'ليس بعد');
-        body += `<i class="rc-mx-c${done ? ' d' : seen ? ' h' : ''}${isLate ? ' late' : ''}${w.id === cur.id ? ' cur' : ''}"${seen ? ` style="--f:${f}%"` : ''} title="${esc(D.name(u))} • ${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}: ${t}${seen ? ` (${L.of(seen, w.to - w.from + 1)})` : ''}"></i>`;
+        const k = done ? 'done' : isLate ? 'late' : seen ? 'part' : 'none';
+        body += `<i class="rc-mx-c ps ps-${k}${done ? ' d' : k === 'part' ? ' h' : ''}${isLate ? ' late' : ''}${w.id === cur.id ? ' cur' : ''}"${k === 'part' ? ` style="--f:${f}%"` : ''} title="${esc(D.name(u))} • ${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}: ${V.portionWord(k)}${seen ? ` (${L.of(seen, w.to - w.from + 1)})` : ''}"></i>`;
       }
       if (late && u !== S.me) missed.push({ u, late });
     }
@@ -330,9 +308,22 @@
       ? `<div class="rc-missed"><small>${L(`فاتهم أوراد: ${names}`, `Behind: ${names}`, `فاتتهم أوراد: ${names}`)}</small>${D.canWrite() ? `<button class="pill gold" data-act="cheer-missed" data-b="${esc(b.id)}" data-to="${esc(missed.map((x) => x.u).join(','))}">${icon('clap')}${missed.length > 1 ? L('شجّعهم كلهم', 'Cheer them all', 'شجّعهم جميعًا') : L(`شجّع ${esc(D.name(missed[0].u))}`, `Cheer ${esc(D.name(missed[0].u))}`)}</button>` : ''}</div>`
       : `<small class="rc-ok">${L('الحلقة كلها ماشية مع الخطة 👏', 'The whole circle is on track 👏', 'الحلقة كلها ماضية مع الخطة 👏')}</small>`;
     return `<div class="rc-mx-wrap"><div class="rc-mx" style="--n:${ws.length}">${head}${body}</div></div>
-      <p class="rc-key"><span><i class="rc-mx-c d"></i>${L('خلّص', 'Done', 'أنهى')}</span><span><i class="rc-mx-c h"></i>${L('بدأ', 'Started', 'بدأ')}</span><span><i class="rc-mx-c"></i>${L('لسه', 'Not yet', 'ليس بعد')}</span><span><i class="rc-mx-c late"></i>${L('فاته', 'Missed', 'فاته')}</span></p>
+      ${V.portionKey()}
       ${foot}`;
   }
+
+  /* Where a portion stands for someone — the same five looks (CSS .ps-*) and the same words in all three places
+     that show it: «الأوراد كلها» here, the plan calendar and the book's «التقدّم» table (v-books.js). */
+  const PS_WORDS = {
+    done: () => L('خلص', 'Done', 'انتهى'),
+    part: () => L('بدأ', 'Started', 'بدأ'),
+    none: () => L('لسه', 'Not yet', 'لم يبدأ'),
+    late: () => L('فات ميعاده', 'Missed', 'فات موعده'),
+    cur: () => L('الورد الحالي', 'Current portion', 'الورد الحالي'),
+  };
+  V.portionWord = (k) => (PS_WORDS[k] ? PS_WORDS[k]() : '');
+  V.portionKey = (extra = '', cls = '') =>
+    `<p class="pkey${cls ? ' ' + cls : ''}">${['done', 'part', 'none', 'late', 'cur'].map((k) => `<span><i class="ps ps-${k}"></i>${V.portionWord(k)}</span>`).join('')}${extra}</p>`;
 
   /* «الكتاب كله»: everyone on a line across the whole book (ticks at portions), how much of it they read. */
   function raceBook(b, members, live) {
@@ -383,64 +374,9 @@
   };
 
 
-  function otherBooks(list) {
-    return `<section class="obooks"><h3>${L('كتب تانية بنقراها', 'Also reading', 'كتب أخرى نقرؤها')}</h3>${list
-      .map((b) => {
-        const w = G.myCurrent(b);
-        const st = w ? G.wirdStatus(b, w) : '';
-        return `<button class="obook" data-go="book-${esc(b.id)}">${V.cover(b, 'xs')}<span><b dir="auto">${esc(b.title)}</b><small>${w ? `${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)} • <span class="due ${st}">${L.due(w.due)}</span>` : G.wirds(b).length ? L('كل الأوراد خلصت', 'All portions done', 'انتهت كل الأوراد') : L('من غير خطة', 'No plan yet', 'بلا خطة')}</small></span>${icon('fwd', 'flip')}</button>`;
-      })
-      .join('')}</section>`;
-  }
-
-  /* Small cards: today's quests, this week's reading days, the circle's weekly challenge. */
-  function homeCards(questOnly) {
-    const q = G.myQuests();
-    const nDone = q.filter((x) => x.done).length;
-    const next = q.find((x) => !x.done);
-    const opened = U.store.get('chest:' + S.me, '') === U.today();
-    const chestReady = !next && !opened;
-    const s = G.of(S.me);
-    const ws = U.weekStart();
-    const today = U.today();
-    const DAYS = L.isAr() ? ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'] : ['S', 'S', 'M', 'T', 'W', 'T', 'F'];
-    let readDays = 0;
-    const days = DAYS.map((d, i) => {
-      const k = U.addDays(ws, i);
-      const on = s.active.has(k);
-      if (on && k <= today) readDays++;
-      const cls = on ? 'on' : k === today ? 'today' : k > today ? 'later' : 'miss';
-      return `<li class="${cls}${k === today ? ' is-today' : ''}"><span>${d}</span><i></i></li>`;
-    }).join('');
-    const { pages, goal } = G.groupWeek();
-    const daysLeft = Math.max(1, U.diffDays(today, U.addDays(ws, 6)) + 1);
-    if (questOnly) return `<div class="hcards one">${questsBlock()}</div>`;
-    return `<div class="hcards" aria-label="${L('مهام وتحديات', 'Quests and challenges')}">
-      <button class="hcard quest${chestReady ? ' ready' : ''}" data-act="${chestReady ? 'chest' : 'quests'}">
-        <span class="hc-h"><span class="hc-ic">${icon(chestReady ? 'chest' : 'target')}</span><b>${L('مهام اليوم', "Today's quests")}</b><small>${L.of(nDone, q.length)}</small></span>
-        <span class="hc-t">${next ? G.questText(next) : opened ? L('خلّصت مهام النهارده ✓', 'All done for today ✓', 'أنهيت مهام اليوم ✓') : L('افتح الصندوق!', 'Open the chest!')}</span>
-        ${V.bar(next ? next.have / next.need : 1, next ? 'gold' : 'jade')}
-        <small>${next && next.need > 1 ? `${L.of(Math.min(next.have, next.need), next.need)} • ` : ''}${!opened ? `${L('الصندوق', 'Chest')} +${L.num(G.XP.quests)} XP` : ''}</small>
-      </button>
-      <button class="hcard week" data-go="me">
-        <span class="hc-h"><b>${L('الأسبوع ده', 'This week', 'هذا الأسبوع')}</b><small>${L.of(readDays, 7)}</small></span>
-        <span class="hc-t">${s.streak ? L(`${L.count(s.streak, 'day')} ورا بعض`, `${s.streak}-day streak`, `${L.count(s.streak, 'day')} على التوالي`) : L('ابدأ سلسلة النهارده', 'Start a streak today', 'ابدأ سلسلتك اليوم')}</span>
-        <ol class="wk">${days}</ol>
-      </button>
-      ${A.Play ? (() => {
-        const bb = A.Play.boss();
-        return `<button class="hcard goal boss-mini${bb.dead ? ' dead' : ''}" data-go="circle">
-        <span class="hc-h"><b>${L('زعيم الأسبوع', 'Weekly boss', 'زعيم الأسبوع')}</b></span>
-        <span class="bm-row"><i class="lot" data-lot="${bb.dead ? '1f381' : bb.mon[0]}" data-key="boss-mini" data-still="40"></i><span class="hc-t">${esc(bb.mon[1])}</span></span>
-        <span class="bar"><i style="width:${Math.round((bb.hp / bb.goal) * 100)}%;background:linear-gradient(90deg,#ff6b5a,#e0262f)"></i></span>
-        <small>${bb.dead ? L('اتهزم! 🎉', 'Defeated! 🎉', 'هُزم! 🎉') : L(`حياته ${L.num(bb.hp)} من ${L.num(bb.goal)}`, `${bb.hp} of ${bb.goal} health left`, `حياته ${L.num(bb.hp)} من ${L.num(bb.goal)}`)}</small>`;
-      })() : `<button class="hcard goal" data-go="circle">
-        <span class="hc-h"><b>${L('تحدي الحلقة', 'Circle challenge')}</b></span>
-        <span class="hc-t">${L(`${L.num(pages)} من ${L.count(goal, 'page')}`, `${pages} of ${goal} pages`)}</span>
-        ${V.bar(pages / goal, pages >= goal ? 'jade' : 'gold')}
-        <small>${pages >= goal ? L('الحلقة وصلت للهدف!', 'The circle hit the goal!', 'حققت الحلقة الهدف!') : L(`فاضل ${L.count(daysLeft, 'day')}`, `${daysLeft} days left`, `بقي ${L.count(daysLeft, 'day', 'nom')}`)}</small>`}
-      </button>
-    </div>`;
+  /* Beside (or under) the main card: today's quests. */
+  function homeCards() {
+    return `<div class="hcards one">${questsBlock()}</div>`;
   }
   V.actions['mark-wirds'] = (a) => V.markWirds(a.dataset.b, a.dataset.ws.split(',').filter(Boolean));
 
@@ -527,14 +463,18 @@
     const names = nm.length > 3 ? L(`${nm.slice(0, 2).join('، ')} و${L.num(nm.length - 2)} كمان`, `${nm.slice(0, 2).join(', ')} and ${nm.length - 2} more`, `${nm.slice(0, 2).join('، ')} و${L.num(nm.length - 2)} غيرهم`) : nm.length > 1 ? nm.slice(0, -1).join(L('، ', ', ')) + L(' و', ' and ') + nm[nm.length - 1] : nm[0];
     const kinds = new Set(ps.map((p) => p.kind));
     const kind = kinds.size > 1 ? L('تشجيع وتذكير 👏', 'Cheers and nudges 👏', 'تشجيع وتذكير 👏') : kinds.has('cheer') ? L(`${L.num(ps.length)} تشجيع 👏`, `${ps.length} cheers 👏`, `${L.num(ps.length)} تشجيعات 👏`) : L('تذكير بالقراية 👋', 'Nudges to read 👋', 'تذكير بالقراءة 👋');
-    return `<section class="pokes many${pokesOpen ? ' open' : ''}">
+    // Open: the rows take the summary's place (nothing said twice), in one card, with a line to fold them back.
+    if (pokesOpen)
+      return `<section class="pokes many open"><div class="pk-list">${ps.map(row).join('')}</div>
+        <div class="pk-foot"><button class="lnk sm pk-fold" data-act="pokes-open" aria-expanded="true">${icon('fwd', 'pk-chev')}${L('اطويهم', 'Fold', 'اطوِها')}</button>${D.canWrite() && back.length > 1 ? `<button class="lnk sm" data-act="cheer-back" data-to="${esc(back.join(','))}">${L('رد التشجيع على الكل', 'Cheer them all back', 'ردّ التشجيع على الجميع')}</button>` : ''}</div>
+      </section>`;
+    return `<section class="pokes many">
       <div class="poke sum ${kinds.has('cheer') ? 'cheer' : 'poke'}">
         <button class="pk-open" data-act="pokes-open" aria-expanded="${pokesOpen}"><span class="pk-avs">${from.slice(0, 3).map((u) => D.avatar(u, 'sm')).join('')}</span>
           <span class="pk-t"><b>${names}${icon('fwd', 'pk-chev')}</b><small>${kind} • ${L.ago(ps[0].at)}${all.length > ps.length ? ` • ${L(`و${L.num(all.length - ps.length)} أقدم`, `+${all.length - ps.length} older`, `و${L.num(all.length - ps.length)} أقدم`)}` : ''}</small></span></button>
         ${D.canWrite() && back.length ? `<button class="btn sm ghost" data-act="cheer-back" data-to="${esc(back.join(','))}">${L('رد التشجيع', 'Cheer back')}</button>` : ''}
         <button class="ib sm" data-act="dismiss-pokes" aria-label="${L('إخفاء الكل', 'Dismiss all', 'إخفاء الكل')}">${icon('close')}</button>
       </div>
-      ${pokesOpen ? `<div class="pk-list">${ps.map(row).join('')}</div>` : ''}
     </section>`;
   }
   let pokesOpen = false;
@@ -567,10 +507,11 @@
     // Done ones stay readable (no line through them). «بدّلها» is a small quiet button beside the row.
     const row = (x) => {
       const started = x.need > 1 && x.have > 0;
-      const end = x.done ? `<small class="q-done">${L('تم ✓', 'Done ✓', 'تمّ ✓')}</small>` : started ? `<small>${L.of(Math.min(x.have, x.need), x.need)}</small>` : x.act ? `<small>${icon('fwd', 'flip-rtl')}</small>` : '<small></small>';
+      // done: the row's icon turns into a green check, which says it (no «تم ✓» beside it)
+      const end = x.done ? `<small class="q-done"><span class="sr">${L('تم', 'Done', 'تمّ')}</span></small>` : started ? `<small>${L.of(Math.min(x.have, x.need), x.need)}</small>` : x.act ? `<small>${icon('fwd', 'flip-rtl')}</small>` : '<small></small>';
       const swap = canSwap && x.swappable && !x.done;
       return `<li class="${x.done ? 'done' : ''}${x.bonus ? ' bonus' : ''}${swap ? ' swappable' : ''}">
-        <button class="q-go" data-act="quest-go" data-i="${x.i}" data-close ${x.act && !x.done ? '' : 'disabled'}><span class="q-ic">${icon(x.done ? 'check' : x.ic)}</span><div><span>${x.bonus ? `<i class="q-tag">${L(`إضافي +${L.num(G.XP.bonus)} XP`, `Bonus +${G.XP.bonus} XP`, `إضافية +${L.num(G.XP.bonus)} XP`)}</i>` : ''}${G.questText(x)}</span>${started && !x.done ? V.bar(x.have / x.need, 'gold') : ''}</div>${end}</button>
+        <button class="q-go" data-act="quest-go" data-i="${x.i}" data-close ${x.act && !x.done ? '' : 'disabled'}><span class="q-ic">${icon(x.done ? 'check' : x.ic)}</span><div><span>${x.bonus ? `<i class="q-tag">${L(`إضافي ${L.xp(G.XP.bonus)}`, `Bonus +${G.XP.bonus} XP`, `إضافية ${L.xp(G.XP.bonus)}`)}</i>` : ''}${G.questText(x)}</span>${started && !x.done ? V.bar(x.have / x.need, 'gold') : ''}</div>${end}</button>
         ${swap ? `<button class="q-swap" data-act="quest-swap" data-i="${x.i}" title="${L('بدّلها بمهمة تانية', 'Swap for another quest', 'بدّلها بمهمة أخرى')}" aria-label="${L('بدّلها', 'Swap', 'بدّلها')}">${icon('refresh')}<span>${L('بدّلها', 'Swap', 'بدّلها')}</span></button>` : ''}</li>`;
     };
     const s = G.of(S.me);
@@ -580,15 +521,15 @@
     const weekT = wk >= bigN
       ? L('اتفتح الصندوق الكبير الأسبوع ده 🎉', 'Big chest opened this week 🎉', 'فُتح الصندوق الكبير هذا الأسبوع 🎉')
       : wk
-        ? L(`${L.of(wk, bigN)} أيام للصندوق الكبير <bdi>+${L.num(G.XP.bigChest)} XP</bdi>`, `${wk} of ${bigN} days to the big chest <bdi>+${G.XP.bigChest} XP</bdi>`, `${L.of(wk, bigN)} أيام للصندوق الكبير <bdi>+${L.num(G.XP.bigChest)} XP</bdi>`)
-        : L(`${L.count(bigN, 'day')} كاملين = الصندوق الكبير <bdi>+${L.num(G.XP.bigChest)} XP</bdi>`, `${bigN} full days = the big chest <bdi>+${G.XP.bigChest} XP</bdi>`, `${L.count(bigN, 'day')} كاملة = الصندوق الكبير <bdi>+${L.num(G.XP.bigChest)} XP</bdi>`);
+        ? L(`${L.of(wk, bigN)} أيام للصندوق الكبير ${L.xp(G.XP.bigChest)}`, `${wk} of ${bigN} days to the big chest ${L.xp(G.XP.bigChest)}`, `${L.of(wk, bigN)} أيام للصندوق الكبير ${L.xp(G.XP.bigChest)}`)
+        : L(`${L.count(bigN, 'day')} كاملين = الصندوق الكبير ${L.xp(G.XP.bigChest)}`, `${bigN} full days = the big chest ${L.xp(G.XP.bigChest)}`, `${L.count(bigN, 'day')} كاملة = الصندوق الكبير ${L.xp(G.XP.bigChest)}`);
     return `<section class="card quests${all ? ' complete' : ''}">
       <header><h3>${L('مهام النهارده', "Today's quests", 'مهام اليوم')}</h3><span class="q-n">${L.of(n, q.length)}</span><span class="muted sm q-reset">${L(`بتتجدد بعد ${L.count(hrs, 'hour')}`, `Resets in ${L.count(hrs, 'hour')}`, `تتجدد بعد ${L.count(hrs, 'hour')}`)}</span></header>
       ${G.offToday() ? `<p class="q-off">🌴 ${L('النهارده إجازة — المهام على راحتك', "Day off today — quests if you like", 'اليوم إجازة — المهام اختيارية')}</p>` : ''}
       <ul class="qlist">${q.map(row).join('')}${bonus ? row(bonus) : ''}</ul>
       <button class="chest${all ? ' ready' : ''}${opened ? ' opened' : ''}" data-act="chest" ${all && !opened ? '' : 'disabled'} aria-label="${L('صندوق المكافأة', 'Reward chest')}">
         <span class="chest-ic">${icon('chest')}</span>
-        <span class="chest-t"><span class="chest-h"><b>${opened ? L('الصندوق اتفتح النهارده', 'Chest opened today', 'فُتح الصندوق اليوم') : all ? L('افتح الصندوق!', 'Open the chest!') : L('خلّص التلاتة للصندوق', 'Finish all three for the chest', 'أنهِ الثلاث لتفتح الصندوق')} <i class="chest-xp">${opened ? '✓ ' : ''}+${L.num(G.XP.quests)} XP</i></b></span>
+        <span class="chest-t"><span class="chest-h"><b>${opened ? L('الصندوق اتفتح النهارده', 'Chest opened today', 'فُتح الصندوق اليوم') : all ? L('افتح الصندوق!', 'Open the chest!') : L('خلّص التلاتة للصندوق', 'Finish all three for the chest', 'أنهِ الثلاث لتفتح الصندوق')} <i class="chest-xp">${opened ? '✓ ' : ''}${L.xp(G.XP.quests)}</i></b></span>
           <small class="q-week"><span class="q-dots">${dots}</span><span>${weekT}</span></small></span>
       </button>
     </section>`;
@@ -600,11 +541,11 @@
     const c = A.Q ? A.Q.chest() : { reward: 'wisdom' };
     U.chime('big');
     if (c.big) U.confetti(1.2);
-    const lines = [`<span class="gold-t">${L('مهام اليوم', 'Daily quests')} <b>+${L.num(G.XP.quests)} XP</b></span>`];
-    if (c.bonus) lines.push(`<span class="gold-t">${L('المهمة الإضافية', 'Bonus quest', 'المهمة الإضافية')} <b>+${L.num(G.XP.bonus)} XP</b></span>`);
-    if (c.reward === 'xp') lines.push(`<span class="gold-t">${L('مفاجأة الصندوق', 'Chest surprise', 'مفاجأة الصندوق')} <b>+${L.num(G.XP.chestXp)} XP</b></span>`);
+    const lines = [`<span class="gold-t">${L('مهام اليوم', 'Daily quests')} <b>${L.xp(G.XP.quests)}</b></span>`];
+    if (c.bonus) lines.push(`<span class="gold-t">${L('المهمة الإضافية', 'Bonus quest', 'المهمة الإضافية')} <b>${L.xp(G.XP.bonus)}</b></span>`);
+    if (c.reward === 'xp') lines.push(`<span class="gold-t">${L('مفاجأة الصندوق', 'Chest surprise', 'مفاجأة الصندوق')} <b>${L.xp(G.XP.chestXp)}</b></span>`);
     if (c.reward === 'fz') lines.push(`<span class="sky-t">${icon('snow')}${L('حماية للسلسلة: لو فوّت يوم، سلسلتك محمية', 'A streak freeze: miss a day and your streak is safe', 'حماية للسلسلة: إن فاتك يوم فسلسلتك محمية')}</span>`);
-    if (c.big) lines.push(`<span class="gold-t big">${L('الصندوق الكبير! ٥ أيام الأسبوع ده', 'The big chest! 5 days this week', 'الصندوق الكبير! ٥ أيام هذا الأسبوع')} <b>+${L.num(G.XP.bigChest)} XP</b></span>`);
+    if (c.big) lines.push(`<span class="gold-t big">${L('الصندوق الكبير! ٥ أيام الأسبوع ده', 'The big chest! 5 days this week', 'الصندوق الكبير! ٥ أيام هذا الأسبوع')} <b>${L.xp(G.XP.bigChest)}</b></span>`);
     V.sheet({
       title: c.big ? L('الصندوق الكبير', 'The big chest', 'الصندوق الكبير') : L('صندوق النهارده', "Today's chest", 'صندوق اليوم'),
       cls: 'celebrate',
@@ -617,7 +558,6 @@
   };
 
   V.liveBlock = () => liveBlock();
-  V.feedBlock = () => feedBlock();
   function liveBlock() {
     const live = D.readingNow();
     if (!live.length) return '';
@@ -630,142 +570,6 @@
         })
         .join('')}</div>
     </section>`;
-  }
-
-  /* «آخر الأخبار»: search, a kind and a person to narrow it down; several highlights in a row from the same
-     person in the same book fold into one small card. */
-  const feedF = { q: '', k: '', u: '', n: 20 };
-  const FEED_K = {
-    note: (x) => x.kind === 'note' && ['note', 'quote', 'take'].includes(x.n.kind),
-    hl: (x) => (x.kind === 'note' || x.kind === 'hls') && (x.kind === 'hls' || !x.n.kind || x.n.kind === 'hl'),
-    q: (x) => x.kind === 'note' && x.n.kind === 'q',
-    wird: (x) => x.kind === 'wird' || x.kind === 'book',
-    books: (x) => x.kind === 'shelf' || x.kind === 'newbook',
-  };
-  function feedItems() {
-    const items = [];
-    const pinned = V.pinnedIds ? V.pinnedIds() : new Set(); // shown on top instead
-    for (const n of S.notes.values()) if (!pinned.has(n.id)) items.push({ t: n.at, kind: 'note', n, u: n.by });
-    for (const p of S.prog.values()) {
-      const b = S.books.get(p.b);
-      if (!b) continue;
-      for (const [wid, t] of Object.entries(p.done || {})) {
-        const w = G.wirds(b).find((x) => x.id === wid);
-        if (w && t) items.push({ t, kind: 'wird', u: p.u, b, w });
-      }
-      if (p.finished) items.push({ t: p.finished, kind: 'book', u: p.u, b });
-    }
-    for (const sh of S.shelf.values()) {
-      const groups = new Map();
-      for (const it of Object.values(sh.items || {})) {
-        if (!it || it.status !== 'read' || it.together || !it.at) continue;
-        const k = String(it.at).slice(0, 13);
-        if (!groups.has(k)) groups.set(k, []);
-        groups.get(k).push(it);
-      }
-      for (const list of groups.values()) items.push({ t: list[0].at, kind: 'shelf', u: sh.id, list });
-    }
-    for (const b of S.books.values()) if (b.addedAt) items.push({ t: b.addedAt, kind: 'newbook', u: b.addedBy, b });
-    if (A.Off) for (const o of A.Off.items()) items.push({ t: o.at, kind: 'off', u: o.by, o });
-    items.sort((a, b) => String(b.t).localeCompare(String(a.t)));
-    // fold highlights in a row (same person and book, within 6 hours) into one card
-    const out = [];
-    for (const x of items) {
-      const isHl = x.kind === 'note' && (!x.n.kind || x.n.kind === 'hl');
-      const prev = out[out.length - 1];
-      if (isHl && prev && (prev.kind === 'hls' || (prev.kind === 'note' && (!prev.n.kind || prev.n.kind === 'hl'))) && prev.u === x.u && (prev.kind === 'hls' ? prev.list[0] : prev.n).b === x.n.b && new Date(prev.t0 || prev.t) - new Date(x.t) < 6 * 36e5) {
-        if (prev.kind === 'note') out[out.length - 1] = { t: prev.t, t0: x.t, kind: 'hls', u: x.u, list: [prev.n, x.n] };
-        else (prev.list.push(x.n), (prev.t0 = x.t));
-        continue;
-      }
-      out.push(x);
-    }
-    return out;
-  }
-  const feedText = (x) => {
-    const parts = [D.name(x.u)];
-    if (x.kind === 'note') parts.push(V.isSpoiler && V.isSpoiler(x.n) ? '' : x.n.text || '', (D.book(x.n.b) || {}).title || '');
-    else if (x.kind === 'hls') parts.push(...x.list.map((n) => n.text || ''), (D.book(x.list[0].b) || {}).title || '');
-    else if (x.kind === 'shelf') parts.push(...x.list.map((it) => `${it.title || ''} ${it.author || ''}`));
-    else if (x.b) parts.push(x.b.title || '');
-    return parts.join(' ').toLowerCase();
-  };
-  function feedList() {
-    const q = feedF.q.trim().toLowerCase();
-    const all = feedItems();
-    const list = all.filter((x) => (!feedF.k || FEED_K[feedF.k](x)) && (!feedF.u || x.u === feedF.u) && (!q || feedText(x).includes(q)));
-    const top = list.slice(0, feedF.n);
-    if (!top.length) return all.length ? `<p class="feed-none muted">${L('مفيش أخبار بالشكل ده — جرّب فلتر تاني', 'Nothing matches — try another filter', 'لا أخبار مطابقة — جرّب عامل تصفية آخر')}</p>` : '';
-    return top.map(feedItem).join('') + (list.length > top.length ? `<button class="btn ghost sm feed-more" data-act="feed-more">${L(`اعرض أكتر (${L.num(list.length - top.length)})`, `Show more (${list.length - top.length})`, `اعرض المزيد (${L.num(list.length - top.length)})`)}</button>` : '');
-  }
-  function feedBlock() {
-    const body = feedList();
-    if (!body) return '';
-    const kinds = [['', L('الكل', 'All')], ['note', L('ملاحظات', 'Notes')], ['hl', L('تظليلات', 'Highlights')], ['q', L('أسئلة', 'Questions')], ['wird', L('أوراد خلصت', 'Portions done', 'أوراد انتهت')], ['books', L('كتب', 'Books')]];
-    const people = D.memberIds();
-    return `<section class="feed"><h3>${L('آخر الأخبار في الحلقة', 'Latest in the circle')}</h3>
-      <div class="feed-bar">
-        <label class="feed-q">${icon('search')}<input id="feed-q" class="feed-q-in" type="search" enterkeyhint="search" placeholder="${L('دوّر في الأخبار…', 'Search the news…', 'ابحث في الأخبار…')}" value="${esc(feedF.q)}" aria-label="${L('دوّر في الأخبار', 'Search the news', 'ابحث في الأخبار')}"></label>
-        <div class="chips feed-k">${kinds.map(([k, t]) => `<button class="chip${feedF.k === k ? ' on' : ''}" aria-pressed="${feedF.k === k}" data-act="feed-k" data-k="${k}">${t}</button>`).join('')}</div>
-        ${people.length > 1 ? `<div class="feed-u"><small>${L('من:', 'From:', 'من:')}</small>${people.map((u) => `<button class="feed-p${feedF.u === u ? ' on' : ''}${feedF.u && feedF.u !== u ? ' off' : ''}" aria-pressed="${feedF.u === u}" data-act="feed-u" data-u="${esc(u)}" title="${esc(D.name(u))}">${D.avatar(u, 'sm')}</button>`).join('')}${feedF.u ? `<button class="lnk sm" data-act="feed-u" data-u="">${L('الكل', 'All')}</button>` : ''}</div>` : ''}
-      </div>
-      <div id="feed-list">${body}</div></section>`;
-  }
-  V.actions['feed-k'] = (a) => ((feedF.k = a.dataset.k), (feedF.n = 20), V.render());
-  V.actions['feed-u'] = (a) => ((feedF.u = feedF.u === a.dataset.u ? '' : a.dataset.u), (feedF.n = 20), V.render());
-  V.actions['feed-more'] = () => ((feedF.n += 20), V.render());
-  // typing only redraws the list, so the keyboard stays up
-  document.addEventListener('input', (e) => {
-    if (e.target.id !== 'feed-q') return;
-    feedF.q = e.target.value;
-    feedF.n = 20;
-    const el = document.getElementById('feed-list');
-    if (el) el.innerHTML = feedList();
-  });
-
-  function feedItem(x) {
-    if (x.kind === 'note') return V.noteCard(x.n, { showBook: true });
-    if (x.kind === 'hls') {
-      const ns = x.list.slice().sort((a, b2) => a.page - b2.page);
-      if (V.isSpoiler && ns.every((n) => V.isSpoiler(n))) return V.lockedCard(ns[0], { showBook: true });
-      const book = D.book(ns[0].b);
-      const p0 = ns[0].page, p1 = ns[ns.length - 1].page;
-      return `<article class="ncard hls">
-        <header>${D.avatar(x.u, 'sm')}<div class="nc-who"><b data-act="member" data-uid="${esc(x.u)}">${L(`${L.count(ns.length, 'highlight')} من ${esc(D.name(x.u))}`, `${ns.length} highlights from ${esc(D.name(x.u))}`, `${L.count(ns.length, 'highlight', 'nom')} من ${esc(D.name(x.u))}`)}</b><small>${book ? `<span dir="auto">${esc(book.title)}</span> • ` : ''}${L('ص', 'p.')} ${L.num(p0)}${p1 !== p0 ? `–${L.num(p1)}` : ''} • ${L.ago(x.t)}</small></div></header>
-        <div class="hls-row">${ns.slice(0, 4).map((n) => `<button class="hls-t" data-act="open-note" data-nid="${esc(n.id)}" style="--c:${U.col(n.color)}">${n.crop ? `<img src="${esc(n.crop)}" alt="" loading="lazy">` : `<span dir="auto">${esc((n.text || L('تظليل', 'Highlight')).slice(0, 40))}</span>`}</button>`).join('')}${ns.length > 4 ? `<span class="hls-more">+${L.num(ns.length - 4)}</span>` : ''}</div>
-      </article>`;
-    }
-    let txt = '', ic = 'sparkle', cls = '';
-    if (x.kind === 'wird') {
-      const first = G.firstFinisher(x.b.id, x.w.id) === x.u;
-      txt = L(`• الورد ${L.num(x.w.n)} من «${esc(x.b.title)}» خلص ✓${first ? ' — أول من خلّصه!' : ''}`, `finished portion ${x.w.n} of “${esc(x.b.title)}”${first ? ' — first!' : ''}`, `• انتهى الورد ${L.num(x.w.n)} من «${esc(x.b.title)}» ✓${first ? ' — أول من أنهاه!' : ''}`);
-      const hd = A.Hd && A.Hd.portionLine(x.b.id, x.w);
-      if (hd) txt += ` <small class="feed-hd">(${esc(hd)})</small>`;
-      ic = 'check';
-      cls = first ? 'gold' : 'jade';
-    } else if (x.kind === 'book') {
-      txt = L(`• كتاب «${esc(x.b.title)}» خلص 🏆`, `finished “${esc(x.b.title)}” 🏆`, `• اكتملت قراءة «${esc(x.b.title)}» 🏆`);
-      ic = 'trophy';
-      cls = 'gold';
-    } else if (x.kind === 'shelf') {
-      const names = x.list.slice(0, 3).map((it) => `«${esc(it.title)}»`).join(L('، ', ', '));
-      const more = x.list.length - 3;
-      txt = x.list.length === 1
-        ? L(`• كتاب جديد في المكتبة: ${names}`, `added ${names} to their shelf`) + (x.list[0].rating ? ' ' + V.stars(x.list[0].rating) : '')
-        : L(`• ${L.count(x.list.length, 'book')} جداد في المكتبة: ${names}${more > 0 ? ` و${L.num(more)} كمان` : ''}`, `added ${x.list.length} books to their shelf: ${names}${more > 0 ? ` and ${more} more` : ''}`, `• إضافة ${L.count(x.list.length, 'book')} إلى المكتبة: ${names}${more > 0 ? ` و${L.num(more)} غيرها` : ''}`);
-      ic = 'shelf';
-    } else if (x.kind === 'off') {
-      txt = `• ${A.Off.text(x.o)}`;
-      ic = 'calendar';
-      cls = 'jade';
-    } else if (x.kind === 'newbook') {
-      txt = L(`• كتاب جديد للحلقة: «${esc(x.b.title)}»`, `added a new book: “${esc(x.b.title)}”`);
-      ic = 'books';
-      cls = 'lapis';
-    }
-    // «خلّص الورد / الكتاب»: reactions (the first one to a friend's also cheers them on)
-    const evKey = x.kind === 'wird' ? `wird|${x.u}|${x.b.id}|${x.w.id}` : x.kind === 'book' ? `book|${x.u}|${x.b.id}` : '';
-    return `<div class="ev ${cls}"><span class="ev-ic">${icon(ic)}</span>${D.avatar(x.u, 'sm')}<p><b data-act="member" data-uid="${esc(x.u || '')}">${esc(D.name(x.u))}</b> <span dir="auto">${txt}</span><small>${L.ago(x.t)}</small></p>${evKey && x.u && V.rxPill ? V.rxPill('ev', evKey, { cls: 'sm', keep: true }) : ''}</div>`;
   }
 
   /* ---------- onboarding ---------- */

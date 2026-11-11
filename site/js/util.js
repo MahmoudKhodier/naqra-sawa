@@ -335,6 +335,8 @@
     book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>',
     star: '<path d="M12 3.3l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.7l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/>',
     file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+    tack: '<path d="M9 3.5h6"/><path d="M10 3.5v5.2L7 12.5v1.5h10v-1.5l-3-3.8V3.5"/><path d="M12 14v6.5"/>',
+    logout: '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M15 8l4 4-4 4"/><path d="M19 12H9.5"/>',
   };
   U.icon = (name, cls = '') =>
     `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${P[name] || ''}</svg>`;
@@ -408,7 +410,7 @@
 
   U.xpPop = (n, label = '') => {
     if (!n) return;
-    U.toast(`<span class="xp-chip">+${A.L.num(n)} XP</span><span>${U.esc(label)}</span>`, 'xp');
+    U.toast(`<span class="xp-chip">${A.L.xp ? A.L.xp(n) : `+${A.L.num(n)} XP`}</span><span>${U.esc(label)}</span>`, 'xp');
   };
 
   const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;

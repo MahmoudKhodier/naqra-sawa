@@ -390,9 +390,15 @@
     };
     return { myCur, prog, fins, cls };
   }
-  const pagesShort = (n) => L(`${L.num(n)} ص`, `${n} p`, `${L.num(n)} ص`);
   function wirdCal(b, ws, members) {
     const { myCur, prog, fins, cls } = planCtx(b, members);
+    // a tile's look is one of the shared portion states (done / started / not yet / missed), ringed in gold when it
+    // is my current one — the same looks and words as Today's grid and the «التقدّم» table
+    const calCls = (w) => {
+      const c = cls(w);
+      const k = c === 'done' ? 'done' : c.includes('late') ? 'late' : U.rangesCountIn(prog && prog.seen, w.from, w.to) ? 'part' : 'soon';
+      return k + (myCur && myCur.id === w.id ? ' cur' : '');
+    };
     const today = U.today();
     const byDay = new Map();
     for (const w of ws) for (let d = w.start; d <= w.due; d = U.addDays(d, 1)) if (!byDay.has(d)) byDay.set(d, w);
@@ -434,13 +440,13 @@
         const f = lead ? fins(w).filter((u) => u !== S.me).length : 0;
         const unread = lead && V.unread(b.id, w.id);
         const label = `${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)} • ${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)} • ${L.count(w.to - w.from + 1, 'page')}`;
-        rows += `<button class="wc-c ${cls(w)}${lead ? '' : ' cont'}${off ? ' off' : ''}${d === today ? ' today' : ''}" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-d="${d}" aria-label="${esc(label)}${off ? ' • 🌴' : ''}">${dn}${lead ? `<b>${L.num(w.n)}</b><small class="${G.oddSize(w, typ) ? ((hasOdd = true), 'odd') : ''}">${pagesShort(w.to - w.from + 1)}</small>` : ''}${
+        rows += `<button class="wc-c ${calCls(w)}${lead ? '' : ' cont'}${off ? ' off' : ''}${d === today ? ' today' : ''}" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-d="${d}" aria-label="${esc(label)}${off ? ' • 🌴' : ''}">${dn}${lead ? `<b>${L.num(w.n)}</b><small class="wc-pg${G.oddSize(w, typ) ? ((hasOdd = true), ' odd') : ''}">${icon('file')}<span>${L.num(w.to - w.from + 1)}</span></small>` : ''}${
           f ? `<i class="wc-f" style="width:${Math.round((Math.min(f, others) / others) * 100)}%" title="${esc(L(`${L.num(f)} من الحلقة خلّصوه`, `${f} in the circle finished it`, `${L.num(f)} من الحلقة أنهوه`))}"></i>` : ''
         }${unread ? '<i class="wc-dot"></i>' : ''}</button>`;
       }
     }
     return `<div class="wcal" role="grid">${head}${rows}</div>
-      <p class="wc-key"><span><i class="k done"></i>${L('خلّصته', 'Done', 'أنهيته')}</span><span><i class="k part"></i>${L('قريت جزء', 'Started', 'قرأت جزءًا')}</span><span><i class="k cur"></i>${L('عليه الدور', 'Up now', 'الحالي')}</span><span><i class="k late"></i>${L('متأخر', 'Late')}</span><span><i class="k-f"></i>${L('خلّصوه من الحلقة', 'Finished in the circle', 'أنهوه من الحلقة')}</span>${offc.none ? '' : `<span>🌴 ${L('إجازة', 'Day off', 'إجازة')}</span>`}${hasGap ? `<span>🔄 ${L('يوم تعويض', 'Catch-up day', 'يوم تعويض')}</span>` : ''}${hasOdd ? `<span><b class="odd-k">٢٦ ص</b>${L('أطول أو أقصر من العادي بكتير', 'Much longer or shorter than usual', 'أطول أو أقصر من المعتاد بكثير')}</span>` : ''}</p>${canOff ? `<p class="wc-off-h muted sm">${L('دوس على يوم عشان تعمله إجازة 🌴 — حتى لو فات (لحد أسبوع)', 'Tap a day to make it a day off 🌴 — even a past one (up to a week)', 'المس يومًا لتجعله إجازة 🌴 — ولو مضى (حتى أسبوع)')}</p>` : ''}`;
+      ${V.portionKey(`<span class="pk-pg">${icon('file')}${L('عدد صفحات الورد', 'Pages in the portion', 'عدد صفحات الورد')}</span><span><i class="k-f"></i>${L('خلّصوه من الحلقة', 'Finished in the circle', 'أنهوه من الحلقة')}</span>${offc.none ? '' : `<span>🌴 ${L('إجازة', 'Day off', 'إجازة')}</span>`}${hasGap ? `<span>🔄 ${L('يوم تعويض', 'Catch-up day', 'يوم تعويض')}</span>` : ''}${hasOdd ? `<span><b class="odd-k">${icon('file')}${L.num(26)}</b>${L('أطول أو أقصر من العادي بكتير', 'Much longer or shorter than usual', 'أطول أو أقصر من المعتاد بكثير')}</span>` : ''}`, 'wc-key')}${canOff ? `<p class="wc-off-h muted sm">${L('دوس على يوم عشان تعمله إجازة 🌴 — حتى لو فات (لحد أسبوع)', 'Tap a day to make it a day off 🌴 — even a past one (up to a week)', 'المس يومًا لتجعله إجازة 🌴 — ولو مضى (حتى أسبوع)')}</p>` : ''}`;
   }
   function wirdList(b, ws, members) {
     const { myCur, fins, cls } = planCtx(b, members);
@@ -733,8 +739,9 @@
         .map((w) => {
           const st = G.wirdStatus(b, w, u);
           const first = G.firstFinisher(b.id, w.id) === u;
-          // late: a red dot in my own row only; in a friend's row an empty ring (no shaming in front of everyone)
-          return `<td class="c-${st}${first ? ' first' : ''}${gcur && gcur.id === w.id ? ' cur' : ''}" title="${L('الورد', 'Portion')} ${L.num(w.n)}">${st === 'done' || st === 'late-done' ? icon('check') : st === 'late' ? '<i></i>' : ''}</td>`;
+          // the shared portion states (as on Today and the calendar): done / started / not yet / missed
+          const k = st === 'done' || st === 'late-done' ? 'done' : st === 'late' ? 'late' : U.rangesCountIn(p && p.seen, w.from, w.to) ? 'part' : 'none';
+          return `<td class="c-${st}${first ? ' first' : ''}${gcur && gcur.id === w.id ? ' cur' : ''}" title="${L('الورد', 'Portion')} ${L.num(w.n)}: ${V.portionWord(k)}${first ? ` • ${L('أول من خلّصه', 'First to finish', 'أول من أنهاه')}` : ''}"><i class="ps ps-${k}">${k === 'done' ? icon('check') : ''}</i></td>`;
         })
         .join('');
       const behind = ws.some((w) => G.wirdStatus(b, w, u) === 'late');
@@ -743,7 +750,7 @@
     });
     return `${ws.length ? '' : `<p class="muted">${L('لما تعملوا خطة هتشوفوا هنا مين خلّص أنهي ورد.', 'Once you have a plan you will see who finished which portion here.', 'عندما تضعون خطة، سترون هنا تقدّم كل عضو في كل ورد.')}</p>`}
       <div class="matrix-wrap" data-keep-scroll><table class="matrix"><thead><tr><th class="mx-c0">${ws.length ? L('الورد', 'Portion', 'الورد') : ''}</th>${ws.map((w) => `<th scope="col"${gcur && gcur.id === w.id ? ' class="cur"' : ''}>${L.num(w.n)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
-      ${ws.length ? `<div class="legend"><span><i class="c-done"></i>${L('في الميعاد', 'On time', 'في الموعد')}</span><span><i class="c-late-done"></i>${L('بعد الميعاد', 'Late', 'بعد الموعد')}</span><span><i class="c-late"></i>${L('فات ميعاده', 'Past due', 'فات موعده')}</span><span><i class="c-now"></i>${L('الورد دلوقتي', 'Current', 'الورد الحالي')}</span><span><i class="first">★</i>${L('أول من خلّصه', 'First to finish', 'أول من أنهاه')}</span></div>` : ''}`;
+      ${ws.length ? V.portionKey(`<span><i class="first">★</i>${L('أول من خلّصه', 'First to finish', 'أول من أنهاه')}</span>`, 'legend') : ''}`;
   }
   // the progress table opens at the portion the circle is on (once per visit, so it doesn't fight the finger)
   let shownCol = '';
@@ -1472,7 +1479,7 @@
       const big = info.buf.byteLength > MAXPART;
       const ar = (info.lang || 'ar') === 'ar';
       return `<form id="ab-form" class="ab-form">
-        <div class="ab-cover">${info.cover ? `<span class="cover lg"><img src="${esc(info.cover)}" alt=""></span>` : V.genCover(info.title, info.author, 'lg')}<small>${L.count(info.N, 'page')} • ${L.num(Math.round(info.buf.byteLength / 1048576))} MB${big && canUpload && !priv ? ' • ' + L('هيتقسّم أجزاء', 'will be split into parts', 'سيُقسَّم إلى أجزاء') : ''}</small></div>
+        <div class="ab-cover">${info.cover ? `<span class="cover lg"><img src="${esc(info.cover)}" alt=""></span>` : V.genCover(info.title, info.author, 'lg')}<small>${L.count(info.N, 'page')}${info.buf.byteLength >= 524288 ? ` • ${L(`${L.num(Math.round(info.buf.byteLength / 1048576))} ميجا`, `${Math.round(info.buf.byteLength / 1048576)} MB`)}` : ''}${big && canUpload && !priv ? ' • ' + L('هيتقسّم أجزاء', 'will be split into parts', 'سيُقسَّم إلى أجزاء') : ''}</small></div>
         <div class="form">
           ${A.B ? A.B.box('ab-bs') : ''}
           <label for="ab-title">${L('اسم الكتاب', 'Title')}</label><input id="ab-title" required maxlength="140" dir="auto" value="${esc(info.title)}">
