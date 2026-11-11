@@ -748,7 +748,7 @@
           const text = ta.value.trim();
           if (!text) return ta.focus();
           if (text === String(value).trim()) return api.close();
-          const btn = f.querySelector('button.gold');
+          const btn = f.querySelector('.row-btns.end > .btn:last-child');
           btn.disabled = true;
           try {
             await onSave(text);
