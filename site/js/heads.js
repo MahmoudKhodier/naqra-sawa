@@ -130,7 +130,7 @@
       ${c.cont.map((h) => row(h, true)).join('')}${c.inside.map((h) => row(h, false)).join('')}
       ${c.next && !Hd.hidden(c.next) ? (() => {
         const n = esc(clip(c.next.t, 60) || Hd.name(c.next.l));
-        return `<p class="hd-next">${L(`والورد الجاي يبدأ بـ«${n}»`, `The next portion starts with “${n}”`, `والورد التالي يبدأ بـ«${n}»`)}</p>`;
+        return `<p class="hd-next">${L(`والورد الجاي بيبدأ من «\u2068${n}\u2069»`, `The next portion starts with “${n}”`, `ويبدأ الورد التالي من «\u2068${n}\u2069»`)}</p>`;
       })() : ''}</div>`;
   };
   /* The contents as rows (the reader's tab, the book's sheet). cur = {p, y}: «إنت هنا». */

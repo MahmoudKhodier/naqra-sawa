@@ -31,7 +31,8 @@
   V.shelfTagName = (k) => tagName(k);
   const PAGE = 80; // rows drawn at first; more come as you scroll
   const SPINES = 24; // the wooden shelf shows the first few only
-  let privateHelpOpen = !U.store.get('shelfPrivateHelpSeen', false);
+  // folded to one row («🔒 كتب بقراها لوحدي ›  + ضيف»), so the books show in the first screenful; a tap unfolds the help
+  let privateHelpOpen = false;
   const shelfSections = (ctx) => {
     const page = document.createElement('template');
     page.innerHTML = V.sections('shelf', ctx);
@@ -44,8 +45,8 @@
     const header = block.querySelector('header');
     if (title && help && header) {
       header.outerHTML = `<div class="my-heading"><details class="my-help"${privateHelpOpen ? ' open' : ''}><summary>${title.outerHTML}${icon('fwd')}</summary>${help.outerHTML}</details>${add ? add.outerHTML : ''}</div>`;
+      if (block.querySelector('.my-empty')) block.classList.add('none');
       block.querySelector('.my-empty')?.remove();
-      U.store.set('shelfPrivateHelpSeen', true);
     }
     return page.innerHTML;
   };

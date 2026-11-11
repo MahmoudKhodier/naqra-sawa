@@ -71,14 +71,11 @@
      (what's chosen shows as small chips you can clear). Highlights in a row from the same person in the same book
      fold into one card. «خلّص الورد» and the like are two calm lines: who and what, then the book and when. */
   const newsF = { q: '', k: '', u: '', n: 20, open: false };
-  const NEWS_K = {
-    note: (x) => x.kind === 'note' && ['note', 'quote', 'take'].includes(x.n.kind),
-    hl: (x) => (x.kind === 'note' || x.kind === 'hls') && (x.kind === 'hls' || !x.n.kind || x.n.kind === 'hl'),
-    q: (x) => x.kind === 'note' && x.n.kind === 'q',
-    wird: (x) => x.kind === 'wird' || x.kind === 'book',
-    books: (x) => x.kind === 'shelf' || x.kind === 'newbook',
-  };
-  const newsKinds = () => [['', L('الكل', 'All')], ['note', L('ملاحظات', 'Notes')], ['hl', L('تظليلات', 'Highlights')], ['q', L('أسئلة', 'Questions')], ['wird', L('أوراد خلصت', 'Portions done', 'أوراد انتهت')], ['books', L('كتب', 'Books')]];
+  /* The kind filter: the note kinds as on the book's notes and in the notebook (V.kindChips: same names, order,
+     counts), then the news' own two: portions (finished portions and books, plan changes, days off) and books. */
+  const newsKindOf = (x) => (x.kind === 'hls' ? 'hl' : x.kind === 'note' ? (x.n.kind ? V.kindOf(x.n) : 'hl') : x.kind === 'shelf' || x.kind === 'newbook' ? 'books' : 'wird');
+  const newsExtra = () => [['wird', L('الأوراد', 'Portions', 'الأوراد')], ['books', L('كتب', 'Books')]];
+  const newsKindName = (k) => (V.NOTE_KINDS.includes(k) ? V.kindLabel(k) : (newsExtra().find(([v]) => v === k) || [])[1] || '');
   function newsItems() {
     const items = [];
     const pinned = V.pinnedIds ? V.pinnedIds() : new Set(); // shown on top instead
@@ -130,7 +127,7 @@
   function newsList() {
     const q = newsF.q.trim().toLowerCase();
     const all = newsItems();
-    const list = all.filter((x) => (!newsF.k || NEWS_K[newsF.k](x)) && (!newsF.u || x.u === newsF.u) && (!q || newsText(x).includes(q)));
+    const list = all.filter((x) => (!newsF.k || newsKindOf(x) === newsF.k) && (!newsF.u || x.u === newsF.u) && (!q || newsText(x).includes(q)));
     const top = list.slice(0, newsF.n);
     if (!top.length) return all.length ? `<p class="feed-none muted">${L('مفيش أخبار بالشكل ده — جرّب فلتر تاني', 'Nothing matches — try another filter', 'لا أخبار مطابقة — جرّب عامل تصفية آخر')}</p>` : '';
     // activity lines in a row (portions done, books, days off) share one quiet card, so notes stand out between them
@@ -154,7 +151,7 @@
     const on = [newsF.k, newsF.u, newsF.q.trim()].filter(Boolean).length;
     const open = newsF.open;
     // what's chosen, as small chips that clear it (when the filters are folded)
-    const kindName = (newsKinds().find(([k]) => k === newsF.k) || [])[1];
+    const kindName = newsKindName(newsF.k);
     const picked = !open && on
       ? `<div class="news-on">${newsF.k ? `<button class="chip on" data-act="news-clear" data-f="k">${kindName}${icon('close')}</button>` : ''}${newsF.u ? `<button class="chip on" data-act="news-clear" data-f="u">${D.avatar(newsF.u, 'xs')}${esc(D.name(newsF.u))}${icon('close')}</button>` : ''}${newsF.q.trim() ? `<button class="chip on" data-act="news-clear" data-f="q">«${esc(newsF.q.trim().slice(0, 20))}»${icon('close')}</button>` : ''}</div>`
       : '';
@@ -163,7 +160,13 @@
         <button class="pill ghost news-fbtn${on ? ' has' : ''}" data-act="news-filt" aria-expanded="${open}">${icon(open ? 'close' : 'search')}<span>${open ? L('اقفل', 'Close', 'أغلق') : L('دوّر وفلتر', 'Search & filter', 'ابحث وصفِّ')}</span>${on && !open ? `<i>${L.num(on)}</i>` : ''}</button></header>
       ${open ? `<div class="feed-bar">
         <label class="feed-q">${icon('search')}<input id="news-q" class="feed-q-in" type="search" enterkeyhint="search" placeholder="${L('دوّر في الأخبار…', 'Search the news…', 'ابحث في الأخبار…')}" value="${esc(newsF.q)}" aria-label="${L('دوّر في الأخبار', 'Search the news', 'ابحث في الأخبار')}"></label>
-        <div class="chips feed-k">${newsKinds().map(([k, t]) => `<button class="chip${newsF.k === k ? ' on' : ''}" aria-pressed="${newsF.k === k}" data-act="news-k" data-k="${k}">${t}</button>`).join('')}</div>
+        ${(() => {
+          // counted on what the person and the words leave, so the numbers add up to «الكل»
+          const q = newsF.q.trim().toLowerCase();
+          const pool = newsItems().filter((x) => (!newsF.u || x.u === newsF.u) && (!q || newsText(x).includes(q)));
+          const n = (k) => pool.filter((x) => newsKindOf(x) === k).length;
+          return V.kindChips({ list: pool, cur: newsF.k, act: 'news-k', attr: 'data-k', all: '', cls: 'feed-k', kindOf: (x) => { const k = newsKindOf(x); return V.NOTE_KINDS.includes(k) ? k : ''; }, extra: newsExtra().map(([v, t]) => [v, t, n(v)]) });
+        })()}
         ${people.length > 1 ? `<div class="feed-u"><small>${L('من:', 'From:', 'من:')}</small>${people.map((u) => `<button class="feed-p${newsF.u === u ? ' on' : ''}${newsF.u && newsF.u !== u ? ' off' : ''}" aria-pressed="${newsF.u === u}" data-act="news-u" data-u="${esc(u)}" title="${esc(D.name(u))}" aria-label="${esc(D.name(u))}">${D.avatar(u, 'sm')}</button>`).join('')}${newsF.u ? `<button class="lnk sm" data-act="news-u" data-u="">${L('الكل', 'All')}</button>` : ''}</div>` : ''}
       </div>` : picked}
       <div id="news-list">${body}</div></section>`;
@@ -272,7 +275,7 @@
           <span class="lb-n"><b>${esc(D.name(s.uid))}</b><small>${V.star(L.num(s.lv), 'xs gold')} ${esc(G.title(s.lv))}${s.streak ? ` • <span class="flame-t">${icon('flame')}${L.num(s.streak)}</span>` : ''}</small></span>
           <span class="lb-xp"><b>${L.num(mode === 'week' ? s.week : s.xp)}</b><small>XP</small></span></button></li>`)
         .join('')}</ol>
-      <p class="muted sm">${L('الأسبوع بيبدأ السبت. الـXP بييجي من الصفحات، الأوراد، الملاحظات، الردود والإعجابات.', 'Weeks start on Saturday. XP comes from pages, portions, notes, replies and likes.', 'يبدأ الأسبوع يوم السبت. يأتي الـXP من الصفحات، والأوراد، والملاحظات، والردود والإعجابات.')} <button class="lnk" data-act="xp-help">${L('إزاي أكسب XP؟', 'How do I earn XP?', 'كيف أكسب XP؟')}</button></p>
+      <p class="muted sm">${L('الأسبوع بيبدأ السبت. نقط XP بتيجي من الصفحات، الأوراد، الملاحظات، الردود والإعجابات.', 'Weeks start on Saturday. XP comes from pages, portions, notes, replies and likes.', 'يبدأ الأسبوع يوم السبت. تأتي نقاط XP من الصفحات، والأوراد، والملاحظات، والردود والإعجابات.')} <button class="lnk" data-act="xp-help">${L('إزاي أكسب XP؟', 'How do I earn XP?', 'كيف أكسب XP؟')}</button></p>
     </section>`;
   }
 

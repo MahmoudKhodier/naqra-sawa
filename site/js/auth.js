@@ -37,7 +37,7 @@
               <div class="otp-cells" aria-hidden="true">${'<i></i>'.repeat(6)}</div>
             </div>
             <button class="btn big full" type="submit">${L('ادخل', 'Sign in')}</button>
-            <p class="muted sm" id="auth-otp-help">${L('ملقتش الإيميل؟ بص في الـSpam، أو دوس على اللينك اللي فيه.', "Can't find it? Check spam, or tap the link in the email.", 'لم تجد الرسالة؟ ابحث في الرسائل المزعجة (Spam)، أو اضغط الرابط الذي فيها.')}</p>
+            <p class="muted sm" id="auth-otp-help">${L('ملقتش الإيميل؟ بص في الرسايل المزعجة (<bdi>Spam</bdi>)، أو دوس على اللينك اللي فيه.', "Can't find it? Check spam, or tap the link in the email.", 'لم تجد الرسالة؟ ابحث في الرسائل المزعجة (<bdi>Spam</bdi>)، أو اضغط الرابط الذي فيها.')}</p>
             <div class="row-btns"><button type="button" class="btn ghost sm" data-auth="back">${L('غيّر الإيميل', 'Change email', 'غيّر البريد الإلكتروني')}</button><button type="button" class="btn ghost sm" data-auth="resend" id="auth-resend">${L('ابعت تاني', 'Resend', 'أعد الإرسال')}</button></div>
           </form>`
         : `<p class="lead">${L('ادخل بإيميلك وهنبعتلك كود صغير — من غير باسورد.', "Sign in with your email and we'll send you a short code — no password.", 'ادخل ببريدك الإلكتروني وسنرسل إليك رمزًا قصيرًا — دون كلمة مرور.')}</p>
@@ -279,7 +279,7 @@
     const jj = U.store.get('justJoined', null);
     if (jj) {
       U.store.set('justJoined', null);
-      setTimeout(() => U.toast(L(`انضميت لـ«${esc(jj)}» 🎉`, `You joined “${esc(jj)}” 🎉`, `انضممت إلى «${esc(jj)}» 🎉`), 'gold'), 1200);
+      setTimeout(() => U.toast(L(`انضميت للحلقة «\u2068${esc(jj)}\u2069» 🎉`, `You joined “${esc(jj)}” 🎉`, `انضممت إلى «\u2068${esc(jj)}\u2069» 🎉`), 'gold'), 1200);
     }
     await D.init();
   };

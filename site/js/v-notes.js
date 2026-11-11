@@ -266,7 +266,7 @@
           <div class="nt-main">
           ${!n.priv && V.rxPill ? V.rxPill('note', n.id) : ''}
           ${!n.priv && D.canWrite() ? `<button class="pill nt-reply" data-replyto>${icon('chat')}<span>${L('ردّ', 'Reply', 'ردّ')}${rs.length ? ` <i>${L.num(rs.length)}</i>` : ''}</span></button>` : ''}
-          ${book && n.page ? `<button class="pill nt-page" data-gopage>${icon('book')}<span>${A.R.isOpen() && A.R.bookId() === n.b ? L(`روح لـ ص ${L.num(n.page)}`, `Go to p. ${n.page}`, `انتقل إلى ص ${L.num(n.page)}`) : L(`افتح ص ${L.num(n.page)}`, `Open p. ${n.page}`, `افتح ص ${L.num(n.page)}`)}</span></button>` : ''}
+          ${book && n.page ? `<button class="pill nt-page" data-gopage>${icon('book')}<span>${A.R.isOpen() && A.R.bookId() === n.b ? L(`روح لصفحة ${L.num(n.page)}`, `Go to p. ${n.page}`, `انتقل إلى ص ${L.num(n.page)}`) : L(`افتح ص ${L.num(n.page)}`, `Open p. ${n.page}`, `افتح ص ${L.num(n.page)}`)}</span></button>` : ''}
           </div>
           <div class="nt-more">
           ${V.toggleStar && D.canWrite() ? `<button class="nt-q nt-star${V.isStar(n.id) ? ' on' : ''}" data-star aria-pressed="${V.isStar(n.id)}">${icon('star')}<span>${V.isStar(n.id) ? L('في المفضلة', 'Favourite', 'في المفضلة') : L('المفضلة', 'Favourite', 'المفضلة')}</span></button>` : ''}
@@ -464,6 +464,28 @@
     if (n && V.storySheet) V.storySheet(n);
   };
   V.actions['note-edit'] = (a) => V.editNote(myNote(a.dataset.nid));
+  /* One kind filter everywhere (book notes tab, notebook, news): the same names (V.kindLabel, singular), the same
+     order, a dot of the kind's colour, a count on each; «الكل» counts the same list, and a kind with nothing in it
+     is left out (unless it is the one chosen), so the counts always add up. o = { list, cur, act, attr, all,
+     kindOf, extra: [[value, label, count]] (news-only rows after the kinds), cls, b }. */
+  V.NOTE_KINDS = ['hl', 'quote', 'note', 'q', 'take'];
+  V.kindOf = (n) => (n && V.NOTE_KINDS.includes(n.kind) ? n.kind : 'note');
+  V.kindChips = (o) => {
+    const kindOf = o.kindOf || V.kindOf;
+    const kc = {};
+    for (const n of o.list) {
+      const k = kindOf(n);
+      if (k) kc[k] = (kc[k] || 0) + 1;
+    }
+    const all = o.all == null ? '' : o.all;
+    const b = o.b ? ` data-b="${esc(o.b)}"` : '';
+    const chip = (v, t, n) => `<button type="button" class="chip kf${o.cur === v ? ' on' : ''}" data-act="${o.act}" ${o.attr}="${esc(v)}"${b} data-kf="${esc(v)}" aria-pressed="${o.cur === v}">${t}${n != null ? `<small>${L.num(n)}</small>` : ''}</button>`;
+    const rows = V.NOTE_KINDS.filter((k) => kc[k] || o.cur === k).map((k) => chip(k, V.kindLabel(k), kc[k] || 0));
+    const extra = (o.extra || []).filter(([v, , n]) => n || o.cur === v).map(([v, t, n]) => chip(v, t, n));
+    if (rows.length + extra.length < 2 && o.cur === all) return '';
+    const total = o.total != null ? o.total : o.list.length;
+    return `<div class="chips scroll kfs ${o.cls || ''}" role="group" aria-label="${L('النوع', 'Kind')}">${chip(all, L('الكل', 'All'), total)}${rows.join('')}${extra.join('')}</div>`;
+  };
   V.noteCard = (n, opts = {}) => {
     if (V.isSpoiler(n)) return V.lockedCard(n, opts);
     const book = D.book(n.b);

@@ -105,6 +105,12 @@ async function showBars(p) {
     await cdp.detach();
   }
 }
+/** A marking tool: upright it sits in the dock's second row, behind the tools button (one more tap). */
+async function tool(p, name) {
+  const sel = `.rd [data-tool="${name}"]`;
+  if (!(await p.isVisible(sel))) await p.click('.rd .rd-dockb');
+  await p.click(sel);
+}
 async function menu(p, text) {
   // a celebration (a new level…) may have come up meanwhile
   await closeSheets(p);
@@ -233,6 +239,12 @@ async function pickOpt(p, act, v) {
       const st0 = await p.evaluate(() => ({ z: window.A.R._zoomNow(), kept: window.A.U.store.get('zoom:' + window.A.R._bookId()) }));
       const px0 = await p.evaluate(() => window.A.R._textPx());
       assert(st0.kept === 'text' && st0.z > 1.05, 'opened at ' + JSON.stringify(st0));
+      // the bars shown take at most 15% of the screen: one slim top row, a dock of one row
+      const bars = await p.evaluate(() => (document.querySelector('.rd-top').getBoundingClientRect().bottom + window.innerHeight - document.querySelector('.rd-bot').getBoundingClientRect().top) / window.innerHeight);
+      assert(bars <= 0.15, `the bars take ${Math.round(bars * 100)}% of the screen`);
+      // the dock rests as one row; its tools button opens the second row with «حجم الكلام»
+      assert(!(await p.isVisible('.rd-bot [data-act="look"]')), '«حجم الكلام» shows before the tools button');
+      await p.click('.rd-bot .rd-dockb');
       await p.click('.rd-bot [data-act="look"]');
       await p.waitForSelector('.rd-lk [data-lk="zin"]', { timeout: 5000 });
       await T(350);
@@ -336,7 +348,7 @@ async function pickOpt(p, act, v) {
       await menu(p, 'تمرير متواصل');
       await showBars(p);
       await showBars(p);
-      await p.click('[data-tool="hl"]');
+      await tool(p, 'hl');
       const c = await cur(p);
       const box = await (await p.$(`.pg[data-p="${c}"] .pg-ov`)).boundingBox();
       const y = Math.max(box.y + 40, 180);
@@ -353,7 +365,7 @@ async function pickOpt(p, act, v) {
     await step('Pin a note with a tap (the note box stays open on a phone)', async () => {
       await closeSheets(p);
       await showBars(p);
-      await p.click('[data-tool="pin"]');
+      await tool(p, 'pin');
       const c = await cur(p);
       const box = await (await p.$(`.pg[data-p="${c}"] .pg-ov`)).boundingBox();
       await tap(ctx.cdp, box.x + box.width * 0.7, Math.max(box.y + 80, 260));
@@ -696,9 +708,18 @@ async function pickOpt(p, act, v) {
       assert(!up.booky && up.crop && up.w >= 380, 'upright page by page: ' + JSON.stringify(up));
       await p.setViewportSize({ width: 844, height: 390 });
       await T(1200);
+      // sideways goes on scrolling with the words at the screen's width; the book look is its own choice there
+      const side0 = await p.evaluate(() => ({ paged: !!document.querySelector('.rd.paged'), w: Math.round(document.querySelector(`.pg[data-p="${window.A.R.current().page}"]`).getBoundingClientRect().width) }));
+      assert(!side0.paged && side0.w > 700, 'sideways did not scroll at the width: ' + JSON.stringify(side0));
+      await menu(p, 'صفحة صفحة');
+      await T(1000);
       const sides = await p.evaluate(() => [...document.querySelectorAll('.pg')].map((e) => [+e.dataset.p, e.dataset.side, getComputedStyle(e).getPropertyValue('--stack').trim()]));
       for (const [pg, side] of sides) assert(side === (pg % 2 ? 'l' : 'r'), `Arabic book: page ${pg} should be a ${pg % 2 ? 'left' : 'right'}-hand page, got ${side}`);
       assert(await p.$('.rd.paged.booky'), 'book look is not on sideways in page-by-page mode');
+      // back to scrolling sideways (kept for sideways only: upright stays page by page)
+      await menu(p, 'تمرير متواصل');
+      await T(800);
+      assert(!(await p.evaluate(() => window.A.U.store.get('rdLandBook', false))), 'the sideways choice was not kept');
       await p.setViewportSize({ width: 390, height: 844 });
       await T(1200);
       const cBack = await cur(p);

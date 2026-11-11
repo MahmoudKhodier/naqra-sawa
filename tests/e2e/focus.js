@@ -148,6 +148,7 @@ const stat = (p) => p.evaluate(() => (window.A.S.priv && window.A.S.priv.focus &
       await p.evaluate((id) => (window.A.R.close(true), window.A.R.open(id)), ctx.book.id);
       await T(500);
       await showBars(p);
+      if (!(await p.isVisible('.rd [data-tool="hl"]'))) await p.click('.rd .rd-dockb'); // the tools: the dock's second row
       await p.click('.rd [data-tool="hl"]');
       await T(3200);
       assert(!(await p.$('#rd-foffer.in')), 'offered over the highlight tool');

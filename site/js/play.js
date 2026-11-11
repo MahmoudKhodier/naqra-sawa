@@ -169,8 +169,8 @@
     await D.set(`throws/${D.newId()}`, { by: S.me, to, it, at: U.nowIso() }).catch(() => U.toast(L('ماوصلتش، جرّب تاني', "Didn't go through — try again", 'لم تصل، حاول مجددًا'), 'warn'));
   };
 
-  /* My «ورقات» in the top bar: what I can spend now (the pages read in the app in its title). A tap goes to the
-     members, where the throwing is. */
+  /* My «ورقات» as a chip: what I can spend now (the pages read in the app in its title), a tap goes to the members,
+     where the throwing is. «حصيلتك» (the top bar's pill, v-core.js) asks it whether «ورقات» are on for me. */
   V.hudCoins = (home) => {
     const m = S.members.get(S.me);
     if (!m || m.noThrows || !D.canWrite() || !D.joined()) return '';
@@ -462,7 +462,7 @@
       </div>
       <p class="ar-line muted sm"><span>${esc(line)}</span><span>${L('كل صفحة يقراها أي حد بتضربه.', 'Every page anyone reads hits it.', 'كل صفحة يقرؤها أي عضو تضربه.')}</span></p>
       ${b.dead ? `<button class="btn gold full" data-go="books">${L('نكمّل القراية', 'Keep reading', 'نواصل القراءة')}</button>` : ''}
-      <div class="ar-board">${b.hits.filter((x) => x.n).map((x, i) => `<div class="ar-row${i === 0 ? ' top' : ''}"><span class="rk">${i === 0 ? '👑' : L.num(i + 1)}</span>${D.avatar(x.u, 'xs')}<b dir="auto">${esc(D.name(x.u))}</b><span class="bb"><i style="width:${(x.n / max) * 100}%"></i></span><small>−${L.num(x.n)}</small></div>`).join('')}</div>
+      <div class="ar-board">${b.hits.filter((x) => x.n).map((x, i) => `<div class="ar-row${i === 0 ? ' top' : ''}"><span class="rk">${i === 0 ? '👑' : L.num(i + 1)}</span>${D.avatar(x.u, 'xs')}<b dir="auto">${esc(D.name(x.u))}</b><span class="bb"><i style="width:${(x.n / max) * 100}%"></i></span><small>${L.signed(-x.n)}</small></div>`).join('')}</div>
       ${extra || ''}
     </section>`;
   };
@@ -581,7 +581,7 @@
       arena.classList.add('shake');
       const d = document.createElement('div');
       d.className = 'ar-dmg';
-      d.innerHTML = `<small dir="auto">${esc(uid === S.me ? L('إنت', 'You', 'أنت') : D.name(uid))}</small>−${L.num(n)}`;
+      d.innerHTML = `<small dir="auto">${esc(uid === S.me ? L('إنت', 'You', 'أنت') : D.name(uid))}</small>${L.signed(-n)}`;
       const r = arena.getBoundingClientRect();
       d.style.left = at.x - r.left + 'px';
       d.style.top = at.y - r.top - 30 + 'px';

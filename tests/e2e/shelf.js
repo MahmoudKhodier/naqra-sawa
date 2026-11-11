@@ -86,8 +86,10 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
       ctx.joined = true;
     });
 
-    await step('Private help folds on return, survives reload, and tolerates blocked phone storage', async () => {
+    await step('Private books: one folded row (help a tap away), folds again on return, survives reload, tolerates blocked phone storage', async () => {
       await p.click('[data-go="shelf"]');
+      await p.waitForSelector('.my-help:not([open])');
+      await p.click('.my-help summary');
       await p.waitForSelector('.my-help[open]');
       await p.click('[data-go="me"]');
       await p.waitForSelector('.profile');

@@ -200,6 +200,7 @@ const appState = (page) =>
 
     await step('B highlights a passage on page 1 with a comment', async () => {
       const p = pages.B;
+      await p.evaluate(() => window.A.R._dock(true));
       await p.click('#reader [data-tool="hl"]');
       const ov = p.locator('.pg[data-p="1"] .pg-ov');
       await ov.scrollIntoViewIfNeeded();

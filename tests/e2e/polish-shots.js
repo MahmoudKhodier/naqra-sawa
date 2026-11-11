@@ -622,6 +622,11 @@ async function shoot(p, S0) {
     await click(p, '[data-act="race-tab"][data-t="all"]');
     await p.evaluate(() => document.querySelector('.race').scrollIntoView({ block: 'center' }));
   });
+  await view(p, 'today-race-all-open', async () => {
+    if (await p.$('.race [data-act="race-mx-all"]')) await click(p, '.race [data-act="race-mx-all"]');
+    await p.evaluate(() => document.querySelector('.race').scrollIntoView({ block: 'center' }));
+  }, { keep: true, sub: 'b' });
+  if (await p.$('.race [data-act="race-mx-all"][aria-expanded="true"]')) await click(p, '.race [data-act="race-mx-all"]');
   await view(p, 'today-race-book', async () => {
     await click(p, '[data-act="race-tab"][data-t="book"]');
     await p.evaluate(() => document.querySelector('.race').scrollIntoView({ block: 'center' }));
@@ -639,6 +644,11 @@ async function shoot(p, S0) {
     await p.evaluate(() => window.A.V.actions.quests());
     await sheetUp(p);
   });
+  await view(p, 'today-progress-sheet', async () => {
+    await go(p, 'home');
+    await click(p, '#hud [data-act="hud-sheet"]');
+    await sheetUp(p);
+  }, { sub: 'b' });
   await view(p, 'inbox', async () => {
     await click(p, '#hud [data-act="inbox"]');
     await sheetUp(p);
@@ -817,11 +827,39 @@ async function shoot(p, S0) {
     const tbx = R._tbx();
     return { px, w: el ? Math.round(el.getBoundingClientRect().width) : 0, z: Math.round(R._zoomNow() * 100), crop: R._crop(), em: tbx && tbx.em };
   }).then((m) => log(`  text, ${label}: ${m.px} px letters (page ${m.w} px wide, zoom ${m.z}%${m.crop ? ', page by page cut to the words' : ''}; letters ${m.em} of the page width)`));
+  // how much of the screen the bars take (shown), and the blank between the top bar and the first line of words
+  const barsShare = (label) => p.evaluate(async () => {
+    const R = window.A.R;
+    const H = window.innerHeight;
+    const h = (sel) => { const e = document.querySelector(sel); const r = e && e.getBoundingClientRect(); return r && r.width && r.height ? r : null; };
+    const top = h('#reader .rd-top'), bot = h('#reader .rd-bot');
+    const land = document.querySelector('#reader .rd').classList.contains('land');
+    const share = land ? 0 : ((top ? top.bottom : 0) + (bot ? H - bot.top : 0)) / H;
+    // the first line of words below the top bar
+    let gap = null;
+    const below = top ? top.bottom : 0;
+    for (const el of [...document.querySelectorAll('#reader .pg')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)) {
+      const r = el.getBoundingClientRect();
+      const lines = await R._lines(+el.dataset.p);
+      const band = R._band(+el.dataset.p) || [0, 1]; // lines in the trimmed-off part don't show
+      const l = (lines || []).filter((x) => x.t >= band[0] && x.b <= band[1]).map((x) => r.top + x.t * r.height).find((y) => y >= below);
+      if (l != null) { gap = Math.round(l - below); break; }
+    }
+    return { top: top ? Math.round(top.height) : 0, bot: bot ? Math.round(bot.height) : 0, share: Math.round(share * 1000) / 10, gap, land };
+  }).then((m) => log(`  bars, ${label}: top ${m.top} px + dock ${m.bot} px = ${m.share}% of the height${m.land ? ' (side rails)' : ''}; blank above the first line ${m.gap} px`));
   await closeAll(p);
   await view(p, 'reader', async () => {
     await openReader(17);
     await textPx('scrolling');
+    await barsShare('scrolling');
   }, rd);
+  // the dock's button: the marking tools and «حجم الكلام» as a second row
+  await view(p, 'reader-dock-open', async () => {
+    await click(p, '#reader .rd-dockb');
+    await T(300);
+    await barsShare('dock open');
+  }, Object.assign({ sub: 'h' }, rd));
+  await p.evaluate(() => window.A.R._dock(false));
   // marks on one line fold into one bubble; a tap fans them out
   await view(p, 'reader-marks-fanned', async () => {
     await click(p, '.pg[data-p="17"] .mg-grp');
@@ -863,7 +901,7 @@ async function shoot(p, S0) {
   await view(p, 'reader-compose', async () => {
     const box = await p.$eval('.pg[data-p="17"]', (e) => {
       const r = e.getBoundingClientRect();
-      return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.62 };
+      return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.42 }; // inside the part of the page that shows
     });
     await p.mouse.click(box.x, box.y);
     await p.waitForSelector('#nk-text', { timeout: 8000 });
@@ -880,7 +918,7 @@ async function shoot(p, S0) {
   await view(p, 'reader-line-reaction', async () => {
     const box = await p.$eval('.pg[data-p="17"]', (e) => {
       const r = e.getBoundingClientRect();
-      return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.69 };
+      return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.335 }; // a line with no highlight on it
     });
     await p.mouse.move(box.x, box.y);
     await p.mouse.down();
@@ -967,12 +1005,27 @@ async function shoot(p, S0) {
     await sheetUp(p);
   }, Object.assign({ sub: 'b' }, rd));
   await closeAll(p, true);
-  // sideways there is room for the book look again
-  await view(p, 'reader-page-by-page-sideways', async () => {
+  // sideways (page by page upright): scrolling with the words at the screen's width, bigger than upright
+  await view(p, 'reader-sideways', async () => {
     await p.setViewportSize({ width: 844, height: 390 });
     await T(1500);
-    await textPx('page by page, sideways');
+    await textPx('sideways');
+    await barsShare('sideways');
   }, Object.assign({ sub: 'c' }, rd));
+  // sideways the size button is in the top rail: «حجم الكلام», with «شكل كتاب» as the other way through the pages
+  await view(p, 'reader-sideways-size', async () => {
+    await click(p, '#reader .rd-lookt');
+    await sheetUp(p);
+  }, Object.assign({ sub: 'j' }, rd));
+  await closeAll(p, true);
+  // the book look sideways is a choice of its own (⋯ or «حجم الكلام»: «شكل كتاب»)
+  await view(p, 'reader-sideways-book', async () => {
+    await p.evaluate(() => window.A.R._paged(true));
+    await T(1500);
+    await textPx('sideways, book look');
+  }, Object.assign({ sub: 'i' }, rd));
+  await p.evaluate(() => { window.A.R._paged(false); window.A.U.store.del('rdLandBook'); });
+  await T(300);
   await p.setViewportSize({ width: 390, height: 844 });
   await T(800);
   await closeAll(p);
@@ -1053,6 +1106,14 @@ async function shoot(p, S0) {
   // ---- الحلقة
   log('circle');
   await view(p, 'circle-news', () => go(p, 'circle'), { pages: true, max: 4 });
+  // the news with «دوّر وفلتر» open: the kind filter shared with the book's notes and the notebook
+  await view(p, 'circle-news-filter', async () => {
+    await go(p, 'circle');
+    await click(p, '[data-act="news-filt"]');
+    await T(300);
+    await p.evaluate(() => document.querySelector('.feed').scrollIntoView({ block: 'start' }));
+    await T(300);
+  }, { sub: 'f' });
   await view(p, 'circle-chat', () => go(p, 'circle', { seg: 'chat' }));
   await view(p, 'circle-arena', async () => {
     await go(p, 'circle', { seg: 'board' });

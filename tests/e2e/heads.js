@@ -68,8 +68,13 @@ async function tapBeside(p, page, y) {
   });
   await p.mouse.click(box.x + box.w * 0.93, box.y + box.h * y);
 }
-async function addHead(p, page, y) {
+/** The heading tool: upright it sits in the dock's second row, behind the tools button. */
+async function headTool(p) {
+  if (!(await p.isVisible('.rd-tools [data-tool="head"]'))) await p.click('.rd .rd-dockb');
   await p.click('.rd-tools [data-tool="head"]');
+}
+async function addHead(p, page, y) {
+  await headTool(p);
   await p.waitForSelector('#rd-hint:not([hidden])');
   await tapBeside(p, page, y);
   await p.waitForSelector('.sheet .hd-lv', { timeout: 10000 });
@@ -202,7 +207,7 @@ async function addHead(p, page, y) {
         return [...document.querySelectorAll('.pg-ov[data-p="1"] .hdm')].map((m) => (m.getBoundingClientRect().left + m.getBoundingClientRect().width / 2 - ov.left) / ov.width);
       });
       assert(r.length === 4 && r.every((x) => x > 0.89), 'marks at ' + r.map((x) => x.toFixed(2)));
-      await a.click('.rd-tools [data-tool="head"]');
+      await headTool(a);
       await tapBeside(a, 1, yc(marks.heads.find((x) => x.l === 2)));
       await a.waitForSelector('.sheet [data-del]');
       assert((await a.$eval('.sheet .hd-lv .on', (e) => e.dataset.l)) === '2', 'not the مبحث');

@@ -10,9 +10,9 @@
   const G = A.G;
   const R = (A.R = {});
 
-  const GAP = 14;
-  const TOP_PAD = 88; // the top bar, with its «إنت فين» row
-  const BOT_PAD = 150;
+  const GAP = 8; // between pages while scrolling (their blank top and bottom are trimmed, see trimOf)
+  const TOP_PAD = 58; // the top bar: one slim row
+  const BOT_PAD = 96;
   /* Phones held sideways: the bars become side rails so the page gets the whole height. */
   const isLand = () => window.innerWidth > window.innerHeight && window.innerHeight <= 560;
   /* Reader preferences kept on this device.
@@ -110,6 +110,9 @@
     return v === 'portrait' || v === 'landscape' ? v : 'auto';
   };
   R.orientAsk = () => U.store.get('rdOrientAsk', true) !== false;
+  /* Held sideways a phone reads like upright, scrolling with the words at the screen's width (bigger than upright);
+     the book look (page by page in its frame) is a choice of its own for sideways, kept apart from upright's. */
+  R.landBook = () => U.store.get('rdLandBook', false) === true;
   R.setBookLook = (on) => {
     U.store.set('rdBook', !!on);
     if (!st) return;
@@ -148,7 +151,7 @@
               : L('بنظهر اللي اخترته بس من إضافات الباقيين', "Showing only what you picked from others' marks", 'نُظهر ما اخترته فقط من إضافات الآخرين'),
       );
   };
-  const topPad = () => (st && st.land ? 12 : TOP_PAD);
+  const topPad = () => (st && st.land ? 40 : TOP_PAD); // sideways: room for the portion's tag at the top
   const botPad = () => (st && st.land ? 40 : BOT_PAD);
   const KEEP = 7; // pages kept rendered on each side of the current one
   const COLORS = ['#f5c542', '#4fc59a', '#6f9cff', '#ff7aa2', '#b98bff'];
@@ -217,13 +220,15 @@
     const noteVisit = !!opts.flash;
     if (opts.page && !noteVisit && (opts.read || (myW && start >= myW.from && start <= myW.to) || Math.abs(start - front) <= 2)) front = start;
     const th = themeAtOpen(prefs);
+    // how the pages go: upright the choice kept in readerPrefs; sideways scrolling unless the book look was picked
+    const paged0 = isLand() ? R.landBook() : !!prefs.paged;
     st = {
       bookId, book, N: book.pages || 1, zoom: 1, theme: th.theme, themeAuto: th.auto, mode: 'none',
       parts: (book.parts || []).map((p) => Object.assign({}, p, { pdf: null, loading: null })),
       sizeFix: {}, els: new Map(), want: [], busy: false, gen: 0, cur: start, lastSaved: start,
       pending: new Set(), dwell: new Map(), sessionPages: 0, flash: opts.flash || null, uiHidden: false,
-      notesVer: -1, panel: null, filter: 'wird', lastTop: 0,
-      pagedPref: !!prefs.paged, paged: !!prefs.paged, startedAt: Date.now(), activeSecs: 0, secsPending: 0, userAt: 0, activeAt: Date.now(),
+      notesVer: -1, panel: null, filter: 'wird', lastTop: 0, trim: new Map(),
+      pagedUp: !!prefs.paged, pagedPref: paged0, paged: paged0, startedAt: Date.now(), activeSecs: 0, secsPending: 0, userAt: 0, activeAt: Date.now(),
       front, front0: front, noteVisit, browsing: false, counted: new Set(),
       priv: D.isPrivate(bookId), // only mine: no portions, no presence, every note private
     };
@@ -275,7 +280,10 @@
       if (place.x != null && st.zoom > 1.01) restoreAnchor({ p: start, fy: place.y || 0, fx: place.x, ax: st.sc.clientWidth / 2, ay: st.sc.clientHeight * 0.3 });
       else st.sc.scrollTop = Math.max(0, st.tops[start] + place.y * st.hs[start] - st.sc.clientHeight * 0.3);
       update();
-    } else goTo(start, false);
+    } else {
+      goTo(start, false);
+      st.atTop = start; // at the page's top: once its blank top is trimmed, the page starts under the bar again
+    }
     st.browsing = noteVisit ? start !== st.front : start > st.front + 2 || start < st.front - 1;
     browseUi();
     chrome();
@@ -297,6 +305,10 @@
       if (land !== st.land) {
         st.land = land;
         st.root.querySelector('.rd').classList.toggle('land', land);
+        dockOpen(false);
+        // sideways and upright each keep their own way of going through the pages
+        const want = land ? R.landBook() : st.pagedUp;
+        if (want !== st.pagedPref) setPaged(want, true);
       }
       relayout();
       if (st.fitMode && !st.paged) fitText('refit'); // turned sideways or back: fit the words to this screen
@@ -337,6 +349,17 @@
         await Promise.race([fitText('auto'), new Promise((r) => setTimeout(r, 1500))]);
         if (st !== s0) return;
       }
+      if (!st.paged) {
+        // scrolling: the pages on screen come without their blank top and bottom from the first paint
+        await loadPart(partOf(st.cur)).catch(() => {});
+        if (st !== s0) return;
+        await Promise.race([Promise.all([st.cur - 1, st.cur, st.cur + 1].filter((p) => p >= 1 && p <= st.N).map((p) => pageLines(p))), new Promise((r) => setTimeout(r, 700))]);
+        if (st !== s0) return;
+        clearTimeout(st.retrimT);
+        retrim();
+        if (st.atTop && !st.userAt && !st.paged) goTo(st.atTop, false);
+      }
+      st.atTop = 0;
       st.holdPaint = false;
       update();
       if (!st.autoFit) textBounds().then(() => st === s0 && zoomUi());
@@ -451,6 +474,8 @@
     st.tops = new Float64Array(N + 2);
     st.ws = new Float64Array(N + 2);
     st.hs = new Float64Array(N + 2);
+    st.cy = new Float64Array((N + 2) * 2); // page by page: 0 (no trim)
+    for (let p = 0; p <= N + 1; p++) st.cy[p * 2 + 1] = 1;
     let y = topPad();
     let maxW = 0;
     if (st.paged) {
@@ -490,14 +515,21 @@
       if (st.crop) maxW = 0; // the scroller stays the screen's width: the margins are cut off, not scrolled to
     } else {
       st.sc.style.scrollPaddingTop = st.sc.style.scrollPaddingBottom = '';
+      const mk = marksMap();
       for (let p = 1; p <= N; p++) {
         const [w0, h0] = size(p);
         const w = Math.round(st.baseW * st.zoom * Math.min(1, Math.max(0.6, w0 / (size(1)[0] || w0))));
         const h = Math.round((w * h0) / w0);
-        st.tops[p] = y;
+        // the page's blank top and bottom stay out of the way: only the band from its first ink to its last shows
+        // (st.cy: where that band starts and ends, in fractions of the page); tops[p] is where the whole page would
+        // start, so a place on the page is still tops[p] + y × its height
+        const [a, b] = trimOf(p, mk);
+        st.cy[p * 2] = a;
+        st.cy[p * 2 + 1] = b;
+        st.tops[p] = y - Math.round(a * h);
         st.ws[p] = w;
         st.hs[p] = h;
-        y += h + GAP;
+        y += Math.round((b - a) * h) + GAP;
         if (w > maxW) maxW = w;
       }
       st.tops[N + 1] = y;
@@ -552,7 +584,10 @@
     const top = st.root.querySelector('.rd-top'), bot = st.root.querySelector('.rd-bot');
     const pr = st.root.querySelector('#rd-prompt');
     const prH = pr && !pr.hidden ? pr.offsetHeight + 8 : 0;
-    return [top ? top.offsetHeight : 0, bot ? Math.max(0, bot.offsetHeight - prH) : 0];
+    // nor the dock's second row (the tools, open for a moment)
+    const row2 = st.root.querySelector('.rd.dock-open .rd-tools');
+    const r2H = row2 ? row2.offsetHeight + 4 : 0;
+    return [top ? top.offsetHeight : 0, bot ? Math.max(0, bot.offsetHeight - prH - r2H) : 0];
   }
   /* The zoom of page-by-page: the whole page, or (upright on a phone, «على قد الكلام») the words across the screen.
      st.pageZ is the whole page: what «ملء العرض» goes back to and what the % counts from. */
@@ -586,16 +621,166 @@
     const yb = (st.crop && st.hs[p] > st.crop.room && st.tbx && st.tbx.y) || [0, 1];
     el.style.setProperty('--sy0', (yb[0] * 100).toFixed(2) + '%');
     el.style.setProperty('--sy1', ((1 - yb[1]) * 100).toFixed(2) + '%');
+    // scrolling: the blank top and bottom are cut off (the margins beside stay, they hold the marks)
+    const a = st.cy[p * 2], b = st.cy[p * 2 + 1];
+    const cut = !st.paged && (a > 0.001 || b < 0.999);
+    el.classList.toggle('trim', cut);
+    el.style.clipPath = cut ? `inset(${(a * 100).toFixed(2)}% -48px ${((1 - b) * 100).toFixed(2)}% -48px round 3px)` : '';
+    el.style.setProperty('--cy0', (a * 100).toFixed(2) + '%');
+    el.style.setProperty('--cy1', ((1 - b) * 100).toFixed(2) + '%');
   }
+  /* Where page p shows from, on the scroller: its top, less its trimmed blank top */
+  const vTop = (p) => st.tops[p] + Math.round(st.cy[p * 2] * st.hs[p]);
   function pageAt(y) {
     if (st.paged) return U.clamp(Math.floor(y / st.slotH) + 1, 1, st.N);
     let lo = 1, hi = st.N;
     while (lo < hi) {
       const mid = (lo + hi + 1) >> 1;
-      if (st.tops[mid] <= y) lo = mid;
+      if (vTop(mid) <= y) lo = mid;
       else hi = mid - 1;
     }
     return lo;
+  }
+
+  /* ---------- the blank top and bottom of a page (scrolling) ---------- */
+  /* The band of page p that shows while scrolling, [from, to] in fractions of its height: from its first ink to
+     its last (a page number alone at the foot or the head doesn't count), with a little paper around it, and room
+     for any mark on the page (a note, a heading, a reaction, «وقفت هنا»). Measured once a page is drawn
+     (measureTrim); before that the file's words say it (when it has words), else the pages measured so far. */
+  const TRIM_PAD = 0.022;
+  function trimOf(p, mk) {
+    const m = st.trim.get(p);
+    let a, b;
+    if (m) [a, b] = m;
+    else {
+      const t = textSpan(p);
+      if (t) [a, b] = t;
+      else if (st.trimMed) [a, b] = st.trimMed;
+      else return [0, 1];
+    }
+    const k = (mk || marksMap()).get(p);
+    if (k) {
+      a = Math.min(a, k[0] - 0.02);
+      b = Math.max(b, k[1] + 0.02);
+    }
+    a = Math.max(0, a - TRIM_PAD);
+    b = Math.min(1, b + TRIM_PAD);
+    // hardly anything to cut: leave the page whole
+    if (b - a > 0.97) return [0, 1];
+    return [r4(a), r4(b)];
+  }
+  /* The lines of the file's words on page p, without a page number alone at the foot or the head: [top, bottom] */
+  const isFolio = (l) => /^[\s\d٠-٩۰-۹\-–—.()|ivxlcdmIVXLCDM]+$/.test(l.s || '') && l.x1 - l.x0 < 0.2;
+  function textSpan(p) {
+    const lines = st.lineCache && st.lineCache.get(p);
+    if (!Array.isArray(lines)) return null;
+    const ls = lines.filter((l) => l.b > l.t);
+    if (!ls.length) return null;
+    while (ls.length > 1 && ls[ls.length - 1].t > 0.8 && isFolio(ls[ls.length - 1])) ls.pop();
+    while (ls.length > 1 && ls[0].b < 0.2 && isFolio(ls[0])) ls.shift();
+    return [Math.min(...ls.map((l) => l.t)), Math.max(...ls.map((l) => l.b))];
+  }
+  /* Where the marks sit on each page (the highest and lowest, fractions of its height), in one pass over the book's
+     marks: they stay inside the band that shows (a note, a heading, a reaction, «وقفت هنا») */
+  function marksMap() {
+    const mk = new Map();
+    const add = (p, y0, y1) => {
+      if (!(p >= 1) || !(y0 >= 0)) return;
+      const k = mk.get(p);
+      y1 = Math.min(1, y1 == null ? y0 : y1);
+      if (k) (k[0] = Math.min(k[0], y0)), (k[1] = Math.max(k[1], y1));
+      else mk.set(p, [y0, y1]);
+    };
+    const note = (n) => n && n.b === st.bookId && n.rect && R.showsNote(n) && add(n.page, +n.rect.y || 0, (+n.rect.y || 0) + (+n.rect.h || 0));
+    for (const n of S.notes.values()) note(n);
+    const priv = S.priv && S.priv.notes;
+    if (priv) for (const n of Object.values(priv)) note(n && Object.assign({ by: S.me }, n));
+    if (S.myNotes) for (const n of S.myNotes.values()) if (n.kind !== 'arch') note(Object.assign({ by: S.me }, n));
+    if (A.Hd) for (const h of A.Hd.hand(st.bookId)) if (R.showsHead(h)) add(h.page, U.clamp(+h.y || 0, 0, 1));
+    for (const r of S.reacts.values()) if (r.b === st.bookId && r.e && R.showsReact(r)) add(r.page, Math.round((r.y || 0) * RX_LINES) / RX_LINES);
+    const pl = placeOf(st.bookId);
+    if (pl && pl.p && (pl.manual || pl.y > 0.02)) add(pl.p, U.clamp(+pl.y || 0, 0, 1));
+    return mk;
+  }
+  /* After page p is drawn: where its ink starts and ends, read from the picture (a scanned page, a picture or a
+     rule count too); a page number alone at the foot (or head) is left out when the file's words say it is one. */
+  async function measureTrim(p, canvas) {
+    if (!st || st.trim.has(p)) return;
+    const s0 = st;
+    let band = null;
+    try {
+      const W = 96, H = Math.max(40, Math.round((canvas.height * W) / canvas.width));
+      const c = document.createElement('canvas');
+      c.width = W;
+      c.height = H;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(canvas, 0, 0, W, H);
+      const px = ctx.getImageData(0, 0, W, H).data;
+      // rows with ink: any spot clearly darker than the paper (a scanned page's speckles stay under that)
+      const ink = new Uint8Array(H);
+      for (let y = 0; y < H; y++) {
+        let dark = 0;
+        for (let x = 1; x < W - 1; x++) {
+          const i = (y * W + x) * 4;
+          if (px[i] + px[i + 1] + px[i + 2] < 3 * 222) dark++;
+        }
+        ink[y] = dark > 0 ? 1 : 0;
+      }
+      c.width = c.height = 0;
+      // runs of inked rows, joined across small gaps (the space between lines)
+      const runs = [];
+      for (let y = 0; y < H; y++) {
+        if (!ink[y]) continue;
+        const r = runs[runs.length - 1];
+        if (r && y - r[1] <= Math.max(2, H * 0.02)) r[1] = y;
+        else runs.push([y, y]);
+      }
+      if (runs.length) {
+        const lines = await pageLines(p);
+        if (st !== s0) return;
+        const folios = (Array.isArray(lines) ? lines : []).filter(isFolio);
+        // a run that is just a page number (its rows within the number's line) at the very foot or head goes
+        const only = (r) => folios.some((l) => r[0] / H >= l.t - 0.012 && (r[1] + 1) / H <= l.b + 0.012);
+        if (runs.length > 1 && runs[runs.length - 1][0] / H > 0.8 && only(runs[runs.length - 1])) runs.pop();
+        if (runs.length > 1 && runs[0][1] / H < 0.2 && only(runs[0])) runs.shift();
+        band = [runs[0][0] / H, (runs[runs.length - 1][1] + 1) / H];
+      }
+    } catch (e) {
+      band = null;
+    }
+    if (st !== s0 || !band) return;
+    st.trim.set(p, band);
+    // pages not drawn yet start from what most pages measured
+    const all = [...st.trim.values()];
+    const mid = (k) => all.map((x) => x[k]).sort((u, v) => u - v)[all.length >> 1];
+    st.trimMed = [mid(0), mid(1)];
+    retrimSoon();
+  }
+  /* A page's band changed: lay the pages out again, the line a third down the screen staying where it is (the
+     scroller is only moved when something above it changed, so a fling going down isn't stopped). */
+  function retrimSoon() {
+    if (!st || st.paged) return;
+    clearTimeout(st.retrimT);
+    st.retrimT = setTimeout(retrim, 120);
+  }
+  function retrim() {
+    if (!st || st.paged || !st.tops) return;
+    // a finger on the page: wait for it to lift
+    if (Date.now() - (st.userAt || 0) < 350) return retrimSoon();
+    let same = true;
+    const mk = marksMap();
+    for (let p = 1; p <= st.N && same; p++) {
+      const [a, b] = trimOf(p, mk);
+      if (Math.abs(a - st.cy[p * 2]) > 0.0005 || Math.abs(b - st.cy[p * 2 + 1]) > 0.0005) same = false;
+    }
+    if (same) return;
+    const sc = st.sc;
+    const a = anchorAt(sc.clientWidth / 2, sc.clientHeight * 0.33);
+    geom();
+    const top = st.tops[a.p] + a.fy * st.hs[a.p] - a.ay;
+    if (Math.abs(top - sc.scrollTop) >= 1) sc.scrollTop = top;
+    for (const [p, el] of st.els) drawOverlay(p, el); // the «وقفت هنا» dots spread over the part that shows
+    update();
   }
   function anchorAt(ax, ay) {
     const sc = st.sc;
@@ -826,7 +1011,7 @@
   function savePrefs() {
     // a page colour the reader never picked follows the app (night when the app is dark) and is not kept
     const theme = st.themeAuto ? U.store.get('readerPrefs', {}).theme || 'day' : st.theme;
-    U.store.set('readerPrefs', { zoom: st.zoom, theme, paged: st.pagedPref });
+    U.store.set('readerPrefs', { zoom: st.zoom, theme, paged: st.pagedUp });
     U.store.set('zoom:' + st.bookId, st.fitMode ? 'text' : st.zoom);
   }
   /* Page colour: day / sepia / night, from the ⋯ sheet. Once picked it stays, whatever the app's look. */
@@ -846,7 +1031,9 @@
     if (picked) return { theme: prefs.theme || 'day', auto: false };
     return { theme: A.V && A.V.isDark && A.V.isDark() ? 'night' : 'day', auto: true };
   }
-  function setPaged(on) {
+  /* auto: the phone turned (sideways and upright keep their own choice); otherwise the reader's choice, kept for
+     the way the phone is held now */
+  function setPaged(on, auto) {
     if (!st || (st.paged === on && st.pagedPref === on)) return;
     const p = st.cur;
     if (on || st.paged) st.zoom = 1; // leaving page-by-page: from the whole page to the page width
@@ -854,6 +1041,10 @@
     const fit = narrow() && !!st.tb;
     st.fitMode = fit;
     st.paged = st.pagedPref = on;
+    if (!auto) {
+      if (st.land) U.store.set('rdLandBook', on);
+      else st.pagedUp = on;
+    }
     st.root.querySelector('.rd').classList.toggle('paged', on);
     savePrefs();
     geom();
@@ -904,6 +1095,21 @@
     el.remove();
   }
 
+  /* The dock rests as one row (the tools button, the eye, the slider, the page); its button opens a second row with
+     the marking tools and «حجم الكلام». It folds again when the bars go away. */
+  function dockOpen(on) {
+    const rd = st && st.root && st.root.querySelector('.rd');
+    if (!rd) return;
+    rd.classList.toggle('dock-open', !!on);
+    const b = rd.querySelector('.rd-dockb');
+    if (b) {
+      b.setAttribute('aria-expanded', String(!!on));
+      b.classList.toggle('on', !!on);
+    }
+  }
+  R._dock = (on) => dockOpen(on); // for tests: open the dock's second row
+  R._lines = (p) => st && pageLines(p); // for tests: the lines of the file's words on page p
+  R._band = (p) => st && st.cy && [st.cy[p * 2], st.cy[p * 2 + 1]]; // for tests: the part of page p that shows
   /* A class that changes the top bar's height (its second row): page by page, the page is sized to it again. */
   function barsClass(cls, on) {
     const rd = st.root.querySelector('.rd');
@@ -928,6 +1134,9 @@
     el.hidden = !cur;
     barsClass('has-hstrip', !!cur);
     if (cur) el.innerHTML = `${U.icon('list')}${path.length ? `<span class="par" dir="auto">${path.map((h) => U.esc(A.Hd.short(A.Hd.title(h)))).join(' › ')} ›</span>` : ''}<b dir="auto">${U.esc(A.Hd.title(cur))}</b>`;
+    // the small line under it: the chapter it is in (the book's title when it is a chapter itself)
+    const sub = st.root.querySelector('.rd-bt2');
+    if (sub) sub.textContent = cur && path.length ? A.Hd.title(path[0]) : st.book.title;
   }
   function update() {
     if (!st) return;
@@ -958,6 +1167,12 @@
     for (let p = lo; p <= hi; p++) order.push(p);
     order.sort((a, b) => Math.abs(a - cur) - Math.abs(b - cur));
     st.want = order;
+    // scrolling: the words of the pages coming up say where their blank top and bottom are before they show
+    if (!st.paged && !st.holdPaint)
+      for (let p = Math.max(1, lo - 2); p <= Math.min(st.N, hi + 3); p++) {
+        const part = partOf(p);
+        if (!st.trim.has(p) && !(st.lineCache && st.lineCache.has(p)) && (part.pdf || part.local)) pageLines(p);
+      }
     if (cur !== st.cur) pageChanged(cur);
     hdStrip();
     pump();
@@ -1033,6 +1248,7 @@
     } else el.insertBefore(c, el.firstChild);
     el.rw = want;
     page.cleanup();
+    if (!st.trim.has(p)) measureTrim(p, c);
     if (st.needRelayout) {
       st.needRelayout = false;
       relayout();
@@ -1046,7 +1262,7 @@
     if (st.paged) {
       jumpTo((p - 1) * st.slotH);
       smooth = false;
-    } else st.sc.scrollTo({ top: st.tops[p] - topPad() + 8, behavior: smooth && !reduced() ? 'smooth' : 'auto' });
+    } else st.sc.scrollTo({ top: vTop(p) - topPad() + 8, behavior: smooth && !reduced() ? 'smooth' : 'auto' });
     if (flashNid) setTimeout(() => flash(flashNid), smooth ? 500 : 80);
     if (!smooth) update();
   }
@@ -1321,9 +1537,11 @@
       html += `<div class="place-line" style="top:${pl.y * 100}%"><button class="pl-tab" data-act="place-off" title="${L('وقفت هنا — دوس تشيلها', 'Stopped here — tap to remove', 'توقفت هنا — اضغط لإزالتها')}" aria-label="${L('شيل علامة وقفت هنا', 'Remove the stopped-here line', 'أزل علامة وقفت هنا')}">${U.icon('bookmark')}</button></div>`;
     if (R.pillsPref() && D.canWrite()) {
       const n = R.pillCount();
+      // over the part of the page that shows (scrolling cuts the blank top and bottom off)
+      const y0 = st.cy ? st.cy[p * 2] : 0, y1 = st.cy ? st.cy[p * 2 + 1] : 1;
       for (let i = 0; i < n; i++) {
-        const y = (i + 0.5) / n;
-        const on = pl && pl.p === p && Math.abs(pl.y - y) < 0.5 / n;
+        const y = y0 + ((i + 0.5) / n) * (y1 - y0);
+        const on = pl && pl.p === p && Math.abs(pl.y - y) < (0.5 * (y1 - y0)) / n;
         html += `<button class="pill-edge${on ? ' on' : ''}" data-act="place" data-p="${p}" data-y="${r4(y)}" style="top:${y * 100}%" aria-label="${L(`وقفت هنا: ص ${L.num(p)}`, `I stopped here: p. ${p}`)}"></button>`;
       }
     }
@@ -1333,6 +1551,7 @@
   }
   function redrawOverlays() {
     for (const [p, el] of st.els) drawOverlay(p, el);
+    retrimSoon(); // a mark added or shown may need more of its page
   }
 
   /* ---------- annotation drawing ---------- */
@@ -1471,7 +1690,7 @@
           const sty = (tc.styles && tc.styles[it.fontName]) || {};
           const asc = sty.ascent > 0.3 && sty.ascent < 1.6 ? sty.ascent : 0.85;
           const dsc = sty.descent < 0 && sty.descent > -0.8 ? -sty.descent : 0.25;
-          its.push({ base: pt[1], h, t: (pt[1] - h * asc) / vp.height, b: (pt[1] + h * dsc) / vp.height, x0: pt[0] / vp.width, x1: (pt[0] + it.width) / vp.width });
+          its.push({ base: pt[1], h, t: (pt[1] - h * asc) / vp.height, b: (pt[1] + h * dsc) / vp.height, x0: pt[0] / vp.width, x1: (pt[0] + it.width) / vp.width, s: it.str });
         }
         page.cleanup();
         its.sort((a, b) => a.base - b.base);
@@ -1483,14 +1702,19 @@
             ln.b = Math.max(ln.b, it.b);
             ln.x0 = Math.min(ln.x0, it.x0, it.x1);
             ln.x1 = Math.max(ln.x1, it.x0, it.x1);
+            ln.s += ' ' + it.s;
           } else lines.push(Object.assign({}, it, { x0: Math.min(it.x0, it.x1), x1: Math.max(it.x0, it.x1) }));
         }
-        return lines.map(({ t, b, x0, x1 }) => ({ t, b, x0, x1 }));
+        // the words too (short): a page number alone on its line is told apart by them (textSpan)
+        return lines.map(({ t, b, x0, x1, s }) => ({ t, b, x0, x1, s: s.length > 24 ? s.slice(0, 24) : s }));
       } catch (e) {
         return [];
       }
     })().then((lines) => {
-      if (st === s0) st.lineCache.set(p, lines);
+      if (st === s0) {
+        st.lineCache.set(p, lines);
+        if (!st.trim.has(p) && lines.length) retrimSoon(); // the words say where the page's band is, until it is drawn
+      }
       return lines;
     });
     st.lineCache.set(p, pr);
@@ -1888,17 +2112,18 @@
     return `<div class="rd" data-theme="${st.theme}" data-mode="none">
       <header class="rd-top">
         <button class="ib" data-act="close" aria-label="${L('رجوع', 'Back')}">${U.icon('back', 'flip')}</button>
-        <div class="rd-title"><b dir="auto">${st.priv ? `<span class="rd-lock" title="${L('كتاب ليك لوحدك', 'A book only you can see', 'كتاب لك وحدك')}">${U.icon('lock')}</span>` : ''}${U.esc(b.title)}</b></div>
+        <div class="rd-title"><button class="rd-hstrip" id="rd-hstrip" data-act="hd-toc" hidden></button><b class="rd-bt" dir="auto">${st.priv ? `<span class="rd-lock" title="${L('كتاب ليك لوحدك', 'A book only you can see', 'كتاب لك وحدك')}">${U.icon('lock')}</span>` : ''}${U.esc(b.title)}</b><small class="rd-sub"><span class="rd-bt2" dir="auto">${U.esc(b.title)}</span><span id="rd-wird"></span></small></div>
         <span class="rd-today" id="rd-today" title="${L('صفحات قريتها في الجلسة دي', 'Pages read this session', 'صفحات قرأتها في هذه الجلسة')}">${U.icon('scroll')}<b>+${L.num(0)}</b></span>
         <div class="rd-acts">
           <button class="ib hide-sm" data-act="zout" aria-label="${L('تصغير', 'Zoom out')}">${U.icon('zout')}</button>
           <button class="ib hide-sm zl" data-act="fit" id="rd-zoom" aria-label="${L('ملء العرض', 'Fit width')}">${zoomText()}</button>
           <button class="ib hide-sm" data-act="zin" aria-label="${L('تكبير', 'Zoom in')}">${U.icon('zin')}</button>
+          <button class="ib rd-lookt" data-act="look" aria-label="${L('حجم الكلام وشكل الصفحة', 'Text size and page look', 'حجم النص وشكل الصفحة')}" title="${L('حجم الكلام وشكل الصفحة', 'Text size and page look', 'حجم النص وشكل الصفحة')}"><i class="lk-g" aria-hidden="true"><b class="s">${L('أ', 'A', 'أ')}</b><b>${L('أ', 'A', 'أ')}</b></i></button>
           <button class="ib rd-bm" data-act="bmark" id="rd-bm" aria-label="${L('علّم الصفحة', 'Bookmark this page')}" title="${L('علّم الصفحة', 'Bookmark this page')}">${U.icon('bookmark')}</button>
           <button class="ib" data-act="panel" aria-label="${L('الفهرس والملاحظات', 'Contents and notes', 'الفهرس والملاحظات')}" title="${L('الفهرس والملاحظات', 'Contents and notes', 'الفهرس والملاحظات')}">${U.icon('list')}<i class="dot" id="rd-ncount" hidden></i></button>
           <button class="ib" data-act="more" aria-label="${L('الشكل والاختيارات', 'Look and options', 'الشكل والخيارات')}" title="${L('الشكل والاختيارات', 'Look and options', 'الشكل والخيارات')}">${U.icon('more')}</button>
         </div>
-        <div class="rd-r2"><button class="rd-hstrip" id="rd-hstrip" data-act="hd-toc" hidden></button><span class="rd-wp"><span id="rd-wird"></span><span class="rd-wprog" id="rd-wprog" hidden></span></span></div>
+        <span class="rd-wprog" id="rd-wprog" hidden></span>
       </header>
       <div class="rd-scroll" id="rd-scroll" tabindex="-1"><div class="rd-pages" id="rd-pages"></div></div>
       <div class="rd-wline" id="rd-wline" hidden aria-hidden="true"><span class="wl-segs"></span><b class="wl-t"></b></div>
@@ -1911,11 +2136,12 @@
       <footer class="rd-bot">
         <div class="rd-prompt" id="rd-prompt" hidden></div>
         <div class="rd-botrow">
+          <button class="tool rd-dockb" data-act="dock" aria-expanded="false" aria-label="${L('أدوات: ظلّل، ملاحظة، حجم الكلام', 'Tools: highlight, note, text size', 'أدوات: ظلّل، ملاحظة، حجم النص')}" title="${L('أدوات', 'Tools', 'أدوات')}">${U.icon('edit')}</button>
+          <span class="tool-eye-w"><button class="tool tool-eye" data-act="marks" id="rd-eye"></button><span class="rd-ahead" id="rd-ahead" hidden></span></span>
           <div class="rd-tools">
             <button class="tool" data-tool="hl" data-act="tool">${U.icon('hl')}<span>${L('ظلّل', 'Highlight')}</span></button>
             <button class="tool" data-tool="pin" data-act="tool">${U.icon('pin')}<span>${L('ملاحظة', 'Note')}</span></button>
             ${A.Hd && A.Hd.canAdd(st.bookId) ? `<button class="tool tool-hd" data-tool="head" data-act="tool" aria-label="${L('عنوان للفهرس', 'A heading for the contents', 'عنوان للفهرس')}">${A.Hd.icon(1)}<span>${L('عنوان', 'Heading', 'عنوان')}</span></button>` : ''}
-            <span class="tool-eye-w"><button class="tool tool-eye" data-act="marks" id="rd-eye"></button><span class="rd-ahead" id="rd-ahead" hidden></span></span>
           </div>
           <div class="rd-hint" id="rd-hint" role="status" hidden></div>
           <div class="rd-scrub" id="rd-scrub" dir="${dirBook}" role="slider" tabindex="0" aria-label="${L('مكانك في الكتاب', 'Position in book')}" aria-valuemin="1" aria-valuemax="${st.N}"></div>
@@ -2471,6 +2697,7 @@
             if (hide !== st.uiHidden) {
               st.uiHidden = hide;
               root.classList.toggle('ui-off', hide);
+              if (hide) dockOpen(false);
               sysRefresh();
             }
             st.lastTop = t;
@@ -2566,6 +2793,7 @@
           if (!st) return;
           st.uiHidden = !st.uiHidden;
           root.classList.toggle('ui-off', st.uiHidden);
+          if (st.uiHidden) dockOpen(false);
           sysRefresh();
         }, 300);
         return;
@@ -2577,6 +2805,7 @@
       else if (act === 'fit') setZoom(baseZoom());
       else if (act === 'theme') setTheme(t.dataset.v || { day: 'sepia', sepia: 'night', night: 'day' }[st.theme] || 'day');
       else if (act === 'tool') setMode(t.dataset.tool);
+      else if (act === 'dock') dockOpen(!root.classList.contains('dock-open'));
       else if (act === 'hd-mark') {
         st.cardTop = st.sc.scrollTop;
         A.Hd.card(t, st.bookId, t.dataset.hid);
@@ -3034,7 +3263,7 @@
       <div class="rdm-row"><span class="rdm-l">${L('لون الصفحة', 'Page colour', 'لون الصفحة')}</span>
         <div class="rdm-th" role="radiogroup">${sw.map(([k, t]) => `<button type="button" role="radio" class="th-${k}${st.theme === k ? ' on' : ''}" aria-checked="${st.theme === k}" data-lk="${k}" data-act="theme" data-v="${k}"><i></i><span>${t}</span></button>`).join('')}</div></div>
       ${full ? `<div class="rdm-row"><span class="rdm-l">${L('الصفحات', 'Pages', 'الصفحات')}</span>
-        <div class="rdm-seg" role="radiogroup">${[['scroll', L('تمرير', 'Scroll', 'تمرير')], ['paged', L('صفحة صفحة', 'Page by page', 'صفحة صفحة')]].map(([k, t]) => `<button type="button" role="radio" aria-checked="${(k === 'paged') === !!st.pagedPref}" class="${(k === 'paged') === !!st.pagedPref ? 'on' : ''}" data-lk="${k}">${t}</button>`).join('')}</div></div>` : ''}`;
+        <div class="rdm-seg" role="radiogroup">${[['scroll', L('تمرير', 'Scroll', 'تمرير')], ['paged', st.land ? L('شكل كتاب', 'Book look', 'شكل كتاب') : L('صفحة صفحة', 'Page by page', 'صفحة صفحة')]].map(([k, t]) => `<button type="button" role="radio" aria-checked="${(k === 'paged') === !!st.pagedPref}" class="${(k === 'paged') === !!st.pagedPref ? 'on' : ''}" data-lk="${k}">${t}</button>`).join('')}</div></div>` : ''}`;
   }
 
   /* For whoever plans the book (owner, admins, who added it): end a portion on the page on screen, so a
@@ -3099,7 +3328,7 @@
   async function showToc() { // (kept for the file's outline alone; the panel's «الفهرس» tab replaces it)
     const list = await tocList();
     if (!st) return;
-    if (!list.length) return U.toast(L('الملف ده مالوش فهرس جواه. علّم الأماكن المهمة بـ«علّم الصفحة دي» من نفس القايمة.', 'This PDF has no table of contents. Bookmark important pages from this menu instead.', 'لا يوجد فهرس داخل هذا الملف. علّم الأماكن المهمة بـ«علّم هذه الصفحة» من القائمة نفسها.'));
+    if (!list.length) return U.toast(L('الملف ده مالوش فهرس جواه. علّم الأماكن المهمة من «علّم الصفحة دي» في نفس القايمة.', 'This PDF has no table of contents. Bookmark important pages from this menu instead.', 'لا يوجد فهرس داخل هذا الملف. علّم الأماكن المهمة من «علّم هذه الصفحة» في القائمة نفسها.'));
     let on = -1;
     list.forEach((x, i) => x.p <= st.cur && (on = i));
     A.V.sheet({

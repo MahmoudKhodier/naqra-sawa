@@ -193,6 +193,7 @@ const noRecap = (p) =>
     }, ['book']);
 
     await step('A pins a note: the sheet says it is private, there is no «for the circle» choice, it is saved privately', async () => {
+      await a.evaluate(() => window.A.R._dock(true));
       await a.click('[data-tool="pin"]');
       const c = await a.evaluate(() => window.A.R.current().page);
       const box = await (await a.$(`.pg[data-p="${c}"] .pg-ov`)).boundingBox();

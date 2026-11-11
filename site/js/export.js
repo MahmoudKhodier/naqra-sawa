@@ -769,12 +769,12 @@
       x.restore();
       put(L('رقم الملاحظة جنب مكانها، وكلامها تحت الصفحة', 'A note’s number by its place; its words below the page', 'رقم الملاحظة بجانب مكانها، وكلامها أسفل الصفحة'), rtl ? S0 - 56 : S0 + 56, y, `400 26px ${UI}`, '#2b2a33', rtl ? 'rtl' : 'ltr');
       y += 58;
-      put(L('ودوس على أي تظليل في برنامج الـPDF تشوف الملاحظة كاملة.', 'Tap a highlight in your PDF app to see the whole note.', 'واضغط على أي تظليل في برنامج PDF لترى الملاحظة كاملة.'), S0, y, `400 24px ${UI}`, '#6b6352', rtl ? 'rtl' : 'ltr');
+      put(L('ودوس على أي تظليل في برنامج PDF تشوف الملاحظة كاملة.', 'Tap a highlight in your PDF app to see the whole note.', 'واضغط على أي تظليل في برنامج PDF لترى الملاحظة كاملة.'), S0, y, `400 24px ${UI}`, '#6b6352', rtl ? 'rtl' : 'ltr');
       y += 70;
     }
     if (nHeads) {
       head(L('الفهرس', 'Contents'));
-      put(L(`فيه ${L.num(nHeads)} عنوان في فهرس الملف — افتح قايمة الفهرس في برنامج الـPDF.`, `${nHeads} headings in the file’s contents — open the bookmarks in your PDF app.`, `فيه ${L.num(nHeads)} عنوانًا في فهرس الملف — افتح قائمة الفهرس في برنامج PDF.`), S0, y, `400 25px ${UI}`, '#2b2a33', rtl ? 'rtl' : 'ltr');
+      put(L(`فيه ${L.num(nHeads)} عنوان في فهرس الملف — افتح قايمة الفهرس في برنامج PDF.`, `${nHeads} headings in the file’s contents — open the bookmarks in your PDF app.`, `فيه ${L.num(nHeads)} عنوانًا في فهرس الملف — افتح قائمة الفهرس في برنامج PDF.`), S0, y, `400 25px ${UI}`, '#2b2a33', rtl ? 'rtl' : 'ltr');
     }
     x.font = `400 22px ${UI}`;
     x.fillStyle = '#9a917e';
@@ -1054,7 +1054,7 @@
     }
     y += 20;
     const cname = (S.circle && S.circle.name) || '';
-    const span = start === end ? L.day(start) : L(`من ${L.day(start)} لـ${L.day(end)}`, `${L.day(start)} to ${L.day(end)}`, `من ${L.day(start)} إلى ${L.day(end)}`);
+    const span = start === end ? L.day(start) : L(`من ${L.day(start)} لحد ${L.day(end)}`, `${L.day(start)} to ${L.day(end)}`, `من ${L.day(start)} إلى ${L.day(end)}`);
     if (cname) {
       centre(/^(حلقة|circle)/i.test(cname.trim()) ? cname : `${L('حلقة', 'Circle', 'حلقة')} «${cname}»`, y + 30, `600 30px ${UI}`, '#2440a0');
       y += 48;

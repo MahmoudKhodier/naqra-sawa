@@ -144,7 +144,7 @@
     if (!can.allowed) {
       V.sheet({
         title: L('خطوة واحدة قبل التحديث', 'One step before updating'),
-        html: `<p>${L('أندرويد محتاج تسمح لـ«نقرأ سوا» إنه يثبّت تحديثاته. دوس الزرار، فعّل «السماح من هذا المصدر»، وارجع دوس «حدّث» تاني.', 'Android needs you to let «نقرأ سوا» install its updates. Tap the button, turn on “Allow from this source”, then come back and tap Update again.', 'يحتاج أندرويد إلى إذنك كي يثبّت «نقرأ سوا» تحديثاته. اضغط الزر، وفعّل «السماح من هذا المصدر»، ثم عد واضغط «حدّث» مجددًا.')}</p>
+        html: `<p>${L('أندرويد محتاج تسمح للتطبيق «نقرأ سوا» إنه يثبّت تحديثاته. دوس الزرار، فعّل «السماح من هذا المصدر»، وارجع دوس «حدّث» تاني.', 'Android needs you to let «نقرأ سوا» install its updates. Tap the button, turn on “Allow from this source”, then come back and tap Update again.', 'يحتاج أندرويد إلى إذنك كي يثبّت «نقرأ سوا» تحديثاته. اضغط الزر، وفعّل «السماح من هذا المصدر»، ثم عد واضغط «حدّث» مجددًا.')}</p>
           <div class="row-btns"><button class="btn" data-upd-perm data-close>${icon('gear')}${L('افتح الإعدادات', 'Open settings')}</button></div>`,
         onMount: (body) => body.querySelector('[data-upd-perm]').addEventListener('click', () => AU.openInstallSettings().catch(() => {})),
       });

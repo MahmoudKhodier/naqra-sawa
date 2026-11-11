@@ -380,44 +380,27 @@
   }
   V.greeting = greeting;
 
-  /* Top bar. On «اليوم» it is the greeting header with streak / level / freeze chips; elsewhere a compact bar. */
+  /* Top bar: one bar, one height, the same on every tab and for every member — my mark (a gold ring filling with
+     the level), my name, one pill (streak and level: plain numbers, only the icons coloured), the bell. The pill
+     opens «حصيلتك»: the streak and its freezes, my «ورقات» (and where to spend them), the level. */
   function hud() {
     const el = document.getElementById('hud');
     if (!el) return;
     const s = G.of(S.me);
-    const home = V.state.route === 'home';
     const sv = G.streakView(S.me); // daily or weekly, as chosen in Settings
     const flame = sv.n ? (sv.risk ? 'risk' : 'hot') : 'cold';
     const pct = s.span ? s.cur / s.span : 0;
     const unread = V.inboxUnread ? V.inboxUnread() : 0;
-    const flameTitle = sv.hint;
     const toNext = L(`فاضل ${L.num(s.toNext)} XP للمستوى الجاي`, `${s.toNext} XP to next level`, `بقي ${L.num(s.toNext)} XP للمستوى التالي`);
-    // my mark in a thin gold ring that fills as the level fills (no badge laid over the face)
-    const me = `<button class="hud-me" data-go="me" style="--p:${Math.round(pct * 100)}%" title="${esc(toNext)}" aria-label="${L(`ملفي — المستوى ${L.num(s.lv)}`, `My profile — level ${s.lv}`, `ملفي — المستوى ${L.num(s.lv)}`)}">${D.avatar(S.me, home ? 'md' : 'sm')}</button>`;
+    const me = `<button class="hud-me" data-go="me" style="--p:${Math.round(pct * 100)}%" title="${esc(toNext)}" aria-label="${L(`ملفي — المستوى ${L.num(s.lv)}`, `My profile — level ${s.lv}`, `ملفي — المستوى ${L.num(s.lv)}`)}">${D.avatar(S.me, 'sm')}</button>`;
     const btns = `${V.inboxUnread ? `<button class="ib round hud-bell" data-act="inbox" aria-label="${L('الجديد ليك', 'For you', 'الجديد لك')}">${icon('bell')}${unread ? `<i class="nv-b">${L.num(Math.min(unread, 99))}</i>` : ''}</button>` : ''}`;
-    // a streak freeze rides inside the flame chip (it protects the streak), not a chip of its own; a zero shows no number
-    const fzBadge = s.freezes ? `<i class="fz-b" title="${L(`حماية للسلسلة ×${L.num(s.freezes)}: لو فوّت يوم بتحميها`, `Streak freeze ×${s.freezes}: protects a missed day`, `حماية للسلسلة ×${L.num(s.freezes)}: تحميها إن فاتك يوم`)}">${icon('snow')}<b>${L.num(s.freezes)}</b></i>` : '';
-    const flameChip = `<span class="hchip flame ${flame}${sv.weekly ? ' weekly' : ''}" title="${esc(flameTitle)}">${icon('flame')}${sv.n ? `<b>${L.num(sv.n)}</b>${home ? `<span>${sv.unit}</span>` : ''}` : ''}${fzBadge}</span>`;
-    const coins = V.hudCoins ? V.hudCoins(home) : '';
-    // One bar, one look on every tab: my mark, my name, the game pill, the bell. «اليوم» has the whole pill (streak,
-    // «ورقات», level); the other tabs keep streak + «ورقات»; quiet screens (settings, the notebook, my profile,
-    // which shows all of it anyway) keep only the bell. A circle with no book yet has nothing to count: no pill.
-    const route = V.state.route;
-    const quiet = route === 'settings' || route === 'quotes' || route === 'me';
-    const game = S.books.size > 0;
-    const sub = `${esc(G.title(s.lv))} • ${L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`)}`;
-    let html;
-    if (home) {
-      const date = `${esc(L.day(U.today()))}${V.showHijri && V.showHijri() && L.hijriShort ? ` • ${esc(L.hijriShort())}` : ''}`;
-      html = `<div class="hud-row">${me}<div class="hud-hi"><h1 class="hud-greet">${greeting()}${L('، ', ', ')}<span dir="auto">${esc(D.name(S.me))}</span></h1><small class="hijri">${date}</small></div>${btns}</div>
-        ${game ? `<div class="hud-stats full">${flameChip}${coins}<button class="hchip lvl" data-go="me" title="${esc(toNext)}" aria-label="${esc(`${L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`)} — ${toNext}`)}"><span class="lv-ring" style="--p:${Math.round(pct * 100)}%">${V.star(L.num(s.lv), 'gold')}</span><span class="lv-t"><b>${L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`)}</b><small>${L(`فاضل ${L.num(s.toNext)} XP`, `${s.toNext} XP to go`, `بقي ${L.num(s.toNext)} XP`)}</small></span></button></div>` : ''}`;
-    } else {
-      // with the pill beside it there is room for the level only (the title is in the tooltip and on «أنا»)
-      // the pill shows for a new member too (a cold flame, no number), so the bar has one height for everyone
-      const pill = !quiet;
-      html = `<div class="hud-row">${me}<div class="hud-xp" title="${esc(`${G.title(s.lv)} • ${toNext}`)}"><span class="hud-t" dir="auto">${esc(D.name(S.me))}</span><small>${pill ? L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`) : sub}</small></div>${pill ?`<div class="hud-stats">${flameChip}${coins}</div>` : ''}${btns}</div>`;
-    }
-    el.classList.toggle('is-home', home);
+    // a zero streak shows the flame alone (no lone «٠»)
+    const flameChip = `<span class="hchip flame ${flame}${sv.weekly ? ' weekly' : ''}" title="${esc(sv.hint)}">${icon('flame')}${sv.n ? `<b>${L.num(sv.n)}</b><span>${sv.unit}</span>` : ''}</span>`;
+    const lvChip = `<span class="hchip lvl" title="${esc(toNext)}">${icon('star')}<b>${L.num(s.lv)}</b></span>`;
+    const lvWord = L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`);
+    const pill = `<button class="hud-stats" data-act="hud-sheet" aria-label="${esc(`${sv.n ? `${L.num(sv.n)} ${sv.unit}` : L('السلسلة', 'Streak', 'السلسلة')} • ${lvWord} — ${L('حصيلتك', 'Your progress', 'حصيلتك')}`)}">${flameChip}${lvChip}</button>`;
+    const html = `<div class="hud-row">${me}<div class="hud-xp" title="${esc(`${G.title(s.lv)} • ${toNext}`)}"><span class="hud-t" dir="auto">${esc(D.name(S.me))}</span></div>${pill}${btns}</div>`;
+    el.classList.remove('is-home');
     if (el.dataset.rtH !== html) {
       el.innerHTML = html;
       el.dataset.rtH = html;
@@ -430,6 +413,30 @@
       el.after(b);
     }
   }
+
+  /* «حصيلتك» (the top bar's pill): the streak with its freezes, my «ورقات» and where to spend them, the level.
+     The one place for those numbers, one tap from every tab. */
+  function hudSheetHtml() {
+    const s = G.of(S.me);
+    const sv = G.streakView(S.me);
+    const pct = s.span ? Math.round((s.cur / s.span) * 100) : 0;
+    const coinsOn = !!(V.hudCoins && V.hudCoins());
+    const n = coinsOn && A.Play ? A.Play.coins() : 0;
+    const fz = s.freezes
+      ? L(`معاك ${L.num(s.freezes)} حماية للسلسلة: لو فوّت يوم بتحميها`, `${s.freezes} streak ${s.freezes > 1 ? 'freezes' : 'freeze'}: each one covers a missed day`, `لديك ${L.num(s.freezes)} حماية للسلسلة: تحميها إن فاتك يوم`)
+      : L('مفيش حماية للسلسلة دلوقتي', 'No streak freeze right now', 'لا توجد حماية للسلسلة الآن');
+    const row = (cls, ic, big, t, sub, act = '') => `<div class="hs-row ${cls}"><span class="hs-ic">${ic}</span><div class="hs-t"><b>${big}</b><span>${t}</span>${sub ? `<small>${sub}</small>` : ''}</div>${act}</div>`;
+    return `<div class="hs-list">
+      ${row(`flame ${sv.n ? (sv.risk ? 'risk' : 'hot') : 'cold'}`, icon('flame'), sv.n ? `${L.num(sv.n)} ${sv.unit}` : L.num(0), sv.weekly ? L('أسابيع قراية ورا بعض', 'Reading weeks in a row', 'أسابيع قراءة متتالية') : L('أيام قراية ورا بعض', 'Reading days in a row', 'أيام قراءة متتالية'), sv.risk || sv.weekly ? sv.hint : '')}
+      ${row('freeze', icon('snow'), L.num(s.freezes || 0), L('حماية للسلسلة', 'Streak freezes', 'حماية للسلسلة'), fz)}
+      ${coinsOn ? row('coins', '<span class="coin">📄</span>', L.num(n), L('ورقاتك', 'Your sheets', 'أوراقك'), L('ورقة لكل صفحة تقراها هنا', 'One for each page you read here', 'ورقة لكل صفحة تقرؤها هنا'), `<button class="btn sm ghost coins-h" data-act="coins-go" data-close>${L('العب بيها', 'Play', 'العب بها')}</button>`) : ''}
+      ${row('lvl', icon('star'), L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`), esc(G.title(s.lv)), `<i class="hs-bar"><i style="width:${pct}%"></i></i>${L(`فاضل ${L.num(s.toNext)} XP للمستوى الجاي`, `${s.toNext} XP to the next level`, `بقي ${L.num(s.toNext)} XP للمستوى التالي`)}`)}
+    </div>
+    <div class="row-btns foot"><button class="btn" data-go="me" data-close>${L('افتح صفحتي', 'Open my page', 'افتح صفحتي')}</button></div>`;
+  }
+  V.hudSheet = () => {
+    V.sheet({ title: L('حصيلتك', 'Your progress', 'حصيلتك'), html: hudSheetHtml(), cls: 'hud-sheet', onData: (body) => (body.innerHTML = hudSheetHtml()) });
+  };
 
   /* ---------- sheets (dialogs), menus, confirm ---------- */
   /* Text boxes with a limit: a counter shows up near it, and pasting more than fits says so instead of cutting silently. */
@@ -755,7 +762,7 @@
     await D.set(`pokes/${id}`, { to, from: S.me, kind, at: U.nowIso(), b: ctx.b || '', wid: ctx.wid || '' });
     U.chime('soft');
     if (ctx.quiet) return true;
-    U.toast(kind === 'cheer' ? L(`التشجيع وصل لـ${esc(D.name(to))} 👏`, `You cheered ${esc(D.name(to))} 👏`, `وصل التشجيع إلى ${esc(D.name(to))} 👏`) : L(`التذكير وصل لـ${esc(D.name(to))} 👋`, `You nudged ${esc(D.name(to))} 👋`, `وصل التذكير إلى ${esc(D.name(to))} 👋`));
+    U.toast(kind === 'cheer' ? L(`التشجيع وصل لـ\u2068${esc(D.name(to))}\u2069 👏`, `You cheered ${esc(D.name(to))} 👏`, `وصل التشجيع إلى ${esc(D.name(to))} 👏`) : L(`التذكير وصل لـ\u2068${esc(D.name(to))}\u2069 👋`, `You nudged ${esc(D.name(to))} 👋`, `وصل التذكير إلى ${esc(D.name(to))} 👋`));
     return true;
   };
 
@@ -1135,6 +1142,7 @@
     else if (V.actions && V.actions[act]) V.actions[act](a, e);
   });
   V.actions = {};
+  V.actions['hud-sheet'] = () => V.hudSheet();
   V.actions['pick-open'] = (a) => {
     const act = a.dataset.pk, cur = a.dataset.cur;
     let opts = [];

@@ -95,25 +95,30 @@ const closeAll = async (p) => {
       await until(a, 'animated friend', (u) => !!document.querySelector(`.playc .tf[data-to="${u}"] .lot svg`), bUid, 15000);
     });
 
-    await step('My «ورقات» in the top bar; a tap goes to the members', async () => {
+    await step('My «ورقات» in «حصيلتك» (the top bar pill); «العب بيها» goes to the members', async () => {
       await a.evaluate(() => window.A.V.go('home'));
-      await a.waitForSelector('#hud .coins-h');
-      assert(/١٠/.test(await a.textContent('#hud .coins-h')), 'not 10 in the bar');
-      await a.click('#hud .coins-h');
+      await a.waitForSelector('#hud [data-act="hud-sheet"]');
+      await a.click('#hud [data-act="hud-sheet"]');
+      await a.waitForSelector('.hud-sheet .hs-row.coins .coins-h');
+      assert(/١٠/.test(await a.textContent('.hud-sheet .hs-row.coins')), 'not 10 in «حصيلتك»');
+      await a.click('.hud-sheet .coins-h');
       await a.waitForSelector('.playc');
-      // on the other screens the XP numbers stay clear of the chips
-      // a phone with bigger text (Android's font size) and three-digit numbers
-      await a.evaluate(() => { document.documentElement.style.fontSize = '125%'; document.querySelector('#hud .hud-xp small').textContent = '٢٨٤ / ١٢٥٠ XP'; });
+      await a.waitForFunction(() => !document.querySelector('.hud-sheet'));
+      // the bar keeps one height, and my name stays clear of the pill — on a phone with bigger text (Android's font
+      // size), a long name and a three-digit streak
+      const h0 = await a.$eval('#hud', (e) => e.getBoundingClientRect().height);
+      await a.evaluate(() => { document.documentElement.style.fontSize = '125%'; document.querySelector('#hud .hud-t').textContent = 'عبد الرحمن الشرقاوي الكبير'; const b = document.querySelector('#hud .hchip.flame b'); if (b) b.textContent = '٢٨٤'; });
       const clash = await a.evaluate(() => {
-        const sm = document.querySelector('#hud .hud-xp small').getBoundingClientRect();
-        const bar = document.querySelector('#hud .hud-xp').getBoundingClientRect();
-        return [...document.querySelectorAll('#hud .hchip, #hud .hud-bell')].some((c) => { const r = c.getBoundingClientRect(); return r.left < sm.right - 1 && r.right > sm.left + 1; }) || sm.left < bar.left - 6 || sm.right > bar.right + 6;
+        const nm = document.querySelector('#hud .hud-t').getBoundingClientRect();
+        return [...document.querySelectorAll('#hud .hud-stats, #hud .hud-bell')].some((c) => { const r = c.getBoundingClientRect(); return r.left < nm.right - 1 && r.right > nm.left + 1; });
       });
+      const h1 = await a.$eval('#hud', (e) => e.getBoundingClientRect().height);
       await a.evaluate(() => document.querySelectorAll('.toast').forEach((t) => t.remove()));
       await H.shot(a, 'play-hud-big');
-      if (clash) console.log(await a.evaluate(() => [...document.querySelectorAll('#hud .hud-xp, #hud .hud-xp small, #hud .hchip, #hud .hud-bell')].map((e) => e.className + ' ' + Math.round(e.getBoundingClientRect().left) + '-' + Math.round(e.getBoundingClientRect().right)).join(' | ')));
-      await a.evaluate(() => (document.documentElement.style.fontSize = ''));
-      assert(!clash, 'the XP numbers run under the chips');
+      if (clash) console.log(await a.evaluate(() => [...document.querySelectorAll('#hud .hud-t, #hud .hud-stats, #hud .hud-bell')].map((e) => e.className + ' ' + Math.round(e.getBoundingClientRect().left) + '-' + Math.round(e.getBoundingClientRect().right)).join(' | ')));
+      await a.evaluate(() => { document.documentElement.style.fontSize = ''; document.getElementById('hud').dataset.rtH = ''; window.A.V.render(); });
+      assert(!clash, 'my name runs under the pill');
+      assert(Math.abs(h1 - h0) < 1, `the bar changed height: ${h0} → ${h1}`);
       await a.evaluate(() => document.querySelectorAll('.toast').forEach((t) => t.remove()));
       await H.shot(a, 'play-hud');
     });

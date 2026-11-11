@@ -224,7 +224,7 @@
       case 'cheerU': {
         o.ic = 'clap';
         o.have = [...S.pokes.values()].some((p) => p.from === S.me && p.to === x.u && U.isoKey(p.at) === today()) ? 1 : 0;
-        o.text = L(`ابعت تشجيع لـ${esc(D.name(x.u))} — عنده ورد متأخر`, `Cheer on ${esc(D.name(x.u))}, a portion behind`, `أرسل تشجيعًا إلى ${esc(D.name(x.u))} — لديه ورد متأخر`);
+        o.text = L(`ابعت تشجيع لـ\u2068${esc(D.name(x.u))}\u2069 — عنده ورد متأخر`, `Cheer on ${esc(D.name(x.u))}, a portion behind`, `أرسل تشجيعًا إلى ${esc(D.name(x.u))} — لديه ورد متأخر`);
         o.act = { cheer: x.u };
         break;
       }
