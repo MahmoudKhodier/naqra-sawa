@@ -35,7 +35,7 @@
         <div class="ch-t"><h1 dir="auto">${esc(c.name || L('حلقة القراءة', 'Reading Circle'))}</h1>
           <p>${L.count(S.members.size, 'member')}${online.size ? ` • <span class="live-t">${L(`${L.num(online.size)} أونلاين`, `${online.size} online`, `متصل الآن: ${L.num(online.size)}`)}</span>` : ''}</p></div>
         <div class="ch-avs" aria-hidden="true">${ids.slice(0, 4).map((u) => D.avatar(u, 'sm')).join('')}</div>
-        <button class="btn sm gold" data-act="invite">${icon('share')}${L('اعزم', 'Invite', 'ادعُ')}</button>
+        <button class="btn sm ghost" data-act="invite">${icon('share')}${L('اعزم', 'Invite', 'ادعُ')}</button>
         ${canAdmin && D.canWrite() ? `<button class="ib round" data-act="edit-circle" aria-label="${L('بيانات الحلقة والهدف الأسبوعي', 'Circle details & weekly goal')}">${icon('edit')}</button>` : ''}
         <button class="ib round" data-act="circle-more" aria-label="${L('اختيارات الحلقة', 'Circle options', 'خيارات الحلقة')}">${icon('more')}</button>
         ${c.motto ? `<p class="ch-motto" dir="auto">${esc(c.motto)}</p>` : ''}
@@ -287,7 +287,7 @@
           return `<li><button data-act="${V.memberMenu ? 'member-menu' : 'member'}" data-uid="${esc(u)}">${D.avatar(u, 'md')}${online.has(u) ? '<i class="on-dot"></i>' : ''}<span><b>${esc(D.name(u))}${A.P && A.P.role && A.P.role(u) !== 'member' ? ` <i class="role-tag">${A.P.role(u) === 'owner' ? L('صاحب الحلقة', 'owner') : L('مشرف', 'admin')}</i>` : ''}</b><small>${reading ? `<span class="live-t">${L('في القراية:', 'Reading', 'في القراءة:')}</span> <span dir="auto">${b ? esc(b.title) : ''}</span>` : `${L('مستوى', 'Level')} ${L.num(s.lv)} • ${s.streak ? `${icon('flame')}${L.num(s.streak)} • ` : ''}${L.count(s.badgeCount || 0, 'badge')}`}</small></span>${icon('more')}</button></li>`;
         })
         .join('')}</ul>
-      <button class="btn gold full" data-act="invite">${icon('share')}${L('اعزم صحابك أو عيلتك', 'Invite friends or family', 'ادعُ أصدقاءك أو عائلتك')}</button>
+      <button class="btn full" data-act="invite">${icon('share')}${L('اعزم صحابك أو عيلتك', 'Invite friends or family', 'ادعُ أصدقاءك أو عائلتك')}</button>
     </section>${V.sections('circle-members', {})}`;
   }
 
@@ -378,7 +378,7 @@
         <div class="pf-t"><h1 dir="auto">${esc(D.name(uid))}</h1><p class="pf-title">${esc(G.title(s.lv))}${rank ? ` • ${L(`المركز ${L.num(rank)} في الحلقة`, `#${rank} in the circle`)}` : ''}</p>
           <div class="pf-xp">${V.bar(s.span ? s.cur / s.span : 0, 'gold big')}<small>${L.of(s.cur, s.span)} XP • ${L(`فاضل ${L.num(s.toNext)} للمستوى ${L.num(s.lv + 1)}`, `${s.toNext} to level ${s.lv + 1}`, `بقي ${L.num(s.toNext)} للمستوى ${L.num(s.lv + 1)}`)}</small></div>
           ${live ? `<p class="live-t"><span class="pulse"></span>${L('في القراية دلوقتي', 'Reading right now', 'في القراءة الآن')}</p>` : ''}
-          ${!mine && D.canWrite() ? `<div class="row-btns"><button class="btn gold sm" data-act="poke" data-to="${esc(uid)}" data-kind="cheer">${icon('clap')}${L('ابعت تشجيع', 'Cheer', 'أرسل تشجيعًا')}</button><button class="btn ghost sm" data-go="shelf" data-uid="${esc(uid)}">${icon('shelf')}${L('المكتبة', 'Shelf')}</button></div>` : ''}
+          ${!mine && D.canWrite() ? `<div class="row-btns"><button class="btn sm" data-act="poke" data-to="${esc(uid)}" data-kind="cheer">${icon('clap')}${L('ابعت تشجيع', 'Cheer', 'أرسل تشجيعًا')}</button><button class="btn ghost sm" data-go="shelf" data-uid="${esc(uid)}">${icon('shelf')}${L('المكتبة', 'Shelf')}</button></div>` : ''}
         </div>
       </header>
       <section class="stat-tiles">
@@ -398,9 +398,45 @@
   };
 
   /* ---------- settings (its own tab) ---------- */
-  V.screens.settings = () => `<div class="settings-page">${settings()}<p class="credits muted sm">${L('الإيموجي المتحركة: Noto Animated Emoji من Google، برخصة CC BY 4.0.', 'Animated emoji: Noto Animated Emoji by Google, CC BY 4.0.', 'الرموز المتحركة: Noto Animated Emoji من Google، برخصة CC BY 4.0.')}</p></div>`;
+  V.screens.settings = (opts = {}) => `<div class="settings-page">${settings(opts.g)}${opts.g ? '' : `<p class="credits muted sm">${L('الإيموجي المتحركة: Noto Animated Emoji من Google، برخصة CC BY 4.0.', 'Animated emoji: Noto Animated Emoji by Google, CC BY 4.0.', 'الرموز المتحركة: Noto Animated Emoji من Google، برخصة CC BY 4.0.')}</p>`}</div>`;
 
-  function settings() {
+  /* Settings is a short list: «حسابي وعلامتي» and «اللغة والشكل» as small cards, sign-out last, and every other
+     group as one row (its name and what it is set to now) that opens a page of its own — any setting is two taps
+     away. The rows come from here and from other files (goals, reminders, auth, update); each lands in its group by
+     what it holds, so their ids, actions and event hooks stay as they were. */
+  const SET_GROUPS = () => [
+    ['account', 'user', L('حسابي وعلامتي', 'My account & mark', 'حسابي وعلامتي')],
+    ['reading', 'target', L('القراية', 'Reading', 'القراءة')],
+    ['reader', 'book', L('القارئ', 'The reader', 'القارئ')],
+    ['circle', 'users', L('الحلقة', 'The circle', 'الحلقة')],
+    ['notifications', 'bell', L('التنبيهات والأصوات', 'Reminders & sounds', 'التنبيهات والأصوات')],
+    ['look', 'globe', L('اللغة والشكل', 'Language & look', 'اللغة والمظهر')],
+    ['notes', 'note', L('ملاحظاتي والبيانات', 'My notes & data', 'ملاحظاتي وبياناتي')],
+    ['app', 'download', L('عن التطبيق', 'About the app', 'عن التطبيق')],
+    ['leave', '', ''], // the account I'm signed in with and «خروج»: last, away from everything else
+  ];
+  const SET_PAGES = ['reading', 'reader', 'circle', 'notifications', 'notes', 'app'];
+  V.actions['set-g'] = (a) => V.go('settings', { g: a.dataset.g });
+  V.actions['set-back'] = () => {
+    const t = V.trail[V.trail.length - 1];
+    if (t && t.route === 'settings' && !(t.opts || {}).g) return V.back();
+    V.go('settings', {}, true);
+  };
+  /* The longer help of a row, behind its small «؟» (the row itself keeps one line). */
+  const SET_HELP = {
+    hdon: () => [L('الفهرس', 'Contents', 'الفهرس'), L('لما تفتحه، يبقى في القارئ أداة «عنوان»: تحط بيها عناوين الفصول وإنت بتقرا، ويبقى للكتاب فهرس الحلقة كلها تستعمله. عناوين غيرك بتظهر على طول، حتى لو ده مقفول عندك.', 'When it is on, the reader has a “Heading” tool: put in chapter headings as you read, and the book gets contents the whole circle uses. Headings others put in always show, even with this off.', 'عند تفعيله تظهر في القارئ أداة «عنوان»: تضع بها عناوين الفصول أثناء القراءة، فيصير للكتاب فهرس تستعمله الحلقة كلها. عناوين غيرك تظهر دائمًا، ولو كان هذا مغلقًا عندك.')],
+    nospoil: () => [L('من غير حرق', 'No spoilers', 'بلا حرق'), L('ملاحظات الحلقة على صفحات لسه ماوصلتهاش بتستخبى لحد ما توصلها: في الأخبار والقارئ والمهام. تقدر تفتح واحدة بإيدك لو حبيت.', "The circle's notes on pages you haven't reached stay hidden until you get there: in the news, the reader and the quests. You can still open one yourself.", 'تختفي ملاحظات الحلقة على الصفحات التي لم تصلها بعد حتى تبلغها: في الأخبار والقارئ والمهام. ويمكنك فتح إحداها بنفسك.')],
+    rdfull: () => [L('اخفي شريط الساعة', 'Hide the clock bar', 'أخفِ شريط الساعة'), L('شريط التنقل بتاع الموبايل بيفضل ظاهر. اسحب من فوق تشوف الساعة.', "Your phone's navigation bar stays. Swipe down from the top to see the clock.", 'يبقى شريط التنقل في الهاتف ظاهرًا. اسحب من الأعلى لترى الساعة.')],
+  };
+  const setHelp = (k) => `<button type="button" class="set-q" data-act="set-help" data-h="${k}" aria-label="${L('يعني إيه؟', 'What is this?', 'ما معنى هذا؟')}">${icon('question')}</button>`;
+  V.actions['set-help'] = (a) => {
+    const h = SET_HELP[a.dataset.h];
+    if (!h) return;
+    const [t, x] = h();
+    V.sheet({ title: t, html: `<p class="lead">${x}</p><div class="row-btns foot"><button class="btn" data-close>${L('تمام', 'OK', 'حسنًا')}</button></div>` });
+  };
+
+  function settings(sub) {
     const m = S.members.get(S.me) || {};
     const theme = U.store.get('theme', 'light');
     const markup = `<section class="card settings">
@@ -414,10 +450,10 @@
         <button type="button" class="emo-b letter${m.emoji ? '' : ' on'}" data-act="set-emoji" data-emo="" role="radio" aria-checked="${!m.emoji}" aria-label="${L('أول حرف من اسمي', 'First letter of my name')}">${esc(Array.from(D.name(S.me).trim())[0] || '؟')}</button>
         ${V.EMOJI.map((e) => `<button type="button" class="emo-b${m.emoji === e ? ' on' : ''}" data-act="set-emoji" data-emo="${e}" role="radio" aria-checked="${m.emoji === e}" aria-label="${e}">${e}</button>`).join('')}
       </div>`}</details>
-      <div class="set-row"><span>${icon('sparkle')}<span>${L('صحابي يرموا عليّا حاجات', 'Friends can throw things at me', 'يرمي أصدقائي عليّ أشياء')}<small class="muted">${L('بلونات وطماطم وورد… من الورقات اللي بيجمعوها بالقراية', 'Balloons, tomatoes, flowers… paid with the sheets they earn by reading', 'بالونات وطماطم وورود… من الأوراق التي يجمعونها بالقراءة')}</small></span></span><label class="switch"><input type="checkbox" id="set-throws" ${m.noThrows ? '' : 'checked'}><i></i></label></div>` : ''}
+      <div class="set-row"><span>${icon('sparkle')}<span>${L('صحابي يرموا عليّا حاجات', 'Friends can throw things at me', 'يرمي أصدقائي عليّ أشياء')}<small class="muted">${L('بلونات وورد… من الورقات اللي بيجمعوها', 'Balloons, flowers… paid with sheets they earn', 'بالونات وورود… من الأوراق التي يجمعونها')}</small></span></span><label class="switch"><input type="checkbox" id="set-throws" ${m.noThrows ? '' : 'checked'}><i></i></label></div>` : ''}
       <div class="set-row"><span>${icon('lang')}${L('اللغة', 'Language')}</span><div class="seg sm">${L.langs.map((l) => `<button class="${L.lang() === l ? 'on' : ''}" data-act="${L.lang() === l ? '' : 'lang'}" data-l="${l}" lang="${l === 'en' ? 'en' : 'ar'}">${L.names[l]}</button>`).join('')}</div></div>
       ${L.isAr() ? `<div class="set-row"><span>${icon('list')}${L('الأرقام', 'Digits', 'الأرقام')}</span><div class="seg sm"><button class="${L.digits() === 'arab' ? 'on' : ''}" data-act="digits" data-d="arab" lang="ar">١٢٣</button><button class="${L.digits() === 'latn' ? 'on' : ''}" data-act="digits" data-d="latn" lang="en">123</button></div></div>` : ''}
-      <div class="set-row"><span>${icon('moon')}${L('المظهر', 'Appearance')}</span><div class="seg sm">${[['system', L('تلقائي', 'Auto')], ['light', L('فاتح', 'Light')], ['dark', L('غامق', 'Dark', 'داكن')]].map(([k, t]) => `<button class="${theme === k ? 'on' : ''}" data-act="theme" data-t="${k}">${t}</button>`).join('')}</div></div>
+      <div class="set-row"><span>${icon('moon')}${L('المظهر', 'Appearance')}</span>${V.pick('theme', theme, [['system', L('تلقائي', 'Auto'), L('زي الموبايل: فاتح بالنهار وغامق بالليل', 'Like the phone: light by day, dark at night', 'مثل الهاتف: فاتح نهارًا وداكن ليلًا')], ['light', L('فاتح', 'Light')], ['dark', L('غامق', 'Dark', 'داكن')]], L('المظهر', 'Appearance'))}</div>
       <div class="set-row"><span>${icon('calendar')}${L('التاريخ الهجري', 'Hijri date')}</span><label class="switch"><input type="checkbox" id="set-hijri" ${U.store.get('hijri', true) ? 'checked' : ''}><i></i></label></div>
       <div class="set-row"><span>${icon('sparkle')}${L('أصوات الاحتفال', 'Celebration sounds')}</span><label class="switch"><input type="checkbox" id="set-sound" ${U.store.get('sound', true) ? 'checked' : ''}><i></i></label></div>
       ${navigator.vibrate ? `<div class="set-row"><span>${icon('bolt')}${L('اهتزاز خفيف', 'Light vibration', 'اهتزاز خفيف')}</span><label class="switch"><input type="checkbox" id="set-haptics" ${U.store.get('haptics', true) ? 'checked' : ''}><i></i></label></div>` : ''}
@@ -428,42 +464,108 @@
     const page = document.createElement('template');
     page.innerHTML = markup;
     const root = page.content.firstElementChild;
-    const groups = new Map([
-      ['account', L('حسابي وعلامتي', 'My account & mark', 'حسابي وعلامتي')],
-      ['reading', L('القراية', 'Reading', 'القراءة')],
-      ['circle', L('الحلقة', 'The circle', 'الحلقة')],
-      ['notifications', L('التذكيرات والإشعارات', 'Reminders & notifications', 'التذكيرات والإشعارات')],
-      ['look', L('اللغة والمظهر', 'Language & appearance', 'اللغة والمظهر')],
-      ['notes', L('ملاحظاتي وبياناتي', 'My notes & data', 'ملاحظاتي وبياناتي')],
-      ['app', L('عن التطبيق', 'About the app', 'عن التطبيق')],
-      ['leave', ''], // the account I'm signed in with and «خروج»: last, away from everything else
-    ].map(([k, t]) => [k, { title: t, rows: [] }]));
-    let reading = false;
+    const groups = new Map(SET_GROUPS().map(([k, ic, t]) => [k, { k, ic, title: t, els: [] }]));
+    let reading = false, last = 'account';
     for (const row of [...root.children]) {
       if (row.matches('.sec-h')) continue;
       if (row.matches('.set-h')) { reading = true; continue; }
       const has = (s) => row.matches(s) || !!row.querySelector(s);
-      let group = reading ? 'reading' : 'account';
-      if (has('[data-act="lang"], [data-l], [data-act="digits"], [data-act="theme"], #set-hijri, #set-sound, #set-haptics')) group = 'look';
-      if (has('#set-throws, [data-act="circle-menu"]')) { group = 'circle'; reading = false; }
-      if (has('[id^="rem-"], [id^="set-rem"], [id^="set-inbox"], [data-act="notif-perm"], [data-act="remind-perm"]')) group = 'notifications';
-      if (has('[data-act="set-backup"]')) {
+      let group;
+      if (row.matches('.sub')) group = last; // a row under another one stays with it
+      else if (has('[data-auth="signout"]')) group = 'leave';
+      else if (has('[data-act="lang"], [data-l], [data-act="digits"], [data-pk="theme"], #set-hijri')) group = 'look';
+      else if (has('#set-sound, #set-haptics, [id^="rem-"], [id^="set-rem"], [id^="set-inbox"], [data-act="notif-perm"], [data-act="remind-perm"], .rem-ios')) group = 'notifications';
+      else if (has('#set-throws, [data-act="circle-menu"]')) { group = 'circle'; reading = false; }
+      else if (has('#set-goal-row, #set-streak-row, #set-nospoil, #set-hdon, #set-rdfocus')) group = 'reading';
+      else if (has('[data-act="set-backup"]')) {
+        // «ملاحظاتي»: two plain rows, a backup and bringing notes in
         const backup = row.querySelector('[data-act="set-backup"]');
         const imp = row.querySelector('[data-act="qn-import"]');
-        row.classList.add('set-notes');
-        row.querySelector('.row-btns').remove();
-        groups.get('notes').rows.push(row.outerHTML);
-        for (const [button, title] of [[backup, L('نسخة من ملاحظاتي', 'Back up my notes', 'نسخة من ملاحظاتي')], [imp, L('رجّع ملاحظات أو هات من Kindle', 'Restore notes or import from Kindle', 'استعد الملاحظات أو استورد من Kindle')]]) {
-          groups.get('notes').rows.push(`<div class="set-row sub"><span>${title}</span>${button.outerHTML}</div>`);
+        for (const [button, ic, title] of [[backup, 'note', L('نسخة من ملاحظاتي', 'Back up my notes', 'نسخة من ملاحظاتي')], [imp, 'upload', L('رجّع نسخة أو هات من Kindle', 'Restore a backup or import from Kindle', 'استعد نسخة أو استورد من Kindle')]]) {
+          const t = document.createElement('template');
+          t.innerHTML = `<div class="set-row"><span>${icon(ic)}${title}</span>${button.outerHTML}</div>`;
+          groups.get('notes').els.push(t.content.firstElementChild);
         }
         reading = false;
+        last = 'notes';
         continue;
-      }
-      if (has('.upd-row, [data-act="install"], a[target="_blank"]')) { group = 'app'; reading = false; }
-      if (has('[data-auth="signout"]')) group = 'leave';
-      groups.get(group).rows.push(row.outerHTML);
+      } else if (has('.upd-row, [data-act="install"], a[target="_blank"]')) { group = 'app'; reading = false; }
+      else group = reading ? 'reader' : 'account';
+      last = group;
+      groups.get(group).els.push(row);
     }
-    return `<header class="page-head"><h1>${L('الإعدادات', 'Settings', 'الإعدادات')}</h1></header>` + [...groups.values()].filter((g) => g.rows.length).map((g) => `<section class="card settings set-group${g.title ? '' : ' set-leave'}">${g.title ? `<h2 class="set-group-title">${g.title}</h2>` : ''}${g.rows.join('')}</section>`).join('');
+    const card = (g, title = g.title, cls = '') => (g.els.length ? `<section class="card settings set-group set-${g.k}${cls}">${title ? `<h2 class="set-group-title">${title}</h2>` : ''}${g.els.map((e) => e.outerHTML).join('')}</section>` : '');
+    // A sub-page: back to Settings, the group's name, its rows.
+    if (sub && SET_PAGES.includes(sub)) {
+      const g = groups.get(sub);
+      return `<button class="back" data-act="set-back">${icon('back', 'flip')}<span>${L('الإعدادات', 'Settings', 'الإعدادات')}</span></button>
+        <header class="page-head set-sub-h"><h1>${g.title}</h1></header>
+        ${card(g, '') || `<p class="muted">${L('مفيش حاجة هنا دلوقتي.', 'Nothing here right now.', 'لا شيء هنا الآن.')}</p>`}`;
+    }
+    // What each group is set to now, in a few words, read off its own controls.
+    const txt = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
+    const find = (k, s) => {
+      for (const r of groups.get(k).els) {
+        const e = r.matches(s) ? r : r.querySelector(s);
+        if (e) return e;
+      }
+      return null;
+    };
+    const on = (k, s) => {
+      const e = find(k, s);
+      return !!(e && e.hasAttribute('checked'));
+    };
+    const label = (r) => {
+      const s = r && r.querySelector(':scope > span');
+      if (!s) return '';
+      const c = s.cloneNode(true);
+      c.querySelectorAll('small, svg, button').forEach((x) => x.remove());
+      return txt(c);
+    };
+    const summary = {
+      reading: () => {
+        const g = find('reading', '#set-goal-row .pick > span');
+        const s = find('reading', '[data-act="streak-mode"].on');
+        return [txt(g), s ? L(`سلسلة ${txt(s)}`, `${txt(s).toLowerCase()} streak`, `سلسلة ${txt(s)}`) : ''].filter(Boolean).join(' • ') || label(groups.get('reading').els[0]);
+      },
+      reader: () => {
+        const p = find('reader', '[data-act="rd-paged"].on');
+        const m = find('reader', '[data-pk="rd-marks"] > span');
+        return [txt(p), m ? L(`الإضافات: ${txt(m)}`, `Marks: ${txt(m)}`, `الإضافات: ${txt(m)}`) : ''].filter(Boolean).join(' • ');
+      },
+      circle: () => {
+        const b = find('circle', '[data-act="circle-menu"]');
+        const r = b && b.closest('.set-row');
+        return txt(r && r.querySelector('b')) || label(groups.get('circle').els[0]);
+      },
+      notifications: () => {
+        const h = find('notifications', '#set-remind-hour option[selected]');
+        const bits = [on('notifications', '#set-remind') ? L(`تذكير ${txt(h)}`, `Reminder at ${txt(h)}`, `تذكير ${txt(h)}`) : '', on('notifications', '#set-inbox') ? L('إشعارات التشجيع', 'Cheer notifications', 'إشعارات التشجيع') : '', on('notifications', '#set-sound') ? L('أصوات الاحتفال', 'Celebration sounds', 'أصوات الاحتفال') : '', on('notifications', '#set-haptics') ? L('الاهتزاز', 'Vibration', 'الاهتزاز') : ''].filter(Boolean);
+        return bits.length ? bits.join(' • ') : L('كله مقفول', 'All off', 'كلها مغلقة');
+      },
+      notes: () => L('نسخة احتياطية واستيراد من Kindle', 'Backup and Kindle import', 'نسخة احتياطية واستيراد من Kindle'),
+      app: () => {
+        const v = find('app', '.upd-row > span b');
+        return v ? L(`النسخة ${txt(v)}`, `Version ${txt(v)}`, `النسخة ${txt(v)}`) : label(groups.get('app').els[0]);
+      },
+    };
+    const nav = (ks) => {
+      const gs = ks.map((k) => groups.get(k)).filter((g) => g.els.length);
+      if (!gs.length) return '';
+      return `<nav class="card settings set-group set-navs">${gs.map((g) => {
+        const s = summary[g.k] ? summary[g.k]() : '';
+        return `<button class="set-nav" data-act="set-g" data-g="${g.k}">${icon(g.ic)}<span><b>${g.title}</b>${s ? `<small>${esc(s)}</small>` : ''}</span>${icon('fwd', 'flip-rtl set-go')}</button>`;
+      }).join('')}</nav>`;
+    };
+    // an update waiting is worth seeing without looking for it
+    const upd = groups.get('app').els.find((e) => e.matches('.upd-row') && e.querySelector('[data-act="app-update"]'));
+    return `<header class="page-head"><h1>${L('الإعدادات', 'Settings', 'الإعدادات')}</h1></header>
+      ${upd ? `<section class="card settings set-group set-upd">${upd.outerHTML}</section>` : ''}
+      ${card(groups.get('account'))}
+      ${nav(['reading', 'reader', 'circle', 'notifications'])}
+      ${card(groups.get('look'))}
+      ${nav(['notes', 'app'])}
+      ${card(groups.get('leave'), '', ' set-leave')}`;
   }
   /* Reader preferences (this device): tools side when sideways, whose marks show, page turning. */
   function readingSettings() {
@@ -472,21 +574,23 @@
     const seg = (act, cur, opts) => `<div class="seg sm">${opts.map(([k, t]) => `<button class="${cur === k ? 'on' : ''}" data-act="${act}" data-v="${k}" aria-pressed="${cur === k}">${t}</button>`).join('')}</div>`;
     const paged = !!U.store.get('readerPrefs', {}).paged;
     const native = !!(A.Sys && A.Sys.canOrient && A.Sys.canOrient());
+    // «القراية» first (goal, streak, spoilers, contents, focus), then «القارئ» (how the book shows and turns);
+    // each row says what it is in one line, the longer help sits behind «؟»
     return `<h3 class="set-h">${icon('book')}${L('القراءة', 'Reading')}</h3>
       ${V.goalSettings ? V.goalSettings() : ''}
-      <div class="set-row"><span>${icon('book')}<span>${L('شكل الكتاب', 'Book look')}<small class="muted">${L('في وضع صفحة صفحة: غلاف وحافة ورق زي الكتاب', 'In page-by-page mode: a cover board and page edges, like a book', 'في وضع صفحة بصفحة: غلاف وحافة أوراق مثل الكتاب')}</small></span></span><label class="switch"><input type="checkbox" id="set-rdbook" ${R.bookPref() ? 'checked' : ''}><i></i></label></div>
-      <div class="set-row"><span>${icon('bookmark')}<span>${L('نقط «وقفت هنا» على الحافة', '«Stopped here» dots on the edge', 'نقاط «وقفت هنا» على الحافة')}<small class="muted">${L('دوس على نقطة تعلّم السطر اللي وقفت عنده', 'Tap a dot to mark the line where you stopped', 'اضغط نقطة لتعلّم السطر الذي توقفت عنده')}</small></span></span>${V.pick('rd-pillshow', R.pillShow(), [['always', L('دايماً', 'Always', 'دائمًا')], ['bars', L('مع الأزرار', 'With the bars')], ['off', L('مخفية', 'Off')]], L('نقط «وقفت هنا»', '«Stopped here» dots', 'نقاط «وقفت هنا»'))}</div>
-      ${R.pillShow() !== 'off' ? `<div class="set-row sub"><span>${L('عدد النقط', 'How many dots', 'عدد النقاط')}</span>${seg('rd-pillcount', String(R.pillCount()), [['8', L.num(8)], ['12', L.num(12)], ['20', L.num(20)]])}</div>
+      <div class="set-row"><span>${icon('lock')}<span><span class="set-tl">${L('من غير حرق', 'No spoilers', 'بلا حرق')}${setHelp('nospoil')}</span><small class="muted">${L('ملاحظات الصفحات اللي قدامك تستناك', 'Notes on pages ahead wait for you', 'ملاحظات الصفحات التالية تنتظرك')}</small></span></span><label class="switch"><input type="checkbox" id="set-nospoil" ${V.noSpoil() ? 'checked' : ''}><i></i></label></div>
+      <div class="set-row"><span>${icon('list')}<span><span class="set-tl">${L('الفهرس', 'Contents', 'الفهرس')}${setHelp('hdon')}</span><small class="muted">${L('تحط عناوين الفصول وإنت بتقرا', 'Put in chapter headings as you read', 'تضع عناوين الفصول أثناء القراءة')}</small></span></span><label class="switch"><input type="checkbox" id="set-hdon" ${A.Hd && A.Hd.on() ? 'checked' : ''}><i></i></label></div>
+      <div class="set-row"><span>${icon('clock')}<span>${L('اقترح قعدة تركيز', 'Suggest a focus session', 'اقترح جلسة تركيز')}<small class="muted">${L('مرة في اليوم لما تفتح كتاب', 'Once a day when you open a book', 'مرة في اليوم عند فتح كتاب')}</small></span></span><label class="switch"><input type="checkbox" id="set-rdfocus" ${R.focusAsk && R.focusAsk() ? 'checked' : ''}><i></i></label></div>
+      <div class="set-row"><span>${icon('scroll')}${L('التقليب', 'Page turning')}</span>${seg('rd-paged', paged ? 'page' : 'scroll', [['page', L('صفحة صفحة', 'Page by page', 'صفحة بصفحة')], ['scroll', L('متواصل', 'Continuous')]])}</div>
+      <div class="set-row"><span>${icon('eye')}<span>${L('الإضافات على الصفحات', 'Highlights and notes on pages')}<small class="muted">${L('وكمان من زرار العين في القارئ', 'Also from the eye button in the reader', 'وأيضًا من زر العين في القارئ')}</small></span></span>${V.pick('rd-marks', R.marksPref(), [['all', L('الكل', 'Everyone')], ['mine', L('بتاعتي', 'Mine', 'إضافاتي')], ['none', L('ولا حاجة', 'None', 'لا شيء')], ...(R.marksPref() === 'custom' ? [['custom', L('على مزاجي', 'Custom', 'مخصص')]] : [])], L('الإضافات على الصفحات', 'Highlights and notes on pages'))}</div>
+      <div class="set-row"><span>${icon('book')}<span>${L('شكل الكتاب', 'Book look')}<small class="muted">${L('غلاف وحافة ورق في صفحة صفحة', 'Cover and page edges, page by page', 'غلاف وحافة أوراق في صفحة بصفحة')}</small></span></span><label class="switch"><input type="checkbox" id="set-rdbook" ${R.bookPref() ? 'checked' : ''}><i></i></label></div>
+      <div class="set-row"><span>${icon('bookmark')}<span>${L('نقط «وقفت هنا»', '«Stopped here» dots', 'نقاط «وقفت هنا»')}<small class="muted">${L('على الحافة: دوس تعلّم السطر', 'On the edge: tap to mark the line', 'على الحافة: اضغط لتعلّم السطر')}</small></span></span>${V.pick('rd-pillshow', R.pillShow(), [['always', L('دايماً', 'Always', 'دائمًا')], ['bars', L('مع الأزرار', 'With the bars')], ['off', L('مخفية', 'Off')]], L('نقط «وقفت هنا»', '«Stopped here» dots', 'نقاط «وقفت هنا»'))}</div>
+      ${R.pillShow() !== 'off' ? `<div class="set-row sub"><span>${L('عدد النقط', 'How many dots', 'عدد النقاط')}</span>${V.pick('rd-pillcount', String(R.pillCount()), [['8', L.num(8)], ['12', L.num(12)], ['20', L.num(20)]], L('عدد النقط', 'How many dots', 'عدد النقاط'))}</div>
       <div class="set-row sub"><span>${L('لون الخط', 'Line colour', 'لون الخط')}</span><div class="seg sm swatches">${[['green', 'var(--jade)', L('أخضر', 'Green')], ['gold', 'var(--gold)', L('دهبي', 'Gold', 'ذهبي')], ['red', 'var(--rubric)', L('أحمر', 'Red')], ['blue', 'var(--lapis)', L('أزرق', 'Blue')]].map(([k, c, t]) => `<button class="${R.lineColor() === k ? 'on' : ''}" data-act="rd-linecolor" data-v="${k}" aria-pressed="${R.lineColor() === k}" aria-label="${t}" title="${t}"><i style="--c:${c}"></i></button>`).join('')}</div></div>` : ''}
       ${native ? `<div class="set-row"><span>${icon('swap')}${L('اتجاه القراية', 'Reading orientation', 'اتجاه القراءة')}</span>${V.pick('rd-orient', R.orientPref(), [['auto', L('حسب الموبايل', 'Follow phone', 'حسب الهاتف')], ['portrait', L('بالطول', 'Upright', 'عمودي')], ['landscape', L('بالعرض', 'Sideways', 'أفقي')]], L('اتجاه القراية', 'Reading orientation', 'اتجاه القراءة'))}</div>` : ''}
-      <div class="set-row"><span>${icon('swap')}<span>${L('اقترح القراية بالعرض', 'Suggest reading sideways', 'اقترح القراءة الأفقية')}<small class="muted">${L('تلميح لما تفتح كتاب والموبايل بالطول', 'A hint when you open a book upright', 'تلميح عند فتح كتاب والهاتف عمودي')}</small></span></span><label class="switch"><input type="checkbox" id="set-rdask" ${R.orientAsk() ? 'checked' : ''}><i></i></label></div>
-      <div class="set-row"><span>${icon('clock')}<span>${L('اقترح قعدة تركيز', 'Suggest a focus session', 'اقترح جلسة تركيز')}<small class="muted">${L('مرة في اليوم لما تفتح كتاب', 'Once a day when you open a book', 'مرة في اليوم عند فتح كتاب')}</small></span></span><label class="switch"><input type="checkbox" id="set-rdfocus" ${R.focusAsk && R.focusAsk() ? 'checked' : ''}><i></i></label></div>
-      <div class="set-row"><span>${icon('swap')}<span>${L('مكان الأدوات بالعرض', 'Tools side when sideways', 'مكان الأدوات أفقيًا')}<small class="muted">${L('القلم والملاحظة وشريط الصفحات', 'Highlight, note and the page slider')}</small></span></span>${seg('rd-tools', R.toolsSide(), [['right', L('يمين', 'Right')], ['left', L('شمال', 'Left', 'يسار')]])}</div>
-      <div class="set-row"><span>${icon('lock')}<span>${L('من غير حرق', 'No spoilers', 'بلا حرق')}<small class="muted">${L('ملاحظات الحلقة على صفحات لسه ماوصلتهاش تستناك', "The circle's notes on pages ahead of you wait for you", 'ملاحظات الحلقة على صفحات لم تصلها بعد تنتظرك')}</small></span></span><label class="switch"><input type="checkbox" id="set-nospoil" ${V.noSpoil() ? 'checked' : ''}><i></i></label></div>
-      <div class="set-row"><span>${icon('list')}<span>${L('الفهرس', 'Contents', 'الفهرس')}<small class="muted">${L('تحط عناوين الفصول وإنت بتقرا. عناوين غيرك بتظهر على طول.', 'Put in chapter headings while you read. Others’ headings always show.', 'تضع عناوين الفصول أثناء القراءة. عناوين غيرك تظهر دائمًا.')}</small></span></span><label class="switch"><input type="checkbox" id="set-hdon" ${A.Hd && A.Hd.on() ? 'checked' : ''}><i></i></label></div>
-      <div class="set-row"><span>${icon('eye')}<span>${L('الإضافات على الصفحات', 'Highlights and notes on pages')}<small class="muted">${L('وكمان من زرار العين في القارئ', 'Also from the eye button in the reader', 'وأيضًا من زر العين في القارئ')}</small></span></span>${V.pick('rd-marks', R.marksPref(), [['all', L('الكل', 'Everyone')], ['mine', L('بتاعتي', 'Mine', 'إضافاتي')], ['none', L('ولا حاجة', 'None', 'لا شيء')], ...(R.marksPref() === 'custom' ? [['custom', L('على مزاجي', 'Custom', 'مخصص')]] : [])], L('الإضافات على الصفحات', 'Highlights and notes on pages'))}</div>
-      <div class="set-row"><span>${icon('scroll')}${L('التقليب', 'Page turning')}</span>${seg('rd-paged', paged ? 'page' : 'scroll', [['page', L('صفحة صفحة', 'Page by page', 'صفحة بصفحة')], ['scroll', L('متواصل', 'Continuous')]])}</div>
-      ${A.P && A.P.native ? `<div class="set-row"><span>${icon('fit')}<span>${L('اخفي شريط الساعة وقت القراية', 'Hide the clock bar while reading', 'أخفِ شريط الساعة أثناء القراءة')}<small class="muted">${L('شريط التنقل بتاع الموبايل بيفضل ظاهر. اسحب من فوق تشوف الساعة.', "Your phone's navigation bar stays. Swipe down from the top to see the clock.", 'يبقى شريط التنقل في الهاتف ظاهرًا. اسحب من الأعلى لترى الساعة.')}</small></span></span><label class="switch"><input type="checkbox" id="set-rdfull" ${R.fullPref() ? 'checked' : ''}><i></i></label></div>` : ''}`;
+      <div class="set-row"><span>${icon('swap')}<span>${L('اقترح القراية بالعرض', 'Suggest reading sideways', 'اقترح القراءة الأفقية')}<small class="muted">${L('لما تفتح كتاب والموبايل بالطول', 'When you open a book upright', 'عند فتح كتاب والهاتف عمودي')}</small></span></span><label class="switch"><input type="checkbox" id="set-rdask" ${R.orientAsk() ? 'checked' : ''}><i></i></label></div>
+      <div class="set-row"><span>${icon('swap')}<span>${L('مكان الأدوات بالعرض', 'Tools side when sideways', 'مكان الأدوات أفقيًا')}<small class="muted">${L('القلم وشريط الصفحات', 'Pen and page slider', 'القلم وشريط الصفحات')}</small></span></span>${seg('rd-tools', R.toolsSide(), [['right', L('يمين', 'Right')], ['left', L('شمال', 'Left', 'يسار')]])}</div>
+      ${A.P && A.P.native ? `<div class="set-row"><span>${icon('fit')}<span><span class="set-tl">${L('اخفي شريط الساعة', 'Hide the clock bar', 'أخفِ شريط الساعة')}${setHelp('rdfull')}</span><small class="muted">${L('وقت القراية بس', 'Only while reading', 'أثناء القراءة فقط')}</small></span></span><label class="switch"><input type="checkbox" id="set-rdfull" ${R.fullPref() ? 'checked' : ''}><i></i></label></div>` : ''}`;
   }
   V.actions.digits = (a) => {
     L.setDigits(a.dataset.d);
@@ -531,7 +635,9 @@
     V.render();
   };
   V.actions.theme = (a) => {
-    U.store.set('theme', a.dataset.t);
+    const t = a.dataset.t || a.dataset.v; // a button (data-t) or Settings' menu (data-v)
+    if (!['system', 'light', 'dark'].includes(t)) return; // (the reader's page looks have their own)
+    U.store.set('theme', t);
     V.applyTheme();
     V.render();
   };

@@ -36,7 +36,7 @@ const closeAll = async (p) => {
     await a.setInputFiles('#ab-file', PDF);
     await a.waitForSelector('#ab-form', { timeout: 30000 });
     await a.fill('#ab-form input[name="title"], #ab-title', 'التاريخ الإسلامي الوجيز').catch(() => {});
-    await a.click('#ab-form button.btn.gold');
+    await a.click('#ab-form button.btn.big');
     await a.waitForSelector('#pl-form', { timeout: 30000 });
     await a.fill('#pl-per', '4');
     await a.click('#pl-form .row-btns.end > .btn:last-child');

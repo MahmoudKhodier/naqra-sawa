@@ -157,7 +157,7 @@ const noRecap = (p) =>
       await H.shot(a, 'p02-add-form');
       await a.$eval('#ab-cloud', (e) => e.closest('.my-up').scrollIntoView({ block: 'center' }));
       await H.shot(a, 'p02-add-form-switch');
-      await a.click('#ab-form button.btn.gold');
+      await a.click('#ab-form button.btn.big');
       await until(a, 'private book saved', () => window.A.S.myBooks.size === 1, null, 30000);
       await readerReady(a);
       assert(!(await a.$('#pl-form')), 'the reading-plan wizard opened for a private book');
@@ -359,7 +359,7 @@ const noRecap = (p) =>
       await a.waitForSelector('#ab-form', { timeout: 30000 });
       await a.click('#ab-form label.my-up');
       assert(await a.$eval('#ab-cloud', (e) => e.checked), 'the switch did not turn on');
-      await a.click('#ab-form button.btn.gold');
+      await a.click('#ab-form button.btn.big');
       await until(a, 'private book saved', () => window.A.S.myBooks.size === 1, null, 30000);
       await readerReady(a);
       const bk = await a.evaluate(() => [...window.A.S.myBooks.values()][0]);

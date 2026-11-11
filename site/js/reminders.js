@@ -116,7 +116,7 @@
   const dailySettings = () => {
     if (!R.available()) {
       if (!P.native && isIOS && !standalone() && P.cfg.vapidPublicKey)
-        return `<div class="set-row"><span>${icon('clock')}${L('عشان التذكير يشتغل على آيفون: من Safari دوس مشاركة ← «إضافة إلى الشاشة الرئيسية» وافتح التطبيق من هناك.', 'For reminders on iPhone: in Safari tap Share → “Add to Home Screen”, then open the app from there.', 'لتفعيل التذكير على آيفون: في Safari اضغط مشاركة ← «إضافة إلى الشاشة الرئيسية» ثم افتح التطبيق من هناك.')}</span></div>`;
+        return `<div class="set-row rem-ios"><span>${icon('clock')}${L('عشان التذكير يشتغل على آيفون: من Safari دوس مشاركة ← «إضافة إلى الشاشة الرئيسية» وافتح التطبيق من هناك.', 'For reminders on iPhone: in Safari tap Share → “Add to Home Screen”, then open the app from there.', 'لتفعيل التذكير على آيفون: في Safari اضغط مشاركة ← «إضافة إلى الشاشة الرئيسية» ثم افتح التطبيق من هناك.')}</span></div>`;
       return '';
     }
     const p = pref();
@@ -227,7 +227,7 @@
   function inboxSettings() {
     if (!IN.available()) return '';
     const on = !!(ipref() || {}).on;
-    return `<div class="set-row" id="set-inbox-row"><span>${icon('bell')}<span>${L('إشعارات التشجيع والردود', 'Cheer and reply notifications', 'إشعارات التشجيع والردود')}<small class="muted">${L('بتوصلك حتى والتطبيق مقفول (كل ربع ساعة تقريبًا)', 'Even when the app is closed (about every 15 minutes)', 'تصلك حتى والتطبيق مغلق (كل ربع ساعة تقريبًا)')}</small></span></span><label class="switch"><input type="checkbox" id="set-inbox" ${on ? 'checked' : ''}><i></i></label></div>`;
+    return `<div class="set-row" id="set-inbox-row"><span>${icon('bell')}<span>${L('إشعارات التشجيع والردود', 'Cheer and reply notifications', 'إشعارات التشجيع والردود')}<small class="muted">${L('بتوصلك حتى والتطبيق مقفول', 'Even when the app is closed', 'تصلك حتى والتطبيق مغلق')}</small></span></span><label class="switch"><input type="checkbox" id="set-inbox" ${on ? 'checked' : ''}><i></i></label></div>`;
   }
 
   /* Asked once, gently: a few seconds after the app is ready, when nothing else is on screen. */

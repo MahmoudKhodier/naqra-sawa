@@ -53,12 +53,12 @@
     const all = [...S.books.values()].sort((a, b) => String(b.addedAt).localeCompare(String(a.addedAt)));
     const by = (st) => all.filter((b) => (b.status || 'reading') === st);
     const sec = (title, list, empty, rows) =>
-      `<section class="lib-sec"><h2>${title}${list.length ? ` <small class="cnt">${L.num(list.length)}</small>` : ''}</h2>${list.length ? `<div class="rcards">${list.map(rows ? rcard : tile).join('')}</div>` : `<p class="muted sm">${empty}</p>`}</section>`;
+      `<section class="lib-sec"><h2>${title}${list.length > 1 ? ` <small class="cnt">${L.num(list.length)}</small>` : ''}</h2>${list.length ? `<div class="rcards">${list.map(rows ? rcard : tile).join('')}</div>` : `<p class="muted sm">${empty}</p>`}</section>`;
     const q = String((V.state.opts || {}).q || '').trim();
     const search = all.length ? `<label class="sh-search lib-search">${icon('search')}<input id="lib-q" type="search" dir="auto" enterkeyhint="search" autocomplete="off" placeholder="${L('دوّر على كتاب أو اسم فصل…', 'Search a book or a chapter’s name…', 'ابحث عن كتاب أو اسم فصل…')}" value="${esc(q)}" aria-label="${L('دوّر في كتبنا', 'Search our books', 'ابحث في كتبنا')}"></label>` : '';
     return `<div class="books">
       <header class="page-head"><div><h1>${L('كتبنا', 'Our books')}</h1><p class="muted">${L('الكتب اللي الحلقة بتقرأها أو هتقرأها', 'What the circle is reading and will read', 'الكتب التي تقرؤها الحلقة أو ستقرؤها')}</p></div>
-        ${D.canWrite() ? `<button class="btn gold" data-act="add-book">${icon('upload')}${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}</button>` : ''}</header>
+        ${D.canWrite() ? `<button class="btn" data-act="add-book">${icon('upload')}${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}</button>` : ''}</header>
       ${search}
       ${q ? libFound(all, q) : `${sec(L('بنقرأ دلوقتي', 'Reading now', 'نقرأ الآن'), by('reading'), L('مفيش كتاب شغال دلوقتي.', 'Nothing in progress right now.', 'لا يوجد كتاب قيد القراءة الآن.'), true)}
       ${sec(L('الجاي', 'Up next', 'التالي'), by('planned'), L('ضيف كتاب واختار «بعدين».', 'Add a book and choose “Later”.', 'أضف كتابًا واختر «لاحقًا».'))}
@@ -87,7 +87,7 @@
         .join('')}</section>`);
     }
     if (!books.length && !groups.length) return `<p class="muted lib-none">${L(`مالقيتش كتاب ولا فصل فيه «${esc(q)}».`, `No book or chapter matches «${esc(q)}».`, `لم أجد كتابًا ولا فصلًا فيه «${esc(q)}».`)}</p>`;
-    return `${books.length ? `<section class="lib-sec"><h2>${L('كتب', 'Books', 'كتب')} <small class="cnt">${L.num(books.length)}</small></h2><div class="rcards">${books.map(rcard).join('')}</div></section>` : ''}
+    return `${books.length ? `<section class="lib-sec"><h2>${L('كتب', 'Books', 'كتب')}${books.length > 1 ? ` <small class="cnt">${L.num(books.length)}</small>` : ''}</h2><div class="rcards">${books.map(rcard).join('')}</div></section>` : ''}
       ${groups.length ? `<section class="lib-sec"><h2>${L('في الفهارس', 'In the contents', 'في الفهارس')} <small class="cnt">${L.num(n)}</small></h2>${groups.join('')}</section>` : ''}`;
   }
   document.addEventListener('input', (e) => {
@@ -295,12 +295,16 @@
     const per = G.typSize(ws);
     const even = ws.every((w) => w.to - w.from + 1 === per || w === ws[ws.length - 1]);
     const every = G.wirdLen(ws[0]); // in reading days (a week-long one stays 7)
-    return `<div class="plan-head"><p>${even ? '' : L('حوالي ', 'About ', 'نحو ')}${L(`${L.count(per, 'page')} ${every === 1 ? 'كل يوم' : every === 7 ? 'كل أسبوع' : `كل ${L.count(every, 'day')}`} • من ${L.dayShort(ws[0].start)} لـ ${L.dayShort(ws[ws.length - 1].due)}`, `${per} pages ${every === 1 ? 'a day' : every === 7 ? 'a week' : `every ${every} days`} • ${L.dayShort(ws[0].start)} – ${L.dayShort(ws[ws.length - 1].due)}`, `${L.count(per, 'page', 'nom')} ${every === 1 ? 'كل يوم' : every === 7 ? 'كل أسبوع' : `كل ${L.count(every, 'day')}`} • من ${L.dayShort(ws[0].start)} إلى ${L.dayShort(ws[ws.length - 1].due)}`)}</p>${V.canPlan(b) ? `<button class="btn ghost sm" data-act="plan" data-b="${esc(b.id)}">${icon('edit')}${L('عدّل الخطة', 'Edit plan')}</button>` : ''}</div>
+    // «٧–١٦ نوفمبر» when the plan starts and ends in the same month (one line beside «عدّل الخطة»)
+    const d0 = ws[0].start, d1 = ws[ws.length - 1].due;
+    const span = L.isAr() && d0.slice(0, 7) === d1.slice(0, 7) ? `${L.num(+d0.slice(8))}–${L.dayShort(d1)}` : '';
+    return `<div class="plan-head"><p>${even ? '' : L('حوالي ', 'About ', 'نحو ')}${span ? L(`${L.count(per, 'page')} ${every === 1 ? 'كل يوم' : every === 7 ? 'كل أسبوع' : `كل ${L.count(every, 'day')}`} • ${span}`, '', `${L.count(per, 'page', 'nom')} ${every === 1 ? 'كل يوم' : every === 7 ? 'كل أسبوع' : `كل ${L.count(every, 'day')}`} • ${span}`) : L(`${L.count(per, 'page')} ${every === 1 ? 'كل يوم' : every === 7 ? 'كل أسبوع' : `كل ${L.count(every, 'day')}`} • من ${L.dayShort(ws[0].start)} لـ ${L.dayShort(ws[ws.length - 1].due)}`, `${per} pages ${every === 1 ? 'a day' : every === 7 ? 'a week' : `every ${every} days`} • ${L.dayShort(ws[0].start)} – ${L.dayShort(ws[ws.length - 1].due)}`, `${L.count(per, 'page', 'nom')} ${every === 1 ? 'كل يوم' : every === 7 ? 'كل أسبوع' : `كل ${L.count(every, 'day')}`} • من ${L.dayShort(ws[0].start)} إلى ${L.dayShort(ws[ws.length - 1].due)}`)}</p>${V.canPlan(b) ? `<button class="btn ghost sm" data-act="plan" data-b="${esc(b.id)}">${icon('edit')}${L('عدّل الخطة', 'Edit plan')}</button>` : ''}</div>
       ${nowCard(b, ws, members)}
       ${planViews()}
       ${planView() === 'list' ? wirdList(b, ws, members) : planView() === 'ch' ? wirdChapters(b, ws, members) : wirdCal(b, ws, members)}`;
   }
-  const planView = () => ({ list: 'list', ch: 'ch' })[U.store.get('planView', 'cal')] || 'cal';
+  // someone who never chose sees the list (the easiest to read); a choice made is kept on this phone
+  const planView = () => ({ cal: 'cal', ch: 'ch' })[U.store.get('planView', 'list')] || 'list';
   const planViews = () => {
     const v = planView();
     return `<div class="segs plan-views" role="tablist">${[['cal', 'calendar', L('تقويم', 'Calendar', 'تقويم')], ['list', 'list', L('قايمة', 'List', 'قائمة')], ['ch', 'book', L('فصول', 'Chapters', 'فصول')]].map(([k, ic, t]) => `<button role="tab" class="${v === k ? 'on' : ''}" aria-selected="${v === k}" data-act="plan-view" data-v="${k}">${icon(ic)}<span>${t}</span></button>`).join('')}</div>`;
@@ -354,11 +358,13 @@
     const curDone = st === 'done' || st === 'late-done';
     const seen = U.rangesCountIn(prog && prog.seen, cur.from, cur.to);
     const total = cur.to - cur.from + 1;
+    // three steps: which portion (bold), how far I am (one line), then when it's due beside who finished it; › opens it
     return `<button class="card wc-now" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(cur.id)}">
         ${V.star(L.num(cur.n), curDone ? 'jade' : st === 'late' ? 'rubric' : 'gold')}
         <span class="wc-now-t"><b>${L(`الورد ${L.num(cur.n)}`, `Portion ${cur.n}`)} • ${L('ص', 'p.')} ${L.num(cur.from)}–${L.num(cur.to)}</b>
-        <small>${curDone ? L('خلّصت الخطة كلها 🎉', 'You finished the whole plan 🎉', 'أنهيت الخطة كلها 🎉') : `${seen >= total ? L(`قريت ${L.of(seen, total)}`, `${L.of(seen, total)} read`, `قرأت ${L.of(seen, total)}`) : seen ? `${L(`قريت ${L.of(seen, total)}`, `${L.of(seen, total)} read`, `قرأت ${L.of(seen, total)}`)} • ${L(`فاضل حوالي ${G.timeText(G.minutesFor(total - seen))}`, `about ${G.timeText(G.minutesFor(total - seen))} left`, `بقي نحو ${G.timeText(G.minutesFor(total - seen))}`)}` : `${L.count(total, 'page')} • ${L(`حوالي ${G.timeText(G.minutesFor(total))}`, `about ${G.timeText(G.minutesFor(total))}`, `نحو ${G.timeText(G.minutesFor(total))}`)}`}<br><span class="due ${st}">${L.due(cur.due)}</span>`}</small>
-        ${curFins.length ? `<span class="wc-now-f">${curFins.slice(0, 5).map((u) => D.avatar(u, 'xs')).join('')}<small>${L('خلّصوه', 'finished it', 'أنهوه')}</small></span>` : ''}</span>
+        <small>${curDone ? L('خلّصت الخطة كلها 🎉', 'You finished the whole plan 🎉', 'أنهيت الخطة كلها 🎉') : seen >= total ? L(`قريت ${L.of(seen, total)}`, `${L.of(seen, total)} read`, `قرأت ${L.of(seen, total)}`) : seen ? `${L(`قريت ${L.of(seen, total)}`, `${L.of(seen, total)} read`, `قرأت ${L.of(seen, total)}`)} • ${L(`فاضل حوالي ${G.timeText(G.minutesFor(total - seen))}`, `about ${G.timeText(G.minutesFor(total - seen))} left`, `بقي نحو ${G.timeText(G.minutesFor(total - seen))}`)}` : `${L.count(total, 'page')} • ${L(`حوالي ${G.timeText(G.minutesFor(total))}`, `about ${G.timeText(G.minutesFor(total))}`, `نحو ${G.timeText(G.minutesFor(total))}`)}`}</small>
+        ${!curDone || curFins.length ? `<span class="wc-now-f">${curDone ? '' : `<span class="due ${st}">${L.due(cur.due)}</span>`}${curFins.length ? `<span class="wc-now-avs">${curFins.slice(0, 5).map((u) => D.avatar(u, 'xs')).join('')}<small>${L('خلّصوه', 'finished it', 'أنهوه')}</small></span>` : ''}</span>` : ''}</span>
+        ${icon('fwd', 'flip-rtl wc-now-go')}
       </button>`;
   }
 
@@ -409,7 +415,8 @@
     const pastOk = A.Off ? A.Off.pastFrom() : today;
     const others = Math.max(1, members.filter((u) => u !== S.me).length);
     const typ = G.typSize(ws);
-    let hasGap = false, hasOdd = false;
+    let hasGap = false, hasOdd = false, hasF = false, hasOff = false;
+    const seenK = new Set(); // the states on this calendar: the key below names only those
     let head = '';
     for (let i = 0; i < 7; i++) head += `<span class="wc-h">${L.weekday(U.addDays(first, i))}</span>`;
     let rows = '', mo = '';
@@ -423,6 +430,7 @@
         const d = U.addDays(wk, i);
         const w = byDay.get(d);
         const off = G.isOff(d, offc);
+        if (off && d >= ws[0].start && d <= lastDay) hasOff = true;
         const dn = `<span class="wc-d">${L.num(+d.slice(8))}</span>`;
         if (!w && !off && G.gapDay(b, d, offc)) {
           hasGap = true;
@@ -438,6 +446,8 @@
         }
         const lead = d === w.start || i === 0; // the portion's first day, or its first day in this row
         const f = lead ? fins(w).filter((u) => u !== S.me).length : 0;
+        if (f) hasF = true;
+        if (lead) for (const k of calCls(w).split(' ')) seenK.add(k === 'soon' ? 'none' : k);
         const unread = lead && V.unread(b.id, w.id);
         const label = `${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)} • ${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)} • ${L.count(w.to - w.from + 1, 'page')}`;
         rows += `<button class="wc-c ${calCls(w)}${lead ? '' : ' cont'}${off ? ' off' : ''}${d === today ? ' today' : ''}" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-d="${d}" aria-label="${esc(label)}${off ? ' • 🌴' : ''}">${dn}${lead ? `<b>${L.num(w.n)}</b><small class="wc-pg${G.oddSize(w, typ) ? ((hasOdd = true), ' odd') : ''}">${icon('file')}<span>${L.num(w.to - w.from + 1)}</span></small>` : ''}${
@@ -446,7 +456,7 @@
       }
     }
     return `<div class="wcal" role="grid">${head}${rows}</div>
-      ${V.portionKey(`<span class="pk-pg">${icon('file')}${L('عدد صفحات الورد', 'Pages in the portion', 'عدد صفحات الورد')}</span><span><i class="k-f"></i>${L('خلّصوه من الحلقة', 'Finished in the circle', 'أنهوه من الحلقة')}</span>${offc.none ? '' : `<span>🌴 ${L('إجازة', 'Day off', 'إجازة')}</span>`}${hasGap ? `<span>🔄 ${L('يوم تعويض', 'Catch-up day', 'يوم تعويض')}</span>` : ''}${hasOdd ? `<span><b class="odd-k">${icon('file')}${L.num(26)}</b>${L('أطول أو أقصر من العادي بكتير', 'Much longer or shorter than usual', 'أطول أو أقصر من المعتاد بكثير')}</span>` : ''}`, 'wc-key')}${canOff ? `<p class="wc-off-h muted sm">${L('دوس على يوم عشان تعمله إجازة 🌴 — حتى لو فات (لحد أسبوع)', 'Tap a day to make it a day off 🌴 — even a past one (up to a week)', 'المس يومًا لتجعله إجازة 🌴 — ولو مضى (حتى أسبوع)')}</p>` : ''}`;
+      ${V.portionKey(`<span class="pk-pg">${icon('file')}${L('عدد صفحات الورد', 'Pages in the portion', 'عدد صفحات الورد')}</span>${hasF ? `<span><i class="k-f"></i>${L('خلّصوه من الحلقة', 'Finished in the circle', 'أنهوه من الحلقة')}</span>` : ''}${hasOff ? `<span>🌴 ${L('إجازة', 'Day off', 'إجازة')}</span>` : ''}${hasGap ? `<span>🔄 ${L('يوم تعويض', 'Catch-up day', 'يوم تعويض')}</span>` : ''}${hasOdd ? `<span><b class="odd-k">${icon('file')}${L.num(26)}</b>${L('أطول أو أقصر من العادي بكتير', 'Much longer or shorter than usual', 'أطول أو أقصر من المعتاد بكثير')}</span>` : ''}`, 'wc-key', seenK)}${canOff ? `<p class="wc-off-h muted sm">${L('دوس على يوم تعمله إجازة 🌴 (ولو فات، لحد أسبوع)', 'Tap a day to make it a day off 🌴 (even past, up to a week)', 'المس يومًا لتجعله إجازة 🌴 (ولو مضى، حتى أسبوع)')}</p>` : ''}`;
   }
   function wirdList(b, ws, members) {
     const { myCur, fins, cls } = planCtx(b, members);
@@ -469,7 +479,7 @@
       const n = w.to - w.from + 1;
       const odd = G.oddSize(w, typ);
       return `<button class="wl-r ${c}" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-d="${w.start}">${V.star(L.num(w.n), c.includes('late') ? 'rubric' : c === 'done' ? 'jade' : c.startsWith('cur') ? 'gold' : 'lapis')}
-        <span class="wl-t"><b>${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}</b><small>${odd ? `<i class="wl-odd">${odd === 'long' ? L('أطول من العادي', 'Longer than usual', 'أطول من المعتاد') : L('أقصر من العادي', 'Shorter than usual', 'أقصر من المعتاد')}</i>` : ''}${L.count(n, 'page')} • ${L(`حوالي ${G.timeText(G.minutesFor(n))}`, `about ${G.timeText(G.minutesFor(n))}`, `نحو ${G.timeText(G.minutesFor(n))}`)}</small></span>
+        <span class="wl-t"><b>${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}</b><small>${odd ? `<i class="wl-odd">${odd === 'long' ? L('أطول من العادي', 'Longer than usual', 'أطول من المعتاد') : L('أقصر من العادي', 'Shorter than usual', 'أقصر من المعتاد')}</i>` : ''}${L.count(n, 'page')} • ${G.timeText(G.minutesFor(n))}</small></span>
         <span class="wl-e"><small>${esc(when(w, c))}</small>${faces(w)}</span></button>`;
     };
     let h = '';
@@ -1487,10 +1497,10 @@
           <label for="ab-lang">${L('اتجاه الكتاب', 'Book direction')}</label><select id="ab-lang"><option value="ar" ${ar ? 'selected' : ''}>${L('عربي (يمين لشمال)', 'Arabic (right to left)', 'عربي (من اليمين إلى اليسار)')}</option><option value="en" ${ar ? '' : 'selected'}>${L('إنجليزي (شمال ليمين)', 'English (left to right)', 'إنجليزي (من اليسار إلى اليمين)')}</option></select>
           ${priv ? `<p class="my-note">${icon('lock')}<span>${privacyNote()} <span id="ab-where">${whereNote()}</span></span></p>
           <label class="my-up"><span class="my-up-t"><b>${L('احفظ نسخة على السيرفر عشان أفتحه من أي جهاز', 'Keep a copy on the server so I can open it on any device', 'احفظ نسخة على الخادم لأفتحه من أي جهاز')}</b><small class="muted">${canUpload ? L('في فولدر خاص بيك، محدش غيرك يقدر يفتحه. الملفات الكبيرة بتتقسّم أجزاء.', 'In a private folder of yours that nobody else can open. Big files are split into parts.', 'في مجلد خاص بك لا يستطيع أحد غيرك فتحه. وتُقسَّم الملفات الكبيرة إلى أجزاء.') : L('مش متاح دلوقتي.', 'Not available right now.', 'غير متاح الآن.')}</small></span><span class="switch"><input type="checkbox" id="ab-cloud" ${!canUpload ? 'disabled' : cloud ? 'checked' : ''}><i></i></span></label>
-          <div class="row-btns end"><button class="btn gold big">${icon('lock')}${L('ضيفه ليا أنا بس', 'Add it just for me', 'أضفه لي وحدي')}</button></div>` : `<span class="lbl">${L('هنبدأه إمتى؟', 'When do we start?', 'متى نبدؤه؟')}</span>
+          <div class="row-btns end"><button class="btn big">${icon('lock')}${L('ضيفه ليا أنا بس', 'Add it just for me', 'أضفه لي وحدي')}</button></div>` : `<span class="lbl">${L('هنبدأه إمتى؟', 'When do we start?', 'متى نبدؤه؟')}</span>
           <div class="seg-pick"><label class="sp on"><input type="radio" name="ab-status" value="reading" checked>${icon('play', 'flip-rtl')}<span>${L('دلوقتي', 'Now', 'الآن')}</span></label><label class="sp"><input type="radio" name="ab-status" value="planned">${icon('calendar')}<span>${L('بعدين', 'Later', 'لاحقًا')}</span></label></div>
           <label class="check"><input type="checkbox" id="ab-upload" ${canUpload ? 'checked' : 'disabled'}><span>${L('ارفع الملف للحلقة (أحسن)', 'Upload the file to the circle (recommended)', 'ارفع الملف إلى الحلقة (مستحسن)')}</span></label>
-          <div class="row-btns end"><button class="btn gold big">${icon('check')}${L('ضيف الكتاب', 'Add the book', 'أضف الكتاب')}</button></div>`}
+          <div class="row-btns end"><button class="btn big">${icon('check')}${L('ضيف الكتاب', 'Add the book', 'أضف الكتاب')}</button></div>`}
         </div></form>`;
     }
     async function save() {
@@ -1821,7 +1831,7 @@
       if (unknown.length) D.checkLocalBooks(unknown).then((changed) => changed && V.render());
       const add = D.canWrite() ? `<button class="btn ghost sm" data-act="my-add">${icon('plus')}${L('ضيف كتاب ليا أنا بس', 'Add a book just for me', 'أضف كتابًا لي وحدي')}</button>` : '';
       return `<section class="card mylib" id="mylib">
-        <header><div><h2>${icon('lock')}${L('كتب بقراها لوحدي', 'Books I read on my own', 'كتب أقرؤها وحدي')} ${list.length ? `<small class="cnt">${L.num(list.length)}</small>` : ''}</h2>
+        <header><div><h2>${icon('lock')}${L('كتب بقراها لوحدي', 'Books I read on my own', 'كتب أقرؤها وحدي')} ${list.length > 1 ? `<small class="cnt">${L.num(list.length)}</small>` : ''}</h2>
           <p class="muted sm">${L('ليك أنت بس: الملف بيفضل على موبايلك، ومحدش في الحلقة بيشوف الكتاب ولا ملاحظاتك عليه. صفحاته بتتحسب في يومك وسلسلتك.', 'Only you see these: the file stays on your phone, and nobody in the circle sees the book or your notes on it. Its pages count for your day and streak.', 'لك وحدك: يبقى الملف على هاتفك، ولا يرى أحد في الحلقة الكتاب ولا ملاحظاتك عليه. وتُحسب صفحاته في يومك وسلسلتك.')}</p></div>${list.length ? add : ''}</header>
         ${list.length ? `<ul class="my-list">${list.map(myRow).join('')}</ul>` : `<div class="my-empty"><p class="muted sm">${L('عندك PDF عايز تقراه لنفسك؟ اختاره من موبايلك واقراه على طول في نفس القارئ، من غير ما يترفع.', 'Have a PDF you want to read for yourself? Pick it from your phone and read it right away in the same reader, without uploading it.', 'لديك ملف PDF تريد قراءته لنفسك؟ اختره من هاتفك واقرأه فورًا في القارئ نفسه، دون رفعه.')}</p>${add}</div>`}
       </section>`;

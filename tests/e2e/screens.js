@@ -68,7 +68,7 @@ async function closeAll(p) {
     await a.locator('[data-act="add-book"]:visible').first().click();
     await a.setInputFiles('#ab-file', PDF);
     await a.waitForSelector('#ab-form', { timeout: 30000 });
-    await a.click('#ab-form button.btn.gold');
+    await a.click('#ab-form button.btn.big');
     await a.waitForSelector('#pl-form', { timeout: 30000 });
     await a.fill('#pl-per', '8');
     await a.click('#pl-form .row-btns.end > .btn:last-child');

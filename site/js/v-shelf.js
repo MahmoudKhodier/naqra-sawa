@@ -149,7 +149,7 @@
         ${all.some((x) => x.together) ? `<span class="ss-n"><b>${L.num(all.filter((x) => x.together).length)}</b><small>${L('مع الحلقة', 'together', 'مع الحلقة')}</small></span>` : ''}
       </button>
       ${shelfSections({ uid, mine, all })}
-      <nav class="tabs" role="tablist">${Object.entries(STATUS).filter(([k]) => k !== 'dnf' || counts.dnf || tab === 'dnf').map(([k, t]) => `<button role="tab" class="tab${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-act="shelf-tab" data-st="${k}" data-uid="${esc(uid)}"><span>${L(...t)}</span>${counts[k] ? `<small>${L.num(counts[k])}</small>` : ''}</button>`).join('')}</nav>
+      <nav class="tabs" role="tablist">${Object.entries(STATUS).filter(([k]) => k !== 'dnf' || counts.dnf || tab === 'dnf').map(([k, t]) => `<button role="tab" class="tab${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-act="shelf-tab" data-st="${k}" data-uid="${esc(uid)}"><span>${L(...t)}</span>${counts[k] > 1 ? `<small>${L.num(counts[k])}</small>` : ''}</button>`).join('')}</nav>
       ${tools}${active}${listRow}
       ${list.length ? shelfRows(list, { shown, sort, tab }) : q || nFilters ? V.empty(L('مفيش كتاب كده', 'No book matches', 'لا يوجد كتاب مطابق'), L('جرّب كلمة تانية أو شيل فلتر.', 'Try another word or remove a filter.', 'جرّب كلمة أخرى أو أزل تصفية.')) : V.empty(tab === 'read' ? L('الرف فاضي', 'This shelf is empty', 'الرف فارغ') : L('مفيش حاجة هنا لسه', 'Nothing here yet', 'لا شيء هنا بعد'), mine ? L('كل كتاب قريته له مكان هنا.', 'Make room for every book you have read.', 'لكل كتاب قرأته مكان هنا.') : '', mine && D.canWrite() && tab === 'read' ? `<div class="shelf-empty-acts"><button class="btn" data-act="bulk-shelf">${icon('plus')}${L('ضيف كتب قريتها', 'Add books you have read', 'أضف كتبًا قرأتها')}</button><button class="lnk" data-act="import-shelf">${L('استورد من Goodreads', 'Import from Goodreads', 'استورد من Goodreads')}</button></div>` : '')}
     </div>`;
@@ -477,7 +477,7 @@
         <textarea id="bulk-text" rows="8" dir="auto" autofocus placeholder="${L('ثلاثية غرناطة - رضوى عاشور\nعبقرية عمر - العقاد\nالأيام - طه حسين', 'Atomic Habits - James Clear\nSapiens - Yuval Noah Harari')}"></textarea>
         <div class="grid2"><div><label for="bulk-status">${L('الحالة', 'Status')}</label><select id="bulk-status"><option value="read">${L('قرأته', 'Read')}</option><option value="want">${L('عايز أقرأه', 'Want to read', 'أريد قراءته')}</option></select></div><div><label for="bulk-year">${L('سنة القراية (اختياري)', 'Year read (optional)', 'سنة القراءة (اختياري)')}</label><input id="bulk-year" type="number" min="1950" max="2100" placeholder="${new Date().getFullYear()}"></div></div>
         <p class="muted sm" id="bulk-count"></p>
-        <div class="row-btns end"><button class="btn gold" data-bulk>${icon('check')}${L('ضيفهم', 'Add them', 'أضفها')}</button></div>`,
+        <div class="row-btns end"><button class="btn" data-bulk>${icon('check')}${L('ضيفهم', 'Add them', 'أضفها')}</button></div>`,
       onMount: (body, api) => {
         const parse = () =>
           body

@@ -416,7 +416,7 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
       await p.locator('[data-act="add-book"]:visible').first().click();
       await p.setInputFiles('#ab-file', path.join(H.FIXTURES, 'arabic-40.pdf'));
       await p.waitForSelector('#ab-form');
-      await p.click('#ab-form button.btn.gold');
+      await p.click('#ab-form button.btn.big');
       await p.waitForSelector('#pl-form');
       await p.click('#pl-form [data-preset="p10"]');
       await T(200);

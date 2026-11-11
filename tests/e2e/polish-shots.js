@@ -413,7 +413,7 @@ async function seed(browser, env) {
   await p.setInputFiles('#ab-file', PDF);
   await p.waitForSelector('#ab-form', { timeout: 30000 });
   await p.fill('#ab-author', 'د. يحيى المنصوري');
-  await p.click('#ab-form button.btn.gold');
+  await p.click('#ab-form button.btn.big');
   await p.waitForSelector('#pl-form', { timeout: 30000 });
   await p.fill('#pl-per', '4');
   await p.click('#pl-form .row-btns.end > .btn:last-child');
@@ -627,6 +627,13 @@ async function shoot(p, S0) {
     await p.evaluate(() => document.querySelector('.race').scrollIntoView({ block: 'center' }));
   }, { keep: true });
   await p.evaluate(() => window.A.U.store.set('raceTab', 'now'));
+  await view(p, 'today-race-more', async () => {
+    await go(p, 'home');
+    await click(p, '[data-act="race-tab"][data-t="now"]');
+    await click(p, '.race [data-act="race-more"]');
+    await p.evaluate(() => document.querySelector('.race').scrollIntoView({ block: 'center' }));
+  });
+  if (await p.$('.race [data-act="race-more"][aria-expanded="true"]')) await click(p, '.race [data-act="race-more"]');
   await view(p, 'quests', async () => {
     await go(p, 'home');
     await p.evaluate(() => window.A.V.actions.quests());
@@ -801,8 +808,20 @@ async function shoot(p, S0) {
     await p.waitForFunction((pg) => window.A.R.isOpen() && document.querySelector(`.pg[data-p="${pg}"] canvas`), page, { timeout: 30000 });
     await T(1200);
   };
+  // the body text's letter size on screen (CSS px), logged with each reader mode
+  const textPx = (label) => p.evaluate(async () => {
+    const R = window.A.R;
+    const px = await R._textPx();
+    const c = R.current();
+    const el = c && document.querySelector(`.pg[data-p="${c.page}"]`);
+    const tbx = R._tbx();
+    return { px, w: el ? Math.round(el.getBoundingClientRect().width) : 0, z: Math.round(R._zoomNow() * 100), crop: R._crop(), em: tbx && tbx.em };
+  }).then((m) => log(`  text, ${label}: ${m.px} px letters (page ${m.w} px wide, zoom ${m.z}%${m.crop ? ', page by page cut to the words' : ''}; letters ${m.em} of the page width)`));
   await closeAll(p);
-  await view(p, 'reader', () => openReader(17), rd);
+  await view(p, 'reader', async () => {
+    await openReader(17);
+    await textPx('scrolling');
+  }, rd);
   // marks on one line fold into one bubble; a tap fans them out
   await view(p, 'reader-marks-fanned', async () => {
     await click(p, '.pg[data-p="17"] .mg-grp');
@@ -940,7 +959,22 @@ async function shoot(p, S0) {
       U.store.set('readerPrefs', Object.assign({ zoom: 1, theme: 'day' }, U.store.get('readerPrefs', {}), { paged: true, zoom: 0.3 })); // the whole page (a zoom past it reopens in free scrolling)
     }, B1);
     await openReader(17);
+    await textPx('page by page');
   }, rd);
+  // «حجم الكلام» in the dock: the page's look in one tap
+  await view(p, 'reader-look-sheet', async () => {
+    await click(p, '#reader [data-act="look"]');
+    await sheetUp(p);
+  }, Object.assign({ sub: 'b' }, rd));
+  await closeAll(p, true);
+  // sideways there is room for the book look again
+  await view(p, 'reader-page-by-page-sideways', async () => {
+    await p.setViewportSize({ width: 844, height: 390 });
+    await T(1500);
+    await textPx('page by page, sideways');
+  }, Object.assign({ sub: 'c' }, rd));
+  await p.setViewportSize({ width: 390, height: 844 });
+  await T(800);
   await closeAll(p);
   await p.evaluate((b) => {
     const U = window.A.U;
@@ -948,6 +982,73 @@ async function shoot(p, S0) {
     U.store.del('zoom:' + b);
     U.store.del('rdThemeSet');
   }, B1);
+  // for comparison: a third bigger than «على قد الكلام» (أ+ twice), the line's start in view — the line no longer fits
+  await view(p, 'reader-bigger-pan', async () => {
+    await openReader(17);
+    await p.evaluate(() => {
+      const R = window.A.R;
+      R._zoom(R._zoomNow() * 1.32);
+      const sc = document.querySelector('#rd-scroll');
+      sc.scrollLeft = sc.scrollWidth; // the start of an Arabic line: its right end
+    });
+    await T(1200);
+    await textPx('a third bigger, panning');
+  }, Object.assign({ sub: 'g' }, rd));
+  await closeAll(p);
+  await p.evaluate((b) => window.A.U.store.del('zoom:' + b), B1);
+  // a printed-style book whose margins mirror (wide on the spine side): odd and even pages have their words in
+  // different places. Opened as a book on this phone only (no upload, nothing in the circle changes).
+  if (!ONLY || ONLY.test('reader-mirror')) {
+    const mpdf = path.join(require('os').tmpdir(), 'naqra-mirror-book.pdf');
+    await require('./mocks/mirror-book').make(p.context().browser(), mpdf);
+    await p.evaluate(async (b64) => {
+      const { S, U } = window.A;
+      const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      await U.cache.put('lb:my-mirror', bin.buffer);
+      S.myBooks.set('my-mirror', { id: 'my-mirror', title: 'مفتاح المكتبة', author: 'كتاب تجربة', lang: 'ar', pages: 8, size: [419.53, 595.28], parts: [{ id: 'mirror', from: 1, to: 8 }] });
+    }, fs.readFileSync(mpdf).toString('base64'));
+    const openMirror = async (pg, paged) => {
+      await p.evaluate(([pg, paged]) => {
+        const { U, R } = window.A;
+        U.store.del('zoom:my-mirror');
+        U.store.del('tb2:my-mirror');
+        U.store.set('readerPrefs', Object.assign({}, U.store.get('readerPrefs', {}), { paged, zoom: 1 }));
+        return R.open('my-mirror', { page: pg });
+      }, [pg, paged]);
+      await p.waitForFunction((pg) => window.A.R.isOpen() && document.querySelector(`.pg[data-p="${pg}"] canvas`), pg, { timeout: 30000 });
+      await T(1200);
+    };
+    // the mirrored book counts no pages (the screens after this stay the same)
+    const forget = () => p.evaluate(() => { for (let i = 1; i <= 8; i++) window.A.R._uncount(i); });
+    // scrolling, the foot of an odd page over the top of an even one: the words stay one under the other
+    await view(p, 'reader-mirror', async () => {
+      await openMirror(3, false);
+      await textPx('mirrored book, scrolling');
+      await p.evaluate(() => {
+        const R = window.A.R;
+        R.goTo(4, false);
+        document.querySelector('#rd-scroll').scrollTop -= 330;
+      });
+      await T(1200);
+    }, Object.assign({ sub: 'd' }, rd));
+    await forget();
+    await closeAll(p);
+    await view(p, 'reader-mirror-paged-odd', async () => {
+      await openMirror(3, true);
+      await textPx('mirrored book, page by page');
+    }, Object.assign({ sub: 'e' }, rd));
+    await view(p, 'reader-mirror-paged-even', async () => {
+      await p.evaluate(() => window.A.R.goTo(4, false));
+      await T(1200);
+    }, Object.assign({ sub: 'f' }, rd));
+    await forget();
+    await closeAll(p);
+    await p.evaluate(() => {
+      const { S, U } = window.A;
+      S.myBooks.delete('my-mirror');
+      U.store.set('readerPrefs', Object.assign({}, U.store.get('readerPrefs', {}), { paged: false, zoom: 1, theme: 'day' }));
+    });
+  }
 
   // ---- الحلقة
   log('circle');
@@ -1070,9 +1171,22 @@ async function shoot(p, S0) {
     await go(p, 'settings');
     await openMarks();
   }, { each: openMarks, pages: false });
+  // each group's own page (from its row on the main page)
+  for (const g of ['reading', 'reader', 'circle', 'notifications', 'notes', 'app']) {
+    await view(p, 'settings-' + g, async () => {
+      await go(p, 'settings');
+      await click(p, `[data-act="set-g"][data-g="${g}"]`);
+      await T(300);
+    }, { pages: true, max: 2 });
+  }
   await view(p, 'settings-goal-menu', async () => {
-    await go(p, 'settings');
+    await go(p, 'settings', { g: 'reading' });
     await click(p, '#set-goal-row [data-act="pick-open"]');
+    await sheetUp(p);
+  });
+  await view(p, 'settings-help', async () => {
+    await go(p, 'settings', { g: 'reading' });
+    await click(p, '[data-act="set-help"][data-h="hdon"]');
     await sheetUp(p);
   });
 }

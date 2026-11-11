@@ -365,7 +365,7 @@
       `<a href="#${id}" class="nv${r === id ? ' on' : ''}" data-go="${id}" ${r === id ? 'aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${badge ? `<i class="nv-b">${L.num(Math.min(badge, 99))}</i>` : ''}</a>`;
     el.innerHTML = `<div class="brand">${V.star('', 'gold sm')}<b>${L('نقرأ سوا', 'Read Together')}</b></div>
       ${item('home', 'home', L('اليوم', 'Today'), pokes)}
-      ${item('books', 'books', L('كتبنا', 'Books'))}
+      ${item('books', 'bookOpen', L('كتبنا', 'Books'))}
       ${item('circle', 'users', L('الحلقة', 'Circle'), unreadCircle)}
       ${item('shelf', 'shelf', L('مكتبتي', 'My shelf'))}
       ${item('me', 'user', L('أنا', 'Me'))}
@@ -410,10 +410,11 @@
     if (home) {
       const date = `${esc(L.day(U.today()))}${V.showHijri && V.showHijri() && L.hijriShort ? ` • ${esc(L.hijriShort())}` : ''}`;
       html = `<div class="hud-row">${me}<div class="hud-hi"><h1 class="hud-greet">${greeting()}${L('، ', ', ')}<span dir="auto">${esc(D.name(S.me))}</span></h1><small class="hijri">${date}</small></div>${btns}</div>
-        ${game ? `<div class="hud-stats full">${flameChip}${coins}<button class="hchip lvl" data-go="me" title="${esc(toNext)}" aria-label="${esc(`${L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`)} — ${toNext}`)}">${V.star(L.num(s.lv), 'gold')}${V.bar(pct, 'gold')}</button></div>` : ''}`;
+        ${game ? `<div class="hud-stats full">${flameChip}${coins}<button class="hchip lvl" data-go="me" title="${esc(toNext)}" aria-label="${esc(`${L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`)} — ${toNext}`)}"><span class="lv-ring" style="--p:${Math.round(pct * 100)}%">${V.star(L.num(s.lv), 'gold')}</span><span class="lv-t"><b>${L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`)}</b><small>${L(`فاضل ${L.num(s.toNext)} XP`, `${s.toNext} XP to go`, `بقي ${L.num(s.toNext)} XP`)}</small></span></button></div>` : ''}`;
     } else {
       // with the pill beside it there is room for the level only (the title is in the tooltip and on «أنا»)
-      const pill = game && !quiet;
+      // the pill shows for a new member too (a cold flame, no number), so the bar has one height for everyone
+      const pill = !quiet;
       html = `<div class="hud-row">${me}<div class="hud-xp" title="${esc(`${G.title(s.lv)} • ${toNext}`)}"><span class="hud-t" dir="auto">${esc(D.name(S.me))}</span><small>${pill ? L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`) : sub}</small></div>${pill ?`<div class="hud-stats">${flameChip}${coins}</div>` : ''}${btns}</div>`;
     }
     el.classList.toggle('is-home', home);

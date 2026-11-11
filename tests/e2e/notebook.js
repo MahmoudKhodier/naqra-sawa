@@ -124,7 +124,7 @@ const pickFile = async (p, clickSel, file) => {
       await a.locator('[data-act="add-book"]:visible').first().click();
       await a.setInputFiles('#ab-file', PDF);
       await a.waitForSelector('#ab-form', { timeout: 30000 });
-      await a.click('#ab-form button.btn.gold');
+      await a.click('#ab-form button.btn.big');
       await a.waitForSelector('#pl-form', { timeout: 30000 });
       await a.fill('#pl-per', '4');
       await a.click('#pl-form .row-btns.end > .btn:last-child');
@@ -562,7 +562,7 @@ const pickFile = async (p, clickSel, file) => {
       assert(!(await a.$('.ex .ex-more')), 'whose/what for the book alone');
       await shot(a, 'nb-send-copy');
       await closeAll(a);
-      await a.evaluate(() => window.A.V.go('settings'));
+      await a.evaluate(() => window.A.V.go('settings', { g: 'notes' }));
       await a.waitForSelector('[data-act="set-backup"]');
       assert(await a.$('[data-act="qn-import"]'), 'no import in Settings');
       await a.click('[data-act="set-backup"]');
@@ -612,7 +612,7 @@ const pickFile = async (p, clickSel, file) => {
       await a.locator('[data-act="add-book"]:visible').first().click();
       await a.setInputFiles('#ab-file', PDF);
       await a.waitForSelector('#ab-form', { timeout: 30000 });
-      await a.click('#ab-form button.btn.gold');
+      await a.click('#ab-form button.btn.big');
       await a.waitForSelector('#pl-form', { timeout: 30000 });
       await a.fill('#pl-per', '5');
       await a.click('#pl-form .row-btns.end > .btn:last-child');

@@ -350,7 +350,7 @@
     const past = all.filter((c) => c.to < t).sort((a, b) => String(b.to).localeCompare(String(a.to)));
     const canW = D.canWrite();
     if (!all.length && !canW) return '';
-    return `<section class="card wm-card wm-ch" id="wm-ch"><header class="sec-h"><h2>${icon('target')}${L('تحدياتي', 'My challenges', 'تحدياتي')}</h2>${canW ? `<button class="btn sm gold" data-act="wm-ch-new">${icon('plus')}${L('تحدي جديد', 'New challenge', 'تحدٍّ جديد')}</button>` : ''}</header>
+    return `<section class="card wm-card wm-ch" id="wm-ch"><header class="sec-h"><h2>${icon('target')}${L('تحدياتي', 'My challenges', 'تحدياتي')}</h2>${canW ? `<button class="btn sm" data-act="wm-ch-new">${icon('plus')}${L('تحدي جديد', 'New challenge', 'تحدٍّ جديد')}</button>` : ''}</header>
       ${live.length ? `<div class="wm-chs">${live.map((c) => chRow(S.me, c, true)).join('')}</div>` : `<p class="muted wm-ch-empty">${L('تحديات بتعملها لنفسك: كام كتاب، كام صفحة، كتّاب جداد، أيام قراية… وإنت اللي تحدد المدة.', 'Challenges you set for yourself: books, pages, new authors, reading days… for the time you choose.', 'تحديات تضعها لنفسك: عدد الكتب، الصفحات، كتّاب جدد، أيام القراءة… للمدة التي تختارها.')}</p>`}
       ${past.length ? `<details class="wm-past"><summary>${L(`اللي خلصت مدتها (${L.num(past.length)})`, `Ended (${past.length})`, `المنتهية (${L.num(past.length)})`)}</summary><div class="wm-chs">${past.map((c) => chRow(S.me, c, true)).join('')}</div></details>` : ''}
     </section>`;

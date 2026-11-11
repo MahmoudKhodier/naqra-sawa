@@ -94,7 +94,7 @@ const cards = (p) => p.$$eval('.qn-list .qn', (x) => x.length);
       await p.locator('[data-act="add-book"]:visible').first().click();
       await p.setInputFiles('#ab-file', PDF);
       await p.waitForSelector('#ab-form', { timeout: 30000 });
-      await p.click('#ab-form button.btn.gold');
+      await p.click('#ab-form button.btn.big');
       await p.waitForSelector('#pl-form', { timeout: 30000 });
       await p.fill('#pl-per', '8');
       await p.click('#pl-form .row-btns.end > .btn:last-child');

@@ -230,7 +230,7 @@ function nativeStub() {
 
     await step('Settings: the switch turns it off (and forgets the phone); refused permission keeps it off; on again', async () => {
       await closeSheets(p);
-      await go(p, 'settings');
+      await go(p, 'settings', { g: 'notifications' });
       await p.waitForSelector('#set-inbox', { timeout: 5000 });
       assert(await p.isChecked('#set-inbox'), 'switch is off');
       const label = await p.evaluate(() => document.getElementById('set-inbox-row').innerText);
@@ -263,7 +263,7 @@ function nativeStub() {
       await p.locator('[data-act="add-book"]:visible').first().click();
       await p.setInputFiles('#ab-file', PDF);
       await p.waitForSelector('#ab-form', { timeout: 30000 });
-      await p.click('#ab-form button.btn.gold');
+      await p.click('#ab-form button.btn.big');
       await p.waitForSelector('#pl-form', { timeout: 30000 });
       await p.fill('#pl-per', '8');
       await T(200);

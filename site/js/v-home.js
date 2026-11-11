@@ -39,16 +39,18 @@
     }
     // A circle with no book yet gets a short checklist; the game cards wait until there is something to read.
     const fresh = !S.books.size;
+    // One order, one rhythm: the main card first (the read button is always the first thing to tap), then quiet
+    // one-line rows (cheers, today's quests) that open in place or in a sheet, then who is where.
     return `<div class="home simple">
       <div class="home-main">
         ${A.Upd ? A.Upd.banner() : ''}
         ${V.offBanner ? V.offBanner() : ''}
-        ${pokesBlock()}
         ${V.sections('home', { primary, reading })}
         ${primary ? heroCard(primary) : fresh ? startList() : noBooks()}
+        ${pokesBlock()}
+        ${D.canWrite() && !fresh ? questsRow() : ''}
         ${primary ? raceCard(primary) : ''}
       </div>
-      <div class="home-side">${D.canWrite() && !fresh ? homeCards() : ''}</div>
     </div>`;
   };
 
@@ -70,7 +72,7 @@
       <ol class="sl-steps">${steps.map((x, i) => `<li class="sl-${x.k}${x.done ? ' done' : x === next ? ' now' : ' later'}">
           <span class="sl-n">${x.done ? icon('check') : L.num(i + 1)}</span>
           <span class="sl-t"><b>${x.t}</b><small>${x.s}</small></span>
-          ${x.btn ? x.btn(x === next ? 'gold' : 'ghost') : ''}</li>`).join('')}</ol>
+          ${x.btn ? x.btn(x === next ? '' : 'ghost') : ''}</li>`).join('')}</ol>
       <button class="lnk sm" data-act="bulk-shelf">${icon('shelf')}${L('وعلى ما ييجي: ضيف كتب قريتها لمكتبتك', 'Meanwhile: add books you have read', 'وإلى أن يصل: أضف كتبًا قرأتها')}</button>
     </section>`;
   }
@@ -81,7 +83,7 @@
       <div class="he-art" aria-hidden="true">${[0, 1, 2].map((i) => `<span class="star8 ${['gold', 'lapis', 'jade'][i]}"></span>`).join('')}</div>
       <h2>${L('يلا نختار أول كتاب', "Let's pick our first book", 'لنختر أول كتاب')}</h2>
       <p>${L('ارفع كتاب PDF، قسّموه أوراد، وابدأوا تقرأوا سوا. ولحد ما الكتاب ييجي، ضيف الكتب اللي قريتها قبل كده لمكتبتك واكسب XP.', 'Upload a PDF, split it into daily portions and start reading together. Meanwhile, add books you have already read to your shelf and earn XP.', 'ارفع كتاب PDF، وقسّموه أورادًا، وابدؤوا القراءة معًا. وإلى أن يصل الكتاب، أضف الكتب التي قرأتها من قبل إلى مكتبتك واكسب XP.')}</p>
-      <div class="row-btns center">${canUp ? `<button class="btn gold" data-act="add-book">${icon('upload')}${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}</button>` : ''}<button class="btn ghost" data-act="bulk-shelf">${icon('shelf')}${L('ضيف كتب قريتها', 'Add books I have read', 'أضف كتبًا قرأتها')}</button></div>
+      <div class="row-btns center">${canUp ? `<button class="btn" data-act="add-book">${icon('upload')}${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}</button>` : ''}<button class="btn ghost" data-act="bulk-shelf">${icon('shelf')}${L('ضيف كتب قريتها', 'Add books I have read', 'أضف كتبًا قرأتها')}</button></div>
     </section>`;
   }
 
@@ -110,7 +112,7 @@
     if (!ws.length) {
       return `<section class="card wcard hero">${head(`${b.author ? `<p class="muted" dir="auto">${esc(b.author)}</p>` : ''}<p class="hi-sub">${L('لسه مفيش خطة. قسّموه أوراد عشان كل واحد يعرف هيقرأ إيه وإمتى.', 'No plan yet. Split it into portions so everyone knows what to read and when.', 'لا توجد خطة بعد. قسّموه أورادًا ليعرف كل واحد ماذا سيقرأ ومتى.')}</p>`)}
         ${heroForecast(b)}
-        <div class="hero-acts">${V.canPlan(b) ? `<button class="btn gold big" data-act="plan" data-b="${esc(b.id)}">${icon('calendar')}${L('اعمل خطة', 'Make a plan', 'ضع خطة')}</button>` : ''}<button class="btn big${V.canPlan(b) ? ' ghost' : ''}" data-act="read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}${last > 1 ? L(`كمّل من ص ${L.num(last)}`, `Continue from p. ${last}`, `تابِع من ص ${L.num(last)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</button></div>
+        <div class="hero-acts">${V.canPlan(b) ? `<button class="btn big" data-act="plan" data-b="${esc(b.id)}">${icon('calendar')}${L('اعمل خطة', 'Make a plan', 'ضع خطة')}</button>` : ''}<button class="btn big${V.canPlan(b) ? ' ghost' : ''}" data-act="read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}${last > 1 ? L(`كمّل من ص ${L.num(last)}`, `Continue from p. ${last}`, `تابِع من ص ${L.num(last)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</button></div>
       </section>`;
     }
     if (!w) {
@@ -137,7 +139,8 @@
           : L('قريت صفحاته كلها — علّم إنك خلّصته', 'You read every page — mark it done', 'قرأت صفحاته كلها — علّم أنك أنهيته');
     // When it is due, said calmly (a portion due today is the normal day, not an alarm); late is the tag's job.
     const dd = U.diffDays(U.today(), w.due);
-    const dueTxt = behind || dd < 0 ? '' : dd === 0 ? L('ورد النهارده', "Today's portion", 'ورد اليوم') : dd === 1 ? L('ميعاده بكرة', 'Due tomorrow', 'موعده غدًا') : L(`قدامك ${L.count(dd, 'day')}`, `${L.count(dd, 'day')} to go`, `أمامك ${L.count(dd, 'day')}`);
+    // due today is the normal day: nothing to say (the path's gold star already marks it)
+    const dueTxt = behind || dd <= 0 ? '' : dd === 1 ? L('ميعاده بكرة', 'Due tomorrow', 'موعده غدًا') : L(`قدامك ${L.count(dd, 'day')}`, `${L.count(dd, 'day')} to go`, `أمامك ${L.count(dd, 'day')}`);
     const ready = bh.readyToMark;
     const catchRow = behind && !G.offToday() // no push to catch up on a day off
       ? `<div class="catchup">
@@ -147,25 +150,24 @@
           <button class="lnk" data-act="catch-up" data-b="${esc(b.id)}">${L('خطة اللحاق', 'Catch-up plan')}</button>
         </div>`
       : '';
-    // Beside the cover: the book, this portion and its chapter. Under it ONE status line (when, how much, how long);
-    // the finish-date forecast lives on the book page and only comes here when it says I'm behind the plan.
-    // Then the path, one full-width read button, and a quiet row: «خلّصته» and «مستعجل؟».
+    // Beside the cover, all the details: the book, this portion, its chapter and ONE status line (how much, how
+    // long) — no extra rows across the card. The finish-date forecast lives on the book page and only comes here
+    // when it says I'm behind the plan. Then the path, one full-width read button, and a quiet row of two text
+    // buttons: «خلّصته» and «مستعجل؟».
     const f = G.forecast(b);
+    const extra = `${G.gapDay(b) ? `<p class="hi-gap">🔄 ${behind ? L('النهارده يوم تعويض: الحق اللي فاتك', 'Today is a catch-up day: catch up', 'اليوم يوم تعويض: الحق ما فاتك') : L('النهارده يوم تعويض: مفيش ورد جديد', 'Today is a catch-up day: no new portion', 'اليوم يوم تعويض: لا ورد جديد')}</p>` : ''}${f && f.diff != null && f.diff < 0 && !behind ? heroForecast(b) : ''}`;
     return `<section class="card wcard hero${behind ? ' behind' : ''}">
       ${head(`${behind ? `<span class="tag late">${L(`متأخر ${L.count(bh.late.length, 'wird')}`, `${bh.late.length} portion${bh.late.length > 1 ? 's' : ''} behind`, `متأخر بـ${L.count(bh.late.length, 'wird')}`)}</span>` : ''}<p class="hi-w">${L(`الورد ${L.num(w.n)} • ص ${L.num(w.from)}–${L.num(w.to)}`, `Portion ${w.n} • p. ${w.from}–${w.to}`)}</p>
-        ${A.Hd && A.Hd.portionLine(b.id, w) ? `<p class="hi-hd">${icon('list')}<span dir="auto">${esc(A.Hd.portionLine(b.id, w))}</span></p>` : ''}`)}
-      <div class="hi-meta">
-        <p class="hi-sub">${icon('clock')}<span>${dueTxt ? `<b class="due ${st}">${dueTxt}</b> • ` : ''}${sub}</span></p>
-        ${G.gapDay(b) ? `<p class="hi-gap">🔄 ${behind ? L('النهارده يوم تعويض: الحق اللي فاتك', 'Today is a catch-up day: catch up', 'اليوم يوم تعويض: الحق ما فاتك') : L('النهارده يوم تعويض: مفيش ورد جديد', 'Today is a catch-up day: no new portion', 'اليوم يوم تعويض: لا ورد جديد')}</p>` : ''}
-        ${f && f.diff != null && f.diff < 0 && !behind ? heroForecast(b) : ''}
-      </div>
+        ${A.Hd && A.Hd.portionLine(b.id, w) ? `<p class="hi-hd">${icon('list')}<span dir="auto">${esc(A.Hd.portionLine(b.id, w))}</span></p>` : ''}
+        <p class="hi-sub hi-st">${icon('clock')}<span>${dueTxt ? `<b class="due ${st}">${dueTxt}</b> • ` : ''}${sub}</span></p>`)}
+      ${extra ? `<div class="hi-meta">${extra}</div>` : ''}
       ${catchRow}
       ${pathStrip(b, ws, w)}
       <div class="hero-acts">
         <button class="btn big cta" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}">${startAt > w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('يلا نقرأ', 'Start reading', 'لنقرأ')}${icon('play', 'flip-rtl')}</button>
       </div>
       <div class="hero-more">
-        ${D.canWrite() ? `<button class="btn jade sm hero-done" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('check')}<span>${L('خلّصته', 'Done', 'أنهيته')}</span></button>` : ''}
+        ${D.canWrite() ? `<button class="lnk sm hero-done" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('check')}<span>${L('خلّصته', 'Done', 'أنهيته')}</span></button>` : ''}
         <button class="lnk sm hero-quick" data-act="read-quick" data-b="${esc(b.id)}" data-p="${startAt}">${icon('clock')}${L(`مستعجل؟ ${L.count(5, 'minute')} بس`, 'In a hurry? Just 5 minutes', `مستعجل؟ ${L.count(5, 'minute')} فقط`)}</button>
       </div>
     </section>`;
@@ -205,7 +207,7 @@
     if (!w) return '';
     const members = D.memberIds();
     if (members.length < 2) {
-      return `<section class="card race solo">${icon('users')}<div><b>${L('القراية أحلى مع حد', 'Reading is better together', 'القراءة أجمل مع الآخرين')}</b><p class="muted sm">${L('اعزم صحابك أو عيلتك، وشوفوا مين وصل فين في الورد.', 'Invite friends or family and see who is where in each portion.', 'ادعُ أصدقاءك أو عائلتك، وشاهدوا أين وصل كل واحد في الورد.')}</p></div><button class="btn sm gold" data-act="invite">${icon('share')}${L('ادعُ', 'Invite')}</button></section>`;
+      return `<section class="card race solo">${icon('users')}<div><b>${L('القراية أحلى مع حد', 'Reading is better together', 'القراءة أجمل مع الآخرين')}</b><p class="muted sm">${L('اعزم صحابك أو عيلتك، وشوفوا مين وصل فين في الورد.', 'Invite friends or family and see who is where in each portion.', 'ادعُ أصدقاءك أو عائلتك، وشاهدوا أين وصل كل واحد في الورد.')}</p></div><button class="btn sm" data-act="invite">${icon('share')}${L('ادعُ', 'Invite')}</button></section>`;
     }
     const total = w.to - w.from + 1;
     const live = new Map(D.readingNow(b.id).map((x) => [x.uid, x.p]));
@@ -222,12 +224,13 @@
     const liveOther = rows.find((r) => r.live && r.uid !== S.me);
     let action = '';
     if (D.canWrite() && first && first.uid !== S.me)
-      action = `<button class="pill gold" data-act="poke" data-to="${esc(first.uid)}" data-kind="cheer" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('clap')}${L(`شجّع ${esc(D.name(first.uid))}`, `Cheer ${esc(D.name(first.uid))}`)}</button>`;
+      action = `<button class="pill lapis" data-act="poke" data-to="${esc(first.uid)}" data-kind="cheer" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('clap')}${L(`شجّع ${esc(D.name(first.uid))}`, `Cheer ${esc(D.name(first.uid))}`)}</button>`;
     else if (liveOther) action = `<button class="pill jade" data-act="read" data-b="${esc(b.id)}" ${liveOther.at ? `data-p="${liveOther.at}"` : ''}><span class="pulse"></span>${L(`اقرا مع ${esc(D.name(liveOther.uid))}`, `Read with ${esc(D.name(liveOther.uid))}`, `اقرأ مع ${esc(D.name(liveOther.uid))}`)}</button>`;
     // One row per member: their place in the portion, never piled on top of each other.
     const order = rows.slice().sort((a, b2) => b2.f - a.f || (a.uid === S.me ? -1 : 1));
-    const shown = order.length > 6 ? order.slice(0, 5) : order;
-    if (me && !shown.includes(me)) shown[shown.length - 1] = me;
+    // the three furthest along, plus me when I'm not among them; «اعرض الكل» opens the rest in place
+    const shown = raceOpen ? order.slice() : order.slice(0, 3);
+    if (me && !shown.includes(me)) shown.push(me);
     const rowHtml = (r) => `<li><button class="rc-row${r.uid === S.me ? ' me' : ''}${r.done ? ' done' : ''}" data-act="who" data-uid="${esc(r.uid)}" data-b="${esc(b.id)}" data-w="${esc(w.id)}">
         <span class="rc-av-s">${D.avatar(r.uid, 'sm')}${r.live ? '<i class="on-dot"></i>' : ''}</span>
         <b dir="auto">${r.uid === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(r.uid))}</b>
@@ -238,7 +241,7 @@
     let pane = '';
     if (tab === 'now')
       pane = `<ul class="rc-rows">${shown.map(rowHtml).join('')}</ul>
-      <div class="rc-labels"><span>${L('ص', 'p.')} ${L.num(w.from)} – ${L.num(w.to)}</span><span>${doneRows.length ? L(`${L.num(doneRows.length)} من ${L.num(members.length)} خلّصوا`, `${doneRows.length} of ${members.length} done`, `${L.num(doneRows.length)} من ${L.num(members.length)} أنهوا`) : L('لسه محدش خلّصه', 'Nobody has finished it yet', 'لم يُنهِه أحد بعد')}</span>${order.length > shown.length ? `<button class="lnk sm" data-go="book-${esc(b.id)}" data-tab="people">${L(`و${L.num(order.length - shown.length)} كمان`, `+${order.length - shown.length} more`, `و${L.num(order.length - shown.length)} آخرون`)}</button>` : ''}</div>
+      <div class="rc-labels"><span>${L('ص', 'p.')} ${L.num(w.from)} – ${L.num(w.to)}</span><span>${doneRows.length ? L(`${L.num(doneRows.length)} من ${L.num(members.length)} خلّصوا`, `${doneRows.length} of ${members.length} done`, `${L.num(doneRows.length)} من ${L.num(members.length)} أنهوا`) : L('لسه محدش خلّصه', 'Nobody has finished it yet', 'لم يُنهِه أحد بعد')}</span>${order.length > shown.length || raceOpen ? `<button class="lnk sm rc-more" data-act="race-more" aria-expanded="${raceOpen}">${raceOpen ? L('اعرض أقل', 'Show fewer', 'اعرض أقل') : L(`اعرض الكل (${L.num(order.length)})`, `Show all (${order.length})`, `اعرض الكل (${L.num(order.length)})`)}</button>` : ''}</div>
       ${iAmBehind ? `<p class="rc-behind">${L(`الحلقة في الورد ${L.num(grp.n)} وإنت لسه في الورد ${L.num(mine.n)} — شد حيلك وهتلحقهم`, `The circle is on portion ${grp.n}, you're on ${mine.n} — you can catch up`, `الحلقة في الورد ${L.num(grp.n)} وأنت ما زلت في الورد ${L.num(mine.n)} — اجتهد وستلحق بهم`)}</p>` : ''}`;
     else if (tab === 'all') pane = raceAll(b, members, grp || w);
     else pane = raceBook(b, members, live);
@@ -251,6 +254,8 @@
 
   /* The race card's tab (kept per phone); a swipe on the card moves between them too. */
   let raceTab = U.store.get('raceTab', 'now');
+  let raceOpen = false;
+  V.actions['race-more'] = () => ((raceOpen = !raceOpen), V.render());
   V.actions['race-tab'] = (a) => {
     raceTab = a.dataset.t;
     U.store.set('raceTab', raceTab);
@@ -305,7 +310,7 @@
     }
     const names = missed.map((x) => `${esc(D.name(x.u))} (${L.num(x.late)})`).join('، ');
     const foot = missed.length
-      ? `<div class="rc-missed"><small>${L(`فاتهم أوراد: ${names}`, `Behind: ${names}`, `فاتتهم أوراد: ${names}`)}</small>${D.canWrite() ? `<button class="pill gold" data-act="cheer-missed" data-b="${esc(b.id)}" data-to="${esc(missed.map((x) => x.u).join(','))}">${icon('clap')}${missed.length > 1 ? L('شجّعهم كلهم', 'Cheer them all', 'شجّعهم جميعًا') : L(`شجّع ${esc(D.name(missed[0].u))}`, `Cheer ${esc(D.name(missed[0].u))}`)}</button>` : ''}</div>`
+      ? `<div class="rc-missed"><small>${L(`فاتهم أوراد: ${names}`, `Behind: ${names}`, `فاتتهم أوراد: ${names}`)}</small>${D.canWrite() ? `<button class="pill lapis" data-act="cheer-missed" data-b="${esc(b.id)}" data-to="${esc(missed.map((x) => x.u).join(','))}">${icon('clap')}${missed.length > 1 ? L('شجّعهم كلهم', 'Cheer them all', 'شجّعهم جميعًا') : L(`شجّع ${esc(D.name(missed[0].u))}`, `Cheer ${esc(D.name(missed[0].u))}`)}</button>` : ''}</div>`
       : `<small class="rc-ok">${L('الحلقة كلها ماشية مع الخطة 👏', 'The whole circle is on track 👏', 'الحلقة كلها ماضية مع الخطة 👏')}</small>`;
     return `<div class="rc-mx-wrap"><div class="rc-mx" style="--n:${ws.length}">${head}${body}</div></div>
       ${V.portionKey()}
@@ -322,8 +327,9 @@
     cur: () => L('الورد الحالي', 'Current portion', 'الورد الحالي'),
   };
   V.portionWord = (k) => (PS_WORDS[k] ? PS_WORDS[k]() : '');
-  V.portionKey = (extra = '', cls = '') =>
-    `<p class="pkey${cls ? ' ' + cls : ''}">${['done', 'part', 'none', 'late', 'cur'].map((k) => `<span><i class="ps ps-${k}"></i>${V.portionWord(k)}</span>`).join('')}${extra}</p>`;
+  // `only`: the states actually on screen (a key for what isn't there is noise); the order stays the same
+  V.portionKey = (extra = '', cls = '', only = null) =>
+    `<p class="pkey${cls ? ' ' + cls : ''}">${['done', 'part', 'none', 'late', 'cur'].filter((k) => !only || only.has(k)).map((k) => `<span><i class="ps ps-${k}"></i>${V.portionWord(k)}</span>`).join('')}${extra}</p>`;
 
   /* «الكتاب كله»: everyone on a line across the whole book (ticks at portions), how much of it they read. */
   function raceBook(b, members, live) {
@@ -374,9 +380,23 @@
   };
 
 
-  /* Beside (or under) the main card: today's quests. */
-  function homeCards() {
-    return `<div class="hcards one">${questsBlock()}</div>`;
+  /* Under the main card: today's quests as one quiet row («مهام النهارده ٢ من ٣», a step per quest towards the
+     chest); a tap opens the full card in a sheet, or the chest itself once the three are done. */
+  function questsRow() {
+    const q = G.myQuests();
+    if (!q.length) return '';
+    const n = q.filter((x) => x.done).length;
+    const all = n === q.length;
+    const opened = U.store.get('chest:' + S.me, '') === U.today();
+    const ready = all && !opened;
+    const t = ready ? L('افتح الصندوق!', 'Open the chest!', 'افتح الصندوق!') : L('مهام النهارده', "Today's quests", 'مهام اليوم');
+    const end = opened ? L('الصندوق اتفتح ✓', 'Chest opened ✓', 'فُتح الصندوق ✓') : L.of(n, q.length);
+    return `<button class="hrow qrow${ready ? ' ready' : ''}${opened ? ' opened' : ''}" data-act="${ready ? 'chest' : 'quests'}">
+      <span class="qr-ic">${icon(opened ? 'check' : 'chest')}</span>
+      <b class="qr-t">${t}${G.offToday() ? ' 🌴' : ''}</b>
+      <span class="qr-steps" aria-hidden="true">${q.map((x) => `<i class="${x.done ? 'on' : ''}"></i>`).join('')}</span>
+      <small class="qr-n">${end}</small>${icon('fwd', 'flip-rtl qr-go')}
+    </button>`;
   }
   V.actions['mark-wirds'] = (a) => V.markWirds(a.dataset.b, a.dataset.ws.split(',').filter(Boolean));
 
@@ -471,7 +491,7 @@
     return `<section class="pokes many">
       <div class="poke sum ${kinds.has('cheer') ? 'cheer' : 'poke'}">
         <button class="pk-open" data-act="pokes-open" aria-expanded="${pokesOpen}"><span class="pk-avs">${from.slice(0, 3).map((u) => D.avatar(u, 'sm')).join('')}</span>
-          <span class="pk-t"><b>${names}${icon('fwd', 'pk-chev')}</b><small>${kind} • ${L.ago(ps[0].at)}${all.length > ps.length ? ` • ${L(`و${L.num(all.length - ps.length)} أقدم`, `+${all.length - ps.length} older`, `و${L.num(all.length - ps.length)} أقدم`)}` : ''}</small></span></button>
+          <span class="pk-t"><b>${names}${icon('fwd', 'pk-chev')}</b><small>${kind}${all.length > ps.length ? ` • ${L(`و${L.num(all.length - ps.length)} أقدم`, `+${all.length - ps.length} older`, `و${L.num(all.length - ps.length)} أقدم`)}` : ''}</small></span></button>
         ${D.canWrite() && back.length ? `<button class="btn sm ghost" data-act="cheer-back" data-to="${esc(back.join(','))}">${L('رد التشجيع', 'Cheer back')}</button>` : ''}
         <button class="ib sm" data-act="dismiss-pokes" aria-label="${L('إخفاء الكل', 'Dismiss all', 'إخفاء الكل')}">${icon('close')}</button>
       </div>

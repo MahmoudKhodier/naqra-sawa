@@ -168,7 +168,7 @@ async function pickOpt(p, act, v) {
       await p.waitForSelector('#ab-form', { timeout: 30000 });
       ctx.author = await p.$eval('#ab-author', (e) => e.value);
       await p.selectOption('#ab-lang', 'ar'); // read it as an Arabic (right-to-left) book
-      await p.click('#ab-form button.btn.gold');
+      await p.click('#ab-form button.btn.big');
       await p.waitForSelector('#pl-form', { timeout: 30000 });
       await p.click('#pl-form .row-btns.end > .btn:last-child');
       await until(p, 'book with plan', () => [...window.A.S.books.values()].some((b) => (b.wirds || []).length > 0), null, 20000);
@@ -226,6 +226,26 @@ async function pickOpt(p, act, v) {
       const c = await cur(p);
       assert(Math.abs(c - 100) <= 1, 'landed on ' + c);
       return 'page ' + c;
+    }, ['open']);
+
+    await step('The book opened with the words across the screen; «حجم الكلام» in the dock: أ+ in one tap, «على قد الكلام» back', async () => {
+      await showBars(p);
+      const st0 = await p.evaluate(() => ({ z: window.A.R._zoomNow(), kept: window.A.U.store.get('zoom:' + window.A.R._bookId()) }));
+      const px0 = await p.evaluate(() => window.A.R._textPx());
+      assert(st0.kept === 'text' && st0.z > 1.05, 'opened at ' + JSON.stringify(st0));
+      await p.click('.rd-bot [data-act="look"]');
+      await p.waitForSelector('.rd-lk [data-lk="zin"]', { timeout: 5000 });
+      await T(350);
+      await p.click('.rd-lk [data-lk="zin"]');
+      await T(600);
+      const px1 = await p.evaluate(() => window.A.R._textPx());
+      assert(px1 > px0 * 1.1, `text ${px0} → ${px1} px`);
+      await p.click('.rd-lk [data-lk="text"]');
+      await T(800);
+      const back = await p.evaluate(() => ({ z: window.A.R._zoomNow(), kept: window.A.U.store.get('zoom:' + window.A.R._bookId()) }));
+      assert(back.kept === 'text' && Math.abs(back.z - st0.z) < 0.01, 'back to the words: ' + JSON.stringify(back));
+      await closeSheets(p);
+      return `letters ${px0} px → ${px1} px → back at ${Math.round(back.z * 100)}%`;
     }, ['open']);
 
     await step('Pinch to zoom keeps the same page under the fingers, re-renders sharp', async () => {
@@ -291,7 +311,9 @@ async function pickOpt(p, act, v) {
       await swipe(ctx.cdp, 320, 80); // back
       await T(900);
       const c2 = await cur(p);
-      await tap(ctx.cdp, 30, 430); // left edge → next in RTL
+      // the left quarter → next in RTL (upright the page is cut to the words: the very edge holds its «وقفت هنا»
+      // dots while the bars show, so a little further in)
+      await tap(ctx.cdp, 50, 430);
       await T(900);
       const c3 = await cur(p);
       await H.shot(p, 'r05-paged');
@@ -669,9 +691,18 @@ async function pickOpt(p, act, v) {
       await menu(p, 'صفحة صفحة');
       await T(800);
       const c = await cur(p);
+      // upright on a phone the page takes the width, cut to the words, no cover board; sideways the book look is back
+      const up = await p.evaluate((pg) => ({ booky: !!document.querySelector('.rd.booky'), crop: !!document.querySelector('.rd.paged.crop'), w: Math.round(document.querySelector(`.pg[data-p="${pg}"]`).getBoundingClientRect().width) }), c);
+      assert(!up.booky && up.crop && up.w >= 380, 'upright page by page: ' + JSON.stringify(up));
+      await p.setViewportSize({ width: 844, height: 390 });
+      await T(1200);
       const sides = await p.evaluate(() => [...document.querySelectorAll('.pg')].map((e) => [+e.dataset.p, e.dataset.side, getComputedStyle(e).getPropertyValue('--stack').trim()]));
       for (const [pg, side] of sides) assert(side === (pg % 2 ? 'l' : 'r'), `Arabic book: page ${pg} should be a ${pg % 2 ? 'left' : 'right'}-hand page, got ${side}`);
-      assert(await p.$('.rd.paged.booky'), 'book look is not on in page-by-page mode');
+      assert(await p.$('.rd.paged.booky'), 'book look is not on sideways in page-by-page mode');
+      await p.setViewportSize({ width: 390, height: 844 });
+      await T(1200);
+      const cBack = await cur(p);
+      assert(cBack === c, `turned sideways and back: page ${c} → ${cBack}`);
       const pills = await p.$$(`.pg[data-p="${c}"] .pill-edge`);
       assert(pills.length === 12, 'pills on the edge: ' + pills.length);
       await pills[5].click();
@@ -844,7 +875,7 @@ async function pickOpt(p, act, v) {
       return 'page 77';
     }, ['open', 'cdp']);
 
-    await step('Double-tap zooms in at that spot, double-tap again fits the width', async () => {
+    await step('Double-tap zooms in at that spot, double-tap again goes back to the fit', async () => {
       const zoom = () => p.evaluate(() => JSON.parse(localStorage.getItem('qs:readerPrefs')).zoom);
       // two taps count as a double tap only within 300 ms; on a busy machine the second one can arrive later and
       // then they are two single taps (the bars go and come back). Try the pair once more in that case.
@@ -860,10 +891,11 @@ async function pickOpt(p, act, v) {
         }
         return zoom();
       };
+      // upright on a phone the fit is «على قد الكلام» (the words across the screen), where the book opens
       const z0 = await zoom();
       const z1 = await dbl(z0);
       const z2 = await dbl(z1);
-      assert(z0 === 1 && z1 >= 1.8 && z2 === 1, `zoom ${z0} → ${z1} → ${z2}`);
+      assert(z0 >= 1 && z1 >= z0 * 1.8 && Math.abs(z2 - z0) < 0.01, `zoom ${z0} → ${z1} → ${z2}`);
       return `zoom ${z0} → ${z1} → ${z2}`;
     }, ['open', 'cdp']);
 
@@ -963,7 +995,7 @@ async function pickOpt(p, act, v) {
       await T(300);
       assert((await on()) === 'gen', 'the General chip did not select');
       // from the portions path: portion 5 → sheet → its discussion
-      await p.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bid);
+      await p.evaluate((id) => (window.A.U.store.get('planView', '') || window.A.U.store.set('planView', 'cal'), window.A.V.go('book-' + id, { tab: 'plan' })), bid);
       await T(400);
       await p.click(`.wc-c:not(.cont)[data-w="${ws[4].id}"]`);
       await p.waitForSelector('.wsheet', { timeout: 4000 });
@@ -995,7 +1027,7 @@ async function pickOpt(p, act, v) {
       const h1 = await p.$eval('.bp-info h1', (e) => e.textContent.trim());
       assert(h1.startsWith('كتاب باسم جديد'), 'page still shows ' + h1);
       // Settings → Reading
-      await p.click('[data-go="settings"]');
+      await p.click('[data-go="settings"]'); await p.click('[data-act="set-g"][data-g="reader"]'); // Settings → «القارئ»
       await T(600);
       await p.click('[data-act="rd-tools"][data-v="right"]');
       await pickOpt(p, 'rd-marks', 'mine');
@@ -1047,7 +1079,7 @@ async function pickOpt(p, act, v) {
       await T(500);
       await closeSheets(p);
       // Settings: always sideways
-      await p.click('[data-go="settings"]');
+      await p.click('[data-go="settings"]'); await p.click('[data-act="set-g"][data-g="reader"]');
       await T(400);
       await pickOpt(p, 'rd-orient', 'landscape');
       await p.evaluate(() => (window.__or = []));
@@ -1073,10 +1105,10 @@ async function pickOpt(p, act, v) {
         await T(700);
         await closeSheets(p);
       }
-      await p.click('[data-go="settings"]');
+      await p.click('[data-go="settings"]'); await p.click('[data-act="set-g"][data-g="reader"]');
       await T(400);
       await pickOpt(p, 'rd-pillshow', 'bars');
-      await p.click('[data-act="rd-pillcount"][data-v="20"]');
+      await pickOpt(p, 'rd-pillcount', '20');
       await p.click('[data-act="rd-linecolor"][data-v="red"]');
       await H.shot(p, 'r14-dot-settings');
       await p.evaluate((id) => window.A.R.open(id), ctx.book.id);
@@ -1087,7 +1119,7 @@ async function pickOpt(p, act, v) {
       await p.click('.rd [data-act="close"]');
       await T(600);
       await closeSheets(p);
-      await p.click('[data-go="settings"]');
+      await p.click('[data-go="settings"]'); await p.click('[data-act="set-g"][data-g="reader"]');
       await T(300);
       await pickOpt(p, 'rd-pillshow', 'off');
       await p.evaluate((id) => window.A.R.open(id), ctx.book.id);

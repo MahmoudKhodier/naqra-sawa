@@ -158,7 +158,7 @@ const appState = (page) =>
       await p.locator('[data-act="add-book"]:visible').first().click();
       await p.setInputFiles('#ab-file', PDF);
       await p.waitForSelector('#ab-form', { timeout: 30000 });
-      await p.click('#ab-form button.btn.gold');
+      await p.click('#ab-form button.btn.big');
       await p.waitForSelector('#pl-form', { timeout: 30000 });
       await H.shot(p, '04-A-plan');
       await p.click('#pl-form .row-btns.end > .btn:last-child');

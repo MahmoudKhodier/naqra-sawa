@@ -153,7 +153,7 @@ async function pickOpt(p, act, v) {
       await p.locator('[data-act="add-book"]:visible').first().click();
       await p.setInputFiles('#ab-file', PDF);
       await p.waitForSelector('#ab-form', { timeout: 30000 });
-      await p.click('#ab-form button.btn.gold');
+      await p.click('#ab-form button.btn.big');
       await p.waitForSelector('#pl-form', { timeout: 30000 });
       await p.fill('#pl-per', '8');
       await T(200);
@@ -276,7 +276,7 @@ async function pickOpt(p, act, v) {
     });
 
     await step('Settings → Reading: daily goal off / number / auto', async () => {
-      await go(p, 'settings');
+      await go(p, 'settings', { g: 'reading' });
       await pickOpt(p, 'goal-mode', 'num');
       await p.waitForSelector('#set-goal-n');
       await p.fill('#set-goal-n', '12');
@@ -318,12 +318,12 @@ async function pickOpt(p, act, v) {
       });
       assert(chip.t === '٤ أسابيع' && chip.title === 'فاضل يومين قراية الأسبوع ده' && /risk/.test(chip.cls), 'HUD: ' + JSON.stringify(chip));
       await H.shot(p, 'goals-weekly');
-      await go(p, 'settings');
+      await go(p, 'settings', { g: 'reading' });
       await p.selectOption('#set-streak-n', '2');
       await until(p, 'n=2', () => window.A.G.streakPref().n === 2);
       await go(p, 'home');
       assert((await p.$eval('.hud .hchip.flame', (c) => c.title)) === 'فاضل يوم قراية واحد الأسبوع ده', 'n=2 hint');
-      await go(p, 'settings');
+      await go(p, 'settings', { g: 'reading' });
       await p.selectOption('#set-streak-n', '1');
       await until(p, 'n=1', () => window.A.G.of(window.A.S.me).weekStreak === 5 && !window.A.G.of(window.A.S.me).weekAtRisk);
       await lang(p, 'en');
@@ -334,7 +334,7 @@ async function pickOpt(p, act, v) {
       });
       assert(en.startsWith('5 weeks') && en.includes('5 weeks in a row with at least 1 reading day'), 'English: ' + en);
       await lang(p, 'eg');
-      await go(p, 'settings');
+      await go(p, 'settings', { g: 'reading' });
       await p.selectOption('#set-streak-n', '3');
       await p.click('[data-act="streak-mode"][data-v="day"]');
       await until(p, 'daily again', () => window.A.G.streakPref().mode === 'day');

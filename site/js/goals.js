@@ -24,11 +24,8 @@
     const sp = G.streakPref(S.me);
     // «اليوم» has no goal strip any more: today's count is here (and on the widget, and a cheer when it's hit)
     const todayLine = g.on ? L(`النهارده ${L.num(Math.min(g.have, g.pages))} من ${L.count(g.pages, 'page')}${g.done ? ' ✓' : ''}`, `Today ${Math.min(g.have, g.pages)} of ${g.pages} pages${g.done ? ' ✓' : ''}`, `اليوم ${L.num(Math.min(g.have, g.pages))} من ${L.count(g.pages, 'page')}${g.done ? ' ✓' : ''}`) : '';
-    const goalSub = mode === 'auto'
-      ? `${todayLine}<br>${L('بيكبر لما تحققه ٥ أيام من ٧', 'Grows when you hit it 5 days out of 7', 'يزيد عندما تحققه ٥ أيام من ٧')}`
-      : mode === 'num'
-        ? `${todayLine}<br>${L('عدد صفحات ثابت كل يوم', 'The same number of pages every day', 'عدد صفحات ثابت كل يوم')}`
-        : L('مفيش هدف صفحات لكل يوم', 'No daily page target', 'لا هدف صفحات لكل يوم');
+    // one line: today's count (what each choice means is said in its menu)
+    const goalSub = mode === 'off' ? L('مفيش هدف صفحات لكل يوم', 'No daily page target', 'لا هدف صفحات لكل يوم') : todayLine;
     const streakSub = sp.mode === 'week'
       ? L(`أسابيع ورا بعض فيها ${L.count(sp.n, 'day')} قراية على الأقل`, `Weeks in a row with at least ${sp.n} reading day${sp.n === 1 ? '' : 's'}`, `أسابيع متتالية فيها ${L.count(sp.n, 'day')} قراءة على الأقل`)
       : L('كل يوم تقرأ فيه ولو صفحة', 'Every day you read at least a page', 'كل يوم تقرأ فيه ولو صفحة');

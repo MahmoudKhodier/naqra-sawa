@@ -91,7 +91,7 @@ const views = (p, id) =>
       await a.locator('[data-act="add-book"]:visible').first().click();
       await a.setInputFiles('#ab-file', PDF);
       await a.waitForSelector('#ab-form', { timeout: 30000 });
-      await a.click('#ab-form button.btn.gold');
+      await a.click('#ab-form button.btn.big');
       await a.waitForSelector('#pl-form', { timeout: 30000 });
       await a.fill('#pl-per', '4');
       await a.click('#pl-form .row-btns.end > .btn:last-child');
@@ -124,7 +124,7 @@ const views = (p, id) =>
     });
 
     await step('The portion\'s sheet shows the planner four tools; a member sees none', async () => {
-      await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
+      await a.evaluate((id) => (window.A.U.store.get('planView', '') || window.A.U.store.set('planView', 'cal'), window.A.V.go('book-' + id, { tab: 'plan' })), bookId);
       await a.click('.wcal .wc-c:not(.cont)[data-w="w4"]');
       await tools(a);
       await a.waitForSelector('.wsheet .ws-plan');
@@ -132,7 +132,7 @@ const views = (p, id) =>
       assert(acts.join() === 'wird-pages,wird-extend,wird-gap,wird-replan', 'tools: ' + acts);
       await shot(a, 'pe-tools');
       await closeAll(a);
-      await b.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
+      await b.evaluate((id) => (window.A.U.store.get('planView', '') || window.A.U.store.set('planView', 'cal'), window.A.V.go('book-' + id, { tab: 'plan' })), bookId);
       await b.click('.wcal .wc-c:not(.cont)[data-w="w4"]');
       await b.waitForSelector('.wsheet');
       assert(!(await b.$('.wsheet .ws-plan')), 'a member has the tools');
@@ -173,7 +173,7 @@ const views = (p, id) =>
     });
 
     await step('«يوم تعويض» after yesterday\'s portion: today is a catch-up day — calendar 🔄, list row, Today\'s line, the widget, the reader and the table follow', async () => {
-      await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
+      await a.evaluate((id) => (window.A.U.store.get('planView', '') || window.A.U.store.set('planView', 'cal'), window.A.V.go('book-' + id, { tab: 'plan' })), bookId);
       await a.click('.wcal .wc-c:not(.cont)[data-w="w3"]');
       await tools(a);
       await a.click('.ws-plan [data-act="wird-gap"]');
@@ -209,7 +209,7 @@ const views = (p, id) =>
 
     await step('The catch-up day taken out from the calendar: the portions come back a day', async () => {
       const today = await day(a, 0);
-      await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
+      await a.evaluate((id) => (window.A.U.store.get('planView', '') || window.A.U.store.set('planView', 'cal'), window.A.V.go('book-' + id, { tab: 'plan' })), bookId);
       await a.click(`.wcal .wc-x.gap[data-d="${today}"]`);
       await a.click('.mi:has-text("شيل يوم التعويض")');
       await until(a, 'back', (arg) => window.A.S.books.get(arg.id).wirds[3].start === arg.today, { id: bookId, today });
@@ -245,7 +245,7 @@ const views = (p, id) =>
     });
 
     await step('A little left over (2 pages) goes on the last portion, not a day of its own', async () => {
-      await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
+      await a.evaluate((id) => (window.A.U.store.get('planView', '') || window.A.U.store.set('planView', 'cal'), window.A.V.go('book-' + id, { tab: 'plan' })), bookId);
       await a.click('.wcal .wc-c:not(.cont)[data-w="w5"]');
       await tools(a);
       await a.click('.ws-plan [data-act="wird-pages"]');

@@ -98,7 +98,7 @@ async function addHead(p, page, y) {
       await a.setInputFiles('#ab-file', PDF);
       await a.waitForSelector('#ab-form', { timeout: 30000 });
       await a.fill('#ab-title', 'الخلافة الراشدة').catch(() => {});
-      await a.click('#ab-form button.btn.gold');
+      await a.click('#ab-form button.btn.big');
       await a.waitForSelector('#pl-form', { timeout: 30000 });
       await a.fill('#pl-per', '3');
       await a.click('#pl-form .row-btns.end > .btn:last-child');
@@ -147,7 +147,7 @@ async function addHead(p, page, y) {
       const t = await a.textContent('#rd-panel .empty');
       assert(/الإعدادات/.test(t) && !(await a.$('#rd-panel [data-act="hd-add"]')), 'contents: ' + t);
       await a.evaluate(() => window.A.R.close());
-      await a.evaluate(() => window.A.V.go('settings'));
+      await a.evaluate(() => window.A.V.go('settings', { g: 'reading' }));
       await a.waitForSelector('#set-hdon');
       assert(!(await a.$eval('#set-hdon', (e) => e.checked)), 'on by default');
       await a.locator('#set-hdon').scrollIntoViewIfNeeded();

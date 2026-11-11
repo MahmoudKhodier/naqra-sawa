@@ -113,8 +113,7 @@
   R.setBookLook = (on) => {
     U.store.set('rdBook', !!on);
     if (!st) return;
-    st.root.querySelector('.rd').classList.toggle('booky', !!on);
-    relayout();
+    relayout(); // geom() puts the look on where there is room for it
   };
 
   const placeOf = (bookId) => (S.priv && S.priv.place && S.priv.place[bookId]) || null;
@@ -235,8 +234,7 @@
     root.querySelector('.rd').classList.toggle('paged', st.paged);
     st.land = isLand();
     root.querySelector('.rd').classList.toggle('land', st.land);
-    root.querySelector('.rd').classList.toggle('swap', swapNow());
-    root.querySelector('.rd').classList.toggle('booky', R.bookPref());
+    root.querySelector('.rd').classList.toggle('swap', swapNow()); // the book look ('booky'): geom(), where there is room
     edgeUi(root.querySelector('.rd'));
     st.root = root;
     st.sc = root.querySelector('#rd-scroll');
@@ -247,14 +245,14 @@
     geom();
     // Back to the zoom this book was read at (each PDF has its own). «على قد الكلام» is kept as itself ('text') and
     // fits again for the screen (upright on a phone; the page width when sideways). The first time a book opens on
-    // a phone held upright in free scrolling, that is where it starts (fitText below, before the first paint);
-    // otherwise the first time takes the last zoom used.
+    // a phone held upright, that is where it starts, in free scrolling and page by page (fitText below, before the
+    // first paint); otherwise the first time takes the last zoom used.
     const zKept = U.store.get('zoom:' + bookId, null);
     const upright = !st.land && (st.sc.clientWidth || window.innerWidth) < 640;
-    st.fitMode = !st.pagedPref && (zKept === 'text' || (zKept == null && upright));
+    st.fitMode = zKept === 'text' || (zKept == null && upright);
     st.autoFit = st.holdPaint = st.fitMode && upright;
     const zNum = typeof zKept === 'number' ? zKept : null;
-    const z0 = st.fitMode ? 1 : zNum != null ? zNum : zKept === 'text' ? (st.pagedPref ? 0.01 : 1) : +prefs.zoom || 1;
+    const z0 = st.fitMode ? (st.pagedPref ? 0.01 : 1) : zNum != null ? zNum : +prefs.zoom || 1;
     const [zMin, zMax] = zoomRange();
     if (st.pagedPref) {
       if (z0 > st.fitZ * 1.02) {
@@ -315,7 +313,7 @@
       sysRefresh();
       // ⋯ may be open: its page colour follows (the sheet lives outside the reader)
       const look = document.querySelector('.rd-more .rdm-look');
-      if (look) look.innerHTML = lookHtml();
+      if (look) look.innerHTML = lookHtml(look.dataset.full === '1');
     };
     st.themeObs = new MutationObserver(st.onAppTheme);
     st.themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -443,6 +441,10 @@
     const gutter = avail < 640 ? 6 : 28;
     st.gutter = gutter;
     st.baseW = Math.max(220, Math.min(avail - gutter * 2, 940));
+    const rd = st.root && st.root.querySelector('.rd');
+    if (rd) rd.classList.toggle('booky', bookLook());
+    st.crop = pagedCrop() ? { off: ((bookRTL() ? -1 : 1) * (MARGIN_S - MARGIN_E)) / 2 } : null;
+    if (rd) rd.classList.toggle('crop', !!st.crop);
     st.fitZ = fitZoom();
     if (st.paged) st.zoom = st.fitZ;
     const N = st.N;
@@ -459,18 +461,33 @@
       const room = H - tH - bH;
       st.sc.style.scrollPaddingTop = tH + 'px';
       st.sc.style.scrollPaddingBottom = bH + 'px';
-      const frame = R.bookPref() ? 22 : 0; // the cover board and the stack of page edges around each page
+      const frame = bookLook() ? 22 : 0; // the cover board and the stack of page edges around each page
+      const yb = (st.tbx && st.tbx.y) || [0, 1];
+      if (st.crop) st.crop.room = room;
       for (let p = 1; p <= N; p++) {
         const [w0, h0] = size(p);
-        const w = Math.round(Math.min(st.baseW - frame * 2, ((room - 12 - frame * 2) * w0) / h0));
+        let w, top;
+        if (st.crop) {
+          // upright on a phone, «على قد الكلام»: the words across the screen (the white margins left outside it),
+          // as long as the printed block still fits between the bars; that block is what sits in the middle
+          const wCol = (avail - MARGIN_S - MARGIN_E) / colW();
+          const wBlock = ((room - 12) * w0) / (h0 * Math.max(0.2, yb[1] - yb[0]));
+          w = Math.round(Math.min(wCol, wBlock, avail * 1.9, (H * w0) / h0));
+          const h = Math.round((w * h0) / w0);
+          top = h <= room ? (room - h) / 2 : U.clamp((room - (yb[1] - yb[0]) * h) / 2 - yb[0] * h, -tH, H - tH - h);
+        } else {
+          w = Math.round(Math.min(st.baseW - frame * 2, ((room - 12 - frame * 2) * w0) / h0));
+          top = (room - Math.round((w * h0) / w0)) / 2;
+        }
         const h = Math.round((w * h0) / w0);
-        st.tops[p] = (p - 1) * H + tH + Math.round((room - h) / 2);
+        st.tops[p] = (p - 1) * H + tH + Math.round(top);
         st.ws[p] = w;
         st.hs[p] = h;
         if (w > maxW) maxW = w;
       }
       st.tops[N + 1] = N * H;
       st.totalH = N * H;
+      if (st.crop) maxW = 0; // the scroller stays the screen's width: the margins are cut off, not scrolled to
     } else {
       st.sc.style.scrollPaddingTop = st.sc.style.scrollPaddingBottom = '';
       for (let p = 1; p <= N; p++) {
@@ -486,10 +503,32 @@
       st.tops[N + 1] = y;
       st.totalH = y + botPad();
     }
-    st.innerW = Math.max(avail, maxW + gutter * 2);
+    // zoomed in on a book whose odd and even pages have their words in different places: each page moves so the
+    // words of every page sit one under the other (no side-to-side hunt from one page to the next)
+    st.shiftX = !st.paged && st.zoom > 1.01 && twoCols();
+    st.colRef = st.shiftX ? (colMid(1) + colMid(2)) / 2 : 0.5;
+    const extra = st.shiftX ? Math.ceil(Math.abs(colMid(1) - colMid(2)) * maxW) : 0;
+    st.innerW = Math.max(avail, maxW + gutter * 2 + extra);
     st.pagesEl.style.height = st.totalH + 'px';
     st.pagesEl.style.width = st.innerW + 'px';
     for (const [p, el] of st.els) placeEl(p, el);
+  }
+  /* Upright on a phone: a narrow screen, where the words' size is what counts */
+  const narrow = () => !!st && !st.land && (st.sc.clientWidth || window.innerWidth) < 640;
+  /* The book look (cover board, page edges) needs room around the page: sideways or on a wide screen. Upright on
+     a phone the page takes the whole width instead (the choice stays, for when there is room). */
+  const bookLook = () => R.bookPref() && !narrow();
+  /* Page by page cut to the words: upright on a phone with «على قد الكلام» on */
+  const pagedCrop = () => !!st.paged && !!st.fitMode && !!st.tb && narrow();
+  const colMid = (p) => {
+    const c = colOf(p) || [0, 1];
+    return (c[0] + c[1]) / 2;
+  };
+  /* Where page p starts across the scroller */
+  function pageLeft(p) {
+    const w = st.ws[p];
+    if (st.crop) return st.innerW / 2 + st.crop.off - colMid(p) * w;
+    return (st.innerW - w) / 2 + (st.shiftX ? (st.colRef - colMid(p)) * w : 0);
   }
   /* Book look: each page is one side of a leaf. In an Arabic book the even pages are right-hand pages (page
      edges on the right) and the odd ones left-hand pages; the other way round in an English book. The stack
@@ -515,25 +554,38 @@
     const prH = pr && !pr.hidden ? pr.offsetHeight + 8 : 0;
     return [top ? top.offsetHeight : 0, bot ? Math.max(0, bot.offsetHeight - prH) : 0];
   }
+  /* The zoom of page-by-page: the whole page, or (upright on a phone, «على قد الكلام») the words across the screen.
+     st.pageZ is the whole page: what «ملء العرض» goes back to and what the % counts from. */
   function fitZoom() {
     const [w0, h0] = size(st.cur || 1);
-    const frame = R.bookPref() ? 22 : 0;
+    const frame = bookLook() ? 22 : 0;
     const [tH, bH] = barRoom();
-    const H = (st.sc.clientHeight || window.innerHeight) - tH - bH - 12 - frame * 2;
-    return U.clamp(Math.min(st.baseW - frame * 2, (H * w0) / h0) / st.baseW, 0.15, 1);
+    const room = (st.sc.clientHeight || window.innerHeight) - tH - bH;
+    const free = room - 12 - frame * 2;
+    st.pageZ = U.clamp(Math.min(st.baseW - frame * 2, (free * w0) / h0) / st.baseW, 0.15, 1);
+    if (!st.crop) return st.pageZ;
+    const avail = st.sc.clientWidth || window.innerWidth;
+    const yb = (st.tbx && st.tbx.y) || [0, 1];
+    const H = st.sc.clientHeight || window.innerHeight;
+    const w = Math.min((avail - MARGIN_S - MARGIN_E) / colW(), ((room - 12) * w0) / (h0 * Math.max(0.2, yb[1] - yb[0])), avail * 1.9, (H * w0) / h0);
+    return Math.max(st.pageZ, w / st.baseW);
   }
   /* The zoom «fit» returns to: the whole page in page-by-page mode, the page width otherwise. */
-  const baseZoom = () => (st.pagedPref ? st.fitZ || 1 : 1);
-  const zoomRange = () => [Math.min(0.5, st.fitZ * 0.9), 4];
+  const baseZoom = () => (st.pagedPref ? st.pageZ || st.fitZ || 1 : 1);
+  const zoomRange = () => [Math.min(0.5, (st.pageZ || st.fitZ) * 0.9), 4];
   const zoomText = () => L.num(Math.round((st.zoom / baseZoom()) * 100)) + (L.isAr() ? '٪' : '%');
   function placeEl(p, el) {
-    const side = st.paged && R.bookPref() ? sideOf(p) : bookRTL() ? 'r' : 'l';
+    const side = st.paged && bookLook() ? sideOf(p) : bookRTL() ? 'r' : 'l';
     el.dataset.side = side;
     el.style.setProperty('--stack', stackOf(p, side) + 'px');
     el.style.top = st.tops[p] + 'px';
-    el.style.left = Math.round((st.innerW - st.ws[p]) / 2) + 'px';
+    el.style.left = Math.round(pageLeft(p)) + 'px';
     el.style.width = st.ws[p] + 'px';
     el.style.height = st.hs[p] + 'px';
+    colVars(p, el);
+    const yb = (st.crop && st.hs[p] > st.crop.room && st.tbx && st.tbx.y) || [0, 1];
+    el.style.setProperty('--sy0', (yb[0] * 100).toFixed(2) + '%');
+    el.style.setProperty('--sy1', ((1 - yb[1]) * 100).toFixed(2) + '%');
   }
   function pageAt(y) {
     if (st.paged) return U.clamp(Math.floor(y / st.slotH) + 1, 1, st.N);
@@ -550,13 +602,12 @@
     const y = sc.scrollTop + ay;
     const p = pageAt(y);
     const fy = (y - st.tops[p]) / st.hs[p];
-    const left = (st.innerW - st.ws[p]) / 2;
-    const fx = (sc.scrollLeft + ax - left) / st.ws[p];
+    const fx = (sc.scrollLeft + ax - pageLeft(p)) / st.ws[p];
     return { p, fx, fy, ax, ay };
   }
   function restoreAnchor(a) {
     const sc = st.sc;
-    const left = (st.innerW - st.ws[a.p]) / 2;
+    const left = pageLeft(a.p);
     sc.scrollTop = st.tops[a.p] + a.fy * st.hs[a.p] - a.ay;
     sc.scrollLeft = left + a.fx * st.ws[a.p] - a.ax;
   }
@@ -611,20 +662,34 @@
   // room kept beside the words, in screen pixels: the start of a line holds the column of marks (people, notes,
   // headings, reactions), the end only the small «وقفت هنا» dots
   const MARGIN_S = 36, MARGIN_E = 18;
+  /* The text block is read from a sample of pages across the book (the pages on screen and a few spread through
+     the parts already here; never a download for it), odd and even pages apart: a printed book often has a wider
+     margin on the spine side, so its column sits further out on one side of the leaf than the other. A page whose
+     words run wider than the rest (a table, a note in the margin) doesn't decide: the widest of each side is
+     dropped when there are enough pages. Kept per book as {o, e, y, em}: the column across odd and even pages,
+     the block from top to bottom, and the body's letter size (a fraction of the page width). */
   async function textBounds() {
     if (st.tb !== undefined) return st.tb;
-    const key = 'tb:' + st.bookId;
+    const key = 'tb2:' + st.bookId;
     const kept = U.store.get(key, null);
-    if (Array.isArray(kept) && kept.length === 2) return setTb(kept[0] < kept[1] ? kept : null);
+    if (kept && kept.o && kept.e) return setTb(kept);
     if (kept === 0) return setTb(null);
     const s0 = st;
     const lib = await R.pdfjs();
     if (st !== s0) return null;
-    const x0s = [], x1s = [];
-    for (const p of [st.cur, st.cur + 1, st.cur + 2, st.cur - 1, st.cur + 3]) {
-      if (p < 1 || p > st.N || x0s.length >= 3) continue;
+    const near = [st.cur, st.cur + 1, st.cur + 2, st.cur - 1, st.cur + 3];
+    const spread = [];
+    for (let i = 1; i <= 8; i++) spread.push(Math.round(2 + ((st.N - 3) * i) / 9));
+    const seen = new Set();
+    const got = { o: [], e: [] }, ems = [];
+    let tries = 0;
+    for (const p of [...near, ...spread]) {
+      if (p < 1 || p > st.N || seen.has(p) || tries >= 14 || got.o.length + got.e.length >= 10) continue;
+      seen.add(p);
+      const part = partOf(p);
+      if (!part.pdf && part !== partOf(st.cur)) continue; // only what is on the phone already
+      tries++;
       try {
-        const part = partOf(p);
         const pdf = await loadPart(part);
         if (st !== s0) return null;
         const page = await pdf.getPage(p - part.from + 1);
@@ -632,51 +697,116 @@
         if (vp.rotation) continue;
         const tc = await page.getTextContent();
         if (st !== s0) return null;
-        let a = 1, z = 0, n = 0;
+        let a = 1, z = 0, top = 1, bot = 0, n = 0;
+        const hs = [];
         for (const it of tc.items) {
           if (!it.str || !it.str.trim() || !(it.width > 0)) continue;
           const t = lib.Util.transform(vp.transform, it.transform);
           const x = t[4] / vp.width, w = it.width / vp.width;
           if (x < 0 || x + w > 1.001) continue;
+          const h = Math.hypot(t[2], t[3]); // the letters' size on the page (scale 1)
           a = Math.min(a, x);
           z = Math.max(z, x + w);
+          top = Math.min(top, (t[5] - h) / vp.height);
+          bot = Math.max(bot, (t[5] + h * 0.35) / vp.height);
+          if (it.str.trim().length > 3) hs.push(h / vp.width);
           n++;
         }
-        if (n >= 6 && z - a > 0.3) x0s.push(a), x1s.push(z);
+        if (n >= 6 && z - a > 0.3) {
+          got[p % 2 ? 'o' : 'e'].push({ a, z, top, bot });
+          if (hs.length) ems.push(hs.sort((u, v) => u - v)[hs.length >> 1]);
+        }
       } catch (e) {}
     }
     if (st !== s0) return null;
-    if (!x0s.length) {
+    if (!got.o.length && !got.e.length) {
       U.store.set(key, 0);
       return setTb(null);
     }
-    const mid = (xs) => xs.sort((a, b) => a - b)[(xs.length - 1) >> 1];
-    const tb = [r4(Math.max(0, mid(x0s) - 0.01)), r4(Math.min(1, mid(x1s) + 0.01))];
+    // the edge of the words on most pages: the outermost, or the next one in when enough pages say so
+    const edge = (list, k, lo) => {
+      const xs = list.map((x) => x[k]).sort((u, v) => (lo ? u - v : v - u));
+      return xs[xs.length >= 4 ? 1 : 0];
+    };
+    const side = (list) => (list.length ? [edge(list, 'a', true), edge(list, 'z', false)] : null);
+    let o = side(got.o), e = side(got.e);
+    o = o || e;
+    e = e || o;
+    // nearly the same on both sides: one column for every page
+    if (Math.abs(o[0] - e[0]) < 0.012 && Math.abs(o[1] - e[1]) < 0.012) o = e = [Math.min(o[0], e[0]), Math.max(o[1], e[1])];
+    const all = got.o.concat(got.e);
+    const pad = (c) => [r4(Math.max(0, c[0] - 0.01)), r4(Math.min(1, c[1] + 0.01))];
+    const tb = {
+      o: pad(o),
+      e: pad(e),
+      y: [r4(Math.max(0, edge(all, 'top', true) - 0.01)), r4(Math.min(1, edge(all, 'bot', false) + 0.01))],
+      em: ems.length ? r4(ems.sort((u, v) => u - v)[ems.length >> 1]) : 0,
+    };
     U.store.set(key, tb);
     return setTb(tb);
   }
-  function setTb(tb) {
-    st.tb = tb;
-    // the marks' columns: just outside the words, on each side (CSS: .pg-ov children use --tx0 / --tx1)
+  /* st.tb: where the words sit across the page, [from, to], wide enough for odd and even pages; st.tbx the rest. */
+  function setTb(tbx) {
+    st.tbx = tbx || null;
+    st.tb = tbx ? [Math.min(tbx.o[0], tbx.e[0]), Math.max(tbx.o[1], tbx.e[1])] : null;
+    // the marks' columns: just outside the words, on each side (CSS: .pg-ov children use --tx0 / --tx1); a page
+    // whose column sits elsewhere (odd and even pages differ) gets its own, see placeEl
     const el = st.pagesEl;
-    el.style.setProperty('--tx0', ((tb ? tb[0] : 0.07) * 100).toFixed(2) + '%');
-    el.style.setProperty('--tx1', ((tb ? tb[1] : 0.93) * 100).toFixed(2) + '%');
-    return tb;
+    el.style.setProperty('--tx0', ((st.tb ? st.tb[0] : 0.07) * 100).toFixed(2) + '%');
+    el.style.setProperty('--tx1', ((st.tb ? st.tb[1] : 0.93) * 100).toFixed(2) + '%');
+    if (st.els) for (const [p, pe] of st.els) colVars(p, pe);
+    return st.tb;
   }
+  /* The words of page p across its width, [from, to] */
+  const colOf = (p) => (st.tbx ? (p % 2 ? st.tbx.o : st.tbx.e) : st.tb);
+  const twoCols = () => !!st.tbx && (st.tbx.o[0] !== st.tbx.e[0] || st.tbx.o[1] !== st.tbx.e[1]);
+  function colVars(p, el) {
+    const c = twoCols() && colOf(p);
+    for (const i of [0, 1]) {
+      if (c) el.style.setProperty('--tx' + i, (c[i] * 100).toFixed(2) + '%');
+      else el.style.removeProperty('--tx' + i);
+    }
+  }
+  /* The widest the words run on any page, as a fraction of the page width */
+  const colW = () => (st.tbx ? Math.max(st.tbx.o[1] - st.tbx.o[0], st.tbx.e[1] - st.tbx.e[0]) : st.tb ? st.tb[1] - st.tb[0] : 1);
   /* The zoom that fits the words and a strip of margin for the marks across the screen; 0 when that is hardly
      more than the page width (the margins are thin already). */
   function textZoom(tb) {
-    const z = ((st.sc.clientWidth || st.baseW) - MARGIN_S - MARGIN_E) / (st.baseW * (tb[1] - tb[0]));
+    if (!tb) return 0;
+    const z = ((st.sc.clientWidth || st.baseW) - MARGIN_S - MARGIN_E) / (st.baseW * colW());
     return z >= 1.06 ? U.clamp(Math.round(z * 100) / 100, 1, 1.9) : 0;
   }
+  /* The body text's letter size on screen, in CSS px, at the zoom now (0: not known) */
+  const bodyPx = (p) => (st.tbx && st.tbx.em ? st.tbx.em * st.ws[p || st.cur] : 0);
   /* To «على قد الكلام»: the words across the screen, centred, the line a third down the screen staying put; kept
      for the book as 'text' (st.fitMode), so it fits again on another screen. Sideways or on a wide screen the
      words are big already: the page width. how: 'user' (the ⋯ sheet: says so when there is nothing to crop),
      'auto' (the first time a book opens: only while nothing was touched), 'refit' (the screen changed). */
   async function fitText(how) {
-    if (!st || st.paged) return;
+    if (!st) return;
     const s0 = st, u0 = st.userAt;
     const user = how === 'user';
+    if (st.pagedPref && (st.paged || user)) {
+      // page by page: upright on a phone the page is cut to the words (the same size as scrolling); sideways or on
+      // a wide screen the whole page shows anyway
+      const tb = await textBounds();
+      if (st !== s0 || (how === 'auto' && st.userAt !== u0)) return;
+      if (user && !(tb && narrow())) U.toast(!tb ? L('الكتاب ده مالوش هوامش نقصّها', 'This book has no margins to crop', 'لا توجد هوامش لقصّها في هذا الكتاب') : L('الكلام كبير كفاية على الشاشة دي', 'The text is big enough on this screen', 'النص كبير بما يكفي على هذه الشاشة'));
+      const p = st.cur;
+      st.fitMode = true;
+      if (!st.paged) {
+        st.paged = true;
+        st.root.querySelector('.rd').classList.add('paged');
+      }
+      savePrefs();
+      geom();
+      jumpTo((p - 1) * st.slotH);
+      st.gen++;
+      update();
+      zoomUi();
+      return;
+    }
+    if (st.paged) return;
     const tb = await textBounds();
     if (st !== s0) return;
     if (how === 'auto' && (st.userAt !== u0 || Math.abs(st.zoom - 1) > 0.002 || st.paged)) return;
@@ -688,7 +818,7 @@
     const a = anchorAt(w / 2, h * 0.33);
     // the words sit a little towards the end of the line, leaving the start margin wider for the marks' column
     const ax = z ? w / 2 + ((bookRTL() ? -1 : 1) * (MARGIN_S - MARGIN_E)) / 2 : w / 2;
-    if (z) a.fx = (tb[0] + tb[1]) / 2;
+    if (z) a.fx = colMid(a.p); // this page's own words (odd and even pages may have them in different places)
     setZoom(z || 1, ax, h * 0.33, a);
     st.fitMode = true;
     savePrefs();
@@ -720,7 +850,9 @@
     if (!st || (st.paged === on && st.pagedPref === on)) return;
     const p = st.cur;
     if (on || st.paged) st.zoom = 1; // leaving page-by-page: from the whole page to the page width
-    st.fitMode = false;
+    // upright on a phone the words stay across the screen whichever way the pages go
+    const fit = narrow() && !!st.tb;
+    st.fitMode = fit;
     st.paged = st.pagedPref = on;
     st.root.querySelector('.rd').classList.toggle('paged', on);
     savePrefs();
@@ -729,6 +861,7 @@
     goTo(p, false);
     st.gen++;
     update();
+    if (fit && !on) fitText('refit');
   }
   /* +1 = next page in reading order. In page-by-page mode the new page slides in from the side, like a book. */
   function turn(dir) {
@@ -750,7 +883,9 @@
     const el = document.createElement('div');
     el.className = 'pg';
     el.dataset.p = p;
-    el.innerHTML = `<div class="pg-blank"><span>${L.num(p)}</span></div><div class="pg-ov" data-p="${p}"></div>`;
+    // .pg-snap: the printed block, what page by page snaps to the middle of the screen when the page is cut to the
+    // words (the page itself may then be taller than the room between the bars)
+    el.innerHTML = `<div class="pg-blank"><span>${L.num(p)}</span></div><div class="pg-ov" data-p="${p}"></div><i class="pg-snap" aria-hidden="true"></i>`;
     el.rw = 0;
     placeEl(p, el);
     st.pagesEl.appendChild(el);
@@ -1785,6 +1920,7 @@
           <div class="rd-hint" id="rd-hint" role="status" hidden></div>
           <div class="rd-scrub" id="rd-scrub" dir="${dirBook}" role="slider" tabindex="0" aria-label="${L('مكانك في الكتاب', 'Position in book')}" aria-valuemin="1" aria-valuemax="${st.N}"></div>
           <label class="rd-pg" title="${L('روح لصفحة', 'Go to a page', 'انتقل إلى صفحة')}"><input id="rd-pgin" inputmode="numeric" aria-label="${L('رقم الصفحة', 'Page number')}" value="${L.num(st.cur, { useGrouping: false })}"><span>${L('من', 'of', 'من')} ${L.num(st.N, { useGrouping: false })}</span></label>
+          <button class="tool rd-lookb" data-act="look" aria-label="${L('حجم الكلام وشكل الصفحة', 'Text size and page look', 'حجم النص وشكل الصفحة')}" title="${L('حجم الكلام وشكل الصفحة', 'Text size and page look', 'حجم النص وشكل الصفحة')}"><i class="lk-g" aria-hidden="true"><b class="s">${L('أ', 'A', 'أ')}</b><b>${L('أ', 'A', 'أ')}</b></i><small class="lk-t">${L('حجم الكلام', 'Text size', 'حجم النص')}</small></button>
         </div>
       </footer>
       <aside class="rd-panel" id="rd-panel" hidden></aside>
@@ -2412,11 +2548,16 @@
         const now = Date.now();
         const lt = st.lastTap;
         if (lt && now - lt.t < 300 && Math.hypot(e.clientX - lt.x, e.clientY - lt.y) < 40) {
-          // Double tap: zoom in on that spot, or back to fit.
+          // Double tap: zoom in on that spot, or back to fit (upright on a phone: «على قد الكلام», where it is)
           clearTimeout(st.tapT);
           st.lastTap = null;
           const base = baseZoom();
-          setZoom(st.zoom > base * 1.05 ? base : base < 0.8 ? 1 : base * 2, e.clientX - r.left, e.clientY - r.top);
+          const tz = !st.pagedPref && narrow() && st.tb ? textZoom(st.tb) : 0;
+          const home = tz || base;
+          if (st.zoom > home * 1.05) {
+            if (tz) fitText('refit');
+            else setZoom(base, e.clientX - r.left, e.clientY - r.top);
+          } else setZoom(base < 0.8 ? 1 : home * 2, e.clientX - r.left, e.clientY - r.top);
           return;
         }
         st.lastTap = { t: now, x: e.clientX, y: e.clientY };
@@ -2460,6 +2601,7 @@
       else if (act === 'mode-off') setMode(st.mode);
       else if (act === 'panel') togglePanel();
       else if (act === 'more') moreMenu();
+      else if (act === 'look') lookSheet();
       else if (act === 'marks') marksPanel(!st.mk);
       else if (act === 'ahead') U.toast(`👀 ${t.title}`);
       else if (act === 'rx-set') rxSet(+t.dataset.p, +t.dataset.k, t.dataset.e, t);
@@ -2814,7 +2956,7 @@
         st.pagedPref
           ? { ic: 'scroll', t: L('تمرير متواصل', 'Continuous scrolling'), fn: () => setPaged(false) }
           : { ic: 'book', t: L('صفحة صفحة', 'Page by page', 'صفحة صفحة'), fn: () => setPaged(true) },
-        st.paged ? { ic: 'book', t: R.bookPref() ? L('شكل عادي للصفحة', 'Plain page') : L('شكل الكتاب', 'Book look'), fn: () => R.setBookLook(!R.bookPref()) } : null,
+        st.paged && !narrow() ? { ic: 'book', t: R.bookPref() ? L('شكل عادي للصفحة', 'Plain page') : L('شكل الكتاب', 'Book look'), fn: () => R.setBookLook(!R.bookPref()) } : null,
         A.Sys && A.Sys.canOrient() ? (isLand() ? { ic: 'swap', t: L('اقلب بالطول', 'Turn upright'), fn: () => orientTo('portrait') } : { ic: 'swap', t: L('اقلب بالعرض', 'Turn sideways'), fn: () => orientTo('landscape') }) : null,
         st.oriented ? { ic: 'swap', t: L('لف مع الموبايل', 'Follow the phone', 'اتبع اتجاه الهاتف'), fn: () => orientTo('auto') } : null,
         st.land ? { ic: 'swap', t: R.toolsSide() === 'left' ? L('انقل الأدوات لليمين', 'Move the tools to the right', 'انقل الأدوات إلى اليمين') : L('انقل الأدوات للشمال', 'Move the tools to the left', 'انقل الأدوات إلى اليسار'), fn: () => R.setToolsSide(R.toolsSide() === 'left' ? 'right' : 'left') } : null,
@@ -2834,23 +2976,7 @@
       cls: 'menu-sheet rd-more',
       onMount: (body, api) =>
         body.addEventListener('click', (e) => {
-          const lk = e.target.closest('[data-lk]');
-          if (lk && st) {
-            const v = lk.dataset.lk;
-            if (v === 'zin') setZoom(st.zoom * 1.15);
-            else if (v === 'zout') setZoom(st.zoom / 1.15);
-            else if (v === 'fit') setZoom(baseZoom());
-            else if (v === 'text') fitText('user');
-            else setTheme(v);
-            const box = body.querySelector('.rdm-look');
-            if (box) {
-              box.innerHTML = lookHtml();
-              // the tapped button is gone: keep the focus in the sheet (Escape and the back button still close it)
-              box.focus({ preventScroll: true });
-              if (v === 'text') setTimeout(() => body.contains(box) && ((box.innerHTML = lookHtml()), box.focus({ preventScroll: true })), 400);
-            }
-            return;
-          }
+          if (lookClick(e, body)) return;
           const it = e.target.closest('[data-i]');
           if (!it) return;
           api.close();
@@ -2858,19 +2984,57 @@
         }),
     });
   }
-  /* The look row of the ⋯ sheet: − size + (the size in the middle goes back to the page width), «على قد
-     الكلام» (the printed margins cropped) and three page colours. */
-  function lookHtml() {
+  /* A tap in the look rows (the ⋯ sheet, the «حجم الكلام» sheet): the change shows on the page behind, the sheet
+     stays. true when it was one of them. */
+  function lookClick(e, body) {
+    const lk = e.target.closest('[data-lk]');
+    if (!lk || !st) return false;
+    const v = lk.dataset.lk;
+    if (v === 'zin') setZoom(st.zoom * 1.15);
+    else if (v === 'zout') setZoom(st.zoom / 1.15);
+    else if (v === 'fit') setZoom(baseZoom());
+    else if (v === 'text') fitText('user');
+    else if (v === 'scroll' || v === 'paged') setPaged(v === 'paged');
+    else setTheme(v);
+    const box = body.querySelector('.rdm-look');
+    if (box) {
+      const again = () => body.contains(box) && ((box.innerHTML = lookHtml(box.dataset.full === '1')), box.focus({ preventScroll: true }));
+      // the tapped button is gone: keep the focus in the sheet (Escape and the back button still close it)
+      again();
+      if (v === 'text' || v === 'scroll' || v === 'paged') setTimeout(again, 400);
+    }
+    return true;
+  }
+  /* «حجم الكلام» in the dock: the page's look in one tap — the letters' size, «على قد الكلام», the page colour and
+     how the pages go. The same rows as the top of ⋯. */
+  function lookSheet() {
+    if (!st) return;
+    if (st.mode !== 'none') setMode(st.mode);
+    A.V.sheet({
+      title: L('حجم الكلام وشكل الصفحة', 'Text size and page look', 'حجم النص وشكل الصفحة'),
+      html: `<div class="rdm-look" data-full="1" tabindex="-1" autofocus>${lookHtml(true)}</div>`,
+      cls: 'menu-sheet rd-more rd-lk',
+      onMount: (body) => body.addEventListener('click', (e) => lookClick(e, body)),
+    });
+  }
+  /* The look rows: أ− size أ+ (the size in the middle goes back to the page width / the whole page), «على قد
+     الكلام» (the printed margins cropped) and three page colours; full (the dock's sheet): how the pages go too. */
+  function lookHtml(full) {
     const tb = st.tb;
     const textZ = tb && textZoom(tb);
-    const atText = st.fitMode && textZ;
+    // page by page cuts to the words upright on a phone even when the margins are thin
+    const canText = !!tb && (st.pagedPref ? narrow() : !!textZ);
+    const atText = st.fitMode && canText;
     const atFit = !st.fitMode && Math.abs(st.zoom - baseZoom()) < 0.01;
-    const sw = [['day', L('نهار', 'Day', 'نهار')], ['sepia', L('سيبيا', 'Sepia', 'سيبيا')], ['night', L('ليل', 'Night', 'ليل')]];
-    return `<div class="rdm-row"><span class="rdm-l">${L('حجم الصفحة', 'Page size', 'حجم الصفحة')}</span>
-        <div class="rdm-zoom"><button type="button" data-lk="zout" aria-label="${L('صغّر', 'Smaller', 'صغّر')}">${U.icon('zout')}</button><button type="button" class="rdm-pct${atFit ? ' on' : ''}" data-lk="fit" data-v="fit" aria-label="${L('ملء العرض', 'Fit width')}"><b>${zoomText()}</b><small>${L('ملء العرض', 'Fit width')}</small></button><button type="button" data-lk="zin" aria-label="${L('كبّر', 'Bigger', 'كبّر')}">${U.icon('zin')}</button></div></div>
-      ${textZ && !st.paged ? `<button type="button" class="rdm-text${atText ? ' on' : ''}" data-lk="text" aria-pressed="${!!atText}">${U.icon('fit')}<span>${L('على قد الكلام', 'Fit the text', 'على قدر النص')}<small>${L('من غير الهوامش البيضا', 'without the white margins', 'دون الهوامش البيضاء')}</small></span></button>` : ''}
+    const sw =[['day', L('نهار', 'Day', 'نهار')], ['sepia', L('سيبيا', 'Sepia', 'سيبيا')], ['night', L('ليل', 'Night', 'ليل')]];
+    const fitT = st.pagedPref ? L('الصفحة كلها', 'Whole page', 'الصفحة كاملة') : L('ملء العرض', 'Fit width');
+    return `<div class="rdm-row"><span class="rdm-l">${L('حجم الكلام', 'Text size', 'حجم النص')}</span>
+        <div class="rdm-zoom"><button type="button" class="rdm-a" data-lk="zout" aria-label="${L('صغّر الكلام', 'Smaller text', 'صغّر النص')}"><span class="az s">${L('أ', 'A', 'أ')}</span><i>−</i></button><button type="button" class="rdm-pct${atFit ? ' on' : ''}" data-lk="fit" data-v="fit" aria-label="${fitT}"><b>${zoomText()}</b><small>${atText ? L('على قد الكلام', 'Fit the text', 'على قدر النص') : fitT}</small></button><button type="button" class="rdm-a" data-lk="zin" aria-label="${L('كبّر الكلام', 'Bigger text', 'كبّر النص')}"><span class="az">${L('أ', 'A', 'أ')}</span><i>+</i></button></div></div>
+      ${canText ? `<button type="button" class="rdm-text${atText ? ' on' : ''}" data-lk="text" aria-pressed="${!!atText}">${U.icon('fit')}<span>${L('على قد الكلام', 'Fit the text', 'على قدر النص')}<small>${L('الكلام بعرض الشاشة، من غير الهوامش البيضا', 'Text across the screen, without the white margins', 'النص بعرض الشاشة دون الهوامش البيضاء')}</small></span></button>` : ''}
       <div class="rdm-row"><span class="rdm-l">${L('لون الصفحة', 'Page colour', 'لون الصفحة')}</span>
-        <div class="rdm-th" role="radiogroup">${sw.map(([k, t]) => `<button type="button" role="radio" class="th-${k}${st.theme === k ? ' on' : ''}" aria-checked="${st.theme === k}" data-lk="${k}" data-act="theme" data-v="${k}"><i></i><span>${t}</span></button>`).join('')}</div></div>`;
+        <div class="rdm-th" role="radiogroup">${sw.map(([k, t]) => `<button type="button" role="radio" class="th-${k}${st.theme === k ? ' on' : ''}" aria-checked="${st.theme === k}" data-lk="${k}" data-act="theme" data-v="${k}"><i></i><span>${t}</span></button>`).join('')}</div></div>
+      ${full ? `<div class="rdm-row"><span class="rdm-l">${L('الصفحات', 'Pages', 'الصفحات')}</span>
+        <div class="rdm-seg" role="radiogroup">${[['scroll', L('تمرير', 'Scroll', 'تمرير')], ['paged', L('صفحة صفحة', 'Page by page', 'صفحة صفحة')]].map(([k, t]) => `<button type="button" role="radio" aria-checked="${(k === 'paged') === !!st.pagedPref}" class="${(k === 'paged') === !!st.pagedPref ? 'on' : ''}" data-lk="${k}">${t}</button>`).join('')}</div></div>` : ''}`;
   }
 
   /* For whoever plans the book (owner, admins, who added it): end a portion on the page on screen, so a
@@ -3308,6 +3472,14 @@
   R._zoom = (z) => st && setZoom(z);
   R._theme = (v) => st && setTheme(v); // for tests: the ⋯ sheet's page colours
   R._tb = () => st && st.tb; // for tests: where the words sit across the page
+  R._tbx = () => st && st.tbx; // for tests: odd and even pages' columns, the block, the letters' size
+  // for tests and the pictures: the body text's letter size on screen now, in CSS px (page p, else the one on screen)
+  R._textPx = async (p) => {
+    if (!st) return 0;
+    await textBounds();
+    return st ? Math.round(bodyPx(p) * 10) / 10 : 0;
+  };
+  R._crop = () => !!(st && st.crop);
   R._paged = (on) => st && setPaged(on);
   R._counted = (p) => !!st && (st.pending.has(p) || U.rangesHas((D.prog(st.bookId) || {}).seen, p) || D.outboxHas(st.bookId, p));
   R._awake = () => !!st && (nativeAwake || (!!wakeLock && wakeLock !== 'pending') || !!st.awakeTried);

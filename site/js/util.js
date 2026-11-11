@@ -273,6 +273,7 @@
   const P = {
     home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/>',
     books: '<path d="M4 4h4v16H4z"/><path d="M10 4h4v16h-4z"/><path d="m16.5 4.6 3.6-.9 3 15.6-3.6.8z" transform="translate(-2 0)"/>',
+    bookOpen: '<path d="M12 6.6C10.2 5.2 7.6 4.6 3.5 4.8v13.6c4.1-.2 6.7.4 8.5 1.9 1.8-1.5 4.4-2.1 8.5-1.9V4.8c-4.1-.2-6.7.4-8.5 1.8z"/><path d="M12 6.6v13.6"/>',
     shelf: '<path d="M3 20h18"/><path d="M5 20V8h3v12"/><path d="M9.5 20V5h3v15"/><path d="m14.5 20 2.2-13 3 .5-2.2 12.5"/>',
     users: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M15.8 14.2c2.4-.3 4.3 1.2 4.8 4.3"/>',
     user: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.8 3.6-6 7-6s6.2 2.2 7 6"/>',
@@ -315,7 +316,8 @@
     list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
     play: '<path d="M7 4.5v15l12-7.5z"/>',
     question: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.5v.6"/><circle cx="12" cy="17" r=".6"/>',
-    quote: '<path d="M10 7H6.5A1.5 1.5 0 0 0 5 8.5V12h4v5H5"/><path d="M19 7h-3.5A1.5 1.5 0 0 0 14 8.5V12h4v5h-4"/>',
+    /* two filled marks, a round head and a tail (”), so it never reads as the digits «55» */
+    quote: '<path fill="currentColor" stroke="none" d="M3.6 8.6a3.4 3.4 0 1 1 6.8 0c0 4.3-2.4 7.6-5.9 9a.85.85 0 0 1-.95-1.3c1.25-1.45 2-2.9 2.1-4.45A3.4 3.4 0 0 1 3.6 8.6zM13.6 8.6a3.4 3.4 0 1 1 6.8 0c0 4.3-2.4 7.6-5.9 9a.85.85 0 0 1-.95-1.3c1.25-1.45 2-2.9 2.1-4.45a3.4 3.4 0 0 1-2.05-3.25z"/>',
     flag: '<path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/>',
     target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
     vote: '<path d="M4 13h16v7H4z"/><path d="m8.5 9.5 2.5 2.5 5-5.5"/>',
