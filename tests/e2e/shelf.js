@@ -86,6 +86,30 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
       ctx.joined = true;
     });
 
+    await step('Private help folds on return, survives reload, and tolerates blocked phone storage', async () => {
+      await p.click('[data-go="shelf"]');
+      await p.waitForSelector('.my-help[open]');
+      await p.click('[data-go="me"]');
+      await p.waitForSelector('.profile');
+      await p.click('[data-go="shelf"]');
+      await p.waitForSelector('.my-help:not([open])');
+      assert(await p.$('[data-act="my-add"]'), 'the compact row lost its add action');
+      await p.reload();
+      await p.waitForSelector('.shelfpage');
+      assert(await p.$('.my-help:not([open])'), 'the explanation did not stay folded after reload');
+      const safe = await p.evaluate(() => {
+        const get = Storage.prototype.getItem, set = Storage.prototype.setItem;
+        try {
+          Storage.prototype.getItem = Storage.prototype.setItem = () => { throw new Error('storage blocked'); };
+          return window.A.V.screens.shelf().includes('my-help');
+        } finally {
+          Storage.prototype.getItem = get;
+          Storage.prototype.setItem = set;
+        }
+      });
+      assert(safe, 'blocked local storage broke the shelf');
+    }, ['joined']);
+
     await step('Bulk-add one book, then import a Goodreads export: preview counts, other shelves left out', async () => {
       await p.click('[data-go="shelf"]');
       await T(400);
@@ -304,7 +328,7 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
       return 'shelf added, renamed; re-read kept 2 dates; dnf tab';
     }, ['imported']);
 
-    await step('Badges: groups two per row, levels, details sheet with how-to and who has it', async () => {
+    await step('Badges: earned and near first, three per row, remaining catalogue folds, tier details stay', async () => {
       await p.evaluate(async () => {
         const { D, U } = window.A;
         const days = {}, secs = {};
@@ -324,8 +348,12 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
         const tops = new Set(cards.slice(0, 6).map((c) => Math.round(c.getBoundingClientRect().top)));
         return { n: cards.length, perRow: 6 / tops.size, got: document.querySelectorAll('.badges .bdg.got').length };
       });
-      assert(grid.perRow === 2, 'cards per row: ' + grid.perRow);
+      assert(grid.perRow === 3, 'cards per row: ' + grid.perRow);
       assert(grid.n === 33, 'groups: ' + grid.n); // 23 + the 8 newer ones (gold, boss, big chest, gifts, pranks, reactions, characters, day-off reading) + the contents' 2 (headings, a book indexed to the end)
+      assert(await p.$('.bdg-all:not([open])'), 'the remaining catalogue should start folded');
+      const visible = await p.$$eval('.badges .bdg', (cards) => cards.filter((c) => c.checkVisibility()).length);
+      assert(visible <= 9, 'too many badges before expanding: ' + visible);
+      await p.click('.bdg-all summary');
       await p.click('.bdg[data-g="pages"]');
       await p.waitForSelector('.bd-tiers');
       const tiers = await p.$$eval('.bd-tiers li', (x) => x.map((e) => e.classList.contains('got')));

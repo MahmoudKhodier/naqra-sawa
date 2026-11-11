@@ -143,6 +143,11 @@
     const q = norm(e.target.value);
     box.querySelectorAll('.hd-row').forEach((r) => (r.hidden = !!q && !String(r.dataset.q || '').includes(q)));
   });
+  /* What the small marks mean (only the levels the list has), in one quiet line. */
+  Hd.keyHtml = (list) => {
+    const ls = [1, 2, 3, 4].filter((l) => list.some((h) => h.l === l));
+    return ls.length > 1 ? `<p class="hd-key">${ls.map((l) => `<span>${Hd.icon(l)}${Hd.name(l)}</span>`).join('')}</p>` : '';
+  };
   Hd.rowsHtml = (b, cur) => {
     const list = Hd.list(b);
     const here = cur ? Hd.pathAt(b, cur.p, cur.y).pop() : null;
@@ -329,7 +334,7 @@
     V.sheet({
       title: `${icon('list')} ${L('الفهرس', 'Contents')}`,
       html: list.length
-        ? `${list.length > 12 ? Hd.findBox() : ''}<div class="hd-rows">${Hd.rowsHtml(b, cur)}</div>`
+        ? `${list.length > 12 ? Hd.findBox() : ''}${Hd.keyHtml(list)}<div class="hd-rows">${Hd.rowsHtml(b, cur)}</div>`
         : `<div class="empty sm"><span class="star8 faint"></span><p>${Hd.emptyText('sheet')}</p></div>`,
     });
   };

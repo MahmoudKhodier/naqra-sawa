@@ -20,7 +20,7 @@
   const icon = U.icon;
 
   const KINDS = ['quote', 'hl', 'note', 'q', 'take'];
-  const KIND_COL = { quote: '#d2691e', hl: '#c9900f', note: '#2f6fd6', q: '#8a4fd0', take: '#1f9a68' }; // the app's --k-* (light)
+  const KIND_COL = { quote: '#c2417a', hl: '#c9900f', note: '#2f6fd6', q: '#8a4fd0', take: '#1f9a68' }; // the app's --k-* (light)
   const keyOf = (n) => (n.b ? n.b : 'x:' + n.xb);
   const bookOf = (id) => (id && (D.book(id) || (S.gone && S.gone.get(id)))) || null;
   const safeName = (t) => String(t || 'notes').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'notes';

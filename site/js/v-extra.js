@@ -7,6 +7,23 @@
   const esc = U.esc;
   const icon = U.icon;
 
+  /* The reward logic lives with Today's quests; give its one-time reveal the same character as the arena. */
+  const openChest = V.actions.chest;
+  V.actions.chest = () => {
+    openChest();
+    const chest = document.querySelector('.sheet.celebrate .chest-open');
+    if (!chest) return;
+    chest.innerHTML = '<i class="lot" data-lot="1f381" data-key="chest-prize" data-fb="🎁"></i>';
+    const wisdom = chest.parentElement.querySelector('.wisdom');
+    if (wisdom) {
+      const label = document.createElement('small');
+      label.className = 'chest-wisdom-label';
+      label.textContent = L('كلمة تاخدها معاك', 'A thought to keep', 'كلمة تحتفظ بها');
+      wisdom.prepend(label);
+    }
+    if (A.Lot) A.Lot.mount(chest);
+  };
+
   /* ---------- time ---------- */
   L.duration = (secs) => {
     const m = Math.round((secs || 0) / 60);

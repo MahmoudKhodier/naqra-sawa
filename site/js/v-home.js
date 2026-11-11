@@ -37,18 +37,43 @@
         best = due;
       }
     }
+    // A circle with no book yet gets a short checklist; the game cards wait until there is something to read.
+    const fresh = !S.books.size;
     return `<div class="home simple">
       <div class="home-main">
         ${A.Upd ? A.Upd.banner() : ''}
         ${V.offBanner ? V.offBanner() : ''}
         ${pokesBlock()}
         ${V.sections('home', { primary, reading })}
-        ${primary ? heroCard(primary) : noBooks()}
+        ${primary ? heroCard(primary) : fresh ? startList() : noBooks()}
         ${primary ? raceCard(primary) : ''}
       </div>
-      <div class="home-side">${D.canWrite() ? homeCards(true) : ''}</div>
+      <div class="home-side">${D.canWrite() && !fresh ? homeCards(true) : ''}</div>
     </div>`;
   };
+
+  /* First steps of a new circle: add a book → make a plan → invite people, each ticked when done. */
+  function startList() {
+    const canUp = D.canWrite();
+    const people = D.memberIds().length;
+    const steps = [
+      { k: 'book', done: false, t: L('ضيف أول كتاب', 'Add the first book', 'أضف أول كتاب'), s: L('ارفع الـPDF اللي هتقروه سوا', "Upload the PDF you'll read together", 'ارفع ملف PDF الذي ستقرؤونه معًا'), btn: canUp ? (c) => `<button class="btn sm ${c}" data-act="add-book">${icon('upload')}${L('ضيف', 'Add', 'أضف')}</button>` : null },
+      { k: 'plan', done: false, t: L('اعملوا خطة', 'Make a plan', 'ضعوا خطة'), s: L('قسّموه أوراد: ورد صغير كل يوم', 'Split it into small daily portions', 'قسّموه أورادًا: وردًا صغيرًا كل يوم'), btn: null },
+      { k: 'invite', done: people > 1, t: L('اعزم صحابك', 'Invite your friends', 'ادعُ أصدقاءك'), s: people > 1 ? L(`الحلقة فيها ${L.count(people, 'member')}`, `${people} members so far`, `في الحلقة ${L.count(people, 'member')}`) : L('ابعتلهم لينك الحلقة', 'Send them the circle link', 'أرسل إليهم رابط الحلقة'), btn: (c) => `<button class="btn sm ${c}" data-act="invite">${icon('share')}${people > 1 ? L('اعزم تاني', 'Invite more', 'ادعُ المزيد') : L('اعزم', 'Invite', 'ادعُ')}</button>` },
+    ];
+    const next = steps.find((x) => !x.done);
+    const nDone = steps.filter((x) => x.done).length;
+    return `<section class="card hero-empty first-steps">
+      <div class="he-art" aria-hidden="true">${[0, 1, 2].map((i) => `<span class="star8 ${['gold', 'lapis', 'jade'][i]}"></span>`).join('')}</div>
+      <h2>${L('يلا نبدأ الحلقة', "Let's get the circle going", 'لنبدأ الحلقة')}</h2>
+      <p>${L(`٣ خطوات وتبدأوا تقرأوا سوا${nDone ? ` • ${L.of(nDone, 3)} خلصت` : ''}`, `Three steps to reading together${nDone ? ` • ${nDone} of 3 done` : ''}`, `ثلاث خطوات وتبدؤون القراءة معًا${nDone ? ` • ${L.of(nDone, 3)} تمّت` : ''}`)}</p>
+      <ol class="sl-steps">${steps.map((x, i) => `<li class="sl-${x.k}${x.done ? ' done' : x === next ? ' now' : ' later'}">
+          <span class="sl-n">${x.done ? icon('check') : L.num(i + 1)}</span>
+          <span class="sl-t"><b>${x.t}</b><small>${x.s}</small></span>
+          ${x.btn ? x.btn(x === next ? 'gold' : 'ghost') : ''}</li>`).join('')}</ol>
+      <button class="lnk sm" data-act="bulk-shelf">${icon('shelf')}${L('وعلى ما ييجي: ضيف كتب قريتها لمكتبتك', 'Meanwhile: add books you have read', 'وإلى أن يصل: أضف كتبًا قرأتها')}</button>
+    </section>`;
+  }
 
   function noBooks() {
     const canUp = D.canWrite();
@@ -88,6 +113,14 @@
     return `<p class="fcast ${cls}${f.diff != null && f.diff < 0 ? ' behind' : ''}">${icon('flag')}<span>${G.forecastText(f)}${cmp ? `<small>${cmp}</small>` : ''}</span></p>`;
   };
 
+  /* The hero's forecast in one line: «هتخلّص الكتاب يوم ١٥ نوفمبر • قبل الخطة بيوم» (as on the book page). */
+  function heroForecast(b) {
+    const f = G.forecast(b);
+    if (!f) return '';
+    const cmp = G.forecastCompare(f);
+    return `<p class="fcast hero-fc${f.diff != null && f.diff < 0 ? ' behind' : ''}">${icon('flag')}<span>${G.forecastShort(f)}${cmp ? `<span class="hi-dot"> • </span><small>${cmp}</small>` : ''}</span></p>`;
+  }
+
   function heroCard(b) {
     const ws = G.wirds(b);
     const prog = D.prog(b.id);
@@ -104,7 +137,7 @@
       </div>`;
     if (!ws.length) {
       return `<section class="card wcard hero">${head(`${b.author ? `<p class="muted" dir="auto">${esc(b.author)}</p>` : ''}<p class="hi-sub">${L('لسه مفيش خطة. قسّموه أوراد عشان كل واحد يعرف هيقرأ إيه وإمتى.', 'No plan yet. Split it into portions so everyone knows what to read and when.', 'لا توجد خطة بعد. قسّموه أورادًا ليعرف كل واحد ماذا سيقرأ ومتى.')}</p>`)}
-        ${V.forecastLine(b, 'hero-fc')}
+        ${heroForecast(b)}
         <div class="hero-acts">${V.canPlan(b) ? `<button class="btn gold big" data-act="plan" data-b="${esc(b.id)}">${icon('calendar')}${L('اعمل خطة', 'Make a plan', 'ضع خطة')}</button>` : ''}<button class="btn big${V.canPlan(b) ? ' ghost' : ''}" data-act="read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}${last > 1 ? L(`كمّل من ص ${L.num(last)}`, `Continue from p. ${last}`, `تابِع من ص ${L.num(last)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</button></div>
       </section>`;
     }
@@ -139,12 +172,17 @@
           <button class="lnk" data-act="catch-up" data-b="${esc(b.id)}">${L('خطة اللحاق', 'Catch-up plan')}</button>
         </div>`
       : '';
+    // Beside the cover: the book, this portion (its chapter) and its day. Under it, two quiet lines: the time
+    // left, and where this pace ends the book. Then the path and the buttons.
     return `<section class="card wcard hero${behind ? ' behind' : ''}">
       ${head(`${behind ? `<span class="tag late">${L(`متأخر ${L.count(bh.late.length, 'wird')}`, `${bh.late.length} portion${bh.late.length > 1 ? 's' : ''} behind`, `متأخر بـ${L.count(bh.late.length, 'wird')}`)}</span>` : ''}<p class="hi-w">${L(`الورد ${L.num(w.n)} • ص ${L.num(w.from)}–${L.num(w.to)}`, `Portion ${w.n} • p. ${w.from}–${w.to}`)}</p>
         ${A.Hd && A.Hd.portionLine(b.id, w) ? `<p class="hi-hd">${icon('list')}<span dir="auto">${esc(A.Hd.portionLine(b.id, w))}</span></p>` : ''}
-        <p class="hi-sub">${sub}</p>
-        <p class="due ${st}">${L.due(w.due)}</p>${G.gapDay(b) ? `<p class="hi-gap">🔄 ${behind ? L('النهارده يوم تعويض: الحق اللي فاتك', 'Today is a catch-up day: catch up', 'اليوم يوم تعويض: الحق ما فاتك') : L('النهارده يوم تعويض: مفيش ورد جديد', 'Today is a catch-up day: no new portion', 'اليوم يوم تعويض: لا ورد جديد')}</p>` : ''}`)}
-      ${V.forecastLine(b, 'hero-fc')}
+        <p class="due ${st}">${L.due(w.due)}</p>`)}
+      <div class="hi-meta">
+        <p class="hi-sub">${icon('clock')}<span>${sub}</span></p>
+        ${G.gapDay(b) ? `<p class="hi-gap">🔄 ${behind ? L('النهارده يوم تعويض: الحق اللي فاتك', 'Today is a catch-up day: catch up', 'اليوم يوم تعويض: الحق ما فاتك') : L('النهارده يوم تعويض: مفيش ورد جديد', 'Today is a catch-up day: no new portion', 'اليوم يوم تعويض: لا ورد جديد')}</p>` : ''}
+        ${heroForecast(b)}
+      </div>
       ${catchRow}
       ${pathStrip(b, ws, w)}
       <div class="hero-acts">
@@ -222,7 +260,7 @@
     let pane = '';
     if (tab === 'now')
       pane = `<ul class="rc-rows">${shown.map(rowHtml).join('')}</ul>
-      <div class="rc-labels"><span>${L('ص', 'p.')} ${L.num(w.from)} – ${L.num(w.to)}</span><span>${L(`${L.num(doneRows.length)} من ${L.num(members.length)} خلّصوا`, `${doneRows.length} of ${members.length} done`, `${L.num(doneRows.length)} من ${L.num(members.length)} أنهوا`)}</span>${order.length > shown.length ? `<button class="lnk sm" data-go="book-${esc(b.id)}" data-tab="people">${L(`و${L.num(order.length - shown.length)} كمان`, `+${order.length - shown.length} more`, `و${L.num(order.length - shown.length)} آخرون`)}</button>` : ''}</div>
+      <div class="rc-labels"><span>${L('ص', 'p.')} ${L.num(w.from)} – ${L.num(w.to)}</span><span>${doneRows.length ? L(`${L.num(doneRows.length)} من ${L.num(members.length)} خلّصوا`, `${doneRows.length} of ${members.length} done`, `${L.num(doneRows.length)} من ${L.num(members.length)} أنهوا`) : L('لسه محدش خلّصه', 'Nobody has finished it yet', 'لم يُنهِه أحد بعد')}</span>${order.length > shown.length ? `<button class="lnk sm" data-go="book-${esc(b.id)}" data-tab="people">${L(`و${L.num(order.length - shown.length)} كمان`, `+${order.length - shown.length} more`, `و${L.num(order.length - shown.length)} آخرون`)}</button>` : ''}</div>
       ${iAmBehind ? `<p class="rc-behind">${L(`الحلقة في الورد ${L.num(grp.n)} وإنت لسه في الورد ${L.num(mine.n)} — شد حيلك وهتلحقهم`, `The circle is on portion ${grp.n}, you're on ${mine.n} — you can catch up`, `الحلقة في الورد ${L.num(grp.n)} وأنت ما زلت في الورد ${L.num(mine.n)} — اجتهد وستلحق بهم`)}</p>` : ''}`;
     else if (tab === 'all') pane = raceAll(b, members, grp || w);
     else pane = raceBook(b, members, live);
@@ -317,7 +355,7 @@
     return `<ul class="rc-lanes">${people.map((x) => `<li class="${x.u === S.me ? 'me' : ''}"><button class="rc-lane" data-act="who" data-uid="${esc(x.u)}" data-b="${esc(b.id)}">
         <b dir="auto">${x.u === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(x.u))}</b>
         <span class="rc-tr"><span class="rc-tk">${ticks}</span><i class="rc-fill" style="width:${Math.round(x.f * 100)}%"></i>${x.at ? `<span class="rc-at" style="inset-inline-start:${pos(x.at)}%">${D.avatar(x.u, 'xs')}</span>` : ''}</span>
-        <small>${L.num(Math.round(x.f * 100))}٪${ws.length ? ` • ${L(`${L.num(x.done)} من ${L.count(ws.length, 'wird')}`, `${x.done} of ${ws.length}`, `${L.num(x.done)} من ${L.count(ws.length, 'wird')}`)}` : ''}</small></button></li>`).join('')}</ul>
+        <small>${!x.f && !x.done ? L('لسه', 'Not yet', 'ليس بعد') : `${L.num(Math.round(x.f * 100))}${L.isAr() ? '٪' : '%'}${ws.length && x.done ? ` • ${L(`${L.num(x.done)} من ${L.count(ws.length, 'wird')}`, `${x.done} of ${ws.length}`, `${L.num(x.done)} من ${L.count(ws.length, 'wird')}`)}` : ''}`}</small></button></li>`).join('')}</ul>
       <p class="rc-labels"><span>${L(`الحلقة كلها قرت ${L.num(Math.round(avg * 100))}٪ من الكتاب`, `The circle has read ${Math.round(avg * 100)}% of the book together`, `قرأت الحلقة ${L.num(Math.round(avg * 100))}٪ من الكتاب`)}</span><span>${L.count(N, 'page')}</span></p>`;
   }
 
@@ -465,24 +503,52 @@
   };
 
   function pokesBlock() {
-    const ps = V.myPokes().slice(0, 4);
+    const all = V.myPokes();
+    const ps = all.slice(0, 4);
     if (!ps.length) return '';
     // On «اليوم» they count as seen: the tab's number goes once they have been on screen a moment.
     setTimeout(() => V.state.route === 'home' && V.seePokes() && V.nav(), 1500);
-    return `<section class="pokes">${ps
-      .map((p) => {
-        const b = S.books.get(p.b);
-        const w = b && p.wid ? G.wirds(b).find((x) => x.id === p.wid) : null;
-        const txt =
-          p.kind === 'cheer'
-            ? L(`تشجيع من ${esc(D.name(p.from))} 👏`, `${esc(D.name(p.from))} is cheering you on 👏`)
-            : L(`تذكير من ${esc(D.name(p.from))} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراية'} 👋`, `${esc(D.name(p.from))} nudged you${w ? ` about portion ${w.n}` : ''} 👋`, `تذكير من ${esc(D.name(p.from))} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراءة'} 👋`);
-        return `<div class="poke ${p.kind}">${D.avatar(p.from, 'sm')}<span>${txt}<small>${L.ago(p.at)}</small></span>
+    const row = (p) => {
+      const b = S.books.get(p.b);
+      const w = b && p.wid ? G.wirds(b).find((x) => x.id === p.wid) : null;
+      const txt =
+        p.kind === 'cheer'
+          ? L(`تشجيع من ${esc(D.name(p.from))} 👏`, `${esc(D.name(p.from))} is cheering you on 👏`)
+          : L(`تذكير من ${esc(D.name(p.from))} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراية'} 👋`, `${esc(D.name(p.from))} nudged you${w ? ` about portion ${w.n}` : ''} 👋`, `تذكير من ${esc(D.name(p.from))} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراءة'} 👋`);
+      return `<div class="poke ${p.kind}">${D.avatar(p.from, 'sm')}<span class="pk-t"><b>${txt}</b><small>${L.ago(p.at)}</small></span>
           ${p.kind === 'poke' && b ? `<button class="btn sm ghost" data-act="read" data-b="${esc(b.id)}">${L('اقرأ', 'Read')}</button>` : D.canWrite() ? `<button class="btn sm ghost" data-act="poke" data-to="${esc(p.from)}" data-kind="cheer">${L('رد التشجيع', 'Cheer back')}</button>` : ''}
           <button class="ib sm" data-act="dismiss-poke" data-id="${esc(p.id)}" aria-label="${L('إخفاء', 'Dismiss')}">${icon('close')}</button></div>`;
-      })
-      .join('')}</section>`;
+    };
+    if (ps.length === 1) return `<section class="pokes">${row(ps[0])}</section>`;
+    // Several: one row that says who, with «رد التشجيع» for all of them; a tap on it shows each one.
+    const from = [...new Set(ps.map((p) => p.from))];
+    const back = [...new Set(ps.filter((p) => p.kind === 'cheer').map((p) => p.from))];
+    const nm = from.map((u) => esc(D.name(u)));
+    const names = nm.length > 3 ? L(`${nm.slice(0, 2).join('، ')} و${L.num(nm.length - 2)} كمان`, `${nm.slice(0, 2).join(', ')} and ${nm.length - 2} more`, `${nm.slice(0, 2).join('، ')} و${L.num(nm.length - 2)} غيرهم`) : nm.length > 1 ? nm.slice(0, -1).join(L('، ', ', ')) + L(' و', ' and ') + nm[nm.length - 1] : nm[0];
+    const kinds = new Set(ps.map((p) => p.kind));
+    const kind = kinds.size > 1 ? L('تشجيع وتذكير 👏', 'Cheers and nudges 👏', 'تشجيع وتذكير 👏') : kinds.has('cheer') ? L(`${L.num(ps.length)} تشجيع 👏`, `${ps.length} cheers 👏`, `${L.num(ps.length)} تشجيعات 👏`) : L('تذكير بالقراية 👋', 'Nudges to read 👋', 'تذكير بالقراءة 👋');
+    return `<section class="pokes many${pokesOpen ? ' open' : ''}">
+      <div class="poke sum ${kinds.has('cheer') ? 'cheer' : 'poke'}">
+        <button class="pk-open" data-act="pokes-open" aria-expanded="${pokesOpen}"><span class="pk-avs">${from.slice(0, 3).map((u) => D.avatar(u, 'sm')).join('')}</span>
+          <span class="pk-t"><b>${names}${icon('fwd', 'pk-chev')}</b><small>${kind} • ${L.ago(ps[0].at)}${all.length > ps.length ? ` • ${L(`و${L.num(all.length - ps.length)} أقدم`, `+${all.length - ps.length} older`, `و${L.num(all.length - ps.length)} أقدم`)}` : ''}</small></span></button>
+        ${D.canWrite() && back.length ? `<button class="btn sm ghost" data-act="cheer-back" data-to="${esc(back.join(','))}">${L('رد التشجيع', 'Cheer back')}</button>` : ''}
+        <button class="ib sm" data-act="dismiss-pokes" aria-label="${L('إخفاء الكل', 'Dismiss all', 'إخفاء الكل')}">${icon('close')}</button>
+      </div>
+      ${pokesOpen ? `<div class="pk-list">${ps.map(row).join('')}</div>` : ''}
+    </section>`;
   }
+  let pokesOpen = false;
+  V.actions['pokes-open'] = () => ((pokesOpen = !pokesOpen), V.render());
+  V.actions['dismiss-pokes'] = () => ((pokesOpen = false), V.dismissAllPokes(), V.render());
+  /* «رد التشجيع» for everyone who cheered (once a day each, like any cheer). */
+  V.actions['cheer-back'] = async (a) => {
+    const to = (a.dataset.to || '').split(',').filter(Boolean);
+    a.disabled = true;
+    const done = [];
+    for (const u of to) if (await V.poke(u, 'cheer', { quiet: true })) done.push(u);
+    const sent = done.length;
+    U.toast(sent ? (sent === 1 ? L(`التشجيع وصل لـ${esc(D.name(done[0]))} 👏`, `You cheered ${esc(D.name(done[0]))} 👏`, `وصل التشجيع إلى ${esc(D.name(done[0]))} 👏`) : L(`التشجيع وصل لـ${L.count(sent, 'member')} 👏`, `Cheered ${sent} members 👏`, `وصل التشجيع إلى ${L.count(sent, 'member')} 👏`)) : L('اتبعت النهارده خلاص 🙂', 'Already sent today 🙂', 'أرسلته اليوم بالفعل 🙂'));
+  };
 
   /* Today's quests: each one takes you to it; one people/reflection quest can be swapped a day; the bonus is
      extra; the chest opens when the three are done; five full days in a week open the big chest. */
@@ -497,22 +563,34 @@
     const mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     const hrs = Math.max(1, Math.ceil((mid - now) / 36e5));
     const canSwap = Q && Q.canSwap();
-    const row = (x) => `<li class="${x.done ? 'done' : ''}${x.bonus ? ' bonus' : ''}">
-        <button class="q-go" data-act="quest-go" data-i="${x.i}" data-close ${x.act && !x.done ? '' : 'disabled'}><span class="q-ic">${icon(x.done ? 'check' : x.ic)}</span><div><span>${x.bonus ? `<i class="q-tag">${L(`إضافي +${L.num(G.XP.bonus)} XP`, `Bonus +${G.XP.bonus} XP`, `إضافية +${L.num(G.XP.bonus)} XP`)}</i>` : ''}${G.questText(x)}</span>${x.need > 1 ? V.bar(x.have / x.need, x.done ? 'jade' : 'gold') : ''}</div><small>${x.done ? '' : x.need > 1 ? L.of(Math.min(x.have, x.need), x.need) : x.act ? icon('fwd', 'flip-rtl') : ''}</small></button>
-        ${canSwap && x.swappable ? `<button class="lnk sm q-swap" data-act="quest-swap" data-i="${x.i}">${icon('refresh')}${L('بدّلها', 'Swap', 'بدّلها')}</button>` : ''}</li>`;
+    // A row: icon, what to do (with a thin bar once it has started), and at the end its count, «تم ✓», or ›.
+    // Done ones stay readable (no line through them). «بدّلها» is a small quiet button beside the row.
+    const row = (x) => {
+      const started = x.need > 1 && x.have > 0;
+      const end = x.done ? `<small class="q-done">${L('تم ✓', 'Done ✓', 'تمّ ✓')}</small>` : started ? `<small>${L.of(Math.min(x.have, x.need), x.need)}</small>` : x.act ? `<small>${icon('fwd', 'flip-rtl')}</small>` : '<small></small>';
+      const swap = canSwap && x.swappable && !x.done;
+      return `<li class="${x.done ? 'done' : ''}${x.bonus ? ' bonus' : ''}${swap ? ' swappable' : ''}">
+        <button class="q-go" data-act="quest-go" data-i="${x.i}" data-close ${x.act && !x.done ? '' : 'disabled'}><span class="q-ic">${icon(x.done ? 'check' : x.ic)}</span><div><span>${x.bonus ? `<i class="q-tag">${L(`إضافي +${L.num(G.XP.bonus)} XP`, `Bonus +${G.XP.bonus} XP`, `إضافية +${L.num(G.XP.bonus)} XP`)}</i>` : ''}${G.questText(x)}</span>${started && !x.done ? V.bar(x.have / x.need, 'gold') : ''}</div>${end}</button>
+        ${swap ? `<button class="q-swap" data-act="quest-swap" data-i="${x.i}" title="${L('بدّلها بمهمة تانية', 'Swap for another quest', 'بدّلها بمهمة أخرى')}" aria-label="${L('بدّلها', 'Swap', 'بدّلها')}">${icon('refresh')}<span>${L('بدّلها', 'Swap', 'بدّلها')}</span></button>` : ''}</li>`;
+    };
     const s = G.of(S.me);
     const bigN = G.bigChestDays(); // five, or fewer in a week with days off
     const wk = Math.min(s.questWeek || 0, bigN);
     const dots = Array.from({ length: bigN }, (_, i) => `<i class="${i < wk ? 'on' : ''}"></i>`).join('');
+    const weekT = wk >= bigN
+      ? L('اتفتح الصندوق الكبير الأسبوع ده 🎉', 'Big chest opened this week 🎉', 'فُتح الصندوق الكبير هذا الأسبوع 🎉')
+      : wk
+        ? L(`${L.of(wk, bigN)} أيام للصندوق الكبير <bdi>+${L.num(G.XP.bigChest)} XP</bdi>`, `${wk} of ${bigN} days to the big chest <bdi>+${G.XP.bigChest} XP</bdi>`, `${L.of(wk, bigN)} أيام للصندوق الكبير <bdi>+${L.num(G.XP.bigChest)} XP</bdi>`)
+        : L(`${L.count(bigN, 'day')} كاملين = الصندوق الكبير <bdi>+${L.num(G.XP.bigChest)} XP</bdi>`, `${bigN} full days = the big chest <bdi>+${G.XP.bigChest} XP</bdi>`, `${L.count(bigN, 'day')} كاملة = الصندوق الكبير <bdi>+${L.num(G.XP.bigChest)} XP</bdi>`);
     return `<section class="card quests${all ? ' complete' : ''}">
-      <header><h3>${L('مهام النهارده', "Today's quests", 'مهام اليوم')}</h3><span class="muted sm">${L(`بتتجدد بعد ${L.count(hrs, 'hour')}`, `Resets in ${L.count(hrs, 'hour')}`, `تتجدد بعد ${L.count(hrs, 'hour')}`)}</span></header>
+      <header><h3>${L('مهام النهارده', "Today's quests", 'مهام اليوم')}</h3><span class="q-n">${L.of(n, q.length)}</span><span class="muted sm q-reset">${L(`بتتجدد بعد ${L.count(hrs, 'hour')}`, `Resets in ${L.count(hrs, 'hour')}`, `تتجدد بعد ${L.count(hrs, 'hour')}`)}</span></header>
       ${G.offToday() ? `<p class="q-off">🌴 ${L('النهارده إجازة — المهام على راحتك', "Day off today — quests if you like", 'اليوم إجازة — المهام اختيارية')}</p>` : ''}
       <ul class="qlist">${q.map(row).join('')}${bonus ? row(bonus) : ''}</ul>
       <button class="chest${all ? ' ready' : ''}${opened ? ' opened' : ''}" data-act="chest" ${all && !opened ? '' : 'disabled'} aria-label="${L('صندوق المكافأة', 'Reward chest')}">
         <span class="chest-ic">${icon('chest')}</span>
-        <span>${opened ? L(`اتفتح النهارده • +${L.num(G.XP.quests)} XP`, `Opened today • +${G.XP.quests} XP`, `تم فتحه اليوم • +${L.num(G.XP.quests)} XP`) : all ? L('افتح الصندوق!', 'Open the chest!') : L(`خلّص التلاتة وافتح الصندوق (+${L.num(G.XP.quests)} XP وممكن مفاجأة)`, `Finish all three to open the chest (+${G.XP.quests} XP and maybe a surprise)`, `أنهِ المهام الثلاث وافتح الصندوق (+${L.num(G.XP.quests)} XP وربما مفاجأة)`)}</span>
+        <span class="chest-t"><span class="chest-h"><b>${opened ? L('الصندوق اتفتح النهارده', 'Chest opened today', 'فُتح الصندوق اليوم') : all ? L('افتح الصندوق!', 'Open the chest!') : L('خلّص التلاتة للصندوق', 'Finish all three for the chest', 'أنهِ الثلاث لتفتح الصندوق')} <i class="chest-xp">${opened ? '✓ ' : ''}+${L.num(G.XP.quests)} XP</i></b></span>
+          <small class="q-week"><span class="q-dots">${dots}</span><span>${weekT}</span></small></span>
       </button>
-      <p class="q-week"><span class="q-dots">${dots}</span><small>${wk >= bigN ? L('اتفتح الصندوق الكبير الأسبوع ده 🎉', 'Big chest opened this week 🎉', 'فُتح الصندوق الكبير هذا الأسبوع 🎉') : L(`${L.num(wk)} من ${L.num(bigN)} أيام الأسبوع ده للصندوق الكبير (+${L.num(G.XP.bigChest)} XP)`, `${wk} of ${bigN} days this week to the big chest (+${G.XP.bigChest} XP)`, `${L.num(wk)} من ${L.num(bigN)} أيام هذا الأسبوع للصندوق الكبير (+${L.num(G.XP.bigChest)} XP)`)}</small></p>
     </section>`;
   }
 
@@ -696,23 +774,25 @@
     const canJoin = D.canWrite();
     const circle = S.circle && S.circle.name;
     const n = S.members.size;
-    return `<div class="onboard">
+    // drawn outside V.render's after-hooks: start the characters (their still emoji first) once it's on the page
+    if (A.Lot) setTimeout(() => A.Lot.mount(document.querySelector('.onboard')), 0);
+    return `<div class="onboard join">
       <div class="ob-art" aria-hidden="true"><span class="star8 gold big"></span><span class="star8 lapis"></span><span class="star8 jade sm"></span><span class="star8 rubric xs"></span></div>
       <div class="ob-card">
         <small class="eyebrow">${circle ? esc(circle) : L('حلقة قراءة', 'A reading circle')}${n ? ' • ' + L.count(n, 'member') : ''}</small>
         <h1>${L('نقرأ سوا', 'Read Together')}</h1>
-        <p class="lead">${L('كتاب واحد، أوراد متقسمة، تعليقات على الصفحات، ونقاش مع صحابك وعيلتك. وكل صفحة بتقراها بتكسبك XP.', 'One book, daily portions, notes in the margins and conversations with friends and family. Every page you read earns XP.', 'كتاب واحد، وأوراد مقسّمة، وتعليقات على الصفحات، ونقاش مع أصدقائك وعائلتك. وكل صفحة تقرؤها تكسبك XP.')}</p>
+        <p class="lead">${L('كتاب واحد، ورد صغير كل يوم، وصحابك معاك على نفس الصفحة.', 'One book, a small portion a day, and your friends on the same page.', 'كتاب واحد، وورد صغير كل يوم، وأصدقاؤك معك على الصفحة نفسها.')}</p>
         <ul class="ob-feats">
-          <li>${icon('books')}<span>${L('اقرأ الـPDF جوه التطبيق من أي جهاز', 'Read the PDF right here on any device', 'اقرأ ملف PDF داخل التطبيق من أي جهاز')}</span></li>
-          <li>${icon('hl')}<span>${L('ظلّل وعلّق وشوف تعليقات صحابك على نفس الصفحة', "Highlight, comment and see friends' notes on the same page", 'ظلّل وعلّق وشاهد تعليقات أصدقائك على الصفحة نفسها')}</span></li>
-          <li>${icon('flame')}<span>${L('حافظ على سلسلتك، خلّص مهام اليوم، واطلع في الصدارة', 'Keep your streak, finish daily quests, climb the board', 'حافظ على سلسلتك، وأنهِ مهام اليوم، وتصدّر الترتيب')}</span></li>
+          <li>${icon('books')}<span>${L('اقرا الـPDF هنا', 'Read the PDF here', 'اقرأ الـPDF هنا')}</span></li>
+          <li>${icon('hl')}<span>${L('ظلّل وعلّق سوا', 'Highlight together', 'ظلّلوا وعلّقوا معًا')}</span></li>
+          <li>${icon('flame')}<span>${L('سلسلة ومهام', 'Streaks & quests', 'سلسلة ومهام')}</span></li>
         </ul>
         ${canJoin
           ? `<form id="join-form" class="ob-form">
           <label for="join-name">${L('اسمك اللي صحابك هيشوفوه', 'The name your friends will see', 'الاسم الذي سيراه أصدقاؤك')}</label>
           <input id="join-name" maxlength="40" required autocomplete="nickname" dir="auto" value="${esc(pname)}" placeholder="${L('مثلا: محمود', 'e.g. Sam', 'مثلًا: محمود')}">
-          <span class="lbl">${L('اختار علامة (اختياري — تقدر تغيّرها بعدين من الإعدادات)', 'Pick a mark (optional — you can change it later in Settings)', 'اختر علامة (اختياري — يمكنك تغييرها لاحقًا من الإعدادات)')}</span>
-          <div class="emo" role="radiogroup">${(V.firstMarks ? V.firstMarks() : V.EMOJI.slice(0, 16)).map((e) => `<button type="button" class="emo-b char" data-emo="${e}" aria-label="${e}">${A.Lot ? `<i class="lot" data-lot="${A.Lot.code(e)}" data-key="ob-${A.Lot.code(e)}" data-fb="${e}"></i>` : e}</button>`).join('')}</div>
+          <span class="lbl">${L('اختار شخصيتك', 'Pick your character', 'اختر شخصيتك')} <small>${L('(تقدر تغيّرها بعدين)', '(you can change it later)', '(يمكنك تغييرها لاحقًا)')}</small></span>
+          <div class="emo" role="radiogroup">${(V.firstMarks ? V.firstMarks() : V.EMOJI.slice(0, 16)).map((e) => `<button type="button" class="emo-b char" data-emo="${e}" role="radio" aria-checked="false" aria-label="${e}">${A.Lot ? `<i class="lot" data-lot="${A.Lot.code(e)}" data-key="ob-${A.Lot.code(e)}" data-fb="${e}"></i>` : e}</button>`).join('')}</div>
           <button class="btn big full" type="submit">${L('انضم للحلقة', 'Join the circle', 'انضم إلى الحلقة')}</button>
         </form>`
           : `<div class="ro-note">${icon('eye')}<p>${L('مش قادر تكتب في الحلقة دي دلوقتي. اطلب لينك دعوة جديد من صاحب الحلقة.', 'You cannot write in this circle right now. Ask the owner for a new invite link.', 'لا يمكنك الكتابة في هذه الحلقة الآن. اطلب رابط دعوة جديدًا من صاحب الحلقة.')}</p><button class="btn ghost" data-act="view-only">${L('اتفرّج بس', 'Just look around', 'تصفّح فقط')}</button></div>`}
@@ -724,7 +804,10 @@
     const b = e.target.closest('.emo-b');
     if (!b) return;
     pickedEmoji = pickedEmoji === b.dataset.emo ? '' : b.dataset.emo;
-    document.querySelectorAll('.emo-b').forEach((x) => x.classList.toggle('on', x.dataset.emo === pickedEmoji));
+    document.querySelectorAll('.emo-b').forEach((x) => {
+      x.classList.toggle('on', x.dataset.emo === pickedEmoji);
+      if (x.closest('#join-form')) x.setAttribute('aria-checked', String(x.dataset.emo === pickedEmoji));
+    });
   });
   document.addEventListener('submit', async (e) => {
     if (e.target.id !== 'join-form') return;

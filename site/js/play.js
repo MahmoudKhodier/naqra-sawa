@@ -55,7 +55,7 @@
     const pages = P.appPages();
     const chars = P.CHARS.map(([e, need]) => {
       const open = pages >= need || m.emoji === e;
-      return `<button type="button" class="emo-b char${m.emoji === e ? ' on' : ''}${open ? '' : ' locked'}" data-act="set-emoji" data-emo="${e}" role="radio" aria-checked="${m.emoji === e}" aria-label="${e}${open ? '' : ' ' + L(`يتفتح بعد ${L.count(need, 'page')}`, `opens at ${need} pages`)}"${open ? '' : ' aria-disabled="true"'}>${open ? `<i class="lot" data-lot="${codeOf(e)}" data-key="pick-${codeOf(e)}" data-fb="${e}"></i>` : e}${open ? '' : `<small>${icon('lock')}${L.num(need)}</small>`}</button>`;
+      return `<button type="button" class="emo-b char${m.emoji === e ? ' on' : ''}${open ? '' : ' locked'}" data-act="set-emoji" data-emo="${e}" role="radio" aria-checked="${m.emoji === e}" aria-label="${e}${open ? '' : ' ' + L(`يتفتح بعد ${L.count(need, 'page')}`, `opens at ${need} pages`, `يُفتح بعد ${L.count(need, 'page')}`)}"${open ? '' : ' aria-disabled="true"'}>${open ? `<i class="lot" data-lot="${codeOf(e)}" data-key="pick-${codeOf(e)}" data-fb="${e}"></i>` : `<span class="char-poster">${e}</span>`}${open ? '' : `<small>${icon('lock')}${L.count(need, 'page')}</small>`}</button>`;
     }).join('');
     const old = m.emoji && !P.CHARS.some((c) => c[0] === m.emoji);
     return `<p class="emo-h">${L('شخصيات متحركة', 'Animated characters', 'شخصيات متحركة')}<small>${L(`بتتفتح بالقراية جوه التطبيق • قريت ${L.count(pages, 'page')}`, `They open as you read in the app • ${pages} pages read`, `تُفتح بالقراءة داخل التطبيق • قرأت ${L.count(pages, 'page')}`)}</small></p>
@@ -362,7 +362,7 @@
       cap.textContent = list.length > shown.length ? L(`و${L.num(list.length - shown.length)} كمان — عايز ترد؟`, `and ${list.length - shown.length} more — throw something back?`, `و${L.num(list.length - shown.length)} غيرها — أتريد الرد؟`) : L('عايز ترد؟ 😏', 'Throw something back? 😏', 'أتريد الرد؟ 😏');
       const acts = box.querySelector('.pl-sc-acts');
       acts.hidden = false;
-      acts.innerHTML = who.map((u) => `<button class="btn gold sm" data-back="${esc(u)}">${L(`ردّ على ${esc(D.name(u))}`, `Back at ${esc(D.name(u))}`, `ردّ على ${esc(D.name(u))}`)}</button>`).join('') + `<button class="btn ghost sm" data-ok>${L('تمام', 'OK', 'حسنًا')}</button>`;
+      acts.innerHTML = who.map((u, n) => `<button class="btn ${n === 0 ? 'gold' : 'ghost'}" data-back="${esc(u)}">${L(`ردّ على ${esc(D.name(u))}`, `Back at ${esc(D.name(u))}`, `ردّ على ${esc(D.name(u))}`)}</button>`).join('') + `<button class="btn ghost" data-ok>${L('تمام', 'OK', 'حسنًا')}</button>`;
       box.querySelector('.pl-sc-skip').hidden = true;
     };
     const next = () => {
@@ -455,10 +455,11 @@
         </div>
         <div class="ar-floor"></div>
         <div class="ar-mon"><i class="lot" data-lot="${code}" data-key="boss-${b.ws}"></i></div>
-        ${b.dead ? `<div class="ar-win"><i class="lot" data-lot="1f381" data-key="boss-gift" data-fb="🎁"></i><b>${L(`هزمنا ${esc(name)}!`, `We beat ${esc(name)}!`, `هزمنا ${esc(name)}!`)}</b><span>${L(`+${L.num(G.XP.boss)} XP لكل اللي ضربه`, `+${G.XP.boss} XP for everyone who hit it`, `+${L.num(G.XP.boss)} XP لكل من ضربه`)}</span></div>` : ''}
+        ${b.dead ? `<div class="ar-win"><i class="lot" data-lot="1f381" data-key="boss-gift" data-fb="🎁"></i><b>${L(`هزمنا ${esc(name)}!`, `We beat ${esc(name)}!`, `هزمنا ${esc(name)}!`)}</b><span class="ar-prize" dir="ltr">+${L.num(G.XP.boss)} XP</span><small>${L('لكل اللي شارك بصفحاته', 'For everyone who read a page', 'لكل من ساهم بصفحاته')}</small></div>` : ''}
         <div class="ar-party${party.length > 5 ? ' many' : ''}">${party.map((x, i) => `<div class="ar-mate" data-uid="${esc(x.u)}" data-w="${WEAPONS[i % WEAPONS.length]}"><span class="pl-st sm">${P.mascot(x.u, 'boss')}</span><b dir="auto">${x.u === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(x.u))}</b><small>${x.n ? '−' + L.num(x.n) : L('لسه', 'not yet', 'ليس بعد')}</small></div>`).join('')}</div>
       </div>
       <p class="ar-line muted sm"><span>${esc(line)}</span><span>${L('كل صفحة يقراها أي حد بتضربه.', 'Every page anyone reads hits it.', 'كل صفحة يقرؤها أي عضو تضربه.')}</span></p>
+      ${b.dead ? `<button class="btn gold full" data-go="books">${L('نكمّل القراية', 'Keep reading', 'نواصل القراءة')}</button>` : ''}
       <div class="ar-board">${b.hits.filter((x) => x.n).map((x, i) => `<div class="ar-row${i === 0 ? ' top' : ''}"><span class="rk">${i === 0 ? '👑' : L.num(i + 1)}</span>${D.avatar(x.u, 'xs')}<b dir="auto">${esc(D.name(x.u))}</b><span class="bb"><i style="width:${(x.n / max) * 100}%"></i></span><small>−${L.num(x.n)}</small></div>`).join('')}</div>
       ${extra || ''}
     </section>`;

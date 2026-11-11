@@ -28,24 +28,53 @@
     app().innerHTML = shell(`${topBtns()}
       <small class="eyebrow">${invited ? L('عندك دعوة لحلقة قراءة 🎉', 'You have an invitation to a reading circle 🎉', 'لديك دعوة إلى حلقة قراءة 🎉') : L('حلقة قراءة لصحابك وعيلتك', 'A reading circle for friends and family', 'حلقة قراءة لأصدقائك وعائلتك')}</small>
       <h1>${L('نقرأ سوا', 'Read Together')}</h1>
-      <p class="lead">${L('ادخل بإيميلك. هنبعتلك كود من أرقام تكتبه هنا — من غير باسورد.', "Sign in with your email. We'll send you a short code to type here — no password.", 'ادخل ببريدك الإلكتروني. سنرسل إليك رمزًا من أرقام تكتبه هنا — دون كلمة مرور.')}</p>
       ${state.sent
-        ? `<form id="auth-code" class="ob-form">
-            <label for="auth-otp">${L(`الكود اللي وصل على ${esc(state.email)}`, `The code sent to ${esc(state.email)}`, `الرمز الذي وصل إلى ${esc(state.email)}`)}</label>
-            <input id="auth-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required dir="ltr" class="otp" placeholder="••••••">
+        ? `<p class="lead">${L('بعتنالك كود من ٦ أرقام على', 'We sent a 6-digit code to', 'أرسلنا رمزًا من ٦ أرقام إلى')} <b class="ob-mail" dir="ltr">${esc(state.email)}</b></p>
+          <form id="auth-code" class="ob-form">
+            <label for="auth-otp">${L('اكتب الكود', 'Type the code', 'اكتب الرمز')}</label>
+            <div class="otp-box">
+              <input id="auth-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required dir="ltr" class="otp" spellcheck="false" aria-describedby="auth-otp-help">
+              <div class="otp-cells" aria-hidden="true">${'<i></i>'.repeat(6)}</div>
+            </div>
             <button class="btn big full" type="submit">${L('ادخل', 'Sign in')}</button>
-            <p class="muted sm">${L('ملقتش الإيميل؟ بص في الـSpam. وممكن تدوس على اللينك اللي في الإيميل بدل الكود.', "Can't find it? Check spam. You can also tap the link in the email instead.", 'لم تجد الرسالة؟ ابحث في الرسائل المزعجة (Spam). ويمكنك أيضًا الضغط على الرابط الذي في الرسالة بدل الرمز.')}</p>
+            <p class="muted sm" id="auth-otp-help">${L('ملقتش الإيميل؟ بص في الـSpam، أو دوس على اللينك اللي فيه.', "Can't find it? Check spam, or tap the link in the email.", 'لم تجد الرسالة؟ ابحث في الرسائل المزعجة (Spam)، أو اضغط الرابط الذي فيها.')}</p>
             <div class="row-btns"><button type="button" class="btn ghost sm" data-auth="back">${L('غيّر الإيميل', 'Change email', 'غيّر البريد الإلكتروني')}</button><button type="button" class="btn ghost sm" data-auth="resend" id="auth-resend">${L('ابعت تاني', 'Resend', 'أعد الإرسال')}</button></div>
           </form>`
-        : `<form id="auth-email" class="ob-form">
+        : `<p class="lead">${L('ادخل بإيميلك وهنبعتلك كود صغير — من غير باسورد.', "Sign in with your email and we'll send you a short code — no password.", 'ادخل ببريدك الإلكتروني وسنرسل إليك رمزًا قصيرًا — دون كلمة مرور.')}</p>
+          <form id="auth-email" class="ob-form">
             <label for="auth-mail">${L('الإيميل', 'Email', 'البريد الإلكتروني')}</label>
             <input id="auth-mail" type="email" inputmode="email" autocomplete="email" required dir="ltr" value="${esc(state.email || '')}" placeholder="name@example.com">
             <button class="btn big full" type="submit">${L('ابعتلي الكود', 'Send me a code', 'أرسل لي الرمز')}</button>
           </form>`}
       <p class="err-t" id="auth-err" hidden></p>`);
     const f = app().querySelector('form');
+    otpDraw();
     setTimeout(() => f.querySelector('input').focus(), 50);
   };
+  /* The code is one input (so paste and the phone's code suggestion work) drawn as six boxes, one digit each. */
+  const otpDraw = () => {
+    const inp = document.getElementById('auth-otp');
+    const cells = inp && inp.parentNode.querySelector('.otp-cells');
+    if (!cells) return;
+    const v = inp.value;
+    const n = Math.max(6, v.length);
+    if (cells.children.length !== n) cells.innerHTML = '<i></i>'.repeat(n);
+    const focused = document.activeElement === inp;
+    [...cells.children].forEach((c, i) => {
+      c.textContent = v[i] || '';
+      c.classList.toggle('on', focused && i === Math.min(v.length, n - 1));
+      c.classList.toggle('full', !!v[i]);
+    });
+  };
+  document.addEventListener('input', (e) => {
+    if (e.target.id !== 'auth-otp') return;
+    // Arabic-Indic digits typed on an Arabic keyboard count as digits; anything else (spaces, dashes) goes
+    const v = e.target.value.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '').slice(0, 10);
+    if (v !== e.target.value) e.target.value = v;
+    otpDraw();
+  });
+  document.addEventListener('focusin', (e) => e.target.id === 'auth-otp' && otpDraw());
+  document.addEventListener('focusout', (e) => e.target.id === 'auth-otp' && setTimeout(otpDraw));
   const authErr = (msg) => {
     const el = document.getElementById('auth-err');
     if (el) {
@@ -174,7 +203,7 @@
       <div class="circles-pick">
       <small class="eyebrow">${L('أهلا بيك 👋', 'Welcome 👋', 'أهلًا بك 👋')}</small>
       <h1>${L('الحلقات', 'Circles')}</h1>
-      <p class="lead">${L('الحلقة هي المجموعة اللي بتقرأ معاها: صحابك، عيلتك، أو زمايلك. ممكن تكون في أكتر من حلقة.', 'A circle is the group you read with: friends, family or colleagues. You can be in more than one.', 'الحلقة هي المجموعة التي تقرأ معها: أصدقاؤك أو عائلتك أو زملاؤك. يمكنك أن تكون في أكثر من حلقة.')}</p>
+      <p class="lead">${L('الحلقة هي الناس اللي بتقرأ معاهم: صحابك أو عيلتك.', 'A circle is the people you read with: friends or family.', 'الحلقة هي من تقرأ معهم: أصدقاؤك أو عائلتك.')}</p>
       ${circles.length ? `<div class="clist">${circles.map((c) => `<button class="citem" data-auth="pick" data-id="${esc(c.id)}"><span class="star8 sm ${c.role === 'owner' ? 'gold' : 'lapis'}"></span><b dir="auto">${esc(c.name)}</b><small>${{ owner: L('صاحب الحلقة', 'Owner'), admin: L('مشرف', 'Admin'), member: L('عضو', 'Member') }[c.role] || ''}</small></button>`).join('')}</div>` : ''}
       <form id="circle-join" class="ob-form">
         <label for="cj-code">${L('عندك لينك أو كود دعوة؟', 'Have an invite link or code?', 'لديك رابط أو رمز دعوة؟')}</label>

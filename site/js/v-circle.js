@@ -58,11 +58,189 @@
   };
 
   function newsSeg() {
-    const feed = V.feedBlock ? V.feedBlock() : '';
+    const feed = newsBlock();
     return `${V.liveBlock ? V.liveBlock() : ''}
       ${V.pinnedBlock ? V.pinnedBlock() : ''}
       ${V.sections('circle-news', {})}
       ${feed || V.empty(L('مفيش أخبار لسه', 'No news yet', 'لا أخبار بعد'), L('لما حد يخلّص ورد أو يكتب ملاحظة هتلاقيه هنا.', 'Finished portions and notes will show up here.', 'عندما ينهي أحد وردًا أو يكتب ملاحظة ستجده هنا.'))}`;
+  }
+
+  /* ---------- «آخر الأخبار» (the circle's news; it used to live in v-home.js as V.feedBlock) ----------
+     Search, a kind and a person narrow it down, folded behind one small button so the news starts near the top
+     (what's chosen shows as small chips you can clear). Highlights in a row from the same person in the same book
+     fold into one card. «خلّص الورد» and the like are two calm lines: who and what, then the book and when. */
+  const newsF = { q: '', k: '', u: '', n: 20, open: false };
+  const NEWS_K = {
+    note: (x) => x.kind === 'note' && ['note', 'quote', 'take'].includes(x.n.kind),
+    hl: (x) => (x.kind === 'note' || x.kind === 'hls') && (x.kind === 'hls' || !x.n.kind || x.n.kind === 'hl'),
+    q: (x) => x.kind === 'note' && x.n.kind === 'q',
+    wird: (x) => x.kind === 'wird' || x.kind === 'book',
+    books: (x) => x.kind === 'shelf' || x.kind === 'newbook',
+  };
+  const newsKinds = () => [['', L('الكل', 'All')], ['note', L('ملاحظات', 'Notes')], ['hl', L('تظليلات', 'Highlights')], ['q', L('أسئلة', 'Questions')], ['wird', L('أوراد خلصت', 'Portions done', 'أوراد انتهت')], ['books', L('كتب', 'Books')]];
+  function newsItems() {
+    const items = [];
+    const pinned = V.pinnedIds ? V.pinnedIds() : new Set(); // shown on top instead
+    for (const n of S.notes.values()) if (!pinned.has(n.id)) items.push({ t: n.at, kind: 'note', n, u: n.by });
+    for (const p of S.prog.values()) {
+      const b = S.books.get(p.b);
+      if (!b) continue;
+      for (const [wid, t] of Object.entries(p.done || {})) {
+        const w = G.wirds(b).find((x) => x.id === wid);
+        if (w && t) items.push({ t, kind: 'wird', u: p.u, b, w });
+      }
+      if (p.finished) items.push({ t: p.finished, kind: 'book', u: p.u, b });
+    }
+    for (const sh of S.shelf.values()) {
+      const groups = new Map();
+      for (const it of Object.values(sh.items || {})) {
+        if (!it || it.status !== 'read' || it.together || !it.at) continue;
+        const k = String(it.at).slice(0, 13);
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(it);
+      }
+      for (const list of groups.values()) items.push({ t: list[0].at, kind: 'shelf', u: sh.id, list });
+    }
+    for (const b of S.books.values()) if (b.addedAt) items.push({ t: b.addedAt, kind: 'newbook', u: b.addedBy, b });
+    if (A.Off) for (const o of A.Off.items()) items.push({ t: o.at, kind: 'off', u: o.by, o });
+    items.sort((a, b) => String(b.t).localeCompare(String(a.t)));
+    // fold highlights in a row (same person and book, within 6 hours) into one card
+    const out = [];
+    for (const x of items) {
+      const isHl = x.kind === 'note' && (!x.n.kind || x.n.kind === 'hl');
+      const prev = out[out.length - 1];
+      if (isHl && prev && (prev.kind === 'hls' || (prev.kind === 'note' && (!prev.n.kind || prev.n.kind === 'hl'))) && prev.u === x.u && (prev.kind === 'hls' ? prev.list[0] : prev.n).b === x.n.b && new Date(prev.t0 || prev.t) - new Date(x.t) < 6 * 36e5) {
+        if (prev.kind === 'note') out[out.length - 1] = { t: prev.t, t0: x.t, kind: 'hls', u: x.u, list: [prev.n, x.n] };
+        else (prev.list.push(x.n), (prev.t0 = x.t));
+        continue;
+      }
+      out.push(x);
+    }
+    return out;
+  }
+  const newsText = (x) => {
+    const parts = [D.name(x.u)];
+    if (x.kind === 'note') parts.push(V.isSpoiler && V.isSpoiler(x.n) ? '' : x.n.text || '', (D.book(x.n.b) || {}).title || '');
+    else if (x.kind === 'hls') parts.push(...x.list.map((n) => n.text || ''), (D.book(x.list[0].b) || {}).title || '');
+    else if (x.kind === 'shelf') parts.push(...x.list.map((it) => `${it.title || ''} ${it.author || ''}`));
+    else if (x.b) parts.push(x.b.title || '');
+    return parts.join(' ').toLowerCase();
+  };
+  function newsList() {
+    const q = newsF.q.trim().toLowerCase();
+    const all = newsItems();
+    const list = all.filter((x) => (!newsF.k || NEWS_K[newsF.k](x)) && (!newsF.u || x.u === newsF.u) && (!q || newsText(x).includes(q)));
+    const top = list.slice(0, newsF.n);
+    if (!top.length) return all.length ? `<p class="feed-none muted">${L('مفيش أخبار بالشكل ده — جرّب فلتر تاني', 'Nothing matches — try another filter', 'لا أخبار مطابقة — جرّب عامل تصفية آخر')}</p>` : '';
+    return top.map(newsItem).join('') + (list.length > top.length ? `<button class="btn ghost sm feed-more" data-act="news-more">${L(`اعرض أكتر (${L.num(list.length - top.length)})`, `Show more (${list.length - top.length})`, `اعرض المزيد (${L.num(list.length - top.length)})`)}</button>` : '');
+  }
+  function newsBlock() {
+    const body = newsList();
+    if (!body) return '';
+    const people = D.memberIds();
+    const on = [newsF.k, newsF.u, newsF.q.trim()].filter(Boolean).length;
+    const open = newsF.open;
+    // what's chosen, as small chips that clear it (when the filters are folded)
+    const kindName = (newsKinds().find(([k]) => k === newsF.k) || [])[1];
+    const picked = !open && on
+      ? `<div class="news-on">${newsF.k ? `<button class="chip on" data-act="news-clear" data-f="k">${kindName}${icon('close')}</button>` : ''}${newsF.u ? `<button class="chip on" data-act="news-clear" data-f="u">${D.avatar(newsF.u, 'xs')}${esc(D.name(newsF.u))}${icon('close')}</button>` : ''}${newsF.q.trim() ? `<button class="chip on" data-act="news-clear" data-f="q">«${esc(newsF.q.trim().slice(0, 20))}»${icon('close')}</button>` : ''}</div>`
+      : '';
+    return `<section class="feed">
+      <header class="news-h"><h3>${L('آخر الأخبار في الحلقة', 'Latest in the circle')}</h3>
+        <button class="pill ghost news-fbtn${on ? ' has' : ''}" data-act="news-filt" aria-expanded="${open}">${icon(open ? 'close' : 'search')}<span>${open ? L('اقفل', 'Close', 'أغلق') : L('دوّر وفلتر', 'Search & filter', 'ابحث وصفِّ')}</span>${on && !open ? `<i>${L.num(on)}</i>` : ''}</button></header>
+      ${open ? `<div class="feed-bar">
+        <label class="feed-q">${icon('search')}<input id="news-q" class="feed-q-in" type="search" enterkeyhint="search" placeholder="${L('دوّر في الأخبار…', 'Search the news…', 'ابحث في الأخبار…')}" value="${esc(newsF.q)}" aria-label="${L('دوّر في الأخبار', 'Search the news', 'ابحث في الأخبار')}"></label>
+        <div class="chips feed-k">${newsKinds().map(([k, t]) => `<button class="chip${newsF.k === k ? ' on' : ''}" aria-pressed="${newsF.k === k}" data-act="news-k" data-k="${k}">${t}</button>`).join('')}</div>
+        ${people.length > 1 ? `<div class="feed-u"><small>${L('من:', 'From:', 'من:')}</small>${people.map((u) => `<button class="feed-p${newsF.u === u ? ' on' : ''}${newsF.u && newsF.u !== u ? ' off' : ''}" aria-pressed="${newsF.u === u}" data-act="news-u" data-u="${esc(u)}" title="${esc(D.name(u))}" aria-label="${esc(D.name(u))}">${D.avatar(u, 'sm')}</button>`).join('')}${newsF.u ? `<button class="lnk sm" data-act="news-u" data-u="">${L('الكل', 'All')}</button>` : ''}</div>` : ''}
+      </div>` : picked}
+      <div id="news-list">${body}</div></section>`;
+  }
+  /* The circle's chat: the messages take the room left above the bottom tabs, so the box to write in is in view
+     without scrolling the page (worked out again when the screen changes size, e.g. the keyboard). */
+  const fitChat = () => {
+    const m = document.querySelector('.seg-chat .chat .msgs');
+    if (!m) return;
+    const nav = document.getElementById('nav');
+    const nr = nav && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect() : null;
+    const bottom = nr && nr.top > innerHeight / 2 ? nr.top : innerHeight;
+    const form = m.parentElement.querySelector('.composer');
+    const top = m.getBoundingClientRect().top + scrollY;
+    const h = Math.round(bottom - top - (form ? form.offsetHeight + 12 : 0) - 26);
+    const atEnd = m.scrollTop + m.clientHeight >= m.scrollHeight - 4;
+    m.style.maxHeight = Math.max(180, h) + 'px';
+    if (atEnd) m.scrollTop = m.scrollHeight;
+  };
+  (V.after = V.after || []).push(fitChat);
+  addEventListener('resize', fitChat);
+  V.actions['news-filt'] = () => {
+    newsF.open = !newsF.open;
+    V.render();
+    if (newsF.open) setTimeout(() => { const q = document.getElementById('news-q'); q && q.focus({ preventScroll: true }); }, 30);
+  };
+  V.actions['news-k'] = (a) => ((newsF.k = a.dataset.k), (newsF.n = 20), V.render());
+  V.actions['news-u'] = (a) => ((newsF.u = newsF.u === a.dataset.u ? '' : a.dataset.u), (newsF.n = 20), V.render());
+  V.actions['news-clear'] = (a) => ((newsF[a.dataset.f] = ''), (newsF.n = 20), V.render());
+  V.actions['news-more'] = () => ((newsF.n += 20), V.render());
+  // typing only redraws the list, so the keyboard stays up
+  document.addEventListener('input', (e) => {
+    if (e.target.id !== 'news-q') return;
+    newsF.q = e.target.value;
+    newsF.n = 20;
+    const el = document.getElementById('news-list');
+    if (el) el.innerHTML = newsList();
+  });
+
+  const readingCount = () => [...S.books.values()].filter((b) => (b.status || 'reading') === 'reading').length;
+  function newsItem(x) {
+    if (x.kind === 'note') return V.noteCard(x.n, { showBook: true });
+    if (x.kind === 'hls') {
+      const ns = x.list.slice().sort((a, b2) => a.page - b2.page);
+      if (V.isSpoiler && ns.every((n) => V.isSpoiler(n))) return V.lockedCard(ns[0], { showBook: true });
+      const book = D.book(ns[0].b);
+      const p0 = ns[0].page, p1 = ns[ns.length - 1].page;
+      return `<article class="ncard hls">
+        <header>${D.avatar(x.u, 'sm')}<div class="nc-who"><b data-act="member" data-uid="${esc(x.u)}">${L(`${L.count(ns.length, 'highlight')} من ${esc(D.name(x.u))}`, `${ns.length} highlights from ${esc(D.name(x.u))}`, `${L.count(ns.length, 'highlight', 'nom')} من ${esc(D.name(x.u))}`)}</b><small>${book ? `<span dir="auto">${esc(book.title)}</span> • ` : ''}${L('ص', 'p.')} ${L.num(p0)}${p1 !== p0 ? `–${L.num(p1)}` : ''} • ${L.ago(x.t)}</small></div></header>
+        <div class="hls-row">${ns.slice(0, 4).map((n) => `<button class="hls-t" data-act="open-note" data-nid="${esc(n.id)}" style="--c:${U.col(n.color)}">${n.crop ? `<img src="${esc(n.crop)}" alt="" loading="lazy">` : `<span dir="auto">${esc((n.text || L('تظليل', 'Highlight')).slice(0, 40))}</span>`}</button>`).join('')}${ns.length > 4 ? `<span class="hls-more">+${L.num(ns.length - 4)}</span>` : ''}</div>
+      </article>`;
+    }
+    // line 1: who and what; line 2: which book (and what the portion covered) and when
+    let what = '', sub = [], ic = 'sparkle', cls = '';
+    if (x.kind === 'wird') {
+      const first = G.firstFinisher(x.b.id, x.w.id) === x.u;
+      // about the portion, not the person (no gendered verb about a member)
+      what = L(`• الورد ${L.num(x.w.n)} خلص ✓`, `finished portion ${x.w.n} ✓`, `• انتهى الورد ${L.num(x.w.n)} ✓`);
+      if (first) sub.push(`<b class="ev-first">${L('أول من خلّصه', 'first to finish', 'أول من أنهاه')}</b>`);
+      // the book's name only when the circle reads more than one (else it's always the same)
+      if (readingCount() > 1 || (x.b.status || 'reading') !== 'reading') sub.push(`<span dir="auto">${esc(x.b.title)}</span>`);
+      const hd = A.Hd && A.Hd.portionLine(x.b.id, x.w);
+      if (hd) sub.push(`<span class="feed-hd" dir="auto">${esc(hd)}</span>`);
+      ic = 'check';
+      cls = first ? 'gold' : 'jade';
+    } else if (x.kind === 'book') {
+      what = L('• الكتاب كله خلص 🏆', 'finished the book 🏆', '• اكتملت قراءة الكتاب 🏆');
+      sub.push(`<span dir="auto">${esc(x.b.title)}</span>`);
+      ic = 'trophy';
+      cls = 'gold';
+    } else if (x.kind === 'shelf') {
+      const names = x.list.slice(0, 3).map((it) => `«${esc(it.title)}»`).join(L('، ', ', '));
+      const more = x.list.length - 3;
+      what = x.list.length === 1 ? L('• كتاب جديد في المكتبة', 'added a book to their shelf', '• كتاب جديد في المكتبة') : L(`• ${L.count(x.list.length, 'book')} جداد في المكتبة`, `added ${x.list.length} books to their shelf`, `• ${L.count(x.list.length, 'book', 'nom')} جديدة في المكتبة`);
+      sub.push(`<span dir="auto">${names}${more > 0 ? L(` و${L.num(more)} كمان`, ` and ${more} more`, ` و${L.num(more)} غيرها`) : ''}</span>${x.list.length === 1 && x.list[0].rating ? ' ' + V.stars(x.list[0].rating) : ''}`);
+      ic = 'shelf';
+    } else if (x.kind === 'off') {
+      what = `• ${A.Off.text(x.o)}`;
+      ic = 'calendar';
+      cls = 'jade';
+    } else if (x.kind === 'newbook') {
+      what = L('• كتاب جديد للحلقة', 'added a new book', '• كتاب جديد للحلقة');
+      sub.push(`<span dir="auto">${esc(x.b.title)}</span>`);
+      ic = 'books';
+      cls = 'lapis';
+    }
+    sub.unshift(L.ago(x.t)); // when first: the end of the line may be cut
+    // «خلّص الورد / الكتاب»: reactions (the first one to a friend's also cheers them on)
+    const evKey = x.kind === 'wird' ? `wird|${x.u}|${x.b.id}|${x.w.id}` : x.kind === 'book' ? `book|${x.u}|${x.b.id}` : '';
+    return `<div class="ev ${cls}"><span class="ev-av">${D.avatar(x.u, 'sm')}<i class="ev-b">${icon(ic)}</i></span><p><span class="ev-l1"><b data-act="member" data-uid="${esc(x.u || '')}">${esc(D.name(x.u))}</b> <span class="ev-w" dir="auto">${what}</span></span><small class="ev-l2">${sub.join(' • ')}</small></p>${evKey && x.u && V.rxPill ? V.rxPill('ev', evKey, { cls: 'sm', keep: true }) : ''}</div>`;
   }
 
   function boardSeg(mode, online) {
@@ -206,7 +384,7 @@
   function settings() {
     const m = S.members.get(S.me) || {};
     const theme = U.store.get('theme', 'light');
-    return `<section class="card settings">
+    const markup = `<section class="card settings">
       <header class="sec-h"><h2>${icon('gear')}${L('الإعدادات', 'Settings')}</h2></header>
       ${D.canWrite() && S.members.has(S.me) ? `<div class="set-me">
         <button class="set-me-av" data-go="me" aria-label="${L('ملفي', 'My profile')}">${D.avatar(S.me, 'xl')}</button>
@@ -227,6 +405,45 @@
       ${readingSettings()}
       ${V.extraSettings ? V.extraSettings() : ''}
     </section>`;
+    // Group extension rows here too: their controls and event hooks stay with the original row.
+    const page = document.createElement('template');
+    page.innerHTML = markup;
+    const root = page.content.firstElementChild;
+    const groups = new Map([
+      ['account', L('حسابي وعلامتي', 'My account & mark', 'حسابي وعلامتي')],
+      ['reading', L('القراية', 'Reading', 'القراءة')],
+      ['circle', L('الحلقة', 'The circle', 'الحلقة')],
+      ['notifications', L('التذكيرات والإشعارات', 'Reminders & notifications', 'التذكيرات والإشعارات')],
+      ['look', L('اللغة والمظهر', 'Language & appearance', 'اللغة والمظهر')],
+      ['notes', L('ملاحظاتي وبياناتي', 'My notes & data', 'ملاحظاتي وبياناتي')],
+      ['app', L('عن التطبيق', 'About the app', 'عن التطبيق')],
+    ].map(([k, t]) => [k, { title: t, rows: [] }]));
+    let reading = false;
+    for (const row of [...root.children]) {
+      if (row.matches('.sec-h')) continue;
+      if (row.matches('.set-h')) { reading = true; continue; }
+      const has = (s) => row.matches(s) || !!row.querySelector(s);
+      let group = reading ? 'reading' : 'account';
+      if (has('[data-act="lang"], [data-l], [data-act="digits"], [data-act="theme"], #set-hijri, #set-sound, #set-haptics')) group = 'look';
+      if (has('#set-throws, [data-act="circle-menu"]')) { group = 'circle'; reading = false; }
+      if (has('[id^="rem-"], [id^="set-rem"], [id^="set-inbox"], [data-act="notif-perm"], [data-act="remind-perm"]')) group = 'notifications';
+      if (has('[data-act="set-backup"]')) {
+        const backup = row.querySelector('[data-act="set-backup"]');
+        const imp = row.querySelector('[data-act="qn-import"]');
+        row.classList.add('set-notes');
+        row.querySelector('.row-btns').remove();
+        groups.get('notes').rows.push(row.outerHTML);
+        for (const [button, title] of [[backup, L('نسخة من ملاحظاتي', 'Back up my notes', 'نسخة من ملاحظاتي')], [imp, L('رجّع ملاحظات أو هات من Kindle', 'Restore notes or import from Kindle', 'استعد الملاحظات أو استورد من Kindle')]]) {
+          groups.get('notes').rows.push(`<div class="set-row"><span>${title}</span>${button.outerHTML}</div>`);
+        }
+        reading = false;
+        continue;
+      }
+      if (has('.upd-row, [data-act="install"], a[target="_blank"]')) { group = 'app'; reading = false; }
+      if (has('[data-auth="signout"]')) group = 'account';
+      groups.get(group).rows.push(row.outerHTML);
+    }
+    return `<header class="page-head"><h1>${L('الإعدادات', 'Settings', 'الإعدادات')}</h1></header>` + [...groups.values()].filter((g) => g.rows.length).map((g) => `<section class="card settings set-group"><h2 class="set-group-title">${g.title}</h2>${g.rows.join('')}</section>`).join('');
   }
   /* Reader preferences (this device): tools side when sideways, whose marks show, page turning. */
   function readingSettings() {

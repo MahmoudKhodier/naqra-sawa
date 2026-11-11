@@ -7,6 +7,32 @@
   const esc = U.esc;
   const icon = U.icon;
 
+  /* Keep the shared profile shell; this module owns how its badge collection is presented. */
+  const profileScreen = V.screens.me;
+  V.screens.me = (opts = {}) => {
+    const page = document.createElement('template');
+    page.innerHTML = profileScreen(opts);
+    const uid = opts.uid && S.members.has(opts.uid) ? opts.uid : S.me;
+    const groups = G.badgeGroups(G.of(uid));
+    const earned = groups.filter((g) => g.top);
+    const locked = groups.filter((g) => !g.top).sort((a, b) => (b.next ? b.next.v / b.next.b.n : 0) - (a.next ? a.next.v / a.next.b.n : 0));
+    const rest = [...earned.slice(6), ...locked.slice(3)];
+    const card = (g) => {
+      const show = g.top || g.tiers[0];
+      return `<button class="bdg${g.top ? ' got' : ''}" data-act="badge" data-g="${esc(g.g)}" data-uid="${esc(uid)}">
+        ${V.badgeIcon(show.b, !!g.top)}<b>${esc(L(...show.b.t))}</b>
+        <small>${g.top ? esc(V.tierName(show.b.tier || 1)) : g.next && g.next.v ? L.of(g.next.v, g.next.b.n) : L('لسه قدامك', 'Still to discover', 'لم يُفتح بعد')}</small></button>`;
+    };
+    const grid = page.content.querySelector('.badges');
+    if (grid) {
+      grid.closest('.card').classList.add('badge-collection');
+      grid.outerHTML = `${earned.length ? `<h3 class="bdg-label">${L('أوسمة فتحتها', 'Earned badges', 'أوسمة نلتها')}</h3><div class="badges">${earned.slice(0, 6).map(card).join('')}</div>` : ''}
+        ${locked.length ? `<h3 class="bdg-label">${L('خطوتك الجاية', 'Your next milestones', 'خطوتك التالية')}</h3><div class="badges bdg-near">${locked.slice(0, 3).map(card).join('')}</div>` : ''}
+        ${rest.length ? `<details class="bdg-all"><summary>${L('اعرض كل الأوسمة', 'Show all badges', 'اعرض كل الأوسمة')} <span class="cnt">${L.num(rest.length)}</span>${icon('fwd')}</summary><div class="badges">${rest.map(card).join('')}</div></details>` : ''}`;
+    }
+    return page.innerHTML;
+  };
+
   /* ================= reading stats ================= */
 
   const PERIODS = ['d30', 'w12', 'yr'];
@@ -184,7 +210,8 @@
     if (pn.busiest >= 0) nums.push(['wday', esc(weekdayLong(pn.busiest)), L('أنشط يوم في الأسبوع', 'busiest weekday', 'أنشط أيام الأسبوع')]);
     return `<section class="card mst" id="me-stats" data-uid="${esc(uid)}">
       <header class="sec-h"><h2>${icon('target')}${L('إحصائيات القراية', 'Reading stats', 'إحصاءات القراءة')}</h2></header>
-      <div class="mst-sub">${seg('mst-period', period, PERIODS.map((k) => [k, perName[k]]), L('الفترة', 'Period'))}${seg('mst-metric', met, mets.map((k) => [k, metName[k]]), L('المقياس', 'Measure'))}</div>
+      <div class="mst-sub">${seg('mst-period', period, PERIODS.map((k) => [k, perName[k]]), L('الفترة', 'Period'))}</div>
+      <div class="mst-metrics" role="group" aria-label="${L('المقياس', 'Measure', 'المقياس')}">${mets.map((k) => `<button type="button" class="chip${met === k ? ' on' : ''}" data-act="mst-metric" data-v="${k}" aria-pressed="${met === k}">${metName[k]}</button>`).join('')}</div>
       ${chart(st, period, met)}
       <div class="mst-nums">${nums.map(([k, n, t]) => `<div class="mst-n" data-k="${k}"><b>${n}</b><small>${t}</small></div>`).join('')}</div>
     </section>`;

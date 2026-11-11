@@ -23,6 +23,12 @@ function loadPlaywright() {
 const { chromium } = loadPlaywright();
 const PDF = path.join(H.FIXTURES, 'arabic-40.pdf');
 const T = (ms) => new Promise((r) => setTimeout(r, ms));
+// the planner's tools (and «مقرتش فيه؟») fold behind «عدّل في الخطة» at the end of a portion's sheet
+const tools = async (p) => {
+  await p.waitForSelector('.wsheet');
+  const s = await p.$('.wsheet details.ws-more:not([open]) > summary');
+  if (s) await s.click();
+};
 const results = [];
 async function step(name, fn) {
   const t0 = Date.now();
@@ -120,9 +126,10 @@ const views = (p, id) =>
     await step('The portion\'s sheet shows the planner four tools; a member sees none', async () => {
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
       await a.click('.wcal .wc-c:not(.cont)[data-w="w4"]');
+      await tools(a);
       await a.waitForSelector('.wsheet .ws-plan');
-      const tools = await a.$$eval('.ws-plan [data-act]', (x) => x.map((e) => e.dataset.act));
-      assert(tools.join() === 'wird-pages,wird-extend,wird-gap,wird-replan', 'tools: ' + tools);
+      const acts = await a.$$eval('.ws-plan [data-act]', (x) => x.map((e) => e.dataset.act));
+      assert(acts.join() === 'wird-pages,wird-extend,wird-gap,wird-replan', 'tools: ' + acts);
       await shot(a, 'pe-tools');
       await closeAll(a);
       await b.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
@@ -135,6 +142,7 @@ const views = (p, id) =>
     await step('«يوم زيادة» for today\'s portion: it ends tomorrow, the ones after move a day; Today, the widget and her phone follow; the news says so', async () => {
       const before = await plan(a, bookId);
       await a.click('.wcal .wc-c:not(.cont)[data-w="w4"]');
+      await tools(a);
       await a.click('.ws-plan [data-act="wird-extend"]');
       await a.click('.sheet [data-yes]');
       const tom = await day(a, 1);
@@ -167,6 +175,7 @@ const views = (p, id) =>
     await step('«يوم تعويض» after yesterday\'s portion: today is a catch-up day — calendar 🔄, list row, Today\'s line, the widget, the reader and the table follow', async () => {
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
       await a.click('.wcal .wc-c:not(.cont)[data-w="w3"]');
+      await tools(a);
       await a.click('.ws-plan [data-act="wird-gap"]');
       await a.click('.sheet [data-yes]');
       const today = await day(a, 0), tom = await day(a, 1);
@@ -213,6 +222,7 @@ const views = (p, id) =>
     await step('«قسّم الباقي من هنا» from portion 4 at 6 pages a day: fewer portions, the first ids kept, the end earlier; everything follows', async () => {
       const before = await plan(a, bookId);
       await a.click('.wcal .wc-c:not(.cont)[data-w="w4"]');
+      await tools(a);
       await a.click('.ws-plan [data-act="wird-replan"]');
       await a.waitForSelector('#rp-form');
       if (await a.$('#rp-form [data-by="per"]:not(.on)')) await a.click('#rp-form [data-by="per"]');
@@ -237,6 +247,7 @@ const views = (p, id) =>
     await step('A little left over (2 pages) goes on the last portion, not a day of its own', async () => {
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
       await a.click('.wcal .wc-c:not(.cont)[data-w="w5"]');
+      await tools(a);
       await a.click('.ws-plan [data-act="wird-pages"]');
       await a.waitForSelector('#wp-form');
       await a.click('#wp-form [data-mode="roll"]');
@@ -252,6 +263,7 @@ const views = (p, id) =>
 
     await step('A portion far longer than usual is marked in the calendar and the list', async () => {
       await a.click('.wcal .wc-c:not(.cont)[data-w="w6"]');
+      await tools(a);
       await a.click('.ws-plan [data-act="wird-pages"]');
       await a.waitForSelector('#wp-form');
       await a.click('#wp-form [data-mode="next"]');

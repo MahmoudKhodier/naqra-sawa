@@ -175,8 +175,8 @@ async function pickOpt(p, act, v) {
       await go(p, 'book-' + bookId);
       const bt = await text(p, '.bp-time');
       assert(bt.includes('الكتاب كله حوالي ٥٠ دقيقة'), 'book page: ' + bt);
-      const pt = await text(p, '.plan-time');
-      assert(pt.includes('الورد ده حوالي ١٠ دقايق') && pt.includes('الكتاب كله حوالي ٥٠ دقيقة'), 'plan tab: ' + pt);
+      const pt = await text(p, '.wc-now small');
+      assert(pt.includes('حوالي ١٠ دقايق'), 'plan tab: ' + pt);
       const n = await p.evaluate(() => [window.A.G.minutesFor(8), window.A.G.minutesFor(0), window.A.G.timeText(300), window.A.G.timeText(270), window.A.G.timeText(7)]);
       assert(JSON.stringify(n) === JSON.stringify([10, 0, '٥ ساعات', '٤ ساعات ونص', '٧ دقايق']), 'helpers: ' + JSON.stringify(n));
     });
@@ -188,7 +188,7 @@ async function pickOpt(p, act, v) {
       const f = await drain(p);
       assert(!f.length, 'history celebrated: ' + JSON.stringify(f));
       await go(p, 'home');
-      const want = await p.evaluate(() => 'على السرعة دي هتخلّص الكتاب يوم ' + window.A.L.dayShort(window.A.U.addDays(window.A.U.today(), 24)));
+      const want = await p.evaluate(() => 'هتخلّص الكتاب يوم ' + window.A.L.dayShort(window.A.U.addDays(window.A.U.today(), 24)));
       const fc = await text(p, '.hero .fcast');
       assert(fc.includes(want), 'forecast: ' + fc + ' / want ' + want);
       assert(fc.includes('متأخر عن الخطة بـ٢٠ يوم — ٨ صفحات في اليوم تلحقك'), 'compare: ' + fc);
@@ -231,11 +231,11 @@ async function pickOpt(p, act, v) {
       });
       await until(p, 'speed', () => Math.round(window.A.G.secsPerPage()) === 120);
       await go(p, 'book-' + bookId);
-      const pt = await text(p, '.plan-time');
-      assert(pt.includes('الورد ده حوالي ١٥ دقيقة') && pt.includes('الكتاب كله حوالي ساعة ونص'), 'plan tab: ' + pt);
+      const pt = await text(p, '.bp-time');
+      assert(pt.includes('ساعة ونص'), 'book page: ' + pt);
       await lang(p, 'en');
-      const en = await text(p, '.plan-time');
-      assert(en.includes('This portion takes about 15 minutes') && en.includes('the whole book about 1.5 hours'), 'English: ' + en);
+      const en = await text(p, '.bp-time');
+      assert(en.includes('1.5 hours'), 'English: ' + en);
       await lang(p, 'eg');
       return pt;
     });

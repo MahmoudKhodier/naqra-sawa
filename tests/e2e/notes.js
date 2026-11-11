@@ -191,7 +191,7 @@ const closeAll = async (p) => {
       await closeAll(a);
       await a.evaluate(() => window.A.V.go('circle'));
       await a.waitForSelector(`.pinned .ncard [data-nid="${id2}"]`);
-      assert(!(await a.$(`#feed-list [data-nid="${id2}"]`)), 'also in the news below');
+      assert(!(await a.$(`#news-list [data-nid="${id2}"]`)), 'also in the news below');
       await H.shot(a, 'notes-pinned');
       // the day is over: it goes back among the news
       await a.evaluate(async () => {

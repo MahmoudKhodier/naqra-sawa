@@ -214,7 +214,7 @@ async function settle(p, o = {}) {
       if (document.querySelector('.rx-fly, .rx-dot, .pl-fly, .pl-boom, .boss-fx, .ar-dmg, .ar-replay')) out.wait.push('flying things');
       if (A && A.Play && A.Play._replaying && A.Play._replaying()) out.wait.push('boss replay');
       if ([...document.querySelectorAll('.sheet-wrap')].some((w) => !w.classList.contains('in'))) out.wait.push('sheet moving');
-      const lots = [...document.querySelectorAll('.lot')].filter((el) => vis(el) && !el.querySelector('svg, canvas') && !el.textContent.trim()).length;
+      const lots = [...document.querySelectorAll('.lot')].filter((el) => vis(el) && !el.querySelector('svg, canvas') && (!el.textContent.trim() || el.classList.contains('lot-wait'))).length;
       if (lots) out.wait.push('animated characters loading (' + lots + ')');
       if ([...document.querySelectorAll('img')].some((im) => vis(im) && !im.complete)) out.wait.push('pictures loading');
       if (document.querySelector('.skel')) out.wait.push('skeleton');
@@ -608,6 +608,11 @@ async function shoot(p, S0) {
   log('today');
   await p.evaluate(() => window.A.U.store.set('raceTab', 'now'));
   await view(p, 'today-cheers', () => go(p, 'home'));
+  await view(p, 'today-cheers-open', async () => {
+    await go(p, 'home');
+    if (await p.$('[data-act="pokes-open"]')) await click(p, '[data-act="pokes-open"]');
+  });
+  if (await p.$('.pokes.open')) await click(p, '[data-act="pokes-open"]');
   await p.evaluate(() => window.A.V.dismissAllPokes());
   await T(600);
   await view(p, 'today', () => go(p, 'home'), { pages: true, max: 5 });

@@ -21,6 +21,12 @@ function loadPlaywright() {
 const { chromium } = loadPlaywright();
 const PDF = path.join(H.FIXTURES, 'arabic-40.pdf');
 const T = (ms) => new Promise((r) => setTimeout(r, ms));
+// the planner's tools (and «مقرتش فيه؟») fold behind «عدّل في الخطة» at the end of a portion's sheet
+const tools = async (p) => {
+  await p.waitForSelector('.wsheet');
+  const s = await p.$('.wsheet details.ws-more:not([open]) > summary');
+  if (s) await s.click();
+};
 const results = [];
 async function step(name, fn) {
   const t0 = Date.now();
@@ -125,6 +131,7 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
 
     await step('Owner moves the end of portion 2 one page later: portion 3 starts a page later', async () => {
       await a.click('.wc-c:not(.cont)[data-w="w2"]');
+      await tools(a);
       await a.click('.wsheet [data-act="wird-pages"]');
       await a.waitForSelector('#wp-form');
       assert((await a.$$('#wp-form [data-mode]')).length === 3, 'no «الفرق يروح فين؟» choices');
@@ -156,7 +163,7 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       await b.waitForSelector('.wcal');
       assert(await b.$('[data-act="plan"]'), 'admin has no «عدّل الخطة»');
       await b.click('.wc-c:not(.cont)[data-w="w4"]');
-      assert(await b.waitForSelector('.wsheet [data-act="wird-pages"]', { timeout: 4000 }), 'admin cannot change the pages');
+      assert(await b.waitForSelector('.wsheet [data-act="wird-pages"]', { timeout: 4000, state: 'attached' }), 'admin cannot change the pages');
       await closeAll(b);
     });
 
@@ -208,6 +215,7 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       await b.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
       await b.waitForSelector('.wcal');
       await b.click('.wc-c:not(.cont)[data-w="w4"]');
+      await tools(b);
       await b.click('.wsheet [data-act="wird-uncount"]');
       await b.click('.sheet [data-yes]');
       await until(b, 'seen cleared', (id) => !window.A.U.rangesCountIn(window.A.D.prog(id).seen, 24, 32), bookId);
@@ -221,6 +229,7 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
       await a.waitForSelector('.wcal');
       await a.click('.wc-c:not(.cont)[data-w="w1"]');
+      await tools(a);
       await a.click('.wsheet [data-act="wird-pages"]');
       await a.waitForSelector('#wp-form');
       await a.click('#wp-form [data-mode="roll"]');
@@ -248,6 +257,7 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
     await step('Longer portion, «وزّعه على الأوراد اللي جاية»: the ones after share it, the end stays', async () => {
       const before = await a.evaluate(() => [...window.A.S.books.values()][0].wirds.map((w) => ({ from: w.from, to: w.to, due: w.due })));
       await a.click('.wc-c:not(.cont)[data-w="w1"]');
+      await tools(a);
       await a.click('.wsheet [data-act="wird-pages"]');
       await a.waitForSelector('#wp-form');
       await a.click('#wp-form [data-mode="spread"]');

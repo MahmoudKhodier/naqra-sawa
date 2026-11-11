@@ -91,6 +91,7 @@
       const still = el.dataset.still != null;
       const rec = pool.get(key);
       if (rec && rec.svg && !rec.svg.isConnected) {
+        el.classList.remove('lot-wait');
         el.appendChild(rec.svg); // the same animation, moved into the new screen
         rec.gone = 0;
         watch(el, rec);
@@ -98,7 +99,13 @@
       }
       const r = { code, still, gone: 0, anim: null, svg: null };
       if (el.dataset.key) pool.set(key, r);
+      // the still emoji shows right away; the animation replaces it once loaded (never an empty box)
+      if (el.dataset.fb) {
+        el.textContent = el.dataset.fb;
+        el.classList.add('lot-wait');
+      }
       Lot.play(el, code, { fallback: el.dataset.fb || '', frame: still ? +el.dataset.still || 30 : null, keep: !!el.dataset.key }).then((a) => {
+        el.classList.remove('lot-wait');
         if (!a) return;
         r.anim = a;
         r.svg = el.querySelector('svg');

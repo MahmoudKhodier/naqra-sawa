@@ -406,6 +406,8 @@ async function addHead(p, page, y) {
       // portion 1 (pages 1–3): «يخلص مع آخر الفصل (ص ٢)» in its sheet
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
       await a.evaluate((id) => window.A.V.actions.wird({ dataset: { b: id, w: 'w1' } }), bookId);
+      // the planner's tools fold behind «عدّل في الخطة» at the end of the sheet
+      await a.click('.sheet .wsheet details.ws-more > summary');
       await a.waitForSelector('.sheet [data-act="wird-chend"]');
       const lbl = await a.textContent('.sheet [data-act="wird-chend"]');
       assert(/آخر الفصل/.test(lbl) && /ص ٢/.test(lbl), 'button: ' + lbl);
@@ -518,12 +520,12 @@ async function addHead(p, page, y) {
       await a.evaluate((id) => window.A.D.set('heads/hch5', { b: id, page: 3, y: 0.5, l: 1, t: 'الفصل الرابع: خلافة عمر', by: window.A.S.me, at: new Date().toISOString() }), bookId);
       await until(a, 'two chapters', (id) => window.A.V.chaptersOf(window.A.S.books.get(id)).length === 2, bookId);
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'talk' }), bookId);
-      await a.waitForSelector('.talk-by');
-      await a.click('.talk-by button:nth-child(2)');
+      await a.waitForSelector('.talk-chips .talk-sw');
+      await a.click('.talk-chips .talk-sw');
       await a.waitForSelector('.talk-chh');
-      const chips = await a.$$eval('.talk-chips .chip', (x) => x.map((e) => e.textContent.trim()));
+      const chips = await a.$$eval('.talk-chips .chip:not(.talk-sw)', (x) => x.map((e) => e.textContent.trim()));
       assert(chips.length === 2 && /الفصل الثالث/.test(chips[0]) && /الفصل الرابع/.test(chips[1]), 'chips: ' + chips);
-      await a.click('.talk-chips .chip:nth-child(2)');
+      await a.click('.talk-chips .chip:not(.talk-sw) >> nth=1');
       await until(a, 'chapter 4', () => /الفصل الرابع/.test(document.querySelector('.talk-chh').textContent));
       // she has looked at that chapter's discussion once (unread counts start from there, as for portions), then went back to the portions
       await until(b, 'two chapters on her phone', (id) => window.A.V.chaptersOf(window.A.S.books.get(id)).length === 2, bookId);
@@ -536,7 +538,7 @@ async function addHead(p, page, y) {
       await until(a, 'sent', () => window.A.S.msgs.some((m) => m.ch === 'hd-hch5'));
       await shot(a, 'hd2-17-chtalk');
       await until(b, 'unread on her phone', (id) => window.A.V.unread(id, 'hd-hch5') === 1, bookId, 10000);
-      await b.waitForSelector('.talk-by button:nth-child(2) .nv-b', { timeout: 8000 });
+      await b.waitForSelector('.talk-chips .talk-sw .nv-b', { timeout: 8000 });
       await a.evaluate(() => window.A.D.del('heads/hch5'));
       await until(a, 'one chapter again', (id) => window.A.V.chaptersOf(window.A.S.books.get(id)).length === 1, bookId);
       await a.evaluate(() => window.A.V.go('home'));

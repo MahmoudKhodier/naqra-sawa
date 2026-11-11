@@ -53,7 +53,7 @@
     const all = [...S.books.values()].sort((a, b) => String(b.addedAt).localeCompare(String(a.addedAt)));
     const by = (st) => all.filter((b) => (b.status || 'reading') === st);
     const sec = (title, list, empty, rows) =>
-      `<section class="lib-sec"><h2>${title}${list.length ? ` <small class="cnt">${L.num(list.length)}</small>` : ''}</h2>${list.length ? (rows ? `<div class="rcards">${list.map(rcard).join('')}</div>` : `<div class="tiles">${list.map(tile).join('')}</div>`) : `<p class="muted sm">${empty}</p>`}</section>`;
+      `<section class="lib-sec"><h2>${title}${list.length ? ` <small class="cnt">${L.num(list.length)}</small>` : ''}</h2>${list.length ? `<div class="rcards">${list.map(rows ? rcard : tile).join('')}</div>` : `<p class="muted sm">${empty}</p>`}</section>`;
     const q = String((V.state.opts || {}).q || '').trim();
     const search = all.length ? `<label class="sh-search lib-search">${icon('search')}<input id="lib-q" type="search" dir="auto" enterkeyhint="search" autocomplete="off" placeholder="${L('دوّر على كتاب أو اسم فصل…', 'Search a book or a chapter’s name…', 'ابحث عن كتاب أو اسم فصل…')}" value="${esc(q)}" aria-label="${L('دوّر في كتبنا', 'Search our books', 'ابحث في كتبنا')}"></label>` : '';
     return `<div class="books">
@@ -107,22 +107,27 @@
       ${V.cover(b, 'sm')}
       <span class="rc-b"><b class="t-title" dir="auto">${esc(b.title)}</b>${b.author ? `<small dir="auto">${esc(b.author)}</small>` : ''}
         <small class="rc-w">${ws.length ? (w ? `${L(`الورد ${L.num(w.n)} من ${L.num(ws.length)}`, `Portion ${w.n} of ${ws.length}`)} • <span class="due ${st}">${L.due(w.due)}</span>` : L('خلّصت الأوراد', 'All portions done', 'أنهيت الأوراد')) : L('لسه مفيش خطة', 'No plan yet', 'لا خطة بعد')}</small>
-        <span class="rc-p">${V.bar(pct, pct >= 1 ? 'jade' : 'lapis')}<small>${L.num(Math.round(pct * 100))}${L.isAr() ? '٪' : '%'}</small></span></span>
-      ${readers ? `<span class="t-live"><span class="pulse"></span>${L.num(readers)}</span>` : ''}
+        <span class="rc-p">${V.bar(pct, pct >= 1 ? 'jade' : 'lapis')}<small>${L.num(Math.round(pct * 100))}${L.isAr() ? '٪' : '%'}</small></span>
+        ${liveTag(readers)}</span>
     </button>`;
   }
+  // «٢ في القراية دلوقتي»: said, not a bare dot and a number
+  const liveTag = (n) => (n ? `<span class="t-live"><span class="pulse"></span>${L(`${L.num(n)} في القراية دلوقتي`, `${n} reading now`, `${L.num(n)} في القراءة الآن`)}</span>` : '');
 
+  /* A book up next or finished: the same row as one being read, smaller — cover, title, author, one line. */
   function tile(b) {
     const pct = bookPct(b);
-    const w = G.myCurrent(b);
     const ws = G.wirds(b);
     const readers = D.readingNow(b.id).length;
-    return `<button class="tile" data-go="book-${esc(b.id)}">
-      ${V.cover(b, 'md')}
-      <span class="t-title" dir="auto">${esc(b.title)}</span>
-      ${b.author ? `<span class="t-auth" dir="auto">${esc(b.author)}</span>` : ''}
-      <span class="t-meta">${V.bar(pct, pct >= 1 ? 'jade' : 'lapis')}<small>${ws.length ? (w ? L(`الورد ${L.of(w.n, ws.length)}`, `Portion ${L.of(w.n, ws.length)}`) : L('خلّصت الأوراد', 'All portions done', 'أنهيت الأوراد')) : L.count(b.pages || 0, 'page')}</small></span>
-      ${readers ? `<span class="t-live"><span class="pulse"></span>${L.num(readers)}</span>` : ''}
+    const done = (b.status || 'reading') === 'done';
+    const line = done
+      ? [pct >= 1 ? L('خلّصته ✓', 'You finished it ✓', 'أنهيته ✓') : pct > 0 ? L(`قريت ${L.num(Math.round(pct * 100))}٪`, `${Math.round(pct * 100)}% read`, `قرأت ${L.num(Math.round(pct * 100))}٪`) : '', b.doneAt ? L(`خلّصناه ${L.dayShort(String(b.doneAt).slice(0, 10))}`, `finished ${L.dayShort(String(b.doneAt).slice(0, 10))}`, `أنهيناه ${L.dayShort(String(b.doneAt).slice(0, 10))}`) : '']
+      : [L.count(b.pages || 0, 'page'), ws.length ? L(`يبدأ ${L.dayShort(ws[0].start)}`, `starts ${L.dayShort(ws[0].start)}`, `يبدأ ${L.dayShort(ws[0].start)}`) : L('لسه مفيش خطة', 'No plan yet', 'لا خطة بعد')];
+    return `<button class="rcard rc-sm" data-go="book-${esc(b.id)}">
+      ${V.cover(b, 'sm')}
+      <span class="rc-b"><b class="t-title" dir="auto">${esc(b.title)}</b>${b.author ? `<small dir="auto">${esc(b.author)}</small>` : ''}
+        <small class="rc-w">${line.filter(Boolean).join(' • ')}</small>
+        ${liveTag(readers)}</span>
     </button>`;
   }
 
@@ -285,13 +290,12 @@
   function planTab(b) {
     const ws = G.wirds(b);
     if (!ws.length)
-      return V.empty(L('مفيش خطة لسه', 'No reading plan yet', 'لا توجد خطة بعد'), L('قسّموا الكتاب أوراد بعدد صفحات ومواعيد، وكل واحد يعلّم لما يخلّص.', 'Split the book into portions with page ranges and dates; everyone marks theirs when done.', 'قسّموا الكتاب إلى أوراد بصفحات ومواعيد، ويعلّم كل عضو ورده عندما ينهيه.'), V.canPlan(b) ? `<button class="btn gold" data-act="plan" data-b="${esc(b.id)}">${icon('calendar')}${L('اعمل خطة', 'Make a plan', 'أنشئ خطة')}</button>` : '');
+      return V.empty(L('مفيش خطة لسه', 'No reading plan yet', 'لا توجد خطة بعد'), L('قسّموا الكتاب أوراد بعدد صفحات ومواعيد، وكل واحد يعلّم لما يخلّص.', 'Split the book into portions with page ranges and dates; everyone marks theirs when done.', 'قسّموا الكتاب إلى أوراد بصفحات ومواعيد، ويعلّم كل عضو ورده عندما ينهيه.'), V.canPlan(b) ? `<button class="btn ghost" data-act="plan" data-b="${esc(b.id)}">${icon('calendar')}${L('اعمل خطة', 'Make a plan', 'أنشئ خطة')}</button>` : '');
     const members = D.memberIds();
     const per = G.typSize(ws);
     const even = ws.every((w) => w.to - w.from + 1 === per || w === ws[ws.length - 1]);
     const every = G.wirdLen(ws[0]); // in reading days (a week-long one stays 7)
     return `<div class="plan-head"><p>${even ? '' : L('حوالي ', 'About ', 'نحو ')}${L(`${L.count(per, 'page')} ${every === 1 ? 'كل يوم' : every === 7 ? 'كل أسبوع' : `كل ${L.count(every, 'day')}`} • من ${L.dayShort(ws[0].start)} لـ ${L.dayShort(ws[ws.length - 1].due)}`, `${per} pages ${every === 1 ? 'a day' : every === 7 ? 'a week' : `every ${every} days`} • ${L.dayShort(ws[0].start)} – ${L.dayShort(ws[ws.length - 1].due)}`, `${L.count(per, 'page', 'nom')} ${every === 1 ? 'كل يوم' : every === 7 ? 'كل أسبوع' : `كل ${L.count(every, 'day')}`} • من ${L.dayShort(ws[0].start)} إلى ${L.dayShort(ws[ws.length - 1].due)}`)}</p>${V.canPlan(b) ? `<button class="btn ghost sm" data-act="plan" data-b="${esc(b.id)}">${icon('edit')}${L('عدّل الخطة', 'Edit plan')}</button>` : ''}</div>
-      ${planTime(b, ws)}
       ${nowCard(b, ws, members)}
       ${planViews()}
       ${planView() === 'list' ? wirdList(b, ws, members) : planView() === 'ch' ? wirdChapters(b, ws, members) : wirdCal(b, ws, members)}`;
@@ -353,17 +357,9 @@
     return `<button class="card wc-now" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(cur.id)}">
         ${V.star(L.num(cur.n), curDone ? 'jade' : st === 'late' ? 'rubric' : 'gold')}
         <span class="wc-now-t"><b>${L(`الورد ${L.num(cur.n)}`, `Portion ${cur.n}`)} • ${L('ص', 'p.')} ${L.num(cur.from)}–${L.num(cur.to)}</b>
-        <small>${curDone ? L('خلّصت الخطة كلها 🎉', 'You finished the whole plan 🎉', 'أنهيت الخطة كلها 🎉') : `${L.count(total, 'page')} • ${seen ? L(`قريت ${L.num(seen)} من ${L.num(total)}`, `${seen} of ${total} read`, `قرأت ${L.num(seen)} من ${L.num(total)}`) + ' • ' : ''}${L.due(cur.due)}`}</small>
+        <small>${curDone ? L('خلّصت الخطة كلها 🎉', 'You finished the whole plan 🎉', 'أنهيت الخطة كلها 🎉') : `${seen >= total ? L(`قريت ${L.of(seen, total)}`, `${L.of(seen, total)} read`, `قرأت ${L.of(seen, total)}`) : seen ? `${L(`قريت ${L.of(seen, total)}`, `${L.of(seen, total)} read`, `قرأت ${L.of(seen, total)}`)} • ${L(`فاضل حوالي ${G.timeText(G.minutesFor(total - seen))}`, `about ${G.timeText(G.minutesFor(total - seen))} left`, `بقي نحو ${G.timeText(G.minutesFor(total - seen))}`)}` : `${L.count(total, 'page')} • ${L(`حوالي ${G.timeText(G.minutesFor(total))}`, `about ${G.timeText(G.minutesFor(total))}`, `نحو ${G.timeText(G.minutesFor(total))}`)}`}<br><span class="due ${st}">${L.due(cur.due)}</span>`}</small>
         ${curFins.length ? `<span class="wc-now-f">${curFins.slice(0, 5).map((u) => D.avatar(u, 'xs')).join('')}<small>${L('خلّصوه', 'finished it', 'أنهوه')}</small></span>` : ''}</span>
       </button>`;
-  }
-
-  /* About how long my current portion (or a typical one) and the whole plan take at my reading speed. */
-  function planTime(b, ws) {
-    const cur = G.myCurrent(b) || ws[0];
-    const all = ws[ws.length - 1].to - ws[0].from + 1;
-    const n = cur.to - cur.from + 1;
-    return `<p class="plan-time">${icon('clock')}<span>${L(`الورد ده حوالي ${G.timeText(G.minutesFor(n))}<br>الكتاب كله حوالي ${G.timeText(G.minutesFor(all))}`, `This portion takes about ${G.timeText(G.minutesFor(n))}<br>the whole book about ${G.timeText(G.minutesFor(all))}`, `هذا الورد نحو ${G.timeText(G.minutesFor(n))}<br>الكتاب كله نحو ${G.timeText(G.minutesFor(all))}`)}</span></p>`;
   }
 
   /* The plan, two ways (the choice kept on this phone): a calendar (a row per week, Saturday first, a month's
@@ -523,21 +519,28 @@
     const startAt = last >= w.from && last < w.to ? last : w.from;
     const takes = [...S.notes.values()].filter((n) => n.b === b.id && n.kind === 'take' && n.wid === w.id).length;
     const talk = takes + V.unread(b.id, w.id);
+    // Reading first (where it stands, then read / done / discuss), then what it covers and who finished it; the
+    // planner's tools and «مقرتش فيه؟» fold behind one quiet row at the end.
+    const left = total - seen;
+    const timeT = done || seen >= total ? '' : seen ? L(`فاضل حوالي ${G.timeText(G.minutesFor(left))}`, `about ${G.timeText(G.minutesFor(left))} left`, `بقي نحو ${G.timeText(G.minutesFor(left))}`) : L(`حوالي ${G.timeText(G.minutesFor(total))}`, `about ${G.timeText(G.minutesFor(total))}`, `نحو ${G.timeText(G.minutesFor(total))}`);
+    const uncount = !done && seen && D.canWrite() ? `<button class="ws-edit" data-act="wird-uncount" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('refresh')}<span>${L(`مقرتش فيه؟ شيل الصفحات اللي اتحسبت (${L.num(seen)})`, `Didn't read it? Remove the counted pages (${seen})`, `لم تقرأ فيه؟ أزل الصفحات المحسوبة (${L.num(seen)})`)}</span></button>` : '';
+    const tools = V.canPlan(b) ? planTools(b, w) : '';
     V.sheet({
       title: L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`),
       html: `<div class="wsheet">
         <p class="ws-meta">${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)} • ${L.day(w.start)}${w.due !== w.start ? ' → ' + L.day(w.due) : ''} • <span class="due ${done ? 'done' : st}">${done ? L('خلّصته ✓', 'Done ✓', 'أنهيته ✓') : st === 'soon' ? L('لسه', 'Upcoming', 'قادم') : L.due(w.due)}</span></p>
-        <div class="ws-prog">${V.bar(seen / total, done ? 'jade' : 'lapis')}<small>${L(`قريت ${L.num(seen)} من ${L.count(total, 'page')}`, `${seen} of ${total} pages read`, `قرأت ${L.num(seen)} من ${L.count(total, 'page')}`)}</small></div>
-        ${done ? '' : `<p class="ws-time">${icon('clock')}${seen && seen < total ? L(`فاضل حوالي ${G.timeText(G.minutesFor(total - seen))}`, `About ${G.timeText(G.minutesFor(total - seen))} left`, `بقي نحو ${G.timeText(G.minutesFor(total - seen))}`) : L(`الورد ده حوالي ${G.timeText(G.minutesFor(total))}`, `This portion takes about ${G.timeText(G.minutesFor(total))}`, `هذا الورد نحو ${G.timeText(G.minutesFor(total))}`)}</p>`}
-        ${!done && seen && D.canWrite() ? `<button class="lnk sm ws-edit" data-act="wird-uncount" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('close')}${L(`مقرتش فيه؟ شيل الصفحات اللي اتحسبت (${L.num(seen)})`, `Didn't read it? Remove the counted pages (${seen})`, `لم تقرأ فيه؟ أزل الصفحات المحسوبة (${L.num(seen)})`)}</button>` : ''}
-        ${A.Hd ? A.Hd.coverHtml(b.id, w, { ahead: !done && !seen }) : ''}
-        ${V.canPlan(b) ? planTools(b, w) : ''}
-        <div class="ws-fins"><b>${L('خلّصوه', 'Finished', 'أنهوه')}</b>${fins.length ? `<span class="mavs">${fins.map((x, i) => `<span class="fin${i === 0 ? ' first' : ''}" title="${esc(D.name(x.u))}">${D.avatar(x.u, 'sm')}</span>`).join('')}</span><small>${L.of(fins.length, members.length)}</small>` : `<small>${L('لسه محدش', 'Nobody yet', 'لا أحد بعد')}</small>`}</div>
-        <div class="row-btns">
-          <button class="btn big" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-close>${icon('play', 'flip-rtl')}${startAt > w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('اقرأ الورد', 'Read it')}</button>
-          <button class="btn ghost" data-act="book-tab" data-b="${esc(b.id)}" data-tab="talk" data-ch="${esc(w.id)}" data-close>${icon('chat')}${L('نقاش الورد', 'Discussion')}${talk ? ` (${L.num(talk)})` : ''}</button>
+        <div class="ws-prog">${V.bar(seen / total, done ? 'jade' : 'lapis')}<small>${L(`قريت ${L.of(seen, total)}`, `${L.of(seen, total)} read`, `قرأت ${L.of(seen, total)}`)}${timeT ? ` • ${timeT}` : ''}</small></div>
+        <div class="ws-acts">
+          <button class="btn big ws-read" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-close>${icon('play', 'flip-rtl')}${startAt > w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('اقرأ الورد', 'Read it')}</button>
+          <div class="row-btns two">
           ${D.canWrite() ? (done ? `<button class="btn ghost" data-act="unmark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('close')}${L('شيل علامة خلّصته', 'Unmark done', 'إلغاء علامة الإنهاء')}</button>` : `<button class="btn jade" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('check')}${L('خلّصته', 'Done', 'أنهيته')}</button>`) : ''}
-        </div></div>`,
+          <button class="btn ghost" data-act="book-tab" data-b="${esc(b.id)}" data-tab="talk" data-ch="${esc(w.id)}" data-close>${icon('chat')}${L('نقاش الورد', 'Discussion')}${talk ? ` <i class="ws-n">${L.num(talk)}</i>` : ''}</button>
+          </div>
+        </div>
+        <div class="ws-fins"><b>${L('خلّصوه', 'Finished', 'أنهوه')}</b>${fins.length ? `<span class="mavs">${fins.map((x, i) => `<span class="fin${i === 0 ? ' first' : ''}" title="${esc(D.name(x.u))}">${D.avatar(x.u, 'sm')}</span>`).join('')}</span><small>${L.of(fins.length, members.length)}</small>` : `<small>${L('لسه محدش', 'Nobody yet', 'لا أحد بعد')}</small>`}</div>
+        ${A.Hd ? A.Hd.coverHtml(b.id, w, { ahead: !done && !seen }) : ''}
+        ${tools ? `<details class="ws-more"><summary>${icon('edit')}<span>${L('عدّل في الخطة', 'Change the plan', 'عدّل الخطة')}</span><small>${L('صفحاته، يوم زيادة، تعويض…', 'its pages, a day more, catch-up…', 'صفحاته، يوم زيادة، تعويض…')}</small>${icon('fwd', 'ws-chev')}</summary>${tools}${uncount}</details>` : uncount}
+        </div>`,
     });
   };
 
@@ -650,8 +653,11 @@
     const at = ((D.prog(b.id) || {}).last) || (G.myCurrent(b) || {}).from || 1;
     const myCh = chs.find((x) => at >= x.from && at <= x.to) || chs[0];
     const chUnread = chs.reduce((t, x) => t + V.unread(b.id, 'hd-' + x.c.id), 0);
+    // one row: the channels, with a switch at its start between the portions' and the chapters' ones
     const by = chs.length
-      ? `<div class="segs sm talk-by" role="tablist"><button type="button" class="${byCh ? '' : 'on'}" data-act="book-tab" data-b="${esc(b.id)}" data-tab="talk" data-ch="${esc(gcur ? gcur.id : 'gen')}">${icon('calendar')}${L('الأوراد', 'Portions', 'الأوراد')}</button><button type="button" class="${byCh ? 'on' : ''}" data-act="book-tab" data-b="${esc(b.id)}" data-tab="talk" data-ch="hd-${esc(myCh.c.id)}">${A.Hd.icon(1)}${L('الفصول', 'Chapters', 'الفصول')}${chUnread && !byCh ? `<i class="nv-b">${L.num(chUnread)}</i>` : ''}</button></div>`
+      ? (byCh
+        ? `<button type="button" class="chip talk-sw" data-act="book-tab" data-b="${esc(b.id)}" data-tab="talk" data-ch="${esc(gcur ? gcur.id : 'gen')}">${icon('calendar')}<span>${L('الأوراد', 'Portions', 'الأوراد')}</span></button>`
+        : `<button type="button" class="chip talk-sw" data-act="book-tab" data-b="${esc(b.id)}" data-tab="talk" data-ch="hd-${esc(myCh.c.id)}">${A.Hd.icon(1)}<span>${L('الفصول', 'Chapters', 'الفصول')}</span>${chUnread ? `<i class="nv-b">${L.num(chUnread)}</i>` : ''}</button>`) + '<i class="talk-div" aria-hidden="true"></i>'
       : '';
     const chips = byCh
       ? chs.map((x) => ['hd-' + x.c.id, `${A.Hd.icon(1)}<span dir="auto">${esc(A.Hd.short(A.Hd.title(x.c)))}</span>`])
@@ -661,14 +667,14 @@
     if (byCh) {
       const inside = ws.filter((x) => x.to >= c.from && x.from <= c.to);
       const name = A.Hd.title(c.c);
-      return `${by}<div class="chips scroll talk-chips" role="tablist">${chips.map(([k, t]) => {
+      return `<div class="chips scroll talk-chips" role="tablist">${by}${chips.map(([k, t]) => {
         const u = V.unread(b.id, k);
         return `<button class="chip${k === ch ? ' on' : ''}" data-act="book-tab" data-b="${esc(b.id)}" data-tab="talk" data-ch="${esc(k)}">${t}${u ? `<i class="nv-b">${L.num(u)}</i>` : ''}</button>`;
       }).join('')}</div>
         <p class="talk-chh">${A.Hd.icon(1)}<b dir="auto">${esc(name)}</b><small>${L('ص', 'p.')} ${L.num(c.from)}–${L.num(c.to)}${inside.length ? ` • ${inside.length === 1 ? L(`الورد ${L.num(inside[0].n)}`, `portion ${inside[0].n}`) : L(`الأوراد ${L.num(inside[0].n)}–${L.num(inside[inside.length - 1].n)}`, `portions ${inside[0].n}–${inside[inside.length - 1].n}`, `الأوراد ${L.num(inside[0].n)}–${L.num(inside[inside.length - 1].n)}`)}` : ''}</small></p>
         ${V.thread(b.id, ch, { placeholder: L(`اكتب رأيك في «${A.Hd.short(name)}»…`, `Your thoughts on «${A.Hd.short(name)}»…`, `اكتب رأيك في «${A.Hd.short(name)}»…`), empty: L('لسه محدش كتب عن الفصل ده. قول رأيك!', 'Nothing about this chapter yet. Say something!', 'لم يكتب أحد عن هذا الفصل بعد. شارك برأيك!') })}`;
     }
-    return `${by}<div class="chips scroll talk-chips" role="tablist">${chips
+    return `<div class="chips scroll talk-chips" role="tablist">${by}${chips
       .map(([k, t]) => {
         const u = V.unread(b.id, k);
         return `<button class="chip${k === ch ? ' on' : ''}${gcur && gcur.id === k ? ' cur' : ''}" data-act="book-tab" data-b="${esc(b.id)}" data-tab="talk" data-ch="${esc(k)}">${t}${u ? `<i class="nv-b">${L.num(u)}</i>` : ''}</button>`;
@@ -690,7 +696,7 @@
     const sort = opts.ns || 'page';
     list.sort((x, y) => (sort === 'page' ? x.page - y.page || String(x.at).localeCompare(String(y.at)) : String(y.at).localeCompare(String(x.at))));
     const chip = (k, t) => `<button class="chip${f === k ? ' on' : ''}" data-act="notes-f" data-b="${esc(b.id)}" data-f="${k}">${t}</button>`;
-    return `<div class="notes-bar"><div class="chips">${chip('all', L('الكل', 'All'))}${chip('quote', L('اقتباسات', 'Quotes'))}${chip('q', L('أسئلة', 'Questions'))}${chip('note', L('ملاحظات', 'Notes'))}${chip('hl', L('تظليلات', 'Highlights'))}</div>
+    return `<div class="notes-bar"><div class="chips scroll notes-k">${chip('all', L('الكل', 'All'))}${chip('quote', L('اقتباسات', 'Quotes'))}${chip('q', L('أسئلة', 'Questions'))}${chip('note', L('ملاحظات', 'Notes'))}${chip('hl', L('تظليلات', 'Highlights'))}</div>
       <div class="notes-sub"><button class="pill ghost" data-act="notes-s" data-b="${esc(b.id)}">${icon(sort === 'page' ? 'list' : 'clock')}<span>${sort === 'page' ? L('بالصفحة', 'By page') : L('الأحدث', 'Newest')}</span></button>${chs.length ? `<button class="pill ghost notes-ch${ch ? ' on' : ''}" data-act="notes-ch" data-b="${esc(b.id)}">${A.Hd.icon(1)}<span dir="auto">${ch ? esc(A.Hd.short(A.Hd.title(ch.c))) : L('كل الفصول', 'All chapters', 'كل الفصول')}</span></button>` : ''}</div></div>
       ${list.length ? `<div class="ngrid">${list.map((n) => V.noteCard(n)).join('')}</div>` : V.empty(L('مفيش ملاحظات هنا لسه', 'No notes here yet', 'لا توجد ملاحظات هنا بعد'), L('افتح الكتاب واستخدم «ظلّل» أو «ملاحظة» من تحت.', 'Open the book and use Highlight or Note at the bottom.', 'افتح الكتاب واستخدم «ظلّل» أو «ملاحظة» في الأسفل.'), `<button class="btn" data-act="read" data-b="${esc(b.id)}">${L('افتح الكتاب', 'Open the book')}</button>`)}`;
   }
@@ -719,6 +725,7 @@
     const ws = G.wirds(b);
     const members = D.memberIds();
     const live = new Set(D.readingNow(b.id).map((x) => x.uid));
+    const gcur = G.groupCurrent(b);
     const rows = members.map((u) => {
       const p = D.prog(b.id, u);
       const seen = p ? U.rangesCount(p.seen) : 0;
@@ -726,17 +733,34 @@
         .map((w) => {
           const st = G.wirdStatus(b, w, u);
           const first = G.firstFinisher(b.id, w.id) === u;
-          return `<td class="c-${st}${first ? ' first' : ''}" title="${L('الورد', 'Portion')} ${L.num(w.n)}">${st === 'done' || st === 'late-done' ? icon('check') : st === 'late' ? '<i></i>' : ''}</td>`;
+          // late: a red dot in my own row only; in a friend's row an empty ring (no shaming in front of everyone)
+          return `<td class="c-${st}${first ? ' first' : ''}${gcur && gcur.id === w.id ? ' cur' : ''}" title="${L('الورد', 'Portion')} ${L.num(w.n)}">${st === 'done' || st === 'late-done' ? icon('check') : st === 'late' ? '<i></i>' : ''}</td>`;
         })
         .join('');
       const behind = ws.some((w) => G.wirdStatus(b, w, u) === 'late');
-      return `<tr><th scope="row"><button class="who" data-act="member" data-uid="${esc(u)}">${D.avatar(u, 'sm')}<span><b>${esc(D.name(u))}</b><small>${p && p.finished ? '🏆 ' + L('الكتاب خلص', 'Finished', 'انتهى الكتاب') : `${L.num(Math.round((seen / (b.pages || 1)) * 100))}٪ • ${L('ص', 'p.')} ${L.num((p && p.last) || 1)}`}${live.has(u) ? ` • <span class="live-t">${L('في القراية دلوقتي', 'reading now', 'في القراءة الآن')}</span>` : ''}</small></span></button>
-        ${u !== S.me && D.canWrite() ? `<span class="who-acts">${behind ? `<button class="ib sm" data-act="poke" data-to="${esc(u)}" data-kind="poke" data-b="${esc(b.id)}" aria-label="${L('تذكير', 'Nudge')}">${icon('hand')}</button>` : ''}<button class="ib sm" data-act="poke" data-to="${esc(u)}" data-kind="cheer" data-b="${esc(b.id)}" aria-label="${L('تشجيع', 'Cheer')}">${icon('clap')}</button></span>` : ''}</th>${cells}</tr>`;
+      return `<tr class="${u === S.me ? 'me' : ''}"><th scope="row"><div class="who-row"><button class="who" data-act="member" data-uid="${esc(u)}"><span class="who-av">${D.avatar(u, 'sm')}${live.has(u) ? `<i class="on-dot" title="${L('في القراية دلوقتي', 'reading now', 'في القراءة الآن')}"></i>` : ''}</span><span><b>${esc(D.name(u))}</b><small>${p && p.finished ? '🏆 ' + L('الكتاب خلص', 'Finished', 'انتهى الكتاب') : `${L.num(Math.round((seen / (b.pages || 1)) * 100))}٪ • ${L('ص', 'p.')} ${L.num((p && p.last) || 1)}`}</small></span></button>
+        ${u !== S.me && D.canWrite() ? `<span class="who-acts">${behind ? `<button class="ib sm" data-act="poke" data-to="${esc(u)}" data-kind="poke" data-b="${esc(b.id)}" aria-label="${L('تذكير', 'Nudge')}">${icon('hand')}</button>` : ''}<button class="ib sm" data-act="poke" data-to="${esc(u)}" data-kind="cheer" data-b="${esc(b.id)}" aria-label="${L('تشجيع', 'Cheer')}">${icon('clap')}</button></span>` : ''}</div></th>${cells}</tr>`;
     });
     return `${ws.length ? '' : `<p class="muted">${L('لما تعملوا خطة هتشوفوا هنا مين خلّص أنهي ورد.', 'Once you have a plan you will see who finished which portion here.', 'عندما تضعون خطة، سترون هنا تقدّم كل عضو في كل ورد.')}</p>`}
-      <div class="matrix-wrap"><table class="matrix"><thead><tr><th></th>${ws.map((w) => `<th scope="col">${L.num(w.n)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
-      <div class="legend"><span><i class="c-done"></i>${L('في الميعاد', 'On time', 'في الموعد')}</span><span><i class="c-late-done"></i>${L('بعد الميعاد', 'Late', 'بعد الموعد')}</span><span><i class="c-late"></i>${L('متأخر', 'Behind')}</span><span><i class="c-now"></i>${L('دلوقتي', 'Now', 'الآن')}</span><span><i class="first"></i>${L('الأول', 'First')}</span></div>`;
+      <div class="matrix-wrap" data-keep-scroll><table class="matrix"><thead><tr><th class="mx-c0">${ws.length ? L('الورد', 'Portion', 'الورد') : ''}</th>${ws.map((w) => `<th scope="col"${gcur && gcur.id === w.id ? ' class="cur"' : ''}>${L.num(w.n)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
+      ${ws.length ? `<div class="legend"><span><i class="c-done"></i>${L('في الميعاد', 'On time', 'في الموعد')}</span><span><i class="c-late-done"></i>${L('بعد الميعاد', 'Late', 'بعد الموعد')}</span><span><i class="c-late"></i>${L('فات ميعاده', 'Past due', 'فات موعده')}</span><span><i class="c-now"></i>${L('الورد دلوقتي', 'Current', 'الورد الحالي')}</span><span><i class="first">★</i>${L('أول من خلّصه', 'First to finish', 'أول من أنهاه')}</span></div>` : ''}`;
   }
+  // the progress table opens at the portion the circle is on (once per visit, so it doesn't fight the finger)
+  let shownCol = '';
+  V.after.push((scr) => {
+    const wrap = scr.querySelector('.matrix-wrap');
+    const th = wrap && wrap.querySelector('thead th.cur');
+    if (!th || shownCol === location.hash) return;
+    shownCol = location.hash;
+    // the names' column stays put over the cells, so only the rest of the width shows portions; keep the one
+    // before in view too
+    const r = th.getBoundingClientRect(), c = wrap.getBoundingClientRect();
+    const name = wrap.querySelector('thead th.mx-c0').getBoundingClientRect().width;
+    const rtl = getComputedStyle(wrap).direction === 'rtl';
+    const lo = rtl ? c.left : c.left + name, hi = rtl ? c.right - name : c.right;
+    if (r.left >= lo && r.right <= hi) return;
+    wrap.scrollLeft += rtl ? r.right - (hi - r.width) : r.left - (lo + r.width);
+  });
 
   V.actions['book-menu'] = (a) => {
     const b = S.books.get(a.dataset.b);
@@ -875,7 +899,7 @@
     const k = ws.findIndex((x) => x.id === w.id);
     const che = chapterEndFor(b, ws, k);
     const btn = (act, ic, t) => `<button type="button" class="pill ghost" data-act="${act}" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${ic}<span>${t}</span></button>`;
-    return `<div class="ws-plan"><b>${L('عدّل في الخطة', 'Change the plan', 'عدّل الخطة')}</b><div>
+    return `<div class="ws-plan"><div>
       ${btn('wird-pages', icon('edit'), L('صفحاته', 'Its pages', 'صفحاته'))}
       ${btn('wird-extend', icon('calendar'), L('يوم زيادة ليه', 'A day more for it', 'يوم زيادة له'))}
       ${k < ws.length - 1 ? btn('wird-gap', '🔄', L('يوم تعويض بعده', 'A catch-up day after it', 'يوم تعويض بعده')) : ''}
