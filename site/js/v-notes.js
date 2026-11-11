@@ -252,12 +252,25 @@
     const n0 = get();
     if (!n0) return U.toast(L('الملاحظة دي اتمسحت', 'That note was deleted', 'تم حذف هذه الملاحظة'), 'warn');
     const book = D.book(n0.b);
+    // react / reply / open the page up front; favourite, share, copy, pin, edit, hide behind ⋯ (opened in place)
+    let moreOpen = false;
+    // how to move a margin note: said once on this phone, then never again
+    const showHint = !U.store.get('ntMoveHint', 0);
+    if (showHint && n0.rect && !(n0.rect.w > 0.012) && !n0.my && D.canWrite()) U.store.set('ntMoveHint', 1);
     const body = (n) => {
       if (!n) return V.empty(L('الملاحظة دي اتمسحت', 'This note was deleted', 'تم حذف هذه الملاحظة'), '');
       const mine = n.by === S.me && !n.from;
       const rs = replies(n);
       const arch = archOf(n);
       const where = n.page && n.kind !== 'take' ? `${L('ص', 'p.')} ${L.num(n.page)}` : n.loc ? `${L('مكان', 'Loc.', 'موضع')} ${esc(L.num(String(n.loc)))}` : '';
+      const more = `          ${V.toggleStar && D.canWrite() ? `<button class="nt-q nt-star${V.isStar(n.id) ? ' on' : ''}" data-star aria-pressed="${V.isStar(n.id)}">${icon('star')}<span>${V.isStar(n.id) ? L('في المفضلة', 'Favourite', 'في المفضلة') : L('المفضلة', 'Favourite', 'المفضلة')}</span></button>` : ''}
+          ${(n.text || n.crop) && n.kind !== 'q' && V.storySheet ? `<button class="nt-q" data-story>${icon('share')}<span>${L('شارك كصورة', 'Share as picture', 'شارك كصورة')}</span></button>` : ''}
+          ${n.text ? `<button class="nt-q" data-copy>${icon('copy')}<span>${L('انسخ', 'Copy', 'انسخ')}</span></button>` : ''}
+          ${!n.priv && V.canPin() ? `<button class="nt-q${V.pinOf(n.id) ? ' on' : ''}" data-pin>${icon('tack')}<span>${V.pinOf(n.id) ? L('متثبّتة', 'Pinned', 'مثبّتة') : L('ثبّت', 'Pin', 'ثبّت')}</span></button>` : ''}
+          ${mine && !n.my && D.canWrite() ? `<button class="nt-q" data-editnote>${icon('edit')}<span>${L('عدّل', 'Edit')}</span></button>` : ''}
+          ${n.my && D.canWrite() ? `<button class="nt-q" data-editmy>${icon('edit')}<span>${L('عدّل', 'Edit')}</span></button><button class="nt-q danger" data-delmy>${icon('trash')}<span>${L('امسح', 'Delete', 'احذف')}</span></button>` : ''}
+          ${!mine && !n.my && n.rect && S.priv && S.priv.moved && S.priv.moved[n.id] ? `<button class="nt-q" data-unmove>${icon('refresh')}<span>${L('رجّعها مكانها', 'Put it back', 'أعدها إلى مكانها')}</span></button>` : ''}
+          ${!mine && !n.my && n.rect && D.canWrite() ? `<button class="nt-q" data-hideme>${icon('eyeoff')}<span>${L('اخفيها عندي', 'Hide for me', 'أخفها عندي')}</span></button>` : ''}`;
       return `<div class="nt">
         <div class="nt-head">${D.authorAvatar(n, 'md')}<div><b>${esc(D.authorName(n))}</b><small>${L.ago(n.at)}${where ? ' • ' + where : ''} ${V.editedTag(n)}</small></div><span class="kind k-${esc(n.kind)}">${V.kindLabel(n.kind)}</span>${n.priv && !n.my ? `<span class="kind">${icon('lock')}${L('خاصة', 'Private')}</span>` : ''}${n.my ? `<span class="kind">${icon('lock')}${n.via === 'kindle' ? 'Kindle' : L('مستورَدة', 'Imported', 'مستورَدة')}</span>` : ''}</div>
         ${n.crop ? `<figure class="nt-crop" style="--c:${U.col(n.color)}"><img src="${esc(n.crop)}" alt=""></figure>` : ''}
@@ -267,19 +280,11 @@
           ${!n.priv && V.rxPill ? V.rxPill('note', n.id) : ''}
           ${!n.priv && D.canWrite() ? `<button class="pill nt-reply" data-replyto>${icon('chat')}<span>${L('ردّ', 'Reply', 'ردّ')}${rs.length ? ` <i>${L.num(rs.length)}</i>` : ''}</span></button>` : ''}
           ${book && n.page ? `<button class="pill nt-page" data-gopage>${icon('book')}<span>${A.R.isOpen() && A.R.bookId() === n.b ? L(`روح لصفحة ${L.num(n.page)}`, `Go to p. ${n.page}`, `انتقل إلى ص ${L.num(n.page)}`) : L(`افتح ص ${L.num(n.page)}`, `Open p. ${n.page}`, `افتح ص ${L.num(n.page)}`)}</span></button>` : ''}
+          ${more.trim() ? `<button class="ib round nt-dots" data-ntmore aria-expanded="${moreOpen}" aria-label="${L('اختيارات تانية', 'More options', 'خيارات أخرى')}">${icon('more')}</button>` : ''}
           </div>
-          <div class="nt-more">
-          ${V.toggleStar && D.canWrite() ? `<button class="nt-q nt-star${V.isStar(n.id) ? ' on' : ''}" data-star aria-pressed="${V.isStar(n.id)}">${icon('star')}<span>${V.isStar(n.id) ? L('في المفضلة', 'Favourite', 'في المفضلة') : L('المفضلة', 'Favourite', 'المفضلة')}</span></button>` : ''}
-          ${(n.text || n.crop) && n.kind !== 'q' && V.storySheet ? `<button class="nt-q" data-story>${icon('share')}<span>${L('شارك كصورة', 'Share as picture', 'شارك كصورة')}</span></button>` : ''}
-          ${n.text ? `<button class="nt-q" data-copy>${icon('copy')}<span>${L('انسخ', 'Copy', 'انسخ')}</span></button>` : ''}
-          ${!n.priv && V.canPin() ? `<button class="nt-q${V.pinOf(n.id) ? ' on' : ''}" data-pin>${icon('tack')}<span>${V.pinOf(n.id) ? L('متثبّتة', 'Pinned', 'مثبّتة') : L('ثبّت', 'Pin', 'ثبّت')}</span></button>` : ''}
-          ${mine && !n.my && D.canWrite() ? `<button class="nt-q" data-editnote>${icon('edit')}<span>${L('عدّل', 'Edit')}</span></button>` : ''}
-          ${n.my && D.canWrite() ? `<button class="nt-q" data-editmy>${icon('edit')}<span>${L('عدّل', 'Edit')}</span></button><button class="nt-q danger" data-delmy>${icon('trash')}<span>${L('امسح', 'Delete', 'احذف')}</span></button>` : ''}
-          ${!mine && !n.my && n.rect && S.priv && S.priv.moved && S.priv.moved[n.id] ? `<button class="nt-q" data-unmove>${icon('refresh')}<span>${L('رجّعها مكانها', 'Put it back', 'أعدها إلى مكانها')}</span></button>` : ''}
-          ${!mine && !n.my && n.rect && D.canWrite() ? `<button class="nt-q" data-hideme>${icon('eyeoff')}<span>${L('اخفيها عندي', 'Hide for me', 'أخفها عندي')}</span></button>` : ''}
-          </div>
+          ${more.trim() ? `<div class="nt-more"${moreOpen ? '' : ' hidden'}>${more}</div>` : ''}
         </div>
-        ${n.rect && !(n.rect.w > 0.012) && !n.my && D.canWrite() ? `<p class="nt-movehint">${icon('info')}<span>${mine ? L('عشان تحرّكها: دوس عليها مطوّل في الهامش وطلّعها أو نزّلها — هتتحرك عند الكل.', 'To move it: long-press it in the margin and slide it up or down — it moves for everyone.', 'لتحريكها: اضغط عليها مطولًا في الهامش وحرّكها لأعلى أو لأسفل — ستتحرك عند الجميع.') : L('مش في مكانها؟ دوس عليها مطوّل في الهامش وطلّعها أو نزّلها — هتتحرك عندك بس.', 'Not in the right spot? Long-press it in the margin and slide it up or down — it moves on your screen only.', 'ليست في مكانها؟ اضغط عليها مطولًا في الهامش وحرّكها لأعلى أو لأسفل — ستتحرك عندك فقط.')}</span></p>` : ''}
+        ${showHint && n.rect && !(n.rect.w > 0.012) && !n.my && D.canWrite() ? `<p class="nt-movehint">${icon('info')}<span>${mine ? L('عشان تحرّكها: دوس عليها مطوّل في الهامش وطلّعها أو نزّلها — هتتحرك عند الكل.', 'To move it: long-press it in the margin and slide it up or down — it moves for everyone.', 'لتحريكها: اضغط عليها مطولًا في الهامش وحرّكها لأعلى أو لأسفل — ستتحرك عند الجميع.') : L('مش في مكانها؟ دوس عليها مطوّل في الهامش وطلّعها أو نزّلها — هتتحرك عندك بس.', 'Not in the right spot? Long-press it in the margin and slide it up or down — it moves on your screen only.', 'ليست في مكانها؟ اضغط عليها مطولًا في الهامش وحرّكها لأعلى أو لأسفل — ستتحرك عندك فقط.')}</span></p>` : ''}
         ${arch.length ? `<div class="replies arch"><p class="arch-h">${icon('lock')}<span>${L('ردود اتحفظت معاها (ليك بس)', 'Replies kept with it (only you)', 'ردود حُفظت معها (لك وحدك)')}</span></p>${arch.map((r) => `<div class="rep">${D.authorAvatar({ from: r.n || '؟' }, 'sm')}<div class="rep-b"><b>${esc(r.n || '')}</b><small>${L.ago(r.at)}</small><p dir="auto">${esc(r.t || '')}</p></div></div>`).join('')}</div>` : ''}
         ${!n.priv ? `<div class="replies" id="nt-replies" data-keep-scroll>${rs.length ? rs.map((r) => `<div class="rep">${D.avatar(r.by, 'sm')}<div class="rep-b"><b>${esc(D.name(r.by))}</b><small>${L.ago(r.at)} ${V.editedTag(r)}</small><p dir="auto">${esc(r.text)}</p>${V.rxPill ? V.rxPill('rep', `${n.id}|${r.id}`, { cls: 'sm' }) : ''}</div>${r.by === S.me ? `<span class="rep-acts"><button class="ib sm" data-editrep="${esc(r.id)}" aria-label="${L('عدّل', 'Edit')}">${icon('edit')}</button><button class="ib sm" data-delrep="${esc(r.id)}" aria-label="${L('امسح', 'Delete', 'احذف')}">${icon('trash')}</button></span>` : ''}</div>`).join('') : `<p class="muted sm">${L('محدش رد لسه. ابدأ النقاش!', 'No replies yet. Start the conversation!', 'لا ردود بعد. ابدأ النقاش!')}</p>`}</div>
         ${D.canWrite() ? `<form class="composer" data-reply><textarea id="nt-reply-${esc(n.id)}" rows="1" dir="auto" maxlength="${U.MAX.reply}" placeholder="${L('اكتب ردك…', 'Write a reply…')}"></textarea><button class="btn icon-only" aria-label="${L('ابعت', 'Send', 'أرسل')}">${icon('send', 'flip-rtl')}</button></form>` : ''}` : ''}
@@ -296,6 +301,10 @@
           // Decide what was tapped before anything is saved: saving redraws this sheet, and the redraw can turn
           // the tapped button into a different one.
           const q = (sel) => e.target.closest(sel);
+          if (q('[data-ntmore]')) {
+            moreOpen = !moreOpen;
+            return V.patch(el, body(n));
+          }
           if (q('[data-story]')) return V.storySheet(n);
           if (q('[data-replyto]')) {
             const ta = el.querySelector('[data-reply] textarea');

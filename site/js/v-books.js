@@ -359,12 +359,12 @@
     const curDone = st === 'done' || st === 'late-done';
     const seen = U.rangesCountIn(prog && prog.seen, cur.from, cur.to);
     const total = cur.to - cur.from + 1;
-    // three steps: which portion (bold), how far I am (one line), then when it's due beside who finished it; › opens it
-    return `<button class="card wc-now" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(cur.id)}">
-        ${V.star(L.num(cur.n), curDone ? 'jade' : st === 'late' ? 'rubric' : 'gold')}
-        <span class="wc-now-t"><b>${L(`الورد ${L.num(cur.n)}`, `Portion ${cur.n}`)} • ${L('ص', 'p.')} ${L.num(cur.from)}–${L.num(cur.to)}</b>
-        <small>${curDone ? L('خلّصت الخطة كلها 🎉', 'You finished the whole plan 🎉', 'أنهيت الخطة كلها 🎉') : seen >= total ? L(`قريت ${L.of(seen, total)}`, `${L.of(seen, total)} read`, `قرأت ${L.of(seen, total)}`) : seen ? `${L(`قريت ${L.of(seen, total)}`, `${L.of(seen, total)} read`, `قرأت ${L.of(seen, total)}`)} • ${L(`فاضل حوالي ${G.timeText(G.minutesFor(total - seen))}`, `about ${G.timeText(G.minutesFor(total - seen))} left`, `بقي نحو ${G.timeText(G.minutesFor(total - seen))}`)}` : `${L.count(total, 'page')} • ${L(`حوالي ${G.timeText(G.minutesFor(total))}`, `about ${G.timeText(G.minutesFor(total))}`, `نحو ${G.timeText(G.minutesFor(total))}`)}`}</small>
-        ${!curDone || curFins.length ? `<span class="wc-now-f">${curDone ? '' : `<span class="due ${st}">${L.due(cur.due)}</span>`}${curFins.length ? `<span class="wc-now-avs">${curFins.slice(0, 5).map((u) => D.avatar(u, 'xs')).join('')}<small>${L('خلّصوه', 'finished it', 'أنهوه')}</small></span>` : ''}</span>` : ''}</span>
+    // a quiet row, not a second card: which portion and its day on one line, how far I am in it and who finished it
+    // on the next (the book's progress and time left are said once, in the card above); › opens it
+    return `<button class="wc-now" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(cur.id)}">
+        ${V.star(L.num(cur.n), curDone ? 'jade' : st === 'late' ? 'late' : 'gold')}
+        <span class="wc-now-t"><span class="wc-now-h"><b>${L(`الورد ${L.num(cur.n)}`, `Portion ${cur.n}`)} • ${L('ص', 'p.')} ${L.num(cur.from)}–${L.num(cur.to)}</b>${curDone ? '' : `<span class="due ${st}">${L.due(cur.due)}</span>`}</span>
+        <span class="wc-now-f"><small>${curDone ? L('خلّصت الخطة كلها 🎉', 'You finished the whole plan 🎉', 'أنهيت الخطة كلها 🎉') : seen ? L(`قريت ${L.of(seen, total)}`, `${L.of(seen, total)} read`, `قرأت ${L.of(seen, total)}`) : `${L.count(total, 'page')} • ${L(`حوالي ${G.timeText(G.minutesFor(total))}`, `about ${G.timeText(G.minutesFor(total))}`, `نحو ${G.timeText(G.minutesFor(total))}`)}`}</small>${curFins.length ? `<span class="wc-now-avs">${curFins.slice(0, 5).map((u) => D.avatar(u, 'xs')).join('')}<small>${L('خلّصوه', 'finished it', 'أنهوه')}</small></span>` : ''}</span></span>
         ${icon('fwd', 'flip-rtl wc-now-go')}
       </button>`;
   }
@@ -485,7 +485,7 @@
       const c = cls(w);
       const n = w.to - w.from + 1;
       const odd = G.oddSize(w, typ);
-      return `<button class="wl-r ${c}" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-d="${w.start}">${V.star(L.num(w.n), c.includes('late') ? 'rubric' : c === 'done' ? 'jade' : c.startsWith('cur') ? 'gold' : 'lapis')}
+      return `<button class="wl-r ${c}" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-d="${w.start}">${V.star(L.num(w.n), c.includes('late') ? 'late' : c === 'done' ? 'jade' : c.startsWith('cur') ? 'gold' : 'faint')}
         <span class="wl-t"><b>${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}</b><small>${odd ? `<i class="wl-odd">${odd === 'long' ? L('أطول من العادي', 'Longer than usual', 'أطول من المعتاد') : L('أقصر من العادي', 'Shorter than usual', 'أقصر من المعتاد')}</i>` : ''}${L.count(n, 'page')} • ${G.timeText(G.minutesFor(n))}</small></span>
         <span class="wl-e"><small>${esc(when(w, c))}</small>${faces(w)}</span></button>`;
     };

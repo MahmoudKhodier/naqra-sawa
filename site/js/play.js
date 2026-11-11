@@ -143,7 +143,7 @@
     if (!friends.length) return '';
     const coins = P.coins();
     const names = ITEM_NAME();
-    return `<section class="card playc">
+    return `<section class="card sect playc">
       <header class="sec-h"><h3>${icon('sparkle')}${L('العب مع صحابك', 'Play with friends', 'العب مع أصدقائك')}</h3><span class="coins" title="${L('ورقة لكل صفحة تقراها جوه التطبيق', 'One for every page you read in the app', 'ورقة لكل صفحة تقرؤها داخل التطبيق')}"><span class="coin">📄</span><b>${L.num(coins)}</b></span></header>
       <p class="muted sm lines"><span>${L('كل صفحة تقراها جوه التطبيق = ورقة.', 'Every page you read in the app = one sheet.', 'كل صفحة تقرؤها داخل التطبيق = ورقة.')}</span><span>${L('اختار حاجة ودوس على حد من صحابك.', 'Pick something and tap a friend.', 'اختر شيئًا والمس أحد أصدقائك.')}</span></p>
       <div class="throw-items" role="radiogroup">${P.ITEMS.map(([id, e, price]) => `<button class="ti${id === pick ? ' on' : ''}${coins < price ? ' poor' : ''}" data-act="throw-pick" data-it="${id}" role="radio" aria-checked="${id === pick}" aria-label="${esc(names[id])}">${id === pick ? `<i class="lot" data-lot="${codeOf(e)}" data-key="ti-${id}" data-fb="${e}"></i>` : `<span class="ti-e">${e}</span>`}<small><span class="coin sm">📄</span>${L.num(price)}</small></button>`).join('')}</div>

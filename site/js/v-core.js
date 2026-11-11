@@ -396,7 +396,8 @@
     const btns = `${V.inboxUnread ? `<button class="ib round hud-bell" data-act="inbox" aria-label="${L('الجديد ليك', 'For you', 'الجديد لك')}">${icon('bell')}${unread ? `<i class="nv-b">${L.num(Math.min(unread, 99))}</i>` : ''}</button>` : ''}`;
     // a zero streak shows the flame alone (no lone «٠»)
     const flameChip = `<span class="hchip flame ${flame}${sv.weekly ? ' weekly' : ''}" title="${esc(sv.hint)}">${icon('flame')}${sv.n ? `<b>${L.num(sv.n)}</b><span>${sv.unit}</span>` : ''}</span>`;
-    const lvChip = `<span class="hchip lvl" title="${esc(toNext)}">${icon('star')}<b>${L.num(s.lv)}</b></span>`;
+    // the level says so in words (a lone «٧» beside a star read as a rating)
+    const lvChip = `<span class="hchip lvl" title="${esc(toNext)}">${icon('star')}<span>${L('مستوى', 'Lv', 'مستوى')}</span><b>${L.num(s.lv)}</b></span>`;
     const lvWord = L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`);
     const pill = `<button class="hud-stats" data-act="hud-sheet" aria-label="${esc(`${sv.n ? `${L.num(sv.n)} ${sv.unit}` : L('السلسلة', 'Streak', 'السلسلة')} • ${lvWord} — ${L('حصيلتك', 'Your progress', 'حصيلتك')}`)}">${flameChip}${lvChip}</button>`;
     const html = `<div class="hud-row">${me}<div class="hud-xp" title="${esc(`${G.title(s.lv)} • ${toNext}`)}"><span class="hud-t" dir="auto">${esc(D.name(S.me))}</span></div>${pill}${btns}</div>`;

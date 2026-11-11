@@ -499,13 +499,17 @@ async function consume(p, B1) {
     await p.evaluate(() => window.A.V.celebrate());
     await settle(p, { maxWait: 15000 });
   }
-  // the reader's own: «جرّب قعدة تركيز» and «اقلب الموبايل» come once a day
+  // the reader's own: «جرّب قعدة تركيز» and «اقلب الموبايل» come once a day; the size hint once (a tap puts it away)
   await p.evaluate((b) => window.A.R.open(b, { page: 17 }), B1);
   await p.waitForFunction(() => window.A.R.isOpen() && document.querySelector('.pg[data-p="17"] canvas'), null, { timeout: 30000 });
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 20; i++) {
     await T(500);
     const did = await p.evaluate(() => {
       const out = [];
+      if (document.querySelector('#rd-szhint.in')) {
+        document.querySelector('#rd-pages').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        out.push('rd-szhint');
+      }
       for (const [id, act] of [['rd-foffer', 'foffer-x'], ['rd-orient', 'orient-x']]) {
         const el = document.getElementById(id);
         const b = el && !el.hidden && el.querySelector(`[data-act="${act}"]`);
@@ -816,6 +820,7 @@ async function shoot(p, S0) {
   const openReader = async (page) => {
     await p.evaluate(([b, pg]) => window.A.R.open(b, { page: pg }), [B1, page]);
     await p.waitForFunction((pg) => window.A.R.isOpen() && document.querySelector(`.pg[data-p="${pg}"] canvas`), page, { timeout: 30000 });
+    await p.mouse.move(195, 24); // the mouse rests on the top bar: no mark lit up by a pointer left over it
     await T(1200);
   };
   // the body text's letter size on screen (CSS px), logged with each reader mode
@@ -853,6 +858,14 @@ async function shoot(p, S0) {
     await textPx('scrolling');
     await barsShare('scrolling');
   }, rd);
+  // the first time a book opens on a phone: one line pointing at «أأ», gone with any tap
+  await view(p, 'reader-size-hint', async () => {
+    await p.evaluate(() => window.A.R._sizeHint());
+    await p.waitForSelector('#rd-szhint.in', { timeout: 8000 });
+    await T(400);
+  }, Object.assign({ sub: 'k' }, rd));
+  await p.evaluate(() => document.querySelector('#rd-pages').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+  await T(400);
   // the dock's button: the marking tools and «حجم الكلام» as a second row
   await view(p, 'reader-dock-open', async () => {
     await click(p, '#reader .rd-dockb');
@@ -1101,6 +1114,25 @@ async function shoot(p, S0) {
       S.myBooks.delete('my-mirror');
       U.store.set('readerPrefs', Object.assign({}, U.store.get('readerPrefs', {}), { paged: false, zoom: 1, theme: 'day' }));
     });
+  }
+  // a second test book (the contents test's, 120 pages), opened for the first time: the size it starts at
+  if (!ONLY || ONLY.test('reader-outline')) {
+    await p.evaluate(async (b64) => {
+      const { S, U } = window.A;
+      const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      await U.cache.put('lb:my-outline', bin.buffer);
+      S.myBooks.set('my-outline', { id: 'my-outline', title: 'كتاب بفهرس', author: 'كتاب تجربة', lang: 'ar', pages: 120, size: [419.528, 595.276], parts: [{ id: 'outline', from: 1, to: 120 }] });
+      U.store.del('zoom:my-outline');
+      U.store.del('tb2:my-outline');
+      U.store.set('readerPrefs', Object.assign({}, U.store.get('readerPrefs', {}), { paged: false, zoom: 1 }));
+      return window.A.R.open('my-outline', { page: 5 });
+    }, fs.readFileSync(path.join(H.FIXTURES, 'outline-120.pdf')).toString('base64'));
+    await p.waitForFunction(() => window.A.R.isOpen() && document.querySelector('.pg[data-p="5"] canvas'), null, { timeout: 30000 });
+    await T(1200);
+    await view(p, 'reader-outline', () => textPx('outline-120, scrolling'), Object.assign({ sub: 'l' }, rd));
+    await p.evaluate(() => { for (let i = 1; i <= 120; i++) window.A.R._uncount(i); });
+    await closeAll(p);
+    await p.evaluate(() => window.A.S.myBooks.delete('my-outline'));
   }
 
   // ---- الحلقة

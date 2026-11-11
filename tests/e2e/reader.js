@@ -234,7 +234,7 @@ async function pickOpt(p, act, v) {
       return 'page ' + c;
     }, ['open']);
 
-    await step('The book opened with the words across the screen; «حجم الكلام» in the dock: أ+ in one tap, «على قد الكلام» back', async () => {
+    await step('The book opened with the words across the screen; «أأ» in the resting dock: أ+ in one tap, «على قد الكلام» back', async () => {
       await showBars(p);
       const st0 = await p.evaluate(() => ({ z: window.A.R._zoomNow(), kept: window.A.U.store.get('zoom:' + window.A.R._bookId()) }));
       const px0 = await p.evaluate(() => window.A.R._textPx());
@@ -242,9 +242,11 @@ async function pickOpt(p, act, v) {
       // the bars shown take at most 15% of the screen: one slim top row, a dock of one row
       const bars = await p.evaluate(() => (document.querySelector('.rd-top').getBoundingClientRect().bottom + window.innerHeight - document.querySelector('.rd-bot').getBoundingClientRect().top) / window.innerHeight);
       assert(bars <= 0.15, `the bars take ${Math.round(bars * 100)}% of the screen`);
-      // the dock rests as one row; its tools button opens the second row with «حجم الكلام»
-      assert(!(await p.isVisible('.rd-bot [data-act="look"]')), '«حجم الكلام» shows before the tools button');
-      await p.click('.rd-bot .rd-dockb');
+      // the dock rests as one row, «أأ» (the text size) in it; the marking tools wait behind the tools button
+      assert(await p.isVisible('.rd-bot [data-act="look"]'), '«أأ» is not in the resting dock');
+      assert(!(await p.isVisible('.rd-bot [data-tool="hl"]')), 'the marking tools show before the tools button');
+      const rowH = await p.evaluate(() => { const b = document.querySelector('.rd-bot [data-act="look"]').getBoundingClientRect(), s = document.querySelector('#rd-scrub').getBoundingClientRect(); return Math.abs(b.top + b.height / 2 - (s.top + s.height / 2)); });
+      assert(rowH < 6, `«أأ» is not on the slider's row (${Math.round(rowH)} px off)`);
       await p.click('.rd-bot [data-act="look"]');
       await p.waitForSelector('.rd-lk [data-lk="zin"]', { timeout: 5000 });
       await T(350);
@@ -585,6 +587,8 @@ async function pickOpt(p, act, v) {
       await p.$eval(`.pg[data-p="${c}"] .pinb[data-nid="other-pin-1"]`, (e) => e.scrollIntoView({ block: 'center' }));
       await T(400);
       await tap(ctx.cdp, ...(await (async () => { const b = await (await p.$(`.pg[data-p="${c}"] .pinb[data-nid="other-pin-1"]`)).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; })()));
+      await p.waitForSelector('[data-ntmore]', { timeout: 4000 });
+      await p.click('[data-ntmore]'); // «رجّعها مكانها» / «اخفيها عندي» are behind ⋯ in the note's sheet
       await p.waitForSelector('[data-unmove]', { timeout: 4000 });
       await T(500);
       const sheets = await p.$$eval('.sheet-wrap', (x) => x.length);

@@ -237,6 +237,7 @@ const pickFile = async (p, clickSel, file) => {
       await until(a, 'starred', (id) => window.A.V.isStar(id), ids.pin);
       await a.waitForSelector(`.qn[data-key="qn-${ids.pin}"] .qn-star.on`);
       await a.evaluate((id) => window.A.V.openNote(id), ids.bq);
+      await a.click('.nt-acts [data-ntmore]'); // ⭐ is behind ⋯ in the note's sheet
       await a.click('.nt-acts [data-star]');
       await until(a, 'friend starred', (id) => window.A.V.isStar(id), ids.bq);
       await a.waitForSelector('.nt-acts [data-star].on');

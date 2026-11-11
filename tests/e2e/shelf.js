@@ -435,6 +435,7 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
       await until(p, 'sheet gone', () => !document.querySelector('.sheet-wrap'));
       const nid = await p.evaluate(() => [...window.A.S.notes.values()].find((n) => n.text === 'ملاحظة أولى').id);
       await p.evaluate((nid) => window.A.V.openNote(nid), nid);
+      await p.click('[data-ntmore]'); // «عدّل» is behind ⋯ in the note's sheet
       await p.click('[data-editnote]');
       await p.waitForSelector('#en-text');
       await p.fill('#en-text', 'ملاحظة بعد التعديل');

@@ -337,6 +337,7 @@
     if (R.orientPref() !== 'auto' && A.Sys && A.Sys.orient(R.orientPref())) st.oriented = true;
     else askLandscape();
     offerFocus();
+    sizeHint();
     try {
       await prepareSource();
       if (!st) return;
@@ -383,6 +384,8 @@
     }
     clearTimeout(st.offerT);
     clearTimeout(st.focusPopT);
+    clearTimeout(st.szT);
+    if (st.szOff) document.removeEventListener('pointerdown', st.szOff, true);
     savePlace();
     flush();
     if (st.oriented && A.Sys) A.Sys.orient('auto');
@@ -845,8 +848,9 @@
      It places the marks in the margins (beside the words, also when the white margins are cropped), and sets
      the zoom of «على قد الكلام». A scanned book has no words: null, and nothing changes. */
   // room kept beside the words, in screen pixels: the start of a line holds the column of marks (people, notes,
-  // headings, reactions), the end only the small «وقفت هنا» dots
-  const MARGIN_S = 36, MARGIN_E = 18;
+  // headings, reactions: 24px across, centred 14px out), the end only the faint «وقفت هنا» track and its ribbon.
+  // No more than that: every pixel given back goes to the letters.
+  const MARGIN_S = 30, MARGIN_E = 14;
   /* The text block is read from a sample of pages across the book (the pages on screen and a few spread through
      the parts already here; never a download for it), odd and even pages apart: a printed book often has a wider
      margin on the spine side, so its column sits further out on one side of the leaf than the other. A page whose
@@ -1095,8 +1099,8 @@
     el.remove();
   }
 
-  /* The dock rests as one row (the tools button, the eye, the slider, the page); its button opens a second row with
-     the marking tools and «حجم الكلام». It folds again when the bars go away. */
+  /* The dock rests as one row («أأ» the text size, the tools button, the eye, the slider, the page); the tools
+     button opens a second row with the marking tools. It folds again when the bars go away. */
   function dockOpen(on) {
     const rd = st && st.root && st.root.querySelector('.rd');
     if (!rd) return;
@@ -1470,11 +1474,14 @@
       const label = U.esc(D.authorName(n) + (n.text ? ': ' + n.text.slice(0, 80) : ''));
       const pv = n.my ? 'my' : n.priv ? 1 : '';
       const face = D.authorAvatar(n, 'xs');
+      // a friend's mark rests quiet (CSS .oth): the printed words lead; mine stay as they are
+      const mine = n.by === S.me;
+      const oth = mine ? '' : ' oth';
       if (r.w < 0.012 && r.h < 0.012) {
-        tags.push({ y: r.y, o: 1, face, html: (top, cls, css) => `<button class="pinb mg${n.priv ? ' priv' : ''}${mv ? ' moved' : ''}${cls}" data-nid="${U.esc(n.id)}" data-priv="${pv}" style="top:${top * 100}%;--c:${U.esc(col)}${css}" aria-label="${label}">${face}${rc ? `<i>${L.num(rc)}</i>` : ''}</button>` });
+        tags.push({ y: r.y, o: 1, face, mine, nid: n.id, html: (top, cls, css) => `<button class="pinb mg${n.priv ? ' priv' : ''}${mv ? ' moved' : ''}${oth}${cls}" data-nid="${U.esc(n.id)}" data-priv="${pv}" style="top:${top * 100}%;--c:${U.esc(col)}${css}" aria-label="${label}">${face}${rc ? `<i>${L.num(rc)}</i>` : ''}</button>` });
       } else {
-        html += `<button class="hlb k-${U.esc(n.kind || 'hl')}${n.priv ? ' priv' : ''}" data-nid="${U.esc(n.id)}" data-priv="${pv}" style="left:${r.x * 100}%;top:${r.y * 100}%;width:${r.w * 100}%;height:${r.h * 100}%;--c:${U.esc(col)};--a:${U.esc(D.color(n.by))}" aria-label="${label}"></button>`;
-        tags.push({ y: r.y + Math.min(r.h, 0.036) / 2, o: 0, face, html: (top, cls, css) => `<button class="mt k-${U.esc(n.kind || 'hl')}${n.priv ? ' priv' : ''}${cls}" data-nid="${U.esc(n.id)}" data-priv="${pv}" data-tag="1" style="top:${top * 100}%;--c:${U.esc(col)}${css}" tabindex="-1" aria-label="${label}">${face}${n.kind === 'q' ? '<b>؟</b>' : ''}${rc + likes ? `<i>${L.num(rc + likes)}</i>` : ''}</button>` });
+        html += `<button class="hlb k-${U.esc(n.kind || 'hl')}${n.priv ? ' priv' : ''}${oth}" data-nid="${U.esc(n.id)}" data-priv="${pv}" style="left:${r.x * 100}%;top:${r.y * 100}%;width:${r.w * 100}%;height:${r.h * 100}%;--c:${U.esc(col)};--a:${U.esc(D.color(n.by))}" aria-label="${label}"></button>`;
+        tags.push({ y: r.y + Math.min(r.h, 0.036) / 2, o: 0, face, mine, nid: n.id, html: (top, cls, css) => `<button class="mt k-${U.esc(n.kind || 'hl')}${n.priv ? ' priv' : ''}${oth}${cls}" data-nid="${U.esc(n.id)}" data-priv="${pv}" data-tag="1" style="top:${top * 100}%;--c:${U.esc(col)}${css}" tabindex="-1" aria-label="${label}">${face}${n.kind === 'q' ? '<b>؟</b>' : ''}${rc + likes ? `<i>${L.num(rc + likes)}</i>` : ''}</button>` });
       }
     }
     // «الفهرس»: a small mark by each heading's line (◆ فصل ● مبحث ○ مطلب • فرع)
@@ -1482,7 +1489,7 @@
       for (const h of A.Hd.hand(st.bookId)) {
         if (h.page !== p || !R.showsHead(h)) continue;
         const l = U.clamp(+h.l || 1, 1, 4);
-        tags.push({ y: U.clamp(+h.y || 0, 0, 1), o: 2, face: A.Hd.icon(l), html: (top, cls, css) => `<button class="hdm l${l}${h.by === S.me ? ' mine' : ''}${h.t ? '' : ' noname'}${cls}" data-act="hd-mark" data-hid="${U.esc(h.id)}" style="top:${top * 100}%${css}" aria-label="${U.esc(A.Hd.name(l) + (h.t ? ': ' + A.Hd.title(Object.assign({ src: 'hand', p: h.page, b: h.b }, h)) : ''))}">${A.Hd.icon(l)}</button>` });
+        tags.push({ y: U.clamp(+h.y || 0, 0, 1), o: 2, face: A.Hd.icon(l), mine: h.by === S.me, html: (top, cls, css) => `<button class="hdm l${l}${h.by === S.me ? ' mine' : ''}${h.t ? '' : ' noname'}${cls}" data-act="hd-mark" data-hid="${U.esc(h.id)}" style="top:${top * 100}%${css}" aria-label="${U.esc(A.Hd.name(l) + (h.t ? ': ' + A.Hd.title(Object.assign({ src: 'hand', p: h.page, b: h.b }, h)) : ''))}">${A.Hd.icon(l)}</button>` });
       }
     }
     // reactions: one small bubble per line, the most used emoji and how many
@@ -1500,7 +1507,7 @@
       const mine = rs.some((r) => r.by === S.me);
       const popIt = st.rxPop === p + ':' + k && mine;
       if (popIt) st.rxPop = null;
-      tags.push({ y: k / RX_LINES, o: 3, face: `<span class="mg-e">${top}</span>`, html: (y, cls, css) => `<button class="rx-m${mine ? ' mine' : ''}${popIt ? ' pop' : ''}${cls}" data-act="rx-show" data-p="${p}" data-k="${k}" style="top:${y * 100}%${css}" aria-label="${L(`ردود فعل: ${L.num(rs.length)}`, `Reactions: ${rs.length}`)}">${top}${rs.length > 1 ? `<i>${L.num(rs.length)}</i>` : ''}</button>` });
+      tags.push({ y: k / RX_LINES, o: 3, face: `<span class="mg-e">${top}</span>`, mine, html: (y, cls, css) => `<button class="rx-m${mine ? ' mine' : ''}${popIt ? ' pop' : ''}${cls}" data-act="rx-show" data-p="${p}" data-k="${k}" style="top:${y * 100}%${css}" aria-label="${L(`ردود فعل: ${L.num(rs.length)}`, `Reactions: ${rs.length}`)}">${top}${rs.length > 1 ? `<i>${L.num(rs.length)}</i>` : ''}</button>` });
     }
     const px = Math.max(120, st.hs[p] || 800);
     const same = 13 / px, gap = 24 / px; // the same line: closer than 13px on screen; a mark's height: 24px
@@ -1512,6 +1519,7 @@
       else groups.push([t]);
     }
     let last = -1;
+    const lit = []; // friends' highlights on a line fanned out: at full strength while it is open
     for (const g of groups) {
       const y = Math.min(Math.max(g[0].y, last + gap), 0.995);
       last = y;
@@ -1525,8 +1533,9 @@
         // fanned out: side by side across the line, on a card
         html += `<span class="mg-back" style="top:${y * 100}%;--n:${g.length}"></span>`;
         g.forEach((t, i) => (html += t.html(y, ' fan', `;--i:${i}`)));
+        for (const t of g) if (t.nid) lit.push(t.nid);
       } else {
-        html += `<button class="mg-grp" data-act="mg-fan" data-p="${p}" data-k="${key}" style="top:${y * 100}%" aria-label="${L(`${L.num(g.length)} على السطر ده — دوس تشوفهم`, `${g.length} on this line — tap to see them`, `${L.num(g.length)} على هذا السطر — اضغط لتراها`)}">${g[0].face}<i dir="ltr">+${L.num(g.length - 1)}</i></button>`;
+        html += `<button class="mg-grp${g.some((t) => t.mine) ? '' : ' oth'}" data-act="mg-fan" data-p="${p}" data-k="${key}" style="top:${y * 100}%" aria-label="${L(`${L.num(g.length)} على السطر ده — دوس تشوفهم`, `${g.length} on this line — tap to see them`, `${L.num(g.length)} على هذا السطر — اضغط لتراها`)}">${g[0].face}<i dir="ltr">+${L.num(g.length - 1)}</i></button>`;
         g.forEach((t) => (html += t.html(y, ' mg-hid', '')));
       }
     }
@@ -1539,15 +1548,23 @@
       const n = R.pillCount();
       // over the part of the page that shows (scrolling cuts the blank top and bottom off)
       const y0 = st.cy ? st.cy[p * 2] : 0, y1 = st.cy ? st.cy[p * 2 + 1] : 1;
+      // at rest one faint track down the end margin, not a row of dots; each spot's tap area fills its share of
+      // the track (--sh), so a tap anywhere on it puts the line there. The dots show while the line is being placed.
+      const sh = Math.max(22, Math.round(((y1 - y0) * (st.hs[p] || 800)) / n));
+      html += `<span class="pill-track" style="top:${y0 * 100}%;height:${(y1 - y0) * 100}%" aria-hidden="true"></span>`;
       for (let i = 0; i < n; i++) {
         const y = y0 + ((i + 0.5) / n) * (y1 - y0);
         const on = pl && pl.p === p && Math.abs(pl.y - y) < (0.5 * (y1 - y0)) / n;
-        html += `<button class="pill-edge${on ? ' on' : ''}" data-act="place" data-p="${p}" data-y="${r4(y)}" style="top:${y * 100}%" aria-label="${L(`وقفت هنا: ص ${L.num(p)}`, `I stopped here: p. ${p}`)}"></button>`;
+        html += `<button class="pill-edge${on ? ' on' : ''}" data-act="place" data-p="${p}" data-y="${r4(y)}" style="top:${y * 100}%;--sh:${sh}px" aria-label="${L(`وقفت هنا: ص ${L.num(p)}`, `I stopped here: p. ${p}`)}"></button>`;
       }
     }
     const draft = ov.querySelector('.hl-draft');
     ov.innerHTML = html;
     if (draft) ov.appendChild(draft);
+    for (const id of lit) {
+      const h = ov.querySelector(`.hlb[data-nid="${CSS.escape(id)}"]`);
+      if (h) h.classList.add('lit');
+    }
   }
   function redrawOverlays() {
     for (const [p, el] of st.els) drawOverlay(p, el);
@@ -2131,12 +2148,13 @@
       <div class="rd-browse" id="rd-browse" role="status" hidden></div>
       <div class="rd-orient" id="rd-orient" hidden></div>
       <div class="rd-foffer" id="rd-foffer" role="status" hidden></div>
+      <div class="rd-szhint" id="rd-szhint" role="status" hidden></div>
       <div class="rd-focus" id="rd-focus" hidden></div>
       <div class="rd-load" id="rd-load" hidden><div class="rd-load-card"><div class="spin8"></div><b id="rd-load-t">${L('بنجهّز الكتاب…', 'Preparing the book…', 'يجري تجهيز الكتاب…')}</b><div class="bar"><i id="rd-load-bar"></i></div><small id="rd-load-s"></small></div></div>
       <footer class="rd-bot">
         <div class="rd-prompt" id="rd-prompt" hidden></div>
         <div class="rd-botrow">
-          <button class="tool rd-dockb" data-act="dock" aria-expanded="false" aria-label="${L('أدوات: ظلّل، ملاحظة، حجم الكلام', 'Tools: highlight, note, text size', 'أدوات: ظلّل، ملاحظة، حجم النص')}" title="${L('أدوات', 'Tools', 'أدوات')}">${U.icon('edit')}</button>
+          <button class="tool rd-dockb" data-act="dock" aria-expanded="false" aria-label="${L('أدوات: ظلّل، ملاحظة', 'Tools: highlight, note', 'أدوات: ظلّل، ملاحظة')}" title="${L('أدوات', 'Tools', 'أدوات')}">${U.icon('edit')}</button>
           <span class="tool-eye-w"><button class="tool tool-eye" data-act="marks" id="rd-eye"></button><span class="rd-ahead" id="rd-ahead" hidden></span></span>
           <div class="rd-tools">
             <button class="tool" data-tool="hl" data-act="tool">${U.icon('hl')}<span>${L('ظلّل', 'Highlight')}</span></button>
@@ -2362,6 +2380,11 @@
       browseUi();
     }
     savePlaceDoc({ p, y, at: U.nowIso(), manual: true }).then(() => st && redrawOverlays());
+    // the spots along the track show for a moment, to move the line a spot up or down
+    const rd = st.root.querySelector('.rd');
+    rd.classList.add('placing');
+    clearTimeout(st.placingT);
+    st.placingT = setTimeout(() => rd.classList.remove('placing'), 2600);
     if (navigator.vibrate) try { navigator.vibrate(10); } catch (e) {}
     cheer(L(`علّمت مكانك: ص ${L.num(p)}`, `Marked where you are: p. ${p}`));
     chrome();
@@ -3251,19 +3274,28 @@
   function lookHtml(full) {
     const tb = st.tb;
     const textZ = tb && textZoom(tb);
-    // page by page cuts to the words upright on a phone even when the margins are thin
-    const canText = !!tb && (st.pagedPref ? narrow() : !!textZ);
+    // page by page cuts to the words upright on a phone even when the margins are thin; sideways the words are at
+    // the screen's width already (the choice there is the screen's width or the book look, below)
+    const canText = !!tb && !st.land && (st.pagedPref ? narrow() : !!textZ);
     const atText = st.fitMode && canText;
     const atFit = !st.fitMode && Math.abs(st.zoom - baseZoom()) < 0.01;
     const sw =[['day', L('نهار', 'Day', 'نهار')], ['sepia', L('سيبيا', 'Sepia', 'سيبيا')], ['night', L('ليل', 'Night', 'ليل')]];
     const fitT = st.pagedPref ? L('الصفحة كلها', 'Whole page', 'الصفحة كاملة') : L('ملء العرض', 'Fit width');
+    // how the pages go, as two tiles that say what each does: sideways, the screen's width (bigger words) or the
+    // book look (the whole page in its frame, smaller words)
+    const ways = st.land
+      ? [['scroll', L('بعرض الشاشة', 'Screen width', 'بعرض الشاشة'), L('الكلام أكبر', 'Bigger text', 'النص أكبر')], ['paged', L('شكل كتاب', 'Book look', 'شكل كتاب'), L('الصفحة كلها، الكلام أصغر', 'The whole page, smaller text', 'الصفحة كاملة، النص أصغر')]]
+      : [['scroll', L('تمرير', 'Scroll', 'تمرير'), L('الصفحات ورا بعض', 'One page after another', 'الصفحات متتالية')], ['paged', L('صفحة صفحة', 'Page by page', 'صفحة صفحة'), L('تقلّب زي الكتاب', 'Turn them like a book', 'تقلّبها كالكتاب')]];
+    const pagesRow = `<div class="rdm-ways" role="radiogroup" aria-label="${L('الصفحات', 'Pages', 'الصفحات')}">${ways.map(([k, t, s]) => {
+      const on = (k === 'paged') === !!st.pagedPref;
+      return `<button type="button" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}" data-lk="${k}"><b>${t}</b><small>${s}</small></button>`;
+    }).join('')}</div>`;
     return `<div class="rdm-row"><span class="rdm-l">${L('حجم الكلام', 'Text size', 'حجم النص')}</span>
         <div class="rdm-zoom"><button type="button" class="rdm-a" data-lk="zout" aria-label="${L('صغّر الكلام', 'Smaller text', 'صغّر النص')}"><span class="az s">${L('أ', 'A', 'أ')}</span><i>−</i></button><button type="button" class="rdm-pct${atFit ? ' on' : ''}" data-lk="fit" data-v="fit" aria-label="${fitT}"><b>${zoomText()}</b><small>${atText ? L('على قد الكلام', 'Fit the text', 'على قدر النص') : fitT}</small></button><button type="button" class="rdm-a" data-lk="zin" aria-label="${L('كبّر الكلام', 'Bigger text', 'كبّر النص')}"><span class="az">${L('أ', 'A', 'أ')}</span><i>+</i></button></div></div>
       ${canText ? `<button type="button" class="rdm-text${atText ? ' on' : ''}" data-lk="text" aria-pressed="${!!atText}">${U.icon('fit')}<span>${L('على قد الكلام', 'Fit the text', 'على قدر النص')}<small>${L('الكلام بعرض الشاشة، من غير الهوامش البيضا', 'Text across the screen, without the white margins', 'النص بعرض الشاشة دون الهوامش البيضاء')}</small></span></button>` : ''}
+      ${full ? pagesRow : ''}
       <div class="rdm-row"><span class="rdm-l">${L('لون الصفحة', 'Page colour', 'لون الصفحة')}</span>
-        <div class="rdm-th" role="radiogroup">${sw.map(([k, t]) => `<button type="button" role="radio" class="th-${k}${st.theme === k ? ' on' : ''}" aria-checked="${st.theme === k}" data-lk="${k}" data-act="theme" data-v="${k}"><i></i><span>${t}</span></button>`).join('')}</div></div>
-      ${full ? `<div class="rdm-row"><span class="rdm-l">${L('الصفحات', 'Pages', 'الصفحات')}</span>
-        <div class="rdm-seg" role="radiogroup">${[['scroll', L('تمرير', 'Scroll', 'تمرير')], ['paged', st.land ? L('شكل كتاب', 'Book look', 'شكل كتاب') : L('صفحة صفحة', 'Page by page', 'صفحة صفحة')]].map(([k, t]) => `<button type="button" role="radio" aria-checked="${(k === 'paged') === !!st.pagedPref}" class="${(k === 'paged') === !!st.pagedPref ? 'on' : ''}" data-lk="${k}">${t}</button>`).join('')}</div></div>` : ''}`;
+        <div class="rdm-th" role="radiogroup">${sw.map(([k, t]) => `<button type="button" role="radio" class="th-${k}${st.theme === k ? ' on' : ''}" aria-checked="${st.theme === k}" data-lk="${k}" data-act="theme" data-v="${k}"><i></i><span>${t}</span></button>`).join('')}</div></div>`;
   }
 
   /* For whoever plans the book (owner, admins, who added it): end a portion on the page on screen, so a
@@ -3641,6 +3673,55 @@
       st.offerT = setTimeout(hideOffer, 10000);
     }, tries ? 5000 : 2600);
   }
+  /* Once on this phone, the first time a book opens: one line pointing at «أأ» (the text size). Any tap puts it
+     away (the tap still does what it does), and it never comes again. */
+  function sizeHint(tries = 0) {
+    if (U.store.get('rdSizeHint', false)) return;
+    clearTimeout(st.szT);
+    st.szT = setTimeout(() => {
+      if (!st) return;
+      const load = st.root.querySelector('#rd-load');
+      const busy = st.mode !== 'none' || st.panel || st.focus || st.uiHidden || document.querySelector('.sheet-wrap') || (load && !load.hidden);
+      if (busy) return tries < 4 && sizeHint(tries + 1);
+      const btn = [...st.root.querySelectorAll('.rd-lookb, .rd-lookt')].find((b) => b.offsetWidth);
+      if (!btn) return;
+      U.store.set('rdSizeHint', true);
+      const el = st.root.querySelector('#rd-szhint');
+      el.innerHTML = `<span>${L('الكلام صغير؟ كبّره من هنا', 'Text too small? Make it bigger here', 'النص صغير؟ كبّره من هنا')}</span>`;
+      el.hidden = false;
+      const box = st.root.querySelector('.rd').getBoundingClientRect();
+      const r = btn.getBoundingClientRect();
+      const W = box.width, w = el.offsetWidth, h = el.offsetHeight;
+      const cx = r.left + r.width / 2 - box.left, cy = r.top + r.height / 2 - box.top;
+      if (st.land) {
+        // beside the button in its rail, the arrow pointing at it
+        const right = cx > W / 2;
+        el.className = 'rd-szhint side ' + (right ? 'to-r' : 'to-l');
+        el.style.top = Math.round(U.clamp(cy - h / 2, 8, box.height - h - 8)) + 'px';
+        el.style.left = Math.round(right ? r.left - box.left - w - 12 : r.right - box.left + 12) + 'px';
+        el.style.setProperty('--ay', Math.round(cy - parseFloat(el.style.top)) + 'px');
+      } else {
+        // just above the dock, the arrow pointing down at the button
+        el.className = 'rd-szhint';
+        const left = U.clamp(cx - w / 2, 10, W - w - 10);
+        el.style.left = Math.round(left) + 'px';
+        el.style.bottom = Math.round(box.bottom - r.top + 10) + 'px';
+        el.style.setProperty('--ax', Math.round(cx - left) + 'px');
+      }
+      requestAnimationFrame(() => el.classList.add('in'));
+      const off = () => {
+        document.removeEventListener('pointerdown', off, true);
+        document.removeEventListener('keydown', off, true);
+        if (st) st.szOff = null;
+        el.classList.remove('in');
+        setTimeout(() => !el.classList.contains('in') && (el.hidden = true), 250);
+      };
+      st.szOff = off;
+      document.addEventListener('pointerdown', off, true);
+      document.addEventListener('keydown', off, true);
+    }, tries ? 3000 : 1400);
+  }
+  R._sizeHint = () => st && (U.store.del('rdSizeHint'), sizeHint()); // for the pictures: show it again
   function hideOffer() {
     const el = st && st.root.querySelector('#rd-foffer');
     if (!el || el.hidden) return;

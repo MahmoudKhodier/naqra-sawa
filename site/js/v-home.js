@@ -248,7 +248,7 @@
       ${iAmBehind ? `<p class="rc-behind">${L(`الحلقة في الورد ${L.num(grp.n)} وإنت لسه في الورد ${L.num(mine.n)} — شد حيلك وهتلحقهم`, `The circle is on portion ${grp.n}, you're on ${mine.n} — you can catch up`, `الحلقة في الورد ${L.num(grp.n)} وأنت ما زلت في الورد ${L.num(mine.n)} — اجتهد وستلحق بهم`)}</p>` : ''}`;
     else if (tab === 'all') pane = raceAll(b, members, grp || w);
     else pane = raceBook(b, members, live);
-    return `<section class="card race" data-b="${esc(b.id)}">
+    return `<section class="card race sect" data-b="${esc(b.id)}">
       <header><h3>${tab === 'now' ? L(`مين وصل فين في الورد ${L.num(w.n)}`, `Who is where in portion ${w.n}`, `أين وصل كل واحد في الورد ${L.num(w.n)}`) : L('مين وصل فين', 'Who is where', 'أين وصل كل واحد')}</h3>${tab === 'now' ? action : ''}</header>
       <div class="seg rc-tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-act="race-tab" data-t="${k}">${t}</button>`).join('')}</div>
       <div class="rc-pane" data-tab="${tab}">${pane}</div>
@@ -316,7 +316,7 @@
     body += `<span class="rc-mx-n rc-mx-end"></span>${ws.map((w) => `<span class="rc-mx-cell rc-mx-end${w.id === cur.id ? ' cur' : ''}"></span>`).join('')}`;
     const names = missed.map((x) => `${esc(D.name(x.u))} (${L.num(x.late)})`).join('، ');
     const foot = missed.length
-      ? `<div class="rc-missed"><small>${L(`فاتهم أوراد: ${names}`, `Behind: ${names}`, `فاتتهم أوراد: ${names}`)}</small>${D.canWrite() ? `<button class="pill lapis" data-act="cheer-missed" data-b="${esc(b.id)}" data-to="${esc(missed.map((x) => x.u).join(','))}">${icon('clap')}${missed.length > 1 ? L('شجّعهم كلهم', 'Cheer them all', 'شجّعهم جميعًا') : L(`شجّع ${esc(D.name(missed[0].u))}`, `Cheer ${esc(D.name(missed[0].u))}`)}</button>` : ''}</div>`
+      ? `<div class="rc-missed"><small>${L(`لسه بيلحقوا: ${names}`, `Still catching up: ${names}`, `ما زالوا يلحقون: ${names}`)}</small>${D.canWrite() ? `<button class="pill lapis" data-act="cheer-missed" data-b="${esc(b.id)}" data-to="${esc(missed.map((x) => x.u).join(','))}">${icon('clap')}${missed.length > 1 ? L('شجّعهم كلهم', 'Cheer them all', 'شجّعهم جميعًا') : L(`شجّع ${esc(D.name(missed[0].u))}`, `Cheer ${esc(D.name(missed[0].u))}`)}</button>` : ''}</div>`
       : `<small class="rc-ok">${L('الحلقة كلها ماشية مع الخطة 👏', 'The whole circle is on track 👏', 'الحلقة كلها ماضية مع الخطة 👏')}</small>`;
     const more = all.length > 5
       ? `<button class="lnk rc-mx-more" data-act="race-mx-all" aria-expanded="${mxAll}">${mxAll ? L('اعرض آخر ٥ بس', 'Show the latest 5', 'اعرض آخر ٥ فقط') : L(`اعرض كل الأوراد (${L.num(all.length)})`, `Show all portions (${all.length})`, `اعرض كل الأوراد (${L.num(all.length)})`)}</button>`
@@ -339,8 +339,8 @@
   };
   // an older caller may still ask for «started»: it reads as «not yet»
   V.portionWord = (k) => (PS_WORDS[k === 'part' ? 'none' : k] ? PS_WORDS[k === 'part' ? 'none' : k]() : '');
-  // what sits inside a mark: a tick for done, «!» for missed (shape as well as colour)
-  V.portionMark = (k) => (k === 'done' ? icon('check') : k === 'late' ? '<b>!</b>' : '');
+  // what sits inside a mark: a tick for done; missed is told apart by its ring (solid amber vs dashed grey), no «!»
+  V.portionMark = (k) => (k === 'done' ? icon('check') : '');
   // `only`: the states actually on screen (a key for what isn't there is noise); the order stays the same
   V.portionKey = (extra = '', cls = '', only = null) =>
     `<p class="pkey${cls ? ' ' + cls : ''}">${['done', 'none', 'late', 'cur'].filter((k) => !only || only.has(k)).map((k) => `<span><i class="ps ps-${k}">${V.portionMark(k)}</i>${V.portionWord(k)}</span>`).join('')}${extra}</p>`;
@@ -373,8 +373,19 @@
   // «الأوراد كلها» opens on the circle's current portion (once per book, so it doesn't fight the finger)
   let mxShown = '';
   V.after = V.after || [];
+  // all the portions laid out sideways: the edge where more portions are fades, so no mark looks cut in half
+  const mxEdge = (wrap) => {
+    const max = wrap.scrollWidth - wrap.clientWidth;
+    const x = Math.abs(wrap.scrollLeft);
+    wrap.classList.toggle('more-end', max > 2 && x < max - 2);
+  };
   V.after.push((scr) => {
     const wrap = scr.querySelector('.rc-mx-wrap');
+    if (wrap && !wrap.mxEdge) {
+      wrap.mxEdge = true;
+      wrap.addEventListener('scroll', () => mxEdge(wrap), { passive: true });
+    }
+    if (wrap) requestAnimationFrame(() => mxEdge(wrap));
     const cur = wrap && wrap.querySelector('.rc-mx-h.cur');
     if (!cur) return;
     const key = cur.dataset.b + '|' + cur.dataset.w;

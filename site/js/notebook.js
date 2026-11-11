@@ -352,7 +352,7 @@
       if (!ctx.mine) return '';
       const all = V.myQuotes();
       const latest = all.find((n) => n.text && (n.kind === 'quote' || n.kind === 'hl')) || all.find((n) => n.text);
-      return `<button type="button" class="card qn-entry" data-act="go-quotes">
+      return `<button type="button" class="card sect qn-entry" data-act="go-quotes">
         <span class="qn-e-ic">${icon('quote')}</span>
         <span class="qn-e-t"><b>${L('دفتر اقتباساتي', 'My quotes notebook', 'دفتر اقتباساتي')}<small>${L.count(all.length, 'note')}</small></b>
         ${latest ? `<q dir="auto">${esc(latest.text)}</q><small dir="auto">${esc(titleOf(latest))}</small>` : `<small>${L('كل اللي بتظلّله وتكتبه في الكتب، في مكان واحد', 'Everything you highlight and write in the books, in one place', 'كل ما تظلّله وتكتبه في الكتب، في مكان واحد')}</small>`}</span>

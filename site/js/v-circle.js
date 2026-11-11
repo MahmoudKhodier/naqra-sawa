@@ -40,8 +40,8 @@
         <button class="ib round" data-act="circle-more" aria-label="${L('اختيارات الحلقة', 'Circle options', 'خيارات الحلقة')}">${icon('more')}</button>
         ${c.motto ? `<p class="ch-motto" dir="auto">${esc(c.motto)}</p>` : ''}
       </header>
-      <nav class="segs" role="tablist" aria-label="${L('أقسام الحلقة', 'Circle sections')}">${segs
-        .map(([k, t, n]) => `<button role="tab" aria-selected="${k === seg}" class="${k === seg ? 'on' : ''}" data-act="circle-seg" data-seg="${k}">${t}${n ? `<i class="nv-b">${L.num(Math.min(n, 99))}</i>` : ''}</button>`)
+      <nav class="tabs circle-tabs" role="tablist" aria-label="${L('أقسام الحلقة', 'Circle sections')}">${segs
+        .map(([k, t, n]) => `<button role="tab" aria-selected="${k === seg}" class="tab${k === seg ? ' on' : ''}" data-act="circle-seg" data-seg="${k}">${t}${n ? `<i class="nv-b">${L.num(Math.min(n, 99))}</i>` : ''}</button>`)
         .join('')}</nav>
       <div class="circle-body seg-${seg}">${body}</div>
     </div>`;
@@ -267,7 +267,7 @@
   function boardSeg(mode, online) {
     const board = G.board(mode);
     const medal = ['gold', 'silver', 'bronze'];
-    return `${V.sections('circle-board', {})}<section class="card board">
+    return `${V.sections('circle-board', {})}<section class="card board sect">
       <header><h2>${icon('trophy')}${L('الصدارة', 'Leaderboard')}</h2><div class="seg sm"><button class="${mode === 'week' ? 'on' : ''}" data-act="board" data-m="week">${L('الأسبوع ده', 'This week', 'هذا الأسبوع')}</button><button class="${mode === 'all' ? 'on' : ''}" data-act="board" data-m="all">${L('كل الوقت', 'All time', 'منذ البداية')}</button></div></header>
       ${board.length >= 3 ? podium(board.slice(0, 3), mode) : ''}
       <ol class="lb">${board
@@ -393,7 +393,7 @@
         <div class="stile"><span class="st-v">${icon('shelf')}<b>${L.num(shelf.length)}</b></span><small>${L('كتب في المكتبة', 'books on shelf')}</small><small class="st-x">${(() => { const y = String(new Date().getFullYear()); const n = shelf.filter((x) => String(x.finished || '').startsWith(y)).length; return n ? `${L('السنة دي', 'this year', 'هذا العام')} ${L.num(n)}` : '&nbsp;'; })()}</small></div>
       </section>
       ${V.sections('me', { uid, mine, s })}
-      <section class="card">
+      <section class="card sect">
         <header class="sec-h"><h2>${L('الأوسمة', 'Badges')}</h2><small class="cnt">${L.of(s.badgeCount, G.BADGES.length)}</small></header>
         <div class="badges">${G.badgeGroups(s).map((grp) => V.badgeCard(grp, uid)).join('')}</div>
       </section>

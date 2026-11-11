@@ -153,6 +153,7 @@ const closeAll = async (p) => {
       await a.evaluate(() => window.A.V.go('circle'));
       // «عدّل» lives in the note's sheet (the card keeps react, reply and the page)
       await a.click(`.feed .ncard:has([data-nid="${nid}"]) .nc-text`);
+      await a.click('.sheet [data-ntmore]'); // «عدّل» is behind ⋯ in the note's sheet
       await a.waitForSelector('.sheet [data-editnote]');
       await a.click('.sheet [data-editnote]');
       await a.waitForSelector('.sheet [data-vis="me"]');
@@ -184,6 +185,7 @@ const closeAll = async (p) => {
       await until(a, 'in', (id) => window.A.S.notes.has(id), id2);
       await closeAll(a);
       await a.evaluate((id) => window.A.V.openNote(id), id2);
+      await a.click('.sheet [data-ntmore]');
       await a.click('.sheet [data-copy]');
       await T(300);
       const clip = await a.evaluate(() => navigator.clipboard.readText().catch(() => ''));

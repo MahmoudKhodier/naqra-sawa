@@ -91,7 +91,7 @@
         })
         .join('')}</ul>`
       : '';
-    return `<section class="card wm-card wm-taste" id="wm-taste"><header class="sec-h"><h2>${icon('sparkle')}${L('ذوقكم في القراية', 'Your reading tastes', 'ذوقكما في القراءة')}</h2></header>${head}${loved}${recHtml}</section>`;
+    return `<section class="card sect wm-card wm-taste" id="wm-taste"><header class="sec-h"><h2>${icon('sparkle')}${L('ذوقكم في القراية', 'Your reading tastes', 'ذوقكما في القراءة')}</h2></header>${head}${loved}${recHtml}</section>`;
   }
 
   function tasteMine() {
@@ -108,7 +108,7 @@
     const note = rest
       ? `<p class="muted sm">${scored.length ? L(`و${L.count(rest, 'member')} لسه مفيش كتب مشتركة كفاية.`, `${L.count(rest, 'member')} without enough books in common yet.`, `و${L.count(rest, 'member')} بلا كتب مشتركة كافية بعد.`) : L(`لما تقرأ انت وحد من الحلقة ${L.count(MIN_COMMON, 'book')} نفس الكتب، هتعرف مين ذوقه أقرب ليك.`, `Once you and someone in the circle have read ${MIN_COMMON} of the same books, you'll see whose taste is closest to yours.`, `حين تقرأ أنت وأحد أعضاء الحلقة ${L.count(MIN_COMMON, 'book')} مشتركة، ستعرف من الأقرب إلى ذوقك.`)}</p>`
       : '';
-    return `<section class="card wm-card wm-taste" id="wm-taste"><header class="sec-h"><h2>${icon('users')}${L('أقرب ذوق ليك', 'Closest taste to yours', 'الأقرب إلى ذوقك')}</h2></header>${list}${note}</section>`;
+    return `<section class="card sect wm-card wm-taste" id="wm-taste"><header class="sec-h"><h2>${icon('users')}${L('أقرب ذوق ليك', 'Closest taste to yours', 'الأقرب إلى ذوقك')}</h2></header>${list}${note}</section>`;
   }
 
   V.addSection('me', { order: 40, render: (ctx) => (!ready() ? '' : ctx.mine ? tasteMine() : S.members.has(ctx.uid) ? tasteOther(ctx.uid) : '') });
@@ -345,12 +345,12 @@
     if (!ctx.mine) {
       const act = live.filter((c) => c.from <= t);
       if (!act.length) return '';
-      return `<section class="card wm-card wm-ch" id="wm-ch"><header class="sec-h"><h2>${icon('target')}${L(`تحديات ${esc(D.name(ctx.uid))}`, `${esc(D.name(ctx.uid))}'s challenges`, `تحديات ${esc(D.name(ctx.uid))}`)}</h2></header><div class="wm-chs">${act.map((c) => chRow(ctx.uid, c, false)).join('')}</div></section>`;
+      return `<section class="card sect wm-card wm-ch" id="wm-ch"><header class="sec-h"><h2>${icon('target')}${L(`تحديات ${esc(D.name(ctx.uid))}`, `${esc(D.name(ctx.uid))}'s challenges`, `تحديات ${esc(D.name(ctx.uid))}`)}</h2></header><div class="wm-chs">${act.map((c) => chRow(ctx.uid, c, false)).join('')}</div></section>`;
     }
     const past = all.filter((c) => c.to < t).sort((a, b) => String(b.to).localeCompare(String(a.to)));
     const canW = D.canWrite();
     if (!all.length && !canW) return '';
-    return `<section class="card wm-card wm-ch" id="wm-ch"><header class="sec-h"><h2>${icon('target')}${L('تحدياتي', 'My challenges', 'تحدياتي')}</h2>${canW ? `<button class="btn sm" data-act="wm-ch-new">${icon('plus')}${L('تحدي جديد', 'New challenge', 'تحدٍّ جديد')}</button>` : ''}</header>
+    return `<section class="card sect wm-card wm-ch" id="wm-ch"><header class="sec-h"><h2>${icon('target')}${L('تحدياتي', 'My challenges', 'تحدياتي')}</h2>${canW ? `<button class="btn sm" data-act="wm-ch-new">${icon('plus')}${L('تحدي جديد', 'New challenge', 'تحدٍّ جديد')}</button>` : ''}</header>
       ${live.length ? `<div class="wm-chs">${live.map((c) => chRow(S.me, c, true)).join('')}</div>` : `<p class="muted wm-ch-empty">${L('تحديات بتعملها لنفسك: كام كتاب، كام صفحة، كتّاب جداد، أيام قراية… وإنت اللي تحدد المدة.', 'Challenges you set for yourself: books, pages, new authors, reading days… for the time you choose.', 'تحديات تضعها لنفسك: عدد الكتب، الصفحات، كتّاب جدد، أيام القراءة… للمدة التي تختارها.')}</p>`}
       ${past.length ? `<details class="wm-past"><summary>${L(`اللي خلصت مدتها (${L.num(past.length)})`, `Ended (${past.length})`, `المنتهية (${L.num(past.length)})`)}</summary><div class="wm-chs">${past.map((c) => chRow(S.me, c, true)).join('')}</div></details>` : ''}
     </section>`;

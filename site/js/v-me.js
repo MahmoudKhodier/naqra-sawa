@@ -200,7 +200,7 @@
     const met = mets.includes(metric) ? metric : mets[0];
     const metName = { pages: L('صفحات', 'Pages'), time: L('وقت', 'Time'), books: L('كتب', 'Books') };
     const perName = { d30: L('٣٠ يوم', '30 days', '٣٠ يومًا'), w12: L('١٢ أسبوع', '12 weeks', '١٢ أسبوعًا'), yr: L('السنة دي', 'This year', 'هذا العام') };
-    const seg = (act, cur, opts, label) => `<div class="seg sm" role="group" aria-label="${label}">${opts.map(([k, t]) => `<button type="button" class="${cur === k ? 'on' : ''}" data-act="${act}" data-v="${k}" aria-pressed="${cur === k}">${t}</button>`).join('')}</div>`;
+    const seg = (act, cur, opts, label, cls = '') => `<div class="seg sm ${cls}" role="group" aria-label="${label}">${opts.map(([k, t]) => `<button type="button" class="${cur === k ? 'on' : ''}" data-act="${act}" data-v="${k}" aria-pressed="${cur === k}">${t}</button>`).join('')}</div>`;
     const nums = [];
     const pn = st.per[period] || st.per.d30; // the period chosen above: 30 days, 12 weeks or this year
     nums.push(['avg', L.num(pn.avg), L('صفحة في يوم القراية (متوسط)', 'pages per reading day (avg)', 'صفحة في يوم القراءة (متوسط)')]);
@@ -210,8 +210,7 @@
     if (pn.busiest >= 0) nums.push(['wday', esc(weekdayLong(pn.busiest)), L('أنشط يوم في الأسبوع', 'busiest weekday', 'أنشط أيام الأسبوع')]);
     return `<section class="card mst" id="me-stats" data-uid="${esc(uid)}">
       <header class="sec-h"><h2>${icon('target')}${L('إحصائيات القراية', 'Reading stats', 'إحصاءات القراءة')}</h2></header>
-      <div class="mst-sub">${seg('mst-period', period, PERIODS.map((k) => [k, perName[k]]), L('الفترة', 'Period'))}</div>
-      <div class="mst-metrics" role="group" aria-label="${L('المقياس', 'Measure', 'المقياس')}">${mets.map((k) => `<button type="button" class="chip${met === k ? ' on' : ''}" data-act="mst-metric" data-v="${k}" aria-pressed="${met === k}">${metName[k]}</button>`).join('')}</div>
+      <div class="mst-sub">${seg('mst-period', period, PERIODS.map((k) => [k, perName[k]]), L('الفترة', 'Period'), 'mst-per')}${mets.length > 1 ? seg('mst-metric', met, mets.map((k) => [k, metName[k]]), L('المقياس', 'Measure', 'المقياس'), 'mst-met') : ''}</div>
       ${chart(st, period, met)}
       <div class="mst-nums">${nums.map(([k, n, t]) => `<div class="mst-n" data-k="${k}"><b>${n}</b><small>${t}</small></div>`).join('')}</div>
     </section>`;

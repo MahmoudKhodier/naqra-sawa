@@ -205,10 +205,10 @@ const appState = (page) =>
       const ov = p.locator('.pg[data-p="1"] .pg-ov');
       await ov.scrollIntoViewIfNeeded();
       const bb = await ov.boundingBox();
-      await p.mouse.move(bb.x + bb.width * 0.2, bb.y + bb.height * 0.2);
+      await p.mouse.move(bb.x + bb.width * 0.2, bb.y + bb.height * 0.3);
       await p.mouse.down();
-      await p.mouse.move(bb.x + bb.width * 0.5, bb.y + bb.height * 0.25, { steps: 5 });
-      await p.mouse.move(bb.x + bb.width * 0.75, bb.y + bb.height * 0.3, { steps: 5 });
+      await p.mouse.move(bb.x + bb.width * 0.5, bb.y + bb.height * 0.34, { steps: 5 });
+      await p.mouse.move(bb.x + bb.width * 0.75, bb.y + bb.height * 0.38, { steps: 5 });
       await p.mouse.up();
       await p.waitForSelector('#nk-text', { timeout: 10000 });
       await p.fill('#nk-text', 'جملة تستاهل نقف عندها');
