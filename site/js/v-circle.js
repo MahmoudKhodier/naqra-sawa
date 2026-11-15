@@ -40,8 +40,8 @@
         <button class="ib round" data-act="circle-more" aria-label="${L('اختيارات الحلقة', 'Circle options', 'خيارات الحلقة')}">${icon('more')}</button>
         ${c.motto ? `<p class="ch-motto" dir="auto">${esc(c.motto)}</p>` : ''}
       </header>
-      <nav class="tabs circle-tabs" role="tablist" aria-label="${L('أقسام الحلقة', 'Circle sections')}">${segs
-        .map(([k, t, n]) => `<button role="tab" aria-selected="${k === seg}" class="tab${k === seg ? ' on' : ''}" data-act="circle-seg" data-seg="${k}">${t}${n ? `<i class="nv-b">${L.num(Math.min(n, 99))}</i>` : ''}</button>`)
+      <nav class="segs" role="tablist" aria-label="${L('أقسام الحلقة', 'Circle sections')}">${segs
+        .map(([k, t, n]) => `<button role="tab" aria-selected="${k === seg}" class="${k === seg ? 'on' : ''}" data-act="circle-seg" data-seg="${k}">${t}${n ? `<i class="nv-b">${L.num(Math.min(n, 99))}</i>` : ''}</button>`)
         .join('')}</nav>
       <div class="circle-body seg-${seg}">${body}</div>
     </div>`;

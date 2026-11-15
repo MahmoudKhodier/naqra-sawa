@@ -406,6 +406,10 @@
       el.innerHTML = html;
       el.dataset.rtH = html;
     }
+    // the name comes first: a long streak or a long name drops the word «مستوى» before the name is cut
+    const nm = el.querySelector('.hud-t');
+    el.classList.remove('tight');
+    if (nm && nm.scrollWidth > nm.clientWidth + 1) el.classList.add('tight');
     if (S.readOnly && !document.getElementById('ro-banner')) {
       const b = document.createElement('div');
       b.id = 'ro-banner';

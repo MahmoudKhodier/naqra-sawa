@@ -376,7 +376,8 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 /* the pill: two segments split by a hairline on the card colour; the numbers in ink, the icons coloured */
 .hud-stats { position: relative; display: inline-flex; align-items: center; flex: none; height: 40px; padding: 0; border-radius: 20px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
 .hud-stats::after { content: ""; position: absolute; inset: -3px 0; }
-@media (hover: hover) { .hud-stats:hover { background: var(--card2); } }
+/* hover deepens the edge; the face stays the card colour, so the pill never melts into the bar (--card2 ≈ the page) */
+@media (hover: hover) { .hud-stats:hover { border-color: color-mix(in srgb, var(--ink3) 45%, var(--line)); } }
 .hchip { display: inline-flex; align-items: center; gap: 5px; height: 38px; padding: 0 11px; font: 700 var(--fs-body)/1 var(--f-ui); color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hchip span { font-weight: 600; color: var(--ink2); }
 .hchip + .hchip { border-inline-start: 1px solid var(--line); }
@@ -385,6 +386,7 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .hchip.flame.hot .ic { color: var(--flame); fill: var(--flame); stroke: var(--flame); animation: flicker 1.8s ease-in-out infinite; transform-origin: 50% 90%; }
 .hchip.flame.risk .ic { color: var(--flame); animation: wobble 1.4s ease-in-out infinite; }
 .hchip.lvl .ic { color: var(--gold); fill: var(--gold); }
+#hud.tight .hchip.lvl > span { display: none; }
 @media (max-width: 380px) { .hchip { padding: 0 8px; } .hud-row { gap: 8px; } }
 /* «حصيلتك»: a row per number, the icon in its colour, what it means in words under it */
 .hs-list { display: flex; flex-direction: column; }
@@ -428,13 +430,15 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .boot small { color: var(--ink3); }
 
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; box-shadow: var(--shadow); min-width: 0; }
-/* Three surface levels, so one thing leads on each screen:
-   (a) the hero — one .card per screen (Today's portion, the book's progress, the boss, my stats);
-   (b) a plain section — .card.sect: a heading and its content right on the page, a hairline above, no box;
-   (c) quiet rows — .hrow and the like: one line, a hairline between them, no box.
-   Inside a section --card is the page colour (sticky columns, fades and thumbs follow it); --raise is the card. */
-.card.sect { --card: var(--bg); background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; padding: 16px 2px 2px; }
-.card.sect .seg button.on, .card.sect .segs button.on { background: var(--raise); }
+/* Everything you can touch or that groups things is a visible object (a rounded surface with a 1px edge): the app
+   feels tactile, never a flat settings list. One thing still leads on each screen, by shadow, size and order —
+   never by taking the container away:
+   (a) the hero — one .card with the drop shadow (Today's portion, the book's progress, the boss, my stats);
+   (b) a section — .card.sect: the same rounded, edged card, without the drop shadow;
+   (c) a row you tap — .hrow, .wc-now, the shelf's challenge line: an edged, rounded row with a small lip under it
+       (like the ghost buttons), no drop shadow. */
+.card.sect { box-shadow: none; }
+:root { --lip: 0 2px 0 var(--line); }
 .card > header, .sec-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .card h2, .card h3 { display: flex; align-items: center; gap: 8px; }
 .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
@@ -517,7 +521,7 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .pokes .pk-t small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .settings .set-row .set-q .ic { align-self: center; margin: 0; }
 /* a quiet one-line row under the main card (cheers, today's quests): the same height, edge and padding */
-.hrow { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 6px 2px; border-radius: 0; background: none; border: 0; border-top: 1px solid var(--line); color: var(--ink); text-align: start; font: inherit; }
+.hrow { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 6px 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--lip); color: var(--ink); text-align: start; font: inherit; }
 .qrow .qr-ic { width: 36px; height: 36px; flex: none; border-radius: 11px; display: grid; place-items: center; background: var(--gold-s); color: var(--gold-t); }
 .qrow .qr-ic .ic { width: 20px; height: 20px; }
 .qrow .qr-t { flex: 1; min-width: 0; font-weight: 600; font-size: var(--fs-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -526,7 +530,7 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .qrow .qr-steps i.on { background: var(--gold); }
 .qrow .qr-n { flex: none; font-weight: 700; font-size: var(--fs-cap); color: var(--ink2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .qrow .qr-go { width: 16px; height: 16px; flex: none; color: var(--ink3); }
-.qrow.ready { border: 1px solid color-mix(in srgb, var(--gold) 55%, var(--line)); border-radius: 14px; padding-inline: 12px; background: color-mix(in srgb, var(--gold) 10%, var(--card)); }
+.qrow.ready { border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); background: color-mix(in srgb, var(--gold) 10%, var(--card)); box-shadow: 0 2px 0 color-mix(in srgb, var(--gold) 40%, var(--line)); }
 .qrow.ready .qr-ic { background: var(--gold); color: var(--gold-ink); animation: bounce 1s ease-in-out infinite; }
 .qrow.ready .qr-t { color: var(--gold-t); font-weight: 700; }
 .qrow.opened .qr-ic { background: var(--jade-s); color: var(--jade-t); }
@@ -1148,10 +1152,8 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .tab { display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; font-weight: 600; color: var(--ink3); border-bottom: 3px solid transparent; margin-bottom: -2px; white-space: nowrap; }
 .tab small { font-size: var(--fs-cap); background: var(--bg2); padding: 0 7px; border-radius: 99px; }
 .tab.on { color: var(--ink); border-color: var(--lapis); }
-/* One rule for switchers: underline tabs = sections of a page (book, circle, shelf); a segmented pill = view modes
-   inside one card or list (race, plan view, chart range and measure); chips = filters. */
-.circle-tabs { margin-bottom: 0; }
-.circle-tabs .tab { flex: 1; justify-content: center; padding-inline: 8px; }
+/* Switchers: underline tabs for the book's and the shelf's sections; the circle's sections and every view mode
+   (race, plan view, chart range and measure) a filled segmented pill (.segs / .seg); chips = filters. */
 .plan-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; color: var(--ink2); }
 .plan-head { flex-wrap: nowrap; align-items: flex-start; }
 .plan-head p { flex: 1; min-width: 0; margin: 4px 0 0; line-height: 1.55; }
@@ -1296,13 +1298,13 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .shelf-empty-acts { display: grid; justify-items: center; gap: 8px; }
 .shelf-empty-acts .lnk { min-height: 44px; padding: 8px; }
 @media (max-width: 380px) { .shelf-sum .ss-n:last-child { display: none; } }
-/* a compact head so the books come sooner: a smaller title, the challenge and «كتب بقراها لوحدي» as quiet rows
-   between hairlines (no boxes), tighter gaps down to the tabs */
+/* a compact head so the books come sooner: a smaller title and tighter gaps down to the tabs; the challenge and
+   «كتب بقراها لوحدي» stay edged, rounded cards */
 .shelfpage .shelf-head { margin-bottom: 10px; }
 .shelfpage .shelf-head h1 { font-size: 1.5rem; }
-.shelfpage .owners { margin-bottom: 6px; }
-.shelfpage .shelf-sum { margin: 0; padding: 6px 2px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
-.shelfpage .card.mylib { margin: 0 0 4px; padding: 4px 2px; background: none; border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; }
+.shelfpage .owners { margin-bottom: 8px; }
+.shelfpage .shelf-sum { margin: 0 0 10px; }
+.shelfpage .card.mylib { margin: 0 0 12px; }
 .shelfpage > .tabs { margin-bottom: 10px; }
 @media (min-width: 760px) { .shelf-top { grid-template-columns: 1.4fr 1fr; } }
 .challenge { display: flex; gap: 16px; align-items: center; }
@@ -1399,7 +1401,8 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 
 /* ---------- book page: the portions path ---------- */
 /* the plan as a calendar (v-books.js wirdCal) */
-.wc-now { display: flex; align-items: center; gap: 12px; width: 100%; text-align: start; padding: 10px 2px; margin-bottom: 12px; color: var(--ink); background: none; border: 0; border-block: 1px solid var(--line); font: inherit; }
+/* the current portion: an edged, rounded row you tap (no drop shadow: the book's progress card above leads) */
+.wc-now { display: flex; align-items: center; gap: 12px; width: 100%; text-align: start; padding: 12px 14px; margin-bottom: 14px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--lip); font: inherit; }
 .wc-now .star8 { --sz: 34px; }
 .wc-now-t { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
 .wc-now-h { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; }
@@ -1474,8 +1477,7 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .wl-r.late .wl-e > small { color: var(--gold-t); }
 .wl-r.part { border-color: color-mix(in srgb, var(--jade) 35%, var(--line)); }
 .wl-r.done { background: var(--jade-s); border-color: color-mix(in srgb, var(--jade) 30%, transparent); }
-.wl-fold { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 2px; border-radius: 0; background: none; border-bottom: 1px solid var(--line); color: var(--ink2); font: inherit; font-weight: 600; font-size: var(--fs-body); text-align: start; }
-.wl-fold > .ic { color: var(--jade-t); }
+.wl-fold { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 11px 12px; border-radius: 14px; background: var(--jade-s); border: 1px solid color-mix(in srgb, var(--jade) 25%, transparent); color: var(--jade-t); font: inherit; font-weight: 700; font-size: var(--fs-body); text-align: start; }
 .wl-fold small { margin-inline-start: auto; font-size: var(--fs-sm); font-weight: 700; color: var(--lapis); } /* the one link look */
 .wl-done { display: grid; gap: 6px; }
 .wl-off { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 14px; border-radius: 14px; border: 1.5px dashed color-mix(in srgb, var(--jade) 40%, var(--line)); background: transparent; color: var(--ink2); font: inherit; font-size: var(--fs-sm); text-align: start; }
@@ -1647,10 +1649,10 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .stat-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
 @media (min-width: 640px) { .stat-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 /* four equal tiles: the number with its icon on one line, what it is under it, one small extra line */
-/* quiet tiles: a faint tint on the page, no edge or shadow (the stats card below is the one raised card) */
-.stile { background: color-mix(in srgb, var(--ink) 4%, var(--bg)); border: 0; border-radius: var(--r-md); padding: 10px 12px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+/* edged tiles with coloured icons, no drop shadow (the stats card below is the one raised card) */
+.stile { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .st-v { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.stile .ic { width: 22px; height: 22px; flex: none; color: var(--ink2); }
+.stile .ic { width: 22px; height: 22px; flex: none; color: var(--lapis); }
 .stile b { font: 700 1.3rem/1.25 var(--f-disp); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .stile small { color: var(--ink2); font-size: var(--fs-cap); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stile small.st-x { color: var(--ink3); font-size: var(--fs-cap); }
