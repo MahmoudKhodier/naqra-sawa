@@ -279,7 +279,7 @@
           <div class="nt-main">
           ${!n.priv && V.rxPill ? V.rxPill('note', n.id) : ''}
           ${!n.priv && D.canWrite() ? `<button class="pill nt-reply" data-replyto>${icon('chat')}<span>${L('ردّ', 'Reply', 'ردّ')}${rs.length ? ` <i>${L.num(rs.length)}</i>` : ''}</span></button>` : ''}
-          ${book && n.page ? `<button class="pill nt-page" data-gopage>${icon('book')}<span>${A.R.isOpen() && A.R.bookId() === n.b ? L(`روح لصفحة ${L.num(n.page)}`, `Go to p. ${n.page}`, `انتقل إلى ص ${L.num(n.page)}`) : L(`افتح ص ${L.num(n.page)}`, `Open p. ${n.page}`, `افتح ص ${L.num(n.page)}`)}</span></button>` : ''}
+          ${book && n.page ? `<button class="pill nt-page${A.R.isOpen() && A.R.bookId() === n.b && (A.R.current() || {}).page === n.page ? ' here' : ''}" data-gopage>${icon('book')}<span>${A.R.isOpen() && A.R.bookId() === n.b ? L(`روح لصفحة ${L.num(n.page)}`, `Go to p. ${n.page}`, `انتقل إلى ص ${L.num(n.page)}`) : L(`افتح ص ${L.num(n.page)}`, `Open p. ${n.page}`, `افتح ص ${L.num(n.page)}`)}</span></button>` : ''}
           ${more.trim() ? `<button class="ib round nt-dots" data-ntmore aria-expanded="${moreOpen}" aria-label="${L('اختيارات تانية', 'More options', 'خيارات أخرى')}">${icon('more')}</button>` : ''}
           </div>
           ${more.trim() ? `<div class="nt-more"${moreOpen ? '' : ' hidden'}>${more}</div>` : ''}

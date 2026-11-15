@@ -242,6 +242,7 @@
     root.querySelector('.rd').classList.toggle('swap', swapNow()); // the book look ('booky'): geom(), where there is room
     edgeUi(root.querySelector('.rd'));
     st.root = root;
+    placeEye();
     st.sc = root.querySelector('#rd-scroll');
     st.pagesEl = root.querySelector('#rd-pages');
     st.pagesEl.classList.toggle('ltr', book.lang === 'en'); // which margin is the start of a line
@@ -305,6 +306,7 @@
       if (land !== st.land) {
         st.land = land;
         st.root.querySelector('.rd').classList.toggle('land', land);
+        placeEye();
         dockOpen(false);
         // sideways and upright each keep their own way of going through the pages
         const want = land ? R.landBook() : st.pagedUp;
@@ -840,6 +842,7 @@
   function zoomUi() {
     const zl = st.root.querySelector('#rd-zoom');
     if (zl) zl.textContent = zoomText();
+    if (zl) zl.classList.toggle('away', !!st.fitMode || Math.abs(st.zoom - baseZoom()) > 0.01); // a tap goes back to the fit
   }
 
   /* ---------- «على قد الكلام»: the printed text block ---------- */
@@ -1510,7 +1513,7 @@
       tags.push({ y: k / RX_LINES, o: 3, face: `<span class="mg-e">${top}</span>`, mine, html: (y, cls, css) => `<button class="rx-m${mine ? ' mine' : ''}${popIt ? ' pop' : ''}${cls}" data-act="rx-show" data-p="${p}" data-k="${k}" style="top:${y * 100}%${css}" aria-label="${L(`ردود فعل: ${L.num(rs.length)}`, `Reactions: ${rs.length}`)}">${top}${rs.length > 1 ? `<i>${L.num(rs.length)}</i>` : ''}</button>` });
     }
     const px = Math.max(120, st.hs[p] || 800);
-    const same = 13 / px, gap = 24 / px; // the same line: closer than 13px on screen; a mark's height: 24px
+    const same = 13 / px, gap = 26 / px; // the same line: closer than 13px on screen; a mark and its count: 26px
     tags.sort((a, b) => a.y - b.y || a.o - b.o);
     const groups = [];
     for (const t of tags) {
@@ -1580,13 +1583,15 @@
     st.root.querySelector('.rd').dataset.mode = st.mode;
     const hint = st.root.querySelector('#rd-hint');
     hint.hidden = st.mode === 'none';
+    // the how-to in full (upright, in the dock) and in a few words (sideways, a card in the rail under the tools)
+    const say = (ic, long, short) => `${ic}<span class="h-l">${long}</span><span class="h-s">${short}</span><button class="hint-x" data-act="mode-off">${U.icon('close')}<b>${L('إلغاء', 'Cancel')}</b></button>`;
     hint.innerHTML =
       st.mode === 'hl'
-        ? `${U.icon('hl')}<span>${L('اسحب على الجزء اللي عايز تظلّله', 'Drag over the passage you want to highlight', 'اسحب على الجزء الذي تريد تظليله')}</span><button class="lnk" data-act="mode-off">${L('إلغاء', 'Cancel')}</button>`
+        ? say(U.icon('hl'), L('اسحب على الجزء اللي عايز تظلّله', 'Drag over the passage you want to highlight', 'اسحب على الجزء الذي تريد تظليله'), L('اسحب على الكلام', 'Drag over the words', 'اسحب على النص'))
         : st.mode === 'pin'
-          ? `${U.icon('pin')}<span>${L('دوس على المكان اللي عايز تحط فيه ملاحظة', 'Tap where you want to pin a note', 'اضغط على المكان الذي تريد وضع ملاحظة فيه')}</span><button class="lnk" data-act="mode-off">${L('إلغاء', 'Cancel')}</button>`
+          ? say(U.icon('pin'), L('دوس على المكان اللي عايز تحط فيه ملاحظة', 'Tap where you want to pin a note', 'اضغط على المكان الذي تريد وضع ملاحظة فيه'), L('دوس مكانها', 'Tap its spot', 'اضغط مكانها'))
           : st.mode === 'head'
-            ? `${A.Hd.icon(1)}<span>${L('دوس جنب العنوان عشان تحط علامته', 'Tap beside the heading to put its mark', 'اضغط بجانب العنوان لتضع علامته')}</span><button class="lnk" data-act="mode-off">${L('إلغاء', 'Cancel')}</button>`
+            ? say(A.Hd.icon(1), L('دوس جنب العنوان عشان تحط علامته', 'Tap beside the heading to put its mark', 'اضغط بجانب العنوان لتضع علامته'), L('دوس جنب السطر', 'Tap by the title', 'اضغط بجانب السطر'))
             : '';
     for (const b of st.root.querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === st.mode);
   }
@@ -1707,7 +1712,13 @@
           const sty = (tc.styles && tc.styles[it.fontName]) || {};
           const asc = sty.ascent > 0.3 && sty.ascent < 1.6 ? sty.ascent : 0.85;
           const dsc = sty.descent < 0 && sty.descent > -0.8 ? -sty.descent : 0.25;
-          its.push({ base: pt[1], h, t: (pt[1] - h * asc) / vp.height, b: (pt[1] + h * dsc) / vp.height, x0: pt[0] / vp.width, x1: (pt[0] + it.width) / vp.width, s: it.str });
+          // where each word sits across the run (by its share of the letters): a highlight's ends go to whole words
+          const a = pt[0] / vp.width, w = it.width / vp.width, n = it.str.length, ws = [];
+          for (const m of it.str.matchAll(/\S+/g)) {
+            const s0 = m.index / n, s1 = (m.index + m[0].length) / n;
+            ws.push(it.dir === 'rtl' ? [a + w * (1 - s1), a + w * (1 - s0)] : [a + w * s0, a + w * s1]);
+          }
+          its.push({ base: pt[1], h, t: (pt[1] - h * asc) / vp.height, b: (pt[1] + h * dsc) / vp.height, x0: pt[0] / vp.width, x1: (pt[0] + it.width) / vp.width, s: it.str, ws });
         }
         page.cleanup();
         its.sort((a, b) => a.base - b.base);
@@ -1720,10 +1731,11 @@
             ln.x0 = Math.min(ln.x0, it.x0, it.x1);
             ln.x1 = Math.max(ln.x1, it.x0, it.x1);
             ln.s += ' ' + it.s;
+            ln.ws = ln.ws.concat(it.ws);
           } else lines.push(Object.assign({}, it, { x0: Math.min(it.x0, it.x1), x1: Math.max(it.x0, it.x1) }));
         }
         // the words too (short): a page number alone on its line is told apart by them (textSpan)
-        return lines.map(({ t, b, x0, x1, s }) => ({ t, b, x0, x1, s: s.length > 24 ? s.slice(0, 24) : s }));
+        return lines.map(({ t, b, x0, x1, s, ws }) => ({ t, b, x0, x1, s: s.length > 24 ? s.slice(0, 24) : s, ws }));
       } catch (e) {
         return [];
       }
@@ -1749,6 +1761,11 @@
     const pad = 0.004;
     let x0 = Math.max(r.x, Math.min(...hit.map((l) => l.x0)) - pad);
     let x1 = Math.min(r.x + r.w, Math.max(...hit.map((l) => l.x1)) + pad);
+    // an end that falls inside a word takes the whole word (never half a word)
+    const words = hit.flatMap((l) => l.ws || []);
+    const in0 = words.filter(([a, b2]) => x0 > a && x0 < b2), in1 = words.filter(([a, b2]) => x1 > a && x1 < b2);
+    if (in0.length) x0 = Math.min(...in0.map((w) => w[0])) - pad;
+    if (in1.length) x1 = Math.max(...in1.map((w) => w[1])) + pad;
     if (x1 - x0 < 0.02) (x0 = r.x), (x1 = r.x + r.w);
     return { x: x0, y: t, w: x1 - x0, h: b - t, snap: true };
   }
@@ -1802,7 +1819,7 @@
     const hint = (t) => {
       const h = st.root.querySelector('#rd-hint');
       h.hidden = !t;
-      h.innerHTML = t ? `${U.icon('pin')}<span>${t}</span>` : '';
+      h.innerHTML = t ? `${U.icon('pin')}<span class="h-l">${t}</span><span class="h-s">${L('اسحبها لمكانها', 'Drag it there', 'اسحبها إلى مكانها')}</span>` : '';
     };
     const cancel = () => {
       if (!mv) return;
@@ -2163,6 +2180,7 @@
           </div>
           <div class="rd-hint" id="rd-hint" role="status" hidden></div>
           <div class="rd-scrub" id="rd-scrub" dir="${dirBook}" role="slider" tabindex="0" aria-label="${L('مكانك في الكتاب', 'Position in book')}" aria-valuemin="1" aria-valuemax="${st.N}"></div>
+          <span class="rd-wtag" id="rd-wtag" hidden></span>
           <label class="rd-pg" title="${L('روح لصفحة', 'Go to a page', 'انتقل إلى صفحة')}"><input id="rd-pgin" inputmode="numeric" aria-label="${L('رقم الصفحة', 'Page number')}" value="${L.num(st.cur, { useGrouping: false })}"><span>${L('من', 'of', 'من')} ${L.num(st.N, { useGrouping: false })}</span></label>
           <button class="tool rd-lookb" data-act="look" aria-label="${L('حجم الكلام وشكل الصفحة', 'Text size and page look', 'حجم النص وشكل الصفحة')}" title="${L('حجم الكلام وشكل الصفحة', 'Text size and page look', 'حجم النص وشكل الصفحة')}"><i class="lk-g" aria-hidden="true"><b class="s">${L('أ', 'A', 'أ')}</b><b>${L('أ', 'A', 'أ')}</b></i><small class="lk-t">${L('حجم الكلام', 'Text size', 'حجم النص')}</small></button>
         </div>
@@ -2170,6 +2188,20 @@
       <aside class="rd-panel" id="rd-panel" hidden></aside>
       <div class="rd-mk" id="rd-mk" role="dialog" aria-label="${L('اللي يظهر على الصفحات', 'What shows on the pages', 'ما يظهر على الصفحات')}" hidden></div>
     </div>`;
+  }
+
+  /* The eye («what shows on the pages») sits in the dock upright; sideways it goes up the other rail beside «أأ»
+     (both are about how the page looks), so the tools rail keeps its room for the slider and the friends on it. */
+  function placeEye() {
+    const w = st && st.root && st.root.querySelector('.tool-eye-w');
+    if (!w) return;
+    if (st.land) {
+      const acts = st.root.querySelector('.rd-top .rd-acts');
+      if (w.parentNode !== acts) acts.insertBefore(w, acts.querySelector('.rd-bm'));
+    } else {
+      const row = st.root.querySelector('.rd-botrow');
+      if (w.parentNode !== row) row.insertBefore(w, row.querySelector('.rd-tools'));
+    }
   }
 
   /* Progress through the portion you are on: a bar under the title, a thin line along the top edge while the
@@ -2234,8 +2266,9 @@
   function wirdProgress(w, prog) {
     const bar = st.root.querySelector('#rd-wprog');
     const line = st.root.querySelector('#rd-wline');
+    const tag = st.root.querySelector('#rd-wtag');
     if (!w) {
-      bar.hidden = line.hidden = true;
+      bar.hidden = line.hidden = tag.hidden = true;
       return;
     }
     const total = w.to - w.from + 1;
@@ -2252,7 +2285,7 @@
       segs += `<i class="${r ? 'r' : ''}${p === st.cur ? ' c' : ''}${end ? ' se' : ''}${gd}"></i>`;
     }
     const f = total ? read / total : 0;
-    bar.hidden = line.hidden = false;
+    bar.hidden = line.hidden = tag.hidden = false;
     // a square per page (a plain bar for very long portions): read ones filled, the one on screen ringed
     const many = total > 60;
     const html = many ? `<i class="r" style="flex:0 0 ${Math.round(f * 100)}%"></i>` : segs;
@@ -2262,6 +2295,7 @@
       bar.innerHTML = html;
       line.querySelector('.wl-segs').innerHTML = html;
       line.querySelector('.wl-t').textContent = `${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)} • ${L.num(Math.min(total, Math.max(1, st.cur - w.from + 1)))}/${L.num(total)}`;
+      tag.innerHTML = `<small>${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}</small><b>${L.num(Math.min(total, Math.max(1, st.cur - w.from + 1)))}/${L.num(total)}</b>`;
     }
     bar.classList.toggle('many', many);
     line.classList.toggle('many', many);
@@ -3215,13 +3249,16 @@
       ]],
     ];
     const items = [];
-    const html = `<div class="rdm-look" tabindex="-1" autofocus>${lookHtml()}</div>${groups
+    const cmds = groups
       .map(([t, list]) => {
         list = list.filter(Boolean);
         if (!list.length) return '';
         return `<section class="rdm-g"><h4>${t}</h4><div class="menu">${list.map((it) => `<button class="mi" data-i="${items.push(it) - 1}">${U.icon(it.ic)}<span>${it.t}</span></button>`).join('')}</div></section>`;
       })
-      .join('')}`;
+      .join('');
+    // sideways the sheet is short: the commands first, the page's look (also behind «أأ» in the rail) at the end
+    const look = `<div class="rdm-look" tabindex="-1" autofocus>${lookHtml()}</div>`;
+    const html = st.land ? cmds + look : look + cmds;
     A.V.sheet({
       title: L('اختيارات القراية', 'Reading options', 'خيارات القراءة'),
       html,

@@ -259,6 +259,9 @@ async function shot(p, name, o = {}) {
   if (!o.sub) seq++; // o.sub: an extra picture of the screen before it («59b-…»), so later numbers stay the same
   if (!selected(name)) return;
   fs.mkdirSync(OUT, { recursive: true });
+  // a phone has no pointer resting on the screen: park the mouse off the page, so nothing shows its hover look
+  // (a drag or a tap just before left it over a highlight or a close button)
+  await p.mouse.move(-1, -1).catch(() => {});
   for (const theme of THEMES) {
     if (!o.skipTheme) await setTheme(p, theme);
     if (o.each) await o.each(theme);

@@ -203,7 +203,17 @@
             box.hidden = !r || !r.height;
             if (box.hidden) return;
             const lh = Math.max(0.022, Math.min(0.06, (+o.lh || 0.026) * 1.5));
-            box.style.cssText = `left:${r.left + r.width * 0.02}px;top:${r.top + r.height * (y - lh / 2)}px;width:${r.width * 0.96}px;height:${r.height * lh}px`;
+            // across the line, but only where it shows: between this sheet and the reader's far rail (sideways)
+            let x0 = r.left + r.width * 0.02, x1 = r.left + r.width * 0.98;
+            const sr = { left: sh.el.offsetLeft, right: sh.el.offsetLeft + sh.el.offsetWidth }; // where it ends up (it slides in)
+            if (side === 'l') x0 = Math.max(x0, sr.right + 4);
+            else x1 = Math.min(x1, sr.left - 4);
+            for (const rail of document.querySelectorAll('.rd.land:not(.ui-off) :is(.rd-top, .rd-bot)')) {
+              const q = rail.getBoundingClientRect();
+              if (q.left > sr.right && q.left < x1) x1 = q.left - 4;
+              if (q.right < sr.left && q.right > x0) x0 = q.right + 4;
+            }
+            box.style.cssText = `left:${x0}px;top:${r.top + r.height * (y - lh / 2)}px;width:${Math.max(0, x1 - x0)}px;height:${r.height * lh}px`;
           };
           place();
           const sc = document.getElementById('rd-scroll');
