@@ -278,7 +278,7 @@
     else if (opts.page && opts.y != null && !st.paged) goToY(start, +opts.y || 0); // a heading from the contents
     else if ((!opts.page || (place && opts.page === place.p)) && place && place.p === start && !st.paged && (place.y > 0.02 || place.x != null)) {
       // put the «وقفت هنا» line a third of the way down the screen
-      if (place.x != null && st.zoom > 1.01) restoreAnchor({ p: start, fy: place.y || 0, fx: place.x, ax: st.sc.clientWidth / 2, ay: st.sc.clientHeight * 0.3 });
+      if (st.zoom > 1.01 && (place.x != null || atText())) restoreAnchor(Object.assign({ p: start, fy: place.y || 0, ay: st.sc.clientHeight * 0.3 }, atText() ? fitX(start) : { fx: place.x, ax: st.sc.clientWidth / 2 }));
       else st.sc.scrollTop = Math.max(0, st.tops[start] + place.y * st.hs[start] - st.sc.clientHeight * 0.3);
       update();
     } else {
@@ -548,6 +548,7 @@
     st.innerW = Math.max(avail, maxW + gutter * 2 + extra);
     st.pagesEl.style.height = st.totalH + 'px';
     st.pagesEl.style.width = st.innerW + 'px';
+    if (st.crop) st.sc.scrollLeft = 0; // cut to the words: nothing to scroll sideways (a zoom before may have left some)
     for (const [p, el] of st.els) placeEl(p, el);
   }
   /* Upright on a phone: a narrow screen, where the words' size is what counts */
@@ -842,7 +843,7 @@
   function zoomUi() {
     const zl = st.root.querySelector('#rd-zoom');
     if (zl) zl.textContent = zoomText();
-    if (zl) zl.classList.toggle('away', !!st.fitMode || Math.abs(st.zoom - baseZoom()) > 0.01); // a tap goes back to the fit
+    if (zl) zl.classList.toggle('away', !st.fitMode && Math.abs(st.zoom - baseZoom()) > 0.01); // zoomed by hand: a tap goes back to the fit
   }
 
   /* ---------- «على قد الكلام»: the printed text block ---------- */
@@ -853,7 +854,7 @@
   // room kept beside the words, in screen pixels: the start of a line holds the column of marks (people, notes,
   // headings, reactions: 24px across, centred 14px out), the end only the faint «وقفت هنا» track and its ribbon.
   // No more than that: every pixel given back goes to the letters.
-  const MARGIN_S = 30, MARGIN_E = 14;
+  const MARGIN_S = 34, MARGIN_E = 14; // the column's counts reach ~29px out; a few px spare so nothing meets the screen's edge
   /* The text block is read from a sample of pages across the book (the pages on screen and a few spread through
      the parts already here; never a download for it), odd and even pages apart: a printed book often has a wider
      margin on the spine side, so its column sits further out on one side of the leaf than the other. A page whose
@@ -959,6 +960,10 @@
       else el.style.removeProperty('--tx' + i);
     }
   }
+  /* At «على قد الكلام» upright: the words across the screen, a little towards the end of the line so the start
+     margin holds the column of marks. fitX(p): page p's words' middle and where on the screen it goes. */
+  const atText = () => !!st.fitMode && narrow() && !st.paged && st.zoom > 1.01;
+  const fitX = (p) => ({ fx: colMid(p), ax: st.sc.clientWidth / 2 + ((bookRTL() ? -1 : 1) * (MARGIN_S - MARGIN_E)) / 2 });
   /* The widest the words run on any page, as a fraction of the page width */
   const colW = () => (st.tbx ? Math.max(st.tbx.o[1] - st.tbx.o[0], st.tbx.e[1] - st.tbx.e[0]) : st.tb ? st.tb[1] - st.tb[0] : 1);
   /* The zoom that fits the words and a strip of margin for the marks across the screen; 0 when that is hardly
@@ -966,7 +971,7 @@
   function textZoom(tb) {
     if (!tb) return 0;
     const z = ((st.sc.clientWidth || st.baseW) - MARGIN_S - MARGIN_E) / (st.baseW * colW());
-    return z >= 1.06 ? U.clamp(Math.round(z * 100) / 100, 1, 1.9) : 0;
+    return z >= 1.06 ? U.clamp(Math.floor(z * 100) / 100, 1, 1.9) : 0;
   }
   /* The body text's letter size on screen, in CSS px, at the zoom now (0: not known) */
   const bodyPx = (p) => (st.tbx && st.tbx.em ? st.tbx.em * st.ws[p || st.cur] : 0);
@@ -1009,11 +1014,12 @@
     const w = st.sc.clientWidth, h = st.sc.clientHeight;
     const a = anchorAt(w / 2, h * 0.33);
     // the words sit a little towards the end of the line, leaving the start margin wider for the marks' column
-    const ax = z ? w / 2 + ((bookRTL() ? -1 : 1) * (MARGIN_S - MARGIN_E)) / 2 : w / 2;
+    const ax = z ? fitX(a.p).ax : w / 2;
     if (z) a.fx = colMid(a.p); // this page's own words (odd and even pages may have them in different places)
     setZoom(z || 1, ax, h * 0.33, a);
     st.fitMode = true;
     savePrefs();
+    zoomUi(); // setZoom drew the pill before the fit was marked
   }
   function savePrefs() {
     // a page colour the reader never picked follows the app (night when the app is dark) and is not kept
@@ -1178,7 +1184,7 @@
     if (!st.paged && !st.holdPaint)
       for (let p = Math.max(1, lo - 2); p <= Math.min(st.N, hi + 3); p++) {
         const part = partOf(p);
-        if (!st.trim.has(p) && !(st.lineCache && st.lineCache.has(p)) && (part.pdf || part.local)) pageLines(p);
+        if (part && !st.trim.has(p) && !(st.lineCache && st.lineCache.has(p)) && (part.pdf || part.local)) pageLines(p); // no part: a book with no file
       }
     if (cur !== st.cur) pageChanged(cur);
     hdStrip();
@@ -1287,7 +1293,7 @@
     if (!st) return;
     p = U.clamp(p | 0, 1, st.N);
     if (st.paged || !(st.tops[p] >= 0)) return goTo(p, false);
-    restoreAnchor({ p, fy: U.clamp(y, 0, 1), fx: 0.5, ax: st.sc.clientWidth / 2, ay: st.sc.clientHeight * 0.22 });
+    restoreAnchor(Object.assign({ p, fy: U.clamp(y, 0, 1), ay: st.sc.clientHeight * 0.22 }, atText() ? fitX(p) : { fx: 0.5, ax: st.sc.clientWidth / 2 }));
     update();
   }
   R.goToY = (p, y) => goToY(p, y);
@@ -1297,7 +1303,7 @@
     const n = S.notes.get(nid) || (S.priv && S.priv.notes && S.priv.notes[nid]) || (S.myNotes && S.myNotes.get(nid));
     const r = n && n.rect;
     if (!r || st.paged || !(p >= 1 && p <= st.N)) return goTo(p, false, nid);
-    restoreAnchor({ p, fy: U.clamp((r.y || 0) + (r.h || 0) / 2, 0, 1), fx: U.clamp((r.x || 0) + (r.w || 0) / 2, 0, 1), ax: st.sc.clientWidth / 2, ay: st.sc.clientHeight * 0.4 });
+    restoreAnchor(Object.assign({ p, fy: U.clamp((r.y || 0) + (r.h || 0) / 2, 0, 1), ay: st.sc.clientHeight * 0.4 }, atText() ? fitX(p) : { fx: U.clamp((r.x || 0) + (r.w || 0) / 2, 0, 1), ax: st.sc.clientWidth / 2 }));
     update();
     // then by the note itself, once its page is drawn (sizes may settle as the file loads): bring it to a bit
     // above the middle, and across when zoomed in; stop as soon as the reader touches the page
@@ -2700,8 +2706,8 @@
           ? L('مش قادر أجيب ملف الكتاب. يمكن اتمسح من الحلقة — جرّب تاني أو افتح نسختك من جهازك.', "Couldn't fetch the book file. It may have been removed — try again or open your own copy.", 'تعذّر جلب ملف الكتاب. ربما لم يعد موجودًا في الحلقة — حاول مجددًا أو افتح نسختك من جهازك.')
           : L('حصلت مشكلة وإحنا بنفتح الكتاب. اتأكد من النت وجرّب تاني، أو افتح نسختك من جهازك.', 'Something went wrong opening the book. Check your connection and retry, or open your own copy.', 'حدثت مشكلة أثناء فتح الكتاب. تأكد من اتصالك بالإنترنت وحاول مجددًا، أو افتح نسختك من جهازك.');
     el.innerHTML = `<div class="rd-load-card err"><span class="star8 rubric"></span><b>${msg}</b>
-      <div class="row-btns"><button class="btn" data-act="retry">${L('جرّب تاني', 'Try again', 'حاول مجددًا')}</button>
-      <label class="btn ghost">${U.icon('upload')}${st.priv ? L('اختار الملف تاني', 'Pick the file again', 'اختر الملف مرة أخرى') : L('افتح نسخة من جهازي', 'Open my copy')}<input type="file" id="rd-localfile" accept="application/pdf,.pdf" hidden></label>
+      <div class="row-btns"><button class="btn${e && e.code === 'noparts' ? ' ghost' : ''}" data-act="retry">${L('جرّب تاني', 'Try again', 'حاول مجددًا')}</button>
+      <label class="btn${e && e.code === 'noparts' ? '' : ' ghost'}">${U.icon('upload')}${st.priv ? L('اختار الملف تاني', 'Pick the file again', 'اختر الملف مرة أخرى') : L('افتح نسخة من جهازي', 'Open my copy')}<input type="file" id="rd-localfile" accept="application/pdf,.pdf" hidden></label>
       <button class="btn ghost" data-act="close">${L('رجوع', 'Back')}</button></div>
       <small>${L('النسخة اللي هتفتحها لازم تكون نفس الكتاب بنفس عدد الصفحات عشان الملاحظات تيجي في مكانها.', 'Your copy must be the same edition (same page count) so notes land in the right place.', 'يجب أن تكون النسخة التي ستفتحها من الطبعة نفسها وبعدد الصفحات نفسه لتظهر الملاحظات في مكانها.')}</small></div>`;
   }
@@ -3718,7 +3724,8 @@
     st.szT = setTimeout(() => {
       if (!st) return;
       const load = st.root.querySelector('#rd-load');
-      const busy = st.mode !== 'none' || st.panel || st.focus || st.uiHidden || document.querySelector('.sheet-wrap') || (load && !load.hidden);
+      const orient = st.root.querySelector('#rd-orient');
+      const busy = st.mode !== 'none' || st.panel || st.focus || st.uiHidden || document.querySelector('.sheet-wrap') || (load && !load.hidden) || (orient && !orient.hidden);
       if (busy) return tries < 4 && sizeHint(tries + 1);
       const btn = [...st.root.querySelectorAll('.rd-lookb, .rd-lookt')].find((b) => b.offsetWidth);
       if (!btn) return;
@@ -3758,7 +3765,7 @@
       document.addEventListener('keydown', off, true);
     }, tries ? 3000 : 1400);
   }
-  R._sizeHint = () => st && (U.store.del('rdSizeHint'), sizeHint()); // for the pictures: show it again
+  R._sizeHint = () => st && (U.store.del('rdSizeHint'), hideOrient(), sizeHint()); // for the pictures: show it again (the sideways offer, which it waits for, goes first)
   function hideOffer() {
     const el = st && st.root.querySelector('#rd-foffer');
     if (!el || el.hidden) return;
