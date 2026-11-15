@@ -1,0 +1,5 @@
+[
+  { "selector": ".bp-meta", "reason": "Book metadata is documented as one ellipsized line in CLAUDE.md." },
+  { "selector": ".bp-au", "reason": "Book author is documented as one line; full value is available in book editing." },
+  { "selector": ".bp-title:not(.open)", "reason": "Long book titles deliberately fold to three lines and expand on tap." }
+]
