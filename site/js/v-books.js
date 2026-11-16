@@ -225,7 +225,7 @@
           ${V.cover(b, 'bp')}
           <div class="bp-info">
             <div class="bp-tagrow"><span class="bp-tag st-${esc(b.status || 'reading')}">${{ reading: L('بنقرأه دلوقتي', 'Reading now', 'نقرؤه الآن'), planned: L('الجاي', 'Up next', 'التالي'), done: L('خلّصناه', 'Finished', 'أنهيناه') }[b.status || 'reading']}</span>${D.canWrite() ? `<button class="ib sm bp-edit" data-act="edit-book" data-b="${esc(b.id)}" aria-label="${L('عدّل اسم الكتاب', 'Edit the title')}">${icon('edit')}</button>` : ''}</div>
-            <h1 dir="auto" class="bp-title ${titleSize(b.title)}" data-act="bp-title" title="${esc(b.title)}">${esc(b.title)}</h1>
+            <h1 dir="auto" class="bp-title ${titleSize(b.title)}"${titleSize(b.title) === 't-xl' ? ' data-act="bp-title"' : ''} title="${esc(b.title)}">${esc(b.title)}</h1>
             ${b.author ? `<p class="bp-au" dir="auto">${esc(b.author)}</p>` : ''}
             <p class="bp-meta"><span>${L.count(b.pages || 0, 'page')}</span>${ws.length ? `<span>${L.count(ws.length, 'wird')}</span>` : ''}<span class="by">${L('إضافة', 'Added by')} <bdi>${esc(D.name(b.addedBy))}</bdi></span></p>
             ${(b.parts || []).length ? '' : `<p class="bp-warn">${icon('info')}${L('كل واحد بيفتح نسخته', 'Everyone opens their own copy', 'كل عضو يفتح نسخته')}</p>`}
