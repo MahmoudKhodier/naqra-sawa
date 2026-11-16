@@ -120,6 +120,7 @@ async function reader(C, p, S) {
         await p.click('.nt .composer textarea');
         await p.keyboard.type('أنا رأيي حاشية ابن عابدين، وكمان');
       } else {
+        await p.evaluate((bookId) => window.A.U.store.del(`draft:nk:${bookId}:17`), S.B1); // a draft from the last language's shot
         await p.evaluate((bookId) => window.A.V.composeNote({ bookId, page: 17, rect: { x: 0.2, y: 0.3, w: 0.5, h: 0.03 }, crop: null }), S.B1);
         await C.sheetUp(p);
         await p.click('[data-kind="note"]');
