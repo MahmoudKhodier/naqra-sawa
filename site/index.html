@@ -254,7 +254,7 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .ncard .nc-acts .pill { flex: none; min-height: 44px; padding-inline: 14px; gap: 6px; font-size: var(--fs-body); background: transparent; border: 1.5px solid var(--line); }
 .ncard .nc-acts .pill .ic { width: 18px; height: 18px; }
 .ncard .nc-acts .pill.rxp.on { background: color-mix(in srgb, var(--lapis) 9%, transparent); border-color: color-mix(in srgb, var(--lapis) 30%, var(--line)); }
-.ncard .nc-acts .rxp .rxp-me.off { filter: none; opacity: 1; }
+.ncard .nc-acts .rxp .rxp-me.off { filter: grayscale(1); opacity: .7; }
 .ncard .nc-acts .nc-gap { flex: 1; }
 .ncard .nc-acts .nc-page { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding-inline: 12px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink2); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
 .ncard .nc-acts .nc-page .ic { width: 16px; height: 16px; color: var(--ink3); }
@@ -2307,7 +2307,7 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .ev .rxp, .ev .rxp-gap { min-width: 60px; }
 .rx-none { padding: 6px 10px; margin: 0; }
 .rxp .rxp-me { font-size: 1.05rem; line-height: 1; }
-.rxp .rxp-me.off { filter: none; opacity: 1; }
+.rxp .rxp-me.off { filter: grayscale(.6); opacity: .8; }
 .rxp.on { background: color-mix(in srgb, var(--lapis) 12%, var(--bg2)); }
 .pill.rxp.on { background: color-mix(in srgb, var(--lapis) 12%, var(--card)); border-color: color-mix(in srgb, var(--lapis) 35%, var(--line)); color: var(--lapis); }
 .reacts .pill.rxp { min-height: 44px; border-color: color-mix(in srgb, var(--ink) 16%, var(--line)); }
