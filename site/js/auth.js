@@ -302,9 +302,9 @@
     if (uid !== S.me && myRole === 'owner' && theirRole !== 'owner')
       items.push(theirRole === 'admin'
         ? { ic: 'user', t: L('شيل الإشراف', 'Remove admin', 'إلغاء الإشراف'), fn: async () => { await P.setRole(A.CIRCLE.id, uid, 'member').catch(() => U.toast(L('ماتعملش', 'Failed', 'تعذّر ذلك'), 'warn')); P.resync(); } }
-        : { ic: 'bolt', t: L('خلّيه مشرف', 'Make admin', 'ترقية إلى مشرف'), fn: async () => { await P.setRole(A.CIRCLE.id, uid, 'admin').catch(() => U.toast(L('ماتعملش', 'Failed', 'تعذّر ذلك'), 'warn')); P.resync(); } });
+        : { ic: 'bolt', t: L(`إدّي ⁨${esc(D.name(uid))}⁩ الإشراف`, 'Make admin', `امنح ⁨${esc(D.name(uid))}⁩ الإشراف`), fn: async () => { await P.setRole(A.CIRCLE.id, uid, 'admin').catch(() => U.toast(L('ماتعملش', 'Failed', 'تعذّر ذلك'), 'warn')); P.resync(); } });
     if (uid !== S.me && (myRole === 'owner' || (myRole === 'admin' && theirRole === 'member')))
-      items.push({ ic: 'trash', danger: true, t: L('شيله من الحلقة', 'Remove from circle', 'إزالة من الحلقة'), fn: async () => {
+      items.push({ ic: 'trash', danger: true, t: L(`شيل ⁨${esc(D.name(uid))}⁩ من الحلقة`, 'Remove from circle', `أزل ⁨${esc(D.name(uid))}⁩ من الحلقة`), fn: async () => {
         if (!(await V.confirm(L(`هتشيل ${esc(D.name(uid))} من الحلقة.`, `Remove ${esc(D.name(uid))} from the circle?`, `ستزيل ${esc(D.name(uid))} من الحلقة.`), L('شيل', 'Remove', 'أزل'), true))) return;
         await P.removeMember(A.CIRCLE.id, uid).catch(() => U.toast(L('ماتعملش', 'Failed', 'تعذّر ذلك'), 'warn'));
         P.resync();

@@ -167,7 +167,7 @@
           const n = (k) => pool.filter((x) => newsKindOf(x) === k).length;
           return V.kindChips({ list: pool, cur: newsF.k, act: 'news-k', attr: 'data-k', all: '', cls: 'feed-k', kindOf: (x) => { const k = newsKindOf(x); return V.NOTE_KINDS.includes(k) ? k : ''; }, extra: newsExtra().map(([v, t]) => [v, t, n(v)]) });
         })()}
-        ${people.length > 1 ? `<div class="feed-u"><small>${L('من:', 'From:', 'من:')}</small>${people.map((u) => `<button class="feed-p${newsF.u === u ? ' on' : ''}${newsF.u && newsF.u !== u ? ' off' : ''}" aria-pressed="${newsF.u === u}" data-act="news-u" data-u="${esc(u)}" title="${esc(D.name(u))}" aria-label="${esc(D.name(u))}">${D.avatar(u, 'sm')}</button>`).join('')}${newsF.u ? `<button class="lnk sm" data-act="news-u" data-u="">${L('الكل', 'All')}</button>` : ''}</div>` : ''}
+        ${people.length > 1 ? `<div class="feed-u"><small>${L('من:', 'From:', 'من:')}</small>${people.map((u) => `<button class="feed-p${newsF.u === u ? ' on' : ''}${newsF.u && newsF.u !== u ? ' off' : ''}" aria-pressed="${newsF.u === u}" data-act="news-u" data-u="${esc(u)}" title="${esc(D.name(u))}" aria-label="${esc(D.name(u))}">${D.avatar(u, 'sm')}<span dir="auto">${esc(D.name(u))}</span></button>`).join('')}${newsF.u ? `<button class="lnk sm" data-act="news-u" data-u="">${L('الكل', 'All')}</button>` : ''}</div>` : ''}
       </div>` : picked}
       <div id="news-list">${body}</div></section>`;
   }

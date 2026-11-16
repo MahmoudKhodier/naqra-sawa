@@ -509,7 +509,7 @@
       ${n.text ? `<p class="nc-text${n.kind === 'quote' ? ' quote' : ''}" dir="auto" data-act="open-note" data-nid="${esc(n.id)}">${esc(n.text.length > 420 ? n.text.slice(0, 400).replace(/\s+\S*$/, '') + '…' : n.text)}</p>${n.text.length > 420 ? `<button class="lnk nc-more" data-act="open-note" data-nid="${esc(n.id)}">${L('اقرأ الباقي', 'Read more', 'اقرأ البقية')}</button>` : ''}` : ''}
       <footer class="nc-acts">
         ${V.rxPill ? V.rxPill('note', n.id) : ''}
-        <button class="pill nc-reply" data-act="open-note" data-nid="${esc(n.id)}" aria-label="${L('ردّ', 'Reply', 'ردّ')}${rc ? ' • ' + L.num(rc) : ''}">${icon('chat')}<span>${rc ? L.num(rc) : L('ردّ', 'Reply', 'ردّ')}</span></button>
+        <button class="pill nc-reply" data-act="open-note" data-nid="${esc(n.id)}" aria-label="${L('ردّ', 'Reply', 'ردّ')}${rc ? ' • ' + L.num(rc) : ''}">${icon('chat')}<span>${rc ? L.count(rc, 'reply') : L('ردّ', 'Reply', 'ردّ')}</span></button>
         <span class="nc-gap"></span>
         ${n.page && book && !isTake ? `<button class="nc-page" data-act="note-page" data-nid="${esc(n.id)}" aria-label="${L(`روح لمكانها في ص ${L.num(n.page)}`, `Go to it on p. ${n.page}`, `اذهب إلى مكانها في ص ${L.num(n.page)}`)}" title="${L(`مكانها في الكتاب • ص ${L.num(n.page)}`, `Where it is in the book • p. ${n.page}`, `مكانها في الكتاب • ص ${L.num(n.page)}`)}">${icon('book')}<span>${L('ص', 'p.')} ${L.num(n.page)}</span></button>` : ''}
       </footer>

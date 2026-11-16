@@ -561,7 +561,7 @@ const appState = (page) =>
 
     await step('A makes B an admin; B gets admin rights live (Edit button, no reload)', async () => {
       const mB = await mark(pages.B);
-      await memberMenu(pages.A, ctx.Buid, /خلّيه مشرف|Make admin/);
+      await memberMenu(pages.A, ctx.Buid, /الإشراف|Make admin/);
       await until(pages.A, 'A sees B as admin', (u) => window.A.P.role(u) === 'admin', ctx.Buid);
       const db = await env.fake.sql('select role from public.circle_members where circle_id = $1 and user_id = $2', [ctx.circleId, ctx.Buid]);
       assert(db[0].role === 'admin', 'role not admin in DB');

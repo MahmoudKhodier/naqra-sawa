@@ -600,5 +600,5 @@
     P.checkReceived();
   };
   // a member's menu: throw something at them
-  if (V.addMemberMenu) V.addMemberMenu((uid) => (P.canThrowAt(uid) ? { ic: 'sparkle', t: L('ارمي عليه حاجة 😄', 'Throw something 😄', 'ارمِ عليه شيئًا 😄'), fn: () => P.throwSheet(uid) } : null));
+  if (V.addMemberMenu) V.addMemberMenu((uid) => (P.canThrowAt(uid) ? { ic: 'sparkle', t: L(`ارمي حاجة على ⁨${esc(D.name(uid))}⁩ 😄`, 'Throw something 😄', `ارمِ شيئًا على ⁨${esc(D.name(uid))}⁩ 😄`), fn: () => P.throwSheet(uid) } : null));
 })();
