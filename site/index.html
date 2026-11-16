@@ -3330,7 +3330,7 @@ button.wm-c:hover { border-color: var(--line); }
 .rd.land .rd-bot .rd-pg { flex-direction: column; gap: 0; padding-top: 6px; border-top: 1px solid var(--rd-sep); font-size: .75rem; }
 .rd.land .rd-bot .rd-pg input { width: 44px !important; height: 30px; }
 .tool-eye-w { position: relative; display: inline-flex; }
-.tool-eye-w .rd-ahead { position: absolute; top: 2px; inset-inline-start: 2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; text-align: center; background: var(--gold); color: var(--gold-ink); box-shadow: 0 0 0 2px var(--rd-bar); font: 700 .75rem/18px var(--f-ui); pointer-events: none; }
+.tool-eye-w .rd-ahead { position: absolute; top: -6px; inset-inline-start: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; text-align: center; background: var(--gold); color: var(--gold-ink); box-shadow: 0 0 0 2px var(--rd-bar); font: 700 .75rem/18px var(--f-ui); pointer-events: none; }
 .tool-eye-w .rd-ahead b { margin: 0; }
 .eye-n { min-width: 18px; height: 18px; font: 700 .75rem/18px var(--f-ui); }
 /* the slider: the pages read, the portion you are in, bookmarks and chapters as small marks; friends above */
@@ -3370,7 +3370,7 @@ button.wm-c:hover { border-color: var(--line); }
 .rx-m i { position: absolute; top: -7px; inset-inline-start: -8px; min-width: 16px; height: 16px; padding: 0 4px; margin: 0; border-radius: 8px; background: var(--rd-ink); color: var(--rd-page); font: 700 .75rem/16px var(--f-ui); text-align: center; }
 .rx-m.mine { box-shadow: 0 0 0 1.5px var(--gold), 0 1px 3px rgb(0 0 0 / .14); }
 /* «وقفت هنا»: a light band behind the line from where it starts, and a ribbon in the margin */
-.place-line { left: var(--tx0, 7%); right: calc(100% - var(--tx1, 93%)); height: 2.6%; border: 0; transform: translateY(-50%); border-radius: 4px; background: linear-gradient(to left, color-mix(in srgb, var(--place-c) 22%, transparent), color-mix(in srgb, var(--place-c) 4%, transparent) 75%); z-index: 1; }
+.place-line { left: var(--tx0, 7%); right: calc(100% - var(--tx1, 93%)); height: 2.6%; border: 0; transform: translateY(-50%); border-radius: 4px 4px 0 0; background: linear-gradient(to left, color-mix(in srgb, var(--place-c) 12%, transparent), color-mix(in srgb, var(--place-c) 2%, transparent) 75%); box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--place-c) 75%, transparent); z-index: 1; }
 .rd-pages.ltr .place-line { background: linear-gradient(to right, color-mix(in srgb, var(--place-c) 22%, transparent), color-mix(in srgb, var(--place-c) 4%, transparent) 75%); }
 .place-line::before { display: none; }
 .pl-tab, .pg[data-side="r"] .pl-tab, .pg[data-side="l"] .pl-tab { top: 50%; right: auto; left: calc(100% + 4px); transform: translateY(-50%); width: 19px; height: 22px; padding: 0 0 0 4px; gap: 0; justify-content: center; border-radius: 0 4px 4px 0; clip-path: polygon(6px 0, 100% 0, 100% 100%, 6px 100%, 0 50%); box-shadow: none; }
@@ -3651,6 +3651,10 @@ button.wm-c:hover { border-color: var(--line); }
 /* the eye sideways sits in the top rail beside «أأ» (placeEye), a button like its neighbours, room above for its 👀 */
 .rd.land .tool-eye-w { margin-top: 8px; }
 .rd.land .tool-eye-w .tool { width: 44px; height: 40px; min-height: 0; padding: 0; border-radius: 14px; }
+.rd.land .tool, .rd.land .rd-top .ib, .rd.land .rd-lookt { border-radius: 14px; box-shadow: inset 0 0 0 1px var(--rd-sep), 0 2px 0 var(--rd-sep); }
+.rd.land .tool.on { box-shadow: 0 4px 12px color-mix(in srgb, var(--lapis) 35%, transparent); }
+.rd .tool[data-tool="hl"]:not(.on) .ic { color: var(--gold-t); }
+.rd .tool[data-tool="pin"]:not(.on) .ic { color: var(--jade); }
 .rd.land .rd-hint { order: 3; }
 .rd.land .rd-scrub { order: 4; }
 .rd.land .rd-bot .rd-pg { order: 5; font-size: var(--fs-cap); }
@@ -3760,6 +3764,18 @@ button.wm-c:hover { border-color: var(--line); }
 .rd .rd-pages.ltr .pl-tab { right: auto; left: calc(100% + 1px); }
 /* Landscape phones (short and wide): the tab bar becomes a slim rail on the start side, the top bar one slim row,
    and sheets sit in the middle using the height. Portrait and desktop are unchanged. */
+@media (max-height: 260px) {
+  :root .sh-body:has(> #nk-text) { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 8px; }
+  :root .sh-body:has(> #nk-text) > :is(.crop-prev, .pin-prev, .colors, .vis, .rd-onlyme) { display: none; }
+  :root .sh-body:has(> #nk-text) .seg-pick { flex: none; display: flex; }
+  :root .sh-body:has(> #nk-text) .seg-pick .sp:not(.on) { display: none; }
+  :root .sh-body:has(> #nk-text) > #nk-text { flex: 1 1 auto; min-width: 0; min-height: 48px; max-height: 88px; margin: 0; }
+  :root .sh-body:has(> #nk-text) > .row-btns { flex: none; flex-wrap: nowrap; position: static; margin: 0; padding: 0; background: none; box-shadow: none; }
+  :root .sh-body:has(> #nk-text) > .row-btns .btn { min-height: 44px; flex: 0 0 auto; font-size: var(--fs-body); }
+  :root .sh-body:has(> .nt) :is(.nt-head, .nt-crop, .nt-acts, .nt-movehint, .nt-more, .replies, .rd-wline) { display: none; }
+  :root .sh-body:has(> .nt) .nt-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 0 0 4px; }
+  .sh-head { padding-block: 0; }
+}
 @media (orientation: landscape) and (max-height: 500px) {
   .shell { flex-direction: row; }
   .nav { position: sticky; top: 0; inset: auto; height: 100vh; height: 100dvh; width: auto; flex: none; flex-direction: column; justify-content: center; gap: 2px; padding: max(6px, env(safe-area-inset-top, 0px)) 6px max(6px, env(safe-area-inset-bottom, 0px)); border-top: 0; border-inline-end: 1px solid var(--line); background: var(--card); backdrop-filter: none; -webkit-backdrop-filter: none; overflow-y: auto; scrollbar-width: none; }
@@ -3798,6 +3814,11 @@ button.wm-c:hover { border-color: var(--line); }
   .menu-sheet .rdm-g .menu { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .menu-sheet .rdm-g .mi { padding: 6px 8px; gap: 8px; font-size: var(--fs-sm); line-height: 1.35; }
   .menu-sheet .rdm-g h4 { margin: 8px 4px 6px; }
+  .sh-body:has(> #nk-text) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: 18px; align-items: start; }
+  .sh-body:has(> #nk-text) > * { grid-column: 1; min-width: 0; }
+  .sh-body:has(> #nk-text) > #nk-text { grid-column: 2; grid-row: 1 / span 3; align-self: stretch; min-height: 132px; margin: 0; }
+  .sh-body:has(> #nk-text) > :is(.vis, .rd-onlyme) { grid-column: 2; }
+  .sh-body:has(> #nk-text) > .row-btns { grid-column: 1 / -1; }
   body:has(.rd.land) .sheet-wrap:not(.side) { padding-left: calc(max(8px, env(safe-area-inset-left, 0px)) + 68px); padding-right: calc(max(8px, env(safe-area-inset-right, 0px)) + 68px); }
   .rdm-row { justify-content: flex-start; gap: 20px; }
   .rdm-l { min-width: 7em; }

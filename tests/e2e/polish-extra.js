@@ -3,7 +3,9 @@
 const orientations = ['upright', 'sideways'];
 const readerKinds = ['tools', 'highlight-made', 'note', 'contents', 'notes', 'eye', 'menu', 'heading', 'book', 'zoom'];
 const READER = orientations.flatMap((o) => readerKinds.map((k) => `reader-use-${o}-${k}`));
-const EXTRA_READER = orientations.map((o) => `reader-use-${o}-highlight-tool`);
+const EXTRA_READER = [...orientations.map((o) => `reader-use-${o}-highlight-tool`), 'reader-use-sideways-typing-reply', 'reader-use-sideways-typing-note'];
+// Typing sideways with the Android keyboard up: the window is the strip above the keyboard (844×160)
+const KEYBOARD_UP = { width: 844, height: 160 };
 const STRESS = ['stress-book-title', 'stress-race-15', 'stress-board-15', 'stress-members-15', 'stress-progress-15', 'stress-plan-calendar', 'stress-plan-list', 'stress-news-long', 'stress-news-reply', 'stress-reader-long', 'stress-reader-reply', 'stress-notebook-many'];
 const STATES = ['state-reader-preparing', 'state-reader-no-file', 'state-offline-reaction', 'state-upload-failed', 'state-signin-error', 'state-invite-invalid'];
 const catalog = { reader: [...READER, ...EXTRA_READER], stress: STRESS, states: STATES };
@@ -106,6 +108,28 @@ async function reader(C, p, S) {
       await C.T(400);
     }, { number: numbers[name], group: 'reader', reader: true, keep: true });
     if (highlight) await p.evaluate((id) => window.A.D.del('notes/' + id), highlight);
+  }
+  for (const k of ['typing-reply', 'typing-note']) {
+    const name = `reader-use-sideways-${k}`;
+    if (!C.selected(name)) continue;
+    await C.view(p, name, async () => {
+      await readerOpen(C, p, S.B1, 'sideways');
+      if (k === 'typing-reply') {
+        await p.evaluate(() => window.A.V.openNote('pn13'));
+        await C.sheetUp(p);
+        await p.click('.nt .composer textarea');
+        await p.keyboard.type('أنا رأيي حاشية ابن عابدين، وكمان');
+      } else {
+        await p.evaluate((bookId) => window.A.V.composeNote({ bookId, page: 17, rect: { x: 0.2, y: 0.3, w: 0.5, h: 0.03 }, crop: null }), S.B1);
+        await C.sheetUp(p);
+        await p.click('[data-kind="note"]');
+        await p.click('#nk-text');
+        await p.keyboard.type('الفكرة دي حلوة، محتاجين نرجع لها');
+      }
+      await p.setViewportSize(KEYBOARD_UP);
+      await C.T(500);
+    }, { number: numbers[name], group: 'reader', reader: true, keep: true });
+    await p.setViewportSize({ width: 844, height: 390 });
   }
   await C.closeAll(p);
   await p.setViewportSize({ width: 390, height: 844 });

@@ -664,7 +664,7 @@ async function pickOpt(p, act, v) {
       const counted = await p.evaluate(({ id, pg }) => window.A.U.rangesHas((window.A.D.prog(id) || {}).seen, pg), { id: ctx.book.id, pg: far });
       assert(counted, 'page not counted after «كمّل من هنا»');
       // take them back off
-      await menu(p, 'شيل صفحات من المقروء');
+      await menu(p, 'شيل من المقروء');
       await p.waitForSelector('#uc-form');
       await p.fill('#uc-from', String(far));
       await p.fill('#uc-to', String(far + 1));

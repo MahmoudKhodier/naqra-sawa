@@ -1665,13 +1665,13 @@
       else {
         const x = Math.min(d.x0, d.x), y = Math.min(d.y0, d.y);
         rect = { x: r4(x), y: r4(y), w: r4(Math.abs(d.x - d.x0)), h: r4(Math.abs(d.y - d.y0)) };
+        // on the lines it covers, top to bottom of the words (when the file has words); a flat drag takes its line
+        const s = rect.w < 0.02 ? rect : snapRect(d.p, rect);
+        if (s.snap) rect = { x: r4(s.x), y: r4(s.y), w: r4(s.w), h: r4(s.h) };
         if (rect.w < 0.02 || rect.h < 0.008) {
           if (d.el) d.el.remove();
           return;
         }
-        // on the lines it covers, top to bottom of the words (when the file has words)
-        const s = snapRect(d.p, rect);
-        if (s.snap) rect = { x: r4(s.x), y: r4(s.y), w: r4(s.w), h: r4(s.h) };
       }
       const crop = rect.w ? cropOf(d.p, rect) : null;
       if (st.mode === 'pin' && e.pointerType !== 'mouse') swallowGhostClick(e.clientX, e.clientY);
@@ -1765,8 +1765,13 @@
   function snapRect(p, r) {
     const lines = st && st.lineCache && st.lineCache.get(p);
     if (!Array.isArray(lines) || !lines.length) return r;
-    const y0 = r.y, y1 = r.y + r.h;
-    const hit = lines.filter((l) => Math.min(l.b, y1) - Math.max(l.t, y0) > Math.min((l.b - l.t) * 0.35, r.h * 0.5));
+    let y0 = r.y, y1 = r.y + r.h;
+    if (r.h < 0.008) {
+      const on = lines.find((l) => y0 >= l.t - 0.004 && y0 <= l.b + 0.004);
+      if (!on) return r;
+      (y0 = on.t), (y1 = on.b);
+    }
+    const hit = lines.filter((l) => Math.min(l.b, y1) - Math.max(l.t, y0) > Math.min((l.b - l.t) * 0.35, (y1 - y0) * 0.5));
     if (!hit.length) return r;
     const t = Math.min(...hit.map((l) => l.t)), b = Math.max(...hit.map((l) => l.b));
     const pad = 0.004;
@@ -3231,7 +3236,7 @@
       ]],
       [L('الورد ده', 'This portion', 'هذا الورد'), [
         ...boundItems(),
-        st.counted.size || (D.prog(st.bookId) || {}).seen ? { ic: 'scroll', t: L('شيل صفحات من المقروء', 'Un-count pages', 'أزل صفحات من المقروء'), fn: uncountSheet } : null,
+        st.counted.size || (D.prog(st.bookId) || {}).seen ? { ic: 'scroll', t: L('شيل من المقروء', 'Un-count pages', 'أزل صفحات من المقروء'), fn: uncountSheet } : null,
       ]],
       [L('الكتاب', 'The book', 'الكتاب'), [
         st.priv ? null : { ic: 'chat', t: L('نقاش الكتاب', 'Book discussion'), fn: () => { R.close(); A.V.go('book-' + b.id, { tab: 'talk' }); } },
@@ -3347,9 +3352,9 @@
     // the portion's pages sheet, ending it on this page; there the owner picks where the difference goes
     const go = (i) => A.V.wirdPages(st.book, i, { to: st.cur });
     if (st.cur < w.to && ws[k + 1])
-      items.push({ ic: 'calendar', t: L(`الورد ${L.num(w.n)} يخلص في الصفحة دي`, `End portion ${w.n} on this page`, `اجعل الورد ${L.num(w.n)} ينتهي في هذه الصفحة`), fn: () => go(k) });
+      items.push({ ic: 'calendar', t: L(`الورد ${L.num(w.n)} يخلص هنا`, `End portion ${w.n} on this page`, `اجعل الورد ${L.num(w.n)} ينتهي في هذه الصفحة`), fn: () => go(k) });
     if (k > 0 && st.cur < w.to && st.cur - w.from < 5)
-      items.push({ ic: 'calendar', t: L(`الورد ${L.num(ws[k - 1].n)} يكمّل لحد الصفحة دي`, `Extend portion ${ws[k - 1].n} to this page`, `مُدّ الورد ${L.num(ws[k - 1].n)} حتى هذه الصفحة`), fn: () => go(k - 1) });
+      items.push({ ic: 'calendar', t: L(`الورد ${L.num(ws[k - 1].n)} يكمّل لهنا`, `Extend portion ${ws[k - 1].n} to this page`, `مُدّ الورد ${L.num(ws[k - 1].n)} حتى هذه الصفحة`), fn: () => go(k - 1) });
     return items;
   }
 

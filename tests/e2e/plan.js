@@ -175,7 +175,7 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       await until(a, 'reader on 21', () => window.A.R.isOpen() && window.A.R.current().page === 21, null, 15000);
       await T(600);
       await a.evaluate(() => document.querySelector('.rd [data-act="more"]').click());
-      await a.click('.mi:has-text("الورد ٣ يخلص في الصفحة دي")');
+      await a.click('.mi:has-text("الورد ٣ يخلص هنا")');
       await a.waitForSelector('#wp-form');
       await a.click('#wp-form [data-mode="next"]');
       await a.click('#wp-form .row-btns.end > .btn:last-child');
@@ -186,7 +186,7 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       await a.evaluate(() => window.A.R.goTo(23, false));
       await until(a, 'on 23', () => window.A.R.current().page === 23);
       await a.evaluate(() => document.querySelector('.rd [data-act="more"]').click());
-      await a.click('.mi:has-text("الورد ٣ يكمّل لحد الصفحة دي")');
+      await a.click('.mi:has-text("الورد ٣ يكمّل لهنا")');
       await a.waitForSelector('#wp-form');
       await a.click('#wp-form .row-btns.end > .btn:last-child');
       await until(a, 'extended', () => [...window.A.S.books.values()][0].wirds[2].to === 23);
