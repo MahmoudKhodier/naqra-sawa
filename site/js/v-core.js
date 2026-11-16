@@ -436,7 +436,7 @@
     return `<div class="hs-list">
       ${row(`flame ${sv.n ? (sv.risk ? 'risk' : 'hot') : 'cold'}`, icon('flame'), sv.n ? `${L.num(sv.n)} ${sv.unit}` : L.num(0), sv.weekly ? L('أسابيع قراية ورا بعض', 'Reading weeks in a row', 'أسابيع قراءة متتالية') : L('أيام قراية ورا بعض', 'Reading days in a row', 'أيام قراءة متتالية'), sv.risk || sv.weekly ? sv.hint : '')}
       ${row('freeze', icon('snow'), L.num(s.freezes || 0), L('حماية للسلسلة', 'Streak freezes', 'حماية للسلسلة'), fz)}
-      ${coinsOn ? row('coins', '<span class="coin">📄</span>', L.num(n), L('ورقاتك', 'Your sheets', 'أوراقك'), L('ورقة لكل صفحة تقراها هنا', 'One for each page you read here', 'ورقة لكل صفحة تقرؤها هنا'), `<button class="btn sm ghost coins-h" data-act="coins-go" data-close>${L('العب بيها', 'Play', 'العب بها')}</button>`) : ''}
+      ${coinsOn ? row('hs-coins', '<span class="coin">📄</span>', L.num(n), L('ورقاتك', 'Your sheets', 'أوراقك'), L('ورقة لكل صفحة تقراها هنا', 'One for each page you read here', 'ورقة لكل صفحة تقرؤها هنا'), `<button class="btn sm ghost coins-h" data-act="coins-go" data-close>${L('العب بيها', 'Play', 'العب بها')}</button>`) : ''}
       ${row('lvl', icon('star'), L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`), esc(G.title(s.lv)), `<i class="hs-bar"><i style="width:${pct}%"></i></i>${L(`فاضل ${L.num(s.toNext)} XP للمستوى الجاي`, `${s.toNext} XP to the next level`, `بقي ${L.num(s.toNext)} XP للمستوى التالي`)}`)}
     </div>
     <div class="row-btns foot"><button class="btn" data-go="me" data-close>${L('افتح صفحتي', 'Open my page', 'افتح صفحتي')}</button></div>`;

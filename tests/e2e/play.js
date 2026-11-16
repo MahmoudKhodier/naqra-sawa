@@ -99,8 +99,8 @@ const closeAll = async (p) => {
       await a.evaluate(() => window.A.V.go('home'));
       await a.waitForSelector('#hud [data-act="hud-sheet"]');
       await a.click('#hud [data-act="hud-sheet"]');
-      await a.waitForSelector('.hud-sheet .hs-row.coins .coins-h');
-      assert(/١٠/.test(await a.textContent('.hud-sheet .hs-row.coins')), 'not 10 in «حصيلتك»');
+      await a.waitForSelector('.hud-sheet .hs-row.hs-coins .coins-h');
+      assert(/١٠/.test(await a.textContent('.hud-sheet .hs-row.hs-coins')), 'not 10 in «حصيلتك»');
       await a.click('.hud-sheet .coins-h');
       await a.waitForSelector('.playc');
       await a.waitForFunction(() => !document.querySelector('.hud-sheet'));
