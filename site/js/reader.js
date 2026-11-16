@@ -1413,6 +1413,7 @@
     const chip = st.root.querySelector('#rd-today');
     if (chip) {
       chip.innerHTML = `${U.icon('scroll')}<b>+${L.num(st.sessionPages)}</b>`;
+      chip.hidden = false;
       chip.classList.remove('pop');
       void chip.offsetWidth;
       chip.classList.add('pop');
@@ -2163,7 +2164,7 @@
       <header class="rd-top">
         <button class="ib" data-act="close" aria-label="${L('رجوع', 'Back')}">${U.icon('back', 'flip')}</button>
         <div class="rd-title"><button class="rd-hstrip" id="rd-hstrip" data-act="hd-toc" hidden></button><b class="rd-bt" dir="auto">${st.priv ? `<span class="rd-lock" title="${L('كتاب ليك لوحدك', 'A book only you can see', 'كتاب لك وحدك')}">${U.icon('lock')}</span>` : ''}${U.esc(b.title)}</b><small class="rd-sub"><span class="rd-bt2" dir="auto">${U.esc(b.title)}</span><span id="rd-wird"></span></small></div>
-        <span class="rd-today" id="rd-today" title="${L('صفحات قريتها في الجلسة دي', 'Pages read this session', 'صفحات قرأتها في هذه الجلسة')}">${U.icon('scroll')}<b>+${L.num(0)}</b></span>
+        <span class="rd-today" id="rd-today" hidden title="${L('صفحات قريتها في الجلسة دي', 'Pages read this session', 'صفحات قرأتها في هذه الجلسة')}">${U.icon('scroll')}<b>+${L.num(0)}</b></span>
         <div class="rd-acts">
           <button class="ib hide-sm" data-act="zout" aria-label="${L('تصغير', 'Zoom out')}">${U.icon('zout')}</button>
           <button class="ib hide-sm zl" data-act="fit" id="rd-zoom" aria-label="${L('ملء العرض', 'Fit width')}">${zoomText()}</button>
@@ -2311,7 +2312,8 @@
       bar.innerHTML = html;
       line.querySelector('.wl-segs').innerHTML = html;
       line.querySelector('.wl-t').textContent = `${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)} • ${L.num(Math.min(total, Math.max(1, st.cur - w.from + 1)))}/${L.num(total)}`;
-      tag.innerHTML = `<small>${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}</small><b>${L.num(Math.min(total, Math.max(1, st.cur - w.from + 1)))}/${L.num(total)}</b>`;
+      tag.title = L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`);
+      tag.innerHTML = `<small>${L(`الورد ${L.num(w.n)}`, `Part ${w.n}`)}</small><b>${L.num(Math.min(total, Math.max(1, st.cur - w.from + 1)))}/${L.num(total)}</b>`;
     }
     bar.classList.toggle('many', many);
     line.classList.toggle('many', many);
