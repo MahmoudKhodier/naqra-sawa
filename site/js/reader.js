@@ -1551,8 +1551,13 @@
     // «وقفت هنا»: a ribbon in the end margin (the start has the marks) and a light band behind the line (never a
     // rule through the words), and dots along that margin to put it on any line with one tap.
     const pl = placeOf(st.bookId);
-    if (pl && pl.p === p && (pl.manual || pl.y > 0.02))
-      html += `<div class="place-line" style="top:${pl.y * 100}%"><button class="pl-tab" data-act="place-off" title="${L('وقفت هنا — دوس تشيلها', 'Stopped here — tap to remove', 'توقفت هنا — اضغط لإزالتها')}" aria-label="${L('شيل علامة وقفت هنا', 'Remove the stopped-here line', 'أزل علامة وقفت هنا')}">${U.icon('bookmark')}</button></div>`;
+    if (pl && pl.p === p && (pl.manual || pl.y > 0.02)) {
+      const ls = st.lineCache && st.lineCache.get(p);
+      const mid = (l) => (l.t + l.b) / 2;
+      const ln = Array.isArray(ls) && ls.length ? ls.reduce((a, l) => (Math.abs(mid(l) - pl.y) < Math.abs(mid(a) - pl.y) ? l : a)) : null;
+      const at = ln && Math.abs(mid(ln) - pl.y) < 0.06 ? ln : null;
+      html += `<div class="place-line" style="top:${(at ? mid(at) : pl.y) * 100}%${at ? `;height:${(at.b - at.t + 0.008) * 100}%` : ''}"><button class="pl-tab" data-act="place-off" title="${L('وقفت هنا — دوس تشيلها', 'Stopped here — tap to remove', 'توقفت هنا — اضغط لإزالتها')}" aria-label="${L('شيل علامة وقفت هنا', 'Remove the stopped-here line', 'أزل علامة وقفت هنا')}">${U.icon('bookmark')}</button></div>`;
+    }
     if (R.pillsPref() && D.canWrite()) {
       const n = R.pillCount();
       // over the part of the page that shows (scrolling cuts the blank top and bottom off)
@@ -2197,7 +2202,7 @@
   }
 
   /* The eye («what shows on the pages») sits in the dock upright; sideways it goes up the other rail beside «أأ»
-     (both are about how the page looks), so the tools rail keeps its room for the slider and the friends on it. */
+     (both are about how the page looks), so the tools rail keeps its room for the slider. */
   function placeEye() {
     const w = st && st.root && st.root.querySelector('.tool-eye-w');
     if (!w) return;
@@ -2225,7 +2230,7 @@
     st.ahead = n; // also said in the eye's panel, by «من غير حرق»
     if (n && el.dataset.n !== String(n)) {
       el.dataset.n = String(n);
-      el.innerHTML = `👀<b>${L.num(n)}</b>`;
+      el.innerHTML = `<b>${L.num(n)}</b>`;
       const t = L(`${L.count(n, 'note')} من الحلقة مستنياك في الصفحات الجاية`, `${n} note${n > 1 ? 's' : ''} from the circle wait for you ahead`, `${L.count(n, 'note')} من الحلقة بانتظارك في الصفحات القادمة`);
       el.title = t;
       el.setAttribute('aria-label', t);
@@ -2653,24 +2658,13 @@
     const prog = D.prog(st.bookId);
     let seenBar = '';
     if (prog && prog.seen) for (const r of prog.seen) seenBar += `<i class="seen" style="${side}:${pos(r[0])}%;${dim}:${Math.max(0.4, pos(r[1]) - pos(r[0]))}%"></i>`;
-    const live = new Map(D.readingNow(st.bookId).map((x) => [x.uid, x.p]));
-    let others = '';
-    let k = 0;
-    for (const p of D.bookProgs(st.bookId)) {
-      if (p.u === S.me || k > 10) continue;
-      const at = live.has(p.u) ? live.get(p.u) : p.last || 1;
-      others += `<span class="sm-av${live.has(p.u) ? ' live' : ''}" style="${side}:${pos(at)}%" title="${U.esc(D.name(p.u))} • ${L.num(at)}">${D.avatar(p.u, 'xs')}</span>`;
-      live.delete(p.u);
-      k++;
-    }
-    for (const [uid, at] of live) others += `<span class="sm-av live" style="${side}:${pos(at || 1)}%" title="${U.esc(D.name(uid))}">${D.avatar(uid, 'xs')}</span>`;
     const mk = (S.priv && S.priv.marks && S.priv.marks[st.bookId]) || {};
     let ticks = '';
     for (const k of Object.keys(mk)) if (mk[k]) ticks += `<i class="bm-tick" style="${side}:${pos(+k)}%"></i>`;
     if (st.front !== st.cur) ticks += `<i class="front-tick" style="${side}:${pos(st.front)}%"></i>`;
     if (A.Hd) for (const h of A.Hd.list(st.bookId)) if (h.l === 1) ticks += `<i class="hd-tick" style="${side}:${pos(h.p)}%"></i>`;
     el.setAttribute('aria-valuenow', st.cur);
-    el.innerHTML = `<div class="trk">${segs}${seenBar}${ticks}</div>${others}<span class="thumb" style="${side}:${pos(st.cur)}%"><b>${L.num(st.cur)}</b></span>`;
+    el.innerHTML = `<div class="trk">${segs}${seenBar}${ticks}</div><span class="thumb" style="${side}:${pos(st.cur)}%"><b>${L.num(st.cur)}</b></span>`;
   }
 
   function showLoading(on, f = 0, part) {
