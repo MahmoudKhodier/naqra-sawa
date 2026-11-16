@@ -586,7 +586,7 @@
     const c = A.Q ? A.Q.chest() : { reward: 'wisdom' };
     U.chime('big');
     if (c.big) U.confetti(1.2);
-    const lines = [`<span class="gold-t">${L('مهام اليوم', 'Daily quests')} <b>${L.xp(G.XP.quests)}</b></span>`];
+    const lines = [`<span class="gold-t">${L('مهام النهارده', 'Daily quests', 'مهام اليوم')} <b>${L.xp(G.XP.quests)}</b></span>`];
     if (c.bonus) lines.push(`<span class="gold-t">${L('المهمة الإضافية', 'Bonus quest', 'المهمة الإضافية')} <b>${L.xp(G.XP.bonus)}</b></span>`);
     if (c.reward === 'xp') lines.push(`<span class="gold-t">${L('مفاجأة الصندوق', 'Chest surprise', 'مفاجأة الصندوق')} <b>${L.xp(G.XP.chestXp)}</b></span>`);
     if (c.reward === 'fz') lines.push(`<span class="sky-t">${icon('snow')}${L('حماية للسلسلة: لو فوّت يوم، سلسلتك محمية', 'A streak freeze: miss a day and your streak is safe', 'حماية للسلسلة: إن فاتك يوم فسلسلتك محمية')}</span>`);

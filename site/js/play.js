@@ -361,7 +361,8 @@
     const end = () => {
       markSeen(list[list.length - 1].at);
       const who = [...new Set(list.map((t) => t.by))].slice(0, 2);
-      cap.textContent = list.length > shown.length ? L(`و${L.num(list.length - shown.length)} كمان — عايز ترد؟`, `and ${list.length - shown.length} more — throw something back?`, `و${L.num(list.length - shown.length)} غيرها — أتريد الرد؟`) : L('عايز ترد؟ 😏', 'Throw something back? 😏', 'أتريد الرد؟ 😏');
+      const sum = `${[...new Set(shown.map((t) => P.item(t.it)[1]))].join(' ')} ${L('من', 'from', 'من')} ${who.map((u) => D.name(u)).join(L(' و', ' & ', ' و'))} — `;
+      cap.textContent = sum + (list.length > shown.length ? L(`و${L.num(list.length - shown.length)} كمان — عايز ترد؟`, `and ${list.length - shown.length} more — throw something back?`, `و${L.num(list.length - shown.length)} غيرها — أتريد الرد؟`) : L('عايز ترد؟ 😏', 'Throw something back? 😏', 'أتريد الرد؟ 😏'));
       const acts = box.querySelector('.pl-sc-acts');
       acts.hidden = false;
       acts.innerHTML = who.map((u, n) => `<button class="btn ${n === 0 ? 'gold' : 'ghost'}" data-back="${esc(u)}">${L(`ردّ على ${esc(D.name(u))}`, `Back at ${esc(D.name(u))}`, `ردّ على ${esc(D.name(u))}`)}</button>`).join('') + `<button class="btn ghost" data-ok>${L('تمام', 'OK', 'حسنًا')}</button>`;

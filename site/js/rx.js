@@ -156,7 +156,7 @@
     else el.querySelectorAll('.lot').forEach((i) => (i.textContent = i.dataset.fb));
     const r = btn.getBoundingClientRect();
     const w = el.offsetWidth, h = el.offsetHeight;
-    el.style.left = U.clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8) + 'px';
+    el.style.left = U.clamp(r.left + r.width / 2 - w / 2, 16, innerWidth - w - 16) + 'px';
     const above = r.top - h - 14;
     el.style.top = (above > 8 ? above : Math.min(innerHeight - h - 8, r.bottom + 14)) + 'px';
     bar = { el, kind, id, btn };

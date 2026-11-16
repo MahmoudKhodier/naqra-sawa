@@ -793,7 +793,11 @@
     U.store.set(key, now);
     if (!prev) return;
     if (V.freezeNotices) V.freezeNotices(prev, now);
-    if (now.lv > prev.lv) setTimeout(() => V.levelUp(now.lv), 400);
+    if (now.lv > prev.lv) {
+      let tries = 0;
+      const lvUp = () => (A.Play && A.Play._replaying && A.Play._replaying() && tries++ < 40 ? setTimeout(lvUp, 500) : V.levelUp(now.lv));
+      setTimeout(lvUp, 400);
+    }
     const newB = now.badges.filter((id) => !prev.badges.includes(id) && G.BADGES.some((x) => x.id === id));
     if (newB.length > 3) {
       setTimeout(() => {
@@ -917,8 +921,8 @@
           ${onTime ? `<span>${L('في الميعاد', 'On time', 'في الموعد')} <b>${L.xp(G.XP.onTime)}</b></span>` : ''}
           ${!someoneFirst ? `<span class="gold-t">${L('أول واحد يخلّص!', 'First to finish!', 'أول من أنهاه!')} <b>${L.xp(G.XP.first)}</b></span>` : ''}
         </div>
-        <p>${L('اكتب خلاصتك في سطرين عشان صحابك يستفيدوا', 'Share your takeaway in a couple of lines so friends can learn from it', 'اكتب خلاصتك في سطرين ليستفيد منها أصدقاؤك')} (${L.xp(G.XP.take)})</p>
-        <div class="row-btns center"><button class="btn gold" data-take autofocus>${icon('sparkle')}${L('اكتب خلاصتي', 'Write my takeaway')}</button><button class="btn ghost" data-close>${L('بعدين', 'Later', 'لاحقًا')}</button></div>
+        <p>${L('اكتب خلاصتك في سطرين عشان صحابك يستفيدوا', 'Share your takeaway in a couple of lines so friends can learn from it', 'اكتب خلاصتك في سطرين ليستفيد منها أصدقاؤك')}</p>
+        <div class="row-btns center"><button class="btn gold" data-take autofocus>${icon('sparkle')}${L('اكتب خلاصتي', 'Write my takeaway')} <small class="xp-hint">${L.xp(G.XP.take)}</small></button><button class="btn ghost" data-close>${L('بعدين', 'Later', 'لاحقًا')}</button></div>
         ${others ? `<small class="muted">${L('شوف مين لسه، وشجّعهم من صفحة الكتاب', 'See who is still reading and cheer them on from the book page', 'شاهد من ما زالوا يقرؤون، وشجّعهم من صفحة الكتاب')}</small>` : ''}
       </div>`,
       onMount: (body, api) =>

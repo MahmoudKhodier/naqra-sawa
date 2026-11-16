@@ -291,7 +291,7 @@
       </div>`;
     };
     V.sheet({
-      title: `${icon(KIND_IC[n0.kind] || 'note')} ${book ? esc(book.title) : n0.xt ? esc(n0.xt) : ''}`,
+      title: `${icon(book ? 'book' : KIND_IC[n0.kind] || 'note')} ${book ? esc(book.title) : n0.xt ? esc(n0.xt) : ''}`,
       html: body(n0),
       onData: (el) => V.patch(el, body(get())),
       onMount: (el, api) => {
