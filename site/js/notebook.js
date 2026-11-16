@@ -111,7 +111,7 @@
     const qn = norm(q.trim());
     const kind = KINDS.includes(opts.k) ? opts.k : '';
     const head = (title, back, sub) => `<button class="back" data-act="${back ? 'qn-books' : 'qn-back'}">${icon('back', 'flip')}<span>${back ? L('كل الكتب', 'All books', 'كل الكتب') : L('أنا', 'Me')}</span></button>
-      <header class="page-head qn-head"><div class="qn-ht"><h1 dir="auto">${title}</h1>${sub ? `<small class="muted">${sub}</small>` : ''}</div><button class="ib" data-act="qn-menu" aria-label="${L('تصدير واستيراد', 'Export and import', 'تصدير واستيراد')}">${icon('more')}</button></header>`;
+      <header class="page-head qn-head"><div class="qn-ht"><h1 dir="auto">${title}</h1>${sub ? `<small class="muted">${sub}</small>` : ''}</div><button class="ib round" data-act="qn-menu" aria-label="${L('تصدير واستيراد', 'Export and import', 'تصدير واستيراد')}">${icon('more')}</button></header>`;
     const title0 = L('دفتر اقتباساتي', 'My quotes notebook', 'دفتر اقتباساتي');
     if (!all.length && !Object.keys(stars()).length) {
       return `<div class="quotes-page">${head(title0, false, '')}${V.empty(

@@ -28,7 +28,7 @@
       grid.closest('.card').classList.add('badge-collection');
       grid.outerHTML = `${earned.length ? `<h3 class="bdg-label">${L('أوسمة فتحتها', 'Earned badges', 'أوسمة نلتها')}</h3><div class="badges">${earned.slice(0, 6).map(card).join('')}</div>` : ''}
         ${locked.length ? `<h3 class="bdg-label">${L('خطوتك الجاية', 'Your next milestones', 'خطوتك التالية')}</h3><div class="badges bdg-near">${locked.slice(0, 3).map(card).join('')}</div>` : ''}
-        ${rest.length ? `<details class="bdg-all"><summary>${L('اعرض كل الأوسمة', 'Show all badges', 'اعرض كل الأوسمة')} <span class="cnt">${L.num(rest.length)}</span>${icon('fwd')}</summary><div class="badges">${rest.map(card).join('')}</div></details>` : ''}`;
+        ${rest.length ? `<details class="bdg-all"><summary>${L('اعرض الباقي', 'Show the rest', 'اعرض الباقي')} <span class="cnt">${L.num(rest.length)}</span>${icon('fwd')}</summary><div class="badges">${rest.map(card).join('')}</div></details>` : ''}`;
     }
     return page.innerHTML;
   };

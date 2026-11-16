@@ -358,7 +358,9 @@
   V.nav = () => nav();
   function nav() {
     const el = document.getElementById('nav');
-    const r = V.state.route.startsWith('book-') ? 'books' : V.navParent[V.state.route] || V.state.route;
+    const st0 = V.state;
+    const friend = st0.route === 'me' && st0.opts && st0.opts.uid && st0.opts.uid !== S.me; // a friend's profile lives under «الحلقة»
+    const r = st0.route.startsWith('book-') ? 'books' : friend ? 'circle' : V.navParent[st0.route] || st0.route;
     const pokes = V.newPokes();
     const unreadCircle = V.unread('_c', 'gen');
     const item = (id, ic, label, badge = 0) =>
