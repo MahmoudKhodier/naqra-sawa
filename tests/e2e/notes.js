@@ -98,11 +98,12 @@ const closeAll = async (p) => {
       const card = `.feed .ncard:has([data-nid="${nid}"])`;
       await a.waitForSelector(card);
       const row = await a.$eval(`${card} .nc-acts`, (f) => {
-        const bs = [...f.children].filter((c) => !c.classList.contains('nc-gap'));
+        const bs = [...f.querySelectorAll('button')];
         return { acts: bs.map((b) => b.dataset.act), tops: new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top))).size };
       });
       const has = await a.$eval(`${card} .nc-acts`, (f) => !!f.querySelector('[data-rx="note"]'));
-      assert(!has && ['open-note', 'note-page'].every((x) => row.acts.includes(x)) && !row.acts.includes('note-share') && !row.acts.includes('note-edit'), 'buttons: ' + row.acts + (has ? ' (a reaction button on my own note with none)' : ''));
+      // the card's row: reply, then the page, share as picture and edit (mine) on the far side
+      assert(!has && ['open-note', 'note-page', 'note-share', 'note-edit'].every((x) => row.acts.includes(x)), 'buttons: ' + row.acts + (has ? ' (a reaction button on my own note with none)' : ''));
       assert(row.tops === 1, 'buttons on ' + row.tops + ' rows');
       await H.shot(a, 'notes-card');
       await a.click(`${card} .nc-text`);
@@ -151,11 +152,12 @@ const closeAll = async (p) => {
     await step('«عدّل»: only me, back to the circle, then delete from inside', async () => {
       await closeAll(a);
       await a.evaluate(() => window.A.V.go('circle'));
-      // «عدّل» lives in the note's sheet (the card keeps react, reply and the page)
+      // «عدّل» is on the card (and behind ⋯ in the note's sheet too)
       await a.click(`.feed .ncard:has([data-nid="${nid}"]) .nc-text`);
-      await a.click('.sheet [data-ntmore]'); // «عدّل» is behind ⋯ in the note's sheet
+      await a.click('.sheet [data-ntmore]');
       await a.waitForSelector('.sheet [data-editnote]');
-      await a.click('.sheet [data-editnote]');
+      await closeAll(a);
+      await a.click(`.feed .ncard:has([data-nid="${nid}"]) [data-act="note-edit"]`);
       await a.waitForSelector('.sheet [data-vis="me"]');
       await a.click('.sheet [data-vis="me"]');
       await a.click('.sheet [data-save]');
@@ -332,7 +334,7 @@ const closeAll = async (p) => {
       const w1 = await a.$eval(`${ev} p`, (e) => Math.round(e.getBoundingClientRect().width));
       assert(Math.abs(w1 - w0) <= 2, `the line moved: ${w0} → ${w1}px`);
       // the card's buttons fit in one row, inside the card
-      const fit = await a.$$eval('.feed .ncard .nc-acts', (fs) => fs.every((f) => { const r = f.getBoundingClientRect(); const bs = [...f.children].filter((c) => !c.classList.contains('nc-gap')); return bs.every((c) => { const cr = c.getBoundingClientRect(); return cr.left >= r.left - 1 && cr.right <= r.right + 1 && Math.abs(cr.top - bs[0].getBoundingClientRect().top) < 3; }); }));
+      const fit = await a.$$eval('.feed .ncard .nc-acts', (fs) => fs.every((f) => { const r = f.getBoundingClientRect(); const bs = [...f.children].filter((c) => !c.classList.contains('nc-gap') && c.getClientRects().length); return bs.every((c) => { const cr = c.getBoundingClientRect(); return cr.left >= r.left - 1 && cr.right <= r.right + 1 && Math.abs(cr.top - bs[0].getBoundingClientRect().top) < 3; }); }));
       assert(fit, 'a card\'s buttons spill out of the row');
       await H.shot(a, 'notes-react-feed');
     });

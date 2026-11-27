@@ -85,9 +85,9 @@
   R.bookPref = () => U.store.get('rdBook', true) !== false;
   /* «وقفت هنا» marks on the edge: when they show (always / with the bars / off), how many, the line colour. */
   R.pillShow = () => {
-    // by default the dots show with the bars only: while reading, the margin stays clear
-    const v = U.store.get('rdPillShow', U.store.get('rdPills', true) === false ? 'off' : 'bars');
-    return v === 'always' || v === 'off' ? v : 'bars';
+    // by default the dots always show (owner's pick, 2026-11-27): one tap on the edge puts the line, bars or not
+    const v = U.store.get('rdPillShow', U.store.get('rdPills', true) === false ? 'off' : 'always');
+    return v === 'bars' || v === 'off' ? v : 'always';
   };
   R.pillsPref = () => R.pillShow() !== 'off';
   R.pillCount = () => ({ 8: 8, 12: 12, 20: 20 })[U.store.get('rdPillCount', 12)] || 12;
@@ -219,11 +219,10 @@
     // read stay as they were (any other page is looked around at; «كمّل من هنا» makes it reading)
     const noteVisit = !!opts.flash;
     if (opts.page && !noteVisit && (opts.read || (myW && start >= myW.from && start <= myW.to) || Math.abs(start - front) <= 2)) front = start;
-    const th = themeAtOpen(prefs);
     // how the pages go: upright the choice kept in readerPrefs; sideways scrolling unless the book look was picked
     const paged0 = isLand() ? R.landBook() : !!prefs.paged;
     st = {
-      bookId, book, N: book.pages || 1, zoom: 1, theme: th.theme, themeAuto: th.auto, mode: 'none',
+      bookId, book, N: book.pages || 1, zoom: 1, theme: ['day', 'sepia', 'night'].includes(prefs.theme) ? prefs.theme : 'day', mode: 'none',
       parts: (book.parts || []).map((p) => Object.assign({}, p, { pdf: null, loading: null })),
       sizeFix: {}, els: new Map(), want: [], busy: false, gen: 0, cur: start, lastSaved: start,
       pending: new Set(), dwell: new Map(), sessionPages: 0, flash: opts.flash || null, uiHidden: false,
@@ -311,28 +310,13 @@
         // sideways and upright each keep their own way of going through the pages
         const want = land ? R.landBook() : st.pagedUp;
         if (want !== st.pagedPref) setPaged(want, true);
+        redrawOverlays(); // people's marks: where they were made upright, one column sideways
       }
       relayout();
       if (st.fitMode && !st.paged) fitText('refit'); // turned sideways or back: fit the words to this screen
       chrome();
     }, 150);
     window.addEventListener('resize', st.onResize);
-    // a page colour never picked follows the app's look while the book is open too
-    st.onAppTheme = () => {
-      if (!st || !st.themeAuto) return;
-      const v = A.V && A.V.isDark && A.V.isDark() ? 'night' : 'day';
-      if (v === st.theme) return;
-      st.theme = v;
-      st.root.querySelector('.rd').dataset.theme = v;
-      sysRefresh();
-      // ⋯ may be open: its page colour follows (the sheet lives outside the reader)
-      const look = document.querySelector('.rd-more .rdm-look');
-      if (look) look.innerHTML = lookHtml(look.dataset.full === '1');
-    };
-    st.themeObs = new MutationObserver(st.onAppTheme);
-    st.themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    st.darkQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-    if (st.darkQ && st.darkQ.addEventListener) st.darkQ.addEventListener('change', st.onAppTheme);
     keepAwake(true);
     sysRefresh();
     if (A.Sys && R.fullPref()) A.Sys.fullscreen(true);
@@ -398,8 +382,6 @@
     keepAwake(false);
     document.removeEventListener('visibilitychange', st.onVis);
     window.removeEventListener('resize', st.onResize);
-    if (st.themeObs) st.themeObs.disconnect();
-    if (st.darkQ && st.darkQ.removeEventListener) st.darkQ.removeEventListener('change', st.onAppTheme);
     document.removeEventListener('keydown', onKey);
     for (const el of st.els.values()) freeEl(el);
     for (const p of st.parts) if (p.pdf) p.pdf.destroy().catch(() => {});
@@ -844,6 +826,8 @@
     const zl = st.root.querySelector('#rd-zoom');
     if (zl) zl.textContent = zoomText();
     if (zl) zl.classList.toggle('away', !st.fitMode && Math.abs(st.zoom - baseZoom()) > 0.01); // zoomed by hand: a tap goes back to the fit
+    // the page's white margins are off the screen: the reactions in the end margin keep to the screen (CSS)
+    st.root.querySelector('.rd').classList.toggle('at-text', atText());
   }
 
   /* ---------- «على قد الكلام»: the printed text block ---------- */
@@ -1022,27 +1006,18 @@
     zoomUi(); // setZoom drew the pill before the fit was marked
   }
   function savePrefs() {
-    // a page colour the reader never picked follows the app (night when the app is dark) and is not kept
-    const theme = st.themeAuto ? U.store.get('readerPrefs', {}).theme || 'day' : st.theme;
-    U.store.set('readerPrefs', { zoom: st.zoom, theme, paged: st.pagedUp });
+    U.store.set('readerPrefs', { zoom: st.zoom, theme: st.theme, paged: st.pagedUp });
     U.store.set('zoom:' + st.bookId, st.fitMode ? 'text' : st.zoom);
   }
-  /* Page colour: day / sepia / night, from the ⋯ sheet. Once picked it stays, whatever the app's look. */
+  /* Page colour: day / sepia / night, from the ⋯ sheet. It stays, whatever the app's look (never picked: day,
+     a light page even in a dark app). */
   function setTheme(v) {
     if (!st || !['day', 'sepia', 'night'].includes(v)) return;
     st.theme = v;
-    st.themeAuto = false;
     U.store.set('rdThemeSet', true);
     st.root.querySelector('.rd').dataset.theme = v;
     savePrefs();
     sysRefresh();
-  }
-  /* The page colour to open with: the one picked, else night when the app is dark (a cream page between dark
-     bars glares at night), else day. A sepia or night page from before counts as picked. */
-  function themeAtOpen(prefs) {
-    const picked = U.store.get('rdThemeSet', false) || (prefs.theme && prefs.theme !== 'day');
-    if (picked) return { theme: prefs.theme || 'day', auto: false };
-    return { theme: A.V && A.V.isDark && A.V.isDark() ? 'night' : 'day', auto: true };
   }
   /* auto: the phone turned (sideways and upright keep their own choice); otherwise the reader's choice, kept for
      the way the phone is held now */
@@ -1467,11 +1442,14 @@
     let html = marks && marks[p] ? `<span class="pg-mark" title="${U.esc(L('علامة', 'Bookmark'))}">${U.icon('bookmark')}</span>` : '';
     const moved = (S.priv && S.priv.moved) || {};
     const hidden = (S.priv && S.priv.hidden) || {};
-    /* People's marks never sit on the words: the highlight's colour stays on its lines, and everything else by a
-       line is one column in the margin where the line starts (CSS: --tx0 / --tx1): who highlighted, pinned notes,
-       headings and reactions. Marks on the same line fold into one bubble (the first one and «+٢»); a tap fans them
-       out across the line. Lines close together push the next mark down by a mark's height.
-       Each tag: y (page fraction), o (order on a line), face (its look in a folded bubble), html(top, cls, css). */
+    /* Upright (owner's pick, 2026-11-27): people's marks sit where they were made — who highlighted (face, ؟, count)
+       on the highlight's corner, a pinned note on its spot, headings in the start margin, reactions in the end
+       margin (the two most used emoji and how many).
+       Held sideways: everything by a line is one column in the margin where the line starts (CSS: --tx0 / --tx1):
+       who highlighted, pinned notes, headings and reactions. Marks on the same line fold into one bubble (the first
+       one and «+٢»); a tap fans them out across the line. Lines close together push the next mark down by a mark's
+       height. Each tag: y (page fraction), o (order on a line), face (its look in a folded bubble), html(top, cls, css). */
+    const column = !!st.land;
     const tags = [];
     for (const n of ns) {
       if (!R.showsNote(n)) continue;
@@ -1488,18 +1466,22 @@
       const mine = n.by === S.me;
       const oth = mine ? '' : ' oth';
       if (r.w < 0.012 && r.h < 0.012) {
-        tags.push({ y: r.y, o: 1, face, mine, nid: n.id, html: (top, cls, css) => `<button class="pinb mg${n.priv ? ' priv' : ''}${mv ? ' moved' : ''}${oth}${cls}" data-nid="${U.esc(n.id)}" data-priv="${pv}" style="top:${top * 100}%;--c:${U.esc(col)}${css}" aria-label="${label}">${face}${rc ? `<i>${L.num(rc)}</i>` : ''}</button>` });
+        if (!column) html += `<button class="pinb${n.priv ? ' priv' : ''}${mv ? ' moved' : ''}${oth}" data-nid="${U.esc(n.id)}" data-priv="${pv}" style="left:${r.x * 100}%;top:${r.y * 100}%;--c:${U.esc(col)}" aria-label="${label}">${face}${rc ? `<i>${L.num(rc)}</i>` : ''}</button>`;
+        else tags.push({ y: r.y, o: 1, face, mine, nid: n.id, html: (top, cls, css) => `<button class="pinb mg${n.priv ? ' priv' : ''}${mv ? ' moved' : ''}${oth}${cls}" data-nid="${U.esc(n.id)}" data-priv="${pv}" style="top:${top * 100}%;--c:${U.esc(col)}${css}" aria-label="${label}">${face}${rc ? `<i>${L.num(rc)}</i>` : ''}</button>` });
       } else {
-        html += `<button class="hlb k-${U.esc(n.kind || 'hl')}${n.priv ? ' priv' : ''}${oth}" data-nid="${U.esc(n.id)}" data-priv="${pv}" style="left:${r.x * 100}%;top:${r.y * 100}%;width:${r.w * 100}%;height:${r.h * 100}%;--c:${U.esc(col)};--a:${U.esc(D.color(n.by))}" aria-label="${label}"></button>`;
-        tags.push({ y: r.y + Math.min(r.h, 0.036) / 2, o: 0, face, mine, nid: n.id, html: (top, cls, css) => `<button class="mt k-${U.esc(n.kind || 'hl')}${n.priv ? ' priv' : ''}${oth}${cls}" data-nid="${U.esc(n.id)}" data-priv="${pv}" data-tag="1" style="top:${top * 100}%;--c:${U.esc(col)}${css}" tabindex="-1" aria-label="${label}">${face}${n.kind === 'q' ? '<b>؟</b>' : ''}${rc + likes ? `<i>${L.num(rc + likes)}</i>` : ''}</button>` });
+        html += `<button class="hlb k-${U.esc(n.kind || 'hl')}${n.priv ? ' priv' : ''}${oth}" data-nid="${U.esc(n.id)}" data-priv="${pv}" style="left:${r.x * 100}%;top:${r.y * 100}%;width:${r.w * 100}%;height:${r.h * 100}%;--c:${U.esc(col)};--a:${U.esc(D.color(n.by))}" aria-label="${label}">${column ? '' : `<span class="hl-tag">${face}${n.kind === 'q' ? '<b>؟</b>' : ''}${rc + likes ? `<i>${L.num(rc + likes)}</i>` : ''}</span>`}</button>`;
+        if (column) tags.push({ y: r.y + Math.min(r.h, 0.036) / 2, o: 0, face, mine, nid: n.id, html: (top, cls, css) => `<button class="mt k-${U.esc(n.kind || 'hl')}${n.priv ? ' priv' : ''}${oth}${cls}" data-nid="${U.esc(n.id)}" data-priv="${pv}" data-tag="1" style="top:${top * 100}%;--c:${U.esc(col)}${css}" tabindex="-1" aria-label="${label}">${face}${n.kind === 'q' ? '<b>؟</b>' : ''}${rc + likes ? `<i>${L.num(rc + likes)}</i>` : ''}</button>` });
       }
     }
-    // «الفهرس»: a small mark by each heading's line (◆ فصل ● مبحث ○ مطلب • فرع)
+    // «الفهرس»: a small mark by each heading's line (◆ فصل ● مبحث ○ مطلب • فرع); upright on its own line, in the
+    // start margin
     if (A.Hd) {
       for (const h of A.Hd.hand(st.bookId)) {
         if (h.page !== p || !R.showsHead(h)) continue;
         const l = U.clamp(+h.l || 1, 1, 4);
-        tags.push({ y: U.clamp(+h.y || 0, 0, 1), o: 2, face: A.Hd.icon(l), mine: h.by === S.me, html: (top, cls, css) => `<button class="hdm l${l}${h.by === S.me ? ' mine' : ''}${h.t ? '' : ' noname'}${cls}" data-act="hd-mark" data-hid="${U.esc(h.id)}" style="top:${top * 100}%${css}" aria-label="${U.esc(A.Hd.name(l) + (h.t ? ': ' + A.Hd.title(Object.assign({ src: 'hand', p: h.page, b: h.b }, h)) : ''))}">${A.Hd.icon(l)}</button>` });
+        const t = { y: U.clamp(+h.y || 0, 0, 1), o: 2, face: A.Hd.icon(l), mine: h.by === S.me, html: (top, cls, css) => `<button class="hdm l${l}${h.by === S.me ? ' mine' : ''}${h.t ? '' : ' noname'}${cls}" data-act="hd-mark" data-hid="${U.esc(h.id)}" style="top:${top * 100}%${css}" aria-label="${U.esc(A.Hd.name(l) + (h.t ? ': ' + A.Hd.title(Object.assign({ src: 'hand', p: h.page, b: h.b }, h)) : ''))}">${A.Hd.icon(l)}</button>` };
+        if (column) tags.push(t);
+        else html += t.html(t.y, '', '');
       }
     }
     // reactions: one small bubble per line, the most used emoji and how many
@@ -1513,11 +1495,15 @@
     for (const [k, rs] of lines) {
       const cnt = new Map();
       for (const r of rs) cnt.set(r.e, (cnt.get(r.e) || 0) + 1);
-      const top = [...cnt.entries()].sort((a, b) => b[1] - a[1])[0][0]; // the most used one; how many as a badge
+      const most = [...cnt.entries()].sort((a, b) => b[1] - a[1]);
+      // in the column the most used one, how many as a badge; upright in the end margin, the two most used
+      const top = column ? most[0][0] : most.slice(0, 2).map((x) => x[0]).join('');
       const mine = rs.some((r) => r.by === S.me);
       const popIt = st.rxPop === p + ':' + k && mine;
       if (popIt) st.rxPop = null;
-      tags.push({ y: k / RX_LINES, o: 3, face: `<span class="mg-e">${top}</span>`, mine, html: (y, cls, css) => `<button class="rx-m${mine ? ' mine' : ''}${popIt ? ' pop' : ''}${cls}" data-act="rx-show" data-p="${p}" data-k="${k}" style="top:${y * 100}%${css}" aria-label="${L(`ردود فعل: ${L.num(rs.length)}`, `Reactions: ${rs.length}`)}">${top}${rs.length > 1 ? `<i>${L.num(rs.length)}</i>` : ''}</button>` });
+      const t = { y: k / RX_LINES, o: 3, face: `<span class="mg-e">${top}</span>`, mine, html: (y, cls, css) => `<button class="rx-m${mine ? ' mine' : ''}${popIt ? ' pop' : ''}${cls}" data-act="rx-show" data-p="${p}" data-k="${k}" style="top:${y * 100}%${css}" aria-label="${L(`ردود فعل: ${L.num(rs.length)}`, `Reactions: ${rs.length}`)}">${top}${rs.length > 1 ? `<i>${L.num(rs.length)}</i>` : ''}</button>` };
+      if (column) tags.push(t);
+      else html += t.html(t.y, '', '');
     }
     const px = Math.max(120, st.hs[p] || 800);
     const same = 13 / px, gap = 26 / px; // the same line: closer than 13px on screen; a mark and its count: 26px
@@ -1549,24 +1535,28 @@
         g.forEach((t) => (html += t.html(y, ' mg-hid', '')));
       }
     }
-    // «وقفت هنا»: a ribbon in the end margin (the start has the marks) and a light band behind the line (never a
-    // rule through the words), and dots along that margin to put it on any line with one tap.
+    // «وقفت هنا» on its line (the nearest one). Upright (owner's pick, 2026-11-27): a line across the page and a green
+    // tab «وقفت هنا» where the line starts; the dots along the start margin put it on any line with one tap.
+    // Held sideways: a ribbon in the end margin (the start has the marks) and a light band behind the line, and
+    // dots along that margin.
     const pl = placeOf(st.bookId);
     if (pl && pl.p === p && (pl.manual || pl.y > 0.02)) {
       const ls = st.lineCache && st.lineCache.get(p);
       const mid = (l) => (l.t + l.b) / 2;
       const ln = Array.isArray(ls) && ls.length ? ls.reduce((a, l) => (Math.abs(mid(l) - pl.y) < Math.abs(mid(a) - pl.y) ? l : a)) : null;
       const at = ln && Math.abs(mid(ln) - pl.y) < 0.06 ? ln : null;
-      html += `<div class="place-line" style="top:${(at ? mid(at) : pl.y) * 100}%${at ? `;height:${(at.b - at.t + 0.008) * 100}%` : ''}"><button class="pl-tab" data-act="place-off" title="${L('وقفت هنا — دوس تشيلها', 'Stopped here — tap to remove', 'توقفت هنا — اضغط لإزالتها')}" aria-label="${L('شيل علامة وقفت هنا', 'Remove the stopped-here line', 'أزل علامة وقفت هنا')}">${U.icon('bookmark')}</button></div>`;
+      const tab = column ? U.icon('bookmark') : `${U.icon('bookmark')}<span>${L('وقفت هنا', 'Stopped here', 'توقفت هنا')}</span>`;
+      html += `<div class="place-line" style="top:${(at ? mid(at) : pl.y) * 100}%${at && column ? `;height:${(at.b - at.t + 0.008) * 100}%` : ''}"><button class="pl-tab" data-act="place-off" title="${L('وقفت هنا — دوس تشيلها', 'Stopped here — tap to remove', 'توقفت هنا — اضغط لإزالتها')}" aria-label="${L('شيل علامة وقفت هنا', 'Remove the stopped-here line', 'أزل علامة وقفت هنا')}">${tab}</button></div>`;
     }
     if (R.pillsPref() && D.canWrite()) {
       const n = R.pillCount();
       // over the part of the page that shows (scrolling cuts the blank top and bottom off)
       const y0 = st.cy ? st.cy[p * 2] : 0, y1 = st.cy ? st.cy[p * 2 + 1] : 1;
-      // at rest one faint track down the end margin, not a row of dots; each spot's tap area fills its share of
-      // the track (--sh), so a tap anywhere on it puts the line there. The dots show while the line is being placed.
+      // upright: small dots down the start margin, always there. Held sideways: at rest one faint track down the end
+      // margin, not a row of dots; each spot's tap area fills its share of the track (--sh), so a tap anywhere on it
+      // puts the line there. The dots show while the line is being placed.
       const sh = Math.max(22, Math.round(((y1 - y0) * (st.hs[p] || 800)) / n));
-      html += `<span class="pill-track" style="top:${y0 * 100}%;height:${(y1 - y0) * 100}%" aria-hidden="true"></span>`;
+      if (column) html += `<span class="pill-track" style="top:${y0 * 100}%;height:${(y1 - y0) * 100}%" aria-hidden="true"></span>`;
       for (let i = 0; i < n; i++) {
         const y = y0 + ((i + 0.5) / n) * (y1 - y0);
         const on = pl && pl.p === p && Math.abs(pl.y - y) < (0.5 * (y1 - y0)) / n;
@@ -2707,8 +2697,8 @@
           ? L('مش قادر أجيب ملف الكتاب. يمكن اتمسح من الحلقة — جرّب تاني أو افتح نسختك من جهازك.', "Couldn't fetch the book file. It may have been removed — try again or open your own copy.", 'تعذّر جلب ملف الكتاب. ربما لم يعد موجودًا في الحلقة — حاول مجددًا أو افتح نسختك من جهازك.')
           : L('حصلت مشكلة وإحنا بنفتح الكتاب. اتأكد من النت وجرّب تاني، أو افتح نسختك من جهازك.', 'Something went wrong opening the book. Check your connection and retry, or open your own copy.', 'حدثت مشكلة أثناء فتح الكتاب. تأكد من اتصالك بالإنترنت وحاول مجددًا، أو افتح نسختك من جهازك.');
     el.innerHTML = `<div class="rd-load-card err"><span class="star8 rubric"></span><b>${msg}</b>
-      <div class="row-btns"><button class="btn${e && e.code === 'noparts' ? ' ghost' : ''}" data-act="retry">${L('جرّب تاني', 'Try again', 'حاول مجددًا')}</button>
-      <label class="btn${e && e.code === 'noparts' ? '' : ' ghost'}">${U.icon('upload')}${st.priv ? L('اختار الملف تاني', 'Pick the file again', 'اختر الملف مرة أخرى') : L('افتح نسخة من جهازي', 'Open my copy')}<input type="file" id="rd-localfile" accept="application/pdf,.pdf" hidden></label>
+      <div class="row-btns"><button class="btn" data-act="retry">${L('جرّب تاني', 'Try again', 'حاول مجددًا')}</button>
+      <label class="btn ghost">${U.icon('upload')}${st.priv ? L('اختار الملف تاني', 'Pick the file again', 'اختر الملف مرة أخرى') : L('افتح نسخة من جهازي', 'Open my copy')}<input type="file" id="rd-localfile" accept="application/pdf,.pdf" hidden></label>
       <button class="btn ghost" data-act="close">${L('رجوع', 'Back')}</button></div>
       <small>${L('النسخة اللي هتفتحها لازم تكون نفس الكتاب بنفس عدد الصفحات عشان الملاحظات تيجي في مكانها.', 'Your copy must be the same edition (same page count) so notes land in the right place.', 'يجب أن تكون النسخة التي ستفتحها من الطبعة نفسها وبعدد الصفحات نفسه لتظهر الملاحظات في مكانها.')}</small></div>`;
   }
@@ -3109,11 +3099,9 @@
     const KN = { hl: L('تظليلات', 'Highlights', 'تظليلات'), note: L('ملاحظات', 'Notes', 'ملاحظات'), q: L('أسئلة', 'Questions', 'أسئلة'), quote: L('اقتباسات', 'Quotes', 'اقتباسات'), react: L('ردود فعل', 'Reactions', 'ردود فعل'), head: L('عناوين', 'Headings', 'عناوين') };
     const rxN = [...S.reacts.values()].filter((r) => r.b === st.bookId && r.by !== S.me && r.e).length;
     const hdN = A.Hd ? A.Hd.hand(st.bookId).filter((h) => h.by !== S.me).length : 0;
-    // the three quick looks come first, big enough to calm the page in one tap; picking kinds and people is below
-    const pre = [['all', 'users', L('الكل', 'All'), L('الحلقة كلها', 'The whole circle', 'الحلقة كلها')], ['mine', 'user', L('بتاعي بس', 'Only mine', 'إضافاتي فقط'), L('إضافاتك إنت', 'Your own marks', 'إضافاتك أنت')], ['none', 'eyeoff', L('صفحة نضيفة', 'Clean page', 'صفحة نظيفة'), L('الكلام بس', 'Just the words', 'النص فقط')]];
+    const pre = [['all', L('الكل', 'All')], ['mine', L('بتاعي بس', 'Only mine', 'إضافاتي فقط')], ['none', L('صفحة نضيفة', 'Clean page', 'صفحة نظيفة')]];
     el.innerHTML = `<header class="mk-h"><b>${L('اللي يظهر على الصفحات', 'What shows on the pages', 'ما يظهر على الصفحات')}</b><button class="ib sm" data-act="mk-close" aria-label="${L('قفل', 'Close', 'إغلاق')}">${U.icon('close')}</button></header>
-      <div class="mk-pre" role="radiogroup">${pre.map(([k, ic, t, d]) => `<button class="mk-pt${v === k ? ' on' : ''}" role="radio" aria-checked="${v === k}" aria-pressed="${v === k}" data-act="mk-pre" data-v="${k}">${U.icon(ic)}<b>${t}</b><small>${d}</small></button>`).join('')}</div>
-      <span class="mk-or">${v === 'custom' ? L('اخترت بنفسك:', 'Your own pick:', 'اخترت بنفسك:') : L('أو اختار بنفسك:', 'Or pick yourself:', 'أو اختر بنفسك:')}</span>
+      <div class="seg mk-pre">${pre.map(([k, t]) => `<button class="${v === k ? 'on' : ''}" aria-pressed="${v === k}" data-act="mk-pre" data-v="${k}">${t}</button>`).join('')}</div>
       <div class="mk-cols">
         <section><span class="mk-l">${L('النوع', 'Kind', 'النوع')}</span><div class="mk-kinds">${MK_KINDS.map((k) => `<button class="chip${kOn(k) ? ' on' : ''}" aria-pressed="${kOn(k)}" data-act="mk-kind" data-k="${k}"><i class="mk-sw k-${k}"></i>${KN[k]}${(k === 'react' ? rxN : k === 'head' ? hdN : cnt((n) => (n.kind || 'hl') === k)) ? `<small>${L.num(k === 'react' ? rxN : k === 'head' ? hdN : cnt((n) => (n.kind || 'hl') === k))}</small>` : ''}</button>`).join('')}</div></section>
         ${people.length ? `<section><span class="mk-l">${L('الناس', 'People', 'الأشخاص')}<span class="mk-pl"><button class="lnk sm" data-act="mk-people" data-v="all">${L('الكل', 'All')}</button><button class="lnk sm" data-act="mk-people" data-v="none">${L('محدش', 'Nobody', 'لا أحد')}</button></span></span>

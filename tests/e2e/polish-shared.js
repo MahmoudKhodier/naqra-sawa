@@ -897,12 +897,8 @@ async function shoot(p, S0) {
     await barsShare('dock open');
   }, Object.assign({ sub: 'h' }, rd));
   await p.evaluate(() => window.A.R._dock(false));
-  // marks on one line fold into one bubble; a tap fans them out
-  await view(p, 'reader-marks-fanned', async () => {
-    await click(p, '.pg[data-p="17"] .mg-grp');
-    await T(300);
-  }, Object.assign({ sub: 'b' }, rd));
-  await p.evaluate(() => document.querySelector('#rd-pages').click());
+  // upright, people's marks sit where they were made (no folded bubble to fan out); only held sideways do the marks
+  // on one line fold into one bubble
   // a highlight while the finger drags: it sits on the line's words, not where the finger is
   await view(p, 'reader-hl-drag', async () => {
     await click(p, '#reader [data-tool="hl"]');

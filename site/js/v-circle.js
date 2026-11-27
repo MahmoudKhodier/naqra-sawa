@@ -33,12 +33,11 @@
     return `<div class="circle">
       <header class="circle-head">
         <div class="ch-t"><h1 dir="auto">${esc(c.name || L('حلقة القراءة', 'Reading Circle'))}</h1>
-          <p>${L.count(S.members.size, 'member')}${online.size ? ` • <span class="live-t">${L(`${L.num(online.size)} أونلاين`, `${online.size} online`, `متصل الآن: ${L.num(online.size)}`)}</span>` : ''}</p></div>
+          <p>${L.count(S.members.size, 'member')}${online.size ? ` • <span class="live-t">${L(`${L.num(online.size)} أونلاين`, `${online.size} online`, `متصل الآن: ${L.num(online.size)}`)}</span>` : ''}${c.motto ? ` • <span dir="auto">${esc(c.motto)}</span>` : ''}</p></div>
         <div class="ch-avs" aria-hidden="true">${ids.slice(0, 4).map((u) => D.avatar(u, 'sm')).join('')}</div>
         <button class="btn sm ghost" data-act="invite">${icon('share')}${L('اعزم', 'Invite', 'ادعُ')}</button>
         ${canAdmin && D.canWrite() ? `<button class="ib round" data-act="edit-circle" aria-label="${L('بيانات الحلقة والهدف الأسبوعي', 'Circle details & weekly goal')}">${icon('edit')}</button>` : ''}
         <button class="ib round" data-act="circle-more" aria-label="${L('اختيارات الحلقة', 'Circle options', 'خيارات الحلقة')}">${icon('more')}</button>
-        ${c.motto ? `<p class="ch-motto" dir="auto">${esc(c.motto)}</p>` : ''}
       </header>
       <nav class="segs" role="tablist" aria-label="${L('أقسام الحلقة', 'Circle sections')}">${segs
         .map(([k, t, n]) => `<button role="tab" aria-selected="${k === seg}" class="${k === seg ? 'on' : ''}" data-act="circle-seg" data-seg="${k}">${t}${n ? `<i class="nv-b">${L.num(Math.min(n, 99))}</i>` : ''}</button>`)
@@ -280,8 +279,8 @@
   }
 
   function membersSeg(online) {
-    // the people first (who's in the circle, who's reading now), then «العب مع صحابك» under them
-    return `<section class="card members">
+    // the extra cards («العب مع صحابك» …) first, then the people (who's in the circle, who's reading now)
+    return `${V.sections('circle-members', {})}<section class="card members">
       <ul>${D.memberIds()
         .map((u) => {
           const s = G.of(u);
@@ -291,7 +290,7 @@
         })
         .join('')}</ul>
       <button class="btn full" data-act="invite">${icon('share')}${L('اعزم صحابك أو عيلتك', 'Invite friends or family', 'ادعُ أصدقاءك أو عائلتك')}</button>
-    </section>${V.sections('circle-members', {})}`;
+    </section>`;
   }
 
   function podium(top, mode) {

@@ -110,7 +110,7 @@ const wirds = (p, id) => p.evaluate((id) => window.A.S.books.get(id).wirds.map((
 
     await step('The plan calendar shows 🌴; the news and the member\'s «الجديد ليك» tell', async () => {
       await closeAll(a);
-      await a.evaluate((id) => (window.A.U.store.get('planView', '') || window.A.U.store.set('planView', 'cal'), window.A.V.go('book-' + id, { tab: 'plan' })), bookId);
+      await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
       await a.waitForSelector(`.wcal [data-d="${tom}"].off`);
       await H.shot(a, 'off-calendar');
       await closeAll(b);
@@ -216,7 +216,7 @@ const wirds = (p, id) => p.evaluate((id) => window.A.S.books.get(id).wirds.map((
       assert(plan[2] === d2, 'portion 3 is not two days ago: ' + plan.slice(0, 4));
       // from the calendar: the portion's sheet offers «اعمل … إجازة ورحّل الأوراد»
       await closeAll(a);
-      await a.evaluate((id) => (window.A.U.store.get('planView', '') || window.A.U.store.set('planView', 'cal'), window.A.V.go('book-' + id, { tab: 'plan' })), bookId);
+      await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
       await a.click(`.wcal .wc-c[data-d="${d2}"]`);
       await a.waitForSelector('.off-row [data-act="day-off-set"]');
       assert((await a.textContent('.off-row')).includes('ورحّل الأوراد'), 'label: ' + (await a.textContent('.off-row')));

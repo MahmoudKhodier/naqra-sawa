@@ -497,7 +497,7 @@ async function pickOpt(p, act, v) {
       await until(p, "the other person's highlight drawn", (pg) => !!document.querySelector(`.pg[data-p="${pg}"] .hlb[data-nid="other-hl-1"]`), c, 6000);
       const count = () => p.evaluate((pg) => ({ all: document.querySelectorAll(`.pg[data-p="${pg}"] .hlb, .pg[data-p="${pg}"] .pinb`).length, other: document.querySelectorAll(`.pg[data-p="${pg}"] [data-nid="other-hl-1"]`).length }), c);
       const before = await count();
-      // a highlight and its mark in the margin share the note's id: each note once
+      // a highlight and its mark (on its corner upright, in the margin sideways) share the note's id: each note once
       const shown = () => p.evaluate((pg) => [...new Set([...document.querySelectorAll(`.pg[data-p="${pg}"] [data-nid^="other-"]`)].map((e) => e.dataset.nid))].sort().join(','), c);
       await showBars(p);
       await p.click('#rd-eye');
@@ -569,14 +569,14 @@ async function pickOpt(p, act, v) {
       const under = await p.evaluate((sel) => { const e = document.querySelector(sel); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); const t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return (t && t.outerHTML.slice(0, 120)) + ' @' + [b.left, b.top, b.width].map(Math.round); }, `.pg[data-p="${c}"] .pinb[data-nid="${myPin.id}"]`);
       await hold(`.pg[data-p="${c}"] .pinb[data-nid="${myPin.id}"]`, -50, -60);
       const moved = await p.evaluate((id) => window.A.S.notes.get(id).rect, myPin.id);
-      // a pin shows in the margin column by its line: the move that matters is up or down (x is where the finger let go)
+      // upright a pin sits on its spot: it moves across and down with the finger
       assert(Math.abs(moved.x - myPin.x) > 0.01 && Math.abs(moved.y - myPin.y) > 0.03, `my pin did not move: ${JSON.stringify(myPin)} → ${JSON.stringify(moved)}; under the finger: ${under}`);
       const db = await env.fake.sql("select data->'rect' as r from public.docs where col = 'notes' and id = $1", [myPin.id]);
       assert(Math.abs(db[0].r.x - moved.x) < 0.001, 'the move did not reach the database (others would not see it)');
       assert(!(await p.$('.sheet-wrap')), 'the note sheet opened after a drag');
       // someone else's
       const before = (await env.fake.sql("select data->'rect' as r from public.docs where id = 'other-pin-1'"))[0].r;
-      // pinned notes sit in the margin by their line: moving one is moving it up or down
+      // moving someone else's pin down the page
       await hold(`.pg[data-p="${c}"] .pinb[data-nid="other-pin-1"]`, -30, 50);
       const mv = await p.evaluate(() => window.A.S.priv && window.A.S.priv.moved && window.A.S.priv.moved['other-pin-1']);
       const after = (await env.fake.sql("select data->'rect' as r from public.docs where id = 'other-pin-1'"))[0].r;
@@ -733,6 +733,9 @@ async function pickOpt(p, act, v) {
       await pills[5].click();
       await until(p, 'line placed', (pg) => { const s = window.A.R._state(); return s.place && s.place.p === pg && s.place.manual; }, c, 5000);
       await until(p, 'line drawn', (pg) => !!document.querySelector(`.pg[data-p="${pg}"] .place-line`), c, 5000);
+      // upright: a line across the page with its tab «وقفت هنا», and the dots show by default (with the bars or not)
+      const look = await p.evaluate((pg) => { const t = document.querySelector(`.pg[data-p="${pg}"] .place-line .pl-tab`); return { words: t ? t.textContent.trim() : '', show: document.querySelector('.rd').dataset.pills }; }, c);
+      assert(/وقفت هنا/.test(look.words) && look.show === 'always', 'upright «وقفت هنا»: ' + JSON.stringify(look));
       await H.shot(p, 'r08e-book-look-line');
       // bookmark button, name, slider tick
       await showBars(p);
@@ -1020,7 +1023,7 @@ async function pickOpt(p, act, v) {
       await T(300);
       assert((await on()) === 'gen', 'the General chip did not select');
       // from the portions path: portion 5 → sheet → its discussion
-      await p.evaluate((id) => (window.A.U.store.get('planView', '') || window.A.U.store.set('planView', 'cal'), window.A.V.go('book-' + id, { tab: 'plan' })), bid);
+      await p.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bid);
       await T(400);
       await p.click(`.wc-c:not(.cont)[data-w="${ws[4].id}"]`);
       await p.waitForSelector('.wsheet', { timeout: 4000 });

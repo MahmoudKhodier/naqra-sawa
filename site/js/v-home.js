@@ -286,64 +286,39 @@
     V.render();
   }, { passive: true });
 
-  /* «الأوراد كلها»: a mark per portion and member (✓ done, ! missed, empty: not yet), the circle's current portion
-     a gold column; «إنت» on top. It shows the latest five portions (up to the current one); «اعرض كل الأوراد» opens
-     them all in place (scrolling sideways, opened on the current one). One tap cheers everyone who missed one. */
+  /* «الأوراد كلها»: a dot per portion and member (✓ done, half: started, red ring: late), the circle's
+     current portion marked; it opens scrolled to it. One tap cheers everyone who missed a portion. */
   function raceAll(b, members, cur) {
-    const all = G.wirds(b);
-    const ci = Math.max(0, all.findIndex((w) => w.id === cur.id));
-    const lo = Math.max(0, Math.min(ci - 4, all.length - 5));
-    const ws = mxAll || all.length <= 5 ? all : all.slice(lo, lo + 5);
+    const ws = G.wirds(b);
     const today = U.today();
     const people = members.slice().sort((x, y) => (x === S.me ? -1 : y === S.me ? 1 : 0));
     const missed = [];
-    let head = `<span class="rc-mx-n rc-mx-c0">${L('الورد', 'Portion', 'الورد')}</span>`;
+    let head = '<span class="rc-mx-n"></span>';
     for (const w of ws) head += `<button class="rc-mx-h${w.id === cur.id ? ' cur' : ''}" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" aria-label="${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}">${L.num(w.n)}</button>`;
     let body = '';
     for (const u of people) {
       const p = D.prog(b.id, u);
       let late = 0;
-      for (const w of all) if (!(p && p.done && p.done[w.id]) && w.due < today) late++;
       body += `<span class="rc-mx-n${u === S.me ? ' me' : ''}">${D.avatar(u, 'xs')}<b dir="auto">${u === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(u))}</b></span>`;
       for (const w of ws) {
         const done = !!(p && p.done && p.done[w.id]);
-        const k = done ? 'done' : w.due < today ? 'late' : 'none';
-        body += `<span class="rc-mx-cell${w.id === cur.id ? ' cur' : ''}"><i class="rc-mx-c ps ps-${k}${done ? ' d' : ''}" title="${esc(D.name(u))} • ${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}: ${V.portionWord(k)}">${V.portionMark(k)}</i></span>`;
+        const seen = !done && U.rangesCountIn(p && p.seen, w.from, w.to);
+        const f = seen ? Math.max(8, Math.round((seen / (w.to - w.from + 1)) * 100)) : 0; // how much of it, as a slice
+        const isLate = !done && w.due < today;
+        if (isLate) late++;
+        const t = done ? L('خلّص', 'done', 'أنهى') : isLate ? L('فاته', 'missed', 'فاته') : seen ? L('بدأ', 'started', 'بدأ') : L('لسه', 'not yet', 'ليس بعد');
+        body += `<i class="rc-mx-c${done ? ' d' : seen ? ' h' : ''}${isLate ? ' late' : ''}${w.id === cur.id ? ' cur' : ''}"${seen ? ` style="--f:${f}%"` : ''} title="${esc(D.name(u))} • ${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}: ${t}${seen ? ` (${L.of(seen, w.to - w.from + 1)})` : ''}"></i>`;
       }
       if (late && u !== S.me) missed.push({ u, late });
     }
-    // a short last row closes the gold column with round corners
-    body += `<span class="rc-mx-n rc-mx-end"></span>${ws.map((w) => `<span class="rc-mx-cell rc-mx-end${w.id === cur.id ? ' cur' : ''}"></span>`).join('')}`;
     const names = missed.map((x) => `${esc(D.name(x.u))} (${L.num(x.late)})`).join('، ');
     const foot = missed.length
-      ? `<div class="rc-missed"><small>${L(`لسه بيلحقوا: ${names}`, `Still catching up: ${names}`, `ما زالوا يلحقون: ${names}`)}</small>${D.canWrite() ? `<button class="pill lapis" data-act="cheer-missed" data-b="${esc(b.id)}" data-to="${esc(missed.map((x) => x.u).join(','))}">${icon('clap')}${missed.length > 1 ? L('شجّعهم كلهم', 'Cheer them all', 'شجّعهم جميعًا') : L(`شجّع ${esc(D.name(missed[0].u))}`, `Cheer ${esc(D.name(missed[0].u))}`)}</button>` : ''}</div>`
+      ? `<div class="rc-missed"><small>${L(`فاتهم أوراد: ${names}`, `Behind: ${names}`, `فاتتهم أوراد: ${names}`)}</small>${D.canWrite() ? `<button class="pill lapis" data-act="cheer-missed" data-b="${esc(b.id)}" data-to="${esc(missed.map((x) => x.u).join(','))}">${icon('clap')}${missed.length > 1 ? L('شجّعهم كلهم', 'Cheer them all', 'شجّعهم جميعًا') : L(`شجّع ${esc(D.name(missed[0].u))}`, `Cheer ${esc(D.name(missed[0].u))}`)}</button>` : ''}</div>`
       : `<small class="rc-ok">${L('الحلقة كلها ماشية مع الخطة 👏', 'The whole circle is on track 👏', 'الحلقة كلها ماضية مع الخطة 👏')}</small>`;
-    const more = all.length > 5
-      ? `<button class="lnk rc-mx-more" data-act="race-mx-all" aria-expanded="${mxAll}">${mxAll ? L('اعرض آخر ٥ بس', 'Show the latest 5', 'اعرض آخر ٥ فقط') : L(`اعرض كل الأوراد (${L.num(all.length)})`, `Show all portions (${all.length})`, `اعرض كل الأوراد (${L.num(all.length)})`)}</button>`
-      : '';
-    return `<div class="rc-mx-wrap${mxAll ? ' all' : ''}"><div class="rc-mx" style="--n:${ws.length}">${head}${body}</div></div>
-      ${V.portionKey()}${more}
+    return `<div class="rc-mx-wrap"><div class="rc-mx" style="--n:${ws.length}">${head}${body}</div></div>
+      <p class="rc-key"><span><i class="rc-mx-c d"></i>${L('خلّص', 'Done', 'أنهى')}</span><span><i class="rc-mx-c h"></i>${L('بدأ', 'Started', 'بدأ')}</span><span><i class="rc-mx-c"></i>${L('لسه', 'Not yet', 'ليس بعد')}</span><span><i class="rc-mx-c late"></i>${L('فاته', 'Missed', 'فاته')}</span></p>
       ${foot}`;
   }
-  let mxAll = false;
-  V.actions['race-mx-all'] = () => ((mxAll = !mxAll), (mxShown = ''), V.render());
-
-  /* Where a portion stands for someone — the same four looks (CSS .ps-*) and the same words in all three places
-     that show it: «الأوراد كلها» here, the plan calendar and the book's «التقدّم» table (v-books.js). A portion
-     is done, not yet, or missed (its day went by); the circle's current one is gold. */
-  const PS_WORDS = {
-    done: () => L('خلص', 'Done', 'انتهى'),
-    none: () => L('لسه', 'Not yet', 'لم يبدأ'),
-    late: () => L('فات ميعاده', 'Missed', 'فات موعده'),
-    cur: () => L('الورد الحالي', 'Current portion', 'الورد الحالي'),
-  };
-  // an older caller may still ask for «started»: it reads as «not yet»
-  V.portionWord = (k) => (PS_WORDS[k === 'part' ? 'none' : k] ? PS_WORDS[k === 'part' ? 'none' : k]() : '');
-  // what sits inside a mark: a tick for done; missed is told apart by its ring (solid amber vs dashed grey), no «!»
-  V.portionMark = (k) => (k === 'done' ? icon('check') : '');
-  // `only`: the states actually on screen (a key for what isn't there is noise); the order stays the same
-  V.portionKey = (extra = '', cls = '', only = null) =>
-    `<p class="pkey${cls ? ' ' + cls : ''}">${['done', 'none', 'late', 'cur'].filter((k) => !only || only.has(k)).map((k) => `<span><i class="ps ps-${k}">${V.portionMark(k)}</i>${V.portionWord(k)}</span>`).join('')}${extra}</p>`;
 
   /* «الكتاب كله»: everyone on a line across the whole book (ticks at portions), how much of it they read. */
   function raceBook(b, members, live) {

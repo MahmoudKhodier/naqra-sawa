@@ -15,6 +15,7 @@
   const icon = U.icon;
 
   const KINDS = ['quote', 'hl', 'note', 'q', 'take'];
+  const KIND_IC = { hl: 'hl', note: 'note', q: 'question', quote: 'quote', take: 'sparkle' };
   const VIEWS = ['books', 'all', 'stars'];
   const PAGE = 60;
   let shown = PAGE;
@@ -236,9 +237,9 @@
 
   // this year: «امبارح», «٣ أبريل»; another year: «أبريل ٢٠٢٣»
   const when = (iso) => (!iso ? '' : String(iso).slice(0, 4) === U.today().slice(0, 4) ? L.ago(iso) : L.monthYear(U.isoKey(iso)));
-  /* The same card as everywhere else (V.noteCard's anatomy): who and when at the start of the head, the kind's
-     label at its end, the words, then a row with ⭐ at the start and the page at the end. A tap on the words opens the
-     book at the note (qn-open); my own notes skip my name. */
+  /* The notebook's own card: a stripe of the kind's colour down the side; on top who (someone else's), the kind with
+     its icon and when, ⭐ in the corner; the words; the book and page under them. The whole card opens the book at the
+     note (qn-open). */
   function card(n, o = {}) {
     const info = infoOf(keyOf(n), n);
     const text = String(n.text || '');
@@ -247,13 +248,14 @@
     const k = V.kindOf(n);
     const other = n.from || n.by !== S.me;
     const star = V.isStar(n.id);
-    const pg = n.page && k !== 'take' ? `${L('ص', 'p.')} ${L.num(n.page)}` : n.kpage ? `${L('ص', 'p.')} ${L.num(n.kpage)}` : n.loc ? `${L('مكان', 'Loc.', 'موضع')} ${esc(L.num(String(n.loc)))}` : '';
-    const meta = [esc(when(n.at)), o.book ? `<span dir="auto" class="nc-bk">${esc(info.title)}</span>` : '', n.src === 'p' ? `<span class="qn-tag">${icon('lock')}${L('خاصة', 'Private')}</span>` : '', n.src === 'm' && n.via === 'kindle' ? '<span class="qn-tag">Kindle</span>' : ''].filter(Boolean).join(' • ');
-    return `<article class="ncard qn k-${esc(k)}${k === 'take' ? ' take' : ''}${n.priv ? ' priv' : ''}" data-key="qn-${esc(n.id)}">
-      <header>${other ? D.authorAvatar(n, 'sm') : ''}<div class="nc-who${other ? ' qn-who' : ''}">${other ? `<b>${esc(D.authorName(n))}</b>` : ''}<small class="qn-ago">${meta}</small></div><span class="nc-k">${V.kindLabel(k)}</span></header>
-      <button type="button" class="qn-main" data-act="qn-open" data-nid="${esc(n.id)}" data-src="${n.src}" data-priv="${n.src === 'p' ? '1' : ''}">${text ? `<span class="nc-text qn-text${k === 'quote' ? ' quote' : ''}${long && !unfolded ? ' fold' : ''}" dir="auto">${esc(text)}</span>` : n.crop ? `<img class="qn-crop" src="${esc(n.crop)}" alt="">` : `<span class="nc-text qn-text muted">${L('تظليل من غير كلام', 'A highlight without words', 'تظليل دون نص')}</span>`}</button>
-      ${long ? `<button type="button" class="lnk nc-more qn-more" data-act="qn-more" data-nid="${esc(n.id)}" aria-expanded="${unfolded}">${unfolded ? L('اقفل', 'Show less', 'أغلق') : L('اقرأ الباقي', 'Read the rest', 'اقرأ الباقي')}</button>` : ''}
-      <footer class="nc-acts"><button type="button" class="pill qn-star${star ? ' on' : ''}" data-act="qn-star" data-nid="${esc(n.id)}" aria-pressed="${star}" aria-label="${L('المفضلة', 'Favourite', 'المفضلة')}">${icon('star')}</button><span class="nc-gap"></span><span class="nc-page qn-src">${pg ? `${icon('book')}<span>${pg}</span>` : ''}</span></footer>
+    return `<article class="qn k-${esc(k)}${n.priv ? ' priv' : ''}" data-key="qn-${esc(n.id)}">
+      <button type="button" class="qn-main" data-act="qn-open" data-nid="${esc(n.id)}" data-src="${n.src}" data-priv="${n.src === 'p' ? '1' : ''}">
+        <span class="qn-top">${other ? `<span class="qn-who">${D.authorAvatar(n, 'xs')}<b>${esc(D.authorName(n))}</b></span>` : ''}<span class="kind k-${esc(k)}">${icon(KIND_IC[k] || 'note')}${V.kindLabel(k)}</span>${n.src === 'p' ? `<span class="kind">${icon('lock')}${L('خاصة', 'Private')}</span>` : ''}${n.src === 'm' && n.via === 'kindle' ? '<span class="kind">Kindle</span>' : ''}<small class="qn-ago">${esc(when(n.at))}</small></span>
+        ${text ? `<span class="qn-text${long && !unfolded ? ' fold' : ''}" dir="auto">${esc(text)}</span>` : n.crop ? `<img class="qn-crop" src="${esc(n.crop)}" alt="">` : `<span class="qn-text muted">${L('تظليل من غير كلام', 'A highlight without words', 'تظليل دون نص')}</span>`}
+        <span class="qn-src">${o.book ? `${icon('books')}<b dir="auto">${esc(info.title)}</b>` : ''}${n.page && k !== 'take' ? `<span>${o.book ? '• ' : ''}${L('ص', 'p.')} ${L.num(n.page)}</span>` : n.kpage ? `<span>${o.book ? '• ' : ''}${L('ص', 'p.')} ${L.num(n.kpage)}</span>` : n.loc ? `<span>${o.book ? '• ' : ''}${L('مكان', 'Loc.', 'موضع')} ${esc(L.num(String(n.loc)))}</span>` : ''}</span>
+      </button>
+      <button type="button" class="qn-star${star ? ' on' : ''}" data-act="qn-star" data-nid="${esc(n.id)}" aria-pressed="${star}" aria-label="${L('المفضلة', 'Favourite', 'المفضلة')}">${icon('star')}</button>
+      ${long ? `<button type="button" class="qn-more" data-act="qn-more" data-nid="${esc(n.id)}" aria-expanded="${unfolded}">${unfolded ? L('اقفل', 'Show less', 'أغلق') : L('اقرأ الباقي', 'Read the rest', 'اقرأ الباقي')}</button>` : ''}
     </article>`;
   }
 

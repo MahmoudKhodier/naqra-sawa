@@ -93,13 +93,13 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
 
     await step('Plan tab is a calendar; only the owner (who added the book) can change it', async () => {
       await closeAll(a);
-      await a.evaluate((id) => (window.A.U.store.get('planView', '') || window.A.U.store.set('planView', 'cal'), window.A.V.go('book-' + id, { tab: 'plan' })), bookId);
+      await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
       await a.waitForSelector('.wcal');
       const cells = await a.$$eval('.wcal .wc-c:not(.cont)', (x) => x.map((e) => e.textContent.trim()));
       assert(cells.length === 5, 'a lead cell per portion: ' + cells.join('|'));
       assert(await a.$('[data-act="plan"]'), 'owner has no «عدّل الخطة»');
       await closeAll(b);
-      await b.evaluate((id) => (window.A.U.store.get('planView', '') || window.A.U.store.set('planView', 'cal'), window.A.V.go('book-' + id, { tab: 'plan' })), bookId);
+      await b.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
       await b.waitForSelector('.wcal');
       assert(!(await b.$('[data-act="plan"]')), 'a member can change the plan');
       await b.click('.wc-c:not(.cont)[data-w="w2"]');
@@ -110,12 +110,10 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
 
     await step('The plan as a list: a row per portion with its pages and how many; the calendar shows the page counts; the choice stays', async () => {
       await closeAll(a);
-      await a.evaluate((id) => (window.A.U.store.get('planView', '') || window.A.U.store.set('planView', 'cal'), window.A.V.go('book-' + id, { tab: 'plan' })), bookId);
+      await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
       await a.waitForSelector('.wcal');
-      // the page count: a pages icon and the number (a bare «٤ ص» read as «page 4»); the legend says what the icon is
-      const small = await a.$$eval('.wcal .wc-c:not(.cont) small', (x) => x.map((e) => (e.querySelector('.ic') ? '📄' : '') + e.textContent.trim()));
-      assert(small.length === 5 && small.every((t) => /^📄[٠-٩]+$/.test(t)), 'page counts in the calendar: ' + small.join('|'));
-      assert(/عدد صفحات الورد/.test(await a.textContent('.wc-key')), 'the legend does not say what the icon is');
+      const small = await a.$$eval('.wcal .wc-c:not(.cont) small', (x) => x.map((e) => e.textContent.trim()));
+      assert(small.length === 5 && small.every((t) => /ص$/.test(t)), 'page counts in the calendar: ' + small.join('|'));
       await a.click('.plan-views [data-v="list"]');
       await a.waitForSelector('.wlist .wl-r');
       const rows = await a.$$eval('.wlist .wl-r', (x) => x.map((e) => e.querySelector('.wl-t').textContent.replace(/\s+/g, ' ').trim()));
@@ -124,7 +122,7 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       await a.waitForSelector('.wsheet');
       await closeAll(a);
       await a.evaluate(() => window.A.V.go('home'));
-      await a.evaluate((id) => (window.A.U.store.get('planView', '') || window.A.U.store.set('planView', 'cal'), window.A.V.go('book-' + id, { tab: 'plan' })), bookId);
+      await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
       await a.waitForSelector('.wlist');
       await a.click('.plan-views [data-v="cal"]');
       await a.waitForSelector('.wcal');
@@ -161,7 +159,7 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       });
       await b.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
       await closeAll(b);
-      await b.evaluate((id) => (window.A.U.store.get('planView', '') || window.A.U.store.set('planView', 'cal'), window.A.V.go('book-' + id, { tab: 'plan' })), bookId);
+      await b.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
       await b.waitForSelector('.wcal');
       assert(await b.$('[data-act="plan"]'), 'admin has no «عدّل الخطة»');
       await b.click('.wc-c:not(.cont)[data-w="w4"]');
@@ -214,7 +212,7 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
     await step('Pages of a portion counted by mistake come off from its sheet', async () => {
       await closeAll(b);
       await b.evaluate((id) => window.A.D.saveProg(id, (c) => ({ seen: window.A.U.rangesAdd(c.seen, [24, 25]), last: 25 })), bookId);
-      await b.evaluate((id) => (window.A.U.store.get('planView', '') || window.A.U.store.set('planView', 'cal'), window.A.V.go('book-' + id, { tab: 'plan' })), bookId);
+      await b.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
       await b.waitForSelector('.wcal');
       await b.click('.wc-c:not(.cont)[data-w="w4"]');
       await tools(b);
@@ -228,7 +226,7 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
     await step('Shorter portion, «رحّل الباقي»: the ones after keep their sizes and move, the pages left over are a new portion at the end', async () => {
       await closeAll(a);
       const before = await a.evaluate(() => [...window.A.S.books.values()][0].wirds.map((w) => ({ id: w.id, n: w.n, from: w.from, to: w.to, start: w.start, due: w.due })));
-      await a.evaluate((id) => (window.A.U.store.get('planView', '') || window.A.U.store.set('planView', 'cal'), window.A.V.go('book-' + id, { tab: 'plan' })), bookId);
+      await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
       await a.waitForSelector('.wcal');
       await a.click('.wc-c:not(.cont)[data-w="w1"]');
       await tools(a);
