@@ -310,7 +310,7 @@
         // sideways and upright each keep their own way of going through the pages
         const want = land ? R.landBook() : st.pagedUp;
         if (want !== st.pagedPref) setPaged(want, true);
-        redrawOverlays(); // people's marks: where they were made upright, one column sideways
+        redrawOverlays(); // the marks' places follow the new page size
       }
       relayout();
       if (st.fitMode && !st.paged) fitText('refit'); // turned sideways or back: fit the words to this screen
@@ -835,10 +835,9 @@
      screen and a few near it (the middle of what they say, so one wide table doesn't decide), kept per book.
      It places the marks in the margins (beside the words, also when the white margins are cropped), and sets
      the zoom of «على قد الكلام». A scanned book has no words: null, and nothing changes. */
-  // room kept beside the words, in screen pixels: the start of a line holds the column of marks (people, notes,
-  // headings, reactions: 24px across, centred 14px out), the end only the faint «وقفت هنا» track and its ribbon.
-  // No more than that: every pixel given back goes to the letters.
-  const MARGIN_S = 34, MARGIN_E = 14; // the column's counts reach ~29px out; a few px spare so nothing meets the screen's edge
+  // room kept beside the words, in screen pixels: the start of a line holds headings, the «وقفت هنا» tab and its
+  // dots; the end the reactions' bubbles. No more than that: every pixel given back goes to the letters.
+  const MARGIN_S = 34, MARGIN_E = 14; // the dots sit ~25px out; a few px spare so nothing meets the screen's edge
   /* The text block is read from a sample of pages across the book (the pages on screen and a few spread through
      the parts already here; never a download for it), odd and even pages apart: a printed book often has a wider
      margin on the spine side, so its column sits further out on one side of the leaf than the other. A page whose
@@ -1442,15 +1441,9 @@
     let html = marks && marks[p] ? `<span class="pg-mark" title="${U.esc(L('علامة', 'Bookmark'))}">${U.icon('bookmark')}</span>` : '';
     const moved = (S.priv && S.priv.moved) || {};
     const hidden = (S.priv && S.priv.hidden) || {};
-    /* Upright (owner's pick, 2026-11-27): people's marks sit where they were made — who highlighted (face, ؟, count)
-       on the highlight's corner, a pinned note on its spot, headings in the start margin, reactions in the end
-       margin (the two most used emoji and how many).
-       Held sideways: everything by a line is one column in the margin where the line starts (CSS: --tx0 / --tx1):
-       who highlighted, pinned notes, headings and reactions. Marks on the same line fold into one bubble (the first
-       one and «+٢»); a tap fans them out across the line. Lines close together push the next mark down by a mark's
-       height. Each tag: y (page fraction), o (order on a line), face (its look in a folded bubble), html(top, cls, css). */
-    const column = !!st.land;
-    const tags = [];
+    /* Owner's pick, 2026-11-27 (upright and sideways, page by page, zoomed, wide): people's marks sit where they were
+       made — who highlighted (face, ؟, count) on the highlight's corner, a pinned note on its spot, headings in the
+       start margin, reactions in the end margin (the two most used emoji and how many). */
     for (const n of ns) {
       if (!R.showsNote(n)) continue;
       if (n.by !== S.me && hidden[n.id]) continue;
@@ -1466,22 +1459,17 @@
       const mine = n.by === S.me;
       const oth = mine ? '' : ' oth';
       if (r.w < 0.012 && r.h < 0.012) {
-        if (!column) html += `<button class="pinb${n.priv ? ' priv' : ''}${mv ? ' moved' : ''}${oth}" data-nid="${U.esc(n.id)}" data-priv="${pv}" style="left:${r.x * 100}%;top:${r.y * 100}%;--c:${U.esc(col)}" aria-label="${label}">${face}${rc ? `<i>${L.num(rc)}</i>` : ''}</button>`;
-        else tags.push({ y: r.y, o: 1, face, mine, nid: n.id, html: (top, cls, css) => `<button class="pinb mg${n.priv ? ' priv' : ''}${mv ? ' moved' : ''}${oth}${cls}" data-nid="${U.esc(n.id)}" data-priv="${pv}" style="top:${top * 100}%;--c:${U.esc(col)}${css}" aria-label="${label}">${face}${rc ? `<i>${L.num(rc)}</i>` : ''}</button>` });
+        html += `<button class="pinb${n.priv ? ' priv' : ''}${mv ? ' moved' : ''}${oth}" data-nid="${U.esc(n.id)}" data-priv="${pv}" style="left:${r.x * 100}%;top:${r.y * 100}%;--c:${U.esc(col)}" aria-label="${label}">${face}${rc ? `<i>${L.num(rc)}</i>` : ''}</button>`;
       } else {
-        html += `<button class="hlb k-${U.esc(n.kind || 'hl')}${n.priv ? ' priv' : ''}${oth}" data-nid="${U.esc(n.id)}" data-priv="${pv}" style="left:${r.x * 100}%;top:${r.y * 100}%;width:${r.w * 100}%;height:${r.h * 100}%;--c:${U.esc(col)};--a:${U.esc(D.color(n.by))}" aria-label="${label}">${column ? '' : `<span class="hl-tag">${face}${n.kind === 'q' ? '<b>؟</b>' : ''}${rc + likes ? `<i>${L.num(rc + likes)}</i>` : ''}</span>`}</button>`;
-        if (column) tags.push({ y: r.y + Math.min(r.h, 0.036) / 2, o: 0, face, mine, nid: n.id, html: (top, cls, css) => `<button class="mt k-${U.esc(n.kind || 'hl')}${n.priv ? ' priv' : ''}${oth}${cls}" data-nid="${U.esc(n.id)}" data-priv="${pv}" data-tag="1" style="top:${top * 100}%;--c:${U.esc(col)}${css}" tabindex="-1" aria-label="${label}">${face}${n.kind === 'q' ? '<b>؟</b>' : ''}${rc + likes ? `<i>${L.num(rc + likes)}</i>` : ''}</button>` });
+        html += `<button class="hlb k-${U.esc(n.kind || 'hl')}${n.priv ? ' priv' : ''}${oth}" data-nid="${U.esc(n.id)}" data-priv="${pv}" style="left:${r.x * 100}%;top:${r.y * 100}%;width:${r.w * 100}%;height:${r.h * 100}%;--c:${U.esc(col)};--a:${U.esc(D.color(n.by))}" aria-label="${label}"><span class="hl-tag">${face}${n.kind === 'q' ? '<b>؟</b>' : ''}${rc + likes ? `<i>${L.num(rc + likes)}</i>` : ''}</span></button>`;
       }
     }
-    // «الفهرس»: a small mark by each heading's line (◆ فصل ● مبحث ○ مطلب • فرع); upright on its own line, in the
-    // start margin
+    // «الفهرس»: a small mark by each heading's line (◆ فصل ● مبحث ○ مطلب • فرع), on its own line, in the start margin
     if (A.Hd) {
       for (const h of A.Hd.hand(st.bookId)) {
         if (h.page !== p || !R.showsHead(h)) continue;
         const l = U.clamp(+h.l || 1, 1, 4);
-        const t = { y: U.clamp(+h.y || 0, 0, 1), o: 2, face: A.Hd.icon(l), mine: h.by === S.me, html: (top, cls, css) => `<button class="hdm l${l}${h.by === S.me ? ' mine' : ''}${h.t ? '' : ' noname'}${cls}" data-act="hd-mark" data-hid="${U.esc(h.id)}" style="top:${top * 100}%${css}" aria-label="${U.esc(A.Hd.name(l) + (h.t ? ': ' + A.Hd.title(Object.assign({ src: 'hand', p: h.page, b: h.b }, h)) : ''))}">${A.Hd.icon(l)}</button>` };
-        if (column) tags.push(t);
-        else html += t.html(t.y, '', '');
+        html += `<button class="hdm l${l}${h.by === S.me ? ' mine' : ''}${h.t ? '' : ' noname'}" data-act="hd-mark" data-hid="${U.esc(h.id)}" style="top:${U.clamp(+h.y || 0, 0, 1) * 100}%" aria-label="${U.esc(A.Hd.name(l) + (h.t ? ': ' + A.Hd.title(Object.assign({ src: 'hand', p: h.page, b: h.b }, h)) : ''))}">${A.Hd.icon(l)}</button>`;
       }
     }
     // reactions: one small bubble per line, the most used emoji and how many
@@ -1496,67 +1484,31 @@
       const cnt = new Map();
       for (const r of rs) cnt.set(r.e, (cnt.get(r.e) || 0) + 1);
       const most = [...cnt.entries()].sort((a, b) => b[1] - a[1]);
-      // in the column the most used one, how many as a badge; upright in the end margin, the two most used
-      const top = column ? most[0][0] : most.slice(0, 2).map((x) => x[0]).join('');
+      // in the end margin, the two most used
+      const top = most.slice(0, 2).map((x) => x[0]).join('');
       const mine = rs.some((r) => r.by === S.me);
       const popIt = st.rxPop === p + ':' + k && mine;
       if (popIt) st.rxPop = null;
-      const t = { y: k / RX_LINES, o: 3, face: `<span class="mg-e">${top}</span>`, mine, html: (y, cls, css) => `<button class="rx-m${mine ? ' mine' : ''}${popIt ? ' pop' : ''}${cls}" data-act="rx-show" data-p="${p}" data-k="${k}" style="top:${y * 100}%${css}" aria-label="${L(`ردود فعل: ${L.num(rs.length)}`, `Reactions: ${rs.length}`)}">${top}${rs.length > 1 ? `<i>${L.num(rs.length)}</i>` : ''}</button>` };
-      if (column) tags.push(t);
-      else html += t.html(t.y, '', '');
+      html += `<button class="rx-m${mine ? ' mine' : ''}${popIt ? ' pop' : ''}" data-act="rx-show" data-p="${p}" data-k="${k}" style="top:${(k / RX_LINES) * 100}%" aria-label="${L(`ردود فعل: ${L.num(rs.length)}`, `Reactions: ${rs.length}`)}">${top}${rs.length > 1 ? `<i>${L.num(rs.length)}</i>` : ''}</button>`;
     }
-    const px = Math.max(120, st.hs[p] || 800);
-    const same = 13 / px, gap = 26 / px; // the same line: closer than 13px on screen; a mark and its count: 26px
-    tags.sort((a, b) => a.y - b.y || a.o - b.o);
-    const groups = [];
-    for (const t of tags) {
-      const g = groups[groups.length - 1];
-      if (g && t.y - g[0].y < same) g.push(t);
-      else groups.push([t]);
-    }
-    let last = -1;
-    const lit = []; // friends' highlights on a line fanned out: at full strength while it is open
-    for (const g of groups) {
-      const y = Math.min(Math.max(g[0].y, last + gap), 0.995);
-      last = y;
-      if (g.length === 1) {
-        html += g[0].html(y, '', '');
-        continue;
-      }
-      g.sort((a, b) => a.o - b.o);
-      const key = p + ':' + Math.round(g[0].y * 1000);
-      if (st.fan === key) {
-        // fanned out: side by side across the line, on a card
-        html += `<span class="mg-back" style="top:${y * 100}%;--n:${g.length}"></span>`;
-        g.forEach((t, i) => (html += t.html(y, ' fan', `;--i:${i}`)));
-        for (const t of g) if (t.nid) lit.push(t.nid);
-      } else {
-        html += `<button class="mg-grp${g.some((t) => t.mine) ? '' : ' oth'}" data-act="mg-fan" data-p="${p}" data-k="${key}" style="top:${y * 100}%" aria-label="${L(`${L.num(g.length)} على السطر ده — دوس تشوفهم`, `${g.length} on this line — tap to see them`, `${L.num(g.length)} على هذا السطر — اضغط لتراها`)}">${g[0].face}<i dir="ltr">+${L.num(g.length - 1)}</i></button>`;
-        g.forEach((t) => (html += t.html(y, ' mg-hid', '')));
-      }
-    }
-    // «وقفت هنا» on its line (the nearest one). Upright (owner's pick, 2026-11-27): a line across the page and a green
-    // tab «وقفت هنا» where the line starts; the dots along the start margin put it on any line with one tap.
-    // Held sideways: a ribbon in the end margin (the start has the marks) and a light band behind the line, and
-    // dots along that margin.
+    // «وقفت هنا» on its line (the nearest one; owner's pick, 2026-11-27, every way the book is held): a line across
+    // the page and a green tab «وقفت هنا» where the line starts; the dots along the start margin put it on any line
+    // with one tap.
     const pl = placeOf(st.bookId);
     if (pl && pl.p === p && (pl.manual || pl.y > 0.02)) {
       const ls = st.lineCache && st.lineCache.get(p);
       const mid = (l) => (l.t + l.b) / 2;
       const ln = Array.isArray(ls) && ls.length ? ls.reduce((a, l) => (Math.abs(mid(l) - pl.y) < Math.abs(mid(a) - pl.y) ? l : a)) : null;
       const at = ln && Math.abs(mid(ln) - pl.y) < 0.06 ? ln : null;
-      const tab = column ? U.icon('bookmark') : `${U.icon('bookmark')}<span>${L('وقفت هنا', 'Stopped here', 'توقفت هنا')}</span>`;
-      html += `<div class="place-line" style="top:${(at ? mid(at) : pl.y) * 100}%${at && column ? `;height:${(at.b - at.t + 0.008) * 100}%` : ''}"><button class="pl-tab" data-act="place-off" title="${L('وقفت هنا — دوس تشيلها', 'Stopped here — tap to remove', 'توقفت هنا — اضغط لإزالتها')}" aria-label="${L('شيل علامة وقفت هنا', 'Remove the stopped-here line', 'أزل علامة وقفت هنا')}">${tab}</button></div>`;
+      const tab = `${U.icon('bookmark')}<span>${L('وقفت هنا', 'Stopped here', 'توقفت هنا')}</span>`;
+      html += `<div class="place-line" style="top:${(at ? mid(at) : pl.y) * 100}%"><button class="pl-tab" data-act="place-off" title="${L('وقفت هنا — دوس تشيلها', 'Stopped here — tap to remove', 'توقفت هنا — اضغط لإزالتها')}" aria-label="${L('شيل علامة وقفت هنا', 'Remove the stopped-here line', 'أزل علامة وقفت هنا')}">${tab}</button></div>`;
     }
     if (R.pillsPref() && D.canWrite()) {
       const n = R.pillCount();
       // over the part of the page that shows (scrolling cuts the blank top and bottom off)
       const y0 = st.cy ? st.cy[p * 2] : 0, y1 = st.cy ? st.cy[p * 2 + 1] : 1;
-      // upright: small dots down the start margin, always there. Held sideways: at rest one faint track down the end
-      // margin, not a row of dots; each spot's tap area fills its share of the track (--sh), so a tap anywhere on it
-      // puts the line there. The dots show while the line is being placed.
+      // small dots down the start margin, always there (upright and sideways)
       const sh = Math.max(22, Math.round(((y1 - y0) * (st.hs[p] || 800)) / n));
-      if (column) html += `<span class="pill-track" style="top:${y0 * 100}%;height:${(y1 - y0) * 100}%" aria-hidden="true"></span>`;
       for (let i = 0; i < n; i++) {
         const y = y0 + ((i + 0.5) / n) * (y1 - y0);
         const on = pl && pl.p === p && Math.abs(pl.y - y) < (0.5 * (y1 - y0)) / n;
@@ -1566,10 +1518,6 @@
     const draft = ov.querySelector('.hl-draft');
     ov.innerHTML = html;
     if (draft) ov.appendChild(draft);
-    for (const id of lit) {
-      const h = ov.querySelector(`.hlb[data-nid="${CSS.escape(id)}"]`);
-      if (h) h.classList.add('lit');
-    }
   }
   function redrawOverlays() {
     for (const [p, el] of st.els) drawOverlay(p, el);
@@ -2057,10 +2005,10 @@
     const pg = st.root.querySelector(`.pg[data-p="${p}"]`);
     if (from && pg && A.Lot) {
       // the emoji flies to its line, then a little burst
-      // to the column of marks, where the line starts (the bubble lands there)
+      // to the end margin, where the line ends (the bubble lands there)
       const pr = pg.getBoundingClientRect();
       const tb = st.tb || [0.07, 0.93];
-      const to = { x: bookRTL() ? pr.left + tb[1] * pr.width + 16 : pr.left + tb[0] * pr.width - 16, y: pr.top + (k / RX_LINES) * pr.height };
+      const to = { x: bookRTL() ? Math.max(pr.left + tb[0] * pr.width - 12, 16) : Math.min(pr.left + tb[1] * pr.width + 12, window.innerWidth - 16), y: pr.top + (k / RX_LINES) * pr.height };
       const a = { x: from.left + from.width / 2, y: from.top + from.height / 2 };
       const f = document.createElement('div');
       f.className = 'rx-fly';
@@ -2803,13 +2751,6 @@
         focusPop(false);
         if (!e.target.closest('[data-act]')) return;
       }
-      if (st.fan && !e.target.closest('.pg-ov > .fan, .mg-grp')) {
-        // a tap anywhere else folds the fanned-out marks back (and does nothing more, unless it hit a button)
-        const fp = +st.fan.split(':')[0];
-        st.fan = null;
-        if (st.els.has(fp)) drawOverlay(fp, st.els.get(fp));
-        if (!e.target.closest('[data-act], [data-nid]')) return;
-      }
       const nb = e.target.closest('[data-nid]');
       if (nb && Date.now() - (st.movedAt || 0) < 600) return;
       if (nb && st.mode === 'none' && nb.closest('.pg-ov')) {
@@ -2865,11 +2806,6 @@
         A.Hd.card(t, st.bookId, t.dataset.hid);
       }
       else if (act === 'hd-toc') R.showContents();
-      else if (act === 'mg-fan') {
-        const fp = +t.dataset.p;
-        st.fan = t.dataset.k;
-        if (st.els.has(fp)) drawOverlay(fp, st.els.get(fp));
-      }
       else if (act === 'hd-go') {
         if (st.panel && window.innerWidth < 900) togglePanel(false);
         goToY(+t.dataset.p, +t.dataset.y || 0);

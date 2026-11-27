@@ -169,7 +169,7 @@
         const h = 70 + (U.hash(it.title) % 30);
         return `<button class="spine${it.together ? ' together' : ''}" data-act="shelf-item" data-id="${esc(it.id)}" style="--bg:${bg};--fg:${fg};--h:${h}%;--w:${30 + (U.hash(it.id) % 14)}px" title="${esc(it.title)}">
           <span class="sp-body"><span class="sp-t" dir="auto">${esc(it.title)}</span>
-          ${it.rating ? `<span class="sp-r" aria-label="${L.num(it.rating)} ★">★${L.num(it.rating)}</span>` : ''}
+          ${it.rating ? `<span class="sp-r" aria-label="${L.num(it.rating)} ★">${'★'.repeat(it.rating)}</span>` : ''}
           ${it.together ? `<span class="sp-tg" aria-label="${L('قرأناه سوا', 'Read together', 'قرأناه معًا')}"></span>` : ''}</span>
         </button>`;
       })
