@@ -164,6 +164,11 @@ Development now happens on the owner's Windows 11 PC; the repo is `E:\Projects\F
 - Look at the site: `npm run serve` on Windows → http://localhost:8080 (talks to the live Supabase; sign-in sends real emails). For pictures against fake data use the e2e suites (`tests/e2e/screens.js`, the `*-options.js` mock-ups); shots land in `tests/e2e/shots/` (open from Windows at `E:\…\app\tests\e2e\shots`).
 - GitHub Actions still does the rest on push to `main`: `pages.yml` deploys Pages, `android.yml` builds the APK (`android-latest`), `migrate.yml` applies new migrations. A preview APK: `gh workflow run android.yml --ref <branch>` on a non-main branch → `android-preview` pre-release.
 
+## Working with agents (owner's rule, 2026-11-17)
+- Split big work across several agents running at the same time; never hand a long job to one agent. This replaces the older rule «at most one helper agent at a time».
+- Split by pieces that don't depend on each other (sheets, screens, areas, commit ranges). Give each agent its own output file, then merge them yourself.
+- Rough size: one agent per ~8 pictures to look at or ~10 items to write, up to about 6 at once. Judges stay one fresh agent each, as before.
+
 ## Conventions
 - Commits with user-visible changes carry `Whats-New: مصري || English || فصحى` lines (فصحى optional); `android.yml` collects them since the last APK into the release notes, and the app's update prompt shows the ones newer than the installed build. Keep them short and friendly.
 - Three languages: مصري (default, `eg`), العربية فصحى (`ar`), English. All user-facing strings go through `L('مصري', 'English', 'فصحى')` (third optional, falls back to the first); style guide and fixed names in `docs/LANGUAGES.md`. Avoid gendered third-person verbs about other members (use nouns like «تشجيع من سارة»).
