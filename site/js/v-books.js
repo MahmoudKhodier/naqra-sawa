@@ -216,7 +216,7 @@
       ['notes', 'note', L('الملاحظات', 'Notes')],
       ['people', 'users', L('التقدّم', 'Progress')],
     ];
-    const talkUnread = ['gen', ...ws.map((w) => w.id), ...chaptersOf(b).map((x) => 'hd-' + x.c.id)].reduce((s, ch) => s + V.unread(b.id, ch), 0);
+    const talkUnread = ['gen', ...ws.map((w) => w.id)].reduce((s, ch) => s + V.unread(b.id, ch), 0);
     const noteCount = [...S.notes.values()].filter((n) => n.b === b.id && n.kind !== 'take').length;
     return `<div class="bookpage">
       <button class="back" data-go="books">${icon('back', 'flip')}<span>${L('كتبنا', 'Our books')}</span></button>
@@ -649,38 +649,14 @@
   function talkTab(b, ch) {
     const ws = G.wirds(b);
     const gcur = G.groupCurrent(b);
-    // a discussion per chapter too («hd-<heading id>»), beside the one per portion
-    const chs = chaptersOf(b);
+    // the discussion is by portion only (owner, 2026-11-28: the per-chapter one was taken out)
     ch = ch || (gcur ? gcur.id : 'gen');
-    const c = /^hd-/.test(ch) ? chs.find((x) => 'hd-' + x.c.id === ch) : null;
-    if (ch !== 'gen' && !c && !ws.find((w) => w.id === ch)) ch = 'gen';
+    if (ch !== 'gen' && !ws.find((w) => w.id === ch)) ch = 'gen';
     const w = ws.find((x) => x.id === ch);
-    const byCh = !!c;
-    const at = ((D.prog(b.id) || {}).last) || (G.myCurrent(b) || {}).from || 1;
-    const myCh = chs.find((x) => at >= x.from && at <= x.to) || chs[0];
-    const chUnread = chs.reduce((t, x) => t + V.unread(b.id, 'hd-' + x.c.id), 0);
-    // one row: the channels, with a switch at its start between the portions' and the chapters' ones
-    const by = chs.length
-      ? (byCh
-        ? `<button type="button" class="chip talk-sw" data-act="book-tab" data-b="${esc(b.id)}" data-tab="talk" data-ch="${esc(gcur ? gcur.id : 'gen')}">${icon('calendar')}<span>${L('الأوراد', 'Portions', 'الأوراد')}</span></button>`
-        : `<button type="button" class="chip talk-sw" data-act="book-tab" data-b="${esc(b.id)}" data-tab="talk" data-ch="hd-${esc(myCh.c.id)}">${A.Hd.icon(1)}<span>${L('الفصول', 'Chapters', 'الفصول')}</span>${chUnread ? `<i class="nv-b">${L.num(chUnread)}</i>` : ''}</button>`) + '<i class="talk-div" aria-hidden="true"></i>'
-      : '';
-    const chips = byCh
-      ? chs.map((x) => ['hd-' + x.c.id, `${A.Hd.icon(1)}<span dir="auto">${esc(A.Hd.short(A.Hd.title(x.c)))}</span>`])
-      : [['gen', L('عام', 'General')], ...ws.map((x) => [x.id, L(`الورد ${L.num(x.n)}`, `Portion ${x.n}`)])];
+    const chips = [['gen', L('عام', 'General')], ...ws.map((x) => [x.id, L(`الورد ${L.num(x.n)}`, `Portion ${x.n}`)])];
     const takes = w ? [...S.notes.values()].filter((n) => n.b === b.id && n.kind === 'take' && n.wid === w.id).sort((x, y) => String(x.at).localeCompare(String(y.at))) : [];
     const myTake = takes.find((n) => n.by === S.me);
-    if (byCh) {
-      const inside = ws.filter((x) => x.to >= c.from && x.from <= c.to);
-      const name = A.Hd.title(c.c);
-      return `<div class="chips scroll talk-chips" role="tablist">${by}${chips.map(([k, t]) => {
-        const u = V.unread(b.id, k);
-        return `<button class="chip${k === ch ? ' on' : ''}" data-act="book-tab" data-b="${esc(b.id)}" data-tab="talk" data-ch="${esc(k)}">${t}${u ? `<i class="nv-b">${L.num(u)}</i>` : ''}</button>`;
-      }).join('')}</div>
-        <p class="talk-chh">${A.Hd.icon(1)}<b dir="auto">${esc(name)}</b><small>${L('ص', 'p.')} ${L.num(c.from)}–${L.num(c.to)}${inside.length ? ` • ${inside.length === 1 ? L(`الورد ${L.num(inside[0].n)}`, `portion ${inside[0].n}`) : L(`الأوراد ${L.num(inside[0].n)}–${L.num(inside[inside.length - 1].n)}`, `portions ${inside[0].n}–${inside[inside.length - 1].n}`, `الأوراد ${L.num(inside[0].n)}–${L.num(inside[inside.length - 1].n)}`)}` : ''}</small></p>
-        ${V.thread(b.id, ch, { placeholder: L(`اكتب رأيك في «${A.Hd.short(name)}»…`, `Your thoughts on «${A.Hd.short(name)}»…`, `اكتب رأيك في «${A.Hd.short(name)}»…`), empty: L('لسه محدش كتب عن الفصل ده. قول رأيك!', 'Nothing about this chapter yet. Say something!', 'لم يكتب أحد عن هذا الفصل بعد. شارك برأيك!') })}`;
-    }
-    return `<div class="chips scroll talk-chips" role="tablist">${by}${chips
+    return `<div class="chips scroll talk-chips" role="tablist">${chips
       .map(([k, t]) => {
         const u = V.unread(b.id, k);
         return `<button class="chip${k === ch ? ' on' : ''}${gcur && gcur.id === k ? ' cur' : ''}" data-act="book-tab" data-b="${esc(b.id)}" data-tab="talk" data-ch="${esc(k)}">${t}${u ? `<i class="nv-b">${L.num(u)}</i>` : ''}</button>`;
