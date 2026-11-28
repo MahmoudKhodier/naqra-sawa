@@ -260,14 +260,11 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .ncard .nc-acts .pill.rxp.on { background: color-mix(in srgb, var(--lapis) 9%, transparent); border-color: color-mix(in srgb, var(--lapis) 30%, var(--line)); }
 .ncard .nc-acts .rxp .rxp-me.off { filter: grayscale(1); opacity: .7; }
 .ncard .nc-acts .nc-gap { flex: 1; }
-.ncard .nc-acts .nc-page { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding-inline: 12px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink2); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
-.ncard .nc-acts .nc-page .ic { width: 16px; height: 16px; color: var(--ink3); }
-@media (hover: hover) { .ncard .nc-acts .nc-page:hover { color: var(--lapis); background: var(--bg2); } }
 .ncard .nc-text[data-act] { cursor: pointer; }
 .pinned { margin-bottom: 14px; }
 .pinned h3 { display: flex; align-items: center; gap: 6px; font-size: var(--fs-body); margin: 0 4px 8px; color: var(--ink2); }
 .pinned h3 .ic { width: 18px; height: 18px; color: var(--gold-t); }
-.ncard.is-pinned { border: 1.5px solid color-mix(in srgb, var(--gold) 35%, var(--line)); }
+.ncard.is-pinned { border: 1.5px solid color-mix(in srgb, var(--gold) 55%, var(--line)); background: color-mix(in srgb, var(--gold) 6%, var(--card)); }
 .en-btns { align-items: center; }
 .en-btns .sp-grow { flex: 1; }
 .btn.danger { color: var(--rubric-t); border-color: color-mix(in srgb, var(--rubric) 35%, var(--line)); }
@@ -981,9 +978,8 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 /* a note's kind: a stripe of its colour down the card's side and its label (.nc-k) under the name */
 .ncard { --kc: var(--line); border-inline-start: 4px solid var(--kc); }
 .ncard.k-note { --kc: var(--k-note); --kt: var(--k-note-t); } .ncard.k-hl, .ncard.hls { --kc: var(--k-hl); --kt: var(--k-hl-t); } .ncard.k-quote { --kc: var(--k-quote); --kt: var(--k-quote-t); } .ncard.k-q { --kc: var(--k-q); --kt: var(--k-q-t); } .ncard.k-take { --kc: var(--k-take); --kt: var(--k-take-t); }
-/* calm: a neutral pill, the kind's colour on its dot and its word (no coloured fill, so five kinds don't shout) */
-.nc-k { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; margin-inline-end: 2px; border-radius: 99px; font-size: var(--fs-cap); font-weight: 700; vertical-align: baseline; color: var(--kt, var(--ink2)); background: var(--bg2); }
-.nc-k::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--kc, var(--ink3)); flex: none; }
+/* the kind's label: a pill tinted with its colour (owner put the old look back, 2026-11-29) */
+.nc-k { display: inline-block; padding: 0 7px; margin-inline-end: 2px; border-radius: 99px; font-weight: 700; color: var(--kt, var(--ink2)); background: color-mix(in srgb, var(--kc, var(--ink3)) 13%, transparent); }
 .nc-who .nc-bk { font-weight: 600; color: var(--ink2); }
 .ncard.take { background: linear-gradient(160deg, color-mix(in srgb, var(--k-take) 10%, var(--card)), var(--card) 70%); border-color: color-mix(in srgb, var(--k-take) 32%, var(--line)); border-inline-start-color: var(--k-take); }
 /* the kind filters carry the same colour as a dot */
@@ -997,11 +993,11 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .ngrid .ncard { break-inside: avoid; margin-bottom: 14px; }
 .kind { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px; border-radius: 99px; background: var(--bg2); font-size: .72rem; font-weight: 700; color: var(--ink2); white-space: nowrap; }
 .kind .ic { width: 13px; height: 13px; }
-.kind.k-note { background: var(--bg2); color: var(--k-note-t); }
-.kind.k-hl { background: var(--bg2); color: var(--k-hl-t); }
-.kind.k-q { background: var(--bg2); color: var(--k-q-t); }
-.kind.k-quote { background: var(--bg2); color: var(--k-quote-t); }
-.kind.k-take { background: var(--bg2); color: var(--k-take-t); }
+.kind.k-note { background: color-mix(in srgb, var(--k-note) 13%, transparent); color: var(--k-note-t); }
+.kind.k-hl { background: color-mix(in srgb, var(--k-hl) 16%, transparent); color: var(--k-hl-t); }
+.kind.k-q { background: color-mix(in srgb, var(--k-q) 13%, transparent); color: var(--k-q-t); }
+.kind.k-quote { background: color-mix(in srgb, var(--k-quote) 13%, transparent); color: var(--k-quote-t); }
+.kind.k-take { background: color-mix(in srgb, var(--k-take) 13%, transparent); color: var(--k-take-t); }
 .nt { display: flex; flex-direction: column; gap: 12px; }
 .nt-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .nt-head > div { display: flex; flex-direction: column; flex: 1; min-width: 0; }
@@ -1235,20 +1231,18 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .matrix td { width: 36px; min-width: 36px; height: 52px; background: var(--card); }
 .matrix thead th.cur { color: var(--lapis); }
 .matrix td .ic { width: 18px; height: 18px; }
-.matrix td.c-done { color: var(--on-jade); background: var(--jade); background-clip: content-box; padding: 9px 3px; border-radius: 14px; }
-.matrix td.c-late-done { color: var(--gold-ink); background: var(--gold); background-clip: content-box; padding: 9px 3px; border-radius: 14px; }
-.matrix td.c-late i { display: inline-block; border-radius: 50%; width: 12px; height: 12px; box-shadow: inset 0 0 0 2px var(--ink3); opacity: .55; }
-.matrix tr.me td.c-late i { background: var(--rubric); box-shadow: none; opacity: 1; }
-.matrix td.c-soon { background: var(--card); }
-.matrix td.c-now { background: var(--lapis-s); }
-.matrix td.first { position: relative; }
-.matrix td.first::after { content: '★'; position: absolute; top: 11px; inset-inline-end: 6px; font-size: .75rem; line-height: 1; color: var(--gold); text-shadow: 0 0 2px rgb(0 0 0 / .35); }
+/* «مين خلّص إيه» here keeps its own marks (owner put the old ones back, 2026-11-29): filled cells, a red dot for a missed one, the
+   current portion and the first to finish outlined in gold */
+.matrix td.c-done { color: var(--on-jade); background: var(--jade); }
+.matrix td.c-late-done { color: var(--gold-ink); background: var(--gold); }
+.matrix td.c-late i { display: inline-block; border-radius: 50%; background: var(--rubric); width: 10px; height: 10px; }
+.matrix td.c-soon { background: var(--card2); }
+.matrix td.c-now { box-shadow: inset 0 0 0 2px var(--gold); }
+.matrix td.first { box-shadow: inset 0 0 0 3px var(--gold); }
 .legend { display: flex; gap: 6px 14px; flex-wrap: wrap; margin-top: 10px; font-size: var(--fs-cap); color: var(--ink2); }
 .legend span { display: inline-flex; gap: 6px; align-items: center; }
-.legend i { width: 14px; height: 14px; border-radius: 4px; display: inline-grid; place-items: center; font-style: normal; }
-.legend .c-done { background: var(--jade); } .legend .c-late-done { background: var(--gold); } .legend .c-late { border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink3); opacity: .55; } .legend .c-now { background: var(--lapis-s); box-shadow: inset 0 0 0 1px var(--lapis); }
-.legend .first { color: var(--gold); font-size: var(--fs-body); font-style: normal; }
-:root:not([data-theme="dark"]) :is(.legend .first, .matrix td.first::after) { color: #b8800e; }
+.legend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+.legend .c-done { background: var(--jade); } .legend .c-late-done { background: var(--gold); } .legend .c-late { background: var(--rubric); border-radius: 50%; } .legend .c-now { box-shadow: inset 0 0 0 2px var(--gold); } .legend .first { box-shadow: inset 0 0 0 3px var(--gold); }
 
 /* upload & plan */
 .drop { display: grid; justify-items: center; gap: 6px; padding: 34px 16px; border: 2.5px dashed var(--line); border-radius: var(--r-md); cursor: pointer; text-align: center; color: var(--ink2); transition: border-color .15s, background .15s; }

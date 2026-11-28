@@ -153,7 +153,8 @@ const stat = (p) => p.evaluate(() => (window.A.S.priv && window.A.S.priv.focus &
       await T(3200);
       assert(!(await p.$('#rd-foffer.in')), 'offered over the highlight tool');
       await p.click('#rd-hint [data-act="mode-off"]');
-      await until(p, 'offer after the tool', () => !!document.querySelector('#rd-foffer.in'), null, 9000);
+      // the offer retries every 5 s while something else is up, so a busy machine can need its second try
+      await until(p, 'offer after the tool', () => !!document.querySelector('#rd-foffer.in'), null, 16000);
       await p.click('#rd-foffer [data-act="foffer-go"]');
       await p.waitForSelector('#rf-form', { timeout: 4000 });
       ctx.sheet = true;

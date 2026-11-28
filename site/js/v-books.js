@@ -727,7 +727,7 @@
     return `${ws.length ? '' : `<p class="muted">${L('لما تعملوا خطة هتشوفوا هنا مين خلّص أنهي ورد.', 'Once you have a plan you will see who finished which portion here.', 'عندما تضعون خطة، سترون هنا تقدّم كل عضو في كل ورد.')}</p>`}
       <div class="matrix-wrap" data-keep-scroll><table class="matrix"><thead><tr><th class="mx-c0">${ws.length ? L('الورد', 'Portion', 'الورد') : ''}</th>${ws.map((w) => `<th scope="col"${gcur && gcur.id === w.id ? ' class="cur"' : ''}>${L.num(w.n)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
       <p class="mx-more" hidden>${icon('swap')}<span>${L('اسحب الجدول عشان تشوف باقي الأوراد', 'Swipe the table to see the other portions', 'اسحب الجدول لترى بقية الأوراد')}</span></p>
-      ${ws.length ? `<div class="legend"><span><i class="c-done"></i>${L('في الميعاد', 'On time', 'في الموعد')}</span><span><i class="c-late-done"></i>${L('بعد الميعاد', 'Late', 'بعد الموعد')}</span><span><i class="c-late"></i>${L('فات ميعاده', 'Past due', 'فات موعده')}</span><span><i class="c-now"></i>${L('الورد دلوقتي', 'Current', 'الورد الحالي')}</span><span><i class="first">★</i>${L('أول من خلّصه', 'First to finish', 'أول من أنهاه')}</span></div>` : ''}`;
+      ${ws.length ? `<div class="legend"><span><i class="c-done"></i>${L('في الميعاد', 'On time', 'في الموعد')}</span><span><i class="c-late-done"></i>${L('بعد الميعاد', 'Late', 'بعد الموعد')}</span><span><i class="c-late"></i>${L('متأخر', 'Behind')}</span><span><i class="c-now"></i>${L('دلوقتي', 'Now', 'الآن')}</span><span><i class="first"></i>${L('الأول', 'First')}</span></div>` : ''}`;
   }
   // a table wider than the card fades out at the side where more portions are, and says it slides
   const mxEdges = (wrap) => {

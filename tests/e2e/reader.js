@@ -577,10 +577,13 @@ async function pickOpt(p, act, v) {
       // someone else's
       const before = (await env.fake.sql("select data->'rect' as r from public.docs where id = 'other-pin-1'"))[0].r;
       // moving someone else's pin down the page
+      const under2 = await p.evaluate((sel) => { const e = document.querySelector(sel); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); const t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return (t && t.outerHTML.slice(0, 160)) + ' @' + [b.left, b.top, b.width, innerWidth].map(Math.round); }, `.pg[data-p="${c}"] .pinb[data-nid="other-pin-1"]`);
       await hold(`.pg[data-p="${c}"] .pinb[data-nid="other-pin-1"]`, -30, 50);
+      // the move lands in my private doc a moment later on a busy machine
+      await until(p, 'moved on my screen', () => !!(window.A.S.priv && window.A.S.priv.moved && window.A.S.priv.moved['other-pin-1']), undefined, 5000).catch(() => {});
       const mv = await p.evaluate(() => window.A.S.priv && window.A.S.priv.moved && window.A.S.priv.moved['other-pin-1']);
       const after = (await env.fake.sql("select data->'rect' as r from public.docs where id = 'other-pin-1'"))[0].r;
-      assert(mv && mv.y > before.y + 0.03, 'not moved on my screen: ' + JSON.stringify(mv) + ' from ' + JSON.stringify(before));
+      assert(mv && mv.y > before.y + 0.03, 'not moved on my screen: ' + JSON.stringify(mv) + ' from ' + JSON.stringify(before) + '; under the finger: ' + under2);
       assert(after.x === before.x && after.y === before.y, "someone else's note changed in the database");
       await H.shot(p, 'r08b-moved-notes');
       // put back, hide for me, bring back
