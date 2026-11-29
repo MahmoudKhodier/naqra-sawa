@@ -114,7 +114,8 @@
     const head = (title, back, sub) => `<button class="back" data-act="${back ? 'qn-books' : 'qn-back'}">${icon('back', 'flip')}<span>${back ? L('كل الكتب', 'All books', 'كل الكتب') : L('أنا', 'Me')}</span></button>
       <header class="page-head qn-head"><div class="qn-ht"><h1 dir="auto">${title}</h1>${sub ? `<small class="muted">${sub}</small>` : ''}</div><button class="ib round" data-act="qn-menu" aria-label="${L('تصدير واستيراد', 'Export and import', 'تصدير واستيراد')}">${icon('more')}</button></header>`;
     const title0 = L('دفتر اقتباساتي', 'My quotes notebook', 'دفتر اقتباساتي');
-    if (!all.length && !Object.keys(stars()).length) {
+    const inkBooks = A.InkX ? A.InkX.books() : new Map(); // «قلم»: book → inked pages (ink alone keeps a book on the shelf)
+    if (!all.length && !Object.keys(stars()).length && !inkBooks.size) {
       return `<div class="quotes-page">${head(title0, false, '')}${V.empty(
         L('الدفتر لسه فاضي', 'Your notebook is empty', 'الدفتر فارغ بعد'),
         L('وإنت بتقرأ، دوس مطوّل على جملة عجبتك واختار «اقتباس» أو «ظلّل»، أو حط «ملاحظة» أو «سؤال». كل اللي بتكتبه في الكتب — حتى الخاص بيك لوحدك — هيتجمع هنا.', 'While reading, long-press a sentence you like and choose “Quote” or “Highlight”, or add a “Note” or “Question”. Everything you write in the books — even the private ones — gathers here.', 'أثناء القراءة، اضغط مطولًا على جملة أعجبتك واختر «اقتباس» أو «ظلّل»، أو أضف «ملاحظة» أو «سؤال». كل ما تكتبه في الكتب — حتى الخاص بك وحدك — يُجمع هنا.'),
@@ -131,7 +132,7 @@
     // the same kind filter as the book's notes and the news (V.kindChips)
     const kindChips = (list) => V.kindChips({ list, cur: kind, act: 'qn-kind', attr: 'data-v', all: '', cls: 'qn-kinds' });
     const listHtml = (list, grouped) => {
-      if (!list.length)
+      if (!list.length && !grouped)
         return V.empty(L('مفيش حاجة كده', 'Nothing matches', 'لا يوجد ما يطابق'), qn || kind ? L('جرّب كلمة تانية أو شيل الفلتر.', 'Try another word or clear the filter.', 'جرّب كلمة أخرى أو أزل التصفية.') : '', qn || kind ? `<div class="row-btns center"><button class="btn ghost" data-act="qn-clear">${L('شيل الفلتر', 'Clear filters', 'أزل التصفية')}</button></div>` : '');
       if (grouped) return grouped;
       const items = list.slice(0, shown);
@@ -144,12 +145,15 @@
       const any = mine[0] || favs().find((n) => keyOf(n) === bk);
       const info = infoOf(bk, any);
       const list = mine.filter(match);
+      // my ink: a card per inked page, only with no kind filter on (so the kind counts add up); found by its words
+      const inkAll = A.InkX && !bk.startsWith('x:') ? A.InkX.cards(bk) : [];
+      const inkC = kind ? [] : inkAll.filter((c) => !qn || norm(c.text).includes(qn));
       const cover = info.book ? V.cover(info.book, 'sm') : V.genCover(info.title, info.author, 'sm');
       return `<div class="quotes-page qn-bookpage">${head(esc(info.title), true, '')}
-        <div class="qn-bhero">${cover}<div class="qn-bh-t">${info.author ? `<small dir="auto">${esc(info.author)}</small>` : ''}<b>${L.count(mine.length, 'note')}</b>${info.ext ? `<span class="kind">${icon('upload')}Kindle</span>` : info.gone ? `<span class="kind">${removed()}</span>` : ''}</div>
+        <div class="qn-bhero">${cover}<div class="qn-bh-t">${info.author ? `<small dir="auto">${esc(info.author)}</small>` : ''}<b>${L.count(mine.length, 'note')}</b>${inkAll.length ? `<small>+ ${esc(A.InkX.pagesLine(inkAll.length))}</small>` : ''}${info.ext ? `<span class="kind">${icon('upload')}Kindle</span>` : info.gone ? `<span class="kind">${removed()}</span>` : ''}</div>
           <button class="btn ghost sm" data-act="qn-export" data-b="${esc(bk)}">${icon('download')}${L('صدّر', 'Export', 'صدّر')}</button></div>
         <div class="qn-tools">${search}${kindChips(mine)}</div>
-        ${listHtml(list, list.length ? byPortion(bk, info, list) : '')}
+        ${listHtml(list, list.length || inkC.length ? byPortion(bk, info, list, inkC) : '')}
       </div>`;
     }
 
@@ -179,12 +183,19 @@
         if (String(n.at || '') > g.at) g.at = String(n.at || '');
         groups.set(k, g);
       }
+      for (const [k, x] of inkBooks) {
+        const g = groups.get(k) || { k, n: 0, at: '', any: null };
+        g.ink = x.n;
+        if (x.at > g.at) g.at = x.at;
+        groups.set(k, g);
+      }
+      const pen = A.InkX ? A.InkX.ic().replace('class="ic"', 'class="ic" width="12" height="12" style="width: 12px; height: 12px; vertical-align: -1px"') : '';
       const gs = [...groups.values()].filter((g) => !kind || all.some((n) => keyOf(n) === g.k && V.kindOf(n) === kind)).sort((a, b) => b.at.localeCompare(a.at));
       bodyHtml = `<div class="qn-shelf">${gs
         .map((g) => {
           const info = infoOf(g.k, g.any);
           return `<button type="button" class="qn-bk${info.gone ? ' gone' : ''}" data-act="qn-book" data-v="${esc(g.k)}" data-key="qnb-${esc(g.k)}">
-            <span class="qn-bk-cv">${info.book ? V.cover(info.book, 'md') : V.genCover(info.title, info.author, 'md')}<i class="qn-bk-n">${L.num(g.n)}</i>${info.ext ? '<i class="qn-bk-x">Kindle</i>' : ''}</span>
+            <span class="qn-bk-cv">${info.book ? V.cover(info.book, 'md') : V.genCover(info.title, info.author, 'md')}<i class="qn-bk-n"${g.ink ? ` title="${esc(A.InkX.pagesLine(g.ink))}" style="display: inline-flex; align-items: center; justify-content: center; gap: 3px"` : ''}>${g.ink ? pen : ''}${g.n || !g.ink ? L.num(g.n) : ''}</i>${info.ext ? '<i class="qn-bk-x">Kindle</i>' : ''}</span>
             <b dir="auto">${esc(info.title)}</b></button>`;
         })
         .join('')}</div>`;
@@ -197,10 +208,11 @@
   };
 
   /* A book's notes in order: by portion when it has a plan, by page; Kindle ones by location. */
-  function byPortion(bk, info, list) {
+  function byPortion(bk, info, list, ink = []) {
     const pos = (n) => (n.page || 0) * 10 + (n.rect ? n.rect.y || 0 : n.kind === 'take' ? 9.9 : 0);
     const loc = (n) => (n.loc ? parseInt(String(n.loc), 10) || 0 : 0);
-    const sorted = list.slice().sort((a, b) => pos(a) - pos(b) || loc(a) - loc(b) || String(a.at || '').localeCompare(String(b.at || '')));
+    // my ink's cards (InkX.cards) slot in by their page and place
+    const sorted = list.concat(ink.map((c) => ({ ink: c, page: c.page, rect: { y: c.y }, at: c.at || '' }))).sort((a, b) => pos(a) - pos(b) || loc(a) - loc(b) || String(a.at || '').localeCompare(String(b.at || '')));
     const ws = info.book && info.book.wirds && info.book.wirds.length ? G.wirds(info.book) : [];
     // «الفهرس»: a line with the heading wherever the notes go under a new one
     let lastHd = '';
@@ -213,7 +225,7 @@
             lastHd = h.id;
             pre = `<p class="qn-hd l${h.l}">${A.Hd.icon(h.l)}<span dir="auto">${esc(A.Hd.title(h))}</span></p>`;
           }
-          return pre + card(n);
+          return pre + (n.ink ? n.ink.html : card(n));
         })
         .join('');
     if (!ws.length) return `<p class="muted sm qn-count">${L.count(list.length, 'note')}</p><div class="qn-list">${cards(sorted)}</div>`;
@@ -228,7 +240,7 @@
     return order
       .map(
         (g) => `<section class="qn-wird">
-        <h3>${g.w ? `<span class="qw-n">${L('الورد', 'Portion', 'الورد')} ${L.num(g.w.n)}</span><small>${L('ص', 'p.')} ${L.num(g.w.from)}–${L.num(g.w.to)}</small>` : `<span class="qw-n">${L('برّه الأوراد', 'Outside the portions', 'خارج الأوراد')}</span>`}<i class="cnt">${L.num(g.list.length)}</i></h3>
+        <h3>${g.w ? `<span class="qw-n">${L('الورد', 'Portion', 'الورد')} ${L.num(g.w.n)}</span><small>${L('ص', 'p.')} ${L.num(g.w.from)}–${L.num(g.w.to)}</small>` : `<span class="qw-n">${L('برّه الأوراد', 'Outside the portions', 'خارج الأوراد')}</span>`}<i class="cnt">${L.num(g.list.filter((n) => !n.ink).length)}</i></h3>
         <div class="qn-list">${cards(g.list)}</div>
       </section>`,
       )
@@ -295,6 +307,13 @@
   };
   V.actions['qn-open'] = (a) => {
     const id = a.dataset.nid;
+    if (String(id).startsWith('ink:')) {
+      // an ink card: the book at that page and place
+      const k = id.slice(4), i = k.lastIndexOf('~');
+      const b = k.slice(0, i), page = +k.slice(i + 1);
+      if (!D.book(b)) return U.toast(L('الكتاب ده اتشال', 'That book was removed', 'أُزيل هذا الكتاب'), 'warn');
+      return A.R.open(b, { page, y: Math.max(0, (+a.dataset.y || 0) - 0.04) });
+    }
     const n = V.noteById(id);
     if (!n) return U.toast(L('الملاحظة دي اتمسحت', 'That note was deleted', 'تم حذف هذه الملاحظة'), 'warn');
     const opts = { priv: n.src === 'p', my: n.src === 'm' };

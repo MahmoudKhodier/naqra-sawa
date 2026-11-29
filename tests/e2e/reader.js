@@ -347,7 +347,7 @@ async function pickOpt(p, act, v) {
     }, ['open', 'cdp']);
 
     await step('Highlight a passage with a finger and save a note', async () => {
-      await menu(p, 'تمرير متواصل');
+      await menu(p, 'تمرير');
       await showBars(p);
       await showBars(p);
       await tool(p, 'hl');
@@ -724,7 +724,7 @@ async function pickOpt(p, act, v) {
       for (const [pg, side] of sides) assert(side === (pg % 2 ? 'l' : 'r'), `Arabic book: page ${pg} should be a ${pg % 2 ? 'left' : 'right'}-hand page, got ${side}`);
       assert(await p.$('.rd.paged.booky'), 'book look is not on sideways in page-by-page mode');
       // back to scrolling sideways (kept for sideways only: upright stays page by page)
-      await menu(p, 'تمرير متواصل');
+      await menu(p, 'تمرير');
       await T(800);
       assert(!(await p.evaluate(() => window.A.U.store.get('rdLandBook', false))), 'the sideways choice was not kept');
       await p.setViewportSize({ width: 390, height: 844 });
@@ -760,7 +760,7 @@ async function pickOpt(p, act, v) {
       const listed = await p.$eval('.rp-bms', (e) => e.textContent);
       assert(/تعريف مهم/.test(listed), 'name not listed: ' + listed);
       await p.click('.rd [data-act="panel"]');
-      await menu(p, 'تمرير متواصل');
+      await menu(p, 'تمرير');
       return `pages ${sides.map((x) => x[0] + x[1]).join(' ')}; line on p. ${c}; bookmark named`;
     }, ['open', 'cdp']);
 
@@ -901,7 +901,7 @@ async function pickOpt(p, act, v) {
         await T(200);
       }
       assert(trail.every((x) => x === 77), 'pages after the jump: ' + trail.join(' '));
-      await menu(p, 'تمرير متواصل');
+      await menu(p, 'تمرير');
       await T(600);
       return 'page 77';
     }, ['open', 'cdp']);
@@ -930,7 +930,7 @@ async function pickOpt(p, act, v) {
       return `zoom ${z0} → ${z1} → ${z2}`;
     }, ['open', 'cdp']);
 
-    await step('Landscape: bars become side rails, vertical slider works, page uses the width; back to portrait', async () => {
+    await step('Landscape: bars become side rails (no slider, no session count; the page box jumps), page uses the width; back to portrait', async () => {
       await showBars(p);
       await p.setViewportSize({ width: 844, height: 390 });
       await T(1200);
@@ -939,23 +939,23 @@ async function pickOpt(p, act, v) {
           const b = document.querySelector(sel).getBoundingClientRect();
           return { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom), w: Math.round(b.width), h: Math.round(b.height) };
         };
-        return { land: document.querySelector('.rd').classList.contains('land'), top: r('.rd-top'), bot: r('.rd-bot'), scrub: r('#rd-scrub'), page: r(`.pg[data-p="${window.A.R.current().page}"]`) };
+        const shown = (sel) => { const e = document.querySelector(sel); return !!e && getComputedStyle(e).display !== 'none'; };
+        return { land: document.querySelector('.rd').classList.contains('land'), top: r('.rd-top'), bot: r('.rd-bot'), gone: ['#rd-scrub', '#rd-today', '#rd-wtag'].filter(shown), pg: shown('.rd-pg'), page: r(`.pg[data-p="${window.A.R.current().page}"]`) };
       });
       await H.shot(p, 'r09-landscape');
       assert(info.land, 'no landscape layout');
       assert(info.top.w < 100 && info.top.h > 300 && info.top.r >= 820, 'top rail not on the right side: ' + JSON.stringify(info.top));
       assert(info.bot.w < 100 && info.bot.l <= 24, 'bottom rail not on the left side: ' + JSON.stringify(info.bot));
-      assert(info.scrub.h > info.scrub.w * 2, 'slider is not vertical: ' + JSON.stringify(info.scrub));
+      // the owner took these off the sideways rails (2026-11-29); the page box stays
+      assert(!info.gone.length && info.pg, 'sideways rails still show ' + info.gone.join(', ') + (info.pg ? '' : ', and no page box'));
       assert(info.page.w > 700, 'page does not use the width: ' + JSON.stringify(info.page));
-      // drag the vertical slider to ~80% of the book
-      const sc = info.scrub;
-      await p.mouse.move(sc.l + sc.w / 2, sc.t + 4);
-      await p.mouse.down();
-      await p.mouse.move(sc.l + sc.w / 2, sc.t + sc.h * 0.8, { steps: 6 });
-      await p.mouse.up();
+      // the page box takes you far into the book
+      await p.click('#rd-pgin');
+      await p.fill('#rd-pgin', '١٠٠');
+      await p.press('#rd-pgin', 'Enter');
       await T(900);
       const c = await cur(p);
-      assert(c > 85 && c < 110, 'slider landed on page ' + c);
+      assert(c > 95 && c < 105, 'page box landed on page ' + c);
       // tools to the other side from ⋯, and back
       await menu(p, 'انقل الأدوات لليمين');
       await T(500);

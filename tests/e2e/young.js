@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * For young readers: stations in the portion, «مستعجل؟ ٥ دقايق بس», «من غير حرق» (others' notes on pages ahead wait),
- * the golden page, emoji reactions on a line (long-press), «اقرا ١٠ صفحات بس» when behind, the quote as a story
+ * no golden page any more (past finds keep XP and badge), the portion bar with pages waiting offline, emoji reactions on a line (long-press), «اقرا ١٠ صفحات بس» when behind, the quote as a story
  * picture, «اليوم البسيط» (on this phone, or set by the owner for a member).
  *
  *   node tests/e2e/young.js
@@ -124,25 +124,58 @@ const readHere = async (p) => {
       return seen.join(' | ');
     });
 
-    await step('The golden page: found when read, +XP, recorded on the member doc', async () => {
-      const gp = await b.evaluate((id) => {
-        const bk = window.A.S.books.get(id);
-        return window.A.G.goldenPage(id, bk.wirds[2]); // portion 3 (p. 17–24): nothing read there yet
-      }, bookId);
-      assert(gp >= 18 && gp <= 24, 'golden page ' + gp);
-      await b.evaluate(([id, p]) => window.A.R.open(id, { page: p }), [bookId, gp]);
+    await step('No golden page any more: nothing found, no gold square; past finds keep their XP and badge', async () => {
+      assert(await b.evaluate(() => window.A.G.goldenPage === undefined), 'G.goldenPage is still there');
+      // portion 3 (p. 17–24): nothing read there yet; read two of its pages
+      await b.evaluate((id) => window.A.R.open(id, { page: 18 }), bookId);
       await readerReady(b);
-      await until(b, 'on the golden page', (p) => window.A.R._state().cur === p, gp);
+      await until(b, 'on p. 18', () => window.A.R._state().cur === 18);
       await readHere(b);
-      assert(await b.$('#rd-wprog i.gd:not(.found)'), 'no «?» square for the golden page');
       const xp0 = await b.evaluate(() => window.A.G.of(window.A.S.me).xp);
-      await b.evaluate((p) => window.A.R._markSeen(p), gp);
-      await until(b, 'recorded', (id) => !!((window.A.S.members.get(window.A.S.me) || {}).gold || {})[id + '|w3'], bookId);
-      await until(b, 'found square', () => !!document.querySelector('#rd-wprog i.gd.found'));
+      for (const p of [18, 19]) await b.evaluate((x) => window.A.R._markSeen(x), p);
+      await b.evaluate(() => window.A.R.flush());
+      await until(b, 'pages saved', (id) => window.A.U.rangesHas((window.A.D.prog(id) || {}).seen, 19), bookId);
+      await T(600);
+      assert(!(await b.$('#rd-wprog i.gd')), 'a golden square on the portion bar');
+      assert(!(await b.evaluate(() => ((window.A.S.members.get(window.A.S.me) || {}).gold))), 'a golden page was recorded');
       const xp1 = await b.evaluate(() => window.A.G.of(window.A.S.me).xp);
-      assert(xp1 - xp0 >= 15, `XP ${xp0} → ${xp1}`);
+      assert(xp1 - xp0 < 15, `XP ${xp0} → ${xp1}`);
+      // a find from before it was taken out still counts: +15 XP and the badge (only the level earned)
+      await b.evaluate((id) => window.A.D.updateMe(() => ({ gold: { [id + '|w1']: window.A.U.addDays(window.A.U.today(), -2) } })), bookId);
+      await until(b, 'old find counted', (x) => window.A.G.of(window.A.S.me).xp >= x + 15, xp1);
+      const bd = await b.evaluate(() => {
+        const g = window.A.G.badgeGroups(window.A.G.of(window.A.S.me)).find((x) => x.g === 'gold');
+        return g ? g.tiers.map((x) => x.b.id + (x.got ? '+' : '-')).join(',') : '';
+      });
+      assert(bd === 'gold1+', 'gold badges shown: ' + bd);
+      const none = await a.evaluate(() => window.A.G.badgeGroups(window.A.G.of(window.A.S.me)).some((x) => x.g === 'gold'));
+      assert(!none, 'a member who never found one sees the golden badges');
       await closeReader(b);
-      return `p. ${gp}, XP ${xp0} → ${xp1}`;
+      return `XP ${xp0} → ${xp1} (2 pages), badges ${bd}`;
+    });
+
+    await step('The portion bar draws a page read but waiting on the phone (offline) as read', async () => {
+      await b.evaluate((id) => window.A.R.open(id, { page: 21 }), bookId);
+      await readerReady(b);
+      await until(b, 'on p. 21', () => window.A.R._state().cur === 21);
+      // p. 20 was read while offline: it waits in the outbox, not yet in the saved progress
+      const key = await b.evaluate((id) => {
+        const { U, P } = window.A;
+        const k = 'outbox:' + P.circle().id;
+        U.store.set(k, [{ b: id, seen: [20], last: 0, n: 0, secs: 0, day: U.today() }]);
+        window.A.R.onData();
+        return k;
+      }, bookId);
+      const sq = () => b.evaluate(() => [...document.querySelectorAll('#rd-wprog i')].map((i) => (i.classList.contains('r') ? 'r' : i.classList.contains('c') ? 'c' : '.')).join(''));
+      const on = await sq();
+      const saved = await b.evaluate((id) => window.A.U.rangesHas((window.A.D.prog(id) || {}).seen, 20), bookId);
+      // portion 3 = p. 17–24: 18, 19 read, 20 waiting, 21 on screen
+      assert(on.slice(1, 4) === 'rrr', 'squares: ' + on);
+      await b.evaluate((k) => { window.A.U.store.del(k); window.A.R.onData(); }, key);
+      const off = await sq();
+      if (!saved) assert(off.slice(3, 4) === '.', 'p. 20 still drawn read without the outbox: ' + off);
+      await closeReader(b);
+      return `with the outbox ${on}, without ${off}`;
     });
 
     await step('«من غير حرق»: a note ahead waits closed; the reader counts it; it opens once there', async () => {

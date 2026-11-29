@@ -20,7 +20,11 @@
   const icon = U.icon;
 
   const KINDS = ['quote', 'hl', 'note', 'q', 'take'];
-  const KIND_COL = { quote: '#c2417a', hl: '#c9900f', note: '#2f6fd6', q: '#8a4fd0', take: '#1f9a68' }; // the app's --k-* (light)
+  const KIND_COL = { quote: '#c2417a', hl: '#c9900f', note: '#2f6fd6', q: '#8a4fd0', take: '#1f9a68', ink: '#5d5547' }; // the app's --k-* (light); ink: the paper's ink
+  /* «قلم»: my ink rides as one record per inked page (kind 'ink', ink-x.js); its kind's name is the pen's */
+  const kindName = (k) => (k === 'ink' ? (A.InkX ? A.InkX.name() : L('خط إيدي', 'My handwriting', 'خط يدي')) : V.kindLabel(k));
+  const notesN = (g) => g.notes.filter((n) => n.kind !== 'ink').length;
+  const inkLine = (n) => (A.InkX ? A.InkX.pagesLine(n) : '');
   const keyOf = (n) => (n.b ? n.b : 'x:' + n.xb);
   const bookOf = (id) => (id && (D.book(id) || (S.gone && S.gone.get(id)))) || null;
   const safeName = (t) => String(t || 'notes').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'notes';
@@ -37,7 +41,8 @@
   const portionOf = (ws, n) => (n.wid && ws.find((x) => x.id === n.wid)) || (n.page ? ws.find((x) => n.page >= x.from && n.page <= x.to) : null) || null;
   const pos = (n) => (n.page || 0) * 10 + (n.rect ? n.rect.y || 0 : n.kind === 'take' ? 9.9 : 0) + (n.loc ? (parseInt(String(n.loc), 10) || 0) / 1e6 : 0);
   const pdfDate = (iso) => {
-    const d = new Date(iso || Date.now());
+    let d = new Date(typeof iso === 'number' || /^\d+$/.test(String(iso || '')) ? +iso : iso || Date.now());
+    if (isNaN(d.getTime())) d = new Date();
     const p = (x) => String(x).padStart(2, '0');
     return `D:${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}${p(d.getUTCHours())}${p(d.getUTCMinutes())}${p(d.getUTCSeconds())}Z`;
   };
@@ -62,7 +67,7 @@
       for (const [id, n] of Object.entries(pn)) if (n && n.b && inScope(Object.assign({ id }, n))) out.push(Object.assign({ id, by: S.me }, n, { src: 'p' }));
       for (const n of S.myNotes.values()) if (n && n.kind !== 'arch' && (n.b || n.xb) && inScope(n)) out.push(Object.assign({ by: S.me }, n, { src: 'm' }));
     }
-    return { notes: out, hidden };
+    return { notes: out, hidden, ink: A.InkX ? A.InkX.docs(o) : [] };
   }
   const archOf = (n) => {
     if (n.arch && n.arch.length) return n.arch;
@@ -100,14 +105,23 @@
     return x;
   }
   /* Books (newest note first), each with its notes in reading order, cut into its portions. */
-  function groups(list, o) {
+  function groups(list, o, ink = []) {
     const by = new Map();
     for (const n of list) {
       const k = keyOf(n);
-      if (!by.has(k)) by.set(k, { info: infoOf(k, n), notes: [], at: '' });
+      if (!by.has(k)) by.set(k, { info: infoOf(k, n), notes: [], at: '', ink: [] });
       const g = by.get(k);
       g.notes.push(record(n, o));
       if (String(n.at || '') > g.at) g.at = String(n.at || '');
+    }
+    // my ink: a record per inked page among the notes, the documents kept beside them; a book with ink alone gets its group
+    for (const d of A.InkX ? ink : []) {
+      if (!by.has(d.b)) by.set(d.b, { info: infoOf(d.b, null), notes: [], at: '', ink: [] });
+      const g = by.get(d.b);
+      g.ink.push(d);
+      g.notes.push(A.InkX.record(d));
+      const at = A.InkX.iso ? A.InkX.iso(d.at) : String(d.at || ''); // older ink kept a number
+      if (at > g.at) g.at = at;
     }
     const gs = [...by.values()].sort((a, b) => b.at.localeCompare(a.at));
     for (const g of gs) {
@@ -146,7 +160,7 @@
     const out = [];
     for (const g of gs) {
       out.push(`📖 ${g.info.title}${g.info.author ? ' — ' + g.info.author : ''}`);
-      out.push(`${whoLine(o)} • ${L.count(g.notes.length, 'note')} • ${L.day(U.today())}`);
+      out.push(`${whoLine(o)} • ${[notesN(g) ? L.count(notesN(g), 'note') : '', g.ink.length ? inkLine(g.ink.length) : ''].filter(Boolean).join(' + ')} • ${L.day(U.today())}`);
       out.push('');
       const printed = new Set();
       for (const part of g.parts) {
@@ -157,8 +171,9 @@
             printed.add(h.id);
             out.push(`${'  '.repeat(h.l - 1)}${['', '◆', '●', '○', '•'][h.l] || '•'} ${h.t}`, '');
           }
-          out.push(`• ${[whereOf(n), V.kindLabel(n.kind), n.name].filter(Boolean).join(' — ')}`);
+          out.push(`• ${[whereOf(n), kindName(n.kind), n.name].filter(Boolean).join(' — ')}`);
           if (n.text) out.push(n.kind === 'quote' || n.kind === 'hl' ? `«${n.text}»` : n.text);
+          else if (n.kind === 'ink') out.push(L('(خط بالإيد من غير كلام)', '(handwriting without typed words)', '(خط باليد دون كلام)'));
           else out.push(L('(تظليل من غير كلام)', '(a highlight without words)', '(تظليل دون نص)'));
           if (n.rx) out.push(`    ${rxLine(n.rx)}`);
           for (const r of n.replies) out.push(`    ↩ ${r.name}: ${r.text}`);
@@ -188,12 +203,14 @@
           ? { key: i.key, title: i.title, author: i.author, ext: true }
           : { key: i.key, id: i.id, title: i.title, author: i.author, pages: i.pages || 0, fp: i.fp || '', priv: !!i.priv, wirds: g.ws.map((w) => ({ id: w.id, n: w.n, from: w.from, to: w.to })) };
       }),
-      notes: gs.flatMap((g) => g.notes.map((n) => {
+      notes: gs.flatMap((g) => g.notes.filter((n) => n.kind !== 'ink').map((n) => {
         const x = Object.assign({}, n);
         for (const k of ['hd', 'col', 'emo', 'rx']) delete x[k];
         return x;
       })),
-      stars: gs.flatMap((g) => g.notes.filter((n) => V.isStar(n.id)).map((n) => n.id)),
+      stars: gs.flatMap((g) => g.notes.filter((n) => n.kind !== 'ink' && V.isStar(n.id)).map((n) => n.id)),
+      // «قلم»: my ink, one entry per inked page (only my own restore brings it back)
+      ink: A.InkX ? A.InkX.backup(gs.flatMap((g) => g.ink || [])) : [],
       // «الفهرس»: the headings in these books (everyone's; mine come back on restore)
       heads: A.Hd ? gs.filter((g) => g.info.book).flatMap((g) => A.Hd.hand(g.info.key).map((h) => ({ key: g.info.key, page: h.page, y: h.y, l: h.l, t: h.t || '', by: h.by, name: D.name(h.by), at: h.at || '', mine: h.by === S.me }))) : [],
     };
@@ -381,7 +398,7 @@
         y += 52;
       }
       y += 12;
-      const sub = `${whoLine(o)} • ${L.count(g.notes.length, 'note')}`;
+      const sub = `${whoLine(o)} • ${[notesN(g) ? L.count(notesN(g), 'note') : '', g.ink.length ? inkLine(g.ink.length) : ''].filter(Boolean).join(' + ')}`;
       text(sub, rtl ? tx1 : tx0, y + 26, `600 26px ${UI}`, '#2440a0', rtl ? 'rtl' : 'ltr');
       y += 42;
       text(`${L('اتصدّرت من «نقرأ سوا»', 'Exported from Read Together', 'صُدّرت من «نقرأ سوا»')} • ${L.day(U.today())}`, rtl ? tx1 : tx0, y + 22, `400 22px ${UI}`, '#9a917e', rtl ? 'rtl' : 'ltr');
@@ -397,7 +414,7 @@
           V.cardKit.roundRect(ctx, M, y, PW - 2 * M, 62, 14);
           ctx.fill();
           text(portionTitle(part.w), S0 + dir * 24, y + 42, `700 28px ${UI}`, '#8a5d07', rtl ? 'rtl' : 'ltr');
-          text(L.count(part.notes.length, 'note'), PW - S0 - dir * 24, y + 41, `500 22px ${UI}`, '#9a7a3a', rtl ? 'ltr' : 'rtl');
+          text(L.count(part.notes.filter((n) => n.kind !== 'ink').length, 'note'), PW - S0 - dir * 24, y + 41, `500 22px ${UI}`, '#9a7a3a', rtl ? 'ltr' : 'rtl');
           y += 92;
         }
         for (const n of part.notes) {
@@ -436,7 +453,7 @@
           await ensure(60 + lh * 2);
           // the line on top: kind, where, who, when
           ctx.font = `600 22px ${UI}`;
-          const kl = V.kindLabel(n.kind);
+          const kl = kindName(n.kind);
           const kw = ctx.measureText(kl).width + 30;
           ctx.fillStyle = col + '22';
           V.cardKit.roundRect(ctx, rtl ? S0 - kw : S0, y, kw, 38, 19);
@@ -452,7 +469,8 @@
             text(n.name, mx, y + 27, `700 22px ${UI}`, darker(n.col), rtl ? 'rtl' : 'ltr');
             mx += rtl ? -(nw + 12) : nw + 12;
           }
-          const meta = [whereOf(n), L.dayShort(String(n.at || '').slice(0, 10))].filter(Boolean).join(' • ');
+          const day = String(n.at || '').slice(0, 10);
+          const meta = [whereOf(n), /^\d{4}-\d\d-\d\d$/.test(day) ? L.dayShort(day) : ''].filter(Boolean).join(' • '); // never a throw on an odd date
           text((n.name ? '• ' : '') + meta, mx, y + 27, `400 22px ${UI}`, '#8b8372', rtl ? 'rtl' : 'ltr');
           y += 58;
           if (n.crop) {
@@ -462,7 +480,7 @@
               const w = Math.round(im.width * k), h = Math.round(im.height * k);
               await ensure(h + 20);
               const x = rtl ? S0 - w : S0;
-              ctx.fillStyle = U.col(n.color, '#f2c94c');
+              ctx.fillStyle = n.kind === 'ink' ? '#d8cfbd' : U.col(n.color, '#f2c94c'); // ink: the paper's line colour
               ctx.fillRect(x - 5, y - 5, w + 10, h + 10);
               ctx.drawImage(im, x, y, w, h);
               y += h + 22;
@@ -517,12 +535,16 @@
     return [{ from: 1, to: b.pages, buf: await f.arrayBuffer() }];
   }
   /* A note's place on its page, in the page's own coordinates (its crop box, turned like the reader shows it). */
-  function boxOf(page, r) {
+  /* The point mapper behind it: fractions (u across, v down, as the reader shows the page) → the page's own space. */
+  function ptOf(page) {
     const cb = page.getCropBox ? page.getCropBox() : page.getMediaBox();
     const rot = (((page.getRotation().angle || 0) % 360) + 360) % 360;
     const { x: X0, y: Y0, width: W, height: H } = cb;
-    const map = (u, v) =>
+    return (u, v) =>
       rot === 90 ? [X0 + v * W, Y0 + u * H] : rot === 180 ? [X0 + W - u * W, Y0 + v * H] : rot === 270 ? [X0 + W - v * W, Y0 + H - u * H] : [X0 + u * W, Y0 + H - v * H];
+  }
+  function boxOf(page, r) {
+    const map = ptOf(page);
     const pts = [map(r.x, r.y), map(r.x + r.w, r.y), map(r.x, r.y + r.h), map(r.x + r.w, r.y + r.h)];
     const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
     return { x1: Math.min(...xs), y1: Math.min(...ys), x2: Math.max(...xs), y2: Math.max(...ys) };
@@ -718,7 +740,7 @@
       head(L('مين بلون إيه', 'Who is which colour', 'من بأي لون'));
       const ppl = new Map();
       for (const n of g.notes) {
-        if (!n.name) continue;
+        if (!n.name || n.kind === 'ink') continue;
         if (!ppl.has(n.name)) ppl.set(n.name, { n, c: 0 });
         ppl.get(n.name).c++;
       }
@@ -752,6 +774,25 @@
         put(L('التظليل بالألوان اللي اتعلّم بيها في البرنامج.', 'Highlights keep the colours they were marked with.', 'التظليل بالألوان التي عُلّم بها في البرنامج.'), S0, y, `400 24px ${UI}`, '#6b6352', rtl ? 'rtl' : 'ltr');
         y += 50;
       }
+    }
+    if (g.ink && g.ink.length) {
+      // «خط إيدي»: a stroke of pen, then what it is
+      y += 24;
+      x.save();
+      x.strokeStyle = '#1d1a14';
+      x.lineWidth = 4;
+      x.lineCap = 'round';
+      x.beginPath();
+      const sx = rtl ? S0 - 112 : S0 + 8;
+      x.moveTo(sx, y - 6);
+      x.bezierCurveTo(sx + 26, y - 34, sx + 46, y + 14, sx + 70, y - 14);
+      x.bezierCurveTo(sx + 84, y - 30, sx + 96, y - 6, sx + 104, y - 18);
+      x.stroke();
+      x.restore();
+      put(`${kindName('ink')}  •  ${L.count(g.ink.length, 'page')}`, rtl ? S0 - 150 : S0 + 150, y, `600 28px ${UI}`, '#2b2a33', rtl ? 'rtl' : 'ltr');
+      y += 44;
+      put(L('اللي كتبته بالقلم على الصفحات، في مكانه — ليك بس', 'What I wrote with the pen on the pages, in its place — mine only', 'ما كتبته بالقلم على الصفحات، في مكانه — لي وحدي'), rtl ? S0 - 150 : S0 + 150, y, `400 23px ${UI}`, '#6b6352', rtl ? 'rtl' : 'ltr');
+      y += 58;
     }
     y += 30;
     if (onPage) {
@@ -839,6 +880,7 @@
     const byPage = new Map();
     let skipped = 0;
     for (const n of g.notes) {
+      if (n.kind === 'ink') continue; // ink goes on as its own annotations (InkX.annotate)
       if (!n.page) {
         skipped++;
         continue;
@@ -866,6 +908,12 @@
         }
         foot.push({ pg, list });
       }
+      // my ink, on the page itself (no number, no footer line); before the footers move the crop box
+      if (A.InkX)
+        for (const d of g.ink || []) {
+          const pg = pages[d.page - from];
+          if (pg) await A.InkX.annotate(doc, pg, d, ptOf(pg));
+        }
       const nh = A.Hd ? addOutline(doc, A.Hd.list(b.id).filter((h) => !A.Hd.hidden(h)), from) : 0;
       // the words below each page: the page grows downwards by a strip (after everything placed by the page's box)
       for (const f of foot) {
@@ -1296,6 +1344,7 @@
       fmt: opts.fmt || (FORMATS.some((f) => f.k === pref.fmt) ? pref.fmt : 'pdf'),
       colorBy: ['person', 'kind', 'mark'].includes(pref.colorBy) ? pref.colorBy : 'person',
       onPage: pref.onPage !== false,
+      ink: pref.ink !== false, // «خط إيدي»
     };
     if (privOnly) o.who = 'me';
     const canBook = () => !!(info0 && info0.book && !info0.ext && D.book(key));
@@ -1317,8 +1366,10 @@
       return [o.who === 'me' ? L('ملاحظاتي', 'Mine', 'ملاحظاتي') : o.who === 'all' ? L('الحلقة كلها', 'Whole circle', 'الحلقة كلها') : L(`${L.num(o.people.size)} من الناس`, `${o.people.size} people`, `${L.num(o.people.size)} من الأعضاء`), kinds, o.replies ? L('بالردود', 'With replies', 'بالردود') : L('من غير ردود', 'No replies', 'دون ردود'), o.stars ? '⭐' : ''].filter(Boolean).join(' • ');
     };
     const html = () => {
-      const { notes, hidden } = gather(o);
-      const books = new Set(notes.map(keyOf)).size;
+      const { notes, hidden, ink } = gather(o);
+      const books = new Set([...notes.map(keyOf), ...ink.map((d) => d.b)]).size;
+      const inkAll = A.InkX ? A.InkX.docs(Object.assign({}, o, { ink: true })).length : 0; // the switch shows when there is ink in scope
+      const any = notes.length || ink.length;
       const fmts = fmtsOf();
       const chip = (attr, v, on, t) => `<button type="button" class="chip${on ? ' on' : ''}" ${attr}="${esc(v)}" aria-pressed="${on}">${t}</button>`;
       const native = !!(A.P && A.P.native);
@@ -1341,17 +1392,18 @@
           ${privOnly ? '' : `<div class="ex-row"><span>${L('مين', 'Whose', 'لمن')}</span><div class="chips">${chip('data-who', 'me', o.who === 'me', L('أنا بس', 'Only me', 'أنا فقط'))}${chip('data-who', 'all', o.who === 'all', L('الحلقة كلها', 'Whole circle', 'الحلقة كلها'))}${chip('data-who', 'some', o.who === 'some', L('ناس معيّنين', 'Some people', 'أشخاص معيّنون'))}</div></div>
           ${o.who === 'some' ? `<div class="chips ex-people">${people().map(([u, c]) => `<button type="button" class="chip person${o.people.has(u) ? ' on' : ''}" data-person="${esc(u)}" aria-pressed="${o.people.has(u)}">${D.avatar(u, 'xs')}<span>${esc(D.name(u))}</span><small>${L.num(c)}</small></button>`).join('')}</div>` : ''}`}
           <div class="ex-row"><span>${L('إيه', 'What', 'ماذا')}</span><div class="chips">${KINDS.map((k) => chip('data-kind', k, o.kinds.has(k), V.kindLabel(k))).join('')}</div></div>
+          ${inkAll ? `<label class="ex-sw"><span>${esc(kindName('ink'))}<small>${L(`اللي كتبته بالقلم في ${L.count(inkAll, 'page')} — ليك بس`, `What you wrote with the pen on ${L.count(inkAll, 'page')} — yours only`, `ما كتبته بالقلم في ${L.count(inkAll, 'page')} — لك وحدك`)}</small></span><span class="switch"><input type="checkbox" data-ink ${o.ink ? 'checked' : ''}><i></i></span></label>` : ''}
           <label class="ex-sw"><span>${L('الردود معاها', 'With the replies', 'مع الردود')}</span><span class="switch"><input type="checkbox" data-replies ${o.replies ? 'checked' : ''}><i></i></span></label>
           <label class="ex-sw"><span>⭐ ${L('المفضلة بس', 'Favourites only', 'المفضلة فقط')}</span><span class="switch"><input type="checkbox" data-stars ${o.stars ? 'checked' : ''}><i></i></span></label>
         </details>
-        <p class="ex-count${notes.length ? '' : ' none'}" id="ex-count">${notes.length ? L(`هيتصدّر ${L.count(notes.length, 'note')}${books > 1 ? ` من ${L.count(books, 'book')}` : ''}`, `${L.count(notes.length, 'note')}${books > 1 ? ` from ${L.count(books, 'book')}` : ''} to export`, `ستُصدَّر ${L.count(notes.length, 'note')}${books > 1 ? ` من ${L.count(books, 'book')}` : ''}`) : L('مفيش ملاحظات بالاختيارات دي', 'No notes with these choices', 'لا ملاحظات بهذه الاختيارات')}${hidden ? `<small>${L(`و${L.count(hidden, 'note')} مستخبية لحد ما توصل لصفحتها 👀`, `and ${L.count(hidden, 'note')} hidden until you reach their page 👀`, `و${L.count(hidden, 'note')} مخفية حتى تصل إلى صفحتها 👀`)}</small>` : ''}</p>
+        <p class="ex-count${any ? '' : ' none'}" id="ex-count">${notes.length ? L(`هيتصدّر ${L.count(notes.length, 'note')}${books > 1 ? ` من ${L.count(books, 'book')}` : ''}`, `${L.count(notes.length, 'note')}${books > 1 ? ` from ${L.count(books, 'book')}` : ''} to export`, `ستُصدَّر ${L.count(notes.length, 'note')}${books > 1 ? ` من ${L.count(books, 'book')}` : ''}`) : ink.length ? L('هيتصدّر', 'To export:', 'سيُصدَّر') : L('مفيش ملاحظات بالاختيارات دي', 'No notes with these choices', 'لا ملاحظات بهذه الاختيارات')}${ink.length ? ` ${notes.length ? '+ ' : ''}${esc(inkLine(ink.length))}` : ''}${hidden ? `<small>${L(`و${L.count(hidden, 'note')} مستخبية لحد ما توصل لصفحتها 👀`, `and ${L.count(hidden, 'note')} hidden until you reach their page 👀`, `و${L.count(hidden, 'note')} مخفية حتى تصل إلى صفحتها 👀`)}</small>` : ''}</p>
         ${o.fmt === 'book' ? `<p class="muted sm ex-hint">${icon('info')}<span>${L('بيتفتح في أي برنامج PDF. الكتب الكبيرة بتاخد شوية وقت على الموبايل.', 'Opens in any PDF app. Big books take a little while on a phone.', 'يُفتح في أي برنامج PDF. الكتب الكبيرة تستغرق وقتًا على الهاتف.')}</span></p>` : ''}
         ${o.fmt === 'backup' ? `<p class="muted sm ex-hint">${icon('info')}<span>${L('احتفظ بالملف ده. من «استورد» في الدفتر بترجّع كل حاجة، في الحلقة دي أو في حلقة تانية.', 'Keep this file. «Import» in the notebook brings everything back, in this circle or another.', 'احتفظ بهذا الملف. من «استورد» في الدفتر تستعيد كل شيء، في هذه الحلقة أو في حلقة أخرى.')}</span></p>` : ''}
         <div class="ex-prog" id="ex-prog"></div>
-        <div class="row-btns ex-go foot">${o.fmt === 'text' ? `<button type="button" class="btn ghost" data-copytext ${notes.length ? '' : 'disabled'}>${icon('copy')}${L('انسخ', 'Copy', 'انسخ')}</button>` : ''}<button type="button" class="btn" data-run ${notes.length ? '' : 'disabled'}>${go[0]}${go[1]}</button></div>
+        <div class="row-btns ex-go foot">${o.fmt === 'text' ? `<button type="button" class="btn ghost" data-copytext ${any ? '' : 'disabled'}>${icon('copy')}${L('انسخ', 'Copy', 'انسخ')}</button>` : ''}<button type="button" class="btn" data-run ${any ? '' : 'disabled'}>${go[0]}${go[1]}</button></div>
       </div>`;
     };
-    const remember = () => U.store.set('exportOpts', { who: o.who === 'some' ? 'me' : o.who, kinds: [...o.kinds], replies: o.replies, fmt: o.fmt === 'file' ? pref.fmt : o.fmt, colorBy: o.colorBy, onPage: o.onPage });
+    const remember = () => U.store.set('exportOpts', { who: o.who === 'some' ? 'me' : o.who, kinds: [...o.kinds], replies: o.replies, fmt: o.fmt === 'file' ? pref.fmt : o.fmt, colorBy: o.colorBy, onPage: o.onPage, ink: o.ink });
     const api = V.sheet({
       title: opts.send ? `${icon('share')} ${L('ابعت نسخة', 'Send a copy', 'أرسل نسخة')}` : `${icon('download')} ${key ? esc(info0.title) : L('صدّر ملاحظاتي', 'Export my notes', 'صدّر ملاحظاتي')}`,
       html: html(),
@@ -1366,6 +1418,7 @@
           if (e.target.matches('[data-replies]')) o.replies = e.target.checked;
           else if (e.target.matches('[data-stars]')) o.stars = e.target.checked;
           else if (e.target.matches('[data-onpage]')) o.onPage = e.target.checked;
+          else if (e.target.matches('[data-ink]')) o.ink = e.target.checked;
           else return;
           remember();
           redraw();
@@ -1386,7 +1439,8 @@
             if (o.kinds.has(k)) o.kinds.size > 1 && o.kinds.delete(k);
             else o.kinds.add(k);
           } else if (q('[data-copytext]')) {
-            const ok = await U.copy(asText(groups(gather(o).notes, o), o));
+            const gg = gather(o);
+            const ok = await U.copy(asText(groups(gg.notes, o, gg.ink), o));
             return U.toast(ok ? L('اتنسخ ✓ — الصقه في أي مكان', 'Copied ✓ — paste it anywhere', 'نُسخ ✓ — الصقه في أي مكان') : L('مقدرتش أنسخ', "Couldn't copy", 'تعذّر النسخ'), ok ? '' : 'warn');
           } else if (q('[data-run]')) return run();
           else return;
@@ -1402,11 +1456,11 @@
             api.close();
             return V.download(key);
           }
-          const list = gather(o).notes;
-          if (!list.length) return;
+          const gg = gather(o);
+          if (!gg.notes.length && !gg.ink.length) return;
           busy = true;
           el.classList.add('busy');
-          const gs = groups(list, o);
+          const gs = groups(gg.notes, o, gg.ink);
           const base = safeName(key ? info0.title : L('ملاحظاتي', 'my-notes', 'ملاحظاتي'));
           const day = U.today();
           try {
@@ -1534,6 +1588,8 @@
           if (A.Hd.hand(to).some((x) => x.page === h.page && Math.abs((+x.y || 0) - (+h.y || 0)) < 0.02)) continue;
           out.heads.push(Object.assign({ to }, h));
         }
+      // «قلم»: my ink on the pages of the books here (only from my own backup; items already here stay once)
+      out.ink = A.InkX ? A.InkX.plan(data, target) : [];
       return out;
     };
     // the switches show only when they change something
@@ -1546,6 +1602,8 @@
       const p = plan();
       const count = p.circle.length + p.mine.length + p.others.length;
       const nh = p.heads.length;
+      const ni = p.ink.length;
+      const inkT = ni ? L(`خط إيدك في ${L.count(ni, 'page')} يرجع`, `Your handwriting comes back on ${L.count(ni, 'page')}`, `خط يدك في ${L.count(ni, 'page')} يعود`) : '';
       return `<div class="imp">
         <p class="imp-from">${icon('download')}<span>${L('نسخة احتياطية', 'A backup', 'نسخة احتياطية')}${data.circle && data.circle.name ? ` ${L('من حلقة', 'from the circle', 'من حلقة')} «${esc(data.circle.name)}»` : ''} • ${esc(L.day(String(data.at || '').slice(0, 10)))}</span></p>
         <ul class="imp-books">${books
@@ -1553,15 +1611,16 @@
             const to = target.get(bk.key);
             const tb = to ? D.book(to) : null;
             const c = data.notes.filter((n) => n && n.key === bk.key).length;
+            const ci = data.me === S.me && Array.isArray(data.ink) ? data.ink.filter((e) => e && e.key === bk.key).length : 0; // my ink's pages
             const warn = tb && bk.pages && tb.pages && bk.pages !== tb.pages;
-            return `<li>${tb ? V.cover(tb, 'xs') : V.genCover(bk.title, bk.author, 'xs')}<div><b dir="auto">${esc(bk.title)}</b><small>${L.count(c, 'note')} • ${tb ? `${L('هتتحط على', 'Goes on', 'ستوضع على')} «${esc(tb.title)}»` : L('مش موجود هنا — هيتحط في دفترك لوحده', 'Not here — it goes into your notebook on its own', 'غير موجود هنا — سيوضع في دفترك وحده')}</small>${warn ? `<small class="warn">${L(`عدد الصفحات مختلف (${L.num(bk.pages)} و${L.num(tb.pages)}) — ممكن الأماكن تتزحزح شوية`, `Different page counts (${bk.pages} and ${tb.pages}) — places may shift a little`, `عدد الصفحات مختلف (${L.num(bk.pages)} و${L.num(tb.pages)}) — قد تنزاح الأماكن قليلًا`)}</small>` : ''}</div></li>`;
+            return `<li>${tb ? V.cover(tb, 'xs') : V.genCover(bk.title, bk.author, 'xs')}<div><b dir="auto">${esc(bk.title)}</b><small>${[c || !ci ? L.count(c, 'note') : '', ci ? esc(inkLine(ci)) : ''].filter(Boolean).join(' + ')} •${tb ? `${L('هتتحط على', 'Goes on', 'ستوضع على')} «${esc(tb.title)}»` : !c && ci ? L('مش موجود هنا — الخط محتاج الكتاب نفسه', 'Not here — handwriting needs the book itself', 'غير موجود هنا — الخط يحتاج الكتاب نفسه') : L('مش موجود هنا — هيتحط في دفترك لوحده', 'Not here — it goes into your notebook on its own', 'غير موجود هنا — سيوضع في دفترك وحده')}</small>${warn ? `<small class="warn">${L(`عدد الصفحات مختلف (${L.num(bk.pages)} و${L.num(tb.pages)}) — ممكن الأماكن تتزحزح شوية`, `Different page counts (${bk.pages} and ${tb.pages}) — places may shift a little`, `عدد الصفحات مختلف (${L.num(bk.pages)} و${L.num(tb.pages)}) — قد تنزاح الأماكن قليلًا`)}</small>` : ''}</div></li>`;
           })
           .join('')}</ul>
         ${anyCircle() ? `<label class="ex-sw"><span>${L('ملاحظاتي اللي كانت للحلقة ترجع للحلقة', 'My notes that were the circle’s go back to the circle', 'ملاحظاتي التي كانت للحلقة تعود إلى الحلقة')}<small>${L('لو قفلتها، هتتحفظ ليك بس', 'If off, they are kept just for you', 'إن أغلقته، تُحفظ لك وحدك')}</small></span><span class="switch"><input type="checkbox" data-tocircle ${o.toCircle ? 'checked' : ''}><i></i></span></label>` : ''}
         ${anyOthers() ? `<label class="ex-sw"><span>${L('ملاحظات الناس التانيين كمان', 'Other people’s notes too', 'ملاحظات الآخرين أيضًا')}<small>${L('بأساميهم، ليك بس — محدش في الحلقة هيشوفها', 'With their names, just for you — nobody in the circle sees them', 'بأسمائهم، لك وحدك — لن يراها أحد في الحلقة')}</small></span><span class="switch"><input type="checkbox" data-others ${o.others ? 'checked' : ''}><i></i></span></label>` : ''}
-        <p class="ex-count${count || nh ? '' : ' none'}">${count ? L(`هيتضاف ${L.count(count, 'note')}`, `${L.count(count, 'note')} to add`, `ستُضاف ${L.count(count, 'note')}`) : nh ? '' : L('مفيش حاجة جديدة', 'Nothing new', 'لا جديد')}${nh ? `${count ? ' • ' : ''}${L(`${L.num(nh)} ${nh === 1 ? 'عنوان' : 'عناوين'} للفهرس ترجع`, `${nh} heading${nh > 1 ? 's' : ''} back in the contents`, `${L.num(nh)} ${nh === 1 ? 'عنوان' : 'عناوين'} تعود إلى الفهرس`)}` : ''}${p.dup ? `<small>${L(`${L.count(p.dup, 'note')} موجودين أصلًا ومش هيتكرروا`, `${L.count(p.dup, 'note')} already here, not added twice`, `${L.count(p.dup, 'note')} موجودة أصلًا ولن تتكرر`)}</small>` : ''}</p>
+        <p class="ex-count${count || nh || ni ? '' : ' none'}">${count ? L(`هيتضاف ${L.count(count, 'note')}`, `${L.count(count, 'note')} to add`, `ستُضاف ${L.count(count, 'note')}`) : nh || ni ? '' : L('مفيش حاجة جديدة', 'Nothing new', 'لا جديد')}${nh ? `${count ? ' • ' : ''}${L(`${L.num(nh)} ${nh === 1 ? 'عنوان' : 'عناوين'} للفهرس ترجع`, `${nh} heading${nh > 1 ? 's' : ''} back in the contents`, `${L.num(nh)} ${nh === 1 ? 'عنوان' : 'عناوين'} تعود إلى الفهرس`)}` : ''}${ni ? `<span class="imp-ink">${count || nh ? ' • ' : ''}${inkT}</span>` : ''}${p.dup ? `<small>${L(`${L.count(p.dup, 'note')} موجودين أصلًا ومش هيتكرروا`, `${L.count(p.dup, 'note')} already here, not added twice`, `${L.count(p.dup, 'note')} موجودة أصلًا ولن تتكرر`)}</small>` : ''}</p>
         <div class="ex-prog" id="ex-prog"></div>
-        <div class="row-btns end"><button type="button" class="btn ghost" data-close>${L('إلغاء', 'Cancel')}</button><button type="button" class="btn" data-run ${count || nh ? '' : 'disabled'}>${icon('upload')}${L('استورد', 'Import', 'استورد')}</button></div>
+        <div class="row-btns end"><button type="button" class="btn ghost" data-close>${L('إلغاء', 'Cancel')}</button><button type="button" class="btn" data-run ${count || nh || ni ? '' : 'disabled'}>${icon('upload')}${L('استورد', 'Import', 'استورد')}</button></div>
       </div>`;
     };
     V.sheet({
@@ -1587,7 +1646,7 @@
           try {
             const n = await restore(data, p, sameCircle, prog);
             api.close();
-            U.toast(`✓ ${L(`اتضاف ${L.count(n, 'note')} لدفترك`, `${L.count(n, 'note')} added to your notebook`, `أُضيفت ${L.count(n, 'note')} إلى دفترك`)}`);
+            U.toast(`✓ ${n || !p.ink.length ? L(`اتضاف ${L.count(n, 'note')} لدفترك`, `${L.count(n, 'note')} added to your notebook`, `أُضيفت ${L.count(n, 'note')} إلى دفترك`) : L('خط إيدك رجع على صفحاته', 'Your handwriting is back on its pages', 'عاد خط يدك إلى صفحاته')}`);
             if (V.state.route === 'quotes') V.render();
           } catch (er) {
             console.warn('import', er);
@@ -1646,7 +1705,10 @@
     }
     // my headings in these books, where there isn't one on that line already
     for (const h of p.heads || []) entries.push([`${A.Hd.col(h.to)}/${D.newId()}`, { b: h.to, page: h.page, y: +h.y || 0, l: U.clamp(+h.l || 1, 1, 4), t: String(h.t || '').slice(0, A.Hd.MAX), by: S.me, at: h.at || U.nowIso() }]);
+    // «قلم»: my ink, a whole document per page (new, or the one here with the missing items added)
+    if (A.InkX && p.ink && p.ink.length) entries.push(...A.InkX.entries(p.ink));
     await D.setMany(entries, (f) => prog && prog(0.05 + f * 0.9));
+    if (p.ink && p.ink.length && A.Ink && A.Ink.sync) A.Ink.sync();
     // the stars come back on the notes they were on
     const st = (Array.isArray(data.stars) ? data.stars : []).map((x) => ids.get(x) || (sameCircle && S.notes.has(x) ? x : null)).filter(Boolean);
     if (st.length)

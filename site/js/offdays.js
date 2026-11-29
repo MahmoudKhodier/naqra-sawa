@@ -176,7 +176,8 @@
   V.offBanner = () => {
     const today = U.today();
     if (G.isOff(today))
-      return `<section class="card off-banner"><span class="ob-ic" aria-hidden="true">🌴</span><div><b>${L('النهارده إجازة', 'Day off today', 'اليوم إجازة')}</b><p class="muted sm">${L('مفيش ورد مطلوب، وسلسلتك في أمان.', 'No portion today, and your streak is safe.', 'لا ورد مطلوب، وسلسلتك في أمان.')} ${L('ولو حبيت تقرا، بتتحسبلك عادي.', 'If you feel like reading, it still counts.', 'وإن قرأت تُحسب لك كالمعتاد.')}</p></div></section>`;
+      // a slim strip (owner, 2026-11-29: the big card pushed the portion down): one or two short lines
+      return `<section class="off-banner" role="status"><span class="ob-ic" aria-hidden="true">🌴</span><p><b>${L('النهارده إجازة', 'Day off today', 'اليوم إجازة')}</b> <span>${L('مفيش ورد مطلوب وسلسلتك في أمان، ولو قريت بتتحسبلك.', 'No portion due, your streak is safe, and reading still counts.', 'لا ورد مطلوب وسلسلتك في أمان، وإن قرأت تُحسب لك.')}</span></p></section>`;
     const tom = U.addDays(today, 1);
     if (G.isOff(tom)) return `<p class="off-next" data-act="days-off">🌴 ${L('بكره إجازة', 'Tomorrow is a day off', 'غدًا إجازة')}</p>`;
     return '';

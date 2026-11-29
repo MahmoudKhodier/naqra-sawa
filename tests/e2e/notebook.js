@@ -107,7 +107,7 @@ const pickFile = async (p, clickSel, file) => {
 (async () => {
   const env = await H.start();
   const browser = await chromium.launch();
-  let a, b, bookId, cid, ids = {}, backupFile;
+  let a, b, bookId, cid, ids = {}, backupFile, inkDocs, inkBackupFile;
   const tmp = path.join(H.SHOTS, 'notebook-files');
   fs.mkdirSync(tmp, { recursive: true });
   try {
@@ -544,6 +544,270 @@ const pickFile = async (p, clickSel, file) => {
       return books.join(' / ');
     });
 
+    /* ---------- «قلم»: my ink in the notebook and every export shape (ink-x.js) ---------- */
+    await step('Ink: seeded pages — pen, nib, highlighter band, a box, an arrow and an Arabic text box on p.7, pencil and a circle on p.8, and a private book with ink alone', async () => {
+      inkDocs = await a.evaluate(async (bookId) => {
+        const { D, S, U } = window.A;
+        const path = (b, p) => `data/users/${S.me}/my/ink/${b}~${p}`;
+        const at = U.nowIso();
+        const p7 = {
+          b: bookId, page: 7, by: S.me, at, v: 1, ar: 1414,
+          s: [
+            { t: 'pen', i: 'a1', c: 'b', w: 42, p: [2000, 2300, 2600, 2150, 3200, 2400, 3800, 2200, 4400, 2450, 5000, 2250] },
+            { t: 'pen', i: 'a2', tip: 'n', c: 'k', w: 64, p: [5600, 3300, 6200, 3000, 6800, 3500, 7400, 3100, 8000, 3400] },
+            { t: 'hl', i: 'a3', c: 1, w: 380, sn: 1, p: [1500, 4400, 8500, 4400] },
+            { t: 'tx', i: 'a4', c: 'p', z: 300, x: 2500, y: 5000, w: 5000, d: 'r', tx: 'كلمة على الهامش', ls: ['كلمة على الهامش'] },
+            { t: 'sh', i: 'a5', f: 'rc', c: 'r', w: 28, p: [6000, 6200, 8500, 7000] },
+            { t: 'sh', i: 'a6', f: 'ar', c: 'g', w: 42, p: [1500, 8200, 4500, 7400] },
+          ],
+        };
+        // page 8 as the pen saved it before 2026-11-29: `at` a number (Date.now()); every reader takes both forms
+        const p8 = {
+          b: bookId, page: 8, by: S.me, at: Date.now() - 60000, v: 1, ar: 1414,
+          s: [
+            { t: 'pen', i: 'b1', tip: 'c', c: 'y', w: 42, p: [2000, 3000, 3000, 2800, 4000, 3100, 5000, 2900] },
+            { t: 'sh', i: 'b2', f: 'el', c: 'b', w: 42, p: [5500, 5000, 8000, 6500] },
+          ],
+        };
+        await D.set(D.myBookPath('my-ink1'), { title: 'كراسة الخط', author: 'محمود', pages: 4, lang: 'ar', status: 'reading', addedAt: at, parts: [] });
+        const p2 = { b: 'my-ink1', page: 2, by: S.me, at, v: 1, ar: 1414, s: [{ t: 'pen', i: 'c1', c: 'k', w: 28, p: [3000, 3000, 4000, 3600, 5000, 3000] }] };
+        for (const d of [p7, p8, p2]) await D.set(path(d.b, d.page), d);
+        return { p7, p8, p2 };
+      }, bookId);
+      await until(a, 'the ink is in', () => window.A.S.myInk.size === 3 && window.A.D.book('my-ink1'));
+      const real = await a.evaluate(() => window.A.InkX._real());
+      return `${inkDocs.p7.s.length + inkDocs.p8.s.length + inkDocs.p2.s.length} items on 3 pages; A.Ink in use: ${JSON.stringify(real)}`;
+    });
+
+    await step('Notebook: ink cards in page order inside their portion, hidden under a kind filter, found by their words; the ink-only book on the shelf; a card opens its page', async () => {
+      await closeAll(a);
+      await a.evaluate(() => window.A.V.go('quotes', { v: 'books' }));
+      await a.waitForSelector('.qn-shelf .qn-bk');
+      const tiles = await a.$$eval('.qn-shelf .qn-bk', (x) => x.map((e) => ({ t: e.querySelector('b').textContent, n: e.querySelector('.qn-bk-n').textContent, pen: !!e.querySelector('.qn-bk-n svg') })));
+      assert(tiles.length === 4, 'tiles: ' + JSON.stringify(tiles));
+      const only = tiles.find((t) => t.t === 'كراسة الخط');
+      assert(only && only.pen && only.n === '', 'the ink-only book: ' + JSON.stringify(tiles));
+      assert(tiles.some((t) => t.t !== 'كراسة الخط' && t.pen && t.n), 'pen mark on the inked book: ' + JSON.stringify(tiles));
+      await shot(a, 'nb-ink-shelf');
+      await a.evaluate((id) => window.A.V.go('quotes', { bk: id, v: 'books' }), bookId);
+      await a.waitForSelector('.qn-bookpage .qn.k-ink');
+      const groups = await a.$$eval('.qn-wird', (gs) => gs.map((g) => [...g.querySelectorAll('.qn')].map((c) => (c.querySelector('.qn-src') || {}).textContent.trim() + '|' + c.className.match(/k-(\w+)/)[1])));
+      assert(groups[1].join(',') === 'ص ٥|note,ص ٦|hl,ص ٧|ink,ص ٨|ink', 'portion 2: ' + JSON.stringify(groups));
+      const c7 = await a.$eval('.qn.k-ink', (e) => ({ kind: e.querySelector('.kind').textContent.trim(), img: (e.querySelector('.qn-crop') || {}).src || '', text: (e.querySelector('.qn-text') || {}).textContent || '', star: !!e.querySelector('.qn-star') }));
+      assert(c7.kind === 'خط إيدي' && c7.img.startsWith('data:image/') && c7.text.includes('كلمة على الهامش') && !c7.star, 'card: ' + JSON.stringify(Object.assign({}, c7, { img: c7.img.slice(0, 30) })));
+      await a.$eval('.qn.k-ink', (e) => e.scrollIntoView({ block: 'center' }));
+      await shot(a, 'nb-ink-cards');
+      await a.click('[data-act="qn-kind"][data-v="note"]');
+      await until(a, 'filtered', () => !document.querySelector('.qn.k-ink') && document.querySelector('.qn.k-note'));
+      await a.click('[data-act="qn-kind"][data-v=""]');
+      await a.waitForSelector('.qn.k-ink');
+      await a.fill('#qn-q', 'الهامش');
+      await until(a, 'found by its words', () => document.querySelectorAll('.qn').length === 1 && document.querySelector('.qn.k-ink'));
+      await a.fill('#qn-q', '');
+      await a.waitForSelector('.qn.k-note');
+      await a.click('.qn.k-ink .qn-main');
+      await a.waitForSelector('.pg[data-p="7"] canvas', { timeout: 20000 });
+      await a.evaluate(() => window.A.R.close(true));
+      await closeAll(a);
+      return groups[1].join(', ');
+    });
+
+    await step('Ink in the text and the PDF report: «ص ٧ — خط إيدي», its words or «(خط بالإيد من غير كلام)», a picture per page; the sheet counts it and has its switch', async () => {
+      await a.evaluate((id) => window.A.V.exportSheet({ b: id }), bookId);
+      await a.waitForSelector('.ex .ex-fmts');
+      await a.$eval('.ex-more', (d) => (d.open = true));
+      await a.click('[data-who="me"]');
+      await until(a, 'ink counted', () => /خط إيدي في صفحتين/.test(document.getElementById('ex-count').textContent));
+      assert(await a.$('.ex-sw [data-ink]'), 'no ink switch');
+      await shot(a, 'nb-ink-export');
+      await a.click('.ex-sw:has([data-ink]) .switch');
+      await until(a, 'ink off', () => !/خط إيدي/.test(document.getElementById('ex-count').textContent));
+      await a.click('.ex-sw:has([data-ink]) .switch');
+      await until(a, 'ink on', () => /خط إيدي في صفحتين/.test(document.getElementById('ex-count').textContent));
+      await a.click('.ex-fmt[data-fmt="text"]');
+      await a.evaluate(() => (window.A.V.lastExport = null));
+      await a.click('.ex [data-run]');
+      await until(a, 'text made', () => window.A.V.lastExport && /\.txt$/.test(window.A.V.lastExport.filename));
+      const t = await lastText(a);
+      fs.writeFileSync(path.join(tmp, 'notes-ink.txt'), t);
+      for (const want of ['• ص ٧ — خط إيدي — محمود\nكلمة على الهامش', '• ص ٨ — خط إيدي — محمود\n(خط بالإيد من غير كلام)', 'خط إيدي في صفحتين']) assert(t.includes(want), `missing «${want}» in:\n` + t.slice(0, 1400));
+      assert(t.indexOf('ص ٦ —') < t.indexOf('ص ٧ — خط إيدي') && t.indexOf('ص ٨ — خط إيدي') < t.indexOf('ص ٩ —'), 'ink out of page order');
+      // the report
+      const gs = await a.evaluate((bookId) => {
+        const { Export } = window.A;
+        const o = { b: bookId, who: 'me', people: new Set(), kinds: new Set(['quote', 'hl', 'note', 'q', 'take']), replies: true, ink: true };
+        const g = Export.gather(o);
+        return Export.groups(g.notes, o, g.ink).map((x) => ({ ink: x.ink.length, recs: x.notes.filter((n) => n.kind === 'ink').map((n) => ({ page: n.page, crop: n.crop.slice(0, 15), rect: n.rect })) }));
+      }, bookId);
+      assert(gs.length === 1 && gs[0].ink === 2 && gs[0].recs.every((r) => r.crop.startsWith('data:image/') && r.rect.w > 0), 'records: ' + JSON.stringify(gs));
+      await a.click('.ex-fmt[data-fmt="pdf"]');
+      await a.evaluate(() => (window.A.V.lastExport = null));
+      await a.click('.ex [data-run]');
+      await until(a, 'report made', () => window.A.V.lastExport && /\.pdf$/.test(window.A.V.lastExport.filename) && !document.querySelector('.ex.busy'), null, 30000);
+      const r = await drawPdf(a, [1, 2, 3], 'nb-ink-report');
+      fs.writeFileSync(path.join(tmp, 'report-ink.pdf'), await lastBytes(a));
+      await closeAll(a);
+      return `report ${r.n} pages`;
+    });
+
+    await step('The book with our notes: /Ink, /Line, /Square, /Circle and /FreeText on pages 7 and 8, drawn in place by pdf.js and by poppler (pdftoppm)', async () => {
+      await a.evaluate((id) => window.A.V.exportSheet({ b: id }), bookId);
+      await a.waitForSelector('.ex .ex-fmts');
+      await a.click('.ex-fmt[data-fmt="book"]');
+      await a.$eval('.ex-book [data-onpage]', (e) => e.checked && e.click());
+      await a.click('.ex-book [data-colorby="mark"]');
+      await a.$eval('.ex-more', (d) => (d.open = true));
+      await a.click('[data-who="me"]');
+      await a.evaluate(() => (window.A.V.lastExport = null));
+      await a.click('.ex [data-run]');
+      await until(a, 'annotated', () => window.A.V.lastExport && /بالملاحظات/.test(window.A.V.lastExport.filename) && !document.querySelector('.ex.busy'), null, 40000);
+      const file = path.join(tmp, 'book-with-ink.pdf');
+      fs.writeFileSync(file, await lastBytes(a));
+      const r = await drawPdf(a, [1, 8, 9], 'nb-ink-book', 1.4);
+      const p7 = r.pages.find((x) => x.i === 8), p8 = r.pages.find((x) => x.i === 9);
+      const subs = (pg) => pg.anns.map((x) => x.sub).sort().join(',');
+      assert(subs(p7) === 'FreeText,Ink,Ink,Ink,Line,Square', 'page 7: ' + subs(p7));
+      assert(subs(p8) === 'Circle,Ink', 'page 8: ' + subs(p8));
+      const ft = p7.anns.find((x) => x.sub === 'FreeText');
+      assert(ft.contents.includes('كلمة على الهامش'), 'free text: ' + JSON.stringify(ft));
+      // the highlighter band's box: across 15–85% of the page, at 44% down
+      const [x0, y0, x1, y1] = p7.view, W = x1 - x0, Hh = y1 - y0;
+      const band = p7.anns.filter((x) => x.sub === 'Ink').find((x) => x.rect[2] - x.rect[0] > W * 0.6);
+      assert(band && Math.abs((band.rect[1] + band.rect[3]) / 2 - (y1 - 0.44 * Hh)) < 2 && Math.abs(band.rect[0] - (x0 + 0.15 * W)) < 0.03 * W, 'band: ' + JSON.stringify({ band, view: p7.view }));
+      // poppler: draw the page with and without the ink, and see where they differ
+      const pop = (pdf, pg, out) => execSync(`pdftoppm -r 72 -f ${pg} -l ${pg} -png -singlefile "${pdf}" "${out}"`);
+      pop(file, 8, path.join(H.SHOTS, 'nb-ink-poppler-p7'));
+      pop(file, 9, path.join(H.SHOTS, 'nb-ink-poppler-p8'));
+      pop(path.join(tmp, 'book-with-notes.pdf'), 8, path.join(tmp, 'plain-p7'));
+      const png = (f) => fs.readFileSync(f).toString('base64');
+      const items = inkDocs.p7.s.map((it) => ({ i: it.i, box: it.t === 'tx' ? [it.x, it.y, it.x + it.w, it.y + 600] : [Math.min(...it.p.filter((_, k) => k % 2 === 0)), Math.min(...it.p.filter((_, k) => k % 2 === 1)), Math.max(...it.p.filter((_, k) => k % 2 === 0)), Math.max(...it.p.filter((_, k) => k % 2 === 1))] }));
+      const d = await a.evaluate(
+        async ({ a64, b64, items }) => {
+          const load = (s) => new Promise((r) => { const im = new Image(); im.onload = () => r(im); im.src = 'data:image/png;base64,' + s; });
+          const [ia, ib] = await Promise.all([load(a64), load(b64)]);
+          const data = (im) => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); return x.getImageData(0, 0, im.width, im.height).data; };
+          const A0 = data(ia), B0 = data(ib), w = ia.width, h = ia.height;
+          const pad = 0.025;
+          const inBox = (px, py, b) => px >= (b[0] / 1e4 - pad) * w && px <= (b[2] / 1e4 + pad) * w && py >= (b[1] / 1e4 - pad) * h && py <= (b[3] / 1e4 + pad) * h;
+          const per = {};
+          let out = 0;
+          for (let py = 0; py < h; py++)
+            for (let px = 0; px < w; px++) {
+              const k = (py * w + px) * 4;
+              if (Math.abs(A0[k] - B0[k]) + Math.abs(A0[k + 1] - B0[k + 1]) + Math.abs(A0[k + 2] - B0[k + 2]) < 60) continue;
+              let hit = false;
+              for (const it of items) if (inBox(px, py, it.box)) (per[it.i] = (per[it.i] || 0) + 1), (hit = true);
+              if (!hit) out++;
+            }
+          return { per, out, size: [w, h], same: ia.width === ib.width && ia.height === ib.height };
+        },
+        { a64: png(path.join(H.SHOTS, 'nb-ink-poppler-p7.png')), b64: png(path.join(tmp, 'plain-p7.png')), items },
+      );
+      assert(d.same, 'page sizes differ: ' + JSON.stringify(d));
+      for (const it of items) assert((d.per[it.i] || 0) > 30, `poppler drew nothing at ${it.i}: ` + JSON.stringify(d));
+      assert(d.out < 40, 'poppler drew ink away from its place: ' + JSON.stringify(d));
+      await closeAll(a);
+      return `poppler: ${JSON.stringify(d.per)}, ${d.out} px elsewhere`;
+    });
+
+    await step('Ink backup and restore: the backup holds «ink» (no ink records in notes); a lost page and a lost item come back; again → nothing', async () => {
+      await a.evaluate(() => window.A.V.exportSheet({ fmt: 'backup' }));
+      await a.waitForSelector('.ex-fmt[data-fmt="backup"].on');
+      await a.$eval('.ex-more', (d) => (d.open = true));
+      await a.click('[data-who="me"]');
+      await a.evaluate(() => (window.A.V.lastExport = null));
+      await a.click('.ex [data-run]');
+      await until(a, 'backup made', () => window.A.V.lastExport && /\.json$/.test(window.A.V.lastExport.filename));
+      const j = JSON.parse(await lastText(a));
+      inkBackupFile = path.join(tmp, 'backup-ink.json');
+      fs.writeFileSync(inkBackupFile, JSON.stringify(j));
+      assert(Array.isArray(j.ink) && j.ink.length === 3, 'ink: ' + JSON.stringify(j.ink && j.ink.map((e) => [e.key, e.page])));
+      assert(!j.notes.some((n) => n.kind === 'ink' || String(n.id).startsWith('ink:')), 'ink records in notes');
+      const e7 = j.ink.find((e) => e.key === bookId && e.page === 7);
+      assert(e7 && e7.s.length === 6 && e7.ar === 1414, 'page 7: ' + JSON.stringify(e7).slice(0, 200));
+      assert(j.books.some((b) => b.key === 'my-ink1'), 'the ink-only book in books');
+      await closeAll(a);
+      // lose page 7 and one item of page 8
+      await a.evaluate(async (bookId) => {
+        const { D, S } = window.A;
+        await D.del(`data/users/${S.me}/my/ink/${bookId}~7`);
+        const p8 = S.myInk.get(`${bookId}~8`);
+        const body = Object.assign({}, p8, { s: p8.s.slice(0, 1) });
+        delete body.id;
+        await D.set(`data/users/${S.me}/my/ink/${bookId}~8`, body);
+      }, bookId);
+      await until(a, 'lost', (b) => !window.A.S.myInk.has(b + '~7') && window.A.S.myInk.get(b + '~8').s.length === 1, bookId);
+      await a.evaluate(() => window.A.V.go('quotes', { v: 'books' }));
+      await a.click('[data-act="qn-menu"]');
+      await pickFile(a, '.mi:has-text("استورد")', inkBackupFile);
+      await a.waitForSelector('.imp .imp-books li');
+      const sum = await a.$eval('.imp .ex-count', (e) => e.textContent.replace(/\s+/g, ' '));
+      assert(/خط إيدك في صفحتين يرجع/.test(sum), 'summary: ' + sum);
+      await shot(a, 'nb-ink-import');
+      await a.click('.imp [data-run]');
+      await until(a, 'back', (b) => window.A.S.myInk.has(b + '~7') && window.A.S.myInk.get(b + '~7').s.length === 6 && window.A.S.myInk.get(b + '~8').s.length === 2, bookId);
+      const p8 = await a.evaluate((b) => window.A.S.myInk.get(b + '~8').s.map((x) => x.i).join(), bookId);
+      assert(p8 === 'b1,b2', 'page 8 items: ' + p8);
+      await a.evaluate(() => window.A.V.go('quotes', { v: 'books' }));
+      await a.click('[data-act="qn-menu"]');
+      await pickFile(a, '.mi:has-text("استورد")', inkBackupFile);
+      await a.waitForSelector('.imp .ex-count.none');
+      assert(await a.$eval('.imp [data-run]', (e) => e.disabled), 'import on with nothing new');
+      await closeAll(a);
+      return sum;
+    });
+
+    await step('Drawn with the pen (Ink.apply, not seeded): it saves an ISO time, and the report, the book with notes, the text and the backup all come out', async () => {
+      const errs = [];
+      const onErr = (m) => m.type() === 'error' && /Invalid time|RangeError|export/i.test(m.text()) && errs.push(m.text());
+      a.on('console', onErr);
+      await a.evaluate((b) => window.A.Ink.apply(b, 7, { add: [{ t: 'pen', c: 'r', w: 42, p: [2000, 9000, 3000, 9200, 4000, 9000] }], label: 'test' }), bookId);
+      await a.evaluate(() => window.A.Ink.flush());
+      await until(a, 'drawn page saved', (b) => { const d = window.A.S.myInk.get(b + '~7'); return d && d.s.length === 7; }, bookId, 10000);
+      const at = await a.evaluate((b) => window.A.S.myInk.get(b + '~7').at, bookId);
+      assert(typeof at === 'string' && /^\d{4}-\d\d-\d\dT/.test(at) && !isNaN(Date.parse(at)), 'the pen saved at = ' + JSON.stringify(at));
+      const made = [];
+      for (const fmt of ['pdf', 'book', 'text']) {
+        await a.evaluate((id) => window.A.V.exportSheet({ b: id }), bookId);
+        await a.waitForSelector('.ex .ex-fmts');
+        await a.$eval('.ex-more', (d) => (d.open = true));
+        await a.click('[data-who="me"]');
+        await a.click(`.ex-fmt[data-fmt="${fmt}"]`);
+        await a.evaluate(() => (window.A.V.lastExport = null));
+        await a.click('.ex [data-run]');
+        const re = { pdf: /\.pdf$/, book: /بالملاحظات/, text: /\.txt$/ }[fmt];
+        await until(a, fmt + ' made', (s) => window.A.V.lastExport && new RegExp(s).test(window.A.V.lastExport.filename) && !document.querySelector('.ex.busy'), re.source, 40000);
+        made.push(fmt);
+        if (fmt === 'pdf') await drawPdf(a, [1, 2, 3], 'nb-ink-drawn-report');
+        await closeAll(a);
+      }
+      await a.evaluate(() => window.A.V.exportSheet({ fmt: 'backup' }));
+      await a.waitForSelector('.ex-fmt[data-fmt="backup"].on');
+      await a.$eval('.ex-more', (d) => (d.open = true));
+      await a.click('[data-who="me"]');
+      await a.evaluate(() => (window.A.V.lastExport = null));
+      await a.click('.ex [data-run]');
+      await until(a, 'backup made', () => window.A.V.lastExport && /\.json$/.test(window.A.V.lastExport.filename));
+      const j = JSON.parse(await lastText(a));
+      await closeAll(a);
+      const bad = j.ink.filter((e) => typeof e.at !== 'string' || !/^\d{4}-\d\d-\d\dT/.test(e.at));
+      assert(!bad.length, 'backup ink times: ' + JSON.stringify(bad.map((e) => [e.page, e.at])));
+      // the shelf sorts by the newest thing: the book just drawn in comes first
+      await a.evaluate(() => window.A.V.go('quotes', { v: 'books' }));
+      await a.waitForSelector('.qn-shelf .qn-bk');
+      const first = await a.$eval('.qn-shelf .qn-bk', (e) => e.dataset.v);
+      assert(first === bookId, 'shelf first: ' + first);
+      a.off('console', onErr);
+      assert(!errs.length, 'console: ' + errs.join(' | '));
+      // take the drawn stroke out again
+      const id = await a.evaluate((b) => window.A.S.myInk.get(b + '~7').s[6].i, bookId);
+      await a.evaluate(([b, id]) => window.A.Ink.apply(b, 7, { rm: [id] }), [bookId, id]);
+      await a.evaluate(() => window.A.Ink.flush());
+      await until(a, 'stroke out', (b) => window.A.S.myInk.get(b + '~7').s.length === 6, bookId, 10000);
+      await closeAll(a);
+      return `${made.join(', ')}, backup; at ${at}`;
+    });
+
     await step('«ابعت نسخة» on the book page (the ⋯ keeps plan, contents, edit, delete); backup and import in Settings', async () => {
       await closeAll(a);
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
@@ -662,6 +926,27 @@ const pickFile = async (p, clickSel, file) => {
       await a.waitForSelector('.qn-list .qn-who');
       await shot(a, 'nb-other-all');
       return r.hers.join(' | ');
+    });
+
+    await step('Ink restored where there is none (the other circle): on the matched book only (the private book is not here); again → nothing', async () => {
+      const nb = await a.evaluate(() => [...window.A.S.books.keys()][0]);
+      assert(!(await a.evaluate(() => window.A.S.myInk.size)), 'ink here already');
+      await a.evaluate(() => window.A.V.go('quotes', { v: 'books' }));
+      await a.click('[data-act="qn-menu"]');
+      await pickFile(a, '.mi:has-text("استورد")', inkBackupFile);
+      await a.waitForSelector('.imp .imp-books li');
+      const sum = await a.$eval('.imp .ex-count', (e) => e.textContent.replace(/\s+/g, ' '));
+      assert(/خط إيدك في صفحتين يرجع/.test(sum), 'summary: ' + sum);
+      await a.click('.imp [data-run]');
+      await until(a, 'ink in', (nb) => window.A.S.myInk.size === 2 && window.A.S.myInk.get(nb + '~7') && window.A.S.myInk.get(nb + '~7').s.length === 6, nb, 12000);
+      await a.evaluate(() => window.A.V.go('quotes', { v: 'books' }));
+      await a.click('[data-act="qn-menu"]');
+      await pickFile(a, '.mi:has-text("استورد")', inkBackupFile);
+      await a.waitForSelector('.imp .ex-count.none');
+      await closeAll(a);
+      await a.evaluate((nb) => window.A.V.go('quotes', { bk: nb, v: 'books' }), nb);
+      await a.waitForSelector('.qn-bookpage .qn.k-ink');
+      return sum;
     });
 
     await step('English and dark: the notebook and the export sheet', async () => {

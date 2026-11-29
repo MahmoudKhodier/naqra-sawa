@@ -645,6 +645,23 @@ async function shoot(p, S0) {
   await p.evaluate(() => window.A.V.dismissAllPokes());
   await T(600);
   await view(p, 'today', () => go(p, 'home'), { pages: true, max: 5 });
+  // a day off today, on this phone's screen only (G.isOff answers yes for today; nothing is written), at 390 and 360 wide
+  const offOn = () => p.evaluate(() => {
+    const G = window.A.G, t = window.A.U.today();
+    if (!G.__isOff0) { G.__isOff0 = G.isOff; G.isOff = (d, ...r) => d === t || G.__isOff0(d, ...r); }
+  });
+  const offBack = () => p.evaluate(() => { const G = window.A.G; if (G.__isOff0) { G.isOff = G.__isOff0; delete G.__isOff0; } });
+  await view(p, 'today-off', async () => { await offOn(); await go(p, 'home'); }, { sub: 'o' });
+  await view(p, 'today-off-360', async () => {
+    await offOn();
+    await p.setViewportSize({ width: 360, height: 780 });
+    await go(p, 'home');
+    await T(500);
+  }, { sub: 'p' });
+  await offBack();
+  await p.setViewportSize({ width: 390, height: 844 });
+  await go(p, 'home');
+  await T(400);
   await view(p, 'today-race-all', async () => {
     await go(p, 'home');
     await click(p, '[data-act="race-tab"][data-t="all"]');
@@ -654,6 +671,11 @@ async function shoot(p, S0) {
     if (await p.$('.race [data-act="race-mx-all"]')) await click(p, '.race [data-act="race-mx-all"]');
     await p.evaluate(() => document.querySelector('.race').scrollIntoView({ block: 'center' }));
   }, { keep: true, sub: 'b' });
+  // the dots scrolled under the names: nothing of them may peek out beside the avatars
+  await view(p, 'today-race-all-scrolled', async () => {
+    await p.evaluate(() => { const w = document.querySelector('.race .rc-mx-wrap'); if (w) w.scrollLeft = (document.dir === 'rtl' ? -1 : 1) * 90; });
+    await T(300);
+  }, { keep: true, sub: 'b2' });
   if (await p.$('.race [data-act="race-mx-all"][aria-expanded="true"]')) await click(p, '.race [data-act="race-mx-all"]');
   await view(p, 'today-race-book', async () => {
     await click(p, '[data-act="race-tab"][data-t="book"]');
@@ -685,6 +707,20 @@ async function shoot(p, S0) {
   // ---- كتبنا and the book
   log('books');
   await view(p, 'books', () => go(p, 'books'), { pages: true, max: 3 });
+  // the top row of «كتبنا» at other sizes, and a search typed in
+  for (const [name, w, h, sub] of [['books-360', 360, 780, 'p'], ['books-412', 412, 915, 'q'], ['books-sideways', 844, 390, 'r'], ['books-wide', 1280, 800, 's']])
+    await view(p, name, async () => {
+      await p.setViewportSize({ width: w, height: h });
+      await go(p, 'books');
+      await T(500);
+    }, { sub });
+  await p.setViewportSize({ width: 390, height: 844 });
+  await view(p, 'books-search', async () => {
+    await go(p, 'books');
+    await p.fill('#lib-q', 'ال');
+    await T(500);
+  }, { sub: 't' });
+  await go(p, 'books', {});
   await view(p, 'book', () => book('plan'));
   await p.evaluate(() => window.A.U.store.set('planView', 'cal'));
   await view(p, 'book-plan-calendar', async () => {
@@ -923,6 +959,95 @@ async function shoot(p, S0) {
     await T(300);
   }, Object.assign({ sub: 'd' }, rd));
   await p.evaluate(() => window.A.R.setMarks('all', true));
+  // «قلم» (ink.js): the pen on, with a highlighter band, an underline, a margin note in the nib and a pencil mark on
+  // the page; then on night paper and sideways. The ink is taken off again after.
+  const inkPen = (want) => p.evaluate((w) => {
+    const rd2 = document.querySelector('#reader .rd');
+    if (!rd2 || (rd2.dataset.mode === 'ink') === w) return;
+    const b = document.createElement('button');
+    b.dataset.act = 'tool';
+    b.dataset.tool = 'ink';
+    rd2.appendChild(b);
+    b.click();
+    b.remove();
+  }, want);
+  const inkPaper = (v) => p.evaluate((t) => {
+    const b = document.createElement('button');
+    b.dataset.act = 'theme';
+    b.dataset.v = t;
+    document.querySelector('#reader .rd').appendChild(b);
+    b.click();
+    b.remove();
+  }, v);
+  if (await p.evaluate(() => !!window.A.Ink)) {
+    await p.evaluate(async () => {
+      const { Ink, R } = window.A;
+      const b = R.bookId();
+      const ls = ((await R._lines(17)) || []).filter((l) => l.b - l.t > 0.008);
+      const d = Ink._doc(17);
+      if (d && d.s.length) Ink.apply(b, 17, { rm: d.s.map((it) => it.i), label: 'polish' });
+      const ar = 1414;
+      const add = [];
+      const L1 = ls[Math.min(3, ls.length - 1)], L2 = ls[Math.min(6, ls.length - 1)];
+      if (L1) add.push({ t: 'hl', c: 0, sn: 1, w: Math.round((L1.b - L1.t) * 10 * ar), p: [Math.round(L1.x0 * 1e4 + 1500), Math.round(((L1.t + L1.b) / 2) * 1e4), Math.round(L1.x1 * 1e4), Math.round(((L1.t + L1.b) / 2) * 1e4)] });
+      if (L2) add.push({ t: 'pen', c: 'r', w: 28, sn: 1, p: [Math.round(L2.x0 * 1e4 + 3000), Math.round((L2.b + (L2.b - L2.t) * 0.12) * 1e4), Math.round(L2.x1 * 1e4 - 400), Math.round((L2.b + (L2.b - L2.t) * 0.12) * 1e4)] });
+      const wave = [];
+      for (let i = 0; i <= 16; i++) wave.push(1200 + i * 140, Math.round(5600 + Math.sin(i / 2) * 90));
+      add.push({ t: 'pen', c: 'b', w: 64, tip: 'n', p: wave });
+      const loop = [];
+      for (let i = 0; i <= 20; i++) loop.push(Math.round(8200 + Math.cos((i / 20) * 6.3) * 700), Math.round(6400 + Math.sin((i / 20) * 6.3) * 300));
+      add.push({ t: 'pen', c: 'y', w: 28, tip: 'c', p: loop });
+      Ink.apply(b, 17, { add, label: 'polish' });
+    });
+    await view(p, 'reader-pen', async () => {
+      await inkPen(true);
+      await T(500);
+    }, Object.assign({ sub: 'ink1' }, rd));
+    await view(p, 'reader-pen-night', async () => {
+      await inkPaper('night');
+      await T(500);
+    }, Object.assign({ sub: 'ink2' }, rd));
+    await inkPaper('sepia');
+    await view(p, 'reader-pen-sepia', async () => {
+      await T(400);
+    }, Object.assign({ sub: 'ink3' }, rd));
+    await inkPaper('day');
+    await view(p, 'reader-pen-done', async () => {
+      await inkPen(false);
+      await T(900);
+    }, Object.assign({ sub: 'ink4' }, rd));
+    // looking around («بتتصفّح»), then the pen on with its first tip: the bar folds while the pen is on (notes32)
+    const front0 = await p.evaluate(() => window.A.R._state().front);
+    await view(p, 'reader-pen-browsing', async () => {
+      await p.evaluate((f) => window.A.R.goTo(f > 7 ? f - 6 : f + 6), front0);
+      await p.waitForFunction(() => window.A.R._state().browsing, null, { timeout: 8000 }).catch(() => {});
+      await T(600);
+      await inkPen(true);
+      await T(400);
+      await p.evaluate(() => window.A.InkUI && window.A.InkUI.tip('fingers', true));
+      await T(400);
+    }, Object.assign({ sub: 'ink6' }, rd));
+    await inkPen(false);
+    await p.evaluate((f) => window.A.R.goTo(f), front0);
+    await T(800);
+    await view(p, 'reader-pen-sideways', async () => {
+      await p.setViewportSize({ width: 844, height: 390 });
+      await T(1500);
+      await p.evaluate(() => window.A.R.goToY(17, 0.3));
+      await inkPen(true);
+      await T(600);
+    }, Object.assign({ sub: 'ink5' }, rd));
+    await inkPen(false);
+    await p.setViewportSize({ width: 390, height: 844 });
+    await T(800);
+    await p.evaluate(() => {
+      const { Ink, R } = window.A;
+      const d = Ink._doc(17);
+      if (d && d.s.length) Ink.apply(R.bookId(), 17, { rm: d.s.map((it) => it.i), label: 'polish' });
+      Ink.flush();
+    });
+    await T(400);
+  }
   await view(p, 'reader-tool-highlight', async () => {
     await click(p, '#reader [data-tool="hl"]');
     await T(400);
@@ -1045,20 +1170,337 @@ async function shoot(p, S0) {
     await textPx('sideways');
     await barsShare('sideways');
   }, Object.assign({ sub: 'c' }, rd));
-  // sideways the size button is in the top rail: «حجم الكلام», with «شكل كتاب» as the other way through the pages
+  // sideways the size button is in the top rail: «حجم الكلام», with «تمرير / صفحة صفحة / صفحتين» as everywhere
   await view(p, 'reader-sideways-size', async () => {
     await click(p, '#reader .rd-lookt');
     await sheetUp(p);
   }, Object.assign({ sub: 'j' }, rd));
   await closeAll(p, true);
-  // the book look sideways is a choice of its own (⋯ or «حجم الكلام»: «شكل كتاب»)
+  // page by page sideways (⋯ or «حجم الكلام»: «صفحة صفحة»)
   await view(p, 'reader-sideways-book', async () => {
     await p.evaluate(() => window.A.R._paged(true));
     await T(1500);
     await textPx('sideways, book look');
   }, Object.assign({ sub: 'i' }, rd));
   await p.evaluate(() => { window.A.R._paged(false); window.A.U.store.del('rdLandBook'); });
+  // laptop and tablet sizes, for the wide-screen review (the reader as it is there today)
+  for (const [name, w, h, sub] of [['reader-laptop', 1440, 900, 'w1'], ['reader-laptop-small', 1280, 720, 'w2'], ['reader-tablet', 820, 1180, 'w3'], ['reader-tablet-sideways', 1180, 820, 'w4']]) {
+    await view(p, name, async () => {
+      await p.setViewportSize({ width: w, height: h });
+      await T(1500);
+      await textPx(name);
+      await barsShare(name);
+    }, Object.assign({ sub }, rd));
+  }
+  // the same sizes scrolling: «كبّر الكلام» (letters about a phone's), then «الصفحة كلها» and the «حجم الكلام» sheet
+  const wasPaged = await p.evaluate(() => !!window.A.U.store.get('readerPrefs', {}).paged);
+  await p.evaluate(() => window.A.R._paged(false));
+  for (const [name, w, h, sub] of [['reader-laptop-scroll', 1440, 900, 'w1s'], ['reader-laptop-small-scroll', 1280, 720, 'w2s'], ['reader-tablet-scroll', 820, 1180, 'w3s'], ['reader-tablet-sideways-scroll', 1180, 820, 'w4s']]) {
+    await view(p, name, async () => {
+      await p.setViewportSize({ width: w, height: h });
+      await T(1500);
+      if (await p.$('#rd-wfit:not([hidden]) [data-v="text"]:not(.on)')) await click(p, '#rd-wfit [data-v="text"]');
+      await T(600);
+      await textPx(name);
+    }, Object.assign({ sub }, rd));
+  }
+  await view(p, 'reader-laptop-small-wholepage', async () => {
+    await p.setViewportSize({ width: 1280, height: 720 });
+    await T(1200);
+    await click(p, '#rd-wfit [data-v="page"]');
+    await T(900);
+    await textPx('laptop small, whole page');
+  }, Object.assign({ sub: 'w2p' }, rd));
+  await view(p, 'reader-laptop-small-size', async () => {
+    await p.evaluate(() => [...document.querySelectorAll('#reader .rd-lookb, #reader .rd-lookt')].find((b) => b.offsetWidth).click());
+    await sheetUp(p);
+  }, Object.assign({ sub: 'w2z' }, rd));
+  await closeAll(p, true);
+  await p.evaluate(() => document.querySelector('#rd-wfit [data-v="text"]') && document.querySelector('#rd-wfit [data-v="text"]').click());
+  await T(600);
+  if (wasPaged) await p.evaluate(() => window.A.R._paged(true));
+  await view(p, 'reader-laptop-book', async () => {
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.evaluate(() => window.A.R._paged(true));
+    await T(1500);
+    await textPx('laptop, page by page');
+  }, Object.assign({ sub: 'w5' }, rd));
+  // with a mouse: the arrows beside the page (above), a right-click on a line, the keyboard's card («?»)
+  await view(p, 'reader-laptop-rightclick', async () => {
+    const at = await p.evaluate(async () => {
+      const pg = window.A.R.current().page;
+      const lines = (await window.A.R._lines(pg)) || [];
+      const r = document.querySelector(`.pg[data-p="${pg}"]`).getBoundingClientRect();
+      const l = lines[Math.floor(lines.length * 0.35)];
+      return l ? [r.left + ((l.x0 + l.x1) / 2) * r.width, r.top + ((l.t + l.b) / 2) * r.height] : [r.left + r.width / 2, r.top + r.height * 0.4];
+    });
+    await p.mouse.click(at[0], at[1], { button: 'right' });
+    await p.waitForSelector('#rx-bar.ctx', { timeout: 5000 });
+    await T(900);
+  }, Object.assign({ sub: 'wk1' }, rd));
+  await p.keyboard.press('Escape');
   await T(300);
+  await view(p, 'reader-laptop-keys', async () => {
+    await p.keyboard.press('Shift+Slash');
+    await p.waitForSelector('.sheet.rd-keys', { timeout: 5000 });
+    await T(700);
+  }, Object.assign({ sub: 'wk2' }, rd));
+  await p.evaluate(() => window.A.V.sheets.slice().forEach((s) => s.close()));
+  await T(300);
+  await view(p, 'reader-laptop-dock', async () => {
+    if (await p.isVisible('#reader .rd-dockb')) await click(p, '#reader .rd-dockb'); // (wide: the tools are in the top bar)
+    await T(600);
+  }, Object.assign({ sub: 'w6' }, rd));
+  await p.evaluate(() => window.A.R._dock(false));
+  // the pen on from a quick highlighter in the top bar: the strip's dot, «كمان» and «تم» beside the quick tools
+  await view(p, 'reader-laptop-pen', async () => {
+    if (await p.isVisible('#rd-qt .qt-p[data-qk="hl"].cur')) await click(p, '#rd-qt .qt-p[data-qk="hl"].cur');
+    else await p.evaluate(() => window.A.R._dock(true)), await click(p, '#reader .rd-tools [data-tool="ink"]');
+    await p.waitForSelector('#rd-ink:not([hidden])');
+    await T(900);
+  }, Object.assign({ sub: 'w6p' }, rd));
+  if (await p.isVisible('#rd-ink [data-ink="done"]')) await click(p, '#rd-ink [data-ink="done"]');
+  await p.evaluate(() => window.A.R._dock(false));
+  await view(p, 'reader-laptop-notes', async () => {
+    await p.evaluate(() => window.A.R._paged(false));
+    await T(800);
+    await click(p, '#reader [data-act="panel"]');
+    await p.waitForSelector('#rd-panel:not([hidden])');
+    await click(p, '#rd-panel [data-act="ptab"][data-tab="notes"]');
+    await T(500);
+  }, Object.assign({ sub: 'w7' }, rd));
+  // the panel beside the page on a tablet held sideways (1100–1280: it stays open) and at 1024 (beside, not kept)
+  for (const [name, w, h, sub] of [['reader-tablet-sideways-notes', 1180, 820, 'w8'], ['reader-laptop-mid-notes', 1024, 768, 'w9']]) {
+    await view(p, name, async () => {
+      await p.setViewportSize({ width: w, height: h });
+      await T(800);
+      if (await p.$('#rd-panel[hidden]')) await click(p, '#reader [data-act="panel"]');
+      await p.waitForSelector('#rd-panel:not([hidden])');
+      await click(p, '#rd-panel [data-act="ptab"][data-tab="notes"]');
+      await T(800);
+    }, Object.assign({ sub }, rd));
+  }
+  await p.evaluate(() => { window.A.R._paged(false); window.A.U.store.del('rdPanelPin'); });
+  await T(300);
+  // the bars on tablets and laptops, the pen off and on (round 32 «wide-bars»: «تم» and the page box always on the
+  // screen, the ٪ pill with its menu, 3+3 quick pens at 1280/1440, the dock grouped in the middle, no slider upright)
+  for (const [w, h] of [[1024, 768], [1180, 820], [820, 1180], [768, 1024], [1280, 800], [1440, 900]]) {
+    const name = `reader-wide-${w}x${h}`;
+    if (ONLY && !selected(name) && !selected(name + '-pen') && !selected(name + '-zoom')) continue;
+    await view(p, name, async () => {
+      const pn = await p.$('#rd-panel:not([hidden])');
+      if (pn) await click(p, '#reader .rd-top [data-act="panel"]');
+      await p.setViewportSize({ width: w, height: h });
+      await T(1200);
+    }, Object.assign({ sub: `wb${w}` }, rd));
+    await view(p, name + '-pen', async () => {
+      if (await p.isVisible('#rd-qt .qt-p[data-qk="hl"].cur')) await click(p, '#rd-qt .qt-p[data-qk="hl"].cur');
+      else await p.evaluate(() => window.A.R._dock(true)), await click(p, '#reader .rd-tools [data-tool="ink"]');
+      await p.waitForSelector('#rd-ink:not([hidden])');
+      await T(900);
+    }, Object.assign({ sub: `wb${w}p` }, rd));
+    if (await p.isVisible('#rd-ink [data-ink="done"]')) await click(p, '#rd-ink [data-ink="done"]');
+    await p.evaluate(() => window.A.R._dock(false));
+    if ([1440, 820].includes(w)) {
+      await view(p, name + '-zoom', async () => {
+        await click(p, '#reader #rd-zoom');
+        await p.waitForSelector('#rd-zm:not([hidden])', { timeout: 5000 });
+        await T(400);
+      }, Object.assign({ sub: `wb${w}z` }, rd));
+      await p.keyboard.press('Escape');
+      await T(300);
+    }
+  }
+  // «صفحتين»: both pages whole (laptops, a tablet and a phone sideways), the cover alone, night paper, the panel
+  // beside it, the «حجم الكلام» tiles, an English book; the clock stops so none of these pages count
+  if (!ONLY || ['laptop', 'laptop-small', 'tablet-sideways', 'sideways', 'cover', 'night', 'panel', 'look', 'sideways-look', 'english', 'english-sideways', 'upright', 'upright-both', 'upright-look', 'laptop-zoomed', 'english-upright', 'pill', 'wtext', 'panel-both', 'flipped', 'english-pill', 'english-wtext'].some((x) => selected('reader-spread-' + x))) {
+    await p.evaluate(() => window.A.R._focusSpeed(0.0005));
+    const panelOff = () => p.evaluate(() => {
+      const pn = document.querySelector('#rd-panel');
+      if (pn && !pn.hidden) document.querySelector('#reader .rd-top [data-act="panel"]').click();
+      window.A.U.store.del('rdPanelPin');
+    });
+    const spread = async (w, h, pg) => {
+      await p.setViewportSize({ width: w, height: h });
+      await T(700);
+      await panelOff();
+      if (pg) await p.evaluate((x) => window.A.R.goTo(x), pg);
+      await p.evaluate(() => window.A.R._way('spread'));
+      await p.mouse.move(w / 2, 20);
+      await T(1500);
+    };
+    for (const [name, w, h, sub] of [['reader-spread-laptop', 1440, 900, 'sp1'], ['reader-spread-laptop-small', 1280, 720, 'sp2'], ['reader-spread-tablet-sideways', 1180, 820, 'sp3'], ['reader-spread-sideways', 844, 390, 'sp4']]) {
+      await view(p, name, async () => {
+        await spread(w, h, 16);
+        await textPx(name);
+      }, Object.assign({ sub }, rd));
+    }
+    await view(p, 'reader-spread-cover', async () => {
+      await spread(1440, 900, 1);
+    }, Object.assign({ sub: 'sp5' }, rd));
+    await view(p, 'reader-spread-night', async () => {
+      await spread(1440, 900, 16);
+      await p.evaluate(() => window.A.R._theme('night'));
+      await T(600);
+    }, Object.assign({ sub: 'sp6' }, rd));
+    await p.evaluate(() => window.A.R._theme('day'));
+    await view(p, 'reader-spread-panel', async () => {
+      await spread(1440, 900, 16);
+      await click(p, '#reader .rd-top [data-act="panel"]');
+      await p.waitForSelector('#rd-panel:not([hidden])');
+      await click(p, '#rd-panel [data-act="ptab"][data-tab="notes"]');
+      await T(900);
+    }, Object.assign({ sub: 'sp7' }, rd));
+    await panelOff();
+    await view(p, 'reader-spread-look', async () => {
+      await spread(1440, 900);
+      await p.evaluate(() => [...document.querySelectorAll('#reader .rd-lookb, #reader .rd-lookt')].find((b) => b.offsetWidth).click());
+      await sheetUp(p);
+    }, Object.assign({ sub: 'sp8' }, rd));
+    await closeAll(p, true);
+    await view(p, 'reader-spread-sideways-look', async () => {
+      await spread(844, 390);
+      await p.evaluate(() => [...document.querySelectorAll('#reader .rd-lookb, #reader .rd-lookt')].find((b) => b.offsetWidth).click());
+      await sheetUp(p);
+    }, Object.assign({ sub: 'sp9' }, rd));
+    await closeAll(p, true);
+    // package 2: a phone held upright (home: one page's words across, the map in the dock; then both pages whole),
+    // its «حجم الكلام» sheet, and a laptop zoomed in (rows)
+    await view(p, 'reader-spread-upright', async () => {
+      await p.evaluate(() => window.A.U.store.set('rdSpTip', true));
+      await spread(390, 844, 16);
+      await p.evaluate(() => window.A.R.goTo(16));
+      await T(1200);
+    }, Object.assign({ sub: 'spc' }, rd));
+    await view(p, 'reader-spread-upright-both', async () => {
+      await spread(390, 844, 16);
+      await p.evaluate(() => document.querySelector('#reader .rd-map') && document.querySelector('#reader .rd-map').click());
+      await T(1200);
+    }, Object.assign({ sub: 'spd' }, rd));
+    await view(p, 'reader-spread-upright-look', async () => {
+      await spread(390, 844, 16);
+      await p.evaluate(() => [...document.querySelectorAll('#reader .rd-lookb, #reader .rd-lookt')].find((b) => b.offsetWidth).click());
+      await sheetUp(p);
+    }, Object.assign({ sub: 'spe' }, rd));
+    await closeAll(p, true);
+    await view(p, 'reader-spread-laptop-zoomed', async () => {
+      await spread(1440, 900, 16);
+      await p.evaluate(() => window.A.R._zoom(window.A.R._fitZ() * 2.2));
+      await p.evaluate(() => window.A.R.goTo(16));
+      await p.mouse.move(720, 20);
+      await T(1500);
+    }, Object.assign({ sub: 'spf' }, rd));
+    await p.evaluate(() => window.A.R._zoom(window.A.R._fitZ()));
+    // package 3: the facing-page pill upright, «كبّر الكلام» on a laptop (the top bar's segment), the panel listing
+    // both pages (the facing one being read), the pairing shifted from ⋯
+    const facePill = async (pg) => {
+      await p.evaluate(() => { window.A.U.store.set('rdSpTip', true); window.A.U.store.set('rdSpPull', true); });
+      await spread(390, 844, pg);
+      await p.evaluate((x) => { window.A.R._uncount(x + 1); window.A.R.goTo(x); }, pg);
+      await T(1200);
+      await p.evaluate(() => window.A.R._tick(6)); // a page that fits the screen: the pill after a few seconds on it
+      await T(500);
+    };
+    await view(p, 'reader-spread-pill', () => facePill(36), Object.assign({ sub: 'sph' }, rd));
+    const wtext = async () => {
+      await spread(1440, 900, 16);
+      await p.evaluate(() => window.A.R._zoom(window.A.R._fitZ()));
+      await T(500);
+      await p.waitForSelector('#rd-wfit:not([hidden]) [data-v="text"]', { timeout: 8000 });
+      await click(p, '#rd-wfit [data-v="text"]');
+      await p.mouse.move(720, 20);
+      await T(1500);
+    };
+    await view(p, 'reader-spread-wtext', wtext, Object.assign({ sub: 'spi' }, rd));
+    await p.evaluate(() => document.querySelector('#rd-wfit [data-v="page"]') && document.querySelector('#rd-wfit [data-v="page"]').click());
+    await T(500);
+    await view(p, 'reader-spread-panel-both', async () => {
+      await spread(1440, 900, 16);
+      await p.evaluate(() => window.A.R._zoom(window.A.R._fitZ()));
+      await click(p, '#reader .rd-top [data-act="panel"]');
+      await p.waitForSelector('#rd-panel:not([hidden])');
+      await click(p, '#rd-panel [data-act="ptab"][data-tab="notes"]');
+      await p.evaluate(() => window.A.R.goTo(17));
+      await p.mouse.move(720, 20);
+      await T(1200);
+    }, Object.assign({ sub: 'spj' }, rd));
+    await panelOff();
+    const flipPairs = async () => {
+      await p.evaluate(() => document.querySelector('#reader .rd-top [data-act="more"]').click());
+      await sheetUp(p);
+      await p.evaluate(() => [...document.querySelectorAll('.sheet .mi')].find((b) => /بدّل|Shift/.test(b.textContent)).click());
+      await T(900);
+    };
+    await view(p, 'reader-spread-flipped', async () => {
+      await spread(1440, 900, 16);
+      await p.evaluate(() => window.A.R._zoom(window.A.R._fitZ()));
+      await flipPairs();
+      await p.evaluate(() => window.A.R.goTo(3));
+      await p.mouse.move(720, 20);
+      await T(1500);
+    }, Object.assign({ sub: 'spk' }, rd));
+    if (await p.evaluate(() => window.A.R._spread() && window.A.R._spread().shift)) await flipPairs();
+    await closeAll(p, true);
+    // an English book (left to right): opened on this phone only, nothing in the circle changes
+    await p.evaluate(async (b64) => {
+      const { S, U } = window.A;
+      const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      await U.cache.put('lb:my-english', bin.buffer);
+      await U.cache.put('a:english', bin.buffer); // page by page paints before the local copy is looked up (it asks the part)
+      S.myBooks.set('my-english', { id: 'my-english', title: 'A Small English Book', author: 'Test', lang: 'en', pages: 12, parts: [{ id: 'english', from: 1, to: 12 }] });
+    }, fs.readFileSync(path.join(H.FIXTURES, 'english-12.pdf')).toString('base64'));
+    await view(p, 'reader-spread-english', async () => {
+      await p.setViewportSize({ width: 1440, height: 900 });
+      await p.evaluate(() => window.A.R.open('my-english', { page: 4 }));
+      await p.waitForFunction(() => window.A.R.isOpen() && document.querySelector('.pg[data-p="4"] canvas'), null, { timeout: 30000 });
+      await p.evaluate(() => window.A.R._way('spread'));
+      await p.mouse.move(720, 20);
+      await T(1500);
+    }, Object.assign({ sub: 'spa' }, rd));
+    await view(p, 'reader-spread-english-sideways', async () => {
+      await p.setViewportSize({ width: 844, height: 390 });
+      await T(700);
+      await p.evaluate(() => window.A.R._way('spread'));
+      await T(1500);
+    }, Object.assign({ sub: 'spb' }, rd));
+    await view(p, 'reader-spread-english-upright', async () => {
+      await p.setViewportSize({ width: 390, height: 844 });
+      await T(700);
+      await p.evaluate(() => window.A.R._way('spread'));
+      await T(1200);
+      await p.evaluate(() => window.A.R.goTo(4));
+      await T(1200);
+    }, Object.assign({ sub: 'spg' }, rd));
+    await view(p, 'reader-spread-english-pill', async () => {
+      await p.evaluate(() => { window.A.U.store.set('rdSpTip', true); window.A.U.store.set('rdSpPull', true); window.A.R._uncount(5); window.A.R.goTo(4); });
+      await T(1200);
+      await p.evaluate(() => window.A.R._tick(6));
+      await T(500);
+    }, Object.assign({ sub: 'spl' }, rd));
+    await view(p, 'reader-spread-english-wtext', async () => {
+      await p.setViewportSize({ width: 1440, height: 900 });
+      await T(900);
+      await p.evaluate(() => window.A.R._zoom(window.A.R._fitZ()));
+      await T(500);
+      await p.waitForSelector('#rd-wfit:not([hidden]) [data-v="text"]', { timeout: 8000 });
+      await click(p, '#rd-wfit [data-v="text"]');
+      await p.mouse.move(720, 20);
+      await T(1500);
+    }, Object.assign({ sub: 'spm' }, rd));
+    await p.evaluate(() => document.querySelector('#rd-wfit [data-v="page"]') && document.querySelector('#rd-wfit [data-v="page"]').click());
+    await T(400);
+    await closeAll(p);
+    await p.evaluate(() => {
+      const { S, U, R } = window.A;
+      S.myBooks.delete('my-english');
+      U.store.del('rdWay');
+      U.store.set('rdLandBook', false);
+      R._focusSpeed(1);
+    });
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await openReader(17);
+    await p.evaluate(() => window.A.R._paged(false));
+  }
   await p.setViewportSize({ width: 390, height: 844 });
   await T(800);
   await closeAll(p);
