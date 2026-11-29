@@ -124,6 +124,32 @@ const closeAll = async (p) => {
       await until(a, 'closed', () => !window.A.V.sheets.length, null, 3000);
     });
 
+    await step('A long list scrolled down still closes from its handle (bottom sheet: the header; the inbox: its foot)', async () => {
+      const cdp = await a.context().newCDPSession(a);
+      const drag = async (x, y, dy) => {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        for (let i = 1; i <= 8; i++) {
+          await T(20);
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + i * dy }] });
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      };
+      const rows = Array.from({ length: 40 }, (_, i) => `<p style="margin:0;padding:12px 0">row ${i}</p>`).join('');
+      for (const top of [false, true]) {
+        await a.evaluate(([html, top]) => window.A.V.sheet({ title: 'long', html, top }), [rows, top]);
+        await T(400);
+        // scroll the list away from the edge the swipe would need
+        await a.evaluate((top) => { const s = document.querySelector('.sheet'); s.scrollTop = top ? 0 : s.scrollHeight / 2; }, top);
+        await T(200);
+        const r = await a.$eval('.sheet', (e, top) => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: top ? b.bottom - 12 : b.top + 20, mid: e.scrollTop > 0 || top }; }, top);
+        assert(r.mid, 'the list did not scroll');
+        await drag(r.x, r.y, top ? -25 : 25);
+        await until(a, (top ? 'top' : 'bottom') + ' sheet closed', () => !window.A.V.sheets.length, null, 3000);
+        await T(300);
+      }
+      await cdp.detach();
+    });
+
     await step('«الصفحة» opens the book at the note itself, zoomed in too', async () => {
       // read it zoomed in, like the owner does
       await a.evaluate((id) => window.A.U.store.set('zoom:' + id, 1.8), bookId);

@@ -622,12 +622,17 @@
       g = null;
       if (e.touches.length !== 1 || e.target.closest('textarea, input, select, [contenteditable], .no-swipe')) return;
       const atEdge = top ? sh.scrollTop + sh.clientHeight >= sh.scrollHeight - 2 : sh.scrollTop <= 0;
-      if (atEdge) g = { y0: e.touches[0].clientY, x0: e.touches[0].clientX, t0: Date.now(), dy: 0, on: false };
+      // the handle closes whatever the list's scroll: a top sheet's foot (its handle stays at the bottom edge),
+      // a bottom sheet's header (sticky, with its handle) — a long list used to scroll instead (owner, 2026-11-29)
+      const grip = top ? e.touches[0].clientY >= sh.getBoundingClientRect().bottom - 40 : !!e.target.closest('.sh-head');
+      if (atEdge || grip) g = { y0: e.touches[0].clientY, x0: e.touches[0].clientX, t0: Date.now(), dy: 0, on: false, grip: grip && !atEdge };
     }, { passive: true });
     sh.addEventListener('touchmove', (e) => {
       if (!g) return;
       const t = e.touches[0];
       const dy = (t.clientY - g.y0) * (top ? -1 : 1), dx = t.clientX - g.x0;
+      // on the handle the list must not start scrolling in the first few pixels (the browser would keep it)
+      if (g.grip && e.cancelable) e.preventDefault();
       if (!g.on) {
         if (dy > 8 && dy > Math.abs(dx) * 1.3) g.on = true;
         else {
