@@ -5,7 +5,10 @@
  * pen's last colours), eraser, lasso, text, shapes, undo and redo always in view in the top bar; a quick pen turns
  * the pen on with its tool and colour and the strip's dot, widths, «كمان» and «تم» join the top bar; «تم» leaves;
  * folding when the bar is short (widths, words, one pen of each, «⋯ كمان»); keys, the keyboard card and the
- * right-click card still work; light, dark, night paper and English. 820×1180 (a tablet upright), 390×844 and
+ * right-click card still work; light, dark, night paper and English. Round 32 (owner, 2026-11-29): «تم» and the page
+ * box always on the screen with the pen on (1000–1140, the strip folds instead); the zoom is one ٪ pill with a menu,
+ * so 1280 and 1440 keep all 3+3 quick pens with the pen on; the dock's eye, page box and «أأ» grouped in the middle;
+ * tablets upright (820×1180, 768×1024) have no slider either (the page box, ✎ and the dock stay); 390×844 and
  * 844×390 (a phone) stay as they were: slider and dock, nothing in the top bar.
  *
  *   node tests/e2e/wide-tools.js        # PASS/FAIL per step, exit 1 on any FAIL
@@ -199,7 +202,10 @@ const cardBox = (p) =>
           assert(!b.bad.length, 'outside / overlapping: ' + b.bad.join(', '));
           assert(!b.small.length, 'small: ' + b.small.join(', '));
           assert(b.titleW >= Math.min(150, b.titleNat) - 1, `title squeezed to ${b.titleW}px (natural ${b.titleNat})`);
-          if (w >= 1280 && paged) assert(!b.folds.includes('pens1') && b.items.filter((x) => /^(hl|pen):/.test(x)).length === 6, `level ${b.level} at ${w}: ${b.items.join(' ')}`);
+          if (w >= 1180) assert(!b.folds.includes('pens1') && b.items.filter((x) => /^(hl|pen):/.test(x)).length === 6, `level ${b.level} at ${w}: ${b.items.join(' ')}`);
+          // the zoom is one ٪ pill (− ٪ + and the two homes in its menu)
+          const z = await p.evaluate(() => [...document.querySelectorAll('#reader .rd-acts [data-act="zin"], #reader .rd-acts [data-act="zout"], #reader .rd-acts #rd-wfit')].filter((e) => e.offsetWidth).length + '/' + !!document.querySelector('#reader .rd-acts #rd-zoom').offsetWidth);
+          assert(z === '0/true', 'the zoom in the top bar: ' + z);
           return `folds ${b.level < 0 ? 'none shown' : b.folds.join('+') || '-'}, title ${b.titleW}px, ${b.items.length} tiles`;
         }, ['ar']);
       }
@@ -245,6 +251,8 @@ const cardBox = (p) =>
       if (!b.folds.includes('widths')) assert(b.items.filter((x) => /^[0-4]$/.test(x)).length === 5, 'widths ' + b.items.join(' '));
       assert(!b.bad.length && !b.small.length, JSON.stringify({ bad: b.bad, small: b.small }));
       assert(b.eye && b.pg && b.look && !b.scrub, 'the dock while the pen is on ' + JSON.stringify(b));
+      // all three highlighters and three pens, like the other app's toolbar (owner, 2026-11-29)
+      assert(!b.folds.includes('pens1') && b.items.filter((x) => /^(hl|pen):/.test(x)).length === 6, 'quick pens with the pen on: ' + b.items.join(' '));
       const d1 = await dock();
       assert(d0 === d1, `the dock moved when the pen came on: ${d0} → ${d1}`);
       ctx.penOn = true;
@@ -308,6 +316,78 @@ const cardBox = (p) =>
       ctx.penOff = true;
       return b.items.join(' ');
     }, ['penOn']);
+
+    await step('The dock on a laptop: the eye, the page box and «أأ» side by side in the middle, the same with the pen on', async () => {
+      const g = () => p.evaluate(() => {
+        const bx = (q) => { const e = document.querySelector('#reader ' + q); const r = e.getBoundingClientRect(); return [r.left, r.right]; };
+        const xs = ['#rd-eye', '.rd-bot .rd-pg', '.rd-bot .rd-lookb'].map(bx).sort((a, b) => a[0] - b[0]);
+        const gaps = xs.slice(1).map((x, i) => Math.round(x[0] - xs[i][1]));
+        return { mid: Math.round((xs[0][0] + xs[2][1]) / 2 - innerWidth / 2), gaps, span: Math.round(xs[2][1] - xs[0][0]) };
+      });
+      const out = [];
+      for (const [w, h] of [[1440, 900], [1180, 820]]) {
+        await p.setViewportSize({ width: w, height: h });
+        await openBook(p, ctx.ar, 9);
+        const a = await g();
+        await p.mouse.move(w / 2, h / 2);
+        await p.keyboard.press('KeyP');
+        await until(p, 'the pen on', () => document.querySelector('#reader .rd').dataset.mode === 'ink');
+        await T(300);
+        const b = await g();
+        await H.shot(p, `wt12-dock-centred-${w}`);
+        await done(p);
+        assert(Math.abs(a.mid) <= 30 && a.gaps.every((x) => x >= 0 && x <= 24), `${w}: not grouped in the middle ` + JSON.stringify(a));
+        assert(JSON.stringify(a) === JSON.stringify(b), `${w}: the dock moved with the pen on ${JSON.stringify(a)} → ${JSON.stringify(b)}`);
+        out.push(`${w}: ${a.span}px wide, ${a.mid >= 0 ? '+' : ''}${a.mid} from the middle`);
+      }
+      return out.join('; ');
+    }, ['penOff']);
+
+    await step('1000–1140 with the pen on (Arabic, English; scrolling, «صفحتين»; and no room at all): «تم» and the page box stay on the screen', async () => {
+      const seen = [];
+      const check = async (tag, w) => {
+        await p.mouse.move(w / 2, 400);
+        await p.keyboard.press('KeyP');
+        await until(p, 'the pen on', () => document.querySelector('#reader .rd').dataset.mode === 'ink');
+        await T(500);
+        const g = await p.evaluate(() => {
+          const v = (e) => !!(e && e.offsetWidth && e.offsetHeight);
+          const d = [...document.querySelectorAll('[data-ink="done"]')].find(v);
+          const pg = document.querySelector('#reader .rd-bot .rd-pg');
+          const s = document.querySelector('#rd-ink');
+          const r = (e) => e && e.getBoundingClientRect();
+          return { done: d && [r(d).left, r(d).right], pg: v(pg) && [r(pg).left, r(pg).right], where: s.closest('.rd-top') ? 'top' : 'dock', fit: s.dataset.fit, over: s.scrollWidth - s.clientWidth };
+        });
+        const ok = g.done && g.done[0] >= -0.5 && g.done[1] <= w + 0.5 && g.pg && g.pg[0] >= -0.5 && g.pg[1] <= w + 0.5;
+        if (!ok || /squeezed|1024$/.test(tag)) await H.shot(p, `wt13-pen-${tag}`);
+        assert(ok, `${tag}: ` + JSON.stringify(g));
+        if (g.where === 'dock') assert(g.over <= 1 && !(g.pg[1] > g.done[0] && g.done[1] > g.pg[0]), `${tag}: the strip spills or covers the page box ` + JSON.stringify(g));
+        seen.push(`${tag} ${g.where}/${g.fit}`);
+        await done(p);
+      };
+      for (const lang of ['eg', 'en']) {
+        await p.evaluate((l) => window.A.L.set(l), lang);
+        for (const w of [1000, 1024, 1060, 1100, 1140]) {
+          await p.setViewportSize({ width: w, height: 768 });
+          await openBook(p, ctx.ar, 9);
+          await check(`${lang}-${w}`, w);
+          await p.evaluate(() => window.A.R._way('spread'));
+          await T(1200);
+          await check(`${lang}-${w}-spread`, w);
+          await p.evaluate(() => window.A.R._way('scroll'));
+          await T(600);
+        }
+        // no room in the top bar at all (a long acts row): the strip in the dock folds, «تم» and the page box stay
+        await p.setViewportSize({ width: 1024, height: 768 });
+        await openBook(p, ctx.ar, 9);
+        await p.evaluate(() => { document.querySelector('#reader .rd-top').style.paddingInlineStart = '520px'; });
+        await T(400);
+        await check(`${lang}-1024-squeezed`, 1024);
+        await p.evaluate(() => { document.querySelector('#reader .rd-top').style.paddingInlineStart = ''; });
+      }
+      await p.evaluate(() => window.A.L.set('eg'));
+      return seen.join(', ');
+    }, ['penOff']);
 
     await step('Keys: H, N, P (the strip joins the top bar), Esc; «?» opens the keyboard card; right-click still has its card', async () => {
       await p.mouse.move(700, 450);
@@ -387,16 +467,19 @@ const cardBox = (p) =>
             if (q.shown) {
               // the strip fits up there too: the card hangs under the bar with lasso, text and shapes
               const tiles = await p.$$eval('.ink-card [data-ink]', (x) => x.map((e) => e.dataset.ink));
-              assert(['las', 'tx', 'sh'].every((k) => tiles.includes(k)), 'more card ' + tiles.join(' '));
+              const inBar = await p.$$eval('#rd-qt .qt-x', (x) => x.filter((e) => e.offsetWidth).map((e) => e.dataset.qk));
+              assert(['las', 'tx', 'sh'].every((k) => tiles.includes(k) || inBar.includes(k)), 'more card ' + tiles.join(' ') + ' | bar ' + inBar.join(' '));
               const cb = await cardBox(p);
               assert(cb && cb.down && cb.ok, 'card ' + JSON.stringify(cb));
               await H.shot(p, `wt07-fold-more-${w}${pen ? '-pen' : ''}`);
-              await p.click('.ink-card [data-ink="tx"]');
-              await until(p, 'text', () => window.A.Ink.prefs().tool === 'tx');
-              const lit = await p.evaluate(() => { const m = document.querySelector('#rd-qt .qt-more'); return m.classList.contains('on') && m.dataset.g === 'tx'; });
-              assert(lit, '«⋯» does not show the text tool');
-              ctx.folded = true;
-              seen.push('⋯ in the top bar');
+              if (tiles.includes('tx')) {
+                await p.click('.ink-card [data-ink="tx"]');
+                await until(p, 'text', () => window.A.Ink.prefs().tool === 'tx');
+                const lit = await p.evaluate(() => { const m = document.querySelector('#rd-qt .qt-more'); return m.classList.contains('on') && m.dataset.g === 'tx'; });
+                assert(lit, '«⋯» does not show the text tool');
+                ctx.folded = true;
+                seen.push('⋯ in the top bar');
+              } else seen.push('⋯ turned the pen on: lasso / text / shapes back in the bar');
             } else {
               // the pen on does not fit up there: the strip is in the dock with all six tools, «كمان» open over it
               const st = await p.evaluate(() => { const s = document.querySelector('#rd-ink'); return { bot: !!s.closest('.rd-bot'), fit: s.dataset.fit, t: [...s.querySelectorAll('.ink-track [data-ink]')].map((e) => e.dataset.ink) }; });
@@ -420,7 +503,9 @@ const cardBox = (p) =>
         await quick(p, '[data-qk="more"]');
         await until(p, 'the more card', () => window.A.InkUI.cardOpen() === 'more');
         const tiles = await p.$$eval('.ink-card [data-ink]', (x) => x.map((e) => e.dataset.ink));
-        assert(['las', 'tx', 'sh'].every((k) => tiles.includes(k)), 'more card ' + tiles.join(' '));
+        // (lasso / text / shapes are in the card, back in the bar, or in the strip when it went to the dock)
+        const inBar = await p.$$eval('#rd-qt .qt-x, #rd-ink .ink-track [data-ink]', (x) => x.filter((e) => e.offsetWidth).map((e) => e.dataset.qk || e.dataset.ink));
+        assert(['las', 'tx', 'sh'].every((k) => tiles.includes(k) || inBar.includes(k)), 'more card ' + tiles.join(' ') + ' | bar ' + inBar.join(' '));
         await H.shot(p, 'wt07-fold-more-squeezed');
         await done(p);
         await p.evaluate(() => { document.querySelector('#reader .rd-top').style.paddingInlineStart = ''; });
@@ -478,22 +563,62 @@ const cardBox = (p) =>
       return out.join('; ');
     }, ['penOff']);
 
-    await step('820×1180 (a tablet upright): unchanged — the slider and the dock, nothing in the top bar', async () => {
-      await p.setViewportSize({ width: 820, height: 1180 });
-      await openBook(p, ctx.ar, 9);
-      const b = await bars(p);
-      await H.shot(p, 'wt09-tablet-upright');
-      const n = await p.$$eval('#rd-qt button', (x) => x.length);
-      assert(!b.wide && !b.qtIn && !b.qt && n === 0, 'quick tools ' + JSON.stringify({ wide: b.wide, qt: b.qt, n }));
-      assert(b.scrub && b.dockb && b.pg, 'dock ' + JSON.stringify(b));
-      // the pen still opens in the dock
-      await p.click('#reader .rd-dockb');
-      await p.click('#reader .rd-tools [data-tool="ink"]');
-      await until(p, 'the strip in the dock', () => { const s = document.querySelector('#rd-ink'); return s && !s.hidden && !!s.closest('.rd-bot') && s.dataset.fit === 'm'; });
-      const dbg = await p.evaluate(() => { const b = document.querySelector('#rd-ink [data-ink="done"]'); const r = b.getBoundingClientRect(); const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { r: [r.left, r.top, r.width, r.height], at: at && at.outerHTML.slice(0, 120), fit: document.querySelector('#rd-ink').dataset.fit }; });
-  await p.click('#rd-ink [data-ink="done"]', { timeout: 5000 }).catch(async (e) => { await H.shot(p, 'wt-debug-done'); throw new Error('done: ' + JSON.stringify(dbg)); });
-      await until(p, 'off', () => document.querySelector('#reader .rd').dataset.mode === 'none');
-      return 'slider, dock, strip «m» in the dock';
+    await step('820×1180 and 768×1024 (tablets upright): no slider (owner, 2026-11-29), the page box and ✎ in the dock, nothing in the top bar; the pen in the dock with «تم» and the page box on the screen', async () => {
+      const out = [];
+      for (const [w, h] of [[820, 1180], [768, 1024]]) {
+        await p.setViewportSize({ width: w, height: h });
+        await openBook(p, ctx.ar, 9);
+        const b = await bars(p);
+        await H.shot(p, `wt09-tablet-upright-${w}`);
+        const n = await p.$$eval('#rd-qt button', (x) => x.length);
+        assert(b.wide && !b.qtIn && !b.qt && n === 0, `${w}: quick tools ` + JSON.stringify({ wide: b.wide, qt: b.qt, n }));
+        assert(!b.scrub && b.dockb && b.pg && b.eye && b.look, `${w}: dock ` + JSON.stringify(b));
+        // the pen still opens in the dock; it folds so «تم» and the page box keep their places on the screen
+        await p.click('#reader .rd-dockb');
+        await p.click('#reader .rd-tools [data-tool="ink"]');
+        await until(p, 'the strip in the dock', () => { const s = document.querySelector('#rd-ink'); return s && !s.hidden && !!s.closest('.rd-bot') && s.dataset.fit === 'm'; });
+        await T(300);
+        const g = await p.evaluate(() => {
+          const s = document.querySelector('#rd-ink');
+          const r = (q) => { const e = document.querySelector(q); const x = e && e.offsetWidth && e.getBoundingClientRect(); return x ? [Math.round(x.left), Math.round(x.right)] : null; };
+          return { done: r('#rd-ink [data-ink="done"]'), pg: r('#reader .rd-bot .rd-pg'), over: s.scrollWidth - s.clientWidth, tools: [...s.querySelectorAll('.ink-track [data-ink]')].length, sw: s.querySelectorAll('.ink-tray .ink-sw').length };
+        });
+        await H.shot(p, `wt09-tablet-upright-${w}-pen`);
+        assert(g.done && g.done[0] >= 0 && g.done[1] <= w && g.pg && g.pg[0] >= 0 && g.pg[1] <= w && g.over <= 1, `${w}: ` + JSON.stringify(g));
+        assert(g.tools === 6, `${w}: six tools in the strip ` + JSON.stringify(g));
+        await done(p);
+        out.push(`${w}: page box ${g.pg}, «تم» ${g.done}, ${g.sw} colours`);
+      }
+      return out.join('; ');
+    }, ['ar']);
+
+    await step('Pen on: a tablet sideways (1180×820) has as many one-tap pen tools as upright (820×1180), and 1280/1440 all 3+3 quick pens', async () => {
+      const count = async (w, h) => {
+        await p.setViewportSize({ width: w, height: h });
+        await openBook(p, ctx.ar, 9);
+        if (w > h) await quick(p, '.qt-p[data-qk="pen"].cur');
+        else await p.click('#reader .rd-dockb'), await p.click('#reader .rd-tools [data-tool="ink"]');
+        await until(p, 'the pen on', () => document.querySelector('#reader .rd').dataset.mode === 'ink');
+        await T(400);
+        const c = await p.evaluate(() => {
+          const v = (e) => !!(e && e.offsetWidth);
+          const q = [...document.querySelectorAll('#rd-qt [data-qk]')].filter(v).map((e) => e.dataset.qk + (e.dataset.c != null ? ':' + e.dataset.c : ''));
+          const s = [...document.querySelectorAll('#rd-ink [data-ink], #rd-ink [data-ink-c]')].filter(v).map((e) => e.dataset.ink || 'c:' + e.dataset.inkC);
+          // tools (highlighter, pen, eraser, lasso, text, shapes) one tap away, and the pen colours one tap away
+          const tools = new Set([...q, ...s].map((x) => x.split(':')[0]).filter((x) => ['hl', 'pen', 'er', 'las', 'tx', 'sh'].includes(x)));
+          const colours = q.filter((x) => /^(hl|pen):/.test(x)).length + s.filter((x) => x.startsWith('c:')).length;
+          return { tools: tools.size, colours, pens: q.filter((x) => /^(hl|pen):/.test(x)).length };
+        });
+        await done(p);
+        return c;
+      };
+      const up = await count(820, 1180);
+      const side = await count(1180, 820);
+      const l1 = await count(1280, 800);
+      const l2 = await count(1440, 900);
+      assert(side.tools >= up.tools && side.colours >= up.colours, `sideways ${JSON.stringify(side)} < upright ${JSON.stringify(up)}`);
+      assert(l1.pens === 6 && l2.pens === 6, `quick pens 1280 ${l1.pens}, 1440 ${l2.pens}`);
+      return `upright ${JSON.stringify(up)}, sideways ${JSON.stringify(side)}, 1280 ${l1.pens} pens, 1440 ${l2.pens} pens`;
     }, ['ar']);
 
     await step('A phone 390×844 and 844×390 (touch): unchanged — nothing in the top bar, the dock as it was', async () => {

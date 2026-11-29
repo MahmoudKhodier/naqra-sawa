@@ -218,6 +218,47 @@ async function shot(p, name) {
       return `moved ${dx.toFixed(0)}px, scaled ×${k.toFixed(2)}`;
     });
 
+    await step('Lasso corners: 14px dots with 44px touch areas; a drag from the area off the page edge resizes', async () => {
+      // a stroke along page 2's top edge, so its top corners' touch areas stick out into the gap above the page
+      await seed(2, [pen('h', 3000, 40, 4200, 260)]);
+      try {
+      await setTool({ tool: 'las' });
+      await show(1, 1); // page 1's foot near the top of the screen: page 2's top edge well under the top bar
+      const sel0 = await a.evaluate(() => (window.A.InkTools.select(2, ['h']), window.A.Ink.sel())); // the lasso's own select draws the box
+      assert(sel0 && sel0.p === 2, 'select ' + JSON.stringify(sel0));
+      await a.waitForSelector('.pg[data-p="2"] .ink-sel .ink-h.ne', { timeout: 5000 }).catch(async () => {
+        throw new Error('no box: ' + JSON.stringify(await a.evaluate(() => ({ sel: window.A.Ink.sel(), boxes: [...document.querySelectorAll('.ink-sel')].map((e) => e.parentNode.dataset.p + ':' + e.outerHTML.slice(0, 160)), doc: window.A.Ink._doc(2) }))));
+      });
+      await T(200);
+      const m = await a.$eval('.pg[data-p="2"] .ink-sel .ink-h.ne', (e) => {
+        const r = e.getBoundingClientRect(), af = getComputedStyle(e, '::after');
+        const ov = e.closest('.pg').querySelector('.pg-ov').getBoundingClientRect();
+        return { w: r.width, h: r.height, aw: parseFloat(af.width), ah: parseFloat(af.height), pe: getComputedStyle(e).pointerEvents, cx: r.left + r.width / 2, cy: r.top + r.height / 2, ovT: ov.top };
+      });
+      assert(m.w <= 16 && m.h <= 16, 'the dot grew: ' + m.w + '×' + m.h);
+      assert(m.aw >= 44 && m.ah >= 44, 'touch area ' + m.aw + '×' + m.ah);
+      assert(m.pe === 'auto', 'the dot takes no touches: ' + m.pe);
+      // a point 16px out and a little up from the dot's centre (the box's bar is just above it): off the page, inside
+      // the dot's touch area
+      const x = m.cx + 16, y = m.cy - 5;
+      assert(y < m.ovT, `the point is on the page (${y.toFixed(0)} ≥ ${m.ovT.toFixed(0)})`);
+      const topB = await a.$eval('.rd-top', (e) => e.getBoundingClientRect().bottom);
+      assert(y > topB + 4, `the page's top is under the top bar (${y.toFixed(0)} / ${topB.toFixed(0)})`);
+      const hit = await a.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e && e.closest('.ink-h.ne') ? true : e ? e.tagName + '.' + e.className : null; }, [x, y]);
+      assert(hit === true, 'the touch area is not under the finger 16px from the dot: ' + hit);
+      const w0 = (await doc(2)).s.find((q) => q.i === 'h').w;
+      await touchDrag(cdp, line({ x, y }, { x: x + 50, y: y - 30 }, 8), 16);
+      await T(250);
+      const it = (await doc(2)).s.find((q) => q.i === 'h');
+      assert(it && it.w > w0, 'no resize from the touch area: width ' + w0 + ' → ' + (it && it.w));
+      return `dot ${m.w}×${m.h}, area ${m.aw}×${m.ah}, start ${(m.ovT - y).toFixed(0)}px above the page, width ${w0} → ${it.w}`;
+      } finally {
+        // the steps after expect page 2 without it
+        await a.evaluate((b) => (window.A.InkTools.select(null), window.A.Ink.apply(b, 2, { rm: ['h'], label: 'clear' })), bookId);
+        await T(150);
+      }
+    });
+
     await step('Duplicate, then copy and paste on another page; delete is one step', async () => {
       await a.evaluate(() => window.A.Ink.select(1, ['a', 'e']));
       await T(250);

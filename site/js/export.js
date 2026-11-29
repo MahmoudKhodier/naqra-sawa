@@ -41,7 +41,8 @@
   const portionOf = (ws, n) => (n.wid && ws.find((x) => x.id === n.wid)) || (n.page ? ws.find((x) => n.page >= x.from && n.page <= x.to) : null) || null;
   const pos = (n) => (n.page || 0) * 10 + (n.rect ? n.rect.y || 0 : n.kind === 'take' ? 9.9 : 0) + (n.loc ? (parseInt(String(n.loc), 10) || 0) / 1e6 : 0);
   const pdfDate = (iso) => {
-    const d = new Date(iso || Date.now());
+    let d = new Date(typeof iso === 'number' || /^\d+$/.test(String(iso || '')) ? +iso : iso || Date.now());
+    if (isNaN(d.getTime())) d = new Date();
     const p = (x) => String(x).padStart(2, '0');
     return `D:${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}${p(d.getUTCHours())}${p(d.getUTCMinutes())}${p(d.getUTCSeconds())}Z`;
   };
@@ -119,7 +120,8 @@
       const g = by.get(d.b);
       g.ink.push(d);
       g.notes.push(A.InkX.record(d));
-      if (String(d.at || '') > g.at) g.at = String(d.at || '');
+      const at = A.InkX.iso ? A.InkX.iso(d.at) : String(d.at || ''); // older ink kept a number
+      if (at > g.at) g.at = at;
     }
     const gs = [...by.values()].sort((a, b) => b.at.localeCompare(a.at));
     for (const g of gs) {
@@ -467,7 +469,8 @@
             text(n.name, mx, y + 27, `700 22px ${UI}`, darker(n.col), rtl ? 'rtl' : 'ltr');
             mx += rtl ? -(nw + 12) : nw + 12;
           }
-          const meta = [whereOf(n), L.dayShort(String(n.at || '').slice(0, 10))].filter(Boolean).join(' • ');
+          const day = String(n.at || '').slice(0, 10);
+          const meta = [whereOf(n), /^\d{4}-\d\d-\d\d$/.test(day) ? L.dayShort(day) : ''].filter(Boolean).join(' • '); // never a throw on an odd date
           text((n.name ? '• ' : '') + meta, mx, y + 27, `400 22px ${UI}`, '#8b8372', rtl ? 'rtl' : 'ltr');
           y += 58;
           if (n.crop) {

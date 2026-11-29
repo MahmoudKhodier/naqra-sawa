@@ -545,6 +545,51 @@ const cardBox = (p) =>
       return `fingers ${t2.fingers}, hold ${t2.hold || 0}`;
     }, ['p']);
 
+    await step('360×740 looking around: the «بتتصفّح» bar folds while the pen is on (no tip or redo pill on it), back with «تم»', async () => {
+      await penOff(p);
+      const s0 = await p.evaluate(() => window.A.R._state());
+      const to = s0.front <= 1 ? 4 : s0.front >= 4 ? 1 : null;
+      assert(to, 'no page far enough from the front ' + s0.front + ' in a 4-page book');
+      await p.evaluate((to) => window.A.R.goTo(to), to);
+      await until(p, 'looking around', () => window.A.R._state().browsing && !document.querySelector('#rd-browse').hidden, null, 8000);
+      await showBars(p);
+      const bw0 = await p.$eval('#rd-browse', (e) => e.offsetHeight);
+      assert(bw0 > 0, 'the bar does not show with the pen off');
+      await penOn(p);
+      const look = () => p.evaluate(() => {
+        const box = (s) => { const e = document.querySelector(s); if (!e || !e.offsetWidth) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+        const over = (a, b) => !!(a && b && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]);
+        const bw = box('#rd-browse'), tip = box('.ink-tip'), pill = box('.ink-redo'), bot = box('.rd-bot');
+        return { bw, tip: !!tip, pill: !!pill, onBot: over(tip, bot) || over(pill, bot), browsing: window.A.R._state().browsing };
+      });
+      assert(await p.evaluate(() => window.A.InkUI.tip('fingers', true)), 'forced tip');
+      const m1 = await look();
+      assert(m1.browsing, 'turning the pen on ended looking around');
+      assert(!m1.bw, 'the «بتتصفّح» bar shows with the pen on');
+      assert(m1.tip && !m1.onBot, 'the tip ' + JSON.stringify(m1));
+      await shot(p, 'b12b-browse-pen-tip-360');
+      // a step to undo, then undo it: the redo pill, with nothing under it
+      let m2 = null;
+      if (!ctx.standIn) {
+        const box = await p.$eval(`.pg-ov[data-p="${to}"]`, (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
+        const y0 = Math.max(box[1] + 20, Math.min(400, box[1] + box[3] * 0.5));
+        await touchPath(p, [0, 1, 2, 3, 4, 5].map((i) => ({ x: box[0] + box[2] * (0.25 + i * 0.08), y: y0 + i })));
+        await T(300);
+        await p.evaluate(() => window.A.Ink.undo());
+        await until(p, 'the redo pill', () => window.A.InkUI._state().pill, null, 3000);
+        m2 = await look();
+        assert(m2.pill && !m2.bw && !m2.onBot, 'the pill ' + JSON.stringify(m2));
+        await shot(p, 'b12c-browse-pen-redo-360');
+        await p.evaluate(() => window.A.Ink.redo());
+      }
+      await penOff(p);
+      await until(p, 'the bar back', () => document.querySelector('#rd-browse').offsetHeight > 0, null, 3000);
+      await p.evaluate((f) => window.A.R.goTo(f), s0.front);
+      await until(p, 'back home', () => !window.A.R._state().browsing, null, 8000);
+      await penOn(p); // the next steps start with the pen on
+      return `front ${s0.front}, looked at ${to}; bar gone under the tip${m2 ? ' and the redo pill' : ''}, back after «تم»`;
+    }, ['p']);
+
     await step('320×640 (under 340): «تم» is a ✓, the track tiles 40px, nothing outside the bar', async () => {
       await p.setViewportSize({ width: 320, height: 640 });
       await T(600);

@@ -90,7 +90,23 @@ async function openBook(p, page) {
   await T(900);
 }
 const closeBook = (p) => p.evaluate(() => window.A.R.close(true));
-const forget = (p) => p.evaluate((b) => window.A.U.store.del('zoom:' + b), ctx.book);
+/** The ٪ pill's menu (tablets, laptops): − ٪ + and «الصفحة كلها / كبّر الكلام»; a choice closes it */
+async function zoomMenu(p) {
+  if (await p.$('#rd-zm[hidden]')) await p.click('#rd-zoom');
+  await p.waitForSelector('#rd-zm:not([hidden])', { timeout: 5000 });
+  return p.evaluate(() => {
+    const m = document.querySelector('#rd-zm');
+    const r = m.getBoundingClientRect(), pill = document.querySelector('#rd-zoom').getBoundingClientRect();
+    const vis = (e) => !!(e && e.offsetWidth);
+    return { in: r.left >= 0 && r.right <= innerWidth && r.top >= pill.bottom - 1, zin: vis(m.querySelector('[data-act="zin"]')), zout: vis(m.querySelector('[data-act="zout"]')), seg: vis(m.querySelector('#rd-wfit')), fit: vis(m.querySelector('#rd-zfit')) };
+  });
+}
+async function wfit(p, v) {
+  await zoomMenu(p);
+  await p.click(`#rd-wfit [data-v="${v}"]`);
+  await until(p, 'the menu closed', () => document.querySelector('#rd-zm').hidden);
+}
+const forget =(p) => p.evaluate((b) => window.A.U.store.del('zoom:' + b), ctx.book);
 
 (async () => {
   const env = await H.start();
@@ -146,7 +162,7 @@ const forget = (p) => p.evaluate((b) => window.A.U.store.del('zoom:' + b), ctx.b
         await p.evaluate(() => { const sc = document.querySelector('#rd-scroll'); sc.scrollTop += 200; });
         await T(500);
         const a = await now(p);
-        await p.click('#rd-wfit [data-v="page"]');
+        await wfit(p, 'page');
         await until(p, 'whole page', () => window.A.U.store.get('zoom:' + window.A.R._bookId(), null) === 'page');
         await T(500);
         const b = await now(p);
@@ -155,7 +171,7 @@ const forget = (p) => p.evaluate((b) => window.A.U.store.del('zoom:' + b), ctx.b
         assert(b.lit === 'page', `lit after «الصفحة كلها»: ${b.lit}`);
         assert(b.a.p === a.a.p && Math.abs(b.a.fy - a.a.fy) < 0.06, `the line moved: page ${a.a.p} at ${a.a.fy.toFixed(3)} → page ${b.a.p} at ${b.a.fy.toFixed(3)}`);
         await shot(p, `${name}-page`);
-        await p.click('#rd-wfit [data-v="text"]');
+        await wfit(p, 'text');
         await until(p, 'larger text', () => window.A.U.store.get('zoom:' + window.A.R._bookId(), null) === 'text');
         await T(500);
         const c = await now(p);
@@ -194,14 +210,18 @@ const forget = (p) => p.evaluate((b) => window.A.U.store.del('zoom:' + b), ctx.b
       return `whole page ${m.px}px → ${m2.px}px`;
     }, ['p']);
 
-    await step('1440×900: a size set by hand stays (none of the two lit); the % goes back to «كبّر الكلام»', async () => {
+    await step('1440×900: a size set by hand stays (none of the two lit); the ٪ pill\'s menu goes back to «كبّر الكلام»', async () => {
       await p.evaluate((b) => window.A.U.store.set('zoom:' + b, 0.8), ctx.book);
       await openBook(p, 6);
       const m = await now(p);
       assert(Math.abs(m.z - 0.8) < 0.01, `zoom ${m.z}`);
       assert(m.lit === 'none', `lit: ${m.lit}`);
       assert(m.kept === 0.8, `kept: ${m.kept}`);
-      await p.click('#rd-zoom');
+      // the ٪ pill opens its menu (− ٪ +, the two homes); «كبّر الكلام» there goes back
+      const zm = await zoomMenu(p);
+      assert(zm.in && zm.zin && zm.zout && zm.seg && !zm.fit, 'the ٪ menu: ' + JSON.stringify(zm));
+      await shot(p, 'laptop-zoom-menu');
+      await p.click('#rd-wfit [data-v="text"]');
       await until(p, 'back home', () => window.A.U.store.get('zoom:' + window.A.R._bookId(), null) === 'text');
       await T(400);
       const b = await now(p);
@@ -223,17 +243,25 @@ const forget = (p) => p.evaluate((b) => window.A.U.store.del('zoom:' + b), ctx.b
       return `page ${Math.round(m.w)}px`;
     }, ['p']);
 
-    await step('820×1180 (a tablet upright): the page width as before, letters ≥ 17px', async () => {
-      await p.setViewportSize({ width: 820, height: 1180 });
-      await T(300);
-      await forget(p);
-      await openBook(p, 6);
-      const m = await now(p);
-      await shot(p, 'tablet');
-      await closeBook(p);
-      assert(Math.abs(m.z - 1) < 0.002, `zoom ${m.z}`);
-      assert(m.px >= 17, `letters ${m.px}px`);
-      return `${m.px}px letters, page ${Math.round(m.w)}px`;
+    await step('820×1180 and 768×1024 (tablets upright): the page width as before, letters ≥ 17px, both with «الصفحة كلها / كبّر الكلام»', async () => {
+      const out = [];
+      for (const [w, h] of [[820, 1180], [768, 1024]]) {
+        await p.setViewportSize({ width: w, height: h });
+        await T(300);
+        await forget(p);
+        await openBook(p, 6);
+        const m = await now(p);
+        const zm = await zoomMenu(p);
+        await shot(p, w === 820 ? 'tablet' : 'tablet-768');
+        await p.keyboard.press('Escape');
+        await closeBook(p);
+        assert(Math.abs(m.z - 1) < 0.002, `${w}: zoom ${m.z}`);
+        assert(m.px >= 17, `${w}: letters ${m.px}px`);
+        assert(m.lit === 'text', `${w}: the choice lit: ${m.lit}`);
+        assert(zm.in && zm.seg && zm.zin && zm.zout, `${w}: the ٪ menu ` + JSON.stringify(zm));
+        out.push(`${w}: ${m.px}px letters, page ${Math.round(m.w)}px`);
+      }
+      return out.join('; ');
     }, ['p']);
 
     await step('390×844 and 844×390 (a phone): the same zoom as before, no «الصفحة كلها / كبّر الكلام»', async () => {
@@ -259,6 +287,48 @@ const forget = (p) => p.evaluate((b) => window.A.U.store.del('zoom:' + b), ctx.b
         assert(Math.abs(m.z - want) < 0.002, `${w}×${h}: zoom ${m.z}, before ${want}`);
         out.push(`${w}×${h} ${m.px}px (zoom ${m.z})`);
       }
+      return out.join('; ');
+    }, ['p']);
+
+    await step('«صفحة صفحة» picked on a tablet (1180×820, 1024×768, 820×1180) stays the whole page after the book is closed, and turns; a zoom of 1 kept by an older build heals on open', async () => {
+      const out = [];
+      const state = () => p.evaluate(() => ({ paged: document.querySelector('#reader .rd').classList.contains('paged'), z: window.A.R._zoomNow(), fitZ: window.A.R._fitZ(), page: window.A.R.current().page }));
+      const turns = async () => {
+        const a = (await state()).page;
+        await p.mouse.move(2, 2);
+        await p.keyboard.press('ArrowLeft'); // an Arabic book: ← is the next page
+        await T(700);
+        return (await state()).page === a + 1;
+      };
+      for (const [w, h] of [[1180, 820], [1024, 768], [820, 1180]]) {
+        await p.setViewportSize({ width: w, height: h });
+        await T(300);
+        await forget(p);
+        await openBook(p, 6);
+        await p.evaluate(() => [...document.querySelectorAll('#reader .rd-lookb, #reader .rd-lookt')].find((b) => b.offsetWidth).click());
+        await p.waitForSelector('.sheet .rdm-ways [data-lk="paged"]', { timeout: 5000 });
+        await p.click('.sheet .rdm-ways [data-lk="paged"]');
+        await T(700);
+        await closeSheets(p);
+        const kept = await p.evaluate((b) => [window.A.U.store.get('zoom:' + b, null), window.A.U.store.get('readerPrefs', {}).zoom], ctx.book);
+        await closeBook(p);
+        await T(300);
+        await openBook(p, 6);
+        const s = await state();
+        assert(s.paged && Math.abs(s.z - s.fitZ) < 0.01, `${w}×${h}: reopened ${JSON.stringify(s)} (kept ${JSON.stringify(kept)})`);
+        assert(await turns(), `${w}×${h}: ← did not turn the page after reopening`);
+        // a zoom of 1 kept before this fix (setWay saved it before the fit): the book opens whole all the same
+        await closeBook(p);
+        await p.evaluate((b) => { const U = window.A.U; U.store.set('zoom:' + b, 1); U.store.set('readerPrefs', Object.assign({}, U.store.get('readerPrefs', {}), { zoom: 1 })); }, ctx.book);
+        await openBook(p, 6);
+        const s2 = await state();
+        assert(s2.paged && Math.abs(s2.z - s2.fitZ) < 0.01, `${w}×${h}: the old zoom 1 ${JSON.stringify(s2)}`);
+        assert(await turns(), `${w}×${h}: ← did not turn after healing`);
+        out.push(`${w}: ${Math.round(s.fitZ * 100)}% kept ${JSON.stringify(kept[0])}`);
+        await p.evaluate(() => window.A.R._way('scroll'));
+        await closeBook(p);
+      }
+      await p.evaluate(() => { const U = window.A.U; U.store.del('rdWay'); U.store.del('rdLandBook'); U.store.set('readerPrefs', { zoom: 1, theme: 'day', paged: false }); });
       return out.join('; ');
     }, ['p']);
 

@@ -1016,6 +1016,20 @@ async function shoot(p, S0) {
       await inkPen(false);
       await T(900);
     }, Object.assign({ sub: 'ink4' }, rd));
+    // looking around («بتتصفّح»), then the pen on with its first tip: the bar folds while the pen is on (notes32)
+    const front0 = await p.evaluate(() => window.A.R._state().front);
+    await view(p, 'reader-pen-browsing', async () => {
+      await p.evaluate((f) => window.A.R.goTo(f > 7 ? f - 6 : f + 6), front0);
+      await p.waitForFunction(() => window.A.R._state().browsing, null, { timeout: 8000 }).catch(() => {});
+      await T(600);
+      await inkPen(true);
+      await T(400);
+      await p.evaluate(() => window.A.InkUI && window.A.InkUI.tip('fingers', true));
+      await T(400);
+    }, Object.assign({ sub: 'ink6' }, rd));
+    await inkPen(false);
+    await p.evaluate((f) => window.A.R.goTo(f), front0);
+    await T(800);
     await view(p, 'reader-pen-sideways', async () => {
       await p.setViewportSize({ width: 844, height: 390 });
       await T(1500);
@@ -1156,13 +1170,13 @@ async function shoot(p, S0) {
     await textPx('sideways');
     await barsShare('sideways');
   }, Object.assign({ sub: 'c' }, rd));
-  // sideways the size button is in the top rail: «حجم الكلام», with «شكل كتاب» as the other way through the pages
+  // sideways the size button is in the top rail: «حجم الكلام», with «تمرير / صفحة صفحة / صفحتين» as everywhere
   await view(p, 'reader-sideways-size', async () => {
     await click(p, '#reader .rd-lookt');
     await sheetUp(p);
   }, Object.assign({ sub: 'j' }, rd));
   await closeAll(p, true);
-  // the book look sideways is a choice of its own (⋯ or «حجم الكلام»: «شكل كتاب»)
+  // page by page sideways (⋯ or «حجم الكلام»: «صفحة صفحة»)
   await view(p, 'reader-sideways-book', async () => {
     await p.evaluate(() => window.A.R._paged(true));
     await T(1500);
@@ -1268,6 +1282,35 @@ async function shoot(p, S0) {
   }
   await p.evaluate(() => { window.A.R._paged(false); window.A.U.store.del('rdPanelPin'); });
   await T(300);
+  // the bars on tablets and laptops, the pen off and on (round 32 «wide-bars»: «تم» and the page box always on the
+  // screen, the ٪ pill with its menu, 3+3 quick pens at 1280/1440, the dock grouped in the middle, no slider upright)
+  for (const [w, h] of [[1024, 768], [1180, 820], [820, 1180], [768, 1024], [1280, 800], [1440, 900]]) {
+    const name = `reader-wide-${w}x${h}`;
+    if (ONLY && !selected(name) && !selected(name + '-pen') && !selected(name + '-zoom')) continue;
+    await view(p, name, async () => {
+      const pn = await p.$('#rd-panel:not([hidden])');
+      if (pn) await click(p, '#reader .rd-top [data-act="panel"]');
+      await p.setViewportSize({ width: w, height: h });
+      await T(1200);
+    }, Object.assign({ sub: `wb${w}` }, rd));
+    await view(p, name + '-pen', async () => {
+      if (await p.isVisible('#rd-qt .qt-p[data-qk="hl"].cur')) await click(p, '#rd-qt .qt-p[data-qk="hl"].cur');
+      else await p.evaluate(() => window.A.R._dock(true)), await click(p, '#reader .rd-tools [data-tool="ink"]');
+      await p.waitForSelector('#rd-ink:not([hidden])');
+      await T(900);
+    }, Object.assign({ sub: `wb${w}p` }, rd));
+    if (await p.isVisible('#rd-ink [data-ink="done"]')) await click(p, '#rd-ink [data-ink="done"]');
+    await p.evaluate(() => window.A.R._dock(false));
+    if ([1440, 820].includes(w)) {
+      await view(p, name + '-zoom', async () => {
+        await click(p, '#reader #rd-zoom');
+        await p.waitForSelector('#rd-zm:not([hidden])', { timeout: 5000 });
+        await T(400);
+      }, Object.assign({ sub: `wb${w}z` }, rd));
+      await p.keyboard.press('Escape');
+      await T(300);
+    }
+  }
   // «صفحتين»: both pages whole (laptops, a tablet and a phone sideways), the cover alone, night paper, the panel
   // beside it, the «حجم الكلام» tiles, an English book; the clock stops so none of these pages count
   if (!ONLY || ['laptop', 'laptop-small', 'tablet-sideways', 'sideways', 'cover', 'night', 'panel', 'look', 'sideways-look', 'english', 'english-sideways', 'upright', 'upright-both', 'upright-look', 'laptop-zoomed', 'english-upright', 'pill', 'wtext', 'panel-both', 'flipped', 'english-pill', 'english-wtext'].some((x) => selected('reader-spread-' + x))) {

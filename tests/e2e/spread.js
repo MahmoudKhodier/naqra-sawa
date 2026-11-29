@@ -907,6 +907,75 @@ async function lookTile(p, way) {
       return `${stops.length} stops`;
     }, ['up']);
 
+    await step('Small phones sideways (568×320, an English book at 740×360): home is one page\'s words across, letters ≥ 7px, the page counts; zoomed, the dots and the tab keep off the rails; a tool\'s hint leaves the page box in the rail', async () => {
+      const q = ctx.q, out = [];
+      const railsOf = () => q.evaluate(() => [...document.querySelectorAll('#reader .rd-top, #reader .rd-bot')].map((e) => e.getBoundingClientRect().toJSON()).sort((a, b) => a.left - b.left).map((r) => [r.left, r.right]));
+      for (const [w, h, b, pg] of [[568, 320, ctx.ar, 16], [740, 360, ctx.en, 4], [844, 390, ctx.en, 4]]) {
+        await q.setViewportSize({ width: w, height: h });
+        await T(700);
+        await q.evaluate((x) => { const U = window.A.U, k = 'zoomS:' + x, v = U.store.get(k, {}); delete v.land; U.store.set(k, v); }, b);
+        await openBook(q, b, pg, { read: true });
+        if (!(await sp(q)).on) await lookTile(q, 'spread');
+        await home(q, `home at ${w}×${h}`);
+        await settle(q);
+        const s = await sp(q), px = await q.evaluate(() => window.A.R._textPx());
+        assert(s.legible && px >= 7, `${w}×${h}: letters ${px}px ${JSON.stringify(s).slice(0, 160)}`);
+        // 844×390 with the English book keeps both pages' words across (7.3px); the smaller ones one page
+        assert(w === 844 ? s.both : !s.both, `${w}×${h}: both ${s.both}`);
+        const rl0 = await railsOf(), cols = await colsOn(q, s.pages);
+        for (const c of cols) assert(c.a >= rl0[0][1] - 2 && c.b <= rl0[1][0] + 2, `${w}×${h}: words under a rail at home ${JSON.stringify({ cols, rl0 })}`);
+        const c = await cur(q);
+        await tick(q, 95);
+        assert(await counted(q, c), `${w}×${h}: page ${c} not counted at home`);
+        out.push(`${w}:${px}px${s.both ? ' both' : ' one'}`);
+      }
+      // zoomed in (rows) at 568×320, «وقفت هنا» on the left page: its dots, lit dot and tab between the words and the rails
+      await q.setViewportSize({ width: 568, height: 320 });
+      await T(700);
+      await openBook(q, ctx.ar, 16, { read: true });
+      await home(q, 'home at 568');
+      await q.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'place'; b.dataset.p = 17; b.dataset.y = '0.32'; document.querySelector('#reader .rd').appendChild(b); b.click(); b.remove(); });
+      await T(500);
+      await q.evaluate(() => window.A.R._zoom(window.A.R._fitZ() * 3));
+      await T(800);
+      await q.evaluate(() => window.A.R.goTo(17));
+      await T(900);
+      const rl = await railsOf();
+      const under = await q.evaluate(([L0, R0]) => {
+        const bad = [];
+        for (const e of document.querySelectorAll('.pg[data-p="17"] .pill-edge, .pg[data-p="17"] .pl-tab')) {
+          const r = e.getBoundingClientRect();
+          if (!r.width || r.bottom < 0 || r.top > innerHeight) continue;
+          if (r.left < L0 - 1 || r.right > R0 + 1) bad.push(e.className + '@' + Math.round(r.left) + '–' + Math.round(r.right));
+        }
+        return { bad, n: document.querySelectorAll('.pg[data-p="17"] .pill-edge').length, tab: !!document.querySelector('.pg[data-p="17"] .pl-tab') };
+      }, [rl[0][1], rl[1][0]]);
+      assert(under.n && under.tab && !under.bad.length, 'under a rail: ' + JSON.stringify({ under, rl }));
+      await H.shot(q, 'sp-small-zoomed');
+      // a tool's hint at 568×320 and 740×360: the page box stays inside the tools rail
+      await q.evaluate(() => window.A.R._way('scroll'));
+      await T(600);
+      for (const [w, h] of [[740, 360], [568, 320]]) {
+        await q.setViewportSize({ width: w, height: h });
+        await T(800);
+        for (const t of ['hl', 'pin']) {
+          await q.evaluate((x) => document.querySelector(`#reader [data-tool="${x}"]`).click(), t);
+          await T(400);
+          const m = await q.evaluate(() => {
+            const b = document.querySelector('#reader .rd-bot').getBoundingClientRect(), g = document.querySelector('#reader .rd-bot .rd-pg').getBoundingClientRect();
+            return { hint: !document.querySelector('#rd-hint').hidden, top: Math.round(g.top), bot: Math.round(g.bottom), rail: Math.round(b.bottom), h: Math.round(g.height) };
+          });
+          assert(m.hint && m.h > 30 && m.bot <= m.rail - 2, `${w}×${h} ${t}: the page box out of the rail ${JSON.stringify(m)}`);
+          if (w === 568 && t === 'hl') await H.shot(q, 'sp-small-hint');
+          await q.evaluate(() => { const on = document.querySelector('#reader .tool.on'); on && on.click(); });
+          await T(300);
+        }
+      }
+      await q.setViewportSize({ width: 844, height: 390 });
+      await T(600);
+      return out.join(', ');
+    }, ['up']);
+
     await step('Laptop, zoomed in (rows): the eye-line picks the page, sticky to 60%; ctrl-wheel keeps the point under the mouse', async () => {
       await p.setViewportSize({ width: 1440, height: 900 });
       await openBook(p, ctx.ar, 16, { read: true });
@@ -987,7 +1056,7 @@ async function lookTile(p, way) {
       return JSON.stringify(w);
     }, ['tile']);
 
-    await step('Laptop: «الصفحتين كلهم / كبّر الكلام» in the top bar; «كبّر الكلام» fits both pages\' words, bigger and whole, kept for the book', async () => {
+    await step('Laptop: «الصفحتين كلهم / كبّر الكلام» in the ٪ pill\'s menu;«كبّر الكلام» fits both pages\' words, bigger and whole, kept for the book', async () => {
       await p.setViewportSize({ width: 1440, height: 900 });
       await openBook(p, ctx.ar, 16, { read: true });
       await p.evaluate(() => window.A.R._zoom(window.A.R._fitZ()));
@@ -996,7 +1065,11 @@ async function lookTile(p, way) {
       const s0 = await seg();
       assert(s0 === 'الصفحتين كلهم* / كبّر الكلام', 'segment: ' + s0);
       const px0 = await p.evaluate(() => window.A.R._textPx());
+      // the segment lives in the ٪ pill's menu (owner, 2026-11-29: one pill for − ٪ + and the two homes)
+      await p.click('#rd-zoom');
+      await p.waitForSelector('#rd-zm:not([hidden]) #rd-wfit [data-v="text"]', { timeout: 5000 });
       await p.click('#rd-wfit [data-v="text"]');
+      await until(p, 'the menu closed', () => document.querySelector('#rd-zm').hidden);
       await until(p, 'the words across', () => { const s = window.A.R._spread(); return s.rows && s.text && s.both; });
       await settle(p);
       const px1 = await p.evaluate(() => window.A.R._textPx());

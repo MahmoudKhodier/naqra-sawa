@@ -95,6 +95,8 @@
   let offInk = null;
   let ro = null;
   let fit = '';
+  let trayN = 4; // the strip in the dock: how many recent colours beside the dot (folded: the rest are in its card; measure)
+  let foldRoom = 0;
   let card = null; // { name, el, at: selector of the tile it opened from }
   let pill = null;
   let tipEl = null;
@@ -270,9 +272,11 @@
     const tiles = (wd ? [...MAIN, ...EXTRA] : [...MAIN, 'more']).map((k) => toolTile(k, t, fit === 'l')).join('');
     const track = `<div class="ink-track" role="group" aria-label="${T.tile()}">${tiles}</div>`;
     let tray = dotBtn(t, p);
-    if (wd && colourTool(t) && t !== 'las') {
+    if (wd && colourTool(t) && t !== 'las' && trayN) {
       const c = cur(t, p).c;
-      tray = `<div class="ink-tray">${recentOf(t, p, 4)
+      const rec = recentOf(t, p, 4);
+      if (trayN < rec.length && !rec.slice(0, trayN).some((x) => same(x, c))) rec[trayN - 1] = c; // the one in use always shows
+      tray = `<div class="ink-tray">${rec.slice(0, trayN)
         .map((x) => `<button type="button" class="ink-sw${same(x, c) ? ' on' : ''}" data-ink-c="${x}" aria-label="${cname(x)}" aria-pressed="${same(x, c)}"><i style="--c:${css(x)}"></i></button>`)
         .join('')}${dotBtn(t, p)}</div>`;
     }
@@ -338,10 +342,28 @@
       const w = el.getBoundingClientRect().width || (rd() && rd().clientWidth) || 360;
       f = w < 340 ? 'xs' : w < 640 ? 's' : w < 1000 ? 'm' : 'l';
     }
-    if (f !== fit) {
-      fit = f;
-      if (card && !qBusy) UI.card(null); // (the quick tools trying the strip in the top bar keep it: render refills it)
+    // in the dock the strip is sized by what it holds, not only by its box: it folds until all of it fits, so «تم»
+    // never goes off the screen (and the page box beside it on a tablet or a laptop keeps its room): l → m → m with
+    // two recent colours → m with none (they are in the dot's card) → s → xs
+    const steps = ['l', 'm', 'm2', 'm0', 's', 'xs'];
+    const now = () => fit + (fit === 'm' && trayN < 4 ? String(trayN) : '');
+    const was = now();
+    const set = (s) => {
+      if (s === now()) return;
+      fit = s === 'm2' || s === 'm0' ? 'm' : s;
+      trayN = s === 'm2' ? 2 : s === 'm0' ? 0 : 4;
       render();
+    };
+    const room = el.clientWidth;
+    const i0 = steps.indexOf(f), i1 = steps.indexOf(was);
+    // already folded from this size, in no more room than then: stays (no re-render on every resize)
+    if (!(i0 >= 0 && i1 > i0 && room <= foldRoom + 1 && el.scrollWidth <= room + 1)) {
+      set(f);
+      if (i0 >= 0) for (let i = i0; i < steps.length - 1 && el.scrollWidth > el.clientWidth + 1; i++) set(steps[i + 1]);
+      foldRoom = room;
+    }
+    if (now() !== was) {
+      if (card && !qBusy) UI.card(null); // (the quick tools trying the strip in the top bar keep it: render refills it)
     } else {
       placeCard();
       refreshPill();
@@ -384,7 +406,7 @@
   }
   function colourRows(p, t, c) {
     const rows = [];
-    const rec = wide() ? [] : recentOf(t, p);
+    const rec = wide() && trayN >= 4 ? [] : recentOf(t, p); // (the strip in the dock folded: the recent colours are here)
     if (rec.length) rows.push(`<div class="ink-row"><small class="ink-cap">${T.recent()}</small><div class="ink-sws big">${rec.map((x) => swatch(x, c)).join('')}</div></div>`);
     const pal = paletteOf(t);
     rows.push(`<div class="ink-sws pal" style="--n:${pal.length > 6 && !wide() ? 4 : pal.length}" role="group" aria-label="${T.dot()}">${pal.map((x) => swatch(x, c)).join('')}</div>`);
@@ -1039,7 +1061,7 @@
      (dot, widths, «كمان», «تم») then joins the group. When it doesn't fit, the title gives way first (down to 160px),
      then the widths go into the dot's card, the reading tools lose their words, the pens shrink to the one in use of
      each, and lasso/text/shapes fold into «⋯ كمان»; if even that doesn't fit, the tools stay in the dock (✎).
-     Sets on .rd: wtools (wide: no slider), qt-in (the quick tools are in the top bar). */
+     Sets on .rd: wtools (wide or a tablet either way: no slider), qt-in (the quick tools are in the top bar). */
   let qel = null;
   let qro = null;
   let qmo = null;
@@ -1053,6 +1075,9 @@
     const r = rd();
     return !!(r && !land() && r.clientWidth >= QMIN);
   };
+  /* a tablet either way (its short side ≥600px; a phone's is less): no slider there either (owner, 2026-11-29), the
+     page box stays; the quick tools still come up only where they fit (≥1000px), else the dock keeps them */
+  const qTab = () => !!rd() && !land() && Math.min(window.innerWidth, window.innerHeight) >= 600;
   /* pen-shaped tiles (filled with the colour: --c on the button) */
   const PENS = {
     hl: '<path class="qf" d="M7.2 9.6V4.4L12.8 2.2v7.4z"/><path class="qb" d="M5.6 9.6h8.8v3.2H5.6z"/><rect class="qf" x="4.2" y="12.8" width="11.6" height="16.8" rx="2.6"/><rect class="qh" x="4.2" y="17.4" width="11.6" height="4.2"/><rect class="qo" x="4.2" y="12.8" width="11.6" height="16.8" rx="2.6"/>',
@@ -1135,7 +1160,7 @@
     try {
       const top = r.querySelector('.rd-top');
       const wideNow = qWide() && !!top;
-      r.classList.toggle('wtools', wideNow); // toggle with a force: no change, no mutation
+      r.classList.toggle('wtools', wideNow || qTab()); // toggle with a force: no change, no mutation
       const s = strip();
       let folds = null;
       if (wideNow) {

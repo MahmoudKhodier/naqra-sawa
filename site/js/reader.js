@@ -308,7 +308,11 @@
     // a spread opening at its home with the words across: where it lands once that size is known (spreadFit)
     if (st.spreadPref && st.fitMode) st.land0 = { p: start, y: opts.page && opts.y != null ? +opts.y || 0 : null, nid: opts.flash && opts.page ? opts.flash : null, pl: (!opts.page || (place && opts.page === place.p)) && place && place.p === start ? place : null, fresh: !opts.page && !(place && place.p) };
     const zNum = typeof zKept === 'number' ? zKept : null;
-    const z0 = st.fitMode ? (st.pagedPref ? 0.01 : 1) : zNum != null ? zNum : +prefs.zoom || 1;
+    // page by page (one page): the whole page unless this book was zoomed past it by hand. A kept 1 is the page
+    // width an older setWay saved before the fit (it reopened at 185–202% and swipes didn't turn): healed here;
+    // a book never opened this way opens whole too (the last zoom may be another way's)
+    const pagedHand = st.pagedPref && !st.spreadPref && !st.fitMode;
+    const z0 = st.fitMode ? (st.pagedPref ? 0.01 : 1) : pagedHand ? (zNum != null && Math.abs(zNum - 1) > 0.002 ? zNum : 0.01) : zNum != null ? zNum : +prefs.zoom || 1;
     const [zMin, zMax] = zoomRange();
     if (st.pagedPref) {
       if (z0 > st.fitZ * 1.02) {
@@ -361,6 +365,7 @@
     document.addEventListener('visibilitychange', st.onVis);
     st.onResize = U.debounce(() => {
       if (!st) return;
+      if (st.zm) zoomMenu(false); // the ٪ pill's menu: its place under the pill changed
       const land = isLand(), shape = shapeNow();
       let home = null; // «صفحتين» staying a spread on another way of holding the screen: that way's zoom
       if (land !== st.land || shape !== st.shape) {
@@ -375,6 +380,12 @@
         else if (st.spreadPref) (home = spreadKept(U.store.get('zoomS:' + st.bookId, null), shape)), (st.mapFrom = null);
         if (turned) redrawOverlays(); // the marks' places follow the new page size
       }
+      // The panel beside the page would turn into a sheet covering most of it (a tablet turned upright, a window
+      // made narrow): it closes, keeping «left open» (rdPanelPin), and comes back when there is room beside it again
+      const beside = sidePanel();
+      if (st.panel && st.panelSide && !beside) togglePanel(false), (st.panelAway = true);
+      else if (beside && st.panelAway) (st.panelAway = false), st.panel || togglePanel(true);
+      st.panelSide = beside;
       relayout();
       if (home != null) spreadHome(home);
       else if (st.fitMode && !st.paged) fitText('refit'); // turned sideways or back: fit the words to this screen
@@ -550,8 +561,11 @@
         ks[s] = (st.baseW * st.zoom) / Math.max(...pr.map((q) => size(q)[0]));
         for (const q of pr) wMax = Math.max(wMax, Math.round(size(q)[0] * ks[s]));
       }
-      const inner = Math.max(avail, wMax * 2 + gutter * 2);
-      const mid = inner > avail ? Math.round(inner / 2) : b.mid;
+      // sideways the rails lie over the scroller: once the pages scroll across, room at both ends to bring a page's
+      // outer edge out from under them (a spread that fits the screen stays still: a swipe turns at once)
+      const padL = st.land ? b.x0 : 0, padR = st.land ? avail - b.x1 : 0, base = wMax * 2 + gutter * 2;
+      const inner = base > avail ? base + padL + padR : avail;
+      const mid = inner > avail ? Math.round(padL + (inner - padL - padR) / 2) : b.mid;
       for (let s = 0; s < S; s++) {
         st.rowTop[s] = y;
         let hp = 0;
@@ -678,7 +692,8 @@
   /* A laptop or a tablet (the reading area ≥ 800px wide, not a phone held sideways): scrolling opens at a
      comfortable size, the body letters about a phone's, not the page width. Two homes there, kept per book:
      «كبّر الكلام» ('text', the default) and «الصفحة كلها» ('page', st.wpage: the whole page in the screen's height). */
-  const wideRead = () => !!st && !!st.sc && !st.land && (st.sc.clientWidth || window.innerWidth) >= 800;
+  // (every tablet held upright counts too, its short side ≥600px: a 768 iPad gets what an 820 one does)
+  const wideRead = () => !!st && !!st.sc && !st.land && ((st.sc.clientWidth || window.innerWidth) >= 800 || (window.innerWidth >= 600 && window.innerHeight > window.innerWidth));
   const WIDE_PX = 19.5, WIDE_CAP = 860;
   /* The zoom of «كبّر الكلام» on a wide screen: the body letters at WIDE_PX (st.tbx.em), the page no wider than
      WIDE_CAP and the words with the marks' margins inside the screen; a scan (no letters known): the page at
@@ -1221,6 +1236,41 @@
         b.setAttribute('aria-checked', on);
       }
     }
+    // the ٪ pill's menu (zoomMenu): its readout, and the way back to the fit where the segment above doesn't show
+    const zv = st.root.querySelector('#rd-zm-v');
+    if (zv) zv.textContent = zoomText();
+    const zf = st.root.querySelector('#rd-zfit');
+    if (zf) {
+      zf.hidden = !!(wf && !wf.hidden);
+      const ft = st.pagedPref ? L('الصفحة كلها', 'Whole page', 'الصفحة كاملة') : L('ملء العرض', 'Fit width');
+      if (zf.textContent !== ft) zf.textContent = ft;
+      zf.classList.toggle('on', !(zl && zl.classList.contains('away')));
+    }
+  }
+  /* The ٪ pill on a tablet or a laptop (the top bar ≥700px wide, not a phone held sideways) opens a small menu: − ٪ +,
+     then «الصفحة كلها / كبّر الكلام» (or the way back to the fit). One pill instead of five buttons leaves the top bar
+     room for the quick tools (owner, 2026-11-29). On a phone the pill shows only when zoomed by hand, and a tap goes
+     back to the fit. */
+  const zoomMenuOk = () => !!st && !st.land && window.innerWidth >= 700;
+  function zoomMenu(on) {
+    const m = st && st.root.querySelector('#rd-zm');
+    const pill = st && st.root.querySelector('#rd-zoom');
+    if (!m || !pill) return;
+    on = !!on && zoomMenuOk();
+    st.zm = on;
+    m.hidden = !on;
+    pill.setAttribute('aria-expanded', String(on));
+    pill.classList.toggle('open', on);
+    if (!on) return;
+    zoomUi();
+    // under the pill, kept inside the screen
+    const rd = st.root.querySelector('.rd').getBoundingClientRect();
+    const pr = pill.getBoundingClientRect();
+    const top = st.root.querySelector('.rd-top').getBoundingClientRect();
+    const w = m.offsetWidth;
+    m.style.top = Math.round(top.bottom - rd.top + 6) + 'px';
+    m.style.left = Math.round(U.clamp(pr.left + pr.width / 2 - w / 2 - rd.left, 8, rd.width - w - 8)) + 'px';
+    m.style.setProperty('--ax', Math.round(pr.left + pr.width / 2 - rd.left - parseFloat(m.style.left)) + 'px');
   }
 
   /* ---------- «على قد الكلام»: the printed text block ---------- */
@@ -1433,8 +1483,11 @@
       U.store.set(k, v);
       return;
     }
-    U.store.set('readerPrefs', { zoom: st.zoom, theme: st.theme, paged: st.pagedUp });
-    U.store.set('zoom:' + st.bookId, st.fitMode ? (st.wpage ? 'page' : 'text') : st.zoom);
+    // page by page at its whole page is kept as 1: R.open opens page by page whole on it, the other ways at the page
+    // width (its fit zoom, 0.46–0.94 on a tablet, would shrink the page in scrolling)
+    const z = st.paged ? 1 : st.zoom;
+    U.store.set('readerPrefs', { zoom: z, theme: st.theme, paged: st.pagedUp });
+    U.store.set('zoom:' + st.bookId, st.fitMode ? (st.wpage ? 'page' : 'text') : z);
   }
   /* Page colour: day / sepia / night, from the ⋯ sheet. It stays, whatever the app's look (never picked: day,
      a light page even in a dark app). */
@@ -1487,8 +1540,8 @@
     }
     st.root.querySelector('.rd').classList.toggle('paged', on);
     st.root.querySelector('.rd').classList.toggle('spread', sp);
-    savePrefs();
     geom();
+    savePrefs(); // after the fit: page by page keeps its whole page (saved before, the zoom 1 reopened zoomed in)
     zoomUi();
     goTo(p, false);
     st.gen++;
@@ -1619,6 +1672,11 @@
         return side === 'r' ? c[1] : 1 - c[0];
       };
       w = (r.w - MARGIN_S * 2) / (reach('r') + reach('l'));
+      // a small phone sideways (568×320, an English book at 740×360): both pages' words across would be letters
+      // under ~7px, too small to read or count (legible()); home is then one page's words across, the facing page a
+      // slide away, as upright (letters ≈ em × the page's width on screen)
+      st.spOne = !!(st.land && st.tbx && st.tbx.em && st.tbx.em * w < 7);
+      if (st.spOne) w = (r.w - MARGIN_S - MARGIN_E) / colW();
       if (!st.land) {
         // wide: the block of words, top to foot, fits between the bars (a step is then the whole spread)
         const [tH, bH] = barRoom(), yb = (st.tbx && st.tbx.y) || [0, 1];
@@ -1629,6 +1687,9 @@
     const z = Math.floor((w / st.baseW) * 1000) / 1000;
     return z >= (st.pageZ || st.fitZ) * 1.06 ? Math.min(z, 4) : 0;
   }
+  /* the home is one page's words across, the facing page a slide away: upright on a phone, and sideways on a small
+     phone (st.spOne, spreadTextZoom) */
+  const oneHome = () => narrow() || (!!st.land && !!st.spOne);
   /* the home of a spread on this screen, as a zoom: the words across (sideways, upright) or both pages whole */
   const spreadHomeZ = () => (st.shape !== 'wide' && spreadTextZoom()) || st.fitZ;
   /* To the words across (st.fitMode, kept as 'text'). how 'auto': the book just opened (it lands where it was asked
@@ -1681,7 +1742,7 @@
     zoomUi();
     chrome();
     if (r0) pullIn(r0.get(st.cur));
-    if (narrow() && !st.both) spTip('first');
+    if (oneHome() && !st.both) spTip('first');
   }
   /* the pull-in: the page being read grows from where it sat in the open book to where it is now (one transform on
      the pages, nothing laid out again) */
@@ -1700,7 +1761,7 @@
   function settleSoon() {
     if (!st) return;
     clearTimeout(st.settleT);
-    if (!(rows() && narrow() && st.fitMode && st.mode === 'none')) return;
+    if (!(rows() && oneHome() && st.fitMode && st.mode === 'none')) return;
     const s0 = st;
     let last = '';
     const check = () => {
@@ -1731,7 +1792,7 @@
     let el = rd.querySelector('#rd-face');
     const pr = pairOf(slotOf(st.cur)), v = st.vis;
     let show = false;
-    if (st.spread && rows() && narrow() && st.fitMode && !st.both && st.mode === 'none' && pr.length > 1 && st.cur === pr[0] && v && v.slot === slotOf(st.cur) && v.pill !== 'gone') {
+    if (st.spread && rows() && oneHome() && st.fitMode && !st.both && st.mode === 'none' && pr.length > 1 && st.cur === pr[0] && v && v.slot === slotOf(st.cur) && v.pill !== 'gone') {
       const yb = (st.tbx && st.tbx.y) || [0, 1];
       const foot = st.tops[pr[0]] + yb[1] * st.hs[pr[0]], sc = st.sc;
       // the foot on screen, reached by scrolling down the page or after a few seconds on it (a page that fits)
@@ -1863,7 +1924,7 @@
   /* The spread's two tips, upright on a phone: the first time the words are across, where the facing page is
      (once); in both pages whole, how to get back to one (each time, for a moment). */
   function spTip(kind) {
-    if (!st || !narrow()) return;
+    if (!st || !oneHome()) return;
     if (kind === 'first' && U.store.get('rdSpTip', false)) return;
     let t;
     if (kind === 'first') {
@@ -2064,11 +2125,35 @@
     // deep: the eye-line went below 60% of it (the second pass)
     if (sp && (!st.vis || st.vis.slot !== slotOf(st.cur))) st.vis = { slot: slotOf(st.cur), pot: 0, deep: false };
     if (sp) pillUi(); // the facing-page pill (upright at home)
+    railRoom();
     hdStrip();
     turnUi();
     pump();
   }
 
+  /* «صفحتين» in rows sideways: the pages pan under the rails, so each page gets the room between the rails in its own
+     px (--vx0 / --vx1); the CSS keeps the edge dots, the lit dot and the «وقفت هنا» tab inside it (between the words
+     and the rail, as scrolling sideways does) */
+  function railRoom() {
+    const on = !!(st.land && st.spread && !st.paged && st.lx);
+    if (!on && !st.railVars) return;
+    st.railVars = on;
+    const r = on ? roomX() : null, sl = on ? st.sc.getBoundingClientRect().left : 0;
+    for (const [q, el] of st.els) {
+      const L0 = on ? el.getBoundingClientRect().left : 0;
+      const v0 = on ? sl + r.x0 - L0 + 5 : 0, v1 = on ? sl + r.x1 - L0 - 5 : 0;
+      // a page whose words are (nearly) all under a rail or off the screen keeps its marks at its own edge (the tab
+      // squeezed into a strip beside the rail would sit over the facing page's words)
+      const c = on && (colOf(q) || [0, 1]);
+      if (!on || Math.min(c[1] * st.ws[q], v1) - Math.max(c[0] * st.ws[q], v0) < 90) {
+        el.style.removeProperty('--vx0');
+        el.style.removeProperty('--vx1');
+        continue;
+      }
+      el.style.setProperty('--vx0', Math.round(v0) + 'px');
+      el.style.setProperty('--vx1', Math.round(v1) + 'px');
+    }
+  }
   function targetPx(p) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     return Math.round(st.ws[p] * dpr);
@@ -2512,7 +2597,7 @@
     const say = (ic, long, short) => `${ic}<span class="h-l">${long}</span><span class="h-s">${short}</span><button class="hint-x" data-act="mode-off">${U.icon('close')}<b>${L('إلغاء', 'Cancel')}</b></button>`;
     hint.innerHTML =
       st.mode === 'hl'
-        ? say(U.icon('hl'), L('اسحب على الجزء اللي عايز تظلّله', 'Drag over the passage you want to highlight', 'اسحب على الجزء الذي تريد تظليله'), L('اسحب على الكلام', 'Drag over the words', 'اسحب على النص'))
+        ? say(U.icon('hl'), L('اسحب على الجزء اللي عايز تظلّله', 'Drag over the passage you want to highlight', 'اسحب على الجزء الذي تريد تظليله'), L('اسحب على الكلام', 'Drag over text', 'اسحب على النص'))
         : st.mode === 'pin'
           ? say(U.icon('pin'), L('دوس على المكان اللي عايز تحط فيه ملاحظة', 'Tap where you want to pin a note', 'اضغط على المكان الذي تريد وضع ملاحظة فيه'), L('دوس مكانها', 'Tap its spot', 'اضغط مكانها'))
           : st.mode === 'head'
@@ -3222,10 +3307,7 @@
         <span class="rd-today" id="rd-today" hidden title="${L('صفحات قريتها في الجلسة دي', 'Pages read this session', 'صفحات قرأتها في هذه الجلسة')}">${U.icon('scroll')}<b>+${L.num(0)}</b></span>
         <div class="rd-qt" id="rd-qt" hidden></div>
         <div class="rd-acts">
-          <div class="seg rd-wfit" id="rd-wfit" role="radiogroup" aria-label="${L('حجم الكلام', 'Text size', 'حجم النص')}" hidden><button type="button" role="radio" data-act="wfit" data-v="page">${L('الصفحة كلها', 'Whole page', 'الصفحة كاملة')}</button><button type="button" role="radio" data-act="wfit" data-v="text">${L('كبّر الكلام', 'Larger text', 'كبّر الكلام')}</button></div>
-          <button class="ib hide-sm" data-act="zout" aria-label="${L('تصغير', 'Zoom out')}">${U.icon('zout')}</button>
-          <button class="ib hide-sm zl" data-act="fit" id="rd-zoom" aria-label="${L('ملء العرض', 'Fit width')}">${zoomText()}</button>
-          <button class="ib hide-sm" data-act="zin" aria-label="${L('تكبير', 'Zoom in')}">${U.icon('zin')}</button>
+          <button class="ib hide-sm zl" data-act="zoom" id="rd-zoom" aria-haspopup="true" aria-expanded="false" aria-controls="rd-zm" aria-label="${L('الحجم', 'Zoom', 'الحجم')}" title="${L('الحجم', 'Zoom', 'الحجم')}">${zoomText()}</button>
           <button class="ib rd-lookt" data-act="look" aria-label="${L('حجم الكلام وشكل الصفحة', 'Text size and page look', 'حجم النص وشكل الصفحة')}" title="${L('حجم الكلام وشكل الصفحة', 'Text size and page look', 'حجم النص وشكل الصفحة')}"><i class="lk-g" aria-hidden="true"><b class="s">${L('أ', 'A', 'أ')}</b><b>${L('أ', 'A', 'أ')}</b></i></button>
           <button class="ib rd-bm" data-act="bmark" id="rd-bm" aria-label="${L('علّم الصفحة', 'Bookmark this page')}" title="${L('علّم الصفحة', 'Bookmark this page')} (B)">${U.icon('bookmark')}</button>
           <button class="ib" data-act="panel" aria-label="${L('الفهرس والملاحظات', 'Contents and notes', 'الفهرس والملاحظات')}" title="${L('الفهرس والملاحظات', 'Contents and notes', 'الفهرس والملاحظات')} (M)">${U.icon('list')}<i class="dot" id="rd-ncount" hidden></i></button>
@@ -3264,6 +3346,11 @@
       </footer>
       <aside class="rd-panel" id="rd-panel" hidden></aside>
       <div class="rd-mk" id="rd-mk" role="dialog" aria-label="${L('اللي يظهر على الصفحات', 'What shows on the pages', 'ما يظهر على الصفحات')}" hidden></div>
+      <div class="rd-zm" id="rd-zm" role="group" aria-label="${L('الحجم', 'Zoom', 'الحجم')}" hidden>
+        <div class="rd-zm-r"><button type="button" class="rd-zm-b" data-act="zout" aria-label="${L('تصغير', 'Zoom out')}" title="${L('تصغير', 'Zoom out')} (−)">${U.icon('zout')}</button><b class="rd-zm-v" id="rd-zm-v">${zoomText()}</b><button type="button" class="rd-zm-b" data-act="zin" aria-label="${L('تكبير', 'Zoom in')}" title="${L('تكبير', 'Zoom in')} (+)">${U.icon('zin')}</button></div>
+        <div class="seg rd-wfit" id="rd-wfit" role="radiogroup" aria-label="${L('حجم الكلام', 'Text size', 'حجم النص')}" hidden><button type="button" role="radio" data-act="wfit" data-v="page">${L('الصفحة كلها', 'Whole page', 'الصفحة كاملة')}</button><button type="button" role="radio" data-act="wfit" data-v="text">${L('كبّر الكلام', 'Larger text', 'كبّر الكلام')}</button></div>
+        <button type="button" class="rd-zm-fit" data-act="fit" id="rd-zfit">${L('ملء العرض', 'Fit width')}</button>
+      </div>
     </div>`;
   }
 
@@ -3823,13 +3910,16 @@
           if (Math.abs(dy) > 14) {
             // a finger or the wheel (not a key: turning with the keys keeps the bars, as on a laptop they are where
             // the page box and the tools are)
-            const mine = Date.now() - (st.userAt || 0) < 600, byUser = mine && st.userAt !== st.keyAt;
+            // a wheel never hides them with the quick tools in the top bar (a laptop's toolbar stays, like the keys),
+            // nor when it turned a page (page by page, «صفحتين» whole: one notch, one page)
+            const wheelKeeps = Date.now() - (st.wheelAt || 0) < 600 && (st.paged || root.classList.contains('wtools'));
+            const mine = Date.now() - (st.userAt || 0) < 600, byUser = mine && st.userAt !== st.keyAt && !wheelKeeps;
             const hide = byUser && dy > 0 && t > 120 && st.mode === 'none';
             if (mine && dy > 0 && st.vis) st.vis.down = true; // «صفحتين»: the reader went down this spread (the facing-page pill)
             if (hide !== st.uiHidden) {
               st.uiHidden = hide;
               root.classList.toggle('ui-off', hide);
-              if (hide) dockOpen(false);
+              if (hide) dockOpen(false), zoomMenu(false);
               sysRefresh();
             }
             st.lastTop = t;
@@ -3842,6 +3932,7 @@
       keepAwake(true);
     };
     sc.addEventListener('wheel', touched, { passive: true });
+    sc.addEventListener('wheel', () => st && (st.wheelAt = Date.now()), { passive: true }); // the bars (the scroll handler)
     sc.addEventListener('touchmove', touched, { passive: true });
     sc.addEventListener('pointerdown', touched, { passive: true });
     sc.addEventListener('pointerdown', () => st && st.root.querySelector('#rd-orient.in') && hideOrient(), { passive: true });
@@ -3883,6 +3974,11 @@
       if (st.mk && !e.target.closest('#rd-mk, #rd-eye')) {
         // a tap outside folds «اللي يظهر» away (and does nothing more, unless it hit a button)
         marksPanel(false);
+        if (!e.target.closest('[data-act]')) return;
+      }
+      if (st.zm && !e.target.closest('#rd-zm, #rd-zoom')) {
+        // the same for the ٪ pill's menu
+        zoomMenu(false);
         if (!e.target.closest('[data-act]')) return;
       }
       if (st.focusPop && !e.target.closest('.rd-focus')) {
@@ -3949,8 +4045,9 @@
       else if (act === 'ctx') ctxDo(t);
       else if (act === 'zin') setZoom(st.zoom * 1.2);
       else if (act === 'zout') setZoom(st.zoom / 1.2);
-      else if (act === 'fit') wideOn() ? fitText('user') : setZoom(baseZoom());
-      else if (act === 'wfit') wideFit(t.dataset.v === 'page');
+      else if (act === 'zoom') zoomMenuOk() ? zoomMenu(!st.zm) : wideOn() ? fitText('user') : setZoom(baseZoom()); // the ٪ pill: its menu, or (a phone) back to the fit
+      else if (act === 'fit') (zoomMenu(false), wideOn() ? fitText('user') : setZoom(baseZoom()));
+      else if (act === 'wfit') (zoomMenu(false), wideFit(t.dataset.v === 'page'));
       else if (act === 'theme') setTheme(t.dataset.v || { day: 'sepia', sepia: 'night', night: 'day' }[st.theme] || 'day');
       else if (act === 'tool') setMode(t.dataset.tool);
       else if (act === 'dock') dockOpen(!root.classList.contains('dock-open'));
@@ -4088,12 +4185,55 @@
       else goTo(st.cur + d, false);
     });
 
-    // zoom: ctrl/cmd + wheel, and two-finger pinch
+    // page by page and «صفحتين» whole: a wheel notch turns one page (one spread); scroll snap alone snapped a notch
+    // back to the same page. A mouse notch (~100px, or a line step) turns at once; a trackpad's run of small steps
+    // adds up and turns once per swipe: its glide (steps getting smaller) never turns more pages, a pause re-arms.
+    const wpx = (e) => (e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * sc.clientHeight : e.deltaY);
+    const wh = { acc: 0, at: 0, lock: 0, last: 0 };
+    sc.addEventListener('wheel', (e) => {
+      if (!st || e.ctrlKey || e.metaKey || !st.paged || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      const now = Date.now(), dy = wpx(e), gap = now - wh.at, last = wh.last;
+      wh.at = now;
+      wh.last = Math.abs(dy);
+      st.wheelAt = now; // the bars stay (the scroll handler)
+      if (gap > 160 || Math.sign(dy) !== Math.sign(wh.acc)) wh.acc = 0;
+      if (wh.lock) {
+        // a pause (a new notch or swipe), or a mouse wheel spun on: whole steps that don't fade, after a short wait
+        const notch = (e.deltaMode === 1 || Math.abs(dy) >= 50) && Math.abs(dy) >= last * 0.9;
+        if (gap > 160 || (notch && now - wh.lock > 380)) wh.lock = 0;
+        else return;
+      }
+      wh.acc += dy;
+      if (Math.abs(wh.acc) < 50) return;
+      const d = wh.acc > 0 ? 1 : -1;
+      wh.acc = 0;
+      wh.lock = now;
+      turn(d);
+    }, { passive: false });
+
+    // zoom: ctrl/cmd + wheel (and a trackpad's pinch, which Chrome sends as one), and two-finger pinch. Anywhere in
+    // the reader it zooms the book, never the browser's page (over the bars or the panel: about the middle)
+    // A pinch's small steps add up to one aim (zw): each alone landed back on the whole page («close enough» in
+    // setZoom), so page by page a trackpad pinch never zoomed in.
+    const zw = { z: 0, at: 0 };
+    const wheelZoom = (e, ax, ay) => {
+      e.preventDefault();
+      const now = Date.now();
+      if (now - zw.at > 250 || !zw.z) zw.z = st.zoom;
+      zw.at = now;
+      const [zMin, zMax] = zoomRange();
+      zw.z = U.clamp(zw.z * Math.exp(-wpx(e) * 0.0022), zMin, zMax);
+      setZoom(zw.z, ax, ay);
+    };
+    root.addEventListener('wheel', (e) => {
+      if (!st || !(e.ctrlKey || e.metaKey) || sc.contains(e.target)) return;
+      wheelZoom(e);
+    }, { passive: false });
     sc.addEventListener('wheel', (e) => {
       if (!(e.ctrlKey || e.metaKey)) return;
-      e.preventDefault();
       const r = sc.getBoundingClientRect();
-      setZoom(st.zoom * Math.exp(-e.deltaY * 0.0022), e.clientX - r.left, e.clientY - r.top);
+      wheelZoom(e, e.clientX - r.left, e.clientY - r.top);
     }, { passive: false });
     let pinch = null;
     const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
@@ -4155,6 +4295,15 @@
     bindReact();
   }
 
+  /* Esc closes one layer at a time: a card, the pen, a panel, a sheet, then the book. An Esc that would close the
+     book within 1 s of one that closed something is the same «get out» pressed twice (out of the pen, say): the book
+     stays. Noted before anyone handles the key (the pen's cards and the sheets take theirs first). */
+  let escAt = 0;
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !st) return;
+    const card = A.InkUI && A.InkUI.cardOpen && A.InkUI.cardOpen();
+    if (card || st.rx || st.mk || st.zm || st.focusPop || st.mode !== 'none' || st.panel || document.querySelector('.sheet-wrap')) escAt = Date.now();
+  }, true);
   function onKey(e) {
     if (!st) return;
     if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) return;
@@ -4173,13 +4322,18 @@
     if ((k === ' ' || k === 'Enter') && at('button, a, [role="button"], [role="tab"], [role="menuitem"], [role="slider"]')) return;
     const back = k === 'PageUp' || (k === ' ' && e.shiftKey);
     const side = k === 'ArrowLeft' || k === 'ArrowRight';
+    // + − zoom the book, with Ctrl/⌘ too (the browser's own zoom is held back: it zoomed the app as well), and
+    // Ctrl/⌘+0 goes back to the fit (plain 0 below); by the key's place too, for any layout
+    const mod = e.ctrlKey || e.metaKey;
+    const zk = k === '+' || k === '=' || c === 'Equal' || c === 'NumpadAdd' ? 1 : k === '-' || c === 'Minus' || c === 'NumpadSubtract' ? -1 : mod && (c === 'Digit0' || c === 'Numpad0') ? 2 : 0;
     if (k === 'Escape') {
       if (st.rx) rxClose();
       else if (st.mk) marksPanel(false);
+      else if (st.zm) zoomMenu(false);
       else if (st.focusPop) focusPop(false);
       else if (st.mode !== 'none') setMode(st.mode);
       else if (st.panel) togglePanel(false);
-      else R.close();
+      else if (Date.now() - escAt > 1000) R.close(); // not on the heels of an Esc that closed something (above)
     } else if (st.spread && (side || k === 'PageDown' || k === 'PageUp' || k === ' ' || (st.paged && (k === 'ArrowDown' || k === 'ArrowUp')))) {
       // «صفحتين», whole or zoomed in: ← → (by the book's direction), Space, PgDn / PgUp are the reading step
       e.preventDefault();
@@ -4199,8 +4353,9 @@
       sc.scrollBy({ top: k === 'ArrowUp' ? -60 : -sc.clientHeight * 0.88, behavior: reduced() ? 'auto' : 'smooth' });
     } else if (k === 'Home') goTo(1, false);
     else if (k === 'End') goTo(st.N, false);
-    else if (k === '+' || k === '=') setZoom(st.zoom * 1.2);
-    else if (k === '-') setZoom(st.zoom / 1.2);
+    else if (zk === 1) e.preventDefault(), setZoom(st.zoom * 1.2);
+    else if (zk === -1) e.preventDefault(), setZoom(st.zoom / 1.2);
+    else if (zk === 2) e.preventDefault(), fitHome(); // Ctrl/⌘+0: the book's fit, not the browser's 100%
     else if (k === '?' || k === '؟' || (c === 'Slash' && e.shiftKey)) keysCard();
     else if (e.ctrlKey || e.metaKey || e.altKey) return; // the browser's own (find, bold, …)
     else if (c === 'KeyH') setMode('hl');
@@ -4223,13 +4378,15 @@
       const pin = st.root.querySelector('#rd-pgin');
       if (pin) pin.focus();
     } else if (c === 'KeyF') barsShow(st.uiHidden);
-    else if (c === 'Digit0' || c === 'Numpad0') {
-      // back to the fit, as a double tap does
-      const tz = !st.pagedPref && narrow() && st.tb ? textZoom(st.tb) : 0;
-      if (st.spreadPref) spreadHomeZ() > st.fitZ ? spreadFit('refit') : setZoom(st.fitZ); // a spread: its home
-      else if (tz) fitText('refit');
-      else setZoom(baseZoom());
-    }
+    else if (c === 'Digit0' || c === 'Numpad0') fitHome();
+  }
+  /* 0 (and Ctrl/⌘+0): back to the fit, as a double tap does */
+  function fitHome() {
+    const tz = !st.pagedPref && narrow() && st.tb ? textZoom(st.tb) : 0;
+    if (st.spreadPref) spreadHomeZ() > st.fitZ ? spreadFit('refit') : setZoom(st.fitZ); // a spread: its home
+    else if (tz) fitText('refit');
+    else if (wideOn()) fitText('user'); // a laptop or a tablet: the same fit as the size pill's (it waits for the words)
+    else setZoom(baseZoom());
   }
   /* The bars on or off, like a tap in the middle of the page. */
   function barsShow(on) {
@@ -4338,6 +4495,8 @@
     const side = sidePanel() && !!st.tops && was !== !!(force == null ? !st.panel : force);
     const a = side && !st.paged ? anchorAt(st.sc.clientWidth / 2, st.sc.clientHeight * 0.33) : null;
     st.panel = force == null ? !st.panel : force;
+    st.panelSide = sidePanel(); // beside the page or a sheet: a resize that turns one into the other (st.onResize)
+    st.panelAway = false; // opened or closed by hand: a resize no longer brings it back
     const p = st.root.querySelector('#rd-panel');
     p.hidden = !st.panel;
     st.root.querySelector('.rd').classList.toggle('has-panel', st.panel);
@@ -4353,6 +4512,8 @@
   /* Wide screen, not a phone held sideways: the panel sits beside the page (≥900px); ≥1100px it stays open from
      book to book and follows the page */
   const sidePanel = (w = 900) => !!st && !st.land && window.innerWidth >= w;
+  /* Upright under 900px the panel is a bottom sheet over the page (CSS .rd-panel) */
+  const sheetPanel = () => !!st && !st.land && window.innerWidth < 900;
   /* The panel's card sits between the bars (CSS --rd-tbh / --rd-bbh); the notes tab follows the page; pointing at
      a note card lights its mark */
   function panelWatch() {
@@ -4369,6 +4530,15 @@
     bars();
     const s0 = st;
     for (const ev of ['wheel', 'touchstart', 'touchmove', 'pointerdown']) pn.addEventListener(ev, () => st === s0 && (st.panelAt = Date.now()), { passive: true });
+    // Upright (not beside the page) both panels are bottom sheets: a handle on their header, and a pull down closes
+    // them like any sheet (V.swipeToClose): from the header whatever the list's scroll, from the list at its top.
+    // Sideways they are cards between the rails, beside the page a column: no pull there.
+    const mk = rd.querySelector('#rd-mk');
+    const near = (e, el) => e.touches[0].clientY - el.getBoundingClientRect().top < 44; // the handle's strip at the top edge
+    if (A.V.swipeToClose) {
+      A.V.swipeToClose(pn, { keep: true, on: () => st === s0 && st.panel && sheetPanel(), grip: (e, el) => !!e.target.closest('.rp-head') || near(e, el), close: () => st === s0 && togglePanel(false) });
+      A.V.swipeToClose(mk, { keep: true, on: () => st === s0 && st.mk && !st.land, grip: (e, el) => !!e.target.closest('.mk-h') || near(e, el), close: () => st === s0 && marksPanel(false) });
+    }
     pn.addEventListener('pointerover', (e) => {
       if (st !== s0 || e.pointerType !== 'mouse' || !sidePanel(1100)) return;
       const it = e.target.closest('.rp-item[data-nid]');
@@ -4513,12 +4683,12 @@
         ...(spreadOk()
           ? WAYS.filter((k) => k !== st.way).map((k) => ({
             ic: { scroll: 'scroll', paged: 'file', spread: 'book' }[k],
-            t: { scroll: L('تمرير متواصل', 'Continuous scrolling'), paged: L('صفحة صفحة', 'Page by page', 'صفحة صفحة'), spread: L('صفحتين', 'Two pages', 'صفحتان') }[k],
+            t: { scroll: L('تمرير', 'Scroll', 'تمرير'), paged: L('صفحة صفحة', 'Page by page', 'صفحة صفحة'), spread: L('صفحتين', 'Two pages', 'صفحتان') }[k],
             fn: () => setWay(k),
           }))
           .concat(st.spreadPref ? [{ ic: 'swap', t: L('الصفحتين مش قدام بعض؟ بدّلهم', "Pages don't face each other? Shift them", 'الصفحتان غير متقابلتين؟ بدّلهما'), fn: flipPairs }] : [])
           : [st.pagedPref
-            ? { ic: 'scroll', t: L('تمرير متواصل', 'Continuous scrolling'), fn: () => setPaged(false) }
+            ? { ic: 'scroll', t: L('تمرير', 'Scroll', 'تمرير'), fn: () => setPaged(false) }
             : { ic: 'book', t: L('صفحة صفحة', 'Page by page', 'صفحة صفحة'), fn: () => setPaged(true) }]),
         st.paged && !narrow() ? { ic: 'book', t: R.bookPref() ? L('شكل عادي للصفحة', 'Plain page') : L('شكل الكتاب', 'Book look'), fn: () => R.setBookLook(!R.bookPref()) } : null,
         A.Sys && A.Sys.canOrient() ? (isLand() ? { ic: 'swap', t: L('اقلب بالطول', 'Turn upright'), fn: () => orientTo('portrait') } : { ic: 'swap', t: L('اقلب بالعرض', 'Turn sideways'), fn: () => orientTo('landscape') }) : null,
@@ -4613,15 +4783,13 @@
       const on = spw ? (k === 'wpage' ? !!st.paged : !!st.fitMode && !st.paged) : !!st.fitMode && (k === 'wpage') === !!st.wpage;
       return `<button type="button" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}" data-lk="${k}"><b>${t}</b><small>${s}</small></button>`;
     }).join('')}</div>`;
-    // how the pages go, as two tiles that say what each does: sideways, the screen's width (bigger words) or the
-    // book look (the whole page in its frame, smaller words)
+    // how the pages go, as tiles that say what each does
     // a screen wider than tall: a third tile «صفحتين» (the open book), each tile with a small picture over its name
     const three = spreadOk();
-    const ways = st.land
-      ? [['scroll', L('بعرض الشاشة', 'Screen width', 'بعرض الشاشة'), L('الكلام أكبر', 'Bigger text', 'النص أكبر')], ['paged', L('شكل كتاب', 'Book look', 'شكل كتاب'), L('الصفحة كلها، الكلام أصغر', 'The whole page, smaller text', 'الصفحة كاملة، النص أصغر')]]
-      : three
-        ? [['scroll', L('تمرير', 'Scroll', 'تمرير'), L('ورا بعض', 'One after another', 'متتالية')], ['paged', L('صفحة صفحة', 'Page by page', 'صفحة صفحة'), L('زي الكتاب', 'Like a book', 'كالكتاب')]]
-        : [['scroll', L('تمرير', 'Scroll', 'تمرير'), L('الصفحات ورا بعض', 'One page after another', 'الصفحات متتالية')], ['paged', L('صفحة صفحة', 'Page by page', 'صفحة صفحة'), L('تقلّب زي الكتاب', 'Turn them like a book', 'تقلّبها كالكتاب')]];
+    // one set of names on every screen, upright and sideways (owner, 2026-11-29): «تمرير / صفحة صفحة / صفحتين»
+    const ways = three
+      ? [['scroll', L('تمرير', 'Scroll', 'تمرير'), L('ورا بعض', 'One after another', 'متتالية')], ['paged', L('صفحة صفحة', 'Page by page', 'صفحة صفحة'), L('زي الكتاب', 'Like a book', 'كالكتاب')]]
+      : [['scroll', L('تمرير', 'Scroll', 'تمرير'), L('الصفحات ورا بعض', 'One page after another', 'الصفحات متتالية')], ['paged', L('صفحة صفحة', 'Page by page', 'صفحة صفحة'), L('تقلّب زي الكتاب', 'Turn them like a book', 'تقلّبها كالكتاب')]];
     if (three) ways.push(['spread', L('صفحتين', 'Two pages', 'صفحتان'), L('كتاب مفتوح', 'An open book', 'كتاب مفتوح')]);
     const WG = {
       scroll: '<path d="M6 4.5h14M6 9h14M6 13.5h14M6 18h9"/>',
@@ -4635,7 +4803,7 @@
     }).join('')}</div>`;
     return `<div class="rdm-row"><span class="rdm-l">${L('حجم الكلام', 'Text size', 'حجم النص')}</span>
         <div class="rdm-zoom"><button type="button" class="rdm-a" data-lk="zout" aria-label="${L('صغّر الكلام', 'Smaller text', 'صغّر النص')}"><span class="az s">${L('أ', 'A', 'أ')}</span><i>−</i></button><button type="button" class="rdm-pct${atFit ? ' on' : ''}" data-lk="fit" data-v="fit" aria-label="${fitT}"><b>${zoomText()}</b><small>${atText ? L('على قد الكلام', 'Fit the text', 'على قدر النص') : fitT}</small></button><button type="button" class="rdm-a" data-lk="zin" aria-label="${L('كبّر الكلام', 'Bigger text', 'كبّر النص')}"><span class="az">${L('أ', 'A', 'أ')}</span><i>+</i></button></div></div>
-      ${canText ? `<button type="button" class="rdm-text${atText ? ' on' : ''}" data-lk="text" aria-pressed="${!!atText}">${U.icon('fit')}<span>${L('على قد الكلام', 'Fit the text', 'على قدر النص')}<small>${!st.spreadPref ? L('الكلام بعرض الشاشة، من غير الهوامش البيضا', 'Text across the screen, without the white margins', 'النص بعرض الشاشة دون الهوامش البيضاء') : st.land ? L('كلام الصفحتين بعرض الشاشة', "Both pages' words across the screen", 'نص الصفحتين بعرض الشاشة') : L('صفحة واحدة بعرض الشاشة', 'One page across the screen', 'صفحة واحدة بعرض الشاشة')}</small></span></button>` : ''}
+      ${canText ? `<button type="button" class="rdm-text${atText ? ' on' : ''}" data-lk="text" aria-pressed="${!!atText}">${U.icon('fit')}<span>${L('على قد الكلام', 'Fit the text', 'على قدر النص')}<small>${!st.spreadPref ? L('الكلام بعرض الشاشة، من غير الهوامش البيضا', 'Text across the screen, without the white margins', 'النص بعرض الشاشة دون الهوامش البيضاء') : st.land && !st.spOne ? L('كلام الصفحتين بعرض الشاشة', "Both pages' words across the screen", 'نص الصفحتين بعرض الشاشة') : L('صفحة واحدة بعرض الشاشة', 'One page across the screen', 'صفحة واحدة بعرض الشاشة')}</small></span></button>` : ''}
       ${wideRow}
       ${full ? pagesRow : ''}
       <div class="rdm-row"><span class="rdm-l">${L('لون الصفحة', 'Page colour', 'لون الصفحة')}</span>

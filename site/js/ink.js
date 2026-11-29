@@ -492,15 +492,39 @@
   const bump = (key) => vers.set(key, (vers.get(key) || 0) + 1);
   Ink.key = (a, b) => (a && typeof a === 'object' && 'key' in a ? onKey(a) : `${a}~${b}`);
   Ink.path = (b, p) => `data/users/${S.me}/my/ink/${Ink.key(b, p)}`;
-  const OBX = () => 'inkOut:' + (S.me || '');
-  /* Ink that could not be written (offline): kept on this device and sent when the connection is back. */
-  const outbox = () => U.store.get(OBX(), null) || {};
+  /* Ink that could not be written (offline): kept on this device per circle and member (inkOut:<circle>:<me>), and
+     sent when the connection is back while that circle is open (switching circles meanwhile never moves it). */
+  const circleId = () => (A.P && A.P.circle && A.P.circle() && A.P.circle().id) || '';
+  const OLD_OBX = () => 'inkOut:' + (S.me || ''); // before 2026-11-29: one per member
+  const OBX = () => (circleId() && S.me ? `inkOut:${circleId()}:${S.me}` : '');
+  // the old box, read once: what waited there goes to the circle open now (where it would have gone before)
+  const fromOld = () => {
+    const old = S.me ? U.store.get(OLD_OBX(), null) : null;
+    if (!old || !OBX()) return;
+    const o = U.store.get(OBX(), null) || {};
+    for (const k of Object.keys(old)) if (old[k] && !o[k]) o[k] = old[k];
+    U.store.set(OBX(), o);
+    U.store.del(OLD_OBX());
+  };
+  const outbox = () => {
+    fromOld();
+    return (OBX() && U.store.get(OBX(), null)) || {};
+  };
   const outboxSet = (key, doc) => {
+    if (!OBX()) {
+      // no circle known yet (should not happen while drawing): keep it in the old box, it moves on the next read
+      const old = (S.me && U.store.get(OLD_OBX(), null)) || {};
+      if (doc) old[key] = doc;
+      else delete old[key];
+      if (S.me) U.store.set(OLD_OBX(), old);
+      return;
+    }
     const o = outbox();
     if (doc) o[key] = doc;
     else delete o[key];
     U.store.set(OBX(), o);
   };
+  Ink._obx = () => OBX(); // for the tests
   Ink.get = (b, p) => {
     const key = Ink.key(b, p);
     if (edits.has(key)) return edits.get(key);
@@ -531,7 +555,7 @@
   /* A page's editing copy changed: repaint it, save soon. */
   function put(b, p, items, base) {
     const key = Ink.key(b, p);
-    const doc = { b, page: p, by: S.me, at: Date.now(), v: 1, ar: (base && base.ar) || pageAr(p), s: items };
+    const doc = { b, page: p, by: S.me, at: U.nowIso(), v: 1, ar: (base && base.ar) || pageAr(p), s: items };
     edits.set(key, doc);
     dirty.add(key);
     bump(key);
@@ -601,7 +625,7 @@
   /* ---------------- saving ---------------- */
   /* The write waits 1.2 s after the last change, and goes at once on «تم», on leaving the page, when the app goes to
      the background and when the book closes. The whole document is written; an empty one is deleted. Offline, it
-     waits on this device (inkOut:<me>) and goes when the connection is back. */
+     waits on this device (inkOut:<circle>:<me>) and goes when the connection is back. */
   Ink.flush = () => {
     clearTimeout(saveT);
     const jobs = [];
@@ -609,7 +633,8 @@
       const doc = edits.get(key);
       dirty.delete(key);
       if (!doc) continue;
-      const body = { b: doc.b, page: doc.page, by: S.me, at: doc.at, v: 1, ar: doc.ar, s: doc.s };
+      const at = typeof doc.at === 'number' ? new Date(doc.at).toISOString() : doc.at || U.nowIso(); // a number waited from before 2026-11-29
+      const body = { b: doc.b, page: doc.page, by: S.me, at, v: 1, ar: doc.ar, s: doc.s };
       if (body.s.length && ctx && ctx.bookId === doc.b) {
         // the picture, only when the page is drawn; never left stale
         const cv = ctx.canvas(doc.page);
@@ -1225,7 +1250,9 @@
       if (A.InkUI && A.InkUI.tip) A.InkUI.tip('stylus');
     }
     if (g) return;
-    const ov = e.target.closest && e.target.closest('.pg-ov');
+    // a lasso corner's 44px touch area (.ink-h::after) may stick out of the page: it acts on that page
+    const hd = e.target.closest && e.target.closest('.ink-sel > .ink-h');
+    const ov = hd ? hd.closest('.pg') && hd.closest('.pg').querySelector(':scope > .pg-ov') : e.target.closest && e.target.closest('.pg-ov');
     if (!ov || !ctx.pagesEl.contains(ov)) return;
     const def = activeDef();
     if (!def) return;

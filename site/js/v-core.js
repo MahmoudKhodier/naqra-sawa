@@ -616,15 +616,32 @@
   /* A sheet follows a finger pulling it down (a top sheet: up) from its scrolled-to-the-top edge, and closes when
      let go far or fast enough; anything less springs back. Text boxes and sideways rows keep their own gestures. */
   function swipeToClose(api, top) {
-    const sh = api.el;
+    // the handle closes whatever the list's scroll: a top sheet's foot (its handle stays at the bottom edge),
+    // a bottom sheet's header (sticky, with its handle) — a long list used to scroll instead (owner, 2026-11-29)
+    V.swipeToClose(api.el, { top, close: () => api.close(), grip: (e, sh) => (top ? e.touches[0].clientY >= sh.getBoundingClientRect().bottom - 40 : !!e.target.closest('.sh-head')) });
+  }
+  /* Every scroller from the finger up to the sheet is at the edge the pull goes from (a bottom sheet: its top): a
+     list inside the sheet (a note's replies, a discussion) scrolled down takes the pull back up as its own scroll,
+     and only closes the sheet once it is back at its top (it used to drag the whole sheet away). */
+  const atPullEdge = (from, sh, top) => {
+    for (let el = from; el && el.nodeType === 1; el = el.parentElement) {
+      const mine = el === sh || (el.scrollHeight > el.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(el).overflowY)); // +4: a chip row's few pixels of spill is not a list
+      if (mine && (top ? el.scrollTop + el.clientHeight < el.scrollHeight - 2 : el.scrollTop > 0)) return false;
+      if (el === sh) break;
+    }
+    return true;
+  };
+  /* The pull itself, for V.sheet and for surfaces that look like one (the reader's panels upright):
+     o.grip(e, el) = the touch is on the handle/header (closes whatever the scroll), o.on() = it acts now,
+     o.close() closes it, o.keep = the element stays in the page after closing (its pulled-away look is reset). */
+  V.swipeToClose = (sh, o) => {
+    const top = !!o.top;
     let g = null;
     sh.addEventListener('touchstart', (e) => {
       g = null;
-      if (e.touches.length !== 1 || e.target.closest('textarea, input, select, [contenteditable], .no-swipe')) return;
-      const atEdge = top ? sh.scrollTop + sh.clientHeight >= sh.scrollHeight - 2 : sh.scrollTop <= 0;
-      // the handle closes whatever the list's scroll: a top sheet's foot (its handle stays at the bottom edge),
-      // a bottom sheet's header (sticky, with its handle) — a long list used to scroll instead (owner, 2026-11-29)
-      const grip = top ? e.touches[0].clientY >= sh.getBoundingClientRect().bottom - 40 : !!e.target.closest('.sh-head');
+      if ((o.on && !o.on()) || e.touches.length !== 1 || e.target.closest('textarea, input, select, [contenteditable], .no-swipe')) return;
+      const atEdge = atPullEdge(e.target, sh, top);
+      const grip = !!(o.grip && o.grip(e, sh));
       if (atEdge || grip) g = { y0: e.touches[0].clientY, x0: e.touches[0].clientX, t0: Date.now(), dy: 0, on: false, grip: grip && !atEdge };
     }, { passive: true });
     sh.addEventListener('touchmove', (e) => {
@@ -651,13 +668,23 @@
       if (!d || !d.on) return;
       sh.style.transition = '';
       if (d.dy > 110 || (d.dy > 40 && Date.now() - d.t0 < 260)) {
+        if (o.keep) {
+          // slides the rest of the way out, then closes and is put back for the next time it opens
+          sh.style.transition = 'transform .18s ease-in';
+          sh.style.transform = `translateY(${top ? '-' : ''}110%)`;
+          setTimeout(() => {
+            o.close();
+            sh.style.transition = sh.style.transform = '';
+          }, 180);
+          return;
+        }
         sh.style.transform = `translateY(${top ? '-' : ''}110%)`;
-        api.close();
+        o.close();
       } else sh.style.transform = '';
     };
     sh.addEventListener('touchend', end);
     sh.addEventListener('touchcancel', end);
-  }
+  };
   function refreshSheets() {
     for (const s of V.sheets) if (s.onData) try { s.onData(s.body, s); V.arFields(s.body); A.Lot && A.Lot.mount(s.body); } catch (e) { console.error(e); }
   }

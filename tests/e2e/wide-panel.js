@@ -156,6 +156,25 @@ async function openBook(p, page) {
   await closeSheets(p); // a celebration (a first quote…) may have come up
 }
 const closeBook = (p) => p.evaluate(() => window.A.R.close(true));
+/** A finger pulling down from (x, y), through CDP touch events (touch emulation on) */
+async function pull(cdp, x, y, dy = 25, n = 8) {
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let i = 1; i <= n; i++) {
+    await T(20);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + i * dy }] });
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await T(500);
+}
+/** The sheets' handle line drawn on a panel's header (::before, 40×4) */
+const handleOf = (p, sel) =>
+  p.evaluate((sel) => {
+    const e = document.querySelector(sel);
+    if (!e) return null;
+    const cs = getComputedStyle(e, '::before');
+    return cs.content !== 'none' && cs.content !== 'normal' && parseFloat(cs.width) === 40 && parseFloat(cs.height) === 4;
+  }, sel);
+const boxOf = (p, sel) => p.$eval(sel, (e) => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, t: b.top, m: b.top + b.height / 2, b: b.bottom }; });
 
 (async () => {
   const env = await H.start();
@@ -362,6 +381,32 @@ const closeBook = (p) => p.evaluate(() => window.A.R.close(true));
       return `${d}; page ${Math.round(w0)} → ${Math.round(w1)}px wide`;
     }, ['p']);
 
+    await step('A tablet turned upright: the panel beside the page closes instead of covering it, and comes back beside it when turned back', async () => {
+      await p.setViewportSize({ width: 1180, height: 820 });
+      await T(400);
+      await openBook(p, 3);
+      await showBars(p);
+      if (!(await panelOpen(p))) await p.click('.rd-top [data-act="panel"]');
+      await p.waitForSelector('#rd-panel:not([hidden])');
+      await T(400);
+      besides(await geo(p), '1180');
+      assert(!(await handleOf(p, '#rd-panel .rp-head')), 'a handle line on the panel beside the page');
+      await p.setViewportSize({ width: 820, height: 1180 });
+      await T(900);
+      const g = await geo(p);
+      await shot(p, 'w820-rotated');
+      assert(g.hidden, 'the panel covers the page after turning upright: ' + JSON.stringify(g.panel));
+      assert(g.sc.l <= 1 && g.sc.r >= g.vw - 1, 'the page did not take the whole width: ' + JSON.stringify(g.sc));
+      assert(await p.evaluate(() => window.A.U.store.get('rdPanelPin', false)), '«left open» was forgotten');
+      await p.setViewportSize({ width: 1180, height: 820 });
+      await T(900);
+      besides(await geo(p), 'turned back');
+      await p.click('#rd-panel [data-act="panel"]');
+      await T(300);
+      await closeBook(p);
+      return '1180 beside → 820 closed, page whole → 1180 beside again';
+    }, ['p']);
+
     await step('390×844 (phone): the panel is the bottom sheet it was; the page keeps the whole width', async () => {
       await p.setViewportSize({ width: 390, height: 844 });
       await T(400);
@@ -395,6 +440,96 @@ const closeBook = (p) => p.evaluate(() => window.A.R.close(true));
       await p.click('#rd-panel [data-act="panel"]');
       await closeBook(p);
       return `bottom sheet ${Math.round(P.h)}px; sideways ${Math.round(s.panel.l)}–${Math.round(s.panel.r)}`;
+    }, ['p']);
+
+    await step('390×844 (phone, touch): both panels have the sheets\' handle and close on a pull down — from the header with the list scrolled, from the list at its top, not from a scrolled list; sideways no handle, no pull', async () => {
+      await p.setViewportSize({ width: 390, height: 844 });
+      const cdp = await p.context().newCDPSession(p);
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      const out = [];
+      try {
+        await T(400);
+        await openBook(p, 3);
+        await showBars(p);
+        // «الفهرس / علاماتي / الملاحظات»
+        const openPanel = async () => {
+          await p.evaluate(() => document.querySelector('.rd-top [data-act="panel"]').click());
+          await p.waitForSelector('#rd-panel:not([hidden])');
+          if (!(await p.$('#rd-panel .rp-item'))) {
+            await p.click('#rd-panel [data-act="ptab"][data-tab="notes"]');
+            await p.click('#rd-panel [data-act="pfilter"][data-f="all"]');
+          }
+          await T(400);
+        };
+        await openPanel();
+        assert(await handleOf(p, '#rd-panel .rp-head'), 'no handle line on the panel');
+        await p.$eval('#rd-panel .rp-list', (e) => (e.scrollTop = 300));
+        await T(150);
+        const s0 = await p.$eval('#rd-panel .rp-list', (e) => e.scrollTop);
+        assert(s0 > 100, 'set-up: the list did not scroll (' + s0 + ')');
+        let L = await boxOf(p, '#rd-panel .rp-list');
+        await pull(cdp, L.x, L.m - 60, 20);
+        const s1 = await p.$eval('#rd-panel .rp-list', (e) => e.scrollTop);
+        assert(await panelOpen(p), 'the panel closed from its scrolled list');
+        assert(s1 < s0, `the list did not scroll back up (${s0} → ${s1})`);
+        const P = await boxOf(p, '#rd-panel');
+        await pull(cdp, P.x + 60, P.t + 10);
+        assert(!(await panelOpen(p)), 'the panel did not close from its header with the list scrolled');
+        await openPanel();
+        await p.$eval('#rd-panel .rp-list', (e) => (e.scrollTop = 0));
+        await T(150);
+        L = await boxOf(p, '#rd-panel .rp-list');
+        await pull(cdp, L.x, L.m - 60);
+        assert(!(await panelOpen(p)), 'the panel did not close from its list at the top');
+        await shot(p, 'w390-panel-pulled');
+        out.push(`panel: list ${s0}→${s1} stays open, header and top close`);
+        // the eye panel «اللي يظهر على الصفحات»
+        await p.click('#rd-eye');
+        await p.waitForSelector('#rd-mk:not([hidden])');
+        await T(300);
+        assert(await handleOf(p, '#rd-mk .mk-h'), 'no handle line on the eye panel');
+        await shot(p, 'w390-eye');
+        let M = await boxOf(p, '#rd-mk');
+        await pull(cdp, M.x, M.m);
+        assert(await p.$eval('#rd-mk', (e) => e.hidden), 'the eye panel did not close on a pull from its middle (at its top)');
+        // a long one (stand-in for a big circle's people), scrolled: the header closes it, the list scrolls
+        await p.click('#rd-eye');
+        await p.waitForSelector('#rd-mk:not([hidden])');
+        await p.$eval('#rd-mk', (e) => { e.insertAdjacentHTML('beforeend', '<div class="t-fill" style="flex:none;height:900px"></div>'); e.scrollTop = 400; });
+        await T(150);
+        const e0 = await p.$eval('#rd-mk', (e) => e.scrollTop);
+        M = await boxOf(p, '#rd-mk');
+        await pull(cdp, M.x, M.m, 20);
+        const e1 = await p.$eval('#rd-mk', (e) => ({ hidden: e.hidden, top: e.scrollTop }));
+        assert(!e1.hidden, 'the eye panel closed from its scrolled list');
+        assert(e1.top < e0, `the eye panel did not scroll back (${e0} → ${e1.top})`);
+        const hd = await boxOf(p, '#rd-mk .mk-h');
+        assert(Math.abs(hd.t - M.t) < 4,'the header did not stay on top: ' + JSON.stringify({ hd, M }));
+        await pull(cdp, hd.x - 60, hd.t + 10);
+        assert(await p.$eval('#rd-mk', (e) => e.hidden), 'the eye panel did not close from its header while scrolled');
+        out.push(`eye: ${e0}→${e1.top} stays open, header closes`);
+        await closeBook(p);
+        // held sideways: cards between the rails, no handle and no pull
+        await p.setViewportSize({ width: 844, height: 390 });
+        await T(400);
+        await openBook(p, 3);
+        await showBars(p);
+        await p.click('.rd [data-act="panel"]');
+        await p.waitForSelector('#rd-panel:not([hidden])');
+        await T(300);
+        assert(!(await handleOf(p, '#rd-panel .rp-head')), 'a handle line on the sideways panel');
+        const S = await boxOf(p, '#rd-panel');
+        await pull(cdp, S.x, S.t + 10, 25);
+        assert(await panelOpen(p), 'the sideways panel closed on a pull down');
+        await p.click('#rd-panel [data-act="panel"]');
+        await T(300);
+        await closeBook(p);
+        out.push('sideways: no handle, stays');
+      } finally {
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false }).catch(() => {});
+        await cdp.detach().catch(() => {});
+      }
+      return out.join('; ');
     }, ['p']);
 
     await step('No errors in the console', async () => {

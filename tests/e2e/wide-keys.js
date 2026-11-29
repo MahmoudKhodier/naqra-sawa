@@ -352,7 +352,8 @@ const key = (p, k, code, extra = {}) =>
       // the same as the fit button in the top bar
       await key(p, '+', 'Equal');
       await T(400);
-      await p.evaluate(() => document.querySelector('#rd-zoom').click()); // the fit button (it rests out of sight at a fit)
+      // the fit button (it rests out of sight at a fit); on a laptop the size pill opens a menu with it
+      await p.evaluate(() => { document.querySelector('#rd-zoom').click(); const m = document.querySelector('#rd-zm'); if (m && !m.hidden) document.querySelector('#rd-zfit').click(); });
       await T(600);
       const z3 = await p.evaluate(() => window.A.R._zoomNow());
       assert(z1 > z0 * 1.3 && z2 < z1 && Math.abs(z2 - z3) < 0.02, `zoom ${z0} → ${z1} → 0: ${z2} (fit button: ${z3})`);
@@ -438,6 +439,224 @@ const key = (p, k, code, extra = {}) =>
       const titles = await p.evaluate(() => [...document.querySelectorAll('#reader [data-tool="hl"], #reader [data-tool="pin"], #rd-bm')].map((b) => b.title));
       assert(titles.every((t) => /\([A-Z]\)$/.test(t)), 'tooltips without keys: ' + titles.join(' | '));
       return `${n} rows; ${titles.join(' | ')}`;
+    }, ['ar']);
+
+    // fix round 32 («keys»): Ctrl/⌘ + − 0 and Ctrl+wheel zoom the book only; the wheel keeps the quick tools' bar;
+    // a wheel notch turns one page page by page and in «صفحتين»; Esc closes one layer at a time
+    const wheelAt = (p, sel, o) =>
+      p.evaluate(([sel, o]) => {
+        const el = document.querySelector(sel);
+        const r = el.getBoundingClientRect();
+        const ev = new WheelEvent('wheel', Object.assign({ bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }, o));
+        el.dispatchEvent(ev);
+        return ev.defaultPrevented;
+      }, [sel, o]);
+    const fitZoom = async (p) => {
+      await key(p, '0', 'Digit0'); // the fit (the same as the size pill's, the step above)
+      await T(700);
+      return p.evaluate(() => window.A.R._zoomNow());
+    };
+
+    await step('Ctrl/⌘ with + − 0 zoom the book and hold back the browser\'s zoom; Ctrl+0 goes back to the fit', async () => {
+      await openBook(p, ctx.ar, 20);
+      await p.focus('#rd-scroll');
+      const fz = await fitZoom(p);
+      const out = [];
+      const pIn = await key(p, '=', 'Equal', { ctrlKey: true });
+      await T(400);
+      const z1 = await p.evaluate(() => window.A.R._zoomNow());
+      const pIn2 = await key(p, '+', 'Equal', { metaKey: true, shiftKey: true });
+      await T(400);
+      const z2 = await p.evaluate(() => window.A.R._zoomNow());
+      const pOut = await key(p, '-', 'Minus', { ctrlKey: true });
+      await T(400);
+      const z3 = await p.evaluate(() => window.A.R._zoomNow());
+      const p0 = await key(p, '0', 'Digit0', { ctrlKey: true });
+      await T(600);
+      const z4 = await p.evaluate(() => window.A.R._zoomNow());
+      out.push(`fit ${fz.toFixed(3)} → ${z1.toFixed(3)} → ${z2.toFixed(3)} → ${z3.toFixed(3)} → Ctrl+0 ${z4.toFixed(3)}`);
+      assert(pIn && pIn2 && pOut && p0, `the browser kept a key: ${[pIn, pIn2, pOut, p0]}`);
+      assert(z1 > fz * 1.1 && z2 > z1 * 1.1 && z3 < z2 && Math.abs(z4 - fz) < 0.02, out[0]);
+      // a real press: the page's own zoom (devicePixelRatio) stays
+      const dpr0 = await p.evaluate(() => devicePixelRatio);
+      await p.keyboard.press('Control+Equal');
+      await T(400);
+      const z5 = await p.evaluate(() => window.A.R._zoomNow());
+      await p.keyboard.press('Control+Digit0');
+      await T(600);
+      const dpr1 = await p.evaluate(() => devicePixelRatio);
+      assert(z5 > fz * 1.1 && dpr1 === dpr0, `real Ctrl+=: zoom ${z5}, devicePixelRatio ${dpr0} → ${dpr1}`);
+      ctx.zfit = fz;
+      return out[0];
+    }, ['ar']);
+
+    await step('Ctrl+wheel zooms the book over the page and over the bars; a trackpad pinch (small ctrl steps) too, no page turn', async () => {
+      const z0 = await p.evaluate(() => window.A.R._zoomNow());
+      const onPage = await wheelAt(p, '#rd-scroll', { ctrlKey: true, deltaY: -100 });
+      await T(400);
+      const z1 = await p.evaluate(() => window.A.R._zoomNow());
+      const onBar = await wheelAt(p, '#reader .rd-top', { ctrlKey: true, deltaY: -100 });
+      await T(400);
+      const z2 = await p.evaluate(() => window.A.R._zoomNow());
+      assert(onPage && onBar && z1 > z0 * 1.1 && z2 > z1 * 1.1, `page ${onPage} ${z0} → ${z1}, bar ${onBar} → ${z2}`);
+      await fitZoom(p);
+      // page by page: a pinch is ctrl+wheel in many small steps; it zooms and never turns the page
+      await p.evaluate(() => window.A.R._paged(true));
+      await T(1200);
+      const c0 = await cur(p), zp = await p.evaluate(() => window.A.R._zoomNow());
+      for (let i = 0; i < 24; i++) {
+        await wheelAt(p, '#rd-scroll', { ctrlKey: true, deltaY: -4 });
+        await T(12);
+      }
+      await T(700);
+      const zq = await p.evaluate(() => window.A.R._zoomNow());
+      const c1 = await cur(p);
+      for (let i = 0; i < 24; i++) {
+        await wheelAt(p, '#rd-scroll', { ctrlKey: true, deltaY: 4 });
+        await T(12);
+      }
+      await T(700);
+      const c2 = await cur(p);
+      await fitZoom(p);
+      await p.evaluate(() => window.A.R._paged(false));
+      await T(900);
+      assert(zq > zp * 1.15, `the pinch did not zoom: ${zp} → ${zq}`);
+      assert(c1 === c0 && c2 === c0, `the pinch turned pages: ${c0} → ${c1} → ${c2}`);
+      return `${z0.toFixed(3)} → ${z1.toFixed(3)} → ${z2.toFixed(3)}; pinch ${zp.toFixed(3)} → ${zq.toFixed(3)}`;
+    }, ['ar']);
+
+    await step('Scrolling with the quick tools (.rd.wtools): the mouse wheel keeps the top bar', async () => {
+      await openBook(p, ctx.ar, 20);
+      assert(await p.$('#reader .rd.wtools'), 'no quick tools at 1440px');
+      assert(!(await p.$('#reader .rd.ui-off')), 'the bars are hidden at the start');
+      const pg = await p.$eval('#rd-scroll', (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      await p.mouse.move(pg.x, pg.y);
+      const t0 = await p.evaluate(() => document.querySelector('#rd-scroll').scrollTop);
+      for (let i = 0; i < 8; i++) {
+        await p.mouse.wheel(0, 120);
+        await T(80);
+      }
+      await T(900);
+      const t1 = await p.evaluate(() => document.querySelector('#rd-scroll').scrollTop);
+      const off = !!(await p.$('#reader .rd.ui-off'));
+      const qt = await p.isVisible('#rd-qt');
+      await H.shot(p, 'wk08-wheel-bars');
+      assert(t1 > t0 + 400, `the wheel did not scroll: ${t0} → ${t1}`);
+      assert(!off && qt, 'the wheel hid the top bar with the quick tools');
+      return `scrolled ${Math.round(t1 - t0)} px, bar kept`;
+    }, ['ar']);
+
+    await step('Page by page: one wheel notch turns one page (deltaMode 0 and 1); a trackpad swipe turns one; the bars stay', async () => {
+      await p.evaluate(() => window.A.R._paged(true));
+      await T(1400);
+      const pg = await p.$eval('#rd-scroll', (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      await p.mouse.move(pg.x, pg.y);
+      const seq = [await cur(p)];
+      await p.mouse.wheel(0, 100); // a real notch
+      await T(500);
+      seq.push(await cur(p));
+      await p.mouse.wheel(0, 100);
+      await T(500);
+      seq.push(await cur(p));
+      await p.mouse.wheel(0, -100);
+      await T(500);
+      seq.push(await cur(p));
+      await wheelAt(p, '#rd-scroll', { deltaMode: 1, deltaY: 3 }); // a line step (Firefox)
+      await T(500);
+      seq.push(await cur(p));
+      // a trackpad swipe: many small steps, then its glide fading out
+      let d = 14;
+      for (let i = 0; i < 45; i++) {
+        await wheelAt(p, '#rd-scroll', { deltaY: d });
+        d = i < 8 ? d + 3 : Math.max(1, d * 0.9);
+        await T(14);
+      }
+      await T(600);
+      seq.push(await cur(p));
+      const off = !!(await p.$('#reader .rd.ui-off'));
+      const s = seq[0];
+      const want = [s, s + 1, s + 2, s + 1, s + 2, s + 3];
+      assert(seq.join() === want.join(), `pages ${seq.join(' → ')} (wanted ${want.join(' → ')})`);
+      assert(!off, 'a wheel turn hid the bars');
+      return seq.join(' → ');
+    }, ['ar']);
+
+    await step('«صفحتين» both pages whole: a wheel notch turns one spread', async () => {
+      await p.evaluate(() => window.A.R._way('spread'));
+      await T(1600);
+      let s = await p.evaluate(() => window.A.R._spread());
+      if (s.rows) {
+        // at «كبّر الكلام»: back to both pages whole
+        // (the segment may sit in the size pill's menu, out of sight: its click goes through all the same)
+        await p.evaluate(() => { const b = document.querySelector('#rd-wfit [data-v="page"]'); if (b) b.click(); });
+        await T(1200);
+        s = await p.evaluate(() => window.A.R._spread());
+      }
+      assert(s.on && !s.rows, 'not both pages whole: ' + JSON.stringify({ on: s.on, rows: s.rows, zoom: s.zoom, fitZ: s.fitZ }));
+      const pg = await p.$eval('#rd-scroll', (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      await p.mouse.move(pg.x, pg.y);
+      const a = s.slot;
+      await p.mouse.wheel(0, 100);
+      await T(600);
+      const b1 = (await p.evaluate(() => window.A.R._spread())).slot;
+      await p.mouse.wheel(0, -100);
+      await T(600);
+      const b2 = (await p.evaluate(() => window.A.R._spread())).slot;
+      await p.evaluate(() => window.A.R._way('scroll'));
+      await T(1200);
+      assert(b1 === a + 1 && b2 === a, `spreads ${a} → ${b1} → ${b2}`);
+      return `slot ${a} → ${b1} → ${b2}`;
+    }, ['ar']);
+
+    await step('Esc one layer at a time: pen, then (soon after) the book stays; a later Esc closes it', async () => {
+      await openBook(p, ctx.ar, 20);
+      await p.focus('#rd-scroll');
+      // the panel open on a laptop is a layer of its own: close it first so the pen is the only one
+      await p.evaluate(() => { const el = document.querySelector('#rd-panel'); if (el && !el.hidden) document.querySelector('#reader [data-act="panel"]').click(); });
+      await T(500);
+      await key(p, 'p', 'KeyP');
+      await until(p, 'pen on', () => document.querySelector('#reader .rd').dataset.mode === 'ink', null, 5000);
+      await T(400);
+      await p.keyboard.press('Escape');
+      await T(200);
+      const m1 = await p.$eval('#reader .rd', (e) => e.dataset.mode);
+      await p.keyboard.press('Escape'); // the second of a double press
+      await T(400);
+      const open1 = await p.evaluate(() => window.A.R.isOpen());
+      await T(1100);
+      await p.keyboard.press('Escape');
+      await T(600);
+      const open2 = await p.evaluate(() => window.A.R.isOpen());
+      assert(m1 === 'none', 'the first Esc left the pen on: ' + m1);
+      assert(open1, 'Esc Esc from the pen closed the book');
+      assert(!open2, 'a later Esc did not close the book');
+      return 'pen → stays → closed';
+    }, ['ar']);
+
+    await step('Esc with the pen\'s card open: card, then pen, then the book stays', async () => {
+      await openBook(p, ctx.ar, 20);
+      await p.evaluate(() => { const el = document.querySelector('#rd-panel'); if (el && !el.hidden) document.querySelector('#reader [data-act="panel"]').click(); });
+      await T(500);
+      await p.focus('#rd-scroll');
+      await key(p, 'p', 'KeyP');
+      await until(p, 'pen on', () => document.querySelector('#reader .rd').dataset.mode === 'ink', null, 5000);
+      await T(400);
+      const opened = await p.evaluate(() => {
+        const U = window.A.InkUI;
+        U.card('more');
+        if (!U.cardOpen()) U.card('dot');
+        return U.cardOpen();
+      });
+      await T(300);
+      const seq = [];
+      for (let i = 0; i < 3; i++) {
+        await p.keyboard.press('Escape');
+        await T(250);
+        seq.push(await p.evaluate(() => (window.A.InkUI.cardOpen() ? 'card' : '') + '/' + document.querySelector('#reader .rd').dataset.mode + '/' + (window.A.R.isOpen() ? 'open' : 'closed')));
+      }
+      assert(opened, 'no card opened');
+      assert(seq[0] === '/ink/open' && seq[1] === '/none/open' && seq[2] === '/none/open', 'layers: ' + seq.join(' · '));
+      return `${opened}: ${seq.join(' · ')}`;
     }, ['ar']);
 
     await step('A phone (touch): a finger drag still scrolls, no highlight, no arrows, no fine pointer', async () => {

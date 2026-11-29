@@ -251,6 +251,12 @@
   /* ================= my ink ================= */
   const ok = (d) => d && d.b && +d.page > 0 && Array.isArray(d.s) && d.s.length > 0;
   const keyOf = (d) => `${d.b}~${d.page}`;
+  /* A page's time as an ISO string: ink saved before 2026-11-29 kept `at` as a number (Date.now()). '' when none. */
+  X.iso = (at) => {
+    if (at == null || at === '') return '';
+    const d = new Date(typeof at === 'number' || /^\d+$/.test(String(at)) ? +at : at);
+    return isNaN(d.getTime()) ? '' : d.toISOString();
+  };
   /* Every inked page of mine (the editing copy when there is one), by book and page. */
   function allDocs() {
     const m = new Map();
@@ -276,7 +282,8 @@
     for (const d of allDocs()) {
       const g = m.get(d.b) || { n: 0, at: '' };
       g.n++;
-      if (String(d.at || '') > g.at) g.at = String(d.at || '');
+      const at = X.iso(d.at);
+      if (at > g.at) g.at = at;
       m.set(d.b, g);
     }
     return m;
@@ -342,7 +349,7 @@
     const pic = X.picture(doc);
     const m = S.members && S.members.get(S.me);
     const x = {
-      id: 'ink:' + keyOf(doc), key: doc.b, b: doc.b, page: +doc.page, rect: pic.rect, kind: 'ink', color: '', text: X.words(doc), at: doc.at || '', edited: '',
+      id: 'ink:' + keyOf(doc), key: doc.b, b: doc.b, page: +doc.page, rect: pic.rect, kind: 'ink', color: '', text: X.words(doc), at: X.iso(doc.at), edited: '',
       by: S.me, name: D.name(S.me), mine: true, priv: true, wid: '', crop: pic.src || '', replies: [], col: D.color(S.me),
     };
     if (m && m.emoji) x.emo = m.emoji;
@@ -351,7 +358,7 @@
 
   /* ================= the book with our notes: real PDF annotations ================= */
   const pdfDate = (iso) => {
-    const d = new Date(iso || Date.now());
+    const d = new Date(X.iso(iso) || Date.now());
     const p = (x) => String(x).padStart(2, '0');
     return `D:${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}${p(d.getUTCHours())}${p(d.getUTCMinutes())}${p(d.getUTCSeconds())}Z`;
   };
@@ -506,7 +513,7 @@
   /* ================= backup and restore ================= */
   X.backup = (docs) =>
     (docs || []).filter(ok).map((d) => {
-      const e = { key: d.b, page: +d.page, ar: d.ar || 1414, s: d.s, at: d.at || '' };
+      const e = { key: d.b, page: +d.page, ar: d.ar || 1414, s: d.s, at: X.iso(d.at) };
       if (d.th && d.thb) Object.assign(e, { th: d.th, thb: d.thb });
       return e;
     });
@@ -553,7 +560,7 @@
       const now = U.nowIso();
       let body;
       if (!p.doc) {
-        body = { b: p.to, page: p.page, by: S.me, at: p.src.at || now, v: 1, ar: p.src.ar || 1414, s: p.add };
+        body = { b: p.to, page: p.page, by: S.me, at: X.iso(p.src.at) || now, v: 1, ar: p.src.ar || 1414, s: p.add };
         // the picture only when it shows exactly what comes back
         if (p.src.th && p.src.thb && p.add.length === p.src.s.length) Object.assign(body, { th: p.src.th, thb: p.src.thb });
       } else {

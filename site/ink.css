@@ -8,13 +8,20 @@
 /* While the pen is on the dock's row (upright, wide) or the tools rail (sideways) is the strip: the other tools,
    the slider, the page box and «أأ» give it their room, and the bars never hide. */
 .rd[data-mode="ink"] .rd-bot :is(.rd-dockb, .rd-tools, .rd-scrub, .rd-wtag, .rd-hint) { display: none !important; }
-.rd[data-mode="ink"]:not(.qt-in) .rd-bot :is(.tool-eye-w, .rd-pg, .rd-lookb) { display: none !important; } /* the strip in the top bar (T, below): the dock keeps them */
+.rd[data-mode="ink"]:not(.qt-in) .rd-bot :is(.tool-eye-w, .rd-lookb) { display: none !important; } /* the strip in the top bar (T, below): the dock keeps them */
+/* a tablet or a laptop with the strip in the dock: the page box stays beside it (no slider there to go by; the strip
+   folds to make room, ink-ui.js measure) */
+.rd[data-mode="ink"]:not(.qt-in):not(.wtools) .rd-bot .rd-pg { display: none !important; }
+.rd.wtools:not(.land):not(.qt-in)[data-mode="ink"] .rd-bot .rd-pg { flex: none; }
 .rd[data-mode="ink"] :is(.rd-top, .rd-bot) { transform: none !important; opacity: 1 !important; }
 .rd:not(.land)[data-mode="ink"] .rd-bot { padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); }
 .rd:not(.land)[data-mode="ink"] .rd-botrow { display: flex; align-items: center; }
 .rd:not(.land)[data-mode="ink"] .rd-botrow::before { display: none; }
 .rd.land[data-mode="ink"] .rd-bot { overflow-y: auto; scrollbar-width: none; }
 .rd.land[data-mode="ink"] .rd-botrow { justify-content: flex-start; }
+/* Looking around with the pen on: the «بتتصفّح» bar folds away (it covered the page's foot, the first tip and the
+   redo pill) and comes back with «تم»; looking around still counts nothing meanwhile (reader.js st.browsing). */
+.rd[data-mode="ink"] .rd-browse { display: none !important; }
 .rd-ink[hidden] { display: none !important; }
 .rd-ink { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; width: 100%; color: var(--rd-ink); }
 .rd-ink button, .ink-card button:not(.btn), .ink-redo, .ink-done-t { font-family: var(--f-ui); color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -204,8 +211,12 @@ svg.ink-l .ink-gone { opacity: .15; }
 .ink-sel > .ink-h { position: absolute; width: 14px; height: 14px; margin: -8px; border-radius: 50%; background: var(--rd-solid, #fff); border: 2px solid var(--lapis); box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
 .ink-sel > .ink-h.nw { left: 0; top: 0; } .ink-sel > .ink-h.ne { left: 100%; top: 0; }
 .ink-sel > .ink-h.sw { left: 0; top: 100%; } .ink-sel > .ink-h.se { left: 100%; top: 100%; }
-.ink-sel > .ink-bar { position: absolute; left: 50%; bottom: calc(100% + 14px); transform: translateX(calc(-50% + var(--sx, 0px))); display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: var(--rd-solid, #fff); border: 1px solid var(--rd-sep, var(--line)); box-shadow: var(--rd-float); pointer-events: auto; white-space: nowrap; direction: inherit; }
-.ink-sel > .ink-bar.below { bottom: auto; top: calc(100% + 14px); }
+/* each dot has a 44px round touch area (it may stick out of the page; ink.js sends it to the dot's page) */
+.rd[data-mode="ink"] .ink-sel > .ink-h { pointer-events: auto; touch-action: none; }
+.ink-sel > .ink-h::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; }
+.ink-sel > .ink-h:is(.nw, .se) { cursor: nwse-resize; } .ink-sel > .ink-h:is(.ne, .sw) { cursor: nesw-resize; }
+.ink-sel > .ink-bar { position: absolute; left: 50%; bottom: calc(100% + 24px); transform: translateX(calc(-50% + var(--sx, 0px))); display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: var(--rd-solid, #fff); border: 1px solid var(--rd-sep, var(--line)); box-shadow: var(--rd-float); pointer-events: auto; white-space: nowrap; direction: inherit; }
+.ink-sel > .ink-bar.below { bottom: auto; top: calc(100% + 24px); } /* 24px: clear of the corners' touch areas */
 .ink-sb { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; min-width: 44px; padding: 0 10px; border-radius: 12px; background: var(--rd-btn); border: 1px solid var(--rd-sep, var(--line)); box-shadow: 0 2px 0 var(--rd-sep, var(--line)); color: var(--rd-ink); font: 600 var(--fs-sm, 14px)/1 var(--f-ui); cursor: pointer; }
 .ink-sb:active { transform: translateY(1px); box-shadow: none; }
 .ink-sb > svg { width: 18px; height: 18px; flex: none; }

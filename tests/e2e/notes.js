@@ -150,6 +150,51 @@ const closeAll = async (p) => {
       await cdp.detach();
     });
 
+    await step('A list inside a sheet (a note\'s replies) scrolls back up without closing the sheet; at its top, or from the header, it closes', async () => {
+      const cdp = await a.context().newCDPSession(a);
+      const drag = async (x, y, dy) => {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        for (let i = 1; i <= 8; i++) {
+          await T(20);
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + i * dy }] });
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      };
+      const rows = Array.from({ length: 30 }, (_, i) => `<p style="margin:0;padding:12px 0">reply ${i}</p>`).join('');
+      const open = async () => {
+        await a.evaluate((html) => window.A.V.sheet({ title: 'note', html: `<p>the note</p><div id="t-inner" style="max-height:40vh;overflow-y:auto;overscroll-behavior:contain">${html}</div>` }), rows);
+        await T(400);
+        await a.evaluate(() => (document.querySelector('#t-inner').scrollTop = 600));
+        await T(150);
+      };
+      const inner = () => a.$eval('#t-inner', (e) => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + 30, top: e.scrollTop, sheet: document.querySelector('.sheet').scrollTop }; });
+      await open();
+      let r = await inner();
+      assert(r.top > 0 && r.sheet <= 0, 'set-up: inner ' + r.top + ', sheet ' + r.sheet);
+      await drag(r.x, r.y, 20);
+      await T(500);
+      const after = await a.evaluate(() => ({ n: window.A.V.sheets.length, top: document.querySelector('#t-inner') && document.querySelector('#t-inner').scrollTop, tf: document.querySelector('.sheet').style.transform }));
+      assert(after.n === 1, 'the sheet closed while its inner list was scrolled');
+      assert(!after.tf || after.tf === 'none' || /\(0px\)/.test(after.tf), 'the sheet moved: ' + after.tf);
+      assert(after.top < r.top, `the inner list did not scroll back (${r.top} → ${after.top})`);
+      const top0 = r.top;
+      // the list back at its top: the same pull now closes the sheet
+      await a.evaluate(() => (document.querySelector('#t-inner').scrollTop = 0));
+      await T(150);
+      r = await inner();
+      await drag(r.x, r.y, 25);
+      await until(a, 'closed from the inner list at its top', () => !window.A.V.sheets.length, null, 3000);
+      await T(300);
+      // the header closes it whatever the inner list's scroll
+      await open();
+      const h = await a.$eval('.sheet .sh-head', (e) => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 3, y: b.top + 12 }; });
+      await drag(h.x, h.y, 25);
+      await until(a, 'closed from the header', () => !window.A.V.sheets.length, null, 3000);
+      await T(300);
+      await cdp.detach();
+      return `inner list ${top0}→${after.top} without closing`;
+    });
+
     await step('«الصفحة» opens the book at the note itself, zoomed in too', async () => {
       // read it zoomed in, like the owner does
       await a.evaluate((id) => window.A.U.store.set('zoom:' + id, 1.8), bookId);

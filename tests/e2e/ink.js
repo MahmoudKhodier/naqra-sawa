@@ -594,17 +594,55 @@ const inkRows = (env) => env.fake.sql("select id, data, deleted from public.docs
       await zig(a, a.__cdp, 1, 0.4, 0.15);
       await a.evaluate(() => window.A.Ink.flush());
       await T(800);
-      const waiting = await a.evaluate((me) => Object.keys(window.A.U.store.get('inkOut:' + me, {})), me);
+      const obx = await a.evaluate(() => window.A.Ink._obx());
+      assert(obx === `inkOut:${await a.evaluate(() => window.A.P.circle().id)}:${me}`, 'outbox key ' + obx);
+      const waiting = await a.evaluate((k) => Object.keys(window.A.U.store.get(k, {})), obx);
       assert(waiting.length === 1, 'waiting ' + waiting);
       const row0 = (await inkRows(env)).find((r) => r.id === `${bookId}~1`);
       assert(row0.data.s.length === n0, 'reached the server offline');
       assert((await items(a, 1)).length === n0 + 1, 'not shown offline');
       await a.context().setOffline(false);
       await a.evaluate(() => window.dispatchEvent(new Event('online')));
-      await until(a, 'sent', (me) => !Object.keys(window.A.U.store.get('inkOut:' + me, {})).length, me, 10000);
+      await until(a, 'sent', (k) => !Object.keys(window.A.U.store.get(k, {})).length, obx, 10000);
       const row1 = (await inkRows(env)).find((r) => r.id === `${bookId}~1`);
       assert(row1.data.s.length === n0 + 1, 'server has ' + row1.data.s.length);
+      assert(typeof row1.data.at === 'string' && !isNaN(Date.parse(row1.data.at)) && /^\d{4}-\d\d-\d\dT/.test(row1.data.at), 'at is not an ISO time: ' + JSON.stringify(row1.data.at));
       await pen(a, false);
+    });
+
+    await step('The ink outbox is per circle: another circle\'s waiting ink stays put; the old per-member box is read once', async () => {
+      await a.evaluate(() => window.A.R.close());
+      await T(300);
+      const cid = await a.evaluate(() => window.A.P.circle().id);
+      const row = (await inkRows(env)).find((r) => r.id === `${bookId}~1`);
+      const it = { i: 'zzOld1', t: 'pen', c: 'k', w: 40, p: [2000, 6000, 3000, 6500, 4000, 6000] };
+      const other = 'circle-elsewhere';
+      // page 9 has never been inked here (no editing copy), so the waiting body is what goes out
+      const body = { b: bookId, page: 9, by: me, at: Date.now(), v: 1, ar: row.data.ar, s: [it] };
+      await a.evaluate(([me, other, body]) => {
+        const { U } = window.A;
+        // waiting from before the change (one box per member, a number for its time), and in another circle
+        U.store.set('inkOut:' + me, { [`${body.b}~9`]: body });
+        U.store.set(`inkOut:${other}:${me}`, { 'b-else~3': Object.assign({}, body, { b: 'b-else', page: 3 }) });
+      }, [me, other, body]);
+      await a.evaluate(() => window.dispatchEvent(new Event('online')));
+      await until(a, 'old box moved and sent', ([me, k]) => !window.A.U.store.get('inkOut:' + me, null) && !Object.keys(window.A.U.store.get(k, {})).length, [me, `inkOut:${cid}:${me}`], 15000);
+      let row9 = null;
+      for (let i = 0; i < 30 && !row9; i++) {
+        row9 = (await inkRows(env)).find((r) => r.id === `${bookId}~9` && !r.deleted);
+        if (!row9) await T(300);
+      }
+      assert(row9 && row9.data.s.some((x) => x.i === 'zzOld1'), 'the old box\'s ink did not reach the server');
+      assert(typeof row9.data.at === 'string' && /^\d{4}-\d\d-\d\dT/.test(row9.data.at), 'an old number time went out as ' + JSON.stringify(row9.data.at));
+      await until(a, 'page 9 came back', (b) => window.A.S.myInk.has(b + '~9'), bookId, 8000);
+      const left = await a.evaluate(([me, other]) => window.A.U.store.get(`inkOut:${other}:${me}`, {}), [me, other]);
+      assert(Object.keys(left).length === 1, 'the other circle\'s box was touched: ' + JSON.stringify(Object.keys(left)));
+      assert(!(await inkRows(env)).some((r) => r.id === 'b-else~3'), 'the other circle\'s ink was written here');
+      // clean up: take the test page out again
+      await a.evaluate((b) => window.A.Ink.apply(b, 9, { rm: ['zzOld1'] }), bookId);
+      await a.evaluate(() => window.A.Ink.flush());
+      await a.evaluate(([me, other]) => window.A.U.store.del(`inkOut:${other}:${me}`), [me, other]);
+      await until(a, 'page 9 gone', (b) => !window.A.Ink.pagesOf(b).some((d) => d.page === 9), bookId, 5000);
     });
 
     await step('A private book: the pen works there too, its ink stays in my own tree', async () => {

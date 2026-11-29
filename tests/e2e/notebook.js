@@ -561,8 +561,9 @@ const pickFile = async (p, clickSel, file) => {
             { t: 'sh', i: 'a6', f: 'ar', c: 'g', w: 42, p: [1500, 8200, 4500, 7400] },
           ],
         };
+        // page 8 as the pen saved it before 2026-11-29: `at` a number (Date.now()); every reader takes both forms
         const p8 = {
-          b: bookId, page: 8, by: S.me, at, v: 1, ar: 1414,
+          b: bookId, page: 8, by: S.me, at: Date.now() - 60000, v: 1, ar: 1414,
           s: [
             { t: 'pen', i: 'b1', tip: 'c', c: 'y', w: 42, p: [2000, 3000, 3000, 2800, 4000, 3100, 5000, 2900] },
             { t: 'sh', i: 'b2', f: 'el', c: 'b', w: 42, p: [5500, 5000, 8000, 6500] },
@@ -754,6 +755,57 @@ const pickFile = async (p, clickSel, file) => {
       assert(await a.$eval('.imp [data-run]', (e) => e.disabled), 'import on with nothing new');
       await closeAll(a);
       return sum;
+    });
+
+    await step('Drawn with the pen (Ink.apply, not seeded): it saves an ISO time, and the report, the book with notes, the text and the backup all come out', async () => {
+      const errs = [];
+      const onErr = (m) => m.type() === 'error' && /Invalid time|RangeError|export/i.test(m.text()) && errs.push(m.text());
+      a.on('console', onErr);
+      await a.evaluate((b) => window.A.Ink.apply(b, 7, { add: [{ t: 'pen', c: 'r', w: 42, p: [2000, 9000, 3000, 9200, 4000, 9000] }], label: 'test' }), bookId);
+      await a.evaluate(() => window.A.Ink.flush());
+      await until(a, 'drawn page saved', (b) => { const d = window.A.S.myInk.get(b + '~7'); return d && d.s.length === 7; }, bookId, 10000);
+      const at = await a.evaluate((b) => window.A.S.myInk.get(b + '~7').at, bookId);
+      assert(typeof at === 'string' && /^\d{4}-\d\d-\d\dT/.test(at) && !isNaN(Date.parse(at)), 'the pen saved at = ' + JSON.stringify(at));
+      const made = [];
+      for (const fmt of ['pdf', 'book', 'text']) {
+        await a.evaluate((id) => window.A.V.exportSheet({ b: id }), bookId);
+        await a.waitForSelector('.ex .ex-fmts');
+        await a.$eval('.ex-more', (d) => (d.open = true));
+        await a.click('[data-who="me"]');
+        await a.click(`.ex-fmt[data-fmt="${fmt}"]`);
+        await a.evaluate(() => (window.A.V.lastExport = null));
+        await a.click('.ex [data-run]');
+        const re = { pdf: /\.pdf$/, book: /بالملاحظات/, text: /\.txt$/ }[fmt];
+        await until(a, fmt + ' made', (s) => window.A.V.lastExport && new RegExp(s).test(window.A.V.lastExport.filename) && !document.querySelector('.ex.busy'), re.source, 40000);
+        made.push(fmt);
+        if (fmt === 'pdf') await drawPdf(a, [1, 2, 3], 'nb-ink-drawn-report');
+        await closeAll(a);
+      }
+      await a.evaluate(() => window.A.V.exportSheet({ fmt: 'backup' }));
+      await a.waitForSelector('.ex-fmt[data-fmt="backup"].on');
+      await a.$eval('.ex-more', (d) => (d.open = true));
+      await a.click('[data-who="me"]');
+      await a.evaluate(() => (window.A.V.lastExport = null));
+      await a.click('.ex [data-run]');
+      await until(a, 'backup made', () => window.A.V.lastExport && /\.json$/.test(window.A.V.lastExport.filename));
+      const j = JSON.parse(await lastText(a));
+      await closeAll(a);
+      const bad = j.ink.filter((e) => typeof e.at !== 'string' || !/^\d{4}-\d\d-\d\dT/.test(e.at));
+      assert(!bad.length, 'backup ink times: ' + JSON.stringify(bad.map((e) => [e.page, e.at])));
+      // the shelf sorts by the newest thing: the book just drawn in comes first
+      await a.evaluate(() => window.A.V.go('quotes', { v: 'books' }));
+      await a.waitForSelector('.qn-shelf .qn-bk');
+      const first = await a.$eval('.qn-shelf .qn-bk', (e) => e.dataset.v);
+      assert(first === bookId, 'shelf first: ' + first);
+      a.off('console', onErr);
+      assert(!errs.length, 'console: ' + errs.join(' | '));
+      // take the drawn stroke out again
+      const id = await a.evaluate((b) => window.A.S.myInk.get(b + '~7').s[6].i, bookId);
+      await a.evaluate(([b, id]) => window.A.Ink.apply(b, 7, { rm: [id] }), [bookId, id]);
+      await a.evaluate(() => window.A.Ink.flush());
+      await until(a, 'stroke out', (b) => window.A.S.myInk.get(b + '~7').s.length === 6, bookId, 10000);
+      await closeAll(a);
+      return `${made.join(', ')}, backup; at ${at}`;
     });
 
     await step('«ابعت نسخة» on the book page (the ⋯ keeps plan, contents, edit, delete); backup and import in Settings', async () => {

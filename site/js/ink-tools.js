@@ -470,7 +470,7 @@
     const r = el.getBoundingClientRect();
     const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
     const top = Math.max(0, (document.querySelector('.rd-top') || { getBoundingClientRect: () => ({ bottom: 0 }) }).getBoundingClientRect().bottom);
-    if (r.top - 56 < top + 4 && r.bottom + 56 < vh) bar.classList.add('below');
+    if (r.top - 76 < top + 4 && r.bottom + 76 < vh) bar.classList.add('below'); // the bar (52px) sits 24px off the box
     const br = bar.getBoundingClientRect();
     const vw = document.documentElement.clientWidth;
     let shift = 0;

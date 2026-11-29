@@ -347,7 +347,7 @@ async function pickOpt(p, act, v) {
     }, ['open', 'cdp']);
 
     await step('Highlight a passage with a finger and save a note', async () => {
-      await menu(p, 'تمرير متواصل');
+      await menu(p, 'تمرير');
       await showBars(p);
       await showBars(p);
       await tool(p, 'hl');
@@ -724,7 +724,7 @@ async function pickOpt(p, act, v) {
       for (const [pg, side] of sides) assert(side === (pg % 2 ? 'l' : 'r'), `Arabic book: page ${pg} should be a ${pg % 2 ? 'left' : 'right'}-hand page, got ${side}`);
       assert(await p.$('.rd.paged.booky'), 'book look is not on sideways in page-by-page mode');
       // back to scrolling sideways (kept for sideways only: upright stays page by page)
-      await menu(p, 'تمرير متواصل');
+      await menu(p, 'تمرير');
       await T(800);
       assert(!(await p.evaluate(() => window.A.U.store.get('rdLandBook', false))), 'the sideways choice was not kept');
       await p.setViewportSize({ width: 390, height: 844 });
@@ -760,7 +760,7 @@ async function pickOpt(p, act, v) {
       const listed = await p.$eval('.rp-bms', (e) => e.textContent);
       assert(/تعريف مهم/.test(listed), 'name not listed: ' + listed);
       await p.click('.rd [data-act="panel"]');
-      await menu(p, 'تمرير متواصل');
+      await menu(p, 'تمرير');
       return `pages ${sides.map((x) => x[0] + x[1]).join(' ')}; line on p. ${c}; bookmark named`;
     }, ['open', 'cdp']);
 
@@ -901,7 +901,7 @@ async function pickOpt(p, act, v) {
         await T(200);
       }
       assert(trail.every((x) => x === 77), 'pages after the jump: ' + trail.join(' '));
-      await menu(p, 'تمرير متواصل');
+      await menu(p, 'تمرير');
       await T(600);
       return 'page 77';
     }, ['open', 'cdp']);
