@@ -633,6 +633,7 @@
     const p = Object.assign({ zoom: 1, theme: 'day' }, U.store.get('readerPrefs', {}));
     p.paged = a.dataset.v === 'page';
     if (p.paged) p.zoom = 1;
+    if (A.R && A.R.setPagedPref) A.R.setPagedPref(p.paged); // «صفحتين» kept for the other ways of holding the screen stays
     U.store.set('readerPrefs', p);
     V.render();
   };

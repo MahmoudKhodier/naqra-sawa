@@ -132,11 +132,23 @@
     const w = U.store.get('rdWay', null) || {};
     if (sh === 'land') return R.landBook() ? (w.land === 'spread' ? 'spread' : 'paged') : 'scroll';
     const pk = !!U.store.get('readerPrefs', {}).paged;
-    const v = w.pk === pk ? (sh === 'wide' && w.wide) || w.up : null;
+    // Settings' «صفحة صفحة» switch changed the old key since: it decides upright (and wide while wide follows
+    // upright), but «صفحتين» picked while wide stays
+    const v = w.pk === pk ? (sh === 'wide' && w.wide) || w.up : sh === 'wide' && w.wide === 'spread' ? 'spread' : null;
     return WAYS.includes(v) ? v : pk ? 'paged' : 'scroll';
   }
-  /* «صفحتين» is offered where the screen is wider than tall (package 1: a laptop, a tablet or a phone sideways) */
-  const spreadOk = () => window.innerWidth > window.innerHeight;
+  /* «صفحتين» is offered on every screen (package 2: upright phones too, one page's words across) */
+  const spreadOk = () => true;
+  /* Settings' «صفحة صفحة» switch (upright's way): rdWay follows it, so a «صفحتين» kept for another way of holding
+     the screen is not forgotten (wide keeps its own pick when it has one) */
+  R.setPagedPref = (on) => {
+    const w = Object.assign({}, U.store.get('rdWay', null) || {});
+    const up = wayOf('up');
+    if (!w.wide && wayOf('wide') === 'spread') w.wide = 'spread';
+    w.up = on ? (up === 'spread' ? 'spread' : 'paged') : 'scroll';
+    w.pk = !!on;
+    U.store.set('rdWay', w);
+  };
 
   const placeOf = (bookId) => (S.priv && S.priv.place && S.priv.place[bookId]) || null;
   /* Colours for the strips around the page in the Android app (see sysui.js): the bars' colour while they
@@ -253,7 +265,8 @@
       front, front0: front, noteVisit, browsing: false, counted: new Set(),
       priv: D.isPrivate(bookId), // only mine: no portions, no presence, every note private
       // «صفحتين»: the way picked, the open book picked (spreadPref) and in force now (spread: both pages whole)
-      shape: shape0, way: way0, spreadPref: way0 === 'spread', spread: way0 === 'spread', pairShift: 0, vis: null, aim: 0,
+      // pairShift: «الصفحتين مش قدام بعض؟ بدّلهم» (⋯ «العرض»), kept per book on this device (pair:<book>)
+      shape: shape0, way: way0, spreadPref: way0 === 'spread', spread: way0 === 'spread', pairShift: U.store.get('pair:' + bookId, 0) === 1 ? 1 : 0, vis: null, aim: 0, both: true,
     };
     root.hidden = false;
     document.body.classList.add('reading');
@@ -272,6 +285,7 @@
     st.pagesEl.classList.toggle('ltr', book.lang === 'en'); // which margin is the start of a line
     bind();
     if (A.Ink) A.Ink.attach(inkCtx());
+    if (A.InkUI && A.InkUI.quick) A.InkUI.quick(inkCtx()); // laptops, a tablet sideways: the tools in the top bar
     marksUi();
     panelWatch();
     if (sidePanel(1100) && U.store.get('rdPanelPin', false)) togglePanel(true); // left open beside the page last time
@@ -282,20 +296,24 @@
     // first paint); otherwise the first time takes the last zoom used.
     // «صفحتين» keeps its own zoom (zoomS:<book>, 'fit' = both pages whole); zoom:<book> stays the other views'
     const zS = U.store.get('zoomS:' + bookId, null);
-    const zKept = st.spreadPref ? (typeof zS === 'number' ? zS : 0.01) : U.store.get('zoom:' + bookId, null);
+    // (per way of holding the screen; its home: both pages whole wide, the words across sideways and upright)
+    const zSp = st.spreadPref ? spreadKept(zS, shape0) : null;
+    const zKept = st.spreadPref ? (zSp === 'text' ? 'text' : typeof zSp === 'number' ? zSp : 0.01) : U.store.get('zoom:' + bookId, null);
     const upright = !st.land && (st.sc.clientWidth || window.innerWidth) < 640;
     // a laptop or a tablet, scrolling: «كبّر الكلام» ('text', where a book starts) or «الصفحة كلها» ('page')
     const wide = wideOn();
     st.wpage = zKept === 'page';
     st.fitMode = zKept === 'text' || st.wpage || (zKept == null && (upright || wide));
-    st.autoFit = st.holdPaint = st.fitMode && (upright || wide);
+    st.autoFit = st.holdPaint = st.fitMode && (upright || wide || st.spreadPref);
+    // a spread opening at its home with the words across: where it lands once that size is known (spreadFit)
+    if (st.spreadPref && st.fitMode) st.land0 = { p: start, y: opts.page && opts.y != null ? +opts.y || 0 : null, nid: opts.flash && opts.page ? opts.flash : null, pl: (!opts.page || (place && opts.page === place.p)) && place && place.p === start ? place : null, fresh: !opts.page && !(place && place.p) };
     const zNum = typeof zKept === 'number' ? zKept : null;
     const z0 = st.fitMode ? (st.pagedPref ? 0.01 : 1) : zNum != null ? zNum : +prefs.zoom || 1;
     const [zMin, zMax] = zoomRange();
     if (st.pagedPref) {
       if (z0 > st.fitZ * 1.02) {
-        st.paged = st.spread = false;
-        root.querySelector('.rd').classList.remove('paged', 'spread');
+        st.paged = false; // «صفحتين» stays a spread, in rows
+        root.querySelector('.rd').classList.remove('paged');
         st.zoom = Math.min(z0, zMax);
         geom();
       }
@@ -310,17 +328,21 @@
     else if (opts.page && opts.y != null && !st.paged) goToY(start, +opts.y || 0); // a heading from the contents
     else if ((!opts.page || (place && opts.page === place.p)) && place && place.p === start && !st.paged && (place.y > 0.02 || place.x != null)) {
       // put the «وقفت هنا» line a third of the way down the screen
-      if (st.zoom > 1.01 && (place.x != null || atText())) restoreAnchor(Object.assign({ p: start, fy: place.y || 0, ay: st.sc.clientHeight * 0.3 }, atText() ? fitX(start) : { fx: place.x, ax: st.sc.clientWidth / 2 }));
+      if (rows()) landOn(start, place.y || 0, place.x);
+      else if (wideX() && (place.x != null || atText())) restoreAnchor(Object.assign({ p: start, fy: place.y || 0, ay: st.sc.clientHeight * 0.3 }, atText() ? fitX(start) : { fx: place.x, ax: st.sc.clientWidth / 2 }));
       else st.sc.scrollTop = Math.max(0, st.tops[start] + place.y * st.hs[start] - st.sc.clientHeight * 0.3);
       update();
     } else {
       // «صفحتين» opened with no page or line to go to: the first page of the spread not read yet (§4)
       if (st.spread && !opts.page && !(place && place.p)) {
-        st.aim = -1;
-        jumpTo(slotY(start));
-        update();
+        if (rows()) goTo(firstUnread(slotOf(start)), false);
+        else {
+          st.aim = -1;
+          jumpTo(slotY(start));
+          update();
+        }
       } else goTo(start, false);
-      st.atTop = start; // at the page's top: once its blank top is trimmed, the page starts under the bar again
+      st.atTop = st.spread ? 0 : start; // at the page's top: once its blank top is trimmed, the page starts under the bar again (a spread trims nothing)
     }
     st.browsing = noteVisit ? start !== st.front : start > st.front + 2 || start < st.front - 1;
     browseUi();
@@ -340,6 +362,7 @@
     st.onResize = U.debounce(() => {
       if (!st) return;
       const land = isLand(), shape = shapeNow();
+      let home = null; // «صفحتين» staying a spread on another way of holding the screen: that way's zoom
       if (land !== st.land || shape !== st.shape) {
         const turned = land !== st.land;
         st.land = land;
@@ -349,10 +372,12 @@
         // sideways, upright and wide each keep their own way of going through the pages
         const want = wayOf(shape);
         if (want !== st.way) setWay(want, true);
+        else if (st.spreadPref) (home = spreadKept(U.store.get('zoomS:' + st.bookId, null), shape)), (st.mapFrom = null);
         if (turned) redrawOverlays(); // the marks' places follow the new page size
       }
       relayout();
-      if (st.fitMode && !st.paged) fitText('refit'); // turned sideways or back: fit the words to this screen
+      if (home != null) spreadHome(home);
+      else if (st.fitMode && !st.paged) fitText('refit'); // turned sideways or back: fit the words to this screen
       chrome();
     }, 150);
     window.addEventListener('resize', st.onResize);
@@ -507,7 +532,45 @@
     let y = topPad();
     let maxW = 0;
     for (const e of st.pagesEl.querySelectorAll('.pg-end')) e.remove();
-    if (st.spread) {
+    if (st.spread && !st.paged) {
+      // «صفحتين» zoomed in (rows): spreads one under another, 14px apart, free scrolling both ways; the widest page of
+      // a pair is baseW × zoom (as scrolling), one scale for the pair, tops level, no trimming (facing pages stay
+      // level); the spine is the middle of the layout, each page on its own side; the plain look
+      if (rd) rd.classList.remove('booky');
+      st.sc.style.scrollPaddingTop = st.sc.style.scrollPaddingBottom = '';
+      const b = spreadBox();
+      const S = slotOf(N) + 1;
+      st.lx = new Float64Array(N + 2);
+      st.pairH = new Float64Array(S);
+      st.rowTop = new Float64Array(S);
+      const ks = [];
+      let wMax = 0;
+      for (let s = 0; s < S; s++) {
+        const pr = pairOf(s);
+        ks[s] = (st.baseW * st.zoom) / Math.max(...pr.map((q) => size(q)[0]));
+        for (const q of pr) wMax = Math.max(wMax, Math.round(size(q)[0] * ks[s]));
+      }
+      const inner = Math.max(avail, wMax * 2 + gutter * 2);
+      const mid = inner > avail ? Math.round(inner / 2) : b.mid;
+      for (let s = 0; s < S; s++) {
+        st.rowTop[s] = y;
+        let hp = 0;
+        for (const q of pairOf(s)) {
+          const [w0, h0] = size(q);
+          st.ws[q] = Math.round(w0 * ks[s]);
+          st.hs[q] = Math.round(h0 * ks[s]);
+          st.tops[q] = y;
+          st.lx[q] = sideOf(q) === 'r' ? mid : mid - st.ws[q];
+          hp = Math.max(hp, st.hs[q]);
+        }
+        st.pairH[s] = hp;
+        y += hp + 14;
+      }
+      st.tops[N + 1] = y;
+      st.totalH = y + botPad();
+      maxW = inner - gutter * 2;
+    } else if (st.spread) {
+      st.rowTop = null;
       // «صفحتين»: one open book per screen-high slot, the pair fitted between the bars (and the rails sideways) at
       // one scale, tops level; the spine is the middle of the room and each page keeps its own side of it (a page
       // alone, the cover or a last page, too: in the book look the inside of the board shows beside it)
@@ -601,13 +664,13 @@
     }
     // zoomed in on a book whose odd and even pages have their words in different places: each page moves so the
     // words of every page sit one under the other (no side-to-side hunt from one page to the next)
-    st.shiftX = !st.paged && st.zoom > 1.01 && twoCols();
+    st.shiftX = !st.paged && !st.spread && st.zoom > 1.01 && twoCols();
     st.colRef = st.shiftX ? (colMid(1) + colMid(2)) / 2 : 0.5;
     const extra = st.shiftX ? Math.ceil(Math.abs(colMid(1) - colMid(2)) * maxW) : 0;
     st.innerW = Math.max(avail, maxW + gutter * 2 + extra);
     st.pagesEl.style.height = st.totalH + 'px';
     st.pagesEl.style.width = st.innerW + 'px';
-    if (st.crop) st.sc.scrollLeft = 0; // cut to the words: nothing to scroll sideways (a zoom before may have left some)
+    if (st.crop || (st.spread && st.paged)) st.sc.scrollLeft = 0; // cut to the words, or both pages whole: nothing to scroll sideways (a zoom before may have left some)
     for (const [p, el] of st.els) placeEl(p, el);
   }
   /* Upright on a phone: a narrow screen, where the words' size is what counts */
@@ -661,9 +724,167 @@
   }
   const mateOf = (p) => pairOf(slotOf(p)).find((q) => q !== p) || 0;
   const slotY = (p) => (st.spread ? slotOf(p) : p - 1) * st.slotH;
-  const slotAt = (y) => U.clamp(Math.floor(y / st.slotH), 0, slotOf(st.N));
-  /* the pages on screen: both pages of the spread, or the one page */
-  const onScreen = () => (st.spread ? pairOf(slotOf(st.cur)) : [st.cur]);
+  /* rows: the spread zoomed in (both pages side by side, one spread under another, free scrolling both ways) */
+  const rows = () => !!st && !!st.spread && !st.paged && !!st.rowTop;
+  function slotAt(y) {
+    if (!rows()) return U.clamp(Math.floor(y / st.slotH), 0, slotOf(st.N));
+    let lo = 0, hi = st.rowTop.length - 1;
+    while (lo < hi) {
+      const m = (lo + hi + 1) >> 1;
+      if (st.rowTop[m] <= y) lo = m;
+      else hi = m - 1;
+    }
+    return lo;
+  }
+  /* the pages on screen: both pages of the spread while both are in view (st.both), or the one page */
+  const onScreen = () => (st.spread && st.both ? pairOf(slotOf(st.cur)) : [st.cur]);
+  /* the pages are wider than the screen: where a place keeps its x and a jump scrolls sideways (one page: zoomed in;
+     a spread: two pages are wider than the screen at any zoom over the whole spread) */
+  const wideX = () => (st.spread ? !st.paged && st.innerW > st.sc.clientWidth + 2 : st.zoom > 1.01);
+  /* letters big enough to read (§4): under about 6px (a scan: a page under 220px wide) nothing counts in a spread */
+  const legible = () => {
+    const px = bodyPx(st.cur);
+    return px ? px >= 6 : st.ws[st.cur] >= 220;
+  };
+  /* where the room for the words is across the screen: the rails sideways; cx its middle */
+  function roomX() {
+    const b = spreadBox();
+    return { x0: b.x0, x1: b.x1, w: b.x1 - b.x0, cx: (b.x0 + b.x1) / 2 };
+  }
+  /* page q's words across the scroller, [from, to] in px */
+  function colPx(q) {
+    const c = colOf(q) || [0, 1];
+    return [st.lx[q] + c[0] * st.ws[q], st.lx[q] + c[1] * st.ws[q]];
+  }
+  /* both columns of the pair fit across the room together (90% of each in view when centred) */
+  function fitsBoth(pr) {
+    const a = Math.min(...pr.map((q) => colPx(q)[0])), b = Math.max(...pr.map((q) => colPx(q)[1]));
+    return b - a <= roomX().w * 1.02;
+  }
+  /* the sideways scroll that shows page q's words: centred (a little towards the line's end, for the marks' column)
+     when they fit, else from the start of the line; both: the two columns centred together */
+  function colLeft(q, both) {
+    const r = roomX();
+    if (both) {
+      const pr = pairOf(slotOf(q));
+      return (Math.min(...pr.map((x) => colPx(x)[0])) + Math.max(...pr.map((x) => colPx(x)[1]))) / 2 - r.cx;
+    }
+    const [a, b] = colPx(q);
+    if (b - a + MARGIN_S + MARGIN_E <= r.w) return (a + b) / 2 - (r.cx + ((bookRTL() ? -1 : 1) * (MARGIN_S - MARGIN_E)) / 2);
+    return bookRTL() ? b + MARGIN_S - r.x1 : a - MARGIN_S - r.x0;
+  }
+  /* §3, the reading step in rows: the stops of slot s in reading order — bands down the first page, then down the
+     second (both columns across: the same bands again for the second page). A band is the room less two lines,
+     cut from the text block, the last one ending at its foot. */
+  function stopsOf(s) {
+    const pr = pairOf(s), H = st.sc.clientHeight;
+    const [tH, bH] = barRoom();
+    const room = Math.max(80, H - tH - bH - 12), band = Math.max(40, room - Math.max(40, H * 0.12));
+    const yb = (st.tbx && st.tbx.y) || [0, 1];
+    const both = pr.length > 1 && fitsBoth(pr);
+    const out = [];
+    for (const q of pr) {
+      // both columns across and the words of a page in one band (a wide screen's «كبّر الكلام»): one stop, the spread
+      if (both && q !== pr[0] && out.length === 1) break;
+      const hq = both ? Math.max(...pr.map((x) => st.hs[x])) : st.hs[q];
+      const a = st.tops[q] + yb[0] * hq, b = st.tops[q] + yb[1] * hq;
+      const left = colLeft(q, both);
+      const mid = both && b - a <= room ? (room - (b - a)) / 2 : 0; // that band: the block in the middle of the room
+      let y = a;
+      for (;;) {
+        out.push({ p: q, top: Math.max(0, Math.round(y - tH - 6 - mid)), left: Math.max(0, Math.round(left)), both });
+        if (y + room >= b - 2) break;
+        y = Math.min(y + band, b - room);
+      }
+    }
+    return out;
+  }
+  /* the stop the view is at: the last stop of the page being read at or above it (the one just aimed at, while a
+     glide is on its way) */
+  function stopNow(ss) {
+    const s = slotOf(st.cur);
+    if (st.stepT && Date.now() - st.stepT.at < 900 && st.stepT.s === s && ss[st.stepT.i]) return st.stepT.i;
+    const t = st.sc.scrollTop;
+    let i = -1;
+    ss.forEach((x, k) => x.p === st.cur && (i < 0 || x.top <= t + 12) && (i = k));
+    return Math.max(0, i);
+  }
+  function glide(top, left) {
+    st.sc.scrollTo({ top, left, behavior: reduced() ? 'auto' : 'smooth' });
+  }
+  /* +1 / −1: the next stop in reading order (down the page, across the spine, down, then the next spread) */
+  function step(dir) {
+    const s = slotOf(st.cur), ss = stopsOf(s);
+    const j = stopNow(ss) + dir;
+    if (j < 0 || j >= ss.length) return turnSpread(dir);
+    const to = ss[j];
+    // both columns across: going on to the second page's bands is the sign that the eye is on it
+    if (to.both && to.p !== st.cur) focusOn(to.p, true);
+    st.stepT = { s, i: j, at: Date.now() };
+    glide(to.top, to.left);
+  }
+  /* rows: page p's first stop (last: its last one), at once */
+  function toStop(p, last) {
+    const all = stopsOf(slotOf(p)), own = all.filter((x) => x.p === p);
+    const ss = own.length ? own : all; // one stop for the spread: it
+    const to = last ? ss[ss.length - 1] : ss[0];
+    if (!to) return;
+    st.stepT = null;
+    jumpTo(to.top);
+    st.sc.scrollLeft = to.left;
+  }
+  /* rows: line fy of page p a third down the screen, its words across (fx: that spot of the line in the middle) */
+  function landOn(p, fy, fx, ay) {
+    const sc = st.sc;
+    st.stepT = null;
+    jumpTo(Math.max(0, st.tops[p] + fy * st.hs[p] - sc.clientHeight * (ay || 0.3)));
+    const pr = pairOf(slotOf(p)), both = pr.length > 1 && fitsBoth(pr);
+    sc.scrollLeft = fx != null && !colFits(p) ? pageLeft(p) + fx * st.ws[p] - roomX().cx : colLeft(p, both);
+  }
+  /* page p's words fit across the room (with the marks' margins), or both pages' together */
+  function colFits(p) {
+    const pr = pairOf(slotOf(p));
+    if (pr.length > 1 && fitsBoth(pr)) return true;
+    const [a, b] = colPx(p);
+    return b - a + MARGIN_S + MARGIN_E <= roomX().w;
+  }
+  /* §4 in a spread: the page being read now. Both whole (slots) or both columns in view: reading order (focusNow) and
+     the second pass (down past 60% of a spread taller than the screen and back above 30%: the second page). Zoomed
+     onto one page: the page under the eye-line (the middle across, a third down), sticky until the other page
+     covers more than 60% of the screen's width. */
+  function spreadCur(top, h) {
+    const eye = top + h * 0.33, s = slotAt(eye), pr = pairOf(s);
+    if (st.paged || !st.rowTop) {
+      st.both = true;
+      return focusNow(s);
+    }
+    const sc = st.sc, L0 = sc.scrollLeft, W = sc.clientWidth;
+    const inView = (a, b) => Math.max(0, Math.min(L0 + W, b) - Math.max(L0, a));
+    st.both = pr.every((q) => { const [a, b] = colPx(q); return inView(a, b) >= 0.9 * (b - a); });
+    if (st.both) {
+      const c = focusNow(s);
+      const v = st.vis && st.vis.slot === s ? st.vis : null;
+      if (v && pr.length > 1 && c === pr[0] && st.pairH) {
+        const f = (eye - st.rowTop[s]) / Math.max(1, st.pairH[s]);
+        if (f > 0.6 && st.pairH[s] > h) v.deep = true;
+        else if (v.deep && f < 0.3) return pr[1];
+      }
+      return c;
+    }
+    if (st.aim > 0 && pr.includes(st.aim)) {
+      const a = st.aim;
+      st.aim = 0;
+      return a;
+    }
+    if (st.aim && !pr.includes(st.aim)) st.aim = 0;
+    const vis = (q) => inView(st.lx[q], st.lx[q] + st.ws[q]);
+    if (pr.includes(st.cur)) {
+      const o = pr.find((q) => q !== st.cur);
+      return o && vis(o) > 0.6 * W ? o : st.cur;
+    }
+    const x = L0 + W / 2;
+    return pr.find((q) => x >= st.lx[q] && x <= st.lx[q] + st.ws[q]) || pr.slice().sort((a, b) => vis(b) - vis(a))[0];
+  }
   /* The room a spread has: between the bars (upright, wide) or the rails (a phone sideways), less the frame and room
      beside it (the mouse's round arrows on a laptop); mid is the spine. */
   function spreadBox() {
@@ -681,7 +902,7 @@
       }
     }
     const pad = st.land ? 8 : fine() && window.innerWidth >= 600 ? 76 : st.gutter || 28;
-    return { H, tH, bH, room: H - tH - bH, frame, mid: Math.round((x0 + x1) / 2), half: Math.max(60, (x1 - x0) / 2 - frame - pad) };
+    return { H, tH, bH, x0, x1, room: H - tH - bH, frame, mid: Math.round((x0 + x1) / 2), half: Math.max(60, (x1 - x0) / 2 - frame - pad) };
   }
   /* one scale for the pair: both pages (and the frame) fit across their halves and between the bars */
   function spreadK(s, b) {
@@ -716,7 +937,8 @@
       // «صفحتين»: the pair whole; the number is still the page's width over baseW, so zooming in to free scrolling
       // goes on from the same size
       const p = st.cur || 1;
-      st.pageZ = U.clamp((spreadK(slotOf(p), spreadBox()) * size(p)[0]) / st.baseW, 0.1, 1);
+      const wm = Math.max(...pairOf(slotOf(p)).map((q) => size(q)[0])); // the widest of the pair: what rows size by
+      st.pageZ = U.clamp((spreadK(slotOf(p), spreadBox()) * wm) / st.baseW, 0.1, 1);
       return st.pageZ;
     }
     const [w0, h0] = size(st.cur || 1);
@@ -735,7 +957,9 @@
   /* The zoom «fit» returns to: the whole page in page-by-page mode, the page width otherwise. */
   const baseZoom = () => (st.pagedPref ? st.pageZ || st.fitZ || 1 : wideRead() ? wideZoom() : 1);
   const wideOn = () => wideRead() && !st.pagedPref; // the «الصفحة كلها / كبّر الكلام» choice shows
-  const zoomRange = () => [Math.min(0.5, (st.pageZ || st.fitZ) * 0.9), 4];
+  // «صفحتين» on a wide screen: the same choice as «الصفحتين كلهم / كبّر الكلام» ('fit' / 'text'), where the words gain
+  const spWide = () => !!st && !!st.spreadPref && st.shape === 'wide' && !st.land && !!spreadTextZoom();
+  const zoomRange = () => [st.spreadPref ? st.pageZ || st.fitZ : Math.min(0.5, (st.pageZ || st.fitZ) * 0.9), 4]; // a spread: never smaller than both pages whole
   const zoomText = () => L.num(Math.round((st.zoom / baseZoom()) * 100)) + (L.isAr() ? '٪' : '%');
   function placeEl(p, el) {
     const side = st.spread || (st.paged && bookLook()) ? sideOf(p) : bookRTL() ? 'r' : 'l';
@@ -781,6 +1005,7 @@
   const TRIM_PAD = 0.022;
   function trimOf(p, mk) {
     if (st.mode === 'ink' && A.Ink && A.Ink.WHOLE) return [0, 1]; // the pen is on: pages show whole, to write in
+    if (st.spread) return [0, 1]; // «صفحتين»: facing pages stay level
     const m = st.trim.get(p);
     let a, b;
     if (m) [a, b] = m;
@@ -965,15 +1190,12 @@
     st.zoom = z;
     // Page-by-page mode shows whole pages; zooming in switches to free scrolling until the zoom is back to fit.
     const paged = st.pagedPref && z <= st.fitZ * 1.001;
+    // «صفحتين»: zoomed in from both pages whole, the spread goes on in rows at that zoom (free panning across the
+    // spine); back at the fit, both pages whole again. flip: one page or two in the page box, the slider, the ring
+    const flip = st.spreadPref && paged !== st.paged;
     if (paged !== st.paged) {
       st.paged = paged;
       st.root.querySelector('.rd').classList.toggle('paged', paged);
-    }
-    // «صفحتين»: zoomed in from both pages whole, one page scrolls freely at that zoom; back at the fit, the spread
-    const sp = st.spreadPref && paged, flip = sp !== st.spread;
-    if (flip) {
-      st.spread = sp;
-      st.root.querySelector('.rd').classList.toggle('spread', sp);
     }
     savePrefs();
     relayout(paged ? null : a);
@@ -989,9 +1211,12 @@
     // a laptop or a tablet, scrolling: «الصفحة كلها» / «كبّر الكلام», the one on now lit (neither when zoomed by hand)
     const wf = st.root.querySelector('#rd-wfit');
     if (wf) {
-      wf.hidden = !wideOn();
+      const sw = spWide(); // «صفحتين»: «الصفحتين كلهم» (both whole, st.paged) / «كبّر الكلام» (the words across)
+      wf.hidden = !(wideOn() || sw);
+      const pb = wf.querySelector('[data-v="page"]'), pt = sw ? L('الصفحتين كلهم', 'Both pages whole', 'الصفحتان كاملتان') : L('الصفحة كلها', 'Whole page', 'الصفحة كاملة');
+      if (pb && pb.textContent !== pt) pb.textContent = pt;
       for (const b of wf.querySelectorAll('button')) {
-        const on = !!st.fitMode && (b.dataset.v === 'page') === !!st.wpage;
+        const on = sw ? (b.dataset.v === 'page' ? !!st.paged : !!st.fitMode && !st.paged) : !!st.fitMode && (b.dataset.v === 'page') === !!st.wpage;
         b.classList.toggle('on', on);
         b.setAttribute('aria-checked', on);
       }
@@ -1136,6 +1361,7 @@
     if (!st) return;
     const s0 = st, u0 = st.userAt;
     const user = how === 'user';
+    if (st.spreadPref) return spreadFit(how);
     if (st.pagedPref && (st.paged || user)) {
       // page by page: upright on a phone the page is cut to the words (the same size as scrolling); sideways or on
       // a wide screen the whole page shows anyway
@@ -1190,7 +1416,9 @@
   }
   /* «الصفحة كلها» / «كبّر الكلام» on a laptop or a tablet (the top bar and «حجم الكلام») */
   function wideFit(page) {
-    if (!st || !wideOn()) return;
+    if (!st) return;
+    if (spWide()) return page ? spreadHome('fit') : spreadFit('user'); // «صفحتين»: both pages whole / the words across
+    if (!wideOn()) return;
     st.wpage = !!page;
     return fitText('user');
   }
@@ -1198,7 +1426,11 @@
     // «صفحتين» keeps its zoom apart (zoomS:<book>): zoom:<book> and the last zoom are the other views' own
     if (st.spreadPref) {
       U.store.set('readerPrefs', { zoom: U.store.get('readerPrefs', {}).zoom || 1, theme: st.theme, paged: st.pagedUp });
-      U.store.set('zoomS:' + st.bookId, st.spread ? 'fit' : st.zoom);
+      // per way of holding the screen: 'fit' (both pages whole), 'text' (the words across) or a hand zoom
+      const k = 'zoomS:' + st.bookId, old = U.store.get(k, null);
+      const v = old && typeof old === 'object' ? Object.assign({}, old) : old != null ? { wide: old, land: old } : {};
+      v[st.shape] = st.paged ? 'fit' : st.fitMode ? 'text' : st.zoom;
+      U.store.set(k, v);
       return;
     }
     U.store.set('readerPrefs', { zoom: st.zoom, theme: st.theme, paged: st.pagedUp });
@@ -1230,15 +1462,17 @@
     if (on || st.paged) st.zoom = 1; // leaving page-by-page: from the whole page to the page width
     // upright on a phone the words stay across the screen whichever way the pages go
     const fit = (narrow() && !!st.tb) || (!on && wideRead()); // on a laptop: back to the home size of scrolling
-    st.fitMode = fit;
+    st.fitMode = sp ? false : fit; // «صفحتين» starts whole, then goes to its home (spreadHome, below)
     st.paged = st.pagedPref = on;
     st.spread = st.spreadPref = sp;
     st.way = way;
+    st.mapFrom = null;
+    const home = sp ? spreadKept(U.store.get('zoomS:' + st.bookId, null), st.shape) : null;
     if (!auto) {
       const w0 = U.store.get('rdWay', null) || {};
       // the upright way as it is now (so a pick while wide parts the two), read before the old key changes
       const upNow = wayOf('up');
-      const w = w0.pk === !!U.store.get('readerPrefs', {}).paged ? Object.assign({}, w0) : { land: w0.land };
+      const w = w0.pk === !!U.store.get('readerPrefs', {}).paged ? Object.assign({}, w0) : { land: w0.land, wide: w0.wide === 'spread' ? 'spread' : undefined };
       if (st.land) {
         U.store.set('rdLandBook', on);
         w.land = way;
@@ -1260,12 +1494,13 @@
     st.gen++;
     update();
     if (fit && !on) fitText('refit');
+    if (sp) spreadHome(home); // the words across sideways and upright, both pages whole wide (or the zoom kept)
     if (sp || wasSp) chrome(); // the page box, the slider and the portion's ring: one page or two
   }
   /* +1 = next page in reading order. In page-by-page mode the new page slides in from the side, like a book. */
   function turn(dir) {
     if (!st) return;
-    if (st.spread) return turnSpread(dir);
+    if (st.spread) return st.paged ? turnSpread(dir) : step(dir); // zoomed in: the reading step
     const to = U.clamp(st.cur + dir, 1, st.N);
     if (to === st.cur) return;
     if (!st.paged) return goTo(to, true);
@@ -1280,7 +1515,12 @@
   function turnSpread(dir) {
     const s0 = slotOf(st.cur), s = U.clamp(s0 + dir, 0, slotOf(st.N));
     if (s === s0) return;
-    jumpTo(s * st.slotH);
+    if (rows()) {
+      // rows: the next spread's first page not read yet (back: the last band of its second page, next to here)
+      const pr = pairOf(s), p = dir > 0 ? firstUnread(s) : pr[pr.length - 1];
+      st.aim = p;
+      toStop(p, dir < 0);
+    } else jumpTo(s * st.slotH);
     update();
     if (reduced()) return;
     const from = (dir > 0) === bookRTL() ? -1 : 1;
@@ -1310,6 +1550,7 @@
   function focusOn(p, back) {
     if (!st || !st.spread || !(p >= 1) || p === st.cur || slotOf(p) !== slotOf(st.cur)) return;
     if (p < st.cur && !back) return;
+    if (rows() && !st.both) return; // zoomed onto one page: the page under the eye-line is the one (§4 A)
     pageChanged(p);
   }
   /* §4, the one new rule: going on from a spread while its first page is the one being read, the first page takes
@@ -1327,6 +1568,347 @@
     if (tm >= leaveNeed(m)) markSeen(m);
   }
   R.pagesOnScreen = () => (st ? onScreen() : []);
+  /* «الصفحتين مش قدام بعض؟ بدّلهم» (⋯ «العرض», in «صفحتين»): a scan that starts on another leaf pairs wrongly (the
+     inner margins end up outside); this shifts the pairing by one for this book on this device (pair:<book>: 0 = the
+     cover alone, 1 = pages 1 and 2 together). Every page's side flips with it (sideOf), the single-page book look too. */
+  function flipPairs() {
+    if (!st) return;
+    const p = st.cur;
+    st.pairShift ^= 1;
+    U.store.set('pair:' + st.bookId, st.pairShift);
+    st.vis = st.mapFrom = st.stepT = null;
+    st.aim = p;
+    geom();
+    redrawOverlays(); // the marks' sides («وقفت هنا» dots on the outer edge, the tab)
+    goTo(p, false);
+    st.gen++;
+    update();
+    zoomUi();
+    chrome();
+    if (st.fitMode && !st.paged) spreadFit('refit', { p }); // the words across: their reach changes with the sides
+  }
+  /* «صفحتين»: the zoom kept for this book and way of holding the screen ('fit' | 'text' | a number). The homes: both
+     pages whole on a wide screen, the words across sideways and upright. Upright never opens on both pages whole
+     (letters too small to read there); a wide screen keeps «كبّر الكلام» ('text') when it was picked there. */
+  function spreadKept(v, sh) {
+    let k = v && typeof v === 'object' ? v[sh] : sh === 'up' ? null : v;
+    if (k == null || k === 0.01) k = sh === 'wide' ? 'fit' : 'text';
+    if (sh === 'up' && k === 'fit') k = 'text';
+    if (sh === 'wide' && k === 'text' && !(v && typeof v === 'object')) k = 'fit'; // (an old single value: the sideways home)
+    return k;
+  }
+  const firstUnread = (s) => {
+    const has = readTest(D.prog(st.bookId));
+    return pairOf(s).find((q) => !has(q)) || pairOf(s)[0];
+  };
+  /* «على قد الكلام» for a spread: the largest zoom at which the words fit across the screen — one page's upright on
+     a phone (a scan: the page across), both pages' sideways (from the outer edge of the words on one page to the
+     outer edge on the other, the marks' room kept outside each, the gutter whole) — and on a wide screen bounded by
+     the text block's height too (the cropped slot: the white margins and the blank top and foot fall outside). 0:
+     hardly more than both whole. */
+  function spreadTextZoom() {
+    if (!st.spreadPref || !(st.land || narrow() || st.shape === 'wide')) return 0;
+    const pr = pairOf(slotOf(st.cur)), r = roomX();
+    let w;
+    if (narrow()) w = st.tb ? (r.w - MARGIN_S - MARGIN_E) / colW() : r.w - (st.gutter || 6) * 2;
+    else {
+      if (!st.tb) return 0;
+      const reach = (side) => {
+        const q = pr.find((x) => sideOf(x) === side);
+        const c = (q && colOf(q)) || st.tb;
+        return side === 'r' ? c[1] : 1 - c[0];
+      };
+      w = (r.w - MARGIN_S * 2) / (reach('r') + reach('l'));
+      if (!st.land) {
+        // wide: the block of words, top to foot, fits between the bars (a step is then the whole spread)
+        const [tH, bH] = barRoom(), yb = (st.tbx && st.tbx.y) || [0, 1];
+        const wm = Math.max(...pr.map((q) => size(q)[0])), hm = Math.max(...pr.map((q) => size(q)[1]));
+        w = Math.min(w, ((st.sc.clientHeight - tH - bH - 16) * wm) / (hm * Math.max(0.2, yb[1] - yb[0])));
+      }
+    }
+    const z = Math.floor((w / st.baseW) * 1000) / 1000;
+    return z >= (st.pageZ || st.fitZ) * 1.06 ? Math.min(z, 4) : 0;
+  }
+  /* the home of a spread on this screen, as a zoom: the words across (sideways, upright) or both pages whole */
+  const spreadHomeZ = () => (st.shape !== 'wide' && spreadTextZoom()) || st.fitZ;
+  /* To the words across (st.fitMode, kept as 'text'). how 'auto': the book just opened (it lands where it was asked
+     to: a note, a heading, «وقفت هنا», the first page not read); to: a page (and line) to land on; else from both
+     pages whole the page being read, and in rows the line a third down the screen stays. */
+  async function spreadFit(how, to) {
+    const s0 = st, u0 = st.userAt;
+    await textBounds();
+    if (st !== s0 || (how === 'auto' && st.userAt !== u0)) return;
+    const l0 = how === 'auto' ? st.land0 : null;
+    st.land0 = null;
+    const z = spreadTextZoom();
+    if (!z) {
+      if (how === 'user') U.toast(!st.tb ? L('الكتاب ده مالوش هوامش نقصّها', 'This book has no margins to crop', 'لا توجد هوامش لقصّها في هذا الكتاب') : L('الكلام كبير كفاية على الشاشة دي', 'The text is big enough on this screen', 'النص كبير بما يكفي على هذه الشاشة'));
+      st.fitMode = false;
+      if (!st.paged) setZoom(st.fitZ);
+      return;
+    }
+    // the first time upright on this device: the open book shows a moment, then the view pulls in to the half being
+    // read (so the reader sees where the facing page is)
+    const pull = st.paged && narrow() && !to && !U.store.get('rdSpPull', false);
+    if (pull) {
+      U.store.set('rdSpPull', true);
+      if (!reduced()) {
+        st.holdPaint = false;
+        update();
+        await new Promise((r) => setTimeout(r, 900));
+        if (st !== s0 || !st.paged || !st.spreadPref) return;
+      }
+    }
+    const sc = st.sc, from = st.paged, p = st.cur;
+    const r0 = pull && !reduced() ? new Map(pairOf(slotOf(p)).map((q) => [q, st.els.get(q) && st.els.get(q).getBoundingClientRect()])) : null;
+    const a = anchorAt(sc.clientWidth / 2, sc.clientHeight * 0.33);
+    setZoom(z);
+    st.fitMode = true;
+    savePrefs();
+    st.aim = p;
+    if (to) {
+      st.aim = to.p;
+      if (to.fy != null) landOn(to.p, to.fy, null, to.ay);
+      else toStop(to.p);
+    }
+    else if (l0 && l0.nid) goToNote(l0.p, l0.nid);
+    else if (l0 && l0.y != null) goToY(l0.p, l0.y);
+    else if (l0 && l0.pl && (l0.pl.y > 0.02 || l0.pl.x != null)) landOn(l0.p, l0.pl.y || 0, l0.pl.x);
+    else if (l0 || from) goTo(p, false);
+    else landOn(a.p, a.fy, null, 0.33);
+    st.atTop = 0;
+    update();
+    zoomUi();
+    chrome();
+    if (r0) pullIn(r0.get(st.cur));
+    if (narrow() && !st.both) spTip('first');
+  }
+  /* the pull-in: the page being read grows from where it sat in the open book to where it is now (one transform on
+     the pages, nothing laid out again) */
+  function pullIn(b) {
+    const el = st.els.get(st.cur);
+    if (!b || !el || !b.width || !st.pagesEl.animate) return;
+    const n = el.getBoundingClientRect(), pe = st.pagesEl.getBoundingClientRect();
+    if (!n.width) return;
+    const s = b.width / n.width, xn = n.left - pe.left, yn = n.top - pe.top;
+    const tx = b.left - n.left + xn * (1 - s), ty = b.top - n.top + yn * (1 - s);
+    st.pullAt = Date.now();
+    st.pagesEl.animate([{ transformOrigin: '0 0', transform: `translate(${tx}px, ${ty}px) scale(${s})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 650, easing: 'cubic-bezier(.3,.7,.2,1)' });
+  }
+  /* §3, upright at home: a pan that leaves the view between the two halves settles on the half that has more of the
+     screen (once the finger is up and the scroll has stopped) */
+  function settleSoon() {
+    if (!st) return;
+    clearTimeout(st.settleT);
+    if (!(rows() && narrow() && st.fitMode && st.mode === 'none')) return;
+    const s0 = st;
+    let last = '';
+    const check = () => {
+      if (st !== s0 || !rows() || !st.fitMode || st.both || st.mode !== 'none') return;
+      if (Date.now() - (st.swiped || 0) < 700 || Date.now() - (st.pinchAt || 0) < 700) return; // a turn, a pinch
+      const sc = st.sc, L0 = sc.scrollLeft, now = Math.round(sc.scrollTop) + ',' + Math.round(L0);
+      if (now !== last) {
+        last = now;
+        st.settleT = setTimeout(check, 120);
+        return;
+      }
+      const W = sc.clientWidth, pr = pairOf(slotAt(sc.scrollTop + sc.clientHeight * 0.33));
+      const vis = (q) => Math.max(0, Math.min(L0 + W, st.lx[q] + st.ws[q]) - Math.max(L0, st.lx[q]));
+      const q = pr.slice().sort((u, v) => vis(v) - vis(u))[0];
+      if (!q) return;
+      const to = U.clamp(Math.round(colLeft(q, false)), 0, sc.scrollWidth - W);
+      if (Math.abs(to - L0) <= 4) return;
+      sc.scrollTo({ left: to, behavior: reduced() ? 'auto' : 'smooth' });
+    };
+    st.settleT = setTimeout(check, 160);
+  }
+  /* The facing-page pill (§3, upright at home): at the foot of the first page of a spread, its facing page not read
+     yet, «‹ ص ١٧» at the spine's side of the screen; a tap glides to the facing page's head. Scrolling straight down
+     would go to the next spread and skip it. It goes after 6 s, when the foot leaves the screen or on a tap; once a
+     visit. */
+  function pillUi() {
+    const rd = st.root.querySelector('.rd');
+    let el = rd.querySelector('#rd-face');
+    const pr = pairOf(slotOf(st.cur)), v = st.vis;
+    let show = false;
+    if (st.spread && rows() && narrow() && st.fitMode && !st.both && st.mode === 'none' && pr.length > 1 && st.cur === pr[0] && v && v.slot === slotOf(st.cur) && v.pill !== 'gone') {
+      const yb = (st.tbx && st.tbx.y) || [0, 1];
+      const foot = st.tops[pr[0]] + yb[1] * st.hs[pr[0]], sc = st.sc;
+      // the foot on screen, reached by scrolling down the page or after a few seconds on it (a page that fits)
+      // (v.secs: seconds on the first page, looking around too; tick)
+      const there = foot <= sc.scrollTop + sc.clientHeight - barRoom()[1] && (v.down || (v.secs || 0) >= 6);
+      show = there && !readTest(D.prog(st.bookId))(pr[1]);
+    }
+    if (show && v.pill === 'on') return;
+    if (!show) {
+      if (el && !el.hidden) faceOff(v && v.pill === 'on' ? 'gone' : null);
+      return;
+    }
+    const m = pr[1], side = sideOf(m); // the facing page is that way: the pill sits on the spine's side
+    if (!el) {
+      el = document.createElement('button');
+      el.id = 'rd-face';
+      el.className = 'rd-face';
+      el.dataset.act = 'face';
+      rd.appendChild(el);
+    }
+    el.dataset.side = side;
+    el.dataset.p = m;
+    el.innerHTML = side === 'l' ? `${U.icon('back')}<span>${L('ص', 'p.')} ${L.num(m)}</span>` : `<span>${L('ص', 'p.')} ${L.num(m)}</span>${U.icon('fwd')}`;
+    el.setAttribute('aria-label', L(`الصفحة اللي جنبها: ص ${L.num(m)}`, `The facing page: p. ${m}`, `الصفحة المقابلة: ص ${L.num(m)}`));
+    el.hidden = false;
+    // above the «بتتصفّح» card when it shows (looking around)
+    const bw = rd.querySelector('#rd-browse');
+    el.style.bottom = bw && !bw.hidden && bw.offsetHeight ? Math.round(rd.getBoundingClientRect().bottom - bw.getBoundingClientRect().top + 10) + 'px' : '';
+    v.pill = 'on';
+    requestAnimationFrame(() => el.classList.add('in'));
+    clearTimeout(st.faceT);
+    st.faceT = setTimeout(() => st && faceOff('gone'), 6000);
+  }
+  function faceOff(mark) {
+    const el = st.root.querySelector('#rd-face');
+    clearTimeout(st.faceT);
+    if (mark && st.vis) st.vis.pill = mark;
+    else if (st.vis && st.vis.pill === 'on') st.vis.pill = null;
+    if (!el || el.hidden) return;
+    el.classList.remove('in');
+    setTimeout(() => el && !el.classList.contains('in') && (el.hidden = true), 220);
+  }
+  /* the pill tapped: to the facing page's head, gliding across the spine */
+  function faceGo(m) {
+    faceOff('gone');
+    if (!rows() || slotOf(m) !== slotOf(st.cur)) return;
+    const to = stopsOf(slotOf(m)).find((x) => x.p === m);
+    if (!to) return;
+    st.stepT = null;
+    glide(to.top, to.left); // the eye-line rule makes it the page being read as it lands (§4 A)
+  }
+  /* the zoom kept for this way of holding the screen, applied ('text' | 'fit' | a number) */
+  function spreadHome(k) {
+    if (k === 'text') return spreadFit('refit');
+    st.fitMode = false;
+    if (typeof k === 'number') setZoom(k);
+    else if (!st.paged) setZoom(st.fitZ);
+  }
+  /* A double tap in a spread (§3): zoomed past home → home, on the tapped page; at home on a wide screen → that page
+     across the room (at most twice the whole spread), at the tapped spot; at home on a phone → both pages whole, and
+     from there → home on the tapped page. A double tap on the second page is a sign (§4). */
+  function spreadDouble(x, y) {
+    const a = anchorAt(x, y), q = a.p, H = st.sc.clientHeight;
+    focusOn(q);
+    st.mapFrom = null;
+    st.aim = q;
+    const home = spreadHomeZ();
+    if (st.paged) {
+      if (home > st.fitZ) return spreadFit('refit', { p: q, fy: a.fy, ay: y / H });
+      return setZoom(Math.min(st.fitZ * 2, (st.fitZ * roomX().w * 0.94) / Math.max(1, st.ws[q])), x, y, a);
+    }
+    st.aim = q;
+    if (st.zoom > home * 1.05) return home > st.fitZ ? spreadFit('refit', { p: q, fy: a.fy, ay: y / H }) : setZoom(st.fitZ);
+    setZoom(st.fitZ);
+    spTip('over');
+  }
+  /* The little map in the dock (upright and wide, while one page is across): which half is on screen; a tap shows
+     both pages, and from there a tap on a page (or the map again) goes back. */
+  function mapTap() {
+    if (!st || !st.spreadPref) return;
+    if (st.paged) return st.mapFrom ? spreadBack(st.cur) : undefined;
+    st.mapFrom = { z: st.zoom, text: !!st.fitMode, p: st.cur, top: st.sc.scrollTop, left: st.sc.scrollLeft };
+    st.aim = st.cur;
+    setZoom(st.fitZ);
+    st.lastTop = st.sc.scrollTop; // the jump is not a scroll of the reader's: the dock (and the map) stay
+    spTip('over');
+    chrome();
+  }
+  async function spreadBack(q) {
+    const m = st.mapFrom, s0 = st;
+    st.mapFrom = null;
+    if (!m) return;
+    st.aim = q;
+    if (m.text) await spreadFit('refit', { p: q });
+    else setZoom(m.z), toStop(q);
+    if (st !== s0 || st.paged) return;
+    // back on the page it came from: the very spot
+    if (q === m.p) (st.aim = q), jumpTo(m.top), (st.sc.scrollLeft = m.left);
+    st.lastTop = st.sc.scrollTop; // the dock (and the map) stay
+    update();
+    chrome();
+  }
+  function spreadUi() {
+    const row = st.root.querySelector('.rd-botrow');
+    if (!row) return;
+    let b = row.querySelector('.rd-map');
+    const on = !!st.spreadPref && !!st.spread && !st.land && ((rows() && !st.both) || (st.paged && !!st.mapFrom));
+    if (!b && !on) return;
+    if (!b) {
+      b = document.createElement('button');
+      b.className = 'tool rd-map';
+      b.dataset.act = 'spmap';
+      b.dir = 'ltr';
+      b.innerHTML = '<i class="ml"></i><i class="mr"></i>';
+      row.insertBefore(b, row.querySelector('.rd-pg'));
+    }
+    b.hidden = !on;
+    if (!on) return;
+    const scr = onScreen(), pr = pairOf(slotOf(st.cur));
+    for (const sd of ['l', 'r']) {
+      const q = pr.find((x) => sideOf(x) === sd);
+      const i = b.querySelector('.m' + sd);
+      i.classList.toggle('none', !q);
+      i.classList.toggle('on', !!q && scr.includes(q));
+    }
+    const t = st.paged ? L('ارجع للصفحة', 'Back to the page', 'عُد إلى الصفحة') : L('اعرض الصفحتين', 'Show both pages', 'اعرض الصفحتين');
+    if (b.getAttribute('aria-label') !== t) (b.setAttribute('aria-label', t), (b.title = t));
+  }
+  /* The spread's two tips, upright on a phone: the first time the words are across, where the facing page is
+     (once); in both pages whole, how to get back to one (each time, for a moment). */
+  function spTip(kind) {
+    if (!st || !narrow()) return;
+    if (kind === 'first' && U.store.get('rdSpTip', false)) return;
+    let t;
+    if (kind === 'first') {
+      const m = mateOf(st.cur);
+      if (!m) return;
+      U.store.set('rdSpTip', true);
+      t = sideOf(m) === 'l'
+        ? L('الصفحة التانية على الشمال: اسحب، أو دوس على حافة الشاشة', "The facing page is to the left: swipe, or tap the screen's edge", 'الصفحة المقابلة إلى اليسار: اسحب، أو اضغط حافة الشاشة')
+        : L('الصفحة التانية على اليمين: اسحب، أو دوس على حافة الشاشة', "The facing page is to the right: swipe, or tap the screen's edge", 'الصفحة المقابلة إلى اليمين: اسحب، أو اضغط حافة الشاشة');
+    } else t = L('دوس مرتين على صفحة تقرّبها', 'Double-tap a page to zoom in', 'انقر مرتين على صفحة لتقريبها');
+    const rd = st.root.querySelector('.rd');
+    let el = rd.querySelector('#rd-sptip');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'rd-sptip';
+      el.className = 'rd-sptip';
+      el.setAttribute('role', 'status');
+      rd.appendChild(el);
+    }
+    el.dataset.k = kind;
+    el.textContent = t;
+    el.hidden = false;
+    requestAnimationFrame(() => el.classList.add('in'));
+    clearTimeout(st.spTipT);
+    const off = () => {
+      document.removeEventListener('pointerdown', off, true);
+      clearTimeout(st && st.spTipT);
+      el.classList.remove('in');
+      setTimeout(() => !el.classList.contains('in') && (el.hidden = true), 250);
+    };
+    setTimeout(() => document.addEventListener('pointerdown', off, true), 400);
+    if (st) st.spTipT = setTimeout(off, kind === 'first' ? 7000 : 3500);
+  }
+  /* «الفهرس» in both pages whole: the heading's mark on page p, at line y, flashes */
+  function flashHead(p, y) {
+    setTimeout(() => {
+      const ms = st && [...st.root.querySelectorAll(`.pg[data-p="${p}"] .hdm`)];
+      if (!ms || !ms.length) return;
+      const m = ms.sort((u, v) => Math.abs(parseFloat(u.style.top) - y * 100) - Math.abs(parseFloat(v.style.top) - y * 100))[0];
+      if (Math.abs(parseFloat(m.style.top) - y * 100) > 4) return;
+      m.classList.remove('flash');
+      void m.offsetWidth;
+      m.classList.add('flash');
+    }, 120);
+  }
   const bookRTL = () => st.book.lang !== 'en';
   /* A mouse (or a pen with hover) on a screen with room: «صفحة صفحة» gets a round arrow each side of the page, in
      the book's direction (in an Arabic book the next page is on the left). Phones and touch never see them. */
@@ -1449,13 +2031,14 @@
     // «صفحتين»: the spread at the line a third down the screen, and which of its pages is being read (§4); whole
     // pairs are drawn
     const sp = st.spread && st.lx;
-    const cur = sp ? focusNow(slotAt(top + h * 0.33)) : atEnd ? st.N : pageAt(top + h * 0.33);
+    const cur = sp ? spreadCur(top, h) : atEnd ? st.N : pageAt(top + h * 0.33);
     const first = Math.max(1, pageAt(top - h * 0.6));
     const last = sp ? Math.min(st.N, Math.max(...pairOf(slotAt(top + h * 1.6)))) : Math.min(st.N, pageAt(top + h * 1.6));
     const lo = Math.max(1, Math.min(first, cur - 1));
     const hi = Math.min(st.N, Math.max(last, cur + 2));
     for (let p = lo; p <= hi; p++) if (!st.els.has(p)) st.els.set(p, makeEl(p));
-    const keep = st.zoom >= 2.5 ? 1 : st.zoom >= 1.6 ? 2 : st.zoom > 1.15 ? 4 : KEEP;
+    const keep0 = st.zoom >= 2.5 ? 1 : st.zoom >= 1.6 ? 2 : st.zoom > 1.15 ? 4 : KEEP;
+    const keep = st.spread ? Math.max(2, keep0) : keep0; // a spread: whole pairs
     for (const [p, el] of st.els) {
       if (p < cur - keep || p > cur + keep) {
         if (p < lo - 1 || p > hi + 1) {
@@ -1475,8 +2058,12 @@
         if (part && !st.trim.has(p) && !(st.lineCache && st.lineCache.has(p)) && (part.pdf || part.local)) pageLines(p); // no part: a book with no file
       }
     if (cur !== st.cur) pageChanged(cur);
-    // this visit to a spread: the seconds its first page had with both pages in view (pot, for the pass-on rule)
-    if (sp && (!st.vis || st.vis.slot !== slotOf(st.cur))) st.vis = { slot: slotOf(st.cur), pot: 0 };
+    else if (sp && st.both !== st.bothWas) (chrome(), st.panel && panelFollow()); // one page or two in view: the page box, the ring, the map, the panel's lit notes
+    st.bothWas = st.both;
+    // this visit to a spread: the seconds its first page had with both pages in view (pot, for the pass-on rule);
+    // deep: the eye-line went below 60% of it (the second pass)
+    if (sp && (!st.vis || st.vis.slot !== slotOf(st.cur))) st.vis = { slot: slotOf(st.cur), pot: 0, deep: false };
+    if (sp) pillUi(); // the facing-page pill (upright at home)
     hdStrip();
     turnUi();
     pump();
@@ -1567,6 +2154,11 @@
       if (st.spread) st.aim = p; // p's spread, with p as the page being read
       jumpTo(slotY(p));
       smooth = false;
+    } else if (rows()) {
+      // rows: p's first stop (its half, the head of its words), p the page being read
+      st.aim = p;
+      toStop(p);
+      smooth = false;
     } else st.sc.scrollTo({ top: vTop(p) - topPad() + 8, behavior: smooth && !reduced() ? 'smooth' : 'auto' });
     if (flashNid) setTimeout(() => flash(flashNid), smooth ? 500 : 80);
     if (!smooth) update();
@@ -1584,7 +2176,17 @@
   function goToY(p, y) {
     if (!st) return;
     p = U.clamp(p | 0, 1, st.N);
-    if (st.paged || !(st.tops[p] >= 0)) return goTo(p, false);
+    if (st.paged || !(st.tops[p] >= 0)) {
+      goTo(p, false);
+      if (st.spread) flashHead(p, U.clamp(y, 0, 1)); // both pages whole: the heading's mark flashes
+      return;
+    }
+    if (rows()) {
+      // a spread zoomed in: that line 22% down the screen, p's words across
+      st.aim = p;
+      landOn(p, U.clamp(y, 0, 1), null, 0.22);
+      return update();
+    }
     restoreAnchor(Object.assign({ p, fy: U.clamp(y, 0, 1), ay: st.sc.clientHeight * 0.22 }, atText() ? fitX(p) : { fx: 0.5, ax: st.sc.clientWidth / 2 }));
     update();
   }
@@ -1595,7 +2197,9 @@
     const n = S.notes.get(nid) || (S.priv && S.priv.notes && S.priv.notes[nid]) || (S.myNotes && S.myNotes.get(nid));
     const r = n && n.rect;
     if (!r || st.paged || !(p >= 1 && p <= st.N)) return goTo(p, false, nid);
-    restoreAnchor(Object.assign({ p, fy: U.clamp((r.y || 0) + (r.h || 0) / 2, 0, 1), ay: st.sc.clientHeight * 0.4 }, atText() ? fitX(p) : { fx: U.clamp((r.x || 0) + (r.w || 0) / 2, 0, 1), ax: st.sc.clientWidth / 2 }));
+    const nfy = U.clamp((r.y || 0) + (r.h || 0) / 2, 0, 1), nfx = U.clamp((r.x || 0) + (r.w || 0) / 2, 0, 1);
+    if (rows()) (st.aim = p), landOn(p, nfy, nfx, 0.4); // a spread zoomed in: its half, across and down
+    else restoreAnchor(Object.assign({ p, fy: nfy, ay: st.sc.clientHeight * 0.4 }, atText() ? fitX(p) : { fx: nfx, ax: st.sc.clientWidth / 2 }));
     update();
     // then by the note itself, once its page is drawn (sizes may settle as the file loads): bring it to a bit
     // above the middle, and across when zoomed in; stop as soon as the reader touches the page
@@ -1609,7 +2213,7 @@
         const dy = er.top + er.height / 2 - (sr.top + st.sc.clientHeight * 0.4);
         const dx = er.left + er.width / 2 - (sr.left + st.sc.clientWidth / 2);
         if (Math.abs(dy) > 3) st.sc.scrollTop += dy;
-        if (st.zoom > 1.01 && Math.abs(dx) > 3) st.sc.scrollLeft += dx;
+        if ((rows() ? !colFits(p) : st.zoom > 1.01) && Math.abs(dx) > 3) st.sc.scrollLeft += dx; // a spread: only when its words don't fit across
         if (!flashed && tries > 1) (flashed = true), flash(nid);
       }
       if (++tries < 14) setTimeout(fix, 220);
@@ -1682,6 +2286,7 @@
     if (!inp || document.activeElement === inp) return;
     inp.value = pgText();
     inp.dir = st.spread ? (bookRTL() ? 'rtl' : 'ltr') : '';
+    inp.classList.toggle('two', onScreen().length > 1); // wide enough for «١٦–١٧» only while it shows two
   }
   /* A page counts as read when you go on from it after a few seconds on it (~4; ~10 past the end of my portion,
      where a look ahead is not reading), or after staying on it about as long as a page takes you (the last page
@@ -1700,19 +2305,25 @@
       st.activeSecs++;
       st.secsPending++;
     }
-    if (reading && !st.browsing) {
+    // «صفحتين» with letters too small to read (both pages whole on a phone held upright): an overview, nothing counts
+    if (reading && !st.browsing && !(st.spread && !legible())) {
       const t = (st.dwell.get(st.cur) || 0) + 1;
       st.dwell.set(st.cur, t);
       if (t === stayNeed()) markSeen(st.cur);
       // «صفحتين», the first page of the spread being read with both in view: its seconds are kept (the pass-on
       // rule); once it has had a page's worth of time, the next page's worth belongs to the second page
-      if (st.spread && st.vis && st.vis.slot === slotOf(st.cur)) {
+      if (st.spread && st.both && st.vis && st.vis.slot === slotOf(st.cur)) {
         const pr = pairOf(st.vis.slot);
         if (pr.length > 1 && st.cur === pr[0]) {
           st.vis.pot++;
           if (t >= stayNeed()) focusOn(pr[1]);
         }
       }
+    }
+    if (st.spread && st.lx && rows() && st.vis) {
+      // a page that fits the screen: the pill after a few seconds on its spread's first page
+      if (reading && st.cur === pairOf(st.vis.slot)[0]) st.vis.secs = (st.vis.secs || 0) + 1;
+      pillUi();
     }
     if (st.focus) focusTick(reading);
   }
@@ -1881,6 +2492,8 @@
     const was = st.mode;
     st.mode = st.mode === m ? 'none' : m;
     if (st.mode !== 'none') hideOrient(), hideOffer(); // the sideways hint never sits over a highlight or a note
+    // «صفحتين» upright, both pages whole (too small to mark): a mark tool first goes home on the page being read
+    if (st.mode !== 'none' && was === 'none' && st.spreadPref && st.paged && narrow() && spreadHomeZ() > st.fitZ) (st.mapFrom = null), spreadFit('refit', { p: st.cur });
     if (st.mode !== 'none' && R.marksPref() === 'none') R.setMarks('mine', true);
     st.root.querySelector('.rd').dataset.mode = st.mode;
     const hint = st.root.querySelector('#rd-hint');
@@ -2590,7 +3203,10 @@
       linesNow: (p) => (live() && st.lineCache && Array.isArray(st.lineCache.get(p)) ? st.lineCache.get(p) : null),
       goTo: (p) => live() && goTo(p, true), turn: (d) => live() && turn(d), retrim: () => live() && retrimSoon(),
       sign: (p) => live() && focusOn(p), // a stroke made on page p («صفحتين»: that page is the one being read)
+      // «صفحتين»: the pages on screen (both of the spread while both are in view), the open book on, zoomed in (rows)
+      pages: () => (live() ? onScreen() : []), spread: () => live() && !!st.spread, rows: () => live() && rows(),
       exit: () => live() && st.mode === 'ink' && setMode('ink'),
+      enter: () => live() && st.mode !== 'ink' && setMode('ink'), // a quick pen in the top bar (wide screens)
       compose: (p, rect, done) => live() && A.V.composeNote({ bookId: st.bookId, page: p, rect, crop: cropOf(p, rect), onlyMe: st.priv }, done),
     };
   }
@@ -2604,6 +3220,7 @@
         <button class="ib" data-act="close" aria-label="${L('رجوع', 'Back')}">${U.icon('back', 'flip')}</button>
         <div class="rd-title"><button class="rd-hstrip" id="rd-hstrip" data-act="hd-toc" hidden></button><b class="rd-bt" dir="auto">${st.priv ? `<span class="rd-lock" title="${L('كتاب ليك لوحدك', 'A book only you can see', 'كتاب لك وحدك')}">${U.icon('lock')}</span>` : ''}${U.esc(b.title)}</b><small class="rd-sub"><span class="rd-bt2" dir="auto">${U.esc(b.title)}</span><span id="rd-wird"></span></small></div>
         <span class="rd-today" id="rd-today" hidden title="${L('صفحات قريتها في الجلسة دي', 'Pages read this session', 'صفحات قرأتها في هذه الجلسة')}">${U.icon('scroll')}<b>+${L.num(0)}</b></span>
+        <div class="rd-qt" id="rd-qt" hidden></div>
         <div class="rd-acts">
           <div class="seg rd-wfit" id="rd-wfit" role="radiogroup" aria-label="${L('حجم الكلام', 'Text size', 'حجم النص')}" hidden><button type="button" role="radio" data-act="wfit" data-v="page">${L('الصفحة كلها', 'Whole page', 'الصفحة كاملة')}</button><button type="button" role="radio" data-act="wfit" data-v="text">${L('كبّر الكلام', 'Larger text', 'كبّر الكلام')}</button></div>
           <button class="ib hide-sm" data-act="zout" aria-label="${L('تصغير', 'Zoom out')}">${U.icon('zout')}</button>
@@ -2843,12 +3460,14 @@
     if (st.noteVisit && st.front === st.front0) return; // only visited a note: «وقفت هنا» stays where it was
     const old = placeOf(st.bookId);
     let p = st.front, y = 0, x = null;
-    if (st.spread) p = st.cur; // both pages whole: the page being read (reopening lands on its spread, on it)
+    if (st.spread && (st.paged || Math.abs(st.cur - st.front) > 1)) p = st.cur; // both pages whole: the page being read (reopening lands on its spread, on it)
     else if (!st.paged && Math.abs(st.cur - st.front) <= 1) {
-      const a = anchorAt(st.sc.clientWidth / 2, st.sc.clientHeight * 0.3);
+      let a = anchorAt(st.sc.clientWidth / 2, st.sc.clientHeight * 0.3);
+      // a spread zoomed in: the line under the eye-line on the page being read
+      if (st.spread && a.p !== st.cur) a = { p: st.cur, fy: (st.sc.scrollTop + st.sc.clientHeight * 0.3 - st.tops[st.cur]) / st.hs[st.cur], fx: (st.sc.scrollLeft + roomX().cx - pageLeft(st.cur)) / st.ws[st.cur] };
       p = a.p;
       y = U.clamp(r4(a.fy), 0, 0.98);
-      if (st.zoom > 1.01) x = U.clamp(r4(a.fx), 0, 1); // zoomed in: which part of the line, too
+      if (wideX()) x = U.clamp(r4(a.fx), 0, 1); // zoomed in: which part of the line, too
     }
     if (old && old.manual && old.p === p) return;
     if (old && old.p === p && Math.abs((old.y || 0) - y) < 0.01 && (x == null ? old.x == null : Math.abs((old.x || 0) - x) < 0.01)) return;
@@ -2903,7 +3522,7 @@
         <span class="rb-acts"><button class="btn sm ghost" data-act="browse-back">${U.icon('back', 'flip')}${L(`ارجع لمكانك (ص ${L.num(st.front)})`, `Back to p. ${st.front}`, `عُد إلى مكانك (ص ${L.num(st.front)})`)}</button>
         <button class="btn sm" data-act="browse-here">${U.icon('play', 'flip-rtl')}${L('كمّل من هنا', 'Read from here', 'تابِع من هنا')}</button></span>`;
   }
-  R._state = () => st && { front: st.front, browsing: st.browsing, cur: st.cur, place: placeOf(st.bookId), pending: st.pending, dwell: Object.fromEntries(st.dwell), spread: { pages: onScreen(), both: !!st.spread, slot: st.spread ? slotOf(st.cur) : null, way: st.way } };
+  R._state = () => st && { front: st.front, browsing: st.browsing, cur: st.cur, place: placeOf(st.bookId), pending: st.pending, dwell: Object.fromEntries(st.dwell), spread: { pages: onScreen(), both: !!st.spread && !!st.both, rows: rows(), slot: st.spread ? slotOf(st.cur) : null, way: st.way } };
 
   /* ---------- bookmarks ---------- */
   function toggleBookmark(p = st.cur) {
@@ -3066,6 +3685,7 @@
     }
     wirdProgress(curW, prog);
     aheadUi(curW);
+    spreadUi(); // the little map
     // finish prompt
     const pr = st.root.querySelector('#rd-prompt');
     let html = '';
@@ -3201,8 +3821,11 @@
           const t = sc.scrollTop;
           const dy = t - st.lastTop;
           if (Math.abs(dy) > 14) {
-            const byUser = Date.now() - (st.userAt || 0) < 600;
+            // a finger or the wheel (not a key: turning with the keys keeps the bars, as on a laptop they are where
+            // the page box and the tools are)
+            const mine = Date.now() - (st.userAt || 0) < 600, byUser = mine && st.userAt !== st.keyAt;
             const hide = byUser && dy > 0 && t > 120 && st.mode === 'none';
+            if (mine && dy > 0 && st.vis) st.vis.down = true; // «صفحتين»: the reader went down this spread (the facing-page pill)
             if (hide !== st.uiHidden) {
               st.uiHidden = hide;
               root.classList.toggle('ui-off', hide);
@@ -3226,7 +3849,8 @@
     // Page-by-page mode: horizontal swipe turns the page in the book's direction.
     let sw = null;
     sc.addEventListener('touchstart', (e) => {
-      sw = st && st.paged && st.mode === 'none' && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null;
+      // «صفحتين» zoomed in: a swipe pans; it turns only from the edge the view was already at (push past the edge)
+      sw = st && (st.paged || rows()) && st.mode === 'none' && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), l: sc.scrollLeft <= 1, r: sc.scrollLeft >= sc.scrollWidth - sc.clientWidth - 1 } : null;
     }, { passive: true });
     sc.addEventListener('touchend', (e) => {
       if (!sw || !st) return;
@@ -3234,12 +3858,20 @@
       const t = e.changedTouches[0];
       const dx = t.clientX - sw.x, dy = t.clientY - sw.y;
       const quick = Date.now() - sw.t < 700;
+      const s0 = sw;
       sw = null;
       if (quick && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        if (rows()) {
+          if (!(dx > 0 ? s0.l : s0.r)) return; // a pan
+          st.swiped = Date.now();
+          return turnSpread((dx > 0) === bookRTL() ? 1 : -1);
+        }
         st.swiped = Date.now();
         turn((dx > 0) === bookRTL() ? 1 : -1);
       }
     }, { passive: true });
+    // «صفحتين» upright at home: the last finger up after a pan, the view settles on a half (settleSoon)
+    sc.addEventListener('touchend', (e) => st && !e.touches.length && st.spreadPref && settleSoon(), { passive: true });
 
     root.addEventListener('click', (e) => {
       if (!st) return;
@@ -3274,12 +3906,18 @@
           turn((fx < 0.25) === bookRTL() ? 1 : -1);
           return;
         }
+        if (rows() && (fx < 0.22 || fx > 0.78)) {
+          // «صفحتين» zoomed in: the outer 22% of the screen is the reading step (half by half)
+          turn((fx < 0.22) === bookRTL() ? 1 : -1);
+          return;
+        }
         const now = Date.now();
         const lt = st.lastTap;
         if (lt && now - lt.t < 300 && Math.hypot(e.clientX - lt.x, e.clientY - lt.y) < 40) {
           // Double tap: zoom in on that spot, or back to fit (upright on a phone: «على قد الكلام», where it is)
           clearTimeout(st.tapT);
           st.lastTap = null;
+          if (st.spreadPref) return spreadDouble(e.clientX - r.left, e.clientY - r.top);
           const base = baseZoom();
           const tz = !st.pagedPref && narrow() && st.tb ? textZoom(st.tb) : 0;
           const home = tz || base;
@@ -3291,8 +3929,11 @@
         }
         st.lastTap = { t: now, x: e.clientX, y: e.clientY };
         clearTimeout(st.tapT);
+        // both pages whole, reached by the little map: a tap on a page goes back to it
+        const back = st.spread && st.paged && st.mapFrom && e.target.closest('.pg') ? +e.target.closest('.pg').dataset.p : 0;
         st.tapT = setTimeout(() => {
           if (!st) return;
+          if (back) return spreadBack(back);
           st.uiHidden = !st.uiHidden;
           root.classList.toggle('ui-off', st.uiHidden);
           if (st.uiHidden) dockOpen(false);
@@ -3303,6 +3944,8 @@
       const act = t.dataset.act;
       if (act === 'close') R.close();
       else if (act === 'turn') turn(+t.dataset.d || 1);
+      else if (act === 'spmap') mapTap();
+      else if (act === 'face') faceGo(+t.dataset.p);
       else if (act === 'ctx') ctxDo(t);
       else if (act === 'zin') setZoom(st.zoom * 1.2);
       else if (act === 'zout') setZoom(st.zoom / 1.2);
@@ -3441,7 +4084,7 @@
       // one press, one page (a spread: the next two): the page's own keys (onKey) don't turn it again
       e.preventDefault();
       e.stopPropagation();
-      if (st.spread) turn(d);
+      if (st.spread) turnSpread(d);
       else goTo(st.cur + d, false);
     });
 
@@ -3493,8 +4136,10 @@
       // the pen on: two fingers moving with no real pinch are a move of the page, not a zoom (the fit stays)
       const inkPan = st.mode === 'ink' && Math.abs(p.s - 1) < 0.06;
       const fm = st.fitMode;
+      if (st.spread && !inkPan) focusOn(p.a.p); // «صفحتين»: a pinch on the second page is a sign (§4)
       setZoom(inkPan ? p.z0 : p.z0 * p.s, p.ax + p.dx, p.ay + p.dy, p.a);
       if (inkPan) st.fitMode = fm;
+      else if (st.spreadPref && st.paged && p.s < 1) spTip('over');
       // the pen on, page by page: a sideways two-finger swipe turns the page
       if (st.mode === 'ink' && st.paged && Math.abs(p.s - 1) < 0.08 && Math.abs(p.dx) > 55 && Math.abs(p.dx) > Math.abs(p.dy) * 1.5) {
         st.swiped = Date.now();
@@ -3520,7 +4165,7 @@
     // letters by the key's place (e.code), so an Arabic keyboard layout works too
     const c = e.code || '';
     const at = (sel) => e.target.closest && e.target.closest(sel);
-    st.userAt = st.activeAt = Date.now();
+    st.userAt = st.activeAt = st.keyAt = Date.now(); // keyAt: a scroll by a key never hides the bars (the scroll handler)
     keepAwake(true);
     // a key that moves, from inside the notes panel or a card: that list scrolls, not the book; Space and Enter on a
     // focused button press the button
@@ -3535,6 +4180,10 @@
       else if (st.mode !== 'none') setMode(st.mode);
       else if (st.panel) togglePanel(false);
       else R.close();
+    } else if (st.spread && (side || k === 'PageDown' || k === 'PageUp' || k === ' ' || (st.paged && (k === 'ArrowDown' || k === 'ArrowUp')))) {
+      // «صفحتين», whole or zoomed in: ← → (by the book's direction), Space, PgDn / PgUp are the reading step
+      e.preventDefault();
+      turn((side ? (k === 'ArrowLeft') === bookRTL() : !back && k !== 'ArrowUp') ? 1 : -1);
     } else if (side && !st.paged && sc.scrollWidth > sc.clientWidth + 4) {
       // zoomed in wider than the screen while scrolling: left and right move across the page (the browser's own)
     } else if (side || (st.paged && (k === 'PageDown' || k === 'PageUp' || k === ' ' || k === 'ArrowDown' || k === 'ArrowUp'))) {
@@ -3577,7 +4226,8 @@
     else if (c === 'Digit0' || c === 'Numpad0') {
       // back to the fit, as a double tap does
       const tz = !st.pagedPref && narrow() && st.tb ? textZoom(st.tb) : 0;
-      if (tz) fitText('refit');
+      if (st.spreadPref) spreadHomeZ() > st.fitZ ? spreadFit('refit') : setZoom(st.fitZ); // a spread: its home
+      else if (tz) fitText('refit');
       else setZoom(baseZoom());
     }
   }
@@ -3733,10 +4383,13 @@
   function panelFollow() {
     const el = st.root.querySelector('#rd-panel');
     if (!el || el.hidden || st.ptab !== 'notes' || !sidePanel(1100)) return;
+    // «صفحتين»: the notes of both pages on screen are lit, the page being read first (renderPanel's order)
+    if ((el.dataset.ord || '') !== panelOrd()) return renderPanel();
+    const scr = onScreen();
     const list = el.querySelector('.rp-list');
     let first = null, next = null;
     for (const it of el.querySelectorAll('.rp-item[data-nid]')) {
-      const p = +it.dataset.p, on = p === st.cur;
+      const p = +it.dataset.p, on = scr.includes(p);
       it.classList.toggle('cur', on);
       if (on && !first) first = it;
       if (p > st.cur && !next) next = it;
@@ -3799,10 +4452,14 @@
     const locked = list.filter((n) => A.V.isSpoiler && A.V.isSpoiler(n)).length;
     if (locked) list = list.filter((n) => !A.V.isSpoiler(n));
     const f = st.filter;
-    if (f === 'wird' && w) list = list.filter((n) => n.page >= w.from && n.page <= w.to);
+    const both = st.spread && st.both ? onScreen() : []; // «صفحتين»: the facing page's notes stay in the list too
+    if (f === 'wird' && w) list = list.filter((n) => (n.page >= w.from && n.page <= w.to) || both.includes(n.page));
     if (f === 'mine') list = list.filter((n) => n.by === S.me);
     if (f === 'q') list = list.filter((n) => n.kind === 'q');
-    list.sort((a, b2) => a.page - b2.page || String(a.at).localeCompare(String(b2.at)));
+    // «صفحتين» with both pages in view: the page being read first, its facing page right after (R.pagesOnScreen)
+    const scr = st.spread && st.both ? onScreen() : [];
+    const ord = (n) => (scr.length > 1 && n.page === st.cur ? Math.min(...scr) - 0.5 : n.page);
+    list.sort((a, b2) => ord(a) - ord(b2) || String(a.at).localeCompare(String(b2.at)));
     const chip = (id, label) => `<button class="chip${f === id ? ' on' : ''}" data-act="pfilter" data-f="${id}">${label}</button>`;
     el.innerHTML = `${head}
       <div class="chips">${w ? chip('wird', L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)) : ''}${chip('all', L('الكل', 'All'))}${chip('mine', L('بتوعي', 'Mine', 'ملاحظاتي'))}${chip('q', L('أسئلة', 'Questions'))}</div>
@@ -3811,8 +4468,11 @@
     if (!sidePanel(1100)) return;
     if (keepTab === 'notes:' + f) el.querySelector('.rp-list').scrollTop = keepTop;
     el.dataset.tab = 'notes:' + f;
+    el.dataset.ord = panelOrd();
     panelFollow();
   }
+  /* the order the notes panel was drawn in: in a spread with both pages in view it puts the page being read first */
+  const panelOrd = () => (st.spread && st.both && onScreen().length > 1 ? st.cur + ':' + onScreen().join() : '');
   function noteRow(n) {
     const likes = n.likes ? Object.values(n.likes).filter(Boolean).length : 0;
     const rc = n.replies ? Object.values(n.replies).filter(Boolean).length : 0;
@@ -3856,6 +4516,7 @@
             t: { scroll: L('تمرير متواصل', 'Continuous scrolling'), paged: L('صفحة صفحة', 'Page by page', 'صفحة صفحة'), spread: L('صفحتين', 'Two pages', 'صفحتان') }[k],
             fn: () => setWay(k),
           }))
+          .concat(st.spreadPref ? [{ ic: 'swap', t: L('الصفحتين مش قدام بعض؟ بدّلهم', "Pages don't face each other? Shift them", 'الصفحتان غير متقابلتين؟ بدّلهما'), fn: flipPairs }] : [])
           : [st.pagedPref
             ? { ic: 'scroll', t: L('تمرير متواصل', 'Continuous scrolling'), fn: () => setPaged(false) }
             : { ic: 'book', t: L('صفحة صفحة', 'Page by page', 'صفحة صفحة'), fn: () => setPaged(true) }]),
@@ -3934,16 +4595,22 @@
     // the screen's width already (the choice there is the screen's width or the book look, below)
     // a laptop or a tablet, scrolling: «الصفحة كلها» / «كبّر الكلام» in place of «على قد الكلام»
     const wide = wideOn();
-    const canText = !wide && !!tb && !st.land && (st.pagedPref ? narrow() : !!textZ);
+    // «صفحتين»: the words across, of one page upright on a phone, of both pages sideways
+    // (a wide screen: «الصفحتين كلهم / كبّر الكلام», two tiles as scrolling has)
+    const spw = spWide();
+    const canText = st.spreadPref ? !spw && !!spreadTextZoom() : !wide && !!tb && !st.land && (st.pagedPref ? narrow() : !!textZ);
     const atText = st.fitMode && canText;
     const atFit = !wide && !st.fitMode && Math.abs(st.zoom - baseZoom()) < 0.01;
     const sw =[['day', L('نهار', 'Day', 'نهار')], ['sepia', L('سيبيا', 'Sepia', 'سيبيا')], ['night', L('ليل', 'Night', 'ليل')]];
     const fitT = st.spreadPref ? L('الصفحتين كلهم', 'Both pages whole', 'الصفحتان كاملتان') : st.pagedPref ? L('الصفحة كلها', 'Whole page', 'الصفحة كاملة') : wide ? (st.fitMode && st.wpage ? L('الصفحة كلها', 'Whole page', 'الصفحة كاملة') : L('كبّر الكلام', 'Larger text', 'كبّر الكلام')) : L('ملء العرض', 'Fit width');
-    const wideRow = !wide ? '' : `<div class="rdm-ways rdm-wfit" role="radiogroup" aria-label="${L('حجم الكلام', 'Text size', 'حجم النص')}">${[
+    const wideRow = !(wide || spw) ? '' : `<div class="rdm-ways rdm-wfit" role="radiogroup" aria-label="${L('حجم الكلام', 'Text size', 'حجم النص')}">${(spw ? [
+      ['wpage', L('الصفحتين كلهم', 'Both pages whole', 'الصفحتان كاملتان'), L('الصفحتين على قد الشاشة', 'Both pages fit the screen', 'الصفحتان بقدر الشاشة')],
+      ['wtext', L('كبّر الكلام', 'Larger text', 'كبّر الكلام'), L('كلام الصفحتين بعرض الشاشة', "Both pages' words across the screen", 'نص الصفحتين بعرض الشاشة')],
+    ] : [
       ['wpage', L('الصفحة كلها', 'Whole page', 'الصفحة كاملة'), L('الصفحة على قد الشاشة', 'The page fits the screen', 'الصفحة بقدر الشاشة')],
       ['wtext', L('كبّر الكلام', 'Larger text', 'كبّر الكلام'), L('الكلام بحجم مريح، والصفحة تنزل', 'Comfortable letters, the page scrolls', 'النص بحجم مريح، والصفحة تنزل')],
-    ].map(([k, t, s]) => {
-      const on = !!st.fitMode && (k === 'wpage') === !!st.wpage;
+    ]).map(([k, t, s]) => {
+      const on = spw ? (k === 'wpage' ? !!st.paged : !!st.fitMode && !st.paged) : !!st.fitMode && (k === 'wpage') === !!st.wpage;
       return `<button type="button" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}" data-lk="${k}"><b>${t}</b><small>${s}</small></button>`;
     }).join('')}</div>`;
     // how the pages go, as two tiles that say what each does: sideways, the screen's width (bigger words) or the
@@ -3968,7 +4635,7 @@
     }).join('')}</div>`;
     return `<div class="rdm-row"><span class="rdm-l">${L('حجم الكلام', 'Text size', 'حجم النص')}</span>
         <div class="rdm-zoom"><button type="button" class="rdm-a" data-lk="zout" aria-label="${L('صغّر الكلام', 'Smaller text', 'صغّر النص')}"><span class="az s">${L('أ', 'A', 'أ')}</span><i>−</i></button><button type="button" class="rdm-pct${atFit ? ' on' : ''}" data-lk="fit" data-v="fit" aria-label="${fitT}"><b>${zoomText()}</b><small>${atText ? L('على قد الكلام', 'Fit the text', 'على قدر النص') : fitT}</small></button><button type="button" class="rdm-a" data-lk="zin" aria-label="${L('كبّر الكلام', 'Bigger text', 'كبّر النص')}"><span class="az">${L('أ', 'A', 'أ')}</span><i>+</i></button></div></div>
-      ${canText ? `<button type="button" class="rdm-text${atText ? ' on' : ''}" data-lk="text" aria-pressed="${!!atText}">${U.icon('fit')}<span>${L('على قد الكلام', 'Fit the text', 'على قدر النص')}<small>${L('الكلام بعرض الشاشة، من غير الهوامش البيضا', 'Text across the screen, without the white margins', 'النص بعرض الشاشة دون الهوامش البيضاء')}</small></span></button>` : ''}
+      ${canText ? `<button type="button" class="rdm-text${atText ? ' on' : ''}" data-lk="text" aria-pressed="${!!atText}">${U.icon('fit')}<span>${L('على قد الكلام', 'Fit the text', 'على قدر النص')}<small>${!st.spreadPref ? L('الكلام بعرض الشاشة، من غير الهوامش البيضا', 'Text across the screen, without the white margins', 'النص بعرض الشاشة دون الهوامش البيضاء') : st.land ? L('كلام الصفحتين بعرض الشاشة', "Both pages' words across the screen", 'نص الصفحتين بعرض الشاشة') : L('صفحة واحدة بعرض الشاشة', 'One page across the screen', 'صفحة واحدة بعرض الشاشة')}</small></span></button>` : ''}
       ${wideRow}
       ${full ? pagesRow : ''}
       <div class="rdm-row"><span class="rdm-l">${L('لون الصفحة', 'Page colour', 'لون الصفحة')}</span>
@@ -4474,7 +5141,9 @@
   R._step = (d) => st && turn(d); // for tests: the reading step (a spread: two pages)
   R._tick = (n = 1) => { for (let i = 0; i < n && st; i++) (st.activeAt = Date.now()), tick(); }; // for tests: n seconds of reading, now
   R._stayNeed = () => st && stayNeed();
-  R._spread = () => st && { on: !!st.spread, pref: !!st.spreadPref, way: st.way, shape: st.shape, pages: onScreen(), slot: st.spread ? slotOf(st.cur) : null, both: !!st.spread, pot: st.vis ? st.vis.pot : 0, lx: st.lx ? onScreen().map((q) => st.lx[q]) : null, ws: onScreen().map((q) => st.ws[q]), sides: onScreen().map((q) => sideOf(q)) };
+  R._stops = () => st && rows() && (() => { const ss = stopsOf(slotOf(st.cur)); return { at: stopNow(ss), list: ss.map((x) => x.p + ':' + x.top + ':' + x.left) }; })(); // for tests: the reading step's stops
+  R._dbl = (x, y) => st && st.spreadPref && spreadDouble(x, y); // for tests: a double tap at (x, y) on the scroller
+  R._spread = () => st && { on: !!st.spread, pref: !!st.spreadPref, way: st.way, shape: st.shape, pages: onScreen(), slot: st.spread ? slotOf(st.cur) : null, both: !!st.spread && !!st.both, rows: rows(), text: !!st.fitMode, zoom: st.zoom, fitZ: st.fitZ, legible: legible(), deep: !!(st.vis && st.vis.deep), map: (() => { const b = st.root.querySelector('.rd-map'); return b && !b.hidden ? [...b.querySelectorAll('i')].map((i) => (i.classList.contains('none') ? '-' : i.classList.contains('on') ? '1' : '0')).join('') : null; })(), pot: st.vis ? st.vis.pot : 0, lx: st.lx ? onScreen().map((q) => st.lx[q]) : null, ws: onScreen().map((q) => st.ws[q]), sides: onScreen().map((q) => sideOf(q)), shift: st.pairShift, pull: st.pullAt || 0 };
   R._counted = (p) => !!st && (st.pending.has(p) || U.rangesHas((D.prog(st.bookId) || {}).seen, p) || D.outboxHas(st.bookId, p));
   R._awake = () => !!st && (nativeAwake || (!!wakeLock && wakeLock !== 'pending') || !!st.awakeTried);
 

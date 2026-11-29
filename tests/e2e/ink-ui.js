@@ -171,12 +171,19 @@ async function showBars(p) {
     await T(450);
   }
 }
-/** The pen on: upright the tile sits in the dock's second row, behind the tools button. */
+/** The pen on: upright the tile sits in the dock's second row, behind the tools button; on a wide screen (the reader
+    ≥1000px) a quick tile in the top bar (wide-tools.js) starts it with the tool that was on. */
+const quickSel = (k) => (k === 'hl' || k === 'pen' ? `#rd-qt .qt-p[data-qk="${k}"].cur` : `#rd-qt [data-qk="${k}"]`);
 async function penOn(p) {
   await showBars(p);
   const sel = '.rd [data-tool="ink"]';
-  if (!(await p.isVisible(sel))) await p.click('.rd .rd-dockb');
-  await p.click(sel);
+  if (await p.isVisible('#rd-qt')) {
+    const t = await p.evaluate(() => window.A.Ink.prefs().tool);
+    await p.click((await p.isVisible(quickSel(t))) ? quickSel(t) : quickSel('pen'));
+  } else {
+    if (!(await p.isVisible(sel))) await p.click('.rd .rd-dockb');
+    await p.click(sel);
+  }
   await until(p, 'the strip', () => {
     const el = document.querySelector('#rd-ink');
     return el && !el.hidden && el.offsetWidth > 0 && el.dataset.fit;
@@ -194,6 +201,7 @@ async function penOff(p) {
 const pickTool = async (p, k) => {
   await p.evaluate(() => window.A.InkUI.card(null));
   if (await p.isVisible(`#rd-ink [data-ink="${k}"]`)) await p.click(`#rd-ink [data-ink="${k}"]`);
+  else if (await p.isVisible(quickSel(k))) await p.click(quickSel(k));
   else {
     await p.click('#rd-ink [data-ink="more"]');
     await p.click(`.ink-card [data-ink="${k}"]`);
@@ -604,8 +612,8 @@ const cardBox = (p) =>
       }, ['p']);
     }
 
-    for (const [w, h, fit, name] of [[1280, 800, 'l', '1280x800'], [820, 1180, 'm', '820x1180']]) {
-      await step(`${w}×${h}: the strip's size «${fit}» — six tools, the recent colours, undo and redo tiles${fit === 'l' ? ', the widths' : ''}`, async () => {
+    for (const [w, h, fit, name] of [[1280, 800, 'top', '1280x800'], [820, 1180, 'm', '820x1180']]) {
+      await step(fit === 'top' ? `${w}×${h}: the strip joins the quick tools in the top bar — the dot, «كمان», «تم»; six tools, colours, undo and redo there` : `${w}×${h}: the strip's size «${fit}» — six tools, the recent colours, undo and redo tiles`, async () => {
         await penOff(p);
         await closeBook(p);
         await p.setViewportSize({ width: w, height: h });
@@ -616,6 +624,21 @@ const cardBox = (p) =>
         assert(m.fit === fit, 'fit ' + m.fit);
         assert(!m.bad.length, 'outside: ' + m.bad.join(', '));
         assert(!m.small.length, 'small: ' + m.small.join(', '));
+        if (fit === 'top') {
+          // the tools, the colours, undo and redo are the quick tiles beside it (tests/e2e/wide-tools.js has the rest)
+          const q = await p.evaluate(() => ({ inTop: !!document.querySelector('#rd-ink').closest('.rd-top'), qk: [...document.querySelectorAll('#rd-qt [data-qk]')].filter((e) => e.offsetWidth).map((e) => e.dataset.qk) }));
+          assert(q.inTop, 'the strip is not in the top bar');
+          for (const k of ['hl', 'pen', 'er', 'undo', 'redo']) assert(q.qk.includes(k), 'quick tiles ' + q.qk.join(' '));
+          for (const k of ['dot', 'done']) assert(m.items.includes(k), 'missing ' + k);
+          await shot(p, `b30-strip-${name}`);
+          await pickTool(p, 'pen');
+          await openDot(p);
+          const b = await cardBox(p);
+          assert(b && b.in && !b.overBot && !b.small.length, 'dot card ' + JSON.stringify(b));
+          await shot(p, `b31-dot-${name}`);
+          await p.keyboard.press('Escape');
+          return m.items.join(' ') + ' | ' + q.qk.join(' ');
+        }
         for (const k of ['hl', 'pen', 'er', 'las', 'tx', 'sh', 'dot', 'undo', 'redo', 'more', 'done']) assert(m.items.includes(k), 'missing ' + k);
         assert(m.items.filter((k) => /^\d$|^[a-z]$|^#/.test(k)).length >= 4, 'recent colours ' + m.items.join(' '));
         if (fit === 'l') assert(m.items.filter((k) => /^[0-4]$/.test(k)).length >= 5, 'widths ' + m.items.join(' '));

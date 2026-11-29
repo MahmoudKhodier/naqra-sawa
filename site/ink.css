@@ -7,7 +7,8 @@
 :root[data-theme="dark"] { --k-ink: #a3b1c9; --k-ink-t: #a3b1c9; }
 /* While the pen is on the dock's row (upright, wide) or the tools rail (sideways) is the strip: the other tools,
    the slider, the page box and «أأ» give it their room, and the bars never hide. */
-.rd[data-mode="ink"] .rd-bot :is(.rd-dockb, .tool-eye-w, .rd-tools, .rd-scrub, .rd-pg, .rd-lookb, .rd-wtag, .rd-hint) { display: none !important; }
+.rd[data-mode="ink"] .rd-bot :is(.rd-dockb, .rd-tools, .rd-scrub, .rd-wtag, .rd-hint) { display: none !important; }
+.rd[data-mode="ink"]:not(.qt-in) .rd-bot :is(.tool-eye-w, .rd-pg, .rd-lookb) { display: none !important; } /* the strip in the top bar (T, below): the dock keeps them */
 .rd[data-mode="ink"] :is(.rd-top, .rd-bot) { transform: none !important; opacity: 1 !important; }
 .rd:not(.land)[data-mode="ink"] .rd-bot { padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); }
 .rd:not(.land)[data-mode="ink"] .rd-botrow { display: flex; align-items: center; }
@@ -221,3 +222,57 @@ svg.ink-l path.ink-loop { stroke: var(--lapis); stroke-linecap: round; stroke-li
 .pg > .ink-pill.rtl { transform: translate(-100%, -100%); }
 .ink-pill > button { min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 12px; background: var(--rd-btn); border: 1px solid var(--rd-sep, var(--line)); box-shadow: 0 2px 0 var(--rd-sep, var(--line)); color: var(--rd-ink); font: 600 15px/1 var(--f-ui); cursor: pointer; }
 .ink-pill > button.ok { background: var(--lapis-f, var(--lapis)); border-color: var(--lapis-fd, var(--lapis)); box-shadow: 0 2px 0 var(--lapis-fd, var(--lapis)); color: var(--on-lapis-f, #fff); }
+
+/* ==== T: the quick tools in the top bar (ink-ui.js UI.quick; a laptop, a tablet sideways: the reader ≥1000px wide) ==== */
+.rd-qt[hidden] { display: none !important; }
+.rd-qt { flex: none; display: flex; align-items: center; gap: 6px; margin-inline: auto; min-width: 0; color: var(--rd-ink); }
+.rd.qt-in:not(.land) .rd-title { flex: 0 1 auto; } /* the title keeps to its words; the room left goes around the tools */
+.qt-box { display: flex; align-items: center; gap: 6px; }
+/* each group one edged track with the lip (like .seg / the strip's track) */
+.qt-g { flex: none; display: flex; align-items: center; padding: 1px; border-radius: 15px; background: var(--rd-btn); box-shadow: inset 0 0 0 1px var(--rd-sep), 0 2px 0 var(--rd-sep); }
+.qt-t, .qt-p { position: relative; display: inline-grid; place-items: center; min-width: 44px; height: 44px; padding: 0; border: 0; border-radius: 14px; background: none; color: inherit; font: 700 var(--fs-sm)/1 var(--f-ui); white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .15s, color .15s, transform .1s; }
+.qt-t .ic { width: 22px; height: 22px; }
+.qt-t:active, .qt-p:active { transform: scale(.94); }
+.qt-t.on, .qt-p.on { background: var(--lapis-s); color: var(--lapis); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--lapis) 55%, transparent); }
+.qt-t.off { opacity: .4; cursor: default; }
+/* the reading tools carry their words while there is room */
+.qt-rt { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 10px; }
+.qt-rt[data-tool="hl"]:not(.on) .ic { color: var(--gold-t); }
+.qt-rt[data-tool="pin"]:not(.on) .ic { color: var(--jade); }
+.qt-t[data-g="er"]:not(.on) .ic { color: var(--rubric-t); }
+.qt-t[data-g="more"]:not(.on) .ic { color: var(--rd-ink3); }
+/* the quick pens stand on a piece of the paper, so their colours look as they will on the page */
+.qt-pens { background: var(--rd-page); }
+.qt-p { width: 44px; }
+.qt-pg { width: 20px; height: 32px; overflow: visible; transition: transform .15s; }
+.qt-pg .qf { fill: var(--c); }
+.qt-pg .qb { fill: color-mix(in srgb, var(--pg-ink) 28%, var(--rd-page)); }
+.qt-pg .qh { fill: var(--rd-page); opacity: .45; }
+.qt-pg .qo { fill: none; stroke: color-mix(in srgb, var(--pg-ink) 30%, transparent); stroke-width: 1; }
+.qt-p.on .qt-pg { transform: translateY(-2px); }
+.qt-sep { flex: none; align-self: stretch; width: 0; margin: 8px 2px; border-inline-start: 1px solid var(--rd-sep); }
+.qt-more { display: none; }
+/* the pen on: its strip (dot, widths, «كمان», «تم») joins the group */
+.rd-qt > .rd-ink { flex: none; width: auto; gap: 8px; }
+.rd-qt > .rd-ink .ink-done { margin-inline-start: 0; padding: 0 12px; }
+/* folding when it doesn't fit (ink-ui.js qMeasure, in turn): q-widths the widths go into the dot's card, q-words the
+   reading tools lose their words, q-read they step aside (the pen on), q-pens1 one pen of each (the one in use),
+   q-extras lasso/text/shapes into «⋯ كمان», q-ur undo and redo go (the pen off) */
+.rd-qt.q-widths .ink-wtrack { display: none; }
+.rd-qt.q-words .qt-rt { width: 44px; padding: 0; justify-content: center; }
+.rd-qt.q-words .qt-rt span { display: none; }
+.rd-qt.q-read .qt-read { display: none; }
+.rd-qt.q-pens1 .qt-p:not(.cur), .rd-qt.q-pens1 .qt-sep { display: none; }
+.rd-qt.q-extras .qt-x, .rd-qt.q-extras .ink-more2 { display: none; }
+.rd-qt.q-extras .qt-more { display: inline-grid; }
+.rd-qt.q-ur .qt-ur { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .qt-t:not(.on):not(.off):hover, .qt-p:not(.on):hover { background: var(--rd-btn-h); }
+  .qt-p:not(.on):hover .qt-pg { transform: translateY(-2px); }
+}
+:root.kbd .rd-qt :is(.qt-t, .qt-p):focus-visible { outline: 2px solid var(--lapis); outline-offset: 1px; }
+/* a card from the top bar hangs under its tile */
+.ink-card.down .ink-arrow { top: -8px; bottom: auto; border-width: 1px 0 0 1px; }
+/* the pen on with its strip up there: the dock keeps its resting layout (the eye, the page box, «أأ»; the eye's count not cut) */
+.rd.qt-in:not(.land)[data-mode="ink"] .rd-botrow { display: grid; }
+.rd.qt-in:not(.land)[data-mode="ink"] .rd-bot { padding-left: var(--gut-l); padding-right: var(--gut-r); }

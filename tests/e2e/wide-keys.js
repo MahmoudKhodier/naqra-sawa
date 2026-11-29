@@ -3,7 +3,7 @@
  * The reader with a mouse and a keyboard (laptop, 1440×900, a fine pointer) against the fake Supabase:
  * the right-click card on a line and each of its actions, a mouse drag that highlights with no tool on, the
  * page-by-page arrows in an Arabic and an English book, the keys by their place (e.code, so an Arabic layout
- * works), «?» / «؟», Space on a focused button, the slider's one page per press, keys inside the notes panel.
+ * works), «?» / «؟», Space on a focused button, no slider on a laptop (an arrow is one page), keys inside the notes panel.
  * And a phone (touch): a finger drag still scrolls.
  *
  *   node tests/e2e/wide-keys.js        # PASS/FAIL per step, exit 1 on any FAIL
@@ -378,9 +378,10 @@ const key = (p, k, code, extra = {}) =>
       await until(p, 'Shift+Space back', (c) => window.A.R.current().page === c, c1);
     }, ['ar']);
 
-    await step('The slider focused: one arrow press, one page', async () => {
+    await step('No slider on a laptop (owner, 2026-11-29): one arrow press is still one page', async () => {
       const c0 = await cur(p);
-      await p.focus('#rd-scrub');
+      assert(!(await p.isVisible('#rd-scrub')), 'the slider shows on the laptop');
+      await p.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
       await p.keyboard.press('ArrowLeft');
       await T(900);
       const c1 = await cur(p);

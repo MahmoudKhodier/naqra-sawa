@@ -134,7 +134,12 @@
   const HL = () => (K() && K().HL && K().HL.length ? K().HL : ['#f5c542', '#4fc59a', '#6f9cff', '#ff7aa2', '#b98bff', '#ff9f43']);
   const MAIN = ['hl', 'pen', 'er'];
   const EXTRA = ['las', 'tx', 'sh'];
-  const wide = () => fit === 'm' || fit === 'l';
+  const wide = () => fit === 'm' || fit === 'l' || fit === 'top';
+  /* the quick tools in the top bar (laptops, a tablet sideways): the folds in force (null: not shown) */
+  let qFolds = null;
+  const folded = (k) => !!(qFolds && qFolds.includes(k));
+  // the widths as a track in the bar (else they are in the dot's card)
+  const wBar = () => fit === 'l' || (fit === 'top' && !folded('widths'));
   const colourTool = (t) => t === 'hl' || t === 'pen' || t === 'tx' || t === 'sh' || t === 'las';
 
   /* the settings the tool that is on draws with: its colour and its width (an index into its list) */
@@ -256,6 +261,12 @@
     const p = prefs();
     const t = tool();
     const wd = wide();
+    if (fit === 'top') {
+      // in the top bar the quick tools beside it pick the tool, the colour, undo and redo: the strip keeps the dot,
+      // the widths, «كمان» and «تم»
+      const ws = t !== 'las' && (t !== 'er' || cur(t, p).mode === 'p') ? `<div class="ink-wtrack" role="group" aria-label="${T.dot()}">${widthBtns(t, p)}</div>` : '';
+      return `${dotBtn(t, p)}${ws}<button type="button" class="ink-b ink-more2" data-ink="more" aria-label="${T.more()}" title="${T.more()}">${ic('more')}</button><button type="button" class="ink-done" data-ink="done" title="${T.done()} (Esc)">${ic('done')}<b>${T.done()}</b></button>`;
+    }
     const tiles = (wd ? [...MAIN, ...EXTRA] : [...MAIN, 'more']).map((k) => toolTile(k, t, fit === 'l')).join('');
     const track = `<div class="ink-track" role="group" aria-label="${T.tile()}">${tiles}</div>`;
     let tray = dotBtn(t, p);
@@ -295,6 +306,7 @@
     pointer();
     refreshPill();
     if (card) fillCard();
+    if (fit === 'top') qSoon(); // the strip's width changed: the quick tools may fold or unfold
   }
   /* the undo and redo tiles and the dot (lasso: faded until something is selected), without rebuilding */
   function refresh() {
@@ -321,13 +333,14 @@
     if (!el || !live) return;
     let f;
     if (land()) f = 'rail';
+    else if (el.closest('.rd-qt')) f = 'top';
     else {
       const w = el.getBoundingClientRect().width || (rd() && rd().clientWidth) || 360;
       f = w < 340 ? 'xs' : w < 640 ? 's' : w < 1000 ? 'm' : 'l';
     }
     if (f !== fit) {
       fit = f;
-      if (card) UI.card(null);
+      if (card && !qBusy) UI.card(null); // (the quick tools trying the strip in the top bar keep it: render refills it)
       render();
     } else {
       placeCard();
@@ -394,12 +407,12 @@
     }
     if (t === 'er') {
       a.push(`<div class="ink-seg" role="radiogroup" aria-label="${T.er()}">${['s', 'p'].map((x) => `<button type="button" role="radio" data-ink-er="${x}" class="${x === c.mode ? 'on' : ''}" aria-checked="${x === c.mode}">${ERASE[x]()}</button>`).join('')}</div>`);
-      if (c.mode === 'p' && fit !== 'l') a.push(`<div class="ink-ws ink-paper" role="group" aria-label="${T.er()}">${widthBtns(t, p)}</div>`);
+      if (c.mode === 'p' && !wBar()) a.push(`<div class="ink-ws ink-paper" role="group" aria-label="${T.er()}">${widthBtns(t, p)}</div>`);
       a.push(`<button type="button" class="ink-clear" data-ink="clear">${ic('del')}<span>${T.clear()}</span></button>`);
       return `<div class="ink-col">${a.join('')}</div>`;
     }
     if (colourTool(t)) b.push(colourRows(p, t, c.c));
-    if (t !== 'las' && fit !== 'l') a.push(`<div class="ink-ws ink-paper" role="group" aria-label="${T.dot()}">${widthBtns(t, p)}</div>`);
+    if (t !== 'las' && !wBar()) a.push(`<div class="ink-ws ink-paper" role="group" aria-label="${T.dot()}">${widthBtns(t, p)}</div>`);
     // sideways there is room for two columns: colours on one side, tips and widths on the other
     if (fit === 'rail' && a.length) return `<div class="ink-cols"><div class="ink-col">${b.join('')}</div><div class="ink-col">${a.join('')}</div></div>`;
     return `<div class="ink-col">${a.slice(0, t === 'pen' || t === 'sh' ? 1 : 0).join('')}${b.join('')}${a.slice(t === 'pen' || t === 'sh' ? 1 : 0).join('')}</div>`;
@@ -414,9 +427,10 @@
   }
   function moreCard(p, t) {
     const tiles = [];
-    if (!wide()) {
+    if (!wide() || (fit === 'top' && folded('extras'))) {
+      // phones, and the top bar when lasso, text and shapes are folded into «⋯ كمان»
       for (const k of EXTRA) tiles.push(`<button type="button" class="ink-mt${k === t ? ' on' : ''}" data-ink="${k}" aria-pressed="${k === t}">${ic(k)}<span>${T[k]()}</span></button>`);
-      tiles.push(`<button type="button" class="ink-mt${K().canRedo && K().canRedo() ? '' : ' off'}" data-ink="redo">${icDir('redo')}<span>${T.redo()}</span></button>`);
+      if (!wide()) tiles.push(`<button type="button" class="ink-mt${K().canRedo && K().canRedo() ? '' : ' off'}" data-ink="redo">${icDir('redo')}<span>${T.redo()}</span></button>`);
     }
     tiles.push(`<button type="button" class="ink-mt" data-ink="hist">${ic('hist')}<span>${T.hist()}</span></button>`);
     if (canPaste()) tiles.push(`<button type="button" class="ink-mt" data-ink="paste">${ic('paste')}<span>${T.paste()}</span></button>`);
@@ -569,7 +583,8 @@
   function anchorEl() {
     if (!card) return null;
     if (card.at && card.at.startsWith('.ink-done-t')) return doneT;
-    return (strip() && strip().querySelector(card.at)) || strip();
+    const q = qel && qel.isConnected && card.at ? qel.querySelector(`.qt-box ${card.at}`) : null; // a quick tile (undo, «⋯»)
+    return (strip() && strip().querySelector(card.at)) || q || strip();
   }
   function placeCard() {
     if (!card) return;
@@ -584,7 +599,21 @@
     const arrow = el.querySelector('.ink-arrow');
     el.style.left = el.style.top = el.style.bottom = '';
     el.classList.toggle('side', fit === 'rail');
-    if (fit === 'rail') {
+    const down = fit === 'top' && !!a.closest('.rd-top');
+    el.classList.toggle('down', down);
+    if (down) {
+      // the strip in the top bar: the card hangs under its tile, clear of the dock
+      const T0 = a.closest('.rd-top').getBoundingClientRect().bottom - R.top + 8;
+      el.style.top = `${Math.round(T0)}px`;
+      el.style.maxHeight = `${Math.max(160, B.top - R.top - T0 - 8)}px`;
+      const w = el.offsetWidth;
+      const cx = ar.left + ar.width / 2 - R.left;
+      const x = Math.max(8, Math.min(R.width - w - 8, cx - w / 2));
+      el.style.left = `${Math.round(x)}px`;
+      arrow.style.top = '';
+      arrow.style.left = `${Math.round(Math.max(18, Math.min(w - 18, cx - x)) - 7)}px`;
+      arrow.hidden = false;
+    } else if (fit === 'rail') {
       const leftRail = B.left + B.width / 2 < R.left + R.width / 2;
       el.dataset.side = leftRail ? 'l' : 'r';
       el.style.maxHeight = `${R.height - 16}px`;
@@ -957,7 +986,10 @@
     }
     fit = '';
     topDone(true);
+    // laptops, a tablet sideways: the strip joins the quick tools in the top bar
+    if (qel && qel.isConnected && r.classList.contains('qt-in') && el.parentNode !== qel) qel.appendChild(el);
     measure();
+    qMeasure();
     const p = prefs();
     setTimeout(() => {
       if (!live) return;
@@ -997,7 +1029,241 @@
       r.style.removeProperty('--ink-cur');
     }
     fit = '';
+    qSoon();
   };
+
+  /* ---------- the quick tools in the top bar (a laptop, a tablet held sideways: the reader ≥1000px wide) ----------
+     Like a drawing app's toolbar, always in view: «ظلّل», «ملاحظة» (and «عنوان» when headings are on), the pen's quick
+     pens (the highlighter in its last colours, the pen in its last colours, pen-shaped tiles on a piece of the paper),
+     the eraser, lasso, text, shapes, undo and redo. A quick pen turns the pen on with that tool and colour; the strip
+     (dot, widths, «كمان», «تم») then joins the group. When it doesn't fit, the title gives way first (down to 160px),
+     then the widths go into the dot's card, the reading tools lose their words, the pens shrink to the one in use of
+     each, and lasso/text/shapes fold into «⋯ كمان»; if even that doesn't fit, the tools stay in the dock (✎).
+     Sets on .rd: wtools (wide: no slider), qt-in (the quick tools are in the top bar). */
+  let qel = null;
+  let qro = null;
+  let qmo = null;
+  let qoff = null;
+  let qBusy = false;
+  let qRaf = 0;
+  const QMIN = 1000;
+  const TITLE_MIN = 160;
+  const canInk = () => !(A.D && A.D.canWrite && !A.D.canWrite());
+  const qWide = () => {
+    const r = rd();
+    return !!(r && !land() && r.clientWidth >= QMIN);
+  };
+  /* pen-shaped tiles (filled with the colour: --c on the button) */
+  const PENS = {
+    hl: '<path class="qf" d="M7.2 9.6V4.4L12.8 2.2v7.4z"/><path class="qb" d="M5.6 9.6h8.8v3.2H5.6z"/><rect class="qf" x="4.2" y="12.8" width="11.6" height="16.8" rx="2.6"/><rect class="qh" x="4.2" y="17.4" width="11.6" height="4.2"/><rect class="qo" x="4.2" y="12.8" width="11.6" height="16.8" rx="2.6"/>',
+    pen: '<path class="qf" d="M10 1.6 7.3 9.2h5.4z"/><path class="qb" d="M6.8 9.2h6.4v4H6.8z"/><rect class="qf" x="6.4" y="13.2" width="7.2" height="16.4" rx="2.2"/><rect class="qh" x="6.4" y="16" width="7.2" height="1.6"/><rect class="qo" x="6.4" y="13.2" width="7.2" height="16.4" rx="2.2"/>',
+  };
+  const penGlyph = (k) => `<svg class="qt-pg" viewBox="0 0 20 32" aria-hidden="true">${PENS[k]}</svg>`;
+  /* the colours of a quick pen: its last three (the one in use always among them) */
+  function pensOf(k, p) {
+    const c = cur(k, p).c;
+    const r = recentOf(k, p, 3).slice(0, 3);
+    if (!r.some((x) => same(x, c))) r[r.length - 1] = c;
+    return r.map((x) => ({ x, me: same(x, c) }));
+  }
+  function qRender() {
+    if (!qel || !qel.isConnected) return;
+    const box = qel.querySelector('.qt-box');
+    const r = rd();
+    if (!box || !r) return;
+    if (!qWide() || qel.hidden) return void (box.innerHTML = '');
+    const mode = r.dataset.mode;
+    const on = mode === 'ink';
+    const p = prefs();
+    const t = tool();
+    const Hd = A.Hd;
+    const read = [['hl', U.icon('hl'), L('ظلّل', 'Highlight'), L('ظلّل', 'Highlight'), 'H'], ['pin', U.icon('pin'), L('ملاحظة', 'Note'), L('ملاحظة', 'Note'), 'N']];
+    if (Hd && Hd.canAdd && ctx && Hd.canAdd(ctx.bookId)) read.push(['head', Hd.icon(1), L('عنوان', 'Heading', 'عنوان'), L('عنوان للفهرس', 'A heading for the contents', 'عنوان للفهرس'), '']);
+    let h = `<div class="qt-g qt-read" role="group">${read
+      .map(([k, g, w, lbl, key]) => `<button type="button" class="qt-t qt-rt${mode === k ? ' on' : ''}" data-act="tool" data-tool="${k}" aria-pressed="${mode === k}" aria-label="${lbl}" title="${lbl}${key ? ` (${key})` : ''}">${g}<span>${w}</span></button>`)
+      .join('')}</div>`;
+    if (canInk()) {
+      const pens = (k) =>
+        pensOf(k, p)
+          .map(({ x, me }) => {
+            const lit = on && t === k && me;
+            const lbl = `${T[k]()}: ${cname(x)}`;
+            return `<button type="button" class="qt-p${me ? ' cur' : ''}${lit ? ' on' : ''}" data-qk="${k}" data-c="${x}" style="--c:${css(x)}" aria-pressed="${lit}" aria-label="${lbl}" title="${lbl}${me && (!on || t === k) ? (on ? ` (${L.num(KEYS[k])})` : ' (P)') : ''}">${penGlyph(k)}</button>`;
+          })
+          .join('');
+      const tl = (k, cls = '') => {
+        const lit = on && t === k;
+        return `<button type="button" class="qt-t${cls}${lit ? ' on' : ''}" data-qk="${k}" data-g="${k}" aria-pressed="${lit}" aria-label="${T[k]()}" title="${T[k]()}${on ? ` (${L.num(KEYS[k])})` : ''}">${ic(k)}</button>`;
+      };
+      const mx = on && EXTRA.includes(t);
+      const ub = (k) => {
+        const can = k === 'undo' ? K().canUndo && K().canUndo() : K().canRedo && K().canRedo();
+        return `<button type="button" class="qt-t qt-${k}${can ? '' : ' off'}" data-qk="${k}"${k === 'undo' ? ' data-ink="undo"' : ''} aria-label="${T[k]()}" title="${T[k]()} (Ctrl+${k === 'undo' ? 'Z' : 'Y'})">${ic(k)}</button>`;
+      };
+      h += `<div class="qt-g qt-pens" role="group" aria-label="${T.tile()}">${pens('hl')}<i class="qt-sep" aria-hidden="true"></i>${pens('pen')}</div>`;
+      h += `<div class="qt-g qt-tools" role="group">${tl('er')}${tl('las', ' qt-x')}${tl('tx', ' qt-x')}${tl('sh', ' qt-x')}<button type="button" class="qt-t qt-more${mx ? ' on' : ''}" data-qk="more" data-g="${mx ? t : 'more'}" aria-pressed="${mx}" aria-label="${mx ? `${T.more()}: ${T[t]()}` : T.more()}" title="${T.more()}">${ic(mx ? t : 'more')}</button></div>`;
+      h += `<div class="qt-g qt-ur" role="group">${ub('undo')}${ub('redo')}</div>`;
+    }
+    box.innerHTML = h;
+    if (card) {
+      const o = anchorEl();
+      if (o && card.at && o.matches && o.matches(card.at)) o.setAttribute('aria-expanded', 'true');
+    }
+  }
+  /* the room the quick tools have: the bar less its other buttons and the title's 160px */
+  function qRoom(top) {
+    const cs = getComputedStyle(top);
+    const gap = parseFloat(cs.columnGap) || 0;
+    let w = top.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+    let n = 0;
+    for (const c of top.children) {
+      if (c === qel) continue;
+      const s = getComputedStyle(c);
+      if (s.display === 'none' || s.position === 'absolute' || s.position === 'fixed' || c.classList.contains('rd-hstrip')) continue;
+      n++;
+      if (c.classList.contains('rd-title')) w -= Math.min(TITLE_MIN, Math.max(0, ...[...c.children].filter((x) => !x.classList.contains('rd-hstrip')).map((x) => x.scrollWidth)));
+      else w -= c.offsetWidth + (parseFloat(s.marginLeft) || 0) + (parseFloat(s.marginRight) || 0);
+    }
+    return w - gap * n; // (the group's own margins are auto: they take what is left)
+  }
+  let qMiss = null; // the room and the tool with which even the last fold did not fit (not tried again)
+  function qMeasure() {
+    cancelAnimationFrame(qRaf);
+    const r = rd();
+    if (qBusy || !r || !qel || !qel.isConnected) return;
+    qBusy = true;
+    try {
+      const top = r.querySelector('.rd-top');
+      const wideNow = qWide() && !!top;
+      r.classList.toggle('wtools', wideNow); // toggle with a force: no change, no mutation
+      const s = strip();
+      let folds = null;
+      if (wideNow) {
+        const room = qRoom(top);
+        const memo = [Math.round(room), live, live ? tool() + cur('er').mode : '', r.dataset.mode].join('|');
+        if (memo !== qMiss) {
+          qel.hidden = false;
+          const box = qel.querySelector('.qt-box');
+          if (box && !box.firstChild) qRender();
+          if (live && s && s.parentNode !== qel) {
+            qel.appendChild(s);
+            measure();
+          }
+          qel.classList.toggle('pen', live);
+          // what gives way, in turn: with the pen on the widths go into the dot's card and the reading tools step
+          // aside before the pens shrink; with it off the undo and redo go last (Ctrl+Z / Ctrl+Y still work)
+          const order = live ? ['widths', 'words', 'read', 'pens1', 'extras'] : ['words', 'pens1', 'extras', 'ur'];
+          let lvl;
+          for (lvl = 0; lvl <= order.length; lvl++) {
+            for (const k of ['widths', 'words', 'read', 'pens1', 'extras', 'ur']) qel.classList.toggle('q-' + k, order.indexOf(k) >= 0 && order.indexOf(k) < lvl);
+            if (qel.offsetWidth <= room + 0.5) break;
+          }
+          folds = lvl <= order.length ? order.slice(0, lvl) : null;
+          qMiss = folds ? null : memo;
+        }
+      }
+      if (!folds) {
+        qel.hidden = true;
+        const box = qel.querySelector('.qt-box');
+        if (box && box.firstChild) box.innerHTML = ''; // no second «ظلّل» hidden in the page where the dock has one
+        if (s && s.parentNode === qel) {
+          const row = r.querySelector('.rd-botrow');
+          if (row) row.appendChild(s);
+          if (live) measure();
+        }
+      }
+      r.classList.toggle('qt-in', !!folds);
+      const key = folds ? folds.join() : '-';
+      if (key !== (qFolds ? qFolds.join() : '-')) {
+        qFolds = folds;
+        qel.dataset.q = key;
+        if (live && fit === 'top' && card && (card.name === 'dot' || card.name === 'more')) fillCard();
+      }
+      if (card) placeCard();
+    } finally {
+      qBusy = false;
+    }
+  }
+  function qSoon() {
+    cancelAnimationFrame(qRaf);
+    qRaf = requestAnimationFrame(qMeasure);
+  }
+  const qEnter = () => ctx && ctx.enter && ctx.enter();
+  function onQuick(e) {
+    const b = e.target.closest('button[data-qk]');
+    if (!b) return; // «ظلّل», «ملاحظة», «عنوان»: the reader's own (data-act="tool")
+    if (pressed && pressed === b) {
+      pressed = null;
+      e.preventDefault();
+      return;
+    }
+    pressed = null;
+    const k = b.dataset.qk;
+    const I = K();
+    if (k === 'undo' || k === 'redo') {
+      if (b.classList.contains('off')) return;
+      if (card) UI.card(null);
+      I[k]();
+      qRender();
+      return refresh();
+    }
+    const was = live;
+    if (k === 'more') {
+      if (!was) qEnter(), qMeasure();
+      if (!live) return;
+      const q = qel && !qel.hidden && qel.querySelector('.qt-box [data-qk="more"]');
+      return UI.card(was && card && card.name === 'more' ? null : 'more', q && q.offsetWidth ? '[data-qk="more"]' : '[data-ink="more"]');
+    }
+    const v = b.dataset.c;
+    const c = v == null ? null : /^\d$/.test(v) ? +v : v;
+    if (was && tool() === k && (c == null || same(cur(k).c, c))) return UI.card(card && card.name === 'dot' ? null : 'dot', '[data-ink="dot"]'); // a second tap: its card
+    if (card) UI.card(null);
+    if (c != null) setCur(k, { c });
+    if (tool() !== k) I.set({ tool: k });
+    if (!was) qEnter();
+    else render();
+  }
+  /** The reader opened a book: fill the quick tools' place in its top bar (#rd-qt) and keep them measured. */
+  UI.quick = (c) => {
+    if (!c || !c.root) return;
+    if (!live) ctx = c;
+    if (qro) qro.disconnect();
+    if (qmo) qmo.disconnect();
+    qro = qmo = null;
+    qel = c.root.querySelector('#rd-qt');
+    qFolds = qMiss = null;
+    if (!qel) return;
+    qel.setAttribute('role', 'toolbar');
+    qel.setAttribute('aria-label', L('أدوات', 'Tools', 'أدوات'));
+    qel.innerHTML = '<div class="qt-box"></div>';
+    qel.addEventListener('click', onQuick);
+    qel.addEventListener('pointerdown', onPress);
+    if (!qoff && K() && K().on)
+      qoff = K().on((what) => {
+        if (!qel || !qel.isConnected || what === 'sel') return;
+        qRender();
+        qSoon();
+      });
+    if (window.ResizeObserver) {
+      qro = new ResizeObserver(qSoon);
+      qro.observe(c.root);
+      for (const s of ['.rd-acts', '.rd-top']) {
+        const e = c.root.querySelector(s);
+        if (e) qro.observe(e);
+      }
+    }
+    if (window.MutationObserver) {
+      // a reading tool on or off, the paper's colour (turning sideways resizes: the ResizeObserver)
+      qmo = new MutationObserver(() => {
+        qRender();
+        qSoon();
+      });
+      qmo.observe(c.root, { attributes: true, attributeFilter: ['data-mode', 'data-theme'] });
+    }
+    qRender();
+    qMeasure();
+  };
+  UI._quick = () => ({ level: qFolds ? qFolds.length : -1, folds: qFolds ? qFolds.slice() : null, wide: !!(rd() && rd().classList.contains('wtools')), shown: !!(qel && !qel.hidden) });
   /* for tests */
   UI._state = () => ({ live, fit, card: card && card.name, pill: !!(pill && !pill.hidden), tip: tipEl && tipEl.dataset.tip });
 })();

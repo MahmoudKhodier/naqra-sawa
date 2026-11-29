@@ -3643,6 +3643,11 @@ button.wm-c:hover { border-color: var(--line); }
 /* sideways the rails keep the tools and the page box only (owner, 2026-11-29): no pages-this-session count,
    no slider, no portion tile; the page box and the contents take you anywhere in the book */
 .rd.land :is(.rd-today, .rd-scrub) { display: none; }
+/* a laptop or a tablet held sideways (the reader ≥1000px wide, .wtools from ink-ui.js): no slider either (owner,
+   2026-11-29), the page box stays; the marking tools sit in the top bar (#rd-qt), so the dock keeps the eye, the
+   page box and «أأ», and ✎ only comes back when the tools don't fit up there */
+.rd.wtools:not(.land) .rd-scrub { display: none; }
+.rd.qt-in:not(.land) .rd-bot :is(.rd-dockb, .rd-tools) { display: none !important; }
 .rd-wtag small { font: 600 var(--fs-cap)/1.25 var(--f-ui); color: var(--rd-ink3); }
 .rd-wtag b { font: 700 var(--fs-cap)/1.25 var(--f-ui); font-variant-numeric: tabular-nums; }
 .rd-lookt { display: none; }
@@ -3807,8 +3812,35 @@ button.wm-c:hover { border-color: var(--line); }
 .rd.spread .rd-pages .pg[data-side="r"] .pg-ov > .place-line > .pl-tab { left: auto; right: calc(100% - var(--tx1, 93%) - 4px); }
 .rd.spread .rd-pages .pg[data-side="l"] .pg-ov > .place-line > .pl-tab { right: auto; left: calc(var(--tx0, 7%) - 4px); }
 /* the page box holds both pages («١٦–١٧ من ٤٠») */
-.rd.spread .rd-bot .rd-pg input { width: 74px !important; }
+.rd.spread .rd-bot .rd-pg input.two { width: 74px !important; }
+@media (max-width: 430px) { .rd.spread:not(.land) .rd-bot .rd-pg input.two { width: 60px !important; } } /* a phone upright: the slider keeps its room */
 .rd.land.spread .rd-bot .rd-pg input { width: 48px !important; font-size: .78rem; }
+/* «صفحتين» zoomed in (rows, package 2): the plain look, the spreads one under another. The little map in the dock
+   (upright and wide, reader.js spreadUi): an edged 44px tile of two small pages, the half on screen filled; a tap
+   shows both pages. It takes its own cell beside the page box. */
+.rd:not(.land) .rd-bot:not(:has(#rd-hint:not([hidden]))) .rd-botrow:has(> .rd-map:not([hidden])) { grid-template-columns: auto auto auto minmax(0, 1fr) auto auto; grid-template-areas: "look dock eye scrub map pg"; }
+.rd:not(.land).dock-open .rd-bot:not(:has(#rd-hint:not([hidden]))) .rd-botrow:has(> .rd-map:not([hidden])) { grid-template-areas: "look dock eye scrub map pg" "tools tools tools tools tools tools"; }
+.rd-map { grid-area: map; flex: none; gap: 2px; width: 44px; min-width: 44px; padding: 0 !important; justify-content: center; background: var(--rd-btn); box-shadow: inset 0 0 0 1px var(--rd-sep); }
+.rd-map[hidden], .rd.land .rd-map, .rd .rd-bot:has(#rd-hint:not([hidden])) .rd-map, .rd[data-mode="ink"] .rd-map { display: none !important; }
+.rd-map > i { display: block; width: 11px; height: 16px; border: 1.5px solid currentColor; opacity: .6; }
+.rd-map > i.ml { border-radius: 3px 1px 1px 3px; }
+.rd-map > i.mr { border-radius: 1px 3px 3px 1px; }
+.rd-map > i.on { background: var(--lapis); border-color: var(--lapis); opacity: 1; }
+.rd-map > i.none { border-style: dashed; opacity: .3; }
+/* the spread's tips upright on a phone: where the facing page is (once), and in both pages whole how to get back */
+.rd-sptip { position: absolute; z-index: 7; left: 0; right: 0; bottom: calc(var(--rd-bbh, 64px) + 12px); width: max-content; max-width: calc(100% - 32px); margin-inline: auto; padding: 9px 14px; border-radius: 14px; background: var(--ink); color: var(--card); font: 700 var(--fs-body)/1.35 var(--f-ui); text-align: center; box-shadow: var(--shadow-lg); pointer-events: none; opacity: 0; transform: translateY(6px); transition: opacity .25s, transform .25s; }
+.rd-sptip.in { opacity: 1; transform: none; }
+.rd-sptip[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .rd-sptip { transition: none; } }
+/* the facing-page pill (package 3, upright at home): an edged pill on the spine's side, above the dock */
+.rd-face { position: absolute; z-index: 7; bottom: calc(var(--rd-bbh, 64px) + 12px); display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--rd-bar); color: var(--rd-ink); border: 1px solid var(--rd-line); box-shadow: var(--lip), var(--rd-float); font: 700 var(--fs-body)/1 var(--f-ui); opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; }
+.rd-face[data-side="l"] { left: 12px; padding-left: 10px; }
+.rd-face[data-side="r"] { right: 12px; padding-right: 10px; }
+.rd-face .ic { width: 20px; height: 20px; color: var(--lapis); }
+.rd-face.in { opacity: 1; transform: none; }
+.rd-face[hidden] { display: none; }
+.rd.ui-off .rd-face { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+@media (prefers-reduced-motion: reduce) { .rd-face { transition: none; } }
 /* Landscape phones (short and wide): the tab bar becomes a slim rail on the start side, the top bar one slim row,
    and sheets sit in the middle using the height. Portrait and desktop are unchanged. */
 @media (max-height: 260px) {
