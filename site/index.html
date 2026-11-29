@@ -675,6 +675,9 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .rc-mx-wrap.more-end { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px); mask-image: linear-gradient(to right, transparent, #000 36px); }
 [dir="ltr"] .rc-mx-wrap.more-end { -webkit-mask-image: linear-gradient(to left, transparent, #000 36px); mask-image: linear-gradient(to left, transparent, #000 36px); }
 .rc-mx-n { position: sticky; inset-inline-start: 0; z-index: 1; display: flex; align-items: center; gap: 6px; min-width: 0; background: var(--card); padding-inline-end: 6px; font-size: var(--fs-body); }
+/* the wrap's 4px start padding: dots scrolling under the names must not peek out beside the avatars */
+.rc-mx-n { box-shadow: 4px 0 0 var(--card); }
+[dir="ltr"] .rc-mx-n { box-shadow: -4px 0 0 var(--card); }
 .rc-mx-n::after { content: ""; position: absolute; inset-block: 0; inset-inline-end: -12px; width: 12px; background: linear-gradient(to left, var(--card), transparent); pointer-events: none; }
 [dir="ltr"] .rc-mx-n::after { background: linear-gradient(to right, var(--card), transparent); }
 .rc-mx-n b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
@@ -2292,8 +2295,8 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .rd-wline .wl-segs i { border-radius: 0; }
 .rd-wline .wl-t { display: none; position: absolute; top: 8px; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 700 .7rem/1.6 var(--f-ui); padding: 0 10px; border-radius: 99px; background: var(--rd-bar); color: var(--rd-ink); box-shadow: 0 2px 8px rgb(0 0 0 / .2); }
 .rd.ui-off .rd-wline { opacity: 1; }
-/* sideways there is no title: the line stays along the top; the portion and its page are a tile in the tools rail
-   (#rd-wtag), never over the page's words */
+/* sideways there is no title: the line stays along the top, never over the page's words
+   (the portion tile #rd-wtag in the tools rail went at the owner's word, 2026-11-29) */
 .rd.land .rd-wline { opacity: 1; }
 .rd.land .rd-wprog { display: none; }
 .rd-cheer { position: absolute; z-index: 7; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 12px); opacity: 0; transition: opacity .3s, transform .3s; background: var(--card); color: var(--ink); border: 1.5px solid color-mix(in srgb, var(--gold) 55%, transparent); box-shadow: var(--shadow-lg); border-radius: 999px; padding: 8px 16px; font-weight: 700; font-size: .92rem; white-space: nowrap; pointer-events: none; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; }
@@ -3587,7 +3590,9 @@ button.wm-c:hover { border-color: var(--line); }
 .rd-today[hidden] { display: none; }
 /* the portion you are in, at the foot of the tools rail (it used to float over the page's words) */
 .rd-wtag { display: none; }
-.rd.land .rd-wtag:not([hidden]) { order: 6; flex: none; display: flex; flex-direction: column; align-items: center; width: 100%; padding: 3px 0; border-radius: 12px; border: 1px solid var(--rd-sep); background: var(--rd-btn); color: var(--rd-ink); text-align: center; }
+/* sideways the rails keep the tools and the page box only (owner, 2026-11-29): no pages-this-session count,
+   no slider, no portion tile; the page box and the contents take you anywhere in the book */
+.rd.land :is(.rd-today, .rd-scrub) { display: none; }
 .rd-wtag small { font: 600 var(--fs-cap)/1.25 var(--f-ui); color: var(--rd-ink3); }
 .rd-wtag b { font: 700 var(--fs-cap)/1.25 var(--f-ui); font-variant-numeric: tabular-nums; }
 .rd-lookt { display: none; }

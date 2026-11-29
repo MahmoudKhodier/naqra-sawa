@@ -671,6 +671,11 @@ async function shoot(p, S0) {
     if (await p.$('.race [data-act="race-mx-all"]')) await click(p, '.race [data-act="race-mx-all"]');
     await p.evaluate(() => document.querySelector('.race').scrollIntoView({ block: 'center' }));
   }, { keep: true, sub: 'b' });
+  // the dots scrolled under the names: nothing of them may peek out beside the avatars
+  await view(p, 'today-race-all-scrolled', async () => {
+    await p.evaluate(() => { const w = document.querySelector('.race .rc-mx-wrap'); if (w) w.scrollLeft = (document.dir === 'rtl' ? -1 : 1) * 90; });
+    await T(300);
+  }, { keep: true, sub: 'b2' });
   if (await p.$('.race [data-act="race-mx-all"][aria-expanded="true"]')) await click(p, '.race [data-act="race-mx-all"]');
   await view(p, 'today-race-book', async () => {
     await click(p, '[data-act="race-tab"][data-t="book"]');
@@ -1089,6 +1094,35 @@ async function shoot(p, S0) {
     await textPx('sideways, book look');
   }, Object.assign({ sub: 'i' }, rd));
   await p.evaluate(() => { window.A.R._paged(false); window.A.U.store.del('rdLandBook'); });
+  // laptop and tablet sizes, for the wide-screen review (the reader as it is there today)
+  for (const [name, w, h, sub] of [['reader-laptop', 1440, 900, 'w1'], ['reader-laptop-small', 1280, 720, 'w2'], ['reader-tablet', 820, 1180, 'w3'], ['reader-tablet-sideways', 1180, 820, 'w4']]) {
+    await view(p, name, async () => {
+      await p.setViewportSize({ width: w, height: h });
+      await T(1500);
+      await textPx(name);
+      await barsShare(name);
+    }, Object.assign({ sub }, rd));
+  }
+  await view(p, 'reader-laptop-book', async () => {
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.evaluate(() => window.A.R._paged(true));
+    await T(1500);
+    await textPx('laptop, page by page');
+  }, Object.assign({ sub: 'w5' }, rd));
+  await view(p, 'reader-laptop-dock', async () => {
+    if (await p.$('#reader .rd-dockb')) await click(p, '#reader .rd-dockb');
+    await T(600);
+  }, Object.assign({ sub: 'w6' }, rd));
+  await p.evaluate(() => window.A.R._dock(false));
+  await view(p, 'reader-laptop-notes', async () => {
+    await p.evaluate(() => window.A.R._paged(false));
+    await T(800);
+    await click(p, '#reader [data-act="panel"]');
+    await p.waitForSelector('#rd-panel:not([hidden])');
+    await click(p, '#rd-panel [data-act="ptab"][data-tab="notes"]');
+    await T(500);
+  }, Object.assign({ sub: 'w7' }, rd));
+  await p.evaluate(() => { window.A.R._paged(false); });
   await T(300);
   await p.setViewportSize({ width: 390, height: 844 });
   await T(800);
