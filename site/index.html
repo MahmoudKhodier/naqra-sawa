@@ -357,7 +357,8 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .tab .nv-b, .chip .nv-b { position: static; margin-inline-start: 4px; }
 @media (min-width: 900px) {
   .shell { flex-direction: row; }
-  .nav { position: sticky; top: 0; inset: auto; height: 100vh; width: 230px; flex: none; flex-direction: column; justify-content: flex-start; gap: 4px; padding: 22px 14px; border-top: 0; border-inline-end: 1px solid var(--line); background: var(--card); backdrop-filter: none; }
+  /* `inset: 0 auto auto` (not `top: 0; inset: auto`, whose auto top undid the sticky: the bar scrolled away) */
+  .nav { position: sticky; inset: 0 auto auto; height: 100vh; width: 230px; flex: none; flex-direction: column; justify-content: flex-start; gap: 4px; padding: 22px 14px; border-top: 0; border-inline-end: 1px solid var(--line); background: var(--card); backdrop-filter: none; }
   .nav .brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 22px; font: 700 var(--fs-title) var(--f-disp); }
   .nv { flex-direction: row; gap: 12px; font-size: var(--fs-body); padding: 10px 14px; max-width: none; flex: none; color: var(--ink2); }
   .nv:hover { background: var(--bg2); }
@@ -1399,7 +1400,17 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .rcard.rc-sm .rc-b .t-title { font-size: var(--fs-lg); }
 .rcard.rc-sm .rc-b .rc-w { color: var(--ink2); font-weight: 500; }
 .lib-search { padding-inline: 12px; border-radius: 99px; background: var(--card); }
-.lib-search input#lib-q, .lib-search input#lib-q:focus { flex: 1; min-width: 0; border: 0; background: transparent; padding: 11px 0; box-shadow: none; outline: none; border-radius: 0; }
+.lib-search input#lib-q, .lib-search input#lib-q:focus { flex: 1; min-width: 0; border: 0; background: transparent; padding: 11px 0; box-shadow: none; outline: none; border-radius: 0; text-overflow: ellipsis; }
+/* «كتبنا»: title, search and «ضيف» in one row */
+.lib-head { flex-wrap: nowrap; align-items: center; gap: 10px; margin-bottom: 16px; }
+.lib-head h1 { flex: none; }
+.lib-head .lib-search { margin: 0; min-height: 44px; padding-inline: 10px; }
+.lib-head #lib-q::placeholder { font-size: var(--fs-sm); }
+.lib-head .lib-add { flex: none; padding-inline: .85em; }
+@media (max-width: 399px) {
+  .lib-head .lib-add:not(.solo) { width: 44px; padding: 0; }
+  .lib-head .lib-add:not(.solo) .lib-add-w { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 .tiles { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)) !important; }
 @media (min-width: 700px) { .tiles { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)) !important; } }
 .tile .t-title { font-family: var(--f-book); font-size: var(--fs-lg); }
@@ -1419,10 +1430,10 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .wc-now-f .av + .av { margin-inline-start: -6px; }
 .wc-now-f small { margin-inline-start: 6px; color: var(--ink3); }
 .wc-now-go { width: 16px; height: 16px; flex: none; color: var(--ink3); }
-.off-banner { display: flex; gap: 12px; align-items: center; background: color-mix(in srgb, var(--jade) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--jade) 30%, transparent); }
-.off-banner .ob-ic { font-size: 2rem; line-height: 1; }
-.off-banner b { font-size: var(--fs-lg); }
-.off-banner p { margin: 2px 0 0; }
+.off-banner { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: var(--r-md); background: color-mix(in srgb, var(--jade) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--jade) 30%, transparent); }
+.off-banner .ob-ic { font-size: 1.25rem; line-height: 1; flex: none; }
+.off-banner p { margin: 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--ink2); min-width: 0; }
+.off-banner b { color: var(--jade-t); margin-inline-end: 2px; }
 .off-next { margin: 0 4px 10px; font-size: var(--fs-sm); font-weight: 600; color: var(--jade-t); cursor: pointer; }
 .offs h4 { display: flex; align-items: center; gap: 6px; margin: 14px 0 8px; font-size: var(--fs-body); }
 .offs h4 .ic { width: 17px; height: 17px; color: var(--ink3); }
@@ -1673,6 +1684,8 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .badge-collection .bdg { padding: 12px 5px; border-radius: var(--r-sm); gap: 7px; }
 .badge-collection .bdg .badge8 { --sz: 46px; }
 .badge-collection .bdg b { font-size: var(--fs-cap); line-height: 1.6; }
+/* a long English name («Conversationalist») breaks inside its tile instead of running past its edges */
+.bdg :is(b, small) { max-width: 100%; hyphens: auto; overflow-wrap: anywhere; }
 .badge-collection .bdg small { font-size: .75rem; color: var(--ink2); }
 .badge-collection .bdg:not(.got) { background: transparent; border-color: var(--line); }
 .badge-collection .bdg:not(.got) .badge8 { opacity: .7; }
@@ -2270,11 +2283,6 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .rd-wprog i.se::after { content: ""; position: absolute; top: -2px; inset-inline-end: -6px; width: 6px; height: 10px; clip-path: polygon(50% 0, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0 50%, 35% 35%); background: color-mix(in srgb, var(--rd-ink) 30%, transparent); }
 .rd-wprog i.se.r::after { background: var(--gold); }
 .rd-wline .wl-segs i.se { margin-inline-end: 3px; }
-/* the golden page: a gold ring that shimmers until found, then a gold square */
-.rd-wprog i.gd { box-shadow: 0 0 0 1.5px var(--gold); animation: gshine 1.6s ease-in-out infinite; }
-.rd-wprog i.gd.found { background: linear-gradient(135deg, #ffe08a, var(--gold)); box-shadow: 0 0 6px var(--gold); animation: none; }
-.rd-wline .wl-segs i.gd.found { background: var(--gold); }
-@keyframes gshine { 50% { box-shadow: 0 0 0 1.5px var(--gold), 0 0 8px var(--gold); } }
 .rd-wprog.pop { animation: wpop .5s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes wpop { 40% { transform: scale(1.06, 1.6); } }
 .rd-wline .wl-segs i.c { background: var(--rd-ink); }
@@ -2842,11 +2850,11 @@ img { max-width: 100%; }
 .mst .sec-h h2 .ic { width: 20px; height: 20px; color: var(--lapis); }
 .mst-sub { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
 .mst .seg button { padding: .25em .75em; min-height: 44px; font-size: .78rem; white-space: nowrap; }
-/* the period and the measure: two segmented pills on one row (view modes of the one chart) */
-.mst-sub { flex-wrap: nowrap; margin-bottom: 10px; }
-.mst-sub .seg { min-width: 0; }
-.mst-sub .seg.mst-per { flex: 1; }
-.mst-sub .seg.mst-met { flex: none; }
+/* the period and the measure: two segmented pills on one row (view modes of the one chart) when their words fit;
+   else the measure goes under the period, each pill the card's width (a pill never squeezes below its words) */
+.mst-sub { flex-wrap: wrap; margin-bottom: 10px; }
+.mst-sub .seg { flex: 1 1 auto; }
+.mst-sub .seg.mst-per { flex-grow: 3; }
 .mst-sub .seg button { flex: 1; min-height: 40px; padding-inline: .6em; white-space: nowrap; }
 .mst-read { margin: 4px 0 6px; min-height: 1.6em; font-weight: 600; font-size: var(--fs-sm); color: var(--ink2); font-variant-numeric: tabular-nums; }
 .mst-chart { --c: var(--lapis); position: relative; height: 120px; padding-top: 18px; border-bottom: 1.5px solid var(--line); background: linear-gradient(to bottom, transparent 17px, color-mix(in srgb, var(--line) 80%, transparent) 17px 18px, transparent 18px) no-repeat; }
@@ -3318,13 +3326,6 @@ button.wm-c:hover { border-color: var(--line); }
 .rd-pages.ltr .rx-m { left: calc(var(--tx1, 93%) + 12px); }
 .rx-m i { position: absolute; top: -7px; inset-inline-start: -8px; min-width: 16px; height: 16px; padding: 0 4px; margin: 0; border-radius: 8px; background: var(--rd-ink); color: var(--rd-page); font: 700 .75rem/16px var(--f-ui); text-align: center; }
 .rx-m.mine { box-shadow: 0 0 0 1.5px var(--gold), 0 1px 3px rgb(0 0 0 / .14); }
-/* «وقفت هنا»: a light band behind the line from where it starts, and a ribbon in the margin */
-.place-line { left: var(--tx0, 7%); right: calc(100% - var(--tx1, 93%)); height: 2.6%; border: 0; transform: translateY(-50%); border-radius: 4px 4px 0 0; background: linear-gradient(color-mix(in srgb, var(--place-c) 80%, transparent), color-mix(in srgb, var(--place-c) 80%, transparent)) right bottom / 44px 3px no-repeat, linear-gradient(to left, color-mix(in srgb, var(--place-c) 12%, transparent), color-mix(in srgb, var(--place-c) 2%, transparent) 75%); z-index: 1; }
-.rd-pages.ltr .place-line { background: linear-gradient(to right, color-mix(in srgb, var(--place-c) 22%, transparent), color-mix(in srgb, var(--place-c) 4%, transparent) 75%); }
-.place-line::before { display: none; }
-.pl-tab, .pg[data-side="r"] .pl-tab, .pg[data-side="l"] .pl-tab { top: 50%; right: auto; left: calc(100% + 4px); transform: translateY(-50%); width: 19px; height: 22px; padding: 0 0 0 4px; gap: 0; justify-content: center; border-radius: 0 4px 4px 0; clip-path: polygon(6px 0, 100% 0, 100% 100%, 6px 100%, 0 50%); box-shadow: none; }
-.rd-pages.ltr .pl-tab { left: auto; right: calc(100% + 4px); padding: 0 4px 0 0; border-radius: 4px 0 0 4px; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 0 100%); }
-.pl-tab .ic { width: 12px; height: 12px; }
 .rd .pill-edge.on, .rd.paged.booky .pill-edge.on { opacity: 0; }
 /* the dots that put «وقفت هنا» on a line: small and quiet, in the start margin past the marks */
 .rd:not(.paged) .pill-edge, .rd.paged:not(.booky) .pill-edge { left: min(calc(var(--tx1, 93%) + 19px), calc(100% - 6px)); right: auto; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; background: color-mix(in srgb, var(--rd-ink) 18%, transparent); }
@@ -3459,11 +3460,9 @@ button.wm-c:hover { border-color: var(--line); }
 .rd .rd-pages.ltr .pg .pg-ov > .fan { left: calc(var(--tx0, 7%) - 15px + var(--i) * 30px); }
 .mg-back { position: absolute; z-index: 3; height: 34px; left: calc(var(--tx1, 93%) + 32px); width: calc(var(--n) * 30px + 4px); transform: translate(-100%, -50%); border-radius: 17px; background: var(--rd-page); box-shadow: 0 0 0 1px var(--rd-line), 0 4px 14px rgb(0 0 0 / .2); animation: rxband .16s ease-out; }
 .rd-pages.ltr .mg-back { left: calc(var(--tx0, 7%) - 32px); transform: translate(0, -50%); }
-/* «وقفت هنا» lives in the other margin, where a line ends: its dots and its ribbon */
+/* «وقفت هنا» lives in the other margin, where a line ends: its dots */
 .rd:not(.paged) .pill-edge, .rd.paged:not(.booky) .pill-edge { left: max(calc(var(--tx0, 7%) - 9px), 4px); }
 .rd .rd-pages.ltr .pill-edge { left: min(calc(var(--tx1, 93%) + 9px), calc(100% - 4px)) !important; }
-.rd .pl-tab, .rd .pg[data-side] .pl-tab { left: auto; right: calc(100% + 3px); width: 15px; padding: 0 4px 0 0; border-radius: 4px 0 0 4px; clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 50%, calc(100% - 5px) 100%, 0 100%); }
-.rd .rd-pages.ltr .pl-tab { right: auto; left: calc(100% + 3px); padding: 0 0 0 4px; border-radius: 0 4px 4px 0; clip-path: polygon(5px 0, 100% 0, 100% 100%, 5px 100%, 0 50%); }
 /* «اللي يظهر على الصفحات»: the switch is the app's blue */
 .mk-ns .sw.on { background: var(--lapis); }
 /* ---- reader, round 4: text you can read ---- */
@@ -3546,7 +3545,6 @@ button.wm-c:hover { border-color: var(--line); }
 .rd-top > .rd-wprog.done i.c.r { background: color-mix(in srgb, var(--jade) 70%, var(--rd-ink)); }
 .rd-top > .rd-wprog i.se { margin-inline-end: 6px; }
 .rd-top > .rd-wprog i.se::after { top: -3px; inset-inline-end: -6px; width: 6px; height: 9px; }
-.rd-top > .rd-wprog i.gd { box-shadow: inset 0 0 0 1px var(--gold); }
 .rd-top > .rd-wprog.many { border-radius: 0; }
 /* The dock rests as one row: the tools button, the eye (what shows on the pages), the slider and the page. The
    button opens a second row with the marking tools and «حجم الكلام»; a tool's how-to takes the dock as one row. */
@@ -3684,18 +3682,21 @@ button.wm-c:hover { border-color: var(--line); }
 .rd .pg-ov > .pinb.oth:not(.mg), .rd .hlb.oth > .hl-tag { opacity: .5; filter: saturate(.35); transition: opacity .2s, filter .2s; }
 .rd[data-theme="night"] .pg-ov > .pinb.oth:not(.mg), .rd[data-theme="night"] .hlb.oth > .hl-tag { opacity: .75; filter: saturate(.6); }
 .rd .pg-ov > .pinb.oth:not(.mg):is(:hover, :active, :focus-visible, .flash, .moving), .rd .hlb.oth:is(:hover, :active, :focus-visible, .flash, .lit) > .hl-tag, .rd:has(#rd-mk:not([hidden])) :is(.pg-ov > .pinb.oth, .hlb.oth > .hl-tag) { opacity: 1; filter: none; }
-.rd .pg-ov > .rx-m { left: 4px; right: auto; width: auto; height: auto; padding: 1px 6px; gap: 1px; justify-content: flex-start; transform: translateY(-50%); background: color-mix(in srgb, var(--rd-page) 88%, transparent); color: var(--rd-ink); box-shadow: 0 1px 4px rgb(0 0 0 / .18); font-size: 13px; line-height: 1.5; }
-.rd .rd-pages.ltr .pg-ov > .rx-m { left: auto; right: 4px; }
-/* the page's white margins off the screen («على قد الكلام»): the bubble keeps to the screen, by the line's end */
-.rd:is(.at-text, .crop) .pg-ov > .rx-m { left: max(2px, calc(var(--tx0, 7%) - 12px)); }
-.rd:is(.at-text, .crop) .rd-pages.ltr .pg-ov > .rx-m { left: auto; right: max(2px, calc(100% - var(--tx1, 93%) - 12px)); }
-/* held sideways the page runs under the rails: the bubble keeps beside the line's end, clear of the rail */
-.rd.land .pg-ov > .rx-m { left: max(2px, calc(var(--tx0, 7%) - 32px)); }
-.rd.land .rd-pages.ltr .pg-ov > .rx-m { left: auto; right: max(2px, calc(100% - var(--tx1, 93%) - 32px)); }
-.rd .pg-ov > .rx-m > i { position: static; min-width: 0; height: auto; padding: 0; margin: 0; margin-inline-start: 2px; border-radius: 0; background: none; box-shadow: none; color: var(--rd-ink); opacity: .75; font: 700 .62rem/1 var(--f-ui); }
-.rd .pg-ov > .rx-m.mine { box-shadow: 0 0 0 1.5px var(--gold), 0 1px 4px rgb(0 0 0 / .18); }
-.rd .pg-ov > .rx-m.pop { animation-name: rxmpop; }
-.rd .pg-ov > .rx-m::after, .rd .rd-pages.ltr .pg-ov > .rx-m::after { left: calc(50% - 22px); }
+/* reactions in the end margin, in a room of their own (upright and sideways, scrolling, page by page, wide): a slim
+   upright bubble whose inner edge stays 4px clear of the words and of a quote's bar, the two most used emoji one
+   over the other and the count under them. «على قد الكلام» keeps 24px there for it (MARGIN_E in reader.js). */
+.rd .pg-ov > .rx-m { left: calc(var(--tx0, 7%) - 4px); right: auto; width: 18px; height: auto; padding: 3px 0; gap: 1px; flex-direction: column; align-items: center; justify-content: center; border-radius: 9px; transform: translate(-100%, -50%); background: color-mix(in srgb, var(--rd-page) 92%, transparent); color: var(--rd-ink); box-shadow: 0 0 0 1px var(--rd-line), 0 1px 3px rgb(0 0 0 / .16); font-size: 12px; line-height: 1.15; }
+.rd .rd-pages.ltr .pg-ov > .rx-m { left: calc(var(--tx1, 93%) + 4px); right: auto; transform: translateY(-50%); }
+.rd .pg-ov > .rx-m > i { position: static; min-width: 0; height: auto; padding: 0; margin: 1px 0 0; border-radius: 0; background: none; box-shadow: none; color: var(--rd-ink); opacity: .75; font: 700 .62rem/1 var(--f-ui); }
+.rd .pg-ov > .rx-m.mine { box-shadow: 0 0 0 1.5px var(--gold), 0 1px 3px rgb(0 0 0 / .16); }
+.rd .pg-ov > .rx-m.pop { animation-name: rxmpop3; }
+.rd .rd-pages.ltr .pg-ov > .rx-m.pop { animation-name: rxmpop; }
+@keyframes rxmpop3 { 0% { transform: translate(-100%, -50%) scale(.2); } 60% { transform: translate(-100%, -50%) scale(1.35); } 100% { transform: translate(-100%, -50%) scale(1); } }
+/* its 44px touch area reaches away from the words */
+.rd .pg-ov > .rx-m::after { left: auto; right: -3px; }
+.rd .rd-pages.ltr .pg-ov > .rx-m::after { left: -3px; right: auto; }
+/* the book look: the «وقفت هنا» dots run down the page edges beside it, so it reaches no further than its edge */
+.rd.paged.booky .pg-ov > .rx-m::after { width: 26px; }
 .rd .pg-ov > .place-line { left: 0; right: 0; height: 0; border: 0; border-top: 2px solid var(--place-c); border-radius: 0; transform: none; background: none; z-index: 2; }
 .rd .pg-ov > .place-line::before { display: block; }
 .rd .pg .pg-ov > .place-line > .pl-tab { top: -13px; left: auto; right: calc(100% - var(--tx1, 93%) - 4px); transform: none; width: auto; height: auto; padding: 4px 9px 4px 8px; gap: 4px; border-radius: 12px; clip-path: none; box-shadow: 0 3px 10px rgb(0 0 0 / .2); }
@@ -3706,8 +3707,16 @@ button.wm-c:hover { border-color: var(--line); }
 .rd:is(:not(.paged), .paged:not(.booky)) .rd-pages.ltr .pg .pg-ov > .pill-edge::before { inset: -11px -8px -11px -30px; }
 .rd:is(:not(.paged), .paged:not(.booky)) .pg .pg-ov > .pill-edge:not(.on)::after { opacity: 1; background: color-mix(in srgb, var(--rd-ink) 24%, transparent); }
 .rd:is(:not(.paged), .paged:not(.booky)) .pg .pg-ov > .pill-edge:not(.on):is(:hover, :focus-visible)::after { background: var(--place-c); }
-.rd:is(:not(.paged), .paged:not(.booky)) .pg .pg-ov > .pill-edge.on { opacity: 1; width: 14px; height: 10px; margin: -5px 0 0 -7px; background: var(--place-c); }
+.rd:is(:not(.paged), .paged:not(.booky)) .pg .pg-ov > .pill-edge.on { opacity: 1; right: auto; width: 14px; height: 10px; margin: -5px 0 0 -7px; background: var(--place-c); }
 .rd.paged.booky .pill-edge.on { opacity: 1; }
+/* held sideways the page runs under the rails (it is centred on the screen): the dots keep between the words and
+   the rail, their middle at least 13px clear of it, and their touch area reaches back towards the words instead */
+.rd.land:not(.paged) .pg .pg-ov > .pill-edge { left: min(calc(var(--tx1, 93%) + 25px), calc(100% - var(--rail-r) + (100vw - 100%) / 2 - 5px)); }
+.rd.land:not(.paged) .rd-pages.ltr .pg .pg-ov > .pill-edge { left: max(calc(var(--tx0, 7%) - 25px), calc(var(--rail-l) - (100vw - 100%) / 2 + 5px)) !important; }
+.rd.land:not(.paged) .pg .pg-ov > .pill-edge::before { inset: -11px -12px -11px -29px; }
+.rd.land:not(.paged) .rd-pages.ltr .pg .pg-ov > .pill-edge::before { inset: -11px -29px -11px -12px; }
+/* «وقفت هنا» waits for its page to be painted: no line or lit dot across a blank page (a book with no file) */
+.pg:has(> .pg-blank) > .pg-ov > :is(.place-line, .pill-edge.on) { display: none; }
 /* Landscape phones (short and wide): the tab bar becomes a slim rail on the start side, the top bar one slim row,
    and sheets sit in the middle using the height. Portrait and desktop are unchanged. */
 @media (max-height: 260px) {
@@ -3726,7 +3735,7 @@ button.wm-c:hover { border-color: var(--line); }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .shell { flex-direction: row; }
-  .nav { position: sticky; top: 0; inset: auto; height: 100vh; height: 100dvh; width: auto; flex: none; flex-direction: column; justify-content: center; gap: 2px; padding: max(6px, env(safe-area-inset-top, 0px)) 6px max(6px, env(safe-area-inset-bottom, 0px)); border-top: 0; border-inline-end: 1px solid var(--line); background: var(--card); backdrop-filter: none; -webkit-backdrop-filter: none; overflow-y: auto; scrollbar-width: none; }
+  .nav { position: sticky; inset: 0 auto auto; height: 100vh; height: 100dvh; width: auto; flex: none; flex-direction: column; justify-content: center; gap: 2px; padding: max(6px, env(safe-area-inset-top, 0px)) 6px max(6px, env(safe-area-inset-bottom, 0px)); border-top: 0; border-inline-end: 1px solid var(--line); background: var(--card); backdrop-filter: none; -webkit-backdrop-filter: none; overflow-y: auto; scrollbar-width: none; }
   [dir="rtl"] .nav { padding-right: max(6px, env(safe-area-inset-right, 0px)); }
   [dir="ltr"] .nav { padding-left: max(6px, env(safe-area-inset-left, 0px)); }
   .nav .brand { display: none; }

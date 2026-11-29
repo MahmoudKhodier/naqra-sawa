@@ -10,13 +10,10 @@
 
   G.XP = { page: 1, wird: 20, onTime: 10, first: 10, note: 5, take: 8, reply: 2, liked: 2, shelf: 10, review: 5, book: 100, cheer: 1, quests: 30, bonus: 20, chestXp: 15, bigChest: 100, gold: 15, boss: 50, head: 3 };
   G.HEAD_Q = '2026-11-06'; // the daily quest «حط عنوان للورد ده» from this day (older apps can't show it)
-  /* The golden page of a portion: a page of it (never the first), different for each member and portion. Found
-     when read; recorded on the member doc (gold["book|portion"] = day). Portions of 4 pages or more. */
-  G.goldenPage = (bookId, w, uid = S.me) => {
-    const size = w.to - w.from + 1;
-    if (size < 4) return 0;
-    return w.from + 1 + (U.hash(uid + '|gold|' + bookId + '|' + w.id) % (size - 1));
-  };
+  /* The golden page (a hidden page per portion, found by reading it) was taken out on 2026-11-29 (owner: it muddled
+     the portion bar). Finds already recorded (members/<uid>.gold["book|portion"] = day) keep their XP and badges;
+     a find recorded from this day on (an older app) earns nothing. */
+  G.GOLD_END = '2026-11-30'; // the day the app without it ships (never earlier: a level would drop)
   /* Daily quests from this day on are made from what each member is reading (quests.js) and recorded on the
      member doc when done (questDays[day] = {b: bonus done}); days before keep the old picked-at-random quests. */
   G.QUEST_V2 = '2026-11-02'; // the day the new quests went out (keep it no earlier than that)
@@ -218,7 +215,7 @@
     { g: 'critic', ic: 'edit', tip: ['اكتب رأيك (أكتر من سطر) في كتب مكتبتك.', 'Write a review (more than a line) for books on your shelf.', 'اكتب رأيك (أكثر من سطر) في كتب مكتبتك.'] },
     { g: 'quests', ic: 'chest', tip: ['خلّص مهام اليوم التلاتة وافتح الصندوق.', 'Finish all three daily quests and open the chest.', 'أنهِ مهام اليوم الثلاث وافتح الصندوق.'] },
     { g: 'level', ic: 'sparkle', tip: ['كل XP بتكسبه بيقرّبك للمستوى الجاي.', 'Every XP you earn brings the next level closer.', 'كل XP تكسبه يقرّبك من المستوى التالي.'] },
-    { g: 'gold', ic: 'sparkle', tip: ['في كل ورد صفحة دهبية مستخبية — اقرا الورد كله وهتلاقيها.', 'Every portion hides a golden page — read the whole portion to find it.', 'في كل ورد صفحة ذهبية مخبأة — اقرأ الورد كله لتجدها.'] },
+    { g: 'gold', ic: 'sparkle', tip: ['وسام من أيام الصفحة الدهبية. الصفحة دي اتشالت، والوسام فاضل معاك.', 'A badge from the golden-page days. That page is gone; the badge stays yours.', 'وسام من أيام الصفحة الذهبية. أُزيلت الصفحة، ويبقى الوسام لك.'] },
     { g: 'boss', ic: 'bolt', tip: ['اقرا ولو صفحة في الأسبوع اللي الحلقة بتهزم فيه زعيم الأسبوع.', 'Read at least a page in a week the circle beats its weekly boss.', 'اقرأ ولو صفحة في الأسبوع الذي تهزم فيه الحلقة زعيم الأسبوع.'] },
     { g: 'bigchest', ic: 'chest', tip: ['خلّص مهام اليوم ٥ أيام في نفس الأسبوع.', 'Finish the daily quests on 5 days of the same week.', 'أنهِ مهام اليوم ٥ أيام في الأسبوع نفسه.'] },
     { g: 'gifts', ic: 'heart', tip: ['ارمي على صحابك بلونات وورد وتصقيف من «الحلقة ← الأعضاء».', 'Throw balloons, flowers and applause at friends from «Circle → Members».', 'ارمِ على أصدقائك بالونات وورودًا وتصفيقًا من «الحلقة ← الأعضاء».'] },
@@ -298,9 +295,6 @@
     B('level', 1, 'lv5', 5, (s) => s.lv, ['المستوى ٥', 'Level 5'], ['اوصل للمستوى ٥', 'Reach level 5', 'ابلغ المستوى ٥']),
     B('level', 2, 'lv10', 10, (s) => s.lv, ['المستوى ١٠', 'Level 10'], ['اوصل للمستوى ١٠', 'Reach level 10', 'ابلغ المستوى ١٠']),
     B('level', 3, 'lv20', 20, (s) => s.lv, ['المستوى ٢٠', 'Level 20'], ['اوصل للمستوى ٢٠', 'Reach level 20', 'ابلغ المستوى ٢٠']),
-    B('gold', 1, 'gold1', 1, (s) => s.golds, ['أول دهب', 'First gold', 'أول ذهب'], ['لاقي صفحة دهبية', 'Find a golden page', 'اعثر على صفحة ذهبية']),
-    B('gold', 2, 'gold5', 5, (s) => s.golds, ['صياد الدهب', 'Gold hunter', 'صائد الذهب'], ['لاقي ٥ صفحات دهبية', 'Find 5 golden pages', 'اعثر على ٥ صفحات ذهبية']),
-    B('gold', 3, 'gold20', 20, (s) => s.golds, ['منجم دهب', 'Gold mine', 'منجم ذهب'], ['لاقي ٢٠ صفحة دهبية', 'Find 20 golden pages', 'اعثر على ٢٠ صفحة ذهبية']),
     B('boss', 1, 'boss1', 1, (s) => s.bossWins, ['أول زعيم', 'First boss down', 'أول زعيم'], ['اهزموا زعيم أسبوع وانت معاهم', 'Beat a weekly boss with the circle', 'اهزموا زعيم أسبوع وأنت معهم']),
     B('boss', 2, 'boss4', 4, (s) => s.bossWins, ['قاهر الزعماء', 'Boss slayer'], ['٤ زعماء', 'Beat 4 bosses', 'اهزم ٤ زعماء']),
     B('boss', 3, 'boss12', 12, (s) => s.bossWins, ['أسطورة الساحة', 'Arena legend'], ['١٢ زعيم', 'Beat 12 bosses', 'اهزم ١٢ زعيمًا']),
@@ -331,6 +325,12 @@
     B('fullindex', 1, 'fullindex', 1, (s) => s.fullIndex, ['فهرس كامل', 'Fully indexed', 'فهرس كامل'], ['شارك في فهرسة كتاب لحد آخره', 'Help index a book to the end', 'شارك في فهرسة كتاب حتى آخره']),
     B('together', 2, 'together7', 7, (s) => s.circleFull, ['أسبوع الحلقة كاملة', 'Whole-circle week', 'أسبوع الحلقة الكاملة'], ['٧ أيام الحلقة كلها قرأت فيها', '7 days when the whole circle read', '٧ أيام قرأت فيها الحلقة كلها']),
     B('together', 3, 'together30', 30, (s) => s.circleFull, ['شهر الحلقة كاملة', 'Whole-circle month', 'شهر الحلقة الكاملة'], ['٣٠ يوم الحلقة كلها قرأت فيها', '30 days when the whole circle read', '٣٠ يومًا قرأت فيها الحلقة كلها']),
+  ];
+  /* Badges that can't be earned any more: shown only to members who earned them (only the levels they have). */
+  G.OLD_BADGES = [
+    B('gold', 1, 'gold1', 1, (s) => s.golds, ['أول دهب', 'First gold', 'أول ذهب'], ['لاقي صفحة دهبية', 'Find a golden page', 'اعثر على صفحة ذهبية']),
+    B('gold', 2, 'gold5', 5, (s) => s.golds, ['صياد الدهب', 'Gold hunter', 'صائد الذهب'], ['لاقي ٥ صفحات دهبية', 'Find 5 golden pages', 'اعثر على ٥ صفحات ذهبية']),
+    B('gold', 3, 'gold20', 20, (s) => s.golds, ['منجم دهب', 'Gold mine', 'منجم ذهب'], ['لاقي ٢٠ صفحة دهبية', 'Find 20 golden pages', 'اعثر على ٢٠ صفحة ذهبية']),
   ];
   /* A book indexed to the end: headings (with the file's own outline) leave no 30 pages in a row without one. */
   G.indexedToEnd = (book, hs) => {
@@ -898,7 +898,7 @@
       const qd = ((S.members.get(s.uid) || {}).questDays) || {};
       const gold = ((S.members.get(s.uid) || {}).gold) || {};
       for (const day of Object.values(gold)) {
-        if (!day || day > today) continue;
+        if (!day || day > today || day >= G.GOLD_END) continue; // finds from before the golden page was taken out
         s.golds++;
         ev(s, day, G.XP.gold, 'gold');
       }
@@ -988,10 +988,11 @@
       s.best = best;
       weekStreak(s, sorted, today);
       Object.assign(s, G.levelOf(s.xp));
-      s.badges = G.BADGES.map((b) => {
+      const badge = (b) => {
         const v = b.v(s);
         return { b, v: Math.min(v, b.n), got: v >= b.n };
-      });
+      };
+      s.badges = [...G.BADGES.map(badge), ...G.OLD_BADGES.map(badge).filter((x) => x.got)];
       s.badgeCount = s.badges.filter((x) => x.got).length;
     }
     return out;

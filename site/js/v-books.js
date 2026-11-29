@@ -55,11 +55,13 @@
     const sec = (title, list, empty, rows) =>
       `<section class="lib-sec"><h2>${title}${list.length > 1 ? ` <small class="cnt">${L.num(list.length)}</small>` : ''}</h2>${list.length ? `<div class="rcards">${list.map(rows ? rcard : tile).join('')}</div>` : `<p class="muted sm">${empty}</p>`}</section>`;
     const q = String((V.state.opts || {}).q || '').trim();
-    const search = all.length ? `<label class="sh-search lib-search">${icon('search')}<input id="lib-q" type="search" dir="auto" enterkeyhint="search" autocomplete="off" placeholder="${L('دوّر على كتاب أو اسم فصل…', 'Search a book or a chapter’s name…', 'ابحث عن كتاب أو اسم فصل…')}" value="${esc(q)}" aria-label="${L('دوّر في كتبنا', 'Search our books', 'ابحث في كتبنا')}"></label>` : '';
+    const search = all.length ? `<label class="sh-search lib-search">${icon('search')}<input id="lib-q" type="search" dir="auto" enterkeyhint="search" autocomplete="off" placeholder="${L('دوّر على كتاب أو فصل', 'Search','ابحث عن كتاب أو فصل')}" value="${esc(q)}" aria-label="${L('دوّر في كتبنا', 'Search our books', 'ابحث في كتبنا')}"></label>` : '';
+    // one row on top (owner, 2026-11-29): the title, the search taking the room between, «ضيف» a compact button
+    // (on a narrow phone its icon only, named for screen readers; alone on an empty circle it keeps its words)
+    const addL = L('ضيف كتاب', 'Add a book', 'أضف كتابًا');
     return `<div class="books">
-      <header class="page-head"><div><h1>${L('كتبنا', 'Our books')}</h1><p class="muted">${L('الكتب اللي الحلقة بتقرأها أو هتقرأها', 'What the circle is reading and will read', 'الكتب التي تقرؤها الحلقة أو ستقرؤها')}</p></div>
-        ${D.canWrite() ? `<button class="btn" data-act="add-book">${icon('upload')}${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}</button>` : ''}</header>
-      ${search}
+      <header class="page-head lib-head"><h1>${L('كتبنا', 'Our books')}</h1>${search}
+        ${D.canWrite() ? `<button class="btn lib-add${search ? '' : ' solo'}" data-act="add-book" aria-label="${addL}" title="${addL}">${icon('plus')}<span class="lib-add-w">${search ? L('ضيف', 'Add', 'أضف') : addL}</span></button>` : ''}</header>
       ${q ? libFound(all, q) : `${sec(L('بنقرأ دلوقتي', 'Reading now', 'نقرأ الآن'), by('reading'), L('مفيش كتاب شغال دلوقتي.', 'Nothing in progress right now.', 'لا يوجد كتاب قيد القراءة الآن.'), true)}
       ${sec(L('الجاي', 'Up next', 'التالي'), by('planned'), L('ضيف كتاب واختار «بعدين».', 'Add a book and choose “Later”.', 'أضف كتابًا واختر «لاحقًا».'))}
       ${by('done').length ? sec(L('خلّصناها', 'Finished together', 'أنهيناها'), by('done'), '') : ''}

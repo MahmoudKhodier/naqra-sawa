@@ -645,6 +645,23 @@ async function shoot(p, S0) {
   await p.evaluate(() => window.A.V.dismissAllPokes());
   await T(600);
   await view(p, 'today', () => go(p, 'home'), { pages: true, max: 5 });
+  // a day off today, on this phone's screen only (G.isOff answers yes for today; nothing is written), at 390 and 360 wide
+  const offOn = () => p.evaluate(() => {
+    const G = window.A.G, t = window.A.U.today();
+    if (!G.__isOff0) { G.__isOff0 = G.isOff; G.isOff = (d, ...r) => d === t || G.__isOff0(d, ...r); }
+  });
+  const offBack = () => p.evaluate(() => { const G = window.A.G; if (G.__isOff0) { G.isOff = G.__isOff0; delete G.__isOff0; } });
+  await view(p, 'today-off', async () => { await offOn(); await go(p, 'home'); }, { sub: 'o' });
+  await view(p, 'today-off-360', async () => {
+    await offOn();
+    await p.setViewportSize({ width: 360, height: 780 });
+    await go(p, 'home');
+    await T(500);
+  }, { sub: 'p' });
+  await offBack();
+  await p.setViewportSize({ width: 390, height: 844 });
+  await go(p, 'home');
+  await T(400);
   await view(p, 'today-race-all', async () => {
     await go(p, 'home');
     await click(p, '[data-act="race-tab"][data-t="all"]');
@@ -685,6 +702,20 @@ async function shoot(p, S0) {
   // ---- كتبنا and the book
   log('books');
   await view(p, 'books', () => go(p, 'books'), { pages: true, max: 3 });
+  // the top row of «كتبنا» at other sizes, and a search typed in
+  for (const [name, w, h, sub] of [['books-360', 360, 780, 'p'], ['books-412', 412, 915, 'q'], ['books-sideways', 844, 390, 'r'], ['books-wide', 1280, 800, 's']])
+    await view(p, name, async () => {
+      await p.setViewportSize({ width: w, height: h });
+      await go(p, 'books');
+      await T(500);
+    }, { sub });
+  await p.setViewportSize({ width: 390, height: 844 });
+  await view(p, 'books-search', async () => {
+    await go(p, 'books');
+    await p.fill('#lib-q', 'ال');
+    await T(500);
+  }, { sub: 't' });
+  await go(p, 'books', {});
   await view(p, 'book', () => book('plan'));
   await p.evaluate(() => window.A.U.store.set('planView', 'cal'));
   await view(p, 'book-plan-calendar', async () => {

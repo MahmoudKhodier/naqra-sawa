@@ -351,7 +351,9 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
         return { n: cards.length, perRow: 6 / tops.size, got: document.querySelectorAll('.badges .bdg.got').length };
       });
       assert(grid.perRow === 3, 'cards per row: ' + grid.perRow);
-      assert(grid.n === 33, 'groups: ' + grid.n); // 23 + the 8 newer ones (gold, boss, big chest, gifts, pranks, reactions, characters, day-off reading) + the contents' 2 (headings, a book indexed to the end)
+      // 23 + the 7 newer ones (boss, big chest, gifts, pranks, reactions, characters, day-off reading) + the contents' 2
+      // (headings, a book indexed to the end); the golden page's badge only shows to those who earned it (taken out 2026-11-29)
+      assert(grid.n === 32, 'groups: ' + grid.n);
       assert(await p.$('.bdg-all:not([open])'), 'the remaining catalogue should start folded');
       const visible = await p.$$eval('.badges .bdg', (cards) => cards.filter((c) => c.checkVisibility()).length);
       assert(visible <= 9, 'too many badges before expanding: ' + visible);

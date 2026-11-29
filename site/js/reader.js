@@ -225,7 +225,7 @@
       bookId, book, N: book.pages || 1, zoom: 1, theme: ['day', 'sepia', 'night'].includes(prefs.theme) ? prefs.theme : 'day', mode: 'none',
       parts: (book.parts || []).map((p) => Object.assign({}, p, { pdf: null, loading: null })),
       sizeFix: {}, els: new Map(), want: [], busy: false, gen: 0, cur: start, lastSaved: start,
-      pending: new Set(), dwell: new Map(), sessionPages: 0, flash: opts.flash || null, uiHidden: false,
+      pending: new Set(), saving: new Set(), dwell: new Map(), sessionPages: 0, flash: opts.flash || null, uiHidden: false,
       notesVer: -1, panel: null, filter: 'wird', lastTop: 0, trim: new Map(),
       pagedUp: !!prefs.paged, pagedPref: paged0, paged: paged0, startedAt: Date.now(), activeSecs: 0, secsPending: 0, userAt: 0, activeAt: Date.now(),
       front, front0: front, noteVisit, browsing: false, counted: new Set(),
@@ -837,7 +837,9 @@
      the zoom of «على قد الكلام». A scanned book has no words: null, and nothing changes. */
   // room kept beside the words, in screen pixels: the start of a line holds headings, the «وقفت هنا» tab and its
   // dots; the end the reactions' bubbles. No more than that: every pixel given back goes to the letters.
-  const MARGIN_S = 34, MARGIN_E = 14; // the dots sit ~25px out; a few px spare so nothing meets the screen's edge
+  // the dots sit ~25px out; a reaction bubble is 18px wide, 4px clear of the words (CSS .rx-m); a few px spare so
+  // nothing meets the screen's edge
+  const MARGIN_S = 34, MARGIN_E = 24;
   /* The text block is read from a sample of pages across the book (the pages on screen and a few spread through
      the parts already here; never a download for it), odd and even pages apart: a printed book often has a wider
      margin on the spine side, so its column sits further out on one side of the leaf than the other. A page whose
@@ -1135,7 +1137,10 @@
     const sc = st.sc;
     const top = sc.scrollTop;
     const h = sc.clientHeight || window.innerHeight;
-    const cur = pageAt(top + h * 0.33);
+    // scrolled to the very end: the last page is the one I'm on, even when it is too short to reach the line a
+    // third down the screen (else «خلّصت الكتاب؟» never comes)
+    const atEnd = sc.scrollHeight > h && top + h >= sc.scrollHeight - 4;
+    const cur = atEnd ? st.N : pageAt(top + h * 0.33);
     const first = Math.max(1, pageAt(top - h * 0.6));
     const last = Math.min(st.N, pageAt(top + h * 1.6));
     const lo = Math.max(1, Math.min(first, cur - 1));
@@ -1382,7 +1387,6 @@
     st.pending.add(p);
     st.counted.add(p);
     st.sessionPages++;
-    goldCheck(p);
     chapterCheck(p);
     const chip = st.root.querySelector('#rd-today');
     if (chip) {
@@ -1409,6 +1413,9 @@
     if (!fresh.length && !secs && prog && prog.last === cur) return;
     if (!fresh.length && !secs && Math.abs((st.lastSaved || 0) - cur) < 1) return;
     st.lastSaved = cur;
+    // on their way: still drawn as read on the portion bar until the save lands (or waits in the outbox)
+    const saving = st.saving;
+    for (const p of fresh) saving.add(p);
     let progSaved = false;
     try {
       if (fresh.length || !prog || prog.last !== cur) await D.saveProg(bookId, (c) => ({ seen: U.rangesAdd(c.seen, fresh), last: cur }));
@@ -1420,6 +1427,7 @@
       D.outboxAdd({ b: bookId, seen: progSaved ? [] : fresh, last: progSaved ? 0 : cur, n: fresh.length, secs });
       if (st) st.lastSaved = 0;
     }
+    for (const p of fresh) saving.delete(p);
   }
   R.flush = flush;
 
@@ -1495,13 +1503,15 @@
     // the page and a green tab «وقفت هنا» where the line starts; the dots along the start margin put it on any line
     // with one tap.
     const pl = placeOf(st.bookId);
+    let plY = null; // where the line is drawn: the lit dot sits on it too
     if (pl && pl.p === p && (pl.manual || pl.y > 0.02)) {
       const ls = st.lineCache && st.lineCache.get(p);
       const mid = (l) => (l.t + l.b) / 2;
       const ln = Array.isArray(ls) && ls.length ? ls.reduce((a, l) => (Math.abs(mid(l) - pl.y) < Math.abs(mid(a) - pl.y) ? l : a)) : null;
       const at = ln && Math.abs(mid(ln) - pl.y) < 0.06 ? ln : null;
+      plY = at ? mid(at) : pl.y;
       const tab = `${U.icon('bookmark')}<span>${L('وقفت هنا', 'Stopped here', 'توقفت هنا')}</span>`;
-      html += `<div class="place-line" style="top:${(at ? mid(at) : pl.y) * 100}%"><button class="pl-tab" data-act="place-off" title="${L('وقفت هنا — دوس تشيلها', 'Stopped here — tap to remove', 'توقفت هنا — اضغط لإزالتها')}" aria-label="${L('شيل علامة وقفت هنا', 'Remove the stopped-here line', 'أزل علامة وقفت هنا')}">${tab}</button></div>`;
+      html += `<div class="place-line" style="top:${plY * 100}%"><button class="pl-tab" data-act="place-off" title="${L('وقفت هنا — دوس تشيلها', 'Stopped here — tap to remove', 'توقفت هنا — اضغط لإزالتها')}" aria-label="${L('شيل علامة وقفت هنا', 'Remove the stopped-here line', 'أزل علامة وقفت هنا')}">${tab}</button></div>`;
     }
     if (R.pillsPref() && D.canWrite()) {
       const n = R.pillCount();
@@ -1511,8 +1521,8 @@
       const sh = Math.max(22, Math.round(((y1 - y0) * (st.hs[p] || 800)) / n));
       for (let i = 0; i < n; i++) {
         const y = y0 + ((i + 0.5) / n) * (y1 - y0);
-        const on = pl && pl.p === p && Math.abs(pl.y - y) < (0.5 * (y1 - y0)) / n;
-        html += `<button class="pill-edge${on ? ' on' : ''}" data-act="place" data-p="${p}" data-y="${r4(y)}" style="top:${y * 100}%;--sh:${sh}px" aria-label="${L(`وقفت هنا: ص ${L.num(p)}`, `I stopped here: p. ${p}`)}"></button>`;
+        const on = pl && pl.p === p && Math.abs((plY != null ? plY : pl.y) - y) < (0.5 * (y1 - y0)) / n;
+        html += `<button class="pill-edge${on ? ' on' : ''}" data-act="place" data-p="${p}" data-y="${r4(y)}" style="top:${(on && plY != null ? plY : y) * 100}%;--sh:${sh}px" aria-label="${L(`وقفت هنا: ص ${L.num(p)}`, `I stopped here: p. ${p}`)}"></button>`;
       }
     }
     const draft = ov.querySelector('.hl-draft');
@@ -2181,26 +2191,13 @@
     }
   }
 
-  /* The golden page: found when read (once per portion); a burst, +XP, recorded on my member doc. */
-  function goldCheck(p) {
-    if (st.priv || !D.canWrite()) return;
-    const w = G.wirds(st.book).find((x) => p >= x.from && p <= x.to);
-    if (!w || G.goldenPage(st.bookId, w) !== p) return;
-    const key = st.bookId + '|' + w.id;
-    const m = S.members.get(S.me) || {};
-    if (m.gold && m.gold[key]) return;
-    const day = U.today();
-    D.updateMe((cur) => ({ gold: Object.assign({}, cur.gold, { [key]: day }) })).catch(() => {});
-    if (U.confetti) U.confetti(0.8);
-    U.buzz && U.buzz('big');
-    U.chime && U.chime('big');
-    const msg = L(`🌟 لقيت الصفحة الذهبية في الورد ${L.num(w.n)}! +${L.num(G.XP.gold)} XP`, `🌟 You found portion ${w.n}'s golden page! +${G.XP.gold} XP`, `🌟 وجدت الصفحة الذهبية في الورد ${L.num(w.n)}! +${L.num(G.XP.gold)} XP`);
-    R.isQuiet() ? holdMsg(U.esc(msg)) : cheer(msg);
+  /* Is page p drawn as read (the portion bar, its stars, «الورد ٣ ✓»)? Counted this session (waiting for the next
+     save, or on its way), saved, or kept on this phone for a save later (offline, a failed save). Only for
+     drawing: when a page counts is markSeen's job. */
+  function readTest(prog) {
+    const obx = D.outboxSeen ? D.outboxSeen(st.bookId) : null;
+    return (p) => st.pending.has(p) || st.saving.has(p) || !!(obx && obx.has(p)) || !!(prog && U.rangesHas(prog.seen, p));
   }
-  const goldFound = (w) => {
-    const m = S.members.get(S.me) || {};
-    return !!(m.gold && m.gold[st.bookId + '|' + w.id]);
-  };
 
   /* Stations: the portion in short stretches (2–3 pages, at most ~5 stretches), each a star when all its pages
      are read, so progress shows every few minutes and not only at the end. */
@@ -2208,7 +2205,7 @@
     const total = w.to - w.from + 1;
     const size = total <= 6 ? 2 : total <= 15 ? 3 : Math.ceil(total / 5);
     const n = Math.ceil(total / size);
-    const has = (p) => st.pending.has(p) || (prog && U.rangesHas(prog.seen, p));
+    const has = readTest(prog);
     let done = 0, nextLeft = 0;
     for (let i = 0; i < n; i++) {
       let left = 0;
@@ -2230,21 +2227,21 @@
     let read = 0;
     let segs = '';
     const sts = stations(w, prog);
-    const gp = G.goldenPage(st.bookId, w);
-    const gFound = goldFound(w);
+    const has = readTest(prog);
+    let mask = '';
     for (let p = w.from; p <= w.to; p++) {
-      const r = st.pending.has(p) || (prog && U.rangesHas(prog.seen, p));
+      const r = has(p);
       if (r) read++;
+      mask += r ? '1' : '0';
       const end = (p - w.from + 1) % sts.size === 0 && p !== w.to; // a station ends here: a small gap and a star
-      const gd = !st.priv && p === gp ? (gFound ? ' gd found' : ' gd') : ''; // the golden page: a «?» until found
-      segs += `<i class="${r ? 'r' : ''}${p === st.cur ? ' c' : ''}${end ? ' se' : ''}${gd}"></i>`;
+      segs += `<i class="${r ? 'r' : ''}${p === st.cur ? ' c' : ''}${end ? ' se' : ''}"></i>`;
     }
     const f = total ? read / total : 0;
     bar.hidden = line.hidden = tag.hidden = false;
     // a square per page (a plain bar for very long portions): read ones filled, the one on screen ringed
     const many = total > 60;
     const html = many ? `<i class="r" style="flex:0 0 ${Math.round(f * 100)}%"></i>` : segs;
-    const key = w.id + '|' + st.cur + '|' + read + '|' + sts.done + '|' + gFound;
+    const key = w.id + '|' + st.cur + '|' + mask; // which pages are read, not only how many
     if (bar.dataset.k !== key) {
       bar.dataset.k = key;
       bar.innerHTML = html;
@@ -2552,7 +2549,8 @@
     if (wEl) {
       // which portion this page is in, which of its pages it is, and how far I am in it (or when I finished it)
       let read = 0;
-      if (curW) for (let p = curW.from; p <= curW.to; p++) if (st.pending.has(p) || (prog && U.rangesHas(prog.seen, p))) read++;
+      const has = readTest(prog);
+      if (curW) for (let p = curW.from; p <= curW.to; p++) if (has(p)) read++;
       const total = curW ? curW.to - curW.from + 1 : 0;
       const doneAt = curW && prog && prog.done && prog.done[curW.id];
       // one short line beside the squares: the portion and the page in it, then a ✓ (the stations are the stars
@@ -3515,7 +3513,7 @@
   function focusPortion() {
     const b = st.book;
     const prog = D.prog(st.bookId);
-    const has = (p) => st.pending.has(p) || (prog && U.rangesHas(prog.seen, p));
+    const has = readTest(prog);
     const w = G.wirds(b).find((x) => st.cur >= x.from && st.cur <= x.to) || G.myCurrent(b);
     const from = w ? w.from : 1, to = w ? w.to : st.N;
     let read = 0;
