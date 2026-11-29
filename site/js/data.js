@@ -39,6 +39,7 @@
     myBooks: new Map(), // «مكتبتي الخاصة»: books only I can see (data/users/<me>/my/books)
     myProg: new Map(), // my progress in them (data/users/<me>/my/prog), never in the circle's prog
     myNotes: new Map(), // notes brought in from a file (Kindle, a backup), only mine: data/users/<me>/my/notes (export.js)
+    myInk: new Map(), // «قلم»: my own ink, one doc per book and page: data/users/<me>/my/ink/<book>~<page> (ink.js)
     priv: null,
     peers: [],
     profiles: {},
@@ -145,6 +146,7 @@
     listen(db.collection(`data/users/${S.me}/my/prog`), 'myProg', (s) => (S.myProg = toMap(s)));
     listen(db.collection(`data/users/${S.me}/my/notes`), 'myNotes', (s) => (S.myNotes = toMap(s)));
     listen(db.collection(`data/users/${S.me}/my/heads`), 'myHeads', (s) => (S.myHeads = toMap(s)));
+    listen(db.collection(`data/users/${S.me}/my/ink`), 'myInk', (s) => (S.myInk = toMap(s))); // «قلم» (ink.js)
   }
 
   /* ---------- writes (one at a time per document) ---------- */

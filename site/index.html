@@ -2082,6 +2082,23 @@ html { overscroll-behavior-y: contain; }
 .spin8 { width: 46px; height: 46px; clip-path: var(--star); background: var(--gold); animation: spin 1.6s linear infinite; }
 .rd-panel { position: absolute; z-index: 6; background: var(--card); color: var(--ink); display: flex; flex-direction: column; box-shadow: var(--shadow-lg); inset: auto 0 0; height: 72vh; border-radius: 22px 22px 0 0; padding: 0 var(--gut-r) env(safe-area-inset-bottom, 0px) var(--gut-l); }
 @media (min-width: 900px) { .rd-panel { inset: 0 0 0 auto; height: auto; width: 380px; border-radius: 0; padding: calc(64px + env(safe-area-inset-top, 0px)) 16px 16px; } [dir="rtl"] .rd-panel { inset: 0 auto 0 0; } .rd.has-panel .rd-scroll { inset-inline-end: 380px; } }
+/* «الملاحظات جنب الصفحة» (wide screens, not a phone held sideways): an edged card on the UI's end side between the top
+   bar and the dock (--rd-tbh / --rd-bbh: the bars' heights, set by reader.js), and the page takes the room left on the
+   other side. The scroller counts left to right (.rd-scroll is ltr), so the side is set by the UI's direction. */
+@media (min-width: 900px) {
+  .rd:not(.land) { --rp-w: min(380px, 38vw); --rp-gap: 12px; }
+  .rd:not(.land) .rd-panel { top: calc(var(--rd-tbh, 64px) + var(--rp-gap)); bottom: calc(var(--rd-bbh, 64px) + var(--rp-gap)); width: var(--rp-w); height: auto; border-radius: 18px; border: 1px solid var(--line); padding: 2px 14px 10px; }
+  [dir="rtl"] .rd:not(.land) .rd-panel { left: var(--rp-gap); right: auto; }
+  [dir="ltr"] .rd:not(.land) .rd-panel { right: var(--rp-gap); left: auto; }
+  [dir="rtl"] .rd.has-panel:not(.land) .rd-scroll { left: calc(var(--rp-w) + var(--rp-gap) * 2); right: 0; }
+  [dir="ltr"] .rd.has-panel:not(.land) .rd-scroll { right: calc(var(--rp-w) + var(--rp-gap) * 2); left: 0; }
+  .rd:not(.land) .rp-item.cur { border-color: color-mix(in srgb, var(--lapis) 55%, var(--line)); background: color-mix(in srgb, var(--lapis-s) 75%, var(--card2)); }
+  .rd:not(.land) .rp-item.cur .pgn { color: var(--lapis); font-weight: 700; }
+  /* the cards over the page (looking around, a cheer, the offers) stay in the middle of the page's room */
+  .rd.has-panel:not(.land) :is(.rd-browse, .rd-cheer, .rd-orient, .rd-foffer) { max-width: calc(100vw - var(--rp-w) - var(--rp-gap) * 2 - 24px); }
+  [dir="rtl"] .rd.has-panel:not(.land) :is(.rd-browse, .rd-cheer, .rd-orient, .rd-foffer) { margin-left: calc(var(--rp-w) / 2 + var(--rp-gap)); }
+  [dir="ltr"] .rd.has-panel:not(.land) :is(.rd-browse, .rd-cheer, .rd-orient, .rd-foffer) { margin-left: calc(var(--rp-w) / -2 - var(--rp-gap)); }
+}
 .rp-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 0 8px; font-family: var(--f-disp); }
 .rp-marks { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 10px; color: var(--rubric); }
 .rp-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 0; overscroll-behavior: contain; }
@@ -2254,6 +2271,33 @@ html { overscroll-behavior-y: contain; }
 .rx-band { position: absolute; inset-inline: 0; height: 3.4%; transform: translateY(-50%); background: color-mix(in srgb, var(--gold) 26%, transparent); border-radius: 4px; pointer-events: none; animation: rxband .2s ease-out; }
 @keyframes rxband { from { opacity: 0; } }
 .rx-bar.fix { position: fixed; z-index: 150; }
+/* a right-click on a line (mouse): the emoji row with a short menu under it, at the pointer */
+.rx-bar.ctx { border-radius: 18px; padding: 8px; gap: 8px; min-width: 232px; animation-name: ctxin; animation-duration: .16s; animation-timing-function: ease-out; }
+@keyframes ctxin { from { transform: scale(.92); opacity: 0; } }
+.rx-bar.ctx .rx-pick { justify-content: center; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+@media (hover: hover) and (pointer: fine) { .rx-bar.ctx .rx-i:hover { transform: translateY(-4px) scale(1.18); } .rx-bar.ctx .rx-i:hover .rx-l { opacity: 1; transform: translateX(-50%) scale(1); } }
+.ctx-menu { display: flex; flex-direction: column; gap: 4px; }
+.ctx-menu .mi { min-height: 44px; padding: 4px 8px; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--lip); font-size: var(--fs-sm); }
+.ctx-menu .mi > .ic:first-child { box-sizing: content-box; width: 16px; height: 16px; padding: 6px; border-radius: 9px; background: var(--lapis-s); color: var(--lapis); }
+@media (hover: hover) and (pointer: fine) {
+  .ctx-menu .mi:hover { background: color-mix(in srgb, var(--lapis) 6%, var(--card)); border-color: color-mix(in srgb, var(--lapis) 40%, var(--line)); }
+  .rd .pg { -webkit-user-select: none; user-select: none; } /* a mouse drag on the words highlights; it selects nothing */
+}
+/* «صفحة صفحة» with a mouse: a round arrow each side of the page (placed by turnUi in reader.js) */
+.rd-turn { position: absolute; z-index: 4; top: 50%; width: 44px; height: 44px; margin-top: -22px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: var(--rd-bar, var(--card)); color: var(--rd-ink, var(--ink)); border: 1px solid var(--rd-line, var(--line)); box-shadow: var(--lip), 0 2px 8px rgb(0 0 0 / .12); transition: background .15s, opacity .15s; }
+.rd-turn[hidden] { display: none; }
+.rd-turn .ic { width: 22px; height: 22px; }
+.rd-turn:disabled { opacity: .35; cursor: default; }
+@media (hover: hover) { .rd-turn:not(:disabled):hover { background: color-mix(in srgb, var(--rd-ink) 8%, var(--rd-bar)); } }
+/* «اختصارات الكيبورد» */
+.rd-keys .kb-rows { display: flex; flex-direction: column; gap: 2px; }
+.kb-r { display: flex; align-items: center; gap: 12px; min-height: 34px; }
+.kb-r > span:last-child { flex: 1; min-width: 0; }
+.kb-k { flex: none; width: 12em; display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-start; }
+[dir="rtl"] .kb-k { justify-content: flex-end; }
+.kb-k .ic { width: 18px; height: 18px; color: var(--lapis); }
+.rd-keys kbd { min-width: 26px; padding: 1px 7px; text-align: center; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 7px; background: var(--card2, var(--bg2)); color: var(--ink); font: 600 var(--fs-cap, .8rem)/1.7 var(--f-ui); white-space: nowrap; }
+.kb-h { margin: 14px 0 6px; font-size: var(--fs-cap, .8rem); color: var(--ink2); }
 .pill.rxp { gap: 4px; padding-inline: 10px; min-width: 52px; justify-content: center; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; }
 .rxp.own { opacity: .9; }
@@ -2392,6 +2436,12 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .rd.land .rd-acts .zl { min-width: 44px; height: 32px; font-size: .72rem; }
 .rd.land .rd-acts .zl::after { inset: -6px -2px; }
 .rd .zl.away, .rd.land .rd-top .zl.away { background: var(--lapis-s); color: var(--lapis); }
+/* a laptop or a tablet, scrolling: «الصفحة كلها / كبّر الكلام» beside the zoom, the one on now lit */
+.rd-wfit { flex: none; margin-inline-end: 6px; padding: 3px; background: var(--rd-btn); box-shadow: inset 0 0 0 1px var(--rd-line); }
+.rd-wfit[hidden] { display: none; }
+.rd-wfit button { min-height: 36px; padding: 0 .9em; color: var(--rd-ink); white-space: nowrap; }
+.rd-wfit button.on { background: var(--lapis-s); color: var(--lapis); box-shadow: inset 0 0 0 1.5px var(--lapis); }
+@media (hover: hover) { .rd-wfit button:not(.on):hover { background: var(--rd-btn-h); } }
 .rd.land .rd-bot .rd-botrow { align-items: center; gap: 8px; width: 100%; }
 .rd.land .rd-tools { gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--rd-sep); }
 .rd.land .tool { width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; }
@@ -3869,6 +3919,7 @@ button.wm-c:hover { border-color: var(--line); }
 .my-away .ic { width: 14px; height: 14px; flex: none; }
 .my-repick { white-space: nowrap; cursor: pointer; }
 </style>
+<link rel="stylesheet" href="ink.css">
 </head>
 <body>
 <div id="app"></div>
@@ -3899,6 +3950,10 @@ button.wm-c:hover { border-color: var(--line); }
 <script src="js/update.js"></script>
 <script src="js/sysui.js"></script>
 <script src="js/reader.js"></script>
+<script src="js/ink.js"></script>
+<script src="js/ink-ui.js"></script>
+<script src="js/ink-tools.js"></script>
+<script src="js/ink-x.js"></script>
 <script src="js/heads.js"></script>
 <script src="js/v-me.js"></script>
 <script src="js/v-worm.js"></script>
