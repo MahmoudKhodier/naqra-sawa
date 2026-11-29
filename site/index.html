@@ -3554,7 +3554,7 @@ button.wm-c:hover { border-color: var(--line); }
 .rd:not(.land) .rd-browse { bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
 .rd:not(.land).browsing .rd-cheer { bottom: calc(220px + env(safe-area-inset-bottom, 0px)); }
 /* the look rows: أ− size أ+, how the pages go */
-.rdm-zoom .rdm-a { display: flex; align-items: baseline; justify-content: center; gap: 1px; width: 50px; font: 700 1.2rem/1 var(--f-disp); }
+.rdm-zoom .rdm-a { display: flex; align-items: center; justify-content: center; gap: 1px; width: 50px; font: 700 1.2rem/1 var(--f-disp); } /* centred in the round button (baseline put them at its top, owner 2026-11-29) */
 .rdm-a .az.s { font-size: .8rem; }
 .rdm-zoom .rdm-a { background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line), var(--lip); }
 .rdm-zoom .rdm-a:active { transform: translateY(1px); box-shadow: inset 0 0 0 1.5px var(--line); }
@@ -3693,6 +3693,11 @@ button.wm-c:hover { border-color: var(--line); }
 .rdm-ways small { font-size: var(--fs-cap); color: var(--ink2); }
 .rdm-ways button.on { background: var(--lapis-s); color: var(--lapis); box-shadow: inset 0 0 0 1.5px var(--lapis); }
 .rdm-ways button.on small { color: var(--lapis); }
+/* where «صفحتين» is offered (wider than tall): three tiles, a small picture over each name */
+.rdm-ways.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rdm-ways.three button { min-height: 76px; padding-inline: 4px; }
+.rdm-ways .wy-g { width: 26px; height: 22px; margin-bottom: 1px; opacity: .75; }
+.rdm-ways button.on .wy-g { opacity: 1; }
 /* Friends' marks rest quiet so the printed words lead: their highlights a light wash, their faces smaller and
    fainter, the counts a pale pill. A finger on one, a line fanned out (.lit) or the eye's panel open brings them to
    full strength. Mine stay as they are. */
@@ -3772,6 +3777,38 @@ button.wm-c:hover { border-color: var(--line); }
 .rd.land:not(.paged) .rd-pages.ltr .pg .pg-ov > .pill-edge::before { inset: -11px -29px -11px -12px; }
 /* «وقفت هنا» waits for its page to be painted: no line or lit dot across a blank page (a book with no file) */
 .pg:has(> .pg-blank) > .pg-ov > :is(.place-line, .pill-edge.on) { display: none; }
+/* «صفحتين» (reader.js geom: the open book). Two pages meet at the spine in the middle; each page's board, shadow and
+   marks stop there (cut at the spine edge), so nothing of one page falls on the facing one. The two inner shades
+   (.rd.paged.booky .pg::after) make the gutter. A page alone (the cover, an odd last page) keeps its side: in the
+   book look the inside of the board shows beside it (.pg-end), in the plain look empty desk. */
+.rd.spread .pg { scroll-snap-align: none; }
+.rd.spread .pg-snap { scroll-snap-align: center; scroll-snap-stop: always; }
+.rd.spread .pg[data-side="r"] { clip-path: inset(-90px -90px -90px 0); }
+.rd.spread .pg[data-side="l"] { clip-path: inset(-90px 0 -90px -90px); }
+.rd.spread.booky .pg { border-radius: 0; }
+.rd.spread:not(.booky) .pg { box-shadow: 0 0 0 1px rgb(0 0 0 / .08), 0 2px 10px rgb(0 0 0 / .14); }
+.rd.spread:not(.booky) .pg[data-side="r"]::after, .rd.spread:not(.booky) .pg[data-side="l"]::after { content: ""; position: absolute; top: 0; bottom: 0; width: 7%; pointer-events: none; z-index: 1; }
+.rd.spread:not(.booky) .pg[data-side="r"]::after { left: 0; background: linear-gradient(90deg, rgb(0 0 0 / .13), transparent); }
+.rd.spread:not(.booky) .pg[data-side="l"]::after { right: 0; background: linear-gradient(270deg, rgb(0 0 0 / .13), transparent); }
+.pg-end { display: none; position: absolute; pointer-events: none; }
+.rd.spread.booky .pg-end { display: block; background: linear-gradient(color-mix(in srgb, var(--board) 16%, var(--leaf)), color-mix(in srgb, var(--board) 24%, var(--leaf))); }
+.rd.spread.booky .pg-end[data-side="r"] { clip-path: inset(-90px -90px -90px 0); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12), inset 24px 0 26px -18px rgb(0 0 0 / .3), calc((var(--stack) + 12px) / 2) 0 0 calc((var(--stack) + 14px) / 2) var(--board), 6px 16px 36px calc(var(--stack) / 2 + 8px) rgb(0 0 0 / .3); }
+.rd.spread.booky .pg-end[data-side="l"] { clip-path: inset(-90px 0 -90px -90px); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12), inset -24px 0 26px -18px rgb(0 0 0 / .3), calc((var(--stack) + 12px) / -2) 0 0 calc((var(--stack) + 14px) / 2) var(--board), -6px 16px 36px calc(var(--stack) / 2 + 8px) rgb(0 0 0 / .3); }
+/* «وقفت هنا» in a spread: the dots run down the outer edge of each page (on the board in the book look, the outer
+   margin in the plain look), never in the gutter; the green tab sits at the line's outer end */
+.rd.spread.booky .rd-pages .pg[data-side="r"] .pg-ov > .pill-edge { left: auto !important; right: calc(-1 * (var(--stack) + 9px)); }
+.rd.spread.booky .rd-pages .pg[data-side="l"] .pg-ov > .pill-edge { left: calc(-1 * (var(--stack) + 9px)) !important; right: auto; }
+.rd.spread.booky .rd-pages .pg[data-side="r"] .pg-ov > .pill-edge.on { right: calc(-1 * (var(--stack) + 14px)); }
+.rd.spread.booky .rd-pages .pg[data-side="l"] .pg-ov > .pill-edge.on { left: calc(-1 * (var(--stack) + 14px)) !important; }
+.rd.spread:not(.booky) .rd-pages .pg[data-side="r"] .pg-ov > .pill-edge { left: min(calc(var(--tx1, 93%) + 25px), calc(100% - 8px)) !important; }
+.rd.spread:not(.booky) .rd-pages .pg[data-side="l"] .pg-ov > .pill-edge { left: max(calc(var(--tx0, 7%) - 25px), 8px) !important; }
+.rd.spread:not(.booky) .rd-pages .pg[data-side="r"] .pg-ov > .pill-edge::before { inset: -11px -30px -11px -8px; }
+.rd.spread:not(.booky) .rd-pages .pg[data-side="l"] .pg-ov > .pill-edge::before { inset: -11px -8px -11px -30px; }
+.rd.spread .rd-pages .pg[data-side="r"] .pg-ov > .place-line > .pl-tab { left: auto; right: calc(100% - var(--tx1, 93%) - 4px); }
+.rd.spread .rd-pages .pg[data-side="l"] .pg-ov > .place-line > .pl-tab { right: auto; left: calc(var(--tx0, 7%) - 4px); }
+/* the page box holds both pages («١٦–١٧ من ٤٠») */
+.rd.spread .rd-bot .rd-pg input { width: 74px !important; }
+.rd.land.spread .rd-bot .rd-pg input { width: 48px !important; font-size: .78rem; }
 /* Landscape phones (short and wide): the tab bar becomes a slim rail on the start side, the top bar one slim row,
    and sheets sit in the middle using the height. Portrait and desktop are unchanged. */
 @media (max-height: 260px) {

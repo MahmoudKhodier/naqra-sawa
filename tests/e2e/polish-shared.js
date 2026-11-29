@@ -1259,6 +1259,93 @@ async function shoot(p, S0) {
   }
   await p.evaluate(() => { window.A.R._paged(false); window.A.U.store.del('rdPanelPin'); });
   await T(300);
+  // «صفحتين»: both pages whole (laptops, a tablet and a phone sideways), the cover alone, night paper, the panel
+  // beside it, the «حجم الكلام» tiles, an English book; the clock stops so none of these pages count
+  if (!ONLY || ['laptop', 'laptop-small', 'tablet-sideways', 'sideways', 'cover', 'night', 'panel', 'look', 'sideways-look', 'english', 'english-sideways'].some((x) => selected('reader-spread-' + x))) {
+    await p.evaluate(() => window.A.R._focusSpeed(0.0005));
+    const panelOff = () => p.evaluate(() => {
+      const pn = document.querySelector('#rd-panel');
+      if (pn && !pn.hidden) document.querySelector('#reader .rd-top [data-act="panel"]').click();
+      window.A.U.store.del('rdPanelPin');
+    });
+    const spread = async (w, h, pg) => {
+      await p.setViewportSize({ width: w, height: h });
+      await T(700);
+      await panelOff();
+      if (pg) await p.evaluate((x) => window.A.R.goTo(x), pg);
+      await p.evaluate(() => window.A.R._way('spread'));
+      await p.mouse.move(w / 2, 20);
+      await T(1500);
+    };
+    for (const [name, w, h, sub] of [['reader-spread-laptop', 1440, 900, 'sp1'], ['reader-spread-laptop-small', 1280, 720, 'sp2'], ['reader-spread-tablet-sideways', 1180, 820, 'sp3'], ['reader-spread-sideways', 844, 390, 'sp4']]) {
+      await view(p, name, async () => {
+        await spread(w, h, 16);
+        await textPx(name);
+      }, Object.assign({ sub }, rd));
+    }
+    await view(p, 'reader-spread-cover', async () => {
+      await spread(1440, 900, 1);
+    }, Object.assign({ sub: 'sp5' }, rd));
+    await view(p, 'reader-spread-night', async () => {
+      await spread(1440, 900, 16);
+      await p.evaluate(() => window.A.R._theme('night'));
+      await T(600);
+    }, Object.assign({ sub: 'sp6' }, rd));
+    await p.evaluate(() => window.A.R._theme('day'));
+    await view(p, 'reader-spread-panel', async () => {
+      await spread(1440, 900, 16);
+      await click(p, '#reader .rd-top [data-act="panel"]');
+      await p.waitForSelector('#rd-panel:not([hidden])');
+      await click(p, '#rd-panel [data-act="ptab"][data-tab="notes"]');
+      await T(900);
+    }, Object.assign({ sub: 'sp7' }, rd));
+    await panelOff();
+    await view(p, 'reader-spread-look', async () => {
+      await spread(1440, 900);
+      await p.evaluate(() => [...document.querySelectorAll('#reader .rd-lookb, #reader .rd-lookt')].find((b) => b.offsetWidth).click());
+      await sheetUp(p);
+    }, Object.assign({ sub: 'sp8' }, rd));
+    await closeAll(p, true);
+    await view(p, 'reader-spread-sideways-look', async () => {
+      await spread(844, 390);
+      await p.evaluate(() => [...document.querySelectorAll('#reader .rd-lookb, #reader .rd-lookt')].find((b) => b.offsetWidth).click());
+      await sheetUp(p);
+    }, Object.assign({ sub: 'sp9' }, rd));
+    await closeAll(p, true);
+    // an English book (left to right): opened on this phone only, nothing in the circle changes
+    await p.evaluate(async (b64) => {
+      const { S, U } = window.A;
+      const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      await U.cache.put('lb:my-english', bin.buffer);
+      await U.cache.put('a:english', bin.buffer); // page by page paints before the local copy is looked up (it asks the part)
+      S.myBooks.set('my-english', { id: 'my-english', title: 'A Small English Book', author: 'Test', lang: 'en', pages: 12, parts: [{ id: 'english', from: 1, to: 12 }] });
+    }, fs.readFileSync(path.join(H.FIXTURES, 'english-12.pdf')).toString('base64'));
+    await view(p, 'reader-spread-english', async () => {
+      await p.setViewportSize({ width: 1440, height: 900 });
+      await p.evaluate(() => window.A.R.open('my-english', { page: 4 }));
+      await p.waitForFunction(() => window.A.R.isOpen() && document.querySelector('.pg[data-p="4"] canvas'), null, { timeout: 30000 });
+      await p.evaluate(() => window.A.R._way('spread'));
+      await p.mouse.move(720, 20);
+      await T(1500);
+    }, Object.assign({ sub: 'spa' }, rd));
+    await view(p, 'reader-spread-english-sideways', async () => {
+      await p.setViewportSize({ width: 844, height: 390 });
+      await T(700);
+      await p.evaluate(() => window.A.R._way('spread'));
+      await T(1500);
+    }, Object.assign({ sub: 'spb' }, rd));
+    await closeAll(p);
+    await p.evaluate(() => {
+      const { S, U, R } = window.A;
+      S.myBooks.delete('my-english');
+      U.store.del('rdWay');
+      U.store.set('rdLandBook', false);
+      R._focusSpeed(1);
+    });
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await openReader(17);
+    await p.evaluate(() => window.A.R._paged(false));
+  }
   await p.setViewportSize({ width: 390, height: 844 });
   await T(800);
   await closeAll(p);

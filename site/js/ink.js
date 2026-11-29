@@ -1086,6 +1086,7 @@
         const ok = Ink.apply(ctx.bookId, g.p, { add: [it], label });
         if (g.path) g.path.remove();
         if (ok) {
+          if (ctx.sign) ctx.sign(g.p); // «صفحتين»: the page drawn on is the one being read
           addRecent(kind === 'hl' ? 'hl' : 'pen', g.c);
           strokes++;
           if (strokes === 3 && A.InkUI && A.InkUI.tip) A.InkUI.tip('hold');
