@@ -4262,6 +4262,50 @@ button.wm-c:hover { border-color: var(--line); }
 .my-away { display: flex; align-items: center; gap: 4px; color: var(--ink2); font-size: .78rem; }
 .my-away .ic { width: 14px; height: 14px; flex: none; }
 .my-repick { white-space: nowrap; cursor: pointer; }
+
+/* Round 36: fresh start — «الحلقة كلها متأخرة» (G.stalled) offers «بداية جديدة للكتاب» (shift.js): the calm blue
+   suggestion under «الأوراد كلها», its sheet, the rest strip on «اليوم», rest days in the plan's calendar and list */
+.fs-sug { display: grid; gap: 10px; padding: 12px 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--lapis) 7%, var(--card)); border: 1.5px solid color-mix(in srgb, var(--lapis) 28%, var(--line)); }
+.race.solo + .fs-sug { margin-top: 10px; }
+.fs-top { display: flex; gap: 10px; align-items: flex-start; }
+.fs-ic { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: var(--lapis-s); border: 1px solid color-mix(in srgb, var(--lapis) 30%, transparent); color: var(--lapis); }
+.fs-ic .ic { width: 20px; height: 20px; }
+.fs-t { display: grid; gap: 2px; min-width: 0; }
+.fs-t b { font-size: var(--fs-body); color: var(--ink); line-height: 1.4; }
+.fs-t small { font-size: var(--fs-sm); color: var(--ink2); line-height: 1.5; }
+.fs-acts { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.fs-acts .btn.sm { min-height: 44px; padding-inline: 1em; }
+.fs-acts .lnk.sm { min-height: 44px; display: inline-flex; align-items: center; }
+.fs-ro { margin: 0; font-size: var(--fs-sm); color: var(--ink2); }
+.fs { display: grid; gap: 10px; }
+.fs-lead { margin: 0; color: var(--ink2); font-size: var(--fs-sm); line-height: 1.55; }
+.fs-h { margin: 6px 0 0; font-size: var(--fs-body); }
+.fs-step { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: var(--r-md); background: var(--bg2); border: 1px solid var(--line); }
+.fs-step .ib.round:disabled { opacity: .35; }
+.fs-w { display: grid; justify-items: center; gap: 2px; min-width: 0; }
+.fs-w b { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+.fs-w small { color: var(--ink3); font-size: var(--fs-cap); }
+.fs-when { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fs-when .chip { justify-content: center; min-height: 46px; font-size: var(--fs-body); box-shadow: var(--lip); }
+.fs-prev { display: grid; gap: 6px; margin-top: 4px; padding: 12px 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--jade) 7%, var(--card)); border: 1px solid color-mix(in srgb, var(--jade) 30%, var(--line)); }
+.fs-prev p { margin: 0; display: flex; gap: 8px; align-items: flex-start; font-size: var(--fs-sm); line-height: 1.5; color: var(--ink2); }
+.fs-prev .ic { width: 17px; height: 17px; flex: none; margin-top: 2px; }
+.fs-p1 { color: var(--ink) !important; font-size: var(--fs-body) !important; }
+.fs-p1 .ic { color: var(--lapis); }
+.fs-p2 { padding-inline-start: 25px; }
+.fs-p3 { color: var(--jade-t) !important; font-weight: 700; }
+.fs-note .ic { color: var(--ink3); }
+.ws-plan .pill[data-act="fresh-start"] { grid-column: 1 / -1; }
+.fs-replan { justify-self: center; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; background: none; border: 0; font: inherit; font-weight: 700; font-size: var(--fs-sm); color: var(--lapis); cursor: pointer; }
+.fs-replan .ic { width: 16px; height: 16px; }
+.rest-strip { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 8px 12px; border-radius: var(--r-md); background: color-mix(in srgb, var(--sky-t) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--sky-t) 32%, transparent); }
+.rest-strip .rs-ic { font-size: 1.15rem; line-height: 1; flex: none; color: var(--sky-t); }
+.rest-strip p { flex: 1 1 200px; margin: 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--ink2); min-width: 0; }
+.rest-strip b { display: block; color: var(--sky-t); }
+.rest-strip .pill { flex: none; min-height: 44px; }
+.wcal .wc-x.rest { border-radius: 12px; background: color-mix(in srgb, var(--sky-t) 11%, var(--card2)); border: 1px dashed color-mix(in srgb, var(--sky-t) 35%, transparent); }
+.wc-key .k.rest { background: color-mix(in srgb, var(--sky-t) 14%, var(--card2)); border: 1px dashed color-mix(in srgb, var(--sky-t) 45%, transparent); }
+.wl-off.rest { border-color: color-mix(in srgb, var(--sky-t) 40%, var(--line)); background: color-mix(in srgb, var(--sky-t) 8%, transparent); color: var(--ink2); }
 </style>
 <link rel="stylesheet" href="ink.css">
 </head>
@@ -4306,6 +4350,7 @@ button.wm-c:hover { border-color: var(--line); }
 <script src="js/quests.js"></script>
 <script src="js/play.js"></script>
 <script src="js/offdays.js"></script>
+<script src="js/shift.js"></script>
 <script src="js/invite.js"></script>
 <script src="js/story.js"></script>
 <script src="js/notebook.js"></script>

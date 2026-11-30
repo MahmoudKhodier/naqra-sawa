@@ -34,6 +34,10 @@
         : w.k === 'gap' ? L(`يوم تعويض بعد الورد ${n} 🔄`, `a catch-up day after portion ${w.n} 🔄`, `يوم تعويض بعد الورد ${n} 🔄`)
         : w.k === 'ungap' ? L('يوم التعويض اتشال', 'the catch-up day is gone', 'أُزيل يوم التعويض')
         : w.k === 'replan' && w.ch ? L(`الأوراد من ${n} اتقسّمت على الفصول`, `portions from ${w.n} split by chapter`, `قُسّمت الأوراد من ${n} على الفصول`)
+        // «بداية جديدة» (round 36); an older app prints the generic line below, with the same last day
+        : w.k === 'shift' && w.rest && w.d ? L(`استراحة لحد ${dayName(w.d)}، وبعدها بداية جديدة من الورد ${n}`, `a break until ${dayName(w.d)}, then a fresh start from portion ${w.n}`, `استراحة حتى ${dayName(w.d)}، ثم بداية جديدة من الورد ${n}`)
+        : w.k === 'shift' && w.back ? L(`رجعنا للكتاب من الورد ${n}`, `back to the book from portion ${w.n}`, `عدنا إلى الكتاب من الورد ${n}`)
+        : w.k === 'shift' ? L(`بداية جديدة من الورد ${n}`, `a fresh start from portion ${w.n}`, `بداية جديدة من الورد ${n}`)
         : w.k === 'replan' ? L(`الأوراد من ${n} اتقسّمت من جديد${w.per ? ` (${L.count(w.per, 'page')} في اليوم)` : ''}`, `portions from ${w.n} re-split${w.per ? ` (${w.per} pages a day)` : ''}`, `أُعيد تقسيم الأوراد من ${n}${w.per ? ` (${L.count(w.per, 'page')} في اليوم)` : ''}`)
         : L('الخطة اتعدّلت', 'the plan changed', 'عُدّلت الخطة');
       const end = o.end0 && o.end1 && o.end0 !== o.end1 ? L(` — آخر يوم بقى ${dayName(o.end1)} بدل ${dayName(o.end0)}`, ` — the last day is now ${dayName(o.end1)} instead of ${dayName(o.end0)}`, ` — صار آخر يوم ${dayName(o.end1)} بدل ${dayName(o.end0)}`) : '';

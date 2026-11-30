@@ -147,6 +147,7 @@
         ${mine ? myCard(cur) : primary ? heroCard(primary) : fresh ? startList() : noBooks()}
         ${pokesBlock()}
         ${D.canWrite() && !fresh ? questsRow() : ''}
+        ${primary && V.restStrip ? V.restStrip(primary) : ''}
         ${primary ? raceCard(primary, list.length > 1) : ''}
       </div>
     </div>`;
@@ -340,7 +341,9 @@
     if (!w) return '';
     const members = D.memberIds();
     if (members.length < 2) {
-      return `<section class="card race solo">${icon('users')}<div><b>${L('القراية أحلى مع حد', 'Reading is better together', 'القراءة أجمل مع الآخرين')}</b><p class="muted sm">${L('اعزم صحابك أو عيلتك، وشوفوا مين وصل فين في الورد.', 'Invite friends or family and see who is where in each portion.', 'ادعُ أصدقاءك أو عائلتك، وشاهدوا أين وصل كل واحد في الورد.')}</p></div><button class="btn sm" data-act="invite">${icon('share')}${L('ادعُ', 'Invite')}</button></section>`;
+      // a circle of one that fell behind gets the fresh start offer here too (round 36)
+      const fresh = V.freshCard ? V.freshCard(b) : '';
+      return `<section class="card race solo">${icon('users')}<div><b>${L('القراية أحلى مع حد', 'Reading is better together', 'القراءة أجمل مع الآخرين')}</b><p class="muted sm">${L('اعزم صحابك أو عيلتك، وشوفوا مين وصل فين في الورد.', 'Invite friends or family and see who is where in each portion.', 'ادعُ أصدقاءك أو عائلتك، وشاهدوا أين وصل كل واحد في الورد.')}</p></div><button class="btn sm" data-act="invite">${icon('share')}${L('ادعُ', 'Invite')}</button></section>${fresh}`;
     }
     const total = w.to - w.from + 1;
     const live = new Map(D.readingNow(b.id).map((x) => [x.uid, x.p]));
@@ -456,9 +459,11 @@
       if (late && u !== S.me) missed.push({ u, late });
     }
     const names = missed.map((x) => `<bdi>${esc(D.name(x.u))}</bdi> (${L.num(x.late)})`).join(L('، ', ', '));
-    const foot = missed.length
+    // the whole circle fell behind (round 36): a calm offer of a fresh start instead of a list of everyone
+    const fresh = V.freshCard ? V.freshCard(b) : '';
+    const foot = fresh || (missed.length
       ? `<div class="rc-missed"><small>${L(`فاتهم أوراد: ${names}`, `Behind: ${names}`, `فاتتهم أوراد: ${names}`)}</small>${D.canWrite() ? `<button class="pill lapis" data-act="cheer-missed" data-b="${esc(b.id)}" data-to="${esc(missed.map((x) => x.u).join(','))}">${icon('clap')}${missed.length > 1 ? L('شجّعهم كلهم', 'Cheer them all', 'شجّعهم جميعًا') : L(`شجّع ${esc(D.name(missed[0].u))}`, `Cheer ${esc(D.name(missed[0].u))}`)}</button>` : ''}</div>`
-      : `<small class="rc-ok">${L('الحلقة كلها ماشية مع الخطة 👏', 'The whole circle is on track 👏', 'الحلقة كلها ماضية مع الخطة 👏')}</small>`;
+      : `<small class="rc-ok">${L('الحلقة كلها ماشية مع الخطة 👏', 'The whole circle is on track 👏', 'الحلقة كلها ماضية مع الخطة 👏')}</small>`);
     return `<div class="rc-mx-wrap"><div class="rc-mx" style="--n:${ws.length}">${head}${body}</div></div>
       <p class="rc-key"><span><i class="rc-mx-c d"></i>${L('خلّص', 'Done', 'أنهى')}</span><span><i class="rc-mx-c h"></i>${L('بدأ', 'Started', 'بدأ')}</span><span><i class="rc-mx-c"></i>${L('لسه', 'Not yet', 'ليس بعد')}</span><span><i class="rc-mx-c late"></i>${L('فاته', 'Missed', 'فاته')}</span>${['pre', 'skip'].filter((k) => greys.has(k)).map((k) => `<span><i class="rc-mx-c ${k}"></i>${G.preText(k)}</span>`).join('')}</p>
       ${foot}`;
