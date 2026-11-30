@@ -188,7 +188,7 @@ const wirds = (p, id) => p.evaluate((id) => window.A.S.books.get(id).wirds.map((
       await closeAll(a);
       await a.evaluate(() => window.A.V.go('home'));
       await a.waitForSelector('.off-banner');
-      assert(!(await a.$('.catchup')), 'a push to catch up on a day off');
+      assert(!(await a.$('.hero .cu-row')), 'a push to catch up on a day off');
       const w = await a.evaluate(() => window.A.Widget && window.A.Widget.data ? window.A.Widget.data() : null);
       if (w) assert(w.off && !w.risk, 'widget: ' + JSON.stringify(w));
       await H.shot(a, 'off-today');

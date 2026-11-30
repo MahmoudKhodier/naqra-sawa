@@ -245,7 +245,7 @@ const raceAll = async (p) => {
       const w = await h.textContent('.hero .hi-w');
       assert(/الورد ١ /.test(w), 'hero: ' + w);
       assert(!(await h.$('.hero .tag.late')), 'a «متأخر» tag');
-      assert(!(await h.$('.hero .catchup')), 'a catch-up row');
+      assert(!(await h.$('.hero .cu-row')), 'a catch-up row');
       const line = await h.textContent('.hero .hi-slow');
       assert(/لو قريت (وردين|٣ أوراد) في اليوم هتلحقهم/.test(line), 'line: ' + line);
       return line.trim();
@@ -291,10 +291,13 @@ const raceAll = async (p) => {
     await step('يوسف, 3 portions behind: «كمّل مع الحلقة من النهارده» on the behind row; after it the 3 are «فوّتها» (grey), no XP for them', async () => {
       await closeAll(y);
       await y.evaluate(() => window.A.V.go('home'));
-      await y.waitForSelector('.hero .catchup .cu-with');
+      // round 35: the behind row is one row on the card; «كمّل مع الحلقة من النهارده» is in its sheet
+      await y.waitForSelector('.hero .cu-row');
       await pics(y, 'youssef-behind-row', '.hero');
       const xp0 = await a.evaluate((u) => window.A.G.of(u).xp, yUid);
-      await y.click('.hero .catchup .cu-with');
+      await y.click('.hero .cu-row');
+      await y.waitForSelector('.sheet .cu .cu-with');
+      await y.click('.sheet .cu .cu-with');
       await y.waitForSelector('.jsheet .js-o[data-k="catch"]');
       const t = await y.textContent('.jsheet');
       assert(/كمّل مع الحلقة من النهارده/.test(t) && /فوّتها/.test(t) && /من غير XP/.test(t), 'sheet: ' + t.replace(/\s+/g, ' '));
@@ -302,7 +305,7 @@ const raceAll = async (p) => {
       await y.click('.jsheet .js-go');
       await until(y, 'stored', (id) => ((window.A.D.prog(id) || {}).from || {}).k === 'catch', bookId);
       await until(y, 'no longer behind', () => !document.querySelector('.hero .tag.late') && /الورد ٥ /.test((document.querySelector('.hero .hi-w') || {}).textContent || ''));
-      assert(!(await y.$('.hero .cu-with')), 'the offer is still there');
+      assert(!(await y.$('.hero .cu-row')), 'the behind row is still there');
       await until(a, 'his choice reached the owner', ([id, u]) => ((window.A.D.prog(id, u) || {}).from || {}).k === 'catch', [bookId, yUid]);
       await raceAll(a);
       const g = await grid(a);
@@ -335,8 +338,11 @@ const raceAll = async (p) => {
       // two late since the choice: not offered again yet
       await closeAll(y);
       await y.evaluate(() => window.A.V.go('home'));
-      await y.waitForSelector('.hero .catchup');
-      assert(!(await y.$('.hero .cu-with')), 'offered again with only 2 late since the choice');
+      await y.waitForSelector('.hero .cu-row');
+      await y.click('.hero .cu-row');
+      await y.waitForSelector('.sheet .cu');
+      assert(!(await y.$('.sheet .cu .cu-with')), 'offered again with only 2 late since the choice');
+      await closeAll(y);
     });
 
     await step('«ابدأ من الأول على مهلي»: her early portions stay grey on every phone, Today goes back to portion 1 with the personal line', async () => {

@@ -336,8 +336,12 @@ const readHere = async (p) => {
       }, bookId);
       await closeAll(a);
       await a.evaluate(() => window.A.V.go('home'));
-      await until(a, 'catch-up line', () => /بس النهارده/.test((document.querySelector('.catchup') || {}).textContent || ''), null, 8000);
-      assert(await a.$('.catchup [data-act="read"]'), 'no «يلا» button');
+      // round 35: one row on the card; its sheet («خطة اللحاق») has the «يلا» button
+      await until(a, 'catch-up row', () => /بس النهارده/.test((document.querySelector('.hero .cu-row') || {}).textContent || ''), null, 8000);
+      await a.click('.hero .cu-row');
+      await a.waitForSelector('.sheet .cu .cu-step [data-act="read"]');
+      assert(/يلا/.test(await a.textContent('.sheet .cu .cu-step [data-act="read"]')), 'no «يلا» button');
+      await closeAll(a);
     });
 
     await step('The quote as a story picture (1080×1920)', async () => {

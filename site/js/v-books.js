@@ -105,10 +105,12 @@
     const ws = G.wirds(b);
     const st = w ? G.wirdStatus(b, w) : '';
     const readers = D.readingNow(b.id).length;
+    // late in portions, as on «اليوم» («متأخر ٩ أوراد»), not days since my current one was due
+    const nLate = st === 'late' ? G.behind(b).late.length : 0;
     return `<button class="rcard" data-go="book-${esc(b.id)}">
       ${V.cover(b, 'sm')}
       <span class="rc-b"><b class="t-title" dir="auto">${esc(b.title)}</b>${b.author ? `<small dir="auto">${esc(b.author)}</small>` : ''}
-        <small class="rc-w">${ws.length ? (w ? `${L(`الورد ${L.num(w.n)} من ${L.num(ws.length)}`, `Portion ${w.n} of ${ws.length}`)} • <span class="due${st === 'late' ? ' late' : ''}">${w.due === U.today() ? L('ورد النهارده', "Today's portion", 'ورد اليوم') : L.due(w.due)}</span>` : L('خلّصت الأوراد', 'All portions done', 'أنهيت الأوراد')) : L('لسه مفيش خطة', 'No plan yet', 'لا خطة بعد')}</small>
+        <small class="rc-w">${ws.length ? (w ? `${L(`الورد ${L.num(w.n)} من ${L.num(ws.length)}`, `Portion ${w.n} of ${ws.length}`)} • <span class="due${st === 'late' ? ' late' : ''}">${w.due === U.today() ? L('ورد النهارده', "Today's portion", 'ورد اليوم') : nLate ? L(`متأخر ${L.count(nLate, 'wird')}`, `${nLate} portion${nLate > 1 ? 's' : ''} behind`, `متأخر بـ${L.count(nLate, 'wird')}`) : L.due(w.due)}</span>` : L('خلّصت الأوراد', 'All portions done', 'أنهيت الأوراد')) : L('لسه مفيش خطة', 'No plan yet', 'لا خطة بعد')}</small>
         <span class="rc-p">${V.bar(pct, pct >= 1 ? 'jade' : 'lapis')}<small>${L.num(Math.round(pct * 100))}${L.isAr() ? '٪' : '%'}</small></span>
         ${liveTag(readers)}</span>
     </button>`;
@@ -1821,6 +1823,7 @@
   V.myBooks = () => [...S.myBooks.values()].sort((a, b) => String((D.prog(b.id) || {}).updatedAt || b.addedAt).localeCompare(String((D.prog(a.id) || {}).updatedAt || a.addedAt)));
   /* A private book whose PDF only lives on another device (never uploaded, not picked on this one). */
   const fileAway = (b) => !!b && !(b.parts || []).length && D.localBook(b.id) === false;
+  V.myFileAway = fileAway;
 
   V.addSection('shelf', {
     order: 10,
@@ -1860,7 +1863,8 @@
   V.actions['my-read'] = (a) => {
     const id = a.dataset.b;
     if (fileAway(S.myBooks.get(id))) {
-      const inp = document.querySelector(`#mylib input[data-repick="${CSS.escape(id)}"]`);
+      // its picker: on the shelf («كتب بقراها لوحدي») or on «اليوم»'s card
+      const inp = document.querySelector(`#screen input[data-repick="${CSS.escape(id)}"]`);
       if (inp) return inp.click(); // the file is elsewhere: pick it on this phone first
     }
     A.R.open(id);

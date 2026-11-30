@@ -558,10 +558,53 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .hi-meta .hi-sub .due { color: var(--ink); font-weight: 700; }
 .hero-info .tag.late { color: var(--rubric-t); }
 .hero-info .tag + .tag { margin-top: 2px; }
-.catchup { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 14px; background: var(--rubric-s); color: var(--ink); font-size: var(--fs-sm); font-weight: 600; }
-.catchup > span { display: inline-flex; align-items: center; gap: 6px; }
-.catchup > span .ic { color: var(--rubric); width: 18px; height: 18px; }
-.catchup .lnk { color: var(--rubric-t); }
+/* Round 35: behind, ONE edged row under the read button (was a pink box with two buttons and a link); the whole row
+   opens «خطة اللحاق», which holds the rest. With portions read elsewhere it carries their green «علّم … خلصوا». */
+.hero .cu-row { min-height: 52px; padding: 6px 8px 6px 12px; gap: 10px; justify-content: space-between; background: color-mix(in srgb, var(--rubric) 5%, var(--card)); border-color: color-mix(in srgb, var(--rubric) 24%, var(--line)); box-shadow: 0 2px 0 color-mix(in srgb, var(--rubric) 20%, var(--line)); }
+[dir="ltr"] .hero .cu-row { padding: 6px 12px 6px 8px; }
+.hero .cu-row .cu-t { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); font-weight: 700; line-height: 1.45; }
+.hero .cu-row .cu-t .ic { width: 17px; height: 17px; flex: none; color: var(--rubric); }
+.hero .cu-row .cu-go { flex: none; display: inline-flex; align-items: center; gap: 2px; min-height: 34px; padding: 0 10px; border-radius: 99px; background: var(--card); border: 1px solid color-mix(in srgb, var(--rubric) 30%, var(--line)); font-size: var(--fs-cap); font-weight: 700; color: var(--rubric-t); white-space: nowrap; }
+.hero .cu-row .cu-go .ic { width: 14px; height: 14px; }
+.hero .cu-row.ready { flex-wrap: wrap; }
+.hero .cu-row.ready .cu-open { flex: none; min-height: 44px; display: inline-flex; align-items: center; padding: 0; background: none; border: 0; font: inherit; }
+.cu .cu-line { display: flex; gap: 8px; align-items: flex-start; margin: -4px 0 12px; color: var(--ink2); font-size: var(--fs-sm); }
+.cu .cu-line .ic { width: 16px; height: 16px; flex: none; margin-top: 3px; color: var(--lapis); }
+.cu .cu-step { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--rubric) 6%, var(--card)); border: 1px solid color-mix(in srgb, var(--rubric) 24%, var(--line)); font-size: var(--fs-sm); font-weight: 600; }
+.cu .cu-step > span { display: inline-flex; align-items: center; gap: 6px; flex: 1 1 12em; min-width: 0; }
+.cu .cu-step > span .ic { width: 17px; height: 17px; flex: none; color: var(--rubric); }
+.cu .cu-btns { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+/* «مين وصل فين» names its book when several are being read */
+.race header h3 { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.race .rc-book { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font: 600 var(--fs-cap)/1.4 var(--f-ui); color: var(--ink2); }
+.race .rc-book .cover.xs { width: 16px; flex: none; padding: 2px; border-radius: 2px 3px 3px 2px; box-shadow: none; }
+.race .rc-book bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+/* the strip of books above the card (round 35, «رف فوق الكارت»): a tab per book, the chosen one lit like a chosen
+   chip and a little wider; a mark on each cover (late count, today's star, done tick, a lock for a private book) */
+.hb-tabs { display: flex; gap: 8px; margin-bottom: -4px; }
+.hb-tabs.scroll { overflow-x: auto; scrollbar-width: none; padding: 8px var(--gut-l, 16px) 4px; margin: -8px calc(-1 * var(--gut-l, 16px)) -4px; scroll-padding-inline: var(--gut-l, 16px); scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
+.hb-tabs.scroll::-webkit-scrollbar { display: none; }
+.hb-tabs.scroll .hb-tab { flex: 0 0 auto; width: 150px; }
+.hb-tab { position: relative; flex: 1 1 0; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 58px; padding: 7px 10px 7px 8px; text-align: start; font: inherit; color: var(--ink); background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; box-shadow: var(--lip); scroll-snap-align: start; }
+.hb-tab.on { flex-grow: 1.35; background: var(--lapis-s); border-color: var(--lapis); box-shadow: 0 2px 0 color-mix(in srgb, var(--lapis) 45%, transparent); }
+.hb-tab .cover.xs { width: 28px; border-radius: 2px 5px 5px 2px; box-shadow: 0 1px 0 var(--line), 0 3px 6px rgb(21 26 48 / .14); }
+.hb-tab .hb-tt { min-width: 0; font: 700 var(--fs-cap)/1.35 var(--f-ui); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.hb-tab.on .hb-tt { color: var(--lapis); }
+.hb-cv { position: relative; flex: none; display: block; line-height: 0; }
+.hb-m { position: absolute; inset-block-start: -7px; inset-inline-end: -8px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; display: grid; place-items: center; font: 700 11px/1 var(--f-ui); font-style: normal; border: 2px solid var(--card); }
+.hb-tab.on .hb-m { border-color: var(--lapis-s); }
+.hb-m.late { background: var(--rubric); color: #fff; }
+.hb-m.today { background: var(--gold); padding: 0; width: 20px; }
+.hb-m.today .star8 { --sz: 11px; --c: #3a2600; }
+.hb-m.ok { background: var(--jade); color: #fff; padding: 0; width: 20px; }
+.hb-m.ok .ic { width: 12px; height: 12px; stroke-width: 3.2; }
+.hb-m.my { background: var(--ink2); color: var(--card); padding: 0; width: 20px; }
+.hb-m.my .ic { width: 11px; height: 11px; stroke-width: 2.6; }
+/* a private book on the card: «لوحدي» with a small lock, in ink rather than the circle's blue */
+.hero-info .tag.my { display: inline-flex; align-items: center; gap: 4px; color: var(--ink2); }
+.hero-info .tag.my .ic { width: 13px; height: 13px; }
+.my-hero .my-away { display: flex; align-items: center; gap: 4px; }
+.my-hero .my-away .ic { width: 14px; height: 14px; flex: none; }
 .rc-behind { font-size: var(--fs-cap); color: var(--rubric-t); font-weight: 600; }
 .cu p { margin-bottom: 10px; }
 .cu-opts { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
@@ -711,7 +754,6 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .wl-r.pre .wl-e > small, .wl-r.skip .wl-e > small { color: var(--ink3); }
 .hi-meta .hi-slow { color: var(--ink2); }
 .hi-meta .hi-slow .ic { color: var(--lapis); }
-.catchup .cu-with { flex: 1 1 100%; justify-content: center; background: var(--card); }
 .js-lead { margin: 0 0 12px; color: var(--ink2); line-height: 1.7; }
 .js-opts { display: grid; gap: 10px; margin-bottom: 16px; }
 .js-o { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 14px; text-align: start; color: var(--ink); font: inherit; background: var(--card); border: 1.5px solid var(--line); border-radius: 16px; box-shadow: var(--lip); }

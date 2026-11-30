@@ -24,21 +24,115 @@
 
   /* «اليوم»: one phone screen — today's portion, who is where in it, and a swipeable row of small cards.
      The circle's news, notes and leaderboard live in the «الحلقة» tab. */
-  V.screens.home = () => {
-    const reading = [...S.books.values()].filter((b) => (b.status || 'reading') === 'reading').sort((a, b) => String(b.addedAt).localeCompare(String(a.addedAt)));
-    // The main book: the one whose next portion of mine is due first.
-    let primary = null;
-    let best = '';
-    for (const b of reading) {
-      const w = G.myCurrent(b);
-      const due = w ? w.due : '9999';
-      if (!primary || due < best) {
-        primary = b;
-        best = due;
-      }
+  /* ---------- several books at once: «رف فوق الكارت» (round 35, the owner's pick) ----------
+     The books I'm reading now: the circle's (status «reading»), the one whose portion of mine is due first in front
+     (ties: the newest), then my private books in progress (most recently read first). A private book counts once I
+     started it (`last` past page 1, or any page read) and until I mark it finished. */
+  const myReading = (b) => {
+    const p = D.prog(b.id);
+    return !!p && !p.finished && ((p.last || 1) > 1 || !!(p.seen && p.seen.length));
+  };
+  const homeBooks = () => {
+    const circle = [...S.books.values()]
+      .filter((b) => (b.status || 'reading') === 'reading')
+      .map((b) => ({ b, due: (G.myCurrent(b) || {}).due || '9999' }))
+      .sort((x, y) => x.due.localeCompare(y.due) || String(y.b.addedAt).localeCompare(String(x.b.addedAt)))
+      .map((x) => x.b);
+    return circle.concat(V.myBooks ? V.myBooks().filter(myReading) : []);
+  };
+  /* The book on the card: the one picked on this phone (`homeBook:<circle>`) while it is still being read, else the
+     first one (due first). */
+  const hbKey = () => `homeBook:${(A.P && A.P.circle && A.P.circle() && A.P.circle().id) || ''}`;
+  const shownBook = (list) => {
+    const id = U.store.get(hbKey(), '');
+    return list.find((b) => b.id === id) || list[0] || null;
+  };
+  V.actions['home-book'] = (a) => {
+    U.store.set(hbKey(), a.dataset.b);
+    raceOpen = false;
+    V.render(); // in place: the page keeps its scroll, the strip its own (V.patch)
+  };
+  /* Where I am in a book, for its tab: late (how many), today's, ahead (today's done or not), all done, no plan,
+     or a private book. */
+  function bookState(b) {
+    if (D.isPrivate(b.id)) return { k: 'my' };
+    if (!G.wirds(b).length) return { k: 'none' };
+    const w = G.myCurrent(b);
+    if (!w) return { k: 'all' };
+    const p = D.prog(b.id);
+    const today = U.today();
+    const doneToday = Object.values((p && p.done) || {}).some((t) => U.isoKey(t) === today);
+    const bh = G.behind(b);
+    if (bh.late.length) return { k: 'late', n: bh.late.length, doneToday };
+    const dd = U.diffDays(today, w.due);
+    return { k: dd <= 0 ? 'today' : 'ahead', dd, doneToday };
+  }
+  const stateText = (s) =>
+    s.k === 'my'
+      ? L('بقراه لوحدي', 'Reading on my own', 'أقرؤه وحدي')
+      : s.k === 'late'
+        ? L(`متأخر ${L.count(s.n, 'wird')}`, `${s.n} behind`, `متأخر بـ${L.count(s.n, 'wird')}`)
+        : s.k === 'today'
+          ? L('ورد النهارده', "Today's portion", 'ورد اليوم')
+          : s.k === 'ahead'
+            ? s.doneToday
+              ? L('خلّصت ورد النهارده', "Today's done", 'أنهيت ورد اليوم')
+              : s.dd === 1
+                ? L('ميعاده بكرة', 'Due tomorrow', 'موعده غدًا')
+                : L(`قدامك ${L.count(s.dd, 'day')}`, `${L.count(s.dd, 'day')} to go`, `أمامك ${L.count(s.dd, 'day')}`)
+            : s.k === 'all'
+              ? L('خلّصت الأوراد', 'All portions done', 'أنهيت الأوراد')
+              : L('لسه مفيش خطة', 'No plan yet', 'لا خطة بعد');
+  // the mark on a tab's cover: a red count when late, the gold star for today's, a green tick once today's is done
+  // (or all of them), a lock on a private book; a book ahead has none
+  const stateMark = (s) =>
+    s.k === 'my' ? `<i class="hb-m my">${icon('lock')}</i>`
+      : s.k === 'late' ? `<i class="hb-m late">${L.num(s.n)}</i>`
+        : s.k === 'today' && !s.doneToday ? '<i class="hb-m today"><span class="star8 xs"></span></i>'
+          : s.doneToday || s.k === 'all' ? `<i class="hb-m ok">${icon('check')}</i>` : '';
+  /* A tab per book above the card: a small cover with its mark, the title in two lines at most. The chosen one is
+     lit like a chosen chip and a little wider. Up to three share the width; more slide sideways. */
+  function bookTabs(list, cur) {
+    return `<nav class="hb-tabs${list.length > 3 ? ' scroll' : ''}" role="tablist" aria-label="${L('الكتب اللي بقراها', 'Books I am reading', 'الكتب التي أقرؤها')}">
+      ${list.map((b) => {
+        const s = bookState(b);
+        const on = b.id === cur.id;
+        return `<button role="tab" aria-selected="${on}" class="hb-tab${on ? ' on' : ''} st-${s.k}" data-act="home-book" data-b="${esc(b.id)}" aria-label="${esc(b.title)} • ${stateText(s)}">
+          <span class="hb-cv">${V.cover(b, 'xs')}${stateMark(s)}</span>
+          <b class="hb-tt" dir="auto">${esc(b.title)}</b>
+        </button>`;
+      }).join('')}
+    </nav>`;
+  }
+  // the strip keeps its sideways place when the page is drawn again (and the chosen tab comes into view)
+  let tabsX = null;
+  V.after = V.after || [];
+  V.after.push((scr) => {
+    const nav = scr.querySelector('.hb-tabs.scroll');
+    if (!nav) return;
+    if (!nav.hbWatch) {
+      nav.hbWatch = true;
+      nav.addEventListener('scroll', () => (tabsX = nav.scrollLeft), { passive: true });
     }
+    if (tabsX != null && Math.abs(nav.scrollLeft - tabsX) > 1) nav.scrollLeft = tabsX;
+    const on = nav.querySelector('.hb-tab.on');
+    if (!on) return;
+    const r = on.getBoundingClientRect();
+    const c = nav.getBoundingClientRect();
+    if (r.left < c.left - 1 || r.right > c.right + 1) {
+      nav.scrollLeft += r.left < c.left ? r.left - c.left - 8 : r.right - c.right + 8;
+      tabsX = nav.scrollLeft;
+    }
+  });
+
+  V.screens.home = () => {
     // A circle with no book yet gets a short checklist; the game cards wait until there is something to read.
     const fresh = !S.books.size;
+    const list = fresh ? [] : homeBooks();
+    const cur = shownBook(list);
+    const mine = !!cur && D.isPrivate(cur.id);
+    const reading = list.filter((b) => !D.isPrivate(b.id));
+    const primary = mine ? null : cur;
     // One order, one rhythm: the main card first (the read button is always the first thing to tap), then quiet
     // one-line rows (cheers, today's quests) that open in place or in a sheet, then who is where.
     // the page's title, like the other tabs: the greeting and the date (the top bar above is the same everywhere)
@@ -49,10 +143,11 @@
         ${A.Upd ? A.Upd.banner() : ''}
         ${V.offBanner ? V.offBanner() : ''}
         ${V.sections('home', { primary, reading })}
-        ${primary ? heroCard(primary) : fresh ? startList() : noBooks()}
+        ${list.length > 1 ? bookTabs(list, cur) : ''}
+        ${mine ? myCard(cur) : primary ? heroCard(primary) : fresh ? startList() : noBooks()}
         ${pokesBlock()}
         ${D.canWrite() && !fresh ? questsRow() : ''}
-        ${primary ? raceCard(primary) : ''}
+        ${primary ? raceCard(primary, list.length > 1) : ''}
       </div>
     </div>`;
   };
@@ -87,6 +182,32 @@
       <h2>${L('يلا نختار أول كتاب', "Let's pick our first book", 'لنختر أول كتاب')}</h2>
       <p>${L('ارفع كتاب PDF، قسّموه أوراد، وابدأوا تقرأوا سوا. ولحد ما الكتاب ييجي، ضيف الكتب اللي قريتها قبل كده لمكتبتك واكسب XP.', 'Upload a PDF, split it into daily portions and start reading together. Meanwhile, add books you have already read to your shelf and earn XP.', 'ارفع كتاب PDF، وقسّموه أورادًا، وابدؤوا القراءة معًا. وإلى أن يصل الكتاب، أضف الكتب التي قرأتها من قبل إلى مكتبتك واكسب XP.')}</p>
       <div class="row-btns center">${canUp ? `<button class="btn" data-act="add-book">${icon('upload')}${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}</button>` : ''}<button class="btn ghost" data-act="bulk-shelf">${icon('shelf')}${L('ضيف كتب قريتها', 'Add books I have read', 'أضف كتبًا قرأتها')}</button></div>
+    </section>`;
+  }
+
+  /* A private book on the card: the same card with what fits a book without a plan — cover, title, «لوحدي» and ٪,
+     one read button. No path, no late row, and no «مين وصل فين» under it (nobody else sees it). The button opens it
+     like the shelf's (`my-read`): when its file is on another device, picking the file here comes first. */
+  function myCard(b) {
+    const p = D.prog(b.id);
+    const last = (p && p.last) || 1;
+    const pct = Math.round(Math.min(1, U.rangesCountIn(p && p.seen, 1, b.pages || 1) / (b.pages || 1)) * 100);
+    if (D.localBook(b.id) === undefined && !(b.parts || []).length) D.checkLocalBooks([b.id]).then((changed) => changed && V.render());
+    const away = !!(V.myFileAway && V.myFileAway(b));
+    return `<section class="card wcard hero my-hero">
+      <div class="hero-top">
+        <button class="hero-cover" data-act="my-read" data-b="${esc(b.id)}" aria-label="${esc(b.title)}">${V.cover(b, 'hero')}</button>
+        <div class="hero-info">
+          <span class="tag my">${icon('lock')}${L('لوحدي', 'On my own', 'وحدي')}${pct ? `<span class="tag-pct">${L.num(pct)}${L.isAr() ? '٪' : '%'}</span>` : ''}</span>
+          <h2 class="book-t" dir="auto"><button data-act="my-read" data-b="${esc(b.id)}">${esc(b.title)}</button></h2>
+          ${b.author ? `<p class="muted" dir="auto">${esc(b.author)}</p>` : ''}
+          ${away ? `<p class="hi-sub my-away">${icon('info')}<span>${L('الملف على جهاز تاني', 'The file is on another device', 'الملف على جهاز آخر')}</span></p>` : ''}
+        </div>
+      </div>
+      <div class="hero-acts">${away
+        ? `<label class="btn big cta">${icon('upload')}${L('اختار الملف وكمّل', 'Pick the file and go on', 'اختر الملف وتابِع')}<input type="file" accept="application/pdf,.pdf" data-repick="${esc(b.id)}" hidden></label>`
+        : `<button class="btn big cta" data-act="my-read" data-b="${esc(b.id)}">${last > 1 ? L(`كمّل من ص ${L.num(last)}`, `Continue from p. ${last}`, `تابِع من ص ${L.num(last)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}${icon('play', 'flip-rtl')}</button>`}
+      </div>
     </section>`;
   }
 
@@ -132,10 +253,10 @@
     const st = G.wirdStatus(b, w);
     const bh = G.behind(b);
     const behind = bh.late.length > 0;
-    const t = G.timeText(G.minutesFor(behind ? bh.pages : left));
-    const sub = behind
-      ? L(`فاضل ${L.count(bh.pages, 'page')} عشان تلحق الحلقة • حوالي ${t}`, `${bh.pages} pages to catch up • about ${t}`, `بقي ${L.count(bh.pages, 'page', 'nom')} لتلحق بالحلقة • نحو ${t}`)
-      : left === total
+    // ONE status line, about this portion only (how much, how long); late is said once, by the red tag, and the
+    // circle's whole catch-up (pages, time, when two a day catch up) lives in «خطة اللحاق»
+    const t = G.timeText(G.minutesFor(left));
+    const sub = left === total
         ? L(`${L.count(total, 'page')} • حوالي ${t}`, `${total} pages • about ${t}`, `${L.count(total, 'page')} • نحو ${t}`)
         : left
           ? L(`فاضل ${L.count(left, 'page')} • حوالي ${t}`, `${left} pages left • about ${t}`, `بقي ${L.count(left, 'page', 'nom')} • نحو ${t}`)
@@ -145,18 +266,23 @@
     // due today is the normal day: nothing to say (the path's gold star already marks it)
     const dueTxt = behind || dd <= 0 ? '' : dd === 1 ? L('ميعاده بكرة', 'Due tomorrow', 'موعده غدًا') : L(`قدامك ${L.count(dd, 'day')}`, `${L.count(dd, 'day')} to go`, `أمامك ${L.count(dd, 'day')}`);
     const ready = bh.readyToMark;
+    // Behind: ONE quiet row under the read button (was a pink box with two buttons and a link): the small step
+    // for today and «خطة اللحاق ›»; the whole row opens the sheet, which also holds «يلا ١٠ صفحات» and «كمّل مع
+    // الحلقة من النهارده». Portions already read elsewhere keep their green «علّم … خلصوا» in the row.
+    const ten = Math.min(10, bh.pages);
+    const cuGo = `<span class="cu-go">${L('خطة اللحاق', 'Catch-up plan')}${icon('fwd', 'flip-rtl')}</span>`;
     const catchRow = behind && !G.offToday() // no push to catch up on a day off
-      ? `<div class="catchup">
-          ${ready.length > 1
-            ? `<button class="btn jade sm" data-act="mark-wirds" data-b="${esc(b.id)}" data-ws="${esc(ready.map((x) => x.id).join(','))}">${icon('check')}${L(`علّم الأوراد ${L.num(ready[0].n)}–${L.num(ready[ready.length - 1].n)} خلصوا`, `Mark portions ${ready[0].n}–${ready[ready.length - 1].n} done`, `علّم أنك أنهيت الأوراد ${L.num(ready[0].n)}–${L.num(ready[ready.length - 1].n)}`)}</button>`
-            : `<span>${icon('bolt')}${L(`اقرا ${L.count(Math.min(10, bh.pages), 'page')} بس النهارده وانت كده بتقرّب`, `Just ${Math.min(10, bh.pages)} pages today and you're closer`, `اقرأ ${L.count(Math.min(10, bh.pages), 'page')} فقط اليوم وستقترب`)}</span><button class="btn ghost sm" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}">${icon('play', 'flip-rtl')}${L(`يلا ${L.count(Math.min(10, bh.pages), 'page')}`, `Go: ${Math.min(10, bh.pages)} pages`, `هيا: ${L.count(Math.min(10, bh.pages), 'page')}`)}</button>`}
-          <button class="lnk" data-act="catch-up" data-b="${esc(b.id)}">${L('خطة اللحاق', 'Catch-up plan')}</button>
-          ${offerCatch(b, bh) ? `<button class="btn ghost sm cu-with" data-act="join-sheet" data-m="catch" data-b="${esc(b.id)}">${icon('users')}${L('كمّل مع الحلقة من النهارده', 'Go on with the circle from today', 'أكمل مع الحلقة من اليوم')}</button>` : ''}
-        </div>`
+      ? ready.length > 1
+        ? `<div class="hrow cu-row ready">
+            <button class="btn jade sm" data-act="mark-wirds" data-b="${esc(b.id)}" data-ws="${esc(ready.map((x) => x.id).join(','))}">${icon('check')}${L(`علّم الأوراد ${L.num(ready[0].n)}–${L.num(ready[ready.length - 1].n)} خلصوا`, `Mark portions ${ready[0].n}–${ready[ready.length - 1].n} done`, `علّم أنك أنهيت الأوراد ${L.num(ready[0].n)}–${L.num(ready[ready.length - 1].n)}`)}</button>
+            <button class="cu-open" data-act="catch-up" data-b="${esc(b.id)}">${cuGo}</button></div>`
+        : `<button class="hrow cu-row" data-act="catch-up" data-b="${esc(b.id)}">
+            <b class="cu-t">${icon('bolt')}<span>${L(`اقرا ${L.count(ten, 'page')} بس النهارده`, `Just ${ten} pages today`, `اقرأ ${L.count(ten, 'page')} فقط اليوم`)}</span></b>${cuGo}</button>`
       : '';
-    // reading from the start at my own pace (or portions from before I joined): when two a day catch the circle up
+    // reading from the start at my own pace (or portions from before I joined): when two a day catch the circle up;
+    // while the catch-up row shows, that line is in its sheet
     const s0 = G.startOf(b);
-    const slowLine = s0.k === 'slow' || st === 'pre' || st === 'skip' ? V.catchUpLine(b) : '';
+    const slowLine = !catchRow && (s0.k === 'slow' || st === 'pre' || st === 'skip') ? V.catchUpLine(b) : '';
     // Beside the cover, all the details: the book, this portion, its chapter and ONE status line (how much, how
     // long) — no extra rows across the card. The finish-date forecast lives on the book page and only comes here
     // when it says I'm behind the plan. Then the path, one full-width read button, and a quiet row of two text
@@ -168,7 +294,6 @@
         ${A.Hd && A.Hd.portionLine(b.id, w) ? `<p class="hi-hd">${icon('list')}<span dir="auto">${esc(A.Hd.portionLine(b.id, w))}</span></p>` : ''}
         <p class="hi-sub hi-st">${icon('clock')}<span>${dueTxt ? `<b class="due ${st}">${dueTxt}</b> • ` : ''}${sub}</span></p>`)}
       ${extra ? `<div class="hi-meta">${extra}</div>` : ''}
-      ${catchRow}
       ${pathStrip(b, ws, w)}
       <div class="hero-acts">
         <button class="btn big cta" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}">${startAt > w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('يلا نقرأ', 'Start reading', 'لنقرأ')}${icon('play', 'flip-rtl')}</button>
@@ -177,6 +302,7 @@
         ${D.canWrite() ? `<button class="lnk sm hero-done" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('check')}<span>${L('خلّصته', 'Done', 'أنهيته')}</span></button>` : ''}
         <button class="lnk sm hero-quick" data-act="read-quick" data-b="${esc(b.id)}" data-p="${startAt}">${icon('clock')}${L(`مستعجل؟ ${L.count(5, 'minute')} بس`, 'In a hurry? Just 5 minutes', `مستعجل؟ ${L.count(5, 'minute')} فقط`)}</button>
       </div>
+      ${catchRow}
     </section>`;
   }
 
@@ -206,7 +332,7 @@
   }
 
   /* Where everyone is inside the current portion: a track from its first page to its last. */
-  function raceCard(b) {
+  function raceCard(b, named) {
     const mine = G.myCurrent(b);
     const grp = G.groupCurrent(b);
     const iAmBehind = !!(mine && grp && mine.n < grp.n);
@@ -262,7 +388,7 @@
     else if (tab === 'all') pane = raceAll(b, members, grp || w);
     else pane = raceBook(b, members, live);
     return `<section class="card race sect" data-b="${esc(b.id)}">
-      <header><h3>${tab === 'now' ? L(`مين وصل فين في الورد ${L.num(w.n)}`, `Who is where in portion ${w.n}`, `أين وصل كل واحد في الورد ${L.num(w.n)}`) : L('مين وصل فين', 'Who is where', 'أين وصل كل واحد')}</h3>${tab === 'now' ? action : ''}</header>
+      <header><h3>${tab === 'now' ? L(`مين وصل فين في الورد ${L.num(w.n)}`, `Who is where in portion ${w.n}`, `أين وصل كل واحد في الورد ${L.num(w.n)}`) : L('مين وصل فين', 'Who is where', 'أين وصل كل واحد')}${named ? `<small class="rc-book">${V.cover(b, 'xs')}<bdi dir="auto">${esc(b.title)}</bdi></small>` : ''}</h3>${tab === 'now' ? action : ''}</header>
       <div class="seg rc-tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-act="race-tab" data-t="${k}">${t}</button>`).join('')}</div>
       <div class="rc-pane" data-tab="${tab}">${pane}</div>
     </section>`;
@@ -363,9 +489,9 @@
       <p class="rc-labels"><span>${L(`الحلقة كلها قرت ${L.num(Math.round(avg * 100))}٪ من الكتاب`, `The circle has read ${Math.round(avg * 100)}% of the book together`, `قرأت الحلقة ${L.num(Math.round(avg * 100))}٪ من الكتاب`)}</span><span>${L.count(N, 'page')}</span></p>`;
   }
 
-  // «الأوراد كلها» opens on the circle's current portion (once per book, so it doesn't fight the finger)
+  // «الأوراد كلها» opens with the circle's current portion near the far edge (once per book and portion, so it
+  // doesn't fight the finger): the past, where the colours are, fills the view, not the empty days to come
   let mxShown = '';
-  V.after = V.after || [];
   // all the portions laid out sideways: the edge where more portions are fades, so no mark looks cut in half
   const mxEdge = (wrap) => {
     const max = wrap.scrollWidth - wrap.clientWidth;
@@ -386,7 +512,11 @@
     mxShown = key;
     const r = cur.getBoundingClientRect();
     const c = wrap.getBoundingClientRect();
-    wrap.scrollLeft += r.left + r.width / 2 - (c.left + c.width / 2);
+    // room past it for the next portion to peek through the faded edge
+    const room = 2 * r.width + 8;
+    if (getComputedStyle(wrap).direction === 'rtl') wrap.scrollLeft += r.left - (c.left + room);
+    else wrap.scrollLeft += r.right - (c.right - room);
+    mxEdge(wrap);
   });
 
   V.actions['cheer-missed'] = async (a) => {
@@ -531,13 +661,23 @@
     const prog = D.prog(b.id);
     const last = (prog && prog.last) || 0;
     const startAt = last >= first.from && last < first.to ? last : first.from;
+    // what left the Today card lives here: the whole catch-up (pages and time), when two a day catch up, the small
+    // step for today with its button, and «كمّل مع الحلقة من النهارده»
+    const t = G.timeText(G.minutesFor(bh.pages));
+    const ten = Math.min(10, bh.pages);
+    const line = V.catchUpLine(b);
     V.sheet({
       title: L('خطة اللحاق', 'Catch-up plan'),
       html: `<div class="cu">
-        <p>${L(`إنت متأخر ${L.count(bh.late.length, 'wird')} (${L.count(bh.pages, 'page')})${bh.group ? ` والحلقة دلوقتي في الورد ${L.num(bh.group.n)}` : ''}. اختار هتلحق في قد إيه:`, `You are ${bh.late.length} portion${bh.late.length > 1 ? 's' : ''} (${bh.pages} pages) behind${bh.group ? ` and the circle is on portion ${bh.group.n}` : ''}. Pick how fast to catch up:`, `أنت متأخر بـ${L.count(bh.late.length, 'wird')} (${L.count(bh.pages, 'page')})${bh.group ? ` والحلقة الآن في الورد ${L.num(bh.group.n)}` : ''}. اختر المدة التي ستلحق خلالها:`)}</p>
+        <p class="cu-lead">${L(`إنت متأخر ${L.count(bh.late.length, 'wird')} (${L.count(bh.pages, 'page')} • حوالي ${t})${bh.group ? ` والحلقة دلوقتي في الورد ${L.num(bh.group.n)}` : ''}. اختار هتلحق في قد إيه:`, `You are ${bh.late.length} portion${bh.late.length > 1 ? 's' : ''} (${bh.pages} pages • about ${t}) behind${bh.group ? ` and the circle is on portion ${bh.group.n}` : ''}. Pick how fast to catch up:`, `أنت متأخر بـ${L.count(bh.late.length, 'wird')} (${L.count(bh.pages, 'page')} • نحو ${t})${bh.group ? ` والحلقة الآن في الورد ${L.num(bh.group.n)}` : ''}. اختر المدة التي ستلحق خلالها:`)}</p>
+        ${line ? `<p class="cu-line">${icon('flag')}<span>${line}</span></p>` : ''}
         <ul class="cu-opts">${opts.map((o) => `<li><b>${o.d === 7 ? L('أسبوع', 'A week') : o.d === 14 ? L('أسبوعين', 'Two weeks') : L.count(o.d, 'day')}</b><span>${L(`~${L.count(o.n, 'page')} في اليوم`, `~${o.n} pages a day`)}</span></li>`).join('')}</ul>
         <p class="muted sm">${L('ده بيحسب الصفحات اللي فاتتك + الأوراد الجاية في نفس المدة. اقرأ الأوراد بالترتيب، وكل ما تخلّص واحد علّمه.', 'This counts the pages you missed plus the portions due in that time. Read the portions in order and mark each one done.', 'يحسب هذا الصفحات التي فاتتك + الأوراد القادمة في المدة نفسها. اقرأ الأوراد بالترتيب، وكلما أنهيت وردًا علّمه.')}</p>
-        <div class="row-btns"><button class="btn big" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-close>${icon('play', 'flip-rtl')}${L(`ابدأ من الورد ${L.num(first.n)}`, `Start with portion ${first.n}`)}</button></div>
+        <div class="cu-step"><span>${icon('bolt')}${L(`اقرا ${L.count(ten, 'page')} بس النهارده وانت كده بتقرّب`, `Just ${ten} pages today and you're closer`, `اقرأ ${L.count(ten, 'page')} فقط اليوم وستقترب`)}</span><button class="btn ghost sm" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-close>${icon('play', 'flip-rtl')}${L(`يلا ${L.count(ten, 'page')}`, `Go: ${ten} pages`, `هيا: ${L.count(ten, 'page')}`)}</button></div>
+        <div class="cu-btns">
+          ${offerCatch(b, bh) ? `<button class="btn ghost full cu-with" data-act="join-sheet" data-m="catch" data-b="${esc(b.id)}" data-close>${icon('users')}${L('كمّل مع الحلقة من النهارده', 'Go on with the circle from today', 'أكمل مع الحلقة من اليوم')}</button>` : ''}
+          <button class="btn big full" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-close>${icon('play', 'flip-rtl')}${L(`ابدأ من الورد ${L.num(first.n)}`, `Start with portion ${first.n}`, `ابدأ من الورد ${L.num(first.n)}`)}</button>
+        </div>
         <details class="cu-mark"><summary>${L('قريتهم برّه التطبيق؟ علّم إنهم خلصوا', 'Read them elsewhere? Mark them done', 'قرأتها خارج التطبيق؟ علّم أنها انتهت')}</summary>
           <form id="cu-form">${bh.late.map((w) => `<label class="check"><input type="checkbox" value="${esc(w.id)}" ${bh.readyToMark.includes(w) ? 'checked' : ''}><span>${L(`الورد ${L.num(w.n)} • ص ${L.num(w.from)}–${L.num(w.to)}`, `Portion ${w.n} • p. ${w.from}–${w.to}`)}</span></label>`).join('')}
           <button class="btn jade full">${icon('check')}${L('علّم اللي اخترته', 'Mark selected', 'علّم ما اخترته')}</button></form>
