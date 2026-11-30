@@ -7,6 +7,21 @@
   const icon = U.icon;
   const Auth = (A.Auth = {});
   const app = () => document.getElementById('app');
+  /* What waits on this phone to reach the server: reading pages (the outbox), inked pages (inkOut:<circle>:<me>, in
+     any circle, and the old inkOut:<me>) and queued reactions (rxQueue:<me>). Sign-out empties them all. */
+  Auth.waiting = () => {
+    const me = S.me || '';
+    let ink = 0, rx = 0;
+    try {
+      for (const k of Object.keys(localStorage)) {
+        if (!me || !k.startsWith('qs:')) continue;
+        const key = k.slice(3);
+        if (key === 'rxQueue:' + me) rx += (U.store.get(key, []) || []).length;
+        else if (key === 'inkOut:' + me || (key.startsWith('inkOut:') && key.endsWith(':' + me))) ink += Object.keys(U.store.get(key, null) || {}).length;
+      }
+    } catch (e) {}
+    return { pages: (D.outboxCount && D.outboxCount()) || 0, ink, rx };
+  };
 
   const shell = (inner) => `<div class="onboard"><div class="ob-art" aria-hidden="true"><span class="star8 gold big"></span><span class="star8 lapis"></span><span class="star8 jade sm"></span><span class="star8 rubric xs"></span></div>
     <div class="ob-card">${inner}</div></div>`;
@@ -157,11 +172,19 @@
         U.toast(L('مقدرتش أبعت', "Couldn't send", 'تعذّر الإرسال'), 'warn');
       }
     } else if (a === 'signout') {
-      // Reading saved only on this phone (no connection) would be lost: try once more, then ask.
-      if (D.outboxCount && D.outboxCount()) {
-        await D.flushOutbox();
-        const n = D.outboxCount();
-        if (n && !(await V.confirm(L(`فيه قراية لسه ما اتحفظتش على النت (${L.count(n, 'page')}). لو خرجت دلوقتي هتضيع. استنى لما النت يرجع، ولا تخرج برضه؟`, `Some reading hasn't reached the server yet (${n} pages). Signing out now loses it. Wait until you're online, or sign out anyway?`, `توجد قراءة لم تُحفظ على الخادم بعد (${L.count(n, 'page')}). الخروج الآن يُضيّعها. انتظر عودة الاتصال، أم تخرج على أي حال؟`), L('اخرج برضه', 'Sign out anyway', 'اخرج على أي حال'), true))) return;
+      // What waits only on this phone (no connection) would be lost — signing out empties it: reading (the
+      // outbox), ink (inkOut:<circle>:<me>, any circle) and reactions (rxQueue:<me>). Try once more, then ask.
+      let w = Auth.waiting();
+      if (w.pages || w.ink || w.rx) {
+        await Promise.all([D.flushOutbox && w.pages ? D.flushOutbox() : 0, A.Ink && A.Ink.sendNow && w.ink ? A.Ink.sendNow() : 0, V.rxFlush && w.rx ? V.rxFlush() : 0].map((x) => Promise.resolve(x).catch(() => {})));
+        w = Auth.waiting();
+        const rxN = (n) => L(`${L.num(n)} ${n === 1 || n > 10 ? 'تفاعل' : n === 2 ? 'تفاعلين' : 'تفاعلات'}`, `${n} reaction${n === 1 ? '' : 's'}`, `${L.num(n)} ${n === 1 || n > 10 ? 'تفاعل' : n === 2 ? 'تفاعلان' : 'تفاعلات'}`);
+        const what = [
+          w.pages ? L(`قراية ${L.count(w.pages, 'page')}`, `reading (${w.pages} pages)`, `قراءة ${L.count(w.pages, 'page')}`) : '',
+          w.ink ? L(`خط إيدك على ${L.count(w.ink, 'page')}`, `your handwriting on ${w.ink} page${w.ink === 1 ? '' : 's'}`, `خط يدك على ${L.count(w.ink, 'page')}`) : '',
+          w.rx ? rxN(w.rx) : '',
+        ].filter(Boolean).join(L('، ', ', ', '، '));
+        if (what && !(await V.confirm(L(`فيه حاجات لسه ما اتحفظتش على النت: ${what}. لو خرجت دلوقتي هتضيع. استنى لما النت يرجع، ولا تخرج برضه؟`, `Some things haven't reached the server yet: ${what}. Signing out now loses them. Wait until you're online, or sign out anyway?`, `توجد أشياء لم تُحفظ على الخادم بعد: ${what}. الخروج الآن يُضيّعها. انتظر عودة الاتصال، أم تخرج على أي حال؟`), L('اخرج برضه', 'Sign out anyway', 'اخرج على أي حال'), true))) return;
       }
       // Android app: stop the cheer/reply notifications, forget this phone on the server, empty the widget.
       if (A.Remind && A.Remind.beforeSignOut) await A.Remind.beforeSignOut();

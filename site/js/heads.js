@@ -77,17 +77,57 @@
     if (!book) return [];
     const m = memo.get(b);
     if (m && m.ver === S.ver && m.book === book) return m.list;
-    const hand = Hd.hand(b).map((h) => ({ id: h.id, src: 'hand', b, p: h.page, y: U.clamp(+h.y || 0, 0, 1), l: lv(h.l), t: String(h.t || ''), by: h.by, at: h.at }));
+    const hand = Hd.hand(b).map((h) => ({ id: h.id, src: 'hand', b, p: h.page, y: U.clamp(+h.y || 0, 0, 1), l: lv(h.l), t: String(h.t || ''), by: h.by, at: h.at, top: h.top }));
     const list = [...fromPdf(book), ...hand].sort((x, y) => x.p - y.p || x.y - y.y || (x.src === 'pdf' ? -1 : 1));
     memo.set(b, { ver: S.ver, book, list });
     return list;
   };
   Hd.get = (b, id) => Hd.list(b).find((h) => h.id === id) || null;
-  /* The headings in effect at (page, y): the path from the chapter down. y < 0: before anything on that page. */
-  Hd.pathAt = (b, p, y = 1) => {
+  /* Does a heading open its page (no printed words above it but a running head or a page number)? A real heading
+     sits a little down the page (y about 0.1–0.3), so its place alone can't say. In order: the file's outline
+     (y 0); what the reader saw when it was put in (`top` on the heading, 1/0); what this phone's reader saw on that
+     page since (`hdTop:<book>`); else whether it is in the top fifth of the book's text block (`tb2:<book>`). */
+  Hd.topByLines = (lines, y) => {
+    if (!Array.isArray(lines) || !lines.length) return null;
+    const above = lines.filter((l) => l.b < y - 0.004 && !/^[\s\d٠-٩۰-۹.\-–—]*$/.test(l.s || ''));
+    if (!above.length) return true;
+    const wide = Math.max(...lines.map((l) => l.x1 - l.x0));
+    // one short line high on the page: the running head (a page title), not the words of the book
+    return above.length === 1 && above[0].b < 0.1 && above[0].x1 - above[0].x0 < wide * 0.7;
+  };
+  const tops = (b) => U.store.get('hdTop:' + b, null) || {};
+  /* The reader read page p's lines: remember which hand headings on it open the page (for this phone's Today,
+     sheets and the strip, when the heading itself doesn't say). */
+  Hd.learnTop = (b, p, lines) => {
+    if (!Array.isArray(lines) || !lines.length) return;
+    const hs = Hd.list(b).filter((h) => h.src === 'hand' && h.p === p && h.top == null);
+    if (!hs.length) return;
+    const kept = tops(b);
+    let ch = false;
+    for (const h of hs) {
+      const v = Hd.topByLines(lines, h.y) ? 1 : 0;
+      if (kept[h.id] !== v) (kept[h.id] = v), (ch = true);
+    }
+    if (ch) U.store.set('hdTop:' + b, kept);
+  };
+  Hd.startsPage = (h) => {
+    if (!h) return false;
+    if (h.y <= 0.04) return true;
+    if (h.top === 0 || h.top === 1 || typeof h.top === 'boolean') return !!h.top;
+    const k = h.src === 'hand' ? tops(h.b)[h.id] : undefined;
+    if (k === 0 || k === 1) return !!k;
+    const tb = U.store.get('tb2:' + h.b, null);
+    const [t0, t1] = tb && Array.isArray(tb.y) ? tb.y : [0.05, 0.95];
+    return h.y <= t0 + (t1 - t0) * 0.2;
+  };
+  /* The headings in effect at (page, y): the path from the chapter down. y < 0: before anything on that page.
+     A heading that opens its page is in effect anywhere on it (above it are only the margin and a running head);
+     raw: by the headings' own places (to put a new one in order). */
+  Hd.pathAt = (b, p, y = 1, raw) => {
     const path = [];
     for (const h of Hd.list(b)) {
-      if (h.p > p || (h.p === p && h.y > y)) break;
+      if (h.p > p) break;
+      if (h.p === p && h.y > y && (raw || y < 0 || !Hd.startsPage(h))) break;
       while (path.length && path[path.length - 1].l >= h.l) path.pop();
       path.push(h);
     }
@@ -99,7 +139,7 @@
     if (!w) return { cont: [], inside: [], next: null };
     const all = Hd.list(b);
     const inside = all.filter((h) => h.p >= w.from && h.p <= w.to);
-    const cont = Hd.pathAt(b, w.from, -1).filter((h) => !(inside[0] && inside[0].p === w.from && inside[0].y <= 0.04 && inside[0].l <= h.l));
+    const cont = Hd.pathAt(b, w.from, -1).filter((h) => !(inside[0] && inside[0].p === w.from && Hd.startsPage(inside[0]) && inside[0].l <= h.l));
     const next = all.find((h) => h.p > w.to) || null;
     return { cont, inside, next };
   };
@@ -165,7 +205,7 @@
     const h0 = o.head || null;
     const page = h0 ? h0.p : o.page;
     const y = h0 ? h0.y : o.y;
-    const before = Hd.pathAt(b, page, y - 0.0001).filter((x) => !h0 || x.id !== h0.id);
+    const before = Hd.pathAt(b, page, y - 0.0001, true).filter((x) => !h0 || x.id !== h0.id);
     const prev = Hd.list(b).filter((x) => (x.p < page || (x.p === page && x.y < y)) && (!h0 || x.id !== h0.id)).pop();
     let l = h0 ? h0.l : prev ? Math.min(4, prev.l + 1) : 1;
     const pathHtml = () => {
@@ -252,7 +292,7 @@
             return;
           }
           const id = D.newId();
-          await D.set(`${Hd.col(b)}/${id}`, { b, page, y: Math.round(y * 10000) / 10000, l, t, by: S.me, at: U.nowIso() });
+          await D.set(`${Hd.col(b)}/${id}`, Object.assign({ b, page, y: Math.round(y * 10000) / 10000, l, t, by: S.me, at: U.nowIso() }, o.top == null ? {} : { top: o.top ? 1 : 0 }));
           U.chime && U.chime('ok');
           if (!D.isPrivate(b) && Hd.xpToday() <= Hd.XP_DAY) U.xpPop(Hd.XP, L('عنوان', 'Heading', 'عنوان'));
           else U.toast(L('العنوان اتحط في الفهرس', 'Added to the contents', 'أُضيف إلى الفهرس'));

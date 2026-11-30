@@ -678,6 +678,9 @@ async function lookTile(p, way) {
       await tick(q, 120);
       assert(d0 === (await q.evaluate(() => JSON.stringify(window.A.R._state().dwell))) && !(await counted(q, 20)) && !(await counted(q, 21)), 'the overview counted');
       await H.shot(q, 'sp-upright-both');
+      // the marks shrink with the small pages (--mk), and come back whole at home
+      const mk = await q.evaluate(() => ({ k: window.A.R._mk(), cls: document.querySelector('.rd-pages').classList.contains('mk') }));
+      assert(mk.cls && +mk.k >= 0.6 && +mk.k < 0.98, 'marks not scaled with the pages: ' + JSON.stringify(mk));
       const r = await q.$eval('.pg[data-p="21"]', (e) => e.getBoundingClientRect().toJSON());
       await q.touchscreen.tap(r.left + r.width * 0.8, r.top + r.height * 0.4);
       await T(90);
@@ -685,6 +688,7 @@ async function lookTile(p, way) {
       await home(q, 'home on 21');
       await settle(q);
       assert((await cur(q)) === 21 && !(await sp(q)).both, 'after the double tap: ' + (await cur(q)));
+      assert((await q.evaluate(() => window.A.R._mk())) === '', 'marks still small at home');
       const c = (await colsOn(q, [21]))[0];
       assert(c.a >= -2 && c.b <= 392, '21 not across: ' + JSON.stringify(c));
       return `letters in the overview ${s.legible ? '≥' : '<'} 6px`;
@@ -907,10 +911,12 @@ async function lookTile(p, way) {
       return `${stops.length} stops`;
     }, ['up']);
 
-    await step('Small phones sideways (568×320, an English book at 740×360): home is one page\'s words across, letters ≥ 7px, the page counts; zoomed, the dots and the tab keep off the rails; a tool\'s hint leaves the page box in the rail', async () => {
+    await step('Phones sideways (568×320, 740×360 Arabic and English, 844×390 English): home is one page\'s words across, letters ≥ 10px, the page counts; 844×390 Arabic keeps both pages (≥ 10px); zoomed, the dots and the tab keep off the rails; a tool\'s hint leaves the page box in the rail', async () => {
       const q = ctx.q, out = [];
       const railsOf = () => q.evaluate(() => [...document.querySelectorAll('#reader .rd-top, #reader .rd-bot')].map((e) => e.getBoundingClientRect().toJSON()).sort((a, b) => a.left - b.left).map((r) => [r.left, r.right]));
-      for (const [w, h, b, pg] of [[568, 320, ctx.ar, 16], [740, 360, ctx.en, 4], [844, 390, ctx.en, 4]]) {
+      // the cut-off is 10px for Arabic and English alike (owner, 2026-11-30): 740×360 Arabic (8.8px) and 844×390
+      // English (7.3px) open on one page; 844×390 Arabic (10.5px) keeps both
+      for (const [w, h, b, pg, both] of [[568, 320, ctx.ar, 16, false], [740, 360, ctx.ar, 16, false], [740, 360, ctx.en, 4, false], [844, 390, ctx.en, 4, false], [844, 390, ctx.ar, 16, true]]) {
         await q.setViewportSize({ width: w, height: h });
         await T(700);
         await q.evaluate((x) => { const U = window.A.U, k = 'zoomS:' + x, v = U.store.get(k, {}); delete v.land; U.store.set(k, v); }, b);
@@ -919,15 +925,18 @@ async function lookTile(p, way) {
         await home(q, `home at ${w}×${h}`);
         await settle(q);
         const s = await sp(q), px = await q.evaluate(() => window.A.R._textPx());
-        assert(s.legible && px >= 7, `${w}×${h}: letters ${px}px ${JSON.stringify(s).slice(0, 160)}`);
-        // 844×390 with the English book keeps both pages' words across (7.3px); the smaller ones one page
-        assert(w === 844 ? s.both : !s.both, `${w}×${h}: both ${s.both}`);
+        const tag = `${w}×${h} ${b === ctx.en ? 'en' : 'ar'}`;
+        assert(s.legible && px >= 10, `${tag}: letters ${px}px ${JSON.stringify(s).slice(0, 160)}`);
+        assert(s.both === both && s.text, `${tag}: both ${s.both} (want ${both}), words across ${s.text}, ${px}px`);
+        // one page's words across, still a spread: the facing page a slide away (rows, panning)
+        if (!both) assert(s.on && s.rows, `${tag}: not a spread in rows ${JSON.stringify(s).slice(0, 200)}`);
+        if (w === 740 && b === ctx.ar) await H.shot(q, 'sp-740-ar-one');
         const rl0 = await railsOf(), cols = await colsOn(q, s.pages);
         for (const c of cols) assert(c.a >= rl0[0][1] - 2 && c.b <= rl0[1][0] + 2, `${w}×${h}: words under a rail at home ${JSON.stringify({ cols, rl0 })}`);
         const c = await cur(q);
         await tick(q, 95);
         assert(await counted(q, c), `${w}×${h}: page ${c} not counted at home`);
-        out.push(`${w}:${px}px${s.both ? ' both' : ' one'}`);
+        out.push(`${tag}:${px}px${s.both ? ' both' : ' one'}`);
       }
       // zoomed in (rows) at 568×320, «وقفت هنا» on the left page: its dots, lit dot and tab between the words and the rails
       await q.setViewportSize({ width: 568, height: 320 });

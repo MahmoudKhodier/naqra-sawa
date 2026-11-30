@@ -157,6 +157,45 @@ async function touchDrag(cdp, pts, stepMs = 16) {
       assert((await p.evaluate(() => window.A.L.num(12))) === '١٢', 'back to ١٢٣');
     });
 
+    await step('Settings «القارئ»: «التقليب» has the reader\'s three ways; «فعّل التذكير» opens the notifications page; «اهتزاز خفيف» off stops every vibration', async () => {
+      await p.evaluate(() => window.A.V.go('settings', { g: 'reader' }));
+      await p.waitForSelector('[data-act="pick-open"][data-pk="rd-paged"]');
+      await p.click('[data-act="pick-open"][data-pk="rd-paged"]');
+      const opts = await p.$$eval('.menu-sheet .mi', (x) => x.map((e) => e.dataset.v));
+      assert(opts.join() === 'scroll,page,spread', 'ways: ' + opts.join());
+      await p.click('.menu-sheet .mi[data-v="spread"]');
+      await T(350);
+      const w = await p.evaluate(() => ({ up: window.A.R.upWay(), rd: window.A.U.store.get('rdWay', null), paged: window.A.U.store.get('readerPrefs', {}).paged, shown: document.querySelector('[data-pk="rd-paged"] > span').textContent }));
+      assert(w.up === 'spread' && w.paged === true && /صفحتين/.test(w.shown), 'picked «صفحتين»: ' + JSON.stringify(w));
+      const help = await p.textContent('#screen');
+      assert(!/شريط الصفحات/.test(help), 'the tools row still names the slider');
+      await p.evaluate(() => window.A.V.actions['rd-paged']({ dataset: { v: 'scroll' } }));
+      assert((await p.evaluate(() => window.A.R.upWay())) === 'scroll', 'back to scrolling');
+      await p.evaluate(() => window.A.V.actions['go-settings']());
+      await T(300);
+      assert((await p.evaluate(() => (window.A.V.state.opts || {}).g)) === 'notifications', 'go-settings: ' + JSON.stringify(await p.evaluate(() => window.A.V.state)));
+      // vibration: only U.buzz calls navigator.vibrate, and it listens to the switch
+      const v = await p.evaluate(async () => {
+        const srcs = [...document.querySelectorAll('script[src]')].map((s) => s.getAttribute('src')).filter((s) => /^js\//.test(s));
+        const direct = [];
+        for (const s of srcs) if (/navigator\.vibrate\s*\(/.test(await (await fetch(s)).text()) && !/util\.js/.test(s)) direct.push(s);
+        let n = 0;
+        const nv = navigator.vibrate;
+        navigator.vibrate = () => (n++, true);
+        window.A.U.store.set('haptics', false);
+        window.A.U.buzz(12);
+        window.A.U.buzz('big');
+        const off = n;
+        window.A.U.store.set('haptics', true);
+        window.A.U.buzz(12);
+        navigator.vibrate = nv;
+        return { direct, off, on: n - off };
+      });
+      assert(!v.direct.length && v.off === 0 && v.on === 1, 'vibration: ' + JSON.stringify(v));
+      await p.evaluate(() => window.A.V.go('settings')); // back to the main page (sign-out lives there)
+      await p.waitForSelector('[data-auth="signout"]');
+    });
+
     await step('Sign-out warns about reading not saved yet, and can stay', async () => {
       await p.context().route(/\/rest\/v1\//, (r) => r.abort('internetdisconnected'));
       try {
@@ -170,6 +209,35 @@ async function touchDrag(cdp, pts, stepMs = 16) {
         assert(await p.$('.shell'), 'signed out anyway');
       } finally {
         await p.context().unroute(/\/rest\/v1\//);
+      }
+    });
+
+    await step('Sign-out also counts ink and reactions waiting on this phone (inkOut, rxQueue)', async () => {
+      await p.context().setOffline(true);
+      try {
+        const w = await p.evaluate(() => {
+          const A = window.A;
+          A.U.store.set(`inkOut:${A.P.circle().id}:${A.S.me}`, { 'x~3': { b: 'x', page: 3, s: [] }, 'x~4': { b: 'x', page: 4, s: [] } });
+          A.U.store.set('rxQueue:' + A.S.me, [{ kind: 'note', id: 'nx', e: '👍', at: 1 }]);
+          return A.Auth.waiting();
+        });
+        assert(w.ink === 2 && w.rx === 1, 'counted: ' + JSON.stringify(w));
+        for (let i = 0; i < 3 && (await p.$('.sheet-wrap')); i++) await p.keyboard.press('Escape').then(() => T(300));
+        await p.evaluate(() => window.A.V.go('settings'));
+        await p.click('[data-auth="signout"]');
+        await p.waitForSelector('.sheet [data-yes]', { timeout: 8000 });
+        const txt = await p.textContent('.sheet');
+        assert(/خط إيدك/.test(txt) && /تفاعل/.test(txt), 'no ink/reactions in the warning: ' + txt.slice(0, 200));
+        await p.keyboard.press('Escape');
+        await T(400);
+        assert(await p.$('.shell'), 'signed out anyway');
+      } finally {
+        await p.evaluate(() => {
+          const A = window.A;
+          A.U.store.del(`inkOut:${A.P.circle().id}:${A.S.me}`);
+          A.U.store.del('rxQueue:' + A.S.me);
+        });
+        await p.context().setOffline(false);
       }
     });
 

@@ -555,6 +555,8 @@
         card.el.remove();
         const o = strip() && strip().querySelector('[aria-expanded="true"]');
         if (o) o.removeAttribute('aria-expanded');
+        const q = qel && qel.querySelector('.qt-box [aria-expanded="true"]'); // a quick pen the card hung under
+        if (q) q.removeAttribute('aria-expanded');
       }
       card = null;
       colourDraft = null;
@@ -584,7 +586,7 @@
     el.addEventListener('contextmenu', (e) => e.target.closest('[data-custom]') && e.preventDefault());
     r.appendChild(el);
     card = { name, el, at: from };
-    const o = strip() && strip().querySelector(from);
+    const o = (strip() && strip().querySelector(from)) || (qel && qel.querySelector(`.qt-box ${from}`));
     if (o) o.setAttribute('aria-expanded', 'true');
     fillCard();
     refreshPill();
@@ -930,7 +932,7 @@
       stop();
       pressed = b;
       setTimeout(() => pressed === b && (pressed = null), 900);
-      if (navigator.vibrate) try { navigator.vibrate(12); } catch (er) {}
+      U.buzz(12);
       if (b.dataset.ink === 'undo') return UI.card('hist', '[data-ink="undo"]');
       const hx = b.dataset.inkC;
       const p = prefs();
@@ -1058,9 +1060,11 @@
      Like a drawing app's toolbar, always in view: «ظلّل», «ملاحظة» (and «عنوان» when headings are on), the pen's quick
      pens (the highlighter in its last colours, the pen in its last colours, pen-shaped tiles on a piece of the paper),
      the eraser, lasso, text, shapes, undo and redo. A quick pen turns the pen on with that tool and colour; the strip
-     (dot, widths, «كمان», «تم») then joins the group. When it doesn't fit, the title gives way first (down to 160px),
-     then the widths go into the dot's card, the reading tools lose their words, the pens shrink to the one in use of
-     each, and lasso/text/shapes fold into «⋯ كمان»; if even that doesn't fit, the tools stay in the dock (✎).
+     (dot, widths, «كمان», «تم») then joins the group. When it doesn't fit, the title gives way first (down to 160px;
+     with the pen on down to 105px before a quick pen goes), then (pen off) the reading tools lose their words, the pens shrink to the one in use of
+     each, lasso/text/shapes fold into «⋯ كمان»; (pen on, owner 2026-11-30) the widths go into the dot's card, the
+     reading tools lose their words and step aside, lasso/text/shapes fold into «⋯ كمان», and only then the pens
+     shrink, to two of each, then the one in use; if even that doesn't fit, the tools stay in the dock (✎).
      Sets on .rd: wtools (wide or a tablet either way: no slider), qt-in (the quick tools are in the top bar). */
   let qel = null;
   let qro = null;
@@ -1070,6 +1074,7 @@
   let qRaf = 0;
   const QMIN = 1000;
   const TITLE_MIN = 160;
+  const TITLE_MIN_PEN = 105; // with the pen on the title gives more room, so 1024 keeps all 3+3 quick pens
   const canInk = () => !(A.D && A.D.canWrite && !A.D.canWrite());
   const qWide = () => {
     const r = rd();
@@ -1108,14 +1113,17 @@
       .map(([k, g, w, lbl, key]) => `<button type="button" class="qt-t qt-rt${mode === k ? ' on' : ''}" data-act="tool" data-tool="${k}" aria-pressed="${mode === k}" aria-label="${lbl}" title="${lbl}${key ? ` (${key})` : ''}">${g}<span>${w}</span></button>`)
       .join('')}</div>`;
     if (canInk()) {
-      const pens = (k) =>
-        pensOf(k, p)
-          .map(({ x, me }) => {
+      const pens = (k) => {
+        const ps = pensOf(k, p);
+        const p3 = ps.length > 2 ? ps.map((o) => o.me).lastIndexOf(false) : -1; // the one that goes first (q-pens2)
+        return ps
+          .map(({ x, me }, i) => {
             const lit = on && t === k && me;
             const lbl = `${T[k]()}: ${cname(x)}`;
-            return `<button type="button" class="qt-p${me ? ' cur' : ''}${lit ? ' on' : ''}" data-qk="${k}" data-c="${x}" style="--c:${css(x)}" aria-pressed="${lit}" aria-label="${lbl}" title="${lbl}${me && (!on || t === k) ? (on ? ` (${L.num(KEYS[k])})` : ' (P)') : ''}">${penGlyph(k)}</button>`;
+            return `<button type="button" class="qt-p${me ? ' cur' : ''}${i === p3 ? ' qt-p3' : ''}${lit ? ' on' : ''}" data-qk="${k}" data-c="${x}" style="--c:${css(x)}" aria-pressed="${lit}" aria-label="${lbl}" title="${lbl}${me && (!on || t === k) ? (on ? ` (${L.num(KEYS[k])})` : ' (P)') : ''}">${penGlyph(k)}</button>`;
           })
           .join('');
+      };
       const tl = (k, cls = '') => {
         const lit = on && t === k;
         return `<button type="button" class="qt-t${cls}${lit ? ' on' : ''}" data-qk="${k}" data-g="${k}" aria-pressed="${lit}" aria-label="${T[k]()}" title="${T[k]()}${on ? ` (${L.num(KEYS[k])})` : ''}">${ic(k)}</button>`;
@@ -1135,8 +1143,8 @@
       if (o && card.at && o.matches && o.matches(card.at)) o.setAttribute('aria-expanded', 'true');
     }
   }
-  /* the room the quick tools have: the bar less its other buttons and the title's 160px */
-  function qRoom(top) {
+  /* the room the quick tools have: the bar less its other buttons and the title's 160px (or tmin) */
+  function qRoom(top, tmin = TITLE_MIN) {
     const cs = getComputedStyle(top);
     const gap = parseFloat(cs.columnGap) || 0;
     let w = top.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
@@ -1146,7 +1154,7 @@
       const s = getComputedStyle(c);
       if (s.display === 'none' || s.position === 'absolute' || s.position === 'fixed' || c.classList.contains('rd-hstrip')) continue;
       n++;
-      if (c.classList.contains('rd-title')) w -= Math.min(TITLE_MIN, Math.max(0, ...[...c.children].filter((x) => !x.classList.contains('rd-hstrip')).map((x) => x.scrollWidth)));
+      if (c.classList.contains('rd-title')) w -= Math.min(tmin, Math.max(0, ...[...c.children].filter((x) => !x.classList.contains('rd-hstrip')).map((x) => x.scrollWidth)));
       else w -= c.offsetWidth + (parseFloat(s.marginLeft) || 0) + (parseFloat(s.marginRight) || 0);
     }
     return w - gap * n; // (the group's own margins are auto: they take what is left)
@@ -1165,6 +1173,7 @@
       let folds = null;
       if (wideNow) {
         const room = qRoom(top);
+        const roomPen = live ? qRoom(top, TITLE_MIN_PEN) : room; // the title gives way to 105px for the pens only
         const memo = [Math.round(room), live, live ? tool() + cur('er').mode : '', r.dataset.mode].join('|');
         if (memo !== qMiss) {
           qel.hidden = false;
@@ -1175,13 +1184,14 @@
             measure();
           }
           qel.classList.toggle('pen', live);
-          // what gives way, in turn: with the pen on the widths go into the dot's card and the reading tools step
-          // aside before the pens shrink; with it off the undo and redo go last (Ctrl+Z / Ctrl+Y still work)
-          const order = live ? ['widths', 'words', 'read', 'pens1', 'extras'] : ['words', 'pens1', 'extras', 'ur'];
+          // what gives way, in turn: with the pen on the widths go into the dot's card, the reading tools step aside
+          // and lasso/text/shapes fold into «⋯ كمان» before the pens shrink (to two of each, then one; owner
+          // 2026-11-30); with it off the undo and redo go last (Ctrl+Z / Ctrl+Y still work)
+          const order = live ? ['widths', 'words', 'read', 'extras', 'pens2', 'pens1'] : ['words', 'pens1', 'extras', 'ur'];
           let lvl;
           for (lvl = 0; lvl <= order.length; lvl++) {
-            for (const k of ['widths', 'words', 'read', 'pens1', 'extras', 'ur']) qel.classList.toggle('q-' + k, order.indexOf(k) >= 0 && order.indexOf(k) < lvl);
-            if (qel.offsetWidth <= room + 0.5) break;
+            for (const k of ['widths', 'words', 'read', 'extras', 'pens2', 'pens1', 'ur']) qel.classList.toggle('q-' + k, order.indexOf(k) >= 0 && order.indexOf(k) < lvl);
+            if (qel.offsetWidth <= (live && lvl > order.indexOf('extras') ? roomPen : room) + 0.5) break;
           }
           folds = lvl <= order.length ? order.slice(0, lvl) : null;
           qMiss = folds ? null : memo;
@@ -1241,7 +1251,8 @@
     }
     const v = b.dataset.c;
     const c = v == null ? null : /^\d$/.test(v) ? +v : v;
-    if (was && tool() === k && (c == null || same(cur(k).c, c))) return UI.card(card && card.name === 'dot' ? null : 'dot', '[data-ink="dot"]'); // a second tap: its card
+    // a tap on the lit pen: its colour card (the dot's), hung under that pen; a tap again closes it
+    if (was && tool() === k && (c == null || same(cur(k).c, c))) return UI.card(card && card.name === 'dot' ? null : 'dot', c == null ? '[data-ink="dot"]' : `.qt-p[data-qk="${k}"].cur`);
     if (card) UI.card(null);
     if (c != null) setCur(k, { c });
     if (tool() !== k) I.set({ tool: k });

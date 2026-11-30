@@ -419,21 +419,89 @@
     for (const w of ws) if (t <= w.due) return w;
     return ws[ws.length - 1];
   };
+  /* Late joiners (round 34). The day a member joined the circle, as far as this book goes: circle_members.joined_at
+     (the profile's first join as a stand-in until it is fetched: never later than this circle's); '' when it
+     doesn't matter: unknown, a book with no `addedAt`, or they were already in the circle when the book came (with
+     it the whole plan). */
+  G.joinDay = (book, uid = S.me) => {
+    let at = (A.P && A.P.joinedAt && A.P.joinedAt(uid)) || '';
+    if (!at) at = (S.members.get(uid) || {}).joinedAt || '';
+    const t = Date.parse(at);
+    if (!at || !(t > 0)) return '';
+    // no date on the book: we can't tell who came first, so nothing changes (red stays as it always was)
+    if (!book || !book.addedAt || !(Date.parse(book.addedAt) < t)) return '';
+    return U.isoKey(at);
+  };
+  /* Where a member's portions start counting: undone portions before `pre` were due before they joined («قبل ما
+     تنضم»); those from `pre` to `i` were skipped by their choice («فوّتها»); only from `i` on can one be missed
+     (red). The choice is `prog.from = {k, w, n, at}` (their own progress doc, so every phone paints the same):
+     'join' = start with the circle at portion w; 'catch' = go on with the circle from w after falling behind;
+     'slow' = read from the first one at their own pace (the earlier ones stay «قبل ما تنضم» until read). */
+  const startMemo = new Map();
+  G.startOf = (book, uid = S.me) => {
+    const ws = G.wirds(book);
+    const p = A.D.prog(book.id, uid);
+    const jd = G.joinDay(book, uid);
+    const key = book.id + '|' + uid;
+    const m = startMemo.get(key);
+    if (m && m.ws === ws && m.p === p && m.jd === jd) return m.r;
+    let pre = 0;
+    if (jd) while (pre < ws.length && ws[pre].due < jd) pre++;
+    const f = (p && p.from) || null;
+    let i = pre, k = '';
+    if (f && (f.k === 'join' || f.k === 'catch')) {
+      let j = ws.findIndex((w) => w.id === f.w);
+      if (j < 0) j = ws.findIndex((w) => w.n >= (+f.n || 0)); // the portion went in a re-plan: its number
+      if (j < 0) j = ws.length;
+      k = f.k;
+      i = Math.max(pre, j);
+      if (k === 'join') pre = i;
+    } else if (f && f.k === 'slow') k = 'slow';
+    const r = { pre, i, k, at: (f && f.at) || '' };
+    startMemo.set(key, { ws, p, jd, r });
+    return r;
+  };
+  const idxOf = (ws, w) => (ws.indexOf(w) >= 0 ? ws.indexOf(w) : ws.findIndex((x) => x.id === w.id));
   G.myCurrent = (book, uid = S.me) => {
     const ws = G.wirds(book);
     const p = A.D.prog(book.id, uid);
     const done = (p && p.done) || {};
-    return ws.find((w) => !done[w.id]) || null;
+    const s = G.startOf(book, uid);
+    const from = s.k === 'join' || s.k === 'catch' ? s.i : 0; // started with the circle: the portions before aren't theirs
+    return ws.find((w, j) => j >= from && !done[w.id]) || null;
+  };
+  /* «لو قريت وردين في اليوم هتلحقهم يوم الخميس»: reading k portions a reading day from today (in order), the first
+     day every portion due by then is read; tries 2 then 3 a day. null when not behind or never before the end. */
+  G.catchUpDay = (book, uid = S.me) => {
+    const ws = G.wirds(book);
+    if (!ws.length) return null;
+    const p = A.D.prog(book.id, uid);
+    const done = (p && p.done) || {};
+    const left = ws.filter((w) => !done[w.id]);
+    const t = U.today();
+    if (!left.some((w) => w.due < t)) return null;
+    const end = ws[ws.length - 1].due;
+    for (const k of [2, 3]) {
+      let d = G.nextOn(t), read = 0;
+      for (let g = 0; g < 400 && d <= end; g++) {
+        read += k;
+        if (read >= left.filter((w) => w.due <= d).length) return { k, d, days: U.diffDays(t, d) };
+        d = G.nextOn(U.addDays(d, 1));
+      }
+    }
+    return null;
   };
   /* Behind on a book: late, unfinished portions (in order), their unread pages, and those already read
-     (all but ~10% of their pages seen) that only need marking. */
+     (all but ~10% of their pages seen) that only need marking. Portions before the member joined or skipped by
+     their choice (G.startOf) are never late. */
   G.behind = (book, uid = S.me) => {
     const ws = G.wirds(book);
     const t = U.today();
     const p = A.D.prog(book.id, uid);
     const done = (p && p.done) || {};
     const seen = p && p.seen;
-    const late = ws.filter((w) => !done[w.id] && w.due < t);
+    const s0 = G.startOf(book, uid);
+    const late = ws.filter((w, j) => !done[w.id] && w.due < t && j >= s0.i);
     let pages = 0;
     const readyToMark = [];
     for (const w of late) {
@@ -462,12 +530,21 @@
     const t = U.today();
     if (p && p.done && p.done[w.id]) {
       const dk = U.isoKey(p.done[w.id]);
-      return dk <= w.due ? 'done' : 'late-done';
+      if (dk <= w.due) return 'done';
+      return idxOf(G.wirds(book), w) < G.startOf(book, uid).i ? 'done' : 'late-done'; // read after joining: not late
     }
-    if (w.due < t) return 'late';
+    if (w.due < t) {
+      // before they joined: 'pre' («قبل ما تنضم»); skipped by their choice: 'skip' («فوّتها»); both grey, never red
+      const s = G.startOf(book, uid);
+      const j = idxOf(G.wirds(book), w);
+      if (j >= 0 && j < s.i) return j < s.pre ? 'pre' : 'skip';
+      return 'late';
+    }
     if (w.start <= t) return 'now';
     return 'soon';
   };
+  /* The grey marks for 'pre' / 'skip', in words (title, key). */
+  G.preText = (st) => (st === 'skip' ? L('فوّتها', 'Skipped', 'تجاوزها') : L('قبل ما تنضم', 'Before joining', 'قبل الانضمام'));
   G.firstFinisher = (bookId, wid) => {
     let best = null;
     for (const p of S.prog.values()) {
@@ -608,7 +685,9 @@
     const p = A.D.prog(book.id, uid);
     if (p && p.finished) return null;
     const ws = G.wirds(book);
-    const from = ws.length ? ws[0].from : 1;
+    const s0 = ws.length ? G.startOf(book, uid) : null;
+    const w0 = s0 && (s0.k === 'join' || s0.k === 'catch') && ws[s0.i] ? ws[s0.i] : ws[0]; // started with the circle: from there
+    const from = w0 ? w0.from : 1;
     const to = ws.length ? ws[ws.length - 1].to : book.pages;
     const left = Math.max(0, to - from + 1 - U.rangesCountIn(p && p.seen, from, to));
     if (!left) return null;
@@ -937,7 +1016,7 @@
       // the newer badges: what was thrown (friendly or a prank), reactions on lines, characters opened, days off read on
       for (const t of (S.throws || new Map()).values()) {
         if (t.by !== s.uid || !t.it) continue;
-        const it = A.Play ? A.Play.item(t.it) : null;
+        const it = A.Play ? A.Play.item(t.it, t) : null;
         if (it && it[4] === 'happy') s.gifts++;
         else if (it) s.pranks++;
       }

@@ -798,10 +798,12 @@
       return false;
     }
     const id = D.newId();
-    await D.set(`pokes/${id}`, { to, from: S.me, kind, at: U.nowIso(), b: ctx.b || '', wid: ctx.wid || '' });
+    // why: 'done' = a cheer for finishing the portion («بارك لـ…»); the receiver's line says so
+    await D.set(`pokes/${id}`, Object.assign({ to, from: S.me, kind, at: U.nowIso(), b: ctx.b || '', wid: ctx.wid || '' }, ctx.why === 'done' ? { why: 'done' } : {}));
     U.chime('soft');
     if (ctx.quiet) return true;
-    U.toast(kind === 'cheer' ? L(`التشجيع وصل لـ\u2068${esc(D.name(to))}\u2069 👏`, `You cheered ${esc(D.name(to))} 👏`, `وصل التشجيع إلى ${esc(D.name(to))} 👏`) : L(`التذكير وصل لـ\u2068${esc(D.name(to))}\u2069 👋`, `You nudged ${esc(D.name(to))} 👋`, `وصل التذكير إلى ${esc(D.name(to))} 👋`));
+    if (ctx.why === 'done') U.toast(L(`التهنئة وصلت لـ⁨${esc(D.name(to))}⁩ 🎉`, `You congratulated <bdi>${esc(D.name(to))}</bdi> 🎉`, `وصلت التهنئة إلى ⁨${esc(D.name(to))}⁩ 🎉`));
+    else U.toast(kind === 'cheer' ? L(`التشجيع وصل لـ\u2068${esc(D.name(to))}\u2069 👏`, `You cheered ${esc(D.name(to))} 👏`, `وصل التشجيع إلى ${esc(D.name(to))} 👏`) : L(`التذكير وصل لـ\u2068${esc(D.name(to))}\u2069 👋`, `You nudged ${esc(D.name(to))} 👋`, `وصل التذكير إلى ${esc(D.name(to))} 👋`));
     return true;
   };
 
@@ -827,7 +829,8 @@
     if (V.freezeNotices) V.freezeNotices(prev, now);
     if (now.lv > prev.lv) {
       let tries = 0;
-      const lvUp = () => (A.Play && A.Play._replaying && A.Play._replaying() && tries++ < 40 ? setTimeout(lvUp, 500) : V.levelUp(now.lv));
+      // after the boss replay and its «beaten» moment (P.busy), not over them
+      const lvUp = () => (A.Play && A.Play.busy && A.Play.busy() && tries++ < 40 ? setTimeout(lvUp, 500) : V.levelUp(now.lv));
       setTimeout(lvUp, 400);
     }
     const newB = now.badges.filter((id) => !prev.badges.includes(id) && G.BADGES.some((x) => x.id === id));
@@ -1177,7 +1180,7 @@
       A.R.open(a.dataset.b, a.dataset.p ? { page: +a.dataset.p } : {});
     } else if (act === 'mark-wird') V.markWird(a.dataset.b, a.dataset.w);
     else if (act === 'unmark-wird') V.unmarkWird(a.dataset.b, a.dataset.w);
-    else if (act === 'poke') V.poke(a.dataset.to, a.dataset.kind || 'poke', { b: a.dataset.b, wid: a.dataset.w });
+    else if (act === 'poke') V.poke(a.dataset.to, a.dataset.kind || 'poke', { b: a.dataset.b, wid: a.dataset.w, why: a.dataset.why });
     else if (act === 'dismiss-poke') V.dismissPoke(a.dataset.id);
     else if (act === 'open-note') V.openNote(a.dataset.nid);
     else if (act === 'like') V.like(a.dataset.nid);

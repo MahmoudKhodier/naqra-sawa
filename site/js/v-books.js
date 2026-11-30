@@ -364,7 +364,7 @@
     // on the next (the book's progress and time left are said once, in the card above); › opens it
     return `<button class="wc-now" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(cur.id)}">
         ${V.star(L.num(cur.n), curDone ? 'jade' : st === 'late' ? 'rubric' : 'gold')}
-        <span class="wc-now-t"><span class="wc-now-h"><b>${L(`الورد ${L.num(cur.n)}`, `Portion ${cur.n}`)} • ${L('ص', 'p.')} ${L.num(cur.from)}–${L.num(cur.to)}</b>${curDone ? '' : `<span class="due ${st}">${L.due(cur.due)}</span>`}</span>
+        <span class="wc-now-t"><span class="wc-now-h"><b>${L(`الورد ${L.num(cur.n)}`, `Portion ${cur.n}`)} • ${L('ص', 'p.')} ${L.num(cur.from)}–${L.num(cur.to)}</b>${curDone ? '' : `<span class="due ${st}">${st === 'pre' || st === 'skip' ? G.preText(st) : L.due(cur.due)}</span>`}</span>
         <span class="wc-now-f"><small>${curDone ? L('خلّصت الخطة كلها 🎉', 'You finished the whole plan 🎉', 'أنهيت الخطة كلها 🎉') : seen ? L(`قريت ${L.of(seen, total)}`, `${L.of(seen, total)} read`, `قرأت ${L.of(seen, total)}`) : `${L.count(total, 'page')} • ${L(`حوالي ${G.timeText(G.minutesFor(total))}`, `about ${G.timeText(G.minutesFor(total))}`, `نحو ${G.timeText(G.minutesFor(total))}`)}`}</small>${curFins.length ? `<span class="wc-now-avs">${curFins.slice(0, 5).map((u) => D.avatar(u, 'xs')).join('')}<small>${L('خلّصوه', 'finished it', 'أنهوه')}</small></span>` : ''}</span></span>
         ${icon('fwd', 'flip-rtl wc-now-go')}
       </button>`;
@@ -394,6 +394,7 @@
       if (st === 'done' || st === 'late-done') return 'done';
       if (myCur && myCur.id === w.id) return st === 'late' ? 'cur late' : 'cur';
       if (st === 'late') return 'late';
+      if (st === 'pre' || st === 'skip') return st; // before I joined / skipped by my choice: grey, never red
       return U.rangesCountIn(prog && prog.seen, w.from, w.to) ? 'part' : 'soon';
     };
     return { myCur, prog, fins, cls };
@@ -411,16 +412,27 @@
     const pastOk = A.Off ? A.Off.pastFrom() : today;
     const others = Math.max(1, members.filter((u) => u !== S.me).length);
     const typ = G.typSize(ws);
+    const greys = ['pre', 'skip'].filter((k) => ws.some((w) => cls(w) === k)); // before I joined / skipped: in the key
     let hasGap = false, hasOdd = false;
     let head = '';
     for (let i = 0; i < 7; i++) head += `<span class="wc-h">${L.weekday(U.addDays(first, i))}</span>`;
-    let rows = '', mo = '';
+    let rows = '';
     for (let wk = first; wk <= lastDay; wk = U.addDays(wk, 7)) {
-      const m = U.addDays(wk, 6).slice(0, 7);
-      if (m !== mo) {
-        mo = m;
-        rows += `<span class="wc-mo">${esc(L.month(m))}</span>`;
+      // a month's name over the column where it starts (its 1st), so the last days of a month never sit under the
+      // next one's name; the first row is named by the month the plan starts in
+      const marks = [];
+      if (wk === first) marks.push([0, (ws[0].start > wk ? ws[0].start : wk).slice(0, 7)]);
+      for (let i = 0; i < 7; i++) {
+        const d = U.addDays(wk, i);
+        if (d.slice(8) === '01' && d > ws[0].start && d <= lastDay) {
+          if (marks.length && marks[marks.length - 1][0] === i) marks.pop();
+          marks.push([i, d.slice(0, 7)]);
+        }
       }
+      marks.forEach(([i, m], k) => {
+        const to = k + 1 < marks.length ? marks[k + 1][0] + 1 : -1;
+        rows += `<span class="wc-mo" style="grid-column: ${i + 1} / ${to}">${esc(L.month(m))}</span>`;
+      });
       for (let i = 0; i < 7; i++) {
         const d = U.addDays(wk, i);
         const w = byDay.get(d);
@@ -448,7 +460,7 @@
       }
     }
     return `<div class="wcal" role="grid">${head}${rows}</div>
-      <p class="wc-key"><span><i class="k done"></i>${L('خلّصته', 'Done', 'أنهيته')}</span><span><i class="k part"></i>${L('قريت جزء', 'Started', 'قرأت جزءًا')}</span><span><i class="k cur"></i>${L('عليه الدور', 'Up now', 'الحالي')}</span><span><i class="k late"></i>${L('متأخر', 'Late')}</span><span><i class="k-f"></i>${L('خلّصوه من الحلقة', 'Finished in the circle', 'أنهوه من الحلقة')}</span>${offc.none ? '' : `<span>🌴 ${L('إجازة', 'Day off', 'إجازة')}</span>`}${hasGap ? `<span>🔄 ${L('يوم تعويض', 'Catch-up day', 'يوم تعويض')}</span>` : ''}${hasOdd ? `<span><b class="odd-k">${pagesShort(26)}</b>${L('أطول أو أقصر من العادي بكتير', 'Much longer or shorter than usual', 'أطول أو أقصر من المعتاد بكثير')}</span>` : ''}</p>${canOff ? `<p class="wc-off-h muted sm">${L('دوس على يوم تعمله إجازة 🌴 (ولو فات، لحد أسبوع)', 'Tap a day to make it a day off 🌴 (even past, up to a week)', 'المس يومًا لتجعله إجازة 🌴 (ولو مضى، حتى أسبوع)')}</p>` : ''}`;
+      <p class="wc-key"><span><i class="k done"></i>${L('خلّصته', 'Done', 'أنهيته')}</span><span><i class="k part"></i>${L('قريت جزء', 'Started', 'قرأت جزءًا')}</span><span><i class="k cur"></i>${L('عليه الدور', 'Up now', 'الحالي')}</span><span><i class="k late"></i>${L('متأخر', 'Late')}</span>${greys.map((k) => `<span><i class="k ${k}"></i>${G.preText(k)}</span>`).join('')}<span><i class="k-f"></i>${L('خلّصوه من الحلقة', 'Finished in the circle', 'أنهوه من الحلقة')}</span>${offc.none ? '' : `<span>🌴 ${L('إجازة', 'Day off', 'إجازة')}</span>`}${hasGap ? `<span>🔄 ${L('يوم تعويض', 'Catch-up day', 'يوم تعويض')}</span>` : ''}${hasOdd ? `<span><b class="odd-k">${pagesShort(26)}</b>${L('أطول أو أقصر من العادي بكتير', 'Much longer or shorter than usual', 'أطول أو أقصر من المعتاد بكثير')}</span>` : ''}</p>${canOff ? `<p class="wc-off-h muted sm">${L('دوس على يوم تعمله إجازة 🌴 (ولو فات، لحد أسبوع)', 'Tap a day to make it a day off 🌴 (even past, up to a week)', 'المس يومًا لتجعله إجازة 🌴 (ولو مضى، حتى أسبوع)')}</p>` : ''}`;
   }
   function wirdList(b, ws, members) {
     const { myCur, fins, cls } = planCtx(b, members);
@@ -461,6 +473,7 @@
       return us.length ? `<span class="wl-avs">${us.slice(0, 3).map((u) => D.avatar(u, 'xs')).join('')}${us.length > 3 ? `<i>+${L.num(us.length - 3)}</i>` : ''}</span>` : '';
     };
     const when = (w, c) => {
+      if (c === 'pre' || c === 'skip') return G.preText(c);
       if (c.includes('late')) return L.due(w.due);
       if (w.start !== w.due) return w.start <= today && today <= w.due ? L.due(w.due) : `${L.dayShort(w.start)} – ${L.dayShort(w.due)}`;
       return w.start === today ? L('النهارده', 'Today', 'اليوم') : w.start === U.addDays(today, 1) ? L('بكرة', 'Tomorrow', 'غدًا') : w.start === U.addDays(today, -1) ? L('امبارح', 'Yesterday', 'أمس') : L.day(w.start);
@@ -470,7 +483,7 @@
       const c = cls(w);
       const n = w.to - w.from + 1;
       const odd = G.oddSize(w, typ);
-      return `<button class="wl-r ${c}" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-d="${w.start}">${V.star(L.num(w.n), c.includes('late') ? 'rubric' : c === 'done' ? 'jade' : c.startsWith('cur') ? 'gold' : 'lapis')}
+      return `<button class="wl-r ${c}" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-d="${w.start}">${V.star(L.num(w.n), c.includes('late') ? 'rubric' : c === 'done' ? 'jade' : c.startsWith('cur') ? 'gold' : c === 'pre' || c === 'skip' ? 'faint' : 'lapis')}
         <span class="wl-t"><b>${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}</b><small>${odd ? `<i class="wl-odd">${odd === 'long' ? L('أطول من العادي', 'Longer than usual', 'أطول من المعتاد') : L('أقصر من العادي', 'Shorter than usual', 'أقصر من المعتاد')}</i>` : ''}${L.count(n, 'page')} • ${G.timeText(G.minutesFor(n))}</small></span>
         <span class="wl-e"><small>${esc(when(w, c))}</small>${faces(w)}</span></button>`;
     };
@@ -489,7 +502,8 @@
     for (const w of rest) {
       if (!planAll && w.start > limit && shown >= 3) break;
       const wk = U.weekStart(w.start);
-      const lbl = wk < ws0 ? L('فات ميعاده', 'Past due', 'فات موعده') : wk === ws0 ? L('الأسبوع ده', 'This week', 'هذا الأسبوع') : wk === U.addDays(ws0, 7) ? L('الأسبوع الجاي', 'Next week', 'الأسبوع القادم') : `${L.dayShort(wk)} – ${L.dayShort(U.addDays(wk, 6))}`;
+      const cw = cls(w);
+      const lbl = cw === 'pre' || cw === 'skip' ? G.preText(cw) : wk < ws0 ? L('فات ميعاده', 'Past due', 'فات موعده') : wk === ws0 ? L('الأسبوع ده', 'This week', 'هذا الأسبوع') : wk === U.addDays(ws0, 7) ? L('الأسبوع الجاي', 'Next week', 'الأسبوع القادم') : `${L.dayShort(wk)} – ${L.dayShort(U.addDays(wk, 6))}`;
       if (lbl !== label) {
         label = lbl;
         h += `<h4 class="wl-wk">${lbl}</h4>`;
@@ -536,7 +550,7 @@
     V.sheet({
       title: L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`),
       html: `<div class="wsheet">
-        <p class="ws-meta">${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)} • ${L.day(w.start)}${w.due !== w.start ? ' → ' + L.day(w.due) : ''} • <span class="due ${done ? 'done' : st}">${done ? L('خلّصته ✓', 'Done ✓', 'أنهيته ✓') : st === 'soon' ? L('لسه', 'Upcoming', 'قادم') : L.due(w.due)}</span></p>
+        <p class="ws-meta">${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)} • ${L.day(w.start)}${w.due !== w.start ? ' → ' + L.day(w.due) : ''} • <span class="due ${done ? 'done' : st}">${done ? L('خلّصته ✓', 'Done ✓', 'أنهيته ✓') : st === 'soon' ? L('لسه', 'Upcoming', 'قادم') : st === 'pre' || st === 'skip' ? G.preText(st) : L.due(w.due)}</span></p>
         <div class="ws-prog">${V.bar(seen / total, done ? 'jade' : 'lapis')}<small>${L(`قريت ${L.of(seen, total)}`, `${L.of(seen, total)} read`, `قرأت ${L.of(seen, total)}`)}${timeT ? ` • ${timeT}` : ''}</small></div>
         <div class="ws-acts">
           <button class="btn big ws-read" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-close>${icon('play', 'flip-rtl')}${startAt > w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('اقرأ الورد', 'Read it')}</button>
@@ -711,6 +725,7 @@
     const members = D.memberIds();
     const live = new Set(D.readingNow(b.id).map((x) => x.uid));
     const gcur = G.groupCurrent(b);
+    const greys = new Set(); // «قبل ما تنضم» / «فوّتها» shown somewhere: they go in the key
     const rows = members.map((u) => {
       const p = D.prog(b.id, u);
       const seen = p ? U.rangesCount(p.seen) : 0;
@@ -718,8 +733,10 @@
         .map((w) => {
           const st = G.wirdStatus(b, w, u);
           const first = G.firstFinisher(b.id, w.id) === u;
-          // late: a red dot in my own row only; in a friend's row an empty ring (no shaming in front of everyone)
-          return `<td class="c-${st}${first ? ' first' : ''}${gcur && gcur.id === w.id ? ' cur' : ''}" title="${L('الورد', 'Portion')} ${L.num(w.n)}">${st === 'done' || st === 'late-done' ? icon('check') : st === 'late' ? '<i></i>' : ''}</td>`;
+          const grey = st === 'pre' || st === 'skip';
+          if (grey) greys.add(st);
+          // late: a red dot; before joining / skipped by choice: a grey dash, never red
+          return `<td class="c-${st}${first ? ' first' : ''}${gcur && gcur.id === w.id ? ' cur' : ''}" title="${L('الورد', 'Portion')} ${L.num(w.n)}${grey ? ` • ${G.preText(st)}` : ''}">${st === 'done' || st === 'late-done' ? icon('check') : st === 'late' || grey ? '<i></i>' : ''}</td>`;
         })
         .join('');
       const behind = ws.some((w) => G.wirdStatus(b, w, u) === 'late');
@@ -729,7 +746,7 @@
     return `${ws.length ? '' : `<p class="muted">${L('لما تعملوا خطة هتشوفوا هنا مين خلّص أنهي ورد.', 'Once you have a plan you will see who finished which portion here.', 'عندما تضعون خطة، سترون هنا تقدّم كل عضو في كل ورد.')}</p>`}
       <div class="matrix-wrap" data-keep-scroll><table class="matrix"><thead><tr><th class="mx-c0">${ws.length ? L('الورد', 'Portion', 'الورد') : ''}</th>${ws.map((w) => `<th scope="col"${gcur && gcur.id === w.id ? ' class="cur"' : ''}>${L.num(w.n)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
       <p class="mx-more" hidden>${icon('swap')}<span>${L('اسحب الجدول عشان تشوف باقي الأوراد', 'Swipe the table to see the other portions', 'اسحب الجدول لترى بقية الأوراد')}</span></p>
-      ${ws.length ? `<div class="legend"><span><i class="c-done"></i>${L('في الميعاد', 'On time', 'في الموعد')}</span><span><i class="c-late-done"></i>${L('بعد الميعاد', 'Late', 'بعد الموعد')}</span><span><i class="c-late"></i>${L('متأخر', 'Behind')}</span><span><i class="c-now"></i>${L('دلوقتي', 'Now', 'الآن')}</span><span><i class="first"></i>${L('الأول', 'First')}</span></div>` : ''}`;
+      ${ws.length ? `<div class="legend"><span><i class="c-done"></i>${L('في الميعاد', 'On time', 'في الموعد')}</span><span><i class="c-late-done"></i>${L('بعد الميعاد', 'Late', 'بعد الموعد')}</span><span><i class="c-late"></i>${L('متأخر', 'Behind')}</span>${['pre', 'skip'].filter((k) => greys.has(k)).map((k) => `<span><i class="c-${k}"></i>${G.preText(k)}</span>`).join('')}<span><i class="c-now"></i>${L('دلوقتي', 'Now', 'الآن')}</span><span><i class="first"></i>${L('الأول', 'First')}</span></div>` : ''}`;
   }
   // a table wider than the card fades out at the side where more portions are, and says it slides
   const mxEdges = (wrap) => {

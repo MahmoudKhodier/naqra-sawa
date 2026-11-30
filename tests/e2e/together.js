@@ -97,6 +97,12 @@ const closeAll = async (p) => {
       await a.evaluate(() => window.A.V.go('home'));
       await T(500);
       assert(!(await a.$('.together-done')), 'card before everyone finished');
+      // «فاضل ١ ويخلّص الكل»: the title is isolated, so an English sentence that starts with it keeps its order
+      await until(a, 'almost card', () => !!document.querySelector('.together-almost bdi'));
+      await a.evaluate(() => (window.A.L.set('en'), window.A.V.render()));
+      await until(a, 'almost card in English', () => /^“[^”]+”: 1 more and everyone's done/.test((document.querySelector('.together-almost span') || {}).textContent || ''));
+      await H.shot(a, 'together-almost-en');
+      await a.evaluate(() => (window.A.L.set('eg'), window.A.V.render()));
       await b.evaluate((id) => window.A.D.saveProg(id, () => ({ finished: window.A.U.nowIso() })), bookId);
       await until(a, 'all-done card', () => document.querySelector('.together-done'));
       await closeAll(a);
@@ -160,6 +166,141 @@ const closeAll = async (p) => {
       });
       assert(shared && /#join-/.test(shared.text) && shared.files.length === 1 && /^image\/png:\d{4,}/.test(shared.files[0]), 'shared: ' + JSON.stringify(shared));
       await closeAll(a);
+    });
+
+    let c, bk2;
+    await step('Today\'s cheer pill: «شجّع» who hasn\'t started a due portion, then «بارك» who just finished; never twice', async () => {
+      await closeAll(a);
+      bk2 = await a.evaluate(async () => {
+        const { D, S, U } = window.A;
+        const id = D.newId();
+        const t = U.today();
+        await D.set(`books/${id}`, { title: 'كتاب التشجيع', author: '', pages: 20, status: 'reading', addedBy: S.me, addedAt: U.nowIso(),
+          wirds: [{ id: 'w1', n: 1, from: 1, to: 10, start: U.addDays(t, -2), due: t }, { id: 'w2', n: 2, from: 11, to: 20, start: U.addDays(t, 1), due: U.addDays(t, 3) }] });
+        return id;
+      });
+      const cid = await a.evaluate(() => window.A.P.circle().id);
+      const code = (await env.fake.sql('select invite_code from public.circles where id = $1', [cid]))[0].invite_code;
+      const C = await H.newUser(browser, env, 'yusuf@test.local', { url: env.siteUrl.replace(/\/?$/, '/') + '#join-' + code, viewport: { width: 390, height: 844 } });
+      c = C.page;
+      await c.waitForSelector('#join-name', { timeout: 20000 });
+      await c.fill('#join-name', 'يوسف');
+      await c.click('#join-form button[type=submit]');
+      await c.waitForSelector('.shell #screen .home', { timeout: 15000 });
+      await c.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
+      await until(a, 'three members', () => window.A.S.members.size === 3);
+      await until(a, 'the book', (id) => window.A.S.books.has(id), bk2);
+      // بسمة finished portion 1; يوسف hasn't started it, and it is due today
+      await b.evaluate((id) => window.A.D.saveProg(id, (x) => ({ last: 10, done: Object.assign({}, x.done, { w1: window.A.U.nowIso() }) })), bk2);
+      await until(a, 'بسمة done', (id) => [...window.A.S.prog.values()].some((p) => p.b === id && p.u !== window.A.S.me && p.done && p.done.w1), bk2);
+      await a.evaluate(() => window.A.V.go('home'));
+      const pill = () => a.evaluate(() => ((document.querySelector('.race header [data-act="poke"]') || {}).textContent || '').trim());
+      await until(a, 'pill for يوسف', () => /شجّع.*يوسف/.test((document.querySelector('.race header [data-act="poke"]') || {}).textContent || ''));
+      const p1 = await pill();
+      await a.click('.race header [data-act="poke"]');
+      await until(a, 'pill for بسمة', () => /بارك.*بسمة/.test((document.querySelector('.race header [data-act="poke"]') || {}).textContent || ''));
+      const p2 = await pill();
+      await H.shot(a, 'together-cheer-pill');
+      await a.click('.race header [data-act="poke"]');
+      await until(a, 'no name twice', () => !document.querySelector('.race header [data-act="poke"]'));
+      const sent = await a.evaluate(() => [...window.A.S.pokes.values()].filter((p) => p.from === window.A.S.me).map((p) => `${window.A.D.name(p.to)}:${p.kind}:${p.why || ''}`).sort());
+      assert(sent.join(' ') === 'بسمة:cheer:done يوسف:cheer:', 'sent: ' + sent.join(' '));
+      // بسمة: «تهنئة» on Today and in «الجديد ليك»; يوسف: a plain «تشجيع»
+      await b.evaluate(() => window.A.V.go('home'));
+      await until(b, 'congratulations on Today', () => /تهنئة من .*أحمد.* على الورد ١/.test((document.querySelector('.pokes') || {}).textContent || ''));
+      const lineB = await b.evaluate(() => { window.A.V.openInbox(); return (document.querySelector('.sheet .inbox li') || {}).textContent || ''; });
+      assert(/تهنئة من .*أحمد.* على الورد ١ 🎉/.test(lineB), 'inbox: ' + lineB);
+      await closeAll(b);
+      await until(c, 'cheer on Today', () => /تشجيع من .*أحمد/.test((document.querySelector('.pokes') || {}).textContent || ''), null, 8000).catch(() => {});
+      return `${p1} → ${p2}`;
+    });
+
+    await step('«الجديد ليك»: reactions to one note fold into one row; a reply\'s reaction is new when made; فصحى lines', async () => {
+      await closeAll(a);
+      const ids = await a.evaluate(async (bid) => {
+        const { D, S, U } = window.A;
+        const n = D.newId(), q = D.newId();
+        await D.set(`notes/${n}`, { b: bid, page: 1, kind: 'note', text: 'ملاحظة أحمد', rect: null, by: S.me, at: U.nowIso(), likes: {}, replies: {} });
+        await D.set(`notes/${q}`, { b: bid, page: 1, kind: 'note', text: 'نقاش', rect: null, by: S.me, at: U.addDays(U.today(), -2) + 'T09:00:00.000Z', likes: {}, replies: { rA: { by: S.me, text: 'رد أحمد القديم', at: U.addDays(U.today(), -2) + 'T09:00:00.000Z' } } });
+        return { n, q };
+      }, bk2);
+      for (const [pg, e] of [[b, '😂'], [c, '❤️']]) {
+        await until(pg, 'note arrived', (x) => window.A.S.notes.has(x.n) && window.A.S.notes.has(x.q), ids);
+        await pg.evaluate(({ n, e }) => window.A.D.update(`notes/${n}`, { likes: { [window.A.S.me]: window.A.U.nowIso() }, rx: { [window.A.S.me]: e } }), { n: ids.n, e });
+      }
+      // يوسف reacts to my two-day-old reply now, with the button
+      await c.evaluate((q) => window.A.V.openNote(q), ids.q);
+      await c.waitForSelector('.sheet .rep [data-rx="rep"]');
+      await c.click('.sheet .rep [data-rx="rep"]');
+      await until(c, 'reply 👍', (q) => ((window.A.S.notes.get(q).rrx || {}).rA || {})[window.A.S.me] === '👍', ids.q);
+      await closeAll(c);
+      // both react to my finished portion
+      const aUid = await a.evaluate(() => window.A.S.me);
+      for (const [pg, e] of [[b, '🔥'], [c, '👍']]) await pg.evaluate(({ k, e }) => { const { D, S, U } = window.A; return D.set(`evrx/${D.newId()}`, { k, e, by: S.me, at: U.nowIso() }); }, { k: `wird|${aUid}|${bk2}|w1`, e });
+      await until(a, 'all arrived', (x) => {
+        const it = window.A.V.inboxItems();
+        return it.some((y) => y.kind === 'like' && y.nid === x.n && y.whos.length === 2) && it.some((y) => y.kind === 'rrx') && it.some((y) => y.kind === 'evrx' && y.whos.length === 2);
+      }, ids);
+      const it = await a.evaluate((x) => window.A.V.inboxItems().filter((y) => ['like', 'rrx', 'evrx'].includes(y.kind)).map((y) => ({ k: y.kind, nid: y.nid, es: y.es.join(''), n: y.whos.length, t: y.t })), ids);
+      const rows = it.filter((y) => y.nid === ids.n);
+      assert(rows.length === 1 && /😂/.test(rows[0].es) && /❤️/.test(rows[0].es), 'note rows: ' + JSON.stringify(rows));
+      const rr = it.find((y) => y.k === 'rrx');
+      assert(rr && Date.now() - Date.parse(rr.t) < 5 * 60e3, 'the reply reaction kept the reply\'s time: ' + JSON.stringify(rr));
+      // in فصحى
+      await a.evaluate(() => window.A.L.set('ar'));
+      await a.evaluate(() => window.A.V.openInbox());
+      await a.waitForSelector('.sheet .inbox li');
+      const lines = await a.$$eval('.sheet .inbox li', (x) => x.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+      await T(900); // the sheet drops from the top
+      await H.shot(a, 'together-inbox-ar');
+      await closeAll(a);
+      await a.evaluate(() => window.A.L.set('eg'));
+      const ev = lines.find((l) => /🔥/.test(l) && /👍/.test(l));
+      assert(ev && /الورد الذي أنهيته/.test(ev) && /بسمة/.test(ev) && /يوسف/.test(ev), 'فصحى: ' + lines.join(' | '));
+      const nl = lines.filter((l) => /ملاحظة أحمد/.test(l));
+      assert(nl.length === 1 && /بسمة/.test(nl[0]) && /يوسف/.test(nl[0]), 'note line: ' + nl.join(' | '));
+      return lines.slice(0, 4).join(' | ');
+    });
+
+    await step('«من غير حرق»: folded highlights, a takeaway and the week\'s recap keep pages ahead closed', async () => {
+      await closeAll(a);
+      await c.evaluate((id) => window.A.D.saveProg(id, () => ({ last: 3 })), bk2);
+      const ids = await b.evaluate(async (bid) => {
+        const { D, S, U } = window.A;
+        const mk = async (o, ms) => {
+          const id = D.newId();
+          await D.set(`notes/${id}`, Object.assign({ b: bid, rect: null, by: S.me, at: new Date(Date.now() - ms).toISOString(), likes: {}, replies: {} }, o));
+          return id;
+        };
+        // three highlights in a row: two ahead of يوسف, then one he has read
+        await mk({ page: 15, kind: 'hl', text: 'حرق خمستاشر' }, -3000); // the newest in the news, nothing between them
+        await mk({ page: 16, kind: 'hl', text: 'حرق ستاشر' }, -4000);
+        await mk({ page: 2, kind: 'hl', text: 'تظليل مقروء' }, -5000);
+        const take = await mk({ kind: 'take', wid: 'w2', text: 'خلاصة بعدين' }, 4000);
+        const quote = await mk({ page: 17, kind: 'quote', text: 'اقتباس حرق', likes: { x: U.nowIso(), y: U.nowIso() } }, 5000);
+        const q = await mk({ page: 3, kind: 'q', text: 'سؤال مفتوح', replies: { r0: { by: 'nobody', text: '', at: U.nowIso() } } }, 6000);
+        return { take, quote, q };
+      }, bk2);
+      await until(c, 'notes arrived', (x) => window.A.S.notes.has(x.q) && window.A.S.notes.has(x.take), ids);
+      await c.evaluate(() => window.A.V.go('circle', { seg: 'news' }));
+      await c.waitForSelector('.feed .ncard');
+      await T(500);
+      const news = await c.evaluate(() => document.querySelector('.feed').textContent.replace(/\s+/g, ' '));
+      assert(!/حرق خمستاشر|حرق ستاشر|اقتباس حرق|خلاصة بعدين/.test(news), 'ahead shows in the news: ' + news.slice(0, 400));
+      assert(/تظليل مقروء/.test(news), 'the highlight already read is missing');
+      const locks = await c.$$eval('.feed .ncard.locked .nc-lock', (x) => x.map((e) => e.textContent.trim()));
+      assert(locks.length >= 3 && !locks.some((t) => /ص ٠/.test(t)) && locks.some((t) => /ص ١١/.test(t)), 'locked lines: ' + locks.join(' | '));
+      // the two ahead fold into one closed card; the one read stays open on its own
+      const hlLocked = await c.$$eval('.feed .ncard.locked.k-hl', (x) => x.length);
+      assert(hlLocked === 1, 'closed highlight cards: ' + hlLocked);
+      await H.shot(c, 'together-news-spoilers');
+      await c.evaluate(() => window.A.V.circleRecap(window.A.U.weekStart()));
+      await c.waitForSelector('.circle-recap');
+      const r = await c.evaluate(() => ({ locked: document.querySelectorAll('.circle-recap .ncard.locked').length, open: (document.querySelector('.cr-open') || {}).textContent || '', t: document.querySelector('.circle-recap').textContent }));
+      await closeAll(c);
+      assert(!r.locked && !/اقتباس حرق/.test(r.t), 'the recap shows a page ahead: ' + r.locked);
+      assert(/سؤال مفتوح/.test(r.open), 'a question with only a deleted reply is not open: ' + r.open.slice(0, 200));
+      return locks.join(' | ');
     });
 
     await step('English and no console errors', async () => {

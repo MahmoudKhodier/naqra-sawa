@@ -476,11 +476,12 @@
   };
 
   let actx = null;
-  /* A light buzz on the phone for moments that matter (Settings → «اهتزاز خفيف»). */
+  /* A light buzz on the phone for moments that matter (Settings → «اهتزاز خفيف»). Every vibration in the app goes
+     through here, so the switch stops them all; kind: 'ok' | 'soft' | 'big', or milliseconds / a pattern. */
   U.buzz = (kind = 'ok') => {
-    if (!U.store.get('haptics', true) || !navigator.vibrate) return;
+    if (U.store.get('haptics', true) === false || !navigator.vibrate) return;
     try {
-      navigator.vibrate(kind === 'big' ? [18, 60, 28] : kind === 'soft' ? 10 : 16);
+      navigator.vibrate(typeof kind === 'number' || Array.isArray(kind) ? kind : kind === 'big' ? [18, 60, 28] : kind === 'soft' ? 10 : 16);
     } catch (e) {}
   };
   U.chime = (kind = 'ok') => {

@@ -468,6 +468,9 @@ async function seed(browser, env) {
   // ---- the four others join (their own phones), each with their mark, reading and writing
   for (const m of OTHERS) await joinCircle(browser, env, m, code);
   await p.waitForFunction(() => window.A.S.members.size === 5, null, { timeout: 20000 });
+  // everyone but هدى has been in the circle since before the book came; she joined today, so its first four
+  // portions are «قبل ما تنضم» for her (grey), never «فاته» (round 34)
+  await env.fake.sql(`update public.circle_members set joined_at = now() - interval '40 days' where circle_id = $1 and user_id <> $2`, [cid, OTHERS[3].uid]);
   log('five members');
   const all = [VIEWER, ...OTHERS];
   const uids = Object.fromEntries(all.map((m) => [m.key, m.uid]));
@@ -1624,6 +1627,13 @@ async function shoot(p, S0) {
     await p.evaluate((u) => window.A.Play.throwSheet(u), sara);
     await sheetUp(p);
   });
+  // the egg on the friend's character in that sheet, mid-way: the white running down, the yolk sliding (the effect
+  // alone: nothing is thrown, so the circle stays as seeded)
+  await view(p, 'circle-throw-egg', async () => {
+    await p.evaluate((u) => window.A.Play.throwSheet(u), sara);
+    await sheetUp(p);
+    await T(800);
+  }, { sub: 'b', transient: true, wait: 1300, each: () => p.evaluate(() => window.A.Play.effect(document.querySelector('.ts-to .pl-st'), 'egg')) });
   await view(p, 'circle-menu', async () => {
     await go(p, 'circle');
     await click(p, '[data-act="circle-more"]');

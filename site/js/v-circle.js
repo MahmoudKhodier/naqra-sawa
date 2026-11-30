@@ -101,12 +101,14 @@
     for (const b of S.books.values()) if (b.addedAt) items.push({ t: b.addedAt, kind: 'newbook', u: b.addedBy, b });
     if (A.Off) for (const o of A.Off.items()) items.push({ t: o.at, kind: 'off', u: o.by, o });
     items.sort((a, b) => String(b.t).localeCompare(String(a.t)));
-    // fold highlights in a row (same person and book, within 6 hours) into one card
+    // fold highlights in a row (same person and book, within 6 hours) into one card; ones on pages I haven't
+    // reached («من غير حرق») fold only with each other, so a card is all open or all locked
     const out = [];
+    const spoils = (n) => !!(V.isSpoiler && V.isSpoiler(n));
     for (const x of items) {
       const isHl = x.kind === 'note' && (!x.n.kind || x.n.kind === 'hl');
       const prev = out[out.length - 1];
-      if (isHl && prev && (prev.kind === 'hls' || (prev.kind === 'note' && (!prev.n.kind || prev.n.kind === 'hl'))) && prev.u === x.u && (prev.kind === 'hls' ? prev.list[0] : prev.n).b === x.n.b && new Date(prev.t0 || prev.t) - new Date(x.t) < 6 * 36e5) {
+      if (isHl && prev && (prev.kind === 'hls' || (prev.kind === 'note' && (!prev.n.kind || prev.n.kind === 'hl'))) && prev.u === x.u && (prev.kind === 'hls' ? prev.list[0] : prev.n).b === x.n.b && spoils(prev.kind === 'hls' ? prev.list[0] : prev.n) === spoils(x.n) && new Date(prev.t0 || prev.t) - new Date(x.t) < 6 * 36e5) {
         if (prev.kind === 'note') out[out.length - 1] = { t: prev.t, t0: x.t, kind: 'hls', u: x.u, list: [prev.n, x.n] };
         else (prev.list.push(x.n), (prev.t0 = x.t));
         continue;
@@ -118,7 +120,7 @@
   const newsText = (x) => {
     const parts = [D.name(x.u)];
     if (x.kind === 'note') parts.push(V.isSpoiler && V.isSpoiler(x.n) ? '' : x.n.text || '', (D.book(x.n.b) || {}).title || '');
-    else if (x.kind === 'hls') parts.push(...x.list.map((n) => n.text || ''), (D.book(x.list[0].b) || {}).title || '');
+    else if (x.kind === 'hls') parts.push(...x.list.map((n) => (V.isSpoiler && V.isSpoiler(n) ? '' : n.text || '')), (D.book(x.list[0].b) || {}).title || '');
     else if (x.kind === 'shelf') parts.push(...x.list.map((it) => `${it.title || ''} ${it.author || ''}`));
     else if (x.b) parts.push(x.b.title || '');
     return parts.join(' ').toLowerCase();
@@ -215,7 +217,7 @@
     if (x.kind === 'note') return V.noteCard(x.n, { showBook: true });
     if (x.kind === 'hls') {
       const ns = x.list.slice().sort((a, b2) => a.page - b2.page);
-      if (V.isSpoiler && ns.every((n) => V.isSpoiler(n))) return V.lockedCard(ns[0], { showBook: true });
+      if (V.isSpoiler && ns.some((n) => V.isSpoiler(n))) return V.lockedCard(ns[0], { showBook: true }); // folded all locked (above)
       const book = D.book(ns[0].b);
       const p0 = ns[0].page, p1 = ns[ns.length - 1].page;
       return `<article class="ncard hls">
@@ -531,7 +533,7 @@
         return [txt(g), s ? L(`سلسلة ${txt(s)}`, `${txt(s).toLowerCase()} streak`, `سلسلة ${txt(s)}`) : ''].filter(Boolean).join(' • ') || label(groups.get('reading').els[0]);
       },
       reader: () => {
-        const p = find('reader', '[data-act="rd-paged"].on');
+        const p = find('reader', '[data-pk="rd-paged"] > span');
         const m = find('reader', '[data-pk="rd-marks"] > span');
         return [txt(p), m ? L(`الإضافات: ${txt(m)}`, `Marks: ${txt(m)}`, `الإضافات: ${txt(m)}`) : ''].filter(Boolean).join(' • ');
       },
@@ -583,7 +585,7 @@
       <div class="set-row"><span>${icon('lock')}<span><span class="set-tl">${L('من غير حرق', 'No spoilers', 'بلا حرق')}${setHelp('nospoil')}</span><small class="muted">${L('ملاحظات الصفحات اللي قدامك تستناك', 'Notes on pages ahead wait for you', 'ملاحظات الصفحات التالية تنتظرك')}</small></span></span><label class="switch"><input type="checkbox" id="set-nospoil" ${V.noSpoil() ? 'checked' : ''}><i></i></label></div>
       <div class="set-row"><span>${icon('list')}<span><span class="set-tl">${L('الفهرس', 'Contents', 'الفهرس')}${setHelp('hdon')}</span><small class="muted">${L('تحط عناوين الفصول وإنت بتقرا', 'Put in chapter headings as you read', 'تضع عناوين الفصول أثناء القراءة')}</small></span></span><label class="switch"><input type="checkbox" id="set-hdon" ${A.Hd && A.Hd.on() ? 'checked' : ''}><i></i></label></div>
       <div class="set-row"><span>${icon('clock')}<span>${L('اقترح قعدة تركيز', 'Suggest a focus session', 'اقترح جلسة تركيز')}<small class="muted">${L('مرة في اليوم لما تفتح كتاب', 'Once a day when you open a book', 'مرة في اليوم عند فتح كتاب')}</small></span></span><label class="switch"><input type="checkbox" id="set-rdfocus" ${R.focusAsk && R.focusAsk() ? 'checked' : ''}><i></i></label></div>
-      <div class="set-row"><span>${icon('scroll')}${L('التقليب', 'Page turning')}</span>${seg('rd-paged', paged ? 'page' : 'scroll', [['page', L('صفحة صفحة', 'Page by page', 'صفحة صفحة')], ['scroll', L('تمرير', 'Scroll', 'تمرير')]])}</div>
+      <div class="set-row"><span>${icon('scroll')}${L('التقليب', 'Page turning')}</span>${V.pick('rd-paged', R.upWay ? { paged: 'page', spread: 'spread' }[R.upWay()] || 'scroll' : paged ? 'page' : 'scroll', [['scroll', L('تمرير', 'Scroll', 'تمرير')], ['page', L('صفحة صفحة', 'Page by page', 'صفحة صفحة')], ['spread', L('صفحتين', 'Two pages', 'صفحتان')]], L('التقليب', 'Page turning'))}</div>
       <div class="set-row"><span>${icon('eye')}<span>${L('الإضافات على الصفحات', 'Highlights and notes on pages')}<small class="muted">${L('وكمان من زرار العين في القارئ', 'Also from the eye button in the reader', 'وأيضًا من زر العين في القارئ')}</small></span></span>${V.pick('rd-marks', R.marksPref(), [['all', L('الكل', 'Everyone')], ['mine', L('بتاعتي', 'Mine', 'إضافاتي')], ['none', L('ولا حاجة', 'None', 'لا شيء')], ...(R.marksPref() === 'custom' ? [['custom', L('على مزاجي', 'Custom', 'مخصص')]] : [])], L('الإضافات على الصفحات', 'Highlights and notes on pages'))}</div>
       <div class="set-row"><span>${icon('book')}<span>${L('شكل الكتاب', 'Book look')}<small class="muted">${L('غلاف وحافة ورق في صفحة صفحة', 'Cover and page edges, page by page', 'غلاف وحافة أوراق في صفحة صفحة')}</small></span></span><label class="switch"><input type="checkbox" id="set-rdbook" ${R.bookPref() ? 'checked' : ''}><i></i></label></div>
       <div class="set-row"><span>${icon('bookmark')}<span>${L('نقط «وقفت هنا»', '«Stopped here» dots', 'نقاط «وقفت هنا»')}<small class="muted">${L('على الحافة: دوس تعلّم السطر', 'On the edge: tap to mark the line', 'على الحافة: اضغط لتعلّم السطر')}</small></span></span>${V.pick('rd-pillshow', R.pillShow(), [['always', L('دايماً', 'Always', 'دائمًا')], ['bars', L('مع الأزرار', 'With the bars')], ['off', L('مخفية', 'Off')]], L('نقط «وقفت هنا»', '«Stopped here» dots', 'نقاط «وقفت هنا»'))}</div>
@@ -591,7 +593,7 @@
       <div class="set-row sub"><span>${L('لون الخط', 'Line colour', 'لون الخط')}</span><div class="seg sm swatches">${[['green', 'var(--jade)', L('أخضر', 'Green')], ['gold', 'var(--gold)', L('دهبي', 'Gold', 'ذهبي')], ['red', 'var(--rubric)', L('أحمر', 'Red')], ['blue', 'var(--lapis)', L('أزرق', 'Blue')]].map(([k, c, t]) => `<button class="${R.lineColor() === k ? 'on' : ''}" data-act="rd-linecolor" data-v="${k}" aria-pressed="${R.lineColor() === k}" aria-label="${t}" title="${t}"><i style="--c:${c}"></i></button>`).join('')}</div></div>` : ''}
       ${native ? `<div class="set-row"><span>${icon('swap')}${L('اتجاه القراية', 'Reading orientation', 'اتجاه القراءة')}</span>${V.pick('rd-orient', R.orientPref(), [['auto', L('حسب الموبايل', 'Follow phone', 'حسب الهاتف')], ['portrait', L('بالطول', 'Upright', 'عمودي')], ['landscape', L('بالعرض', 'Sideways', 'أفقي')]], L('اتجاه القراية', 'Reading orientation', 'اتجاه القراءة'))}</div>` : ''}
       <div class="set-row"><span>${icon('swap')}<span>${L('اقترح القراية بالعرض', 'Suggest reading sideways', 'اقترح القراءة الأفقية')}<small class="muted">${L('لما تفتح كتاب والموبايل بالطول', 'When you open a book upright', 'عند فتح كتاب والهاتف عمودي')}</small></span></span><label class="switch"><input type="checkbox" id="set-rdask" ${R.orientAsk() ? 'checked' : ''}><i></i></label></div>
-      <div class="set-row"><span>${icon('swap')}<span>${L('مكان الأدوات بالعرض', 'Tools side when sideways', 'مكان الأدوات أفقيًا')}<small class="muted">${L('القلم وشريط الصفحات', 'Pen and page slider', 'القلم وشريط الصفحات')}</small></span></span>${seg('rd-tools', R.toolsSide(), [['right', L('يمين', 'Right')], ['left', L('شمال', 'Left', 'يسار')]])}</div>
+      <div class="set-row"><span>${icon('swap')}<span>${L('مكان الأدوات بالعرض', 'Tools side when sideways', 'مكان الأدوات أفقيًا')}<small class="muted">${L('التظليل والملاحظة والقلم ورقم الصفحة', 'Highlight, note, pen and the page box', 'التظليل والملاحظة والقلم ورقم الصفحة')}</small></span></span>${seg('rd-tools', R.toolsSide(), [['right', L('يمين', 'Right')], ['left', L('شمال', 'Left', 'يسار')]])}</div>
       ${A.P && A.P.native ? `<div class="set-row"><span>${icon('fit')}<span><span class="set-tl">${L('اخفي شريط الساعة', 'Hide the clock bar', 'أخفِ شريط الساعة')}${setHelp('rdfull')}</span><small class="muted">${L('وقت القراية بس', 'Only while reading', 'أثناء القراءة فقط')}</small></span></span><label class="switch"><input type="checkbox" id="set-rdfull" ${R.fullPref() ? 'checked' : ''}><i></i></label></div>` : ''}`;
   }
   V.actions.digits = (a) => {
@@ -631,9 +633,11 @@
   };
   V.actions['rd-paged'] = (a) => {
     const p = Object.assign({ zoom: 1, theme: 'day' }, U.store.get('readerPrefs', {}));
-    p.paged = a.dataset.v === 'page';
+    const v = a.dataset.v;
+    p.paged = v === 'page' || v === 'spread';
     if (p.paged) p.zoom = 1;
-    if (A.R && A.R.setPagedPref) A.R.setPagedPref(p.paged); // «صفحتين» kept for the other ways of holding the screen stays
+    // «صفحتين» kept for the other ways of holding the screen stays
+    if (A.R && A.R.setPagedPref) A.R.setPagedPref(p.paged, { scroll: 'scroll', page: 'paged', spread: 'spread' }[v]);
     U.store.set('readerPrefs', p);
     V.render();
   };

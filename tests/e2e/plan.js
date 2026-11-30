@@ -129,6 +129,45 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       return rows[0];
     });
 
+    await step('Calendar: a month\'s name sits over the column of its 1st (never over the last days of the month before)', async () => {
+      const ws0 = await a.evaluate((id) => JSON.parse(JSON.stringify(window.A.S.books.get(id).wirds)), bookId);
+      // the same portions, a day each from three days before a month ends (so the month turns mid-week)
+      await a.evaluate(([id, ws0]) => {
+        const U = window.A.U;
+        const t = U.today(), next1 = U.addDays(t.slice(0, 8) + '28', 7).slice(0, 8) + '01';
+        const ws = ws0.map((w, i) => Object.assign({}, w, { start: U.addDays(next1, i - 3), due: U.addDays(next1, i - 3) }));
+        return window.A.D.update(`books/${id}`, { wirds: ws });
+      }, [bookId, ws0]);
+      try {
+        await until(a, 'the calendar re-drawn', () => document.querySelectorAll('.wcal .wc-mo').length === 2, null, 8000);
+        const r = await a.$$eval('.wcal .wc-mo', (los) =>
+          los.map((lo) => {
+            const R = lo.getBoundingClientRect();
+            let c = lo.nextElementSibling;
+            while (c && (c.classList.contains('wc-mo') || Math.abs(c.getBoundingClientRect().right - R.right) > 3)) c = c.nextElementSibling;
+            return { t: lo.textContent.trim(), w: Math.round(R.width), day: c ? (c.querySelector('.wc-d') || {}).textContent : '' };
+          }),
+        );
+        assert(r[1].day === '١' || r[1].day === '1', 'the second month\'s name is not over its 1st: ' + JSON.stringify(r));
+      } finally {
+        await a.evaluate(([id, ws0]) => window.A.D.update(`books/${id}`, { wirds: ws0 }), [bookId, ws0]);
+        await until(a, 'plan back', ([id, s]) => window.A.S.books.get(id).wirds[0].start === s, [bookId, ws0[0].start]);
+      }
+    });
+
+    await step('«التقدّم»: the key\'s «دلوقتي» is an empty cell ringed in gold, «الأول» a finished (green) one ringed in gold', async () => {
+      await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'people' }), bookId);
+      await a.waitForSelector('.legend .first');
+      const k = await a.evaluate(() => {
+        const cs = (s) => getComputedStyle(document.querySelector('.legend ' + s));
+        const now = cs('.c-now'), first = cs('.first'), done = cs('.c-done');
+        return { now: now.backgroundColor, first: first.backgroundColor, done: done.backgroundColor, ring: first.boxShadow };
+      });
+      assert(k.first === k.done && k.first !== k.now && /inset/.test(k.ring), 'key: ' + JSON.stringify(k));
+      await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId); // where the next step starts
+      await a.waitForSelector('.wcal');
+    });
+
     await step('Owner moves the end of portion 2 one page later: portion 3 starts a page later', async () => {
       await a.click('.wc-c:not(.cont)[data-w="w2"]');
       await tools(a);

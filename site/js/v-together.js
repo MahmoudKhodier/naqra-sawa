@@ -43,7 +43,7 @@
         }
       } else if (fin.length && ms.length - fin.length <= 2 && fin.includes(S.me)) {
         // almost there: how many are left, never who
-        out += `<section class="card together-almost">${icon('users')}<span>${L(`«${esc(b.title)}»: فاضل ${L.count(ms.length - fin.length, 'member')} ويخلّص الكل`, `“${esc(b.title)}”: ${ms.length - fin.length} more and everyone's done`, `«${esc(b.title)}»: بقي ${L.count(ms.length - fin.length, 'member', 'nom')} ويُنهيه الجميع`)}</span></section>`;
+        out += `<section class="card together-almost">${icon('users')}<span>${L(`<bdi>«${esc(b.title)}»</bdi>: فاضل ${L.count(ms.length - fin.length, 'member')} ويخلّص الكل`, `“<bdi>${esc(b.title)}</bdi>”: ${ms.length - fin.length} more and everyone's done`, `<bdi>«${esc(b.title)}»</bdi>: بقي ${L.count(ms.length - fin.length, 'member', 'nom')} ويُنهيه الجميع`)}</span></section>`;
       }
     }
     return out;
@@ -54,7 +54,7 @@
     await D.update(`books/${b.id}`, { status: 'done', doneAt: U.nowIso() });
     U.confetti(1);
     U.chime('ok');
-    U.toast(L(`«${esc(b.title)}» بقى في «خلّصناها» 🏆 — ذكرى الكتاب في صفحته`, `“${esc(b.title)}” is now in “Finished together” 🏆 — its keepsake is on its page`, `«${esc(b.title)}» صار في «أنهيناها» 🏆 — ذكرى الكتاب في صفحته`));
+    U.toast(L(`<bdi>«${esc(b.title)}»</bdi> بقى في «خلّصناها» 🏆 — ذكرى الكتاب في صفحته`, `“<bdi>${esc(b.title)}</bdi>” is now in “Finished together” 🏆 — its keepsake is on its page`, `<bdi>«${esc(b.title)}»</bdi> صار في «أنهيناها» 🏆 — ذكرى الكتاب في صفحته`));
   };
   V.actions['to-done-later'] = (a) => {
     U.store.set('allDoneSeen:' + a.dataset.b, 'hide');
@@ -156,12 +156,14 @@
     let portions = 0;
     for (const p of S.prog.values()) for (const t of Object.values(p.done || {})) if (t && inWeek(t)) portions++;
     let best = null;
+    // nothing from pages I haven't reached («من غير حرق»); a question with only deleted replies is still open
+    const spoils = (n) => !!(V.isSpoiler && V.isSpoiler(n));
     for (const n of S.notes.values()) {
-      if (!n.text || !inWeek(n.at) || n.kind === 'take') continue;
+      if (!n.text || !inWeek(n.at) || n.kind === 'take' || spoils(n)) continue;
       const likes = V.likeCount ? V.likeCount(n) : 0;
       if (!best || likes > best.likes || (likes === best.likes && n.kind === 'quote')) best = { n, likes };
     }
-    const open = [...S.notes.values()].filter((n) => n.kind === 'q' && !Object.keys(n.replies || {}).length && D.book(n.b)).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 3);
+    const open = [...S.notes.values()].filter((n) => n.kind === 'q' && !V.noteReplies(n).length && !spoils(n) && D.book(n.b)).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 3);
     const finished = [...S.books.values()].filter((b) => b.doneAt && inWeek(b.doneAt));
     return { ws, we, rows, total: rows.reduce((t, r) => t + r.pages, 0), full, portions, best, open, finished };
   };
@@ -187,7 +189,7 @@
           .map((r, i) => `<li${r.u === S.me ? ' class="me"' : ''}><span class="cr-n">${L.num(i + 1)}</span>${D.avatar(r.u, 'sm')}<span class="cr-t"><b>${esc(D.name(r.u))}</b><small>${rowLine(r)}</small></span><i class="cr-bar" style="--f:${r.pages / max}"></i></li>`)
           .join('')}</ol>
         ${me >= 0 ? `<p class="muted">${me === 0 && w.rows[0].pages ? L('كنت الأول الأسبوع ده! 🏆', 'You topped the circle this week! 🏆', 'كنت الأول هذا الأسبوع! 🏆') : L(`مكانك: ${L.num(me + 1)} من ${L.num(w.rows.length)}`, `You: #${me + 1} of ${w.rows.length}`, `مكانك: ${L.num(me + 1)} من ${L.num(w.rows.length)}`)}</p>` : ''}
-        ${w.finished.length ? `<p class="gold-t">${icon('trophy')}${L('خلّصنا:', 'We finished:', 'أنهينا:')} ${w.finished.map((b) => `«${esc(b.title)}»`).join('، ')}</p>` : ''}
+        ${w.finished.length ? `<p class="gold-t">${icon('trophy')}${L('خلّصنا:', 'We finished:', 'أنهينا:')} ${w.finished.map((b) => `<bdi>«${esc(b.title)}»</bdi>`).join(L('، ', ', '))}</p>` : ''}
         ${w.best ? `<div class="recap-best"><small class="eyebrow">${L('أحلى حاجة اتكتبت الأسبوع ده', 'Best thing written this week', 'أجمل ما كُتب هذا الأسبوع')}</small>${V.noteCard(w.best.n, { showBook: true })}</div>` : ''}
         ${w.open.length ? `<div class="cr-open"><small class="eyebrow">${L('أسئلة لسه مستنية رد', 'Questions still waiting for an answer', 'أسئلة ما زالت تنتظر ردًا')}</small>${w.open.map((n) => V.noteCard(n, { showBook: true })).join('')}</div>` : ''}
         <button class="btn gold full" data-close autofocus>${L('يلا على الأسبوع الجاي', 'On to next week', 'هيا إلى الأسبوع القادم')}</button>

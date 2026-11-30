@@ -259,7 +259,7 @@ const cardBox = (p) =>
       return `level ${b.level}; ${b.items.join(' ')}`;
     }, ['ar']);
 
-    await step('A quick pen switches to the pen with its colour; a second tap opens the dot card under the bar', async () => {
+    await step('A quick pen switches to the pen with its colour; a tap on the lit pen opens its colour card (the dot\'s) under that pen, a tap again closes it', async () => {
       const c = await p.evaluate(() => { const ps = [...document.querySelectorAll('#rd-qt .qt-p[data-qk="pen"]')].filter((b) => b.offsetWidth); return (ps.find((b) => !b.classList.contains('cur')) || ps[0]).dataset.c; });
       await quick(p, `.qt-p[data-qk="pen"][data-c="${c}"]`);
       await until(p, 'the pen', (c) => { const pr = window.A.Ink.prefs(); const tip = ['nib', 'pencil'].includes(pr.tip) ? pr.tip : 'ball'; return pr.tool === 'pen' && String(pr[tip].c) === c; }, c);
@@ -267,8 +267,19 @@ const cardBox = (p) =>
       await until(p, 'the dot card', () => window.A.InkUI.cardOpen() === 'dot');
       await T(200);
       const cb = await cardBox(p);
+      // its arrow points at the lit pen (under the finger), and the pen says its card is open
+      const at = await p.evaluate(() => {
+        const pen = document.querySelector('#rd-qt .qt-p[data-qk="pen"].on').getBoundingClientRect();
+        const ar = document.querySelector('.ink-card .ink-arrow').getBoundingClientRect();
+        return { dx: Math.round(ar.left + ar.width / 2 - (pen.left + pen.width / 2)), exp: document.querySelector('#rd-qt .qt-p[data-qk="pen"].on').getAttribute('aria-expanded') };
+      });
       await H.shot(p, 'wt04-dot-card');
       assert(cb && cb.down && cb.ok, 'card ' + JSON.stringify(cb));
+      assert(Math.abs(at.dx) <= 12 && at.exp === 'true', 'the card is not under the lit pen ' + JSON.stringify(at));
+      await quick(p, `.qt-p[data-qk="pen"][data-c="${c}"]`);
+      await until(p, 'the card closed by a tap on the pen', () => !window.A.InkUI.cardOpen());
+      await quick(p, `.qt-p[data-qk="pen"][data-c="${c}"]`);
+      await until(p, 'the dot card again', () => window.A.InkUI.cardOpen() === 'dot');
       await p.keyboard.press('Escape');
       await T(200);
       assert(!(await p.evaluate(() => window.A.InkUI.cardOpen())), 'Esc left the card');
@@ -356,13 +367,15 @@ const cardBox = (p) =>
           const pg = document.querySelector('#reader .rd-bot .rd-pg');
           const s = document.querySelector('#rd-ink');
           const r = (e) => e && e.getBoundingClientRect();
-          return { done: d && [r(d).left, r(d).right], pg: v(pg) && [r(pg).left, r(pg).right], where: s.closest('.rd-top') ? 'top' : 'dock', fit: s.dataset.fit, over: s.scrollWidth - s.clientWidth };
+          return { done: d && [r(d).left, r(d).right], pg: v(pg) && [r(pg).left, r(pg).right], where: s.closest('.rd-top') ? 'top' : 'dock', fit: s.dataset.fit, over: s.scrollWidth - s.clientWidth, pens: [...document.querySelectorAll('#rd-qt .qt-p')].filter(v).length };
         });
         const ok = g.done && g.done[0] >= -0.5 && g.done[1] <= w + 0.5 && g.pg && g.pg[0] >= -0.5 && g.pg[1] <= w + 0.5;
         if (!ok || /squeezed|1024$/.test(tag)) await H.shot(p, `wt13-pen-${tag}`);
         assert(ok, `${tag}: ` + JSON.stringify(g));
+        // from 1024 (an iPad sideways) the top bar keeps all 3 highlighters and 3 pens with the pen on (owner, 2026-11-30)
+        if (w >= 1024 && !/squeezed/.test(tag)) assert(g.where === 'top' && g.pens === 6, `${tag}: ${g.pens} quick pens (${g.where})`);
         if (g.where === 'dock') assert(g.over <= 1 && !(g.pg[1] > g.done[0] && g.done[1] > g.pg[0]), `${tag}: the strip spills or covers the page box ` + JSON.stringify(g));
-        seen.push(`${tag} ${g.where}/${g.fit}`);
+        seen.push(`${tag} ${g.where}/${g.fit}/${g.pens}`);
         await done(p);
       };
       for (const lang of ['eg', 'en']) {
@@ -451,11 +464,14 @@ const cardBox = (p) =>
           });
           assert(!b.bad.length && !b.small.length, `${w}: ` + JSON.stringify({ bad: b.bad, small: b.small }));
           const has = (k) => b.folds.includes(k);
-          const order = pen ? ['widths', 'words', 'read', 'pens1', 'extras'] : ['words', 'pens1', 'extras', 'ur'];
+          // with the pen on lasso/text/shapes fold into «⋯ كمان» before a quick pen goes (owner, 2026-11-30)
+          const order = pen ? ['widths', 'words', 'read', 'extras', 'pens2', 'pens1'] : ['words', 'pens1', 'extras', 'ur'];
           assert(b.folds.join() === order.slice(0, b.folds.length).join(), 'out of order: ' + b.folds.join());
           assert(f.words === (!has('words') && !has('read')), 'words ' + JSON.stringify(f) + ' ' + b.folds);
           assert(f.read === !has('read'), 'reading tools ' + JSON.stringify(f) + ' ' + b.folds);
-          assert(f.pens === (has('pens1') ? 2 : 6), 'pens ' + f.pens + ' ' + b.folds);
+          assert(f.pens === (has('pens1') ? 2 : has('pens2') ? 4 : 6), 'pens ' + f.pens + ' ' + b.folds);
+          // 1024 sideways (an iPad) with the pen on: all 3 highlighters and 3 pens (the title gives way to ~105px)
+          if (pen && w >= 1024) assert(f.pens === 6 && b.titleW >= Math.min(100, b.titleNat) - 1, `${w} pen: ${f.pens} pens, title ${b.titleW}px`);
           assert(f.extras === !has('extras') && f.more === has('extras'), 'extras ' + JSON.stringify(f) + ' ' + b.folds);
           assert(f.ur === !has('ur'), 'undo ' + JSON.stringify(f) + ' ' + b.folds);
           if (pen) assert(f.widths === !has('widths'), 'widths ' + JSON.stringify(f) + ' ' + b.folds);

@@ -200,6 +200,7 @@
   function showNext() {
     if (showing || !queue.length) return;
     if ((A.R && A.R.isOpen()) || (V.sheets && V.sheets.length)) return; // after the reader / the open sheet
+    if (A.Play && A.Play.busy && A.Play.busy()) return; // after the weekly boss's replay and its «beaten» moment
     if (Date.now() - queue[0].seenAt < 1500) return; // let the app's own sheet (e.g. «خلّصت الكتاب!») open first
     const f = queue.shift();
     showing = true;

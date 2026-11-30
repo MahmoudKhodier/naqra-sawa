@@ -1,0 +1,390 @@
+#!/usr/bin/env node
+/*
+ * A kind landing for a late joiner or someone far behind (round 34):
+ *   - portions due before a member joined are «قبل ما تنضم» (grey, dashed), never the red «فاته»: Today's
+ *     «الأوراد كلها» and «فاتهم أوراد», the «التقدّم» table, the plan calendar/list, the behind lines, quests;
+ *   - the sheet a joiner gets by itself («ابدأ مع الحلقة من الورد N» / «ابدأ من الأول على مهلي»), the choice
+ *     stored in their own progress doc (every phone paints the same);
+ *   - a member 3+ portions behind gets «كمّل مع الحلقة من النهارده» on Today's behind row: the skipped ones turn
+ *     «فوّتها» (grey), only portions missed after the choice are red; no XP for skipped portions.
+ *
+ *   node tests/e2e/joiner.js          (pictures in .ui-climb/notes34/joiner/shots, or SHOTS_DIR)
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { execSync } = require('child_process');
+const H = require('./harness');
+
+function loadPlaywright() {
+  try {
+    return require('playwright');
+  } catch (e) {
+    return require(path.join(execSync('npm root -g').toString().trim(), 'playwright'));
+  }
+}
+const { chromium } = loadPlaywright();
+const PDF = path.join(H.FIXTURES, 'arabic-40.pdf');
+const OUT = process.env.SHOTS_DIR ? path.resolve(process.env.SHOTS_DIR) : path.join(__dirname, '..', '..', '.ui-climb', 'notes34', 'joiner', 'shots');
+const T = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+async function step(name, fn) {
+  const t0 = Date.now();
+  try {
+    const d = await fn();
+    results.push('PASS');
+    console.log(`PASS  ${name}  (${Date.now() - t0} ms)${d ? '  — ' + d : ''}`);
+  } catch (e) {
+    results.push('FAIL');
+    console.log(`FAIL  ${name}\n      ${String((e && e.message) || e).split('\n').slice(0, 5).join('\n      ')}`);
+  }
+}
+const assert = (c, m) => {
+  if (!c) throw new Error(m);
+};
+async function until(p, what, fn, arg, timeout = 10000) {
+  try {
+    await p.waitForFunction(fn, arg, { timeout, polling: 100 });
+  } catch (e) {
+    throw new Error('timed out waiting for: ' + what);
+  }
+}
+const closeAll = async (p) => {
+  await p.evaluate(() => window.A.V.sheets.slice().forEach((s) => s.close()));
+  await T(300);
+};
+async function setTheme(p, t) {
+  await p.evaluate((t) => {
+    window.A.U.store.set('theme', t);
+    window.A.V.applyTheme();
+    window.A.V.render();
+  }, t);
+  await T(250);
+}
+/* A picture of the screen (or of one element) in light and dark. */
+async function pics(p, name, sel) {
+  fs.mkdirSync(OUT, { recursive: true });
+  for (const t of ['light', 'dark']) {
+    await setTheme(p, t);
+    const file = path.join(OUT, `${name}-${t}.png`);
+    if (sel) await p.locator(sel).first().screenshot({ path: file });
+    else await p.screenshot({ path: file });
+  }
+  await setTheme(p, 'light');
+}
+/* «الأوراد كلها» on Today: the classes of each member's dots, by name. */
+const grid = (p) => p.evaluate(() => {
+  const out = {};
+  const mx = document.querySelector('.rc-mx');
+  if (!mx) return null;
+  const n = +getComputedStyle(mx).getPropertyValue('--n') || document.querySelectorAll('.rc-mx-h').length;
+  let who = null;
+  for (const el of mx.children) {
+    if (el.classList.contains('rc-mx-n')) who = (el.querySelector('b') || {}).textContent || '';
+    else if (el.classList.contains('rc-mx-c') && who) (out[who] = out[who] || []).push(el.className.replace('rc-mx-c', '').trim() || 'soon');
+  }
+  out.n = n;
+  return out;
+});
+const raceAll = async (p) => {
+  await closeAll(p);
+  await p.evaluate(() => window.A.V.go('home'));
+  await p.waitForSelector('.race .rc-tabs');
+  await p.click('[data-act="race-tab"][data-t="all"]');
+  await p.waitForSelector('.rc-mx');
+  await T(200);
+};
+
+(async () => {
+  const env = await H.start();
+  const browser = await chromium.launch();
+  let a, y, h, bookId, cid, code, yUid, hUid;
+  const VP = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 };
+  const join = async (mail, name) => {
+    const U2 = await H.newUser(browser, env, mail, Object.assign({ url: env.siteUrl.replace(/\/?$/, '/') + '#join-' + code }, VP));
+    const q = U2.page;
+    await q.waitForSelector('#join-name', { timeout: 20000 });
+    await q.fill('#join-name', name);
+    await q.click('#join-form button[type=submit]');
+    await q.waitForSelector('.shell #screen .home', { timeout: 15000 });
+    await q.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
+    return q;
+  };
+  try {
+    await step('Owner adds a book of 10 portions that started 4 days ago; يوسف has been in the circle all along', async () => {
+      const A = await H.newUser(browser, env, 'jo-owner@test.local', VP);
+      a = A.page;
+      await a.fill('#cn-name', 'حلقة المنضمين');
+      await a.click('#circle-new button');
+      await a.waitForSelector('#join-name', { timeout: 20000 });
+      await a.fill('#join-name', 'منى');
+      await a.click('#join-form button[type=submit]');
+      await a.waitForSelector('.shell #screen .home', { timeout: 15000 });
+      await a.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
+      await a.locator('[data-act="add-book"]:visible').first().click();
+      await a.setInputFiles('#ab-file', PDF);
+      await a.waitForSelector('#ab-form', { timeout: 30000 });
+      await a.click('#ab-form button.btn.big');
+      await a.waitForSelector('#pl-form', { timeout: 30000 });
+      await a.fill('#pl-per', '4');
+      await a.click('#pl-form .row-btns.end > .btn:last-child');
+      await a.waitForFunction(() => [...window.A.S.books.values()].some((x) => (x.wirds || []).length));
+      bookId = await a.evaluate(() => [...window.A.S.books.keys()][0]);
+      cid = await a.evaluate(() => window.A.P.circle().id);
+      code = (await env.fake.sql('select invite_code from public.circles where id = $1', [cid]))[0].invite_code;
+      y = await join('jo-youssef@test.local', 'يوسف');
+      yUid = await y.evaluate(() => window.A.S.me);
+      // the owner and يوسف were here a month before the book came; the plan began 4 days ago (today = portion 5)
+      await env.fake.sql(`update public.circle_members set joined_at = now() - interval '40 days' where circle_id = $1`, [cid]);
+      await a.evaluate(async (id) => {
+        const { D, S, U, V } = window.A;
+        const b = S.books.get(id);
+        const t = U.today();
+        const wirds = b.wirds.map((w, i) => Object.assign({}, w, { start: U.addDays(t, i - 4), due: U.addDays(t, i - 4) }));
+        await D.set(`books/${id}`, Object.assign({}, V.clean(b), { wirds, addedAt: new Date(Date.now() - 6 * 864e5).toISOString() }));
+      }, bookId);
+      for (const q of [a, y]) {
+        await q.reload();
+        await q.waitForSelector('.shell #screen', { timeout: 20000 });
+        await q.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
+        await until(q, 'plan moved and join dates in', (id) => window.A.S.books.get(id).wirds[4].due === window.A.U.today() && window.A.P.joinedAt() && window.A.P.joinedAt() < new Date(Date.now() - 30 * 864e5).toISOString(), bookId, 15000);
+      }
+      // the owner read portions 1–4 on time; يوسف only the first
+      await a.evaluate(async (id) => {
+        const { D, S, G } = window.A;
+        const ws = G.wirds(S.books.get(id));
+        const done = {};
+        ws.slice(0, 4).forEach((w) => (done[w.id] = new Date(w.due + 'T20:00:00').toISOString()));
+        await D.saveProg(id, () => ({ done, seen: [[1, 16]], last: 17 }));
+      }, bookId);
+      await y.evaluate(async (id) => {
+        const { D, S, G } = window.A;
+        const w = G.wirds(S.books.get(id))[0];
+        await D.saveProg(id, () => ({ done: { [w.id]: new Date(w.due + 'T20:00:00').toISOString() }, seen: [[1, 4]], last: 5 }));
+      }, bookId);
+      const nW = await a.evaluate((id) => window.A.S.books.get(id).wirds.length, bookId);
+      assert(nW === 10, 'portions: ' + nW);
+      // nobody here joined after the book came: no grey marks, no sheet
+      const st = await a.evaluate((id) => window.A.G.startOf(window.A.S.books.get(id)), bookId);
+      assert(st.pre === 0 && st.i === 0, 'owner start: ' + JSON.stringify(st));
+    });
+
+    await step('هدى joins today: a sheet by itself with «ابدأ مع الحلقة من الورد ٥» and «ابدأ من الأول على مهلي»', async () => {
+      h = await join('jo-hoda@test.local', 'هدى');
+      hUid = await h.evaluate(() => window.A.S.me);
+      await until(a, 'three members', () => window.A.S.members.size === 3, null, 15000);
+      await until(a, 'her join date', (u) => !!window.A.P.joinedAt(u), hUid, 15000);
+      await h.waitForSelector('.jsheet .js-opts', { timeout: 8000 });
+      const tiles = await h.$$eval('.jsheet .js-o', (x) => x.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+      assert(tiles.length === 2, 'tiles: ' + tiles.length);
+      assert(/ابدأ مع الحلقة من الورد ٥/.test(tiles[0]) && /قبل ما تنضم/.test(tiles[0]), 'tile 1: ' + tiles[0]);
+      assert(/ابدأ من الأول على مهلي/.test(tiles[1]) && /لو قريت (وردين|٣ أوراد) في اليوم هتلحقهم/.test(tiles[1]), 'tile 2: ' + tiles[1]);
+      assert(await h.$('.jsheet .row-btns .btn.full'), 'no full-width main button at the foot');
+      const box = await h.$eval('.jsheet .js-o', (e) => e.getBoundingClientRect().height);
+      assert(box >= 44, 'tile height ' + box);
+      await pics(h, 'joiner-sheet', '.sheet');
+      // the choice moves to the second tile and back
+      await h.click('.jsheet .js-o[data-k="slow"]');
+      assert(await h.$('.jsheet .js-o[data-k="slow"].on[aria-checked="true"]'), 'second tile not chosen');
+      await h.click('.jsheet .js-o[data-k="join"]');
+      // not chosen yet: closed with ✕, nothing stored; it doesn't come back on this phone
+      await closeAll(h);
+      const from = await h.evaluate((id) => (window.A.D.prog(id) || {}).from || null, bookId);
+      assert(!from, 'stored without a choice: ' + JSON.stringify(from));
+      await h.evaluate(() => window.A.V.go('circle'));
+      await h.evaluate(() => window.A.V.go('home'));
+      await T(1600);
+      assert(!(await h.$('.jsheet')), 'the sheet came back');
+      return tiles[1];
+    });
+
+    await step('Before she chooses: on the owner\'s Today her 4 early portions are grey «قبل ما تنضم», not red; «فاتهم أوراد» names only يوسف', async () => {
+      await raceAll(a);
+      const g = await grid(a);
+      const hd = g['هدى'] || [];
+      const yo = g['يوسف'] || [];
+      assert(hd.slice(0, 4).every((c) => /\bpre\b/.test(c)) && !hd.some((c) => /late/.test(c)), 'هدى: ' + hd.join(','));
+      assert(yo.slice(1, 4).every((c) => /late/.test(c)), 'يوسف: ' + yo.join(','));
+      const foot = await a.textContent('.rc-missed small');
+      assert(/يوسف/.test(foot) && !/هدى/.test(foot), 'missed line: ' + foot);
+      const key = await a.textContent('.rc-key');
+      assert(/قبل ما تنضم/.test(key) && !/فوّتها/.test(key), 'key: ' + key);
+      const tip = await a.$$eval('.rc-mx .rc-mx-c.pre', (x) => x[0] && x[0].title);
+      assert(/قبل ما تنضم/.test(tip), 'title: ' + tip);
+      // the cheer goes to يوسف only
+      const to = await a.getAttribute('[data-act="cheer-missed"]', 'data-to');
+      assert(to === yUid, 'cheer to: ' + to);
+      // the grey mark is a shape of its own (dashed), not the red ring
+      const css = await a.$eval('.rc-mx .rc-mx-c.pre', (e) => getComputedStyle(e).borderTopStyle);
+      assert(css === 'dashed', 'style: ' + css);
+      await pics(a, 'owner-race-all-before', '.race');
+      return hd.join(',');
+    });
+
+    await step('«التقدّم» table: her early cells are grey dashes, no nudge for her; quests never pick her as «behind»', async () => {
+      await closeAll(a);
+      await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'people' }), bookId);
+      await a.waitForSelector('.matrix');
+      const rows = await a.$$eval('.matrix tbody tr', (rs) => rs.map((r) => ({ n: r.querySelector('b').textContent, c: [...r.querySelectorAll('td')].map((t) => t.className), nudge: !!r.querySelector('[data-kind="poke"]') })));
+      const hd = rows.find((r) => r.n === 'هدى');
+      const yo = rows.find((r) => r.n === 'يوسف');
+      assert(hd && hd.c.slice(0, 4).every((c) => /c-pre/.test(c)) && !hd.c.some((c) => /c-late\b/.test(c)), 'هدى cells: ' + (hd && hd.c.join(',')));
+      assert(!hd.nudge, 'a nudge for هدى');
+      assert(yo && yo.nudge && yo.c.slice(1, 4).every((c) => /c-late\b/.test(c)), 'يوسف: ' + JSON.stringify(yo));
+      const legend = await a.textContent('.legend');
+      assert(/قبل ما تنضم/.test(legend), 'legend: ' + legend);
+      await pics(a, 'owner-progress-table', '.matrix-wrap');
+      const late = await a.evaluate(([id, u]) => window.A.G.behind(window.A.S.books.get(id), u).late.length, [bookId, hUid]);
+      assert(late === 0, 'G.behind(هدى) late: ' + late);
+    });
+
+    await step('On her phone, before choosing: Today shows portion 1 at her pace with the personal line, no «متأخر»', async () => {
+      await closeAll(h);
+      await h.evaluate(() => window.A.V.go('home'));
+      await h.waitForSelector('.hero .hi-w');
+      const w = await h.textContent('.hero .hi-w');
+      assert(/الورد ١ /.test(w), 'hero: ' + w);
+      assert(!(await h.$('.hero .tag.late')), 'a «متأخر» tag');
+      assert(!(await h.$('.hero .catchup')), 'a catch-up row');
+      const line = await h.textContent('.hero .hi-slow');
+      assert(/لو قريت (وردين|٣ أوراد) في اليوم هتلحقهم/.test(line), 'line: ' + line);
+      return line.trim();
+    });
+
+    await step('She picks «ابدأ مع الحلقة من الورد ٥» (from the sheet): stored in her progress, Today is portion 5, every phone paints the same', async () => {
+      await h.evaluate((id) => window.A.V.joinSheet(id, 'join'), bookId);
+      await h.waitForSelector('.jsheet .js-o[data-k="join"].on');
+      await h.click('.jsheet .js-go');
+      await until(h, 'stored', (id) => ((window.A.D.prog(id) || {}).from || {}).k === 'join', bookId);
+      const f = await h.evaluate((id) => window.A.D.prog(id).from, bookId);
+      assert(f.w === 'w5' && f.n === 5 && f.at, 'from: ' + JSON.stringify(f));
+      await until(h, 'portion 5 on Today', () => /الورد ٥ /.test((document.querySelector('.hero .hi-w') || {}).textContent || ''));
+      assert(!(await h.$('.hero .hi-slow')), 'the personal line stays after starting with the circle');
+      await pics(h, 'hoda-today', null);
+      // the owner's phone gets her choice: the same 4 grey marks, still no red
+      await until(a, 'her choice reached the owner', ([id, u]) => ((window.A.D.prog(id, u) || {}).from || {}).k === 'join', [bookId, hUid]);
+      await raceAll(a);
+      const g = await grid(a);
+      assert((g['هدى'] || []).slice(0, 4).every((c) => /\bpre\b/.test(c)), 'هدى after: ' + (g['هدى'] || []).join(','));
+      const cur = await a.evaluate(([id, u]) => window.A.G.myCurrent(window.A.S.books.get(id), u).n, [bookId, hUid]);
+      assert(cur === 5, 'her current portion on the owner\'s phone: ' + cur);
+    });
+
+    await step('Her plan calendar and list: the early portions are «قبل ما تنضم», grey and dashed', async () => {
+      await closeAll(h);
+      await h.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
+      await h.waitForSelector('.wcal');
+      const pre = await h.$$eval('.wcal .wc-c.pre:not(.cont)', (x) => x.map((e) => e.dataset.w));
+      assert(pre.join() === 'w1,w2,w3,w4', 'grey tiles: ' + pre.join());
+      assert(!(await h.$('.wcal .wc-c.late')), 'a red tile');
+      const key = await h.textContent('.wc-key');
+      assert(/قبل ما تنضم/.test(key), 'key: ' + key);
+      await pics(h, 'hoda-plan-calendar', '.wcal');
+      await h.click('.plan-views [data-v="list"]');
+      await h.waitForSelector('.wlist .wl-r');
+      const greyRows = await h.$$eval('.wlist .wl-r.pre', (x) => x.map((e) => e.textContent.replace(/\s+/g, ' ')));
+      assert(greyRows.length >= 1 && greyRows.every((t) => /قبل ما تنضم/.test(t)), 'list rows: ' + greyRows.join(' | '));
+      assert(!(await h.$('.wlist .wl-r.late')), 'a red row');
+      await h.click('.plan-views [data-v="cal"]');
+    });
+
+    await step('يوسف, 3 portions behind: «كمّل مع الحلقة من النهارده» on the behind row; after it the 3 are «فوّتها» (grey), no XP for them', async () => {
+      await closeAll(y);
+      await y.evaluate(() => window.A.V.go('home'));
+      await y.waitForSelector('.hero .catchup .cu-with');
+      await pics(y, 'youssef-behind-row', '.hero');
+      const xp0 = await a.evaluate((u) => window.A.G.of(u).xp, yUid);
+      await y.click('.hero .catchup .cu-with');
+      await y.waitForSelector('.jsheet .js-o[data-k="catch"]');
+      const t = await y.textContent('.jsheet');
+      assert(/كمّل مع الحلقة من النهارده/.test(t) && /فوّتها/.test(t) && /من غير XP/.test(t), 'sheet: ' + t.replace(/\s+/g, ' '));
+      await pics(y, 'youssef-sheet', '.sheet');
+      await y.click('.jsheet .js-go');
+      await until(y, 'stored', (id) => ((window.A.D.prog(id) || {}).from || {}).k === 'catch', bookId);
+      await until(y, 'no longer behind', () => !document.querySelector('.hero .tag.late') && /الورد ٥ /.test((document.querySelector('.hero .hi-w') || {}).textContent || ''));
+      assert(!(await y.$('.hero .cu-with')), 'the offer is still there');
+      await until(a, 'his choice reached the owner', ([id, u]) => ((window.A.D.prog(id, u) || {}).from || {}).k === 'catch', [bookId, yUid]);
+      await raceAll(a);
+      const g = await grid(a);
+      const yo = g['يوسف'] || [];
+      assert(/\bd\b/.test(yo[0]) && yo.slice(1, 4).every((c) => /\bskip\b/.test(c)) && !yo.some((c) => /late/.test(c)), 'يوسف: ' + yo.join(','));
+      const key = await a.textContent('.rc-key');
+      assert(/فوّتها/.test(key) && /قبل ما تنضم/.test(key), 'key: ' + key);
+      assert(!(await a.$('.rc-missed')), '«فاتهم أوراد» still shows');
+      await pics(a, 'owner-race-all-after', '.race');
+      const xp1 = await a.evaluate((u) => window.A.G.of(u).xp, yUid);
+      assert(xp1 === xp0, `XP for skipped portions: ${xp0} → ${xp1}`);
+      const done = await y.evaluate((id) => Object.keys(window.A.D.prog(id).done || {}).length, bookId);
+      assert(done === 1, 'portions marked done: ' + done);
+      return yo.join(',');
+    });
+
+    await step('Red stays for portions missed after the choice: chosen 2 days ago from portion 3, portions 3–4 are «فاته», 2 is «فوّتها»', async () => {
+      await y.evaluate(async (id) => {
+        const { D, U } = window.A;
+        await D.saveProg(id, { from: { k: 'catch', w: 'w3', n: 3, at: new Date(U.addDays(U.today(), -2) + 'T09:00:00').toISOString() } });
+      }, bookId);
+      await until(a, 'moved back', ([id, u]) => (window.A.D.prog(id, u).from || {}).w === 'w3', [bookId, yUid]);
+      await raceAll(a);
+      const yo = (await grid(a))['يوسف'] || [];
+      assert(/\bskip\b/.test(yo[1]) && /late/.test(yo[2]) && /late/.test(yo[3]), 'يوسف: ' + yo.join(','));
+      const foot = await a.textContent('.rc-missed small');
+      assert(/يوسف \(٢\)/.test(foot), 'missed: ' + foot);
+      const bh = await y.evaluate((id) => window.A.G.behind(window.A.S.books.get(id)).late.map((w) => w.n).join(), bookId);
+      assert(bh === '3,4', 'his late portions: ' + bh);
+      // two late since the choice: not offered again yet
+      await closeAll(y);
+      await y.evaluate(() => window.A.V.go('home'));
+      await y.waitForSelector('.hero .catchup');
+      assert(!(await y.$('.hero .cu-with')), 'offered again with only 2 late since the choice');
+    });
+
+    await step('«ابدأ من الأول على مهلي»: her early portions stay grey on every phone, Today goes back to portion 1 with the personal line', async () => {
+      await h.evaluate(async (id) => window.A.D.saveProg(id, { from: { k: 'slow', at: new Date().toISOString() } }), bookId);
+      await closeAll(h);
+      await h.evaluate(() => window.A.V.go('home'));
+      await until(h, 'portion 1', () => /الورد ١ /.test((document.querySelector('.hero .hi-w') || {}).textContent || ''));
+      const line = await h.textContent('.hero .hi-slow');
+      assert(/في اليوم هتلحقهم/.test(line), 'line: ' + line);
+      // her reading quest is «خلّص الورد ١», not «الحق الورد ١» (it was due before she joined)
+      await h.evaluate(() => window.A.Q._reset());
+      const q = await h.evaluate(() => window.A.Q.state().list[0]);
+      assert(q.k === 'wird' && q.w === 'w1', 'reading quest: ' + JSON.stringify(q));
+      await until(a, 'reached the owner', ([id, u]) => ((window.A.D.prog(id, u) || {}).from || {}).k === 'slow', [bookId, hUid]);
+      await raceAll(a);
+      const hd = (await grid(a))['هدى'] || [];
+      assert(hd.slice(0, 4).every((c) => /\bpre\b/.test(c)), 'هدى: ' + hd.join(','));
+      await pics(h, 'hoda-today-slow', '.hero');
+    });
+
+    await step('Three languages: the grey marks and the sheet in English and فصحى', async () => {
+      const out = [];
+      for (const lang of ['en', 'ar']) {
+        await h.evaluate((l) => window.A.L.set(l), lang);
+        await h.evaluate((id) => window.A.V.joinSheet(id, 'join'), bookId);
+        await h.waitForSelector('.jsheet');
+        const t = (await h.textContent('.jsheet')).replace(/\s+/g, ' ');
+        out.push(t.slice(0, 80));
+        if (lang === 'en') assert(/Start with the circle at portion 5/.test(t) && /Before joining/.test(t) && /portions a day/.test(t), 'en: ' + t);
+        else assert(/ابدأ مع الحلقة من الورد ٥/.test(t) && /قبل الانضمام/.test(t), 'ar: ' + t);
+        if (lang === 'en') await pics(h, 'hoda-sheet-en', '.sheet');
+        await closeAll(h);
+        const pre = await h.evaluate(() => window.A.G.preText('pre') + ' / ' + window.A.G.preText('skip'));
+        out.push(pre);
+      }
+      await h.evaluate(() => window.A.L.set('eg'));
+      return out.join(' | ');
+    });
+
+    await step('No errors in the console', async () => {
+      const errs = [...(a.__errors || []), ...(y.__errors || []), ...(h.__errors || [])].filter((e) => !/favicon|fonts|404/.test(e));
+      assert(!errs.length, errs.slice(0, 4).join('\n'));
+    });
+  } finally {
+    await browser.close();
+    await env.stop();
+    const fail = results.filter((r) => r === 'FAIL').length;
+    console.log(`\n==== ${results.length - fail} passed, ${fail} failed`);
+    process.exit(fail ? 1 : 0);
+  }
+})();

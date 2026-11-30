@@ -22,8 +22,6 @@
   const MARKS = ['all', 'mine', 'none', 'custom'];
   const MK_KINDS = ['hl', 'note', 'q', 'quote', 'react', 'head'];
   /* Emoji reactions on a line (long-press the page): one per member and line, in their own doc (col 'reacts'). */
-  const RX = A.V.RX; // the same emoji everywhere (rx.js)
-  const RX_NAME = A.V.rxName;
   const RX_COL = A.V.RX_COL;
   const RX_LINES = 40; // a page is about this many lines: a reaction belongs to one of them
   R.marksPref = () => {
@@ -141,14 +139,17 @@
   const spreadOk = () => true;
   /* Settings' «صفحة صفحة» switch (upright's way): rdWay follows it, so a «صفحتين» kept for another way of holding
      the screen is not forgotten (wide keeps its own pick when it has one) */
-  R.setPagedPref = (on) => {
+  R.setPagedPref = (on, way) => {
     const w = Object.assign({}, U.store.get('rdWay', null) || {});
     const up = wayOf('up');
     if (!w.wide && wayOf('wide') === 'spread') w.wide = 'spread';
-    w.up = on ? (up === 'spread' ? 'spread' : 'paged') : 'scroll';
+    // way: Settings' «التقليب» picks one of the three ('scroll' | 'paged' | 'spread'); without it, «صفحتين» stays
+    w.up = WAYS.includes(way) ? way : on ? (up === 'spread' ? 'spread' : 'paged') : 'scroll';
+    on = w.up !== 'scroll';
     w.pk = !!on;
     U.store.set('rdWay', w);
   };
+  R.upWay = () => wayOf('up'); // Settings «التقليب»: the way upright (and wide while it follows upright)
 
   const placeOf = (bookId) => (S.priv && S.priv.place && S.priv.place[bookId]) || null;
   /* Colours for the strips around the page in the Android app (see sysui.js): the bars' colour while they
@@ -1672,10 +1673,10 @@
         return side === 'r' ? c[1] : 1 - c[0];
       };
       w = (r.w - MARGIN_S * 2) / (reach('r') + reach('l'));
-      // a small phone sideways (568×320, an English book at 740×360): both pages' words across would be letters
-      // under ~7px, too small to read or count (legible()); home is then one page's words across, the facing page a
-      // slide away, as upright (letters ≈ em × the page's width on screen)
-      st.spOne = !!(st.land && st.tbx && st.tbx.em && st.tbx.em * w < 7);
+      // a phone sideways where both pages' words across would be letters under 10px (owner, 2026-11-30: Arabic and
+      // English alike; 740×360 Arabic 8.8px, 844×390 English 7.3px), too small to read comfortably; home is then one
+      // page's words across, the facing page a slide away, as upright (letters ≈ em × the page's width on screen)
+      st.spOne = !!(st.land && st.tbx && st.tbx.em && st.tbx.em * w < 10);
       if (st.spOne) w = (r.w - MARGIN_S - MARGIN_E) / colW();
       if (!st.land) {
         // wide: the block of words, top to foot, fits between the bars (a step is then the whole spread)
@@ -2126,6 +2127,7 @@
     if (sp && (!st.vis || st.vis.slot !== slotOf(st.cur))) st.vis = { slot: slotOf(st.cur), pot: 0, deep: false };
     if (sp) pillUi(); // the facing-page pill (upright at home)
     railRoom();
+    markScale();
     hdStrip();
     turnUi();
     pump();
@@ -2154,6 +2156,19 @@
       el.style.setProperty('--vx1', Math.round(v1) + 'px');
     }
   }
+  /* «صفحتين» with both pages small on the screen (upright, both whole): friends' faces, heading marks, reactions and
+     the «وقفت هنا» tab shrink with the page (--mk on .rd-pages, 0.6–1; a page 380px wide or more keeps them whole) */
+  function markScale() {
+    const w = st.spread && st.ws ? st.ws[st.cur] || 0 : 0;
+    const k = w ? Math.max(0.6, Math.min(1, w / 380)) : 1;
+    const v = k < 0.98 ? k.toFixed(2) : '';
+    if (st.mkWas === v) return;
+    st.mkWas = v;
+    st.pagesEl.classList.toggle('mk', !!v);
+    if (v) st.pagesEl.style.setProperty('--mk', v);
+    else st.pagesEl.style.removeProperty('--mk');
+  }
+  R._mk = () => (st ? st.mkWas || '' : ''); // for tests
   function targetPx(p) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     return Math.round(st.ws[p] * dpr);
@@ -2727,10 +2742,11 @@
     if (near) return A.Hd.edit({ head: A.Hd.get(st.bookId, near.id) });
     const s0 = st;
     const line = await R.lineText(p, y);
+    const lines = await pageLines(p);
     if (s0 !== st) return;
     const yy = line && line.y != null ? line.y : y;
     const crop = cropOf(p, { x: 0.03, y: Math.max(0, yy - 0.028), w: 0.94, h: 0.056 });
-    A.Hd.edit({ bookId: st.bookId, page: p, y: r4(yy), crop, lh: line && line.h, text: (line && line.t) || '' });
+    A.Hd.edit({ bookId: st.bookId, page: p, y: r4(yy), crop, lh: line && line.h, text: (line && line.t) || '', top: A.Hd.topByLines(lines, yy) });
   }
   /* The lines of words on page p, from the file, in fractions of the page: [{t, b, x0, x1}] top to bottom ([] for
      a scanned page). Kept per page while the book is open; a promise until read. */
@@ -2787,6 +2803,7 @@
       if (st === s0) {
         st.lineCache.set(p, lines);
         if (!st.trim.has(p) && lines.length) retrimSoon(); // the words say where the page's band is, until it is drawn
+        if (A.Hd && lines.length) A.Hd.learnTop(st.bookId, p, lines); // which headings open this page (heads.js)
       }
       return lines;
     });
@@ -2901,7 +2918,7 @@
           mv.pin.setPointerCapture(mv.id);
         } catch (er) {}
         mv.pin.classList.add('moving');
-        if (navigator.vibrate) try { navigator.vibrate(12); } catch (er) {}
+        U.buzz(12);
         hint(mv.mine ? L('اسحبها لمكانها الجديد — هتتحرك عند الكل', 'Drag it to its new place — it moves for everyone', 'اسحبها إلى مكانها الجديد — ستتحرك عند الجميع') : L('بتحرّكها عندك بس — عند الباقيين هتفضل مكانها', 'Moving it on your screen only — it stays put for everyone else', 'تحرّكها على شاشتك فقط — ستبقى في مكانها عند الآخرين'));
       }, 420);
     });
@@ -2970,7 +2987,7 @@
         const box = lp.pg.getBoundingClientRect();
         const y = U.clamp((lp.y0 - box.top) / box.height, 0.01, 0.99);
         st.lpAt = Date.now();
-        if (navigator.vibrate) try { navigator.vibrate(12); } catch (er) {}
+        U.buzz(12);
         rxBar(+lp.pg.dataset.p, Math.round(y * RX_LINES), lp.x0, lp.y0, true);
         lp = null;
       }, 480);
@@ -3031,6 +3048,7 @@
     if (up) y = cy - host.top - h - 6;
     el.style.left = U.clamp(x, 8, Math.max(8, host.width - w - 8)) + 'px';
     el.style.top = U.clamp(y, 8, Math.max(8, host.height - h - 8)) + 'px';
+    el.classList.toggle('cap-dn', host.top + parseFloat(el.style.top) < 40); // the label pill under the card when it is flush with the top
     el.style.transformOrigin = `${U.clamp(cx - host.left - parseFloat(el.style.left), 0, w)}px ${up ? '100%' : '0'}`;
     const gone = () => st && st.rx && st.rx.el === el && rxClose();
     st.sc.addEventListener('scroll', gone, { once: true, passive: true });
@@ -3078,21 +3096,27 @@
     rxClose();
     const mine = S.reacts.get(rxId(p, k));
     const rs = [...S.reacts.values()].filter((r) => r.b === st.bookId && r.page === p && Math.round((r.y || 0) * RX_LINES) === k && r.e && R.showsReact(r));
-    const names = RX_NAME();
     const el = document.createElement('div');
     el.className = 'rx-bar';
     el.id = 'rx-bar';
-    el.innerHTML = `${rs.length ? `<div class="rx-who">${rs.map((r) => `<span>${D.avatar(r.by, 'xs')}<b>${U.esc(r.e)}</b></span>`).join('')}</div>` : ''}
-      <div class="rx-pick">${RX.map((e, i) => `<button class="rx-i${mine && mine.e === e ? ' on' : ''}" style="animation-delay:${i * 38}ms" data-act="rx-set" data-p="${p}" data-k="${k}" data-e="${e}" aria-label="${names[e]}"><i class="lot" data-lot="${A.Lot ? A.Lot.code(e) : ''}" data-fb="${e}"></i><span class="rx-l">${names[e]}</span></button>`).join('')}${mine ? `<button class="rx-off" data-act="rx-set" data-p="${p}" data-k="${k}" data-e="" aria-label="${L('شيل ردي', 'Remove mine', 'أزل ردّي')}">${U.icon('close')}</button>` : ''}</div>`;
+    // the 5×2 grid of rx.js; «شيل تفاعلي» sits at the end of the who-reacted row, and a tap on my lit one takes it back
+    const at = `data-act="rx-set" data-p="${p}" data-k="${k}"`;
+    el.innerHTML = `${rs.length || mine ? `<div class="rx-who">${rs.map((r) => `<span>${D.avatar(r.by, 'xs')}<b>${U.esc(r.e)}</b></span>`).join('')}${mine ? A.V.rxOff(at) : ''}</div>` : ''}
+      ${A.V.rxGrid(mine && mine.e, () => at)}`;
     st.root.querySelector('.rd').appendChild(el);
     if (A.Lot) A.Lot.mount(el);
     else el.querySelectorAll('.lot').forEach((i) => (i.textContent = i.dataset.fb));
     // its size as laid out: it pops in from small, so the box on screen is scaled down at first
     const r = { width: el.offsetWidth, height: el.offsetHeight };
     const host = st.root.querySelector('.rd').getBoundingClientRect();
-    el.style.left = U.clamp(x - host.left - r.width / 2, 8, Math.max(8, host.width - r.width - 8)) + 'px';
-    // well above the finger, so it doesn't hide the line and the finger has to move up to pick
-    el.style.top = U.clamp(y - host.top - r.height - 58, 8, host.height - r.height - 8) + 'px';
+    el.style.left = U.clamp(x - host.left - r.width / 2, 16, Math.max(16, host.width - r.width - 16)) + 'px';
+    // well above the finger, so it doesn't hide the line and the finger has to move up to pick; with no room for
+    // it and its label pill above, below the finger
+    let top = y - host.top - r.height - 58;
+    if (host.top + top < 42 && y - host.top + 44 + r.height <= host.height - 8) top = y - host.top + 44;
+    top = U.clamp(top, 8, Math.max(8, host.height - r.height - 8));
+    el.style.top = top + 'px';
+    A.V.rxBarReady(el, host.top + top);
     st.rx = { p, k, el };
     // the line being reacted to glows
     const pg = st.root.querySelector(`.pg[data-p="${p}"] .pg-ov`);
@@ -3110,24 +3134,15 @@
          the page must not scroll meanwhile, so touch moves are held (pointer events would be cancelled by the
          scroll). */
       let cur = null;
-      const row = el.querySelector('.rx-pick');
       let moved = false; // a finger lifted where it went down never picks (the bar may sit on it near the top)
       const hover = (cx, cy) => {
         if (!moved && Math.hypot(cx - x, cy - y) < 14) return null;
         moved = true;
-        const rr = row.getBoundingClientRect();
-        let on = null;
-        if (cy >= rr.top - 70 && cy <= rr.bottom + 22 && cx >= rr.left - 16 && cx <= rr.right + 16) {
-          let best = 1e9;
-          for (const b of el.querySelectorAll('.rx-i')) {
-            const br = b.getBoundingClientRect();
-            const d = Math.abs(cx - (br.left + br.width / 2));
-            if (d < best) (best = d), (on = b);
-          }
-        }
+        const on = A.V.rxNear(el, cx, cy); // the nearest cell across and down the two rows
         for (const b of el.querySelectorAll('.rx-i')) b.classList.toggle('hov', b === on);
         el.classList.toggle('hovering', !!on);
-        if (on && on !== cur && navigator.vibrate) try { navigator.vibrate(8); } catch (er) {}
+        A.V.rxCap(el, on);
+        if (on && on !== cur) U.buzz(8);
         cur = on;
         return on;
       };
@@ -3145,6 +3160,7 @@
         if (!st || !st.rx || st.rx.el !== el) return;
         const on = cx == null ? null : hover(cx, cy);
         el.classList.remove('hovering');
+        A.V.rxCap(el, null);
         for (const b of el.querySelectorAll('.rx-i.hov')) b.classList.remove('hov');
         if (on) rxSet(p, k, on.dataset.e, on);
       };
@@ -3181,9 +3197,10 @@
     const from = btn ? btn.getBoundingClientRect() : null;
     rxClose();
     const id = rxId(p, k);
+    if (e && (S.reacts.get(id) || {}).e === e) e = ''; // my lit one again: take it back
     if (!e) return D.del(`reacts/${id}`).catch(() => {});
     focusOn(p);
-    if (navigator.vibrate) try { navigator.vibrate(20); } catch (er) {}
+    U.buzz(20);
     const pg = st.root.querySelector(`.pg[data-p="${p}"]`);
     if (from && pg && A.Lot) {
       // the emoji flies to its line, then a little burst
@@ -3505,9 +3522,17 @@
     };
     setTimeout(show, 0);
   }
+  /* A short screen (a phone sideways, 360–480px tall) has room for one message at a time: the focus offer, the
+     place toast (cheer) and the end-of-portion banner take turns. */
+  const shortScreen = () => window.innerHeight <= 480;
+  function offerUp() {
+    const el = st && st.root.querySelector('#rd-foffer');
+    return shortScreen() && !!el && !el.hidden;
+  }
   function cheer(msg) {
     const el = st.root.querySelector('#rd-cheer');
     if (!el) return;
+    if (offerUp()) hideOffer(); // the reader is busy: the offer steps aside for what they just did
     el.textContent = msg;
     st.cheerAt = Date.now();
     el.hidden = false;
@@ -3576,7 +3601,7 @@
     rd.classList.add('placing');
     clearTimeout(st.placingT);
     st.placingT = setTimeout(() => rd.classList.remove('placing'), 2600);
-    if (navigator.vibrate) try { navigator.vibrate(10); } catch (e) {}
+    U.buzz(10);
     cheer(L(`علّمت مكانك: ص ${L.num(p)}`, `Marked where you are: p. ${p}`));
     chrome();
   }
@@ -3784,7 +3809,7 @@
         html = `<span class="star8 sm gold"></span><span>${L('آخر صفحة! خلّصت الكتاب؟', 'Last page! Finished the book?', 'آخر صفحة! هل أنهيت الكتاب؟')}</span><button class="btn jade sm" data-act="book-done">${U.icon('trophy')}${L('خلّصت الكتاب', 'I finished it', 'أنهيت الكتاب')}</button><button class="ib sm" data-act="dismiss" data-what="book" aria-label="${L('إخفاء', 'Hide')}">${U.icon('close')}</button>`;
       }
     }
-    pr.hidden = !html;
+    pr.hidden = !html || offerUp(); // a short screen: the end-of-portion banner waits for the focus offer to go
     if (pr.dataset.h !== html) {
       pr.innerHTML = html;
       pr.dataset.h = html;
@@ -5172,7 +5197,10 @@
       if (!st || st.focus) return;
       const orient = st.root.querySelector('#rd-orient');
       const load = st.root.querySelector('#rd-load');
-      const busy = st.mode !== 'none' || st.panel || document.querySelector('.sheet-wrap') || (orient && !orient.hidden) || (load && !load.hidden) || Date.now() - (st.userAt || 0) < 1400;
+      const prompt = st.root.querySelector('#rd-prompt');
+      // a short screen: not over the place toast or the end-of-portion banner (one message at a time)
+      const crowded = shortScreen() && (Date.now() - (st.cheerAt || 0) < 3400 || (prompt && !prompt.hidden));
+      const busy = st.mode !== 'none' || st.panel || document.querySelector('.sheet-wrap') || (orient && !orient.hidden) || (load && !load.hidden) || Date.now() - (st.userAt || 0) < 1400 || crowded;
       if (busy) return tries < 3 && offerFocus(tries + 1);
       U.store.set('rdFocusOffered', U.today());
       const el = st.root.querySelector('#rd-foffer');
@@ -5240,8 +5268,9 @@
     if (!el || el.hidden) return;
     clearTimeout(st.offerT);
     el.classList.remove('in');
-    setTimeout(() => st && !el.classList.contains('in') && (el.hidden = true), 250);
+    setTimeout(() => st && !el.classList.contains('in') && ((el.hidden = true), chrome()), 250); // a banner that waited shows now
   }
+  R._cheer = (m) => st && cheer(m); // for tests (the place toast)
   // for tests
   R._focusSpeed = (k) => {
     speed = k > 0 ? k : 1;

@@ -267,8 +267,10 @@ svg.ink-l path.ink-loop { stroke: var(--lapis); stroke-linecap: round; stroke-li
 .rd-qt > .rd-ink { flex: none; width: auto; gap: 8px; }
 .rd-qt > .rd-ink .ink-done { margin-inline-start: 0; padding: 0 12px; }
 /* folding when it doesn't fit (ink-ui.js qMeasure, in turn): q-widths the widths go into the dot's card, q-words the
-   reading tools lose their words, q-read they step aside (the pen on), q-pens1 one pen of each (the one in use),
-   q-extras lasso/text/shapes into «⋯ كمان», q-ur undo and redo go (the pen off) */
+   reading tools lose their words, q-read they step aside (the pen on), q-pens2 two pens of each (the pen on, after
+   q-extras), q-pens1 one pen of each (the one in use), q-extras lasso/text/shapes into «⋯ كمان», q-ur undo and redo
+   go (the pen off) */
+.rd-qt.q-pens2 .qt-p3:not(.cur) { display: none; }
 .rd-qt.q-widths .ink-wtrack { display: none; }
 .rd-qt.q-words .qt-rt { width: 44px; padding: 0; justify-content: center; }
 .rd-qt.q-words .qt-rt span { display: none; }

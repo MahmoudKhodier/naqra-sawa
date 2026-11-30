@@ -13,6 +13,10 @@
     const me = S.me;
     if (!me) return [];
     const out = [];
+    // several reactions to one thing (my note, my reply, my finished portion) fold into one row: every emoji used,
+    // who (newest first), the newest one's time
+    const rxs = new Map();
+    const addRx = (key, x) => (rxs.get(key) || rxs.set(key, []).get(key)).push(x);
     for (const n of S.notes.values()) {
       const book = S.books.get(n.b);
       if (!book) continue;
@@ -24,15 +28,17 @@
         else if (iReplied && replies.find((x) => x.by === me && x.at < r.at)) out.push({ t: r.at, kind: 'thread', who: r.by, nid: n.id, text: r.text, book });
       }
       if (n.by === me)
-        for (const [uid, v] of Object.entries(n.likes || {})) if (v && uid !== me && typeof v === 'string') out.push({ t: v, kind: 'like', who: uid, nid: n.id, book, text: n.text || '', e: (n.rx && n.rx[uid]) || '' });
-      // reactions to my replies
+        // a like without an emoji (an older app) reads as 👍
+        for (const [uid, v] of Object.entries(n.likes || {})) if (v && uid !== me && typeof v === 'string') addRx('n|' + n.id, { t: v, kind: 'like', who: uid, nid: n.id, book, text: n.text || '', e: (n.rx && n.rx[uid]) || '👍' });
+      // reactions to my replies; when each was made is in rrx['at:<reply>'][member] (older ones: the reply's time)
       for (const [rid, m] of Object.entries(n.rrx || {})) {
         const r = (n.replies || {})[rid];
         if (!r || r.by !== me) continue;
-        for (const [uid, e] of Object.entries(m || {})) if (e && uid !== me) out.push({ t: r.at, kind: 'rrx', who: uid, nid: n.id, book, text: r.text || '', e });
+        const ts = (n.rrx || {})['at:' + rid] || {};
+        for (const [uid, e] of Object.entries(m || {})) if (e && uid !== me) addRx('r|' + n.id + '|' + rid, { t: (typeof ts[uid] === 'string' && ts[uid]) || r.at, kind: 'rrx', who: uid, nid: n.id, book, text: r.text || '', e });
       }
     }
-    for (const p of S.pokes.values()) if (p.to === me && p.from !== me) out.push({ t: p.at, kind: p.kind === 'cheer' ? 'cheer' : 'poke', who: p.from, b: p.b, wid: p.wid });
+    for (const p of S.pokes.values()) if (p.to === me && p.from !== me) out.push({ t: p.at, kind: p.kind === 'cheer' ? 'cheer' : 'poke', who: p.from, b: p.b, wid: p.wid, why: p.why || '' });
     const mine = new Set(S.msgs.filter((m) => m.by === me).map((m) => m.id));
     // chapters' discussions were taken out (2026-11-28): replies left in them have nowhere to open
     for (const m of S.msgs) if (m.re && mine.has(m.re) && m.by !== me && !/^hd-/.test(m.ch || '')) out.push({ t: m.at, kind: 'msgreply', who: m.by, b: m.b, ch: m.ch || 'gen', text: m.text });
@@ -55,12 +61,16 @@
         out.push(x);
       }
     }
-    for (const t of (S.throws || new Map()).values()) if (t.to === me && t.by !== me && A.Play) out.push({ t: t.at, kind: 'throw', who: t.by, it: t.it });
+    for (const t of (S.throws || new Map()).values()) if (t.to === me && t.by !== me && A.Play) out.push({ t: t.at, kind: 'throw', who: t.by, it: t.it, th: t });
     if (A.Off) for (const o of A.Off.items()) if (o.by !== me) out.push({ t: o.at, kind: 'off', who: o.by, o });
     // reactions to my «خلّص الورد / الكتاب»
     for (const r of (S.evrx || new Map()).values()) {
       const [kind, who, b] = String(r.k || '').split('|');
-      if (who === me && r.by !== me && r.e) out.push({ t: r.at, kind: 'evrx', who: r.by, e: r.e, b, book: S.books.get(b), what: kind });
+      if (who === me && r.by !== me && r.e) addRx('e|' + r.k, { t: r.at, kind: 'evrx', who: r.by, e: r.e, b, book: S.books.get(b), what: kind });
+    }
+    for (const g of rxs.values()) {
+      g.sort((a, c) => String(c.t).localeCompare(String(a.t)));
+      out.push(Object.assign({}, g[0], { es: [...new Set(g.map((x) => x.e))], whos: [...new Set(g.map((x) => x.who))] }));
     }
     out.sort((a, b) => String(b.t).localeCompare(String(a.t)));
     return out.slice(0, 60);
@@ -93,13 +103,23 @@
     // and close it in its own direction even when it wraps onto a second line
     const who = `<b><bdi>${esc(D.name(x.who))}</bdi></b>`;
     const title = x.book ? `<bdi>«${esc(x.book.title)}»</bdi>` : '';
+    // reactions folded into one row: every emoji, and who (up to three names, else two and «و٢ كمان»)
+    const es = (x.es || [x.e]).join('');
+    const nm = (x.whos || [x.who]).map((u) => `<b><bdi>${esc(D.name(u))}</bdi></b>`);
+    const and = (list) => list.slice(0, -1).join(L('، ', ', ')) + L(' و', ' and ') + list[list.length - 1];
+    const whos = nm.length > 3 ? L(`${nm[0]}، ${nm[1]} و${L.num(nm.length - 2)} كمان`, `${nm[0]}, ${nm[1]} and ${nm.length - 2} more`, `${nm[0]}، ${nm[1]} و${L.num(nm.length - 2)} غيرهم`) : nm.length > 1 ? and(nm) : who;
     switch (x.kind) {
       case 'reply': return L(`رد من ${who} على ملاحظتك في ${title}`, `${who} replied to your note in ${title}`);
       case 'thread': return L(`رد جديد من ${who} في نقاش شاركت فيه`, `${who} replied in a thread you're in`);
-      case 'like': return x.e ? L(`${x.e} من ${who} على ملاحظتك في ${title}`, `${x.e} from ${who} on your note in ${title}`) : L(`إعجاب من ${who} بملاحظتك في ${title}`, `${who} liked your note in ${title}`);
-      case 'rrx': return L(`${x.e} من ${who} على ردك`, `${x.e} from ${who} on your reply`);
-      case 'evrx': return x.what === 'book' ? L(`${x.e} من ${who} على إنك خلّصت ${title}`, `${x.e} from ${who} on finishing ${title}`) : L(`${x.e} من ${who} على الورد اللي خلّصته`, `${x.e} from ${who} on the portion you finished`);
-      case 'cheer': return L(`تشجيع من ${who} 👏`, `${who} cheered you on 👏`);
+      case 'like': return L(`${es} من ${whos} على ملاحظتك في ${title}`, `${es} from ${whos} on your note in ${title}`);
+      case 'rrx': return L(`${es} من ${whos} على ردك`, `${es} from ${whos} on your reply`);
+      case 'evrx': return x.what === 'book' ? L(`${es} من ${whos} على إنك خلّصت ${title}`, `${es} from ${whos} on finishing ${title}`, `${es} من ${whos} على إنهائك ${title}`) : L(`${es} من ${whos} على الورد اللي خلّصته`, `${es} from ${whos} on the portion you finished`, `${es} من ${whos} على الورد الذي أنهيته`);
+      case 'cheer': {
+        if (x.why !== 'done') return L(`تشجيع من ${who} 👏`, `${who} cheered you on 👏`);
+        const b = S.books.get(x.b);
+        const w = b && x.wid ? G.wirds(b).find((y) => y.id === x.wid) : null;
+        return L(`تهنئة من ${who}${w ? ` على الورد ${L.num(w.n)}` : ''} 🎉`, `${who} congratulates you${w ? ` on portion ${w.n}` : ''} 🎉`);
+      }
       case 'poke': {
         const b = S.books.get(x.b);
         const w = b && x.wid ? G.wirds(b).find((y) => y.id === x.wid) : null;
@@ -109,7 +129,7 @@
       case 'book': return L(`كتاب جديد في الحلقة من ${who}: ${title}`, `${who} added a new book: ${title}`);
       case 'off': return L(`${who}: ${A.Off.text(x.o)}`, `${who}: ${A.Off.text(x.o)}`);
       case 'heads': return L(`في فهرس ${title}: ${L.count(x.n, 'heading')} من ${who}`, `${who} added ${L.count(x.n, 'heading')} to the contents of ${title}`, `في فهرس ${title}: ${L.count(x.n, 'heading')} من ${who}`);
-      case 'throw': return L(`${A.Play.itemName(x.it)} ${A.Play.item(x.it)[1]} من ${who}`, `${A.Play.itemName(x.it)} ${A.Play.item(x.it)[1]} from ${who}`);
+      case 'throw': { const g = A.Play.glyph(A.Play.item(x.it, x.th)[1]), n = A.Play.itemName(x.it); return L(`${n} ${g} من ${who}`.trim(), `${n} ${g} from ${who}`.trim()); }
     }
     return '';
   };

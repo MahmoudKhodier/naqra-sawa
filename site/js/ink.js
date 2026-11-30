@@ -687,6 +687,8 @@
   }
   window.addEventListener('online', () => sendOutbox());
   setInterval(() => sendOutbox(), 30000);
+  /* Before signing out: what is being drawn and what waits goes now (auth.js asks if some is still left). */
+  Ink.sendNow = () => (sendOutbox(), Ink.flush());
   /* S.myInk changed (another device, or my own write coming back). A page with unsaved edits, or written from here
      in the last 5 s, keeps its editing copy; otherwise the server's document wins. */
   let seen = null; // key → the S.myInk doc last painted
@@ -1078,7 +1080,7 @@
         if (!s || s.snapped || s.straight) return;
         if (straighten(s)) {
           try {
-            if (navigator.vibrate) navigator.vibrate(12);
+            U.buzz(12);
           } catch (e) {}
           draw();
         }

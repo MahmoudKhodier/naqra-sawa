@@ -261,6 +261,71 @@ const readHere = async (p) => {
       await closeReader(b);
     });
 
+    await step('Ten reactions on a 320px phone: two rows of five 16px in, one label pill, a slide up and down the rows, a tap on mine takes it back', async () => {
+      await closeAll(b);
+      await b.setViewportSize({ width: 320, height: 640 });
+      await b.evaluate((id) => window.A.R.open(id, { page: 21 }), bookId);
+      await readerReady(b);
+      await until(b, 'on p. 21', () => window.A.R._state().cur === 21);
+      await T(600);
+      const cdp = await b.context().newCDPSession(b);
+      const pt = await b.$eval('.pg[data-p="21"]', (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width * 0.3, y: Math.min(Math.max(r.top, 100) + 320, innerHeight - 90) }; });
+      const top0 = await b.$eval('#rd-scroll', (e) => e.scrollTop);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt] });
+      await T(750);
+      await b.waitForSelector('#rx-bar .rx-i', { timeout: 3000 });
+      await T(650); // the pop-in
+      const g = await b.evaluate(() => {
+        const el = document.querySelector('#rx-bar');
+        const r = el.getBoundingClientRect();
+        const cells = [...el.querySelectorAll('.rx-i')].map((c) => { const q = c.getBoundingClientRect(); return { e: c.dataset.e, x: Math.round(q.left), y: Math.round(q.top), w: Math.round(q.width), h: Math.round(q.height), lot: Math.round(c.querySelector('.lot').getBoundingClientRect().width) }; });
+        return { w: el.offsetWidth, l: Math.round(r.left), rg: Math.round(innerWidth - r.right), cells };
+      });
+      assert(g.cells.length === 10, 'cells: ' + g.cells.length);
+      const ys = [...new Set(g.cells.map((c) => c.y))].sort((p, q) => p - q);
+      const rows = ys.map((y) => g.cells.filter((c) => c.y === y).sort((p, q) => p.x - q.x).map((c) => c.e).join(''));
+      assert(rows.length === 2 && rows[0] === '👍❤️😂😮😭' && rows[1] === '🔥🤯🤔🤲💔', 'rows: ' + rows.join(' / '));
+      assert(g.cells.every((c) => c.w === 44 && c.h === 44 && c.lot === 38), 'cell sizes: ' + JSON.stringify(g.cells[0]));
+      assert(Math.abs(g.w - 256) <= 2 && g.l >= 16 && g.rg >= 16, `bar ${g.w}px wide, ${g.l}px / ${g.rg}px from the edges`);
+      const at = (e) => b.$eval(`#rx-bar [data-e="${e}"]`, (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      const amen = await at('🤲'), wow = await at('😮');
+      const move = async (q) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [q] }); await T(30); };
+      for (let i = 1; i <= 6; i++) await move({ x: pt.x + ((amen.x - pt.x) * i) / 6, y: pt.y + ((amen.y - pt.y) * i) / 6 });
+      const cap = () => b.evaluate(() => { const c = document.querySelector('#rx-bar.capon .rx-cap'); if (!c) return null; const r = c.getBoundingClientRect(); return { t: c.textContent, top: r.top, l: r.left, r: r.right }; });
+      assert(await b.$('#rx-bar [data-e="🤲"].hov'), 'the bottom-row emoji under the finger lifts');
+      const c1 = await cap();
+      assert(c1 && c1.t === 'يا رب' && c1.top >= 0 && c1.l >= 0 && c1.r <= 320, 'label pill: ' + JSON.stringify(c1));
+      await H.shot(b, 'young-rx-320');
+      for (let i = 1; i <= 3; i++) await move({ x: amen.x, y: amen.y + ((wow.y - amen.y) * i) / 3 }); // straight up: the cell above
+      assert(await b.$('#rx-bar [data-e="😮"].hov'), 'sliding up picks the top row (2D)');
+      assert(((await cap()) || {}).t === 'واو', 'label follows: ' + JSON.stringify(await cap()));
+      assert(Math.abs((await b.$eval('#rd-scroll', (e) => e.scrollTop)) - top0) < 4, 'the page scrolled while sliding');
+      await move(amen);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await until(b, 'slide picked 🤲', () => [...window.A.S.reacts.values()].some((r) => r.e === '🤲' && r.by === window.A.S.me));
+      await cdp.detach();
+      // its bubble: the bar opens with 🤲 lit and «شيل تفاعلي» in the who-reacted row; a tap on 🤲 takes it back
+      await T(900);
+      const bub = await b.evaluate(() => {
+        const r = [...window.A.S.reacts.values()].find((x) => x.e === '🤲' && x.by === window.A.S.me);
+        const m = [...document.querySelectorAll(`.pg[data-p="${r.page}"] .rx-m`)].find((el) => Math.abs(parseFloat(el.style.top) - r.y * 100) < 0.02);
+        if (!m) return null;
+        m.click();
+        return m.textContent;
+      });
+      assert(bub && bub.includes('🤲'), 'the margin bubble shows 🤲: ' + bub);
+      await b.waitForSelector('#rx-bar .rx-i[data-e="🤲"].on', { timeout: 3000 });
+      assert(await b.$('#rx-bar .rx-who .rx-off'), '«شيل تفاعلي» is not in the who-reacted row');
+      assert(!(await b.$('#rx-bar .rx-pick .rx-off')), 'an 11th button in the grid');
+      await T(600);
+      await H.shot(b, 'young-rx-mine');
+      await b.click('#rx-bar .rx-i[data-e="🤲"]');
+      await until(b, 'taken back', () => ![...window.A.S.reacts.values()].some((r) => r.e === '🤲' && r.by === window.A.S.me));
+      await closeReader(b);
+      await b.setViewportSize({ width: 390, height: 844 });
+      return rows.join(' / ');
+    });
+
     await step('Behind: «اقرا ١٠ صفحات بس النهارده» with a button', async () => {
       // the plan started 3 days ago for the owner's book: portions 1–3 are late for the owner
       await a.evaluate(async (id) => {

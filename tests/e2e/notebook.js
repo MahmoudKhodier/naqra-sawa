@@ -191,6 +191,8 @@ const pickFile = async (p, clickSel, file) => {
             r.far = D.newId();
             await D.set(`notes/${r.far}`, { b: bookId, page: 30, kind: 'note', text: 'حرق: البطل بيرجع في الآخر', rect: { x: 0.3, y: 0.3, w: 0.004, h: 0.004 }, color: '#f2c94c', by: S.me, wid: '', at: new Date().toISOString(), likes: {}, replies: {}, crop: null });
             await D.update(`notes/${old}`, { replies: { [D.newId()]: { by: S.me, text: 'رد سارة: جميلة جدًا ✨', at: new Date().toISOString() } } });
+            // one of the three newer reactions (😭 🤔 🤲) goes out with the notes like the first seven
+            await D.update(`notes/${old}`, { likes: { [S.me]: new Date().toISOString() }, rx: { [S.me]: '😭' } });
             return r;
           },
           { bookId, old: ids.old },
@@ -299,7 +301,7 @@ const pickFile = async (p, clickSel, file) => {
       const name = dl.suggestedFilename();
       const t = await lastText(a);
       fs.writeFileSync(path.join(tmp, 'notes.txt'), t);
-      for (const want of ['📖', '━━ الورد ١', 'القراءة سفر بلا حقائب', '↩ سارة: رد سارة: جميلة جدًا', 'سر صغير عن الإسكندرية', 'اقتباس سارة', 'خلاصة الورد الأول', '— محمود']) assert(t.includes(want), `missing «${want}» in:\n` + t.slice(0, 900));
+      for (const want of ['📖', '━━ الورد ١', 'القراءة سفر بلا حقائب', '↩ سارة: رد سارة: جميلة جدًا', '😭 ١', 'سر صغير عن الإسكندرية', 'اقتباس سارة', 'خلاصة الورد الأول', '— محمود']) assert(t.includes(want), `missing «${want}» in:\n` + t.slice(0, 900));
       assert(!t.includes('حرق'), 'the spoiler went out');
       await a.$eval('.ex-more', (d) => (d.open = true));
       await a.click('.ex-sw:has([data-replies]) .switch');
@@ -356,7 +358,7 @@ const pickFile = async (p, clickSel, file) => {
       r.pages.forEach((x) => (x.i -= 1));
       const p3 = r.pages.find((x) => x.i === 3);
       const hl = p3.anns.find((x) => x.sub === 'Highlight');
-      assert(hl && hl.contents.includes('القراءة سفر') && hl.contents.includes('سارة') && hl.title === 'محمود', 'p3 highlight: ' + JSON.stringify(p3.anns));
+      assert(hl && hl.contents.includes('القراءة سفر') && hl.contents.includes('سارة') && hl.contents.includes('😭') && hl.title === 'محمود', 'p3 highlight: ' + JSON.stringify(p3.anns));
       // where it is: the note's rect, in the page's own coordinates
       const [x0, y0, x1, y1] = p3.view;
       const W = x1 - x0, Hh = y1 - y0;

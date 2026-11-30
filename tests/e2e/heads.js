@@ -366,6 +366,23 @@ async function addHead(p, page, y) {
       await a.waitForSelector('.sheet .wsheet .hd-cov');
       const t2 = await a.textContent('.sheet .hd-cov');
       assert(/الورد ده فيه/.test(t2) && /تكملة/.test(t2) && /معركة اليمامة/.test(t2), 'portion 2: ' + t2);
+      // «معركة اليمامة» (a مطلب) opens page 4 (only the running head above it, y ≈ 0.12): the مطلب and فرع before it
+      // are not «تكملة» — only the chapter and the section go on (fable/neon review: a new chapter showed the old one
+      // continued)
+      const cont = await a.$$eval('.sheet .hd-cov .hd-cr', (x) => x.filter((e) => e.querySelector('.hd-cont')).map((e) => e.className.match(/l\d/)[0]));
+      assert(cont.join() === 'l1,l2', 'portion 2 continues: ' + cont.join());
+      const tops = await a.evaluate((id) => {
+        const Hd = window.A.Hd;
+        const line = (t, b, x0, x1, s) => ({ t, b, x0, x1, s });
+        const head = line(0.035, 0.05, 0.4, 0.6, 'الخلافة الراشدة'), body = line(0.08, 0.1, 0.1, 0.9, 'انتقل المسلمون بعد'), h = line(0.11, 0.13, 0.3, 0.9, 'المطلب الثاني');
+        return {
+          runHead: Hd.topByLines([head, h], 0.12), // a running head above: still the page's start
+          body: Hd.topByLines([head, body, h], 0.12), // words of the book above: not
+          // the strip at the very top of page 4 (above the heading's own line) is already in «معركة اليمامة»
+          strip: (Hd.pathAt(id, 4, 0.05).pop() || {}).t || '',
+        };
+      }, bookId);
+      assert(tops.runHead === true && tops.body === false && /معركة اليمامة/.test(tops.strip), 'opens its page: ' + JSON.stringify(tops));
       await closeAll(a);
       await a.evaluate(() => window.A.V.go('home'));
       await a.waitForSelector('.hero .hi-hd');

@@ -362,6 +362,27 @@ const stat = (p) => p.evaluate(() => (window.A.S.priv && window.A.S.priv.focus &
       return JSON.stringify(s);
     }, ['saved']);
 
+    await step('A short screen (844×390 sideways): the offer waits for the place toast, and steps aside for a new one', async () => {
+      const vp0 = p.viewportSize();
+      await p.setViewportSize({ width: 844, height: 390 });
+      try {
+        await p.evaluate(() => (window.A.R.close(true), window.A.U.store.set('rdFocusOffered', '')));
+        await T(300);
+        await p.evaluate((id) => window.A.R.open(id), ctx.book.id);
+        await T(1600);
+        await p.evaluate(() => window.A.R._cheer('علّمت مكانك: ص ٣'));
+        await T(1800); // the offer's first try (2.6 s after opening) finds the toast up
+        assert(!(await p.$('#rd-foffer.in')), 'offered over the place toast');
+        await until(p, 'offer after the toast', () => !!document.querySelector('#rd-foffer.in'), null, 16000);
+        await p.evaluate(() => window.A.R._cheer('علّمت مكانك: ص ٤'));
+        await T(500);
+        assert(await p.$eval('#rd-foffer', (e) => e.hidden), 'the offer and the toast both up');
+      } finally {
+        await p.evaluate(() => window.A.R.close(true));
+        await p.setViewportSize(vp0);
+      }
+    });
+
     await step('No errors in the console', async () => {
       const errs = p.__errors.filter((e) => !/favicon|fonts|404/.test(e));
       assert(!errs.length, errs.slice(0, 4).join('\n'));

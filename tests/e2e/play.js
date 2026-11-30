@@ -161,6 +161,93 @@ const closeAll = async (p) => {
       assert(inbox, 'not in «الجديد ليك»');
     });
 
+    await step('The throw sheet: 25 things in five even rows; ⚡ ☕ drawn in colour (U+FE0F)', async () => {
+      await closeAll(a);
+      await a.evaluate((u) => window.A.Play.throwSheet(u), bUid);
+      await a.waitForSelector('.ts .throw-items .ti');
+      const r = await a.evaluate(() => {
+        const tiles = [...document.querySelectorAll('.ts .throw-items .ti')];
+        const rows = new Map();
+        for (const t of tiles) { const y = Math.round(t.getBoundingClientRect().top); rows.set(y, (rows.get(y) || 0) + 1); }
+        const g = (id) => document.querySelector(`.ts [data-it="${id}"] .ti-e`).textContent;
+        return { n: tiles.length, rows: [...rows.values()], zap: g('zap') === '⚡️', coffee: g('coffee') === '☕️', egg: g('egg') === '🥚', names: tiles.every((t) => t.querySelector('.ti-n').textContent.trim()) };
+      });
+      assert(r.n === 25, 'things: ' + r.n);
+      assert(r.rows.length === 5 && r.rows.every((x) => x === 5), 'rows: ' + r.rows.join(','));
+      assert(r.zap && r.coffee && r.egg, 'glyphs ' + JSON.stringify(r));
+      assert(r.names, 'a thing without its name');
+      // the members' strip slides and fades at its edge
+      await closeAll(a);
+      await a.evaluate(() => window.A.V.go('circle', { seg: 'members' }));
+      await a.waitForSelector('.playc .throw-items');
+      const s = await a.$eval('.playc .throw-items', (e) => ({ slides: e.scrollWidth > e.clientWidth + 40, mask: getComputedStyle(e).maskImage || getComputedStyle(e).webkitMaskImage }));
+      assert(s.slides && /gradient/.test(s.mask), 'strip ' + JSON.stringify(s));
+      await H.shot(a, 'play-strip');
+    });
+
+    await step('The egg, the crown and the UFO from the sheet: their effects on the copy, the count and the unaffordable ones follow, all end cleanly', async () => {
+      const eggReqs = [];
+      a.on('request', (q) => { if (/anim\/1f95a/.test(q.url())) eggReqs.push(q.url()); });
+      // Sara has a sheet open meanwhile, so her scene waits and shows all three together (the next step)
+      await b.evaluate(() => window.A.V.sheet({ title: 'x', html: '<p>x</p>' }));
+      await closeAll(a);
+      await a.evaluate((u) => window.A.Play.throwSheet(u), bUid);
+      await a.waitForSelector('.ts .ts-n');
+      assert(/٨/.test(await a.textContent('.ts .ts-n')), 'not 8 sheets at the start: ' + (await a.textContent('.ts .ts-n')));
+      await a.click('.ts [data-it="egg"]');
+      await until(a, 'the egg on the character', () => !!document.querySelector('.pl-stage.pl-squish .pl-egg, .pl-stage.pl-sad .pl-egg'), null, 4000);
+      await until(a, 'the count follows the throw (6)', () => /٦/.test(document.querySelector('.ts .ts-n').textContent), null, 6000);
+      await T(900);
+      await H.shot(a, 'play-egg');
+      await a.click('.ts [data-it="crown"]');
+      await until(a, 'the crown on the head', () => !!document.querySelector('.pl-stage .pl-crown'), null, 4000);
+      // one copy at a time: the egg's went when the crown came
+      assert((await a.$$('.pl-stage')).length === 1, 'two copies of the character');
+      await until(a, '3 left, the UFO (3) still payable', () => /٣/.test(document.querySelector('.ts .ts-n').textContent) && !document.querySelector('.ts [data-it="ufo"]').classList.contains('poor'), null, 6000);
+      await a.click('.ts [data-it="ufo"]');
+      await until(a, 'the beam lifts it', () => !!document.querySelector('.pl-stage.pl-abduct .pl-beam'), null, 4000);
+      await until(a, 'none left: every thing greyed', () => /٠/.test(document.querySelector('.ts .ts-n').textContent) && [...document.querySelectorAll('.ts .ti')].every((b) => b.classList.contains('poor')), null, 6000);
+      await until(a, 'the effects end cleanly', () => !document.querySelector('.pl-stage, .pl-ov, .pl-float') && document.querySelector('.ts-to .pl-st').style.visibility !== 'hidden', null, 7000);
+      const saved = await a.evaluate(() => [...window.A.S.throws.values()].filter((t) => t.by === window.A.S.me).map((t) => `${t.it}:${t.e}:${t.p}:${t.m}`).sort());
+      assert(['crown:👑:3:happy', 'egg:🥚:2:sad', 'ufo:🛸:3:sad'].every((x) => saved.includes(x)), 'saved ' + saved.join(' '));
+      assert(!eggReqs.length, 'the egg asked for an animation Noto does not have');
+      // a thing from a newer app: drawn and counted from what the throw says, a name-less line, a plain effect
+      const u = await a.evaluate(() => {
+        const P = window.A.Play;
+        const el = document.querySelector('.ts-to .pl-st');
+        P.effect(el, 'rocket', null, null, { e: '🚀', p: 3, m: 'sad' });
+        return { full: P.item('rocket', { e: '🚀', p: 9, m: 'sad' }).join(','), bare: P.item('rocket').join(','), name: P.itemName('rocket') };
+      });
+      assert(u.full === 'rocket,🚀,3,gen,sad' && u.bare === 'rocket,🎁,1,gen,happy' && u.name === '', 'unknown ' + JSON.stringify(u));
+      await until(a, 'its effect ends', () => !document.querySelector('.pl-stage'), null, 6000);
+    });
+
+    await step('Sara sees the egg, the crown and the UFO as a scene, with their names; «ردّ» opens the sheet; «الجديد ليك» lists them', async () => {
+      await until(b, 'arrived', () => window.A.S.throws.size === 4);
+      await b.evaluate(() => {
+        window.__caps = [];
+        window.__fx = {};
+        new MutationObserver(() => {
+          for (const k of ['pl-egg', 'pl-crown', 'pl-beam']) if (document.querySelector('.pl-stage .' + k)) window.__fx[k] = true;
+        }).observe(document.body, { childList: true, subtree: true });
+      });
+      await closeAll(b);
+      await b.evaluate(() => window.A.V.go('home'));
+      await b.evaluate(() => window.A.V.celebrate());
+      await b.waitForSelector('.pl-scene', { timeout: 8000 });
+      await b.waitForSelector('.pl-sc-acts:not([hidden]) [data-back]', { timeout: 20000 });
+      const fx = await b.evaluate(() => window.__fx);
+      assert(fx['pl-egg'] && fx['pl-crown'] && fx['pl-beam'], 'effects in the scene: ' + JSON.stringify(fx) + ' ' + (await b.evaluate(() => window.__caps.join(' | '))) + ' / ' + (b.__errors || []).join(';'));
+      const caps = await b.evaluate(() => window.__caps.join(' | '));
+      assert(/بيضة في الوش/.test(caps) && /طبق طاير/.test(caps), 'captions: ' + caps);
+      await b.click('.pl-sc-acts [data-back]');
+      await b.waitForSelector('.sheet .ts .throw-items');
+      assert((await b.$$('.sheet .ts .ti')).length === 25, 'the sheet from «ردّ»');
+      await closeAll(b);
+      const lines = await b.evaluate(() => window.A.V.inboxItems().filter((x) => x.kind === 'throw').length);
+      assert(lines === 4, 'inbox lines ' + lines);
+    });
+
     await step('Throwing back is free of the opt-out; turning it off stops it', async () => {
       await b.evaluate(() => window.A.D.updateMe(() => ({ noThrows: true })));
       await until(a, 'flag', (u) => !!(window.A.S.members.get(u) || {}).noThrows, bUid);
@@ -231,6 +318,9 @@ const closeAll = async (p) => {
       await until(a, 'arrived', (u) => window.A.G.weekPagesOf(u).pages === 21, bUid);
       await T(600);
       assert(!(await a.$('.ar-replay')), 'replayed on a re-draw');
+      // a milestone («أول مرة!») waits for the replay to end, then shows: close it first
+      await T(800);
+      await closeAll(a);
       // the ranking's «كل الوقت» / «الأسبوع ده»: switched in place — no replay, the page stays where it was
       await a.$eval('.board', (e) => e.scrollIntoView({ block: 'center' }));
       await T(300);
@@ -247,6 +337,53 @@ const closeAll = async (p) => {
       return r.dmg.join(' → ');
     });
 
+    await step('A «first time» or level-up sheet waits for the boss replay and its «beaten» moment', async () => {
+      await closeAll(a);
+      await a.evaluate(() => window.A.V.go('home'));
+      await a.evaluate(() => (window.A.Goals.off = false));
+      await until(a, 'firsts initialised', () => !!(window.A.S.priv && window.A.S.priv.firsts && window.A.S.priv.firsts._since), null, 15000);
+      await T(1500);
+      await closeAll(a);
+      const goal0 = await a.evaluate(async () => {
+        const { D, S, V, Play } = window.A;
+        const g = (S.circle || {}).weeklyGoal || 300;
+        await D.set('meta/circle', Object.assign({}, V.clean(S.circle), { weeklyGoal: Math.max(10, Play.boss().total - 5) }));
+        return g;
+      });
+      await until(a, 'boss beaten', () => window.A.Play.boss().dead);
+      await T(1500);
+      await closeAll(a); // a level-up from the boss's XP, shown here on «اليوم»
+      await a.evaluate(() => window.A.V.go('circle', { seg: 'board' }));
+      await a.waitForSelector('.ar-replay', { timeout: 8000 });
+      // my first cheer, in the middle of the replay: its «أول مرة!» sheet waits
+      await a.evaluate((u) => window.A.V.poke(u, 'cheer', { quiet: true }), bUid);
+      const seen = await a.evaluate(async () => {
+        const out = { overBoss: 0, busyMs: 0 };
+        const t0 = Date.now();
+        while (Date.now() - t0 < 15000) {
+          const busy = window.A.Play.busy();
+          if (busy) out.busyMs = Date.now() - t0;
+          if (busy && document.querySelector('.sheet.celebrate')) out.overBoss++;
+          if (!busy && Date.now() - t0 > 1500) break;
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        return out;
+      });
+      assert(!seen.overBoss, 'a celebration sheet popped over the boss: ' + JSON.stringify(seen));
+      assert(seen.busyMs > 3000, 'the «beaten» moment did not hold: ' + JSON.stringify(seen));
+      await until(a, 'the first shows after', () => !!document.querySelector('.sheet .first-celeb[data-first="cheer"]'), null, 12000);
+      await closeAll(a);
+      await a.evaluate(async (g) => {
+        const { D, S, V } = window.A;
+        window.A.Goals.off = true;
+        await D.set('meta/circle', Object.assign({}, V.clean(S.circle), { weeklyGoal: g }));
+      }, goal0);
+      await until(a, 'boss back', () => !window.A.Play.boss().dead);
+      await T(800);
+      await closeAll(a);
+      return JSON.stringify(seen);
+    });
+
     await step('The newer badges: boss slayer, a good friend\'s gifts and pranks, reactions, characters', async () => {
       const r = await a.evaluate(() => {
         const s = window.A.G.of(window.A.S.me);
@@ -254,7 +391,7 @@ const closeAll = async (p) => {
         return { boss: s.bossWins, pranks: s.pranks, chars: s.chars, groups: ['gold', 'boss', 'bigchest', 'gifts', 'pranks', 'reacts', 'chars', 'offread'].every((g) => window.A.G.BADGE_GROUPS.some((x) => x.g === g)), chars5: has('chars15') && !has('chars15').got };
       });
       assert(r.groups, 'a group is missing');
-      assert(r.pranks === 1, 'pranks ' + r.pranks); // the tomato
+      assert(r.pranks === 3, 'pranks ' + r.pranks); // the tomato, the egg, the UFO (the crown is a gift)
       assert(r.chars === 14 && r.chars5, 'characters ' + r.chars); // 12 open from the start + 🐤 at 15 and 🐝 at 30 pages: not 15 yet
       return JSON.stringify(r);
     });
@@ -269,6 +406,8 @@ const closeAll = async (p) => {
       await b.mouse.down();
       await T(650);
       await b.waitForSelector('#rx-bar .rx-i .lot svg', { timeout: 8000 });
+      // all ten animate, the three newer ones (😭 🤔 🤲) from their own files in anim/
+      await until(b, 'ten animated', () => document.querySelectorAll('#rx-bar .rx-i .lot svg').length === 10, null, 8000);
       // slide to 🔥 and let go
       const f = await b.$eval('#rx-bar .rx-i[data-e="🔥"]', (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       await b.mouse.move(f.x, f.y, { steps: 6 });

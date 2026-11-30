@@ -279,7 +279,11 @@
           <div class="nt-main">
           ${!n.priv && V.rxPill ? V.rxPill('note', n.id) : ''}
           ${!n.priv && D.canWrite() ? `<button class="pill nt-reply" data-replyto>${icon('chat')}<span>${L('ردّ', 'Reply', 'ردّ')}${rs.length ? ` <i>${L.num(rs.length)}</i>` : ''}</span></button>` : ''}
-          ${book && n.page ? `<button class="pill nt-page${A.R.isOpen() && A.R.bookId() === n.b && (A.R.current() || {}).page === n.page ? ' here' : ''}" data-gopage>${icon('book')}<span>${A.R.isOpen() && A.R.bookId() === n.b ? L(`روح لصفحة ${L.num(n.page)}`, `Go to p. ${n.page}`, `انتقل إلى ص ${L.num(n.page)}`) : L(`افتح ص ${L.num(n.page)}`, `Open p. ${n.page}`, `افتح ص ${L.num(n.page)}`)}</span></button>` : ''}
+          ${book && n.page ? (() => {
+            // the reader open on the note's own page: the button shows where the note is (its mark flashes)
+            const inBook = A.R.isOpen() && A.R.bookId() === n.b, here = inBook && (A.R.current() || {}).page === n.page;
+            return `<button class="pill nt-page${here ? ' here' : ''}" data-gopage>${icon(here ? 'pin' : 'book')}<span>${here ? L('ورّيني مكانها', 'Show me where', 'أرني مكانها') : inBook ? L(`روح لصفحة ${L.num(n.page)}`, `Go to p. ${n.page}`, `انتقل إلى ص ${L.num(n.page)}`) : L(`افتح ص ${L.num(n.page)}`, `Open p. ${n.page}`, `افتح ص ${L.num(n.page)}`)}</span></button>`;
+          })() : ''}
           ${more.trim() ? `<button class="ib round nt-dots" data-ntmore aria-expanded="${moreOpen}" aria-label="${L('اختيارات تانية', 'More options', 'خيارات أخرى')}">${icon('more')}</button>` : ''}
           </div>
           ${more.trim() ? `<div class="nt-more"${moreOpen ? '' : ' hidden'}>${more}</div>` : ''}
@@ -370,7 +374,12 @@
               });
             return;
           }
-          if (hit.delrep) await D.update(`notes/${n.id}`, { replies: { [hit.delrep.dataset.delrep]: { by: S.me, text: '', at: U.nowIso() } } });
+          if (hit.delrep) {
+            const rid = hit.delrep.dataset.delrep;
+            if (!(await V.confirm(L('هتمسح الرد ده.', 'This deletes your reply.', 'ستحذف هذا الرد.'), L('امسح', 'Delete', 'احذف'), true))) return;
+            await D.update(`notes/${n.id}`, { replies: { [rid]: { by: S.me, text: '', at: U.nowIso() } } });
+            U.toast(L('اتمسح', 'Deleted', 'حُذف'));
+          }
         });
         el.addEventListener('submit', async (e) => {
           if (!e.target.closest('[data-reply]')) return;
@@ -416,9 +425,15 @@
   };
   V.lockedCard = (n, opts = {}) => {
     const book = D.book(n.b);
+    // a takeaway has no page of its own: it opens at the start of its portion (as V.isSpoiler reads it)
+    const w = !n.page && n.wid && S.books.get(n.b) ? G.wirds(S.books.get(n.b)).find((x) => x.id === n.wid) : null;
+    const page = n.page || (w && w.from) || 0;
+    const wait = page
+      ? L(`مستنياك لما توصل ص ${L.num(page)} — من غير حرق 👀`, `Waiting for you at p. ${page} — no spoilers 👀`, `بانتظارك حين تصل ص ${L.num(page)} — بلا حرق 👀`)
+      : L('مستنياك لما توصل للورد ده — من غير حرق 👀', 'Waiting for you to reach this portion — no spoilers 👀', 'بانتظارك حين تصل إلى هذا الورد — بلا حرق 👀');
     return `<article class="ncard locked k-${esc(n.kind)}">
-      <header>${D.avatar(n.by, 'sm')}<div class="nc-who"><b>${esc(D.name(n.by))}</b><small><span class="nc-k">${V.kindLabel(n.kind)}</span>${opts.showBook && book ? ` <span dir="auto" class="nc-bk">${esc(book.title)}</span>` : ''}${n.page ? ` • ${L('ص', 'p.')} ${L.num(n.page)}` : ''} • ${L.ago(n.at)}</small></div></header>
-      <p class="nc-lock">${icon('lock')}<span>${L(`مستنياك لما توصل ص ${L.num(n.page || 0)} — من غير حرق 👀`, `Waiting for you at p. ${n.page || 0} — no spoilers 👀`, `بانتظارك حين تصل ص ${L.num(n.page || 0)} — بلا حرق 👀`)}</span></p>
+      <header>${D.avatar(n.by, 'sm')}<div class="nc-who"><b>${esc(D.name(n.by))}</b><small><span class="nc-k">${V.kindLabel(n.kind)}</span>${opts.showBook && book ? ` <span dir="auto" class="nc-bk">${esc(book.title)}</span>` : ''}${page ? ` • ${w ? L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`) : `${L('ص', 'p.')} ${L.num(page)}`}` : ''} • ${L.ago(n.at)}</small></div></header>
+      <p class="nc-lock">${icon('lock')}<span>${wait}</span></p>
     </article>`;
   };
   /* Pinned on top of the circle's news by the owner or an admin, for a day, three, a week or until taken off:

@@ -166,7 +166,7 @@
     if (b) V.planWizard(b.id);
   };
   V.actions['go-settings'] = () => {
-    V.go('settings');
+    V.go('settings', { g: 'notifications' }); // the reminder's row lives on that page, not on the main one
     setTimeout(() => {
       const el = document.getElementById('set-remind');
       if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });

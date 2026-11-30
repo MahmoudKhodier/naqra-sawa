@@ -10,9 +10,46 @@
   const { U, L, S, D, V } = A;
   const esc = U.esc;
 
-  V.RX = ['👍', '❤️', '😂', '😮', '💔', '🔥', '🤯'];
-  V.rxName = () => ({ '👍': L('عجبني', 'Like', 'أعجبني'), '😂': L('ضحكني', 'Haha', 'أضحكني'), '😮': L('واو', 'Wow'), '💔': L('زعّلني', 'Sad', 'أحزنني'), '🔥': L('نار', 'Fire', 'رائع'), '🤯': L('دماغي طارت', 'Mind blown', 'أذهلني'), '❤️': L('حبيته', 'Love', 'أحببته') });
-  V.RX_COL = { '👍': '#3b82f6', '😂': '#ffcc3d', '😮': '#ffcc3d', '💔': '#ff4d6d', '🔥': '#ff7a1a', '🤯': '#ffb02e', '❤️': '#ff3355' };
+  /* Ten, in two rows of five (the bar is a 5×2 grid everywhere): the everyday five on top, the heavier ones under
+     them, 💔 far from 😭. Older apps get the new ones as plain emoji strings (they print them; their bar has no cell
+     for them). */
+  V.RX = ['👍', '❤️', '😂', '😮', '😭', '🔥', '🤯', '🤔', '🤲', '💔'];
+  V.rxName = () => ({ '👍': L('عجبني', 'Like', 'أعجبني'), '❤️': L('حبيته', 'Love', 'أحببته'), '😂': L('ضحكني', 'Haha', 'أضحكني'), '😮': L('واو', 'Wow'), '😭': L('بكّاني', 'Made me cry', 'أبكاني'), '🔥': L('نار', 'Fire', 'رائع'), '🤯': L('دماغي طارت', 'Mind blown', 'أذهلني'), '🤔': L('خلّاني أفكّر', 'Made me think', 'جعلني أفكّر'), '🤲': L('يا رب', 'Amen', 'آمين'), '💔': L('وجع قلبي', 'Heartbreaking', 'أوجع قلبي') });
+  V.RX_COL = { '👍': '#3b82f6', '❤️': '#ff3355', '😂': '#ffcc3d', '😮': '#ffcc3d', '😭': '#4aa8ff', '🔥': '#ff7a1a', '🤯': '#ffb02e', '🤔': '#ffcc3d', '🤲': '#ffb02e', '💔': '#ff4d6d' };
+  /* The grid of the bar, shared with the reader's line bar (extra(e) adds attributes to each button), and one
+     label pill above the bar (.rx-cap) for the emoji under the finger or the mouse. */
+  V.rxGrid = (mine, extra = () => '') => {
+    const names = V.rxName();
+    return `<div class="rx-pick">${V.RX.map((e, i) => `<button type="button" class="rx-i${mine === e ? ' on' : ''}" style="animation-delay:${(i % 5) * 24 + Math.floor(i / 5) * 45}ms" data-e="${e}" ${extra(e)} aria-label="${names[e]}"${mine === e ? ' aria-pressed="true"' : ''}><i class="lot" data-lot="${A.Lot ? A.Lot.code(e) : ''}" data-fb="${e}"></i></button>`).join('')}</div><span class="rx-cap" aria-hidden="true"></span>`;
+  };
+  /* «شيل تفاعلي»: at the end of the who-reacted row (a tap on my lit emoji takes it back too). */
+  V.rxOff = (extra = '') => `<button type="button" class="rx-off" data-e="" ${extra} aria-label="${L('شيل تفاعلي', 'Remove mine', 'أزل تفاعلي')}" title="${L('شيل تفاعلي', 'Remove mine', 'أزل تفاعلي')}">${U.icon('close')}</button>`;
+  V.rxCap = (el, b) => {
+    const cap = el.querySelector('.rx-cap');
+    if (!cap) return;
+    if (b) cap.textContent = V.rxName()[b.dataset.e] || b.dataset.e;
+    el.classList.toggle('capon', !!b);
+  };
+  /* The button nearest the finger, in both directions; null when the finger is away from the grid. */
+  V.rxNear = (el, cx, cy) => {
+    const row = el.querySelector('.rx-pick');
+    if (!row) return null;
+    const rr = row.getBoundingClientRect();
+    if (!(cy >= rr.top - 52 && cy <= rr.bottom + 28 && cx >= rr.left - 18 && cx <= rr.right + 18)) return null;
+    let on = null, best = 1e9;
+    for (const b of el.querySelectorAll('.rx-i')) {
+      const br = b.getBoundingClientRect();
+      const d = Math.hypot(cx - (br.left + br.width / 2), cy - (br.top + br.height / 2));
+      if (d < best) (best = d), (on = b);
+    }
+    return on;
+  };
+  /* A mouse over the grid names the emoji in the same pill; the pill goes under the bar when there's no room above. */
+  V.rxBarReady = (el, top) => {
+    el.classList.toggle('cap-dn', top < 40);
+    el.addEventListener('pointerover', (ev) => ev.pointerType !== 'touch' && !el.classList.contains('hovering') && V.rxCap(el, ev.target.closest('.rx-i')));
+    el.addEventListener('pointerleave', (ev) => ev.pointerType !== 'touch' && !el.classList.contains('hovering') && V.rxCap(el, null));
+  };
   const kinds = {};
   V.rxKind = (name, def) => (kinds[name] = def);
   /* Reactions made with no connection wait on this phone (and show as made) until they go through. */
@@ -87,7 +124,6 @@
     const k = kinds[kind];
     if (!k || !D.canWrite() || ownerOf(kind, id) === S.me) return;
     if (U.buzz) U.buzz('soft');
-    else if (navigator.vibrate) try { navigator.vibrate(15); } catch (er) {}
     if (e && from) burst(e, from);
     const wait = (msg) => {
       U.store.set(QKEY(), [...queue().filter((x) => !(x.kind === kind && x.id === id)), { kind, id, e, at: Date.now() }]);
@@ -145,20 +181,22 @@
     const list = listOf(kind, id);
     const own = ownerOf(kind, id) === S.me; // my own: who reacted, nothing to pick
     const mine = (list.find((x) => x.u === S.me) || {}).e || '';
-    const names = V.rxName();
     const el = document.createElement('div');
     el.className = 'rx-bar fix';
     el.id = 'rx-gbar';
-    el.innerHTML = `${list.length ? `<div class="rx-who">${list.slice(0, 24).map((r) => `<span title="${esc(D.name(r.u))}">${D.avatar(r.u, 'xs')}<b>${esc(r.e)}</b></span>`).join('')}</div>` : ''}
-      ${own ? (list.length ? '' : `<p class="rx-none muted sm">${L('لسه محدش اتفاعل', 'No reactions yet', 'لا تفاعلات بعد')}</p>`) : `<div class="rx-pick">${V.RX.map((e, i) => `<button class="rx-i${mine === e ? ' on' : ''}" style="animation-delay:${i * 34}ms" data-e="${e}" aria-label="${names[e]}"><i class="lot" data-lot="${A.Lot ? A.Lot.code(e) : ''}" data-fb="${e}"></i><span class="rx-l">${names[e]}</span></button>`).join('')}${mine ? `<button class="rx-off" data-e="" aria-label="${L('شيل تفاعلي', 'Remove mine', 'أزل تفاعلي')}">${U.icon('close')}</button>` : ''}</div>`}`;
+    el.innerHTML = `${list.length ? `<div class="rx-who">${list.slice(0, 24).map((r) => `<span title="${esc(D.name(r.u))}">${D.avatar(r.u, 'xs')}<b>${esc(r.e)}</b></span>`).join('')}${mine && !own ? V.rxOff() : ''}</div>` : ''}
+      ${own ? (list.length ? '' : `<p class="rx-none muted sm">${L('لسه محدش اتفاعل', 'No reactions yet', 'لا تفاعلات بعد')}</p>`) : V.rxGrid(mine)}`;
     document.body.appendChild(el);
     if (A.Lot) A.Lot.mount(el);
     else el.querySelectorAll('.lot').forEach((i) => (i.textContent = i.dataset.fb));
     const r = btn.getBoundingClientRect();
     const w = el.offsetWidth, h = el.offsetHeight;
     el.style.left = U.clamp(r.left + r.width / 2 - w / 2, 16, innerWidth - w - 16) + 'px';
+    // above the button with room for the label pill over it, else below
     const above = r.top - h - 14;
-    el.style.top = (above > 8 ? above : Math.min(innerHeight - h - 8, r.bottom + 14)) + 'px';
+    const top = above >= 42 ? above : Math.max(8, Math.min(innerHeight - h - 8, r.bottom + 14));
+    el.style.top = top + 'px';
+    V.rxBarReady(el, top);
     bar = { el, kind, id, btn };
     el.addEventListener('click', (ev) => {
       const b = ev.target.closest('[data-e]');
@@ -166,28 +204,20 @@
       ev.stopPropagation();
       const rr = b.getBoundingClientRect();
       closeBar();
-      pick(kind, id, b.dataset.e, { x: rr.left + rr.width / 2, y: rr.top + rr.height / 2 });
+      const e = b.dataset.e && b.dataset.e === mine ? '' : b.dataset.e; // my lit one again: take it back
+      pick(kind, id, e, { x: rr.left + rr.width / 2, y: rr.top + rr.height / 2 });
     });
     if (!dragging || own) return;
     // slide across while the finger is down; letting go on an emoji picks it, anywhere else leaves the bar open
     let moved = false, cur = null;
-    const row = el.querySelector('.rx-pick');
     const hover = (cx, cy) => {
       if (!moved && Math.hypot(cx - x0, cy - y0) < 14) return null;
       moved = true;
-      const rr = row.getBoundingClientRect();
-      let on = null;
-      if (cy >= rr.top - 70 && cy <= rr.bottom + 22 && cx >= rr.left - 16 && cx <= rr.right + 16) {
-        let best = 1e9;
-        for (const b of el.querySelectorAll('.rx-i')) {
-          const br = b.getBoundingClientRect();
-          const d = Math.abs(cx - (br.left + br.width / 2));
-          if (d < best) (best = d), (on = b);
-        }
-      }
+      const on = V.rxNear(el, cx, cy);
       for (const b of el.querySelectorAll('.rx-i')) b.classList.toggle('hov', b === on);
       el.classList.toggle('hovering', !!on);
-      if (on && on !== cur && navigator.vibrate) try { navigator.vibrate(8); } catch (er) {}
+      V.rxCap(el, on);
+      if (on && on !== cur) U.buzz(8);
       cur = on;
       return on;
     };
@@ -204,11 +234,12 @@
       if (!bar || bar.el !== el) return;
       const on = cx == null ? null : hover(cx, cy);
       el.classList.remove('hovering');
+      V.rxCap(el, null);
       for (const b of el.querySelectorAll('.rx-i.hov')) b.classList.remove('hov');
       if (on) {
         const rr = on.getBoundingClientRect();
         closeBar();
-        pick(kind, id, on.dataset.e, { x: rr.left + rr.width / 2, y: rr.top + rr.height / 2 });
+        pick(kind, id, on.dataset.e === mine ? '' : on.dataset.e, { x: rr.left + rr.width / 2, y: rr.top + rr.height / 2 });
       }
     };
     const tmv = (ev) => {
@@ -241,7 +272,7 @@
     lp.t = setTimeout(() => {
       if (!lp) return;
       heldAt = Date.now();
-      if (navigator.vibrate) try { navigator.vibrate(12); } catch (er) {}
+      U.buzz(12);
       openBar(lp.btn, true, lp.x, lp.y);
       lp = null;
     }, 420);
@@ -294,7 +325,9 @@
     },
     set: (id, e) => D.update(`notes/${id}`, { likes: { [S.me]: e ? U.nowIso() : false }, rx: { [S.me]: e } }),
   });
-  // a reply to a note: rrx (reply → member → emoji); id = noteId|replyId
+  // a reply to a note: rrx (reply → member → emoji); id = noteId|replyId. When each was made sits beside it in
+  // rrx['at:' + reply] (member → time), so the reply's author sees it as new in «الجديد ليك» (the guard lets each
+  // member change only their own key there too; older apps never read it: no reply has that id)
   V.rxKind('rep', {
     owner: (id) => {
       const [nid, rid] = id.split('|');
@@ -308,7 +341,7 @@
     },
     set: (id, e) => {
       const [nid, rid] = id.split('|');
-      return D.update(`notes/${nid}`, { rrx: { [rid]: { [S.me]: e } } });
+      return D.update(`notes/${nid}`, { rrx: { [rid]: { [S.me]: e }, ['at:' + rid]: { [S.me]: e ? U.nowIso() : false } } });
     },
   });
   // a chat message: react (emoji → member → true); the older names (heart, fire…) read as their emoji

@@ -462,7 +462,7 @@
           if (!it) {
             const k = A.Imp.key(item.title, item.author);
             const dup = V.shelfItems(S.me).find((x) => A.Imp.key(x.title, x.author) === k);
-            if (dup && !(await V.confirm(L(`«${esc(dup.title)}» موجود في مكتبتك (${esc(L(...STATUS[dup.status]))}). تضيفه تاني؟`, `“${esc(dup.title)}” is already on your shelf (${esc(STATUS[dup.status][1])}). Add it again?`, `«${esc(dup.title)}» موجود في مكتبتك (${esc(L(...STATUS[dup.status]))}). هل تضيفه مرة أخرى؟`), L('ضيفه', 'Add it', 'أضفه')))) return;
+            if (dup && !(await V.confirm(L(`«${esc(dup.title)}» موجود في مكتبتك (${esc(L(...STATUS[dup.status]))}). تضيفه تاني؟`, `“<bdi>${esc(dup.title)}</bdi>” is already on your shelf (${esc(STATUS[dup.status][1])}). Add it again?`, `«${esc(dup.title)}» موجود في مكتبتك (${esc(L(...STATUS[dup.status]))}). هل تضيفه مرة أخرى؟`), L('ضيفه', 'Add it', 'أضفه')))) return;
           }
           api.close();
           await V.saveShelfItem(it ? it.id : null, item);

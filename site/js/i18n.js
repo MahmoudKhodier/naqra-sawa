@@ -177,6 +177,7 @@
   /* «نوفمبر», with the year only when it isn't this year's. */
   L.month = (k) => (!k ? '' : k.slice(0, 4) === U.today().slice(0, 4) ? fmt({ month: 'long' }).format(U.parseD(k.length === 7 ? k + '-01' : k)) : L.monthYear(k));
   L.weekday = (k) => fmt({ weekday: 'narrow' }).format(U.parseD(k));
+  L.weekdayLong = (k) => fmt({ weekday: 'long' }).format(U.parseD(k)); // «الخميس»
 
   /* Due date relative to today. */
   L.due = (k) => {

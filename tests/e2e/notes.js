@@ -216,8 +216,15 @@ const closeAll = async (p) => {
       }, nid);
       assert(shown && shown.top > 0 && shown.top < shown.vh && shown.left > -10 && shown.left < shown.vw, 'the note is not on screen: ' + JSON.stringify(shown) + ' ' + JSON.stringify(at));
       await H.shot(a, 'notes-page');
+      // the note opened in the reader on its own page: «ورّيني مكانها» (not «روح لصفحة ٢٠»), which flashes its mark
+      await a.evaluate((id) => window.A.V.openNote(id), nid);
+      await a.waitForSelector('.sheet [data-gopage]');
+      const lbl = (await a.textContent('.sheet [data-gopage]')).trim();
+      assert(/ورّيني مكانها/.test(lbl), 'the page button on its own page: ' + lbl);
+      await a.click('.sheet [data-gopage]');
+      await until(a, 'its mark flashes', (id) => !!document.querySelector(`.pg [data-nid="${id}"].flash`), nid, 6000);
       await a.evaluate(() => window.A.R.close(true));
-      return `p. ${mid.cur}, note at ${Math.round(shown.top)}px`;
+      return `p. ${mid.cur}, note at ${Math.round(shown.top)}px; «${lbl}»`;
     });
 
     await step('«عدّل»: only me, back to the circle, then delete from inside', async () => {
@@ -606,6 +613,29 @@ const closeAll = async (p) => {
         return got;
       });
       assert(sent >= 1, 'nothing was shared: ' + sent);
+      await closeAll(a);
+    });
+
+    await step('Deleting my reply asks first, like deleting a note', async () => {
+      await closeAll(a);
+      const { n: qn, rid } = await a.evaluate(async (bid) => {
+        const { D, S, U } = window.A;
+        const n = D.newId(), id = D.newId();
+        await D.set(`notes/${n}`, { b: bid, page: 2, kind: 'q', text: 'سؤال للرد', rect: null, by: S.me, at: U.nowIso(), likes: {}, replies: { [id]: { by: S.me, text: 'رد هيتمسح', at: U.nowIso() } } });
+        return { n, rid: id };
+      }, bookId);
+      const nid = qn;
+      await a.evaluate((n) => window.A.V.openNote(n), nid);
+      await a.waitForSelector(`[data-delrep="${rid}"]`, { timeout: 8000 });
+      await a.click(`[data-delrep="${rid}"]`);
+      await a.waitForSelector('.sheet [data-no]', { timeout: 5000 });
+      await a.click('.sheet [data-no]');
+      await T(500);
+      assert(await a.evaluate(({ n, rid }) => ((window.A.S.notes.get(n).replies || {})[rid] || {}).text === 'رد هيتمسح', { n: nid, rid }), 'the reply went without asking');
+      await a.click(`[data-delrep="${rid}"]`);
+      await a.waitForSelector('.sheet [data-yes]', { timeout: 5000 });
+      await a.click('.sheet [data-yes]');
+      await until(a, 'reply deleted', ({ n, rid }) => !((window.A.S.notes.get(n).replies || {})[rid] || {}).text, { n: nid, rid });
       await closeAll(a);
     });
 

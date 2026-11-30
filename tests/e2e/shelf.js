@@ -188,6 +188,9 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
       await T(300);
       const first = await p.$eval('.shelf-list .sl-t b', (e) => e.textContent);
       assert(['The Fellowship of the Ring', 'الأيام', "Man's Search for Meaning"].includes(first), 'sorted by rating, first is ' + first);
+      // the line under a title wraps (to two lines at most) instead of cutting «قرأناه سوا» and the like
+      const cut = await p.$$eval('.shelf-list .sl-t small', (x) => x.filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 || getComputedStyle(e).whiteSpace === 'nowrap').map((e) => e.textContent));
+      assert(!cut.length, 'cut under a title: ' + cut.slice(0, 3).join(' | '));
       await H.shot(p, 's03-shelf-search');
       return 'author, spelling-insensitive title, rating sort';
     }, ['imported']);

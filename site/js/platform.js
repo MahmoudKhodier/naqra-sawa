@@ -202,6 +202,7 @@
     const st = {
       docs: new Map(), // "col|id" -> {col, id, data, at}
       roles: new Map(), // uid -> role
+      joined: new Map(), // uid -> circle_members.joined_at (when they joined this circle)
       profiles: new Map(), // uid -> {data, at}
       shelves: new Map(), // uid -> {data, at}: the shelves row (other keys, plus items an older app version wrote there)
       books: new Map(), // uid -> Map(id -> {data, at, deleted}): shelf_books rows (tombstones too: they hide legacy items)
@@ -415,7 +416,7 @@
       clearTimeout(saveT);
       saveT = setTimeout(() => {
         idb.put(cacheKey, {
-          v: 1, me, since: st.since, docs: [...st.docs.values()], profiles: [...st.profiles], shelves: [...st.shelves], roles: [...st.roles], circle: st.circle,
+          v: 1, me, since: st.since, docs: [...st.docs.values()], profiles: [...st.profiles], shelves: [...st.shelves], roles: [...st.roles], joined: [...st.joined], circle: st.circle,
           books: [...st.books].map(([u, m]) => [u, [...m]]), bookSince: st.bookSince, bookUsers: [...st.bookUsers],
         });
       }, 1500);
@@ -431,15 +432,17 @@
         st.bookUsers = new Set(cached.bookUsers || []);
       }
       st.roles = new Map(cached.roles || []);
+      st.joined = new Map(cached.joined || []);
       st.since = cached.since || st.since;
       if (cached.circle) st.circle = Object.assign({}, cached.circle, circle);
     }
 
     /* ---------- fetching ---------- */
     async function fetchPeople() {
-      const { data: mem, error } = await client.from('circle_members').select('user_id, role').eq('circle_id', C);
+      const { data: mem, error } = await client.from('circle_members').select('user_id, role, joined_at').eq('circle_id', C);
       if (error) throw error;
       st.roles = new Map(mem.map((m) => [m.user_id, m.role]));
+      st.joined = new Map(mem.filter((m) => m.joined_at).map((m) => [m.user_id, m.joined_at]));
       // my role as the server has it now (made «مشرف» while the app was closed: the cached one is old)
       const mine = st.roles.get(me);
       if (mine && mine !== st.roleSent && P.onRoleChange) {
@@ -587,6 +590,7 @@
           const isNew = !st.roles.has(p.new.user_id);
           const changedMine = p.new.user_id === me && st.roles.get(me) !== p.new.role;
           st.roles.set(p.new.user_id, p.new.role);
+          if (p.new.joined_at) st.joined.set(p.new.user_id, p.new.joined_at);
           if (changedMine && P.onRoleChange) P.onRoleChange((st.roleSent = p.new.role));
           if (isNew) fetchPeopleAndBooks().catch(() => {});
           touch('members');
@@ -1037,6 +1041,7 @@
       search: async () => [],
     });
     P.role = (uid) => st.roles.get(uid || me);
+    P.joinedAt = (uid) => st.joined.get(uid || me) || ''; // when a member joined this circle (ISO), '' if not known yet
     P.circle = () => st.circle;
 
     /* ---------- files (PDF books) ---------- */

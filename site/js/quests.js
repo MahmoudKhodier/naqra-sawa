@@ -40,7 +40,7 @@
     const gp = dayGoal();
     if (mp) {
       const size = mp.w.to - mp.w.from + 1;
-      if (size <= Math.max(25, gp * 2.5)) return { k: mp.w.due < U.today() ? 'catch' : 'wird', b: mp.b.id, w: mp.w.id };
+      if (size <= Math.max(25, gp * 2.5)) return { k: G.wirdStatus(mp.b, mp.w) === 'late' ? 'catch' : 'wird', b: mp.b.id, w: mp.w.id }; // before I joined: not «الحق»
       return { k: 'read', n: gp, b: mp.b.id, w: mp.w.id };
     }
     return { k: 'read', n: gp };
@@ -217,15 +217,15 @@
         o.ic = 'heart';
         o.have = !n || likedBy(n, S.me) || repliedBy(n, S.me) ? 1 : 0;
         const what = n && n.kind === 'note' ? L('ملاحظة', 'note') : n && n.kind === 'quote' ? L('اقتباس', 'quote') : L('تظليل', 'highlight');
-        o.text = n ? L(`علّق أو ادّي قلب لـ${what} ${esc(D.name(n.by))} في ص ${L.num(n.page)}`, `Like or reply to ${esc(D.name(n.by))}'s ${what} on p. ${n.page}`, `علّق أو سجّل إعجابك بـ${what} ${esc(D.name(n.by))} في ص ${L.num(n.page)}`) : L('تفاعل مع إضافة من صحابك', "React to a friend's highlight", 'تفاعل مع إضافة لأصدقائك');
+        o.text = n ? L(`علّق أو اتفاعل مع ${what} ⁨${esc(D.name(n.by))}⁩ في ص ${L.num(n.page)}`, `React or reply to <bdi>${esc(D.name(n.by))}</bdi>'s ${what} on p. ${n.page}`, `علّق أو تفاعل مع ${what} ⁨${esc(D.name(n.by))}⁩ في ص ${L.num(n.page)}`) : L('تفاعل مع إضافة من صحابك', "React to a friend's highlight", 'تفاعل مع إضافة لأصدقائك');
         o.act = n ? { note: n.id } : null;
         break;
       }
       case 'cheerU': {
         o.ic = 'clap';
         o.have = [...S.pokes.values()].some((p) => p.from === S.me && p.to === x.u && U.isoKey(p.at) === today()) ? 1 : 0;
-        o.text = L(`ابعت تشجيع لـ\u2068${esc(D.name(x.u))}\u2069 — عنده ورد متأخر`, `Cheer on ${esc(D.name(x.u))}, a portion behind`, `أرسل تشجيعًا إلى ${esc(D.name(x.u))} — لديه ورد متأخر`);
-        o.act = { cheer: x.u };
+        // nothing gendered about a member (LANGUAGES.md): the portion is late, not «عنده»
+        o.text = L(`شجّع ⁨${esc(D.name(x.u))}⁩ على الورد المتأخر`, `Cheer on <bdi>${esc(D.name(x.u))}</bdi>, a portion behind`, `شجّع ⁨${esc(D.name(x.u))}⁩ على الورد المتأخر`);        o.act = { cheer: x.u };
         break;
       }
       case 'talk':

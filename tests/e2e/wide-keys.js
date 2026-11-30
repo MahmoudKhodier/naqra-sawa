@@ -142,10 +142,12 @@ const key = (p, k, code, extra = {}) =>
       const c = await p.evaluate(() => {
         const el = document.querySelector('#rx-bar.ctx');
         const r = el.getBoundingClientRect();
-        return { rx: el.querySelectorAll('.rx-i').length, rows: [...el.querySelectorAll('.ctx-menu .mi')].map((b) => b.dataset.do + ':' + b.textContent.trim()), r: [r.left, r.top, r.right, r.bottom] };
+        const ys = new Set([...el.querySelectorAll('.rx-i')].map((b) => b.offsetTop)); // laid out (they are still popping in)
+        return { rx: el.querySelectorAll('.rx-i').length, ry: ys.size, w: el.offsetWidth, rows: [...el.querySelectorAll('.ctx-menu .mi')].map((b) => b.dataset.do + ':' + b.textContent.trim()), r: [r.left, r.top, r.right, r.bottom] };
       });
       await H.shot(p, 'wk01-context-card');
-      assert(c.rx === 7, 'reactions in the card: ' + c.rx);
+      assert(c.rx === 10 && c.ry === 2, `reactions in the card: ${c.rx} in ${c.ry} rows`); // two rows of five, as on a phone
+      assert(c.w <= 260, 'card width ' + c.w);
       assert(c.rows.length === 4 && c.rows[0].startsWith('hl:') && c.rows[3].startsWith('mark:'), 'rows: ' + c.rows.join(' | '));
       assert(c.r[0] >= 0 && c.r[2] <= 1440 && c.r[1] >= 0 && c.r[3] <= 900, 'card off the screen: ' + c.r);
       assert(Math.abs(c.r[1] - l.y) < 20 || Math.abs(c.r[3] - l.y) < 20, `card not at the pointer: ${c.r} vs y ${Math.round(l.y)}`);
@@ -159,6 +161,11 @@ const key = (p, k, code, extra = {}) =>
     await step('The card: a reaction is saved on that line', async () => {
       const l = ctx.line;
       await rightClick(p, l.xm, l.y);
+      // the mouse over one names it in the one label pill above the card
+      await T(300);
+      await p.hover('#rx-bar.ctx .rx-i[data-e="🤔"]');
+      await until(p, 'label pill', () => (document.querySelector('#rx-bar.capon .rx-cap') || {}).textContent === 'خلّاني أفكّر', null, 3000);
+      await H.shot(p, 'wk01b-context-hover');
       await p.click('#rx-bar.ctx .rx-i[data-e="❤️"]');
       await until(p, 'reaction saved', (pg) => [...window.A.S.reacts.values()].some((r) => r.by === window.A.S.me && r.page === pg && r.e === '❤️'), l.p);
       await until(p, 'card closed', () => !document.querySelector('#rx-bar'), null, 3000);

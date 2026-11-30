@@ -121,7 +121,7 @@
     const dup = V.shelfItems(S.me).find((x) => bkey(x) === k);
     if (dup) {
       const st = V.SHELF_STATUS && V.SHELF_STATUS[dup.status];
-      U.toast(L(`«${esc(dup.title)}» موجود في مكتبتك${st ? ` (${esc(L(...st))})` : ''}`, `“${esc(dup.title)}” is already on your shelf${st ? ` (${esc(st[1])})` : ''}`, `«${esc(dup.title)}» موجود في مكتبتك${st ? ` (${esc(L(...st))})` : ''}`));
+      U.toast(L(`«${esc(dup.title)}» موجود في مكتبتك${st ? ` (${esc(L(...st))})` : ''}`, `“<bdi>${esc(dup.title)}</bdi>” is already on your shelf${st ? ` (${esc(st[1])})` : ''}`, `«${esc(dup.title)}» موجود في مكتبتك${st ? ` (${esc(L(...st))})` : ''}`));
       return;
     }
     added.add(k);

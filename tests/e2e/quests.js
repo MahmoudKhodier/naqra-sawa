@@ -197,6 +197,44 @@ const quests = (p) => p.evaluate(() => window.A.Q.list().map((x) => ({ id: x.id,
       assert(['take', 'rate', 'hlW', 'askW'].includes(opts), 'reflection: ' + opts);
     });
 
+    await step('The people quests\' words: «اتفاعل مع» (no «ادّي قلب»), nothing gendered about the friend behind', async () => {
+      const t = await a.evaluate(async ({ h }) => {
+        const { D, S, U, Q } = window.A;
+        const u = [...S.members.keys()].find((x) => x !== S.me);
+        const keep = S.priv.quests;
+        const list = [{ k: 'react', nid: h }, { k: 'cheerU', u }];
+        await D.privUpdate((c) => Object.assign(c, { quests: { d: U.today(), list, swap: 1 } }));
+        const out = Q.list().map((x) => x.text.replace(/<[^>]+>/g, ''));
+        await D.privUpdate((c) => Object.assign(c, { quests: keep }));
+        return out;
+      }, ctx.ids);
+      assert(/علّق أو اتفاعل مع/.test(t[0]) && !/قلب/.test(t[0]), 'react quest: ' + t[0]);
+      assert(/شجّع .*سارة.* على الورد المتأخر/.test(t[1]) && !/عنده|عندها/.test(t[1]), 'cheer quest: ' + t[1]);
+      return t.join(' | ');
+    });
+
+    await step('The big chest says the week\'s own number of days (fewer with days off)', async () => {
+      await closeAll(a);
+      await a.evaluate(() => {
+        const { G, Q, U, S } = window.A;
+        window.__keep = { days: G.bigChestDays, chest: Q.chest };
+        G.bigChestDays = () => 4; // a week with three days off
+        Q.chest = () => ({ big: true, reward: 'wisdom' });
+        window.A.V.actions.chest();
+      });
+      await a.waitForSelector('.celeb .xp-lines .big');
+      const t = await a.textContent('.celeb .xp-lines .big');
+      await a.evaluate(() => {
+        const { G, Q, U, S } = window.A;
+        G.bigChestDays = window.__keep.days;
+        Q.chest = window.__keep.chest;
+        U.store.set('chest:' + S.me, '');
+      });
+      await closeAll(a);
+      assert(/٤ أيام/.test(t) && !/٥/.test(t), 'big chest: ' + t);
+      return t.replace(/\s+/g, ' ');
+    });
+
     await step('English and no console errors', async () => {
       await a.evaluate(() => window.A.L.set('en'));
       const q = await quests(a);

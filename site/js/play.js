@@ -15,11 +15,7 @@
   const esc = U.esc;
   const icon = U.icon;
   const P = (A.Play = {});
-  const vib = (ms) => {
-    try {
-      if (U.store.get('buzz', true) !== false && navigator.vibrate) navigator.vibrate(ms);
-    } catch (e) {}
-  };
+  const vib = (ms) => U.buzz(ms); // Settings «اهتزاز خفيف» (haptics)
 
   /* ---------- characters ---------- */
   // [emoji, pages read in the app to open it]; the first ones are open from the start
@@ -102,22 +98,36 @@
   };
 
   /* ---------- «ورقات» and things to throw ---------- */
-  // [id, emoji, price, kind, mood]
+  // [id, emoji, price, kind, mood]: the friendly ones first, then the pranks, each by price (25 = five rows of five)
   P.ITEMS = [
     ['balloon', '🎈', 1, 'pop', 'happy'], ['flowers', '💐', 1, 'love', 'happy'], ['clap', '👏', 1, 'clap', 'happy'], ['cheer', '💪', 1, 'cheer', 'happy'], ['cookie', '🍪', 1, 'yum', 'happy'],
-    ['pizza', '🍕', 2, 'pizza', 'sad'], ['tomato', '🍅', 2, 'tomato', 'sad'], ['cake', '🎂', 2, 'cake', 'sad'], ['snow', '❄️', 2, 'ice', 'sad'], ['zap', '⚡', 2, 'zap', 'sad'],
-    ['bee', '🐝', 2, 'bee', 'sad'], ['rain', '🌧️', 2, 'rain', 'sad'], ['spider', '🕷️', 3, 'spider', 'sad'], ['boo', '👻', 3, 'boo', 'sad'], ['bomb', '💣', 3, 'bomb', 'sad'],
+    ['coffee', '☕', 1, 'sip', 'happy'], ['drum', '🥁', 1, 'drum', 'happy'], ['magic', '🪄', 2, 'magic', 'happy'], ['crown', '👑', 3, 'crown', 'happy'],
+    ['alarm', '⏰', 1, 'ring', 'sad'], ['pizza', '🍕', 2, 'pizza', 'sad'], ['tomato', '🍅', 2, 'tomato', 'sad'], ['cake', '🎂', 2, 'cake', 'sad'], ['egg', '🥚', 2, 'egg', 'sad'],
+    ['snow', '❄️', 2, 'ice', 'sad'], ['splash', '🌊', 2, 'splash', 'sad'], ['zap', '⚡', 2, 'zap', 'sad'], ['ball', '⚽', 2, 'bonk', 'sad'], ['onion', '🧅', 2, 'onion', 'sad'],
+    ['bee', '🐝', 2, 'bee', 'sad'], ['rain', '🌧️', 2, 'rain', 'sad'], ['spider', '🕷️', 3, 'spider', 'sad'], ['boo', '👻', 3, 'boo', 'sad'], ['ufo', '🛸', 3, 'ufo', 'sad'], ['bomb', '💣', 3, 'bomb', 'sad'],
   ];
   const ITEM_NAME = () => ({
     balloon: L('بلونة', 'balloon', 'بالونة'), flowers: L('ورد', 'flowers', 'ورود'), clap: L('تصقيف', 'applause', 'تصفيق'), cheer: L('شد حيلك', 'you got this', 'هِمّة'), cookie: L('بسكوتة', 'cookie', 'كعكة'),
+    coffee: L('فنجان قهوة', 'cup of coffee', 'فنجان قهوة'), drum: L('تطبيل', 'hype drum', 'طبلة تشجيع'), magic: L('لمسة سحر', 'magic sparkle', 'لمسة سحر'), crown: L('تاج', 'crown', 'تاج'),
+    alarm: L('منبّه القراية', 'wake-up alarm', 'منبّه القراءة'), egg: L('بيضة في الوش', 'egg splat', 'بيضة في الوجه'), splash: L('جردل مية', 'cold splash', 'رشة ماء'), ball: L('كورة شراب', 'football', 'كرة قدم'), onion: L('بصلة', 'onion', 'بصلة'), ufo: L('طبق طاير', 'UFO beam', 'طبق طائر'),
     pizza: L('بيتزا في الوش', 'pizza in the face', 'بيتزا في الوجه'), tomato: L('طماطماية', 'tomato', 'طماطم'), cake: L('تورتة في الوش', 'cake in the face', 'كعكة في الوجه'), snow: L('كورة تلج', 'snowball', 'كرة ثلج'), zap: L('صاعقة', 'zap', 'صاعقة'),
     bee: L('نحلة', 'bee', 'نحلة'), rain: L('سحابة مطر', 'rain cloud', 'سحابة مطر'), spider: L('عنكبوت', 'spider', 'عنكبوت'), boo: L('بخ!', 'boo!', 'بخ!'), bomb: L('قنبلة ضحك', 'laugh bomb', 'قنبلة ضحك'),
   });
-  P.item = (id) => P.ITEMS.find((x) => x[0] === id) || P.ITEMS[0];
-  P.itemName = (id) => ITEM_NAME()[id] || id;
+  /* A thing this app doesn't know (thrown from a newer app): what the throw itself says ({e, p, m}, written since
+     2026-11-30), else a plain gift at one sheet; it plays a generic effect. (Apps before 2026-11-30 show any id they
+     don't know as P.ITEMS[0], the balloon, at one sheet.) */
+  const unknownItem = (id, t) => [id, (t && typeof t.e === 'string' && t.e.length <= 16 && t.e) || '🎁', Math.min(3, Math.max(1, Math.round(+(t && t.p)) || 1)), 'gen', t && t.m === 'sad' ? 'sad' : 'happy'];
+  P.item = (id, t) => P.ITEMS.find((x) => x[0] === id) || (id ? unknownItem(id, t) : P.ITEMS[0]);
+  P.itemName = (id) => ITEM_NAME()[id] || '';
+  /* Noto has no animated egg (1f95a is a 404): it shows and flies as the plain emoji. */
+  const NOLOT = new Set(['1f95a']);
+  P.hasLot = (e) => !NOLOT.has(codeOf(e));
+  /* The emoji as text: a lone symbol with U+FE0F, so it draws in colour (⚡ ☕ came out as small black glyphs). */
+  const glyph = (e) => (Array.from(e).length === 1 && e.codePointAt(0) < 0x1f000 ? e + String.fromCharCode(0xfe0f) : e);
+  P.glyph = glyph;
   P.spent = (uid = S.me) => {
     let n = 0;
-    for (const t of (S.throws || new Map()).values()) if (t.by === uid) n += P.item(t.it)[2];
+    for (const t of (S.throws || new Map()).values()) if (t.by === uid) n += P.item(t.it, t)[2];
     return n;
   };
   P.coins = (uid = S.me) => Math.max(0, P.appPages(uid) - P.spent(uid));
@@ -146,7 +156,7 @@
     return `<section class="card sect playc">
       <header class="sec-h"><h3>${icon('sparkle')}${L('العب مع صحابك', 'Play with friends', 'العب مع أصدقائك')}</h3><span class="coins" title="${L('ورقة لكل صفحة تقراها جوه التطبيق', 'One for every page you read in the app', 'ورقة لكل صفحة تقرؤها داخل التطبيق')}"><span class="coin">📄</span><b>${L.num(coins)}</b></span></header>
       <p class="muted sm lines"><span>${L('كل صفحة تقراها جوه التطبيق = ورقة.', 'Every page you read in the app = one sheet.', 'كل صفحة تقرؤها داخل التطبيق = ورقة.')}</span><span>${L('اختار حاجة ودوس على حد من صحابك.', 'Pick something and tap a friend.', 'اختر شيئًا والمس أحد أصدقائك.')}</span></p>
-      <div class="throw-items" role="radiogroup">${P.ITEMS.map(([id, e, price]) => `<button class="ti${id === pick ? ' on' : ''}${coins < price ? ' poor' : ''}" data-act="throw-pick" data-it="${id}" role="radio" aria-checked="${id === pick}" aria-label="${esc(names[id])}">${id === pick ? `<i class="lot" data-lot="${codeOf(e)}" data-key="ti-${id}" data-fb="${e}"></i>` : `<span class="ti-e">${e}</span>`}<small><span class="coin sm">📄</span>${L.num(price)}</small></button>`).join('')}</div>
+      <div class="throw-items" role="radiogroup">${P.ITEMS.map(([id, e, price]) => `<button class="ti${id === pick ? ' on' : ''}${coins < price ? ' poor' : ''}" data-act="throw-pick" data-it="${id}" role="radio" aria-checked="${id === pick}" aria-label="${esc(names[id])}">${id === pick && P.hasLot(e) ? `<i class="lot" data-lot="${codeOf(e)}" data-key="ti-${id}" data-fb="${glyph(e)}"></i>` : `<span class="ti-e">${glyph(e)}</span>`}<small><span class="coin sm">📄</span>${L.num(price)}</small></button>`).join('')}</div>
       <div class="throw-friends">${friends.map((u) => `<button class="tf" data-act="throw" data-to="${esc(u)}"><span class="tf-st pl-st">${P.mascot(u, 'play')}</span><b dir="auto">${esc(D.name(u))}</b></button>`).join('')}</div>
     </section>`;
   }
@@ -154,7 +164,11 @@
   V.actions['throw-pick'] = (a) => {
     pick = a.dataset.it;
     U.store.set('throwPick', pick);
+    // the strip slides (25 things): the re-draw keeps it where it was
+    const x = (a.closest('.throw-items') || {}).scrollLeft || 0;
     V.render();
+    const strip = document.querySelector('.playc .throw-items');
+    if (strip) strip.scrollLeft = x;
   };
   V.actions.throw = (a) => P.throwAt(a.dataset.to, pick, a.querySelector('.tf-st'), `.playc .tf[data-to="${CSS.escape(a.dataset.to)}"] .tf-st`);
   P.throwAt = async (to, it, targetEl, sel) => {
@@ -166,7 +180,8 @@
     vib(15);
     const from = document.querySelector('.playc .coins') || document.body;
     if (targetEl) await fly(item[1], from, targetEl).then((at) => P.effect(targetEl, it, at, sel));
-    await D.set(`throws/${D.newId()}`, { by: S.me, to, it, at: U.nowIso() }).catch(() => U.toast(L('ماوصلتش، جرّب تاني', "Didn't go through — try again", 'لم تصل، حاول مجددًا'), 'warn'));
+    // e/p/m: the emoji, price and mood, so an app that doesn't know this id yet still draws and counts it
+    await D.set(`throws/${D.newId()}`, { by: S.me, to, it, e: item[1], p: item[2], m: item[4], at: U.nowIso() }).catch(() => U.toast(L('ماوصلتش، جرّب تاني', "Didn't go through — try again", 'لم تصل، حاول مجددًا'), 'warn'));
   };
 
   /* My «ورقات» as a chip: what I can spend now (the pages read in the app in its title), a tap goes to the members,
@@ -193,9 +208,9 @@
     f.style.left = a.x + 'px';
     f.style.top = a.y + 'px';
     document.body.appendChild(f);
-    if (A.Lot) A.Lot.play(f, codeOf(emoji), { fallback: emoji, detached: true });
-    else f.textContent = emoji;
-    const soft = ['🎈', '🌧️', '🐝', '👻', '🕷️'].includes(emoji);
+    if (A.Lot && P.hasLot(emoji)) A.Lot.play(f, codeOf(emoji), { fallback: glyph(emoji), detached: true });
+    else f.textContent = glyph(emoji);
+    const soft = ['🎈', '🌧️', '🐝', '👻', '🕷️', '☕', '👑', '🛸', '🌊'].includes(emoji);
     const spin = soft ? 0 : 720;
     const mid = { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - 110 };
     const kf = [];
@@ -213,7 +228,7 @@
     for (let k = 0; k < 7; k++) {
       const h = document.createElement('span');
       h.className = 'pl-float';
-      h.textContent = set[k % set.length];
+      h.textContent = glyph(set[k % set.length]);
       h.style.left = at.x + (Math.random() * 70 - 35) + 'px';
       h.style.top = at.y + (Math.random() * 20 - 10) + 'px';
       h.style.animationDelay = k * 70 + 'ms';
@@ -221,12 +236,52 @@
       setTimeout(() => h.remove(), 1800);
     }
   }
+  /* A smooth blob through points around an ellipse (k = each point's share of the radius). */
+  const blob = (cx, cy, rx, ry, k) => {
+    const p = k.map((r, i) => { const a = (i / k.length) * Math.PI * 2; return [cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r]; });
+    const mid = (a, b) => `${((a[0] + b[0]) / 2).toFixed(1)} ${((a[1] + b[1]) / 2).toFixed(1)}`;
+    let d = `M${mid(p[p.length - 1], p[0])}`;
+    p.forEach((q, i) => { d += `Q${q[0].toFixed(1)} ${q[1].toFixed(1)} ${mid(q, p[(i + 1) % p.length])}`; });
+    return d + 'Z';
+  };
+  /* The egg: it cracks on the head (a burst, the two half-shells pop off and fall), then the white runs down in
+     drips and the yolk slides slowly down the face. One SVG in the character's box (100 = the box). */
+  const EGG = (() => {
+    const pow = [200, 232, 308, 340, 165, 15].map((a) => { const r = (a * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r); return `<line x1="${(50 + c * 15).toFixed(1)}" y1="${(16 + s * 15).toFixed(1)}" x2="${(50 + c * 23).toFixed(1)}" y2="${(16 + s * 23).toFixed(1)}"/>`; }).join('');
+    const zig = 'M50 1L47 6L51 10L47 15L51 20L48 27';
+    // a drip: tapering from the splat's edge to a round drop at its end
+    const drip = (x, y, w, h) => {
+      const r = w * 0.42, f = (n) => n.toFixed(1);
+      return `M${f(x - w)} ${y}C${f(x - w * 0.45)} ${y + 3} ${f(x - w * 0.45)} ${f(y + h * 0.4)} ${f(x - r)} ${f(y + h - r)}A${f(r)} ${f(r)} 0 1 0 ${f(x + r)} ${f(y + h - r)}C${f(x + w * 0.45)} ${f(y + h * 0.4)} ${f(x + w * 0.45)} ${y + 3} ${f(x + w)} ${y}Z`;
+    };
+    const drips = [[28, 48, 4, 20, 0.25], [40, 53, 5.5, 32, 0.4], [57, 53, 4.5, 19, 0.6], [70, 47, 3.6, 27, 0.35]]
+      .map(([x, y, w, h, dl]) => `<path class="eg-d" style="animation-delay:${dl}s" d="${drip(x, y, w, h)}"/>`).join('');
+    return `<div class="pl-egg"><svg viewBox="0 0 100 100" aria-hidden="true"><defs>
+      <radialGradient id="pl-eg-y" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#fff2a0"/><stop offset=".4" stop-color="#ffc21a"/><stop offset="1" stop-color="#ee8a00"/></radialGradient>
+      <linearGradient id="pl-eg-d" x1="0" x2="1"><stop offset="0" stop-color="#efe6cf"/><stop offset=".45" stop-color="#fffdf6"/><stop offset="1" stop-color="#e9dfc4"/></linearGradient></defs>
+      <g class="eg-pow" stroke="#f5a300" stroke-width="2.6" stroke-linecap="round">${pow}</g>
+      <g class="eg-white">
+        <g fill="url(#pl-eg-d)" fill-opacity=".85" stroke="#c4ad7e" stroke-opacity=".45" stroke-width=".6">${drips}<circle class="eg-fall" cx="40" cy="88" r="3.4"/></g>
+        <g fill="#fffef8" fill-opacity=".8" stroke="#c4ad7e" stroke-opacity=".7" stroke-width=".8"><path d="${blob(50, 36, 33, 20, [1, 0.74, 1.16, 0.86, 1.08, 0.72, 1.18, 0.84, 1.06, 0.78, 1.16, 0.82, 1, 0.8, 1.1, 0.76])}"/>
+          <circle cx="11" cy="27" r="3.4"/><circle cx="90" cy="30" r="2.8"/><circle cx="18" cy="56" r="2.2"/><circle cx="86" cy="55" r="3.2"/><circle cx="50" cy="9" r="2.2"/></g>
+        <g fill="#fff"><ellipse cx="31" cy="29" rx="8" ry="2.6" transform="rotate(-22 31 29)"/><ellipse cx="70" cy="45" rx="4.5" ry="1.7" transform="rotate(18 70 45)"/><circle cx="63" cy="25" r="1.6"/></g></g>
+      <g class="eg-yolk"><rect class="eg-trail" x="48.5" y="36" width="10" height="32" rx="5" fill="#ffc21a" opacity=".5"/>
+        <g class="eg-yb"><ellipse cx="53.5" cy="36" rx="12" ry="10.5" fill="url(#pl-eg-y)" stroke="#d97400" stroke-opacity=".5" stroke-width=".8"/><ellipse cx="49" cy="32" rx="4" ry="2.3" fill="#fff" opacity=".85" transform="rotate(-25 49 32)"/></g></g>
+      <g class="eg-sh l" fill="#fbf3e2" stroke="#c9b083" stroke-width="1" stroke-linejoin="round"><path d="${zig}A10 13 0 0 1 50 1Z"/></g>
+      <g class="eg-sh r" fill="#f6ead3" stroke="#c9b083" stroke-width="1" stroke-linejoin="round"><path d="${zig}A10 13 0 0 0 50 1Z"/></g>
+    </svg></div>`;
+  })();
   const SPLAT = (col, hi, cake) => `<svg viewBox="0 0 100 100" class="pl-splat"><g fill="${col}"${cake ? ' stroke="#f2c9b8" stroke-width="1.5"' : ''}><path d="M50 18c9 0 13 9 21 8s14 9 9 18 4 15-4 21-8 15-18 13-14 6-21 0-15-5-15-15-10-12-4-21 6-17 15-17 9-7 17-7z" opacity=".94"/><circle cx="22" cy="22" r="5"/><circle cx="84" cy="30" r="4"/><circle cx="16" cy="70" r="4"/><circle cx="82" cy="78" r="6"/><rect class="drip" x="40" y="70" width="6" height="16" rx="3"/><rect class="drip" x="58" y="72" width="5" height="12" rx="2.5"/></g><g fill="${hi}" opacity=".8"><circle cx="40" cy="38" r="4"/><circle cx="58" cy="46" r="3"/>${cake ? '<circle cx="48" cy="30" r="3" fill="#e5352b"/>' : ''}</g></svg>`;
   /* The effect plays on a copy of the character laid over it, above everything: the screen under it may draw
      itself again meanwhile (the throw being saved re-draws the members list), and that must not cut it short.
      sel finds the character again after such a re-draw, so the copy stays on it and the one underneath stays
      hidden until the copy goes. */
+  const stages = new Map(); // the character (its selector, or the element) → the effect on it now
   function stage(el, sel, ms) {
+    // a second throw at the same character before the first one ended: the first copy goes at once (two copies
+    // would show twice when one moves, as in the UFO's lift)
+    const prev = stages.get(sel || el);
+    if (prev) prev();
     const r0 = el.getBoundingClientRect();
     const box = document.createElement('div');
     box.className = 'pl-st pl-stage';
@@ -252,20 +307,29 @@
       requestAnimationFrame(follow);
     };
     follow();
-    setTimeout(() => {
+    const key = sel || el;
+    const timer = setTimeout(() => {
       alive = false;
+      if (stages.get(key) === drop) stages.delete(key);
       const t = find();
       if (t) t.style.visibility = '';
       box.classList.add('out');
       setTimeout(() => box.remove(), 220);
     }, ms);
+    const drop = () => {
+      alive = false;
+      clearTimeout(timer);
+      box.remove(); // the character underneath stays hidden: the new copy takes over
+    };
+    stages.set(key, drop);
     return box;
   }
   /* What it does to the character in el: happy things make it bounce, pranks make it sad (and messy). */
-  P.effect = (el0, it, at, sel) => {
-    const [, e, , kind, mood] = P.item(it);
+  const MOODS = ['pl-happy', 'pl-sad', 'pl-squish', 'pl-shiver', 'pl-dizzy', 'pl-scared', 'pl-sway', 'pl-drum', 'pl-glow', 'pl-hop', 'pl-jolt', 'pl-abduct', 'pl-sob'];
+  P.effect = (el0, it, at, sel, t) => {
+    const [, e, , kind, mood] = P.item(it, t);
     at = at || center(el0);
-    vib(mood === 'sad' ? [20, 30, 20] : 20);
+    vib(({ drum: [40, 140, 20, 90, 20, 230, 40, 140, 20, 90, 20], ring: [70, 50, 70, 50, 70, 50, 70], egg: [30, 25, 70] })[kind] || (mood === 'sad' ? [20, 30, 20] : 20));
     const el = stage(el0, sel, 3400);
     const ov = (html, ms) => {
       const o = document.createElement('div');
@@ -275,19 +339,37 @@
       setTimeout(() => o.remove(), ms);
       return o;
     };
-    el.classList.remove('pl-happy', 'pl-sad', 'pl-squish', 'pl-shiver', 'pl-dizzy', 'pl-scared');
+    el.classList.remove(...MOODS);
     void el.offsetWidth;
     const moodCls = {
       tomato: 'pl-squish', cake: 'pl-squish', pizza: 'pl-squish', ice: 'pl-shiver', rain: 'pl-shiver', zap: 'pl-dizzy', bomb: 'pl-dizzy', bee: 'pl-scared', spider: 'pl-scared', boo: 'pl-scared',
+      egg: 'pl-squish', splash: 'pl-shiver', bonk: 'pl-dizzy', onion: 'pl-sob', ring: 'pl-jolt', ufo: 'pl-abduct',
     }[kind];
-    el.classList.add(mood === 'happy' ? 'pl-happy' : moodCls || 'pl-sad');
-    if (mood === 'sad') setTimeout(() => { el.classList.add('pl-sad'); }, 650); // then it sulks for a moment
-    setTimeout(() => el.classList.remove('pl-happy', 'pl-sad', 'pl-squish', 'pl-shiver', 'pl-dizzy', 'pl-scared'), 3200);
-    const lot = (code, cls, ms) => {
-      const o = ov(`<div class="${cls}"><i class="lot"></i></div>`, ms);
-      if (A.Lot) A.Lot.play(o.querySelector('.lot'), code, { fallback: '' });
+    const happyCls = { sip: 'pl-sway', drum: 'pl-drum', magic: 'pl-glow', crown: 'pl-hop' }[kind];
+    el.classList.add(mood === 'happy' ? happyCls || 'pl-happy' : moodCls || 'pl-sad');
+    // then it sulks for a moment (after its own move: the sulk takes over the character's animation)
+    const sulk = { splash: 1450, bonk: 1800, ring: 1300, onion: 0, ufo: 0 }[kind];
+    if (mood === 'sad' && sulk !== 0) setTimeout(() => { el.classList.add('pl-sad'); }, sulk || 650);
+    setTimeout(() => el.classList.remove(...MOODS), 3200);
+    // an animated emoji in the box (its plain emoji while it loads or offline); inner = more parts beside it
+    const lot = (code, cls, ms, fb, inner = '') => {
+      const o = ov(`<div class="${cls}"><i class="lot">${fb ? glyph(fb) : ''}</i>${inner}</div>`, ms);
+      if (A.Lot) A.Lot.play(o.querySelector('.lot'), code, { fallback: fb ? glyph(fb) : '' });
+      return o;
     };
-    if (kind === 'tomato') { ov(SPLAT('#e5352b', '#ffd1c9'), 3200); floats(at, ['😭', '🍅', '😤']); }
+    const parts = (cls, n) => Array.from({ length: n }, (_, i) => `<i class="${cls} ${cls}${i + 1}"></i>`).join('');
+    if (kind === 'egg') { ov(EGG, 3300); floats(at, ['😖', '🥚', '😤']); }
+    else if (kind === 'sip') { lot('2615', 'pl-cup', 3200, '☕', parts('pl-steam', 3)); floats(at, ['😌', '☕', '✨']); }
+    else if (kind === 'drum') { lot('1f941', 'pl-drumk', 3100, '🥁'); ov(parts('pl-beat', 3), 3100); floats(at, ['🎶', '🥁', '🎵']); }
+    else if (kind === 'magic') { lot('1fa84', 'pl-wand', 1700, '🪄'); ov(`<i class="pl-halo">${parts('pl-spk', 6)}</i>`, 3200); floats(at, ['🪄', '✨', '🌟', '💫']); }
+    else if (kind === 'crown') { lot('1f451', 'pl-crown', 3400, '👑', parts('pl-glint', 3)); floats(at, ['👑', '✨', '🌟']); }
+    else if (kind === 'ring') { lot('23f0', 'pl-alarm', 2700, '⏰', parts('pl-arc', 2)); floats(at, ['⏰', '😳', '‼️']); }
+    else if (kind === 'ufo') { lot('1f6f8', 'pl-ufo', 3300, '🛸', '<i class="pl-beam"></i>'); setTimeout(() => vib(40), 2350); floats(at, ['🛸', '😵', '👽']); }
+    else if (kind === 'onion') { lot('1f9c5', 'pl-onion', 3200, '🧅'); ov(`<i class="pl-tears">${parts('pl-tear', 2)}${parts('pl-spurt', 4)}</i>`, 3100); floats(at, ['😭', '🧅', '💧']); }
+    else if (kind === 'bonk') { lot('26bd', 'pl-ball', 2000, '⚽'); ov(`<i class="pl-stars">${parts('pl-star', 3)}</i>`, 2700); floats(at, ['💫', '⚽', '😵']); }
+    else if (kind === 'splash') { lot('1f30a', 'pl-wave', 1100, '🌊'); ov(`<i class="pl-wet">${parts('pl-spray', 6)}${parts('pl-drop', 5)}<b class="pl-puddle"></b></i>`, 3200); floats(at, ['💦', '🌊', '🥶']); }
+    else if (kind === 'gen') floats(at, [e, '✨', mood === 'sad' ? '😵' : '😊']);
+    else if (kind === 'tomato') { ov(SPLAT('#e5352b', '#ffd1c9'), 3200); floats(at, ['😭', '🍅', '😤']); }
     else if (kind === 'cake') { ov(SPLAT('#fff6ee', '#ff9ac2', true), 3200); floats(at, ['😭', '🎂', '😤']); }
     else if (kind === 'pizza') { ov(SPLAT('#f7c04a', '#e5352b'), 3000); floats(at, ['😩', '🍕', '😤']); }
     else if (kind === 'pop') { floats(at, ['🎉', '✨', '🎊']); U.confetti && U.confetti(0.4); }
@@ -361,7 +443,7 @@
     const end = () => {
       markSeen(list[list.length - 1].at);
       const who = [...new Set(list.map((t) => t.by))].slice(0, 2);
-      const sum = `${[...new Set(shown.map((t) => P.item(t.it)[1]))].join(' ')} ${L('من', 'from', 'من')} ${who.map((u) => D.name(u)).join(L(' و', ' & ', ' و'))} — `;
+      const sum = `${[...new Set(shown.map((t) => glyph(P.item(t.it, t)[1])))].join(' ')} ${L('من', 'from', 'من')} ${who.map((u) => D.name(u)).join(L(' و', ' & ', ' و'))} — `;
       cap.textContent = sum + (list.length > shown.length ? L(`و${L.num(list.length - shown.length)} كمان — عايز ترد؟`, `and ${list.length - shown.length} more — throw something back?`, `و${L.num(list.length - shown.length)} غيرها — أتريد الرد؟`) : L('عايز ترد؟ 😏', 'Throw something back? 😏', 'أتريد الرد؟ 😏'));
       const acts = box.querySelector('.pl-sc-acts');
       acts.hidden = false;
@@ -372,13 +454,15 @@
       if (skip || !box.isConnected) return;
       if (i >= shown.length) return end();
       const t = shown[i++];
-      const item = P.item(t.it);
+      const item = P.item(t.it, t);
+      const g = glyph(item[1]);
       fromBox.innerHTML = `<span class="pl-st sm">${P.mascot(t.by, 'scene-from')}</span><small>${esc(D.name(t.by))}</small>`;
       if (A.Lot) A.Lot.mount(fromBox);
-      cap.textContent = L(`${names[t.it] || ''} ${item[1]} من ${D.name(t.by)}`, `${names[t.it] || ''} ${item[1]} from ${D.name(t.by)}`, `${names[t.it] || ''} ${item[1]} من ${D.name(t.by)}`);
+      cap.textContent = L(`${names[t.it] || ''} ${g} من ${D.name(t.by)}`, `${names[t.it] || ''} ${g} from ${D.name(t.by)}`, `${names[t.it] || ''} ${g} من ${D.name(t.by)}`);
       setTimeout(() => fly(item[1], fromBox, me).then((at) => {
-        P.effect(me, t.it, at);
-        setTimeout(next, 1500);
+        P.effect(me, t.it, at, null, t);
+        // the longer effects play out before the next thing comes
+        setTimeout(next, { egg: 2700, ufo: 2900, crown: 2300, onion: 2400, drum: 2300, splash: 2000, bonk: 1900, ring: 1900, sip: 1900, magic: 1900 }[item[3]] || 1500);
       }), 400);
     };
     box.addEventListener('click', (e) => {
@@ -402,15 +486,33 @@
   /* Throw at one person (from the scene's «ردّ», or a member's menu). */
   P.throwSheet = (to) => {
     const names = ITEM_NAME();
+    const have = (n) => L(`معاك ${L.num(n)} ورقة`, `You have ${n} sheets`, `لديك ${L.num(n)} ورقة`);
+    const coins = P.coins();
     const api = V.sheet({
       title: L(`ارمي حاجة على ${esc(D.name(to))}`, `Throw something at ${esc(D.name(to))}`, `ارمِ شيئًا على ${esc(D.name(to))}`),
       html: `<div class="ts"><div class="ts-to"><span class="pl-st">${P.mascot(to, 'sheet')}</span></div>
-        <p class="muted sm"><span class="coin sm">📄</span> ${L(`معاك ${L.num(P.coins())} ورقة`, `You have ${P.coins()} sheets`, `لديك ${L.num(P.coins())} ورقة`)}</p>
-        <div class="throw-items">${P.ITEMS.map(([id, e, price]) => `<button class="ti${P.coins() < price ? ' poor' : ''}" data-it="${id}" aria-label="${esc(names[id])}"><span class="ti-e">${e}</span><span class="ti-n" aria-hidden="true">${esc(names[id])}</span><small><span class="coin sm">📄</span>${L.num(price)}</small></button>`).join('')}</div></div>`,
+        <p class="muted sm"><span class="coin sm">📄</span> <span class="ts-n">${have(coins)}</span></p>
+        <div class="throw-items">${P.ITEMS.map(([id, e, price]) => `<button class="ti${coins < price ? ' poor' : ''}" data-it="${id}" data-p="${price}" aria-label="${esc(names[id])}"><span class="ti-e">${glyph(e)}</span><span class="ti-n" aria-hidden="true">${esc(names[id])}</span><small><span class="coin sm">📄</span>${L.num(price)}</small></button>`).join('')}</div></div>`,
+      // after a throw (or pages read meanwhile): the count and the things I can't pay for follow, in place (a
+      // re-draw would cut the effect on the character short)
+      onData: (body) => {
+        const n = P.coins();
+        const c = body.querySelector('.ts-n');
+        if (c) c.textContent = have(n);
+        for (const b of body.querySelectorAll('.ti[data-p]')) b.classList.toggle('poor', n < +b.dataset.p);
+      },
       onMount: (body) =>
         body.addEventListener('click', (e) => {
           const b = e.target.closest('[data-it]');
-          if (b) P.throwAt(to, b.dataset.it, body.querySelector('.ts-to .pl-st'));
+          if (!b) return;
+          const st = body.querySelector('.ts-to .pl-st');
+          const sh = body.closest('.sheet');
+          // a thing low in the list, with the friend scrolled out of sight: back up to them first, then throw
+          if (sh && st && sh.scrollTop > 0 && st.getBoundingClientRect().top < sh.getBoundingClientRect().top + 60) {
+            sh.scrollTo({ top: 0, behavior: 'smooth' });
+            return setTimeout(() => P.throwAt(to, b.dataset.it, st), 380);
+          }
+          P.throwAt(to, b.dataset.it, st);
         }),
     });
     return api;
@@ -491,6 +593,9 @@
     io.observe(card.querySelector('.arena') || card);
   });
   P._replaying = () => replaying;
+  /* The boss replay or the «beaten» moment after it is on screen: a level-up or a «first time» sheet waits (P.busy). */
+  let winUntil = 0;
+  P.busy = () => replaying || (Date.now() < winUntil && !!document.querySelector('.cweek.boss .arena'));
   function replay(card, b, seq) {
     const arena = card.querySelector('.arena');
     if (!arena) return;
@@ -525,6 +630,7 @@
       for (const [m, t] of small) m.querySelector('small').textContent = t;
       hp = b.hp;
       setHp(true);
+      if (b.dead && arena.isConnected) winUntil = Date.now() + 4500; // the monster goes down, then the prize: a moment of its own
       const mon = arena.querySelector('.ar-mon');
       const done = () => {
         arena.removeAttribute('data-rt-skip');

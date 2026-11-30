@@ -151,14 +151,18 @@
             ? `<button class="btn jade sm" data-act="mark-wirds" data-b="${esc(b.id)}" data-ws="${esc(ready.map((x) => x.id).join(','))}">${icon('check')}${L(`علّم الأوراد ${L.num(ready[0].n)}–${L.num(ready[ready.length - 1].n)} خلصوا`, `Mark portions ${ready[0].n}–${ready[ready.length - 1].n} done`, `علّم أنك أنهيت الأوراد ${L.num(ready[0].n)}–${L.num(ready[ready.length - 1].n)}`)}</button>`
             : `<span>${icon('bolt')}${L(`اقرا ${L.count(Math.min(10, bh.pages), 'page')} بس النهارده وانت كده بتقرّب`, `Just ${Math.min(10, bh.pages)} pages today and you're closer`, `اقرأ ${L.count(Math.min(10, bh.pages), 'page')} فقط اليوم وستقترب`)}</span><button class="btn ghost sm" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}">${icon('play', 'flip-rtl')}${L(`يلا ${L.count(Math.min(10, bh.pages), 'page')}`, `Go: ${Math.min(10, bh.pages)} pages`, `هيا: ${L.count(Math.min(10, bh.pages), 'page')}`)}</button>`}
           <button class="lnk" data-act="catch-up" data-b="${esc(b.id)}">${L('خطة اللحاق', 'Catch-up plan')}</button>
+          ${offerCatch(b, bh) ? `<button class="btn ghost sm cu-with" data-act="join-sheet" data-m="catch" data-b="${esc(b.id)}">${icon('users')}${L('كمّل مع الحلقة من النهارده', 'Go on with the circle from today', 'أكمل مع الحلقة من اليوم')}</button>` : ''}
         </div>`
       : '';
+    // reading from the start at my own pace (or portions from before I joined): when two a day catch the circle up
+    const s0 = G.startOf(b);
+    const slowLine = s0.k === 'slow' || st === 'pre' || st === 'skip' ? V.catchUpLine(b) : '';
     // Beside the cover, all the details: the book, this portion, its chapter and ONE status line (how much, how
     // long) — no extra rows across the card. The finish-date forecast lives on the book page and only comes here
     // when it says I'm behind the plan. Then the path, one full-width read button, and a quiet row of two text
     // buttons: «خلّصته» and «مستعجل؟».
     const f = G.forecast(b);
-    const extra = `${G.gapDay(b) ? `<p class="hi-gap">🔄 ${behind ? L('النهارده يوم تعويض: الحق اللي فاتك', 'Today is a catch-up day: catch up', 'اليوم يوم تعويض: الحق ما فاتك') : L('النهارده يوم تعويض: مفيش ورد جديد', 'Today is a catch-up day: no new portion', 'اليوم يوم تعويض: لا ورد جديد')}</p>` : ''}${f && f.diff != null && f.diff < 0 && !behind ? heroForecast(b) : ''}`;
+    const extra = `${G.gapDay(b) ? `<p class="hi-gap">🔄 ${behind ? L('النهارده يوم تعويض: الحق اللي فاتك', 'Today is a catch-up day: catch up', 'اليوم يوم تعويض: الحق ما فاتك') : L('النهارده يوم تعويض: مفيش ورد جديد', 'Today is a catch-up day: no new portion', 'اليوم يوم تعويض: لا ورد جديد')}</p>` : ''}${slowLine ? `<p class="hi-slow">${icon('flag')}<span>${slowLine}</span></p>` : f && f.diff != null && f.diff < 0 && !behind ? heroForecast(b) : ''}`;
     return `<section class="card wcard hero${behind ? ' behind' : ''}">
       ${head(`${behind ? `<span class="tag late">${L(`متأخر ${L.count(bh.late.length, 'wird')}`, `${bh.late.length} portion${bh.late.length > 1 ? 's' : ''} behind`, `متأخر بـ${L.count(bh.late.length, 'wird')}`)}</span>` : ''}<p class="hi-w">${L(`الورد ${L.num(w.n)} • ص ${L.num(w.from)}–${L.num(w.to)}`, `Portion ${w.n} • p. ${w.from}–${w.to}`)}</p>
         ${A.Hd && A.Hd.portionLine(b.id, w) ? `<p class="hi-hd">${icon('list')}<span dir="auto">${esc(A.Hd.portionLine(b.id, w))}</span></p>` : ''}
@@ -219,15 +223,24 @@
       const done = !!(p && p.done && p.done[w.id]);
       const at = live.has(uid) ? live.get(uid) : (p && p.last) || 0;
       const f = done ? 1 : at < w.from ? 0 : U.clamp((at - w.from + 1) / total, 0, 0.94);
-      return { uid, done, at, f, live: live.has(uid), t: done ? p.done[w.id] : '' };
+      const started = done || at >= w.from || !!(p && U.rangesCountIn(p.seen, w.from, w.to));
+      return { uid, done, at, f, started, live: live.has(uid), t: done ? p.done[w.id] : '' };
     });
     const me = rows.find((r) => r.uid === S.me);
     const doneRows = rows.filter((r) => r.done).sort((a, b2) => String(a.t).localeCompare(String(b2.t)));
-    const first = doneRows[0];
     const liveOther = rows.find((r) => r.live && r.uid !== S.me);
+    // The pill goes to whoever needs it: someone who hasn't started a portion that is due gets «شجّع»; else the
+    // latest to finish gets «بارك» (the same cheer doc with why: 'done'); never a name I already cheered today.
+    const today = U.today();
+    const cheered = new Set([...S.pokes.values()].filter((p) => p.from === S.me && p.kind === 'cheer' && U.isoKey(p.at) === today).map((p) => p.to));
+    const others = rows.filter((r) => r.uid !== S.me && !cheered.has(r.uid));
+    const idle = w.due <= today ? others.find((r) => !r.started) : null;
+    const fresh = idle ? null : others.filter((r) => r.done).sort((a, b2) => String(b2.t).localeCompare(String(a.t)))[0];
     let action = '';
-    if (D.canWrite() && first && first.uid !== S.me)
-      action = `<button class="pill lapis" data-act="poke" data-to="${esc(first.uid)}" data-kind="cheer" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('clap')}${L(`شجّع ${esc(D.name(first.uid))}`, `Cheer ${esc(D.name(first.uid))}`)}</button>`;
+    if (D.canWrite() && idle)
+      action = `<button class="pill lapis" data-act="poke" data-to="${esc(idle.uid)}" data-kind="cheer" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('clap')}${L(`شجّع <bdi>${esc(D.name(idle.uid))}</bdi>`, `Cheer <bdi>${esc(D.name(idle.uid))}</bdi> on`, `شجّع <bdi>${esc(D.name(idle.uid))}</bdi>`)}</button>`;
+    else if (D.canWrite() && fresh)
+      action = `<button class="pill lapis" data-act="poke" data-to="${esc(fresh.uid)}" data-kind="cheer" data-why="done" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('sparkle')}${L(`بارك لـ<bdi>${esc(D.name(fresh.uid))}</bdi>`, `Congratulate <bdi>${esc(D.name(fresh.uid))}</bdi>`, `هنّئ <bdi>${esc(D.name(fresh.uid))}</bdi>`)}</button>`;
     else if (liveOther) action = `<button class="pill jade" data-act="read" data-b="${esc(b.id)}" ${liveOther.at ? `data-p="${liveOther.at}"` : ''}><span class="pulse"></span>${L(`اقرا مع ${esc(D.name(liveOther.uid))}`, `Read with ${esc(D.name(liveOther.uid))}`, `اقرأ مع ${esc(D.name(liveOther.uid))}`)}</button>`;
     // One row per member: their place in the portion, never piled on top of each other.
     const order = rows.slice().sort((a, b2) => b2.f - a.f || (a.uid === S.me ? -1 : 1));
@@ -245,7 +258,7 @@
     if (tab === 'now')
       pane = `<ul class="rc-rows">${shown.map(rowHtml).join('')}</ul>
       <div class="rc-labels"><span>${L('ص', 'p.')} ${L.num(w.from)} – ${L.num(w.to)}</span><span>${doneRows.length ? L(`${L.num(doneRows.length)} من ${L.num(members.length)} خلّصوا`, `${doneRows.length} of ${members.length} done`, `${L.num(doneRows.length)} من ${L.num(members.length)} أنهوا`) : L('لسه محدش خلّصه', 'Nobody has finished it yet', 'لم يُنهِه أحد بعد')}</span>${order.length > shown.length || raceOpen ? `<button class="lnk sm rc-more" data-act="race-more" aria-expanded="${raceOpen}">${raceOpen ? L('اعرض أقل', 'Show fewer', 'اعرض أقل') : L(`اعرض الكل (${L.num(order.length)})`, `Show all (${order.length})`, `اعرض الكل (${L.num(order.length)})`)}</button>` : ''}</div>
-      ${iAmBehind ? `<p class="rc-behind">${L(`الحلقة في الورد ${L.num(grp.n)} وإنت لسه في الورد ${L.num(mine.n)} — شد حيلك وهتلحقهم`, `The circle is on portion ${grp.n}, you're on ${mine.n} — you can catch up`, `الحلقة في الورد ${L.num(grp.n)} وأنت ما زلت في الورد ${L.num(mine.n)} — اجتهد وستلحق بهم`)}</p>` : ''}`;
+      ${iAmBehind && /pre|skip/.test(G.wirdStatus(b, mine)) ? `<p class="rc-behind">${L(`الحلقة في الورد ${L.num(grp.n)} وإنت بتبدأ من الورد ${L.num(mine.n)}`, `The circle is on portion ${grp.n}, you're starting from ${mine.n}`, `الحلقة في الورد ${L.num(grp.n)} وأنت تبدأ من الورد ${L.num(mine.n)}`)}${V.catchUpLine(b) ? ` — ${V.catchUpLine(b)}` : ''}</p>` : iAmBehind ? `<p class="rc-behind">${L(`الحلقة في الورد ${L.num(grp.n)} وإنت لسه في الورد ${L.num(mine.n)} — شد حيلك وهتلحقهم`, `The circle is on portion ${grp.n}, you're on ${mine.n} — you can catch up`, `الحلقة في الورد ${L.num(grp.n)} وأنت ما زلت في الورد ${L.num(mine.n)} — اجتهد وستلحق بهم`)}</p>` : ''}`;
     else if (tab === 'all') pane = raceAll(b, members, grp || w);
     else pane = raceBook(b, members, live);
     return `<section class="card race sect" data-b="${esc(b.id)}">
@@ -293,6 +306,7 @@
     const today = U.today();
     const people = members.slice().sort((x, y) => (x === S.me ? -1 : y === S.me ? 1 : 0));
     const missed = [];
+    const greys = new Set(); // «قبل ما تنضم» / «فوّتها» shown: they go in the key
     let head = '<span class="rc-mx-n"></span>';
     for (const w of ws) head += `<button class="rc-mx-h${w.id === cur.id ? ' cur' : ''}" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" aria-label="${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}">${L.num(w.n)}</button>`;
     let body = '';
@@ -304,19 +318,23 @@
         const done = !!(p && p.done && p.done[w.id]);
         const seen = !done && U.rangesCountIn(p && p.seen, w.from, w.to);
         const f = seen ? Math.max(8, Math.round((seen / (w.to - w.from + 1)) * 100)) : 0; // how much of it, as a slice
-        const isLate = !done && w.due < today;
+        // due before they joined, or skipped by their choice: a grey dashed ring, never the red «فاته»
+        const st = !done && w.due < today ? G.wirdStatus(b, w, u) : '';
+        const isLate = st === 'late';
+        const grey = !seen && (st === 'pre' || st === 'skip') ? st : '';
+        if (grey) greys.add(grey);
         if (isLate) late++;
-        const t = done ? L('خلّص', 'done', 'أنهى') : isLate ? L('فاته', 'missed', 'فاته') : seen ? L('بدأ', 'started', 'بدأ') : L('لسه', 'not yet', 'ليس بعد');
-        body += `<i class="rc-mx-c${done ? ' d' : seen ? ' h' : ''}${isLate ? ' late' : ''}${w.id === cur.id ? ' cur' : ''}"${seen ? ` style="--f:${f}%"` : ''} title="${esc(D.name(u))} • ${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}: ${t}${seen ? ` (${L.of(seen, w.to - w.from + 1)})` : ''}"></i>`;
+        const t = done ? L('خلّص', 'done', 'أنهى') : isLate ? L('فاته', 'missed', 'فاته') : seen ? L('بدأ', 'started', 'بدأ') : grey ? G.preText(grey) : L('لسه', 'not yet', 'ليس بعد');
+        body += `<i class="rc-mx-c${done ? ' d' : seen ? ' h' : ''}${isLate ? ' late' : ''}${grey ? ' ' + grey : ''}${w.id === cur.id ? ' cur' : ''}"${seen ? ` style="--f:${f}%"` : ''} title="${esc(D.name(u))} • ${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}: ${t}${seen ? ` (${L.of(seen, w.to - w.from + 1)})` : ''}"></i>`;
       }
       if (late && u !== S.me) missed.push({ u, late });
     }
-    const names = missed.map((x) => `${esc(D.name(x.u))} (${L.num(x.late)})`).join('، ');
+    const names = missed.map((x) => `<bdi>${esc(D.name(x.u))}</bdi> (${L.num(x.late)})`).join(L('، ', ', '));
     const foot = missed.length
       ? `<div class="rc-missed"><small>${L(`فاتهم أوراد: ${names}`, `Behind: ${names}`, `فاتتهم أوراد: ${names}`)}</small>${D.canWrite() ? `<button class="pill lapis" data-act="cheer-missed" data-b="${esc(b.id)}" data-to="${esc(missed.map((x) => x.u).join(','))}">${icon('clap')}${missed.length > 1 ? L('شجّعهم كلهم', 'Cheer them all', 'شجّعهم جميعًا') : L(`شجّع ${esc(D.name(missed[0].u))}`, `Cheer ${esc(D.name(missed[0].u))}`)}</button>` : ''}</div>`
       : `<small class="rc-ok">${L('الحلقة كلها ماشية مع الخطة 👏', 'The whole circle is on track 👏', 'الحلقة كلها ماضية مع الخطة 👏')}</small>`;
     return `<div class="rc-mx-wrap"><div class="rc-mx" style="--n:${ws.length}">${head}${body}</div></div>
-      <p class="rc-key"><span><i class="rc-mx-c d"></i>${L('خلّص', 'Done', 'أنهى')}</span><span><i class="rc-mx-c h"></i>${L('بدأ', 'Started', 'بدأ')}</span><span><i class="rc-mx-c"></i>${L('لسه', 'Not yet', 'ليس بعد')}</span><span><i class="rc-mx-c late"></i>${L('فاته', 'Missed', 'فاته')}</span></p>
+      <p class="rc-key"><span><i class="rc-mx-c d"></i>${L('خلّص', 'Done', 'أنهى')}</span><span><i class="rc-mx-c h"></i>${L('بدأ', 'Started', 'بدأ')}</span><span><i class="rc-mx-c"></i>${L('لسه', 'Not yet', 'ليس بعد')}</span><span><i class="rc-mx-c late"></i>${L('فاته', 'Missed', 'فاته')}</span>${['pre', 'skip'].filter((k) => greys.has(k)).map((k) => `<span><i class="rc-mx-c ${k}"></i>${G.preText(k)}</span>`).join('')}</p>
       ${foot}`;
   }
 
@@ -378,6 +396,102 @@
     for (const u of to) if (await V.poke(u, 'cheer', { b: a.dataset.b, quiet: true })) sent++;
     U.toast(sent ? L(`التشجيع وصل لـ${L.count(sent, 'member')} 👏`, `Cheered ${sent} ${sent > 1 ? 'members' : 'member'} 👏`, `وصل التشجيع إلى ${L.count(sent, 'member')} 👏`) : L('اتبعت النهارده خلاص 🙂', 'Already sent today 🙂', 'أرسلته اليوم بالفعل 🙂'));
   };
+
+  /* ---------- a kind landing for a late joiner or someone far behind (round 34) ----------
+     One sheet, two edged tiles: start with the circle at its portion (the earlier ones «قبل ما تنضم», or «فوّتها»
+     for a member who fell behind; grey, no XP) or read from the first one at my own pace (a personal line: when
+     two portions a day catch the circle up). The choice is `prog.from` (G.startOf), so every phone paints it. */
+  const joinKey = (bid) => `joinAsk:${(A.P && A.P.circle && A.P.circle() && A.P.circle().id) || ''}:${bid}:${S.me}`;
+  V.catchUpLine = (b) => {
+    const c = G.catchUpDay(b);
+    if (!c) return '';
+    const day = L.weekdayLong(c.d);
+    const when = c.days <= 0 ? L('النهارده', 'today', 'اليوم') : c.days === 1 ? L('بكرة', 'tomorrow', 'غدًا') : c.days < 7 ? L(`يوم ${day}`, `on ${day}`, `يوم ${day}`) : L(`يوم ${L.dayShort(c.d)}`, `on ${L.dayShort(c.d)}`, `يوم ${L.dayShort(c.d)}`);
+    return L(`لو قريت ${L.count(c.k, 'wird')} في اليوم هتلحقهم ${when}`, `Read ${c.k} portions a day and you'll catch up ${when}`, `لو قرأت ${L.count(c.k, 'wird')} في اليوم فستلحق بهم ${when}`);
+  };
+  /* The offer on Today's behind row: 3 or more portions late since my last choice. */
+  const offerCatch = (b, bh) => {
+    const s = G.startOf(b);
+    const since = s.at ? U.isoKey(s.at) : '';
+    return D.canWrite() && bh.late.filter((w) => !since || w.due >= since).length >= 3;
+  };
+  V.joinSheet = (bid, mode = 'join') => {
+    const b = S.books.get(bid);
+    const grp = b && G.groupCurrent(b);
+    if (!grp || !D.canWrite()) return;
+    U.store.set(joinKey(bid), U.today());
+    const ws = G.wirds(b);
+    const p = D.prog(bid);
+    const done = (p && p.done) || {};
+    const gi = ws.indexOf(grp);
+    const grey = ws.slice(0, gi).filter((w) => !done[w.id]).length; // the ones that would turn grey
+    const first = ws.find((w) => !done[w.id]) || ws[0];
+    const mine = G.myCurrent(b);
+    const isCatch = mode === 'catch';
+    const k1 = isCatch ? 'catch' : 'join';
+    const t = `⁨${esc(b.title)}⁩`;
+    const lead = isCatch
+      ? L(`الحلقة في الورد ${L.num(grp.n)}${mine ? ` وإنت في الورد ${L.num(mine.n)}` : ''}. تحب تكمّل إزاي؟`, `The circle is on portion ${grp.n}${mine ? `, you're on ${mine.n}` : ''}. How would you like to go on?`, `الحلقة في الورد ${L.num(grp.n)}${mine ? ` وأنت في الورد ${L.num(mine.n)}` : ''}. كيف تحب أن تكمل؟`)
+      : L(`الحلقة بتقرا «${t}» ووصلت للورد ${L.num(grp.n)}. تحب تبدأ منين؟`, `The circle is reading “${t}” and has reached portion ${grp.n}. Where would you like to start?`, `الحلقة تقرأ «${t}» ووصلت إلى الورد ${L.num(grp.n)}. من أين تحب أن تبدأ؟`);
+    const sub1 = isCatch
+      ? L(`${grey ? `الـ${L.count(grey, 'wird')} اللي فاتوك هيبانوا «فوّتها» بالرمادي، من غير XP` : 'من الورد ده وإنت ماشي مع الحلقة'}`, `${grey ? `The ${L.count(grey, 'wird')} you missed show as “Skipped” in grey, with no XP` : 'From this one on you are with the circle'}`, `${grey ? `ستظهر الأوراد التي فاتتك (${L.num(grey)}) «تجاوزها» بالرمادي، بلا XP` : 'من هذا الورد تمضي مع الحلقة'}`)
+      : L(`${grey ? `الأوراد اللي قبله هتبان «قبل ما تنضم»، مش متأخرة عليك` : 'ومن هنا وإنت ماشي مع الحلقة'}`, `${grey ? 'The ones before it show as “Before joining”, never as late' : 'From here on you are with the circle'}`, `${grey ? 'تظهر الأوراد التي قبله «قبل الانضمام»، ولا تُحسب متأخرة' : 'ومن هنا تمضي مع الحلقة'}`);
+    const line = V.catchUpLine(b) || L('اقرا على راحتك، والحلقة مستنياك', 'Read at your own pace; the circle is waiting for you', 'اقرأ على راحتك، والحلقة في انتظارك');
+    const tile = (k, star, title, sub, on) => `<button type="button" class="js-o${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-k="${k}">${star}<span class="js-t"><b>${title}</b><small>${sub}</small></span><i class="js-tick" aria-hidden="true">${icon('check')}</i></button>`;
+    V.sheet({
+      title: isCatch ? L('نكمّل إزاي؟', 'How shall we go on?', 'كيف نكمل؟') : L('أهلًا بيك في الحلقة 👋', 'Welcome to the circle 👋', 'أهلًا بك في الحلقة 👋'),
+      cls: 'jsheet-s',
+      html: `<div class="jsheet">
+        <p class="js-lead">${lead}</p>
+        <div class="js-opts" role="radiogroup">
+          ${tile(k1, V.star(L.num(grp.n), 'gold'), isCatch ? L('كمّل مع الحلقة من النهارده', 'Go on with the circle from today', 'أكمل مع الحلقة من اليوم') : L(`ابدأ مع الحلقة من الورد ${L.num(grp.n)}`, `Start with the circle at portion ${grp.n}`, `ابدأ مع الحلقة من الورد ${L.num(grp.n)}`), sub1, true)}
+          ${tile('slow', V.star(L.num(first.n), 'lapis'), isCatch ? L('الحق اللي فاتني على مهلي', 'Catch up at my own pace', 'ألحق ما فاتني على مهلي') : L('ابدأ من الأول على مهلي', 'Start from the beginning at my pace', 'ابدأ من الأول على مهلي'), line, false)}
+        </div>
+        <div class="row-btns end"><button class="btn big full js-go">${L('يلا بينا', "Let's go", 'هيا بنا')}</button></div>
+      </div>`,
+      onMount: (body, api) => {
+        body.addEventListener('click', async (e) => {
+          const o = e.target.closest('.js-o');
+          if (o) {
+            body.querySelectorAll('.js-o').forEach((x) => {
+              x.classList.toggle('on', x === o);
+              x.setAttribute('aria-checked', String(x === o));
+            });
+            return;
+          }
+          if (!e.target.closest('.js-go')) return;
+          const k = (body.querySelector('.js-o.on') || {}).dataset.k || k1;
+          api.close();
+          const at = U.nowIso();
+          await D.saveProg(bid, { from: k === 'slow' ? { k, at } : { k, w: grp.id, n: grp.n, at } }).catch(() => {});
+          U.toast(k === 'slow' ? L('تمام! من الأول على راحتك 📖', 'Done! From the start, at your pace 📖', 'تمّ! من البداية على راحتك 📖') : L(`تمام! إنت مع الحلقة من الورد ${L.num(grp.n)} 🎉`, `Done! You're with the circle from portion ${grp.n} 🎉`, `تمّ! أنت مع الحلقة من الورد ${L.num(grp.n)} 🎉`));
+        });
+      },
+    });
+  };
+  V.actions['join-sheet'] = (a) => V.joinSheet(a.dataset.b, a.dataset.m);
+  /* Shown by itself once (per phone and book) to a member who joined while the book was under way and hasn't chosen
+     or finished a portion yet: on Today, never over another sheet or the open book. */
+  const wantsJoinSheet = (b) => {
+    if (!b || !D.canWrite() || !D.joined() || U.store.get(joinKey(b.id), '')) return false;
+    const ws = G.wirds(b);
+    const grp = G.groupCurrent(b);
+    if (!grp || ws.indexOf(grp) < 1 || !G.joinDay(b)) return false;
+    const p = D.prog(b.id);
+    if (p && (p.from || (p.done && Object.keys(p.done).length) || p.finished)) return false;
+    return G.joinDay(b) > ws[0].start; // joined after the plan began
+  };
+  let joinT = 0;
+  V.after.push(() => {
+    if (V.state.route !== 'home' || joinT) return;
+    const b = [...S.books.values()].find((x) => (x.status || 'reading') === 'reading' && wantsJoinSheet(x));
+    if (!b) return;
+    joinT = setTimeout(() => {
+      joinT = 0;
+      if (V.state.route !== 'home' || V.sheets.length || (A.R && A.R.isOpen && A.R.isOpen()) || !wantsJoinSheet(b)) return;
+      V.joinSheet(b.id, 'join');
+    }, 1200);
+  });
 
 
   /* Under the main card: today's quests as one quiet row («مهام النهارده ٢ من ٣», a step per quest towards the
@@ -468,7 +582,9 @@
       const b = S.books.get(p.b);
       const w = b && p.wid ? G.wirds(b).find((x) => x.id === p.wid) : null;
       const txt =
-        p.kind === 'cheer'
+        p.kind === 'cheer' && p.why === 'done'
+          ? L(`تهنئة من ${esc(D.name(p.from))}${w ? ` على الورد ${L.num(w.n)}` : ''} 🎉`, `<bdi>${esc(D.name(p.from))}</bdi> congratulates you${w ? ` on portion ${w.n}` : ''} 🎉`, `تهنئة من ${esc(D.name(p.from))}${w ? ` على الورد ${L.num(w.n)}` : ''} 🎉`)
+          : p.kind === 'cheer'
           ? L(`تشجيع من ${esc(D.name(p.from))} 👏`, `${esc(D.name(p.from))} is cheering you on 👏`)
           : L(`تذكير من ${esc(D.name(p.from))} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراية'} 👋`, `${esc(D.name(p.from))} nudged you${w ? ` about portion ${w.n}` : ''} 👋`, `تذكير من ${esc(D.name(p.from))} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراءة'} 👋`);
       return `<div class="poke ${p.kind}">${D.avatar(p.from, 'sm')}<span class="pk-t"><b>${txt}</b><small>${L.ago(p.at)}</small></span>
@@ -565,7 +681,9 @@
     if (c.bonus) lines.push(`<span class="gold-t">${L('المهمة الإضافية', 'Bonus quest', 'المهمة الإضافية')} <b>${L.xp(G.XP.bonus)}</b></span>`);
     if (c.reward === 'xp') lines.push(`<span class="gold-t">${L('مفاجأة الصندوق', 'Chest surprise', 'مفاجأة الصندوق')} <b>${L.xp(G.XP.chestXp)}</b></span>`);
     if (c.reward === 'fz') lines.push(`<span class="sky-t">${icon('snow')}${L('حماية للسلسلة: لو فوّت يوم، سلسلتك محمية', 'A streak freeze: miss a day and your streak is safe', 'حماية للسلسلة: إن فاتك يوم فسلسلتك محمية')}</span>`);
-    if (c.big) lines.push(`<span class="gold-t big">${L('الصندوق الكبير! ٥ أيام الأسبوع ده', 'The big chest! 5 days this week', 'الصندوق الكبير! ٥ أيام هذا الأسبوع')} <b>${L.xp(G.XP.bigChest)}</b></span>`);
+    // five full days, or fewer in a week with days off
+    const bigN = G.bigChestDays();
+    if (c.big) lines.push(`<span class="gold-t big">${L(`الصندوق الكبير! ${L.count(bigN, 'day')} الأسبوع ده`, `The big chest! ${bigN} ${bigN === 1 ? 'day' : 'days'} this week`, `الصندوق الكبير! ${L.count(bigN, 'day')} هذا الأسبوع`)} <b>${L.xp(G.XP.bigChest)}</b></span>`);
     V.sheet({
       title: c.big ? L('الصندوق الكبير', 'The big chest', 'الصندوق الكبير') : L('صندوق النهارده', "Today's chest", 'صندوق اليوم'),
       cls: 'celebrate',
