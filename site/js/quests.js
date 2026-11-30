@@ -18,11 +18,13 @@
   /* ---------- what there is to pick from ---------- */
   const readingBooks = () => [...S.books.values()].filter((b) => (b.status || 'reading') === 'reading');
   /* My portion for today: the earliest due of my current portions. */
+  // a book resting after a «بداية جديدة» (round 36) comes last: its portion isn't asked for yet
   function mainPortion() {
     let best = null;
     for (const b of readingBooks()) {
       const w = G.myCurrent(b);
-      if (w && (!best || w.due < best.w.due)) best = { b, w };
+      const rest = !!G.resting(b);
+      if (w && (!best || (best.rest && !rest) || (best.rest === rest && w.due < best.w.due))) best = { b, w, rest };
     }
     return best;
   }
@@ -38,6 +40,7 @@
   function readQuest() {
     const mp = mainPortion();
     const gp = dayGoal();
+    if (mp && mp.rest) return { k: 'read', n: gp, b: mp.b.id }; // resting: some pages if you like, no portion
     if (mp) {
       const size = mp.w.to - mp.w.from + 1;
       if (size <= Math.max(25, gp * 2.5)) return { k: G.wirdStatus(mp.b, mp.w) === 'late' ? 'catch' : 'wird', b: mp.b.id, w: mp.w.id }; // before I joined: not «الحق»
@@ -181,10 +184,13 @@
         const { b, w } = portionOf(x);
         if (!b || !w) return evalQuest({ k: 'read', n: dayGoal() }, i);
         const p = D.prog(b.id);
-        o.ic = x.k === 'catch' ? 'bolt' : 'scroll';
+        // said as it stands now, not as it was picked this morning: a portion the plan moved on («بداية جديدة», round
+        // 36) is no longer «الحق», it is today's portion
+        const k = x.k === 'catch' && G.wirdStatus(b, w) !== 'late' ? 'wird' : x.k;
+        o.ic = k === 'catch' ? 'bolt' : 'scroll';
         o.need = w.to - w.from + 1;
         o.have = p && p.done && p.done[w.id] ? o.need : U.rangesCountIn(p && p.seen, w.from, w.to);
-        o.text = x.k === 'catch'
+        o.text = k === 'catch'
           ? L(`الحق الورد ${wn(w)} اللي فاتك (لحد ص ${L.num(w.to)})`, `Catch up on portion ${w.n} (to p. ${w.to})`, `الحق بالورد ${wn(w)} الذي فاتك (حتى ص ${L.num(w.to)})`)
           : L(`خلّص الورد ${wn(w)} (لحد ص ${L.num(w.to)})`, `Finish portion ${w.n} (to p. ${w.to})`, `أنهِ الورد ${wn(w)} (حتى ص ${L.num(w.to)})`);
         o.act = { read: b.id, p: resumeIn(b, w) };
@@ -225,7 +231,12 @@
         o.ic = 'clap';
         o.have = [...S.pokes.values()].some((p) => p.from === S.me && p.to === x.u && U.isoKey(p.at) === today()) ? 1 : 0;
         // nothing gendered about a member (LANGUAGES.md): the portion is late, not «عنده»
-        o.text = L(`شجّع ⁨${esc(D.name(x.u))}⁩ على الورد المتأخر`, `Cheer on <bdi>${esc(D.name(x.u))}</bdi>, a portion behind`, `شجّع ⁨${esc(D.name(x.u))}⁩ على الورد المتأخر`);        o.act = { cheer: x.u };
+        // nobody is behind any more (the plan moved on the same day, round 36): a plain cheer, still worth it
+        const late = o.have || readingBooks().some((b) => G.behind(b, x.u).late.length);
+        o.text = late
+          ? L(`شجّع ⁨${esc(D.name(x.u))}⁩ على الورد المتأخر`, `Cheer on <bdi>${esc(D.name(x.u))}</bdi>, a portion behind`, `شجّع ⁨${esc(D.name(x.u))}⁩ على الورد المتأخر`)
+          : L(`شجّع ⁨${esc(D.name(x.u))}⁩ على القراية`, `Cheer <bdi>${esc(D.name(x.u))}</bdi> on with the reading`, `شجّع ⁨${esc(D.name(x.u))}⁩ على القراءة`);
+        o.act = { cheer: x.u };
         break;
       }
       case 'talk':

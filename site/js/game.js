@@ -133,7 +133,71 @@
   G.gapDay = (book, d = U.today(), cfg = G.offCfg()) => {
     const ws = G.wirds(book);
     if (!ws.length || d < ws[0].start || d > ws[ws.length - 1].due || G.isOff(d, cfg)) return false;
-    return !ws.some((w) => d >= w.start && d <= w.due);
+    return !ws.some((w) => d >= w.start && d <= w.due) && !G.restDay(book, d, cfg);
+  };
+  /* «بداية جديدة» (round 36): the planner moved the plan on from portion k (G.relay + V.savePlan); that portion
+     carries `fresh = {by, at, rest?}` in `wirds`. The empty reading days right before it (the days the circle fell
+     behind on, and a break week before it starts) are a rest, not catch-up days: no 🔄. The portion before it
+     (or, for the first portion, the day of the change) bounds them. Older apps ignore the field. */
+  const freshAfter = (ws, d) => {
+    let j = 0;
+    for (; j < ws.length && ws[j].start <= d; j++) if (d <= ws[j].due) return -1;
+    return j < ws.length && ws[j].fresh ? j : -1;
+  };
+  G.restDay = (book, d = U.today(), cfg = G.offCfg()) => {
+    const ws = G.wirds(book);
+    if (!ws.length || G.isOff(d, cfg)) return false;
+    const j = freshAfter(ws, d);
+    if (j < 0) return false;
+    return j > 0 || d >= U.isoKey(ws[j].fresh.at || '') || false;
+  };
+  /* The hook for «اليوم» and the plan: a book resting today (a «بداية جديدة» that starts later: a break or «بكرة»):
+     {until: the day portion w starts, w, by, at, rest: 1 for «استراحة أسبوع»}; null otherwise. */
+  G.resting = (book, d = U.today()) => {
+    if (!book || !G.restDay(book, d)) return null;
+    const ws = G.wirds(book);
+    const w = ws[freshAfter(ws, d)];
+    return { until: w.start, w, by: w.fresh.by || '', at: w.fresh.at || '', rest: w.fresh.rest ? 1 : 0 };
+  };
+  /* Where a fresh start begins by default: the first portion nobody in the circle finished, at most the one the
+     plan is on today. */
+  G.freshFrom = (book, today = U.today()) => {
+    const ws = G.wirds(book);
+    if (!ws.length) return 0;
+    let cur = ws.findIndex((w) => w.due >= today);
+    if (cur < 0) cur = ws.length - 1;
+    const progs = A.D.memberIds().map((u) => A.D.prog(book.id, u)).filter((p) => p && p.done);
+    const k = ws.findIndex((w) => !progs.some((p) => p.done[w.id]));
+    return k < 0 ? cur : Math.min(k, cur);
+  };
+  /* «الحلقة كلها متأخرة» (round 36): the circle as a whole fell behind the plan in a book, so the planner is offered
+     a fresh start. All of:
+       - a circle book with 5+ portions, not resting, at least 4 portions whose day has gone by;
+       - nobody finished any of the last 3 portions whose day has gone by (one member keeping up means the circle is
+         moving: it never fires for a circle on time);
+       - of the members the plan expects 4+ of those portions from (G.startOf: joined before them, didn't choose to
+         start after them), at least two thirds are 4+ portions late (G.behind) — so one slow member in a circle of
+         2 or more never sets it off; a circle of one that is 4+ late does.
+     → {k (index to start from, G.freshFrom), w, late, of} or null. */
+  G.stalled = (book, today = U.today()) => {
+    if (!book || A.D.isPrivate(book.id) || (book.status || 'reading') !== 'reading') return null;
+    const ws = G.wirds(book);
+    if (ws.length < 5 || G.resting(book, today)) return null;
+    let past = ws.findIndex((w) => w.due >= today);
+    if (past < 0) past = ws.length;
+    if (past < 4) return null;
+    const ms = A.D.memberIds();
+    const last3 = ws.slice(past - 3, past);
+    if (ms.some((u) => {
+      const p = A.D.prog(book.id, u);
+      return !!(p && p.done && last3.some((w) => p.done[w.id]));
+    })) return null;
+    const el = ms.filter((u) => past - G.startOf(book, u).i >= 4);
+    if (!el.length) return null;
+    const late = el.filter((u) => G.behind(book, u).late.length >= 4).length;
+    if (late * 3 < el.length * 2) return null;
+    const k = G.freshFrom(book, today);
+    return { k, w: ws[k], late, of: el.length };
   };
   /* The plan's usual portion size (the middle one), and whether a portion is far from it. */
   G.typSize = (ws) => {
@@ -453,6 +517,13 @@
       let j = ws.findIndex((w) => w.id === f.w);
       if (j < 0) j = ws.findIndex((w) => w.n >= (+f.n || 0)); // the portion went in a re-plan: its number
       if (j < 0) j = ws.length;
+      // only portions due before the choice were passed over: when the plan moved on later («بداية جديدة», round
+      // 36) the ones now due after that day count again, so nobody ends up ahead of the circle with skipped portions
+      const at = f.at ? U.isoKey(f.at) : '';
+      if (at) {
+        const due = ws.findIndex((w) => w.due >= at);
+        if (due >= 0 && due < j) j = due;
+      }
       k = f.k;
       i = Math.max(pre, j);
       if (k === 'join') pre = i;

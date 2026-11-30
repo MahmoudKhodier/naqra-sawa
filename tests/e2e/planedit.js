@@ -129,7 +129,8 @@ const views = (p, id) =>
       await tools(a);
       await a.waitForSelector('.wsheet .ws-plan');
       const acts = await a.$$eval('.ws-plan [data-act]', (x) => x.map((e) => e.dataset.act));
-      assert(acts.join() === 'wird-pages,wird-extend,wird-gap,wird-replan', 'tools: ' + acts);
+      // + «بداية جديدة من هنا» (round 36, tests/e2e/shift.js) on its own row
+      assert(acts.join() === 'wird-pages,wird-extend,wird-gap,wird-replan,fresh-start', 'tools: ' + acts);
       await shot(a, 'pe-tools');
       await closeAll(a);
       await b.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);

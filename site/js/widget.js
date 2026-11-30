@@ -54,6 +54,9 @@
         page: startAt,
         cta: startAt > w.from ? L('كمّل', 'Continue', 'تابِع') : L('يلا نقرأ', 'Start reading', 'لنقرأ'),
       });
+      // a break after a «بداية جديدة» (round 36): no portion is asked for yet
+      const rest = G.resting && G.resting(b);
+      if (rest && !out.done) out.progress = L(`في استراحة لحد ${L.dayShort(rest.until)} — اقرا لو حابب`, `On a break until ${L.dayShort(rest.until)} — read if you like`, `في استراحة حتى ${L.dayShort(rest.until)} — اقرأ إن شئت`);
     } else if (ws.length) {
       Object.assign(out, { line: L('خلّصت كل الأوراد!', 'All portions done!', 'أنهيت كل الأوراد!'), short: L('خلّصت كل الأوراد!', 'All portions done!', 'أنهيت كل الأوراد!'), pct: 100, done: true });
     } else {

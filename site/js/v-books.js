@@ -415,7 +415,7 @@
     const others = Math.max(1, members.filter((u) => u !== S.me).length);
     const typ = G.typSize(ws);
     const greys = ['pre', 'skip'].filter((k) => ws.some((w) => cls(w) === k)); // before I joined / skipped: in the key
-    let hasGap = false, hasOdd = false;
+    let hasGap = false, hasOdd = false, hasRest = false;
     let head = '';
     for (let i = 0; i < 7; i++) head += `<span class="wc-h">${L.weekday(U.addDays(first, i))}</span>`;
     let rows = '';
@@ -440,6 +440,12 @@
         const w = byDay.get(d);
         const off = G.isOff(d, offc);
         const dn = `<span class="wc-d">${L.num(+d.slice(8))}</span>`;
+        // the days a «بداية جديدة» left behind it (and a break before it): a calm tint, never 🔄 (round 36)
+        if (!w && !off && G.restDay(b, d, offc)) {
+          hasRest = true;
+          rows += `<button class="wc-x rest${d === today ? ' today' : ''}" data-act="rest-day" data-b="${esc(b.id)}" data-d="${d}" aria-label="${esc(L.day(d))} • ${L('استراحة', 'Rest', 'استراحة')}">${dn}</button>`;
+          continue;
+        }
         if (!w && !off && G.gapDay(b, d, offc)) {
           hasGap = true;
           rows += `<button class="wc-x gap${d === today ? ' today' : ''}" data-act="gap-day" data-b="${esc(b.id)}" data-d="${d}" aria-label="${esc(L.day(d))} • ${L('يوم تعويض', 'Catch-up day', 'يوم تعويض')}">${dn}🔄</button>`;
@@ -462,7 +468,7 @@
       }
     }
     return `<div class="wcal" role="grid">${head}${rows}</div>
-      <p class="wc-key"><span><i class="k done"></i>${L('خلّصته', 'Done', 'أنهيته')}</span><span><i class="k part"></i>${L('قريت جزء', 'Started', 'قرأت جزءًا')}</span><span><i class="k cur"></i>${L('عليه الدور', 'Up now', 'الحالي')}</span><span><i class="k late"></i>${L('متأخر', 'Late')}</span>${greys.map((k) => `<span><i class="k ${k}"></i>${G.preText(k)}</span>`).join('')}<span><i class="k-f"></i>${L('خلّصوه من الحلقة', 'Finished in the circle', 'أنهوه من الحلقة')}</span>${offc.none ? '' : `<span>🌴 ${L('إجازة', 'Day off', 'إجازة')}</span>`}${hasGap ? `<span>🔄 ${L('يوم تعويض', 'Catch-up day', 'يوم تعويض')}</span>` : ''}${hasOdd ? `<span><b class="odd-k">${pagesShort(26)}</b>${L('أطول أو أقصر من العادي بكتير', 'Much longer or shorter than usual', 'أطول أو أقصر من المعتاد بكثير')}</span>` : ''}</p>${canOff ? `<p class="wc-off-h muted sm">${L('دوس على يوم تعمله إجازة 🌴 (ولو فات، لحد أسبوع)', 'Tap a day to make it a day off 🌴 (even past, up to a week)', 'المس يومًا لتجعله إجازة 🌴 (ولو مضى، حتى أسبوع)')}</p>` : ''}`;
+      <p class="wc-key"><span><i class="k done"></i>${L('خلّصته', 'Done', 'أنهيته')}</span><span><i class="k part"></i>${L('قريت جزء', 'Started', 'قرأت جزءًا')}</span><span><i class="k cur"></i>${L('عليه الدور', 'Up now', 'الحالي')}</span><span><i class="k late"></i>${L('متأخر', 'Late')}</span>${greys.map((k) => `<span><i class="k ${k}"></i>${G.preText(k)}</span>`).join('')}<span><i class="k-f"></i>${L('خلّصوه من الحلقة', 'Finished in the circle', 'أنهوه من الحلقة')}</span>${offc.none ? '' : `<span>🌴 ${L('إجازة', 'Day off', 'إجازة')}</span>`}${hasGap ? `<span>🔄 ${L('يوم تعويض', 'Catch-up day', 'يوم تعويض')}</span>` : ''}${hasRest ? `<span><i class="k rest"></i>${L('استراحة', 'Rest', 'استراحة')}</span>` : ''}${hasOdd ? `<span><b class="odd-k">${pagesShort(26)}</b>${L('أطول أو أقصر من العادي بكتير', 'Much longer or shorter than usual', 'أطول أو أقصر من المعتاد بكثير')}</span>` : ''}</p>${canOff ? `<p class="wc-off-h muted sm">${L('دوس على يوم تعمله إجازة 🌴 (ولو فات، لحد أسبوع)', 'Tap a day to make it a day off 🌴 (even past, up to a week)', 'المس يومًا لتجعله إجازة 🌴 (ولو مضى، حتى أسبوع)')}</p>` : ''}`;
   }
   function wirdList(b, ws, members) {
     const { myCur, fins, cls } = planCtx(b, members);
@@ -511,8 +517,13 @@
         h += `<h4 class="wl-wk">${lbl}</h4>`;
       }
       // the days off between the one before and this one
-      if (prevDue) for (let d = U.addDays(prevDue, 1); d < w.start; d = U.addDays(d, 1)) if (d >= today) {
-        if (G.isOff(d, offc)) h += `<${canOff ? 'button' : 'div'} class="wl-off" ${canOff ? `data-act="day-off" data-d="${d}"` : ''}><span>🌴</span><span>${esc(L.day(d))} — ${L('إجازة', 'Day off', 'إجازة')}</span></${canOff ? 'button' : 'div'}>`;
+      let restRow = false;
+      if (prevDue || w.fresh) for (let d = prevDue ? U.addDays(prevDue, 1) : today; d < w.start; d = U.addDays(d, 1)) if (d >= today) {
+        // a break before a «بداية جديدة» (round 36): one row for the whole rest, not a 🔄 row a day
+        if (!G.isOff(d, offc) && G.restDay(b, d, offc)) {
+          if (!restRow) h += `<button class="wl-off rest" data-act="rest-day" data-b="${esc(b.id)}" data-d="${d}"><span>⏸</span><span>${L(`استراحة — الورد ${L.num(w.n)} يبدأ ${esc(L.day(w.start))}`, `A break — portion ${w.n} starts ${esc(L.day(w.start))}`, `استراحة — يبدأ الورد ${L.num(w.n)} ${esc(L.day(w.start))}`)}</span></button>`;
+          restRow = true;
+        } else if (G.isOff(d, offc)) h += `<${canOff ? 'button' : 'div'} class="wl-off" ${canOff ? `data-act="day-off" data-d="${d}"` : ''}><span>🌴</span><span>${esc(L.day(d))} — ${L('إجازة', 'Day off', 'إجازة')}</span></${canOff ? 'button' : 'div'}>`;
         else h += `<button class="wl-off gap" data-act="gap-day" data-b="${esc(b.id)}" data-d="${d}"><span>🔄</span><span>${esc(L.day(d))} — ${L('يوم تعويض: الحق اللي فاتك', 'Catch-up day', 'يوم تعويض: الحق ما فاتك')}</span></button>`;
       }
       prevDue = w.due;
@@ -786,6 +797,7 @@
     if (!b) return;
     const items = [];
     if (V.canPlan(b)) items.push({ ic: 'calendar', t: L('خطة القراءة', 'Reading plan'), fn: () => V.planWizard(b.id) });
+    if (V.canPlan(b) && V.freshStart && G.wirds(b).length) items.push({ ic: 'refresh', t: L('بداية جديدة للكتاب', 'A fresh start for the book', 'بداية جديدة للكتاب'), fn: () => V.freshStart(b) });
     if (A.Hd) items.push({ ic: 'list', t: L('الفهرس', 'Contents'), fn: () => A.Hd.sheet(b.id) });
     if (V.memoryBook && b.status !== 'done' && (D.prog(b.id) || {}).finished) items.push({ ic: 'trophy', t: L('ذكرى الكتاب', 'A keepsake of the book', 'ذكرى الكتاب'), fn: () => V.memoryBook(b.id) });
     if (D.canWrite()) {
@@ -923,6 +935,7 @@
       ${btn('wird-extend', icon('calendar'), L('يوم زيادة ليه', 'A day more for it', 'يوم زيادة له'))}
       ${k < ws.length - 1 ? btn('wird-gap', '🔄', L('يوم تعويض بعده', 'A catch-up day after it', 'يوم تعويض بعده')) : ''}
       ${btn('wird-replan', icon('layers'), L('قسّم الباقي من هنا', 'Re-split from here', 'أعد تقسيم الباقي من هنا'))}
+      ${V.freshStart ? btn('fresh-start', '🌱', L('بداية جديدة من هنا', 'A fresh start from here', 'بداية جديدة من هنا')) : ''}
       ${che ? btn('wird-chend', A.Hd.icon(1), L(`يخلص مع آخر الفصل (ص ${L.num(che.to)})`, `End with the chapter (p. ${che.to})`, `ينتهي مع آخر الفصل (ص ${L.num(che.to)})`)) : ''}
     </div></div>`;
   }
@@ -1070,7 +1083,7 @@
         ids.add(id);
       }
       const due = step(s);
-      out.push({ id, n, from, to: from + sz - 1, start: s, due });
+      out.push(Object.assign({ id, n, from, to: from + sz - 1, start: s, due }, i === 0 && ws0[k].fresh ? { fresh: ws0[k].fresh } : {}));
       from += sz;
       s = G.nextOn(U.addDays(due, 1));
     });

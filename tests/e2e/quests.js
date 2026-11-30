@@ -209,7 +209,8 @@ const quests = (p) => p.evaluate(() => window.A.Q.list().map((x) => ({ id: x.id,
         return out;
       }, ctx.ids);
       assert(/علّق أو اتفاعل مع/.test(t[0]) && !/قلب/.test(t[0]), 'react quest: ' + t[0]);
-      assert(/شجّع .*سارة.* على الورد المتأخر/.test(t[1]) && !/عنده|عندها/.test(t[1]), 'cheer quest: ' + t[1]);
+      // Sara isn't behind here, so the kept quest is said as it stands («على القراية», round 36)
+      assert(/شجّع .*سارة.* على (الورد المتأخر|القراية)/.test(t[1]) && !/عنده|عندها/.test(t[1]), 'cheer quest: ' + t[1]);
       return t.join(' | ');
     });
 
