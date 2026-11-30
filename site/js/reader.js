@@ -3791,7 +3791,10 @@
       const inW = curW ? onScreen().filter((q) => q >= curW.from && q <= curW.to).map((q) => q - curW.from + 1) : [];
       const at = inW.length > 1 ? `${L.num(inW[0])}–${L.num(inW[1])}` : '';
       const where = !curW ? '' : inW.length > 1 ? L(`ص ${at} من ${L.num(total)}`, `p. ${at} of ${total}`) : L(`ص ${L.num(st.cur - curW.from + 1)} من ${L.num(total)}`, `p. ${st.cur - curW.from + 1} of ${total}`);
-      wEl.innerHTML = !curW ? '' : `${L(`الورد ${L.num(curW.n)}`, `Portion ${curW.n}`)}${doneAt || read >= total ? ' ✓' : ''}<span class="wp-of"> · ${where}</span>`;
+      // a page before or after the book's own pages («صفحات الكتاب», round 37: the cover, the indexes): said quietly
+      const sp = G.span(b);
+      const outside = !curW && sp.set && !st.priv && G.wirds(b).length && (st.cur < sp.from || st.cur > sp.to);
+      wEl.innerHTML = outside ? `<span class="rd-out">${L('خارج الأوراد', 'Outside the portions', 'خارج الأوراد')}</span>` : !curW ? '' : `${L(`الورد ${L.num(curW.n)}`, `Portion ${curW.n}`)}${doneAt || read >= total ? ' ✓' : ''}<span class="wp-of"> · ${where}</span>`;
       wEl.title = doneAt ? L(`خلّصته ${L.day(U.isoKey(doneAt))}`, `Done ${L.day(U.isoKey(doneAt))}`, `أنهيته ${L.day(U.isoKey(doneAt))}`) : '';
       barsClass('has-wird', !!curW);
     }
@@ -3805,7 +3808,7 @@
       const far = Math.max(...onScreen()); // a spread: when it holds that page
       if (w && far >= w.to && st.dismissed !== w.id) {
         html = `<span class="star8 sm gold"></span><span>${L(`وصلت لآخر الورد ${L.num(w.n)}!`, `You reached the end of portion ${w.n}!`, `وصلت إلى آخر الورد ${L.num(w.n)}!`)}</span><button class="btn jade sm" data-act="wird-done" data-wid="${U.esc(w.id)}">${U.icon('check')}${L('خلّصته', 'Mark done', 'أنهيته')}</button><button class="ib sm" data-act="dismiss" aria-label="${L('إخفاء', 'Hide')}">${U.icon('close')}</button>`;
-      } else if (!w && far >= st.N && !(prog && prog.finished) && st.dismissed !== 'book') {
+      } else if (!w && far >= Math.min(st.N, G.span(b).to) && !(prog && prog.finished) && st.dismissed !== 'book') {
         html = `<span class="star8 sm gold"></span><span>${L('آخر صفحة! خلّصت الكتاب؟', 'Last page! Finished the book?', 'آخر صفحة! هل أنهيت الكتاب؟')}</span><button class="btn jade sm" data-act="book-done">${U.icon('trophy')}${L('خلّصت الكتاب', 'I finished it', 'أنهيت الكتاب')}</button><button class="ib sm" data-act="dismiss" data-what="book" aria-label="${L('إخفاء', 'Hide')}">${U.icon('close')}</button>`;
       }
     }
@@ -4699,6 +4702,7 @@
         st.counted.size || (D.prog(st.bookId) || {}).seen ? { ic: 'scroll', t: L('شيل من المقروء', 'Un-count pages', 'أزل صفحات من المقروء'), fn: uncountSheet } : null,
       ]],
       [L('الكتاب', 'The book', 'الكتاب'), [
+        ...rangeItems(),
         st.priv ? null : { ic: 'chat', t: L('نقاش الكتاب', 'Book discussion'), fn: () => { R.close(); A.V.go('book-' + b.id, { tab: 'talk' }); } },
         A.V.exportSheet ? { ic: 'share', t: L('ابعت نسخة', 'Send a copy', 'أرسل نسخة'), fn: () => A.V.exportSheet({ b: b.id, send: true }) } : null,
         S.sample ? { ic: 'claude', t: L('اسأل Claude عن الصفحة دي', 'Ask Claude about this page', 'اسأل Claude عن هذه الصفحة'), fn: () => A.V.askPage(st.bookId, st.cur) } : null,
@@ -4833,6 +4837,18 @@
       ${full ? pagesRow : ''}
       <div class="rdm-row"><span class="rdm-l">${L('لون الصفحة', 'Page colour', 'لون الصفحة')}</span>
         <div class="rdm-th" role="radiogroup">${sw.map(([k, t]) => `<button type="button" role="radio" class="th-${k}${st.theme === k ? ' on' : ''}" aria-checked="${st.theme === k}" data-lk="${k}" data-act="theme" data-v="${k}"><i></i><span>${t}</span></button>`).join('')}</div></div>`;
+  }
+
+  /* «صفحات الكتاب» (round 37) on the page in view: the book starts / ends here (the cover and introduction, or the
+     printed contents and indexes, left out of the plan and the ٪). Whoever plans the book, or a private book's owner. */
+  function rangeItems() {
+    if (!A.V.rangeSheet || !A.V.canRange(st.book)) return [];
+    const sp = G.span(st.book);
+    const p = st.cur;
+    const items = [];
+    if (p !== sp.from && p <= sp.to) items.push({ ic: 'scroll', t: L('الكتاب يبدأ من الصفحة دي', 'The book starts on this page', 'الكتاب يبدأ من هذه الصفحة'), fn: () => A.V.rangeSheet(st.book, { from: p }) });
+    if (p !== sp.to && p >= sp.from) items.push({ ic: 'scroll', t: L('الكتاب يخلص عند الصفحة دي', 'The book ends on this page', 'الكتاب ينتهي عند هذه الصفحة'), fn: () => A.V.rangeSheet(st.book, { to: p }) });
+    return items;
   }
 
   /* For whoever plans the book (owner, admins, who added it): end a portion on the page on screen, so a

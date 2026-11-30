@@ -60,11 +60,13 @@
     } else if (ws.length) {
       Object.assign(out, { line: L('خلّصت كل الأوراد!', 'All portions done!', 'أنهيت كل الأوراد!'), short: L('خلّصت كل الأوراد!', 'All portions done!', 'أنهيت كل الأوراد!'), pct: 100, done: true });
     } else {
-      const pages = b.pages || 0;
-      const got = pages ? Math.min(pages, U.rangesCountIn(seen, 1, pages)) : 0;
+      // the book's own pages (G.span, round 37): the cover and the indexes at the end aren't counted
+      const sp = G.span(b);
+      const pages = b.pages ? sp.n : 0;
+      const got = pages ? Math.min(pages, U.rangesCountIn(seen, sp.from, sp.to)) : 0;
       Object.assign(out, {
         line: L('لسه مفيش خطة أوراد', 'No reading plan yet', 'لا توجد خطة أوراد بعد'),
-        short: pages ? L(`ص ${L.num(last)} من ${L.num(pages)}`, `p. ${last} of ${pages}`) : L('لسه مفيش خطة', 'No plan yet', 'لا توجد خطة بعد'),
+        short: pages ? L(`ص ${L.num(last)} من ${L.num(sp.to)}`, `p. ${last} of ${sp.to}`) : L('لسه مفيش خطة', 'No plan yet', 'لا توجد خطة بعد'),
         page: last,
         cta: last > 1 ? L('كمّل', 'Continue', 'تابِع') : L('ابدأ', 'Start', 'ابدأ'),
       });

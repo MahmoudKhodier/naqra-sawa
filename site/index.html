@@ -4317,6 +4317,52 @@ button.wm-c:hover { border-color: var(--line); }
 .wcal .wc-x.rest { border-radius: 12px; background: color-mix(in srgb, var(--sky-t) 11%, var(--card2)); border: 1px dashed color-mix(in srgb, var(--sky-t) 35%, transparent); }
 .wc-key .k.rest { background: color-mix(in srgb, var(--sky-t) 14%, var(--card2)); border: 1px dashed color-mix(in srgb, var(--sky-t) 45%, transparent); }
 .wl-off.rest { border-color: color-mix(in srgb, var(--sky-t) 40%, var(--line)); background: color-mix(in srgb, var(--sky-t) 8%, transparent); color: var(--ink2); }
+/* ---- round 37: «صفحات الكتاب» (range.js) ---- */
+.rg-help { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--r-md); background: var(--card2); border: 1px solid var(--line); color: var(--ink2); font-size: var(--fs-sm); line-height: 1.5; }
+.rg-help .ic { width: 17px; height: 17px; flex: none; margin-top: 2px; color: var(--lapis); }
+.rg-steps { display: grid; gap: 8px; }
+.rg-sheet .wp-step { border: 1px solid var(--line); background: var(--card2); }
+.rg-sheet .wp-step > div { gap: 6px; }
+.rg-sheet .wp-step > span { line-height: 1.35; font-weight: 700; color: var(--ink); font-size: var(--fs-body); }
+.rg-sheet .wp-step .ib { width: 44px; height: 44px; border: 1px solid var(--line); box-shadow: var(--lip); }
+.rg-pg { flex-wrap: nowrap; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--ink2); }
+.rg-sheet .rg-pg input[type][id] { flex: none; width: 3.8em; min-height: 44px; padding: 0 6px; text-align: center; font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+.rg-of { margin: 8px 2px 0; font-size: var(--fs-sm); color: var(--ink3); }
+.rg-prev { display: grid; gap: 6px; margin-top: 12px; padding: 12px 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--lapis) 5%, var(--card)); border: 1px solid color-mix(in srgb, var(--lapis) 22%, var(--line)); }
+.rg-prev > p { margin: 0; display: flex; gap: 8px; align-items: flex-start; font-size: var(--fs-sm); line-height: 1.5; color: var(--ink2); }
+.rg-prev > p .ic { width: 17px; height: 17px; flex: none; margin-top: 2px; color: var(--lapis); }
+.rg-prev .rg-end b { color: var(--ink); }
+.rg-prev .pv-list { margin: 2px 0 4px; }
+.rg-list li { min-height: 30px; }
+.rg-list li.add small { color: var(--jade-t); }
+.rg-list li.gone small { display: inline-block; text-decoration: none; }
+.rg-warn { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-md); border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line)); background: color-mix(in srgb, var(--gold) 10%, var(--card)); color: var(--ink2); font-size: var(--fs-sm); line-height: 1.55; }
+.rg-warn .ic { width: 17px; height: 17px; flex: none; margin-top: 2px; color: var(--gold-t); }
+.rg-warn b { color: var(--gold-t); }
+.rg-pill { display: flex; width: 100%; justify-content: flex-start; gap: 8px; min-height: 44px; margin: -4px 0 12px; padding: 6px 14px; box-shadow: var(--lip); background: var(--card); }
+.rg-pill .ic { width: 17px; height: 17px; color: var(--lapis); }
+.rg-pill small { margin-inline-start: auto; color: var(--ink3); font-weight: 600; font-variant-numeric: tabular-nums; }
+.pl-range { display: flex; gap: 6px; align-items: center; margin: 6px 2px 0; }
+.pl-range .ic { width: 15px; height: 15px; flex: none; }
+.rd-title .rd-out { color: var(--rd-ink3); }
+/* ---- round 37: the cover, big (v-core V.coverBig) ---- */
+.cv-tap { flex: none; display: inline-block; padding: 0; margin: 0; border: 0; background: none; line-height: 0; border-radius: 4px 8px 8px 4px; cursor: zoom-in; color: inherit; -webkit-tap-highlight-color: transparent; }
+.cv-tap:active .cover { transform: scale(.97); }
+.cv-tap:focus-visible { outline: 2px solid var(--lapis); outline-offset: 3px; }
+.cv-big { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: max(56px, calc(env(safe-area-inset-top, 0px) + 56px)) 16px max(24px, env(safe-area-inset-bottom, 0px)); background: rgb(8 11 25 / .86); opacity: 0; transition: opacity .18s; cursor: zoom-out; }
+.cv-big.in { opacity: 1; }
+.cv-big .cv-fig { display: grid; place-items: center; width: 100%; height: 100%; min-height: 0; transform: scale(.94); transition: transform .2s cubic-bezier(.2, .8, .2, 1); }
+.cv-big.in .cv-fig { transform: none; }
+.cv-big .cover.big { width: min(100%, calc((100dvh - 120px) * 2 / 3), 560px); border-radius: 6px 14px 14px 6px; box-shadow: 0 0 0 1px rgb(255 255 255 / .12), 0 24px 60px rgb(0 0 0 / .5); }
+/* an uploaded cover keeps its own shape: as wide as fits (a small picture is drawn larger), never taller than the screen */
+.cv-big .cover.big:has(img) { width: min(100%, calc((100dvh - 120px) * .75), 600px); height: auto; aspect-ratio: auto; background: none; }
+.cv-big .cover.big img { display: block; width: 100%; height: auto; max-height: calc(100dvh - 120px); object-fit: contain; }
+.cv-big .cover.big.gen { padding: 12% 10%; }
+.cv-big .cover.big.gen b { font-size: clamp(18px, 10cqi, 44px); -webkit-line-clamp: 6; }
+.cv-big .cover.big.gen small { display: block; font-size: clamp(13px, 5.5cqi, 24px); }
+.cv-x { position: absolute; top: max(8px, env(safe-area-inset-top, 0px)); inset-inline-end: 8px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 1px solid rgb(255 255 255 / .28); background: rgb(255 255 255 / .12); color: #fff; box-shadow: 0 2px 0 rgb(0 0 0 / .25); cursor: pointer; }
+.cv-x .ic { width: 22px; height: 22px; }
+@media (prefers-reduced-motion: reduce) { .cv-big, .cv-big .cv-fig { transition: none; } .cv-tap:active .cover { transform: none; } }
 </style>
 <link rel="stylesheet" href="ink.css">
 </head>
@@ -4362,6 +4408,7 @@ button.wm-c:hover { border-color: var(--line); }
 <script src="js/play.js"></script>
 <script src="js/offdays.js"></script>
 <script src="js/shift.js"></script>
+<script src="js/range.js"></script>
 <script src="js/invite.js"></script>
 <script src="js/story.js"></script>
 <script src="js/notebook.js"></script>

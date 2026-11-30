@@ -197,7 +197,7 @@
   function myCard(b) {
     const p = D.prog(b.id);
     const last = (p && p.last) || 1;
-    const pct = Math.round(Math.min(1, U.rangesCountIn(p && p.seen, 1, b.pages || 1) / (b.pages || 1)) * 100);
+    const pct = Math.round(Math.min(1, U.rangesCountIn(p && p.seen, G.span(b).from, G.span(b).to) / G.span(b).n) * 100); // its own pages (round 37)
     if (D.localBook(b.id) === undefined && !(b.parts || []).length) D.checkLocalBooks([b.id]).then((changed) => changed && V.render());
     const away = !!(V.myFileAway && V.myFileAway(b));
     return `<section class="card wcard hero my-hero">
@@ -230,7 +230,7 @@
     const prog = D.prog(b.id);
     const w = G.myCurrent(b);
     const last = (prog && prog.last) || 1;
-    const pct = Math.round(Math.min(1, U.rangesCountIn(prog && prog.seen, 1, b.pages || 1) / (b.pages || 1)) * 100);
+    const pct = Math.round(Math.min(1, U.rangesCountIn(prog && prog.seen, G.span(b).from, G.span(b).to) / G.span(b).n) * 100); // the book's own pages (round 37)
     // round 36: the card with a plan has no «بنقراه سوا» tag (the ٪ is a quiet chip on the portion's line); the
     // no-plan card keeps it
     const head = (lines, tag) => `<div class="hero-top">
@@ -509,19 +509,21 @@
   /* «الكتاب كله»: everyone on a line across the whole book (ticks at portions), how much of it they read. */
   function raceBook(b, members, live) {
     const ws = G.wirds(b);
-    const N = Math.max(1, b.pages || (ws.length ? ws[ws.length - 1].to : 1));
+    // the book's own pages (G.span, round 37): from its first page to its last, the cover and indexes left out
+    const sp = b.pages ? G.span(b) : { from: 1, to: Math.max(1, ws.length ? ws[ws.length - 1].to : 1) };
+    const F = sp.from, E = sp.to, N = E - F + 1;
     const people = members.map((u) => {
       const p = D.prog(b.id, u);
       // pages read in the app, plus the pages of portions marked done (read on paper or elsewhere)
       const doneWs = ws.filter((w) => p && p.done && p.done[w.id]);
       let read = 0;
-      for (let pg = 1; pg <= N; pg++) if (U.rangesHas(p && p.seen, pg) || doneWs.some((w) => pg >= w.from && pg <= w.to)) read++;
+      for (let pg = F; pg <= E; pg++) if (U.rangesHas(p && p.seen, pg) || doneWs.some((w) => pg >= w.from && pg <= w.to)) read++;
       const reach = doneWs.reduce((m, w) => Math.max(m, w.to), 0);
       const at = Math.max(live.has(u) ? live.get(u) : (p && p.last) || 0, reach);
       const done = doneWs.length;
-      return { u, f: Math.min(1, read / N), at: U.clamp(at, 0, N), done };
+      return { u, f: Math.min(1, read / N), at: at ? U.clamp(at, F, E) : 0, done };
     }).sort((x, y) => y.f - x.f || (x.u === S.me ? -1 : 1));
-    const pos = (pg) => Math.round(((Math.max(1, pg) - 1) / Math.max(1, N - 1)) * 1000) / 10;
+    const pos = (pg) => Math.round(((U.clamp(pg, F, E) - F) / Math.max(1, N - 1)) * 1000) / 10;
     const ticks = ws.slice(1).map((w) => `<i style="inset-inline-start:${pos(w.from)}%"></i>`).join('');
     const avg = people.reduce((s, x) => s + x.f, 0) / people.length;
     return `<ul class="rc-lanes">${people.map((x) => `<li class="${x.u === S.me ? 'me' : ''}"><button class="rc-lane" data-act="who" data-uid="${esc(x.u)}" data-b="${esc(b.id)}">

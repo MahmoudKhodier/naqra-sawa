@@ -150,7 +150,7 @@
       const inkC = kind ? [] : inkAll.filter((c) => !qn || norm(c.text).includes(qn));
       const cover = info.book ? V.cover(info.book, 'sm') : V.genCover(info.title, info.author, 'sm');
       return `<div class="quotes-page qn-bookpage">${head(esc(info.title), true, '')}
-        <div class="qn-bhero">${cover}<div class="qn-bh-t">${info.author ? `<small dir="auto">${esc(info.author)}</small>` : ''}<b>${L.count(mine.length, 'note')}</b>${inkAll.length ? `<small>+ ${esc(A.InkX.pagesLine(inkAll.length))}</small>` : ''}${info.ext ? `<span class="kind">${icon('upload')}Kindle</span>` : info.gone ? `<span class="kind">${removed()}</span>` : ''}</div>
+        <div class="qn-bhero">${V.coverTap(cover, info.title)}<div class="qn-bh-t">${info.author ? `<small dir="auto">${esc(info.author)}</small>` : ''}<b>${L.count(mine.length, 'note')}</b>${inkAll.length ? `<small>+ ${esc(A.InkX.pagesLine(inkAll.length))}</small>` : ''}${info.ext ? `<span class="kind">${icon('upload')}Kindle</span>` : info.gone ? `<span class="kind">${removed()}</span>` : ''}</div>
           <button class="btn ghost sm" data-act="qn-export" data-b="${esc(bk)}">${icon('download')}${L('صدّر', 'Export', 'صدّر')}</button></div>
         <div class="qn-tools">${search}${kindChips(mine)}</div>
         ${listHtml(list, list.length || inkC.length ? byPortion(bk, info, list, inkC) : '')}

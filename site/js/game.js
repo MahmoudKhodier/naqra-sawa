@@ -398,14 +398,16 @@
   ];
   /* A book indexed to the end: headings (with the file's own outline) leave no 30 pages in a row without one. */
   G.indexedToEnd = (book, hs) => {
-    const ps = [...new Set([...(hs || []).map((h) => h.page), ...((book.toc || []).map((x) => x.p))])].filter((p) => p >= 1).sort((a, b) => a - b);
-    if (!ps.length || !book.pages) return false;
-    let prev = 1;
+    if (!book.pages) return false;
+    const sp = G.span(book); // the book's own pages (round 37): its cover and the indexes at the end need no heading
+    const ps = [...new Set([...(hs || []).map((h) => h.page), ...((book.toc || []).map((x) => x.p))])].filter((p) => p >= sp.from && p <= sp.to).sort((a, b) => a - b);
+    if (!ps.length) return false;
+    let prev = sp.from;
     for (const p of ps) {
       if (p - prev > 30) return false;
       prev = p;
     }
-    return book.pages - prev <= 30;
+    return sp.to - prev <= 30;
   };
   /* One entry per group: its levels (with progress), the highest level earned and the next one to aim for. */
   G.badgeGroups = (s) =>
@@ -476,6 +478,24 @@
 
   /* Wird helpers */
   G.wirds = (book) => (book && Array.isArray(book.wirds) ? book.wirds : []);
+  /* The book's own pages (round 37, «صفحات الكتاب»): `books/<id>.range = {from, to}` leaves the cover, the
+     introduction and the printed contents/indexes at the end out of the plan and out of every ٪. {from, to, n, set};
+     no (or a broken) range: the whole file, as before. Pages read outside it still count as pages read (XP, streak,
+     stats, «ورقات»); only how far into the book someone is uses it. Older apps ignore the field. */
+  G.span = (book) => {
+    const N = Math.max(1, +(book && book.pages) || 0);
+    const r = book && book.range;
+    const f = r ? Math.round(+r.from) : 0, t = r ? Math.round(+r.to) : 0;
+    if (f >= 1 && t >= f && (!(+book.pages > 0) || t <= book.pages)) return { from: f, to: t, n: t - f + 1, set: true };
+    return { from: 1, to: N, n: N, set: false };
+  };
+  /* How much of the book a member read, 0..1, against G.span (a book marked finished is 1). */
+  G.readPct = (book, p) => {
+    if (!book || !p) return 0;
+    if (p.finished) return 1;
+    const s = G.span(book);
+    return Math.min(1, U.rangesCountIn(p.seen, s.from, s.to) / s.n);
+  };
   G.groupCurrent = (book) => {
     const ws = G.wirds(book);
     if (!ws.length) return null;
@@ -758,8 +778,9 @@
     const ws = G.wirds(book);
     const s0 = ws.length ? G.startOf(book, uid) : null;
     const w0 = s0 && (s0.k === 'join' || s0.k === 'catch') && ws[s0.i] ? ws[s0.i] : ws[0]; // started with the circle: from there
-    const from = w0 ? w0.from : 1;
-    const to = ws.length ? ws[ws.length - 1].to : book.pages;
+    const sp = G.span(book);
+    const from = w0 ? w0.from : sp.from;
+    const to = ws.length ? ws[ws.length - 1].to : sp.to;
     const left = Math.max(0, to - from + 1 - U.rangesCountIn(p && p.seen, from, to));
     if (!left) return null;
     const pace = G.pace(uid);

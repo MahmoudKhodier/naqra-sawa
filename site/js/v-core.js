@@ -38,6 +38,56 @@
     const [bg, fg] = U.spineOf(title);
     return `<span class="cover gen ${cls}" style="--bg:${bg};--fg:${fg}"><span class="gc-star"></span><b dir="auto">${esc(title)}</b>${author ? `<small dir="auto">${esc(author)}</small>` : ''}</span>`;
   };
+  /* «الغلاف كبير» (round 37, the owner: "when I tap the book's thumbnail picture it gets bigger"): a cover with no
+     tap of its own (the book page's small cover, the notebook's book, a shelf book's sheet) becomes a button that
+     opens it as big as fits over a dim layer. A tap anywhere, Esc, back or the 44px «×» closes it. Covers whose tap
+     already goes somewhere (Today, «كتبنا», the tabs, the shelf) keep it. */
+  V.coverTap = (html, title = '') =>
+    `<button type="button" class="cv-tap" data-act="cover-big" aria-label="${esc(L('كبّر الغلاف', 'Show the cover large', 'كبّر الغلاف') + (title ? ` — ${title}` : ''))}">${html}</button>`;
+  V.coverBig = (src) => {
+    if (!src) return null;
+    const c = src.cloneNode(true);
+    c.classList.remove('xs', 'sm', 'md', 'lg', 'bp', 'hero');
+    c.classList.add('big');
+    const wrap = document.createElement('div');
+    wrap.className = 'cv-big';
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.setAttribute('aria-label', L('الغلاف', 'The cover', 'الغلاف'));
+    wrap.innerHTML = `<button type="button" class="cv-x" aria-label="${L('قفل', 'Close', 'إغلاق')}">${icon('close')}</button><div class="cv-fig"></div>`;
+    wrap.querySelector('.cv-fig').appendChild(c);
+    document.getElementById('layers').appendChild(wrap);
+    const prevFocus = document.activeElement;
+    const api = { el: wrap, closed: false };
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      e.preventDefault();
+      api.close();
+    };
+    api.hist = V.histPush('cover');
+    api.close = () => {
+      if (api.closed) return;
+      api.closed = true;
+      V.histDrop(api.hist);
+      document.removeEventListener('keydown', onKey, true);
+      wrap.classList.remove('in');
+      V.sheets = V.sheets.filter((x) => x !== api);
+      setTimeout(() => wrap.remove(), 200);
+      if (prevFocus && prevFocus.focus) try { prevFocus.focus({ preventScroll: true }); } catch (e) {}
+    };
+    const openedAt = Date.now();
+    // a tap anywhere closes it (a late "ghost" click from the tap that opened it does nothing)
+    wrap.addEventListener('click', (e) => {
+      if (Date.now() - openedAt < 350 && !e.target.closest('.cv-x')) return;
+      api.close();
+    });
+    document.addEventListener('keydown', onKey, true);
+    V.sheets.push(api);
+    requestAnimationFrame(() => wrap.classList.add('in'));
+    setTimeout(() => !api.closed && wrap.querySelector('.cv-x').focus({ preventScroll: true }), 60);
+    return api;
+  };
   V.kindLabel = (k) =>
     ({ hl: L('تظليل', 'Highlight'), note: L('ملاحظة', 'Note'), q: L('سؤال', 'Question'), quote: L('اقتباس', 'Quote'), take: L('خلاصة', 'Takeaway') })[k] || L('ملاحظة', 'Note');
   V.empty = (title, text, action = '') =>
@@ -1189,6 +1239,7 @@
   });
   V.actions = {};
   V.actions['hud-sheet'] = () => V.hudSheet();
+  V.actions['cover-big'] = (a) => V.coverBig(a.querySelector('.cover'));
   V.actions['pick-open'] = (a) => {
     const act = a.dataset.pk, cur = a.dataset.cur;
     let opts = [];
