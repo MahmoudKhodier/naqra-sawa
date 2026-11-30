@@ -83,11 +83,12 @@
             : s.k === 'all'
               ? L('خلّصت الأوراد', 'All portions done', 'أنهيت الأوراد')
               : L('لسه مفيش خطة', 'No plan yet', 'لا خطة بعد');
-  // the mark on a tab's cover: a red count when late, the gold star for today's, a green tick once today's is done
-  // (or all of them), a lock on a private book; a book ahead has none
+  // the mark on a tab's cover: a calm gold ⚡ when late (round 36: no red count; the tab's label still says how many
+  // portions late), the gold star for today's, a green tick once today's is done (or all of them), a lock on a
+  // private book; a book ahead has none
   const stateMark = (s) =>
     s.k === 'my' ? `<i class="hb-m my">${icon('lock')}</i>`
-      : s.k === 'late' ? `<i class="hb-m late">${L.num(s.n)}</i>`
+      : s.k === 'late' ? `<i class="hb-m pace" aria-hidden="true">${icon('bolt')}</i>`
         : s.k === 'today' && !s.doneToday ? '<i class="hb-m today"><span class="star8 xs"></span></i>'
           : s.doneToday || s.k === 'all' ? `<i class="hb-m ok">${icon('check')}</i>` : '';
   /* A tab per book above the card: a small cover with its mark, the title in two lines at most. The chosen one is
@@ -225,16 +226,18 @@
     const w = G.myCurrent(b);
     const last = (prog && prog.last) || 1;
     const pct = Math.round(Math.min(1, U.rangesCountIn(prog && prog.seen, 1, b.pages || 1) / (b.pages || 1)) * 100);
-    const head = (lines) => `<div class="hero-top">
+    // round 36: the card with a plan has no «بنقراه سوا» tag (the ٪ is a quiet chip on the portion's line); the
+    // no-plan card keeps it
+    const head = (lines, tag) => `<div class="hero-top">
         <button class="hero-cover" data-go="book-${esc(b.id)}" aria-label="${L('صفحة الكتاب', 'Book page')}">${V.cover(b, 'hero')}</button>
         <div class="hero-info">
-          <span class="tag">${L('بنقراه سوا', 'Reading together', 'نقرؤه معًا')}${pct ? `<span class="tag-pct">${L.num(pct)}${L.isAr() ? '٪' : '%'}</span>` : ''}</span>
+          ${tag ? `<span class="tag">${L('بنقراه سوا', 'Reading together', 'نقرؤه معًا')}${pct ? `<span class="tag-pct">${L.num(pct)}${L.isAr() ? '٪' : '%'}</span>` : ''}</span>` : ''}
           <h2 class="book-t" dir="auto"><button data-go="book-${esc(b.id)}">${esc(b.title)}</button></h2>
           ${lines}
         </div>
       </div>`;
     if (!ws.length) {
-      return `<section class="card wcard hero">${head(`${b.author ? `<p class="muted" dir="auto">${esc(b.author)}</p>` : ''}<p class="hi-sub">${L('لسه مفيش خطة. قسّموه أوراد عشان كل واحد يعرف هيقرأ إيه وإمتى.', 'No plan yet. Split it into portions so everyone knows what to read and when.', 'لا توجد خطة بعد. قسّموه أورادًا ليعرف كل واحد ماذا سيقرأ ومتى.')}</p>`)}
+      return `<section class="card wcard hero">${head(`${b.author ? `<p class="muted" dir="auto">${esc(b.author)}</p>` : ''}<p class="hi-sub">${L('لسه مفيش خطة. قسّموه أوراد عشان كل واحد يعرف هيقرأ إيه وإمتى.', 'No plan yet. Split it into portions so everyone knows what to read and when.', 'لا توجد خطة بعد. قسّموه أورادًا ليعرف كل واحد ماذا سيقرأ ومتى.')}</p>`, true)}
         ${heroForecast(b)}
         <div class="hero-acts">${V.canPlan(b) ? `<button class="btn big" data-act="plan" data-b="${esc(b.id)}">${icon('calendar')}${L('اعمل خطة', 'Make a plan', 'ضع خطة')}</button>` : ''}<button class="btn big${V.canPlan(b) ? ' ghost' : ''}" data-act="read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}${last > 1 ? L(`كمّل من ص ${L.num(last)}`, `Continue from p. ${last}`, `تابِع من ص ${L.num(last)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</button></div>
       </section>`;
@@ -242,7 +245,7 @@
     if (!w) {
       const fin = prog && prog.finished;
       return `<section class="card wcard hero">${head(`<p class="hi-w">${L('خلّصت كل الأوراد!', 'All portions done!', 'أنهيت كل الأوراد!')}</p><p class="hi-sub">${fin ? L('وخلّصت الكتاب كمان. شجّع الباقيين 👏', 'And you finished the book. Cheer the others on 👏', 'وأنهيت الكتاب أيضًا. شجّع الآخرين 👏') : L('فاضل تعلّم إنك خلّصت الكتاب', 'Mark the book as finished', 'بقي أن تعلّم أنك أنهيت الكتاب')}</p>`)}
-        ${pathStrip(b, ws, null)}
+        ${bookBar(b, ws, null, false)}
         <div class="hero-acts">${!fin && D.canWrite() ? `<button class="btn big" data-act="finish-book" data-b="${esc(b.id)}">${icon('trophy')}${L('خلّصت الكتاب', 'I finished the book', 'أنهيت الكتاب')}</button>` : ''}<button class="btn ghost big" data-go="book-${esc(b.id)}">${L('صفحة الكتاب', 'Book page')}</button></div>
       </section>`;
     }
@@ -253,48 +256,51 @@
     const st = G.wirdStatus(b, w);
     const bh = G.behind(b);
     const behind = bh.late.length > 0;
-    // ONE status line, about this portion only (how much, how long); late is said once, by the red tag, and the
-    // circle's whole catch-up (pages, time, when two a day catch up) lives in «خطة اللحاق»
+    // ONE status line, about this portion only (how much, how long); how far behind lives in «خطة اللحاق»
     const t = G.timeText(G.minutesFor(left));
     const sub = left === total
         ? L(`${L.count(total, 'page')} • حوالي ${t}`, `${total} pages • about ${t}`, `${L.count(total, 'page')} • نحو ${t}`)
         : left
           ? L(`فاضل ${L.count(left, 'page')} • حوالي ${t}`, `${left} pages left • about ${t}`, `بقي ${L.count(left, 'page', 'nom')} • نحو ${t}`)
           : L('قريت صفحاته كلها — علّم إنك خلّصته', 'You read every page — mark it done', 'قرأت صفحاته كلها — علّم أنك أنهيته');
-    // When it is due, said calmly (a portion due today is the normal day, not an alarm); late is the tag's job.
+    // When it is due, said calmly (due today is the normal day: nothing to say); late is never said on the card.
     const dd = U.diffDays(U.today(), w.due);
-    // due today is the normal day: nothing to say (the path's gold star already marks it)
     const dueTxt = behind || dd <= 0 ? '' : dd === 1 ? L('ميعاده بكرة', 'Due tomorrow', 'موعده غدًا') : L(`قدامك ${L.count(dd, 'day')}`, `${L.count(dd, 'day')} to go`, `أمامك ${L.count(dd, 'day')}`);
     const ready = bh.readyToMark;
-    // Behind: ONE quiet row under the read button (was a pink box with two buttons and a link): the small step
-    // for today and «خطة اللحاق ›»; the whole row opens the sheet, which also holds «يلا ١٠ صفحات» and «كمّل مع
-    // الحلقة من النهارده». Portions already read elsewhere keep their green «علّم … خلصوا» in the row.
-    const ten = Math.min(10, bh.pages);
-    const cuGo = `<span class="cu-go">${L('خطة اللحاق', 'Catch-up plan')}${icon('fwd', 'flip-rtl')}</span>`;
+    /* Behind (round 36, Neon's «خطوتك دلوقتي»): no «متأخر» and no red on the card. ONE calm lapis row under
+       «خلّصته / مستعجل؟» says where the circle is («🚩 الحلقة في الورد ٢٧», or «الخطة في الورد ٢٧» when the whole
+       circle is behind the plan) + «خطة اللحاق ›»; the whole row opens the sheet, which says how many portions and
+       holds the rest. Portions already read elsewhere keep their green «علّم … خلصوا» in the row. */
+    const cp = circlePlace(b, ws);
+    const grp = bh.group;
+    const planOver = !grp || grp.due < U.today(); // every portion's day has passed: no «where the circle is»
+    const cuGo = `<span class="cu-go">${L('خطة اللحاق', 'Catch-up plan', 'خطة اللحاق')}${icon('fwd', 'flip-rtl')}</span>`;
+    const where = planOver
+      ? L('ماشي بخطوتك', 'Going at your pace', 'تمضي على مهلك')
+      : cp && cp.late
+        ? L(`الخطة في الورد ${L.num(grp.n)}`, `The plan is on portion ${grp.n}`, `الخطة في الورد ${L.num(grp.n)}`)
+        : L(`الحلقة في الورد ${L.num(grp.n)}`, `The circle is on portion ${grp.n}`, `الحلقة في الورد ${L.num(grp.n)}`);
     const catchRow = behind && !G.offToday() // no push to catch up on a day off
       ? ready.length > 1
         ? `<div class="hrow cu-row ready">
             <button class="btn jade sm" data-act="mark-wirds" data-b="${esc(b.id)}" data-ws="${esc(ready.map((x) => x.id).join(','))}">${icon('check')}${L(`علّم الأوراد ${L.num(ready[0].n)}–${L.num(ready[ready.length - 1].n)} خلصوا`, `Mark portions ${ready[0].n}–${ready[ready.length - 1].n} done`, `علّم أنك أنهيت الأوراد ${L.num(ready[0].n)}–${L.num(ready[ready.length - 1].n)}`)}</button>
             <button class="cu-open" data-act="catch-up" data-b="${esc(b.id)}">${cuGo}</button></div>`
         : `<button class="hrow cu-row" data-act="catch-up" data-b="${esc(b.id)}">
-            <b class="cu-t">${icon('bolt')}<span>${L(`اقرا ${L.count(ten, 'page')} بس النهارده`, `Just ${ten} pages today`, `اقرأ ${L.count(ten, 'page')} فقط اليوم`)}</span></b>${cuGo}</button>`
+            <span class="cu-ic">${icon(cp && cp.late && !planOver ? 'calendar' : 'flag')}</span><b class="cu-t">${where}</b>${cuGo}</button>`
       : '';
     // reading from the start at my own pace (or portions from before I joined): when two a day catch the circle up;
     // while the catch-up row shows, that line is in its sheet
     const s0 = G.startOf(b);
     const slowLine = !catchRow && (s0.k === 'slow' || st === 'pre' || st === 'skip') ? V.catchUpLine(b) : '';
-    // Beside the cover, all the details: the book, this portion, its chapter and ONE status line (how much, how
-    // long) — no extra rows across the card. The finish-date forecast lives on the book page and only comes here
-    // when it says I'm behind the plan. Then the path, one full-width read button, and a quiet row of two text
-    // buttons: «خلّصته» and «مستعجل؟».
-    const f = G.forecast(b);
-    const extra = `${G.gapDay(b) ? `<p class="hi-gap">🔄 ${behind ? L('النهارده يوم تعويض: الحق اللي فاتك', 'Today is a catch-up day: catch up', 'اليوم يوم تعويض: الحق ما فاتك') : L('النهارده يوم تعويض: مفيش ورد جديد', 'Today is a catch-up day: no new portion', 'اليوم يوم تعويض: لا ورد جديد')}</p>` : ''}${slowLine ? `<p class="hi-slow">${icon('flag')}<span>${slowLine}</span></p>` : f && f.diff != null && f.diff < 0 && !behind ? heroForecast(b) : ''}`;
+    // Beside the cover three lines: the title; the portion, its pages and a quiet ٪ chip; ONE status line (how much,
+    // how long). The chapter lives in the portion's sheet, the finish-date forecast on the book page. Then the
+    // whole-book bar, one full-width read button, and a quiet row of two text buttons: «خلّصته» and «مستعجل؟».
+    const extra = `${G.gapDay(b) ? `<p class="hi-gap">🔄 ${behind ? L('النهارده يوم تعويض: الحق اللي فاتك', 'Today is a catch-up day: catch up', 'اليوم يوم تعويض: الحق ما فاتك') : L('النهارده يوم تعويض: مفيش ورد جديد', 'Today is a catch-up day: no new portion', 'اليوم يوم تعويض: لا ورد جديد')}</p>` : ''}${slowLine ? `<p class="hi-slow">${icon('flag')}<span>${slowLine}</span></p>` : ''}`;
     return `<section class="card wcard hero${behind ? ' behind' : ''}">
-      ${head(`${behind ? `<span class="tag late">${L(`متأخر ${L.count(bh.late.length, 'wird')}`, `${bh.late.length} portion${bh.late.length > 1 ? 's' : ''} behind`, `متأخر بـ${L.count(bh.late.length, 'wird')}`)}</span>` : ''}<p class="hi-w">${L(`الورد ${L.num(w.n)} • ص ${L.num(w.from)}–${L.num(w.to)}`, `Portion ${w.n} • p. ${w.from}–${w.to}`)}</p>
-        ${A.Hd && A.Hd.portionLine(b.id, w) ? `<p class="hi-hd">${icon('list')}<span dir="auto">${esc(A.Hd.portionLine(b.id, w))}</span></p>` : ''}
+      ${head(`<p class="hi-w"><span>${L(`الورد ${L.num(w.n)} • ص ${L.num(w.from)}–${L.num(w.to)}`, `Portion ${w.n} • p. ${w.from}–${w.to}`)}</span>${pct ? `<span class="pct-chip">${L.num(pct)}${L.isAr() ? '٪' : '%'}</span>` : ''}</p>
         <p class="hi-sub hi-st">${icon('clock')}<span>${dueTxt ? `<b class="due ${st}">${dueTxt}</b> • ` : ''}${sub}</span></p>`)}
       ${extra ? `<div class="hi-meta">${extra}</div>` : ''}
-      ${pathStrip(b, ws, w)}
+      ${bookBar(b, ws, w, behind, cp)}
       <div class="hero-acts">
         <button class="btn big cta" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}">${startAt > w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('يلا نقرأ', 'Start reading', 'لنقرأ')}${icon('play', 'flip-rtl')}</button>
       </div>
@@ -306,29 +312,54 @@
     </section>`;
   }
 
-  /* A short path of portions around the current one: done ✓, today ★, the rest numbered, the last one a trophy. */
-  function pathStrip(b, ws, w) {
-    if (ws.length < 2) return '';
-    const ci = w ? ws.indexOf(w) : ws.length - 1;
-    const n = Math.min(7, ws.length);
-    let from = Math.max(0, Math.min(ci - 2, ws.length - n));
-    const slice = ws.slice(from, from + n);
-    let doneN = 0;
-    const nodes = slice
-      .map((x) => {
-        const st = G.wirdStatus(b, x);
-        const done = st === 'done' || st === 'late-done';
-        if (done) doneN++;
-        const cur = w && x.id === w.id;
-        const lastOne = x === ws[ws.length - 1];
-        const cls = done ? 'done' : cur ? 'cur' : st === 'late' ? 'late' : '';
-        const inner = done ? icon('check') : cur ? '<span class="star8 xs"></span>' : lastOne ? icon('trophy') : L.num(x.n);
-        return `<span class="wp-n ${cls}" title="${L(`الورد ${L.num(x.n)}`, `Portion ${x.n}`)}">${inner}</span>`;
+  /* Where the circle really is in a book: the portion the middle member (of those who started it) is on. `late`
+     when that is 3+ portions behind the calendar and most of them are that far behind (Fable's note, notes36): then
+     «الحلقة في الورد ٢٧» would be untrue, it is the plan that is there. */
+  function circlePlace(b, ws) {
+    if (ws.length < 2) return null;
+    const today = U.today();
+    const past = ws.filter((w) => w.due < today).length; // portions the calendar says are over
+    const ms = D.memberIds()
+      .map((u) => {
+        const p = D.prog(b.id, u);
+        const done = (p && p.done) || {};
+        const ci = ws.findIndex((w) => !done[w.id]);
+        return { ci: ci < 0 ? ws.length : ci, started: !!(p && (Object.keys(done).length || (p.seen && p.seen.length))) };
       })
-      .join('');
-    const fill = slice.length > 1 ? Math.min(1, Math.max(0, (doneN - 0.5) / (slice.length - 1))) : 0;
-    return `<button class="wpath" data-go="book-${esc(b.id)}" aria-label="${L(`الأوراد: ${L.num(G.wirds(b).filter((x) => /done/.test(G.wirdStatus(b, x))).length)} من ${L.num(ws.length)} خلصوا`, `Portions: ${ws.filter((x) => /done/.test(G.wirdStatus(b, x))).length} of ${ws.length} done`, `الأوراد المنتهية: ${L.num(G.wirds(b).filter((x) => /done/.test(G.wirdStatus(b, x))).length)} من ${L.num(ws.length)}`)}">
-      <i class="wp-line"><i style="width:${Math.round(fill * 100)}%"></i></i>${nodes}</button>`;
+      .filter((x) => x.started);
+    if (!ms.length) return null;
+    const order = ms.map((x) => x.ci).sort((x, y) => x - y);
+    const k = Math.min(order[Math.floor((order.length - 1) / 2)], ws.length - 1);
+    const far = ms.filter((x) => past - x.ci >= 3).length;
+    return { k, late: past - k >= 3 && far * 2 > ms.length };
+  }
+
+  /* The whole book in one bar (round 36, Fable's «المشوار»; it took the dots' place): green for the portions I
+     finished with my mark at the end of it, a small mark where the circle is; under it «١٧ ورد ورا ضهرك 💪» (and
+     «إنت مع الحلقة 👏» when I'm with it). A tap opens the book page, as the dots did. */
+  function bookBar(b, ws, w, behind, cp) {
+    if (ws.length < 2) return '';
+    const doneN = ws.filter((x) => /done/.test(G.wirdStatus(b, x))).length;
+    const pos = (n) => Math.round((Math.min(ws.length, Math.max(0, n)) / ws.length) * 1000) / 10;
+    const grp = G.groupCurrent(b);
+    const gi = grp ? ws.indexOf(grp) : -1;
+    const planOver = !grp || grp.due < U.today();
+    if (cp === undefined) cp = circlePlace(b, ws);
+    // the circle's mark: where the plan is, or where the members really are when the whole circle is behind it
+    const ci = cp && cp.late ? cp.k : planOver ? -1 : gi;
+    const wi = w ? ws.indexOf(w) : ws.length;
+    // with the circle: on time and at or past its portion, or (the whole circle behind the plan) where they really are
+    const withCircle = !!w && ci >= 0 && wi >= ci && (cp && cp.late ? true : !behind);
+    const flag = ci >= 0 && ci !== doneN; // under my mark when we are at the same place
+    const cap = doneN
+      ? L(`${L.count(doneN, 'wird')} ورا ضهرك 💪`, `${doneN} portion${doneN > 1 ? 's' : ''} behind you 💪`, `وراءك ${L.count(doneN, 'wird', 'nom')} 💪`)
+      : L('أول ورد هيبقى ورا ضهرك قريب 💪', 'Your first portion will soon be behind you 💪', 'قريبًا يصير أول ورد وراءك 💪');
+    const circleT = ci >= 0 ? L(`الحلقة في الورد ${L.num(ci + 1)}`, `The circle is on portion ${ci + 1}`, `الحلقة في الورد ${L.num(ci + 1)}`) : '';
+    const label = `${L(`الأوراد: ${L.num(doneN)} من ${L.num(ws.length)} خلصوا`, `Portions: ${doneN} of ${ws.length} done`, `الأوراد المنتهية: ${L.num(doneN)} من ${L.num(ws.length)}`)}${circleT ? ` • ${circleT}` : ''}`;
+    return `<button class="wbar" data-go="book-${esc(b.id)}" aria-label="${label}">
+      <span class="wb-track" aria-hidden="true"><i class="wb-fill" style="width:${pos(doneN)}%"></i>${flag ? `<b class="wb-flag" style="--x:${pos(ci)}%">${icon('users')}</b>` : ''}<b class="wb-me" style="--x:${pos(doneN)}%">${D.avatar(S.me, 'xs')}</b></span>
+      <span class="wb-cap" aria-hidden="true"><b>${cap}</b>${withCircle ? `<small>${L('إنت مع الحلقة 👏', "You're with the circle 👏", 'أنت مع الحلقة 👏')}</small>` : ''}</span>
+    </button>`;
   }
 
   /* Where everyone is inside the current portion: a track from its first page to its last. */
@@ -666,10 +697,21 @@
     const t = G.timeText(G.minutesFor(bh.pages));
     const ten = Math.min(10, bh.pages);
     const line = V.catchUpLine(b);
+    // the first sentence says what left the card: how many portions (pages, time) and to where (round 36: the
+    // circle's portion, or the plan's when the whole circle is behind it; the plan's end when every day has passed)
+    const n = bh.late.length;
+    const grp = bh.group;
+    const planOver = !grp || grp.due < U.today();
+    const cp = circlePlace(b, G.wirds(b));
+    const to = planOver
+      ? L('عشان تخلّص الخطة', 'to finish the plan', 'لتنهي الخطة')
+      : cp && cp.late
+        ? L(`عشان تلحق الخطة في الورد ${L.num(grp.n)}`, `to catch up with the plan on portion ${grp.n}`, `لتلحق بالخطة في الورد ${L.num(grp.n)}`)
+        : L(`عشان تلحق الحلقة في الورد ${L.num(grp.n)}`, `to catch up with the circle on portion ${grp.n}`, `لتلحق بالحلقة في الورد ${L.num(grp.n)}`);
     V.sheet({
       title: L('خطة اللحاق', 'Catch-up plan'),
       html: `<div class="cu">
-        <p class="cu-lead">${L(`إنت متأخر ${L.count(bh.late.length, 'wird')} (${L.count(bh.pages, 'page')} • حوالي ${t})${bh.group ? ` والحلقة دلوقتي في الورد ${L.num(bh.group.n)}` : ''}. اختار هتلحق في قد إيه:`, `You are ${bh.late.length} portion${bh.late.length > 1 ? 's' : ''} (${bh.pages} pages • about ${t}) behind${bh.group ? ` and the circle is on portion ${bh.group.n}` : ''}. Pick how fast to catch up:`, `أنت متأخر بـ${L.count(bh.late.length, 'wird')} (${L.count(bh.pages, 'page')} • نحو ${t})${bh.group ? ` والحلقة الآن في الورد ${L.num(bh.group.n)}` : ''}. اختر المدة التي ستلحق خلالها:`)}</p>
+        <p class="cu-lead">${L(`فاضلك ${L.count(n, 'wird')} (${L.count(bh.pages, 'page')} • حوالي ${t}) ${to}. اختار السرعة اللي تريحك:`, `${n} portion${n > 1 ? 's' : ''} (${bh.pages} pages • about ${t}) ${to}. Pick a pace that suits you:`, `بقي لك ${L.count(n, 'wird', 'nom')} (${L.count(bh.pages, 'page')} • نحو ${t}) ${to}. اختر السرعة التي تناسبك:`)}</p>
         ${line ? `<p class="cu-line">${icon('flag')}<span>${line}</span></p>` : ''}
         <ul class="cu-opts">${opts.map((o) => `<li><b>${o.d === 7 ? L('أسبوع', 'A week') : o.d === 14 ? L('أسبوعين', 'Two weeks') : L.count(o.d, 'day')}</b><span>${L(`~${L.count(o.n, 'page')} في اليوم`, `~${o.n} pages a day`)}</span></li>`).join('')}</ul>
         <p class="muted sm">${L('ده بيحسب الصفحات اللي فاتتك + الأوراد الجاية في نفس المدة. اقرأ الأوراد بالترتيب، وكل ما تخلّص واحد علّمه.', 'This counts the pages you missed plus the portions due in that time. Read the portions in order and mark each one done.', 'يحسب هذا الصفحات التي فاتتك + الأوراد القادمة في المدة نفسها. اقرأ الأوراد بالترتيب، وكلما أنهيت وردًا علّمه.')}</p>

@@ -509,16 +509,23 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .hi-sub { font-size: var(--fs-sm); color: var(--ink2); }
 .hero-info .due { font-size: var(--fs-sm); font-weight: 700; }
 .due.soon { color: var(--ink2); }
-.wpath { position: relative; display: flex; justify-content: space-between; align-items: center; padding: 6px 2px; width: 100%; }
-.wp-line { position: absolute; inset-inline: 20px; top: 50%; height: 4px; margin-top: -2px; background: var(--bg2); border-radius: 2px; }
-.wp-line i { position: absolute; inset-block: 0; inset-inline-start: 0; background: var(--jade); border-radius: 2px; }
-.wp-n { position: relative; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--bg2); color: var(--ink3); font-weight: 700; font-size: var(--fs-sm); box-shadow: 0 3px 0 color-mix(in srgb, var(--ink3) 28%, transparent); }
-.wp-n .ic { width: 17px; height: 17px; }
-.wp-n.done { background: var(--jade); color: #fff; box-shadow: 0 3px 0 var(--jade-d); }
-.wp-n.done .ic { stroke-width: 3; }
-.wp-n.late { background: var(--rubric-s); color: var(--rubric-t); box-shadow: 0 3px 0 color-mix(in srgb, var(--rubric) 40%, transparent); }
-.wp-n.cur { width: 42px; height: 42px; background: var(--gold); box-shadow: 0 4px 0 var(--gold-d); outline: 4px solid var(--gold-s); outline-offset: 2px; }
-.wp-n.cur .star8 { --sz: 22px; --c: #3a2600; }
+/* Round 36: the portion's line carries a quiet ٪ chip (no «بنقراه سوا» tag on the card) */
+.hero-info .hi-w { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px; }
+.hero .pct-chip { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 99px; background: var(--bg2); border: 1px solid var(--line); color: var(--ink2); font: 700 .74rem/1.45 var(--f-ui); }
+/* the whole book in one bar (Fable's «المشوار», in the dots' place): green for what I finished with my mark at its
+   end, a small ringed mark where the circle is; «١٧ ورد ورا ضهرك 💪» under it. A tap opens the book page. */
+.wbar { display: flex; flex-direction: column; gap: 9px; width: 100%; min-height: 44px; padding: 12px 4px 2px; text-align: start; font: inherit; color: var(--ink); }
+.wb-track { position: relative; display: block; height: 14px; border-radius: 99px; background: var(--bg2); border: 1px solid var(--line); }
+.wb-fill { position: absolute; inset-block: -1px; inset-inline-start: -1px; min-width: 14px; border-radius: 99px; background: linear-gradient(to left, var(--jade), color-mix(in srgb, var(--jade) 70%, var(--gold))); }
+[dir="ltr"] .wb-fill { background: linear-gradient(to right, var(--jade), color-mix(in srgb, var(--jade) 70%, var(--gold))); }
+.wb-me, .wb-flag { position: absolute; top: 50%; inset-inline-start: clamp(12px, var(--x), calc(100% - 12px)); translate: 50% -50%; display: grid; place-items: center; } /* kept inside the track at 0 and 100% */
+[dir="ltr"] .wb-me, [dir="ltr"] .wb-flag { translate: -50% -50%; }
+.wb-me .av { width: 28px; height: 28px; font-size: 13px; box-shadow: 0 0 0 2px var(--card), 0 2px 5px rgb(21 26 48 / .25); }
+.wb-flag { width: 24px; height: 24px; border-radius: 50%; background: var(--card); border: 1.5px solid var(--lapis); color: var(--lapis); }
+.wb-flag .ic { width: 13px; height: 13px; }
+.wb-cap { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; column-gap: 10px; }
+.wb-cap b { font-size: var(--fs-sm); font-weight: 700; }
+.wb-cap small { font-size: var(--fs-cap); font-weight: 600; color: var(--jade-t); }
 .hero-acts { display: flex; gap: 10px; }
 .hero-acts .btn.big { min-height: 54px; border-radius: 16px; font-size: var(--fs-lg); }
 .hero-acts .cta { flex: 1; }
@@ -558,21 +565,22 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .hi-meta .hi-sub .due { color: var(--ink); font-weight: 700; }
 .hero-info .tag.late { color: var(--rubric-t); }
 .hero-info .tag + .tag { margin-top: 2px; }
-/* Round 35: behind, ONE edged row under the read button (was a pink box with two buttons and a link); the whole row
-   opens «خطة اللحاق», which holds the rest. With portions read elsewhere it carries their green «علّم … خلصوا». */
-.hero .cu-row { min-height: 52px; padding: 6px 8px 6px 12px; gap: 10px; justify-content: space-between; background: color-mix(in srgb, var(--rubric) 5%, var(--card)); border-color: color-mix(in srgb, var(--rubric) 24%, var(--line)); box-shadow: 0 2px 0 color-mix(in srgb, var(--rubric) 20%, var(--line)); }
-[dir="ltr"] .hero .cu-row { padding: 6px 12px 6px 8px; }
-.hero .cu-row .cu-t { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); font-weight: 700; line-height: 1.45; }
-.hero .cu-row .cu-t .ic { width: 17px; height: 17px; flex: none; color: var(--rubric); }
-.hero .cu-row .cu-go { flex: none; display: inline-flex; align-items: center; gap: 2px; min-height: 34px; padding: 0 10px; border-radius: 99px; background: var(--card); border: 1px solid color-mix(in srgb, var(--rubric) 30%, var(--line)); font-size: var(--fs-cap); font-weight: 700; color: var(--rubric-t); white-space: nowrap; }
+/* Round 35/36: behind, ONE edged row under «خلّصته / مستعجل؟»; the whole row opens «خطة اللحاق», which holds the
+   rest. Round 36 (Neon's «خطوتك دلوقتي»): calm lapis, never red — «🚩 الحلقة في الورد ٢٧» + «خطة اللحاق ›». With
+   portions read elsewhere it carries their green «علّم … خلصوا». */
+.hero .cu-row { min-height: 52px; padding: 6px 8px; gap: 10px; justify-content: space-between; background: color-mix(in srgb, var(--lapis) 6%, var(--card)); border-color: color-mix(in srgb, var(--lapis) 24%, var(--line)); box-shadow: 0 2px 0 color-mix(in srgb, var(--lapis) 18%, var(--line)); }
+.hero .cu-row .cu-ic { width: 30px; height: 30px; flex: none; border-radius: 9px; display: grid; place-items: center; background: var(--lapis-s); color: var(--lapis); }
+.hero .cu-row .cu-ic .ic { width: 16px; height: 16px; }
+.hero .cu-row .cu-t { flex: 1; min-width: 0; font-size: var(--fs-sm); font-weight: 700; line-height: 1.45; color: var(--ink); }
+.hero .cu-row .cu-go { flex: none; display: inline-flex; align-items: center; gap: 2px; min-height: 34px; padding: 0 10px; border-radius: 99px; background: var(--card); border: 1px solid color-mix(in srgb, var(--lapis) 32%, var(--line)); font-size: var(--fs-cap); font-weight: 700; color: var(--lapis); white-space: nowrap; }
 .hero .cu-row .cu-go .ic { width: 14px; height: 14px; }
 .hero .cu-row.ready { flex-wrap: wrap; }
 .hero .cu-row.ready .cu-open { flex: none; min-height: 44px; display: inline-flex; align-items: center; padding: 0; background: none; border: 0; font: inherit; }
 .cu .cu-line { display: flex; gap: 8px; align-items: flex-start; margin: -4px 0 12px; color: var(--ink2); font-size: var(--fs-sm); }
 .cu .cu-line .ic { width: 16px; height: 16px; flex: none; margin-top: 3px; color: var(--lapis); }
-.cu .cu-step { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--rubric) 6%, var(--card)); border: 1px solid color-mix(in srgb, var(--rubric) 24%, var(--line)); font-size: var(--fs-sm); font-weight: 600; }
+.cu .cu-step { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--gold) 9%, var(--card)); border: 1px solid color-mix(in srgb, var(--gold) 32%, var(--line)); font-size: var(--fs-sm); font-weight: 600; }
 .cu .cu-step > span { display: inline-flex; align-items: center; gap: 6px; flex: 1 1 12em; min-width: 0; }
-.cu .cu-step > span .ic { width: 17px; height: 17px; flex: none; color: var(--rubric); }
+.cu .cu-step > span .ic { width: 17px; height: 17px; flex: none; color: var(--gold-t); }
 .cu .cu-btns { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
 /* «مين وصل فين» names its book when several are being read */
 .race header h3 { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
@@ -593,7 +601,9 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .hb-cv { position: relative; flex: none; display: block; line-height: 0; }
 .hb-m { position: absolute; inset-block-start: -7px; inset-inline-end: -8px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; display: grid; place-items: center; font: 700 11px/1 var(--f-ui); font-style: normal; border: 2px solid var(--card); }
 .hb-tab.on .hb-m { border-color: var(--lapis-s); }
-.hb-m.late { background: var(--rubric); color: #fff; }
+/* late (round 36): a calm gold ⚡, no red count (the tab's label still says how many) */
+.hb-m.pace { background: var(--gold-s); color: var(--gold-t); padding: 0; width: 20px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 55%, transparent); }
+.hb-m.pace .ic { width: 11px; height: 11px; stroke-width: 2.5; }
 .hb-m.today { background: var(--gold); padding: 0; width: 20px; }
 .hb-m.today .star8 { --sz: 11px; --c: #3a2600; }
 .hb-m.ok { background: var(--jade); color: #fff; padding: 0; width: 20px; }

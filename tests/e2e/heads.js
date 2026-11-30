@@ -385,9 +385,12 @@ async function addHead(p, page, y) {
       assert(tops.runHead === true && tops.body === false && /معركة اليمامة/.test(tops.strip), 'opens its page: ' + JSON.stringify(tops));
       await closeAll(a);
       await a.evaluate(() => window.A.V.go('home'));
-      await a.waitForSelector('.hero .hi-hd');
-      const t3 = await a.textContent('.hero .hi-hd');
-      assert(/الفصل الثالث/.test(t3), 'Today: ' + t3);
+      // round 36 (Neon's «خطوتك دلوقتي»): the card keeps three lines beside the cover; the chapter is in the
+      // portion's sheet, the plan's «فصول» and the reader's strip
+      await a.waitForSelector('.hero .hi-w');
+      assert(!(await a.$('.hero .hi-hd')), 'a chapter line on Today\'s card');
+      const t3 = await a.evaluate((id) => { const { Hd, G, S } = window.A; return Hd.portionLine(id, G.myCurrent(S.books.get(id))) || ''; }, bookId);
+      assert(/الفصل الثالث/.test(t3), 'portion line: ' + t3);
       await shot(a, 'hd2-6-today');
       return t3.trim();
     });

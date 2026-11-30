@@ -4,8 +4,10 @@
  *   - the strip of book tabs: hidden with one book in total; shown with two; my private books in progress join it
  *     (a lock on the tab, their own card: «لوحدي», ٪, one read button, no path / late row / race); a tap switches the
  *     card and «مين وصل فين» in place; the pick is kept on this phone, back to the book due first when it ends;
- *   - F1 the calm card («متأخر» once, the «فاضل» line counts this portion only, one row that opens «خطة اللحاق»,
- *     which holds what left the card); F2 «كتبنا» says late in portions; F3 «الأوراد كلها» opens with the current
+ *   - F1 the calm card (round 36, Neon's «خطوتك دلوقتي» + Fable's whole-book bar: no «متأخر» and no red on it,
+ *     three lines beside the cover, the «فاضل» line counts this portion only, the bar «N ورد ورا ضهرك 💪», one calm
+ *     row «الحلقة في الورد N • خطة اللحاق ›» that opens the sheet with the count and what left the card;
+ *     «الخطة في الورد N» when the whole circle is behind the plan; ⚡ on the late book's tab); F2 «كتبنا» says late in portions; F3 «الأوراد كلها» opens with the current
  *     portion near the far edge; F4 the numbers over the grid are inside it; F5 «مين وصل فين» names its book.
  *
  *   node tests/e2e/home-books.js          (pictures in tests/e2e/shots/home-books, or SHOTS_DIR)
@@ -135,33 +137,62 @@ async function pic(p, name, sel) {
       await pic(a, 'one-book');
     });
 
-    await step('F1: «متأخر» once; the «فاضل» line counts this portion only; one row opens «خطة اللحاق» with what left the card', async () => {
+    await step('Round 36: no «متأخر» and no red on the late card; three lines; the bar; one calm row opens «خطة اللحاق» with the count', async () => {
       const t = await txt(a, '.hero');
-      const n = (t.match(/متأخر/g) || []).length;
-      assert(n === 1, `«متأخر» ${n} times: ${t}`);
-      assert(/متأخر ٤ أوراد/.test(await txt(a, '.hero .tag.late')), 'tag: ' + (await txt(a, '.hero .tag.late')));
+      assert(!/متأخر/.test(t), '«متأخر» on the card: ' + t);
+      assert(!(await a.$('.hero .tag.late')) && !(await a.$('.hero .tag')), 'a tag on the card');
+      // nothing red on the card: no element whose text, background or border takes the red
+      const red = await a.evaluate(() => {
+        const probe = document.createElement('i');
+        probe.style.color = 'var(--rubric)';
+        document.body.appendChild(probe);
+        const rub = getComputedStyle(probe).color;
+        probe.style.color = 'var(--rubric-t)';
+        const rubT = getComputedStyle(probe).color;
+        probe.remove();
+        const bad = [];
+        for (const el of [document.querySelector('.hero'), ...document.querySelectorAll('.hero *')]) {
+          const cs = getComputedStyle(el);
+          for (const k of ['color', 'backgroundColor', 'borderTopColor']) if (cs[k] === rub || cs[k] === rubT) bad.push(el.className + ' ' + k);
+          if (/rubric/.test(el.className)) bad.push(el.className);
+        }
+        return bad;
+      });
+      assert(!red.length, 'red on the card: ' + red.slice(0, 4).join(' | '));
+      // beside the cover: the title, «الورد ٣ • ص ٩–١٢» with a quiet ٪ chip, ONE status line (this portion only)
+      assert(/^الورد ٣ • ص ٩–١٢/.test(await txt(a, '.hero .hi-w')) && (await a.$('.hero .hi-w .pct-chip')), 'portion line: ' + (await txt(a, '.hero .hi-w')));
       const st = await txt(a, '.hero .hi-st');
       // portion 3 is pages 9–12, pages 9–10 read: 2 left (not the 16+ pages of the 4 late portions)
       assert(/فاضل صفحتين/.test(st) && !/تلحق/.test(st), 'status line: ' + st);
+      assert(!(await a.$('.hero .hi-hd')) && !(await a.$('.hero .fcast')), 'a chapter or forecast line on the card');
+      // the whole-book bar instead of the dots: 2 of 10 done, my mark, the circle's mark at portion 7
+      assert(!(await a.$('.hero .wpath')) && !(await a.$('.hero .wp-n')), 'the dots are still there');
+      const bar = await a.evaluate(() => {
+        const q = (s) => document.querySelector(s);
+        return { cap: q('.hero .wbar .wb-cap').textContent.replace(/\s+/g, ' ').trim(), fill: q('.hero .wb-fill').style.width, me: !!q('.hero .wb-me .av'), flag: (q('.hero .wb-flag') || { style: {} }).style.getPropertyValue('--x'), go: q('.hero .wbar').dataset.go, label: q('.hero .wbar').getAttribute('aria-label') };
+      });
+      assert(/^وردين ورا ضهرك 💪$/.test(bar.cap), 'bar caption: ' + bar.cap);
+      assert(bar.fill === '20%' && bar.me && bar.flag === '60%' && bar.go === 'book-' + B1, 'bar: ' + JSON.stringify(bar));
+      assert(/الحلقة في الورد ٧/.test(bar.label), 'bar label: ' + bar.label);
       assert(!(await a.$('.hero .catchup')) && !(await a.$('.hero .hi-slow')), 'the pink box or the catch-up line is still on the card');
       assert(!(await a.$('.hero [data-act="join-sheet"]')) && !(await a.$('.hero .cu-row [data-act="read"]')), 'a button that moved is still on the card');
       const row = await txt(a, '.hero .cu-row');
-      assert(/اقرا ١٠ صفحات بس النهارده/.test(row) && /خطة اللحاق/.test(row), 'row: ' + row);
-      // the row sits under the read button
-      const order = await a.evaluate(() => {
-        const r = document.querySelector('.hero .cu-row').getBoundingClientRect().top;
-        const b = document.querySelector('.hero .cta').getBoundingClientRect().top;
-        return r > b;
-      });
-      assert(order, 'the row is above the read button');
+      assert(/^الحلقة في الورد ٧/.test(row) && /خطة اللحاق/.test(row) && !/بس النهارده/.test(row), 'row: ' + row);
+      // the row sits under «خلّصته / مستعجل؟»
+      const order = await a.evaluate(() => document.querySelector('.hero .cu-row').getBoundingClientRect().top > document.querySelector('.hero .hero-more').getBoundingClientRect().bottom - 1);
+      assert(order, 'the row is above «خلّصته / مستعجل؟»');
       const h = await a.evaluate(() => document.querySelector('.hero .cu-row').getBoundingClientRect().height);
       assert(h >= 44, 'row height ' + h);
       await pic(a, 'f1-card', '.hero');
+      // a tap on the bar opens the book page, as the dots did
+      await a.click('.hero .wbar');
+      await until(a, 'book page', (id) => window.A.V.state.route === 'book-' + id, B1);
+      await home(a);
       await a.click('.hero .cu-row');
       await a.waitForSelector('.sheet .cu');
       const sh = await txt(a, '.sheet .cu');
-      // the 4 late portions' unread pages: 2 + 4 + 4 + 4
-      assert(/إنت متأخر ٤ أوراد \(١٤ صفحة • حوالي/.test(sh), 'sheet lead: ' + sh.slice(0, 120));
+      // what left the card: the count first (the 4 late portions' unread pages: 2 + 4 + 4 + 4)
+      assert(/^فاضلك ٤ أوراد \(١٤ صفحة • حوالي .+\) عشان تلحق الحلقة في الورد ٧\. اختار السرعة اللي تريحك:/.test(sh), 'sheet lead: ' + sh.slice(0, 140));
       assert(/لو قريت (وردين|٣ أوراد) في اليوم هتلحقهم/.test(sh), 'no «لو قريت وردين…» in the sheet');
       assert(/اقرا ١٠ صفحات بس النهارده وانت كده بتقرّب/.test(sh), 'no small step in the sheet');
       assert(/يلا ١٠ صفحات/.test(await txt(a, '.sheet .cu .cu-step [data-act="read"]')), 'no «يلا ١٠ صفحات» in the sheet');
@@ -173,7 +204,39 @@ async function pic(p, name, sel) {
       await until(a, 'reader open', () => window.A.R.isOpen(), null, 20000);
       await a.evaluate(() => window.A.R.close(true));
       await T(400);
-      return st;
+      return `${st} | ${bar.cap} | ${row}`;
+    });
+
+    await step('Round 36: the whole circle behind the plan — the row and the sheet say «الخطة في الورد ٧», the bar marks where they are', async () => {
+      // سارة starts again from the first portion (2 pages read): the circle (her and me) is 4+ portions behind the plan
+      await s.evaluate(async (id) => {
+        const { D } = window.A;
+        await D.saveProg(id, () => ({ done: {}, doneR: {}, doneP: [], seen: [[1, 2]], last: 3 }));
+      }, B1);
+      await until(a, 'سارة went back', (id) => !Object.keys((window.A.D.prog(id, [...window.A.S.members.keys()].find((u) => u !== window.A.S.me)) || {}).done || {}).length, B1);
+      await home(a);
+      const row = await txt(a, '.hero .cu-row');
+      assert(/^الخطة في الورد ٧/.test(row), 'row: ' + row);
+      // the circle's mark sits where they really are (the middle of those who started: سارة at the first portion)
+      const flag = await a.evaluate(() => ((document.querySelector('.hero .wb-flag') || { style: { getPropertyValue: () => '' } }).style.getPropertyValue('--x')));
+      assert(flag === '0%', 'the circle\'s mark: ' + flag + ' / ' + (await a.evaluate(() => document.querySelector('.hero .wbar').outerHTML.slice(0, 400))));
+      assert(/إنت مع الحلقة/.test(await txt(a, '.hero .wb-cap')), 'with the circle where it really is: ' + (await txt(a, '.hero .wb-cap')));
+      await a.click('.hero .cu-row');
+      await a.waitForSelector('.sheet .cu');
+      assert(/عشان تلحق الخطة في الورد ٧/.test(await txt(a, '.sheet .cu-lead')), 'sheet lead: ' + (await txt(a, '.sheet .cu-lead')));
+      await closeAll(a);
+      // back as before
+      await s.evaluate(async (id) => {
+        const { D, S, G } = window.A;
+        const ws = G.wirds(S.books.get(id));
+        const done = {};
+        ws.slice(0, 6).forEach((w) => (done[w.id] = new Date(w.due + 'T20:00:00').toISOString()));
+        const doneR = {};
+        ws.slice(0, 6).forEach((w) => (doneR[w.id] = [w.from, w.to]));
+        await D.saveProg(id, () => ({ done, doneR, doneP: [[1, ws[5].to]], seen: [[1, ws[5].to]], last: ws[5].to + 1 }));
+      }, B1);
+      await until(a, 'سارة back on 7', (id) => Object.keys((window.A.D.prog(id, [...window.A.S.members.keys()].find((u) => u !== window.A.S.me)) || {}).done || {}).length === 6, B1);
+      return row;
     });
 
     await step('F2: «كتبنا» says late in portions, as «اليوم» does', async () => {
@@ -199,7 +262,10 @@ async function pic(p, name, sel) {
       const tabs = await a.$$eval('.hb-tab', (x) => x.map((e) => e.dataset.b));
       assert(tabs.length === 2 && tabs[0] === B1 && tabs[1] === B2, 'tabs: ' + tabs.join());
       assert(await a.$(`.hb-tab.on[data-b="${B1}"]`), 'the first tab is not the chosen one');
-      assert(await a.$(`.hb-tab[data-b="${B1}"] .hb-m.late`), 'no late count on the late book');
+      // round 36: the late book's tab has a calm gold ⚡ (no red count); its label still says how many late
+      assert(await a.$(`.hb-tab[data-b="${B1}"] .hb-m.pace .ic`) && !(await a.$('.hb-m.late')), 'no ⚡ on the late book');
+      assert(/متأخر ٤ أوراد/.test(await a.getAttribute(`.hb-tab[data-b="${B1}"]`, 'aria-label')), 'tab label: ' + (await a.getAttribute(`.hb-tab[data-b="${B1}"]`, 'aria-label')));
+      assert(!/[٠-٩0-9]/.test(await txt(a, `.hb-tab[data-b="${B1}"] .hb-m`)), 'a count on the late tab');
       assert(await a.$(`.race[data-b="${B1}"] .rc-book`), 'the race names no book');
       const t1 = await a.evaluate((id) => window.A.S.books.get(id).title, B1);
       assert((await txt(a, '.race .rc-book bdi')) === t1, 'race book: ' + (await txt(a, '.race .rc-book bdi')));
@@ -239,6 +305,10 @@ async function pic(p, name, sel) {
       assert(await a.$(`.race[data-b="${B2}"]`), 'the race did not follow');
       assert((await txt(a, '.race .rc-book bdi')) === 'اللص والكلاب', 'race book: ' + (await txt(a, '.race .rc-book bdi')));
       assert(!(await a.$('.hero .tag.late')) && !(await a.$('.hero .cu-row')), 'late things on the book on time');
+      // on time (portion 1 of 8, due tomorrow): no row; the bar with nothing done yet says something kind
+      const cap = await txt(a, '.hero .wb-cap');
+      assert(/أول ورد هيبقى ورا ضهرك قريب/.test(cap), 'bar caption at 0: ' + cap);
+      assert(/ميعاده بكرة/.test(await txt(a, '.hero .hi-st')), 'due line: ' + (await txt(a, '.hero .hi-st')));
       // «الأوراد كلها» follows too
       await a.click('[data-act="race-tab"][data-t="all"]');
       await a.waitForSelector(`.race[data-b="${B2}"] .rc-mx`);
@@ -273,7 +343,7 @@ async function pic(p, name, sel) {
       await T(300);
       const tag = await txt(a, '.hero .tag');
       assert(/لوحدي/.test(tag) && /٣٥/.test(tag), 'tag: ' + tag);
-      assert(!(await a.$('.hero .wpath')) && !(await a.$('.hero .cu-row')) && !(await a.$('.hero .tag.late')), 'plan things on a private card');
+      assert(!(await a.$('.hero .wbar')) && !(await a.$('.hero .cu-row')) && !(await a.$('.hero .tag.late')), 'plan things on a private card');
       assert(!(await a.$('.race')), 'a race for a private book');
       // never uploaded and not on this phone: «الملف على جهاز تاني», the button picks the file
       await until(a, 'checked the device', (id) => window.A.D.localBook(id) === false, P1);
@@ -369,12 +439,17 @@ async function pic(p, name, sel) {
         await T(300);
         const row = await txt(a, '.hero .cu-row');
         out.push(row);
-        if (lang === 'en') assert(/Just 10 pages today/.test(row) && /Catch-up plan/.test(row), 'en row: ' + row);
-        else assert(/اقرأ ١٠ صفحات فقط اليوم/.test(row), 'ar row: ' + row);
+        if (lang === 'en') assert(/^The (circle|plan) is on portion 14/.test(row) && /Catch-up plan/.test(row), 'en row: ' + row);
+        else assert(/^(الحلقة|الخطة) في الورد ١٤/.test(row) && /خطة اللحاق/.test(row), 'ar row: ' + row);
+        const cap = await txt(a, '.hero .wb-cap');
+        out.push(cap);
+        if (lang === 'en') assert(/^1 portion behind you 💪/.test(cap), 'en bar: ' + cap);
+        else assert(/^وراءك ورد واحد 💪/.test(cap), 'ar bar: ' + cap);
         await a.click('.hero .cu-row');
         await a.waitForSelector('.sheet .cu');
         const sh = await txt(a, '.sheet .cu');
-        if (lang === 'en') assert(/pages • about/.test(sh) && /and you're closer/.test(sh), 'en sheet: ' + sh.slice(0, 160));
+        if (lang === 'en') assert(/^\d+ portions \(\d+ pages • about .+\) to catch up with the (circle|plan) on portion 14\. Pick a pace that suits you:/.test(sh) && /and you're closer/.test(sh), 'en sheet: ' + sh.slice(0, 160));
+        else assert(/^بقي لك .+ لتلحق بال(حلقة|خطة) في الورد ١٤\. اختر السرعة التي تناسبك:/.test(sh), 'ar sheet: ' + sh.slice(0, 160));
         await closeAll(a);
       }
       await a.evaluate(() => window.A.L.set('eg'));

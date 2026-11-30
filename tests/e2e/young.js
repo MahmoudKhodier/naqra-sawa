@@ -336,10 +336,11 @@ const readHere = async (p) => {
       }, bookId);
       await closeAll(a);
       await a.evaluate(() => window.A.V.go('home'));
-      // round 35: one row on the card; its sheet («خطة اللحاق») has the «يلا» button
-      await until(a, 'catch-up row', () => /بس النهارده/.test((document.querySelector('.hero .cu-row') || {}).textContent || ''), null, 8000);
+      // round 36: one calm row on the card («الحلقة في الورد …»); its sheet («خطة اللحاق») has the small step and «يلا»
+      await until(a, 'catch-up row', () => /خطة اللحاق/.test((document.querySelector('.hero .cu-row') || {}).textContent || ''), null, 8000);
       await a.click('.hero .cu-row');
       await a.waitForSelector('.sheet .cu .cu-step [data-act="read"]');
+      assert(/بس النهارده/.test(await a.textContent('.sheet .cu .cu-step')), 'no small step in the sheet');
       assert(/يلا/.test(await a.textContent('.sheet .cu .cu-step [data-act="read"]')), 'no «يلا» button');
       await closeAll(a);
     });

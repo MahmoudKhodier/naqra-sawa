@@ -187,9 +187,12 @@ async function pickOpt(p, act, v) {
       await until(p, 'marked quietly', () => !!window.A.S.priv.firsts.pages10);
       const f = await drain(p);
       assert(!f.length, 'history celebrated: ' + JSON.stringify(f));
+      // round 36: no «متأخر» on Today's card; behind the plan is said on the book page
       await go(p, 'home');
+      assert(!(await p.$('.hero .fcast')), 'a behind-the-plan forecast on the main card');
+      await go(p, 'book-' + bookId);
       const want = await p.evaluate(() => 'هتخلّص الكتاب يوم ' + window.A.L.dayShort(window.A.U.addDays(window.A.U.today(), 24)));
-      const fc = await text(p, '.hero .fcast');
+      const fc = await text(p, '.bp-fc');
       assert(fc.includes(want), 'forecast: ' + fc + ' / want ' + want);
       assert(fc.includes('متأخر عن الخطة بـ٢٠ يوم — ٨ صفحات في اليوم تلحقك'), 'compare: ' + fc);
       return fc;
