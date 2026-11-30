@@ -64,12 +64,15 @@
     const doneToday = Object.values((p && p.done) || {}).some((t) => U.isoKey(t) === today);
     const bh = G.behind(b);
     if (bh.late.length) return { k: 'late', n: bh.late.length, doneToday };
+    if (G.resting && G.resting(b)) return { k: 'rest', doneToday };
     const dd = U.diffDays(today, w.due);
     return { k: dd <= 0 ? 'today' : 'ahead', dd, doneToday };
   }
   const stateText = (s) =>
     s.k === 'my'
       ? L('بقراه لوحدي', 'Reading on my own', 'أقرؤه وحدي')
+      : s.k === 'rest'
+        ? L('الكتاب في استراحة', 'On a break', 'الكتاب في استراحة')
       : s.k === 'late'
         ? L(`متأخر ${L.count(s.n, 'wird')}`, `${s.n} behind`, `متأخر بـ${L.count(s.n, 'wird')}`)
         : s.k === 'today'
@@ -89,6 +92,7 @@
   const stateMark = (s) =>
     s.k === 'my' ? `<i class="hb-m my">${icon('lock')}</i>`
       : s.k === 'late' ? `<i class="hb-m pace" aria-hidden="true">${icon('bolt')}</i>`
+      : s.k === 'rest' ? '<i class="hb-m rest" aria-hidden="true">⏸</i>'
         : s.k === 'today' && !s.doneToday ? '<i class="hb-m today"><span class="star8 xs"></span></i>'
           : s.doneToday || s.k === 'all' ? `<i class="hb-m ok">${icon('check')}</i>` : '';
   /* A tab per book above the card: a small cover with its mark, the title in two lines at most. The chosen one is
@@ -266,7 +270,9 @@
           : L('قريت صفحاته كلها — علّم إنك خلّصته', 'You read every page — mark it done', 'قرأت صفحاته كلها — علّم أنك أنهيته');
     // When it is due, said calmly (due today is the normal day: nothing to say); late is never said on the card.
     const dd = U.diffDays(U.today(), w.due);
-    const dueTxt = behind || dd <= 0 ? '' : dd === 1 ? L('ميعاده بكرة', 'Due tomorrow', 'موعده غدًا') : L(`قدامك ${L.count(dd, 'day')}`, `${L.count(dd, 'day')} to go`, `أمامك ${L.count(dd, 'day')}`);
+    // a book on a break after «بداية جديدة» (round 36): the line says when it comes back, not «قدامك ٧ أيام»
+    const rest = !behind && G.resting ? G.resting(b) : null;
+    const dueTxt = rest ? L(`استراحة لحد ${L.day(rest.until)}`, `On a break until ${L.day(rest.until)}`, `استراحة حتى ${L.day(rest.until)}`) : behind || dd <= 0 ? '' : dd === 1 ? L('ميعاده بكرة', 'Due tomorrow', 'موعده غدًا') : L(`قدامك ${L.count(dd, 'day')}`, `${L.count(dd, 'day')} to go`, `أمامك ${L.count(dd, 'day')}`);
     const ready = bh.readyToMark;
     /* Behind (round 36, Neon's «خطوتك دلوقتي»): no «متأخر» and no red on the card. ONE calm lapis row under
        «خلّصته / مستعجل؟» says where the circle is («🚩 الحلقة في الورد ٢٧», or «الخطة في الورد ٢٧» when the whole

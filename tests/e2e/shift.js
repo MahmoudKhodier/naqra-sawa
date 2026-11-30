@@ -533,6 +533,8 @@ const views = (p, id) =>
       assert(/الكتاب في استراحة لحد/.test(t) && /الورد ١٨ بيبدأ يومها/.test(t), 'strip: ' + t);
       assert(await a.$('.rest-strip [data-act="rest-back"]'), 'no «رجّعه دلوقتي»');
       assert(!(await a.$('.hero .hi-gap')), 'a 🔄 line');
+      const hs = await a.textContent('.hero .hi-st');
+      assert(/استراحة لحد/.test(hs) && !/قدامك/.test(hs), 'card line: ' + hs);
       await a.evaluate(() => window.A.Q._reset());
       await T(300);
       const v = await views(a, bookId);
