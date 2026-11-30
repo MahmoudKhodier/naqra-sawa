@@ -400,7 +400,8 @@
   G.indexedToEnd = (book, hs) => {
     if (!book.pages) return false;
     const sp = G.span(book); // the book's own pages (round 37): its cover and the indexes at the end need no heading
-    const ps = [...new Set([...(hs || []).map((h) => h.page), ...((book.toc || []).map((x) => x.p))])].filter((p) => p >= sp.from && p <= sp.to).sort((a, b) => a - b);
+    // contents made for the circle outside the file (`x: 1` on a toc entry) are nobody's work: they don't count
+    const ps = [...new Set([...(hs || []).map((h) => h.page), ...((book.toc || []).filter((x) => !x.x).map((x) => x.p))])].filter((p) => p >= sp.from && p <= sp.to).sort((a, b) => a - b);
     if (!ps.length) return false;
     let prev = sp.from;
     for (const p of ps) {
