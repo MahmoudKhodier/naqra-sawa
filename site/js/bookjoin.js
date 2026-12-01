@@ -71,9 +71,9 @@
     undoLeave = { bid, prev, at: Date.now() };
     U.toast(
       `${icon('book')}<span>${L(
-        `مش هيظهرلك ${title(b)} في «اليوم» ولا هيقولك متأخر. ترجعله في أي وقت من «كتبنا»`,
-        `${title(b)} won't show on Today or say you're late. Come back to it any time from “Our books”`,
-        `لن يظهر لك ${title(b)} في «اليوم» ولن يقول إنك متأخر. تعود إليه في أي وقت من «كتبنا»`,
+        'خلاص، مش هيظهر في «اليوم» ولا هيقولك متأخر. ترجعله من «كتبنا»',
+        "Done: it won't show on Today or say you're late. It's in “Our books”",
+        'تمّ، لن يظهر في «اليوم» ولن يقول إنك متأخر. تعود إليه من «كتبنا»',
       )}</span><button type="button" class="lnk undo" data-act="book-leave-undo">${L('رجّعها', 'Undo', 'تراجع')}</button>`,
       'undo',
     );
@@ -159,7 +159,7 @@
       title: L('كتب لسه ما بدأتهاش', "Books you haven't started", 'كتب لم تبدأها بعد'),
       cls: 'bj-s',
       html: `<p class="js-lead">${L(
-        'الكتب دي مش هتظهرلك في «اليوم» ومش هيقولك متأخر فيها. لو حابب تقرا حاجة منهم مع الحلقة:',
+        'مش هتظهرلك في «اليوم» ولا هيقولك متأخر فيها. عايز تقرا حاجة منهم مع الحلقة؟',
         "These books won't show on Today and won't say you're late in them. To read one of them with the circle:",
         'هذه الكتب لن تظهر لك في «اليوم» ولن يُقال إنك متأخر فيها. لو أحببت أن تقرأ شيئًا منها مع الحلقة:',
       )}</p>
