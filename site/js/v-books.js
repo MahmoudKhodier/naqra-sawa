@@ -47,9 +47,10 @@
   /* ---------- library ---------- */
   V.screens.books = () => {
     const all = [...S.books.values()].sort((a, b) => String(b.addedAt).localeCompare(String(a.addedAt)));
-    const by = (st) => all.filter((b) => (b.status || 'reading') === st);
-    const sec = (title, list, empty, rows) =>
-      `<section class="lib-sec"><h2>${title}${list.length > 1 ? ` <small class="cnt">${L.num(list.length)}</small>` : ''}</h2>${list.length ? `<div class="rcards">${list.map(rows ? rcard : tile).join('')}</div>` : `<p class="muted sm">${empty}</p>`}</section>`;
+    // «بنقرأ دلوقتي» follows my own order when I set one (V.orderBooks, «رتّب كتبك» in v-home.js), else newest first
+    const by = (st) => (st === 'reading' && V.orderBooks ? V.orderBooks : (x) => x)(all.filter((b) => (b.status || 'reading') === st));
+    const sec = (title, list, empty, rows, extra = '') =>
+      `<section class="lib-sec"><h2>${title}${list.length > 1 ? ` <small class="cnt">${L.num(list.length)}</small>` : ''}${extra}</h2>${list.length ? `<div class="rcards">${list.map(rows ? rcard : tile).join('')}</div>` : `<p class="muted sm">${empty}</p>`}</section>`;
     const q = String((V.state.opts || {}).q || '').trim();
     const search = all.length ? `<label class="sh-search lib-search">${icon('search')}<input id="lib-q" type="search" dir="auto" enterkeyhint="search" autocomplete="off" placeholder="${L('دوّر على كتاب أو فصل', 'Search','ابحث عن كتاب أو فصل')}" value="${esc(q)}" aria-label="${L('دوّر في كتبنا', 'Search our books', 'ابحث في كتبنا')}"></label>` : '';
     // one row on top (owner, 2026-11-29): the title, the search taking the room between, «ضيف» a compact button
@@ -58,7 +59,7 @@
     return `<div class="books">
       <header class="page-head lib-head"><h1>${L('كتبنا', 'Our books')}</h1>${search}
         ${D.canWrite() ? `<button class="btn lib-add${search ? '' : ' solo'}" data-act="add-book" aria-label="${addL}" title="${addL}">${icon('plus')}<span class="lib-add-w">${search ? L('ضيف', 'Add', 'أضف') : addL}</span></button>` : ''}</header>
-      ${q ? libFound(all, q) : `${sec(L('بنقرأ دلوقتي', 'Reading now', 'نقرأ الآن'), by('reading'), L('مفيش كتاب شغال دلوقتي.', 'Nothing in progress right now.', 'لا يوجد كتاب قيد القراءة الآن.'), true)}
+      ${q ? libFound(all, q) : `${sec(L('بنقرأ دلوقتي', 'Reading now', 'نقرأ الآن'), by('reading'), L('مفيش كتاب شغال دلوقتي.', 'Nothing in progress right now.', 'لا يوجد كتاب قيد القراءة الآن.'), true, V.homeBooks && V.homeBooks().length > 1 ? `<button type="button" class="pill lib-order" data-act="book-order">${icon('sort')}<span>${L('رتّب', 'Order', 'رتّب')}</span></button>` : '')}
       ${sec(L('الجاي', 'Up next', 'التالي'), by('planned'), L('ضيف كتاب واختار «بعدين».', 'Add a book and choose “Later”.', 'أضف كتابًا واختر «لاحقًا».'))}
       ${by('done').length ? sec(L('خلّصناها', 'Finished together', 'أنهيناها'), by('done'), '') : ''}
       ${proposalsBlock()}`}

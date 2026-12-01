@@ -32,13 +32,76 @@
     const p = D.prog(b.id);
     return !!p && !p.finished && ((p.last || 1) > 1 || !!(p.seen && p.seen.length));
   };
+  /* «رتّب كتبك» (owner, 2026-12-01): my own order of the books I'm reading, kept in my private doc
+     (`priv.bookOrder` = ids, this circle only; nobody else's order changes). Books in it come first in that order;
+     the others (a book added later, one never ordered) follow in their usual order, so a new book goes at the end. */
+  const bookOrder = () => (S.priv && Array.isArray(S.priv.bookOrder) ? S.priv.bookOrder : []);
+  V.orderBooks = (list) => {
+    const ord = bookOrder();
+    if (!ord.length) return list;
+    const at = new Map(ord.map((id, i) => [id, i]));
+    return list
+      .map((b, i) => ({ b, i, k: at.has(b.id) ? at.get(b.id) : ord.length + i }))
+      .sort((x, y) => x.k - y.k || x.i - y.i)
+      .map((x) => x.b);
+  };
   const homeBooks = () => {
     const circle = [...S.books.values()]
       .filter((b) => (b.status || 'reading') === 'reading')
       .map((b) => ({ b, due: (G.myCurrent(b) || {}).due || '9999' }))
       .sort((x, y) => x.due.localeCompare(y.due) || String(y.b.addedAt).localeCompare(String(x.b.addedAt)))
       .map((x) => x.b);
-    return circle.concat(V.myBooks ? V.myBooks().filter(myReading) : []);
+    return V.orderBooks(circle.concat(V.myBooks ? V.myBooks().filter(myReading) : []));
+  };
+  V.homeBooks = homeBooks;
+  /* The sheet: the books I'm reading (the circle's and my own private ones), each with ↑ / ↓; «تمام» saves the
+     order, «رجّع الترتيب العادي» forgets it (the book due first leads again). */
+  V.actions['book-order'] = () => {
+    let ids = homeBooks().map((b) => b.id);
+    if (ids.length < 2) return;
+    const row = (b, i, n) => `<li class="bo-row" data-id="${esc(b.id)}">
+        <b class="bo-n">${L.num(i + 1)}</b><span class="bo-cv">${V.cover(b, 'xs')}</span>
+        <span class="bo-t" dir="auto">${esc(b.title)}${D.isPrivate(b.id) ? ` <i class="bo-lock" title="${L('لوحدي', 'Just me', 'وحدي')}">${icon('lock')}</i>` : ''}</span>
+        <span class="bo-mv"><button type="button" class="bo-b" data-mv="-1" ${i ? '' : 'disabled'} aria-label="${L(`طلّع ⁨${esc(b.title)}⁩ فوق`, `Move ${esc(b.title)} up`, `ارفع ⁨${esc(b.title)}⁩`)}">${icon('up')}</button><button type="button" class="bo-b" data-mv="1" ${i < n - 1 ? '' : 'disabled'} aria-label="${L(`نزّل ⁨${esc(b.title)}⁩ تحت`, `Move ${esc(b.title)} down`, `أنزل ⁨${esc(b.title)}⁩`)}">${icon('down')}</button></span>
+      </li>`;
+    const list = () => {
+      const bs = ids.map((id) => D.book(id)).filter(Boolean);
+      return bs.map((b, i) => row(b, i, bs.length)).join('');
+    };
+    V.sheet({
+      title: L('رتّب كتبك', 'Order your books', 'رتّب كتبك'),
+      html: `<p class="muted sm bo-lead">${L('الأهم عندك فوق. الترتيب ده ليك إنت بس، و«اليوم» و«كتبنا» بيمشوا عليه.', 'Your priorities on top. This order is only yours; Today and «Our books» follow it.', 'الأهم عندك في الأعلى. هذا الترتيب لك وحدك، و«اليوم» و«كتبنا» يتبعانه.')}</p>
+        <ol class="bo-list" id="bo-list">${list()}</ol>
+        ${bookOrder().length ? `<button type="button" class="btn ghost sm bo-reset" data-bo-reset>${L('رجّع الترتيب العادي', 'Back to the usual order', 'أعد الترتيب المعتاد')}</button>` : ''}
+        <div class="row-btns foot"><button class="btn big full" data-bo-save>${icon('check')}${L('تمام', 'Done', 'تم')}</button></div>`,
+      onMount: (body, api) => {
+        body.addEventListener('click', async (e) => {
+          const mv = e.target.closest('[data-mv]');
+          if (mv) {
+            const id = mv.closest('.bo-row').dataset.id;
+            const i = ids.indexOf(id);
+            const j = i + +mv.dataset.mv;
+            if (i < 0 || j < 0 || j >= ids.length) return;
+            [ids[i], ids[j]] = [ids[j], ids[i]];
+            const ol = body.querySelector('#bo-list');
+            ol.innerHTML = list();
+            const again = ol.querySelector(`.bo-row[data-id="${CSS.escape(id)}"] [data-mv="${mv.dataset.mv}"]:not([disabled])`) || ol.querySelector(`.bo-row[data-id="${CSS.escape(id)}"] .bo-b:not([disabled])`);
+            if (again) again.focus();
+            return;
+          }
+          const reset = e.target.closest('[data-bo-reset]');
+          if (!reset && !e.target.closest('[data-bo-save]')) return;
+          api.close();
+          if (!D.canWrite()) return;
+          try {
+            // the books not shown now (finished, put off) keep their places after these
+            const keep = bookOrder().filter((id) => !ids.includes(id));
+            await D.privUpdate((cur) => Object.assign(cur, { bookOrder: reset ? [] : ids.concat(keep) }));
+            U.toast(reset ? L('رجع الترتيب العادي', 'Back to the usual order', 'عاد الترتيب المعتاد') : L('اترتّبت كتبك', 'Your books are in order', 'رُتّبت كتبك'));
+          } catch (err) {}
+        });
+      },
+    });
   };
   /* The book on the card: the one picked on this phone (`homeBook:<circle>`) while it is still being read, else the
      first one (due first). */
