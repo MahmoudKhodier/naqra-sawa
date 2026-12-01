@@ -86,6 +86,215 @@
 
   UI.name = () => T.name();
 
+  /* ---------- «خط إيدي يبان للحلقة»: who sees the ink on this page (§ink-share) ----------
+     One pill «👥 الحلقة» / «🔒 ليا بس» for the page in view: in the strip (m, l, sideways in the rail), in «⋯ كمان»
+     as a row on phones (s, xs) and in the top bar (its room is the quick pens'), with a small mark on «⋯». A tap flips
+     the page (Ink.setShared) and makes that the default for new pages (Ink.setSharePref). Hidden in a private book. */
+  const SH = {
+    on: () => L('الحلقة', 'Circle', 'الحلقة'),
+    off: () => L('ليا بس', 'Only me', 'لي وحدي'),
+    ask: () => L('مين يشوف خطك في الصفحة دي؟', 'Who sees your ink on this page?', 'من يرى خطّك في هذه الصفحة؟'),
+    lblOn: () => L('خط الصفحة دي بيبان للحلقة — دوس يبقى ليك بس', 'Ink on this page shows to the circle — tap to keep it to yourself', 'خط هذه الصفحة يظهر للحلقة — اضغط ليكون لك وحدك'),
+    lblOff: () => L('خط الصفحة دي ليك بس — دوس يبان للحلقة', 'Ink on this page is only yours — tap to show it to the circle', 'خط هذه الصفحة لك وحدك — اضغط ليظهر للحلقة'),
+    toOn: () => L('الصفحة دي بقت للحلقة', 'This page now shows to the circle', 'أصبحت هذه الصفحة للحلقة'),
+    toOff: () => L('الصفحة دي بقت ليك بس', 'This page is now only yours', 'أصبحت هذه الصفحة لك وحدك'),
+    tip: () => L('خطك بيبان للحلقة دلوقتي زي الملاحظات — لو عايزه ليك بس دوس هنا', 'Your ink now shows to the circle, like notes — to keep it to yourself, tap here', 'خطّك يظهر للحلقة الآن مثل الملاحظات — إن أردته لك وحدك فاضغط هنا'),
+  };
+  const shBook = () => (ctx && ctx.bookId) || null;
+  const shPage = () => {
+    try {
+      return (ctx && ctx.cur && ctx.cur()) || K().lastPage || 1;
+    } catch (e) {
+      return 1;
+    }
+  };
+  /** The page in view: can it be shared at all, and is it (a page with no ink yet: the default for new pages). */
+  function shState() {
+    const I = K();
+    const b = shBook();
+    if (!I || !I.shareable || !b || !I.shareable(b)) return { can: false };
+    const p = shPage();
+    const has = !!(I.get && I.get(b, p));
+    return { can: true, b, p, on: has ? I.isShared(b, p) : I.sharePref() };
+  }
+  /* the pill: 'w' an icon and its word, 'i' the icon alone (no room), 'r' the rail's tile (the word under it) */
+  function sharePill(look) {
+    const s = shState();
+    if (!s.can) return '';
+    const lbl = s.on ? SH.lblOn() : SH.lblOff();
+    return `<button type="button" class="ink-share ${s.on ? 'shared' : 'mine'} sl-${look}" data-ink="share" aria-pressed="${s.on}" aria-label="${lbl}" title="${lbl}">${U.icon(s.on ? 'users' : 'lock')}${look === 'i' ? '' : `<b>${s.on ? SH.on() : SH.off()}</b>`}</button>`;
+  }
+  // on «⋯» when the pill is in its card: a small mark of the page's state
+  const shareMark = () => {
+    const s = shState();
+    return s.can ? `<i class="ink-shm ${s.on ? 'shared' : 'mine'}" aria-hidden="true">${U.icon(s.on ? 'users' : 'lock')}</i>` : '';
+  };
+  const pillInStrip = () => ((fit === 'm' || fit === 'l') && shIn) || (fit === 'rail' && railIn);
+  function flipShare() {
+    const s = shState();
+    if (!s.can) return;
+    const v = !s.on;
+    K().setShared(s.b, s.p, v);
+    K().setSharePref(v);
+    hideSTip();
+    U.store.set('inkShareTip', true);
+    U.toast(U.esc(v ? SH.toOn() : SH.toOff()));
+  }
+  /* the pill and the mark follow the page in view and every change, without rebuilding the strip */
+  let shSeen = '';
+  function refreshShare(force) {
+    const el = strip();
+    if (!el || !live) return;
+    const s = shState();
+    const sig = s.can ? `${s.p}:${s.on}` : '-';
+    if (sig === shSeen && !force) return;
+    shSeen = sig;
+    const old = el.querySelector('[data-ink="share"]');
+    if (old) {
+      const look = old.classList.contains('sl-i') ? 'i' : old.classList.contains('sl-r') ? 'r' : 'w';
+      const t = document.createElement('template');
+      t.innerHTML = sharePill(look);
+      if (t.content.firstChild) old.replaceWith(t.content.firstChild);
+      else old.remove();
+    }
+    for (const m of [...el.querySelectorAll('.ink-shm'), ...((card && card.el.querySelectorAll('.ink-shm')) || [])]) {
+      const t = document.createElement('template');
+      t.innerHTML = shareMark();
+      if (t.content.firstChild) m.replaceWith(t.content.firstChild);
+      else m.remove();
+    }
+    if (card && card.name === 'more') {
+      const row = card.el.querySelector('[data-ink="share"]');
+      if (row) {
+        const t = document.createElement('template');
+        t.innerHTML = sharePill('w');
+        if (t.content.firstChild) row.replaceWith(t.content.firstChild);
+      }
+    }
+    if (old) requestAnimationFrame(measure);
+  }
+  let shRaf = 0;
+  const onScrollShare = () => {
+    cancelAnimationFrame(shRaf);
+    shRaf = requestAnimationFrame(() => refreshShare());
+  };
+
+  /* the one-time tip «خطك بيبان للحلقة دلوقتي…» (inkShareTip), over the pill (over «⋯» when the pill is in its card);
+     a tap on it opens that card on phones */
+  let stipEl = null;
+  let stipT = 0;
+  function showSTip() {
+    const r = rd();
+    if (!r || !live || stipEl || U.store.get('inkShareTip', false) || !shState().can) return false;
+    if (tipEl || card) return false; // another tip or a card: next time
+    U.store.set('inkShareTip', true);
+    stipEl = document.createElement('div');
+    stipEl.className = 'ink-tip ink-stip';
+    stipEl.dataset.tip = 'share';
+    stipEl.setAttribute('role', 'status');
+    stipEl.innerHTML = `${U.icon('users')}<span>${SH.tip()}</span><i class="ink-arrow" aria-hidden="true"></i>`;
+    stipEl.addEventListener('click', () => {
+      const inCard = !pillInStrip();
+      hideSTip();
+      if (inCard && live) UI.card('more', '[data-ink="more"]');
+    });
+    r.appendChild(stipEl);
+    placeSTip();
+    clearTimeout(stipT);
+    stipT = setTimeout(hideSTip, 9000);
+    return true;
+  }
+  function hideSTip() {
+    clearTimeout(stipT);
+    if (stipEl) stipEl.remove();
+    stipEl = null;
+  }
+  function placeSTip() {
+    if (!stipEl) return;
+    const r = rd();
+    const s = strip();
+    const bot = r && r.querySelector('.rd-bot');
+    const a = s && (s.querySelector('[data-ink="share"]') || s.querySelector('[data-ink="more"]'));
+    if (!r || !bot || !a) return hideSTip();
+    const R = r.getBoundingClientRect();
+    const B = bot.getBoundingClientRect();
+    const ar = a.getBoundingClientRect();
+    const arrow = stipEl.querySelector('.ink-arrow');
+    stipEl.style.left = stipEl.style.top = stipEl.style.bottom = '';
+    stipEl.classList.toggle('side', fit === 'rail');
+    stipEl.classList.toggle('down', fit === 'top');
+    const w = stipEl.offsetWidth;
+    const h = stipEl.offsetHeight;
+    if (fit === 'rail') {
+      const leftRail = B.left + B.width / 2 < R.left + R.width / 2;
+      stipEl.dataset.side = leftRail ? 'l' : 'r';
+      const x = leftRail ? B.right + 10 - R.left : B.left - 10 - w - R.left;
+      const cy = ar.top + ar.height / 2 - R.top;
+      const y = Math.max(8, Math.min(R.height - h - 8, cy - h / 2));
+      stipEl.style.left = `${Math.round(x)}px`;
+      stipEl.style.top = `${Math.round(y)}px`;
+      arrow.style.left = '';
+      arrow.style.top = `${Math.round(Math.max(14, Math.min(h - 14, cy - y)) - 7)}px`;
+      return;
+    }
+    const cx = ar.left + ar.width / 2 - R.left;
+    const x = Math.max(8, Math.min(R.width - w - 8, cx - w / 2));
+    stipEl.style.left = `${Math.round(x)}px`;
+    if (fit === 'top') stipEl.style.top = `${Math.round(ar.bottom - R.top + 10)}px`;
+    else stipEl.style.bottom = `${Math.round(R.bottom - B.top + 10)}px`;
+    arrow.style.top = '';
+    arrow.style.left = `${Math.round(Math.max(16, Math.min(w - 16, cx - x)) - 7)}px`;
+  }
+
+  /* ---------- «ink from before goes to the circle»: the one-time sheet (Ink.shareOld moved some pages) ----------
+     Never over the pen or another sheet: it waits for a calm moment, «اليوم» or «كتبنا» on screen. */
+  let asking = null;
+  const calm = () => {
+    const V = A.V;
+    if (!V || (V.sheets && V.sheets.length) || (A.R && A.R.isOpen && A.R.isOpen()) || document.hidden) return false;
+    if (A.Play && A.Play.busy && A.Play.busy()) return false;
+    return V.state && (V.state.route === 'home' || V.state.route === 'books') && !!document.querySelector('.shell #screen');
+  };
+  const pagesN = (n) =>
+    n === 1 ? L('صفحة واحدة', '1 page', 'صفحة واحدة') : n === 2 ? L('صفحتين', '2 pages', 'صفحتان') : n <= 10 ? L(`${L.num(n)} صفحات`, `${n} pages`, `${L.num(n)} صفحات`) : L(`${L.num(n)} صفحة`, `${n} pages`, `${L.num(n)} صفحة`);
+  /** Tell the member once which ink went to the circle, when nothing else is in the way (else later). */
+  UI.askOld = () => {
+    const I = K();
+    const keys = (I && I.oldAsk && I.oldAsk()) || [];
+    if (!keys.length || asking || !calm()) return false;
+    const V = A.V;
+    let answered = false;
+    const answer = (keep) => {
+      if (answered) return;
+      answered = true;
+      const n = I.oldAnswer(keep);
+      if (!keep && n) U.toast(U.esc(L(`خطك في ${pagesN(n)} رجع ليك بس`, `Your ink on ${pagesN(n)} is only yours again`, `عاد خطّك في ${pagesN(n)} لك وحدك`)));
+    };
+    asking = V.sheet({
+      title: `${U.icon('users')} ${L('خط إيدك بقى للحلقة', 'Your handwriting now shows to the circle', 'خط يدك أصبح للحلقة')}`,
+      cls: 'ink-old',
+      html: `<p class="lead">${L(`خطك اللي رسمته قبل كده بقى بيبان للحلقة زي الملاحظات (${pagesN(keys.length)})`, `The ink you drew before now shows to the circle, like notes (${pagesN(keys.length)})`, `خطّك الذي رسمته من قبل أصبح يظهر للحلقة مثل الملاحظات (${pagesN(keys.length)})`)}</p>
+        <p class="ink-old-n">${ic('ink')}<span>${L('تقدر تغيّر أي صفحة بعدين من القلم: «الحلقة» أو «ليا بس».', 'You can change any page later from the pen: «Circle» or «Only me».', 'يمكنك تغيير أي صفحة لاحقًا من القلم: «الحلقة» أو «لي وحدي».')}</span></p>
+        <div class="row-btns foot"><button class="btn" data-ink-old="ok">${L('تمام', 'OK', 'حسنًا')}</button><button class="btn ghost" data-ink-old="mine">${L('خلّيه ليا بس', 'Keep it to myself', 'أبقِه لي وحدي')}</button></div>`,
+      onMount: (body, api) => {
+        body.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-ink-old]');
+          if (!b) return;
+          answer(b.dataset.inkOld === 'ok');
+          api.close();
+        });
+      },
+    });
+    asking.onClose = () => {
+      answer(true); // closed without a choice: it stays with the circle (the pen can change any page)
+      asking = null;
+    };
+    return true;
+  };
+  const askSoon = () => setTimeout(() => UI.askOld(), 700);
+  if (A.V) (A.V.after = A.V.after || []).push(askSoon);
+  if (A.D && A.D.onChange) A.D.onChange(() => !asking && K() && K().oldAsk && K().oldAsk().length && askSoon());
+
   /* ---------- the tile in the dock's tool row ---------- */
   UI.tile = () => `<button class="tool tool-ink" data-tool="ink" data-act="tool" title="${T.tile()} (P)">${ic('ink')}<span>${T.tile()}</span></button>`;
 
@@ -95,6 +304,9 @@
   let offInk = null;
   let ro = null;
   let fit = '';
+  let shW = true; // the share pill shows its word (folded at m: the icon alone)
+  let shIn = true; // … and is in the strip at all (folded further at m: it goes into «⋯ كمان» before the recent colours)
+  let railIn = true; // sideways: in the rail while the rail has room for it (a short phone: in «⋯ كمان»)
   let trayN = 4; // the strip in the dock: how many recent colours beside the dot (folded: the rest are in its card; measure)
   let foldRoom = 0;
   let card = null; // { name, el, at: selector of the tile it opened from }
@@ -240,7 +452,7 @@
     const label = k === 'more' && EXTRA.includes(t) ? `${T.more()}: ${T[t]()}` : tName(k);
     const key = KEYS[k] ? ` (${L.num(KEYS[k])})` : '';
     const word = words && (k === 'hl' || k === 'pen') ? `<span>${tName(k)}</span>` : '';
-    return `<button type="button" class="ink-t${on ? ' on' : ''}" data-ink="${k}" data-g="${g}" aria-pressed="${on}" aria-label="${label}" title="${label}${key}">${ic(g)}${word}</button>`;
+    return `<button type="button" class="ink-t${on ? ' on' : ''}" data-ink="${k}" data-g="${g}" aria-pressed="${on}" aria-label="${label}" title="${label}${key}">${ic(g)}${word}${k === 'more' && !pillInStrip() ? shareMark() : ''}</button>`;
   }
   function dotInner(t, p) {
     const c = cur(t, p);
@@ -267,7 +479,7 @@
       // in the top bar the quick tools beside it pick the tool, the colour, undo and redo: the strip keeps the dot,
       // the widths, «كمان» and «تم»
       const ws = t !== 'las' && (t !== 'er' || cur(t, p).mode === 'p') ? `<div class="ink-wtrack" role="group" aria-label="${T.dot()}">${widthBtns(t, p)}</div>` : '';
-      return `${dotBtn(t, p)}${ws}<button type="button" class="ink-b ink-more2" data-ink="more" aria-label="${T.more()}" title="${T.more()}">${ic('more')}</button><button type="button" class="ink-done" data-ink="done" title="${T.done()} (Esc)">${ic('done')}<b>${T.done()}</b></button>`;
+      return `${dotBtn(t, p)}${ws}<button type="button" class="ink-b ink-more2" data-ink="more" aria-label="${T.more()}" title="${T.more()}">${ic('more')}${shareMark()}</button><button type="button" class="ink-done" data-ink="done" title="${T.done()} (Esc)">${ic('done')}<b>${T.done()}</b></button>`;
     }
     const tiles = (wd ? [...MAIN, ...EXTRA] : [...MAIN, 'more']).map((k) => toolTile(k, t, fit === 'l')).join('');
     const track = `<div class="ink-track" role="group" aria-label="${T.tile()}">${tiles}</div>`;
@@ -283,10 +495,11 @@
     const widths = fit === 'l' && t !== 'las' && (t !== 'er' || cur(t, p).mode === 'p') ? `<div class="ink-wtrack" role="group" aria-label="${T.dot()}">${widthBtns(t, p)}</div>` : '';
     const undo = btn('undo', K().canUndo && K().canUndo() ? '' : ' off');
     const redo = wd ? btn('redo', K().canRedo && K().canRedo() ? '' : ' off') : '';
-    const more = wd ? `<button type="button" class="ink-b ink-more2" data-ink="more" aria-label="${T.more()}" title="${T.more()}">${ic('more')}</button>` : '';
+    const more = wd ? `<button type="button" class="ink-b ink-more2" data-ink="more" aria-label="${T.more()}" title="${T.more()}">${ic('more')}${pillInStrip() ? '' : shareMark()}</button>` : '';
+    const share = !pillInStrip() ? '' : fit === 'rail' ? sharePill('r') : sharePill(shW ? 'w' : 'i');
     const done = fit === 'rail' ? '' : `<button type="button" class="ink-done" data-ink="done" title="${T.done()} (Esc)">${ic('done')}<b>${T.done()}</b></button>`;
     const sep = fit === 'rail' ? '<i class="ink-sep" aria-hidden="true"></i>' : '';
-    return `${track}${sep}${tray}${widths}<span class="ink-ur">${undo}${redo}</span>${more}${done}`;
+    return `${track}${sep}${tray}${widths}<span class="ink-ur">${undo}${redo}</span>${more}${share}${done}`;
   }
   function widthBtns(t, p, big) {
     const c = cur(t, p);
@@ -309,7 +522,10 @@
     }
     pointer();
     refreshPill();
+    shSeen = '';
+    refreshShare(true);
     if (card) fillCard();
+    placeSTip();
     if (fit === 'top') qSoon(); // the strip's width changed: the quick tools may fold or unfold
   }
   /* the undo and redo tiles and the dot (lasso: faded until something is selected), without rebuilding */
@@ -329,6 +545,7 @@
       if (off && card && card.name === 'dot') UI.card(null);
     }
     refreshPill();
+    refreshShare();
     if (card && (card.name === 'hist' || card.name === 'more')) fillCard();
   }
 
@@ -344,14 +561,18 @@
     }
     // in the dock the strip is sized by what it holds, not only by its box: it folds until all of it fits, so «تم»
     // never goes off the screen (and the page box beside it on a tablet or a laptop keeps its room): l → m → m with
-    // two recent colours → m with none (they are in the dot's card) → s → xs
-    const steps = ['l', 'm', 'm2', 'm0', 's', 'xs'];
-    const now = () => fit + (fit === 'm' && trayN < 4 ? String(trayN) : '');
+    // two recent colours → m with none (they are in the dot's card) → s → xs; before the colours go, the share pill
+    // loses its word (mw), then moves into «⋯ كمان» (mc)
+    const steps = ['l', 'm', 'mw', 'mc', 'm2', 'm0', 's', 'xs'];
+    const now = () => (fit !== 'm' ? fit : shW ? 'm' : shIn ? 'mw' : trayN === 4 ? 'mc' : 'm' + trayN);
     const was = now();
     const set = (s) => {
       if (s === now()) return;
-      fit = s === 'm2' || s === 'm0' ? 'm' : s;
+      fit = s === 'm2' || s === 'm0' || s === 'mw' || s === 'mc' ? 'm' : s;
       trayN = s === 'm2' ? 2 : s === 'm0' ? 0 : 4;
+      shW = s === 'm' || s === 'l';
+      shIn = !(s === 'mc' || s === 'm2' || s === 'm0');
+      railIn = true;
       render();
     };
     const room = el.clientWidth;
@@ -362,6 +583,12 @@
       if (i0 >= 0) for (let i = i0; i < steps.length - 1 && el.scrollWidth > el.clientWidth + 1; i++) set(steps[i + 1]);
       foldRoom = room;
     }
+    // sideways the rail scrolls rather than fold: a share tile that would not show goes into «⋯ كمان»
+    const bot = fit === 'rail' && railIn && el.querySelector('[data-ink="share"]') && el.closest('.rd-bot');
+    if (bot && bot.scrollHeight > bot.clientHeight + 1) {
+      railIn = false;
+      render();
+    }
     if (now() !== was) {
       if (card && !qBusy) UI.card(null); // (the quick tools trying the strip in the top bar keep it: render refills it)
     } else {
@@ -369,6 +596,7 @@
       refreshPill();
       placeTip();
     }
+    placeSTip();
   }
 
   /* ---------- «تم» in the other rail, sideways (in the back button's place) ---------- */
@@ -457,7 +685,9 @@
     tiles.push(`<button type="button" class="ink-mt" data-ink="hist">${ic('hist')}<span>${T.hist()}</span></button>`);
     if (canPaste()) tiles.push(`<button type="button" class="ink-mt" data-ink="paste">${ic('paste')}<span>${T.paste()}</span></button>`);
     const sw = p.stylus ? `<label class="ink-swr"><span>${T.finger()}</span><span class="switch"><input type="checkbox" data-ink-finger ${p.finger === true ? 'checked' : ''}><i></i></span></label>` : '';
-    return `<div class="ink-col"><div class="ink-tiles">${tiles.join('')}</div><button type="button" class="ink-clear" data-ink="clear">${ic('del')}<span>${T.clear()}</span></button>${sw}</div>`;
+    const pill = pillInStrip() ? '' : sharePill('w');
+    const row = pill ? `<div class="ink-shr"><span>${SH.ask()}</span>${pill}</div>` : '';
+    return `<div class="ink-col">${row}<div class="ink-tiles">${tiles.join('')}</div><button type="button" class="ink-clear" data-ink="clear">${ic('del')}<span>${T.clear()}</span></button>${sw}</div>`;
   }
   const STEP = {
     hl: ['hl', () => L('تظليل', 'Highlight', 'تظليل')],
@@ -573,6 +803,7 @@
     }
     if (name !== 'colour') colourDraft = null;
     hideTip();
+    hideSTip();
     const el = document.createElement('div');
     el.className = 'ink-card';
     el.dataset.card = name;
@@ -737,6 +968,7 @@
     tips[name] = (tips[name] || 0) + 1;
     K().set({ tips });
     hideTip();
+    hideSTip();
     tipEl = document.createElement('div');
     tipEl.className = 'ink-tip';
     tipEl.dataset.tip = name;
@@ -903,6 +1135,7 @@
       return;
     }
     if (k === 'clear') return clearPage();
+    if (k === 'share') return flipShare();
     if (k === 'done') {
       UI.card(null);
       if (ctx && ctx.exit) ctx.exit();
@@ -973,6 +1206,7 @@
     placeCard();
     refreshPill();
     placeTip();
+    placeSTip();
     pointer();
   }
 
@@ -1007,6 +1241,7 @@
         ro = new ResizeObserver(() => requestAnimationFrame(measure));
         ro.observe(el);
       }
+      if (ctx && ctx.sc) ctx.sc.addEventListener('scroll', onScrollShare, { passive: true });
     }
     fit = '';
     topDone(true);
@@ -1019,6 +1254,7 @@
       if (!live) return;
       if (p.stylus && !(p.tips || {}).stylus) UI.tip('stylus');
       else UI.tip(mouseOnly() ? 'mouse' : 'fingers');
+      showSTip(); // (only when no other tip showed: else on a later visit)
     }, 350);
   };
   /** Hide the strip and everything that floats with it. */
@@ -1026,6 +1262,8 @@
     const el = strip();
     UI.card(null);
     hideTip();
+    hideSTip();
+    if (ctx && ctx.sc) ctx.sc.removeEventListener('scroll', onScrollShare);
     if (pill) pill.remove();
     pill = null;
     topDone(false);
@@ -1301,5 +1539,5 @@
   };
   UI._quick = () => ({ level: qFolds ? qFolds.length : -1, folds: qFolds ? qFolds.slice() : null, wide: !!(rd() && rd().classList.contains('wtools')), shown: !!(qel && !qel.hidden) });
   /* for tests */
-  UI._state = () => ({ live, fit, card: card && card.name, pill: !!(pill && !pill.hidden), tip: tipEl && tipEl.dataset.tip });
+  UI._state = () => ({ live, fit, card: card && card.name, pill: !!(pill && !pill.hidden), tip: tipEl && tipEl.dataset.tip, stip: !!stipEl, share: shState() });
 })();

@@ -531,6 +531,135 @@
     const d = S.myInk && S.myInk.get(key);
     return d && Array.isArray(d.s) ? d : null;
   };
+
+  /* ---------------- «خط إيدي يبان للحلقة»: a page shared with the circle ----------------
+     My private page doc carries sh: 1 when the page is shared (sh: 0 = made private by hand; no sh = from before
+     2026-12-01, private until the one-time step below). While sh is on, every write of the page also writes its copy
+     in the circle's col 'ink' (id <me>~<book>~<page>, the body without sh); it is deleted when sh goes off, when the
+     page is emptied and when the page is deleted. Never for a private book (my-…). Guard: 20261201000000_ink_guard.sql. */
+  Ink.shareable = (b) => !!b && !D.isPrivate(b) && !!D.book(b);
+  /* my page as it stands: the editing copy while it is newer (unsaved, waiting, or saved from here in the last 5 s,
+     as Ink.sync keeps it), else the server's */
+  const curDoc = (key) => {
+    const e = edits.get(key);
+    const m = S.myInk && S.myInk.get(key);
+    if (e && (!m || dirty.has(key) || Date.now() - (savedAt.get(key) || 0) < 5000 || outbox()[key])) return e;
+    return m || null;
+  };
+  const mineOf = (b, p) => curDoc(Ink.key(b, p));
+  Ink.isShared = (b, p) => {
+    const d = mineOf(b, p);
+    return !!(d && d.sh);
+  };
+  Ink.sharePref = () => U.store.get('inkShare', true) !== false;
+  Ink.setSharePref = (v) => {
+    U.store.set('inkShare', !!v);
+    emit('share');
+  };
+  Ink.shareCount = (b) => Ink.pagesOf(b).filter((d) => d.sh).length;
+  const copyId = (key) => `${S.me}~${key}`;
+  const copyPath = (key) => `ink/${copyId(key)}`;
+  const copies = new Set(); // copies written from here (before the circle's snapshot brings them back)
+  /* The circle's copy follows the private body: written while it is shared and has ink, else deleted if there is one. */
+  function mirror(key, body) {
+    const id = copyId(key);
+    if (body && body.sh && body.s && body.s.length && Ink.shareable(body.b)) {
+      const c = { b: body.b, page: body.page, by: S.me, at: body.at, v: 1, ar: body.ar, s: body.s };
+      if (body.th) {
+        c.th = body.th;
+        c.thb = body.thb;
+      }
+      copies.add(id);
+      return D.set(copyPath(key), c);
+    }
+    if (copies.has(id) || (S.ink && S.ink.has(id))) {
+      copies.delete(id);
+      return D.del(copyPath(key));
+    }
+    return Promise.resolve();
+  }
+  /* Several of my pages to «للحلقة» (on) or «ليا بس» (off) at once: not an undo step, saved now. */
+  function setMany(keys, v) {
+    let n = 0;
+    for (const key of keys) {
+      const d = curDoc(key);
+      if (!d || !Array.isArray(d.s) || !Ink.shareable(d.b)) continue;
+      const doc = Object.assign({}, d, { sh: v ? 1 : 0 });
+      delete doc.id;
+      edits.set(key, doc);
+      dirty.add(key);
+      n++;
+    }
+    if (n) {
+      Ink.flush();
+      emit('doc');
+    }
+    return n;
+  }
+  /** My page b/p to the circle (on) or to me only (off). False on a private book. */
+  Ink.setShared = (b, p, v) => {
+    if (!Ink.shareable(b) || !(p >= 1)) return false;
+    const key = Ink.key(b, p);
+    if (!mineOf(b, p)) {
+      // no ink on this page yet: an empty editing copy keeps the choice for when it gets some (nothing is written)
+      edits.set(key, { b, page: p, by: S.me, at: U.nowIso(), v: 1, ar: pageAr(p), s: [], sh: v ? 1 : 0 });
+      emit('doc');
+      return true;
+    }
+    setMany([key], v);
+    return true;
+  };
+
+  /* Ink from before goes to the circle too (owner, 2026-12-01): once on each phone, per circle and member, after my
+     ink has loaded, every page of mine on a circle book with ink and no sh at all gets sh: 1 (through the normal
+     save, so the outbox covers a lost connection). The pages moved wait in inkShareAsk:<circle>:<me> until the
+     member is told once (ink-ui.js UI.askOld: «تمام» / «خلّيه ليا بس»). A page made private by hand (sh: 0) is never
+     touched. Returns the keys moved, or null when it did not run (not ready, or done already). */
+  const MIG = () => (circleId() && S.me ? `inkShareMig:${circleId()}:${S.me}` : '');
+  const ASK = () => (circleId() && S.me ? `inkShareAsk:${circleId()}:${S.me}` : '');
+  Ink.shareOld = () => {
+    const k = MIG();
+    if (!k || U.store.get(k, null)) return null;
+    if (!S.me || !S.db || !D.canWrite() || navigator.onLine === false) return null;
+    if (!['myInk', 'books', 'myBooks'].every((x) => S.loaded && S.loaded[x])) return null;
+    const keys = [];
+    if (S.myInk) for (const [key, d] of S.myInk) {
+      if (!d || !Array.isArray(d.s) || !d.s.length || 'sh' in d || !Ink.shareable(d.b)) continue;
+      const e = curDoc(key);
+      if (e && 'sh' in e) continue; // changed here meanwhile and not back yet
+      keys.push(key);
+    }
+    U.store.set(k, U.nowIso());
+    if (keys.length) {
+      setMany(keys, true);
+      U.store.set(ASK(), keys);
+      if (A.InkUI && A.InkUI.askOld) A.InkUI.askOld();
+    }
+    return keys;
+  };
+  /** The pages the one-time step moved and the member has not answered about yet ([] when none). */
+  Ink.oldAsk = () => (ASK() && U.store.get(ASK(), null)) || [];
+  /** The member's answer: keep (true: «تمام») or put exactly those pages back to «ليا بس» (false). */
+  Ink.oldAnswer = (keep) => {
+    const keys = Ink.oldAsk();
+    if (ASK()) U.store.del(ASK());
+    if (keep || !keys.length) return 0;
+    // only the pages still shared (one turned off by hand meanwhile stays as it is)
+    return setMany(keys.filter((key) => {
+      const d = curDoc(key);
+      return d && d.sh;
+    }), false);
+  };
+  let migT = 0;
+  let migDone = ''; // the step's key once it is known to be done (no store read on every change after that)
+  D.onChange(() => {
+    const k = MIG();
+    if (!k || k === migDone) return;
+    if (U.store.get(k, null)) return void (migDone = k);
+    clearTimeout(migT);
+    migT = setTimeout(() => Ink.shareOld(), 800);
+  });
+  window.addEventListener('online', () => setTimeout(() => Ink.shareOld(), 1500));
   Ink.pagesOf = (b) => {
     const out = new Map();
     if (S.myInk) for (const [k, d] of S.myInk) if (d && d.b === b && Array.isArray(d.s)) out.set(k, d);
@@ -552,10 +681,13 @@
     }
   };
   const bytesOf = (items) => JSON.stringify(items).length;
-  /* A page's editing copy changed: repaint it, save soon. */
+  /* A page's editing copy changed: repaint it, save soon. It keeps the page's «للحلقة» mark (sh); a page that had no
+     document takes the default for new pages (only in a circle book). */
   function put(b, p, items, base) {
     const key = Ink.key(b, p);
     const doc = { b, page: p, by: S.me, at: U.nowIso(), v: 1, ar: (base && base.ar) || pageAr(p), s: items };
+    if (base && 'sh' in base) doc.sh = base.sh;
+    else if (!base && Ink.shareable(b)) doc.sh = Ink.sharePref() ? 1 : 0;
     edits.set(key, doc);
     dirty.add(key);
     bump(key);
@@ -635,6 +767,7 @@
       if (!doc) continue;
       const at = typeof doc.at === 'number' ? new Date(doc.at).toISOString() : doc.at || U.nowIso(); // a number waited from before 2026-11-29
       const body = { b: doc.b, page: doc.page, by: S.me, at, v: 1, ar: doc.ar, s: doc.s };
+      if ('sh' in doc) body.sh = doc.sh ? 1 : 0;
       if (body.s.length && ctx && ctx.bookId === doc.b) {
         // the picture, only when the page is drawn; never left stale
         const cv = ctx.canvas(doc.page);
@@ -656,8 +789,14 @@
         continue;
       }
       const go = body.s.length ? D.set(path, body) : S.myInk && S.myInk.has(key) ? D.del(path) : Promise.resolve();
+      // the circle's copy goes with it (written while shared, else taken down); a lost connection sends both again
+      // later, a refusal (the guard) only leaves the copy as it was
+      const cp = mirror(key, body).catch((e) => {
+        console.warn('ink share', e);
+        if (!(e && e.code === 'invalid_argument')) throw e;
+      });
       jobs.push(
-        go.then(
+        Promise.all([go, cp]).then(
           () => {
             outboxSet(key, null);
             savedAt.set(key, Date.now());

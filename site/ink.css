@@ -173,6 +173,40 @@
 @keyframes ink-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .ink-tip { animation: none; } }
 
+/* ==== S: who sees my ink, «الحلقة / ليا بس» (ink-ui.js, «خط إيدي يبان للحلقة» 2026-12-01) ==== */
+/* the pill for the page in view: an edged pill with the lip; shared = a lapis tint with the people icon, mine = the
+   plain tile with a lock. In the strip on m / l (the word folds away first at m) and as a tile in the rail. */
+.rd[data-theme="night"] :is(.ink-share, .ink-shm, .ink-shr) { --lapis: #92a8ff; --lapis-s: #1c2340; }
+.ink-share { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 44px; min-width: 44px; padding: 0 14px 0 12px; margin-inline-start: auto; border: 0; border-radius: 99px; background: var(--rd-btn); box-shadow: inset 0 0 0 1px var(--rd-sep), 0 2px 0 var(--rd-sep); font: 700 var(--fs-sm)/1 var(--f-ui); white-space: nowrap; }
+.ink-share .ic { flex: none; width: 20px; height: 20px; color: var(--rd-ink3); }
+.ink-share.shared { background: var(--lapis-s); color: var(--lapis) !important; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--lapis) 50%, transparent), 0 2px 0 color-mix(in srgb, var(--lapis) 35%, transparent); }
+.ink-share.shared .ic { color: var(--lapis); }
+.ink-share + .ink-done { margin-inline-start: 0; }
+.ink-share.sl-i { width: 44px; padding: 0; }
+/* sideways: a tile in the rail, its word under the icon */
+.ink-share.sl-r { flex-direction: column; gap: 2px; width: 48px; height: auto; min-height: 52px; padding: 5px 0 4px; margin: 0; border-radius: 14px; font: 700 var(--fs-cap)/1.1 var(--f-ui); }
+.ink-share.sl-r b { font: inherit; max-width: 46px; overflow: hidden; text-overflow: ellipsis; }
+/* on «⋯» when the pill is in its card (phones, the top bar): a small mark of the page's state */
+.ink-more2 { position: relative; }
+.ink-shm { position: absolute; top: 2px; inset-inline-end: 2px; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--rd-page); box-shadow: inset 0 0 0 1px var(--rd-sep); pointer-events: none; }
+.ink-shm .ic { width: 11px; height: 11px; color: var(--rd-ink3); stroke-width: 2.4; }
+.ink-shm.shared { background: var(--lapis-s); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lapis) 50%, transparent); }
+.ink-shm.shared .ic { color: var(--lapis); }
+/* the row in «⋯ كمان»: the question and the same pill */
+.ink-shr { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 4px 4px 4px; padding-inline-start: 10px; border-radius: 16px; background: var(--rd-btn); box-shadow: inset 0 0 0 1px var(--rd-sep); }
+.ink-shr > span { min-width: 0; font: 600 var(--fs-sm)/1.3 var(--f-ui); }
+.ink-shr .ink-share { margin: 0; }
+/* the one-time tip, with a pointer at the pill (or «⋯») */
+.ink-stip .ink-arrow { background: var(--lapis-s); border-color: color-mix(in srgb, var(--lapis) 35%, transparent); }
+.ink-stip.down .ink-arrow { bottom: auto; top: -8px; border-width: 1px 0 0 1px; }
+.ink-stip.side .ink-arrow { bottom: auto; }
+.ink-stip.side[data-side="l"] .ink-arrow { left: -8px; border-width: 0 0 1px 1px; }
+.ink-stip.side[data-side="r"] .ink-arrow { right: -8px; border-width: 1px 1px 0 0; }
+/* the one-time sheet «خطك اللي رسمته قبل كده بقى بيبان للحلقة» */
+.ink-old .sh-head b .ic { width: 20px; height: 20px; color: var(--lapis); vertical-align: -4px; }
+.ink-old-n { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; padding: 10px 12px; border-radius: 14px; background: var(--card2, var(--bg2)); border: 1px solid var(--line); color: var(--ink2); font-size: var(--fs-sm); line-height: 1.5; }
+.ink-old-n .ic { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--ink3); }
+
 /* ==== A: core (ink.js) ==== */
 /* The pen on: the overlay takes the pointer (its marks don't: hit tests are on the model), one finger draws. The text
    tool (data-ink-touch="pan") and stylus mode (data-ink-sty: fingers scroll) leave the page's own scrolling on. */
