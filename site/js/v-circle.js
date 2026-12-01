@@ -383,12 +383,20 @@
   function planWeekHint() {
     const ws = U.weekStart();
     const we = U.addDays(ws, 6);
-    let per = 0;
+    let per = 0, sum = 0;
     for (const b of S.books.values()) {
       if ((b.status || 'reading') !== 'reading') continue;
-      for (const w of G.wirds(b)) if (w.start <= we && w.due >= ws) per += w.to - w.from + 1;
+      let pg = 0;
+      for (const w of G.wirds(b)) if (w.start <= we && w.due >= ws) pg += w.to - w.from + 1;
+      per += pg;
+      sum += pg * G.readers(b).length; // «اقرا معاهم»: a book's portions are read by its readers only
     }
     const n = S.members.size || 1;
+    // not every book is read by everyone: the total over each book's readers
+    if (per && sum !== per * n)
+      return sum
+        ? L(`أي صفحة يقراها أي حد بتتحسب. للمقارنة: أوراد الأسبوع ده لكل اللي بيقروها = ${L.count(sum, 'page')}`, `Every page anyone reads counts. For reference: this week's portions for everyone reading them = ${sum} pages`, `تُحسب كل صفحة يقرؤها أي عضو. للمقارنة: أوراد هذا الأسبوع لكل من يقرؤها = ${L.count(sum, 'page')}`)
+        : L('أي صفحة يقراها أي حد في أي كتاب بتتحسب.', 'Every page anyone reads in any book counts.', 'تُحسب كل صفحة يقرؤها أي عضو في أي كتاب.');
     return per
       ? L(`أي صفحة يقراها أي حد بتتحسب. للمقارنة: أوراد الأسبوع ده ${L.count(per, 'page')} × ${L.count(n, 'member')} = ${L.count(per * n, 'page')}`, `Every page anyone reads counts. For reference: this week's portions are ${per} pages × ${n} members = ${per * n} pages`, `تُحسب كل صفحة يقرؤها أي عضو. للمقارنة: أوراد هذا الأسبوع ${L.count(per, 'page')} × ${L.count(n, 'member')} = ${L.count(per * n, 'page')}`)
       : L('أي صفحة يقراها أي حد في أي كتاب بتتحسب.', 'Every page anyone reads in any book counts.', 'تُحسب كل صفحة يقرؤها أي عضو في أي كتاب.');

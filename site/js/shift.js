@@ -82,7 +82,7 @@
     const cur = curIdx(ws0, today);
     const st = G.stalled(b);
     const o = { k: U.clamp(k0 != null ? k0 : st ? st.k : G.freshFrom(b), 0, cur), when: 'today' };
-    const ms = D.memberIds();
+    const ms = G.readers(b); // the book's readers («اقرا معاهم»)
     const html = () => {
       const w = ws0[o.k];
       const out = V.freshPlan(ws0, o.k, o.when);

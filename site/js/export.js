@@ -1071,7 +1071,9 @@
     };
 
     // what there is to tell
-    const ms = D.memberIds().filter((u) => S.members.has(u));
+    const everyone = D.memberIds().filter((u) => S.members.has(u));
+    // «مين قراه»: the book's readers («اقرا معاهم») and anyone who finished it
+    const ms = everyone.filter((u) => G.reads(b, u) || !!(D.prog(bookId, u) || {}).finished);
     const person = (u) => {
       const m = S.members.get(u) || {};
       return { name: D.name(u), col: D.color(u), emo: m.emoji || '' };
@@ -1218,7 +1220,7 @@
     // 7. everyone's takeaways
     if (takes.length) {
       await section(L('خلاصاتكم', 'Your takeaways', 'خلاصاتكم'));
-      for (const u of ms) {
+      for (const u of everyone) {
         const mine = takes.filter((n) => n.by === u).sort((a, c) => (a.page || 0) - (c.page || 0)).slice(0, 8);
         if (!mine.length) continue;
         await ensure(120);
