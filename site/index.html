@@ -1065,11 +1065,10 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 /* a note's kind: a stripe of its colour down the card's side and its label (.nc-k) under the name */
 .ncard { --kc: var(--line); border-inline-start: 4px solid var(--kc); }
 .ncard.k-note { --kc: var(--k-note); --kt: var(--k-note-t); } .ncard.k-hl, .ncard.hls { --kc: var(--k-hl); --kt: var(--k-hl-t); } .ncard.k-quote { --kc: var(--k-quote); --kt: var(--k-quote-t); } .ncard.k-q { --kc: var(--k-q); --kt: var(--k-q-t); } .ncard.k-take { --kc: var(--k-take); --kt: var(--k-take-t); }
-/* «خط إيدي» (ink shared with the circle: the news card, its filter chip, the notebook, the exports): a calm violet.
-   On html:root so it wins over the older slate token at the top of ink.css (loaded after this sheet). */
-html:root { --k-ink: #7062b8; --k-ink-t: #5b4ea6; }
-@media (prefers-color-scheme: dark) { html:root:not([data-theme="light"]) { --k-ink: #a99ee6; --k-ink-t: #b4aaee; } }
-html:root[data-theme="dark"] { --k-ink: #a99ee6; --k-ink-t: #b4aaee; }
+/* «خط إيدي» (ink shared with the circle: the news card, its filter chip, the notebook, the exports): a calm violet. */
+:root { --k-ink: #7062b8; --k-ink-t: #5b4ea6; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --k-ink: #a99ee6; --k-ink-t: #b4aaee; } }
+:root[data-theme="dark"] { --k-ink: #a99ee6; --k-ink-t: #b4aaee; }
 .ncard.k-ink { --kc: var(--k-ink); --kt: var(--k-ink-t); }
 .kind.k-ink { background: color-mix(in srgb, var(--k-ink) 13%, transparent); color: var(--k-ink-t); }
 .qn-sh { font-size: .8rem; line-height: 1; }

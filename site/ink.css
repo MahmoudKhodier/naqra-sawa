@@ -1,10 +1,6 @@
 /* Ink («قلم») styles. B owns this file; A and C add under their own banners. */
 
 /* ==== B: the strip and its cards (ink-ui.js) ==== */
-/* «خط إيدي» as a kind beside --k-note/hl/quote/q/take (the notebook's ink cards, the exports): a calm slate ink */
-:root { --k-ink: #52607a; --k-ink-t: #52607a; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --k-ink: #a3b1c9; --k-ink-t: #a3b1c9; } }
-:root[data-theme="dark"] { --k-ink: #a3b1c9; --k-ink-t: #a3b1c9; }
 /* While the pen is on the dock's row (upright, wide) or the tools rail (sideways) is the strip: the other tools,
    the slider, the page box and «أأ» give it their room, and the bars never hide. */
 .rd[data-mode="ink"] .rd-bot :is(.rd-dockb, .rd-tools, .rd-scrub, .rd-wtag, .rd-hint) { display: none !important; }
