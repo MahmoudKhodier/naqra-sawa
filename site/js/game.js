@@ -17,6 +17,27 @@
   /* Daily quests from this day on are made from what each member is reading (quests.js) and recorded on the
      member doc when done (questDays[day] = {b: bonus done}); days before keep the old picked-at-random quests. */
   G.QUEST_V2 = '2026-11-02'; // the day the new quests went out (keep it no earlier than that)
+  /* «اقرا معاهم» (owner's pick «ب», 2026-12-01): each member picks the circle books they read with the circle. The choice
+     is `prog.in` on their own progress doc (shared, only they write it): an ISO time = joined then, 1 = in from the
+     start, 0 = «مش دلوقتي» / left, missing = no choice yet → whoever added the book is in; a book added from
+     G.JOIN_V on has nobody else; an older one keeps whoever already read in it (G.hasRead). A book I don't read is
+     never late, never on Today, never nagged about; the per-book "together" places count its readers only. Circle-wide
+     things (XP, streak, boss, weekly goal, leaderboard) count pages from any book, as before. The e2e harness sets
+     window.NAQRA_ALL_READ so the older suites keep "everyone reads every book" (an explicit choice still wins). */
+  G.JOIN_V = '2026-12-01'; // the day «اقرا معاهم» ships (never earlier: older books would drop their readers)
+  G.hasRead = (p) => !!p && (!!p.finished || !!p.from || Object.keys(p.done || {}).length > 0 || (p.seen || []).length > 0);
+  G.reads = (book, uid = S.me) => {
+    if (!book) return false;
+    if (A.D.isPrivate(book.id)) return true;
+    const p = A.D.prog(book.id, uid);
+    const pin = p ? p.in : undefined;
+    if (pin !== undefined && pin !== null) return !!pin;
+    if (typeof window !== 'undefined' && window.NAQRA_ALL_READ) return true;
+    if (book.addedBy && book.addedBy === uid) return true;
+    if (book.addedAt && (U.isoKey(book.addedAt) || '') >= G.JOIN_V) return false;
+    return G.hasRead(p);
+  };
+  G.readers = (book) => A.D.memberIds().filter((u) => G.reads(book, u));
   /* What a day's chest holds besides its XP, the same on every phone: a streak freeze, extra XP, or just wisdom. */
   G.chestReward = (uid, day) => {
     const r = U.hash(uid + '|chest|' + day) % 10;
@@ -166,7 +187,7 @@
     if (!ws.length) return 0;
     let cur = ws.findIndex((w) => w.due >= today);
     if (cur < 0) cur = ws.length - 1;
-    const progs = A.D.memberIds().map((u) => A.D.prog(book.id, u)).filter((p) => p && p.done);
+    const progs = G.readers(book).map((u) => A.D.prog(book.id, u)).filter((p) => p && p.done);
     const k = ws.findIndex((w) => !progs.some((p) => p.done[w.id]));
     return k < 0 ? cur : Math.min(k, cur);
   };
@@ -186,7 +207,7 @@
     let past = ws.findIndex((w) => w.due >= today);
     if (past < 0) past = ws.length;
     if (past < 4) return null;
-    const ms = A.D.memberIds();
+    const ms = G.readers(book);
     const last3 = ws.slice(past - 3, past);
     if (ms.some((u) => {
       const p = A.D.prog(book.id, u);
@@ -512,10 +533,12 @@
     let at = (A.P && A.P.joinedAt && A.P.joinedAt(uid)) || '';
     if (!at) at = (S.members.get(uid) || {}).joinedAt || '';
     const t = Date.parse(at);
-    if (!at || !(t > 0)) return '';
     // no date on the book: we can't tell who came first, so nothing changes (red stays as it always was)
-    if (!book || !book.addedAt || !(Date.parse(book.addedAt) < t)) return '';
-    return U.isoKey(at);
+    const circ = !at || !(t > 0) || !book || !book.addedAt || !(Date.parse(book.addedAt) < t) ? '' : U.isoKey(at);
+    // «اقرا معاهم» (prog.in = the time I joined the book): portions due before that day were never mine either
+    const p = book && A.D.prog(book.id, uid);
+    const bin = p && typeof p.in === 'string' && Date.parse(p.in) > 0 ? U.isoKey(p.in) : '';
+    return bin > circ ? bin : circ;
   };
   /* Where a member's portions start counting: undone portions before `pre` were due before they joined («قبل ما
      تنضم»); those from `pre` to `i` were skipped by their choice («فوّتها»); only from `i` on can one be missed
@@ -528,8 +551,15 @@
     const p = A.D.prog(book.id, uid);
     const jd = G.joinDay(book, uid);
     const key = book.id + '|' + uid;
+    const rd = G.reads(book, uid);
     const m = startMemo.get(key);
-    if (m && m.ws === ws && m.p === p && m.jd === jd) return m.r;
+    if (m && m.ws === ws && m.p === p && m.jd === jd && m.rd === rd) return m.r;
+    if (!rd) {
+      // a book this member doesn't read: none of its portions are theirs (grey «قبل ما تنضم», never late)
+      const r = { pre: ws.length, i: ws.length, k: 'out', at: '' };
+      startMemo.set(key, { ws, p, jd, rd, r });
+      return r;
+    }
     let pre = 0;
     if (jd) while (pre < ws.length && ws[pre].due < jd) pre++;
     const f = (p && p.from) || null;
@@ -550,7 +580,7 @@
       if (k === 'join') pre = i;
     } else if (f && f.k === 'slow') k = 'slow';
     const r = { pre, i, k, at: (f && f.at) || '' };
-    startMemo.set(key, { ws, p, jd, r });
+    startMemo.set(key, { ws, p, jd, rd, r });
     return r;
   };
   const idxOf = (ws, w) => (ws.indexOf(w) >= 0 ? ws.indexOf(w) : ws.findIndex((x) => x.id === w.id));

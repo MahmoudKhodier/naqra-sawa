@@ -136,12 +136,15 @@ function attachErrors(page) {
 
 /** A browser context whose requests to non-local hosts get an empty 404. */
 async function newContext(browser, opts = {}) {
-  const { viewport, colorScheme, locale, ...rest } = opts;
+  const { viewport, colorScheme, locale, allRead, ...rest } = opts;
   const ctx = await browser.newContext(Object.assign({ viewport: viewport || { width: 390, height: 844 }, colorScheme: colorScheme || 'light', locale: locale || 'ar-EG', acceptDownloads: true }, rest));
   await ctx.route(
     (u) => !/^(127\.0\.0\.1|localhost|\[::1\])$/.test(u.hostname) && /^(https?|wss?):$/.test(u.protocol),
     (route) => route.fulfill({ status: 404, contentType: 'text/plain', headers: { 'Access-Control-Allow-Origin': '*' }, body: '' })
   );
+  // «اقرا معاهم» (2026-12-01): the older suites expect every member to read every circle book; book-join.js passes
+  // allRead: false to see the real rule (an explicit choice on a progress doc wins either way).
+  if (allRead !== false) await ctx.addInitScript(() => (window.NAQRA_ALL_READ = 1));
   // Capture plain-object rejections, which Playwright only reports as "Object".
   await ctx.addInitScript(() => {
     window.addEventListener('unhandledrejection', (e) => {
