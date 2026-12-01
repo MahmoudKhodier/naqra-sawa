@@ -20,7 +20,7 @@
      rdMarks: whose highlights and notes show on the pages — everyone's, only mine, none (a clean page), or custom:
      rdMarksF = {hk: kinds hidden, hp: people hidden} (others' marks only; mine always show unless the page is clean). */
   const MARKS = ['all', 'mine', 'none', 'custom'];
-  const MK_KINDS = ['hl', 'note', 'q', 'quote', 'react', 'head'];
+  const MK_KINDS = ['hl', 'note', 'q', 'quote', 'react', 'head', 'ink']; // 'ink': others' «خط إيدي» shared with the circle (ink-o.js)
   /* Emoji reactions on a line (long-press the page): one per member and line, in their own doc (col 'reacts'). */
   const RX_COL = A.V.RX_COL;
   const RX_LINES = 40; // a page is about this many lines: a reaction belongs to one of them
@@ -436,6 +436,7 @@
   R.close = (silent) => {
     if (!st) return;
     if (A.Hd) A.Hd.closeCard();
+    if (A.InkO) A.InkO.closeCard();
     A.V.histDrop(R.hist);
     R.hist = null;
     const summary = !silent && (st.sessionPages >= 3 || st.activeSecs >= 60) ? { bookId: st.bookId, pages: st.sessionPages, secs: st.activeSecs } : null;
@@ -1074,6 +1075,7 @@
     const pl = placeOf(st.bookId);
     if (pl && pl.p && (pl.manual || pl.y > 0.02)) add(pl.p, U.clamp(+pl.y || 0, 0, 1));
     if (A.Ink && R.showsInk()) A.Ink.spans(st.bookId, add); // my ink: scrolling never cuts it off
+    if (A.InkO && A.Ink && !st.priv) A.InkO.spans(st.bookId, add); // the circle's ink that shows, and its face
     return mk;
   }
   /* After page p is drawn: where its ink starts and ends, read from the picture (a scanned page, a picture or a
@@ -2083,6 +2085,7 @@
     if (st.cardTop != null && Math.abs(st.sc.scrollTop - st.cardTop) > 40) {
       st.cardTop = null;
       if (A.Hd) A.Hd.closeCard();
+      if (A.InkO) A.InkO.closeCard();
     }
     const sc = st.sc;
     const top = sc.scrollTop;
@@ -2550,6 +2553,8 @@
       if (popIt) st.rxPop = null;
       html += `<button class="rx-m${mine ? ' mine' : ''}${popIt ? ' pop' : ''}" data-act="rx-show" data-p="${p}" data-k="${k}" style="top:${(k / RX_LINES) * 100}%" aria-label="${L(`ردود فعل: ${L.num(rs.length)}`, `Reactions: ${rs.length}`)}">${top}${rs.length > 1 ? `<i>${L.num(rs.length)}</i>` : ''}</button>`;
     }
+    // the circle's ink («خط إيدي»): who drew it, a small face at its start-top corner (ink-o.js; the strokes are a layer)
+    if (A.InkO && A.Ink && !st.priv) html += A.InkO.faces(p, st.bookId);
     // «وقفت هنا» on its line (the nearest one; owner's pick, 2026-11-27, every way the book is held): a line across
     // the page and a green tab «وقفت هنا» where the line starts; the dots along the start margin put it on any line
     // with one tap.
@@ -2580,6 +2585,7 @@
     ov.innerHTML = html;
     if (draft) ov.appendChild(draft);
     if (A.Ink) A.Ink.mount(p, ov); // my ink's two layers, first in the overlay
+    if (A.InkO && A.Ink) A.InkO.mount(p, ov, st.priv ? null : st.bookId); // the circle's ink before them (mine on top)
   }
   function redrawOverlays() {
     for (const [p, el] of st.els) drawOverlay(p, el);
@@ -3395,18 +3401,28 @@
     const ws = G.wirds(st.book);
     const i = curW ? ws.indexOf(curW) : -1;
     const to = i >= 0 ? (ws[i + 1] || curW).to : reach + 30;
-    const n = st.priv || !A.V.noSpoil || !A.V.noSpoil() ? 0 : [...S.notes.values()].filter((x) => x.b === st.bookId && x.by !== S.me && x.kind !== 'take' && x.page > reach && x.page <= to).length;
+    const nn = st.priv || !A.V.noSpoil || !A.V.noSpoil() ? 0 : [...S.notes.values()].filter((x) => x.b === st.bookId && x.by !== S.me && x.kind !== 'take' && x.page > reach && x.page <= to).length;
+    const ni = st.priv || !A.InkO ? 0 : A.InkO.ahead(st.bookId, reach, to); // pages of the circle's «خط إيدي»
+    const n = nn + ni;
     el.hidden = !n;
     st.ahead = n; // also said in the eye's panel, by «من غير حرق»
-    if (n && el.dataset.n !== String(n)) {
-      el.dataset.n = String(n);
+    st.aheadT = n ? aheadText(nn, ni) : '';
+    if (n && el.dataset.n !== nn + ':' + ni) {
+      el.dataset.n = nn + ':' + ni;
       el.innerHTML = `<b>${L.num(n)}</b>`;
-      const t = L(`${L.count(n, 'note')} من الحلقة مستنياك في الصفحات الجاية`, `${n} note${n > 1 ? 's' : ''} from the circle wait for you ahead`, `${L.count(n, 'note')} من الحلقة بانتظارك في الصفحات القادمة`);
+      const t = st.aheadT;
       el.title = t;
       el.setAttribute('aria-label', t);
     }
   }
 
+  /* «٣ ملاحظات من الحلقة مستنياك…», with the pages of the circle's «خط إيدي» waiting too (k pages). */
+  function aheadText(n, k) {
+    if (!k) return L(`${L.count(n, 'note')} من الحلقة مستنياك في الصفحات الجاية`, `${n} note${n > 1 ? 's' : ''} from the circle wait for you ahead`, `${L.count(n, 'note')} من الحلقة بانتظارك في الصفحات القادمة`);
+    const pg = L.count(k, 'page');
+    if (!n) return L(`خط إيدي في ${pg} من الحلقة مستنياك في الصفحات الجاية`, `Handwriting on ${k} page${k > 1 ? 's' : ''} from the circle waits for you ahead`, `خط يد في ${pg} من الحلقة بانتظارك في الصفحات القادمة`);
+    return L(`${L.count(n, 'note')} وخط إيدي في ${pg} من الحلقة مستنياك في الصفحات الجاية`, `${n} note${n > 1 ? 's' : ''} and handwriting on ${k} page${k > 1 ? 's' : ''} from the circle wait for you ahead`, `${L.count(n, 'note')} وخط يد في ${pg} من الحلقة بانتظارك في الصفحات القادمة`);
+  }
   /* Is page p drawn as read (the portion bar, its stars, «الورد ٣ ✓»)? Counted this session (waiting for the next
      save, or on its way), saved, or kept on this phone for a save later (offline, a failed save). Only for
      drawing: when a page counts is markSeen's job. */
@@ -4084,6 +4100,11 @@
         A.Hd.card(t, st.bookId, t.dataset.hid);
       }
       else if (act === 'hd-toc') R.showContents();
+      else if (act === 'inko' && A.InkO) {
+        // the circle's ink: who drew it, on which page (ink-o.js); the card goes once the page scrolls away
+        st.cardTop = st.sc.scrollTop;
+        A.InkO.card(t);
+      }
       else if (act === 'hd-go') {
         if (st.panel && window.innerWidth < 900) togglePanel(false);
         goToY(+t.dataset.p, +t.dataset.y || 0);
@@ -4330,7 +4351,7 @@
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !st) return;
     const card = A.InkUI && A.InkUI.cardOpen && A.InkUI.cardOpen();
-    if (card || st.rx || st.mk || st.zm || st.focusPop || st.mode !== 'none' || st.panel || document.querySelector('.sheet-wrap')) escAt = Date.now();
+    if (card || (A.InkO && A.InkO.cardOpen()) || st.rx || st.mk || st.zm || st.focusPop || st.mode !== 'none' || st.panel || document.querySelector('.sheet-wrap')) escAt = Date.now();
   }, true);
   function onKey(e) {
     if (!st) return;
@@ -4355,7 +4376,8 @@
     const mod = e.ctrlKey || e.metaKey;
     const zk = k === '+' || k === '=' || c === 'Equal' || c === 'NumpadAdd' ? 1 : k === '-' || c === 'Minus' || c === 'NumpadSubtract' ? -1 : mod && (c === 'Digit0' || c === 'Numpad0') ? 2 : 0;
     if (k === 'Escape') {
-      if (st.rx) rxClose();
+      if (A.InkO && A.InkO.cardOpen()) A.InkO.closeCard(); // the circle's ink: who drew it (ink-o.js)
+      else if (st.rx) rxClose();
       else if (st.mk) marksPanel(false);
       else if (st.zm) zoomMenu(false);
       else if (st.focusPop) focusPop(false);
@@ -4470,22 +4492,24 @@
     const f = R.marksF();
     const all = [...S.notes.values()].filter((n) => n.b === st.bookId && n.rect && n.by !== S.me);
     const cnt = (fn) => all.filter(fn).length;
-    const people = [...new Set([...D.memberIds(), ...all.map((n) => n.by)])].filter((u) => u !== S.me);
-    people.sort((a, b2) => cnt((n) => n.by === b2) - cnt((n) => n.by === a) || D.name(a).localeCompare(D.name(b2)));
+    const oink = A.InkO && A.Ink && !st.priv ? A.InkO.all(st.bookId) : []; // the circle's «خط إيدي», a page each
+    const pcnt = (u) => cnt((n) => n.by === u) + oink.filter((d) => d.by === u).length;
+    const people = [...new Set([...D.memberIds(), ...all.map((n) => n.by), ...oink.map((d) => d.by)])].filter((u) => u !== S.me);
+    people.sort((a, b2) => pcnt(b2) - pcnt(a) || D.name(a).localeCompare(D.name(b2)));
     const kOn = (k) => v === 'all' || (v === 'custom' && !f.hk.includes(k));
     const pOn = (u) => v === 'all' || (v === 'custom' && !f.hp.includes(u));
-    const KN = { hl: L('تظليلات', 'Highlights', 'تظليلات'), note: L('ملاحظات', 'Notes', 'ملاحظات'), q: L('أسئلة', 'Questions', 'أسئلة'), quote: L('اقتباسات', 'Quotes', 'اقتباسات'), react: L('ردود فعل', 'Reactions', 'ردود فعل'), head: L('عناوين', 'Headings', 'عناوين') };
+    const KN = { hl: L('تظليلات', 'Highlights', 'تظليلات'), note: L('ملاحظات', 'Notes', 'ملاحظات'), q: L('أسئلة', 'Questions', 'أسئلة'), quote: L('اقتباسات', 'Quotes', 'اقتباسات'), react: L('ردود فعل', 'Reactions', 'ردود فعل'), head: L('عناوين', 'Headings', 'عناوين'), ink: L('خط إيدي', 'Handwriting', 'خط اليد') };
     const rxN = [...S.reacts.values()].filter((r) => r.b === st.bookId && r.by !== S.me && r.e).length;
     const hdN = A.Hd ? A.Hd.hand(st.bookId).filter((h) => h.by !== S.me).length : 0;
     const pre = [['all', L('الكل', 'All')], ['mine', L('بتاعي بس', 'Only mine', 'إضافاتي فقط')], ['none', L('صفحة نضيفة', 'Clean page', 'صفحة نظيفة')]];
     el.innerHTML = `<header class="mk-h"><b>${L('اللي يظهر على الصفحات', 'What shows on the pages', 'ما يظهر على الصفحات')}</b><button class="ib sm" data-act="mk-close" aria-label="${L('قفل', 'Close', 'إغلاق')}">${U.icon('close')}</button></header>
       <div class="seg mk-pre">${pre.map(([k, t]) => `<button class="${v === k ? 'on' : ''}" aria-pressed="${v === k}" data-act="mk-pre" data-v="${k}">${t}</button>`).join('')}</div>
       <div class="mk-cols">
-        <section><span class="mk-l">${L('النوع', 'Kind', 'النوع')}</span><div class="mk-kinds">${MK_KINDS.map((k) => `<button class="chip${kOn(k) ? ' on' : ''}" aria-pressed="${kOn(k)}" data-act="mk-kind" data-k="${k}"><i class="mk-sw k-${k}"></i>${KN[k]}${(k === 'react' ? rxN : k === 'head' ? hdN : cnt((n) => (n.kind || 'hl') === k)) ? `<small>${L.num(k === 'react' ? rxN : k === 'head' ? hdN : cnt((n) => (n.kind || 'hl') === k))}</small>` : ''}</button>`).join('')}${inkChip()}</div></section>
+        <section><span class="mk-l">${L('النوع', 'Kind', 'النوع')}</span><div class="mk-kinds">${MK_KINDS.filter((k) => k !== 'ink' || oink.length).map((k) => { const kn = k === 'react' ? rxN : k === 'head' ? hdN : k === 'ink' ? oink.length : cnt((n) => (n.kind || 'hl') === k); return `<button class="chip${kOn(k) ? ' on' : ''}${k === 'ink' ? ' mk-oink' : ''}" aria-pressed="${kOn(k)}" data-act="mk-kind" data-k="${k}"><i class="mk-sw k-${k}"></i>${KN[k]}${kn ? `<small>${L.num(kn)}</small>` : ''}</button>`; }).join('')}${inkChip()}</div></section>
         ${people.length ? `<section><span class="mk-l">${L('الناس', 'People', 'الأشخاص')}<span class="mk-pl"><button class="lnk sm" data-act="mk-people" data-v="all">${L('الكل', 'All')}</button><button class="lnk sm" data-act="mk-people" data-v="none">${L('محدش', 'Nobody', 'لا أحد')}</button></span></span>
-          <div class="mk-people">${people.map((u) => `<button class="mk-p${pOn(u) ? '' : ' off'}" aria-pressed="${pOn(u)}" data-act="mk-person" data-u="${U.esc(u)}">${D.avatar(u, 'sm')}<span dir="auto">${U.esc(D.name(u))}</span>${cnt((n) => n.by === u) ? `<i>${L.num(cnt((n) => n.by === u))}</i>` : ''}</button>`).join('')}</div></section>` : ''}
+          <div class="mk-people">${people.map((u) => `<button class="mk-p${pOn(u) ? '' : ' off'}" aria-pressed="${pOn(u)}" data-act="mk-person" data-u="${U.esc(u)}">${D.avatar(u, 'sm')}<span dir="auto">${U.esc(D.name(u))}</span>${pcnt(u) ? `<i>${L.num(pcnt(u))}</i>` : ''}</button>`).join('')}</div></section>` : ''}
       </div>
-      <button class="mk-ns" data-act="mk-nospoil" aria-pressed="${!!(A.V.noSpoil && A.V.noSpoil())}"><span>${L('من غير حرق', 'No spoilers', 'بلا حرق')}<small>${st.ahead ? `👀 ${L(`${L.count(st.ahead, 'note')} من الحلقة مستنياك في الصفحات الجاية`, `${st.ahead} note${st.ahead > 1 ? 's' : ''} from the circle wait for you ahead`, `${L.count(st.ahead, 'note')} من الحلقة بانتظارك في الصفحات القادمة`)}` : L('إضافات الصفحات اللي لسه ماوصلتهاش تستناك', "Notes on pages you haven't reached wait for you", 'إضافات الصفحات التي لم تصلها تنتظرك')}</small></span><i class="sw${A.V.noSpoil && A.V.noSpoil() ? ' on' : ''}"></i></button>
+      <button class="mk-ns" data-act="mk-nospoil" aria-pressed="${!!(A.V.noSpoil && A.V.noSpoil())}"><span>${L('من غير حرق', 'No spoilers', 'بلا حرق')}<small>${st.ahead ? `👀 ${st.aheadT || aheadText(st.ahead, 0)}` : L('إضافات الصفحات اللي لسه ماوصلتهاش تستناك', "Notes on pages you haven't reached wait for you", 'إضافات الصفحات التي لم تصلها تنتظرك')}</small></span><i class="sw${A.V.noSpoil && A.V.noSpoil() ? ' on' : ''}"></i></button>
       <p class="mk-foot">${L('إضافاتك إنت بتفضل ظاهرة، إلا في «صفحة نضيفة».', 'Your own marks always show, except on a clean page.', 'إضافاتك تبقى ظاهرة دائمًا، إلا في «صفحة نظيفة».')}</p>`;
   }
   /* «خط إيدي»: my own ink on the pages on or off (rdInkShow, kept apart from the kinds of others' marks) */
@@ -4514,7 +4538,10 @@
   }
   function mkSave(f) {
     U.store.set('rdMarksF', f);
-    R.setMarks(!f.hk.length && !f.hp.length ? 'all' : f.hk.length >= MK_KINDS.length ? 'mine' : 'custom', true);
+    // every kind in the panel off is «بتاعي بس» (the kind 'ink' shows only when someone's ink is in this book)
+    const shown = [...st.root.querySelectorAll('#rd-mk [data-act="mk-kind"]')].map((b) => b.dataset.k);
+    const allOff = f.hk.length >= MK_KINDS.length || (shown.length > 0 && shown.every((k) => f.hk.includes(k)));
+    R.setMarks(!f.hk.length && !f.hp.length ? 'all' : allOff ? 'mine' : 'custom', true);
   }
 
   function togglePanel(force) {
@@ -5371,7 +5398,8 @@
       if (st.panel && st.ptab === 'toc') renderPanel();
       chrome();
     }
-    if (st.notesRef !== S.notes || st.privRef !== S.priv || st.profVer !== S.profiles || st.rxRef !== S.reacts || st.myRef !== S.myNotes || st.hdRef !== S.heads || st.myHdRef !== S.myHeads) {
+    if (st.notesRef !== S.notes || st.privRef !== S.priv || st.profVer !== S.profiles || st.rxRef !== S.reacts || st.myRef !== S.myNotes || st.hdRef !== S.heads || st.myHdRef !== S.myHeads || st.inkRef !== S.ink) {
+      st.inkRef = S.ink; // the circle's «خط إيدي» (ink-o.js)
       st.hdRef = S.heads;
       st.myHdRef = S.myHeads;
       st.rxRef = S.reacts;

@@ -40,6 +40,7 @@
     myProg: new Map(), // my progress in them (data/users/<me>/my/prog), never in the circle's prog
     myNotes: new Map(), // notes brought in from a file (Kindle, a backup), only mine: data/users/<me>/my/notes (export.js)
     myInk: new Map(), // «قلم»: my own ink, one doc per book and page: data/users/<me>/my/ink/<book>~<page> (ink.js)
+    ink: new Map(), // «قلم» pages shared with the circle: col 'ink', id <uid>~<book>~<page> (ink.js)
     priv: null,
     peers: [],
     profiles: {},
@@ -141,6 +142,7 @@
     listen(db.collection('offs'), 'offs', (s) => (S.offs = toMap(s))); // days off set or taken back (offdays.js)
     listen(db.collection('evrx'), 'evrx', (s) => (S.evrx = toMap(s))); // reactions to news events (rx.js)
     listen(db.collection('heads'), 'heads', (s) => (S.heads = toMap(s))); // «الفهرس» (heads.js)
+    listen(db.collection('ink'), 'ink', (s) => (S.ink = toMap(s))); // «قلم» shared with the circle (ink.js)
     listen(db.doc(`data/users/${S.me}/priv`), 'priv', (s) => (S.priv = s.exists ? s.data() : null));
     listen(db.collection(`data/users/${S.me}/my/books`), 'myBooks', (s) => (S.myBooks = toMap(s)));
     listen(db.collection(`data/users/${S.me}/my/prog`), 'myProg', (s) => (S.myProg = toMap(s)));

@@ -289,3 +289,31 @@ svg.ink-l path.ink-loop { stroke: var(--lapis); stroke-linecap: round; stroke-li
 /* the pen on with its strip up there: the dock keeps its resting layout (the eye, the page box, «أأ»; the eye's count not cut) */
 .rd.qt-in:not(.land)[data-mode="ink"] .rd-botrow { display: grid; }
 .rd.qt-in:not(.land)[data-mode="ink"] .rd-bot { padding-left: var(--gut-l); padding-right: var(--gut-r); }
+
+/* ==== Others' ink in the reader (ink-o.js): the circle's «خط إيدي» ==== */
+/* their strokes: one read-only layer under mine (z-index keeps it there even when my layers put themselves first
+   again), the same recipe as mine: the highlighter a tint group, the pens over it */
+.pg-ov > svg.ink-o { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; overflow: visible; pointer-events: none !important; }
+svg.ink-o path, svg.ink-o g { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+svg.ink-o g > path[stroke="none"] { stroke: none; }
+svg.ink-o text { stroke: none; font-family: var(--f-ui); font-weight: 500; }
+svg.ink-o .ink-o-hl { opacity: .42; mix-blend-mode: multiply; }
+.rd[data-theme="night"] svg.ink-o .ink-o-hl { opacity: .3; mix-blend-mode: screen; }
+/* who drew it: their small face at the ink's start-top corner, quiet until touched (like friends' highlights), a 44px
+   touch area */
+.pg-ov > .inko-f { position: absolute; left: var(--x1); z-index: 1; display: grid; place-items: center; width: 22px; height: 22px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; transform: translate(-50%, -50%); cursor: pointer; opacity: .5; filter: saturate(.35); transition: opacity .2s, filter .2s; -webkit-tap-highlight-color: transparent; }
+.rd-pages.ltr .pg-ov > .inko-f { left: var(--x0); }
+.pg-ov > .inko-f::after { content: ""; position: absolute; top: calc(50% - 22px); left: calc(50% - 22px); width: 44px; height: 44px; }
+.pg-ov > .inko-f .av { box-shadow: 0 0 0 1.5px var(--rd-page, #fff); }
+.rd[data-theme="night"] .pg-ov > .inko-f { opacity: .75; filter: saturate(.6); }
+.pg-ov > .inko-f:is(:active, :focus-visible, .lit), .rd:has(#rd-mk:not([hidden])) .pg-ov > .inko-f { opacity: 1; filter: none; }
+@media (hover: hover) and (pointer: fine) { .pg-ov > .inko-f:hover { opacity: 1; filter: none; } }
+.rd .rd-pages.mk .pg .pg-ov > .inko-f { transform: translate(-50%, -50%) scale(var(--mk)); }
+.rd:is([data-mode="ink"], [data-mode="hl"], [data-mode="pin"], [data-mode="head"]) .pg-ov > .inko-f { pointer-events: none; }
+/* a tap on the face: a small card «خط إيدي ⁨سارة⁩ • ص ١٢» over it, its arrow at the face */
+.inko-pop { --ip-bg: var(--rd-solid, var(--card)); --ip-sep: var(--rd-sep, var(--line)); position: fixed; z-index: 2000; display: flex; align-items: center; gap: 8px; max-width: min(300px, calc(100vw - 16px)); padding: 8px 14px 8px 10px; background: var(--ip-bg); color: var(--rd-ink, var(--ink)); border: 1px solid var(--ip-sep); border-radius: 18px; box-shadow: 0 2px 4px rgb(0 0 0 / .08), 0 14px 36px rgb(0 0 0 / .22); font: 700 var(--fs-sm, 14px)/1.4 var(--f-ui); animation: slideIn .2s both; }
+.inko-pop .ic { flex: none; width: 18px; height: 18px; color: var(--rd-ink3, var(--ink3)); }
+.inko-pop .av { flex: none; }
+.inko-pop::after { content: ""; position: absolute; left: var(--ax, 50%); width: 12px; height: 12px; background: var(--ip-bg); transform: rotate(45deg); border-radius: 2px; }
+.inko-pop[data-side="t"]::after { bottom: -7px; border-right: 1px solid var(--ip-sep); border-bottom: 1px solid var(--ip-sep); }
+.inko-pop[data-side="b"]::after { top: -7px; border-left: 1px solid var(--ip-sep); border-top: 1px solid var(--ip-sep); }
