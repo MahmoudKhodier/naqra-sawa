@@ -1417,6 +1417,11 @@
             if (w) w.textContent = whereNote();
             return;
           }
+          // «هنبدأه إمتى؟ دلوقتي / بعدين»: the choice changed but the tiles kept «دلوقتي» lit (owner, 2026-12-01)
+          if (e.target.name === 'ab-status') {
+            body.querySelectorAll('.seg-pick .sp').forEach((l) => l.classList.toggle('on', l.querySelector('input').checked));
+            return;
+          }
           if (e.target.id !== 'ab-file' || !e.target.files[0]) return;
           file = e.target.files[0];
           await analyze();

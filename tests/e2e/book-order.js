@@ -86,6 +86,12 @@ const reading = (p) => p.evaluate(() => [...[...document.querySelectorAll('.lib-
       await a.locator('[data-act="add-book"]:visible').first().click();
       await a.setInputFiles('#ab-file', PDF);
       await a.waitForSelector('#ab-form', { timeout: 30000 });
+      // «هنبدأه إمتى؟»: a tap on «بعدين» lights it (it used to stay on «دلوقتي»), and back
+      const lit = () => a.evaluate(() => (document.querySelector('#ab-form .seg-pick .sp.on input') || {}).value);
+      await a.click('#ab-form .seg-pick .sp:has(input[value="planned"])');
+      assert((await lit()) === 'planned', '«بعدين» is not lit: ' + (await lit()));
+      await a.click('#ab-form .seg-pick .sp:has(input[value="reading"])');
+      assert((await lit()) === 'reading', '«دلوقتي» is not lit again');
       await a.click('#ab-form button.btn.big');
       await a.waitForSelector('#pl-form', { timeout: 30000 });
       await a.fill('#pl-per', '4');
