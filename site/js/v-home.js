@@ -436,14 +436,27 @@
     const wi = w ? ws.indexOf(w) : ws.length;
     // with the circle: on time and at or past its portion, or (the whole circle behind the plan) where they really are
     const withCircle = !!w && ci >= 0 && wi >= ci && (cp && cp.late ? true : !behind);
-    const flag = ci >= 0 && ci !== doneN; // under my mark when we are at the same place
+    // everyone else reading it, each at the portion they are on (owner, 2026-12-01: in place of the one 👥 mark,
+    // which left the circle a puzzle); the same place shares one spot, three faces at most and «+N»
+    const at = new Map();
+    for (const u of G.readers(b)) {
+      if (u === S.me) continue;
+      const c = G.myCurrent(b, u);
+      const i = c ? ws.indexOf(c) : ws.length;
+      if (!at.has(i)) at.set(i, []);
+      at.get(i).push(u);
+    }
+    const others = [...at]
+      .sort((x, y) => x[0] - y[0])
+      .map(([i, us]) => `<b class="wb-o${pos(i) === pos(doneN) ? ' with-me' : ''}" style="--x:${pos(i)}%">${us.slice(0, 3).map((u) => D.avatar(u, 'xs')).join('')}${us.length > 3 ? `<i>+${L.num(us.length - 3)}</i>` : ''}</b>`)
+      .join('');
     const cap = doneN
       ? L(`${L.count(doneN, 'wird')} ورا ضهرك 💪`, `${doneN} portion${doneN > 1 ? 's' : ''} behind you 💪`, `وراءك ${L.count(doneN, 'wird', 'nom')} 💪`)
       : L('أول ورد هيبقى ورا ضهرك قريب 💪', 'Your first portion will soon be behind you 💪', 'قريبًا يصير أول ورد وراءك 💪');
     const circleT = ci >= 0 ? L(`الحلقة في الورد ${L.num(ci + 1)}`, `The circle is on portion ${ci + 1}`, `الحلقة في الورد ${L.num(ci + 1)}`) : '';
     const label = `${L(`الأوراد: ${L.num(doneN)} من ${L.num(ws.length)} خلصوا`, `Portions: ${doneN} of ${ws.length} done`, `الأوراد المنتهية: ${L.num(doneN)} من ${L.num(ws.length)}`)}${circleT ? ` • ${circleT}` : ''}`;
     return `<button class="wbar" data-go="book-${esc(b.id)}" aria-label="${label}">
-      <span class="wb-track" aria-hidden="true"><i class="wb-fill" style="width:${pos(doneN)}%"></i>${flag ? `<b class="wb-flag" style="--x:${pos(ci)}%">${icon('users')}</b>` : ''}<b class="wb-me" style="--x:${pos(doneN)}%">${D.avatar(S.me, 'xs')}</b></span>
+      <span class="wb-track" aria-hidden="true"><i class="wb-fill" style="width:${pos(doneN)}%"></i>${others}<b class="wb-me" style="--x:${pos(doneN)}%">${D.avatar(S.me, 'xs')}</b></span>
       <span class="wb-cap" aria-hidden="true"><b>${cap}</b>${withCircle ? `<small>${L('إنت مع الحلقة 👏', "You're with the circle 👏", 'أنت مع الحلقة 👏')}</small>` : ''}</span>
     </button>`;
   }
@@ -615,9 +628,11 @@
       <p class="rc-labels"><span>${L(`الحلقة كلها قرت ${L.num(Math.round(avg * 100))}٪ من الكتاب`, `The circle has read ${Math.round(avg * 100)}% of the book together`, `قرأت الحلقة ${L.num(Math.round(avg * 100))}٪ من الكتاب`)}</span><span>${L.count(N, 'page')}</span></p>`;
   }
 
-  // «الأوراد كلها» opens with the circle's current portion near the far edge (once per book and portion, so it
-  // doesn't fight the finger): the past, where the colours are, fills the view, not the empty days to come
-  let mxShown = '';
+  // «الأوراد كلها» opens with the circle's current portion near the far edge: the past, where the colours are, fills
+  // the view, not the empty days to come. Every time the grid is drawn anew (a tab switch, new data) — it used to be
+  // once per book and portion, so a re-draw left it on portion 1 (owner, 2026-12-01). Where the finger slid it to is
+  // kept for that book and portion and put back, so it never fights the finger.
+  const mxUser = new Map();
   // all the portions laid out sideways: the edge where more portions are fades, so no mark looks cut in half
   const mxEdge = (wrap) => {
     const max = wrap.scrollWidth - wrap.clientWidth;
@@ -626,16 +641,27 @@
   };
   V.after.push((scr) => {
     const wrap = scr.querySelector('.rc-mx-wrap');
-    if (wrap && !wrap.mxEdge) {
-      wrap.mxEdge = true;
-      wrap.addEventListener('scroll', () => mxEdge(wrap), { passive: true });
+    if (!wrap || wrap.mxEdge) {
+      if (wrap) requestAnimationFrame(() => mxEdge(wrap));
+      return;
     }
-    if (wrap) requestAnimationFrame(() => mxEdge(wrap));
-    const cur = wrap && wrap.querySelector('.rc-mx-h.cur');
+    wrap.mxEdge = true;
+    const cur = wrap.querySelector('.rc-mx-h.cur');
+    const key = cur ? cur.dataset.b + '|' + cur.dataset.w : '';
+    let auto = false; // our own scroll is not the finger's
+    wrap.addEventListener('scroll', () => {
+      mxEdge(wrap);
+      if (!auto && key) mxUser.set(key, wrap.scrollLeft);
+    }, { passive: true });
+    requestAnimationFrame(() => mxEdge(wrap));
     if (!cur) return;
-    const key = cur.dataset.b + '|' + cur.dataset.w;
-    if (key === mxShown) return;
-    mxShown = key;
+    auto = true;
+    setTimeout(() => (auto = false), 300);
+    if (mxUser.has(key)) {
+      wrap.scrollLeft = mxUser.get(key);
+      mxEdge(wrap);
+      return;
+    }
     const r = cur.getBoundingClientRect();
     const c = wrap.getBoundingClientRect();
     // room past it for the next portion to peek through the faded edge

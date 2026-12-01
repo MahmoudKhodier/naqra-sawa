@@ -169,10 +169,11 @@ async function pic(p, name, sel) {
       assert(!(await a.$('.hero .wpath')) && !(await a.$('.hero .wp-n')), 'the dots are still there');
       const bar = await a.evaluate(() => {
         const q = (s) => document.querySelector(s);
-        return { cap: q('.hero .wbar .wb-cap').textContent.replace(/\s+/g, ' ').trim(), fill: q('.hero .wb-fill').style.width, me: !!q('.hero .wb-me .av'), flag: (q('.hero .wb-flag') || { style: {} }).style.getPropertyValue('--x'), go: q('.hero .wbar').dataset.go, label: q('.hero .wbar').getAttribute('aria-label') };
+        return { cap: q('.hero .wbar .wb-cap').textContent.replace(/\s+/g, ' ').trim(), fill: q('.hero .wb-fill').style.width, me: !!q('.hero .wb-me .av'), flag: (q('.hero .wb-o') || { style: { getPropertyValue: () => '' } }).style.getPropertyValue('--x'), faces: document.querySelectorAll('.hero .wb-o .av').length, flagOld: !!q('.hero .wb-flag'), go: q('.hero .wbar').dataset.go, label: q('.hero .wbar').getAttribute('aria-label') };
       });
       assert(/^وردين ورا ضهرك 💪$/.test(bar.cap), 'bar caption: ' + bar.cap);
-      assert(bar.fill === '20%' && bar.me && bar.flag === '60%' && bar.go === 'book-' + B1, 'bar: ' + JSON.stringify(bar));
+      // the others on the bar, each at their portion (owner, 2026-12-01; was one 👥 mark): سارة on portion 7
+      assert(bar.fill === '20%' && bar.me && bar.flag === '60%' && bar.faces === 1 && !bar.flagOld && bar.go === 'book-' + B1, 'bar: ' + JSON.stringify(bar));
       assert(/الحلقة في الورد ٧/.test(bar.label), 'bar label: ' + bar.label);
       assert(!(await a.$('.hero .catchup')) && !(await a.$('.hero .hi-slow')), 'the pink box or the catch-up line is still on the card');
       assert(!(await a.$('.hero [data-act="join-sheet"]')) && !(await a.$('.hero .cu-row [data-act="read"]')), 'a button that moved is still on the card');
@@ -217,9 +218,9 @@ async function pic(p, name, sel) {
       await home(a);
       const row = await txt(a, '.hero .cu-row');
       assert(/^الخطة في الورد ٧/.test(row), 'row: ' + row);
-      // the circle's mark sits where they really are (the middle of those who started: سارة at the first portion)
-      const flag = await a.evaluate(() => ((document.querySelector('.hero .wb-flag') || { style: { getPropertyValue: () => '' } }).style.getPropertyValue('--x')));
-      assert(flag === '0%', 'the circle\'s mark: ' + flag + ' / ' + (await a.evaluate(() => document.querySelector('.hero .wbar').outerHTML.slice(0, 400))));
+      // سارة's face sits where she really is: the first portion
+      const flag = await a.evaluate(() => ((document.querySelector('.hero .wb-o') || { style: { getPropertyValue: () => '' } }).style.getPropertyValue('--x')));
+      assert(flag === '0%', 'سارة on the bar: ' + flag + ' / ' + (await a.evaluate(() => document.querySelector('.hero .wbar').outerHTML.slice(0, 400))));
       assert(/إنت مع الحلقة/.test(await txt(a, '.hero .wb-cap')), 'with the circle where it really is: ' + (await txt(a, '.hero .wb-cap')));
       await a.click('.hero .cu-row');
       await a.waitForSelector('.sheet .cu');

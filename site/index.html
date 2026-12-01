@@ -523,6 +523,15 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .wb-me .av { width: 28px; height: 28px; font-size: 13px; box-shadow: 0 0 0 2px var(--card), 0 2px 5px rgb(21 26 48 / .25); }
 .wb-flag { width: 24px; height: 24px; border-radius: 50%; background: var(--card); border: 1.5px solid var(--lapis); color: var(--lapis); }
 .wb-flag .ic { width: 13px; height: 13px; }
+/* the others reading the book, each at their portion (owner, 2026-12-01): small faces under mine */
+.wb-o { position: absolute; top: 50%; inset-inline-start: clamp(10px, var(--x), calc(100% - 10px)); translate: 50% -50%; display: flex; align-items: center; }
+[dir="ltr"] .wb-o { translate: -50% -50%; }
+.wb-o.with-me { translate: calc(50% + 22px) -50%; } /* at my place: just behind my mark, not hidden under it */
+[dir="ltr"] .wb-o.with-me { translate: calc(-50% - 22px) -50%; }
+.wb-o .av { width: 20px; height: 20px; font-size: 10px; box-shadow: 0 0 0 1.5px var(--card); }
+.wb-o .av + .av { margin-inline-start: -7px; }
+.wb-o i { font-style: normal; font-size: 10px; font-weight: 700; line-height: 16px; padding: 0 4px; margin-inline-start: -3px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); color: var(--ink2, var(--ink)); }
+.wb-me { z-index: 1; }
 .wb-cap { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; column-gap: 10px; }
 .wb-cap b { font-size: var(--fs-sm); font-weight: 700; }
 .wb-cap small { font-size: var(--fs-cap); font-weight: 600; color: var(--jade-t); }
