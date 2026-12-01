@@ -45,9 +45,10 @@
       .sort((x, y) => x.k - y.k || x.i - y.i)
       .map((x) => x.b);
   };
+  /* «اقرا معاهم» (2026-12-01): only the circle books I read with the circle (G.reads); the others wait on «كتبنا». */
   const homeBooks = () => {
     const circle = [...S.books.values()]
-      .filter((b) => (b.status || 'reading') === 'reading')
+      .filter((b) => (b.status || 'reading') === 'reading' && G.reads(b))
       .map((b) => ({ b, due: (G.myCurrent(b) || {}).due || '9999' }))
       .sort((x, y) => x.due.localeCompare(y.due) || String(y.b.addedAt).localeCompare(String(x.b.addedAt)))
       .map((x) => x.b);
@@ -212,7 +213,7 @@
         ${V.offBanner ? V.offBanner() : ''}
         ${V.sections('home', { primary, reading })}
         ${list.length > 1 ? bookTabs(list, cur) : ''}
-        ${mine ? myCard(cur) : primary ? heroCard(primary) : fresh ? startList() : noBooks()}
+        ${mine ? myCard(cur) : primary ? heroCard(primary) : fresh ? startList() : othersN() ? othersCard() : noBooks()}
         ${pokesBlock()}
         ${D.canWrite() && !fresh ? questsRow() : ''}
         ${primary && V.restStrip ? V.restStrip(primary) : ''}
@@ -251,6 +252,21 @@
       <h2>${L('يلا نختار أول كتاب', "Let's pick our first book", 'لنختر أول كتاب')}</h2>
       <p>${L('ارفع كتاب PDF، قسّموه أوراد، وابدأوا تقرأوا سوا. ولحد ما الكتاب ييجي، ضيف الكتب اللي قريتها قبل كده لمكتبتك واكسب XP.', 'Upload a PDF, split it into daily portions and start reading together. Meanwhile, add books you have already read to your shelf and earn XP.', 'ارفع كتاب PDF، وقسّموه أورادًا، وابدؤوا القراءة معًا. وإلى أن يصل الكتاب، أضف الكتب التي قرأتها من قبل إلى مكتبتك واكسب XP.')}</p>
       <div class="row-btns center">${canUp ? `<button class="btn" data-act="add-book">${icon('upload')}${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}</button>` : ''}<button class="btn ghost" data-act="bulk-shelf">${icon('shelf')}${L('ضيف كتب قريتها', 'Add books I have read', 'أضف كتبًا قرأتها')}</button></div>
+    </section>`;
+  }
+
+  /* The circle reads books but none of them with me (and no private book in progress): one card that says how many
+     and leads to «كتبنا», where each has «اقرا معاهم». */
+  const othersOf = () => [...S.books.values()].filter((b) => (b.status || 'reading') === 'reading' && !G.reads(b));
+  const othersN = () => othersOf().length;
+  function othersCard() {
+    const bs = othersOf();
+    const n = bs.length;
+    return `<section class="card hero-empty others-empty">
+      <div class="oe-covers" aria-hidden="true">${bs.slice(0, 3).map((b) => V.cover(b, 'sm')).join('')}</div>
+      <h2>${n === 1 ? L('الحلقة بتقرا كتاب', 'The circle is reading a book', 'الحلقة تقرأ كتابًا') : L(`الحلقة بتقرا ${L.count(n, 'book')}`, `The circle is reading ${n} books`, `الحلقة تقرأ ${L.count(n, 'book')}`)}</h2>
+      <p>${n === 1 ? L('تحب تقراه معاهم؟', 'Would you like to read it with them?', 'هل تحب أن تقرأه معهم؟') : L('اختار اللي هتقراه معاهم', 'Pick the ones you will read with them', 'اختر ما ستقرؤه معهم')}</p>
+      <div class="row-btns center"><button class="btn" data-go="books">${icon('books')}${L('شوف كتبنا', 'See our books', 'اطّلع على كتبنا')}</button></div>
     </section>`;
   }
 
@@ -389,7 +405,7 @@
     if (ws.length < 2) return null;
     const today = U.today();
     const past = ws.filter((w) => w.due < today).length; // portions the calendar says are over
-    const ms = D.memberIds()
+    const ms = G.readers(b) // only who reads this book with the circle («اقرا معاهم»)
       .map((u) => {
         const p = D.prog(b.id, u);
         const done = (p && p.done) || {};
@@ -439,10 +455,13 @@
     const iAmBehind = !!(mine && grp && mine.n < grp.n);
     const w = iAmBehind ? grp : mine || grp;
     if (!w) return '';
-    const members = D.memberIds();
+    const members = G.readers(b); // «اقرا معاهم»: the members reading this book, not the whole circle
     if (members.length < 2) {
       // a circle of one that fell behind gets the fresh start offer here too (round 36)
       const fresh = V.freshCard ? V.freshCard(b) : '';
+      // others in the circle, none of them in this book (yet): nothing to invite to, they join from the book's page
+      if (D.memberIds().length > 1)
+        return `<section class="card race solo">${icon('users')}<div><b>${L('إنت لوحدك في الكتاب ده لحد دلوقتي', "You're the only one reading this book so far", 'أنت وحدك في هذا الكتاب حتى الآن')}</b><p class="muted sm">${L('أول ما حد من الحلقة يدوس «اقرا معاهم» هتشوفوا هنا مين وصل فين.', 'Once someone in the circle taps «Read with them», you will see who is where here.', 'حين يضغط أحد من الحلقة «اقرأ معهم» سترون هنا أين وصل كل واحد.')}</p></div></section>${fresh}`;
       return `<section class="card race solo">${icon('users')}<div><b>${L('القراية أحلى مع حد', 'Reading is better together', 'القراءة أجمل مع الآخرين')}</b><p class="muted sm">${L('اعزم صحابك أو عيلتك، وشوفوا مين وصل فين في الورد.', 'Invite friends or family and see who is where in each portion.', 'ادعُ أصدقاءك أو عائلتك، وشاهدوا أين وصل كل واحد في الورد.')}</p></div><button class="btn sm" data-act="invite">${icon('share')}${L('ادعُ', 'Invite')}</button></section>${fresh}`;
     }
     const total = w.to - w.from + 1;
@@ -665,9 +684,12 @@
     const first = ws.find((w) => !done[w.id]) || ws[0];
     const mine = G.myCurrent(b);
     const isCatch = mode === 'catch';
+    const isBook = mode === 'book'; // «اقرا معاهم» on a book under way: the same choice, and the answer `in` with it
     const k1 = isCatch ? 'catch' : 'join';
     const t = `⁨${esc(b.title)}⁩`;
-    const lead = isCatch
+    const lead = isBook
+      ? L(`الحلقة وصلت للورد ${L.num(grp.n)}. تحب تبدأ منين؟`, `The circle has reached portion ${grp.n}. Where would you like to start?`, `وصلت الحلقة إلى الورد ${L.num(grp.n)}. من أين تحب أن تبدأ؟`)
+      : isCatch
       ? L(`الحلقة في الورد ${L.num(grp.n)}${mine ? ` وإنت في الورد ${L.num(mine.n)}` : ''}. تحب تكمّل إزاي؟`, `The circle is on portion ${grp.n}${mine ? `, you're on ${mine.n}` : ''}. How would you like to go on?`, `الحلقة في الورد ${L.num(grp.n)}${mine ? ` وأنت في الورد ${L.num(mine.n)}` : ''}. كيف تحب أن تكمل؟`)
       : L(`الحلقة بتقرا «${t}» ووصلت للورد ${L.num(grp.n)}. تحب تبدأ منين؟`, `The circle is reading “${t}” and has reached portion ${grp.n}. Where would you like to start?`, `الحلقة تقرأ «${t}» ووصلت إلى الورد ${L.num(grp.n)}. من أين تحب أن تبدأ؟`);
     const sub1 = isCatch
@@ -676,7 +698,7 @@
     const line = V.catchUpLine(b) || L('اقرا على راحتك، والحلقة مستنياك', 'Read at your own pace; the circle is waiting for you', 'اقرأ على راحتك، والحلقة في انتظارك');
     const tile = (k, star, title, sub, on) => `<button type="button" class="js-o${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-k="${k}">${star}<span class="js-t"><b>${title}</b><small>${sub}</small></span><i class="js-tick" aria-hidden="true">${icon('check')}</i></button>`;
     V.sheet({
-      title: isCatch ? L('نكمّل إزاي؟', 'How shall we go on?', 'كيف نكمل؟') : L('أهلًا بيك في الحلقة 👋', 'Welcome to the circle 👋', 'أهلًا بك في الحلقة 👋'),
+      title: isBook ? L(`تقرا ${t} معاهم؟`, `Read “${t}” with them?`, `تقرأ ${t} معهم؟`) : isCatch ? L('نكمّل إزاي؟', 'How shall we go on?', 'كيف نكمل؟') : L('أهلًا بيك في الحلقة 👋', 'Welcome to the circle 👋', 'أهلًا بك في الحلقة 👋'),
       cls: 'jsheet-s',
       html: `<div class="jsheet">
         <p class="js-lead">${lead}</p>
@@ -700,7 +722,9 @@
           const k = (body.querySelector('.js-o.on') || {}).dataset.k || k1;
           api.close();
           const at = U.nowIso();
-          await D.saveProg(bid, { from: k === 'slow' ? { k, at } : { k, w: grp.id, n: grp.n, at } }).catch(() => {});
+          const data = { from: k === 'slow' ? { k, at } : { k, w: grp.id, n: grp.n, at } };
+          if (isBook) data.in = at; // I joined the book now (G.reads, G.joinDay)
+          await D.saveProg(bid, data).catch(() => {});
           U.toast(k === 'slow' ? L('تمام! من الأول على راحتك 📖', 'Done! From the start, at your pace 📖', 'تمّ! من البداية على راحتك 📖') : L(`تمام! إنت مع الحلقة من الورد ${L.num(grp.n)} 🎉`, `Done! You're with the circle from portion ${grp.n} 🎉`, `تمّ! أنت مع الحلقة من الورد ${L.num(grp.n)} 🎉`));
         });
       },
@@ -711,10 +735,13 @@
      or finished a portion yet: on Today, never over another sheet or the open book. */
   const wantsJoinSheet = (b) => {
     if (!b || !D.canWrite() || !D.joined() || U.store.get(joinKey(b.id), '')) return false;
+    // only a book I read; a book I joined by hand («اقرا معاهم», `in` = the time) was already chosen there
+    if (!G.reads(b)) return false;
+    const p = D.prog(b.id);
+    if (p && typeof p.in === 'string') return false;
     const ws = G.wirds(b);
     const grp = G.groupCurrent(b);
     if (!grp || ws.indexOf(grp) < 1 || !G.joinDay(b)) return false;
-    const p = D.prog(b.id);
     if (p && (p.from || (p.done && Object.keys(p.done).length) || p.finished)) return false;
     return G.joinDay(b) > ws[0].start; // joined after the plan began
   };

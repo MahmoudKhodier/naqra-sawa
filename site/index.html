@@ -1218,6 +1218,34 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .bo-b svg { width: 20px; height: 20px; }
 .bo-b:disabled { opacity: .35; box-shadow: none; }
 .bo-reset { display: block; margin: 0 auto 4px; }
+/* «اقرا معاهم» (2026-12-01, v-books.js / v-home.js): «كتب تانية في الحلقة» on «كتبنا» (a row that opens in place,
+   each book an edged card with who reads it, a blue «اقرا معاهم» and a quiet «مش دلوقتي»), the book page of a book
+   I don't read, and Today's card when the circle reads books but none with me */
+.lib-others .lx-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 12px; text-align: start; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--lip); }
+.lib-others .lx-head b { flex: 1; min-width: 0; font: 700 var(--fs-lg)/1.35 var(--f-ui); }
+.lx-cvs { flex: none; display: flex; }
+.lx-cvs .cover { width: 26px; box-shadow: 0 0 0 1.5px var(--card), 0 2px 6px rgb(21 26 48 / .14); }
+.lx-cvs .cover + .cover { margin-inline-start: -10px; }
+.lx-chev { flex: none; width: 20px; height: 20px; color: var(--ink3); transition: transform .2s; }
+.lib-others.open .lx-chev { transform: rotate(180deg); }
+.lx-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.lx-row { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); }
+.lx-row.ask { border-color: color-mix(in srgb, var(--lapis) 40%, var(--line)); }
+.lx-main { display: flex; align-items: center; gap: 12px; min-width: 0; text-align: start; font: inherit; color: var(--ink); }
+.lx-main .cover { width: 46px; }
+.lx-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.lx-t .t-title { font: 700 var(--fs-lg)/1.35 var(--f-book); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lx-t > small { color: var(--ink2); font-size: var(--fs-cap); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lx-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-inline-start: 58px; }
+.lx-btns .lx-join { flex: none; min-height: 44px; padding: 0 18px; border-radius: 999px; font-size: var(--fs-body); }
+.lx-btns .lx-join svg { width: 18px; height: 18px; }
+.lx-btns .lx-skip { flex: none; min-height: 44px; padding-inline: 16px; box-shadow: var(--lip); }
+.bp-rf { margin-top: 6px; min-width: 0; }
+.bp-card .bp-join { margin-top: 6px; }
+.others-empty .oe-covers { display: flex; justify-content: center; }
+.others-empty .oe-covers .cover { width: 48px; box-shadow: 0 0 0 2px var(--card), 0 4px 12px rgb(21 26 48 / .16); }
+.others-empty .oe-covers .cover + .cover { margin-inline-start: -14px; }
+.others-empty .oe-covers .cover:nth-child(2) { transform: translateY(-4px); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 18px 14px; }
 .tile { display: flex; flex-direction: column; gap: 6px; text-align: start; position: relative; min-width: 0; }
 .tile .cover { transition: transform .2s; }

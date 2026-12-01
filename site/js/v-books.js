@@ -47,8 +47,10 @@
   /* ---------- library ---------- */
   V.screens.books = () => {
     const all = [...S.books.values()].sort((a, b) => String(b.addedAt).localeCompare(String(a.addedAt)));
-    // «بنقرأ دلوقتي» follows my own order when I set one (V.orderBooks, «رتّب كتبك» in v-home.js), else newest first
-    const by = (st) => (st === 'reading' && V.orderBooks ? V.orderBooks : (x) => x)(all.filter((b) => (b.status || 'reading') === st));
+    // «بنقرأ دلوقتي» follows my own order when I set one (V.orderBooks, «رتّب كتبك» in v-home.js), else newest first;
+    // it holds the books I read with the circle («اقرا معاهم»), the others wait in «كتب تانية في الحلقة» under it
+    const by = (st) => (st === 'reading' && V.orderBooks ? V.orderBooks : (x) => x)(all.filter((b) => (b.status || 'reading') === st && (st !== 'reading' || G.reads(b))));
+    const others = all.filter(isOther);
     const sec = (title, list, empty, rows, extra = '') =>
       `<section class="lib-sec"><h2>${title}${list.length > 1 ? ` <small class="cnt">${L.num(list.length)}</small>` : ''}${extra}</h2>${list.length ? `<div class="rcards">${list.map(rows ? rcard : tile).join('')}</div>` : `<p class="muted sm">${empty}</p>`}</section>`;
     const q = String((V.state.opts || {}).q || '').trim();
@@ -59,7 +61,8 @@
     return `<div class="books">
       <header class="page-head lib-head"><h1>${L('كتبنا', 'Our books')}</h1>${search}
         ${D.canWrite() ? `<button class="btn lib-add${search ? '' : ' solo'}" data-act="add-book" aria-label="${addL}" title="${addL}">${icon('plus')}<span class="lib-add-w">${search ? L('ضيف', 'Add', 'أضف') : addL}</span></button>` : ''}</header>
-      ${q ? libFound(all, q) : `${sec(L('بنقرأ دلوقتي', 'Reading now', 'نقرأ الآن'), by('reading'), L('مفيش كتاب شغال دلوقتي.', 'Nothing in progress right now.', 'لا يوجد كتاب قيد القراءة الآن.'), true, V.homeBooks && V.homeBooks().length > 1 ? `<button type="button" class="pill lib-order" data-act="book-order">${icon('sort')}<span>${L('رتّب', 'Order', 'رتّب')}</span></button>` : '')}
+      ${q ? libFound(all, q) : `${sec(L('بنقرأ دلوقتي', 'Reading now', 'نقرأ الآن'), by('reading'), others.length ? L('لسه مختارتش كتاب تقراه مع الحلقة.', "You haven't picked a book to read with the circle yet.", 'لم تختر بعد كتابًا تقرؤه مع الحلقة.') : L('مفيش كتاب شغال دلوقتي.', 'Nothing in progress right now.', 'لا يوجد كتاب قيد القراءة الآن.'), true, V.homeBooks && V.homeBooks().length > 1 ? `<button type="button" class="pill lib-order" data-act="book-order">${icon('sort')}<span>${L('رتّب', 'Order', 'رتّب')}</span></button>` : '')}
+      ${others.length ? othersSec(others) : ''}
       ${sec(L('الجاي', 'Up next', 'التالي'), by('planned'), L('ضيف كتاب واختار «بعدين».', 'Add a book and choose “Later”.', 'أضف كتابًا واختر «لاحقًا».'))}
       ${by('done').length ? sec(L('خلّصناها', 'Finished together', 'أنهيناها'), by('done'), '') : ''}
       ${proposalsBlock()}`}
@@ -86,7 +89,7 @@
         .join('')}</section>`);
     }
     if (!books.length && !groups.length) return `<p class="muted lib-none">${L(`مالقيتش كتاب ولا فصل فيه «${esc(q)}».`, `No book or chapter matches «${esc(q)}».`, `لم أجد كتابًا ولا فصلًا فيه «${esc(q)}».`)}</p>`;
-    return `${books.length ? `<section class="lib-sec"><h2>${L('كتب', 'Books', 'كتب')}${books.length > 1 ? ` <small class="cnt">${L.num(books.length)}</small>` : ''}</h2><div class="rcards">${books.map(rcard).join('')}</div></section>` : ''}
+    return `${books.length ? `<section class="lib-sec"><h2>${L('كتب', 'Books', 'كتب')}${books.length > 1 ? ` <small class="cnt">${L.num(books.length)}</small>` : ''}</h2><div class="rcards">${books.map((b) => (isOther(b) ? otherRow(b) : rcard(b))).join('')}</div></section>` : ''}
       ${groups.length ? `<section class="lib-sec"><h2>${L('في الفهارس', 'In the contents', 'في الفهارس')} <small class="cnt">${L.num(n)}</small></h2>${groups.join('')}</section>` : ''}`;
   }
   document.addEventListener('input', (e) => {
@@ -94,6 +97,43 @@
     V.state.opts = Object.assign({}, V.state.opts, { q: e.target.value });
     V.render();
   });
+
+  /* ---------- «اقرا معاهم» (2026-12-01): circle books being read that I don't read ----------
+     One row under «بنقرأ دلوقتي» that opens in place («كتب تانية في الحلقة (N)», kept per phone), open by itself
+     while one of them is still unanswered. Each: cover, title, who reads it, a blue «اقرا معاهم» and, unanswered,
+     a quiet «مش دلوقتي». No «متأخر», no progress bar: they are not mine. */
+  const isOther = (b) => (b.status || 'reading') === 'reading' && !G.reads(b);
+  // answered: an `in` of my own on its progress doc, or I added it (agent 1's V.bookAsked; the same rule if missing)
+  const asked = (b) => {
+    if (V.bookAsked) return V.bookAsked(b);
+    const p = D.prog(b.id);
+    return b.addedBy === S.me || (!!p && p.in !== undefined && p.in !== null);
+  };
+  function othersSec(list) {
+    const open = list.some((b) => !asked(b)) || U.store.get('libOthers', '') === '1';
+    const n = list.length;
+    return `<section class="lib-sec lib-others${open ? ' open' : ''}">
+      <button type="button" class="lx-head" data-act="lib-others" aria-expanded="${open}">
+        <span class="lx-cvs" aria-hidden="true">${list.slice(0, 3).map((b) => V.cover(b, 'xs')).join('')}</span>
+        <b>${L(`كتب تانية في الحلقة (${L.num(n)})`, `Other books in the circle (${n})`, `كتب أخرى في الحلقة (${L.num(n)})`)}</b>
+        ${icon('down', 'lx-chev')}
+      </button>
+      ${open ? `<div class="lx-list">${list.map(otherRow).join('')}</div>` : ''}
+    </section>`;
+  }
+  function otherRow(b) {
+    const ask = !asked(b);
+    const t = esc(b.title);
+    return `<div class="lx-row${ask ? ' ask' : ''}">
+      <button class="lx-main" data-go="book-${esc(b.id)}">${V.cover(b, 'sm')}
+        <span class="lx-t"><b class="t-title" dir="auto">${t}</b>${b.author ? `<small dir="auto">${esc(b.author)}</small>` : ''}${V.readerFaces ? V.readerFaces(b) : ''}</span></button>
+      ${D.canWrite() ? `<div class="lx-btns"><button class="btn lx-join" data-act="book-join" data-b="${esc(b.id)}" aria-label="${L(`اقرا ⁨${t}⁩ معاهم`, `Read ${t} with them`, `اقرأ ⁨${t}⁩ معهم`)}">${icon('users')}${L('اقرا معاهم', 'Read with them', 'اقرأ معهم')}</button>${ask ? `<button class="pill lx-skip" data-act="book-skip" data-b="${esc(b.id)}">${L('مش دلوقتي', 'Not now', 'ليس الآن')}</button>` : ''}</div>` : ''}
+    </div>`;
+  }
+  V.actions['lib-others'] = (a) => {
+    U.store.set('libOthers', a.getAttribute('aria-expanded') === 'true' ? '0' : '1');
+    V.render(); // in place (V.patch keeps the page's scroll)
+  };
 
   /* A book being read: cover, title, my current portion and progress. */
   function rcard(b) {
@@ -212,6 +252,8 @@
     const ws = G.wirds(b);
     const pct = bookPct(b);
     const sp = G.span(b);
+    // «اقرا معاهم»: a circle book I don't read (not a finished one) shows who reads it and the one blue button to join
+    const out = (b.status || 'reading') !== 'done' && !G.reads(b);
     const tabs = [
       ['plan', 'calendar', L('الأوراد', 'Portions')],
       ['talk', 'chat', L('النقاش', 'Discussion')],
@@ -231,14 +273,16 @@
             ${b.author ? `<p class="bp-au" dir="auto">${esc(b.author)}</p>` : ''}
             <p class="bp-meta"><span>${sp.set ? `${L('ص', 'p.')} ${L.num(sp.from)}–${L.num(sp.to)}` : L.count(b.pages || 0, 'page')}</span>${ws.length ? `<span>${L.count(ws.length, 'wird')}</span>` : ''}<span class="by">${L('إضافة', 'Added by')} <bdi>${esc(D.name(b.addedBy))}</bdi></span></p>
             ${(b.parts || []).length ? '' : `<p class="bp-warn">${icon('info')}${L('كل واحد بيفتح نسخته', 'Everyone opens their own copy', 'كل عضو يفتح نسخته')}</p>`}
+            ${out && V.readerFaces ? `<div class="bp-rf">${V.readerFaces(b)}</div>` : ''}
           </div>
         </div>
         <div class="card bp-card">
           <div class="bp-prog">${V.bar(pct, pct >= 1 ? 'jade' : 'lapis')}<b>${L(`قريت ${L.num(Math.round(pct * 100))}٪`, `${Math.round(pct * 100)}% read`, `قرأت ${L.num(Math.round(pct * 100))}٪`)}</b></div>
           ${b.pages ? `<p class="bp-time">${icon('clock')}<span>${pct > 0 && pct < 1 ? L(`فاضل حوالي ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} من ${G.timeText(G.minutesFor(sp.n))}`, `About ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} left of ${G.timeText(G.minutesFor(sp.n))}`, `بقي نحو ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} من ${G.timeText(G.minutesFor(sp.n))}`) : L(`الكتاب كله حوالي ${G.timeText(G.minutesFor(sp.n))}`, `The whole book takes about ${G.timeText(G.minutesFor(sp.n))}`, `الكتاب كله نحو ${G.timeText(G.minutesFor(sp.n))}`)}</span></p>` : ''}
           ${bpForecast(b)}
+          ${out && D.canWrite() ? `<button class="btn big full bp-join" data-act="book-join" data-b="${esc(b.id)}">${icon('users')}${L('اقرا معاهم', 'Read with them', 'اقرأ معهم')}</button>` : ''}
           <div class="row-btns bp-actions">
-            <button class="btn big" data-act="read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}${pct >= 1 ? L('افتح الكتاب', 'Open the book', 'افتح الكتاب') : last > 1 ? L(`كمّل من ص ${L.num(last)}`, `Continue from p. ${last}`, `تابِع من ص ${L.num(last)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</button>
+            <button class="btn big${out && D.canWrite() ? ' ghost' : ''}" data-act="read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}${pct >= 1 ? L('افتح الكتاب', 'Open the book', 'افتح الكتاب') : last > 1 ? L(`كمّل من ص ${L.num(last)}`, `Continue from p. ${last}`, `تابِع من ص ${L.num(last)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</button>
             ${b.status === 'done' && V.memoryBook ? `<button class="btn ghost" data-act="memory-book" data-b="${esc(b.id)}" aria-label="${L('ذكرى الكتاب', 'A keepsake', 'ذكرى الكتاب')}">${icon('trophy')}<span class="hide-xs">${L('ذكرى الكتاب', 'Keepsake', 'ذكرى الكتاب')}</span></button>` : ''}
             <button class="btn ghost" data-act="send-copy" data-b="${esc(b.id)}" aria-label="${L('ابعت نسخة', 'Send a copy', 'أرسل نسخة')}">${icon('share')}<span class="hide-xs">${L('ابعت نسخة', 'Send a copy', 'أرسل نسخة')}</span></button>
             <button class="btn ghost icon-only" data-act="book-menu" data-b="${esc(b.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button>
@@ -294,7 +338,7 @@
     const ws = G.wirds(b);
     if (!ws.length)
       return V.empty(L('مفيش خطة لسه', 'No reading plan yet', 'لا توجد خطة بعد'), L('قسّموا الكتاب أوراد بعدد صفحات ومواعيد، وكل واحد يعلّم لما يخلّص.', 'Split the book into portions with page ranges and dates; everyone marks theirs when done.', 'قسّموا الكتاب إلى أوراد بصفحات ومواعيد، ويعلّم كل عضو ورده عندما ينهيه.'), V.canPlan(b) ? `<button class="btn ghost" data-act="plan" data-b="${esc(b.id)}">${icon('calendar')}${L('اعمل خطة', 'Make a plan', 'أنشئ خطة')}</button>` : '');
-    const members = D.memberIds();
+    const members = G.readers(b); // «اقرا معاهم»: who finished what counts this book's readers only
     const per = G.typSize(ws);
     const even = ws.every((w) => w.to - w.from + 1 === per || w === ws[ws.length - 1]);
     const every = G.wirdLen(ws[0]); // in reading days (a week-long one stays 7)
@@ -356,9 +400,11 @@
   /* My portion now (or the last one): its pages, how far I got, when it's due, who finished it. */
   function nowCard(b, ws, members) {
     const { myCur, prog, fins } = planCtx(b, members);
-    const cur = myCur || ws[ws.length - 1];
+    // a book I don't read («اقرا معاهم»): the circle's portion, its day said plainly (none of it is mine to be late on)
+    const out = !G.reads(b);
+    const cur = (out ? G.groupCurrent(b) : myCur) || ws[ws.length - 1];
     const curFins = fins(cur).filter((u) => u !== S.me);
-    const st = G.wirdStatus(b, cur);
+    const st = out ? (/done/.test(G.wirdStatus(b, cur)) ? 'done' : 'soon') : G.wirdStatus(b, cur);
     const curDone = st === 'done' || st === 'late-done';
     const seen = U.rangesCountIn(prog && prog.seen, cur.from, cur.to);
     const total = cur.to - cur.from + 1;
@@ -542,7 +588,7 @@
     if (!w) return;
     const st = G.wirdStatus(b, w);
     const done = st === 'done' || st === 'late-done';
-    const members = D.memberIds();
+    const members = G.readers(b); // this book's readers («اقرا معاهم»)
     const fins = members
       .map((u) => ({ u, p: D.prog(b.id, u) }))
       .filter((x) => x.p && x.p.done && x.p.done[w.id])
@@ -735,7 +781,7 @@
 
   function peopleTab(b) {
     const ws = G.wirds(b);
-    const members = D.memberIds();
+    const members = G.readers(b); // «التقدّم»: the members reading this book with the circle
     const live = new Set(D.readingNow(b.id).map((x) => x.uid));
     const gcur = G.groupCurrent(b);
     const greys = new Set(); // «قبل ما تنضم» / «فوّتها» shown somewhere: they go in the key
@@ -803,6 +849,9 @@
     if (D.canWrite()) {
       items.push({ ic: 'edit', t: L('عدّل بيانات الكتاب', 'Edit book details'), fn: () => V.editBook(b.id) });
     }
+    // «اقرا معاهم»: stop reading a circle book with the circle (progress, notes and XP stay; back from «كتبنا»)
+    if (D.canWrite() && !D.isPrivate(b.id) && (b.status || 'reading') !== 'done' && G.reads(b) && V.leaveBook)
+      items.push({ ic: 'logout', t: L('مش هكمّل معاهم دلوقتي', "I'll stop reading it with them for now", 'لن أكمل معهم الآن'), fn: () => V.leaveBook(b.id) });
     if (S.sample) items.push({ ic: 'claude', t: L('خلّي Claude يقترح أسئلة نقاش', 'Ask Claude for discussion questions', 'اطلب من Claude أسئلة للنقاش'), fn: () => V.askBook(b.id) });
     if (b.addedBy === S.me || S.isOwner || S.canEdit) items.push({ ic: 'trash', danger: true, t: L('امسح الكتاب من الحلقة', 'Remove book from circle', 'احذف الكتاب من الحلقة'), fn: () => V.deleteBook(b.id) });
     V.menu(items);
