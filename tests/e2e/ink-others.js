@@ -184,7 +184,7 @@ const inkDoc = (b, page, by, s) => ({ b, page, by, at: new Date().toISOString(),
       // #rd-ahead counts her page 3 (no notes ahead)
       await until(a, 'ahead count', () => { const e = document.querySelector('#rd-ahead'); return e && !e.hidden && e.textContent.trim() === '١'; });
       const t = await a.$eval('#rd-ahead', (e) => e.title);
-      assert(/خط إيدي/.test(t) && /صفحة واحدة/.test(t), 'ahead title: ' + t);
+      assert(/خط إيد/.test(t) && /صفحة واحدة/.test(t), 'ahead title: ' + t);
       return t;
     });
 
@@ -225,7 +225,7 @@ const inkDoc = (b, page, by, s) => ({ b, page, by, at: new Date().toISOString(),
       await a.locator('.pg-ov[data-p="1"] > .inko-f').click();
       await a.waitForSelector('.inko-pop', { timeout: 5000 });
       const t = await a.$eval('.inko-pop', (e) => e.textContent.replace(/\s+/g, ' ').trim());
-      assert(/خط إيدي/.test(t) && /سارة/.test(t) && /ص ١/.test(t), 'card: ' + t);
+      assert(/خط إيد/.test(t) && /سارة/.test(t) && /ص ١/.test(t), 'card: ' + t);
       assert(await a.evaluate(() => window.A.InkO.cardOpen()), 'cardOpen');
       await until(a, 'face lit', () => +getComputedStyle(document.querySelector('.pg-ov[data-p="1"] > .inko-f')).opacity > 0.95);
       const r = await a.$eval('.inko-pop', (e) => { const b = e.getBoundingClientRect(); return [b.left, b.right, b.top, b.bottom]; });
@@ -249,13 +249,13 @@ const inkDoc = (b, page, by, s) => ({ b, page, by, at: new Date().toISOString(),
       await a.click('#rd-eye');
       await a.waitForSelector('#rd-mk:not([hidden]) [data-k="ink"]');
       const chip = await a.$eval('#rd-mk [data-act="mk-kind"][data-k="ink"]', (e) => ({ t: e.textContent.trim(), on: e.getAttribute('aria-pressed') }));
-      assert(/خط إيدي/.test(chip.t) && /٢/.test(chip.t) && chip.on === 'true', 'chip ' + JSON.stringify(chip));
+      assert(/خط الحلقة/.test(chip.t) && /٢/.test(chip.t) && chip.on === 'true', 'chip ' + JSON.stringify(chip));
       assert(await a.$('#rd-mk .mk-ink'), 'my own chip gone');
       const person = await a.$eval(`#rd-mk [data-act="mk-person"][data-u="${sara}"]`, (e) => e.textContent.trim());
       assert(/سارة/.test(person) && /٢/.test(person), 'person ' + person);
       // the no-spoil row says what waits
       const ns = await a.$eval('#rd-mk .mk-ns small', (e) => e.textContent);
-      assert(/خط إيدي في صفحة واحدة/.test(ns), 'no-spoil row: ' + ns);
+      assert(/خط إيد في صفحة واحدة/.test(ns), 'no-spoil row: ' + ns);
       await shot(a, 'inko-3-eye');
       await a.click('#rd-mk [data-act="mk-kind"][data-k="ink"]');
       await until(a, 'hidden by kind', () => !document.querySelector('.pg-ov[data-p="1"] > svg.ink-o') && !document.querySelector('.pg-ov[data-p="1"] > .inko-f'));

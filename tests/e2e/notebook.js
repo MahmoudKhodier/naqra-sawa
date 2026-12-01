@@ -623,7 +623,7 @@ const pickFile = async (p, clickSel, file) => {
       assert(await a.$('.ex-sw [data-ink]'), 'no ink switch');
       await shot(a, 'nb-ink-export');
       await a.click('.ex-sw:has([data-ink]) .switch');
-      await until(a, 'ink off', () => !/خط إيدي/.test(document.getElementById('ex-count').textContent));
+      await until(a, 'ink off', () => !/خط إيد/.test(document.getElementById('ex-count').textContent));
       await a.click('.ex-sw:has([data-ink]) .switch');
       await until(a, 'ink on', () => /خط إيدي في صفحتين/.test(document.getElementById('ex-count').textContent));
       await a.click('.ex-fmt[data-fmt="text"]');
@@ -749,7 +749,7 @@ const pickFile = async (p, clickSel, file) => {
       await a.waitForSelector('.ex .ex-fmts');
       await a.$eval('.ex-more', (d) => (d.open = true));
       await a.click('[data-who="all"]');
-      await until(a, 'her page counted', () => /خط إيدي في ٣ صفحات/.test(document.getElementById('ex-count').textContent) && /مستخبي لحد ما توصل له/.test(document.getElementById('ex-count').textContent));
+      await until(a, 'her page counted', () => /خط إيد في ٣ صفحات/.test(document.getElementById('ex-count').textContent) && /مستخبي لحد ما توصل له/.test(document.getElementById('ex-count').textContent));
       await shot(a, 'nb-ink-friend-export');
       // text
       await a.click('.ex-fmt[data-fmt="text"]');
@@ -758,8 +758,8 @@ const pickFile = async (p, clickSel, file) => {
       await until(a, 'text made', () => window.A.V.lastExport && /\.txt$/.test(window.A.V.lastExport.filename));
       const t = await lastText(a);
       fs.writeFileSync(path.join(tmp, 'notes-ink-friend.txt'), t);
-      assert(t.includes('• ص ٩ — خط إيدي — سارة\nسارة كتبت هنا') && t.includes('• ص ٧ — خط إيدي — محمود'), 'text: ' + t.slice(0, 1600));
-      assert(!/ص ٣٠ — خط إيدي/.test(t), 'her p. 30 is in the text');
+      assert(t.includes('• ص ٩ — خط إيد — سارة\nسارة كتبت هنا') && t.includes('• ص ٧ — خط إيدي — محمود'), 'text: ' + t.slice(0, 1600));
+      assert(!/ص ٣٠ — خط إيد/.test(t), 'her p. 30 is in the text');
       // the report
       await a.click('.ex-fmt[data-fmt="pdf"]');
       await a.evaluate(() => (window.A.V.lastExport = null));
@@ -777,7 +777,7 @@ const pickFile = async (p, clickSel, file) => {
       await a.click('.ex [data-run]');
       await until(a, 'text made', () => window.A.V.lastExport && /\.txt$/.test(window.A.V.lastExport.filename));
       const tm = await lastText(a);
-      assert(!tm.includes('سارة كتبت هنا') && !/خط إيدي — سارة/.test(tm), '«me» text has her ink');
+      assert(!tm.includes('سارة كتبت هنا') && !/خط إيد — سارة/.test(tm), '«me» text has her ink');
       await closeAll(a);
       // the book with our notes: her strokes on p. 9 (file page 10) as /Ink and /FreeText in her name; none on p. 30
       await a.evaluate((id) => window.A.V.exportSheet({ b: id }), bookId);

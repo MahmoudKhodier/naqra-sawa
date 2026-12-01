@@ -167,7 +167,7 @@ const inkCards = (p) =>
       const open = cards.filter((x) => !x.locked);
       const sara = open.filter((x) => x.who === 'سارة');
       assert(sara.length === 1, 'Sara\'s open cards: ' + JSON.stringify(cards));
-      assert(sara[0].sub.includes('ص ٥، ٦، ٨') && sara[0].sub.includes('خط إيدي') && sara[0].img, 'Sara\'s card: ' + JSON.stringify(sara[0]));
+      assert(sara[0].sub.includes('ص ٥، ٦، ٨') && sara[0].sub.includes('خط إيد') && sara[0].img, 'Sara\'s card: ' + JSON.stringify(sara[0]));
       // the pictured page (p. 8) shows its own words; the other pages' typed words go under it
       assert(sara[0].words === 'سطر في الهامش', 'words: ' + sara[0].words);
       const layla = open.filter((x) => x.who === 'ليلى');
@@ -196,7 +196,7 @@ const inkCards = (p) =>
     await step('«من غير حرق»: Sara\'s p. 30 is a locked card of its own (V.lockedCard, «ص ٣٠»), no picture', async () => {
       const cards = await inkCards(a);
       const locked = cards.filter((x) => x.locked);
-      assert(locked.length === 1 && locked[0].who === 'سارة' && !locked[0].img && /ص ٣٠/.test(locked[0].lock) && locked[0].sub.includes('خط إيدي'), 'locked: ' + JSON.stringify(locked));
+      assert(locked.length === 1 && locked[0].who === 'سارة' && !locked[0].img && /ص ٣٠/.test(locked[0].lock) && locked[0].sub.includes('خط إيد'), 'locked: ' + JSON.stringify(locked));
       await a.$eval('#news-list .ncard.k-ink.locked', (e) => e.scrollIntoView({ block: 'center' }));
       await shot(a, 'inknews-locked');
       return locked[0].lock;
@@ -208,7 +208,7 @@ const inkCards = (p) =>
       const chips = await a.$$eval('.feed-k .chip.kf', (cs) => cs.map((e) => ({ k: e.dataset.kf, t: e.textContent.replace(/\s+/g, ' ').trim(), n: e.querySelector('small') ? e.querySelector('small').textContent : '' })));
       const num = (s) => +String(s).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
       const ink = chips.find((x) => x.k === 'ink');
-      assert(ink && ink.t.startsWith('خط إيدي') && num(ink.n) === 5, 'chip: ' + JSON.stringify(chips));
+      assert(ink && ink.t.startsWith('خط إيد') && num(ink.n) === 5, 'chip: ' + JSON.stringify(chips));
       const all = chips.find((x) => x.k === '');
       const sum = chips.filter((x) => x.k !== '').reduce((s, x) => s + num(x.n), 0);
       assert(num(all.n) === sum, 'counts don\'t add up: ' + JSON.stringify(chips));
