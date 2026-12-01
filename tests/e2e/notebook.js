@@ -712,6 +712,108 @@ const pickFile = async (p, clickSel, file) => {
       return `poppler: ${JSON.stringify(d.per)}, ${d.out} px elsewhere`;
     });
 
+    /* ---------- «خط إيدي» shared with the circle (col 'ink'): a friend's pages go out when «who» includes her ---------- */
+    await step('A friend\'s shared ink: out with «أنا بس»; in the text, the report and the book with our notes (her name and colour) with «الحلقة كلها»; her p. 30 stays out (no spoilers); a backup keeps my own only, with «sh»', async () => {
+      const ub = await b.evaluate(async (bookId) => {
+        const { D, S, U } = window.A;
+        const mk = (page, s) => D.set(`ink/${S.me}~${bookId}~${page}`, { b: bookId, page, by: S.me, at: U.nowIso(), v: 1, ar: 1414, s });
+        await mk(9, [
+          { t: 'pen', i: 's1', c: 'r', w: 56, p: [2000, 3000, 3000, 2600, 4000, 3200, 5000, 2700, 6000, 3100] },
+          { t: 'hl', i: 's2', c: 2, w: 380, sn: 1, p: [1500, 6200, 8500, 6200] },
+          { t: 'tx', i: 's3', c: 'b', z: 300, x: 2500, y: 4500, w: 5000, d: 'r', tx: 'سارة كتبت هنا', ls: ['سارة كتبت هنا'] },
+        ]);
+        await mk(30, [{ t: 'pen', i: 's4', c: 'k', w: 42, p: [2000, 2000, 6000, 2400] }]);
+        return S.me;
+      }, bookId);
+      // my p. 7 is shared with the circle (sh), as the pen's pill sets it
+      await a.evaluate(async (bookId) => {
+        const { D, S } = window.A;
+        const d = Object.assign({}, S.myInk.get(bookId + '~7'), { sh: 1 });
+        delete d.id;
+        await D.set(`data/users/${S.me}/my/ink/${bookId}~7`, d);
+      }, bookId);
+      await until(a, 'her ink here', (k) => window.A.S.ink && window.A.S.ink.has(k + '~9') && window.A.S.ink.has(k + '~30'), `${ub}~${bookId}`);
+      await until(a, 'p. 7 shared', (b) => window.A.S.myInk.get(b + '~7').sh === 1, bookId);
+      const g = await a.evaluate((bookId) => {
+        const { Export } = window.A;
+        const o = (who) => ({ b: bookId, who, people: new Set(), kinds: new Set(['quote', 'hl', 'note', 'q', 'take']), replies: true, ink: true, fmt: 'text' });
+        const me = Export.gather(o('me')), all = Export.gather(o('all'));
+        const recs = Export.groups(all.notes, o('all'), all.ink)[0].notes.filter((n) => n.kind === 'ink' && !n.mine).map((n) => ({ id: n.id, by: n.by, name: n.name, col: n.col, page: n.page, crop: !!n.crop }));
+        return { me: me.ink.map((d) => (d.by || '') + ':' + d.page), all: all.ink.map((d) => (d.by || '') + ':' + d.page), hidden: all.hiddenInk, recs };
+      }, bookId);
+      assert(!g.me.some((x) => x.startsWith(ub)), '«me» has her ink: ' + JSON.stringify(g));
+      assert(g.all.includes(`${ub}:9`) && !g.all.includes(`${ub}:30`) && g.hidden === 1, '«all»: ' + JSON.stringify(g));
+      assert(g.recs.length === 1 && g.recs[0].name === 'سارة' && /^#[0-9a-f]{6}$/i.test(g.recs[0].col) && g.recs[0].crop, 'her record: ' + JSON.stringify(g.recs));
+      // the sheet: «الحلقة كلها» counts her page and says one is waiting past my reach
+      await a.evaluate((id) => window.A.V.exportSheet({ b: id }), bookId);
+      await a.waitForSelector('.ex .ex-fmts');
+      await a.$eval('.ex-more', (d) => (d.open = true));
+      await a.click('[data-who="all"]');
+      await until(a, 'her page counted', () => /خط إيدي في ٣ صفحات/.test(document.getElementById('ex-count').textContent) && /مستخبي لحد ما توصل له/.test(document.getElementById('ex-count').textContent));
+      await shot(a, 'nb-ink-friend-export');
+      // text
+      await a.click('.ex-fmt[data-fmt="text"]');
+      await a.evaluate(() => (window.A.V.lastExport = null));
+      await a.click('.ex [data-run]');
+      await until(a, 'text made', () => window.A.V.lastExport && /\.txt$/.test(window.A.V.lastExport.filename));
+      const t = await lastText(a);
+      fs.writeFileSync(path.join(tmp, 'notes-ink-friend.txt'), t);
+      assert(t.includes('• ص ٩ — خط إيدي — سارة\nسارة كتبت هنا') && t.includes('• ص ٧ — خط إيدي — محمود'), 'text: ' + t.slice(0, 1600));
+      assert(!/ص ٣٠ — خط إيدي/.test(t), 'her p. 30 is in the text');
+      // the report
+      await a.click('.ex-fmt[data-fmt="pdf"]');
+      await a.evaluate(() => (window.A.V.lastExport = null));
+      await a.click('.ex [data-run]');
+      await until(a, 'report made', () => window.A.V.lastExport && /\.pdf$/.test(window.A.V.lastExport.filename) && !document.querySelector('.ex.busy'), null, 30000);
+      const rep = await drawPdf(a, [1, 2, 3, 4], 'nb-ink-friend-report');
+      await closeAll(a);
+      // with «أنا بس» none of hers
+      await a.evaluate((id) => window.A.V.exportSheet({ b: id }), bookId);
+      await a.waitForSelector('.ex .ex-fmts');
+      await a.$eval('.ex-more', (d) => (d.open = true));
+      await a.click('[data-who="me"]');
+      await a.click('.ex-fmt[data-fmt="text"]');
+      await a.evaluate(() => (window.A.V.lastExport = null));
+      await a.click('.ex [data-run]');
+      await until(a, 'text made', () => window.A.V.lastExport && /\.txt$/.test(window.A.V.lastExport.filename));
+      const tm = await lastText(a);
+      assert(!tm.includes('سارة كتبت هنا') && !/خط إيدي — سارة/.test(tm), '«me» text has her ink');
+      await closeAll(a);
+      // the book with our notes: her strokes on p. 9 (file page 10) as /Ink and /FreeText in her name; none on p. 30
+      await a.evaluate((id) => window.A.V.exportSheet({ b: id }), bookId);
+      await a.waitForSelector('.ex .ex-fmts');
+      await a.click('.ex-fmt[data-fmt="book"]');
+      await a.$eval('.ex-book [data-onpage]', (e) => !e.checked && e.click());
+      await a.click('.ex-book [data-colorby="person"]');
+      await a.$eval('.ex-more', (d) => (d.open = true));
+      await a.click('[data-who="all"]');
+      await a.evaluate(() => (window.A.V.lastExport = null));
+      await a.click('.ex [data-run]');
+      await until(a, 'annotated', () => window.A.V.lastExport && /بالملاحظات/.test(window.A.V.lastExport.filename) && !document.querySelector('.ex.busy'), null, 40000);
+      fs.writeFileSync(path.join(tmp, 'book-with-friend-ink.pdf'), await lastBytes(a));
+      const r = await drawPdf(a, [1, 8, 10, 31], 'nb-ink-friend-book', 1.4);
+      const p9 = r.pages.find((x) => x.i === 10), p30 = r.pages.find((x) => x.i === 31), p7 = r.pages.find((x) => x.i === 8);
+      const hers = (pg) => pg.anns.filter((x) => ['Ink', 'FreeText'].includes(x.sub) && x.title === 'سارة');
+      assert(hers(p9).length === 3 && hers(p9).some((x) => x.sub === 'FreeText' && x.contents.includes('سارة كتبت هنا')), 'p. 9: ' + JSON.stringify(p9.anns));
+      assert(!hers(p30).length, 'her p. 30 went in: ' + JSON.stringify(p30.anns));
+      assert(p7.anns.some((x) => x.sub === 'Ink' && x.title === 'محمود'), 'my p. 7: ' + JSON.stringify(p7.anns.map((x) => [x.sub, x.title])));
+      await closeAll(a);
+      // a backup with «الحلقة كلها»: her notes as before, but ink is mine only, and p. 7 keeps «sh»
+      await a.evaluate(() => window.A.V.exportSheet({ fmt: 'backup' }));
+      await a.waitForSelector('.ex-fmt[data-fmt="backup"].on');
+      await a.$eval('.ex-more', (d) => (d.open = true));
+      await a.click('[data-who="all"]');
+      await a.evaluate(() => (window.A.V.lastExport = null));
+      await a.click('.ex [data-run]');
+      await until(a, 'backup made', () => window.A.V.lastExport && /\.json$/.test(window.A.V.lastExport.filename));
+      const j = JSON.parse(await lastText(a));
+      await closeAll(a);
+      assert(j.ink.length === 3 && !j.ink.some((e) => e.key === bookId && (e.page === 9 || e.page === 30)), 'backup ink: ' + JSON.stringify(j.ink.map((e) => [e.key, e.page])));
+      const e7 = j.ink.find((e) => e.key === bookId && e.page === 7);
+      assert(e7 && e7.sh === 1 && !('sh' in j.ink.find((e) => e.page === 8)), 'sh in the backup: ' + JSON.stringify(j.ink.map((e) => [e.page, e.sh])));
+      return `«all»: ${g.all.join(', ')}; report ${rep.n} pages; p. 9 annotations ${hers(p9).map((x) => x.sub).join(',')}`;
+    });
+
     await step('Ink backup and restore: the backup holds «ink» (no ink records in notes); a lost page and a lost item come back; again → nothing', async () => {
       await a.evaluate(() => window.A.V.exportSheet({ fmt: 'backup' }));
       await a.waitForSelector('.ex-fmt[data-fmt="backup"].on');
@@ -726,7 +828,7 @@ const pickFile = async (p, clickSel, file) => {
       assert(Array.isArray(j.ink) && j.ink.length === 3, 'ink: ' + JSON.stringify(j.ink && j.ink.map((e) => [e.key, e.page])));
       assert(!j.notes.some((n) => n.kind === 'ink' || String(n.id).startsWith('ink:')), 'ink records in notes');
       const e7 = j.ink.find((e) => e.key === bookId && e.page === 7);
-      assert(e7 && e7.s.length === 6 && e7.ar === 1414, 'page 7: ' + JSON.stringify(e7).slice(0, 200));
+      assert(e7 && e7.s.length === 6 && e7.ar === 1414 && e7.sh === 1, 'page 7: ' + JSON.stringify(e7).slice(0, 200));
       assert(j.books.some((b) => b.key === 'my-ink1'), 'the ink-only book in books');
       await closeAll(a);
       // lose page 7 and one item of page 8
@@ -941,6 +1043,8 @@ const pickFile = async (p, clickSel, file) => {
       assert(/خط إيدك في صفحتين يرجع/.test(sum), 'summary: ' + sum);
       await a.click('.imp [data-run]');
       await until(a, 'ink in', (nb) => window.A.S.myInk.size === 2 && window.A.S.myInk.get(nb + '~7') && window.A.S.myInk.get(nb + '~7').s.length === 6, nb, 12000);
+      // «sh» came back with it: p. 7 shared (and its circle copy written), p. 8 as it was
+      await until(a, 'p. 7 shared here too', (nb) => window.A.S.myInk.get(nb + '~7').sh === 1 && !('sh' in window.A.S.myInk.get(nb + '~8')) && window.A.S.ink.has(`${window.A.S.me}~${nb}~7`), nb, 12000);
       await a.evaluate(() => window.A.V.go('quotes', { v: 'books' }));
       await a.click('[data-act="qn-menu"]');
       await pickFile(a, '.mi:has-text("استورد")', inkBackupFile);

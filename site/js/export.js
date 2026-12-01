@@ -20,11 +20,13 @@
   const icon = U.icon;
 
   const KINDS = ['quote', 'hl', 'note', 'q', 'take'];
-  const KIND_COL = { quote: '#c2417a', hl: '#c9900f', note: '#2f6fd6', q: '#8a4fd0', take: '#1f9a68', ink: '#5d5547' }; // the app's --k-* (light); ink: the paper's ink
-  /* «قلم»: my ink rides as one record per inked page (kind 'ink', ink-x.js); its kind's name is the pen's */
-  const kindName = (k) => (k === 'ink' ? (A.InkX ? A.InkX.name() : L('خط إيدي', 'My handwriting', 'خط يدي')) : V.kindLabel(k));
+  const KIND_COL = { quote: '#c2417a', hl: '#c9900f', note: '#2f6fd6', q: '#8a4fd0', take: '#1f9a68', ink: '#7062b8' }; // the app's --k-* (light)
+  /* «قلم»: ink rides as one record per inked page (kind 'ink', ink-x.js): mine, and a friend's shared with the
+     circle when «who» includes them; its kind's name is the pen's (a friend's: not «My …» in English) */
+  const kindName = (k, n) => (k === 'ink' ? (A.InkX ? A.InkX.kindName(!n || n.mine !== false) : L('خط إيدي', 'My handwriting', 'خط يدي')) : V.kindLabel(k));
   const notesN = (g) => g.notes.filter((n) => n.kind !== 'ink').length;
-  const inkLine = (n) => (A.InkX ? A.InkX.pagesLine(n) : '');
+  const allMine = (docs) => docs.every((d) => !d.by || d.by === S.me);
+  const inkLine = (n, docs) => (A.InkX ? A.InkX.pagesLine(n, !docs || allMine(docs)) : '');
   const keyOf = (n) => (n.b ? n.b : 'x:' + n.xb);
   const bookOf = (id) => (id && (D.book(id) || (S.gone && S.gone.get(id)))) || null;
   const safeName = (t) => String(t || 'notes').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'notes';
@@ -67,7 +69,9 @@
       for (const [id, n] of Object.entries(pn)) if (n && n.b && inScope(Object.assign({ id }, n))) out.push(Object.assign({ id, by: S.me }, n, { src: 'p' }));
       for (const n of S.myNotes.values()) if (n && n.kind !== 'arch' && (n.b || n.xb) && inScope(n)) out.push(Object.assign({ by: S.me }, n, { src: 'm' }));
     }
-    return { notes: out, hidden, ink: A.InkX ? A.InkX.docs(o) : [] };
+    // ink: mine, then friends' pages shared with the circle (never in a backup: it keeps my own only)
+    const others = A.InkX && A.InkX.others && o.fmt !== 'backup' ? A.InkX.others(o) : { docs: [], hidden: 0 };
+    return { notes: out, hidden, ink: A.InkX ? [...A.InkX.docs(o), ...others.docs] : [], hiddenInk: others.hidden };
   }
   const archOf = (n) => {
     if (n.arch && n.arch.length) return n.arch;
@@ -160,7 +164,7 @@
     const out = [];
     for (const g of gs) {
       out.push(`📖 ${g.info.title}${g.info.author ? ' — ' + g.info.author : ''}`);
-      out.push(`${whoLine(o)} • ${[notesN(g) ? L.count(notesN(g), 'note') : '', g.ink.length ? inkLine(g.ink.length) : ''].filter(Boolean).join(' + ')} • ${L.day(U.today())}`);
+      out.push(`${whoLine(o)} • ${[notesN(g) ? L.count(notesN(g), 'note') : '', g.ink.length ? inkLine(g.ink.length, g.ink) : ''].filter(Boolean).join(' + ')} • ${L.day(U.today())}`);
       out.push('');
       const printed = new Set();
       for (const part of g.parts) {
@@ -171,7 +175,7 @@
             printed.add(h.id);
             out.push(`${'  '.repeat(h.l - 1)}${['', '◆', '●', '○', '•'][h.l] || '•'} ${h.t}`, '');
           }
-          out.push(`• ${[whereOf(n), kindName(n.kind), n.name].filter(Boolean).join(' — ')}`);
+          out.push(`• ${[whereOf(n), kindName(n.kind, n), n.name].filter(Boolean).join(' — ')}`);
           if (n.text) out.push(n.kind === 'quote' || n.kind === 'hl' ? `«${n.text}»` : n.text);
           else if (n.kind === 'ink') out.push(L('(خط بالإيد من غير كلام)', '(handwriting without typed words)', '(خط باليد دون كلام)'));
           else out.push(L('(تظليل من غير كلام)', '(a highlight without words)', '(تظليل دون نص)'));
@@ -398,7 +402,7 @@
         y += 52;
       }
       y += 12;
-      const sub = `${whoLine(o)} • ${[notesN(g) ? L.count(notesN(g), 'note') : '', g.ink.length ? inkLine(g.ink.length) : ''].filter(Boolean).join(' + ')}`;
+      const sub = `${whoLine(o)} • ${[notesN(g) ? L.count(notesN(g), 'note') : '', g.ink.length ? inkLine(g.ink.length, g.ink) : ''].filter(Boolean).join(' + ')}`;
       text(sub, rtl ? tx1 : tx0, y + 26, `600 26px ${UI}`, '#2440a0', rtl ? 'rtl' : 'ltr');
       y += 42;
       text(`${L('اتصدّرت من «نقرأ سوا»', 'Exported from Read Together', 'صُدّرت من «نقرأ سوا»')} • ${L.day(U.today())}`, rtl ? tx1 : tx0, y + 22, `400 22px ${UI}`, '#9a917e', rtl ? 'rtl' : 'ltr');
@@ -453,7 +457,7 @@
           await ensure(60 + lh * 2);
           // the line on top: kind, where, who, when
           ctx.font = `600 22px ${UI}`;
-          const kl = kindName(n.kind);
+          const kl = kindName(n.kind, n);
           const kw = ctx.measureText(kl).width + 30;
           ctx.fillStyle = col + '22';
           V.cardKit.roundRect(ctx, rtl ? S0 - kw : S0, y, kw, 38, 19);
@@ -776,22 +780,36 @@
       }
     }
     if (g.ink && g.ink.length) {
-      // «خط إيدي»: a stroke of pen, then what it is
+      // «خط إيدي»: a stroke of pen in each person's colour, their mark, whose and how many pages
+      const recs = g.notes.filter((n) => n.kind === 'ink');
+      const ppl = new Map();
+      for (const n of recs) {
+        if (!ppl.has(n.by)) ppl.set(n.by, { n, c: 0 });
+        ppl.get(n.by).c++;
+      }
+      const solo = ppl.size === 1 && ppl.has(S.me);
       y += 24;
-      x.save();
-      x.strokeStyle = '#1d1a14';
-      x.lineWidth = 4;
-      x.lineCap = 'round';
-      x.beginPath();
-      const sx = rtl ? S0 - 112 : S0 + 8;
-      x.moveTo(sx, y - 6);
-      x.bezierCurveTo(sx + 26, y - 34, sx + 46, y + 14, sx + 70, y - 14);
-      x.bezierCurveTo(sx + 84, y - 30, sx + 96, y - 6, sx + 104, y - 18);
-      x.stroke();
-      x.restore();
-      put(`${kindName('ink')}  •  ${L.count(g.ink.length, 'page')}`, rtl ? S0 - 150 : S0 + 150, y, `600 28px ${UI}`, '#2b2a33', rtl ? 'rtl' : 'ltr');
-      y += 44;
-      put(L('اللي كتبته بالقلم على الصفحات، في مكانه — ليك بس', 'What I wrote with the pen on the pages, in its place — mine only', 'ما كتبته بالقلم على الصفحات، في مكانه — لي وحدي'), rtl ? S0 - 150 : S0 + 150, y, `400 23px ${UI}`, '#6b6352', rtl ? 'rtl' : 'ltr');
+      for (const { n, c } of [...ppl.values()].sort((a, b) => (b.n.mine ? 1 : 0) - (a.n.mine ? 1 : 0) || b.c - a.c)) {
+        x.save();
+        x.strokeStyle = solo ? '#1d1a14' : darker(n.col);
+        x.lineWidth = 4;
+        x.lineCap = 'round';
+        x.beginPath();
+        const sx = rtl ? S0 - 112 : S0 + 8;
+        x.moveTo(sx, y - 6);
+        x.bezierCurveTo(sx + 26, y - 34, sx + 46, y + 14, sx + 70, y - 14);
+        x.bezierCurveTo(sx + 84, y - 30, sx + 96, y - 6, sx + 104, y - 18);
+        x.stroke();
+        x.restore();
+        if (solo) put(`${kindName('ink', n)}  •  ${L.count(c, 'page')}`, rtl ? S0 - 150 : S0 + 150, y, `600 28px ${UI}`, '#2b2a33', rtl ? 'rtl' : 'ltr');
+        else {
+          drawAv(x, rtl ? S0 - 160 : S0 + 160, y - 10, 22, n);
+          put(`${L(`خط إيدي ⁨${n.name}⁩`, `${n.name}’s handwriting`, `خط يد ⁨${n.name}⁩`)}  •  ${L.count(c, 'page')}`, rtl ? S0 - 200 : S0 + 200, y, `600 28px ${UI}`, darker(n.col), rtl ? 'rtl' : 'ltr');
+        }
+        y += 52;
+      }
+      y -= 8;
+      put(solo ? L('اللي كتبته بالقلم على الصفحات، في مكانه', 'What I wrote with the pen on the pages, in its place', 'ما كتبته بالقلم على الصفحات، في مكانه') : L('اللي اتكتب بالقلم على الصفحات، في مكانه — وصاحبه في الملف', 'What was written with the pen on the pages, in its place — with whose it is in the file', 'ما كُتب بالقلم على الصفحات، في مكانه — مع اسم صاحبه في الملف'), rtl ? S0 - (solo ? 150 : 200) : S0 + (solo ? 150 : 200), y, `400 23px ${UI}`, '#6b6352', rtl ? 'rtl' : 'ltr');
       y += 58;
     }
     y += 30;
@@ -1359,6 +1377,8 @@
     const people = () => {
       const m = new Map();
       for (const n of S.notes.values()) if (n.b && (!key || n.b === key) && !V.isSpoiler(n)) m.set(n.by, (m.get(n.by) || 0) + 1);
+      // friends' ink shared with the circle counts too (someone with ink alone can be picked)
+      if (A.InkX && A.InkX.others) for (const d of A.InkX.others({ b: key, who: 'all', ink: true }).docs) m.set(d.by, (m.get(d.by) || 0) + 1);
       return [...m.entries()].sort((a, b) => b[1] - a[1]);
     };
     const summary = () => {
@@ -1366,9 +1386,11 @@
       return [o.who === 'me' ? L('ملاحظاتي', 'Mine', 'ملاحظاتي') : o.who === 'all' ? L('الحلقة كلها', 'Whole circle', 'الحلقة كلها') : L(`${L.num(o.people.size)} من الناس`, `${o.people.size} people`, `${L.num(o.people.size)} من الأعضاء`), kinds, o.replies ? L('بالردود', 'With replies', 'بالردود') : L('من غير ردود', 'No replies', 'دون ردود'), o.stars ? '⭐' : ''].filter(Boolean).join(' • ');
     };
     const html = () => {
-      const { notes, hidden, ink } = gather(o);
+      const { notes, hidden, ink, hiddenInk } = gather(o);
       const books = new Set([...notes.map(keyOf), ...ink.map((d) => d.b)]).size;
-      const inkAll = A.InkX ? A.InkX.docs(Object.assign({}, o, { ink: true })).length : 0; // the switch shows when there is ink in scope
+      const o1 = Object.assign({}, o, { ink: true });
+      const inkMine = A.InkX ? A.InkX.docs(o1).length : 0;
+      const inkAll = inkMine + (A.InkX && A.InkX.others && o.fmt !== 'backup' ? A.InkX.others(o1).docs.length : 0); // the switch shows when there is ink in scope
       const any = notes.length || ink.length;
       const fmts = fmtsOf();
       const chip = (attr, v, on, t) => `<button type="button" class="chip${on ? ' on' : ''}" ${attr}="${esc(v)}" aria-pressed="${on}">${t}</button>`;
@@ -1392,11 +1414,11 @@
           ${privOnly ? '' : `<div class="ex-row"><span>${L('مين', 'Whose', 'لمن')}</span><div class="chips">${chip('data-who', 'me', o.who === 'me', L('أنا بس', 'Only me', 'أنا فقط'))}${chip('data-who', 'all', o.who === 'all', L('الحلقة كلها', 'Whole circle', 'الحلقة كلها'))}${chip('data-who', 'some', o.who === 'some', L('ناس معيّنين', 'Some people', 'أشخاص معيّنون'))}</div></div>
           ${o.who === 'some' ? `<div class="chips ex-people">${people().map(([u, c]) => `<button type="button" class="chip person${o.people.has(u) ? ' on' : ''}" data-person="${esc(u)}" aria-pressed="${o.people.has(u)}">${D.avatar(u, 'xs')}<span>${esc(D.name(u))}</span><small>${L.num(c)}</small></button>`).join('')}</div>` : ''}`}
           <div class="ex-row"><span>${L('إيه', 'What', 'ماذا')}</span><div class="chips">${KINDS.map((k) => chip('data-kind', k, o.kinds.has(k), V.kindLabel(k))).join('')}</div></div>
-          ${inkAll ? `<label class="ex-sw"><span>${esc(kindName('ink'))}<small>${L(`اللي كتبته بالقلم في ${L.count(inkAll, 'page')} — ليك بس`, `What you wrote with the pen on ${L.count(inkAll, 'page')} — yours only`, `ما كتبته بالقلم في ${L.count(inkAll, 'page')} — لك وحدك`)}</small></span><span class="switch"><input type="checkbox" data-ink ${o.ink ? 'checked' : ''}><i></i></span></label>` : ''}
+          ${inkAll ? `<label class="ex-sw"><span>${esc(kindName('ink', { mine: inkAll === inkMine }))}<small>${inkAll === inkMine ? L(`اللي كتبته بالقلم في ${L.count(inkAll, 'page')}`, `What you wrote with the pen on ${L.count(inkAll, 'page')}`, `ما كتبته بالقلم في ${L.count(inkAll, 'page')}`) : L(`اللي اتكتب بالقلم في ${L.count(inkAll, 'page')}`, `What was written with the pen on ${L.count(inkAll, 'page')}`, `ما كُتب بالقلم في ${L.count(inkAll, 'page')}`)}</small></span><span class="switch"><input type="checkbox" data-ink ${o.ink ? 'checked' : ''}><i></i></span></label>` : ''}
           <label class="ex-sw"><span>${L('الردود معاها', 'With the replies', 'مع الردود')}</span><span class="switch"><input type="checkbox" data-replies ${o.replies ? 'checked' : ''}><i></i></span></label>
           <label class="ex-sw"><span>⭐ ${L('المفضلة بس', 'Favourites only', 'المفضلة فقط')}</span><span class="switch"><input type="checkbox" data-stars ${o.stars ? 'checked' : ''}><i></i></span></label>
         </details>
-        <p class="ex-count${any ? '' : ' none'}" id="ex-count">${notes.length ? L(`هيتصدّر ${L.count(notes.length, 'note')}${books > 1 ? ` من ${L.count(books, 'book')}` : ''}`, `${L.count(notes.length, 'note')}${books > 1 ? ` from ${L.count(books, 'book')}` : ''} to export`, `ستُصدَّر ${L.count(notes.length, 'note')}${books > 1 ? ` من ${L.count(books, 'book')}` : ''}`) : ink.length ? L('هيتصدّر', 'To export:', 'سيُصدَّر') : L('مفيش ملاحظات بالاختيارات دي', 'No notes with these choices', 'لا ملاحظات بهذه الاختيارات')}${ink.length ? ` ${notes.length ? '+ ' : ''}${esc(inkLine(ink.length))}` : ''}${hidden ? `<small>${L(`و${L.count(hidden, 'note')} مستخبية لحد ما توصل لصفحتها 👀`, `and ${L.count(hidden, 'note')} hidden until you reach their page 👀`, `و${L.count(hidden, 'note')} مخفية حتى تصل إلى صفحتها 👀`)}</small>` : ''}</p>
+        <p class="ex-count${any ? '' : ' none'}" id="ex-count">${notes.length ? L(`هيتصدّر ${L.count(notes.length, 'note')}${books > 1 ? ` من ${L.count(books, 'book')}` : ''}`, `${L.count(notes.length, 'note')}${books > 1 ? ` from ${L.count(books, 'book')}` : ''} to export`, `ستُصدَّر ${L.count(notes.length, 'note')}${books > 1 ? ` من ${L.count(books, 'book')}` : ''}`) : ink.length ? L('هيتصدّر', 'To export:', 'سيُصدَّر') : L('مفيش ملاحظات بالاختيارات دي', 'No notes with these choices', 'لا ملاحظات بهذه الاختيارات')}${ink.length ? ` ${notes.length ? '+ ' : ''}${esc(inkLine(ink.length, ink))}` : ''}${hidden ? `<small>${L(`و${L.count(hidden, 'note')} مستخبية لحد ما توصل لصفحتها 👀`, `and ${L.count(hidden, 'note')} hidden until you reach their page 👀`, `و${L.count(hidden, 'note')} مخفية حتى تصل إلى صفحتها 👀`)}</small>` : ''}${hiddenInk ? `<small>${L(`وخط إيدي في ${L.count(hiddenInk, 'page')} مستخبي لحد ما توصل له 👀`, `and handwriting on ${L.count(hiddenInk, 'page')} hidden until you get there 👀`, `وخط يد في ${L.count(hiddenInk, 'page')} مخفي حتى تصل إليه 👀`)}</small>` : ''}</p>
         ${o.fmt === 'book' ? `<p class="muted sm ex-hint">${icon('info')}<span>${L('بيتفتح في أي برنامج PDF. الكتب الكبيرة بتاخد شوية وقت على الموبايل.', 'Opens in any PDF app. Big books take a little while on a phone.', 'يُفتح في أي برنامج PDF. الكتب الكبيرة تستغرق وقتًا على الهاتف.')}</span></p>` : ''}
         ${o.fmt === 'backup' ? `<p class="muted sm ex-hint">${icon('info')}<span>${L('احتفظ بالملف ده. من «استورد» في الدفتر بترجّع كل حاجة، في الحلقة دي أو في حلقة تانية.', 'Keep this file. «Import» in the notebook brings everything back, in this circle or another.', 'احتفظ بهذا الملف. من «استورد» في الدفتر تستعيد كل شيء، في هذه الحلقة أو في حلقة أخرى.')}</span></p>` : ''}
         <div class="ex-prog" id="ex-prog"></div>

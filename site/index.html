@@ -1065,6 +1065,20 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 /* a note's kind: a stripe of its colour down the card's side and its label (.nc-k) under the name */
 .ncard { --kc: var(--line); border-inline-start: 4px solid var(--kc); }
 .ncard.k-note { --kc: var(--k-note); --kt: var(--k-note-t); } .ncard.k-hl, .ncard.hls { --kc: var(--k-hl); --kt: var(--k-hl-t); } .ncard.k-quote { --kc: var(--k-quote); --kt: var(--k-quote-t); } .ncard.k-q { --kc: var(--k-q); --kt: var(--k-q-t); } .ncard.k-take { --kc: var(--k-take); --kt: var(--k-take-t); }
+/* «خط إيدي» (ink shared with the circle: the news card, its filter chip, the notebook, the exports): a calm violet.
+   On html:root so it wins over the older slate token at the top of ink.css (loaded after this sheet). */
+html:root { --k-ink: #7062b8; --k-ink-t: #5b4ea6; }
+@media (prefers-color-scheme: dark) { html:root:not([data-theme="light"]) { --k-ink: #a99ee6; --k-ink-t: #b4aaee; } }
+html:root[data-theme="dark"] { --k-ink: #a99ee6; --k-ink-t: #b4aaee; }
+.ncard.k-ink { --kc: var(--k-ink); --kt: var(--k-ink-t); }
+.kind.k-ink { background: color-mix(in srgb, var(--k-ink) 13%, transparent); color: var(--k-ink-t); }
+.qn-sh { font-size: .8rem; line-height: 1; }
+/* the news card (v-circle.js inkCard): the newest page's picture on paper, a tap opens that page */
+.inkc-pic { position: relative; display: grid; place-items: center; width: 100%; min-height: 64px; max-height: 210px; padding: 0; overflow: hidden; border-radius: 12px; border: 1px solid var(--line); background: #fffdf8; cursor: pointer; }
+.inkc-pic img { display: block; max-width: 100%; max-height: 208px; object-fit: contain; }
+.inkc-pic > span .ic { width: 28px; height: 28px; color: var(--k-ink); }
+.inkc-p { position: absolute; inset-block-end: 6px; inset-inline-end: 6px; padding: 2px 9px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); color: var(--k-ink-t); font: 700 var(--fs-cap)/1.4 var(--f-ui); font-style: normal; }
+.inkc-w { font-family: var(--f-ui); font-size: var(--fs-body); color: var(--ink2); white-space: pre-line; }
 /* the kind's label: a pill tinted with its colour (owner put the old look back, 2026-11-29) */
 .nc-k { display: inline-block; padding: 0 7px; margin-inline-end: 2px; border-radius: 99px; font-weight: 700; color: var(--kt, var(--ink2)); background: color-mix(in srgb, var(--kc, var(--ink3)) 13%, transparent); }
 .nc-who .nc-bk { font-weight: 600; color: var(--ink2); }
@@ -1074,7 +1088,7 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .kfs .chip.kf:not([data-kf=""]):not([data-kf="all"])::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--dc, var(--ink3)); flex: none; }
 .kfs .chip.kf small { margin-inline-start: 2px; color: inherit; opacity: .7; font-weight: 600; font-size: var(--fs-cap); }
 .kfs [data-kf="note"] { --dc: var(--k-note); } .kfs [data-kf="hl"] { --dc: var(--k-hl); } .kfs [data-kf="q"] { --dc: var(--k-q); } .kfs [data-kf="quote"] { --dc: var(--k-quote); } .kfs [data-kf="take"] { --dc: var(--k-take); }
-.kfs [data-kf="wird"] { --dc: var(--jade); } .kfs [data-kf="books"] { --dc: var(--gold); }
+.kfs [data-kf="ink"] { --dc: var(--k-ink); } .kfs [data-kf="wird"] { --dc: var(--jade); } .kfs [data-kf="books"] { --dc: var(--gold); }
 .ncard.take .nc-text { font: 400 1.08rem/1.75 var(--f-book); }
 .ngrid { columns: 300px; column-gap: 14px; }
 .ngrid .ncard { break-inside: avoid; margin-bottom: 14px; }

@@ -15,14 +15,17 @@
   const esc = U.esc;
   const X = (A.InkX = {});
   const Ink = () => A.Ink || {};
+  const V = () => A.V || {};
 
   X.name = () => (A.InkUI && A.InkUI.name ? A.InkUI.name() : L('خط إيدي', 'My handwriting', 'خط يدي'));
   X.ic = () => {
     const g = A.InkUI && A.InkUI.ic ? A.InkUI.ic('pen') : '';
     return g || '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l3.6-.9L19.2 7.5a2 2 0 0 0-2.8-2.8L4.9 16.4z"/><path d="M14.6 6.6l2.8 2.8"/></svg>';
   };
-  /* «خط إيدي في ٣ صفحات» */
-  X.pagesLine = (n) => `${X.name()} ${L('في', 'on', 'في')} ${L.count(n, 'page')}`;
+  /* the kind's name on a record: mine as the pen calls it; a friend's (shared with the circle) in English is not «My …» */
+  X.kindName = (mine) => (mine !== false ? X.name() : L('خط إيدي', 'Handwriting', 'خط اليد'));
+  /* «خط إيدي في ٣ صفحات» (mine: false when the pages are not all mine) */
+  X.pagesLine = (n, mine) => `${X.kindName(mine)} ${L('في', 'on', 'في')} ${L.count(n, 'page')}`;
 
   /* ================= geometry (A.Ink's when it is filled in, else the local copy) ================= */
   const PEN = {
@@ -276,6 +279,25 @@
     const me = !o.who || o.who === 'all' || o.who === 'me' || !!(o.people && o.people.has(S.me));
     return me ? allDocs().filter((d) => !o.b || d.b === o.b) : [];
   };
+  /* The circle's ink by other people (col 'ink', S.ink: the pages they share), for an export whose «who» includes
+     them: on circle books only; «من غير حرق»: pages past my reach stay out and are counted. → {docs, hidden} */
+  X.others = (o = {}) => {
+    const out = { docs: [], hidden: 0 };
+    if (o.ink === false || o.stars || !o.who || o.who === 'me') return out;
+    for (const d of (S.ink && S.ink.values()) || []) {
+      if (!ok(d) || !d.by || d.by === S.me || D.isPrivate(d.b) || !S.books.has(d.b) || (o.b && d.b !== o.b)) continue;
+      if (o.who !== 'all' && !(o.people && o.people.has(d.by))) continue;
+      if (V().isSpoiler && V().isSpoiler(d)) {
+        out.hidden++;
+        continue;
+      }
+      out.docs.push(d);
+    }
+    out.docs.sort((a, b) => String(a.b).localeCompare(String(b.b)) || a.page - b.page || String(a.by).localeCompare(String(b.by)));
+    return out;
+  };
+  /* Is this page of mine shared with the circle (sh)? */
+  X.shared = (d) => !!(d && d.sh) || !!(d && Ink().isShared && Ink().isShared(d.b, +d.page));
   /* Inked pages per book: Map book → {n, at}. */
   X.books = () => {
     const m = new Map();
@@ -308,7 +330,7 @@
   X.picture = (doc) => {
     const r0 = doc.th && thbRect(doc);
     if (r0) return { src: doc.th, rect: r0 };
-    const sig = keyOf(doc) + '|' + (doc.at || '') + '|' + JSON.stringify(doc.s).length;
+    const sig = (doc.by || '') + '|' + keyOf(doc) + '|' + (doc.at || '') + '|' + JSON.stringify(doc.s).length;
     if (pics.has(sig)) return pics.get(sig);
     const ar = doc.ar || 1414;
     const b = docBox(doc) || [0, 0, 10000, 10000];
@@ -344,13 +366,17 @@
     return out;
   };
 
-  /* An inked page as a note-like record for the exports (export.js merges it into its book's notes). */
+  /* An inked page as a note-like record for the exports (export.js merges it into its book's notes): mine, or a
+     friend's page shared with the circle (S.ink), in that person's name, colour and character. */
+  const byOf = (doc) => doc.by || S.me;
   X.record = (doc) => {
     const pic = X.picture(doc);
-    const m = S.members && S.members.get(S.me);
+    const by = byOf(doc);
+    const mine = by === S.me;
+    const m = S.members && S.members.get(by);
     const x = {
-      id: 'ink:' + keyOf(doc), key: doc.b, b: doc.b, page: +doc.page, rect: pic.rect, kind: 'ink', color: '', text: X.words(doc), at: X.iso(doc.at), edited: '',
-      by: S.me, name: D.name(S.me), mine: true, priv: true, wid: '', crop: pic.src || '', replies: [], col: D.color(S.me),
+      id: 'ink:' + (mine ? '' : by + '~') + keyOf(doc), key: doc.b, b: doc.b, page: +doc.page, rect: pic.rect, kind: 'ink', color: '', text: X.words(doc), at: X.iso(doc.at), edited: '',
+      by, name: D.name(by), mine, priv: mine, wid: '', crop: pic.src || '', replies: [], col: D.color(by),
     };
     if (m && m.emoji) x.emo = m.emoji;
     return x;
@@ -379,8 +405,10 @@
     const o0 = map(0, 0), o1 = map(1, 0);
     const wPt = Math.hypot(o1[0] - o0[0], o1[1] - o0[1]);
     const lw = (w) => ((+w || 0) / 10000) * wPt;
-    const who = PDFHexString.fromText(D.name(S.me) || '');
-    const name = X.name();
+    const by = byOf(doc);
+    const who = PDFHexString.fromText(D.name(by) || '');
+    const name = X.kindName(by === S.me);
+    const nm = by === S.me ? keyOf(doc) : `${by}~${keyOf(doc)}`; // two people's ink on one page keep apart
     let nth = 0;
     const rectOf = (pts, pad) => {
       const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
@@ -390,7 +418,7 @@
     const gs = (a, bm) => ({ ExtGState: { GS0: Object.assign({ Type: 'ExtGState', CA: a, ca: a }, bm ? { BM: bm } : {}) } });
     const add = (sub, rect, ap, col, extra, contents) => {
       const dict = Object.assign(
-        { Type: 'Annot', Subtype: sub, F: 4, Rect: rect, C: rgb(col), T: who, Contents: PDFHexString.fromText(contents || name), M: PDFString.of(pdfDate(doc.at)), NM: PDFString.of(`naqra-ink-${keyOf(doc)}-${nth++}`), P: page.ref, AP: { N: ap } },
+        { Type: 'Annot', Subtype: sub, F: 4, Rect: rect, C: rgb(col), T: who, Contents: PDFHexString.fromText(contents || name), M: PDFString.of(pdfDate(doc.at)), NM: PDFString.of(`naqra-ink-${nm}-${nth++}`), P: page.ref, AP: { N: ap } },
         extra || {},
       );
       page.node.addAnnot(ctx.register(ctx.obj(dict)));
@@ -511,9 +539,11 @@
   };
 
   /* ================= backup and restore ================= */
+  /* Only my own pages (a friend's shared ink never goes into my backup); a page keeps whether it is shared (sh). */
   X.backup = (docs) =>
-    (docs || []).filter(ok).map((d) => {
+    (docs || []).filter((d) => ok(d) && byOf(d) === S.me).map((d) => {
       const e = { key: d.b, page: +d.page, ar: d.ar || 1414, s: d.s, at: X.iso(d.at) };
+      if (d.sh != null) e.sh = d.sh ? 1 : 0;
       if (d.th && d.thb) Object.assign(e, { th: d.th, thb: d.thb });
       return e;
     });
@@ -555,21 +585,32 @@
     return [...out.values()];
   };
   const pathOf = (b, p) => (Ink().path && Ink().path.length >= 2 ? Ink().path(b, p) : `data/users/${S.me}/my/ink/${b}~${p}`);
+  /* A circle book's page that is shared (sh) gets its circle copy too (col 'ink', id <me>~<book>~<page>: the
+     private body without sh), as every save of a shared page does. */
+  const canShare = (b) => (Ink().shareable ? !!Ink().shareable(b) : !!(b && !D.isPrivate(b) && S.books.has(b)));
   X.entries = (plan) =>
-    (plan || []).map((p) => {
+    (plan || []).flatMap((p) => {
       const now = U.nowIso();
       let body;
       if (!p.doc) {
         body = { b: p.to, page: p.page, by: S.me, at: X.iso(p.src.at) || now, v: 1, ar: p.src.ar || 1414, s: p.add };
         // the picture only when it shows exactly what comes back
         if (p.src.th && p.src.thb && p.add.length === p.src.s.length) Object.assign(body, { th: p.src.th, thb: p.src.thb });
+        // shared or private as it was when backed up (a page from before sharing has no sh: left so)
+        if (p.src.sh != null && canShare(p.to)) body.sh = p.src.sh ? 1 : 0;
       } else {
         body = Object.assign({}, p.doc, { s: [...p.doc.s, ...p.add], at: now });
         delete body.id;
         delete body.th; // never left stale: rows draw the strokes alone until ink.js rebuilds it
         delete body.thb;
       }
-      return [pathOf(p.to, p.page), body];
+      const out = [[pathOf(p.to, p.page), body]];
+      if (body.sh && canShare(p.to)) {
+        const copy = Object.assign({}, body);
+        delete copy.sh;
+        out.push([`ink/${S.me}~${p.to}~${p.page}`, copy]);
+      }
+      return out;
     });
 
   /* ================= the notebook ================= */
@@ -581,7 +622,7 @@
         const r = X.record(d);
         const html = `<article class="qn k-ink priv" data-key="qn-${esc(r.id)}" style="border-inline-start-color: var(--k-ink, var(--ink2))">
       <button type="button" class="qn-main" data-act="qn-open" data-nid="${esc(r.id)}" data-src="ink" data-y="${r.rect.y.toFixed(3)}">
-        <span class="qn-top"><span class="kind k-ink">${X.ic()}${esc(X.name())}</span><small class="qn-ago">${esc(r.at ? L.ago(r.at) : '')}</small></span>
+        <span class="qn-top"><span class="kind k-ink">${X.ic()}${esc(X.name())}</span>${X.shared(d) ? `<span class="qn-sh" role="img" title="${esc(L('بيبان للحلقة', 'Shared with the circle', 'يظهر للحلقة'))}" aria-label="${esc(L('بيبان للحلقة', 'Shared with the circle', 'يظهر للحلقة'))}">👥</span>` : ''}<small class="qn-ago">${esc(r.at ? L.ago(r.at) : '')}</small></span>
         ${r.crop ? `<img class="qn-crop" src="${esc(r.crop)}" alt="" style="max-height: 180px">` : ''}
         ${r.text ? `<span class="qn-text" dir="auto" style="font-family: var(--f-ui); font-size: var(--fs-body); line-height: 1.6">${esc(r.text)}</span>` : ''}
         <span class="qn-src"><span>${L('ص', 'p.')} ${L.num(r.page)}</span></span>

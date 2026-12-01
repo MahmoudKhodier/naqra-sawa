@@ -72,8 +72,27 @@
   const newsF = { q: '', k: '', u: '', n: 20, open: false };
   /* The kind filter: the note kinds as on the book's notes and in the notebook (V.kindChips: same names, order,
      counts), then the news' own two: portions (finished portions and books, plan changes, days off) and books. */
-  const newsKindOf = (x) => (x.kind === 'hls' ? 'hl' : x.kind === 'note' ? (x.n.kind ? V.kindOf(x.n) : 'hl') : x.kind === 'shelf' || x.kind === 'newbook' ? 'books' : 'wird');
-  const newsExtra = () => [['wird', L('الأوراد', 'Portions', 'الأوراد')], ['books', L('كتب', 'Books')]];
+  const newsKindOf = (x) => (x.kind === 'hls' ? 'hl' : x.kind === 'note' ? (x.n.kind ? V.kindOf(x.n) : 'hl') : x.kind === 'ink' ? 'ink' : x.kind === 'shelf' || x.kind === 'newbook' ? 'books' : 'wird');
+  const newsExtra = () => [['ink', V.kindLabel('ink')], ['wird', L('الأوراد', 'Portions', 'الأوراد')], ['books', L('كتب', 'Books')]];
+  /* «قلم» pages shared with the circle (col 'ink', S.ink; mine too): one card per person, book and day, its pages
+     folded; pages past my reach («من غير حرق») fold only with each other, so a card is all open or all locked. */
+  const inkSpoils = (d) => !!(V.isSpoiler && V.isSpoiler({ by: d.by, b: d.b, page: +d.page }));
+  function inkItems() {
+    const by = new Map();
+    for (const d of (S.ink && S.ink.values()) || []) {
+      if (!d || !d.by || !d.b || !(+d.page > 0) || !Array.isArray(d.s) || !d.s.length || !S.books.has(d.b)) continue;
+      const at = A.InkX ? A.InkX.iso(d.at) : String(d.at || '');
+      if (!at) continue;
+      const lock = inkSpoils(d);
+      const k = [d.by, d.b, U.dkey(new Date(at)), lock ? 1 : 0].join('|');
+      if (!by.has(k)) by.set(k, { t: at, kind: 'ink', u: d.by, b: d.b, list: [], top: d, lock });
+      const g = by.get(k);
+      g.list.push(d);
+      if (at > g.t) (g.t = at), (g.top = d);
+    }
+    for (const g of by.values()) g.list.sort((a, b) => a.page - b.page);
+    return [...by.values()];
+  }
   const newsKindName = (k) => (V.NOTE_KINDS.includes(k) ? V.kindLabel(k) : (newsExtra().find(([v]) => v === k) || [])[1] || '');
   function newsItems() {
     const items = [];
@@ -100,6 +119,7 @@
     }
     for (const b of S.books.values()) if (b.addedAt) items.push({ t: b.addedAt, kind: 'newbook', u: b.addedBy, b });
     if (A.Off) for (const o of A.Off.items()) items.push({ t: o.at, kind: 'off', u: o.by, o });
+    items.push(...inkItems());
     items.sort((a, b) => String(b.t).localeCompare(String(a.t)));
     // fold highlights in a row (same person and book, within 6 hours) into one card; ones on pages I haven't
     // reached («من غير حرق») fold only with each other, so a card is all open or all locked
@@ -122,6 +142,7 @@
     if (x.kind === 'note') parts.push(V.isSpoiler && V.isSpoiler(x.n) ? '' : x.n.text || '', (D.book(x.n.b) || {}).title || '');
     else if (x.kind === 'hls') parts.push(...x.list.map((n) => (V.isSpoiler && V.isSpoiler(n) ? '' : n.text || '')), (D.book(x.list[0].b) || {}).title || '');
     else if (x.kind === 'shelf') parts.push(...x.list.map((it) => `${it.title || ''} ${it.author || ''}`));
+    else if (x.kind === 'ink') parts.push(V.kindLabel('ink'), x.lock || !A.InkX ? '' : x.list.map((d) => A.InkX.words(d)).join(' '), (D.book(x.b) || {}).title || '');
     else if (x.b) parts.push(x.b.title || '');
     return parts.join(' ').toLowerCase();
   };
@@ -213,8 +234,34 @@
   });
 
   const readingCount = () => [...S.books.values()].filter((b) => (b.status || 'reading') === 'reading').length;
+  /* «خط إيدي» in the news: who, the book and the pages («ص ١٢، ١٣، ١٥»), the newest page's picture (th, made when
+     the page was saved; else the strokes drawn on paper); a tap opens the reader at that page. No reactions or replies. */
+  function inkCard(x) {
+    const pages = [...new Set(x.list.map((d) => +d.page))];
+    if (x.lock) return V.lockedCard({ by: x.u, b: x.b, kind: 'ink', page: pages[0], at: x.t }, { showBook: true });
+    const book = D.book(x.b);
+    const top = x.top;
+    const pic = top.th ? top.th : A.InkX ? A.InkX.picture(top).src : '';
+    const more = pages.length - 5;
+    const pg = `${L('ص', 'p.')} ${pages.slice(0, 5).map((p) => L.num(p)).join(L('، ', ', '))}${more > 0 ? L(` و${L.num(more)} كمان`, ` +${more}`, ` و${L.num(more)} غيرها`) : ''}`;
+    // typed words of the other pages (the pictured page shows its own)
+    const words = A.InkX ? x.list.filter((d) => !pic || d !== top).map((d) => A.InkX.words(d)).filter(Boolean).join('\n') : '';
+    const open = L(`افتح ص ${L.num(+top.page)}`, `Open p. ${top.page}`, `افتح ص ${L.num(+top.page)}`);
+    return `<article class="ncard k-ink inkc">
+      <header>${D.avatar(x.u, 'sm')}<div class="nc-who"><b data-act="member" data-uid="${esc(x.u)}">${esc(D.name(x.u))}</b><small><span class="nc-k">${V.kindLabel('ink')}</span>${book ? ` <span dir="auto" class="nc-bk">${esc(book.title)}</span>` : ''} • ${pg} • ${L.ago(x.t)}</small></div></header>
+      <button type="button" class="inkc-pic" data-act="ink-open" data-b="${esc(x.b)}" data-p="${+top.page}" aria-label="${open}" title="${open}">${pic ? `<img src="${esc(pic)}" alt="" loading="lazy">` : `<span>${A.InkX ? A.InkX.ic() : ''}</span>`}${pages.length > 1 ? `<i class="inkc-p">${L('ص', 'p.')} ${L.num(+top.page)}</i>` : ''}</button>
+      ${words ? `<p class="nc-text inkc-w" dir="auto">${esc(words.length > 220 ? words.slice(0, 200).replace(/\s+\S*$/, '') + '…' : words)}</p>` : ''}
+    </article>`;
+  }
+  V.actions['ink-open'] = (a) => {
+    const b = a.dataset.b, page = +a.dataset.p;
+    if (!b || !page || !D.book(b)) return;
+    if (A.R.isOpen() && A.R.bookId() === b) A.R.goTo(page);
+    else A.R.open(b, { page });
+  };
   function newsItem(x) {
     if (x.kind === 'note') return V.noteCard(x.n, { showBook: true });
+    if (x.kind === 'ink') return inkCard(x);
     if (x.kind === 'hls') {
       const ns = x.list.slice().sort((a, b2) => a.page - b2.page);
       if (V.isSpoiler && ns.some((n) => V.isSpoiler(n))) return V.lockedCard(ns[0], { showBook: true }); // folded all locked (above)
