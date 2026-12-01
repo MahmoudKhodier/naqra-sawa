@@ -1,0 +1,463 @@
+#!/usr/bin/env node
+/*
+ * «اقرا معاهم» (owner's pick «ب», 2026-12-01): each member picks the circle books they read with the circle.
+ *   - the adder is in; a new book is out for everyone else: not on Today, «كتبنا» shows it under «كتب تانية في
+ *     الحلقة» (open while unanswered) with «اقرا معاهم» + «مش دلوقتي», never «متأخر»; the race card lists readers;
+ *   - «مش دلوقتي» → prog.in 0, the section folds; «اقرا معاهم» on the first portion → in at once (an ISO time);
+ *   - mid-book → the 'book' sheet: «ابدأ مع الحلقة» greys the past portions, «ابدأ من الأول على مهلي» never red;
+ *   - the book page: faces + «اقرا معاهم»; ⋯ «مش هكمّل معاهم دلوقتي» with «رجّعها»;
+ *   - the one-time step for older books (read in → in, never opened → in: 0 + one sheet, once);
+ *   - every phone counts the same readers; «كل اللي بيقروا … خلّصوه» with 2 readers of 3;
+ *   - quests, the widget and the inbox never name a book I'm out of.
+ * Every member opens with allRead: false (the real rule, not the older suites' "everyone reads everything").
+ *
+ *   node tests/e2e/book-join.js          (pictures in tests/e2e/shots/book-join, or SHOTS_DIR)
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { execSync } = require('child_process');
+const H = require('./harness');
+
+function loadPlaywright() {
+  try {
+    return require('playwright');
+  } catch (e) {
+    return require(path.join(execSync('npm root -g').toString().trim(), 'playwright'));
+  }
+}
+const { chromium } = loadPlaywright();
+const PDF = path.join(H.FIXTURES, 'arabic-40.pdf');
+const OUT = process.env.SHOTS_DIR ? path.resolve(process.env.SHOTS_DIR) : path.join(H.SHOTS, 'book-join');
+const T = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+async function step(name, fn) {
+  const t0 = Date.now();
+  try {
+    const d = await fn();
+    results.push('PASS');
+    console.log(`PASS  ${name}  (${Date.now() - t0} ms)${d ? '  — ' + d : ''}`);
+  } catch (e) {
+    results.push('FAIL');
+    console.log(`FAIL  ${name}\n      ${String((e && e.message) || e).split('\n').slice(0, 5).join('\n      ')}`);
+  }
+}
+const assert = (c, m) => {
+  if (!c) throw new Error(m);
+};
+async function until(p, what, fn, arg, timeout = 10000) {
+  try {
+    await p.waitForFunction(fn, arg, { timeout, polling: 100 });
+  } catch (e) {
+    throw new Error('timed out waiting for: ' + what);
+  }
+}
+const closeAll = async (p) => {
+  await p.evaluate(() => window.A.V.sheets.slice().forEach((s) => s.close()));
+  await T(300);
+};
+const go = async (p, scr, sel) => {
+  await closeAll(p);
+  await p.evaluate((x) => window.A.V.go(x), scr);
+  await p.waitForSelector(sel);
+  await T(500);
+  await closeAll(p);
+};
+async function pic(p, name, sel) {
+  fs.mkdirSync(OUT, { recursive: true });
+  const file = path.join(OUT, name + '.png');
+  if (sel) await p.locator(sel).first().screenshot({ path: file });
+  else await p.screenshot({ path: file });
+}
+async function setTheme(p, t) {
+  await p.evaluate((t) => {
+    window.A.U.store.set('theme', t);
+    window.A.V.applyTheme();
+    window.A.V.render();
+  }, t);
+  await T(300);
+}
+const screenText = (p) => p.evaluate(() => (document.querySelector('#screen') || document.body).textContent.replace(/\s+/g, ' '));
+const homeIds = (p) => p.evaluate(() => window.A.V.homeBooks().map((b) => b.id));
+const readersOn = (p, ids) => p.evaluate((ids) => Object.fromEntries(ids.map((id) => [id, window.A.G.readers(window.A.S.books.get(id)).slice().sort()])), ids);
+const progIn = (p, id, uid) => p.evaluate(([id, uid]) => {
+  const x = window.A.D.prog(id, uid || undefined);
+  return x && 'in' in x ? x.in : undefined;
+}, [id, uid || null]);
+// Today on this book (the strip's pick on this phone)
+const homeOn = async (p, id, cid) => {
+  await closeAll(p);
+  await p.evaluate(([id, cid]) => {
+    window.A.U.store.set('homeBook:' + cid, id);
+    window.A.V.go('home');
+  }, [id, cid]);
+  await p.waitForSelector('#screen .home');
+  await T(500);
+};
+
+(async () => {
+  const env = await H.start();
+  const browser = await chromium.launch();
+  let a, b, c, aUid, bUid, cUid, cid, code;
+  let B1, B2, B4;
+  const TI = { B1: 'رحلة البداية', B2: 'نهر الوسط', B4: 'دفتر قديم' };
+  const VP = { allRead: false, viewport: { width: 412, height: 915 }, deviceScaleFactor: 2 };
+  const join = async (mail, name) => {
+    const U2 = await H.newUser(browser, env, mail, Object.assign({ url: env.siteUrl.replace(/\/?$/, '/') + '#join-' + code }, VP));
+    const q = U2.page;
+    await q.waitForSelector('#join-name', { timeout: 20000 });
+    await q.fill('#join-name', name);
+    await q.click('#join-form button[type=submit]');
+    await q.waitForSelector('.shell #screen .home', { timeout: 15000 });
+    await q.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
+    return q;
+  };
+  try {
+    await step('1. The adder is in; a new book is out for the others: not on Today, «كتبنا» asks, no «متأخر», race = readers', async () => {
+      const A0 = await H.newUser(browser, env, 'bj-owner@test.local', VP);
+      a = A0.page;
+      await a.fill('#cn-name', 'حلقة اقرا معاهم');
+      await a.click('#circle-new button');
+      await a.waitForSelector('#join-name', { timeout: 20000 });
+      await a.fill('#join-name', 'منى');
+      await a.click('#join-form button[type=submit]');
+      await a.waitForSelector('.shell #screen .home', { timeout: 15000 });
+      await a.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
+      aUid = await a.evaluate(() => window.A.S.me);
+      cid = await a.evaluate(() => window.A.P.circle().id);
+      code = (await env.fake.sql('select invite_code from public.circles where id = $1', [cid]))[0].invite_code;
+      // سارة and هدى are in the circle before any book comes
+      b = await join('bj-sara@test.local', 'سارة');
+      c = await join('bj-hoda@test.local', 'هدى');
+      bUid = await b.evaluate(() => window.A.S.me);
+      cUid = await c.evaluate(() => window.A.S.me);
+      await until(a, 'three members', () => window.A.S.members.size === 3, null, 15000);
+      // منى adds a book with a plan (4 pages a portion) that starts today
+      await a.locator('[data-act="add-book"]:visible').first().click();
+      await a.setInputFiles('#ab-file', PDF);
+      await a.waitForSelector('#ab-form', { timeout: 30000 });
+      await a.click('#ab-form button.btn.big');
+      await a.waitForSelector('#pl-form', { timeout: 30000 });
+      await a.fill('#pl-per', '4');
+      await a.click('#pl-form .row-btns.end > .btn:last-child');
+      await a.waitForFunction(() => [...window.A.S.books.values()].some((x) => (x.wirds || []).length));
+      B1 = await a.evaluate(() => [...window.A.S.books.keys()][0]);
+      await closeAll(a);
+      // B1 from today on; B2 a copy whose plan began 4 days ago (today = portion 5), منى read 1–4 on time
+      B2 = await a.evaluate(async ([id, TI]) => {
+        const { D, S, U, V } = window.A;
+        const b0 = V.clean(S.books.get(id));
+        const t = U.today();
+        const at = (k) => b0.wirds.map((w, i) => Object.assign({}, w, { start: U.addDays(t, i + k), due: U.addDays(t, i + k) }));
+        await D.set(`books/${id}`, Object.assign({}, b0, { title: TI.B1, wirds: at(0) }));
+        await D.set('books/bjmidbook', Object.assign({}, b0, { title: TI.B2, wirds: at(-4), addedAt: new Date(Date.now() + 1000).toISOString(), addedBy: S.me }));
+        return 'bjmidbook';
+      }, [B1, TI]);
+      await until(a, 'B2 here', (id) => !!window.A.S.books.get(id), B2);
+      await a.evaluate(async (id) => {
+        const { D, S, G } = window.A;
+        const done = {};
+        G.wirds(S.books.get(id)).slice(0, 4).forEach((w) => (done[w.id] = new Date(w.due + 'T20:00:00').toISOString()));
+        await D.saveProg(id, () => ({ done, seen: [[1, 16]], last: 17 }));
+      }, B2);
+      for (const q of [b, c]) await until(q, 'both books on her phone', ([x, y, t]) => {
+        const S = window.A.S;
+        return S.books.has(x) && S.books.has(y) && S.books.get(x).title === t && (S.books.get(y).wirds || []).length === 10;
+      }, [B1, B2, TI.B1], 15000);
+      // the adder reads both
+      const aR = await a.evaluate(([x, y]) => [x, y].map((id) => window.A.G.reads(window.A.S.books.get(id))), [B1, B2]);
+      assert(aR[0] && aR[1], 'the adder reads: ' + aR);
+      // سارة: out of both
+      const bR = await b.evaluate(([x, y]) => [x, y].map((id) => window.A.G.reads(window.A.S.books.get(id))), [B1, B2]);
+      assert(!bR[0] && !bR[1], 'سارة reads: ' + bR);
+      const late = await b.evaluate(([x, y]) => [x, y].map((id) => window.A.G.behind(window.A.S.books.get(id)).late.length), [B1, B2]);
+      assert(late[0] === 0 && late[1] === 0, 'G.behind late: ' + late);
+      // Today: no strip, no card for them; the card «الحلقة بتقرا …» leads to «كتبنا»
+      await go(b, 'home', '#screen .home');
+      assert(!(await homeIds(b)).length, 'V.homeBooks: ' + (await homeIds(b)));
+      assert(!(await b.$('.hb-tab')) && !(await b.$('.hero')), 'a strip or a card on Today');
+      await b.waitForSelector('.others-empty');
+      const oe = (await b.textContent('.others-empty')).replace(/\s+/g, ' ');
+      assert(/الحلقة بتقرا/.test(oe) && /اختار اللي هتقراه معاهم/.test(oe), 'others card: ' + oe);
+      assert(await b.$('.others-empty [data-go="books"]'), 'no way to «كتبنا»');
+      let txt = await screenText(b);
+      assert(!/متأخر/.test(txt), '«متأخر» on Today');
+      await pic(b, '1-sara-today-others');
+      // the widget says where to pick a book
+      const wd = await b.evaluate(() => window.A.Widget.data());
+      assert(!wd.book && /اختار كتاب تقراه مع الحلقة/.test(wd.empty || ''), 'widget: ' + JSON.stringify(wd));
+      // «كتبنا»: «كتب تانية في الحلقة (٢)» open, each with «اقرا معاهم» + «مش دلوقتي», no progress bar
+      await go(b, 'books', '#screen .books');
+      await b.waitForSelector('.lib-others.open .lx-list');
+      const head = (await b.textContent('.lib-others .lx-head')).replace(/\s+/g, ' ');
+      assert(/كتب تانية في الحلقة \(٢\)/.test(head), 'head: ' + head);
+      const rows = await b.$$eval('.lib-others .lx-row', (rs) => rs.map((r) => ({ id: r.querySelector('[data-act="book-join"]').dataset.b, join: /اقرا معاهم/.test(r.textContent), skip: !!r.querySelector('[data-act="book-skip"]'), bar: !!r.querySelector('.bar, progress'), faces: (r.querySelector('.rf') || {}).textContent || '' })));
+      assert(rows.length === 2 && rows.every((r) => r.join && r.skip && !r.bar), 'rows: ' + JSON.stringify(rows));
+      assert(rows.every((r) => /واحد بيقراه/.test(r.faces)), 'faces: ' + rows.map((r) => r.faces).join(' | '));
+      const reading = (await b.textContent('.lib-sec')).replace(/\s+/g, ' ');
+      assert(/لسه مختارتش كتاب/.test(reading), '«بنقرأ دلوقتي»: ' + reading);
+      txt = await screenText(b);
+      assert(!/متأخر/.test(txt), '«متأخر» on «كتبنا»');
+      await pic(b, '2-sara-books-others');
+      await setTheme(b, 'dark');
+      await pic(b, '2-sara-books-others-dark');
+      await setTheme(b, 'light');
+      // منى's race card on B1: she is its only reader («إنت لوحدك»), nobody else listed
+      await homeOn(a, B1, cid);
+      await a.waitForSelector('.race');
+      const race = (await a.textContent('.race')).replace(/\s+/g, ' ');
+      assert((await a.$('.race.solo')) && /لوحدك/.test(race), 'race: ' + race);
+      assert(!(await a.$('.race .rc-row')), 'race rows for non-readers');
+      return `others ${rows.length} • widget «${wd.empty}»`;
+    });
+
+    await step('2. «مش دلوقتي» → prog.in 0, the section folds', async () => {
+      for (const id of [B1, B2]) {
+        await b.click(`.lib-others .lx-skip[data-b="${id}"]`);
+        await until(b, 'in 0', (id) => (window.A.D.prog(id) || {}).in === 0, id);
+        await T(300);
+      }
+      await until(b, 'folded', () => {
+        const s = document.querySelector('.lib-others');
+        return s && !s.classList.contains('open') && !s.querySelector('.lx-list');
+      });
+      const exp = await b.getAttribute('.lib-others .lx-head', 'aria-expanded');
+      assert(exp === 'false', 'aria-expanded ' + exp);
+      // the other phones see her answer
+      await until(a, 'منى sees in 0', ([id, u]) => (window.A.D.prog(id, u) || {}).in === 0, [B1, bUid]);
+      await pic(b, '3-sara-books-folded');
+      return 'B1/B2 in = 0';
+    });
+
+    await step('3. «اقرا معاهم» on a book still on its first portion → in at once, on Today', async () => {
+      await b.click('.lib-others .lx-head');
+      await b.waitForSelector('.lib-others.open .lx-list');
+      await b.click(`.lib-others .lx-join[data-b="${B1}"]`);
+      await until(b, 'in = an ISO time', (id) => {
+        const v = (window.A.D.prog(id) || {}).in;
+        return typeof v === 'string' && Date.parse(v) > 0;
+      }, B1);
+      assert(!(await b.$('.jsheet')), 'a sheet for a book on its first portion');
+      const v = await progIn(b, B1);
+      await go(b, 'home', '#screen .home .hero');
+      const ids = await homeIds(b);
+      assert(ids.length === 1 && ids[0] === B1, 'Today: ' + ids);
+      const hero = (await b.textContent('.hero')).replace(/\s+/g, ' ');
+      assert(hero.includes(TI.B1), 'hero: ' + hero.slice(0, 80));
+      await pic(b, '4-sara-today-joined');
+      // منى's race now lists her and سارة, not هدى
+      await until(a, 'منى sees her in', ([id, u]) => window.A.G.reads(window.A.S.books.get(id), u), [B1, bUid]);
+      await homeOn(a, B1, cid);
+      await a.waitForSelector('.race .rc-row');
+      const us = await a.$$eval('.race .rc-row', (x) => x.map((e) => e.dataset.uid).sort());
+      assert(us.join() === [aUid, bUid].sort().join(), 'race rows: ' + us);
+      return 'in ' + v;
+    });
+
+    await step('4. Mid-book → the sheet; «ابدأ مع الحلقة» greys the past portions; «على مهلي» is never red', async () => {
+      await go(b, 'books', '#screen .books');
+      await b.waitForSelector(`.lib-others.open .lx-join[data-b="${B2}"]`);
+      await b.click(`.lib-others .lx-join[data-b="${B2}"]`);
+      await b.waitForSelector('.jsheet .js-o[data-k="join"].on');
+      const title = (await b.textContent('.jsheet-s .sh-head')).replace(/\s+/g, ' ');
+      assert(title.includes(TI.B2) && /معاهم/.test(title), 'title: ' + title);
+      const lead = await b.textContent('.jsheet .js-lead');
+      assert(/للورد ٥/.test(lead), 'lead: ' + lead);
+      await pic(b, '5-sara-book-sheet');
+      await b.click('.jsheet .js-go');
+      await until(b, 'in + from', (id) => {
+        const p = window.A.D.prog(id) || {};
+        return typeof p.in === 'string' && p.from && p.from.k === 'join' && p.in === p.from.at;
+      }, B2);
+      const st = await b.evaluate((id) => {
+        const { G, S } = window.A;
+        const bk = S.books.get(id);
+        return { s: G.wirds(bk).slice(0, 5).map((w) => G.wirdStatus(bk, w)), late: G.behind(bk).late.length, cur: G.myCurrent(bk).n };
+      }, B2);
+      assert(st.s.slice(0, 4).every((x) => x === 'pre') && st.late === 0 && st.cur === 5, 'سارة: ' + JSON.stringify(st));
+      // the same on منى's phone
+      await until(a, 'منى has her choice', ([id, u]) => typeof (window.A.D.prog(id, u) || {}).in === 'string', [B2, bUid]);
+      const sa = await a.evaluate(([id, u]) => {
+        const { G, S } = window.A;
+        const bk = S.books.get(id);
+        return G.wirds(bk).slice(0, 4).map((w) => G.wirdStatus(bk, w, u));
+      }, [B2, bUid]);
+      assert(sa.every((x) => x === 'pre'), 'on منى\'s phone: ' + sa);
+      // هدى from the book page: «اقرا معاهم» → the sheet → «ابدأ من الأول على مهلي»
+      await go(c, 'book-' + B2, '#screen .bp-card');
+      await c.click('.bp-join');
+      await c.waitForSelector('.jsheet .js-o[data-k="slow"]');
+      await c.click('.jsheet .js-o[data-k="slow"]');
+      await c.click('.jsheet .js-go');
+      await until(c, 'slow + in', (id) => {
+        const p = window.A.D.prog(id) || {};
+        return typeof p.in === 'string' && p.from && p.from.k === 'slow';
+      }, B2);
+      const sc = await c.evaluate((id) => {
+        const { G, S } = window.A;
+        const bk = S.books.get(id);
+        return { s: G.wirds(bk).slice(0, 4).map((w) => G.wirdStatus(bk, w)), late: G.behind(bk).late.length };
+      }, B2);
+      assert(!sc.s.includes('late') && sc.late === 0, 'هدى: ' + JSON.stringify(sc));
+      await homeOn(c, B2, cid);
+      await c.waitForSelector('.hero');
+      const txt = await screenText(c);
+      assert(!/متأخر/.test(txt), '«متأخر» on هدى\'s Today');
+      await pic(c, '6-hoda-today-slow');
+      return 'سارة ' + st.s.join(',') + ' • هدى ' + sc.s.join(',');
+    });
+
+    await step('5. Book page: faces + «اقرا معاهم» for a book I don\'t read; ⋯ «مش هكمّل معاهم دلوقتي» + «رجّعها»', async () => {
+      // هدى and B1 (منى and سارة read it)
+      await until(c, 'هدى sees two readers', (id) => window.A.G.readers(window.A.S.books.get(id)).length === 2, B1);
+      await go(c, 'book-' + B1, '#screen .bp-card');
+      const rf = await c.$eval('.bp-rf .rf', (e) => ({ t: e.textContent.replace(/\s+/g, ' '), n: e.querySelectorAll('.rf-avs .av').length }));
+      assert(/٢ بيقروه/.test(rf.t) && rf.n === 2, 'faces: ' + JSON.stringify(rf));
+      assert(await c.locator('.bp-join').isVisible(), 'no «اقرا معاهم» on the book page');
+      assert(/اقرا معاهم/.test(await c.textContent('.bp-join')), 'button words');
+      await pic(c, '7-hoda-bookpage-out');
+      // سارة leaves B1 from its ⋯ and takes it back
+      const prev = await progIn(b, B1);
+      await go(b, 'book-' + B1, '#screen .bp-card');
+      assert(!(await b.$('.bp-join')), '«اقرا معاهم» on a book I read');
+      await b.click('[data-act="book-menu"]');
+      await b.waitForSelector('.menu-sheet .mi');
+      await b.locator('.menu-sheet .mi', { hasText: 'مش هكمّل معاهم دلوقتي' }).click();
+      await until(b, 'in 0', (id) => (window.A.D.prog(id) || {}).in === 0, B1);
+      await b.waitForSelector('[data-act="book-leave-undo"]', { state: 'visible' });
+      assert(!(await homeIds(b)).includes(B1), 'still on Today');
+      await T(700); // the menu has closed, the toast has come in
+      await pic(b, '8-sara-left-toast');
+      await b.click('[data-act="book-leave-undo"]');
+      await until(b, 'in back', ([id, v]) => (window.A.D.prog(id) || {}).in === v, [B1, prev]);
+      await go(b, 'home', '#screen .home');
+      const ids = await homeIds(b);
+      assert(ids.includes(B1) && ids.includes(B2), 'Today after «رجّعها»: ' + ids);
+      return `faces «${rf.t}» • in back to ${prev}`;
+    });
+
+    await step('6. Older books: who read stays in; who never opened is out (in: 0) + one sheet, once', async () => {
+      // B4: added by منى ten days before «اقرا معاهم» shipped; سارة read pages in it, هدى never opened it
+      const jv = await a.evaluate(() => window.A.G.JOIN_V);
+      await a.evaluate(async ([id, t, jv]) => {
+        const { D, S, U, V } = window.A;
+        const b0 = V.clean(S.books.get(id));
+        const d = U.today();
+        const wirds = b0.wirds.map((w, i) => Object.assign({}, w, { start: U.addDays(d, i), due: U.addDays(d, i) }));
+        await D.set('books/bjoldbook', Object.assign({}, b0, { title: t, wirds, addedAt: U.addDays(jv, -10) + 'T09:00:00.000Z', addedBy: S.me }));
+      }, [B1, TI.B4, jv]);
+      B4 = 'bjoldbook';
+      await until(b, 'B4 on سارة\'s phone', (id) => window.A.S.books.has(id), B4, 15000);
+      await b.evaluate(async (id) => window.A.D.saveProg(id, { seen: [[1, 4]], last: 5 }), B4);
+      await until(b, 'سارة reads B4', (id) => window.A.G.reads(window.A.S.books.get(id)), B4);
+      await until(a, 'منى counts سارة in', ([id, u]) => window.A.G.reads(window.A.S.books.get(id), u), [B4, bUid]);
+      const pIn = await progIn(b, B4);
+      assert(pIn === undefined || pIn === null, 'سارة has no explicit in: ' + pIn);
+      // هدى: the step ran when she joined (nothing then); run it again as on the day the app updates
+      await until(c, 'B4 on هدى\'s phone', (id) => window.A.S.books.has(id), B4, 15000);
+      await go(c, 'home', '#screen .home');
+      const ids = await c.evaluate(() => {
+        const { U, P, S, V } = window.A;
+        U.store.del(`bookJoinMig:${P.circle().id}:${S.me}`);
+        return V.bookJoinStep();
+      });
+      assert(Array.isArray(ids) && ids.length === 1 && ids[0] === B4, 'moved: ' + JSON.stringify(ids));
+      await until(c, 'in 0 written', (id) => (window.A.D.prog(id) || {}).in === 0, B4);
+      await until(a, 'منى sees هدى out', ([id, u]) => (window.A.D.prog(id, u) || {}).in === 0, [B4, cUid]);
+      await c.waitForSelector('.sheet.bj-s', { timeout: 8000 });
+      const sh = await c.$eval('.sheet.bj-s', (e) => ({ head: e.querySelector('.sh-head').textContent.trim(), rows: [...e.querySelectorAll('.bj-row')].map((r) => r.textContent.replace(/\s+/g, ' ')), btn: !!e.querySelector('.bj-in') }));
+      assert(/كتب لسه ما بدأتهاش/.test(sh.head), 'head: ' + sh.head);
+      assert(sh.rows.length === 1 && sh.rows[0].includes(TI.B4) && sh.btn, 'rows: ' + JSON.stringify(sh.rows));
+      await pic(c, '9-hoda-old-books-sheet');
+      await c.click('.sheet.bj-s .row-btns.foot .btn');
+      await until(c, 'closed', () => !document.querySelector('.sheet.bj-s'));
+      // not again: on Today a while, then after a reload
+      await T(3500);
+      assert(!(await c.$('.sheet.bj-s')), 'the sheet came back');
+      await c.reload();
+      await c.waitForSelector('.shell #screen .home', { timeout: 20000 });
+      await c.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
+      await until(c, 'loaded', (id) => window.A.S.books.has(id) && (window.A.D.prog(id) || {}).in === 0, B4, 15000);
+      await T(4000);
+      assert(!(await c.$('.sheet.bj-s')), 'the sheet came back after a reload');
+      const again = await c.evaluate(() => window.A.V.bookJoinStep());
+      assert(again === null, 'the step ran twice: ' + JSON.stringify(again));
+      return `JOIN_V ${jv} • moved ${ids}`;
+    });
+
+    await step('7. Every phone counts the same readers', async () => {
+      const ids = [B1, B2, B4];
+      const want = { [B1]: [aUid, bUid].sort(), [B2]: [aUid, bUid, cUid].sort(), [B4]: [aUid, bUid].sort() };
+      for (const q of [a, b, c]) await until(q, 'readers in', ([ids, want]) => ids.every((id) => JSON.stringify(window.A.G.readers(window.A.S.books.get(id)).slice().sort()) === JSON.stringify(want[id])), [ids, want], 15000);
+      const ra = await readersOn(a, ids);
+      const rb = await readersOn(b, ids);
+      const rc = await readersOn(c, ids);
+      assert(JSON.stringify(ra) === JSON.stringify(rb) && JSON.stringify(rb) === JSON.stringify(rc), 'differ: ' + JSON.stringify([ra, rb, rc]));
+      return ids.map((id) => `${id}:${ra[id].length}`).join(' ');
+    });
+
+    await step('8. «كل اللي بيقروا … خلّصوه» with 2 readers of 3 members', async () => {
+      await a.evaluate(async (id) => window.A.D.saveProg(id, { finished: new Date().toISOString() }), B1);
+      await homeOn(a, B1, cid);
+      await T(500);
+      assert(!(await a.$('.together-done')), 'fired with one reader of two done');
+      await b.evaluate(async (id) => window.A.D.saveProg(id, { finished: new Date().toISOString() }), B1);
+      await until(a, 'سارة finished on منى\'s phone', ([id, u]) => !!(window.A.D.prog(id, u) || {}).finished, [B1, bUid]);
+      await homeOn(a, B1, cid);
+      await a.waitForSelector('.together-done', { timeout: 8000 });
+      const t = (await a.textContent('.together-done .eyebrow')).replace(/\s+/g, ' ');
+      assert(/كل اللي بيقروا/.test(t) && t.includes(TI.B1) && !/الحلقة كلها/.test(t), 'eyebrow: ' + t);
+      await a.locator('.together-done').scrollIntoViewIfNeeded();
+      await T(1500); // the confetti settles
+      await pic(a, '10-mona-readers-finished', '.together-done');
+      return t.trim();
+    });
+
+    await step('9. Quests, the widget and the inbox never name a book I\'m out of', async () => {
+      // هدى reads only B2 (out of B1: never answered; out of B4: the step)
+      const outs = [B1, B4];
+      const outT = [TI.B1, TI.B4];
+      await c.evaluate(() => window.A.Q._reset());
+      const q = await c.evaluate(() => {
+        const st = window.A.Q.state();
+        return { raw: st.list, shown: JSON.stringify(window.A.Q.list()) };
+      });
+      const qb = q.raw.map((x) => x.b).filter(Boolean);
+      assert(!qb.some((x) => outs.includes(x)), 'quest books: ' + JSON.stringify(q.raw));
+      assert(!outT.some((t) => q.shown.includes(t)), 'a quest names a book: ' + q.shown.slice(0, 300));
+      const w = await c.evaluate(() => window.A.Widget.data());
+      assert(w.book === TI.B2 && w.bookId === B2, 'widget: ' + JSON.stringify(w));
+      assert(!outT.some((t) => JSON.stringify(w).includes(t)), 'widget names a book I\'m out of');
+      // a plan change on B4 (out) and on B2 (in): only B2's reaches her inbox
+      for (const id of [B4, B2]) {
+        await a.evaluate(async (id) => {
+          const { S, G, V, U } = window.A;
+          const bk = S.books.get(id);
+          const ws = G.wirds(bk).map((x) => Object.assign({}, x));
+          const k = ws.length - 1;
+          ws[k].due = U.addDays(ws[k].due, 1);
+          await V.savePlan(bk, ws, { k: 'extend', n: ws[k].n }, 'x');
+        }, id);
+        await T(400);
+      }
+      await until(c, 'both plan lines reached هدى', ([x, y]) => {
+        const it = window.A.Off.items();
+        return it.some((o) => o.kind === 'plan' && o.b === x) && it.some((o) => o.kind === 'plan' && o.b === y);
+      }, [B4, B2], 15000);
+      const inbox = await c.evaluate(() => window.A.V.inboxItems().filter((x) => x.kind === 'off' && x.o && x.o.kind === 'plan').map((x) => x.o.b));
+      assert(inbox.includes(B2) && !inbox.includes(B4) && !inbox.includes(B1), 'plan lines: ' + inbox);
+      return `quests ${qb.join(',') || '-'} • widget ${w.bookId} • inbox plan ${inbox}`;
+    });
+
+    await step('10. No console errors', async () => {
+      const errs = [...(a.__errors || []), ...(b.__errors || []), ...(c.__errors || [])].filter((e) => !/favicon|fonts|404/.test(e));
+      assert(!errs.length, errs.slice(0, 4).join(' | '));
+    });
+  } finally {
+    await browser.close();
+    await env.stop();
+  }
+  const f = results.filter((x) => x === 'FAIL').length;
+  console.log(`\n==== book-join: ${results.length - f}/${results.length} passed`);
+  process.exit(f ? 1 : 0);
+})();
