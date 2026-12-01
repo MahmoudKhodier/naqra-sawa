@@ -20,7 +20,7 @@
     let late = 0, pages = 0;
     try {
       for (const b of A.S.books.values()) {
-        if ((b.status || 'reading') !== 'reading') continue;
+        if ((b.status || 'reading') !== 'reading' || !A.G.reads(b)) continue; // a book I don't read never nags
         const bh = A.G.behind(b);
         late += bh.late.length;
         pages += bh.pages;

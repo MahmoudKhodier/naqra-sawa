@@ -14,17 +14,20 @@
   };
 
   /* ---------- a book the whole circle finished ---------- */
-  const finishedBy = (b) => members().filter((u) => {
+  // «اقرا معاهم»: a book counts its readers (G.readers), not the whole circle
+  const readersOf = (b) => G.readers(b).filter((u) => S.members.has(u));
+  const finishedBy = (b, rs = readersOf(b)) => rs.filter((u) => {
     const p = D.prog(b.id, u);
     return p && p.finished;
   });
   function allDoneCard() {
-    const ms = members();
-    if (ms.length < 2) return '';
+    const all = members().length;
     const books = [...S.books.values()].filter((b) => (b.status || 'reading') === 'reading');
     let out = '';
     for (const b of books) {
-      const fin = finishedBy(b);
+      const ms = readersOf(b);
+      if (ms.length < 2) continue;
+      const fin = finishedBy(b, ms);
       if (fin.length === ms.length) {
         if (U.store.get('allDoneSeen:' + b.id, '') !== 'hide') {
           if (!U.store.get('allDoneSeen:' + b.id, '')) {
@@ -35,7 +38,7 @@
             }, 400);
           }
           out += `<section class="card together-done">${V.cover ? V.cover(b, 'sm') : ''}<div>
-            <small class="eyebrow">${icon('trophy')}${L('الحلقة كلها خلّصته!', 'The whole circle finished it!', 'أنهته الحلقة كلها!')}</small>
+            <small class="eyebrow">${icon('trophy')}${ms.length < all ? L(`كل اللي بيقروا ⁨«${esc(b.title)}»⁩ خلّصوه 🎉`, `Everyone reading “<bdi>${esc(b.title)}</bdi>” finished it 🎉`, `أنهاه كل من يقرأ ⁨«${esc(b.title)}»⁩ 🎉`) : L('الحلقة كلها خلّصته!', 'The whole circle finished it!', 'أنهته الحلقة كلها!')}</small>
             <h3 dir="auto">«${esc(b.title)}»</h3>
             <p class="muted">${L(`${L.count(ms.length, 'member')} وصلوا للآخر. برافو عليكم! 🎉`, `All ${ms.length} members reached the end. Well done! 🎉`, `وصل ${L.count(ms.length, 'member', 'nom')} إلى النهاية. أحسنتم! 🎉`)}</p>
             <div class="row-btns">${D.canWrite() ? `<button class="btn sm" data-act="to-done" data-b="${esc(b.id)}">${icon('check')}${L('انقلوه على «خلّصناها»', 'Move it to “Finished together”', 'انقلوه إلى «أنهيناها»')}</button>` : ''}${V.memoryBook ? `<button class="btn ghost sm" data-act="memory-book" data-b="${esc(b.id)}">${icon('trophy')}${L('ذكرى الكتاب', 'A keepsake', 'ذكرى الكتاب')}</button>` : ''}<button class="btn ghost sm" data-act="to-done-later" data-b="${esc(b.id)}">${L('بعدين', 'Later', 'لاحقًا')}</button></div>

@@ -38,7 +38,10 @@
         for (const [uid, e] of Object.entries(m || {})) if (e && uid !== me) addRx('r|' + n.id + '|' + rid, { t: (typeof ts[uid] === 'string' && ts[uid]) || r.at, kind: 'rrx', who: uid, nid: n.id, book, text: r.text || '', e });
       }
     }
-    for (const p of S.pokes.values()) if (p.to === me && p.from !== me) out.push({ t: p.at, kind: p.kind === 'cheer' ? 'cheer' : 'poke', who: p.from, b: p.b, wid: p.wid, why: p.why || '' });
+    // «اقرا معاهم»: a circle book I don't read never nags me (no nudge, plan change or headings line for it; its
+    // «كتاب جديد» line stays: the book page is where «اقرا معاهم» is)
+    const notMine = (bid) => !!bid && S.books.has(bid) && !G.reads(S.books.get(bid));
+    for (const p of S.pokes.values()) if (p.to === me && p.from !== me && !(p.kind !== 'cheer' && notMine(p.b))) out.push({ t: p.at, kind: p.kind === 'cheer' ? 'cheer' : 'poke', who: p.from, b: p.b, wid: p.wid, why: p.why || '' });
     const mine = new Set(S.msgs.filter((m) => m.by === me).map((m) => m.id));
     // chapters' discussions were taken out (2026-11-28): replies left in them have nowhere to open
     for (const m of S.msgs) if (m.re && mine.has(m.re) && m.by !== me && !/^hd-/.test(m.ch || '')) out.push({ t: m.at, kind: 'msgreply', who: m.by, b: m.b, ch: m.ch || 'gen', text: m.text });
@@ -47,7 +50,7 @@
     if (A.Hd && A.Hd.on()) {
       const g = new Map();
       for (const h of (S.heads || new Map()).values()) {
-        if (!h || h.by === me || !h.at || !S.books.has(h.b)) continue;
+        if (!h || h.by === me || !h.at || !S.books.has(h.b) || notMine(h.b)) continue;
         const k = `${h.by}|${h.b}|${String(h.at).slice(0, 10)}`;
         const x = g.get(k) || { t: h.at, kind: 'heads', who: h.by, b: h.b, book: S.books.get(h.b), n: 0, hs: [] };
         x.n++;
@@ -62,7 +65,7 @@
       }
     }
     for (const t of (S.throws || new Map()).values()) if (t.to === me && t.by !== me && A.Play) out.push({ t: t.at, kind: 'throw', who: t.by, it: t.it, th: t });
-    if (A.Off) for (const o of A.Off.items()) if (o.by !== me) out.push({ t: o.at, kind: 'off', who: o.by, o });
+    if (A.Off) for (const o of A.Off.items()) if (o.by !== me && !(o.kind === 'plan' && notMine(o.b))) out.push({ t: o.at, kind: 'off', who: o.by, o });
     // reactions to my «خلّص الورد / الكتاب»
     for (const r of (S.evrx || new Map()).values()) {
       const [kind, who, b] = String(r.k || '').split('|');

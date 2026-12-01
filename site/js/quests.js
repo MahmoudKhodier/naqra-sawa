@@ -16,7 +16,8 @@
   const SLOTS = ['read', 'people', 'think'];
 
   /* ---------- what there is to pick from ---------- */
-  const readingBooks = () => [...S.books.values()].filter((b) => (b.status || 'reading') === 'reading');
+  // circle books I read with the circle («اقرا معاهم»): a book I'm out of never makes a quest or a cheer
+  const readingBooks = () => [...S.books.values()].filter((b) => (b.status || 'reading') === 'reading' && G.reads(b));
   /* My portion for today: the earliest due of my current portions. */
   // a book resting after a «بداية جديدة» (round 36) comes last: its portion isn't asked for yet
   function mainPortion() {
@@ -182,7 +183,8 @@
       case 'wird':
       case 'catch': {
         const { b, w } = portionOf(x);
-        if (!b || !w) return evalQuest({ k: 'read', n: dayGoal() }, i);
+        // a book I stopped reading since this morning («اقرا معاهم»): some pages, not its portion
+        if (!b || !w || !G.reads(b)) return evalQuest({ k: 'read', n: dayGoal() }, i);
         const p = D.prog(b.id);
         // said as it stands now, not as it was picked this morning: a portion the plan moved on («بداية جديدة», round
         // 36) is no longer «الحق», it is today's portion
@@ -198,7 +200,8 @@
       }
       case 'read':
       case 'more': {
-        const { b, w } = portionOf(x);
+        const po = portionOf(x);
+        const { b, w } = po.b && !G.reads(po.b) ? {} : po;
         o.ic = x.k === 'more' ? 'flame' : 'scroll';
         o.need = x.n || dayGoal();
         o.have = pagesToday();

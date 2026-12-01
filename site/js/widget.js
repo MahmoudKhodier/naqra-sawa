@@ -11,7 +11,7 @@
 
   /* The main book, chosen like «اليوم» does: the reading book whose next portion of mine is due first. */
   W.primary = () => {
-    const reading = [...S.books.values()].filter((b) => (b.status || 'reading') === 'reading').sort((a, b) => String(b.addedAt).localeCompare(String(a.addedAt)));
+    const reading = [...S.books.values()].filter((b) => (b.status || 'reading') === 'reading' && G.reads(b)).sort((a, b) => String(b.addedAt).localeCompare(String(a.addedAt)));
     let primary = null;
     let best = '';
     for (const b of reading) {
@@ -34,6 +34,8 @@
     const base = { v: 1, lang: L.lang(), rtl: L.isAr(), day: U.today() };
     if (!D.joined()) return Object.assign(base, { empty: L('افتح نقرأ سوا وادخل حلقتك', 'Open Read Together and join your circle', 'افتح نقرأ سوا وادخل حلقتك') });
     const b = W.primary();
+    // the circle reads books, none of them with me («اقرا معاهم»): say where to pick one, not «no book»
+    if (!b && [...S.books.values()].some((x) => (x.status || 'reading') === 'reading')) return Object.assign(base, { empty: L('اختار كتاب تقراه مع الحلقة من «كتبنا»', 'Pick a book to read with the circle in “Our books”', 'اختر كتابًا تقرؤه مع الحلقة من «كتبنا»') });
     if (!b) return Object.assign(base, { empty: L('مفيش كتاب بنقراه دلوقتي — اختاروا كتاب سوا', 'No book being read right now — pick one together', 'لا يوجد كتاب نقرؤه الآن — اختاروا كتابًا معًا') });
     const out = Object.assign(base, { book: String(b.title || '').slice(0, 120), bookId: b.id });
     const prog = D.prog(b.id);
