@@ -89,7 +89,7 @@
     return api;
   };
   V.kindLabel = (k) =>
-    ({ hl: L('تظليل', 'Highlight'), note: L('ملاحظة', 'Note'), q: L('سؤال', 'Question'), quote: L('اقتباس', 'Quote'), take: L('خلاصة', 'Takeaway'), ink: L('خط إيدي', 'Handwriting', 'خط اليد') })[k] || L('ملاحظة', 'Note'); // ink: «قلم» shared with the circle (the news)
+    ({ hl: L('تظليل', 'Highlight'), note: L('ملاحظة', 'Note'), q: L('سؤال', 'Question'), quote: L('اقتباس', 'Quote'), take: L('خلاصة', 'Takeaway'), ink: L('خط إيد', 'Handwriting', 'خط اليد') })[k] || L('ملاحظة', 'Note'); // ink: «قلم» shared with the circle (the news)
   V.empty = (title, text, action = '') =>
     `<div class="empty"><span class="star8 faint"></span><b>${title}</b>${text ? `<p>${text}</p>` : ''}${action}</div>`;
 

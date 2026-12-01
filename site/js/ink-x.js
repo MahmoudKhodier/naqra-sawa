@@ -23,7 +23,7 @@
     return g || '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l3.6-.9L19.2 7.5a2 2 0 0 0-2.8-2.8L4.9 16.4z"/><path d="M14.6 6.6l2.8 2.8"/></svg>';
   };
   /* the kind's name on a record: mine as the pen calls it; a friend's (shared with the circle) in English is not «My …» */
-  X.kindName = (mine) => (mine !== false ? X.name() : L('خط إيدي', 'Handwriting', 'خط اليد'));
+  X.kindName = (mine) => (mine !== false ? X.name() : L('خط إيد', 'Handwriting', 'خط اليد'));
   /* «خط إيدي في ٣ صفحات» (mine: false when the pages are not all mine) */
   X.pagesLine = (n, mine) => `${X.kindName(mine)} ${L('في', 'on', 'في')} ${L.count(n, 'page')}`;
 

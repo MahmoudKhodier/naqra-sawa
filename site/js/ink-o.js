@@ -121,7 +121,7 @@
       const nm = D.name(d.by);
       const lit = pop && pop.id === d.id ? ' lit' : '';
       const cl = (v) => U.clamp(v / 100, 1.5, 98.5);
-      html += `<button class="inko-f oth${lit}" data-act="inko" data-id="${U.esc(d.id)}" style="--x0:${cl(bb[0])}%;--x1:${cl(bb[2])}%;top:${U.clamp(bb[1] / 100, 1.5, 98.5)}%" aria-label="${U.esc(L(`خط إيدي ⁨${nm}⁩ • ص ${L.num(d.page)}`, `⁨${nm}⁩’s handwriting • p. ${d.page}`, `خط يد ⁨${nm}⁩ • ص ${L.num(d.page)}`))}">${D.avatar(d.by, 'xs')}</button>`;
+      html += `<button class="inko-f oth${lit}" data-act="inko" data-id="${U.esc(d.id)}" style="--x0:${cl(bb[0])}%;--x1:${cl(bb[2])}%;top:${U.clamp(bb[1] / 100, 1.5, 98.5)}%" aria-label="${U.esc(L(`خط إيد ⁨${nm}⁩ • ص ${L.num(d.page)}`, `⁨${nm}⁩’s handwriting • p. ${d.page}`, `خط يد ⁨${nm}⁩ • ص ${L.num(d.page)}`))}">${D.avatar(d.by, 'xs')}</button>`;
     }
     return html;
   };
@@ -164,7 +164,7 @@
     el.className = 'inko-pop';
     el.setAttribute('role', 'dialog');
     const pen = A.InkUI && A.InkUI.ic ? A.InkUI.ic('ink', 'inko-ic') : '';
-    el.innerHTML = `${D.avatar(d.by, 'sm')}${pen}<span>${L(`خط إيدي <bdi>${U.esc(nm)}</bdi> • ص ${L.num(d.page)}`, `<bdi>${U.esc(nm)}</bdi>’s handwriting • p. ${d.page}`, `خط يد <bdi>${U.esc(nm)}</bdi> • ص ${L.num(d.page)}`)}</span>`;
+    el.innerHTML = `${D.avatar(d.by, 'sm')}${pen}<span>${L(`خط إيد <bdi>${U.esc(nm)}</bdi> • ص ${L.num(d.page)}`, `<bdi>${U.esc(nm)}</bdi>’s handwriting • p. ${d.page}`, `خط يد <bdi>${U.esc(nm)}</bdi> • ص ${L.num(d.page)}`)}</span>`;
     (face.closest('.rd') || document.body).appendChild(el); // in the reader: the paper's colours (night paper too)
     el.addEventListener('click', (e) => e.stopPropagation()); // a tap on the card itself leaves the reader's bars alone
     const r = face.getBoundingClientRect();

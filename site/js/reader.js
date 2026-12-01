@@ -3420,8 +3420,8 @@
   function aheadText(n, k) {
     if (!k) return L(`${L.count(n, 'note')} من الحلقة مستنياك في الصفحات الجاية`, `${n} note${n > 1 ? 's' : ''} from the circle wait for you ahead`, `${L.count(n, 'note')} من الحلقة بانتظارك في الصفحات القادمة`);
     const pg = L.count(k, 'page');
-    if (!n) return L(`خط إيدي في ${pg} من الحلقة مستنياك في الصفحات الجاية`, `Handwriting on ${k} page${k > 1 ? 's' : ''} from the circle waits for you ahead`, `خط يد في ${pg} من الحلقة بانتظارك في الصفحات القادمة`);
-    return L(`${L.count(n, 'note')} وخط إيدي في ${pg} من الحلقة مستنياك في الصفحات الجاية`, `${n} note${n > 1 ? 's' : ''} and handwriting on ${k} page${k > 1 ? 's' : ''} from the circle wait for you ahead`, `${L.count(n, 'note')} وخط يد في ${pg} من الحلقة بانتظارك في الصفحات القادمة`);
+    if (!n) return L(`خط إيد في ${pg} من الحلقة مستنياك في الصفحات الجاية`, `Handwriting on ${k} page${k > 1 ? 's' : ''} from the circle waits for you ahead`, `خط يد في ${pg} من الحلقة بانتظارك في الصفحات القادمة`);
+    return L(`${L.count(n, 'note')} وخط إيد في ${pg} من الحلقة مستنياك في الصفحات الجاية`, `${n} note${n > 1 ? 's' : ''} and handwriting on ${k} page${k > 1 ? 's' : ''} from the circle wait for you ahead`, `${L.count(n, 'note')} وخط يد في ${pg} من الحلقة بانتظارك في الصفحات القادمة`);
   }
   /* Is page p drawn as read (the portion bar, its stars, «الورد ٣ ✓»)? Counted this session (waiting for the next
      save, or on its way), saved, or kept on this phone for a save later (offline, a failed save). Only for
@@ -4498,7 +4498,7 @@
     people.sort((a, b2) => pcnt(b2) - pcnt(a) || D.name(a).localeCompare(D.name(b2)));
     const kOn = (k) => v === 'all' || (v === 'custom' && !f.hk.includes(k));
     const pOn = (u) => v === 'all' || (v === 'custom' && !f.hp.includes(u));
-    const KN = { hl: L('تظليلات', 'Highlights', 'تظليلات'), note: L('ملاحظات', 'Notes', 'ملاحظات'), q: L('أسئلة', 'Questions', 'أسئلة'), quote: L('اقتباسات', 'Quotes', 'اقتباسات'), react: L('ردود فعل', 'Reactions', 'ردود فعل'), head: L('عناوين', 'Headings', 'عناوين'), ink: L('خط إيدي', 'Handwriting', 'خط اليد') };
+    const KN = { hl: L('تظليلات', 'Highlights', 'تظليلات'), note: L('ملاحظات', 'Notes', 'ملاحظات'), q: L('أسئلة', 'Questions', 'أسئلة'), quote: L('اقتباسات', 'Quotes', 'اقتباسات'), react: L('ردود فعل', 'Reactions', 'ردود فعل'), head: L('عناوين', 'Headings', 'عناوين'), ink: L('خط الحلقة', 'Circle handwriting', 'خط الحلقة') };
     const rxN = [...S.reacts.values()].filter((r) => r.b === st.bookId && r.by !== S.me && r.e).length;
     const hdN = A.Hd ? A.Hd.hand(st.bookId).filter((h) => h.by !== S.me).length : 0;
     const pre = [['all', L('الكل', 'All')], ['mine', L('بتاعي بس', 'Only mine', 'إضافاتي فقط')], ['none', L('صفحة نضيفة', 'Clean page', 'صفحة نظيفة')]];
