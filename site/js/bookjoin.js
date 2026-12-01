@@ -1,0 +1,202 @@
+/* «اقرا معاهم» (owner's pick «ب», 2026-12-01): each member picks the circle books they read with the circle.
+   The choice is `prog.in` on my own progress doc (game.js G.reads): an ISO time = I joined the book then, 0 = «مش
+   دلوقتي» / left, missing = no choice yet (the adder is in; a new book has nobody else; an older one keeps whoever
+   already read in it). Here: the faces of who reads a book (V.readerFaces), joining (V.joinBook: before the plan's
+   second portion at once, later through V.joinSheet(bid, 'book') in v-home.js), leaving with «رجّعها»
+   (V.leaveBook), «مش دلوقتي» (V.skipBook), whether I answered (V.bookAsked), and the one-time step for the books
+   that were there before (V.bookJoinStep): an old book I never opened is out, said once in a calm moment. Progress,
+   notes and XP never change with any of it. */
+(function () {
+  'use strict';
+  const A = window.A;
+  const { U, L, S, D, V, G } = A;
+  const esc = U.esc;
+  const icon = U.icon;
+
+  const cid = () => (A.P && A.P.circle && A.P.circle() && A.P.circle().id) || '';
+  const title = (b) => `⁨${esc((b && b.title) || '')}⁩`;
+  const circleBook = (bid) => (bid && !D.isPrivate(bid) && S.books && S.books.get(bid)) || null;
+
+  /** Up to `max` small faces of who reads the book with the circle, and how many: «٣ بيقروه». */
+  V.readerFaces = (b, max = 4) => {
+    const rs = b ? G.readers(b) : [];
+    const n = rs.length;
+    const shown = rs.slice(0, max);
+    const more = n - shown.length;
+    const line = !n
+      ? L('لسه محدش بيقراه', 'Nobody is reading it yet', 'لم يبدأه أحد بعد')
+      : n === 1
+        ? L('واحد بيقراه', '1 reading it', 'واحد يقرؤه')
+        : L(`${L.num(n)} بيقروه`, `${n} reading it`, `${L.num(n)} يقرؤونه`);
+    const avs = shown.length ? `<span class="rf-avs">${shown.map((u) => D.avatar(u, 'xs')).join('')}${more > 0 ? `<i>+${L.num(more)}</i>` : ''}</span>` : '';
+    return `<span class="rf${n ? '' : ' none'}">${avs}<small>${line}</small></span>`;
+  };
+
+  /** True once I answered about the book (an `in` that is not null) or I added it. */
+  V.bookAsked = (b) => {
+    if (!b) return false;
+    if (D.isPrivate(b.id) || (b.addedBy && b.addedBy === S.me)) return true;
+    const p = D.prog(b.id);
+    return !!p && p.in !== undefined && p.in !== null;
+  };
+
+  /** «اقرا معاهم»: in at once while the plan is on its first portion (or has none); past that, the sheet asks where
+      to start (V.joinSheet 'book' saves `in` with the start). */
+  V.joinBook = async (bid) => {
+    const b = circleBook(bid);
+    if (!b || !D.canWrite()) return;
+    const grp = G.groupCurrent(b);
+    if (grp && G.wirds(b).indexOf(grp) >= 1) return V.joinSheet(bid, 'book');
+    try {
+      await D.saveProg(bid, { in: U.nowIso() });
+    } catch (e) {
+      return;
+    }
+    U.chime && U.chime('ok');
+    U.toast(L(`تمام! إنت بتقرا ${title(b)} مع الحلقة 👏`, `Done! You're reading ${title(b)} with the circle 👏`, `تمّ! أنت تقرأ ${title(b)} مع الحلقة 👏`));
+  };
+
+  /* «مش هكمّل معاهم دلوقتي»: out of the book (never on Today, never late); «رجّعها» puts back the `in` it had. */
+  let undoLeave = null;
+  V.leaveBook = async (bid) => {
+    const b = circleBook(bid);
+    if (!b || !D.canWrite()) return;
+    const p = D.prog(bid);
+    const prev = p && p.in !== undefined ? p.in : null;
+    try {
+      await D.saveProg(bid, { in: 0 });
+    } catch (e) {
+      return;
+    }
+    undoLeave = { bid, prev, at: Date.now() };
+    U.toast(
+      `${icon('book')}<span>${L(
+        `مش هيظهرلك ${title(b)} في «اليوم» ولا هيقولك متأخر. ترجعله في أي وقت من «كتبنا»`,
+        `${title(b)} won't show on Today or say you're late. Come back to it any time from “Our books”`,
+        `لن يظهر لك ${title(b)} في «اليوم» ولن يقول إنك متأخر. تعود إليه في أي وقت من «كتبنا»`,
+      )}</span><button type="button" class="lnk undo" data-act="book-leave-undo">${L('رجّعها', 'Undo', 'تراجع')}</button>`,
+      'undo',
+    );
+  };
+  V.actions['book-leave-undo'] = async () => {
+    const u = undoLeave;
+    undoLeave = null;
+    if (!u || Date.now() - u.at > 60000) return;
+    await D.saveProg(u.bid, { in: u.prev }).catch(() => {});
+    U.toast(L('رجع زي ما كان ↩️', 'Back as it was ↩️', 'عاد كما كان ↩️'));
+  };
+
+  /** «مش دلوقتي» on a book I never answered about: out, and it folds away in «كتبنا». */
+  V.skipBook = async (bid) => {
+    const b = circleBook(bid);
+    if (!b || !D.canWrite()) return;
+    try {
+      await D.saveProg(bid, { in: 0 });
+    } catch (e) {
+      return;
+    }
+    U.toast(L('تمام، مش دلوقتي. لو غيّرت رأيك هتلاقيه في «كتبنا»', "OK, not now. If you change your mind it's in “Our books”", 'حسنًا، ليس الآن. لو غيّرت رأيك فستجده في «كتبنا»'));
+  };
+
+  V.actions['book-join'] = (a) => V.joinBook(a.dataset.b);
+  V.actions['book-leave'] = (a) => V.leaveBook(a.dataset.b);
+  V.actions['book-skip'] = (a) => V.skipBook(a.dataset.b);
+
+  /* ---------- the one-time step for the books that were there before «اقرا معاهم» ----------
+     Once per phone, circle and member, after books, progress and members have loaded: every circle book being read,
+     added before G.JOIN_V (or with no date), not added by me, with no answer of mine and nothing read in it gets
+     `in: 0` (written, so every phone counts the same readers). The books moved wait in bookJoinAsk:<circle>:<me>
+     until one sheet tells me, at the next calm moment («اليوم» or «كتبنا», no sheet, the book closed); then gone. */
+  const MIG = () => (cid() && S.me ? `bookJoinMig:${cid()}:${S.me}` : '');
+  const ASK = () => (cid() && S.me ? `bookJoinAsk:${cid()}:${S.me}` : '');
+  const loaded = () => S.loaded && ['books', 'prog', 'members'].every((k) => S.loaded[k]);
+  V.bookJoinStep = () => {
+    const k = MIG();
+    if (!k || U.store.get(k, null)) return null;
+    if (window.NAQRA_ALL_READ || !loaded() || !D.joined() || !D.canWrite() || navigator.onLine === false) return null;
+    const ids = [];
+    for (const b of S.books.values()) {
+      if (!b || D.isPrivate(b.id) || (b.status || 'reading') !== 'reading') continue;
+      if (b.addedBy && b.addedBy === S.me) continue;
+      if (b.addedAt && (U.isoKey(b.addedAt) || '') >= G.JOIN_V) continue;
+      const p = D.prog(b.id);
+      if (p && p.in !== undefined && p.in !== null) continue;
+      if (G.hasRead(p)) continue;
+      ids.push(b.id);
+    }
+    U.store.set(k, U.nowIso());
+    if (ids.length) {
+      ids.forEach((id) => D.saveProg(id, { in: 0 }).catch(() => {}));
+      U.store.set(ASK(), ids);
+      askSoon();
+    }
+    return ids;
+  };
+
+  const calm = () => {
+    if ((V.sheets && V.sheets.length) || (A.R && A.R.isOpen && A.R.isOpen()) || document.hidden) return false;
+    if (A.Play && A.Play.busy && A.Play.busy()) return false;
+    return !!V.state && (V.state.route === 'home' || V.state.route === 'books') && !!document.querySelector('.shell #screen');
+  };
+  let asking = null;
+  let askT = 0;
+  /** The sheet, once: the books the step moved that I still don't read (a book joined meanwhile is left out). Not
+      a calm moment yet: looks again a little later while it waits (closing a sheet re-draws nothing). */
+  const ask = () => {
+    const key = ASK();
+    if (!key || asking) return false;
+    const ids = U.store.get(key, null);
+    if (!ids) return false;
+    if (!calm()) {
+      clearTimeout(askT);
+      askT = setTimeout(ask, 2500);
+      return false;
+    }
+    U.store.del(key);
+    const bs = ids.map((id) => circleBook(id)).filter((b) => b && !G.reads(b));
+    if (!bs.length) return false;
+    asking = V.sheet({
+      title: L('كتب لسه ما بدأتهاش', "Books you haven't started", 'كتب لم تبدأها بعد'),
+      cls: 'bj-s',
+      html: `<p class="js-lead">${L(
+        'الكتب دي مش هتظهرلك في «اليوم» ومش هيقولك متأخر فيها. لو حابب تقرا حاجة منهم مع الحلقة:',
+        "These books won't show on Today and won't say you're late in them. To read one of them with the circle:",
+        'هذه الكتب لن تظهر لك في «اليوم» ولن يُقال إنك متأخر فيها. لو أحببت أن تقرأ شيئًا منها مع الحلقة:',
+      )}</p>
+        <ul class="bj-list">${bs
+          .map(
+            (b) => `<li class="bj-row">${V.cover(b, 'xs')}<span class="bj-t"><b dir="auto">${esc(b.title)}</b>${V.readerFaces(b)}</span><button type="button" class="pill bj-in" data-bj="${esc(b.id)}">${L('اقرا معاهم', 'Read along', 'اقرأ معهم')}</button></li>`,
+          )
+          .join('')}</ul>
+        <div class="row-btns foot"><button type="button" class="btn" data-close>${L('تمام', 'OK', 'حسنًا')}</button></div>`,
+      onMount: (body, api) => {
+        body.addEventListener('click', (e) => {
+          const j = e.target.closest('[data-bj]');
+          if (!j) return;
+          api.close();
+          V.joinBook(j.dataset.bj);
+        });
+      },
+    });
+    asking.onClose = () => (asking = null);
+    return true;
+  };
+  const askSoon = () => {
+    clearTimeout(askT);
+    askT = setTimeout(ask, 700);
+  };
+  V.after.push(() => {
+    if (ASK() && U.store.get(ASK(), null)) askSoon();
+  });
+
+  let stepT = 0;
+  let stepDone = ''; // the step's key once it is known to be done (no store read on every change after that)
+  D.onChange(() => {
+    const k = MIG();
+    if (!k || k === stepDone) return;
+    if (U.store.get(k, null)) return void (stepDone = k);
+    clearTimeout(stepT);
+    stepT = setTimeout(() => V.bookJoinStep(), 800);
+  });
+  window.addEventListener('online', () => setTimeout(() => V.bookJoinStep(), 1500));
+})();
