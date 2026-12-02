@@ -198,7 +198,7 @@ final class InboxCheck {
                             .setContentTitle(title(e, lang))
                             .setAutoCancel(true)
                             .setCategory(NotificationCompat.CATEGORY_SOCIAL)
-                            .setContentIntent(Launch.pending(ctx, nid, "inbox", null, 0));
+                            .setContentIntent(Launch.pending(ctx, nid, "inbox", null, 0, e.optString("circle", "")));
                     String circle = e.optString("circle", "");
                     if (!circle.isEmpty()) b.setSubText(circle);
                     if (!body.isEmpty()) b.setContentText(body).setStyle(new NotificationCompat.BigTextStyle().bigText(body));
@@ -211,6 +211,8 @@ final class InboxCheck {
             for (int i = list.size() - 1; i >= 0 && shown < 5; i--, shown++) style.addLine(title(list.get(i), lang));
             if (list.size() > shown) style.setSummaryText(InboxText.more(list.size() - shown, lang));
             String sum = InboxText.summary(list.size(), lang);
+            String one = list.get(0).optString("circle", ""); // all from one circle: open that one's
+            for (JSONObject e : list) if (!one.equals(e.optString("circle", ""))) one = "";
             NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL)
                     .setSmallIcon(R.drawable.ic_stat_naqra)
                     .setColor(color)
@@ -220,7 +222,7 @@ final class InboxCheck {
                     .setStyle(style)
                     .setAutoCancel(true)
                     .setCategory(NotificationCompat.CATEGORY_SOCIAL)
-                    .setContentIntent(Launch.pending(ctx, SUMMARY_ID, "inbox", null, 0));
+                    .setContentIntent(Launch.pending(ctx, SUMMARY_ID, "inbox", null, 0, one));
             nm.notify(SUMMARY_ID, b.build());
             return 1;
         } catch (SecurityException se) {

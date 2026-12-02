@@ -6,6 +6,7 @@
  *   node tests/e2e/together.js
  */
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 const H = require('./harness');
@@ -136,10 +137,10 @@ const closeAll = async (p) => {
       await H.shot(a, 'together-recap');
       await closeAll(a);
       // shown by itself once a week
-      await a.evaluate(() => window.A.U.store.del('circleRecap:' + window.A.S.me));
+      await a.evaluate(() => window.A.U.store.del(window.A.V.recapKey ? window.A.V.recapKey() : 'circleRecap:' + window.A.S.me));
       await a.evaluate(() => window.A.V.checkRecap());
       await T(1800);
-      const ws = await a.evaluate(() => window.A.U.store.get('circleRecap:' + window.A.S.me, ''));
+      const ws = await a.evaluate(() => window.A.U.store.get(window.A.V.recapKey ? window.A.V.recapKey() : 'circleRecap:' + window.A.S.me, ''));
       const shown = await a.$('.circle-recap');
       const isFri = await a.evaluate(() => window.A.U.parseD(window.A.U.today()).getDay() === 5);
       // on any day but Friday it's last week's, which is empty here: nothing to show
@@ -301,6 +302,172 @@ const closeAll = async (p) => {
       assert(!r.locked && !/اقتباس حرق/.test(r.t), 'the recap shows a page ahead: ' + r.locked);
       assert(/سؤال مفتوح/.test(r.open), 'a question with only a deleted reply is not open: ' + r.open.slice(0, 200));
       return locks.join(' | ');
+    });
+
+    // pictures for the owner: PICS=<folder> (default: the shots folder)
+    const PICS = process.env.PICS || H.SHOTS;
+    const savePic = async (pg, name, d, o) => {
+      const b64 = await pg.evaluate(async ([d, o]) => {
+        const blob = await window.A.V.recapCard(d, o);
+        const buf = new Uint8Array(await blob.arrayBuffer());
+        let s = '';
+        for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+        return { type: blob.type, b64: btoa(s) };
+      }, [d, o]);
+      fs.mkdirSync(PICS, { recursive: true });
+      fs.writeFileSync(path.join(PICS, name + '.png'), Buffer.from(b64.b64, 'base64'));
+      return b64.type;
+    };
+    let picD;
+    await step('«ابعتها صورة» picks: the week\'s most-liked notes and highlights + a pinned one; no question, no «ليا بس», nothing past most of the circle', async () => {
+      await closeAll(a);
+      await a.evaluate((id) => window.A.D.saveProg(id, () => ({ last: 12 })), bk2); // أحمد 12, بسمة 10, يوسف 3
+      const uids = { a: await a.evaluate(() => window.A.S.me), b: await b.evaluate(() => window.A.S.me), c: await c.evaluate(() => window.A.S.me) };
+      // بسمة has a character (a face on the picture), أحمد his first letter
+      await b.evaluate(() => window.A.D.updateMe(() => ({ emoji: '🐢' })));
+      await until(a, 'بسمة\'s character', (u) => (window.A.S.members.get(u) || {}).emoji === '🐢', uids.b);
+      const mk = (pg, o) =>
+        pg.evaluate(async ([bid, o]) => {
+          const { D, S, U } = window.A;
+          const id = D.newId();
+          await D.set(`notes/${id}`, Object.assign({ b: bid, rect: null, by: S.me, at: U.nowIso(), likes: {}, replies: {} }, o));
+          return id;
+        }, [bk2, o]);
+      const now = new Date().toISOString();
+      const ids = {
+        nB: await mk(b, { page: 2, kind: 'note', text: 'سطر بسمة الحلو عن الصبر والقراية كل يوم', likes: { [uids.a]: now, [uids.c]: now }, rx: { [uids.a]: '❤️', [uids.c]: '❤️' } }),
+        nC: await mk(c, { page: 3, kind: 'hl', text: 'تظليل يوسف', likes: { [uids.a]: now, [uids.b]: now } }),
+        // past بسمة and يوسف: two of three haven't got there, though it has the most likes
+        nSpoil: await mk(a, { page: 11, kind: 'quote', text: 'حرق على الحلقة', likes: { [uids.b]: now, [uids.c]: now, x: now } }),
+        nQ: await mk(b, { page: 3, kind: 'q', text: 'سؤال كبير', likes: { [uids.a]: now, [uids.c]: now, x: now, y: now } }),
+        nPin: await mk(c, { page: 1, kind: 'note', text: 'ملاحظة متثبّتة من زمان', at: new Date(Date.now() - 20 * 864e5).toISOString() }),
+      };
+      // a «ليا بس» note of mine, with words and likes
+      await a.evaluate(async (bid) => {
+        const { D, S, U } = window.A;
+        await D.mutate(`data/users/${S.me}/priv`, () => {
+          const cur = S.priv || {};
+          return Object.assign({}, cur, { notes: Object.assign({}, cur.notes, { pv1: { b: bid, page: 1, kind: 'note', text: 'سر ليا بس', at: U.nowIso(), priv: true, likes: { x: U.nowIso() } } }) });
+        });
+      }, bk2);
+      await until(a, 'notes arrived', (x) => Object.values(x).every((id) => window.A.S.notes.has(id)), ids);
+      await a.evaluate(async (nid) => {
+        const { D, S, U, V } = window.A;
+        await D.set('meta/circle', Object.assign({}, V.clean(S.circle || {}), { pins: [{ nid, until: '', by: S.me, at: U.nowIso() }] }));
+      }, ids.nPin);
+      await until(a, 'pinned', (nid) => window.A.V.pinnedIds().has(nid), ids.nPin);
+      picD = await a.evaluate(() => window.A.V.recapPicture(window.A.U.weekStart()));
+      const got = picD.notes.map((n) => n.id);
+      const all = JSON.stringify(picD);
+      assert(picD.circle === 'حلقة سوا' && /–/.test(picD.range), 'circle/week: ' + picD.circle + ' ' + picD.range);
+      assert(picD.total > 0 && picD.portions >= 1, 'numbers: ' + picD.total + '/' + picD.portions);
+      const names = picD.people.map((p) => p.name);
+      assert(names.includes('أحمد') && names.includes('بسمة') && !/@/.test(all), 'people: ' + names.join(','));
+      assert(!got.includes(ids.nSpoil) && !/حرق على الحلقة/.test(all), 'a page past most of the circle is on it');
+      assert(!got.includes(ids.nQ) && !picD.notes.some((n) => n.kind === 'q' || n.kind === 'take'), 'a question/takeaway is on it');
+      assert(!/سر ليا بس/.test(all), 'a «ليا بس» note is on it');
+      assert(!/حرق خمستاشر|حرق ستاشر|اقتباس حرق/.test(all), 'my own spoilers are on it');
+      const pin = picD.notes.find((n) => n.pin);
+      assert(pin && pin.id === ids.nPin, 'the pinned note: ' + JSON.stringify(picD.notes.map((n) => [n.id, n.pin])));
+      const week = picD.notes.filter((n) => !n.pin);
+      assert(week.length === 2 && week.every((n) => n.rx >= 2 && n.book && n.page), 'the week\'s two: ' + JSON.stringify(week.map((n) => [n.text, n.rx, n.book, n.page])));
+      assert(week.some((n) => n.id === ids.nB && n.rxTop === '❤️'), 'the most-liked note: ' + JSON.stringify(week.map((n) => n.text)));
+      return picD.notes.map((n) => `${n.who}: ${n.text.slice(0, 16)} (${n.rx})${n.pin ? ' 📌' : ''}`).join(' | ');
+    });
+
+    await step('«ابعتها صورة» in the recap: one 1080×1920 picture, light and night, sent as a PNG', async () => {
+      await closeAll(a);
+      await a.evaluate(() => window.A.V.circleRecap(window.A.U.weekStart()));
+      await a.waitForSelector('.circle-recap [data-act="recap-pic"]');
+      const label = await a.$eval('.circle-recap [data-act="recap-pic"]', (e) => e.textContent.trim());
+      assert(label === 'ابعتها صورة', 'button: ' + label);
+      await a.$eval('.circle-recap [data-act="recap-pic"]', (e) => e.scrollIntoView({ block: 'center' }));
+      await T(700);
+      fs.mkdirSync(PICS, { recursive: true });
+      await a.screenshot({ path: path.join(PICS, '1-recap-with-button.png') });
+      await a.click('.circle-recap [data-act="recap-pic"]');
+      await a.waitForSelector('#rp-prev img', { timeout: 10000 });
+      const img = await a.$eval('#rp-prev img', (e) => ({ w: e.naturalWidth, h: e.naturalHeight }));
+      assert(img.w === 1080 && img.h === 1920, 'picture size ' + JSON.stringify(img));
+      await T(500);
+      await a.screenshot({ path: path.join(PICS, '2-picture-sheet.png') });
+      // night look from the dots, kept for next time
+      await a.click('[data-rp-theme="night"]');
+      await until(a, 'night kept', () => window.A.U.store.get('recapPic', '') === 'night');
+      await a.waitForSelector('#rp-prev img');
+      await T(400);
+      await a.screenshot({ path: path.join(PICS, '2b-picture-sheet-night.png') });
+      const shared = await a.evaluate(async () => {
+        let got = null;
+        navigator.canShare = () => true;
+        navigator.share = async (d) => (got = { text: d.text, files: (d.files || []).map((f) => f.type + ':' + f.size + ':' + f.name) });
+        document.querySelector('[data-rp-share]').click();
+        for (let i = 0; i < 50 && !got; i++) await new Promise((r) => setTimeout(r, 100));
+        return got;
+      });
+      assert(shared && shared.files.length === 1 && /^image\/png:\d{5,}:naqra-sawa-week\.png$/.test(shared.files[0]) && /حلقة سوا/.test(shared.text), 'shared: ' + JSON.stringify(shared));
+      await a.click('[data-rp-theme="paper"]');
+      await closeAll(a);
+      // the pictures themselves
+      assert((await savePic(a, '3-picture-light', picD, { theme: 'paper' })) === 'image/png', 'not a PNG');
+      await savePic(a, '4-picture-night', picD, { theme: 'night' });
+      await a.evaluate(() => window.A.L.set('en'));
+      const en = await a.evaluate(() => window.A.V.recapPicture(window.A.U.weekStart()));
+      await savePic(a, '5-picture-english', en, { theme: 'paper' });
+      await a.evaluate(() => window.A.L.set('eg'));
+      return `${img.w}×${img.h}, ${shared.files[0]}`;
+    });
+
+    await step('The week\'s recap pops up by itself in each of my circles (seen in one doesn\'t hide the other\'s)', async () => {
+      await closeAll(a);
+      // a day of the week the recap is about (Friday: this week; else last week), with reading in it
+      const day = await a.evaluate(() => {
+        const { U } = window.A;
+        const ws = U.parseD(U.today()).getDay() === 5 ? U.weekStart() : U.addDays(U.weekStart(), -7);
+        return U.addDays(ws, 1);
+      });
+      const first = await a.evaluate(() => window.A.P.circle().id);
+      await a.evaluate((d) => window.A.D.addPagesToday(3, 0, d), day);
+      await a.evaluate(() => {
+        for (const k of Object.keys(localStorage)) if (k.startsWith('qs:circleRecap:')) localStorage.removeItem(k);
+        window.A.V.checkRecap();
+      });
+      await a.waitForSelector('.circle-recap', { timeout: 5000 });
+      await closeAll(a);
+      // my second circle, with reading that week too
+      await a.evaluate(async () => {
+        const c = await window.A.P.createCircle('حلقة العيلة');
+        window.A.U.store.set('circle', typeof c === 'string' ? c : c.id);
+        location.reload();
+      });
+      await a.waitForFunction((cid) => window.A && window.A.P && window.A.P.circle && window.A.P.circle() && window.A.P.circle().id !== cid && (document.getElementById('join-name') || window.A.D.joined()), first, { timeout: 20000 });
+      if (await a.$('#join-name')) {
+        await a.fill('#join-name', 'أحمد');
+        await a.click('#join-form button[type=submit]');
+      }
+      await a.waitForSelector('.shell #screen', { timeout: 15000 });
+      await a.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
+      await closeAll(a);
+      // (a member's days live on their profile, the same in every circle: the reading above is there too)
+      await until(a, 'my reading that week here too', (d) => ((window.A.S.members.get(window.A.S.me) || {}).days || {})[d] >= 3, day);
+      await a.evaluate(() => window.A.V.checkRecap());
+      await T(1900);
+      const shown = !!(await a.$('.circle-recap'));
+      const t = shown ? await a.$eval('.circle-recap', (e) => e.textContent) : '';
+      await closeAll(a);
+      // back to the first circle for the rest
+      await a.evaluate((cid) => {
+        window.A.U.store.set('circle', cid);
+        location.reload();
+      }, first);
+      await a.waitForFunction((cid) => window.A && window.A.P && window.A.P.circle && window.A.P.circle() && window.A.P.circle().id === cid && window.A.D.joined(), first, { timeout: 20000 });
+      await a.waitForSelector('.shell #screen', { timeout: 15000 });
+      await T(2000); // its own recap was seen: nothing pops up
+      const again = !!(await a.$('.circle-recap'));
+      await closeAll(a);
+      assert(shown && /أحمد/.test(t), 'the second circle\'s recap did not pop up: ' + t.slice(0, 120));
+      assert(!again, 'the first circle\'s recap popped up again');
+      return 'both circles';
     });
 
     await step('English and no console errors', async () => {

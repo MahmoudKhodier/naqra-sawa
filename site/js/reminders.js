@@ -37,6 +37,28 @@
     };
   };
 
+  /* Today's reading is done: some portion of mine is due today or was marked done today, and no book I read has a
+     portion waiting that started by today (late or under way). Then today's reminder is left out (tomorrow's stays). */
+  const doneForToday = () => {
+    const G = A.G, t = U.today();
+    let any = false;
+    try {
+      for (const b of A.S.books.values()) {
+        if ((b.status || 'reading') !== 'reading' || A.D.isPrivate(b.id) || !G.reads(b)) continue;
+        const ws = G.wirds(b);
+        if (!ws.length) continue;
+        const w = G.myCurrent(b);
+        if (w && w.start <= t) return false;
+        const p = A.D.prog(b.id);
+        if (ws.some((x) => x.due === t) || Object.values((p && p.done) || {}).some((d) => U.isoKey(d) === t)) any = true;
+      }
+    } catch (e) {
+      return false;
+    }
+    return any;
+  };
+  R.doneForToday = doneForToday;
+
   async function scheduleNative(hour) {
     const LN = P.plugin('LocalNotifications');
     const perm = await LN.requestPermissions();
@@ -45,17 +67,19 @@
     const t = text();
     const G = A.G;
     const cfg = G && G.offCfg ? G.offCfg() : { none: true };
-    if (cfg.none) {
+    const skip = doneForToday();
+    if (cfg.none && !skip) {
       await LN.schedule({ notifications: [{ id: NOTIF_ID, title: t.title, body: t.body, isExactNotification: false, schedule: { on: { hour, minute: 0 }, repeats: true, allowWhileIdle: true } }] });
       return;
     }
-    // The circle has days off: one reminder per reading day for the next three weeks, none on the days off
-    // (scheduled again every time the app starts and when the days off change).
+    // The circle has days off, or today's portion is done: one reminder per reading day for the next three weeks,
+    // none on the days off nor today (scheduled again every time the app starts, when the days off or the plan
+    // change, and when today's reading is done or undone).
     const now = Date.now();
     const list = [];
     for (let i = 0; i < AHEAD; i++) {
       const day = U.addDays(U.today(), i);
-      if (G.isOff(day, cfg)) continue;
+      if ((i === 0 && skip) || G.isOff(day, cfg)) continue;
       const at = U.parseD(day);
       at.setHours(hour, 0, 0, 0);
       if (at.getTime() <= now) continue;
@@ -112,6 +136,16 @@
     if (p.on && P.native && P.plugin('LocalNotifications')) scheduleNative(p.hour).catch(() => {});
   };
   R.reschedule = R.boot; // the circle's days off changed
+  // «خلّصته» (or undoing it), a new day, or a changed text: schedule again, so a reminder never rings for a portion
+  // already read today and always says what is true when it rings
+  let seenDay = null;
+  V.after = V.after || [];
+  V.after.push(() => {
+    if (!A.S.loaded || !A.S.loaded.books || !pref().on || !P.native) return;
+    const k = U.today() + (doneForToday() ? ':done:' : ':') + text().body;
+    if (seenDay !== null && k !== seenDay) R.reschedule();
+    seenDay = k;
+  });
 
   const dailySettings = () => {
     if (!R.available()) {
@@ -271,7 +305,9 @@
     };
   };
 
-  /* A tapped notification or widget: open «الجديد ليك», «اليوم», or the book. */
+  /* A tapped notification or widget: open «الجديد ليك», «اليوم», or the book. A notification from another of my
+     circles (its name comes with it, `r.circle`) opens that circle first: the app restarts in it, as «بدّل» does,
+     and its «الجديد ليك» opens after the restart (`launchInbox`). A name two of my circles share stays here. */
   IN.launch = async () => {
     const p = inboxPlug();
     if (!p || !p.takeLaunch) return;
@@ -279,9 +315,24 @@
     try {
       r = await p.takeLaunch();
     } catch (e) {}
+    const after = U.store.get('launchInbox', null);
+    if ((!r || !r.open) && after) {
+      U.store.set('launchInbox', null);
+      if (after.c === U.store.get('circle', null) && Date.now() - after.at < 120000) r = { open: 'inbox' };
+    }
     if (!r || !r.open) return;
     for (let i = 0; i < 60 && !(A.S.phase === 'ready' && A.S.loaded.books && A.D.joined()); i++) await new Promise((ok) => setTimeout(ok, 250));
     if (!A.D.joined()) return;
+    if (r.open === 'inbox' && r.circle && A.CIRCLE) {
+      const cur = A.CIRCLE;
+      const curName = (P.circle && P.circle() && P.circle().name) || cur.name;
+      const same = (A.CIRCLES || []).filter((c) => c.name === r.circle);
+      if (curName !== r.circle && same.length === 1 && same[0].id !== cur.id) {
+        U.store.set('launchInbox', { c: same[0].id, at: Date.now() });
+        U.store.set('circle', same[0].id);
+        return location.reload();
+      }
+    }
     if (r.open === 'book' && r.book && A.S.books.get(r.book)) {
       if (A.R.isOpen() && A.R.current && A.R.current().bookId === r.book) return;
       if (A.R.isOpen()) A.R.close();

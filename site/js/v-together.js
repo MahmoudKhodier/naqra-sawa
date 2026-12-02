@@ -195,20 +195,156 @@
         ${w.finished.length ? `<p class="gold-t">${icon('trophy')}${L('خلّصنا:', 'We finished:', 'أنهينا:')} ${w.finished.map((b) => `<bdi>«${esc(b.title)}»</bdi>`).join(L('، ', ', '))}</p>` : ''}
         ${w.best ? `<div class="recap-best"><small class="eyebrow">${L('أحلى حاجة اتكتبت الأسبوع ده', 'Best thing written this week', 'أجمل ما كُتب هذا الأسبوع')}</small>${V.noteCard(w.best.n, { showBook: true })}</div>` : ''}
         ${w.open.length ? `<div class="cr-open"><small class="eyebrow">${L('أسئلة لسه مستنية رد', 'Questions still waiting for an answer', 'أسئلة ما زالت تنتظر ردًا')}</small>${w.open.map((n) => V.noteCard(n, { showBook: true })).join('')}</div>` : ''}
+        ${w.total && V.recapCard ? `<button class="btn ghost full cr-pic" data-act="recap-pic" data-ws="${esc(w.ws)}">${icon('share')}<span>${L('ابعتها صورة', 'Send it as a picture', 'أرسلها صورة')}</span></button>` : ''}
         <button class="btn gold full" data-close autofocus>${L('يلا على الأسبوع الجاي', 'On to next week', 'هيا إلى الأسبوع القادم')}</button>
       </div>`,
     });
   };
+
+  /* ---------- the week as a picture for the circle's WhatsApp group (owner's pick, 2026-12-02) ----------
+     What goes on it: the circle and the week, pages and portions, who read, and the week's most-liked notes and
+     highlights (questions and takeaways stay out) plus a pinned note, each with its book and page. Never a «ليا بس»
+     note (those live in priv, not in S.notes) nor one in a private book; nothing on a page past most of the
+     circle's readers of that book («من غير حرق» for the group that will see it), nor past my own reach; names as
+     the app shows them (the nick). The drawing is V.recapCard (story.js). */
+  const PIC_KINDS = ['note', 'hl', 'quote'];
+  const reachOf = (bid, u) => {
+    if (u === S.me) return D.reach(bid);
+    const p = D.prog(bid, u);
+    if (!p) return 0;
+    if (p.finished) return Infinity;
+    let r = p.last || 0;
+    for (const x of p.seen || []) r = Math.max(r, x[1]);
+    const book = S.books.get(bid);
+    if (book && p.done) for (const w of G.wirds(book)) if (p.done[w.id]) r = Math.max(r, w.to);
+    return r;
+  };
+  // most of the book's readers (the author counts) have got to the note's page
+  const mostReached = (n) => {
+    const book = S.books.get(n.b);
+    if (!book || !n.page) return !!book;
+    const rs = readersOf(book);
+    if (!rs.includes(n.by)) rs.push(n.by);
+    const got = rs.filter((u) => u === n.by || reachOf(n.b, u) >= n.page).length;
+    return got * 2 > rs.length;
+  };
+  const picOk = (n) =>
+    !!n && PIC_KINDS.includes(n.kind) && !n.priv && !n.deleted && !!S.books.get(n.b) && !D.isPrivate(n.b) && S.members.has(n.by) &&
+    !!(String(n.text || '').trim() || n.crop) && !(V.isSpoiler && V.isSpoiler(n)) && mostReached(n);
+  // reactions as the note's pill counts them (a like without an emoji is 👍; none from the author)
+  const rxOf = (n) => {
+    const by = {};
+    let k = 0;
+    for (const [u, v] of Object.entries(n.likes || {})) {
+      if (!v || u === n.by) continue;
+      const e = (n.rx && n.rx[u]) || '👍';
+      by[e] = (by[e] || 0) + 1;
+      k++;
+    }
+    const top = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
+    return { n: k, top: top ? top[0] : '' };
+  };
+  V.recapPicture = (ws) => {
+    const w = weekOf(ws);
+    const inWeek = (iso) => {
+      const k = U.isoKey(iso);
+      return !!k && k >= w.ws && k <= w.we;
+    };
+    const item = (n, pin) => {
+      const r = rxOf(n);
+      return { id: n.id, kind: n.kind, kindLabel: V.kindLabel(n.kind), who: D.name(n.by), text: String(n.text || '').trim(), crop: n.crop || '', book: (S.books.get(n.b) || {}).title || '', page: n.page || 0, rx: r.n, rxTop: r.top, pin: !!pin };
+    };
+    const week = [...S.notes.values()]
+      .filter((n) => picOk(n) && inWeek(n.at))
+      .map((n) => ({ n, r: rxOf(n).n }))
+      .sort((a, b) => b.r - a.r || !!String(b.n.text || '').trim() - !!String(a.n.text || '').trim() || String(b.n.at).localeCompare(String(a.n.at)));
+    const notes = week.slice(0, 2).map((x) => item(x.n));
+    const pinned = V.pinnedIds ? [...V.pinnedIds()].reverse().map((id) => S.notes.get(id)).find((n) => picOk(n) && !notes.some((x) => x.id === n.id)) : null;
+    if (pinned) notes.push(item(pinned, true));
+    else if (week[2]) notes.push(item(week[2].n));
+    const c = (A.P && A.P.circle && A.P.circle()) || S.circle || {};
+    return {
+      circle: c.name || '',
+      range: `${L.dayShort(w.ws)} – ${L.dayShort(w.we)}`,
+      total: w.total,
+      portions: w.portions,
+      full: w.full,
+      people: w.rows.filter((r) => r.pages).map((r) => {
+        const m = S.members.get(r.u) || {};
+        const nm = D.name(r.u);
+        return { name: nm, emoji: m.emoji || '', letter: Array.from(nm.trim())[0] || '؟', col: D.color(r.u), pages: r.pages };
+      }),
+      notes,
+    };
+  };
+  V.recapShare = (ws) => {
+    const d = V.recapPicture(ws);
+    let theme = U.store.get('recapPic', 'paper') === 'night' ? 'night' : 'paper';
+    let url = null, gen = 0;
+    const api = V.sheet({
+      title: L('ملخص الأسبوع صورة', 'The week as a picture', 'ملخص الأسبوع صورة'),
+      html: `<div class="story-prev no-swipe" id="rp-prev"><div class="inv-ph"></div></div>
+        <div class="st-quick"><div class="st-themes" role="group" aria-label="${L('الشكل', 'Look', 'الشكل')}">${[['paper', '#f7f1e3', L('ورق', 'Paper', 'ورق')], ['night', '#141a33', L('ليلي', 'Night', 'ليلي')]].map(([k, c, t]) => `<button class="st-th${theme === k ? ' on' : ''}" data-rp-theme="${k}" style="--c:${c}" aria-label="${t}" title="${t}"></button>`).join('')}</div></div>
+        <p class="muted sm rp-note">${L('من غير ملاحظات «ليا بس»، ومن غير حاجة في صفحات أغلب الحلقة لسه موصلتلهاش.', 'No “just me” notes, and nothing from pages most of the circle hasn’t reached yet.', 'بلا ملاحظات «لي فقط»، وبلا شيء من صفحات لم يصل إليها أغلب الحلقة بعد.')}</p>
+        <button class="btn full" data-rp-share>${icon('share')}<span>${L('ابعت', 'Send', 'أرسل')}</span></button>`,
+      onMount(body) {
+        const draw = async () => {
+          const g = ++gen;
+          const box = body.querySelector('#rp-prev');
+          box.classList.add('busy');
+          const blob = await V.recapCard(d, { theme });
+          if (g !== gen || api.closed) return;
+          if (url) URL.revokeObjectURL(url);
+          url = URL.createObjectURL(blob);
+          api.blob = blob;
+          box.classList.remove('busy');
+          box.innerHTML = `<img src="${url}" alt="${esc(L('ملخص الأسبوع', 'The week', 'ملخص الأسبوع'))}">`;
+        };
+        draw();
+        body.addEventListener('click', async (e) => {
+          const t = e.target.closest('[data-rp-theme]');
+          if (t) {
+            theme = t.dataset.rpTheme;
+            U.store.set('recapPic', theme);
+            body.querySelectorAll('[data-rp-theme]').forEach((b) => b.classList.toggle('on', b === t));
+            return draw();
+          }
+          if (!e.target.closest('[data-rp-share]')) return;
+          try {
+            const blob = api.blob || (await V.recapCard(d, { theme }));
+            await V.sharePicture(blob, 'naqra-sawa-week.png', L(`أسبوعنا في «${d.circle}»: ${L.count(d.total, 'page')} مع بعض 📚`, `Our week in “${d.circle}”: ${d.total} pages together 📚`, `أسبوعنا في «${d.circle}»: ${L.count(d.total, 'page')} معًا 📚`), L('ابعت ملخص الأسبوع', 'Send the week', 'أرسل ملخص الأسبوع'));
+          } catch (er) {
+            if (er && er.name !== 'AbortError') console.warn('recap picture', er);
+          }
+        });
+      },
+    });
+    api.onClose = () => url && URL.revokeObjectURL(url);
+  };
+  V.actions['recap-pic'] = (a) => V.recapShare(a.dataset.ws);
   // Friday: this week's recap; later in the week: last week's, if it hasn't been seen.
   const recapWeek = () => {
     const ws = U.weekStart();
     return U.parseD(U.today()).getDay() === 5 ? ws : U.addDays(ws, -7);
   };
   V.actions['circle-recap'] = (a) => V.circleRecap(a.dataset.ws);
-  // Shown by itself once per week (instead of the old Saturday recap of my own numbers).
+  // Shown by itself once per week (instead of the old Saturday recap of my own numbers), in each of my circles:
+  // the «seen» mark is per circle and member. The old mark (per member only, before 2026-12-02) counts once for
+  // the first circle opened after the update, then goes.
+  const recapKey = () => {
+    const c = (A.P && A.P.circle && A.P.circle()) || A.CIRCLE || S.circle || {};
+    const key = 'circleRecap:' + (c.id || '') + ':' + S.me;
+    const old = U.store.get('circleRecap:' + S.me, null);
+    if (old) {
+      U.store.del('circleRecap:' + S.me);
+      if (!U.store.get(key, '')) U.store.set(key, old);
+    }
+    return key;
+  };
+  V.recapKey = recapKey;
   V.checkRecap = () => {
     const ws = recapWeek();
-    const key = 'circleRecap:' + S.me;
+    const key = recapKey();
     if (U.store.get(key, '') === ws) return;
     const w = weekOf(ws);
     if (!w.total) return;
