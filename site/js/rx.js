@@ -52,9 +52,24 @@
   };
   const kinds = {};
   V.rxKind = (name, def) => (kinds[name] = def);
-  /* Reactions made with no connection wait on this phone (and show as made) until they go through. */
-  const QKEY = () => 'rxQueue:' + S.me;
-  const queue = () => U.store.get(QKEY(), []) || [];
+  /* Reactions made with no connection wait on this phone (and show as made) until they go through, in a box per
+     circle (rxQueue:<circle>:<me>): sent in another circle they would be refused there and lost. The old box
+     (rxQueue:<me>, before 2026-12-02) is read once into the circle open then, where it would have gone before. */
+  const OLD_QKEY = () => 'rxQueue:' + S.me;
+  const circleId = () => (A.P && A.P.circle && A.P.circle() && A.P.circle().id) || '';
+  const QKEY = () => (circleId() && S.me ? `rxQueue:${circleId()}:${S.me}` : OLD_QKEY());
+  const queue = () => {
+    const k = QKEY();
+    if (k !== OLD_QKEY()) {
+      const old = U.store.get(OLD_QKEY(), null);
+      if (old) {
+        const q = U.store.get(k, []) || [];
+        U.store.set(k, [...q, ...old.filter((o) => !q.some((x) => x.kind === o.kind && x.id === o.id))]);
+        U.store.del(OLD_QKEY());
+      }
+    }
+    return U.store.get(k, []) || [];
+  };
   const queued = (kind, id) => queue().find((q) => q.kind === kind && q.id === id);
   // (a reaction someone left on their own thing, from before that was stopped, doesn't count or show)
   const listOf = (kind, id) => {
@@ -71,7 +86,7 @@
   const offlineError = (er) => !er || !er.code || !['invalid_argument', 'too_large', 'quota_exceeded', 'resource_exhausted'].includes(er.code);
   let flushing = false;
   V.rxFlush = async () => {
-    if (flushing || !S.me || !navigator.onLine) return;
+    if (flushing || !S.me || !circleId() || !navigator.onLine) return;
     const q = queue();
     if (!q.length) return;
     flushing = true;

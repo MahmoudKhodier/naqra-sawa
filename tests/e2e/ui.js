@@ -218,10 +218,11 @@ async function touchDrag(cdp, pts, stepMs = 16) {
         const w = await p.evaluate(() => {
           const A = window.A;
           A.U.store.set(`inkOut:${A.P.circle().id}:${A.S.me}`, { 'x~3': { b: 'x', page: 3, s: [] }, 'x~4': { b: 'x', page: 4, s: [] } });
-          A.U.store.set('rxQueue:' + A.S.me, [{ kind: 'note', id: 'nx', e: '👍', at: 1 }]);
+          A.U.store.set('rxQueue:' + A.S.me, [{ kind: 'note', id: 'nx', e: '👍', at: 1 }]); // the old box, before one per circle
+          A.U.store.set(`rxQueue:${A.P.circle().id}:${A.S.me}`, [{ kind: 'note', id: 'ny', e: '❤️', at: 2 }]);
           return A.Auth.waiting();
         });
-        assert(w.ink === 2 && w.rx === 1, 'counted: ' + JSON.stringify(w));
+        assert(w.ink === 2 && w.rx === 2, 'counted: ' + JSON.stringify(w));
         for (let i = 0; i < 3 && (await p.$('.sheet-wrap')); i++) await p.keyboard.press('Escape').then(() => T(300));
         await p.evaluate(() => window.A.V.go('settings'));
         await p.click('[data-auth="signout"]');
@@ -236,8 +237,51 @@ async function touchDrag(cdp, pts, stepMs = 16) {
           const A = window.A;
           A.U.store.del(`inkOut:${A.P.circle().id}:${A.S.me}`);
           A.U.store.del('rxQueue:' + A.S.me);
+          A.U.store.del(`rxQueue:${A.P.circle().id}:${A.S.me}`);
         });
         await p.context().setOffline(false);
+      }
+    });
+
+    await step('Sign-out counts reading waiting in another circle on this phone, and says where it is', async () => {
+      await p.context().setOffline(true);
+      try {
+        const w = await p.evaluate(() => {
+          const { U } = window.A;
+          U.store.set('outbox:' + window.A.P.circle().id, []);
+          U.store.set('outbox:circle-elsewhere', [{ b: 'x', seen: [3, 4, 5], last: 5, n: 3, secs: 0, day: U.today() }]);
+          return window.A.Auth.waiting();
+        });
+        assert(w.pages === 3 && w.away === 3, 'counted: ' + JSON.stringify(w));
+        for (let i = 0; i < 3 && (await p.$('.sheet-wrap')); i++) await p.keyboard.press('Escape').then(() => T(300));
+        await p.evaluate(() => window.A.V.go('settings'));
+        await p.click('[data-auth="signout"]');
+        await p.waitForSelector('.sheet [data-yes]', { timeout: 8000 });
+        const txt = await p.textContent('.sheet');
+        assert(/قراية/.test(txt) && /حلقة تانية/.test(txt), 'no warning for the other circle: ' + txt.slice(0, 200));
+        await p.keyboard.press('Escape');
+        await T(400);
+        assert(await p.$('.shell'), 'signed out anyway');
+      } finally {
+        await p.evaluate(() => window.A.U.store.del('outbox:circle-elsewhere'));
+        await p.context().setOffline(false);
+      }
+    });
+
+    await step('Sign-out says a private book\'s file kept only on this phone goes with it', async () => {
+      await p.evaluate(() => window.A.D.putLocalBook('my-zzui', new Uint8Array([37, 80, 68, 70]).buffer));
+      try {
+        for (let i = 0; i < 3 && (await p.$('.sheet-wrap')); i++) await p.keyboard.press('Escape').then(() => T(300));
+        await p.evaluate(() => window.A.V.go('settings'));
+        await p.click('[data-auth="signout"]');
+        await p.waitForSelector('.sheet [data-yes]', { timeout: 8000 });
+        const txt = await p.textContent('.sheet');
+        assert(/لوحدك/.test(txt) && /تختار الملف/.test(txt) && !/ما اتحفظتش/.test(txt), 'no line about the file: ' + txt.slice(0, 240));
+        await p.keyboard.press('Escape');
+        await T(400);
+        assert(await p.$('.shell'), 'signed out anyway');
+      } finally {
+        await p.evaluate(() => window.A.D.cacheDel(['lb:my-zzui']));
       }
     });
 

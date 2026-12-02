@@ -410,28 +410,51 @@
   /* Reading that could not be saved (offline, a failed request) waits on this device until a save works, even
      after the book is closed: {b, seen: pages for the book's progress, last, n: pages for today's count, secs, day}. */
   const obxKey = () => 'outbox:' + ((A.P && A.P.circle && A.P.circle() && A.P.circle().id) || '');
+  D.outboxKey = obxKey;
+  /* A long time offline: entries of the same book and day fold into one (sending them together does the same:
+     pages joined, the furthest place, counts and seconds added), so nothing is ever dropped. */
+  const obxFold = (list) => {
+    const by = new Map();
+    for (const e of list) {
+      const k = e.b + '|' + e.day;
+      const m = by.get(k);
+      if (!m) by.set(k, Object.assign({}, e, { seen: [...(e.seen || [])] }));
+      else {
+        for (const p of e.seen || []) if (!m.seen.includes(p)) m.seen.push(p);
+        m.last = Math.max(m.last || 0, e.last || 0);
+        m.n = (m.n || 0) + (e.n || 0);
+        m.secs = (m.secs || 0) + (e.secs || 0);
+      }
+    }
+    return [...by.values()];
+  };
   D.outboxAdd = (e) => {
     if (!e || (!(e.seen && e.seen.length) && !e.n && !e.secs && !e.last)) return;
-    const list = U.store.get(obxKey(), []);
+    let list = U.store.get(obxKey(), []);
     list.push(Object.assign({ day: U.today() }, e));
-    U.store.set(obxKey(), list.slice(-300));
+    if (list.length > 300) list = [list[0], ...obxFold(list.slice(1))]; // the first may be on its way: left as it is
+    U.store.set(obxKey(), list);
   };
-  D.outboxCount = () => U.store.get(obxKey(), []).reduce((t, e) => t + Math.max(e.n || 0, (e.seen && e.seen.length) || 0), 0);
+  /* Pages waiting in the open circle's outbox, or in the one under `key` (Auth.waiting counts every circle's). */
+  D.outboxCount = (key) => (U.store.get(key || obxKey(), []) || []).reduce((t, e) => t + Math.max(e.n || 0, (e.seen && e.seen.length) || 0), 0);
   D.outboxHas = (b, p) => U.store.get(obxKey(), []).some((e) => e.b === b && e.seen && e.seen.includes(p));
   D.outboxSeen = (b) => new Set(U.store.get(obxKey(), []).flatMap((e) => (e.b === b && e.seen) || [])); // a book's pages waiting here
   let obxRun = null;
   async function sendOutbox() {
-    let list = U.store.get(obxKey(), []);
+    const key = obxKey();
+    let list = U.store.get(key, []);
     while (list.length && D.canWrite() && D.joined()) {
       const e = list[0];
       if (e.seen && e.seen.length) {
         await D.saveProg(e.b, (c) => ({ seen: U.rangesAdd(c.seen, e.seen), last: Math.max(c.last || 1, e.last || 0) }));
-        e.seen = [];
-        U.store.set(obxKey(), list);
+        // read the box again: reading that came in while that was saving is only there (only ever added after the first)
+        list = U.store.get(key, []);
+        if (list[0]) list[0].seen = [];
+        U.store.set(key, list);
       }
       if (e.n || e.secs) await D.addPagesToday(e.n || 0, e.secs || 0, e.day);
-      list = U.store.get(obxKey(), []).slice(1);
-      U.store.set(obxKey(), list);
+      list = U.store.get(key, []).slice(1);
+      U.store.set(key, list);
     }
   }
   D.flushOutbox = () => {
@@ -560,6 +583,14 @@
     const have = new Set(keys);
     for (const id of todo) onDevice.set(id, have.has('lb:' + id));
     return true;
+  };
+  /* Private books (any circle) whose PDF is kept only on this phone: signing out deletes these files. */
+  D.localOnlyCount = async () => {
+    try {
+      return ((await idbBlobs('readonly', (s) => s.getAllKeys())) || []).filter((k) => /^lb:my-/.test(k)).length;
+    } catch (e) {
+      return 0;
+    }
   };
 
   /* Remove one of my private books: its files first (so nothing is left behind if that fails), then its

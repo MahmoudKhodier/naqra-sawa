@@ -452,6 +452,41 @@ const closeAll = async (p) => {
       return warn ? 'offline note: ' + warn : 'no warning';
     });
 
+    await step('Reactions wait per circle: one made offline is kept in this circle\'s box, another circle\'s stays there, the old box goes out here', async () => {
+      const id6g = await a.evaluate(() => [...window.A.S.notes.values()].find((n) => n.text === 'من غير نت').id);
+      const ids = await a.evaluate(() => ({ cid: window.A.P.circle().id, me: window.A.S.me }));
+      const here = `rxQueue:${ids.cid}:${ids.me}`, old = 'rxQueue:' + ids.me, other = `rxQueue:circle-elsewhere:${ids.me}`;
+      await closeAll(a);
+      await a.evaluate(() => window.A.V.go('circle'));
+      const pill = `.feed .ncard:has([data-nid="${id6g}"]) [data-rx="note"]`;
+      await a.waitForSelector(pill);
+      await a.context().setOffline(true);
+      let box;
+      try {
+        await a.click(pill); // 👍 again = take it back, queued
+        await T(600);
+        box = await a.evaluate(([h, o]) => ({ here: (window.A.U.store.get(h, []) || []).length, old: window.A.U.store.get(o, null) }), [here, old]);
+        // a reaction made in another circle, and one left in the old box (one per member) by an older version
+        await a.evaluate(([h, o, x, id]) => {
+          const { U } = window.A;
+          U.store.set(h, []);
+          U.store.set(x, [{ kind: 'note', id: 'note-elsewhere', e: '😮', at: 1 }]);
+          U.store.set(o, [{ kind: 'note', id, e: '❤️', at: 2 }]);
+        }, [here, old, other, id6g]);
+      } finally {
+        await a.context().setOffline(false);
+      }
+      assert(box.here === 1 && !box.old, 'the offline reaction is not in this circle\'s box: ' + JSON.stringify(box));
+      await T(300);
+      await a.evaluate(() => window.A.V.rxFlush());
+      await until(b, 'Sara gets ❤️ from the old box', (x) => Object.values(((window.A.S.notes.get(x) || {}).rx) || {}).includes('❤️'), id6g, 15000);
+      const left = await a.evaluate(([h, o, x]) => ({ here: (window.A.U.store.get(h, []) || []).length, old: window.A.U.store.get(o, null), other: window.A.U.store.get(x, []) }), [here, old, other]);
+      assert(!left.here && !left.old, 'boxes not emptied: ' + JSON.stringify(left));
+      assert(left.other.length === 1 && left.other[0].id === 'note-elsewhere', 'the other circle\'s reaction was touched: ' + JSON.stringify(left.other));
+      await a.evaluate((x) => window.A.U.store.del(x), other);
+      return JSON.stringify(left);
+    });
+
     await step('A chat message or a reply that cannot go out comes back in its box, with a warning each time', async () => {
       const id6g = await a.evaluate(() => [...window.A.S.notes.values()].find((n) => n.text === 'من غير نت').id); // the note from the step before
       const ctxA = a.context();

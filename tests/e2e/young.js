@@ -377,6 +377,42 @@ const readHere = async (p) => {
       await closeAll(a);
     });
 
+    await step('The outbox keeps reading added while it sends, and a long time offline (301 saves) drops nothing', async () => {
+      await closeAll(b);
+      const r = await b.evaluate(async (id) => {
+        const { D, U } = window.A;
+        const key = 'outbox:' + window.A.P.circle().id;
+        const has = (p) => U.rangesHas((D.prog(id) || {}).seen, p);
+        const before = [38, 39].map(has);
+        // p. 38 waits; while it is being saved, p. 39 is read and can't be saved either (it joins the box then)
+        U.store.set(key, [{ b: id, seen: [38], last: 0, n: 0, secs: 0, day: U.today() }]);
+        const save = D.saveProg;
+        let once = false;
+        D.saveProg = async (...a) => {
+          const w = save(...a);
+          if (!once) (once = true), D.outboxAdd({ b: id, seen: [39], last: 0, n: 0, secs: 0 });
+          return w;
+        };
+        try {
+          await D.flushOutbox();
+          await D.flushOutbox();
+        } finally {
+          D.saveProg = save;
+        }
+        const race = { before, after: [38, 39].map(has), left: U.store.get(key, []).length };
+        // 301 saves of different pages with no connection (nothing sends in between: all in one go)
+        const k2 = 'zz-long';
+        for (let p = 1; p <= 301; p++) D.outboxAdd({ b: k2, seen: [p], last: p, n: 1, secs: 20 });
+        const long = { pages: D.outboxSeen(k2).size, first: D.outboxHas(k2, 1), count: D.outboxCount(), boxes: U.store.get(key, []).length };
+        U.store.set(key, []);
+        return { race, long };
+      }, bookId);
+      assert(!r.race.before[0] && !r.race.before[1], 'test pages already read: ' + JSON.stringify(r.race));
+      assert(r.race.after[0] && r.race.after[1] && !r.race.left, 'reading added while sending was lost: ' + JSON.stringify(r.race));
+      assert(r.long.pages === 301 && r.long.first && r.long.count === 301 && r.long.boxes <= 300, 'a long outbox dropped reading: ' + JSON.stringify(r.long));
+      return JSON.stringify(r);
+    });
+
     await step('English and no console errors', async () => {
       await b.evaluate(() => window.A.L.set('en'));
       const errs = [...(a.__errors || []), ...(b.__errors || [])].filter((e) => !/favicon|fonts|404/.test(e));

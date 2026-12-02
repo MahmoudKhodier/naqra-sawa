@@ -7,20 +7,27 @@
   const icon = U.icon;
   const Auth = (A.Auth = {});
   const app = () => document.getElementById('app');
-  /* What waits on this phone to reach the server: reading pages (the outbox), inked pages (inkOut:<circle>:<me>, in
-     any circle, and the old inkOut:<me>) and queued reactions (rxQueue:<me>). Sign-out empties them all. */
+  /* What waits on this phone to reach the server, in every circle (sign-out empties them all): reading pages
+     (outbox:<circle>; `away` = those in circles other than the open one, which only go out from there), inked pages
+     (inkOut:<circle>:<me> and the old inkOut:<me>) and queued reactions (rxQueue:<circle>:<me> and the old rxQueue:<me>). */
   Auth.waiting = () => {
     const me = S.me || '';
-    let ink = 0, rx = 0;
+    const here = D.outboxKey ? D.outboxKey() : '';
+    let ink = 0, rx = 0, pages = 0, away = 0;
     try {
       for (const k of Object.keys(localStorage)) {
         if (!me || !k.startsWith('qs:')) continue;
         const key = k.slice(3);
-        if (key === 'rxQueue:' + me) rx += (U.store.get(key, []) || []).length;
+        if (key === 'rxQueue:' + me || (key.startsWith('rxQueue:') && key.endsWith(':' + me))) rx += (U.store.get(key, []) || []).length;
         else if (key === 'inkOut:' + me || (key.startsWith('inkOut:') && key.endsWith(':' + me))) ink += Object.keys(U.store.get(key, null) || {}).length;
+        else if (key.startsWith('outbox:') && D.outboxCount) {
+          const n = D.outboxCount(key);
+          pages += n;
+          if (key !== here) away += n;
+        }
       }
     } catch (e) {}
-    return { pages: (D.outboxCount && D.outboxCount()) || 0, ink, rx };
+    return { pages, away, ink, rx };
   };
 
   const shell = (inner) => `<div class="onboard"><div class="ob-art" aria-hidden="true"><span class="star8 gold big"></span><span class="star8 lapis"></span><span class="star8 jade sm"></span><span class="star8 rubric xs"></span></div>
@@ -173,18 +180,25 @@
       }
     } else if (a === 'signout') {
       // What waits only on this phone (no connection) would be lost — signing out empties it: reading (the
-      // outbox), ink (inkOut:<circle>:<me>, any circle) and reactions (rxQueue:<me>). Try once more, then ask.
+      // outbox, any circle), ink (inkOut:<circle>:<me>, any circle) and reactions (rxQueue:<circle>:<me>). Try once
+      // more, then ask. It also deletes the files of private books kept only on this phone (D.localOnlyCount).
       let w = Auth.waiting();
-      if (w.pages || w.ink || w.rx) {
+      const files = D.localOnlyCount ? await D.localOnlyCount() : 0;
+      if (w.pages || w.ink || w.rx || files) {
         await Promise.all([D.flushOutbox && w.pages ? D.flushOutbox() : 0, A.Ink && A.Ink.sendNow && w.ink ? A.Ink.sendNow() : 0, V.rxFlush && w.rx ? V.rxFlush() : 0].map((x) => Promise.resolve(x).catch(() => {})));
         w = Auth.waiting();
         const rxN = (n) => L(`${L.num(n)} ${n === 1 || n > 10 ? 'تفاعل' : n === 2 ? 'تفاعلين' : 'تفاعلات'}`, `${n} reaction${n === 1 ? '' : 's'}`, `${L.num(n)} ${n === 1 || n > 10 ? 'تفاعل' : n === 2 ? 'تفاعلان' : 'تفاعلات'}`);
         const what = [
-          w.pages ? L(`قراية ${L.count(w.pages, 'page')}`, `reading (${w.pages} pages)`, `قراءة ${L.count(w.pages, 'page')}`) : '',
+          w.pages ? L(`قراية ${L.count(w.pages, 'page')}`, `reading (${w.pages} pages)`, `قراءة ${L.count(w.pages, 'page')}`) + (w.away ? L(` (${L.count(w.away, 'page')} منهم في حلقة تانية: افتحها والنت شغال عشان تتبعت)`, ` (${w.away} of them in another circle: open it while online to send them)`, ` (${L.count(w.away, 'page')} منها في حلقة أخرى: افتحها والاتصال متاح لتُرسل)`) : '') : '',
           w.ink ? L(`خط إيدك على ${L.count(w.ink, 'page')}`, `your handwriting on ${w.ink} page${w.ink === 1 ? '' : 's'}`, `خط يدك على ${L.count(w.ink, 'page')}`) : '',
           w.rx ? rxN(w.rx) : '',
         ].filter(Boolean).join(L('، ', ', ', '، '));
-        if (what && !(await V.confirm(L(`فيه حاجات لسه ما اتحفظتش على النت: ${what}. لو خرجت دلوقتي هتضيع. استنى لما النت يرجع، ولا تخرج برضه؟`, `Some things haven't reached the server yet: ${what}. Signing out now loses them. Wait until you're online, or sign out anyway?`, `توجد أشياء لم تُحفظ على الخادم بعد: ${what}. الخروج الآن يُضيّعها. انتظر عودة الاتصال، أم تخرج على أي حال؟`), L('اخرج برضه', 'Sign out anyway', 'اخرج على أي حال'), true))) return;
+        const msg = [
+          what ? L(`فيه حاجات لسه ما اتحفظتش على النت: ${what}. لو خرجت دلوقتي هتضيع.`, `Some things haven't reached the server yet: ${what}. Signing out now loses them.`, `توجد أشياء لم تُحفظ على الخادم بعد: ${what}. الخروج الآن يُضيّعها.`) : '',
+          files ? L(`ملفات الكتب اللي بتقراها لوحدك متخزّنة على الموبايل ده بس (${L.count(files, 'book')})، والخروج بيمسحها: بعد ما تدخل هتختار الملف تاني (ملاحظاتك وتقدّمك محفوظين).`, `Your private books' files (${files}) are kept only on this phone and signing out deletes them: after signing in you'll pick the file again (your notes and progress stay saved).`, `ملفات كتبك الخاصة محفوظة على هذا الهاتف فقط (${L.count(files, 'book')})، والخروج يحذفها: بعد الدخول ستختار الملف مجددًا (ملاحظاتك وتقدّمك محفوظة).`) : '',
+          what ? L('استنى لما النت يرجع، ولا تخرج برضه؟', "Wait until you're online, or sign out anyway?", 'انتظر عودة الاتصال، أم تخرج على أي حال؟') : L('تخرج برضه؟', 'Sign out anyway?', 'أتخرج على أي حال؟'),
+        ].filter(Boolean).join(' ');
+        if ((what || files) && !(await V.confirm(msg, L('اخرج برضه', 'Sign out anyway', 'اخرج على أي حال'), true))) return;
       }
       // Android app: stop the cheer/reply notifications, forget this phone on the server, empty the widget.
       if (A.Remind && A.Remind.beforeSignOut) await A.Remind.beforeSignOut();
