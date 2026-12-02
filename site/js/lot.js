@@ -26,13 +26,22 @@
       const s = document.createElement('script');
       s.src = 'vendor/lottie_light.min.js';
       s.onload = () => res(window.lottie);
-      s.onerror = rej;
+      s.onerror = (e) => {
+        lib = null; // offline: tried again next time
+        s.remove();
+        rej(e);
+      };
       document.head.appendChild(s);
     });
     return lib;
   }
   const data = (code) => {
-    if (!jsons.has(code)) jsons.set(code, fetch('anim/' + code + '.json').then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.status)))));
+    if (!jsons.has(code)) {
+      const p = fetch('anim/' + code + '.json').then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.status))));
+      // a failed fetch (offline) is not kept: the next draw tries again, so the emoji moves once back online
+      p.catch(() => jsons.get(code) === p && jsons.delete(code));
+      jsons.set(code, p);
+    }
     return jsons.get(code);
   };
   Lot.preload = (codes) => codes.forEach((c) => data(c).catch(() => {}));
@@ -75,6 +84,7 @@
       for (const e of entries) {
         const r = e.target._lot;
         if (!r || !r.anim || r.still) continue;
+        r.seen = e.isIntersecting;
         if (e.isIntersecting && !document.hidden) r.anim.play();
         else r.anim.pause();
       }
@@ -125,7 +135,8 @@
     }
   }, 8000);
   document.addEventListener('visibilitychange', () => {
-    for (const r of pool.values()) if (r.anim && !r.still) document.hidden ? r.anim.pause() : r.svg && r.svg.isConnected && r.anim.play();
+    // back in the app: only the ones on screen play again (the observer keeps whether each is in view, `seen`)
+    for (const r of pool.values()) if (r.anim && !r.still) document.hidden ? r.anim.pause() : r.svg && r.svg.isConnected && r.seen !== false && r.anim.play();
   });
   /* after every render, and in sheets */
   if (A.V) {

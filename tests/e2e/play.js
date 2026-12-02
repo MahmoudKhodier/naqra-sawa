@@ -417,8 +417,54 @@ const closeAll = async (p) => {
       await b.evaluate(() => window.A.R.close(true));
     });
 
+    await step('Animated emoji: a failed fetch is tried again on the next draw; coming back to the app plays only the ones on screen', async () => {
+      await closeAll(a);
+      const code = '1f42c'; // 🐬: shown nowhere else in this suite
+      let blocked = 0;
+      const handler = (route) => (blocked++, route.abort());
+      await a.route('**/anim/' + code + '.json', handler);
+      const put = (key, top) =>
+        a.evaluate(([code, key, top]) => {
+          let box = document.getElementById('lot-t-' + key);
+          if (box) box.remove();
+          box = document.createElement('div');
+          box.id = 'lot-t-' + key;
+          box.style.cssText = `position:fixed;top:${top}px;left:10px;width:60px;height:60px;z-index:99`;
+          box.innerHTML = `<i class="lot" style="display:block;width:60px;height:60px" data-lot="${code}" data-fb="🐬" data-key="${key}"></i>`;
+          document.body.appendChild(box);
+          window.A.Lot.mount(box);
+        }, [code, key, top]);
+      await put('t1', 100);
+      await until(a, 'the still emoji (offline)', () => { const e = document.querySelector('#lot-t-t1 .lot'); return e && e.textContent === '🐬' && !e.classList.contains('lot-wait'); });
+      assert(blocked >= 1, 'the fetch was not tried');
+      await a.unroute('**/anim/' + code + '.json', handler);
+      await put('t1', 100); // the next draw of the same screen
+      await until(a, 'animated once back online', () => !!document.querySelector('#lot-t-t1 .lot svg'), null, 8000);
+      // one on screen, one far below it
+      await put('t2', 4000);
+      await until(a, 'the one below drawn', () => !!document.querySelector('#lot-t-t2 .lot svg'), null, 8000);
+      await until(a, 'the one below paused', () => { const r = document.querySelector('#lot-t-t2 .lot')._lot; return r && r.anim && r.anim.isPaused; });
+      const after = await a.evaluate(async () => {
+        const flip = (h) => {
+          Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+          document.dispatchEvent(new Event('visibilitychange'));
+        };
+        flip(true);
+        await new Promise((r) => setTimeout(r, 100));
+        flip(false);
+        await new Promise((r) => setTimeout(r, 300));
+        delete document.hidden;
+        const st = (k) => document.querySelector('#lot-t-' + k + ' .lot')._lot.anim.isPaused;
+        return { on: st('t1'), off: st('t2') };
+      });
+      assert(after.on === false, 'the one on screen did not play again: ' + JSON.stringify(after));
+      assert(after.off === true, 'the one off screen plays after coming back: ' + JSON.stringify(after));
+      await a.evaluate(() => document.querySelectorAll('[id^="lot-t-"]').forEach((e) => e.remove()));
+      return JSON.stringify(after);
+    });
+
     await step('No console errors', async () => {
-      const errs = [...(a.__errors || []), ...(b.__errors || [])].filter((e) => !/favicon|fonts|404/.test(e));
+      const errs = [...(a.__errors || []), ...(b.__errors || [])].filter((e) => !/favicon|fonts|404|1f42c/.test(e)); // 1f42c: blocked on purpose (offline emoji)
       assert(!errs.length, errs.slice(0, 4).join('\n'));
     });
   } finally {
