@@ -425,7 +425,15 @@
      «إنت مع الحلقة 👏» when I'm with it). A tap opens the book page, as the dots did. */
   function bookBar(b, ws, w, behind, cp) {
     if (ws.length < 2) return '';
-    const doneN = ws.filter((x) => /done/.test(G.wirdStatus(b, x))).length;
+    const sts = ws.map((x) => G.wirdStatus(b, x));
+    const doneN = sts.filter((s) => /done/.test(s)).length;
+    // started with the circle («ابدأ مع الحلقة من الورد ٥» / «كمّل مع الحلقة», round 41): the portions before my
+    // start («قبل ما تنضم» / «فوّتها») are passed, not read — a grey stretch at the bar's start, my mark at my start
+    // after it (where G.myCurrent puts me, as the others' faces), never at 0% beside «إنت مع الحلقة 👏». From the
+    // start at my pace they are still ahead of me. «ورا ضهرك» counts only what I finished.
+    const s0 = G.startOf(b);
+    const preN = s0.k === 'join' || s0.k === 'catch' ? sts.slice(0, s0.i).filter((s) => s === 'pre' || s === 'skip').length : 0;
+    const meN = doneN + preN;
     const pos = (n) => Math.round((Math.min(ws.length, Math.max(0, n)) / ws.length) * 1000) / 10;
     const grp = G.groupCurrent(b);
     const gi = grp ? ws.indexOf(grp) : -1;
@@ -448,7 +456,7 @@
     }
     const others = [...at]
       .sort((x, y) => x[0] - y[0])
-      .map(([i, us]) => `<b class="wb-o${pos(i) === pos(doneN) ? ' with-me' : ''}" style="--x:${pos(i)}%">${us.slice(0, 3).map((u) => D.avatar(u, 'xs')).join('')}${us.length > 3 ? `<i>+${L.num(us.length - 3)}</i>` : ''}</b>`)
+      .map(([i, us]) => `<b class="wb-o${pos(i) === pos(meN) ? ' with-me' : ''}" style="--x:${pos(i)}%">${us.slice(0, 3).map((u) => D.avatar(u, 'xs')).join('')}${us.length > 3 ? `<i>+${L.num(us.length - 3)}</i>` : ''}</b>`)
       .join('');
     const cap = doneN
       ? L(`${L.count(doneN, 'wird')} ورا ضهرك 💪`, `${doneN} portion${doneN > 1 ? 's' : ''} behind you 💪`, `وراءك ${L.count(doneN, 'wird', 'nom')} 💪`)
@@ -456,7 +464,7 @@
     const circleT = ci >= 0 ? L(`الحلقة في الورد ${L.num(ci + 1)}`, `The circle is on portion ${ci + 1}`, `الحلقة في الورد ${L.num(ci + 1)}`) : '';
     const label = `${L(`الأوراد: ${L.num(doneN)} من ${L.num(ws.length)} خلصوا`, `Portions: ${doneN} of ${ws.length} done`, `الأوراد المنتهية: ${L.num(doneN)} من ${L.num(ws.length)}`)}${circleT ? ` • ${circleT}` : ''}`;
     return `<button class="wbar" data-go="book-${esc(b.id)}" aria-label="${label}">
-      <span class="wb-track" aria-hidden="true"><i class="wb-fill" style="width:${pos(doneN)}%"></i>${others}<b class="wb-me" style="--x:${pos(doneN)}%">${D.avatar(S.me, 'xs')}</b></span>
+      <span class="wb-track" aria-hidden="true"><i class="wb-fill" style="width:${pos(meN)}%"></i>${preN ? `<i class="wb-pre" style="width:${pos(preN)}%"></i>` : ''}${others}<b class="wb-me" style="--x:${pos(meN)}%">${D.avatar(S.me, 'xs')}</b></span>
       <span class="wb-cap" aria-hidden="true"><b>${cap}</b>${withCircle ? `<small>${L('إنت مع الحلقة 👏', "You're with the circle 👏", 'أنت مع الحلقة 👏')}</small>` : ''}</span>
     </button>`;
   }
@@ -732,6 +740,7 @@
           ${tile(k1, V.star(L.num(grp.n), 'gold'), isCatch ? L('كمّل مع الحلقة من النهارده', 'Go on with the circle from today', 'أكمل مع الحلقة من اليوم') : L(`ابدأ مع الحلقة من الورد ${L.num(grp.n)}`, `Start with the circle at portion ${grp.n}`, `ابدأ مع الحلقة من الورد ${L.num(grp.n)}`), sub1, true)}
           ${tile('slow', V.star(L.num(first.n), 'lapis'), isCatch ? L('الحق اللي فاتني على مهلي', 'Catch up at my own pace', 'ألحق ما فاتني على مهلي') : L('ابدأ من الأول على مهلي', 'Start from the beginning at my pace', 'ابدأ من الأول على مهلي'), line, false)}
         </div>
+        <p class="err-t js-err" role="alert" hidden></p>
         <div class="row-btns end"><button class="btn big full js-go">${L('يلا بينا', "Let's go", 'هيا بنا')}</button></div>
       </div>`,
       onMount: (body, api) => {
@@ -744,13 +753,25 @@
             });
             return;
           }
-          if (!e.target.closest('.js-go')) return;
+          const go = e.target.closest('.js-go');
+          if (!go || go.disabled) return;
           const k = (body.querySelector('.js-o.on') || {}).dataset.k || k1;
-          api.close();
+          const err = body.querySelector('.js-err');
           const at = U.nowIso();
           const data = { from: k === 'slow' ? { k, at } : { k, w: grp.id, n: grp.n, at } };
           if (isBook) data.in = at; // I joined the book now (G.reads, G.joinDay)
-          await D.saveProg(bid, data).catch(() => {});
+          // close only once it is saved (as «عدّل الكتاب» does): a failed save keeps the choice here with «جرّب تاني»
+          go.disabled = true;
+          err.hidden = true;
+          try {
+            await D.saveProg(bid, data);
+          } catch (x) {
+            go.disabled = false;
+            err.textContent = L('ماتحفظش. اتأكد من النت وجرّب تاني.', 'Not saved. Check your connection and try again.', 'لم يُحفظ. تأكد من اتصالك وحاول مجددًا.');
+            err.hidden = false;
+            return;
+          }
+          api.close();
           U.toast(k === 'slow' ? L('تمام! من الأول على راحتك 📖', 'Done! From the start, at your pace 📖', 'تمّ! من البداية على راحتك 📖') : L(`تمام! إنت مع الحلقة من الورد ${L.num(grp.n)} 🎉`, `Done! You're with the circle from portion ${grp.n} 🎉`, `تمّ! أنت مع الحلقة من الورد ${L.num(grp.n)} 🎉`));
         });
       },

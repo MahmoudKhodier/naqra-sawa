@@ -77,6 +77,16 @@ async function setTheme(p, t) {
   }, t);
   await T(300);
 }
+// round 41: a docs write that fails (the fake's one query endpoint; only upserts to docs are refused, reads go on)
+const failDocs = (p) =>
+  p.context().route('**/rest/v1/__query', (r) => {
+    let q = null;
+    try {
+      q = JSON.parse(r.request().postData() || 'null');
+    } catch (e) {}
+    return q && q.table === 'docs' && q.method === 'upsert' ? r.abort() : r.continue();
+  });
+const healDocs = (p) => p.context().unroute('**/rest/v1/__query');
 const screenText = (p) => p.evaluate(() => (document.querySelector('#screen') || document.body).textContent.replace(/\s+/g, ' '));
 const homeIds = (p) => p.evaluate(() => window.A.V.homeBooks().map((b) => b.id));
 const readersOn = (p, ids) => p.evaluate((ids) => Object.fromEntries(ids.map((id) => [id, window.A.G.readers(window.A.S.books.get(id)).slice().sort()])), ids);
@@ -99,8 +109,8 @@ const homeOn = async (p, id, cid) => {
   const env = await H.start();
   const browser = await chromium.launch();
   let a, b, c, aUid, bUid, cUid, cid, code;
-  let B1, B2, B4;
-  const TI = { B1: 'رحلة البداية', B2: 'نهر الوسط', B4: 'دفتر قديم' };
+  let B1, B2, B4, B5;
+  const TI = { B1: 'رحلة البداية', B2: 'نهر الوسط', B4: 'دفتر قديم', B5: 'دفتر تاني' };
   const VP = { allRead: false, viewport: { width: 412, height: 915 }, deviceScaleFactor: 2 };
   const join = async (mail, name) => {
     const U2 = await H.newUser(browser, env, mail, Object.assign({ url: env.siteUrl.replace(/\/?$/, '/') + '#join-' + code }, VP));
@@ -264,6 +274,23 @@ const homeOn = async (p, id, cid) => {
       const lead = await b.textContent('.jsheet .js-lead');
       assert(/للورد ٥/.test(lead), 'lead: ' + lead);
       await pic(b, '5-sara-book-sheet');
+      // round 41: a save that fails keeps the sheet and her choice, says so with «جرّب تاني», never «تمام!»
+      const e0 = b.__errors.length;
+      await failDocs(b);
+      await b.click('.jsheet .js-go');
+      await b.waitForSelector('.jsheet .js-err:not([hidden])', { timeout: 8000 });
+      const fail = await b.evaluate((id) => ({
+        open: !!document.querySelector('.jsheet-s'),
+        err: document.querySelector('.jsheet .js-err').textContent,
+        go: document.querySelector('.jsheet .js-go').disabled,
+        in: (window.A.D.prog(id) || {}).in,
+        toasts: [...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent).join(' | '),
+      }), B2);
+      await healDocs(b);
+      b.__errors.splice(e0); // the blocked request
+      assert(fail.open && /جرّب تاني/.test(fail.err) && !fail.go && typeof fail.in !== 'string', 'after a failed save: ' + JSON.stringify(fail));
+      assert(!/تمام!/.test(fail.toasts), 'a success toast after a failed save: ' + fail.toasts);
+      await pic(b, '5b-sara-book-sheet-failed');
       await b.click('.jsheet .js-go');
       await until(b, 'in + from', (id) => {
         const p = window.A.D.prog(id) || {};
@@ -283,6 +310,18 @@ const homeOn = async (p, id, cid) => {
         return G.wirds(bk).slice(0, 4).map((w) => G.wirdStatus(bk, w, u));
       }, [B2, bUid]);
       assert(sa.every((x) => x === 'pre'), 'on منى\'s phone: ' + sa);
+      await until(b, 'the sheet closed once saved', () => !document.querySelector('.jsheet-s'));
+      // round 41: on Today's whole-book bar she sits at portion 5 (beside منى), the 4 before it a grey stretch;
+      // «ورا ضهرك» counts only what she finished
+      await homeOn(b, B2, cid);
+      await b.waitForSelector('.hero .wbar');
+      const bar = await b.evaluate(() => {
+        const q = (s) => document.querySelector(s);
+        return { me: q('.hero .wb-me').style.getPropertyValue('--x'), pre: (q('.hero .wb-pre') || { style: {} }).style.width || '', cap: q('.hero .wb-cap').textContent.replace(/\s+/g, ' ').trim(), withMe: !!q('.hero .wb-o.with-me') };
+      });
+      assert(bar.me === '40%' && bar.pre === '40%' && bar.withMe, 'سارة\'s bar: ' + JSON.stringify(bar));
+      assert(/أول ورد هيبقى ورا ضهرك/.test(bar.cap) && /إنت مع الحلقة/.test(bar.cap), 'caption: ' + bar.cap);
+      await pic(b, '5c-sara-today-bar', '.hero');
       // هدى from the book page: «اقرا معاهم» → the sheet → «ابدأ من الأول على مهلي»
       await go(c, 'book-' + B2, '#screen .bp-card');
       await c.click('.bp-join');
@@ -328,7 +367,17 @@ const homeOn = async (p, id, cid) => {
       assert(!(await homeIds(b)).includes(B1), 'still on Today');
       await T(700); // the menu has closed, the toast has come in
       await pic(b, '8-sara-left-toast');
+      // round 41: «رجّعها» that can't save says so and offers «جرّب تاني» (it used to say «رجع زي ما كان»)
+      const e0 = b.__errors.length;
+      await failDocs(b);
       await b.click('[data-act="book-leave-undo"]');
+      await b.waitForSelector('#toasts .toast [data-act="book-leave-undo"]:text("جرّب تاني")', { timeout: 12000 });
+      const tt = await b.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent).join(' | '));
+      await healDocs(b);
+      b.__errors.splice(e0);
+      assert(!/رجع زي ما كان/.test(tt), 'success after a failed undo: ' + tt);
+      assert((await progIn(b, B1)) === 0, 'in changed: ' + (await progIn(b, B1)));
+      await b.click('#toasts .toast [data-act="book-leave-undo"]');
       await until(b, 'in back', ([id, v]) => (window.A.D.prog(id) || {}).in === v, [B1, prev]);
       await go(b, 'home', '#screen .home');
       const ids = await homeIds(b);
@@ -339,14 +388,17 @@ const homeOn = async (p, id, cid) => {
     await step('6. Older books: who read stays in; who never opened is out (in: 0) + one sheet, once', async () => {
       // B4: added by منى ten days before «اقرا معاهم» shipped; سارة read pages in it, هدى never opened it
       const jv = await a.evaluate(() => window.A.G.JOIN_V);
-      await a.evaluate(async ([id, t, jv]) => {
+      await a.evaluate(async ([id, t, jv, t2]) => {
         const { D, S, U, V } = window.A;
         const b0 = V.clean(S.books.get(id));
         const d = U.today();
         const wirds = b0.wirds.map((w, i) => Object.assign({}, w, { start: U.addDays(d, i), due: U.addDays(d, i) }));
         await D.set('books/bjoldbook', Object.assign({}, b0, { title: t, wirds, addedAt: U.addDays(jv, -10) + 'T09:00:00.000Z', addedBy: S.me }));
-      }, [B1, TI.B4, jv]);
+        // B5 (round 41): a second old book هدى never opened, so the sheet holds two
+        await D.set('books/bjoldbook2', Object.assign({}, b0, { title: t2, wirds, addedAt: U.addDays(jv, -9) + 'T09:00:00.000Z', addedBy: S.me }));
+      }, [B1, TI.B4, jv, TI.B5]);
       B4 = 'bjoldbook';
+      B5 = 'bjoldbook2';
       await until(b, 'B4 on سارة\'s phone', (id) => window.A.S.books.has(id), B4, 15000);
       await b.evaluate(async (id) => window.A.D.saveProg(id, { seen: [[1, 4]], last: 5 }), B4);
       await until(b, 'سارة reads B4', (id) => window.A.G.reads(window.A.S.books.get(id)), B4);
@@ -354,21 +406,28 @@ const homeOn = async (p, id, cid) => {
       const pIn = await progIn(b, B4);
       assert(pIn === undefined || pIn === null, 'سارة has no explicit in: ' + pIn);
       // هدى: the step ran when she joined (nothing then); run it again as on the day the app updates
-      await until(c, 'B4 on هدى\'s phone', (id) => window.A.S.books.has(id), B4, 15000);
+      await until(c, 'B4 and B5 on هدى\'s phone', (ids) => ids.every((id) => window.A.S.books.has(id)), [B4, B5], 15000);
       await go(c, 'home', '#screen .home');
       const ids = await c.evaluate(() => {
         const { U, P, S, V } = window.A;
         U.store.del(`bookJoinMig:${P.circle().id}:${S.me}`);
         return V.bookJoinStep();
       });
-      assert(Array.isArray(ids) && ids.length === 1 && ids[0] === B4, 'moved: ' + JSON.stringify(ids));
-      await until(c, 'in 0 written', (id) => (window.A.D.prog(id) || {}).in === 0, B4);
+      assert(Array.isArray(ids) && ids.length === 2 && ids.includes(B4) && ids.includes(B5), 'moved: ' + JSON.stringify(ids));
+      await until(c, 'in 0 written', (ids) => ids.every((id) => (window.A.D.prog(id) || {}).in === 0), [B4, B5]);
       await until(a, 'منى sees هدى out', ([id, u]) => (window.A.D.prog(id, u) || {}).in === 0, [B4, cUid]);
       await c.waitForSelector('.sheet.bj-s', { timeout: 8000 });
       const sh = await c.$eval('.sheet.bj-s', (e) => ({ head: e.querySelector('.sh-head').textContent.trim(), rows: [...e.querySelectorAll('.bj-row')].map((r) => r.textContent.replace(/\s+/g, ' ')), btn: !!e.querySelector('.bj-in') }));
       assert(/كتب لسه ما بدأتهاش/.test(sh.head), 'head: ' + sh.head);
-      assert(sh.rows.length === 1 && sh.rows[0].includes(TI.B4) && sh.btn, 'rows: ' + JSON.stringify(sh.rows));
+      assert(sh.rows.length === 2 && sh.rows.some((r) => r.includes(TI.B4)) && sh.rows.some((r) => r.includes(TI.B5)) && sh.btn, 'rows: ' + JSON.stringify(sh.rows));
       await pic(c, '9-hoda-old-books-sheet');
+      // round 41: «اقرا معاهم» on one book keeps the sheet open for the other, the joined one marked «✓ انضمّيت»
+      await c.click(`.sheet.bj-s .bj-in[data-bj="${B5}"]`);
+      await until(c, 'B5 joined', (id) => typeof (window.A.D.prog(id) || {}).in === 'string', B5);
+      await c.waitForSelector('.sheet.bj-s .bj-ok', { timeout: 8000 });
+      const sh2 = await c.$eval('.sheet.bj-s', (e) => ({ ok: e.querySelectorAll('.bj-ok').length, left: [...e.querySelectorAll('.bj-in')].map((x) => x.dataset.bj) }));
+      assert(sh2.ok === 1 && sh2.left.length === 1 && sh2.left[0] === B4, 'after one join: ' + JSON.stringify(sh2));
+      await pic(c, '9b-hoda-old-books-one-joined');
       await c.click('.sheet.bj-s .row-btns.foot .btn');
       await until(c, 'closed', () => !document.querySelector('.sheet.bj-s'));
       // not again: on Today a while, then after a reload
@@ -382,6 +441,8 @@ const homeOn = async (p, id, cid) => {
       assert(!(await c.$('.sheet.bj-s')), 'the sheet came back after a reload');
       const again = await c.evaluate(() => window.A.V.bookJoinStep());
       assert(again === null, 'the step ran twice: ' + JSON.stringify(again));
+      // B5 out again, so the steps below see هدى reading only B2 as before
+      await c.evaluate((id) => window.A.D.saveProg(id, { in: 0 }), B5);
       return `JOIN_V ${jv} • moved ${ids}`;
     });
 
@@ -447,6 +508,42 @@ const homeOn = async (p, id, cid) => {
       const inbox = await c.evaluate(() => window.A.V.inboxItems().filter((x) => x.kind === 'off' && x.o && x.o.kind === 'plan').map((x) => x.o.b));
       assert(inbox.includes(B2) && !inbox.includes(B4) && !inbox.includes(B1), 'plan lines: ' + inbox);
       return `quests ${qb.join(',') || '-'} • widget ${w.bookId} • inbox plan ${inbox}`;
+    });
+
+    await step('9a. «خلّصته» on a book I\'m not in joins me (with a toast); reading pages never does', async () => {
+      // هدى is out of B1 (a new book she never answered about) and B4 (in: 0)
+      const before = await c.evaluate(([x, y]) => [x, y].map((id) => window.A.G.reads(window.A.S.books.get(id))), [B1, B4]);
+      assert(!before[0] && !before[1], 'هدى reads already: ' + before);
+      // pages read in B4 (as the reader saves them) leave her out
+      await c.evaluate((id) => window.A.D.saveProg(id, (p) => ({ seen: window.A.U.rangesAdd(p.seen, [1, 2, 3]), last: 4 })), B4);
+      await T(300);
+      const r4 = await c.evaluate((id) => ({ reads: window.A.G.reads(window.A.S.books.get(id)), in: (window.A.D.prog(id) || {}).in }), B4);
+      assert(!r4.reads && r4.in === 0, 'reading pages joined her: ' + JSON.stringify(r4));
+      // past the first portion the mark joins with the 'book' sheet's default «ابدأ مع الحلقة» (a copy of B1 four days
+      // on; asked before the real mark below, while she is still out of B1)
+      const mid = await c.evaluate((id) => {
+        const { S, U, V } = window.A;
+        const b0 = S.books.get(id);
+        const t = U.today();
+        const bk = Object.assign({}, b0, { wirds: b0.wirds.map((w, i) => Object.assign({}, w, { start: U.addDays(t, i - 4), due: U.addDays(t, i - 4) })) });
+        return V.joinOnMark ? V.joinOnMark(bk, 'T') : 'no V.joinOnMark';
+      }, B1);
+      // B1 is on its first portion: «خلّصته» there (the portion sheet's button) → in = the mark's time
+      const w1 = await c.evaluate((id) => window.A.G.wirds(window.A.S.books.get(id))[0].id, B1);
+      await closeAll(c);
+      await c.evaluate(([b, w]) => window.A.V.markWird(b, w), [B1, w1]);
+      await until(c, 'joined by the mark', ([id, w]) => {
+        const p = window.A.D.prog(id) || {};
+        return typeof p.in === 'string' && p.done && p.done[w] === p.in;
+      }, [B1, w1]);
+      await until(c, 'the joined toast', () => [...document.querySelectorAll('#toasts .toast')].some((t) => /بقيت بتقرا/.test(t.textContent)));
+      const tt = await c.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent).join(' | '));
+      assert(await c.$('.sheet.celebrate'), 'no celebration');
+      await until(a, 'منى counts هدى in B1', ([id, u]) => window.A.G.readers(window.A.S.books.get(id)).includes(u), [B1, cUid], 15000);
+      await closeAll(c);
+      assert((await homeIds(c)).includes(B1), 'B1 not on her Today: ' + (await homeIds(c)));
+      assert(mid && mid.in === 'T' && mid.from && mid.from.k === 'join' && mid.from.n === 5 && mid.from.at === 'T', 'mid-book: ' + JSON.stringify(mid));
+      return 'toast «' + tt.trim().slice(0, 60) + '»';
     });
 
     // an older book (before G.JOIN_V, added by منى) with a plan from today
