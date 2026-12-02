@@ -417,6 +417,8 @@
         body.addEventListener('submit', async (e) => {
           e.preventDefault();
           api.close();
+          // from the circle as it is now (an admin may have changed something while this sheet was open)
+          const c = S.circle || {};
           await D.set('meta/circle', Object.assign({}, V.clean(c), { name: body.querySelector('#ec-name').value.trim(), motto: body.querySelector('#ec-motto').value.trim(), weeklyGoal: +body.querySelector('#ec-goal').value || 300, by: c.by || S.me, createdAt: c.createdAt || U.nowIso() })).catch(() => {});
         }),
     });

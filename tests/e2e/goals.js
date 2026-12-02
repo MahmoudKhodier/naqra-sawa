@@ -455,6 +455,41 @@ async function pickOpt(p, act, v) {
       return keys.join(', ');
     });
 
+    await step('Two devices: a phone that has not caught up never erases today’s pages or a key written elsewhere (fix round 41)', async () => {
+      // the second device: the same member in another tab that never hears the live channel (its copy goes stale)
+      const p2 = await p.context().newPage();
+      await p2.routeWebSocket(/realtime/, () => {});
+      await p2.goto(env.siteUrl, { waitUntil: 'load' });
+      await p2.waitForSelector('.shell #screen .home', { timeout: 20000 });
+      await until(p2, 'p2 loaded and fresh', () => window.A.S.loaded.members && (!window.A.D.fresh || window.A.D.fresh()) && window.A.S.members.has(window.A.S.me), null, 15000);
+      const me = await p.evaluate(() => window.A.S.me);
+      const today = await p.evaluate(() => window.A.U.today());
+      const row = async () => (await env.fake.sql('select data from public.profiles where user_id = $1', [me]))[0].data;
+      const d0 = ((await row()).days || {})[today] || 0;
+      // the laptop: 10 pages and a key of its own
+      await p.evaluate(async () => {
+        await window.A.D.addPagesToday(10);
+        await window.A.D.updateMe(() => ({ fx41a: 1 }));
+      });
+      const r1 = await row();
+      assert((r1.days || {})[today] === d0 + 10 && r1.fx41a === 1, 'laptop: ' + JSON.stringify([r1.days && r1.days[today], r1.fx41a]));
+      await T(800);
+      const stale = await p2.evaluate((t) => [((window.A.S.members.get(window.A.S.me).days || {})[t]) || 0, 'fx41a' in window.A.S.members.get(window.A.S.me)], today);
+      assert(stale[0] === d0 && !stale[1], 'the second tab heard it (not a stale device): ' + JSON.stringify(stale));
+      // the stale phone: 5 pages, then its own key
+      await p2.evaluate(async () => {
+        await window.A.D.addPagesToday(5, 60);
+        await window.A.D.updateMe(() => ({ fx41b: 1 }));
+      });
+      const r2 = await row();
+      assert((r2.days || {})[today] === d0 + 15, `today's pages: ${(r2.days || {})[today]} (want ${d0 + 15})`);
+      assert(r2.fx41a === 1 && r2.fx41b === 1, 'keys: ' + JSON.stringify([r2.fx41a, r2.fx41b]));
+      const seen = await p2.evaluate((t) => [window.A.S.members.get(window.A.S.me).days[t], window.A.S.members.get(window.A.S.me).fx41a], today);
+      assert(seen[0] === d0 + 15 && seen[1] === 1, 'the stale phone now has the server’s row: ' + JSON.stringify(seen));
+      await p2.close();
+      return `today ${d0} → ${d0 + 15}`;
+    });
+
     await step('No errors in the console', async () => {
       const errs = [...(p.__errors || []), ...((q && q.__errors) || [])].filter((e) => !/favicon|fonts|404/.test(e));
       assert(!errs.length, errs.slice(0, 4).join('\n'));

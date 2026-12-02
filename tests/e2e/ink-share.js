@@ -505,6 +505,50 @@ const flush = (p) => p.evaluate(() => window.A.Ink.flush());
       return out.join('; ');
     });
 
+    await step('A phone opening on its cached copy waits for the server before sharing old ink (fix round 41)', async () => {
+      await closeAll(a);
+      const mig = `inkShareMig:${cid}:${me}`;
+      // page 3 with one stroke and no sh, on this phone (the step already ran here, so nothing moves it now)
+      await a.evaluate(async (bookId) => {
+        const { D, S, U } = window.A;
+        await D.set(`data/users/${S.me}/my/ink/${bookId}~3`, { b: bookId, page: 3, by: S.me, at: U.nowIso(), v: 1, ar: 1414, s: [{ t: 'pen', i: 'x1', c: 'r', w: 42, p: [2000, 3000, 3000, 3300, 4000, 3000] }] });
+      }, bookId);
+      await until(a, 'page 3 without sh', (b) => { const d = window.A.S.myInk.get(b + '~3'); return d && !('sh' in d) && d.s.length === 1; }, bookId);
+      await T(5200); // past the editing copy's 5 s, and the cache has saved it
+      const ctx = a.context();
+      const errs = a.__errors || [];
+      await a.close();
+      // meanwhile, on the laptop: a second stroke on that page, shared
+      const r0 = await privRow(3);
+      const newer = Object.assign({}, r0.data, { sh: 1, at: new Date().toISOString(), s: r0.data.s.concat([{ t: 'pen', i: 'x2', c: 'b', w: 42, p: [2000, 5000, 3000, 5300, 4000, 5000] }]) });
+      await sql('update public.docs set data = $3::jsonb where col = $1 and id = $2', [`data/users/${me}/my/ink`, `${bookId}~3`, JSON.stringify(newer)]);
+      // the phone opens on a slow network on the day the app updates: its cache shows at once
+      const a2 = H.attachErrors(await ctx.newPage());
+      await a2.addInitScript((k) => localStorage.removeItem('qs:' + k), mig);
+      await a2.route(/\/rest\/v1\/__query/, async (r) => {
+        let q = null;
+        try {
+          q = JSON.parse(r.request().postData() || 'null');
+        } catch (e) {}
+        if (q && q.table === 'docs' && q.method === 'select') await T(6000);
+        return r.continue().catch(() => {});
+      });
+      await a2.goto(env.siteUrl, { waitUntil: 'load' });
+      await a2.waitForSelector('.shell #screen', { timeout: 20000 });
+      await T(3500); // well past the step's 800 ms on the cached copy
+      const early = (await privRow(3)).data;
+      assert(early.s.length === 2 && early.sh === 1, 'written from the cache: ' + early.s.length + ' strokes');
+      await until(a2, 'fresh', () => !window.A.D.fresh || window.A.D.fresh(), null, 30000);
+      await until(a2, 'the step ran', (k) => !!window.A.U.store.get(k, null), mig, 15000);
+      await T(1500);
+      const after = (await privRow(3)).data;
+      assert(after.s.length === 2 && after.sh === 1, 'after: ' + after.s.length + ' strokes');
+      a2.__errors.unshift(...errs);
+      a2.__cdp = null;
+      a = a2;
+      return `${after.s.length} strokes kept`;
+    });
+
     await step('No console errors', async () => {
       const ok = (e) => !/favicon|fonts|404|ERR_INTERNET_DISCONNECTED|Failed to fetch|net::|write failed|ink save|ink share|snapshot|42501|permission|status of 4\d\d/.test(e);
       const errs = [...(a.__errors || []), ...(b.__errors || [])].filter(ok);

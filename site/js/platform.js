@@ -171,6 +171,22 @@
     for (const k of Object.keys(b)) out[k] = isObj(a[k]) && isObj(b[k]) ? deepMerge(a[k], b[k]) : clone(b[k]);
     return out;
   };
+  /* What profile_merge / circle_settings_merge do on the server, done here for the optimistic copy: patch merged key
+     by key, the paths in drop removed, the counters in add added (never below 0). */
+  const patchWith = (a, patch, drop, add) => {
+    const out = deepMerge(isObj(a) ? a : {}, patch || {});
+    for (const p of drop || []) {
+      let o = out;
+      for (let i = 0; i < p.length - 1 && isObj(o); i++) o = isObj(o[p[i]]) ? (o[p[i]] = Object.assign({}, o[p[i]])) : null;
+      if (isObj(o)) delete o[p[p.length - 1]];
+    }
+    for (const [k, sub] of Object.entries(add || {})) {
+      if (!isObj(sub)) continue;
+      out[k] = Object.assign({}, isObj(out[k]) ? out[k] : {});
+      for (const [s, n] of Object.entries(sub)) if (typeof n === 'number') out[k][s] = Math.max(0, (typeof out[k][s] === 'number' ? out[k][s] : 0) + n);
+    }
+    return out;
+  };
   const freeze = (o) => {
     if (o && typeof o === 'object' && !Object.isFrozen(o)) {
       Object.freeze(o);
@@ -217,6 +233,17 @@
     let migrating = false; // moving my legacy shelf items into rows right now
     const listeners = new Set();
     let ready = false;
+    /* Fresh: the first refresh from the server has finished (with a cache the app shows it at once and refreshes
+       in the background). One-time steps that write from what they read wait for it (P.fresh, the event
+       'naqra:fresh'): a phone back after weeks must not write from its old copy. */
+    let fresh = false;
+    const markFresh = () => {
+      if (fresh || P.fresh !== isFresh) return;
+      fresh = true;
+      window.dispatchEvent(new Event('naqra:fresh'));
+    };
+    const isFresh = () => fresh;
+    P.fresh = isFresh;
 
     /* ---------- writes are serialised per document (also the legacy shelf move) ---------- */
     const chains = new Map();
@@ -566,7 +593,7 @@
       })().finally(() => (syncing = null));
       return syncing;
     }
-    P.resync = () => Promise.all([fetchCircle(), fetchPeopleAndBooks(), deltaSync()]).catch((e) => console.warn('resync', e));
+    P.resync = () => Promise.all([fetchCircle(), fetchPeopleAndBooks(), deltaSync()]).then(markFresh, (e) => console.warn('resync', e));
 
     /* ---------- realtime ---------- */
     let kicked = false;
@@ -625,7 +652,10 @@
     const hasCache = !!(cached && cached.v === 1 && cached.me === me);
     if (hasCache) {
       first
-        .then(() => touch('*'))
+        .then(() => {
+          markFresh();
+          touch('*');
+        })
         .catch((e) => {
           if (e && e.code === 'revoked' && P.onKicked) P.onKicked();
           else console.warn('background refresh', e);
@@ -639,6 +669,7 @@
       }
     }
     ready = true;
+    if (!hasCache) markFresh();
     touch('*');
     maybeMigrate();
 
@@ -898,6 +929,60 @@
       }
       applyDoc(Array.isArray(row) ? row[0] : row);
     }
+    /* members/<me> and meta/circle: only what this phone changed goes out (patch / drop / add, as in patchWith) and
+       the server merges it into the row as it is now (RPCs profile_merge, circle_settings_merge), so a phone that has
+       not caught up never erases what another device or admin wrote. Without the RPCs (the migration not applied
+       yet) the whole row is written, as before. */
+    let noMergeRpc = false;
+    const rpcMissing = (e) => !!e && (e.code === 'PGRST202' || e.code === '42883');
+    async function writeMerge(path, patch, drop, add) {
+      if (!isObj(patch) || (drop && !Array.isArray(drop)) || (add && !isObj(add))) throw err('invalid_argument', 'bad merge');
+      drop = (drop || []).filter((p) => Array.isArray(p) && p.length && p.every((k) => typeof k === 'string'));
+      add = add || {};
+      const r = route(path);
+      if (r.kind === 'circle') {
+        if (!['owner', 'admin'].includes(role())) throw err('invalid_argument', 'only owners and admins');
+        const { name, ...sp } = clone(patch);
+        const sdrop = drop.filter((p) => p[0] !== 'name');
+        const prev = st.circle;
+        const settings = patchWith(prev.settings, sp, sdrop);
+        if (noMergeRpc) return writeSet(path, Object.assign({}, settings, { name: name || prev.name }));
+        st.circle = Object.assign({}, prev, { name: name || prev.name, settings });
+        touch('meta');
+        const { data: row, error } = await client.rpc('circle_settings_merge', { p_circle: C, p_patch: sp, p_drop: sdrop, p_name: typeof name === 'string' ? name : null });
+        if (error) {
+          st.circle = prev;
+          touch('meta');
+          if (rpcMissing(error)) {
+            noMergeRpc = true;
+            return writeSet(path, Object.assign({}, settings, { name: name || prev.name }));
+          }
+          throw mapErr(error);
+        }
+        const got = Array.isArray(row) ? row[0] : row;
+        if (got) st.circle = Object.assign({}, st.circle, got);
+        touch('meta');
+        return;
+      }
+      if (r.kind !== 'profile' || r.uid !== me) throw err('invalid_argument', 'only my profile or the circle');
+      const prev = st.profiles.get(me);
+      const data = freeze(patchWith(prev && prev.data, clone(patch), drop, add));
+      if (noMergeRpc) return writeSet(path, data);
+      st.profiles.set(me, { data, at: prev && prev.at });
+      touch('members');
+      const { data: row, error } = await client.rpc('profile_merge', { p_patch: patch, p_drop: drop, p_add: add });
+      if (error) {
+        if (prev) st.profiles.set(me, prev);
+        else st.profiles.delete(me);
+        touch('members');
+        if (rpcMissing(error)) {
+          noMergeRpc = true;
+          return writeSet(path, data);
+        }
+        throw mapErr(error);
+      }
+      applyProfile(Array.isArray(row) ? row[0] : row, st.profiles, 'members');
+    }
     async function writeDelete(path) {
       const r = route(path);
       if (r.kind !== 'doc') throw err('invalid_argument', 'cannot delete this document');
@@ -972,6 +1057,7 @@
         get: async () => docSnap(path, readDoc(path)),
         set: (body) => serial(path, () => writeSet(path, body)),
         update: (patch) => serial(path, () => writeUpdate(path, patch)),
+        merge: route(path).kind === 'profile' || route(path).kind === 'circle' ? (patch, drop, add) => serial(path, () => writeMerge(path, patch, drop, add)) : undefined,
         delete: () => serial(path, () => writeDelete(path)),
         onSnapshot(next) {
           const l = { kind: 'doc', path, col: route(path).kind === 'circle' ? 'meta' : route(path).kind === 'doc' ? route(path).col : route(path).kind === 'profile' ? 'members' : 'shelf', cb: next, last: undefined };
