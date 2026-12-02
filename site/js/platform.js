@@ -124,7 +124,22 @@
     const { error } = await P.sb().rpc('leave_circle', { p_circle: circleId });
     if (error) throw error;
   };
-  P.inviteLink = (code) => `${location.href.split('#')[0].split('?')[0]}#join-${code}`;
+  /* Where a shared link points. Inside the APK the page is https://localhost/… (capacitor.config.json), and a page
+     opened from this computer or the home network is no better on a friend's phone: those share the public site
+     (config.js siteUrl). A page on a public http(s) host (the site, a preview) shares its own address. */
+  P.shareBase = (href = location.href, native = P.native) => {
+    const here = String(href).split('#')[0].split('?')[0];
+    let u = null;
+    try {
+      u = new URL(here);
+    } catch (e) {}
+    const h = (u && u.hostname.replace(/^\[|\]$/g, '')) || '';
+    const local = native || !u || !/^https?:$/.test(u.protocol) || !h || /^(localhost|0\.0\.0\.0|::1?|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/i.test(h) || /\.(local|localhost)$/i.test(h);
+    return local && cfg.siteUrl ? cfg.siteUrl : here;
+  };
+  /* …/#join-<code>; an invite to one book puts it before the hash (…/?b=<id>#join-<code>), so the apps that read
+     only the hash still join. */
+  P.inviteLink = (code, book) => `${P.shareBase()}${book ? `?b=${encodeURIComponent(book)}` : ''}#join-${code}`;
 
   /* ---------- tiny IndexedDB cache for synced documents ---------- */
   const idb = (() => {

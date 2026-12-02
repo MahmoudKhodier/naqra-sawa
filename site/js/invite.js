@@ -102,10 +102,10 @@
     return reading[0] || null;
   };
 
-  /* The card as a PNG blob. */
-  V.inviteCard = async (c) => {
+  /* The card as a PNG blob. With a book (an invite to that book): its cover and title under «تعالى اقراه معانا». */
+  V.inviteCard = async (c, forBook) => {
     if (document.fonts && document.fonts.ready) await document.fonts.ready.catch(() => {});
-    const book = currentBook();
+    const book = forBook || currentBook();
     const cv = document.createElement('canvas');
     cv.width = W;
     cv.height = H;
@@ -165,7 +165,7 @@
       ctx.restore();
       ctx.fillStyle = ink2;
       ctx.font = disp(30, 500);
-      ctx.fillText(L('بنقرأ دلوقتي', 'Reading now', 'نقرأ الآن'), W / 2, y0 + ch + 50);
+      ctx.fillText(forBook ? L('تعالى اقراه معانا', 'Read it with us', 'تعالَ اقرأه معنا') : L('بنقرأ دلوقتي', 'Reading now', 'نقرأ الآن'), W / 2, y0 + ch + 50);
       ctx.fillStyle = ink;
       ctx.font = disp(40);
       wrap(ctx, book.title, W - 240, 1).forEach((ln) => ctx.fillText(ln, W / 2, y0 + ch + 100));
@@ -185,8 +185,8 @@
     return new Promise((res) => cv.toBlob((b) => res(b), 'image/png'));
   };
 
-  async function shareCard(c, msg) {
-    const blob = await V.inviteCard(c);
+  async function shareCard(c, msg, book) {
+    const blob = await V.inviteCard(c, book);
     const name = 'naqra-sawa-invite.png';
     if (P.native) {
       const FS = P.plugin('Filesystem');
@@ -211,16 +211,26 @@
     return false;
   }
 
-  V.actions.invite = () => {
+  /* The invite sheet: the circle's, or (from a book's ⋯ or Today's «إنت لوحدك» row) one book's: the card shows that
+     book, the message names it, and the link carries it (P.inviteLink: …/?b=<id>#join-<code>) so the friend lands on
+     its page after joining. A private or deleted book: the circle's sheet. */
+  V.invite = (bid) => {
     const c = P.circle ? P.circle() : A.CIRCLE;
-    const link = P.inviteLink(c.invite_code);
+    const book = (bid && !D.isPrivate(bid) && S.books.get(bid)) || null;
+    const link = P.inviteLink(c.invite_code, book && book.id);
     const canAdmin = ['owner', 'admin'].includes(P.role());
-    const msg = L(`تعالى نقرأ سوا في «${c.name}» 📚\n${link}`, `Come read with us in “${c.name}” 📚\n${link}`, `تعال نقرأ معًا في «${c.name}» 📚\n${link}`);
+    const bt = book ? `«\u2068${book.title}\u2069»` : '';
+    const msg = book
+      ? L(`تعالى نقرأ ${bt} سوا في «${c.name}» 📚\n${link}`, `Come read “${book.title}” with us in “${c.name}” 📚\n${link}`, `تعال نقرأ ${bt} معًا في «${c.name}» 📚\n${link}`)
+      : L(`تعالى نقرأ سوا في «${c.name}» 📚\n${link}`, `Come read with us in “${c.name}” 📚\n${link}`, `تعال نقرأ معًا في «${c.name}» 📚\n${link}`);
     let previewUrl = null;
     const api = V.sheet({
-      title: L('اعزم صحابك وعيلتك', 'Invite friends and family', 'ادعُ أصدقاءك وعائلتك'),
+      title: book ? L('اعزم صاحب على الكتاب ده', 'Invite a friend to this book', 'ادعُ صديقًا إلى هذا الكتاب') : L('اعزم صحابك وعيلتك', 'Invite friends and family', 'ادعُ أصدقاءك وعائلتك'),
+      cls: book ? 'inv-s inv-book' : 'inv-s',
       html: `<div class="inv-card" id="inv-card"><div class="inv-ph"></div></div>
-        <p class="muted">${L('ابعت الكارت واللينك. اللي يفتحه يدخل بإيميله وينضم للحلقة على طول.', 'Send the card and the link. Whoever opens it signs in with their email and joins straight away.', 'أرسل البطاقة والرابط. من يفتحه يدخل ببريده وينضم إلى الحلقة مباشرة.')}</p>
+        <p class="muted">${book
+          ? L(`ابعت الكارت واللينك. اللي يفتحه يدخل بإيميله، ينضم للحلقة ويفتح على ${esc(bt)} على طول.`, `Send the card and the link. Whoever opens it signs in with their email, joins the circle and lands right on “${esc(book.title)}”.`, `أرسل البطاقة والرابط. من يفتحه يدخل ببريده، وينضم إلى الحلقة ويفتح على ${esc(bt)} مباشرة.`)
+          : L('ابعت الكارت واللينك. اللي يفتحه يدخل بإيميله وينضم للحلقة على طول.', 'Send the card and the link. Whoever opens it signs in with their email and joins straight away.', 'أرسل البطاقة والرابط. من يفتحه يدخل ببريده وينضم إلى الحلقة مباشرة.')}</p>
         <div class="row-btns foot"><button class="btn" data-share-card>${icon('share')}${L('ابعت الكارت واللينك', 'Send card and link', 'أرسل البطاقة والرابط')}</button>${navigator.share ? `<button class="btn ghost" data-share>${L('اللينك بس', 'Link only', 'الرابط فقط')}</button>` : ''}<button class="btn ghost" data-copy>${icon('copy')}${L('انسخ اللينك', 'Copy link', 'انسخ الرابط')}</button></div>
         <div class="inv-alt">
           <p class="inv-code"><span>${L('أو قولهم الكود', 'Or tell them the code', 'أو أخبرهم بالرمز')}</span><b class="code" dir="ltr">${esc(c.invite_code)}</b></p>
@@ -228,7 +238,7 @@
           ${canAdmin ? `<button class="lnk sm" data-reset>${L('اعمل لينك جديد (القديم يبطل)', 'Make a new link (the old one stops working)', 'أنشئ رابطًا جديدًا (يتوقف القديم)')}</button>` : ''}
         </div>`,
       onMount: (body) => {
-        V.inviteCard(c).then((blob) => {
+        V.inviteCard(c, book).then((blob) => {
           if (!blob || api.closed) return;
           previewUrl = URL.createObjectURL(blob);
           const box = body.querySelector('#inv-card');
@@ -237,9 +247,9 @@
         body.addEventListener('click', async (e) => {
           if (e.target.closest('[data-share-card]')) {
             try {
-              if (!(await shareCard(c, msg))) {
+              if (!(await shareCard(c, msg, book))) {
                 // no sharing of pictures here (a desktop browser): save it, and copy the message
-                const blob = await V.inviteCard(c);
+                const blob = await V.inviteCard(c, book);
                 await A.S.downloads.save({ filename: 'naqra-sawa-invite.png', data: blob });
                 const ok = await U.copy(msg);
                 U.toast(ok ? L('الكارت اتحفظ والرسالة اتنسخت — ابعتهم', 'Card saved and message copied — send them', 'حُفظت البطاقة ونُسخت الرسالة — أرسلهما') : L('الكارت اتحفظ', 'Card saved', 'حُفظت البطاقة'));
@@ -263,7 +273,7 @@
               await P.resetInvite(c.id);
               await P.resync();
               api.close();
-              V.actions.invite();
+              V.invite(book && book.id);
             } catch (er) {
               U.toast(L('مقدرتش أغيّر اللينك', "Couldn't change the link", 'تعذّر تغيير الرابط'), 'warn');
             }
@@ -273,4 +283,5 @@
     });
     api.onClose = () => previewUrl && URL.revokeObjectURL(previewUrl);
   };
+  V.actions.invite = (a) => V.invite(a && a.dataset && a.dataset.b);
 })();
