@@ -56,6 +56,19 @@
     U.toast(L(`تمام! إنت بتقرا ${title(b)} مع الحلقة 👏`, `Done! You're reading ${title(b)} with the circle 👏`, `تمّ! أنت تقرأ ${title(b)} مع الحلقة 👏`));
   };
 
+  /** «خلّصته» on a circle book I don't read (round 41): the mark joins me then, as «اقرا معاهم» would — on the plan's
+      first portion `in` alone, past it with the 'book' sheet's default «ابدأ مع الحلقة من الورد N» (a `from` I had
+      stays). The fields to save with the mark, or null when I read it already. Reading pages never joins anyone. */
+  V.joinOnMark = (b, at) => {
+    if (!b || !circleBook(b.id) || G.reads(b)) return null;
+    const grp = G.groupCurrent(b);
+    const p = D.prog(b.id);
+    const out = { in: at };
+    if (grp && G.wirds(b).indexOf(grp) >= 1 && !(p && p.from)) out.from = { k: 'join', w: grp.id, n: grp.n, at };
+    return out;
+  };
+  V.joinedToast = (b) => U.toast(L(`وبقيت بتقرا ${title(b)} مع الحلقة 👏`, `And you're now reading ${title(b)} with the circle 👏`, `وصرت تقرأ ${title(b)} مع الحلقة 👏`));
+
   /* «مش هكمّل معاهم دلوقتي»: out of the book (never on Today, never late); «رجّعها» puts back the `in` it had. */
   let undoLeave = null;
   V.leaveBook = async (bid) => {
@@ -82,7 +95,15 @@
     const u = undoLeave;
     undoLeave = null;
     if (!u || Date.now() - u.at > 60000) return;
-    await D.saveProg(u.bid, { in: u.prev }).catch(() => {});
+    try {
+      await D.saveProg(u.bid, { in: u.prev });
+    } catch (e) {
+      undoLeave = u; // still within its minute: «رجّعها» can be tapped again
+      return U.toast(
+        `${icon('book')}<span>${L('ماترجعش. اتأكد من النت وجرّب تاني', 'Not undone. Check your connection and try again', 'لم يُتراجع عنه. تأكد من اتصالك وحاول مجددًا')}</span><button type="button" class="lnk undo" data-act="book-leave-undo">${L('جرّب تاني', 'Try again', 'حاول مجددًا')}</button>`,
+        'undo',
+      );
+    }
     U.toast(L('رجع زي ما كان ↩️', 'Back as it was ↩️', 'عاد كما كان ↩️'));
   };
 
@@ -140,6 +161,11 @@
   };
   let asking = null;
   let askT = 0;
+  /* In «كتب لسه ما بدأتهاش»: each book I read by now gets «✓ انضمّيت» in place of its button. */
+  const marks = (body) =>
+    body.querySelectorAll('button[data-bj]').forEach((j) => {
+      if (G.reads(circleBook(j.dataset.bj))) j.outerHTML = `<span class="pill jade bj-ok">${icon('check')}${L('انضمّيت', 'Joined', 'انضممت')}</span>`;
+    });
   /** The sheet, once: the books the step moved that I still don't read (a book joined meanwhile is left out). Not
       a calm moment yet: looks again a little later while it waits (closing a sheet re-draws nothing). */
   const ask = () => {
@@ -169,14 +195,19 @@
           )
           .join('')}</ul>
         <div class="row-btns foot"><button type="button" class="btn" data-close>${L('تمام', 'OK', 'حسنًا')}</button></div>`,
-      onMount: (body, api) => {
-        body.addEventListener('click', (e) => {
+      // the sheet stays open with the rest of the list: a book I joined shows «✓ انضمّيت» (also when the join went
+      // through «تقرا … معاهم؟» on top of this sheet, which re-draws it from the data)
+      onMount: (body) => {
+        body.addEventListener('click', async (e) => {
           const j = e.target.closest('[data-bj]');
-          if (!j) return;
-          api.close();
-          V.joinBook(j.dataset.bj);
+          if (!j || j.disabled) return;
+          j.disabled = true;
+          await V.joinBook(j.dataset.bj);
+          marks(body);
+          if (!G.reads(circleBook(j.dataset.bj))) j.disabled = false; // not saved, or «تقرا … معاهم؟» still open
         });
       },
+      onData: (body) => marks(body),
     });
     asking.onClose = () => (asking = null);
     return true;

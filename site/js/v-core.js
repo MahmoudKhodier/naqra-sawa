@@ -986,11 +986,13 @@
     marking.set(bookId, Date.now());
     const someoneFirst = G.firstFinisher(bookId, wid);
     const t = U.nowIso();
+    const join = V.joinOnMark ? V.joinOnMark(book, t) : null; // a circle book I wasn't reading: this mark joins me
     try {
-      await D.saveProg(bookId, (c) => ({ done: Object.assign({}, c.done, { [wid]: t }), doneR: Object.assign({}, c.doneR, { [wid]: [w.from, w.to] }), doneP: U.rangesAdd((c.doneP || []).concat([[w.from, w.to]]), []) }));
+      await D.saveProg(bookId, (c) => Object.assign({ done: Object.assign({}, c.done, { [wid]: t }), doneR: Object.assign({}, c.doneR, { [wid]: [w.from, w.to] }), doneP: U.rangesAdd((c.doneP || []).concat([[w.from, w.to]]), []) }, join));
     } finally {
       marking.set(bookId, Date.now());
     }
+    if (join) V.joinedToast(book);
     const onTime = U.today() <= w.due;
     const xp = G.XP.wird + (onTime ? G.XP.onTime : 0) + (someoneFirst ? 0 : G.XP.first);
     U.confetti(someoneFirst ? 0.8 : 1.3);
@@ -1028,6 +1030,7 @@
     const book = S.books.get(bookId);
     const ws = G.wirds(book).filter((w) => wids.includes(w.id));
     const t = U.nowIso();
+    const join = V.joinOnMark ? V.joinOnMark(book, t) : null;
     await D.saveProg(bookId, (c) => {
       const done = Object.assign({}, c.done);
       const doneR = Object.assign({}, c.doneR);
@@ -1037,8 +1040,9 @@
         doneR[w.id] = [w.from, w.to];
         doneP = U.rangesAdd(doneP.concat([[w.from, w.to]]), []);
       }
-      return { done, doneR, doneP };
+      return Object.assign({ done, doneR, doneP }, join);
     });
+    if (join) V.joinedToast(book);
     U.confetti(1.3);
     U.chime('big');
     V.sheet({

@@ -518,6 +518,8 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .wb-track { position: relative; display: block; height: 14px; border-radius: 99px; background: var(--bg2); border: 1px solid var(--line); }
 .wb-fill { position: absolute; inset-block: -1px; inset-inline-start: -1px; min-width: 14px; border-radius: 99px; background: linear-gradient(to left, var(--jade), color-mix(in srgb, var(--jade) 70%, var(--gold))); }
 [dir="ltr"] .wb-fill { background: linear-gradient(to right, var(--jade), color-mix(in srgb, var(--jade) 70%, var(--gold))); }
+/* the portions before I started with the circle: passed, not read (grey dashed, like «قبل ما تنضم» elsewhere) */
+.wb-pre { position: absolute; inset-block: -1px; inset-inline-start: -1px; border-radius: 99px; background: color-mix(in srgb, var(--ink3) 18%, var(--bg2)); border: 1.5px dashed var(--ink3); box-sizing: border-box; }
 .wb-me, .wb-flag { position: absolute; top: 50%; inset-inline-start: clamp(12px, var(--x), calc(100% - 12px)); translate: 50% -50%; display: grid; place-items: center; } /* kept inside the track at 0 and 100% */
 [dir="ltr"] .wb-me, [dir="ltr"] .wb-flag { translate: -50% -50%; }
 .wb-me .av { width: 28px; height: 28px; font-size: 13px; box-shadow: 0 0 0 2px var(--card), 0 2px 5px rgb(21 26 48 / .25); }
@@ -799,6 +801,7 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .bj-row .cover { width: 40px; }
 .bj-t { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; flex: 1; }
 .bj-t b { font-size: var(--fs-body); line-height: 1.4; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pill.bj-ok { flex: none; min-height: 44px; padding-inline: 14px; gap: 4px; font-weight: 700; }
 .pill.bj-in { flex: none; min-height: 44px; padding-inline: 14px; background: var(--lapis-s); border-color: color-mix(in srgb, var(--lapis) 45%, var(--line)); color: var(--lapis); font-weight: 700; box-shadow: 0 2px 0 color-mix(in srgb, var(--lapis) 30%, transparent); }
 .rc-lanes { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 /* two lines a member: the name and the numbers, then a track the full width — every track the same length */
