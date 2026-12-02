@@ -365,6 +365,82 @@ function nativeStub() {
       return `${count('LocalNotifications', 'schedule')} schedule calls, none exact`;
     }, ['Widget: «no book yet», then the book and today\'s portion after a plan']);
 
+    await step('Today\'s portion done: no reminder today (tomorrow\'s stays); unmarked: today\'s back; marked again: gone', async () => {
+      await closeSheets(p);
+      // what the last schedule call asks for today: a daily repeating one, or one dated today
+      const today = () =>
+        p.evaluate(() => {
+          const c = window.__calls.filter((x) => x.plugin === 'LocalNotifications' && x.method === 'schedule').pop();
+          const t = window.A.U.today();
+          const ns = (c && c.arg.notifications) || [];
+          const key = (d) => window.A.U.isoKey(new Date(d));
+          return {
+            n: ns.length,
+            daily: ns.some((x) => x.schedule && x.schedule.on && x.schedule.repeats),
+            today: ns.some((x) => x.schedule && x.schedule.at && key(x.schedule.at) === t),
+            tomorrow: ns.some((x) => x.schedule && x.schedule.at && key(x.schedule.at) === window.A.U.addDays(t, 1)),
+            calls: window.__calls.filter((x) => x.plugin === 'LocalNotifications' && x.method === 'schedule').length,
+          };
+        });
+      const w1 = await p.evaluate((b) => window.A.G.wirds(window.A.S.books.get(b))[0].id, bookId);
+      assert(await p.evaluate(([b, w]) => !!(window.A.D.prog(b).done || {})[w], [bookId, w1]), 'portion 1 is not marked done');
+      await p.evaluate(() => window.A.Remind.set(true, 23));
+      await T(600);
+      let r = await today();
+      assert(!r.daily && !r.today, 'portion done today, yet a reminder rings today: ' + JSON.stringify(r));
+      assert(r.tomorrow && r.n >= 19, 'tomorrow\'s reminder missing: ' + JSON.stringify(r));
+      const c0 = r.calls;
+      await p.evaluate(([b, w]) => void window.A.V.unmarkWird(b, w), [bookId, w1]);
+      await p.click('#layers .sheet-wrap.in [data-yes]');
+      await until(p, 'rescheduled after «شيل علامة خلّصته»', (c0) => window.__calls.filter((x) => x.plugin === 'LocalNotifications' && x.method === 'schedule').length > c0, c0);
+      await T(300);
+      r = await today();
+      assert(r.daily, 'unmarked, but no daily reminder: ' + JSON.stringify(r));
+      const c1 = r.calls;
+      await p.evaluate(([b, w]) => void window.A.V.markWird(b, w), [bookId, w1]);
+      await until(p, 'rescheduled after «خلّصته»', (c1) => window.__calls.filter((x) => x.plugin === 'LocalNotifications' && x.method === 'schedule').length > c1, c1);
+      await T(300);
+      r = await today();
+      assert(!r.daily && !r.today && r.tomorrow, 'marked again, still rings today: ' + JSON.stringify(r));
+      await closeSheets(p);
+      return `${r.n} reminders from tomorrow`;
+    }, ['The daily reminder never asks Android for exact alarms (no «Alarms & reminders» screen): plain, with days off, after a plan change']);
+
+    await step('A notification from my other circle opens that circle\'s «الجديد ليك»', async () => {
+      await closeSheets(p);
+      const a = await p.evaluate(() => window.A.P.circle().id);
+      const b = await p.evaluate(async () => {
+        const { P, U, S } = window.A;
+        const c = await P.createCircle('حلقة الأصحاب');
+        const list = await P.myCircles(S.me);
+        U.store.set('circles:' + S.me, list);
+        window.A.CIRCLES = list;
+        return typeof c === 'string' ? c : c.id;
+      });
+      assert(b && b !== a, 'second circle: ' + b);
+      await p.evaluate(() => {
+        window.__launch = { open: 'inbox', circle: 'حلقة الأصحاب' };
+        window.__launchFn && window.__launchFn({});
+      });
+      await p.waitForFunction((b) => window.A && window.A.P && window.A.P.circle && window.A.P.circle() && window.A.P.circle().id === b, b, { timeout: 20000 });
+      if (await p.waitForSelector('#join-name', { timeout: 3000 }).catch(() => null)) {
+        await p.fill('#join-name', 'منى');
+        await p.click('#join-form button[type=submit]');
+      }
+      await until(p, 'the other circle\'s inbox', () => !!document.querySelector('#layers .sheet-wrap.in ul.inbox, #layers .sheet-wrap.in .empty'), null, 20000);
+      assert((await p.evaluate(() => window.A.U.store.get('launchInbox', null))) === null, 'the flag stayed');
+      // back to the first circle (the sign-out step follows)
+      await closeSheets(p);
+      await p.evaluate((a) => {
+        window.A.U.store.set('circle', a);
+        location.reload();
+      }, a);
+      await p.waitForFunction((a) => window.A && window.A.P && window.A.P.circle && window.A.P.circle() && window.A.P.circle().id === a && window.A.D.joined(), a, { timeout: 20000 });
+      await p.waitForSelector('.shell #screen .home', { timeout: 15000 });
+      await T(500);
+      return 'switched to «حلقة الأصحاب» and opened its inbox';
+    }, ['A tapped notification opens «الجديد ليك»; the widget\'s button opens the book']);
+
     await step('Sign-out: notifications off, the phone forgotten on the server, the widget emptied', async () => {
       await closeSheets(p);
       const d0 = count('Inbox', 'disable');

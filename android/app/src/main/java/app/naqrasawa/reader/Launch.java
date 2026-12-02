@@ -9,29 +9,36 @@ import com.getcapacitor.JSObject;
 /**
  * Where a notification or the widget asks the app to open: extras on the intent that starts MainActivity,
  * read once by the web side through Inbox.takeLaunch() (and the "launch" event).
- *   naqra_open = "inbox" | "home" | "book"; naqra_book = book id, naqra_page = page (for "book").
+ *   naqra_open = "inbox" | "home" | "book"; naqra_book = book id, naqra_page = page (for "book");
+ *   naqra_circle = the circle's name (for "inbox": the app opens that circle's «الجديد ليك»).
  */
 final class Launch {
     static final String OPEN = "naqra_open";
     static final String BOOK = "naqra_book";
     static final String PAGE = "naqra_page";
+    static final String CIRCLE = "naqra_circle";
 
     private static JSObject pending;
 
     private Launch() {}
 
-    static Intent intent(Context ctx, String open, String book, int page) {
+    static Intent intent(Context ctx, String open, String book, int page, String circle) {
         Intent i = new Intent(ctx, MainActivity.class);
         i.setAction("app.naqrasawa.reader.OPEN_" + open);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         i.putExtra(OPEN, open);
         if (book != null && !book.isEmpty()) i.putExtra(BOOK, book);
         if (page > 0) i.putExtra(PAGE, page);
+        if (circle != null && !circle.isEmpty()) i.putExtra(CIRCLE, circle);
         return i;
     }
 
     static PendingIntent pending(Context ctx, int requestCode, String open, String book, int page) {
-        return PendingIntent.getActivity(ctx, requestCode, intent(ctx, open, book, page),
+        return pending(ctx, requestCode, open, book, page, null);
+    }
+
+    static PendingIntent pending(Context ctx, int requestCode, String open, String book, int page, String circle) {
+        return PendingIntent.getActivity(ctx, requestCode, intent(ctx, open, book, page, circle),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
@@ -44,9 +51,12 @@ final class Launch {
         if (b != null) o.put("book", b);
         int p = i.getIntExtra(PAGE, 0);
         if (p > 0) o.put("page", p);
+        String c = i.getStringExtra(CIRCLE);
+        if (c != null) o.put("circle", c);
         i.removeExtra(OPEN);
         i.removeExtra(BOOK);
         i.removeExtra(PAGE);
+        i.removeExtra(CIRCLE);
         pending = o;
         return o;
     }
