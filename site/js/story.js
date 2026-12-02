@@ -49,6 +49,25 @@
     return Object.assign({}, light ? PAPER : NIGHT, { bg, glow: ['rgba(255,255,255,.18)', 'rgba(0,0,0,.18)'], faint: light ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.06)' });
   }
 
+  /* The picture's ground: the paper (or night), two soft glows, the faint star and the frame. */
+  function ground(ctx, W, H, T, sq) {
+    const { roundRect, star } = V.cardKit;
+    ctx.fillStyle = T.bg;
+    ctx.fillRect(0, 0, W, H);
+    for (const [x, y, c] of [[W * 0.85, H * 0.08, T.glow[0]], [W * 0.1, H * 0.92, T.glow[1]]]) {
+      const g = ctx.createRadialGradient(x, y, 40, x, y, W * 0.9);
+      g.addColorStop(0, c);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    }
+    star(ctx, W / 2, H * 0.45, sq ? 300 : 430, T.faint);
+    ctx.strokeStyle = T.frame;
+    ctx.lineWidth = 3;
+    roundRect(ctx, 44, 44, W - 88, H - 88, sq ? 44 : 56);
+    ctx.stroke();
+  }
+
   /* Lines of at most maxW pixels, the note's own line breaks kept (an empty line stays as a gap). */
   function lines(ctx, text, maxW) {
     const out = [];
@@ -144,20 +163,7 @@
       cv.width = W;
       cv.height = H;
       const ctx = cv.getContext('2d');
-      ctx.fillStyle = T.bg;
-      ctx.fillRect(0, 0, W, H);
-      for (const [x, y, c] of [[W * 0.85, H * 0.08, T.glow[0]], [W * 0.1, H * 0.92, T.glow[1]]]) {
-        const g = ctx.createRadialGradient(x, y, 40, x, y, W * 0.9);
-        g.addColorStop(0, c);
-        g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, W, H);
-      }
-      star(ctx, W / 2, H * 0.45, sq ? 300 : 430, T.faint);
-      ctx.strokeStyle = T.frame;
-      ctx.lineWidth = 3;
-      roundRect(ctx, 44, 44, W - 88, H - 88, sq ? 44 : 56);
-      ctx.stroke();
+      ground(ctx, W, H, T, sq);
       ctx.textAlign = 'center';
       ctx.direction = rtl ? 'rtl' : 'ltr';
       // the app at the top
@@ -253,6 +259,217 @@
     }
     return blobs;
   };
+  /* «ملخص الأسبوع» as one story picture (1080×1920) to send to the circle's WhatsApp group: the circle and the
+     week, pages and portions, who read (their character or first letter, their name in the app), and the week's
+     most-liked notes and highlights with a pinned one, each with its book and page. `d` comes ready from
+     v-together.js (V.recapPicture), which already left out private notes and pages most of the circle hasn't
+     reached. o.theme: 'paper' | 'night'. */
+  const KIND_COL = { paper: { quote: '#c2417a', hl: '#c9900f', note: '#2f6fd6', take: '#1f9a68' }, night: { quote: '#f28bb5', hl: '#f2c14e', note: '#7ea8f5', take: '#3fbf7a' } };
+  V.recapCard = async (d, o = {}) => {
+    if (document.fonts && document.fonts.ready) await document.fonts.ready.catch(() => {});
+    const { roundRect, star, wrap, loadImg } = V.cardKit;
+    const W = 1080, H = 1920, PAD = 96;
+    const night = o.theme === 'night';
+    const T = night ? NIGHT : PAPER;
+    const KC = KIND_COL[night ? 'night' : 'paper'];
+    const tile = night ? 'rgba(255,255,255,.07)' : 'rgba(255,253,248,.88)';
+    const disp = (px, w = 700) => `${w} ${px}px "Readex Pro", "Amiri", system-ui, sans-serif`;
+    const bookFont = (px, w = 400) => `${w} ${px}px "Amiri", "Noto Naskh Arabic", serif`;
+    const emoFont = (px) => `${px}px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+    const rtl = L.isAr();
+    const iso = (t) => `⁨${t}⁩`; // a name or title inside a sentence keeps its own direction
+    const cv = document.createElement('canvas');
+    cv.width = W;
+    cv.height = H;
+    const ctx = cv.getContext('2d');
+    ground(ctx, W, H, T, false);
+    ctx.direction = rtl ? 'rtl' : 'ltr';
+    // a line's start, mirrored in Arabic
+    const xs = (px) => (rtl ? W - px : px);
+    const startAlign = rtl ? 'right' : 'left', endAlign = rtl ? 'left' : 'right';
+    // the app, the week, the circle
+    star(ctx, W / 2, 132, 34, T.gold);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = T.ink2;
+    ctx.font = disp(32, 500);
+    ctx.fillText(`${L('نقرأ سوا', 'Read Together')} • ${L('ملخص الأسبوع', 'Our week', 'ملخص الأسبوع')}`, W / 2, 222);
+    ctx.fillStyle = T.ink;
+    ctx.font = disp(66);
+    wrap(ctx, d.circle || '', W - 2 * PAD, 1).forEach((ln) => ctx.fillText(iso(ln), W / 2, 318));
+    ctx.fillStyle = T.ink2;
+    ctx.font = disp(34, 500);
+    ctx.fillText(d.range || '', W / 2, 376);
+    // the numbers
+    const stats = [[d.total, L('صفحة مع بعض', 'pages together', 'صفحة معًا')], [d.portions, L('ورد خلص', 'portions done', 'وردًا منجزًا')]];
+    if (d.full) stats.push([d.full, L('يوم الحلقة كاملة', 'full-circle days', 'يوم الحلقة كاملة')]);
+    const gap = 24, tw = (W - 2 * PAD - gap * (stats.length - 1)) / stats.length, ty = 420, th = 176;
+    stats.forEach(([n, t], i) => {
+      const x = rtl ? W - PAD - (i + 1) * tw - i * gap : PAD + i * (tw + gap);
+      ctx.fillStyle = tile;
+      roundRect(ctx, x, ty, tw, th, 34);
+      ctx.fill();
+      ctx.strokeStyle = T.frame;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = T.ink;
+      ctx.font = disp(78);
+      ctx.fillText(L.num(n || 0), x + tw / 2, ty + 94);
+      ctx.fillStyle = T.ink2;
+      ctx.font = disp(28, 500);
+      ctx.fillText(t, x + tw / 2, ty + 142);
+      star(ctx, x + tw / 2, ty + 2, 12, T.gold);
+    });
+    // who read
+    let y = ty + th + 74;
+    ctx.textAlign = startAlign;
+    ctx.fillStyle = T.ink;
+    ctx.font = disp(36);
+    ctx.fillText(L('مين قرا الأسبوع ده', 'Who read this week', 'من قرأ هذا الأسبوع'), xs(PAD), y);
+    y += 28;
+    const people = d.people || [];
+    // up to 5 a row; a bigger circle gets smaller faces, 6 a row (two rows at most, «+N» for the rest)
+    const big = people.length > 5;
+    const per = big ? 6 : 5, cw = (W - 2 * PAD) / per, R = big ? 46 : 54, RH = big ? 190 : 206;
+    const shown = people.length > per * 2 ? people.slice(0, per * 2 - 1) : people;
+    const more = people.length - shown.length;
+    const cells = shown.length + (more ? 1 : 0);
+    for (let i = 0; i < cells; i++) {
+      const row = Math.floor(i / per), col = i % per;
+      const cx = rtl ? W - PAD - cw * col - cw / 2 : PAD + cw * col + cw / 2;
+      const cy = y + R + 8 + row * RH;
+      const p = shown[i];
+      const pc = p ? U.col(p.col, T.gold) : T.frame;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.fillStyle = p && !p.emoji ? pc : tile;
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = pc;
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      if (!p) {
+        ctx.fillStyle = T.ink;
+        ctx.font = disp(40);
+        ctx.fillText(`+${L.num(more)}`, cx, cy + 14);
+        continue;
+      }
+      if (p.emoji) {
+        ctx.font = emoFont(big ? 52 : 60);
+        ctx.fillStyle = T.ink;
+        ctx.fillText(p.emoji, cx, cy + (big ? 18 : 21));
+      } else {
+        ctx.fillStyle = '#fff';
+        ctx.font = disp(big ? 44 : 50);
+        ctx.fillText(p.letter || '؟', cx, cy + (big ? 15 : 18));
+      }
+      ctx.fillStyle = T.ink;
+      ctx.font = disp(big ? 26 : 28, 600);
+      ctx.fillText(wrap(ctx, p.name, cw - 14, 1)[0] || '', cx, cy + R + 42);
+      ctx.fillStyle = T.ink2;
+      ctx.font = disp(25, 500);
+      ctx.fillText(L(`${L.num(p.pages)} ص`, `${p.pages} p.`, `${L.num(p.pages)} ص`), cx, cy + R + 76);
+    }
+    y += (cells ? Math.ceil(cells / per) * RH : 0) + 46;
+    // the week's notes and highlights, and a pinned one. Measured first: when they don't all fit, the longest
+    // loses a line (one at least stays), then the last of the week's goes before the pinned one does.
+    const bottom = H - 226;
+    const inW = W - 2 * PAD - 2 * 40 - 12;
+    const LH = 60;
+    const cards = [];
+    for (const n of d.notes || []) {
+      ctx.font = bookFont(40);
+      const words = String(n.text || '').replace(/\s+/g, ' ').trim();
+      const crop = !words && n.crop ? await loadImg(n.crop) : null;
+      if (!words && !crop) continue;
+      const cropH = crop ? Math.min(140, (crop.height * inW) / crop.width) : 0;
+      cards.push({ n, words, crop, cropH, ls: words ? wrap(ctx, words, inW, 3) : [] });
+    }
+    const hOf = (c) => 72 + (c.ls.length ? c.ls.length * LH + 4 : c.cropH + 18) + 62;
+    const need = () => (cards.length ? 14 + cards.reduce((t, c) => t + 16 + hOf(c), 0) : 0);
+    while (cards.length && y + need() > bottom) {
+      const long = cards.filter((c) => c.ls.length > 1).sort((a, b) => b.ls.length - a.ls.length)[0];
+      if (long) {
+        ctx.font = bookFont(40);
+        long.ls = wrap(ctx, long.words, inW, long.ls.length - 1);
+        continue;
+      }
+      const drop = [...cards].reverse().find((c) => !c.n.pin) || cards[cards.length - 1];
+      cards.splice(cards.indexOf(drop), 1);
+    }
+    if (cards.length) {
+      ctx.textAlign = startAlign;
+      ctx.fillStyle = T.ink;
+      ctx.font = disp(36);
+      ctx.fillText(L('أحلى اللي كتبناه', 'Our best lines', 'أجمل ما كتبناه'), xs(PAD), y);
+      y += 14;
+      for (const c of cards) {
+        const { n, crop, cropH, ls } = c;
+        y += 16;
+        const ch = hOf(c);
+        const kc = KC[n.kind] || KC.note;
+        ctx.fillStyle = tile;
+        roundRect(ctx, PAD, y, W - 2 * PAD, ch, 30);
+        ctx.fill();
+        ctx.strokeStyle = n.pin ? T.gold : T.frame;
+        ctx.lineWidth = n.pin ? 3 : 2;
+        ctx.stroke();
+        ctx.fillStyle = kc; // the kind's stripe, on the start side
+        roundRect(ctx, rtl ? W - PAD - 26 : PAD + 14, y + 22, 12, ch - 44, 6);
+        ctx.fill();
+        const x0 = rtl ? W - PAD - 52 : PAD + 52;
+        let yy = y + 54;
+        // who and what
+        ctx.textAlign = startAlign;
+        ctx.fillStyle = T.ink;
+        ctx.font = disp(30);
+        const who = (n.pin ? '📌 ' : '') + iso(n.who);
+        ctx.fillText(who, x0, yy);
+        const ww = ctx.measureText(who).width;
+        ctx.fillStyle = kc;
+        ctx.font = disp(27, 600);
+        ctx.fillText(` • ${n.kindLabel}${n.pin ? ' • ' + L('متثبّتة', 'pinned', 'مثبّتة') : ''}`, rtl ? x0 - ww : x0 + ww, yy);
+        if (n.rx) {
+          ctx.textAlign = endAlign;
+          ctx.fillStyle = T.ink2;
+          ctx.font = disp(28, 600);
+          ctx.fillText(`${n.rxTop || '👍'} ${L.num(n.rx)}`, rtl ? PAD + 36 : W - PAD - 36, yy);
+          ctx.textAlign = startAlign;
+        }
+        yy = y + 72;
+        if (ls.length) {
+          ctx.fillStyle = T.ink;
+          ctx.font = bookFont(40);
+          for (const ln of ls) {
+            yy += LH;
+            ctx.fillText(ln, x0, yy - 14);
+          }
+          yy += 4;
+        } else if (crop) {
+          const cwid = Math.min(inW, (crop.width * cropH) / crop.height);
+          ctx.drawImage(crop, rtl ? x0 - cwid : x0, yy + 4, cwid, cropH);
+          yy += cropH + 18;
+        }
+        // the book and the page
+        yy += 38;
+        ctx.fillStyle = T.ink2;
+        ctx.font = disp(27, 500);
+        const src = [n.book ? iso(n.book) : '', n.page ? L(`ص ${L.num(n.page)}`, `p. ${n.page}`) : ''].filter(Boolean).join(' • ');
+        ctx.fillText(wrap(ctx, src, inW, 1)[0] || '', x0, yy);
+        y += ch;
+      }
+    }
+    // the invitation at the bottom
+    ctx.textAlign = 'center';
+    ctx.fillStyle = T.gold;
+    roundRect(ctx, W / 2 - 300, H - 190, 600, 92, 46);
+    ctx.fill();
+    ctx.fillStyle = T.pillInk;
+    ctx.font = disp(36);
+    ctx.fillText(L('بنقرا سوا كل يوم 📚', 'We read together every day 📚', 'نقرأ معًا كل يوم 📚'), W / 2, H - 130);
+    return new Promise((res) => cv.toBlob((b) => res(b), 'image/png'));
+  };
+
   /* One picture (the first), as before. */
   V.storyCard = async (n, o) => (await V.storyCards(n, o))[0];
 
