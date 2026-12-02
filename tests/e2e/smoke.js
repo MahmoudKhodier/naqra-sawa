@@ -73,6 +73,7 @@ const appState = (page) =>
 (async () => {
   const t0 = Date.now();
   const env = await H.start();
+  const onTest = (link) => env.siteUrl.replace(/\/?$/, '/') + link.slice(link.indexOf('#'));
   console.log(`env: site ${env.siteUrl}  fake ${env.fakeUrl}  (booted in ${Date.now() - t0} ms)\n`);
   const browser = await chromium.launch(process.env.HEADED ? { headless: false, slowMo: +process.env.SLOWMO || 0 } : {});
   const pages = {};
@@ -119,7 +120,11 @@ const appState = (page) =>
       const link = (await p.textContent('#inv-url')).trim();
       const code = (await env.fake.sql('select invite_code from public.circles where id = $1', [ctx.circleId]))[0].invite_code;
       assert(link.endsWith('#join-' + code), `link ${link} does not carry invite code ${code}`);
-      ctx.invite = link;
+      // the test site is on 127.0.0.1, so the sheet shares the public site (config.js siteUrl, round 41); open the
+      // same invite on the test site
+      assert(link.startsWith('https://mahmoudkhodier.github.io/naqra-sawa/'), `link ${link} is not on the public site`);
+      ctx.invite = onTest(link);
+      ctx.inviteShown = link;
       await H.shot(p, '02-A-invite');
       await p.keyboard.press('Escape');
       return link;
@@ -630,8 +635,8 @@ const appState = (page) =>
       await until(p, 'new link in the sheet', (old) => {
         const el = document.querySelector('#inv-url');
         return el && el.textContent.trim() !== old;
-      }, ctx.invite);
-      const fresh = (await p.textContent('#inv-url')).trim();
+      }, ctx.inviteShown);
+      const fresh = onTest((await p.textContent('#inv-url')).trim());
       await p.keyboard.press('Escape');
       const D = await H.newUser(browser, env, 'dina@test.local', { url: ctx.invite });
       pages.D = D.page;

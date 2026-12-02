@@ -235,6 +235,41 @@
     if (ASK() && U.store.get(ASK(), null)) askSoon();
   });
 
+  /* ---------- landing from an invite to one book (round 41) ----------
+     Auth.join keeps {c: circle, b: book} in `joinBook` when the link carried a book (…/?b=<id>#join-<code>). Once
+     this circle is open, I'm in it and its books have come: the book's page (where «اقرا معاهم» is the main
+     button), or «كتبنا» when the book is gone (it gets a few seconds to arrive first). Once, then forgotten. The
+     join form calls it itself after «انضم للحلقة» (V.joiningNow keeps the change hook out of its way). */
+  let landT = 0;
+  let landWait = 0;
+  V.joinLanding = () => {
+    const j = U.store.get('joinBook', null);
+    if (!j) return false;
+    if (!cid() || j.c !== cid()) {
+      if (cid()) U.store.set('joinBook', null);
+      return false;
+    }
+    if (!D.joined() || !(S.loaded && S.loaded.books) || !document.querySelector('.shell #screen')) return false;
+    const b = circleBook(j.b);
+    if (!b) {
+      landWait = landWait || Date.now();
+      if (Date.now() - landWait < 4000) {
+        clearTimeout(landT);
+        landT = setTimeout(() => !V.joiningNow && V.joinLanding(), 600);
+        return false;
+      }
+    }
+    U.store.set('joinBook', null);
+    clearTimeout(landT);
+    V.go(b ? 'book-' + b.id : 'books');
+    return true;
+  };
+  D.onChange(() => {
+    if (V.joiningNow || !U.store.get('joinBook', null)) return;
+    clearTimeout(landT);
+    landT = setTimeout(() => !V.joiningNow && V.joinLanding(), 300);
+  });
+
   let stepT = 0;
   let stepDone = ''; // the step's key once it is known to be done (no store read on every change after that)
   D.onChange(() => {

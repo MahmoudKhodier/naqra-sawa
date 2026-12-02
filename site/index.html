@@ -1254,10 +1254,21 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .lx-btns .lx-skip { flex: none; min-height: 44px; padding-inline: 16px; box-shadow: var(--lip); }
 .bp-rf { margin-top: 6px; min-width: 0; }
 .bp-card .bp-join { margin-top: 6px; }
-.others-empty .oe-covers { display: flex; justify-content: center; }
-.others-empty .oe-covers .cover { width: 48px; box-shadow: 0 0 0 2px var(--card), 0 4px 12px rgb(21 26 48 / .16); }
-.others-empty .oe-covers .cover + .cover { margin-inline-start: -14px; }
-.others-empty .oe-covers .cover:nth-child(2) { transform: translateY(-4px); }
+/* Today's card for a member who reads no book yet (round 41): one book = the book (an edged tile) + the one blue
+   «اقرا معاهم»; more = a row per book with its lapis pill (.bj-row / .pill.bj-in), «شوف كتبنا» under them. */
+.others-empty .oe-book { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; text-align: start; font: inherit; color: var(--ink); background: var(--card); border: 1.5px solid var(--line); border-radius: 16px; box-shadow: var(--lip); }
+.oe-book .cover { width: 64px; }
+.oe-t { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.oe-t .t-title { max-width: 100%; font: 700 var(--fs-lg)/1.35 var(--f-book); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.oe-t > small { max-width: 100%; color: var(--ink2); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oe-t .oe-w { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); font-weight: 600; }
+.oe-t .oe-w .ic { width: 15px; height: 15px; flex: none; color: var(--lapis); }
+.others-empty .oe-join { margin-top: 2px; }
+.others-empty .oe-see { min-height: 44px; padding-inline: 12px; }
+.others-empty .oe-list { width: 100%; text-align: start; }
+.oe-list .oe-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 44px; text-align: start; font: inherit; color: var(--ink); }
+.race.solo .rs-inv { flex: none; min-height: 44px; }
+.join-retry { display: flex; flex-direction: column; gap: 12px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 18px 14px; }
 .tile { display: flex; flex-direction: column; gap: 6px; text-align: start; position: relative; min-width: 0; }
 .tile .cover { transition: transform .2s; }

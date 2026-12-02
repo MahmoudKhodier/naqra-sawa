@@ -34,12 +34,19 @@
     <div class="ob-card">${inner}</div></div>`;
   const topBtns = () => `<div class="ob-top">${A.V.themeBtn('data-auth="theme"')}<button class="ib lang" data-auth="lang" aria-label="${L('English', 'العربية')}">${L('EN', 'ع')}</button></div>`;
 
-  /* Invite links look like …/#join-abc123def456 */
+  /* Invite links look like …/#join-abc123def456; an invite to one book: …/?b=<book id>#join-abc123def456 (the book
+     before the hash, so older apps still read the code). The book waits in pendingJoinBook with the code. */
+  const bookOf = (s) => {
+    const m = String(s || '').match(/[?&]b=([A-Za-z0-9_-]{1,64})(?:[&#]|$)/);
+    return m ? m[1] : null;
+  };
+  const noBook = () => location.pathname + location.search.replace(/([?&])b=[^&#]*&?/, '$1').replace(/[?&]$/, '');
   Auth.readInvite = () => {
     const m = (location.hash || '').match(/^#join-([a-z0-9]{6,32})$/i);
     if (m) {
       U.store.set('pendingJoin', m[1].toLowerCase());
-      history.replaceState(null, '', location.pathname + location.search);
+      U.store.set('pendingJoinBook', bookOf(location.search));
+      history.replaceState(null, '', noBook());
     }
     return U.store.get('pendingJoin', null);
   };
@@ -59,7 +66,10 @@
               <div class="otp-cells" aria-hidden="true">${'<i></i>'.repeat(6)}</div>
             </div>
             <button class="btn big full" type="submit">${L('ادخل', 'Sign in')}</button>
-            <p class="muted sm" id="auth-otp-help">${L('ملقتش الإيميل؟ بص في الرسايل المزعجة (<bdi>Spam</bdi>)، أو دوس على اللينك اللي فيه.', "Can't find it? Check spam, or tap the link in the email.", 'لم تجد الرسالة؟ ابحث في الرسائل المزعجة (<bdi>Spam</bdi>)، أو اضغط الرابط الذي فيها.')}</p>
+            <p class="muted sm" id="auth-otp-help">${P.native
+              // the email's link can't sign in the Android app (it opens the browser, which never asked for it): the code only
+              ? L('ملقتش الإيميل؟ بص في الرسايل المزعجة (<bdi>Spam</bdi>).', "Can't find it? Check spam.", 'لم تجد الرسالة؟ ابحث في الرسائل المزعجة (<bdi>Spam</bdi>).')
+              : L('ملقتش الإيميل؟ بص في الرسايل المزعجة (<bdi>Spam</bdi>)، أو دوس على اللينك اللي فيه.', "Can't find it? Check spam, or tap the link in the email.", 'لم تجد الرسالة؟ ابحث في الرسائل المزعجة (<bdi>Spam</bdi>)، أو اضغط الرابط الذي فيها.')}</p>
             <div class="row-btns"><button type="button" class="btn ghost sm" data-auth="back">${L('غيّر الإيميل', 'Change email', 'غيّر البريد الإلكتروني')}</button><button type="button" class="btn ghost sm" data-auth="resend" id="auth-resend">${L('ابعت تاني', 'Resend', 'أعد الإرسال')}</button></div>
           </form>`
         : `<p class="lead">${L('ادخل بإيميلك وهنبعتلك كود صغير — من غير باسورد.', "Sign in with your email and we'll send you a short code — no password.", 'ادخل ببريدك الإلكتروني وسنرسل إليك رمزًا قصيرًا — دون كلمة مرور.')}</p>
@@ -154,7 +164,7 @@
       const raw = e.target.querySelector('#cj-code').value.trim();
       const m = raw.match(/join-([a-z0-9]{6,32})/i) || raw.match(/^([a-z0-9]{6,32})$/i);
       if (!m) return U.toast(L('الكود أو اللينك مش صح', "That code or link doesn't look right", 'الرمز أو الرابط غير صحيح'), 'warn');
-      await Auth.join(m[1].toLowerCase());
+      if ((await Auth.join(m[1].toLowerCase(), bookOf(raw))) === 'net') Auth.netToast();
     }
   });
   document.addEventListener('click', async (e) => {
@@ -204,32 +214,70 @@
       if (A.Remind && A.Remind.beforeSignOut) await A.Remind.beforeSignOut();
       P.signOut();
     }
+    else if (a === 'join-retry') {
+      const code = U.store.get('pendingJoin', null);
+      if (!code || b.disabled) return;
+      b.disabled = true;
+      const ok = await Auth.join(code, U.store.get('pendingJoinBook', null));
+      b.disabled = false;
+      if (ok === 'net') Auth.netToast();
+      else if (ok === false && document.querySelector('.join-retry')) Auth.enter(Auth.session, true);
+    } else if (a === 'join-later') {
+      Auth.enter(Auth.session, true);
+    }
     else if (a === 'pick') {
       U.store.set('circle', b.dataset.id);
       location.reload();
     }
   });
 
-  Auth.join = async (code) => {
+  /* Joins by the code (and, from an invite to one book, remembers the book to open: joinBook, see v-home.js).
+     Only the server saying the code is wrong ('invite code not found', P0002) forgets it: false. No connection or
+     any other failure keeps it (pendingJoin) for «جرّب تاني» and the next open: 'net'. */
+  Auth.join = async (code, book) => {
     try {
       const c = await P.joinCircle(code);
       U.store.set('pendingJoin', null);
+      U.store.set('pendingJoinBook', null);
+      U.store.set('joinBook', book ? { c: c.id, b: book } : null);
       U.store.set('circle', c.id);
       U.store.set('justJoined', c.name);
       location.reload();
     } catch (er) {
-      U.store.set('pendingJoin', null);
-      U.toast(L('كود الدعوة ده مش شغال. اطلب لينك جديد من صاحب الحلقة.', "That invite code doesn't work. Ask the circle owner for a new link.", 'رمز الدعوة هذا لا يعمل. اطلب رابطًا جديدًا من صاحب الحلقة.'), 'warn');
-      return false;
+      if (er && er.code === 'P0002') {
+        U.store.set('pendingJoin', null);
+        U.store.set('pendingJoinBook', null);
+        U.toast(L('كود الدعوة ده مش شغال. اطلب لينك جديد من صاحب الحلقة.', "That invite code doesn't work. Ask the circle owner for a new link.", 'رمز الدعوة هذا لا يعمل. اطلب رابطًا جديدًا من صاحب الحلقة.'), 'warn');
+        return false;
+      }
+      console.warn('join', er);
+      U.store.set('pendingJoin', code);
+      U.store.set('pendingJoinBook', book || null);
+      return 'net';
     }
+  };
+  const netLine = () => L('مقدرناش نوصل للحلقة دلوقتي. الدعوة لسه محفوظة.', "Couldn't reach the circle just now. Your invite is kept.", 'تعذّر الوصول إلى الحلقة الآن. دعوتك محفوظة.');
+  const retryBtn = (cls) => `<button type="button" class="${cls}" data-auth="join-retry">${L('جرّب تاني', 'Try again', 'حاول مجددًا')}</button>`;
+  Auth.netToast = () => U.toast(`<span>${netLine()}</span>${retryBtn('lnk undo')}`, 'undo');
+  /* Opening the app with an invite and no connection: the invite stays, «جرّب تاني» here; with circles on this
+     phone already, «بعدين» opens them (the invite is tried again on the next open). */
+  Auth.joinRetry = () => {
+    const mine = (U.store.get('circles:' + Auth.uid, null) || []).length;
+    app().innerHTML = shell(`${topBtns()}<div class="join-retry">
+      <small class="eyebrow">${L('عندك دعوة لحلقة قراءة 🎉', 'You have an invitation to a reading circle 🎉', 'لديك دعوة إلى حلقة قراءة 🎉')}</small>
+      <h1>${L('مفيش نت', 'No connection', 'لا يوجد اتصال')}</h1>
+      <p class="lead">${netLine()} ${L('أول ما النت يرجع دوس «جرّب تاني».', 'Tap “Try again” once you are back online.', 'اضغط «حاول مجددًا» حين يعود الاتصال.')}</p>
+      <div class="row-btns end">${mine ? `<button type="button" class="btn ghost" data-auth="join-later">${L('بعدين', 'Later', 'لاحقًا')}</button>` : ''}${retryBtn('btn')}</div>
+    </div>`);
   };
 
   /* An invite link opened in a tab that's already open only changes the hash. */
-  window.addEventListener('hashchange', () => {
+  window.addEventListener('hashchange', async () => {
     const m = (location.hash || '').match(/^#join-([a-z0-9]{6,32})$/i);
     if (m && Auth.uid) {
-      history.replaceState(null, '', location.pathname + location.search);
-      Auth.join(m[1].toLowerCase());
+      const book = bookOf(location.search);
+      history.replaceState(null, '', noBook());
+      if ((await Auth.join(m[1].toLowerCase(), book)) === 'net') Auth.netToast();
     }
   });
 
@@ -255,13 +303,15 @@
   };
 
   /* After sign-in: join pending invite, pick a circle, open it, start the app. */
-  Auth.enter = async (session) => {
+  Auth.enter = async (session, later) => {
     const uid = session.user.id;
     Auth.uid = uid;
     Auth.email = session.user.email;
+    Auth.session = session;
     const pending = Auth.readInvite();
-    if (pending) {
-      const ok = await Auth.join(pending);
+    if (pending && !later) {
+      const ok = await Auth.join(pending, U.store.get('pendingJoinBook', null));
+      if (ok === 'net') return Auth.joinRetry();
       if (ok !== false) return;
     }
     // Use the remembered circle list right away; refresh it in the background.

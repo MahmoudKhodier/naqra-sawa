@@ -255,18 +255,43 @@
     </section>`;
   }
 
-  /* The circle reads books but none of them with me (and no private book in progress): one card that says how many
-     and leads to «كتبنا», where each has «اقرا معاهم». */
+  /* The circle reads books but none of them with me (and no private book in progress), e.g. a friend who just
+     joined. One book: the book itself (cover, title, where the circle is, who reads it) and «اقرا معاهم» as the
+     card's one blue button. More: the count, then a row per book with its own «اقرا معاهم» (a lapis pill, as in the
+     one-time sheet), and «شوف كتبنا» for the rest. */
   const othersOf = () => [...S.books.values()].filter((b) => (b.status || 'reading') === 'reading' && !G.reads(b));
   const othersN = () => othersOf().length;
+  const OE_ROWS = 4;
+  const whereLine = (b) => {
+    const w = G.groupCurrent(b);
+    if (!w) return b.pages ? L.count(b.pages, 'page') : '';
+    return L(`الحلقة في الورد ${L.num(w.n)} • ص ${L.num(w.from)}–${L.num(w.to)}`, `The circle is on portion ${w.n} • p. ${w.from}–${w.to}`, `الحلقة في الورد ${L.num(w.n)} • ص ${L.num(w.from)}–${L.num(w.to)}`);
+  };
+  const joinLbl = (b) => L(`اقرا ⁨${esc(b.title)}⁩ معاهم`, `Read ${esc(b.title)} with them`, `اقرأ ⁨${esc(b.title)}⁩ معهم`);
   function othersCard() {
     const bs = othersOf();
     const n = bs.length;
+    const can = D.canWrite();
+    if (n === 1) {
+      const b = bs[0];
+      const where = whereLine(b);
+      return `<section class="card hero-empty others-empty oe-one">
+      <h2>${L('الحلقة بتقرا كتاب', 'The circle is reading a book', 'الحلقة تقرأ كتابًا')}</h2>
+      <button class="oe-book" data-go="book-${esc(b.id)}">${V.cover(b, 'sm')}
+        <span class="oe-t"><b class="t-title" dir="auto">${esc(b.title)}</b>${b.author ? `<small dir="auto">${esc(b.author)}</small>` : ''}${where ? `<small class="oe-w">${icon('calendar')}<span>${where}</span></small>` : ''}${V.readerFaces ? V.readerFaces(b) : ''}</span>
+      </button>
+      ${can ? `<button class="btn big full oe-join" data-act="book-join" data-b="${esc(b.id)}" aria-label="${joinLbl(b)}">${icon('users')}${L('اقرا معاهم', 'Read with them', 'اقرأ معهم')}</button>` : ''}
+      <button class="${can ? 'lnk sm' : 'btn'} oe-see" data-go="book-${esc(b.id)}">${L('شوف الكتاب', 'See the book', 'اطّلع على الكتاب')}</button>
+    </section>`;
+    }
+    const rows = bs.slice(0, OE_ROWS);
     return `<section class="card hero-empty others-empty">
-      <div class="oe-covers" aria-hidden="true">${bs.slice(0, 3).map((b) => V.cover(b, 'sm')).join('')}</div>
-      <h2>${n === 1 ? L('الحلقة بتقرا كتاب', 'The circle is reading a book', 'الحلقة تقرأ كتابًا') : L(`الحلقة بتقرا ${L.count(n, 'book')}`, `The circle is reading ${n} books`, `الحلقة تقرأ ${L.count(n, 'book')}`)}</h2>
-      <p>${n === 1 ? L('تحب تقراه معاهم؟', 'Would you like to read it with them?', 'هل تحب أن تقرأه معهم؟') : L('اختار اللي هتقراه معاهم', 'Pick the ones you will read with them', 'اختر ما ستقرؤه معهم')}</p>
-      <div class="row-btns center"><button class="btn" data-go="books">${icon('books')}${L('شوف كتبنا', 'See our books', 'اطّلع على كتبنا')}</button></div>
+      <h2>${L(`الحلقة بتقرا ${L.count(n, 'book')}`, `The circle is reading ${n} books`, `الحلقة تقرأ ${L.count(n, 'book')}`)}</h2>
+      <p>${L('اختار اللي هتقراه معاهم', 'Pick the ones you will read with them', 'اختر ما ستقرؤه معهم')}</p>
+      <ul class="bj-list oe-list">${rows
+        .map((b) => `<li class="bj-row"><button class="oe-main" data-go="book-${esc(b.id)}">${V.cover(b, 'xs')}<span class="bj-t"><b dir="auto">${esc(b.title)}</b>${V.readerFaces ? V.readerFaces(b) : ''}</span></button>${can ? `<button type="button" class="pill bj-in" data-act="book-join" data-b="${esc(b.id)}" aria-label="${joinLbl(b)}">${L('اقرا معاهم', 'Read with them', 'اقرأ معهم')}</button>` : ''}</li>`)
+        .join('')}</ul>
+      <div class="row-btns center"><button class="btn ghost" data-go="books">${icon('books')}${n > rows.length ? L(`شوف كتبنا (${L.num(n - rows.length)} كمان)`, `See our books (${n - rows.length} more)`, `اطّلع على كتبنا (${L.num(n - rows.length)} أخرى)`) : L('شوف كتبنا', 'See our books', 'اطّلع على كتبنا')}</button></div>
     </section>`;
   }
 
@@ -480,10 +505,11 @@
     if (members.length < 2) {
       // a circle of one that fell behind gets the fresh start offer here too (round 36)
       const fresh = V.freshCard ? V.freshCard(b) : '';
-      // others in the circle, none of them in this book (yet): nothing to invite to, they join from the book's page
+      // others in the circle, none of them in this book (yet): they join from the book's page; or bring a friend to
+      // this very book (an invite that lands on it, invite.js)
       if (D.memberIds().length > 1)
-        return `<section class="card race solo">${icon('users')}<div><b>${L('إنت لوحدك في الكتاب ده لحد دلوقتي', "You're the only one reading this book so far", 'أنت وحدك في هذا الكتاب حتى الآن')}</b><p class="muted sm">${L('أول ما حد من الحلقة يدوس «اقرا معاهم» هتشوفوا هنا مين وصل فين.', 'Once someone in the circle taps «Read with them», you will see who is where here.', 'حين يضغط أحد من الحلقة «اقرأ معهم» سترون هنا أين وصل كل واحد.')}</p></div></section>${fresh}`;
-      return `<section class="card race solo">${icon('users')}<div><b>${L('القراية أحلى مع حد', 'Reading is better together', 'القراءة أجمل مع الآخرين')}</b><p class="muted sm">${L('اعزم صحابك أو عيلتك، وشوفوا مين وصل فين في الورد.', 'Invite friends or family and see who is where in each portion.', 'ادعُ أصدقاءك أو عائلتك، وشاهدوا أين وصل كل واحد في الورد.')}</p></div><button class="btn sm" data-act="invite">${icon('share')}${L('ادعُ', 'Invite')}</button></section>${fresh}`;
+        return `<section class="card race solo">${icon('users')}<div><b>${L('إنت لوحدك في الكتاب ده لحد دلوقتي', "You're the only one reading this book so far", 'أنت وحدك في هذا الكتاب حتى الآن')}</b><p class="muted sm">${L('أول ما حد من الحلقة يدوس «اقرا معاهم» هتشوفوا هنا مين وصل فين.', 'Once someone in the circle taps «Read with them», you will see who is where here.', 'حين يضغط أحد من الحلقة «اقرأ معهم» سترون هنا أين وصل كل واحد.')}</p></div><button class="btn sm ghost rs-inv" data-act="invite" data-b="${esc(b.id)}">${icon('share')}${L('اعزم صاحب', 'Invite a friend', 'ادعُ صديقًا')}</button></section>${fresh}`;
+      return `<section class="card race solo">${icon('users')}<div><b>${L('القراية أحلى مع حد', 'Reading is better together', 'القراءة أجمل مع الآخرين')}</b><p class="muted sm">${L('اعزم صحابك أو عيلتك، وشوفوا مين وصل فين في الورد.', 'Invite friends or family and see who is where in each portion.', 'ادعُ أصدقاءك أو عائلتك، وشاهدوا أين وصل كل واحد في الورد.')}</p></div><button class="btn sm rs-inv" data-act="invite" data-b="${esc(b.id)}">${icon('share')}${L('ادعُ', 'Invite')}</button></section>${fresh}`;
     }
     const total = w.to - w.from + 1;
     const live = new Map(D.readingNow(b.id).map((x) => [x.uid, x.p]));
@@ -1090,15 +1116,20 @@
     if (!name) return;
     const btn = e.target.querySelector('button[type=submit]');
     btn.disabled = true;
+    V.joiningNow = true;
     try {
       await D.join(name, pickedEmoji);
       U.confetti(1);
       U.chime('big');
       document.getElementById('app').innerHTML = '';
       V.go('home');
+      // from an invite to one book: on to its page (bookjoin.js), with Today one step back
+      V.joiningNow = false;
+      if (V.joinLanding) V.joinLanding();
     } catch (err) {
       btn.disabled = false;
     }
+    V.joiningNow = false;
   });
   V.actions['view-only'] = () => {
     V.viewOnly = true;

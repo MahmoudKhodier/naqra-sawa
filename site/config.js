@@ -4,6 +4,7 @@ window.QS_CONFIG = {
   supabaseUrl: 'https://ecptsvagvauqpxtapwst.supabase.co',
   supabaseAnonKey: 'sb_publishable_zeF3lqeFoGOLcfZNbeOh3Q_U2CMhTdN', // public publishable key
   vapidPublicKey: '', // optional: enables push reminders in the installed web app
+  siteUrl: 'https://mahmoudkhodier.github.io/naqra-sawa/', // the public site: links shared from the Android app point here
   apkUrl: 'https://github.com/MahmoudKhodier/naqra-sawa/releases/download/android-latest/naqra-sawa.apk',
   storageLimitMB: 1024, // free Supabase plan: 1 GB of file storage
 };
