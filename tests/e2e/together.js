@@ -136,10 +136,10 @@ const closeAll = async (p) => {
       await H.shot(a, 'together-recap');
       await closeAll(a);
       // shown by itself once a week
-      await a.evaluate(() => window.A.U.store.del('circleRecap:' + window.A.S.me));
+      await a.evaluate(() => window.A.U.store.del(window.A.V.recapKey ? window.A.V.recapKey() : 'circleRecap:' + window.A.S.me));
       await a.evaluate(() => window.A.V.checkRecap());
       await T(1800);
-      const ws = await a.evaluate(() => window.A.U.store.get('circleRecap:' + window.A.S.me, ''));
+      const ws = await a.evaluate(() => window.A.U.store.get(window.A.V.recapKey ? window.A.V.recapKey() : 'circleRecap:' + window.A.S.me, ''));
       const shown = await a.$('.circle-recap');
       const isFri = await a.evaluate(() => window.A.U.parseD(window.A.U.today()).getDay() === 5);
       // on any day but Friday it's last week's, which is empty here: nothing to show
@@ -301,6 +301,58 @@ const closeAll = async (p) => {
       assert(!r.locked && !/اقتباس حرق/.test(r.t), 'the recap shows a page ahead: ' + r.locked);
       assert(/سؤال مفتوح/.test(r.open), 'a question with only a deleted reply is not open: ' + r.open.slice(0, 200));
       return locks.join(' | ');
+    });
+
+    await step('The week\'s recap pops up by itself in each of my circles (seen in one doesn\'t hide the other\'s)', async () => {
+      await closeAll(a);
+      // a day of the week the recap is about (Friday: this week; else last week), with reading in it
+      const day = await a.evaluate(() => {
+        const { U } = window.A;
+        const ws = U.parseD(U.today()).getDay() === 5 ? U.weekStart() : U.addDays(U.weekStart(), -7);
+        return U.addDays(ws, 1);
+      });
+      const first = await a.evaluate(() => window.A.P.circle().id);
+      await a.evaluate((d) => window.A.D.addPagesToday(3, 0, d), day);
+      await a.evaluate(() => {
+        for (const k of Object.keys(localStorage)) if (k.startsWith('qs:circleRecap:')) localStorage.removeItem(k);
+        window.A.V.checkRecap();
+      });
+      await a.waitForSelector('.circle-recap', { timeout: 5000 });
+      await closeAll(a);
+      // my second circle, with reading that week too
+      await a.evaluate(async () => {
+        const c = await window.A.P.createCircle('حلقة العيلة');
+        window.A.U.store.set('circle', typeof c === 'string' ? c : c.id);
+        location.reload();
+      });
+      await a.waitForFunction((cid) => window.A && window.A.P && window.A.P.circle && window.A.P.circle() && window.A.P.circle().id !== cid && (document.getElementById('join-name') || window.A.D.joined()), first, { timeout: 20000 });
+      if (await a.$('#join-name')) {
+        await a.fill('#join-name', 'أحمد');
+        await a.click('#join-form button[type=submit]');
+      }
+      await a.waitForSelector('.shell #screen', { timeout: 15000 });
+      await a.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
+      await closeAll(a);
+      // (a member's days live on their profile, the same in every circle: the reading above is there too)
+      await until(a, 'my reading that week here too', (d) => ((window.A.S.members.get(window.A.S.me) || {}).days || {})[d] >= 3, day);
+      await a.evaluate(() => window.A.V.checkRecap());
+      await T(1900);
+      const shown = !!(await a.$('.circle-recap'));
+      const t = shown ? await a.$eval('.circle-recap', (e) => e.textContent) : '';
+      await closeAll(a);
+      // back to the first circle for the rest
+      await a.evaluate((cid) => {
+        window.A.U.store.set('circle', cid);
+        location.reload();
+      }, first);
+      await a.waitForFunction((cid) => window.A && window.A.P && window.A.P.circle && window.A.P.circle() && window.A.P.circle().id === cid && window.A.D.joined(), first, { timeout: 20000 });
+      await a.waitForSelector('.shell #screen', { timeout: 15000 });
+      await T(2000); // its own recap was seen: nothing pops up
+      const again = !!(await a.$('.circle-recap'));
+      await closeAll(a);
+      assert(shown && /أحمد/.test(t), 'the second circle\'s recap did not pop up: ' + t.slice(0, 120));
+      assert(!again, 'the first circle\'s recap popped up again');
+      return 'both circles';
     });
 
     await step('English and no console errors', async () => {

@@ -205,10 +205,23 @@
     return U.parseD(U.today()).getDay() === 5 ? ws : U.addDays(ws, -7);
   };
   V.actions['circle-recap'] = (a) => V.circleRecap(a.dataset.ws);
-  // Shown by itself once per week (instead of the old Saturday recap of my own numbers).
+  // Shown by itself once per week (instead of the old Saturday recap of my own numbers), in each of my circles:
+  // the «seen» mark is per circle and member. The old mark (per member only, before 2026-12-02) counts once for
+  // the first circle opened after the update, then goes.
+  const recapKey = () => {
+    const c = (A.P && A.P.circle && A.P.circle()) || A.CIRCLE || S.circle || {};
+    const key = 'circleRecap:' + (c.id || '') + ':' + S.me;
+    const old = U.store.get('circleRecap:' + S.me, null);
+    if (old) {
+      U.store.del('circleRecap:' + S.me);
+      if (!U.store.get(key, '')) U.store.set(key, old);
+    }
+    return key;
+  };
+  V.recapKey = recapKey;
   V.checkRecap = () => {
     const ws = recapWeek();
-    const key = 'circleRecap:' + S.me;
+    const key = recapKey();
     if (U.store.get(key, '') === ws) return;
     const w = weekOf(ws);
     if (!w.total) return;
