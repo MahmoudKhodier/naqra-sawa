@@ -1050,6 +1050,25 @@
   /* A change of the plan: saved, told to the circle (a line in the news, from col 'offs' with kind 'plan'),
      and for a minute «رجّعها» puts it back as it was. */
   let undoPlan = null;
+  // a plan as a string that doesn't depend on key order (the server's jsonb hands keys back in its own order)
+  const planKey = (ws) => {
+    const norm = (x) => (Array.isArray(x) ? x.map(norm) : x && typeof x === 'object' ? Object.keys(x).sort().reduce((o, k) => ((o[k] = norm(x[k])), o), {}) : x);
+    return JSON.stringify(norm(JSON.parse(JSON.stringify(ws || []))));
+  };
+  // the book's plan as the server has it now (undefined when it can't be asked: offline, no answer in 5 s)
+  const serverPlan = async (id) => {
+    try {
+      const P = A.P;
+      const sb = P && P.sb && P.circle && P.circle() && navigator.onLine !== false ? P.sb() : null;
+      if (!sb) return undefined;
+      const ask = sb.from('docs').select('data, deleted').eq('circle_id', P.circle().id).eq('col', 'books').eq('id', id).limit(1);
+      const r = await Promise.race([ask, new Promise((res) => setTimeout(() => res(null), 5000))]);
+      const row = r && !r.error && r.data && r.data[0];
+      return row && !row.deleted && row.data ? row.data.wirds : undefined;
+    } catch (e) {
+      return undefined;
+    }
+  };
   V.savePlan = async (b, ws, what, msg) => {
     const prev = G.wirds(b).map((w) => Object.assign({}, w));
     // «صفحات الكتاب» (round 37) saves the book's range with its plan, in the same write; «رجّعها» puts both back
@@ -1062,7 +1081,7 @@
     }
     const nid = D.newId();
     D.set(`offs/${nid}`, { by: S.me, kind: 'plan', b: b.id, what, end0: prev.length ? prev[prev.length - 1].due : '', end1: ws.length ? ws[ws.length - 1].due : '', at: U.nowIso() }).catch(() => {});
-    undoPlan = Object.assign({ b: b.id, prev, nid, at: Date.now() }, rng ? { range: prevRange } : {});
+    undoPlan = Object.assign({ b: b.id, prev, mine: planKey(ws), nid, at: Date.now() }, rng ? { range: prevRange } : {});
     if (A.Remind && A.Remind.reschedule) A.Remind.reschedule();
     U.chime('ok');
     U.toast(`${icon('calendar')}<span>${esc(msg || L('الخطة اتعدّلت', 'Plan changed', 'عُدّلت الخطة'))}</span><button type="button" class="lnk undo" data-act="plan-undo">${L('رجّعها', 'Undo', 'تراجع')}</button>`, 'undo');
@@ -1072,6 +1091,11 @@
     const u = undoPlan;
     undoPlan = null;
     if (!u || Date.now() - u.at > 60000) return;
+    // only while the plan is still the one this change made: another planner's edit since then is never undone
+    const fresh = await serverPlan(u.b);
+    const b = S.books.get(u.b);
+    if (!b || planKey(fresh !== undefined ? fresh : b.wirds) !== u.mine)
+      return U.toast(L('الخطة اتعدّلت تاني بعدك، فسيبناها زي ما هي', 'The plan was changed again after you, so it was left as it is', 'عُدّلت الخطة مرة أخرى بعدك، فتُركت كما هي'), 'warn');
     await D.update(`books/${u.b}`, Object.assign({ wirds: u.prev }, 'range' in u ? { range: u.range } : {})).catch(() => {});
     D.del(`offs/${u.nid}`).catch(() => {});
     if (A.Remind && A.Remind.reschedule) A.Remind.reschedule();
@@ -1388,6 +1412,7 @@
     await D.set(`gone/${id}`, { title: b.title || '', wirds: b.wirds || [], at: U.nowIso() }); // keeps the XP earned on it
     await D.del(`books/${id}`);
     if (S.assets) for (const p of b.parts || []) S.assets.delete(p.id).catch(() => {});
+    D.cacheDel(['lb:' + id, ...(b.parts || []).map((p) => 'a:' + p.id)]); // and this phone's copies of its file
     V.go('books');
   };
 
@@ -1635,7 +1660,15 @@
       const doc = { title, author, lang, pages: info.N, size: info.size, parts, bytes: info.buf.byteLength, cover: info.cover || null, addedBy: S.me, addedAt: U.nowIso(), status, wirds: [], fp: info.fp || '' };
       if (info.sizes) doc.sizes = info.sizes;
       if (info.toc && info.toc.length) doc.toc = info.toc;
-      await D.set(`books/${id}`, doc);
+      try {
+        await D.set(`books/${id}`, doc);
+      } catch (e) {
+        // like a private book: nothing left behind (the uploaded parts, this phone's copies), and the form comes back
+        if (S.assets) for (const p of parts) S.assets.delete(p.id).catch(() => {});
+        D.cacheDel(['lb:' + id, ...parts.map((p) => 'a:' + p.id)]);
+        step(`${formHtml()}<p class="err-t">${L('ماتحفظش. اتأكد من النت وجرّب تاني.', 'Not saved. Check your connection and try again.', 'لم يُحفظ. تأكد من اتصالك وحاول مرة أخرى.')}</p>`);
+        return;
+      }
       if (pre.proposal) D.update(`proposals/${pre.proposal}`, { chosen: id }).catch(() => {});
       api.close();
       U.chime('ok');

@@ -34,6 +34,25 @@ const results = [];
 const ctx = {}; // values shared between steps
 const T = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/* Whether this page's book cache (IndexedDB 'qs-books') holds a key. */
+const inCache = (p, key) =>
+  p.evaluate(
+    (k) =>
+      new Promise((res) => {
+        const r = indexedDB.open('qs-books', 1);
+        r.onerror = () => res(false);
+        r.onsuccess = () => {
+          try {
+            const q = r.result.transaction('blobs', 'readonly').objectStore('blobs').get(k);
+            q.onsuccess = () => (r.result.close(), res(!!q.result));
+            q.onerror = () => (r.result.close(), res(false));
+          } catch (e) {
+            res(false);
+          }
+        };
+      }),
+    key,
+  );
 async function step(name, fn, needs = []) {
   const missing = needs.filter((k) => ctx[k] === undefined);
   if (missing.length) {
@@ -661,6 +680,8 @@ const appState = (page) =>
     await step('A deletes the book: B sees it disappear live, the PDF leaves storage', async () => {
       const p = pages.A;
       const mB = await mark(pages.B);
+      const partKey = 'a:' + ctx.book.parts[0].id;
+      assert(await inCache(p, partKey), 'the uploaded part is not in A’s cache to begin with');
       await pages.B.click('[data-go="home"]');
       await p.click('[data-go="home"]');
       await p.click(`.wcard [data-go="book-${ctx.bookId}"]`);
@@ -679,7 +700,37 @@ const appState = (page) =>
       const doc = await env.fake.sql(`select deleted, data from public.docs where circle_id = $1 and col = 'books' and id = $2`, [ctx.circleId, ctx.bookId]);
       assert(doc[0].deleted === true && JSON.stringify(doc[0].data) === '{}', 'book not tombstoned');
       assert(!objs.length, 'storage object left behind: ' + JSON.stringify(objs));
+      const t2 = Date.now();
+      while ((await inCache(p, partKey)) && Date.now() - t2 < 5000) await T(200);
+      assert(!(await inCache(p, partKey)), 'the deleted book’s PDF part is still in A’s cache (qs-books)');
     }, ['bookId']);
+
+    await step('A uploads a book whose details cannot be saved: the file leaves storage and the cache, the form comes back', async () => {
+      const p = pages.A;
+      await p.click('[data-go="home"]');
+      await p.route('**/rest/v1/**', (r) => (r.request().method() === 'POST' && /"col":"books"/.test(r.request().postData() || '') ? r.abort() : r.continue()));
+      try {
+        await p.locator('[data-act="add-book"]:visible').first().click();
+        await p.setInputFiles('#ab-file', PDF);
+        await p.waitForSelector('#ab-form', { timeout: 30000 });
+        await p.click('#ab-form button.btn.big');
+        await p.waitForSelector('#ab-step .err-t', { timeout: 20000 });
+      } finally {
+        await p.unroute('**/rest/v1/**');
+      }
+      const t1 = Date.now();
+      let objs;
+      do {
+        objs = await env.fake.sql(`select name from storage.objects where bucket_id = 'books'`);
+        if (!objs.length) break;
+        await T(200);
+      } while (Date.now() - t1 < 5000);
+      assert(!objs.length, 'the uploaded file stayed in storage: ' + JSON.stringify(objs));
+      const left = await p.evaluate(() => Object.keys(window.A.U.store.get('cacheIndex', {})).filter((k) => /^a:/.test(k)));
+      assert(!left.length, 'a part stayed in the cache index: ' + left.join(','));
+      assert(!(await p.evaluate(() => window.A.S.books.size)), 'a book shows although it was not saved');
+      await p.evaluate(() => window.A.V.sheets.slice().forEach((s) => s.close()));
+    });
 
     await step('A removes B from the circle; B is kicked out live', async () => {
       const p = pages.B;

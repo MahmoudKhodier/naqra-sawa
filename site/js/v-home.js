@@ -249,7 +249,7 @@
     const canUp = D.canWrite();
     return `<section class="card hero-empty">
       <div class="he-art" aria-hidden="true">${[0, 1, 2].map((i) => `<span class="star8 ${['gold', 'lapis', 'jade'][i]}"></span>`).join('')}</div>
-      <h2>${L('يلا نختار أول كتاب', "Let's pick our first book", 'لنختر أول كتاب')}</h2>
+      <h2>${S.books.size ? L('يلا نختار الكتاب الجاي', "Let's pick our next book", 'لنختر الكتاب التالي') : L('يلا نختار أول كتاب', "Let's pick our first book", 'لنختر أول كتاب')}</h2>
       <p>${L('ارفع كتاب PDF، قسّموه أوراد، وابدأوا تقرأوا سوا. ولحد ما الكتاب ييجي، ضيف الكتب اللي قريتها قبل كده لمكتبتك واكسب XP.', 'Upload a PDF, split it into daily portions and start reading together. Meanwhile, add books you have already read to your shelf and earn XP.', 'ارفع كتاب PDF، وقسّموه أورادًا، وابدؤوا القراءة معًا. وإلى أن يصل الكتاب، أضف الكتب التي قرأتها من قبل إلى مكتبتك واكسب XP.')}</p>
       <div class="row-btns center">${canUp ? `<button class="btn" data-act="add-book">${icon('upload')}${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}</button>` : ''}<button class="btn ghost" data-act="bulk-shelf">${icon('shelf')}${L('ضيف كتب قريتها', 'Add books I have read', 'أضف كتبًا قرأتها')}</button></div>
     </section>`;
@@ -1101,12 +1101,18 @@
   };
   let pickedEmoji = '';
   document.addEventListener('click', (e) => {
-    const b = e.target.closest('.emo-b');
-    if (!b) return;
+    const b = e.target.closest('button.emo-b');
+    if (!b || b.getAttribute('aria-disabled') === 'true') return; // a locked character is not picked (play.js says when it opens)
+    const form = b.closest('#join-form');
+    if (!form) {
+      // Settings: light the tapped mark at once; its own action (set-emoji) saves it
+      (b.closest('.emo-all') || b.parentElement).querySelectorAll('.emo-b').forEach((x) => x.classList.toggle('on', x === b));
+      return;
+    }
     pickedEmoji = pickedEmoji === b.dataset.emo ? '' : b.dataset.emo;
-    document.querySelectorAll('.emo-b').forEach((x) => {
+    form.querySelectorAll('.emo-b').forEach((x) => {
       x.classList.toggle('on', x.dataset.emo === pickedEmoji);
-      if (x.closest('#join-form')) x.setAttribute('aria-checked', String(x.dataset.emo === pickedEmoji));
+      x.setAttribute('aria-checked', String(x.dataset.emo === pickedEmoji));
     });
   });
   document.addEventListener('submit', async (e) => {

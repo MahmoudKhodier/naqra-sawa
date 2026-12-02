@@ -124,6 +124,7 @@ const reading = (p) => p.evaluate(() => [...[...document.querySelectorAll('.lib-
       await go(a, 'home', '#screen .home .hb-tabs');
       const t = await tabs(a);
       assert(t[0] === B3, 'the late book leads Today: ' + t.join(','));
+      assert((await a.evaluate(() => (window.A.Widget.primary() || {}).id)) === B3, 'the widget shows the late book too');
       await go(a, 'books', '#screen .books');
       const r = await reading(a);
       assert(r[0] === B3 && r[1] === B2 && r[2] === B1, '«كتبنا» newest first: ' + r.join(','));
@@ -162,6 +163,9 @@ const reading = (p) => p.evaluate(() => [...[...document.querySelectorAll('.lib-
       assert(t.join(',') === order1.join(','), 'Today follows: ' + t.join(','));
       const card = await a.evaluate(() => document.querySelector('.hb-tab.on').dataset.b);
       assert(card === B1, 'the card opens on my first book');
+      const wb = (await a.evaluate(() => (window.A.Widget.primary() || {}).id));
+      assert(wb === B1, 'the Android widget follows my order: ' + wb);
+      assert((await a.evaluate(() => window.A.Widget.data().bookId)) === B1, 'the widget texts are for my first book');
       await pic(a, '4-today-after');
       return order1.join(',');
     });
@@ -198,6 +202,7 @@ const reading = (p) => p.evaluate(() => [...[...document.querySelectorAll('.lib-
       await go(a, 'home', '#screen .home .hb-tabs');
       t = await tabs(a);
       assert(t[0] === B4, 'the book due first leads again: ' + t.join(','));
+      assert((await a.evaluate(() => (window.A.Widget.primary() || {}).id)) === B4, 'the widget is back to the book due first');
       return t.join(',');
     });
 

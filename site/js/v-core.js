@@ -287,17 +287,11 @@
     if (ROUTES.includes(h) || /^book-[a-z0-9]+$/.test(h)) V.state = { route: h, opts: V.state.route === h ? V.state.opts : {} };
   };
 
-  /* ---------- rendering with input preservation ---------- */
-  function keepInputs(root) {
-    const vals = {};
-    for (const el of root.querySelectorAll('input[id],textarea[id],select[id]')) {
-      if (el.type === 'file') continue;
-      vals[el.id] = { v: el.type === 'checkbox' ? el.checked : el.value, s: el.selectionStart, e: el.selectionEnd };
-    }
+  /* ---------- rendering that keeps inputs (the morph below leaves them alone) and lists kept at their bottom ---------- */
+  function keepScrolls(root) {
     const scrolls = {};
-    for (const el of root.querySelectorAll('[data-keep-scroll][id]')) scrolls[el.id] = { t: el.scrollTop, atBottom: el.scrollTop + el.clientHeight >= el.scrollHeight - 30 };
-    const f = document.activeElement;
-    return { vals, scrolls, focus: f && root.contains(f) && f.id ? f.id : null };
+    for (const el of root.querySelectorAll('[data-keep-scroll][id]')) scrolls[el.id] = { atBottom: el.scrollTop + el.clientHeight >= el.scrollHeight - 30 };
+    return { scrolls };
   }
   /* Minimal DOM morph: update only what changed, so focus, scroll, images and animations survive live updates. */
   const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute('data-key') || n.id || '' : '');
@@ -344,7 +338,7 @@
     morphKids(a, b);
   }
   V.patch = (root, html) => {
-    const k = keepInputs(root);
+    const k = keepScrolls(root);
     if (!root.firstChild) {
       root.innerHTML = html;
       return;

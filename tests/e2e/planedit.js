@@ -173,6 +173,45 @@ const views = (p, id) =>
       await until(b, 'news gone', () => !window.A.V.inboxItems().some((x) => x.kind === 'off' && x.o && x.o.kind === 'plan'));
     });
 
+    await step('«رجّعها» after another planner changed the plan: refused with a warning, their change stays', async () => {
+      const keep = await a.evaluate((id) => JSON.parse(JSON.stringify(window.A.S.books.get(id).wirds)), bookId);
+      const tom = await day(a, 1);
+      // the last step's messages gone first (a message that answers a tap goes before a warning in the line)
+      await until(a, 'no messages left', () => !document.querySelector('#toasts .toast'), null, 20000);
+      // my change: portion 4 a day more
+      await a.evaluate((id) => {
+        const { V, S, G } = window.A;
+        const b = S.books.get(id);
+        const ws = G.wirds(b).map((w) => Object.assign({}, w));
+        return V.savePlan(b, V.relayAfter(ws, 3, G.addWork(ws[3].due, 1)), { k: 'extend', n: 4 }, 'test');
+      }, bookId);
+      await until(a, 'saved', (arg) => window.A.S.books.get(arg.id).wirds[3].due === arg.tom, { id: bookId, tom });
+      // then another planner's edit reaches the server (the last portion ends later)
+      const cid = await a.evaluate(() => window.A.P.circle().id);
+      // (my write reaches the server first, so theirs is the newer one)
+      const t0 = Date.now();
+      while (((await env.fake.sql(`select data from public.docs where circle_id = $1 and col = 'books' and id = $2`, [cid, bookId]))[0].data.wirds[3] || {}).due !== tom) {
+        assert(Date.now() - t0 < 8000, 'my change never reached the server');
+        await T(150);
+      }
+      await env.fake.sql(`update public.docs set data = jsonb_set(data, '{wirds,9,due}', '"2099-01-01"'::jsonb), updated_at = now() where circle_id = $1 and col = 'books' and id = $2`, [cid, bookId]);
+      // every toast shown from here on (they wait their turn in a queue, so the warning may come a moment later)
+      await a.evaluate(() => {
+        window.__toasts = [];
+        new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => window.__toasts.push(n.className + ':' + n.textContent)))).observe(document.getElementById('toasts'), { childList: true });
+      });
+      await a.evaluate(() => window.A.V.actions['plan-undo']());
+      await until(a, 'a warning', () => window.__toasts.some((t) => /warn/.test(t) && /اتعدّلت تاني/.test(t)), null, 10000);
+      await T(1500);
+      const row = (await env.fake.sql(`select data from public.docs where circle_id = $1 and col = 'books' and id = $2`, [cid, bookId]))[0].data;
+      assert(row.wirds[9].due === '2099-01-01' && row.wirds[3].due === tom, 'the undo wrote over the newer plan: ' + JSON.stringify(row.wirds.map((w) => w.due)));
+      // put things back for the next steps
+      await a.evaluate(async (arg) => window.A.D.update(`books/${arg.id}`, { wirds: arg.keep }), { id: bookId, keep });
+      await until(a, 'back', (arg) => window.A.S.books.get(arg.id).wirds[9].due === arg.due && window.A.S.books.get(arg.id).wirds[3].due !== arg.tom, { id: bookId, due: keep[9].due, tom });
+      await closeAll(a);
+      return 'refused; ends ' + row.wirds[9].due;
+    });
+
     await step('«يوم تعويض» after yesterday\'s portion: today is a catch-up day — calendar 🔄, list row, Today\'s line, the widget, the reader and the table follow', async () => {
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
       await a.click('.wcal .wc-c:not(.cont)[data-w="w3"]');

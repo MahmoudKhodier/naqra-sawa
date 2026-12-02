@@ -9,8 +9,10 @@
   const W = (A.Widget = {});
   const plug = () => (P.native ? P.plugin('Widget') : null);
 
-  /* The main book, chosen like «اليوم» does: the reading book whose next portion of mine is due first. */
+  /* The main book, chosen like «اليوم» does: the first circle book of Today's strip (my «رتّب كتبك» order, else the
+     reading book whose next portion of mine is due first). Private books are left out (the widget shows portions). */
   W.primary = () => {
+    if (A.V && A.V.homeBooks) return A.V.homeBooks().find((b) => S.books.has(b.id)) || null;
     const reading = [...S.books.values()].filter((b) => (b.status || 'reading') === 'reading' && G.reads(b)).sort((a, b) => String(b.addedAt).localeCompare(String(a.addedAt)));
     let primary = null;
     let best = '';
