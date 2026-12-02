@@ -998,6 +998,48 @@
       }
       applyProfile(Array.isArray(row) ? row[0] : row, st.profiles, 'members');
     }
+    /* My reading progress (prog/<book>~<me>, a private book's data/users/<me>/my/prog/<book>) is merged on the server
+       too (RPC prog_merge): patch / drop as above, page ranges as {seen: {add, del}, doneP: {…}} added to and taken
+       from the server's ranges, init = the whole doc when there is none yet. Without the RPC the whole doc is written,
+       as before. */
+    let noProgRpc = false;
+    const isProgCol = (col) => col === 'prog' || col === `data/users/${me}/my/prog`;
+    const rangesWith = (have, rg) => {
+      let out = A.U.rangesAdd(Array.isArray(have) ? have : [], []).concat((rg && rg.add) || []);
+      out = A.U.rangesAdd(out, []);
+      for (const r of (rg && rg.del) || []) out = A.U.rangesRemove(out, r[0], r[1]);
+      return out;
+    };
+    async function writeProg(path, patch, drop, ranges, init) {
+      if (!isObj(patch) || (drop && !Array.isArray(drop)) || (ranges && !isObj(ranges)) || (init && !isObj(init))) throw err('invalid_argument', 'bad merge');
+      const r = route(path);
+      if (r.kind !== 'doc' || !isProgCol(r.col)) throw err('invalid_argument', 'only reading progress');
+      drop = (drop || []).filter((p) => Array.isArray(p) && p.length && p.every((k) => typeof k === 'string'));
+      ranges = ranges || {};
+      const k = r.col + '|' + r.id;
+      const prev = st.docs.get(k);
+      let data;
+      if (prev) {
+        data = patchWith(prev.data, clone(patch), drop);
+        for (const [key, rg] of Object.entries(ranges)) if (isObj(rg)) data[key] = rangesWith(data[key], rg);
+      } else data = clone(init || patch);
+      data = freeze(data);
+      if (noProgRpc) return writeSet(path, data);
+      st.docs.set(k, { col: r.col, id: r.id, data, at: prev && prev.at });
+      touch(r.col);
+      const { data: row, error } = await client.rpc('prog_merge', { p_circle: C, p_col: r.col, p_id: r.id, p_patch: patch, p_drop: drop, p_ranges: ranges, p_init: init || null });
+      if (error) {
+        if (prev) st.docs.set(k, prev);
+        else st.docs.delete(k);
+        touch(r.col);
+        if (rpcMissing(error)) {
+          noProgRpc = true;
+          return writeSet(path, data);
+        }
+        throw mapErr(error);
+      }
+      applyDoc(Array.isArray(row) ? row[0] : row);
+    }
     async function writeDelete(path) {
       const r = route(path);
       if (r.kind !== 'doc') throw err('invalid_argument', 'cannot delete this document');
@@ -1073,6 +1115,7 @@
         set: (body) => serial(path, () => writeSet(path, body)),
         update: (patch) => serial(path, () => writeUpdate(path, patch)),
         merge: route(path).kind === 'profile' || route(path).kind === 'circle' ? (patch, drop, add) => serial(path, () => writeMerge(path, patch, drop, add)) : undefined,
+        mergeProg: route(path).kind === 'doc' && isProgCol(route(path).col) ? (patch, drop, ranges, init) => serial(path, () => writeProg(path, patch, drop, ranges, init)) : undefined,
         delete: () => serial(path, () => writeDelete(path)),
         onSnapshot(next) {
           const l = { kind: 'doc', path, col: route(path).kind === 'circle' ? 'meta' : route(path).kind === 'doc' ? route(path).col : route(path).kind === 'profile' ? 'members' : 'shelf', cb: next, last: undefined };

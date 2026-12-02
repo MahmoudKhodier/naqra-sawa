@@ -77,16 +77,23 @@ async function setTheme(p, t) {
   }, t);
   await T(300);
 }
-// round 41: a docs write that fails (the fake's one query endpoint; only upserts to docs are refused, reads go on)
-const failDocs = (p) =>
-  p.context().route('**/rest/v1/__query', (r) => {
+// round 41: a docs write that fails (the fake's one query endpoint; only upserts to docs are refused, reads go on),
+// and the progress merge (RPC prog_merge, g-prog) the same way
+const PROG_RPC = '**/rest/v1/rpc/prog_merge';
+const failDocs = async (p) => {
+  await p.context().route('**/rest/v1/__query', (r) => {
     let q = null;
     try {
       q = JSON.parse(r.request().postData() || 'null');
     } catch (e) {}
     return q && q.table === 'docs' && q.method === 'upsert' ? r.abort() : r.continue();
   });
-const healDocs = (p) => p.context().unroute('**/rest/v1/__query');
+  await p.context().route(PROG_RPC, (r) => r.abort());
+};
+const healDocs = async (p) => {
+  await p.context().unroute('**/rest/v1/__query');
+  await p.context().unroute(PROG_RPC);
+};
 const screenText = (p) => p.evaluate(() => (document.querySelector('#screen') || document.body).textContent.replace(/\s+/g, ' '));
 const homeIds = (p) => p.evaluate(() => window.A.V.homeBooks().map((b) => b.id));
 const readersOn = (p, ids) => p.evaluate((ids) => Object.fromEntries(ids.map((id) => [id, window.A.G.readers(window.A.S.books.get(id)).slice().sort()])), ids);
@@ -576,7 +583,9 @@ const homeOn = async (p, id, cid) => {
       const mig = await c.evaluate(() => `bookJoinMig:${window.A.P.circle().id}:${window.A.S.me}`);
       const n0 = (c.__errors || []).length;
       const down = onDocs((r, q) => (q.method === 'select' ? r.continue() : r.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"down"}' })));
+      const downRpc = (r) => r.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"down"}' });
       await c.route(QUERY, down);
+      await c.route(PROG_RPC, downRpc);
       const ids = await c.evaluate((k) => {
         window.A.U.store.del(k);
         return window.A.V.bookJoinStep();
@@ -586,6 +595,7 @@ const homeOn = async (p, id, cid) => {
       assert(!(await c.evaluate((k) => window.A.U.store.get(k, null), mig)), 'marked done though the write failed');
       assert(!(await progRow('bjold6', cUid)), 'a write reached the server');
       await c.unroute(QUERY, down);
+      await c.unroute(PROG_RPC, downRpc);
       if (c.__errors) c.__errors.splice(n0); // the refused writes
       // the connection is back: it runs again and goes through
       await c.evaluate(() => window.dispatchEvent(new Event('online')));

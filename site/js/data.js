@@ -443,16 +443,40 @@
     });
   };
 
-  /* patch may be a function (cur) => patch */
+  /* patch may be a function (cur) => patch.
+     Only what changed against the copy the patch was built from goes out, and the server merges it into the doc as
+     it is now (prog_merge, see writeProg in platform.js): page ranges (`seen`, `doneP`) as pages added and pages
+     taken away, the rest key by key (a key removed here, e.g. an un-marked portion, is dropped there). So a phone
+     that has not caught up never erases pages or marks another device saved. */
+  const RANGE_KEYS = ['seen', 'doneP'];
+  const rangesMinus = (a, b) => (Array.isArray(b) ? b : []).reduce((r, x) => U.rangesRemove(r, x[0], x[1]), U.rangesAdd(Array.isArray(a) ? a : [], []));
   D.saveProg = async (bookId, patch) => {
     if (!D.canWrite()) return;
-    await D.mutate(D.isPrivate(bookId) ? myProgPath(bookId) : `prog/${D.progKey(bookId, S.me)}`, () => {
+    const path = D.isPrivate(bookId) ? myProgPath(bookId) : `prog/${D.progKey(bookId, S.me)}`;
+    await queue(path, () => {
       const cur = D.prog(bookId) || { b: bookId, u: S.me, seen: [], done: {}, last: 1, joined: U.nowIso() };
       const p = typeof patch === 'function' ? patch(cur) : patch;
       if (!p) return null;
       const body = Object.assign({}, cur, p, { b: bookId, u: S.me, updatedAt: U.nowIso() });
       delete body.id;
-      return body;
+      const ref = S.db.doc(path);
+      if (!ref.mergeProg) return ref.set(body);
+      const base = noId(cur);
+      const ranges = {};
+      const rest = (o) => {
+        const c = Object.assign({}, o);
+        for (const k of RANGE_KEYS) if (Array.isArray(c[k])) delete c[k];
+        return c;
+      };
+      for (const k of RANGE_KEYS) {
+        if (!Array.isArray(body[k]) && !Array.isArray(base[k])) continue;
+        const add = rangesMinus(body[k], base[k]);
+        const del = rangesMinus(base[k], body[k]);
+        if (add.length || del.length) ranges[k] = { add, del };
+      }
+      const c = changes(rest(base), rest(body));
+      // b and u always go (the owner guard reads u); updatedAt changed anyway
+      return ref.mergeProg(Object.assign(c.patch, { b: bookId, u: S.me }), c.drop, ranges, body);
     });
   };
 

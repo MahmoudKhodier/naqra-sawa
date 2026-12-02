@@ -490,6 +490,88 @@ async function pickOpt(p, act, v) {
       return `today ${d0} → ${d0 + 15}`;
     });
 
+    await step('Two devices: reading progress saved from a copy that has not caught up keeps the pages and marks saved elsewhere; un-counting and un-marking still take away (fix round 41)', async () => {
+      const me = await p.evaluate(() => window.A.S.me);
+      const row = async () => ((await env.fake.sql(`select data from public.docs where col = 'prog' and id = $1 and not deleted`, [bookId + '~' + me]))[0] || {}).data || {};
+      const ws = await p.evaluate((b) => window.A.G.wirds(window.A.S.books.get(b)).map((w) => ({ id: w.id, from: w.from, to: w.to })), bookId);
+      const [w1, w2] = ws;
+      // a known start, saved on the laptop: pages 1–2, no marks
+      await p.evaluate(async (b) => {
+        await window.A.D.saveProg(b, () => ({ seen: [[1, 2]], last: 2, done: {}, doneR: {}, doneP: [] }));
+      }, bookId);
+      await T(600);
+      // the phone: the same member, opened now, never hears the live channel afterwards
+      const p2 = await p.context().newPage();
+      await p2.routeWebSocket(/realtime/, () => {});
+      await p2.goto(env.siteUrl, { waitUntil: 'load' });
+      await p2.waitForSelector('.shell #screen .home', { timeout: 20000 });
+      await until(p2, 'p2 has my progress', (b) => window.A.S.loaded.prog && (!window.A.D.fresh || window.A.D.fresh()) && JSON.stringify((window.A.D.prog(b) || {}).seen) === '[[1,2]]', bookId, 15000);
+      // the laptop reads pages 5–6 and marks portion 1 «خلّصته»
+      await p.evaluate(
+        async ([b, w]) => {
+          const { D, U } = window.A;
+          await D.saveProg(b, (c) => ({ seen: U.rangesAdd(c.seen, [5, 6]), last: 6 }));
+          await D.saveProg(b, (c) => ({ done: Object.assign({}, c.done, { [w.id]: U.nowIso() }), doneR: Object.assign({}, c.doneR, { [w.id]: [w.from, w.to] }), doneP: U.rangesAdd((c.doneP || []).concat([[w.from, w.to]]), []) }));
+        },
+        [bookId, w1]
+      );
+      await T(800);
+      const st2 = await p2.evaluate((b) => window.A.D.prog(b), bookId);
+      assert(JSON.stringify(st2.seen) === '[[1,2]]' && !(st2.done || {})[w1.id], 'the phone heard it (not a stale device): ' + JSON.stringify(st2));
+      // the stale phone reads pages 9–10, the way the reader saves
+      await p2.evaluate(async (b) => {
+        const { D, U } = window.A;
+        await D.saveProg(b, (c) => ({ seen: U.rangesAdd(c.seen, [9, 10]), last: 10 }));
+      }, bookId);
+      const r1 = await row();
+      assert(JSON.stringify(r1.seen) === '[[1,2],[5,6],[9,10]]', 'pages on the server: ' + JSON.stringify(r1.seen) + ' (want [[1,2],[5,6],[9,10]])');
+      assert((r1.done || {})[w1.id] && JSON.stringify((r1.doneR || {})[w1.id]) === JSON.stringify([w1.from, w1.to]) && JSON.stringify(r1.doneP) === JSON.stringify([[w1.from, w1.to]]), 'the laptop\'s mark: ' + JSON.stringify([r1.done, r1.doneR, r1.doneP]));
+      assert(r1.last === 10 && r1.u === me && r1.b === bookId, 'last/u/b: ' + JSON.stringify([r1.last, r1.u, r1.b]));
+      // taking away on purpose: the laptop reads 12–13 and marks portion 2; the phone (stale again) un-counts 1–2 and
+      // un-marks portion 1 → only those go
+      await p.evaluate(
+        async ([b, w]) => {
+          const { D, U } = window.A;
+          await D.saveProg(b, (c) => ({ seen: U.rangesAdd(c.seen, [12, 13]) }));
+          await D.saveProg(b, (c) => ({ done: Object.assign({}, c.done, { [w.id]: U.nowIso() }), doneR: Object.assign({}, c.doneR, { [w.id]: [w.from, w.to] }), doneP: U.rangesAdd((c.doneP || []).concat([[w.from, w.to]]), []) }));
+        },
+        [bookId, w2]
+      );
+      await T(800);
+      await p2.evaluate(
+        async ([b, w]) => {
+          const { D, U } = window.A;
+          await D.saveProg(b, (c) => ({ seen: U.rangesRemove(c.seen, 1, 2) }));
+          await D.saveProg(b, (c) => {
+            const done = Object.assign({}, c.done);
+            const doneR = Object.assign({}, c.doneR);
+            const r = doneR[w.id];
+            delete done[w.id];
+            delete doneR[w.id];
+            return { done, doneR, doneP: r ? U.rangesRemove(c.doneP || [], r[0], r[1]) : c.doneP || [] };
+          });
+        },
+        [bookId, w1]
+      );
+      const r2 = await row();
+      assert(JSON.stringify(r2.seen) === '[[5,6],[9,10],[12,13]]', 'pages after un-counting 1–2: ' + JSON.stringify(r2.seen) + ' (want [[5,6],[9,10],[12,13]])');
+      assert(!(r2.done || {})[w1.id] && !(r2.doneR || {})[w1.id] && (r2.done || {})[w2.id] && JSON.stringify(r2.doneP) === JSON.stringify([[w2.from, w2.to]]), 'marks after un-marking portion 1: ' + JSON.stringify([r2.done, r2.doneR, r2.doneP]));
+      const loc = await p2.evaluate((b) => window.A.D.prog(b), bookId);
+      assert(JSON.stringify(loc.seen) === JSON.stringify(r2.seen) && (loc.done || {})[w2.id], 'the phone now has the server\'s copy: ' + JSON.stringify(loc));
+      // a database without the migration: the RPC is missing, the whole doc is written as before
+      const SIG = 'public.prog_merge(uuid, text, text, jsonb, jsonb, jsonb, jsonb)';
+      await env.fake.sql(`alter function ${SIG} rename to prog_merge_off`);
+      await p2.evaluate(async (b) => {
+        const { D, U } = window.A;
+        await D.saveProg(b, (c) => ({ seen: U.rangesAdd(c.seen, [20]), last: 20 }));
+      }, bookId);
+      const r3 = await row();
+      assert(JSON.stringify(r3.seen) === '[[5,6],[9,10],[12,13],[20,20]]' && r3.last === 20 && (r3.done || {})[w2.id], 'without prog_merge: ' + JSON.stringify(r3));
+      await env.fake.sql('alter function public.prog_merge_off(uuid, text, text, jsonb, jsonb, jsonb, jsonb) rename to prog_merge');
+      await p2.close();
+      return `seen ${JSON.stringify(r2.seen)}, marks ${Object.keys(r2.done || {}).length}`;
+    });
+
     await step('No errors in the console', async () => {
       const errs = [...(p.__errors || []), ...((q && q.__errors) || [])].filter((e) => !/favicon|fonts|404/.test(e));
       assert(!errs.length, errs.slice(0, 4).join('\n'));
