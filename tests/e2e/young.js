@@ -141,7 +141,7 @@ const readHere = async (p) => {
       const xp1 = await b.evaluate(() => window.A.G.of(window.A.S.me).xp);
       assert(xp1 - xp0 < 15, `XP ${xp0} → ${xp1}`);
       // a find from before it was taken out still counts: +15 XP and the badge (only the level earned)
-      await b.evaluate((id) => window.A.D.updateMe(() => ({ gold: { [id + '|w1']: window.A.U.addDays(window.A.U.today(), -2) } })), bookId);
+      await b.evaluate((id) => window.A.D.updateMe(() => ({ gold: { [id + '|w1']: window.A.U.addDays(window.A.G.GOLD_END, -2) } })), bookId);
       await until(b, 'old find counted', (x) => window.A.G.of(window.A.S.me).xp >= x + 15, xp1);
       const bd = await b.evaluate(() => {
         const g = window.A.G.badgeGroups(window.A.G.of(window.A.S.me)).find((x) => x.g === 'gold');
