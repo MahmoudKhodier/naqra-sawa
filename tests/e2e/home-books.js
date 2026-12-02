@@ -457,6 +457,19 @@ async function pic(p, name, sel) {
       return out.join(' | ');
     });
 
+    await step('Every circle book finished: the empty card asks for the next book, not the first', async () => {
+      const ids = await a.evaluate(() => [...window.A.S.books.keys()]);
+      await a.evaluate(async (ids) => {
+        for (const id of ids) await window.A.D.update(`books/${id}`, { status: 'done', doneAt: new Date().toISOString() });
+      }, ids);
+      await until(s, 'all done on her phone', (n) => [...window.A.S.books.values()].filter((b) => b.status === 'done').length === n, ids.length);
+      await home(s);
+      await s.waitForSelector('#screen .home .hero-empty h2');
+      const h = await txt(s, '#screen .home .hero-empty h2');
+      assert(/الكتاب الجاي/.test(h) && !/أول كتاب/.test(h), 'the empty card says: ' + h);
+      return h;
+    });
+
     await step('No errors in the console', async () => {
       const errs = [...(a.__errors || []), ...(s.__errors || [])].filter((e) => !/favicon|fonts|404/.test(e));
       assert(!errs.length, errs.slice(0, 4).join('\n'));

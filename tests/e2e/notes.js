@@ -639,6 +639,42 @@ const closeAll = async (p) => {
       await closeAll(a);
     });
 
+    await step('A draft keeps «ليا بس» and the kind: closed by mistake and opened again, it is still only mine', async () => {
+      await closeAll(a);
+      const open = () => a.evaluate((bid) => window.A.V.composeNote({ bookId: bid, page: 7, rect: { x: 0.5, y: 0.5, w: 0, h: 0 } }), bookId);
+      await a.evaluate((bid) => window.A.U.store.del(`draft:nk:${bid}:7`), bookId);
+      await open();
+      await a.waitForSelector('.sheet #nk-text');
+      await a.fill('.sheet #nk-text', 'كلام ليا لوحدي');
+      await a.click('.sheet [data-kind="q"]');
+      await a.click('.sheet [data-vis="me"]');
+      await closeAll(a); // closed by mistake (or a save that failed)
+      await open();
+      await a.waitForSelector('.sheet #nk-text');
+      const st = await a.evaluate(() => ({
+        t: document.querySelector('.sheet #nk-text').value,
+        me: document.querySelector('.sheet [data-vis="me"]').classList.contains('on'),
+        all: document.querySelector('.sheet [data-vis="all"]').classList.contains('on'),
+        q: document.querySelector('.sheet [data-kind="q"]').classList.contains('on'),
+        xp: document.querySelector('.sheet .xp-hint').hidden,
+      }));
+      assert(st.t === 'كلام ليا لوحدي' && st.me && !st.all && st.q && st.xp, 'the draft came back as: ' + JSON.stringify(st));
+      await a.click('.sheet [data-save]');
+      await until(a, 'saved privately', () => Object.values((window.A.S.priv || {}).notes || {}).some((n) => n.text === 'كلام ليا لوحدي' && n.kind === 'q'));
+      assert(!(await a.evaluate(() => [...window.A.S.notes.values()].some((n) => n.text === 'كلام ليا لوحدي'))), 'the private draft went to the circle');
+      await until(a, 'the draft gone once saved', (bid) => window.A.U.store.get(`draft:nk:${bid}:7`, null) == null, bookId);
+      // a draft from before (only its words) still comes back, for the whole circle as before
+      await closeAll(a);
+      await until(a, 'the saved sheet gone', () => !document.querySelector('.sheet #nk-text'));
+      await a.evaluate((bid) => window.A.U.store.set(`draft:nk:${bid}:7`, 'مسودة قديمة'), bookId);
+      await open();
+      await a.waitForSelector('.sheet #nk-text');
+      const old = await a.evaluate(() => [document.querySelector('.sheet #nk-text').value, document.querySelector('.sheet [data-vis="all"]').classList.contains('on')]);
+      assert(old[0] === 'مسودة قديمة' && old[1], 'old draft: ' + JSON.stringify(old));
+      await closeAll(a);
+      await a.evaluate((bid) => window.A.U.store.del(`draft:nk:${bid}:7`), bookId);
+    });
+
     await step('No console errors', async () => {
       const errs = [...(a.__errors || []), ...((b && b.__errors) || [])].filter((e) => !/favicon|fonts|404|INTERNET_DISCONNECTED|Failed to fetch|realtime|websocket/i.test(e));
       assert(!errs.length, errs.slice(0, 4).join('\n'));

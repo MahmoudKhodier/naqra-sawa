@@ -270,6 +270,24 @@ const closeAll = async (p) => {
       assert(pages === 35, 'pages ' + pages);
     });
 
+    await step('A tap on a locked character in Settings only says when it opens: my own stays lit', async () => {
+      await closeAll(a);
+      const mine = await a.evaluate(() => (window.A.S.members.get(window.A.S.me) || {}).emoji);
+      await a.evaluate(() => window.A.V.go('settings'));
+      await a.waitForSelector('details.emo-pick');
+      await a.evaluate(() => (document.querySelector('details.emo-pick').open = true));
+      const locked = await a.evaluate(() => { const x = document.querySelector('.emo-chars .emo-b.locked'); return x && x.dataset.emo; });
+      assert(locked, 'no locked character to tap');
+      // the tap and a look right after it (a re-draw of Settings would hide what the tap did)
+      const st = await a.evaluate((e) => {
+        document.querySelector(`.emo-chars .emo-b.locked[data-emo="${e}"]`).click();
+        return { lockedOn: document.querySelector(`.emo-chars .emo-b[data-emo="${e}"]`).classList.contains('on'), on: [...document.querySelectorAll('.emo-chars .emo-b.on')].map((x) => x.dataset.emo) };
+      }, locked);
+      await until(a, 'the lock toast', () => [...document.querySelectorAll('.toast')].some((t) => /بيتفتح/.test(t.textContent)), null, 4000);
+      assert(!st.lockedOn && st.on.length === 1 && st.on[0] === mine, 'after the tap: ' + JSON.stringify(st) + ' mine ' + mine);
+      assert((await a.evaluate(() => (window.A.S.members.get(window.A.S.me) || {}).emoji)) === mine, 'my mark changed');
+    });
+
     await step('The weekly boss: opening it replays the week — full health, then everyone hits once, smallest hit first', async () => {
       await closeAll(a);
       await a.evaluate(() => window.A.V.go('home'));

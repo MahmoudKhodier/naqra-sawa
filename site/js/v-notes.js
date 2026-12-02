@@ -39,21 +39,40 @@
         <div class="row-btns end"><button class="btn ghost" data-close>${L('إلغاء', 'Cancel')}</button><button class="btn" data-save>${icon('check')}${L('احفظ', 'Save')} <small class="xp-hint">${L.xp(G.XP.note)}</small></button></div>`,
       onMount: (body) => {
         // A long note is kept as a draft until it is saved, so a failed save or an accidental close loses nothing.
+        // The draft keeps who sees it and the kind too ({t, priv, kind}; a plain string from before), so a note
+        // meant for «ليا بس» never comes back set to the whole circle.
         const draftKey = `draft:nk:${ctx.bookId}:${ctx.page}`;
         const ta = body.querySelector('#nk-text');
+        const setKind = (k) => {
+          kind = k;
+          body.querySelectorAll('[data-kind]').forEach((b) => {
+            b.classList.toggle('on', b.dataset.kind === k);
+            b.setAttribute('aria-checked', b.dataset.kind === k);
+          });
+        };
+        const setVis = (me) => {
+          priv = me;
+          body.querySelectorAll('[data-vis]').forEach((b) => b.classList.toggle('on', (b.dataset.vis === 'me') === me));
+          body.querySelector('.xp-hint').hidden = priv;
+        };
         const draft = U.store.get(draftKey, '');
-        if (draft) ta.value = draft;
+        const dText = typeof draft === 'string' ? draft : (draft && draft.t) || '';
+        if (dText) {
+          ta.value = dText;
+          if (draft && typeof draft === 'object') {
+            if (KINDS.includes(draft.kind)) setKind(draft.kind);
+            if (!ctx.onlyMe && draft.priv) setVis(true);
+          }
+        }
         let saving = false;
-        ta.addEventListener('input', U.debounce(() => !saving && (ta.value.trim() ? U.store.set(draftKey, ta.value) : U.store.del(draftKey)), 400));
+        const keepDraft = () => !saving && (ta.value.trim() ? U.store.set(draftKey, { t: ta.value, priv, kind }) : U.store.del(draftKey));
+        ta.addEventListener('input', U.debounce(keepDraft, 400));
         setTimeout(() => !hasRect && body.querySelector('#nk-text').focus(), 80);
         body.addEventListener('click', async (e) => {
           const k = e.target.closest('[data-kind]');
           if (k) {
-            kind = k.dataset.kind;
-            body.querySelectorAll('[data-kind]').forEach((b) => {
-              b.classList.toggle('on', b === k);
-              b.setAttribute('aria-checked', b === k);
-            });
+            setKind(k.dataset.kind);
+            keepDraft();
             if (kind !== 'hl') body.querySelector('#nk-text').focus();
             return;
           }
@@ -66,9 +85,8 @@
           }
           const v = e.target.closest('[data-vis]');
           if (v) {
-            priv = v.dataset.vis === 'me';
-            body.querySelectorAll('[data-vis]').forEach((b) => b.classList.toggle('on', b === v));
-            body.querySelector('.xp-hint').hidden = priv;
+            setVis(v.dataset.vis === 'me');
+            keepDraft();
             return;
           }
           if (e.target.closest('[data-save]')) {
@@ -78,7 +96,7 @@
               return U.toast(L('اكتب الملاحظة الأول', 'Write the note first', 'اكتب الملاحظة أولًا'), 'warn');
             }
             saving = true; // a late draft write must not bring this note back after it is saved
-            if (text) U.store.set(draftKey, text);
+            if (text) U.store.set(draftKey, { t: text, priv, kind });
             api.close();
             const base = { b: ctx.bookId, page: ctx.page, rect: ctx.rect, kind, color, text, at: U.nowIso() };
             if (priv) {
