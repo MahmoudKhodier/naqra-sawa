@@ -66,6 +66,12 @@
     });
   };
 
+  /* True once the first refresh from the server has finished (platform.js P.fresh): before it, what shows may be the
+     copy cached on this phone. One-time steps that write from what they read wait for it; the change it brings
+     runs D.onChange again even when nothing differed. */
+  D.fresh = () => !(A.P && A.P.fresh) || A.P.fresh();
+  window.addEventListener('naqra:fresh', () => D.bump());
+
   /* ---------- boot ---------- */
   D.init = async () => {
     const C = window.claude;
@@ -195,7 +201,47 @@
   }
   // Safety net: nothing about a private book goes into the circle's shared notes or messages.
   const leaks = (path, body) => /^(notes|msgs)\//.test(path) && body && D.isPrivate(body.b);
-  D.set = (path, body) => (leaks(path, body) ? Promise.reject(Object.assign(new Error('private book'), { code: 'invalid_argument' })) : queue(path, () => S.db.doc(path).set(body)));
+  /* My profile and the circle's settings are merged on the server: only what changed against the copy the caller
+     built from (S.members / S.circle now) goes out, so an old copy on this phone never erases what another device
+     or admin wrote (see writeMerge in platform.js). */
+  const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  const changes = (base, body) => {
+    const drop = [];
+    const walk = (a, b, pre) => {
+      const out = {};
+      for (const k of Object.keys(b)) {
+        const v = b[k];
+        if (v === undefined) continue;
+        if (isPlain(v) && isPlain(a[k])) {
+          const sub = walk(a[k], v, pre.concat(k));
+          if (Object.keys(sub).length) out[k] = sub;
+        } else if (JSON.stringify(v) !== JSON.stringify(a[k])) out[k] = v;
+      }
+      for (const k of Object.keys(a)) if (a[k] !== undefined && (!(k in b) || b[k] === undefined)) drop.push(pre.concat(k));
+      return out;
+    };
+    const patch = walk(isPlain(base) ? base : {}, isPlain(body) ? body : {}, []);
+    return { patch, drop, none: !Object.keys(patch).length && !drop.length };
+  };
+  const mergeBase = (path) => (path === 'meta/circle' ? S.circle || {} : S.me && path === `members/${S.me}` ? S.members.get(S.me) || {} : null);
+  const noId = (o) => {
+    const c = Object.assign({}, o);
+    delete c.id;
+    return c;
+  };
+  // body: what to write; with add (counters), body leaves them as in base and full is the whole row with them
+  const mergeWrite = (path, base, body, add, full) => {
+    const ref = S.db.doc(path);
+    if (!ref.merge) return ref.set(noId(full || body));
+    const c = changes(noId(base), noId(body));
+    const plus = add && Object.keys(add).length ? add : null;
+    return c.none && !plus ? null : ref.merge(c.patch, c.drop, plus);
+  };
+  D.set = (path, body) => {
+    if (leaks(path, body)) return Promise.reject(Object.assign(new Error('private book'), { code: 'invalid_argument' }));
+    const base = mergeBase(path);
+    return queue(path, () => (base ? mergeWrite(path, base, body) : S.db.doc(path).set(body)));
+  };
   D.update = (path, patch) => queue(path, () => S.db.doc(path).update(patch));
   D.del = (path) => queue(path, () => S.db.doc(path).delete());
   /* Many new documents at once (an import), in batches: entries = [[path, body], …]. */
@@ -382,15 +428,18 @@
   D.addPagesToday = async (n, secs = 0, day) => {
     if ((!n && !secs) || !S.members.has(S.me) || !D.canWrite()) return;
     const path = `members/${S.me}`;
-    await D.mutate(path, () => {
+    // the pages and seconds go as counters to add to, so pages read on another device the same day add up
+    await queue(path, () => {
       const m = S.members.get(S.me);
       if (!m) return null;
       const k = day || U.today(); // the day the pages were read, also when saved later
       const body = Object.assign({}, m, { lastActive: m.lastActive && m.lastActive > k ? m.lastActive : k });
       if (n) body.days = Object.assign({}, m.days, { [k]: Math.max(0, ((m.days && m.days[k]) || 0) + n) }); // n < 0: pages un-counted
       if (secs) body.secs = Object.assign({}, m.secs, { [k]: ((m.secs && m.secs[k]) || 0) + Math.round(secs) });
-      delete body.id;
-      return body;
+      const add = {};
+      if (n) add.days = { [k]: n };
+      if (secs) add.secs = { [k]: Math.round(secs) };
+      return mergeWrite(path, m, Object.assign({}, body, { days: m.days, secs: m.secs }), add, body);
     });
   };
 
@@ -592,12 +641,11 @@
   D.privUpdate = (fn) => D.mutate(`data/users/${S.me}/priv`, () => fn(Object.assign({}, S.priv || {})));
   D.updateMe = async (patchFn) => {
     if (!D.canWrite()) return;
-    await D.mutate(`members/${S.me}`, () => {
+    const path = `members/${S.me}`;
+    await queue(path, () => {
       const m = S.members.get(S.me);
       if (!m) return null;
-      const body = Object.assign({}, m, patchFn(m));
-      delete body.id;
-      return body;
+      return mergeWrite(path, m, Object.assign({}, m, patchFn(m)));
     });
   };
 

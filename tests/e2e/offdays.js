@@ -243,6 +243,35 @@ const wirds = (p, id) => p.evaluate((id) => window.A.S.books.get(id).wirds.map((
       return `${plan[2]} → ${after[2][1]}, then back`;
     });
 
+    await step('Circle settings from a copy that has not caught up: a pin made elsewhere and a day off both stay (fix round 41)', async () => {
+      // the owner's second device: another tab that never hears the live channel
+      const a2 = await a.context().newPage();
+      await a2.routeWebSocket(/realtime/, () => {});
+      await a2.goto(env.siteUrl, { waitUntil: 'load' });
+      await a2.waitForSelector('.shell #screen', { timeout: 20000 });
+      await until(a2, 'a2 loaded and fresh', () => window.A.S.loaded.circle && (!window.A.D.fresh || window.A.D.fresh()) && !!window.A.S.circle, null, 15000);
+      const cid = await a.evaluate(() => window.A.P.circle().id);
+      const settings = async () => (await env.fake.sql('select settings from public.circles where id = $1', [cid]))[0].settings;
+      // on the first device: a note pinned (as V.pinMenu saves it)
+      await a.evaluate(async () => {
+        const { D, S, V, U } = window.A;
+        await D.set('meta/circle', Object.assign({}, V.clean(S.circle), { pins: [{ nid: 'fx41pin', until: '', by: S.me, at: U.nowIso() }] }));
+      });
+      assert(((await settings()).pins || []).some((x) => x.nid === 'fx41pin'), 'the pin was not saved');
+      await T(800);
+      assert(!((await a2.evaluate(() => window.A.S.circle.pins)) || []).length, 'the second tab heard it (not a stale copy)');
+      // on the stale one: a day off far ahead (no portion moves), through the real «أيام الإجازة» path
+      const far = await a2.evaluate(() => window.A.U.addDays(window.A.U.today(), 90));
+      await a2.evaluate((d) => window.A.Off.addDate(d), far);
+      const st = await settings();
+      assert((st.pins || []).some((x) => x.nid === 'fx41pin'), 'the pin was erased: ' + JSON.stringify(st.pins));
+      assert(((st.off || {}).dates || []).includes(far), 'the day off was not saved: ' + JSON.stringify(st.off));
+      await until(a2, 'the stale tab now has the pin', () => (window.A.S.circle.pins || []).some((x) => x.nid === 'fx41pin'));
+      await until(a, 'the first tab has the day off', (d) => ((window.A.S.circle.off || {}).dates || []).includes(d), far);
+      await a2.close();
+      return `pins ${st.pins.length}, days off ${st.off.dates.length}`;
+    });
+
     await step('No console errors', async () => {
       const errs = [...(a.__errors || []), ...(b.__errors || [])].filter((e) => !/favicon|fonts|404/.test(e));
       assert(!errs.length, errs.slice(0, 4).join('\n'));

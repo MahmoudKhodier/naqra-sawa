@@ -106,14 +106,19 @@
      Once per phone, circle and member, after books, progress and members have loaded: every circle book being read,
      added before G.JOIN_V (or with no date), not added by me, with no answer of mine and nothing read in it gets
      `in: 0` (written, so every phone counts the same readers). The books moved wait in bookJoinAsk:<circle>:<me>
-     until one sheet tells me, at the next calm moment («اليوم» or «كتبنا», no sheet, the book closed); then gone. */
+     until one sheet tells me, at the next calm moment («اليوم» or «كتبنا», no sheet, the book closed); then gone.
+     It waits for the first refresh from the server (D.fresh: a phone opening on its cached copy would not see what
+     I read on another device, and saveProg writes the whole progress doc), and it is done only once every write
+     went through: a failed one is tried again a minute later or when the connection is back. */
   const MIG = () => (cid() && S.me ? `bookJoinMig:${cid()}:${S.me}` : '');
   const ASK = () => (cid() && S.me ? `bookJoinAsk:${cid()}:${S.me}` : '');
   const loaded = () => S.loaded && ['books', 'prog', 'members'].every((k) => S.loaded[k]);
+  let running = false;
+  let retryAt = 0;
   V.bookJoinStep = () => {
     const k = MIG();
-    if (!k || U.store.get(k, null)) return null;
-    if (window.NAQRA_ALL_READ || !loaded() || !D.joined() || !D.canWrite() || navigator.onLine === false) return null;
+    if (!k || running || U.store.get(k, null)) return null;
+    if (window.NAQRA_ALL_READ || !loaded() || !D.fresh() || !D.joined() || !D.canWrite() || navigator.onLine === false || Date.now() < retryAt) return null;
     const ids = [];
     for (const b of S.books.values()) {
       if (!b || D.isPrivate(b.id) || (b.status || 'reading') !== 'reading') continue;
@@ -124,12 +129,22 @@
       if (G.hasRead(p)) continue;
       ids.push(b.id);
     }
-    U.store.set(k, U.nowIso());
-    if (ids.length) {
-      ids.forEach((id) => D.saveProg(id, { in: 0 }).catch(() => {}));
-      U.store.set(ASK(), ids);
-      askSoon();
+    if (!ids.length) {
+      U.store.set(k, U.nowIso());
+      return ids;
     }
+    running = true;
+    const ak = ASK();
+    Promise.allSettled(ids.map((id) => D.saveProg(id, { in: 0 }))).then((rs) => {
+      running = false;
+      const ok = ids.filter((id, i) => rs[i].status === 'fulfilled');
+      if (ok.length) {
+        U.store.set(ak, [...new Set([...(U.store.get(ak, null) || []), ...ok])]);
+        askSoon();
+      }
+      if (ok.length === ids.length) U.store.set(k, U.nowIso());
+      else retryAt = Date.now() + 60000;
+    });
     return ids;
   };
 
@@ -198,5 +213,9 @@
     clearTimeout(stepT);
     stepT = setTimeout(() => V.bookJoinStep(), 800);
   });
-  window.addEventListener('online', () => setTimeout(() => V.bookJoinStep(), 1500));
+  window.addEventListener('online', () => {
+    retryAt = 0;
+    setTimeout(() => V.bookJoinStep(), 1500);
+  });
+  setInterval(() => retryAt && Date.now() >= retryAt && V.bookJoinStep(), 15000); // after a failed write
 })();

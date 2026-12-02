@@ -449,6 +449,92 @@ const homeOn = async (p, id, cid) => {
       return `quests ${qb.join(',') || '-'} • widget ${w.bookId} • inbox plan ${inbox}`;
     });
 
+    // an older book (before G.JOIN_V, added by منى) with a plan from today
+    const oldBook = (id, title) => a.evaluate(async ([src, id, t]) => {
+      const { D, S, U, V, G } = window.A;
+      const b0 = V.clean(S.books.get(src));
+      const d = U.today();
+      const wirds = b0.wirds.map((w, i) => Object.assign({}, w, { start: U.addDays(d, i), due: U.addDays(d, i) }));
+      await D.set('books/' + id, Object.assign({}, b0, { title: t, wirds, addedAt: U.addDays(G.JOIN_V, -10) + 'T09:00:00.000Z', addedBy: S.me }));
+    }, [B1, id, title]);
+    // the fake client sends every query as POST /rest/v1/__query {table, method, …}: fn(route, q) for the docs table
+    const QUERY = /\/rest\/v1\/__query/;
+    const onDocs = (fn) => async (r) => {
+      let q = null;
+      try {
+        q = JSON.parse(r.request().postData() || 'null');
+      } catch (e) {}
+      if (q && q.table === 'docs') return fn(r, q);
+      return r.continue().catch(() => {});
+    };
+    const progRow = async (id, uid) => {
+      const r = await env.fake.sql("select data from public.docs where circle_id = $1 and col = 'prog' and id = $2 and not deleted", [cid, id + '~' + uid]);
+      return r[0] ? r[0].data : null;
+    };
+
+    await step('9b. The one-time step is done only once its writes went through: a failed one is tried again (fix round 41)', async () => {
+      await go(c, 'home', '#screen .home');
+      await oldBook('bjold6', 'كراسة الصيف');
+      await until(c, "B6 on هدى's phone", () => window.A.S.books.has('bjold6'), null, 15000);
+      const mig = await c.evaluate(() => `bookJoinMig:${window.A.P.circle().id}:${window.A.S.me}`);
+      const n0 = (c.__errors || []).length;
+      const down = onDocs((r, q) => (q.method === 'select' ? r.continue() : r.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"down"}' })));
+      await c.route(QUERY, down);
+      const ids = await c.evaluate((k) => {
+        window.A.U.store.del(k);
+        return window.A.V.bookJoinStep();
+      }, mig);
+      assert(JSON.stringify(ids) === '["bjold6"]', 'moved: ' + JSON.stringify(ids));
+      await T(2000);
+      assert(!(await c.evaluate((k) => window.A.U.store.get(k, null), mig)), 'marked done though the write failed');
+      assert(!(await progRow('bjold6', cUid)), 'a write reached the server');
+      await c.unroute(QUERY, down);
+      if (c.__errors) c.__errors.splice(n0); // the refused writes
+      // the connection is back: it runs again and goes through
+      await c.evaluate(() => window.dispatchEvent(new Event('online')));
+      await until(c, 'done after the retry', (k) => !!window.A.U.store.get(k, null), mig, 15000);
+      assert(((await progRow('bjold6', cUid)) || {}).in === 0, 'in: 0 not on the server');
+      await c.waitForSelector('.sheet.bj-s', { timeout: 10000 });
+      await c.click('.sheet.bj-s .row-btns.foot .btn');
+      return 'retried';
+    });
+
+    await step('9c. A phone opening on its cached copy waits for the server before the one-time step (fix round 41)', async () => {
+      await oldBook('bjold5', 'دفتر الشتا');
+      await until(c, "B5 on هدى's phone", () => window.A.S.books.has('bjold5'), null, 15000);
+      await T(2500); // the cache on هدى's phone now has the book, and nothing of hers in it
+      const mig = await c.evaluate(() => `bookJoinMig:${window.A.P.circle().id}:${window.A.S.me}`);
+      const ctx = c.context();
+      const errs = c.__errors || [];
+      await c.close();
+      // meanwhile she reads it on her laptop
+      const now = new Date().toISOString();
+      await env.fake.sql("insert into public.docs (circle_id, col, id, data) values ($1, 'prog', $2, $3::jsonb)", [cid, 'bjold5~' + cUid, JSON.stringify({ b: 'bjold5', u: cUid, seen: [[1, 6]], done: {}, last: 7, joined: now, updatedAt: now })]);
+      // the phone opens again on a slow network (its cache shows at once), on the day the app updates
+      const c2 = H.attachErrors(await ctx.newPage());
+      await c2.addInitScript((k) => localStorage.removeItem('qs:' + k), mig);
+      await c2.route(
+        QUERY,
+        onDocs(async (r, q) => {
+          if (q.method === 'select') await T(6000);
+          return r.continue().catch(() => {});
+        }),
+      );
+      await c2.goto(env.siteUrl, { waitUntil: 'load' });
+      await c2.waitForSelector('.shell #screen', { timeout: 20000 });
+      await T(3500); // well past the step's 800 ms on the cached copy
+      const early = await progRow('bjold5', cUid);
+      assert(early && !('in' in early) && JSON.stringify(early.seen) === '[[1,6]]', 'written from the cache: ' + JSON.stringify(early));
+      await until(c2, 'fresh', () => (!window.A.D.fresh || window.A.D.fresh()), null, 30000);
+      await until(c2, 'the step ran', (k) => !!window.A.U.store.get(k, null), mig, 15000);
+      const row = await progRow('bjold5', cUid);
+      assert(row && !('in' in row) && JSON.stringify(row.seen) === '[[1,6]]', 'after: ' + JSON.stringify(row));
+      assert(await c2.evaluate(() => window.A.G.reads(window.A.S.books.get('bjold5'))), 'she does not read it');
+      c2.__errors.unshift(...errs); // the closed tab's errors still count in step 10
+      c = c2;
+      return 'seen ' + JSON.stringify(row.seen);
+    });
+
     await step('10. No console errors', async () => {
       const errs = [...(a.__errors || []), ...(b.__errors || []), ...(c.__errors || [])].filter((e) => !/favicon|fonts|404/.test(e));
       assert(!errs.length, errs.slice(0, 4).join(' | '));

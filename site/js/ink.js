@@ -614,14 +614,16 @@
      ink has loaded, every page of mine on a circle book with ink and no sh at all gets sh: 1 (through the normal
      save, so the outbox covers a lost connection). The pages moved wait in inkShareAsk:<circle>:<me> until the
      member is told once (ink-ui.js UI.askOld: «تمام» / «خلّيه ليا بس»). A page made private by hand (sh: 0) is never
-     touched. Returns the keys moved, or null when it did not run (not ready, or done already). */
+     touched. It waits for the first refresh from the server (D.fresh): setMany writes each whole page from what this
+     phone holds, and a cached copy could put back strokes from before what I drew on another device. Returns the
+     keys moved, or null when it did not run (not ready, or done already). */
   const MIG = () => (circleId() && S.me ? `inkShareMig:${circleId()}:${S.me}` : '');
   const ASK = () => (circleId() && S.me ? `inkShareAsk:${circleId()}:${S.me}` : '');
   Ink.shareOld = () => {
     const k = MIG();
     if (!k || U.store.get(k, null)) return null;
     if (!S.me || !S.db || !D.canWrite() || navigator.onLine === false) return null;
-    if (!['myInk', 'books', 'myBooks'].every((x) => S.loaded && S.loaded[x])) return null;
+    if (!['myInk', 'books', 'myBooks'].every((x) => S.loaded && S.loaded[x]) || !D.fresh()) return null;
     const keys = [];
     if (S.myInk) for (const [key, d] of S.myInk) {
       if (!d || !Array.isArray(d.s) || !d.s.length || 'sh' in d || !Ink.shareable(d.b)) continue;
