@@ -394,7 +394,7 @@
   const resumeIn = (b, w) => {
     const p = D.prog(b.id);
     const last = (p && p.last) || 1;
-    return w && last >= w.from && last <= w.to ? last : w ? w.from : last;
+    return w ? G.resumeAt(b, w) : last; // past the portion already (read elsewhere): my place
   };
   const wn = (w) => L.num(w.n);
   // the book a quest is about, on a short line of its own (`.q-bk`; inline after a « • » where one line is shown)
@@ -819,7 +819,7 @@
     if (!x || !x.act) return;
     const t = x.act;
     if (t.read) {
-      await A.R.open(t.read, { page: t.p });
+      await A.R.open(t.read, { page: t.p, wird: true });
       // the focus sheet at the quest's own length, once the reader is up (a slow phone takes a moment)
       if (t.focus && A.R.focusOpen) {
         let n = 0;

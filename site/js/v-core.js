@@ -1269,7 +1269,7 @@
         A.R.open(c.bookId, { page: c.page });
       } else V.render(true);
     } else if (act === 'read') {
-      A.R.open(a.dataset.b, a.dataset.p ? { page: +a.dataset.p } : {});
+      A.R.open(a.dataset.b, a.dataset.p ? { page: +a.dataset.p, wird: !!a.dataset.wird } : {});
     } else if (act === 'mark-wird') V.markWird(a.dataset.b, a.dataset.w);
     else if (act === 'unmark-wird') V.unmarkWird(a.dataset.b, a.dataset.w);
     else if (act === 'poke') V.poke(a.dataset.to, a.dataset.kind || 'poke', { b: a.dataset.b, wid: a.dataset.w, why: a.dataset.why });
