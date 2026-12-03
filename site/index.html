@@ -577,7 +577,12 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .qrow.opened .qr-n { color: var(--jade-t); }
 @media (prefers-reduced-motion: reduce) { .qrow.ready .qr-ic { animation: none; } }
 /* round 43: the next quest on one line under «مهام النهارده ١ من ٣» */
-.qrow .qr-tt { flex: 1; min-width: 0; }
+.qrow .qr-tt { flex: 1; min-width: 0; overflow: hidden; }
+/* the title is a block so it ends in «…» inside its room (inline, it ran on over the steps: «الصندوق اتفتح ✓» on a
+   day off, 2026-12-04); a narrow row with the chest opened drops the steps (all done: the words say it) */
+.qrow .qr-t { display: block; }
+.qrow { container-type: inline-size; }
+@container (max-width: 420px) { .qrow.opened .qr-steps { display: none; } }
 /* with the next quest: the title, steps and count on the first line, the next quest across the whole row under them */
 .qrow.has-next { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; column-gap: 10px; row-gap: 1px; align-items: center; }
 .qrow.has-next .qr-tt { display: contents; }

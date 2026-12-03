@@ -158,6 +158,34 @@ const ctx = {};
       return r.next;
     });
 
+    await step('The row with the chest opened on a day off: the title stays in its room (no words over the steps)', async () => {
+      const r = await a.evaluate(() => {
+        const row0 = document.querySelector('.home .qrow');
+        const row = row0.cloneNode(true);
+        row.classList.remove('has-next');
+        row.classList.add('opened');
+        const nx = row.querySelector('.qr-next');
+        if (nx) nx.remove();
+        row.querySelector('.qr-t').textContent = 'مهام النهارده 🌴';
+        row.querySelector('.qr-n').textContent = 'الصندوق اتفتح ✓';
+        row.style.width = '358px';
+        row0.after(row);
+        const box = (el) => el.getBoundingClientRect();
+        const t = box(row.querySelector('.qr-tt')), n = box(row.querySelector('.qr-n'));
+        const tIn = row.querySelector('.qr-t');
+        const out = {
+          steps: getComputedStyle(row.querySelector('.qr-steps')).display,
+          apart: t.right <= n.left + 1 || n.right <= t.left + 1,
+          clipped: box(tIn).width <= t.width + 1,
+          fits: row.scrollWidth <= row.clientWidth + 1,
+        };
+        row.remove();
+        return out;
+      });
+      assert(r.steps === 'none' && r.apart && r.clipped && r.fits, 'row: ' + JSON.stringify(r));
+      return JSON.stringify(r);
+    });
+
     await step('A quest done: a slim toast «✓ مهمة: … — فاضل اتنين للصندوق»', async () => {
       await a.evaluate(() => (window.__toasts.length = 0));
       await a.evaluate((u) => window.A.V.poke(u, 'cheer', { quiet: true }), ctx.sara);
