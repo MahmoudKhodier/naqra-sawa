@@ -165,7 +165,7 @@
   /* ---------- writes (one at a time per document) ---------- */
   const chains = new Map();
   let warnedRO = false;
-  function queue(path, fn) {
+  function queue(path, fn, quiet) {
     const prev = chains.get(path) || Promise.resolve();
     const next = prev.catch(() => {}).then(fn);
     chains.set(path, next);
@@ -175,7 +175,8 @@
       })
       .catch(() => {}); // the caller gets the error below; this copy must not be an unhandled rejection
     return next.catch((e) => {
-      handleWriteError(e);
+      if (quiet) console.warn('background write failed', e); // a save the member didn't ask for: no toast
+      else handleWriteError(e);
       throw e;
     });
   }
@@ -431,13 +432,17 @@
      My private doc (data/users/<me>/priv) is merged on the server: only what fn changed against S.priv as it is now
      (the copy fn builds from) goes out, dropped keys as paths (my_doc_merge, see writeMyDoc in platform.js). So a phone
      that has not caught up never erases private notes, bookmarks, «وقفت هنا» or quests another device wrote. */
-  D.mutate = (path, fn) =>
-    queue(path, () => {
-      const base = path === privPath() ? S.priv || {} : null; // frozen: fn can only build a new copy from it
-      const body = fn();
-      if (!body) return null;
-      return base ? mergeWrite(path, base, body) : S.db.doc(path).set(body);
-    });
+  D.mutate = (path, fn, o) =>
+    queue(
+      path,
+      () => {
+        const base = path === privPath() ? S.priv || {} : null; // frozen: fn can only build a new copy from it
+        const body = fn();
+        if (!body) return null;
+        return base ? mergeWrite(path, base, body) : S.db.doc(path).set(body);
+      },
+      !!(o && o.quiet),
+    );
 
   /* New pages read today, and seconds spent reading. */
   D.addPagesToday = async (n, secs = 0, day) => {
@@ -708,7 +713,7 @@
   };
 
   /* My private document (private notes, bookmarks, notes I moved or hid on my screen): fn gets a copy. */
-  D.privUpdate = (fn) => D.mutate(privPath(), () => fn(Object.assign({}, S.priv || {})));
+  D.privUpdate = (fn, o) => D.mutate(privPath(), () => fn(Object.assign({}, S.priv || {})), o); // o.quiet: no «not saved» toast
   /* My private doc as the server has it: a snapshot came (not an error) and the first refresh has finished, so what
      S.priv holds is not an old copy cached on this phone. One-time picks saved there (the day's quests) wait for it. */
   D.privReady = () => !!privSnap && !!S.loaded.priv && D.fresh();

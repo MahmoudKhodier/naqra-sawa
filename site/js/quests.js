@@ -12,8 +12,9 @@
    Round 43 («ب + ج»): only kinds older apps know are stored; new meaning sits in extra fields they ignore:
      wird/catch `any: 1` (any reading book's portion finished today ticks it) and `s0` (pages of the portion seen
      when it was picked: pages seen on earlier days don't tick it), read `s0` (pages of its book seen when picked),
-     cheerU `why: 'done'` + `b`, `w` («بارك لـ…»), `ok: 1` (seen done: stays done if its target goes), the set's
-     `hist` (the last 7 days' kinds and targets per slot, so a slot doesn't repeat yesterday). */
+     cheerU `why: 'done'` + `b`, `w` («بارك لـ…»), the set's `hist` (the last 7 days' kinds and targets per slot, so a
+     slot doesn't repeat yesterday). Seen done (stays done if its target goes): `priv.questOk[day][slot] = key`,
+     beside the set, merged path by path (a phone behind never writes an old set back with it). */
 (function () {
   'use strict';
   const A = window.A;
@@ -140,6 +141,14 @@
     }
     return out;
   }
+  /* The shelf item a rating quest is about. A circle book finished together shows on the shelf as 'tg-<book>' until
+     rated; the rating saves it as an item of its own (`together`), so that one is it then. */
+  const shelfItemOf = (x) => {
+    if (!V.shelfItems) return null;
+    const items = V.shelfItems(S.me);
+    const bid = String(x.id || '').startsWith('tg-') ? String(x.id).slice(3) : null;
+    return (bid && items.find((y) => y.together === bid && !y.virtual)) || items.find((y) => y.id === x.id) || null;
+  };
   /* ---------- reflection ---------- */
   const myTake = (bid, wid) => [...S.notes.values()].some((n) => n.b === bid && n.kind === 'take' && n.wid === wid && n.by === S.me);
   // a shelf book finished lately: a full date in the last 30 days; a month («YYYY-MM», the Goodreads import and the
@@ -157,8 +166,8 @@
     const h = hist || curHist();
     const out = [];
     const mp = mainPortion();
-    // my takeaway: only of a portion finished today (or today's own portion, said «خلّصه واكتب…» until it is),
-    // at most twice in 7 days unless I wrote one in the last 14 days; never preferred over the others
+    // my takeaway: only of a portion finished today, at most twice in 7 days unless I wrote one in the last 14 days;
+    // never preferred over the others
     const wrote = [...S.notes.values()].some((n) => n.by === me && n.kind === 'take' && daysAgo(n.at, 14));
     const takes = h.filter((x) => x.d >= U.addDays(t, -6) && x.d < t && x.k && x.k[2] === 'take').length;
     if (wrote || takes < 2) {
@@ -172,7 +181,6 @@
         const p = D.prog(b.id);
         for (const w of G.wirds(b)) if (p && p.done && p.done[w.id] && U.isoKey(p.done[w.id]) === t) add(b, w);
       }
-      if (mp && !mp.rest && mp.w.due <= t && !longPortion(mp.w)) add(mp.b, mp.w);
     }
     // a book I finished lately without a rating
     if (V.shelfItems) {
@@ -261,28 +269,57 @@
      set another phone already saved today is used as it is. Before that the set shows without being saved. */
   let local = null; // the set picked (or swapped) here, until my private doc has it
   let saving = false; // the first set's save is on its way
-  let failedAt = 0; // its last save failed then: tried again on a later render (RETRY on) or when back online
-  const RETRY = 15000;
+  /* Saves the member didn't ask for (the day's first set, a done mark, a replacement, the chest): quiet (no «not
+     saved» toast), never while offline, and after a failure not again for a while (15 s, doubling up to 5 min);
+     back online tries at once. */
+  let bgFail = 0;
+  let bgWait = 0;
+  const bgOk = () => D.canWrite() && navigator.onLine !== false && (!bgFail || Date.now() - bgFail >= bgWait);
+  const bgDone = (ok) => {
+    if (ok) bgFail = bgWait = 0;
+    else {
+      bgFail = Date.now();
+      bgWait = Math.min(300000, bgWait ? bgWait * 2 : 15000);
+      setTimeout(() => D.bump(), bgWait + 50); // a render to try again
+    }
+    return ok;
+  };
+  const bgWrite = (fn) => D.privUpdate(fn, { quiet: true }).then(() => bgDone(true), () => bgDone(false));
+  /* Up to date: my private doc came from the server (D.privReady), and when the app came back to the screen after a
+     while or the day changed, a catch-up from the server started after that has finished. Until then nothing about
+     the day's quests is written: a phone left open overnight must not write its own new set over the one another
+     phone picked this morning. */
+  let needSync = 0;
+  let hiddenAt = 0;
+  let dayNow = '';
+  const synced = () => !needSync || ((A.P && A.P.syncedAt) || 0) >= needSync;
+  const current = () => D.privReady() && synced();
+  const behind = () => {
+    needSync = Date.now();
+    if (A.P && A.P.resync) A.P.resync();
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hiddenAt = Date.now();
+    else if (hiddenAt && Date.now() - hiddenAt > 30000) needSync = Date.now(); // platform.js catches up now
+  });
+  window.addEventListener('naqra:synced', () => {
+    if (!needSync) return;
+    if (!synced()) behind(); // that one had started before: one more
+    else D.bump();
+  });
   function saveFirst(st) {
-    if (saving || !D.canWrite() || navigator.onLine === false || (failedAt && Date.now() - failedAt < RETRY)) return;
+    if (saving || !current() || !bgOk()) return;
     saving = true;
-    D.privUpdate((cur) => (cur.quests && cur.quests.d === st.d && Array.isArray(cur.quests.list) ? null : Object.assign(cur, { quests: st })))
-      .then(
-        () => (failedAt = 0),
-        () => (failedAt = Date.now()),
-      )
-      .then(() => {
-        saving = false;
-        // a render to try again (the set shown may be a new copy of it: the optimistic write came and went)
-        if (failedAt) setTimeout(() => local && !local.swap && local.d === st.d && D.bump(), RETRY + 50);
-      });
+    bgWrite((cur) => (cur.quests && cur.quests.d === st.d && Array.isArray(cur.quests.list) ? null : Object.assign(cur, { quests: st }))).then(() => (saving = false));
   }
   window.addEventListener('online', () => {
-    failedAt = 0;
-    if (local && !local.swap) D.bump();
+    bgFail = bgWait = 0;
+    D.bump();
   });
   Q.state = () => {
     const day = U.today();
+    if (dayNow && day !== dayNow) behind(); // a new day on a phone left open: catch up before picking
+    dayNow = day;
     const kept = S.priv && S.priv.quests && S.priv.quests.d === day && Array.isArray(S.priv.quests.list) ? S.priv.quests : null;
     if (local && local.d !== day) local = null;
     if (local) {
@@ -296,7 +333,7 @@
     }
     if (kept) return kept;
     const st = generate(day);
-    if (!ready() || !D.privReady()) return st; // not everything is here yet, or not from the server: pick for real once it is
+    if (!ready() || !current()) return st; // not everything is here yet, or not from the server: pick for real once it is
     local = st;
     saveFirst(st);
     return st;
@@ -304,15 +341,15 @@
   /* For tests: pick today's quests again from what there is now. */
   Q._reset = async () => {
     local = null;
-    failedAt = 0;
-    if (D.canWrite()) await D.privUpdate((c) => Object.assign(c, { quests: null })).catch(() => {});
+    bgFail = bgWait = 0;
+    if (D.canWrite()) await D.privUpdate((c) => Object.assign(c, { quests: null, questOk: null })).catch(() => {});
   };
   /* Swap a people or reflection quest for another (once a day). A swap that can't be saved is taken back (the swap is
      not used up) with the usual «not saved» message. */
   Q.swap = async (i) => {
     const st = Q.state();
     if (st.swap || !st.list[i] || i === 0 || st.list[i].bonus) return;
-    if (!D.canWrite() || !D.privReady()) return D.notSaved(); // not from the server yet: a swap now could undo another phone's
+    if (!D.canWrite() || !current()) return D.notSaved(); // not up to date yet: a swap now could undo another phone's
     const r = U.rng(U.hash(S.me + '|swap|' + st.d));
     const cur = st.list[i];
     // another kind first (a different person or thing to do), the generic one only when there's nothing else
@@ -491,7 +528,7 @@
         break;
       }
       case 'rate': {
-        const it = V.shelfItems ? V.shelfItems(S.me).find((y) => y.id === x.id) : null;
+        const it = shelfItemOf(x);
         o.ic = 'shelf';
         o.have = it && +it.rating > 0 ? 1 : 0;
         o.text = it ? L(`قيّم «${esc(it.title)}» اللي خلّصته`, `Rate “${esc(it.title)}”, which you finished`, `قيّم «${esc(it.title)}» الذي أنهيته`) : L('قيّم كتاب خلّصته', 'Rate a book you finished', 'قيّم كتابًا أنهيته');
@@ -548,7 +585,7 @@
      circle, a shelf item, a book or portion gone, a book I left, the contents switched off: the quest is replaced by
      another of its slot, picked the same way, without using the swap; the new one is saved in my private doc
      (D.privUpdate) so every phone shows it. Only from fresh data (never from this phone's old copy). A quest seen
-     done stays done (`ok: 1` in the set, and in memory here), whatever happens to its target later. */
+     done stays done (`priv.questOk`, and in memory here), whatever happens to its target later. */
   const loadedAll = () => ['members', 'books', 'prog', 'notes', 'shelf', 'pokes', 'priv', 'heads'].every((k) => S.loaded[k]) && D.fresh();
   function gone(x) {
     const book = x.b ? D.book(x.b) : null;
@@ -563,14 +600,15 @@
       case 'answer':
       case 'react': {
         const n = S.notes.get(x.nid);
-        return !n || !S.members.has(n.by) || !!(S.priv && S.priv.hidden && S.priv.hidden[n.id]);
+        const nb = n && n.b ? D.book(n.b) : null;
+        return !n || !S.members.has(n.by) || !!(S.priv && S.priv.hidden && S.priv.hidden[n.id]) || (!!n.b && (!nb || !G.reads(nb)));
       }
       case 'cheerU':
         return !S.members.has(x.u) || (x.why === 'done' && (bookGone || wGone));
       case 'take':
         return bookGone || wGone || !x.b || !x.w;
       case 'rate':
-        return !!V.shelfItems && !V.shelfItems(S.me).some((y) => y.id === x.id);
+        return !!V.shelfItems && !shelfItemOf(x);
       case 'hlW':
       case 'askW':
         return bookGone || wGone;
@@ -591,17 +629,19 @@
   }
   /* Write `fn(list) → list | null` into today's kept set, once the set is there. */
   const writeList = (day, fn) => {
-    if (!D.canWrite()) return Promise.resolve(false);
+    if (!current() || !bgOk()) return Promise.resolve(false);
     let did = false;
-    return D.privUpdate((cur) => {
+    return bgWrite((cur) => {
       const q = cur.quests;
       if (!q || q.d !== day || !Array.isArray(q.list)) return null;
       const list = fn(q.list.slice());
       if (!list) return null;
       did = true;
       return Object.assign(cur, { quests: Object.assign({}, q, { list }) });
-    }).then(() => did, () => false);
+    }).then((ok) => ok && did);
   };
+  // seen done on one of my phones (a key of its own beside the set; the old `ok: 1` inside it is read too)
+  const okAt = (day, i, x) => !!x && (!!x.ok || (((S.priv && S.priv.questOk) || {})[day] || {})[i] === keyOf(x));
   function shownList(st) {
     const day = st.d;
     const rec = !!recorded(day);
@@ -611,7 +651,7 @@
       const id = `${day}|${i}|${keyOf(x)}`;
       const f = fixes.get(id);
       if (f) return f.x;
-      if (!can || rec || x.ok || seenDone.has(id) || !gone(x)) return x;
+      if (!can || rec || okAt(day, i, x) || seenDone.has(id) || !gone(x)) return x;
       const nx = replacement(i, st.list, day);
       fixes.set(id, { x: nx, saved: false, from: keyOf(x), i });
       return nx;
@@ -639,18 +679,24 @@
         if (ok) f.saved = true;
       });
     }
-    // done ones stay done: remembered here, and `ok` in the kept set (before the day is recorded)
+    saveChest();
+    // done ones stay done: remembered here, and in `priv.questOk` (before the day is recorded). Only the slot's own
+    // key is written (path by path on the server), never the set.
     if (recorded(day)) return;
     out.forEach((o, i) => {
       const x = shown[i];
-      if (!o.done || !x || x.bonus || x.ok) return;
+      if (!o.done || !x || x.bonus || okAt(day, i, x)) return;
       const k = keyOf(x);
       seenDone.add(`${day}|${i}|${k}`);
       const sid = `${day}|${i}|${k}`;
       const kept = S.priv && S.priv.quests && S.priv.quests.d === day && S.priv.quests.list;
-      if (stamped.has(sid) || !kept || !kept[i] || keyOf(kept[i]) !== k) return;
+      if (stamped.has(sid) || !kept || !kept[i] || keyOf(kept[i]) !== k || !current() || !bgOk()) return;
       stamped.add(sid);
-      writeList(day, (list) => (list[i] && keyOf(list[i]) === k && !list[i].ok ? ((list[i] = Object.assign({}, list[i], { ok: 1 })), list) : null)).then((ok) => ok || stamped.delete(sid));
+      bgWrite((c) => {
+        const mine = ((c.questOk || {})[day]) || {};
+        if (mine[i] === k) return null;
+        return Object.assign(c, { questOk: { [day]: Object.assign({}, mine, { [i]: k }) } }); // other days go
+      }).then((ok) => ok || stamped.delete(sid));
     });
   }
 
@@ -662,7 +708,7 @@
     const out = shown.map((x, i) => {
       const o = evalQuest(x, i);
       // seen done here or on another phone (`ok`), or the day already recorded: it stays done
-      if (!o.done && !x.bonus && (x.ok || rec || seenDone.has(`${st.d}|${i}|${keyOf(x)}`))) {
+      if (!o.done && !x.bonus && (okAt(st.d, i, x) || rec || seenDone.has(`${st.d}|${i}|${keyOf(x)}`))) {
         o.have = o.need;
         o.done = true;
         o.swappable = false;
@@ -691,6 +737,8 @@
     generate,
     forget: () => (fixes.clear(), seenDone.clear(), stamped.clear()),
   };
+  /* Which quest each slot shows (a replacement is another one; a done mark doesn't change it). */
+  Q.keys = () => shownList(Q.state()).map((x) => (x ? keyOf(x) : ''));
   Q.canSwap = () => !Q.state().swap;
   Q.core = () => Q.list().filter((x) => !x.bonus);
   Q.bonus = () => Q.list().find((x) => x.bonus) || null;
@@ -748,8 +796,22 @@
     const day = today();
     U.store.set('chest:' + S.me, day);
     U.store.set('chestC:' + S.me, cid());
-    if (D.canWrite() && !(S.priv && S.priv.chestSeen === day)) D.privUpdate((c) => Object.assign(c, { chestSeen: day })).catch(() => {});
+    U.store.set('chestP:' + S.me, cid() + '|' + day); // to save in my private doc, until it is there
+    saveChest();
   };
+  let chestBusy = false;
+  function saveChest() {
+    const day = today();
+    const pend = U.store.get('chestP:' + S.me, '');
+    if (!pend) return;
+    if (pend !== cid() + '|' + day || (S.priv && S.priv.chestSeen === day)) return void U.store.set('chestP:' + S.me, '');
+    if (chestBusy || !current() || !bgOk()) return;
+    chestBusy = true;
+    bgWrite((c) => (c.chestSeen === day ? null : Object.assign(c, { chestSeen: day }))).then((ok) => {
+      chestBusy = false;
+      if (ok) U.store.set('chestP:' + S.me, '');
+    });
+  }
 
   /* Tapping a quest takes you to it. */
   V.actions['quest-go'] = async (a) => {

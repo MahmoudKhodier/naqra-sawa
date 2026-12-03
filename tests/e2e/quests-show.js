@@ -117,7 +117,7 @@ const ctx = {};
         const { D, U, S } = window.A;
         const w = S.books.get(bid).wirds[0];
         const list = [{ k: 'wird', b: bid, w: w.id }, { k: 'cheerU', u: sara }, { k: 'hlW', b: bid, w: w.id }, { k: 'focus', m: 15, bonus: 1 }];
-        await D.privUpdate((c) => Object.assign(c, { quests: { d: U.today(), list, swap: 0 } }));
+        await D.privUpdate((c) => Object.assign(c, { questOk: null, quests: { d: U.today(), list, swap: 0 } }));
         window.A.V.render();
       }, { bid: ctx.bookId, sara: ctx.sara });
 
@@ -352,7 +352,7 @@ const ctx = {};
         const w = S.books.get(bid).wirds[1];
         const set = { d: U.today(), list: [{ k: 'read', n: 500 }, { k: 'talk' }, { k: 'askW', b: bid, w: w.id }, { k: 'more', n: 30, bonus: 1 }], swap: 0 };
         for (let i = 0; i < 20; i++) {
-          await D.privUpdate((c) => Object.assign(c, { quests: set }));
+          await D.privUpdate((c) => Object.assign(c, { questOk: null, quests: set }));
           window.A.Q._t.forget();
           await D.updateMe((m) => { const all = Object.assign({}, m.questDays || {}); delete all[U.today()]; return { questDays: all }; });
           window.A.Q._t.forget();

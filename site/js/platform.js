@@ -589,8 +589,12 @@
       touch('meta');
     }
     let syncing = null;
+    /* P.syncedAt: when the last catch-up that finished had started (quests.js waits for one that started after the
+       app came back to the screen or the day changed); 'naqra:synced' when one finishes. */
+    P.syncedAt = 0;
     async function deltaSync() {
       if (syncing) return syncing;
+      const started = Date.now();
       syncing = (async () => {
         // Re-read a small window before the newest row we have, to tolerate clock skew between writers.
         // Keyset paging by updated_at (offset paging can skip a row that changes between pages).
@@ -609,6 +613,8 @@
             skip = 0;
           }
         }
+        P.syncedAt = Math.max(P.syncedAt, started);
+        window.dispatchEvent(new Event('naqra:synced'));
       })().finally(() => (syncing = null));
       return syncing;
     }

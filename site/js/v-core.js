@@ -870,7 +870,7 @@
     const day = U.today();
     const st = Q.state();
     const all = Q.list();
-    const cur = { day, keys: st.list.map((x) => JSON.stringify(x)), done: all.map((x) => !!x.done) };
+    const cur = { day, keys: Q.keys ? Q.keys() : st.list.map((x) => JSON.stringify(x)), done: all.map((x) => !!x.done) };
     const prev = questBase;
     if (!D.fresh() || !(S.priv && S.priv.quests && S.priv.quests.d === day)) return (questBase = null); // not settled yet
     questBase = cur;

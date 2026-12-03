@@ -63,7 +63,7 @@ async function setSet(p, list, extra = {}) {
   await p.evaluate(async ({ list, extra }) => {
     const { D, U, Q } = window.A;
     Q._t.forget();
-    await D.privUpdate((c) => Object.assign(c, { quests: Object.assign({ d: U.today(), swap: 0, list }, extra) }));
+    await D.privUpdate((c) => Object.assign(c, { questOk: null, quests: Object.assign({ d: U.today(), swap: 0, list }, extra) }));
   }, { list, extra });
   await until(p, 'the set is kept', (l) => JSON.stringify(window.A.Q.state().list.map((x) => x.k)) === JSON.stringify(l.map((x) => x.k)), list);
 }
@@ -275,7 +275,7 @@ const reset = async (p) => {
       await setSet(a, [{ k: 'read', n: 3 }, { k: 'react', nid: h1 }, { k: 'hlW' }, { k: 'focus', m: 15, bonus: 1 }]);
       await a.evaluate(({ id, me }) => window.A.D.update('notes/' + id, { rx: { [me]: '🔥' } }), { id: h1, me });
       await until(a, 'any emoji ticks it', () => window.A.Q.list()[1].done);
-      await until(a, 'ok kept', () => window.A.S.priv.quests.list[1].ok === 1);
+      await until(a, 'done kept', () => ((window.A.S.priv.questOk || {})[window.A.U.today()] || {})[1] === 'react::' + window.A.S.priv.quests.list[1].nid);
       await s.evaluate((id) => window.A.D.del('notes/' + id), h1);
       await until(a, 'gone here', (id) => !window.A.S.notes.has(id), h1);
       await T(600);
@@ -431,7 +431,7 @@ const reset = async (p) => {
         const { D, S, U, Q } = window.A;
         const set = { d: yd, swap: 0, list: [{ k: 'wird', b: B1, w: 'w4' }, react, { k: 'hlW', b: B1 }, { k: 'focus', m: 15, bonus: 1 }], hist: [{ d: U.addDays(yd, -1), k: ['wird', 'answer', 'take', 'more'], t: ['', 'x', '', ''] }] };
         for (let i = 0; i < 20; i++) {
-          await D.privUpdate((c) => Object.assign(c, { quests: set }));
+          await D.privUpdate((c) => Object.assign(c, { questOk: null, quests: set }));
           if (S.priv.quests && S.priv.quests.d === yd) return Q._t.generate(U.today());
           await new Promise((r) => setTimeout(r, 100));
         }

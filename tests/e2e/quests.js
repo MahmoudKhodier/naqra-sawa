@@ -203,9 +203,9 @@ const quests = (p) => p.evaluate(() => window.A.Q.list().map((x) => ({ id: x.id,
         const u = [...S.members.keys()].find((x) => x !== S.me);
         const keep = S.priv.quests;
         const list = [{ k: 'react', nid: h }, { k: 'cheerU', u }];
-        await D.privUpdate((c) => Object.assign(c, { quests: { d: U.today(), list, swap: 1 } }));
+        await D.privUpdate((c) => Object.assign(c, { questOk: null, quests: { d: U.today(), list, swap: 1 } }));
         const out = Q.list().map((x) => x.text.replace(/<[^>]+>/g, ''));
-        await D.privUpdate((c) => Object.assign(c, { quests: keep }));
+        await D.privUpdate((c) => Object.assign(c, { questOk: null, quests: keep }));
         return out;
       }, ctx.ids);
       assert(/علّق أو اتفاعل مع/.test(t[0]) && !/قلب/.test(t[0]), 'react quest: ' + t[0]);

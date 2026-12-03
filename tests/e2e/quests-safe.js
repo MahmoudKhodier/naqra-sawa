@@ -309,6 +309,47 @@ const setup = (p) =>
       return `${before.list[2].k} → ${after.list[2].k}`;
     });
 
+    await step('Background saves (a done mark, the chest) stay quiet and slow down while they fail; a done mark never writes the set back', async () => {
+      const p = c2;
+      const n0 = p.__errors.length;
+      const day = await p.evaluate(() => window.A.U.today());
+      // a set with nothing done, kept on the server and here
+      const set = { d: day, swap: 0, list: [{ k: 'read', n: 1 }, { k: 'talk' }, { k: 'askW' }, { k: 'focus', m: 15, bonus: 1 }] };
+      await p.evaluate(async (set) => {
+        const { D } = window.A;
+        await D.privUpdate((c) => Object.assign(c, { questOk: null, quests: set }));
+        window.A.Q._t.forget();
+      }, set);
+      await untilRow('the set kept', (r) => r.quests && r.quests.d === day && r.quests.list[0].n === 1);
+      let calls = 0;
+      const count = (r) => (calls++, down(r));
+      await p.route(MY_RPC, count);
+      await p.route(QUERY, docsWriteDown);
+      await p.evaluate(() => (window.__toasts = []));
+      // the reading quest gets done (pages today), its done mark can't be saved
+      await p.evaluate(() => window.A.D.addPagesToday(2, 60, window.A.U.today()));
+      await until(p, 'done', () => window.A.Q.list()[0].done, null, 10000);
+      await T(6000);
+      const c1 = calls;
+      const toasts = await p.evaluate(() => window.__toasts.join(' | '));
+      assert(c1 >= 1 && c1 <= 3, 'saves tried in 6 s: ' + c1);
+      assert(!/ماتحفظش|Not saved/.test(toasts), 'a toast for a save nobody asked for: ' + toasts);
+      // the chest, opened while saves fail: kept to save later
+      await p.evaluate(() => window.A.Q.openChest());
+      await T(1000);
+      assert((await privRow()).chestSeen !== day, 'chest saved though refused');
+      // meanwhile another phone swapped (this phone doesn't know): the done mark must not write the old set back
+      const other = Object.assign({}, set, { swap: 1, list: [set.list[0], set.list[1], { k: 'hlW' }, set.list[3]] });
+      await setServerQuests(other);
+      await p.unroute(MY_RPC, count);
+      await p.unroute(QUERY, docsWriteDown);
+      await p.evaluate(() => window.dispatchEvent(new Event('online')));
+      const r = await untilRow('done mark and chest saved once online', (x) => ((x.questOk || {})[day] || {})[0] === 'read::' && x.chestSeen === day, 15000);
+      assert(r.quests.swap === 1 && r.quests.list[2].k === 'hlW', 'the other phone\'s swap undone: ' + JSON.stringify(r.quests));
+      p.__errors.splice(n0);
+      return `${c1} tries in 6 s, no toast; saved once online; the swap kept`;
+    });
+
     await step('No errors in the console', async () => {
       // the 503s are the saves this test refused on purpose
       const all = [...errs, ...((c2 && c2.__errors) || [])].filter((e) => !/favicon|fonts|404/.test(e) && !/status of 503/.test(e));
