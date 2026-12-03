@@ -1018,9 +1018,9 @@
         if (!w) continue;
         const day = U.isoKey(t);
         s.wirdsDone++;
-        bump(s, day, 'wirds');
         ev(s, day, G.XP.wird, 'wird');
-        if (G.outMark(p, wid)) continue; // read outside the app (round 44): +20 only
+        if (G.outMark(p, wid)) continue; // read outside the app (round 44): +20 only (not an active day either)
+        bump(s, day, 'wirds');
         s.active.add(day);
         if (day <= w.due) {
           s.onTime++;
@@ -1290,13 +1290,20 @@
     return out;
   }
   /* Pages of a portion that weren't read in the app (read on paper, say): not in `seen`, and not in `outP` either
-     (those count once, on the day they were recorded: `prog.outN[day]`, round 44). */
+     (those count once, on the day they were recorded: `prog['outP@<day>']`, round 44). */
   const paperOf = (p, w) => {
     const inApp = U.rangesAdd((p.seen || []).concat(p.outP || []), []);
     return Math.max(0, w.to - w.from + 1 - U.rangesCountIn(inApp, w.from, w.to));
   };
   /* Pages read outside the app recorded on a day (round 44). */
-  const outOn = (p, day) => Math.max(0, +((p.outN && p.outN[day]) || 0));
+  // (a page read in the app later counts there instead: `seen` is taken out)
+  const outOn = (p, day) => {
+    const r = p && p['outP@' + day];
+    if (!Array.isArray(r) || !r.length) return 0;
+    let left = r;
+    for (const s of p.seen || []) left = U.rangesRemove(left, s[0], s[1]);
+    return U.rangesCount(left);
+  };
   G.outOn = outOn;
   /* Pages of portions marked done on a day without being read in the app, and pages recorded as read outside the
      app that day (as G.weekPagesOf counts them). */
@@ -1348,9 +1355,12 @@
       const book = S.books.get(p.b) || (S.gone && S.gone.get(p.b));
       if (!book) continue;
       // pages recorded as read outside the app (round 44), on the day they were recorded
-      for (const [d, n] of Object.entries(p.outN || {})) {
-        if (d < ws || d > we || !(+n > 0)) continue;
-        paper += +n;
+      for (const k of Object.keys(p)) {
+        if (!k.startsWith('outP@')) continue;
+        const d = k.slice(5);
+        const n = d < ws || d > we ? 0 : outOn(p, d);
+        if (!n) continue;
+        paper += n;
         days.add(d);
       }
       for (const [wid, t] of Object.entries(p.done || {})) {

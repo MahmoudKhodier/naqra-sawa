@@ -629,7 +629,7 @@
       .sort((x, y) => String(x.p.done[w.id]).localeCompare(String(y.p.done[w.id])));
     const prog = D.prog(b.id);
     const total = w.to - w.from + 1;
-    const seen = U.rangesCountIn(prog && prog.seen, w.from, w.to);
+    const seen = U.rangesCountIn(G.seenOut(prog), w.from, w.to); // read here or outside the app (round 44)
     const last = (prog && prog.last) || 0;
     // an unfinished portion I'm already past (read elsewhere): its button goes on from my place; a done one opens
     // where it was (a look back, which never moves my place)

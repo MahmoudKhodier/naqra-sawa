@@ -272,7 +272,9 @@
       notesVer: -1, panel: null, filter: 'wird', lastTop: 0, trim: new Map(),
       pagedUp: !!prefs.paged, pagedPref: paged0, paged: paged0, startedAt: Date.now(), activeSecs: 0, secsPending: 0, userAt: 0, activeAt: Date.now(),
       front, front0: front, noteVisit, browsing: false, counted: new Set(),
-      moved: false, // I moved my place myself this session («وقفت هنا», «كمّل من هنا», «شيل من المقروء»): it may go back
+      // I moved my place myself («وقفت هنا», «كمّل من هنا», «شيل من المقروء»): the next save of `last` and of the place
+      // may go back; each is used up once saved (a newer place from another device is never pulled back after)
+      moved: null, // {last, place}
       priv: D.isPrivate(bookId), // only mine: no portions, no presence, every note private
       // «صفحتين»: the way picked, the open book picked (spreadPref) and in force now (spread: both pages whole)
       // pairShift: «الصفحتين مش قدام بعض؟ بدّلهم» (⋯ «العرض»), kept per book on this device (pair:<book>)
@@ -2471,7 +2473,7 @@
     const prog = D.prog(bookId);
     // never back over a newer place (another phone left open on an older page, a session opened before a jump
     // ahead): a page before the saved `last` is written only when I moved there myself (round 44)
-    const moved = st.moved;
+    const moved = !!(st.moved && st.moved.last);
     const cur = keepLast ? prog0(bookId) : !moved && prog && prog.last > st.front ? prog.last : st.front;
     const fresh = pages.filter((p) => !(prog && U.rangesHas(prog.seen, p)));
     const secs = st.secsPending >= 30 ? st.secsPending : 0;
@@ -2486,6 +2488,7 @@
     try {
       if (fresh.length || !prog || prog.last !== cur) await D.saveProg(bookId, (c) => ({ seen: U.rangesAdd(c.seen, fresh), last: !moved && (c.last || 0) > cur ? c.last : cur }));
       progSaved = true;
+      if (moved && st && st.moved) st.moved = Object.assign({}, st.moved, { last: false }); // used up
       if (fresh.length || secs) await D.addPagesToday(fresh.length, secs);
       D.flushOutbox(); // and anything left from an earlier time offline
     } catch (e) {
@@ -3613,8 +3616,9 @@
     }
     if (old && old.manual && old.p === p) return;
     // a «وقفت هنا» put by hand further on (read elsewhere, or on another device) stays, unless I moved it myself here
-    if (old && old.manual && old.p > p && !st.moved) return;
+    if (old && old.manual && old.p > p && !(st.moved && st.moved.place)) return;
     if (old && old.p === p && Math.abs((old.y || 0) - y) < 0.01 && (x == null ? old.x == null : Math.abs((old.x || 0) - x) < 0.01)) return;
+    if (st.moved) st.moved = Object.assign({}, st.moved, { place: false }); // used up
     savePlaceDoc(Object.assign({ p, y, at: U.nowIso(), manual: false }, x == null ? {} : { x }));
   }
   function setPlace(p, y) {
@@ -3623,7 +3627,7 @@
     focusOn(p, true); // a spread: «I am here» (the one sign that may also move back)
     const from0 = st.front; // where reading went on before: pages jumped over may have been read elsewhere (round 44)
     st.front = p;
-    st.moved = true;
+    st.moved = { last: true, place: false }; // the place is saved right here
     U.store.set('last:' + st.bookId, p);
     if (st.browsing) {
       st.browsing = false;
@@ -3672,16 +3676,21 @@
     const key = 'outAsk:' + st.bookId;
     const asked = U.store.get(key, []) || [];
     if (asked.includes(X + '-' + Y)) return;
-    U.store.set(key, asked.concat(X + '-' + Y).slice(-20));
     if (wideRead()) {
       st.outQ = { X, Y };
       chrome();
-    } else A.V.outsideAsk(st.bookId, X, Y, () => st && chrome());
+    } else A.V.outsideAsk(st.bookId, X, Y, (yes, ok) => (outAsked(st && st.bookId, X, Y, ok !== false), st && chrome()));
+  }
+  // answered: not asked again for these pages (a «أيوه» that couldn't be saved is asked again)
+  function outAsked(bookId, X, Y, ok) {
+    if (!bookId || !ok) return;
+    const key = 'outAsk:' + bookId;
+    U.store.set(key, (U.store.get(key, []) || []).concat(X + '-' + Y).slice(-20));
   }
   function readFromHere() {
     const from0 = st.front; // round 44: the pages jumped over (askOutside)
     st.front = st.cur;
-    st.moved = true;
+    st.moved = { last: true, place: false }; // the place is saved right here
     U.store.set('last:' + st.bookId, st.cur);
     st.browsing = false;
     st.dwell.delete(st.cur);
@@ -3802,7 +3811,7 @@
             /* the place still stands */
           } else {
             st.front = Math.max(1, a - 1);
-            st.moved = true;
+            st.moved = { last: true, place: true };
           }
           U.toast(L(`اتشالت ص ${L.num(a)}–${L.num(b)} من المقروء`, `Pages ${a}–${b} are no longer counted`, `لم تعد ص ${L.num(a)}–${L.num(b)} من المقروء`));
           chrome();
@@ -4238,12 +4247,24 @@
         R.close(true);
         R.open(id, { page: p });
       } else if (act === 'wird-done') A.V.markWird(st.bookId, t.dataset.wid);
-      else if (act === 'out-mark') A.V.markOutside(st.bookId, +t.dataset.x, +t.dataset.y).then(() => st && chrome());
-      else if (act === 'out-yes' || act === 'out-no') {
+      else if (act === 'out-mark') {
+        // the pages read just now first, so a portion read here counts as read here
+        const id = st.bookId;
+        Promise.resolve(flush())
+          .catch(() => {})
+          .then(() => A.V.markOutside(id, +t.dataset.x, +t.dataset.y, { app: true }))
+          .catch(() => D.notSaved())
+          .then(() => st && chrome());
+      } else if (act === 'out-yes' || act === 'out-no') {
         const q = st.outQ;
+        const id = st.bookId;
         st.outQ = null;
         chrome();
-        if (q && act === 'out-yes') A.V.markOutside(st.bookId, q.X, q.Y).then(() => st && chrome());
+        if (q && act === 'out-no') outAsked(id, q.X, q.Y, true);
+        if (q && act === 'out-yes')
+          A.V.markOutside(id, q.X, q.Y)
+            .then(() => outAsked(id, q.X, q.Y, true), () => D.notSaved())
+            .then(() => st && chrome());
       }
       else if (act === 'book-done') (st.priv && A.V.finishPrivate ? A.V.finishPrivate : A.V.finishBook)(st.bookId);
       else if (act === 'dismiss') {

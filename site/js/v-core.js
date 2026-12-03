@@ -1026,7 +1026,9 @@
     const t = U.nowIso();
     const join = V.joinOnMark ? V.joinOnMark(book, t) : null; // a circle book I wasn't reading: this mark joins me
     try {
-      await D.saveProg(bookId, (c) => Object.assign({ done: Object.assign({}, c.done, { [wid]: t }), doneR: Object.assign({}, c.doneR, { [wid]: [w.from, w.to] }), doneP: U.rangesAdd((c.doneP || []).concat([[w.from, w.to]]), []) }, join));
+      // a portion with pages recorded as read outside the app gets +20 only, however it is marked (round 44)
+      const outHere = (c) => (U.rangesCountIn(c.outP, w.from, w.to) ? { doneO: Object.assign({}, c.doneO, { [wid]: 1 }) } : {});
+      await D.saveProg(bookId, (c) => Object.assign({ done: Object.assign({}, c.done, { [wid]: t }), doneR: Object.assign({}, c.doneR, { [wid]: [w.from, w.to] }), doneP: U.rangesAdd((c.doneP || []).concat([[w.from, w.to]]), []) }, outHere(c), join));
     } finally {
       marking.set(bookId, Date.now());
     }
@@ -1110,8 +1112,10 @@
   /* ---------- read outside the app (round 44, owner's picks B + E + «record it as pages») ----------
      «قريت من ص ٢١ لـ ص ٤٩ برّه التطبيق؟» «أيوه»: the portions inside those pages that aren't done get marked done (one
      write, +20 each; `prog.doneO[wid]` when some of their pages weren't read in the app: no «first», no on-time,
-     no streak day, see G.outMark), and the pages left over (part of a portion) go into `prog.outP` (ranges, never
-     `seen`), counted on the day in `prog.outN[day]` for the boss and the recap. No page XP, no `members.days`. */
+     no streak day, see G.outMark; every portion marked this way, read in the app or not), and the pages left over
+     (part of a portion) go into `prog.outP` (ranges, never `seen`) and `prog['outP@<day>']` (the same pages by the
+     day they were recorded, for the boss and the recap; ranges, so two devices add up and a page counts once). No
+     page XP, no `members.days`. */
   const ARn = (n) => L.num(n);
   /* «علّم الأوراد ٣–٥ خلصوا» / «علّم الورد ٣ خلص». */
   V.markWordsLbl = (ws) =>
@@ -1127,11 +1131,16 @@
     const have = U.rangesAdd(((p && p.seen) || []).concat((p && p.doneP) || [], (p && p.outP) || []), []);
     const cover = U.rangesAdd(have.concat([[X, Y]]), []);
     const whole = ws.filter((w, j) => j >= from && !done[w.id] && w.to >= X && w.to <= Y && U.rangesCountIn(cover, w.from, w.to) >= w.to - w.from + 1);
-    let out = [[X, Y]];
+    // only pages of my own portions (not the pages before the first one, nor portions from before my start)
+    const lo = ws[from] ? ws[from].from : X;
+    const hi = ws.length ? ws[ws.length - 1].to : Y;
+    let out = Math.max(X, lo) <= Math.min(Y, hi) ? [[Math.max(X, lo), Math.min(Y, hi)]] : [];
     for (const r of have.concat(whole.map((w) => [w.from, w.to]))) out = U.rangesRemove(out, r[0], r[1]);
     return { whole, out, n: U.rangesCount(out) };
   };
-  V.markOutside = async (bookId, X, Y) => {
+  // opt.app: the reader's «علّم الأوراد ٥–٦ خلصوا» on reaching their end: only portions not read in the app (all but
+  // a page or a tenth of them) count as read outside
+  V.markOutside = async (bookId, X, Y, opt = {}) => {
     if (!D.canWrite() || !(Y >= X)) return;
     if (Date.now() - (marking.get(bookId) || 0) < 1500) return;
     const book = S.books.get(bookId);
@@ -1151,7 +1160,9 @@
           done[w.id] = t;
           doneR[w.id] = [w.from, w.to];
           doneP = U.rangesAdd(doneP.concat([[w.from, w.to]]), []);
-          if (U.rangesCountIn(c.seen, w.from, w.to) < w.to - w.from + 1) doneO[w.id] = 1; // not all read in the app
+          // marked through «قريت … برّه التطبيق؟» / the green row: no «first», on-time or streak day
+          const n = w.to - w.from + 1; // read here: all but a page (or a tenth), e.g. the one on screen not counted yet
+          if (!opt.app || U.rangesCountIn(c.seen, w.from, w.to) < n - Math.max(1, Math.floor(n / 10))) doneO[w.id] = 1;
         }
         // only pages not held anywhere yet (another device may have saved some meanwhile)
         let add = plan.out;
@@ -1160,7 +1171,7 @@
         const o = { done, doneR, doneP, doneO };
         if (pages) {
           o.outP = U.rangesAdd((c.outP || []).concat(add), []);
-          o.outN = Object.assign({}, c.outN, { [day]: (+((c.outN || {})[day]) || 0) + pages });
+          o['outP@' + day] = U.rangesAdd((c['outP@' + day] || []).concat(add), []);
         }
         return Object.assign(o, join);
       });
@@ -1183,24 +1194,19 @@
         <button class="btn gold" data-close autofocus>${L('يلا نكمّل', 'Keep going', 'هيا نواصل')}</button></div>`,
     });
   };
-  /* «مقرتش فيه؟» (un-count pages a..b) takes them out of `outP` too; the day counts lose them from the latest day
-     back. A patch for D.saveProg's cur, {} when none of them were outside pages. */
+  /* «مقرتش فيه؟» (un-count pages a..b) takes them out of `outP` and of the day they were recorded on. A patch for
+     D.saveProg's cur, {} when none of them were outside pages. */
   V.outRemove = (c, a, b) => {
-    const k = U.rangesCountIn(c && c.outP, a, b);
-    if (!k) return {};
-    const outN = Object.assign({}, c.outN);
-    let left = k;
-    for (const d of Object.keys(outN).sort().reverse()) {
-      if (!left) break;
-      const take = Math.min(left, +outN[d] || 0);
-      left -= take;
-      if (+outN[d] - take > 0) outN[d] = +outN[d] - take;
-      else delete outN[d];
-    }
-    return { outP: U.rangesRemove(c.outP, a, b), outN };
+    if (!c || !U.rangesCountIn(c.outP, a, b)) return {};
+    const o = { outP: U.rangesRemove(c.outP, a, b) };
+    for (const k of Object.keys(c)) if (k.startsWith('outP@') && U.rangesCountIn(c[k], a, b)) o[k] = U.rangesRemove(c[k], a, b);
+    return o;
   };
   /* The question itself (a sheet; the reader shows it as a small card on a wide screen with the same words). */
-  V.outsideQ = (X, Y) => L(`قريت من ص ${L.num(X)} لـ ص ${L.num(Y)} برّه التطبيق؟`, `Did you read pp. ${X}–${Y} outside the app?`, `هل قرأت من ص ${L.num(X)} إلى ص ${L.num(Y)} خارج التطبيق؟`);
+  V.outsideQ = (X, Y) =>
+    X === Y
+      ? L(`قريت ص ${L.num(X)} برّه التطبيق؟`, `Did you read p. ${X} outside the app?`, `هل قرأت ص ${L.num(X)} خارج التطبيق؟`)
+      : L(`قريت من ص ${L.num(X)} لـ ص ${L.num(Y)} برّه التطبيق؟`, `Did you read pp. ${X}–${Y} outside the app?`, `هل قرأت من ص ${L.num(X)} إلى ص ${L.num(Y)} خارج التطبيق؟`);
   V.outsideWhat = (plan) => {
     const ws = plan.whole;
     if (ws.length && plan.n) return L(`هنعلّم ${ws.length > 1 ? `الأوراد ${ARn(ws[0].n)}–${ARn(ws[ws.length - 1].n)} خلصوا` : `الورد ${ARn(ws[0].n)} خلص`} ونحسب الباقي صفحات مقروءة`, `We'll mark ${ws.length > 1 ? `portions ${ws[0].n}–${ws[ws.length - 1].n}` : `portion ${ws[0].n}`} done and count the rest as pages read`, `سنعلّم ${ws.length > 1 ? `الأوراد ${ARn(ws[0].n)}–${ARn(ws[ws.length - 1].n)}` : `الورد ${ARn(ws[0].n)}`} منتهية ونحسب الباقي صفحات مقروءة`);
@@ -1225,8 +1231,9 @@
           const b = e.target.closest('[data-out]');
           if (!b) return;
           api.close();
-          if (b.dataset.out === 'yes') await V.markOutside(bookId, X, Y);
-          if (after) after(b.dataset.out === 'yes');
+          let ok = true;
+          if (b.dataset.out === 'yes') ok = await V.markOutside(bookId, X, Y).then(() => true, () => (D.notSaved(), false));
+          if (after) after(b.dataset.out === 'yes', ok);
         }),
     });
   };

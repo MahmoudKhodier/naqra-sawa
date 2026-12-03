@@ -470,6 +470,8 @@
      taken away, the rest key by key (a key removed here, e.g. an un-marked portion, is dropped there). So a phone
      that has not caught up never erases pages or marks another device saved. */
   const RANGE_KEYS = ['seen', 'doneP', 'outP'];
+  // outside pages by the day they were recorded (`outP@2026-12-03`, round 44): ranges too, so two devices add up
+  const rangeKeys = (a, b) => [...new Set(RANGE_KEYS.concat(Object.keys(a || {}), Object.keys(b || {}).filter((k) => k.startsWith('outP@'))))].filter((k) => RANGE_KEYS.includes(k) || k.startsWith('outP@'));
   const rangesMinus = (a, b) => (Array.isArray(b) ? b : []).reduce((r, x) => U.rangesRemove(r, x[0], x[1]), U.rangesAdd(Array.isArray(a) ? a : [], []));
   D.saveProg = async (bookId, patch) => {
     if (!D.canWrite()) return;
@@ -484,12 +486,13 @@
       if (!ref.mergeProg) return ref.set(body);
       const base = noId(cur);
       const ranges = {};
+      const keys = rangeKeys(base, body);
       const rest = (o) => {
         const c = Object.assign({}, o);
-        for (const k of RANGE_KEYS) if (Array.isArray(c[k])) delete c[k];
+        for (const k of keys) if (Array.isArray(c[k])) delete c[k];
         return c;
       };
-      for (const k of RANGE_KEYS) {
+      for (const k of keys) {
         if (!Array.isArray(body[k]) && !Array.isArray(base[k])) continue;
         const add = rangesMinus(body[k], base[k]);
         const del = rangesMinus(base[k], body[k]);
@@ -539,11 +542,12 @@
     let list = U.store.get(key, []);
     while (list.length && D.canWrite() && D.joined()) {
       const e = list[0];
-      if (e.seen && e.seen.length) {
-        await D.saveProg(e.b, (c) => ({ seen: U.rangesAdd(c.seen, e.seen), last: Math.max(c.last || 1, e.last || 0) }));
+      // pages, or only a place (a «وقفت هنا» offline with no page read in the app)
+      if ((e.seen && e.seen.length) || e.last) {
+        await D.saveProg(e.b, (c) => ({ seen: U.rangesAdd(c.seen, e.seen || []), last: Math.max(c.last || 1, e.last || 0) }));
         // read the box again: reading that came in while that was saving is only there (only ever added after the first)
         list = U.store.get(key, []);
-        if (list[0]) list[0].seen = [];
+        if (list[0]) (list[0].seen = []), (list[0].last = 0);
         U.store.set(key, list);
       }
       if (e.n || e.secs) await D.addPagesToday(e.n || 0, e.secs || 0, e.day);

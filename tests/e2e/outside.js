@@ -167,7 +167,7 @@ const askSheet = (p) => p.$('.sheet-wrap .out-q');
       assert(p.done[ws[0].id] && p.done[ws[1].id] && p.doneO[ws[0].id] && p.doneO[ws[1].id], 'marks: ' + JSON.stringify(p));
       assert(JSON.stringify(p.outP) === '[[9,10]]', 'outP: ' + JSON.stringify(p.outP));
       const today = await a.evaluate(() => window.A.U.today());
-      assert(p.outN && p.outN[today] === 2, 'outN: ' + JSON.stringify(p.outN));
+      assert(JSON.stringify(p['outP@' + today]) === '[[9,10]]', 'by the day: ' + JSON.stringify(p));
       const seenIn = await a.evaluate((pp) => window.A.U.rangesCountIn(pp.seen, 2, 10), p);
       assert(seenIn === 0, 'outside pages in seen: ' + JSON.stringify(p.seen));
       // on the server too (prog_merge merges outP like seen)
@@ -307,7 +307,8 @@ const askSheet = (p) => p.$('.sheet-wrap .out-q');
       await until(a, 'outP 33–34', (id) => window.A.U.rangesCountIn(window.A.D.prog(id).outP, 33, 34) === 2, bookId);
       await closeAll(a);
       await closeReader(a);
-      const n0 = await a.evaluate((id) => Object.values(window.A.D.prog(id).outN || {}).reduce((s, n) => s + n, 0), bookId);
+      const outDays = (id) => { const p = window.A.D.prog(id); return Object.keys(p).filter((k) => k.startsWith('outP@')).reduce((s, k) => s + window.A.U.rangesCount(p[k]), 0); };
+      const n0 = await a.evaluate(`(${outDays})(${JSON.stringify(bookId)})`);
       await a.evaluate(([id, w]) => window.A.V.actions.wird({ dataset: { b: id, w } }), [bookId, ws[8].id]);
       await until(a, '«مقرتش فيه؟»', () => !!document.querySelector('.sheet-wrap [data-act="wird-uncount"]'));
       const t = await txt(a, '.sheet-wrap [data-act="wird-uncount"]');
@@ -316,8 +317,8 @@ const askSheet = (p) => p.$('.sheet-wrap .out-q');
       await until(a, 'confirm', () => !!document.querySelector('.sheet-wrap [data-yes]'));
       await a.click('.sheet-wrap [data-yes]');
       await until(a, 'outP 33–34 gone', (id) => !window.A.U.rangesCountIn(window.A.D.prog(id).outP, 33, 34), bookId);
-      const n1 = await a.evaluate((id) => Object.values(window.A.D.prog(id).outN || {}).reduce((s, n) => s + n, 0), bookId);
-      assert(n1 === n0 - 2, `outN ${n0} → ${n1}`);
+      const n1 = await a.evaluate(`(${outDays})(${JSON.stringify(bookId)})`);
+      assert(n1 === n0 - 2, `outside pages by day ${n0} → ${n1}`);
       await closeAll(a);
       return t;
     });
@@ -342,6 +343,27 @@ const askSheet = (p) => p.$('.sheet-wrap .out-q');
       await w.evaluate(() => window.A.R.close(true));
       await L2.context.close();
       return t;
+    });
+
+    await step('Outside pages are kept by the day they were recorded; a page read in the app later counts there, not twice', async () => {
+      const r = await a.evaluate(async (id) => {
+        const { D, U, G } = window.A;
+        const day = U.today();
+        await D.saveProg(id, (c) => ({ ['outP@' + day]: U.rangesAdd((c['outP@' + day] || []).concat([[37, 38]]), []), outP: U.rangesAdd((c.outP || []).concat([[37, 38]]), []) }));
+        await new Promise((r) => setTimeout(r, 400));
+        const both = U.rangesCountIn(D.prog(id)['outP@' + day], 37, 38);
+        const before = G.outOn(D.prog(id), day);
+        await D.saveProg(id, (c) => ({ seen: U.rangesAdd(c.seen, [37, 38]) }));
+        await new Promise((r) => setTimeout(r, 400));
+        return { both, before, after: G.outOn(D.prog(id), day) };
+      }, bookId);
+      // on the server: a range key of its own (prog_merge)
+      const row = (await env.fake.sql("select data from public.docs where col = 'prog' and id like $1 || '~%' and data->>'u' = $2", [bookId, await a.evaluate(() => window.A.S.me)]))[0];
+      const today = await a.evaluate(() => window.A.U.today());
+      assert(row && Array.isArray(row.data['outP@' + today]), 'server: ' + JSON.stringify(row && row.data));
+      assert(r.both === 2, 'kept: ' + JSON.stringify(r));
+      assert(r.after === r.before - 2, 'read in the app later: ' + JSON.stringify(r));
+      return JSON.stringify(r);
     });
 
     await step('English and فصحى words', async () => {
