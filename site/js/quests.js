@@ -74,6 +74,8 @@
   const reactedBy = (n, u) => likedBy(n, u) || !!(n.rx && n.rx[u]) || repliedBy(n, u);
   const inPortion = (n, mp) => !!mp && n.b === mp.b.id && n.page >= mp.w.from && n.page <= mp.w.to;
   const seenIn = (p, a, b) => U.rangesCountIn(p && p.seen, a, b);
+  // a portion quest: its pages read here or outside the app (prog.outP, round 44); page counts stay seen only
+  const wirdIn = (p, a, b) => U.rangesCountIn(G.seenOut(p), a, b);
   const bookSeen = (b) => seenIn(D.prog(b.id), 1, Math.max(1, +b.pages || 0, ...G.wirds(b).map((w) => w.to)));
   const longPortion = (w) => w.to - w.from + 1 > Math.max(25, dayGoal() * 2.5);
 
@@ -82,7 +84,7 @@
     const gp = dayGoal();
     if (mp && mp.rest) return { k: 'read', n: gp }; // resting: some pages in any book if you like, no portion
     if (mp) {
-      if (!longPortion(mp.w)) return { k: G.wirdStatus(mp.b, mp.w) === 'late' ? 'catch' : 'wird', b: mp.b.id, w: mp.w.id, any: 1, s0: seenIn(D.prog(mp.b.id), mp.w.from, mp.w.to) }; // before I joined: not «الحق»
+      if (!longPortion(mp.w)) return { k: G.wirdStatus(mp.b, mp.w) === 'late' ? 'catch' : 'wird', b: mp.b.id, w: mp.w.id, any: 1, s0: wirdIn(D.prog(mp.b.id), mp.w.from, mp.w.to) }; // before I joined: not «الحق»
       return { k: 'read', n: gp, b: mp.b.id, w: mp.w.id, s0: bookSeen(mp.b) };
     }
     return { k: 'read', n: gp };
@@ -423,7 +425,7 @@
         o.need = w.to - w.from + 1;
         o.book = b;
         const mark = p && p.done && p.done[w.id];
-        const seen = seenIn(p, w.from, w.to);
+        const seen = wirdIn(p, w.from, w.to);
         let hint = '';
         if (x.s0 === undefined) o.have = mark ? o.need : seen; // a set picked by an older app: as it was
         else if ((mark && U.isoKey(mark) === today()) || (x.any && doneToday())) o.have = o.need;

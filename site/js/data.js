@@ -294,7 +294,7 @@
     if (p) {
       if (p.finished) return Infinity;
       r = p.last || 0;
-      for (const x of p.seen || []) r = Math.max(r, x[1]);
+      for (const x of (p.seen || []).concat(p.outP || [])) r = Math.max(r, x[1]); // read outside the app too (round 44)
       const book = S.books.get(b);
       if (book && p.done && A.G) for (const w of A.G.wirds(book)) if (p.done[w.id]) r = Math.max(r, w.to);
     }
@@ -465,10 +465,11 @@
 
   /* patch may be a function (cur) => patch.
      Only what changed against the copy the patch was built from goes out, and the server merges it into the doc as
-     it is now (prog_merge, see writeProg in platform.js): page ranges (`seen`, `doneP`) as pages added and pages
+     it is now (prog_merge, see writeProg in platform.js): page ranges (`seen`, `doneP`, `outP` = read outside the
+     app, round 44; the server merges any range key the same way) as pages added and pages
      taken away, the rest key by key (a key removed here, e.g. an un-marked portion, is dropped there). So a phone
      that has not caught up never erases pages or marks another device saved. */
-  const RANGE_KEYS = ['seen', 'doneP'];
+  const RANGE_KEYS = ['seen', 'doneP', 'outP'];
   const rangesMinus = (a, b) => (Array.isArray(b) ? b : []).reduce((r, x) => U.rangesRemove(r, x[0], x[1]), U.rangesAdd(Array.isArray(a) ? a : [], []));
   D.saveProg = async (bookId, patch) => {
     if (!D.canWrite()) return;

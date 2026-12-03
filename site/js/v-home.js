@@ -341,7 +341,7 @@
   function myCard(b) {
     const p = D.prog(b.id);
     const last = (p && p.last) || 1;
-    const pct = Math.round(Math.min(1, U.rangesCountIn(p && p.seen, G.span(b).from, G.span(b).to) / G.span(b).n) * 100); // its own pages (round 37)
+    const pct = Math.round(G.readPct(b, p) * 100); // its own pages (round 37); read outside the app too (round 44)
     if (D.localBook(b.id) === undefined && !(b.parts || []).length) D.checkLocalBooks([b.id]).then((changed) => changed && V.render());
     const away = !!(V.myFileAway && V.myFileAway(b));
     return `<section class="card wcard hero my-hero">
@@ -374,7 +374,7 @@
     const prog = D.prog(b.id);
     const w = G.myCurrent(b);
     const last = (prog && prog.last) || 1;
-    const pct = Math.round(Math.min(1, U.rangesCountIn(prog && prog.seen, G.span(b).from, G.span(b).to) / G.span(b).n) * 100); // the book's own pages (round 37)
+    const pct = Math.round(G.readPct(b, prog) * 100); // the book's own pages (round 37); as «الكتاب كله» (round 44)
     // round 36: the card with a plan has no «بنقراه سوا» tag (the ٪ is a quiet chip on the portion's line); the
     // no-plan card keeps it
     const head = (lines, tag) => `<div class="hero-top">
@@ -399,7 +399,7 @@
       </section>`;
     }
     const total = w.to - w.from + 1;
-    const seen = U.rangesCountIn(prog && prog.seen, w.from, w.to);
+    const seen = U.rangesCountIn(G.seenOut(prog), w.from, w.to); // read here or outside the app (round 44)
     const left = Math.max(0, total - seen);
     // my place when I'm already past this portion (read elsewhere, then «وقفت هنا»): «كمّل من ص ٥٠», never back to its start
     const startAt = G.resumeAt(b, w);
@@ -440,6 +440,14 @@
         : `<button class="hrow cu-row" data-act="catch-up" data-b="${esc(b.id)}">
             <span class="cu-ic">${icon(cp && cp.late && !planOver ? 'calendar' : 'flag')}</span><b class="cu-t">${where}</b>${cuGo}</button>`
       : '';
+    /* E (round 44): my place («وقفت هنا» / where I read) is past whole portions not marked done and none is late
+       (read on paper, say): the same green row, «علّم الأوراد ٣–٥ خلصوا». A tap does what «أيوه» does in the
+       reader for the pages up to my place (V.markOutside: those portions done, the rest of the pages outside). */
+    const myPlace = Math.max((prog && prog.last) || 0, (S.priv && S.priv.place && S.priv.place[b.id] && +S.priv.place[b.id].p) || 0);
+    const outPlan = !catchRow && !behind && D.canWrite() && V.outsidePlan && myPlace - 1 >= w.to ? V.outsidePlan(b, w.from, myPlace - 1, prog) : null;
+    const outRow = outPlan && outPlan.whole.length
+      ? `<div class="hrow cu-row ready out-row"><button class="btn jade sm" data-act="mark-out" data-b="${esc(b.id)}" data-x="${w.from}" data-y="${myPlace - 1}">${icon('check')}${V.markWordsLbl(outPlan.whole)}</button></div>`
+      : '';
     // reading from the start at my own pace (or portions from before I joined): when two a day catch the circle up;
     // while the catch-up row shows, that line is in its sheet
     const s0 = G.startOf(b);
@@ -460,7 +468,7 @@
         ${D.canWrite() ? `<button class="lnk sm hero-done" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('check')}<span>${L('خلّصته', 'Done', 'أنهيته')}</span></button>` : ''}
         <button class="lnk sm hero-quick" data-act="read-quick" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1">${icon('clock')}${L(`مستعجل؟ ${L.count(5, 'minute')} بس`, 'In a hurry? Just 5 minutes', `مستعجل؟ ${L.count(5, 'minute')} فقط`)}</button>
       </div>
-      ${catchRow}
+      ${catchRow}${outRow}
     </section>`;
   }
 
@@ -708,14 +716,13 @@
     const F = sp.from, E = sp.to, N = E - F + 1;
     const people = members.map((u) => {
       const p = D.prog(b.id, u);
-      // pages read in the app, plus the pages of portions marked done (read on paper or elsewhere)
+      // pages read in the app, outside it, and the pages of portions marked done: G.readPct, the same ٪ as Today's
+      // chip, the book page and «كتبنا» (round 44)
       const doneWs = ws.filter((w) => p && p.done && p.done[w.id]);
-      let read = 0;
-      for (let pg = F; pg <= E; pg++) if (U.rangesHas(p && p.seen, pg) || doneWs.some((w) => pg >= w.from && pg <= w.to)) read++;
       const reach = doneWs.reduce((m, w) => Math.max(m, w.to), 0);
       const at = Math.max(live.has(u) ? live.get(u) : (p && p.last) || 0, reach);
       const done = doneWs.length;
-      return { u, f: Math.min(1, read / N), at: at ? U.clamp(at, F, E) : 0, done };
+      return { u, f: b.pages ? G.readPct(b, p) : Math.min(1, U.rangesCountIn(G.readRanges(b, p), F, E) / N), at: at ? U.clamp(at, F, E) : 0, done };
     }).sort((x, y) => y.f - x.f || (x.u === S.me ? -1 : 1));
     const pos = (pg) => Math.round(((U.clamp(pg, F, E) - F) / Math.max(1, N - 1)) * 1000) / 10;
     const ticks = ws.slice(1).map((w) => `<i style="inset-inline-start:${pos(w.from)}%"></i>`).join('');
@@ -918,6 +925,7 @@
     </button>`;
   }
   V.actions['mark-wirds'] = (a) => V.markWirds(a.dataset.b, a.dataset.ws.split(',').filter(Boolean));
+  V.actions['mark-out'] = (a) => V.markOutside(a.dataset.b, +a.dataset.x, +a.dataset.y); // round 44 (E)
 
   /* Catch-up plan: pages a day for a few choices of days, read the late portions in order, or mark the ones read elsewhere. */
   V.actions['catch-up'] = (a) => {

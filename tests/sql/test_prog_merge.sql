@@ -66,6 +66,15 @@ select t.is((select data - 'b' - 'u' - 'joined' - 'last' from docs where circle_
             'prog: only what was taken away goes');
 select t.is((select data ->> 'u' from prog_merge(t.id('cP'), 'prog', 'bk~' || t.v('B'), '{"u": "someone else"}')), t.v('B'),
             'prog: u stays mine');
+-- round 44: pages read outside the app (outP) are one more range key, merged the same way with no new migration
+select t.lives($$select prog_merge(t.id('cP'), 'prog', 'bk~' || t.v('B'), '{"outN": {"d1": 3}}', '[]',
+                 '{"outP": {"add": [[17, 19]], "del": []}}')$$, 'prog: outside pages added');
+select t.lives($$select prog_merge(t.id('cP'), 'prog', 'bk~' || t.v('B'), '{}', '[]',
+                 '{"outP": {"add": [[20, 21]], "del": [[17, 17]]}}')$$, 'prog: more outside pages, one taken off');
+select t.is((select data -> 'outP' from docs where circle_id = t.id('cP') and col = 'prog' and id = 'bk~' || t.v('B')),
+            '[[18, 21]]'::jsonb, 'prog: outP adds up as ranges (∪ add − del)');
+select t.is((select data -> 'seen' from docs where circle_id = t.id('cP') and col = 'prog' and id = 'bk~' || t.v('B')),
+            '[[5, 6], [9, 10]]'::jsonb, 'prog: outP never touches seen');
 commit;
 
 -- ---------- a deleted doc comes back whole from init ----------
