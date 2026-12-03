@@ -297,13 +297,15 @@
   const synced = () => !needSync || ((A.P && A.P.syncedAt) || 0) >= needSync;
   const current = () => D.privReady() && synced();
   let syncWait = 0;
-  const behind = () => {
-    needSync = Date.now();
+  let syncT = 0;
+  // retry: asked again by the timer: the moment it is wanted from stays (a slow catch-up still on its way counts)
+  const behind = (retry) => {
+    if (!retry) needSync = Date.now();
     if (A.P && A.P.resync) A.P.resync(); // a catch-up that starts after any running now
     // none finished (it failed, or this one was offline): ask again, 20 s doubling up to 5 min
-    syncWait = Math.min(300000, syncWait ? syncWait * 2 : 20000);
-    const at = needSync;
-    setTimeout(() => needSync === at && !synced() && navigator.onLine !== false && behind(), syncWait);
+    syncWait = retry ? Math.min(300000, syncWait * 2) : 20000;
+    clearTimeout(syncT);
+    syncT = setTimeout(() => !synced() && navigator.onLine !== false && behind(true), syncWait);
   };
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) hiddenAt = Date.now();
@@ -311,7 +313,7 @@
   });
   window.addEventListener('naqra:synced', () => {
     if (!needSync || !synced()) return; // an older one finished: the newer one asked for is on its way
-    syncWait = 0;
+    clearTimeout(syncT);
     D.bump();
   });
   function saveFirst(st) {
@@ -321,7 +323,7 @@
   }
   window.addEventListener('online', () => {
     bgFail = bgWait = 0;
-    syncWait = 0;
+    if (needSync && !synced()) behind(); // still behind: a catch-up from now, with its own retries
     D.bump(); // platform.js catches up too (P.resync)
   });
   Q.state = () => {
@@ -658,7 +660,7 @@
     const can = loadedAll();
     return st.list.map((x, i) => {
       if (!x || x.bonus) return x;
-      const id = `${day}|${i}|${keyOf(x)}`;
+      const id = `${day}|${i}|${slotKey(x)}`;
       const f = fixes.get(id);
       if (f) return f.x;
       if (!can || !current() || rec || okAt(day, i, x) || seenDone.has(id) || !gone(x)) return x;
@@ -748,7 +750,7 @@
     forget: () => (fixes.clear(), seenDone.clear(), stamped.clear()),
   };
   /* Which quest each slot shows (a replacement is another one; a done mark doesn't change it). */
-  Q.keys = () => shownList(Q.state()).map((x) => (x ? keyOf(x) : ''));
+  Q.keys = () => shownList(Q.state()).map((x) => (x ? slotKey(x) : ''));
   Q.canSwap = () => !Q.state().swap;
   Q.core = () => Q.list().filter((x) => !x.bonus);
   Q.bonus = () => Q.list().find((x) => x.bonus) || null;
@@ -762,7 +764,7 @@
     const rec = recorded();
     const b = bonus && bonus.done ? 1 : 0;
     if (rec && (rec.b || !b)) return;
-    if (recording || !bgOk()) return; // on its way, or failed lately (quiet, tried again later like the other saves)
+    if (recording || !current() || !bgOk()) return; // only from up-to-date data (not a set not saved yet) // on its way, or failed lately (quiet, tried again later like the other saves)
     const day = today();
     recording = true;
     D.updateMe((m) => {

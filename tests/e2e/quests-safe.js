@@ -382,7 +382,7 @@ const setup = (p) =>
         const keys = Q.keys();
         window.__upN = 0;
         window.__toasts = [];
-        await D.privUpdate((c) => Object.assign(c, { questOk: { [st.d]: { 0: keys[0], 1: keys[1], 2: keys[2] } } }));
+        await D.privUpdate((c) => Object.assign(c, { questOk: { [st.d]: { 0: keys[0].split("|")[0], 1: keys[1].split("|")[0], 2: keys[2].split("|")[0] } } }));
         for (let i = 0; i < 40; i++) { window.A.V.render(); await new Promise((r) => setTimeout(r, 50)); }
         await new Promise((r) => setTimeout(r, 1000));
         const n = window.__upN;
