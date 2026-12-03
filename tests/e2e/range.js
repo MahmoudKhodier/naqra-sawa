@@ -193,7 +193,7 @@ const sheetText = (p) => p.textContent('.rg-sheet');
       before = await plan(a, bookId);
       await bookPage(s, bookId);
       const t = await s.textContent('.bp-prog > b');
-      assert(/قريت ٩٠٪/.test(t), 'before: ' + t);
+      assert(/قريت ٩٦٪/.test(t), 'before: ' + t);
       await pic(s, '01-book-before', { marks: [['.bp-prog', 1], ['.bp-time', 2], ['.bp-meta', 3]] });
       return t;
     });
@@ -291,7 +291,7 @@ const sheetText = (p) => p.textContent('.rg-sheet');
       const meta = await s.textContent('.bp-meta');
       assert(/ص ١–١٠٥/.test(meta), 'meta: ' + meta);
       const t = await s.textContent('.bp-prog > b');
-      assert(/قريت ٩٣٪/.test(t), '٪: ' + t); // 98 of 105
+      assert(/قريت ١٠٠٪/.test(t), '٪: ' + t); // 105 of 105 (portions 1–11 finished)
       await closeAll(s);
       await s.evaluate(() => window.A.V.go('circle', { seg: 'feed' }));
       await T(900);
