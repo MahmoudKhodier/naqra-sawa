@@ -391,6 +391,31 @@ const askSheet = (p) => p.$('.sheet-wrap .out-q');
       return JSON.stringify(r);
     });
 
+    await step('Today\'s green row hides for a portion read in the app (its own «خلّصته» is there)', async () => {
+      await closeAll(a);
+      const w = await a.evaluate((id) => {
+        const b = window.A.S.books.get(id);
+        return window.A.G.myCurrent ? (window.A.G.myCurrent(b) || {}) : {};
+      }, bookId);
+      assert(w && w.id && w.from, 'no current portion: ' + JSON.stringify(w));
+      await a.evaluate(([id, to]) => window.A.D.saveProg(id, () => ({ last: to + 2 })), [bookId, w.to]);
+      await a.evaluate(() => window.A.V.go('home'));
+      await until(a, 'green row', () => !!document.querySelector('.hero .out-row [data-act="mark-out"]'));
+      await a.evaluate(([id, f, t]) => window.A.D.saveProg(id, (c) => ({ seen: window.A.U.rangesAdd((c.seen || []).concat([[f, t]]), []) })), [bookId, w.from, w.to]);
+      await a.evaluate(() => window.A.V.go('home'));
+      try {
+        await until(a, 'no green row', () => !document.querySelector('.hero .out-row') && !!document.querySelector('.hero'));
+      } catch (e) {
+        const dbg = await a.evaluate(([id, ww]) => {
+          const b = window.A.S.books.get(id), p = window.A.D.prog(id);
+          const plan = window.A.V.outsidePlan(b, ww.from, p.last - 1, p);
+          return { seen: p.seen, last: p.last, whole: plan.whole.map((x) => [x.n, x.from, x.to, window.A.G.readHere(p, x)]), row: (document.querySelector('.hero .out-row') || {}).textContent };
+        }, [bookId, w]);
+        throw new Error(e.message + ' ' + JSON.stringify(dbg));
+      }
+      return `portion ${w.n}: hidden once read here`;
+    });
+
     await step('English and فصحى words', async () => {
       const out = [];
       for (const [lang, q, yes, no, mark, row] of [

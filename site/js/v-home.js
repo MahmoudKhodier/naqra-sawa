@@ -445,7 +445,8 @@
        reader for the pages up to my place (V.markOutside: those portions done, the rest of the pages outside). */
     const myPlace = Math.max((prog && prog.last) || 0, (S.priv && S.priv.place && S.priv.place[b.id] && +S.priv.place[b.id].p) || 0);
     const outPlan = !catchRow && !behind && D.canWrite() && V.outsidePlan && myPlace - 1 >= w.to ? V.outsidePlan(b, w.from, myPlace - 1, prog) : null;
-    const outRow = outPlan && outPlan.whole.length
+    // only when one of them wasn't read in the app: a portion read here has its own «خلّصته» (owner, 2026-12-03)
+    const outRow = outPlan && outPlan.whole.some((x) => !G.readHere(prog, x))
       ? `<div class="hrow cu-row ready out-row"><button class="btn jade sm" data-act="mark-out" data-b="${esc(b.id)}" data-x="${w.from}" data-y="${myPlace - 1}">${icon('check')}${V.markWordsLbl(outPlan.whole)}</button></div>`
       : '';
     // reading from the start at my own pace (or portions from before I joined): when two a day catch the circle up;
