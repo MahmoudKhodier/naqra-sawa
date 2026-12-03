@@ -719,12 +719,36 @@
     const day = today();
     const s = G.of(S.me);
     const bonus = Q.bonus();
+    // today's full day may not be on my member doc yet (Q.sync is still on its way, or offline): count it anyway,
+    // so the fifth day's chest is the big one
+    const wk = (s.questWeek || 0) + (!recorded() && day >= G.QUEST_V2 && Q.core().every((x) => x.done) ? 1 : 0);
+    const reward = day >= G.QUEST_V2 ? G.chestReward(S.me, day) : 'wisdom';
     return {
-      reward: day >= G.QUEST_V2 ? G.chestReward(S.me, day) : 'wisdom',
+      reward,
+      // from G.CHEST_V2 a freeze while I hold two already is +15 XP (game.js decides, so every phone agrees)
+      // (not on my member doc yet: the two I hold now)
+      fzXp: reward === 'fz' && day >= G.CHEST_V2 && (recorded() ? !!(s.fzXp && s.fzXp.has(day)) : s.freezes >= 2),
       bonus: !!(bonus && bonus.done),
-      week: s.questWeek,
-      big: !!recorded() && s.questWeek === G.bigChestDays(), // today was the fifth full day this week
+      week: wk,
+      big: wk === G.bigChestDays(), // today was the fifth full day this week
     };
+  };
+  /* Opened once on all my phones (round 43): the day goes in my private doc (`priv.chestSeen`; the private doc is
+     the circle's own, so it is the day itself). `chest:<me>` in this phone's store is still read and written for
+     older apps; it isn't per circle, so this app also notes the circle it was for (`chestC:<me>`) and reads
+     the old mark only for that circle (or when an older app wrote it, with no circle). */
+  const cid = () => (A.P && A.P.circle && A.P.circle() && A.P.circle().id) || '';
+  Q.chestOpened = (day = today()) => {
+    if (S.priv && S.priv.chestSeen === day) return true;
+    if (U.store.get('chest:' + S.me, '') !== day) return false;
+    const c = U.store.get('chestC:' + S.me, null);
+    return !c || c === cid();
+  };
+  Q.openChest = () => {
+    const day = today();
+    U.store.set('chest:' + S.me, day);
+    U.store.set('chestC:' + S.me, cid());
+    if (D.canWrite() && !(S.priv && S.priv.chestSeen === day)) D.privUpdate((c) => Object.assign(c, { chestSeen: day })).catch(() => {});
   };
 
   /* Tapping a quest takes you to it. */

@@ -853,6 +853,48 @@
 
   /* ---------- celebrations derived from data changes ---------- */
   let celebBase = null;
+  /* A tick for each quest (round 43): a slim toast when one of today's quests goes from not done to done here,
+     «✓ مهمة: … — فاضل ٢ للصندوق». The baseline is taken in this session only once everything a quest is counted
+     from has come and the first refresh from the server is in (D.fresh), so nothing toasts on load or for quests
+     done before the app opened (on another phone too). The last of the three gets the «all three» toast instead;
+     the bonus done after the chest was opened gets «+٢٠ XP مكافأة» (once a day). */
+  let questBase = null;
+  const QKEYS = ['members', 'books', 'prog', 'notes', 'shelf', 'pokes', 'priv', 'heads'];
+  const questLeft = (n) =>
+    n === 1 ? L('فاضل واحدة للصندوق', '1 more for the chest', 'بقيت واحدة للصندوق')
+      : n === 2 ? L('فاضل اتنين للصندوق', '2 more for the chest', 'بقيت اثنتان للصندوق')
+        : L(`فاضل ${L.num(n)} للصندوق`, `${n} more for the chest`, `بقيت ${L.num(n)} للصندوق`);
+  function questTicks() {
+    const Q = A.Q;
+    if (!Q || !Q.state || !QKEYS.every((k) => S.loaded[k])) return (questBase = null);
+    const day = U.today();
+    const st = Q.state();
+    const all = Q.list();
+    const cur = { day, keys: st.list.map((x) => JSON.stringify(x)), done: all.map((x) => !!x.done) };
+    const prev = questBase;
+    if (!D.fresh() || !(S.priv && S.priv.quests && S.priv.quests.d === day)) return (questBase = null); // not settled yet
+    questBase = cur;
+    if (!prev || prev.day !== day) return;
+    const core = all.filter((x) => !x.bonus);
+    const left = core.filter((x) => !x.done).length;
+    const opened = Q.chestOpened && Q.chestOpened();
+    all.forEach((x, i) => {
+      // the same quest as before (a swap or a replacement is a new one), and it just got done
+      if (!x.done || prev.done[i] || prev.keys[i] !== cur.keys[i]) return;
+      if (x.bonus) {
+        if (!opened) return void U.toast(`${icon('check')}<span class="qt"><b>${L('مهمة إضافية:', 'Bonus quest:', 'مهمة إضافية:')}</b> <span class="qt-x">${(x.words || G.questText(x))}</span></span>`, 'badge qtick');
+        // the chest already showed its lines: the bonus's XP gets its own small toast, once a day
+        const k = 'bonusSeen:' + S.me;
+        if (U.store.get(k, '') === day) return;
+        U.store.set(k, day);
+        U.chime('ok');
+        return void U.xpPop(G.XP.bonus, L('مكافأة', 'Bonus', 'مكافأة'));
+      }
+      if (!left) return; // the last one: «خلّصت مهام النهارده!» says it
+      U.chime('soft');
+      U.toast(`${icon('check')}<span class="qt"><b>${L('مهمة:', 'Quest:', 'مهمة:')}</b> <span class="qt-x">${(x.words || G.questText(x))}</span> <span class="qt-l">— ${questLeft(left)}</span></span>`, 'badge qtick');
+    });
+  }
   V.celebrate = () => {
     const keys = ['members', 'books', 'prog', 'notes', 'shelf', 'pokes'];
     if (!keys.every((k) => S.loaded[k]) || !D.joined()) return;
@@ -861,6 +903,7 @@
     const q = G.myQuests();
     if (A.Q) A.Q.sync();
     const now = { lv: s.lv, badges: s.badges.filter((b) => b.got).map((b) => b.b.id), qday: U.today(), qdone: q.every((x) => x.done), fz: s.freezes, frozen: s.frozen || [] };
+    questTicks();
     if (!V._recapChecked && V.checkRecap) {
       V._recapChecked = true;
       V.checkRecap();
@@ -892,7 +935,8 @@
         U.toast(`${V.badgeIcon(b, true, 'xs')}<span class="no-lines"><b>${L('وسام جديد!', 'New badge!')}</b> ${esc(L(...b.t))}</span>`, 'badge');
       }, 900 + i * 1200);
     });
-    if (now.qdone && !(prev.qday === now.qday && prev.qdone)) {
+    // (the chest already opened on another phone: nothing to open)
+    if (now.qdone && !(prev.qday === now.qday && prev.qdone) && !(A.Q && A.Q.chestOpened && A.Q.chestOpened())) {
       setTimeout(() => {
         U.chime('big');
         U.toast(`${icon('chest')}<span><b>${L('خلّصت مهام النهارده!', 'Daily quests complete!', 'أنهيت مهام اليوم!')}</b> ${L('افتح الصندوق في صفحة اليوم', 'Open your chest on Today')}</span>`, 'gold');
