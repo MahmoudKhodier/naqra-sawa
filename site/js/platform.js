@@ -592,8 +592,9 @@
     /* P.syncedAt: when the last catch-up that finished had started (quests.js waits for one that started after the
        app came back to the screen or the day changed); 'naqra:synced' when one finishes. */
     P.syncedAt = 0;
-    async function deltaSync() {
-      if (syncing) return syncing;
+    // again: a catch-up that starts after the one running now (P.resync: a newer one is wanted, not the old one)
+    async function deltaSync(again) {
+      if (syncing) return again ? syncing.catch(() => {}).then(() => deltaSync()) : syncing;
       const started = Date.now();
       syncing = (async () => {
         // Re-read a small window before the newest row we have, to tolerate clock skew between writers.
@@ -618,7 +619,7 @@
       })().finally(() => (syncing = null));
       return syncing;
     }
-    P.resync = () => Promise.all([fetchCircle(), fetchPeopleAndBooks(), deltaSync()]).then(markFresh, (e) => console.warn('resync', e));
+    P.resync = () => Promise.all([fetchCircle(), fetchPeopleAndBooks(), deltaSync(true)]).then(markFresh, (e) => console.warn('resync', e));
 
     /* ---------- realtime ---------- */
     let kicked = false;

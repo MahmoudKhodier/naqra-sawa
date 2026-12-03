@@ -216,7 +216,8 @@ const setup = (p) =>
       assert(r0.quests && r0.quests.d === '2000-01-01', 'saved from the cache: ' + JSON.stringify(r0.quests));
       await until(p, 'fresh', () => window.A.D.privReady(), null, 20000);
       await until(p, 'saved after the refresh', () => !!(window.A.S.priv.quests && window.A.S.priv.quests.d === window.A.U.today()), null, 10000);
-      const r1 = await privRow();
+      // the phone's copy shows it before the server has it
+      const r1 = await untilRow('saved on the server', (x) => x.quests && x.quests.d === early.today, 10000);
       const shown = await p.evaluate(() => window.A.Q.state());
       assert(r1.quests.d === early.today && canon(r1.quests.list) === canon(shown.list), 'server vs shown: ' + JSON.stringify([r1.quests, shown]));
       return r1.quests.list.map((x) => x.k).join(',');
@@ -348,6 +349,72 @@ const setup = (p) =>
       assert(r.quests.swap === 1 && r.quests.list[2].k === 'hlW', 'the other phone\'s swap undone: ' + JSON.stringify(r.quests));
       p.__errors.splice(n0);
       return `${c1} tries in 6 s, no toast; saved once online; the swap kept`;
+    });
+
+    await step('A slow chest save that fails is kept and saved later; the day\'s record failing is quiet and slow; a new day during a catch-up still saves', async () => {
+      const p = c2;
+      const n0 = p.__errors.length;
+      const day = await p.evaluate(() => window.A.U.today());
+      // the chest: the save is slow and then fails; renders meanwhile see the phone's own copy
+      await p.evaluate(() => { window.A.U.store.set('chestP:' + window.A.S.me, ''); });
+      await p.evaluate(async () => window.A.D.privUpdate((c) => Object.assign(c, { chestSeen: null })));
+      const slowDown = async (r) => { await T(1600); return down(r); };
+      await p.route(MY_RPC, slowDown);
+      await p.evaluate(() => window.A.Q.openChest());
+      for (let i = 0; i < 6; i++) { await T(300); await p.evaluate(() => (window.A.Q.list(), window.A.V.render())); }
+      await T(800);
+      const pend = await p.evaluate(() => window.A.U.store.get('chestP:' + window.A.S.me, ''));
+      assert(pend && pend.endsWith('|' + day), 'the chest\'s pending save went: ' + JSON.stringify(pend));
+      await p.unroute(MY_RPC, slowDown);
+      await p.evaluate(() => window.dispatchEvent(new Event('online')));
+      await untilRow('chest saved once back', (x) => x.chestSeen === day, 15000);
+
+      // the day's record: all three done, its save refused: quiet, not every frame
+      const calls = await p.evaluate(async () => {
+        const { D, U, Q } = window.A;
+        // refused from here on (the day's record goes through D.updateMe); the test's own writes use the real one
+        const real = (window.__up = D.updateMe);
+        window.__upN = 0;
+        D.updateMe = () => (window.__upN++, Promise.reject(new Error('down')));
+        await real((m) => { const all = Object.assign({}, m.questDays || {}); delete all[U.today()]; return { questDays: all }; });
+        for (let i = 0; i < 60 && ((window.A.S.members.get(window.A.S.me) || {}).questDays || {})[U.today()]; i++) await new Promise((r) => setTimeout(r, 100));
+        const st = Q.state();
+        const keys = Q.keys();
+        window.__upN = 0;
+        window.__toasts = [];
+        await D.privUpdate((c) => Object.assign(c, { questOk: { [st.d]: { 0: keys[0], 1: keys[1], 2: keys[2] } } }));
+        for (let i = 0; i < 40; i++) { window.A.V.render(); await new Promise((r) => setTimeout(r, 50)); }
+        await new Promise((r) => setTimeout(r, 1000));
+        const n = window.__upN;
+        D.updateMe = window.__up;
+        return { n, toasts: window.__toasts.join(' | '), dbg: { core: Q.core().map((x) => x.done), rec: ((window.A.S.members.get(window.A.S.me) || {}).questDays || {})[U.today()], ok: window.A.S.priv.questOk, keys } };
+      });
+      assert(calls.n >= 1 && calls.n <= 2, 'the day\'s record tried: ' + calls.n + ' ' + JSON.stringify(calls.dbg));
+      assert(!/ماتحفظش|Not saved/.test(calls.toasts), 'toast: ' + calls.toasts);
+      await p.evaluate(() => window.dispatchEvent(new Event('online')));
+      await until(p, 'the day recorded once back', () => !!((window.A.S.members.get(window.A.S.me) || {}).questDays || {})[window.A.U.today()], null, 15000);
+
+      // a new day while a catch-up from the server is still on its way: the new day's set is still saved
+      await p.route(QUERY, async (r) => {
+        let q = null;
+        try { q = JSON.parse(r.request().postData() || 'null'); } catch (e) {}
+        if (q && q.table === 'docs' && q.method === 'select') await T(2500);
+        return r.continue().catch(() => {});
+      });
+      const next = await p.evaluate(async () => {
+        const { U, P, V } = window.A;
+        P.resync();
+        await new Promise((r) => setTimeout(r, 400));
+        const d = U.addDays(U.today(), 1);
+        U.today = () => d;
+        V.render();
+        return d;
+      });
+      await T(500);
+      await p.unroute(QUERY);
+      await untilRow('the new day\'s set saved', (x) => x.quests && x.quests.d === next, 20000);
+      p.__errors.splice(n0);
+      return 'chest kept and saved; record tried ' + calls.n + '×, no toast; new day saved';
     });
 
     await step('No errors in the console', async () => {

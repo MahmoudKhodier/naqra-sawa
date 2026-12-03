@@ -723,14 +723,18 @@
     if (e && /^(invalid_argument|too_large|quota_exceeded|resource_exhausted)$/.test(e.code || '')) return;
     U.toast(L('ماتحفظش. اتأكد من النت وجرّب تاني', 'Not saved. Check your connection and try again', 'لم يتم الحفظ. تأكد من اتصالك بالإنترنت وحاول مجددًا'), 'warn');
   };
-  D.updateMe = async (patchFn) => {
+  D.updateMe = async (patchFn, o) => {
     if (!D.canWrite()) return;
     const path = `members/${S.me}`;
-    await queue(path, () => {
-      const m = S.members.get(S.me);
-      if (!m) return null;
-      return mergeWrite(path, m, Object.assign({}, m, patchFn(m)));
-    });
+    await queue(
+      path,
+      () => {
+        const m = S.members.get(S.me);
+        if (!m) return null;
+        return mergeWrite(path, m, Object.assign({}, m, patchFn(m)));
+      },
+      !!(o && o.quiet),
+    );
   };
 
   D.newId = () => U.rid(16);
