@@ -1173,13 +1173,28 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
    replies start right under the note */
 .nt-main .nt-dots { margin-inline-start: auto; width: 44px; height: 44px; }
 .nt-more { display: flex; flex-direction: column; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card2); }
-.nt-more[hidden], .nt-more:empty { display: none; }
+.nt-more.shut, .nt-more:empty { display: none; } /* (a class: [hidden] is display: none !important) */
 .nt-q { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 12px; color: var(--ink); font-size: var(--fs-body); font-weight: 600; line-height: 1.3; text-align: start; }
 .nt-q .ic { width: 21px; height: 21px; color: var(--ink2); flex: none; }
 @media (hover: hover) { .nt-q:hover { background: var(--bg2); } }
 .nt-q.on { color: var(--gold-t); }
 .nt-q.on .ic { color: var(--gold); fill: currentColor; }
 .nt-q.danger, .nt-q.danger .ic { color: var(--rubric-t); }
+/* round 45, owner's pick «أ · كله في صف واحد»: a wide note sheet has no ⋯; every button sits in the front row as an
+   edged pill with the lip, wrapping onto a second row. Wide = the note's own width ≥ 460px: a laptop or a tablet
+   (the sheet is 540px there, the note 492px) and a phone held sideways (sheet up to 720px); every phone held upright
+   (≤ 430px) keeps ⋯. Same buttons, same handlers: the two groups only stop being boxes. */
+.nt { container: nt / inline-size; }
+@container nt (min-width: 460px) {
+  .nt-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .nt-acts > .nt-main, .nt-acts > .nt-more, .nt-acts > .nt-more.shut { display: contents; }
+  .nt-main .nt-dots { display: none; }
+  .nt-acts .pill, .nt-acts .nt-q { box-shadow: var(--lip); }
+  .nt-q { flex: none; width: auto; gap: .35em; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink2); font-size: var(--fs-body); }
+  .nt-q .ic { width: 18px; height: 18px; }
+  @media (hover: hover) { .nt-q:hover { background: var(--card); color: var(--ink); } }
+  .nt-q:active { transform: scale(.95); }
+}
 .nt-tack { font-size: var(--fs-sm); line-height: 1; font-weight: 400; }
 .likers { display: flex; }
 .likers .av { margin-inline-start: -6px; }

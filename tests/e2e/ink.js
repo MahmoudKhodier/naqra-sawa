@@ -315,6 +315,131 @@ const inkRows = (env) => env.fake.sql("select id, data, deleted from public.docs
       assert(it.t === 'pen' && it.sn === 1 && it.p.length === 4 && it.p[1] === it.p[3], JSON.stringify(it));
     });
 
+    /* Round 45: the highlighter is straight by default (`inkHlMode` 'line'); «حر» ('free') keeps the old way. */
+    const wobble = async (page, fx0, fx1, fy, amp, hook = 0) => {
+      const b = await ovBox(a, page);
+      const pts = [];
+      const n = 24;
+      for (let i = 0; i <= n; i++) {
+        const t = i / n;
+        // a hand's wobble (two waves), and at the end a hook up towards the line above
+        let y = fy + amp * Math.sin(t * Math.PI * 3.2) * 0.8 + amp * 0.4 * Math.sin(t * Math.PI * 7.4);
+        if (hook && i > n - 3) y -= hook * ((i - (n - 3)) / 3);
+        const q = at(b, fx0 + (fx1 - fx0) * t, y);
+        pts.push(one(q.x, q.y));
+      }
+      await touchDrag(a.__cdp, pts, 16);
+      await T(250);
+      return pts.map((pp) => (pp[0].y - b.y) / b.h);
+    };
+    const lastHl = async (page) => (await items(a, page)).filter((it) => it.t === 'hl').pop();
+    await step('Round 45 «خط مستقيم»: a wobbly level swipe over a line of words (a hook up at its end) is a straight band on that line', async () => {
+      await useTool(a, { tool: 'hl', hl: { c: 0, w: 1 } });
+      assert(await a.evaluate(() => !window.A.Ink.hlFree()), 'not straight by default');
+      const ln = marks.lines.find((l) => l.p === 1 && l.k === 2).first;
+      await a.evaluate((y) => window.A.R.goToY(1, Math.max(0, y - 0.1)), ln.y);
+      await T(700);
+      const n0 = (await items(a, 1)).filter((it) => it.t === 'hl').length;
+      const y = ln.y + ln.h / 2;
+      // ±0.4 of a line of wobble, then a hook 1.2 lines up at the end: the old band (whole swipe within ±0.45) said no
+      await wobble(1, ln.x + ln.w * 0.9, ln.x + ln.w * 0.15, y, ln.h * 0.4, ln.h * 1.2);
+      const hs = (await items(a, 1)).filter((it) => it.t === 'hl');
+      assert(hs.length === n0 + 1, 'items ' + hs.length);
+      const it = hs[hs.length - 1];
+      assert(it.sn === 1 && it.p.length === 4 && it.p[1] === it.p[3], 'not a level band: ' + JSON.stringify(it));
+      assert(Math.abs(it.p[1] / 10000 - y) < ln.h * 0.6, `band at ${it.p[1] / 10000}, the line at ${y}`);
+      assert(it.p[0] > it.p[2], 'not drawn from its start (right) to its end: ' + it.p);
+      await shot(a, 'ink-a-straight-line');
+      return `band at y ${(it.p[1] / 10000).toFixed(4)} (line ${y.toFixed(4)}), w ${it.w}`;
+    });
+
+    await step('Round 45 «خط مستقيم»: with no line of words under it, a wobbly swipe is a level band at its median y, its own width, start to end', async () => {
+      await useTool(a, { hl: { w: 1.4 } });
+      await a.evaluate(() => window.A.R.goToY(4, 0.45));
+      await T(800);
+      const fy = 0.72; // page 4 ends its words about half way down
+      const ys = await wobble(4, 0.25, 0.75, fy, 0.006);
+      const it = await lastHl(4);
+      assert(it && it.sn === 1 && it.p.length === 4 && it.p[1] === it.p[3], 'not a level band: ' + JSON.stringify(it));
+      const sorted = ys.slice().sort((p, q) => p - q);
+      const med = sorted[sorted.length >> 1];
+      assert(Math.abs(it.p[1] / 10000 - med) < 0.002, `y ${it.p[1] / 10000}, the median ${med}`);
+      assert(Math.abs(it.p[0] - 2500) < 80 && Math.abs(it.p[2] - 7500) < 80, 'x ' + it.p);
+      // its own width: 1.4 × the page's line height, where a band on a line takes the line's own height (1×)
+      const first = (await items(a, 1)).filter((x) => x.t === 'hl' && x.sn).pop();
+      assert(first && it.w > first.w * 1.2, `width ${it.w} vs the line band ${first && first.w}`);
+      await useTool(a, { hl: { w: 1 } });
+      await shot(a, 'ink-a-straight-blank');
+      return `y ${(it.p[1] / 10000).toFixed(4)} (median ${med.toFixed(4)}), w ${it.w} (a line band ${first.w})`;
+    });
+
+    await step('Round 45: a ring round a word and an upright margin mark stay as drawn', async () => {
+      const ln = marks.lines.find((l) => l.p === 1 && l.k === 0).first;
+      await a.evaluate((y) => window.A.R.goToY(1, Math.max(0, y - 0.1)), ln.y);
+      await T(700);
+      const b = await ovBox(a, 1);
+      const cx = ln.x + ln.w * 0.5, cy = ln.y + ln.h / 2;
+      const pts = [];
+      for (let i = 0; i <= 28; i++) {
+        const t = (i / 28) * Math.PI * 2.1;
+        const q = at(b, cx + 0.07 * Math.cos(t), cy + ln.h * 0.9 * Math.sin(t));
+        pts.push(one(q.x, q.y));
+      }
+      await touchDrag(a.__cdp, pts, 16);
+      await T(250);
+      const ring = await lastHl(1);
+      assert(ring && !ring.sn && ring.p.length > 12, 'the ring was straightened: ' + JSON.stringify(ring).slice(0, 160));
+      // an upright mark down the side of the words (the margin itself is off screen at «على قد الكلام»)
+      const v = [];
+      for (let i = 0; i <= 12; i++) {
+        const q = at(b, 0.2 + (i % 2 ? 0.003 : 0), ln.y + i * 0.006);
+        v.push(one(q.x, q.y));
+      }
+      await touchDrag(a.__cdp, v, 16);
+      await T(250);
+      const up = await lastHl(1);
+      assert(up && up !== ring && !up.sn && up.p.length > 4, 'the margin mark was straightened: ' + JSON.stringify(up).slice(0, 160));
+      await shot(a, 'ink-a-ring');
+      await a.evaluate(() => window.A.Ink.undo());
+      await a.evaluate(() => window.A.Ink.undo());
+      return `ring ${ring.p.length / 2} points, mark ${up.p.length / 2}`;
+    });
+
+    await step('Round 45 «حر»: the same wobbly swipe stays as drawn; the choice is kept (inkHlMode); hold still straightens', async () => {
+      await a.evaluate(() => window.A.Ink.setHlFree(true));
+      assert(await a.evaluate(() => window.A.U.store.get('inkHlMode', null) === 'free'), 'not kept');
+      const ln = marks.lines.find((l) => l.p === 1 && l.k === 2).first;
+      await a.evaluate((y) => window.A.R.goToY(1, Math.max(0, y - 0.1)), ln.y);
+      await T(700);
+      const y = ln.y + ln.h / 2;
+      await wobble(1, ln.x + ln.w * 0.9, ln.x + ln.w * 0.15, y, ln.h * 0.4, ln.h * 1.2);
+      const it = await lastHl(1);
+      assert(it && !it.sn && it.p.length > 8, 'free hand was straightened: ' + JSON.stringify(it).slice(0, 160));
+      await shot(a, 'ink-a-free');
+      await a.evaluate(() => window.A.Ink.undo());
+      // hold-to-straighten still works in «حر»
+      const b = await ovBox(a, 1);
+      const pts = [];
+      for (let i = 0; i <= 12; i++) {
+        const q = at(b, ln.x + ln.w * 0.85 - ln.w * 0.05 * i, y + (i % 2 ? 0.002 : -0.002));
+        pts.push(one(q.x, q.y));
+      }
+      await touchDrag(a.__cdp, pts, 16, 700);
+      await T(250);
+      const held = await lastHl(1);
+      assert(held && held.sn === 1 && held.p.length === 4, 'hold did not straighten in «حر»: ' + JSON.stringify(held));
+      await a.evaluate(() => window.A.Ink.undo());
+      await a.evaluate(() => window.A.Ink.setHlFree(false));
+      // the two round-45 bands stay (pages 1 and 4); take them off so the counts below are as before
+      await a.evaluate(() => window.A.Ink.undo());
+      await a.evaluate(() => window.A.Ink.undo());
+      const left = (await items(a, 1)).filter((x) => x.t === 'hl').length;
+      const l1 = marks.lines.find((l) => l.p === 1 && l.k === 1).first;
+      await a.evaluate((yy) => window.A.R.goToY(1, Math.max(0, yy - 0.1)), l1.y);
+      await T(700);
+      return `free: ${it.p.length / 2} points; hold: straight; hl on p.1 now ${left}`;
+    });
+
     await step('The nib «خط» paints filled quads; the pencil is the pen at 62%', async () => {
       await useTool(a, { tool: 'pen', tip: 'nib' });
       await zig(a, a.__cdp, 1, 0.15, 0.6);

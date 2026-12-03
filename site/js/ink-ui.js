@@ -71,6 +71,8 @@
     name: () => L('خط إيدي', 'My handwriting', 'خط يدي'),
   };
   const TIPS = { ball: () => L('جاف', 'Ballpoint', 'جاف'), nib: () => L('خط', 'Calligraphy', 'خط'), pencil: () => L('رصاص', 'Pencil', 'رصاص') };
+  const HLM = { line: () => L('خط مستقيم', 'Straight', 'مستقيم'), free: () => L('حر', 'Free', 'حر') };
+  T.hlWay = () => L('شكل الخط', 'Stroke', 'شكل الخط');
   const SHAPES = { ln: () => L('خط', 'Line', 'خط'), ar: () => L('سهم', 'Arrow', 'سهم'), rc: () => L('مستطيل', 'Box', 'مستطيل'), el: () => L('دايرة', 'Circle', 'دائرة') };
   const ERASE = { s: () => L('الخط كله', 'Whole stroke', 'الخط كله'), p: () => L('حتّة منه', 'Part of it', 'جزء منه') };
   const INKS = {
@@ -652,6 +654,11 @@
       const k = tipKey(p);
       a.push(`<div class="ink-row"><small class="ink-cap">${T.tipRow()}</small><div class="ink-seg" role="radiogroup" aria-label="${T.tipRow()}">${['ball', 'nib', 'pencil'].map((x) => `<button type="button" role="radio" data-ink-tip="${x}" class="${x === k ? 'on' : ''}" aria-checked="${x === k}">${TIPS[x]()}</button>`).join('')}</div></div>`);
     }
+    if (t === 'hl') {
+      // «خط مستقيم / حر» (round 45): a level swipe becomes a straight band, or it stays as drawn (Ink.hlFree)
+      const free = !!(K().hlFree && K().hlFree());
+      a.push(`<div class="ink-row ink-hlm"><small class="ink-cap">${T.hlWay()}</small><div class="ink-seg" role="radiogroup" aria-label="${T.hlWay()}">${['line', 'free'].map((x) => { const on = (x === 'free') === free; return `<button type="button" role="radio" data-ink-hlm="${x}" class="${on ? 'on' : ''}" aria-checked="${on}">${HLM[x]()}</button>`; }).join('')}</div></div>`);
+    }
     if (t === 'sh') {
       a.push(`<div class="ink-seg ink-shapes" role="radiogroup" aria-label="${T.sh()}">${['ln', 'ar', 'rc', 'el'].map((x) => `<button type="button" role="radio" data-ink-f="${x}" class="${x === c.f ? 'on' : ''}" aria-checked="${x === c.f}" aria-label="${SHAPES[x]()}" title="${SHAPES[x]()}">${ic(x)}<small>${SHAPES[x]()}</small></button>`).join('')}</div>`);
     }
@@ -665,7 +672,8 @@
     if (t !== 'las' && !wBar()) a.push(`<div class="ink-ws ink-paper" role="group" aria-label="${T.dot()}">${widthBtns(t, p)}</div>`);
     // sideways there is room for two columns: colours on one side, tips and widths on the other
     if (fit === 'rail' && a.length) return `<div class="ink-cols"><div class="ink-col">${b.join('')}</div><div class="ink-col">${a.join('')}</div></div>`;
-    return `<div class="ink-col">${a.slice(0, t === 'pen' || t === 'sh' ? 1 : 0).join('')}${b.join('')}${a.slice(t === 'pen' || t === 'sh' ? 1 : 0).join('')}</div>`;
+    const lead = t === 'pen' || t === 'sh' || t === 'hl' ? 1 : 0;
+    return `<div class="ink-col">${a.slice(0, lead).join('')}${b.join('')}${a.slice(lead).join('')}</div>`;
   }
   function canPaste() {
     const X = A.InkTools;
@@ -1075,6 +1083,10 @@
     }
     if (b.hasAttribute('data-ink-tip')) {
       K().set({ tip: b.dataset.inkTip });
+      return render();
+    }
+    if (b.hasAttribute('data-ink-hlm')) {
+      if (K().setHlFree) K().setHlFree(b.dataset.inkHlm === 'free');
       return render();
     }
     if (b.hasAttribute('data-ink-f')) {

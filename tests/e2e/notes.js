@@ -710,6 +710,75 @@ const closeAll = async (p) => {
       await a.evaluate((bid) => window.A.U.store.del(`draft:nk:${bid}:7`), bookId);
     });
 
+    await step('Round 45: a wide note sheet has no ⋯ — every button in the front row (1000×700, 844×390); upright 390 keeps ⋯', async () => {
+      await closeAll(a);
+      const id = await a.evaluate(async (bid) => {
+        const { D, S, U } = window.A;
+        const n = D.newId();
+        await D.set(`notes/${n}`, { b: bid, page: 14, kind: 'note', text: 'ملاحظة للصف الواحد', rect: { x: 0.5, y: 0.4, w: 0, h: 0 }, by: S.me, at: U.nowIso(), wid: '', likes: {}, replies: {} });
+        return n;
+      }, bookId);
+      await until(a, 'in', (n) => window.A.S.notes.has(n), id);
+      const look = () =>
+        a.evaluate(() => {
+          const s = document.querySelector('.sheet .nt');
+          const vis = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+          const qs = [...s.querySelectorAll('.nt-more .nt-q')];
+          const front = [...s.querySelectorAll('.nt-main > button, .nt-main > .rxp')].filter((e) => !e.matches('[data-ntmore]'));
+          const all = [...front, ...qs].filter(vis);
+          const r = s.querySelector('.nt-acts').getBoundingClientRect();
+          return {
+            w: Math.round(s.getBoundingClientRect().width),
+            dots: vis(s.querySelector('[data-ntmore]')),
+            nq: qs.length,
+            qVis: qs.filter(vis).length,
+            rows: new Set(all.map((e) => Math.round(e.getBoundingClientRect().top))).size,
+            small: all.filter((e) => e.getBoundingClientRect().height < 43.5).map((e) => e.textContent.trim()),
+            out: all.filter((e) => { const b = e.getBoundingClientRect(); return b.left < r.left - 1 || b.right > r.right + 1; }).length,
+            order: all.map((e) => (e.dataset.star != null ? 'star' : e.dataset.story != null ? 'story' : e.dataset.copy != null ? 'copy' : e.dataset.pin != null ? 'pin' : e.dataset.editnote != null ? 'edit' : e.dataset.replyto != null ? 'reply' : e.dataset.gopage != null ? 'page' : 'rx')),
+          };
+        });
+      const out = [];
+      // upright phone: ⋯ as before, the rest hidden until it opens
+      await a.setViewportSize({ width: 390, height: 844 });
+      await a.evaluate((n) => window.A.V.openNote(n), id);
+      await a.waitForSelector('.sheet .nt');
+      await T(400);
+      const up = await look();
+      assert(up.dots && up.qVis === 0 && up.nq >= 4, 'upright: ' + JSON.stringify(up));
+      out.push(`390: ⋯, .nt ${up.w}px`);
+      await closeAll(a);
+      for (const [w, h] of [[1000, 700], [844, 390]]) {
+        await a.setViewportSize({ width: w, height: h });
+        await T(400);
+        await a.evaluate((n) => window.A.V.openNote(n), id);
+        await a.waitForSelector('.sheet .nt');
+        await T(500);
+        const s = await look();
+        assert(!s.dots, `${w}×${h}: ⋯ still there ` + JSON.stringify(s));
+        assert(s.qVis === s.nq && s.nq >= 4, `${w}×${h}: not every button shows ` + JSON.stringify(s));
+        assert(!s.small.length, `${w}×${h}: under 44px: ` + s.small);
+        assert(!s.out, `${w}×${h}: buttons outside the row`);
+        const ord = s.order.filter((x) => ['reply', 'page', 'star', 'story', 'copy', 'pin', 'edit'].includes(x));
+        assert(ord.join() === 'reply,page,star,story,copy,pin,edit', `${w}×${h}: order ` + s.order);
+        // the buttons still work there: ⭐ and «انسخ»
+        const starred = await a.evaluate((n) => window.A.V.isStar(n), id);
+        await a.click('.sheet [data-star]');
+        await until(a, 'starred', ([n, was]) => window.A.V.isStar(n) !== was, [id, starred]);
+        await a.evaluate(() => navigator.clipboard.writeText(''));
+        await a.click('.sheet [data-copy]');
+        await until(a, 'copied', () => navigator.clipboard.readText().then((t) => t === 'ملاحظة للصف الواحد'), null, 4000).catch(async () => {
+          const c = await a.evaluate(() => navigator.clipboard.readText().catch(() => ''));
+          throw new Error(`${w}×${h}: clipboard «${c}»`);
+        });
+        out.push(`${w}×${h}: no ⋯, ${s.nq + 2} buttons on ${s.rows} rows, .nt ${s.w}px`);
+        await closeAll(a);
+      }
+      await a.setViewportSize({ width: 390, height: 844 });
+      await T(300);
+      return out.join('; ');
+    });
+
     await step('No console errors', async () => {
       const errs = [...(a.__errors || []), ...((b && b.__errors) || [])].filter((e) => !/favicon|fonts|404|INTERNET_DISCONNECTED|Failed to fetch|realtime|websocket/i.test(e));
       assert(!errs.length, errs.slice(0, 4).join('\n'));
