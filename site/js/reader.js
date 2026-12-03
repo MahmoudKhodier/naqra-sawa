@@ -2481,7 +2481,7 @@
     // the move is already saved (`last` is there): used up as well
     if (moved && prog && prog.last === cur) st.moved = Object.assign({}, st.moved, { last: false });
     if (!fresh.length && !secs && prog && prog.last === cur) return;
-    if (!fresh.length && !secs && Math.abs((st.lastSaved || 0) - cur) < 1) return;
+    if (!fresh.length && !secs && !moved && Math.abs((st.lastSaved || 0) - cur) < 1) return;
     st.lastSaved = cur;
     // on their way: still drawn as read on the portion bar until the save lands (or waits in the outbox)
     const saving = st.saving;
@@ -3676,6 +3676,8 @@
     if (!X) return;
     const plan = A.V.outsidePlan(b, X, Y, prog);
     if (!plan.whole.length && !plan.n) return;
+    X = plan.x;
+    Y = plan.y;
     const key = 'outAsk:' + st.bookId;
     const asked = U.store.get(key, []) || [];
     if (asked.includes(X + '-' + Y)) return;

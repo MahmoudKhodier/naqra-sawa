@@ -725,10 +725,11 @@
      no on-time bonus and no streak day, and it never takes «first» from someone who read it in the app. */
   G.outMark = (p, wid) => !!(p && p.doneO && p.doneO[wid]);
   /* A portion read in the app: all its pages counted here but a page (or a tenth), e.g. the one on screen not
-     counted yet. Only a portion not read here becomes an outside mark (round 44). */
+     counted yet; at least one page, so a one-page portion needs its page. Only a portion not read here becomes an
+     outside mark (round 44). */
   G.readHere = (p, w) => {
     const n = w.to - w.from + 1;
-    return U.rangesCountIn(p && p.seen, w.from, w.to) >= n - Math.max(1, Math.floor(n / 10));
+    return U.rangesCountIn(p && p.seen, w.from, w.to) >= Math.max(1, n - Math.max(1, Math.floor(n / 10)));
   };
   // pages of a portion recorded as read outside the app and not read here since
   G.outIn = (p, w) => {

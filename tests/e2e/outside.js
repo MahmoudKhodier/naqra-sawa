@@ -369,6 +369,28 @@ const askSheet = (p) => p.$('.sheet-wrap .out-q');
       return JSON.stringify(r);
     });
 
+    await step('«Read here» needs a page read in the app (a one-page portion too); the question names only my own portions', async () => {
+      const r = await a.evaluate((id) => {
+        const G = window.A.G;
+        const w = (from, to) => ({ from, to });
+        const here = {
+          one0: G.readHere({ seen: [] }, w(5, 5)),
+          one1: G.readHere({ seen: [[5, 5]] }, w(5, 5)),
+          two1: G.readHere({ seen: [[5, 5]] }, w(5, 6)),
+          two0: G.readHere({ seen: [] }, w(5, 6)),
+          four3: G.readHere({ seen: [[5, 7]] }, w(5, 8)),
+          four2: G.readHere({ seen: [[5, 6]] }, w(5, 8)),
+        };
+        const b = window.A.S.books.get(id);
+        const plan = window.A.V.outsidePlan(b, 1, 60, { seen: [], done: {} });
+        return { here, x: plan.x, y: plan.y };
+      }, bookId);
+      const h = r.here;
+      assert(!h.one0 && h.one1 && h.two1 && !h.two0 && h.four3 && !h.four2, 'readHere: ' + JSON.stringify(h));
+      assert(r.x === 1 && r.y === 40, 'question pages: ' + JSON.stringify(r));
+      return JSON.stringify(r);
+    });
+
     await step('English and فصحى words', async () => {
       const out = [];
       for (const [lang, q, yes, no, mark, row] of [

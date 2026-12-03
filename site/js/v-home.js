@@ -925,7 +925,7 @@
     </button>`;
   }
   V.actions['mark-wirds'] = (a) => V.markWirds(a.dataset.b, a.dataset.ws.split(',').filter(Boolean));
-  V.actions['mark-out'] = (a) => V.markOutside(a.dataset.b, +a.dataset.x, +a.dataset.y); // round 44 (E)
+  V.actions['mark-out'] = (a) => V.markOutside(a.dataset.b, +a.dataset.x, +a.dataset.y).catch(() => U.toast(L('ماتحفظش، جرّب تاني', "Couldn't save, try again", 'لم يُحفظ، حاول مرة أخرى'), 'warn')); // round 44 (E)
 
   /* Catch-up plan: pages a day for a few choices of days, read the late portions in order, or mark the ones read elsewhere. */
   V.actions['catch-up'] = (a) => {

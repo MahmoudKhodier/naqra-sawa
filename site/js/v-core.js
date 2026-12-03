@@ -1073,7 +1073,11 @@
     const ws = G.wirds(book).filter((w) => wids.includes(w.id));
     const t = U.nowIso();
     const join = V.joinOnMark ? V.joinOnMark(book, t) : null;
+    const day = U.today();
+    const firsts = new Map(ws.map((w) => [w.id, !G.firstFinisher(bookId, w.id)]));
+    let xp = 0; // what the marks give (game.js counts the same)
     await D.saveProg(bookId, (c) => {
+      xp = 0;
       const done = Object.assign({}, c.done);
       const doneR = Object.assign({}, c.doneR);
       let doneP = c.doneP || [];
@@ -1083,6 +1087,7 @@
         doneR[w.id] = [w.from, w.to];
         doneP = U.rangesAdd(doneP.concat([[w.from, w.to]]), []);
         if (G.outIn(c, w) && !G.readHere(c, w)) doneO[w.id] = 1; // pages of it read outside the app: +20 only
+        xp += G.XP.wird + (doneO[w.id] ? 0 : (day <= w.due ? G.XP.onTime : 0) + (firsts.get(w.id) ? G.XP.first : 0));
       }
       return Object.assign({ done, doneR, doneP, doneO }, join);
     });
@@ -1094,7 +1099,7 @@
       cls: 'celebrate',
       html: `<div class="celeb">${V.star(L.num(ws.length), 'jade huge spin-in')}
         <h2>${L(`خلّصت ${L.count(ws.length, 'wird')}`, `${ws.length} portions marked done`, `أنهيت ${L.count(ws.length, 'wird')}`)}</h2>
-        <div class="xp-lines"><span>${L('الأوراد', 'Portions')} <b>${L.xp(G.XP.wird * ws.length)}</b></span></div>
+        <div class="xp-lines"><span>${L('الأوراد', 'Portions')} <b>${L.xp(xp)}</b></span></div>
         <button class="btn gold" data-close autofocus>${L('يلا نكمّل', 'Keep going', 'هيا نواصل')}</button></div>`,
     });
   };
@@ -1115,8 +1120,8 @@
 
   /* ---------- read outside the app (round 44, owner's picks B + E + «record it as pages») ----------
      «قريت من ص ٢١ لـ ص ٤٩ برّه التطبيق؟» «أيوه»: the portions inside those pages that aren't done get marked done (one
-     write, +20 each; `prog.doneO[wid]` when some of their pages weren't read in the app: no «first», no on-time,
-     no streak day, see G.outMark; every portion marked this way, read in the app or not), and the pages left over
+     write, +20 each; `prog.doneO[wid]` unless the portion was read in the app (G.readHere): no «first», no on-time,
+     no streak day, see G.outMark), and the pages left over
      (part of a portion) go into `prog.outP` (ranges, never `seen`) and `prog['outP@<day>']` (the same pages by the
      day they were recorded, for the boss and the recap; ranges, so two devices add up and a page counts once). No
      page XP, no `members.days`. */
@@ -1132,15 +1137,17 @@
     const done = (p && p.done) || {};
     const s0 = G.startOf(book);
     const from = s0.k === 'join' || s0.k === 'catch' ? s0.i : 0; // as G.myCurrent: portions before my start aren't mine
+    if (!ws.length || from >= ws.length) return { whole: [], out: [], n: 0, x: X, y: Y };
     const have = U.rangesAdd(((p && p.seen) || []).concat((p && p.doneP) || [], (p && p.outP) || []), []);
     const cover = U.rangesAdd(have.concat([[X, Y]]), []);
     const whole = ws.filter((w, j) => j >= from && !done[w.id] && w.to >= X && w.to <= Y && U.rangesCountIn(cover, w.from, w.to) >= w.to - w.from + 1);
     // only pages of my own portions (not the pages before the first one, nor portions from before my start)
-    const lo = ws[from] ? ws[from].from : X;
-    const hi = ws.length ? ws[ws.length - 1].to : Y;
+    const lo = ws[from].from;
+    const hi = ws[ws.length - 1].to;
     let out = Math.max(X, lo) <= Math.min(Y, hi) ? [[Math.max(X, lo), Math.min(Y, hi)]] : [];
     for (const r of have.concat(whole.map((w) => [w.from, w.to]))) out = U.rangesRemove(out, r[0], r[1]);
-    return { whole, out, n: U.rangesCount(out) };
+    // x..y: the pages the question names (inside my own portions)
+    return { whole, out, n: U.rangesCount(out), x: Math.max(X, lo), y: Math.min(Y, hi) };
   };
   // a portion read in the app (G.readHere) is an ordinary mark (on time, «first»); the others +20 only
   V.markOutside = async (bookId, X, Y) => {

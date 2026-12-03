@@ -529,11 +529,18 @@
   D.outboxAdd = (e) => {
     if (!e || (!(e.seen && e.seen.length) && !e.n && !e.secs && !e.last)) return;
     let list = U.store.get(obxKey(), []);
-    // only a place (offline, nothing read): the one waiting for this book is replaced, not one more every save
-    const placeOnly = (x) => x && !(x.seen && x.seen.length) && !x.n && !x.secs;
-    const at = placeOnly(e) ? list.findIndex((x, i) => i > 0 && x.b === e.b && placeOnly(x)) : -1;
-    if (at > 0) list.splice(at, 1);
-    list.push(Object.assign({ day: U.today() }, e));
+    const day = U.today();
+    // no pages (a place, reading time): joined to the one of this book and day waiting, not one more every save
+    // (the first may be on its way: left as it is); the newer place wins
+    const noPages = (x) => x && !(x.seen && x.seen.length) && !x.n;
+    const at = noPages(e) ? list.findIndex((x, i) => i > 0 && x.b === e.b && x.day === day && noPages(x)) : -1;
+    if (at > 0) {
+      const m = list.splice(at, 1)[0];
+      e = Object.assign({}, e, { secs: (m.secs || 0) + (e.secs || 0), last: e.last || m.last || 0 });
+      if (e.mv || (!e.last && m.mv)) e.mv = 1;
+      else delete e.mv;
+    }
+    list.push(Object.assign({ day }, e));
     if (list.length > 300) list = [list[0], ...obxFold(list.slice(1))]; // the first may be on its way: left as it is
     U.store.set(obxKey(), list);
   };
