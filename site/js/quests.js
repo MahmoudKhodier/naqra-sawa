@@ -296,18 +296,23 @@
   let dayNow = '';
   const synced = () => !needSync || ((A.P && A.P.syncedAt) || 0) >= needSync;
   const current = () => D.privReady() && synced();
+  let syncWait = 0;
   const behind = () => {
     needSync = Date.now();
-    if (A.P && A.P.resync) A.P.resync();
+    if (A.P && A.P.resync) A.P.resync(); // a catch-up that starts after any running now
+    // none finished (it failed, or this one was offline): ask again, 20 s doubling up to 5 min
+    syncWait = Math.min(300000, syncWait ? syncWait * 2 : 20000);
+    const at = needSync;
+    setTimeout(() => needSync === at && !synced() && navigator.onLine !== false && behind(), syncWait);
   };
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) hiddenAt = Date.now();
-    else if (hiddenAt && Date.now() - hiddenAt > 30000) needSync = Date.now(); // platform.js catches up now
+    else if (hiddenAt && Date.now() - hiddenAt > 30000) behind();
   });
   window.addEventListener('naqra:synced', () => {
-    if (!needSync) return;
-    if (!synced()) behind(); // that one had started before: one more
-    else D.bump();
+    if (!needSync || !synced()) return; // an older one finished: the newer one asked for is on its way
+    syncWait = 0;
+    D.bump();
   });
   function saveFirst(st) {
     if (saving || !current() || !bgOk()) return;
@@ -316,7 +321,8 @@
   }
   window.addEventListener('online', () => {
     bgFail = bgWait = 0;
-    D.bump();
+    syncWait = 0;
+    D.bump(); // platform.js catches up too (P.resync)
   });
   Q.state = () => {
     const day = U.today();
@@ -642,6 +648,8 @@
       return Object.assign(cur, { quests: Object.assign({}, q, { list }) });
     }).then((ok) => ok && did);
   };
+  // which quest a slot holds, its book too (a replacement may differ only in the book: «سيب علامة» in another one)
+  const slotKey = (x) => keyOf(x) + '|' + ((x && x.b) || '');
   // seen done on one of my phones (a key of its own beside the set; the old `ok: 1` inside it is read too)
   const okAt = (day, i, x) => !!x && (!!x.ok || (((S.priv && S.priv.questOk) || {})[day] || {})[i] === keyOf(x));
   function shownList(st) {
@@ -653,9 +661,9 @@
       const id = `${day}|${i}|${keyOf(x)}`;
       const f = fixes.get(id);
       if (f) return f.x;
-      if (!can || rec || okAt(day, i, x) || seenDone.has(id) || !gone(x)) return x;
+      if (!can || !current() || rec || okAt(day, i, x) || seenDone.has(id) || !gone(x)) return x;
       const nx = replacement(i, st.list, day);
-      fixes.set(id, { x: nx, saved: false, from: keyOf(x), i });
+      fixes.set(id, { x: nx, saved: false, from: slotKey(x), i });
       return nx;
     });
   }
@@ -667,16 +675,16 @@
       if (f.saved || f.busy || !id.startsWith(day + '|')) continue;
       const kept = S.priv && S.priv.quests && S.priv.quests.d === day && S.priv.quests.list;
       if (!kept || !kept[f.i]) continue;
-      if (keyOf(kept[f.i]) === keyOf(f.x)) {
+      if (slotKey(kept[f.i]) === slotKey(f.x)) {
         f.saved = true;
         continue;
       }
-      if (keyOf(kept[f.i]) !== f.from) {
+      if (slotKey(kept[f.i]) !== f.from) {
         f.saved = true; // the slot changed meanwhile (a swap): nothing to do
         continue;
       }
       f.busy = true;
-      writeList(day, (list) => (list[f.i] && keyOf(list[f.i]) === f.from ? ((list[f.i] = Object.assign({}, f.x)), list) : null)).then((ok) => {
+      writeList(day, (list) => (list[f.i] && slotKey(list[f.i]) === f.from ? ((list[f.i] = Object.assign({}, f.x)), list) : null)).then((ok) => {
         f.busy = false;
         if (ok) f.saved = true;
       });
@@ -754,7 +762,9 @@
     const rec = recorded();
     const b = bonus && bonus.done ? 1 : 0;
     if (rec && (rec.b || !b)) return;
+    if (recording || !bgOk()) return; // on its way, or failed lately (quiet, tried again later like the other saves)
     const day = today();
+    recording = true;
     D.updateMe((m) => {
       const all = Object.assign({}, m.questDays || {});
       all[day] = { b: b || (all[day] && all[day].b) || 0 };
@@ -762,8 +772,12 @@
       const keys = Object.keys(all).sort();
       while (keys.length > 400) delete all[keys.shift()];
       return { questDays: all };
-    }).catch(() => {});
+    }, { quiet: true }).then(
+      () => bgDone(true),
+      () => bgDone(false),
+    ).then(() => (recording = false));
   };
+  let recording = false; // the day's record on its way
   /* What today's chest holds (shown when it opens). */
   Q.chest = () => {
     const day = today();
@@ -805,9 +819,9 @@
   function saveChest() {
     const day = today();
     const pend = U.store.get('chestP:' + S.me, '');
-    if (!pend) return;
+    if (!pend || chestBusy) return; // while our own save is on its way, chestSeen here may be only its copy
     if (pend !== cid() + '|' + day || (S.priv && S.priv.chestSeen === day)) return void U.store.set('chestP:' + S.me, '');
-    if (chestBusy || !current() || !bgOk()) return;
+    if (!current() || !bgOk()) return;
     chestBusy = true;
     bgWrite((c) => (c.chestSeen === day ? null : Object.assign(c, { chestSeen: day }))).then((ok) => {
       chestBusy = false;
