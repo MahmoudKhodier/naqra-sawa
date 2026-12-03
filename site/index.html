@@ -1192,7 +1192,7 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
   .nt-acts .pill, .nt-acts .nt-q { box-shadow: var(--lip); }
   .nt-q { flex: none; width: auto; gap: .35em; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink2); font-size: var(--fs-body); }
   .nt-q .ic { width: 18px; height: 18px; }
-  @media (hover: hover) { .nt-q:hover { background: var(--card); color: var(--ink); } }
+  @media (hover: hover) { .nt-q:hover { background: var(--card); } .nt-q:not(.on):not(.danger):hover { color: var(--ink); } }
   .nt-q:active { transform: scale(.95); }
 }
 .nt-tack { font-size: var(--fs-sm); line-height: 1; font-weight: 400; }

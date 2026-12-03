@@ -1101,12 +1101,15 @@
   /* «خط مستقيم» (round 45, the highlighter's default; «حر» = free hand, bandOf and the hold only): a roughly level
      swipe becomes a straight level band, however it wobbled.
      Roughly level = from its first point to its last within LEVEL_DEG of level, at least LEVEL_WH times as wide as
-     it is tall, the ends at least LEVEL_CHORD of its width apart (a ring round a word comes back where it began and
-     stays as drawn) and longer than 1.5 lines of words (a dab stays a dab). The band's height is the stroke's
+     it is tall, the ends at least LEVEL_CHORD of its width apart, and longer than 1.5 lines of words (a dab stays a
+     dab). A swipe across and back (the ends close) counts when it is under LEVEL_BACK of a line tall: a ring round
+     a word is taller and stays as drawn. A stroke with more than LEVEL_OFF of its length on other lines of words
+     (a zigzag over two or three lines; with no lines found: more than LEVEL_FAR of a line from its median y) stays
+     as drawn too: a hook at one end is a small share. The band's height is the stroke's
      median y, so a wobble or a hook at one end can't pull it onto the line above. A line of words within half its
      height of that y: the band on that line, as bandOf; none (a scan with no lines found, the margin): a level band
      at that y with the stroke's own width, from its start to its end. */
-  const LEVEL_DEG = 15, LEVEL_WH = 1.5, LEVEL_CHORD = 0.6, LEVEL_SLACK = 0.5;
+  const LEVEL_DEG = 15, LEVEL_WH = 1.5, LEVEL_CHORD = 0.6, LEVEL_SLACK = 0.5, LEVEL_BACK = 0.8, LEVEL_OFF = 0.3, LEVEL_FAR = 0.7;
   function levelBand(p, pts, ar, w) {
     const n = pts.length >> 1;
     if (n < 2) return null;
@@ -1123,15 +1126,33 @@
     }
     const wT = x1 - x0, hT = (y1 - y0) * k;
     const dx = pts[2 * n - 2] - pts[0], dy = (pts[2 * n - 1] - pts[1]) * k;
-    const ang = Math.abs((Math.atan2(dy, dx) * 180) / Math.PI);
-    if (Math.min(ang, 180 - ang) > LEVEL_DEG) return null;
-    if (wT < hT * LEVEL_WH || Math.abs(dx) < wT * LEVEL_CHORD) return null;
     const lh = medLH(p, ar);
     if (wT < lh * 1.5) return null;
+    const chord = Math.abs(dx) >= wT * LEVEL_CHORD;
+    if (chord) {
+      const ang = Math.abs((Math.atan2(dy, dx) * 180) / Math.PI);
+      if (Math.min(ang, 180 - ang) > LEVEL_DEG || wT < hT * LEVEL_WH) return null;
+    } else if (hT > lh * LEVEL_BACK) return null; // across and back: only a flat one (not a ring)
     ys.sort((a, b) => a - b);
     const my = n % 2 ? ys[n >> 1] : (ys[(n >> 1) - 1] + ys[n >> 1]) / 2;
-    const rtl = dx < 0; // keep the stroke's own direction: its start first
+    // keep the stroke's own direction: its start first (across and back: the side it started from)
+    const rtl = chord ? dx < 0 : pts[0] > (x0 + x1) / 2;
     const l = lineAtY(p, my / UN, LEVEL_SLACK);
+    // how much of it lies on other lines of words (or, with none found, far from its median y)
+    const ls = ctx && ctx.linesNow(p);
+    const lined = Array.isArray(ls) && ls.length > 0;
+    let len = 0, off = 0;
+    for (let i = 1; i < n; i++) {
+      const ax = pts[2 * i - 2], ay = pts[2 * i - 1], bx = pts[2 * i], by = pts[2 * i + 1];
+      const d = Math.hypot(bx - ax, (by - ay) * k);
+      const ym = (ay + by) / 2;
+      len += d;
+      if (lined) {
+        const m = lineAtY(p, ym / UN, 0);
+        if (m && (!l || m.t !== l.t)) off += d;
+      } else if (Math.abs(ym - my) * k > lh * LEVEL_FAR) off += d;
+    }
+    if (len > 0 && off > len * LEVEL_OFF) return null;
     if (l) {
       const h = (l.b - l.t) * 10 * ar;
       const a = Math.max(x0, l.x0 * UN - h * 0.2), b = Math.min(x1, l.x1 * UN + h * 0.2);

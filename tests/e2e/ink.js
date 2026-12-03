@@ -405,6 +405,41 @@ const inkRows = (env) => env.fake.sql("select id, data, deleted from public.docs
       return `ring ${ring.p.length / 2} points, mark ${up.p.length / 2}`;
     });
 
+    await step('Round 45 (council 7): a swipe across a line and back is a band; a zigzag over two lines stays as drawn', async () => {
+      const l2 = marks.lines.find((l) => l.p === 1 && l.k === 2).first;
+      const l3 = marks.lines.find((l) => l.p === 1 && l.k === 3).first;
+      await a.evaluate((y) => window.A.R.goToY(1, Math.max(0, y - 0.1)), l2.y);
+      await T(700);
+      const b = await ovBox(a, 1);
+      const draw = async (path) => {
+        const pts = path.map(([fx, fy]) => { const q = at(b, fx, fy); return one(q.x, q.y); });
+        await touchDrag(a.__cdp, pts, 16);
+        await T(250);
+        return lastHl(1);
+      };
+      const y2 = l2.y + l2.h / 2, y3 = l3.y + l3.h / 2;
+      const back = [];
+      for (let i = 0; i <= 24; i++) {
+        const t = i / 24;
+        const fx = t <= 0.5 ? 0.85 - (0.65 * t) / 0.5 : 0.2 + (0.6 * (t - 0.5)) / 0.5;
+        back.push([l2.x + l2.w * fx, y2 + l2.h * 0.2 * Math.sin(t * Math.PI * 5)]);
+      }
+      const bk = await draw(back);
+      assert(bk && bk.sn === 1 && bk.p.length === 4 && bk.p[1] === bk.p[3], 'across and back stayed wobbly: ' + JSON.stringify(bk).slice(0, 160));
+      assert(Math.abs(bk.p[1] / 10000 - y2) < l2.h * 0.6, `band at ${bk.p[1] / 10000}, the line at ${y2}`);
+      await a.evaluate(() => window.A.Ink.undo());
+      const z = [];
+      for (let i = 0; i <= 10; i++) z.push([l2.x + l2.w * (0.85 - 0.07 * i), y2]);
+      for (let i = 1; i <= 6; i++) z.push([l2.x + l2.w * (0.15 + (0.7 * i) / 6), y2 + ((y3 - y2) * i) / 6]);
+      for (let i = 1; i <= 10; i++) z.push([l3.x + l3.w * (0.85 - 0.07 * i), y3]);
+      const zz = await draw(z);
+      // as drawn: its corners on both lines (a straight-sided stroke is kept as its corners)
+      const zy = zz ? zz.p.filter((v, i) => i % 2) : [];
+      assert(zz && !zz.sn && zz.p.length >= 8 && Math.max(...zy) - Math.min(...zy) > (y3 - y2) * 10000 * 0.6, 'the zigzag became one band: ' + JSON.stringify(zz).slice(0, 160));
+      await a.evaluate(() => window.A.Ink.undo());
+      return `back: band at ${(bk.p[1] / 10000).toFixed(4)}; zigzag ${zz.p.length / 2} points`;
+    });
+
     await step('Round 45 «حر»: the same wobbly swipe stays as drawn; the choice is kept (inkHlMode); hold still straightens', async () => {
       await a.evaluate(() => window.A.Ink.setHlFree(true));
       assert(await a.evaluate(() => window.A.U.store.get('inkHlMode', null) === 'free'), 'not kept');
