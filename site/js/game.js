@@ -584,6 +584,24 @@
     return r;
   };
   const idxOf = (ws, w) => (ws.indexOf(w) >= 0 ? ws.indexOf(w) : ws.findIndex((x) => x.id === w.id));
+  /* Where a reader really is in a planned book (owner's pick «ب», 2026-12-03): the furthest of the portions they
+     finished (as G.myCurrent) and the page they are reading on (`prog.last`), so someone pages ahead inside the same
+     portion shows ahead. `x` in portions (0 … ws.length, a part of one for pages inside it), `page` the page reached. */
+  G.placeOf = (book, uid = S.me) => {
+    const ws = G.wirds(book);
+    if (!ws.length) return null;
+    const p = A.D.prog(book.id, uid);
+    if (p && p.finished) return { x: ws.length, page: ws[ws.length - 1].to };
+    const cur = G.myCurrent(book, uid);
+    const ci = cur ? idxOf(ws, cur) : ws.length;
+    const base = ci > 0 ? ws[ci - 1].to : ws[0].from - 1; // pages behind the portions they finished
+    const last = Math.min((p && p.last) || 0, ws[ws.length - 1].to);
+    if (last <= base || ci >= ws.length) return { x: ci, page: base };
+    const j = ws.findIndex((w) => last >= w.from && last <= w.to);
+    if (j < 0) return { x: ci, page: base };
+    const w = ws[j];
+    return { x: Math.max(ci, j + (last - w.from) / Math.max(1, w.to - w.from + 1)), page: last };
+  };
   G.myCurrent = (book, uid = S.me) => {
     const ws = G.wirds(book);
     const p = A.D.prog(book.id, uid);

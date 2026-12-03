@@ -178,16 +178,17 @@
   };
   V.actions['day-off-set'] = (a) => Off.addDate(a.dataset.d);
 
-  /* «اليوم»: a day off today, or tomorrow. */
+  /* «اليوم»: a day off today, or tomorrow, as a small chip beside the date (owner's pick «ب», 2026-12-03: the strip
+     pushed the books down); a tap on today's says the rest. */
+  const OFF_MORE = () => L('النهارده إجازة: مفيش ورد مطلوب وسلسلتك في أمان، ولو قريت بتتحسبلك.', 'Day off today: no portion due, your streak is safe, and reading still counts.', 'اليوم إجازة: لا ورد مطلوب وسلسلتك في أمان، وإن قرأت تُحسب لك.');
   V.offBanner = () => {
     const today = U.today();
-    if (G.isOff(today))
-      // a slim strip (owner, 2026-11-29: the big card pushed the portion down): one or two short lines
-      return `<section class="off-banner" role="status"><span class="ob-ic" aria-hidden="true">🌴</span><p><b>${L('النهارده إجازة', 'Day off today', 'اليوم إجازة')}</b> <span>${L('مفيش ورد مطلوب وسلسلتك في أمان، ولو قريت بتتحسبلك.', 'No portion due, your streak is safe, and reading still counts.', 'لا ورد مطلوب وسلسلتك في أمان، وإن قرأت تُحسب لك.')}</span></p></section>`;
+    if (G.isOff(today)) return `<button type="button" class="off-chip off-today" data-act="off-more" role="status" aria-label="${esc(OFF_MORE())}">🌴 ${L('إجازة', 'Day off', 'إجازة')}</button>`;
     const tom = U.addDays(today, 1);
-    if (G.isOff(tom)) return `<p class="off-next" data-act="days-off">🌴 ${L('بكره إجازة', 'Tomorrow is a day off', 'غدًا إجازة')}</p>`;
+    if (G.isOff(tom)) return `<button type="button" class="off-chip off-next" data-act="days-off">🌴 ${L('بكره إجازة', 'Tomorrow off', 'غدًا إجازة')}</button>`;
     return '';
   };
+  V.actions['off-more'] = () => U.toast(OFF_MORE());
 
   /* The news and «الجديد ليك». */
   Off.items = () => [...(S.offs || new Map()).values()].filter((o) => o && o.at && S.members.has(o.by));

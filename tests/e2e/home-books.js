@@ -218,9 +218,11 @@ async function pic(p, name, sel) {
       await home(a);
       const row = await txt(a, '.hero .cu-row');
       assert(/^الخطة في الورد ٧/.test(row), 'row: ' + row);
-      // سارة's face sits where she really is: the first portion
+      // سارة's face sits where she really is: on page 3, inside the first portion (by the page, round 42), behind me
       const flag = await a.evaluate(() => ((document.querySelector('.hero .wb-o') || { style: { getPropertyValue: () => '' } }).style.getPropertyValue('--x')));
-      assert(flag === '0%', 'سارة on the bar: ' + flag + ' / ' + (await a.evaluate(() => document.querySelector('.hero .wbar').outerHTML.slice(0, 400))));
+      assert(parseFloat(flag) > 0 && parseFloat(flag) < 10, 'سارة on the bar: ' + flag + ' / ' + (await a.evaluate(() => document.querySelector('.hero .wbar').outerHTML.slice(0, 400))));
+      const who = await txt(a, '.hero .wb-who');
+      assert(/مفيش حد قدامك/.test(who) && /سارة.*وراك/.test(who), 'who line: ' + who);
       assert(/إنت مع الحلقة/.test(await txt(a, '.hero .wb-cap')), 'with the circle where it really is: ' + (await txt(a, '.hero .wb-cap')));
       await a.click('.hero .cu-row');
       await a.waitForSelector('.sheet .cu');
@@ -238,6 +240,49 @@ async function pic(p, name, sel) {
       }, B1);
       await until(a, 'سارة back on 7', (id) => Object.keys((window.A.D.prog(id, [...window.A.S.members.keys()].find((u) => u !== window.A.S.me)) || {}).done || {}).length === 6, B1);
       return row;
+    });
+
+    await step('Round 42: the bar puts people by the page they reached (سارة 3 pages ahead in my portion shows ahead, «⁨سارة⁩ قدامك بـ٣ صفحات»); the book page shows the readers on its bar; the circle ⋯ has «اخرج من الحلقة»', async () => {
+      const before = await s.evaluate((id) => JSON.stringify(window.A.D.prog(id) || {}), B1);
+      const mine = await a.evaluate((id) => window.A.G.placeOf(window.A.S.books.get(id)), B1);
+      await s.evaluate(async ([id, page]) => {
+        // her marks off: she is 3 pages into my portion, ahead of me only by pages
+        await window.A.D.saveProg(id, () => ({ done: {}, doneR: {}, doneP: [], seen: [[1, page]], last: page }));
+      }, [B1, mine.page + 3]);
+      await until(a, 'سارة moved on', ([id, page]) => (window.A.D.prog(id, [...window.A.S.members.keys()].find((u) => u !== window.A.S.me)) || {}).last === page, [B1, mine.page + 3]);
+      await home(a);
+      const who = await txt(a, '.hero .wb-who');
+      const her = await a.evaluate((id) => { const { G, S, D } = window.A; const u = [...S.members.keys()].find((x) => x !== S.me); return { pl: G.placeOf(S.books.get(id), u), prog: D.prog(id, u), ws: G.wirds(S.books.get(id)).map((w) => [w.from, w.to]) }; }, B1);
+      await pic(a, 'r42-bar-ahead', '.hero');
+      assert(/سارة.*قدامك بـ٣ صفحات/.test(who), 'who line: ' + who + ' (me ' + JSON.stringify(mine) + ' her ' + JSON.stringify(her) + ')');
+      const xs = await a.evaluate(() => ({ me: parseFloat(document.querySelector('.hero .wb-me').style.getPropertyValue('--x')), her: parseFloat(document.querySelector('.hero .wb-o').style.getPropertyValue('--x')) }));
+      assert(xs.her > xs.me, 'سارة not ahead on the bar: ' + JSON.stringify(xs));
+      await pic(a, 'r42-bar-ahead', '.hero');
+      // the book page: her face on the bar and «⁨سارة⁩ في ص N»
+      await a.evaluate((id) => window.A.V.go('book-' + id), B1);
+      await a.waitForSelector('.bp-card .bp-track');
+      const faces = await a.$$eval('.bp-card .bp-track .wb-o .av', (e) => e.length);
+      const line = await txt(a, '.bp-card .bp-who');
+      assert(faces === 1 && /سارة/.test(line) && /في ص/.test(line), 'book page: ' + faces + ' / ' + line);
+      await pic(a, 'r42-book-page', '.bp-card');
+      // the circle ⋯: «اخرج من الحلقة» last, opening the owner's «مين يمسك الحلقة بعدك؟»
+      await a.evaluate(() => window.A.V.go('circle'));
+      await a.waitForSelector('[data-act="circle-more"]');
+      await a.click('[data-act="circle-more"]');
+      await a.waitForSelector('.menu-sheet .mi.leave');
+      const lastItem = await a.$eval('.menu-sheet .mi:last-child', (e) => e.textContent.trim());
+      assert(/اخرج من الحلقة/.test(lastItem), 'last item: ' + lastItem);
+      await pic(a, 'r42-circle-menu');
+      await a.click('.menu-sheet .mi.leave');
+      await a.waitForSelector('.menu-sheet .mi.heir');
+      assert(/سارة/.test(await txt(a, '.menu-sheet .mi.heir')), 'heir picker');
+      await closeAll(a);
+      await s.evaluate(async ([id, p]) => {
+        const old = JSON.parse(p);
+        await window.A.D.saveProg(id, () => ({ done: old.done || {}, doneR: old.doneR || {}, doneP: old.doneP || [], seen: old.seen || [], last: old.last || 1 }));
+      }, [B1, before]);
+      await home(a);
+      return who + ' | ' + line;
     });
 
     await step('F2: «كتبنا» says late in portions, as «اليوم» does', async () => {
@@ -468,6 +513,34 @@ async function pic(p, name, sel) {
       const h = await txt(s, '#screen .home .hero-empty h2');
       assert(/الكتاب الجاي/.test(h) && !/أول كتاب/.test(h), 'the empty card says: ' + h);
       return h;
+    });
+
+    await step('Round 42: the top of «اليوم» is one small line (no greeting): the date, and a day off as a chip; today\'s says the rest on a tap; tomorrow\'s opens the days off', async () => {
+      await home(a);
+      const hi = await a.evaluate(() => {
+        const h = document.querySelector('.home-hi');
+        const d = document.querySelector('.home-date');
+        return { h: h.getBoundingClientRect().height, h1: document.querySelector('.home-hi h1').getBoundingClientRect().height, date: d.textContent.trim(), greet: /صباح الخير|مساء الخير|يومك سعيد/.test(h.innerText) };
+      });
+      assert(hi.h <= 48 && hi.h1 <= 1 && !hi.greet && hi.date.length > 4, 'header: ' + JSON.stringify(hi));
+      await a.evaluate(() => window.A.Off.addDate(window.A.U.today()));
+      await until(a, 'today off', () => window.A.G.offToday());
+      await home(a);
+      await a.waitForSelector('.home-date .off-chip.off-today');
+      await pic(a, 'r42-top-off-today');
+      const h2 = await a.evaluate(() => document.querySelector('.home-hi').getBoundingClientRect().height);
+      assert(h2 <= 48, 'header with the chip: ' + h2);
+      await a.click('.home-date .off-chip.off-today');
+      await a.waitForSelector('#toasts .toast:has-text("مفيش ورد مطلوب")', { timeout: 5000 });
+      await a.evaluate(() => window.A.Off.removeDate(window.A.U.today()));
+      await until(a, 'today back', () => !window.A.G.offToday());
+      const tom = await a.evaluate(() => window.A.U.addDays(window.A.U.today(), 1));
+      await a.evaluate((d) => window.A.Off.addDate(d), tom);
+      await home(a);
+      await a.waitForSelector('.home-date .off-chip.off-next');
+      await pic(a, 'r42-top-off-tomorrow');
+      await a.evaluate((d) => window.A.Off.removeDate(d), tom);
+      return JSON.stringify(hi);
     });
 
     await step('No errors in the console', async () => {

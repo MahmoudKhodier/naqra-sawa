@@ -242,6 +242,39 @@
     V.menu(items);
   };
 
+  /* The book page's bar shows where the others reading it are (owner's pick, 2026-12-03), books I read or not:
+     each face at the page they are reading on, and a line «⁨سارة⁩ في ص ٣٠ • … • الحلقة في الورد ٦». */
+  const bpOthers = (b, sp) =>
+    G.readers(b)
+      .filter((u) => u !== S.me)
+      .map((u) => {
+        const p = D.prog(b.id, u);
+        const page = p && p.finished ? sp.to : Math.min((p && p.last) || 0, sp.to);
+        return { u, page, on: !!p && (p.finished || page > sp.from || (p.seen || []).length > 0) };
+      })
+      .filter((x) => x.on)
+      .sort((x, y) => y.page - x.page);
+  function bpFaces(b, sp) {
+    if (!sp || !sp.n) return '';
+    const at = new Map();
+    for (const o of bpOthers(b, sp)) {
+      const k = Math.round(U.clamp((o.page - sp.from + 1) / sp.n, 0, 1) * 1000) / 10;
+      if (!at.has(k)) at.set(k, []);
+      at.get(k).push(o.u);
+    }
+    return [...at].map(([k, us]) => `<b class="wb-o" style="--x:${k}%">${us.slice(0, 3).map((u) => D.avatar(u, 'xs')).join('')}${us.length > 3 ? `<i>+${L.num(us.length - 3)}</i>` : ''}</b>`).join('');
+  }
+  function bpWho(b, sp, ws) {
+    if (!sp || !sp.n || (b.status || 'reading') === 'done') return '';
+    const os = bpOthers(b, sp);
+    if (!os.length) return '';
+    const parts = os.slice(0, 3).map((o) => `<b>⁨${esc(D.name(o.u))}⁩</b> ${L(`في ص ${L.num(Math.max(o.page, sp.from))}`, `on p. ${Math.max(o.page, sp.from)}`, `في ص ${L.num(Math.max(o.page, sp.from))}`)}`);
+    if (os.length > 3) parts.push(L(`و${L.num(os.length - 3)} كمان`, `and ${os.length - 3} more`, `و${L.num(os.length - 3)} آخرون`));
+    const cp = ws.length > 1 && V.circlePlace ? V.circlePlace(b, ws) : null;
+    if (cp) parts.push(L(`الحلقة في الورد ${L.num(cp.k + 1)}`, `the circle is on portion ${cp.k + 1}`, `الحلقة في الورد ${L.num(cp.k + 1)}`));
+    return `<p class="bp-who">${parts.join(' • ')}</p>`;
+  }
+
   /* ---------- book page ---------- */
   V.screens.book = (id, opts = {}) => {
     const b = S.books.get(id);
@@ -277,7 +310,8 @@
           </div>
         </div>
         <div class="card bp-card">
-          <div class="bp-prog">${V.bar(pct, pct >= 1 ? 'jade' : 'lapis')}<b>${L(`قريت ${L.num(Math.round(pct * 100))}٪`, `${Math.round(pct * 100)}% read`, `قرأت ${L.num(Math.round(pct * 100))}٪`)}</b></div>
+          <div class="bp-prog"><span class="bp-track">${V.bar(pct, pct >= 1 ? 'jade' : 'lapis')}${bpFaces(b, sp)}</span><b>${L(`قريت ${L.num(Math.round(pct * 100))}٪`, `${Math.round(pct * 100)}% read`, `قرأت ${L.num(Math.round(pct * 100))}٪`)}</b></div>
+          ${bpWho(b, sp, ws)}
           ${b.pages ? `<p class="bp-time">${icon('clock')}<span>${pct > 0 && pct < 1 ? L(`فاضل حوالي ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} من ${G.timeText(G.minutesFor(sp.n))}`, `About ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} left of ${G.timeText(G.minutesFor(sp.n))}`, `بقي نحو ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} من ${G.timeText(G.minutesFor(sp.n))}`) : L(`الكتاب كله حوالي ${G.timeText(G.minutesFor(sp.n))}`, `The whole book takes about ${G.timeText(G.minutesFor(sp.n))}`, `الكتاب كله نحو ${G.timeText(G.minutesFor(sp.n))}`)}</span></p>` : ''}
           ${bpForecast(b)}
           ${out && D.canWrite() ? `<button class="btn big full bp-join" data-act="book-join" data-b="${esc(b.id)}">${icon('users')}${L('اقرا معاهم', 'Read with them', 'اقرأ معهم')}</button>` : ''}

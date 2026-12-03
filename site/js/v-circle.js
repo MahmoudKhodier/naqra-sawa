@@ -54,6 +54,8 @@
     items.push({ ic: 'share', t: L('اعزم صحابك', 'Invite friends', 'ادعُ أصدقاءك'), fn: () => V.actions.invite && V.actions.invite() });
     if (V.circleMenu) items.push({ ic: 'users', t: L('حلقاتي (بدّل أو اعمل جديدة)', 'My circles (switch or create)', 'حلقاتي (بدّل أو أنشئ حلقة جديدة)'), fn: () => V.actions['circle-menu']() });
     items.push({ ic: 'bolt', t: L('إزاي أكسب XP؟', 'How do I earn XP?', 'كيف أكسب XP؟'), fn: () => V.actions['xp-help']() });
+    // the same steps as Settings › الحلقة (the owner first picks who takes the circle; owner, 2026-12-03)
+    if (A.P.role && A.P.role() && V.actions['leave-circle']) items.push({ ic: 'logout', cls: 'leave', danger: true, t: L('اخرج من الحلقة', 'Leave the circle', 'غادر الحلقة'), fn: () => V.actions['leave-circle']() });
     V.menu(items);
   };
 

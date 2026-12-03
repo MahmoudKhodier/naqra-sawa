@@ -470,9 +470,10 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .screen[data-route="home"] { padding-top: 12px; }
 /* the greeting and the date on one short line: the main card starts right under the top bar */
 .home-hi { margin: 0; }
-.home-hi > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; }
-.home-hi h1 { font-size: var(--fs-title); }
-.home-hi p { margin: 0; font-size: var(--fs-sm); }
+.home-hi .vh, .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.home-date { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-height: 32px; font-size: var(--fs-sm); font-weight: 600; color: var(--ink2); }
+.off-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 10px; border-radius: 99px; font: inherit; font-size: var(--fs-sm); font-weight: 700; color: var(--jade-t); background: color-mix(in srgb, var(--jade) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--jade) 30%, transparent); cursor: pointer; position: relative; }
+.off-chip::after { content: ''; position: absolute; inset: -7px -2px; }
 .home { display: flex; flex-direction: column; gap: 14px; max-width: 640px; margin: 0 auto; }
 .home-main, .home-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 @media (min-width: 1000px) { .home { max-width: 680px; } } /* one column everywhere: the main card, quiet rows, then who is where */
@@ -537,6 +538,12 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .wb-cap { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; column-gap: 10px; }
 .wb-cap b { font-size: var(--fs-sm); font-weight: 700; }
 .wb-cap small { font-size: var(--fs-cap); font-weight: 600; color: var(--jade-t); }
+.wb-who, .bp-who { font-size: var(--fs-cap); font-weight: 600; color: var(--ink2); line-height: 1.5; }
+.wb-who b, .bp-who b { color: var(--ink); font-weight: 700; }
+.bp-who { margin: 8px 0 0; }
+.bp-track { position: relative; display: flex; flex: 1; min-width: 40px; align-items: center; }
+.bp-track .bar { overflow: hidden; }
+.bp-track .wb-o { z-index: 1; }
 .hero-acts { display: flex; gap: 10px; }
 .hero-acts .btn.big { min-height: 54px; border-radius: 16px; font-size: var(--fs-lg); }
 .hero-acts .cta { flex: 1; }
@@ -1316,7 +1323,7 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 /* progress, time, forecast and the read button in one card */
 .bp-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 14px 14px; }
 .bp-card .bp-prog { margin: 0; max-width: none; }
-.bp-card .bp-prog b { white-space: nowrap; font-size: var(--fs-body); }
+.bp-card .bp-prog > b { white-space: nowrap; font-size: var(--fs-body); }
 .bp-card .bp-time { margin: 0; color: var(--ink2); }
 .bp-fc { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: var(--fs-cap); font-weight: 700; color: var(--jade-t); line-height: 1.5; }
 .bp-fc .ic { width: 15px; height: 15px; flex: none; margin-top: .2em; }
@@ -1615,11 +1622,6 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .wc-now-f .av + .av { margin-inline-start: -6px; }
 .wc-now-f small { margin-inline-start: 6px; color: var(--ink3); }
 .wc-now-go { width: 16px; height: 16px; flex: none; color: var(--ink3); }
-.off-banner { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: var(--r-md); background: color-mix(in srgb, var(--jade) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--jade) 30%, transparent); }
-.off-banner .ob-ic { font-size: 1.25rem; line-height: 1; flex: none; }
-.off-banner p { margin: 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--ink2); min-width: 0; }
-.off-banner b { color: var(--jade-t); margin-inline-end: 2px; }
-.off-next { margin: 0 4px 10px; font-size: var(--fs-sm); font-weight: 600; color: var(--jade-t); cursor: pointer; }
 .offs h4 { display: flex; align-items: center; gap: 6px; margin: 14px 0 8px; font-size: var(--fs-body); }
 .offs h4 .ic { width: 17px; height: 17px; color: var(--ink3); }
 .off-wk { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }

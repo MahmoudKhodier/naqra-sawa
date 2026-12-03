@@ -205,12 +205,11 @@
     // One order, one rhythm: the main card first (the read button is always the first thing to tap), then quiet
     // one-line rows (cheers, today's quests) that open in place or in a sheet, then who is where.
     // the page's title, like the other tabs: the greeting and the date (the top bar above is the same everywhere)
-    const date = `${esc(L.day(U.today()))}${V.showHijri && V.showHijri() && L.hijriShort ? ` • ${esc(L.hijriShort())}` : ''}`;
+    const date = `${esc(L.weekdayLong(U.today()))} ${esc(L.dayShort(U.today()))}${V.showHijri && V.showHijri() && L.hijriShort ? ` • ${esc(L.hijriShort())}` : ''}`;
     return `<div class="home simple">
-      <header class="page-head home-hi"><div><h1>${V.greeting()}</h1><p class="muted">${date}</p></div></header>
+      <header class="page-head home-hi"><h1 class="vh">${L('اليوم', 'Today')}</h1><p class="home-date">${date}${V.offBanner ? V.offBanner() : ''}</p></header>
       <div class="home-main">
         ${A.Upd ? A.Upd.banner() : ''}
-        ${V.offBanner ? V.offBanner() : ''}
         ${V.sections('home', { primary, reading })}
         ${list.length > 1 ? bookTabs(list, cur) : ''}
         ${mine ? myCard(cur) : primary ? heroCard(primary) : fresh ? startList() : othersN() ? othersCard() : noBooks()}
@@ -426,6 +425,7 @@
   /* Where the circle really is in a book: the portion the middle member (of those who started it) is on. `late`
      when that is 3+ portions behind the calendar and most of them are that far behind (Fable's note, notes36): then
      «الحلقة في الورد ٢٧» would be untrue, it is the plan that is there. */
+  V.circlePlace = (b, ws = G.wirds(b)) => circlePlace(b, ws);
   function circlePlace(b, ws) {
     if (ws.length < 2) return null;
     const today = U.today();
@@ -460,6 +460,10 @@
     const preN = s0.k === 'join' || s0.k === 'catch' ? sts.slice(0, s0.i).filter((s) => s === 'pre' || s === 'skip').length : 0;
     const meN = doneN + preN;
     const pos = (n) => Math.round((Math.min(ws.length, Math.max(0, n)) / ws.length) * 1000) / 10;
+    // my mark and everyone's face where they really are (owner's pick «ب», 2026-12-03): the page each reached, not
+    // only the portions marked finished; my green stays the portions I finished
+    const mine = G.placeOf(b) || { x: meN, page: 0 };
+    const meX = Math.max(meN, mine.x);
     const grp = G.groupCurrent(b);
     const gi = grp ? ws.indexOf(grp) : -1;
     const planOver = !grp || grp.due < U.today();
@@ -472,26 +476,45 @@
     // everyone else reading it, each at the portion they are on (owner, 2026-12-01: in place of the one 👥 mark,
     // which left the circle a puzzle); the same place shares one spot, three faces at most and «+N»
     const at = new Map();
+    const ahead = [], level = [], back = [];
     for (const u of G.readers(b)) {
       if (u === S.me) continue;
-      const c = G.myCurrent(b, u);
-      const i = c ? ws.indexOf(c) : ws.length;
-      if (!at.has(i)) at.set(i, []);
-      at.get(i).push(u);
+      const pl = G.placeOf(b, u) || { x: 0, page: 0 };
+      const k = pos(pl.x);
+      if (!at.has(k)) at.set(k, []);
+      at.get(k).push(u);
+      (pl.page > mine.page ? ahead : pl.page < mine.page ? back : level).push([u, pl.page - mine.page]);
     }
     const others = [...at]
       .sort((x, y) => x[0] - y[0])
-      .map(([i, us]) => `<b class="wb-o${pos(i) === pos(meN) ? ' with-me' : ''}" style="--x:${pos(i)}%">${us.slice(0, 3).map((u) => D.avatar(u, 'xs')).join('')}${us.length > 3 ? `<i>+${L.num(us.length - 3)}</i>` : ''}</b>`)
+      .map(([k, us]) => `<b class="wb-o${k === pos(meX) ? ' with-me' : ''}" style="--x:${k}%">${us.slice(0, 3).map((u) => D.avatar(u, 'xs')).join('')}${us.length > 3 ? `<i>+${L.num(us.length - 3)}</i>` : ''}</b>`)
       .join('');
+    const who = whoLine(ahead, level, back);
     const cap = doneN
       ? L(`${L.count(doneN, 'wird')} ورا ضهرك 💪`, `${doneN} portion${doneN > 1 ? 's' : ''} behind you 💪`, `وراءك ${L.count(doneN, 'wird', 'nom')} 💪`)
       : L('أول ورد هيبقى ورا ضهرك قريب 💪', 'Your first portion will soon be behind you 💪', 'قريبًا يصير أول ورد وراءك 💪');
     const circleT = ci >= 0 ? L(`الحلقة في الورد ${L.num(ci + 1)}`, `The circle is on portion ${ci + 1}`, `الحلقة في الورد ${L.num(ci + 1)}`) : '';
-    const label = `${L(`الأوراد: ${L.num(doneN)} من ${L.num(ws.length)} خلصوا`, `Portions: ${doneN} of ${ws.length} done`, `الأوراد المنتهية: ${L.num(doneN)} من ${L.num(ws.length)}`)}${circleT ? ` • ${circleT}` : ''}`;
+    const label = `${who ? `${who.replace(/<[^>]+>/g, '')} • ` : ''}${L(`الأوراد: ${L.num(doneN)} من ${L.num(ws.length)} خلصوا`, `Portions: ${doneN} of ${ws.length} done`, `الأوراد المنتهية: ${L.num(doneN)} من ${L.num(ws.length)}`)}${circleT ? ` • ${circleT}` : ''}`;
     return `<button class="wbar" data-go="book-${esc(b.id)}" aria-label="${label}">
-      <span class="wb-track" aria-hidden="true"><i class="wb-fill" style="width:${pos(meN)}%"></i>${preN ? `<i class="wb-pre" style="width:${pos(preN)}%"></i>` : ''}${others}<b class="wb-me" style="--x:${pos(meN)}%">${D.avatar(S.me, 'xs')}</b></span>
+      <span class="wb-track" aria-hidden="true"><i class="wb-fill" style="width:${pos(meN)}%"></i>${preN ? `<i class="wb-pre" style="width:${pos(preN)}%"></i>` : ''}${others}<b class="wb-me" style="--x:${pos(meX)}%">${D.avatar(S.me, 'xs')}</b></span>
       <span class="wb-cap" aria-hidden="true"><b>${cap}</b>${withCircle ? `<small>${L('إنت مع الحلقة 👏', "You're with the circle 👏", 'أنت مع الحلقة 👏')}</small>` : ''}</span>
+      ${who ? `<span class="wb-who">${who}</span>` : ''}
     </button>`;
+  }
+  /* «⁨سارة⁩ قدامك بـ٣ صفحات • ٢ وراك»: who is ahead of me, with me and behind me in a book, by the page reached. */
+  function whoLine(ahead, level, back) {
+    if (!ahead.length && !level.length && !back.length) return '';
+    const nm = (u) => `⁨${esc(D.name(u))}⁩`;
+    const by = (d) => (d === 1 ? L('بصفحة', 'by a page', 'بصفحة') : L(`ب${d === 2 ? '' : 'ـ'}${L.count(d, 'page')}`, `by ${L.count(d, 'page')}`, `بـ${L.count(d, 'page')}`));
+    const parts = [];
+    if (!ahead.length) parts.push(`<b>${L('مفيش حد قدامك', 'No one is ahead of you', 'لا أحد أمامك')}</b>`);
+    else if (ahead.length === 1) parts.push(`<b>${L(`${nm(ahead[0][0])} قدامك ${by(ahead[0][1])}`, `${nm(ahead[0][0])} is ahead ${by(ahead[0][1])}`, `${nm(ahead[0][0])} أمامك ${by(ahead[0][1])}`)}</b>`);
+    else parts.push(`<b>${L(`${L.num(ahead.length)} قدامك`, `${ahead.length} ahead of you`, `${L.num(ahead.length)} أمامك`)}</b>`);
+    if (level.length === 1) parts.push(L(`${nm(level[0][0])} معاك`, `${nm(level[0][0])} is with you`, `${nm(level[0][0])} معك`));
+    else if (level.length) parts.push(L(`${L.num(level.length)} معاك`, `${level.length} with you`, `${L.num(level.length)} معك`));
+    if (back.length === 1) parts.push(L(`${nm(back[0][0])} وراك`, `${nm(back[0][0])} is behind you`, `${nm(back[0][0])} خلفك`));
+    else if (back.length) parts.push(L(`${L.num(back.length)} وراك`, `${back.length} behind you`, `${L.num(back.length)} خلفك`));
+    return parts.join(' • ');
   }
 
   /* Where everyone is inside the current portion: a track from its first page to its last. */

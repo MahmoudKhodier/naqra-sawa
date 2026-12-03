@@ -192,7 +192,7 @@ const sheetText = (p) => p.textContent('.rg-sheet');
     await step('Before: سارة\'s book page says «قريت ٩٠٪» (108 of the file\'s 120 pages), «التقدّم» the same', async () => {
       before = await plan(a, bookId);
       await bookPage(s, bookId);
-      const t = await s.textContent('.bp-prog b');
+      const t = await s.textContent('.bp-prog > b');
       assert(/قريت ٩٠٪/.test(t), 'before: ' + t);
       await pic(s, '01-book-before', { marks: [['.bp-prog', 1], ['.bp-time', 2], ['.bp-meta', 3]] });
       return t;
@@ -290,7 +290,7 @@ const sheetText = (p) => p.textContent('.rg-sheet');
       await bookPage(s, bookId);
       const meta = await s.textContent('.bp-meta');
       assert(/ص ١–١٠٥/.test(meta), 'meta: ' + meta);
-      const t = await s.textContent('.bp-prog b');
+      const t = await s.textContent('.bp-prog > b');
       assert(/قريت ٩٣٪/.test(t), '٪: ' + t); // 98 of 105
       await closeAll(s);
       await s.evaluate(() => window.A.V.go('circle', { seg: 'feed' }));
@@ -442,7 +442,7 @@ const sheetText = (p) => p.textContent('.rg-sheet');
     await step('٪ at the plan\'s end: سارة read 8–115 = the whole book: 100٪ on the book page, «التقدّم», «كتبنا» and the race «الكتاب كله»', async () => {
       await until(s, 'her copy', (id) => { const b = window.A.S.books.get(id); return b.range && b.range.from === 8 && b.range.to === 115; }, bookId, 15000);
       await bookPage(s, bookId);
-      const t = await s.textContent('.bp-prog b');
+      const t = await s.textContent('.bp-prog > b');
       assert(/قريت ١٠٠٪/.test(t), 'book page: ' + t);
       const time = await s.textContent('.bp-time');
       assert(/الكتاب كله حوالي/.test(time), 'time: ' + time);
