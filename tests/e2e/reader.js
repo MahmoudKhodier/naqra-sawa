@@ -417,14 +417,17 @@ async function pickOpt(p, act, v) {
       // a paste longer than the box allows says so
       await compose();
       await p.waitForSelector('#nk-text');
-      const warned = await p.evaluate(() => {
+      await p.evaluate(() => {
         const ta = document.getElementById('nk-text');
         const dt = new DataTransfer();
         dt.setData('text/plain', 'x'.repeat(+ta.getAttribute('maxlength') + 5));
         ta.focus();
         ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
-        return [...document.querySelectorAll('.toast')].some((t) => /أطول من المسموح/.test(t.textContent));
       });
+      // the warning cuts in front of a message already on screen («اتحفظت ليك لوحدك»), after it slides away
+      const warned = await p
+        .waitForFunction(() => [...document.querySelectorAll('.toast')].some((t) => /أطول من المسموح/.test(t.textContent)), null, { timeout: 4000 })
+        .then(() => true, () => false);
       assert(warned, 'no warning for a paste that does not fit');
       await closeSheets(p);
       // the card shows the start and «اقرأ الباقي», which opens the whole note

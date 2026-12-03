@@ -64,7 +64,7 @@ const WATCH = () => {
 };
 const toasts = (p) => p.evaluate(() => window.__toasts.slice());
 const ticks = async (p) => (await toasts(p)).filter((x) => /qtick/.test(x.cls));
-const quests = (p) => p.evaluate(() => window.A.Q.list().map((x) => ({ id: x.id, text: x.text.replace(/<[^>]+>/g, ''), done: x.done, bonus: x.bonus })));
+const quests = (p) => p.evaluate(() => window.A.Q.list().map((x) => ({ id: x.id, text: (x.words || x.text).replace(/<[^>]+>/g, ''), done: x.done, bonus: x.bonus })));
 const VP = { viewport: { width: 390, height: 844 } };
 const ctx = {};
 
@@ -345,10 +345,11 @@ const ctx = {};
     await step('English and فصحى words; no console errors', async () => {
       await a.evaluate(async () => {
         const { D, U, S } = window.A;
-        // a fresh set with nothing done, to see the next-quest line
+        // a fresh set with nothing done, to see the next-quest line (and today not recorded: a recorded day shows every quest done)
+        await D.updateMe((m) => { const all = Object.assign({}, m.questDays || {}); delete all[U.today()]; return { questDays: all }; });
         const bid = [...S.books.keys()][0];
         const w = S.books.get(bid).wirds[1];
-        await D.privUpdate((c) => Object.assign(c, { quests: { d: U.today(), list: [{ k: 'wird', b: bid, w: w.id }, { k: 'talk' }, { k: 'askW', b: bid, w: w.id }, { k: 'more', n: 30, bonus: 1 }], swap: 0 } }));
+        await D.privUpdate((c) => Object.assign(c, { quests: { d: U.today(), list: [{ k: 'read', n: 500 }, { k: 'talk' }, { k: 'askW', b: bid, w: w.id }, { k: 'more', n: 30, bonus: 1 }], swap: 0 } }));
         window.A.L.set('en');
         window.A.V.render();
       });

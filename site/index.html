@@ -2239,7 +2239,7 @@ html { overscroll-behavior-y: contain; }
 .hl-tag i, .pinb i { min-width: 18px; height: 18px; border-radius: 9px; background: var(--rubric); color: #fff; font: 700 10px/18px var(--f-ui); font-style: normal; padding: 0 4px; text-align: center; }
 .pinb { position: absolute; transform: translate(-50%, -100%); display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 14px 14px 14px 3px; background: var(--c); box-shadow: 0 3px 10px rgb(0 0 0 / .25); }
 .pinb.priv { background: #fff; border: 2px dotted var(--c); }
-.pinb { touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.pinb { z-index: 1; touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; } /* a pin always above a highlight drawn after it (a pin under one could not be held or tapped) */
 .pinb.moving { z-index: 3; transform: translate(-50%, -100%) scale(1.25); box-shadow: 0 10px 24px rgb(0 0 0 / .35); transition: transform .12s; }
 .pinb.moved { outline: 2px dashed color-mix(in srgb, var(--c) 70%, #000); outline-offset: 2px; }
 .nt-movehint { display: flex; gap: 6px; align-items: flex-start; color: var(--ink2); font-size: var(--fs-cap); margin: 8px 0 0; padding: 8px 10px; border-radius: 12px; background: var(--lapis-s); border: 1px solid color-mix(in srgb, var(--lapis) 30%, var(--line)); }
