@@ -1044,6 +1044,36 @@
       }
       applyDoc(Array.isArray(row) ? row[0] : row);
     }
+    /* My private documents (data/users/<me>/priv: private notes, bookmarks, «وقفت هنا», the day's quests, …) are merged
+       on the server too (RPC my_doc_merge): patch / drop as above, init = the whole doc the phone built, written when
+       there is none yet. So a phone that has not caught up never erases what another device of mine wrote. Without the
+       RPC (the migration not applied yet) the whole doc is written, as before. */
+    let noMyRpc = false;
+    const isMyCol = (col) => col === `data/users/${me}` || String(col).startsWith(`data/users/${me}/`);
+    async function writeMyDoc(path, patch, drop, init) {
+      if (!isObj(patch) || (drop && !Array.isArray(drop)) || (init && !isObj(init))) throw err('invalid_argument', 'bad merge');
+      const r = route(path);
+      if (r.kind !== 'doc' || !isMyCol(r.col)) throw err('invalid_argument', 'only my own private documents');
+      drop = (drop || []).filter((p) => Array.isArray(p) && p.length && p.every((k) => typeof k === 'string'));
+      const k = r.col + '|' + r.id;
+      const prev = st.docs.get(k);
+      const data = freeze(prev ? patchWith(prev.data, clone(patch), drop) : clone(init || patch));
+      if (noMyRpc) return writeSet(path, data);
+      st.docs.set(k, { col: r.col, id: r.id, data, at: prev && prev.at });
+      touch(r.col);
+      const { data: row, error } = await client.rpc('my_doc_merge', { p_circle: C, p_col: r.col, p_id: r.id, p_patch: patch, p_drop: drop, p_init: init || null });
+      if (error) {
+        if (prev) st.docs.set(k, prev);
+        else st.docs.delete(k);
+        touch(r.col);
+        if (rpcMissing(error)) {
+          noMyRpc = true;
+          return writeSet(path, data);
+        }
+        throw mapErr(error);
+      }
+      applyDoc(Array.isArray(row) ? row[0] : row);
+    }
     async function writeDelete(path) {
       const r = route(path);
       if (r.kind !== 'doc') throw err('invalid_argument', 'cannot delete this document');
@@ -1118,7 +1148,12 @@
         get: async () => docSnap(path, readDoc(path)),
         set: (body) => serial(path, () => writeSet(path, body)),
         update: (patch) => serial(path, () => writeUpdate(path, patch)),
-        merge: route(path).kind === 'profile' || route(path).kind === 'circle' ? (patch, drop, add) => serial(path, () => writeMerge(path, patch, drop, add)) : undefined,
+        merge:
+          route(path).kind === 'profile' || route(path).kind === 'circle'
+            ? (patch, drop, add) => serial(path, () => writeMerge(path, patch, drop, add))
+            : route(path).kind === 'doc' && isMyCol(route(path).col) && !isProgCol(route(path).col)
+              ? (patch, drop, add, init) => serial(path, () => writeMyDoc(path, patch, drop, init))
+              : undefined,
         mergeProg: route(path).kind === 'doc' && isProgCol(route(path).col) ? (patch, drop, ranges, init) => serial(path, () => writeProg(path, patch, drop, ranges, init)) : undefined,
         delete: () => serial(path, () => writeDelete(path)),
         onSnapshot(next) {

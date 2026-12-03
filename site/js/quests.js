@@ -125,28 +125,63 @@
 
   /* ---------- the day's set: picked once, kept in my private doc ---------- */
   const ready = () => ['members', 'books', 'prog', 'notes', 'shelf', 'pokes', 'priv', 'heads'].every((k) => S.loaded[k]);
-  let local = null; // until the private doc has it
+  /* The set is saved only from fresh data: everything loaded, the first refresh from the server done and my private
+     doc come from the server (D.privReady), so a phone opened on an old copy never saves a set picked from it, and a
+     set another phone already saved today is used as it is. Before that the set shows without being saved. */
+  let local = null; // the set picked (or swapped) here, until my private doc has it
+  let saving = false; // the first set's save is on its way
+  let failedAt = 0; // its last save failed then: tried again on a later render (RETRY on) or when back online
+  const RETRY = 15000;
+  function saveFirst(st) {
+    if (saving || !D.canWrite() || navigator.onLine === false || (failedAt && Date.now() - failedAt < RETRY)) return;
+    saving = true;
+    D.privUpdate((cur) => (cur.quests && cur.quests.d === st.d && Array.isArray(cur.quests.list) ? null : Object.assign(cur, { quests: st })))
+      .then(
+        () => (failedAt = 0),
+        () => (failedAt = Date.now()),
+      )
+      .then(() => {
+        saving = false;
+        // a render to try again (the set shown may be a new copy of it: the optimistic write came and went)
+        if (failedAt) setTimeout(() => local && !local.swap && local.d === st.d && D.bump(), RETRY + 50);
+      });
+  }
+  window.addEventListener('online', () => {
+    failedAt = 0;
+    if (local && !local.swap) D.bump();
+  });
   Q.state = () => {
     const day = U.today();
     const kept = S.priv && S.priv.quests && S.priv.quests.d === day && Array.isArray(S.priv.quests.list) ? S.priv.quests : null;
-    // a swap made here shows at once, before my private doc comes back with it
-    if (local && local.d === day && (!kept || (local.swap || 0) > (kept.swap || 0))) return local;
+    if (local && local.d !== day) local = null;
+    if (local) {
+      // a swap made here shows at once, before my private doc comes back with it
+      if (kept && (local.swap || 0) <= (kept.swap || 0)) local = null; // the server has it (or another phone's set)
+      else if (kept) return local;
+      else {
+        if (!local.swap) saveFirst(local); // the first set not saved yet: try again
+        return local;
+      }
+    }
     if (kept) return kept;
     const st = generate(day);
-    if (!ready()) return st; // not everything is here yet: pick for real once it is
+    if (!ready() || !D.privReady()) return st; // not everything is here yet, or not from the server: pick for real once it is
     local = st;
-    if (D.canWrite()) D.privUpdate((cur) => (cur.quests && cur.quests.d === day ? cur : Object.assign(cur, { quests: st }))).catch(() => {});
+    saveFirst(st);
     return st;
   };
   /* For tests: pick today's quests again from what there is now. */
   Q._reset = async () => {
     local = null;
+    failedAt = 0;
     if (D.canWrite()) await D.privUpdate((c) => Object.assign(c, { quests: null })).catch(() => {});
   };
-  /* Swap a people or reflection quest for another (once a day). */
+  /* Swap a people or reflection quest for another (once a day). A swap that can't be saved is taken back (the swap is
+     not used up) with the usual «not saved» message. */
   Q.swap = async (i) => {
     const st = Q.state();
     if (st.swap || !st.list[i] || i === 0 || st.list[i].bonus) return;
+    if (!D.canWrite() || !D.privReady()) return D.notSaved(); // not from the server yet: a swap now could undo another phone's
     const r = U.rng(U.hash(S.me + '|swap|' + st.d));
     const cur = st.list[i];
     // another kind first (a different person or thing to do), the generic one only when there's nothing else
@@ -155,9 +190,16 @@
     if (!next) return U.toast(L('مفيش مهمة تانية النهارده', 'No other quest today', 'لا مهمة أخرى اليوم'));
     const list = st.list.slice();
     list[i] = next;
-    local = Object.assign({}, st, { list, swap: 1 });
+    const before = local;
+    const mine = (local = Object.assign({}, st, { list, swap: 1 }));
     V.render();
-    if (D.canWrite()) await D.privUpdate((c) => Object.assign(c, { quests: local })).catch(() => {});
+    try {
+      await D.privUpdate((c) => Object.assign(c, { quests: mine }));
+    } catch (e) {
+      if (local === mine) local = before && !before.swap ? before : null; // back to the set as it was
+      V.render();
+      D.notSaved(e);
+    }
   };
 
   /* ---------- how far each one is ---------- */

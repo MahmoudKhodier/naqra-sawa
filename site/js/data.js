@@ -149,13 +149,18 @@
     listen(db.collection('evrx'), 'evrx', (s) => (S.evrx = toMap(s))); // reactions to news events (rx.js)
     listen(db.collection('heads'), 'heads', (s) => (S.heads = toMap(s))); // «الفهرس» (heads.js)
     listen(db.collection('ink'), 'ink', (s) => (S.ink = toMap(s))); // «قلم» shared with the circle (ink.js)
-    listen(db.doc(`data/users/${S.me}/priv`), 'priv', (s) => (S.priv = s.exists ? s.data() : null));
+    listen(db.doc(`data/users/${S.me}/priv`), 'priv', (s) => {
+      S.priv = s.exists ? s.data() : null;
+      privSnap = true;
+    });
     listen(db.collection(`data/users/${S.me}/my/books`), 'myBooks', (s) => (S.myBooks = toMap(s)));
     listen(db.collection(`data/users/${S.me}/my/prog`), 'myProg', (s) => (S.myProg = toMap(s)));
     listen(db.collection(`data/users/${S.me}/my/notes`), 'myNotes', (s) => (S.myNotes = toMap(s)));
     listen(db.collection(`data/users/${S.me}/my/heads`), 'myHeads', (s) => (S.myHeads = toMap(s)));
     listen(db.collection(`data/users/${S.me}/my/ink`), 'myInk', (s) => (S.myInk = toMap(s))); // «قلم» (ink.js)
   }
+
+  let privSnap = false; // my private doc's listener delivered at least once (D.privReady)
 
   /* ---------- writes (one at a time per document) ---------- */
   const chains = new Map();
@@ -205,14 +210,15 @@
      built from (S.members / S.circle now) goes out, so an old copy on this phone never erases what another device
      or admin wrote (see writeMerge in platform.js). */
   const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-  const changes = (base, body) => {
+  // whole: top-level keys that go as one value when they changed (never mixed key by key with another device's copy)
+  const changes = (base, body, whole) => {
     const drop = [];
     const walk = (a, b, pre) => {
       const out = {};
       for (const k of Object.keys(b)) {
         const v = b[k];
         if (v === undefined) continue;
-        if (isPlain(v) && isPlain(a[k])) {
+        if (isPlain(v) && isPlain(a[k]) && !(whole && !pre.length && whole.includes(k))) {
           const sub = walk(a[k], v, pre.concat(k));
           if (Object.keys(sub).length) out[k] = sub;
         } else if (JSON.stringify(v) !== JSON.stringify(a[k])) out[k] = v;
@@ -229,13 +235,18 @@
     delete c.id;
     return c;
   };
+  /* In my private doc the day's quests ({d, list, swap}) are one set: a phone writes the set it shows, whole, never a
+     mix of its swap with another day's set. */
+  const PRIV_WHOLE = ['quests'];
+  const privPath = () => `data/users/${S.me}/priv`;
   // body: what to write; with add (counters), body leaves them as in base and full is the whole row with them
   const mergeWrite = (path, base, body, add, full) => {
     const ref = S.db.doc(path);
     if (!ref.merge) return ref.set(noId(full || body));
-    const c = changes(noId(base), noId(body));
+    const c = changes(noId(base), noId(body), S.me && path === privPath() ? PRIV_WHOLE : null);
     const plus = add && Object.keys(add).length ? add : null;
-    return c.none && !plus ? null : ref.merge(c.patch, c.drop, plus);
+    // a private doc of mine takes the whole doc too, written when the server has none yet
+    return c.none && !plus ? null : ref.merge(c.patch, c.drop, plus, noId(full || body));
   };
   D.set = (path, body) => {
     if (leaks(path, body)) return Promise.reject(Object.assign(new Error('private book'), { code: 'invalid_argument' }));
@@ -416,12 +427,16 @@
     }
   };
 
-  /* Read-modify-write computed inside the per-document queue, so it always starts from our latest write. */
+  /* Read-modify-write computed inside the per-document queue, so it always starts from our latest write.
+     My private doc (data/users/<me>/priv) is merged on the server: only what fn changed against S.priv as it is now
+     (the copy fn builds from) goes out, dropped keys as paths (my_doc_merge, see writeMyDoc in platform.js). So a phone
+     that has not caught up never erases private notes, bookmarks, «وقفت هنا» or quests another device wrote. */
   D.mutate = (path, fn) =>
     queue(path, () => {
+      const base = path === privPath() ? S.priv || {} : null; // frozen: fn can only build a new copy from it
       const body = fn();
       if (!body) return null;
-      return S.db.doc(path).set(body);
+      return base ? mergeWrite(path, base, body) : S.db.doc(path).set(body);
     });
 
   /* New pages read today, and seconds spent reading. */
@@ -693,7 +708,16 @@
   };
 
   /* My private document (private notes, bookmarks, notes I moved or hid on my screen): fn gets a copy. */
-  D.privUpdate = (fn) => D.mutate(`data/users/${S.me}/priv`, () => fn(Object.assign({}, S.priv || {})));
+  D.privUpdate = (fn) => D.mutate(privPath(), () => fn(Object.assign({}, S.priv || {})));
+  /* My private doc as the server has it: a snapshot came (not an error) and the first refresh has finished, so what
+     S.priv holds is not an old copy cached on this phone. One-time picks saved there (the day's quests) wait for it. */
+  D.privReady = () => !!privSnap && !!S.loaded.priv && D.fresh();
+  /* The app's usual «not saved» message, for a step that rolls back on a failed save (the error's own message, when
+     it has one, already showed). */
+  D.notSaved = (e) => {
+    if (e && /^(invalid_argument|too_large|quota_exceeded|resource_exhausted)$/.test(e.code || '')) return;
+    U.toast(L('ماتحفظش. اتأكد من النت وجرّب تاني', 'Not saved. Check your connection and try again', 'لم يتم الحفظ. تأكد من اتصالك بالإنترنت وحاول مجددًا'), 'warn');
+  };
   D.updateMe = async (patchFn) => {
     if (!D.canWrite()) return;
     const path = `members/${S.me}`;
