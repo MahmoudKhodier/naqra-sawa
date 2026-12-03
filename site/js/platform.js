@@ -120,6 +120,10 @@
     const { error } = await P.sb().rpc('set_member_role', { p_circle: circleId, p_user: uid, p_role: role });
     if (error) throw error;
   };
+  P.transferOwnership = async (circleId, uid) => {
+    const { error } = await P.sb().rpc('transfer_ownership', { p_circle: circleId, p_user: uid });
+    if (error) throw error;
+  };
   P.leaveCircle = async (circleId) => {
     const { error } = await P.sb().rpc('leave_circle', { p_circle: circleId });
     if (error) throw error;
@@ -1186,6 +1190,7 @@
     });
     P.role = (uid) => st.roles.get(uid || me);
     P.joinedAt = (uid) => st.joined.get(uid || me) || ''; // when a member joined this circle (ISO), '' if not known yet
+    P.memberRoles = () => [...st.roles]; // [[uid, role], …] for everyone in this circle
     P.circle = () => st.circle;
 
     /* ---------- files (PDF books) ---------- */

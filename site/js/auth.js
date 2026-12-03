@@ -412,7 +412,7 @@
     const role = P.role ? P.role() : '';
     const installable = !!Auth.installPrompt;
     const apk = P.cfg.apkUrl;
-    return `<div class="set-row"><span>${icon('users')}${L('الحلقة', 'Circle')}: <b dir="auto">${esc((P.circle && P.circle().name) || c.name || '')}</b></span><div class="row-btns" style="margin:0"><button class="btn ghost sm" data-act="circle-menu">${L('بدّل', 'Switch', 'تبديل')}</button>${role && role !== 'owner' ? `<button class="btn ghost sm" data-act="leave-circle">${L('اخرج منها', 'Leave', 'غادرها')}</button>` : ''}</div></div>
+    return `<div class="set-row"><span>${icon('users')}${L('الحلقة', 'Circle')}: <b dir="auto">${esc((P.circle && P.circle().name) || c.name || '')}</b></span><div class="row-btns" style="margin:0"><button class="btn ghost sm" data-act="circle-menu">${L('بدّل', 'Switch', 'تبديل')}</button>${role ? `<button class="btn ghost sm" data-act="leave-circle">${L('اخرج منها', 'Leave', 'غادرها')}</button>` : ''}</div></div>
       ${V.reminderSettings ? V.reminderSettings() : ''}
       ${V.exportSheet && D.canWrite() ? `<div class="set-row"><span>${icon('note')}<span>${L('ملاحظاتي', 'My notes', 'ملاحظاتي')}<small class="muted">${L('نسخة احتياطية ترجّع بيها كل حاجة، أو استورد من نسخة أو Kindle', 'A backup that brings everything back, or import from one or a Kindle', 'نسخة احتياطية تستعيد بها كل شيء، أو استورد من نسخة أو Kindle')}</small></span></span><div class="row-btns" style="margin:0"><button class="btn ghost sm" data-act="set-backup">${L('نسخة احتياطية', 'Backup', 'نسخة احتياطية')}</button><button class="btn ghost sm" data-act="qn-import">${L('استورد', 'Import', 'استورد')}</button></div></div>` : ''}
       ${A.Upd ? A.Upd.settingsRow() : ''}
@@ -420,15 +420,44 @@
       ${apk && !P.native ? `<div class="set-row"><span>${icon('download')}${L('تطبيق أندرويد (APK)', 'Android app (APK)')}</span><a class="btn ghost sm" href="${esc(apk)}" target="_blank" rel="noopener">${L('نزّل', 'Download', 'تنزيل')}</a></div>` : ''}
       <div class="set-row"><span>${icon('user')}<span dir="ltr">${esc(Auth.email || '')}</span></span><button class="btn ghost sm" data-auth="signout">${L('خروج', 'Sign out')}</button></div>`;
   };
-  V.actions['leave-circle'] = async () => {
-    if (!(await V.confirm(L('هتخرج من الحلقة دي. ممكن ترجع بلينك دعوة.', 'You will leave this circle. You can come back with an invite link.', 'ستغادر هذه الحلقة. يمكنك العودة برابط دعوة.'), L('اخرج', 'Leave', 'غادر'), true))) return;
+  const leave = async (heir) => {
     try {
+      if (heir) await P.transferOwnership(A.CIRCLE.id, heir);
       await P.leaveCircle(A.CIRCLE.id);
       U.store.set('circle', null);
       location.reload();
     } catch (e) {
       U.toast(L('ماتعملش', 'Failed', 'تعذّر ذلك'), 'warn');
+      P.resync && P.resync();
     }
+  };
+  /* The owner leaves by handing the circle to someone first (the server never lets a circle go without an owner).
+     The one the server itself would pick comes first: the longest-standing admin, else the longest-standing member. */
+  const pickHeir = () => {
+    const rank = (r) => (r === 'admin' ? 0 : 1);
+    const others = (P.memberRoles ? P.memberRoles() : [])
+      .filter(([uid]) => uid !== S.me)
+      .sort((a, b) => rank(a[1]) - rank(b[1]) || String(P.joinedAt(a[0]) || '~').localeCompare(String(P.joinedAt(b[0]) || '~')));
+    if (!others.length)
+      return U.toast(L('إنت لوحدك في الحلقة، مفيش حد تسلّمهاله', "You're the only one in this circle: there's no one to hand it to", 'أنت وحدك في الحلقة، فلا أحد تسلّمها له'), 'warn');
+    V.menu(
+      others.map(([uid, r], i) => ({
+        ic: 'user',
+        cls: 'heir',
+        v: uid,
+        t: `${esc(D.name(uid))}${r === 'admin' ? ` <small class="muted">${L('مشرف', 'Admin')}</small>` : ''}${i === 0 ? ` <small class="muted">· ${L('مقترح', 'Suggested', 'مقترح')}</small>` : ''}`,
+        fn: async () => {
+          if (!(await V.confirm(L(`الحلقة هتتسلّم لـ⁨${esc(D.name(uid))}⁩، وإنت هتخرج منها. ممكن ترجع بلينك دعوة.`, `⁨${esc(D.name(uid))}⁩ will own the circle and you will leave it. You can come back with an invite link.`, `ستنتقل الحلقة إلى ⁨${esc(D.name(uid))}⁩، وستغادرها أنت. يمكنك العودة برابط دعوة.`), L('سلّمها واخرج', 'Hand over and leave', 'سلّمها وغادر'), true))) return;
+          leave(uid);
+        },
+      })),
+      L('مين يمسك الحلقة بعدك؟', 'Who takes the circle after you?', 'من يتولّى الحلقة بعدك؟'),
+    );
+  };
+  V.actions['leave-circle'] = async () => {
+    if (P.role() === 'owner') return pickHeir();
+    if (!(await V.confirm(L('هتخرج من الحلقة دي. ممكن ترجع بلينك دعوة.', 'You will leave this circle. You can come back with an invite link.', 'ستغادر هذه الحلقة. يمكنك العودة برابط دعوة.'), L('اخرج', 'Leave', 'غادر'), true))) return;
+    leave(null);
   };
 
   /* PWA install prompt (Android Chrome / desktop). */
