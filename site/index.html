@@ -974,6 +974,11 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .q-go small { font: 700 var(--fs-cap) var(--f-disp); color: var(--ink3); font-variant-numeric: tabular-nums; }
 .q-go small .ic { width: 16px; height: 16px; }
 .q-go .bar { flex: none; height: 6px; }
+/* the book a quest is about (quests.js bookLine): its own short line in the quests sheet; after a « • » where the
+   quest is shown on one line */
+.q-bk::before { content: ' • '; }
+.q-go .q-bk { display: block; margin-top: 2px; font: 600 var(--fs-cap)/1.4 var(--f-ui); color: var(--ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q-go .q-bk::before { content: none; }
 .q-swap { flex: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 2px 4px; margin-inline-start: 4px; border-radius: 12px; color: var(--ink3); font: 600 .78rem/1.3 var(--f-ui); }
 .q-swap:hover, .q-swap:active { background: var(--bg2); color: var(--lapis); }
 .q-swap .ic { width: 16px; height: 16px; }
