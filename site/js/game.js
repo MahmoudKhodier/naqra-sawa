@@ -43,6 +43,9 @@
     const r = U.hash(uid + '|chest|' + day) % 10;
     return r < 2 ? 'fz' : r < 5 ? 'xp' : 'wisdom';
   };
+  /* From this day a chest «freeze» that finds the member already holding 2 (the cap) is +15 XP instead (counted
+     in the streak below, so every phone agrees; days before keep the old rule: the freeze was simply lost). */
+  G.CHEST_V2 = '2026-12-04'; // the day it ships (never earlier: XP on past days must not change)
   G.BIG_CHEST_DAYS = 5; // days with all quests in one week (Saturday to Friday) for the big chest
 
   /* ---------- days off («يوم إجازة») ----------
@@ -447,7 +450,7 @@
       booksDone: 0, cheers: 0, votes: 0, questDays: 0, daysRead: 0, maxDay: 0,
       golds: 0, bossWins: 0, bigChests: 0, gifts: 0, pranks: 0, reacts: 0, chars: 0, offReads: 0, heads: 0, fullIndex: 0,
       weekStreak: 0, bestWeekStreak: 0, weekDays: 0, weekNeed: 3, weekLeft: 3, weekAtRisk: false, circleFull: 0,
-      days: {}, byDay: {}, active: new Set(), events: [], questWeek: 0, freezeGifts: new Set(),
+      days: {}, byDay: {}, active: new Set(), events: [], questWeek: 0, freezeGifts: new Set(), fzXp: new Set(),
     };
   }
   const bump = (s, day, key, n = 1) => {
@@ -1165,12 +1168,6 @@
       if (A.Play) s.chars = A.Play.CHARS.filter((c) => A.Play.unlocked(c[0], s.uid)).length;
       for (const [d, n] of Object.entries(s.days)) if (+n > 0 && d <= today && G.isOff(d, offc0)) s.offReads++;
       const pwk = U.addDays(wk, -7);
-      for (const e of s.events) {
-        s.xp += e.xp;
-        if (e.day >= wk) s.week += e.xp;
-        else if (e.day >= pwk) s.prevWeek += e.xp;
-        if (e.day === today) s.todayXp += e.xp;
-      }
       for (const [d, n] of Object.entries(s.days)) {
         if (d >= wk) s.pagesWeek += n;
         else if (d >= pwk) s.pagesPrevWeek += n;
@@ -1198,12 +1195,25 @@
             fz--;
             s.frozen.push(d);
           } else run = 0;
-          if (s.freezeGifts.has(d)) fz = Math.min(2, fz + 1); // a freeze from the day's chest
+          if (s.freezeGifts.has(d)) {
+            // a freeze from the day's chest; from G.CHEST_V2 one that finds the cap full is +15 XP instead
+            if (fz >= 2 && d >= G.CHEST_V2) {
+              s.fzXp.add(d);
+              ev(s, d, G.XP.chestXp, 'chest');
+            } else fz = Math.min(2, fz + 1);
+          }
           best = Math.max(best, run);
         }
       }
       s.streak = run;
       s.freezes = fz;
+      // XP totals last: the streak above may turn a chest freeze into XP
+      for (const e of s.events) {
+        s.xp += e.xp;
+        if (e.day >= wk) s.week += e.xp;
+        else if (e.day >= pwk) s.prevWeek += e.xp;
+        if (e.day === today) s.todayXp += e.xp;
+      }
       s.atRisk = run > 0 && !act(today) && !G.isOff(today, offc);
       s.best = best;
       weekStreak(s, sorted, today);

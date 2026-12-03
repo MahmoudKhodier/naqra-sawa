@@ -20,7 +20,48 @@
     ['العلم صيدٌ والكتابة قيده', 'الإمام الشافعي', 'Knowledge is the catch; writing is its tether', 'al-Shafiʿi'],
     ['بيتٌ بلا كتب كجسدٍ بلا روح', 'شيشرون', 'A room without books is like a body without a soul', 'Cicero'],
     ['الكتب حدائق العلماء', 'مثل عربي', 'Books are the gardens of the learned', 'Arabic proverb'],
+    // round 43: about 40, so a member who opens the chest every day goes weeks before one comes back
+    ['وقُل ربِّ زدني علمًا', 'سورة طه', 'And say: My Lord, increase me in knowledge', 'Surat Ta-Ha'],
+    ['الكتابُ هو الجليسُ الذي لا يُطريك، والصديقُ الذي لا يُغريك', 'الجاحظ', 'A book is the companion who never flatters you and the friend who never leads you astray', 'al-Jahiz'],
+    ['أنا من بدّل بالكُتْبِ الصِّحابا ... لم أجد لي وافيًا إلا الكتابا', 'أحمد شوقي', 'I traded my companions for books; I found none loyal but the book', 'Ahmad Shawqi'],
+    ['قُمْ للمعلّمِ وفِّهِ التبجيلا ... كاد المعلّمُ أن يكون رسولا', 'أحمد شوقي', 'Stand for the teacher and honour him: the teacher is almost a messenger', 'Ahmad Shawqi'],
+    ['العلمُ نورٌ والجهلُ ظلام', 'مثل عربي', 'Knowledge is light and ignorance is darkness', 'Arabic proverb'],
+    ['العلمُ في الصغرِ كالنقشِ على الحجر', 'مثل عربي', 'Learning when young is like carving in stone', 'Arabic proverb'],
+    ['من جدَّ وجد، ومن زرع حصد', 'مثل عربي', 'Who strives, finds; who sows, reaps', 'Arabic proverb'],
+    ['العلمُ بلا عملٍ كالشجرِ بلا ثمر', 'مثل عربي', 'Knowledge without action is a tree without fruit', 'Arabic proverb'],
+    ['خيرُ الكلامِ ما قلَّ ودلّ', 'مثل عربي', 'The best words are few and to the point', 'Arabic proverb'],
+    ['الكتابُ بستانٌ تحمله في جيبك', 'مثل عربي', 'A book is a garden carried in the pocket', 'Arabic proverb'],
+    ['لا تحكم على الكتاب من غلافه', 'مثل', "Don't judge a book by its cover", 'Proverb'],
+    ['العلمُ لا يعطيك بعضَه حتى تعطيَه كلَّك', 'قول مأثور', 'Knowledge gives you part of itself only when you give it all of yourself', 'Old saying'],
+    ['قيمةُ كلِّ امرئٍ ما يُحسنه', 'علي بن أبي طالب', 'Each person is worth what they do well', 'Ali ibn Abi Talib'],
+    ['العلمُ يحرسك وأنت تحرس المال', 'علي بن أبي طالب', 'Knowledge guards you, while you must guard wealth', 'Ali ibn Abi Talib'],
+    ['كلما أدّبني الدهرُ أراني نقصَ عقلي ... وإذا ما ازددتُ علمًا زادني علمًا بجهلي', 'الإمام الشافعي', 'The more I learn, the more I learn how little I know', 'al-Shafiʿi'],
+    ['تعلّمْ فليس المرءُ يولدُ عالمًا ... وليس أخو علمٍ كمن هو جاهلُ', 'الإمام الشافعي', 'Learn: no one is born knowing, and the learned are not like the unlearned', 'al-Shafiʿi'],
+    ['بقدرِ الكدِّ تُكتسَبُ المعالي ... ومن طلب العُلا سهر الليالي', 'الإمام الشافعي', 'Heights are won by toil: who seeks them stays up the nights', 'al-Shafiʿi'],
+    ['المعرفة نفسها قوة', 'فرانسيس بيكون', 'Knowledge itself is power', 'Francis Bacon'],
+    ['القراءة تصنع إنسانًا ممتلئًا، والحوار إنسانًا حاضرَ الذهن، والكتابة إنسانًا دقيقًا', 'فرانسيس بيكون', 'Reading maketh a full man; conference a ready man; and writing an exact man', 'Francis Bacon'],
+    ['بعض الكتب تُتذوَّق، وبعضها يُبتلَع، وقليلٌ منها يُمضَغ ويُهضَم', 'فرانسيس بيكون', 'Some books are to be tasted, others to be swallowed, and some few to be chewed and digested', 'Francis Bacon'],
+    ['القراءة للعقل كالرياضة للجسم', 'ريتشارد ستيل', 'Reading is to the mind what exercise is to the body', 'Richard Steele'],
+    ['قراءة الكتب الجيدة كلها كحديثٍ مع أفضل الناس في القرون الماضية', 'ديكارت', 'The reading of all good books is like a conversation with the finest people of past centuries', 'René Descartes'],
+    ['لم يمرّ بي حزنٌ لم تُذهبه ساعةٌ من القراءة', 'مونتسكيو', "I have never known any distress that an hour's reading did not relieve", 'Montesquieu'],
+    ['أن تتعلّم القراءة يعني أن تُشعل نارًا', 'فيكتور هوغو', 'To learn to read is to light a fire', 'Victor Hugo'],
+    ['اقرأ لكي تعيش', 'فلوبير', 'Read in order to live', 'Gustave Flaubert'],
+    ['العقل ليس وعاءً يُملأ، بل نارٌ تُوقَد', 'بلوتارخ', 'The mind is not a vessel to be filled, but a fire to be kindled', 'Plutarch'],
+    ['لا بدّ أن تكون مخترعًا لتقرأ جيدًا', 'رالف والدو إمرسون', 'One must be an inventor to read well', 'Ralph Waldo Emerson'],
+    ['الكتب أهدأ الأصدقاء وأثبتهم', 'تشارلز إليوت', 'Books are the quietest and most constant of friends', 'Charles W. Eliot'],
+    ['الكتاب يجب أن يكون الفأس التي تكسر البحر المتجمّد فينا', 'فرانتس كافكا', 'A book must be the axe for the frozen sea within us', 'Franz Kafka'],
+    ['تخيّلتُ دائمًا أن الجنّة ستكون نوعًا من المكتبات', 'خورخي لويس بورخيس', 'I have always imagined that Paradise will be a kind of library', 'Jorge Luis Borges'],
+    ['الكتب مرايا: لا ترى فيها إلا ما في داخلك', 'كارلوس زافون', 'Books are mirrors: you only see in them what you already have inside you', 'Carlos Ruiz Zafón'],
+    ['القارئ يعيش ألف حياة قبل أن يموت، ومن لا يقرأ يعيش حياة واحدة', 'جورج ر. ر. مارتن', 'A reader lives a thousand lives before he dies. The man who never reads lives only one', 'George R. R. Martin'],
+    ['إن قرأت ما يقرؤه الجميع فقط، فلن تفكّر إلا كما يفكّر الجميع', 'هاروكي موراكامي', 'If you only read the books that everyone else is reading, you can only think what everyone else is thinking', 'Haruki Murakami'],
+    ['كلما قرأت أكثر عرفت أشياء أكثر، وكلما تعلّمت أكثر ذهبت إلى أماكن أكثر', 'دكتور سوس', 'The more that you read, the more things you will know. The more that you learn, the more places you’ll go', 'Dr. Seuss'],
+    ['لن تجد كوب شاي كبيرًا بما يكفي، ولا كتابًا طويلًا بما يكفي ليرضيني', 'سي. إس. لويس', 'You can never get a cup of tea large enough or a book long enough to suit me', 'C. S. Lewis'],
+    ['جامعتي كانت الكتب، ومكتبة جيدة', 'مالكوم إكس', 'My alma mater was books, a good library', 'Malcolm X'],
   ];
+  /* The day's saying: each member walks the list a day at a time from their own place in it, so none comes back
+     for about forty days. */
+  const wisdomOf = (day) => WISDOM[(U.hash(S.me || '') + Math.floor(U.parseD(day) / 864e5)) % WISDOM.length];
+  V.WISDOM = WISDOM;
 
   /* «اليوم»: one phone screen — today's portion, who is where in it, and a swipeable row of small cards.
      The circle's news, notes and leaderboard live in the «الحلقة» tab. */
@@ -861,13 +902,16 @@
     if (!q.length) return '';
     const n = q.filter((x) => x.done).length;
     const all = n === q.length;
-    const opened = U.store.get('chest:' + S.me, '') === U.today();
+    const opened = !!(A.Q && A.Q.chestOpened());
     const ready = all && !opened;
     const t = ready ? L('افتح الصندوق!', 'Open the chest!', 'افتح الصندوق!') : L('مهام النهارده', "Today's quests", 'مهام اليوم');
     const end = opened ? L('الصندوق اتفتح ✓', 'Chest opened ✓', 'فُتح الصندوق ✓') : L.of(n, q.length);
-    return `<button class="hrow qrow${ready ? ' ready' : ''}${opened ? ' opened' : ''}" data-act="${ready ? 'chest' : 'quests'}">
+    // round 43: the next quest to do, on one line under the title (its words, so a new set shows on Today)
+    const next = all ? null : q.find((x) => !x.done);
+    const sub = next ? `<small class="qr-next">${L('الجاية:', 'Next:', 'التالية:')} <span>${G.questText(next)}</span></small>` : '';
+    return `<button class="hrow qrow${ready ? ' ready' : ''}${opened ? ' opened' : ''}${sub ? ' has-next' : ''}" data-act="${ready ? 'chest' : 'quests'}">
       <span class="qr-ic">${icon(opened ? 'check' : 'chest')}</span>
-      <b class="qr-t">${t}${G.offToday() ? ' 🌴' : ''}</b>
+      <span class="qr-tt"><b class="qr-t">${t}${G.offToday() ? ' 🌴' : ''}</b>${sub}</span>
       <span class="qr-steps" aria-hidden="true">${q.map((x) => `<i class="${x.done ? 'on' : ''}"></i>`).join('')}</span>
       <small class="qr-n">${end}</small>${icon('fwd', 'flip-rtl qr-go')}
     </button>`;
@@ -1015,7 +1059,7 @@
     const bonus = Q ? Q.bonus() : null;
     const n = q.filter((x) => x.done).length;
     const all = n === q.length;
-    const opened = U.store.get('chest:' + S.me, '') === U.today();
+    const opened = !!(Q && Q.chestOpened());
     const now = new Date();
     const mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     const hrs = Math.max(1, Math.ceil((mid - now) / 36e5));
@@ -1053,15 +1097,18 @@
   }
 
   V.actions.chest = () => {
-    U.store.set('chest:' + S.me, U.today());
-    const w = WISDOM[U.hash(S.me + U.today()) % WISDOM.length];
     const c = A.Q ? A.Q.chest() : { reward: 'wisdom' };
+    if (A.Q) A.Q.openChest(); // opened on all my phones (priv), and on this one for older apps
+    else U.store.set('chest:' + S.me, U.today());
+    const w = wisdomOf(U.today());
     U.chime('big');
     if (c.big) U.confetti(1.2);
     const lines = [`<span class="gold-t">${L('مهام النهارده', 'Daily quests', 'مهام اليوم')} <b>${L.xp(G.XP.quests)}</b></span>`];
     if (c.bonus) lines.push(`<span class="gold-t">${L('المهمة الإضافية', 'Bonus quest', 'المهمة الإضافية')} <b>${L.xp(G.XP.bonus)}</b></span>`);
-    if (c.reward === 'xp') lines.push(`<span class="gold-t">${L('مفاجأة الصندوق', 'Chest surprise', 'مفاجأة الصندوق')} <b>${L.xp(G.XP.chestXp)}</b></span>`);
-    if (c.reward === 'fz') lines.push(`<span class="sky-t">${icon('snow')}${L('حماية للسلسلة: لو فوّت يوم، سلسلتك محمية', 'A streak freeze: miss a day and your streak is safe', 'حماية للسلسلة: إن فاتك يوم فسلسلتك محمية')}</span>`);
+    // from G.CHEST_V2: a freeze while I already hold two (the cap) is +15 XP instead (game.js counts it)
+    if (c.reward === 'xp' || (c.reward === 'fz' && c.fzXp)) lines.push(`<span class="gold-t">${L('مفاجأة الصندوق', 'Chest surprise', 'مفاجأة الصندوق')} <b>${L.xp(G.XP.chestXp)}</b></span>`);
+    if (c.reward === 'fz' && c.fzXp) lines.push(`<small class="fz-xp">${icon('snow')}${L('معاك حمايتين للسلسلة (أقصى حاجة)، فالحماية بقت XP', 'You already hold two streak freezes (the most), so this one is XP', 'لديك حمايتان للسلسلة (الحد الأقصى)، فصارت الحماية XP')}</small>`);
+    else if (c.reward === 'fz') lines.push(`<span class="sky-t">${icon('snow')}${L('حماية للسلسلة: لو فوّت يوم، سلسلتك محمية', 'A streak freeze: miss a day and your streak is safe', 'حماية للسلسلة: إن فاتك يوم فسلسلتك محمية')}</span>`);
     // five full days, or fewer in a week with days off
     const bigN = G.bigChestDays();
     if (c.big) lines.push(`<span class="gold-t big">${L(`الصندوق الكبير! ${L.count(bigN, 'day')} الأسبوع ده`, `The big chest! ${bigN} ${bigN === 1 ? 'day' : 'days'} this week`, `الصندوق الكبير! ${L.count(bigN, 'day')} هذا الأسبوع`)} <b>${L.xp(G.XP.bigChest)}</b></span>`);

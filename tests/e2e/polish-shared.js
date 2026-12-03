@@ -1827,8 +1827,10 @@ async function moments(p, S0) {
     await sheetUp(p);
   }, mo());
   await closeAll(p);
-  await p.evaluate(() => {
+  await p.evaluate(async () => {
     window.A.U.store.set('chest:' + window.A.S.me, '');
+    // round 43: opening is also kept in the private doc (all my phones)
+    await window.A.D.privUpdate((c) => Object.assign(c, { chestSeen: null })).catch(() => {});
     window.A.V.render();
   });
 
