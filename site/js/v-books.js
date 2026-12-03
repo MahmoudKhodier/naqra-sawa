@@ -631,7 +631,9 @@
     const total = w.to - w.from + 1;
     const seen = U.rangesCountIn(prog && prog.seen, w.from, w.to);
     const last = (prog && prog.last) || 0;
-    const startAt = last >= w.from && last < w.to ? last : w.from;
+    // an unfinished portion I'm already past (read elsewhere): its button goes on from my place; a done one opens
+    // where it was (a look back, which never moves my place)
+    const startAt = done ? (last >= w.from && last < w.to ? last : w.from) : G.resumeAt(b, w, false);
     const takes = [...S.notes.values()].filter((n) => n.b === b.id && n.kind === 'take' && n.wid === w.id).length;
     const talk = takes + V.unread(b.id, w.id);
     // Reading first (where it stands, then read / done / discuss), then what it covers and who finished it; the
@@ -646,7 +648,7 @@
         <p class="ws-meta">${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)} • ${L.day(w.start)}${w.due !== w.start ? ' → ' + L.day(w.due) : ''} • <span class="due ${done ? 'done' : st}">${done ? L('خلّصته ✓', 'Done ✓', 'أنهيته ✓') : st === 'soon' ? L('لسه', 'Upcoming', 'قادم') : st === 'pre' || st === 'skip' ? G.preText(st) : L.due(w.due)}</span></p>
         <div class="ws-prog">${V.bar(seen / total, done ? 'jade' : 'lapis')}<small>${L(`قريت ${L.of(seen, total)}`, `${L.of(seen, total)} read`, `قرأت ${L.of(seen, total)}`)}${timeT ? ` • ${timeT}` : ''}</small></div>
         <div class="ws-acts">
-          <button class="btn big ws-read" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-close>${icon('play', 'flip-rtl')}${startAt > w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('اقرأ الورد', 'Read it')}</button>
+          <button class="btn big ws-read" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}"${done ? '' : ' data-wird="1"'} data-close>${icon('play', 'flip-rtl')}${startAt > w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('اقرأ الورد', 'Read it')}</button>
           <div class="row-btns two">
           ${D.canWrite() ? (done ? `<button class="btn ghost" data-act="unmark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('close')}${L('شيل علامة خلّصته', 'Unmark done', 'إلغاء علامة الإنهاء')}</button>` : `<button class="btn jade" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('check')}${L('خلّصته', 'Done', 'أنهيته')}</button>`) : ''}
           <button class="btn ghost" data-act="book-tab" data-b="${esc(b.id)}" data-tab="talk" data-ch="${esc(w.id)}" data-close>${icon('chat')}${L('نقاش الورد', 'Discussion')}${talk ? ` <i class="ws-n">${L.num(talk)}</i>` : ''}</button>

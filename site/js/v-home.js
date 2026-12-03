@@ -401,7 +401,8 @@
     const total = w.to - w.from + 1;
     const seen = U.rangesCountIn(prog && prog.seen, w.from, w.to);
     const left = Math.max(0, total - seen);
-    const startAt = last >= w.from && last <= w.to ? last : w.from;
+    // my place when I'm already past this portion (read elsewhere, then «وقفت هنا»): «كمّل من ص ٥٠», never back to its start
+    const startAt = G.resumeAt(b, w);
     const st = G.wirdStatus(b, w);
     const bh = G.behind(b);
     const behind = bh.late.length > 0;
@@ -453,11 +454,11 @@
       ${extra ? `<div class="hi-meta">${extra}</div>` : ''}
       ${bookBar(b, ws, w, behind, cp)}
       <div class="hero-acts">
-        <button class="btn big cta" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}">${startAt > w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('يلا نقرأ', 'Start reading', 'لنقرأ')}${icon('play', 'flip-rtl')}</button>
+        <button class="btn big cta" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1">${startAt > w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('يلا نقرأ', 'Start reading', 'لنقرأ')}${icon('play', 'flip-rtl')}</button>
       </div>
       <div class="hero-more">
         ${D.canWrite() ? `<button class="lnk sm hero-done" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('check')}<span>${L('خلّصته', 'Done', 'أنهيته')}</span></button>` : ''}
-        <button class="lnk sm hero-quick" data-act="read-quick" data-b="${esc(b.id)}" data-p="${startAt}">${icon('clock')}${L(`مستعجل؟ ${L.count(5, 'minute')} بس`, 'In a hurry? Just 5 minutes', `مستعجل؟ ${L.count(5, 'minute')} فقط`)}</button>
+        <button class="lnk sm hero-quick" data-act="read-quick" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1">${icon('clock')}${L(`مستعجل؟ ${L.count(5, 'minute')} بس`, 'In a hurry? Just 5 minutes', `مستعجل؟ ${L.count(5, 'minute')} فقط`)}</button>
       </div>
       ${catchRow}
     </section>`;
@@ -934,7 +935,8 @@
     const first = bh.late[0];
     const prog = D.prog(b.id);
     const last = (prog && prog.last) || 0;
-    const startAt = last >= first.from && last < first.to ? last : first.from;
+    const startAt = G.resumeAt(b, first, false);
+    const past = startAt > first.to; // my place is already past it: go on from there
     // what left the Today card lives here: the whole catch-up (pages and time), when two a day catch up, the small
     // step for today with its button, and «كمّل مع الحلقة من النهارده»
     const t = G.timeText(G.minutesFor(bh.pages));
@@ -958,10 +960,10 @@
         ${line ? `<p class="cu-line">${icon('flag')}<span>${line}</span></p>` : ''}
         <ul class="cu-opts">${opts.map((o) => `<li><b>${o.d === 7 ? L('أسبوع', 'A week') : o.d === 14 ? L('أسبوعين', 'Two weeks') : L.count(o.d, 'day')}</b><span>${L(`~${L.count(o.n, 'page')} في اليوم`, `~${o.n} pages a day`)}</span></li>`).join('')}</ul>
         <p class="muted sm">${L('ده بيحسب الصفحات اللي فاتتك + الأوراد الجاية في نفس المدة. اقرأ الأوراد بالترتيب، وكل ما تخلّص واحد علّمه.', 'This counts the pages you missed plus the portions due in that time. Read the portions in order and mark each one done.', 'يحسب هذا الصفحات التي فاتتك + الأوراد القادمة في المدة نفسها. اقرأ الأوراد بالترتيب، وكلما أنهيت وردًا علّمه.')}</p>
-        <div class="cu-step"><span>${icon('bolt')}${L(`اقرا ${L.count(ten, 'page')} بس النهارده وانت كده بتقرّب`, `Just ${ten} pages today and you're closer`, `اقرأ ${L.count(ten, 'page')} فقط اليوم وستقترب`)}</span><button class="btn ghost sm" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-close>${icon('play', 'flip-rtl')}${L(`يلا ${L.count(ten, 'page')}`, `Go: ${ten} pages`, `هيا: ${L.count(ten, 'page')}`)}</button></div>
+        <div class="cu-step"><span>${icon('bolt')}${L(`اقرا ${L.count(ten, 'page')} بس النهارده وانت كده بتقرّب`, `Just ${ten} pages today and you're closer`, `اقرأ ${L.count(ten, 'page')} فقط اليوم وستقترب`)}</span><button class="btn ghost sm" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1" data-close>${icon('play', 'flip-rtl')}${L(`يلا ${L.count(ten, 'page')}`, `Go: ${ten} pages`, `هيا: ${L.count(ten, 'page')}`)}</button></div>
         <div class="cu-btns">
           ${offerCatch(b, bh) ? `<button class="btn ghost full cu-with" data-act="join-sheet" data-m="catch" data-b="${esc(b.id)}" data-close>${icon('users')}${L('كمّل مع الحلقة من النهارده', 'Go on with the circle from today', 'أكمل مع الحلقة من اليوم')}</button>` : ''}
-          <button class="btn big full" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-close>${icon('play', 'flip-rtl')}${L(`ابدأ من الورد ${L.num(first.n)}`, `Start with portion ${first.n}`, `ابدأ من الورد ${L.num(first.n)}`)}</button>
+          <button class="btn big full" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1" data-close>${icon('play', 'flip-rtl')}${past ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L(`ابدأ من الورد ${L.num(first.n)}`, `Start with portion ${first.n}`, `ابدأ من الورد ${L.num(first.n)}`)}</button>
         </div>
         <details class="cu-mark"><summary>${L('قريتهم برّه التطبيق؟ علّم إنهم خلصوا', 'Read them elsewhere? Mark them done', 'قرأتها خارج التطبيق؟ علّم أنها انتهت')}</summary>
           <form id="cu-form">${bh.late.map((w) => `<label class="check"><input type="checkbox" value="${esc(w.id)}" ${bh.readyToMark.includes(w) ? 'checked' : ''}><span>${L(`الورد ${L.num(w.n)} • ص ${L.num(w.from)}–${L.num(w.to)}`, `Portion ${w.n} • p. ${w.from}–${w.to}`)}</span></label>`).join('')}
@@ -993,7 +995,7 @@
   V.actions['finish-book'] = (a) => V.finishBook(a.dataset.b);
   /* «مستعجل؟ ٥ دقايق بس»: the book with a 5-minute focus session (at the end it offers 5 more). */
   V.actions['read-quick'] = async (a) => {
-    await A.R.open(a.dataset.b, a.dataset.p ? { page: +a.dataset.p } : {});
+    await A.R.open(a.dataset.b, a.dataset.p ? { page: +a.dataset.p, wird: !!a.dataset.wird } : {});
     if (A.R.focusQuick) setTimeout(() => A.R.focusQuick(5), 700);
   };
 

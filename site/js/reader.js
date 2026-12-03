@@ -251,7 +251,15 @@
     // A note opened from the news or the book («الصفحة») is a visit: where reading goes on, «وقفت هنا» and the pages
     // read stay as they were (any other page is looked around at; «كمّل من هنا» makes it reading)
     const noteVisit = !!opts.flash;
-    if (opts.page && !noteVisit && (opts.read || (myW && start >= myW.from && start <= myW.to) || Math.abs(start - front) <= 2)) front = start;
+    // my place is already past this portion's end (read elsewhere, then «وقفت هنا»): a portion's button (Today, its
+    // sheet, «خطة اللحاق», the reading quest) opens at my place; any other page in it is a look back, never pulling
+    // where reading goes on back into it (round 44)
+    const past = !!(myW && front > myW.to && start >= myW.from && start <= myW.to);
+    if (past && opts.wird && !noteVisit) {
+      start = front;
+      opts = Object.assign({}, opts, { page: front }); // and onto the «وقفت هنا» line when it is there
+    }
+    if (opts.page && !noteVisit && (opts.read || (myW && start >= myW.from && start <= myW.to && !past) || Math.abs(start - front) <= 2)) front = start;
     // how the pages go: upright the choice kept in readerPrefs; sideways scrolling unless the book look was picked;
     // «صفحتين» (rdWay) where it was picked for this way of holding the screen
     const shape0 = shapeNow(), way0 = wayOf(shape0);
@@ -264,6 +272,7 @@
       notesVer: -1, panel: null, filter: 'wird', lastTop: 0, trim: new Map(),
       pagedUp: !!prefs.paged, pagedPref: paged0, paged: paged0, startedAt: Date.now(), activeSecs: 0, secsPending: 0, userAt: 0, activeAt: Date.now(),
       front, front0: front, noteVisit, browsing: false, counted: new Set(),
+      moved: false, // I moved my place myself this session («وقفت هنا», «كمّل من هنا», «شيل من المقروء»): it may go back
       priv: D.isPrivate(bookId), // only mine: no portions, no presence, every note private
       // «صفحتين»: the way picked, the open book picked (spreadPref) and in force now (spread: both pages whole)
       // pairShift: «الصفحتين مش قدام بعض؟ بدّلهم» (⋯ «العرض»), kept per book on this device (pair:<book>)
@@ -2459,8 +2468,11 @@
     st.pending.clear();
     // resume where reading goes on, not where you looked around (a visit to a note changes nothing)
     const keepLast = st.noteVisit && st.front === st.front0 && prog0(bookId);
-    const cur = keepLast ? prog0(bookId) : st.front;
     const prog = D.prog(bookId);
+    // never back over a newer place (another phone left open on an older page, a session opened before a jump
+    // ahead): a page before the saved `last` is written only when I moved there myself (round 44)
+    const moved = st.moved;
+    const cur = keepLast ? prog0(bookId) : !moved && prog && prog.last > st.front ? prog.last : st.front;
     const fresh = pages.filter((p) => !(prog && U.rangesHas(prog.seen, p)));
     const secs = st.secsPending >= 30 ? st.secsPending : 0;
     if (secs) st.secsPending = 0;
@@ -2472,7 +2484,7 @@
     for (const p of fresh) saving.add(p);
     let progSaved = false;
     try {
-      if (fresh.length || !prog || prog.last !== cur) await D.saveProg(bookId, (c) => ({ seen: U.rangesAdd(c.seen, fresh), last: cur }));
+      if (fresh.length || !prog || prog.last !== cur) await D.saveProg(bookId, (c) => ({ seen: U.rangesAdd(c.seen, fresh), last: !moved && (c.last || 0) > cur ? c.last : cur }));
       progSaved = true;
       if (fresh.length || secs) await D.addPagesToday(fresh.length, secs);
       D.flushOutbox(); // and anything left from an earlier time offline
@@ -3598,6 +3610,8 @@
       if (wideX()) x = U.clamp(r4(a.fx), 0, 1); // zoomed in: which part of the line, too
     }
     if (old && old.manual && old.p === p) return;
+    // a «وقفت هنا» put by hand further on (read elsewhere, or on another device) stays, unless I moved it myself here
+    if (old && old.manual && old.p > p && !st.moved) return;
     if (old && old.p === p && Math.abs((old.y || 0) - y) < 0.01 && (x == null ? old.x == null : Math.abs((old.x || 0) - x) < 0.01)) return;
     savePlaceDoc(Object.assign({ p, y, at: U.nowIso(), manual: false }, x == null ? {} : { x }));
   }
@@ -3606,6 +3620,7 @@
     if (old && old.manual && old.p === p && Math.abs(old.y - y) < 0.03) return clearPlace();
     focusOn(p, true); // a spread: «I am here» (the one sign that may also move back)
     st.front = p;
+    st.moved = true;
     U.store.set('last:' + st.bookId, p);
     if (st.browsing) {
       st.browsing = false;
@@ -3633,6 +3648,7 @@
   }
   function readFromHere() {
     st.front = st.cur;
+    st.moved = true;
     U.store.set('last:' + st.bookId, st.cur);
     st.browsing = false;
     st.dwell.delete(st.cur);
@@ -3750,7 +3766,10 @@
           st.sessionPages = Math.max(0, st.sessionPages - today);
           if (st.front > b || st.front < a) {
             /* the place still stands */
-          } else st.front = Math.max(1, a - 1);
+          } else {
+            st.front = Math.max(1, a - 1);
+            st.moved = true;
+          }
           U.toast(L(`اتشالت ص ${L.num(a)}–${L.num(b)} من المقروء`, `Pages ${a}–${b} are no longer counted`, `لم تعد ص ${L.num(a)}–${L.num(b)} من المقروء`));
           chrome();
           scrub();

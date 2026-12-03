@@ -605,6 +605,24 @@
     const w = ws[j];
     return { x: Math.max(ci, j + (last - w.from) / Math.max(1, w.to - w.from + 1)), page: last };
   };
+  /* Where my reading goes on in this book, as the reader opens it: «وقفت هنا» (priv.place), unless I read further
+     on another device (prog.last more than 2 pages past it), else the last page read. 0 when nothing yet. */
+  G.myPlace = (book) => {
+    const id = book && (book.id || book);
+    if (!id) return 0;
+    const pl = S.priv && S.priv.place && S.priv.place[id];
+    const last = (A.D.prog(id) || {}).last || +U.store.get('last:' + id, 0) || 0;
+    return pl && pl.p ? (last > pl.p + 2 ? last : pl.p) : last;
+  };
+  /* The page a button for portion w opens at (Today, the portion sheet, «خطة اللحاق», the reading quest): my place
+     when I'm already past the portion's end (round 44: never back into pages I read elsewhere), else the last page
+     read inside it (`inTo` false: not its very last page), else its first page. */
+  G.resumeAt = (book, w, inTo = true) => {
+    const here = G.myPlace(book);
+    if (here > w.to) return here;
+    const last = (A.D.prog(book.id) || {}).last || 0;
+    return last >= w.from && (inTo ? last <= w.to : last < w.to) ? last : w.from;
+  };
   G.myCurrent = (book, uid = S.me) => {
     const ws = G.wirds(book);
     const p = A.D.prog(book.id, uid);
