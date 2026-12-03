@@ -304,7 +304,7 @@
           })() : ''}
           ${more.trim() ? `<button class="ib round nt-dots" data-ntmore aria-expanded="${moreOpen}" aria-label="${L('اختيارات تانية', 'More options', 'خيارات أخرى')}">${icon('more')}</button>` : ''}
           </div>
-          ${more.trim() ? `<div class="nt-more"${moreOpen ? '' : ' hidden'}>${more}</div>` : ''}
+          ${more.trim() ? `<div class="nt-more${moreOpen ? '' : ' shut'}">${more}</div>` : ''}
         </div>
         ${showHint && n.rect && !(n.rect.w > 0.012) && !n.my && D.canWrite() ? `<p class="nt-movehint">${icon('info')}<span>${mine ? L('عشان تحرّكها: دوس عليها مطوّل في الهامش وطلّعها أو نزّلها — هتتحرك عند الكل.', 'To move it: long-press it in the margin and slide it up or down — it moves for everyone.', 'لتحريكها: اضغط عليها مطولًا في الهامش وحرّكها لأعلى أو لأسفل — ستتحرك عند الجميع.') : L('مش في مكانها؟ دوس عليها مطوّل في الهامش وطلّعها أو نزّلها — هتتحرك عندك بس.', 'Not in the right spot? Long-press it in the margin and slide it up or down — it moves on your screen only.', 'ليست في مكانها؟ اضغط عليها مطولًا في الهامش وحرّكها لأعلى أو لأسفل — ستتحرك عندك فقط.')}</span></p>` : ''}
         ${arch.length ? `<div class="replies arch"><p class="arch-h">${icon('lock')}<span>${L('ردود اتحفظت معاها (ليك بس)', 'Replies kept with it (only you)', 'ردود حُفظت معها (لك وحدك)')}</span></p>${arch.map((r) => `<div class="rep">${D.authorAvatar({ from: r.n || '؟' }, 'sm')}<div class="rep-b"><b>${esc(r.n || '')}</b><small>${L.ago(r.at)}</small><p dir="auto">${esc(r.t || '')}</p></div></div>`).join('')}</div>` : ''}

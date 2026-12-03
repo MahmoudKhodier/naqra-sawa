@@ -422,6 +422,37 @@ const cardBox = (p) =>
       return `pen/nib r ${a.nib.w}, pencil g ${a.pencil.w}, hl 2 ×${a.hl.w}`;
     }, ['p']);
 
+    await step('Round 45: the highlighter\'s card has «خط مستقيم / حر» (straight lit by default); «حر» is kept across visits; the pen\'s card has none', async () => {
+      await pickTool(p, 'hl');
+      await openDot(p);
+      const seg = () => p.$$eval('.ink-card [data-ink-hlm]', (bs) => bs.map((b) => `${b.dataset.inkHlm}${b.classList.contains('on') ? '*' : ''}:${b.textContent.trim()}`).join(' '));
+      const s0 = await seg();
+      assert(/^line\*:خط مستقيم free:حر$/.test(s0), 'segment ' + s0);
+      assert(await p.evaluate(() => !window.A.Ink.hlFree()), 'not straight by default');
+      const small = (await cardBox(p)).small;
+      assert(!small.length, 'small ' + small.join(', '));
+      await shot(p, 'b06b-dot-hl-way-360');
+      await p.click('.ink-card [data-ink-hlm="free"]');
+      assert((await cardOpen(p)) === 'dot', 'picking closed the card');
+      assert(/free\*/.test(await seg()), 'free not lit: ' + (await seg()));
+      assert(await p.evaluate(() => window.A.U.store.get('inkHlMode', null) === 'free'), 'not kept in inkHlMode');
+      await penOff(p);
+      await closeBook(p);
+      await openBook(p, 1);
+      await penOn(p);
+      await pickTool(p, 'hl');
+      await openDot(p);
+      const s1 = await seg();
+      assert(/free\*/.test(s1), 'after reopening ' + s1);
+      await p.click('.ink-card [data-ink-hlm="line"]');
+      assert(await p.evaluate(() => !window.A.Ink.hlFree()), 'back to straight');
+      await pickTool(p, 'pen');
+      await openDot(p);
+      assert(!(await p.$('.ink-card [data-ink-hlm]')), 'the pen\'s card has the segment');
+      await p.evaluate(() => window.A.InkUI.card(null));
+      return s0 + ' → ' + s1;
+    }, ['p']);
+
     await step('A custom colour: «＋» → «لون جديد», added and picked; a long press on it removes it', async () => {
       await openDot(p);
       await p.click('.ink-card [data-ink="colour"]');
