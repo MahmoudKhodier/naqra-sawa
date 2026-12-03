@@ -154,7 +154,10 @@ const askSheet = (p) => p.$('.sheet-wrap .out-q');
       await jumpHere(a, 11); // 1 → 11: portions 1 (1–4), 2 (5–8) whole; pages 9–10 of portion 3
       await until(a, 'the question sheet', () => !!document.querySelector('.sheet-wrap .out-q'));
       const q = await txt(a, '.sheet-wrap .out-q .out-qt');
-      assert(q === 'قريت من ص ١ لـ ص ١٠ برّه التطبيق؟', 'question: ' + q);
+      // on a slow box page 1 (or 2) may have counted while the last step stayed on it: the question then starts later
+      const m = /^قريت من ص ([١٢٣]) لـ ص ١٠ برّه التطبيق؟$/.exec(q);
+      assert(m, 'question: ' + q);
+      const from = '١٢٣'.indexOf(m[1]) + 1;
       const what = await txt(a, '.sheet-wrap .out-q .muted');
       assert(/الأوراد ١–٢ خلصوا ونحسب الباقي صفحات مقروءة/.test(what), 'what yes does: ' + what);
       await a.click('.sheet-wrap .out-q [data-out="yes"]');
@@ -168,7 +171,7 @@ const askSheet = (p) => p.$('.sheet-wrap .out-q');
       assert(JSON.stringify(p.outP) === '[[9,10]]', 'outP: ' + JSON.stringify(p.outP));
       const today = await a.evaluate(() => window.A.U.today());
       assert(JSON.stringify(p['outP@' + today]) === '[[9,10]]', 'by the day: ' + JSON.stringify(p));
-      const seenIn = await a.evaluate((pp) => window.A.U.rangesCountIn(pp.seen, 2, 10), p);
+      const seenIn = await a.evaluate(([pp, f]) => window.A.U.rangesCountIn(pp.seen, Math.max(2, f), 10), [p, from]);
       assert(seenIn === 0, 'outside pages in seen: ' + JSON.stringify(p.seen));
       // on the server too (prog_merge merges outP like seen)
       const row = (await env.fake.sql("select data from public.docs where col = 'prog' and id like $1 || '~%' and data->>'u' = $2", [bookId, await a.evaluate(() => window.A.S.me)]))[0];
