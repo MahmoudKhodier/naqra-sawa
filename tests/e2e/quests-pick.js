@@ -426,11 +426,18 @@ const reset = async (p) => {
       const yd = await a.evaluate(() => window.A.U.addDays(window.A.U.today(), -1));
       const react = await a.evaluate(() => window.A.Q._t.peopleOptions().find((x) => x.k === 'react'));
       // yesterday's set as kept in my private doc (today's is picked from it; the day's own save is part «safe»'s)
-      await a.evaluate(async ({ yd, react, B1 }) => {
-        await window.A.D.privUpdate((c) => Object.assign(c, { quests: { d: yd, swap: 0, list: [{ k: 'wird', b: B1, w: 'w4' }, react, { k: 'hlW', b: B1 }, { k: 'focus', m: 15, bonus: 1 }], hist: [{ d: window.A.U.addDays(yd, -1), k: ['wird', 'answer', 'take', 'more'], t: ['', 'x', '', ''] }] } }));
+      // written and picked from in one go: the app saves today's set over it on its next render
+      const st = await a.evaluate(async ({ yd, react, B1 }) => {
+        const { D, S, U, Q } = window.A;
+        const set = { d: yd, swap: 0, list: [{ k: 'wird', b: B1, w: 'w4' }, react, { k: 'hlW', b: B1 }, { k: 'focus', m: 15, bonus: 1 }], hist: [{ d: U.addDays(yd, -1), k: ['wird', 'answer', 'take', 'more'], t: ['', 'x', '', ''] }] };
+        for (let i = 0; i < 20; i++) {
+          await D.privUpdate((c) => Object.assign(c, { quests: set }));
+          if (S.priv.quests && S.priv.quests.d === yd) return Q._t.generate(U.today());
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        return { fail: 'yesterday not kept: ' + JSON.stringify(S.priv.quests) };
       }, { yd, react, B1 });
-      await until(a, 'yesterday kept', (d) => window.A.S.priv.quests && window.A.S.priv.quests.d === d, yd);
-      const st = await a.evaluate(() => window.A.Q._t.generate(window.A.U.today()));
+      assert(!st.fail, st.fail);
       assert(st.hist && st.hist.length === 2 && st.hist[0].d === yd && st.hist[0].k[1] === 'react' && st.hist[0].k[2] === 'hlW' && st.hist[1].k[2] === 'take', 'hist: ' + JSON.stringify(st.hist));
       // people: only marks to react to are left (everyone behind was cheered or reminded lately): another one
       assert(st.list[1].k === 'react' && st.list[1].nid !== react.nid, 'people repeated yesterday: ' + JSON.stringify(st.list[1]));

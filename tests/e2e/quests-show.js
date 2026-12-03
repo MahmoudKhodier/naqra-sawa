@@ -346,10 +346,20 @@ const ctx = {};
       await a.evaluate(async () => {
         const { D, U, S } = window.A;
         // a fresh set with nothing done, to see the next-quest line (and today not recorded: a recorded day shows every quest done)
-        await D.updateMe((m) => { const all = Object.assign({}, m.questDays || {}); delete all[U.today()]; return { questDays: all }; });
+        // the set first, then this phone's memory of quests seen done (a quest seen done stays done), then the day's
+        // record; again until it holds (a render in between may record the day again from what it saw before)
         const bid = [...S.books.keys()][0];
         const w = S.books.get(bid).wirds[1];
-        await D.privUpdate((c) => Object.assign(c, { quests: { d: U.today(), list: [{ k: 'read', n: 500 }, { k: 'talk' }, { k: 'askW', b: bid, w: w.id }, { k: 'more', n: 30, bonus: 1 }], swap: 0 } }));
+        const set = { d: U.today(), list: [{ k: 'read', n: 500 }, { k: 'talk' }, { k: 'askW', b: bid, w: w.id }, { k: 'more', n: 30, bonus: 1 }], swap: 0 };
+        for (let i = 0; i < 20; i++) {
+          await D.privUpdate((c) => Object.assign(c, { quests: set }));
+          window.A.Q._t.forget();
+          await D.updateMe((m) => { const all = Object.assign({}, m.questDays || {}); delete all[U.today()]; return { questDays: all }; });
+          window.A.Q._t.forget();
+          await new Promise((r) => setTimeout(r, 200));
+          const rec = ((S.members.get(S.me) || {}).questDays || {})[U.today()];
+          if (!rec && S.priv.quests && S.priv.quests.list[0].n === 500 && !window.A.Q.list()[0].done) break;
+        }
         window.A.L.set('en');
         window.A.V.render();
       });
