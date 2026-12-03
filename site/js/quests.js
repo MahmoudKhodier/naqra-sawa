@@ -663,7 +663,7 @@
       const id = `${day}|${i}|${slotKey(x)}`;
       const f = fixes.get(id);
       if (f) return f.x;
-      if (!can || !current() || rec || okAt(day, i, x) || seenDone.has(id) || !gone(x)) return x;
+      if (!can || !current() || rec || okAt(day, i, x) || seenDone.has(`${day}|${i}|${keyOf(x)}`) || !gone(x)) return x; // seenDone: by keyOf
       const nx = replacement(i, st.list, day);
       fixes.set(id, { x: nx, saved: false, from: slotKey(x), i });
       return nx;
