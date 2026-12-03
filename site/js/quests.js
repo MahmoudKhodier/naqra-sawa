@@ -1,12 +1,19 @@
 /* Daily quests made from what I'm actually reading (from G.QUEST_V2 on):
-   - reading: finish my portion (or catch up a late one); a page count when the portion is long or there's no plan
-   - people: answer an open question in the book, cheer someone who is behind, react to a friend's highlight
-   - reflection: a highlight or a question in today's portion, my takeaway of a portion I just finished, a rating
-     for a book I just finished (only when there is one)
+   - reading: finish my portion (or catch up a late one) in the book that leads my Today; a page count when the
+     portion is long or there's no plan
+   - people: answer an open question, react to a friend's mark, cheer someone who is behind, congratulate someone
+     who just finished a portion (rotating, seeded by me + the day; nobody I cheered lately, nobody cheered enough)
+   - reflection: a mark (highlight, quote or a note on a line, «ليا بس» too) in today's portion, now and then my
+     takeaway of the portion I finish today, a rating for a book I just finished; a question only for those who ask
    - an optional bonus (a focus session, or a portion and a half) for extra XP
    The day's set is picked once and kept in my private doc (the same on all my phones); one quest can be swapped
    a day. When the three are done the day is recorded on my member doc (questDays), which is what everyone's XP
-   counts (game.js). Tapping a quest takes you to it. */
+   counts (game.js). Tapping a quest takes you to it.
+   Round 43 («ب + ج»): only kinds older apps know are stored; new meaning sits in extra fields they ignore:
+     wird/catch `any: 1` (any reading book's portion finished today ticks it) and `s0` (pages of the portion seen
+     when it was picked: pages seen on earlier days don't tick it), read `s0` (pages of its book seen when picked),
+     cheerU `why: 'done'` + `b`, `w` («بارك لـ…»), `ok: 1` (seen done: stays done if its target goes), the set's
+     `hist` (the last 7 days' kinds and targets per slot, so a slot doesn't repeat yesterday). */
 (function () {
   'use strict';
   const A = window.A;
@@ -18,14 +25,40 @@
   /* ---------- what there is to pick from ---------- */
   // circle books I read with the circle («اقرا معاهم»): a book I'm out of never makes a quest or a cheer
   const readingBooks = () => [...S.books.values()].filter((b) => (b.status || 'reading') === 'reading' && G.reads(b));
-  /* My portion for today: the earliest due of my current portions. */
-  // a book resting after a «بداية جديدة» (round 36) comes last: its portion isn't asked for yet
+  const circleId = () => (A.P && A.P.circle && A.P.circle() && A.P.circle().id) || '';
+  /* The circle books with a plan in this phone's Today order: the book picked on the card (`homeBook:<circle>`),
+     then «اليوم»'s strip (V.homeBooks: «رتّب كتبك», else the portion due first). */
+  function todayOrder() {
+    const reading = readingBooks();
+    const ids = new Set(reading.map((b) => b.id));
+    let list = (V.homeBooks ? V.homeBooks() : reading).filter((b) => ids.has(b.id));
+    for (const b of reading) if (!list.includes(b)) list.push(b);
+    const pick = U.store.get(`homeBook:${circleId()}`, '');
+    const i = list.findIndex((b) => b.id === pick);
+    if (i > 0) list = [list[i], ...list.slice(0, i), ...list.slice(i + 1)];
+    return list;
+  }
+  const startedIn = (b, w) => {
+    const p = D.prog(b.id);
+    if (!p || !w) return false;
+    const last = p.last || 0;
+    return U.rangesCountIn(p.seen, w.from, w.to) > 0 || (last > w.from && last <= w.to);
+  };
+  /* My portion for today («القراية بتمشي على اللي بتقراه»). Each book's current portion, in Today's order, by tier:
+       1. on time: today's portion (started, due today or later), or one ahead of the plan I already read in;
+       2. behind: a late portion (or one from before I joined / skipped, read at my own pace);
+       3. ahead of the plan and not started yet;
+       4. a book resting after a «بداية جديدة» (round 36): its portion isn't asked for yet.
+     So a late book never pins the quest while another book is read on time; the book on the Today card wins a tie. */
   function mainPortion() {
     let best = null;
-    for (const b of readingBooks()) {
+    for (const b of todayOrder()) {
       const w = G.myCurrent(b);
+      if (!w) continue;
       const rest = !!G.resting(b);
-      if (w && (!best || (best.rest && !rest) || (best.rest === rest && w.due < best.w.due))) best = { b, w, rest };
+      const st = G.wirdStatus(b, w);
+      const tier = rest ? 4 : st === 'now' || (st === 'soon' && startedIn(b, w)) ? 1 : st === 'soon' ? 3 : 2;
+      if (!best || tier < best.tier) best = { b, w, rest, tier };
     }
     return best;
   }
@@ -36,90 +69,188 @@
   const daysAgo = (iso, n) => !!iso && U.isoKey(iso) >= U.addDays(U.today(), -n);
   const repliedBy = (n, u) => V.noteReplies(n).some((r) => r.by === u);
   const likedBy = (n, u) => !!(n.likes && n.likes[u]);
+  // any emoji counts (rx), the older like too, or a reply
+  const reactedBy = (n, u) => likedBy(n, u) || !!(n.rx && n.rx[u]) || repliedBy(n, u);
   const inPortion = (n, mp) => !!mp && n.b === mp.b.id && n.page >= mp.w.from && n.page <= mp.w.to;
+  const seenIn = (p, a, b) => U.rangesCountIn(p && p.seen, a, b);
+  const bookSeen = (b) => seenIn(D.prog(b.id), 1, Math.max(1, +b.pages || 0, ...G.wirds(b).map((w) => w.to)));
+  const longPortion = (w) => w.to - w.from + 1 > Math.max(25, dayGoal() * 2.5);
 
   function readQuest() {
     const mp = mainPortion();
     const gp = dayGoal();
-    if (mp && mp.rest) return { k: 'read', n: gp, b: mp.b.id }; // resting: some pages if you like, no portion
+    if (mp && mp.rest) return { k: 'read', n: gp }; // resting: some pages in any book if you like, no portion
     if (mp) {
-      const size = mp.w.to - mp.w.from + 1;
-      if (size <= Math.max(25, gp * 2.5)) return { k: G.wirdStatus(mp.b, mp.w) === 'late' ? 'catch' : 'wird', b: mp.b.id, w: mp.w.id }; // before I joined: not «الحق»
-      return { k: 'read', n: gp, b: mp.b.id, w: mp.w.id };
+      if (!longPortion(mp.w)) return { k: G.wirdStatus(mp.b, mp.w) === 'late' ? 'catch' : 'wird', b: mp.b.id, w: mp.w.id, any: 1, s0: seenIn(D.prog(mp.b.id), mp.w.from, mp.w.to) }; // before I joined: not «الحق»
+      return { k: 'read', n: gp, b: mp.b.id, w: mp.w.id, s0: bookSeen(mp.b) };
     }
     return { k: 'read', n: gp };
   }
+  /* ---------- people ----------
+     Up to 5 of each kind, seeded among them (pick): an open question; a friend's mark I haven't reacted to (in my
+     portions first, then the last 14 days; a quiet circle: any of their marks in the books I read); someone behind;
+     someone who finished a portion yesterday or today («بارك لـ…»). Never a mark past my reach («من غير حرق»): older
+     apps open the note itself on a tap, words and all, so a target ahead would spoil it there. Nobody I cheered or
+     reminded in the last 3 days, nobody two others already cheered today. */
   function peopleOptions() {
     const me = S.me;
+    const t = U.today();
     const out = [];
     const mp = mainPortion();
-    const books = new Set(readingBooks().map((b) => b.id));
-    const notes = [...S.notes.values()].filter((n) => books.has(n.b) && n.by !== me && S.members.has(n.by) && n.kind !== 'take' && !(V.isSpoiler && V.isSpoiler(n)));
-    // an open question: nobody has answered it yet, or at least not me; the ones in my portion first
+    const books = readingBooks();
+    const ids = new Set(books.map((b) => b.id));
+    const cur = new Map(books.map((b) => [b.id, G.myCurrent(b)]));
+    const hidden = (S.priv && S.priv.hidden) || {};
+    const inMine = (n) => {
+      const w = cur.get(n.b);
+      return !!w && n.page >= w.from && n.page <= w.to;
+    };
+    const notes = [...S.notes.values()].filter((n) => ids.has(n.b) && n.by !== me && S.members.has(n.by) && !hidden[n.id] && n.kind !== 'take' && !(V.isSpoiler && V.isSpoiler(n)));
+    const newest = (a, b) => String(b.at).localeCompare(String(a.at));
+    // an open question: not answered by me yet; the ones in my portion first, then the least answered
     const qs = notes.filter((n) => n.kind === 'q' && daysAgo(n.at, 21) && !repliedBy(n, me));
-    qs.sort((a, b) => (inPortion(b, mp) - inPortion(a, mp)) || V.noteReplies(a).length - V.noteReplies(b).length || String(b.at).localeCompare(String(a.at)));
-    if (qs[0]) out.push({ k: 'answer', nid: qs[0].id });
-    // someone behind on a portion I haven't cheered today
-    const today = U.today();
-    let behind = null;
-    for (const u of S.members.keys()) {
-      if (u === me) continue;
-      if ([...S.pokes.values()].some((p) => p.from === me && p.to === u && U.isoKey(p.at) === today)) continue;
+    qs.sort((a, b) => (inPortion(b, mp) - inPortion(a, mp)) || V.noteReplies(a).length - V.noteReplies(b).length || newest(a, b));
+    for (const n of qs.slice(0, 5)) out.push({ k: 'answer', nid: n.id });
+    // a friend's mark
+    const open = notes.filter((n) => n.kind !== 'q' && !reactedBy(n, me));
+    let rx = open.filter(inMine).sort(newest);
+    rx = rx.concat(open.filter((n) => !inMine(n) && daysAgo(n.at, 14)).sort(newest));
+    if (!rx.length) rx = open.slice().sort(newest); // a quiet circle: any of their marks I can see in my books
+    for (const n of rx.slice(0, 5)) out.push({ k: 'react', nid: n.id });
+    // cheers
+    const pokes = [...S.pokes.values()];
+    const lately = (u) => pokes.some((p) => p.from === me && p.to === u && daysAgo(p.at, 2));
+    const crowd = (u) => new Set(pokes.filter((p) => p.to === u && p.from !== me && p.kind === 'cheer' && U.isoKey(p.at) === t).map((p) => p.from)).size >= 2;
+    const yd = U.addDays(t, -1);
+    for (const u of D.memberIds()) {
+      if (u === me || lately(u) || crowd(u)) continue;
       let late = 0;
-      for (const b of readingBooks()) late += G.behind(b, u).late.length;
-      if (late && (!behind || late > behind.late)) behind = { u, late };
+      let fin = null;
+      for (const b of books) {
+        late += G.behind(b, u).late.length;
+        const p = D.prog(b.id, u);
+        for (const w of G.wirds(b)) {
+          const d = p && p.done && p.done[w.id];
+          const k = d ? U.isoKey(d) : '';
+          if ((k === t || k === yd) && (!fin || d > fin.d)) fin = { b: b.id, w: w.id, d };
+        }
+      }
+      if (late) out.push({ k: 'cheerU', u });
+      if (fin) out.push({ k: 'cheerU', u, why: 'done', b: fin.b, w: fin.w });
     }
-    if (behind) out.push({ k: 'cheerU', u: behind.u });
-    // a friend's new highlight or note I haven't reacted to
-    const fresh = notes.filter((n) => n.kind !== 'q' && daysAgo(n.at, 4) && !likedBy(n, me) && !repliedBy(n, me));
-    fresh.sort((a, b) => (inPortion(b, mp) - inPortion(a, mp)) || String(b.at).localeCompare(String(a.at)));
-    if (fresh[0]) out.push({ k: 'react', nid: fresh[0].id });
     return out;
   }
-  function thinkOptions() {
+  /* ---------- reflection ---------- */
+  const myTake = (bid, wid) => [...S.notes.values()].some((n) => n.b === bid && n.kind === 'take' && n.wid === wid && n.by === S.me);
+  // a shelf book finished lately: a full date in the last 30 days; a month («YYYY-MM», the Goodreads import and the
+  // shelf form) only this month or last, and only when the item itself changed lately (an old import is not «just»)
+  const finishedLately = (x) => {
+    const f = String(x.finished || '');
+    const at = x.updatedAt || x.at;
+    if (f.length > 7) return daysAgo(f, 30);
+    if (f.length === 7) return f >= U.addDays(U.today(), -30).slice(0, 7) && daysAgo(at, 30);
+    return !f && daysAgo(at, 30);
+  };
+  function thinkOptions(hist) {
     const me = S.me;
+    const t = U.today();
+    const h = hist || curHist();
     const out = [];
-    // my takeaway of a portion I finished today or yesterday
-    for (const b of readingBooks()) {
-      const p = D.prog(b.id);
-      for (const w of G.wirds(b)) {
-        const t = p && p.done && p.done[w.id];
-        if (!t || !daysAgo(t, 1)) continue;
-        if ([...S.notes.values()].some((n) => n.b === b.id && n.kind === 'take' && n.wid === w.id && n.by === me)) continue;
+    const mp = mainPortion();
+    // my takeaway: only of a portion finished today (or today's own portion, said «خلّصه واكتب…» until it is),
+    // at most twice in 7 days unless I wrote one in the last 14 days; never preferred over the others
+    const wrote = [...S.notes.values()].some((n) => n.by === me && n.kind === 'take' && daysAgo(n.at, 14));
+    const takes = h.filter((x) => x.d >= U.addDays(t, -6) && x.d < t && x.k && x.k[2] === 'take').length;
+    if (wrote || takes < 2) {
+      const seen = new Set();
+      const add = (b, w) => {
+        if (seen.has(b.id + w.id) || myTake(b.id, w.id)) return;
+        seen.add(b.id + w.id);
         out.push({ k: 'take', b: b.id, w: w.id });
+      };
+      for (const b of readingBooks()) {
+        const p = D.prog(b.id);
+        for (const w of G.wirds(b)) if (p && p.done && p.done[w.id] && U.isoKey(p.done[w.id]) === t) add(b, w);
       }
+      if (mp && !mp.rest && mp.w.due <= t && !longPortion(mp.w)) add(mp.b, mp.w);
     }
     // a book I finished lately without a rating
     if (V.shelfItems) {
-      const it = V.shelfItems(me).find((x) => x.status === 'read' && !(+x.rating > 0) && daysAgo(x.finished && x.finished.length > 7 ? x.finished : x.updatedAt || x.at, 30));
+      const it = V.shelfItems(me).find((x) => x.status === 'read' && !(+x.rating > 0) && finishedLately(x));
       if (it) out.push({ k: 'rate', id: it.id });
     }
-    const mp = mainPortion();
-    const where = mp ? { b: mp.b.id, w: mp.w.id } : {};
-    out.push(Object.assign({ k: 'hlW' }, where), Object.assign({ k: 'askW' }, where));
+    // where: today's portion; a portion not due yet only when I'm already reading in it; a resting book never
+    const where = !mp || mp.rest ? {} : G.wirdStatus(mp.b, mp.w) !== 'soon' || startedIn(mp.b, mp.w) ? { b: mp.b.id, w: mp.w.id } : { b: mp.b.id };
+    out.push(Object.assign({ k: 'hlW' }, where));
+    // a question: for those who ask (one in the last 30 days); for the others only what a swap gives
+    const asks = [...S.notes.values()].some((n) => n.by === me && n.kind === 'q' && daysAgo(n.at, 30));
+    out.push(Object.assign({ k: 'askW' }, where, asks ? {} : { alt: 1 }));
     // «الفهرس»: today's portion has no heading of its own yet (from the day this shipped: older apps can't show it)
-    if (mp && A.Hd && A.Hd.on() && today() >= G.HEAD_Q && !A.Hd.cover(mp.b.id, mp.w).inside.length) out.push(Object.assign({ k: 'headW' }, where));
+    if (where.w && A.Hd && A.Hd.on() && t >= G.HEAD_Q && !A.Hd.cover(mp.b.id, mp.w).inside.length) out.push(Object.assign({ k: 'headW' }, where));
     return out;
   }
   function bonusQuest(r) {
     const mp = mainPortion();
-    const base = mp ? mp.w.to - mp.w.from + 1 : dayGoal();
+    // a portion and a half of what the reading quest asks (its page count when the portion is long), none resting
+    const base = mp && !mp.rest && !longPortion(mp.w) ? mp.w.to - mp.w.from + 1 : dayGoal();
     return r() < 0.5 ? { k: 'focus', m: 15 } : { k: 'more', n: Math.max(5, Math.ceil(base * 1.5)) };
   }
-  const keyOf = (x) => [x.k, x.nid || x.u || x.id || x.w || ''].join(':');
-  /* People and reflection: the special ones (a takeaway, a rating) first when there are some, else at random. */
+  const keyOf = (x) => [x.k, x.why || '', x.nid || x.u || x.id || x.w || ''].join(':');
+  const kindOf = (x) => (x ? x.k + (x.why ? ':' + x.why : '') : '');
+  const targetOf = (x) => (x ? x.nid || x.u || x.id || (x.b ? x.b + '/' + (x.w || '') : '') : '');
+  /* People and reflection: a kind at random (seeded), then one of its targets; the rating keeps a small head start
+     (a book just finished); `alt` ones (a question for someone who never asks) only when nothing else is left. */
   function pick(opts, r, not = []) {
     const free = opts.filter((x) => !not.includes(keyOf(x)));
     if (!free.length) return null;
-    const special = free.filter((x) => x.k === 'take' || (x.k === 'rate' && r() < 0.6));
-    return special[0] || free[Math.floor(r() * free.length)];
+    const main = free.filter((x) => !x.alt);
+    const pool = main.length ? main : free;
+    const rate = pool.find((x) => x.k === 'rate');
+    let got;
+    if (rate && r() < 0.4) got = rate;
+    else {
+      const kinds = [...new Set(pool.map(kindOf))];
+      const k = kinds[Math.floor(r() * kinds.length)];
+      const same = pool.filter((x) => kindOf(x) === k);
+      got = same[Math.floor(r() * same.length)];
+    }
+    const o = Object.assign({}, got);
+    delete o.alt;
+    return o;
+  }
+  /* The last days' kinds and targets per slot (kept in the set, `hist`, newest first, 7 days at most). */
+  const sum = (st) => ({ d: st.d, k: st.list.map(kindOf), t: st.list.map(targetOf) });
+  function histFrom(prev, day) {
+    if (!prev || !prev.d || prev.d > day) return [];
+    const old = Array.isArray(prev.hist) ? prev.hist : [];
+    if (prev.d === day) return old;
+    const all = Array.isArray(prev.list) ? [sum(prev), ...old] : old;
+    const out = [];
+    for (const h of all) if (h && h.d && h.d < day && h.d >= U.addDays(day, -7) && !out.some((x) => x.d === h.d)) out.push(h);
+    return out.slice(0, 7);
+  }
+  const curHist = () => histFrom(S.priv && S.priv.quests, U.today());
+  /* No repeats: not yesterday's kind in this slot, nor a target of the last 3 days, when there's something else. */
+  function fresh(opts, hist, i, day) {
+    const y = hist.find((h) => h.d === U.addDays(day, -1));
+    const yk = y && y.k ? y.k[i] : '';
+    const yt = y && y.t ? y.t[i] : '';
+    const recent = new Set(hist.filter((h) => h.d >= U.addDays(day, -3) && h.t).map((h) => h.t[i]).filter(Boolean));
+    const stages = [(x) => kindOf(x) !== yk && !recent.has(targetOf(x)), (x) => kindOf(x) !== yk && targetOf(x) !== yt, (x) => targetOf(x) !== yt];
+    for (const f of stages) {
+      const o = opts.filter(f);
+      if (o.some((x) => !x.alt)) return o;
+    }
+    return opts;
   }
   function generate(day) {
     const r = U.rng(U.hash(S.me + '|q2|' + day));
+    const hist = histFrom(S.priv && S.priv.quests, day);
     return {
       d: day,
       swap: 0,
-      list: [readQuest(), pick(peopleOptions(), r) || { k: 'talk' }, pick(thinkOptions(), r) || { k: 'hlW' }, Object.assign(bonusQuest(r), { bonus: 1 })],
+      list: [readQuest(), pick(fresh(peopleOptions(), hist, 1, day), r) || { k: 'talk' }, pick(fresh(thinkOptions(hist), hist, 2, day), r) || { k: 'hlW' }, Object.assign(bonusQuest(r), { bonus: 1 })],
+      hist,
     };
   }
 
@@ -165,6 +296,17 @@
   const pagesToday = () => G.of(S.me).days[today()] || 0;
   const byDay = () => G.of(S.me).byDay[today()] || { talk: 0 };
   const madeToday = (fn) => [...S.notes.values()].some((n) => n.by === S.me && U.isoKey(n.at) === today() && fn(n));
+  /* Every mark of mine made today: the circle's, «ليا بس» in a circle book (priv.notes), and in my private books
+     (S.myNotes; not the ones brought in from Kindle or a backup). */
+  const myMarksToday = (fn) => {
+    const t = today();
+    if (madeToday(fn)) return true;
+    const pn = (S.priv && S.priv.notes) || {};
+    for (const id in pn) if (pn[id] && U.isoKey(pn[id].at) === t && fn(pn[id])) return true;
+    if (S.myNotes) for (const n of S.myNotes.values()) if (n && n.kind !== 'arch' && !n.via && U.isoKey(n.at) === t && fn(n)) return true;
+    return false;
+  };
+  const isMark = (n) => !n.kind || n.kind === 'hl' || n.kind === 'quote' || n.kind === 'note';
   const portionOf = (x) => {
     const b = x.b && D.book(x.b);
     const w = b && x.w ? G.wirds(b).find((y) => y.id === x.w) : null;
@@ -173,17 +315,26 @@
   const resumeIn = (b, w) => {
     const p = D.prog(b.id);
     const last = (p && p.last) || 1;
-    return w && last >= w.from && last < w.to ? last : w ? w.from : last;
+    return w && last >= w.from && last <= w.to ? last : w ? w.from : last;
   };
   const wn = (w) => L.num(w.n);
+  // the book a quest is about, on a short line of its own (`.q-bk`; inline after a « • » where one line is shown)
+  const bookLine = (b) => (b && b.title ? `<small class="q-bk" dir="auto">${esc(b.title)}</small>` : '');
+  // a portion of mine finished today in any book I read
+  const doneToday = () => readingBooks().some((b) => {
+    const p = D.prog(b.id);
+    return !!p && !!p.done && Object.values(p.done).some((d) => U.isoKey(d) === today());
+  });
+  const cheeredToday = (u) => [...S.pokes.values()].some((p) => p.from === S.me && p.to === u && p.kind === 'cheer' && U.isoKey(p.at) === today());
 
   function evalQuest(x, i) {
-    const o = { id: x.k, slot: SLOTS[i] || 'bonus', bonus: !!x.bonus, ic: 'target', need: 1, have: 0, text: '', act: null, i };
+    const o = { id: x.k, slot: SLOTS[i] || 'bonus', bonus: !!x.bonus, ic: 'target', need: 1, have: 0, text: '', act: null, i, book: null };
     switch (x.k) {
       case 'wird':
       case 'catch': {
         const { b, w } = portionOf(x);
-        // a book I stopped reading since this morning («اقرا معاهم»): some pages, not its portion
+        // a book I stopped reading since this morning («اقرا معاهم»): some pages, not its portion (until it is
+        // replaced, see Q.list)
         if (!b || !w || !G.reads(b)) return evalQuest({ k: 'read', n: dayGoal() }, i);
         const p = D.prog(b.id);
         // said as it stands now, not as it was picked this morning: a portion the plan moved on («بداية جديدة», round
@@ -191,10 +342,21 @@
         const k = x.k === 'catch' && G.wirdStatus(b, w) !== 'late' ? 'wird' : x.k;
         o.ic = k === 'catch' ? 'bolt' : 'scroll';
         o.need = w.to - w.from + 1;
-        o.have = p && p.done && p.done[w.id] ? o.need : U.rangesCountIn(p && p.seen, w.from, w.to);
-        o.text = k === 'catch'
+        o.book = b;
+        const mark = p && p.done && p.done[w.id];
+        const seen = seenIn(p, w.from, w.to);
+        let hint = '';
+        if (x.s0 === undefined) o.have = mark ? o.need : seen; // a set picked by an older app: as it was
+        else if ((mark && U.isoKey(mark) === today()) || (x.any && doneToday())) o.have = o.need;
+        // today's reading only: all its pages read, at least one of them today; read before today → «خلّصته»
+        else if (seen >= o.need && seen > x.s0) o.have = o.need;
+        else {
+          o.have = Math.min(seen, o.need - 1);
+          if (seen >= o.need) hint = L(' — قريته؟ علّم إنك خلّصته', ' — read it? Mark it done', ' — قرأته؟ علّم أنك أنهيته');
+        }
+        o.text = (k === 'catch'
           ? L(`الحق الورد ${wn(w)} اللي فاتك (لحد ص ${L.num(w.to)})`, `Catch up on portion ${w.n} (to p. ${w.to})`, `الحق بالورد ${wn(w)} الذي فاتك (حتى ص ${L.num(w.to)})`)
-          : L(`خلّص الورد ${wn(w)} (لحد ص ${L.num(w.to)})`, `Finish portion ${w.n} (to p. ${w.to})`, `أنهِ الورد ${wn(w)} (حتى ص ${L.num(w.to)})`);
+          : L(`خلّص الورد ${wn(w)} (لحد ص ${L.num(w.to)})`, `Finish portion ${w.n} (to p. ${w.to})`, `أنهِ الورد ${wn(w)} (حتى ص ${L.num(w.to)})`)) + hint;
         o.act = { read: b.id, p: resumeIn(b, w) };
         break;
       }
@@ -204,27 +366,39 @@
         const { b, w } = po.b && !G.reads(po.b) ? {} : po;
         o.ic = x.k === 'more' ? 'flame' : 'scroll';
         o.need = x.n || dayGoal();
-        o.have = pagesToday();
+        // of that book only (pages first seen since the quest was picked; its portion marked done today counts
+        // whole); without a book: any book, as the words say
+        if (x.k === 'read' && b && x.s0 !== undefined) {
+          const p = D.prog(b.id);
+          o.have = w && p && p.done && p.done[w.id] && U.isoKey(p.done[w.id]) === today() ? o.need : Math.max(0, bookSeen(b) - x.s0);
+        } else o.have = pagesToday();
+        if (x.k === 'read' && b) o.book = b;
         o.text = x.k === 'more'
           ? L(`ورد ونص: اقرأ ${L.count(o.need, 'page')} النهارده`, `A portion and a half: read ${o.need} pages today`, `ورد ونصف: اقرأ ${L.count(o.need, 'page')} اليوم`)
-          : w ? L(`اقرأ ${L.count(o.need, 'page')} من الورد ${wn(w)}`, `Read ${o.need} pages of portion ${w.n}`, `اقرأ ${L.count(o.need, 'page')} من الورد ${wn(w)}`) : L(`اقرأ ${L.count(o.need, 'page')}`, `Read ${o.need} pages`);
+          : w ? L(`اقرأ ${L.count(o.need, 'page')} من الورد ${wn(w)}`, `Read ${o.need} pages of portion ${w.n}`, `اقرأ ${L.count(o.need, 'page')} من الورد ${wn(w)}`)
+            : b ? L(`اقرأ ${L.count(o.need, 'page')} من الكتاب ده`, `Read ${o.need} pages of this book`, `اقرأ ${L.count(o.need, 'page')} من هذا الكتاب`)
+              : L(`اقرأ ${L.count(o.need, 'page')}`, `Read ${o.need} pages`);
         const mp = mainPortion();
         const bb = b || (mp && mp.b);
-        o.act = bb ? { read: bb.id, p: resumeIn(bb, w || (mp && mp.w)) } : { go: 'books' };
+        // only a portion of that same book (a page quest on book B opened at A's portion's page before)
+        o.act = bb ? { read: bb.id, p: resumeIn(bb, w || (mp && mp.b === bb ? mp.w : G.myCurrent(bb))) } : { go: 'books' };
         break;
       }
       case 'answer': {
         const n = S.notes.get(x.nid);
         o.ic = 'question';
-        o.have = !n || repliedBy(n, S.me) ? 1 : 0;
-        o.text = n ? L(`ردّ على سؤال ${esc(D.name(n.by))} في ص ${L.num(n.page)}`, `Answer ${esc(D.name(n.by))}'s question on p. ${n.page}`, `أجب عن سؤال ${esc(D.name(n.by))} في ص ${L.num(n.page)}`) : L('ردّ على سؤال في الكتاب', 'Answer a question in the book', 'أجب عن سؤال في الكتاب');
+        // a question gone (deleted, made private, its author left) is no tick: Q.list puts another quest in its place
+        o.have = n && repliedBy(n, S.me) ? 1 : 0;
+        o.book = n ? D.book(n.b) : null;
+        o.text = n ? L(`ردّ على سؤال ⁨${esc(D.name(n.by))}⁩ في ص ${L.num(n.page)}`, `Answer <bdi>${esc(D.name(n.by))}</bdi>'s question on p. ${n.page}`, `أجب عن سؤال ⁨${esc(D.name(n.by))}⁩ في ص ${L.num(n.page)}`) : L('ردّ على سؤال في الكتاب', 'Answer a question in the book', 'أجب عن سؤال في الكتاب');
         o.act = n ? { note: n.id } : null;
         break;
       }
       case 'react': {
         const n = S.notes.get(x.nid);
         o.ic = 'heart';
-        o.have = !n || likedBy(n, S.me) || repliedBy(n, S.me) ? 1 : 0;
+        o.have = n && reactedBy(n, S.me) ? 1 : 0;
+        o.book = n ? D.book(n.b) : null;
         const what = n && n.kind === 'note' ? L('ملاحظة', 'note') : n && n.kind === 'quote' ? L('اقتباس', 'quote') : L('تظليل', 'highlight');
         o.text = n ? L(`علّق أو اتفاعل مع ${what} ⁨${esc(D.name(n.by))}⁩ في ص ${L.num(n.page)}`, `React or reply to <bdi>${esc(D.name(n.by))}</bdi>'s ${what} on p. ${n.page}`, `علّق أو تفاعل مع ${what} ⁨${esc(D.name(n.by))}⁩ في ص ${L.num(n.page)}`) : L('تفاعل مع إضافة من صحابك', "React to a friend's highlight", 'تفاعل مع إضافة لأصدقائك');
         o.act = n ? { note: n.id } : null;
@@ -232,7 +406,17 @@
       }
       case 'cheerU': {
         o.ic = 'clap';
-        o.have = [...S.pokes.values()].some((p) => p.from === S.me && p.to === x.u && U.isoKey(p.at) === today()) ? 1 : 0;
+        // a cheer (a congratulation is one too); a reminder («تذكير») is not
+        o.have = cheeredToday(x.u) ? 1 : 0;
+        if (x.why === 'done') {
+          const { b, w } = portionOf(x);
+          o.book = b;
+          o.text = w
+            ? L(`بارك لـ⁨${esc(D.name(x.u))}⁩ على الورد ${wn(w)} 🎉`, `Congratulate <bdi>${esc(D.name(x.u))}</bdi> on portion ${w.n} 🎉`, `هنّئ ⁨${esc(D.name(x.u))}⁩ على إتمام الورد ${wn(w)} 🎉`)
+            : L(`بارك لـ⁨${esc(D.name(x.u))}⁩ 🎉`, `Congratulate <bdi>${esc(D.name(x.u))}</bdi> 🎉`, `هنّئ ⁨${esc(D.name(x.u))}⁩ 🎉`);
+          o.act = { cheer: x.u, why: 'done', b: x.b || '', w: x.w || '' };
+          break;
+        }
         // nothing gendered about a member (LANGUAGES.md): the portion is late, not «عنده»
         // nobody is behind any more (the plan moved on the same day, round 36): a plain cheer, still worth it
         const late = o.have || readingBooks().some((b) => G.behind(b, x.u).late.length);
@@ -243,24 +427,31 @@
         break;
       }
       case 'talk':
+        // the last fallback of a quiet circle: one post or reply is enough
         o.ic = 'chat';
-        o.need = 2;
         o.have = byDay().talk || 0;
-        o.text = L('شارك مرتين في النقاش أو الردود', 'Reply or post twice in a discussion');
+        o.text = L('شارك في النقاش أو ردّ على حد', 'Post or reply once in a discussion', 'شارك في النقاش أو ردّ على أحد');
         o.act = { go: 'circle', seg: 'chat' };
         break;
       case 'take': {
         const { b, w } = portionOf(x);
         o.ic = 'sparkle';
-        o.have = !b || !w || [...S.notes.values()].some((n) => n.b === b.id && n.kind === 'take' && n.wid === w.id && n.by === S.me) ? 1 : 0;
-        o.text = w ? L(`اكتب خلاصتك للورد ${wn(w)}`, `Write your takeaway of portion ${w.n}`, `اكتب خلاصتك للورد ${wn(w)}`) : L('اكتب خلاصة ورد خلّصته', 'Write a takeaway', 'اكتب خلاصة ورد أنهيته');
-        o.act = b && w ? { take: b.id, w: w.id } : null;
+        o.have = b && w && myTake(b.id, w.id) ? 1 : 0;
+        o.book = b;
+        const p = b && D.prog(b.id);
+        const fin = !!(w && p && p.done && p.done[w.id]);
+        o.text = !w
+          ? L('اكتب خلاصة ورد خلّصته', 'Write a takeaway', 'اكتب خلاصة ورد أنهيته')
+          : fin || o.have
+            ? L(`اكتب خلاصتك للورد ${wn(w)}`, `Write your takeaway of portion ${w.n}`, `اكتب خلاصتك للورد ${wn(w)}`)
+            : L(`خلّص الورد ${wn(w)} واكتب خلاصتك`, `Finish portion ${w.n} and write your takeaway`, `أنهِ الورد ${wn(w)} واكتب خلاصتك`);
+        o.act = b && w ? (fin ? { take: b.id, w: w.id } : { read: b.id, p: resumeIn(b, w) }) : null;
         break;
       }
       case 'rate': {
         const it = V.shelfItems ? V.shelfItems(S.me).find((y) => y.id === x.id) : null;
         o.ic = 'shelf';
-        o.have = !it || +it.rating > 0 ? 1 : 0;
+        o.have = it && +it.rating > 0 ? 1 : 0;
         o.text = it ? L(`قيّم «${esc(it.title)}» اللي خلّصته`, `Rate “${esc(it.title)}”, which you finished`, `قيّم «${esc(it.title)}» الذي أنهيته`) : L('قيّم كتاب خلّصته', 'Rate a book you finished', 'قيّم كتابًا أنهيته');
         o.act = it ? { shelf: it.id } : null;
         break;
@@ -268,20 +459,24 @@
       case 'hlW':
       case 'askW': {
         const { b, w } = portionOf(x);
-        const inW = (n) => !w || (n.b === b.id && n.page >= w.from && n.page <= w.to);
+        const at = (n) => !b || (n.b === b.id && (!w || (n.page >= w.from && n.page <= w.to)));
         o.ic = x.k === 'askW' ? 'question' : 'hl';
-        o.have = madeToday((n) => inW(n) && (x.k === 'askW' ? n.kind === 'q' : !n.kind || n.kind === 'hl' || n.kind === 'quote')) ? 1 : 0;
+        o.book = b;
+        // a mark: a highlight, a quote or a note on a line, for the circle or «ليا بس»
+        o.have = (x.k === 'askW' ? madeToday((n) => at(n) && n.kind === 'q') : myMarksToday((n) => at(n) && isMark(n))) ? 1 : 0;
         o.text = x.k === 'askW'
           ? w ? L(`اكتب سؤال للنقاش عن الورد ${wn(w)}`, `Ask the circle a question about portion ${w.n}`, `اكتب سؤالًا للنقاش عن الورد ${wn(w)}`) : L('اكتب سؤال للنقاش عن اللي بتقراه', 'Ask the circle a question about your reading', 'اكتب سؤالًا للنقاش عمّا تقرؤه')
-          : w ? L(`ظلّل جملة عجبتك في الورد ${wn(w)}`, `Highlight a line you liked in portion ${w.n}`, `ظلّل جملة أعجبتك في الورد ${wn(w)}`) : L('ظلّل جملة عجبتك النهارده', 'Highlight a line you liked today', 'ظلّل جملة أعجبتك اليوم');
+          : w ? L(`سيب علامة في الورد ${wn(w)}: تظليل أو ملاحظة على سطر`, `Leave a mark in portion ${w.n}: a highlight or a note on a line`, `ضع علامة في الورد ${wn(w)}: تظليلًا أو ملاحظة على سطر`)
+            : L('سيب علامة النهارده: تظليل أو ملاحظة على سطر', 'Leave a mark today: a highlight or a note on a line', 'ضع علامة اليوم: تظليلًا أو ملاحظة على سطر');
         const mp = mainPortion();
         const bb = b || (mp && mp.b);
-        o.act = bb ? { read: bb.id, p: resumeIn(bb, w || (mp && mp.w)) } : { go: 'books' };
+        o.act = bb ? { read: bb.id, p: resumeIn(bb, w || (mp && mp.b === bb ? mp.w : G.myCurrent(bb))) } : { go: 'books' };
         break;
       }
       case 'headW': {
         const { b, w } = portionOf(x);
         o.ic = 'list';
+        o.book = b;
         o.have = [...S.heads.values()].some((h) => h.by === S.me && U.isoKey(h.at) === today() && (!b || h.b === b.id) && (!w || (h.page >= w.from && h.page <= w.to))) ? 1 : 0;
         o.text = w ? L(`حط عنوان للفهرس في الورد ${wn(w)}`, `Add a heading to the contents in portion ${w.n}`, `أضف عنوانًا للفهرس في الورد ${wn(w)}`) : L('حط عنوان للفهرس في الكتاب اللي بتقراه', 'Add a heading to the contents of your book', 'أضف عنوانًا لفهرس الكتاب الذي تقرؤه');
         o.act = b ? { read: b.id, p: resumeIn(b, w) } : { go: 'books' };
@@ -294,19 +489,165 @@
         o.have = Math.floor((f.secs || 0) / 60);
         o.text = L(`قعدة تركيز ${L.count(o.need, 'minute')}`, `A ${o.need}-minute focus session`, `جلسة تركيز ${L.count(o.need, 'minute')}`);
         const mp = mainPortion();
-        o.act = mp ? { read: mp.b.id, p: resumeIn(mp.b, mp.w), focus: 1 } : { go: 'books' };
+        o.act = mp ? { read: mp.b.id, p: resumeIn(mp.b, mp.w), focus: o.need } : { go: 'books' };
         break;
       }
     }
     o.done = o.have >= o.need;
     o.swappable = (i === 1 || i === 2) && !o.done;
+    o.words = o.text; // the words alone (one line: the Today row, a toast)
+    if (o.book) o.text += bookLine(o.book);
+    o.book = o.book ? o.book.title || '' : '';
     return o;
+  }
+
+  /* ---------- a quest whose target went ----------
+     A question / note deleted (or made private, or hidden by me), its author or the cheered member gone from the
+     circle, a shelf item, a book or portion gone, a book I left, the contents switched off: the quest is replaced by
+     another of its slot, picked the same way, without using the swap; the new one is saved in my private doc
+     (D.privUpdate) so every phone shows it. Only from fresh data (never from this phone's old copy). A quest seen
+     done stays done (`ok: 1` in the set, and in memory here), whatever happens to its target later. */
+  const loadedAll = () => ['members', 'books', 'prog', 'notes', 'shelf', 'pokes', 'priv', 'heads'].every((k) => S.loaded[k]) && D.fresh();
+  function gone(x) {
+    const book = x.b ? D.book(x.b) : null;
+    const bookGone = !!x.b && (!book || !G.reads(book));
+    const wGone = !!x.w && (!book || !G.wirds(book).some((w) => w.id === x.w));
+    switch (x.k) {
+      case 'wird':
+      case 'catch':
+        return !x.b || bookGone || wGone;
+      case 'read':
+        return bookGone;
+      case 'answer':
+      case 'react': {
+        const n = S.notes.get(x.nid);
+        return !n || !S.members.has(n.by) || !!(S.priv && S.priv.hidden && S.priv.hidden[n.id]);
+      }
+      case 'cheerU':
+        return !S.members.has(x.u) || (x.why === 'done' && (bookGone || wGone));
+      case 'take':
+        return bookGone || wGone || !x.b || !x.w;
+      case 'rate':
+        return !!V.shelfItems && !V.shelfItems(S.me).some((y) => y.id === x.id);
+      case 'hlW':
+      case 'askW':
+        return bookGone || wGone;
+      case 'headW':
+        return bookGone || wGone || !(A.Hd && A.Hd.on());
+    }
+    return false;
+  }
+  const fixes = new Map(); // `${day}|${i}|${key}` → {x: the replacement, saved}
+  const seenDone = new Set(); // `${day}|${i}|${key}` seen done on this phone
+  const stamped = new Set();
+  function replacement(i, list, day) {
+    if (i === 0) return readQuest();
+    const r = U.rng(U.hash(S.me + '|fix|' + day + '|' + i + '|' + keyOf(list[i])));
+    const not = list.map(keyOf);
+    const opts = i === 1 ? peopleOptions() : thinkOptions();
+    return pick(opts.filter((x) => !gone(x)), r, not) || (i === 1 ? { k: 'talk' } : { k: 'hlW' });
+  }
+  /* Write `fn(list) → list | null` into today's kept set, once the set is there. */
+  const writeList = (day, fn) => {
+    if (!D.canWrite()) return Promise.resolve(false);
+    let did = false;
+    return D.privUpdate((cur) => {
+      const q = cur.quests;
+      if (!q || q.d !== day || !Array.isArray(q.list)) return null;
+      const list = fn(q.list.slice());
+      if (!list) return null;
+      did = true;
+      return Object.assign(cur, { quests: Object.assign({}, q, { list }) });
+    }).then(() => did, () => false);
+  };
+  function shownList(st) {
+    const day = st.d;
+    const rec = !!recorded(day);
+    const can = loadedAll();
+    return st.list.map((x, i) => {
+      if (!x || x.bonus) return x;
+      const id = `${day}|${i}|${keyOf(x)}`;
+      const f = fixes.get(id);
+      if (f) return f.x;
+      if (!can || rec || x.ok || seenDone.has(id) || !gone(x)) return x;
+      const nx = replacement(i, st.list, day);
+      fixes.set(id, { x: nx, saved: false, from: keyOf(x), i });
+      return nx;
+    });
+  }
+  function keep(st, shown, out) {
+    const day = st.d;
+    if (day !== today()) return;
+    // replacements: into the kept set (once it is kept); then every phone has them
+    for (const [id, f] of fixes) {
+      if (f.saved || f.busy || !id.startsWith(day + '|')) continue;
+      const kept = S.priv && S.priv.quests && S.priv.quests.d === day && S.priv.quests.list;
+      if (!kept || !kept[f.i]) continue;
+      if (keyOf(kept[f.i]) === keyOf(f.x)) {
+        f.saved = true;
+        continue;
+      }
+      if (keyOf(kept[f.i]) !== f.from) {
+        f.saved = true; // the slot changed meanwhile (a swap): nothing to do
+        continue;
+      }
+      f.busy = true;
+      writeList(day, (list) => (list[f.i] && keyOf(list[f.i]) === f.from ? ((list[f.i] = Object.assign({}, f.x)), list) : null)).then((ok) => {
+        f.busy = false;
+        if (ok) f.saved = true;
+      });
+    }
+    // done ones stay done: remembered here, and `ok` in the kept set (before the day is recorded)
+    if (recorded(day)) return;
+    out.forEach((o, i) => {
+      const x = shown[i];
+      if (!o.done || !x || x.bonus || x.ok) return;
+      const k = keyOf(x);
+      seenDone.add(`${day}|${i}|${k}`);
+      const sid = `${day}|${i}|${k}`;
+      const kept = S.priv && S.priv.quests && S.priv.quests.d === day && S.priv.quests.list;
+      if (stamped.has(sid) || !kept || !kept[i] || keyOf(kept[i]) !== k) return;
+      stamped.add(sid);
+      writeList(day, (list) => (list[i] && keyOf(list[i]) === k && !list[i].ok ? ((list[i] = Object.assign({}, list[i], { ok: 1 })), list) : null)).then((ok) => ok || stamped.delete(sid));
+    });
   }
 
   /* ---------- the API the screens use ---------- */
   Q.list = () => {
     const st = Q.state();
-    return st.list.map(evalQuest);
+    const shown = shownList(st);
+    const rec = !!recorded(st.d);
+    const out = shown.map((x, i) => {
+      const o = evalQuest(x, i);
+      // seen done here or on another phone (`ok`), or the day already recorded: it stays done
+      if (!o.done && !x.bonus && (x.ok || rec || seenDone.has(`${st.d}|${i}|${keyOf(x)}`))) {
+        o.have = o.need;
+        o.done = true;
+        o.swappable = false;
+      }
+      return o;
+    });
+    try {
+      keep(st, shown, out);
+    } catch (e) {}
+    return out;
+  };
+  /* For tests: forget the replacements and done ones too when the day's set is picked again. */
+  const reset0 = Q._reset;
+  Q._reset = async () => {
+    fixes.clear();
+    seenDone.clear();
+    stamped.clear();
+    return reset0();
+  };
+  /* For tests: what each slot could be now, a day's pick, and forgetting this phone's replacements / done ones. */
+  Q._t = {
+    mainPortion,
+    readQuest,
+    peopleOptions,
+    thinkOptions,
+    generate,
+    forget: () => (fixes.clear(), seenDone.clear(), stamped.clear()),
   };
   Q.canSwap = () => !Q.state().swap;
   Q.core = () => Q.list().filter((x) => !x.bonus);
@@ -351,9 +692,14 @@
     const t = x.act;
     if (t.read) {
       await A.R.open(t.read, { page: t.p });
-      if (t.focus && A.R.focusOpen) setTimeout(() => A.R.focusOpen(), 900);
+      // the focus sheet at the quest's own length, once the reader is up (a slow phone takes a moment)
+      if (t.focus && A.R.focusOpen) {
+        let n = 0;
+        const go = () => (A.R.isOpen && A.R.isOpen() ? A.R.focusOpen(+t.focus || 15) : n++ < 20 && setTimeout(go, 150));
+        setTimeout(go, 600);
+      }
     } else if (t.note) V.openNote(t.note);
-    else if (t.cheer) V.poke(t.cheer, 'cheer');
+    else if (t.cheer) V.poke(t.cheer, 'cheer', t.why === 'done' ? { why: 'done', b: t.b, wid: t.w } : {});
     else if (t.take) V.writeTake(t.take, t.w);
     else if (t.shelf) {
       const it = V.shelfItems(S.me).find((y) => y.id === t.shelf);

@@ -4964,12 +4964,12 @@
      The clock runs only while you are actually reading (the active-seconds logic in tick(): not while the app is
      in the background, nor once the phone has been put down). Each session counts in my private doc only:
      priv.focus['YYYY-MM-DD'] = { n, secs }. */
-  const FOCUS_LENS = [10, 20, 30, 45];
+  const FOCUS_LENS = [10, 15, 20, 30, 45]; // 15: the daily quest's own length
   let speed = 1; // ticks per second; tests speed the clock up with R._focusSpeed
   let tapAt = 0;
   document.addEventListener('pointerdown', () => (tapAt = Date.now()), true);
   document.addEventListener('keydown', () => (tapAt = Date.now()), true);
-  R.focusOpen = () => st && !st.focus && focusSheet(); // from a daily quest
+  R.focusOpen = (mins) => st && !st.focus && focusSheet(mins); // from a daily quest: its own length chosen
   R.focusQuick = (mins) => st && !st.focus && focusStart(mins, 0); // «مستعجل؟ ٥ دقايق بس»
   R.focusAsk = () => U.store.get('rdFocusAsk', true) !== false;
   R.isQuiet = () => !!(st && st.focus);
@@ -4991,10 +4991,10 @@
   const digits = (v) => parseInt(String(v || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)), 10) || 0;
   const mmss = (s) => `<bdi dir="ltr">${L.num(Math.floor(s / 60))}:${L.num(s % 60, { minimumIntegerDigits: 2 })}</bdi>`;
 
-  function focusSheet() {
+  function focusSheet(pre) {
     if (!st) return;
     hideOffer();
-    const last = +U.store.get('rdFocusLen', 20) || 20;
+    const last = +pre > 0 ? Math.min(180, Math.round(+pre)) : +U.store.get('rdFocusLen', 20) || 20;
     const custom = !FOCUS_LENS.includes(last);
     const chip = (m) => `<button type="button" class="chip${m === last ? ' on' : ''}" data-min="${m}" role="radio" aria-checked="${m === last}">${L.count(m, 'minute')}</button>`;
     A.V.sheet({
