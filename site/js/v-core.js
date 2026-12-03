@@ -1022,18 +1022,20 @@
     const mine = D.prog(bookId);
     if (mine && mine.done && mine.done[wid]) return;
     marking.set(bookId, Date.now());
-    const someoneFirst = G.firstFinisher(bookId, wid);
+    let someoneFirst = G.firstFinisher(bookId, wid);
     const t = U.nowIso();
     const join = V.joinOnMark ? V.joinOnMark(book, t) : null; // a circle book I wasn't reading: this mark joins me
     try {
       // a portion with pages recorded as read outside the app gets +20 only, however it is marked (round 44)
-      const outHere = (c) => (U.rangesCountIn(c.outP, w.from, w.to) ? { doneO: Object.assign({}, c.doneO, { [wid]: 1 }) } : {});
+      const outHere = (c) => (G.outIn(c, w) && !G.readHere(c, w) ? { doneO: Object.assign({}, c.doneO, { [wid]: 1 }) } : {});
       await D.saveProg(bookId, (c) => Object.assign({ done: Object.assign({}, c.done, { [wid]: t }), doneR: Object.assign({}, c.doneR, { [wid]: [w.from, w.to] }), doneP: U.rangesAdd((c.doneP || []).concat([[w.from, w.to]]), []) }, outHere(c), join));
     } finally {
       marking.set(bookId, Date.now());
     }
     if (join) V.joinedToast(book);
-    const onTime = U.today() <= w.due;
+    const outside = G.outMark(D.prog(bookId), wid); // part of it read outside the app: +20 only (round 44)
+    const onTime = !outside && U.today() <= w.due;
+    if (outside) someoneFirst = true; // no «first» line either
     const xp = G.XP.wird + (onTime ? G.XP.onTime : 0) + (someoneFirst ? 0 : G.XP.first);
     U.confetti(someoneFirst ? 0.8 : 1.3);
     U.chime('big');
@@ -1075,12 +1077,14 @@
       const done = Object.assign({}, c.done);
       const doneR = Object.assign({}, c.doneR);
       let doneP = c.doneP || [];
+      const doneO = Object.assign({}, c.doneO);
       for (const w of ws) {
         done[w.id] = t;
         doneR[w.id] = [w.from, w.to];
         doneP = U.rangesAdd(doneP.concat([[w.from, w.to]]), []);
+        if (G.outIn(c, w) && !G.readHere(c, w)) doneO[w.id] = 1; // pages of it read outside the app: +20 only
       }
-      return Object.assign({ done, doneR, doneP }, join);
+      return Object.assign({ done, doneR, doneP, doneO }, join);
     });
     if (join) V.joinedToast(book);
     U.confetti(1.3);
@@ -1138,9 +1142,8 @@
     for (const r of have.concat(whole.map((w) => [w.from, w.to]))) out = U.rangesRemove(out, r[0], r[1]);
     return { whole, out, n: U.rangesCount(out) };
   };
-  // opt.app: the reader's «علّم الأوراد ٥–٦ خلصوا» on reaching their end: only portions not read in the app (all but
-  // a page or a tenth of them) count as read outside
-  V.markOutside = async (bookId, X, Y, opt = {}) => {
+  // a portion read in the app (G.readHere) is an ordinary mark (on time, «first»); the others +20 only
+  V.markOutside = async (bookId, X, Y) => {
     if (!D.canWrite() || !(Y >= X)) return;
     if (Date.now() - (marking.get(bookId) || 0) < 1500) return;
     const book = S.books.get(bookId);
@@ -1151,8 +1154,11 @@
     const t = U.nowIso(), day = U.today();
     const join = plan.whole.length && V.joinOnMark ? V.joinOnMark(book, t) : null;
     let pages = 0;
+    let xp = 0; // what the marks give (game.js counts the same)
+    const firsts = new Map(plan.whole.map((w) => [w.id, !G.firstFinisher(bookId, w.id)]));
     try {
       await D.saveProg(bookId, (c) => {
+        xp = 0;
         const done = Object.assign({}, c.done), doneR = Object.assign({}, c.doneR), doneO = Object.assign({}, c.doneO);
         let doneP = c.doneP || [];
         for (const w of plan.whole) {
@@ -1160,9 +1166,9 @@
           done[w.id] = t;
           doneR[w.id] = [w.from, w.to];
           doneP = U.rangesAdd(doneP.concat([[w.from, w.to]]), []);
-          // marked through «قريت … برّه التطبيق؟» / the green row: no «first», on-time or streak day
-          const n = w.to - w.from + 1; // read here: all but a page (or a tenth), e.g. the one on screen not counted yet
-          if (!opt.app || U.rangesCountIn(c.seen, w.from, w.to) < n - Math.max(1, Math.floor(n / 10))) doneO[w.id] = 1;
+          // not read here: an outside mark (no «first», on-time or streak day)
+          if (!G.readHere(c, w)) doneO[w.id] = 1;
+          xp += G.XP.wird + (doneO[w.id] ? 0 : (day <= w.due ? G.XP.onTime : 0) + (firsts.get(w.id) ? G.XP.first : 0));
         }
         // only pages not held anywhere yet (another device may have saved some meanwhile)
         let add = plan.out;
@@ -1189,7 +1195,7 @@
       cls: 'celebrate',
       html: `<div class="celeb out-celeb">${V.star(L.num(ws.length), 'jade huge spin-in')}
         <h2>${ws.length > 1 ? L(`خلّصت ${L.count(ws.length, 'wird')}`, `${ws.length} portions marked done`, `أنهيت ${L.count(ws.length, 'wird')}`) : L(`خلّصت الورد ${L.num(ws[0].n)}`, `Portion ${ws[0].n} marked done`, `أنهيت الورد ${L.num(ws[0].n)}`)}</h2>
-        <div class="xp-lines"><span>${ws.length > 1 ? L('الأوراد', 'Portions') : L('الورد', 'Portion')} <b>${L.xp(G.XP.wird * ws.length)}</b></span></div>
+        <div class="xp-lines"><span>${ws.length > 1 ? L('الأوراد', 'Portions') : L('الورد', 'Portion')} <b>${L.xp(xp)}</b></span></div>
         ${pgLine ? `<p class="muted">${pgLine}</p>` : ''}
         <button class="btn gold" data-close autofocus>${L('يلا نكمّل', 'Keep going', 'هيا نواصل')}</button></div>`,
     });

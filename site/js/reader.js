@@ -2478,6 +2478,8 @@
     const fresh = pages.filter((p) => !(prog && U.rangesHas(prog.seen, p)));
     const secs = st.secsPending >= 30 ? st.secsPending : 0;
     if (secs) st.secsPending = 0;
+    // the move is already saved (`last` is there): used up as well
+    if (moved && prog && prog.last === cur) st.moved = Object.assign({}, st.moved, { last: false });
     if (!fresh.length && !secs && prog && prog.last === cur) return;
     if (!fresh.length && !secs && Math.abs((st.lastSaved || 0) - cur) < 1) return;
     st.lastSaved = cur;
@@ -2493,7 +2495,7 @@
       D.flushOutbox(); // and anything left from an earlier time offline
     } catch (e) {
       // Offline or a failed save: the pages wait on this device (also after closing the book) for the next save.
-      D.outboxAdd({ b: bookId, seen: progSaved ? [] : fresh, last: progSaved ? 0 : cur, n: fresh.length, secs });
+      D.outboxAdd(Object.assign({ b: bookId, seen: progSaved ? [] : fresh, last: progSaved ? 0 : cur, n: fresh.length, secs }, moved && !progSaved ? { mv: 1 } : {}));
       if (st) st.lastSaved = 0;
     }
     for (const p of fresh) saving.delete(p);
@@ -3614,6 +3616,7 @@
       y = U.clamp(r4(a.fy), 0, 0.98);
       if (wideX()) x = U.clamp(r4(a.fx), 0, 1); // zoomed in: which part of the line, too
     }
+    if (old && old.p === p && st.moved && st.moved.place) st.moved = Object.assign({}, st.moved, { place: false }); // already there
     if (old && old.manual && old.p === p) return;
     // a «وقفت هنا» put by hand further on (read elsewhere, or on another device) stays, unless I moved it myself here
     if (old && old.manual && old.p > p && !(st.moved && st.moved.place)) return;
@@ -4252,7 +4255,7 @@
         const id = st.bookId;
         Promise.resolve(flush())
           .catch(() => {})
-          .then(() => A.V.markOutside(id, +t.dataset.x, +t.dataset.y, { app: true }))
+          .then(() => A.V.markOutside(id, +t.dataset.x, +t.dataset.y))
           .catch(() => D.notSaved())
           .then(() => st && chrome());
       } else if (act === 'out-yes' || act === 'out-no') {

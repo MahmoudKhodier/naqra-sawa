@@ -724,6 +724,18 @@
      Today's green row from my place): `prog.doneO[wid]`. It gets the portion's +20 only: no «أول واحد يخلّص»,
      no on-time bonus and no streak day, and it never takes «first» from someone who read it in the app. */
   G.outMark = (p, wid) => !!(p && p.doneO && p.doneO[wid]);
+  /* A portion read in the app: all its pages counted here but a page (or a tenth), e.g. the one on screen not
+     counted yet. Only a portion not read here becomes an outside mark (round 44). */
+  G.readHere = (p, w) => {
+    const n = w.to - w.from + 1;
+    return U.rangesCountIn(p && p.seen, w.from, w.to) >= n - Math.max(1, Math.floor(n / 10));
+  };
+  // pages of a portion recorded as read outside the app and not read here since
+  G.outIn = (p, w) => {
+    let r = (p && p.outP) || [];
+    for (const s of (p && p.seen) || []) r = U.rangesRemove(r, s[0], s[1]);
+    return U.rangesCountIn(r, w.from, w.to);
+  };
   G.firstFinisher = (bookId, wid) => {
     let best = null;
     for (const p of S.prog.values()) {
@@ -1296,12 +1308,14 @@
     return Math.max(0, w.to - w.from + 1 - U.rangesCountIn(inApp, w.from, w.to));
   };
   /* Pages read outside the app recorded on a day (round 44). */
-  // (a page read in the app later counts there instead: `seen` is taken out)
+  // (a page read in the app later counts there instead: `seen` is taken out; a page recorded on two days, by two
+  // devices, counts on the first)
   const outOn = (p, day) => {
     const r = p && p['outP@' + day];
     if (!Array.isArray(r) || !r.length) return 0;
     let left = r;
     for (const s of p.seen || []) left = U.rangesRemove(left, s[0], s[1]);
+    for (const k of Object.keys(p)) if (k.startsWith('outP@') && k.slice(5) < day && Array.isArray(p[k])) for (const s of p[k]) left = U.rangesRemove(left, s[0], s[1]);
     return U.rangesCount(left);
   };
   G.outOn = outOn;

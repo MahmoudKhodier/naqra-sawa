@@ -518,7 +518,8 @@
       if (!m) by.set(k, Object.assign({}, e, { seen: [...(e.seen || [])] }));
       else {
         for (const p of e.seen || []) if (!m.seen.includes(p)) m.seen.push(p);
-        m.last = Math.max(m.last || 0, e.last || 0);
+        m.last = e.mv && e.last ? e.last : Math.max(m.last || 0, e.last || 0); // a move by hand: as it is
+        if (e.mv) m.mv = 1;
         m.n = (m.n || 0) + (e.n || 0);
         m.secs = (m.secs || 0) + (e.secs || 0);
       }
@@ -528,6 +529,10 @@
   D.outboxAdd = (e) => {
     if (!e || (!(e.seen && e.seen.length) && !e.n && !e.secs && !e.last)) return;
     let list = U.store.get(obxKey(), []);
+    // only a place (offline, nothing read): the one waiting for this book is replaced, not one more every save
+    const placeOnly = (x) => x && !(x.seen && x.seen.length) && !x.n && !x.secs;
+    const at = placeOnly(e) ? list.findIndex((x, i) => i > 0 && x.b === e.b && placeOnly(x)) : -1;
+    if (at > 0) list.splice(at, 1);
     list.push(Object.assign({ day: U.today() }, e));
     if (list.length > 300) list = [list[0], ...obxFold(list.slice(1))]; // the first may be on its way: left as it is
     U.store.set(obxKey(), list);
@@ -544,7 +549,8 @@
       const e = list[0];
       // pages, or only a place (a «وقفت هنا» offline with no page read in the app)
       if ((e.seen && e.seen.length) || e.last) {
-        await D.saveProg(e.b, (c) => ({ seen: U.rangesAdd(c.seen, e.seen || []), last: Math.max(c.last || 1, e.last || 0) }));
+        // a move by hand (mv) is kept as it is, back too; otherwise the furthest
+        await D.saveProg(e.b, (c) => ({ seen: U.rangesAdd(c.seen, e.seen || []), last: e.mv && e.last ? e.last : Math.max(c.last || 1, e.last || 0) }));
         // read the box again: reading that came in while that was saving is only there (only ever added after the first)
         list = U.store.get(key, []);
         if (list[0]) (list[0].seen = []), (list[0].last = 0);
