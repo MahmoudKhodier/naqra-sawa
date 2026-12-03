@@ -514,12 +514,26 @@
     if (f >= 1 && t >= f && (!(+book.pages > 0) || t <= book.pages)) return { from: f, to: t, n: t - f + 1, set: true };
     return { from: 1, to: N, n: N, set: false };
   };
-  /* How much of the book a member read, 0..1, against G.span (a book marked finished is 1). */
+  /* Pages read outside the app (round 44): `prog.outP` (ranges, merged like `seen` by prog_merge) holds pages a
+     member said they read on paper or elsewhere when «وقفت هنا» / «كمّل من هنا» jumped past them (or from Today's
+     green row). Never in `seen` (= read in the app: page XP, days, «ورقات», the gold squares). How much of a
+     portion is read: G.seenOut = seen ∪ outP. Older apps ignore the key. */
+  G.seenOut = (p) => (p ? U.rangesAdd((p.seen || []).concat(p.outP || []), []) : []);
+  /* Everything a member has behind them in a book: read in the app, read outside, and the pages of portions marked
+     done (doneP, and the done portions as the plan has them now, for marks from before doneP). */
+  G.readRanges = (book, p) => {
+    if (!p) return [];
+    let r = (p.seen || []).concat(p.outP || [], p.doneP || []);
+    if (book && p.done) for (const w of G.wirds(book)) if (p.done[w.id]) r = r.concat([[w.from, w.to]]);
+    return U.rangesAdd(r, []);
+  };
+  /* How much of the book a member read, 0..1, against G.span (a book marked finished is 1): pages read in the app,
+     outside it, and portions marked done (round 44: the same everywhere, «الكتاب كله» too). */
   G.readPct = (book, p) => {
     if (!book || !p) return 0;
     if (p.finished) return 1;
     const s = G.span(book);
-    return Math.min(1, U.rangesCountIn(p.seen, s.from, s.to) / s.n);
+    return Math.min(1, U.rangesCountIn(G.readRanges(book, p), s.from, s.to) / s.n);
   };
   G.groupCurrent = (book) => {
     const ws = G.wirds(book);
@@ -642,7 +656,7 @@
     const t = U.today();
     const p = A.D.prog(book.id, uid);
     const done = (p && p.done) || {};
-    const seen = p && p.seen;
+    const seen = G.seenOut(p); // read outside the app counts as read (round 44)
     const s0 = G.startOf(book, uid);
     const late = ws.filter((w, j) => !done[w.id] && w.due < t && j >= s0.i);
     let pages = 0;
@@ -664,7 +678,7 @@
     let pages = b.pages;
     for (const w of G.wirds(book)) {
       if (w.due < t || w.due > end || (p && p.done && p.done[w.id])) continue;
-      pages += w.to - w.from + 1 - U.rangesCountIn(p && p.seen, w.from, w.to);
+      pages += w.to - w.from + 1 - U.rangesCountIn(G.seenOut(p), w.from, w.to);
     }
     return Math.ceil(pages / Math.max(1, G.workDays(t, end))); // spread over the reading days only
   };
@@ -688,10 +702,14 @@
   };
   /* The grey marks for 'pre' / 'skip', in words (title, key). */
   G.preText = (st) => (st === 'skip' ? L('فوّتها', 'Skipped', 'تجاوزها') : L('قبل ما تنضم', 'Before joining', 'قبل الانضمام'));
+  /* A portion marked done after saying it was read outside the app (round 44: «قريت … برّه التطبيق؟» «أيوه», or
+     Today's green row from my place): `prog.doneO[wid]`. It gets the portion's +20 only: no «أول واحد يخلّص»,
+     no on-time bonus and no streak day, and it never takes «first» from someone who read it in the app. */
+  G.outMark = (p, wid) => !!(p && p.doneO && p.doneO[wid]);
   G.firstFinisher = (bookId, wid) => {
     let best = null;
     for (const p of S.prog.values()) {
-      if (p.b !== bookId || !p.done || !p.done[wid]) continue;
+      if (p.b !== bookId || !p.done || !p.done[wid] || G.outMark(p, wid)) continue;
       if (!best || p.done[wid] < best.t) best = { u: p.u, t: p.done[wid] };
     }
     return best && best.u;
@@ -833,7 +851,7 @@
     const sp = G.span(book);
     const from = w0 ? w0.from : sp.from;
     const to = ws.length ? ws[ws.length - 1].to : sp.to;
-    const left = Math.max(0, to - from + 1 - U.rangesCountIn(p && p.seen, from, to));
+    const left = Math.max(0, to - from + 1 - U.rangesCountIn(G.seenOut(p), from, to));
     if (!left) return null;
     const pace = G.pace(uid);
     if (!pace || pace.perDay <= 0) return null;
@@ -966,7 +984,7 @@
     const firsts = new Map();
     for (const p of S.prog.values()) {
       for (const [wid, t] of Object.entries(p.done || {})) {
-        if (!t) continue;
+        if (!t || G.outMark(p, wid)) continue; // marked as read outside the app: never first (round 44)
         const k = p.b + '|' + wid;
         const f = firsts.get(k);
         if (!f || t < f.t) firsts.set(k, { u: p.u, t });
@@ -983,8 +1001,9 @@
         const day = U.isoKey(t);
         s.wirdsDone++;
         bump(s, day, 'wirds');
-        s.active.add(day);
         ev(s, day, G.XP.wird, 'wird');
+        if (G.outMark(p, wid)) continue; // read outside the app (round 44): +20 only
+        s.active.add(day);
         if (day <= w.due) {
           s.onTime++;
           ev(s, day, G.XP.onTime, 'onTime');
@@ -1252,16 +1271,27 @@
     }
     return out;
   }
-  /* Pages of portions marked done on a day without being read in the app (as G.weekPagesOf counts them). */
+  /* Pages of a portion that weren't read in the app (read on paper, say): not in `seen`, and not in `outP` either
+     (those count once, on the day they were recorded: `prog.outN[day]`, round 44). */
+  const paperOf = (p, w) => {
+    const inApp = U.rangesAdd((p.seen || []).concat(p.outP || []), []);
+    return Math.max(0, w.to - w.from + 1 - U.rangesCountIn(inApp, w.from, w.to));
+  };
+  /* Pages read outside the app recorded on a day (round 44). */
+  const outOn = (p, day) => Math.max(0, +((p.outN && p.outN[day]) || 0));
+  G.outOn = outOn;
+  /* Pages of portions marked done on a day without being read in the app, and pages recorded as read outside the
+     app that day (as G.weekPagesOf counts them). */
   function paperOn(day) {
     let n = 0;
     for (const p of S.prog.values()) {
       const book = S.books.get(p.b) || (S.gone && S.gone.get(p.b));
       if (!book) continue;
+      n += outOn(p, day);
       for (const [wid, t] of Object.entries(p.done || {})) {
         if (!t || U.isoKey(t) !== day) continue;
         const w = G.wirds(book).find((x) => x.id === wid);
-        if (w) n += Math.max(0, w.to - w.from + 1 - U.rangesCountIn(p.seen, w.from, w.to));
+        if (w) n += paperOf(p, w);
       }
     }
     return n;
@@ -1299,14 +1329,18 @@
       if (p.u !== uid) continue;
       const book = S.books.get(p.b) || (S.gone && S.gone.get(p.b));
       if (!book) continue;
+      // pages recorded as read outside the app (round 44), on the day they were recorded
+      for (const [d, n] of Object.entries(p.outN || {})) {
+        if (d < ws || d > we || !(+n > 0)) continue;
+        paper += +n;
+        days.add(d);
+      }
       for (const [wid, t] of Object.entries(p.done || {})) {
         const d = t && U.isoKey(t);
         if (!d || d < ws || d > we) continue;
         const w = G.wirds(book).find((x) => x.id === wid);
         if (!w) continue;
-        let seen = 0;
-        for (let pg = w.from; pg <= w.to; pg++) if (U.rangesHas(p.seen, pg)) seen++;
-        const off = Math.max(0, w.to - w.from + 1 - seen);
+        const off = paperOf(p, w); // outP pages are counted above, once
         if (off) {
           paper += off;
           days.add(d);

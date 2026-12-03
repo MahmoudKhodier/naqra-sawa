@@ -638,7 +638,8 @@
     // planner's tools and «مقرتش فيه؟» fold behind one quiet row at the end.
     const left = total - seen;
     const timeT = done || seen >= total ? '' : seen ? L(`فاضل حوالي ${G.timeText(G.minutesFor(left))}`, `about ${G.timeText(G.minutesFor(left))} left`, `بقي نحو ${G.timeText(G.minutesFor(left))}`) : L(`حوالي ${G.timeText(G.minutesFor(total))}`, `about ${G.timeText(G.minutesFor(total))}`, `نحو ${G.timeText(G.minutesFor(total))}`);
-    const uncount = !done && seen && D.canWrite() ? `<button class="ws-edit" data-act="wird-uncount" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('refresh')}<span>${L(`مقرتش فيه؟ شيل الصفحات اللي اتحسبت (${L.num(seen)})`, `Didn't read it? Remove the counted pages (${seen})`, `لم تقرأ فيه؟ أزل الصفحات المحسوبة (${L.num(seen)})`)}</span></button>` : '';
+    const seenO = U.rangesCountIn(G.seenOut(prog), w.from, w.to); // «مقرتش فيه؟» takes pages read outside the app off too (round 44)
+    const uncount = !done && seenO && D.canWrite() ? `<button class="ws-edit" data-act="wird-uncount" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('refresh')}<span>${L(`مقرتش فيه؟ شيل الصفحات اللي اتحسبت (${L.num(seenO)})`, `Didn't read it? Remove the counted pages (${seenO})`, `لم تقرأ فيه؟ أزل الصفحات المحسوبة (${L.num(seenO)})`)}</span></button>` : '';
     const tools = V.canPlan(b) ? planTools(b, w) : '';
     V.sheet({
       title: L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`),
@@ -903,9 +904,9 @@
     const b = S.books.get(a.dataset.b);
     const w = b && G.wirds(b).find((x) => x.id === a.dataset.w);
     if (!w) return;
-    const n = U.rangesCountIn((D.prog(b.id) || {}).seen, w.from, w.to);
+    const n = U.rangesCountIn(G.seenOut(D.prog(b.id)), w.from, w.to); // read here or outside the app (round 44)
     if (!n || !(await V.confirm(L(`هنشيل ${L.count(n, 'page')} من الورد ${L.num(w.n)} من اللي قريته. نقطك وأيامك زي ما هي.`, `${n} pages of portion ${w.n} will no longer count as read. Your points and days stay.`, `ستُزال ${L.count(n, 'page')} من الورد ${L.num(w.n)} من المقروء. تبقى نقاطك وأيامك كما هي.`), L('شيلها', 'Remove', 'أزلها')))) return;
-    await D.saveProg(b.id, (c) => Object.assign({ seen: U.rangesRemove(c.seen, w.from, w.to) }, c.last >= w.from && c.last <= w.to ? { last: Math.max(1, w.from - 1) } : {}));
+    await D.saveProg(b.id, (c) => Object.assign({ seen: U.rangesRemove(c.seen, w.from, w.to) }, V.outRemove(c, w.from, w.to), c.last >= w.from && c.last <= w.to ? { last: Math.max(1, w.from - 1) } : {}));
     const lastHere = +U.store.get('last:' + b.id, 0) || 0;
     if (lastHere >= w.from && lastHere <= w.to) U.store.set('last:' + b.id, Math.max(1, w.from - 1));
     const pl = S.priv && S.priv.place && S.priv.place[b.id];

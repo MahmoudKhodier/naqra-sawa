@@ -214,7 +214,7 @@
     if (!p) return 0;
     if (p.finished) return Infinity;
     let r = p.last || 0;
-    for (const x of p.seen || []) r = Math.max(r, x[1]);
+    for (const x of (p.seen || []).concat(p.outP || [])) r = Math.max(r, x[1]); // read outside the app too (round 44)
     const book = S.books.get(bid);
     if (book && p.done) for (const w of G.wirds(book)) if (p.done[w.id]) r = Math.max(r, w.to);
     return r;

@@ -2454,6 +2454,13 @@ html { overscroll-behavior-y: contain; }
 .rd-wprog i.r, .rd-wline .wl-segs i.r { background: var(--gold); }
 .rd-wprog.done i.r, .rd-wline.done .wl-segs i.r { background: var(--jade); }
 .rd-wprog i.c { box-shadow: 0 0 0 1.5px var(--rd-ink); }
+/* round 44: pages read outside the app (prog.outP): counted, but quieter than the gold read-here squares */
+.rd-wprog i.o, .rd-wline .wl-segs i.o { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--rd-ink) 42%, transparent) 0 2px, color-mix(in srgb, var(--rd-ink) 20%, transparent) 2px 4px); }
+.rd-wprog.done i.o, .rd-wline.done .wl-segs i.o { background: color-mix(in srgb, var(--jade) 45%, transparent); }
+.rd-top > .rd-wprog i.c.o { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--rd-ink) 60%, transparent) 0 2px, color-mix(in srgb, var(--rd-ink) 34%, transparent) 2px 4px); }
+/* round 44: «قريت من ص … برّه التطبيق؟» as a small card in the banner's place on a wide screen */
+.rd-prompt .rd-out-qt { flex: 1 1 220px; }
+.out-q .out-qt { font-size: var(--fs-lg); font-weight: 700; margin: 4px 0 6px; }
 /* emoji reactions on a line (reader.js bindReact / rxBar) */
 .rx-m { position: absolute; z-index: 2; left: 4px; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 1px; padding: 1px 6px; border-radius: 99px; border: 0; background: color-mix(in srgb, var(--card) 88%, transparent); box-shadow: 0 1px 4px rgb(0 0 0 / .18); font-size: 13px; line-height: 1.5; }
 .pg[data-side="l"] .rx-m { left: auto; right: 4px; }

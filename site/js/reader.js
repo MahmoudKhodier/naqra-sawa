@@ -3426,9 +3426,10 @@
   /* Is page p drawn as read (the portion bar, its stars, «الورد ٣ ✓»)? Counted this session (waiting for the next
      save, or on its way), saved, or kept on this phone for a save later (offline, a failed save). Only for
      drawing: when a page counts is markSeen's job. */
-  function readTest(prog) {
+  function readTest(prog, out) {
     const obx = D.outboxSeen ? D.outboxSeen(st.bookId) : null;
-    return (p) => st.pending.has(p) || st.saving.has(p) || !!(obx && obx.has(p)) || !!(prog && U.rangesHas(prog.seen, p));
+    // out: pages read outside the app (prog.outP, round 44) count as read too (the bar draws them quieter)
+    return (p) => st.pending.has(p) || st.saving.has(p) || !!(obx && obx.has(p)) || !!(prog && U.rangesHas(prog.seen, p)) || !!(out && prog && U.rangesHas(prog.outP, p));
   }
 
   /* Stations: the portion in short stretches (2–3 pages, at most ~5 stretches), each a star when all its pages
@@ -3437,7 +3438,7 @@
     const total = w.to - w.from + 1;
     const size = total <= 6 ? 2 : total <= 15 ? 3 : Math.ceil(total / 5);
     const n = Math.ceil(total / size);
-    const has = readTest(prog);
+    const has = readTest(prog, true);
     let done = 0, nextLeft = 0;
     for (let i = 0; i < n; i++) {
       let left = 0;
@@ -3464,10 +3465,11 @@
     const scr = onScreen(); // the one on screen ringed (both pages of a spread)
     for (let p = w.from; p <= w.to; p++) {
       const r = has(p);
-      if (r) read++;
-      mask += r ? '1' : '0';
+      const o = !r && !!(prog && U.rangesHas(prog.outP, p)); // read outside the app (round 44): counted, drawn quieter
+      if (r || o) read++;
+      mask += r ? '1' : o ? '2' : '0';
       const end = (p - w.from + 1) % sts.size === 0 && p !== w.to; // a station ends here: a small gap and a star
-      segs += `<i class="${r ? 'r' : ''}${scr.includes(p) ? ' c' : ''}${end ? ' se' : ''}"></i>`;
+      segs += `<i class="${r ? 'r' : o ? 'o' : ''}${scr.includes(p) ? ' c' : ''}${end ? ' se' : ''}"></i>`;
     }
     const f = total ? read / total : 0;
     bar.hidden = line.hidden = tag.hidden = false;
@@ -3605,6 +3607,7 @@
     const old = placeOf(st.bookId);
     if (old && old.manual && old.p === p && Math.abs(old.y - y) < 0.03) return clearPlace();
     focusOn(p, true); // a spread: «I am here» (the one sign that may also move back)
+    const from0 = st.front; // where reading went on before: pages jumped over may have been read elsewhere (round 44)
     st.front = p;
     U.store.set('last:' + st.bookId, p);
     if (st.browsing) {
@@ -3620,6 +3623,7 @@
     U.buzz(10);
     cheer(L(`علّمت مكانك: ص ${L.num(p)}`, `Marked where you are: p. ${p}`));
     chrome();
+    askOutside(from0, p);
   }
   function clearPlace() {
     savePlaceDoc(null).then(() => st && redrawOverlays());
@@ -3631,7 +3635,36 @@
       st.sc.scrollTo({ top: Math.max(0, st.tops[p] + pl.y * st.hs[p] - st.sc.clientHeight * 0.3), behavior: reduced() ? 'auto' : 'smooth' });
     } else goTo(p, !st.paged);
   }
+  /* «وقفت هنا» / «كمّل من هنا» moved my place forward more than ~2 pages, past pages that aren't read here, read
+     outside or in a portion marked done (round 44): ask once «قريت من ص X لـ ص Y برّه التطبيق؟» — a sheet on a
+     phone, a small card in the banner's place on a wide screen. Only in a book with portions (never a private book
+     without a plan), never twice for the same pages (`outAsk:<book>` on this phone), never while just looking. */
+  function askOutside(from, to) {
+    if (!st || st.priv || !D.canWrite() || !D.joined() || !(to - from > 2)) return;
+    const b = st.book;
+    if (!b || !G.wirds(b).length || (G.reads && !G.reads(b))) return;
+    const prog = D.prog(st.bookId);
+    const has = readTest(prog, true);
+    let X = 0, Y = 0;
+    for (let q = Math.max(1, from); q < to; q++) {
+      if (has(q) || (prog && U.rangesHas(prog.doneP, q))) continue;
+      if (!X) X = q;
+      Y = q;
+    }
+    if (!X) return;
+    const plan = A.V.outsidePlan(b, X, Y, prog);
+    if (!plan.whole.length && !plan.n) return;
+    const key = 'outAsk:' + st.bookId;
+    const asked = U.store.get(key, []) || [];
+    if (asked.includes(X + '-' + Y)) return;
+    U.store.set(key, asked.concat(X + '-' + Y).slice(-20));
+    if (wideRead()) {
+      st.outQ = { X, Y };
+      chrome();
+    } else A.V.outsideAsk(st.bookId, X, Y, () => st && chrome());
+  }
   function readFromHere() {
+    const from0 = st.front; // round 44: the pages jumped over (askOutside)
     st.front = st.cur;
     U.store.set('last:' + st.bookId, st.cur);
     st.browsing = false;
@@ -3639,6 +3672,7 @@
     browseUi();
     savePlaceDoc({ p: st.cur, y: 0, at: U.nowIso(), manual: false });
     chrome();
+    askOutside(from0, st.front);
   }
   function browseUi() {
     const el = st && st.root.querySelector('#rd-browse');
@@ -3745,7 +3779,7 @@
             st.pending.delete(p);
             if (st.counted.delete(p)) today++;
           }
-          await D.saveProg(st.bookId, (c) => ({ seen: U.rangesRemove(c.seen, a, b) }));
+          await D.saveProg(st.bookId, (c) => Object.assign({ seen: U.rangesRemove(c.seen, a, b) }, A.V.outRemove ? A.V.outRemove(c, a, b) : {})); // outside pages too (round 44)
           if (today) await D.addPagesToday(-today);
           st.sessionPages = Math.max(0, st.sessionPages - today);
           if (st.front > b || st.front < a) {
@@ -3797,7 +3831,7 @@
     if (wEl) {
       // which portion this page is in, which of its pages it is, and how far I am in it (or when I finished it)
       let read = 0;
-      const has = readTest(prog);
+      const has = readTest(prog, true);
       if (curW) for (let p = curW.from; p <= curW.to; p++) if (has(p)) read++;
       const total = curW ? curW.to - curW.from + 1 : 0;
       const doneAt = curW && prog && prog.done && prog.done[curW.id];
@@ -3820,9 +3854,19 @@
     // finish prompt
     const pr = st.root.querySelector('#rd-prompt');
     let html = '';
-    if (D.canWrite() && D.joined() && !st.browsing) {
+    // round 44: «قريت من ص … برّه التطبيق؟» on a wide screen, in the banner's place (a sheet on a phone)
+    if (st.outQ && D.canWrite()) {
+      html = `<span class="star8 sm gold"></span><span class="rd-out-qt">${A.V.outsideQ(st.outQ.X, st.outQ.Y)}</span><button class="btn jade sm" data-act="out-yes">${U.icon('check')}${A.V.outsideYes()}</button><button class="btn ghost sm" data-act="out-no">${A.V.outsideNo()}</button>`;
+    } else if (D.canWrite() && D.joined() && !st.browsing) {
       const far = Math.max(...onScreen()); // a spread: when it holds that page
-      if (w && far >= w.to && st.dismissed !== w.id) {
+      // round 44: the page on screen is past several portions not marked done (read elsewhere): one «علّم الأوراد
+      // ٣–٥ خلصوا» instead of a celebration per portion
+      const ws = G.wirds(b);
+      const wi = w ? ws.indexOf(w) : -1;
+      const past = wi < 0 ? [] : ws.slice(wi).filter((x) => x.to <= far && !(prog && prog.done && prog.done[x.id]));
+      if (past.length > 1 && st.dismissed !== w.id) {
+        html = `<span class="star8 sm gold"></span><span>${L(`وصلت لآخر الورد ${L.num(past[past.length - 1].n)}!`, `You reached the end of portion ${past[past.length - 1].n}!`, `وصلت إلى آخر الورد ${L.num(past[past.length - 1].n)}!`)}</span><button class="btn jade sm" data-act="out-mark" data-x="${past[0].from}" data-y="${past[past.length - 1].to}">${U.icon('check')}${A.V.markWordsLbl(past)}</button><button class="ib sm" data-act="dismiss" aria-label="${L('إخفاء', 'Hide')}">${U.icon('close')}</button>`;
+      } else if (w && far >= w.to && st.dismissed !== w.id) {
         html = `<span class="star8 sm gold"></span><span>${L(`وصلت لآخر الورد ${L.num(w.n)}!`, `You reached the end of portion ${w.n}!`, `وصلت إلى آخر الورد ${L.num(w.n)}!`)}</span><button class="btn jade sm" data-act="wird-done" data-wid="${U.esc(w.id)}">${U.icon('check')}${L('خلّصته', 'Mark done', 'أنهيته')}</button><button class="ib sm" data-act="dismiss" aria-label="${L('إخفاء', 'Hide')}">${U.icon('close')}</button>`;
       } else if (!w && far >= Math.min(st.N, G.span(b).to) && !(prog && prog.finished) && st.dismissed !== 'book') {
         html = `<span class="star8 sm gold"></span><span>${L('آخر صفحة! خلّصت الكتاب؟', 'Last page! Finished the book?', 'آخر صفحة! هل أنهيت الكتاب؟')}</span><button class="btn jade sm" data-act="book-done">${U.icon('trophy')}${L('خلّصت الكتاب', 'I finished it', 'أنهيت الكتاب')}</button><button class="ib sm" data-act="dismiss" data-what="book" aria-label="${L('إخفاء', 'Hide')}">${U.icon('close')}</button>`;
@@ -4175,6 +4219,13 @@
         R.close(true);
         R.open(id, { page: p });
       } else if (act === 'wird-done') A.V.markWird(st.bookId, t.dataset.wid);
+      else if (act === 'out-mark') A.V.markOutside(st.bookId, +t.dataset.x, +t.dataset.y).then(() => st && chrome());
+      else if (act === 'out-yes' || act === 'out-no') {
+        const q = st.outQ;
+        st.outQ = null;
+        chrome();
+        if (q && act === 'out-yes') A.V.markOutside(st.bookId, q.X, q.Y).then(() => st && chrome());
+      }
       else if (act === 'book-done') (st.priv && A.V.finishPrivate ? A.V.finishPrivate : A.V.finishBook)(st.bookId);
       else if (act === 'dismiss') {
         st.dismissed = t.dataset.what === 'book' ? 'book' : (G.myCurrent(st.book) || {}).id;
