@@ -298,7 +298,7 @@
     if (picN >= 0) tabs.push(['pics', 'image', L('الصور', 'Pictures', 'الصور')]);
     // «💬 المجلس N»: the circle's «المجلس» showing this book's messages (N = its unread ones); none for a private book
     const talkUnread = V.mjUnread ? V.mjUnread({ b: b.id }) : 0;
-    const mjBtn = D.isPrivate(b.id) || !V.openMajlis ? '' : `<button class="btn ghost bp-mj" data-act="majlis" data-b="${esc(b.id)}" aria-label="${L('مجلس الكتاب', 'The book’s Majlis', 'مجلس الكتاب')}${talkUnread ? ` • ${L.count(talkUnread, 'msg')}` : ''}"><span aria-hidden="true">💬</span><span>${L('المجلس', 'Majlis', 'المجلس')}</span>${talkUnread ? `<i class="nv-b" aria-hidden="true">${L.num(Math.min(talkUnread, 99))}</i>` : ''}</button>`;
+    const mjBtn = D.isPrivate(b.id) || !V.openMajlis ? '' : `<button class="btn ghost bp-mj" data-act="majlis" data-b="${esc(b.id)}" aria-label="${L('مجلس الكتاب', 'The book’s Majlis', 'مجلس الكتاب')}${talkUnread ? ` • ${L.count(talkUnread, 'msg')}` : ''}"><span aria-hidden="true">💬</span><span class="bp-mj-t">${L('المجلس', 'Majlis', 'المجلس')}</span>${talkUnread ? `<i class="nv-b" aria-hidden="true">${L.num(Math.min(talkUnread, 99))}</i>` : ''}</button>`;
     const noteCount = [...S.notes.values()].filter((n) => n.b === b.id && n.kind !== 'take').length;
     return `<div class="bookpage">
       <button class="back" data-go="books">${icon('back', 'flip')}<span>${L('كتبنا', 'Our books')}</span></button>

@@ -464,6 +464,9 @@ async function pickOpt(p, act, v) {
       } catch (e) {
         throw new Error('drafts left after saving: ' + (await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('qs:draft:')).join(', '))));
       }
+      // back on the book page (the old talk tab was there), so closing the book later lands where «كمّل» is
+      await p.evaluate((id) => window.A.V.go('book-' + id), bid);
+      await T(300);
       await p.evaluate(({ bid, c }) => window.A.R.open(bid, { page: c }), { bid, c });
       await T(1200);
       return `${text.length} characters kept everywhere`;
