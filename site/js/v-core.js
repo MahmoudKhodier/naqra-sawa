@@ -201,6 +201,8 @@
   /* Where back goes: the screens you came through (not just «اليوم»). */
   V.trail = [];
   V.go = (route, opts = {}, back) => {
+    // an old way to a screen that moved (the book page's chat → «المجلس», majlis.js) goes to its new place
+    if (V.routeFix && V.routeFix(route, opts)) return;
     const prev = V.state;
     if (!back && prev && prev.route && (prev.route !== route || JSON.stringify(prev.opts || {}) !== JSON.stringify(opts))) {
       V.trail.push(prev);
@@ -407,7 +409,8 @@
     const friend = st0.route === 'me' && st0.opts && st0.opts.uid && st0.opts.uid !== S.me; // a friend's profile lives under «الحلقة»
     const r = st0.route.startsWith('book-') ? 'books' : friend ? 'circle' : V.navParent[st0.route] || st0.route;
     const pokes = V.newPokes();
-    const unreadCircle = V.unread('_c', 'gen');
+    // every unread message of «المجلس» as one total (majlis.js)
+    const unreadCircle = V.mjUnread ? V.mjUnread() : V.unread('_c', 'gen');
     const item = (id, ic, label, badge = 0) =>
       `<a href="#${id}" class="nv${r === id ? ' on' : ''}" data-go="${id}" ${r === id ? 'aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${badge ? `<i class="nv-b">${L.num(Math.min(badge, 99))}</i>` : ''}</a>`;
     el.innerHTML = `<div class="brand">${V.star('', 'gold sm')}<b>${L('نقرأ سوا', 'Read Together')}</b></div>
@@ -779,11 +782,15 @@
       api.onClose = () => !done && res(false);
     });
 
-  /* ---------- unread tracking (local per device) ---------- */
+  /* ---------- unread tracking (local per device) ----------
+     A thread's seen time (none: never opened on this phone) and whether a message in it counts unread; «المجلس»'s one
+     stream (majlis.js, b = '_all') puts its own in place of these. */
+  V.seenAt = (b, ch) => U.store.get('seen:' + b + ':' + ch, null);
+  V.isUnread = (b, ch, m, seen = V.seenAt(b, ch)) => !!seen && m.by !== S.me && m.at > seen;
   V.unread = (b, ch) => {
-    const seen = U.store.get('seen:' + b + ':' + ch, null);
+    const seen = V.seenAt(b, ch);
     if (!seen) return 0;
-    return S.msgs.filter((m) => m.b === b && (m.ch || 'gen') === ch && m.by !== S.me && m.at > seen).length;
+    return S.msgs.filter((m) => m.b === b && (m.ch || 'gen') === ch && V.isUnread(b, ch, m, seen)).length;
   };
   V.markRead = (b, ch) => {
     const last = S.msgs.filter((m) => m.b === b && (m.ch || 'gen') === ch).slice(-1)[0];

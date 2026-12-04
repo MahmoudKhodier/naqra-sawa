@@ -44,7 +44,8 @@
     for (const p of S.pokes.values()) if (p.to === me && p.from !== me && !(p.kind !== 'cheer' && notMine(p.b))) out.push({ t: p.at, kind: p.kind === 'cheer' ? 'cheer' : 'poke', who: p.from, b: p.b, wid: p.wid, why: p.why || '' });
     const mine = new Set(S.msgs.filter((m) => m.by === me).map((m) => m.id));
     // chapters' discussions were taken out (2026-11-28): replies left in them have nowhere to open
-    for (const m of S.msgs) if (m.re && mine.has(m.re) && m.by !== me && !/^hd-/.test(m.ch || '')) out.push({ t: m.at, kind: 'msgreply', who: m.by, b: m.b, ch: m.ch || 'gen', text: (A.Voice && A.Voice.quote(m)) || m.text });
+    // a reply past my reach («من غير حرق», a tagged one in «المجلس») shows no words here either
+    for (const m of S.msgs) if (m.re && mine.has(m.re) && m.by !== me && !/^hd-/.test(m.ch || '')) out.push({ t: m.at, kind: 'msgreply', who: m.by, b: m.b, ch: m.ch || 'gen', mid: m.id, text: V.mjLock && V.mjLock(m) ? `🔒 ${L('من غير حرق', 'no spoilers', 'بلا حرق')}` : (A.Voice && A.Voice.quote(m)) || (A.Pics ? A.Pics.quote(m) : m.text) });
     for (const b of S.books.values()) if (b.addedBy && b.addedBy !== me && b.addedAt) out.push({ t: b.addedAt, kind: 'book', who: b.addedBy, b: b.id, book: b });
     // headings others put in a book's contents (one line per person, book and day), when I use «الفهرس»
     if (A.Hd && A.Hd.on()) {
@@ -180,7 +181,8 @@
           const x = items[+b.dataset.i];
           api.close();
           if (x.nid) V.openNote(x.nid);
-          else if (x.kind === 'msgreply') x.b === '_c' ? V.go('circle', { seg: 'chat' }) : V.go('book-' + x.b, { tab: 'talk', ch: x.ch });
+          // «المجلس»: the whole stream, at that reply, lit
+          else if (x.kind === 'msgreply') V.openMajlis ? V.openMajlis(null, null, x.mid) : V.go('circle', { seg: 'chat' });
           else if (x.kind === 'poke' && x.b && S.books.has(x.b)) A.R.open(x.b);
           else if (x.kind === 'throw' && A.Play) A.Play.throwSheet(x.who);
           else if (x.kind === 'heads' && A.Hd && D.book(x.b)) A.Hd.sheet(x.b);

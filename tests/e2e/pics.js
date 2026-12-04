@@ -67,10 +67,13 @@ async function setTheme(p, t) {
   }, t);
   await T(400);
 }
+// «المجلس» (round 50): one stream on the circle tab; a book's (or a portion's) messages under its filter, the box
+// tagged with it. The thread's key: '_all-b<book>' or '_all-w<book><portion>'.
+const tkey = (b, w) => (w && w !== 'gen' ? `_all-w${b}${w}` : `_all-b${b}`).replace(/[^a-z0-9_-]/gi, '');
 const openTalk = async (p, bid, ch) => {
   await closeAll(p);
-  await p.evaluate(([b, ch]) => window.A.V.go('book-' + b, { tab: 'talk', ch }), [bid, ch || 'gen']);
-  await p.waitForSelector('.talk-chips');
+  await p.evaluate(([b, ch]) => window.A.V.openMajlis(b, ch), [bid, ch || 'gen']);
+  await p.waitForSelector(`.seg-chat [data-send][data-key="${tkey(bid, ch)}"]`);
   await T(400);
 };
 const sql = (env, q, args) => env.fake.sql(q, args || []);
@@ -303,7 +306,7 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       for (const p of [a, b]) await p.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
       uidA = await a.evaluate(() => window.A.S.me);
       uidB = await b.evaluate(() => window.A.S.me);
-      key = (bid + '-gen').replace(/[^a-z0-9_-]/gi, '');
+      key = tkey(bid);
       const f = await makeFiles(a);
       files = { tall: write('map.png', f.tall), thin: write('long.png', f.thin), exif: write('camera.jpg', f.exif), exifBig: write('camera-big.jpg', f.exifBig), small: f.small.map((x, i) => write(`p${i + 1}.png`, x)) };
       await closeAll(a);
@@ -516,11 +519,10 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
 
     await step('A reply quoting a picture message shows «📷 …» (not empty); the member\'s reply notification text has no caption', async () => {
       const m = await lastMsg(b, bid);
-      await b.evaluate(([mid, b]) => {
-        const k = (b + '-gen').replace(/[^a-z0-9_-]/gi, '');
+      await b.evaluate(([mid, k]) => {
         window.A.V.replyTo = { key: k, mid };
         window.A.V.render();
-      }, [m.id, bid]);
+      }, [m.id, tkey(bid)]);
       await b.waitForSelector('.replying');
       const r = await b.textContent('.replying');
       assert(/📷/.test(r), 'replying: ' + r);
@@ -631,9 +633,9 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       return 'page + range locked, range opened at ص ' + ws[5].from;
     });
 
-    await step('Spoilers inside a future portion\'s own «مجلس الورد»: a picture placed there by default (that portion) is locked for a member who hasn\'t reached it, even in that thread', async () => {
+    await step('Spoilers inside a future portion\'s own «مجلس الورد»: a picture placed there by default (that portion) is locked for a member who hasn\'t reached it, even in that thread (round 50: the whole message is a locked bubble)', async () => {
       const w = ws[ws.length - 1];
-      const k2 = `${bid}-${w.id}`.replace(/[^a-z0-9_-]/gi, '');
+      const k2 = tkey(bid, w.id);
       await openTalk(a, bid, w.id);
       await trayPick(a, k2, [files.small[4]]);
       await trayReady(a, k2, 1);
@@ -646,10 +648,11 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       const reach = await b.evaluate((b) => window.A.D.reach(b), bid);
       assert(reach < w.from, 'B already reached it: ' + reach);
       await until(b, 'arrived', (id) => window.A.S.msgs.some((x) => x.id === id), m.id);
+      assert(m.ref && m.ref.b === bid && m.ref.w === w.id, 'the tag: ' + JSON.stringify(m.ref));
       await openTalk(b, bid, w.id);
-      await b.waitForSelector(`.msg[data-mid="${m.id}"] .ptile.lock`);
-      const t = await b.$eval(`.msg[data-mid="${m.id}"]`, (e) => ({ img: !!e.querySelector('.pgrid img') }));
-      assert(!t.img, 'an image in the locked tile');
+      await b.waitForSelector(`.msg.locked[data-mid="${m.id}"] .mj-lock`);
+      const t = await b.$eval(`.msg[data-mid="${m.id}"]`, (e) => ({ img: !!e.querySelector('.pgrid img, .ptile') }));
+      assert(!t.img, 'a picture in the locked message');
       return `«${pill.trim()}», locked for B at ص ${reach}`;
     });
 

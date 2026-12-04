@@ -130,6 +130,18 @@
       ar: { one: 'رد واحد', two: 'ردّين', two_nom: 'ردّان', few: '{n} ردود', many: '{n} ردًّا', other: '{n} ردّ' },
       en: { one: '1 reply', other: '{n} replies' },
     },
+    // messages («المجلس»: under the filter pill)
+    message: {
+      eg: { one: 'رسالة واحدة', two: 'رسالتين', few: '{n} رسايل', other: '{n} رسالة' },
+      ar: { one: 'رسالة واحدة', two: 'رسالتين', two_nom: 'رسالتان', few: '{n} رسائل', many: '{n} رسالة', other: '{n} رسالة' },
+      en: { one: '1 message', other: '{n} messages' },
+    },
+    // unread messages («المجلس»: the book page's button, read out)
+    msg: {
+      eg: { one: 'رسالة جديدة', two: 'رسالتين جداد', few: '{n} رسايل جديدة', other: '{n} رسالة جديدة' },
+      ar: { one: 'رسالة جديدة', two: 'رسالتين جديدتين', two_nom: 'رسالتان جديدتان', few: '{n} رسائل جديدة', many: '{n} رسالة جديدة', other: '{n} رسالة جديدة' },
+      en: { one: '1 new message', other: '{n} new messages' },
+    },
     vote: {
       eg: { one: 'صوت واحد', two: 'صوتين', few: '{n} أصوات', other: '{n} صوت' },
       ar: { one: 'صوت واحد', two: 'صوتين', two_nom: 'صوتان', few: '{n} أصوات', many: '{n} صوتًا', other: '{n} صوت' },

@@ -115,7 +115,7 @@ async function closeAll(p) {
       ['books', () => p.evaluate(() => window.A.V.go('books'))],
       ['book', () => p.evaluate((b) => window.A.V.go('book-' + b), seed.book)],
       ['book-plan', () => p.evaluate((b) => window.A.V.go('book-' + b, { tab: 'plan' }), seed.book).then(() => toTabs(p))],
-      ['book-talk', () => p.evaluate((b) => window.A.V.go('book-' + b, { tab: 'talk' }), seed.book).then(() => toTabs(p))],
+      ['book-talk', () => p.evaluate((b) => window.A.V.openMajlis(b), seed.book)], // «المجلس» on the circle tab (round 50)
       ['shelf', () => p.evaluate(() => window.A.V.go('shelf'))],
       ['circle', () => p.evaluate(() => window.A.V.go('circle'))],
       ['circle-chat', () => p.evaluate(() => window.A.V.go('circle', { seg: 'chat' }))],
