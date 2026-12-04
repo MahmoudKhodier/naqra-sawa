@@ -708,7 +708,7 @@
     st.pagesEl.style.height = st.totalH + 'px';
     st.pagesEl.style.width = st.innerW + 'px';
     if (st.crop || (st.spread && st.paged)) st.sc.scrollLeft = 0; // cut to the words, or both pages whole: nothing to scroll sideways (a zoom before may have left some)
-    for (const [p, el] of st.els) placeEl(p, el);
+    for (const [p, el] of st.els) placeEl(p, el), tbQueue(p); // the turn buttons: the marks measured at the new size
   }
   /* Upright on a phone: a narrow screen, where the words' size is what counts */
   const narrow = () => !!st && !st.land && (st.sc.clientWidth || window.innerWidth) < 640;
@@ -1154,6 +1154,7 @@
     }
     if (st !== s0 || !band) return;
     st.trim.set(p, band);
+    tbQueue(p); // the turn buttons: the words measured (page by page doesn't lay out again)
     // pages not drawn yet start from what most pages measured
     const all = [...st.trim.values()];
     const mid = (k) => all.map((x) => x[k]).sort((u, v) => u - v)[all.length >> 1];
@@ -1180,9 +1181,15 @@
     if (same) return;
     const sc = st.sc;
     const a = anchorAt(sc.clientWidth / 2, sc.clientHeight * 0.33);
+    // still on the way to a page (goTo, smooth; setting scrollTop would stop it short), the reader not taking over
+    const g = st.glide && Date.now() - st.glide.at < 2500 && !(st.userAt > st.glide.at + 50) && Math.abs(sc.scrollTop - U.clamp(st.glide.top, 0, sc.scrollHeight - sc.clientHeight)) > 2 ? st.glide : null;
     geom();
-    const top = st.tops[a.p] + a.fy * st.hs[a.p] - a.ay;
-    if (Math.abs(top - sc.scrollTop) >= 1) sc.scrollTop = top;
+    if (g) sc.scrollTo({ top: (g.top = vTop(g.p) - topPad() + 8), behavior: 'smooth' }); // on to where that page is now
+    else {
+      st.glide = null;
+      const top = st.tops[a.p] + a.fy * st.hs[a.p] - a.ay;
+      if (Math.abs(top - sc.scrollTop) >= 1) sc.scrollTop = top;
+    }
     for (const [p, el] of st.els) drawOverlay(p, el); // the «وقفت هنا» dots spread over the part that shows
     update();
   }
@@ -1202,6 +1209,7 @@
   }
   function restoreAnchor(a) {
     const sc = st.sc;
+    st.glide = null; // a jump of its own (goTo's smooth one is over)
     const left = pageLeft(a.p);
     sc.scrollTop = st.tops[a.p] + a.fy * st.hs[a.p] - a.ay;
     sc.scrollLeft = left + a.fx * st.ws[a.p] - a.ax;
@@ -2062,7 +2070,45 @@
   function inkSpan(p) {
     return st.trim.get(p) || textSpan(p) || st.trimMed || (st.tbx && st.tbx.y) || [0.06, 0.94];
   }
-  /* the centres of page p's two buttons (px from the page's top) and their size, kept on the page as CSS vars */
+  /* Where page p's two buttons go, kept on the page as CSS vars (per button, --tbv-* the previous one and --tbn-* the
+     next one: x, y the circle's centre in px from the page's corner, s its size, t its touch area's and ox, oy where
+     that touch area's centre is from the circle's).
+     Neither the circle nor its touch area may lie on a line of words or on a mark (a heading, a reaction, a note,
+     «وقفت هنا», the dots, the bookmark). The circle: at the corner of the column, a little off the words; when that
+     corner has no room it moves towards the paper's edge or out into the side margin, then gets smaller (16px at
+     least), and only then goes beside the paper, past its outer edge. The touch area: 44px, reaching away from the words (up for
+     the previous one, down for the next, out past the paper) when centred it would touch them; where even that has no
+     room, smaller (never under the circle). What they keep off: the file's lines (pageLines), the ink measured once
+     drawn (inkSpan) and the marks as last drawn (tbMarks, a frame after drawOverlay: tbQueue). */
+  const TB_TOUCH = 44, TB_FLOOR = 16, TB_PAD = 2;
+  const TB_MARKS = '.pg-ov > :not(svg):not(.pg-turn):not(.place-line):not(.hl-draft), .pg-ov > .place-line > .pl-tab, .pg-ov > .hlb > .hl-tag';
+  /* page p's marks as boxes, in fractions of the page (from the drawn overlay; a zoom keeps them till measured again) */
+  function tbMarks(p, el) {
+    const r0 = el.getBoundingClientRect();
+    if (!(r0.width > 0 && r0.height > 0)) return;
+    const out = [];
+    for (const m of el.querySelectorAll(TB_MARKS)) {
+      const r = m.getBoundingClientRect();
+      if (!(r.width > 0 && r.height > 0)) continue; // not showing (a tool is on, a kind hidden)
+      out.push([(r.left - r0.left) / r0.width, (r.top - r0.top) / r0.height, (r.right - r0.left) / r0.width, (r.bottom - r0.top) / r0.height]);
+    }
+    el._tbMk = out;
+  }
+  /* page p's buttons placed again a frame from now, its marks measured first (after a redraw, its words read…) */
+  function tbQueue(p) {
+    if (!st || !st.els) return;
+    const s0 = st;
+    st.tbQ = st.tbQ || new Set();
+    st.tbQ.add(p);
+    if (st.tbQ.size > 1) return;
+    requestAnimationFrame(() => {
+      if (st !== s0) return;
+      const els = [...st.tbQ].map((q) => [q, st.els.get(q)]).filter(([, el]) => el && el.dataset.tb);
+      st.tbQ.clear();
+      for (const [q, el] of els) tbMarks(q, el); // every read first, then every write
+      for (const [q, el] of els) tbPlace(q, el);
+    });
+  }
   function tbPlace(p, el) {
     const has = tbOf(p);
     if (el.dataset.tb !== has) el.dataset.tb = has;
@@ -2077,22 +2123,78 @@
     }
     const w = st.ws[p], h = st.hs[p];
     if (!(w > 0 && h > 0)) return;
-    let s = tbSize(w);
+    const s0 = tbSize(w);
     let [t0, t1] = inkSpan(p);
     // whole pages (page by page, «صفحتين»): the corners of the book's text block, the same spot on every page (a
     // page whose words end halfway, a chapter's last, keeps «الجاية» down in its corner); scrolling: this page's words
     const whole = st.paged || st.spread;
     const by = whole && st.tbx && st.tbx.y;
     if (by) (t0 = Math.min(t0, by[0])), (t1 = Math.max(t1, by[1]));
-    // a whole page has only its own margins: a small page with thin ones gets a smaller circle (16px at least), so
-    // it never sits on the first or the last line (scrolling makes room instead, trimOf)
-    if (whole) s = Math.round(Math.min(s, Math.max(16, Math.min(t0 * h, (1 - t1) * h) - 3)));
-    // (upright page by page cut to the words: they sit in the paper's margin, under the bars until the bars go away
-    // while reading; the words keep their size)
-    const y0 = Math.max(s / 2 + 1, t0 * h - TB_GAP - s / 2), y1 = Math.min(h - s / 2 - 1, t1 * h + TB_GAP + s / 2);
-    el.style.setProperty('--tb-s', s + 'px');
-    el.style.setProperty('--tb-y0', Math.round(y0) + 'px');
-    el.style.setProperty('--tb-y1', Math.round(y1) + 'px');
+    const col = colOf(p) || [0.07, 0.93], X0 = col[0] * w, X1 = col[1] * w;
+    // what they keep off: the block of words, each line of them, the marks
+    const obs = [[X0, t0 * h, X1, t1 * h]];
+    const ls = st.lineCache && st.lineCache.get(p);
+    if (Array.isArray(ls)) for (const l of ls) if (l.b > l.t) obs.push([l.x0 * w, l.t * h, l.x1 * w, l.b * h]);
+    for (const m of el._tbMk || []) obs.push([m[0] * w, m[1] * h, m[2] * w, m[3] * h]);
+    // scrolling shows only the page's band (trimOf): the circle stays inside it
+    const vy0 = whole ? 0 : (st.cy[p * 2] || 0) * h, vy1 = whole ? h : (st.cy[p * 2 + 1] || 1) * h;
+    const rtl = bookRTL();
+    const fit = (top) => {
+      // the corner: previous at the top of the column's start edge, next at the foot of its end edge
+      const right = top === rtl;
+      const ex = right ? X1 : X0, out = right ? 1 : -1, dir = top ? -1 : 1, wy = top ? t0 * h : t1 * h;
+      // where the circle may go: from 2.5 circles inside the column's edge out to the paper's, from 3 circles into the
+      // lines' rows (beside them, in the gutter) out to the paper's top (foot)
+      // and, the last resort, beside the paper on its outer side: the room up to the screen's side (or the next
+      // thing), 2 circles at most; scrolling clips a page 48px out (trimOf's clip-path)
+      const L0 = pageLeft(p), cap = Math.min(2 * s0 + 8, whole ? 1e4 : 46);
+      const room = out > 0 ? U.clamp((st.innerW || w) - L0 - w, 0, cap) : U.clamp(L0, 0, cap);
+      const xa = ex - out * 2.5 * s0, xb = out > 0 ? w + room : -room, ya = U.clamp(wy - dir * 3 * s0, vy0, vy1), yb = top ? vy0 : vy1;
+      const near = obs.filter((o) => o[3] > Math.min(ya, yb) - TB_TOUCH && o[1] < Math.max(ya, yb) + TB_TOUCH);
+      const clear = (x0, y0, x1, y1) => near.every((o) => o[2] <= x0 || o[0] >= x1 || o[3] <= y0 || o[1] >= y1);
+      const spots = [];
+      for (let y = Math.round(Math.min(ya, yb)); y <= Math.max(ya, yb); y += 2) for (let x = Math.round(Math.min(xa, xb)); x <= Math.max(xa, xb); x += 2) spots.push([x, y]);
+      // the circle: the biggest that fits on the paper, nearest to its own spot (just inside the column's edge, a
+      // little off the words); else the biggest beside the paper
+      let s = 0, okc = [];
+      for (const edge of [0, 1]) {
+        for (let z = s0; z >= TB_FLOOR && !okc.length; z -= 2) {
+          const a = z / 2 + TB_PAD, xl = (edge && out < 0 ? -room : 0) + z / 2 + 1, xh = (edge && out > 0 ? w + room : w) - z / 2 - 1;
+          const dx = ex - (out * z) / 2, dy = wy + dir * (TB_GAP + z / 2);
+          okc = spots.filter(([x, y]) => x >= xl && x <= xh && y >= vy0 + z / 2 + 1 && y <= vy1 - z / 2 - 1 && clear(x - a, y - a, x + a, y + a));
+          if (okc.length) (s = z), okc.sort((u, v) => Math.abs(u[0] - dx) + Math.abs(u[1] - dy) - Math.abs(v[0] - dx) - Math.abs(v[1] - dy));
+        }
+        if (okc.length) break;
+      }
+      if (!okc.length) return null;
+      okc = okc.slice(0, 600);
+      // the touch area: the biggest that is clear at one of those spots, centred on the circle or reaching away from
+      // the words (and out, or in) from it; the nearest spot wins
+      const fl = (t) => t / 2 - s / 2 - 1; // how far a touch area of size t moves to have one edge at the circle's
+      for (let t = TB_TOUCH; t >= s; t -= 2) {
+        const f = fl(t), offs = [[0, 0], [0, -dir * f], [out * f, 0], [out * f, -dir * f], [-out * f, -dir * f], [-out * f, 0]];
+        for (const [x, y] of okc) {
+          for (const [ox, oy] of offs) {
+            const cx = x + ox, cy = y + oy, r = t / 2 + 1;
+            if (clear(cx - r, cy - r, cx + r, cy + r)) return { x, y, s, t, ox, oy };
+          }
+        }
+      }
+      return { x: okc[0][0], y: okc[0][1], s, t: s, ox: 0, oy: 0 };
+    };
+    for (const [k, v] of [['pv', 'tbv'], ['nx', 'tbn']]) {
+      if (!has.includes(k)) continue;
+      const top = k === 'pv';
+      // no room anywhere near (words out to the paper's edge): the smallest, in the corner
+      const s = TB_FLOOR, right = top === rtl;
+      const b = fit(top) || { x: U.clamp((right ? X1 : X0) - ((right ? 1 : -1) * s) / 2, s / 2 + 1, w - s / 2 - 1), y: U.clamp(top ? t0 * h - TB_GAP - s / 2 : t1 * h + TB_GAP + s / 2, vy0 + s / 2 + 1, vy1 - s / 2 - 1), s, t: s, ox: 0, oy: 0 };
+      el.style.setProperty(`--${v}-x`, Math.round(b.x) + 'px');
+      el.style.setProperty(`--${v}-y`, Math.round(b.y) + 'px');
+      el.style.setProperty(`--${v}-s`, b.s + 'px');
+      el.style.setProperty(`--${v}-t`, b.t + 'px');
+      el.style.setProperty(`--${v}-ox`, Math.round(b.ox) + 'px');
+      el.style.setProperty(`--${v}-oy`, Math.round(b.oy) + 'px');
+    }
   }
   /* the room page p needs above and below its words for them while scrolling ([top, bottom] fractions, or null) */
   function tbRoom(p, w, h) {
@@ -2119,11 +2221,14 @@
     if (st.pagedPref && el && el.animate && !reduced()) el.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
   }
   R._turnBtns = () => {
-    // for tests: the buttons showing, with their page, kind and box
+    // for tests: the buttons showing, with their page, kind, box and touch area's size (t)
     if (!st) return [];
     return [...st.root.querySelectorAll('.pg-turn')].filter((b) => b.offsetParent && getComputedStyle(b).display !== 'none').map((b) => {
       const r = b.getBoundingClientRect(), pr = b.closest('.pg').getBoundingClientRect();
-      return { p: +b.closest('.pg').dataset.p, k: b.classList.contains('pv') ? 'pv' : 'nx', x: r.left, y: r.top, w: r.width, h: r.height, px: r.left - pr.left, py: r.top - pr.top, pw: pr.width, ph: pr.height };
+      // the touch area (its ::after), on the screen: [left, top, right, bottom] and its size t
+      const a = getComputedStyle(b, '::after'), k = r.width / b.offsetWidth || 1;
+      const tx = r.left + (b.clientLeft + parseFloat(a.left)) * k, ty = r.top + (b.clientTop + parseFloat(a.top)) * k, t = parseFloat(a.width) * k;
+      return { p: +b.closest('.pg').dataset.p, k: b.classList.contains('pv') ? 'pv' : 'nx', x: r.left, y: r.top, w: r.width, h: r.height, t, touch: [tx, ty, tx + t, ty + parseFloat(a.height) * k], px: r.left - pr.left, py: r.top - pr.top, pw: pr.width, ph: pr.height };
     });
   };
 
@@ -2379,7 +2484,12 @@
       st.aim = p;
       toStop(p);
       smooth = false;
-    } else st.sc.scrollTo({ top: vTop(p) - topPad() + 8, behavior: smooth && !reduced() ? 'smooth' : 'auto' });
+    } else {
+      // a smooth jump: pages laid out again on the way (retrim, as they are drawn) aim it again, not stop it there
+      const top = vTop(p) - topPad() + 8;
+      st.glide = smooth && !reduced() ? { p, top, at: Date.now() } : null;
+      st.sc.scrollTo({ top, behavior: st.glide ? 'smooth' : 'auto' });
+    }
     if (flashNid) setTimeout(() => flash(flashNid), smooth ? 500 : 80);
     if (!smooth) update();
   }
@@ -2387,6 +2497,7 @@
      at the next page. Switch snapping off for the jump itself. */
   function jumpTo(y) {
     const sc = st.sc;
+    st.glide = null;
     sc.style.scrollSnapType = 'none';
     sc.scrollTop = y;
     requestAnimationFrame(() => (sc.style.scrollSnapType = ''));
@@ -2712,6 +2823,7 @@
     if (draft) ov.appendChild(draft);
     if (A.Ink) A.Ink.mount(p, ov); // my ink's two layers, first in the overlay
     if (A.InkO && A.Ink) A.InkO.mount(p, ov, st.priv ? null : st.bookId); // the circle's ink before them (mine on top)
+    tbQueue(p); // the turn buttons keep off the marks just drawn
   }
   function redrawOverlays() {
     for (const [p, el] of st.els) drawOverlay(p, el);
@@ -2728,6 +2840,8 @@
     if (st.mode !== 'none' && was === 'none' && st.spreadPref && st.paged && narrow() && spreadHomeZ() > st.fitZ) (st.mapFrom = null), spreadFit('refit', { p: st.cur });
     if (st.mode !== 'none' && R.marksPref() === 'none') R.setMarks('mine', true);
     st.root.querySelector('.rd').dataset.mode = st.mode;
+    // the turn buttons fit around the marks that show; a tool hides some of them (reactions, the dots)
+    if ((was === 'none') !== (st.mode === 'none')) for (const p of st.els.keys()) tbQueue(p);
     const hint = st.root.querySelector('#rd-hint');
     hint.hidden = st.mode === 'none' || st.mode === 'ink'; // the pen has its own strip (#rd-ink)
     if (st.mode === 'ink') {
@@ -2935,6 +3049,7 @@
       if (st === s0) {
         st.lineCache.set(p, lines);
         if (!st.trim.has(p) && lines.length) retrimSoon(); // the words say where the page's band is, until it is drawn
+        if (lines.length) tbQueue(p); // the turn buttons keep off these lines
         if (A.Hd && lines.length) A.Hd.learnTop(st.bookId, p, lines); // which headings open this page (heads.js)
       }
       return lines;
@@ -3721,6 +3836,10 @@
       let a = anchorAt(st.sc.clientWidth / 2, st.sc.clientHeight * 0.3);
       // a spread zoomed in: the line under the eye-line on the page being read
       if (st.spread && a.p !== st.cur) a = { p: st.cur, fy: (st.sc.scrollTop + st.sc.clientHeight * 0.3 - st.tops[st.cur]) / st.hs[st.cur], fx: (st.sc.scrollLeft + roomX().cx - pageLeft(st.cur)) / st.ws[st.cur] };
+      // the page being read starts between this line and the one that says which page that is (a third down,
+      // update): the place is its start, not the foot of the page before (a page's blank top is cut off while
+      // scrolling, and the turn buttons' room above the words moves where what shows of it starts)
+      else if (!st.spread && a.p < st.cur && st.front >= st.cur) a = Object.assign({}, a, { p: st.cur, fy: st.cy[st.cur * 2] || 0 });
       p = a.p;
       y = U.clamp(r4(a.fy), 0, 0.98);
       if (wideX()) x = U.clamp(r4(a.fx), 0, 1); // zoomed in: which part of the line, too

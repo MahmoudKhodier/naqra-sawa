@@ -2575,13 +2575,13 @@ html { overscroll-behavior-y: contain; }
    follow the zoom. «اللي قبلها» above the words at the column's start edge, «الجاية» under them at its end edge
    (reader.js tbPlace: --tb-s the size, --tb-y0 / --tb-y1 the centres); a little see-through, an edge, a chevron in
    the paper's ink (night paper too). Hidden while a tool is on, on a page not painted yet and where data-tb says. */
-.pg-turn { position: absolute; z-index: 3; display: none; place-items: center; width: var(--tb-s, 26px); height: var(--tb-s, 26px); margin: calc(var(--tb-s, 26px) / -2) 0 0; padding: 0; border-radius: 50%; background: color-mix(in srgb, var(--rd-page) 70%, transparent); color: color-mix(in srgb, var(--rd-ink) 72%, transparent); border: 1px solid color-mix(in srgb, var(--rd-ink) 24%, transparent); box-shadow: 0 1px 0 color-mix(in srgb, var(--rd-ink) 16%, transparent); opacity: .85; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: opacity .15s, background .15s; }
-.pg-turn::after { content: ""; position: absolute; inset: calc((var(--tb-s, 26px) - 44px) / 2 - 1px); border-radius: 50%; } /* 44px from the border's outside */
+.pg-turn { position: absolute; z-index: 3; display: none; place-items: center; width: var(--tb-s, 26px); height: var(--tb-s, 26px); margin: calc(var(--tb-s, 26px) / -2) 0 0 calc(var(--tb-s, 26px) / -2); padding: 0; border-radius: 50%; background: color-mix(in srgb, var(--rd-page) 70%, transparent); color: color-mix(in srgb, var(--rd-ink) 72%, transparent); border: 1px solid color-mix(in srgb, var(--rd-ink) 24%, transparent); box-shadow: 0 1px 0 color-mix(in srgb, var(--rd-ink) 16%, transparent); opacity: .85; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: opacity .15s, background .15s; }
+/* the touch area: 44px (less where the page has no room), centred on the circle or moved off the words by --tb-ox/oy (tbPlace) */
+.pg-turn::after { content: ""; position: absolute; width: var(--tb-t, 44px); height: var(--tb-t, 44px); left: calc(50% - var(--tb-t, 44px) / 2 + var(--tb-ox, 0px)); top: calc(50% - var(--tb-t, 44px) / 2 + var(--tb-oy, 0px)); border-radius: 50%; }
 .pg-turn .ic { width: 58%; height: 58%; stroke-width: 2.4; }
-.pg-turn.pv { top: var(--tb-y0); left: calc(var(--tx1, 93%) - var(--tb-s, 26px)); }
-.pg-turn.nx { top: var(--tb-y1); left: var(--tx0, 7%); }
-.rd-pages.ltr .pg-turn.pv { left: var(--tx0, 7%); }
-.rd-pages.ltr .pg-turn.nx { left: calc(var(--tx1, 93%) - var(--tb-s, 26px)); }
+/* centre, size and touch area per button, from tbPlace (reader.js): clear of the words and the marks */
+.pg-turn.pv { --tb-s: var(--tbv-s, 26px); --tb-t: var(--tbv-t, 44px); --tb-ox: var(--tbv-ox, 0px); --tb-oy: var(--tbv-oy, 0px); top: var(--tbv-y); left: var(--tbv-x); }
+.pg-turn.nx { --tb-s: var(--tbn-s, 26px); --tb-t: var(--tbn-t, 44px); --tb-ox: var(--tbn-ox, 0px); --tb-oy: var(--tbn-oy, 0px); top: var(--tbn-y); left: var(--tbn-x); }
 .rd.tb-on .pg[data-tb~="pv"] .pg-turn.pv, .rd.tb-on .pg[data-tb~="nx"] .pg-turn.nx { display: grid; }
 .rd:not([data-mode="none"]) .pg-turn, .pg:has(> .pg-blank) .pg-turn { display: none !important; }
 .pg-turn:active { opacity: 1; background: color-mix(in srgb, var(--rd-ink) 12%, var(--rd-page)); }
