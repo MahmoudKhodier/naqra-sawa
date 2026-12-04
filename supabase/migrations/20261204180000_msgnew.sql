@@ -10,10 +10,13 @@
 --                                   back; the cheers' 20 are never shared with them):
 --                                     [{circle, bid?, book?, n, at}]   bid/book: the message's tag (ref.b, else b) when
 --                                     it is a live circle book; else the circle's (bid absent). No words, no names, no
---                                     page: only how many and where. At most 8 groups, oldest first; `at` = the newest
---                                     message of the group (the phone's next msince).
+--                                     page: only how many and where. Every group (none is cut: the phone's cursor
+--                                     moves past them all), oldest first; `at` = the newest message of the group
+--                                     (the phone's next msince).
 --                                   Never my own messages, never a hidden chapter channel (hd-…), never an answer to
---                                   one of my messages (that one is a «msgreply» event with its words already).
+--                                   one of my messages (that one is a «msgreply» event).
+--   msgreply events (an answer to my message) carry no words when the answer or my message is placed at a page or
+--   portion (ref.p / ref.w, or a portion channel): the app may lock it «من غير حرق». Title and tap stay.
 --                                   With the phone's switch off: `msgs` = [] and `moff` = true.
 --   The read marks are kept on the phone only (mjSeen in the app), so the server can't see them: «new» means newer
 --   than the phone's last check (its msince).
@@ -34,6 +37,15 @@ begin
    where token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex') and user_id = auth.uid();
   return found;
 end $$;
+
+-- a message placed at a page or portion: a tag with `p` or `w`, or a channel other than the general one
+-- (an older app's portion channel, a chapter's hd-…). The app may lock its words «من غير حرق».
+create or replace function public.device_inbox_placed(p_data jsonb)
+returns boolean language sql immutable set search_path = '' as $$
+  select coalesce(jsonb_typeof(p_data -> 'ref') = 'object' and (p_data -> 'ref') ?| array['p', 'w'], false)
+      or coalesce(p_data ->> 'ch', 'gen') not in ('', 'gen')
+$$;
+revoke all on function public.device_inbox_placed(jsonb) from public, anon, authenticated;
 
 drop function if exists public.device_inbox(text, timestamptz);
 
@@ -99,14 +111,16 @@ begin
        and coalesce(r.value ->> 'by', '') not in ('', v_uid)
        and coalesce(r.value ->> 'text', '') <> ''
     union all
-    -- messages answering one of mine
+    -- messages answering one of mine; no words when the answer or my message is at a page or portion
+    -- (the app may lock it «من غير حرق», and the server can't see how far I've got)
     select 'm:' || d.id, 'msgreply', public.device_inbox_ts(d.data ->> 'at'),
-           d.circle_id, d.data ->> 'by', nullif(d.data ->> 'b', ''), null, d.data ->> 'text'
+           d.circle_id, d.data ->> 'by', nullif(d.data ->> 'b', ''), null,
+           case when public.device_inbox_placed(d.data) or public.device_inbox_placed(o.data) then null
+                else d.data ->> 'text' end
       from recent d
+      join public.docs o on o.circle_id = d.circle_id and o.col = 'msgs' and o.id = d.data ->> 're'
+                        and not o.deleted and o.data ->> 'by' = v_uid
      where d.col = 'msgs' and coalesce(d.data ->> 'by', '') not in ('', v_uid)
-       and exists (select 1 from public.docs o
-                    where o.circle_id = d.circle_id and o.col = 'msgs' and o.id = d.data ->> 're'
-                      and not o.deleted and o.data ->> 'by' = v_uid)
   ),
   picked as (
     select * from ev
@@ -170,9 +184,7 @@ begin
   groups as (
     select t.circle_id, t.bid, max(t.title) as title, count(*) as n, max(t.at) as at
       from tagged t
-     group by t.circle_id, t.bid
-     order by max(t.at) desc
-     limit 8
+     group by t.circle_id, t.bid -- all of them: the phone's cursor moves past every one
   )
   select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
            'circle', c.name,

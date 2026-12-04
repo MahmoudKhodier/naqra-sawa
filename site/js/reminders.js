@@ -209,6 +209,8 @@
       const { data, error } = await P.sb().rpc('device_msgnew', { p_token: p.token, p_on: !!on });
       if (error || data === false) throw error || new Error('not this phone');
       U.store.set('msgNotif', !!on);
+      // on again: start from now, so the messages of the muted days don't all arrive at once
+      if (on) IN.seenMsgs(new Date().toISOString());
     } catch (e) {
       console.warn('majlis notifications', e);
       U.toast(L('مقدرتش أغيّرها دلوقتي — جرّب تاني بعد شوية', "Couldn't change it right now — try again in a bit", 'تعذّر تغييرها الآن — حاول مجددًا بعد قليل'), 'warn');
