@@ -668,10 +668,12 @@
      mark  = the first message from others that was unread when it opened: the «جديد» line stays on it (V.markRead
              no longer moves it: a thread is marked read only when its list is at the bottom);
      last  = the newest message drawn, pill = messages from others that came in while scrolled up («رسايل جديدة ↓»);
-     extra = older messages drawn past the newest 400 (a tap on an old quote), flash = {id, until} (the quoted one). */
+     extra = older messages drawn past the newest 400 (back to the first unread, or a tap on an old quote),
+     flash = {id, until} (the quoted one), wait = opened before the messages loaded (taken again when they come). */
   const TH = new Map();
   const thMsgs = (b, ch) => S.msgs.filter((m) => m.b === b && (m.ch || 'gen') === ch);
-  const atEnd = (box) => box.scrollTop + box.clientHeight >= box.scrollHeight - 40;
+  // the same 30px as V.patch keeping a list at its bottom: a message counted read is one it scrolls into view
+  const atEnd = (box) => box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
   // a day line's words: «النهارده / امبارح», a weekday this week, else the date (with its year when not this year's)
   const dayLine = (k) => {
     const d = U.diffDays(k, U.today());
@@ -693,7 +695,13 @@
     for (const el of document.querySelectorAll('.typing[data-tk]')) {
       const t = typingText(el.dataset.tk);
       if (el.innerHTML !== t) el.innerHTML = t;
+      if (el.hidden === !t) continue;
       el.hidden = !t;
+      // the list makes room under its last message for the line (.thread.ty), and stays at its bottom if it was there
+      const th = el.closest('.thread'), box = th && th.querySelector('.msgs');
+      const end = box && atEnd(box);
+      if (th) th.classList.toggle('ty', !!t);
+      if (end) box.scrollTop = box.scrollHeight;
     }
   };
   V.thread = (b, ch, opts = {}) => {
@@ -701,11 +709,15 @@
     const all = thMsgs(b, ch);
     const box = document.getElementById('msgs-' + key);
     let st = TH.get(key);
-    if (!st || !box) {
-      // opened now: the first unread is taken once (a thread never opened on this phone has none)
+    if (!st || !box || st.wait) {
+      /* opened now: the first unread is taken once (a thread never opened on this phone has none), once the
+         messages have loaded (opened before: taken again when they come). The newest 400 are drawn, or back to
+         the first unread and a few before it, so its «جديد» line shows and nothing unseen is marked read. */
       const seen = U.store.get('seen:' + b + ':' + ch, null);
       const first = seen ? all.find((m) => m.by !== S.me && m.at > seen) : null;
-      st = { b, ch, mark: first ? first.id : '', last: '', pill: 0, extra: 0, flash: null };
+      st = { b, ch, mark: first ? first.id : '', last: '', pill: 0, extra: 0, flash: null, wait: !S.loaded.msgs };
+      const behind = first ? all.length - all.indexOf(first) : 0;
+      if (behind > 400) st.extra = behind - 400 + 10;
       TH.set(key, st);
     }
     const lastM = all[all.length - 1];
@@ -750,7 +762,7 @@
     const replyTo = V.replyTo && V.replyTo.key === key ? S.msgs.find((x) => x.id === V.replyTo.mid) : null;
     const tk = `${b}|${ch}`;
     const typing = typingText(tk);
-    return `<div class="thread ${opts.cls || ''}">
+    return `<div class="thread ${opts.cls || ''}${typing ? ' ty' : ''}">
       <div class="msgs" id="msgs-${key}" data-keep-scroll>${rows.length ? rows.join('') : `<div class="empty sm"><span class="star8 faint"></span><p>${opts.empty || L('لسه محدش كتب. قول رأيك!', 'No messages yet. Say something!', 'لم يكتب أحد بعد. شارك برأيك!')}</p></div>`}</div>
       <div class="th-float"><button type="button" class="new-pill" data-act="msgs-end" data-k="${key}"${st.pill ? '' : ' hidden'}>${L('رسايل جديدة', 'New messages', 'رسائل جديدة')} <i>${L.num(st.pill)}</i> ↓</button><p class="typing" data-tk="${esc(tk)}" aria-live="polite"${typing ? '' : ' hidden'}>${typing}</p></div>
       ${D.canWrite() ? `<form class="composer" data-send data-b="${esc(b)}" data-ch="${esc(ch)}" data-key="${key}">
@@ -764,20 +776,35 @@
   let navT = 0;
   const readIfEnd = (box) => {
     const st = TH.get(box.id.slice(5));
-    if (!st || !atEnd(box)) return;
+    // nothing is read before the messages have loaded (an empty list is «at the bottom»)
+    if (!st || st.wait || !S.loaded.msgs || !atEnd(box)) return;
     if (st.pill) {
       st.pill = 0;
       const p = box.parentElement.querySelector('.new-pill');
       if (p) p.hidden = true;
     }
-    if (!V.unread(st.b, st.ch)) return V.markRead(st.b, st.ch);
+    // nothing unread: only a thread never opened here starts counting (no write per scroll event)
+    if (!V.unread(st.b, st.ch)) return U.store.get('seen:' + st.b + ':' + st.ch, null) ? undefined : V.markRead(st.b, st.ch);
     V.markRead(st.b, st.ch);
     // the unread counts (tab bar, chips) drawn again once
     clearTimeout(navT);
     navT = setTimeout(() => V.render(), 250);
   };
+  /* A message coming while the open thread sits at its bottom is read before the screen is drawn, so the counts
+     (tab bar, chips) come out right in that one draw (readIfEnd after it would draw everything again). */
+  V.before = V.before || [];
+  V.before.push(() => {
+    if (!S.loaded.msgs) return;
+    for (const m of document.querySelectorAll('#screen .msgs[data-rt-init]')) {
+      const st = m.id.startsWith('msgs-') && TH.get(m.id.slice(5));
+      if (st && !st.wait && atEnd(m) && V.unread(st.b, st.ch)) V.markRead(st.b, st.ch);
+    }
+  });
   V.after.push((root) => {
     for (const m of root.querySelectorAll('.msgs')) {
+      const st = m.id.startsWith('msgs-') && TH.get(m.id.slice(5));
+      // opened before the messages loaded: placed (at the end or the «جديد» line) when they come
+      if (st && st.wait) continue;
       if (!m.dataset.rtInit) {
         m.dataset.rtInit = '1';
         // opened at the end, or at the «جديد» line when what is new is taller than the list

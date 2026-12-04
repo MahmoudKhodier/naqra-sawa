@@ -407,8 +407,9 @@
 
   /* «أوضة الصوت» (optional, owner 2026-12-04): one https:// link (and a name) in meta/circle.voice = {url, name?},
      set or cleared by the owner and admins in the circle details. With none set nothing shows anywhere. */
+  // an explicit «https://» (a bare «https:discord.gg/x» would open as a path inside the app), a dotted host
   V.voiceOk = (u) => {
-    if (typeof u !== 'string' || u.length > 300 || /\s|["'<>\\]/.test(u)) return false;
+    if (typeof u !== 'string' || u.length > 300 || /\s|["'<>\\]/.test(u) || !/^https:\/\//i.test(u)) return false;
     try {
       const x = new URL(u);
       return x.protocol === 'https:' && /\./.test(x.hostname) && !x.username && !x.password;
@@ -416,9 +417,12 @@
       return false;
     }
   };
+  // the parsed link's own form (what is stored and drawn)
+  const voiceHref = (u) => (V.voiceOk(u) ? new URL(u).href : '');
   V.voice = () => {
     const v = (S.circle || {}).voice;
-    return v && typeof v === 'object' && V.voiceOk(v.url) ? { url: v.url, name: typeof v.name === 'string' ? v.name.slice(0, 40) : '' } : null;
+    const url = v && typeof v === 'object' ? voiceHref(v.url) : '';
+    return url ? { url, name: typeof v.name === 'string' ? v.name.slice(0, 40) : '' } : null;
   };
   // the edged row «🎧 أوضة الصوت · ادخل»; it opens the link outside the app (the APK hands other sites to the system)
   V.voiceRow = () => {
@@ -460,21 +464,29 @@
             body.querySelector('#ec-vname').value = '';
             err.hidden = true;
           });
+        // what the room's boxes held when the sheet opened: the room is written only when one of them was changed
+        const vurl0 = body.querySelector('#ec-vurl').value.trim(), vname0 = body.querySelector('#ec-vname').value.trim();
         body.addEventListener('submit', async (e) => {
           e.preventDefault();
-          const url = voiceIn(body.querySelector('#ec-vurl').value);
-          if (url && !V.voiceOk(url)) {
+          const raw = body.querySelector('#ec-vurl').value.trim();
+          const vname = body.querySelector('#ec-vname').value.trim().slice(0, 40);
+          const vTouched = raw !== vurl0 || vname !== vname0;
+          const typed = voiceIn(raw);
+          if (vTouched && typed && !V.voiceOk(typed)) {
             err.hidden = false;
             body.querySelector('#ec-vurl').focus();
             return;
           }
-          const vname = body.querySelector('#ec-vname').value.trim().slice(0, 40);
+          const url = typed ? voiceHref(typed) : '';
           api.close();
           // from the circle as it is now (an admin may have changed something while this sheet was open)
           const c = S.circle || {};
           const next = Object.assign({}, V.clean(c), { name: body.querySelector('#ec-name').value.trim(), motto: body.querySelector('#ec-motto').value.trim(), weeklyGoal: +body.querySelector('#ec-goal').value || 300, by: c.by || S.me, createdAt: c.createdAt || U.nowIso() });
+          // untouched: the room stays as the circle has it now (another admin may have set or removed it meanwhile);
           // cleared: the key goes (the merge drops it), so nothing shows anywhere
-          if (url) next.voice = vname ? { url, name: vname } : { url };
+          if (!vTouched) {
+            /* kept as is */
+          } else if (url) next.voice = vname ? { url, name: vname } : { url };
           else delete next.voice;
           await D.set('meta/circle', next).catch(() => {});
         });
