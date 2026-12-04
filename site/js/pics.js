@@ -103,7 +103,7 @@
   /* ---------- the bytes: IndexedDB + an object URL per thumbnail ---------- */
   const URLS = new Map(); // thumbnail path → object URL (the same src on every draw); least recently drawn first
   const URL_MAX = 60; // past this, the least recently drawn ones not on screen are revoked (made again from IndexedDB)
-  const LIMIT = 120 * 1024 * 1024;
+  let LIMIT = 120 * 1024 * 1024; // (tests lower it: Pics._limit)
   let dbp = null;
   const idb = () => {
     if (!dbp) {
@@ -171,7 +171,7 @@
       total -= v[0];
       delete x[k];
     }
-    for (const k of gone) dropUrl(k);
+    for (const k of gone) if (!onScreen(k)) dropUrl(k); // one on screen keeps its URL (trim() takes it once it's gone)
     ixSave();
     await tx('readwrite', (s) => {
       for (const k of gone) s.delete(k);
@@ -206,6 +206,8 @@
   };
   Pics.url = (path) => touch(path) || '';
   Pics._urls = () => [...URLS.keys()]; // for the tests: which object URLs are alive
+  Pics._limit = (n) => (LIMIT = n || 120 * 1024 * 1024); // for the tests: a small cache
+  Pics._keep = (path, buf, type) => keep(path, buf, type); // for the tests: bytes into the cache
   const busy = new Map();
   /* The bytes of a path: this phone's copy, else downloaded once (signed in; RLS decides) and kept. */
   Pics.blob = async (path) => {
@@ -622,8 +624,8 @@
         docs.push([`pics/${id}`, Object.assign({ b, by: S.me, at, path, th, w: x.w, h: x.h, kb: x.kb, tkb: x.tkb, bg: x.bg, pl, msg: mid, ch }, x.cap ? { cap: x.cap } : {})]);
       }
       for (const [p, body] of docs) {
+        wrote.push(p); // before the write: its answer may get lost after the doc went in (a tombstone of one that didn't is harmless)
         await D.set(p, body);
-        wrote.push(p);
       }
       msgTried = true;
       await D.set(`msgs/${mid}`, Object.assign({ b, ch, by: S.me, text: text || Pics.standIn(ids.length), at, re: re || '', react: {}, pics: ids }, text ? {} : { pt: 1 }));
@@ -1139,6 +1141,10 @@
       html: `<div class="pg-body"></div>`,
       onMount: (body) => {
         fill(body);
+        if (mine)
+          Pics.sweepMine()
+            .then((n) => n && myUse(body))
+            .catch((e) => console.warn('my picture leftovers', e));
         body.addEventListener('click', (e) => {
           const b = e.target.closest('[data-pg]');
           if (!b) return;
@@ -1149,6 +1155,21 @@
       onData: (body) => fill(body),
     });
   };
+  /* My own «صوري» leftovers: files in my private folders that no live private picture of mine names, an hour old
+     (a save whose doc never went in, an app closed half way), decided on the server (pics_my_stray). Quietly, when
+     «صوري» opens, at most every 10 minutes; the owner never sees private files, so nobody else can. */
+  Pics.sweepMine = async () => {
+    if (!P.pics || !P.pics.myStray || navigator.onLine === false || Date.now() - Pics.sweepMine.at < 600000) return 0;
+    Pics.sweepMine.at = Date.now();
+    const pre = `/private/${S.me}/pics/`;
+    const names = (await P.pics.myStray()).map((f) => f && f.name).filter((n) => typeof n === 'string' && n.includes(pre) && !n.includes('..'));
+    if (names.length) {
+      await P.pics.remove(names);
+      Pics.forget(names).catch(() => {});
+    }
+    return names.length;
+  };
+  Pics.sweepMine.at = 0; // when it last ran (tests set it back)
   const myUse = (root) =>
     Pics.usage()
       .then((u) => {
@@ -1179,17 +1200,33 @@
       const base = `${C}/private/${S.me}/pics/${id}`;
       const path = `${base}.${x.ext}`, th = `${base}_t.${x.text}`;
       const done = [];
+      const dp = `data/users/${S.me}/my/pics/${id}`;
+      let unsure = false;
       try {
         await P.pics.upload(path, x.blob, x.type);
         done.push(path);
         await P.pics.upload(th, x.tb, x.ttype);
         done.push(th);
-        await D.set(`data/users/${S.me}/my/pics/${id}`, { b: bid, by: S.me, at: U.nowIso(), path, th, w: x.w, h: x.h, kb: x.kb, tkb: x.tkb, bg: x.bg, pl: { k: 'book' } });
+        try {
+          await D.set(dp, { b: bid, by: S.me, at: U.nowIso(), path, th, w: x.w, h: x.h, kb: x.kb, tkb: x.tkb, bg: x.bg, pl: { k: 'book' } });
+        } catch (e) {
+          // the doc may have gone in with its answer lost: ask the server before taking the files back
+          const there = await P.pics.there(dp).catch(() => null);
+          if (there !== true) {
+            unsure = there === null;
+            throw e;
+          }
+        }
         show(th, x.tb); // the thumbnail only: a full picture gets an object URL in the viewer alone
         if (x.thin) U.toast(thinMsg(), 'warn');
         for (const [pa, bl] of [[path, x.blob], [th, x.tb]]) bl.arrayBuffer().then((buf) => keep(pa, buf, bl.type)).catch(() => {});
         n++;
       } catch (e) {
+        if (unsure) {
+          // can't tell: nothing is deleted (if the doc never went in, «صوري» sweeps the files an hour later)
+          U.toast(L('مش متأكد إن الصورة اتحفظت. افتح «صوري» تاني لما النت يرجع.', "Not sure the picture was saved. Open My pictures again once you're back online.", 'لست متأكدًا من حفظ الصورة. افتح «صوري» مرة أخرى حين يعود الاتصال.'), 'warn');
+          break;
+        }
         if (done.length) P.pics.remove(done).catch(() => {});
         U.toast(sendErr(e), 'warn');
         break;

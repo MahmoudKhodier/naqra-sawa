@@ -1161,3 +1161,153 @@ select t.is(t.names(pics_files(t.id('cU'), 'bu2') -> 'files'),
             array[t.pc('cU', 'bu', 'L', 'u-0002.webp'), t.pc('cU', 'bu2', 'A', 'ua-0004.webp'), t.pc('cU', 'bu2', 'A', 'ua-0004_t.webp')],
             'pics files: … then its files are in files for the book''s removal');
 commit;
+
+-- =====================================================================
+-- 18. round 2 (PX, a plain member of cQ): an upsert of a picture that is there is a change, not a new picture; a name a
+-- live picture names is never uploaded again; the upload check counts the pictures admitted today; a picture with an
+-- empty `msg` isn't a stray; my own private leftovers (pics_my_stray)
+-- =====================================================================
+\set PX '00000000-0000-4000-8000-0000000000b7'
+insert into auth.users (id, email) values (:'PX', 'px@test');
+insert into t.vars values ('PX', :'PX');
+begin; select t.login('PX'); select t.lives($$select join_circle(t.v('codeQ'))$$, 'pics r2: (setup) P joins cQ'); commit;
+-- the app's D.set: INSERT … ON CONFLICT DO UPDATE on the key
+create function t.upsert(p_col text, p_id text, p_data jsonb, p_c text default 'cQ') returns void language sql as $$
+  insert into public.docs (circle_id, col, id, data, deleted) values (t.id(p_c), p_col, p_id, p_data, false)
+  on conflict (circle_id, col, id) do update set data = excluded.data, deleted = excluded.deleted
+$$;
+grant execute on all functions in schema t to public;
+begin;
+select t.login('PX');
+select t.lives($$select t.upsert('pics', 'pr-0001', t.pn('bk1', 'PX', 'pr-0001'))$$, 'pics upsert: P posts a picture with the app''s upsert');
+select t.is((pics_usage(t.id('cQ')) ->> 'today')::int, 1, 'pics upsert: (check) one picture today');
+select t.lives($$select t.upsert('pics', 'pr-0001', t.pd('bk1', 'PX', 'pr-0001'))$$, 'pics upsert: the same picture written again (a retry)');
+select t.lives($$select t.upsert('pics', 'pr-0001', t.pd('bk1', 'PX', 'pr-0001', '{"cap": "new words"}'))$$, 'pics upsert: … and with a new caption');
+select t.is((pics_usage(t.id('cQ')) ->> 'today')::int, 1, 'pics upsert: neither spent a slot of the day');
+select t.is((select data ->> 'cap' from docs where circle_id = t.id('cQ') and col = 'pics' and id = 'pr-0001'), 'new words', 'pics upsert: the caption changed');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pr-0001', t.pd('bk1', 'PX', 'pr-0001'))$$, '23505',
+                'pics upsert: a plain INSERT of that key still fails on the key');
+select t.throws($$select t.upsert('pics', 'pr-0001', t.pd('bk1', 'PX', 'pr-0001', '{"cap": "new words", "kb": 999}'))$$, '42501',
+                'pics upsert: an upsert is judged as a change (kb can''t change)', '%"kb"%');
+commit;
+begin;
+select t.login('A');
+select t.lives($$select t.upsert('pics', 'pr-0001', t.pd('bk1', 'PX', 'pr-0001', '{"cap": "new words", "pin": true}'))$$,
+               'pics upsert: the owner pins it with a whole-doc upsert (not taken for a picture in someone else''s name)');
+commit;
+begin;
+select t.login('K');
+select t.throws($$select t.upsert('pics', 'pr-0001', t.pd('bk1', 'PX', 'pr-0001', '{"cap": "new words", "pin": false}'))$$, '42501',
+                'pics upsert: a plain member can''t unpin it that way', '%"pin"%');
+commit;
+begin;
+select t.login('PX');
+select t.is(t.affected($$update docs set deleted = true, data = '{}' where circle_id = t.id('cQ') and col = 'pics' and id = 'pr-0001'$$), 1::bigint,
+            'pics upsert: (setup) P deletes it');
+select t.lives($$select t.upsert('pics', 'pr-0001', t.pd('bk1', 'PX', 'pr-0001'))$$, 'pics upsert: P writes the deleted picture again');
+select t.is((pics_usage(t.id('cQ')) ->> 'today')::int, 2, 'pics upsert: … a new picture, admitted once (not twice)');
+-- a message: an upsert of it with one of its pictures since deleted is an edit, not a new message
+select t.lives($$select t.upsert('pics', 'pr-0002', t.pn('bk1', 'PX', 'pr-0002', '{"msg": "mp-0001"}'))$$, 'pics upsert: (setup) a picture for mp-0001');
+select t.lives($$select t.upsert('msgs', 'mp-0001', t.md('PX', 'bk1', '["pr-0002"]'))$$, 'pics upsert: (setup) the message');
+select t.is(t.affected($$update docs set deleted = true, data = '{}' where circle_id = t.id('cQ') and col = 'pics' and id = 'pr-0002'$$), 1::bigint,
+            'pics upsert: (setup) P deletes the message''s picture in the viewer');
+select t.lives($$select t.upsert('msgs', 'mp-0001', t.md('PX', 'bk1', '["pr-0002"]', '{"text": "edited"}'))$$,
+               'pics upsert: the message upserted with new words passes (judged as an edit)');
+select t.throws($$select t.upsert('msgs', 'mp-0001', t.md('PX', 'bk1', '["pr-0002", "pr-0001"]'))$$, '42501',
+                'pics upsert: … its pictures still can''t change that way', '%cannot change%');
+commit;
+begin;
+select t.login('K');
+select t.throws($$select t.upsert('msgs', 'mp-0001', t.md('PX', 'bk1', '["pr-0002"]', '{"text": "K was here"}'))$$, '42501',
+                'pics upsert: another member''s upsert of the message is refused');
+commit;
+-- an item from before authors (as the maintenance user): nobody puts someone else's name on it
+insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'notes', 'old-n01', '{"b": "bk1", "page": 1, "text": "old"}');
+begin;
+select t.login('K');
+select t.throws($$update docs set data = data || jsonb_build_object('by', t.v('A')) where circle_id = t.id('cQ') and col = 'notes' and id = 'old-n01'$$, '42501',
+                'authorless: another member''s name can''t be put on an old item', '%own name%');
+select t.throws($$select t.upsert('notes', 'old-n01', jsonb_build_object('b', 'bk1', 'page', 1, 'text', 'old', 'by', t.v('A')))$$, '42501',
+                'authorless: … nor by upsert', '%own name%');
+commit;
+
+-- a sent picture's file can't be swapped: delete it and upload another under its name → refused
+begin;
+select t.login('PX');
+select t.lives($$select t.upsert('pics', 'pr-0003', t.pn('bk1', 'PX', 'pr-0003'))$$, 'pics swap: (setup) P posts pr-0003');
+select t.is(t.affected($$delete from storage.objects where bucket_id = 'pics' and name = t.pc('cQ', 'bk1', 'PX', 'pr-0003_t.webp')$$), 1::bigint,
+            'pics swap: (setup) P deletes the thumbnail''s file');
+select t.throws($$select t.pic_up(t.pc('cQ', 'bk1', 'PX', 'pr-0003_t.webp'), 100)$$, '42501', 'pics swap: a new thumbnail under its name is refused');
+select t.is(t.affected($$delete from storage.objects where bucket_id = 'pics' and name = t.pc('cQ', 'bk1', 'PX', 'pr-0003.webp')$$), 1::bigint,
+            'pics swap: (setup) P deletes the full file');
+select t.throws($$select t.pic_up(t.pc('cQ', 'bk1', 'PX', 'pr-0003.webp'), 2000000)$$, '42501', 'pics swap: a new full file under its name is refused');
+select t.lives($$select t.upsert('data/users/' || t.v('PX') || '/my/pics', 'pq-0001', t.ppx('cQ', 'PX', 'pq-0001'))$$, 'pics swap: (setup) a «صوري» picture');
+select t.is(t.affected($$delete from storage.objects where bucket_id = 'pics' and name = t.pp('cQ', 'PX', 'pq-0001.webp')$$), 1::bigint,
+            'pics swap: (setup) P deletes its file');
+select t.throws($$select t.pic_up(t.pp('cQ', 'PX', 'pq-0001.webp'), 1000)$$, '42501', 'pics swap: … «صوري» refuses a new one under its name too');
+select t.is(t.affected($$update docs set deleted = true, data = '{}' where circle_id = t.id('cQ') and col = 'pics' and id = 'pr-0003'$$), 1::bigint,
+            'pics swap: (setup) P deletes the picture');
+select t.lives($$select t.pic_up(t.pc('cQ', 'bk1', 'PX', 'pr-0003.webp'), 1000)$$, 'pics swap: once no live picture names it, the name is free');
+commit;
+
+-- my own private leftovers: files in my «صوري» folders no live doc of mine names, an hour old
+begin;
+select t.login('PX');
+select t.lives($$select t.pic_up(t.pp('cQ', 'PX', 'ps-0001.webp'), 700)$$, 'pics mine: (setup) a «صوري» file whose doc never came');
+select t.lives($$select t.pic_up(t.pp('cQ', 'PX', 'ps-0001_t.webp'), 70)$$, 'pics mine: (setup) … and its thumbnail');
+select t.lives($$select t.pic_up(t.pp('cQ', 'PX', 'ps-0003.webp'), 300)$$, 'pics mine: (setup) a stray file just uploaded');
+select t.is(pics_my_stray(), '[]'::jsonb, 'pics mine: nothing under an hour old');
+commit;
+begin;
+set local session_replication_role = replica;
+update storage.objects set created_at = now() - interval '2 hours'
+ where bucket_id = 'pics' and name like t.v('cQ') || '/private/' || t.v('PX') || '/pics/%' and name not like '%ps-0003%';
+commit;
+begin;
+select t.login('PX');
+select t.is(t.names(pics_my_stray()), array[t.pp('cQ', 'PX', 'ps-0001.webp'), t.pp('cQ', 'PX', 'ps-0001_t.webp')],
+            'pics mine: an hour on, my private files no live doc names (not my live picture''s, not the new one)');
+select t.is((select (e ->> 'size')::int from jsonb_array_elements(pics_my_stray()) e where e ->> 'name' like '%ps-0001.webp'), 700, 'pics mine: … with their size');
+select t.is(t.affected($$delete from storage.objects where bucket_id = 'pics' and name in (t.pp('cQ', 'PX', 'ps-0001.webp'), t.pp('cQ', 'PX', 'ps-0001_t.webp'))$$), 2::bigint,
+            'pics mine: P removes them');
+select t.is(pics_my_stray(), '[]'::jsonb, 'pics mine: … then nothing is left');
+commit;
+begin;
+select t.login('K');
+select t.ok(not (pics_my_stray()::text like '%' || t.v('PX') || '%'), 'pics mine: another member never sees P''s private files');
+commit;
+begin;
+select t.login('anon');
+select t.throws($$select pics_my_stray()$$, '42501', 'pics mine: not without signing in');
+commit;
+
+-- the upload check counts the pictures admitted today: deleting pictures doesn't open the bucket for 30 more
+begin;
+select t.login('PX');
+select t.lives($$insert into docs (circle_id, col, id, data)
+                 select t.id('cQ'), 'pics', 'pf-' || lpad(g::text, 4, '0'), t.pn('bk1', 'PX', 'pf-' || lpad(g::text, 4, '0'))
+                   from generate_series(1, 30 - (pics_usage(t.id('cQ')) ->> 'today')::int) g$$,
+               'pics day upload: (setup) P reaches 30 pictures today (their files came past the policy)');
+select t.is(t.affected($$update docs set deleted = true, data = '{}' where circle_id = t.id('cQ') and col = 'pics' and id like 'pf-%'$$) > 3, true,
+            'pics day upload: (setup) P deletes them');
+select t.throws($$select t.pic_up(t.pc('cQ', 'bk1', 'PX', 'pg-0001.webp'), 1000)$$, '42501',
+                'pics day upload: a new file is refused at upload (30 admitted today, deleted ones included)');
+commit;
+
+-- a picture whose `msg` is null or empty belongs to no message: never a stray for that
+begin;
+select t.login('A');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cU'), 'pics', 'ua-0010', t.pdx('cU', 'bu', 'A', 'ua-0010', 100, 10, '{"msg": null}'))$$,
+               'pics msg: (setup) a picture with msg null');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cU'), 'pics', 'ua-0011', t.pdx('cU', 'bu', 'A', 'ua-0011', 100, 10, '{"msg": ""}'))$$,
+               'pics msg: (setup) … and one with msg ""');
+commit;
+begin;
+set local session_replication_role = replica;
+update docs set updated_at = now() - interval '2 hours' where circle_id = t.id('cU') and col = 'pics' and id in ('ua-0010', 'ua-0011');
+commit;
+begin;
+select t.login('L');
+select t.ok(not (t.ids(pics_files(t.id('cU')) -> 'docs') && array['ua-0010', 'ua-0011']),
+            'pics msg: an hour on, pictures with msg null or "" are not in docs');
+commit;

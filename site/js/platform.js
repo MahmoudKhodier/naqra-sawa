@@ -1308,12 +1308,24 @@
         if (error) throw rpcMissing(error) ? err('unavailable', error.message) : mapErr(error);
         return data && typeof data === 'object' && !Array.isArray(data) ? data : { files: [], docs: [] };
       },
-      // is this message on the server (live)? after a send whose answer got lost
-      msgThere: async (id) => {
-        const { data, error } = await client.from('docs').select('deleted').eq('circle_id', C).eq('col', 'msgs').eq('id', id).maybeSingle();
+      // my own «صوري» files no live private picture of mine names (an hour old), in every circle: [{name, size}]
+      myStray: async () => {
+        const { data, error } = await client.rpc('pics_my_stray');
+        if (error) throw rpcMissing(error) ? err('unavailable', error.message) : mapErr(error);
+        return Array.isArray(data) ? data : [];
+      },
+      // is this doc on the server (live)? after a write whose answer got lost: the write took its copy back here, so
+      // what the server has is put back (Realtime may have missed it too)
+      there: async (path) => {
+        checkPath(path, true);
+        const r = route(path);
+        if (r.kind !== 'doc') throw err('invalid_argument', 'only documents');
+        const { data, error } = await client.from('docs').select('circle_id, col, id, data, deleted, updated_at').eq('circle_id', C).eq('col', r.col).eq('id', r.id).maybeSingle();
         if (error) throw mapErr(error);
+        if (data && !data.deleted) applyDoc(data);
         return !!data && !data.deleted;
       },
+      msgThere: (id) => P.pics.there('msgs/' + id),
     });
     P.fetchAsset = async (id, onProg) => {
       const { data, error } = await bucket.createSignedUrl(id, 3600);

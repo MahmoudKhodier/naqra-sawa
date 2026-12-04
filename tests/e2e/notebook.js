@@ -1156,6 +1156,34 @@ const pickFile = async (p, clickSel, file) => {
       await a.waitForSelector('.imp .ex-count.none');
       await closeAll(a);
       assert((await counts()).notes === after2.notes, 'the lines came back twice from the next backup');
+      // the pictures of one message share their place and time, often with no caption: a line each (by the picture's
+      // id); twice adds nothing; a line brought in before ids were kept counts for one of them
+      const batchAt = '2026-11-26T09:00:00.000Z';
+      const batch = (ids, page) => ids.map((id) => ({ id, key: bookId, title: cap.title, cap: '', pl: { k: 'p', from: page, to: page, label: 'ص ' + page }, by: j.me, name: 'محمود', at: batchAt, w: 800, h: 600, priv: false, mine: true }));
+      const atBatch = (page) => a.evaluate(([at, pg]) => [...window.A.S.myNotes.values()].filter((n) => n.pic && n.pic.at === at && n.page === pg).map((n) => n.pic.id || ''), [batchAt, page]);
+      const twoFile = path.join(tmp, 'backup-pics-batch.json');
+      fs.writeFileSync(twoFile, JSON.stringify(Object.assign({}, only, { pics: batch(['nbpic-b1', 'nbpic-b2', 'nbpic-b3'], 7) })));
+      await importFile(twoFile);
+      await a.click('.imp [data-run]');
+      await until(a, 'three lines', ([at]) => [...window.A.S.myNotes.values()].filter((n) => n.pic && n.pic.at === at && n.page === 7).length === 3, [batchAt], 10000);
+      assert((await atBatch(7)).sort().join() === 'nbpic-b1,nbpic-b2,nbpic-b3', 'their ids: ' + (await atBatch(7)).join());
+      await importFile(twoFile);
+      await a.waitForSelector('.imp .ex-count.none');
+      await closeAll(a);
+      assert((await atBatch(7)).length === 3, 'the batch came twice');
+      // an old line (no id) for p. 9: three pictures of that message → two more lines, not three
+      await a.evaluate(([at, b]) => window.A.D.set(window.A.D.myNotePath('i-legacy-b9'), { kind: 'note', text: '📷 صورة', at, via: 'backup', by: window.A.S.me, b, page: 9, pic: { pl: { k: 'p', from: 9, to: 9 }, label: 'ص 9', cap: '', at } }), [batchAt, bookId]);
+      await until(a, 'the old line', () => window.A.S.myNotes.has('i-legacy-b9'));
+      const nineFile = path.join(tmp, 'backup-pics-batch9.json');
+      fs.writeFileSync(nineFile, JSON.stringify(Object.assign({}, only, { pics: batch(['nbpic-c1', 'nbpic-c2', 'nbpic-c3'], 9) })));
+      await importFile(nineFile);
+      await a.click('.imp [data-run]');
+      await until(a, 'two more', ([at]) => [...window.A.S.myNotes.values()].filter((n) => n.pic && n.pic.at === at && n.page === 9).length === 3, [batchAt], 10000);
+      await T(500);
+      assert((await atBatch(9)).filter(Boolean).length === 2, 'p. 9: ' + (await atBatch(9)).join());
+      await importFile(nineFile);
+      await a.waitForSelector('.imp .ex-count.none');
+      await closeAll(a);
       // and a backup without «pics» still opens (an older one)
       const old = Object.assign({}, j);
       delete old.pics;

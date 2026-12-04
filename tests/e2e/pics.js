@@ -75,6 +75,36 @@ const openTalk = async (p, bid, ch) => {
 };
 const sql = (env, q, args) => env.fake.sql(q, args || []);
 const objects = async (env, like) => (await sql(env, "select name, (metadata->>'size')::bigint as size from storage.objects where bucket_id = 'pics' and name like $1 order by name", [like])).map((r) => r.name);
+// a condition checked from here (the server's tables), until it holds
+async function waitFor(what, fn, timeout = 15000) {
+  const t0 = Date.now();
+  for (;;) {
+    if (await fn()) return;
+    if (Date.now() - t0 > timeout) throw new Error('timed out waiting for ' + what);
+    await T(200);
+  }
+}
+/* A flaky network on one phone (every query of the fake client is a POST to /rest/v1/__query):
+   lose(body)  a docs upsert the server writes, whose answer never comes back (the connection drops)
+   blind(q)    a docs read of one row (maybeSingle) that fails on the way
+   Returns a function that puts the network back. */
+async function net(pg, o) {
+  const h = async (r) => {
+    let q = null;
+    try {
+      q = JSON.parse(r.request().postData() || 'null');
+    } catch (e) {}
+    if (q && q.table === 'docs' && q.method === 'upsert' && o.lose && q.body && !Array.isArray(q.body) && o.lose(q.body)) {
+      const res = await r.fetch(); // the server writes it…
+      await res.body().catch(() => null);
+      return r.abort('connectionreset'); // …and the connection drops before the phone hears so
+    }
+    if (q && q.table === 'docs' && q.method === 'select' && q.single === 'maybe' && o.blind && o.blind(q)) return r.abort();
+    return r.fallback();
+  };
+  await pg.route('**/rest/v1/__query', h);
+  return () => pg.unroute('**/rest/v1/__query', h);
+}
 const toasts = (p) => p.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent.replace(/\s+/g, ' ').trim()).join(' | '));
 
 /* Files made in the page (a real canvas): a tall PNG infographic, small PNGs, a JPEG with an EXIF block */
@@ -213,6 +243,7 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
   const env = await H.start();
   const browser = await chromium.launch();
   let a, b, bid, cid, key, files, ws, uidA, uidB;
+  let rtDrop = null; // (message text) → true to drop that realtime message on its way to B
   try {
     await step('Owner and a member, a book with a plan (portions of 4 pages)', async () => {
       const A = await H.newUser(browser, env, 'pa@test.local', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
@@ -235,7 +266,17 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       cid = await a.evaluate(() => window.A.P.circle().id);
       ws = await a.evaluate((id) => window.A.S.books.get(id).wirds.map((w) => ({ id: w.id, n: w.n, from: w.from, to: w.to })), bid);
       const code = (await sql(env, 'select invite_code from public.circles where id = $1', [cid]))[0].invite_code;
-      const B = await H.newUser(browser, env, 'pb@test.local', { url: env.siteUrl.replace(/\/?$/, '/') + '#join-' + code, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+      // B's realtime goes through here, so a step can drop an event (a blip that loses both an answer and its event)
+      const ctxB = await H.newContext(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+      await ctxB.routeWebSocket(/\/realtime\/v1\/websocket/, (wr) => {
+        const server = wr.connectToServer();
+        wr.onMessage((m) => server.send(m));
+        server.onMessage((m) => {
+          if (rtDrop && rtDrop(String(m))) return;
+          wr.send(m);
+        });
+      });
+      const B = await H.newUser(browser, env, 'pb@test.local', { context: ctxB, url: env.siteUrl.replace(/\/?$/, '/') + '#join-' + code, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
       b = B.page;
       await b.waitForSelector('#join-name', { timeout: 20000 });
       await b.fill('#join-name', 'سارة');
@@ -421,6 +462,21 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       assert(urls.length && urls.every((p) => /_t\.\w+$/.test(p)), 'full pictures kept as object URLs: ' + urls.join(', '));
       const mine = await a.evaluate(() => window.A.Pics._urls());
       assert(mine.every((p) => /_t\.\w+$/.test(p)), 'the sender keeps full pictures as object URLs: ' + mine.join(', '));
+      // the cache full: the thumbnails on screen lose their bytes in IndexedDB but keep their object URLs (they'd go
+      // blank on the next redraw otherwise)
+      const keepOn = await b.evaluate(async () => {
+        const P = window.A.Pics;
+        const shown = [...new Set([...document.querySelectorAll('img[data-pic]')].filter((i) => (i.getAttribute('src') || '').startsWith('blob:')).map((i) => i.dataset.pic))];
+        P._limit(1);
+        await P._keep('test/evict-all.bin', new ArrayBuffer(16), 'application/octet-stream');
+        P._limit(0);
+        window.A.V.render();
+        await new Promise((r) => setTimeout(r, 600));
+        const urls = P._urls();
+        const imgs = [...document.querySelectorAll('img[data-pic]')].filter((i) => shown.includes(i.dataset.pic));
+        return { shown: shown.length, lost: shown.filter((p) => !urls.includes(p)), blank: imgs.filter((i) => !(i.getAttribute('src') || '').startsWith('blob:') || !i.complete || !i.naturalWidth).map((i) => i.dataset.pic) };
+      });
+      assert(keepOn.shown > 0 && !keepOn.lost.length && !keepOn.blank.length,'on-screen thumbnails after the cache evicted them: ' + JSON.stringify(keepOn));
       return t.n;
     });
 
@@ -599,34 +655,60 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       return 'failed, then loaded on «online»';
     });
 
-    await step('A lost answer: the message went in but the phone heard an error → nothing is deleted, the tray empties; a message that really didn\'t go in → its files and docs are taken back', async () => {
+    await step('A lost answer: the message went in but its answer was lost → kept, and shown in the sender\'s chat; a picture doc\'s answer lost → that doc is taken back too; can\'t ask the server → nothing deleted; a message that really didn\'t go in → its files and docs are taken back', async () => {
       await openTalk(b, bid, 'gen');
       const count = async () => ({
         files: (await objects(env, `${cid}/${bid}/${uidB}/%`)).length,
         docs: (await sql(env, "select count(*)::int as n from public.docs where col = 'pics' and not deleted and data->>'by' = $1", [uidB]))[0].n,
       });
-      // 1. the answer is lost after the message was written
+      const errs0 = (b.__errors || []).length;
+      const isMsg = (x) => x.col === 'msgs' && !x.deleted;
+      const clearToasts = (pg) => pg.evaluate(() => { const t = document.getElementById('toasts'); if (t) t.innerHTML = ''; });
+      // 1. the server writes the message, its answer is lost on the way back (the phone took its copy back): the server
+      //    is asked, says it's there, and the message shows in the sender's own chat (no realtime needed)
       const c0 = await count();
-      await b.evaluate(() => {
-        const D = window.A.D;
-        D.__set = D.set;
-        D.set = async (p, body) => {
-          const r = await D.__set(p, body);
-          if (p.startsWith('msgs/')) throw Object.assign(new Error('the answer got lost'), { code: 'upstream_error' });
-          return r;
-        };
-      });
+      rtDrop = (m) => m.includes('الرد ضاع في السكة'); // realtime misses it too
+      let off = await net(b, { lose: isMsg });
       await trayPick(b, key, [files.small[9]]);
       await trayReady(b, key, 1);
       await b.fill(`#in-${key}`, 'الرد ضاع في السكة');
       await b.click(`[data-send][data-key="${key}"] button.btn`);
       await until(b, 'tray emptied', (k) => !document.querySelector(`.pic-tray[data-key="tray-${k}"] .pt-it`), key, 30000);
-      await b.evaluate(() => (window.A.D.set = window.A.D.__set));
-      const sent = await sql(env, "select data from public.docs where col = 'msgs' and not deleted and data->>'text' = 'الرد ضاع في السكة'");
+      await off();
+      const sent = await sql(env, "select id, data from public.docs where col = 'msgs' and not deleted and data->>'text' = 'الرد ضاع في السكة'");
       const c1 = await count();
       assert(sent.length === 1 && sent[0].data.pics.length === 1, 'the message: ' + JSON.stringify(sent));
       assert(c1.files === c0.files + 2 && c1.docs === c0.docs + 1, `kept: ${JSON.stringify([c0, c1])}`);
-      // 2. the message write really fails → files and docs go back, the tray stays
+      await until(b, 'the message in the sender\'s chat', (id) => !!document.querySelector(`.msg[data-mid="${id}"]`) && window.A.S.msgs.some((m) => m.id === id), sent[0].id, 10000);
+      await T(1500);
+      assert(await b.$(`.msg[data-mid="${sent[0].id}"]`), 'the message left the sender\'s chat');
+      rtDrop = null;
+      // 2. a picture's doc goes in but its answer is lost: everything of that send is taken back, that doc too
+      await clearToasts(b);
+      off = await net(b, { lose: (x) => x.col === 'pics' && !x.deleted });
+      await trayPick(b, key, [files.small[10]]);
+      await trayReady(b, key, 1);
+      await b.click(`[data-send][data-key="${key}"] button.btn`);
+      await until(b, 'the error toast', () => /مااتبعتتش|مش متاحة دلوقتي/.test(document.getElementById('toasts').textContent), null, 30000);
+      await off();
+      await waitFor('taken back', async () => { const c = await count(); return c.files === c1.files && c.docs === c1.docs; }, 8000).catch(async () => {
+        throw new Error('a lost picture doc stayed: ' + JSON.stringify([c1, await count()]));
+      });
+      assert((await b.$$eval('.pic-tray .pt-it', (e) => e.length)) === 1, 'the tray emptied after a failure');
+      // 3. the message's answer is lost and the server can't be asked: nothing is deleted, the tray stays, a toast says so
+      await clearToasts(b);
+      off = await net(b, { lose: isMsg, blind: (q) => (q.filters || []).some((f) => f.column === 'col' && f.value === 'msgs') });
+      await b.click(`[data-send][data-key="${key}"] button.btn`);
+      await until(b, 'the not-sure toast', () => /مش متأكد إن الصور اتبعتت/.test(document.getElementById('toasts').textContent), null, 30000);
+      await off();
+      const c1b = await count();
+      assert(c1b.files === c1.files + 2 && c1b.docs === c1.docs + 1, `nothing deleted when the phone can't tell: ${JSON.stringify([c1, c1b])}`);
+      assert((await b.$$eval('.pic-tray .pt-it', (e) => e.length)) === 1, 'the tray emptied though the phone couldn\'t tell');
+      await b.click('.pic-tray .pt-it .pt-x');
+      await b.click(`[data-send][data-key="${key}"] [data-act="pic-tray"]`);
+      if (b.__errors) b.__errors.length = errs0; // the 503s and aborted reads above
+      // 4. the message write really fails (before it reaches the server) → files and docs go back, the tray stays
+      await clearToasts(b);
       await b.evaluate(() => {
         const D = window.A.D;
         D.__set = D.set;
@@ -642,7 +724,7 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       await b.evaluate(() => (window.A.D.set = window.A.D.__set));
       await T(1500);
       const c2 = await count();
-      assert(c2.files === c1.files && c2.docs === c1.docs, `taken back: ${JSON.stringify([c1, c2])}`);
+      assert(c2.files === c1b.files && c2.docs === c1b.docs, `taken back: ${JSON.stringify([c1b, c2])}`);
       assert((await b.$$eval('.pic-tray .pt-it', (e) => e.length)) === 1, 'the tray emptied after a real failure');
       await b.click('.pic-tray .pt-it .pt-x');
       await b.click(`[data-send][data-key="${key}"] [data-act="pic-tray"]`);
@@ -721,6 +803,57 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       return '3 pictures, 6 files, deleted with the book';
     });
 
+    await step('«صوري» (B): leftovers an hour old are swept when it opens; a save whose answer was lost is kept (the doc is on the server and shows); when the phone can\'t tell nothing is deleted', async () => {
+      const my = 'my-picsbook02';
+      const pre = `${cid}/private/${uidB}/pics/`;
+      const live = async () => (await sql(env, 'select count(*)::int as n from public.docs where col = $1 and not deleted', [`data/users/${uidB}/my/pics`]))[0].n;
+      await b.evaluate((id) => window.A.D.set(window.A.D.myBookPath(id), { title: 'ألبوم ب', author: 'ب', pages: 20, parts: [], addedAt: new Date().toISOString() }), my);
+      await until(b, 'private book', (id) => window.A.S.myBooks.has(id), my);
+      await closeAll(b);
+      // a leftover: a private file no doc names (an app closed half way), two hours old; and one just uploaded
+      const upTiny = (p) => b.evaluate(async (p) => {
+        const c = document.createElement('canvas');
+        c.width = c.height = 8;
+        const bl = await new Promise((r) => c.toBlob(r, 'image/webp', 0.8));
+        await window.A.P.pics.upload(p, bl, 'image/webp');
+      }, p);
+      await upTiny(pre + 'leftover01.webp');
+      await upTiny(pre + 'leftover02.webp');
+      await sql(env, "update storage.objects set created_at = now() - interval '2 hours' where bucket_id = 'pics' and name = $1", [pre + 'leftover01.webp']);
+      const errs0 = (b.__errors || []).length;
+      // 1. «صوري» opens: the old leftover goes, the new one stays (it may be a save under way)
+      await b.evaluate((id) => {
+        window.A.Pics.sweepMine.at = 0;
+        window.A.Pics.gridSheet(id);
+      }, my);
+      await b.waitForSelector('.pg-sheet .pg-add input[data-my-pic]:not([capture])', { state: 'attached' });
+      await waitFor('the old leftover swept', async () => !(await objects(env, pre + 'leftover01%')).length, 10000);
+      assert((await objects(env, pre + 'leftover02%')).length === 1, 'a leftover under an hour old was swept');
+      // 2. the doc goes in, its answer is lost: the server is asked, the picture is kept and shows
+      await b.evaluate(() => { const t = document.getElementById('toasts'); if (t) t.innerHTML = ''; });
+      let off = await net(b, { lose: (x) => /\/my\/pics$/.test(x.col || '') && !x.deleted });
+      await b.setInputFiles('.pg-sheet .pg-add input[data-my-pic]:not([capture])', [files.small[6]]);
+      await until(b, 'saved', () => /اتحفظ/.test(document.getElementById('toasts').textContent), null, 30000);
+      await off();
+      assert((await live()) === 1, 'the doc on the server: ' + (await live()));
+      assert((await objects(env, pre + '%')).filter((n) => !/leftover/.test(n)).length === 2, 'files: ' + (await objects(env, pre + '%')).join(', '));
+      await until(b, 'its tile', () => document.querySelectorAll('.pg-sheet .pg-it').length === 1 && window.A.S.myPics.size >= 1, null, 10000);
+      // 3. the answer is lost and the server can't be asked: nothing is deleted, a toast says so
+      await b.evaluate(() => { const t = document.getElementById('toasts'); if (t) t.innerHTML = ''; });
+      off = await net(b, { lose: (x) => /\/my\/pics$/.test(x.col || '') && !x.deleted, blind: (q) => (q.filters || []).some((f) => f.column === 'col' && /\/my\/pics$/.test(String(f.value))) });
+      await b.setInputFiles('.pg-sheet .pg-add input[data-my-pic]:not([capture])', [files.small[5]]);
+      await until(b, 'the not-sure toast', () => /مش متأكد إن الصورة اتحفظت/.test(document.getElementById('toasts').textContent), null, 30000);
+      await off();
+      assert((await live()) === 2 && (await objects(env, pre + '%')).filter((n) => !/leftover/.test(n)).length === 4, 'nothing deleted when the phone can\'t tell');
+      if (b.__errors) b.__errors.length = errs0; // the dropped requests above
+      await closeAll(b);
+      await b.evaluate((id) => window.A.D.deletePrivateBook(id), my);
+      await until(b, 'gone', (id) => !window.A.S.myBooks.has(id), my);
+      const left = await objects(env, pre + '%');
+      if (left.length) await b.evaluate((ns) => window.A.P.pics.remove(ns), left);
+      return 'swept the old leftover, kept the new one; a lost answer kept the picture; a blind check deleted nothing';
+    });
+
     await step('Pictures: the tray and the place picker in dark, and the viewer in dark', async () => {
       await setTheme(a, 'dark');
       await openTalk(a, bid, 'gen');
@@ -747,14 +880,14 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       await setTheme(a, 'light');
     });
 
-    await step('The 30-a-day cap, held at the picture doc (the backstop): pictures 1–30 of the day go in, the 31st doc is refused even with its files uploaded; deleting gives no slot back; the tray says so before sending', async () => {
+    await step('The 30-a-day cap: pictures 1–30 of the day go in; the 31st is refused at the upload, and its doc (files put in past the policy) at the backstop; deleting gives no slot back at either; the tray says so before sending', async () => {
       // every picture A made today counts, the deleted ones and «صوري»'s too
       const u0 = await a.evaluate(() => window.A.P.pics.usage());
       assert(u0.today >= 18 && u0.today < 30 && u0.dayMax === 30, 'today: ' + JSON.stringify(u0));
       const left = 30 - u0.today;
       // the rest straight through the API: two tiny files and a picture doc each → 30, then one more
-      const run = (from, n) =>
-        a.evaluate(async ([cid, bid, me, from, n]) => {
+      const run = (from, n, past) =>
+        a.evaluate(async ([cid, bid, me, from, n, past]) => {
           const c = document.createElement('canvas');
           c.width = c.height = 8;
           const blob = await new Promise((res) => c.toBlob(res, 'image/webp', 0.8));
@@ -763,8 +896,8 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
             const id = 'capx' + String(i).padStart(4, '0');
             const base = `${cid}/${bid}/${me}/${id}`;
             try {
-              await window.A.P.pics.upload(`${base}.webp`, blob, 'image/webp');
-              await window.A.P.pics.upload(`${base}_t.webp`, blob, 'image/webp');
+              if (!past) await window.A.P.pics.upload(`${base}.webp`, blob, 'image/webp');
+              if (!past) await window.A.P.pics.upload(`${base}_t.webp`, blob, 'image/webp');
             } catch (e) {
               out.push('file:' + (e.code || 'err'));
               continue;
@@ -777,16 +910,30 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
             }
           }
           return out;
-        }, [cid, bid, uidA, from, n]);
+        }, [cid, bid, uidA, from, n, past]);
+      // the files of a picture put in past the upload policy, as a signed upload URL writes them
+      const putPast = async (i) => {
+        for (const sfx of ['', '_t'])
+          await sql(env, "insert into storage.objects (bucket_id, name, owner, metadata) values ('pics', $1, $2, '{\"size\": 60}') on conflict do nothing",
+            [`${cid}/${bid}/${uidA}/capx${String(i).padStart(4, '0')}${sfx}.webp`, uidA]);
+      };
       const r = await run(0, left + 1);
-      assert(r.slice(0, left).every((x) => x === 'ok') && r[left] === 'doc:refused', 'pictures: ' + r.join(','));
-      // deleting two of them gives nothing back
+      // the 31st: refused at the upload already (the pictures admitted today count there too)…
+      assert(r.slice(0, left).every((x) => x === 'ok') && /^file:/.test(r[left]), 'pictures: ' + r.join(','));
+      // …and its doc, with its files put in past the policy, at the doc
+      await putPast(left);
+      const rp = await run(left, 1, true);
+      assert(rp[0] === 'doc:refused', 'the 31st doc with its files: ' + rp.join(','));
+      // deleting two of them gives nothing back, at the upload or at the doc
       await a.evaluate(async () => {
         const mine = [...window.A.S.pics.values()].filter((p) => /^capx000[01]$/.test(p.id));
         await window.A.Pics.remove(mine);
       });
       const r2 = await run(100, 1);
-      assert(r2[0] === 'doc:refused', 'after deleting: ' + r2.join(','));
+      assert(/^file:/.test(r2[0]), 'after deleting, the upload: ' + r2.join(','));
+      await putPast(100);
+      const r3 = await run(100, 1, true);
+      assert(r3[0] === 'doc:refused', 'after deleting, the doc: ' + r3.join(','));
       const u1 = await a.evaluate(() => window.A.P.pics.usage());
       assert(u1.today >= 30, 'usage after deleting: ' + JSON.stringify(u1));
       // the tray: sending says «٣٠ صورة في اليوم» and keeps the pictures
@@ -893,15 +1040,11 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
     });
 
     await step('The owner\'s sweep in the circle details, decided on the server: files nothing names (an hour old) and a picture whose message is gone go; a member\'s new picture the owner\'s phone hasn\'t seen stays; a phone not up to date doesn\'t sweep', async () => {
-      // an orphan pair (no doc), two hours old
-      await a.evaluate(async ([cid, bid, me]) => {
-        const c = document.createElement('canvas');
-        c.width = c.height = 16;
-        const blob = await new Promise((res) => c.toBlob(res, 'image/webp', 0.8));
-        await window.A.P.pics.upload(`${cid}/${bid}/${me}/orphan000001.webp`, blob, 'image/webp');
-        await window.A.P.pics.upload(`${cid}/${bid}/${me}/orphan000001_t.webp`, blob, 'image/webp');
-      }, [cid, bid, uidA]);
-      await sql(env, "update storage.objects set created_at = now() - interval '2 hours' where bucket_id = 'pics' and name like '%orphan000001%'");
+      // an orphan pair (no doc) of A's, two hours old (put in as the server has it: A is at 30 today, so an upload now
+      // would be refused)
+      for (const sfx of ['', '_t'])
+        await sql(env, "insert into storage.objects (bucket_id, name, owner, metadata, created_at) values ('pics', $1, $2, '{\"size\": 120}', now() - interval '2 hours')",
+          [`${cid}/${bid}/${uidA}/orphan000001${sfx}.webp`, uidA]);
       // B: a live picture sent just now (two hours old files, so age alone wouldn't keep it), and a stray picture doc
       // whose message never came (an hour old)
       await openTalk(b, bid, 'gen');

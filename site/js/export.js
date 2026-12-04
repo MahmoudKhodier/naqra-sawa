@@ -36,15 +36,27 @@
   const norm = (t) => A.Imp.key(String(t || ''), '').replace(/\|$/, '');
   const r2 = (x) => Math.round((+x || 0) * 100) / 100;
   /* The same note twice: same book, page, kind, words and place (to two decimals). A picture's line (`pic`, from a
-     backup's pictures) goes by its caption (not the words, which say «📷 صورة» in the language of the day), its place
-     and its time: two pictures with no caption on the same place stay two lines. */
-  const picSig = (p) => {
+     backup's pictures) goes by the picture's own id (the pictures of one message share their place and time, and
+     often have no caption); a line brought in before ids were kept goes by its caption (not the words, which say
+     «📷 صورة» in the language of the day), place and time (`legacy`). */
+  const picSig = (p, legacy) => {
     const pl = (p && p.pl) || {};
+    if (p.id && !legacy) return 'pic:id:' + p.id;
     return ['pic', pl.k || 'book', +pl.from || 0, +pl.to || 0, String(p.at || '')].join(':');
   };
-  const sig = (key, n) => {
+  const sig = (key, n, legacy) => {
     const pic = n.pic && typeof n.pic === 'object' ? n.pic : null;
-    return [key, n.page || 0, n.kind || 'note', norm(pic ? pic.cap : n.text), n.rect ? [r2(n.rect.x), r2(n.rect.y), r2(n.rect.w), r2(n.rect.h)].join(',') : '', n.loc || '', pic ? picSig(pic) : ''].join('|');
+    return [key, n.page || 0, n.kind || 'note', norm(pic ? pic.cap : n.text), n.rect ? [r2(n.rect.x), r2(n.rect.y), r2(n.rect.w), r2(n.rect.h)].join(',') : '', n.loc || '', pic ? picSig(pic, legacy) : ''].join('|');
+  };
+  /* A picture line with an id that is here already as a line from before ids (one each: the ten pictures of a
+     message brought in then as one line keep that line and add the other nine). */
+  const oldPicLine = (have, key, n) => {
+    if (!n.pic || typeof n.pic !== 'object' || !n.pic.id || !have.legacy) return false;
+    const s = sig(key, n, true);
+    const c = have.legacy.get(s) || 0;
+    if (!c) return false;
+    have.legacy.set(s, c - 1);
+    return true;
   };
   const infoOf = (key, n) => {
     if (key.startsWith('x:')) return { key, title: (n && n.xt) || '', author: (n && n.xa) || '', ext: true };
@@ -121,7 +133,9 @@
     const pl = { k };
     const from = Math.floor(+src.from || 0), to = Math.floor(+src.to || 0);
     if (k !== 'book' && from > 0) Object.assign(pl, { from, to: to >= from ? to : from });
-    return { pl, label: String(src.label || e.label || '').slice(0, 160), cap: String(e.cap || '').slice(0, 2000), at: typeof e.at === 'string' ? e.at : '' };
+    const out = { pl, label: String(src.label || e.label || '').slice(0, 160), cap: String(e.cap || '').slice(0, 2000), at: typeof e.at === 'string' ? e.at : '' };
+    if (typeof e.id === 'string' && /^[A-Za-z0-9_.~:@+-]{1,80}$/.test(e.id)) out.id = e.id; // the picture's own id
+    return out;
   }
   const picWords = (cap) => `📷 ${cap || L('صورة', 'Photo', 'صورة')}`;
   const archOf = (n) => {
@@ -1623,7 +1637,15 @@
     const s = new Set();
     for (const n of S.notes.values()) if (n && n.b) s.add(sig(n.b, n));
     for (const [, n] of Object.entries((S.priv && S.priv.notes) || {})) if (n && n.b) s.add(sig(n.b, n));
-    for (const n of S.myNotes.values()) if (n && n.kind !== 'arch') s.add(sig(keyOf(n), n));
+    s.legacy = new Map(); // picture lines from before ids: how many of each
+    for (const n of S.myNotes.values())
+      if (n && n.kind !== 'arch') {
+        s.add(sig(keyOf(n), n));
+        if (n.pic && typeof n.pic === 'object' && !n.pic.id) {
+          const l = sig(keyOf(n), n, true);
+          s.legacy.set(l, (s.legacy.get(l) || 0) + 1);
+        }
+      }
     return s;
   }
   /* A book here for a book in a file: same id, same file (fingerprint), else the same title and author. */
@@ -1668,7 +1690,7 @@
         const to = target.get(bk.key) || '';
         const key = keyHere(bk, to);
         const s = sig(key, n);
-        if (have.has(s) || seen.has(s) || (sameCircle && n.id && S.notes.has(n.id))) {
+        if (have.has(s) || seen.has(s) || (sameCircle && n.id && S.notes.has(n.id)) || oldPicLine(have, key, n)) {
           out.dup++;
           continue;
         }
@@ -1690,7 +1712,7 @@
         const pic = picLine(e);
         const n = { kind: 'note', page: pic.pl.from || 0, pic };
         const s = sig(key, n);
-        if (have.has(s) || seen.has(s)) {
+        if (have.has(s) || seen.has(s) || oldPicLine(have, key, n)) {
           out.dupPics++;
           continue;
         }

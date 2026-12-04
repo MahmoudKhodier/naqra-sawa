@@ -19,13 +19,16 @@
 --      day), counted in pic_admits, which a delete never takes back; the bytes of the files the live picture docs name
 --      (the circle's, or all your private ones) plus this picture's within 200 MB / 50 MB (refused once at the line).
 --   A file no live picture doc names is never shown; the owner's sweep (pics_files, worked out here on the server)
---   removes it. Still best effort: extra files can sit in the bucket until that sweep (the owner's live check list:
---   35 parallel uploads, 31 signed upload URLs; the files may land, the 31st picture doc must be refused).
+--   removes the circle's, and each member's own sweep (pics_my_stray, when «صوري» opens) their private ones. Still
+--   best effort: extra files can sit in the bucket until a sweep (the owner's live check list: 35 parallel uploads,
+--   31 signed upload URLs; the files may land, the 31st picture doc must be refused).
 -- Files, through SECURITY DEFINER helpers (they read storage.objects and docs past RLS, owned by postgres):
 --   read    a circle file: its members; a private file: only its owner.
 --   delete  the uploader, the circle's owner or an admin, whoever may delete the book (its adder), and any member once
 --           the book is gone (its leftovers); a private picture only by its owner.
---   no UPDATE policy: a picture's file never changes (immutable names; upsert is refused).
+--   no UPDATE policy, and no upload of a name a live picture doc names (so deleting a sent picture's file and
+--   uploading another under its name is refused): a picture's file never changes. A signed upload URL skips the
+--   policy (best effort, as above).
 -- Docs:
 --   no doc of any col moves to another col, circle or id (docs_key_freeze; the app always upserts on the key).
 --   col 'pics' (one doc per picture: {b, by, at, path, th, w, h, kb, cap?, pl, pin?, msg?, ch?}) gets a guard of its own:
@@ -121,12 +124,23 @@ begin
     if public.pic_size(p_meta) > 262144 then return false; end if;
   end if;
 
-  -- today's pictures of this member, in every circle and in «صوري»
+  -- a name a live picture already names is never written again (deleting a sent picture's file and uploading
+  -- another under its name would change what that picture shows); the app's ids are new for every picture
+  if exists (select 1 from public.docs d
+              where d.circle_id = f[1]::uuid and not d.deleted
+                and d.col = case when k = 'c' then 'pics' else 'data/users/' || v_uid || '/my/pics' end
+                and p_name in (d.data ->> 'path', d.data ->> 'th')) then
+    return false;
+  end if;
+
+  -- today's pictures of this member, in every circle and in «صوري»: the files uploaded today, or the pictures
+  -- admitted today (deleted ones included, so deleting pictures doesn't open the bucket for more), the larger
   select count(*) filter (where o.name !~ '_t\.[a-z]+$'), count(*) into v_n, v_all
     from storage.objects o
    where o.bucket_id = 'pics' and o.name like '%/' || v_uid || '/%'
      and split_part(o.name, '/', 3) = v_uid
      and o.created_at >= public.pic_day_start();
+  v_n := greatest(v_n, (select count(*) from public.pic_admits a where a.uid = v_uid::uuid and a.at >= public.pic_day_start()));
   if v_full and v_n >= 30 then return false; end if;
   if v_all >= 60 then return false; end if;
 
@@ -254,15 +268,39 @@ begin
     from public.docs d
    where d.circle_id = p_circle and d.col = 'pics' and not d.deleted
      and (not exists (select 1 from public.docs b where b.circle_id = p_circle and b.col = 'books' and b.id = d.data ->> 'b' and not b.deleted)
-          or (d.data ? 'msg' and d.updated_at < now() - interval '1 hour'
+          or (nullif(d.data ->> 'msg', '') is not null and d.updated_at < now() - interval '1 hour'
               and not exists (select 1 from public.docs m where m.circle_id = p_circle and m.col = 'msgs' and m.id = d.data ->> 'msg' and not m.deleted)));
   return jsonb_build_object('files', v_files, 'docs', v_docs);
 end $$;
 
+-- My own «صوري» files that no live private picture doc of mine names, an hour old at least (a picture being saved
+-- has its files before its doc), in every circle: [{name, size}]. The owner never sees private files; each member
+-- sweeps their own (the app does it quietly when «صوري» opens).
+create or replace function public.pics_my_stray()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_uid text := (select auth.uid())::text;
+  v     jsonb;
+begin
+  if v_uid is null then raise exception 'sign in first' using errcode = '42501'; end if;
+  select coalesce(jsonb_agg(jsonb_build_object('name', o.name, 'size', public.pic_size(o.metadata)) order by o.created_at, o.name), '[]'::jsonb)
+    into v
+    from storage.objects o
+   where o.bucket_id = 'pics' and o.name like '%/private/' || v_uid || '/pics/%'
+     and public.pic_path_kind(o.name) = 'p' and split_part(o.name, '/', 3) = v_uid
+     and o.created_at < now() - interval '1 hour'
+     and not exists (select 1 from public.docs d
+                      where d.circle_id::text = split_part(o.name, '/', 1) and d.col = 'data/users/' || v_uid || '/my/pics'
+                        and not d.deleted and o.name in (d.data ->> 'path', d.data ->> 'th'));
+  return v;
+end $$;
+
 revoke all on function public.pics_usage(uuid) from public, anon;
 revoke all on function public.pics_files(uuid, text) from public, anon;
+revoke all on function public.pics_my_stray() from public, anon;
 grant execute on function public.pics_usage(uuid) to authenticated;
 grant execute on function public.pics_files(uuid, text) to authenticated;
+grant execute on function public.pics_my_stray() to authenticated;
 
 -- ---------------------------------------------------------------------
 -- the backstop: a picture is admitted when its doc is written (a real, committed write)
@@ -376,6 +414,13 @@ declare
   k      text;
 begin
   if v_uid is null then return new; end if;                  -- service role, maintenance jobs
+  if new.col <> 'pics' and new.col !~ '^data/users/[^/]+/my/pics$' then return new; end if;
+  -- an upsert (INSERT … ON CONFLICT DO UPDATE, the app's D.set) of a key already there runs this INSERT trigger
+  -- first: the UPDATE that follows judges it (a live doc is a change, never a new picture: no slot spent; a deleted
+  -- one is a new picture, admitted there, once); a plain INSERT of that key fails on the primary key anyway
+  if tg_op = 'INSERT' and exists (select 1 from public.docs d where d.circle_id = new.circle_id and d.col = new.col and d.id = new.id) then
+    return new;
+  end if;
   -- (a doc never moves to another col, circle or id: docs_key_freeze)
   v_new := tg_op = 'INSERT' or old.deleted;                  -- a new item, or a deleted id written again
 
@@ -530,6 +575,10 @@ declare
 begin
   if v_uid is null then return new; end if;                  -- service role, maintenance jobs
   if new.col not in ('notes', 'msgs', 'proposals', 'reacts', 'throws', 'offs', 'evrx') then return new; end if;
+  -- an upsert of a key already there: the UPDATE that follows judges it (as in the pictures guard)
+  if tg_op = 'INSERT' and exists (select 1 from public.docs d where d.circle_id = new.circle_id and d.col = new.col and d.id = new.id) then
+    return new;
+  end if;
 
   if tg_op = 'INSERT' or old.deleted then
     -- a new item (or a deleted id written again) is written in your own name; tombstones carry no content and pass
@@ -561,7 +610,13 @@ begin
   end if;
 
   v_by := old.data ->> 'by';
-  if v_by is null then return new; end if;                   -- items without an author (older data)
+  if v_by is null then                                       -- items without an author (older data)
+    -- nobody puts someone else's name on one
+    if not new.deleted and (new.data ->> 'by') is not null and new.data ->> 'by' <> v_uid then
+      raise exception 'you can only post in your own name' using errcode = '42501';
+    end if;
+    return new;
+  end if;
   v_mine := v_by = v_uid;
 
   if new.deleted then
