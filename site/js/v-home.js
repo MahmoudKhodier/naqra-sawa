@@ -255,6 +255,7 @@
         ${list.length > 1 ? bookTabs(list, cur) : ''}
         ${mine ? myCard(cur) : primary ? heroCard(primary) : fresh ? startList() : othersN() ? othersCard() : noBooks()}
         ${pokesBlock()}
+        ${A.Sess && !fresh ? A.Sess.todayRow() : ''}
         ${D.canWrite() && !fresh ? questsRow() : ''}
         ${primary && V.restStrip ? V.restStrip(primary) : ''}
         ${primary ? raceCard(primary, list.length > 1) : ''}

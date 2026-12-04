@@ -218,6 +218,12 @@
       g.aud.push(A.Voice.record(m));
       if (String(m.at || '') > g.at) g.at = String(m.at || '');
     }
+    // «جلسة الكتاب» (session.js): the text and the backup list a book's sessions (lines, no link); a book exported
+    // on its own gets its group even with nothing else
+    // (the PDFs leave them out)
+    const sessOk = A.Sess && !o.stars;
+    if (sessOk && (o.fmt === 'text' || o.fmt === 'backup') && o.b && !by.has(o.b) && S.books.has(o.b) && A.Sess.forBook(o.b).length) by.set(o.b, { info: infoOf(o.b, null), notes: [], at: '', ink: [], pics: [], aud: [] });
+    for (const g of by.values()) g.sess = sessOk && g.info.book && !g.info.priv ? A.Sess.forBook(g.info.key).map(A.Sess.record) : [];
     const gs = [...by.values()].sort((a, b) => b.at.localeCompare(a.at));
     for (const g of gs) {
       g.notes.sort((a, b) => pos(a) - pos(b) || String(a.at).localeCompare(String(b.at)));
@@ -290,6 +296,12 @@
         for (const x of ga) out.push(`• ${A.Voice.line(x)}`);
         out.push('');
       }
+      // «جلسة الكتاب»: a line each (when, the portion, the note, who made it, how many said «جاي»); no link
+      if ((g.sess || []).length) {
+        out.push(`━━ 🎧 ${L('جلسات الكتاب', 'Book sessions', 'جلسات الكتاب')} ━━`, '');
+        for (const x of g.sess) out.push(`• ${A.Sess.line(x)}`);
+        out.push('');
+      }
       out.push('');
     }
     out.push(L('— من «نقرأ سوا»', '— from Read Together', '— من «نقرأ سوا»'));
@@ -330,6 +342,10 @@
       /* voice notes (round 50): lines only, no audio, no paths; a restore leaves them out (as the chat's words).
          {id, key, title, sec, where (the portion's or «عام»), by, name, at, mine, line} */
       aud: gs.flatMap((g) => (g.aud || []).map((x) => Object.assign({ title: g.info.title }, x, { line: A.Voice ? A.Voice.line(x) : '' }))),
+      /* «جلسة الكتاب» (round 51): lines only, no link; a restore leaves them out (an old meeting is never made again).
+         {id, key, title, start (ISO), w (portion number, 0 = none), note, by, name, status: 'on'|'cancelled', going
+          (how many said «جاي»), me (my answer: 1 | 0 | null), line} */
+      sess: gs.flatMap((g) => (g.sess || []).map((x) => Object.assign({ title: g.info.title }, x, { line: A.Sess ? A.Sess.line(x) : '' }))),
     };
   }
 

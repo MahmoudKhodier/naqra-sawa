@@ -1,0 +1,299 @@
+/* «جلسة الكتاب» (R4 of round 48's spec, round 51): a book's meeting at a set time, with a link to open.
+   - col `sessions`, one doc each: {b, start (ISO), url (https), w?, note?, by, at, status: 'on' | 'cancelled',
+     changedAt, cby?, going: {uid: 1 | 0}}. A cleared portion or note is ''. Guard
+     `20261205000000_sessions_guard.sql`: a planner (V.canPlan: owner, admins, the book's adder) makes, edits, cancels;
+     each member writes only their own `going` key (D.update merges it on the server, so two answers both stay).
+   - Made from the book's ⋯ «جلسة الكتاب» and «＋ جلسة» at the top of «المجلس» (planners only); one sheet makes, edits
+     and cancels: the day and time (the phone's own time, stored ISO), the link (the circle's voice room by default),
+     a portion and a note, both optional.
+   - Shown: cards pinned at the top of «المجلس» under the voice room row (only today's and upcoming ones; with the
+     book filter on, only that book's); a small line under the book page's «💬 المجلس» on its day and the day before;
+     a row on Today on its day.
+   - A local reminder 15 minutes before on every phone that answered «جاي» (LocalNotifications, as reminders.js):
+     scheduled again when the session moves, taken off on cancel, «مش هقدر», a removed book or sign-out.
+   - News and «الجديد ليك»: a line for a new session and one for a cancelled one (an answer makes none).
+   - Export: the text and the backup list them (no link). Private books never have one. */
+(function () {
+  'use strict';
+  const A = window.A;
+  const { U, L, S, D, V, G, P } = A;
+  const esc = U.esc;
+  const icon = U.icon;
+  const Ss = (A.Sess = {});
+
+  /* ---------- reading the docs ---------- */
+  const live = (s) => !!s && !!s.b && !!s.start && S.books.has(s.b) && !D.isPrivate(s.b) && !isNaN(new Date(s.start));
+  Ss.all = () => [...((S.sessions && S.sessions.values()) || [])].filter(live);
+  Ss.on = (s) => s.status !== 'cancelled';
+  const dayOf = (s) => U.dkey(new Date(s.start));
+  // today's and the coming ones (a cancelled one too, until its day has passed), soonest first
+  Ss.upcoming = (b) =>
+    Ss.all()
+      .filter((s) => (!b || s.b === b) && dayOf(s) >= U.today())
+      .sort((x, y) => String(x.start).localeCompare(String(y.start)));
+  Ss.going = (s) => Object.entries((s && s.going) || {}).filter(([u, v]) => v === 1 && S.members.has(u)).map(([u]) => u);
+  Ss.mine = (s) => ((s && s.going) || {})[S.me];
+  const urlOk = (u) => typeof u === 'string' && (V.voiceOk ? V.voiceOk(u) : /^https:\/\/[^\s"'<>\\]+$/.test(u));
+  const canPlan = (b) => !!V.canPlan && V.canPlan(S.books.get(b));
+  const wirdOf = (s) => {
+    const book = S.books.get(s.b);
+    return book && s.w ? G.wirds(book).find((w) => w.id === s.w) || null : null;
+  };
+
+  /* ---------- the time, in the phone's own time ---------- */
+  const loc = () => (L.lang() === 'en' ? 'en-US' : L.digits() === 'latn' ? 'ar-EG-u-nu-latn' : 'ar-EG');
+  Ss.clock = (iso) => new Intl.DateTimeFormat(loc(), { hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
+  Ss.dayWords = (iso) => {
+    const k = U.isoKey(iso);
+    const d = U.diffDays(U.today(), k);
+    if (d === 0) return L('النهارده', 'Today', 'اليوم');
+    if (d === 1) return L('بكرة', 'Tomorrow', 'غدًا');
+    if (d === -1) return L('امبارح', 'Yesterday', 'أمس');
+    return L.day(k);
+  };
+  Ss.when = (iso) => `${Ss.dayWords(iso)} • ${Ss.clock(iso)}`;
+  // the same, in a full sentence's place («الخميس ١٠ ديسمبر الساعة ٨:٠٠ م»)
+  Ss.whenLong = (iso) => L(`${L.day(U.isoKey(iso))} الساعة ${Ss.clock(iso)}`, `${L.day(U.isoKey(iso))} at ${Ss.clock(iso)}`, `${L.day(U.isoKey(iso))} الساعة ${Ss.clock(iso)}`);
+  const wordW = (w) => L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`, `الورد ${L.num(w.n)}`);
+  const isToday = (s) => dayOf(s) === U.today();
+
+  /* ---------- the card in «المجلس» ---------- */
+  const faces = (s) => {
+    const us = Ss.going(s);
+    if (!us.length) return `<small class="muted ss-none">${L('لسه محدش قال جاي', 'Nobody has said yes yet', 'لم يؤكد أحد حضوره بعد')}</small>`;
+    return `<span class="ss-avs">${us.slice(0, 6).map((u) => D.avatar(u, 'sm')).join('')}${us.length > 6 ? `<i class="ss-more">+${L.num(us.length - 6)}</i>` : ''}</span><small class="ss-n">${L(`جايين: ${L.num(us.length)}`, `Coming: ${us.length}`, `الحاضرون: ${L.num(us.length)}`)}</small>`;
+  };
+  Ss.card = (s, withBook) => {
+    const book = S.books.get(s.b);
+    const w = wirdOf(s);
+    const mine = Ss.mine(s);
+    const edit = canPlan(s.b) && D.canWrite() ? `<button type="button" class="ib sm ss-edit" data-act="sess-edit" data-id="${esc(s.id)}" aria-label="${L('عدّل الجلسة', 'Edit the session', 'عدّل الجلسة')}">${icon('edit')}</button>` : '';
+    const head = `<header class="ss-head"><span class="ss-ic" aria-hidden="true">🎧</span><span class="ss-tt"><b>${L('جلسة الكتاب', 'Book session', 'جلسة الكتاب')}</b>${withBook && book ? `<small dir="auto" class="ss-bk">${esc(book.title)}</small>` : ''}</span>${edit}</header>`;
+    if (!Ss.on(s))
+      return `<section class="card sect ss-card off" data-sid="${esc(s.id)}">${head}<p class="ss-when"><s>${esc(Ss.when(s.start))}</s> <span class="ss-cx">${L('اتلغت', 'Cancelled', 'أُلغيت')}</span></p></section>`;
+    const today = isToday(s);
+    const open = urlOk(s.url) ? `<a class="btn${today ? '' : ' ghost'} ss-open" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${icon('fwd', 'flip-rtl')}${L('افتح الجلسة', 'Open the session', 'افتح الجلسة')}</a>` : '';
+    const rsvp = D.canWrite()
+      ? `<div class="seg ss-rsvp" role="group" aria-label="${L('هتيجي؟', 'Coming?', 'هل ستحضر؟')}"><button type="button" class="${mine === 1 ? 'on' : ''}" aria-pressed="${mine === 1}" data-act="sess-go" data-id="${esc(s.id)}" data-v="1">${mine === 1 ? '✓ ' : ''}${L('جاي', "I'm coming", 'سأحضر')}</button><button type="button" class="${mine === 0 ? 'on' : ''}" aria-pressed="${mine === 0}" data-act="sess-go" data-id="${esc(s.id)}" data-v="0">${L('مش هقدر', "Can't make it", 'لن أستطيع')}</button></div>`
+      : '';
+    return `<section class="card sect ss-card${today ? ' today' : ''}" data-sid="${esc(s.id)}">
+      ${head}
+      <p class="ss-when"><b>${esc(Ss.when(s.start))}</b>${w ? `<span class="ss-w">${wordW(w)}</span>` : ''}</p>
+      ${s.note ? `<p class="ss-note" dir="auto">${esc(s.note)}</p>` : ''}
+      <div class="ss-who">${faces(s)}</div>
+      <div class="ss-acts">${rsvp}${open}</div>
+    </section>`;
+  };
+  // the top of «المجلس»: the cards (only this book's with the filter on) and «＋ جلسة» for planners
+  Ss.block = (f) => {
+    const list = Ss.upcoming(f && f.b);
+    const plan = D.canWrite() && (f ? canPlan(f.b) : [...S.books.keys()].some((b) => !D.isPrivate(b) && canPlan(b)));
+    if (!list.length && !plan) return '';
+    const add = plan ? `<button type="button" class="pill ss-add" data-act="sess-new"${f ? ` data-b="${esc(f.b)}"` : ''}>${icon('plus')}${L('جلسة', 'Session', 'جلسة')}</button>` : '';
+    return `<div class="ss-block">${list.slice(0, 3).map((s) => Ss.card(s, !f)).join('')}${add ? `<div class="ss-addrow">${add}</div>` : ''}</div>`;
+  };
+
+  /* ---------- the book page's line and Today's row ---------- */
+  // on its day and the day before, under «💬 المجلس»
+  Ss.bookLine = (b) => {
+    const s = Ss.upcoming(b).find((x) => Ss.on(x) && U.diffDays(U.today(), dayOf(x)) <= 1);
+    if (!s) return '';
+    return `<button type="button" class="ss-line" data-act="majlis" data-b="${esc(b)}"><span aria-hidden="true">🎧</span>${L(`جلسة ${Ss.dayWords(s.start)} الساعة ${Ss.clock(s.start)}`, `Session ${isToday(s) ? 'today' : 'tomorrow'} at ${Ss.clock(s.start)}`, `جلسة ${Ss.dayWords(s.start)} الساعة ${Ss.clock(s.start)}`)}${Ss.mine(s) === 1 ? ' ✓' : ''}</button>`;
+  };
+  // on Today: its day only, books I read (or one I said «جاي» to)
+  Ss.todayRow = () => {
+    const list = Ss.upcoming().filter((s) => Ss.on(s) && isToday(s) && (G.reads(S.books.get(s.b)) || Ss.mine(s) === 1));
+    return list
+      .slice(0, 2)
+      .map((s) => {
+        const book = S.books.get(s.b);
+        const open = urlOk(s.url) ? `<a class="ss-go" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${L('افتح', 'Open', 'افتح')}${icon('fwd', 'flip-rtl')}</a>` : '';
+        return `<div class="hrow ss-row"><button type="button" class="ss-rb" data-act="majlis" data-b="${esc(s.b)}"><span class="ss-ic" aria-hidden="true">🎧</span><span class="ss-tt"><b>${L(`جلسة النهارده الساعة ${Ss.clock(s.start)}`, `Session today at ${Ss.clock(s.start)}`, `جلسة اليوم الساعة ${Ss.clock(s.start)}`)}</b><small dir="auto">${esc(book.title)}${Ss.mine(s) === 1 ? ` • ${L('جاي ✓', 'Coming ✓', 'سأحضر ✓')}` : ''}</small></span></button>${open}</div>`;
+      })
+      .join('');
+  };
+
+  /* ---------- answering ---------- */
+  V.actions['sess-go'] = (a) => {
+    const s = S.sessions.get(a.dataset.id);
+    if (!s || !D.canWrite()) return;
+    const v = +a.dataset.v === 1 ? 1 : 0;
+    if (Ss.mine(s) === v) return;
+    D.update('sessions/' + s.id, { going: { [S.me]: v } }).catch(() => {});
+    if (v === 1) U.toast(L('تمام! هنفكّرك قبلها بربع ساعة', "Great! We'll remind you 15 minutes before", 'حسنًا! سنذكّرك قبلها بربع ساعة'));
+  };
+
+  /* ---------- the sheet: make, edit, cancel ---------- */
+  const pad = (n) => String(n).padStart(2, '0');
+  const timeOf = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  Ss.sheet = (b, id) => {
+    const old = id ? S.sessions.get(id) : null;
+    if (old) b = old.b;
+    const plans = [...S.books.values()].filter((x) => !D.isPrivate(x.id) && canPlan(x.id) && (x.status || 'reading') !== 'done');
+    if (b && !canPlan(b)) return;
+    if (!b && !plans.length) return;
+    const book0 = S.books.get(b) || plans[0];
+    const d0 = old ? new Date(old.start) : (() => {
+      const d = new Date(Date.now() + 864e5);
+      d.setHours(20, 0, 0, 0);
+      return d;
+    })();
+    const v = V.voice ? V.voice() : null;
+    const url0 = old ? old.url : v ? v.url : '';
+    const wOpts = (bk) => `<option value="">${L('من غير', 'None', 'بلا')}</option>${G.wirds(bk).map((w) => `<option value="${esc(w.id)}"${old && old.w === w.id ? ' selected' : ''}>${wordW(w)} • ${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}</option>`).join('')}`;
+    const api = V.sheet({
+      title: `🎧 ${old ? L('عدّل الجلسة', 'Edit the session', 'عدّل الجلسة') : L('جلسة الكتاب', 'Book session', 'جلسة الكتاب')}`,
+      cls: 'ss-sheet',
+      html: `<form id="ss-form" class="form">
+        ${!old && !b && plans.length > 1 ? `<label for="ss-b">${L('الكتاب', 'Book', 'الكتاب')}</label><select id="ss-b">${plans.map((x) => `<option value="${esc(x.id)}"${x.id === book0.id ? ' selected' : ''}>${esc(x.title)}</option>`).join('')}</select>` : `<p class="ss-sbk">${V.cover(book0, 'xs')}<b dir="auto">${esc(book0.title)}</b></p>`}
+        <div class="ss-dt"><span><label for="ss-day">${L('اليوم', 'Day', 'اليوم')}</label><input id="ss-day" type="date" required min="${U.today()}" value="${U.dkey(d0)}"></span><span><label for="ss-time">${L('الساعة', 'Time', 'الساعة')}</label><input id="ss-time" type="time" required value="${timeOf(d0)}"></span></div>
+        <small class="muted">${L('بتوقيت موبايلك؛ كل واحد هيشوفها بتوقيته', "In your phone's time; everyone sees it in their own", 'بتوقيت هاتفك؛ يراها كل عضو بتوقيته')}</small>
+        <label for="ss-url">${L('اللينك', 'Link', 'الرابط')}</label><input id="ss-url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" maxlength="300" required value="${esc(url0)}" placeholder="https://discord.gg/…">
+        <small class="ss-err" id="ss-err" role="alert" hidden>${L('اللينك لازم يبدأ كده: <bdi>https://</bdi>', 'The link must start with <bdi>https://</bdi>', 'يجب أن يبدأ الرابط هكذا: <bdi>https://</bdi>')}</small>
+        <label for="ss-w">${L('الورد', 'Portion', 'الورد')} <small class="muted">${L('(لو حابب)', '(optional)', '(اختياري)')}</small></label><select id="ss-w">${wOpts(book0)}</select>
+        <label for="ss-note">${L('كلمة للحلقة', 'A note for the circle', 'كلمة للحلقة')} <small class="muted">${L('(لو حابب)', '(optional)', '(اختياري)')}</small></label><textarea id="ss-note" rows="2" maxlength="300" dir="auto" placeholder="${L('مثلًا: هنتكلم عن الفصل التاني', 'e.g. We’ll talk about chapter two', 'مثلًا: سنتحدث عن الفصل الثاني')}">${esc((old && old.note) || '')}</textarea>
+        <div class="row-btns foot">${old && Ss.on(old) ? `<button type="button" class="btn ghost danger" data-cx>${icon('close')}${L('الغي الجلسة', 'Cancel the session', 'ألغِ الجلسة')}</button>` : ''}<button class="btn">${icon('check')}${old ? L('احفظ', 'Save') : L('اعمل الجلسة', 'Make the session', 'أنشئ الجلسة')}</button></div>
+      </form>`,
+      onMount: (body, api) => {
+        const err = body.querySelector('#ss-err');
+        const sel = body.querySelector('#ss-b');
+        if (sel) sel.addEventListener('change', () => (body.querySelector('#ss-w').innerHTML = wOpts(S.books.get(sel.value))));
+        body.querySelector('#ss-url').addEventListener('input', () => (err.hidden = true));
+        const cx = body.querySelector('[data-cx]');
+        if (cx)
+          cx.addEventListener('click', async () => {
+            api.close();
+            if (!(await V.confirm(L('تلغي الجلسة؟ الحلقة هتعرف إنها اتلغت.', 'Cancel the session? The circle will see it was cancelled.', 'هل تلغي الجلسة؟ ستعرف الحلقة أنها أُلغيت.'), L('أيوه، الغيها', 'Yes, cancel it', 'نعم، ألغِها'), true))) return;
+            D.update('sessions/' + old.id, { status: 'cancelled', changedAt: U.nowIso(), cby: S.me }).catch(() => {});
+          });
+        body.addEventListener('submit', (e) => {
+          e.preventDefault();
+          let url = body.querySelector('#ss-url').value.trim();
+          if (url && !/^[a-z][a-z0-9+.-]*:/i.test(url)) url = 'https://' + url;
+          if (!urlOk(url)) {
+            err.hidden = false;
+            return body.querySelector('#ss-url').focus();
+          }
+          url = new URL(url).href;
+          const day = body.querySelector('#ss-day').value, time = body.querySelector('#ss-time').value;
+          const at = new Date(`${day}T${time || '20:00'}`);
+          if (!day || isNaN(at)) return body.querySelector('#ss-day').focus();
+          const fields = { start: at.toISOString(), url, w: body.querySelector('#ss-w').value || '', note: body.querySelector('#ss-note').value.trim().slice(0, 300), changedAt: U.nowIso() };
+          api.close();
+          if (old) {
+            // the answers stay as they are (only the planner's fields go)
+            D.update('sessions/' + old.id, Object.assign(fields, Ss.on(old) ? {} : { status: 'on' })).catch(() => {});
+            return U.toast(L('اتعدّلت ✓', 'Updated ✓', 'عُدّلت ✓'));
+          }
+          const bid = sel ? sel.value : book0.id;
+          const sid = U.rid();
+          D.set('sessions/' + sid, Object.assign({ b: bid, by: S.me, at: U.nowIso(), status: 'on', going: { [S.me]: 1 } }, fields)).catch(() => {});
+          U.toast(L('الجلسة اتعملت ✓ والحلقة هتشوفها في المجلس', 'Session made ✓ — the circle will see it in the Majlis', 'أُنشئت الجلسة ✓ وستراها الحلقة في المجلس'));
+        });
+      },
+    });
+    return api;
+  };
+  V.actions['sess-new'] = (a) => Ss.sheet(a.dataset.b || '');
+  V.actions['sess-edit'] = (a) => Ss.sheet('', a.dataset.id);
+
+  /* ---------- news and «الجديد ليك» ---------- */
+  // a new one (when it was made) and a cancelled one (when it was cancelled); an answer makes no line
+  Ss.events = () => {
+    const out = [];
+    for (const s of Ss.all()) {
+      if (s.at) out.push({ t: s.at, kind: 'sess', u: s.by, s, cx: false });
+      if (!Ss.on(s) && s.changedAt) out.push({ t: s.changedAt, kind: 'sess', u: s.cby || s.by, s, cx: true });
+    }
+    return out;
+  };
+  Ss.newsWhat = (x) => (x.cx ? L(`• الجلسة اللي كانت ${Ss.whenLong(x.s.start)} اتلغت`, `cancelled the session on ${Ss.whenLong(x.s.start)}`, `• أُلغيت الجلسة التي كانت ${Ss.whenLong(x.s.start)}`) : L(`• جلسة جديدة ${Ss.whenLong(x.s.start)} 🎧`, `set a session for ${Ss.whenLong(x.s.start)} 🎧`, `• جلسة جديدة ${Ss.whenLong(x.s.start)} 🎧`));
+  // nouns, no gendered verb about a member («إلغاء … من سارة»)
+  Ss.inboxLine = (x, who, title) => (x.cx ? L(`إلغاء جلسة ${title} (${Ss.whenLong(x.s.start)}) من ${who}`, `${who} cancelled the ${title} session (${Ss.whenLong(x.s.start)})`, `إلغاء جلسة ${title} (${Ss.whenLong(x.s.start)}) من ${who}`) : L(`جلسة جديدة في ${title} من ${who}: ${Ss.whenLong(x.s.start)} 🎧`, `${who} set a session for ${title}: ${Ss.whenLong(x.s.start)} 🎧`, `جلسة جديدة في ${title} من ${who}: ${Ss.whenLong(x.s.start)} 🎧`));
+
+  /* ---------- export: lines (no link) ---------- */
+  Ss.record = (s) => {
+    const w = wirdOf(s);
+    return { id: s.id, key: s.b, start: s.start, w: w ? w.n : 0, note: s.note || '', by: s.by, name: D.name(s.by), status: Ss.on(s) ? 'on' : 'cancelled', going: Ss.going(s).length, me: Ss.mine(s) === 1 ? 1 : Ss.mine(s) === 0 ? 0 : null };
+  };
+  Ss.line = (x) => [`🎧 ${Ss.whenLong(x.start)}`, x.w ? wordW({ n: x.w }) : '', x.note ? `«${x.note}»` : '', L(`من ${x.name}`, `by ${x.name}`, `من ${x.name}`), x.status === 'cancelled' ? L('اتلغت', 'cancelled', 'أُلغيت') : L(`جايين: ${L.num(x.going)}`, `coming: ${x.going}`, `الحاضرون: ${L.num(x.going)}`)].filter(Boolean).join(' — ');
+  Ss.forBook = (b) => Ss.all().filter((s) => s.b === b).sort((x, y) => String(x.start).localeCompare(String(y.start)));
+
+  /* ---------- the reminder: 15 minutes before, on phones that said «جاي» ---------- */
+  // one Android id per circle and session, far from the daily reminders' 4242…4263; what this phone scheduled is
+  // kept in `sessRem` ({'<circle>|<session>': {id, at}}) so a change, a cancel or «مش هقدر» takes it off
+  const BEFORE = 15 * 60e3;
+  const circleId = () => (P.circle && P.circle() && P.circle().id) || '';
+  const nid = (k) => 50000 + (U.hash(k) % 1000000);
+  const LN = () => (P.native ? P.plugin('LocalNotifications') : null);
+  let syncing = false, again = false, lastKey = '';
+  Ss.sync = async () => {
+    const ln = LN();
+    if (!ln || !S.loaded || !S.loaded.sessions || !S.loaded.books || (D.fresh && !D.fresh())) return;
+    if (syncing) return void (again = true);
+    const c = circleId();
+    if (!c) return;
+    const want = new Map();
+    const now = Date.now();
+    for (const s of Ss.all()) {
+      const at = new Date(s.start).getTime() - BEFORE;
+      if (Ss.on(s) && Ss.mine(s) === 1 && at > now) want.set(`${c}|${s.id}`, { s, at });
+    }
+    const had = U.store.get('sessRem', {}) || {};
+    const key = JSON.stringify([...want].map(([k, x]) => [k, x.at, x.s.b])) + L.lang();
+    if (key === lastKey) return;
+    syncing = true;
+    try {
+      const drop = [], add = [];
+      const next = {};
+      for (const [k, x] of Object.entries(had)) {
+        if (!k.startsWith(c + '|')) next[k] = x; // another circle's: left alone
+        else if (!want.has(k) || want.get(k).at !== x.at) drop.push({ id: x.id });
+      }
+      for (const [k, x] of want) {
+        const id = nid(k);
+        next[k] = { id, at: x.at };
+        if (!had[k] || had[k].at !== x.at || drop.some((d) => d.id === id)) {
+          const book = S.books.get(x.s.b);
+          add.push({
+            id,
+            title: L(`جلسة ⁨${book.title}⁩ بعد ربع ساعة 🎧`, `⁨${book.title}⁩ session in 15 minutes 🎧`, `جلسة ⁨${book.title}⁩ بعد ربع ساعة 🎧`),
+            body: L(`الساعة ${Ss.clock(x.s.start)} — افتح المجلس وادخل الجلسة`, `At ${Ss.clock(x.s.start)} — open the Majlis to join`, `الساعة ${Ss.clock(x.s.start)} — افتح المجلس وادخل الجلسة`),
+            isExactNotification: false,
+            schedule: { at: new Date(x.at), allowWhileIdle: true },
+          });
+        }
+      }
+      if (drop.length) await ln.cancel({ notifications: drop }).catch(() => {});
+      if (add.length) {
+        const perm = ln.requestPermissions ? await ln.requestPermissions().catch(() => ({ display: 'granted' })) : { display: 'granted' };
+        if (perm && perm.display === 'granted') await ln.schedule({ notifications: add });
+        else for (const n of add) delete next[Object.keys(next).find((k) => next[k].id === n.id)];
+      }
+      U.store.set('sessRem', next);
+      lastKey = key;
+    } catch (e) {
+      console.warn('session reminder', e);
+    } finally {
+      syncing = false;
+      if (again) (again = false), setTimeout(Ss.sync, 0);
+    }
+  };
+  // every reminder this phone scheduled for a session (sign-out)
+  Ss.clearAll = async () => {
+    const had = U.store.get('sessRem', {}) || {};
+    const ids = Object.values(had).map((x) => ({ id: x.id }));
+    U.store.set('sessRem', {});
+    lastKey = '';
+    const ln = LN();
+    if (ln && ids.length) await ln.cancel({ notifications: ids }).catch(() => {});
+  };
+  V.after = V.after || [];
+  V.after.push(() => Ss.sync());
+  D.onChange && D.onChange(() => Ss.sync());
+  const R = A.Remind;
+  if (R && R.beforeSignOut) {
+    const before = R.beforeSignOut;
+    R.beforeSignOut = () => Promise.all([before(), Ss.clearAll().catch(() => {})]);
+  }
+})();

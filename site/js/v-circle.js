@@ -124,6 +124,7 @@
     if (A.Off) for (const o of A.Off.items()) items.push({ t: o.at, kind: 'off', u: o.by, o });
     items.push(...inkItems());
     if (A.Pics) items.push(...A.Pics.newsItems()); // pictures: a card per person, book and day (R3, pics.js)
+    if (A.Sess) items.push(...A.Sess.events()); // «جلسة الكتاب»: a new one and a cancelled one (session.js)
     items.sort((a, b) => String(b.t).localeCompare(String(a.t)));
     // fold highlights in a row (same person and book, within 6 hours) into one card; ones on pages I haven't
     // reached («من غير حرق») fold only with each other, so a card is all open or all locked
@@ -148,6 +149,7 @@
     else if (x.kind === 'shelf') parts.push(...x.list.map((it) => `${it.title || ''} ${it.author || ''}`));
     else if (x.kind === 'ink') parts.push(V.kindLabel('ink'), x.lock || !A.InkX ? '' : x.list.map((d) => A.InkX.words(d)).join(' '), (D.book(x.b) || {}).title || '');
     else if (x.kind === 'pics') parts.push(A.Pics.newsText(x));
+    else if (x.kind === 'sess') parts.push(A.Sess.newsWhat(x), (S.books.get(x.s.b) || {}).title || '', x.s.note || '');
     else if (x.b) parts.push(x.b.title || '');
     return parts.join(' ').toLowerCase();
   };
@@ -306,6 +308,13 @@
       what = `• ${A.Off.text(x.o)}`;
       ic = 'calendar';
       cls = 'jade';
+    } else if (x.kind === 'sess') {
+      // «جلسة الكتاب»: made or cancelled (session.js); a tap on the book opens its «المجلس»
+      what = A.Sess.newsWhat(x);
+      const bk = S.books.get(x.s.b);
+      if (bk) sub.push(`<button type="button" class="lnk sm" data-act="majlis" data-b="${esc(bk.id)}" dir="auto">${esc(bk.title)}</button>`);
+      ic = 'clock';
+      cls = x.cx ? '' : 'lapis';
     } else if (x.kind === 'newbook') {
       what = L('• كتاب جديد للحلقة', 'added a new book', '• كتاب جديد للحلقة');
       sub.push(`<span dir="auto">${esc(x.b.title)}</span>`);
