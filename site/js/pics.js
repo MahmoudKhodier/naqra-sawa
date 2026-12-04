@@ -347,7 +347,12 @@
         : L('مقدرتش أفتح الصورة دي. جرّب صورة تانية.', "Couldn't open that picture. Try another one.", 'تعذّر فتح هذه الصورة. جرّب صورة أخرى.');
 
   /* ---------- usage and the server's caps, worded ---------- */
-  const mb = (x) => L.num(Math.round((x || 0) / 1048576));
+  // under 10 MB one decimal, and never «٠» for something there (a few pictures read «٠٫٤», not «٠»)
+  const mb = (x) => {
+    const m = (x || 0) / 1048576;
+    if (m >= 10) return L.num(Math.round(m));
+    return L.num(m > 0 ? Math.max(0.1, Math.round(m * 10) / 10) : 0, { maximumFractionDigits: 1 });
+  };
   Pics.usage = () => P.pics.usage();
   const capMsg = (k, n) =>
     k === 'day'
