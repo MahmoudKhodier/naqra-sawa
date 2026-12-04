@@ -1154,6 +1154,142 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       await until(a, '«المجلس» at the reply, lit', ([k, id]) => window.A.V.state.route === 'circle' && window.A.V.state.opts.seg === 'chat' && !!document.querySelector(`#msgs-${k} .msg.flash-m[data-mid="${id}"]`), [K.all, want]);
     });
 
+    /* ---------- release 50 fixes (group A) ---------- */
+    const startReply = async (p, k, mid) => {
+      await p.evaluate((id) => window.A.V.actions['msg-menu']({ dataset: { mid: id } }), mid);
+      await p.click('.menu-sheet .mi:has-text("رد")');
+      await p.waitForSelector(`[data-send][data-key="${k}"] .replying`);
+      await T(300);
+      return p.evaluate((k) => (document.querySelector(`[data-send][data-key="${k}"] .mj-draft`) || {}).textContent || '', k);
+    };
+    await step('A reply starts with the replied message\'s tag (not the filter\'s or the reader\'s page); an untagged one: no tag; still changeable', async () => {
+      // the reader's «مجلس الكتاب» tags the box with p. 6; a reply to the portion-2 message takes «الورد ٢»
+      await closeAll(a);
+      await a.evaluate((id) => window.A.V.openMajlis(id, { p: 6 }), bid);
+      await a.waitForSelector(`.seg-chat [data-send][data-key="${K.b(bid)}"] .mj-draft .mj-dp`);
+      const d0 = await a.textContent('.mj-draft');
+      assert(/ص ٦/.test(d0), 'not tagged with the page: ' + d0);
+      const d1 = await startReply(a, K.b(bid), tagged.portion);
+      assert(/الورد ٢/.test(d1) && !/ص ٦/.test(d1), 'a reply to portion 2: ' + d1);
+      // to a book-only message: the book (no ›)
+      const d2 = await startReply(a, K.b(bid), tagged.book);
+      assert(d2.trim() && !/›/.test(d2), 'a reply to a book message: ' + d2);
+      // the whole stream, a page picked, then a reply to the circle's own message: no tag
+      await openTalk(a, null);
+      await a.click(`[data-send][data-key="${K.all}"] .mj-at`);
+      await a.click(`.mj-pk [data-act="mj-pk-b"][data-b="${bid}"]`);
+      await a.click('.mj-pk [data-act="mj-pk-pick"]:not([data-w])');
+      await a.waitForSelector('.mj-draft .mj-dp');
+      const d3 = await startReply(a, K.all, S1.circle);
+      assert(!d3.trim(), 'a reply to an untagged message kept a tag: ' + d3);
+      // and a reply's tag can still be picked
+      await startReply(a, K.all, tagged.portion);
+      await a.click('.mj-draft [data-act="mj-untag"]');
+      assert(!(await a.$('.mj-draft .mj-dp')), '✕ did not take the reply\'s tag off');
+      await a.click(`[data-send][data-key="${K.all}"] .replying [data-act="cancel-reply"]`);
+      return `${d1.trim()} / ${d2.trim()} / none`;
+    });
+
+    await step('«من غير حرق»: an untagged reply to a message locked for me is locked too (its quote too); a reply to an open one stays open', async () => {
+      const [rid, oid] = await post(a, [{ b: '_c', text: 'مش مصدق اللي حصل في الصفحة دي!', re: tagged.page }, { b: '_c', text: 'فعلًا أسلوبه سهل', re: tagged.book }]);
+      await until(b, 'the replies', (ids) => ids.every((id) => window.A.S.msgs.some((m) => m.id === id)), [rid, oid]);
+      await openTalk(b, null);
+      const r = await b.evaluate(([k, rid, oid]) => {
+        const at = (id) => document.querySelector(`#msgs-${k} .msg[data-mid="${id}"]`);
+        return { r: at(rid) && at(rid).classList.contains('locked'), rWords: !!(at(rid) && at(rid).querySelector('.bub > p[dir]')), o: at(oid) && at(oid).classList.contains('locked') };
+      }, [K.all, rid, oid]);
+      assert(r.r && !r.rWords, 'the reply to a locked message shows: ' + JSON.stringify(r));
+      assert(r.o === false, 'a reply to an open message locked: ' + JSON.stringify(r));
+      assert(!(await a.evaluate((id) => window.A.V.mjLock(window.A.S.msgs.find((m) => m.id === id)), rid)), 'locked for its sender');
+      return 'reply locked, other open';
+    });
+
+    await step('Sending under a filter: with the tag taken off, the message goes to the circle, a toast says the filter hides it («اعرض الكل»), the box goes back to the book', async () => {
+      await openTalk(a, bid);
+      await a.click('.mj-draft [data-act="mj-untag"]');
+      assert(!(await a.$('.mj-draft .mj-dp')), 'still tagged');
+      await a.evaluate(() => document.querySelectorAll('#toasts .toast').forEach((t) => t.remove()));
+      const m = await send(a, K.b(bid), 'رسالة للحلقة من جوه الفلتر');
+      assert(m.b === '_c' && !m.ref, 'not untagged: ' + JSON.stringify(m));
+      await until(a, 'the box back on the book', () => !!document.querySelector('.mj-draft .mj-dp'));
+      await until(a, 'the filter toast', () => [...document.querySelectorAll('#toasts .toast')].some((t) => /مش ظاهرة هنا عشان الفلتر/.test(t.textContent) && t.querySelector('[data-act="mj-unfilter"]')));
+      // a tagged one under the same filter: no toast
+      await a.evaluate(() => document.querySelectorAll('#toasts .toast').forEach((t) => t.remove()));
+      await send(a, K.b(bid), 'وده عن الكتاب');
+      await T(600);
+      assert(!(await a.evaluate(() => [...document.querySelectorAll('#toasts .toast')].some((t) => /الفلتر/.test(t.textContent)))), 'a toast for a message the filter shows');
+    });
+
+    await step('The plan calendar\'s dot follows «المجلس»: lit for an unread message in a portion, gone once read there', async () => {
+      // B away from «المجلس» (a thread open at its bottom reads what comes at once)
+      await closeAll(b);
+      await b.evaluate(() => window.A.V.go('books'));
+      await post(a, [{ b: bid, ch: ws[0].id, text: 'سؤال عن الورد الأول' }]);
+      await until(b, 'it came', () => window.A.S.msgs.some((m) => m.text === 'سؤال عن الورد الأول'));
+      await closeAll(b);
+      await b.evaluate(() => window.A.U.store.set('planView', 'cal'));
+      await b.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bid);
+      await b.waitForSelector('.wcal');
+      const lit = await b.evaluate((w) => !!document.querySelector(`.wc-c[data-w="${w}"] .wc-dot`), ws[0].id);
+      assert(lit, 'no dot for the unread message');
+      await openTalk(b, bid, ws[0].id);
+      await until(b, 'read', ([id, w]) => window.A.V.mjUnread({ b: id, w }) === 0, [bid, ws[0].id]);
+      await closeAll(b);
+      await b.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bid);
+      await b.waitForSelector('.wcal');
+      const still = await b.evaluate((w) => !!document.querySelector(`.wc-c[data-w="${w}"] .wc-dot`), ws[0].id);
+      assert(!still, 'the dot stayed after reading');
+    });
+
+    await step('The phone\'s cursor (IN.seenMsgs) moves when nothing in the stream is unread, also after reading under a book\'s filter', async () => {
+      await openTalk(a, null);
+      await until(a, 'all read', () => window.A.V.mjUnread() === 0);
+      await a.evaluate(() => {
+        window.__sm = '';
+        window.A.Remind.inbox.seenMsgs = (at) => (window.__sm = at);
+      });
+      await closeAll(a);
+      await a.evaluate(() => window.A.V.go('books'));
+      const [mid] = await post(b, [{ b: bid, text: 'رسالة عن الكتاب للمؤشر' }]);
+      await until(a, 'it came', (id) => window.A.S.msgs.some((m) => m.id === id), mid);
+      await openTalk(a, bid);
+      await until(a, 'the cursor at it', (id) => window.__sm && window.__sm === window.A.S.msgs.find((m) => m.id === id).at, mid);
+    });
+
+    await step('Upgrading never marks unread messages read: a channel opened before «المجلس» starts from its old cursor until read here', async () => {
+      const before = await b.evaluate(() => new Date(Date.now() - 60e3).toISOString());
+      const [mid] = await post(a, [{ b: bid, text: 'جت وإنت لسه على النسخة القديمة' }]);
+      await until(b, 'it came', (id) => window.A.S.msgs.some((m) => m.id === id), mid);
+      // as an older app left it: no «المجلس» map, the book's «عام» seen a minute ago
+      await b.evaluate(([c, id, t]) => {
+        localStorage.removeItem('qs:mjSeen:' + c);
+        localStorage.setItem('qs:seen:' + id + ':gen', JSON.stringify(t));
+      }, [cid, bid, before]);
+      await b.reload();
+      await b.waitForSelector('.shell #screen', { timeout: 20000 });
+      await until(b, 'loaded', (id) => window.A.S.loaded.msgs && window.A.S.msgs.some((m) => m.id === id), mid, 20000);
+      await b.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
+      await b.addStyleTag({ content: '#toasts { display: none !important; }' });
+      await b.evaluate(() => window.A.V.go('books'));
+      const r = await b.evaluate((id) => {
+        const { V, S } = window.A;
+        const m = S.msgs.find((x) => x.id === id);
+        return { un: V.isUnread('_all', 'all', m), n: V.mjUnread({ b: m.b }) };
+      }, mid);
+      assert(r.un && r.n >= 1, 'marked read on upgrade: ' + JSON.stringify(r));
+      await openTalk(b, bid);
+      // read to its end (it may open at the «جديد» line)
+      await b.evaluate((k) => { const m = document.getElementById('msgs-' + k); m.scrollTop = m.scrollHeight; m.dispatchEvent(new Event('scroll')); }, K.b(bid));
+      await until(b, 'read under the filter', (id) => window.A.V.mjUnread({ b: id }) === 0, bid, 8000).catch(async (e) => {
+        const why = await b.evaluate((id) => { const { V, S } = window.A; return { seen: window.A.U.store.get('mjSeen:' + window.A.P.circle().id, null), un: V.mjList('b:' + id).filter((m) => V.isUnread('_all', 'b:' + id, m)).map((m) => [m.text, m.at, m.b, m.ch]), loaded: S.loaded.msgs, fresh: window.A.D.fresh && window.A.D.fresh() }; }, bid);
+        throw new Error(e.message + ' ' + JSON.stringify(why));
+      });
+      await closeAll(b);
+      await b.evaluate(() => window.A.V.go('books'));
+      assert((await b.evaluate((id) => window.A.V.mjUnread({ b: id }), bid)) === 0, 'unread again');
+      return JSON.stringify(r);
+    });
+
     await step('No console errors', async () => {
       const errs = [...(a.__errors || []), ...(b.__errors || [])].filter((e) => !/favicon|fonts|404/.test(e));
       assert(!errs.length, errs.slice(0, 4).join('\n'));

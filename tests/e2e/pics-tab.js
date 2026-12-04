@@ -337,12 +337,32 @@ const viewerMenu = async (p) => {
       const label = await a.textContent('.menu-sheet .mi.pxm-pin');
       assert(/شيل التثبيت/.test(label), 'unpin label: ' + label);
       await a.click('.menu-sheet .mi.pxm-pin');
-      await waitFor('unpinned', async () => { const x = await doc(env, id); return x && !('pin' in x.data); });
+      await waitFor('unpinned', async () => { const x = await doc(env, id); return x && !x.data.pin; });
       await viewerMenu(a);
       await a.click('.menu-sheet .mi.pxm-pin');
       await waitFor('pinned again', async () => { const x = await doc(env, id); return x && x.data.pin; });
       await a.keyboard.press('Escape');
       return `admissions for A: ${adm.n}`;
+    });
+
+    await step('Pin writes only pin (a merge on the live row): a copy opened before someone moved the picture never puts its old place back', async () => {
+      const id = ids.pinned;
+      const stale = await a.evaluate((x) => JSON.parse(JSON.stringify(window.A.Pics.get(x))), id);
+      const pl0 = (await doc(env, id)).data.pl;
+      // moved meanwhile (another phone): the server's row has the whole book now
+      await sql(env, "update public.docs set data = jsonb_set(data, '{pl}', $2::jsonb) where col = 'pics' and id = $1", [id, JSON.stringify({ k: 'book' })]);
+      await a.evaluate((p) => window.A.Pics.pin(p), stale);
+      await waitFor('unpinned', async () => { const x = await doc(env, id); return x && !x.data.pin; });
+      let d = await doc(env, id);
+      assert(d.data.pl.k === 'book' && !d.data.pl.wid, 'the old place came back: ' + JSON.stringify(d.data.pl));
+      // put back and pinned again (the report below draws it)
+      await sql(env, "update public.docs set data = jsonb_set(data, '{pl}', $2::jsonb) where col = 'pics' and id = $1", [id, JSON.stringify(pl0)]);
+      await a.evaluate((x) => window.A.Pics.pin(Object.assign({}, window.A.Pics.get(x), { pin: null })), id);
+      await waitFor('pinned again', async () => { const x = await doc(env, id); return x && x.data.pin; });
+      d = await doc(env, id);
+      assert(JSON.stringify(d.data.pl) === JSON.stringify(pl0), 'the place: ' + JSON.stringify(d.data.pl));
+      await until(a, 'pinned here too', (x) => !!window.A.Pics.get(x).pin && window.A.Pics.get(x).pl.k === 'w', id);
+      return 'pl kept';
     });
 
     await step('«غيّر مكانها»: a whole-book picture moved to p. 12 — the whole new place is written (no old keys left), it moves section', async () => {

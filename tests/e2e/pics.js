@@ -1179,6 +1179,43 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       return 'orphan pair + stray picture went; B\'s new one stayed';
     });
 
+    await step('The tag taken off with a picture in the tray: the tray stays in sight («اختار كتاب للصور», ✕); sending the words says once that pictures need a book (no picker), the words stay; picture out → the words go to the circle', async () => {
+      const k = tkey(bid, ws[1].id);
+      await openTalk(a, bid, ws[1].id);
+      await trayPick(a, k, [files.small[1]]);
+      await trayReady(a, k, 1);
+      await a.click(`[data-send][data-key="${k}"] .mj-draft [data-act="mj-untag"]`);
+      await T(300);
+      assert(await a.$(`.pic-tray[data-key="tray-${k}"] .pt-it`), 'the tray went with the tag');
+      assert(await a.$(`.pic-tray[data-key="tray-${k}"] .pt-ask[data-act="mj-pic"]`), 'no «اختار كتاب» in the tray');
+      await a.evaluate(() => {
+        window.__tq = [];
+        const o = window.A.U.toast;
+        window.A.U.__toast = o;
+        window.A.U.toast = (h, kd) => (window.__tq.push(String(h)), o(h, kd));
+      });
+      await a.fill(`#in-${k}`, 'كلام من غير كتاب');
+      for (let i = 0; i < 3; i++) {
+        await a.click(`[data-send][data-key="${k}"] button.btn:not(.ib)`);
+        await T(300);
+      }
+      const r = await a.evaluate((k) => ({ asks: window.__tq.filter((h) => /الصور لازم تبقى عن كتاب/.test(h)).length, picker: !!document.querySelector('.mj-pk-in'), box: document.getElementById('in-' + k).value }), k);
+      assert(r.asks === 1 && !r.picker && r.box === 'كلام من غير كتاب', 'asked: ' + JSON.stringify(r));
+      // the picture out: the tray goes, the words go out untagged, the box back on the portion
+      await a.click(`.pic-tray[data-key="tray-${k}"] [data-act="pic-rm"]`);
+      await until(a, 'the tray gone', (k) => !document.querySelector(`.pic-tray[data-key="tray-${k}"]`), k);
+      await a.click(`[data-send][data-key="${k}"] button.btn:not(.ib)`);
+      await until(a, 'sent', () => window.A.S.msgs.some((m) => m.text === 'كلام من غير كتاب'));
+      const m = await a.evaluate(() => JSON.parse(JSON.stringify(window.A.S.msgs.find((x) => x.text === 'كلام من غير كتاب'))));
+      assert(m.b === '_c' && !m.ref, 'not to the circle: ' + JSON.stringify(m));
+      await until(a, 'the box back on the portion', (k) => !!document.querySelector(`[data-send][data-key="${k}"] .mj-draft .mj-dp`), k);
+      await a.evaluate(() => (window.A.U.toast = window.A.U.__toast));
+      assert(await a.evaluate(() => window.__tq.some((h) => /مش ظاهرة هنا عشان الفلتر/.test(h))), 'no «the filter hides it» toast');
+      // the toasts in line play out (the next step waits for its own)
+      await until(a, 'the toasts done', () => !document.querySelector('#toasts .toast'), null, 25000);
+      return JSON.stringify(r);
+    });
+
     await step('V.deleteBook stops when the pictures can\'t be removed: the book stays and a toast asks to try again', async () => {
       await closeAll(a);
       await a.evaluate(() => { window.A.Pics.__remove = window.A.Pics.remove; window.A.Pics.remove = async () => { throw Object.assign(new Error('offline'), { code: 'upstream_error' }); }; const t = document.getElementById('toasts'); if (t) t.innerHTML = ''; });
