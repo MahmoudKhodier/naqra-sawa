@@ -35,6 +35,11 @@
   Ss.mine = (s) => ((s && s.going) || {})[S.me];
   const urlOk = (u) => typeof u === 'string' && (V.voiceOk ? V.voiceOk(u) : /^https:\/\/[^\s"'<>\\]+$/.test(u));
   const canPlan = (b) => !!V.canPlan && V.canPlan(S.books.get(b));
+  // a book that can take a new session: a circle book I plan, not finished (as the book's ⋯)
+  const canNew = (b) => {
+    const bk = S.books.get(b);
+    return !!bk && !D.isPrivate(b) && canPlan(b) && (bk.status || 'reading') !== 'done';
+  };
   const wirdOf = (s) => {
     const book = S.books.get(s.b);
     return book && s.w ? G.wirds(book).find((w) => w.id === s.w) || null : null;
@@ -84,10 +89,11 @@
       <div class="ss-acts">${rsvp}${open}</div>
     </section>`;
   };
-  // the top of «المجلس»: the cards (only this book's with the filter on) and «＋ جلسة» for planners
+  // the top of «المجلس»: the cards (only this book's with the filter on) and «＋ جلسة» for planners while a book
+  // can take one (none when every book I plan is finished)
   Ss.block = (f) => {
     const list = Ss.upcoming(f && f.b);
-    const plan = D.canWrite() && (f ? canPlan(f.b) : [...S.books.keys()].some((b) => !D.isPrivate(b) && canPlan(b)));
+    const plan = D.canWrite() && (f ? canNew(f.b) : [...S.books.keys()].some(canNew));
     if (!list.length && !plan) return '';
     const add = plan ? `<button type="button" class="pill ss-add" data-act="sess-new"${f ? ` data-b="${esc(f.b)}"` : ''}>${icon('plus')}${L('جلسة', 'Session', 'جلسة')}</button>` : '';
     return `<div class="ss-block">${list.slice(0, 3).map((s) => Ss.card(s, !f)).join('')}${add ? `<div class="ss-addrow">${add}</div>` : ''}</div>`;
@@ -129,7 +135,7 @@
   Ss.sheet = (b, id) => {
     const old = id ? S.sessions.get(id) : null;
     if (old) b = old.b;
-    const plans = [...S.books.values()].filter((x) => !D.isPrivate(x.id) && canPlan(x.id) && (x.status || 'reading') !== 'done');
+    const plans = [...S.books.values()].filter((x) => canNew(x.id));
     if (b && !canPlan(b)) return;
     if (!b && !plans.length) return;
     const book0 = S.books.get(b) || plans[0];
@@ -152,7 +158,8 @@
         <small class="ss-err" id="ss-err" role="alert" hidden>${L('اللينك لازم يبدأ كده: <bdi>https://</bdi>', 'The link must start with <bdi>https://</bdi>', 'يجب أن يبدأ الرابط هكذا: <bdi>https://</bdi>')}</small>
         <label for="ss-w">${L('الورد', 'Portion', 'الورد')} <small class="muted">${L('(لو حابب)', '(optional)', '(اختياري)')}</small></label><select id="ss-w">${wOpts(book0)}</select>
         <label for="ss-note">${L('كلمة للحلقة', 'A note for the circle', 'كلمة للحلقة')} <small class="muted">${L('(لو حابب)', '(optional)', '(اختياري)')}</small></label><textarea id="ss-note" rows="2" maxlength="300" dir="auto" placeholder="${L('مثلًا: هنتكلم عن الفصل التاني', 'e.g. We’ll talk about chapter two', 'مثلًا: سنتحدث عن الفصل الثاني')}">${esc((old && old.note) || '')}</textarea>
-        <div class="row-btns foot">${old && Ss.on(old) ? `<button type="button" class="btn ghost danger" data-cx>${icon('close')}${L('الغي الجلسة', 'Cancel the session', 'ألغِ الجلسة')}</button>` : ''}<button class="btn">${icon('check')}${old ? L('احفظ', 'Save') : L('اعمل الجلسة', 'Make the session', 'أنشئ الجلسة')}</button></div>
+        <small class="ss-err" id="ss-ferr" role="alert" hidden>${L('الجلسة ماتحفظتش. اتأكد من النت وجرّب تاني — اللي كتبته لسه هنا.', "The session wasn't saved. Check your connection and try again — what you wrote is still here.", 'لم تُحفظ الجلسة. تأكد من اتصالك وحاول مجددًا — ما كتبته ما زال هنا.')}</small>
+        <div class="row-btns foot">${old && Ss.on(old) ? `<button type="button" class="btn ghost danger" data-cx>${icon('close')}${L('الغي الجلسة', 'Cancel the session', 'ألغِ الجلسة')}</button>` : ''}<button class="btn" data-save>${icon('check')}${old ? L('احفظ', 'Save', 'احفظ') : L('اعمل الجلسة', 'Make the session', 'أنشئ الجلسة')}</button></div>
       </form>`,
       onMount: (body, api) => {
         const err = body.querySelector('#ss-err');
@@ -166,8 +173,12 @@
             if (!(await V.confirm(L('تلغي الجلسة؟ الحلقة هتعرف إنها اتلغت.', 'Cancel the session? The circle will see it was cancelled.', 'هل تلغي الجلسة؟ ستعرف الحلقة أنها أُلغيت.'), L('أيوه، الغيها', 'Yes, cancel it', 'نعم، ألغِها'), true))) return;
             D.update('sessions/' + old.id, { status: 'cancelled', changedAt: U.nowIso(), cby: S.me }).catch(() => {});
           });
-        body.addEventListener('submit', (e) => {
+        const ferr = body.querySelector('#ss-ferr');
+        const save = body.querySelector('[data-save]');
+        body.addEventListener('submit', async (e) => {
           e.preventDefault();
+          if (save.disabled) return; // saving
+          ferr.hidden = true;
           let url = body.querySelector('#ss-url').value.trim();
           if (url && !/^[a-z][a-z0-9+.-]*:/i.test(url)) url = 'https://' + url;
           if (!urlOk(url)) {
@@ -179,16 +190,18 @@
           const at = new Date(`${day}T${time || '20:00'}`);
           if (!day || isNaN(at)) return body.querySelector('#ss-day').focus();
           const fields = { start: at.toISOString(), url, w: body.querySelector('#ss-w').value || '', note: body.querySelector('#ss-note').value.trim().slice(0, 300), changedAt: U.nowIso() };
-          api.close();
-          if (old) {
-            // the answers stay as they are (only the planner's fields go)
-            D.update('sessions/' + old.id, Object.assign(fields, Ss.on(old) ? {} : { status: 'on' })).catch(() => {});
-            return U.toast(L('اتعدّلت ✓', 'Updated ✓', 'عُدّلت ✓'));
+          // the sheet closes and says so once the write is in; a failed one keeps the sheet with what was typed
+          save.disabled = true;
+          try {
+            if (old) await D.update('sessions/' + old.id, Object.assign(fields, Ss.on(old) ? {} : { status: 'on' })); // the answers stay (only the planner's fields go)
+            else await D.set('sessions/' + U.rid(), Object.assign({ b: sel ? sel.value : book0.id, by: S.me, at: U.nowIso(), status: 'on', going: { [S.me]: 1 } }, fields));
+          } catch (err) {
+            save.disabled = false;
+            ferr.hidden = false;
+            return;
           }
-          const bid = sel ? sel.value : book0.id;
-          const sid = U.rid();
-          D.set('sessions/' + sid, Object.assign({ b: bid, by: S.me, at: U.nowIso(), status: 'on', going: { [S.me]: 1 } }, fields)).catch(() => {});
-          U.toast(L('الجلسة اتعملت ✓ والحلقة هتشوفها في المجلس', 'Session made ✓ — the circle will see it in the Majlis', 'أُنشئت الجلسة ✓ وستراها الحلقة في المجلس'));
+          api.close();
+          U.toast(old ? L('اتعدّلت ✓', 'Updated ✓', 'عُدّلت ✓') : L('الجلسة اتعملت ✓ والحلقة هتشوفها في المجلس', 'Session made ✓ — the circle will see it in the Majlis', 'أُنشئت الجلسة ✓ وستراها الحلقة في المجلس'));
         });
       },
     });
@@ -226,7 +239,9 @@
   const circleId = () => (P.circle && P.circle() && P.circle().id) || '';
   const nid = (k) => 50000 + (U.hash(k) % 1000000);
   const LN = () => (P.native ? P.plugin('LocalNotifications') : null);
-  let syncing = false, again = false, lastKey = '';
+  // lastKey: the reminders wanted, all scheduled (nothing to do while it stays); waitKey: the same, refused permission
+  // (tried again, without asking, once the permission is given: checked at most every 3 s and on coming back to the app)
+  let syncing = false, again = false, lastKey = '', waitKey = '', waitAt = 0;
   Ss.sync = async () => {
     const ln = LN();
     if (!ln || !S.loaded || !S.loaded.sessions || !S.loaded.books || (D.fresh && !D.fresh())) return;
@@ -242,8 +257,14 @@
     const had = U.store.get('sessRem', {}) || {};
     const key = JSON.stringify([...want].map(([k, x]) => [k, x.at, x.s.b])) + L.lang();
     if (key === lastKey) return;
+    if (key === waitKey && (Date.now() - waitAt < 3000 || !ln.checkPermissions)) return;
     syncing = true;
     try {
+      if (key === waitKey) {
+        waitAt = Date.now();
+        const p = await ln.checkPermissions().catch(() => null);
+        if (!p || p.display !== 'granted') return;
+      }
       const drop = [], add = [];
       const next = {};
       for (const [k, x] of Object.entries(had)) {
@@ -265,13 +286,19 @@
         }
       }
       if (drop.length) await ln.cancel({ notifications: drop }).catch(() => {});
+      let all = true;
       if (add.length) {
         const perm = ln.requestPermissions ? await ln.requestPermissions().catch(() => ({ display: 'granted' })) : { display: 'granted' };
         if (perm && perm.display === 'granted') await ln.schedule({ notifications: add });
-        else for (const n of add) delete next[Object.keys(next).find((k) => next[k].id === n.id)];
+        else {
+          all = false;
+          for (const n of add) delete next[Object.keys(next).find((k) => next[k].id === n.id)];
+        }
       }
       U.store.set('sessRem', next);
-      lastKey = key;
+      // kept only when every reminder wanted is scheduled; refused, it is tried again once the permission is given
+      if (all) (lastKey = key), (waitKey = '');
+      else (waitKey = key), (waitAt = Date.now());
     } catch (e) {
       console.warn('session reminder', e);
     } finally {
@@ -284,13 +311,14 @@
     const had = U.store.get('sessRem', {}) || {};
     const ids = Object.values(had).map((x) => ({ id: x.id }));
     U.store.set('sessRem', {});
-    lastKey = '';
+    lastKey = waitKey = '';
     const ln = LN();
     if (ln && ids.length) await ln.cancel({ notifications: ids }).catch(() => {});
   };
   V.after = V.after || [];
   V.after.push(() => Ss.sync());
   D.onChange && D.onChange(() => Ss.sync());
+  document.addEventListener('visibilitychange', () => !document.hidden && Ss.sync()); // back from the phone's Settings
   const R = A.Remind;
   if (R && R.beforeSignOut) {
     const before = R.beforeSignOut;

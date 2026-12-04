@@ -10,7 +10,9 @@
      note carries the box's tag (ref, b, ch from V.mjWhere) like words do; never on private books.
 
    In the box (Voice.tile, beside 📷): hold 🎙 to record, let go to send, slide away to cancel; a tap starts a
-   recording with «إلغاء» and send buttons. 3 minutes at most (then it is sent). The mic is asked for on the first use;
+   recording with «إلغاء» and send buttons. 3 minutes at most: a hold is sent then; a tap-started one stops and waits for
+   send or «إلغاء». The app hidden or the hold taken by the browser (pointercancel) stops the recording too: what was
+   recorded waits for send or «إلغاء» (never sent by itself). The mic is asked for on the first use;
    refused (or no MediaRecorder, or an APK from before RECORD_AUDIO) → a short line saying what to do.
    In the bubble (Voice.bubble): play/pause, a seek bar, the length; one plays at a time (one <audio> for the app). */
 (function () {
@@ -141,6 +143,7 @@
     }
     st.stream = stream;
     if (REC !== st) return stopTracks(st); // cancelled while the mic was being asked for
+    if (document.hidden) return drop(st); // the app went away while the mic was being asked for: nothing recorded
     let rec;
     try {
       rec = new MediaRecorder(stream, { mimeType: fmt.mime, audioBitsPerSecond: 32000 });
@@ -162,7 +165,7 @@
     tickT = setInterval(tick, 200);
     V.render();
   };
-  // the timer, in place (no redraw); at the cap the recording is sent
+  // the timer, in place (no redraw); at the cap a hold is sent, any other recording stops and waits for a button
   const tick = () => {
     const st = REC;
     if (!st || !st.t0 || st.t1) return clearInterval(tickT);
@@ -173,8 +176,13 @@
       el.style.setProperty('--vp', Math.min(100, (s * 1000 * 100) / CAP).toFixed(1) + '%');
     }
     if (s * 1000 >= CAP) {
-      U.toast(L('٣ دقايق بالكتير — اتبعتت.', '3 minutes at most — sent.', '٣ دقائق على الأكثر — أُرسلت.'));
-      finish(st, true);
+      if (st.mode === 'hold') {
+        U.toast(L('٣ دقايق بالكتير — اتبعتت.', '3 minutes at most — sent.', '٣ دقائق على الأكثر — أُرسلت.'));
+        finish(st, true);
+      } else {
+        U.toast(L('٣ دقايق بالكتير — ابعتها أو الغيها.', '3 minutes at most — send it or cancel.', '٣ دقائق على الأكثر — أرسلها أو ألغِها.'));
+        keep(st);
+      }
     }
   };
   const halt = (st) =>
@@ -192,17 +200,29 @@
         done();
       }
     });
+  // stop the mic and keep what was recorded (st.blob, st.sec)
+  const capture = async (st) => {
+    clearInterval(tickT);
+    if (!st.rec || st.blob) return;
+    st.t1 = performance.now();
+    st.mode = 'busy';
+    await halt(st);
+    st.blob = new Blob(st.chunks, { type: EXT[st.ext] });
+    st.sec = Math.min(CAP / 1000, elapsed(st));
+  };
+  /* Stop it and wait for a button ('ready': send or «إلغاء»): the app hidden, the hold taken by the browser, the cap
+     of a tap-started recording. Never sends. */
+  const keep = async (st) => {
+    if (!st || st.mode === 'busy' || st.mode === 'ready') return;
+    await capture(st);
+    if (REC !== st) return;
+    st.mode = 'ready';
+    V.render();
+  };
   /* Stop and send it (or drop it). A failed send keeps it ('ready': send again or cancel). */
   const finish = async (st, send) => {
     if (!st || st.mode === 'busy') return;
-    clearInterval(tickT);
-    if (st.rec && !st.blob) {
-      st.t1 = performance.now();
-      st.mode = 'busy';
-      await halt(st);
-      st.blob = new Blob(st.chunks, { type: EXT[st.ext] });
-      st.sec = Math.min(CAP / 1000, elapsed(st));
-    }
+    await capture(st);
     if (!send || !st.blob || REC !== st) return drop(st);
     if (st.sec < 1) {
       drop(st);
@@ -318,9 +338,11 @@
   const up = (e) => {
     const st = REC;
     if (!st || st.mode !== 'hold' || e.pointerId !== st.pid) return;
-    // the browser took the gesture (a scroll…), or a quick tap, or let go before the mic was ready: it goes on, with buttons
+    if (st.away && (e.type === 'pointercancel' || !st.rec || performance.now() - st.downAt < TAP)) return drop(st);
+    // the browser took the gesture (a scroll…) while recording: it stops and waits for send or «إلغاء»
+    if (e.type === 'pointercancel' && st.rec) return keep(st);
+    // a quick tap, or let go (or taken) before the mic was ready: it goes on, with buttons
     if (e.type === 'pointercancel' || !st.rec || performance.now() - st.downAt < TAP) {
-      if (st.away) return drop(st);
       st.mode = 'tap';
       return V.render();
     }
@@ -340,12 +362,13 @@
     if (!REC) begin(t, null);
     else if (REC.key === t.dataset.vk && (REC.mode === 'tap' || REC.mode === 'ready')) finish(REC, true);
   });
-  // the app hidden while holding: no let-go will come, so it waits for a button
+  // the app hidden while recording (a hold: no let-go will come): the mic stops and what was recorded waits for a button
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && REC && REC.mode === 'hold') {
-      REC.mode = 'tap';
-      V.render();
-    }
+    const st = REC;
+    if (!document.hidden || !st || (st.mode !== 'hold' && st.mode !== 'tap')) return;
+    if (st.rec) return keep(st);
+    st.mode = 'tap'; // the mic not ready yet: start() drops it if the app is still hidden then
+    V.render();
   });
 
   /* ---------- playing: one <audio> for the app, so only one plays at a time ---------- */
@@ -573,15 +596,17 @@
     const w = book && A.G.wirds(book).find((x) => x.id === ch);
     return w ? L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`, `الورد ${L.num(w.n)}`) : '';
   };
-  // the circle books' voice notes (or one book's) by the people chosen, oldest first
+  // the circle books' voice notes (or one book's) by the people chosen, oldest first; a whole-circle export also takes
+  // the untagged ones (b '_c', «المجلس» with no book; export.js gives them the «المجلس» heading)
+  const inExport = (m, o) => (m.b === '_c' ? !o.b : (!o.b || m.b === o.b) && !D.isPrivate(m.b) && !!D.book(m.b));
   Voice.forExport = (o, whoOk) =>
-    (S.msgs || []).filter((m) => m && m.aud && Voice.ok(m) && (!o.b || m.b === o.b) && !D.isPrivate(m.b) && D.book(m.b) && whoOk(m.by)).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+    (S.msgs || []).filter((m) => m && m.aud && Voice.ok(m) && inExport(m, o) && whoOk(m.by)).sort((a, b) => String(a.at).localeCompare(String(b.at)));
   Voice.record = (m) => ({ id: m.id, key: m.b, sec: Math.round(+m.aud.sec), where: whereOf(m), by: m.by, name: D.name(m.by), at: m.at || '', mine: m.by === S.me });
   // «🎙 رسالة صوتية ٠:٤٢ — الورد ٣ — سارة — ٤ ديسمبر»
   Voice.line = (x) => [`${Voice.standIn()} ${Voice.time(x.sec)}`, x.where, x.name, dayOf(x.at)].filter(Boolean).join(' — ');
 
   // for the tests
   Voice._cap = (ms) => (CAP = ms || 180e3);
-  Voice._state = () => (REC ? { mode: REC.mode, key: REC.key, away: REC.away, rec: !!REC.rec, ext: REC.ext || '' } : null);
+  Voice._state = () => (REC ? { mode: REC.mode, key: REC.key, away: REC.away, rec: !!REC.rec, ext: REC.ext || '', live: !!(REC.rec && REC.rec.state === 'recording'), sec: REC.sec || 0 } : null);
   Voice._player = () => ({ mid: PL.mid, playing: PL.playing, loading: PL.loading, pos: AU && mine() ? AU.currentTime : PL.pos, duration: AU ? AU.duration : 0, paused: AU ? AU.paused : true });
 })();

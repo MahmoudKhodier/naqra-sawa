@@ -231,16 +231,65 @@ const sent = (p, bid, n) => until(p, `${n} voice notes`, ([b, n]) => window.A.S.
       return 'nothing sent';
     });
 
-    await step('The 3-minute cap (shortened to 2.5 s by the test hook): the recording stops at the cap and is sent', async () => {
+    await step('The 3-minute cap (shortened to 2.5 s by the test hook): a tap-started recording stops at the cap and waits for send (never sent by itself)', async () => {
       await a.evaluate(() => window.A.Voice._cap(2500));
       await clearToasts(a);
       await tapRec(a, key);
+      await until(a, 'stopped at the cap', () => { const s = window.A.Voice._state(); return s && s.mode === 'ready' && !s.live; });
+      assert(/٣ دقايق بالكتير — ابعتها/.test(await toasts(a)), 'toast: ' + (await toasts(a)));
+      await T(1500);
+      assert((await voices(a, bid)).length === 2, 'sent at the cap by itself');
+      await a.click('.vrec.ready .vrec-go');
       await sent(a, bid, 3);
       await a.evaluate(() => window.A.Voice._cap(0));
       const ms = await voices(a, bid);
       assert(ms[2].aud.sec >= 2 && ms[2].aud.sec <= 3, 'sec: ' + ms[2].aud.sec);
-      assert(/٣ دقايق بالكتير/.test(await toasts(a)), 'toast: ' + (await toasts(a)));
       return `${ms[2].aud.sec} s`;
+    });
+
+    await step('An interrupted hold (the app hidden, or the browser cancels the pointer): the mic stops, the recording waits for send or «إلغاء», nothing goes at the cap', async () => {
+      const n0 = (await voices(a, bid)).length;
+      await a.evaluate(() => window.A.Voice._cap(4000));
+      // the app hidden while holding
+      await holdDown(a, key);
+      await T(1500);
+      await a.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await until(a, 'ready after hiding', () => { const s = window.A.Voice._state(); return s && s.mode === 'ready' && !s.live; });
+      await a.evaluate(() => {
+        delete document.hidden;
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await a.mouse.up();
+      await T(4500); // past the cap
+      let st = await state(a);
+      assert(st && st.mode === 'ready' && st.sec >= 1 && st.sec < 3, 'state: ' + JSON.stringify(st));
+      assert((await voices(a, bid)).length === n0, 'sent without a tap');
+      await a.waitForSelector('.vrec.ready .vrec-x');
+      await a.click('.vrec .vrec-x');
+      await until(a, 'no recording', () => !window.A.Voice._state());
+      // a cancelled pointer while holding
+      await a.evaluate(() => document.addEventListener('pointerdown', (e) => (window.__vpid = e.pointerId), { capture: true, once: true }));
+      await holdDown(a, key);
+      await T(1500);
+      await a.evaluate(() => document.dispatchEvent(new PointerEvent('pointercancel', { pointerId: window.__vpid, bubbles: true })));
+      await until(a, 'ready after pointercancel', () => { const s = window.A.Voice._state(); return s && s.mode === 'ready' && !s.live; });
+      await a.mouse.up();
+      await T(4500);
+      st = await state(a);
+      assert(st && st.mode === 'ready', 'state: ' + JSON.stringify(st));
+      assert((await voices(a, bid)).length === n0, 'sent without a tap');
+      // an explicit send still sends it
+      await a.click('.vrec.ready .vrec-go');
+      await sent(a, bid, n0 + 1);
+      await a.evaluate(() => window.A.Voice._cap(0));
+      // the rest of the test counts three: this one goes
+      const ms = await voices(a, bid);
+      await a.evaluate((m) => window.A.Voice.del(m), ms[ms.length - 1]);
+      await until(a, 'back to three', (b) => window.A.S.msgs.filter((m) => m.b === b && m.aud).length === 3, bid);
+      return 'hidden and pointercancel: kept, not sent';
     });
 
     let ids;
@@ -472,6 +521,42 @@ const sent = (p, bid, n) => until(p, `${n} voice notes`, ([b, n]) => window.A.S.
       assert(!(await a.$(`.msg[data-mid="${m.id}"] .mj-tag`)), 'a tag pill on an untagged note');
       untagged = m;
       return m.aud.p.split('/').slice(1).join('/');
+    });
+
+    await step('Export of an untagged voice note: a whole-circle export (text, PDF report, backup) has it under «المجلس»; a book\'s export leaves it out', async () => {
+      const r = await a.evaluate(async (bid) => {
+        const E = window.A.Export;
+        const mk = (fmt, b) => ({ b, who: 'all', people: new Set(), kinds: new Set(['quote', 'hl', 'note', 'q', 'take']), replies: true, stars: false, fmt });
+        const run = (fmt, b) => {
+          const o = mk(fmt, b);
+          const gg = E.gather(o);
+          return { o, gg, gs: E.groups(gg.notes, o, gg.ink, gg.pics, gg.aud) };
+        };
+        const all = run('text', '');
+        const one = run('text', bid);
+        const bk = run('backup', '');
+        const pdf = run('pdf', '');
+        const drawn = [];
+        const fill = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (t, ...rest) {
+          drawn.push(String(t));
+          return fill.call(this, t, ...rest);
+        };
+        try {
+          await E.asReport(pdf.gs, pdf.o);
+        } finally {
+          CanvasRenderingContext2D.prototype.fillText = fill;
+        }
+        const back = E.asBackup(bk.gs, bk.o);
+        return { all: E.asText(all.gs, all.o), one: E.asText(one.gs, one.o), oneC: one.gg.aud.filter((m) => m.b === '_c').length, bkBook: back.books.find((x) => x.key === '_c') || null, bkAud: back.aud.filter((x) => x.key === '_c'), drawnMj: drawn.includes('المجلس') };
+      }, bid);
+      const sec = r.all.split('💬 المجلس')[1] || '';
+      assert(sec && /^• 🎙 رسالة صوتية [٠-٩]:[٠-٩]{2} — عام — محمود/m.test(sec), 'whole-circle text:\n' + r.all);
+      assert(!/كتاب اتشال/.test(r.all), 'a removed-book heading: ' + r.all);
+      assert(!/المجلس/.test(r.one) && r.oneC === 0, 'the book export has it:\n' + r.one);
+      assert(r.bkBook && r.bkBook.majlis && r.bkBook.ext && r.bkAud.length === 1 && /🎙/.test(r.bkAud[0].line), 'backup: ' + JSON.stringify([r.bkBook, r.bkAud]));
+      assert(r.drawnMj, 'no «المجلس» page in the report');
+      return 'under «المجلس»';
     });
 
     await step('A page tag: the tile follows the tag, and the note carries ref {b, p}, b and the portion\'s ch (the tag pill shows)', async () => {

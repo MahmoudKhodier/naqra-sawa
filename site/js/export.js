@@ -61,6 +61,8 @@
     return true;
   };
   const infoOf = (key, n) => {
+    // «المجلس» with no book (voice notes with b '_c', a whole-circle export only)
+    if (key === '_c') return { key, title: L('المجلس', 'The Majlis', 'المجلس'), author: '', majlis: true };
     if (key.startsWith('x:')) return { key, title: (n && n.xt) || '', author: (n && n.xa) || '', ext: true };
     const b = bookOf(key);
     return b ? { key, id: key, title: b.title || '', author: b.author || '', pages: b.pages || 0, fp: b.fp || '', cover: b.cover || '', book: b, priv: D.isPrivate(key) } : { key, id: key, title: L('كتاب اتشال', 'Removed book', 'كتاب محذوف'), author: '' };
@@ -135,6 +137,10 @@
   const picsFor = (f, list) => (picFmt(f) ? list : f === 'pdf' ? list.filter((p) => p.pin) : []);
   // … and voice notes (the PDF report too)
   const audFmt = (f) => f === 'text' || f === 'backup' || f === 'pdf';
+  // «جلسة الكتاب» in scope: the circle books' sessions (or one book's), in the text and the backup; none under «⭐ only»
+  const sessIn = (o) => (A.Sess && !o.stars && (o.fmt === 'text' || o.fmt === 'backup') ? A.Sess.all().filter((s) => !o.b || s.b === o.b) : []);
+  const sessN = (n) =>
+    n === 1 ? L('جلسة واحدة', '1 session', 'جلسة واحدة') : n === 2 ? L('جلستين', '2 sessions', 'جلستان') : n <= 10 ? L(`${L.num(n)} جلسات`, `${n} sessions`, `${L.num(n)} جلسات`) : L(`${L.num(n)} جلسة`, `${n} sessions`, `${L.num(n)} جلسة`);
   /* A picture's line in my notebook (S.myNotes `pic`): its place without the label, the label as it was written,
      the caption ('' = none) and the picture's own time; only what a backup holds, checked. */
   const PL_K = ['book', 'p', 'w', 'r'];
@@ -218,11 +224,10 @@
       g.aud.push(A.Voice.record(m));
       if (String(m.at || '') > g.at) g.at = String(m.at || '');
     }
-    // «جلسة الكتاب» (session.js): the text and the backup list a book's sessions (lines, no link); a book exported
-    // on its own gets its group even with nothing else
-    // (the PDFs leave them out)
+    // «جلسة الكتاب» (session.js): the text and the backup list a book's sessions (lines, no link); a book with
+    // sessions in scope gets its group even with nothing else, one book or every book (the PDFs leave them out)
     const sessOk = A.Sess && !o.stars;
-    if (sessOk && (o.fmt === 'text' || o.fmt === 'backup') && o.b && !by.has(o.b) && S.books.has(o.b) && A.Sess.forBook(o.b).length) by.set(o.b, { info: infoOf(o.b, null), notes: [], at: '', ink: [], pics: [], aud: [] });
+    for (const s of sessIn(o)) if (!by.has(s.b)) by.set(s.b, { info: infoOf(s.b, null), notes: [], at: '', ink: [], pics: [], aud: [] });
     for (const g of by.values()) g.sess = sessOk && g.info.book && !g.info.priv ? A.Sess.forBook(g.info.key).map(A.Sess.record) : [];
     const gs = [...by.values()].sort((a, b) => b.at.localeCompare(a.at));
     for (const g of gs) {
@@ -261,10 +266,11 @@
   function asText(gs, o) {
     const out = [];
     for (const g of gs) {
-      out.push(`📖 ${g.info.title}${g.info.author ? ' — ' + g.info.author : ''}`);
+      out.push(`${g.info.majlis ? '💬' : '📖'} ${g.info.title}${g.info.author ? ' — ' + g.info.author : ''}`);
       const gp = g.pics || [];
       const ga = g.aud || [];
-      out.push(`${whoLine(o)} • ${[notesN(g) ? L.count(notesN(g), 'note') : '', g.ink.length ? inkLine(g.ink.length, g.ink) : '', gp.length ? L.count(gp.length, 'picture') : '', ga.length ? L.count(ga.length, 'voice') : ''].filter(Boolean).join(' + ')} • ${L.day(U.today())}`);
+      const gs0 = g.sess || [];
+      out.push([whoLine(o), [notesN(g) ? L.count(notesN(g), 'note') : '', g.ink.length ? inkLine(g.ink.length, g.ink) : '', gp.length ? L.count(gp.length, 'picture') : '', ga.length ? L.count(ga.length, 'voice') : '', gs0.length ? sessN(gs0.length) : ''].filter(Boolean).join(' + '), L.day(U.today())].filter(Boolean).join(' • '));
       out.push('');
       const printed = new Set();
       for (const part of g.parts) {
@@ -321,7 +327,9 @@
       who: o.who,
       books: gs.map((g) => {
         const i = g.info;
-        return i.ext
+        return i.majlis
+          ? { key: i.key, title: i.title, author: '', ext: true, majlis: true } // voice lines only: a restore leaves them out
+          : i.ext
           ? { key: i.key, title: i.title, author: i.author, ext: true }
           : { key: i.key, id: i.id, title: i.title, author: i.author, pages: i.pages || 0, fp: i.fp || '', priv: !!i.priv, wirds: g.ws.map((w) => ({ id: w.id, n: w.n, from: w.from, to: w.to })) };
       }),
@@ -1576,11 +1584,12 @@
       const { notes, hidden, ink, hiddenInk, pics: pics0, hiddenPics, aud: aud0 } = gather(o);
       const pics = picsFor(o.fmt, pics0); // pictures go out as lines in the text and the backup; the PDF report draws the pinned ones
       const aud = audFmt(o.fmt) ? aud0 : []; // voice notes as lines in the text, the PDF report and the backup
-      const books = new Set([...notes.map(keyOf), ...ink.map((d) => d.b), ...pics.map((p) => p.b), ...aud.map((m) => m.b)]).size;
+      const sess = sessIn(o); // sessions as lines in the text and the backup
+      const books = new Set([...notes.map(keyOf), ...ink.map((d) => d.b), ...pics.map((p) => p.b), ...aud.map((m) => m.b), ...sess.map((s) => s.b)].filter((b) => b !== '_c')).size;
       const o1 = Object.assign({}, o, { ink: true });
       const inkMine = A.InkX ? A.InkX.docs(o1).length : 0;
       const inkAll = inkMine + (A.InkX && A.InkX.others && o.fmt !== 'backup' ? A.InkX.others(o1).docs.length : 0); // the switch shows when there is ink in scope
-      const any = notes.length || ink.length || pics.length || aud.length;
+      const any = notes.length || ink.length || pics.length || aud.length || sess.length;
       const fmts = fmtsOf();
       const chip = (attr, v, on, t) => `<button type="button" class="chip${on ? ' on' : ''}" ${attr}="${esc(v)}" aria-pressed="${on}">${t}</button>`;
       const native = !!(A.P && A.P.native);
@@ -1607,7 +1616,7 @@
           <label class="ex-sw"><span>${L('الردود معاها', 'With the replies', 'مع الردود')}</span><span class="switch"><input type="checkbox" data-replies ${o.replies ? 'checked' : ''}><i></i></span></label>
           <label class="ex-sw"><span>⭐ ${L('المفضلة بس', 'Favourites only', 'المفضلة فقط')}</span><span class="switch"><input type="checkbox" data-stars ${o.stars ? 'checked' : ''}><i></i></span></label>
         </details>
-        <p class="ex-count${any ? '' : ' none'}" id="ex-count">${notes.length ? L(`هيتصدّر ${L.count(notes.length, 'note')}${books > 1 ? ` من ${L.count(books, 'book')}` : ''}`, `${L.count(notes.length, 'note')}${books > 1 ? ` from ${L.count(books, 'book')}` : ''} to export`, `ستُصدَّر ${L.count(notes.length, 'note')}${books > 1 ? ` من ${L.count(books, 'book')}` : ''}`) : ink.length || pics.length || aud.length ? L('هيتصدّر', 'To export:', 'سيُصدَّر') : L('مفيش ملاحظات بالاختيارات دي', 'No notes with these choices', 'لا ملاحظات بهذه الاختيارات')}${ink.length ? ` ${notes.length ? '+ ' : ''}${esc(inkLine(ink.length, ink))}` : ''}${pics.length ? ` <span class="ex-npics">${notes.length || ink.length ? '+ ' : ''}${L.count(pics.length, 'picture')}</span>` : ''}${aud.length ? ` <span class="ex-naud">${notes.length || ink.length || pics.length ? '+ ' : ''}${L.count(aud.length, 'voice')}</span>` : ''}${hiddenPics && picFmt(o.fmt) ? `<small>${L(`و${L.count(hiddenPics, 'picture')} مستخبية لحد ما توصل لمكانها 👀`, `and ${L.count(hiddenPics, 'picture')} hidden until you get there 👀`, `و${L.count(hiddenPics, 'picture')} مخفية حتى تصل إلى مكانها 👀`)}</small>` : ''}${hidden ? `<small>${L(`و${L.count(hidden, 'note')} مستخبية لحد ما توصل لصفحتها 👀`, `and ${L.count(hidden, 'note')} hidden until you reach their page 👀`, `و${L.count(hidden, 'note')} مخفية حتى تصل إلى صفحتها 👀`)}</small>` : ''}${hiddenInk ? `<small>${L(`وخط إيد في ${L.count(hiddenInk, 'page')} مستخبي لحد ما توصل له 👀`, `and handwriting on ${L.count(hiddenInk, 'page')} hidden until you get there 👀`, `وخط يد في ${L.count(hiddenInk, 'page')} مخفي حتى تصل إليه 👀`)}</small>` : ''}</p>
+        <p class="ex-count${any ? '' : ' none'}" id="ex-count">${notes.length ? L(`هيتصدّر ${L.count(notes.length, 'note')}${books > 1 ? ` من ${L.count(books, 'book')}` : ''}`, `${L.count(notes.length, 'note')}${books > 1 ? ` from ${L.count(books, 'book')}` : ''} to export`, `ستُصدَّر ${L.count(notes.length, 'note')}${books > 1 ? ` من ${L.count(books, 'book')}` : ''}`) : ink.length || pics.length || aud.length || sess.length ? L('هيتصدّر', 'To export:', 'سيُصدَّر') : L('مفيش ملاحظات بالاختيارات دي', 'No notes with these choices', 'لا ملاحظات بهذه الاختيارات')}${ink.length ? ` ${notes.length ? '+ ' : ''}${esc(inkLine(ink.length, ink))}` : ''}${pics.length ? ` <span class="ex-npics">${notes.length || ink.length ? '+ ' : ''}${L.count(pics.length, 'picture')}</span>` : ''}${aud.length ? ` <span class="ex-naud">${notes.length || ink.length || pics.length ? '+ ' : ''}${L.count(aud.length, 'voice')}</span>` : ''}${sess.length ? ` <span class="ex-nsess">${notes.length || ink.length || pics.length || aud.length ? '+ ' : ''}🎧 ${sessN(sess.length)}</span>` : ''}${hiddenPics && picFmt(o.fmt) ? `<small>${L(`و${L.count(hiddenPics, 'picture')} مستخبية لحد ما توصل لمكانها 👀`, `and ${L.count(hiddenPics, 'picture')} hidden until you get there 👀`, `و${L.count(hiddenPics, 'picture')} مخفية حتى تصل إلى مكانها 👀`)}</small>` : ''}${hidden ? `<small>${L(`و${L.count(hidden, 'note')} مستخبية لحد ما توصل لصفحتها 👀`, `and ${L.count(hidden, 'note')} hidden until you reach their page 👀`, `و${L.count(hidden, 'note')} مخفية حتى تصل إلى صفحتها 👀`)}</small>` : ''}${hiddenInk ? `<small>${L(`وخط إيد في ${L.count(hiddenInk, 'page')} مستخبي لحد ما توصل له 👀`, `and handwriting on ${L.count(hiddenInk, 'page')} hidden until you get there 👀`, `وخط يد في ${L.count(hiddenInk, 'page')} مخفي حتى تصل إليه 👀`)}</small>` : ''}</p>
         ${o.fmt === 'book' ? `<p class="muted sm ex-hint">${icon('info')}<span>${L('بيتفتح في أي برنامج PDF. الكتب الكبيرة بتاخد شوية وقت على الموبايل.', 'Opens in any PDF app. Big books take a little while on a phone.', 'يُفتح في أي برنامج PDF. الكتب الكبيرة تستغرق وقتًا على الهاتف.')}</span></p>` : ''}
         ${aud.length ? `<p class="muted sm ex-hint ex-aud">${icon('info')}<span>${L('الرسايل الصوتية بتطلع سطور بس (طولها ومكانها ومين وإمتى)، من غير الصوت نفسه.', 'Voice messages go as lines only (length, place, who and when), not the audio.', 'تخرج الرسائل الصوتية سطورًا فقط (طولها ومكانها وصاحبها ووقتها)، دون الصوت نفسه.')}</span></p>` : ''}
         ${pics.length ? `<p class="muted sm ex-hint ex-pics">${icon('info')}<span>${o.fmt === 'pdf' ? L('الصور المتثبتة 📌 بتطلع بصورها ووصفها ومكانها في آخر كل كتاب.', 'Pinned pictures 📌 come with their picture, caption and place at the end of each book.', 'تظهر الصور المثبّتة 📌 بصورها ووصفها ومكانها في آخر كل كتاب.') : L('الصور بتطلع سطور بس (الكلام والمكان ومين وإمتى)، من غير ملفات الصور نفسها.', 'Pictures go as lines only (caption, place, who and when), not the picture files.', 'تخرج الصور سطورًا فقط (التعليق والمكان وصاحبها ووقتها)، دون ملفات الصور نفسها.')}</span></p>` : ''}
@@ -1672,7 +1681,7 @@
           const gg = gather(o);
           const gp = picsFor(o.fmt, gg.pics); // the report draws the pinned ones; the book-with-notes PDF none
           const ga = audFmt(o.fmt) ? gg.aud : []; // the book with its notes carries no voice notes
-          if (!gg.notes.length && !gg.ink.length && !gp.length && !ga.length) return;
+          if (!gg.notes.length && !gg.ink.length && !gp.length && !ga.length && !sessIn(o).length) return;
           busy = true;
           el.classList.add('busy');
           const gs = groups(gg.notes, o, gg.ink, gp, ga);

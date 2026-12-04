@@ -103,7 +103,9 @@ function nativeStub() {
       KeepAwake: noop(),
       Widget: noop(),
       LocalNotifications: {
-        requestPermissions: async () => ({ display: 'granted' }),
+        // window.__perm: what the phone answers ('granted' unless a step refuses it)
+        requestPermissions: async () => (log('requestPermissions'), { display: window.__perm || 'granted' }),
+        checkPermissions: async () => ({ display: window.__perm || 'granted' }),
         cancel: async (o) => log('cancel', o),
         schedule: async (o) => (log('schedule', o), { notifications: [] }),
       },
@@ -111,6 +113,8 @@ function nativeStub() {
   };
 }
 const calls = (p) => p.evaluate(() => window.__calls.slice());
+const toasts = (p) => p.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent.replace(/\s+/g, ' ').trim()).join(' | '));
+const clearToasts = (p) => p.evaluate(() => { const t = document.getElementById('toasts'); if (t) t.innerHTML = ''; });
 const sessCalls = async (p) => (await calls(p)).filter((c) => (c.arg && c.arg.notifications ? c.arg.notifications : []).some((n) => n.id >= 50000));
 // a time later today in the phone's time (a little over an hour on; never past 23:59)
 const laterToday = (p) =>
@@ -383,6 +387,28 @@ const laterToday = (p) =>
       return 'off, then on';
     });
 
+    await step('«جاي» with the notifications refused, then allowed in the phone\'s Settings: the reminder comes without a restart', async () => {
+      const lastSess = () => b.evaluate(() => (window.__calls.filter((c) => (c.arg && c.arg.notifications || []).some((x) => x.id >= 50000)).pop() || {}).method);
+      await majlis(b, bid);
+      await b.click('.ss-card [data-act="sess-go"][data-v="0"]');
+      await until(b, 'taken off', () => ((window.__calls || []).filter((c) => (c.arg && c.arg.notifications || []).some((x) => x.id >= 50000)).pop() || {}).method === 'cancel');
+      await b.evaluate(() => (window.__perm = 'denied'));
+      const n0 = await b.evaluate(() => window.__calls.length);
+      await b.click('.ss-card [data-act="sess-go"][data-v="1"]');
+      await until(b, 'asked', (n) => window.__calls.slice(n).some((c) => c.method === 'requestPermissions'), n0);
+      await T(1500);
+      assert((await lastSess()) === 'cancel', 'scheduled while refused');
+      const rem = await b.evaluate(() => Object.keys(window.A.U.store.get('sessRem', {}) || {}).length);
+      assert(rem === 0, 'sessRem kept a refused reminder');
+      // allowed in Settings, then back to the app (no new answer, no restart)
+      await b.evaluate(() => (window.__perm = 'granted'));
+      await T(3200);
+      await b.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await until(b, 'scheduled after the permission', () => ((window.__calls || []).filter((c) => (c.arg && c.arg.notifications || []).some((x) => x.id >= 50000)).pop() || {}).method === 'schedule');
+      const asks = await b.evaluate((n) => window.__calls.slice(n).filter((c) => c.method === 'requestPermissions').length, n0);
+      return `asked ${asks}×, then scheduled`;
+    });
+
     await step('Export: the text and the backup carry the session (no link)', async () => {
       const r = await b.evaluate(async (bk) => {
         const E = window.A.Export;
@@ -400,6 +426,39 @@ const laterToday = (p) =>
       assert(!/discord/.test(r.text), 'the link in the text');
       assert(r.bk.length === 1 && r.bk[0].id === sid && r.bk[0].status === 'on' && r.bk[0].going === 2 && r.bk[0].me === 1 && r.bk[0].w === 2 && !('url' in r.bk[0]) && /🎧/.test(r.bk[0].line), 'backup: ' + JSON.stringify(r.bk));
       return line;
+    });
+
+    await step('Export of a book with only a session: the sheet lets it go (text, backup), and an all-books export has its group', async () => {
+      // «كتاب تاني» has the far session and nothing else
+      const r = await b.evaluate(async (bk2) => {
+        const E = window.A.Export;
+        const mk = (fmt, b) => ({ b, who: 'all', people: new Set(), kinds: new Set(['quote', 'hl', 'note', 'q', 'take']), replies: true, stars: false, fmt });
+        const out = {};
+        for (const fmt of ['text', 'backup']) {
+          const o = mk(fmt, '');
+          const gg = E.gather(o);
+          const gs = E.groups(gg.notes, o, gg.ink, gg.pics, gg.aud);
+          out[fmt] = gs.filter((g) => g.info.key === bk2).map((g) => g.sess.length);
+          if (fmt === 'text') out.txt = E.asText(gs, o);
+          else out.bk = E.asBackup(gs, o).sess.filter((x) => x.key === bk2).length;
+        }
+        return out;
+      }, bid2);
+      assert(r.text.length === 1 && r.text[0] === 1 && r.backup.length === 1 && r.bk === 1, 'all-books groups: ' + JSON.stringify(r));
+      const part = r.txt.split('📖 كتاب تاني')[1] || '';
+      assert(/جلسة واحدة/.test(part.split('\n')[1] || '') && !/ • {2}•/.test(r.txt), 'the count line: ' + part.split('\n').slice(0, 2).join(' / '));
+      await closeAll(b);
+      await b.evaluate((bk) => window.A.V.exportSheet({ b: bk }), bid2);
+      await b.waitForSelector('.ex');
+      for (const f of ['text', 'backup']) {
+        await b.click(`.ex [data-fmt="${f}"]`);
+        await b.waitForSelector(`.ex [data-fmt="${f}"].on`);
+        await T(200);
+        const s = await b.evaluate(() => ({ run: document.querySelector('.ex [data-run]').disabled, count: document.getElementById('ex-count').textContent }));
+        assert(!s.run && /جلسة واحدة/.test(s.count), f + ': ' + JSON.stringify(s));
+      }
+      await closeAll(b);
+      return 'text and backup';
     });
 
     await step('Laptop picture: «المجلس» with the card', async () => {
@@ -442,8 +501,50 @@ const laterToday = (p) =>
       return 'cancelled';
     });
 
+    await step('Saving waits for the write: a failed one keeps the sheet and what was typed (no «✓»), the next try closes it', async () => {
+      await majlis(a);
+      await a.click('[data-act="sess-new"]');
+      await a.waitForSelector('#ss-form');
+      if (await a.$('#ss-b')) await a.selectOption('#ss-b', bid);
+      await a.fill('#ss-note', 'جلسة النت الواقع');
+      const n0 = await a.evaluate(() => window.A.S.sessions.size);
+      // the network refuses the write (the fake's queries all go to __query: only a sessions upsert is cut)
+      const block = (route) => {
+        let q = {};
+        try {
+          q = JSON.parse(route.request().postData() || '{}');
+        } catch (e) {}
+        return q.table === 'docs' && q.method !== 'select' && /"sessions"/.test(JSON.stringify(q)) ? route.abort('failed') : route.continue();
+      };
+      const PAT = '**/rest/v1/__query';
+      await a.route(PAT, block);
+      await clearToasts(a);
+      await a.click('#ss-form [data-save]');
+      await until(a, 'the error line', () => !document.getElementById('ss-ferr').hidden);
+      const s = await a.evaluate(() => ({ form: !!document.getElementById('ss-form'), note: (document.getElementById('ss-note') || {}).value, url: (document.getElementById('ss-url') || {}).value, save: document.querySelector('#ss-form [data-save]').disabled, toasts: document.getElementById('toasts').textContent }));
+      assert(s.form && s.note === 'جلسة النت الواقع' && s.url && !s.save, 'the sheet after a failed save: ' + JSON.stringify(s));
+      assert(!/✓/.test(s.toasts), 'a success toast: ' + s.toasts);
+      await a.unroute(PAT, block);
+      await a.click('#ss-form [data-save]');
+      await until(a, 'saved', (n) => window.A.S.sessions.size === n + 1 && !document.getElementById('ss-form'), n0);
+      // (one message at a time: it may come after the warning about the failed try)
+      await until(a, 'the success toast', () => /الجلسة اتعملت ✓/.test(document.getElementById('toasts').textContent), null, 12000);
+      return 'kept, then saved';
+    });
+
+    await step('Every book finished: no dead «＋ جلسة» (stream and filter)', async () => {
+      await sql(env, "update public.docs set data = data || '{\"status\":\"done\"}'::jsonb where circle_id = $1 and col = 'books'", [cid]);
+      await until(a, 'both done', ([x, y]) => window.A.S.books.get(x).status === 'done' && window.A.S.books.get(y).status === 'done', [bid, bid2], 20000);
+      await majlis(a);
+      await T(300);
+      assert(!(await a.$('[data-act="sess-new"]')), '«＋ جلسة» with every book finished');
+      await majlis(a, bid);
+      assert(!(await a.$('[data-act="sess-new"]')), '«＋ جلسة» under a finished book\'s filter');
+      return 'hidden';
+    });
+
     await step('No errors in the console', async () => {
-      const errs = [...a.__errors, ...b.__errors].filter((e) => !/favicon|ERR_ABORTED|status of 40[034]|Failed to load resource|42501|only who plans/.test(e)); // the forged session is refused on purpose
+      const errs = [...a.__errors, ...b.__errors].filter((e) => !/favicon|ERR_ABORTED|ERR_FAILED|status of 40[034]|Failed to load resource|42501|only who plans|Failed to fetch|write failed/.test(e)); // the forged session is refused on purpose; a save refused by the network on purpose
       assert(!errs.length, errs.slice(0, 5).join('\n'));
     });
   } catch (e) {
