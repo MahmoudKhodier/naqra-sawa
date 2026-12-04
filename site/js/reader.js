@@ -1015,7 +1015,7 @@
     if (st.spread && st.pairH) el.style.setProperty('--sy1', Math.min(0, st.hs[p] - st.pairH[slotOf(p)]) + 'px');
     // scrolling: the blank top and bottom are cut off (the margins beside stay, they hold the marks)
     const a = st.cy[p * 2], b = st.cy[p * 2 + 1];
-    const cut = !st.paged && (a > 0.001 || b < 0.999);
+    const cut = !st.paged && (Math.abs(a) > 0.001 || Math.abs(1 - b) > 0.001);
     el.classList.toggle('trim', cut);
     el.style.clipPath = cut ? `inset(${(a * 100).toFixed(2)}% -48px ${((1 - b) * 100).toFixed(2)}% -48px round 3px)` : '';
     el.style.setProperty('--cy0', (a * 100).toFixed(2) + '%');
@@ -1068,8 +1068,11 @@
     a = Math.max(0, a - TRIM_PAD);
     b = Math.min(1, b + TRIM_PAD);
     // hardly anything to cut: leave the page whole
-    if (b - a > 0.97) return [0, 1];
-    return [r4(a), r4(b)];
+    if (b - a > 0.97) (a = 0), (b = 1);
+    // words out to the paper's top (foot) and its side: the turn button's room is beside the paper, above (under) it
+    if (tr && tr[0] < 0) a = tr[0];
+    if (tr && tr[1] > 1) b = tr[1];
+    return a === 0 && b === 1 ? [0, 1] : [r4(a), r4(b)];
   }
   /* The lines of the file's words on page p, without a page number alone at the foot or the head: [top, bottom] */
   const isFolio = (l) => /^[\s\d٠-٩۰-۹\-–—.()|ivxlcdmIVXLCDM]+$/.test(l.s || '') && l.x1 - l.x0 < 0.2;
@@ -2131,13 +2134,30 @@
     const by = whole && st.tbx && st.tbx.y;
     if (by) (t0 = Math.min(t0, by[0])), (t1 = Math.max(t1, by[1]));
     const col = colOf(p) || [0.07, 0.93], X0 = col[0] * w, X1 = col[1] * w;
-    // what they keep off: the block of words, each line of them, the marks
-    const obs = [[X0, t0 * h, X1, t1 * h]];
+    // what they keep off: each line of words, the ink above (under) them the lines don't account for (a picture, a
+    // scan) as a block across the column, or with no lines known the whole block; the marks
+    const obs = [];
     const ls = st.lineCache && st.lineCache.get(p);
-    if (Array.isArray(ls)) for (const l of ls) if (l.b > l.t) obs.push([l.x0 * w, l.t * h, l.x1 * w, l.b * h]);
+    const lw = Array.isArray(ls) ? ls.filter((l) => l.b > l.t) : [];
+    if (lw.length) {
+      const lo = Math.min(...lw.map((l) => l.t)), hi = Math.max(...lw.map((l) => l.b));
+      for (const l of lw) obs.push([l.x0 * w, l.t * h, l.x1 * w, l.b * h]);
+      if (t0 < lo - 0.01) obs.push([X0, t0 * h, X1, lo * h]);
+      if (t1 > hi + 0.01) obs.push([X0, hi * h, X1, t1 * h]);
+    } else obs.push([X0, t0 * h, X1, t1 * h]);
     for (const m of el._tbMk || []) obs.push([m[0] * w, m[1] * h, m[2] * w, m[3] * h]);
-    // scrolling shows only the page's band (trimOf): the circle stays inside it
-    const vy0 = whole ? 0 : (st.cy[p * 2] || 0) * h, vy1 = whole ? h : (st.cy[p * 2 + 1] || 1) * h;
+    // scrolling shows only the page's band (trimOf, beside the paper too when the words reach its top or foot): the
+    // circle and its touch area stay inside it; a whole page has its slot's room above and below it (under the bars
+    // while they show)
+    const capV = 2 * s0 + 8;
+    let vy0 = (st.cy[p * 2] || 0) * h, vy1 = (st.cy[p * 2 + 1] || 1) * h;
+    if (whole && !st.paged) (vy0 = -6), (vy1 = h + 6); // «صفحتين» zoomed in: rows 14px apart
+    else if (whole) {
+      const H = st.slotH, sy = (st.spread ? slotOf(p) : p - 1) * H;
+      vy0 = -U.clamp(st.tops[p] - sy, 0, capV);
+      vy1 = h + U.clamp(sy + H - st.tops[p] - h, 0, capV);
+    }
+    const py0 = Math.max(0, vy0), py1 = Math.min(h, vy1); // the paper (what shows of it)
     const rtl = bookRTL();
     const fit = (top) => {
       // the corner: previous at the top of the column's start edge, next at the foot of its end edge
@@ -2161,21 +2181,37 @@
         for (let z = s0; z >= TB_FLOOR && !okc.length; z -= 2) {
           const a = z / 2 + TB_PAD, xl = (edge && out < 0 ? -room : 0) + z / 2 + 1, xh = (edge && out > 0 ? w + room : w) - z / 2 - 1;
           const dx = ex - (out * z) / 2, dy = wy + dir * (TB_GAP + z / 2);
-          okc = spots.filter(([x, y]) => x >= xl && x <= xh && y >= vy0 + z / 2 + 1 && y <= vy1 - z / 2 - 1 && clear(x - a, y - a, x + a, y + a));
+          const yl = (edge ? vy0 : py0) + z / 2 + 1, yh = (edge ? vy1 : py1) - z / 2 - 1;
+          okc = spots.filter(([x, y]) => x >= xl && x <= xh && y >= yl && y <= yh && clear(x - a, y - a, x + a, y + a));
           if (okc.length) (s = z), okc.sort((u, v) => Math.abs(u[0] - dx) + Math.abs(u[1] - dy) - Math.abs(v[0] - dx) - Math.abs(v[1] - dy));
         }
         if (okc.length) break;
       }
-      if (!okc.length) return null;
+      if (!okc.length) {
+        // no clear spot at all: the smallest where it covers the least (never the corner unchecked)
+        const z = TB_FLOOR, a = z / 2 + TB_PAD;
+        const ov = (x, y) => near.reduce((n, o) => n + Math.max(0, Math.min(o[2], x + a) - Math.max(o[0], x - a)) * Math.max(0, Math.min(o[3], y + a) - Math.max(o[1], y - a)), 0);
+        let best = null;
+        for (const [x, y] of spots) {
+          if (x < -room + z / 2 + 1 || x > w + room - z / 2 - 1 || y < vy0 + z / 2 + 1 || y > vy1 - z / 2 - 1) continue;
+          const c = ov(x, y);
+          if (!best || c < best[2]) best = [x, y, c];
+        }
+        return best && { x: best[0], y: best[1], s: z, t: z, ox: 0, oy: 0 };
+      }
       okc = okc.slice(0, 600);
       // the touch area: the biggest that is clear at one of those spots, centred on the circle or reaching away from
       // the words (and out, or in) from it; the nearest spot wins
       const fl = (t) => t / 2 - s / 2 - 1; // how far a touch area of size t moves to have one edge at the circle's
       for (let t = TB_TOUCH; t >= s; t -= 2) {
-        const f = fl(t), offs = [[0, 0], [0, -dir * f], [out * f, 0], [out * f, -dir * f], [-out * f, -dir * f], [-out * f, 0]];
+        // dir: away from the words (up for the previous one, down for the next); last, towards them (a spot pushed
+        // below a mark at the top, above one at the foot)
+        const f = fl(t), offs = [[0, 0], [0, dir * f], [out * f, 0], [out * f, dir * f], [-out * f, dir * f], [-out * f, 0], [0, -dir * f], [out * f, -dir * f]];
         for (const [x, y] of okc) {
           for (const [ox, oy] of offs) {
             const cx = x + ox, cy = y + oy, r = t / 2 + 1;
+            // scrolling clips the page at its band: a touch area reaching past it would be cut short
+            if (!whole && (cy - r < vy0 - 1 || cy + r > vy1 + 1)) continue;
             if (clear(cx - r, cy - r, cx + r, cy + r)) return { x, y, s, t, ox, oy };
           }
         }
@@ -2201,7 +2237,14 @@
     const has = !st.spread && tbOf(p);
     if (!has || !(h > 0)) return null;
     const s = tbSize(w), [t0, t1] = inkSpan(p), k = (s + TB_GAP + 4) / h;
-    return [has.includes('pv') ? t0 - k : 1, has.includes('nx') ? t1 + k : 0];
+    const r = [has.includes('pv') ? t0 - k : 1, has.includes('nx') ? t1 + k : 0];
+    // past the paper's top (foot) only when the side margin by that corner can't hold the circle either (previous:
+    // the start side, next: the end side)
+    const col = colOf(p) || [0.07, 0.93], rtl = bookRTL();
+    const side = (start) => (start === rtl ? 1 - col[1] : col[0]) * w >= TB_FLOOR + 2 * TB_PAD + 4;
+    if (side(true)) r[0] = Math.max(0, r[0]);
+    if (side(false)) r[1] = Math.min(1, r[1]);
+    return r;
   }
   /* a tap on one: page by page and «صفحتين» turn as the tap zones do; scrolling goes to the top of the next page
      (or of the one before) */
@@ -2806,7 +2849,7 @@
     if (R.pillsPref() && D.canWrite()) {
       const n = R.pillCount();
       // over the part of the page that shows (scrolling cuts the blank top and bottom off)
-      const y0 = st.cy ? st.cy[p * 2] : 0, y1 = st.cy ? st.cy[p * 2 + 1] : 1;
+      const y0 = st.cy ? Math.max(0, st.cy[p * 2]) : 0, y1 = st.cy ? Math.min(1, st.cy[p * 2 + 1]) : 1;
       // small dots down the start margin, always there (upright and sideways)
       const sh = Math.max(22, Math.round(((y1 - y0) * (st.hs[p] || 800)) / n));
       for (let i = 0; i < n; i++) {
@@ -3839,7 +3882,7 @@
       // the page being read starts between this line and the one that says which page that is (a third down,
       // update): the place is its start, not the foot of the page before (a page's blank top is cut off while
       // scrolling, and the turn buttons' room above the words moves where what shows of it starts)
-      else if (!st.spread && a.p < st.cur && st.front >= st.cur) a = Object.assign({}, a, { p: st.cur, fy: st.cy[st.cur * 2] || 0 });
+      else if (!st.spread && a.p < st.cur && st.front >= st.cur) a = Object.assign({}, a, { p: st.cur, fy: Math.max(0, st.cy[st.cur * 2] || 0) });
       p = a.p;
       y = U.clamp(r4(a.fy), 0, 0.98);
       if (wideX()) x = U.clamp(r4(a.fx), 0, 1); // zoomed in: which part of the line, too
