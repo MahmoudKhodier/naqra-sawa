@@ -106,6 +106,36 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
   const env = await H.start();
   const browser = await chromium.launch();
   let a, b, bid, cid, keyGen, old, bUid, ctxA;
+  // a's catch-up read of the circle's rows (deltaSync): delayed by `slow` ms, or failed once (`failNext`)
+  let slow = 0, failNext = false;
+  const slowDocs = async (route) => {
+    let q = {};
+    try {
+      q = JSON.parse(route.request().postData() || '{}');
+    } catch (e) {}
+    if (q.table === 'docs' && q.method === 'select') {
+      if (failNext) {
+        failNext = false;
+        return route.fulfill({ status: 500, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"message":"down"}' }).catch(() => {});
+      }
+      if (slow) await T(slow);
+    }
+    route.continue().catch(() => {});
+  };
+  const hidePage = (p) => p.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  const showPage = (p) => p.evaluate(() => {
+    delete document.hidden;
+    delete document.visibilityState;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  const lineBefore = (p, id, timeout) => until(p, '«جديد» before ' + id, ([k, id]) => {
+    const e = document.querySelector(`#msgs-${k} .new-line`);
+    return !!(e && e.nextElementSibling && e.nextElementSibling.dataset.mid === id);
+  }, [keyGen, id], timeout);
   try {
     await step('Owner and a member, a book with a plan', async () => {
       const A = await H.newUser(browser, env, 'ca@test.local', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
@@ -525,22 +555,17 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       await until(a, 'read', (id) => window.A.V.unread(id, 'gen') === 0, bid);
       await closeAll(a);
       await a.evaluate(() => window.A.V.go('books'));
+      // one comes while a is elsewhere: it is in the saved copy, unread
+      const [cached] = await post(b, [{ b: bid, text: 'دي وصلت قبل ما تقفل.' }]);
+      await until(a, 'one unread', (id) => window.A.V.unread(id, 'gen') === 1, bid);
       await T(2500);
       const seen0 = await a.evaluate((id) => window.A.U.store.get('seen:' + id + ':gen', null), bid);
       await a.close();
       const ids2 = await post(b, [{ b: bid, text: 'رسالة وصلت والتطبيق مقفول.' }, { b: bid, text: 'وكمان دي.' }, { b: bid, text: 'وتالتة.' }]);
       // opened again on a slow connection: the refresh of the circle's rows takes 4 s
       a = H.attachErrors(await ctxA.newPage());
-      let slow = true;
-      await a.route('**/rest/v1/__query', async (route) => {
-        let q = {};
-        try {
-          q = JSON.parse(route.request().postData() || '{}');
-        } catch (e) {}
-        // the catch-up read of the circle's rows (deltaSync)
-        if (slow && q.table === 'docs' && q.method === 'select') await T(4000);
-        route.continue().catch(() => {});
-      });
+      slow = 4000;
+      await a.route('**/rest/v1/__query', slowDocs);
       await a.goto(env.siteUrl, { waitUntil: 'load' });
       await a.waitForSelector('.shell #screen', { timeout: 20000 });
       await a.addStyleTag({ content: '#toasts { display: none !important; }' });
@@ -550,18 +575,24 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'talk', ch: 'gen' }), bid);
       await a.waitForSelector('.talk-chips');
       await T(800);
-      const cold = await a.evaluate((id) => ({ fresh: window.A.D.fresh(), seen: window.A.U.store.get('seen:' + id + ':gen', null), nl: !!document.querySelector('.new-line') }), bid);
+      const cold = await a.evaluate(([id, k]) => {
+        const m = document.getElementById('msgs-' + k);
+        return { fresh: window.A.D.fresh(), seen: window.A.U.store.get('seen:' + id + ':gen', null), nl: !!document.querySelector('.new-line'), n: m.querySelectorAll('.msg').length, end: m.scrollTop + m.clientHeight >= m.scrollHeight - 30 };
+      }, [bid, keyGen]);
+      await pic(a, 'r1-cold-held');
       assert(!cold.fresh, 'the refresh was not slow');
       await until(a, 'the refresh', () => window.A.D.fresh(), null, 15000);
-      slow = false;
-      await until(a, '«جديد» before the first of the three', ([k, id]) => {
+      slow = 0;
+      await until(a, '«جديد» before the first unread (the cached one)', ([k, id]) => {
         const e = document.querySelector(`#msgs-${k} .new-line`);
         return !!(e && e.nextElementSibling && e.nextElementSibling.dataset.mid === id);
-      }, [keyGen, ids2[0]]);
+      }, [keyGen, cached]);
       const unread = await a.evaluate((id) => window.A.V.unread(id, 'gen'), bid);
       assert(cold.seen === seen0, `marked read before the refresh: ${cold.seen} (was ${seen0})`);
       assert(!cold.nl, 'a «جديد» line before the refresh');
-      assert(unread === 3, 'read as they came: ' + unread);
+      assert(cold.n > 5 && cold.end, 'held at its oldest messages, not its bottom: ' + JSON.stringify(cold));
+      assert(unread === 4, 'read as they came: ' + unread);
+      assert(await a.$(`#msgs-${keyGen} .msg[data-mid="${ids2[0]}"]`), 'the refresh did not bring the three');
       // on screen, they are read once the moment passes
       await until(a, 'read once shown', (id) => window.A.V.unread(id, 'gen') === 0, bid, 8000);
     });
@@ -595,6 +626,91 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       }, keyGen);
       assert(inView, 'the line is not on screen');
       await until(a, 'read once shown', (id) => window.A.V.unread(id, 'gen') === 0, bid, 8000);
+    });
+
+    await step('A slow catch-up after unlocking: what comes before it lands stays unread (no fixed 3 s); then «جديد» on the first of them', async () => {
+      await openTalk(a, bid, 'gen');
+      await a.evaluate((k) => { const m = document.getElementById('msgs-' + k); m.scrollTop = m.scrollHeight; }, keyGen);
+      await until(a, 'read', (id) => window.A.V.unread(id, 'gen') === 0, bid, 8000);
+      await T(3500);
+      await hidePage(a);
+      await T(300);
+      slow = 7000;
+      await showPage(a);
+      await T(3600);
+      const ids4 = await post(b, [{ b: bid, text: 'لسه فاتح؟' }, { b: bid, text: 'طيب.' }]);
+      await until(a, 'both came', (id) => window.A.V.unread(id, 'gen') === 2, bid);
+      await T(1200);
+      const mid = await a.evaluate((id) => window.A.V.unread(id, 'gen'), bid);
+      assert(mid === 2, 'read before the catch-up landed: ' + mid);
+      await lineBefore(a, ids4[0], 15000);
+      slow = 0;
+      await until(a, 'read once shown', (id) => window.A.V.unread(id, 'gen') === 0, bid, 15000);
+    });
+
+    await step('The picture viewer open over the thread: what comes under it stays unread; closed, «جديد» is on the first of them', async () => {
+      // b sends a picture to «عام»
+      const png = await b.evaluate(() => {
+        const c = document.createElement('canvas');
+        c.width = 320;
+        c.height = 240;
+        const g = c.getContext('2d');
+        g.fillStyle = '#3a7';
+        g.fillRect(0, 0, 320, 240);
+        return c.toDataURL('image/png').split(',')[1];
+      });
+      await openTalk(b, bid, 'gen');
+      if (!(await b.$(`.pic-tray[data-key="tray-${keyGen}"]`))) await b.click(`[data-send][data-key="${keyGen}"] [data-act="pic-tray"]`);
+      await b.waitForSelector(`.pic-tray[data-key="tray-${keyGen}"] input[data-pic-in]:not([capture])`, { state: 'attached' });
+      await b.setInputFiles(`.pic-tray[data-key="tray-${keyGen}"] input[data-pic-in]:not([capture])`, [{ name: 'green.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') }]);
+      await until(b, 'ready in the tray', (k) => {
+        const t = document.querySelector(`.pic-tray[data-key="tray-${k}"]`);
+        return t && t.querySelectorAll('.pt-it').length === 1 && !t.querySelector('.pt-it.prep');
+      }, keyGen, 30000);
+      await b.click(`[data-send][data-key="${keyGen}"] button.btn`);
+      // a, at the bottom of «عام», opens it
+      await openTalk(a, bid, 'gen');
+      await until(a, 'the picture', (k) => !!document.querySelector(`#msgs-${k} .pgrid .ptile`), keyGen, 20000);
+      await a.evaluate((k) => { const m = document.getElementById('msgs-' + k); m.scrollTop = m.scrollHeight; }, keyGen);
+      await until(a, 'read', (id) => window.A.V.unread(id, 'gen') === 0, bid, 8000);
+      await a.click(`#msgs-${keyGen} .pgrid .ptile`);
+      await a.waitForSelector('.pxv.in');
+      assert(await a.evaluate(() => window.A.Pics.viewing()), 'Pics.viewing() is false with the viewer open');
+      const [under] = await post(b, [{ b: bid, text: 'شفت الصورة؟' }]);
+      await until(a, 'it came', (id) => window.A.V.unread(id, 'gen') === 1, bid);
+      await T(1200);
+      assert((await a.evaluate((id) => window.A.V.unread(id, 'gen'), bid)) === 1, 'read under the viewer');
+      await a.keyboard.press('Escape');
+      await until(a, 'closed', () => !document.querySelector('.pxv'));
+      await lineBefore(a, under, 8000);
+      await until(a, 'read once shown', (id) => window.A.V.unread(id, 'gen') === 0, bid, 8000);
+    });
+
+    await step('The first refresh failed: a later catch-up (unlocking) makes the phone fresh again, and reading works', async () => {
+      await closeAll(a);
+      await a.evaluate(() => window.A.V.go('books'));
+      await T(2500);
+      await a.close();
+      a = H.attachErrors(await ctxA.newPage());
+      failNext = true;
+      await a.route('**/rest/v1/__query', slowDocs);
+      await a.goto(env.siteUrl, { waitUntil: 'load' });
+      await a.waitForSelector('.shell #screen', { timeout: 20000 });
+      await a.addStyleTag({ content: '#toasts { display: none !important; }' });
+      await a.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
+      await T(1500);
+      assert(!failNext, 'the first refresh did not ask');
+      assert(!(await a.evaluate(() => window.A.D.fresh())), 'fresh although the first refresh failed');
+      await hidePage(a);
+      await showPage(a);
+      await until(a, 'fresh after the catch-up', () => window.A.D.fresh(), null, 10000);
+      // the browser's own line for the refused read is expected
+      a.__errors = a.__errors.filter((e) => !/status of 500/.test(e));
+      await T(3500);
+      await post(b, [{ b: bid, text: 'رجعت؟' }]);
+      await until(a, 'one unread', (id) => window.A.V.unread(id, 'gen') === 1, bid);
+      await openTalk(a, bid, 'gen');
+      await until(a, 'read in the thread', (id) => window.A.V.unread(id, 'gen') === 0, bid, 8000);
     });
 
     await step('401 unread: drawn back to the first unread, «جديد» on it, nothing marked read', async () => {

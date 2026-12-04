@@ -257,6 +257,7 @@
        in the background). One-time steps that write from what they read wait for it (P.fresh, the event
        'naqra:fresh'): a phone back after weeks must not write from its old copy. */
     let fresh = false;
+    let freshMiss = false; // the first refresh failed: any later catch-up that lands counts as it
     const markFresh = () => {
       if (fresh || P.fresh !== isFresh) return;
       fresh = true;
@@ -616,6 +617,7 @@
           }
         }
         P.syncedAt = Math.max(P.syncedAt, started);
+        if (freshMiss) markFresh();
         window.dispatchEvent(new Event('naqra:synced'));
       })().finally(() => (syncing = null));
       return syncing;
@@ -685,7 +687,10 @@
         })
         .catch((e) => {
           if (e && e.code === 'revoked' && P.onKicked) P.onKicked();
-          else console.warn('background refresh', e);
+          else {
+            freshMiss = true;
+            console.warn('background refresh', e);
+          }
         });
     } else {
       try {

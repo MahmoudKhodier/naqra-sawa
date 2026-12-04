@@ -675,15 +675,28 @@
      place = put the list at the «جديد» line again on the next draw. */
   const TH = new Map();
   /* Quiet: messages that come now are not read even at the bottom, and the «جديد» line moves to the first of them:
-     the page hidden (phone locked, another app), before the first refresh from the server, and for a moment after
-     the page shows again or that refresh lands (what came meanwhile arrives then). */
-  let quietUntil = 0;
-  const quiet = () => document.hidden || !D.fresh() || Date.now() < quietUntil;
+     the page hidden (phone locked, another app), the picture viewer over it, before the first refresh from the
+     server, from the page showing again until the catch-up it starts has landed (`resuming`; 15 s at most, e.g.
+     offline), and for a moment after a refresh lands (what came meanwhile is drawn then). */
+  let quietUntil = 0, resuming = false, resumeT = 0;
+  const quiet = () => document.hidden || resuming || !D.fresh() || Date.now() < quietUntil || !!(A.Pics && A.Pics.viewing && A.Pics.viewing());
   const hush = () => {
     quietUntil = Date.now() + 3000;
     setTimeout(() => V.render(), 3100);
   };
-  document.addEventListener('visibilitychange', () => !document.hidden && hush());
+  const resumed = () => {
+    if (!resuming) return;
+    resuming = false;
+    clearTimeout(resumeT);
+    hush();
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    resuming = true;
+    clearTimeout(resumeT);
+    resumeT = setTimeout(resumed, 15000);
+  });
+  window.addEventListener('naqra:synced', resumed);
   window.addEventListener('naqra:fresh', hush);
   // the first refresh is waited for a few seconds online (a refresh that fails must not leave a thread unplaced)
   const HOLD = 8000;
@@ -785,7 +798,7 @@
         lastDay = dk;
         cont = false;
       }
-      if (m.id === st.mark) {
+      if (m.id === st.mark && !st.wait) {
         rows.push(`<div class="new-line" id="nl-${key}" role="separator"><span>${L('جديد', 'New', 'جديد')}</span></div>`);
         cont = false;
       }
@@ -850,8 +863,15 @@
   V.after.push((root) => {
     for (const m of root.querySelectorAll('.msgs')) {
       const st = m.id.startsWith('msgs-') && TH.get(m.id.slice(5));
-      // opened before the messages loaded: placed (at the end or the «جديد» line) when they come
-      if (st && st.wait) continue;
+      // held for the first refresh: shown at its bottom meanwhile (no «جديد» line yet, nothing read), placed (at the
+      // end or the line) when it lands
+      if (st && st.wait) {
+        if (!m.dataset.rtHold) {
+          m.dataset.rtHold = '1';
+          m.scrollTop = m.scrollHeight;
+        }
+        continue;
+      }
       if (!m.dataset.rtInit || (st && st.place)) {
         m.dataset.rtInit = '1';
         if (st) st.place = false;
