@@ -135,6 +135,19 @@ async function clearOfAll(p, pg, want = []) {
   assert(!r.hit.length, 'a button on the words or a mark: ' + JSON.stringify(r.hit.slice(0, 4)));
   return `p.${pg}: ${r.n} lines, marks ${r.marks.join('/') || '-'}, ${r.bs.join(', ')} (circle/touch), ${r.probed} points hit-tested`;
 }
+/** Where page pg's button k sits, in the page's own px (its CSS vars): circle size s, touch area t, whether the circle
+ *  is in its column's corner (its outer side at the column's edge, ±3px: previous at the start edge, next at the end)
+ *  and whether it is on the paper */
+const fitOf = (p, pg, k) =>
+  p.evaluate(([pg, k]) => {
+    const el = document.querySelector(`.pg[data-p="${pg}"]`), cs = getComputedStyle(el), v = k === 'pv' ? 'tbv' : 'tbn';
+    const num = (n) => parseFloat(el.style.getPropertyValue(`--${v}-${n}`));
+    const w = parseFloat(el.style.width), h = parseFloat(el.style.height), x = num('x'), y = num('y'), s = num('s'), t = num('t');
+    const rtl = !el.closest('.rd-pages').classList.contains('ltr'), right = (k === 'pv') === rtl;
+    const edge = (parseFloat(cs.getPropertyValue(right ? '--tx1' : '--tx0')) / 100) * w;
+    const inCol = Math.abs((right ? x + s / 2 : x - s / 2) - edge) <= 3;
+    return { s, t, x: Math.round(x), y: Math.round(y), edge: Math.round(edge), inCol, onPaper: x - s / 2 >= 0 && x + s / 2 <= w && y - s / 2 >= 0 && y + s / 2 <= h };
+  }, [pg, k]);
 const uiOff = (p) => p.evaluate(() => document.querySelector('#reader .rd').classList.contains('ui-off'));
 /** Bars hidden (off) or shown, by a single tap in the middle of the page */
 async function setBars(p, off) {
@@ -417,7 +430,11 @@ async function addBook(p, file, lang) {
       await painted(q, 7);
       await bringTo(q, 7, 'pv');
       assert(await btn(q, 7, 'pv'), 'upright scroll: ' + JSON.stringify(await btns(q)));
-      await clearOfAll(q, 7);
+      const c7 = await clearOfAll(q, 7);
+      // a normal page: the circle stays in its column's corner, its touch area close to 44px (scrolling cuts it at
+      // the page's band)
+      const k7 = await fitOf(q, 7, 'pv');
+      assert(k7.inCol && k7.t >= 38, 'upright scroll, previous: ' + JSON.stringify(k7) + ' ' + c7);
       await shot(q, 'up-scroll-night');
       await q.evaluate(() => window.A.R._way('paged'));
       await T(1500);
@@ -445,7 +462,7 @@ async function addBook(p, file, lang) {
     // a heading mark by its first line and a reaction by its last, beside the corners the buttons go to
     const tight = async (pg, what, want = ['hdm', 'rx-m']) => {
       await painted(q, pg);
-      await until(q, 'the marks on page ' + pg, (pg) => !!document.querySelector(`.pg[data-p="${pg}"] .hdm`) && !!document.querySelector(`.pg[data-p="${pg}"] .rx-m`), pg);
+      if (want.length) await until(q, 'the marks on page ' + pg, (pg) => !!document.querySelector(`.pg[data-p="${pg}"] .hdm`) && !!document.querySelector(`.pg[data-p="${pg}"] .rx-m`), pg);
       await T(400); // placed again a frame after the overlay (tbQueue)
       const got = [];
       for (const k of ['pv', 'nx']) {
@@ -519,6 +536,68 @@ async function addBook(p, file, lang) {
       await T(800);
       return out.join(' | ');
     }, ['tightOn']);
+
+    await step('Margins of about 20px (10 mm, sideways «صفحة صفحة»): both circles in their column corner, touch areas close to 44px', async () => {
+      const PDF = path.join(os.tmpdir(), 'naqra-mid-turn.pdf');
+      await Tight.make(browser, PDF, { v: 10, h: 10 });
+      ctx.mid = await addBook(q, PDF, 'ar');
+      await openBook(q, ctx.mid, 3);
+      await q.evaluate(() => window.A.R._way('paged'));
+      await T(900);
+      const r = await tight(3, 'sideways paged', []);
+      const m = await q.evaluate(async () => {
+        const ls = ((await window.A.R._lines(3)) || []).filter((l) => l.b > l.t);
+        const P = document.querySelector('.pg[data-p="3"]').getBoundingClientRect();
+        return Math.round(Math.min(...ls.map((l) => l.t)) * P.height);
+      });
+      assert(m >= 14 && m <= 30, 'the top margin is about 20px: ' + m);
+      const out = [];
+      for (const k of ['pv', 'nx']) {
+        const f = await fitOf(q, 3, k);
+        assert(f.inCol && f.t >= 40, k + ': ' + JSON.stringify(f));
+        out.push(`${k} ${f.s}/${f.t}px`);
+      }
+      await shot(q, 'mid-land-paged');
+      return `top margin ${m}px: ${out.join(', ')}; ${r}`;
+    }, ['ar']);
+
+    await step('No margin at all (0.5 mm): no spot on the paper, so the buttons go beside it, never on a line (sideways and upright page by page, scrolling, «صفحتين»)', async () => {
+      const PDF = path.join(os.tmpdir(), 'naqra-bare-turn.pdf');
+      await Tight.make(browser, PDF, { v: 0.5, h: 0.5 });
+      ctx.bare = await addBook(q, PDF, 'ar');
+      const out = [];
+      await openBook(q, ctx.bare, 3);
+      await q.evaluate(() => window.A.R._way('paged'));
+      await T(900);
+      out.push('land ' + (await tight(3, 'sideways paged', [])));
+      await shot(q, 'bare-land-paged');
+      await q.setViewportSize({ width: 390, height: 844 });
+      await T(1200);
+      await q.evaluate(() => window.A.R.goTo(4));
+      await T(900);
+      out.push('up ' + (await tight(4, 'upright paged', [])));
+      await setBars(q, true);
+      await shot(q, 'bare-up-paged');
+      await setBars(q, false);
+      await q.evaluate(() => window.A.R._way('scroll'));
+      await T(1200);
+      await q.evaluate(() => window.A.R.goTo(3));
+      await T(1500);
+      out.push('scroll ' + (await tight(3, 'upright scroll', [])));
+      await shot(q, 'bare-up-scroll');
+      await q.setViewportSize({ width: 844, height: 390 });
+      await T(1000);
+      await q.evaluate(() => window.A.R._way('spread'));
+      await T(1200);
+      await q.evaluate(() => window.A.R.goTo(4));
+      await T(1200);
+      const s = await q.evaluate(() => window.A.R._spread());
+      for (const pg of s.pages) out.push('spread ' + (await tight(pg, 'spread', [])));
+      await shot(q, 'bare-land-spread');
+      await q.evaluate(() => window.A.R._way('paged'));
+      await T(800);
+      return out.join(' | ');
+    }, ['ar']);
 
     await step('Settings «زراير التقليب» off: none on the pages; kept after a reload; on again', async () => {
       await q.evaluate(() => window.A.R.isOpen() && window.A.R.close(true));
