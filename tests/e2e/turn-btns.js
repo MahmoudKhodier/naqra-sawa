@@ -8,15 +8,19 @@
  *   - none on the first page (previous) or the last (next), while the highlighter or the pen is on, on «صفحة نضيفة»
  *   - Settings «زراير التقليب» hides them and is kept (rdTurnBtns)
  *   - a laptop with a mouse: the round arrows beside a whole page, the page buttons once zoomed in
+ *   - a page cut tight (mocks/tight-book.js), a heading by its first line and a reaction by its last: neither circle
+ *     nor touch area on a line or a mark (boxes and the browser's hit test), sideways, upright, scrolling, «صفحتين»
  *   Pictures in $SHOTS (default tests/e2e/shots/turn-btns).
  *
  *   node tests/e2e/turn-btns.js        # PASS/FAIL per step, exit 1 on any FAIL
  */
 'use strict';
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { execSync } = require('child_process');
 const H = require('./harness');
+const Tight = require('./mocks/tight-book');
 
 function loadPlaywright() {
   try {
@@ -79,21 +83,57 @@ async function painted(p, pg) {
   await until(p, 'page ' + pg + ' painted', (pg) => !!document.querySelector(`.pg[data-p="${pg}"] canvas`), pg, 20000);
   await T(500);
 }
-/** None of page pg's lines of words under a button of that page (fractions of the page) */
-async function clearOfWords(p, pg) {
-  const r = await p.evaluate(async (pg) => {
+/** Neither the circle nor the touch area of page pg's buttons on a line of its words or on a mark (fails when no
+ *  lines were found): by their boxes (the touch area's box as the page lays it out, its ::after), and by the browser's
+ *  own hit test at the points of each line and mark inside that box. want: marks that must be on the page. */
+const MARKS = '.hdm, .rx-m, .pill-edge, .pl-tab, .pinb, .hl-tag, .pg-mark, .mt, .mg-grp, .inko-f';
+async function clearOfAll(p, pg, want = []) {
+  const r = await p.evaluate(async ([pg, MARKS]) => {
     const ls = (await window.A.R._lines(pg)) || [];
+    const el = document.querySelector(`.pg[data-p="${pg}"]`);
+    const P = el.getBoundingClientRect();
+    const lines = ls.filter((l) => l.b > l.t).map((l) => ({ what: 'line «' + (l.s || '').slice(0, 10) + '»', x0: P.left + l.x0 * P.width, y0: P.top + l.t * P.height, x1: P.left + l.x1 * P.width, y1: P.top + l.b * P.height }));
+    const marks = [...el.querySelectorAll(MARKS)].map((m) => [m, m.getBoundingClientRect()]).filter(([, b]) => b.width > 0 && b.height > 0).map(([m, b]) => ({ what: m.classList[0], x0: b.left, y0: b.top, x1: b.right, y1: b.bottom }));
     const bs = window.A.R._turnBtns().filter((b) => b.p === pg);
+    const els = { pv: el.querySelector('.pg-turn.pv'), nx: el.querySelector('.pg-turn.nx') };
     const hit = [];
+    let probed = 0;
     for (const b of bs) {
-      const x0 = b.px / b.pw, x1 = (b.px + b.w) / b.pw, y0 = b.py / b.ph, y1 = (b.py + b.h) / b.ph;
-      for (const l of ls) if (l.x0 < x1 && l.x1 > x0 && l.t < y1 && l.b > y0) hit.push({ k: b.k, l: [l.x0, l.t, l.x1, l.b].map((v) => +v.toFixed(3)), s: (l.s || '').slice(0, 20) });
+      const [t0, u0, t1, u1] = b.touch; // the touch area's box
+      for (const o of lines.concat(marks)) {
+        const box = o.x0 < b.x + b.w && o.x1 > b.x && o.y0 < b.y + b.h && o.y1 > b.y;
+        const touch = o.x0 < t1 - 0.5 && o.x1 > t0 + 0.5 && o.y0 < u1 - 0.5 && o.y1 > u0 + 0.5;
+        if (box || touch) hit.push({ k: b.k, what: o.what, circle: box, touch, btn: [b.x, b.y, b.w].map(Math.round), area: b.touch.map(Math.round), it: [o.x0, o.y0, o.x1, o.y1].map(Math.round) });
+        // the hit test: every 2px of it inside the touch area's box and the circle's, where that is on the screen
+        let pressed = null;
+        const X0 = Math.min(t0, b.x), Y0 = Math.min(u0, b.y), X1 = Math.max(t1, b.x + b.w), Y1 = Math.max(u1, b.y + b.h);
+        for (let y = Math.max(o.y0, Y0) + 0.5; y < Math.min(o.y1, Y1) && !pressed; y += 2) {
+          for (let x = Math.max(o.x0, X0) + 0.5; x < Math.min(o.x1, X1) && !pressed; x += 2) {
+            if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+            probed++;
+            const at = document.elementFromPoint(x, y);
+            if (at && at.closest('.pg-turn') === els[b.k]) pressed = [Math.round(x), Math.round(y)];
+          }
+        }
+        if (pressed) hit.push({ k: b.k, what: o.what, pressed });
+      }
+      // and that box is where a finger presses it: its middle and 4px inside its sides, where on the page on screen
+      const mx = (t0 + t1) / 2, my = (u0 + u1) / 2;
+      for (const [x, y] of [[mx, my], [t0 + 4, my], [t1 - 4, my], [mx, u0 + 4], [mx, u1 - 4]]) {
+        if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+        const at = document.elementFromPoint(x, y);
+        if (!at || at.closest('.pg') !== el) continue; // under a bar, or off what scrolling shows of the page (clipped)
+        probed++;
+        if (at.closest('.pg-turn') !== els[b.k]) hit.push({ k: b.k, what: 'not pressed inside its touch area', at: [Math.round(x), Math.round(y)], el: at.className && String(at.className).slice(0, 30) });
+      }
     }
-    return { n: ls.length, bs: bs.length, hit };
-  }, pg);
-  assert(r.bs > 0, 'no buttons on page ' + pg);
-  assert(!r.hit.length, 'a button over the words: ' + JSON.stringify(r.hit));
-  return r;
+    return { n: lines.length, marks: [...new Set(marks.map((m) => m.what))], bs: bs.map((b) => `${b.k} ${Math.round(b.w)}/${Math.round(b.t)}px`), probed, hit };
+  }, [pg, MARKS]);
+  assert(r.n > 0, 'no lines of words found on page ' + pg);
+  assert(r.bs.length > 0, 'no buttons on page ' + pg);
+  for (const m of want) assert(r.marks.includes(m), `no ${m} on page ${pg}: ${JSON.stringify(r.marks)}`);
+  assert(!r.hit.length, 'a button on the words or a mark: ' + JSON.stringify(r.hit.slice(0, 4)));
+  return `p.${pg}: ${r.n} lines, marks ${r.marks.join('/') || '-'}, ${r.bs.join(', ')} (circle/touch), ${r.probed} points hit-tested`;
 }
 const uiOff = (p) => p.evaluate(() => document.querySelector('#reader .rd').classList.contains('ui-off'));
 /** Bars hidden (off) or shown, by a single tap in the middle of the page */
@@ -129,7 +169,7 @@ async function addBook(p, file, lang) {
   const ids0 = await p.evaluate(() => [...window.A.S.books.keys()]);
   const n0 = ids0.length;
   await p.locator('[data-act="add-book"]:visible').first().click();
-  await p.setInputFiles('#ab-file', path.join(H.FIXTURES, file));
+  await p.setInputFiles('#ab-file', path.isAbsolute(file) ? file : path.join(H.FIXTURES, file));
   await p.waitForSelector('#ab-form', { timeout: 30000 });
   await p.selectOption('#ab-lang', lang);
   await p.click('#ab-form button.btn.big');
@@ -188,7 +228,7 @@ async function addBook(p, file, lang) {
         return [b.getBoundingClientRect().width, parseFloat(a.width), parseFloat(a.height)];
       });
       assert(hit[1] >= 43.5 && hit[2] >= 43.5, 'touch area: ' + JSON.stringify(hit));
-      await clearOfWords(q, 5);
+      await clearOfAll(q, 5);
       ctx.fitW = nx.w;
       ctx.paged = 1;
       return `size ${nx.w}px on a ${Math.round(nx.pw)}px page, touch ${hit[1]}×${hit[2]}`;
@@ -235,7 +275,7 @@ async function addBook(p, file, lang) {
       await bringTo(q, 5, 'pv');
       const pv = await btn(q, 5, 'pv');
       assert(pv && pv.w > ctx.fitW, 'previous at 245%: ' + JSON.stringify({ pv, fitW: ctx.fitW }));
-      await clearOfWords(q, 5);
+      await clearOfAll(q, 5);
       await shot(q, 'land-245-top-night');
       await bringTo(q, 5, 'nx');
       const nx = await btn(q, 5, 'nx');
@@ -322,7 +362,7 @@ async function addBook(p, file, lang) {
       assert(pv && nx, 'both: ' + JSON.stringify(await btns(q)));
       assert(pv.py < pv.ph * 0.3 && pv.px + pv.w / 2 < pv.pw / 2, 'previous not top left: ' + JSON.stringify(pv));
       assert(nx.py > nx.ph * 0.7 && nx.px + nx.w / 2 > nx.pw / 2, 'next not bottom right: ' + JSON.stringify(nx));
-      await clearOfWords(q, 4);
+      await clearOfAll(q, 4);
       await q.locator('.pg[data-p="4"] .pg-turn.nx').tap();
       await until(q, 'page 5', () => window.A.R.current().page === 5);
       return 'tap → 5';
@@ -377,7 +417,7 @@ async function addBook(p, file, lang) {
       await painted(q, 7);
       await bringTo(q, 7, 'pv');
       assert(await btn(q, 7, 'pv'), 'upright scroll: ' + JSON.stringify(await btns(q)));
-      await clearOfWords(q, 7);
+      await clearOfAll(q, 7);
       await shot(q, 'up-scroll-night');
       await q.evaluate(() => window.A.R._way('paged'));
       await T(1500);
@@ -393,13 +433,92 @@ async function addBook(p, file, lang) {
       await setBars(q, true);
       const b2 = (await btns(q)).filter((b) => b.p === c);
       assert(b2.length === 2 && b2.every((b) => b.y >= 0 && b.y + b.h <= 844), 'off the screen: ' + JSON.stringify(b2));
-      await clearOfWords(q, c);
+      await clearOfAll(q, c);
       await shot(q, 'up-paged-day');
       await setBars(q, false);
       await q.setViewportSize({ width: 844, height: 390 });
       await T(1000);
       return `page ${c}: ${pv.w}px`;
     }, ['ar']);
+
+    // A page cut tight (a scan, a cheap print): the words 2.5 mm from the top and the foot and 7 mm from the sides,
+    // a heading mark by its first line and a reaction by its last, beside the corners the buttons go to
+    const tight = async (pg, what, want = ['hdm', 'rx-m']) => {
+      await painted(q, pg);
+      await until(q, 'the marks on page ' + pg, (pg) => !!document.querySelector(`.pg[data-p="${pg}"] .hdm`) && !!document.querySelector(`.pg[data-p="${pg}"] .rx-m`), pg);
+      await T(400); // placed again a frame after the overlay (tbQueue)
+      const got = [];
+      for (const k of ['pv', 'nx']) {
+        if (!(await btn(q, pg, k))) continue;
+        await bringTo(q, pg, k);
+        got.push(await clearOfAll(q, pg, want));
+      }
+      assert(got.length, what + ': no buttons on page ' + pg + ': ' + JSON.stringify(await btns(q)));
+      return got[got.length - 1];
+    };
+    await step('A tightly cut page, sideways «صفحة صفحة»: both buttons on, neither circle nor touch area on a line, the heading or the reaction', async () => {
+      const PDF = path.join(os.tmpdir(), 'naqra-tight-turn.pdf');
+      await Tight.make(browser, PDF);
+      ctx.tight = await addBook(q, PDF, 'ar');
+      await openBook(q, ctx.tight, 3);
+      await q.evaluate(() => window.A.R._way('paged'));
+      await T(900);
+      await painted(q, 3);
+      // a heading on the first line and a reaction on the last, on pages 2–5
+      await q.evaluate(async (b) => {
+        const { D, R, S } = window.A;
+        const at = new Date().toISOString();
+        for (let p = 2; p <= 5; p++) {
+          const ls = ((await R._lines(p)) || []).filter((l) => l.b > l.t).sort((u, v) => u.t - v.t);
+          if (!ls.length) continue;
+          const mid = (l) => (l.t + l.b) / 2;
+          await D.set(`heads/tb-h${p}`, { b, page: p, y: mid(ls[0]), l: 2, t: 'باب الرحلة', by: S.me, at });
+          await D.set(`reacts/tb-r${p}`, { b, page: p, y: Math.round(mid(ls[ls.length - 1]) * 40) / 40, e: '❤️', by: S.me, at });
+        }
+      }, ctx.tight);
+      const n = await q.evaluate(async () => ((await window.A.R._lines(3)) || []).length);
+      assert(n >= 20, 'the tight page has lines: ' + n);
+      const pv = await btn(q, 3, 'pv'), nx = await btn(q, 3, 'nx');
+      assert(pv && nx, 'both buttons on: ' + JSON.stringify(await btns(q)));
+      const r = await tight(3, 'sideways paged');
+      await shot(q, 'tight-land-paged');
+      await setBars(q, true);
+      await q.locator('.pg[data-p="3"] .pg-turn.nx').tap();
+      await until(q, 'page 4', () => window.A.R.current().page === 4);
+      ctx.tightOn = 1;
+      return r + '; a tap → 4';
+    }, ['ar']);
+
+    await step('The tight page upright (390×844) in «صفحة صفحة» and «تمرير», and sideways in «صفحتين»', async () => {
+      const out = [];
+      await q.setViewportSize({ width: 390, height: 844 });
+      await T(1200);
+      await q.evaluate(() => window.A.R.goTo(4));
+      await T(900);
+      out.push(await tight(4, 'upright paged'));
+      await setBars(q, true);
+      await shot(q, 'tight-up-paged');
+      await setBars(q, false);
+      await q.evaluate(() => window.A.R._way('scroll'));
+      await T(1200);
+      await q.evaluate(() => window.A.R.goTo(3));
+      await T(900);
+      out.push(await tight(3, 'upright scroll'));
+      await shot(q, 'tight-up-scroll');
+      await q.setViewportSize({ width: 844, height: 390 });
+      await T(1000);
+      await q.evaluate(() => window.A.R._way('spread'));
+      await T(1200);
+      await q.evaluate(() => window.A.R.goTo(4));
+      await T(1200);
+      const s = await q.evaluate(() => window.A.R._spread());
+      assert(s.on && s.pages.length === 2, 'spread: ' + JSON.stringify(s));
+      for (const pg of s.pages) out.push(await tight(pg, 'spread'));
+      await shot(q, 'tight-land-spread');
+      await q.evaluate(() => window.A.R._way('paged'));
+      await T(800);
+      return out.join(' | ');
+    }, ['tightOn']);
 
     await step('Settings «زراير التقليب» off: none on the pages; kept after a reload; on again', async () => {
       await q.evaluate(() => window.A.R.isOpen() && window.A.R.close(true));
