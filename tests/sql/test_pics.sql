@@ -87,8 +87,9 @@ $$;
 grant execute on all functions in schema t to public;
 
 select t.ok(exists (select 1 from storage.buckets where id = 'pics' and public = false and file_size_limit = 2097152
-                     and allowed_mime_types = '{image/webp,image/jpeg,image/png}'),
-            'pics: (structure) private pics bucket (2 MB, webp/jpeg/png)');
+                     and allowed_mime_types @> '{image/webp,image/jpeg,image/png}'
+                     and not allowed_mime_types && '{image/gif,image/svg+xml,text/html}'),
+            'pics: (structure) private pics bucket (2 MB, webp/jpeg/png; audio for voice notes: test_voice.sql)');
 
 -- ---------------------------------------------------------------------
 -- setup

@@ -39,6 +39,29 @@ public class AppUpdatePlugin extends Plugin {
         call.resolve(r);
     }
 
+    /**
+     * Whether this build's manifest asks for a permission ({name}) → {yes}. voice.js asks for RECORD_AUDIO before
+     * recording: an APK from before it (no such method there either) says «حدّث التطبيق عشان تسجّل».
+     */
+    @PluginMethod
+    public void declares(PluginCall call) {
+        String name = call.getString("name", "");
+        boolean yes = false;
+        try {
+            PackageInfo pi = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), PackageManager.GET_PERMISSIONS);
+            if (pi.requestedPermissions != null) {
+                for (String p : pi.requestedPermissions) {
+                    if (p.equals(name)) yes = true;
+                }
+            }
+        } catch (Exception e) {
+            yes = false;
+        }
+        JSObject r = new JSObject();
+        r.put("yes", yes);
+        call.resolve(r);
+    }
+
     /** Opens the system screen where the person allows installs from this app. */
     @PluginMethod
     public void openInstallSettings(PluginCall call) {

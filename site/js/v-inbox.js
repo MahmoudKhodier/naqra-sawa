@@ -44,7 +44,7 @@
     for (const p of S.pokes.values()) if (p.to === me && p.from !== me && !(p.kind !== 'cheer' && notMine(p.b))) out.push({ t: p.at, kind: p.kind === 'cheer' ? 'cheer' : 'poke', who: p.from, b: p.b, wid: p.wid, why: p.why || '' });
     const mine = new Set(S.msgs.filter((m) => m.by === me).map((m) => m.id));
     // chapters' discussions were taken out (2026-11-28): replies left in them have nowhere to open
-    for (const m of S.msgs) if (m.re && mine.has(m.re) && m.by !== me && !/^hd-/.test(m.ch || '')) out.push({ t: m.at, kind: 'msgreply', who: m.by, b: m.b, ch: m.ch || 'gen', text: m.text });
+    for (const m of S.msgs) if (m.re && mine.has(m.re) && m.by !== me && !/^hd-/.test(m.ch || '')) out.push({ t: m.at, kind: 'msgreply', who: m.by, b: m.b, ch: m.ch || 'gen', text: (A.Voice && A.Voice.quote(m)) || m.text });
     for (const b of S.books.values()) if (b.addedBy && b.addedBy !== me && b.addedAt) out.push({ t: b.addedAt, kind: 'book', who: b.addedBy, b: b.id, book: b });
     // headings others put in a book's contents (one line per person, book and day), when I use «الفهرس»
     if (A.Hd && A.Hd.on()) {

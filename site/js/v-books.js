@@ -708,7 +708,7 @@
     return true;
   };
   // a quoted message's words: a picture message with no words of its own reads «📷 صورة» (pics.js)
-  const quoteOf = (m) => (A.Pics ? A.Pics.quote(m) : String(m.text || ''));
+  const quoteOf = (m) => (A.Voice && A.Voice.quote(m)) || (A.Pics ? A.Pics.quote(m) : String(m.text || ''));
   const thMsgs = (b, ch) => S.msgs.filter((m) => m.b === b && (m.ch || 'gen') === ch);
   // the same 30px as V.patch keeping a list at its bottom: a message counted read is one it scrolls into view
   const atEnd = (box) => box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
@@ -811,7 +811,8 @@
         <div class="bub">${cont ? '' : `<header><b data-act="member" data-uid="${esc(m.by)}">${esc(D.name(m.by))}</b>${m.kind === 'ai' ? `<span class="kind">${icon('claude')}Claude</span>` : ''}<small>${L.ago(m.at)}</small>${V.editedTag(m)}</header>`}
           ${re ? `<button type="button" class="re" dir="auto" data-act="msg-jump" data-mid="${esc(re.id)}" aria-label="${L('روح للرسالة دي', 'Go to this message', 'انتقل إلى هذه الرسالة')}"><b>${esc(D.name(re.by))}</b> ${esc(quoteOf(re).slice(0, 90))}</button>` : ''}
           ${m.pics && A.Pics ? A.Pics.bubble(m, ch) : ''}
-          ${A.Pics && A.Pics.hideText(m) ? '' : `<p dir="auto">${esc(m.text)}</p>`}
+          ${m.aud && A.Voice ? A.Voice.bubble(m) : ''}
+          ${(A.Pics && A.Pics.hideText(m)) || (A.Voice && A.Voice.hideText(m)) ? '' : `<p dir="auto">${esc(m.text)}</p>`}
           ${reacts.length && V.rxPill ? `<div class="reacts">${V.rxPill('msg', m.id, { cls: 'sm' })}</div>` : ''}
         </div>
         ${D.canWrite() ? `<button class="ib sm msg-more" data-act="msg-menu" data-mid="${esc(m.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button>` : ''}
@@ -827,6 +828,7 @@
         ${replyTo ? `<div class="replying">${icon('chat')}<span dir="auto">${L('رد على', 'Replying to', 'ردًا على')} <b>${esc(D.name(replyTo.by))}</b>: ${esc(quoteOf(replyTo).slice(0, 60))}</span><button type="button" class="ib sm" data-act="cancel-reply" aria-label="${L('إلغاء', 'Cancel')}">${icon('close')}</button></div>` : ''}
         ${A.Pics ? A.Pics.tray(b, ch, key) : ''}
         ${A.Pics ? A.Pics.button(b, ch, key) : ''}
+        ${A.Voice ? A.Voice.tile(b, ch, key) : ''}
         <textarea id="in-${key}" rows="1" dir="auto" maxlength="${U.MAX.msg}" placeholder="${opts.placeholder || L('اكتب رسالة…', 'Write a message…')}"></textarea>
         <button class="btn icon-only" aria-label="${L('ابعت', 'Send', 'أرسل')}">${icon('send', 'flip-rtl')}</button></form>` : ''}
     </div>`;
@@ -988,6 +990,8 @@
     const anchor = document.querySelector(`.msg[data-mid="${CSS.escape(m.id)}"] .bub`) || a;
     const items = V.rxOpen ? [{ ic: 'heart', t: `👍❤️😂 ${L('تفاعل', 'React', 'تفاعل')}`, fn: () => setTimeout(() => V.rxOpen(anchor, 'msg', m.id), 250) }] : [];
     items.unshift({ ic: 'chat', t: L('رد', 'Reply'), fn: () => { V.replyTo = { key, mid: m.id }; V.render(); setTimeout(() => { const t = document.getElementById('in-' + key); t && t.focus(); }, 50); } });
+    // a voice note (voice.js): no edit; deleted by its author, the owner or admins, its file with it
+    if (m.aud && A.Voice) return V.menu(A.Voice.menu(m, items));
     // a picture message with no words: editing starts empty, and an emptied box puts the stand-in back (pt)
     const stand = A.Pics && A.Pics.hideText(m);
     if (m.by === S.me && m.kind !== 'ai') items.push({ ic: 'edit', t: m.pics && stand ? L('اكتب كلام مع الصور', 'Add words to the pictures', 'أضف كلامًا إلى الصور') : L('عدّل الرسالة', 'Edit message'), fn: () => V.editText({ title: L('عدّل رسالتك', 'Edit your message'), value: stand ? '' : m.text, max: U.MAX.msg, allowEmpty: !!(m.pics && m.pics.length), onSave: (text) => (m.pics && !String(text).trim() ? D.update(`msgs/${m.id}`, { text: A.Pics.standIn(m.pics.length), pt: 1, edited: U.nowIso() }) : D.update(`msgs/${m.id}`, Object.assign({ text, edited: U.nowIso() }, m.pt ? { pt: 0 } : {}))) }) });
