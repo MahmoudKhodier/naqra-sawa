@@ -54,20 +54,53 @@
      day it was set and, once taken off, only until the day before; dates are added for today or later. On a day
      off nothing is expected: portions skip it, streaks wait over it, goals and quests don't count it. Reading on
      it still counts as usual. Owner and admins set it (circle settings, or a day in the plan calendar). */
-  G.offCfg = (c = S.circle) => {
-    const o = (c && c.off) || {};
+  const offParse = (o) => {
+    o = (o && typeof o === 'object' && o) || {};
     const dates = new Set((Array.isArray(o.dates) ? o.dates : []).filter((d) => /^\d{4}-\d\d-\d\d$/.test(d)));
     const weekly = (Array.isArray(o.weekly) ? o.weekly : []).filter((w) => w && w.d >= 0 && w.d <= 6 && w.from).map((w) => ({ d: +w.d, from: w.from, to: w.to || '' }));
-    return { dates, weekly, none: !dates.size && !weekly.length };
+    return { dates, weekly };
+  };
+  /* A book's own days off (round 48, «الكتاب ده بس»): book.off = {dates, weekly}, the same shape as the circle's.
+     G.offCfg(c, book) = the circle's days off and that book's own; without a book, the circle's alone. */
+  G.offCfg = (c = S.circle, book) => {
+    const a = offParse(c && c.off);
+    if (book && book.off) {
+      const b = offParse(book.off);
+      for (const d of b.dates) a.dates.add(d);
+      a.weekly = a.weekly.concat(b.weekly);
+    }
+    return { dates: a.dates, weekly: a.weekly, none: !a.dates.size && !a.weekly.length };
+  };
+  /* A book's days off: the circle's + its own. Everything about one book takes these: its portions' dates, its
+     calendar, its catch-up and rest days, its Today card, its widget line, its reading quest, its forecast. */
+  G.bookOffCfg = (book, c = S.circle) => G.offCfg(c, book);
+  /* The book's own days off only ({dates, weekly}), for the «أيام الإجازة» sheet. */
+  G.bookOwnOff = (book) => offParse(book && book.off);
+  G.hasOwnOff = (book) => {
+    const o = book && book.off;
+    return !!o && ((Array.isArray(o.dates) && o.dates.length > 0) || (Array.isArray(o.weekly) && o.weekly.length > 0));
+  };
+  /* A member's own days off (the streak, its first 7 days, the reminder): a day the circle is off, or a day off for
+     EVERY book the member reads with the circle (G.reads; circle books being read). One book off on its own leaves
+     the others to read, so the streak doesn't wait over it. The same on every phone (books and prog are shared). */
+  G.memberOffCfg = (uid = S.me) => {
+    const base = G.offCfg();
+    const mine = [...S.books.values()].filter((b) => b && !A.D.isPrivate(b.id) && (b.status || 'reading') === 'reading' && G.reads(b, uid));
+    if (!mine.length || !mine.some(G.hasOwnOff)) return base;
+    return Object.assign({}, base, { all: mine.map((b) => G.bookOffCfg(b)), none: false });
   };
   G.isOff = (d, cfg = G.offCfg()) => {
     if (cfg.none) return false;
     if (cfg.dates.has(d)) return true;
-    if (!cfg.weekly.length) return false;
-    const dow = U.parseD(d).getDay();
-    return cfg.weekly.some((w) => w.d === dow && d >= w.from && (!w.to || d <= w.to));
+    if (cfg.weekly.length) {
+      const dow = U.parseD(d).getDay();
+      if (cfg.weekly.some((w) => w.d === dow && d >= w.from && (!w.to || d <= w.to))) return true;
+    }
+    return !!(cfg.all && cfg.all.length && cfg.all.every((c) => G.isOff(d, c)));
   };
   G.offToday = () => G.isOff(U.today());
+  // today off for this book (the circle's day off or its own)
+  G.bookOffToday = (book) => G.isOff(U.today(), G.bookOffCfg(book));
   /* Weekly days off in force now (for the settings and texts): [5] for «كل جمعة». */
   G.offWeekdays = (cfg = G.offCfg(), day = U.today()) => [...new Set(cfg.weekly.filter((w) => day >= w.from && (!w.to || day <= w.to)).map((w) => w.d))].sort();
   /* Reading days from a to b, both included. */
@@ -154,7 +187,7 @@
   };
   /* A catch-up day of a book: a reading day inside its plan with no portion on it (a day the plan left empty so
      the circle can catch up). */
-  G.gapDay = (book, d = U.today(), cfg = G.offCfg()) => {
+  G.gapDay = (book, d = U.today(), cfg = G.bookOffCfg(book)) => {
     const ws = G.wirds(book);
     if (!ws.length || d < ws[0].start || d > ws[ws.length - 1].due || G.isOff(d, cfg)) return false;
     return !ws.some((w) => d >= w.start && d <= w.due) && !G.restDay(book, d, cfg);
@@ -168,7 +201,7 @@
     for (; j < ws.length && ws[j].start <= d; j++) if (d <= ws[j].due) return -1;
     return j < ws.length && ws[j].fresh ? j : -1;
   };
-  G.restDay = (book, d = U.today(), cfg = G.offCfg()) => {
+  G.restDay = (book, d = U.today(), cfg = G.bookOffCfg(book)) => {
     const ws = G.wirds(book);
     if (!ws.length || G.isOff(d, cfg)) return false;
     const j = freshAfter(ws, d);
@@ -656,12 +689,13 @@
     const t = U.today();
     if (!left.some((w) => w.due < t)) return null;
     const end = ws[ws.length - 1].due;
+    const cfg = G.bookOffCfg(book);
     for (const k of [2, 3]) {
-      let d = G.nextOn(t), read = 0;
+      let d = G.nextOn(t, cfg), read = 0;
       for (let g = 0; g < 400 && d <= end; g++) {
         read += k;
         if (read >= left.filter((w) => w.due <= d).length) return { k, d, days: U.diffDays(t, d) };
-        d = G.nextOn(U.addDays(d, 1));
+        d = G.nextOn(U.addDays(d, 1), cfg);
       }
     }
     return null;
@@ -698,7 +732,7 @@
       if (w.due < t || w.due > end || (p && p.done && p.done[w.id])) continue;
       pages += w.to - w.from + 1 - U.rangesCountIn(G.seenOut(p), w.from, w.to);
     }
-    return Math.ceil(pages / Math.max(1, G.workDays(t, end))); // spread over the reading days only
+    return Math.ceil(pages / Math.max(1, G.workDays(t, end, G.bookOffCfg(book)))); // spread over the book's reading days only
   };
   G.wirdStatus = (book, w, uid = S.me) => {
     const p = A.D.prog(book.id, uid);
@@ -754,7 +788,7 @@
   };
   function weekStreak(s, sortedDays, today) {
     const n0 = G.streakPref(s.uid).n;
-    const offc = G.offCfg();
+    const offc = G.memberOffCfg(s.uid); // the circle's days off, or a day off in every book they read
     const needOf = (w) => Math.max(1, Math.min(n0, 7 - G.offInWeek(w, offc))); // days off make the week shorter
     const n = needOf(U.weekStart(today));
     const cur = U.weekStart(today);
@@ -850,7 +884,7 @@
   /* ---------- pace and finish-date forecast ---------- */
   /* Pages a day over the last 14 days (counting from the first day read, if that is later), or null when there
      is too little to go on (fewer than 3 reading days or 10 pages). */
-  G.pace = (uid = S.me) => {
+  G.pace = (uid = S.me, cfg = G.offCfg()) => {
     const m = S.members.get(uid);
     const days = (m && m.days) || {};
     const today = U.today();
@@ -860,7 +894,7 @@
     if (!keys.length) return null;
     let start = U.addDays(end, -13);
     if (keys[0] > start) start = keys[0];
-    const span = Math.max(1, G.workDays(start, end)); // days off don't slow the pace down
+    const span = Math.max(1, G.workDays(start, end, cfg)); // days off don't slow the pace down (a book's own too, for its forecast)
     let pages = 0, rdays = 0;
     for (const k of keys) {
       if (k < start) continue;
@@ -884,18 +918,19 @@
     const to = ws.length ? ws[ws.length - 1].to : sp.to;
     const left = Math.max(0, to - from + 1 - U.rangesCountIn(G.seenOut(p), from, to));
     if (!left) return null;
-    const pace = G.pace(uid);
+    const cfg = G.bookOffCfg(book);
+    const pace = G.pace(uid, cfg);
     if (!pace || pace.perDay <= 0) return null;
     const need = Math.ceil(left / pace.perDay);
     if (need > 730) return null;
     const today = U.today();
-    const date = G.addWork(pace.readToday ? today : U.addDays(today, -1), need); // counting reading days only
+    const date = G.addWork(pace.readToday ? today : U.addDays(today, -1), need, cfg); // counting the book's reading days only
     const out = { date, left, perDay: pace.perDay, perReadingDay: pace.perReadingDay, pace };
     const due = ws.length ? ws[ws.length - 1].due : null;
     if (due && due >= today) {
       out.due = due;
       out.diff = U.diffDays(date, due); // > 0: ahead of the plan
-      out.catchUp = Math.ceil(left / (G.workDays(pace.readToday ? U.addDays(today, 1) : today, due) || 1));
+      out.catchUp = Math.ceil(left / (G.workDays(pace.readToday ? U.addDays(today, 1) : today, due, cfg) || 1));
     }
     return out;
   };
@@ -1228,7 +1263,9 @@
       // Streak with protection: every 7 reading days in a row earn one "freeze" (max 2),
       // which automatically covers a missed day so the streak survives.
       const act = (d) => s.active.has(d);
-      const offc = G.offCfg();
+      // it waits over a day off for the circle, or a day off in every book this member reads with the circle
+      // (round 48: one book off on its own leaves the others to read)
+      const offc = G.memberOffCfg(s.uid);
       const sorted = [...s.active].sort();
       let run = 0, fz = 0, best = 0;
       s.frozen = [];

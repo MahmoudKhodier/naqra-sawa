@@ -375,7 +375,7 @@
     const members = G.readers(b); // «اقرا معاهم»: who finished what counts this book's readers only
     const per = G.typSize(ws);
     const even = ws.every((w) => w.to - w.from + 1 === per || w === ws[ws.length - 1]);
-    const every = G.wirdLen(ws[0]); // in reading days (a week-long one stays 7)
+    const every = G.wirdLen(ws[0], G.bookOffCfg(b)); // in reading days (a week-long one stays 7)
     // «٧–١٦ نوفمبر» when the plan starts and ends in the same month (one line beside «عدّل الخطة»)
     const d0 = ws[0].start, d1 = ws[ws.length - 1].due;
     const span = L.isAr() && d0.slice(0, 7) === d1.slice(0, 7) ? `${L.num(+d0.slice(8))}–${L.dayShort(d1)}` : '';
@@ -489,8 +489,8 @@
     for (const w of ws) for (let d = w.start; d <= w.due; d = U.addDays(d, 1)) if (!byDay.has(d)) byDay.set(d, w);
     const first = U.weekStart(ws[0].start);
     const lastDay = ws[ws.length - 1].due;
-    const offc = G.offCfg();
-    const canOff = (S.isOwner || S.canEdit) && D.canWrite();
+    const offc = G.bookOffCfg(b); // the circle's days off and this book's own (round 48)
+    const canOff = A.Off ? A.Off.canBook(b) : (S.isOwner || S.canEdit) && D.canWrite();
     const pastOk = A.Off ? A.Off.pastFrom() : today;
     const others = Math.max(1, members.filter((u) => u !== S.me).length);
     const typ = G.typSize(ws);
@@ -534,7 +534,7 @@
         if (!w) {
           // an empty day: a day off shows 🌴; the owner and admins can tap one to make it a day off
           rows += off || (canOff && d >= pastOk && d >= ws[0].start)
-            ? `<button class="wc-x${off ? ' off' : ''}${d === today ? ' today' : ''}" data-act="day-off" data-d="${d}" aria-label="${esc(L.day(d))}${off ? ' 🌴' : ''}">${dn}${off ? '🌴' : ''}</button>`
+            ? `<button class="wc-x${off ? ' off' : ''}${d === today ? ' today' : ''}" data-act="day-off" data-b="${esc(b.id)}" data-d="${d}" aria-label="${esc(L.day(d))}${off ? ' 🌴' : ''}">${dn}${off ? '🌴' : ''}</button>`
             : `<span class="wc-x${d === today ? ' today' : ''}">${d >= ws[0].start && d <= lastDay ? dn : ''}</span>`;
           continue;
         }
@@ -553,8 +553,8 @@
   function wirdList(b, ws, members) {
     const { myCur, fins, cls } = planCtx(b, members);
     const today = U.today();
-    const offc = G.offCfg();
-    const canOff = (S.isOwner || S.canEdit) && D.canWrite();
+    const offc = G.bookOffCfg(b); // the circle's days off and this book's own (round 48)
+    const canOff = A.Off ? A.Off.canBook(b) : (S.isOwner || S.canEdit) && D.canWrite();
     const done = ws.filter((w) => cls(w) === 'done');
     const faces = (w) => {
       const us = fins(w).filter((u) => u !== S.me);
@@ -603,7 +603,7 @@
         if (!G.isOff(d, offc) && G.restDay(b, d, offc)) {
           if (!restRow) h += `<button class="wl-off rest" data-act="rest-day" data-b="${esc(b.id)}" data-d="${d}"><span>⏸</span><span>${L(`استراحة — الورد ${L.num(w.n)} يبدأ ${esc(L.day(w.start))}`, `A break — portion ${w.n} starts ${esc(L.day(w.start))}`, `استراحة — يبدأ الورد ${L.num(w.n)} ${esc(L.day(w.start))}`)}</span></button>`;
           restRow = true;
-        } else if (G.isOff(d, offc)) h += `<${canOff ? 'button' : 'div'} class="wl-off" ${canOff ? `data-act="day-off" data-d="${d}"` : ''}><span>🌴</span><span>${esc(L.day(d))} — ${L('إجازة', 'Day off', 'إجازة')}</span></${canOff ? 'button' : 'div'}>`;
+        } else if (G.isOff(d, offc)) h += `<${canOff ? 'button' : 'div'} class="wl-off" ${canOff ? `data-act="day-off" data-b="${esc(b.id)}" data-d="${d}"` : ''}><span>🌴</span><span>${esc(L.day(d))} — ${L('إجازة', 'Day off', 'إجازة')}</span></${canOff ? 'button' : 'div'}>`;
         else h += `<button class="wl-off gap" data-act="gap-day" data-b="${esc(b.id)}" data-d="${d}"><span>🔄</span><span>${esc(L.day(d))} — ${L('يوم تعويض: الحق اللي فاتك', 'Catch-up day', 'يوم تعويض: الحق ما فاتك')}</span></button>`;
       }
       prevDue = w.due;
@@ -926,7 +926,7 @@
               end (dated after the last one, skipping days off), or the last ones get shorter / go;
      'spread' the ones after share the difference, each a page or so, the plan's end stays.
      The plan before is ws0; null when it can't be done (a portion would be empty). */
-  V.reflow = (ws0, k, T, mode) => {
+  V.reflow = (ws0, k, T, mode, cfg = G.offCfg()) => {
     const out = ws0.map((w) => Object.assign({}, w));
     const last = out.length - 1;
     const E = ws0[last].to;
@@ -980,13 +980,13 @@
       for (let j = 0; j < m; j++) {
         const size = Math.ceil(left / (m - j));
         const cal = U.diffDays(prev.start, prev.due) + 1;
-        const len = G.wirdLen(prev);
-        const start = G.nextOn(U.addDays(prev.due, 1));
+        const len = G.wirdLen(prev, cfg);
+        const start = G.nextOn(U.addDays(prev.due, 1), cfg);
         const n = prev.n + 1;
         let id = 'w' + n;
         if (ids.has(id)) id = D.newId();
         ids.add(id);
-        const w = { id, n, from: prev.to + 1, to: prev.to + size, start, due: G.wirdEnd(start, len, cal >= 7 ? cal : len) };
+        const w = { id, n, from: prev.to + 1, to: prev.to + size, start, due: G.wirdEnd(start, len, cal >= 7 ? cal : len, cfg) };
         res.push(w);
         prev = w;
         left -= size;
@@ -1030,14 +1030,14 @@
   }
   /* Portion k now ends on `due`; the ones after follow, keeping the reading days left empty between them
      (catch-up days), `extra` more (or fewer) of those right after it. */
-  const relayAfter = (ws, k, due, extra = 0) => {
+  const relayAfter = (ws, k, due, extra = 0, cfg = G.offCfg()) => {
     const out = ws.map((w) => Object.assign({}, w));
     out[k].due = due;
     if (k + 1 >= ws.length) return out;
-    const g0 = ws[k + 1].start > U.addDays(ws[k].due, 1) ? G.workDays(U.addDays(ws[k].due, 1), U.addDays(ws[k + 1].start, -1)) : 0;
+    const g0 = ws[k + 1].start > U.addDays(ws[k].due, 1) ? G.workDays(U.addDays(ws[k].due, 1), U.addDays(ws[k + 1].start, -1), cfg) : 0;
     const g = Math.max(0, g0 + extra);
-    const first = G.nextOn(U.addDays(due, 1));
-    return G.relay(out, k + 1, g ? G.addWork(first, g) : first);
+    const first = G.nextOn(U.addDays(due, 1), cfg);
+    return G.relay(out, k + 1, g ? G.addWork(first, g, cfg) : first, cfg);
   };
   V.relayAfter = relayAfter;
   const endLine = (ws0, ws) => {
@@ -1054,8 +1054,9 @@
   V.actions['wird-extend'] = async (a) => {
     const p = portionAt(a);
     if (!p) return;
-    const due = G.addWork(p.w.due, 1);
-    const out = relayAfter(p.ws, p.k, due);
+    const cfg = G.bookOffCfg(p.b);
+    const due = G.addWork(p.w.due, 1, cfg);
+    const out = relayAfter(p.ws, p.k, due, 0, cfg);
     if (!(await V.confirm(`${L(`الورد ${L.num(p.w.n)} هياخد يوم زيادة (لحد ${esc(L.day(due))}) بنفس صفحاته، والأوراد اللي بعده هتتأخر يوم.`, `Portion ${p.w.n} gets one more day (to ${esc(L.day(due))}) with the same pages; the ones after move a day.`, `سيأخذ الورد ${L.num(p.w.n)} يومًا زيادة (حتى ${esc(L.day(due))}) بصفحاته نفسها، وتتأخر الأوراد التي بعده يومًا.`)}<br><small class="muted">${endLine(p.ws, out)}</small>`, L('تمام', 'OK', 'حسنًا'))))
       return;
     await V.savePlan(p.b, out, { k: 'extend', n: p.w.n }, L(`الورد ${L.num(p.w.n)} بقى ياخد يوم زيادة`, `Portion ${p.w.n} has a day more`, `صار للورد ${L.num(p.w.n)} يوم زيادة`));
@@ -1064,8 +1065,9 @@
   V.actions['wird-gap'] = async (a) => {
     const p = portionAt(a);
     if (!p || p.k >= p.ws.length - 1) return;
-    const out = relayAfter(p.ws, p.k, p.w.due, 1);
-    const day = G.nextOn(U.addDays(p.w.due, 1));
+    const cfg = G.bookOffCfg(p.b);
+    const out = relayAfter(p.ws, p.k, p.w.due, 1, cfg);
+    const day = G.nextOn(U.addDays(p.w.due, 1), cfg);
     if (!(await V.confirm(`${L(`يوم ${esc(L.day(day))} هيبقى يوم تعويض: مفيش ورد جديد، اللي متأخر يلحق. الأوراد اللي بعده هتتأخر يوم.`, `${esc(L.day(day))} becomes a catch-up day: no new portion, whoever is behind catches up. The ones after move a day.`, `سيكون ${esc(L.day(day))} يوم تعويض: لا ورد جديد، ويلحق المتأخر. وتتأخر الأوراد التي بعده يومًا.`)}<br><small class="muted">${endLine(p.ws, out)}</small>`, L('تمام', 'OK', 'حسنًا'))))
       return;
     await V.savePlan(p.b, out, { k: 'gap', n: p.w.n, d: day }, L(`🔄 يوم تعويض ${L.day(day)}`, `🔄 Catch-up day ${L.day(day)}`, `🔄 يوم تعويض ${L.day(day)}`));
@@ -1079,7 +1081,7 @@
     const info = L(`${L.day(d)}: يوم تعويض — مفيش ورد جديد، الحق اللي فاتك 🔄`, `${L.day(d)}: a catch-up day — no new portion, catch up 🔄`, `${L.day(d)}: يوم تعويض — لا ورد جديد، الحق ما فاتك 🔄`);
     if (!V.canPlan(b) || k < 0) return U.toast(esc(info));
     V.menu(
-      [{ ic: 'close', t: L('شيل يوم التعويض ده', 'Take this catch-up day out', 'أزل يوم التعويض هذا'), fn: () => V.savePlan(b, relayAfter(ws, k, ws[k].due, -1), { k: 'ungap', n: ws[k].n }, L('يوم التعويض اتشال', 'Catch-up day removed', 'أُزيل يوم التعويض')) }],
+      [{ ic: 'close', t: L('شيل يوم التعويض ده', 'Take this catch-up day out', 'أزل يوم التعويض هذا'), fn: () => V.savePlan(b, relayAfter(ws, k, ws[k].due, -1, G.bookOffCfg(b)), { k: 'ungap', n: ws[k].n }, L('يوم التعويض اتشال', 'Catch-up day removed', 'أُزيل يوم التعويض')) }],
       esc(info),
     );
   };
@@ -1141,12 +1143,12 @@
 
   /* «قسّم الباقي من هنا»: the portions from k to the plan's end split again, by pages a portion or by the day
      to finish on; ids are kept in order (discussions stay), the ones before don't move. */
-  V.replanFrom = (ws0, k, o) => {
+  V.replanFrom = (ws0, k, o, cfg = G.offCfg()) => {
     const last = ws0.length - 1;
     const F = ws0[k].from, E = ws0[last].to, R = E - F + 1;
-    const len = G.wirdLen(ws0[k]);
+    const len = G.wirdLen(ws0[k], cfg);
     const cal = U.diffDays(ws0[k].start, ws0[k].due) + 1;
-    const step = (s) => G.wirdEnd(s, len, cal >= 7 ? cal : len);
+    const step = (s) => G.wirdEnd(s, len, cal >= 7 ? cal : len, cfg);
     let sizes;
     if (o.by === 'ch' && o.chs && o.chs.length) {
       // each chapter (its part from F to E) in portions of about o.per pages, none crossing a chapter's end;
@@ -1175,7 +1177,7 @@
         const due = step(s);
         if (due > o.end) break;
         n++;
-        s = G.nextOn(U.addDays(due, 1));
+        s = G.nextOn(U.addDays(due, 1), cfg);
       }
       n = Math.max(1, Math.min(n, R));
       sizes = Array.from({ length: n }, (_, i) => Math.floor(R / n) + (i < R % n ? 1 : 0));
@@ -1201,7 +1203,7 @@
       const due = step(s);
       out.push(Object.assign({ id, n, from, to: from + sz - 1, start: s, due }, i === 0 && ws0[k].fresh ? { fresh: ws0[k].fresh } : {}));
       from += sz;
-      s = G.nextOn(U.addDays(due, 1));
+      s = G.nextOn(U.addDays(due, 1), cfg);
     });
     return out;
   };
@@ -1224,7 +1226,7 @@
     const by0 = preset.by || U.store.get('replanBy', 'per');
     const o = { by: by0 === 'end' ? 'end' : by0 === 'ch' && chs.length ? 'ch' : 'per', per: G.typSize(ws0.slice(k)) || 10, end: ws0[last].due, chs };
     const html = () => {
-      const ws = V.replanFrom(ws0, k, o);
+      const ws = V.replanFrom(ws0, k, o, G.bookOffCfg(b));
       const mine = ws.slice(k);
       const sz = mine.map((w) => w.to - w.from + 1);
       const lo = Math.min(...sz), hi = Math.max(...sz);
@@ -1262,7 +1264,7 @@
         });
         body.addEventListener('submit', async (e) => {
           e.preventDefault();
-          const ws = V.replanFrom(ws0, k, o);
+          const ws = V.replanFrom(ws0, k, o, G.bookOffCfg(b));
           api.close();
           const mine = ws.slice(k);
           await V.savePlan(b, ws, { k: 'replan', n: ws0[k].n, per: o.by !== 'end' ? o.per : 0, ch: o.by === 'ch' ? 1 : 0 }, o.by === 'ch' ? L(`الأوراد من ${L.num(ws0[k].n)} اتقسّمت على الفصول: ${L.count(mine.length, 'wird')}`, `Re-split by chapter from portion ${ws0[k].n}: ${mine.length} portions`, `أُعيد تقسيم الأوراد على الفصول من ${L.num(ws0[k].n)}: ${L.count(mine.length, 'wird')}`) : L(`الأوراد من ${L.num(ws0[k].n)} اتقسّمت: ${L.count(mine.length, 'wird')}`, `Re-split from portion ${ws0[k].n}: ${mine.length} portions`, `أُعيد تقسيم الأوراد من ${L.num(ws0[k].n)}: ${L.count(mine.length, 'wird')}`));
@@ -1299,7 +1301,7 @@
         ws[k].to = to;
         return ws;
       }
-      const r = V.reflow(ws, k, to, mode);
+      const r = V.reflow(ws, k, to, mode, G.bookOffCfg(b));
       return r;
     };
     const fits = (f, t) => {
@@ -1777,12 +1779,12 @@
     const keep = ws.slice(0, keepN);
     // a new plan starts and ends with the book's own pages («صفحات الكتاب», round 37: G.span), and stays inside them
     const sp = G.span(b);
-    const st = { from: ws.length ? ws[0].from : sp.from, to: ws.length ? ws[ws.length - 1].to : sp.to, start: ws.length ? ws[0].start : U.today(), every: ws.length ? G.wirdLen(ws[0]) : 1, mode: 'per', per: ws.length ? ws[0].to - ws[0].from + 1 : Math.min(20, sp.n), end: U.addDays(U.today(), 30) };
+    const st = { from: ws.length ? ws[0].from : sp.from, to: ws.length ? ws[ws.length - 1].to : sp.to, start: ws.length ? ws[0].start : U.today(), every: ws.length ? G.wirdLen(ws[0], G.bookOffCfg(b)) : 1, mode: 'per', per: ws.length ? ws[0].to - ws[0].from + 1 : Math.min(20, sp.n), end: U.addDays(U.today(), 30) };
     const gen = () => {
       const last = keep[keep.length - 1];
       const lo = sp.set ? sp.from : 1, hi = sp.set ? sp.to : b.pages;
       const from = U.clamp(Math.max(st.from | 0, last ? last.to + 1 : lo), lo, hi), to = U.clamp(st.to | 0, from, hi);
-      const offc = G.offCfg();
+      const offc = G.bookOffCfg(b); // the circle's days off and this book's own
       const start = G.nextOn(last && st.start <= last.due ? U.addDays(last.due, 1) : st.start, offc); // never on a day off
       const every = Math.max(1, st.every | 0);
       let per = Math.max(1, st.per | 0);

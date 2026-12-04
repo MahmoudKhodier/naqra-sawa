@@ -1679,6 +1679,17 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .q-off { margin: 0 0 8px; font-size: var(--fs-cap); font-weight: 600; color: var(--jade-t); }
 .wc-off-h { margin: 6px 2px 0; }
 .off-row { margin-top: 12px; display: flex; justify-content: center; }
+/* round 48: a day off from a book asks «الكتاب ده بس» / «الكتب كلها»; the sheet lists each book's own days off */
+.off-ask h4 { display: flex; align-items: center; gap: 6px; margin: 14px 0 8px; font-size: var(--fs-body); }
+.off-ask h4 .ic, .off-bk .ic { width: 17px; height: 17px; color: var(--ink3); flex: none; }
+.off-ask .lead { margin: 0; }
+.off-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.off-pick .off-d { text-align: center; text-wrap: balance; }
+.off-ask .row-btns.foot { margin-top: 14px; }
+.off-books { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 4px; }
+.offs h4.off-bk { margin-top: 12px; }
+.off-bk span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.off-bk small { font-weight: 600; font-size: var(--fs-cap); flex: none; }
 .wc-x.off, .wc-c.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2)); }
 .wc-x.off { display: grid; place-items: center; font-size: 1rem; border: 1px dashed color-mix(in srgb, var(--jade) 40%, transparent); }
 .wc-c.off::after { content: '🌴'; position: absolute; top: 1px; inset-inline-end: 2px; font-size: .55rem; }

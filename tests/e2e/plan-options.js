@@ -135,6 +135,9 @@ const closeAll = async (p) => {
     await a.waitForSelector('.off-row [data-act="day-off-set"]');
     await H.shot(a, 'po-past-off-sheet');
     await a.click('.off-row [data-act="day-off-set"]');
+    // from a book the choice opens (round 48): the whole circle here
+    await a.click('.off-ask [data-who="all"]');
+    await a.click('.off-ask [data-off-go]');
     await a.waitForFunction((y) => window.A.G.isOff(y), y);
     await a.waitForFunction(({ id, b }) => window.A.S.books.get(id).wirds.map((w) => w.n + ':' + w.start).join() !== b, { id: bookId, b: before.join() });
     const after = await a.evaluate((id) => window.A.S.books.get(id).wirds.map((w) => w.n + ':' + w.start), bookId);
