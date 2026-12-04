@@ -174,3 +174,10 @@
 /* Four tabs in the reader's panel («الصور» shows when this page has pictures) don't fit with their words;
    the tabs not chosen keep their icon (and count), the chosen one its name too */
 .rp-tabs:has(> :nth-child(4)) button:not(.on) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* the reader's panel «الصور» (round 51): this page's pictures, then all the book's (the book page's tab, two tiles a row) */
+.rp-allpics { display: grid; gap: 10px; align-content: start; }
+.rp-allpics .rp-pics { display: grid; gap: 6px; }
+.rp-allh { margin: 8px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: var(--fs-cap); font-weight: 700; color: var(--ink2); }
+.rp-allpics .pg-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+.rp-allpics .ptab-chips { margin-inline: 0; }

@@ -3639,6 +3639,7 @@
           <button class="ib hide-sm zl" data-act="zoom" id="rd-zoom" aria-haspopup="true" aria-expanded="false" aria-controls="rd-zm" aria-label="${L('الحجم', 'Zoom', 'الحجم')}" title="${L('الحجم', 'Zoom', 'الحجم')}">${zoomText()}</button>
           <button class="ib rd-lookt" data-act="look" aria-label="${L('حجم الكلام وشكل الصفحة', 'Text size and page look', 'حجم النص وشكل الصفحة')}" title="${L('حجم الكلام وشكل الصفحة', 'Text size and page look', 'حجم النص وشكل الصفحة')}"><i class="lk-g" aria-hidden="true"><b class="s">${L('أ', 'A', 'أ')}</b><b>${L('أ', 'A', 'أ')}</b></i></button>
           <button class="ib rd-bm" data-act="bmark" id="rd-bm" aria-label="${L('علّم الصفحة', 'Bookmark this page')}" title="${L('علّم الصفحة', 'Bookmark this page')} (B)">${U.icon('bookmark')}</button>
+          <button class="ib rd-picsb" data-act="pics-panel" id="rd-picsb" hidden aria-label="${L('صور الكتاب', "The book's pictures", 'صور الكتاب')}" title="${L('صور الكتاب', "The book's pictures", 'صور الكتاب')}">${U.icon('images')}</button>
           <button class="ib" data-act="panel" aria-label="${L('الفهرس والملاحظات', 'Contents and notes', 'الفهرس والملاحظات')}" title="${L('الفهرس والملاحظات', 'Contents and notes', 'الفهرس والملاحظات')} (M)">${U.icon('list')}<i class="dot" id="rd-ncount" hidden></i></button>
           <button class="ib" data-act="more" aria-label="${L('الشكل والاختيارات', 'Look and options', 'الشكل والخيارات')}" title="${L('الشكل والاختيارات', 'Look and options', 'الشكل والخيارات')}">${U.icon('more')}</button>
         </div>
@@ -4141,6 +4142,8 @@
     marksUi();
     hdStrip();
     const bm = st.root.querySelector('#rd-bm');
+    const pb = st.root.querySelector('#rd-picsb');
+    if (pb) pb.hidden = !picsOn();
     pgBox();
     if (bm) {
       // a spread: lit when either page on screen is marked (a tap marks the page being read)
@@ -4503,6 +4506,17 @@
         const list = A.Pics.covering(st.bookId, st.cur);
         A.Pics.view(list, Math.max(0, list.findIndex((p) => p.id === t.dataset.p)));
       } else if (act === 'rp-pic-add' && A.Pics) A.Pics.addSheet(st.bookId, { k: 'p', from: st.cur, to: st.cur });
+      else if (act === 'pics-panel') {
+        // the bar's 🖼: the panel on «الصور» (again: closes it)
+        if (st.panel && st.ptab === 'pics') togglePanel(false);
+        else {
+          st.ptab = 'pics';
+          if (!st.panel) togglePanel(true);
+          else renderPanel();
+        }
+      }
+      // the book's pictures inside the panel (pics.js: chips, «اعرض الكل», a tile, a locked tile)
+      else if (/^(ptab-f|ptab-more|ptab-open|pic-lock)$/.test(act) && A.V.actions && A.V.actions[act]) A.V.actions[act](t);
       else if (act === 'mk-nospoil') {
         U.store.set('noSpoil', !(A.V.noSpoil && A.V.noSpoil()));
         redrawOverlays();
@@ -5034,6 +5048,10 @@
       if (st === s0 && st.panel && st.ptab === 'toc') renderPanel();
     }
   };
+  // «الصور» in the reader: while the book has pictures, or I may add one
+  const picsOn = () => !!(A.Pics && st && (A.Pics.n(st.bookId) || A.Pics.canAdd(st.bookId)));
+  R.panel = () => st && st.panel && renderPanel(); // pics.js: a chip or «اعرض الكل» in the panel's «الصور»
+  R.panelAway = () => st && st.panel && window.innerWidth < 900 && togglePanel(false); // a jump from it, as «hd-go»
   function renderPanel() {
     const el = st.root.querySelector('#rd-panel');
     if (!el || el.hidden) return;
@@ -5043,16 +5061,21 @@
     // «الصور» (R3): while this page is inside some picture's place, the pictures covering it
     const pics = A.Pics ? A.Pics.covering(st.bookId, st.cur) : [];
     st.picsKey = pics.map((p) => p.id).join();
-    const tabs = (A.Hd ? ['toc', 'bm', 'notes'] : ['bm', 'notes']).concat(pics.length ? ['pics'] : []);
+    const tabs = (A.Hd ? ['toc', 'bm', 'notes'] : ['bm', 'notes']).concat(pics.length || picsOn() ? ['pics'] : []);
     if (!tabs.includes(st.ptab)) st.ptab = tabs.includes(U.store.get('rdPtab', '')) ? U.store.get('rdPtab', '') : 'notes';
     const mk = (S.priv && S.priv.marks && S.priv.marks[st.bookId]) || {};
     const marks = Object.keys(mk).filter((k) => mk[k]).map(Number).sort((a, b2) => a - b2);
     const TT = { toc: [U.icon('list'), L('الفهرس', 'Contents')], bm: [U.icon('bookmark'), L('علاماتي', 'Bookmarks', 'علاماتي')], notes: [U.icon('note'), L('الملاحظات', 'Notes', 'الملاحظات')], pics: [U.icon('image'), L('الصور', 'Pictures', 'الصور')] };
-    const head = `<div class="rp-head"><div class="rp-tabs" role="tablist">${tabs.map((k) => `<button role="tab" class="${st.ptab === k ? 'on' : ''}" aria-selected="${st.ptab === k}" aria-label="${TT[k][1]}" title="${TT[k][1]}" data-act="ptab" data-tab="${k}">${TT[k][0]}<span>${TT[k][1]}</span>${k === 'bm' && marks.length ? `<small>${L.num(marks.length)}</small>` : k === 'pics' ? `<small>${L.num(pics.length)}</small>` : ''}</button>`).join('')}</div><button class="ib" data-act="panel" aria-label="${L('قفل', 'Close', 'إغلاق')}">${U.icon('close')}</button></div>`;
+    const head = `<div class="rp-head"><div class="rp-tabs" role="tablist">${tabs.map((k) => `<button role="tab" class="${st.ptab === k ? 'on' : ''}" aria-selected="${st.ptab === k}" aria-label="${TT[k][1]}" title="${TT[k][1]}" data-act="ptab" data-tab="${k}">${TT[k][0]}<span>${TT[k][1]}</span>${k === 'bm' && marks.length ? `<small>${L.num(marks.length)}</small>` : k === 'pics' && pics.length ? `<small>${L.num(pics.length)}</small>` : ''}</button>`).join('')}</div><button class="ib" data-act="panel" aria-label="${L('قفل', 'Close', 'إغلاق')}">${U.icon('close')}</button></div>`;
     if (st.ptab === 'pics') {
-      el.innerHTML = `${head}<p class="rp-sub muted">${L(`صور بتغطي ص ${L.num(st.cur)}`, `Pictures covering p. ${st.cur}`, `صور تغطي ص ${L.num(st.cur)}`)}</p><div class="rp-list rp-pics">${pics.map(A.Pics.rowHtml).join('')}</div>
+      // this page's pictures on top, then all the book's (the book page's «الصور»: chips, search, chapter › portion),
+      // so a picture from three chapters back is a tap away; the list keeps its place when the panel is drawn again
+      const here = pics.length ? `<p class="rp-sub muted">${L(`صور بتغطي ص ${L.num(st.cur)}`, `Pictures covering p. ${st.cur}`, `صور تغطي ص ${L.num(st.cur)}`)}</p><div class="rp-pics">${pics.map(A.Pics.rowHtml).join('')}</div>` : '';
+      el.innerHTML = `${head}<div class="rp-list rp-allpics">${here}${pics.length ? `<h3 class="rp-allh">${L('كل صور الكتاب', "All the book's pictures", 'كل صور الكتاب')}</h3>` : ''}${A.Pics.tabHtml(st.bookId, { noAdd: true })}</div>
         ${A.Pics.canAdd(st.bookId) ? `<div class="rp-foot"><button class="btn ghost" data-act="rp-pic-add">${U.icon('plus')}${L('ضيف صورة للصفحة دي', 'Add a picture for this page', 'أضف صورة لهذه الصفحة')}</button></div>` : ''}`;
       A.Pics.mount(el);
+      if (keepTab === 'pics') el.querySelector('.rp-list').scrollTop = keepTop;
+      el.dataset.tab = 'pics';
       return;
     }
     if (st.ptab === 'toc') {

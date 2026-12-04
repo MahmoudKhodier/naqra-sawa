@@ -860,6 +860,21 @@
     if (p && p.path) items.push({ ic: 'download', cls: 'pxm-save', t: L('احفظ في الصور', 'Save to Photos', 'احفظ في الصور'), fn: () => Pics.saveToPhotos(p) });
     if (Pics.canMove(p)) items.push({ ic: 'pin', cls: 'pxm-move', t: L('غيّر مكانها', 'Change its place', 'غيّر مكانها'), fn: () => Pics.move(p, (q) => on.moved && on.moved(q)) });
     if (Pics.canPin(p)) items.push({ ic: 'star', cls: 'pxm-pin', t: p.pin ? L('شيل التثبيت', 'Unpin it', 'أزل التثبيت') : L('ثبّتها', 'Pin it', 'ثبّتها'), fn: () => Pics.pin(p, (q) => on.moved && on.moved(q)) });
+    // «اقرا الصفحة دي»: the page its place starts on (in the reader on this book: a jump, so «ارجع لمكانك» shows)
+    const at = p && p.pl ? Pics.start(p.pl) : 0;
+    if (at && A.R && !Pics.locked(p))
+      items.push({
+        ic: 'book', cls: 'pxm-read', t: L(`اقرا الصفحة دي (ص ${L.num(at)})`, `Read this page (p. ${at})`, `اقرأ هذه الصفحة (ص ${L.num(at)})`),
+        fn: () => {
+          if (on.leave) on.leave();
+          const c = A.R.isOpen() ? A.R.current() : null;
+          if (c && c.bookId === p.b) {
+            if (A.R.panelAway) A.R.panelAway();
+            A.R.goTo(at);
+          }
+          else A.R.open(p.b, { page: at });
+        },
+      });
     if (Pics.msgOf(p)) items.push({ ic: 'chat', cls: 'pxm-majlis', t: L('روح للمجلس', 'Go to the Majlis', 'اذهب إلى المجلس'), fn: () => (on.leave && on.leave(), Pics.goMajlis(p)) });
     if (Pics.canDel(p)) items.push({ ic: 'trash', cls: 'pxm-del', danger: true, t: L('امسحها', 'Delete it', 'احذفها'), fn: async () => (await Pics.delOne(p)) && on.deleted && on.deleted() });
     return items;
@@ -1378,27 +1393,29 @@
       })
       .join('');
   };
-  Pics.tabHtml = (bid) => {
+  // o.noAdd: the reader's panel, which has its own «ضيف صورة للصفحة دي» at its foot
+  Pics.tabHtml = (bid, o = {}) => {
     const ts = tsOf(bid);
     const all = Pics.of(bid);
     const chips = chipsOf(bid);
     if (ts.f && !chips.some(([k]) => k === ts.f)) ts.f = '';
-    const add = Pics.canAdd(bid) ? `<button type="button" class="btn ptab-add" data-act="pic-add" data-b="${esc(bid)}">${icon('plus')}<span>${L('ضيف صورة', 'Add a picture', 'أضف صورة')}</span></button>` : '';
+    const add = !o.noAdd && Pics.canAdd(bid) ? `<button type="button" class="btn ptab-add" data-act="pic-add" data-b="${esc(bid)}">${icon('plus')}<span>${L('ضيف صورة', 'Add a picture', 'أضف صورة')}</span></button>` : '';
     const head = all.length
       ? `<div class="ptab-head"><label class="sh-search ptab-search">${icon('search')}<input class="ptab-q" type="search" dir="auto" enterkeyhint="search" autocomplete="off" data-b="${esc(bid)}" value="${esc(ts.q)}" placeholder="${L('دوّر في وصف الصور', 'Search the captions', 'ابحث في وصف الصور')}" aria-label="${L('دوّر في وصف الصور', 'Search the captions', 'ابحث في وصف الصور')}"></label>${add}</div>
         ${chips.length > 2 ? `<div class="chips scroll ptab-chips">${chips.map(([k, t, n, ch]) => `<button type="button" class="chip${ts.f === k ? ' on' : ''}" aria-pressed="${ts.f === k}" data-act="ptab-f" data-b="${esc(bid)}" data-f="${esc(k)}">${ch && A.Hd ? A.Hd.icon(1) : ''}<span dir="auto">${esc(t)}</span>${k ? `<small>${L.num(n)}</small>` : ''}</button>`).join('')}</div>` : ''}`
       : add ? `<div class="ptab-head solo">${add}</div>` : '';
     return `<div class="ptab" data-b="${esc(bid)}">${head}<div class="ptab-list">${Pics.listHtml(bid)}</div>${D.isPrivate(bid) ? '<small class="muted pg-use" id="pg-use" data-rt-skip></small>' : ''}</div>`;
   };
-  const tabRedraw = () => V.render(); // the book page's tab, and «صوري»'s sheet (its onData)
+  // the book page's tab, and «صوري»'s sheet (its onData); inside the reader's panel, the panel (A.R.panel)
+  const tabRedraw = (a) => (a && a.closest && a.closest('#rd-panel') && A.R && A.R.panel ? A.R.panel() : V.render());
   V.actions['ptab-f'] = (a) => {
     const ts = tsOf(a.dataset.b);
     ts.f = ts.f === a.dataset.f ? '' : a.dataset.f;
-    tabRedraw(a.dataset.b);
+    tabRedraw(a);
   };
   V.actions['ptab-more'] = (a) => {
     tsOf(a.dataset.b).open.add(a.dataset.k);
-    tabRedraw(a.dataset.b);
+    tabRedraw(a);
   };
   V.actions['ptab-open'] = (a) => {
     const list = shownList(a.dataset.b);

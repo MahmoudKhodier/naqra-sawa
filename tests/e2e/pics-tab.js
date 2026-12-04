@@ -316,7 +316,7 @@ const viewerMenu = async (p) => {
       await a.click(`#screen .pg-it[data-pg="${id}"]`);
       await a.waitForSelector('.pxv.in');
       const items = await viewerMenu(a);
-      assert(items.join() === 'pxm-save,pxm-move,pxm-pin,pxm-del', 'menu: ' + items.join());
+      assert(items.join() === 'pxm-save,pxm-move,pxm-pin,pxm-read,pxm-del', 'menu: ' + items.join());
       await pic(a, 'p-viewer-menu-phone-light');
       await a.click('.menu-sheet .mi.pxm-pin');
       await waitFor('pinned on the server', async () => { const d = await doc(env, id); return d && d.data.pin; });
@@ -667,6 +667,62 @@ const viewerMenu = async (p) => {
       return `p. 5 «${n5}», p. 12, ${rows} rows in the panel`;
     });
 
+    await step('The reader\'s 🖼 (round 51): all the book\'s pictures in the panel while reading elsewhere; chips, search; a tile opens; ⋯ «اقرا الصفحة دي» jumps (looking around)', async () => {
+      await closeAll(a);
+      await a.evaluate((x) => window.A.R.open(x, { page: 36 }), bid);
+      await a.waitForSelector('#rd-picsb:not([hidden])', { timeout: 20000 });
+      await T(600);
+      const front = await a.evaluate(() => window.A.R._state().front);
+      await a.click('#rd-picsb');
+      await a.waitForSelector('#rd-panel .rp-allpics .ptab .pg-it');
+      const tab = await a.getAttribute('#rd-panel [data-act="ptab"][data-tab="pics"]', 'aria-selected');
+      assert(tab === 'true', 'the «الصور» tab is not on');
+      const secs = await a.$$eval('#rd-panel .ps-sec', (x) => x.map((e) => e.dataset.k));
+      assert(secs.includes('book') && secs.some((k) => /^s:/.test(k)), 'sections: ' + secs.join());
+      assert(!(await a.$('#rd-panel [data-act="pic-add"]')) && (await a.$('#rd-panel [data-act="rp-pic-add"]')), 'one add button, at the foot');
+      await until(a, 'thumbs', () => [...document.querySelectorAll('#rd-panel .pg-it img')].slice(0, 4).every((i) => i.complete && i.naturalWidth > 0), null, 20000);
+      await pic(a, 'p-reader-allpics-phone-light');
+      // a chip redraws the panel in place (still «الصور»)
+      await a.click('#rd-panel .ptab-chips .chip[data-f="book"]');
+      await until(a, 'chip on', () => { const c = document.querySelector('#rd-panel .ptab-chips .chip[data-f="book"]'); return c && c.classList.contains('on'); });
+      assert((await a.$$eval('#rd-panel .ps-sec', (x) => x.map((e) => e.dataset.k))).join() === 'book', 'the chip did not filter');
+      await a.click('#rd-panel .ptab-chips .chip[data-f=""]');
+      await T(300);
+      // the search keeps the keyboard (the list only)
+      await a.fill('#rd-panel .ptab-q', 'المعركة');
+      await until(a, 'one found', () => document.querySelectorAll('#rd-panel .ptab-list .pg-it').length === 1);
+      await a.click('#rd-panel .ptab-list .pg-it');
+      await a.waitForSelector('.pxv.in');
+      const items = await viewerMenu(a);
+      assert(items.includes('pxm-read'), 'menu: ' + items.join());
+      await a.click('.menu-sheet .mi.pxm-read');
+      await until(a, 'at p. 30', () => window.A.R.current().page === 30 && !document.querySelector('.pxv'));
+      await T(500);
+      const s = await a.evaluate(() => window.A.R._state());
+      assert(s.browsing && s.front === front, 'not looking around: ' + JSON.stringify({ b: s.browsing, f: s.front, front }));
+      assert(await a.$eval('#rd-panel', (e) => e.hidden), 'the panel stayed over the page');
+      await a.fill('#rd-panel .ptab-q', '').catch(() => {});
+      await a.evaluate(() => { const q = document.querySelector('#rd-panel .ptab-q'); if (q) { q.value = ''; q.dispatchEvent(new Event('input', { bubbles: true })); } });
+      // 🖼 again: open, then a second tap closes it
+      await a.click('#rd-picsb');
+      await a.waitForSelector('#rd-panel:not([hidden]) .rp-allpics');
+      await a.click('#rd-picsb').catch(() => a.click('#rd-panel [data-act="panel"]'));
+      await T(400);
+      // sideways: the button in the rail, the panel between the rails
+      await a.setViewportSize({ width: 844, height: 390 });
+      await T(900);
+      assert(await a.$eval('#rd-picsb', (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.bottom <= innerHeight + 1; }), 'the 🖼 is cut sideways');
+      await pic(a, 'p-reader-allpics-btn-land-light');
+      await a.click('#rd-picsb');
+      await a.waitForSelector('#rd-panel:not([hidden]) .rp-allpics .pg-it');
+      await T(500);
+      await pic(a, 'p-reader-allpics-land-light');
+      await a.evaluate(() => window.A.R.close());
+      await a.setViewportSize({ width: 390, height: 844 });
+      await T(400);
+      return `${secs.length} sections, p. ${front} → 30 and back offered`;
+    });
+
     await step('Locks in the reader: B (at p. 16) gets no 📷 for p. 30; B\'s 📷 at p. 5', async () => {
       const at30 = await b.evaluate((x) => window.A.Pics.startingAt(x, 30).length, bid);
       assert(at30 === 0, 'B has p. 30\'s: ' + at30);
@@ -797,7 +853,7 @@ const viewerMenu = async (p) => {
       await until(a, 'two tiles', () => document.querySelectorAll('.pg-sheet .ptab .pg-it').length === 2, null, 15000);
       await a.click(`.pg-sheet .pg-it[data-pg="${mine[0]}"]`);
       const items = await viewerMenu(a);
-      assert(items.join() === 'pxm-save,pxm-move,pxm-pin,pxm-del', 'private menu: ' + items.join());
+      assert(items.join() === 'pxm-save,pxm-move,pxm-pin,pxm-read,pxm-del', 'private menu: ' + items.join());
       await a.click('.menu-sheet .mi.pxm-pin');
       await until(a, 'pinned', (x) => !!(window.A.Pics.get(x) || {}).pin, mine[0]);
       await a.keyboard.press('Escape');
