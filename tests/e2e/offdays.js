@@ -571,6 +571,99 @@ async function chooseOff(p, who, weekly) {
       return `x ${x}: ${n0} → book 1 off ${want} → joined book 2 ${n1} → book 1 done ${n2}`;
     });
 
+    await step('Round 2 (fix2 b1-A1..3): a day off on the plan\'s first day protects it; a book counts to its doneAt (early or late); leave, rejoin, leave keeps the first time', async () => {
+      const me = await a.evaluate(() => window.A.S.me);
+      const isOffX = (x) => a.evaluate((x) => window.A.G.isOff(x, window.A.G.memberOffCfg()), x);
+      const streak = () => a.evaluate(() => window.A.G.of(window.A.S.me).streak);
+      // x: a past reading day; book 2's plan starts on x; I read book 2 only
+      const r0 = await a.evaluate(async ({ id1, id2 }) => {
+        const { U, D, G, S } = window.A;
+        const t = U.today();
+        let x = null;
+        for (let i = 2; i <= 5 && !x; i++) if (!G.isOff(U.addDays(t, -i))) x = U.addDays(t, -i);
+        if (!x) return null;
+        const b2 = S.books.get(id2);
+        const cfg2 = G.bookOffCfg(b2);
+        const ws2 = G.relay(G.wirds(b2).map((w) => { const c = Object.assign({}, w); delete c.start0; return c; }), 0, x, cfg2);
+        await D.update(`books/${id2}`, { wirds: ws2 });
+        await D.saveProg(id1, { in: 0, left: null });
+        await D.saveProg(id2, { in: 1, left: null });
+        const days = { [U.addDays(x, -3)]: 0, [U.addDays(x, -2)]: 3, [U.addDays(x, -1)]: 3, [x]: 0 };
+        for (let d = U.addDays(x, 1); d <= t; d = U.addDays(d, 1)) days[d] = 2;
+        await D.updateMe(() => ({ days }));
+        return { x, w1: JSON.parse(JSON.stringify(S.books.get(id1).wirds)) };
+      }, { id1: bookId, id2: book2 });
+      assert(r0, 'no past reading day to use');
+      const x = r0.x;
+      await until(a, 'book 2 starts on x', (arg) => window.A.S.books.get(arg.id).wirds[0].start === arg.x && !window.A.G.reads(window.A.S.books.get(arg.id1)), { id: book2, id1: bookId, x });
+      const n0 = await a.evaluate((x) => window.A.U.diffDays(x, window.A.U.today()), x);
+      await until(a, 'plain streak', (n) => window.A.G.of(window.A.S.me).streak === n, n0);
+      // (2) book 2's own day off on its first day: the plan moves on a day, x is still off for me
+      await a.evaluate(({ id, x }) => window.A.Off.addBookDate(window.A.S.books.get(id), x), { id: book2, x });
+      await until(a, 'first portion moved', (arg) => window.A.S.books.get(arg.id).wirds[0].start0 === arg.x, { id: book2, x });
+      await until(a, 'the streak waits over the first day', (n) => window.A.G.of(window.A.S.me).streak >= n + 2, n0);
+      await T(300);
+      const want = await streak();
+      assert(await isOffX(x), 'x is not a day off for me');
+      const dayIso = (d, h) => a.evaluate(({ d, h }) => new Date(window.A.U.parseD(d).getTime() + h * 3600e3).toISOString(), { d, h });
+      // (1a) book 1 read by me too, its plan over before x and still being read: it counts on x (not off there)
+      const xm3 = await a.evaluate((x) => window.A.U.addDays(x, -3), x);
+      await a.evaluate(async ({ id, x, w1 }) => {
+        const { D, U } = window.A;
+        const ws = [Object.assign({}, w1[0], { start: U.addDays(x, -3), due: U.addDays(x, -2) }), Object.assign({}, w1[1], { start: U.addDays(x, -1), due: U.addDays(x, -1) })];
+        ws.forEach((w) => delete w.start0);
+        await D.update(`books/${id}`, { wirds: ws, status: 'reading' });
+        await D.saveProg(id, { in: 1 });
+      }, { id: bookId, x, w1: r0.w1 });
+      await until(a, 'book 1 read, plan over', (arg) => window.A.G.reads(window.A.S.books.get(arg.id)) && window.A.S.books.get(arg.id).wirds.length === 2, { id: bookId });
+      await T(300);
+      assert(!(await isOffX(x)), 'a book read past its last due stopped counting');
+      // (1b) finished today (late): the days it was read past its due stay as they were
+      await a.evaluate((id) => window.A.D.update(`books/${id}`, { status: 'done', doneAt: window.A.U.nowIso() }), bookId);
+      await until(a, 'book 1 done', (id) => window.A.S.books.get(id).status === 'done', bookId);
+      await T(300);
+      assert(!(await isOffX(x)), 'finishing late changed a day gone by');
+      // (1c) finished early: a plan that runs past x, done the day before x → it doesn't count on x
+      const doneEarly = await dayIso(await a.evaluate((x) => window.A.U.addDays(x, -1), x), 12);
+      await a.evaluate(async ({ id, start, w1, doneAt }) => {
+        const { D, S, G } = window.A;
+        const b = S.books.get(id);
+        const ws = G.relay(w1.map((w) => { const c = Object.assign({}, w); delete c.start0; return c; }), 0, start, G.bookOffCfg(b));
+        await D.update(`books/${id}`, { wirds: ws, status: 'done', doneAt });
+      }, { id: bookId, start: xm3, w1: r0.w1, doneAt: doneEarly });
+      await until(a, 'book 1 plan over x', (arg) => { const ws = window.A.S.books.get(arg.id).wirds; return ws.length > 2 && ws[ws.length - 1].due > arg.x; }, { id: bookId, x });
+      await until(a, 'x off again', (x) => window.A.G.isOff(x, window.A.G.memberOffCfg()), x);
+      assert((await streak()) === want, `finished early: streak ${await streak()}, want ${want}`);
+      // (3) book 1 out of the way; leave book 2, come back, leave again: x stays off
+      await a.evaluate((id) => window.A.D.saveProg(id, { in: 0, left: null }), bookId);
+      await until(a, 'not reading book 1', (id) => !window.A.G.reads(window.A.S.books.get(id)), bookId);
+      const leftN = (id) => a.evaluate((id) => window.A.G.leftOf(window.A.D.prog(id)).length, id);
+      await a.evaluate((id) => window.A.V.leaveBook(id), book2);
+      await until(a, 'left once', (id) => window.A.G.leftOf(window.A.D.prog(id)).length === 1, book2);
+      await a.evaluate((id) => window.A.D.saveProg(id, { in: window.A.U.nowIso() }), book2);
+      await until(a, 'back in', (id) => window.A.G.reads(window.A.S.books.get(id)), book2);
+      await a.evaluate((id) => window.A.V.leaveBook(id), book2);
+      await until(a, 'left twice', (id) => window.A.G.leftOf(window.A.D.prog(id)).length === 2, book2);
+      await T(300);
+      assert(await isOffX(x), 'the second leave erased the first time I read book 2');
+      assert((await streak()) === want, `after leave, rejoin, leave: streak ${await streak()}, want ${want}`);
+      // «رجّعها» on the second leave: in and left back as they were
+      await a.evaluate(() => window.A.V.actions['book-leave-undo']());
+      await until(a, 'undone', (id) => window.A.G.reads(window.A.S.books.get(id)) && window.A.G.leftOf(window.A.D.prog(id)).length === 1, book2);
+      assert((await leftN(book2)) === 1 && (await isOffX(x)) && (await streak()) === want, 'after undo');
+      await until(b, 'member: same streak', (arg) => window.A.G.of(arg.u).streak === arg.n, { u: me, n: want });
+      // back for the steps after: both books read and being read, no days off of their own
+      await a.evaluate(async ({ id1, id2, x }) => {
+        const { D, S, Off } = window.A;
+        await D.update(`books/${id1}`, { status: 'reading' });
+        await D.saveProg(id1, { in: 1, left: null });
+        await D.saveProg(id2, { in: 1, left: null });
+        await Off.removeBookDate(S.books.get(id2), x);
+      }, { id1: bookId, id2: book2, x });
+      await until(a, 'back', (arg) => window.A.S.books.get(arg.id1).status === 'reading' && !window.A.G.hasOwnOff(window.A.S.books.get(arg.id2)), { id1: bookId, id2: book2 });
+      return `x ${x}: ${n0} → first-day off ${want}; book 1 late/early finish; leave·rejoin·leave·undo ${want}`;
+    });
+
     await step('No reading day left (fix b1-A3): six circle days off a week plus a book\'s own seventh is refused, from either side; the date helpers never return their limit', async () => {
       const r = await a.evaluate(async ({ id1 }) => {
         const { S, G, U, Off } = window.A;

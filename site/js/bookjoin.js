@@ -71,18 +71,25 @@
 
   /* «مش هكمّل معاهم دلوقتي»: out of the book (never on Today, never late); «رجّعها» puts back the `in` it had. */
   let undoLeave = null;
+  /* What leaving writes: `in: 0`, and, when I was reading it, one more {at, in} added to `left` (every time I read it
+     with the circle is kept, so a day gone by stays judged as it was: G.memberOffCfg; an older single record is the
+     first of the list). */
+  const leavePatch = (b, p) => {
+    const prev = p && p.in !== undefined ? p.in : null;
+    return Object.assign({ in: 0 }, G.reads(b) ? { left: G.leftOf(p).concat([{ at: U.nowIso(), in: prev }]) } : {});
+  };
   V.leaveBook = async (bid) => {
     const b = circleBook(bid);
     if (!b || !D.canWrite()) return;
     const p = D.prog(bid);
     const prev = p && p.in !== undefined ? p.in : null;
+    const prevLeft = p && p.left !== undefined ? p.left : null;
     try {
-      // `left` keeps the days I read it with the circle, so a day gone by stays judged as it was (G.memberOffCfg)
-      await D.saveProg(bid, Object.assign({ in: 0 }, G.reads(b) ? { left: { at: U.nowIso(), in: prev } } : {}));
+      await D.saveProg(bid, leavePatch(b, p));
     } catch (e) {
       return;
     }
-    undoLeave = { bid, prev, at: Date.now() };
+    undoLeave = { bid, prev, prevLeft, at: Date.now() };
     U.toast(
       `${icon('book')}<span>${L(
         'خلاص، مش هيظهر في «اليوم» ولا هيقولك متأخر. ترجعله من «كتبنا»',
@@ -97,7 +104,8 @@
     undoLeave = null;
     if (!u || Date.now() - u.at > 60000) return;
     try {
-      await D.saveProg(u.bid, { in: u.prev });
+      // `left` back as it was too (the leave never happened)
+      await D.saveProg(u.bid, { in: u.prev, left: u.prevLeft });
     } catch (e) {
       undoLeave = u; // still within its minute: «رجّعها» can be tapped again
       return U.toast(
@@ -114,7 +122,7 @@
     if (!b || !D.canWrite()) return;
     const p = D.prog(bid);
     try {
-      await D.saveProg(bid, Object.assign({ in: 0 }, G.reads(b) ? { left: { at: U.nowIso(), in: p && p.in !== undefined ? p.in : null } } : {}));
+      await D.saveProg(bid, leavePatch(b, p));
     } catch (e) {
       return;
     }

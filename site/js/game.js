@@ -84,23 +84,35 @@
      EVERY circle book the member read on that day. One book off on its own leaves the others to read, so the streak
      doesn't wait over it. The same on every phone (books and prog are shared).
      Each day is judged by the books of that day (fix b1-A1: finishing a book, joining one or leaving one never changes
-     a day gone by): a book counts on day d only inside its own plan (its first portion's start to its last portion's
-     due, whatever its status now), from the day I joined it (`prog.in` as a time) and, once I left it, until the day
-     before (`prog.left = {at, in}`, written by «مش هكمّل معاهم»). A book with no plan counts from the day it was added
-     (or I joined) while it is being read, and up to its `doneAt` once finished. */
+     a day gone by): a book counts on day d only from its plan's start (the first day a day off pushed it off, `start0`,
+     still counts) to its end: its `doneAt` once finished (early or late), else its last due, or no end while it is
+     still read past that; and only from the day I joined it (`prog.in` as a time) and, for each time I left it, until
+     the day before (`prog.left` = [{at, in}, …], written by «مش هكمّل معاهم» / «مش دلوقتي»; an older single {at, in}
+     is the first one). A book with no plan counts from the day it was added the same way. */
   const dayOf = (t) => (typeof t === 'string' && Date.parse(t) > 0 ? U.isoKey(t) : '');
-  // the stretches of days a book counts for a member ([{from, to}], '' = open): its plan ∩ the time they read it
+  // the times I left a book ([{at, in}], oldest first)
+  G.leftOf = (p) => {
+    const l = p && p.left;
+    return (Array.isArray(l) ? l : l ? [l] : []).filter((x) => x && dayOf(x.at));
+  };
+  // the stretches of days a book counts for a member ([{from, to}], '' = open): its plan ∩ the times they read it
   const bookSpans = (b, uid) => {
     const p = A.D.prog(b.id, uid);
     const ws = G.wirds(b);
+    const st = b.status || 'reading';
     let from, to;
     if (ws.length) {
-      from = ws[0].start;
-      to = ws[ws.length - 1].due;
+      const w0 = ws[0];
+      // a day off that pushed the first portion (G.redate's start0) is still a day of the plan (fix2 b1-A2)
+      from = w0.start0 && w0.start0 < w0.start && G.nextOn(w0.start0, G.bookOffCfg(b)) === w0.start ? w0.start0 : w0.start;
+      const due = ws[ws.length - 1].due;
+      // fix2 b1-A1: finished → up to doneAt; still read past the last due → open (until doneAt comes)
+      if (st === 'done' && dayOf(b.doneAt)) to = dayOf(b.doneAt);
+      else to = st === 'reading' && due < U.today() ? '' : due;
     } else {
       from = dayOf(b.addedAt);
-      to = (b.status || 'reading') === 'reading' ? '' : dayOf(b.doneAt);
-      if (!to && (b.status || 'reading') !== 'reading') return [];
+      to = st === 'reading' ? '' : dayOf(b.doneAt);
+      if (!to && st !== 'reading') return [];
     }
     const out = [];
     const add = (a, z) => {
@@ -108,12 +120,12 @@
       const t = z && (!to || z < to) ? z : to;
       if (!(f && t && f > t)) out.push({ from: f, to: t });
     };
-    const lf = p && p.left && dayOf(p.left.at) ? p.left : null;
-    // the time before I left it (also when I came back later)
-    if (lf) add(dayOf(lf.in), U.addDays(dayOf(lf.at), -1));
+    const lefts = G.leftOf(p);
+    // every time I read it before leaving (also when I came back later: fix2 b1-A3)
+    for (const lf of lefts) add(dayOf(lf.in), U.addDays(dayOf(lf.at), -1));
     if (G.reads(b, uid)) {
       const j = dayOf(p && p.in);
-      add(lf && !j ? dayOf(lf.at) : j, '');
+      add(lefts.length && !j ? dayOf(lefts[lefts.length - 1].at) : j, '');
     }
     return out;
   };
