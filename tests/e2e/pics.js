@@ -1039,6 +1039,71 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       return `the owner took one of B's; ${paths.length} files went with B's message`;
     });
 
+    await step('Release fixes: a picture message\'s time is when it goes in; deleting its last picture keeps words added on another phone (the server\'s copy decides); the row key wins over an id in the data; a book is deleted while pics_files is missing', async () => {
+      await openTalk(b, bid, 'gen');
+      const sendOne = async (f) => {
+        const n0 = await b.evaluate((bk) => window.A.S.msgs.filter((x) => x.b === bk && x.pics && x.by === window.A.S.me).length, bid);
+        await trayPick(b, key, [f]);
+        await trayReady(b, key, 1);
+        await b.click(`[data-send][data-key="${key}"] button.btn`);
+        await until(b, 'sent', ([bk, n]) => window.A.S.msgs.filter((x) => x.b === bk && x.pics && x.by === window.A.S.me).length === n + 1, [bid, n0], 30000);
+        return b.evaluate((bk) => JSON.parse(JSON.stringify(window.A.S.msgs.filter((x) => x.b === bk && x.pics && x.by === window.A.S.me).slice(-1)[0])), bid);
+      };
+      const delInViewer = async (m) => {
+        await b.evaluate((id) => document.querySelector(`.msg[data-mid="${id}"]`).scrollIntoView({ block: 'center' }), m.id);
+        await b.click(`.msg[data-mid="${m.id}"] .ptile:first-child`);
+        await b.waitForSelector('.pxv.in .pxv-del:not([hidden])');
+        await b.click('.pxv-del');
+        await b.waitForSelector('[data-yes]');
+        await b.click('[data-yes]');
+        await until(b, 'picture gone', (id) => !window.A.S.pics.has(id), m.pics[0]);
+        await T(800);
+        if (await b.$('.pxv')) await b.keyboard.press('Escape');
+        await closeAll(b);
+        await openTalk(b, bid, 'gen');
+      };
+      const srvMsg = async (id) => (await sql(env, 'select deleted, data from public.docs where col = $1 and id = $2', ['msgs', id]))[0];
+      // 1. its time: after its pictures' (taken when it goes in, not when the send started)
+      const m1 = await sendOne(files.small[3]);
+      const p1 = await sql(env, "select data->>'at' as at from public.docs where col = 'pics' and id = $1", [m1.pics[0]]);
+      assert(m1.at > p1[0].at, `the message's time ${m1.at} is not after its picture's ${p1[0].at}`);
+      // 2. words added on another phone that never reached this one (realtime dropped): deleting the last picture
+      //    keeps the message
+      rtDrop = (msg) => msg.includes('كلام اتضاف من موبايل تاني');
+      await sql(env, `update public.docs set data = data || '{"text": "كلام اتضاف من موبايل تاني", "pt": 0}'::jsonb where col = 'msgs' and id = $1`, [m1.id]);
+      await T(500);
+      assert(await b.evaluate((id) => window.A.Pics.hideText(window.A.S.msgs.find((x) => x.id === id)), m1.id), 'the words reached the phone (the test needs them not to)');
+      await delInViewer(m1);
+      rtDrop = null;
+      const s1 = await srvMsg(m1.id);
+      assert(s1 && !s1.deleted && s1.data.text === 'كلام اتضاف من موبايل تاني', 'the message with words was deleted: ' + JSON.stringify(s1));
+      // …and a message that is still only its pictures goes with its last one
+      const m2 = await sendOne(files.small[4]);
+      await delInViewer(m2);
+      await waitFor('the stand-in message gone', async () => { const s = await srvMsg(m2.id); return s && s.deleted; }, 8000);
+      // 3. the row key wins over an `id` in the data
+      await sql(env, `insert into public.docs (circle_id, col, id, data) values ($1, 'pics', 'rowkey00001', $2)`, [cid, { b: bid, by: uidB, id: 'notthekey01', at: new Date().toISOString(), path: `${cid}/${bid}/${uidB}/rowkey00001.webp`, th: `${cid}/${bid}/${uidB}/rowkey00001_t.webp`, w: 8, h: 8, kb: 1, pl: { k: 'book' } }]);
+      await until(a, 'the doc came', () => window.A.S.pics.has('rowkey00001'));
+      assert((await a.evaluate(() => window.A.S.pics.get('rowkey00001').id)) === 'rowkey00001', 'an id in the data won over the row key');
+      await sql(env, "update public.docs set deleted = true, data = '{}' where col = 'pics' and id = 'rowkey00001'");
+      // 4. pics_files missing (the pictures' migration not live yet): a book with no pictures is still deleted
+      await a.evaluate(() => window.A.D.set('books/nopicsbook1', { title: 'كتاب من غير صور', author: 'حد', pages: 10, parts: [], addedBy: window.A.S.me, addedAt: new Date().toISOString() }));
+      await until(a, 'the book', () => window.A.S.books.has('nopicsbook1'));
+      await sql(env, 'alter function public.pics_files(uuid, text) rename to pics_files_away');
+      try {
+        await closeAll(a);
+        const p = a.evaluate(() => window.A.V.deleteBook('nopicsbook1'));
+        await a.waitForSelector('[data-yes]');
+        await a.click('[data-yes]');
+        await p;
+        await until(a, 'the book went', () => !window.A.S.books.has('nopicsbook1'), null, 10000);
+      } finally {
+        await sql(env, 'alter function public.pics_files_away(uuid, text) rename to pics_files');
+      }
+      await closeAll(a);
+      return 'later time; words kept; stand-in went; row key; book deleted without pics_files';
+    });
+
     await step('The owner\'s sweep in the circle details, decided on the server: files nothing names (an hour old) and a picture whose message is gone go; a member\'s new picture the owner\'s phone hasn\'t seen stays; a phone not up to date doesn\'t sweep', async () => {
       // an orphan pair (no doc) of A's, two hours old (put in as the server has it: A is at 30 today, so an upload now
       // would be refused)

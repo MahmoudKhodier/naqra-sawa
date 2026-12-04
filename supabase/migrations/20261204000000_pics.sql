@@ -172,7 +172,7 @@ begin
   if coalesce(public.member_role(f[1]::uuid) in ('owner', 'admin'), false) then return true; end if;
   select d.data into v_book from public.docs d where d.circle_id = f[1]::uuid and d.col = 'books' and d.id = f[2] and not d.deleted;
   if not found then return true; end if;                     -- the book is gone: its leftover files
-  return (v_book ->> 'addedBy') = v_uid;                     -- whoever may delete the book
+  return coalesce((v_book ->> 'addedBy') = v_uid, false);    -- whoever may delete the book
 end $$;
 
 revoke all on function public.pic_path_kind(text) from public, anon;
@@ -481,7 +481,7 @@ begin
       raise exception 'a caption is 300 characters at most' using errcode = '22023';
     end if;
     if coalesce(new.data -> 'pin', 'null'::jsonb) not in ('null'::jsonb, 'false'::jsonb, '0'::jsonb)
-       and not (coalesce(v_role in ('owner', 'admin'), false) or (v_book ->> 'addedBy') = v_uid) then
+       and not (coalesce(v_role in ('owner', 'admin'), false) or coalesce((v_book ->> 'addedBy') = v_uid, false)) then  -- an old book with no adder: nobody's
       raise exception 'only the owner, an admin or the book''s planner pins a picture' using errcode = '42501';
     end if;
     -- the files exist, the thumbnail is <id>_t, 30 a day, the circle's 200 MB (under a lock, in this transaction)
@@ -490,7 +490,7 @@ begin
   end if;
 
   v_mine := (old.data ->> 'by') = v_uid;
-  v_mod  := coalesce(v_role in ('owner', 'admin'), false) or (v_live and (v_book ->> 'addedBy') = v_uid);
+  v_mod  := coalesce(v_role in ('owner', 'admin'), false) or coalesce(v_live and (v_book ->> 'addedBy') = v_uid, false);
 
   if new.deleted then
     if v_mine or v_mod or not v_live then return new; end if;

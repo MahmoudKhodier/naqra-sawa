@@ -1316,15 +1316,18 @@
       },
       // is this doc on the server (live)? after a write whose answer got lost: the write took its copy back here, so
       // what the server has is put back (Realtime may have missed it too)
-      there: async (path) => {
+      // the server's copy of one doc (its data), or null when it isn't there (live)
+      get: async (path) => {
         checkPath(path, true);
         const r = route(path);
         if (r.kind !== 'doc') throw err('invalid_argument', 'only documents');
         const { data, error } = await client.from('docs').select('circle_id, col, id, data, deleted, updated_at').eq('circle_id', C).eq('col', r.col).eq('id', r.id).maybeSingle();
         if (error) throw mapErr(error);
-        if (data && !data.deleted) applyDoc(data);
-        return !!data && !data.deleted;
+        if (!data || data.deleted) return null;
+        applyDoc(data);
+        return data.data || {};
       },
+      there: async (path) => !!(await P.pics.get(path)),
       msgThere: (id) => P.pics.there('msgs/' + id),
     });
     P.fetchAsset = async (id, onProg) => {

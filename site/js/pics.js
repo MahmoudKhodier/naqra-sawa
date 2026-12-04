@@ -584,6 +584,7 @@
     if (!files.length) return;
     e.preventDefault();
     const key = f.dataset.key;
+    if (trayOf(key) && trayOf(key).busy) return; // the tray is being sent: a picture pasted now would be lost with it
     if (!trayOf(key)) TRAY.set(key, { b: f.dataset.b, ch: f.dataset.ch, items: [], open: true });
     Pics.add(key, files);
   });
@@ -628,7 +629,8 @@
         await D.set(p, body);
       }
       msgTried = true;
-      await D.set(`msgs/${mid}`, Object.assign({ b, ch, by: S.me, text: text || Pics.standIn(ids.length), at, re: re || '', react: {}, pics: ids }, text ? {} : { pt: 1 }));
+      // the message's time is when it goes in (uploading 10 pictures can take a while; replies sent meanwhile come first)
+      await D.set(`msgs/${mid}`, Object.assign({ b, ch, by: S.me, text: text || Pics.standIn(ids.length), at: U.nowIso(), re: re || '', react: {}, pics: ids }, text ? {} : { pt: 1 }));
     } catch (e) {
       console.warn('send pictures', e);
       // the message may have gone in with its answer lost on the way back: ask the server before taking anything back
@@ -925,7 +927,12 @@
     try {
       await Pics.remove([p]);
       const m = p.msg && S.msgs.find((x) => x.id === p.msg);
-      if (m && Pics.hideText(m) && !Pics.ofMsg(m).some((x) => x.id !== p.id)) await D.del(`msgs/${m.id}`).catch(() => {});
+      if (m && Pics.hideText(m) && !Pics.ofMsg(m).some((x) => x.id !== p.id)) {
+        // this phone may not have the words someone added since: the server's copy decides (none read: it stays)
+        const srv = await P.pics.get(`msgs/${m.id}`).catch(() => undefined);
+        const sm = srv && Object.assign({}, srv, { id: m.id });
+        if (sm && Pics.hideText(sm) && !Pics.ofMsg(sm).some((x) => x.id !== p.id)) await D.del(`msgs/${m.id}`).catch(() => {});
+      }
       U.toast(L('اتمسحت', 'Deleted', 'حُذفت'));
       return true;
     } catch (e) {
@@ -949,7 +956,11 @@
     const list = Pics.of(bid);
     for (let k = 0; k < list.length; k += 50) await Pics.remove(list.slice(k, k + 50));
     if (S.isOwner || S.canEdit) {
-      const r = await P.pics.files(bid);
+      // before the pictures' migration is live there is no pics_files (and no picture files): nothing more to clean
+      const r = await P.pics.files(bid).catch((e) => {
+        if (e && e.code === 'unavailable') return { files: [] };
+        throw e;
+      });
       const C = P.pics.circle();
       const left = (r.files || []).map((f) => f.name).filter((n) => n.startsWith(`${C}/${bid}/`));
       if (left.length) await P.pics.remove(left);

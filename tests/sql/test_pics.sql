@@ -1311,3 +1311,14 @@ select t.login('L');
 select t.ok(not (t.ids(pics_files(t.id('cU')) -> 'docs') && array['ua-0010', 'ua-0011']),
             'pics msg: an hour on, pictures with msg null or "" are not in docs');
 commit;
+
+-- an old book with no adder (as the maintenance user): nobody pins as its planner
+insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'books', 'bkOld', '{"title": "old, no adder"}');
+begin;
+select t.login('K');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'po-pin1', t.pn('bkOld', 'K', 'po-pin1', '{"pin": true}'))$$, '42501',
+                'pics pin: on a book with no adder a plain member cannot pin on posting', '%pins a picture%');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'po-pin2', t.pn('bkOld', 'K', 'po-pin2'))$$,
+               'pics pin: (setup) K posts a picture there');
+select t.throws($$select doc_merge(t.id('cQ'), 'pics', 'po-pin2', '{"pin": true}')$$, '42501', 'pics pin: … nor pin it afterwards');
+commit;

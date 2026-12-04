@@ -128,6 +128,12 @@
     for (const d of snap.docs) m.set(d.id, Object.assign({ id: d.id }, d.data()));
     return m;
   };
+  // the row key wins over an `id` in the data (pictures and messages: a delete goes by the id shown)
+  const toMapKey = (snap) => {
+    const m = new Map();
+    for (const d of snap.docs) m.set(d.id, Object.assign({}, d.data(), { id: d.id }));
+    return m;
+  };
 
   function subscribeAll() {
     const db = S.db;
@@ -139,7 +145,7 @@
     // Everything is synced to the device anyway; the limits only keep memory bounded. XP, streaks and badges are
     // worked out from these, so they must hold the whole history of a circle, not just recent weeks.
     listen(db.collection('msgs').orderBy('at', 'desc').limit(20000), 'msgs', (s) => {
-      S.msgs = s.docs.map((d) => Object.assign({ id: d.id }, d.data())).reverse();
+      S.msgs = s.docs.map((d) => Object.assign({}, d.data(), { id: d.id })).reverse();
     });
     listen(db.collection('shelf'), 'shelf', (s) => (S.shelf = toMap(s)));
     listen(db.collection('proposals'), 'proposals', (s) => (S.proposals = toMap(s)));
@@ -151,7 +157,7 @@
     listen(db.collection('evrx'), 'evrx', (s) => (S.evrx = toMap(s))); // reactions to news events (rx.js)
     listen(db.collection('heads'), 'heads', (s) => (S.heads = toMap(s))); // «الفهرس» (heads.js)
     listen(db.collection('ink'), 'ink', (s) => (S.ink = toMap(s))); // «قلم» shared with the circle (ink.js)
-    listen(db.collection('pics'), 'pics', (s) => (S.pics = toMap(s))); // pictures in «المجلس» (pics.js)
+    listen(db.collection('pics'), 'pics', (s) => (S.pics = toMapKey(s))); // pictures in «المجلس» (pics.js)
     listen(db.collection(`data/users/${S.me}/my/pics`), 'myPics', (s) => (S.myPics = toMap(s))); // «صوري»: a private book's pictures
     listen(db.doc(`data/users/${S.me}/priv`), 'priv', (s) => {
       S.priv = s.exists ? s.data() : null;
@@ -723,8 +729,9 @@
     const b = S.myBooks.get(id);
     if (!D.isPrivate(id) || !b) return;
     if ((b.parts || []).length && !S.assets) throw Object.assign(new Error('unavailable'), { code: 'unavailable' });
+    // «صوري» of this book first (files, then docs): if that fails it throws, and the book and its file are still here
+    if (A.Pics) await A.Pics.dropMyBook(id);
     for (const p of b.parts || []) await S.assets.delete(p.id);
-    if (A.Pics) await A.Pics.dropMyBook(id); // «صوري» of this book: files, then docs
     await D.del(D.myBookPath(id));
     if (S.myProg.has(id)) await D.del(myProgPath(id)).catch(() => {});
     const p = S.priv || {};
