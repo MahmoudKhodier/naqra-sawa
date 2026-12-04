@@ -118,6 +118,15 @@
     if (!st) return;
     relayout(); // geom() puts the look on where there is room for it
   };
+  /* «زراير التقليب» (owner's pick, round 48): a small round button on the page itself, «اللي قبلها» in its top
+     corner and «الجاية» in its bottom corner (rdTurnBtns per phone, on unless turned off in Settings). */
+  R.turnBtns = () => U.store.get('rdTurnBtns', true) !== false;
+  R.setTurnBtns = (on) => {
+    U.store.set('rdTurnBtns', !!on);
+    if (!st) return;
+    turnUi();
+    relayout(); // scrolling keeps room for them above and below the words (trimOf)
+  };
   /* How the pages go, kept per device and per way the screen is held (spread-fable.md §1): upright ('up'), a phone
      sideways ('land'), wider than tall ('wide': a tablet sideways, a laptop), as rdWay = {up, land, wide}, each
      'scroll' | 'paged' | 'spread' («صفحتين»). The old keys stay the truth for paged or not (readerPrefs.paged upright
@@ -174,6 +183,7 @@
     if (!st) return;
     marksUi();
     redrawOverlays();
+    turnUi(); // «صفحة نضيفة» hides «زراير التقليب» too
     if (st.mk) marksPanel(true);
     if (!quiet)
       U.toast(
@@ -677,7 +687,7 @@
         // the page's blank top and bottom stay out of the way: only the band from its first ink to its last shows
         // (st.cy: where that band starts and ends, in fractions of the page); tops[p] is where the whole page would
         // start, so a place on the page is still tops[p] + y × its height
-        const [a, b] = trimOf(p, mk);
+        const [a, b] = trimOf(p, mk, w, h);
         st.cy[p * 2] = a;
         st.cy[p * 2 + 1] = b;
         st.tops[p] = y - Math.round(a * h);
@@ -1010,6 +1020,7 @@
     el.style.clipPath = cut ? `inset(${(a * 100).toFixed(2)}% -48px ${((1 - b) * 100).toFixed(2)}% -48px round 3px)` : '';
     el.style.setProperty('--cy0', (a * 100).toFixed(2) + '%');
     el.style.setProperty('--cy1', ((1 - b) * 100).toFixed(2) + '%');
+    tbPlace(p, el);
   }
   /* Where page p shows from, on the scroller: its top, less its trimmed blank top */
   const vTop = (p) => st.tops[p] + Math.round(st.cy[p * 2] * st.hs[p]);
@@ -1031,7 +1042,7 @@
      for any mark on the page (a note, a heading, a reaction, «وقفت هنا»). Measured once a page is drawn
      (measureTrim); before that the file's words say it (when it has words), else the pages measured so far. */
   const TRIM_PAD = 0.022;
-  function trimOf(p, mk) {
+  function trimOf(p, mk, w, h) {
     if (st.mode === 'ink' && A.Ink && A.Ink.WHOLE) return [0, 1]; // the pen is on: pages show whole, to write in
     if (st.spread) return [0, 1]; // «صفحتين»: facing pages stay level
     const m = st.trim.get(p);
@@ -1047,6 +1058,12 @@
     if (k) {
       a = Math.min(a, k[0] - 0.02);
       b = Math.max(b, k[1] + 0.02);
+    }
+    // «زراير التقليب»: the previous one above the words, the next one under them
+    const tr = tbRoom(p, w || st.ws[p], h || st.hs[p]);
+    if (tr) {
+      a = Math.min(a, tr[0]);
+      b = Math.max(b, tr[1]);
     }
     a = Math.max(0, a - TRIM_PAD);
     b = Math.min(1, b + TRIM_PAD);
@@ -1389,7 +1406,7 @@
     const el = st.pagesEl;
     el.style.setProperty('--tx0', ((st.tb ? st.tb[0] : 0.07) * 100).toFixed(2) + '%');
     el.style.setProperty('--tx1', ((st.tb ? st.tb[1] : 0.93) * 100).toFixed(2) + '%');
-    if (st.els) for (const [p, pe] of st.els) colVars(p, pe);
+    if (st.els) for (const [p, pe] of st.els) colVars(p, pe), st.ws && tbPlace(p, pe);
     return st.tb;
   }
   /* The words of page p across its width, [from, to] */
@@ -1993,6 +2010,9 @@
     const bs = st.root.querySelectorAll('.rd-turn');
     const on = st.paged && fine() && !st.land && window.innerWidth >= 600 && st.ws && st.ws[st.cur] > 0;
     for (const b of bs) b.hidden = !on;
+    // «زراير التقليب» on the page: not while the laptop's arrows beside the page show (a mouse, the page whole:
+    // the arrows do that job, bigger and off the paper), nor on «صفحة نضيفة» (nothing drawn on the paper)
+    st.root.querySelector('.rd').classList.toggle('tb-on', !on && R.turnBtns() && R.marksPref() !== 'none');
     if (!on) return;
     const host = st.root.querySelector('.rd').getBoundingClientRect();
     let x0 = st.pagesEl.getBoundingClientRect().left - host.left + pageLeft(st.cur);
@@ -2020,6 +2040,92 @@
       b.style.left = Math.round(U.clamp(left ? x0 - fr - 16 - 44 : x1 + fr + 16, 8, host.width - 52)) + 'px';
     }
   }
+
+  /* «زراير التقليب» (owner's pick «١ · دايرة صغيرة» + «أ», round 48): drawn on the page, so they grow and shrink
+     with the zoom. «اللي قبلها» above the words at the start edge of the column (top right in an Arabic book),
+     «الجاية» under them at its end edge (bottom left): met at the top and at the foot of a page, never over the
+     words or the margins' marks. «صفحتين»: next on the spread's later page, previous on its earlier page.
+     Size: 4.5% of the page's width (what the mock-up drew on the owner's phone), 22–36px; touch area 44px (CSS). */
+  const TB_K = 0.045, TB_MIN = 22, TB_MAX = 36, TB_GAP = 6;
+  const tbLabel = (d) => (st.spread ? (d > 0 ? L('الصفحتين الجايين', 'Next two pages', 'الصفحتان التاليتان') : L('الصفحتين اللي قبلهم', 'Previous two pages', 'الصفحتان السابقتان')) : d > 0 ? L('الصفحة الجاية', 'Next page', 'الصفحة التالية') : L('الصفحة اللي قبلها', 'Previous page', 'الصفحة السابقة'));
+  const tbSize = (w) => Math.round(U.clamp(w * TB_K, TB_MIN, TB_MAX));
+  /* which of the two page p carries: 'pv' and/or 'nx' (none when turned off; «صفحة نضيفة» hides them by .tb-on) */
+  function tbOf(p) {
+    if (!R.turnBtns() || !st.N) return '';
+    if (st.spread) {
+      const s = slotOf(p), pr = pairOf(s);
+      return [p === pr[0] && s > 0 ? 'pv' : '', p === pr[pr.length - 1] && s < slotOf(st.N) ? 'nx' : ''].filter(Boolean).join(' ');
+    }
+    return [p > 1 ? 'pv' : '', p < st.N ? 'nx' : ''].filter(Boolean).join(' ');
+  }
+  /* where page p's words start and end, top to bottom (fractions of its height) */
+  function inkSpan(p) {
+    return st.trim.get(p) || textSpan(p) || st.trimMed || (st.tbx && st.tbx.y) || [0.06, 0.94];
+  }
+  /* the centres of page p's two buttons (px from the page's top) and their size, kept on the page as CSS vars */
+  function tbPlace(p, el) {
+    const has = tbOf(p);
+    if (el.dataset.tb !== has) el.dataset.tb = has;
+    if (!has) return;
+    const sp = String(!!st.spread);
+    if (el.dataset.tbsp !== sp) {
+      // a page or two: say which (the overlay is drawn after a new page is placed, so this is for a way changed)
+      el.dataset.tbsp = sp;
+      for (const b of el.querySelectorAll('.pg-turn')) {
+        b.setAttribute('aria-label', tbLabel(+b.dataset.d));
+      }
+    }
+    const w = st.ws[p], h = st.hs[p];
+    if (!(w > 0 && h > 0)) return;
+    let s = tbSize(w);
+    let [t0, t1] = inkSpan(p);
+    // whole pages (page by page, «صفحتين»): the corners of the book's text block, the same spot on every page (a
+    // page whose words end halfway, a chapter's last, keeps «الجاية» down in its corner); scrolling: this page's words
+    const whole = st.paged || st.spread;
+    const by = whole && st.tbx && st.tbx.y;
+    if (by) (t0 = Math.min(t0, by[0])), (t1 = Math.max(t1, by[1]));
+    // a whole page has only its own margins: a small page with thin ones gets a smaller circle (16px at least), so
+    // it never sits on the first or the last line (scrolling makes room instead, trimOf)
+    if (whole) s = Math.round(Math.min(s, Math.max(16, Math.min(t0 * h, (1 - t1) * h) - 3)));
+    // (upright page by page cut to the words: they sit in the paper's margin, under the bars until the bars go away
+    // while reading; the words keep their size)
+    const y0 = Math.max(s / 2 + 1, t0 * h - TB_GAP - s / 2), y1 = Math.min(h - s / 2 - 1, t1 * h + TB_GAP + s / 2);
+    el.style.setProperty('--tb-s', s + 'px');
+    el.style.setProperty('--tb-y0', Math.round(y0) + 'px');
+    el.style.setProperty('--tb-y1', Math.round(y1) + 'px');
+  }
+  /* the room page p needs above and below its words for them while scrolling ([top, bottom] fractions, or null) */
+  function tbRoom(p, w, h) {
+    const has = !st.spread && tbOf(p);
+    if (!has || !(h > 0)) return null;
+    const s = tbSize(w), [t0, t1] = inkSpan(p), k = (s + TB_GAP + 4) / h;
+    return [has.includes('pv') ? t0 - k : 1, has.includes('nx') ? t1 + k : 0];
+  }
+  /* a tap on one: page by page and «صفحتين» turn as the tap zones do; scrolling goes to the top of the next page
+     (or of the one before) */
+  function tbTap(b) {
+    const pg = b.closest('.pg'), p = pg ? +pg.dataset.p : st.cur, d = +b.dataset.d || 1;
+    st.lastTap = null; // never the first half of a double tap
+    clearTimeout(st.tapT);
+    if (st.spread) {
+      if (slotOf(p) === slotOf(st.cur)) return turnSpread(d);
+      st.aim = pairOf(U.clamp(slotOf(p) + d, 0, slotOf(st.N)))[0];
+      return goTo(st.aim, false);
+    }
+    if (st.paged && p === st.cur) return turn(d);
+    const to = U.clamp(p + d, 1, st.N);
+    goTo(to, false);
+    const el = st.els.get(to);
+    if (st.pagedPref && el && el.animate && !reduced()) el.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+  }
+  R._turnBtns = () => {
+    // for tests: the buttons showing, with their page, kind and box
+    if (!st) return [];
+    return [...st.root.querySelectorAll('.pg-turn')].filter((b) => b.offsetParent && getComputedStyle(b).display !== 'none').map((b) => {
+      const r = b.getBoundingClientRect(), pr = b.closest('.pg').getBoundingClientRect();
+      return { p: +b.closest('.pg').dataset.p, k: b.classList.contains('pv') ? 'pv' : 'nx', x: r.left, y: r.top, w: r.width, h: r.height, px: r.left - pr.left, py: r.top - pr.top, pw: pr.width, ph: pr.height };
+    });
+  };
 
   /* ---------- virtualised pages ---------- */
   function makeEl(p) {
@@ -2598,6 +2704,9 @@
         html += `<button class="pill-edge${on ? ' on' : ''}" data-act="place" data-p="${p}" data-y="${r4(y)}" style="top:${(on && plY != null ? plY : y) * 100}%;--sh:${sh}px" aria-label="${L(`وقفت هنا: ص ${L.num(p)}`, `I stopped here: p. ${p}`)}"></button>`;
       }
     }
+    // «زراير التقليب»: both are always here; which ones show is the page's data-tb (placeEl → tbPlace) and CSS
+    // the chevron points the way the page goes: in an Arabic book the next one is on the left
+    html += `<button class="pg-turn pv" data-act="pgturn" data-d="-1" aria-label="${tbLabel(-1)}">${U.icon(bookRTL() ? 'fwd' : 'back')}</button><button class="pg-turn nx" data-act="pgturn" data-d="1" aria-label="${tbLabel(1)}">${U.icon(bookRTL() ? 'back' : 'fwd')}</button>`;
     const draft = ov.querySelector('.hl-draft');
     ov.innerHTML = html;
     if (draft) ov.appendChild(draft);
@@ -4161,6 +4270,7 @@
       const act = t.dataset.act;
       if (act === 'close') R.close();
       else if (act === 'turn') turn(+t.dataset.d || 1);
+      else if (act === 'pgturn') tbTap(t);
       else if (act === 'spmap') mapTap();
       else if (act === 'face') faceGo(+t.dataset.p);
       else if (act === 'ctx') ctxDo(t);

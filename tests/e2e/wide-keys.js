@@ -641,6 +641,7 @@ const key = (p, k, code, extra = {}) =>
     }, ['ar']);
 
     await step('Esc with the pen\'s card open: card, then pen, then the book stays', async () => {
+      await T(1000); // the step before ends with an Esc that closes the book: let its way back settle first
       await openBook(p, ctx.ar, 20);
       await p.evaluate(() => { const el = document.querySelector('#rd-panel'); if (el && !el.hidden) document.querySelector('#reader [data-act="panel"]').click(); });
       await T(500);
