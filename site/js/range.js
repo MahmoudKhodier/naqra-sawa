@@ -45,17 +45,24 @@
     return !!(p && p.done && p.done[w.id]);
   });
   // n reading days back from d (d itself is the last one)
+  // with no reading day to be found, plain calendar days (as G.nextOn / G.addWork; never where the search stopped)
   const backWork = (d, n, cfg = G.offCfg()) => {
+    const d0 = d, n0 = n;
+    if (n > 0 && G.noReadDay(cfg)) return U.addDays(d0, -n0);
     for (let i = 0; n > 0 && i < 4000; i++) {
       d = U.addDays(d, -1);
       if (!G.isOff(d, cfg)) n--;
     }
-    return d;
+    return n > 0 ? U.addDays(d0, -n0) : d;
   };
   const prevOn = (d, cfg = G.offCfg()) => {
-    d = U.addDays(d, -1);
-    for (let i = 0; i < 60 && G.isOff(d, cfg); i++) d = U.addDays(d, -1);
-    return d;
+    const d1 = U.addDays(d, -1);
+    if (!G.isOff(d1, cfg) || G.noReadDay(cfg)) return d1;
+    for (let i = 0, x = d1; i < 4000; i++) {
+      x = U.addDays(x, -1);
+      if (!G.isOff(x, cfg)) return x;
+    }
+    return d1;
   };
 
   /* The plan as it would be with the book from page F to page T: {out, gone, changed: [{w, was}], added, handed}

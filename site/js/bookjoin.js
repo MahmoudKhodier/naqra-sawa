@@ -77,7 +77,8 @@
     const p = D.prog(bid);
     const prev = p && p.in !== undefined ? p.in : null;
     try {
-      await D.saveProg(bid, { in: 0 });
+      // `left` keeps the days I read it with the circle, so a day gone by stays judged as it was (G.memberOffCfg)
+      await D.saveProg(bid, Object.assign({ in: 0 }, G.reads(b) ? { left: { at: U.nowIso(), in: prev } } : {}));
     } catch (e) {
       return;
     }
@@ -111,8 +112,9 @@
   V.skipBook = async (bid) => {
     const b = circleBook(bid);
     if (!b || !D.canWrite()) return;
+    const p = D.prog(bid);
     try {
-      await D.saveProg(bid, { in: 0 });
+      await D.saveProg(bid, Object.assign({ in: 0 }, G.reads(b) ? { left: { at: U.nowIso(), in: p && p.in !== undefined ? p.in : null } } : {}));
     } catch (e) {
       return;
     }

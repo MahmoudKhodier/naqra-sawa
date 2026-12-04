@@ -81,13 +81,54 @@
     return !!o && ((Array.isArray(o.dates) && o.dates.length > 0) || (Array.isArray(o.weekly) && o.weekly.length > 0));
   };
   /* A member's own days off (the streak, its first 7 days, the reminder): a day the circle is off, or a day off for
-     EVERY book the member reads with the circle (G.reads; circle books being read). One book off on its own leaves
-     the others to read, so the streak doesn't wait over it. The same on every phone (books and prog are shared). */
+     EVERY circle book the member read on that day. One book off on its own leaves the others to read, so the streak
+     doesn't wait over it. The same on every phone (books and prog are shared).
+     Each day is judged by the books of that day (fix b1-A1: finishing a book, joining one or leaving one never changes
+     a day gone by): a book counts on day d only inside its own plan (its first portion's start to its last portion's
+     due, whatever its status now), from the day I joined it (`prog.in` as a time) and, once I left it, until the day
+     before (`prog.left = {at, in}`, written by «مش هكمّل معاهم»). A book with no plan counts from the day it was added
+     (or I joined) while it is being read, and up to its `doneAt` once finished. */
+  const dayOf = (t) => (typeof t === 'string' && Date.parse(t) > 0 ? U.isoKey(t) : '');
+  // the stretches of days a book counts for a member ([{from, to}], '' = open): its plan ∩ the time they read it
+  const bookSpans = (b, uid) => {
+    const p = A.D.prog(b.id, uid);
+    const ws = G.wirds(b);
+    let from, to;
+    if (ws.length) {
+      from = ws[0].start;
+      to = ws[ws.length - 1].due;
+    } else {
+      from = dayOf(b.addedAt);
+      to = (b.status || 'reading') === 'reading' ? '' : dayOf(b.doneAt);
+      if (!to && (b.status || 'reading') !== 'reading') return [];
+    }
+    const out = [];
+    const add = (a, z) => {
+      const f = a && a > from ? a : from;
+      const t = z && (!to || z < to) ? z : to;
+      if (!(f && t && f > t)) out.push({ from: f, to: t });
+    };
+    const lf = p && p.left && dayOf(p.left.at) ? p.left : null;
+    // the time before I left it (also when I came back later)
+    if (lf) add(dayOf(lf.in), U.addDays(dayOf(lf.at), -1));
+    if (G.reads(b, uid)) {
+      const j = dayOf(p && p.in);
+      add(lf && !j ? dayOf(lf.at) : j, '');
+    }
+    return out;
+  };
   G.memberOffCfg = (uid = S.me) => {
     const base = G.offCfg();
-    const mine = [...S.books.values()].filter((b) => b && !A.D.isPrivate(b.id) && (b.status || 'reading') === 'reading' && G.reads(b, uid));
-    if (!mine.length || !mine.some(G.hasOwnOff)) return base;
-    return Object.assign({}, base, { all: mine.map((b) => G.bookOffCfg(b)), none: false });
+    const all = [];
+    for (const b of S.books.values()) {
+      if (!b || A.D.isPrivate(b.id)) continue;
+      const sp = bookSpans(b, uid);
+      if (!sp.length) continue;
+      const cfg = G.bookOffCfg(b);
+      for (const s of sp) all.push(Object.assign({}, cfg, s, { own: G.hasOwnOff(b) }));
+    }
+    if (!all.some((c) => c.own)) return base;
+    return Object.assign({}, base, { all, none: false });
   };
   G.isOff = (d, cfg = G.offCfg()) => {
     if (cfg.none) return false;
@@ -96,8 +137,14 @@
       const dow = U.parseD(d).getDay();
       if (cfg.weekly.some((w) => w.d === dow && d >= w.from && (!w.to || d <= w.to))) return true;
     }
-    return !!(cfg.all && cfg.all.length && cfg.all.every((c) => G.isOff(d, c)));
+    if (!cfg.all) return false;
+    // the books of that day only (see memberOffCfg); none that day: only the circle's days off
+    const act = cfg.all.filter((c) => (!c.from || d >= c.from) && (!c.to || d <= c.to));
+    return act.length > 0 && act.every((c) => G.isOff(d, c));
   };
+  /* No reading weekday left: the weekly days off in force with no end cover all seven days (fix b1-A3). Saving such
+     days off is refused (offdays.js); the date helpers below never search for a reading day that can't come. */
+  G.noReadDay = (cfg) => !!cfg && !cfg.none && new Set(cfg.weekly.filter((w) => !w.to).map((w) => +w.d)).size >= 7;
   G.offToday = () => G.isOff(U.today());
   // today off for this book (the circle's day off or its own)
   G.bookOffToday = (book) => G.isOff(U.today(), G.bookOffCfg(book));
@@ -109,24 +156,32 @@
     for (let d = a, i = 0; d <= b && i < 4000; d = U.addDays(d, 1), i++) if (!G.isOff(d, cfg)) n++;
     return n;
   };
-  /* The first reading day on or after d. */
+  /* The first reading day on or after d. With no reading day to be found (G.noReadDay, or none within ~11 years)
+     these three helpers fall back to plain calendar days, never to the day their search stopped on (fix b1-A3). */
   G.nextOn = (d, cfg = G.offCfg()) => {
-    for (let i = 0; i < 60 && G.isOff(d, cfg); i++) d = U.addDays(d, 1);
+    if (!G.isOff(d, cfg) || G.noReadDay(cfg)) return d;
+    for (let i = 0, x = d; i < 4000; i++) {
+      x = U.addDays(x, 1);
+      if (!G.isOff(x, cfg)) return x;
+    }
     return d;
   };
   /* The day the n-th reading day falls on, counting from d (d itself counts when it's a reading day). */
   G.endAfter = (d, n, cfg = G.offCfg()) => {
+    const d0 = d;
     let k = 0;
-    for (let i = 0; i < 4000; i++, d = U.addDays(d, 1)) if (!G.isOff(d, cfg) && ++k >= n) return d;
-    return d;
+    if (!G.noReadDay(cfg)) for (let i = 0; i < 4000; i++, d = U.addDays(d, 1)) if (!G.isOff(d, cfg) && ++k >= n) return d;
+    return U.addDays(d0, Math.max(0, n - 1));
   };
   /* n reading days after d (0: d itself). */
   G.addWork = (d, n, cfg = G.offCfg()) => {
+    const d0 = d, n0 = n;
+    if (n > 0 && G.noReadDay(cfg)) return U.addDays(d0, n0);
     for (let i = 0; n > 0 && i < 4000; i++) {
       d = U.addDays(d, 1);
       if (!G.isOff(d, cfg)) n--;
     }
-    return d;
+    return n > 0 ? U.addDays(d0, n0) : d;
   };
   G.weeklyOnly = (cfg) => ({ dates: new Set(), weekly: cfg.weekly, none: !cfg.weekly.length });
   /* The day a portion that starts on s ends: `len` reading days for a short one; a week-long one (calendar
@@ -157,7 +212,22 @@
         const gap = w.start > U.addDays(prevOld, 1) ? G.workDays(U.addDays(prevOld, 1), U.addDays(w.start, -1), oldC) : 0;
         start = G.addWork(G.nextOn(U.addDays(prevNew, 1), newC), gap, newC);
       }
-      else start = G.nextOn(w.start, newC);
+      else {
+        // the plan's first portion has none before it: a day off that pushed it keeps its first day in `start0`, so
+        // taking that day off out brings it back (fix b1-A4). start0 holds only while the days from it to the
+        // portion's start are all off (a plan moved by hand since then starts from where it is now).
+        const s0 = w.start0 && w.start0 < w.start && G.nextOn(w.start0, oldC) === w.start ? w.start0 : w.start;
+        start = G.nextOn(s0 < today ? today : s0, newC);
+        const x = Object.assign({}, w, { start });
+        if (start !== s0) x.start0 = s0;
+        else delete x.start0;
+        const due = G.wirdEnd(start, len, len, newC);
+        prevOld = w.due;
+        prevNew = due;
+        if (start !== w.start || due !== w.due) changed = true;
+        out.push(Object.assign(x, { due }));
+        continue;
+      }
       const due = G.wirdEnd(start, len, len, newC);
       prevOld = w.due;
       prevNew = due;

@@ -46,10 +46,12 @@ const closeAll = async (p) => {
   await T(300);
 };
 const wirds = (p, id) => p.evaluate((id) => window.A.S.books.get(id).wirds.map((w) => [w.n, w.start, w.due]), id);
-/* The choice a day off from a book asks (round 48): who ('book' | 'all'), and optionally every week. */
+/* The choice a day off from a book asks (round 48): who ('book' | 'all'), and optionally every week. 'solo': the
+ * circle reads only this book, so the sheet doesn't ask who (a day off for the whole circle, fix b1-A2). */
 async function chooseOff(p, who, weekly) {
   await p.waitForSelector('.off-ask [data-off-go]');
-  assert(await p.$('.off-ask [data-who="book"].on'), '«الكتاب ده بس» is not the default');
+  if (who === 'solo') assert(!(await p.$('.off-ask [data-who]')), 'one book in the circle, and the sheet asks which books');
+  else assert(await p.$('.off-ask [data-who="book"].on'), '«الكتاب ده بس» is not the default');
   if (weekly) {
     await p.click('.off-ask [data-wk="1"]');
     await p.waitForSelector('.off-ask [data-wk="1"].on');
@@ -145,9 +147,10 @@ async function chooseOff(p, who, weekly) {
       const before = await wirds(a, bookId);
       await a.click(`.wcal [data-d="${d3}"]`);
       await a.click('[data-act="day-off-set"]');
-      // from a book: the choice, «الكتاب ده بس» by default; here the whole circle
-      await chooseOff(a, 'all');
-      await until(a, 'saved', (d) => window.A.G.isOff(d), d3);
+      // from a book: the circle reads only this one, so no «لأنهي كتب؟»: a day off for the whole circle (fix b1-A2)
+      await chooseOff(a, 'solo');
+      await until(a, 'saved', (d) => window.A.G.isOff(d) && ((window.A.S.circle.off || {}).dates || []).includes(d), d3);
+      assert(!(await a.evaluate((id) => window.A.G.hasOwnOff(window.A.S.books.get(id)), bookId)), 'one book in the circle, and the day went on the book');
       await until(a, 'moved', (arg) => JSON.stringify(window.A.S.books.get(arg.id).wirds.map((w) => w.due)) !== arg.was, { id: bookId, was: JSON.stringify(before.map((w) => w[2])) });
       const mid = await wirds(a, bookId);
       assert(!mid.some((w) => w[1] === d3 || w[2] === d3), 'a portion still on the day off: ' + JSON.stringify(mid));
@@ -246,10 +249,9 @@ async function chooseOff(p, who, weekly) {
       await a.waitForSelector('.off-row [data-act="day-off-set"]');
       assert((await a.textContent('.off-row')).includes('ورحّل الأوراد'), 'label: ' + (await a.textContent('.off-row')));
       await a.click('.off-row [data-act="day-off-set"]');
-      // a day gone by: no «every week» choice
-      await a.waitForSelector('.off-ask');
-      assert(!(await a.$('.off-ask [data-wk]')), 'a weekly choice for a day gone by');
-      await chooseOff(a, 'all');
+      // a day gone by (no «every week» choice) in a circle with one book (no «which books»): nothing to ask
+      await until(a, 'saved for the circle', (d) => ((window.A.S.circle.off || {}).dates || []).includes(d), d2);
+      assert(!(await a.$('.off-ask')), 'a sheet for a day gone by in a one-book circle');
       await until(a, 'moved', (arg) => window.A.S.books.get(arg.id).wirds[2].start !== arg.d2, { id: bookId, d2 });
       const after = await wirds(a, bookId);
       assert(after[0][1] === plan[0] && after[1][1] === plan[1], 'the ones before moved: ' + JSON.stringify(after.slice(0, 3)));
@@ -373,9 +375,14 @@ async function chooseOff(p, who, weekly) {
       return `${d}: book 1 ${b1[b1.length - 1][2]} → ${a1[a1.length - 1][2]}, book 2 stays`;
     });
 
-    await step('The news and «الجديد ليك» name the book (FSI/PDI); the `offs` doc has b', async () => {
-      await until(b, 'inbox line', (id) => window.A.V.inboxItems().some((x) => x.kind === 'off' && x.o && x.o.b === id && x.o.kind !== 'plan'), bookId);
-      const line = await b.evaluate((id) => window.A.Off.text(window.A.V.inboxItems().find((x) => x.kind === 'off' && x.o && x.o.b === id && x.o.kind !== 'plan').o), bookId);
+    await step('The news and «الجديد ليك» name the book (FSI/PDI); the `offs` doc is a plan line for older apps', async () => {
+      const isBookOff = (x) => x.kind === 'off' && x.o && x.o.kind === 'plan' && x.o.what && x.o.what.k === 'off';
+      await until(b, 'inbox line', (id) => window.A.V.inboxItems().some((x) => x.kind === 'off' && x.o && x.o.b === id && x.o.kind === 'plan' && x.o.what && x.o.what.k === 'off'), bookId);
+      const o = await b.evaluate((id) => window.A.V.inboxItems().find((x) => x.kind === 'off' && x.o && x.o.b === id && x.o.kind === 'plan' && x.o.what && x.o.what.k === 'off').o, bookId);
+      // fix b1-A5: no top-level date/wd, so an app from before round 48 (Off.text at 36059b6) prints its generic
+      // «📅 تعديل في خطة «…»: الخطة اتعدّلت» to that book's readers, never «يوم … إجازة 🌴» for the whole circle
+      assert(isBookOff({ kind: 'off', o }) && !o.date && o.wd == null && o.what.date, 'doc: ' + JSON.stringify(o));
+      const line = await b.evaluate((o) => window.A.Off.text(o), o);
       const title = await b.evaluate((id) => window.A.S.books.get(id).title, bookId);
       assert(line.includes('⁨' + title + '⁩') && /إجازة في/.test(line), 'line: ' + line);
       await closeAll(b);
@@ -501,6 +508,139 @@ async function chooseOff(p, who, weekly) {
       await a.evaluate((id) => window.A.Off.removeBookDate(window.A.S.books.get(id), window.A.U.today()), bookId);
       await until(a, 'book 1 back today', (id) => !window.A.G.bookOffToday(window.A.S.books.get(id)), bookId);
       return `x ${x}: ${n0} → one book ${n1} → both ${n2}`;
+    });
+
+    await step('Streak judged by the books of each day (fix b1-A1): earned on one book\'s own day off, then a second book joined, then the first finished; the streak stays', async () => {
+      const me = await a.evaluate(() => window.A.S.me);
+      // a past reading day x inside book 1's plan; read the two days before it and every day after it
+      const x = await a.evaluate(async (id) => {
+        const { U, D, G, S } = window.A;
+        const t = U.today();
+        const ws = G.wirds(S.books.get(id));
+        let x = null;
+        for (let i = 2; i <= 6 && !x; i++) {
+          const d = U.addDays(t, -i);
+          if (!G.isOff(d) && d > ws[0].start) x = d;
+        }
+        if (!x) return null;
+        const days = { [U.addDays(x, -3)]: 0, [U.addDays(x, -2)]: 3, [U.addDays(x, -1)]: 3, [x]: 0 };
+        for (let d = U.addDays(x, 1); d <= t; d = U.addDays(d, 1)) days[d] = 2;
+        await D.updateMe(() => ({ days }));
+        return x;
+      }, bookId);
+      assert(x, 'no reading day in book 1\'s plan to use');
+      const n0 = await a.evaluate((x) => window.A.U.diffDays(x, window.A.U.today()), x);
+      await until(a, 'plain streak', (n) => window.A.G.of(window.A.S.me).streak === n, n0);
+      // I read book 1 only (book 2: «مش دلوقتي», never joined); book 1 off on x: the streak waits over it
+      await a.evaluate((id) => window.A.D.saveProg(id, { in: 0 }), book2);
+      await until(a, 'not reading book 2', (id) => !window.A.G.reads(window.A.S.books.get(id)), book2);
+      await a.evaluate(({ id, x }) => window.A.Off.addBookDate(window.A.S.books.get(id), x), { id: bookId, x });
+      await until(a, 'the streak waits over book 1\'s day off', (n) => window.A.G.of(window.A.S.me).streak >= n + 2, n0);
+      await T(400);
+      const want = await a.evaluate(() => window.A.G.of(window.A.S.me).streak);
+      const wk = () => a.evaluate((x) => { const { G, U } = window.A; return G.offInWeek(U.weekStart(x), G.memberOffCfg()); }, x);
+      const wk0 = await wk();
+      assert(wk0 >= 1, 'the week of x has no day off for me: ' + wk0);
+      // now I join book 2 (no day off on x): x was before I read it, so it stays off
+      await a.evaluate((id) => window.A.D.saveProg(id, { in: window.A.U.nowIso() }), book2);
+      await until(a, 'reading book 2', (id) => window.A.G.reads(window.A.S.books.get(id)), book2);
+      await T(500);
+      const n1 = await a.evaluate(() => window.A.G.of(window.A.S.me).streak);
+      assert(n1 === want, `joining book 2 changed the streak: ${n1}, want ${want}`);
+      // then book 1 is finished: x was inside its plan, so it stays off
+      await a.evaluate((id) => window.A.D.update(`books/${id}`, { status: 'done', doneAt: window.A.U.nowIso() }), bookId);
+      await until(a, 'book 1 done', (id) => window.A.S.books.get(id).status === 'done', bookId);
+      await T(500);
+      const n2 = await a.evaluate(() => window.A.G.of(window.A.S.me).streak);
+      assert(n2 === want, `finishing book 1 changed the streak: ${n2}, want ${want}`);
+      assert((await wk()) === wk0, 'the weekly count of days off changed');
+      // leaving book 2 then doesn't change it either; the member's phone agrees
+      await a.evaluate((id) => window.A.V.leaveBook(id), book2);
+      await until(a, 'left book 2', (id) => !window.A.G.reads(window.A.S.books.get(id)) && !!(window.A.D.prog(id) || {}).left, book2);
+      await T(500);
+      assert((await a.evaluate(() => window.A.G.of(window.A.S.me).streak)) === want, 'leaving book 2 changed the streak');
+      await until(b, 'member: same streak', (arg) => window.A.G.of(arg.u).streak === arg.n, { u: me, n: want });
+      // back as it was for the steps after
+      await a.evaluate(async ({ id1, id2, x }) => {
+        const { D, S, Off } = window.A;
+        await D.update(`books/${id1}`, { status: 'reading' });
+        await D.saveProg(id2, { in: 1, left: null });
+        await Off.removeBookDate(S.books.get(id1), x);
+      }, { id1: bookId, id2: book2, x });
+      await until(a, 'back', (id) => window.A.S.books.get(id).status === 'reading' && !window.A.G.hasOwnOff(window.A.S.books.get(id)), bookId);
+      return `x ${x}: ${n0} → book 1 off ${want} → joined book 2 ${n1} → book 1 done ${n2}`;
+    });
+
+    await step('No reading day left (fix b1-A3): six circle days off a week plus a book\'s own seventh is refused, from either side; the date helpers never return their limit', async () => {
+      const r = await a.evaluate(async ({ id1 }) => {
+        const { S, G, U, Off } = window.A;
+        const b1 = () => S.books.get(id1);
+        const have = new Set(S.circle.off.weekly.filter((w) => !w.to).map((w) => +w.d));
+        const tw = U.parseD(U.today()).getDay();
+        const w7 = [0, 1, 2, 3, 4, 5, 6].find((d) => !have.has(d) && d !== tw);
+        const rest = [0, 1, 2, 3, 4, 5, 6].filter((d) => !have.has(d) && d !== w7);
+        const said = [];
+        const toast0 = window.A.U.toast;
+        window.A.U.toast = (h, k) => (said.push(h), toast0(h, k));
+        const toasts = () => said.join(' | ');
+        const wk = (o) => new Set(((o && o.weekly) || []).filter((w) => !w.to).map((w) => +w.d));
+        const out = {};
+        // the book's own day first, then the circle's: the last circle day is refused
+        await Off.setBookWeekly(b1(), w7, true);
+        out.bookSet = wk(b1().off).has(w7);
+        for (const d of rest.slice(0, -1)) await Off.setWeekly(d, true);
+        const last = rest[rest.length - 1];
+        await Off.setWeekly(last, true);
+        out.circleRefused = !wk(S.circle.off).has(last) && wk(S.circle.off).size === 5;
+        out.toast1 = /ولا يوم قراية/.test(toasts()) && toasts().includes(b1().title);
+        // the other side: the circle's six first, then the book's seventh is refused
+        await Off.setBookWeekly(b1(), w7, false);
+        await Off.setWeekly(last, true);
+        out.circleSix = wk(S.circle.off).size === 6;
+        await Off.setBookWeekly(b1(), w7, true);
+        out.bookRefused = !wk(b1().off).has(w7);
+        // a cfg with all seven days off: the helpers fall back to calendar days, never 60 / 4000 days on
+        const all7 = { dates: new Set(), weekly: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ d, from: '2026-01-01', to: '' })), none: false };
+        const t = U.today();
+        out.noRead = G.noReadDay(all7);
+        out.helpers = [G.nextOn(t, all7) === t, G.endAfter(t, 1, all7) === t, G.endAfter(t, 3, all7) === U.addDays(t, 2), G.addWork(t, 2, all7) === U.addDays(t, 2), G.wirdEnd(t, 1, 1, all7) === t];
+        // the plans stayed in reach (one reading day a week: well within two years)
+        out.far = [id1].concat([...S.books.keys()]).some((id) => (S.books.get(id).wirds || []).some((w) => w.due > U.addDays(t, 730)));
+        for (const d of rest) await Off.setWeekly(d, false);
+        out.cleaned = wk(S.circle.off).size === have.size;
+        window.A.U.toast = toast0;
+        return out;
+      }, { id1: bookId });
+      assert(r.bookSet && r.circleRefused && r.toast1, 'circle side: ' + JSON.stringify(r));
+      assert(r.circleSix && r.bookRefused, 'book side: ' + JSON.stringify(r));
+      assert(r.noRead && r.helpers.every(Boolean), 'helpers: ' + JSON.stringify(r));
+      assert(!r.far && r.cleaned, JSON.stringify(r));
+    });
+
+    await step('Removing a day off on a plan\'s first date puts the plan back (fix b1-A4)', async () => {
+      // book 2's plan laid out to start three days from now (a reading day)
+      const plan = await a.evaluate(async (id) => {
+        const { D, S, U, G } = window.A;
+        const b = S.books.get(id);
+        const cfg = G.bookOffCfg(b);
+        const ws = G.relay(G.wirds(b).map((w) => { const x = Object.assign({}, w); delete x.start0; return x; }), 0, G.nextOn(U.addDays(U.today(), 3), cfg), cfg);
+        await D.update(`books/${id}`, { wirds: ws });
+        return ws.map((w) => [w.start, w.due]);
+      }, book2);
+      await until(a, 'plan laid', (arg) => window.A.S.books.get(arg.id).wirds[0].start === arg.s, { id: book2, s: plan[0][0] });
+      const first = plan[0][0];
+      for (const who of ['book', 'circle']) {
+        await a.evaluate(({ id, d, who }) => (who === 'book' ? window.A.Off.addBookDate(window.A.S.books.get(id), d) : window.A.Off.addDate(d)), { id: book2, d: first, who });
+        await until(a, 'moved', (arg) => window.A.S.books.get(arg.id).wirds[0].start !== arg.d, { id: book2, d: first });
+        const mid = await wirds(a, book2);
+        assert(mid[0][1] > first, `${who}: the first portion didn't move: ${JSON.stringify(mid[0])}`);
+        await a.evaluate(({ id, d, who }) => (who === 'book' ? window.A.Off.removeBookDate(window.A.S.books.get(id), d) : window.A.Off.removeDate(d)), { id: book2, d: first, who });
+        await until(a, 'back', (arg) => window.A.S.books.get(arg.id).wirds[0].start === arg.d, { id: book2, d: first });
+        const back = await a.evaluate((id) => window.A.S.books.get(id).wirds.map((w) => [w.start, w.due, w.start0 || '']), book2);
+        assert(JSON.stringify(back.map((w) => [w[0], w[1]])) === JSON.stringify(plan), `${who}: not back:\n${JSON.stringify(back)}\nvs ${JSON.stringify(plan)}`);
+        assert(!back.some((w) => w[2]), `${who}: start0 left behind`);
+      }
+      return `first portion ${first} → moved → back (book and circle)`;
     });
 
     await step('No console errors', async () => {

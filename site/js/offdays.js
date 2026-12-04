@@ -31,6 +31,9 @@
   Off.pastFrom = () => U.addDays(U.today(), -Off.PAST);
   /* The text of a change, for the news and «الجديد ليك». */
   Off.text = (o) => {
+    // a day off for one book is saved as a plan line ({kind: 'plan', b, what: {k: 'off', add, date | wd, past?}}), so
+    // an older app prints «تعديل في خطة «…»: الخطة اتعدّلت» to that book's readers only (fix b1-A5)
+    if (o.kind === 'plan' && o.what && o.what.k === 'off') o = Object.assign({}, o.what, { b: o.b });
     if (o.kind === 'plan') {
       const b = D.book(o.b) || (S.gone && S.gone.get(o.b));
       const w = o.what || {};
@@ -73,6 +76,16 @@
   };
   const pivotOf = (pivot) => (pivot && pivot < U.today() ? pivot : U.today());
   const savedToast = (news, moved) => U.toast(`${icon('calendar')}<span>${Off.text(news)}${moved ? L(' • الأوراد اتظبطت عليها', ' • the portions moved with it', ' • ضُبطت الأوراد عليها') : ''}</span>`);
+  /* Days off that would leave a book (or the circle) no reading day in the week are refused (fix b1-A3): the circle's
+     weekly days and a book's own together. Only a change that makes it so; one already so (an older app) may be undone. */
+  const readingBooks = () => [...S.books.values()].filter((b) => b && !D.isPrivate(b.id) && (b.status || 'reading') === 'reading');
+  const noDayLeft = (b) =>
+    U.toast(
+      b
+        ? L(`كده ${bdi(b.title || '')} مش هيفضل ليه ولا يوم قراية في الأسبوع. سيب يوم واحد على الأقل.`, `That would leave ${bdi(b.title || '')} no reading day in the week. Keep at least one.`, `بهذا لن يبقى لكتاب ${bdi(b.title || '')} أي يوم قراءة في الأسبوع. اترك يومًا واحدًا على الأقل.`)
+        : L('كده مش هيفضل ولا يوم قراية في الأسبوع. سيب يوم واحد على الأقل.', 'That would leave no reading day in the week. Keep at least one.', 'بهذا لن يبقى أي يوم قراءة في الأسبوع. اترك يومًا واحدًا على الأقل.'),
+      'warn',
+    );
 
   /* Change the circle's days off: write the circle, move every book's portions after them, tell everyone. */
   async function change(mut, news, pivot) {
@@ -81,6 +94,9 @@
     if (mut(next) === false) return;
     next.dates = [...new Set(next.dates)].sort();
     const nc = Object.assign({}, V.clean(c), { off: next });
+    if (G.noReadDay(G.offCfg(nc)) && !G.noReadDay(G.offCfg(c))) return noDayLeft(null);
+    const stuck = readingBooks().find((b) => G.noReadDay(G.offCfg(nc, b)) && !G.noReadDay(G.offCfg(c, b)));
+    if (stuck) return noDayLeft(stuck);
     try {
       await D.set('meta/circle', nc);
     } catch (e) {
@@ -106,13 +122,15 @@
     if (mut(next) === false) return;
     next.dates = [...new Set(next.dates)].sort();
     const nb = Object.assign({}, b, { off: next });
+    if (G.noReadDay(G.bookOffCfg(nb)) && !G.noReadDay(G.bookOffCfg(b))) return noDayLeft(b);
     const r = G.redate(b, G.bookOffCfg(b), G.bookOffCfg(nb), pivotOf(pivot));
     try {
       await D.update(`books/${b.id}`, Object.assign({ off: next }, r ? { wirds: r } : {}));
     } catch (e) {
       return U.toast(L('ماتحفظش. اتأكد من النت وجرّب تاني.', "Didn't save. Check your connection and try again.", 'لم يُحفظ. تأكد من الاتصال وحاول مجددًا.'), 'warn');
     }
-    const n = Object.assign({ by: S.me, at: U.nowIso(), b: b.id }, news);
+    // a plan line for older apps (see Off.text); this app reads `what` as the book's day off
+    const n = { by: S.me, at: U.nowIso(), b: b.id, kind: 'plan', what: Object.assign({ k: 'off' }, news) };
     D.set(`offs/${D.newId()}`, n).catch(() => {});
     if (A.Remind && A.Remind.reschedule) A.Remind.reschedule();
     savedToast(n, r ? 1 : 0);
@@ -231,15 +249,19 @@
   Off.ask = (b, d) => {
     if (!b || !Off.canBook(b)) return Off.addDate(d);
     const past = d < U.today();
+    // the circle reads only this book: no question, a day off for the whole circle (fix b1-A2: the weekly goal, the
+    // boss, the chest and older apps all see it); a day gone by has nothing else to ask
+    const solo = !readingBooks().some((x) => x.id !== b.id);
+    if (solo && past) return Off.addDate(d);
     const wd = U.parseD(d).getDay();
-    const o = { who: 'book', wk: false };
+    const o = { who: solo ? 'all' : 'book', wk: false };
     const pill = (attr, on, t) => `<button type="button" class="off-d${on ? ' on' : ''}" ${attr} aria-pressed="${on}">${t}</button>`;
     const html = () => `<div class="off-ask">
       <p class="lead">${L(`من خطة ${bdi(b.title || '')}`, `From the plan of ${bdi(b.title || '')}`, `من خطة ${bdi(b.title || '')}`)}</p>
       ${past ? '' : `<h4>${icon('calendar')}${L('إيه اللي يبقى إجازة؟', 'What is off?', 'ما الذي يكون إجازة؟')}</h4>
       <div class="off-pick" role="group">${pill('data-wk="0"', !o.wk, esc(dayName(d)))}${pill('data-wk="1"', o.wk, L(`كل ${wdName(wd)}`, `Every ${wdName(wd)}`, `كل ${wdName(wd)}`))}</div>`}
-      <h4>${icon('book')}${L('لأنهي كتب؟', 'For which books?', 'لأي الكتب؟')}</h4>
-      <div class="off-pick" role="group">${pill('data-who="book"', o.who === 'book', L('الكتاب ده بس', 'This book only', 'هذا الكتاب فقط'))}${pill('data-who="all"', o.who === 'all', L('الكتب كلها', 'All books', 'كل الكتب'))}</div>
+      ${solo ? '' : `<h4>${icon('book')}${L('لأنهي كتب؟', 'For which books?', 'لأي الكتب؟')}</h4>
+      <div class="off-pick" role="group">${pill('data-who="book"', o.who === 'book', L('الكتاب ده بس', 'This book only', 'هذا الكتاب فقط'))}${pill('data-who="all"', o.who === 'all', L('الكتب كلها', 'All books', 'كل الكتب'))}</div>`}
       <p class="muted sm">${o.who === 'book' ? L('أوراد الكتاب ده بس هي اللي تتأخر، والكتب التانية زي ما هي.', 'Only this book’s portions move; the other books stay as they are.', 'تتأخر أوراد هذا الكتاب فقط، وتبقى الكتب الأخرى كما هي.') : L('إجازة للحلقة كلها: أوراد كل الكتب تتأخر، والسلسلة ما تتقطعش.', 'A day off for the whole circle: every book’s portions move, and streaks wait.', 'إجازة للحلقة كلها: تتأخر أوراد كل الكتب، ولا تنقطع السلسلة.')}</p>
       <div class="row-btns foot"><button type="button" class="btn" data-off-go>${offLabel(d)}</button></div>
     </div>`;

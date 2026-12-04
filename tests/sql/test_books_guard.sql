@@ -33,6 +33,9 @@ select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.i
                  '{"title": "x", "addedBy": "%s"}')$$, t.v('A')), '42501', 'books guard: B cannot add a book in A''s name');
 select t.lives($$select doc_merge(t.id('cB'), 'books', 'bkB', '{"wirds": [{"id": "w1", "due": "2026-11-12"}]}')$$,
                'books guard: B changes the plan of their own book');
+-- a book's own days off (book.off, round 48) go with its plan: its adder may set them (by design, as for wirds)
+select t.lives($$select doc_merge(t.id('cB'), 'books', 'bkB', '{"off": {"dates": ["2026-11-13"], "weekly": []}}')$$,
+               'books guard: the adder sets their own book''s days off (book.off)');
 commit;
 
 begin;
@@ -57,6 +60,10 @@ select t.throws($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"wirds": [{"id"
                 'books guard: B cannot change the plan of A''s book');
 select t.throws($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"parts": [{"id": "evil.pdf"}]}')$$, '42501',
                 'books guard: B cannot swap the file of A''s book');
+select t.throws($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"off": {"dates": ["2026-12-05"], "weekly": [{"d": 5, "from": "2026-12-01"}]}}')$$, '42501',
+                'books guard: B (not the adder, not an admin) cannot set the days off of A''s book (book.off)');
+select t.throws($$update docs set data = data || '{"off": {"dates": ["2026-12-05"]}}' where circle_id = t.id('cB') and col = 'books' and id = 'bkA'$$, '42501',
+                'books guard: … not by a plain update either');
 select t.throws(format($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"addedBy": "%s"}')$$, t.v('B')), '42501',
                 'books guard: B cannot take over A''s book');
 select t.throws($$update docs set deleted = true, data = '{}' where circle_id = t.id('cB') and col = 'books' and id = 'bkA'$$, '42501',
@@ -85,6 +92,8 @@ begin;
 select t.login('D');
 select t.lives($$select doc_merge(t.id('cB'), 'books', 'bkOld', '{"wirds": [{"id": "w1", "due": "2026-11-20"}]}')$$,
                'books guard: an admin plans a book without addedBy');
+select t.lives($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"off": {"dates": ["2026-12-05"], "weekly": []}}')$$,
+               'books guard: an admin sets the days off of someone else''s book');
 select t.lives($$update docs set deleted = true, data = '{}' where circle_id = t.id('cB') and col = 'books' and id = 'bkOld'$$,
                'books guard: an admin removes a book');
 commit;
