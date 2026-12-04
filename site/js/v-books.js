@@ -669,8 +669,31 @@
              no longer moves it: a thread is marked read only when its list is at the bottom);
      last  = the newest message drawn, pill = messages from others that came in while scrolled up («رسايل جديدة ↓»);
      extra = older messages drawn past the newest 400 (back to the first unread, or a tap on an old quote),
-     flash = {id, until} (the quoted one), wait = opened before the messages loaded (taken again when they come). */
+     flash = {id, until} (the quoted one), top = the oldest message drawn (kept while open, so messages coming
+             in never push the first unread and its line off the top),
+     wait  = opened before the messages loaded or before the first refresh from the server (taken again then),
+     place = put the list at the «جديد» line again on the next draw. */
   const TH = new Map();
+  /* Quiet: messages that come now are not read even at the bottom, and the «جديد» line moves to the first of them:
+     the page hidden (phone locked, another app), before the first refresh from the server, and for a moment after
+     the page shows again or that refresh lands (what came meanwhile arrives then). */
+  let quietUntil = 0;
+  const quiet = () => document.hidden || !D.fresh() || Date.now() < quietUntil;
+  const hush = () => {
+    quietUntil = Date.now() + 3000;
+    setTimeout(() => V.render(), 3100);
+  };
+  document.addEventListener('visibilitychange', () => !document.hidden && hush());
+  window.addEventListener('naqra:fresh', hush);
+  // the first refresh is waited for a few seconds online (a refresh that fails must not leave a thread unplaced)
+  const HOLD = 8000;
+  let holdT = 0;
+  const held = () => {
+    if (!S.loaded.msgs) return true;
+    if (D.fresh() || navigator.onLine === false || performance.now() >= HOLD) return false;
+    if (!holdT) holdT = setTimeout(() => V.render(), HOLD - performance.now() + 50);
+    return true;
+  };
   const thMsgs = (b, ch) => S.msgs.filter((m) => m.b === b && (m.ch || 'gen') === ch);
   // the same 30px as V.patch keeping a list at its bottom: a message counted read is one it scrolls into view
   const atEnd = (box) => box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
@@ -715,10 +738,18 @@
          the first unread and a few before it, so its «جديد» line shows and nothing unseen is marked read. */
       const seen = U.store.get('seen:' + b + ':' + ch, null);
       const first = seen ? all.find((m) => m.by !== S.me && m.at > seen) : null;
-      st = { b, ch, mark: first ? first.id : '', last: '', pill: 0, extra: 0, flash: null, wait: !S.loaded.msgs };
+      st = { b, ch, mark: first ? first.id : '', last: '', pill: 0, extra: 0, flash: null, top: '', wait: held(), place: false };
       const behind = first ? all.length - all.indexOf(first) : 0;
       if (behind > 400) st.extra = behind - 400 + 10;
       TH.set(key, st);
+    } else if (quiet()) {
+      // came while hidden or from a refresh: the line goes to the first of them (unless an older unread holds it)
+      const seen = U.store.get('seen:' + b + ':' + ch, null);
+      const first = seen ? all.find((m) => m.by !== S.me && m.at > seen) : null;
+      if (first && first.id !== st.mark) {
+        st.mark = first.id;
+        st.place = true;
+      }
     }
     const lastM = all[all.length - 1];
     if (box && st.last && lastM && lastM.id !== st.last) {
@@ -728,7 +759,18 @@
     }
     if (box && atEnd(box)) st.pill = 0;
     st.last = lastM ? lastM.id : '';
-    const list = all.slice(-(400 + st.extra)); // the newest 400 on screen (more after a jump to an older quote)
+    // the newest 400 on screen (more back to the first unread or an older quote), never starting later than the
+    // oldest one drawn before while the thread stays open, nor after the «جديد» line's message
+    let start = Math.max(0, all.length - (400 + st.extra));
+    for (const id of [st.top, st.mark]) {
+      const i = id ? all.findIndex((m) => m.id === id) : -1;
+      if (i >= 0 && i < start) {
+        st.extra += start - i;
+        start = i;
+      }
+    }
+    const list = all.slice(start);
+    st.top = list.length ? list[0].id : '';
     const byId = new Map(S.msgs.map((m) => [m.id, m]));
     const flash = st.flash && st.flash.until > Date.now() ? st.flash.id : '';
     let lastBy = null, lastT = '', lastDay = '';
@@ -776,8 +818,8 @@
   let navT = 0;
   const readIfEnd = (box) => {
     const st = TH.get(box.id.slice(5));
-    // nothing is read before the messages have loaded (an empty list is «at the bottom»)
-    if (!st || st.wait || !S.loaded.msgs || !atEnd(box)) return;
+    // nothing is read before the messages have loaded (an empty list is «at the bottom»), nor while quiet
+    if (!st || st.wait || !S.loaded.msgs || quiet() || !atEnd(box)) return;
     if (st.pill) {
       st.pill = 0;
       const p = box.parentElement.querySelector('.new-pill');
@@ -794,7 +836,7 @@
      (tab bar, chips) come out right in that one draw (readIfEnd after it would draw everything again). */
   V.before = V.before || [];
   V.before.push(() => {
-    if (!S.loaded.msgs) return;
+    if (!S.loaded.msgs || quiet()) return;
     for (const m of document.querySelectorAll('#screen .msgs[data-rt-init]')) {
       const st = m.id.startsWith('msgs-') && TH.get(m.id.slice(5));
       if (st && !st.wait && atEnd(m) && V.unread(st.b, st.ch)) V.markRead(st.b, st.ch);
@@ -805,8 +847,9 @@
       const st = m.id.startsWith('msgs-') && TH.get(m.id.slice(5));
       // opened before the messages loaded: placed (at the end or the «جديد» line) when they come
       if (st && st.wait) continue;
-      if (!m.dataset.rtInit) {
+      if (!m.dataset.rtInit || (st && st.place)) {
         m.dataset.rtInit = '1';
+        if (st) st.place = false;
         // opened at the end, or at the «جديد» line when what is new is taller than the list
         const nl = m.querySelector('.new-line');
         m.scrollTop = nl ? Math.min(m.scrollHeight, nl.offsetTop - 8) : m.scrollHeight;
