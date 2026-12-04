@@ -1,0 +1,54 @@
+/* «جلسة الكتاب» (session.js; round 51): the card at the top of «المجلس», its sheet, the book page's line, Today's row. */
+
+/* the cards, pinned under the voice room row */
+.ss-block { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ss-card { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-inline-start: 4px solid var(--lapis); border-radius: var(--r-md, 16px); background: var(--card); min-width: 0; }
+.ss-card.today { border-inline-start-color: var(--jade); background: color-mix(in srgb, var(--card) 92%, var(--jade-s)); }
+.ss-card.off { border-inline-start-color: var(--line); background: var(--bg2); padding-block: 8px; gap: 2px; }
+.ss-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ss-ic { font-size: 20px; line-height: 1; flex: none; }
+.ss-tt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ss-tt b { font-size: var(--fs-body); }
+.ss-tt small, .ss-bk { color: var(--ink3); font-size: var(--fs-cap); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-head .ss-edit { flex: none; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: var(--lip); }
+.ss-when { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: var(--fs-lg, 17px); }
+.ss-when b { font-weight: 700; }
+.ss-w { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--card2, var(--bg2)); color: var(--lapis); font-size: var(--fs-cap); font-weight: 600; }
+.ss-card.off .ss-when { font-size: var(--fs-sm); color: var(--ink3); }
+.ss-cx { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 999px; background: var(--rubric-s); color: var(--rubric-t); font-weight: 700; font-size: var(--fs-cap); }
+.ss-note { margin: 0; color: var(--ink2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ss-who { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.ss-avs { display: inline-flex; }
+.ss-avs .av { margin-inline-end: -6px; box-shadow: 0 0 0 2px var(--card); }
+.ss-more { display: inline-grid; place-items: center; min-width: 28px; height: 28px; margin-inline-start: 8px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg2); font-style: normal; font-size: var(--fs-cap); color: var(--ink2); }
+.ss-n { margin-inline-start: 8px; color: var(--ink2); font-weight: 600; }
+.ss-none { font-size: var(--fs-cap); }
+.ss-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ss-rsvp { flex: 1 1 auto; display: flex; }
+.ss-rsvp button { flex: 1; min-height: 44px; white-space: nowrap; }
+.ss-rsvp button.on[data-v="1"] { color: var(--jade-t); background: var(--jade-s); box-shadow: var(--shadow), inset 0 0 0 1.5px color-mix(in srgb, var(--jade) 60%, transparent); }
+.ss-open { flex: 1 1 auto; min-height: 44px; text-decoration: none; justify-content: center; }
+.ss-addrow { display: flex; justify-content: flex-end; }
+.ss-add { min-height: 44px; padding-inline: 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); box-shadow: var(--lip); color: var(--lapis); font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+.ss-add .ic { width: 18px; height: 18px; }
+.circle-body > .ss-block { margin: 0; }
+
+/* the sheet */
+.ss-sheet .ss-sbk { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; min-width: 0; }
+.ss-sheet .ss-sbk b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-sheet .ss-dt { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; }
+.ss-sheet .ss-dt input { width: 100%; min-height: 44px; }
+.ss-sheet .ss-err { color: var(--rubric-t); font-weight: 600; }
+
+/* the book page: a small line under «💬 المجلس» on its day and the day before */
+.ss-line { display: flex; align-items: center; gap: 6px; margin: -8px 0 12px; margin-inline-start: auto; min-height: 32px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--lapis) 40%, var(--line)); border-radius: 999px; background: var(--lapis-s); color: var(--lapis); font-size: var(--fs-cap); font-weight: 700; position: relative; }
+.ss-line::after { content: ''; position: absolute; inset: -6px -1px; }
+.bookpage > .ss-line { width: max-content; max-width: 100%; }
+
+/* Today: a row on its day */
+.ss-row { padding: 0; gap: 0; overflow: hidden; }
+.ss-row .ss-rb { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 12px; text-align: start; color: inherit; font: inherit; }
+.ss-row .ss-ic { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--lapis-s); font-size: 18px; }
+.ss-row .ss-tt b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-go { flex: none; display: inline-flex; align-items: center; gap: 2px; align-self: stretch; padding: 0 14px; border-inline-start: 1px solid var(--line); color: var(--lapis); font-weight: 700; text-decoration: none; }
+.ss-go .ic { width: 16px; height: 16px; }

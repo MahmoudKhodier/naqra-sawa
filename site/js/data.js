@@ -43,6 +43,7 @@
     ink: new Map(), // «قلم» pages shared with the circle: col 'ink', id <uid>~<book>~<page> (ink.js)
     pics: new Map(), // pictures of circle books, one doc per picture: col 'pics' (pics.js)
     myPics: new Map(), // «صوري»: my private books' pictures, data/users/<me>/my/pics (pics.js)
+    sessions: new Map(), // «جلسة الكتاب»: a book's meetings, col 'sessions' (session.js)
     priv: null,
     peers: [],
     profiles: {},
@@ -158,6 +159,7 @@
     listen(db.collection('heads'), 'heads', (s) => (S.heads = toMap(s))); // «الفهرس» (heads.js)
     listen(db.collection('ink'), 'ink', (s) => (S.ink = toMap(s))); // «قلم» shared with the circle (ink.js)
     listen(db.collection('pics'), 'pics', (s) => (S.pics = toMapKey(s))); // pictures in «المجلس» (pics.js)
+    listen(db.collection('sessions'), 'sessions', (s) => (S.sessions = toMap(s))); // «جلسة الكتاب» (session.js)
     listen(db.collection(`data/users/${S.me}/my/pics`), 'myPics', (s) => (S.myPics = toMap(s))); // «صوري»: a private book's pictures
     listen(db.doc(`data/users/${S.me}/priv`), 'priv', (s) => {
       S.priv = s.exists ? s.data() : null;
@@ -216,7 +218,7 @@
     }
   }
   // Safety net: nothing about a private book goes into the circle's shared notes or messages.
-  const leaks = (path, body) => /^(notes|msgs|pics)\//.test(path) && body && D.isPrivate(body.b);
+  const leaks = (path, body) => /^(notes|msgs|pics|sessions)\//.test(path) && body && D.isPrivate(body.b);
   /* My profile and the circle's settings are merged on the server: only what changed against the copy the caller
      built from (S.members / S.circle now) goes out, so an old copy on this phone never erases what another device
      or admin wrote (see writeMerge in platform.js). */

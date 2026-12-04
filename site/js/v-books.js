@@ -331,6 +331,7 @@
       <div class="bp-tabrow"><nav class="tabs" role="tablist">${tabs
         .map(([k, ic, t]) => `<button role="tab" class="tab${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-act="book-tab" data-b="${esc(b.id)}" data-tab="${k}">${icon(ic)}<span>${t}</span>${k === 'notes' && noteCount ? `<small>${L.num(noteCount)}</small>` : ''}${k === 'pics' && picN > 0 ? `<small>${L.num(picN)}</small>` : ''}</button>`)
         .join('')}</nav>${mjBtn}</div>
+      ${mjBtn && A.Sess ? A.Sess.bookLine(b.id) : ''}
       <section class="tabpane">${tab === 'plan' ? planTab(b) : tab === 'notes' ? notesTab(b, opts) : tab === 'pics' && picN >= 0 ? A.Pics.tabHtml(b.id) : peopleTab(b)}</section>
     </div>`;
   };
@@ -1173,6 +1174,7 @@
     if (V.rangeSheet && V.canRange(b)) items.push({ ic: 'scroll', t: L('صفحات الكتاب', "The book's pages", 'صفحات الكتاب'), fn: () => V.rangeSheet(b) });
     if (V.canPlan(b) && V.freshStart && G.wirds(b).length) items.push({ ic: 'refresh', t: L('بداية جديدة للكتاب', 'A fresh start for the book', 'بداية جديدة للكتاب'), fn: () => V.freshStart(b) });
     if (A.Hd) items.push({ ic: 'list', t: L('الفهرس', 'Contents'), fn: () => A.Hd.sheet(b.id) });
+    if (A.Sess && V.canPlan(b) && (b.status || 'reading') !== 'done') items.push({ ic: 'clock', cls: 'sess-mi', t: `🎧 ${L('جلسة الكتاب', 'Book session', 'جلسة الكتاب')}`, fn: () => A.Sess.sheet(b.id) });
     // an invite that lands the friend on this book (invite.js V.invite)
     if (V.invite && !D.isPrivate(b.id) && (b.status || 'reading') !== 'done') items.push({ ic: 'share', t: L('اعزم صاحب على الكتاب ده', 'Invite a friend to this book', 'ادعُ صديقًا إلى هذا الكتاب'), fn: () => V.invite(b.id) });
     if (V.memoryBook && b.status !== 'done' && (D.prog(b.id) || {}).finished) items.push({ ic: 'trophy', t: L('ذكرى الكتاب', 'A keepsake of the book', 'ذكرى الكتاب'), fn: () => V.memoryBook(b.id) });

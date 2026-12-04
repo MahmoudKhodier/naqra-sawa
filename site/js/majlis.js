@@ -400,7 +400,8 @@
       : '';
     // the book's name is in the tag above the box: the placeholder stays one short line
     const ph = f ? (w ? L('اكتب عن الورد ده…', 'Write about this portion…', 'اكتب عن هذا الورد…') : L('اكتب عن الكتاب…', 'Write about the book…', 'اكتب عن الكتاب…')) :L('اكتب للحلقة…', 'Write to the circle…', 'اكتب للحلقة…');
-    return `${V.voiceRow ? V.voiceRow() : ''}${pill}${w && V.takesBlock ? V.takesBlock(book, w) : ''}<section class="card chat">${V.thread('_all', fk, { cls: 'tall', mjDef: f, placeholder: esc(ph) })}</section>`;
+    // «جلسة الكتاب» (session.js): pinned under the voice room row, this book's only with the filter on
+    return `${V.voiceRow ? V.voiceRow() : ''}${A.Sess ? A.Sess.block(f) : ''}${pill}${w && V.takesBlock ? V.takesBlock(book, w) : ''}<section class="card chat">${V.thread('_all', fk, { cls: 'tall', mjDef: f, placeholder: esc(ph) })}</section>`;
   };
   V.actions['mj-unfilter'] = () => V.go('circle', { seg: 'chat' });
 
