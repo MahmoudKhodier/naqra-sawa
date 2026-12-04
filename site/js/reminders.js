@@ -164,6 +164,7 @@
     if (e.target.id === 'set-remind') R.set(e.target.checked, +document.getElementById('set-remind-hour').value);
     if (e.target.id === 'set-remind-hour' && pref().on) R.set(true, +e.target.value);
     if (e.target.id === 'set-inbox') e.target.checked ? IN.enable(true) : IN.disable();
+    if (e.target.id === 'set-inbox-msg') IN.setMsg(e.target.checked);
   });
 
   /* ---------- Android app: cheers, nudges and replies as notifications, even with the app closed ----------
@@ -185,9 +186,44 @@
   async function register(token) {
     const { error } = await P.sb().rpc('register_device', { p_token: token, p_lang: L.lang() });
     if (error) throw error;
-    await inboxPlug().enable({ url: P.cfg.supabaseUrl, anonKey: P.cfg.supabaseAnonKey, token, lang: L.lang() });
+    const st = await inboxPlug().enable({ url: P.cfg.supabaseUrl, anonKey: P.cfg.supabaseAnonKey, token, lang: L.lang() });
+    keepCaps(st);
     U.store.set('inboxNotif', { on: true, token, lang: L.lang() });
+    // «المجلس» was turned off on this phone: a new row starts on, so say it again (quietly; Settings shows the truth)
+    if (msgPref() === false) P.sb().rpc('device_msgnew', { p_token: token, p_on: false }).then(() => {}, () => {});
   }
+  /* What this APK's background check can show beyond cheers and replies (`caps` from the plugin; older APKs have none). */
+  const keepCaps = (st) => {
+    const caps = st && Array.isArray(st.caps) ? st.caps : [];
+    U.store.set('inboxCaps', caps);
+  };
+  IN.can = (cap) => (U.store.get('inboxCaps', []) || []).includes(cap);
+  /* «إشعار برسايل المجلس»: a switch per phone, kept on the server (device_msgnew); on unless turned off. */
+  const msgPref = () => U.store.get('msgNotif', true);
+  let msgBusy = false;
+  IN.setMsg = async (on) => {
+    const p = ipref() || {};
+    if (msgBusy || !p.on || !p.token) return;
+    msgBusy = true;
+    try {
+      const { data, error } = await P.sb().rpc('device_msgnew', { p_token: p.token, p_on: !!on });
+      if (error || data === false) throw error || new Error('not this phone');
+      U.store.set('msgNotif', !!on);
+    } catch (e) {
+      console.warn('majlis notifications', e);
+      U.toast(L('مقدرتش أغيّرها دلوقتي — جرّب تاني بعد شوية', "Couldn't change it right now — try again in a bit", 'تعذّر تغييرها الآن — حاول مجددًا بعد قليل'), 'warn');
+    } finally {
+      msgBusy = false;
+      const el = document.getElementById('set-inbox-msg');
+      if (el) el.checked = msgPref() !== false;
+    }
+  };
+  /* «المجلس» read up to `at` in the app: the phone's next look leaves those messages out. */
+  IN.seenMsgs = (at) => {
+    const p = inboxPlug();
+    if (!at || !p || !p.seenMsgs || !IN.can('msgnew') || !(ipref() || {}).on) return;
+    Promise.resolve(p.seenMsgs({ at })).catch(() => {});
+  };
   let busy = false;
   IN.enable = async (loud) => {
     if (!IN.available() || busy) return false;
@@ -247,7 +283,7 @@
     if (!p || !p.on || !p.token || !IN.available() || busy) return;
     try {
       if (p.lang !== L.lang()) await register(p.token);
-      else await inboxPlug().enable({ url: P.cfg.supabaseUrl, anonKey: P.cfg.supabaseAnonKey, token: p.token, lang: p.lang });
+      else keepCaps(await inboxPlug().enable({ url: P.cfg.supabaseUrl, anonKey: P.cfg.supabaseAnonKey, token: p.token, lang: p.lang }));
     } catch (e) {
       console.warn('inbox notifications', e);
     }
@@ -262,7 +298,11 @@
   function inboxSettings() {
     if (!IN.available()) return '';
     const on = !!(ipref() || {}).on;
-    return `<div class="set-row" id="set-inbox-row"><span>${icon('bell')}<span>${L('إشعارات التشجيع والردود', 'Cheer and reply notifications', 'إشعارات التشجيع والردود')}<small class="muted">${L('بتوصلك حتى والتطبيق مقفول', 'Even when the app is closed', 'تصلك حتى والتطبيق مغلق')}</small></span></span><label class="switch"><input type="checkbox" id="set-inbox" ${on ? 'checked' : ''}><i></i></label></div>`;
+    // «المجلس»: only on an APK whose background check shows it, and only while these notifications are on
+    const msg = on && IN.can('msgnew')
+      ? `<div class="set-row" id="set-inbox-msg-row"><span>${icon('chat')}<span>${L('إشعار برسايل المجلس', 'Majlis message notifications', 'إشعار برسائل المجلس')}<small class="muted">${L('من غير الكلام: كام رسالة جديدة وعن أنهي كتاب', 'No words: just how many new messages, and about which book', 'دون نص الرسائل: كم رسالة جديدة وعن أي كتاب')}</small></span></span><label class="switch"><input type="checkbox" id="set-inbox-msg" ${msgPref() !== false ? 'checked' : ''}><i></i></label></div>`
+      : '';
+    return `<div class="set-row" id="set-inbox-row"><span>${icon('bell')}<span>${L('إشعارات التشجيع والردود', 'Cheer and reply notifications', 'إشعارات التشجيع والردود')}<small class="muted">${L('بتوصلك حتى والتطبيق مقفول', 'Even when the app is closed', 'تصلك حتى والتطبيق مغلق')}</small></span></span><label class="switch"><input type="checkbox" id="set-inbox" ${on ? 'checked' : ''}><i></i></label></div>${msg}`;
   }
 
   /* Asked once, gently: a few seconds after the app is ready, when nothing else is on screen. */
@@ -319,20 +359,27 @@
     const after = U.store.get('launchInbox', null);
     if ((!r || !r.open) && after) {
       U.store.set('launchInbox', null);
-      if (after.c === U.store.get('circle', null) && Date.now() - after.at < 120000) r = { open: 'inbox' };
+      if (after.c === U.store.get('circle', null) && Date.now() - after.at < 120000)
+        r = after.open === 'majlis' ? { open: 'majlis', book: after.book || '' } : { open: 'inbox' };
     }
     if (!r || !r.open) return;
     for (let i = 0; i < 60 && !(A.S.phase === 'ready' && A.S.loaded.books && A.D.joined()); i++) await new Promise((ok) => setTimeout(ok, 250));
     if (!A.D.joined()) return;
-    if (r.open === 'inbox' && r.circle && A.CIRCLE) {
+    if ((r.open === 'inbox' || r.open === 'majlis') && r.circle && A.CIRCLE) {
       const cur = A.CIRCLE;
       const curName = (P.circle && P.circle() && P.circle().name) || cur.name;
       const same = (A.CIRCLES || []).filter((c) => c.name === r.circle);
       if (curName !== r.circle && same.length === 1 && same[0].id !== cur.id) {
-        U.store.set('launchInbox', { c: same[0].id, at: Date.now() });
+        U.store.set('launchInbox', Object.assign({ c: same[0].id, at: Date.now() }, r.open === 'majlis' ? { open: 'majlis', book: r.book || '' } : {}));
         U.store.set('circle', same[0].id);
         return location.reload();
       }
+    }
+    // «رسايل جديدة عن ⁨الكتاب⁩»: «المجلس» on that book's messages (the circle's whole stream when it has none)
+    if (r.open === 'majlis' && V.openMajlis) {
+      if (A.R.isOpen()) A.R.close();
+      while (V.sheets && V.sheets.length) V.sheets[V.sheets.length - 1].close();
+      return V.openMajlis(r.book && A.S.books.get(r.book) ? r.book : null);
     }
     if (r.open === 'book' && r.book && A.S.books.get(r.book)) {
       if (A.R.isOpen() && A.R.current && A.R.current().bookId === r.book) return;

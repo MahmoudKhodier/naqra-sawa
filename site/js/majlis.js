@@ -125,9 +125,14 @@
     return s;
   };
   const saveSeen = (s) => {
+    const was = SEEN && SEENK === seenKey() ? SEEN.all : '';
     SEEN = s;
     SEENK = seenKey();
     U.store.set(SEENK, s);
+    // the whole stream read: the Android app's next look for new messages starts after it (reminders.js). The phone
+    // keeps one cursor for every circle, so only when I'm in one circle (else: new since its last look)
+    const IN = A.Remind && A.Remind.inbox;
+    if (s.all && s.all !== was && IN && IN.seenMsgs && (A.CIRCLES || []).length <= 1) IN.seenMsgs(s.all);
   };
   const seenFor = (s, m) => {
     let t = s.all;

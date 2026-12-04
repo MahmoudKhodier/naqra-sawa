@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.service.notification.StatusBarNotification;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -23,10 +24,13 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * One look at the inbox: asks the database (RPC device_inbox, with the anon key and this phone's token) for
@@ -38,8 +42,51 @@ final class InboxCheck {
     static final String CHANNEL = "naqra_inbox";
     private static final int SUMMARY_ID = 7100;
     private static final int MAX_SINGLE = 3; // more than this at once: one summary notification
+    /** Sent to device_inbox: this app shows «المجلس» lines (older APKs never send it and get nothing new). */
+    static final String CAP_MSGNEW = "msgnew";
+    private static final String MSG_TAG = "naqra_msgnew"; // one notification per circle and book, under this tag
 
     private InboxCheck() {}
+
+    static String iso(long millis) {
+        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
+        f.setTimeZone(TimeZone.getTimeZone("UTC"));
+        return f.format(new Date(millis));
+    }
+
+    private static final Pattern ISO = Pattern.compile(
+            "^(\\d{4})-(\\d\\d)-(\\d\\d)[T ](\\d\\d):(\\d\\d):(\\d\\d)(?:\\.(\\d+))?(Z|[+-]\\d\\d(?::?\\d\\d)?)?$");
+
+    /** An ISO time (the app's "…Z" or the database's "…+00:00", any fraction) in milliseconds; 0 when it is not one. */
+    static long millis(String s) {
+        if (s == null) return 0;
+        Matcher m = ISO.matcher(s.trim());
+        if (!m.matches()) return 0;
+        Calendar c = Calendar.getInstance(TimeZone.getTimeZone("UTC"), Locale.US);
+        c.clear();
+        c.set(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)) - 1, Integer.parseInt(m.group(3)),
+                Integer.parseInt(m.group(4)), Integer.parseInt(m.group(5)), Integer.parseInt(m.group(6)));
+        long t = c.getTimeInMillis();
+        String frac = m.group(7);
+        if (frac != null) t += Integer.parseInt((frac + "00").substring(0, 3));
+        String z = m.group(8);
+        if (z != null && !"Z".equals(z)) {
+            String d = z.replace(":", "");
+            int off = Integer.parseInt(d.substring(1, 3)) * 60 + (d.length() >= 5 ? Integer.parseInt(d.substring(3, 5)) : 0);
+            t -= (z.charAt(0) == '-' ? -1 : 1) * off * 60000L;
+        }
+        return t;
+    }
+
+    /** The app read «المجلس» up to this time: nothing up to it is shown as new. Never moves the cursor back. */
+    static void seenMsgs(Context ctx, String at) {
+        long t = millis(at);
+        if (t <= 0) return;
+        SharedPreferences p = prefs(ctx);
+        synchronized (InboxCheck.class) {
+            if (t > p.getLong("msince", 0)) p.edit().putLong("msince", t).apply();
+        }
+    }
 
     static SharedPreferences prefs(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -82,7 +129,22 @@ final class InboxCheck {
             JSONObject body = new JSONObject();
             body.put("p_token", token);
             body.put("p_since", p.getString("since", isoNow()));
-            JSONObject res = post(url.replaceAll("/+$", "") + "/rest/v1/rpc/device_inbox", key, body.toString());
+            // «المجلس»: the capability flag and its own cursor (the time of the newest message shown or read)
+            long msince = p.getLong("msince", 0);
+            body.put("p_caps", new JSONArray().put(CAP_MSGNEW));
+            if (msince > 0) body.put("p_msince", iso(msince));
+            String rpc = url.replaceAll("/+$", "") + "/rest/v1/rpc/device_inbox";
+            JSONObject res;
+            try {
+                res = post(rpc, key, body.toString());
+            } catch (Exception e) {
+                // a database without 20261204180000_msgnew.sql doesn't know the two new arguments: ask as before
+                String m = String.valueOf(e.getMessage());
+                if (!m.contains("PGRST202") && !m.startsWith("HTTP 404")) throw e;
+                body.remove("p_caps");
+                body.remove("p_msince");
+                res = post(rpc, key, body.toString());
+            }
             p.edit().putString("lastCheck", isoNow()).remove("lastError").apply();
             if (res.optBoolean("limited", false)) {
                 out.put("ok", true);
@@ -112,6 +174,7 @@ final class InboxCheck {
             if (since != null) ed.putString("since", since);
             ed.apply();
             int posted = fresh.isEmpty() ? 0 : show(ctx, fresh, lang);
+            posted += msgs(ctx, p, res, msince, lang);
             out.put("ok", true);
             out.put("events", fresh.size());
             out.put("posted", posted);
@@ -179,6 +242,86 @@ final class InboxCheck {
         String book = e.optString("book", "").trim();
         if (!book.isEmpty() && !"reply".equals(kind)) return InboxText.quote(book, lang);
         return "";
+    }
+
+    /**
+     * «المجلس»: one notification per circle and book from the answer's `msgs` ([{circle, bid?, book?, n, at}]), no
+     * words, no names, no page. A line still showing for the same book adds up («٥ رسايل جديدة»). Moves the cursor to
+     * the newest message. The first look after an update (no cursor yet) starts from the server's time.
+     */
+    private static int msgs(Context ctx, SharedPreferences p, JSONObject res, long msince, String lang) {
+        JSONArray groups = res.optJSONArray("msgs");
+        if (groups == null) return 0; // an older database, or nothing asked
+        if (msince <= 0) {
+            long now = millis(res.optString("now", ""));
+            p.edit().putLong("msince", now > 0 ? now : System.currentTimeMillis()).apply();
+            return 0;
+        }
+        long newest = msince;
+        List<JSONObject> fresh = new ArrayList<>();
+        for (int i = 0; i < groups.length(); i++) {
+            JSONObject g = groups.optJSONObject(i);
+            if (g == null) continue;
+            long at = millis(g.optString("at", ""));
+            if (at <= msince || g.optInt("n", 0) <= 0) continue;
+            if (at > newest) newest = at;
+            fresh.add(g);
+        }
+        if (newest > msince) p.edit().putLong("msince", newest).apply();
+        if (fresh.isEmpty() || !canPost(ctx)) return 0;
+        ensureChannel(ctx, lang);
+        NotificationManagerCompat nm = NotificationManagerCompat.from(ctx);
+        int color = ContextCompat.getColor(ctx, R.color.naqra_lapis);
+        List<Integer> showing = new ArrayList<>();
+        NotificationManager sys = ctx.getSystemService(NotificationManager.class);
+        if (sys != null) {
+            try {
+                for (StatusBarNotification s : sys.getActiveNotifications()) if (MSG_TAG.equals(s.getTag())) showing.add(s.getId());
+            } catch (Exception ignored) {}
+        }
+        JSONObject counts;
+        try {
+            counts = new JSONObject(p.getString("mcount", "{}"));
+        } catch (Exception e) {
+            counts = new JSONObject();
+        }
+        JSONObject keep = new JSONObject();
+        int posted = 0;
+        try {
+            for (JSONObject g : fresh) {
+                String circle = g.optString("circle", "");
+                String bid = g.optString("bid", "");
+                String book = bid.isEmpty() ? "" : g.optString("book", "").trim();
+                int id = (circle + "|" + bid).hashCode() & 0x3fffffff;
+                int n = g.optInt("n", 1);
+                if (showing.contains(id)) n += counts.optInt(String.valueOf(id), 0);
+                keep.put(String.valueOf(id), n);
+                NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL)
+                        .setSmallIcon(R.drawable.ic_stat_naqra)
+                        .setColor(color)
+                        .setContentTitle(InboxText.msgLine(n, book, lang))
+                        .setAutoCancel(true)
+                        .setCategory(NotificationCompat.CATEGORY_SOCIAL)
+                        .setContentIntent(Launch.pending(ctx, id, "majlis", bid, 0, circle));
+                if (!circle.isEmpty()) b.setSubText(circle);
+                if (n > 1) b.setNumber(n);
+                nm.notify(MSG_TAG, id, b.build());
+                posted++;
+            }
+        } catch (SecurityException se) {
+            return posted; // permission taken away between the check and the post
+        } catch (Exception ignored) {}
+        // counts of the lines still showing, plus the new ones
+        for (Integer s : showing) {
+            String k = String.valueOf(s);
+            if (!keep.has(k) && counts.has(k)) {
+                try {
+                    keep.put(k, counts.optInt(k, 0));
+                } catch (Exception ignored) {}
+            }
+        }
+        p.edit().putString("mcount", keep.toString()).apply();
+        return posted;
     }
 
     private static int show(Context ctx, List<JSONObject> list, String lang) {
