@@ -460,8 +460,10 @@
           <small class="ec-v-err" id="ec-v-err" role="alert" hidden>${L('اللينك لازم يبدأ كده: <bdi>https://</bdi>', 'The link must start with <bdi>https://</bdi>', 'يجب أن يبدأ الرابط هكذا: <bdi>https://</bdi>')}</small>
           ${v ? `<button type="button" class="btn ghost sm ec-v-clear" data-v-clear>${icon('close')}${L('شيل الأوضة', 'Remove the room', 'أزل الغرفة')}</button>` : ''}
         </fieldset>
+        ${A.Pics ? A.Pics.usageHtml() : ''}
         <div class="row-btns foot"><button class="btn">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
       onMount: (body, api) => {
+        if (A.Pics) A.Pics.usageFill(body);
         const err = body.querySelector('#ec-v-err');
         body.querySelector('#ec-vurl').addEventListener('input', () => (err.hidden = true));
         const clr = body.querySelector('[data-v-clear]');

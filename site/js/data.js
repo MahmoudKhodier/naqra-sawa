@@ -41,6 +41,8 @@
     myNotes: new Map(), // notes brought in from a file (Kindle, a backup), only mine: data/users/<me>/my/notes (export.js)
     myInk: new Map(), // «قلم»: my own ink, one doc per book and page: data/users/<me>/my/ink/<book>~<page> (ink.js)
     ink: new Map(), // «قلم» pages shared with the circle: col 'ink', id <uid>~<book>~<page> (ink.js)
+    pics: new Map(), // pictures of circle books, one doc per picture: col 'pics' (pics.js)
+    myPics: new Map(), // «صوري»: my private books' pictures, data/users/<me>/my/pics (pics.js)
     priv: null,
     peers: [],
     profiles: {},
@@ -149,6 +151,8 @@
     listen(db.collection('evrx'), 'evrx', (s) => (S.evrx = toMap(s))); // reactions to news events (rx.js)
     listen(db.collection('heads'), 'heads', (s) => (S.heads = toMap(s))); // «الفهرس» (heads.js)
     listen(db.collection('ink'), 'ink', (s) => (S.ink = toMap(s))); // «قلم» shared with the circle (ink.js)
+    listen(db.collection('pics'), 'pics', (s) => (S.pics = toMap(s))); // pictures in «المجلس» (pics.js)
+    listen(db.collection(`data/users/${S.me}/my/pics`), 'myPics', (s) => (S.myPics = toMap(s))); // «صوري»: a private book's pictures
     listen(db.doc(`data/users/${S.me}/priv`), 'priv', (s) => {
       S.priv = s.exists ? s.data() : null;
       privSnap = true;
@@ -206,7 +210,7 @@
     }
   }
   // Safety net: nothing about a private book goes into the circle's shared notes or messages.
-  const leaks = (path, body) => /^(notes|msgs)\//.test(path) && body && D.isPrivate(body.b);
+  const leaks = (path, body) => /^(notes|msgs|pics)\//.test(path) && body && D.isPrivate(body.b);
   /* My profile and the circle's settings are merged on the server: only what changed against the copy the caller
      built from (S.members / S.circle now) goes out, so an old copy on this phone never erases what another device
      or admin wrote (see writeMerge in platform.js). */
@@ -720,6 +724,7 @@
     if (!D.isPrivate(id) || !b) return;
     if ((b.parts || []).length && !S.assets) throw Object.assign(new Error('unavailable'), { code: 'unavailable' });
     for (const p of b.parts || []) await S.assets.delete(p.id);
+    if (A.Pics) await A.Pics.dropMyBook(id); // «صوري» of this book: files, then docs
     await D.del(D.myBookPath(id));
     if (S.myProg.has(id)) await D.del(myProgPath(id)).catch(() => {});
     const p = S.priv || {};

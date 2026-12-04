@@ -350,7 +350,8 @@ select t.ok((select updated_at > now() - interval '1 minute' from docs where cir
             'docs: client-supplied updated_at is ignored');
 select t.is((select updated_by from docs where circle_id = t.id('c1') and col = 'books' and id = 'b1'), t.id('A'),
             'docs: updated_by is forced to the caller');
-select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('c1'), 'msgs', 'm1', '{"t": "مرحبا"}')$$, 'docs: A posts a message');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('c1'), 'msgs', 'm1', '{"by": "%s", "t": "مرحبا"}')$$, t.v('A')),
+               'docs: A posts a message');
 select t.lives($$insert into docs (circle_id, col, id, data)
                  values (t.id('c1'), 'data/users/' || t.v('A'), 'priv', '{"secret": 1}')$$, 'docs: A writes own private doc');
 select t.lives($$insert into docs (circle_id, col, id, data)
@@ -622,10 +623,10 @@ select t.set('sync0', clock_timestamp()::text);
 commit;
 
 begin;
-select t.login('B');
+select t.login('A');
 select t.is(t.affected($$update docs set deleted = true, data = '{"leftover": 1}'
                          where circle_id = t.id('c1') and col = 'msgs' and id = 'm1'$$), 1::bigint,
-            'soft delete: B deletes A''s message');
+            'soft delete: A deletes their own message');
 commit;
 
 begin;
@@ -637,10 +638,10 @@ select t.ok((select deleted and data = '{}' from docs where circle_id = t.id('c1
 select t.throws($$delete from docs where circle_id = t.id('c1') and col = 'msgs' and id = 'm1'$$, '42501',
                 'soft delete: hard delete is not allowed');
 select t.throws($$select doc_merge(t.id('c1'), 'msgs', 'm1', '{"t": "x"}')$$, 'P0002', 'soft delete: doc_merge on a tombstone -> P0002');
-select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('c1'), 'msgs', 'm1', '{"t": "again"}')
-                 on conflict (circle_id, col, id) do update set data = excluded.data, deleted = false$$,
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('c1'), 'msgs', 'm1', '{"by": "%s", "t": "again"}')
+                 on conflict (circle_id, col, id) do update set data = excluded.data, deleted = false$$, t.v('A')),
                'soft delete: a tombstone can be revived by upsert');
-select t.is((select data from docs where circle_id = t.id('c1') and col = 'msgs' and id = 'm1'), '{"t": "again"}'::jsonb,
+select t.is((select data from docs where circle_id = t.id('c1') and col = 'msgs' and id = 'm1'), jsonb_build_object('by', t.v('A'), 't', 'again'),
             'soft delete: revived doc has the new data');
 rollback;
 

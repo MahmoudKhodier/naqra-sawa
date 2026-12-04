@@ -6,7 +6,10 @@
      ٤ «الكتاب بملاحظاته»: the book's own PDF with the highlights and notes in their places (PDF annotations).
    Import — a backup file, or Kindle's «My Clippings.txt». My notes that were the circle's go back to the circle;
    everything else (private ones, friends' notes from a backup, Kindle) goes to my own notes
-   (data/users/<me>/my/notes, S.myNotes), never to the circle. Nothing already there comes in twice. */
+   (data/users/<me>/my/notes, S.myNotes), never to the circle. Nothing already there comes in twice.
+   Pictures (R2, pics.js) go out as lines only — in the text and the backup's `pics`, never the files — and a
+   restore brings each back as a line of my notebook (S.myNotes: «📷 caption», its place in `pic`, who, when),
+   never as a picture (no `pics` doc, no file; it says so). */
 (function () {
   'use strict';
   const A = window.A;
@@ -32,8 +35,29 @@
   const safeName = (t) => String(t || 'notes').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'notes';
   const norm = (t) => A.Imp.key(String(t || ''), '').replace(/\|$/, '');
   const r2 = (x) => Math.round((+x || 0) * 100) / 100;
-  /* The same note twice: same book, page, kind, words and place (to two decimals). */
-  const sig = (key, n) => [key, n.page || 0, n.kind || 'note', norm(n.text), n.rect ? [r2(n.rect.x), r2(n.rect.y), r2(n.rect.w), r2(n.rect.h)].join(',') : '', n.loc || ''].join('|');
+  /* The same note twice: same book, page, kind, words and place (to two decimals). A picture's line (`pic`, from a
+     backup's pictures) goes by the picture's own id (the pictures of one message share their place and time, and
+     often have no caption); a line brought in before ids were kept goes by its caption (not the words, which say
+     «📷 صورة» in the language of the day), place and time (`legacy`). */
+  const picSig = (p, legacy) => {
+    const pl = (p && p.pl) || {};
+    if (p.id && !legacy) return 'pic:id:' + p.id;
+    return ['pic', pl.k || 'book', +pl.from || 0, +pl.to || 0, String(p.at || '')].join(':');
+  };
+  const sig = (key, n, legacy) => {
+    const pic = n.pic && typeof n.pic === 'object' ? n.pic : null;
+    return [key, n.page || 0, n.kind || 'note', norm(pic ? pic.cap : n.text), n.rect ? [r2(n.rect.x), r2(n.rect.y), r2(n.rect.w), r2(n.rect.h)].join(',') : '', n.loc || '', pic ? picSig(pic, legacy) : ''].join('|');
+  };
+  /* A picture line with an id that is here already as a line from before ids (one each: the ten pictures of a
+     message brought in then as one line keep that line and add the other nine). */
+  const oldPicLine = (have, key, n) => {
+    if (!n.pic || typeof n.pic !== 'object' || !n.pic.id || !have.legacy) return false;
+    const s = sig(key, n, true);
+    const c = have.legacy.get(s) || 0;
+    if (!c) return false;
+    have.legacy.set(s, c - 1);
+    return true;
+  };
   const infoOf = (key, n) => {
     if (key.startsWith('x:')) return { key, title: (n && n.xt) || '', author: (n && n.xa) || '', ext: true };
     const b = bookOf(key);
@@ -71,8 +95,49 @@
     }
     // ink: mine, then friends' pages shared with the circle (never in a backup: it keeps my own only)
     const others = A.InkX && A.InkX.others && o.fmt !== 'backup' ? A.InkX.others(o) : { docs: [], hidden: 0 };
-    return { notes: out, hidden, ink: A.InkX ? [...A.InkX.docs(o), ...others.docs] : [], hiddenInk: others.hidden };
+    // pictures (R2, pics.js): the circle's by who posted them, «صوري» (a private book's, mine); a spoiler left out;
+    // none under «⭐ only» (a picture can't be starred). They go out as lines only (text, backup), never the files.
+    const pics = [];
+    let hiddenPics = 0;
+    if (A.Pics && !o.stars) {
+      const bids = new Set();
+      for (const m of [S.pics, S.myPics]) if (m) for (const p of m.values()) if (p && p.b && (!o.b || p.b === o.b)) bids.add(p.b);
+      for (const bid of bids)
+        for (const p of A.Pics.of(bid)) {
+          if (!whoOk(p.by)) continue;
+          if (A.Pics.locked(p)) hiddenPics++;
+          else pics.push(p);
+        }
+    }
+    return { notes: out, hidden, ink: A.InkX ? [...A.InkX.docs(o), ...others.docs] : [], hiddenInk: others.hidden, pics, hiddenPics };
   }
+  /* A picture as it goes into the text and the backup: no files, no paths. */
+  const picDay = (at) => {
+    const k = U.isoKey(at);
+    return !k ? '' : k.slice(0, 4) === U.today().slice(0, 4) ? L.dayShort(k) : `${L.dayShort(k)} ${L.num(+k.slice(0, 4))}`;
+  };
+  function picRecord(p) {
+    const pl = p.pl && typeof p.pl === 'object' ? p.pl : { k: 'book' };
+    const place = { k: pl.k || 'book', label: A.Pics.plLabel(p.b, pl) };
+    if (place.k !== 'book') Object.assign(place, { from: +pl.from || 0, to: +pl.to || +pl.from || 0 });
+    return { id: p.id, key: p.b, cap: p.cap || '', pl: place, by: p.by, name: D.name(p.by), at: p.at || '', w: +p.w || 0, h: +p.h || 0, priv: D.isPrivate(p.b), mine: p.by === S.me };
+  }
+  // the formats that carry pictures (as lines)
+  const picFmt = (f) => f === 'text' || f === 'backup';
+  /* A picture's line in my notebook (S.myNotes `pic`): its place without the label, the label as it was written,
+     the caption ('' = none) and the picture's own time; only what a backup holds, checked. */
+  const PL_K = ['book', 'p', 'w', 'r'];
+  function picLine(e) {
+    const src = e.pl && typeof e.pl === 'object' ? e.pl : {};
+    const k = PL_K.includes(src.k) ? src.k : 'book';
+    const pl = { k };
+    const from = Math.floor(+src.from || 0), to = Math.floor(+src.to || 0);
+    if (k !== 'book' && from > 0) Object.assign(pl, { from, to: to >= from ? to : from });
+    const out = { pl, label: String(src.label || e.label || '').slice(0, 160), cap: String(e.cap || '').slice(0, 2000), at: typeof e.at === 'string' ? e.at : '' };
+    if (typeof e.id === 'string' && /^[A-Za-z0-9_.~:@+-]{1,80}$/.test(e.id)) out.id = e.id; // the picture's own id
+    return out;
+  }
+  const picWords = (cap) => `📷 ${cap || L('صورة', 'Photo', 'صورة')}`;
   const archOf = (n) => {
     if (n.arch && n.arch.length) return n.arch;
     for (const x of S.myNotes.values()) if (x.kind === 'arch' && x.of === n.id) return x.arch || [];
@@ -90,6 +155,7 @@
       by: n.from ? '' : n.by, name: D.authorName(n), mine: !n.from && n.by === S.me, priv: n.src !== 'c', wid: n.wid || '', crop: n.crop || '', replies: reps,
     };
     for (const k of ['loc', 'kpage', 'via', 'xt', 'xa']) if (n[k]) x[k] = n[k];
+    if (n.pic && typeof n.pic === 'object') x.pic = picLine(n.pic); // a picture's line brought in from a backup
     // who: their colour and character (a friend's from another circle: a letter)
     const m = !n.from && S.members.get(n.by);
     x.col = n.from ? '#8a806c' : D.color(n.by);
@@ -109,27 +175,35 @@
     return x;
   }
   /* Books (newest note first), each with its notes in reading order, cut into its portions. */
-  function groups(list, o, ink = []) {
+  function groups(list, o, ink = [], pics = []) {
     const by = new Map();
     for (const n of list) {
       const k = keyOf(n);
-      if (!by.has(k)) by.set(k, { info: infoOf(k, n), notes: [], at: '', ink: [] });
+      if (!by.has(k)) by.set(k, { info: infoOf(k, n), notes: [], at: '', ink: [], pics: [] });
       const g = by.get(k);
       g.notes.push(record(n, o));
       if (String(n.at || '') > g.at) g.at = String(n.at || '');
     }
     // my ink: a record per inked page among the notes, the documents kept beside them; a book with ink alone gets its group
     for (const d of A.InkX ? ink : []) {
-      if (!by.has(d.b)) by.set(d.b, { info: infoOf(d.b, null), notes: [], at: '', ink: [] });
+      if (!by.has(d.b)) by.set(d.b, { info: infoOf(d.b, null), notes: [], at: '', ink: [], pics: [] });
       const g = by.get(d.b);
       g.ink.push(d);
       g.notes.push(A.InkX.record(d));
       const at = A.InkX.iso ? A.InkX.iso(d.at) : String(d.at || ''); // older ink kept a number
       if (at > g.at) g.at = at;
     }
+    // pictures: lines kept beside the notes (in the place's order); a book with pictures alone gets its group
+    for (const p of A.Pics ? pics : []) {
+      if (!by.has(p.b)) by.set(p.b, { info: infoOf(p.b, null), notes: [], at: '', ink: [], pics: [] });
+      const g = by.get(p.b);
+      g.pics.push(picRecord(p));
+      if (String(p.at || '') > g.at) g.at = String(p.at || '');
+    }
     const gs = [...by.values()].sort((a, b) => b.at.localeCompare(a.at));
     for (const g of gs) {
       g.notes.sort((a, b) => pos(a) - pos(b) || String(a.at).localeCompare(String(b.at)));
+      g.pics.sort((a, b) => (a.pl.from || 0) - (b.pl.from || 0) || String(a.at).localeCompare(String(b.at)));
       // «الفهرس»: the heading each note is under (its deepest one)
       if (A.Hd && g.info.book)
         for (const n of g.notes) {
@@ -164,7 +238,8 @@
     const out = [];
     for (const g of gs) {
       out.push(`📖 ${g.info.title}${g.info.author ? ' — ' + g.info.author : ''}`);
-      out.push(`${whoLine(o)} • ${[notesN(g) ? L.count(notesN(g), 'note') : '', g.ink.length ? inkLine(g.ink.length, g.ink) : ''].filter(Boolean).join(' + ')} • ${L.day(U.today())}`);
+      const gp = g.pics || [];
+      out.push(`${whoLine(o)} • ${[notesN(g) ? L.count(notesN(g), 'note') : '', g.ink.length ? inkLine(g.ink.length, g.ink) : '', gp.length ? L.count(gp.length, 'picture') : ''].filter(Boolean).join(' + ')} • ${L.day(U.today())}`);
       out.push('');
       const printed = new Set();
       for (const part of g.parts) {
@@ -183,6 +258,12 @@
           for (const r of n.replies) out.push(`    ↩ ${r.name}: ${r.text}`);
           out.push('');
         }
+      }
+      // pictures: a line each (the caption or «📷 صورة», its place, who and when); the files stay in the app
+      if (gp.length) {
+        out.push(`━━ 🖼 ${L('الصور', 'Pictures', 'الصور')} ━━`, '');
+        for (const x of gp) out.push(`• 📷 ${[x.cap || L('صورة', 'Photo', 'صورة'), x.pl.label, x.name, picDay(x.at)].filter(Boolean).join(' — ')}`);
+        out.push('');
       }
       out.push('');
     }
@@ -217,6 +298,10 @@
       ink: A.InkX ? A.InkX.backup(gs.flatMap((g) => g.ink || [])) : [],
       // «الفهرس»: the headings in these books (everyone's; mine come back on restore)
       heads: A.Hd ? gs.filter((g) => g.info.book).flatMap((g) => A.Hd.hand(g.info.key).map((h) => ({ key: g.info.key, page: h.page, y: h.y, l: h.l, t: h.t || '', by: h.by, name: D.name(h.by), at: h.at || '', mine: h.by === S.me }))) : [],
+      /* pictures (R2): lines only, no files, no paths, no links; a restore never makes them pictures again.
+         {id, key (= the book's key in books), title, cap ('' = none), pl: {k: 'book'|'p'|'w'|'r', from?, to?, label},
+          by, name, at, w, h, priv (a private book's «صوري»), mine} */
+      pics: gs.flatMap((g) => (g.pics || []).map((x) => Object.assign({ title: g.info.title }, x))),
     };
   }
 
@@ -1388,12 +1473,13 @@
       return [o.who === 'me' ? L('ملاحظاتي', 'Mine', 'ملاحظاتي') : o.who === 'all' ? L('الحلقة كلها', 'Whole circle', 'الحلقة كلها') : L(`${L.num(o.people.size)} من الناس`, `${o.people.size} people`, `${L.num(o.people.size)} من الأعضاء`), kinds, o.replies ? L('بالردود', 'With replies', 'بالردود') : L('من غير ردود', 'No replies', 'دون ردود'), o.stars ? '⭐' : ''].filter(Boolean).join(' • ');
     };
     const html = () => {
-      const { notes, hidden, ink, hiddenInk } = gather(o);
-      const books = new Set([...notes.map(keyOf), ...ink.map((d) => d.b)]).size;
+      const { notes, hidden, ink, hiddenInk, pics: pics0, hiddenPics } = gather(o);
+      const pics = picFmt(o.fmt) ? pics0 : []; // pictures go out as lines in the text and the backup only
+      const books = new Set([...notes.map(keyOf), ...ink.map((d) => d.b), ...pics.map((p) => p.b)]).size;
       const o1 = Object.assign({}, o, { ink: true });
       const inkMine = A.InkX ? A.InkX.docs(o1).length : 0;
       const inkAll = inkMine + (A.InkX && A.InkX.others && o.fmt !== 'backup' ? A.InkX.others(o1).docs.length : 0); // the switch shows when there is ink in scope
-      const any = notes.length || ink.length;
+      const any = notes.length || ink.length || pics.length;
       const fmts = fmtsOf();
       const chip = (attr, v, on, t) => `<button type="button" class="chip${on ? ' on' : ''}" ${attr}="${esc(v)}" aria-pressed="${on}">${t}</button>`;
       const native = !!(A.P && A.P.native);
@@ -1420,8 +1506,9 @@
           <label class="ex-sw"><span>${L('الردود معاها', 'With the replies', 'مع الردود')}</span><span class="switch"><input type="checkbox" data-replies ${o.replies ? 'checked' : ''}><i></i></span></label>
           <label class="ex-sw"><span>⭐ ${L('المفضلة بس', 'Favourites only', 'المفضلة فقط')}</span><span class="switch"><input type="checkbox" data-stars ${o.stars ? 'checked' : ''}><i></i></span></label>
         </details>
-        <p class="ex-count${any ? '' : ' none'}" id="ex-count">${notes.length ? L(`هيتصدّر ${L.count(notes.length, 'note')}${books > 1 ? ` من ${L.count(books, 'book')}` : ''}`, `${L.count(notes.length, 'note')}${books > 1 ? ` from ${L.count(books, 'book')}` : ''} to export`, `ستُصدَّر ${L.count(notes.length, 'note')}${books > 1 ? ` من ${L.count(books, 'book')}` : ''}`) : ink.length ? L('هيتصدّر', 'To export:', 'سيُصدَّر') : L('مفيش ملاحظات بالاختيارات دي', 'No notes with these choices', 'لا ملاحظات بهذه الاختيارات')}${ink.length ? ` ${notes.length ? '+ ' : ''}${esc(inkLine(ink.length, ink))}` : ''}${hidden ? `<small>${L(`و${L.count(hidden, 'note')} مستخبية لحد ما توصل لصفحتها 👀`, `and ${L.count(hidden, 'note')} hidden until you reach their page 👀`, `و${L.count(hidden, 'note')} مخفية حتى تصل إلى صفحتها 👀`)}</small>` : ''}${hiddenInk ? `<small>${L(`وخط إيد في ${L.count(hiddenInk, 'page')} مستخبي لحد ما توصل له 👀`, `and handwriting on ${L.count(hiddenInk, 'page')} hidden until you get there 👀`, `وخط يد في ${L.count(hiddenInk, 'page')} مخفي حتى تصل إليه 👀`)}</small>` : ''}</p>
+        <p class="ex-count${any ? '' : ' none'}" id="ex-count">${notes.length ? L(`هيتصدّر ${L.count(notes.length, 'note')}${books > 1 ? ` من ${L.count(books, 'book')}` : ''}`, `${L.count(notes.length, 'note')}${books > 1 ? ` from ${L.count(books, 'book')}` : ''} to export`, `ستُصدَّر ${L.count(notes.length, 'note')}${books > 1 ? ` من ${L.count(books, 'book')}` : ''}`) : ink.length || pics.length ? L('هيتصدّر', 'To export:', 'سيُصدَّر') : L('مفيش ملاحظات بالاختيارات دي', 'No notes with these choices', 'لا ملاحظات بهذه الاختيارات')}${ink.length ? ` ${notes.length ? '+ ' : ''}${esc(inkLine(ink.length, ink))}` : ''}${pics.length ? ` <span class="ex-npics">${notes.length || ink.length ? '+ ' : ''}${L.count(pics.length, 'picture')}</span>` : ''}${hiddenPics && picFmt(o.fmt) ? `<small>${L(`و${L.count(hiddenPics, 'picture')} مستخبية لحد ما توصل لمكانها 👀`, `and ${L.count(hiddenPics, 'picture')} hidden until you get there 👀`, `و${L.count(hiddenPics, 'picture')} مخفية حتى تصل إلى مكانها 👀`)}</small>` : ''}${hidden ? `<small>${L(`و${L.count(hidden, 'note')} مستخبية لحد ما توصل لصفحتها 👀`, `and ${L.count(hidden, 'note')} hidden until you reach their page 👀`, `و${L.count(hidden, 'note')} مخفية حتى تصل إلى صفحتها 👀`)}</small>` : ''}${hiddenInk ? `<small>${L(`وخط إيد في ${L.count(hiddenInk, 'page')} مستخبي لحد ما توصل له 👀`, `and handwriting on ${L.count(hiddenInk, 'page')} hidden until you get there 👀`, `وخط يد في ${L.count(hiddenInk, 'page')} مخفي حتى تصل إليه 👀`)}</small>` : ''}</p>
         ${o.fmt === 'book' ? `<p class="muted sm ex-hint">${icon('info')}<span>${L('بيتفتح في أي برنامج PDF. الكتب الكبيرة بتاخد شوية وقت على الموبايل.', 'Opens in any PDF app. Big books take a little while on a phone.', 'يُفتح في أي برنامج PDF. الكتب الكبيرة تستغرق وقتًا على الهاتف.')}</span></p>` : ''}
+        ${pics.length ? `<p class="muted sm ex-hint ex-pics">${icon('info')}<span>${L('الصور بتطلع سطور بس (الكلام والمكان ومين وإمتى)، من غير ملفات الصور نفسها.', 'Pictures go as lines only (caption, place, who and when), not the picture files.', 'تخرج الصور سطورًا فقط (التعليق والمكان وصاحبها ووقتها)، دون ملفات الصور نفسها.')}</span></p>` : ''}
         ${o.fmt === 'backup' ? `<p class="muted sm ex-hint">${icon('info')}<span>${L('احتفظ بالملف ده. من «استورد» في الدفتر بترجّع كل حاجة، في الحلقة دي أو في حلقة تانية.', 'Keep this file. «Import» in the notebook brings everything back, in this circle or another.', 'احتفظ بهذا الملف. من «استورد» في الدفتر تستعيد كل شيء، في هذه الحلقة أو في حلقة أخرى.')}</span></p>` : ''}
         <div class="ex-prog" id="ex-prog"></div>
         <div class="row-btns ex-go foot">${o.fmt === 'text' ? `<button type="button" class="btn ghost" data-copytext ${any ? '' : 'disabled'}>${icon('copy')}${L('انسخ', 'Copy', 'انسخ')}</button>` : ''}<button type="button" class="btn" data-run ${any ? '' : 'disabled'}>${go[0]}${go[1]}</button></div>
@@ -1464,7 +1551,7 @@
             else o.kinds.add(k);
           } else if (q('[data-copytext]')) {
             const gg = gather(o);
-            const ok = await U.copy(asText(groups(gg.notes, o, gg.ink), o));
+            const ok = await U.copy(asText(groups(gg.notes, o, gg.ink, gg.pics), o));
             return U.toast(ok ? L('اتنسخ ✓ — الصقه في أي مكان', 'Copied ✓ — paste it anywhere', 'نُسخ ✓ — الصقه في أي مكان') : L('مقدرتش أنسخ', "Couldn't copy", 'تعذّر النسخ'), ok ? '' : 'warn');
           } else if (q('[data-run]')) return run();
           else return;
@@ -1481,10 +1568,11 @@
             return V.download(key);
           }
           const gg = gather(o);
-          if (!gg.notes.length && !gg.ink.length) return;
+          const gp = picFmt(o.fmt) ? gg.pics : []; // the PDFs carry no pictures
+          if (!gg.notes.length && !gg.ink.length && !gp.length) return;
           busy = true;
           el.classList.add('busy');
-          const gs = groups(gg.notes, o, gg.ink);
+          const gs = groups(gg.notes, o, gg.ink, gp);
           const base = safeName(key ? info0.title : L('ملاحظاتي', 'my-notes', 'ملاحظاتي'));
           const day = U.today();
           try {
@@ -1549,7 +1637,15 @@
     const s = new Set();
     for (const n of S.notes.values()) if (n && n.b) s.add(sig(n.b, n));
     for (const [, n] of Object.entries((S.priv && S.priv.notes) || {})) if (n && n.b) s.add(sig(n.b, n));
-    for (const n of S.myNotes.values()) if (n && n.kind !== 'arch') s.add(sig(keyOf(n), n));
+    s.legacy = new Map(); // picture lines from before ids: how many of each
+    for (const n of S.myNotes.values())
+      if (n && n.kind !== 'arch') {
+        s.add(sig(keyOf(n), n));
+        if (n.pic && typeof n.pic === 'object' && !n.pic.id) {
+          const l = sig(keyOf(n), n, true);
+          s.legacy.set(l, (s.legacy.get(l) || 0) + 1);
+        }
+      }
     return s;
   }
   /* A book here for a book in a file: same id, same file (fingerprint), else the same title and author. */
@@ -1566,8 +1662,12 @@
   const allBooks = () => [...S.books.values(), ...S.myBooks.values()];
   const extKey = (title, author) => 'k' + U.hash(A.Imp.key(title, author)).toString(36);
 
+  // a backup's pictures are lines only: they come back as lines of the notebook, never as pictures (no files in it)
+  const picsAsLines = () => L('الصور بترجع سطور في «دفتر اقتباساتي» (الكلام والمكان ومين وإمتى) — ملفات الصور نفسها مش في النسخة', 'Pictures come back as lines in My quotes notebook (caption, place, who and when) — the picture files aren’t in the backup', 'تعود الصور سطورًا في «دفتر اقتباساتي» (التعليق والمكان وصاحبها ووقتها) — ملفات الصور نفسها ليست في النسخة');
+  const ownPic = (data, e) => !!(e.mine && e.by && e.by === data.me && data.me === S.me);
   function backupSheet(data, opts) {
     const books = Array.isArray(data.books) ? data.books : [];
+    const picsIn = Array.isArray(data.pics) ? data.pics.filter((e) => e && typeof e === 'object') : []; // older backups have none
     const all = allBooks();
     const target = new Map(); // backup book key → book id here, or '' (kept as a book from outside)
     for (const bk of books) {
@@ -1579,17 +1679,18 @@
     const sameCircle = data.circle && A.P.circle && A.P.circle() && data.circle.id === A.P.circle().id;
     // mine: written by me (the same account); a backup someone else made brings everything in as theirs
     const o = { toCircle: true, others: true };
+    const keyHere = (bk, to) => to || 'x:' + (bk.ext && String(bk.key).startsWith('x:') ? String(bk.key).slice(2) : extKey(bk.title, bk.author));
     const plan = () => {
       const have = haveSigs();
       const seen = new Set();
-      const out = { circle: [], mine: [], others: [], dup: 0, skipOthers: 0, canCircle: 0 };
+      const out = { circle: [], mine: [], others: [], dup: 0, skipOthers: 0, canCircle: 0, pics: [], dupPics: 0 };
       for (const n of data.notes) {
         if (!n || typeof n !== 'object') continue;
         const bk = books.find((x) => x.key === n.key) || { key: n.key, title: n.xt || '', author: n.xa || '', ext: true };
         const to = target.get(bk.key) || '';
-        const key = to || 'x:' + (bk.ext && String(bk.key).startsWith('x:') ? String(bk.key).slice(2) : extKey(bk.title, bk.author));
+        const key = keyHere(bk, to);
         const s = sig(key, n);
-        if (have.has(s) || seen.has(s) || (sameCircle && n.id && S.notes.has(n.id))) {
+        if (have.has(s) || seen.has(s) || (sameCircle && n.id && S.notes.has(n.id)) || oldPicLine(have, key, n)) {
           out.dup++;
           continue;
         }
@@ -1601,6 +1702,23 @@
           if (circleOk && o.toCircle) out.circle.push(item);
           else out.mine.push(item);
         } else if (o.others) out.others.push(item);
+        else out.skipOthers++;
+      }
+      // pictures: a line each in my notebook, on its book (someone else's in their name, under «other people's» too)
+      for (const e of picsIn) {
+        const bk = books.find((x) => x.key === e.key) || { key: e.key, title: e.title || '', author: '', ext: true };
+        const to = target.get(bk.key) || '';
+        const key = keyHere(bk, to);
+        const pic = picLine(e);
+        const n = { kind: 'note', page: pic.pl.from || 0, pic };
+        const s = sig(key, n);
+        if (have.has(s) || seen.has(s) || oldPicLine(have, key, n)) {
+          out.dupPics++;
+          continue;
+        }
+        seen.add(s);
+        const own = ownPic(data, e);
+        if (own || o.others) out.pics.push({ e, n, bk, to, key, own });
         else out.skipOthers++;
       }
       // my headings in these books that aren't here (a line with one already keeps it)
@@ -1620,13 +1738,15 @@
     const anyCircle = () => plan().canCircle > 0;
     const anyOthers = () => {
       const p = plan();
-      return p.others.length + p.skipOthers > 0;
+      return p.others.length + p.pics.filter((x) => !x.own).length + p.skipOthers > 0;
     };
     const html = () => {
       const p = plan();
       const count = p.circle.length + p.mine.length + p.others.length;
       const nh = p.heads.length;
       const ni = p.ink.length;
+      const np = p.pics.length;
+      const picT = np ? `📷 ${L(`${L.count(np, 'picture')} كسطور في دفترك`, `${L.count(np, 'picture')} as lines in your notebook`, `${L.count(np, 'picture')} سطورًا في دفترك`)}` : '';
       const inkT = ni ? L(`خط إيدك في ${L.count(ni, 'page')} يرجع`, `Your handwriting comes back on ${L.count(ni, 'page')}`, `خط يدك في ${L.count(ni, 'page')} يعود`) : '';
       return `<div class="imp">
         <p class="imp-from">${icon('download')}<span>${L('نسخة احتياطية', 'A backup', 'نسخة احتياطية')}${data.circle && data.circle.name ? ` ${L('من حلقة', 'from the circle', 'من حلقة')} «${esc(data.circle.name)}»` : ''} • ${esc(L.day(String(data.at || '').slice(0, 10)))}</span></p>
@@ -1636,15 +1756,17 @@
             const tb = to ? D.book(to) : null;
             const c = data.notes.filter((n) => n && n.key === bk.key).length;
             const ci = data.me === S.me && Array.isArray(data.ink) ? data.ink.filter((e) => e && e.key === bk.key).length : 0; // my ink's pages
+            const cp = picsIn.filter((e) => e.key === bk.key).length; // pictures (their lines come back, never the files)
             const warn = tb && bk.pages && tb.pages && bk.pages !== tb.pages;
-            return `<li>${tb ? V.cover(tb, 'xs') : V.genCover(bk.title, bk.author, 'xs')}<div><b dir="auto">${esc(bk.title)}</b><small>${[c || !ci ? L.count(c, 'note') : '', ci ? esc(inkLine(ci)) : ''].filter(Boolean).join(' + ')} •${tb ? `${L('هتتحط على', 'Goes on', 'ستوضع على')} «${esc(tb.title)}»` : !c && ci ? L('مش موجود هنا — الخط محتاج الكتاب نفسه', 'Not here — handwriting needs the book itself', 'غير موجود هنا — الخط يحتاج الكتاب نفسه') : L('مش موجود هنا — هيتحط في دفترك لوحده', 'Not here — it goes into your notebook on its own', 'غير موجود هنا — سيوضع في دفترك وحده')}</small>${warn ? `<small class="warn">${L(`عدد الصفحات مختلف (${L.num(bk.pages)} و${L.num(tb.pages)}) — ممكن الأماكن تتزحزح شوية`, `Different page counts (${bk.pages} and ${tb.pages}) — places may shift a little`, `عدد الصفحات مختلف (${L.num(bk.pages)} و${L.num(tb.pages)}) — قد تنزاح الأماكن قليلًا`)}</small>` : ''}</div></li>`;
+            return `<li>${tb ? V.cover(tb, 'xs') : V.genCover(bk.title, bk.author, 'xs')}<div><b dir="auto">${esc(bk.title)}</b><small>${[c || (!ci && !cp) ? L.count(c, 'note') : '', ci ? esc(inkLine(ci)) : '', cp ? `📷 ${L.count(cp, 'picture')}` : ''].filter(Boolean).join(' + ')} •${tb ? `${L('هتتحط على', 'Goes on', 'ستوضع على')} «${esc(tb.title)}»` : !c && ci ? L('مش موجود هنا — الخط محتاج الكتاب نفسه', 'Not here — handwriting needs the book itself', 'غير موجود هنا — الخط يحتاج الكتاب نفسه') : L('مش موجود هنا — هيتحط في دفترك لوحده', 'Not here — it goes into your notebook on its own', 'غير موجود هنا — سيوضع في دفترك وحده')}</small>${warn ? `<small class="warn">${L(`عدد الصفحات مختلف (${L.num(bk.pages)} و${L.num(tb.pages)}) — ممكن الأماكن تتزحزح شوية`, `Different page counts (${bk.pages} and ${tb.pages}) — places may shift a little`, `عدد الصفحات مختلف (${L.num(bk.pages)} و${L.num(tb.pages)}) — قد تنزاح الأماكن قليلًا`)}</small>` : ''}</div></li>`;
           })
           .join('')}</ul>
         ${anyCircle() ? `<label class="ex-sw"><span>${L('ملاحظاتي اللي كانت للحلقة ترجع للحلقة', 'My notes that were the circle’s go back to the circle', 'ملاحظاتي التي كانت للحلقة تعود إلى الحلقة')}<small>${L('لو قفلتها، هتتحفظ ليك بس', 'If off, they are kept just for you', 'إن أغلقته، تُحفظ لك وحدك')}</small></span><span class="switch"><input type="checkbox" data-tocircle ${o.toCircle ? 'checked' : ''}><i></i></span></label>` : ''}
-        ${anyOthers() ? `<label class="ex-sw"><span>${L('ملاحظات الناس التانيين كمان', 'Other people’s notes too', 'ملاحظات الآخرين أيضًا')}<small>${L('بأساميهم، ليك بس — محدش في الحلقة هيشوفها', 'With their names, just for you — nobody in the circle sees them', 'بأسمائهم، لك وحدك — لن يراها أحد في الحلقة')}</small></span><span class="switch"><input type="checkbox" data-others ${o.others ? 'checked' : ''}><i></i></span></label>` : ''}
-        <p class="ex-count${count || nh || ni ? '' : ' none'}">${count ? L(`هيتضاف ${L.count(count, 'note')}`, `${L.count(count, 'note')} to add`, `ستُضاف ${L.count(count, 'note')}`) : nh || ni ? '' : L('مفيش حاجة جديدة', 'Nothing new', 'لا جديد')}${nh ? `${count ? ' • ' : ''}${L(`${L.num(nh)} ${nh === 1 ? 'عنوان' : 'عناوين'} للفهرس ترجع`, `${nh} heading${nh > 1 ? 's' : ''} back in the contents`, `${L.num(nh)} ${nh === 1 ? 'عنوان' : 'عناوين'} تعود إلى الفهرس`)}` : ''}${ni ? `<span class="imp-ink">${count || nh ? ' • ' : ''}${inkT}</span>` : ''}${p.dup ? `<small>${L(`${L.count(p.dup, 'note')} موجودين أصلًا ومش هيتكرروا`, `${L.count(p.dup, 'note')} already here, not added twice`, `${L.count(p.dup, 'note')} موجودة أصلًا ولن تتكرر`)}</small>` : ''}</p>
+        ${anyOthers() ? `<label class="ex-sw"><span>${picsIn.some((e) => !ownPic(data, e)) ? L('ملاحظات الناس التانيين وصورهم كمان', 'Other people’s notes and pictures too', 'ملاحظات الآخرين وصورهم أيضًا') : L('ملاحظات الناس التانيين كمان', 'Other people’s notes too', 'ملاحظات الآخرين أيضًا')}<small>${L('بأساميهم، ليك بس — محدش في الحلقة هيشوفها', 'With their names, just for you — nobody in the circle sees them', 'بأسمائهم، لك وحدك — لن يراها أحد في الحلقة')}</small></span><span class="switch"><input type="checkbox" data-others ${o.others ? 'checked' : ''}><i></i></span></label>` : ''}
+        <p class="ex-count${count || nh || ni || np ? '' : ' none'}">${count ? L(`هيتضاف ${L.count(count, 'note')}`, `${L.count(count, 'note')} to add`, `ستُضاف ${L.count(count, 'note')}`) : nh || ni || np ? '' : L('مفيش حاجة جديدة', 'Nothing new', 'لا جديد')}${nh ? `${count ? ' • ' : ''}${L(`${L.num(nh)} ${nh === 1 ? 'عنوان' : 'عناوين'} للفهرس ترجع`, `${nh} heading${nh > 1 ? 's' : ''} back in the contents`, `${L.num(nh)} ${nh === 1 ? 'عنوان' : 'عناوين'} تعود إلى الفهرس`)}` : ''}${ni ? `<span class="imp-ink">${count || nh ? ' • ' : ''}${inkT}</span>` : ''}${np ? `<span class="imp-npics">${count || nh || ni ? ' • ' : ''}${picT}</span>` : ''}${p.dup ? `<small>${L(`${L.count(p.dup, 'note')} موجودين أصلًا ومش هيتكرروا`, `${L.count(p.dup, 'note')} already here, not added twice`, `${L.count(p.dup, 'note')} موجودة أصلًا ولن تتكرر`)}</small>` : ''}${p.dupPics ? `<small class="imp-dpics">📷 ${L(`سطور ${L.count(p.dupPics, 'picture')} موجودة أصلًا في دفترك ومش هتتكرر`, `Lines of ${L.count(p.dupPics, 'picture')} already in your notebook, not added twice`, `سطور ${L.count(p.dupPics, 'picture')} موجودة أصلًا في دفترك ولن تتكرر`)}</small>` : ''}</p>
+        ${picsIn.length ? `<p class="muted sm ex-hint imp-pics">${icon('info')}<span>📷 ${L(`في النسخة ${L.count(picsIn.length, 'picture')}: ${picsAsLines()}`, `${L.count(picsIn.length, 'picture')} in the backup: ${picsAsLines()}`, `في النسخة ${L.count(picsIn.length, 'picture')}: ${picsAsLines()}`)}</span></p>` : ''}
         <div class="ex-prog" id="ex-prog"></div>
-        <div class="row-btns end"><button type="button" class="btn ghost" data-close>${L('إلغاء', 'Cancel')}</button><button type="button" class="btn" data-run ${count || nh || ni ? '' : 'disabled'}>${icon('upload')}${L('استورد', 'Import', 'استورد')}</button></div>
+        <div class="row-btns end"><button type="button" class="btn ghost" data-close>${L('إلغاء', 'Cancel')}</button><button type="button" class="btn" data-run ${count || nh || ni || np ? '' : 'disabled'}>${icon('upload')}${L('استورد', 'Import', 'استورد')}</button></div>
       </div>`;
     };
     V.sheet({
@@ -1669,8 +1791,15 @@
           prog(0.02);
           try {
             const n = await restore(data, p, sameCircle, prog);
+            const np = p.pics.length;
             api.close();
-            U.toast(`✓ ${n || !p.ink.length ? L(`اتضاف ${L.count(n, 'note')} لدفترك`, `${L.count(n, 'note')} added to your notebook`, `أُضيفت ${L.count(n, 'note')} إلى دفترك`) : L('خط إيدك رجع على صفحاته', 'Your handwriting is back on its pages', 'عاد خط يدك إلى صفحاته')}`);
+            const picsT = np
+              ? L(`📷 ${L.count(np, 'picture')} رجعت سطور في «دفتر اقتباساتي» (من غير ملفات الصور)`, `📷 ${L.count(np, 'picture')} back as lines in My quotes notebook (without the picture files)`, `📷 ${L.count(np, 'picture')} عادت سطورًا في «دفتر اقتباساتي» (دون ملفات الصور)`)
+              : picsIn.length
+                ? `📷 ${L('ملفات الصور مش في النسخة', 'The picture files aren’t in the backup', 'ملفات الصور ليست في النسخة')}`
+                : '';
+            const main = n || (!p.ink.length && !np) ? L(`اتضاف ${L.count(n, 'note')} لدفترك`, `${L.count(n, 'note')} added to your notebook`, `أُضيفت ${L.count(n, 'note')} إلى دفترك`) : p.ink.length ? L('خط إيدك رجع على صفحاته', 'Your handwriting is back on its pages', 'عاد خط يدك إلى صفحاته') : '';
+            U.toast(`✓ ${[main, picsT].filter(Boolean).join(' • ')}`);
             if (V.state.route === 'quotes') V.render();
           } catch (er) {
             console.warn('import', er);
@@ -1723,9 +1852,22 @@
       if (n.via === 'kindle') doc.via = 'kindle';
       if (it.to) doc.wid = wirdOf(it.to, n, it.bk);
       if (!ownRec(data, n)) doc.from = n.name || L('حد من الحلقة', 'Someone from the circle', 'أحد أعضاء الحلقة');
+      if (n.pic && typeof n.pic === 'object') doc.pic = picLine(n.pic); // a picture's line, backed up again
       const arch = archOfRec(n, true);
       if (arch.length) doc.arch = arch;
       entries.push([D.myNotePath(id), V.clean(doc)]);
+    }
+    // pictures: a line each in my own notes («📷 caption» on the place's first page, the picture's time, who); never a
+    // `pics` doc or a file, never in anyone else's name
+    for (const it of p.pics || []) {
+      const { e, n, bk } = it;
+      const doc = { kind: 'note', text: picWords(n.pic.cap), at: n.pic.at || U.nowIso(), via: 'backup', by: S.me, pic: n.pic };
+      if (it.to) doc.b = it.to;
+      else Object.assign(doc, { xb: it.key.slice(2), xt: bk.title || e.title || '', xa: bk.author || '' });
+      if (n.page) doc.page = n.page;
+      if (it.to) doc.wid = wirdOf(it.to, n, bk);
+      if (!it.own) doc.from = e.name || L('حد من الحلقة', 'Someone from the circle', 'أحد أعضاء الحلقة');
+      entries.push([D.myNotePath('i' + D.newId()), V.clean(doc)]);
     }
     // my headings in these books, where there isn't one on that line already
     for (const h of p.heads || []) entries.push([`${A.Hd.col(h.to)}/${D.newId()}`, { b: h.to, page: h.page, y: +h.y || 0, l: U.clamp(+h.l || 1, 1, 4), t: String(h.t || '').slice(0, A.Hd.MAX), by: S.me, at: h.at || U.nowIso() }]);

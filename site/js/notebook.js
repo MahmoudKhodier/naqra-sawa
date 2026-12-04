@@ -1,7 +1,10 @@
 /* «دفتر اقتباساتي»: everything I wrote in the books, and what I brought in from Kindle or a backup (export.js).
    Three ways to look: by book (covers → the book's notes by page, in its portions), all of them newest first,
    and ⭐ my favourites (anyone's notes, priv.stars[id] = time). On top, «اقتباس من زمان»: an older quote of
-   mine, a different one each day. Export and import start from the ⋯ here and from a book's ⋯. */
+   mine, a different one each day. Export and import start from the ⋯ here and from a book's ⋯.
+   Pictures (R2): a book's view has a row «🖼 صور الكتاب N» («صوري» on a private book) → A.Pics.gridSheet; a book
+   with pictures I posted and no notes still stands on the shelf (🖼 on its cover). A picture restored from a backup is
+   an ordinary line of mine («📷 caption», `pic` in S.myNotes): its card shows the place's label (📍) for its page. */
 (function () {
   'use strict';
   const A = window.A;
@@ -59,6 +62,27 @@
   };
   const titleOf = (n) => infoOf(keyOf(n), n).title;
 
+  /* ---------- pictures (R2, pics.js) ---------- */
+  /* A live book's pictures (the circle's, or «صوري» on a private book); none for a book from outside or one removed. */
+  const picsOf = (bk) => (A.Pics && bk && !bk.startsWith('x:') && D.book(bk) ? A.Pics.of(bk) : []);
+  /* Books with pictures I posted (every «صوري» is mine) → the newest one's time: they stand on the shelf by themselves. */
+  const myPicBooks = () => {
+    const m = new Map();
+    if (!A.Pics) return m;
+    const bids = new Set();
+    for (const src of [S.pics, S.myPics]) if (src) for (const p of src.values()) if (p && p.b && p.by === S.me) bids.add(p.b);
+    for (const b of bids) {
+      const mine = picsOf(b).filter((p) => p.by === S.me);
+      if (mine.length) m.set(b, String(mine[0].at || ''));
+    }
+    return m;
+  };
+  /* The row in a book's view: «🖼 صور الكتاب N» (a private book: «🖼 صوري N») → the book's pictures. */
+  const picsRow = (bk, n) =>
+    `<button type="button" class="hrow qn-pics" data-act="qn-pics" data-b="${esc(bk)}" style="margin: 0 0 14px; min-height: 48px">
+      <span aria-hidden="true">🖼</span><b style="flex: 1">${D.isPrivate(bk) ? L('صوري', 'My pictures', 'صوري') : L('صور الكتاب', "The book's pictures", 'صور الكتاب')}</b><small class="qn-pics-n">${L.num(n)}</small>${icon('fwd', 'flip-rtl')}
+    </button>`;
+
   /* ---------- favourites ---------- */
   const stars = () => (S.priv && S.priv.stars) || {};
   V.isStar = (id) => !!stars()[id];
@@ -115,7 +139,8 @@
       <header class="page-head qn-head"><div class="qn-ht"><h1 dir="auto">${title}</h1>${sub ? `<small class="muted">${sub}</small>` : ''}</div><button class="ib round" data-act="qn-menu" aria-label="${L('تصدير واستيراد', 'Export and import', 'تصدير واستيراد')}">${icon('more')}</button></header>`;
     const title0 = L('دفتر اقتباساتي', 'My quotes notebook', 'دفتر اقتباساتي');
     const inkBooks = A.InkX ? A.InkX.books() : new Map(); // «قلم»: book → inked pages (ink alone keeps a book on the shelf)
-    if (!all.length && !Object.keys(stars()).length && !inkBooks.size) {
+    const picBooks = myPicBooks(); // pictures I posted (or «صوري») keep a book on the shelf too
+    if (!all.length && !Object.keys(stars()).length && !inkBooks.size && !picBooks.size) {
       return `<div class="quotes-page">${head(title0, false, '')}${V.empty(
         L('الدفتر لسه فاضي', 'Your notebook is empty', 'الدفتر فارغ بعد'),
         L('وإنت بتقرأ، دوس مطوّل على جملة عجبتك واختار «اقتباس» أو «ظلّل»، أو حط «ملاحظة» أو «سؤال». كل اللي بتكتبه في الكتب — حتى الخاص بيك لوحدك — هيتجمع هنا.', 'While reading, long-press a sentence you like and choose “Quote” or “Highlight”, or add a “Note” or “Question”. Everything you write in the books — even the private ones — gathers here.', 'أثناء القراءة، اضغط مطولًا على جملة أعجبتك واختر «اقتباس» أو «ظلّل»، أو أضف «ملاحظة» أو «سؤال». كل ما تكتبه في الكتب — حتى الخاص بك وحدك — يُجمع هنا.'),
@@ -149,11 +174,15 @@
       const inkAll = A.InkX && !bk.startsWith('x:') ? A.InkX.cards(bk) : [];
       const inkC = kind ? [] : inkAll.filter((c) => !qn || norm(c.text).includes(qn));
       const cover = info.book ? V.cover(info.book, 'sm') : V.genCover(info.title, info.author, 'sm');
+      const nPics = info.ext || info.gone ? 0 : picsOf(bk).length;
+      // a book with pictures alone: no «nothing matches» under its row
+      const body = list.length || inkC.length ? byPortion(bk, info, list, inkC) : !mine.length && !inkAll.length && nPics && !qn && !kind ? ' ' : '';
       return `<div class="quotes-page qn-bookpage">${head(esc(info.title), true, '')}
         <div class="qn-bhero">${V.coverTap(cover, info.title)}<div class="qn-bh-t">${info.author ? `<small dir="auto">${esc(info.author)}</small>` : ''}<b>${L.count(mine.length, 'note')}</b>${inkAll.length ? `<small>+ ${esc(A.InkX.pagesLine(inkAll.length))}</small>` : ''}${info.ext ? `<span class="kind">${icon('upload')}Kindle</span>` : info.gone ? `<span class="kind">${removed()}</span>` : ''}</div>
           <button class="btn ghost sm" data-act="qn-export" data-b="${esc(bk)}">${icon('download')}${L('صدّر', 'Export', 'صدّر')}</button></div>
+        ${nPics ? picsRow(bk, nPics) : ''}
         <div class="qn-tools">${search}${kindChips(mine)}</div>
-        ${listHtml(list, list.length || inkC.length ? byPortion(bk, info, list, inkC) : '')}
+        ${listHtml(list, body)}
       </div>`;
     }
 
@@ -189,13 +218,19 @@
         if (x.at > g.at) g.at = x.at;
         groups.set(k, g);
       }
+      for (const [k, at] of picBooks) {
+        const g = groups.get(k) || { k, n: 0, at: '', any: null };
+        g.pic = true;
+        if (at > g.at) g.at = at;
+        groups.set(k, g);
+      }
       const pen = A.InkX ? A.InkX.ic().replace('class="ic"', 'class="ic" width="12" height="12" style="width: 12px; height: 12px; vertical-align: -1px"') : '';
       const gs = [...groups.values()].filter((g) => !kind || all.some((n) => keyOf(n) === g.k && V.kindOf(n) === kind)).sort((a, b) => b.at.localeCompare(a.at));
       bodyHtml = `<div class="qn-shelf">${gs
         .map((g) => {
           const info = infoOf(g.k, g.any);
           return `<button type="button" class="qn-bk${info.gone ? ' gone' : ''}" data-act="qn-book" data-v="${esc(g.k)}" data-key="qnb-${esc(g.k)}">
-            <span class="qn-bk-cv">${info.book ? V.cover(info.book, 'md') : V.genCover(info.title, info.author, 'md')}<i class="qn-bk-n"${g.ink ? ` title="${esc(A.InkX.pagesLine(g.ink))}" style="display: inline-flex; align-items: center; justify-content: center; gap: 3px"` : ''}>${g.ink ? pen : ''}${g.n || !g.ink ? L.num(g.n) : ''}</i>${info.ext ? '<i class="qn-bk-x">Kindle</i>' : ''}</span>
+            <span class="qn-bk-cv">${info.book ? V.cover(info.book, 'md') : V.genCover(info.title, info.author, 'md')}<i class="qn-bk-n"${g.ink ? ` title="${esc(A.InkX.pagesLine(g.ink))}" style="display: inline-flex; align-items: center; justify-content: center; gap: 3px"` : ''}>${g.ink ? pen : ''}${!g.n && !g.ink && g.pic ? '🖼' : g.n || !g.ink ? L.num(g.n) : ''}</i>${info.ext ? '<i class="qn-bk-x">Kindle</i>' : ''}</span>
             <b dir="auto">${esc(info.title)}</b></button>`;
         })
         .join('')}</div>`;
@@ -264,7 +299,7 @@
       <button type="button" class="qn-main" data-act="qn-open" data-nid="${esc(n.id)}" data-src="${n.src}" data-priv="${n.src === 'p' ? '1' : ''}">
         <span class="qn-top">${other ? `<span class="qn-who">${D.authorAvatar(n, 'xs')}<b>${esc(D.authorName(n))}</b></span>` : ''}<span class="kind k-${esc(k)}">${icon(KIND_IC[k] || 'note')}${V.kindLabel(k)}</span>${n.src === 'p' ? `<span class="kind">${icon('lock')}${L('خاصة', 'Private')}</span>` : ''}${n.src === 'm' && n.via === 'kindle' ? '<span class="kind">Kindle</span>' : ''}<small class="qn-ago">${esc(when(n.at))}</small></span>
         ${text ? `<span class="qn-text${long && !unfolded ? ' fold' : ''}" dir="auto">${esc(text)}</span>` : n.crop ? `<img class="qn-crop" src="${esc(n.crop)}" alt="">` : `<span class="qn-text muted">${L('تظليل من غير كلام', 'A highlight without words', 'تظليل دون نص')}</span>`}
-        <span class="qn-src">${o.book ? `${icon('books')}<b dir="auto">${esc(info.title)}</b>` : ''}${n.page && k !== 'take' ? `<span>${o.book ? '• ' : ''}${L('ص', 'p.')} ${L.num(n.page)}</span>` : n.kpage ? `<span>${o.book ? '• ' : ''}${L('ص', 'p.')} ${L.num(n.kpage)}</span>` : n.loc ? `<span>${o.book ? '• ' : ''}${L('مكان', 'Loc.', 'موضع')} ${esc(L.num(String(n.loc)))}</span>` : ''}</span>
+        <span class="qn-src">${o.book ? `${icon('books')}<b dir="auto">${esc(info.title)}</b>` : ''}${n.pic && n.pic.label ? `<span class="qn-pl">${o.book ? '• ' : ''}📍 <bdi>${esc(String(n.pic.label))}</bdi></span>` : n.page && k !== 'take' ? `<span>${o.book ? '• ' : ''}${L('ص', 'p.')} ${L.num(n.page)}</span>` : n.kpage ? `<span>${o.book ? '• ' : ''}${L('ص', 'p.')} ${L.num(n.kpage)}</span>` : n.loc ? `<span>${o.book ? '• ' : ''}${L('مكان', 'Loc.', 'موضع')} ${esc(L.num(String(n.loc)))}</span>` : ''}</span>
       </button>
       <button type="button" class="qn-star${star ? ' on' : ''}" data-act="qn-star" data-nid="${esc(n.id)}" aria-pressed="${star}" aria-label="${L('المفضلة', 'Favourite', 'المفضلة')}">${icon('star')}</button>
       ${long ? `<button type="button" class="qn-more" data-act="qn-more" data-nid="${esc(n.id)}" aria-expanded="${unfolded}">${unfolded ? L('اقفل', 'Show less', 'أغلق') : L('اقرأ الباقي', 'Read the rest', 'اقرأ الباقي')}</button>` : ''}
@@ -334,7 +369,8 @@
       L('دفتر اقتباساتي', 'My quotes notebook', 'دفتر اقتباساتي'),
     );
   };
-  V.actions['qn-export'] = (a) => V.exportSheet && V.exportSheet({ b: a.dataset.b || '' });
+  V.actions['qn-pics'] = (a) => A.Pics && A.Pics.gridSheet && A.Pics.gridSheet(a.dataset.b);
+  V.actions['qn-export'] = (a) =>V.exportSheet && V.exportSheet({ b: a.dataset.b || '' });
   V.actions['qn-import'] = () => V.importPick && V.importPick({});
   V.actions['go-quotes'] = () => {
     shown = PAGE;

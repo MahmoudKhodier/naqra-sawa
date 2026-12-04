@@ -105,6 +105,11 @@
       ar: { one: 'صورة واحدة', two: 'صورتين', two_nom: 'صورتان', few: '{n} صور', many: '{n} صورة', other: '{n} صورة' },
       en: { one: '1 picture', other: '{n} pictures' },
     },
+    file: {
+      eg: { one: 'ملف واحد', two: 'ملفين', few: '{n} ملفات', other: '{n} ملف' },
+      ar: { one: 'ملف واحد', two: 'ملفين', two_nom: 'ملفان', few: '{n} ملفات', many: '{n} ملفًا', other: '{n} ملف' },
+      en: { one: '1 file', other: '{n} files' },
+    },
     member: {
       eg: { one: 'عضو واحد', two: 'عضوين', few: '{n} أعضاء', other: '{n} عضو' },
       ar: { one: 'عضو واحد', two: 'عضوين', two_nom: 'عضوان', few: '{n} أعضاء', many: '{n} عضوًا', other: '{n} عضو' },
