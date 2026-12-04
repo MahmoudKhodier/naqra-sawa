@@ -46,6 +46,21 @@ const closeAll = async (p) => {
   await T(300);
 };
 const wirds = (p, id) => p.evaluate((id) => window.A.S.books.get(id).wirds.map((w) => [w.n, w.start, w.due]), id);
+/* The choice a day off from a book asks (round 48): who ('book' | 'all'), and optionally every week. */
+async function chooseOff(p, who, weekly) {
+  await p.waitForSelector('.off-ask [data-off-go]');
+  assert(await p.$('.off-ask [data-who="book"].on'), '«الكتاب ده بس» is not the default');
+  if (weekly) {
+    await p.click('.off-ask [data-wk="1"]');
+    await p.waitForSelector('.off-ask [data-wk="1"].on');
+  }
+  if (who === 'all') {
+    await p.click('.off-ask [data-who="all"]');
+    await p.waitForSelector('.off-ask [data-who="all"].on');
+  }
+  await p.click('.off-ask [data-off-go]');
+  await T(300);
+}
 
 (async () => {
   const env = await H.start();
@@ -130,6 +145,8 @@ const wirds = (p, id) => p.evaluate((id) => window.A.S.books.get(id).wirds.map((
       const before = await wirds(a, bookId);
       await a.click(`.wcal [data-d="${d3}"]`);
       await a.click('[data-act="day-off-set"]');
+      // from a book: the choice, «الكتاب ده بس» by default; here the whole circle
+      await chooseOff(a, 'all');
       await until(a, 'saved', (d) => window.A.G.isOff(d), d3);
       await until(a, 'moved', (arg) => JSON.stringify(window.A.S.books.get(arg.id).wirds.map((w) => w.due)) !== arg.was, { id: bookId, was: JSON.stringify(before.map((w) => w[2])) });
       const mid = await wirds(a, bookId);
@@ -142,16 +159,24 @@ const wirds = (p, id) => p.evaluate((id) => window.A.S.books.get(id).wirds.map((
       await until(a, 'back', (arg) => JSON.stringify(window.A.S.books.get(arg.id).wirds.map((w) => w.due)) === arg.was, { id: bookId, was: JSON.stringify(before.map((w) => w[2])) });
     });
 
+    // the weekly day: a Friday, unless today or tomorrow is one (the steps after need today a reading day); then the
+    // day three days from now (round 48: the suite failed when run on a Friday)
+    let WD = 5;
     await step('Every Friday off: no portion on a Friday; the week\'s boss and big chest shrink', async () => {
-      await a.evaluate(() => window.A.Off.setWeekly(5, true));
-      await until(a, 'weekly', () => window.A.G.offWeekdays().includes(5));
-      await until(a, 'moved', (id) => !window.A.S.books.get(id).wirds.some((w) => w.due >= window.A.U.today() && (window.A.U.parseD(w.start).getDay() === 5 || window.A.U.parseD(w.due).getDay() === 5)), bookId);
-      const r = await a.evaluate(() => {
-        const { G, U } = window.A;
-        const ws = U.addDays(U.weekStart(), 7); // next week: just the Friday off
-        return { goal: G.weekGoal(ws), chest: G.bigChestDays(ws), off: G.offInWeek(ws) };
+      WD = await a.evaluate(() => {
+        const { U } = window.A;
+        const t = U.parseD(U.today()).getDay();
+        return t === 5 || (t + 1) % 7 === 5 ? (t + 3) % 7 : 5;
       });
-      assert(r.off === 1 && r.goal === Math.round((300 * 6) / 7) && r.chest === 5, JSON.stringify(r));
+      await a.evaluate((wd) => window.A.Off.setWeekly(wd, true), WD);
+      await until(a, 'weekly', (wd) => window.A.G.offWeekdays().includes(wd), WD);
+      await until(a, 'moved', (arg) => !window.A.S.books.get(arg.id).wirds.some((w) => w.due >= window.A.U.today() && (window.A.U.parseD(w.start).getDay() === arg.wd || window.A.U.parseD(w.due).getDay() === arg.wd)), { id: bookId, wd: WD });
+      const r = await a.evaluate((tom) => {
+        const { G, U } = window.A;
+        const ws = U.addDays(U.weekStart(), 7); // next week: the weekly day off (and tomorrow's date, when it falls there)
+        return { goal: G.weekGoal(ws), chest: G.bigChestDays(ws), off: G.offInWeek(ws), want: 1 + (tom >= ws && tom <= U.addDays(ws, 6) ? 1 : 0) };
+      }, tom);
+      assert(r.off === r.want && r.goal === Math.round((300 * (7 - r.want)) / 7) && r.chest === 5, JSON.stringify(r));
       // a new plan made now skips Fridays too
       const outs = await a.evaluate(() => {
         const { G, U } = window.A;
@@ -164,7 +189,7 @@ const wirds = (p, id) => p.evaluate((id) => window.A.S.books.get(id).wirds.map((
         }
         return out;
       });
-      assert(!outs.includes(5), 'a portion on a Friday: ' + outs);
+      assert(!outs.includes(WD), 'a portion on the weekly day off: ' + outs);
       return JSON.stringify(r);
     });
 
@@ -221,6 +246,10 @@ const wirds = (p, id) => p.evaluate((id) => window.A.S.books.get(id).wirds.map((
       await a.waitForSelector('.off-row [data-act="day-off-set"]');
       assert((await a.textContent('.off-row')).includes('ورحّل الأوراد'), 'label: ' + (await a.textContent('.off-row')));
       await a.click('.off-row [data-act="day-off-set"]');
+      // a day gone by: no «every week» choice
+      await a.waitForSelector('.off-ask');
+      assert(!(await a.$('.off-ask [data-wk]')), 'a weekly choice for a day gone by');
+      await chooseOff(a, 'all');
       await until(a, 'moved', (arg) => window.A.S.books.get(arg.id).wirds[2].start !== arg.d2, { id: bookId, d2 });
       const after = await wirds(a, bookId);
       assert(after[0][1] === plan[0] && after[1][1] === plan[1], 'the ones before moved: ' + JSON.stringify(after.slice(0, 3)));
@@ -270,6 +299,208 @@ const wirds = (p, id) => p.evaluate((id) => window.A.S.books.get(id).wirds.map((
       await until(a, 'the first tab has the day off', (d) => ((window.A.S.circle.off || {}).dates || []).includes(d), far);
       await a2.close();
       return `pins ${st.pins.length}, days off ${st.off.dates.length}`;
+    });
+
+    /* ---------- round 48: a day off for one book or for all books ---------- */
+    let book2;
+    const nextPortion = (p, id, after) => p.evaluate(({ id, after }) => {
+      const { S, U, G } = window.A;
+      const b = S.books.get(id);
+      const w = G.wirds(b).find((x) => x.start >= U.addDays(U.today(), after) && !G.isOff(x.start, G.bookOffCfg(b)));
+      return w ? w.start : null;
+    }, { id, after });
+    const openPlan = async (p, id) => {
+      await closeAll(p);
+      await p.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), id);
+      await p.waitForSelector('.wcal');
+      if (await p.$('.plan-views [data-v="cal"]:not(.on)')) await p.click('.plan-views [data-v="cal"]');
+      await p.waitForSelector('.wcal');
+    };
+
+    await step('A second book with the same plan', async () => {
+      book2 = await a.evaluate(async (id) => {
+        const { D, S, U } = window.A;
+        const b1 = JSON.parse(JSON.stringify(S.books.get(id)));
+        delete b1.id;
+        delete b1.off;
+        const nid = D.newId();
+        await D.set(`books/${nid}`, Object.assign(b1, { title: 'الكتاب التاني', addedAt: U.nowIso() }));
+        return nid;
+      }, bookId);
+      await until(b, 'member has book 2', (id) => window.A.S.books.has(id), book2);
+      const w1 = await wirds(a, bookId), w2 = await wirds(a, book2);
+      assert(JSON.stringify(w1) === JSON.stringify(w2), 'plans differ');
+    });
+
+    await step('«الكتاب ده بس» from a book\'s calendar: only that book moves; the other book, the circle and a member\'s phone follow', async () => {
+      const d = await nextPortion(a, bookId, 2);
+      assert(d, 'no portion two days on');
+      const b1 = await wirds(a, bookId), b2 = await wirds(a, book2);
+      await openPlan(a, bookId);
+      await a.click(`.wcal .wc-c[data-d="${d}"]`);
+      await a.waitForSelector('.off-row [data-act="day-off-set"]');
+      await a.click('.off-row [data-act="day-off-set"]');
+      await a.waitForSelector('.off-ask [data-off-go]');
+      await T(500);
+      await H.shot(a, 'off-ask');
+      await chooseOff(a, 'book');
+      await until(a, 'book 1 has its own day off', (arg) => ((window.A.S.books.get(arg.id).off || {}).dates || []).includes(arg.d), { id: bookId, d });
+      await until(a, 'book 1 moved', (arg) => !window.A.S.books.get(arg.id).wirds.some((w) => w.start === arg.d || w.due === arg.d), { id: bookId, d });
+      const r = await a.evaluate(({ id, d }) => {
+        const { G, S } = window.A;
+        return { circle: G.isOff(d), b1: G.isOff(d, G.bookOffCfg(S.books.get(id))), circleDates: [...G.offCfg().dates] };
+      }, { id: bookId, d });
+      assert(!r.circle && r.b1 && !r.circleDates.includes(d), 'not book-only: ' + JSON.stringify(r));
+      const a2 = await wirds(a, book2);
+      assert(JSON.stringify(a2) === JSON.stringify(b2), 'book 2 moved: ' + JSON.stringify(a2));
+      const a1 = await wirds(a, bookId);
+      assert(JSON.stringify(a1) !== JSON.stringify(b1), 'book 1 did not move');
+      // the book's calendar shows 🌴 on that day; the other book's doesn't
+      await a.waitForSelector(`.wcal [data-d="${d}"].off`);
+      await openPlan(a, book2);
+      assert(!(await a.$(`.wcal [data-d="${d}"].off`)), 'book 2 shows the day off');
+      // a member's phone: the same, read-only
+      await until(b, 'member sees book 1 off', (arg) => {
+        const { G, S } = window.A;
+        const bk = S.books.get(arg.id);
+        return !!bk && G.isOff(arg.d, G.bookOffCfg(bk)) && !G.isOff(arg.d);
+      }, { id: bookId, d });
+      await openPlan(b, bookId);
+      await b.waitForSelector(`.wcal [data-d="${d}"].off`);
+      await H.shot(b, 'off-book-member-cal');
+      await openPlan(b, book2);
+      assert(!(await b.$(`.wcal [data-d="${d}"].off`)), 'member: book 2 shows the day off');
+      return `${d}: book 1 ${b1[b1.length - 1][2]} → ${a1[a1.length - 1][2]}, book 2 stays`;
+    });
+
+    await step('The news and «الجديد ليك» name the book (FSI/PDI); the `offs` doc has b', async () => {
+      await until(b, 'inbox line', (id) => window.A.V.inboxItems().some((x) => x.kind === 'off' && x.o && x.o.b === id && x.o.kind !== 'plan'), bookId);
+      const line = await b.evaluate((id) => window.A.Off.text(window.A.V.inboxItems().find((x) => x.kind === 'off' && x.o && x.o.b === id && x.o.kind !== 'plan').o), bookId);
+      const title = await b.evaluate((id) => window.A.S.books.get(id).title, bookId);
+      assert(line.includes('⁨' + title + '⁩') && /إجازة في/.test(line), 'line: ' + line);
+      await closeAll(b);
+      await b.evaluate(() => window.A.V.go('circle'));
+      await until(b, 'news line names the book', (t) => [...document.querySelectorAll('.feed .ev')].some((e) => e.textContent.includes(t) && /إجازة في/.test(e.textContent)), title);
+      return line.replace(/[⁨⁩]/g, '|');
+    });
+
+    await step('«أيام الإجازة» lists the book\'s own day under its name; taking it out moves only that book back', async () => {
+      const d = await a.evaluate((id) => window.A.S.books.get(id).off.dates[0], bookId);
+      const b2 = await wirds(a, book2);
+      await closeAll(a);
+      await a.evaluate(() => window.A.V.offSheet());
+      await a.waitForSelector(`.off-books [data-rb="${bookId}"][data-rm="${d}"]`);
+      const t1 = await a.evaluate((id) => window.A.S.books.get(id).title, bookId);
+      assert((await a.textContent('.off-books')).includes(t1), 'no book name in the sheet');
+      await T(500);
+      await a.$eval('.off-books', (e) => e.scrollIntoView());
+      await T(200);
+      await H.shot(a, 'off-sheet-books');
+      await a.click(`.off-books [data-rb="${bookId}"][data-rm="${d}"]`);
+      await until(a, 'removed', (arg) => !((window.A.S.books.get(arg.id).off || {}).dates || []).includes(arg.d), { id: bookId, d });
+      await until(a, 'book 1 back like book 2', (arg) => JSON.stringify(window.A.S.books.get(arg.a).wirds.map((w) => [w.start, w.due])) === JSON.stringify(window.A.S.books.get(arg.b).wirds.map((w) => [w.start, w.due])), { a: bookId, b: book2 });
+      assert(JSON.stringify(await wirds(a, book2)) === JSON.stringify(b2), 'book 2 moved');
+      await until(a, 'the list is gone from the sheet', () => !document.querySelector('.off-books'));
+      await closeAll(a);
+    });
+
+    await step('«الكتب كلها» from a book\'s calendar moves both books', async () => {
+      const d = await nextPortion(a, book2, 3);
+      const before = await wirds(a, bookId);
+      await openPlan(a, book2);
+      await a.click(`.wcal .wc-c[data-d="${d}"]`);
+      await a.click('.off-row [data-act="day-off-set"]');
+      await chooseOff(a, 'all');
+      await until(a, 'circle day off', (d) => window.A.G.isOff(d), d);
+      await until(a, 'both moved', (arg) => arg.ids.every((id) => !window.A.S.books.get(id).wirds.some((w) => w.start === arg.d)), { ids: [bookId, book2], d });
+      const r = await a.evaluate((ids) => ids.map((id) => window.A.S.books.get(id).off || null), [bookId, book2]);
+      assert(r.every((o) => !o || !(o.dates || []).length), 'a book got its own day off: ' + JSON.stringify(r));
+      await a.evaluate((d) => window.A.Off.removeDate(d), d);
+      await until(a, 'both back', (arg) => JSON.stringify(window.A.S.books.get(arg.a).wirds.map((w) => [w.n, w.start, w.due])) === arg.was && JSON.stringify(window.A.S.books.get(arg.b).wirds.map((w) => [w.n, w.start, w.due])) === arg.was, { a: bookId, b: book2, was: JSON.stringify(before) });
+      return d;
+    });
+
+    await step('A weekly day for one book: no portion of it on that weekday; the other book keeps them; the sheet takes it out', async () => {
+      const d = await nextPortion(a, bookId, 1);
+      const wd = await a.evaluate((d) => window.A.U.parseD(d).getDay(), d);
+      const before = await wirds(a, bookId);
+      await openPlan(a, bookId);
+      await a.click(`.wcal .wc-c[data-d="${d}"]`);
+      await a.click('.off-row [data-act="day-off-set"]');
+      await chooseOff(a, 'book', true);
+      await until(a, 'weekly on book 1', (arg) => ((window.A.S.books.get(arg.id).off || {}).weekly || []).some((w) => +w.d === arg.wd), { id: bookId, wd });
+      const onWd = (id) => a.evaluate(({ id, wd }) => {
+        const { S, U } = window.A;
+        return S.books.get(id).wirds.filter((w) => w.due >= U.today() && (U.parseD(w.start).getDay() === wd || U.parseD(w.due).getDay() === wd)).length;
+      }, { id, wd });
+      await until(a, 'book 1 skips it', (arg) => !window.A.S.books.get(arg.id).wirds.some((w) => w.due >= window.A.U.today() && (window.A.U.parseD(w.start).getDay() === arg.wd || window.A.U.parseD(w.due).getDay() === arg.wd)), { id: bookId, wd });
+      assert((await onWd(book2)) > 0, 'book 2 lost its portions on that weekday');
+      assert(!(await a.evaluate((wd) => window.A.G.offWeekdays().includes(wd), wd)), 'the circle got the weekly day');
+      await a.evaluate(() => window.A.V.offSheet());
+      await a.waitForSelector(`.off-books [data-rb="${bookId}"][data-rw="${wd}"]`);
+      await a.click(`.off-books [data-rb="${bookId}"][data-rw="${wd}"]`);
+      await until(a, 'back', (arg) => JSON.stringify(window.A.S.books.get(arg.id).wirds.map((w) => [w.n, w.start, w.due])) === arg.was, { id: bookId, was: JSON.stringify(before) });
+      await closeAll(a);
+      return `every ${wd}`;
+    });
+
+    await step('Streak: waits over a day off for every book I read, not over a day off for one book only; Today\'s chip for the book', async () => {
+      // a past day x that is a reading day for the circle; read x−2, x−1 and every day after x up to today
+      const r0 = await a.evaluate(async () => {
+        const { U, D, G } = window.A;
+        const t = U.today();
+        let x = null;
+        for (let i = 2; i <= 6 && !x; i++) if (!G.isOff(U.addDays(t, -i))) x = U.addDays(t, -i);
+        const days = { [U.addDays(x, -3)]: 0, [U.addDays(x, -2)]: 3, [U.addDays(x, -1)]: 3, [x]: 0 };
+        for (let d = U.addDays(x, 1); d <= t; d = U.addDays(d, 1)) days[d] = 2;
+        await D.updateMe(() => ({ days }));
+        return x;
+      });
+      const x = r0;
+      const streak = () => a.evaluate(() => window.A.G.of(window.A.S.me).streak);
+      const n0 = await a.evaluate((x) => window.A.U.diffDays(x, window.A.U.today()), x);
+      await until(a, 'plain streak', (n) => window.A.G.of(window.A.S.me).streak === n, n0);
+      // off for book 1 only: the other book was still to read, so the streak doesn't wait
+      await a.evaluate(({ id, x }) => window.A.Off.addBookDate(window.A.S.books.get(id), x), { id: bookId, x });
+      await until(a, 'book 1 off on x', (arg) => ((window.A.S.books.get(arg.id).off || {}).dates || []).includes(arg.x), { id: bookId, x });
+      await T(400);
+      const n1 = await streak();
+      assert(n1 === n0, `the streak waited over a day off for one book: ${n1}`);
+      // off for both books: the streak waits over it
+      await a.evaluate(({ id, x }) => window.A.Off.addBookDate(window.A.S.books.get(id), x), { id: book2, x });
+      await until(a, 'streak waits', (n) => window.A.G.of(window.A.S.me).streak > n, n0);
+      const n2 = await streak();
+      const want = n0 + 2;
+      assert(n2 === want, `streak ${n2}, want ${want}`);
+      // the member's phone computes the same
+      await until(b, 'member: same streak', (arg) => window.A.G.of(arg.u).streak === arg.n, { u: await a.evaluate(() => window.A.S.me), n: n2 });
+      for (const id of [bookId, book2]) await a.evaluate(({ id, x }) => window.A.Off.removeBookDate(window.A.S.books.get(id), x), { id, x });
+      await until(a, 'streak back', (n) => window.A.G.of(window.A.S.me).streak === n, n0);
+      // today off for book 1 only: Today's chip for that book says so; the circle's day is not off; the widget line
+      // (skipped when today is a day off for the whole circle, e.g. a Friday with «كل جمعة» above)
+      if (await a.evaluate(() => window.A.G.offToday())) return `x ${x}: ${n0} → one book ${n1} → both ${n2} (today is the circle's day off: no chip check)`;
+      await a.evaluate((id) => window.A.Off.addBookDate(window.A.S.books.get(id), window.A.U.today()), bookId);
+      await until(a, 'book 1 off today', (id) => window.A.G.bookOffToday(window.A.S.books.get(id)) && !window.A.G.offToday(), bookId);
+      await closeAll(a);
+      await a.evaluate(() => window.A.V.go('home'));
+      await a.waitForSelector(`[data-act="home-book"][data-b="${bookId}"]`);
+      await a.click(`[data-act="home-book"][data-b="${bookId}"]`);
+      await a.waitForSelector('.home-date .off-chip.off-today.off-book');
+      await a.evaluate(() => document.querySelector('.home-hi').scrollIntoView({ block: 'start' }));
+      await T(300);
+      await H.shot(a, 'off-book-today');
+      const wd = await a.evaluate((id) => {
+        const W = window.A.Widget;
+        if (!W || !W.data || !W.primary()) return null;
+        const d = W.data();
+        return { mine: W.primary().id === id, offBook: !!d.offBook, off: !!d.off };
+      }, bookId);
+      if (wd) assert(wd.mine ? wd.offBook && !wd.off : !wd.offBook, 'widget: ' + JSON.stringify(wd));
+      await a.click(`[data-act="home-book"][data-b="${book2}"]`);
+      await until(a, 'no chip for book 2', () => !document.querySelector('.home-date .off-chip.off-today'));
+      await a.evaluate((id) => window.A.Off.removeBookDate(window.A.S.books.get(id), window.A.U.today()), bookId);
+      await until(a, 'book 1 back today', (id) => !window.A.G.bookOffToday(window.A.S.books.get(id)), bookId);
+      return `x ${x}: ${n0} → one book ${n1} → both ${n2}`;
     });
 
     await step('No console errors', async () => {

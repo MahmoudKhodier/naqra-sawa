@@ -66,7 +66,8 @@
     await LN.cancel({ notifications: allIds() }).catch(() => {});
     const t = text();
     const G = A.G;
-    const cfg = G && G.offCfg ? G.offCfg() : { none: true };
+    // no reminder on the circle's days off, nor on a day every book I read is off (round 48: a book's own days off)
+    const cfg = G && G.memberOffCfg ? G.memberOffCfg() : G && G.offCfg ? G.offCfg() : { none: true };
     const skip = doneForToday();
     if (cfg.none && !skip) {
       await LN.schedule({ notifications: [{ id: NOTIF_ID, title: t.title, body: t.body, isExactNotification: false, schedule: { on: { hour, minute: 0 }, repeats: true, allowWhileIdle: true } }] });

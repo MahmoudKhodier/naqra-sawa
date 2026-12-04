@@ -67,10 +67,10 @@
     ['rest', 7, () => L('استراحة أسبوع', 'A week’s break', 'استراحة أسبوع')],
   ];
   /* The plan as it would be: portion k from the day picked (the first reading day on or after it). */
-  V.freshPlan = (ws0, k, when, by = S.me) => {
+  V.freshPlan = (ws0, k, when, by = S.me, cfg = G.offCfg()) => {
     const today = U.today();
     const wd = WHEN.find((x) => x[0] === when) || WHEN[0];
-    const out = G.relay(ws0, k, G.nextOn(U.addDays(today, wd[1])));
+    const out = G.relay(ws0, k, G.nextOn(U.addDays(today, wd[1]), cfg), cfg);
     out[k].fresh = Object.assign({ by, at: U.nowIso() }, when === 'rest' ? { rest: 1 } : {});
     return out;
   };
@@ -85,7 +85,7 @@
     const ms = G.readers(b); // the book's readers («اقرا معاهم»)
     const html = () => {
       const w = ws0[o.k];
-      const out = V.freshPlan(ws0, o.k, o.when);
+      const out = V.freshPlan(ws0, o.k, o.when, S.me, G.bookOffCfg(b));
       const sd = out[o.k].start;
       const e0 = ws0[ws0.length - 1].due, e1 = out[out.length - 1].due;
       const cleared = ws0.filter((x, j) => j >= o.k && x.due < today && out[j].due >= today).length;
@@ -152,7 +152,7 @@
   };
   /* Save it: through V.savePlan (news line, «رجّعها» for a minute, the reminders). */
   V.freshApply = async (b, ws0, k, when) => {
-    const out = V.freshPlan(ws0, k, when);
+    const out = V.freshPlan(ws0, k, when, S.me, G.bookOffCfg(b));
     const w = ws0[k];
     const sd = out[k].start;
     const rest = when === 'rest';
@@ -185,7 +185,8 @@
     if (!r || !V.canPlan(b)) return;
     const ws0 = G.wirds(b).map((w) => Object.assign({}, w));
     const k = ws0.findIndex((w) => w.id === r.w.id);
-    const out = G.relay(ws0, k, G.nextOn(U.today()));
+    const cfg = G.bookOffCfg(b);
+    const out = G.relay(ws0, k, G.nextOn(U.today(), cfg), cfg);
     out[k].fresh = { by: S.me, at: U.nowIso() };
     await V.savePlan(b, out, { k: 'shift', n: r.w.n, d: out[k].start, back: 1 }, L(`رجعنا للكتاب من الورد ${L.num(r.w.n)} 📖`, `Back to the book from portion ${r.w.n} 📖`, `عدنا إلى الكتاب من الورد ${L.num(r.w.n)} 📖`));
   };

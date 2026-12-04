@@ -65,7 +65,8 @@
       }
     }
     for (const t of (S.throws || new Map()).values()) if (t.to === me && t.by !== me && A.Play) out.push({ t: t.at, kind: 'throw', who: t.by, it: t.it, th: t });
-    if (A.Off) for (const o of A.Off.items()) if (o.by !== me && !(o.kind === 'plan' && notMine(o.b))) out.push({ t: o.at, kind: 'off', who: o.by, o });
+    // a plan change or a book's own day off: only for that book's readers
+    if (A.Off) for (const o of A.Off.items()) if (o.by !== me && !(o.b && notMine(o.b))) out.push({ t: o.at, kind: 'off', who: o.by, o });
     // reactions to my «خلّص الورد / الكتاب»
     for (const r of (S.evrx || new Map()).values()) {
       const [kind, who, b] = String(r.k || '').split('|');

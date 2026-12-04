@@ -146,7 +146,7 @@
       at: () => {
         const act = [...G.of(S.me).active].filter((d) => d <= U.today()).sort();
         let run = 0, prev = '';
-        const offc = G.offCfg();
+        const offc = G.memberOffCfg ? G.memberOffCfg() : G.offCfg(); // as the streak: the circle's, or every book I read off
         for (const d of act) {
           // days off in between don't break the run
           run = prev && G.nextOn(U.addDays(prev, 1), offc) >= d ? run + 1 : 1;

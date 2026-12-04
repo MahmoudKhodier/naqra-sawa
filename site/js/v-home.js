@@ -248,7 +248,7 @@
     // the page's title, like the other tabs: the greeting and the date (the top bar above is the same everywhere)
     const date = `${esc(L.weekdayLong(U.today()))} ${esc(L.dayShort(U.today()))}${V.showHijri && V.showHijri() && L.hijriShort ? ` • ${esc(L.hijriShort())}` : ''}`;
     return `<div class="home simple">
-      <header class="page-head home-hi"><h1 class="vh">${L('اليوم', 'Today')}</h1><p class="home-date">${date}${V.offBanner ? V.offBanner() : ''}</p></header>
+      <header class="page-head home-hi"><h1 class="vh">${L('اليوم', 'Today')}</h1><p class="home-date">${date}${V.offBanner ? V.offBanner(primary) : ''}</p></header>
       <div class="home-main">
         ${A.Upd ? A.Upd.banner() : ''}
         ${V.sections('home', { primary, reading })}
@@ -432,7 +432,7 @@
       : cp && cp.late
         ? L(`الخطة في الورد ${L.num(grp.n)}`, `The plan is on portion ${grp.n}`, `الخطة في الورد ${L.num(grp.n)}`)
         : L(`الحلقة في الورد ${L.num(grp.n)}`, `The circle is on portion ${grp.n}`, `الحلقة في الورد ${L.num(grp.n)}`);
-    const catchRow = behind && !G.offToday() // no push to catch up on a day off
+    const catchRow = behind && !G.bookOffToday(b) // no push to catch up on a day off (the circle's or this book's own)
       ? ready.length > 1
         ? `<div class="hrow cu-row ready">
             <button class="btn jade sm" data-act="mark-wirds" data-b="${esc(b.id)}" data-ws="${esc(ready.map((x) => x.id).join(','))}">${icon('check')}${L(`علّم الأوراد ${L.num(ready[0].n)}–${L.num(ready[ready.length - 1].n)} خلصوا`, `Mark portions ${ready[0].n}–${ready[ready.length - 1].n} done`, `علّم أنك أنهيت الأوراد ${L.num(ready[0].n)}–${L.num(ready[ready.length - 1].n)}`)}</button>

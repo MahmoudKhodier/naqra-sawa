@@ -45,16 +45,16 @@
     return !!(p && p.done && p.done[w.id]);
   });
   // n reading days back from d (d itself is the last one)
-  const backWork = (d, n) => {
+  const backWork = (d, n, cfg = G.offCfg()) => {
     for (let i = 0; n > 0 && i < 4000; i++) {
       d = U.addDays(d, -1);
-      if (!G.isOff(d)) n--;
+      if (!G.isOff(d, cfg)) n--;
     }
     return d;
   };
-  const prevOn = (d) => {
+  const prevOn = (d, cfg = G.offCfg()) => {
     d = U.addDays(d, -1);
-    for (let i = 0; i < 60 && G.isOff(d); i++) d = U.addDays(d, -1);
+    for (let i = 0; i < 60 && G.isOff(d, cfg); i++) d = U.addDays(d, -1);
     return d;
   };
 
@@ -68,6 +68,7 @@
     const S0 = ws0[0].from, E0 = ws0[last].to;
     if (F > T || F > E0 || T < S0) return null;
     const typ = Math.max(1, G.typSize(ws0));
+    const cfg = G.bookOffCfg(b); // the circle's days off and this book's own (round 48)
     let out = [];
     const gone = [], changed = [], added = [];
     const was = new Map();
@@ -89,7 +90,7 @@
     let handed = '';
     const live = gone.filter((w) => w.to < F && w.due >= today);
     if (live.length) {
-      const s = G.nextOn(live[0].start < today ? today : live[0].start);
+      const s = G.nextOn(live[0].start < today ? today : live[0].start, cfg);
       if (s < out[0].start) out[0].start = handed = s;
     }
     // the start earlier
@@ -101,14 +102,14 @@
         first.from = F;
       } else {
         const k = Math.max(1, Math.round(m / typ));
-        const len = G.wirdLen(ws0[0]);
+        const len = G.wirdLen(ws0[0], cfg);
         const cal = U.diffDays(ws0[0].start, ws0[0].due) + 1;
         const news = [];
         let next = first.start, to = S0 - 1;
         for (let j = 0; j < k; j++) {
           const size = Math.floor(m / k) + (j < m % k ? 1 : 0);
-          const due = prevOn(next);
-          const start = cal >= 7 ? U.addDays(due, -(cal - 1)) : backWork(due, len - 1);
+          const due = prevOn(next, cfg);
+          const start = cal >= 7 ? U.addDays(due, -(cal - 1)) : backWork(due, len - 1, cfg);
           news.unshift({ id: '', n: 0, from: to - size + 1, to, start, due });
           to -= size;
           next = start;
@@ -136,9 +137,9 @@
         for (let j = 0; j < m; j++) {
           const size = Math.ceil(left / (m - j));
           const cal = U.diffDays(prev.start, prev.due) + 1;
-          const len = G.wirdLen(prev);
-          const start = G.nextOn(U.addDays(prev.due, 1));
-          const w = { id: '', n: 0, from: prev.to + 1, to: prev.to + size, start, due: G.wirdEnd(start, len, cal >= 7 ? cal : len) };
+          const len = G.wirdLen(prev, cfg);
+          const start = G.nextOn(U.addDays(prev.due, 1), cfg);
+          const w = { id: '', n: 0, from: prev.to + 1, to: prev.to + size, start, due: G.wirdEnd(start, len, cal >= 7 ? cal : len, cfg) };
           added.push(w);
           out.push(w);
           prev = w;

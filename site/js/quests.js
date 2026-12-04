@@ -58,7 +58,9 @@
       if (!w) continue;
       const rest = !!G.resting(b);
       const st = G.wirdStatus(b, w);
-      const tier = rest ? 4 : st === 'now' || (st === 'soon' && startedIn(b, w)) ? 1 : st === 'soon' ? 3 : 2;
+      // a book off today on its own (round 48) comes after the others: its portion isn't asked for today
+      const offB = !rest && !G.offToday() && G.bookOffToday(b);
+      const tier = rest ? 4 : offB ? 3.5 : st === 'now' || (st === 'soon' && startedIn(b, w)) ? 1 : st === 'soon' ? 3 : 2;
       if (!best || tier < best.tier) best = { b, w, rest, tier };
     }
     return best;

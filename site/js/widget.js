@@ -82,8 +82,11 @@
       const g = G.goalOf(S.me);
       if (g.on) Object.assign(out, { goal: goalText(g.have, g.pages) + (g.done ? ' 🎯' : ''), goalDone: !!g.done, goalNew: goalText(0, g.pages) });
     }
-    // a day off: nothing expected today
-    if (G.offToday && G.offToday()) Object.assign(out, { goal: L('النهارده إجازة 🌴 — اقرا لو حابب', 'Day off today 🌴 — read if you like', 'اليوم إجازة 🌴 — اقرأ إن شئت'), goalDone: true, risk: false, off: true });
+    // a day off: nothing expected today (the circle's, or a day off in every book I read: the streak waits too)
+    if (G.offToday && (G.offToday() || (G.memberOffCfg && G.isOff(U.today(), G.memberOffCfg()))))
+      Object.assign(out, { goal: L('النهارده إجازة 🌴 — اقرا لو حابب', 'Day off today 🌴 — read if you like', 'اليوم إجازة 🌴 — اقرأ إن شئت'), goalDone: true, risk: false, off: true });
+    // this book alone is off today (round 48): its line says so; the goal and streak stay as they are
+    else if (w && G.bookOffToday && G.bookOffToday(b) && !out.done) Object.assign(out, { progress: L('الكتاب ده إجازة النهارده 🌴 — اقرا لو حابب', 'This book has a day off today 🌴 — read if you like', 'هذا الكتاب في إجازة اليوم 🌴 — اقرأ إن شئت'), offBook: true });
     return out;
   };
 
