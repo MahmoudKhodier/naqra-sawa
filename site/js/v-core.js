@@ -375,6 +375,7 @@
       V.celebrate();
       return;
     }
+    V.before && V.before.forEach((fn) => fn());
     hud();
     nav();
     const r = V.state.route;

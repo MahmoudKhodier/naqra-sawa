@@ -105,7 +105,7 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
 (async () => {
   const env = await H.start();
   const browser = await chromium.launch();
-  let a, b, bid, cid, keyGen, old;
+  let a, b, bid, cid, keyGen, old, bUid;
   try {
     await step('Owner and a member, a book with a plan', async () => {
       const A = await H.newUser(browser, env, 'ca@test.local', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
@@ -134,6 +134,7 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       await b.click('#join-form button[type=submit]');
       await b.waitForSelector('.shell #screen .home', { timeout: 15000 });
       await until(a, 'two members', () => window.A.S.members.size === 2);
+      bUid = await b.evaluate(() => window.A.S.me);
       await until(b, 'the book', (id) => window.A.S.books.has(id), bid);
       for (const p of [a, b]) {
         await p.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
@@ -204,7 +205,7 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       await a.evaluate(() => document.querySelector('#ec-form .ec-voice').scrollIntoView({ block: 'center' }));
       await T(300);
       await pic(a, 'r1-setting-light');
-      for (const bad of ['http://discord.gg/abc', 'javascript:alert(1)', 'ftp://x.com/a', 'https://exa mple.com', 'https://localhost/x']) {
+      for (const bad of ['http://discord.gg/abc', 'javascript:alert(1)', 'ftp://x.com/a', 'https://exa mple.com', 'https://localhost/x', 'https:discord.gg/room', 'https:/discord.gg/room']) {
         await a.fill('#ec-vurl', bad);
         await saveEdit(a);
         await T(250);
@@ -214,12 +215,22 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       await a.evaluate(() => document.querySelector('#ec-form .ec-voice').scrollIntoView({ block: 'center' }));
       await pic(a, 'r1-setting-error');
       assert(!(await settings(env, cid)).voice, 'a bad link was saved');
-      const ok = await a.evaluate(() => ['https://discord.gg/abc', 'javascript:alert(1)', 'http://a.com', 'data:text/html,x', 'https://a.com/"x'].map((u) => window.A.V.voiceOk(u)));
-      assert(JSON.stringify(ok) === '[true,false,false,false,false]', 'V.voiceOk: ' + JSON.stringify(ok));
+      const ok = await a.evaluate(() => ['https://discord.gg/abc', 'javascript:alert(1)', 'http://a.com', 'data:text/html,x', 'https://a.com/"x', 'https:discord.gg/x', 'HTTPS://a.com/x'].map((u) => window.A.V.voiceOk(u)));
+      assert(JSON.stringify(ok) === '[true,false,false,false,false,false,true]', 'V.voiceOk: ' + JSON.stringify(ok));
+      // a «https:discord.gg/…» already in the row (an older app) is not drawn: it would open a path inside the app
+      const drawn = await a.evaluate(() => {
+        const { S, V } = window.A;
+        const c0 = S.circle;
+        S.circle = Object.assign({}, c0, { voice: { url: 'https:discord.gg/room' } });
+        const r = [V.voice(), V.voiceRow()];
+        S.circle = c0;
+        return r;
+      });
+      assert(drawn[0] === null && drawn[1] === '', 'drawn: ' + JSON.stringify(drawn));
     });
 
-    await step('The owner sets it (a bare discord.gg link gets https://) with a name; the member sees the row and its link', async () => {
-      await a.fill('#ec-vurl', 'discord.gg/naqra-voice');
+    await step('The owner sets it (a bare discord.gg link gets https://, stored as the parsed link) with a name; the member sees the row and its link', async () => {
+      await a.fill('#ec-vurl', 'Discord.GG/naqra-voice');
       await a.fill('#ec-vname', 'قعدة الخميس');
       await saveEdit(a);
       await until(a, 'saved', () => ((window.A.S.circle || {}).voice || {}).url === 'https://discord.gg/naqra-voice');
@@ -298,6 +309,45 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       assert(!(await b.$('.voice-row')), 'row still on the circle tab');
       await openTalk(b, bid);
       assert(!(await b.$('.voice-row')), 'row still in «المجلس»');
+    });
+
+    await step('Two admins: a form opened before the other adds (or removes) the room, saved with only the motto, leaves the room as it is', async () => {
+      const err = await a.evaluate(([c, u]) => window.A.P.setRole(c, u, 'admin').then(() => '', (e) => String(e.message || e)), [cid, bUid]);
+      assert(!err, 'setRole: ' + err);
+      await b.reload();
+      await b.waitForSelector('.shell #screen', { timeout: 20000 });
+      await until(b, 'admin', () => window.A.S.canEdit, null, 15000);
+      await b.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
+      await b.addStyleTag({ content: '#toasts { display: none !important; }' });
+      // b opens the details with no room; meanwhile a adds one
+      await openEdit(b);
+      assert((await b.$eval('#ec-vurl', (e) => e.value)) === '', 'b sees a room');
+      await openEdit(a);
+      await a.fill('#ec-vurl', 'https://discord.gg/two-admins');
+      await saveEdit(a);
+      await landed(env, cid, (st) => st.voice && st.voice.url === 'https://discord.gg/two-admins', 'the room from a');
+      await until(b, 'b has the room', () => !!((window.A.S.circle || {}).voice || {}).url);
+      await b.fill('#ec-motto', 'شعار من المشرفة');
+      await saveEdit(b);
+      await landed(env, cid, (st) => st.motto === 'شعار من المشرفة', 'b\'s motto');
+      await T(600);
+      let st = await settings(env, cid);
+      assert(st.voice && st.voice.url === 'https://discord.gg/two-admins', 'the room went: ' + JSON.stringify(st.voice));
+      // the other way: b's form shows the room, a removes it, b saves only the motto: it stays removed
+      await openEdit(b);
+      assert((await b.$eval('#ec-vurl', (e) => e.value)) === 'https://discord.gg/two-admins', 'b does not see the room');
+      await openEdit(a);
+      await a.click('[data-v-clear]');
+      await saveEdit(a);
+      await landed(env, cid, (st) => !('voice' in st), 'the room removed by a');
+      await until(b, 'b lost the room', () => !(window.A.S.circle || {}).voice);
+      await b.fill('#ec-motto', 'شعار تاني');
+      await saveEdit(b);
+      await landed(env, cid, (st) => st.motto === 'شعار تاني', 'b\'s second motto');
+      await T(600);
+      st = await settings(env, cid);
+      assert(!('voice' in st), 'an old form put the room back: ' + JSON.stringify(st.voice));
+      await closeAll(b);
     });
 
     await step('Day lines: one per day («امبارح», then «النهارده» …), none between messages of the same day', async () => {
@@ -432,6 +482,88 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       });
     });
 
+    await step('Opened before the messages load (a cold open): nothing is marked read, «جديد» is placed when they come', async () => {
+      await closeAll(a);
+      await a.evaluate(() => window.A.V.go('books'));
+      await T(300);
+      const ids2 = await post(b, [{ b: bid, text: 'رسالة وصلت والتطبيق مقفول.' }, { b: bid, text: 'وكمان دي.' }]);
+      await until(a, 'two unread', (id) => window.A.V.unread(id, 'gen') === 2, bid);
+      const seen0 = await a.evaluate((id) => window.A.U.store.get('seen:' + id + ':gen', null), bid);
+      // as when the app opens straight onto «المجلس»: the screen is drawn before the messages have come
+      await a.evaluate((id) => {
+        const { S, V } = window.A;
+        window.__msgs = S.msgs;
+        S.msgs = [];
+        S.loaded.msgs = false;
+        V.go('book-' + id, { tab: 'talk', ch: 'gen' });
+      }, bid);
+      await a.waitForSelector('.talk-chips');
+      await T(800);
+      const cold = await a.evaluate((id) => ({ seen: window.A.U.store.get('seen:' + id + ':gen', null), nl: !!document.querySelector('.new-line') }), bid);
+      await a.evaluate(() => {
+        const { S, D } = window.A;
+        S.msgs = window.__msgs;
+        S.loaded.msgs = true;
+        D.bump();
+      });
+      await until(a, '«جديد» before the first of the two', ([k, id]) => {
+        const e = document.querySelector(`#msgs-${k} .new-line`);
+        return !!(e && e.nextElementSibling && e.nextElementSibling.dataset.mid === id);
+      }, [keyGen, ids2[0]]);
+      assert(cold.seen === seen0, `marked read before the messages came: ${cold.seen} (was ${seen0})`);
+      assert(!cold.nl, 'a «جديد» line with no messages');
+    });
+
+    await step('401 unread: drawn back to the first unread, «جديد» on it, nothing marked read', async () => {
+      const ch = await a.evaluate((id) => window.A.S.books.get(id).wirds[1].id, bid);
+      const key = (bid + '-' + ch).replace(/[^a-z0-9_-]/gi, '');
+      await openTalk(a, bid, ch); // opened once: this phone counts unread there from now
+      await closeAll(a);
+      await a.evaluate(() => window.A.V.go('books'));
+      await T(500);
+      await b.evaluate(async ([id, ch]) => {
+        const { D, S } = window.A;
+        const t0 = Date.now() + 500;
+        const rows = [];
+        for (let i = 0; i < 401; i++) rows.push([`msgs/u401${String(i).padStart(4, '0')}`, { b: id, ch, by: S.me, text: `جديدة ${i + 1}`, at: new Date(t0 + i * 10).toISOString(), re: '', react: {} }]);
+        await D.setMany(rows);
+      }, [bid, ch]);
+      await until(a, '401 unread', ([id, ch]) => window.A.V.unread(id, ch) === 401, [bid, ch], 25000);
+      await openTalk(a, bid, ch);
+      await T(1000);
+      const r = await a.evaluate(([k, id, ch]) => {
+        const m = document.getElementById('msgs-' + k);
+        const nl = m.querySelector('.new-line');
+        return { n: m.querySelectorAll('.msg').length, next: nl && nl.nextElementSibling && nl.nextElementSibling.dataset.mid, unread: window.A.V.unread(id, ch), end: m.scrollTop + m.clientHeight >= m.scrollHeight - 30 };
+      }, [key, bid, ch]);
+      assert(r.next === 'u4010000', '«جديد» before ' + r.next);
+      assert(r.n === 401, 'messages drawn: ' + r.n);
+      assert(r.unread === 401 && !r.end, 'marked read / jumped to the end: ' + JSON.stringify(r));
+      return JSON.stringify(r);
+    });
+
+    await step('A message while the thread sits at its bottom: drawn once, read at once', async () => {
+      await openTalk(a, bid, 'gen');
+      await a.evaluate((k) => { const m = document.getElementById('msgs-' + k); m.scrollTop = m.scrollHeight; }, keyGen);
+      await T(1500);
+      await a.evaluate(() => {
+        const V = window.A.V;
+        window.__thr = V.thread;
+        window.__draws = 0;
+        V.thread = (...x) => (window.__draws++, window.__thr(...x));
+      });
+      await post(b, [{ b: bid, text: 'رسالة وإنت تحت.' }]);
+      await until(a, 'drawn and read', (id) => !!document.querySelector('.msgs .msg:last-child') && /رسالة وإنت تحت/.test(document.querySelector('.msgs .msg:last-child').textContent) && window.A.V.unread(id, 'gen') === 0, bid);
+      await T(1200);
+      const n = await a.evaluate(() => {
+        window.A.V.thread = window.__thr;
+        return window.__draws;
+      });
+      const end = await a.evaluate((k) => { const m = document.getElementById('msgs-' + k); return m.scrollTop + m.clientHeight >= m.scrollHeight - 30; }, keyGen);
+      assert(end, 'left the bottom');
+      assert(n === 1, `drawn ${n}× for one message`);
+    });
+
     await step('Typing: «كتابة من …» on the other phone in the same thread only, drawn in place (no redraw); off when sent or emptied', async () => {
       await openTalk(a, bid, 'gen');
       await openTalk(b, bid, 'gen');
@@ -477,6 +609,53 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       await b.waitForSelector(`.typing[data-tk="${tk}"]:not([hidden])`, { timeout: 8000 });
       await until(b, 'gone after 5 s idle', (tk) => { const e = document.querySelector(`.typing[data-tk="${tk}"]`); return !e || e.hidden; }, tk, 9000);
       return t;
+    });
+
+    await step('Typing and «رسايل جديدة ↓» together: stacked, never overlapping; at the bottom the last message stays clear of the line', async () => {
+      const tk = `${bid}|gen`;
+      await openTalk(b, bid, 'gen');
+      await b.evaluate((k) => { const m = document.getElementById('msgs-' + k); m.scrollTop = m.scrollHeight; }, keyGen);
+      await T(400);
+      await a.fill(`#in-${keyGen}`, '');
+      await a.focus(`#in-${keyGen}`);
+      await a.keyboard.type('لحظة', { delay: 40 });
+      await b.waitForSelector(`.typing[data-tk="${tk}"]:not([hidden])`, { timeout: 8000 });
+      await T(300);
+      const geo = (k) => {
+        const m = document.getElementById('msgs-' + k);
+        const r = (e) => e && !e.hidden && e.getBoundingClientRect();
+        const last = [...m.querySelectorAll('.msg')].pop().querySelector('.bub');
+        return { end: m.scrollTop + m.clientHeight >= m.scrollHeight - 2, last: r(last), ty: r(m.parentElement.querySelector('.typing')), pill: r(m.parentElement.querySelector('.new-pill')) };
+      };
+      const g1 = await b.evaluate(geo, keyGen);
+      assert(g1.end && g1.ty && g1.last.bottom <= g1.ty.top, 'the line covers the last message: ' + JSON.stringify(g1));
+      await b.evaluate(() => document.querySelector('.thread .th-float').scrollIntoView({ block: 'center' }));
+      await T(300);
+      await pic(b, 'r1-majlis-typing-end');
+      // scrolled up: a sends (the pill), then types again (the line)
+      await b.evaluate((k) => (document.getElementById('msgs-' + k).scrollTop = 0), keyGen);
+      await T(400);
+      await a.click(`[data-send][data-key="${keyGen}"] button.btn`);
+      await b.waitForSelector('.thread .new-pill:not([hidden])', { timeout: 8000 });
+      await a.focus(`#in-${keyGen}`);
+      await a.keyboard.type('وكمان حاجة', { delay: 40 });
+      await b.waitForSelector(`.typing[data-tk="${tk}"]:not([hidden])`, { timeout: 8000 });
+      await T(300);
+      const g2 = await b.evaluate(geo, keyGen);
+      assert(g2.pill && g2.ty, 'both not showing: ' + JSON.stringify(g2));
+      const apart = g2.pill.bottom <= g2.ty.top || g2.ty.bottom <= g2.pill.top || g2.pill.right <= g2.ty.left || g2.ty.right <= g2.pill.left;
+      assert(apart, 'the pill and the line overlap: ' + JSON.stringify(g2));
+      await b.evaluate(() => document.querySelector('.thread .th-float').scrollIntoView({ block: 'center' }));
+      await T(300);
+      await pic(b, 'r1-majlis-typing-pill');
+      for (const t of ['dark']) {
+        await setTheme(b, t);
+        await b.evaluate(() => document.querySelector('.thread .th-float').scrollIntoView({ block: 'center' }));
+        await pic(b, `r1-majlis-typing-pill-${t}`);
+      }
+      await setTheme(b, 'light');
+      await a.fill(`#in-${keyGen}`, '');
+      await a.keyboard.press('Backspace');
     });
 
     await step('«الجديد ليك»: a reply to my message in a book says «… على رسالتك في مجلس «…»»', async () => {

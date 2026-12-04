@@ -1275,6 +1275,9 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .new-pill i { font-style: normal; min-width: 20px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--on-lapis-f) 22%, transparent); text-align: center; }
 .new-pill[hidden], .typing[hidden] { display: none; }
 .typing { position: absolute; bottom: 4px; inset-inline-start: 4px; max-width: calc(100% - 8px); margin: 0; padding: 3px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--ink2); font-size: var(--fs-cap); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* while someone types: room under the last message for the line, and the ↓ pill stacks above it */
+.thread.ty .msgs { padding-bottom: 36px; }
+.thread.ty .new-pill { bottom: 40px; }
 .bub button.re { display: block; width: 100%; background: none; border: 0; border-inline-start: 3px solid var(--lapis); border-radius: 0; color: var(--ink2); font: inherit; font-size: var(--fs-cap); text-align: start; cursor: pointer; }
 .bub button.re:hover { color: var(--ink); }
 .msg.flash-m .bub { animation: msgflash 1.2s ease 2; }
