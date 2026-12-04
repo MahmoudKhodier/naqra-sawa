@@ -2193,7 +2193,22 @@
   };
 
   /* ---------- download ---------- */
-  V.download = async (id) => {
+  /* V.download(bookId) — a book's PDF; V.download(blob, filename) — any file (a picture's «احفظ في الصور» on the web
+     and in older APKs, pics.js). In the APK the file goes to the share sheet (S.downloads.save). */
+  V.download = async (id, filename) => {
+    if (id instanceof Blob) {
+      if (!S.downloads) {
+        U.toast(L('التحميل مش متاح في العرض ده', 'Downloads are not available in this view', 'التحميل غير متاح في هذا العرض'), 'warn');
+        return false;
+      }
+      try {
+        await S.downloads.save({ filename: filename || 'file', data: id });
+        return true;
+      } catch (e) {
+        if (!(e && (e.code === 'declined' || e.name === 'AbortError' || /cancel/i.test(String(e.message || ''))))) U.toast(L('التحميل ماكملش', 'Download did not complete', 'لم يكتمل التحميل'), 'warn');
+        return false;
+      }
+    }
     const b = D.book(id);
     if (!b) return;
     if (!S.downloads) return U.toast(L('التحميل مش متاح في العرض ده', 'Downloads are not available in this view', 'التحميل غير متاح في هذا العرض'), 'warn');

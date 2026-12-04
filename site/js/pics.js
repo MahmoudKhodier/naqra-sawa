@@ -790,9 +790,74 @@
       if (box && V.actions['msg-jump']) V.actions['msg-jump']({ closest: () => box, dataset: { mid: m.id } });
     }, 350);
   };
+  /* «احفظ في الصور» (round 50): the full picture as it is stored (Pics.blob). In the APK, GalleryPlugin.java puts it in
+     the phone's gallery, album «نقرأ سوا» (MediaStore; Android 9 and below ask for storage first); on the web, and in
+     an APK from before the plugin, a download through V.download (an APK's download is its share sheet). The file's
+     name: the caption or «صورة», plus the picture's day. */
+  Pics.ALBUM = 'نقرأ سوا';
+  Pics.saveName = (p, type) => {
+    const ext = /png/.test(type || '') ? 'png' : /jpe?g/.test(type || '') ? 'jpg' : 'webp';
+    const word = L('صورة', 'Picture', 'صورة');
+    const base =
+      String((p && p.cap) || '')
+        .replace(/[\\/:*?"<>|\u0000-\u001f‎‏⁦-⁩]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 60)
+        .trim() || word;
+    return `${base} ${U.dkey(new Date((p && p.at) || Date.now()))}.${ext}`;
+  };
+  // the APK's GalleryPlugin, or null (the web; an APK from before it)
+  const gallery = () => {
+    const C = window.Capacitor;
+    if (!P.native || !C) return null;
+    const has = typeof C.isPluginAvailable === 'function' ? C.isPluginAvailable('Gallery') : !!(C.Plugins && C.Plugins.Gallery);
+    return has ? P.plugin('Gallery') : null;
+  };
+  const base64 = (blob) =>
+    new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result).split(',')[1] || '');
+      r.onerror = () => rej(r.error);
+      r.readAsDataURL(blob);
+    });
+  Pics.saveToPhotos = async (p) => {
+    let blob;
+    try {
+      blob = await Pics.blob(p.path);
+    } catch (e) {
+      U.toast(L('مقدرتش أجيب الصورة. اتأكد من النت.', "Couldn't fetch the picture. Check your connection.", 'تعذّر جلب الصورة. تأكد من اتصالك.'), 'warn');
+      return false;
+    }
+    const type = blob.type || 'image/webp';
+    const name = Pics.saveName(p, type);
+    const gal = gallery();
+    if (gal) {
+      try {
+        await gal.save({ data: await base64(blob), mime: type, name, album: Pics.ALBUM });
+        U.toast(L('اتحفظت في الصور ✓', 'Saved to Photos ✓', 'حُفظت في الصور ✓'));
+        return true;
+      } catch (e) {
+        const code = e && e.code;
+        // a plugin without the method: fall back as the web does
+        if (code !== 'UNIMPLEMENTED' && !/not implemented/i.test(String((e && e.message) || ''))) {
+          console.warn('save to photos', e);
+          U.toast(
+            code === 'denied'
+              ? L('محتاج إذن التخزين عشان أحفظها', 'Storage permission is needed to save it', 'يلزم إذن التخزين لحفظها')
+              : L('مقدرتش أحفظها في الصور', "Couldn't save it to Photos", 'تعذّر حفظها في الصور'),
+            'warn'
+          );
+          return false;
+        }
+      }
+    }
+    return V.download(blob, name);
+  };
   /* The viewer's ⋯ for one picture; on: {moved(q), deleted(), leave()} */
   const menuOf = (p, on) => {
     const items = [];
+    if (p && p.path) items.push({ ic: 'download', cls: 'pxm-save', t: L('احفظ في الصور', 'Save to Photos', 'احفظ في الصور'), fn: () => Pics.saveToPhotos(p) });
     if (Pics.canMove(p)) items.push({ ic: 'pin', cls: 'pxm-move', t: L('غيّر مكانها', 'Change its place', 'غيّر مكانها'), fn: () => Pics.move(p, (q) => on.moved && on.moved(q)) });
     if (Pics.canPin(p)) items.push({ ic: 'star', cls: 'pxm-pin', t: p.pin ? L('شيل التثبيت', 'Unpin it', 'أزل التثبيت') : L('ثبّتها', 'Pin it', 'ثبّتها'), fn: () => Pics.pin(p, (q) => on.moved && on.moved(q)) });
     if (Pics.msgOf(p)) items.push({ ic: 'chat', cls: 'pxm-majlis', t: L('روح للمجلس', 'Go to the Majlis', 'اذهب إلى المجلس'), fn: () => (on.leave && on.leave(), Pics.goMajlis(p)) });
@@ -807,12 +872,11 @@
     wrap.setAttribute('role', 'dialog');
     wrap.setAttribute('aria-modal', 'true');
     wrap.setAttribute('aria-label', L('الصور', 'Pictures', 'الصور'));
-    const saveOk = !(P.native); // in the app «احفظ» would open the same share sheet: one «شارك» there
     wrap.innerHTML = `<header class="pxv-top">
         <button type="button" class="pxv-b pxv-x" aria-label="${L('قفل', 'Close', 'إغلاق')}">${icon('close')}</button>
         <span class="pxv-n" aria-live="polite"></span><span class="pxv-sp"></span>
         <button type="button" class="pxv-b pxv-share">${icon('share')}<span>${L('شارك', 'Share', 'شارك')}</span></button>
-        ${saveOk ? `<button type="button" class="pxv-b pxv-save">${icon('download')}<span>${L('احفظ', 'Save', 'احفظ')}</span></button>` : ''}
+        <button type="button" class="pxv-b pxv-save" aria-label="${L('احفظ في الصور', 'Save to Photos', 'احفظ في الصور')}">${icon('download')}<span>${L('احفظ', 'Save', 'احفظ')}</span></button>
         <button type="button" class="pxv-b pxv-more" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button>
       </header>
       <div class="pxv-stage"><img class="pxv-img" alt="" draggable="false"></div>
@@ -962,18 +1026,17 @@
         U.toast(L('مقدرتش أشاركها دلوقتي', "Couldn't share it right now", 'تعذّرت المشاركة الآن'), 'warn');
       }
     });
-    const sv = wrap.querySelector('.pxv-save');
-    if (sv)
-      sv.addEventListener('click', async () => {
-        const p = cur();
-        try {
-          const j = await jpeg(await Pics.blob(p.path));
-          await S.downloads.save({ filename: fileName(p, 'jpg'), data: j });
-        } catch (e) {
-          console.warn('save picture', e);
-          U.toast(L('مقدرتش أحفظها دلوقتي', "Couldn't save it right now", 'تعذّر الحفظ الآن'), 'warn');
-        }
-      });
+    // «احفظ» beside «شارك» (short to fit 360px; its label and the ⋯ item say «احفظ في الصور»); one save at a time
+    let saving = false;
+    wrap.querySelector('.pxv-save').addEventListener('click', async () => {
+      if (saving) return;
+      saving = true;
+      try {
+        await Pics.saveToPhotos(cur());
+      } finally {
+        saving = false;
+      }
+    });
     // ⋯ per picture (R3): move, pin, delete, «روح للمجلس» — each only for whoever may
     wrap.querySelector('.pxv-more').addEventListener('click', () => {
       const p = cur();

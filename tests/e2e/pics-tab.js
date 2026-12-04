@@ -316,7 +316,7 @@ const viewerMenu = async (p) => {
       await a.click(`#screen .pg-it[data-pg="${id}"]`);
       await a.waitForSelector('.pxv.in');
       const items = await viewerMenu(a);
-      assert(items.join() === 'pxm-move,pxm-pin,pxm-del', 'menu: ' + items.join());
+      assert(items.join() === 'pxm-save,pxm-move,pxm-pin,pxm-del', 'menu: ' + items.join());
       await pic(a, 'p-viewer-menu-phone-light');
       await a.click('.menu-sheet .mi.pxm-pin');
       await waitFor('pinned on the server', async () => { const d = await doc(env, id); return d && d.data.pin; });
@@ -410,8 +410,9 @@ const viewerMenu = async (p) => {
       await pic(b, 'p-locked-phone-light');
       await b.click(`#screen .pg-it[data-pg="${ids.book[0]}"]`);
       await b.waitForSelector('.pxv.in');
-      assert(await b.$eval('.pxv-more', (e) => e.hidden), 'B has a ⋯ on A\'s picture');
-      await b.keyboard.press('Escape');
+      const bOnA = await viewerMenu(b);
+      assert(bOnA.join() === 'pxm-save', 'B\'s ⋯ on A\'s picture: ' + bOnA.join());
+      await closeAll(b);
       const refused = await b.evaluate((x) => window.A.D.set('pics/' + x, Object.assign({}, window.A.Pics.get(x), { pin: new Date().toISOString(), id: undefined })).then(() => 'saved', (e) => 'refused: ' + (e && (e.code || e.message))), ids.book[0]);
       assert(/^refused/.test(refused), 'B pinned A\'s picture: ' + refused);
       assert(!(await doc(env, ids.book[0])).data.pin, 'pinned on the server');
@@ -420,7 +421,7 @@ const viewerMenu = async (p) => {
       await openTab(b, bid);
       await b.click(`#screen .pg-it[data-pg="${ids.b[0]}"]`);
       const items = await viewerMenu(b);
-      assert(items.join() === 'pxm-move,pxm-del', 'B\'s menu on B\'s picture: ' + items.join());
+      assert(items.join() === 'pxm-save,pxm-move,pxm-del', 'B\'s menu on B\'s picture: ' + items.join());
       await b.click('.menu-sheet .mi.pxm-move');
       await b.waitForSelector('.plk');
       await b.click('.plk [data-plk="p"]');
@@ -479,6 +480,106 @@ const viewerMenu = async (p) => {
       }, m.id, 5000);
       await until(a, 'lit', (id) => !!document.querySelector(`.msg[data-mid="${id}"].flash-m`), m.id, 5000);
       return 'jumped to ' + m.id;
+    });
+
+    await step('«احفظ في الصور» (round 50): the APK\'s Gallery gets the picture\'s own bytes, album «نقرأ سوا», named caption + day; a refusal says so; an APK without Gallery and the web download it (V.download)', async () => {
+      // the stand-in native layer, only around each save (the rest of this suite is the web app)
+      const natOn = (o) =>
+        a.evaluate((o) => {
+          window.__gal = [];
+          window.__fs = [];
+          const Plugins = {};
+          if (o.gallery)
+            Plugins.Gallery = {
+              save: async (x) => {
+                window.__gal.push(x);
+                if (o.fail) throw Object.assign(new Error('no'), { code: o.fail });
+                return { uri: 'content://media/external/images/media/7' };
+              },
+            };
+          if (o.share) {
+            Plugins.Filesystem = { writeFile: async (x) => (window.__fs.push({ m: 'write', path: x.path, dir: x.directory, data: x.data }), { uri: 'file:///cache/' + x.path }) };
+            Plugins.Share = { share: async (x) => (window.__fs.push({ m: 'share', title: x.title, url: x.url }), {}) };
+          }
+          window.__webCap = window.Capacitor;
+          window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', isPluginAvailable: (n) => !!Plugins[n], Plugins };
+          window.A.P.native = true;
+        }, o);
+      const natOff = () => a.evaluate(() => ((window.Capacitor = window.__webCap), (window.A.P.native = false)));
+      await a.evaluate(() => {
+        window.__toasts = [];
+        const t = window.A.U.toast;
+        window.A.U.toast = (h, k) => (window.__toasts.push(String(h)), t(h, k));
+      });
+      // the bytes on the server, read afresh (not this phone's cache)
+      const serverB64 = (id) =>
+        a.evaluate(async (id) => {
+          const b = await window.A.P.pics.download(window.A.Pics.get(id).path);
+          const u = new Uint8Array(await b.arrayBuffer());
+          let s = '';
+          for (let j = 0; j < u.length; j += 0x8000) s += String.fromCharCode.apply(null, u.subarray(j, j + 0x8000));
+          return { b64: btoa(s), n: u.length, type: b.type };
+        }, id);
+      const dayOf = (id) => a.evaluate((id) => window.A.U.dkey(new Date(window.A.Pics.get(id).at)), id);
+      const id = ids.w2[0]; // «شجرة العيلة»
+      const srv = await serverB64(id);
+      const day = await dayOf(id);
+      const ext = /png/.test(srv.type) ? 'png' : /jpe?g/.test(srv.type) ? 'jpg' : 'webp';
+      await openTab(a, bid);
+      await a.click(`#screen .pg-it[data-pg="${id}"]`);
+      await a.waitForSelector('.pxv.in .pxv-save');
+      await until(a, 'the full picture', () => { const i = document.querySelector('.pxv-img'); return i && i.complete && i.naturalWidth > 0; });
+      await pic(a, 'g-viewer-save-phone-light');
+      // 1. the APK: the top bar's «احفظ»
+      await natOn({ gallery: true });
+      await a.click('.pxv-save');
+      await until(a, 'Gallery.save', () => window.__gal.length === 1);
+      const g = await a.evaluate(() => window.__gal[0]);
+      assert(g.album === 'نقرأ سوا', 'album: ' + g.album);
+      assert(g.name === `شجرة العيلة ${day}.${ext}`, 'name: ' + g.name);
+      assert(g.mime === srv.type, 'mime: ' + g.mime + ' vs ' + srv.type);
+      assert(g.data === srv.b64, `bytes: ${g.data.length} base64 chars vs ${srv.b64.length} from the server`);
+      await until(a, 'the toast', () => window.__toasts.includes('اتحفظت في الصور ✓'));
+      // 2. the same from ⋯ «احفظ في الصور»
+      const items = await viewerMenu(a);
+      assert(items[0] === 'pxm-save', 'menu: ' + items.join());
+      assert(/احفظ في الصور/.test(await a.textContent('.menu-sheet .mi.pxm-save')), 'the item\'s words');
+      await pic(a, 'g-viewer-menu-phone-light');
+      await a.click('.menu-sheet .mi.pxm-save');
+      await until(a, 'Gallery.save from ⋯', () => window.__gal.length === 2);
+      assert((await a.evaluate(() => window.__gal[1].data)) === srv.b64, 'the ⋯ save\'s bytes');
+      // 3. refused (Android 9 and below said no to storage): a short error, nothing downloaded
+      await natOn({ gallery: true, fail: 'denied' });
+      await a.evaluate(() => (window.__toasts = []));
+      await a.click('.pxv-save');
+      await until(a, 'the refusal', () => window.__toasts.some((t) => /إذن التخزين/.test(t)));
+      assert(!(await a.evaluate(() => window.__toasts.includes('اتحفظت في الصور ✓'))), 'a «saved» toast on a refusal');
+      // 4. an APK from before Gallery: it falls back as the web does (V.download → the share sheet in an APK)
+      await natOn({ share: true });
+      await a.click('.pxv-save');
+      await until(a, 'shared', () => window.__fs.some((x) => x.m === 'share'));
+      const fsc = await a.evaluate(() => window.__fs);
+      assert(fsc[0].m === 'write' && fsc[0].path === `شجرة العيلة ${day}.${ext}` && fsc[0].data === srv.b64, 'old APK write: ' + JSON.stringify(Object.assign({}, fsc[0], { data: fsc[0].data.length })));
+      assert(!(await a.evaluate(() => window.__gal.length)), 'Gallery called on an old APK');
+      await natOff();
+      // 5. the web: a download, no caption → «صورة» + the day
+      await closeAll(a);
+      const id2 = ids.w2[1];
+      const srv2 = await serverB64(id2);
+      const day2 = await dayOf(id2);
+      const ext2 = /png/.test(srv2.type) ? 'png' : /jpe?g/.test(srv2.type) ? 'jpg' : 'webp';
+      assert(!(await a.evaluate((x) => window.A.Pics.get(x).cap, id2)), 'the second picture has a caption');
+      await a.click(`#screen .pg-it[data-pg="${id2}"]`);
+      await a.waitForSelector('.pxv.in .pxv-save');
+      const [dl] = await Promise.all([a.waitForEvent('download', { timeout: 15000 }), a.click('.pxv-save')]);
+      assert(dl.suggestedFilename() === `صورة ${day2}.${ext2}`, 'download name: ' + dl.suggestedFilename());
+      const fp = path.join(TMP, 'dl-' + ext2);
+      await dl.saveAs(fp);
+      assert(fs.readFileSync(fp).toString('base64') === srv2.b64, 'downloaded bytes differ from the server\'s');
+      await T(600);
+      assert(await a.$('.pxv.in'), 'the viewer closed on the download');
+      await closeAll(a);
+      return `${g.name} (${srv.n} bytes), web «${dl.suggestedFilename()}»`;
     });
 
     await step('360px: the four tabs (counts on «الصور» and «الملاحظات») and «💬 المجلس» share one row, every tab whole', async () => {
@@ -696,7 +797,7 @@ const viewerMenu = async (p) => {
       await until(a, 'two tiles', () => document.querySelectorAll('.pg-sheet .ptab .pg-it').length === 2, null, 15000);
       await a.click(`.pg-sheet .pg-it[data-pg="${mine[0]}"]`);
       const items = await viewerMenu(a);
-      assert(items.join() === 'pxm-move,pxm-pin,pxm-del', 'private menu: ' + items.join());
+      assert(items.join() === 'pxm-save,pxm-move,pxm-pin,pxm-del', 'private menu: ' + items.join());
       await a.click('.menu-sheet .mi.pxm-pin');
       await until(a, 'pinned', (x) => !!(window.A.Pics.get(x) || {}).pin, mine[0]);
       await a.keyboard.press('Escape');

@@ -70,6 +70,9 @@
          so both are declared (MODIFY_AUDIO_SETTINGS is a normal permission: granted with the install). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- «احفظ في الصور» (GalleryPlugin): Android 10+ saves through MediaStore with no permission; Android 9 and below
+         need this one, asked at run time only there. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
     <!-- Local reading reminders (@capacitor/local-notifications). The plugin's own manifest declares these too;
          they are listed here so the app's needs are visible in one place. -->
