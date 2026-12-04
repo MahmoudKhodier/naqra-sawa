@@ -18,16 +18,17 @@
     const online = D.onlineIds();
     const canAdmin = S.isOwner || S.canEdit;
     const ids = D.memberIds();
-    const chatUnread = V.unread('_c', 'gen');
+    // «المجلس» (owner, 2026-12-04): one stream of every message in the circle (majlis.js); its badge is one total
+    const chatUnread = V.mjUnread ? V.mjUnread() : V.unread('_c', 'gen');
     const segs = [
       ['news', L('الأخبار', 'News')],
-      ['chat', L('النقاش', 'Chat'), chatUnread],
+      ['chat', L('المجلس', 'Majlis', 'المجلس'), chatUnread],
       ['board', L('الساحة', 'Arena', 'الساحة')], // the weekly boss and the ranking
       ['members', L('الأعضاء', 'Members')],
     ];
     let body = '';
     if (seg === 'news') body = newsSeg();
-    else if (seg === 'chat') body = `<section class="card chat">${V.thread('_c', 'gen', { cls: 'tall', placeholder: L('اكتب للحلقة…', 'Write to the circle…') })}</section>`;
+    else if (seg === 'chat') body = V.majlisSeg ? V.majlisSeg(opts) : `<section class="card chat">${V.thread('_c', 'gen', { cls: 'tall', placeholder: L('اكتب للحلقة…', 'Write to the circle…') })}</section>`;
     else if (seg === 'board') body = boardSeg(opts.board || 'week', online);
     else body = membersSeg(online);
     return `<div class="circle">
@@ -39,7 +40,6 @@
         ${canAdmin && D.canWrite() ? `<button class="ib round" data-act="edit-circle" aria-label="${L('بيانات الحلقة والهدف الأسبوعي', 'Circle details & weekly goal')}">${icon('edit')}</button>` : ''}
         <button class="ib round" data-act="circle-more" aria-label="${L('اختيارات الحلقة', 'Circle options', 'خيارات الحلقة')}">${icon('more')}</button>
       </header>
-      ${V.voiceRow()}
       <nav class="segs" role="tablist" aria-label="${L('أقسام الحلقة', 'Circle sections')}">${segs
         .map(([k, t, n]) => `<button role="tab" aria-selected="${k === seg}" class="${k === seg ? 'on' : ''}" data-act="circle-seg" data-seg="${k}">${t}${n ? `<i class="nv-b">${L.num(Math.min(n, 99))}</i>` : ''}</button>`)
         .join('')}</nav>

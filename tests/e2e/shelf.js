@@ -464,7 +464,7 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
       await H.shot(p, 's07-edited-note');
       await closeSheets(p);
       // a chat message
-      await p.evaluate((bid) => window.A.V.go('book-' + bid, { tab: 'talk', ch: 'gen' }), bid);
+      await p.evaluate((bid) => window.A.V.openMajlis(bid), bid); // «المجلس» on this book (round 50)
       await T(300);
       await p.fill('textarea[id^="in-"]', 'رسالة فيها غلطة');
       await p.click('.composer button.btn');

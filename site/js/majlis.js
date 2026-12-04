@@ -1,0 +1,443 @@
+/* «المجلس» (round 50, owner 2026-12-04): one stream of every message in the circle, on the circle tab.
+
+   - The stream is V.thread('_all', filter) (v-books.js): the circle's «عام», every book's «عام» and every portion's
+     channel, oldest to newest (old `hd-` chapter channels stay hidden). Day lines, «جديد», the pill, quiet/hold and
+     read marking are V.thread's own.
+   - A message may carry one tag, `ref = {b, w?, p?}` (a book, a portion of it or a page of it), shown as a small edged
+     pill above its words; a tap opens the reader at the page, the portion's sheet, or the book page. Older messages
+     take theirs from `b`/`ch` (a portion's channel → that portion, a book's «عام» → the book, the circle's → none).
+     For older apps a new message still gets `b`/`ch`: a portion, or a page inside one → that portion's channel; a
+     book alone or a page outside the plan → the book's «عام»; no tag → the circle's «عام».
+   - «من غير حرق»: someone else's message tagged with a page or portion that starts past my reach is a locked bubble.
+   - The tag is picked with «@» typed at the start of a word, or the @ tile beside 📷: the circle's books, then the
+     whole book, its portions (the current one first) or a page. One tag a message; it sits above the box with ✕.
+   - V.openMajlis(b, ch, mid): the one way in. With a book (and a portion), «المجلس» shows only that book's (or
+     portion's) messages under one filter pill «📖 ⁨title⁩ › الورد ٣ ✕», and the box starts with that tag; with a page
+     (the reader) the box starts with the page. With mid, the stream goes to that message and lights it.
+   - Unread: one seen time for the whole stream, and one per filter (read under a filter counts for its messages
+     only), per circle on this phone (`mjSeen:<circle>`); the circle tab's badge is one total. */
+(function () {
+  'use strict';
+  const A = window.A;
+  const { U, L, S, D, V, G } = A;
+  const esc = U.esc;
+  const icon = U.icon;
+
+  /* ---------- a message's tag ---------- */
+  const bookOk = (id) => !!id && S.books.has(id) && !D.isPrivate(id);
+  const wirdOf = (book, wid) => (book && wid ? G.wirds(book).find((w) => w.id === wid) || null : null);
+  const wirdAt = (book, p) => (book && p ? G.wirds(book).find((w) => p >= w.from && p <= w.to) || null : null);
+  V.mjRef = (m) => {
+    if (!m) return null;
+    const r = m.ref;
+    if (r && typeof r === 'object' && bookOk(r.b)) {
+      if (+r.p > 0) return { b: r.b, p: Math.round(+r.p) };
+      if (r.w && wirdOf(S.books.get(r.b), r.w)) return { b: r.b, w: r.w };
+      return { b: r.b };
+    }
+    if (!m.b || m.b === '_c' || !bookOk(m.b)) return null;
+    const ch = m.ch || 'gen';
+    return ch !== 'gen' && wirdOf(S.books.get(m.b), ch) ? { b: m.b, w: ch } : { b: m.b };
+  };
+  // where a tag starts (a page, a portion's first page; a whole book: 0)
+  const startOf = (r) => (!r ? 0 : r.p ? r.p : r.w ? (wirdOf(S.books.get(r.b), r.w) || {}).from || 0 : 0);
+  const shortT = (t) => (A.Hd && A.Hd.short ? A.Hd.short(t) : String(t || ''));
+  const wordW = (w) => L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`, `الورد ${L.num(w.n)}`);
+  const wordP = (p) => L(`ص ${L.num(p)}`, `p. ${p}`, `ص ${L.num(p)}`);
+  // «📖 ⁨title⁩ › الورد ٣» / «… › ص ٤٥» (the title cut short by CSS)
+  const tagHtml = (r) => {
+    const book = S.books.get(r.b);
+    if (!book) return '';
+    const w = r.w && wirdOf(book, r.w);
+    const tail = r.p ? wordP(r.p) : w ? wordW(w) : '';
+    return `<span class="mj-bk" aria-hidden="true">📖</span><bdi class="mj-tt">${esc(shortT(book.title))}</bdi>${tail ? `<span class="mj-sep" aria-hidden="true">›</span><span class="mj-tl">${tail}</span>` : ''}`;
+  };
+  const tagWords = (r) => {
+    const book = S.books.get(r.b);
+    const w = r.w && wirdOf(book, r.w);
+    return `${book ? book.title : ''}${r.p ? ` • ${wordP(r.p)}` : w ? ` • ${wordW(w)}` : ''}`;
+  };
+  // the pill on a message: a tap opens what it points to
+  V.mjTagPill = (m) => {
+    const r = V.mjRef(m);
+    if (!r) return '';
+    return `<button type="button" class="mj-tag" data-act="mj-go" data-b="${esc(r.b)}"${r.w ? ` data-w="${esc(r.w)}"` : ''}${r.p ? ` data-p="${r.p}"` : ''} aria-label="${esc(L('افتح', 'Open', 'افتح') + ': ' + tagWords(r))}">${tagHtml(r)}</button>`;
+  };
+  V.actions['mj-go'] = (a) => {
+    const b = a.dataset.b;
+    if (!bookOk(b)) return;
+    if (a.dataset.p) return A.R.open(b, { page: +a.dataset.p });
+    if (a.dataset.w && V.actions.wird) return V.actions.wird({ dataset: { b, w: a.dataset.w } });
+    V.go('book-' + b);
+  };
+  /* «من غير حرق»: someone else's message tagged past how far I've got: the words to show instead, else ''. */
+  V.mjLock = (m) => {
+    if (!m || m.by === S.me || !V.noSpoil || !V.noSpoil()) return '';
+    const r = V.mjRef(m);
+    const st = startOf(r);
+    if (!st || st <= D.reach(r.b)) return '';
+    return L(`مستنياك لما توصل ص ${L.num(st)} — من غير حرق 👀`, `Waiting for you at p. ${st} — no spoilers 👀`, `بانتظارك حين تصل ص ${L.num(st)} — بلا حرق 👀`);
+  };
+
+  /* ---------- the stream and its filter ---------- */
+  const inStream = (m) => !!m.b && !/^hd-/.test(m.ch || '') && (m.b === '_c' || bookOk(m.b));
+  let cache = { msgs: null, books: null, list: [] };
+  const stream = () => {
+    if (cache.msgs !== S.msgs || cache.books !== S.books) cache = { msgs: S.msgs, books: S.books, list: S.msgs.filter(inStream) };
+    return cache.list;
+  };
+  // a filter: null (everything), {b} or {b, w}; its key: 'all', 'b:<book>', 'w:<book>:<portion>'
+  const fkOf = (f) => (!f ? 'all' : f.w ? `w:${f.b}:${f.w}` : `b:${f.b}`);
+  const parseF = (fk) => {
+    const [k, b, w] = String(fk || 'all').split(':');
+    if (k === 'b' && bookOk(b)) return { b };
+    if (k === 'w' && bookOk(b) && wirdOf(S.books.get(b), w)) return { b, w };
+    return null;
+  };
+  const fits = (f, m) => {
+    if (!f) return true;
+    const r = V.mjRef(m);
+    if (!r || r.b !== f.b) return false;
+    if (!f.w) return true;
+    if (r.w) return r.w === f.w;
+    const w = r.p && wirdOf(S.books.get(f.b), f.w);
+    return !!w && r.p >= w.from && r.p <= w.to;
+  };
+  V.mjList = (fk) => {
+    const f = parseF(fk);
+    return f ? stream().filter((m) => fits(f, m)) : stream();
+  };
+
+  /* ---------- unread: one seen time for the stream and one per filter, per circle on this phone ---------- */
+  const seenKey = () => `mjSeen:${(A.P && A.P.circle && A.P.circle() && A.P.circle().id) || ''}`;
+  let SEEN = null, SEENK = '';
+  const seenMap = () => {
+    const k = seenKey();
+    if (SEEN && SEENK === k) return SEEN;
+    let s = U.store.get(k, null);
+    // the first time on this phone: what is here already counts as read
+    if (!s || typeof s !== 'object' || !s.all) {
+      s = { all: U.nowIso() };
+      U.store.set(k, s);
+    }
+    SEEN = s;
+    SEENK = k;
+    return s;
+  };
+  const saveSeen = (s) => {
+    SEEN = s;
+    SEENK = seenKey();
+    U.store.set(SEENK, s);
+  };
+  const seenFor = (s, m) => {
+    let t = s.all;
+    const r = V.mjRef(m);
+    if (!r) return t;
+    const kb = s['b:' + r.b];
+    if (kb > t) t = kb;
+    const w = r.w || (r.p && (wirdAt(S.books.get(r.b), r.p) || {}).id);
+    const kw = w && s[`w:${r.b}:${w}`];
+    if (kw > t) t = kw;
+    return t;
+  };
+  const unreadIn = (list) => {
+    const s = seenMap();
+    let n = 0;
+    for (const m of list) if (m.by !== S.me && m.at > seenFor(s, m)) n++;
+    return n;
+  };
+  const base = { seenAt: V.seenAt, isUnread: V.isUnread, unread: V.unread, markRead: V.markRead };
+  V.seenAt = (b, ch) => (b === '_all' ? seenMap().all : base.seenAt(b, ch));
+  V.isUnread = (b, ch, m, seen) => (b === '_all' ? m.by !== S.me && m.at > seenFor(seenMap(), m) : base.isUnread(b, ch, m, seen));
+  V.unread = (b, ch) => (b === '_all' ? unreadIn(V.mjList(ch)) : base.unread(b, ch));
+  V.markRead = (b, ch) => {
+    if (b !== '_all') return base.markRead(b, ch);
+    const list = V.mjList(ch);
+    const last = list[list.length - 1];
+    const t = last ? last.at : U.nowIso();
+    const s = Object.assign({}, seenMap());
+    const f = parseF(ch);
+    if (!f) {
+      // all read: the filters' own times are behind it now
+      const all = t > s.all ? t : s.all;
+      const out = { all };
+      for (const [k, v] of Object.entries(s)) if (k !== 'all' && v > all) out[k] = v;
+      return saveSeen(out);
+    }
+    const k = fkOf(f);
+    if (!(s[k] >= t)) s[k] = t;
+    saveSeen(s);
+  };
+  // unread messages: all of «المجلس» (one total), or a book's / a portion's
+  V.mjUnread = (f) => unreadIn(V.mjList(fkOf(f && bookOk(f.b) ? f : null)));
+
+  /* ---------- the box: its tag, the @ picker ---------- */
+  const DRAFT = new Map(); // composer key → its tag ({b, w?, p?}) or null (taken off); none = the filter's
+  const DEF = new Map(); // composer key → the filter's tag (what the box starts with)
+  const draftOf = (key) => {
+    const d = DRAFT.has(key) ? DRAFT.get(key) : DEF.get(key);
+    return d && bookOk(d.b) ? d : null;
+  };
+  // where a tag writes, for older apps (b, ch), and where its pictures are (pics.js pl)
+  const where = (t) => {
+    if (!t) return { b: '_c', ch: 'gen', ref: null, pl: null };
+    const book = S.books.get(t.b);
+    if (t.p) {
+      const w = wirdAt(book, t.p);
+      return { b: t.b, ch: w ? w.id : 'gen', ref: { b: t.b, p: t.p }, pl: { k: 'p', from: t.p, to: t.p } };
+    }
+    const w = t.w && wirdOf(book, t.w);
+    if (w) return { b: t.b, ch: w.id, ref: { b: t.b, w: w.id }, pl: { k: 'w', wid: w.id, from: w.from, to: w.to } };
+    return { b: t.b, ch: 'gen', ref: { b: t.b }, pl: { k: 'book' } };
+  };
+  V.mjWhere = (key) => where(draftOf(key));
+  // sent: the box goes back to the filter's tag; the function puts this one back (the message didn't go)
+  V.mjSent = (key) => {
+    const had = DRAFT.has(key), prev = DRAFT.get(key);
+    DRAFT.delete(key);
+    return () => {
+      if (had) DRAFT.set(key, prev);
+      V.render();
+    };
+  };
+  const picsOk = () => !!(A.Pics && A.P.pics && D.canWrite() && [...S.books.keys()].some(bookOk));
+  V.mjCompose = (key, opts) => {
+    DEF.set(key, opts.mjDef || null);
+    const t = draftOf(key);
+    const w = where(t);
+    // both always there (the tag's row empty without one) and keyed: a redraw (V.patch) never shifts the box's
+    // children, which would move the textarea being typed in (and blur it), nor puts one onto the other
+    const top = `<div class="mj-draft" data-key="mjdr-${esc(key)}">${t ? `<span class="mj-dp">${tagHtml(t)}<button type="button" class="mj-x" data-act="mj-untag" data-k="${esc(key)}" aria-label="${L('شيل الربط', 'Remove the tag', 'أزل الربط')}">${icon('close')}</button></span>` : ''}</div><div class="mj-pk" data-key="mjpk-${esc(key)}" data-k="${esc(key)}" data-rt-skip></div>`;
+    const at = `<button type="button" class="ib mj-at${PK && PK.key === key ? ' on' : ''}" data-act="mj-at" data-k="${esc(key)}" aria-label="${L('اربط الرسالة بكتاب أو ورد أو صفحة', 'Tag a book, portion or page', 'اربط الرسالة بكتاب أو ورد أو صفحة')}">@</button>`;
+    // 📷: pictures belong to a book; with no tag yet, the picker asks which one first
+    const cam = !A.Pics ? '' : t && A.Pics.can(t.b) ? A.Pics.button(w.b, w.ch, key) : picsOk() ? `<button type="button" class="ib pic-btn" data-act="mj-pic" data-k="${esc(key)}" aria-label="${L('ضيف صور', 'Add pictures', 'أضف صورًا')}">${icon('camera')}</button>` : '';
+    return { b: w.b, ch: w.ch, pl: w.pl, top, tools: `${at}${cam}` };
+  };
+  V.actions['mj-untag'] = (a) => {
+    DRAFT.set(a.dataset.k, null);
+    V.render();
+  };
+
+  /* The picker: above the box, drawn in place (no redraw while typing after «@»). */
+  let PK = null; // {key, step: 'books' | 'book', b, all, q, at (where «@» was typed, -1: the tile), pic}
+  const boxOf = (key) => document.querySelector(`[data-send][data-key="${CSS.escape(key)}"]`);
+  const taOf = (key) => document.getElementById('in-' + key);
+  const books = () => {
+    const rank = (b) => ({ reading: 0, planned: 1, done: 2 })[b.status || 'reading'] ?? 1;
+    return [...S.books.values()].filter((b) => bookOk(b.id)).sort((x, y) => rank(x) - rank(y) || String(y.addedAt || '').localeCompare(String(x.addedAt || '')));
+  };
+  const row = (attrs, inner, cls = '') => `<button type="button" class="mj-pk-r${cls}" ${attrs}>${inner}</button>`;
+  const pkHtml = () => {
+    if (!PK) return '';
+    const x = `<button type="button" class="ib sm mj-pk-x" data-act="mj-pk-close" aria-label="${L('اقفل', 'Close', 'أغلق')}">${icon('close')}</button>`;
+    if (PK.step === 'books' || !bookOk(PK.b)) {
+      const norm = V._arNorm || ((s) => String(s || '').toLowerCase());
+      const q = norm(PK.q || '');
+      const list = books().filter((b) => !q || norm(b.title).includes(q) || norm(b.author || '').includes(q));
+      return `<div class="mj-pk-in" role="dialog" aria-label="${L('اربط بكتاب', 'Tag a book', 'اربط بكتاب')}">
+        <header><b>${PK.pic ? L('الصور دي عن أنهي كتاب؟', 'Which book are these pictures about?', 'عن أي كتاب هذه الصور؟') : L('اربط رسالتك بكتاب', 'Tag your message with a book', 'اربط رسالتك بكتاب')}</b>${x}</header>
+        <div class="mj-pk-l">${list.length ? list.map((b) => row(`data-act="mj-pk-b" data-b="${esc(b.id)}"`, `${V.cover(b, 'xs')}<span class="mj-pk-t" dir="auto">${esc(b.title)}</span>${icon('fwd', 'flip-rtl mj-pk-go')}`)).join('') : `<p class="muted mj-pk-none">${L('مفيش كتاب بالاسم ده', 'No book by that name', 'لا يوجد كتاب بهذا الاسم')}</p>`}</div>
+      </div>`;
+    }
+    const book = S.books.get(PK.b);
+    const ws = G.wirds(book);
+    const cur = G.myCurrent(book) || G.groupCurrent(book);
+    const ci = cur ? ws.indexOf(cur) : -1;
+    // the current portion first and lit, then the ones near it; «كل الأوراد» for the rest
+    const near = PK.all ? ws.filter((w) => w !== cur) : ws.filter((w, i) => w !== cur && i >= ci - 2 && i <= ci + 3);
+    const list = cur ? [cur, ...near] : near;
+    const prog = D.prog(book.id) || {};
+    const sp = G.span(book);
+    const page = Math.max(1, prog.last || sp.from || 1);
+    const pw = (w) => `${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}`;
+    return `<div class="mj-pk-in" role="dialog" aria-label="${esc(book.title)}">
+      <header><button type="button" class="ib sm mj-pk-back" data-act="mj-pk-back" aria-label="${L('الكتب', 'Books', 'الكتب')}">${icon('back', 'flip')}</button><b dir="auto">${esc(book.title)}</b>${x}</header>
+      <div class="mj-pk-l">
+        ${row(`data-act="mj-pk-pick" data-b="${esc(book.id)}"`, `<span class="mj-pk-ic" aria-hidden="true">📖</span><span class="mj-pk-t">${L('الكتاب كله', 'The whole book', 'الكتاب كله')}</span>`)}
+        ${list.map((w) => row(`data-act="mj-pk-pick" data-b="${esc(book.id)}" data-w="${esc(w.id)}"`, `<span class="mj-pk-t">${wordW(w)}</span><small>${pw(w)}</small>${w === cur ? `<i class="mj-pk-now">${L('دلوقتي', 'now', 'الآن')}</i>` : ''}`, w === cur ? ' cur' : '')).join('')}
+        ${ws.length > list.length ? row('data-act="mj-pk-all"', `<span class="mj-pk-t">${L('كل الأوراد', 'All portions', 'كل الأوراد')}</span><small>${L.num(ws.length)}</small>`, ' more') : ''}
+        <div class="mj-pk-pg"><label><span>${L('صفحة…', 'A page…', 'صفحة…')}</span><input type="number" min="1" max="${Math.max(1, +book.pages || 9999)}" value="${page}" inputmode="numeric" data-mj-page aria-label="${L('رقم الصفحة', 'Page number', 'رقم الصفحة')}"></label><button type="button" class="btn sm" data-act="mj-pk-page" data-b="${esc(book.id)}">${L('تمام', 'Done', 'تم')}</button></div>
+      </div>
+    </div>`;
+  };
+  const paint = () => {
+    for (const el of document.querySelectorAll('.mj-pk[data-k]')) {
+      // compared with what was painted last (never with innerHTML, whose serialisation differs): a redraw must not
+      // replace the rows under a finger mid-tap
+      const html = PK && PK.key === el.dataset.k ? pkHtml() : '';
+      if (el._pk !== html || (html && !el.firstElementChild)) {
+        el._pk = html;
+        el.innerHTML = html;
+      }
+    }
+    for (const b of document.querySelectorAll('.mj-at[data-k]')) b.classList.toggle('on', !!PK && PK.key === b.dataset.k);
+  };
+  const openPk = (key, o = {}) => {
+    PK = Object.assign({ key, step: 'books', b: '', all: false, q: '', at: -1, pic: false }, o);
+    // a book already tagged: straight to its portions and pages
+    const t = draftOf(key);
+    if (o.step == null && PK.at < 0 && t) Object.assign(PK, { step: 'book', b: t.b });
+    paint();
+  };
+  const closePk = () => {
+    PK = null;
+    paint();
+  };
+  V.after = V.after || [];
+  V.after.push(() => {
+    if (PK && !boxOf(PK.key)) PK = null;
+    paint();
+  });
+  // the typed «@…» goes once a tag is picked
+  const stripAt = (key) => {
+    const ta = taOf(key);
+    if (!ta || !PK || PK.at < 0) return;
+    const v = ta.value;
+    const m = /^@[^\s@]*/.exec(v.slice(PK.at));
+    if (!m) return;
+    let a = PK.at, z = PK.at + m[0].length;
+    if (v[z] === ' ' && (a === 0 || v[a - 1] === ' ')) z++;
+    ta.value = v.slice(0, a) + v.slice(z);
+    ta.setSelectionRange(a, a);
+  };
+  const pick = (t) => {
+    const key = PK && PK.key;
+    if (!key) return;
+    const pic = PK.pic;
+    stripAt(key);
+    DRAFT.set(key, t);
+    closePk();
+    V.render();
+    // asked from 📷: the pictures' tray opens on that book
+    if (pic && A.Pics && A.Pics.can(t.b) && !A.Pics.count(key)) {
+      const w = where(t);
+      V.actions['pic-tray']({ dataset: { k: key, b: w.b, ch: w.ch } });
+    }
+    const ta = taOf(key);
+    if (ta && !pic) ta.focus({ preventScroll: true });
+  };
+  V.actions['mj-at'] = (a) => (PK && PK.key === a.dataset.k ? closePk() : openPk(a.dataset.k));
+  V.actions['mj-pic'] = (a) => openPk(a.dataset.k, { pic: true, step: 'books' });
+  V.mjAsk = (key) => {
+    U.toast(L('الصور لازم تبقى عن كتاب: اختاره الأول', 'Pictures go with a book: pick it first', 'الصور تكون عن كتاب: اختره أولًا'));
+    openPk(key, { pic: true, step: 'books' });
+  };
+  V.actions['mj-pk-close'] = () => closePk();
+  V.actions['mj-pk-back'] = () => PK && (Object.assign(PK, { step: 'books', b: '', all: false }), paint());
+  V.actions['mj-pk-b'] = (a) => PK && (Object.assign(PK, { step: 'book', b: a.dataset.b, all: false }), paint());
+  V.actions['mj-pk-all'] = () => PK && ((PK.all = true), paint());
+  V.actions['mj-pk-pick'] = (a) => pick(a.dataset.w ? { b: a.dataset.b, w: a.dataset.w } : { b: a.dataset.b });
+  const pickPage = (b) => {
+    const inp = document.querySelector('.mj-pk [data-mj-page]');
+    const book = S.books.get(b);
+    const n = Math.round(+(inp && inp.value) || 0);
+    if (!book || !(n >= 1)) return inp && inp.focus();
+    pick({ b, p: Math.min(n, Math.max(1, +book.pages || n)) });
+  };
+  V.actions['mj-pk-page'] = (a) => pickPage(a.dataset.b);
+  // «@» typed at the start of a word opens it; what follows narrows the books
+  document.addEventListener('input', (e) => {
+    const ta = e.target;
+    const f = ta && ta.matches && ta.matches('[data-stream] textarea') && ta.form;
+    if (!f) return;
+    const key = f.dataset.key;
+    const caret = ta.selectionStart || 0;
+    const m = /(^|\s)@([^\s@]*)$/.exec(ta.value.slice(0, caret));
+    if (m) {
+      const at = caret - m[2].length - 1;
+      if (!PK || PK.key !== key || PK.at !== at) PK = { key, step: 'books', b: '', all: false, q: m[2], at, pic: false };
+      else PK.q = m[2];
+      return paint();
+    }
+    if (PK && PK.key === key && PK.at >= 0) closePk();
+  });
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (!PK) return;
+      if (e.key === 'Escape' && e.target.closest && e.target.closest('[data-stream]')) {
+        e.preventDefault();
+        e.stopPropagation();
+        return closePk();
+      }
+      if (e.key !== 'Enter' || e.isComposing) return;
+      // Enter in the page box picks the page; in the message box (typing «@…») the first book in the list
+      if (e.target.matches && e.target.matches('[data-mj-page]')) {
+        e.preventDefault();
+        e.stopPropagation();
+        return pickPage(PK.b);
+      }
+      if (e.target.matches && e.target.matches('[data-stream] textarea') && PK.step === 'books' && PK.at >= 0) {
+        const first = document.querySelector('.mj-pk [data-act="mj-pk-b"]');
+        if (!first) return;
+        e.preventDefault();
+        e.stopPropagation();
+        Object.assign(PK, { step: 'book', b: first.dataset.b });
+        paint();
+      }
+    },
+    true
+  );
+  // a tap anywhere else closes it
+  document.addEventListener('pointerdown', (e) => {
+    if (!PK || !e.target.closest) return;
+    if (e.target.closest('.mj-pk, .mj-at, [data-act="mj-pic"]') || e.target.closest(`[data-send][data-key="${CSS.escape(PK.key)}"] textarea`)) return;
+    closePk();
+  });
+
+  /* ---------- the circle tab's «المجلس» ---------- */
+  const filterOf = (opts) => {
+    if (!opts || !bookOk(opts.mb)) return null;
+    return opts.mw && wirdOf(S.books.get(opts.mb), opts.mw) ? { b: opts.mb, w: opts.mw } : { b: opts.mb };
+  };
+  V.majlisSeg = (opts = {}) => {
+    const f = filterOf(opts);
+    const fk = fkOf(f);
+    const book = f && S.books.get(f.b);
+    const w = f && f.w ? wirdOf(book, f.w) : null;
+    const pill = f
+      ? `<div class="mj-filter"><span class="mj-fp">${icon('filter')}${tagHtml(f)}<button type="button" class="mj-x" data-act="mj-unfilter" aria-label="${L('اعرض كل الرسايل', 'Show every message', 'اعرض كل الرسائل')}">${icon('close')}</button></span><small class="muted">${L.count(V.mjList(fk).length, 'message')}</small></div>`
+      : '';
+    // the book's name is in the tag above the box: the placeholder stays one short line
+    const ph = f ? (w ? L('اكتب عن الورد ده…', 'Write about this portion…', 'اكتب عن هذا الورد…') : L('اكتب عن الكتاب…', 'Write about the book…', 'اكتب عن الكتاب…')) :L('اكتب للحلقة…', 'Write to the circle…', 'اكتب للحلقة…');
+    return `${V.voiceRow ? V.voiceRow() : ''}${pill}${w && V.takesBlock ? V.takesBlock(book, w) : ''}<section class="card chat">${V.thread('_all', fk, { cls: 'tall', mjDef: f, placeholder: esc(ph) })}</section>`;
+  };
+  V.actions['mj-unfilter'] = () => V.go('circle', { seg: 'chat' });
+
+  /* ---------- the one way in ---------- */
+  V.openMajlis = (b, ch, mid) => {
+    let bid = b && typeof b === 'object' ? b.id : b ? String(b) : '';
+    if (bid === '_c' || bid === '_all') bid = '';
+    if (bid && D.isPrivate(bid)) return; // a private book has no «المجلس»
+    if (bid && !bookOk(bid)) bid = '';
+    let w = '', p = 0;
+    if (ch && typeof ch === 'object') {
+      w = ch.w || '';
+      p = Math.round(+ch.p || 0);
+    } else if (typeof ch === 'string') {
+      if (/^p:\d+$/.test(ch)) p = +ch.slice(2);
+      else if (ch !== 'gen') w = ch;
+    }
+    const book = bid ? S.books.get(bid) : null;
+    if (w && !wirdOf(book, w)) w = ''; // an old chapter channel (hd-…) or a portion gone: the book
+    const f = bid ? (w ? { b: bid, w } : { b: bid }) : null;
+    const fk = fkOf(f);
+    // a message the filter leaves out: the whole stream
+    if (mid && f && !V.mjList(fk).some((m) => m.id === mid)) return V.openMajlis(null, null, mid);
+    const key = V.threadKey('_all', fk);
+    if (f) DRAFT.set(key, p > 0 ? { b: bid, p } : Object.assign({}, f));
+    if (mid) V.threadJump('_all', fk, mid);
+    PK = null;
+    if (A.R && A.R.isOpen && A.R.isOpen()) A.R.close();
+    V.go('circle', f ? Object.assign({ seg: 'chat', mb: bid }, w ? { mw: w } : {}) : { seg: 'chat' });
+  };
+  V.actions.majlis = (a) => V.openMajlis(a.dataset.b, a.dataset.ch, a.dataset.mid);
+  // an old way to a book page's chat tab (a link, a sheet drawn by an older page, a test) lands here
+  V.routeFix = (route, opts) => {
+    if (!/^book-/.test(route) || !opts || opts.tab !== 'talk') return false;
+    const id = route.slice(5);
+    if (!bookOk(id)) return false;
+    V.openMajlis(id, opts.ch);
+    return true;
+  };
+})();

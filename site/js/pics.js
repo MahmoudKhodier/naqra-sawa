@@ -472,9 +472,13 @@
   };
   Pics.button = (b, ch, key) =>
     Pics.can(b) ? `<button type="button" class="ib pic-btn${Pics.count(key) || (trayOf(key) || {}).open ? ' on' : ''}" data-act="pic-tray" data-b="${esc(b)}" data-ch="${esc(ch)}" data-k="${esc(key)}" aria-label="${L('ضيف صور', 'Add pictures', 'أضف صورًا')}">${icon('camera')}</button>` : '';
-  Pics.tray = (b, ch, key) => {
+  // pl0: the place a message's tag gives («المجلس», majlis.js), unless 📍 picks another; a tag on another book
+  // forgets a 📍 picked for the old one
+  Pics.tray = (b, ch, key, pl0) => {
     const t = trayOf(key);
     if (!t || !Pics.can(b) || (!t.open && !t.items.length)) return '';
+    if (t.b !== b) Object.assign(t, { b, pl: null });
+    Object.assign(t, { ch, pl0: pl0 || null });
     const off = navigator.onLine === false;
     const left = MAX - t.items.length;
     const src = (cam) =>
@@ -486,7 +490,7 @@
     return `<div class="pic-tray${t.busy ? ' busy' : ''}" data-key="tray-${esc(key)}">
       <div class="pt-row">${src(true)}${src(false)}${t.items.map(it).join('')}</div>
       ${t.items.some((x) => x.thin) ? `<p class="pt-thin">${icon('info')}<span>${thinMsg()}</span></p>` : ''}
-      <div class="pt-foot"><button type="button" class="pill pt-pl" data-act="pic-place" data-k="${esc(key)}" aria-label="${L('الصور دي عن إيه؟', 'What are these pictures about?', 'عمّ هذه الصور؟')}">📍 <span>${esc(Pics.plLabel(b, t.pl || defaultPl(b, ch)))}</span></button>
+      <div class="pt-foot"><button type="button" class="pill pt-pl" data-act="pic-place" data-k="${esc(key)}" aria-label="${L('الصور دي عن إيه؟', 'What are these pictures about?', 'عمّ هذه الصور؟')}">📍 <span>${esc(Pics.plLabel(b, t.pl || t.pl0 || defaultPl(b, ch)))}</span></button>
         <small class="pt-n">${L.of(t.items.length, MAX)}</small>${off ? `<small class="pt-off">${icon('info')}${L('محتاج إنترنت', 'Needs the internet', 'يحتاج إلى الإنترنت')}</small>` : ''}${t.busy ? `<small class="pt-busy">${L('بتتبعت…', 'Sending…', 'يجري الإرسال…')}</small>` : ''}</div>
     </div>`;
   };
@@ -533,7 +537,7 @@
   V.actions['pic-place'] = (a) => {
     const t = trayOf(a.dataset.k);
     if (!t || t.busy) return;
-    Pics.placeSheet(t.b, t.ch, t.pl || defaultPl(t.b, t.ch), (pl) => {
+    Pics.placeSheet(t.b, t.ch, t.pl || t.pl0 || defaultPl(t.b, t.ch), (pl) => {
       t.pl = pl;
       V.render();
     });
@@ -591,7 +595,7 @@
 
   /* Send the tray with the box's words (v-books.js submit): upload each picture's two files, then its doc, then the
      message. Anything failing takes back what went (files and docs) and leaves the tray as it was. */
-  Pics.send = async ({ b, ch, key, text, re }) => {
+  Pics.send = async ({ b, ch, key, text, re, ref, pl: plTag }) => {
     const t = trayOf(key);
     if (!t || !t.items.length || t.busy) return false;
     if (t.items.some((x) => x.st !== 'ok')) return U.toast(L('استنى الصور تجهز…', 'Wait for the pictures to get ready…', 'انتظر حتى تجهز الصور…')), false;
@@ -608,7 +612,8 @@
       return false;
     }
     const mid = D.newId();
-    const pl = t.pl || defaultPl(b, ch);
+    // where the pictures are: 📍 if picked, else the message's tag («المجلس»), else the thread's
+    const pl = t.pl || plTag || t.pl0 || defaultPl(b, ch);
     const at = U.nowIso();
     const files = [], docs = [], ids = [], wrote = [];
     let msgTried = false;
@@ -630,7 +635,7 @@
       }
       msgTried = true;
       // the message's time is when it goes in (uploading 10 pictures can take a while; replies sent meanwhile come first)
-      await D.set(`msgs/${mid}`, Object.assign({ b, ch, by: S.me, text: text || Pics.standIn(ids.length), at: U.nowIso(), re: re || '', react: {}, pics: ids }, text ? {} : { pt: 1 }));
+      await D.set(`msgs/${mid}`, Object.assign({ b, ch, by: S.me, text: text || Pics.standIn(ids.length), at: U.nowIso(), re: re || '', react: {}, pics: ids }, text ? {} : { pt: 1 }, ref ? { ref } : {}));
     } catch (e) {
       console.warn('send pictures', e);
       // the message may have gone in with its answer lost on the way back: ask the server before taking anything back

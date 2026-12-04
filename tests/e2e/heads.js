@@ -544,11 +544,13 @@ async function addHead(p, page, y) {
     await step('«المجلس» is by portion only, even when the book has chapters (owner, 2026-11-28); an old chapter link opens «عام»', async () => {
       await a.evaluate((id) => window.A.D.set('heads/hch5', { b: id, page: 3, y: 0.5, l: 1, t: 'الفصل الرابع: خلافة عمر', by: window.A.S.me, at: new Date().toISOString() }), bookId);
       await until(a, 'two chapters', (id) => window.A.V.chaptersOf(window.A.S.books.get(id)).length === 2, bookId);
+      // round 50: an old link to the book page's chat lands on the circle's «المجلس», filtered to the book alone
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'talk', ch: 'hd-hch5' }), bookId);
-      await a.waitForSelector('.talk-chips .chip');
-      const chips = await a.$$eval('.talk-chips .chip', (x) => x.map((e) => e.textContent.trim()));
-      assert(!chips.some((t) => /الفصول|الفصل/.test(t)), 'a chapter chip: ' + chips);
-      assert(/عام/.test(await a.textContent('.talk-chips .chip.on')), 'an old chapter link did not open «عام»');
+      await a.waitForSelector('.seg-chat .mj-filter');
+      const opts = await a.evaluate(() => window.A.V.state.opts);
+      const pill = await a.textContent('.mj-filter .mj-fp');
+      assert(opts.mb === bookId && !opts.mw, 'an old chapter link did not open the book: ' + JSON.stringify(opts));
+      assert(!/الفصول|الفصل|›/.test(pill), 'a chapter in the filter: ' + pill);
       await shot(a, 'hd2-17-talk');
       await a.evaluate(() => window.A.D.del('heads/hch5'));
       await until(a, 'one chapter again', (id) => window.A.V.chaptersOf(window.A.S.books.get(id)).length === 1, bookId);

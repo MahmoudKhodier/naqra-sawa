@@ -279,7 +279,8 @@
   V.screens.book = (id, opts = {}) => {
     const b = S.books.get(id);
     if (!b) return V.empty(L('الكتاب ده مش موجود', 'Book not found', 'هذا الكتاب غير موجود'), L('يمكن اتمسح.', 'It may have been deleted.', 'ربما حُذف.'), `<button class="btn" data-go="books">${L('كتبنا', 'Our books')}</button>`);
-    const tab = opts.tab || 'plan';
+    // the book's chat moved to the circle tab's «المجلس» (owner, 2026-12-04): an old «talk» tab shows the portions
+    const tab = !opts.tab || opts.tab === 'talk' ? 'plan' : opts.tab;
     const prog = D.prog(b.id);
     const last = (prog && prog.last) || 1;
     const ws = G.wirds(b);
@@ -289,11 +290,12 @@
     const out = (b.status || 'reading') !== 'done' && !G.reads(b);
     const tabs = [
       ['plan', 'calendar', L('الأوراد', 'Portions')],
-      ['talk', 'chat', L('المجلس', 'Majlis')], // the book's discussion is «المجلس» (owner, 2026-12-04)
       ['notes', 'note', L('الملاحظات', 'Notes')],
       ['people', 'users', L('التقدّم', 'Progress')],
     ];
-    const talkUnread = ['gen', ...ws.map((w) => w.id)].reduce((s, ch) => s + V.unread(b.id, ch), 0);
+    // «💬 المجلس N»: the circle's «المجلس» showing this book's messages (N = its unread ones); none for a private book
+    const talkUnread = V.mjUnread ? V.mjUnread({ b: b.id }) : 0;
+    const mjBtn = D.isPrivate(b.id) || !V.openMajlis ? '' : `<button class="btn ghost bp-mj" data-act="majlis" data-b="${esc(b.id)}" aria-label="${L('مجلس الكتاب', 'The book’s Majlis', 'مجلس الكتاب')}${talkUnread ? ` • ${L.count(talkUnread, 'msg')}` : ''}"><span aria-hidden="true">💬</span><span>${L('المجلس', 'Majlis', 'المجلس')}</span>${talkUnread ? `<i class="nv-b" aria-hidden="true">${L.num(Math.min(talkUnread, 99))}</i>` : ''}</button>`;
     const noteCount = [...S.notes.values()].filter((n) => n.b === b.id && n.kind !== 'take').length;
     return `<div class="bookpage">
       <button class="back" data-go="books">${icon('back', 'flip')}<span>${L('كتبنا', 'Our books')}</span></button>
@@ -323,27 +325,15 @@
           </div>
         </div>
       </header>
-      <nav class="tabs" role="tablist">${tabs
-        .map(([k, ic, t]) => `<button role="tab" class="tab${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-act="book-tab" data-b="${esc(b.id)}" data-tab="${k}">${icon(ic)}<span>${t}</span>${k === 'talk' && talkUnread ? `<i class="nv-b">${L.num(talkUnread)}</i>` : ''}${k === 'notes' && noteCount ? `<small>${L.num(noteCount)}</small>` : ''}</button>`)
-        .join('')}</nav>
-      <section class="tabpane">${tab === 'plan' ? planTab(b) : tab === 'talk' ? talkTab(b, opts.ch) : tab === 'notes' ? notesTab(b, opts) : peopleTab(b)}</section>
+      <div class="bp-tabrow"><nav class="tabs" role="tablist">${tabs
+        .map(([k, ic, t]) => `<button role="tab" class="tab${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-act="book-tab" data-b="${esc(b.id)}" data-tab="${k}">${icon(ic)}<span>${t}</span>${k === 'notes' && noteCount ? `<small>${L.num(noteCount)}</small>` : ''}</button>`)
+        .join('')}</nav>${mjBtn}</div>
+      <section class="tabpane">${tab === 'plan' ? planTab(b) : tab === 'notes' ? notesTab(b, opts) : peopleTab(b)}</section>
     </div>`;
   };
-  // Keep the chosen portion's chip in view in the scrolling row (once per choice, so it doesn't fight the finger).
-  let shownChip = '';
-  V.after = V.after || [];
-  V.after.push((scr) => {
-    const row = scr.querySelector('.talk-chips');
-    const on = row && row.querySelector('.chip.on');
-    if (!on) return;
-    const key = location.hash + '|' + on.dataset.ch;
-    if (key === shownChip) return;
-    shownChip = key;
-    const r = on.getBoundingClientRect();
-    const c = row.getBoundingClientRect();
-    row.scrollLeft += r.left + r.width / 2 - (c.left + c.width / 2);
-  });
   V.actions['book-tab'] = (a) => {
+    // an old «المجلس» tab (a sheet drawn by an older page) opens the circle's «المجلس» on this book
+    if (a.dataset.tab === 'talk' && V.openMajlis) return V.openMajlis(a.dataset.b, a.dataset.ch);
     const opts = a.dataset.ch ? { tab: a.dataset.tab, ch: a.dataset.ch } : { tab: a.dataset.tab };
     // on the book's own page a tab changes in place: only its part is drawn again, the page doesn't jump
     if (V.state.route === 'book-' + a.dataset.b && !a.closest('.sheet')) {
@@ -635,7 +625,7 @@
     // where it was (a look back, which never moves my place)
     const startAt = done ? (last >= w.from && last < w.to ? last : w.from) : G.resumeAt(b, w, false);
     const takes = [...S.notes.values()].filter((n) => n.b === b.id && n.kind === 'take' && n.wid === w.id).length;
-    const talk = takes + V.unread(b.id, w.id);
+    const talk = takes + (V.mjUnread ? V.mjUnread({ b: b.id, w: w.id }) : 0);
     // Reading first (where it stands, then read / done / discuss), then what it covers and who finished it; the
     // planner's tools and «مقرتش فيه؟» fold behind one quiet row at the end.
     const left = total - seen;
@@ -652,7 +642,7 @@
           <button class="btn big ws-read" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}"${done ? '' : ' data-wird="1"'} data-close>${icon('play', 'flip-rtl')}${startAt > w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('اقرأ الورد', 'Read it')}</button>
           <div class="row-btns two">
           ${D.canWrite() ? (done ? `<button class="btn ghost" data-act="unmark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('close')}${L('شيل علامة خلّصته', 'Unmark done', 'إلغاء علامة الإنهاء')}</button>` : `<button class="btn jade" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('check')}${L('خلّصته', 'Done', 'أنهيته')}</button>`) : ''}
-          <button class="btn ghost" data-act="book-tab" data-b="${esc(b.id)}" data-tab="talk" data-ch="${esc(w.id)}" data-close>${icon('chat')}${L('مجلس الورد', 'Majlis')}${talk ? ` <i class="ws-n">${L.num(talk)}</i>` : ''}</button>
+          <button class="btn ghost" data-act="majlis" data-b="${esc(b.id)}" data-ch="${esc(w.id)}" data-close>${icon('chat')}${L('مجلس الورد', 'Majlis')}${talk ? ` <i class="ws-n">${L.num(talk)}</i>` : ''}</button>
           </div>
         </div>
         <div class="ws-fins"><b>${L('خلّصوه', 'Finished', 'أنهوه')}</b>${fins.length ? `<span class="mavs">${fins.map((x, i) => `<span class="fin${i === 0 ? ' first' : ''}" title="${esc(D.name(x.u))}">${D.avatar(x.u, 'sm')}</span>`).join('')}</span><small>${L.of(fins.length, members.length)}</small>` : `<small>${L('لسه محدش', 'Nobody yet', 'لا أحد بعد')}</small>`}</div>
@@ -674,6 +664,10 @@
      wait  = opened before the messages loaded or before the first refresh from the server (taken again then),
      place = put the list at the «جديد» line again on the next draw. */
   const TH = new Map();
+  // a message to show when its thread is drawn next (key → message id), from V.openMajlis
+  const JUMP = new Map();
+  V.threadKey = (b, ch) => `${b}-${ch}`.replace(/[^a-z0-9_-]/gi, '');
+  V.threadJump = (b, ch, mid) => JUMP.set(V.threadKey(b, ch), mid);
   /* Quiet: messages that come now are not read even at the bottom, and the «جديد» line moves to the first of them:
      the page hidden (phone locked, another app), the picture viewer over it, before the first refresh from the
      server, from the page showing again until the catch-up it starts has landed (`resuming`; 15 s at most, e.g.
@@ -709,7 +703,8 @@
   };
   // a quoted message's words: a picture message with no words of its own reads «📷 صورة» (pics.js)
   const quoteOf = (m) => (A.Pics ? A.Pics.quote(m) : String(m.text || ''));
-  const thMsgs = (b, ch) => S.msgs.filter((m) => m.b === b && (m.ch || 'gen') === ch);
+  // a thread's messages; «المجلس»'s one stream (b '_all', ch = its filter) is every channel's, in time (majlis.js)
+  const thMsgs = (b, ch) => (b === '_all' && V.mjList ? V.mjList(ch) : S.msgs.filter((m) => m.b === b && (m.ch || 'gen') === ch));
   // the same 30px as V.patch keeping a list at its bottom: a message counted read is one it scrolls into view
   const atEnd = (box) => box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
   // a day line's words: «النهارده / امبارح», a weekday this week, else the date (with its year when not this year's)
@@ -743,27 +738,40 @@
     }
   };
   V.thread = (b, ch, opts = {}) => {
-    const key = `${b}-${ch}`.replace(/[^a-z0-9_-]/gi, '');
+    const key = V.threadKey(b, ch);
     const all = thMsgs(b, ch);
     const box = document.getElementById('msgs-' + key);
+    const stream = b === '_all';
     let st = TH.get(key);
     if (!st || !box || st.wait) {
       /* opened now: the first unread is taken once (a thread never opened on this phone has none), once the
          messages have loaded (opened before: taken again when they come). The newest 400 are drawn, or back to
          the first unread and a few before it, so its «جديد» line shows and nothing unseen is marked read. */
-      const seen = U.store.get('seen:' + b + ':' + ch, null);
-      const first = seen ? all.find((m) => m.by !== S.me && m.at > seen) : null;
+      const seen = V.seenAt(b, ch);
+      const first = seen ? all.find((m) => V.isUnread(b, ch, m, seen)) : null;
       st = { b, ch, mark: first ? first.id : '', last: '', pill: 0, extra: 0, flash: null, top: '', wait: held(), place: false };
       const behind = first ? all.length - all.indexOf(first) : 0;
       if (behind > 400) st.extra = behind - 400 + 10;
       TH.set(key, st);
     } else if (quiet()) {
       // came while hidden or from a refresh: the line goes to the first of them (unless an older unread holds it)
-      const seen = U.store.get('seen:' + b + ':' + ch, null);
-      const first = seen ? all.find((m) => m.by !== S.me && m.at > seen) : null;
+      const seen = V.seenAt(b, ch);
+      const first = seen ? all.find((m) => V.isUnread(b, ch, m, seen)) : null;
       if (first && first.id !== st.mark) {
         st.mark = first.id;
         st.place = true;
+      }
+    }
+    // asked to show one message (V.openMajlis with a message: «الجديد ليك», a quote in another place): drawn back to
+    // it when older than the window, lit, and put in view once drawn (V.after below)
+    const jid = !st.wait && JUMP.get(key);
+    if (jid) {
+      JUMP.delete(key);
+      const i = all.findIndex((m) => m.id === jid);
+      if (i >= 0) {
+        st.flash = { id: jid, until: Date.now() + 2400 };
+        st.jump = jid;
+        if (all.length - i > 400 + st.extra) st.extra = all.length - i - 400 + 10;
       }
     }
     const lastM = all[all.length - 1];
@@ -806,27 +814,39 @@
       lastT = m.at;
       const re = m.re ? byId.get(m.re) : null;
       const reacts = Object.entries(m.react || {}).map(([k, us]) => [k, Object.entries(us || {}).filter(([, v]) => v).map(([u]) => u)]).filter(([, us]) => us.length);
-      rows.push(`<div class="msg${m.by === S.me ? ' mine' : ''}${cont ? ' cont' : ''}${m.kind === 'ai' ? ' ai' : ''}${m.id === flash ? ' flash-m' : ''}" data-mid="${esc(m.id)}">
+      // «المجلس» (majlis.js): the message's tag (a book, a portion or a page) as a pill above its words; someone
+      // else's message tagged past my reach is locked («من غير حرق»: no words, no pictures), and so is a quote of one
+      const tag = stream && V.mjTagPill ? V.mjTagPill(m) : '';
+      const lock = V.mjLock ? V.mjLock(m) : '';
+      const reLock = re && V.mjLock && V.mjLock(re);
+      rows.push(`<div class="msg${m.by === S.me ? ' mine' : ''}${cont ? ' cont' : ''}${m.kind === 'ai' ? ' ai' : ''}${m.id === flash ? ' flash-m' : ''}${lock ? ' locked' : ''}" data-mid="${esc(m.id)}">
         ${cont ? '<span class="av-sp"></span>' : D.avatar(m.by, 'sm')}
         <div class="bub">${cont ? '' : `<header><b data-act="member" data-uid="${esc(m.by)}">${esc(D.name(m.by))}</b>${m.kind === 'ai' ? `<span class="kind">${icon('claude')}Claude</span>` : ''}<small>${L.ago(m.at)}</small>${V.editedTag(m)}</header>`}
-          ${re ? `<button type="button" class="re" dir="auto" data-act="msg-jump" data-mid="${esc(re.id)}" aria-label="${L('روح للرسالة دي', 'Go to this message', 'انتقل إلى هذه الرسالة')}"><b>${esc(D.name(re.by))}</b> ${esc(quoteOf(re).slice(0, 90))}</button>` : ''}
+          ${tag}
+          ${lock ? `<p class="mj-lock">${icon('lock')}<span>${lock}</span></p>` : `
+          ${re ? `<button type="button" class="re" dir="auto" data-act="msg-jump" data-mid="${esc(re.id)}" aria-label="${L('روح للرسالة دي', 'Go to this message', 'انتقل إلى هذه الرسالة')}"><b>${esc(D.name(re.by))}</b> ${reLock ? `🔒 ${L('من غير حرق', 'no spoilers', 'بلا حرق')}` : esc(quoteOf(re).slice(0, 90))}</button>` : ''}
           ${m.pics && A.Pics ? A.Pics.bubble(m, ch) : ''}
           ${A.Pics && A.Pics.hideText(m) ? '' : `<p dir="auto">${esc(m.text)}</p>`}
-          ${reacts.length && V.rxPill ? `<div class="reacts">${V.rxPill('msg', m.id, { cls: 'sm' })}</div>` : ''}
+          ${reacts.length && V.rxPill ? `<div class="reacts">${V.rxPill('msg', m.id, { cls: 'sm' })}</div>` : ''}`}
         </div>
-        ${D.canWrite() ? `<button class="ib sm msg-more" data-act="msg-menu" data-mid="${esc(m.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button>` : ''}
+        ${D.canWrite() && !lock ? `<button class="ib sm msg-more" data-act="msg-menu" data-mid="${esc(m.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button>` : ''}
       </div>`);
     }
     const replyTo = V.replyTo && V.replyTo.key === key ? S.msgs.find((x) => x.id === V.replyTo.mid) : null;
-    const tk = `${b}|${ch}`;
+    // the stream: one typing line for all of it; the box writes where its tag says (majlis.js: the tag above the box,
+    // the @ picker, the @ tile and 📷 by the tag's book)
+    const tk = stream ? '_all|all' : `${b}|${ch}`;
     const typing = typingText(tk);
+    const mj = stream && V.mjCompose ? V.mjCompose(key, opts) : null;
+    const wb = mj ? mj.b : b, wch = mj ? mj.ch : ch;
     return `<div class="thread ${opts.cls || ''}${typing ? ' ty' : ''}">
       <div class="msgs" id="msgs-${key}" data-keep-scroll>${rows.length ? rows.join('') : `<div class="empty sm"><span class="star8 faint"></span><p>${opts.empty || L('لسه محدش كتب. قول رأيك!', 'No messages yet. Say something!', 'لم يكتب أحد بعد. شارك برأيك!')}</p></div>`}</div>
       <div class="th-float"><button type="button" class="new-pill" data-act="msgs-end" data-k="${key}"${st.pill ? '' : ' hidden'}>${L('رسايل جديدة', 'New messages', 'رسائل جديدة')} <i>${L.num(st.pill)}</i> ↓</button><p class="typing" data-tk="${esc(tk)}" aria-live="polite"${typing ? '' : ' hidden'}>${typing}</p></div>
-      ${D.canWrite() ? `<form class="composer" data-send data-b="${esc(b)}" data-ch="${esc(ch)}" data-key="${key}">
+      ${D.canWrite() ? `<form class="composer${mj ? ' mj-comp' : ''}" data-send data-b="${esc(wb)}" data-ch="${esc(wch)}" data-key="${key}"${mj ? ` data-stream="1" data-tk="${esc(tk)}"` : ''}>
         ${replyTo ? `<div class="replying">${icon('chat')}<span dir="auto">${L('رد على', 'Replying to', 'ردًا على')} <b>${esc(D.name(replyTo.by))}</b>: ${esc(quoteOf(replyTo).slice(0, 60))}</span><button type="button" class="ib sm" data-act="cancel-reply" aria-label="${L('إلغاء', 'Cancel')}">${icon('close')}</button></div>` : ''}
-        ${A.Pics ? A.Pics.tray(b, ch, key) : ''}
-        ${A.Pics ? A.Pics.button(b, ch, key) : ''}
+        ${mj ? mj.top : ''}
+        ${A.Pics ? A.Pics.tray(wb, wch, key, mj && mj.pl) : ''}
+        ${mj ? mj.tools : A.Pics ? A.Pics.button(b, ch, key) : ''}
         <textarea id="in-${key}" rows="1" dir="auto" maxlength="${U.MAX.msg}" placeholder="${opts.placeholder || L('اكتب رسالة…', 'Write a message…')}"></textarea>
         <button class="btn icon-only" aria-label="${L('ابعت', 'Send', 'أرسل')}">${icon('send', 'flip-rtl')}</button></form>` : ''}
     </div>`;
@@ -844,7 +864,7 @@
       if (p) p.hidden = true;
     }
     // nothing unread: only a thread never opened here starts counting (no write per scroll event)
-    if (!V.unread(st.b, st.ch)) return U.store.get('seen:' + st.b + ':' + st.ch, null) ? undefined : V.markRead(st.b, st.ch);
+    if (!V.unread(st.b, st.ch)) return V.seenAt(st.b, st.ch) ? undefined : V.markRead(st.b, st.ch);
     V.markRead(st.b, st.ch);
     // the unread counts (tab bar, chips) drawn again once
     clearTimeout(navT);
@@ -879,10 +899,20 @@
         const nl = m.querySelector('.new-line');
         m.scrollTop = nl ? Math.min(m.scrollHeight, nl.offsetTop - 8) : m.scrollHeight;
       }
+      // a message asked for (V.openMajlis): a third down the list, lit for a moment
+      if (st && st.jump) {
+        const el = m.querySelector(`.msg[data-mid="${CSS.escape(st.jump)}"]`);
+        st.jump = '';
+        if (el) {
+          m.scrollTop = Math.max(0, el.offsetTop - m.clientHeight / 3);
+          el.classList.add('flash-m');
+          setTimeout(() => el.classList.remove('flash-m'), 2400);
+        }
+      }
       if (m.id.startsWith('msgs-')) readIfEnd(m);
     }
     // left the thread I was typing in (another screen or portion): the typing line goes
-    if (tyOn && !document.querySelector(`[data-send][data-b="${CSS.escape(tyOn.split('|')[0])}"][data-ch="${CSS.escape(tyOn.split('|').slice(1).join('|'))}"]`)) tySet('');
+    if (tyOn && !document.querySelector(`[data-send][data-tk="${CSS.escape(tyOn)}"], [data-send]:not([data-tk])[data-b="${CSS.escape(tyOn.split('|')[0])}"][data-ch="${CSS.escape(tyOn.split('|').slice(1).join('|'))}"]`)) tySet('');
   });
   document.addEventListener('scroll', (e) => e.target.classList && e.target.classList.contains('msgs') && e.target.id.startsWith('msgs-') && readIfEnd(e.target), true);
   V.actions['msgs-end'] = (a) => {
@@ -898,6 +928,8 @@
     if (!st) return;
     const all = thMsgs(st.b, st.ch);
     const i = all.findIndex((m) => m.id === id);
+    // not in what is shown (a filter on «المجلس» leaves it out): the whole stream, at that message
+    if (i < 0 && st.b === '_all' && V.openMajlis && V.mjList && V.mjList('all').some((m) => m.id === id)) return V.openMajlis(null, null, id);
     if (i < 0) return U.toast(L('الرسالة دي مش موجودة هنا', 'That message is not here any more', 'هذه الرسالة لم تعد موجودة هنا'));
     st.flash = { id, until: Date.now() + 2400 };
     if (all.length - i > 400 + st.extra) st.extra = all.length - i - 400 + 10;
@@ -921,7 +953,7 @@
     const f = e.target.matches && e.target.matches('[data-send] textarea') && e.target.form;
     if (!f || D.isPrivate(f.dataset.b)) return;
     if (!e.target.value.trim()) return tySet('');
-    tySet(`${f.dataset.b}|${f.dataset.ch}`);
+    tySet(f.dataset.tk || `${f.dataset.b}|${f.dataset.ch}`);
     tyT = setTimeout(() => tySet(''), 5000);
   });
   document.addEventListener('focusout', (e) => e.target.matches && e.target.matches('[data-send] textarea') && tySet(''));
@@ -932,12 +964,17 @@
     e.preventDefault();
     const ta = f.querySelector('textarea');
     const text = ta.value.trim();
+    // «المجلس»: where the message goes comes from its tag (majlis.js: b and ch for older apps, ref for the tag)
+    const to = f.dataset.stream && V.mjWhere ? V.mjWhere(f.dataset.key) : { b: f.dataset.b, ch: f.dataset.ch };
     // pictures in the tray go with the words (pics.js): the box empties only once they are sent
     if (A.Pics && A.Pics.count(f.dataset.key)) {
+      // pictures belong to a book: with no tag, the picker asks which one first
+      if (!A.Pics.can(to.b)) return V.mjAsk ? V.mjAsk(f.dataset.key) : undefined;
       const re = V.replyTo && V.replyTo.key === f.dataset.key ? V.replyTo.mid : '';
       tySet('');
-      const sent = await A.Pics.send({ b: f.dataset.b, ch: f.dataset.ch, key: f.dataset.key, text, re });
+      const sent = await A.Pics.send({ b: to.b, ch: to.ch, key: f.dataset.key, text, re, ref: to.ref, pl: to.pl });
       if (!sent) return;
+      if (to.ref && V.mjSent) V.mjSent(f.dataset.key);
       const t2 = document.querySelector(`[data-send][data-key="${CSS.escape(f.dataset.key)}"] textarea`) || ta;
       if (t2.value.trim() === text) (t2.value = ''), (t2.style.height = '');
       if (re) V.replyTo = null;
@@ -953,9 +990,12 @@
     const re = V.replyTo && V.replyTo.key === f.dataset.key ? V.replyTo.mid : '';
     V.replyTo = null;
     const id = D.newId();
+    // the tag goes with this message (the box goes back to the filter's, if any; put back if it isn't sent)
+    const untag = to.ref && V.mjSent ? V.mjSent(f.dataset.key) : null;
     try {
-      await D.set(`msgs/${id}`, { b: f.dataset.b, ch: f.dataset.ch, by: S.me, text, at: U.nowIso(), re, react: {} });
+      await D.set(`msgs/${id}`, Object.assign({ b: to.b, ch: to.ch, by: S.me, text, at: U.nowIso(), re, react: {} }, to.ref ? { ref: to.ref } : {}));
     } catch (err) {
+      if (untag) untag();
       // not sent (no connection…): the text goes back in the box so nothing typed is lost (D.set already warned)
       V.restoreText(document.querySelector(`[data-send][data-key="${CSS.escape(f.dataset.key)}"] textarea`) || ta, text);
       return;
@@ -984,7 +1024,10 @@
   V.actions['msg-menu'] = (a) => {
     const m = S.msgs.find((x) => x.id === a.dataset.mid);
     if (!m) return;
-    const key = `${m.b}-${m.ch || 'gen'}`.replace(/[^a-z0-9_-]/gi, '');
+    // the thread it is drawn in (the stream's key, not the message's channel)
+    const at = a.closest ? a : document.querySelector(`.msg[data-mid="${CSS.escape(m.id)}"]`);
+    const box = at && at.closest('.msgs');
+    const key = box && box.id.startsWith('msgs-') ? box.id.slice(5) : V.threadKey(m.b, m.ch || 'gen');
     const anchor = document.querySelector(`.msg[data-mid="${CSS.escape(m.id)}"] .bub`) || a;
     const items = V.rxOpen ? [{ ic: 'heart', t: `👍❤️😂 ${L('تفاعل', 'React', 'تفاعل')}`, fn: () => setTimeout(() => V.rxOpen(anchor, 'msg', m.id), 250) }] : [];
     items.unshift({ ic: 'chat', t: L('رد', 'Reply'), fn: () => { V.replyTo = { key, mid: m.id }; V.render(); setTimeout(() => { const t = document.getElementById('in-' + key); t && t.focus(); }, 50); } });
@@ -1012,26 +1055,13 @@
     V.render();
   };
 
-  function talkTab(b, ch) {
-    const ws = G.wirds(b);
-    const gcur = G.groupCurrent(b);
-    // the discussion is by portion only (owner, 2026-11-28: the per-chapter one was taken out)
-    ch = ch || (gcur ? gcur.id : 'gen');
-    if (ch !== 'gen' && !ws.find((w) => w.id === ch)) ch = 'gen';
-    const w = ws.find((x) => x.id === ch);
-    const chips = [['gen', L('عام', 'General')], ...ws.map((x) => [x.id, L(`الورد ${L.num(x.n)}`, `Portion ${x.n}`)])];
-    const takes = w ? [...S.notes.values()].filter((n) => n.b === b.id && n.kind === 'take' && n.wid === w.id).sort((x, y) => String(x.at).localeCompare(String(y.at))) : [];
+  /* A portion's takeaways («خلاصات الورد ٣»): above «المجلس» when it shows that portion's messages (majlis.js). */
+  V.takesBlock = (b, w) => {
+    const takes = [...S.notes.values()].filter((n) => n.b === b.id && n.kind === 'take' && n.wid === w.id).sort((x, y) => String(x.at).localeCompare(String(y.at)));
     const myTake = takes.find((n) => n.by === S.me);
-    return `${V.voiceRow ? V.voiceRow() : ''}<div class="chips scroll talk-chips" role="tablist">${chips
-      .map(([k, t]) => {
-        const u = V.unread(b.id, k);
-        return `<button class="chip${k === ch ? ' on' : ''}${gcur && gcur.id === k ? ' cur' : ''}" data-act="book-tab" data-b="${esc(b.id)}" data-tab="talk" data-ch="${esc(k)}">${t}${u ? `<i class="nv-b">${L.num(u)}</i>` : ''}</button>`;
-      })
-      .join('')}</div>
-      ${w ? `<section class="takes"><header><h3>${icon('sparkle')}${L(`خلاصات الورد ${L.num(w.n)}`, `Takeaways • Portion ${w.n}`)}</h3><small class="muted">${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}</small>${D.canWrite() ? `<button class="btn sm ghost" data-act="write-take" data-b="${esc(b.id)}" data-w="${esc(w.id)}" ${myTake ? `data-nid="${esc(myTake.id)}"` : ''}>${myTake ? L('عدّل خلاصتي', 'Edit mine') : L('اكتب خلاصتك', 'Write yours')}</button>` : ''}</header>
-        ${takes.length ? `<div class="take-list">${takes.map((n) => V.noteCard(n)).join('')}</div>` : `<p class="muted sm">${L('لما تخلّص الورد اكتب أهم فكرة خرجت بيها.', 'When you finish the portion, share the main idea you took away.', 'عندما تنهي الورد، اكتب أهم فكرة خرجت بها.')}</p>`}</section>` : ''}
-      ${V.thread(b.id, ch, { placeholder: w ? L(`اكتب رأيك في الورد ${L.num(w.n)}…`, `Your thoughts on portion ${w.n}…`) : L('اكتب للحلقة عن الكتاب…', 'Write to the circle about this book…') })}`;
-  }
+    return `<section class="takes"><header><h3>${icon('sparkle')}${L(`خلاصات الورد ${L.num(w.n)}`, `Takeaways • Portion ${w.n}`)}</h3><small class="muted">${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}</small>${D.canWrite() ? `<button class="btn sm ghost" data-act="write-take" data-b="${esc(b.id)}" data-w="${esc(w.id)}" ${myTake ? `data-nid="${esc(myTake.id)}"` : ''}>${myTake ? L('عدّل خلاصتي', 'Edit mine') : L('اكتب خلاصتك', 'Write yours')}</button>` : ''}</header>
+        ${takes.length ? `<div class="take-list">${takes.map((n) => V.noteCard(n)).join('')}</div>` : `<p class="muted sm">${L('لما تخلّص الورد اكتب أهم فكرة خرجت بيها.', 'When you finish the portion, share the main idea you took away.', 'عندما تنهي الورد، اكتب أهم فكرة خرجت بها.')}</p>`}</section>`;
+  };
   V.actions['write-take'] = (a) => V.writeTake(a.dataset.b, a.dataset.w, a.dataset.nid ? S.notes.get(a.dataset.nid) : null);
 
   function notesTab(b, opts) {
@@ -2491,7 +2521,7 @@
           if (e.target.closest('[data-share]')) {
             const w = G.wirds(b).find((x) => page >= x.from && page <= x.to);
             const out = body.querySelector('#ask-out');
-            await D.set(`msgs/${D.newId()}`, { b: bookId, ch: w ? w.id : 'gen', by: S.me, kind: 'ai', text: `${L('سألت Claude عن ص', 'Asked Claude about p.')} ${L.num(page)}: «${out.dataset.q}»\n\n${out.textContent}`.slice(0, 2000), at: U.nowIso(), re: '', react: {} });
+            await D.set(`msgs/${D.newId()}`, { b: bookId, ch: w ? w.id : 'gen', by: S.me, kind: 'ai', text: `${L('سألت Claude عن ص', 'Asked Claude about p.')} ${L.num(page)}: «${out.dataset.q}»\n\n${out.textContent}`.slice(0, 2000), at: U.nowIso(), re: '', react: {}, ref: { b: bookId, p: page } }); // tagged with its page («المجلس»)
             api.close();
             U.toast(L('اتشاركت في المجلس', 'Shared in the Majlis', 'تمت المشاركة في المجلس'));
           }

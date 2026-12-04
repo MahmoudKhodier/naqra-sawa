@@ -444,7 +444,7 @@ async function pickOpt(p, act, v) {
       await H.shot(p, 'r07b-long-note');
       await closeSheets(p);
       // a chat message and a takeaway of the same length
-      await p.evaluate((id) => window.A.V.go('book-' + id, { tab: 'talk', ch: 'gen' }), bid);
+      await p.evaluate((id) => window.A.V.openMajlis(id), bid); // «المجلس» on this book (round 50)
       await T(400);
       await p.focus('textarea[id^="in-"]');
       await p.keyboard.insertText(text);
@@ -997,7 +997,7 @@ async function pickOpt(p, act, v) {
       assert(s === true, 'keep-awake not requested: ' + s);
     }, ['open', 'cdp']);
 
-    await step('Book discussion: every portion button opens that portion (also from the path), threads stay separate', async () => {
+    await step('Book discussion («المجلس», round 50): a portion\'s filter shows only its messages (also from the path), the box tagged with it', async () => {
       if (await p.evaluate(() => window.A.R.isOpen())) {
         await showBars(p);
         await p.click('.rd [data-act="close"]');
@@ -1005,45 +1005,30 @@ async function pickOpt(p, act, v) {
       }
       await closeSheets(p);
       const bid = ctx.book.id;
-      await p.evaluate((id) => window.A.V.go('book-' + id, { tab: 'talk' }), bid);
-      await T(500);
-      const on = () => p.$eval('.talk-chips .chip.on', (e) => e.dataset.ch);
       const ws = ctx.book.wirds;
-      const first = await on();
-      await p.click(`.talk-chips .chip[data-ch="${ws[0].id}"]`);
-      await T(400);
-      assert((await on()) === ws[0].id, `tapping portion 1 left ${await on()} selected (was ${first})`);
+      const body = () => p.evaluate(() => document.querySelector('.circle-body').textContent);
+      await p.evaluate(([id, w]) => window.A.V.openMajlis(id, w), [bid, ws[0].id]);
+      await p.waitForSelector('.mj-filter');
       await p.fill('textarea[id^="in-"]', 'رسالة في الورد الأول');
       await p.click('.composer button.btn'); // on a phone Enter makes a new line; the button sends
-      await T(600);
-      await p.click(`.talk-chips .chip[data-ch="${ws[1].id}"]`);
+      await until(p, 'sent to portion 1', ([b, w]) => window.A.S.msgs.some((m) => m.text === 'رسالة في الورد الأول' && m.b === b && m.ch === w), [bid, ws[0].id], 6000);
+      await p.evaluate(([id, w]) => window.A.V.openMajlis(id, w), [bid, ws[1].id]);
       await T(400);
-      assert((await on()) === ws[1].id, 'tapping portion 2 did not select it');
-      const leak = await p.evaluate(() => /رسالة في الورد الأول/.test(document.querySelector('.tabpane').textContent));
-      assert(!leak, "portion 1's message shows in portion 2");
-      await p.click(`.talk-chips .chip[data-ch="${ws[0].id}"]`);
+      assert(!/رسالة في الورد الأول/.test(await body()), "portion 1's message shows under portion 2");
+      await p.evaluate(([id, w]) => window.A.V.openMajlis(id, w), [bid, ws[0].id]);
       await T(400);
-      const back = await p.evaluate(() => /رسالة في الورد الأول/.test(document.querySelector('.tabpane').textContent));
-      assert(back, "portion 1's message is missing when going back");
-      await p.click(`.talk-chips .chip[data-ch="gen"]`);
-      await T(300);
-      assert((await on()) === 'gen', 'the General chip did not select');
-      // from the portions path: portion 5 → sheet → its discussion
+      assert(/رسالة في الورد الأول/.test(await body()), "portion 1's message is missing when going back");
+      // from the portions path: portion 5 → sheet → its «المجلس»
       await p.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bid);
       await T(400);
       await p.click(`.wc-c:not(.cont)[data-w="${ws[4].id}"]`);
       await p.waitForSelector('.wsheet', { timeout: 4000 });
-      await p.click('.wsheet [data-act="book-tab"]');
+      await p.click('.wsheet [data-act="majlis"]');
       await T(600);
-      assert((await on()) === ws[4].id, 'the portion sheet opened the wrong discussion: ' + (await on()));
-      const inView = await p.evaluate(() => {
-        const row = document.querySelector('.talk-chips').getBoundingClientRect();
-        const c = document.querySelector('.talk-chips .chip.on').getBoundingClientRect();
-        return c.left >= row.left - 1 && c.right <= row.right + 1;
-      });
-      assert(inView, 'the selected portion chip is scrolled out of view');
+      const opts = await p.evaluate(() => window.A.V.state.opts);
+      assert(opts.mb === bid && opts.mw === ws[4].id, 'the portion sheet opened the wrong filter: ' + JSON.stringify(opts));
       await H.shot(p, 'r11-portion-talk');
-      return `${ws.length} portions; chips and the path open the right thread`;
+      return `${ws.length} portions; the filter and the path open the right messages`;
     }, ['open']);
 
     await step('Rename a book from the pencil by its title; the Reading settings change the reader', async () => {
