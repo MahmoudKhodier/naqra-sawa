@@ -65,6 +65,11 @@
     <!-- In-app updates: hand a downloaded APK of this app to the system installer. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Voice notes in «المجلس» (voice.js): the WebView's getUserMedia. Capacitor's BridgeWebChromeClient asks for
+         RECORD_AUDIO and MODIFY_AUDIO_SETTINGS at run time and grants the page the mic only when both are granted,
+         so both are declared (MODIFY_AUDIO_SETTINGS is a normal permission: granted with the install). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <!-- Local reading reminders (@capacitor/local-notifications). The plugin's own manifest declares these too;
          they are listed here so the app's needs are visible in one place. -->

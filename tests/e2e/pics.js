@@ -951,12 +951,12 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       assert(r3[0] === 'doc:refused', 'after deleting, the doc: ' + r3.join(','));
       const u1 = await a.evaluate(() => window.A.P.pics.usage());
       assert(u1.today >= 30, 'usage after deleting: ' + JSON.stringify(u1));
-      // the tray: sending says «٣٠ صورة في اليوم» and keeps the pictures
+      // the tray: sending says «٣٠ صورة ورسالة صوتية في اليوم» (pictures and voice share the 30) and keeps the pictures
       await openTalk(a, bid, 'gen');
       await trayReady(a, key, 2); // the two left in the tray by the dark pictures above
       await a.evaluate(() => { const t = document.getElementById('toasts'); if (t) t.innerHTML = ''; });
       await a.click(`[data-send][data-key="${key}"] button.btn`);
-      await until(a, 'the toast', () => /٣٠ صورة في اليوم/.test(document.getElementById('toasts').textContent), null, 10000);
+      await until(a, 'the toast', () => /٣٠ صورة ورسالة صوتية في اليوم/.test(document.getElementById('toasts').textContent), null, 10000);
       assert((await a.$$eval('.pic-tray .pt-it', (e) => e.length)) === 2, 'the tray emptied');
       await a.click('.pic-tray .pt-it:first-of-type .pt-x');
       await a.click('.pic-tray .pt-it:first-of-type .pt-x');

@@ -105,6 +105,11 @@
       ar: { one: 'صورة واحدة', two: 'صورتين', two_nom: 'صورتان', few: '{n} صور', many: '{n} صورة', other: '{n} صورة' },
       en: { one: '1 picture', other: '{n} pictures' },
     },
+    voice: {
+      eg: { one: 'رسالة صوتية واحدة', two: 'رسالتين صوتيتين', few: '{n} رسايل صوتية', other: '{n} رسالة صوتية' },
+      ar: { one: 'رسالة صوتية واحدة', two: 'رسالتين صوتيتين', two_nom: 'رسالتان صوتيتان', few: '{n} رسائل صوتية', other: '{n} رسالة صوتية' },
+      en: { one: '1 voice message', other: '{n} voice messages' },
+    },
     file: {
       eg: { one: 'ملف واحد', two: 'ملفين', few: '{n} ملفات', other: '{n} ملف' },
       ar: { one: 'ملف واحد', two: 'ملفين', two_nom: 'ملفان', few: '{n} ملفات', many: '{n} ملفًا', other: '{n} ملف' },

@@ -440,9 +440,9 @@
     k === 'day'
       ? n > 0
         ? L(`فاضلك ${L.count(n, 'picture')} بس النهارده (الحد ٣٠ صورة في اليوم).`, `Only ${L.count(n, 'picture')} left for today (30 a day at most).`, `بقي لك ${L.count(n, 'picture')} فقط اليوم (الحد ٣٠ صورة في اليوم).`)
-        : L('خلّصت صور النهارده (٣٠ صورة في اليوم). جرّب بكرة.', "You've used today's pictures (30 a day). Try tomorrow.", 'استهلكت صور اليوم (٣٠ صورة في اليوم). حاول غدًا.')
+        : L('خلّصت النهارده: ٣٠ صورة ورسالة صوتية في اليوم. جرّب بكرة.', "You've used today's 30 pictures and voice messages. Try tomorrow.", 'استهلكت حدّ اليوم: ٣٠ صورة ورسالة صوتية في اليوم. حاول غدًا.')
       : k === 'circle'
-        ? L('مساحة صور الحلقة خلصت (٢٠٠ ميجا). اطلب من صاحب الحلقة أو المشرف يمسح صور قديمة.', "The circle's picture space is full (200 MB). Ask the owner or an admin to delete some old pictures.", 'امتلأت مساحة صور الحلقة (٢٠٠ ميغابايت). اطلب من صاحب الحلقة أو المشرف حذف صور قديمة.')
+        ? L('مساحة الصور والصوت في الحلقة خلصت (٢٠٠ ميجا). اطلب من صاحب الحلقة أو المشرف يمسح حاجات قديمة.', "The circle's space for pictures and voice is full (200 MB). Ask the owner or an admin to delete some old ones.", 'امتلأت مساحة الصور والصوت في الحلقة (٢٠٠ ميغابايت). اطلب من صاحب الحلقة أو المشرف حذف بعض القديم.')
         : L('مساحة صورك خلصت (٥٠ ميجا). امسح صور قديمة من «صوري» وجرّب تاني.', 'Your picture space is full (50 MB). Delete some old ones from “My pictures” and try again.', 'امتلأت مساحة صورك (٥٠ ميغابايت). احذف صورًا قديمة من «صوري» وحاول مرة أخرى.');
   const offMsg = () => L('محتاج إنترنت عشان الصور تتبعت. هتفضل مستنية هنا.', 'Pictures need the internet to send. They will wait here.', 'تحتاج الصور إلى الإنترنت لتُرسَل. ستبقى هنا بانتظارك.');
   const goneMsg = () => L('الصور مش متاحة دلوقتي. جرّب بعدين.', "Pictures aren't available right now. Try later.", 'الصور غير متاحة الآن. حاول لاحقًا.');
@@ -1084,7 +1084,7 @@
   };
   /* The circle details sheet (owner and admins): «صور الحلقة: …» and, for the owner, the sweep. */
   Pics.usageHtml = () =>
-    P.pics ? `<div class="ec-pics" id="ec-pics"><span class="ecp-t">${icon('image')}<span>${L('صور الحلقة', "The circle's pictures", 'صور الحلقة')}</span></span><small class="muted ecp-u">…</small>${S.isOwner ? `<button type="button" class="btn ghost sm ecp-sweep" data-act="pics-sweep">${icon('refresh')}${L('نضّف ملفات الصور اللي ملهاش صورة', 'Clean up picture files no picture uses', 'نظّف ملفات الصور التي لا تتبع أي صورة')}</button>` : ''}</div>` : '';
+    P.pics ? `<div class="ec-pics" id="ec-pics"><span class="ecp-t">${icon('image')}<span>${L('الصور والصوت في الحلقة', "The circle's pictures and voice", 'الصور والصوت في الحلقة')}</span></span><small class="muted ecp-u">…</small>${S.isOwner ? `<button type="button" class="btn ghost sm ecp-sweep" data-act="pics-sweep">${icon('refresh')}${L('نضّف الملفات اللي ملهاش صورة ولا رسالة', 'Clean up files no picture or message uses', 'نظّف الملفات التي لا تتبع صورة ولا رسالة')}</button>` : ''}</div>` : '';
   Pics.usageFill = async (root) => {
     const el = root && root.querySelector('#ec-pics .ecp-u');
     if (!el) return;
