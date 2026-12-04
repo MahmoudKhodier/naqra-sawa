@@ -67,4 +67,11 @@
 .bp-tabrow > .tabs { flex: 1 1 auto; min-width: 0; border-bottom: 0; margin-bottom: 0; }
 .bp-tabrow > .bp-mj { flex: none; gap: 4px; min-height: 40px; padding: 0 12px; margin-bottom: 4px; font-size: var(--fs-body); }
 .bp-mj .nv-b { position: static; margin-inline-start: 2px; }
-@media (max-width: 380px) { .bp-tabrow > .bp-mj { padding: 0 8px; } }
+/* phones: with «الصور» there are four tabs, so the button is 💬 (+ its count) and the tabs sit closer (its name stays in aria-label) */
+@media (max-width: 480px) {
+  .bp-tabrow { gap: 4px; }
+  .bp-tabrow > .bp-mj { min-width: 44px; padding: 0 8px; justify-content: center; }
+  .bp-mj .bp-mj-t { display: none; }
+  .bp-tabrow > .tabs { gap: 0; }
+  .bp-tabrow > .tabs .tab { padding-inline: 6px; }
+}

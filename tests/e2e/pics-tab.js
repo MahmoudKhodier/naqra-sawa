@@ -28,7 +28,7 @@ function loadPlaywright() {
 }
 const { chromium } = loadPlaywright();
 const PDF = path.join(H.FIXTURES, 'arabic-40.pdf');
-const OUT = process.env.SHOTS_DIR ? path.resolve(process.env.SHOTS_DIR) : path.join(H.SHOTS, 'pics-tab');
+let OUT = process.env.SHOTS_DIR ? path.resolve(process.env.SHOTS_DIR) : path.join(H.SHOTS, 'pics-tab');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'naqra-ptab-'));
 const T = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
@@ -217,11 +217,18 @@ const viewerMenu = async (p) => {
 
     await step('The tab: «الصور» beside «التقدّم»; empty, it says what it is for and offers «ضيف صورة»', async () => {
       await openTab(a, bid);
-      const tabs = await a.$$eval('.bookpage [role="tab"]', (x) => x.map((e) => e.dataset.tab));
-      assert(tabs.join() === 'plan,talk,notes,people,pics', 'tabs: ' + tabs.join());
+      const tabs = await a.$$eval('.bookpage nav.tabs [role="tab"]', (x) => x.map((e) => e.dataset.tab));
+      assert(tabs.join() === 'plan,notes,people,pics', 'tabs: ' + tabs.join());
+      // «النقاش» left the tabs for «💬 المجلس» at the end of the same row (round 50); the row fits, no sideways slide
+      const row = await a.$eval('.bookpage .bp-tabrow', (r) => {
+        const btn = r.querySelector(':scope > .bp-mj[data-act="majlis"]'), rr = r.getBoundingClientRect();
+        const out = btn ? btn.getBoundingClientRect() : null;
+        return { btn: !!btn, inside: !!out && out.left >= rr.left - 1 && out.right <= rr.right + 1, page: document.documentElement.scrollWidth <= innerWidth + 1 };
+      });
+      assert(row.btn && row.inside && row.page, 'the «المجلس» button beside the tabs: ' + JSON.stringify(row));
       const t = await a.textContent('#screen .ptab');
       assert(/لسه مفيش صور/.test(t) && (await a.$('#screen .ptab [data-act="pic-add"]')), 'empty tab: ' + t);
-      return 'five tabs';
+      return 'four tabs + «المجلس»';
     });
 
     await step('«＋ ضيف صورة» from the tab: the sheet (camera + gallery, captions, 📍 «الصورة دي عن إيه؟»); no message is made', async () => {
@@ -422,10 +429,11 @@ const viewerMenu = async (p) => {
       return 'deleted';
     });
 
-    await step('«روح للمجلس»: only for a picture sent in «المجلس»; it opens that thread at the message', async () => {
-      const key = (bid + '-gen').replace(/[^a-z0-9_-]/gi, '');
+    await step('«روح للمجلس»: only for a picture sent in «المجلس»; it opens the stream at the message', async () => {
+      // the book's filter in the one stream (round 50): its box is tagged with the book, so 📷 is there
+      const key = ('_all-b' + bid).replace(/[^a-z0-9_-]/gi, '');
       await closeAll(a);
-      await a.evaluate((x) => window.A.V.go('book-' + x, { tab: 'talk', ch: 'gen' }), bid);
+      await a.evaluate((x) => window.A.V.openMajlis(x, 'gen'), bid);
       await a.waitForSelector(`[data-send][data-key="${key}"] [data-act="pic-tray"]`);
       await a.click(`[data-send][data-key="${key}"] [data-act="pic-tray"]`);
       await a.waitForSelector(`.pic-tray[data-key="tray-${key}"] input[data-pic-in]:not([capture])`, { state: 'attached' });
@@ -442,9 +450,30 @@ const viewerMenu = async (p) => {
       const items = await viewerMenu(a);
       assert(items.includes('pxm-majlis'), 'no «روح للمجلس»: ' + items.join());
       await a.click('.menu-sheet .mi.pxm-majlis');
-      await until(a, 'the thread', () => (window.A.V.state.opts || {}).tab === 'talk' && !document.querySelector('.pxv'));
+      await until(a, 'the stream', (x) => { const o = window.A.V.state.opts || {}; return window.A.V.state.route === 'circle' && o.seg === 'chat' && o.mb === x && !document.querySelector('.pxv'); }, bid);
+      await until(a, 'in view', (id) => {
+        const el = document.querySelector(`.msg[data-mid="${id}"]`), box = el && el.closest('.msgs');
+        if (!el || !box) return false;
+        const r = el.getBoundingClientRect(), q = box.getBoundingClientRect();
+        return r.bottom > q.top && r.top < q.bottom;
+      }, m.id, 5000);
       await until(a, 'lit', (id) => !!document.querySelector(`.msg[data-mid="${id}"].flash-m`), m.id, 5000);
       return 'jumped to ' + m.id;
+    });
+
+    await step('360px: the four tabs (counts on «الصور» and «الملاحظات») and «💬 المجلس» share one row, every tab whole', async () => {
+      await a.setViewportSize({ width: 360, height: 780 });
+      await openTab(a, bid);
+      const r = await a.$eval('.bookpage .bp-tabrow', (row) => {
+        const nav = row.querySelector('nav.tabs'), q = nav.getBoundingClientRect(), btn = row.querySelector('.bp-mj').getBoundingClientRect(), rr = row.getBoundingClientRect();
+        const cut = [...nav.querySelectorAll('[role="tab"]')].filter((t) => { const b = t.getBoundingClientRect(); return b.left < q.left - 1 || b.right > q.right + 1; }).map((t) => t.dataset.tab);
+        return { cut, w: [nav.scrollWidth, nav.clientWidth, Math.round(btn.width)], slides: nav.scrollWidth > nav.clientWidth + 1, btn: btn.left >= rr.left - 1 && btn.right <= rr.right + 1, page: document.documentElement.scrollWidth <= innerWidth + 1 };
+      });
+      const prev = OUT;
+      try { if (process.env.M360_DIR) OUT = process.env.M360_DIR; await pic(a, 'merged-360'); } finally { OUT = prev; }
+      await a.setViewportSize({ width: 390, height: 844 });
+      assert(!r.cut.length && !r.slides && r.btn && r.page, 'crowded at 360: ' + JSON.stringify(r));
+      return 'fits';
     });
 
     await step('The reader: 📷 at the first page of a place (p. 5 «٧», p. 12 one); a tap lists or opens; ⋯ «ضيف صورة للصفحة دي»; the panel\'s «الصور» tab; the eye\'s «صور» hides them', async () => {

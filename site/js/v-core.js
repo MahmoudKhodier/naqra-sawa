@@ -319,6 +319,20 @@
       let found = null;
       if (key) for (let n = cur; n; n = n.nextSibling) if (same(n, k)) { found = n; break; }
       if (found) {
+        // the focused box with only unkeyed nodes before it (a tile that went, e.g. 🎙 when a message loses its book):
+        // drop those rather than move the box, since moving it blurs it and the rest of what is being typed is lost
+        let plain = found.contains(document.activeElement);
+        for (let n = cur; n !== found; n = n.nextSibling) if (keyOf(n)) { plain = false; break; }
+        if (plain) {
+          while (cur !== found) {
+            const nx = cur.nextSibling;
+            a.removeChild(cur);
+            cur = nx;
+          }
+          morphNode(found, k);
+          cur = found.nextSibling;
+          continue;
+        }
         a.insertBefore(found, cur);
         morphNode(found, k);
       } else a.insertBefore(k, cur);
