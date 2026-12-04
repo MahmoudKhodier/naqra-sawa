@@ -105,11 +105,12 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
 (async () => {
   const env = await H.start();
   const browser = await chromium.launch();
-  let a, b, bid, cid, keyGen, old, bUid;
+  let a, b, bid, cid, keyGen, old, bUid, ctxA;
   try {
     await step('Owner and a member, a book with a plan', async () => {
       const A = await H.newUser(browser, env, 'ca@test.local', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
       a = A.page;
+      ctxA = A.context;
       await a.fill('#cn-name', 'حلقة المجلس');
       await a.click('#circle-new button');
       await a.waitForSelector('#join-name', { timeout: 20000 });
@@ -311,6 +312,41 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       assert(!(await b.$('.voice-row')), 'row still in «المجلس»');
     });
 
+    await step('An Arabic path: stored as its parsed link and still shown; one too long once stored is refused with its own words', async () => {
+      const arab = 'https://meet.jit.si/حلقة-القراءة-بتاعتنا';
+      const want = await a.evaluate((u) => new URL(u).href, arab);
+      await openEdit(a);
+      await a.fill('#ec-vurl', arab);
+      await saveEdit(a);
+      await landed(env, cid, (st) => st.voice && st.voice.url === want, 'the Arabic link');
+      await until(b, 'the member has it', (u) => ((window.A.S.circle || {}).voice || {}).url === u, want);
+      await closeAll(b);
+      await b.evaluate(() => window.A.V.go('circle'));
+      await b.waitForSelector('.circle > .voice-row');
+      assert((await b.$eval('.voice-row', (e) => e.getAttribute('href'))) === want, 'the row\'s link');
+      // 50 Arabic letters: 70 typed, 320 once stored
+      const long = 'https://meet.jit.si/' + 'ق'.repeat(50);
+      const chk = await a.evaluate((u) => ({ typed: u.length, stored: new URL(u).href.length, ok: window.A.V.voiceOk(u) }), long);
+      assert(chk.typed <= 300 && chk.stored > 300 && !chk.ok, 'V.voiceOk: ' + JSON.stringify(chk));
+      await openEdit(a);
+      await a.fill('#ec-vurl', long);
+      await saveEdit(a);
+      await T(250);
+      assert(await a.$('#ec-form'), 'the sheet closed');
+      const msg = await a.$eval('#ec-v-err', (e) => (e.hidden ? '' : e.textContent));
+      assert(/طويل/.test(msg), 'error: ' + msg);
+      await a.evaluate(() => document.querySelector('#ec-form .ec-voice').scrollIntoView({ block: 'center' }));
+      await pic(a, 'r1-setting-too-long');
+      let st = await settings(env, cid);
+      assert(st.voice && st.voice.url === want, 'changed: ' + JSON.stringify(st.voice));
+      // cleared again for what follows
+      await a.click('[data-v-clear]');
+      await saveEdit(a);
+      await landed(env, cid, (st) => !('voice' in st), 'cleared');
+      await until(b, 'the member lost it', () => !(window.A.S.circle || {}).voice);
+      await closeAll(a);
+    });
+
     await step('Two admins: a form opened before the other adds (or removes) the room, saved with only the motto, leaves the room as it is', async () => {
       const err = await a.evaluate(([c, u]) => window.A.P.setRole(c, u, 'admin').then(() => '', (e) => String(e.message || e)), [cid, bUid]);
       assert(!err, 'setRole: ' + err);
@@ -482,36 +518,83 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       });
     });
 
-    await step('Opened before the messages load (a cold open): nothing is marked read, «جديد» is placed when they come', async () => {
+    await step('A real cold open: the app opens from its cache and the refresh brings what came meanwhile; «جديد» on the first of them, nothing read before', async () => {
+      // read to the end, the cache saved, then the app closed
+      await openTalk(a, bid, 'gen');
+      await a.evaluate((k) => { const m = document.getElementById('msgs-' + k); m.scrollTop = m.scrollHeight; }, keyGen);
+      await until(a, 'read', (id) => window.A.V.unread(id, 'gen') === 0, bid);
       await closeAll(a);
       await a.evaluate(() => window.A.V.go('books'));
-      await T(300);
-      const ids2 = await post(b, [{ b: bid, text: 'رسالة وصلت والتطبيق مقفول.' }, { b: bid, text: 'وكمان دي.' }]);
-      await until(a, 'two unread', (id) => window.A.V.unread(id, 'gen') === 2, bid);
+      await T(2500);
       const seen0 = await a.evaluate((id) => window.A.U.store.get('seen:' + id + ':gen', null), bid);
-      // as when the app opens straight onto «المجلس»: the screen is drawn before the messages have come
-      await a.evaluate((id) => {
-        const { S, V } = window.A;
-        window.__msgs = S.msgs;
-        S.msgs = [];
-        S.loaded.msgs = false;
-        V.go('book-' + id, { tab: 'talk', ch: 'gen' });
-      }, bid);
+      await a.close();
+      const ids2 = await post(b, [{ b: bid, text: 'رسالة وصلت والتطبيق مقفول.' }, { b: bid, text: 'وكمان دي.' }, { b: bid, text: 'وتالتة.' }]);
+      // opened again on a slow connection: the refresh of the circle's rows takes 4 s
+      a = H.attachErrors(await ctxA.newPage());
+      let slow = true;
+      await a.route('**/rest/v1/__query', async (route) => {
+        let q = {};
+        try {
+          q = JSON.parse(route.request().postData() || '{}');
+        } catch (e) {}
+        // the catch-up read of the circle's rows (deltaSync)
+        if (slow && q.table === 'docs' && q.method === 'select') await T(4000);
+        route.continue().catch(() => {});
+      });
+      await a.goto(env.siteUrl, { waitUntil: 'load' });
+      await a.waitForSelector('.shell #screen', { timeout: 20000 });
+      await a.addStyleTag({ content: '#toasts { display: none !important; }' });
+      await a.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
+      const state = await a.evaluate(() => ({ loaded: !!window.A.S.loaded.msgs, fresh: window.A.D.fresh() }));
+      assert(state.loaded && !state.fresh, 'not the cached state: ' + JSON.stringify(state));
+      await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'talk', ch: 'gen' }), bid);
       await a.waitForSelector('.talk-chips');
       await T(800);
-      const cold = await a.evaluate((id) => ({ seen: window.A.U.store.get('seen:' + id + ':gen', null), nl: !!document.querySelector('.new-line') }), bid);
-      await a.evaluate(() => {
-        const { S, D } = window.A;
-        S.msgs = window.__msgs;
-        S.loaded.msgs = true;
-        D.bump();
-      });
-      await until(a, '«جديد» before the first of the two', ([k, id]) => {
+      const cold = await a.evaluate((id) => ({ fresh: window.A.D.fresh(), seen: window.A.U.store.get('seen:' + id + ':gen', null), nl: !!document.querySelector('.new-line') }), bid);
+      assert(!cold.fresh, 'the refresh was not slow');
+      await until(a, 'the refresh', () => window.A.D.fresh(), null, 15000);
+      slow = false;
+      await until(a, '«جديد» before the first of the three', ([k, id]) => {
         const e = document.querySelector(`#msgs-${k} .new-line`);
         return !!(e && e.nextElementSibling && e.nextElementSibling.dataset.mid === id);
       }, [keyGen, ids2[0]]);
-      assert(cold.seen === seen0, `marked read before the messages came: ${cold.seen} (was ${seen0})`);
-      assert(!cold.nl, 'a «جديد» line with no messages');
+      const unread = await a.evaluate((id) => window.A.V.unread(id, 'gen'), bid);
+      assert(cold.seen === seen0, `marked read before the refresh: ${cold.seen} (was ${seen0})`);
+      assert(!cold.nl, 'a «جديد» line before the refresh');
+      assert(unread === 3, 'read as they came: ' + unread);
+      // on screen, they are read once the moment passes
+      await until(a, 'read once shown', (id) => window.A.V.unread(id, 'gen') === 0, bid, 8000);
+    });
+
+    await step('Messages coming while the page is hidden (phone locked) stay unread; back on the page, «جديد» is on the first of them', async () => {
+      await openTalk(a, bid, 'gen');
+      await a.evaluate((k) => { const m = document.getElementById('msgs-' + k); m.scrollTop = m.scrollHeight; }, keyGen);
+      await until(a, 'read', (id) => window.A.V.unread(id, 'gen') === 0, bid);
+      await T(3500);
+      await a.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      const ids3 = await post(b, [{ b: bid, text: 'إنت فين؟' }, { b: bid, text: 'رد لما تفضى.' }]);
+      await until(a, 'both came', (id) => window.A.V.unread(id, 'gen') === 2, bid);
+      await T(1000);
+      assert((await a.evaluate((id) => window.A.V.unread(id, 'gen'), bid)) === 2, 'read while hidden');
+      await a.evaluate(() => {
+        delete document.hidden;
+        delete document.visibilityState;
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      await until(a, '«جديد» before the first of them', ([k, id]) => {
+        const e = document.querySelector(`#msgs-${k} .new-line`);
+        return !!(e && e.nextElementSibling && e.nextElementSibling.dataset.mid === id);
+      }, [keyGen, ids3[0]]);
+      const inView = await a.evaluate((k) => {
+        const m = document.getElementById('msgs-' + k), r = m.querySelector('.new-line').getBoundingClientRect(), bx = m.getBoundingClientRect();
+        return r.top >= bx.top - 2 && r.bottom <= bx.bottom + 2;
+      }, keyGen);
+      assert(inView, 'the line is not on screen');
+      await until(a, 'read once shown', (id) => window.A.V.unread(id, 'gen') === 0, bid, 8000);
     });
 
     await step('401 unread: drawn back to the first unread, «جديد» on it, nothing marked read', async () => {
@@ -539,6 +622,23 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       assert(r.next === 'u4010000', '«جديد» before ' + r.next);
       assert(r.n === 401, 'messages drawn: ' + r.n);
       assert(r.unread === 401 && !r.end, 'marked read / jumped to the end: ' + JSON.stringify(r));
+      // 15 more come while reading from the line: the first unread and its line stay
+      await b.evaluate(async ([id, ch]) => {
+        const { D, S } = window.A;
+        const t0 = Date.now();
+        const rows = [];
+        for (let i = 0; i < 15; i++) rows.push([`msgs/u401m${String(i).padStart(2, '0')}`, { b: id, ch, by: S.me, text: `كمان ${i + 1}`, at: new Date(t0 + i * 10).toISOString(), re: '', react: {} }]);
+        await D.setMany(rows);
+      }, [bid, ch]);
+      await until(a, '416 unread', ([id, ch]) => window.A.V.unread(id, ch) === 416, [bid, ch], 15000);
+      await until(a, 'drawn', (k) => document.querySelectorAll(`#msgs-${k} .msg`).length >= 416, key);
+      await T(500);
+      const r2 = await a.evaluate((k) => {
+        const m = document.getElementById('msgs-' + k);
+        const nl = m.querySelector('.new-line');
+        return { n: m.querySelectorAll('.msg').length, next: nl && nl.nextElementSibling && nl.nextElementSibling.dataset.mid, first: !!m.querySelector('.msg[data-mid="u4010000"]') };
+      }, key);
+      assert(r2.next === 'u4010000' && r2.first && r2.n === 416, 'the first unread or its line went: ' + JSON.stringify(r2));
       return JSON.stringify(r);
     });
 

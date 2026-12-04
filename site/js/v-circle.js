@@ -408,14 +408,21 @@
   /* «أوضة الصوت» (optional, owner 2026-12-04): one https:// link (and a name) in meta/circle.voice = {url, name?},
      set or cleared by the owner and admins in the circle details. With none set nothing shows anywhere. */
   // an explicit «https://» (a bare «https:discord.gg/x» would open as a path inside the app), a dotted host
-  V.voiceOk = (u) => {
-    if (typeof u !== 'string' || u.length > 300 || /\s|["'<>\\]/.test(u) || !/^https:\/\//i.test(u)) return false;
+  // 300 characters at most as stored (the parsed href: Arabic letters in a path grow to %D8%AD…), so a link that
+  // saves is never one the read side refuses
+  const VOICE_MAX = 300;
+  const voiceUrl = (u) => {
+    if (typeof u !== 'string' || u.length > 2000 || /\s|["'<>\\]/.test(u) || !/^https:\/\//i.test(u)) return null;
     try {
       const x = new URL(u);
-      return x.protocol === 'https:' && /\./.test(x.hostname) && !x.username && !x.password;
+      return x.protocol === 'https:' && /\./.test(x.hostname) && !x.username && !x.password ? x : null;
     } catch (e) {
-      return false;
+      return null;
     }
+  };
+  V.voiceOk = (u) => {
+    const x = voiceUrl(u);
+    return !!x && x.href.length <= VOICE_MAX;
   };
   // the parsed link's own form (what is stored and drawn)
   const voiceHref = (u) => (V.voiceOk(u) ? new URL(u).href : '');
@@ -473,6 +480,10 @@
           const vTouched = raw !== vurl0 || vname !== vname0;
           const typed = voiceIn(raw);
           if (vTouched && typed && !V.voiceOk(typed)) {
+            // a good link that is too long once stored gets its own words
+            err.innerHTML = voiceUrl(typed)
+              ? L(`اللينك طويل قوي (أكتر من ${L.num(VOICE_MAX)} حرف بعد ما يتحفظ)، جرّب لينك أقصر`, `The link is too long (over ${VOICE_MAX} characters once saved). Try a shorter one`, `الرابط طويل جدًا (أكثر من ${L.num(VOICE_MAX)} حرف بعد حفظه)، جرّب رابطًا أقصر`)
+              : L('اللينك لازم يبدأ كده: <bdi>https://</bdi>', 'The link must start with <bdi>https://</bdi>', 'يجب أن يبدأ الرابط هكذا: <bdi>https://</bdi>');
             err.hidden = false;
             body.querySelector('#ec-vurl').focus();
             return;
