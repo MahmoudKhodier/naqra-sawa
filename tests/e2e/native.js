@@ -370,8 +370,13 @@ function nativeStub() {
       await unlimit();
       const off = await phone({ p_token: token, p_since: hourAgo, p_caps: ['msgnew'], p_msince: hourAgo });
       assert(JSON.stringify(off.msgs) === '[]' && off.moff === true, 'switched off: ' + JSON.stringify(off));
+      const sOn = count('Inbox', 'seenMsgs');
       await p.click('#set-inbox-msg-row .switch');
       await untilNode('msgnew on again', async () => (await sql('select msgnew from public.devices'))[0].msgnew === true);
+      // on again: the phone's cursor moves to now, so the muted days don't arrive at once
+      await untilNode('seenMsgs on turning it on', () => count('Inbox', 'seenMsgs') > sOn);
+      const onAt = Date.parse(lastCall('Inbox', 'seenMsgs').arg.at);
+      assert(Math.abs(Date.now() - onAt) < 60e3, 'the cursor on turning it on: ' + JSON.stringify(lastCall('Inbox', 'seenMsgs').arg));
 
       // the phone's call with the flag: one line per book, a count, no words, no names
       await unlimit();

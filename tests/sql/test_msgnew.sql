@@ -216,3 +216,59 @@ select t.login('anon');
 select t.set('lim', device_inbox(t.v('tmA'), null, array['msgnew'], now() - interval '1 hour')::text);
 commit;
 select t.ok((t.v('lim')::jsonb ->> 'limited')::boolean and not (t.v('lim')::jsonb ? 'msgs'), 'msgnew: a second call within a minute gets nothing');
+
+-- ---------- r50 fixes ----------
+-- an answer to my message sends no words when it, or my message, is at a page or portion (the app may lock it)
+begin;
+select t.login('A');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cM'), 'msgs', 'mA2',
+                 jsonb_build_object('by', t.v('A'), 'b', 'bk', 'ch', 'gen', 'ref', jsonb_build_object('b', 'bk', 'p', 5), 'text', 'في ص ٥', 'at', now() - interval '2 minutes'))$$,
+               'msgnew: (setup) A writes at page 5');
+commit;
+begin;
+select t.login('B');
+select t.lives($$insert into docs (circle_id, col, id, data) values
+                 (t.id('cM'), 'msgs', 'mR1', jsonb_build_object('by', t.v('B'), 'b', 'bk', 'ch', 'gen', 're', 'mA0', 'ref', jsonb_build_object('b', 'bk', 'p', 50), 'text', 'حرق ص ٥٠', 'at', now())),
+                 (t.id('cM'), 'msgs', 'mR2', jsonb_build_object('by', t.v('B'), 'b', 'bk', 'ch', 'gen', 're', 'mA0', 'ref', jsonb_build_object('b', 'bk', 'w', 'w1'), 'text', 'حرق الورد', 'at', now())),
+                 (t.id('cM'), 'msgs', 'mR3', jsonb_build_object('by', t.v('B'), 'b', 'bk', 'ch', 'w1', 're', 'mA0', 'text', 'حرق قناة الورد', 'at', now())),
+                 (t.id('cM'), 'msgs', 'mR4', jsonb_build_object('by', t.v('B'), 'b', '_c', 'ch', 'gen', 're', 'mA2', 'text', 'حرق الرد', 'at', now())),
+                 (t.id('cM'), 'msgs', 'mR5', jsonb_build_object('by', t.v('B'), 'b', 'bk', 'ch', 'gen', 're', 'mA1', 'ref', jsonb_build_object('b', 'bk'), 'text', 'عن الكتاب كله', 'at', now()))$$,
+               'msgnew: (setup) B answers A at a page, a portion, a portion channel, under A''s page message, and about the whole book');
+commit;
+update devices set last_seen = null where user_id = t.id('A');
+begin;
+select t.login('anon');
+select t.set('rep', device_inbox(t.v('tmA'), now() - interval '1 hour', array['msgnew'], now() - interval '1 hour')::text);
+commit;
+select t.is((select count(*) from jsonb_array_elements(t.v('rep')::jsonb -> 'events') e where e ->> 'kind' = 'msgreply' and e ->> 'id' in ('m:mR1', 'm:mR2', 'm:mR3', 'm:mR4', 'm:mR5')),
+            5::bigint, 'msgnew: every answer to mine still comes as a reply line');
+select t.ok(position('حرق' in t.v('rep')) = 0, 'msgnew: no words of an answer at a page / portion / portion channel, or under my page message');
+select t.ok((select bool_and(not (e ? 'text') and e ->> 'circle' = 'حلقة المجلس')
+               from jsonb_array_elements(t.v('rep')::jsonb -> 'events') e where e ->> 'id' in ('m:mR1', 'm:mR2', 'm:mR3', 'm:mR4')),
+            'msgnew: … those keep their line (circle, kind) with no text');
+select t.is((select e ->> 'text' from jsonb_array_elements(t.v('rep')::jsonb -> 'events') e where e ->> 'id' = 'm:mR5'), 'عن الكتاب كله',
+            'msgnew: an answer about the whole book keeps its words');
+select t.is((select e ->> 'book' from jsonb_array_elements(t.v('rep')::jsonb -> 'events') e where e ->> 'id' = 'm:mR1'), 'الأيام',
+            'msgnew: … and a locked one still names its book');
+
+-- no cut at 8 groups: nine more books with a message each all come back
+begin;
+select t.login('A');
+select t.lives($$insert into docs (circle_id, col, id, data)
+                 select t.id('cM'), 'books', 'bq' || i, jsonb_build_object('title', 'كتاب ' || i) from generate_series(1, 9) i$$,
+               'msgnew: (setup) nine more books');
+commit;
+begin;
+select t.login('B');
+select t.lives($$insert into docs (circle_id, col, id, data)
+                 select t.id('cM'), 'msgs', 'mq' || i, jsonb_build_object('by', t.v('B'), 'b', 'bq' || i, 'ch', 'gen', 'ref', jsonb_build_object('b', 'bq' || i), 'text', 'x', 'at', now() - make_interval(secs => i))
+                   from generate_series(1, 9) i$$, 'msgnew: (setup) a message about each');
+commit;
+update devices set last_seen = null where user_id = t.id('A');
+begin;
+select t.login('anon');
+select t.set('many', device_inbox(t.v('tmA'), null, array['msgnew'], now() - interval '1 hour')::text);
+commit;
+select t.is(jsonb_array_length(t.v('many')::jsonb -> 'msgs'), 11, 'msgnew: every group comes back (the book, the circle and nine more), none cut');
+select t.is((select count(*) from jsonb_array_elements(t.v('many')::jsonb -> 'msgs') g where g ->> 'bid' like 'bq%'), 9::bigint,
+            'msgnew: … all nine new books');
