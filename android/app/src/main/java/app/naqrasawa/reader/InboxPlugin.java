@@ -13,6 +13,7 @@ import androidx.work.NetworkType;
 import androidx.work.PeriodicWorkRequest;
 import androidx.work.WorkManager;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -72,7 +73,8 @@ public class InboxPlugin extends Plugin {
         SharedPreferences.Editor ed = p.edit().putBoolean("on", true).putString("url", url).putString("key", key).putString("lang", lang);
         if (!token.equals(p.getString("token", ""))) {
             // a new token (new sign-in): start from now, nothing old pops up
-            ed.putString("token", token).putString("since", InboxCheck.isoNow()).putString("seen", "[]");
+            ed.putString("token", token).putString("since", InboxCheck.isoNow()).putString("seen", "[]")
+              .putLong("msince", System.currentTimeMillis()).remove("mcount");
         }
         ed.apply();
         InboxCheck.ensureChannel(ctx, lang);
@@ -105,6 +107,13 @@ public class InboxPlugin extends Plugin {
                 call.resolve(state());
             }
         }).start();
+    }
+
+    /** {at}: «المجلس» was read up to this time in the app; the next look shows only messages after it. */
+    @PluginMethod
+    public void seenMsgs(PluginCall call) {
+        InboxCheck.seenMsgs(getContext(), call.getString("at", ""));
+        call.resolve();
     }
 
     /** Android 13+: the system's «allow notifications?» question. {display: granted | denied | prompt} */
@@ -146,6 +155,8 @@ public class InboxPlugin extends Plugin {
         o.put("lastCheck", p.getString("lastCheck", null));
         o.put("lastError", p.getString("lastError", null));
         o.put("since", p.getString("since", null));
+        // what this APK's background check can show beyond cheers and replies (the web side shows its switches)
+        o.put("caps", new JSArray().put(InboxCheck.CAP_MSGNEW));
         String display;
         if (Build.VERSION.SDK_INT >= 33) {
             PermissionState s = getPermissionState("notifications");

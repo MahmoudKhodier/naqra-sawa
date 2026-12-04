@@ -9,8 +9,9 @@ import com.getcapacitor.JSObject;
 /**
  * Where a notification or the widget asks the app to open: extras on the intent that starts MainActivity,
  * read once by the web side through Inbox.takeLaunch() (and the "launch" event).
- *   naqra_open = "inbox" | "home" | "book"; naqra_book = book id, naqra_page = page (for "book");
- *   naqra_circle = the circle's name (for "inbox": the app opens that circle's «الجديد ليك»).
+ *   naqra_open = "inbox" | "home" | "book" | "majlis"; naqra_book = book id, naqra_page = page (for "book");
+ *   naqra_circle = the circle's name (for "inbox" and "majlis": the app opens that circle's «الجديد ليك» or
+ *   «المجلس»); for "majlis" naqra_book (optional) = the book whose messages «المجلس» opens on.
  */
 final class Launch {
     static final String OPEN = "naqra_open";

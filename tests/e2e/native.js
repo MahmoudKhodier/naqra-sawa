@@ -5,6 +5,9 @@
  *   - cheer/reply notifications: the one-time ask, register_device in the fake database, the anon-key
  *     device_inbox call the phone makes, re-registering on a language change, the Settings switch,
  *     permission refused, and sign-out turning it off and forgetting the phone;
+ *   - «المجلس» lines (round 51): the capability the APK reports, the Settings switch «إشعار برسايل المجلس» (kept
+ *     on the server per phone), the phone's call with the flag getting a folded line per book (an older call gets
+ *     nothing new), a tapped line opening «المجلس» on that book, and reading «المجلس» moving the phone's cursor;
  *   - the home-screen widget: sensible JSON after reading a page and after marking a portion done, and cleared on sign-out;
  *   - a tapped notification / widget opening «الجديد ليك» or the book.
  *
@@ -85,8 +88,10 @@ function nativeStub() {
   const noop = (plugin) => new Proxy({}, { get: (t, m) => (m === 'then' ? undefined : async (a) => (log(plugin, String(m), a), {})) });
   window.__perm = 'granted';
   window.__launch = null;
+  window.__caps = ['msgnew']; // this APK's background check shows «المجلس» lines (InboxPlugin.state().caps)
   const Inbox = {
-    enable: async (o) => (log('Inbox', 'enable', o), { enabled: true, display: 'granted' }),
+    enable: async (o) => (log('Inbox', 'enable', o), { enabled: true, display: 'granted', caps: window.__caps }),
+    seenMsgs: async (o) => (log('Inbox', 'seenMsgs', o), {}),
     disable: async () => (log('Inbox', 'disable'), { enabled: false }),
     status: async () => ({ enabled: false, display: window.__perm }),
     requestPermission: async () => (log('Inbox', 'requestPermission'), { display: window.__perm }),
@@ -314,6 +319,99 @@ function nativeStub() {
       await until(p, 'back to مصري', () => window.__widget && window.__widget.lang === 'eg');
       return en.line;
     }, ['Widget after reading pages: progress, the flame and today\'s goal move']);
+
+    await step('«المجلس» on the phone: the capability, the switch, the flagged call\'s folded lines, a tap opening the book\'s messages', async () => {
+      await closeSheets(p);
+      // the plugin's answer said this APK shows «المجلس» lines
+      const caps = await p.evaluate(() => window.A.U.store.get('inboxCaps', null));
+      assert(Array.isArray(caps) && caps.includes('msgnew'), 'caps: ' + JSON.stringify(caps));
+      // an older APK (no capability): no switch
+      await p.evaluate(() => window.A.U.store.set('inboxCaps', []));
+      await go(p, 'settings', { g: 'notifications' });
+      await p.waitForSelector('#set-inbox', { timeout: 5000 });
+      assert(!(await p.$('#set-inbox-msg')), 'the switch shows on an APK without the capability');
+      await p.evaluate(() => window.A.U.store.set('inboxCaps', ['msgnew']));
+      await p.evaluate(() => window.A.V.render(true));
+      await p.waitForSelector('#set-inbox-msg', { timeout: 5000 });
+      assert(await p.isChecked('#set-inbox-msg'), 'the switch starts off');
+      const row = await p.evaluate(() => document.getElementById('set-inbox-msg-row').innerText);
+      assert(row.includes('إشعار برسايل المجلس') && row.includes('من غير الكلام'), 'row: ' + row);
+      await H.shot(p, 'native-msgnew-settings');
+
+      // messages: a circle-mate writes two about the book (a page tag and the book) and one to the circle; I write one
+      const cid = (await sql('select circle_id::text as c from public.circle_members where user_id = $1', [me]))[0].c;
+      const mate = '00000000-0000-4000-8000-0000000000ee';
+      const title = await p.evaluate((b) => window.A.S.books.get(b).title, bookId);
+      const msg = (id, by, data, ago) =>
+        // `at` as the app writes it (an ISO string from the phone's clock)
+        sql(`insert into public.docs (circle_id, col, id, data) values ($1, 'msgs', $2, $3::jsonb)`, [cid, id, JSON.stringify(Object.assign({ by, at: new Date(Date.now() - ago * 60e3).toISOString() }, data))]);
+      await msg('nm1', mate, { b: bookId, ch: 'gen', ref: { b: bookId, p: 3 }, text: 'سر في الصفحة ٣' }, 6);
+      await msg('nm2', mate, { b: bookId, ch: 'gen', ref: { b: bookId }, text: 'رأيي في الكتاب' }, 5);
+      await msg('nm3', mate, { b: '_c', ch: 'gen', text: 'صباح الخير' }, 4);
+      await msg('nm4', me, { b: bookId, ch: 'gen', ref: { b: bookId }, text: 'أنا' }, 3);
+      const phone = (body) =>
+        p.evaluate(async (body) => {
+          const c = window.QS_CONFIG;
+          const r = await fetch(c.supabaseUrl + '/rest/v1/rpc/device_inbox', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', apikey: c.supabaseAnonKey, Authorization: 'Bearer ' + c.supabaseAnonKey },
+            body: JSON.stringify(body),
+          });
+          const j = await r.json();
+          return j && 'status' in j && 'data' in j ? j.data : j;
+        }, body);
+      const hourAgo = new Date(Date.now() - 3600e3).toISOString();
+      const unlimit = () => sql('update public.devices set last_seen = null');
+
+      // the switch off: kept on the server; the flagged call is told so
+      await p.click('#set-inbox-msg-row .switch');
+      await untilNode('msgnew off on the server', async () => (await sql('select msgnew from public.devices'))[0].msgnew === false);
+      assert((await p.evaluate(() => window.A.U.store.get('msgNotif', true))) === false, 'the phone forgot it is off');
+      await unlimit();
+      const off = await phone({ p_token: token, p_since: hourAgo, p_caps: ['msgnew'], p_msince: hourAgo });
+      assert(JSON.stringify(off.msgs) === '[]' && off.moff === true, 'switched off: ' + JSON.stringify(off));
+      await p.click('#set-inbox-msg-row .switch');
+      await untilNode('msgnew on again', async () => (await sql('select msgnew from public.devices'))[0].msgnew === true);
+
+      // the phone's call with the flag: one line per book, a count, no words, no names
+      await unlimit();
+      const on = await phone({ p_token: token, p_since: hourAgo, p_caps: ['msgnew'], p_msince: hourAgo });
+      const lines = (on.msgs || []).map((g) => ({ bid: g.bid || null, book: g.book || null, n: g.n, circle: g.circle }));
+      const book = lines.find((g) => g.bid === bookId);
+      const circle = lines.find((g) => !g.bid);
+      assert(lines.length === 2 && book && book.n === 2 && book.book === title && circle && circle.n === 1, 'lines: ' + JSON.stringify(on.msgs));
+      assert(lines.every((g) => g.circle === 'حلقة الموبايل'), 'circle names: ' + JSON.stringify(lines));
+      const raw = JSON.stringify(on.msgs);
+      assert(!/سر في|رأيي|صباح|سارة/.test(raw) && !raw.includes(mate) && !raw.includes('"p"'), 'words, names or a page in the lines: ' + raw);
+      // an older APK's call (no flag): nothing new in the answer
+      await unlimit();
+      const old = await phone({ p_token: token, p_since: hourAgo });
+      assert(!('msgs' in old) && Array.isArray(old.events), 'older call: ' + JSON.stringify(old));
+
+      // a tapped line: «المجلس» on that book's messages; the circle's line: the whole stream
+      await closeSheets(p);
+      await go(p, 'home');
+      await p.evaluate(([b]) => {
+        window.__launch = { open: 'majlis', book: b, circle: 'حلقة الموبايل' };
+        window.__launchFn && window.__launchFn({});
+      }, [bookId]);
+      await until(p, '«المجلس» on the book', (b) => window.A.V.state.route === 'circle' && (window.A.V.state.opts || {}).seg === 'chat' && (window.A.V.state.opts || {}).mb === b, bookId);
+      await p.evaluate(() => {
+        window.__launch = { open: 'majlis', circle: 'حلقة الموبايل' };
+        window.__launchFn && window.__launchFn({});
+      });
+      await until(p, 'the whole stream', () => window.A.V.state.route === 'circle' && (window.A.V.state.opts || {}).seg === 'chat' && !(window.A.V.state.opts || {}).mb);
+      // reading the whole stream moves the phone's cursor (one circle): a message comes in while it is open
+      const s0 = count('Inbox', 'seenMsgs');
+      await msg('nm5', mate, { b: '_c', ch: 'gen', text: 'لسه واصلة' }, 0);
+      await until(p, 'the new message on screen', () => window.A.V.mjList('all').some((m) => m.id === 'nm5'), null, 15000);
+      await untilNode('seenMsgs', () => count('Inbox', 'seenMsgs') > s0);
+      const at = lastCall('Inbox', 'seenMsgs').arg.at;
+      const nm5 = await p.evaluate(() => window.A.V.mjList('all').find((m) => m.id === 'nm5').at);
+      assert(at === nm5, 'seenMsgs: ' + JSON.stringify(lastCall('Inbox', 'seenMsgs').arg) + ' vs ' + nm5);
+      await go(p, 'home');
+      return `${lines.length} lines (${title} ×${book.n}, the circle ×${circle.n}); tap → «المجلس»`;
+    }, ['Widget after marking the portion done: on to the next portion']);
 
     await step('A tapped notification opens «الجديد ليك»; the widget\'s button opens the book', async () => {
       await closeSheets(p);

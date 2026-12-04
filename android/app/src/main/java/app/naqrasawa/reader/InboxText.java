@@ -60,6 +60,32 @@ final class InboxText {
         }
     }
 
+    /**
+     * «المجلس»: new messages, folded per book (an untagged one is the circle's). No words, no names, no page.
+     * «رسايل جديدة عن ⁨الأيام⁩», «٣ رسايل جديدة في المجلس». The book's name sits in FSI/PDI, as in the app.
+     */
+    static String msgLine(int n, String book, String lang) {
+        boolean hasBook = book != null && !book.trim().isEmpty();
+        String b = hasBook ? "⁨" + book.trim() + "⁩" : "";
+        String c = num(n, lang);
+        String eg, ar, en;
+        if (n <= 1) {
+            eg = "رسايل جديدة";
+            ar = "رسائل جديدة";
+            en = "New messages";
+        } else if (n == 2) {
+            eg = "رسالتين جداد";
+            ar = "رسالتان جديدتان";
+            en = "2 new messages";
+        } else {
+            eg = n <= 10 ? c + " رسايل جديدة" : c + " رسالة جديدة";
+            ar = n <= 10 ? c + " رسائل جديدة" : c + " رسالة جديدة";
+            en = n + " new messages";
+        }
+        if (hasBook) return pick(lang, eg + " عن " + b, en + " about “" + b + "”", ar + " عن " + b);
+        return pick(lang, eg + " في المجلس", en + " in the Majlis", ar + " في المجلس");
+    }
+
     static String summary(int n, String lang) {
         String c = num(n, lang);
         return pick(lang, "الجديد ليك (" + c + ")", n + " new for you", "الجديد لك (" + c + ")");
