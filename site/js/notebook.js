@@ -3,7 +3,8 @@
    and ⭐ my favourites (anyone's notes, priv.stars[id] = time). On top, «اقتباس من زمان»: an older quote of
    mine, a different one each day. Export and import start from the ⋯ here and from a book's ⋯.
    Pictures (R2): a book's view has a row «🖼 صور الكتاب N» («صوري» on a private book) → A.Pics.gridSheet; a book
-   with pictures I posted and no notes still stands on the shelf (🖼 on its cover). */
+   with pictures I posted and no notes still stands on the shelf (🖼 on its cover). A picture restored from a backup is
+   an ordinary line of mine («📷 caption», `pic` in S.myNotes): its card shows the place's label (📍) for its page. */
 (function () {
   'use strict';
   const A = window.A;
@@ -298,7 +299,7 @@
       <button type="button" class="qn-main" data-act="qn-open" data-nid="${esc(n.id)}" data-src="${n.src}" data-priv="${n.src === 'p' ? '1' : ''}">
         <span class="qn-top">${other ? `<span class="qn-who">${D.authorAvatar(n, 'xs')}<b>${esc(D.authorName(n))}</b></span>` : ''}<span class="kind k-${esc(k)}">${icon(KIND_IC[k] || 'note')}${V.kindLabel(k)}</span>${n.src === 'p' ? `<span class="kind">${icon('lock')}${L('خاصة', 'Private')}</span>` : ''}${n.src === 'm' && n.via === 'kindle' ? '<span class="kind">Kindle</span>' : ''}<small class="qn-ago">${esc(when(n.at))}</small></span>
         ${text ? `<span class="qn-text${long && !unfolded ? ' fold' : ''}" dir="auto">${esc(text)}</span>` : n.crop ? `<img class="qn-crop" src="${esc(n.crop)}" alt="">` : `<span class="qn-text muted">${L('تظليل من غير كلام', 'A highlight without words', 'تظليل دون نص')}</span>`}
-        <span class="qn-src">${o.book ? `${icon('books')}<b dir="auto">${esc(info.title)}</b>` : ''}${n.page && k !== 'take' ? `<span>${o.book ? '• ' : ''}${L('ص', 'p.')} ${L.num(n.page)}</span>` : n.kpage ? `<span>${o.book ? '• ' : ''}${L('ص', 'p.')} ${L.num(n.kpage)}</span>` : n.loc ? `<span>${o.book ? '• ' : ''}${L('مكان', 'Loc.', 'موضع')} ${esc(L.num(String(n.loc)))}</span>` : ''}</span>
+        <span class="qn-src">${o.book ? `${icon('books')}<b dir="auto">${esc(info.title)}</b>` : ''}${n.pic && n.pic.label ? `<span class="qn-pl">${o.book ? '• ' : ''}📍 <bdi>${esc(String(n.pic.label))}</bdi></span>` : n.page && k !== 'take' ? `<span>${o.book ? '• ' : ''}${L('ص', 'p.')} ${L.num(n.page)}</span>` : n.kpage ? `<span>${o.book ? '• ' : ''}${L('ص', 'p.')} ${L.num(n.kpage)}</span>` : n.loc ? `<span>${o.book ? '• ' : ''}${L('مكان', 'Loc.', 'موضع')} ${esc(L.num(String(n.loc)))}</span>` : ''}</span>
       </button>
       <button type="button" class="qn-star${star ? ' on' : ''}" data-act="qn-star" data-nid="${esc(n.id)}" aria-pressed="${star}" aria-label="${L('المفضلة', 'Favourite', 'المفضلة')}">${icon('star')}</button>
       ${long ? `<button type="button" class="qn-more" data-act="qn-more" data-nid="${esc(n.id)}" aria-expanded="${unfolded}">${unfolded ? L('اقفل', 'Show less', 'أغلق') : L('اقرأ الباقي', 'Read the rest', 'اقرأ الباقي')}</button>` : ''}

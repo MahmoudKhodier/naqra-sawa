@@ -919,28 +919,64 @@ const pickFile = async (p, clickSel, file) => {
     await step('Pictures: two of mine on the circle book (a caption on p. 3, one for the whole book), one of hers far ahead, «صوري» on a private book with nothing else', async () => {
       await closeAll(a);
       picIds = { cap: 'nbpic-cap1', book: 'nbpic-book1', far: 'nbpic-far1', mine: 'nbpic-my1' };
-      // a picture doc as the guard wants it: files in my own folder of the book (they need not exist)
+      // a picture doc as the guard wants it: files in my own folder of the book, uploaded first (the full one, then
+      // its «_t» thumbnail): small real WebP pictures drawn in the page
+      const putFiles = async (page, files) =>
+        page.evaluate(async (files) => {
+          const webp = (w, h, col) =>
+            new Promise((res, rej) => {
+              const c = document.createElement('canvas');
+              c.width = w;
+              c.height = h;
+              const x = c.getContext('2d');
+              x.fillStyle = col;
+              x.fillRect(0, 0, w, h);
+              x.fillStyle = '#f4ead8';
+              x.fillRect(w / 4, h / 4, w / 2, h / 2);
+              c.toBlob((bl) => (bl && bl.type === 'image/webp' ? res(bl) : rej(new Error('no webp: ' + (bl && bl.type)))), 'image/webp', 0.8);
+            });
+          const out = {};
+          for (const f of files) {
+            const full = await webp(f.w, f.h, f.col);
+            const th = await webp(Math.round(f.w / 4), Math.round(f.h / 4), f.col);
+            await window.A.P.pics.upload(f.path, full, 'image/webp');
+            await window.A.P.pics.upload(f.path.replace(/\.webp$/, '_t.webp'), th, 'image/webp');
+            out[f.path] = { kb: Math.max(1, Math.ceil(full.size / 1024)), tkb: Math.max(1, Math.ceil(th.size / 1024)) };
+          }
+          return out;
+        }, files);
+      const ids = await a.evaluate(() => ({ C: (window.A.P.pics && window.A.P.pics.circle()) || window.A.P.circle().id, me: window.A.S.me }));
+      const bMe = await b.evaluate(() => window.A.S.me);
+      const pa = (id) => `${ids.C}/${bookId}/${ids.me}/${id}.webp`;
+      const pPriv = `${ids.C}/private/${ids.me}/pics/${picIds.mine}.webp`;
+      const pFar = `${ids.C}/${bookId}/${bMe}/${picIds.far}.webp`;
+      const sizes = Object.assign(
+        await putFiles(a, [
+          { path: pa(picIds.cap), w: 1200, h: 900, col: '#806040' },
+          { path: pa(picIds.book), w: 1200, h: 900, col: '#604080' },
+          { path: pPriv, w: 800, h: 800, col: '#406080' },
+        ]),
+        await putFiles(b, [{ path: pFar, w: 1200, h: 900, col: '#406040' }]),
+      );
       await a.evaluate(
-        async ({ bookId, picIds }) => {
-          const { D, S, P } = window.A;
-          const doc = (C, bk, uid, id, extra) => Object.assign({ b: bk, by: uid, at: new Date().toISOString(), path: `${C}/${bk}/${uid}/${id}.webp`, th: `${C}/${bk}/${uid}/${id}_t.webp`, w: 1200, h: 900, kb: 300, tkb: 30, bg: '#806040' }, extra);
-          const C = (P.pics && P.pics.circle()) || P.circle().id;
-          await D.set(`pics/${picIds.cap}`, doc(C, bookId, S.me, picIds.cap, { cap: 'خريطة الرحلة', pl: { k: 'p', from: 3, to: 3 } }));
-          await D.set(`pics/${picIds.book}`, doc(C, bookId, S.me, picIds.book, { pl: { k: 'book' } }));
+        async ({ bookId, picIds, pa, pPriv, sizes }) => {
+          const { D, S } = window.A;
+          const doc = (id, extra) => Object.assign({ b: bookId, by: S.me, at: new Date().toISOString(), path: pa[id], th: pa[id].replace(/\.webp$/, '_t.webp'), w: 1200, h: 900, bg: '#806040' }, sizes[pa[id]], extra);
+          await D.set(`pics/${picIds.cap}`, doc(picIds.cap, { cap: 'خريطة الرحلة', pl: { k: 'p', from: 3, to: 3 } }));
+          await D.set(`pics/${picIds.book}`, doc(picIds.book, { pl: { k: 'book' } }));
           const at = new Date().toISOString();
           await D.set(D.myBookPath('my-pic1'), { title: 'ألبوم صوري', author: 'محمود', pages: 10, lang: 'ar', status: 'reading', addedAt: at, parts: [] });
-          await D.set(`data/users/${S.me}/my/pics/${picIds.mine}`, { b: 'my-pic1', by: S.me, at, path: `${C}/private/${S.me}/pics/${picIds.mine}.webp`, th: `${C}/private/${S.me}/pics/${picIds.mine}_t.webp`, w: 800, h: 800, kb: 200, tkb: 20, bg: '#406080', cap: 'غلاف الألبوم', pl: { k: 'book' } });
+          await D.set(`data/users/${S.me}/my/pics/${picIds.mine}`, Object.assign({ b: 'my-pic1', by: S.me, at, path: pPriv, th: pPriv.replace(/\.webp$/, '_t.webp'), w: 800, h: 800, bg: '#406080', cap: 'غلاف الألبوم', pl: { k: 'book' } }, sizes[pPriv]));
         },
-        { bookId, picIds },
+        { bookId, picIds, pa: { [picIds.cap]: pa(picIds.cap), [picIds.book]: pa(picIds.book) }, pPriv, sizes },
       );
       await b.evaluate(
-        async ({ bookId, picIds }) => {
-          const { D, S, P } = window.A;
-          const C = (P.pics && P.pics.circle()) || P.circle().id;
+        async ({ bookId, picIds, pFar, sizes }) => {
+          const { D, S } = window.A;
           const id = picIds.far;
-          await D.set(`pics/${id}`, { b: bookId, by: S.me, at: new Date().toISOString(), path: `${C}/${bookId}/${S.me}/${id}.webp`, th: `${C}/${bookId}/${S.me}/${id}_t.webp`, w: 1200, h: 900, kb: 300, tkb: 30, bg: '#406040', cap: 'صورة من آخر الكتاب', pl: { k: 'p', from: 30, to: 31 } });
+          await D.set(`pics/${id}`, Object.assign({ b: bookId, by: S.me, at: new Date().toISOString(), path: pFar, th: pFar.replace(/\.webp$/, '_t.webp'), w: 1200, h: 900, bg: '#406040', cap: 'صورة من آخر الكتاب', pl: { k: 'p', from: 30, to: 31 } }, sizes[pFar]));
         },
-        { bookId, picIds },
+        { bookId, picIds, pFar, sizes },
       );
       await until(a, 'the pictures are in', ({ bookId }) => window.A.Pics && window.A.Pics.of(bookId).length === 3 && window.A.Pics.of('my-pic1').length === 1, { bookId }, 15000);
       const r = await a.evaluate(({ bookId, far }) => ({ locked: window.A.Pics.locked(window.A.S.pics.get(far)), n: window.A.Pics.of(bookId).length }), { bookId, far: picIds.far });
@@ -1024,38 +1060,111 @@ const pickFile = async (p, clickSel, file) => {
       assert(!JSON.stringify(j.pics).match(/webp|path|"th"|https?:/), 'files or links in the backup: ' + JSON.stringify(j.pics));
       assert(j.books.some((x) => x.key === 'my-pic1'), 'the picture-only book in books');
       await closeAll(a);
-      // restore: the same backup plus one new note on the private book (so restore() itself runs with «pics» in the file)
+      // restore: the same backup plus one new note on the private book, and (by hand) a picture someone else posted
       j.notes.push({ id: 'nbpic-note1', key: 'my-pic1', b: 'my-pic1', page: 2, rect: null, kind: 'note', color: '', text: 'ملاحظة على الألبوم من النسخة', at: new Date().toISOString(), edited: '', by: j.me, name: 'محمود', mine: true, priv: true, wid: '', crop: '', replies: [] });
+      const otherAt = '2026-11-20T10:00:00.000Z';
+      j.pics.push({ id: 'nbpic-other1', key: bookId, title: cap.title, cap: 'صورة من منى', pl: { k: 'p', from: 5, to: 6, label: 'ص ٥–٦' }, by: 'u-mona-elsewhere', name: 'منى', at: otherAt, w: 900, h: 1200, priv: false, mine: false });
       picBackupFile = path.join(tmp, 'backup-pics.json');
       fs.writeFileSync(picBackupFile, JSON.stringify(j));
-      const before = await a.evaluate(() => ({ c: window.A.S.pics.size, m: window.A.S.myPics.size }));
-      await a.evaluate(() => window.A.V.go('quotes', { v: 'books' }));
-      await a.click('[data-act="qn-menu"]');
-      await pickFile(a, '.mi:has-text("استورد")', picBackupFile);
-      await a.waitForSelector('.imp .imp-books li');
+      const counts = () => a.evaluate(() => ({ c: window.A.S.pics.size, m: window.A.S.myPics.size, notes: [...window.A.S.myNotes.values()].filter((n) => n.kind !== 'arch').length }));
+      const picDocs = async () => (await env.fake.sql("select count(*)::int as n from public.docs where col = 'pics'"))[0].n;
+      const before = await counts();
+      const docs0 = await picDocs();
+      const importFile = async (file) => {
+        await closeAll(a);
+        await a.evaluate(() => window.A.V.go('quotes', { v: 'books' }));
+        await a.click('[data-act="qn-menu"]');
+        await pickFile(a, '.mi:has-text("استورد")', file);
+        await a.waitForSelector('.imp .imp-books li');
+      };
+      await importFile(picBackupFile);
       const note = await a.$eval('.imp .imp-pics', (e) => e.textContent.replace(/\s+/g, ' '));
-      assert(/الصور مش بترجع/.test(note), 'the sheet: ' + note);
+      assert(/سطور في «دفتر اقتباساتي»/.test(note) && /ملفات الصور نفسها مش في النسخة/.test(note), 'the sheet: ' + note);
       const books = await a.$$eval('.imp .imp-books li small', (x) => x.map((e) => e.textContent));
       assert(books.some((s) => /📷/.test(s)), 'pictures per book: ' + books.join(' | '));
+      const sum = await a.$eval('.imp .ex-count', (e) => e.textContent.replace(/\s+/g, ' '));
+      assert(/📷 ٤ صور كسطور في دفترك/.test(sum), 'summary: ' + sum);
       await shot(a, 'nb-pics-import');
       await a.click('.imp [data-run]');
       await until(a, 'the note came in', () => [...window.A.S.myNotes.values()].some((n) => n.text === 'ملاحظة على الألبوم من النسخة'), null, 10000);
-      await until(a, 'the toast says so', () => /الصور مش بترجع/.test((document.getElementById('toasts') || {}).textContent || ''), null, 5000);
+      await until(a, 'the picture lines came in', () => [...window.A.S.myNotes.values()].filter((n) => n.pic).length === 4, null, 10000);
+      await until(a, 'the toast says so', () => /رجعت سطور في «دفتر اقتباساتي»/.test((document.getElementById('toasts') || {}).textContent || ''), null, 5000);
+      const lines = await a.evaluate(() => [...window.A.S.myNotes.values()].filter((n) => n.pic));
+      const byText = (t) => lines.find((n) => n.text === t);
+      const lCap = byText('📷 خريطة الرحلة'), lWhole = byText('📷 صورة'), lMine = byText('📷 غلاف الألبوم'), lOther = byText('📷 صورة من منى');
+      assert(lCap && lCap.b === bookId && lCap.page === 3 && lCap.at === cap.at && !lCap.from && lCap.via === 'backup' && lCap.kind === 'note' && lCap.pic.pl.k === 'p' && lCap.pic.pl.from === 3 && lCap.pic.label === 'ص ٣' && lCap.wid, 'p. 3 line: ' + JSON.stringify(lCap));
+      assert(lWhole && lWhole.b === bookId && !lWhole.page && lWhole.at === whole.at && !lWhole.from && lWhole.pic.pl.k === 'book', 'whole-book line: ' + JSON.stringify(lWhole));
+      assert(lMine && lMine.b === 'my-pic1' && !lMine.page && lMine.at === mine.at && !lMine.from, '«صوري» line: ' + JSON.stringify(lMine));
+      assert(lOther && lOther.b === bookId && lOther.page === 5 && lOther.at === otherAt && lOther.from === 'منى' && lOther.by === j.me && lOther.pic.label === 'ص ٥–٦', 'her line: ' + JSON.stringify(lOther));
+      const after = await counts();
+      assert(after.c === before.c && after.m === before.m && (await picDocs()) === docs0, `pictures made by the restore: ${JSON.stringify([before, after])}`);
+      assert(after.notes === before.notes + 5, `notes added: ${JSON.stringify([before, after])}`);
+      // the notebook shows them as lines of mine, the place under the words, hers with her name
+      await closeAll(a);
+      await a.evaluate((id) => window.A.V.go('quotes', { bk: id, v: 'books' }), bookId);
+      await a.waitForSelector('.qn-bookpage .qn .qn-pl');
+      const cards = await a.$$eval('.qn-bookpage .qn', (x) => x.map((e) => ({ t: (e.querySelector('.qn-text') || {}).textContent || '', pl: (e.querySelector('.qn-pl') || {}).textContent || '', who: (e.querySelector('.qn-who') || {}).textContent || '' })));
+      const cCap = cards.find((c) => c.t === '📷 خريطة الرحلة'), cOther = cards.find((c) => c.t === '📷 صورة من منى');
+      assert(cCap && /ص ٣/.test(cCap.pl) && !cCap.who, 'the p. 3 card: ' + JSON.stringify(cards));
+      assert(cOther && /ص ٥–٦/.test(cOther.pl) && /منى/.test(cOther.who), 'her card: ' + JSON.stringify(cards));
+      await shot(a, 'nb-pics-lines');
+      // the same backup again: nothing new, Import off, nothing added
+      await importFile(picBackupFile);
+      await a.waitForSelector('.imp .ex-count.none');
+      assert(await a.$eval('.imp [data-run]', (e) => e.disabled), 'Import on for the same backup');
+      const dupT = await a.$eval('.imp .imp-dpics', (e) => e.textContent);
+      assert(/٤ صور/.test(dupT), 'dup line: ' + dupT);
+      await closeAll(a);
+      assert((await counts()).notes === after.notes, 'the same backup twice added something');
+      // a pictures-only backup (books + pics; one new picture, the rest already here as lines): Import on, one line in
+      const onlyAt = '2026-11-25T08:00:00.000Z';
+      const only = Object.assign({}, j, { notes: [], stars: [], ink: [], heads: [], books: j.books.filter((x) => x.key === bookId || x.key === 'my-pic1') });
+      only.pics = [...j.pics, { id: 'nbpic-only1', key: bookId, title: cap.title, cap: 'صورة النسخة بس', pl: { k: 'w', from: 1, to: 5, label: 'الورد ١' }, by: j.me, name: 'محمود', at: onlyAt, w: 800, h: 600, priv: false, mine: true }];
+      const onlyFile = path.join(tmp, 'backup-pics-only.json');
+      fs.writeFileSync(onlyFile, JSON.stringify(only));
+      await importFile(onlyFile);
+      const sum2 = await a.$eval('.imp .ex-count', (e) => e.textContent.replace(/\s+/g, ' '));
+      assert(/📷 صورة واحدة كسطور/.test(sum2) && /٤ صور/.test(sum2), 'pictures-only summary: ' + sum2);
+      assert(!(await a.$eval('.imp [data-run]', (e) => e.disabled)), 'Import off for a pictures-only backup');
+      await shot(a, 'nb-pics-only-import');
+      await a.click('.imp [data-run]');
+      await until(a, 'the line came in', () => [...window.A.S.myNotes.values()].some((n) => n.text === '📷 صورة النسخة بس'), null, 10000);
+      const lOnly = await a.evaluate(() => [...window.A.S.myNotes.values()].find((n) => n.text === '📷 صورة النسخة بس'));
+      assert(lOnly.b === bookId && lOnly.page === 1 && lOnly.at === onlyAt && !lOnly.from && lOnly.pic.pl.k === 'w' && lOnly.pic.pl.to === 5, 'pictures-only line: ' + JSON.stringify(lOnly));
       await T(500);
-      const after = await a.evaluate(() => ({ c: window.A.S.pics.size, m: window.A.S.myPics.size }));
-      assert(after.c === before.c && after.m === before.m, `pictures made by the restore: ${JSON.stringify([before, after])}`);
+      const after2 = await counts();
+      assert(after2.notes === after.notes + 1 && after2.c === before.c && after2.m === before.m && (await picDocs()) === docs0, `pictures-only: ${JSON.stringify([after, after2])}`);
+      // and once more: nothing
+      await importFile(onlyFile);
+      await a.waitForSelector('.imp .ex-count.none');
+      assert(await a.$eval('.imp [data-run]', (e) => e.disabled), 'Import on for the same pictures-only backup');
+      await closeAll(a);
+      // the lines go out in my next backup as notes (with their place) and don't come back twice from it either
+      await a.evaluate(() => window.A.V.exportSheet({ fmt: 'backup' }));
+      await a.waitForSelector('.ex-fmt[data-fmt="backup"].on');
+      await a.$eval('.ex-more', (d) => (d.open = true));
+      await a.click('[data-who="me"]');
+      await a.evaluate(() => (window.A.V.lastExport = null));
+      await a.click('.ex [data-run]');
+      await until(a, 'backup made', () => window.A.V.lastExport && /\.json$/.test(window.A.V.lastExport.filename));
+      const j2 = JSON.parse(await lastText(a));
+      const n2 = j2.notes.find((n) => n.text === '📷 صورة من منى');
+      assert(n2 && n2.pic && n2.pic.label === 'ص ٥–٦' && n2.name === 'منى' && !n2.mine, 'a line in the next backup: ' + JSON.stringify(n2));
+      const againFile = path.join(tmp, 'backup-pics-again.json');
+      fs.writeFileSync(againFile, JSON.stringify(j2));
+      await importFile(againFile);
+      await a.waitForSelector('.imp .ex-count.none');
+      await closeAll(a);
+      assert((await counts()).notes === after2.notes, 'the lines came back twice from the next backup');
       // and a backup without «pics» still opens (an older one)
       const old = Object.assign({}, j);
       delete old.pics;
       const oldFile = path.join(tmp, 'backup-nopics.json');
       fs.writeFileSync(oldFile, JSON.stringify(old));
-      await a.evaluate(() => window.A.V.go('quotes', { v: 'books' }));
-      await a.click('[data-act="qn-menu"]');
-      await pickFile(a, '.mi:has-text("استورد")', oldFile);
-      await a.waitForSelector('.imp .imp-books li');
+      await importFile(oldFile);
       assert(!(await a.$('.imp .imp-pics')), 'a pictures line for a backup without pictures');
       await closeAll(a);
-      return note;
+      return `${note} | ${sum2}`;
     });
 
     await step('«ابعت نسخة» on the book page (the ⋯ keeps plan, contents, edit, delete); backup and import in Settings', async () => {
@@ -1227,8 +1336,8 @@ const pickFile = async (p, clickSel, file) => {
     });
 
     await step('No console errors', async () => {
-      // the seeded pictures have no files on purpose: their thumbnails' loads fail (400) and are no app error
-      const errs = [...(a.__errors || []), ...(b.__errors || [])].filter((e) => !/favicon|fonts|404/.test(e) && !/\/storage\/v1\/object\/authenticated\/pics\/\S*\/nbpic-[\w-]+\.webp/.test(e));
+      // the seeded pictures have their files (full and «_t»), so no picture load may fail either
+      const errs = [...(a.__errors || []), ...(b.__errors || [])].filter((e) => !/favicon|fonts|404/.test(e));
       assert(!errs.length, errs.slice(0, 4).join('\n'));
     });
   } finally {

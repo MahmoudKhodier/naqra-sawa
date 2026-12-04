@@ -28,6 +28,8 @@
 .pt-off { color: var(--rubric-t); font-size: var(--fs-cap); display: inline-flex; gap: 4px; align-items: center; }
 .pt-off .ic { width: 14px; height: 14px; }
 .pt-busy { color: var(--lapis); font-size: var(--fs-cap); font-weight: 700; }
+.pt-thin { margin: 0; display: flex; gap: 6px; align-items: flex-start; padding: 6px 10px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line)); background: color-mix(in srgb, var(--gold) 12%, var(--card)); color: var(--ink); font-size: var(--fs-cap); line-height: 1.45; }
+.pt-thin .ic { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--gold-t); }
 
 /* ---- the bubble ---- */
 .bub .pgrid { display: grid; gap: 2px; margin: 4px 0 6px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); width: min(260px, 62vw); background: var(--line); }

@@ -3,26 +3,44 @@
 -- Files: a private bucket 'pics' (WebP / JPEG / PNG, 2 MB a file at most; the app always re-encodes to WebP or JPEG).
 --   '<circle>/<book>/<uid>/<picId>.webp' (+ '<picId>_t.webp', the thumbnail)   a circle book's picture: every member reads
 --   '<circle>/private/<uid>/pics/<picId>.webp' (+ '_t')                        «صوري» on a private book: only <uid> reads it
--- Every rule goes through SECURITY DEFINER helpers (they read storage.objects and docs past RLS, owned by postgres):
---   upload  in your own folder, while a member; a circle picture only on a live circle book;
---           fewer than 30 full pictures today for you (Cairo's day; thumbnails not counted, 60 files in all);
---           the circle's pictures (full files + thumbnails) stay within 200 MB, a budget of its own, apart from
---           circle_storage_bytes (the PDFs' meter); your private pictures within 50 MB of your own.
---           The size of the file being written is counted when the Storage API already knows it; if it fills it in
---           later, one file (≤ 2 MB) can pass the line. Uploads are taken one at a time per member and per circle
---           (an advisory lock), so two phones can't both take the last slot.
+-- A picture is two files: '<…>/<picId>.<ext>' and its thumbnail, exactly '<…>/<picId>_t.<ext>' (same ext).
+--
+-- Two lines of defence for the caps (30 pictures a day a member, 200 MB a circle, 50 MB of private pictures):
+--   1. the Storage INSERT policy (pics_can_upload), a SECURITY DEFINER helper: your own folder, a member, a live book;
+--      fewer than 30 full files today (60 files in all); a thumbnail only after its full file, ≤ 256 KB; the circle's
+--      (or your private) files under the line, and refused once at it even when the new file's size reads 0.
+--      This line is best effort only: real Storage may check the policy before the size is known, in a transaction it
+--      rolls back (so the advisory lock doesn't hold across the real write), and a signed upload URL
+--      (createSignedUploadUrl) checks it once with no size and the upload then skips RLS. So many parallel uploads, or
+--      many signed URLs, can put more FILES in the bucket than the caps allow.
+--   2. the backstop, at a real committed write: a picture doc ('pics', or a private 'data/users/<uid>/my/pics')
+--      is only accepted through pic_admit(), under an advisory lock in the doc's own transaction: both files must
+--      already exist in your folder (the thumbnail ≤ 256 KB); fewer than 30 pictures admitted to you today (Cairo's
+--      day), counted in pic_admits, which a delete never takes back; the bytes of the files the live picture docs name
+--      (the circle's, or all your private ones) plus this picture's within 200 MB / 50 MB (refused once at the line).
+--   A file no live picture doc names is never shown; the owner's sweep (pics_files, worked out here on the server)
+--   removes it. Still best effort: extra files can sit in the bucket until that sweep (the owner's live check list:
+--   35 parallel uploads, 31 signed upload URLs; the files may land, the 31st picture doc must be refused).
+-- Files, through SECURITY DEFINER helpers (they read storage.objects and docs past RLS, owned by postgres):
+--   read    a circle file: its members; a private file: only its owner.
 --   delete  the uploader, the circle's owner or an admin, whoever may delete the book (its adder), and any member once
 --           the book is gone (its leftovers); a private picture only by its owner.
 --   no UPDATE policy: a picture's file never changes (immutable names; upsert is refused).
 -- Docs:
+--   no doc of any col moves to another col, circle or id (docs_key_freeze; the app always upserts on the key).
 --   col 'pics' (one doc per picture: {b, by, at, path, th, w, h, kb, cap?, pl, pin?, msg?, ch?}) gets a guard of its own:
---     created only in your own name, on a live circle book, with files in your own folder of that book, a valid place;
---     the author may change cap and pl; the owner, admins and the book's adder may change pl and pin; nothing else
---     changes; deleted by the author, the owner, an admin, the book's adder, or anyone once the book is gone.
---   col 'msgs': the author guard is re-created whole (20261103000000_rx_guard.sql) with: a message's `pics` (1–10
---     picture ids) must be the sender's own live pictures of that book, made for that message; they never change
---     afterwards; a deleted id written again follows the rules of a new item.
--- RPCs: pics_usage(circle) for the app's friendly messages and the meter; pics_files(circle) for the owner's sweep.
+--     created only in your own name, on a live circle book, with its two files in your own folder of that book, a
+--     valid place, a caption of ≤ 300 characters, admitted by pic_admit; the author may change cap and pl; the owner,
+--     admins and the book's adder may change pl and pin; nothing else changes; deleted by the author, the owner, an
+--     admin, the book's adder, or anyone once the book is gone — always judged on the stored doc's book, never on
+--     what the caller sends.
+--   «صوري» ('data/users/<uid>/my/pics', only <uid> reaches it by RLS): your own name, files in your private folder,
+--     admitted by pic_admit (the 50 MB and the same 30 a day); its files never change.
+--   col 'msgs': the author guard is re-created whole (20261103000000_rx_guard.sql) with: a new message (or a deleted
+--     id written again) is written in your own name (`by`); its `pics` (1–10 picture ids) must be your own live
+--     pictures of that book, made for that message; they never change, and a message with pictures stays on its book.
+-- RPCs: pics_usage(circle) for the app's friendly messages and the meter; pics_files(circle, book) for the owner's
+--   sweep and a book's removal: the files and picture docs nothing live needs, decided here, never on a phone's copy.
 
 -- ---------------------------------------------------------------------
 -- the bucket
@@ -94,6 +112,15 @@ begin
   perform pg_advisory_xact_lock(hashtext('pics-u:' || v_uid));
   if k = 'c' then perform pg_advisory_xact_lock(hashtext('pics-c:' || f[1])); end if;
 
+  -- a thumbnail: only after its full file (one per full file: names are unique), and small
+  if not v_full then
+    if not exists (select 1 from storage.objects o
+                    where o.bucket_id = 'pics' and o.name = regexp_replace(p_name, '_t\.([a-z]+)$', '.\1')) then
+      return false;
+    end if;
+    if public.pic_size(p_meta) > 262144 then return false; end if;
+  end if;
+
   -- today's pictures of this member, in every circle and in «صوري»
   select count(*) filter (where o.name !~ '_t\.[a-z]+$'), count(*) into v_n, v_all
     from storage.objects o
@@ -103,16 +130,17 @@ begin
   if v_full and v_n >= 30 then return false; end if;
   if v_all >= 60 then return false; end if;
 
+  -- refused once at the line, even when this file's size isn't known yet
   if k = 'c' then
     select coalesce(sum(public.pic_size(o.metadata)), 0) into v_used
       from storage.objects o
      where o.bucket_id = 'pics' and o.name like f[1] || '/%' and split_part(o.name, '/', 2) <> 'private';
-    return v_used + public.pic_size(p_meta) <= 209715200;     -- 200 MB a circle
+    return v_used < 209715200 and v_used + public.pic_size(p_meta) <= 209715200;     -- 200 MB a circle
   end if;
   select coalesce(sum(public.pic_size(o.metadata)), 0) into v_used
     from storage.objects o
    where o.bucket_id = 'pics' and o.name like '%/private/' || v_uid || '/pics/%';
-  return v_used + public.pic_size(p_meta) <= 52428800;         -- 50 MB of my own
+  return v_used < 52428800 and v_used + public.pic_size(p_meta) <= 52428800;         -- 50 MB of my own
 end $$;
 
 create or replace function public.pics_can_delete(p_name text, p_owner uuid)
@@ -140,9 +168,10 @@ revoke all on function public.pic_day_start() from public, anon;
 revoke all on function public.pics_can_read(text) from public, anon;
 revoke all on function public.pics_can_upload(text, jsonb) from public, anon;
 revoke all on function public.pics_can_delete(text, uuid) from public, anon;
+-- pic_live_book answers about any circle: only the definer helpers call it
+revoke all on function public.pic_live_book(uuid, text) from authenticated;
 grant execute on function public.pic_path_kind(text) to authenticated;
 grant execute on function public.pic_size(jsonb) to authenticated;
-grant execute on function public.pic_live_book(uuid, text) to authenticated;
 grant execute on function public.pic_day_start() to authenticated;
 grant execute on function public.pics_can_read(text) to authenticated;
 grant execute on function public.pics_can_upload(text, jsonb) to authenticated;
@@ -181,33 +210,128 @@ begin
   select coalesce(sum(public.pic_size(o.metadata)), 0) into v_mine
     from storage.objects o
    where o.bucket_id = 'pics' and o.name like '%/private/' || v_uid || '/pics/%';
-  select count(*) into v_today
-    from storage.objects o
-   where o.bucket_id = 'pics' and o.name like '%/' || v_uid || '/%' and split_part(o.name, '/', 3) = v_uid
-     and o.name !~ '_t\.[a-z]+$' and o.created_at >= public.pic_day_start();
+  -- today's pictures: the larger of the files in the bucket and the pictures admitted (deleted ones included)
+  select greatest(
+    (select count(*) from storage.objects o
+      where o.bucket_id = 'pics' and o.name like '%/' || v_uid || '/%' and split_part(o.name, '/', 3) = v_uid
+        and o.name !~ '_t\.[a-z]+$' and o.created_at >= public.pic_day_start()),
+    (select count(*) from public.pic_admits a where a.uid = v_uid::uuid and a.at >= public.pic_day_start()))
+    into v_today;
   return jsonb_build_object('bytes', v_bytes, 'max', 209715200, 'mine', v_mine, 'mineMax', 52428800,
                             'today', v_today, 'dayMax', 30);
 end $$;
 
--- the circle's picture files (not the private ones), for the owner's «نضّف ملفات الصور اللي ملهاش صورة»:
--- [{name, size, created_at}, …] oldest first
+-- What the owner's sweep (and a book's removal) may delete, worked out here from the live docs, never from a phone's
+-- copy: {files: [{name, size, created_at}], docs: [{id, path, th, size}]}
+--   files  the circle's picture files no live picture doc names, an hour old at least (a picture being sent has its
+--          files before its doc); with p_book, every such file in that book's folder at once (the book is going)
+--   docs   live picture docs whose book is gone, or whose message is gone (deleted, e.g. by an app from before
+--          pictures; an hour old at least: the docs are written just before their message)
+-- Owner and admins only.
 drop function if exists public.pics_files(uuid);
-create function public.pics_files(p_circle uuid)
+drop function if exists public.pics_files(uuid, text);
+create function public.pics_files(p_circle uuid, p_book text default null)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_files jsonb;
+  v_docs  jsonb;
 begin
   if coalesce(public.member_role(p_circle) in ('owner', 'admin'), false) is not true then
     raise exception 'only the circle''s owner or an admin' using errcode = '42501';
   end if;
-  return coalesce((
-    select jsonb_agg(jsonb_build_object('name', o.name, 'size', public.pic_size(o.metadata), 'created_at', o.created_at) order by o.created_at, o.name)
-      from storage.objects o
-     where o.bucket_id = 'pics' and o.name like p_circle::text || '/%' and split_part(o.name, '/', 2) <> 'private'), '[]'::jsonb);
+  select coalesce(jsonb_agg(jsonb_build_object('name', o.name, 'size', public.pic_size(o.metadata), 'created_at', o.created_at)
+                            order by o.created_at, o.name), '[]'::jsonb) into v_files
+    from storage.objects o
+   where o.bucket_id = 'pics' and o.name like p_circle::text || '/%' and split_part(o.name, '/', 2) <> 'private'
+     and (o.created_at < now() - interval '1 hour' or (p_book is not null and split_part(o.name, '/', 2) = p_book))
+     and not exists (select 1 from public.docs d
+                      where d.circle_id = p_circle and d.col = 'pics' and not d.deleted
+                        and o.name in (d.data ->> 'path', d.data ->> 'th'));
+  select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'path', d.data ->> 'path', 'th', d.data ->> 'th',
+                                               'size', coalesce((select sum(public.pic_size(o.metadata)) from storage.objects o
+                                                                  where o.bucket_id = 'pics' and o.name in (d.data ->> 'path', d.data ->> 'th')), 0))
+                            order by d.updated_at), '[]'::jsonb) into v_docs
+    from public.docs d
+   where d.circle_id = p_circle and d.col = 'pics' and not d.deleted
+     and (not exists (select 1 from public.docs b where b.circle_id = p_circle and b.col = 'books' and b.id = d.data ->> 'b' and not b.deleted)
+          or (d.data ? 'msg' and d.updated_at < now() - interval '1 hour'
+              and not exists (select 1 from public.docs m where m.circle_id = p_circle and m.col = 'msgs' and m.id = d.data ->> 'msg' and not m.deleted)));
+  return jsonb_build_object('files', v_files, 'docs', v_docs);
 end $$;
 
 revoke all on function public.pics_usage(uuid) from public, anon;
-revoke all on function public.pics_files(uuid) from public, anon;
+revoke all on function public.pics_files(uuid, text) from public, anon;
 grant execute on function public.pics_usage(uuid) to authenticated;
-grant execute on function public.pics_files(uuid) to authenticated;
+grant execute on function public.pics_files(uuid, text) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- the backstop: a picture is admitted when its doc is written (a real, committed write)
+-- ---------------------------------------------------------------------
+-- one row per picture admitted; never removed by a delete, so deleting gives no slot back (rows older than 3 days go)
+create table if not exists public.pic_admits (
+  id        bigserial primary key,
+  uid       uuid not null,
+  circle_id uuid not null,
+  kind      text not null,
+  at        timestamptz not null default now()
+);
+create index if not exists pic_admits_uid_at_idx on public.pic_admits (uid, at);
+alter table public.pic_admits enable row level security;   -- no policies: only the definer helpers reach it
+revoke all on table public.pic_admits from public, anon, authenticated;
+
+-- Called by the docs guard for a new picture doc ('c' a circle picture, 'p' «صوري»). Raises when it can't be.
+create or replace function public.pic_admit(p_circle uuid, p_kind text, p_path text, p_th text)
+returns void language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_uid  text := (select auth.uid())::text;
+  v_fs   bigint;
+  v_ts   bigint;
+  v_n    int;
+  v_used bigint;
+  v_max  bigint := case when p_kind = 'c' then 209715200 else 52428800 end;
+begin
+  if v_uid is null or not public.is_member(p_circle) then
+    raise exception 'not a member of this circle' using errcode = '42501';
+  end if;
+  if p_kind not in ('c', 'p') or public.pic_path_kind(p_path) is distinct from p_kind
+     or split_part(p_path, '/', 1) <> p_circle::text or split_part(p_path, '/', 3) <> v_uid
+     or p_path ~ '_t\.[a-z]+$' or p_th is distinct from regexp_replace(p_path, '\.([a-z]+)$', '_t.\1') then
+    raise exception 'a picture is its file and its thumbnail (<id>_t), in your own folder' using errcode = '42501';
+  end if;
+
+  -- one at a time per member, then per circle (the same order as the upload policy)
+  perform pg_advisory_xact_lock(hashtext('pics-u:' || v_uid));
+  if p_kind = 'c' then perform pg_advisory_xact_lock(hashtext('pics-c:' || p_circle::text)); end if;
+
+  select public.pic_size(o.metadata) into v_fs from storage.objects o where o.bucket_id = 'pics' and o.name = p_path;
+  if not found then raise exception 'the picture''s file is not uploaded' using errcode = '42501'; end if;
+  select public.pic_size(o.metadata) into v_ts from storage.objects o where o.bucket_id = 'pics' and o.name = p_th;
+  if not found then raise exception 'the picture''s thumbnail is not uploaded' using errcode = '42501'; end if;
+  if v_ts > 262144 then raise exception 'a thumbnail is 256 KB at most' using errcode = '42501'; end if;
+
+  -- 30 a day (Cairo's day), deleted pictures included
+  delete from public.pic_admits a where a.uid = v_uid::uuid and a.at < now() - interval '3 days';
+  select count(*) into v_n from public.pic_admits a where a.uid = v_uid::uuid and a.at >= public.pic_day_start();
+  if v_n >= 30 then raise exception '30 pictures a day at most' using errcode = '42501'; end if;
+
+  -- the bytes the live picture docs name: the circle's, or all my private ones (every circle)
+  if p_kind = 'c' then
+    select coalesce(sum(public.pic_size(o.metadata)), 0) into v_used
+      from public.docs d join storage.objects o on o.bucket_id = 'pics' and o.name in (d.data ->> 'path', d.data ->> 'th')
+     where d.circle_id = p_circle and d.col = 'pics' and not d.deleted;
+  else
+    select coalesce(sum(public.pic_size(o.metadata)), 0) into v_used
+      from public.docs d join storage.objects o on o.bucket_id = 'pics' and o.name in (d.data ->> 'path', d.data ->> 'th')
+     where d.col = 'data/users/' || v_uid || '/my/pics' and not d.deleted;
+  end if;
+  if v_used >= v_max or v_used + v_fs + v_ts > v_max then
+    raise exception 'no room left for pictures' using errcode = '42501';
+  end if;
+
+  insert into public.pic_admits (uid, circle_id, kind) values (v_uid::uuid, p_circle, p_kind);
+end $$;
+revoke all on function public.pic_admit(uuid, text, text, text) from public, anon;
+grant execute on function public.pic_admit(uuid, text, text, text) to authenticated;
 
 -- ---------------------------------------------------------------------
 -- col 'pics': one doc per picture
@@ -229,31 +353,70 @@ end $$;
 revoke all on function public.pic_place_ok(jsonb) from public, anon;
 grant execute on function public.pic_place_ok(jsonb) to authenticated;
 
+-- a caption: absent, null, or a string of 300 characters at most
+create or replace function public.pic_cap_ok(p jsonb)
+returns boolean language sql immutable set search_path = '' as $$
+  select p is null or p = 'null'::jsonb or (jsonb_typeof(p) = 'string' and char_length(p #>> '{}') <= 300)
+$$;
+revoke all on function public.pic_cap_ok(jsonb) from public, anon;
+grant execute on function public.pic_cap_ok(jsonb) to authenticated;
+
 create or replace function public.tg_docs_pics_guard()
 returns trigger language plpgsql set search_path = '' as $$
 declare
   v_uid  text := (select auth.uid())::text;
   v_role text;
+  v_bid  text;
   v_book jsonb;
   v_live boolean;
   v_pre  text;
   v_mine boolean;
   v_mod  boolean;
+  v_new  boolean;
   k      text;
 begin
   if v_uid is null then return new; end if;                  -- service role, maintenance jobs
-  if tg_op = 'UPDATE' and old.col = 'pics' and (new.col <> 'pics' or new.circle_id <> old.circle_id or new.id <> old.id) then
-    raise exception 'a picture cannot move to another place' using errcode = '42501';
+  -- (a doc never moves to another col, circle or id: docs_key_freeze)
+  v_new := tg_op = 'INSERT' or old.deleted;                  -- a new item, or a deleted id written again
+
+  -- «صوري»: my private book's pictures (RLS lets only me reach data/users/<me>/…)
+  if new.col ~ '^data/users/[^/]+/my/pics$' then
+    if new.deleted then return new; end if;
+    if v_new then
+      if new.col <> 'data/users/' || v_uid || '/my/pics' or (new.data ->> 'by') is distinct from v_uid then
+        raise exception 'you can only add a picture in your own name' using errcode = '42501';
+      end if;
+      v_pre := new.circle_id::text || '/private/' || v_uid || '/pics/';
+      if coalesce(jsonb_typeof(new.data -> 'path'), '') <> 'string' or coalesce(jsonb_typeof(new.data -> 'th'), '') <> 'string'
+         or not starts_with(new.data ->> 'path', v_pre) then
+        raise exception 'a picture''s files are in your own private folder' using errcode = '42501';
+      end if;
+      if not public.pic_cap_ok(new.data -> 'cap') then
+        raise exception 'a caption is 300 characters at most' using errcode = '22023';
+      end if;
+      perform public.pic_admit(new.circle_id, 'p', new.data ->> 'path', new.data ->> 'th');
+      return new;
+    end if;
+    if (new.data -> 'path') is distinct from (old.data -> 'path') or (new.data -> 'th') is distinct from (old.data -> 'th')
+       or (new.data -> 'by') is distinct from (old.data -> 'by') or (new.data -> 'b') is distinct from (old.data -> 'b') then
+      raise exception 'a picture''s files cannot change' using errcode = '42501';
+    end if;
+    if not public.pic_cap_ok(new.data -> 'cap') then
+      raise exception 'a caption is 300 characters at most' using errcode = '22023';
+    end if;
+    return new;
   end if;
+
   if new.col <> 'pics' then return new; end if;
 
+  -- the book: for a live doc always the stored one (never what the caller sends); for a new one, the one it names
+  v_bid := case when v_new then new.data ->> 'b' else old.data ->> 'b' end;
   v_role := public.member_role(new.circle_id);
   select d.data into v_book from public.docs d
-   where d.circle_id = new.circle_id and d.col = 'books' and not d.deleted
-     and d.id = coalesce(new.data ->> 'b', case when tg_op = 'UPDATE' then old.data ->> 'b' end);
+   where d.circle_id = new.circle_id and d.col = 'books' and d.id = v_bid and not d.deleted;
   v_live := found;
 
-  if tg_op = 'INSERT' or old.deleted then
+  if v_new then
     if new.deleted then return new; end if;                  -- a tombstone carries nothing
     if (new.data ->> 'by') is distinct from v_uid then
       raise exception 'you can only post a picture in your own name' using errcode = '42501';
@@ -261,19 +424,23 @@ begin
     if not v_live then
       raise exception 'a picture goes on a book of the circle' using errcode = '42501';
     end if;
-    v_pre := new.circle_id::text || '/' || (new.data ->> 'b') || '/' || v_uid || '/';
+    v_pre := new.circle_id::text || '/' || v_bid || '/' || v_uid || '/';
     if coalesce(jsonb_typeof(new.data -> 'path'), '') <> 'string' or coalesce(jsonb_typeof(new.data -> 'th'), '') <> 'string'
-       or not starts_with(new.data ->> 'path', v_pre) or not starts_with(new.data ->> 'th', v_pre)
-       or public.pic_path_kind(new.data ->> 'path') is distinct from 'c' or public.pic_path_kind(new.data ->> 'th') is distinct from 'c' then
+       or not starts_with(new.data ->> 'path', v_pre) or public.pic_path_kind(new.data ->> 'path') is distinct from 'c' then
       raise exception 'a picture''s files are in your own folder of its book' using errcode = '42501';
     end if;
     if not public.pic_place_ok(new.data -> 'pl') then
       raise exception 'bad place' using errcode = '22023';
     end if;
+    if not public.pic_cap_ok(new.data -> 'cap') then
+      raise exception 'a caption is 300 characters at most' using errcode = '22023';
+    end if;
     if coalesce(new.data -> 'pin', 'null'::jsonb) not in ('null'::jsonb, 'false'::jsonb, '0'::jsonb)
        and not (coalesce(v_role in ('owner', 'admin'), false) or (v_book ->> 'addedBy') = v_uid) then
       raise exception 'only the owner, an admin or the book''s planner pins a picture' using errcode = '42501';
     end if;
+    -- the files exist, the thumbnail is <id>_t, 30 a day, the circle's 200 MB (under a lock, in this transaction)
+    perform public.pic_admit(new.circle_id, 'c', new.data ->> 'path', new.data ->> 'th');
     return new;
   end if;
 
@@ -299,6 +466,9 @@ begin
   if (old.data -> 'pl') is distinct from (new.data -> 'pl') and not public.pic_place_ok(new.data -> 'pl') then
     raise exception 'bad place' using errcode = '22023';
   end if;
+  if (old.data -> 'cap') is distinct from (new.data -> 'cap') and not public.pic_cap_ok(new.data -> 'cap') then
+    raise exception 'a caption is 300 characters at most' using errcode = '22023';
+  end if;
   return new;
 end $$;
 revoke all on function public.tg_docs_pics_guard() from public, anon, authenticated;
@@ -306,6 +476,22 @@ revoke all on function public.tg_docs_pics_guard() from public, anon, authentica
 drop trigger if exists docs_pics_guard on public.docs;
 create trigger docs_pics_guard before insert or update on public.docs
   for each row execute function public.tg_docs_pics_guard();
+
+-- No doc moves to another col, circle or id (that would skip every guard's checks for new items: a forged picture,
+-- note or message, or a message taken out of 'msgs'). The app always writes on the key, so nothing it does moves one.
+create or replace function public.tg_docs_key_freeze()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if (select auth.uid()) is not null
+     and (new.col is distinct from old.col or new.circle_id is distinct from old.circle_id or new.id is distinct from old.id) then
+    raise exception 'a document cannot move to another place' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+revoke all on function public.tg_docs_key_freeze() from public, anon, authenticated;
+drop trigger if exists docs_key_freeze on public.docs;
+create trigger docs_key_freeze before update on public.docs
+  for each row execute function public.tg_docs_key_freeze();
 
 -- ---------------------------------------------------------------------
 -- msgs: the author guard, as in 20261103000000_rx_guard.sql, with the pictures of a message
@@ -316,6 +502,8 @@ declare
   v_ids text[];
   v_n   int;
 begin
+  -- it answers only about my own circle, for myself
+  if not public.is_member(p_circle) or p_uid is distinct from (select auth.uid())::text then return false; end if;
   if not (p_data ? 'pics') or p_data -> 'pics' = 'null'::jsonb then return true; end if;
   if jsonb_typeof(p_data -> 'pics') <> 'array' then return false; end if;
   v_n := jsonb_array_length(p_data -> 'pics');
@@ -348,11 +536,28 @@ begin
     if not new.deleted and new.data ? 'by' and new.data ->> 'by' <> v_uid then
       raise exception 'you can only post in your own name' using errcode = '42501';
     end if;
-    -- a message's pictures: the sender's own live pictures of that book, made for this message (1–10)
-    if new.col = 'msgs' and not new.deleted and not public.msg_pics_ok(new.circle_id, new.id, new.data, v_uid) then
-      raise exception 'a message''s pictures must be your own pictures for it' using errcode = '42501';
+    if new.col = 'msgs' and not new.deleted then
+      -- a new message always says who wrote it (every app version writes `by`)
+      if (new.data ->> 'by') is distinct from v_uid then
+        raise exception 'a message is written in your own name' using errcode = '42501';
+      end if;
+      -- its pictures: the sender's own live pictures of that book, made for this message (1–10)
+      if not public.msg_pics_ok(new.circle_id, new.id, new.data, v_uid) then
+        raise exception 'a message''s pictures must be your own pictures for it' using errcode = '42501';
+      end if;
     end if;
     return new;
+  end if;
+
+  -- a message's pictures never change once sent (its text and pt may), and a message with pictures stays on its book;
+  -- checked before anything else, older messages without an author included
+  if new.col = 'msgs' and not new.deleted then
+    if (old.data -> 'pics') is distinct from (new.data -> 'pics') then
+      raise exception 'the pictures of a message cannot change' using errcode = '42501';
+    end if;
+    if coalesce(old.data -> 'pics', 'null'::jsonb) <> 'null'::jsonb and (new.data -> 'b') is distinct from (old.data -> 'b') then
+      raise exception 'a message with pictures stays on its book' using errcode = '42501';
+    end if;
   end if;
 
   v_by := old.data ->> 'by';
@@ -366,11 +571,6 @@ begin
 
   if (new.data ->> 'by') is distinct from v_by then
     raise exception 'the author of an item cannot change' using errcode = '42501';
-  end if;
-
-  -- a message's pictures never change once sent (its text and pt may)
-  if new.col = 'msgs' and (old.data -> 'pics') is distinct from (new.data -> 'pics') then
-    raise exception 'the pictures of a message cannot change' using errcode = '42501';
   end if;
 
   v_free := case new.col when 'notes' then array['likes', 'replies', 'rx', 'rrx']

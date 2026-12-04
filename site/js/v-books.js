@@ -900,17 +900,16 @@
     items.unshift({ ic: 'chat', t: L('رد', 'Reply'), fn: () => { V.replyTo = { key, mid: m.id }; V.render(); setTimeout(() => { const t = document.getElementById('in-' + key); t && t.focus(); }, 50); } });
     // a picture message with no words: editing starts empty, and an emptied box puts the stand-in back (pt)
     const stand = A.Pics && A.Pics.hideText(m);
-    if (m.by === S.me && m.kind !== 'ai') items.push({ ic: 'edit', t: m.pics && stand ? L('اكتب كلام مع الصور', 'Add words to the pictures', 'أضف كلامًا إلى الصور') : L('عدّل الرسالة', 'Edit message'), fn: () => V.editText({ title: L('عدّل رسالتك', 'Edit your message'), value: stand ? '' : m.text, max: U.MAX.msg, onSave: (text) => (m.pics && !String(text).trim() ? D.update(`msgs/${m.id}`, { text: A.Pics.standIn(m.pics.length), pt: 1, edited: U.nowIso() }) : D.update(`msgs/${m.id}`, Object.assign({ text, edited: U.nowIso() }, m.pt ? { pt: 0 } : {}))) }) });
-    // the owner and admins may delete anyone's message (the server already let them); its pictures go with it
+    if (m.by === S.me && m.kind !== 'ai') items.push({ ic: 'edit', t: m.pics && stand ? L('اكتب كلام مع الصور', 'Add words to the pictures', 'أضف كلامًا إلى الصور') : L('عدّل الرسالة', 'Edit message'), fn: () => V.editText({ title: L('عدّل رسالتك', 'Edit your message'), value: stand ? '' : m.text, max: U.MAX.msg, allowEmpty: !!(m.pics && m.pics.length), onSave: (text) => (m.pics && !String(text).trim() ? D.update(`msgs/${m.id}`, { text: A.Pics.standIn(m.pics.length), pt: 1, edited: U.nowIso() }) : D.update(`msgs/${m.id}`, Object.assign({ text, edited: U.nowIso() }, m.pt ? { pt: 0 } : {}))) }) });
+    // only my own message (as before R2); its pictures go with it. Owner/admins remove someone's picture from the viewer.
     const pics = A.Pics && m.pics ? A.Pics.ofMsg(m) : [];
-    if (m.by === S.me || ((S.isOwner || S.canEdit) && m.kind !== 'ai'))
+    if (m.by === S.me)
       items.push({
         ic: 'trash',
         danger: true,
         t: L('امسح الرسالة', 'Delete message', 'احذف الرسالة'),
         fn: async () => {
-          const whose = m.by === S.me ? '' : ' ' + L(`(من ⁨${esc(D.name(m.by))}⁩)`, `(from ⁨${esc(D.name(m.by))}⁩)`, `(من ⁨${esc(D.name(m.by))}⁩)`);
-          const txt = pics.length ? L(`هتمسح الرسالة دي${whose} و${L.count(pics.length, 'picture')} معاها.`, `Delete this message${whose} and its ${L.count(pics.length, 'picture')}?`, `ستُحذف هذه الرسالة${whose} و${L.count(pics.length, 'picture')} معها.`) : L(`هتمسح الرسالة دي${whose}.`, `Delete this message${whose}?`, `ستُحذف هذه الرسالة${whose}.`);
+          const txt = pics.length ? L(`هتمسح الرسالة دي و${L.count(pics.length, 'picture')} معاها.`, `Delete this message and its ${L.count(pics.length, 'picture')}?`, `ستُحذف هذه الرسالة و${L.count(pics.length, 'picture')} معها.`) : L('هتمسح الرسالة دي.', 'Delete this message?', 'ستُحذف هذه الرسالة.');
           if (!(await V.confirm(txt, L('امسح', 'Delete', 'احذف'), true))) return;
           if (pics.length) await A.Pics.delMsg(m);
           else D.del(`msgs/${m.id}`);
@@ -1614,7 +1613,16 @@
     if (!(await V.confirm(L(`هتشيل «${esc(b.title)}» من الحلقة. الملاحظات والمجلس هيختفوا معاه، بس النقاط اللي الكل كسبها بتفضل.`, `Remove “${esc(b.title)}” from the circle? Its notes and Majlis will disappear with it; the XP everyone earned stays.`, `ستزيل «${esc(b.title)}» من الحلقة، وستختفي معه الملاحظات والمجلس، أما النقاط التي كسبها الجميع فتبقى.`) + picsT, L('امسح', 'Remove', 'احذف'), true))) return;
     if (A.R.isOpen() && A.R.bookId() === id) A.R.close(true);
     // the pictures and their files first, while the book is still there (its adder may then delete everyone's)
-    if (A.Pics) await A.Pics.dropBook(id).catch((e) => console.warn('book pictures', e));
+    // if they can't all go, the book stays (else its pictures would linger with no way to reach them)
+    if (A.Pics) {
+      try {
+        await A.Pics.dropBook(id);
+      } catch (e) {
+        console.warn('book pictures', e);
+        U.toast(L('مقدرتش أمسح صور الكتاب دلوقتي، فالكتاب لسه موجود. اتأكد من النت وجرّب تاني.', "Couldn't delete the book's pictures right now, so the book is still here. Check your connection and try again.", 'تعذّر حذف صور الكتاب الآن، لذا ما زال الكتاب موجودًا. تأكد من اتصالك وحاول مرة أخرى.'), 'warn');
+        return false;
+      }
+    }
     await D.set(`gone/${id}`, { title: b.title || '', wirds: b.wirds || [], at: U.nowIso() }); // keeps the XP earned on it
     await D.del(`books/${id}`);
     if (S.assets) for (const p of b.parts || []) S.assets.delete(p.id).catch(() => {});

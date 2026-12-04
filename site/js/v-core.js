@@ -955,7 +955,7 @@
   };
 
   /* Edit one text (a message, a reply…): saves before closing; a failed save keeps the sheet open. */
-  V.editText = ({ title, value = '', max = 5000, rows = 5, onSave }) => {
+  V.editText = ({ title, value = '', max = 5000, rows = 5, onSave, allowEmpty = false }) => {
     V.sheet({
       title,
       html: `<form class="form" data-edit-text><textarea id="et-text" rows="${rows}" dir="auto" maxlength="${max}" autofocus>${esc(value)}</textarea>
@@ -971,7 +971,7 @@
         f.addEventListener('submit', async (e) => {
           e.preventDefault();
           const text = ta.value.trim();
-          if (!text) return ta.focus();
+          if (!text && !allowEmpty) return ta.focus();
           if (text === String(value).trim()) return api.close();
           const btn = f.querySelector('.row-btns.end > .btn:last-child');
           btn.disabled = true;

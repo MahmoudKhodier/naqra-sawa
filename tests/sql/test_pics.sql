@@ -4,14 +4,18 @@
 -- author guard (a message's `pics`). Runs after test.sql (schema t, users A–D).
 -- Cast: A owns cQ, B is a member who adds book bk1 (and bkGone), D is an admin, K and M are plain members,
 -- C is an outsider. M also carries the daily cap. cQ2 (A owner, B member) holds the 200 MB / 50 MB budgets.
--- L owns cU, used for pics_usage / pics_files.
+-- L owns cU, used for pics_usage / pics_files. N, O and S are plain members of cQ for the backstop (pic_admit):
+-- N fills the 30 a day, O mixes circle and «صوري» pictures, S tries file names, missing files and captions.
 -- =====================================================================
 
 \set K '00000000-0000-4000-8000-0000000000b1'
 \set L '00000000-0000-4000-8000-0000000000b2'
 \set M '00000000-0000-4000-8000-0000000000b3'
-insert into auth.users (id, email) values (:'K', 'k@test'), (:'L', 'l@test'), (:'M', 'm@test');
-insert into t.vars values ('K', :'K'), ('L', :'L'), ('M', :'M');
+\set N '00000000-0000-4000-8000-0000000000b4'
+\set O '00000000-0000-4000-8000-0000000000b5'
+\set S '00000000-0000-4000-8000-0000000000b6'
+insert into auth.users (id, email) values (:'K', 'k@test'), (:'L', 'l@test'), (:'M', 'm@test'), (:'N', 'n@test'), (:'O', 'o@test'), (:'S', 's@test');
+insert into t.vars values ('K', :'K'), ('L', :'L'), ('M', :'M'), ('N', :'N'), ('O', :'O'), ('S', :'S');
 
 -- '<circle>/<book>/<uid>/<file>' and '<circle>/private/<uid>/pics/<file>'
 create function t.pc(p_c text, p_b text, p_who text, p_f text) returns text language sql stable as $$
@@ -30,6 +34,47 @@ create function t.pd(p_b text, p_who text, p_id text, p_extra jsonb default '{}'
   select jsonb_build_object('b', p_b, 'by', t.v(p_who), 'at', '2026-12-04T10:00:00Z',
                             'path', t.pc('cQ', p_b, p_who, p_id || '.webp'), 'th', t.pc('cQ', p_b, p_who, p_id || '_t.webp'),
                             'w', 1200, 'h', 900, 'kb', 180, 'pl', '{"k": "book"}'::jsonb) || p_extra
+$$;
+-- a file put straight into the bucket past RLS, the way Storage writes it for a signed upload URL (as the logged-in
+-- user's file). Dated before today unless told otherwise, so it leaves the upload policy's day count alone.
+create function t.pic_put(p_name text, p_size bigint default 1000, p_at timestamptz default null) returns void
+language sql security definer as $$
+  insert into storage.objects (bucket_id, name, owner, metadata, created_at)
+  values ('pics', p_name, auth.uid(), jsonb_build_object('size', p_size), coalesce(p_at, public.pic_day_start() - interval '2 hours'))
+  on conflict (bucket_id, name) do nothing
+$$;
+-- a new circle picture as the app sends it: its two files, then the doc's data ({b, by, at, path, th, …})
+create function t.pdx(p_c text, p_b text, p_who text, p_id text, p_fs bigint default 1000, p_ts bigint default 100,
+                      p_extra jsonb default '{}') returns jsonb language plpgsql as $$
+begin
+  perform t.pic_put(t.pc(p_c, p_b, p_who, p_id || '.webp'), p_fs);
+  perform t.pic_put(t.pc(p_c, p_b, p_who, p_id || '_t.webp'), p_ts);
+  return jsonb_build_object('b', p_b, 'by', t.v(p_who), 'at', '2026-12-04T10:00:00Z',
+                            'path', t.pc(p_c, p_b, p_who, p_id || '.webp'), 'th', t.pc(p_c, p_b, p_who, p_id || '_t.webp'),
+                            'w', 1200, 'h', 900, 'kb', 1, 'pl', '{"k": "book"}'::jsonb) || p_extra;
+end $$;
+-- … of cQ, with t.pd's data
+create function t.pn(p_b text, p_who text, p_id text, p_extra jsonb default '{}') returns jsonb language plpgsql as $$
+begin
+  perform t.pdx('cQ', p_b, p_who, p_id);
+  return t.pd(p_b, p_who, p_id, p_extra);
+end $$;
+-- a new «صوري» picture (data/users/<uid>/my/pics): its two files, then the doc's data
+create function t.ppx(p_c text, p_who text, p_id text, p_fs bigint default 1000, p_ts bigint default 100,
+                      p_extra jsonb default '{}') returns jsonb language plpgsql as $$
+begin
+  perform t.pic_put(t.pp(p_c, p_who, p_id || '.webp'), p_fs);
+  perform t.pic_put(t.pp(p_c, p_who, p_id || '_t.webp'), p_ts);
+  return jsonb_build_object('b', 'my-book1', 'by', t.v(p_who), 'at', '2026-12-04T10:00:00Z',
+                            'path', t.pp(p_c, p_who, p_id || '.webp'), 'th', t.pp(p_c, p_who, p_id || '_t.webp'),
+                            'w', 1200, 'h', 900, 'kb', 1, 'pl', '{"k": "book"}'::jsonb) || p_extra;
+end $$;
+-- the names in pics_files' lists
+create function t.names(p jsonb) returns text[] language sql immutable as $$
+  select coalesce(array_agg(e ->> 'name' order by e ->> 'name'), '{}') from jsonb_array_elements(p) e
+$$;
+create function t.ids(p jsonb) returns text[] language sql immutable as $$
+  select coalesce(array_agg(e ->> 'id' order by e ->> 'id'), '{}') from jsonb_array_elements(p) e
 $$;
 -- a message of cQ with pictures
 create function t.md(p_who text, p_b text, p_pics jsonb, p_extra jsonb default '{}') returns jsonb language sql stable as $$
@@ -200,15 +245,15 @@ commit;
 -- =====================================================================
 begin;
 select t.login('K');
-select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pk-0001', t.pd('bk1', 'K', 'pk-0001'))$$,
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pk-0001', t.pn('bk1', 'K', 'pk-0001'))$$,
                'pics doc: K posts a picture in their own name');
-select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pk-0002', t.pd('bkA', 'K', 'pk-0002'))$$,
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pk-0002', t.pn('bkA', 'K', 'pk-0002'))$$,
                'pics doc: (setup) K on bkA');
-select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pk-0004', t.pd('bkA', 'K', 'pk-0004'))$$,
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pk-0004', t.pn('bkA', 'K', 'pk-0004'))$$,
                'pics doc: (setup) pk-0004');
-select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pk-0005', t.pd('bkA', 'K', 'pk-0005'))$$,
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pk-0005', t.pn('bkA', 'K', 'pk-0005'))$$,
                'pics doc: (setup) pk-0005');
-select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pg-0001', t.pd('bkGone', 'K', 'pg-0001'))$$,
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pg-0001', t.pn('bkGone', 'K', 'pg-0001'))$$,
                'pics doc: (setup) K on bkGone');
 select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'px-bad1', t.pd('bk1', 'B', 'px-bad1'))$$, '42501',
                 'pics doc: not in someone else''s name');
@@ -242,13 +287,13 @@ select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ')
                 'pics doc: a private file is not a circle picture');
 -- places
 select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pl-0001',
-                 t.pd('bk1', 'K', 'pl-0001', '{"pl": {"k": "p", "from": 3, "to": 5}}'))$$, 'pics doc: a place of pages');
+                 t.pn('bk1', 'K', 'pl-0001', '{"pl": {"k": "p", "from": 3, "to": 5}}'))$$, 'pics doc: a place of pages');
 select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pl-0002',
-                 t.pd('bk1', 'K', 'pl-0002', '{"pl": {"k": "w", "wid": "w3", "from": 3, "to": 3}}'))$$, 'pics doc: a portion''s place');
+                 t.pn('bk1', 'K', 'pl-0002', '{"pl": {"k": "w", "wid": "w3", "from": 3, "to": 3}}'))$$, 'pics doc: a portion''s place');
 select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pl-0003',
-                 t.pd('bk1', 'K', 'pl-0003', '{"pl": {"k": "r", "from": 7, "to": 9, "of": {"t": "x", "y": 0.2}}}'))$$, 'pics doc: a range with of');
+                 t.pn('bk1', 'K', 'pl-0003', '{"pl": {"k": "r", "from": 7, "to": 9, "of": {"t": "x", "y": 0.2}}}'))$$, 'pics doc: a range with of');
 select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pl-0004',
-                 t.pd('bk1', 'K', 'pl-0004', '{"pl": {"k": "r", "from": 7, "to": 9}}'))$$, 'pics doc: a range without of');
+                 t.pn('bk1', 'K', 'pl-0004', '{"pl": {"k": "r", "from": 7, "to": 9}}'))$$, 'pics doc: a range without of');
 select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pl-bad1',
                   t.pd('bk1', 'K', 'pl-bad1', '{"pl": {"k": "p", "from": 5, "to": 3}}'))$$, '22023', 'pics doc: a place with from > to is refused');
 select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pl-bad2',
@@ -271,29 +316,29 @@ select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ')
 select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pn-bad1',
                   t.pd('bk1', 'K', 'pn-bad1', '{"pin": true}'))$$, '42501', 'pics doc: a plain member cannot pin on posting');
 select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pn-0001',
-                 t.pd('bk1', 'K', 'pn-0001', '{"pin": false}'))$$, 'pics doc: pin false is fine');
+                 t.pn('bk1', 'K', 'pn-0001', '{"pin": false}'))$$, 'pics doc: pin false is fine');
 commit;
 
 begin;
 select t.login('B');
 select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pn-0002',
-                 t.pd('bk1', 'B', 'pn-0002', '{"pin": "2026-12-04T10:00:00Z"}'))$$, 'pics doc: the book''s adder pins on posting');
+                 t.pn('bk1', 'B', 'pn-0002', '{"pin": "2026-12-04T10:00:00Z"}'))$$, 'pics doc: the book''s adder pins on posting');
 select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pn-bad2',
                   t.pd('bkA', 'B', 'pn-bad2', '{"pin": true}'))$$, '42501', 'pics doc: … but not on someone else''s book');
 commit;
 begin;
 select t.login('A');
 select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pn-0003',
-                 t.pd('bk1', 'A', 'pn-0003', '{"pin": true}'))$$, 'pics doc: the owner pins on posting');
+                 t.pn('bk1', 'A', 'pn-0003', '{"pin": true}'))$$, 'pics doc: the owner pins on posting');
 commit;
 begin;
 select t.login('D');
 select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pn-0004',
-                 t.pd('bkA', 'D', 'pn-0004', '{"pin": true}'))$$, 'pics doc: an admin pins on posting');
+                 t.pn('bkA', 'D', 'pn-0004', '{"pin": true}'))$$, 'pics doc: an admin pins on posting');
 commit;
 begin;
 select t.login('M');
-select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pk-0003', t.pd('bk1', 'M', 'pk-0003'))$$,
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pk-0003', t.pn('bk1', 'M', 'pk-0003'))$$,
                'pics doc: (setup) M on bk1');
 commit;
 begin;
@@ -378,7 +423,7 @@ select t.login('K');
 select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pk-0002', t.pd('bkA', 'K', 'pk-0002', '{"pl": {"k": "p", "from": 9, "to": 1}}'))
                   on conflict (circle_id, col, id) do update set data = excluded.data, deleted = false$$, '22023',
                 'pics doc: a deleted id written again is checked like a new one');
-select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pk-0002', t.pd('bkA', 'K', 'pk-0002'))
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pk-0002', t.pn('bkA', 'K', 'pk-0002'))
                  on conflict (circle_id, col, id) do update set data = excluded.data, deleted = false$$,
                'pics doc: … and in your own name it comes back');
 commit;
@@ -405,19 +450,19 @@ commit;
 -- =====================================================================
 begin;
 select t.login('B');
-select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pb-0001', t.pd('bk1', 'B', 'pb-0001', '{"msg": "mk-2"}'))$$,
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pb-0001', t.pn('bk1', 'B', 'pb-0001', '{"msg": "mk-2"}'))$$,
                'msg pics: (setup) B''s picture for mk-2');
 commit;
 begin;
 select t.login('K');
 select t.lives($$insert into docs (circle_id, col, id, data)
-                 select t.id('cQ'), 'pics', id, t.pd('bk1', 'K', id, jsonb_build_object('msg', m))
+                 select t.id('cQ'), 'pics', id, t.pn('bk1', 'K', id, jsonb_build_object('msg', m))
                    from (values ('pm-0001', 'mk-1'), ('pm-0002', 'mk-1'), ('pm-0003', 'mk-other'), ('pm-0004', 'mk-4')) v (id, m)$$,
                'msg pics: (setup) K''s pictures');
-select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pm-0005', t.pd('bkA', 'K', 'pm-0005', '{"msg": "mk-5"}'))$$,
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pm-0005', t.pn('bkA', 'K', 'pm-0005', '{"msg": "mk-5"}'))$$,
                'msg pics: (setup) K''s picture on bkA');
 select t.lives($$insert into docs (circle_id, col, id, data)
-                 select t.id('cQ'), 'pics', 'px-' || lpad(g::text, 4, '0'), t.pd('bk1', 'K', 'px-' || lpad(g::text, 4, '0'), '{"msg": "mk-6"}')
+                 select t.id('cQ'), 'pics', 'px-' || lpad(g::text, 4, '0'), t.pn('bk1', 'K', 'px-' || lpad(g::text, 4, '0'), '{"msg": "mk-6"}')
                    from generate_series(1, 11) g$$,
                'msg pics: (setup) 11 pictures for mk-6');
 select t.lives($$update docs set deleted = true, data = '{}' where circle_id = t.id('cQ') and col = 'pics' and id = 'pm-0004'$$,
@@ -517,8 +562,10 @@ select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id
 select t.lives($$select doc_merge(t.id('cQ'), 'msgs', 'mp-1', '{"text": "hi!", "edited": "x"}')$$, 'msgs: the author edits it');
 select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'msgs', 'mp-2', '{"by": "%s", "text": "forged"}')$$, t.v('B')), '42501',
                 'msgs: not in someone else''s name');
-select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'msgs', 'mp-3', '{"text": "no author (older app)"}')$$,
-               'msgs: a message without by still passes');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'msgs', 'mp-3', '{"text": "no author"}')$$, '42501',
+                'msgs: a new message without by is refused');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'msgs', 'mp-3', '{"by": null, "text": "no author"}')$$, '42501',
+                'msgs: … by null too');
 commit;
 begin;
 select t.login('B');
@@ -586,7 +633,12 @@ select t.throws($$select t.pic_up(t.pc('cQ', 'bk1', 'M', 'cap-031.jpg'), 10)$$, 
 select t.lives($$select t.pic_up(t.pc('cQ', 'bk1', 'M', 'cap-' || lpad(g::text, 3, '0') || '_t.webp'), 1) from generate_series(1, 29) g$$,
                'pics cap: thumbnails don''t count toward the 30 (59 files)');
 select t.lives($$select t.pic_up(t.pp('cQ', 'M', 'cap-p01_t.webp'), 1)$$, 'pics cap: the 60th file');
-select t.throws($$select t.pic_up(t.pc('cQ', 'bk1', 'M', 'cap-030_t.webp'), 1)$$, '42501', 'pics cap: the 61st file of the day is refused');
+select t.throws($$select t.pic_up(t.pc('cQ', 'bk1', 'M', 'cap-030_t.webp'), 1)$$, '42501', 'pics cap: a thumbnail without its full file is refused');
+-- the 61st file: a full file deleted gives back a full slot (29 + 1 private), not a file slot
+select t.is(t.affected($$delete from storage.objects where bucket_id = 'pics' and name = t.pc('cQ', 'bk1', 'M', 'cap-029.webp')$$), 1::bigint,
+            'pics cap: (setup) M deletes a full file (59 files today)');
+select t.lives($$select t.pic_up(t.pc('cQ', 'bk1', 'M', 'cap-041.webp'), 10)$$, 'pics cap: the 30th full picture again (60 files)');
+select t.throws($$select t.pic_up(t.pc('cQ', 'bk1', 'M', 'cap-041_t.webp'), 1)$$, '42501', 'pics cap: the 61st file of the day is refused');
 select t.is((select (pics_usage(t.id('cQ')) ->> 'today')::int), 30, 'pics cap: thumbnails are not in today''s count');
 commit;
 begin;
@@ -596,7 +648,7 @@ commit;
 -- yesterday's don't count (as the maintenance user, outside the login)
 update storage.objects set created_at = public.pic_day_start() - interval '1 hour'
  where bucket_id = 'pics' and name like t.pc('cQ', 'bk1', 'M', 'cap-00%');   -- cap-001..009 and their thumbnails
-select t.is((select count(*) from storage.objects where bucket_id = 'pics' and name like '%/' || t.v('M') || '/%'
+select t.is((select count(*) from storage.objects where bucket_id = 'pics' and name like '%/' || t.v('M') || '/cap-%'
               and created_at < public.pic_day_start()), 18::bigint, 'pics cap: (setup) 9 pictures and 9 thumbnails moved to yesterday');
 begin;
 select t.login('M');
@@ -683,23 +735,28 @@ begin;
 select t.login('L');
 select t.is(pics_usage(t.id('cU')) -> 'today', '2'::jsonb, 'pics usage: yesterday''s picture leaves today');
 select t.is(pics_usage(t.id('cU')) -> 'bytes', '330'::jsonb, 'pics usage: … but still counts in the budget');
-select t.is((select count(*) from jsonb_to_recordset(pics_files(t.id('cU'))) as f(name text, size bigint, created_at timestamptz)), 4::bigint, 'pics files: the owner lists the circle''s 4 files (no private ones)');
-select t.is((select sum(size) from jsonb_to_recordset(pics_files(t.id('cU'))) as f(name text, size bigint, created_at timestamptz)), 330::numeric, 'pics files: … with their sizes');
-select t.is((select array_agg(name order by name) from jsonb_to_recordset(pics_files(t.id('cU'))) as f(name text, size bigint, created_at timestamptz) where name like '%/private/%'), null::text[],
-            'pics files: private files are left out');
-select t.is((select name from jsonb_to_recordset(pics_files(t.id('cU'))) as f(name text, size bigint, created_at timestamptz) order by created_at limit 1), t.pc('cU', 'bu', 'L', 'u-0002.webp'),
-            'pics files: oldest first');
+select t.is(jsonb_array_length(pics_files(t.id('cU'), 'bu') -> 'files'), 4,
+            'pics files: with its book, the owner gets the book''s 4 files at any age (no private ones)');
+select t.is((select sum((e ->> 'size')::bigint) from jsonb_array_elements(pics_files(t.id('cU'), 'bu') -> 'files') e), 330::numeric,
+            'pics files: … with their sizes');
+select t.is(pics_files(t.id('cU'), 'bu') -> 'files' -> 0 ->> 'name', t.pc('cU', 'bu', 'L', 'u-0002.webp'), 'pics files: oldest first');
+select t.is(t.names(pics_files(t.id('cU')) -> 'files'), array[t.pc('cU', 'bu', 'L', 'u-0002.webp')],
+            'pics files: without a book, only orphan files an hour old at least (younger ones may be a picture being sent)');
+select t.is(pics_files(t.id('cU')) -> 'docs', '[]'::jsonb, 'pics files: no picture doc to remove');
+select t.is(t.names(pics_files(t.id('cU'), 'private') -> 'files'), array[t.pc('cU', 'bu', 'L', 'u-0002.webp')],
+            'pics files: private files are left out (even asked as a book: only the old orphan elsewhere)');
 commit;
 begin;
 select t.login('A');  -- a plain member of cU
 select t.is(pics_usage(t.id('cU')) - 'today', '{"bytes": 330, "max": 209715200, "mine": 0, "mineMax": 52428800, "dayMax": 30}'::jsonb,
             'pics usage: a member sees the circle''s bytes and their own private total');
-select t.throws($$select * from jsonb_to_recordset(pics_files(t.id('cU'))) as f(name text, size bigint, created_at timestamptz)$$, '42501', 'pics files: a plain member cannot list');
+select t.throws($$select pics_files(t.id('cU'))$$, '42501', 'pics files: a plain member cannot list');
+select t.throws($$select pics_files(t.id('cU'), 'bu')$$, '42501', 'pics files: … nor with a book');
 commit;
 begin;
 select t.login('C');
 select t.throws($$select pics_usage(t.id('cU'))$$, '42501', 'pics usage: an outsider is refused');
-select t.throws($$select * from jsonb_to_recordset(pics_files(t.id('cU'))) as f(name text, size bigint, created_at timestamptz)$$, '42501', 'pics files: an outsider is refused');
+select t.throws($$select pics_files(t.id('cU'))$$, '42501', 'pics files: an outsider is refused');
 commit;
 begin;
 select t.login('L');
@@ -707,13 +764,15 @@ select t.lives($$select set_member_role(t.id('cU'), t.id('A'), 'admin')$$, 'pics
 commit;
 begin;
 select t.login('A');
-select t.is((select count(*) from jsonb_to_recordset(pics_files(t.id('cU'))) as f(name text, size bigint, created_at timestamptz)), 4::bigint, 'pics files: an admin lists');
-select t.is((select count(*) from jsonb_to_recordset(pics_files(t.id('cQ'))) as f(name text, size bigint, created_at timestamptz) where name like '%/private/%'), 0::bigint, 'pics files: the owner of cQ sees no private files');
-select t.ok((select count(*) from jsonb_to_recordset(pics_files(t.id('cQ'))) as f(name text, size bigint, created_at timestamptz)) > 0, 'pics files: … but the circle''s pictures');
+select t.is(jsonb_array_length(pics_files(t.id('cU'), 'bu') -> 'files'), 4, 'pics files: an admin lists');
+select t.is((select count(*) from jsonb_array_elements(pics_files(t.id('cQ')) -> 'files') e where e ->> 'name' like '%/private/%'), 0::bigint,
+            'pics files: the owner of cQ sees no private files');
+select t.ok(jsonb_array_length(pics_files(t.id('cQ')) -> 'files') > 0,
+            'pics files: … but the circle''s pictures no live doc names (the files of deleted pictures)');
 commit;
 begin;
 select t.login('B');
-select t.throws($$select * from jsonb_to_recordset(pics_files(t.id('cQ'))) as f(name text, size bigint, created_at timestamptz)$$, '42501', 'pics files: the book''s adder (a plain member) cannot list');
+select t.throws($$select pics_files(t.id('cQ'), 'bk1')$$, '42501', 'pics files: the book''s adder (a plain member) cannot list');
 commit;
 begin;
 select t.login('anon');
@@ -755,4 +814,350 @@ begin;
 select t.login('D');
 select t.is(t.affected($$update docs set deleted = true, data = '{}' where circle_id = t.id('cQ') and col = 'notes' and id = 'rn-1'$$), 1::bigint,
             'regression: an admin deletes a member''s note');
+commit;
+
+-- =====================================================================
+-- 10. a live picture is judged on its stored book, never on the `b` the caller sends
+-- =====================================================================
+begin;
+select t.login('M');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'books', 'bkM', '{"title": "M''s", "addedBy": "%s"}')$$, t.v('M')),
+               'pics book: (setup) M adds bkM');
+select t.throws($$update docs set deleted = true, data = '{"b": "no-such-book"}' where circle_id = t.id('cQ') and col = 'pics' and id = 'pk-0001'$$, '42501',
+                'pics book: a plain member cannot delete someone''s live picture by sending a made-up book');
+select t.throws($$update docs set deleted = true, data = '{"b": "bkM"}' where circle_id = t.id('cQ') and col = 'pics' and id = 'pk-0001'$$, '42501',
+                'pics book: … nor by sending a book they added');
+select t.throws($$update docs set deleted = true, data = '{"b": "bkGone"}' where circle_id = t.id('cQ') and col = 'pics' and id = 'pk-0001'$$, '42501',
+                'pics book: … nor by sending a deleted book');
+select t.throws($$select doc_merge(t.id('cQ'), 'pics', 'pk-0001', '{"b": "bkM", "pl": {"k": "p", "from": 1, "to": 1}}')$$, '42501',
+                'pics book: … nor move it to their own book to change its place');
+select t.is((select deleted from docs where circle_id = t.id('cQ') and col = 'pics' and id = 'pk-0001'), false, 'pics book: K''s picture is still there');
+commit;
+begin;
+select t.login('B');  -- bk1's adder, not bkA's
+select t.throws($$select doc_merge(t.id('cQ'), 'pics', 'pk-0002', '{"b": "bk1", "pin": true}')$$, '42501',
+                'pics book: another book''s adder cannot pin a picture by sending their book');
+select t.throws($$update docs set deleted = true, data = '{"b": "bk1"}' where circle_id = t.id('cQ') and col = 'pics' and id = 'pk-0002'$$, '42501',
+                'pics book: … nor delete it so');
+commit;
+begin;
+select t.login('K');
+select t.is(t.affected($$update docs set deleted = true, data = '{"b": "no-such-book"}' where circle_id = t.id('cQ') and col = 'pics' and id = 'pk-0001'$$), 1::bigint,
+            'pics book: the author still deletes their picture (whatever b is sent)');
+commit;
+begin;
+select t.login('A');
+select t.is(t.affected($$update docs set deleted = true, data = '{"b": "no-such-book"}' where circle_id = t.id('cQ') and col = 'pics' and id = 'pk-0002'$$), 1::bigint,
+            'pics book: … and so does the owner');
+commit;
+
+-- =====================================================================
+-- 11. no doc moves to another col, circle or id (docs_key_freeze)
+-- =====================================================================
+begin;
+select t.login('M');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'zzz', 'mv-1', t.pd('bk1', 'K', 'mv-1'))$$,
+               'doc move: (setup) M writes a forged picture in K''s name in an unguarded col');
+select t.throws($$update docs set col = 'pics' where circle_id = t.id('cQ') and col = 'zzz' and id = 'mv-1'$$, '42501',
+                'doc move: it cannot move into pics', '%cannot move%');
+select t.throws($$update docs set col = 'msgs' where circle_id = t.id('cQ') and col = 'zzz' and id = 'mv-1'$$, '42501',
+                'doc move: … nor into msgs', '%cannot move%');
+select t.throws($$update docs set col = 'notes' where circle_id = t.id('cQ') and col = 'zzz' and id = 'mv-1'$$, '42501',
+                'doc move: … nor into notes', '%cannot move%');
+commit;
+begin;
+select t.login('K');
+select t.throws($$update docs set col = 'zzz' where circle_id = t.id('cQ') and col = 'msgs' and id = 'mk-1'$$, '42501',
+                'doc move: a message cannot move out of msgs (even by its author)', '%cannot move%');
+select t.throws($$update docs set col = 'zzz' where circle_id = t.id('cQ') and col = 'pics' and id = 'pk-0005'$$, '42501',
+                'doc move: … nor a deleted picture out of pics', '%cannot move%');
+commit;
+begin;
+select t.login('A');  -- a member of cQ and cQ2
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'zzz', 'mv-2', '{"x": 1}')$$, 'doc move: (setup) A writes a plain doc');
+select t.throws($$update docs set circle_id = t.id('cQ2') where circle_id = t.id('cQ') and col = 'zzz' and id = 'mv-2'$$, '42501',
+                'doc move: a doc cannot move to another circle', '%cannot move%');
+select t.throws($$update docs set id = 'mv-2b' where circle_id = t.id('cQ') and col = 'zzz' and id = 'mv-2'$$, '42501',
+                'doc move: … nor to another id', '%cannot move%');
+select t.is(t.affected($$update docs set data = '{"x": 2}' where circle_id = t.id('cQ') and col = 'zzz' and id = 'mv-2'$$), 1::bigint,
+            'doc move: an ordinary update still works');
+select t.lives($$select doc_merge(t.id('cQ'), 'zzz', 'mv-2', '{"y": 3}')$$, 'doc move: … and doc_merge');
+select t.is((select data from docs where circle_id = t.id('cQ') and col = 'zzz' and id = 'mv-2'), '{"x": 2, "y": 3}'::jsonb, 'doc move: the doc is as written');
+commit;
+
+-- =====================================================================
+-- 12. msgs: the author and the pictures of a message
+-- =====================================================================
+-- an old message without an author (from before every app wrote `by`), as the maintenance user
+insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'msgs', 'mo-1', '{"text": "old, no author", "b": "bk1"}');
+begin;
+select t.login('K');
+select t.throws($$select doc_merge(t.id('cQ'), 'msgs', 'mo-1', '{"pics": ["pm-0003"]}')$$, '42501',
+                'msgs: no pictures added to an old message without an author', '%pictures of a message%');
+select t.throws($$update docs set data = data || '{"pics": ["pm-0003"]}' where circle_id = t.id('cQ') and col = 'msgs' and id = 'mo-1'$$, '42501',
+                'msgs: … by a plain update either', '%pictures of a message%');
+select t.lives($$select doc_merge(t.id('cQ'), 'msgs', 'mo-1', '{"text": "old, edited"}')$$, 'msgs: … its text still changes as before');
+select t.throws($$select doc_merge(t.id('cQ'), 'msgs', 'mk-1', '{"b": "bkA"}')$$, '42501',
+                'msgs: a message with pictures stays on its book (even for its author)', '%stays on its book%');
+select t.throws($$update docs set data = data - 'b' where circle_id = t.id('cQ') and col = 'msgs' and id = 'mk-1'$$, '42501',
+                'msgs: … nor drops its book', '%stays on its book%');
+select t.lives($$select doc_merge(t.id('cQ'), 'msgs', 'mk-1', '{"text": "look again", "edited": "y"}')$$, 'msgs: … its text still changes');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'msgs', 'mk-6', '{"text": "back, no author"}')
+                  on conflict (circle_id, col, id) do update set data = excluded.data, deleted = false$$, '42501',
+                'msgs: a deleted id written again without by is refused', '%your own name%');
+commit;
+
+-- =====================================================================
+-- 13. the definer helpers answer only about your own circle
+-- =====================================================================
+begin;
+select t.login('K');
+select t.is(msg_pics_ok(t.id('cQ'), 'mk-1', t.md('K', 'bk1', '["pm-0001", "pm-0002"]'), t.v('K')), true,
+            'msg_pics_ok: (control) K about K''s own message');
+select t.throws($$select pic_live_book(t.id('cQ'), 'bk1')$$, '42501', 'pic_live_book: a member cannot call it');
+select t.throws($$select count(*) from pic_admits$$, '42501', 'pic_admits: a member cannot read it');
+commit;
+begin;
+select t.login('B');
+select t.is(msg_pics_ok(t.id('cQ'), 'mk-1', t.md('K', 'bk1', '["pm-0001", "pm-0002"]'), t.v('K')), false,
+            'msg_pics_ok: a member asking about someone else gets false');
+commit;
+begin;
+select t.login('C');
+select t.is(msg_pics_ok(t.id('cQ'), 'mk-1', t.md('K', 'bk1', '["pm-0001", "pm-0002"]'), t.v('K')), false,
+            'msg_pics_ok: an outsider asking about another circle gets false');
+select t.is(msg_pics_ok(t.id('cQ'), 'mk-1', t.md('C', 'bk1', '["pm-0001"]'), t.v('C')), false,
+            'msg_pics_ok: … in their own name too');
+select t.throws($$select pic_live_book(t.id('cQ'), 'bk1')$$, '42501', 'pic_live_book: an outsider cannot call it (which books a circle has)');
+commit;
+select t.ok(not has_function_privilege('authenticated', 'public.pic_live_book(uuid, text)', 'execute'),
+            'pic_live_book: (structure) not executable by authenticated');
+
+-- =====================================================================
+-- 14. thumbnails and file names (S)
+-- =====================================================================
+begin; select t.login('S'); select t.lives($$select join_circle(t.v('codeQ'))$$, 'pics names: (setup) S joins cQ'); commit;
+begin;
+select t.login('S');
+select t.throws($$select t.pic_up(t.pc('cQ', 'bk1', 'S', 'pu-0001_t.webp'), 100)$$, '42501',
+                'pics upload: a thumbnail with no full file is refused (_t files were a way round the 30)');
+select t.lives($$select t.pic_up(t.pc('cQ', 'bk1', 'S', 'pu-0001.webp'), 1000)$$, 'pics upload: (setup) S uploads a full file');
+select t.throws($$select t.pic_up(t.pc('cQ', 'bk1', 'S', 'pu-0001_t.jpg'), 100)$$, '42501', 'pics upload: … not a thumbnail in another format');
+select t.throws($$select t.pic_up(t.pc('cQ', 'bkA', 'S', 'pu-0001_t.webp'), 100)$$, '42501', 'pics upload: … nor in another folder');
+select t.throws($$select t.pic_up(t.pc('cQ', 'bk1', 'S', 'pu-0001_t.webp'), 262145)$$, '42501', 'pics upload: a thumbnail over 256 KB is refused');
+select t.lives($$select t.pic_up(t.pc('cQ', 'bk1', 'S', 'pu-0001_t.webp'), 262144)$$, 'pics upload: … 256 KB passes');
+select t.throws($$select t.pic_up(t.pp('cQ', 'S', 'pu-0002_t.webp'), 100)$$, '42501', 'pics upload: a private thumbnail with no full file is refused');
+
+-- the doc: its files must be there
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pt-0001', t.pd('bk1', 'S', 'pt-0001'))$$, '42501',
+                'pics backstop: a picture whose files were never uploaded is refused', '%not uploaded%');
+select t.lives($$select t.pic_put(t.pc('cQ', 'bk1', 'S', 'pt-0002.webp'))$$, 'pics backstop: (setup) only the full file of pt-0002');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pt-0002', t.pd('bk1', 'S', 'pt-0002'))$$, '42501',
+                'pics backstop: … without its thumbnail it is refused', '%thumbnail is not uploaded%');
+select t.lives($$select t.pic_put(t.pc('cQ', 'bk1', 'S', 'pt-0002_t.webp'), 262145)$$, 'pics backstop: (setup) a big thumbnail put past the policy');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pt-0002', t.pd('bk1', 'S', 'pt-0002'))$$, '42501',
+                'pics backstop: a thumbnail over 256 KB is refused', '%256 KB%');
+-- the thumbnail is exactly <id>_t.<same ext>
+select t.lives($$select t.pic_put(t.pc('cQ', 'bk1', 'S', f)) from unnest(array['pt-0003.webp', 'pt-0003_t.webp', 'pt-0004_t.webp', 'pt-0003_t.jpg']) f$$,
+               'pics backstop: (setup) S''s files for the names');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pt-0003', t.pd('bk1', 'S', 'pt-0003',
+                    jsonb_build_object('path', t.pc('cQ', 'bk1', 'S', 'pt-0003_t.webp'), 'th', t.pc('cQ', 'bk1', 'S', 'pt-0003_t.webp'))))$$, '42501',
+                'pics backstop: a picture whose path is a _t file is refused', '%its thumbnail (<id>_t)%');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pt-0003', t.pd('bk1', 'S', 'pt-0003',
+                    jsonb_build_object('th', t.pc('cQ', 'bk1', 'S', 'pt-0004_t.webp'))))$$, '42501',
+                'pics backstop: a thumbnail of another id is refused', '%its thumbnail (<id>_t)%');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pt-0003', t.pd('bk1', 'S', 'pt-0003',
+                    jsonb_build_object('th', t.pc('cQ', 'bk1', 'S', 'pt-0003_t.jpg'))))$$, '42501',
+                'pics backstop: … of another format', '%its thumbnail (<id>_t)%');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pt-0003', t.pd('bk1', 'S', 'pt-0003',
+                    jsonb_build_object('th', t.pc('cQ', 'bk1', 'S', 'pt-0003.webp'))))$$, '42501',
+                'pics backstop: … or the full file itself', '%its thumbnail (<id>_t)%');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pt-0003', t.pd('bk1', 'S', 'pt-0003'))$$,
+               'pics backstop: with <id>_t of the same format it passes');
+
+-- captions: absent, null, or a string of 300 characters at most (on posting and on every change)
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pt-0005', t.pn('bk1', 'S', 'pt-0005', jsonb_build_object('cap', repeat('ق', 301))))$$,
+                '22023', 'pics cap: a caption of 301 characters is refused');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pt-0005', t.pn('bk1', 'S', 'pt-0005', '{"cap": 5}'))$$,
+                '22023', 'pics cap: a caption that is not a string is refused');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pt-0005', t.pn('bk1', 'S', 'pt-0005', '{"cap": ["a"]}'))$$,
+                '22023', 'pics cap: … a list neither');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pt-0005', t.pn('bk1', 'S', 'pt-0005', jsonb_build_object('cap', repeat('ق', 300))))$$,
+               'pics cap: 300 characters pass (Arabic: characters, not bytes)');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pt-0006', t.pn('bk1', 'S', 'pt-0006', '{"cap": null}'))$$,
+               'pics cap: a null caption passes');
+select t.throws($$select doc_merge(t.id('cQ'), 'pics', 'pt-0006', jsonb_build_object('cap', repeat('x', 301)))$$, '22023',
+                'pics cap: … changed to 301 characters it is refused');
+select t.throws($$select doc_merge(t.id('cQ'), 'pics', 'pt-0006', '{"cap": {"t": "x"}}')$$, '22023', 'pics cap: … changed to an object too');
+select t.lives($$select doc_merge(t.id('cQ'), 'pics', 'pt-0006', jsonb_build_object('cap', repeat('x', 300)))$$, 'pics cap: … changed to 300 it passes');
+commit;
+
+-- =====================================================================
+-- 15. the backstop's 30 a day (N, O): the files land (signed upload URLs skip RLS), the 31st doc does not
+-- =====================================================================
+begin; select t.login('N'); select t.lives($$select join_circle(t.v('codeQ'))$$, 'pics day: (setup) N joins cQ'); commit;
+begin; select t.login('O'); select t.lives($$select join_circle(t.v('codeQ'))$$, 'pics day: (setup) O joins cQ'); commit;
+begin;
+select t.login('N');
+select t.lives($$insert into docs (circle_id, col, id, data)
+                 select t.id('cQ'), 'pics', 'pd-' || lpad(g::text, 4, '0'), t.pn('bk1', 'N', 'pd-' || lpad(g::text, 4, '0')) from generate_series(1, 30) g$$,
+               'pics day: 30 pictures today');
+select t.lives($$select t.pdx('cQ', 'bk1', 'N', 'pd-0031')$$, 'pics day: (setup) the 31st picture''s files are in the bucket');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pd-0031', t.pd('bk1', 'N', 'pd-0031'))$$, '42501',
+                'pics day: the 31st picture is refused though its files are there', '%30 pictures%');
+select t.is((pics_usage(t.id('cQ')) ->> 'today')::int, 30, 'pics usage: today counts the pictures admitted (their files came past the policy)');
+select t.is(t.affected($$update docs set deleted = true, data = '{}' where circle_id = t.id('cQ') and col = 'pics' and id in ('pd-0001', 'pd-0002', 'pd-0003')$$), 3::bigint,
+            'pics day: (setup) N deletes 3 of them');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pd-0031', t.pd('bk1', 'N', 'pd-0031'))$$, '42501',
+                'pics day: deleting gives no slot back', '%30 pictures%');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pd-0001', t.pd('bk1', 'N', 'pd-0001'))
+                  on conflict (circle_id, col, id) do update set data = excluded.data, deleted = false$$, '42501',
+                'pics day: … nor writing a deleted picture again', '%30 pictures%');
+select t.is((pics_usage(t.id('cQ')) ->> 'today')::int, 30, 'pics usage: today counts deleted pictures');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'data/users/' || t.v('N') || '/my/pics', 'pd-p01', t.ppx('cQ', 'N', 'pd-p01'))$$, '42501',
+                'pics day: «صوري» pictures are in the same 30', '%30 pictures%');
+select t.throws($$select pic_admit(t.id('cQ'), 'c', t.pc('cQ', 'bk1', 'N', 'pd-0031.webp'), t.pc('cQ', 'bk1', 'N', 'pd-0031_t.webp'))$$, '42501',
+                'pics day: calling pic_admit itself is refused too', '%30 pictures%');
+commit;
+-- two of N's admissions move to before today, one of them past 3 days (as the maintenance user)
+update public.pic_admits set at = public.pic_day_start() - interval '1 hour'
+ where id in (select id from public.pic_admits where uid = t.id('N') order by id limit 2);
+update public.pic_admits set at = now() - interval '4 days'
+ where id = (select min(id) from public.pic_admits where uid = t.id('N'));
+begin;
+select t.login('N');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'pd-0031', t.pd('bk1', 'N', 'pd-0031'))$$,
+               'pics day: yesterday''s pictures leave the day');
+select t.is((pics_usage(t.id('cQ')) ->> 'today')::int, 29, 'pics usage: 29 today');
+commit;
+select t.is((select count(*) from public.pic_admits where uid = t.id('N') and at < now() - interval '3 days'), 0::bigint,
+            'pics day: admissions over 3 days old are pruned');
+select t.is((select count(*) from public.pic_admits where uid = t.id('N')), 30::bigint, 'pics day: … the others are kept');
+
+begin;
+select t.login('O');
+select t.lives($$insert into docs (circle_id, col, id, data)
+                 select t.id('cQ'), 'pics', 'po-' || lpad(g::text, 4, '0'), t.pn('bk1', 'O', 'po-' || lpad(g::text, 4, '0')) from generate_series(1, 29) g$$,
+               'pics day: (setup) O posts 29 circle pictures');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'data/users/' || t.v('O') || '/my/pics', 'po-p01', t.ppx('cQ', 'O', 'po-p01'))$$,
+               'pics day: a «صوري» picture is O''s 30th');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'po-0030', t.pn('bk1', 'O', 'po-0030'))$$, '42501',
+                'pics day: so a 31st circle picture is refused', '%30 pictures%');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'data/users/' || t.v('O') || '/my/pics', 'po-p02', t.ppx('cQ', 'O', 'po-p02'))$$, '42501',
+                'pics day: … a 31st «صوري» one too', '%30 pictures%');
+select t.throws($$update docs set data = data || jsonb_build_object('cap', repeat('ق', 301))
+                    where circle_id = t.id('cQ') and col = 'data/users/' || t.v('O') || '/my/pics' and id = 'po-p01'$$, '22023',
+                'pics cap: a «صوري» caption of 301 characters is refused');
+select t.is(t.affected($$update docs set data = data || jsonb_build_object('cap', repeat('ق', 300))
+                         where circle_id = t.id('cQ') and col = 'data/users/' || t.v('O') || '/my/pics' and id = 'po-p01'$$), 1::bigint,
+            'pics cap: … 300 pass');
+commit;
+
+-- =====================================================================
+-- 16. the backstop's bytes: only the files live picture docs name (cQ2: its bucket is full of files no doc names)
+-- =====================================================================
+begin;
+select t.login('B');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ2'), 'pics', 'qb-0001', t.pdx('cQ2', 'bq', 'B', 'qb-0001', 1000, 100))$$,
+               'pics room: files no doc names don''t count (the bucket holds 200 MB of them)');
+commit;
+begin;
+select t.login('A');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ2'), 'pics', 'qa-0001', t.pdx('cQ2', 'bq', 'A', 'qa-0001', 209714000, 100))$$,
+               'pics room: the live pictures'' files reach 200 MB exactly');
+commit;
+begin;
+select t.login('B');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ2'), 'pics', 'qb-0002', t.pdx('cQ2', 'bq', 'B', 'qb-0002', 1, 1))$$, '42501',
+                'pics room: at the line, a new picture is refused even with tiny files', '%no room%');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ2'), 'pics', 'qb-0002', t.pdx('cQ2', 'bq', 'B', 'qb-0002', 0, 0))$$, '42501',
+                'pics room: … or files of no size yet', '%no room%');
+commit;
+begin;
+select t.login('A');
+select t.is(t.affected($$update docs set deleted = true, data = '{}' where circle_id = t.id('cQ2') and col = 'pics' and id = 'qa-0001'$$), 1::bigint,
+            'pics room: (setup) A deletes the big picture');
+commit;
+begin;
+select t.login('B');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ2'), 'pics', 'qb-0002', t.pdx('cQ2', 'bq', 'B', 'qb-0002', 1, 1))$$,
+               'pics room: a deleted picture''s files no longer count');
+-- «صوري»: 50 MB of my own, over every circle
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ2'), 'data/users/' || t.v('B') || '/my/pics', 'qp-0001', t.ppx('cQ2', 'B', 'qp-0001', 1000, 100))$$,
+               'pics room: a «صوري» picture passes though B''s private files no doc names are at 50 MB');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ2'), 'data/users/' || t.v('B') || '/my/pics', 'qp-0002', t.ppx('cQ2', 'B', 'qp-0002', 52427600, 100))$$,
+               'pics room: «صوري» reaches 50 MB exactly');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ2'), 'data/users/' || t.v('B') || '/my/pics', 'qp-0003', t.ppx('cQ2', 'B', 'qp-0003', 1, 1))$$, '42501',
+                'pics room: … then a «صوري» picture is refused', '%no room%');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'data/users/' || t.v('B') || '/my/pics', 'qp-0004', t.ppx('cQ', 'B', 'qp-0004', 1, 1))$$, '42501',
+                'pics room: … in any circle', '%no room%');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'qb-0003', t.pn('bk1', 'B', 'qb-0003'))$$,
+               'pics room: a full «صوري» leaves circle pictures alone');
+select t.is(t.affected($$update docs set deleted = true, data = '{}' where circle_id = t.id('cQ2') and col = 'data/users/' || t.v('B') || '/my/pics' and id = 'qp-0002'$$), 1::bigint,
+            'pics room: (setup) B deletes the big «صوري» picture');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ2'), 'data/users/' || t.v('B') || '/my/pics', 'qp-0003', t.ppx('cQ2', 'B', 'qp-0003', 1, 1))$$,
+               'pics room: … then there is room again');
+commit;
+
+-- =====================================================================
+-- 17. pics_files is worked out on the server: a phone's stale copy can't make it list a live picture (cU)
+-- =====================================================================
+begin;
+select t.login('A');  -- an admin of cU
+select t.lives($$select t.pic_up(t.pc('cU', 'bu', 'A', 'ua-0001.webp'), 400)$$, 'pics files: (setup) A uploads a picture');
+select t.lives($$select t.pic_up(t.pc('cU', 'bu', 'A', 'ua-0001_t.webp'), 40)$$, 'pics files: (setup) … and its thumbnail');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cU'), 'pics', 'ua-0001', t.pdx('cU', 'bu', 'A', 'ua-0001'))$$,
+               'pics files: (setup) … and posts it');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cU'), 'pics', 'ua-0002', t.pdx('cU', 'bu', 'A', 'ua-0002', 300, 30, '{"msg": "mu-1"}'))$$,
+               'pics files: (setup) a picture for message mu-1');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cU'), 'msgs', 'mu-1', t.md('A', 'bu', '["ua-0002"]'))$$,
+               'pics files: (setup) the message');
+select t.is(t.affected($$update docs set deleted = true, data = '{}' where circle_id = t.id('cU') and col = 'msgs' and id = 'mu-1'$$), 1::bigint,
+            'pics files: (setup) A deletes the message');
+commit;
+begin;
+select t.login('L');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cU'), 'books', 'bu2', '{"title": "u2", "addedBy": "%s"}')$$, t.v('L')),
+               'pics files: (setup) L adds bu2');
+commit;
+begin;
+select t.login('A');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cU'), 'pics', 'ua-0004', t.pdx('cU', 'bu2', 'A', 'ua-0004', 500, 50))$$,
+               'pics files: (setup) A posts a picture on bu2');
+commit;
+begin;
+select t.login('L');
+select t.lives($$update docs set deleted = true, data = '{}' where circle_id = t.id('cU') and col = 'books' and id = 'bu2'$$, 'pics files: (setup) L removes bu2');
+select t.ok(not (t.names(pics_files(t.id('cU')) -> 'files') && array[t.pc('cU', 'bu', 'A', 'ua-0001.webp'), t.pc('cU', 'bu', 'A', 'ua-0001_t.webp')]),
+            'pics files: another member''s new live picture is not in files');
+select t.ok(not (t.names(pics_files(t.id('cU'), 'bu') -> 'files') && array[t.pc('cU', 'bu', 'A', 'ua-0001.webp'), t.pc('cU', 'bu', 'A', 'ua-0001_t.webp')]),
+            'pics files: … not even when its book is going');
+select t.is(t.ids(pics_files(t.id('cU')) -> 'docs'), array['ua-0004'],
+            'pics files: docs = the live picture whose book is gone (at once); not the one whose message went a moment ago');
+select t.is(pics_files(t.id('cU')) -> 'docs' -> 0, jsonb_build_object('id', 'ua-0004', 'path', t.pc('cU', 'bu2', 'A', 'ua-0004.webp'),
+                                                                        'th', t.pc('cU', 'bu2', 'A', 'ua-0004_t.webp'), 'size', 550),
+            'pics files: … with its files and their size');
+select t.is(t.names(pics_files(t.id('cU'), 'bu2') -> 'files'), array[t.pc('cU', 'bu', 'L', 'u-0002.webp')],
+            'pics files: a live doc''s files are never in files, its book going or not (only the old orphan elsewhere)');
+commit;
+-- an hour later (as the maintenance user): the files and the doc age
+begin;
+set local session_replication_role = replica;
+update docs set updated_at = now() - interval '2 hours' where circle_id = t.id('cU') and col = 'pics' and id in ('ua-0001', 'ua-0002');
+update storage.objects set created_at = now() - interval '2 hours'
+ where bucket_id = 'pics' and name in (t.pc('cU', 'bu', 'A', 'ua-0001.webp'), t.pc('cU', 'bu', 'A', 'ua-0001_t.webp'));
+commit;
+begin;
+select t.login('L');
+select t.is(t.ids(pics_files(t.id('cU')) -> 'docs'), array['ua-0002', 'ua-0004'],
+            'pics files: an hour on, the picture whose message was deleted is in docs; the live one never');
+select t.is((select e ->> 'size' from jsonb_array_elements(pics_files(t.id('cU')) -> 'docs') e where e ->> 'id' = 'ua-0002'), '330',
+            'pics files: … with its size');
+select t.is(t.names(pics_files(t.id('cU')) -> 'files'), array[t.pc('cU', 'bu', 'L', 'u-0002.webp')],
+            'pics files: files = only the orphan an hour old (old files of live docs are never in it)');
+select t.is(t.affected($$update docs set deleted = true, data = '{}' where circle_id = t.id('cU') and col = 'pics' and id = 'ua-0004'$$), 1::bigint,
+            'pics files: (setup) the owner deletes the gone book''s picture doc');
+select t.is(t.names(pics_files(t.id('cU'), 'bu2') -> 'files'),
+            array[t.pc('cU', 'bu', 'L', 'u-0002.webp'), t.pc('cU', 'bu2', 'A', 'ua-0004.webp'), t.pc('cU', 'bu2', 'A', 'ua-0004_t.webp')],
+            'pics files: … then its files are in files for the book''s removal');
 commit;

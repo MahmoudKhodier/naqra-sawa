@@ -1302,10 +1302,17 @@
         if (error) throw rpcMissing(error) ? err('unavailable', error.message) : mapErr(error);
         return data;
       },
-      files: async () => {
-        const { data, error } = await client.rpc('pics_files', { p_circle: C });
+      // what the owner's sweep (or a book's removal, with its id) may delete, worked out on the server: {files, docs}
+      files: async (book) => {
+        const { data, error } = await client.rpc('pics_files', { p_circle: C, p_book: book || null });
         if (error) throw rpcMissing(error) ? err('unavailable', error.message) : mapErr(error);
-        return data || [];
+        return data && typeof data === 'object' && !Array.isArray(data) ? data : { files: [], docs: [] };
+      },
+      // is this message on the server (live)? after a send whose answer got lost
+      msgThere: async (id) => {
+        const { data, error } = await client.from('docs').select('deleted').eq('circle_id', C).eq('col', 'msgs').eq('id', id).maybeSingle();
+        if (error) throw mapErr(error);
+        return !!data && !data.deleted;
       },
     });
     P.fetchAsset = async (id, onProg) => {
