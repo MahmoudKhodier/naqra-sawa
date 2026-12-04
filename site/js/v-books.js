@@ -289,7 +289,7 @@
     const out = (b.status || 'reading') !== 'done' && !G.reads(b);
     const tabs = [
       ['plan', 'calendar', L('الأوراد', 'Portions')],
-      ['talk', 'chat', L('النقاش', 'Discussion')],
+      ['talk', 'chat', L('المجلس', 'Majlis')], // the book's discussion is «المجلس» (owner, 2026-12-04)
       ['notes', 'note', L('الملاحظات', 'Notes')],
       ['people', 'users', L('التقدّم', 'Progress')],
     ];
@@ -652,7 +652,7 @@
           <button class="btn big ws-read" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}"${done ? '' : ' data-wird="1"'} data-close>${icon('play', 'flip-rtl')}${startAt > w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('اقرأ الورد', 'Read it')}</button>
           <div class="row-btns two">
           ${D.canWrite() ? (done ? `<button class="btn ghost" data-act="unmark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('close')}${L('شيل علامة خلّصته', 'Unmark done', 'إلغاء علامة الإنهاء')}</button>` : `<button class="btn jade" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('check')}${L('خلّصته', 'Done', 'أنهيته')}</button>`) : ''}
-          <button class="btn ghost" data-act="book-tab" data-b="${esc(b.id)}" data-tab="talk" data-ch="${esc(w.id)}" data-close>${icon('chat')}${L('نقاش الورد', 'Discussion')}${talk ? ` <i class="ws-n">${L.num(talk)}</i>` : ''}</button>
+          <button class="btn ghost" data-act="book-tab" data-b="${esc(b.id)}" data-tab="talk" data-ch="${esc(w.id)}" data-close>${icon('chat')}${L('مجلس الورد', 'Majlis')}${talk ? ` <i class="ws-n">${L.num(talk)}</i>` : ''}</button>
           </div>
         </div>
         <div class="ws-fins"><b>${L('خلّصوه', 'Finished', 'أنهوه')}</b>${fins.length ? `<span class="mavs">${fins.map((x, i) => `<span class="fin${i === 0 ? ' first' : ''}" title="${esc(D.name(x.u))}">${D.avatar(x.u, 'sm')}</span>`).join('')}</span><small>${L.of(fins.length, members.length)}</small>` : `<small>${L('لسه محدش', 'Nobody yet', 'لا أحد بعد')}</small>`}</div>
@@ -664,31 +664,95 @@
 
   /* ---------- discussions (book channels and the circle chat) ---------- */
   const REACTS = { heart: '❤️', fire: '🔥', clap: '👏', idea: '💡', laugh: '😂' };
+  /* What a thread on screen holds while it stays open (key = its box's key; taken again when it is opened):
+     mark  = the first message from others that was unread when it opened: the «جديد» line stays on it (V.markRead
+             no longer moves it: a thread is marked read only when its list is at the bottom);
+     last  = the newest message drawn, pill = messages from others that came in while scrolled up («رسايل جديدة ↓»);
+     extra = older messages drawn past the newest 400 (a tap on an old quote), flash = {id, until} (the quoted one). */
+  const TH = new Map();
+  const thMsgs = (b, ch) => S.msgs.filter((m) => m.b === b && (m.ch || 'gen') === ch);
+  const atEnd = (box) => box.scrollTop + box.clientHeight >= box.scrollHeight - 40;
+  // a day line's words: «النهارده / امبارح», a weekday this week, else the date (with its year when not this year's)
+  const dayLine = (k) => {
+    const d = U.diffDays(k, U.today());
+    if (d === 0) return L('النهارده', 'Today', 'اليوم');
+    if (d === 1) return L('امبارح', 'Yesterday', 'أمس');
+    if (d > 1 && d < 7) return L.weekdayLong(k);
+    return k.slice(0, 4) === U.today().slice(0, 4) ? L.day(k) : `${L.day(k)} ${L.num(+k.slice(0, 4), { useGrouping: false })}`;
+  };
+  /* «✍️ كتابة من ⁨سارة⁩…» (a noun: no gendered verb about another member): from realtime presence, where a member
+     typing in a thread carries ty = '<book>|<channel>'. Drawn in place by V.paintTyping, never by a redraw. */
+  const typingText = (tk) => {
+    const us = [...new Set((S.peers || []).filter((p) => p.by && p.by !== S.me && p.presence && p.presence.ty === tk).map((p) => p.by))];
+    if (!us.length) return '';
+    const nm = (u) => `<b>⁨${esc(D.name(u))}⁩</b>`;
+    const who = us.length > 2 ? L.count(us.length, 'member') : us.map(nm).join(L(' و', ' and ', ' و'));
+    return `✍️ ${us.length > 2 ? L(`كتابة من ${who}…`, `${us.length} people are typing…`, `كتابة من ${who}…`) : L(`كتابة من ${who}…`, `${who} ${us.length > 1 ? 'are' : 'is'} typing…`, `كتابة من ${who}…`)}`;
+  };
+  V.paintTyping = () => {
+    for (const el of document.querySelectorAll('.typing[data-tk]')) {
+      const t = typingText(el.dataset.tk);
+      if (el.innerHTML !== t) el.innerHTML = t;
+      el.hidden = !t;
+    }
+  };
   V.thread = (b, ch, opts = {}) => {
-    const list = S.msgs.filter((m) => m.b === b && (m.ch || 'gen') === ch).slice(-400); // the newest 400 on screen
+    const key = `${b}-${ch}`.replace(/[^a-z0-9_-]/gi, '');
+    const all = thMsgs(b, ch);
+    const box = document.getElementById('msgs-' + key);
+    let st = TH.get(key);
+    if (!st || !box) {
+      // opened now: the first unread is taken once (a thread never opened on this phone has none)
+      const seen = U.store.get('seen:' + b + ':' + ch, null);
+      const first = seen ? all.find((m) => m.by !== S.me && m.at > seen) : null;
+      st = { b, ch, mark: first ? first.id : '', last: '', pill: 0, extra: 0, flash: null };
+      TH.set(key, st);
+    }
+    const lastM = all[all.length - 1];
+    if (box && st.last && lastM && lastM.id !== st.last) {
+      const i = all.findIndex((m) => m.id === st.last);
+      const fresh = i >= 0 ? all.slice(i + 1).filter((m) => m.by !== S.me).length : 0;
+      if (fresh && !atEnd(box)) st.pill += fresh;
+    }
+    if (box && atEnd(box)) st.pill = 0;
+    st.last = lastM ? lastM.id : '';
+    const list = all.slice(-(400 + st.extra)); // the newest 400 on screen (more after a jump to an older quote)
     const byId = new Map(S.msgs.map((m) => [m.id, m]));
-    setTimeout(() => V.markRead(b, ch), 0);
-    let lastBy = null, lastT = '';
-    const rows = list.map((m) => {
-      const cont = m.by === lastBy && new Date(m.at) - new Date(lastT) < 5 * 60e3;
+    const flash = st.flash && st.flash.until > Date.now() ? st.flash.id : '';
+    let lastBy = null, lastT = '', lastDay = '';
+    const rows = [];
+    for (const m of list) {
+      const dk = U.isoKey(m.at) || '';
+      let cont = m.by === lastBy && new Date(m.at) - new Date(lastT) < 5 * 60e3;
+      if (dk !== lastDay) {
+        rows.push(`<div class="day-line" role="separator"><span>${dayLine(dk)}</span></div>`);
+        lastDay = dk;
+        cont = false;
+      }
+      if (m.id === st.mark) {
+        rows.push(`<div class="new-line" id="nl-${key}" role="separator"><span>${L('جديد', 'New', 'جديد')}</span></div>`);
+        cont = false;
+      }
       lastBy = m.by;
       lastT = m.at;
       const re = m.re ? byId.get(m.re) : null;
       const reacts = Object.entries(m.react || {}).map(([k, us]) => [k, Object.entries(us || {}).filter(([, v]) => v).map(([u]) => u)]).filter(([, us]) => us.length);
-      return `<div class="msg${m.by === S.me ? ' mine' : ''}${cont ? ' cont' : ''}${m.kind === 'ai' ? ' ai' : ''}" data-mid="${esc(m.id)}">
+      rows.push(`<div class="msg${m.by === S.me ? ' mine' : ''}${cont ? ' cont' : ''}${m.kind === 'ai' ? ' ai' : ''}${m.id === flash ? ' flash-m' : ''}" data-mid="${esc(m.id)}">
         ${cont ? '<span class="av-sp"></span>' : D.avatar(m.by, 'sm')}
         <div class="bub">${cont ? '' : `<header><b data-act="member" data-uid="${esc(m.by)}">${esc(D.name(m.by))}</b>${m.kind === 'ai' ? `<span class="kind">${icon('claude')}Claude</span>` : ''}<small>${L.ago(m.at)}</small>${V.editedTag(m)}</header>`}
-          ${re ? `<div class="re" dir="auto"><b>${esc(D.name(re.by))}</b> ${esc(String(re.text).slice(0, 90))}</div>` : ''}
+          ${re ? `<button type="button" class="re" dir="auto" data-act="msg-jump" data-mid="${esc(re.id)}" aria-label="${L('روح للرسالة دي', 'Go to this message', 'انتقل إلى هذه الرسالة')}"><b>${esc(D.name(re.by))}</b> ${esc(String(re.text).slice(0, 90))}</button>` : ''}
           <p dir="auto">${esc(m.text)}</p>
           ${reacts.length && V.rxPill ? `<div class="reacts">${V.rxPill('msg', m.id, { cls: 'sm' })}</div>` : ''}
         </div>
         ${D.canWrite() ? `<button class="ib sm msg-more" data-act="msg-menu" data-mid="${esc(m.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button>` : ''}
-      </div>`;
-    });
-    const key = `${b}-${ch}`.replace(/[^a-z0-9_-]/gi, '');
+      </div>`);
+    }
     const replyTo = V.replyTo && V.replyTo.key === key ? S.msgs.find((x) => x.id === V.replyTo.mid) : null;
+    const tk = `${b}|${ch}`;
+    const typing = typingText(tk);
     return `<div class="thread ${opts.cls || ''}">
       <div class="msgs" id="msgs-${key}" data-keep-scroll>${rows.length ? rows.join('') : `<div class="empty sm"><span class="star8 faint"></span><p>${opts.empty || L('لسه محدش كتب. قول رأيك!', 'No messages yet. Say something!', 'لم يكتب أحد بعد. شارك برأيك!')}</p></div>`}</div>
+      <div class="th-float"><button type="button" class="new-pill" data-act="msgs-end" data-k="${key}"${st.pill ? '' : ' hidden'}>${L('رسايل جديدة', 'New messages', 'رسائل جديدة')} <i>${L.num(st.pill)}</i> ↓</button><p class="typing" data-tk="${esc(tk)}" aria-live="polite"${typing ? '' : ' hidden'}>${typing}</p></div>
       ${D.canWrite() ? `<form class="composer" data-send data-b="${esc(b)}" data-ch="${esc(ch)}" data-key="${key}">
         ${replyTo ? `<div class="replying">${icon('chat')}<span dir="auto">${L('رد على', 'Replying to', 'ردًا على')} <b>${esc(D.name(replyTo.by))}</b>: ${esc(String(replyTo.text).slice(0, 60))}</span><button type="button" class="ib sm" data-act="cancel-reply" aria-label="${L('إلغاء', 'Cancel')}">${icon('close')}</button></div>` : ''}
         <textarea id="in-${key}" rows="1" dir="auto" maxlength="${U.MAX.msg}" placeholder="${opts.placeholder || L('اكتب رسالة…', 'Write a message…')}"></textarea>
@@ -696,12 +760,77 @@
     </div>`;
   };
   V.after = V.after || [];
-  V.after.push((root) => {
-    for (const m of root.querySelectorAll('.msgs')) if (!m.dataset.rtInit) {
-      m.dataset.rtInit = '1';
-      m.scrollTop = m.scrollHeight;
+  // read up to the bottom: marked read only when the list is at its end (on opening, a scroll there, the pill)
+  let navT = 0;
+  const readIfEnd = (box) => {
+    const st = TH.get(box.id.slice(5));
+    if (!st || !atEnd(box)) return;
+    if (st.pill) {
+      st.pill = 0;
+      const p = box.parentElement.querySelector('.new-pill');
+      if (p) p.hidden = true;
     }
+    if (!V.unread(st.b, st.ch)) return V.markRead(st.b, st.ch);
+    V.markRead(st.b, st.ch);
+    // the unread counts (tab bar, chips) drawn again once
+    clearTimeout(navT);
+    navT = setTimeout(() => V.render(), 250);
+  };
+  V.after.push((root) => {
+    for (const m of root.querySelectorAll('.msgs')) {
+      if (!m.dataset.rtInit) {
+        m.dataset.rtInit = '1';
+        // opened at the end, or at the «جديد» line when what is new is taller than the list
+        const nl = m.querySelector('.new-line');
+        m.scrollTop = nl ? Math.min(m.scrollHeight, nl.offsetTop - 8) : m.scrollHeight;
+      }
+      if (m.id.startsWith('msgs-')) readIfEnd(m);
+    }
+    // left the thread I was typing in (another screen or portion): the typing line goes
+    if (tyOn && !document.querySelector(`[data-send][data-b="${CSS.escape(tyOn.split('|')[0])}"][data-ch="${CSS.escape(tyOn.split('|').slice(1).join('|'))}"]`)) tySet('');
   });
+  document.addEventListener('scroll', (e) => e.target.classList && e.target.classList.contains('msgs') && e.target.id.startsWith('msgs-') && readIfEnd(e.target), true);
+  V.actions['msgs-end'] = (a) => {
+    const box = document.getElementById('msgs-' + a.dataset.k);
+    a.hidden = true;
+    if (box) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
+  };
+  /* A tap on a quote: to that message, lit for a moment; older than what is drawn → drawn back to it first. */
+  V.actions['msg-jump'] = (a) => {
+    const box = a.closest('.msgs');
+    const st = box && TH.get(box.id.slice(5));
+    const id = a.dataset.mid;
+    if (!st) return;
+    const all = thMsgs(st.b, st.ch);
+    const i = all.findIndex((m) => m.id === id);
+    if (i < 0) return U.toast(L('الرسالة دي مش موجودة هنا', 'That message is not here any more', 'هذه الرسالة لم تعد موجودة هنا'));
+    st.flash = { id, until: Date.now() + 2400 };
+    if (all.length - i > 400 + st.extra) st.extra = all.length - i - 400 + 10;
+    V.render();
+    const el = box.querySelector(`.msg[data-mid="${CSS.escape(id)}"]`);
+    if (!el) return;
+    el.classList.add('flash-m');
+    box.scrollTo({ top: Math.max(0, el.offsetTop - box.clientHeight / 3), behavior: 'smooth' });
+    setTimeout(() => el.classList.remove('flash-m'), 2400);
+  };
+  /* Typing: one presence update when it starts and one when it stops (sent, box emptied, 5 s idle, left the
+     thread, the app hidden), never per key; ty names the thread. Other phones draw only the line (data.js). */
+  let tyOn = '', tyT = 0;
+  const tySet = (tk) => {
+    clearTimeout(tyT);
+    if (tk === tyOn) return;
+    tyOn = tk;
+    if (S.room) S.room.presence({ ty: tk || null }).catch(() => {});
+  };
+  document.addEventListener('input', (e) => {
+    const f = e.target.matches && e.target.matches('[data-send] textarea') && e.target.form;
+    if (!f || D.isPrivate(f.dataset.b)) return;
+    if (!e.target.value.trim()) return tySet('');
+    tySet(`${f.dataset.b}|${f.dataset.ch}`);
+    tyT = setTimeout(() => tySet(''), 5000);
+  });
+  document.addEventListener('focusout', (e) => e.target.matches && e.target.matches('[data-send] textarea') && tySet(''));
+  document.addEventListener('visibilitychange', () => document.hidden && tySet(''));
   document.addEventListener('submit', async (e) => {
     const f = e.target.closest('[data-send]');
     if (!f) return;
@@ -711,6 +840,7 @@
     if (!text) return;
     ta.value = '';
     ta.style.height = '';
+    tySet('');
     const re = V.replyTo && V.replyTo.key === f.dataset.key ? V.replyTo.mid : '';
     V.replyTo = null;
     const id = D.newId();
@@ -768,7 +898,7 @@
     const chips = [['gen', L('عام', 'General')], ...ws.map((x) => [x.id, L(`الورد ${L.num(x.n)}`, `Portion ${x.n}`)])];
     const takes = w ? [...S.notes.values()].filter((n) => n.b === b.id && n.kind === 'take' && n.wid === w.id).sort((x, y) => String(x.at).localeCompare(String(y.at))) : [];
     const myTake = takes.find((n) => n.by === S.me);
-    return `<div class="chips scroll talk-chips" role="tablist">${chips
+    return `${V.voiceRow ? V.voiceRow() : ''}<div class="chips scroll talk-chips" role="tablist">${chips
       .map(([k, t]) => {
         const u = V.unread(b.id, k);
         return `<button class="chip${k === ch ? ' on' : ''}${gcur && gcur.id === k ? ' cur' : ''}" data-act="book-tab" data-b="${esc(b.id)}" data-tab="talk" data-ch="${esc(k)}">${t}${u ? `<i class="nv-b">${L.num(u)}</i>` : ''}</button>`;
@@ -1444,7 +1574,7 @@
 
   V.deleteBook = async (id) => {
     const b = S.books.get(id);
-    if (!(await V.confirm(L(`هتشيل «${esc(b.title)}» من الحلقة. الملاحظات والنقاش هيختفوا معاه، بس النقاط اللي الكل كسبها بتفضل.`, `Remove “${esc(b.title)}” from the circle? Its notes and discussion will disappear with it; the XP everyone earned stays.`, `ستزيل «${esc(b.title)}» من الحلقة، وستختفي معه الملاحظات والنقاش، أما النقاط التي كسبها الجميع فتبقى.`), L('امسح', 'Remove', 'احذف'), true))) return;
+    if (!(await V.confirm(L(`هتشيل «${esc(b.title)}» من الحلقة. الملاحظات والمجلس هيختفوا معاه، بس النقاط اللي الكل كسبها بتفضل.`, `Remove “${esc(b.title)}” from the circle? Its notes and Majlis will disappear with it; the XP everyone earned stays.`, `ستزيل «${esc(b.title)}» من الحلقة، وستختفي معه الملاحظات والمجلس، أما النقاط التي كسبها الجميع فتبقى.`), L('امسح', 'Remove', 'احذف'), true))) return;
     if (A.R.isOpen() && A.R.bookId() === id) A.R.close(true);
     await D.set(`gone/${id}`, { title: b.title || '', wirds: b.wirds || [], at: U.nowIso() }); // keeps the XP earned on it
     await D.del(`books/${id}`);
@@ -2171,7 +2301,7 @@
       html: `<div class="chips wrap">${presets.map(([t]) => `<button class="chip" data-q="${esc(t)}">${t}</button>`).join('')}</div>
         <form id="ask-form" class="composer tall"><textarea id="ask-q" rows="2" dir="auto" placeholder="${L('أو اكتب سؤالك…', 'Or type your own question…')}"></textarea><button class="btn icon-only" aria-label="${L('اسأل', 'Ask')}">${icon('send', 'flip-rtl')}</button></form>
         <div class="ask-out" id="ask-out" dir="auto" hidden></div>
-        <div class="row-btns" id="ask-acts" hidden><button class="btn ghost sm" data-copy>${L('انسخ', 'Copy')}</button>${D.canWrite() ? `<button class="btn sm" data-share>${icon('chat')}${L('شاركها في النقاش', 'Share in discussion')}</button>` : ''}</div>
+        <div class="row-btns" id="ask-acts" hidden><button class="btn ghost sm" data-copy>${L('انسخ', 'Copy')}</button>${D.canWrite() ? `<button class="btn sm" data-share>${icon('chat')}${L('شاركها في المجلس', 'Share in the Majlis')}</button>` : ''}</div>
         <small class="muted">${L('Claude بيشوف صورة الصفحة بس. الإجابات ممكن تغلط، فراجعها.', 'Claude sees only an image of this page. Answers can be wrong, so double-check.', 'يرى Claude صورة الصفحة فقط. قد تكون الإجابات خاطئة، فراجعها.')}</small>`,
       onMount: (body) => {
         const run = async (q) => {
@@ -2217,7 +2347,7 @@
             const out = body.querySelector('#ask-out');
             await D.set(`msgs/${D.newId()}`, { b: bookId, ch: w ? w.id : 'gen', by: S.me, kind: 'ai', text: `${L('سألت Claude عن ص', 'Asked Claude about p.')} ${L.num(page)}: «${out.dataset.q}»\n\n${out.textContent}`.slice(0, 2000), at: U.nowIso(), re: '', react: {} });
             api.close();
-            U.toast(L('اتشاركت في النقاش', 'Shared in the discussion', 'تمت المشاركة في النقاش'));
+            U.toast(L('اتشاركت في المجلس', 'Shared in the Majlis', 'تمت المشاركة في المجلس'));
           }
         });
         body.addEventListener('submit', (e) => {

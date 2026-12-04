@@ -39,6 +39,7 @@
         ${canAdmin && D.canWrite() ? `<button class="ib round" data-act="edit-circle" aria-label="${L('بيانات الحلقة والهدف الأسبوعي', 'Circle details & weekly goal')}">${icon('edit')}</button>` : ''}
         <button class="ib round" data-act="circle-more" aria-label="${L('اختيارات الحلقة', 'Circle options', 'خيارات الحلقة')}">${icon('more')}</button>
       </header>
+      ${V.voiceRow()}
       <nav class="segs" role="tablist" aria-label="${L('أقسام الحلقة', 'Circle sections')}">${segs
         .map(([k, t, n]) => `<button role="tab" aria-selected="${k === seg}" class="${k === seg ? 'on' : ''}" data-act="circle-seg" data-seg="${k}">${t}${n ? `<i class="nv-b">${L.num(Math.min(n, 99))}</i>` : ''}</button>`)
         .join('')}</nav>
@@ -404,8 +405,35 @@
       : L('أي صفحة يقراها أي حد في أي كتاب بتتحسب.', 'Every page anyone reads in any book counts.', 'تُحسب كل صفحة يقرؤها أي عضو في أي كتاب.');
   }
 
+  /* «أوضة الصوت» (optional, owner 2026-12-04): one https:// link (and a name) in meta/circle.voice = {url, name?},
+     set or cleared by the owner and admins in the circle details. With none set nothing shows anywhere. */
+  V.voiceOk = (u) => {
+    if (typeof u !== 'string' || u.length > 300 || /\s|["'<>\\]/.test(u)) return false;
+    try {
+      const x = new URL(u);
+      return x.protocol === 'https:' && /\./.test(x.hostname) && !x.username && !x.password;
+    } catch (e) {
+      return false;
+    }
+  };
+  V.voice = () => {
+    const v = (S.circle || {}).voice;
+    return v && typeof v === 'object' && V.voiceOk(v.url) ? { url: v.url, name: typeof v.name === 'string' ? v.name.slice(0, 40) : '' } : null;
+  };
+  // the edged row «🎧 أوضة الصوت · ادخل»; it opens the link outside the app (the APK hands other sites to the system)
+  V.voiceRow = () => {
+    const v = V.voice();
+    if (!v) return '';
+    return `<a class="hrow voice-row" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer"><span class="vr-ic" aria-hidden="true">🎧</span><span class="vr-t"><b>${L('أوضة الصوت', 'Voice room', 'غرفة الصوت')}</b>${v.name ? `<small dir="auto">${esc(v.name)}</small>` : ''}</span><span class="vr-go">${L('ادخل', 'Join', 'ادخل')}${icon('fwd', 'flip-rtl')}</span></a>`;
+  };
+  // what was typed: a bare «discord.gg/…» gets https://; any other scheme (http:, javascript:, …) stays and fails
+  const voiceIn = (s) => {
+    s = String(s || '').trim();
+    return !s || /^[a-z][a-z0-9+.-]*:/i.test(s) ? s : 'https://' + s;
+  };
   V.actions['edit-circle'] = () => {
     const c = S.circle || {};
+    const v = V.voice();
     V.sheet({
       title: L('بيانات الحلقة', 'Circle details'),
       html: `<form id="ec-form" class="form">
@@ -414,15 +442,43 @@
         <label for="ec-goal">${L('هدف الصفحات الأسبوعي للحلقة', 'Weekly page goal for the circle')}</label><input id="ec-goal" type="number" min="10" max="100000" value="${esc(c.weeklyGoal || 300)}" aria-describedby="ec-goal-h">
         <small class="muted" id="ec-goal-h">${planWeekHint()}</small>
         <button type="button" class="ec-off" data-act="days-off" data-close><span>🌴 ${L('أيام الإجازة', 'Days off', 'أيام الإجازة')}</span>${icon('fwd', 'flip-rtl')}</button>
+        <fieldset class="ec-voice"><legend>🎧 ${L('أوضة الصوت', 'Voice room', 'غرفة الصوت')} <small>${L('(لو حابين)', '(optional)', '(اختياري)')}</small></legend>
+          <small class="muted" id="ec-v-h">${L('اعملوا سيرفر ديسكورد (أو أي لينك) وحطّوا لينك أوضة الصوت هنا', 'Make a Discord server (or any link) and put the voice room’s link here', 'أنشئوا خادم ديسكورد (أو أي رابط) وضعوا رابط غرفة الصوت هنا')}</small>
+          <label for="ec-vurl">${L('اللينك', 'Link', 'الرابط')}</label><input id="ec-vurl" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" maxlength="300" value="${esc(v ? v.url : '')}" placeholder="https://discord.gg/…" aria-describedby="ec-v-h">
+          <label for="ec-vname">${L('اسمها', 'Its name', 'اسمها')}</label><input id="ec-vname" maxlength="40" dir="auto" value="${esc(v ? v.name : '')}" placeholder="${L('مثلًا: قعدة الخميس', 'e.g. Thursday call', 'مثلًا: جلسة الخميس')}">
+          <small class="ec-v-err" id="ec-v-err" role="alert" hidden>${L('اللينك لازم يبدأ كده: <bdi>https://</bdi>', 'The link must start with <bdi>https://</bdi>', 'يجب أن يبدأ الرابط هكذا: <bdi>https://</bdi>')}</small>
+          ${v ? `<button type="button" class="btn ghost sm ec-v-clear" data-v-clear>${icon('close')}${L('شيل الأوضة', 'Remove the room', 'أزل الغرفة')}</button>` : ''}
+        </fieldset>
         <div class="row-btns foot"><button class="btn">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
-      onMount: (body, api) =>
+      onMount: (body, api) => {
+        const err = body.querySelector('#ec-v-err');
+        body.querySelector('#ec-vurl').addEventListener('input', () => (err.hidden = true));
+        const clr = body.querySelector('[data-v-clear]');
+        if (clr)
+          clr.addEventListener('click', () => {
+            body.querySelector('#ec-vurl').value = '';
+            body.querySelector('#ec-vname').value = '';
+            err.hidden = true;
+          });
         body.addEventListener('submit', async (e) => {
           e.preventDefault();
+          const url = voiceIn(body.querySelector('#ec-vurl').value);
+          if (url && !V.voiceOk(url)) {
+            err.hidden = false;
+            body.querySelector('#ec-vurl').focus();
+            return;
+          }
+          const vname = body.querySelector('#ec-vname').value.trim().slice(0, 40);
           api.close();
           // from the circle as it is now (an admin may have changed something while this sheet was open)
           const c = S.circle || {};
-          await D.set('meta/circle', Object.assign({}, V.clean(c), { name: body.querySelector('#ec-name').value.trim(), motto: body.querySelector('#ec-motto').value.trim(), weeklyGoal: +body.querySelector('#ec-goal').value || 300, by: c.by || S.me, createdAt: c.createdAt || U.nowIso() })).catch(() => {});
-        }),
+          const next = Object.assign({}, V.clean(c), { name: body.querySelector('#ec-name').value.trim(), motto: body.querySelector('#ec-motto').value.trim(), weeklyGoal: +body.querySelector('#ec-goal').value || 300, by: c.by || S.me, createdAt: c.createdAt || U.nowIso() });
+          // cleared: the key goes (the merge drops it), so nothing shows anywhere
+          if (url) next.voice = vname ? { url, name: vname } : { url };
+          else delete next.voice;
+          await D.set('meta/circle', next).catch(() => {});
+        });
+      },
     });
   };
 

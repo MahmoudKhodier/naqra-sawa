@@ -1260,6 +1260,38 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .msg-more { opacity: 0; transition: opacity .15s; align-self: center; }
 .msg:hover .msg-more, .msg-more:focus-visible { opacity: 1; }
 @media (hover: none) { .msg-more { opacity: .55; } }
+/* chat touches (round 49): day lines, the «جديد» line, the ↓ pill, a quote that jumps, the typing line */
+.msgs { position: relative; }
+.day-line, .new-line { display: flex; align-items: center; gap: 8px; margin: 12px 0 2px; font-size: var(--fs-cap); flex: none; }
+.day-line { color: var(--ink2); }
+.day-line::before, .day-line::after, .new-line::before, .new-line::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.day-line span { padding: 2px 12px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-weight: 600; }
+.new-line { color: var(--rubric-t); font-weight: 700; }
+.new-line::before, .new-line::after { background: color-mix(in srgb, var(--rubric) 60%, transparent); }
+.new-line span { padding: 2px 12px; border-radius: 999px; background: var(--rubric-s); border: 1px solid color-mix(in srgb, var(--rubric) 45%, transparent); }
+.th-float { position: relative; height: 0; z-index: 2; }
+.new-pill { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px; background: var(--lapis-f); color: var(--on-lapis-f); font: inherit; font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; box-shadow: 0 3px 0 var(--lapis-fd), var(--shadow); }
+.new-pill::after { content: ''; position: absolute; inset: -4px; }
+.new-pill i { font-style: normal; min-width: 20px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--on-lapis-f) 22%, transparent); text-align: center; }
+.new-pill[hidden], .typing[hidden] { display: none; }
+.typing { position: absolute; bottom: 4px; inset-inline-start: 4px; max-width: calc(100% - 8px); margin: 0; padding: 3px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--ink2); font-size: var(--fs-cap); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bub button.re { display: block; width: 100%; background: none; border: 0; border-inline-start: 3px solid var(--lapis); border-radius: 0; color: var(--ink2); font: inherit; font-size: var(--fs-cap); text-align: start; cursor: pointer; }
+.bub button.re:hover { color: var(--ink); }
+.msg.flash-m .bub { animation: msgflash 1.2s ease 2; }
+@keyframes msgflash { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--gold) 70%, transparent); background: var(--gold-s); } }
+/* «أوضة الصوت»: only when the circle set a link (circle tab, top of each book's «المجلس») */
+.voice-row { margin: 0 0 12px; text-decoration: none; }
+.circle > .voice-row { margin: 0; }
+.voice-row .vr-ic { font-size: 22px; line-height: 1; flex: none; }
+.voice-row .vr-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.voice-row .vr-t small { color: var(--ink3); font-size: var(--fs-cap); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voice-row .vr-go { flex: none; display: inline-flex; align-items: center; gap: 2px; color: var(--lapis); font-weight: 700; }
+.voice-row .vr-go .ic { width: 16px; height: 16px; }
+.ec-voice { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 0; padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card2); min-width: 0; }
+.ec-voice legend { padding: 0 6px; font-weight: 700; }
+.ec-voice legend small { color: var(--ink3); font-weight: 400; }
+.ec-voice .ec-v-err { color: var(--rubric-t); font-weight: 600; }
+.ec-voice .ec-v-clear { margin-top: 8px; align-self: flex-start; }
 
 /* ---------- books ---------- */
 .lib-sec { margin-bottom: 26px; }

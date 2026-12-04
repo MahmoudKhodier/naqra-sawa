@@ -4826,7 +4826,7 @@
       ]],
       [L('الكتاب', 'The book', 'الكتاب'), [
         ...rangeItems(),
-        st.priv ? null : { ic: 'chat', t: L('نقاش الكتاب', 'Book discussion'), fn: () => { R.close(); A.V.go('book-' + b.id, { tab: 'talk' }); } },
+        st.priv ? null : { ic: 'chat', t: L('مجلس الكتاب', 'The book’s Majlis', 'مجلس الكتاب'), fn: () => { R.close(); A.V.go('book-' + b.id, { tab: 'talk' }); } },
         A.V.exportSheet ? { ic: 'share', t: L('ابعت نسخة', 'Send a copy', 'أرسل نسخة'), fn: () => A.V.exportSheet({ b: b.id, send: true }) } : null,
         S.sample ? { ic: 'claude', t: L('اسأل Claude عن الصفحة دي', 'Ask Claude about this page', 'اسأل Claude عن هذه الصفحة'), fn: () => A.V.askPage(st.bookId, st.cur) } : null,
       ]],

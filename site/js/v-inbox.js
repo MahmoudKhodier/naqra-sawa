@@ -128,7 +128,12 @@
         const w = b && x.wid ? G.wirds(b).find((y) => y.id === x.wid) : null;
         return L(`تذكير من ${who} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراية'} 👋`, `${who} nudged you${w ? ` about portion ${w.n}` : ''} 👋`, `تذكير من ${who} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراءة'} 👋`);
       }
-      case 'msgreply': return L(`رد من ${who} على رسالتك`, `${who} replied to your message`);
+      case 'msgreply': {
+        // a book's discussion is «المجلس» (owner, 2026-12-04); the circle's own chat keeps its name
+        const bk = x.b && x.b !== '_c' ? S.books.get(x.b) : null;
+        const bt = bk ? `<bdi>«${esc(bk.title)}»</bdi>` : '';
+        return bk ? L(`رد من ${who} على رسالتك في مجلس ${bt}`, `${who} replied to your message in the Majlis of ${bt}`, `رد من ${who} على رسالتك في مجلس ${bt}`) : L(`رد من ${who} على رسالتك`, `${who} replied to your message`);
+      }
       case 'book': return L(`كتاب جديد في الحلقة من ${who}: ${title}`, `${who} added a new book: ${title}`);
       case 'off': return L(`${who}: ${A.Off.text(x.o)}`, `${who}: ${A.Off.text(x.o)}`);
       case 'heads': return L(`في فهرس ${title}: ${L.count(x.n, 'heading')} من ${who}`, `${who} added ${L.count(x.n, 'heading')} to the contents of ${title}`, `في فهرس ${title}: ${L.count(x.n, 'heading')} من ${who}`);

@@ -369,10 +369,19 @@
   /* ---------- room presence: who is reading right now ---------- */
   function initRoom(room) {
     try {
-      let t = 0, last = 0;
+      let t = 0, last = 0, sig = null;
       room.onPeers(
         (ch) => {
           S.peers = ch.peers.slice();
+          // someone typing in a thread (presence key ty) only draws its line in place, never the whole screen
+          A.V && A.V.paintTyping && A.V.paintTyping();
+          const s = JSON.stringify(S.peers.map((p) => {
+            const rest = Object.assign({}, p.presence);
+            delete rest.ty;
+            return [p.peer, p.by, rest];
+          }));
+          if (s === sig) return;
+          sig = s;
           const wait = Math.max(0, 1500 - (Date.now() - last));
           clearTimeout(t);
           t = setTimeout(() => {

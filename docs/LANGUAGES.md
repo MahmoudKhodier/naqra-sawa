@@ -47,6 +47,9 @@ These are referred to from other strings, so they keep exactly this wording.
 | وقفت هنا | وقفت هنا | Stopped here |
 | ظلّل · ملاحظة · سؤال · اقتباس · خلاصة · تظليل | same | Highlight · Note · Question · Quote · Takeaway |
 | خلاصات الورد | خلاصات الورد | Takeaways |
+| المجلس (a book's discussion) · مجلس الورد | same | Majlis |
+| النقاش (the circle's own chat) | same | Chat |
+| أوضة الصوت | غرفة الصوت | Voice room |
 | حماية (streak freeze) · سلسلة (streak) | same | freeze · streak |
 | خلّصت الكتاب | أنهيت الكتاب | I finished it |
 | خلّصت | أنهيت | Done |

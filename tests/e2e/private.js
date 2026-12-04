@@ -233,7 +233,7 @@ const noRecap = (p) =>
       return JSON.stringify(st);
     }, ['note']);
 
-    await step('The reader keeps circle things out of a private book: no portions, no «نقاش الكتاب»', async () => {
+    await step('The reader keeps circle things out of a private book: no portions, no «مجلس الكتاب»', async () => {
       await a.click('.rd [data-act="more"]').catch(async () => {
         await a.mouse.click(195, 420);
         await T(400);
@@ -241,7 +241,7 @@ const noRecap = (p) =>
       });
       await a.waitForSelector('.menu-sheet .mi');
       const items = await a.$$eval('.menu-sheet .mi', (els) => els.map((e) => e.textContent.trim()));
-      assert(!items.some((t) => /نقاش الكتاب/.test(t)), 'discussion offered: ' + items.join(' | '));
+      assert(!items.some((t) => /مجلس الكتاب|نقاش الكتاب/.test(t)), 'discussion offered: ' + items.join(' | '));
       await closeSheets(a);
       assert(await a.$eval('#rd-wprog', (e) => e.hidden), 'a portion bar shows');
     }, ['book']);

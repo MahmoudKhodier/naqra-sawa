@@ -541,7 +541,7 @@ async function addHead(p, page, y) {
       return rows[0];
     });
 
-    await step('«النقاش» is by portion only, even when the book has chapters (owner, 2026-11-28); an old chapter link opens «عام»', async () => {
+    await step('«المجلس» is by portion only, even when the book has chapters (owner, 2026-11-28); an old chapter link opens «عام»', async () => {
       await a.evaluate((id) => window.A.D.set('heads/hch5', { b: id, page: 3, y: 0.5, l: 1, t: 'الفصل الرابع: خلافة عمر', by: window.A.S.me, at: new Date().toISOString() }), bookId);
       await until(a, 'two chapters', (id) => window.A.V.chaptersOf(window.A.S.books.get(id)).length === 2, bookId);
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'talk', ch: 'hd-hch5' }), bookId);
