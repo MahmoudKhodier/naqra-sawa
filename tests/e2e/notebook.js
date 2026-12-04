@@ -4,6 +4,8 @@
  * with its notes) with who / what / replies; import: a backup in the same circle (only what is gone comes back) and
  * in another circle (friends' notes kept for me only, on the pages), and Kindle's «My Clippings.txt».
  * The PDFs made are opened with pdf.js and drawn to pictures to look at.
+ * Pictures (R2): lines in the text and the backup's «pics» (no files), a restore that says they don't come back,
+ * and the notebook's «🖼 صور الكتاب N» row → the grid.
  *
  *   node tests/e2e/notebook.js
  *
@@ -912,6 +914,150 @@ const pickFile = async (p, clickSel, file) => {
       return `${made.join(', ')}, backup; at ${at}`;
     });
 
+    /* ---------- pictures (R2): lines in the text and the backup, a row in the notebook; never files ---------- */
+    let picBackupFile, picIds;
+    await step('Pictures: two of mine on the circle book (a caption on p. 3, one for the whole book), one of hers far ahead, «صوري» on a private book with nothing else', async () => {
+      await closeAll(a);
+      picIds = { cap: 'nbpic-cap1', book: 'nbpic-book1', far: 'nbpic-far1', mine: 'nbpic-my1' };
+      // a picture doc as the guard wants it: files in my own folder of the book (they need not exist)
+      await a.evaluate(
+        async ({ bookId, picIds }) => {
+          const { D, S, P } = window.A;
+          const doc = (C, bk, uid, id, extra) => Object.assign({ b: bk, by: uid, at: new Date().toISOString(), path: `${C}/${bk}/${uid}/${id}.webp`, th: `${C}/${bk}/${uid}/${id}_t.webp`, w: 1200, h: 900, kb: 300, tkb: 30, bg: '#806040' }, extra);
+          const C = (P.pics && P.pics.circle()) || P.circle().id;
+          await D.set(`pics/${picIds.cap}`, doc(C, bookId, S.me, picIds.cap, { cap: 'خريطة الرحلة', pl: { k: 'p', from: 3, to: 3 } }));
+          await D.set(`pics/${picIds.book}`, doc(C, bookId, S.me, picIds.book, { pl: { k: 'book' } }));
+          const at = new Date().toISOString();
+          await D.set(D.myBookPath('my-pic1'), { title: 'ألبوم صوري', author: 'محمود', pages: 10, lang: 'ar', status: 'reading', addedAt: at, parts: [] });
+          await D.set(`data/users/${S.me}/my/pics/${picIds.mine}`, { b: 'my-pic1', by: S.me, at, path: `${C}/private/${S.me}/pics/${picIds.mine}.webp`, th: `${C}/private/${S.me}/pics/${picIds.mine}_t.webp`, w: 800, h: 800, kb: 200, tkb: 20, bg: '#406080', cap: 'غلاف الألبوم', pl: { k: 'book' } });
+        },
+        { bookId, picIds },
+      );
+      await b.evaluate(
+        async ({ bookId, picIds }) => {
+          const { D, S, P } = window.A;
+          const C = (P.pics && P.pics.circle()) || P.circle().id;
+          const id = picIds.far;
+          await D.set(`pics/${id}`, { b: bookId, by: S.me, at: new Date().toISOString(), path: `${C}/${bookId}/${S.me}/${id}.webp`, th: `${C}/${bookId}/${S.me}/${id}_t.webp`, w: 1200, h: 900, kb: 300, tkb: 30, bg: '#406040', cap: 'صورة من آخر الكتاب', pl: { k: 'p', from: 30, to: 31 } });
+        },
+        { bookId, picIds },
+      );
+      await until(a, 'the pictures are in', ({ bookId }) => window.A.Pics && window.A.Pics.of(bookId).length === 3 && window.A.Pics.of('my-pic1').length === 1, { bookId }, 15000);
+      const r = await a.evaluate(({ bookId, far }) => ({ locked: window.A.Pics.locked(window.A.S.pics.get(far)), n: window.A.Pics.of(bookId).length }), { bookId, far: picIds.far });
+      assert(r.locked, 'her picture on p. 30 should be a spoiler for me: ' + JSON.stringify(r));
+      return `circle ${r.n}, mine 1 (her p. 30 locked)`;
+    });
+
+    await step('Pictures in the notebook: the picture-only private book on the shelf (🖼), «🖼 صور الكتاب ٣» in the book view opens the grid, «🖼 صوري ١» on the private book', async () => {
+      await a.evaluate(() => window.A.V.go('quotes', { v: 'books' }));
+      await a.waitForSelector('.qn-shelf .qn-bk');
+      const tiles = await a.$$eval('.qn-shelf .qn-bk', (x) => x.map((e) => ({ t: e.querySelector('b').textContent, n: e.querySelector('.qn-bk-n').textContent })));
+      const alb = tiles.find((t) => t.t === 'ألبوم صوري');
+      assert(alb && alb.n === '🖼', 'the picture-only book on the shelf: ' + JSON.stringify(tiles));
+      await a.evaluate((id) => window.A.V.go('quotes', { bk: id, v: 'books' }), bookId);
+      await a.waitForSelector('.qn-bookpage [data-act="qn-pics"]');
+      const row = await a.$eval('[data-act="qn-pics"]', (e) => e.textContent.replace(/\s+/g, ' ').trim());
+      assert(/صور الكتاب/.test(row) && /٣/.test(row), 'row: ' + row);
+      await shot(a, 'nb-pics-row');
+      await a.click('[data-act="qn-pics"]');
+      await a.waitForSelector('.pg-body .pg-grid');
+      const g = await a.evaluate(() => ({ open: document.querySelectorAll('.pg-body .pg-it[data-pg]').length, lock: document.querySelectorAll('.pg-body .pg-it.lock').length, title: document.querySelector('.sheet .sh-head') && document.querySelector('.sheet .sh-head').textContent }));
+      assert(g.open === 2 && g.lock === 1 && /صور الكتاب/.test(g.title || ''), 'grid: ' + JSON.stringify(g));
+      await closeAll(a);
+      await a.evaluate(() => window.A.V.go('quotes', { bk: 'my-pic1', v: 'books' }));
+      await a.waitForSelector('.qn-bookpage [data-act="qn-pics"]');
+      const row2 = await a.$eval('[data-act="qn-pics"]', (e) => e.textContent.replace(/\s+/g, ' ').trim());
+      assert(/صوري/.test(row2) && /١/.test(row2), 'private row: ' + row2);
+      assert(!(await a.$('.qn-bookpage .empty')), 'an empty «nothing matches» under a picture-only book');
+      // no row for a book from outside the app (Kindle)
+      const kx = await a.evaluate(() => [...window.A.S.myNotes.values()].find((n) => n.xb));
+      if (kx) {
+        await a.evaluate((k) => window.A.V.go('quotes', { bk: 'x:' + k, v: 'books' }), kx.xb);
+        await a.waitForSelector('.qn-bookpage');
+        assert(!(await a.$('[data-act="qn-pics"]')), 'a pictures row on a Kindle book');
+      }
+      return `${row} | ${row2}`;
+    });
+
+    await step('Pictures in the text: a line each (caption or «📷 صورة», place, name); hers past my reach left out; the sheet says they go as lines only', async () => {
+      await a.evaluate((id) => window.A.V.exportSheet({ b: id, fmt: 'text' }), bookId);
+      await a.waitForSelector('.ex .ex-fmts');
+      await a.$eval('.ex-more', (d) => (d.open = true));
+      await a.click('[data-who="all"]');
+      await a.waitForSelector('.ex .ex-pics');
+      const hint = await a.$eval('.ex .ex-pics', (e) => e.textContent);
+      assert(/سطور بس/.test(hint), 'hint: ' + hint);
+      const count = await a.$eval('#ex-count', (e) => e.textContent.replace(/\s+/g, ' '));
+      assert(/صور/.test(count) && /مستخبية/.test(count), 'count: ' + count);
+      await a.evaluate(() => (window.A.V.lastExport = null));
+      await a.click('.ex [data-run]');
+      await until(a, 'text made', () => window.A.V.lastExport && /\.txt$/.test(window.A.V.lastExport.filename));
+      const t = await lastText(a);
+      fs.writeFileSync(path.join(tmp, 'notes-pics.txt'), t);
+      for (const want of ['🖼 الصور', '📷 خريطة الرحلة — ص ٣ — محمود', '📷 صورة — الكتاب كله — محمود']) assert(t.includes(want), `missing «${want}» in:\n` + t.slice(-700));
+      assert(!t.includes('صورة من آخر الكتاب'), 'the spoiler picture went out');
+      assert(!/\.webp|https?:/.test(t), 'a path or link in the text');
+      // the PDF shapes carry no picture lines (and no hint)
+      await a.click('.ex-fmt[data-fmt="pdf"]');
+      await T(200);
+      assert(!(await a.$('.ex .ex-pics')), 'the hint on the PDF');
+      await closeAll(a);
+      return t.split('\n').filter((l) => l.startsWith('• 📷')).join(' | ');
+    });
+
+    await step('Pictures in the backup: a top-level «pics» (mine, the private «صوري» too; no paths); a restore doesn\'t make them pictures and says so', async () => {
+      await a.evaluate(() => window.A.V.exportSheet({ fmt: 'backup' }));
+      await a.waitForSelector('.ex-fmt[data-fmt="backup"].on');
+      await a.$eval('.ex-more', (d) => (d.open = true));
+      await a.click('[data-who="me"]');
+      await a.waitForSelector('.ex .ex-pics');
+      await a.evaluate(() => (window.A.V.lastExport = null));
+      await a.click('.ex [data-run]');
+      await until(a, 'backup made', () => window.A.V.lastExport && /\.json$/.test(window.A.V.lastExport.filename));
+      const j = JSON.parse(await lastText(a));
+      assert(Array.isArray(j.pics) && j.pics.length === 3, 'pics: ' + JSON.stringify(j.pics));
+      const cap = j.pics.find((x) => x.id === picIds.cap), whole = j.pics.find((x) => x.id === picIds.book), mine = j.pics.find((x) => x.id === picIds.mine);
+      assert(cap && cap.key === bookId && cap.cap === 'خريطة الرحلة' && cap.pl.k === 'p' && cap.pl.from === 3 && cap.pl.to === 3 && cap.pl.label === 'ص ٣' && cap.name === 'محمود' && cap.at && cap.w === 1200 && cap.h === 900, 'p. 3: ' + JSON.stringify(cap));
+      assert(whole && whole.pl.k === 'book' && whole.pl.label === 'الكتاب كله' && whole.cap === '', 'whole book: ' + JSON.stringify(whole));
+      assert(mine && mine.priv && mine.key === 'my-pic1' && mine.title === 'ألبوم صوري', '«صوري»: ' + JSON.stringify(mine));
+      assert(!j.pics.some((x) => x.id === picIds.far), 'her picture in my backup');
+      assert(!JSON.stringify(j.pics).match(/webp|path|"th"|https?:/), 'files or links in the backup: ' + JSON.stringify(j.pics));
+      assert(j.books.some((x) => x.key === 'my-pic1'), 'the picture-only book in books');
+      await closeAll(a);
+      // restore: the same backup plus one new note on the private book (so restore() itself runs with «pics» in the file)
+      j.notes.push({ id: 'nbpic-note1', key: 'my-pic1', b: 'my-pic1', page: 2, rect: null, kind: 'note', color: '', text: 'ملاحظة على الألبوم من النسخة', at: new Date().toISOString(), edited: '', by: j.me, name: 'محمود', mine: true, priv: true, wid: '', crop: '', replies: [] });
+      picBackupFile = path.join(tmp, 'backup-pics.json');
+      fs.writeFileSync(picBackupFile, JSON.stringify(j));
+      const before = await a.evaluate(() => ({ c: window.A.S.pics.size, m: window.A.S.myPics.size }));
+      await a.evaluate(() => window.A.V.go('quotes', { v: 'books' }));
+      await a.click('[data-act="qn-menu"]');
+      await pickFile(a, '.mi:has-text("استورد")', picBackupFile);
+      await a.waitForSelector('.imp .imp-books li');
+      const note = await a.$eval('.imp .imp-pics', (e) => e.textContent.replace(/\s+/g, ' '));
+      assert(/الصور مش بترجع/.test(note), 'the sheet: ' + note);
+      const books = await a.$$eval('.imp .imp-books li small', (x) => x.map((e) => e.textContent));
+      assert(books.some((s) => /📷/.test(s)), 'pictures per book: ' + books.join(' | '));
+      await shot(a, 'nb-pics-import');
+      await a.click('.imp [data-run]');
+      await until(a, 'the note came in', () => [...window.A.S.myNotes.values()].some((n) => n.text === 'ملاحظة على الألبوم من النسخة'), null, 10000);
+      await until(a, 'the toast says so', () => /الصور مش بترجع/.test((document.getElementById('toasts') || {}).textContent || ''), null, 5000);
+      await T(500);
+      const after = await a.evaluate(() => ({ c: window.A.S.pics.size, m: window.A.S.myPics.size }));
+      assert(after.c === before.c && after.m === before.m, `pictures made by the restore: ${JSON.stringify([before, after])}`);
+      // and a backup without «pics» still opens (an older one)
+      const old = Object.assign({}, j);
+      delete old.pics;
+      const oldFile = path.join(tmp, 'backup-nopics.json');
+      fs.writeFileSync(oldFile, JSON.stringify(old));
+      await a.evaluate(() => window.A.V.go('quotes', { v: 'books' }));
+      await a.click('[data-act="qn-menu"]');
+      await pickFile(a, '.mi:has-text("استورد")', oldFile);
+      await a.waitForSelector('.imp .imp-books li');
+      assert(!(await a.$('.imp .imp-pics')), 'a pictures line for a backup without pictures');
+      await closeAll(a);
+      return note;
+    });
+
     await step('«ابعت نسخة» on the book page (the ⋯ keeps plan, contents, edit, delete); backup and import in Settings', async () => {
       await closeAll(a);
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
@@ -1081,7 +1227,8 @@ const pickFile = async (p, clickSel, file) => {
     });
 
     await step('No console errors', async () => {
-      const errs = [...(a.__errors || []), ...(b.__errors || [])].filter((e) => !/favicon|fonts|404/.test(e));
+      // the seeded pictures have no files on purpose: their thumbnails' loads fail (400) and are no app error
+      const errs = [...(a.__errors || []), ...(b.__errors || [])].filter((e) => !/favicon|fonts|404/.test(e) && !/\/storage\/v1\/object\/authenticated\/pics\/\S*\/nbpic-[\w-]+\.webp/.test(e));
       assert(!errs.length, errs.slice(0, 4).join('\n'));
     });
   } finally {

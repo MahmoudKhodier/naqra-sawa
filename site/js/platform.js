@@ -87,6 +87,7 @@
     try {
       indexedDB.deleteDatabase('qs-sync');
       indexedDB.deleteDatabase('qs-books');
+      indexedDB.deleteDatabase('qs-pics'); // pictures kept on this phone (pics.js)
     } catch (e) {}
     location.replace(location.pathname + location.search);
   };
@@ -1268,6 +1269,45 @@
       if (error) throw err('upstream_error', error.message);
       return covers.getPublicUrl(path).data.publicUrl;
     };
+    /* ---------- pictures (R2, pics.js): bucket 'pics', private; never through a signed URL kept in the page ---------- */
+    const picsB = client.storage.from('pics');
+    const picErr = (error) => {
+      const m = String((error && error.message) || '') + ' ' + String((error && (error.statusCode || error.status)) || '');
+      if (/bucket not found/i.test(m)) return err('unavailable', m);
+      if (/413|too large|exceeded the maximum/i.test(m)) return err('too_large', m);
+      if (/415|mime/i.test(m)) return err('invalid_request', m);
+      if (/403|row-level security|unauthori/i.test(m)) return err('denied', m);
+      return err('upstream_error', m);
+    };
+    P.pics = Object.freeze({
+      circle: () => C,
+      me: () => me,
+      upload: async (path, blob, type) => {
+        const { error } = await picsB.upload(path, blob, { contentType: type || blob.type, upsert: false, cacheControl: '31536000' });
+        if (error) throw picErr(error);
+      },
+      remove: async (paths) => {
+        for (let i = 0; i < paths.length; i += 100) {
+          const { error } = await picsB.remove(paths.slice(i, i + 100));
+          if (error) throw picErr(error);
+        }
+      },
+      download: async (path) => {
+        const { data, error } = await picsB.download(path);
+        if (error || !data) throw picErr(error);
+        return data;
+      },
+      usage: async () => {
+        const { data, error } = await client.rpc('pics_usage', { p_circle: C });
+        if (error) throw rpcMissing(error) ? err('unavailable', error.message) : mapErr(error);
+        return data;
+      },
+      files: async () => {
+        const { data, error } = await client.rpc('pics_files', { p_circle: C });
+        if (error) throw rpcMissing(error) ? err('unavailable', error.message) : mapErr(error);
+        return data || [];
+      },
+    });
     P.fetchAsset = async (id, onProg) => {
       const { data, error } = await bucket.createSignedUrl(id, 3600);
       if (error || !data) throw Object.assign(new Error('signed url'), { status: 403 });

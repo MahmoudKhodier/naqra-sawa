@@ -670,6 +670,8 @@
      last  = the newest message drawn, pill = messages from others that came in while scrolled up («رسايل جديدة ↓»);
      extra = older messages drawn past the newest 400 (a tap on an old quote), flash = {id, until} (the quoted one). */
   const TH = new Map();
+  // a quoted message's words: a picture message with no words of its own reads «📷 صورة» (pics.js)
+  const quoteOf = (m) => (A.Pics ? A.Pics.quote(m) : String(m.text || ''));
   const thMsgs = (b, ch) => S.msgs.filter((m) => m.b === b && (m.ch || 'gen') === ch);
   const atEnd = (box) => box.scrollTop + box.clientHeight >= box.scrollHeight - 40;
   // a day line's words: «النهارده / امبارح», a weekday this week, else the date (with its year when not this year's)
@@ -740,8 +742,9 @@
       rows.push(`<div class="msg${m.by === S.me ? ' mine' : ''}${cont ? ' cont' : ''}${m.kind === 'ai' ? ' ai' : ''}${m.id === flash ? ' flash-m' : ''}" data-mid="${esc(m.id)}">
         ${cont ? '<span class="av-sp"></span>' : D.avatar(m.by, 'sm')}
         <div class="bub">${cont ? '' : `<header><b data-act="member" data-uid="${esc(m.by)}">${esc(D.name(m.by))}</b>${m.kind === 'ai' ? `<span class="kind">${icon('claude')}Claude</span>` : ''}<small>${L.ago(m.at)}</small>${V.editedTag(m)}</header>`}
-          ${re ? `<button type="button" class="re" dir="auto" data-act="msg-jump" data-mid="${esc(re.id)}" aria-label="${L('روح للرسالة دي', 'Go to this message', 'انتقل إلى هذه الرسالة')}"><b>${esc(D.name(re.by))}</b> ${esc(String(re.text).slice(0, 90))}</button>` : ''}
-          <p dir="auto">${esc(m.text)}</p>
+          ${re ? `<button type="button" class="re" dir="auto" data-act="msg-jump" data-mid="${esc(re.id)}" aria-label="${L('روح للرسالة دي', 'Go to this message', 'انتقل إلى هذه الرسالة')}"><b>${esc(D.name(re.by))}</b> ${esc(quoteOf(re).slice(0, 90))}</button>` : ''}
+          ${m.pics && A.Pics ? A.Pics.bubble(m, ch) : ''}
+          ${A.Pics && A.Pics.hideText(m) ? '' : `<p dir="auto">${esc(m.text)}</p>`}
           ${reacts.length && V.rxPill ? `<div class="reacts">${V.rxPill('msg', m.id, { cls: 'sm' })}</div>` : ''}
         </div>
         ${D.canWrite() ? `<button class="ib sm msg-more" data-act="msg-menu" data-mid="${esc(m.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button>` : ''}
@@ -754,7 +757,9 @@
       <div class="msgs" id="msgs-${key}" data-keep-scroll>${rows.length ? rows.join('') : `<div class="empty sm"><span class="star8 faint"></span><p>${opts.empty || L('لسه محدش كتب. قول رأيك!', 'No messages yet. Say something!', 'لم يكتب أحد بعد. شارك برأيك!')}</p></div>`}</div>
       <div class="th-float"><button type="button" class="new-pill" data-act="msgs-end" data-k="${key}"${st.pill ? '' : ' hidden'}>${L('رسايل جديدة', 'New messages', 'رسائل جديدة')} <i>${L.num(st.pill)}</i> ↓</button><p class="typing" data-tk="${esc(tk)}" aria-live="polite"${typing ? '' : ' hidden'}>${typing}</p></div>
       ${D.canWrite() ? `<form class="composer" data-send data-b="${esc(b)}" data-ch="${esc(ch)}" data-key="${key}">
-        ${replyTo ? `<div class="replying">${icon('chat')}<span dir="auto">${L('رد على', 'Replying to', 'ردًا على')} <b>${esc(D.name(replyTo.by))}</b>: ${esc(String(replyTo.text).slice(0, 60))}</span><button type="button" class="ib sm" data-act="cancel-reply" aria-label="${L('إلغاء', 'Cancel')}">${icon('close')}</button></div>` : ''}
+        ${replyTo ? `<div class="replying">${icon('chat')}<span dir="auto">${L('رد على', 'Replying to', 'ردًا على')} <b>${esc(D.name(replyTo.by))}</b>: ${esc(quoteOf(replyTo).slice(0, 60))}</span><button type="button" class="ib sm" data-act="cancel-reply" aria-label="${L('إلغاء', 'Cancel')}">${icon('close')}</button></div>` : ''}
+        ${A.Pics ? A.Pics.tray(b, ch, key) : ''}
+        ${A.Pics ? A.Pics.button(b, ch, key) : ''}
         <textarea id="in-${key}" rows="1" dir="auto" maxlength="${U.MAX.msg}" placeholder="${opts.placeholder || L('اكتب رسالة…', 'Write a message…')}"></textarea>
         <button class="btn icon-only" aria-label="${L('ابعت', 'Send', 'أرسل')}">${icon('send', 'flip-rtl')}</button></form>` : ''}
     </div>`;
@@ -837,6 +842,20 @@
     e.preventDefault();
     const ta = f.querySelector('textarea');
     const text = ta.value.trim();
+    // pictures in the tray go with the words (pics.js): the box empties only once they are sent
+    if (A.Pics && A.Pics.count(f.dataset.key)) {
+      const re = V.replyTo && V.replyTo.key === f.dataset.key ? V.replyTo.mid : '';
+      tySet('');
+      const sent = await A.Pics.send({ b: f.dataset.b, ch: f.dataset.ch, key: f.dataset.key, text, re });
+      if (!sent) return;
+      const t2 = document.querySelector(`[data-send][data-key="${CSS.escape(f.dataset.key)}"] textarea`) || ta;
+      if (t2.value.trim() === text) (t2.value = ''), (t2.style.height = '');
+      if (re) V.replyTo = null;
+      V.render();
+      const box = document.getElementById('msgs-' + f.dataset.key);
+      if (box) box.scrollTop = box.scrollHeight;
+      return;
+    }
     if (!text) return;
     ta.value = '';
     ta.style.height = '';
@@ -879,8 +898,24 @@
     const anchor = document.querySelector(`.msg[data-mid="${CSS.escape(m.id)}"] .bub`) || a;
     const items = V.rxOpen ? [{ ic: 'heart', t: `👍❤️😂 ${L('تفاعل', 'React', 'تفاعل')}`, fn: () => setTimeout(() => V.rxOpen(anchor, 'msg', m.id), 250) }] : [];
     items.unshift({ ic: 'chat', t: L('رد', 'Reply'), fn: () => { V.replyTo = { key, mid: m.id }; V.render(); setTimeout(() => { const t = document.getElementById('in-' + key); t && t.focus(); }, 50); } });
-    if (m.by === S.me && m.kind !== 'ai') items.push({ ic: 'edit', t: L('عدّل الرسالة', 'Edit message'), fn: () => V.editText({ title: L('عدّل رسالتك', 'Edit your message'), value: m.text, max: U.MAX.msg, onSave: (text) => D.update(`msgs/${m.id}`, { text, edited: U.nowIso() }) }) });
-    if (m.by === S.me) items.push({ ic: 'trash', danger: true, t: L('امسح الرسالة', 'Delete message', 'احذف الرسالة'), fn: async () => (await V.confirm(L('هتمسح الرسالة دي.', 'Delete this message?', 'ستُحذف هذه الرسالة.'), L('امسح', 'Delete', 'احذف'), true)) && D.del(`msgs/${m.id}`) });
+    // a picture message with no words: editing starts empty, and an emptied box puts the stand-in back (pt)
+    const stand = A.Pics && A.Pics.hideText(m);
+    if (m.by === S.me && m.kind !== 'ai') items.push({ ic: 'edit', t: m.pics && stand ? L('اكتب كلام مع الصور', 'Add words to the pictures', 'أضف كلامًا إلى الصور') : L('عدّل الرسالة', 'Edit message'), fn: () => V.editText({ title: L('عدّل رسالتك', 'Edit your message'), value: stand ? '' : m.text, max: U.MAX.msg, onSave: (text) => (m.pics && !String(text).trim() ? D.update(`msgs/${m.id}`, { text: A.Pics.standIn(m.pics.length), pt: 1, edited: U.nowIso() }) : D.update(`msgs/${m.id}`, Object.assign({ text, edited: U.nowIso() }, m.pt ? { pt: 0 } : {}))) }) });
+    // the owner and admins may delete anyone's message (the server already let them); its pictures go with it
+    const pics = A.Pics && m.pics ? A.Pics.ofMsg(m) : [];
+    if (m.by === S.me || ((S.isOwner || S.canEdit) && m.kind !== 'ai'))
+      items.push({
+        ic: 'trash',
+        danger: true,
+        t: L('امسح الرسالة', 'Delete message', 'احذف الرسالة'),
+        fn: async () => {
+          const whose = m.by === S.me ? '' : ' ' + L(`(من ⁨${esc(D.name(m.by))}⁩)`, `(from ⁨${esc(D.name(m.by))}⁩)`, `(من ⁨${esc(D.name(m.by))}⁩)`);
+          const txt = pics.length ? L(`هتمسح الرسالة دي${whose} و${L.count(pics.length, 'picture')} معاها.`, `Delete this message${whose} and its ${L.count(pics.length, 'picture')}?`, `ستُحذف هذه الرسالة${whose} و${L.count(pics.length, 'picture')} معها.`) : L(`هتمسح الرسالة دي${whose}.`, `Delete this message${whose}?`, `ستُحذف هذه الرسالة${whose}.`);
+          if (!(await V.confirm(txt, L('امسح', 'Delete', 'احذف'), true))) return;
+          if (pics.length) await A.Pics.delMsg(m);
+          else D.del(`msgs/${m.id}`);
+        },
+      });
     V.menu(items);
   };
   V.actions['cancel-reply'] = () => {
@@ -1574,8 +1609,12 @@
 
   V.deleteBook = async (id) => {
     const b = S.books.get(id);
-    if (!(await V.confirm(L(`هتشيل «${esc(b.title)}» من الحلقة. الملاحظات والمجلس هيختفوا معاه، بس النقاط اللي الكل كسبها بتفضل.`, `Remove “${esc(b.title)}” from the circle? Its notes and Majlis will disappear with it; the XP everyone earned stays.`, `ستزيل «${esc(b.title)}» من الحلقة، وستختفي معه الملاحظات والمجلس، أما النقاط التي كسبها الجميع فتبقى.`), L('امسح', 'Remove', 'احذف'), true))) return;
+    const np = A.Pics ? A.Pics.of(id).length : 0;
+    const picsT = np ? ' ' + L(`و${L.count(np, 'picture')} بتوعه هيتمسحوا كمان.`, `Its ${L.count(np, 'picture')} will be deleted too.`, `وستُحذف ${L.count(np, 'picture')} الخاصة به أيضًا.`) : '';
+    if (!(await V.confirm(L(`هتشيل «${esc(b.title)}» من الحلقة. الملاحظات والمجلس هيختفوا معاه، بس النقاط اللي الكل كسبها بتفضل.`, `Remove “${esc(b.title)}” from the circle? Its notes and Majlis will disappear with it; the XP everyone earned stays.`, `ستزيل «${esc(b.title)}» من الحلقة، وستختفي معه الملاحظات والمجلس، أما النقاط التي كسبها الجميع فتبقى.`) + picsT, L('امسح', 'Remove', 'احذف'), true))) return;
     if (A.R.isOpen() && A.R.bookId() === id) A.R.close(true);
+    // the pictures and their files first, while the book is still there (its adder may then delete everyone's)
+    if (A.Pics) await A.Pics.dropBook(id).catch((e) => console.warn('book pictures', e));
     await D.set(`gone/${id}`, { title: b.title || '', wirds: b.wirds || [], at: U.nowIso() }); // keeps the XP earned on it
     await D.del(`books/${id}`);
     if (S.assets) for (const p of b.parts || []) S.assets.delete(p.id).catch(() => {});
@@ -2133,13 +2172,15 @@
       <button class="my-cv" data-act="my-read" data-b="${esc(b.id)}" aria-label="${esc(b.title)}">${V.cover(b, 'sm')}</button>
       <span class="my-b"><b class="t-title" dir="auto">${esc(b.title)}</b>${b.author ? `<small dir="auto">${esc(b.author)}</small>` : ''}
         <span class="rc-p">${V.bar(pct, pct >= 1 || done ? 'jade' : 'lapis')}<small>${done ? L('خلّصته ✓', 'Finished ✓', 'أنهيته ✓') : `${L.num(Math.round(pct * 100))}${L.isAr() ? '٪' : '%'}`}</small></span>
-        ${away ? `<small class="my-away">${icon('info')}${L('الملف على جهاز تاني', 'The file is on another device', 'الملف على جهاز آخر')}</small>` : ''}</span>
+        ${away ? `<small class="my-away">${icon('info')}${L('الملف على جهاز تاني', 'The file is on another device', 'الملف على جهاز آخر')}</small>` : ''}
+        ${A.Pics && A.P.pics && A.Pics.of(b.id).length ? `<button type="button" class="pill my-pics-p" data-act="my-pics" data-b="${esc(b.id)}">🖼 ${L('صوري', 'My pictures', 'صوري')} <i>${L.num(A.Pics.of(b.id).length)}</i></button>` : ''}</span>
       <span class="my-acts">${act}
         <button class="ib sm" data-act="my-menu" data-b="${esc(b.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button></span>
     </li>`;
   }
   V.addMenu('shelf', () => (D.canWrite() ? { ic: 'lock', t: L('ضيف كتاب ليا أنا بس', 'Add a book just for me', 'أضف كتابًا لي وحدي'), fn: () => V.addPrivateBook() } : null));
   V.actions['my-add'] = () => V.addPrivateBook();
+  V.actions['my-pics'] = (a) => A.Pics && A.Pics.gridSheet(a.dataset.b);
   V.actions['my-read'] = (a) => {
     const id = a.dataset.b;
     if (fileAway(S.myBooks.get(id))) {
@@ -2192,6 +2233,11 @@
     const p = D.prog(b.id);
     const items = fileAway(b) ? [] : [{ ic: 'play', t: L('افتح الكتاب', 'Open the book'), fn: () => A.R.open(b.id) }];
     if (A.Hd && A.Hd.list(b.id).length) items.push({ ic: 'list', t: L('الفهرس', 'Contents'), fn: () => A.Hd.sheet(b.id) });
+    // «صوري»: pictures of this book for myself (pics.js; the full «الصور» tab comes in R3)
+    if (A.Pics && A.P.pics) {
+      const n = A.Pics.of(b.id).length;
+      items.push({ ic: 'image', cls: 'my-pics', t: `🖼 ${L('صوري', 'My pictures', 'صوري')}${n ? ` <small>${L.num(n)}</small>` : ''}`, fn: () => A.Pics.gridSheet(b.id) });
+    }
     if (D.canWrite()) {
       items.push({ ic: 'edit', t: L('غيّر الاسم', 'Rename', 'غيّر الاسم'), fn: () => V.renamePrivate(b.id) });
       if (V.rangeSheet && b.pages > 1) items.push({ ic: 'scroll', t: L('صفحات الكتاب', "The book's pages", 'صفحات الكتاب'), fn: () => V.rangeSheet(b) });

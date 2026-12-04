@@ -65,7 +65,9 @@
   V.sharePicture = async (blob, name, msg, title) => {
     // one picture or several (a long note over a few): all go out together
     const blobs = (Array.isArray(blob) ? blob : [blob]).filter(Boolean);
-    const nameOf = (i) => (blobs.length > 1 ? name.replace(/(\.png)?$/, `-${i + 1}.png`) : name);
+    // a JPEG (a picture from «المجلس», pics.js) keeps its own type and name; the app's cards stay PNG
+    const ext = (/\.(png|jpe?g|webp)$/i.exec(name) || [, 'png'])[1];
+    const nameOf = (i) => (blobs.length > 1 ? name.replace(/(\.(png|jpe?g|webp))?$/i, `-${i + 1}.${ext}`) : name);
     if (P.native) {
       const FS = P.plugin('Filesystem');
       const Share = P.plugin('Share');
@@ -85,7 +87,7 @@
         return true;
       }
     }
-    const files = blobs.map((b, i) => new File([b], nameOf(i), { type: 'image/png' }));
+    const files = blobs.map((b, i) => new File([b], nameOf(i), { type: b.type || 'image/png' }));
     if (navigator.canShare && navigator.canShare({ files })) {
       await navigator.share({ title: title || L('نقرأ سوا', 'Read Together'), text: msg, files });
       return true;
