@@ -712,6 +712,8 @@
     free(c);
     return out || blob;
   };
+  // the viewer is open (it covers a thread: nothing under it is read, v-books.js)
+  Pics.viewing = () => V.sheets.some((x) => x.el && x.el.classList.contains('pxv'));
   Pics.canDel = (p) => !!p && D.canWrite() && (p.by === S.me || (!isMine(p) && (S.isOwner || S.canEdit)));
   Pics.view = (list, start = 0) => {
     let i = start;
@@ -856,6 +858,7 @@
       window.removeEventListener('resize', onResize);
       wrap.classList.remove('in');
       V.sheets = V.sheets.filter((x) => x !== api);
+      V.render(); // a thread under it: what came meanwhile is placed (at «جديد») and read now it shows
       setTimeout(() => (wrap.remove(), dropFull()), 200);
       if (A.Sys) A.Sys.refresh();
       if (prevFocus && prevFocus.focus) try { prevFocus.focus({ preventScroll: true }); } catch (e) {}
