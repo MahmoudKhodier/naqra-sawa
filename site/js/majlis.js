@@ -70,13 +70,20 @@
     if (a.dataset.w && V.actions.wird) return V.actions.wird({ dataset: { b, w: a.dataset.w } });
     V.go('book-' + b);
   };
-  /* «من غير حرق»: someone else's message tagged past how far I've got: the words to show instead, else ''. */
-  V.mjLock = (m) => {
+  /* «من غير حرق»: someone else's message tagged past how far I've got, or a reply to a message locked for me (an
+     answer most likely talks about what it answers): the words to show instead, else ''. */
+  let byId = { msgs: null, map: null };
+  const msgById = (id) => {
+    if (byId.msgs !== S.msgs) byId = { msgs: S.msgs, map: new Map(S.msgs.map((x) => [x.id, x])) };
+    return byId.map.get(id) || null;
+  };
+  V.mjLock = (m, depth = 0) => {
     if (!m || m.by === S.me || !V.noSpoil || !V.noSpoil()) return '';
     const r = V.mjRef(m);
     const st = startOf(r);
-    if (!st || st <= D.reach(r.b)) return '';
-    return L(`مستنياك لما توصل ص ${L.num(st)} — من غير حرق 👀`, `Waiting for you at p. ${st} — no spoilers 👀`, `بانتظارك حين تصل ص ${L.num(st)} — بلا حرق 👀`);
+    if (st && st > D.reach(r.b)) return L(`مستنياك لما توصل ص ${L.num(st)} — من غير حرق 👀`, `Waiting for you at p. ${st} — no spoilers 👀`, `بانتظارك حين تصل ص ${L.num(st)} — بلا حرق 👀`);
+    const re = m.re && depth < 8 ? msgById(m.re) : null;
+    return re && re !== m ? V.mjLock(re, depth + 1) : '';
   };
 
   /* ---------- the stream and its filter ---------- */
@@ -115,27 +122,47 @@
     const k = seenKey();
     if (SEEN && SEENK === k) return SEEN;
     let s = U.store.get(k, null);
-    // the first time on this phone: what is here already counts as read
+    // the first time on this phone: what is here already counts as read, except in a channel opened before «المجلس»
+    // (its old cursor `seen:<book>:<channel>`, kept as 'o:<book>:<channel>' until a read mark here passes it), so
+    // upgrading never marks unread messages read
     if (!s || typeof s !== 'object' || !s.all) {
       s = { all: U.nowIso() };
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const lk = localStorage.key(i);
+          const mm = /^qs:seen:([^:]+):(.+)$/.exec(lk || '');
+          const v = mm && U.store.get(lk.slice(3), null);
+          if (typeof v === 'string' && v < s.all && !/^hd-/.test(mm[2])) s[`o:${mm[1]}:${mm[2]}`] = v;
+        }
+      } catch (e) {}
       U.store.set(k, s);
     }
     SEEN = s;
     SEENK = k;
     return s;
   };
+  let toPhone = '';
   const saveSeen = (s) => {
-    const was = SEEN && SEENK === seenKey() ? SEEN.all : '';
     SEEN = s;
     SEENK = seenKey();
     U.store.set(SEENK, s);
-    // the whole stream read: the Android app's next look for new messages starts after it (reminders.js). The phone
-    // keeps one cursor for every circle, so only when I'm in one circle (else: new since its last look)
+    // nothing left unread in the whole stream (whichever view was read): the Android app's next look for new messages
+    // starts after its newest (reminders.js). The phone keeps one cursor for every circle, so only when I'm in one
+    // circle (else: new since its last look); it never moves back
     const IN = A.Remind && A.Remind.inbox;
-    if (s.all && s.all !== was && IN && IN.seenMsgs && (A.CIRCLES || []).length <= 1) IN.seenMsgs(s.all);
+    if (!IN || !IN.seenMsgs || (A.CIRCLES || []).length > 1) return;
+    const list = stream();
+    const last = list[list.length - 1];
+    if (last && last.at !== toPhone && !unreadIn(list)) {
+      toPhone = last.at;
+      IN.seenMsgs(last.at);
+    }
   };
   const seenFor = (s, m) => {
     let t = s.all;
+    // a channel opened before «المجلس», not read here since: its old cursor stands in for the first look's time
+    const o = s[`o:${m.b}:${m.ch || 'gen'}`];
+    if (o && o < t) t = o;
     const r = V.mjRef(m);
     if (!r) return t;
     const kb = s['b:' + r.b];
@@ -196,7 +223,8 @@
     return { b: t.b, ch: 'gen', ref: { b: t.b }, pl: { k: 'book' } };
   };
   V.mjWhere = (key) => where(draftOf(key));
-  // sent: the box goes back to the filter's tag; the function puts this one back (the message didn't go)
+  // sent (words, pictures or voice, tagged or not): the box goes back to the filter's tag; the function puts this one
+  // back (the message didn't go)
   V.mjSent = (key) => {
     const had = DRAFT.has(key), prev = DRAFT.get(key);
     DRAFT.delete(key);
@@ -205,6 +233,31 @@
       V.render();
     };
   };
+  // gone out where the box's filter doesn't show it (the tag taken off or changed): say so, with a way to see it
+  V.mjShown = (key, to) => {
+    const f = DEF.get(key);
+    if (!f || !bookOk(f.b) || !to || fits(f, { b: to.b, ch: to.ch, ref: to.ref })) return;
+    U.toast(`<span>${L('اتبعتت — مش ظاهرة هنا عشان الفلتر', 'Sent — the filter hides it here', 'أُرسلت — لا تظهر هنا بسبب الفلتر')}</span><button type="button" class="lnk undo" data-act="mj-unfilter">${L('اعرض الكل', 'Show all', 'اعرض الكل')}</button>`, 'undo');
+  };
+  // a reply starts with the tag of the message it answers (none: none), not the filter's or the reader's; it can
+  // still be changed or taken off
+  V.mjReplyTag = (key, m) => {
+    if (!m || !String(key).startsWith('_all-')) return;
+    DRAFT.set(key, V.mjRef(m));
+  };
+  // a voice note goes back to the filter's tag too, and says when the filter hides it (voice.js sends it)
+  if (A.Voice && A.Voice.send) {
+    const send = A.Voice.send;
+    A.Voice.send = async (st) => {
+      const to = st && st.mj ? V.mjWhere(st.key) : null;
+      const ok = await send(st);
+      if (ok && to) {
+        V.mjSent(st.key);
+        V.mjShown(st.key, to);
+      }
+      return ok;
+    };
+  }
   const picsOk = () => !!(A.Pics && A.P.pics && D.canWrite() && [...S.books.keys()].some(bookOk));
   V.mjCompose = (key, opts) => {
     DEF.set(key, opts.mjDef || null);
@@ -219,7 +272,10 @@
     return { b: w.b, ch: w.ch, pl: w.pl, top, tools: `${at}${cam}` };
   };
   V.actions['mj-untag'] = (a) => {
+    // pictures on their way out keep their book
+    if (A.Pics && A.Pics.busy && A.Pics.busy(a.dataset.k)) return;
     DRAFT.set(a.dataset.k, null);
+    ASKED.delete(a.dataset.k);
     V.render();
   };
 
@@ -311,6 +367,7 @@
     const pic = PK.pic;
     stripAt(key);
     DRAFT.set(key, t);
+    ASKED.delete(key);
     closePk();
     V.render();
     // asked from 📷: the pictures' tray opens on that book
@@ -323,9 +380,13 @@
   };
   V.actions['mj-at'] = (a) => (PK && PK.key === a.dataset.k ? closePk() : openPk(a.dataset.k));
   V.actions['mj-pic'] = (a) => openPk(a.dataset.k, { pic: true, step: 'books' });
+  // words sent from an untagged box with pictures in the tray: said once (the tray stays in sight with «اختار كتاب»
+  // and its ✕), never the picker each time; the words stay in the box
+  const ASKED = new Set();
   V.mjAsk = (key) => {
-    U.toast(L('الصور لازم تبقى عن كتاب: اختاره الأول', 'Pictures go with a book: pick it first', 'الصور تكون عن كتاب: اختره أولًا'));
-    openPk(key, { pic: true, step: 'books' });
+    if (ASKED.has(key)) return;
+    ASKED.add(key);
+    U.toast(L('الصور لازم تبقى عن كتاب: اختار كتاب للصور أو شيلها، وكلامك مستنيك في الخانة.', 'Pictures go with a book: pick a book for them or take them out. Your words are still in the box.', 'الصور تكون عن كتاب: اختر كتابًا للصور أو أزلها، وكلامك باقٍ في الخانة.'), 'warn');
   };
   V.actions['mj-pk-close'] = () => closePk();
   V.actions['mj-pk-back'] = () => PK && (Object.assign(PK, { step: 'books', b: '', all: false }), paint());

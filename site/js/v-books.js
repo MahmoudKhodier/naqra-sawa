@@ -534,7 +534,7 @@
         }
         const lead = d === w.start || i === 0; // the portion's first day, or its first day in this row
         const f = lead ? fins(w).filter((u) => u !== S.me).length : 0;
-        const unread = lead && V.unread(b.id, w.id);
+        const unread = lead && (V.mjUnread ? V.mjUnread({ b: b.id, w: w.id }) : V.unread(b.id, w.id)); // «المجلس»'s seen map (majlis.js)
         const label = `${L.day(d)} • ${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)} • ${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)} • ${L.count(w.to - w.from + 1, 'page')}`;
         rows += `<button class="wc-c ${cls(w)}${lead ? '' : ' cont'}${off ? ' off' : ''}${d === today ? ' today' : ''}" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-d="${d}" aria-label="${esc(label)}${off ? ' • 🌴' : ''}">${dn}${lead ? `<b>${L.num(w.n)}</b><small class="${G.oddSize(w, typ) ? ((hasOdd = true), 'odd') : ''}">${pagesShort(w.to - w.from + 1)}</small>` : ''}${
           f ? `<i class="wc-f" style="width:${Math.round((Math.min(f, others) / others) * 100)}%" title="${esc(L(`${L.num(f)} من الحلقة خلّصوه`, `${f} in the circle finished it`, `${L.num(f)} من الحلقة أنهوه`))}"></i>` : ''
@@ -974,13 +974,14 @@
     const to = f.dataset.stream && V.mjWhere ? V.mjWhere(f.dataset.key) : { b: f.dataset.b, ch: f.dataset.ch };
     // pictures in the tray go with the words (pics.js): the box empties only once they are sent
     if (A.Pics && A.Pics.count(f.dataset.key)) {
-      // pictures belong to a book: with no tag, the picker asks which one first
+      // pictures belong to a book: with no tag, said once (majlis.js); the tray stays in sight and the words in the box
       if (!A.Pics.can(to.b)) return V.mjAsk ? V.mjAsk(f.dataset.key) : undefined;
       const re = V.replyTo && V.replyTo.key === f.dataset.key ? V.replyTo.mid : '';
       tySet('');
       const sent = await A.Pics.send({ b: to.b, ch: to.ch, key: f.dataset.key, text, re, ref: to.ref, pl: to.pl });
       if (!sent) return;
-      if (to.ref && V.mjSent) V.mjSent(f.dataset.key);
+      // the box goes back to the filter's tag (tagged or not), and says so when the filter hides what went
+      if (f.dataset.stream && V.mjSent) V.mjSent(f.dataset.key), V.mjShown && V.mjShown(f.dataset.key, to);
       const t2 = document.querySelector(`[data-send][data-key="${CSS.escape(f.dataset.key)}"] textarea`) || ta;
       if (t2.value.trim() === text) (t2.value = ''), (t2.style.height = '');
       if (re) V.replyTo = null;
@@ -997,7 +998,7 @@
     V.replyTo = null;
     const id = D.newId();
     // the tag goes with this message (the box goes back to the filter's, if any; put back if it isn't sent)
-    const untag = to.ref && V.mjSent ? V.mjSent(f.dataset.key) : null;
+    const untag = f.dataset.stream && V.mjSent ? V.mjSent(f.dataset.key) : null;
     try {
       await D.set(`msgs/${id}`, Object.assign({ b: to.b, ch: to.ch, by: S.me, text, at: U.nowIso(), re, react: {} }, to.ref ? { ref: to.ref } : {}));
     } catch (err) {
@@ -1006,6 +1007,7 @@
       V.restoreText(document.querySelector(`[data-send][data-key="${CSS.escape(f.dataset.key)}"] textarea`) || ta, text);
       return;
     }
+    if (untag && V.mjShown) V.mjShown(f.dataset.key, to);
     const box = document.getElementById('msgs-' + f.dataset.key);
     if (box) box.scrollTop = box.scrollHeight;
   });
@@ -1036,7 +1038,7 @@
     const key = box && box.id.startsWith('msgs-') ? box.id.slice(5) : V.threadKey(m.b, m.ch || 'gen');
     const anchor = document.querySelector(`.msg[data-mid="${CSS.escape(m.id)}"] .bub`) || a;
     const items = V.rxOpen ? [{ ic: 'heart', t: `👍❤️😂 ${L('تفاعل', 'React', 'تفاعل')}`, fn: () => setTimeout(() => V.rxOpen(anchor, 'msg', m.id), 250) }] : [];
-    items.unshift({ ic: 'chat', t: L('رد', 'Reply'), fn: () => { V.replyTo = { key, mid: m.id }; V.render(); setTimeout(() => { const t = document.getElementById('in-' + key); t && t.focus(); }, 50); } });
+    items.unshift({ ic: 'chat', t: L('رد', 'Reply'), fn: () => { V.replyTo = { key, mid: m.id }; if (V.mjReplyTag) V.mjReplyTag(key, m); V.render(); setTimeout(() => { const t = document.getElementById('in-' + key); t && t.focus(); }, 50); } });
     // a voice note (voice.js): no edit; deleted by its author, the owner or admins, its file with it
     if (m.aud && A.Voice) return V.menu(A.Voice.menu(m, items));
     // a picture message with no words: editing starts empty, and an emptied box puts the stand-in back (pt)

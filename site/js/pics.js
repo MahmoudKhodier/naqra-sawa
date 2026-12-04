@@ -477,11 +477,18 @@
     Pics.can(b) ? `<button type="button" class="ib pic-btn${Pics.count(key) || (trayOf(key) || {}).open ? ' on' : ''}" data-act="pic-tray" data-b="${esc(b)}" data-ch="${esc(ch)}" data-k="${esc(key)}" aria-label="${L('ضيف صور', 'Add pictures', 'أضف صورًا')}">${icon('camera')}</button>` : '';
   // pl0: the place a message's tag gives («المجلس», majlis.js), unless 📍 picks another; a tag on another book
   // forgets a 📍 picked for the old one
+  Pics.busy = (key) => !!(trayOf(key) && trayOf(key).busy);
   Pics.tray = (b, ch, key, pl0) => {
     const t = trayOf(key);
-    if (!t || !(t.lib ? Pics.canAdd(b) : Pics.can(b)) || (!t.open && !t.items.length)) return '';
-    if (t.b !== b) Object.assign(t, { b, pl: null });
-    Object.assign(t, { ch, pl0: pl0 || null });
+    if (!t || (!t.open && !t.items.length)) return '';
+    // «المجلس»: the tag taken off (or no book to hold pictures) with pictures in the tray: it stays in sight, so they
+    // can be taken out, or a book picked for them («اختار كتاب» in place of 📍)
+    const stray = !(t.lib ? Pics.canAdd(b) : Pics.can(b));
+    if (stray && (t.lib || !t.items.length || !V.actions['mj-pic'])) return '';
+    if (!stray) {
+      if (t.b !== b) Object.assign(t, { b, pl: null });
+      Object.assign(t, { ch, pl0: pl0 || null });
+    }
     const off = navigator.onLine === false;
     const left = MAX - t.items.length;
     const src = (cam) =>
@@ -493,7 +500,7 @@
     return `<div class="pic-tray${t.busy ? ' busy' : ''}" data-key="tray-${esc(key)}">
       <div class="pt-row">${src(true)}${src(false)}${t.items.map(it).join('')}</div>
       ${t.items.some((x) => x.thin) ? `<p class="pt-thin">${icon('info')}<span>${thinMsg()}</span></p>` : ''}
-      <div class="pt-foot"><button type="button" class="pill pt-pl" data-act="pic-place" data-k="${esc(key)}" aria-label="${t.lib ? askOne() : L('الصور دي عن إيه؟', 'What are these pictures about?', 'عمّ هذه الصور؟')}">📍 <span>${esc(Pics.plLabel(b, t.pl || t.pl0 || defaultPl(b, ch)))}</span></button>
+      <div class="pt-foot">${stray ? `<button type="button" class="pill pt-pl pt-ask" data-act="mj-pic" data-k="${esc(key)}">📖 <span>${L('اختار كتاب للصور', 'Pick a book for them', 'اختر كتابًا للصور')}</span></button>` : `<button type="button" class="pill pt-pl" data-act="pic-place" data-k="${esc(key)}" aria-label="${t.lib ? askOne() : L('الصور دي عن إيه؟', 'What are these pictures about?', 'عمّ هذه الصور؟')}">📍 <span>${esc(Pics.plLabel(b, t.pl || t.pl0 || defaultPl(b, ch)))}</span></button>`}
         <small class="pt-n">${L.of(t.items.length, MAX)}</small>${off ? `<small class="pt-off">${icon('info')}${L('محتاج إنترنت', 'Needs the internet', 'يحتاج إلى الإنترنت')}</small>` : ''}${t.busy ? `<small class="pt-busy">${L('بتتبعت…', 'Sending…', 'يجري الإرسال…')}</small>` : ''}</div>
     </div>`;
   };
@@ -728,8 +735,9 @@
   const planner = (bid) => !!(S.books.get(bid) && S.books.get(bid).addedBy === S.me);
   Pics.canMove = (p) => !!p && D.canWrite() && (p.by === S.me || (!isMine(p) && (S.isOwner || S.canEdit || planner(p.b))));
   Pics.canPin = (p) => !!p && D.canWrite() && (isMine(p) || S.isOwner || S.canEdit || planner(p.b));
-  /* A change to a picture is the whole doc written again (an upsert: the server's guard judges it as a change, so no
-     day's slot is spent), never a merge: doc_merge would keep the old place's from/to under a new {k:'book'}. */
+  /* A move is the whole doc written again (an upsert: the server's guard judges it as a change, so no day's slot is
+     spent), never a merge: doc_merge would keep the old place's from/to under a new {k:'book'}. A pin is a merge of
+     `pin` alone (Pics.pin). */
   const rewrite = (p, patch) => {
     const body = Object.assign({}, p, patch);
     delete body.id;
@@ -753,9 +761,13 @@
         .catch(saveFail);
     }, askOne());
   };
+  // pin / unpin change only `pin`, on the row as the server has it (a merge: a viewer opened before someone moved the
+  // picture never writes its old place back); unpinned = null
   Pics.pin = (p, done) => {
     if (!Pics.canPin(p)) return Promise.resolve(null);
-    return rewrite(p, { pin: p.pin ? undefined : U.nowIso() })
+    const pin = p.pin ? null : U.nowIso();
+    return D.update(docPath(p), { pin })
+      .then(() => Pics.get(p.id) || Object.assign({}, p, { pin }))
       .then((q) => {
         U.toast(q.pin ? L('📌 اتثبتت فوق في «الصور»', '📌 Pinned on top of Pictures', '📌 ثُبّتت أعلى «الصور»') : L('اتشال التثبيت', 'Unpinned', 'أُزيل التثبيت'));
         if (done) done(q);
