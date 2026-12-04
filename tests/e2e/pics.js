@@ -105,6 +105,22 @@ async function net(pg, o) {
   await pg.route('**/rest/v1/__query', h);
   return () => pg.unroute('**/rest/v1/__query', h);
 }
+// the viewer's ⋯ (R3) → «امسحها» (the confirm follows)
+const viewerDel = async (p) => {
+  await p.waitForSelector('.pxv.in .pxv-more:not([hidden])');
+  await p.click('.pxv-more');
+  await p.waitForSelector('.menu-sheet .mi.pxm-del');
+  await p.click('.menu-sheet .mi.pxm-del');
+};
+// «＋ ضيف صورة» (R3): the add sheet from «صوري»'s tab, files from the gallery, then «ضيف»
+const libAdd = async (p, files, opts = {}) => {
+  await p.click('.pg-sheet [data-act="pic-add"]');
+  await p.waitForSelector('.lib-sheet input[data-pic-in]:not([capture])', { state: 'attached' });
+  await p.setInputFiles('.lib-sheet input[data-pic-in]:not([capture])', files);
+  await p.waitForFunction((n) => { const t = document.querySelector('.lib-sheet .pic-tray'); return t && t.querySelectorAll('.pt-it').length === n && !t.querySelector('.pt-it.prep'); }, files.length, { timeout: 40000 });
+  if (opts.check) await opts.check();
+  await p.click('.lib-sheet [data-act="pic-lib-send"]');
+};
 const toasts = (p) => p.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent.replace(/\s+/g, ' ').trim()).join(' | '));
 
 /* Files made in the page (a real canvas): a tall PNG infographic, small PNGs, a JPEG with an EXIF block */
@@ -449,7 +465,7 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       await b.click(`#msgs-${key} .msg:last-child .pgrid .ptile:first-child`);
       await b.waitForSelector('.pxv.in');
       await until(b, 'the full picture', () => { const i = document.querySelector('.pxv-img'); return i && i.complete && i.naturalHeight > 1000; });
-      const t = await b.evaluate(() => ({ n: document.querySelector('.pxv-n').textContent, cap: document.querySelector('.pxv-cap').textContent, save: !!document.querySelector('.pxv-save'), share: !!document.querySelector('.pxv-share'), del: !document.querySelector('.pxv-del').hidden }));
+      const t = await b.evaluate(() => ({ n: document.querySelector('.pxv-n').textContent, cap: document.querySelector('.pxv-cap').textContent, save: !!document.querySelector('.pxv-save'), share: !!document.querySelector('.pxv-share'), del: window.A.Pics.canDel(window.A.Pics.get(document.querySelector('.pxv-img').dataset.p)) }));
       assert(t.cap === 'خريطة الفصول كلها' && t.save && t.share && !t.del, 'viewer: ' + JSON.stringify(t));
       await T(400);
       await pic(b, 'r2-viewer-phone-light');
@@ -774,9 +790,8 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       await a.click(`#mylib [data-act="my-menu"][data-b="my-picsbook01"]`);
       await a.waitForSelector('.menu-sheet .mi.my-pics');
       await a.click('.menu-sheet .mi.my-pics');
-      await a.waitForSelector('.pg-sheet .pg-add input[data-my-pic]:not([capture])', { state: 'attached' });
-      assert(await a.$('.pg-sheet .pg-add input[data-my-pic][capture="environment"]'), 'no camera input');
-      await a.setInputFiles('.pg-sheet .pg-add input[data-my-pic]:not([capture])', [files.small[7], files.small[8], files.tall]);
+      await a.waitForSelector('.pg-sheet .ptab [data-act="pic-add"]');
+      await libAdd(a, [files.small[7], files.small[8], files.tall], { check: async () => assert(await a.$('.lib-sheet input[data-pic-in][capture="environment"]'), 'no camera input') });
       await until(a, 'three in «صوري»', () => document.querySelectorAll('.pg-sheet .pg-it').length === 3, null, 40000);
       const docs = await a.evaluate((id) => [...window.A.S.myPics.values()].filter((p) => p.b === id).map((p) => p.path), my);
       assert(docs.length === 3 && docs.every((p) => p.startsWith(`${cid}/private/${uidA}/pics/`)), 'paths: ' + docs.join(', '));
@@ -826,13 +841,13 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
         window.A.Pics.sweepMine.at = 0;
         window.A.Pics.gridSheet(id);
       }, my);
-      await b.waitForSelector('.pg-sheet .pg-add input[data-my-pic]:not([capture])', { state: 'attached' });
+      await b.waitForSelector('.pg-sheet .ptab [data-act="pic-add"]');
       await waitFor('the old leftover swept', async () => !(await objects(env, pre + 'leftover01%')).length, 10000);
       assert((await objects(env, pre + 'leftover02%')).length === 1, 'a leftover under an hour old was swept');
       // 2. the doc goes in, its answer is lost: the server is asked, the picture is kept and shows
       await b.evaluate(() => { const t = document.getElementById('toasts'); if (t) t.innerHTML = ''; });
       let off = await net(b, { lose: (x) => /\/my\/pics$/.test(x.col || '') && !x.deleted });
-      await b.setInputFiles('.pg-sheet .pg-add input[data-my-pic]:not([capture])', [files.small[6]]);
+      await libAdd(b, [files.small[6]]);
       await until(b, 'saved', () => /اتحفظ/.test(document.getElementById('toasts').textContent), null, 30000);
       await off();
       assert((await live()) === 1, 'the doc on the server: ' + (await live()));
@@ -841,7 +856,7 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       // 3. the answer is lost and the server can't be asked: nothing is deleted, a toast says so
       await b.evaluate(() => { const t = document.getElementById('toasts'); if (t) t.innerHTML = ''; });
       off = await net(b, { lose: (x) => /\/my\/pics$/.test(x.col || '') && !x.deleted, blind: (q) => (q.filters || []).some((f) => f.column === 'col' && /\/my\/pics$/.test(String(f.value))) });
-      await b.setInputFiles('.pg-sheet .pg-add input[data-my-pic]:not([capture])', [files.small[5]]);
+      await libAdd(b, [files.small[5]]);
       await until(b, 'the not-sure toast', () => /مش متأكد إن الصورة اتحفظت/.test(document.getElementById('toasts').textContent), null, 30000);
       await off();
       assert((await live()) === 2 && (await objects(env, pre + '%')).filter((n) => !/leftover/.test(n)).length === 4, 'nothing deleted when the phone can\'t tell');
@@ -992,8 +1007,7 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       // the owner deletes one picture (their own) in the viewer
       await a.evaluate((id) => document.querySelector(`.msg[data-mid="${id}"]`).scrollIntoView({ block: 'center' }), m3.id);
       await a.click(`.msg[data-mid="${m3.id}"] .ptile:first-child`);
-      await a.waitForSelector('.pxv.in .pxv-del:not([hidden])');
-      await a.click('.pxv-del');
+      await viewerDel(a);
       await a.waitForSelector('[data-yes]');
       await a.click('[data-yes]');
       await until(a, 'one left', (id) => !window.A.S.pics.has(id), p0.id);
@@ -1010,8 +1024,7 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       const pb = await a.evaluate((id) => JSON.parse(JSON.stringify(window.A.S.pics.get(id))), mb.pics[0]);
       await a.evaluate((id) => document.querySelector(`.msg[data-mid="${id}"]`).scrollIntoView({ block: 'center' }), mb.id);
       await a.click(`.msg[data-mid="${mb.id}"] .ptile:first-child`);
-      await a.waitForSelector('.pxv.in .pxv-del:not([hidden])');
-      await a.click('.pxv-del');
+      await viewerDel(a);
       await a.waitForSelector('[data-yes]');
       await a.click('[data-yes]');
       await until(a, 'B\'s picture gone', (id) => !window.A.S.pics.has(id), pb.id);
@@ -1052,8 +1065,7 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       const delInViewer = async (m) => {
         await b.evaluate((id) => document.querySelector(`.msg[data-mid="${id}"]`).scrollIntoView({ block: 'center' }), m.id);
         await b.click(`.msg[data-mid="${m.id}"] .ptile:first-child`);
-        await b.waitForSelector('.pxv.in .pxv-del:not([hidden])');
-        await b.click('.pxv-del');
+        await viewerDel(b);
         await b.waitForSelector('[data-yes]');
         await b.click('[data-yes]');
         await until(b, 'picture gone', (id) => !window.A.S.pics.has(id), m.pics[0]);

@@ -2,7 +2,8 @@
    Three ways to look: by book (covers → the book's notes by page, in its portions), all of them newest first,
    and ⭐ my favourites (anyone's notes, priv.stars[id] = time). On top, «اقتباس من زمان»: an older quote of
    mine, a different one each day. Export and import start from the ⋯ here and from a book's ⋯.
-   Pictures (R2): a book's view has a row «🖼 صور الكتاب N» («صوري» on a private book) → A.Pics.gridSheet; a book
+   Pictures (R2): a book's view has a row «🖼 صور الكتاب N» («صوري» on a private book) → A.Pics.gridSheet (R3: the
+   book page's «الصور» tab; «صوري» = that tab in a sheet); a book
    with pictures I posted and no notes still stands on the shelf (🖼 on its cover). A picture restored from a backup is
    an ordinary line of mine («📷 caption», `pic` in S.myNotes): its card shows the place's label (📍) for its page. */
 (function () {

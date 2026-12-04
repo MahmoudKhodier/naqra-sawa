@@ -293,6 +293,9 @@
       ['notes', 'note', L('الملاحظات', 'Notes')],
       ['people', 'users', L('التقدّم', 'Progress')],
     ];
+    // «الصور» (R3, pics.js): a 5th tab beside «التقدّم» (owner's pick «ب»)
+    const picN = A.Pics && A.P.pics ? A.Pics.n(b.id) : -1;
+    if (picN >= 0) tabs.push(['pics', 'image', L('الصور', 'Pictures', 'الصور')]);
     const talkUnread = ['gen', ...ws.map((w) => w.id)].reduce((s, ch) => s + V.unread(b.id, ch), 0);
     const noteCount = [...S.notes.values()].filter((n) => n.b === b.id && n.kind !== 'take').length;
     return `<div class="bookpage">
@@ -324,9 +327,9 @@
         </div>
       </header>
       <nav class="tabs" role="tablist">${tabs
-        .map(([k, ic, t]) => `<button role="tab" class="tab${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-act="book-tab" data-b="${esc(b.id)}" data-tab="${k}">${icon(ic)}<span>${t}</span>${k === 'talk' && talkUnread ? `<i class="nv-b">${L.num(talkUnread)}</i>` : ''}${k === 'notes' && noteCount ? `<small>${L.num(noteCount)}</small>` : ''}</button>`)
+        .map(([k, ic, t]) => `<button role="tab" class="tab${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-act="book-tab" data-b="${esc(b.id)}" data-tab="${k}">${icon(ic)}<span>${t}</span>${k === 'talk' && talkUnread ? `<i class="nv-b">${L.num(talkUnread)}</i>` : ''}${k === 'notes' && noteCount ? `<small>${L.num(noteCount)}</small>` : ''}${k === 'pics' && picN > 0 ? `<small>${L.num(picN)}</small>` : ''}</button>`)
         .join('')}</nav>
-      <section class="tabpane">${tab === 'plan' ? planTab(b) : tab === 'talk' ? talkTab(b, opts.ch) : tab === 'notes' ? notesTab(b, opts) : peopleTab(b)}</section>
+      <section class="tabpane">${tab === 'plan' ? planTab(b) : tab === 'talk' ? talkTab(b, opts.ch) : tab === 'notes' ? notesTab(b, opts) : tab === 'pics' && picN >= 0 ? A.Pics.tabHtml(b.id) : peopleTab(b)}</section>
     </div>`;
   };
   // Keep the chosen portion's chip in view in the scrolling row (once per choice, so it doesn't fight the finger).
@@ -2333,7 +2336,7 @@
     const p = D.prog(b.id);
     const items = fileAway(b) ? [] : [{ ic: 'play', t: L('افتح الكتاب', 'Open the book'), fn: () => A.R.open(b.id) }];
     if (A.Hd && A.Hd.list(b.id).length) items.push({ ic: 'list', t: L('الفهرس', 'Contents'), fn: () => A.Hd.sheet(b.id) });
-    // «صوري»: pictures of this book for myself (pics.js; the full «الصور» tab comes in R3)
+    // «صوري»: pictures of this book for myself — the «الصور» tab in a sheet (a private book has no page; pics.js)
     if (A.Pics && A.P.pics) {
       const n = A.Pics.of(b.id).length;
       items.push({ ic: 'image', cls: 'my-pics', t: `🖼 ${L('صوري', 'My pictures', 'صوري')}${n ? ` <small>${L.num(n)}</small>` : ''}`, fn: () => A.Pics.gridSheet(b.id) });

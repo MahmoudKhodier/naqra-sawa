@@ -120,10 +120,15 @@
     const pl = p.pl && typeof p.pl === 'object' ? p.pl : { k: 'book' };
     const place = { k: pl.k || 'book', label: A.Pics.plLabel(p.b, pl) };
     if (place.k !== 'book') Object.assign(place, { from: +pl.from || 0, to: +pl.to || +pl.from || 0 });
-    return { id: p.id, key: p.b, cap: p.cap || '', pl: place, by: p.by, name: D.name(p.by), at: p.at || '', w: +p.w || 0, h: +p.h || 0, priv: D.isPrivate(p.b), mine: p.by === S.me };
+    const rec = Object.assign({ id: p.id, key: p.b, cap: p.cap || '', pl: place, by: p.by, name: D.name(p.by), at: p.at || '', w: +p.w || 0, h: +p.h || 0, priv: D.isPrivate(p.b), mine: p.by === S.me }, p.pin ? { pin: true } : {});
+    // its files, for the PDF report's pinned pictures only: never written into a file (not enumerable: JSON and
+    // Object.assign leave it out)
+    Object.defineProperty(rec, 'src', { value: { path: p.path, th: p.th, bg: p.bg }, enumerable: false });
+    return rec;
   }
-  // the formats that carry pictures (as lines)
+  // the formats that carry pictures (as lines); the PDF report carries the pinned ones, drawn (R3)
   const picFmt = (f) => f === 'text' || f === 'backup';
+  const picsFor = (f, list) => (picFmt(f) ? list : f === 'pdf' ? list.filter((p) => p.pin) : []);
   /* A picture's line in my notebook (S.myNotes `pic`): its place without the label, the label as it was written,
      the caption ('' = none) and the picture's own time; only what a backup holds, checked. */
   const PL_K = ['book', 'p', 'w', 'r'];
@@ -262,7 +267,7 @@
       // pictures: a line each (the caption or «📷 صورة», its place, who and when); the files stay in the app
       if (gp.length) {
         out.push(`━━ 🖼 ${L('الصور', 'Pictures', 'الصور')} ━━`, '');
-        for (const x of gp) out.push(`• 📷 ${[x.cap || L('صورة', 'Photo', 'صورة'), x.pl.label, x.name, picDay(x.at)].filter(Boolean).join(' — ')}`);
+        for (const x of gp) out.push(`• ${x.pin ? '📌 ' : ''}📷 ${[x.cap || L('صورة', 'Photo', 'صورة'), x.pl.label, x.name, picDay(x.at)].filter(Boolean).join(' — ')}`);
         out.push('');
       }
       out.push('');
@@ -487,7 +492,7 @@
         y += 52;
       }
       y += 12;
-      const sub = `${whoLine(o)} • ${[notesN(g) ? L.count(notesN(g), 'note') : '', g.ink.length ? inkLine(g.ink.length, g.ink) : ''].filter(Boolean).join(' + ')}`;
+      const sub = `${whoLine(o)} • ${[notesN(g) ? L.count(notesN(g), 'note') : '', g.ink.length ? inkLine(g.ink.length, g.ink) : '', (g.pics || []).length ? `📌 ${L.count(g.pics.length, 'picture')}` : ''].filter(Boolean).join(' + ')}`;
       text(sub, rtl ? tx1 : tx0, y + 26, `600 26px ${UI}`, '#2440a0', rtl ? 'rtl' : 'ltr');
       y += 42;
       text(`${L('اتصدّرت من «نقرأ سوا»', 'Exported from Read Together', 'صُدّرت من «نقرأ سوا»')} • ${L.day(U.today())}`, rtl ? tx1 : tx0, y + 22, `400 22px ${UI}`, '#9a917e', rtl ? 'rtl' : 'ltr');
@@ -594,6 +599,48 @@
           y += 30;
           done++;
           if (onProg) onProg((done / total) * 0.95);
+        }
+      }
+      // «الصور» (R3): the book's pinned pictures, each drawn whole with its caption and place («Keep export in step»)
+      const pinned = (g.pics || []).filter((x) => x.pin && x.src && A.Pics);
+      if (pinned.length) {
+        await ensure(170);
+        ctx.fillStyle = 'rgba(14,138,131,.13)';
+        V.cardKit.roundRect(ctx, M, y, PW - 2 * M, 62, 14);
+        ctx.fill();
+        text(`📌 ${L('الصور المتثبتة', 'Pinned pictures', 'الصور المثبّتة')}`, S0 + dir * 24, y + 42, `700 28px ${UI}, ${EMOJI}`, '#0b6b66', rtl ? 'rtl' : 'ltr');
+        text(L.count(pinned.length, 'picture'), PW - S0 - dir * 24, y + 41, `500 22px ${UI}`, '#3c8a85', rtl ? 'ltr' : 'rtl');
+        y += 92;
+        for (const x of pinned) {
+          let im = null;
+          for (const path of [x.src.path, x.src.th]) {
+            if (im) break;
+            try {
+              im = await createImageBitmap(await A.Pics.blob(path));
+            } catch (e) {
+              console.warn('report picture', e);
+            }
+          }
+          if (im) {
+            // the whole picture, as big as the page lets it (a tall map keeps its shape on a page of its own)
+            const k = Math.min(1, (PW - 2 * M - 40) / im.width, (BOTTOM - M - 150) / im.height);
+            const w = Math.round(im.width * k), h = Math.round(im.height * k);
+            await ensure(h + 110);
+            const x0 = Math.round((PW - w) / 2);
+            ctx.fillStyle = '#d8cfbd';
+            ctx.fillRect(x0 - 4, y - 4, w + 8, h + 8);
+            ctx.drawImage(im, x0, y, w, h);
+            if (im.close) im.close();
+            y += h + 26;
+          } else {
+            await ensure(60);
+            text(L('(الصورة مش متاحة دلوقتي)', '(the picture is not available right now)', '(الصورة غير متاحة الآن)'), rtl ? S0 - 30 : S0 + 30, y + 26, `400 22px ${UI}`, '#9a917e', rtl ? 'rtl' : 'ltr');
+            y += 44;
+          }
+          if (x.cap) await para(x.cap, `400 28px ${UI}`, 28, 44, '#1d1a14', M + 30, PW - M - 30);
+          await ensure(44);
+          text(`📍 ${[x.pl.label, x.name, picDay(x.at)].filter(Boolean).join(' • ')}`, rtl ? S0 - 30 : S0 + 30, y + 28, `400 22px ${UI}, ${EMOJI}`, '#6b6352', rtl ? 'rtl' : 'ltr');
+          y += 70;
         }
       }
     }
@@ -1474,7 +1521,7 @@
     };
     const html = () => {
       const { notes, hidden, ink, hiddenInk, pics: pics0, hiddenPics } = gather(o);
-      const pics = picFmt(o.fmt) ? pics0 : []; // pictures go out as lines in the text and the backup only
+      const pics = picsFor(o.fmt, pics0); // pictures go out as lines in the text and the backup; the PDF report draws the pinned ones
       const books = new Set([...notes.map(keyOf), ...ink.map((d) => d.b), ...pics.map((p) => p.b)]).size;
       const o1 = Object.assign({}, o, { ink: true });
       const inkMine = A.InkX ? A.InkX.docs(o1).length : 0;
@@ -1508,7 +1555,7 @@
         </details>
         <p class="ex-count${any ? '' : ' none'}" id="ex-count">${notes.length ? L(`هيتصدّر ${L.count(notes.length, 'note')}${books > 1 ? ` من ${L.count(books, 'book')}` : ''}`, `${L.count(notes.length, 'note')}${books > 1 ? ` from ${L.count(books, 'book')}` : ''} to export`, `ستُصدَّر ${L.count(notes.length, 'note')}${books > 1 ? ` من ${L.count(books, 'book')}` : ''}`) : ink.length || pics.length ? L('هيتصدّر', 'To export:', 'سيُصدَّر') : L('مفيش ملاحظات بالاختيارات دي', 'No notes with these choices', 'لا ملاحظات بهذه الاختيارات')}${ink.length ? ` ${notes.length ? '+ ' : ''}${esc(inkLine(ink.length, ink))}` : ''}${pics.length ? ` <span class="ex-npics">${notes.length || ink.length ? '+ ' : ''}${L.count(pics.length, 'picture')}</span>` : ''}${hiddenPics && picFmt(o.fmt) ? `<small>${L(`و${L.count(hiddenPics, 'picture')} مستخبية لحد ما توصل لمكانها 👀`, `and ${L.count(hiddenPics, 'picture')} hidden until you get there 👀`, `و${L.count(hiddenPics, 'picture')} مخفية حتى تصل إلى مكانها 👀`)}</small>` : ''}${hidden ? `<small>${L(`و${L.count(hidden, 'note')} مستخبية لحد ما توصل لصفحتها 👀`, `and ${L.count(hidden, 'note')} hidden until you reach their page 👀`, `و${L.count(hidden, 'note')} مخفية حتى تصل إلى صفحتها 👀`)}</small>` : ''}${hiddenInk ? `<small>${L(`وخط إيد في ${L.count(hiddenInk, 'page')} مستخبي لحد ما توصل له 👀`, `and handwriting on ${L.count(hiddenInk, 'page')} hidden until you get there 👀`, `وخط يد في ${L.count(hiddenInk, 'page')} مخفي حتى تصل إليه 👀`)}</small>` : ''}</p>
         ${o.fmt === 'book' ? `<p class="muted sm ex-hint">${icon('info')}<span>${L('بيتفتح في أي برنامج PDF. الكتب الكبيرة بتاخد شوية وقت على الموبايل.', 'Opens in any PDF app. Big books take a little while on a phone.', 'يُفتح في أي برنامج PDF. الكتب الكبيرة تستغرق وقتًا على الهاتف.')}</span></p>` : ''}
-        ${pics.length ? `<p class="muted sm ex-hint ex-pics">${icon('info')}<span>${L('الصور بتطلع سطور بس (الكلام والمكان ومين وإمتى)، من غير ملفات الصور نفسها.', 'Pictures go as lines only (caption, place, who and when), not the picture files.', 'تخرج الصور سطورًا فقط (التعليق والمكان وصاحبها ووقتها)، دون ملفات الصور نفسها.')}</span></p>` : ''}
+        ${pics.length ? `<p class="muted sm ex-hint ex-pics">${icon('info')}<span>${o.fmt === 'pdf' ? L('الصور المتثبتة 📌 بتطلع بصورها ووصفها ومكانها في آخر كل كتاب.', 'Pinned pictures 📌 come with their picture, caption and place at the end of each book.', 'تظهر الصور المثبّتة 📌 بصورها ووصفها ومكانها في آخر كل كتاب.') : L('الصور بتطلع سطور بس (الكلام والمكان ومين وإمتى)، من غير ملفات الصور نفسها.', 'Pictures go as lines only (caption, place, who and when), not the picture files.', 'تخرج الصور سطورًا فقط (التعليق والمكان وصاحبها ووقتها)، دون ملفات الصور نفسها.')}</span></p>` : ''}
         ${o.fmt === 'backup' ? `<p class="muted sm ex-hint">${icon('info')}<span>${L('احتفظ بالملف ده. من «استورد» في الدفتر بترجّع كل حاجة، في الحلقة دي أو في حلقة تانية.', 'Keep this file. «Import» in the notebook brings everything back, in this circle or another.', 'احتفظ بهذا الملف. من «استورد» في الدفتر تستعيد كل شيء، في هذه الحلقة أو في حلقة أخرى.')}</span></p>` : ''}
         <div class="ex-prog" id="ex-prog"></div>
         <div class="row-btns ex-go foot">${o.fmt === 'text' ? `<button type="button" class="btn ghost" data-copytext ${any ? '' : 'disabled'}>${icon('copy')}${L('انسخ', 'Copy', 'انسخ')}</button>` : ''}<button type="button" class="btn" data-run ${any ? '' : 'disabled'}>${go[0]}${go[1]}</button></div>
@@ -1568,7 +1615,7 @@
             return V.download(key);
           }
           const gg = gather(o);
-          const gp = picFmt(o.fmt) ? gg.pics : []; // the PDFs carry no pictures
+          const gp = picsFor(o.fmt, gg.pics); // the report draws the pinned ones; the book-with-notes PDF none
           if (!gg.notes.length && !gg.ink.length && !gp.length) return;
           busy = true;
           el.classList.add('busy');

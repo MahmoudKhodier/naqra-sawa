@@ -44,7 +44,7 @@
   const pp = (a, z) => (a === z ? L(`ص ${L.num(a)}`, `p. ${a}`, `ص ${L.num(a)}`) : L(`ص ${L.num(a)}–${L.num(z)}`, `pp. ${a}–${z}`, `ص ${L.num(a)}–${L.num(z)}`));
   Pics.plLabel = (bid, pl) => {
     if (!pl || pl.k === 'book') return L('الكتاب كله', 'The whole book', 'الكتاب كله');
-    const book = S.books.get(bid);
+    const book = D.book(bid); // a private book's too («صوري» have places since R3)
     if (pl.k === 'w' && book) {
       const w = G.wirds(book).find((x) => x.id === pl.wid);
       if (w) return L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`, `الورد ${L.num(w.n)}`);
@@ -99,6 +99,8 @@
   Pics.hideText = (m) => !!(m && Array.isArray(m.pics) && m.pics.length && m.pt && /^📷[^\n]{0,24}$/u.test(String(m.text || '')));
   Pics.quote = (m) => (Pics.hideText(m) ? Pics.standIn(m.pics.length) : String((m && m.text) || ''));
   Pics.can = (bid) => !!(P.pics && D.canWrite() && bid && bid !== '_c' && !D.isPrivate(bid) && S.books.has(bid));
+  // «＋ ضيف صورة» (R3, no message): a circle book, or «صوري» on a private book of mine
+  Pics.canAdd = (bid) => !!(P.pics && D.canWrite() && bid && bid !== '_c' && (D.isPrivate(bid) ? S.myBooks.has(bid) : S.books.has(bid)));
 
   /* ---------- the bytes: IndexedDB + an object URL per thumbnail ---------- */
   const URLS = new Map(); // thumbnail path → object URL (the same src on every draw); least recently drawn first
@@ -417,6 +419,7 @@
       if (src.close) src.close();
     }
   };
+  const askOne = () => L('الصورة دي عن إيه؟', 'What is this picture about?', 'عمّ هذه الصورة؟');
   const thinMsg = () => L('الصورة طويلة قوي — الكلام هيصغر؛ قصّها جزئين عشان يفضل واضح', 'This picture is very tall — its words will get small; cut it in two to keep them clear', 'الصورة طويلة جدًا — سيصغر الكلام؛ قصّها جزأين ليبقى واضحًا');
   const shrinkMsg = (code) =>
     code === 'heic'
@@ -474,7 +477,7 @@
     Pics.can(b) ? `<button type="button" class="ib pic-btn${Pics.count(key) || (trayOf(key) || {}).open ? ' on' : ''}" data-act="pic-tray" data-b="${esc(b)}" data-ch="${esc(ch)}" data-k="${esc(key)}" aria-label="${L('ضيف صور', 'Add pictures', 'أضف صورًا')}">${icon('camera')}</button>` : '';
   Pics.tray = (b, ch, key) => {
     const t = trayOf(key);
-    if (!t || !Pics.can(b) || (!t.open && !t.items.length)) return '';
+    if (!t || !(t.lib ? Pics.canAdd(b) : Pics.can(b)) || (!t.open && !t.items.length)) return '';
     const off = navigator.onLine === false;
     const left = MAX - t.items.length;
     const src = (cam) =>
@@ -486,7 +489,7 @@
     return `<div class="pic-tray${t.busy ? ' busy' : ''}" data-key="tray-${esc(key)}">
       <div class="pt-row">${src(true)}${src(false)}${t.items.map(it).join('')}</div>
       ${t.items.some((x) => x.thin) ? `<p class="pt-thin">${icon('info')}<span>${thinMsg()}</span></p>` : ''}
-      <div class="pt-foot"><button type="button" class="pill pt-pl" data-act="pic-place" data-k="${esc(key)}" aria-label="${L('الصور دي عن إيه؟', 'What are these pictures about?', 'عمّ هذه الصور؟')}">📍 <span>${esc(Pics.plLabel(b, t.pl || defaultPl(b, ch)))}</span></button>
+      <div class="pt-foot"><button type="button" class="pill pt-pl" data-act="pic-place" data-k="${esc(key)}" aria-label="${t.lib ? askOne() : L('الصور دي عن إيه؟', 'What are these pictures about?', 'عمّ هذه الصور؟')}">📍 <span>${esc(Pics.plLabel(b, t.pl || defaultPl(b, ch)))}</span></button>
         <small class="pt-n">${L.of(t.items.length, MAX)}</small>${off ? `<small class="pt-off">${icon('info')}${L('محتاج إنترنت', 'Needs the internet', 'يحتاج إلى الإنترنت')}</small>` : ''}${t.busy ? `<small class="pt-busy">${L('بتتبعت…', 'Sending…', 'يجري الإرسال…')}</small>` : ''}</div>
     </div>`;
   };
@@ -536,7 +539,7 @@
     Pics.placeSheet(t.b, t.ch, t.pl || defaultPl(t.b, t.ch), (pl) => {
       t.pl = pl;
       V.render();
-    });
+    }, t.lib ? askOne() : '');
   };
   /* Files chosen (camera or gallery): shrunk one at a time (a phone never holds two big photos decoded at once). */
   Pics.add = async (key, files) => {
@@ -715,6 +718,70 @@
   // the viewer is open (it covers a thread: nothing under it is read, v-books.js)
   Pics.viewing = () => V.sheets.some((x) => x.el && x.el.classList.contains('pxv'));
   Pics.canDel = (p) => !!p && D.canWrite() && (p.by === S.me || (!isMine(p) && (S.isOwner || S.canEdit)));
+  /* R3: who may move a picture (its author, the owner, admins, the book's planner) and pin it (the owner, admins,
+     the planner; on «صوري» the book is mine). The server's guard says the same (20261204000000_pics.sql). */
+  const planner = (bid) => !!(S.books.get(bid) && S.books.get(bid).addedBy === S.me);
+  Pics.canMove = (p) => !!p && D.canWrite() && (p.by === S.me || (!isMine(p) && (S.isOwner || S.canEdit || planner(p.b))));
+  Pics.canPin = (p) => !!p && D.canWrite() && (isMine(p) || S.isOwner || S.canEdit || planner(p.b));
+  /* A change to a picture is the whole doc written again (an upsert: the server's guard judges it as a change, so no
+     day's slot is spent), never a merge: doc_merge would keep the old place's from/to under a new {k:'book'}. */
+  const rewrite = (p, patch) => {
+    const body = Object.assign({}, p, patch);
+    delete body.id;
+    for (const k of Object.keys(patch)) if (patch[k] === undefined) delete body[k];
+    return D.set(docPath(p), body).then(() => Pics.get(p.id) || Object.assign({ id: p.id }, body));
+  };
+  const saveFail = (e) => {
+    console.warn('picture change', e);
+    U.toast(L('ماتحفظش. اتأكد من النت وجرّب تاني.', "Didn't save. Check your connection and try again.", 'لم يُحفظ. تأكد من الاتصال وحاول مجددًا.'), 'warn');
+    return null;
+  };
+  Pics.move = (p, done) => {
+    if (!Pics.canMove(p)) return;
+    Pics.placeSheet(p.b, p.ch || (p.pl && p.pl.k === 'w' ? p.pl.wid : ''), p.pl || { k: 'book' }, (pl) => {
+      if (JSON.stringify(pl) === JSON.stringify(p.pl || { k: 'book' })) return;
+      rewrite(p, { pl })
+        .then((q) => {
+          U.toast(`📍 ${esc(Pics.plLabel(q.b, q.pl))} ✓`);
+          if (done) done(q);
+        })
+        .catch(saveFail);
+    }, askOne());
+  };
+  Pics.pin = (p, done) => {
+    if (!Pics.canPin(p)) return Promise.resolve(null);
+    return rewrite(p, { pin: p.pin ? undefined : U.nowIso() })
+      .then((q) => {
+        U.toast(q.pin ? L('📌 اتثبتت فوق في «الصور»', '📌 Pinned on top of Pictures', '📌 ثُبّتت أعلى «الصور»') : L('اتشال التثبيت', 'Unpinned', 'أُزيل التثبيت'));
+        if (done) done(q);
+        return q;
+      })
+      .catch(saveFail);
+  };
+  /* «روح للمجلس»: the message the picture came in. V.openMajlis when the app has it («المجلس» moves to the circle
+     tab), else the book page's «المجلس» on its thread, the message lit (as a quote's tap does). */
+  Pics.msgOf = (p) => (p && p.msg ? S.msgs.find((m) => m.id === p.msg && !m.deleted) || null : null);
+  Pics.goMajlis = (p) => {
+    const m = Pics.msgOf(p);
+    if (!m) return;
+    const ch = m.ch || 'gen';
+    if (typeof V.openMajlis === 'function') return V.openMajlis(p.b, ch, m.id);
+    if (A.R && A.R.isOpen && A.R.isOpen()) A.R.close();
+    V.go('book-' + p.b, { tab: 'talk', ch });
+    setTimeout(() => {
+      const box = document.querySelector('#screen .msgs[id^="msgs-"]');
+      if (box && V.actions['msg-jump']) V.actions['msg-jump']({ closest: () => box, dataset: { mid: m.id } });
+    }, 350);
+  };
+  /* The viewer's ⋯ for one picture; on: {moved(q), deleted(), leave()} */
+  const menuOf = (p, on) => {
+    const items = [];
+    if (Pics.canMove(p)) items.push({ ic: 'pin', cls: 'pxm-move', t: L('غيّر مكانها', 'Change its place', 'غيّر مكانها'), fn: () => Pics.move(p, (q) => on.moved && on.moved(q)) });
+    if (Pics.canPin(p)) items.push({ ic: 'star', cls: 'pxm-pin', t: p.pin ? L('شيل التثبيت', 'Unpin it', 'أزل التثبيت') : L('ثبّتها', 'Pin it', 'ثبّتها'), fn: () => Pics.pin(p, (q) => on.moved && on.moved(q)) });
+    if (Pics.msgOf(p)) items.push({ ic: 'chat', cls: 'pxm-majlis', t: L('روح للمجلس', 'Go to the Majlis', 'اذهب إلى المجلس'), fn: () => (on.leave && on.leave(), Pics.goMajlis(p)) });
+    if (Pics.canDel(p)) items.push({ ic: 'trash', cls: 'pxm-del', danger: true, t: L('امسحها', 'Delete it', 'احذفها'), fn: async () => (await Pics.delOne(p)) && on.deleted && on.deleted() });
+    return items;
+  };
   Pics.view = (list, start = 0) => {
     let i = start;
     const rtl = document.documentElement.dir === 'rtl';
@@ -729,7 +796,7 @@
         <span class="pxv-n" aria-live="polite"></span><span class="pxv-sp"></span>
         <button type="button" class="pxv-b pxv-share">${icon('share')}<span>${L('شارك', 'Share', 'شارك')}</span></button>
         ${saveOk ? `<button type="button" class="pxv-b pxv-save">${icon('download')}<span>${L('احفظ', 'Save', 'احفظ')}</span></button>` : ''}
-        <button type="button" class="pxv-b pxv-del" aria-label="${L('امسحها', 'Delete it', 'احذفها')}">${icon('trash')}</button>
+        <button type="button" class="pxv-b pxv-more" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button>
       </header>
       <div class="pxv-stage"><img class="pxv-img" alt="" draggable="false"></div>
       <button type="button" class="pxv-b pxv-nav pxv-prev" aria-label="${L('اللي قبلها', 'Previous', 'السابقة')}">${icon('back', rtl ? 'flip' : '')}</button>
@@ -778,8 +845,8 @@
       wrap.querySelector('.pxv-n').textContent = list.length > 1 ? L.of(i + 1, list.length) : '';
       wrap.querySelector('.pxv-cap').textContent = p.cap || '';
       wrap.querySelector('.pxv-cap').hidden = !p.cap;
-      wrap.querySelector('.pxv-meta').innerHTML = `${isMine(p) ? '' : `${D.avatar(p.by, 'xs')}<b>⁨${esc(D.name(p.by))}⁩</b> • `}<span>${L.ago(p.at)}</span> • <span>📍 ${esc(Pics.plLabel(p.b, p.pl))}</span>`;
-      wrap.querySelector('.pxv-del').hidden = !Pics.canDel(p);
+      wrap.querySelector('.pxv-meta').innerHTML = `${isMine(p) ? '' : `${D.avatar(p.by, 'xs')}<b>⁨${esc(D.name(p.by))}⁩</b> • `}<span>${L.ago(p.at)}</span> • <span>📍 ${esc(Pics.plLabel(p.b, p.pl))}</span>${p.pin ? ` • <span>📌 ${L('متثبتة', 'Pinned', 'مثبّتة')}</span>` : ''}`;
+      wrap.querySelector('.pxv-more').hidden = !menuOf(p, {}).length;
       wrap.querySelector('.pxv-prev').hidden = i === 0;
       wrap.querySelector('.pxv-next').hidden = i >= list.length - 1;
       stage.scrollTop = 0;
@@ -890,13 +957,29 @@
           U.toast(L('مقدرتش أحفظها دلوقتي', "Couldn't save it right now", 'تعذّر الحفظ الآن'), 'warn');
         }
       });
-    wrap.querySelector('.pxv-del').addEventListener('click', async () => {
+    // ⋯ per picture (R3): move, pin, delete, «روح للمجلس» — each only for whoever may
+    wrap.querySelector('.pxv-more').addEventListener('click', () => {
       const p = cur();
-      if (!(await Pics.delOne(p))) return;
-      list.splice(i, 1);
-      if (!list.length) return api.close();
-      i = Math.min(i, list.length - 1);
-      paint();
+      V.menu(
+        menuOf(p, {
+          moved: (q) => {
+            if (api.closed) return;
+            const j = list.findIndex((x) => x.id === q.id);
+            if (j >= 0) list[j] = q;
+            if (cur().id === q.id) paint();
+          },
+          deleted: () => {
+            if (api.closed) return;
+            const j = list.findIndex((x) => x.id === p.id);
+            if (j >= 0) list.splice(j, 1);
+            if (!list.length) return api.close();
+            i = Math.min(i, list.length - 1);
+            paint();
+          },
+          leave: () => api.close(),
+        }),
+        L('الصورة دي', 'This picture', 'هذه الصورة')
+      );
     });
     document.addEventListener('keydown', onKey, true);
     window.addEventListener('resize', onResize);
@@ -1027,8 +1110,8 @@
   };
 
   /* ---------- 📍 the place picker ---------- */
-  Pics.placeSheet = (bid, ch, cur, onPick) => {
-    const book = S.books.get(bid);
+  Pics.placeSheet = (bid, ch, cur, onPick, title) => {
+    const book = D.book(bid);
     if (!book) return;
     const ws = G.wirds(book);
     const chs = V.chaptersOf ? V.chaptersOf(book) : [];
@@ -1080,7 +1163,7 @@
       body.querySelector('.plk-note').textContent = !pl ? L('اختار الفصل', 'Pick the chapter', 'اختر الفصل') : st ? L(`من غير حرق: تتقفل للي لسه موصلش ص ${L.num(st)}.`, `No spoilers: locked for whoever hasn't reached p. ${st}.`, `بلا حرق: تُقفل لمن لم يصل إلى ص ${L.num(st)} بعد.`) : L('مش بتتقفل على حد.', "It's never locked.", 'لا تُقفل على أحد.');
     };
     V.sheet({
-      title: `📍 ${L('الصور دي عن إيه؟', 'What are these pictures about?', 'عمّ هذه الصور؟')}`,
+      title: `📍 ${title || L('الصور دي عن إيه؟', 'What are these pictures about?', 'عمّ هذه الصور؟')}`,
       html,
       cls: 'plk-sheet',
       onMount: (body, api) => {
@@ -1118,53 +1201,250 @@
     });
   };
 
-  /* ---------- a book's pictures as a plain grid: «صوري» on a private book (with «＋ ضيف صورة»), the circle's
-     pictures of a book from the notebook's row (the full «الصور» tab comes in R3) ---------- */
-  const gridHtml = (bid) => {
-    const list = Pics.of(bid);
-    const mine = D.isPrivate(bid);
-    const add = mine && D.canWrite() && P.pics
-      ? `<div class="pg-add"><label class="btn"><input type="file" accept="image/*" multiple data-my-pic="${esc(bid)}" hidden>${icon('plus')}${L('ضيف صورة', 'Add a picture', 'أضف صورة')}</label><label class="btn ghost icon-only" aria-label="${L('صوّر بالكاميرا', 'Take a photo', 'التقط صورة')}"><input type="file" accept="image/*" capture="environment" data-my-pic="${esc(bid)}" hidden>${icon('camera')}</label><small class="muted pg-use" id="pg-use"></small></div>`
-      : '';
-    if (!list.length) return `${add}<p class="muted pg-none">${mine ? L('لسه مفيش صور. صوّر صفحة، أو ضيف خريطة أو ملخص للكتاب — ليك أنت بس.', 'No pictures yet. Snap a page, or add a map or summary of the book — just for you.', 'لا صور بعد. صوّر صفحة، أو أضف خريطة أو ملخصًا للكتاب — لك وحدك.') : L('لسه مفيش صور للكتاب ده.', 'No pictures for this book yet.', 'لا صور لهذا الكتاب بعد.')}</p>`;
-    return `${add}<div class="pg-grid">${list
-      .map((p) =>
-        Pics.locked(p)
-          ? `<button type="button" class="pg-it lock" style="--pbg:${colour(p.bg)}" data-act="pic-lock" data-p="${esc(p.id)}"><span class="pl-ic">🔒</span><small>${lockWords(p)}</small></button>`
-          : `<button type="button" class="pg-it" style="--pbg:${colour(p.bg)}" data-pg="${esc(p.id)}" aria-label="${esc(p.cap || L('افتح الصورة', 'Open the picture', 'افتح الصورة'))}">${img(p.th, p.cap || '')}</button>`
-      )
-      .join('')}</div>`;
+  /* ---------- R3: the «الصور» tab (the book page's 5th tab; on a private book, «صوري» in a sheet) ----------
+     Chips: «الكل N», «الكتاب كله», then a chip per chapter (a book with headings) else per portion, each with
+     pictures. Sections: 📌 pinned (they leave the lists below), «الكتاب كله», then chapter › portion in book order (by
+     where each picture's place starts), 6 each then «اعرض الكل». A search by caption (a locked picture's caption is
+     never searched: it isn't shown). «＋ ضيف صورة» adds pictures with no message (Pics.addSheet). */
+  const SHOW = 6;
+  const TS = new Map(); // per book, this session: {f: '' | 'book' | 'c:<id>' | 'w:<id>' | 'x', q, open: Set of sections}
+  const tsOf = (bid) => TS.get(bid) || TS.set(bid, { f: '', q: '', open: new Set() }).get(bid);
+  const norm = (t) => (V._arNorm ? V._arNorm(t) : String(t || '').toLowerCase());
+  const chName = (c) => (A.Hd ? A.Hd.short(A.Hd.title(c.c)) : '');
+  const wName = (w) => L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`, `الورد ${L.num(w.n)}`);
+  // where a picture sits in the book: the chapter and portion its place starts in
+  const placeOf = (bk, p) => {
+    const st = Pics.start(p.pl);
+    if (!st) return null;
+    const c = bk.chs.find((x) => st >= x.from && st <= x.to) || null;
+    const w = bk.ws.find((x) => st >= x.from && st <= x.to) || null;
+    return { st, c, w };
   };
+  const chipOf = (bk, p) => {
+    const at = placeOf(bk, p);
+    if (!at) return 'book';
+    if (bk.chs.length) return at.c ? 'c:' + at.c.c.id : 'x';
+    return at.w ? 'w:' + at.w.id : 'x';
+  };
+  const bookBits = (bid) => {
+    const book = D.book(bid);
+    return { book, chs: book && V.chaptersOf ? V.chaptersOf(book) : [], ws: book ? G.wirds(book) : [] };
+  };
+  // the sections (after the chip and the search), each {k, t, list}
+  const sectionsOf = (bid) => {
+    const ts = tsOf(bid);
+    const bk = bookBits(bid);
+    const q = norm(ts.q.trim());
+    let list = Pics.of(bid).filter((p) => !ts.f || chipOf(bk, p) === ts.f);
+    if (q) list = list.filter((p) => !Pics.locked(p) && p.cap && norm(p.cap).includes(q));
+    const out = [];
+    const pins = list.filter((p) => p.pin).sort((a, b) => String(b.pin).localeCompare(String(a.pin)));
+    if (pins.length) out.push({ k: 'pin', t: `📌 ${L('المتثبتة', 'Pinned', 'المثبّتة')}`, list: pins });
+    const rest = list.filter((p) => !p.pin);
+    const whole = rest.filter((p) => !Pics.start(p.pl));
+    if (whole.length) out.push({ k: 'book', t: L('الكتاب كله', 'The whole book', 'الكتاب كله'), list: whole });
+    const placed = rest
+      .filter((p) => Pics.start(p.pl))
+      .map((p) => [p, placeOf(bk, p)])
+      .sort((a, b) => a[1].st - b[1].st || String(a[0].at).localeCompare(String(b[0].at)));
+    for (const [p, at] of placed) {
+      const k = `s:${at.c ? at.c.c.id : ''}|${at.w ? at.w.id : ''}`;
+      let s = out[out.length - 1];
+      if (!s || s.k !== k) {
+        const t = [at.c ? chName(at.c) : '', at.w ? wName(at.w) : ''].filter(Boolean).join(' › ') || L('صفحات الكتاب', "The book's pages", 'صفحات الكتاب');
+        out.push((s = { k, t, ch: !!at.c, list: [] }));
+      }
+      s.list.push(p);
+    }
+    return out;
+  };
+  const chipsOf = (bid) => {
+    const bk = bookBits(bid);
+    const all = Pics.of(bid);
+    const n = new Map();
+    for (const p of all) n.set(chipOf(bk, p), (n.get(chipOf(bk, p)) || 0) + 1);
+    const out = [['', L(`الكل ${L.num(all.length)}`, `All ${all.length}`, `الكل ${L.num(all.length)}`), all.length]];
+    if (n.get('book')) out.push(['book', L('الكتاب كله', 'The whole book', 'الكتاب كله'), n.get('book')]);
+    if (bk.chs.length) for (const c of bk.chs) n.get('c:' + c.c.id) && out.push(['c:' + c.c.id, chName(c), n.get('c:' + c.c.id), true]);
+    else for (const w of bk.ws) n.get('w:' + w.id) && out.push(['w:' + w.id, wName(w), n.get('w:' + w.id)]);
+    if (n.get('x')) out.push(['x', L('صفحات تانية', 'Other pages', 'صفحات أخرى'), n.get('x')]);
+    return out;
+  };
+  const cell = (p) => {
+    if (Pics.locked(p)) return `<div class="pg-cell"><button type="button" class="pg-it lock" style="--pbg:${colour(p.bg)}" data-act="pic-lock" data-p="${esc(p.id)}"><span class="pl-ic">🔒</span><small>${lockWords(p)}</small></button></div>`;
+    return `<div class="pg-cell"><button type="button" class="pg-it" style="--pbg:${colour(p.bg)}" data-act="ptab-open" data-b="${esc(p.b)}" data-pg="${esc(p.id)}" aria-label="${esc(p.cap || L('افتح الصورة', 'Open the picture', 'افتح الصورة'))}">${img(p.th, p.cap || '')}${p.pin ? '<i class="pg-pin" aria-hidden="true">📌</i>' : ''}</button>${p.cap ? `<small class="pg-cap" dir="auto">${esc(p.cap)}</small>` : ''}</div>`;
+  };
+  // the open (unlocked) pictures in the order shown, for the viewer
+  const shownList = (bid) => {
+    const seen = new Set();
+    const out = [];
+    for (const s of sectionsOf(bid)) for (const p of s.list) if (!Pics.locked(p) && !seen.has(p.id)) seen.add(p.id), out.push(p);
+    return out;
+  };
+  Pics.listHtml = (bid) => {
+    const ts = tsOf(bid);
+    const secs = sectionsOf(bid);
+    if (!secs.length)
+      return ts.q.trim()
+        ? `<p class="muted pg-none">${L(`مفيش صورة كلامها فيه «${esc(ts.q.trim())}».`, `No picture's caption has «${esc(ts.q.trim())}».`, `لا توجد صورة في وصفها «${esc(ts.q.trim())}».`)}</p>`
+        : `<p class="muted pg-none">${D.isPrivate(bid) ? L('لسه مفيش صور. صوّر صفحة، أو ضيف خريطة أو ملخص للكتاب — ليك أنت بس.', 'No pictures yet. Snap a page, or add a map or summary of the book — just for you.', 'لا صور بعد. صوّر صفحة، أو أضف خريطة أو ملخصًا للكتاب — لك وحدك.') : L('لسه مفيش صور للكتاب ده. ضيف خريطة أو ملخص أو صورة صفحة، أو ابعت صور في المجلس.', 'No pictures for this book yet. Add a map, a summary or a photo of a page, or send pictures in the Majlis.', 'لا صور لهذا الكتاب بعد. أضف خريطة أو ملخصًا أو صورة صفحة، أو أرسل صورًا في المجلس.')}</p>`;
+    return secs
+      .map((s) => {
+        const open = ts.open.has(s.k) || !!ts.q.trim();
+        const list = open ? s.list : s.list.slice(0, SHOW);
+        return `<section class="ps-sec" data-k="${esc(s.k)}"><h3 class="ps-h">${s.ch ? `${A.Hd ? A.Hd.icon(1) : ''}` : ''}<span dir="auto">${esc(s.t)}</span><small>${L.num(s.list.length)}</small></h3>
+          <div class="pg-grid">${list.map(cell).join('')}</div>
+          ${list.length < s.list.length ? `<button type="button" class="btn ghost sm ps-more" data-act="ptab-more" data-b="${esc(bid)}" data-k="${esc(s.k)}">${L(`اعرض الكل (${L.num(s.list.length)})`, `Show all (${s.list.length})`, `اعرض الكل (${L.num(s.list.length)})`)}</button>` : ''}</section>`;
+      })
+      .join('');
+  };
+  Pics.tabHtml = (bid) => {
+    const ts = tsOf(bid);
+    const all = Pics.of(bid);
+    const chips = chipsOf(bid);
+    if (ts.f && !chips.some(([k]) => k === ts.f)) ts.f = '';
+    const add = Pics.canAdd(bid) ? `<button type="button" class="btn ptab-add" data-act="pic-add" data-b="${esc(bid)}">${icon('plus')}<span>${L('ضيف صورة', 'Add a picture', 'أضف صورة')}</span></button>` : '';
+    const head = all.length
+      ? `<div class="ptab-head"><label class="sh-search ptab-search">${icon('search')}<input class="ptab-q" type="search" dir="auto" enterkeyhint="search" autocomplete="off" data-b="${esc(bid)}" value="${esc(ts.q)}" placeholder="${L('دوّر في وصف الصور', 'Search the captions', 'ابحث في وصف الصور')}" aria-label="${L('دوّر في وصف الصور', 'Search the captions', 'ابحث في وصف الصور')}"></label>${add}</div>
+        ${chips.length > 2 ? `<div class="chips scroll ptab-chips">${chips.map(([k, t, n, ch]) => `<button type="button" class="chip${ts.f === k ? ' on' : ''}" aria-pressed="${ts.f === k}" data-act="ptab-f" data-b="${esc(bid)}" data-f="${esc(k)}">${ch && A.Hd ? A.Hd.icon(1) : ''}<span dir="auto">${esc(t)}</span>${k ? `<small>${L.num(n)}</small>` : ''}</button>`).join('')}</div>` : ''}`
+      : add ? `<div class="ptab-head solo">${add}</div>` : '';
+    return `<div class="ptab" data-b="${esc(bid)}">${head}<div class="ptab-list">${Pics.listHtml(bid)}</div>${D.isPrivate(bid) ? '<small class="muted pg-use" id="pg-use" data-rt-skip></small>' : ''}</div>`;
+  };
+  const tabRedraw = () => V.render(); // the book page's tab, and «صوري»'s sheet (its onData)
+  V.actions['ptab-f'] = (a) => {
+    const ts = tsOf(a.dataset.b);
+    ts.f = ts.f === a.dataset.f ? '' : a.dataset.f;
+    tabRedraw(a.dataset.b);
+  };
+  V.actions['ptab-more'] = (a) => {
+    tsOf(a.dataset.b).open.add(a.dataset.k);
+    tabRedraw(a.dataset.b);
+  };
+  V.actions['ptab-open'] = (a) => {
+    const list = shownList(a.dataset.b);
+    const i = list.findIndex((p) => p.id === a.dataset.pg);
+    if (i >= 0) Pics.view(list, i);
+  };
+  V.actions['pic-add'] = (a) => Pics.addSheet(a.dataset.b);
+  // typing redraws only the list, so the keyboard stays up
+  document.addEventListener('input', (e) => {
+    const q = e.target && e.target.classList && e.target.classList.contains('ptab-q') ? e.target : null;
+    if (!q) return;
+    tsOf(q.dataset.b).q = q.value;
+    const el = q.closest('.ptab') && q.closest('.ptab').querySelector('.ptab-list');
+    if (!el) return;
+    el.innerHTML = Pics.listHtml(q.dataset.b);
+    Pics.mount(el);
+  });
+  Pics.n = (bid) => Pics.of(bid).length; // the tab's count
+
+  /* ---------- the reader (R3, owner's change 6): a picture placed on a page or range has a 📷 in the end margin at
+     the first page of its place; the panel's «الصور» tab lists the pictures that cover the page. Locked ones: none. */
+  Pics.startingAt = (bid, page) => Pics.of(bid).filter((p) => p.pl && p.pl.k !== 'book' && Pics.start(p.pl) === page && !Pics.locked(p));
+  Pics.covering = (bid, page) =>
+    Pics.of(bid)
+      .filter((p) => p.pl && p.pl.k !== 'book' && Pics.start(p.pl) <= page && Math.max(Pics.start(p.pl), +p.pl.to || 0) >= page && !Pics.locked(p))
+      .sort((a, b) => Pics.start(b.pl) - Pics.start(a.pl) || String(b.at).localeCompare(String(a.at)));
+  // a few pictures of one place: one opens at once; more show as a small grid first (a tap opens the viewer there)
+  Pics.openPlace = (list) => {
+    if (!list.length) return;
+    if (list.length === 1) return Pics.view(list, 0);
+    V.sheet({
+      title: `📷 ${esc(Pics.plLabel(list[0].b, { k: 'p', from: Pics.start(list[0].pl), to: Pics.start(list[0].pl) }))} • ${L.count(list.length, 'picture')}`,
+      cls: 'pg-sheet pm-sheet',
+      html: `<div class="pg-grid">${list.map((p) => `<div class="pg-cell"><button type="button" class="pg-it" style="--pbg:${colour(p.bg)}" data-pm="${esc(p.id)}" aria-label="${esc(p.cap || L('افتح الصورة', 'Open the picture', 'افتح الصورة'))}">${img(p.th, p.cap || '')}</button><small class="pg-cap" dir="auto">${esc(p.cap || Pics.plLabel(p.b, p.pl))}</small></div>`).join('')}</div>`,
+      onMount: (body) => {
+        Pics.mount(body);
+        body.addEventListener('click', (e) => {
+          const t = e.target.closest('[data-pm]');
+          if (t) Pics.view(list, Math.max(0, list.findIndex((p) => p.id === t.dataset.pm)));
+        });
+      },
+    });
+  };
+  // a row in the reader's panel
+  Pics.rowHtml = (p) =>
+    `<button class="rp-item rp-pic" data-act="rp-pic" data-p="${esc(p.id)}"><span class="rp-pic-th" style="--pbg:${colour(p.bg)}">${img(p.th, '')}</span><span class="rp-pic-t"><span class="rp-meta">${isMine(p) ? '' : `${D.avatar(p.by, 'xs')}<b>${esc(D.name(p.by))}</b>`}<span class="pgn">📍 ${esc(Pics.plLabel(p.b, p.pl))}</span>${p.pin ? '<span>📌</span>' : ''}</span>${p.cap ? `<span class="rp-text" dir="auto">${esc(p.cap)}</span>` : ''}</span></button>`;
+
+  /* ---------- the news and «الجديد ليك» (R3): pictures folded per member, book and day; locked ones fold only with
+     each other (a card is all open or all locked); a circle book's only. ---------- */
+  Pics.newsItems = () => {
+    const by = new Map();
+    for (const p of (S.pics && S.pics.values()) || []) {
+      if (!p || !p.by || !p.at || !S.books.has(p.b) || !ok(p)) continue;
+      const lock = Pics.locked(p);
+      const k = [p.by, p.b, U.dkey(new Date(p.at)), lock ? 1 : 0].join('|');
+      if (!by.has(k)) by.set(k, { t: p.at, kind: 'pics', u: p.by, b: p.b, list: [], lock });
+      const g = by.get(k);
+      g.list.push(p);
+      if (p.at > g.t) g.t = p.at;
+    }
+    for (const g of by.values()) g.list.sort((a, b) => Pics.start(a.pl) - Pics.start(b.pl) || String(a.at).localeCompare(String(b.at)));
+    return [...by.values()];
+  };
+  Pics.newsText = (x) => [L('صور', 'Pictures', 'صور'), x.lock ? '' : x.list.map((p) => p.cap || '').join(' '), (D.book(x.b) || {}).title || ''].join(' ');
+  Pics.newsCard = (x) => {
+    if (x.lock) return V.lockedCard({ by: x.u, b: x.b, kind: 'pic', page: Math.min(...x.list.map((p) => Pics.start(p.pl))), at: x.t }, { showBook: true });
+    const book = D.book(x.b);
+    const n = x.list.length;
+    const places = [...new Set(x.list.map((p) => Pics.plLabel(p.b, p.pl)))];
+    const cap = x.list.find((p) => p.cap);
+    return `<article class="ncard k-pic picc">
+      <header>${D.avatar(x.u, 'sm')}<div class="nc-who"><b data-act="member" data-uid="${esc(x.u)}">${esc(D.name(x.u))}</b><small><span class="nc-k">${L.count(n, 'picture')}</span>${book ? ` <span dir="auto" class="nc-bk">${esc(book.title)}</span>` : ''} • 📍 ${esc(places.slice(0, 2).join('، '))}${places.length > 2 ? '…' : ''} • ${L.ago(x.t)}</small></div></header>
+      <div class="picc-row g${Math.min(n, 4)}">${x.list
+        .slice(0, 4)
+        .map((p, i) => `<button type="button" class="ptile" style="--pbg:${colour(p.bg)}" data-act="pics-news" data-ids="${esc(x.list.map((q) => q.id).join(','))}" data-p="${esc(p.id)}" aria-label="${esc(p.cap || L('افتح الصورة', 'Open the picture', 'افتح الصورة'))}">${img(p.th, p.cap || '')}${i === 3 && n > 4 ? `<b class="pmore">+${L.num(n - 4)}</b>` : ''}</button>`)
+        .join('')}</div>
+      ${cap ? `<p class="nc-text" dir="auto">${esc(cap.cap)}</p>` : ''}
+      <button type="button" class="lnk sm picc-all" data-act="book-tab" data-b="${esc(x.b)}" data-tab="pics">${L('كل صور الكتاب', "All the book's pictures", 'كل صور الكتاب')} ›</button>
+    </article>`;
+  };
+  V.actions['pics-news'] = (a) => {
+    const list = a.dataset.ids.split(',').map((id) => Pics.get(id)).filter((p) => p && !Pics.locked(p));
+    const i = list.findIndex((p) => p.id === a.dataset.p);
+    if (list.length) Pics.view(list, Math.max(0, i));
+  };
+  // «الجديد ليك»: a line per person, book and day for pictures others added (not the locked ones)
+  Pics.inboxItems = (notMine) => {
+    const g = new Map();
+    for (const p of (S.pics && S.pics.values()) || []) {
+      if (!p || p.by === S.me || !p.at || !S.books.has(p.b) || !ok(p) || Pics.locked(p) || (notMine && notMine(p.b))) continue;
+      const k = `${p.by}|${p.b}|${String(p.at).slice(0, 10)}`;
+      const x = g.get(k) || { t: p.at, kind: 'pics', who: p.by, b: p.b, book: S.books.get(p.b), n: 0, caps: [] };
+      x.n++;
+      if (p.at > x.t) x.t = p.at;
+      if (p.cap) x.caps.push(p.cap);
+      g.set(k, x);
+    }
+    return [...g.values()].map(({ caps, ...x }) => Object.assign(x, { text: caps.slice(0, 2).join(' • ') }));
+  };
+  /* A book's «الصور» from elsewhere (the notebook's row, «صوري» on the shelf and in a private book's ⋯): a circle
+     book's page on that tab; a private book has no page, so «صوري» is the same tab in a sheet. */
   Pics.gridSheet = (bid) => {
     const book = D.book(bid);
     if (!book) return;
-    const mine = D.isPrivate(bid);
-    let seen = null;
+    if (!D.isPrivate(bid)) {
+      if (A.R && A.R.isOpen && A.R.isOpen()) A.R.close();
+      return V.go('book-' + bid, { tab: 'pics' });
+    }
+    let n0 = -1;
     const fill = (body) => {
-      const ref = mine ? S.myPics : S.pics;
-      if (ref === seen) return;
-      seen = ref;
-      body.querySelector('.pg-body').innerHTML = gridHtml(bid);
+      V.patch(body.querySelector('.pg-body'), Pics.tabHtml(bid));
       Pics.mount(body);
-      if (mine) myUse(body);
+      // the space used: when it opens and when a picture came or went
+      const n = (S.myPics && S.myPics.size) || 0;
+      if (n !== n0) (n0 = n), myUse(body);
     };
     V.sheet({
-      title: `🖼 ${mine ? L('صوري', 'My pictures', 'صوري') : L('صور الكتاب', "The book's pictures", 'صور الكتاب')} — <bdi>${esc(book.title)}</bdi>`,
+      title: `🖼 ${L('صوري', 'My pictures', 'صوري')} — <bdi>${esc(book.title)}</bdi>`,
       cls: 'pg-sheet',
       wide: true,
       html: `<div class="pg-body"></div>`,
       onMount: (body) => {
         fill(body);
-        if (mine)
-          Pics.sweepMine()
-            .then((n) => n && myUse(body))
-            .catch((e) => console.warn('my picture leftovers', e));
-        body.addEventListener('click', (e) => {
-          const b = e.target.closest('[data-pg]');
-          if (!b) return;
-          const list = Pics.of(bid).filter((p) => !Pics.locked(p));
-          Pics.view(list, Math.max(0, list.findIndex((p) => p.id === b.dataset.pg)));
-        });
+        Pics.sweepMine()
+          .then((n) => n && myUse(body))
+          .catch((e) => console.warn('my picture leftovers', e));
       },
       onData: (body) => fill(body),
     });
@@ -1191,38 +1471,78 @@
         if (el && u) el.textContent = L(`صورك: ${mb(u.mine)} من ${mb(u.mineMax)} ميجا`, `Yours: ${mb(u.mine)} of ${mb(u.mineMax)} MB`, `صورك: ${mb(u.mine)} من ${mb(u.mineMax)} ميغابايت`);
       })
       .catch(() => {});
-  /* «＋ ضيف صورة» on a private book: shrunk, uploaded to my own folder, a doc in my private tree. */
-  Pics.addMine = async (bid, files) => {
-    if (!D.isPrivate(bid) || !P.pics) return 0;
-    if (navigator.onLine === false) return U.toast(offMsg(), 'warn'), 0;
+
+  /* ---------- «＋ ضيف صورة» (R3): pictures with no message — the tab of a circle book, or «صوري» on a private one.
+     A sheet with the same tray as «المجلس» (camera / gallery, a caption each, 📍 «الصورة دي عن إيه؟»), then «ضيف»:
+     each picture's two files, then its doc. A doc whose answer was lost is asked about before anything is taken back;
+     when the phone can't tell, nothing is deleted (the sweeps take leftovers later). ---------- */
+  const libKey = (bid) => ('lib-' + bid).replace(/[^a-z0-9_-]/gi, '');
+  Pics.addSheet = (bid, pl) => {
+    if (!Pics.canAdd(bid)) return;
+    const key = libKey(bid);
+    const t = trayOf(key) || { b: bid, ch: '', items: [], open: true, lib: true };
+    Object.assign(t, { open: true, lib: true }, pl ? { pl } : {});
+    TRAY.set(key, t);
+    const n = () => t.items.length;
+    const body = () => `<p class="muted lib-ask">${D.isPrivate(bid) ? L('ليك إنت بس: خريطة، ملخص، صورة صفحة… قول الصورة دي عن إيه من 📍.', 'Just for you: a map, a summary, a photo of a page… Say what it is about with 📍.', 'لك وحدك: خريطة، ملخص، صورة صفحة… حدّد موضوعها من 📍.') : L('بتظهر للحلقة في «الصور» من غير رسالة في المجلس. قول الصورة دي عن إيه من 📍.', 'It shows to the circle under Pictures, with no message in the Majlis. Say what it is about with 📍.', 'تظهر للحلقة في «الصور» دون رسالة في المجلس. حدّد موضوعها من 📍.')}</p>
+      <div class="lib-tray">${Pics.tray(bid, '', key)}</div>
+      <div class="row-btns foot"><button type="button" class="btn" data-act="pic-lib-send" data-k="${esc(key)}"${n() && !t.busy && !t.items.some((x) => x.st !== 'ok') ? '' : ' disabled'}>${icon('plus')}${n() > 1 ? L(`ضيف ${L.count(n(), 'picture')}`, `Add ${n()} pictures`, `أضف ${L.count(n(), 'picture')}`) : L('ضيف', 'Add', 'أضف')}</button></div>`;
+    V.sheet({
+      title: `${icon('image')} ${L('ضيف صورة', 'Add a picture', 'أضف صورة')}`,
+      cls: 'lib-sheet',
+      html: body(),
+      onMount: (el, api) => {
+        t.api = api;
+        // closed before «ضيف»: what was chosen goes (not while it is being sent)
+        api.onClose = () => {
+          if (t.busy || TRAY.get(key) !== t) return;
+          t.items.forEach(dropItem);
+          TRAY.delete(key);
+        };
+      },
+      onData: (el) => V.patch(el, body()),
+    });
+  };
+  V.actions['pic-lib-send'] = (a) => Pics.sendLib(a.dataset.k);
+  Pics.sendLib = async (key) => {
+    const t = trayOf(key);
+    if (!t || !t.lib || !t.items.length || t.busy) return 0;
+    if (t.items.some((x) => x.st !== 'ok')) return U.toast(L('استنى الصور تجهز…', 'Wait for the pictures to get ready…', 'انتظر حتى تجهز الصور…')), 0;
+    if (navigator.onLine === false) return U.toast(offMsg(), 'warn'), V.render(), 0;
+    const bid = t.b;
+    const mine = D.isPrivate(bid);
+    t.busy = true;
+    V.render();
+    const items = t.items.slice();
+    const why = await preCheck(items.length, items.reduce((s, x) => s + x.blob.size + x.tb.size, 0), mine);
+    if (why) {
+      t.busy = false;
+      V.render();
+      U.toast(why, 'warn');
+      return 0;
+    }
     const C = P.pics.circle();
-    let n = 0;
-    for (const f of [...files].slice(0, MAX)) {
-      let x;
-      try {
-        x = await Pics.shrink(f);
-      } catch (e) {
-        U.toast(shrinkMsg(e && e.code), 'warn');
-        continue;
-      }
-      const why = await preCheck(1, x.blob.size + x.tb.size, true);
-      if (why) {
-        U.toast(why, 'warn');
-        break;
-      }
+    const pl = t.pl || { k: 'book' };
+    let n = 0, stop = '';
+    for (const x of items) {
       const id = D.newId();
-      const base = `${C}/private/${S.me}/pics/${id}`;
+      const base = mine ? `${C}/private/${S.me}/pics/${id}` : `${C}/${bid}/${S.me}/${id}`;
       const path = `${base}.${x.ext}`, th = `${base}_t.${x.text}`;
+      const dp = mine ? `data/users/${S.me}/my/pics/${id}` : `pics/${id}`;
       const done = [];
-      const dp = `data/users/${S.me}/my/pics/${id}`;
       let unsure = false;
+      const out = () => {
+        const j = t.items.indexOf(x);
+        if (j >= 0) t.items.splice(j, 1);
+        dropItem(x);
+      };
       try {
         await P.pics.upload(path, x.blob, x.type);
         done.push(path);
         await P.pics.upload(th, x.tb, x.ttype);
         done.push(th);
         try {
-          await D.set(dp, { b: bid, by: S.me, at: U.nowIso(), path, th, w: x.w, h: x.h, kb: x.kb, tkb: x.tkb, bg: x.bg, pl: { k: 'book' } });
+          await D.set(dp, Object.assign({ b: bid, by: S.me, at: U.nowIso(), path, th, w: x.w, h: x.h, kb: x.kb, tkb: x.tkb, bg: x.bg, pl }, x.cap ? { cap: x.cap } : {}));
         } catch (e) {
           // the doc may have gone in with its answer lost: ask the server before taking the files back
           const there = await P.pics.there(dp).catch(() => null);
@@ -1232,30 +1552,32 @@
           }
         }
         show(th, x.tb); // the thumbnail only: a full picture gets an object URL in the viewer alone
-        if (x.thin) U.toast(thinMsg(), 'warn');
         for (const [pa, bl] of [[path, x.blob], [th, x.tb]]) bl.arrayBuffer().then((buf) => keep(pa, buf, bl.type)).catch(() => {});
+        out();
         n++;
       } catch (e) {
         if (unsure) {
-          // can't tell: nothing is deleted (if the doc never went in, «صوري» sweeps the files an hour later)
-          U.toast(L('مش متأكد إن الصورة اتحفظت. افتح «صوري» تاني لما النت يرجع.', "Not sure the picture was saved. Open My pictures again once you're back online.", 'لست متأكدًا من حفظ الصورة. افتح «صوري» مرة أخرى حين يعود الاتصال.'), 'warn');
-          break;
+          // can't tell: nothing is deleted, and it leaves the tray (sending it again could make it twice)
+          out();
+          stop = 'unsure';
+        } else {
+          console.warn('add picture', e);
+          if (done.length) P.pics.remove(done).catch(() => {});
+          stop = sendErr(e);
         }
-        if (done.length) P.pics.remove(done).catch(() => {});
-        U.toast(sendErr(e), 'warn');
         break;
       }
     }
+    t.busy = false;
+    if (!t.items.length) {
+      TRAY.delete(key);
+      if (t.api) t.api.close();
+    }
+    V.render();
+    if (stop === 'unsure')
+      U.toast(mine ? L('مش متأكد إن الصورة اتحفظت. افتح «صوري» تاني لما النت يرجع.', "Not sure the picture was saved. Open My pictures again once you're back online.", 'لست متأكدًا من حفظ الصورة. افتح «صوري» مرة أخرى حين يعود الاتصال.') : L('مش متأكد إن الصورة اتحفظت. بص على «الصور» لما النت يرجع.', "Not sure the picture was saved. Check Pictures once you're back online.", 'لست متأكدًا من حفظ الصورة. تحقّق من «الصور» حين يعود الاتصال.'), 'warn');
+    else if (stop) U.toast(stop, 'warn');
     if (n) U.toast(L(`اتحفظ ${L.count(n, 'picture')} ✓`, `${n === 1 ? 'Picture' : n + ' pictures'} saved ✓`, `حُفظ ${L.count(n, 'picture')} ✓`));
     return n;
   };
-  document.addEventListener('change', (e) => {
-    const inp = e.target && e.target.closest && e.target.closest('input[data-my-pic]');
-    if (!inp || !inp.files || !inp.files.length) return;
-    const files = [...inp.files];
-    inp.value = '';
-    const lab = inp.closest('.pg-add');
-    if (lab) lab.classList.add('busy');
-    Pics.addMine(inp.dataset.myPic, files).finally(() => lab && lab.classList.remove('busy'));
-  });
 })();

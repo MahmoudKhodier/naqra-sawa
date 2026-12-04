@@ -984,7 +984,7 @@ const pickFile = async (p, clickSel, file) => {
       return `circle ${r.n}, mine 1 (her p. 30 locked)`;
     });
 
-    await step('Pictures in the notebook: the picture-only private book on the shelf (🖼), «🖼 صور الكتاب ٣» in the book view opens the grid, «🖼 صوري ١» on the private book', async () => {
+    await step('Pictures in the notebook: the picture-only private book on the shelf (🖼), «🖼 صور الكتاب ٣» in the book view opens the book page\'s «الصور» tab (R3), «🖼 صوري ١» on the private book opens «صوري»', async () => {
       await a.evaluate(() => window.A.V.go('quotes', { v: 'books' }));
       await a.waitForSelector('.qn-shelf .qn-bk');
       const tiles = await a.$$eval('.qn-shelf .qn-bk', (x) => x.map((e) => ({ t: e.querySelector('b').textContent, n: e.querySelector('.qn-bk-n').textContent })));
@@ -996,14 +996,17 @@ const pickFile = async (p, clickSel, file) => {
       assert(/صور الكتاب/.test(row) && /٣/.test(row), 'row: ' + row);
       await shot(a, 'nb-pics-row');
       await a.click('[data-act="qn-pics"]');
-      await a.waitForSelector('.pg-body .pg-grid');
-      const g = await a.evaluate(() => ({ open: document.querySelectorAll('.pg-body .pg-it[data-pg]').length, lock: document.querySelectorAll('.pg-body .pg-it.lock').length, title: document.querySelector('.sheet .sh-head') && document.querySelector('.sheet .sh-head').textContent }));
-      assert(g.open === 2 && g.lock === 1 && /صور الكتاب/.test(g.title || ''), 'grid: ' + JSON.stringify(g));
+      await a.waitForSelector('#screen .bookpage .ptab .pg-grid');
+      const g = await a.evaluate(() => ({ route: window.A.V.state.route, tab: (window.A.V.state.opts || {}).tab, open: document.querySelectorAll('#screen .ptab .pg-it[data-pg]').length, lock: document.querySelectorAll('#screen .ptab .pg-it.lock').length }));
+      assert(g.open === 2 && g.lock === 1 && g.tab === 'pics', 'tab: ' + JSON.stringify(g));
       await closeAll(a);
       await a.evaluate(() => window.A.V.go('quotes', { bk: 'my-pic1', v: 'books' }));
       await a.waitForSelector('.qn-bookpage [data-act="qn-pics"]');
       const row2 = await a.$eval('[data-act="qn-pics"]', (e) => e.textContent.replace(/\s+/g, ' ').trim());
       assert(/صوري/.test(row2) && /١/.test(row2), 'private row: ' + row2);
+      await a.click('[data-act="qn-pics"]');
+      await a.waitForSelector('.pg-sheet .ptab .pg-it');
+      await closeAll(a);
       assert(!(await a.$('.qn-bookpage .empty')), 'an empty «nothing matches» under a picture-only book');
       // no row for a book from outside the app (Kindle)
       const kx = await a.evaluate(() => [...window.A.S.myNotes.values()].find((n) => n.xb));

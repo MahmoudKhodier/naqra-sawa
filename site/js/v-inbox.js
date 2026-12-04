@@ -64,6 +64,8 @@
         out.push(x);
       }
     }
+    // pictures others added (R3): one line per person, book and day; none for a locked one («من غير حرق»)
+    if (A.Pics) out.push(...A.Pics.inboxItems(notMine));
     for (const t of (S.throws || new Map()).values()) if (t.to === me && t.by !== me && A.Play) out.push({ t: t.at, kind: 'throw', who: t.by, it: t.it, th: t });
     // a plan change or a book's own day off: only for that book's readers
     if (A.Off) for (const o of A.Off.items()) if (o.by !== me && !(o.b && notMine(o.b))) out.push({ t: o.at, kind: 'off', who: o.by, o });
@@ -138,11 +140,12 @@
       case 'book': return L(`كتاب جديد في الحلقة من ${who}: ${title}`, `${who} added a new book: ${title}`);
       case 'off': return L(`${who}: ${A.Off.text(x.o)}`, `${who}: ${A.Off.text(x.o)}`);
       case 'heads': return L(`في فهرس ${title}: ${L.count(x.n, 'heading')} من ${who}`, `${who} added ${L.count(x.n, 'heading')} to the contents of ${title}`, `في فهرس ${title}: ${L.count(x.n, 'heading')} من ${who}`);
+      case 'pics': return L(`${x.n > 1 ? `${L.count(x.n, 'picture')} جديدة` : 'صورة جديدة'} من ${who} في ${title} 📷`, `${L.count(x.n, 'picture')} from ${who} in ${title} 📷`, `${x.n > 1 ? `${L.count(x.n, 'picture')} جديدة` : 'صورة جديدة'} من ${who} في ${title} 📷`);
       case 'throw': { const g = A.Play.glyph(A.Play.item(x.it, x.th)[1]), n = A.Play.itemName(x.it); return L(`${n} ${g} من ${who}`.trim(), `${n} ${g} from ${who}`.trim()); }
     }
     return '';
   };
-  const ICON = { heads: 'list', reply: 'chat', thread: 'chat', like: 'heart', cheer: 'clap', poke: 'hand', msgreply: 'chat', book: 'books', throw: 'sparkle', off: 'calendar', rrx: 'heart', evrx: 'heart' };
+  const ICON = { pics: 'image', heads: 'list', reply: 'chat', thread: 'chat', like: 'heart', cheer: 'clap', poke: 'hand', msgreply: 'chat', book: 'books', throw: 'sparkle', off: 'calendar', rrx: 'heart', evrx: 'heart' };
 
   V.openInbox = () => {
     const seen = seenAt();
@@ -181,6 +184,7 @@
           else if (x.kind === 'poke' && x.b && S.books.has(x.b)) A.R.open(x.b);
           else if (x.kind === 'throw' && A.Play) A.Play.throwSheet(x.who);
           else if (x.kind === 'heads' && A.Hd && D.book(x.b)) A.Hd.sheet(x.b);
+          else if (x.kind === 'pics' && S.books.has(x.b)) V.go('book-' + x.b, { tab: 'pics' });
           else if (x.kind === 'off') x.o && x.o.kind === 'plan' && S.books.has(x.o.b) ? V.go('book-' + x.o.b, { tab: 'plan' }) : V.offSheet();
           else if (x.b && S.books.has(x.b)) V.go('book-' + x.b);
           else V.go('home');

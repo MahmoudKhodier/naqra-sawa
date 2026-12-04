@@ -1,0 +1,711 @@
+#!/usr/bin/env node
+/*
+ * R3 (round 50): the «الصور» tab (site/js/pics.js), spec .ui-climb/notes48/spec-v2.md «R3» + owner change 6.
+ * The book page's 5th tab: chips («الكل N», «الكتاب كله», a chip per portion, then per chapter once the book has
+ * headings), sections (📌, «الكتاب كله», chapter › portion in book order, 6 then «اعرض الكل»), the caption search,
+ * «＋ ضيف صورة» (no message, the place from «الصورة دي عن إيه؟»), the viewer's ⋯ (move, pin / unpin, delete,
+ * «روح للمجلس» only for a picture with a message) with the server's guard behind each (the whole doc written again:
+ * the upsert's update branch), locks for another member (tiles, search, reader, news, inbox), the reader's 📷 mark,
+ * its list, the panel's «الصور» tab, the eye's «صور» and ⋯ «ضيف صورة للصفحة دي», the news card and its «صور» chip,
+ * the inbox line, the PDF report's pinned pictures (drawn to pictures), the notebook's row, and a private book's
+ * «صوري» (the same tab in a sheet).
+ *
+ *   node tests/e2e/pics-tab.js       (pictures in tests/e2e/shots/pics-tab, or SHOTS_DIR)
+ */
+'use strict';
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execSync } = require('child_process');
+const H = require('./harness');
+
+function loadPlaywright() {
+  try {
+    return require('playwright');
+  } catch (e) {
+    return require(path.join(execSync('npm root -g').toString().trim(), 'playwright'));
+  }
+}
+const { chromium } = loadPlaywright();
+const PDF = path.join(H.FIXTURES, 'arabic-40.pdf');
+const OUT = process.env.SHOTS_DIR ? path.resolve(process.env.SHOTS_DIR) : path.join(H.SHOTS, 'pics-tab');
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'naqra-ptab-'));
+const T = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+const DBG = []; // pages to picture on a failure (PT_DEBUG=1)
+async function step(name, fn) {
+  const t0 = Date.now();
+  try {
+    const d = await fn();
+    results.push('PASS');
+    console.log(`PASS  ${name}  (${Date.now() - t0} ms)${d ? '  — ' + d : ''}`);
+  } catch (e) {
+    results.push("FAIL");
+    if (process.env.PT_DEBUG) for (const [i, pg] of DBG.entries()) await pg.screenshot({ path: path.join(OUT, `fail-${results.length}-${i}.png`) }).catch(() => {});
+    console.log(`FAIL  ${name}\n      ${String((e && e.stack) || e).split('\n').slice(0, 6).join('\n      ')}`);
+  }
+}
+const assert = (c, m) => {
+  if (!c) throw new Error(m);
+};
+async function until(p, what, fn, arg, timeout = 15000) {
+  try {
+    await p.waitForFunction(fn, arg, { timeout, polling: 100 });
+  } catch (e) {
+    throw new Error('timed out waiting for: ' + what);
+  }
+}
+const closeAll = async (p) => {
+  await p.evaluate(() => {
+    document.querySelectorAll('.pxv').forEach(() => window.A.V.sheets.filter((s) => s.el && s.el.classList.contains('pxv')).forEach((s) => s.close()));
+    window.A.V.sheets.slice().forEach((s) => s.close());
+  });
+  await T(350);
+};
+async function pic(p, name) {
+  fs.mkdirSync(OUT, { recursive: true });
+  await T(250);
+  // passing toasts (a badge, a quest, «اتحفظ») would cover what the picture is for
+  await p.evaluate(() => { const s = document.createElement('style'); s.id = 'pt-shot'; s.textContent = '[class*="toast"] { visibility: hidden !important; }'; document.head.appendChild(s); });
+  await p.screenshot({ path: path.join(OUT, name + '.png') });
+  await p.evaluate(() => document.getElementById('pt-shot').remove());
+}
+async function setTheme(p, t) {
+  await p.evaluate((t) => {
+    window.A.U.store.set('theme', t);
+    window.A.V.applyTheme();
+    window.A.V.render();
+  }, t);
+  await T(400);
+}
+const sql = (env, q, args) => env.fake.sql(q, args || []);
+const objects = async (env, like) => (await sql(env, "select name from storage.objects where bucket_id = 'pics' and name like $1 order by name", [like])).map((r) => r.name);
+const doc = async (env, id) => ((await sql(env, "select data, deleted from public.docs where col = 'pics' and id = $1", [id]))[0] || null);
+// the same place: the same keys (no old ones left behind) and values, in any order
+const samePl = (a, b) => !!a && Object.keys(a).sort().join() === Object.keys(b).sort().join() && Object.keys(b).every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k]));
+async function waitFor(what, fn, timeout = 15000) {
+  const t0 = Date.now();
+  for (;;) {
+    if (await fn()) return;
+    if (Date.now() - t0 > timeout) throw new Error('timed out waiting for ' + what);
+    await T(200);
+  }
+}
+const num = (p, n) => p.evaluate((n) => window.A.L.num(n), n);
+
+// small PNGs, each its own colour and number
+const makeFiles = (p, n) =>
+  p.evaluate(async (n) => {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const c = document.createElement('canvas');
+      c.width = 640;
+      c.height = 480;
+      const x = c.getContext('2d');
+      x.fillStyle = `hsl(${(i * 37) % 360} 62% 52%)`;
+      x.fillRect(0, 0, 640, 480);
+      x.fillStyle = 'rgba(255,255,255,.9)';
+      x.font = 'bold 180px sans-serif';
+      x.textAlign = 'center';
+      x.fillText(String(i + 1), 320, 300);
+      const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      let s = '';
+      for (let j = 0; j < buf.length; j += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(j, j + 0x8000));
+      out.push(btoa(s));
+    }
+    return out;
+  }, n);
+
+/* «＋ ضيف صورة» through its sheet: Pics.addSheet(b, pl) (the tab's button and the reader's ⋯ open the same one),
+   files from the gallery, a caption on some, then «ضيف». Resolves the new pictures' ids. */
+async function addPics(p, bid, pl, files, caps = [], opts = {}) {
+  const before = await p.evaluate((b) => window.A.Pics.of(b).map((x) => x.id), bid);
+  if (!opts.open) await p.evaluate(([b, pl]) => window.A.Pics.addSheet(b, pl || undefined), [bid, pl]);
+  await p.waitForSelector('.lib-sheet input[data-pic-in]:not([capture])', { state: 'attached' });
+  await p.setInputFiles('.lib-sheet input[data-pic-in]:not([capture])', files);
+  await until(p, `${files.length} ready`, (n) => { const t = document.querySelector('.lib-sheet .pic-tray'); return t && t.querySelectorAll('.pt-it').length === n && !t.querySelector('.pt-it.prep'); }, files.length, 40000);
+  for (let i = 0; i < caps.length; i++) {
+    if (!caps[i]) continue;
+    await p.click(`.lib-sheet span.pt-it:nth-of-type(${i + 1}) [data-act="pic-cap"]`);
+    await p.waitForSelector('#pcf-t');
+    await p.fill('#pcf-t', caps[i]);
+    await p.click('.pic-capf .btn');
+    await T(350);
+  }
+  if (opts.before) await opts.before();
+  await p.click('.lib-sheet [data-act="pic-lib-send"]');
+  await until(p, 'added', ([b, n]) => window.A.Pics.of(b).length >= n && !document.querySelector('.lib-sheet'), [bid, before.length + files.length], 40000);
+  return p.evaluate(([b, old]) => window.A.Pics.of(b).filter((x) => !old.includes(x.id)).sort((x, y) => String(x.at).localeCompare(String(y.at))).map((x) => x.id), [bid, before]);
+}
+const openTab = async (p, bid) => {
+  await closeAll(p);
+  await p.evaluate((b) => window.A.V.go('book-' + b, { tab: 'pics' }), bid);
+  await p.waitForSelector('#screen .ptab');
+  await T(300);
+};
+const tabState = (p) =>
+  p.evaluate(() => {
+    const q = (s) => [...document.querySelectorAll('#screen ' + s)];
+    return {
+      chips: q('.ptab-chips .chip').map((c) => [...c.childNodes].map((n) => n.textContent.trim()).filter(Boolean).join(' ')),
+      secs: q('.ps-sec').map((s) => ({ k: s.dataset.k, t: s.querySelector('.ps-h span').textContent.trim(), n: s.querySelectorAll('.pg-it').length, more: !!s.querySelector('.ps-more') })),
+      tiles: q('.ptab .pg-it').length,
+      locks: q('.ptab .pg-it.lock').length,
+    };
+  });
+const viewerMenu = async (p) => {
+  await p.waitForSelector('.pxv.in .pxv-more:not([hidden])');
+  await p.click('.pxv-more');
+  await p.waitForSelector('.menu-sheet .mi');
+  return p.$$eval('.menu-sheet .mi', (x) => x.map((e) => e.className.replace(/\bmi\b/, '').trim().split(/\s+/)[0]));
+};
+
+(async () => {
+  const env = await H.start();
+  const browser = await chromium.launch();
+  let a, b, bid, cid, ws, uidA, uidB, files, ids = {};
+  try {
+    await step('Owner and a member; a 40-page book in portions of 4 pages', async () => {
+      const A = await H.newUser(browser, env, 'ta@test.local', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+      a = A.page;
+      DBG.push(a);
+      await a.fill('#cn-name', 'حلقة الصور');
+      await a.click('#circle-new button');
+      await a.waitForSelector('#join-name', { timeout: 20000 });
+      await a.fill('#join-name', 'محمود');
+      await a.click('#join-form button[type=submit]');
+      await a.waitForSelector('.shell #screen .home', { timeout: 15000 });
+      await a.locator('[data-act="add-book"]:visible').first().click();
+      await a.setInputFiles('#ab-file', PDF);
+      await a.waitForSelector('#ab-form', { timeout: 30000 });
+      await a.click('#ab-form button.btn.big');
+      await a.waitForSelector('#pl-form', { timeout: 30000 });
+      await a.fill('#pl-per', '4');
+      await a.click('#pl-form .row-btns.end > .btn:last-child');
+      await a.waitForFunction(() => [...window.A.S.books.values()].some((x) => (x.wirds || []).length));
+      bid = await a.evaluate(() => [...window.A.S.books.keys()][0]);
+      cid = await a.evaluate(() => window.A.P.circle().id);
+      ws = await a.evaluate((id) => window.A.S.books.get(id).wirds.map((w) => ({ id: w.id, n: w.n, from: w.from, to: w.to })), bid);
+      const code = (await sql(env, 'select invite_code from public.circles where id = $1', [cid]))[0].invite_code;
+      const B = await H.newUser(browser, env, 'tb@test.local', { url: env.siteUrl.replace(/\/?$/, '/') + '#join-' + code, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+      b = B.page;
+      DBG.push(b);
+      await b.waitForSelector('#join-name', { timeout: 20000 });
+      await b.fill('#join-name', 'سارة');
+      await b.click('#join-form button[type=submit]');
+      await b.waitForSelector('.shell #screen .home', { timeout: 15000 });
+      await until(a, 'two members', () => window.A.S.members.size === 2);
+      await until(b, 'the book', (id) => window.A.S.books.has(id), bid);
+      for (const p of [a, b]) await p.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
+      uidA = await a.evaluate(() => window.A.S.me);
+      uidB = await b.evaluate(() => window.A.S.me);
+      // both have read up to p. 16 (someone else's pictures placed past it are locked: A's p. 30 for B)
+      for (const p of [a, b]) {
+        await p.evaluate((x) => window.A.D.saveProg(x, () => ({ last: 16, seen: [[1, 16]], done: {} })), bid);
+        await until(p, 'reach 16', (x) => window.A.D.reach(x) === 16, bid);
+      }
+      files = (await makeFiles(a, 14)).map((x, i) => {
+        const f = path.join(TMP, `p${i + 1}.png`);
+        fs.writeFileSync(f, Buffer.from(x, 'base64'));
+        return f;
+      });
+      await closeAll(a);
+      await closeAll(b);
+      return `${ws.length} portions`;
+    });
+
+    await step('The tab: «الصور» beside «التقدّم»; empty, it says what it is for and offers «ضيف صورة»', async () => {
+      await openTab(a, bid);
+      const tabs = await a.$$eval('.bookpage [role="tab"]', (x) => x.map((e) => e.dataset.tab));
+      assert(tabs.join() === 'plan,talk,notes,people,pics', 'tabs: ' + tabs.join());
+      const t = await a.textContent('#screen .ptab');
+      assert(/لسه مفيش صور/.test(t) && (await a.$('#screen .ptab [data-act="pic-add"]')), 'empty tab: ' + t);
+      return 'five tabs';
+    });
+
+    await step('«＋ ضيف صورة» from the tab: the sheet (camera + gallery, captions, 📍 «الصورة دي عن إيه؟»); no message is made', async () => {
+      const m0 = await a.evaluate(() => window.A.S.msgs.length);
+      await a.click('#screen .ptab [data-act="pic-add"]');
+      await a.waitForSelector('.lib-sheet');
+      assert(await a.$('.lib-sheet input[data-pic-in][capture="environment"]'), 'no camera');
+      const ask = await a.getAttribute('.lib-sheet [data-act="pic-place"]', 'aria-label');
+      assert(/الصورة دي عن إيه/.test(ask), 'pill: ' + ask);
+      ids.book = await addPics(a, bid, null, [files[0], files[1]], ['خريطة الشخصيات'], {
+        open: true,
+        before: async () => {
+          // the place sheet asks «الصورة دي عن إيه؟»; the whole book stays
+          await a.click('.lib-sheet [data-act="pic-place"]');
+          await a.waitForSelector('.plk');
+          const title = await a.textContent('.plk-sheet .sh-head');
+          assert(/الصورة دي عن إيه/.test(title), 'place sheet: ' + title);
+          await pic(a, 'p-place-phone-light');
+          await a.click('[data-plk-ok]');
+          await T(300);
+          await pic(a, 'p-add-phone-light');
+        },
+      });
+      const docs = await Promise.all(ids.book.map((id) => doc(env, id)));
+      assert(docs.every((d) => d && !d.deleted && !d.data.msg && d.data.pl.k === 'book' && d.data.by === uidA), 'docs: ' + JSON.stringify(docs.map((d) => d && d.data)));
+      assert(docs.some((d) => d.data.cap === 'خريطة الشخصيات'), 'caption');
+      assert((await objects(env, `${cid}/${bid}/${uidA}/%`)).length === 4, 'files');
+      assert((await a.evaluate(() => window.A.S.msgs.length)) === m0, 'a message was made');
+      return `${ids.book.length} pictures, no message`;
+    });
+
+    await step('More pictures: 7 on portion 2, one on p. 30, one over portions 3–5; then the chips, sections (6 then «اعرض الكل»)', async () => {
+      const w2 = ws[1], w3 = ws[2], w5 = ws[4];
+      ids.w2 = await addPics(a, bid, { k: 'w', wid: w2.id, from: w2.from, to: w2.to }, files.slice(2, 9), ['شجرة العيلة']);
+      ids.p30 = await addPics(a, bid, { k: 'p', from: 30, to: 30 }, [files[9]], ['رسم المعركة']);
+      ids.r = await addPics(a, bid, { k: 'r', from: w3.from, to: w5.to, of: { w: [w3.id, w5.id] } }, [files[10]], ['ملخص الأوراد']);
+      await openTab(a, bid);
+      const s = await tabState(a);
+      const n = await num(a, 11);
+      assert(s.chips[0] === `الكل ${n}`, 'chips: ' + s.chips.join(' | '));
+      assert(s.chips.length === 5 && s.chips.includes(`الكتاب كله ${await num(a, 2)}`) && s.chips.includes(`الورد ${await num(a, 2)} ${await num(a, 7)}`) && s.chips.includes(`الورد ${await num(a, 8)} ${await num(a, 1)}`), 'chips: ' + s.chips.join(' | '));
+      assert(s.secs.map((x) => x.t).join(' / ') === ['الكتاب كله', `الورد ${await num(a, 2)}`, `الورد ${await num(a, 3)}`, `الورد ${await num(a, 8)}`].join(' / '), 'sections: ' + JSON.stringify(s.secs));
+      const sw2 = s.secs[1];
+      assert(sw2.n === 6 && sw2.more, 'portion 2 shows 6 then «اعرض الكل»: ' + JSON.stringify(sw2));
+      await pic(a, 'p-tab-phone-light');
+      await a.click(`#screen .ps-sec[data-k="${sw2.k}"] .ps-more`);
+      await until(a, 'all 7', (k) => document.querySelectorAll(`#screen .ps-sec[data-k="${k}"] .pg-it`).length === 7, sw2.k);
+      return s.chips.join(' | ');
+    });
+
+    await step('A chip narrows the sections; the search finds by caption («شجرة»), and says when nothing matches', async () => {
+      await a.click('#screen .ptab-chips .chip[data-f^="w:"]');
+      let s = await tabState(a);
+      assert(s.secs.length === 1 && /الورد/.test(s.secs[0].t), 'one chip: ' + JSON.stringify(s));
+      await a.click('#screen .ptab-chips .chip[data-f=""]');
+      await a.fill('#screen .ptab-q', 'شجرة');
+      await until(a, 'one found', () => document.querySelectorAll('#screen .ptab .pg-it').length === 1);
+      const cap = await a.textContent('#screen .ptab .pg-cap');
+      assert(/شجرة العيلة/.test(cap), 'found: ' + cap);
+      await a.fill('#screen .ptab-q', 'مفيش حاجة كده');
+      await until(a, 'none', () => /مفيش صورة كلامها فيه/.test(document.querySelector('#screen .ptab-list').textContent));
+      await a.fill('#screen .ptab-q', '');
+      await until(a, 'back', () => document.querySelectorAll('#screen .ptab .pg-it').length === 11);
+      return 'chip, search, none';
+    });
+
+    await step('Headings: the chips become chapters («الفصل الأول», «الفصل الثاني»), sections chapter › portion in book order', async () => {
+      await a.evaluate((x) => {
+        const at = new Date().toISOString();
+        window.A.D.set('heads/hdA1', { b: x, page: 1, y: 0.1, l: 1, t: 'الفصل الأول: البداية', by: window.A.S.me, at });
+        return window.A.D.set('heads/hdA2', { b: x, page: 21, y: 0.1, l: 1, t: 'الفصل الثاني: الرحلة', by: window.A.S.me, at });
+      }, bid);
+      await until(a, 'chapters', (x) => window.A.V.chaptersOf(window.A.S.books.get(x)).length === 2, bid);
+      await openTab(a, bid);
+      const s = await tabState(a);
+      assert(s.chips.length === 4 && /الفصل الأول/.test(s.chips[2]) && /الفصل الثاني/.test(s.chips[3]), 'chips: ' + s.chips.join(' | '));
+      const t = s.secs.map((x) => x.t);
+      assert(t[0] === 'الكتاب كله' && /الفصل الأول › الورد/.test(t[1]) && /الفصل الأول › الورد/.test(t[2]) && /الفصل الثاني › الورد/.test(t[3]), 'sections: ' + t.join(' / '));
+      await pic(a, 'p-tab-chapters-phone-light');
+      return t.join(' / ');
+    });
+
+    await step('The viewer\'s ⋯ (owner): «غيّر مكانها», «ثبّتها», «امسحها» (no «روح للمجلس»: no message); pin → 📌 on top, written whole (the upsert\'s update branch); unpin', async () => {
+      const id = ids.w2[3];
+      await a.click(`#screen .pg-it[data-pg="${id}"]`);
+      await a.waitForSelector('.pxv.in');
+      const items = await viewerMenu(a);
+      assert(items.join() === 'pxm-move,pxm-pin,pxm-del', 'menu: ' + items.join());
+      await pic(a, 'p-viewer-menu-phone-light');
+      await a.click('.menu-sheet .mi.pxm-pin');
+      await waitFor('pinned on the server', async () => { const d = await doc(env, id); return d && d.data.pin; });
+      const d = await doc(env, id);
+      assert(d.data.pl.k === 'w' && d.data.by === uidA && !d.data.id, 'the doc: ' + JSON.stringify(d.data));
+      // the pinned count in admissions didn't move (a change, not a new picture)
+      const adm = (await sql(env, 'select count(*)::int as n from public.pic_admits where uid = $1', [uidA]))[0];
+      await until(a, 'meta says pinned', () => /متثبتة/.test(document.querySelector('.pxv-meta').textContent));
+      await a.keyboard.press('Escape');
+      await until(a, 'closed', () => !document.querySelector('.pxv'));
+      const s = await tabState(a);
+      assert(s.secs[0].k === 'pin' && s.secs[0].n === 1, 'pinned section: ' + JSON.stringify(s.secs));
+      assert(await a.$(`#screen .ps-sec[data-k="pin"] .pg-it[data-pg="${id}"] .pg-pin`), 'the 📌 on its tile');
+      ids.pinned = id;
+      // unpin, then pin again (kept for the report)
+      await a.click(`#screen .pg-it[data-pg="${id}"]`);
+      await viewerMenu(a);
+      const label = await a.textContent('.menu-sheet .mi.pxm-pin');
+      assert(/شيل التثبيت/.test(label), 'unpin label: ' + label);
+      await a.click('.menu-sheet .mi.pxm-pin');
+      await waitFor('unpinned', async () => { const x = await doc(env, id); return x && !('pin' in x.data); });
+      await viewerMenu(a);
+      await a.click('.menu-sheet .mi.pxm-pin');
+      await waitFor('pinned again', async () => { const x = await doc(env, id); return x && x.data.pin; });
+      await a.keyboard.press('Escape');
+      return `admissions for A: ${adm.n}`;
+    });
+
+    await step('«غيّر مكانها»: a whole-book picture moved to p. 12 — the whole new place is written (no old keys left), it moves section', async () => {
+      const id = ids.book[1];
+      await openTab(a, bid);
+      await a.click(`#screen .pg-it[data-pg="${id}"]`);
+      await viewerMenu(a);
+      await a.click('.menu-sheet .mi.pxm-move');
+      await a.waitForSelector('.plk');
+      await a.click('.plk [data-plk="p"]');
+      await a.fill('#plk-p', '12');
+      await T(200);
+      await a.click('[data-plk-ok]');
+      await waitFor('moved', async () => { const d = await doc(env, id); return d && d.data.pl.k === 'p'; });
+      const d = await doc(env, id);
+      assert(samePl(d.data.pl, { k: "p", from: 12, to: 12 }), 'place: ' + JSON.stringify(d.data.pl));
+      await until(a, 'meta', () => /ص ١٢/.test(document.querySelector('.pxv-meta').textContent));
+      // and back from a range to the whole book: no from/to left behind
+      const rid = ids.r[0];
+      await a.keyboard.press('Escape');
+      await a.evaluate((x) => window.A.Pics.move(window.A.Pics.get(x)), rid);
+      await a.waitForSelector('.plk');
+      await a.click('.plk [data-plk="book"]');
+      await a.click('[data-plk-ok]');
+      await waitFor('to the book', async () => { const x = await doc(env, rid); return x && x.data.pl.k === 'book'; });
+      assert(samePl((await doc(env, rid)).data.pl, { k: "book" }), 'left keys: ' + JSON.stringify((await doc(env, rid)).data.pl));
+      // put it back over portions 3–5
+      const w3 = ws[2], w5 = ws[4];
+      await a.evaluate(([x, pl]) => window.A.D.set('pics/' + x, Object.assign({}, window.A.Pics.get(x), { pl, id: undefined })), [rid, { k: 'r', from: w3.from, to: w5.to, of: { w: [w3.id, w5.id] } }]);
+      await waitFor('back to the range', async () => (await doc(env, rid)).data.pl.k === 'r');
+      return 'book → p. 12; range → book → range';
+    });
+
+    await step('Another member (B, at p. 16): a 🔒 tile for p. 30 (no caption, not found by search); no ⋯ on A\'s pictures; the server refuses B\'s pin; B adds and moves B\'s own', async () => {
+      await openTab(b, bid);
+      await until(b, 'B sees them', () => document.querySelectorAll('#screen .ptab .pg-it').length >= 11, null, 20000);
+      const s = await tabState(b);
+      assert(s.locks === 1, 'locks: ' + s.locks);
+      const lt = await b.textContent('#screen .ptab .pg-it.lock');
+      assert(/ص ٣٠/.test(lt) && !/المعركة/.test(await b.textContent('#screen .ptab')), 'lock: ' + lt);
+      assert(!(await b.$(`#screen .ptab img[data-pic*="${ids.p30[0]}"]`)), 'a locked picture drawn');
+      await b.fill('#screen .ptab-q', 'المعركة');
+      await until(b, 'not found', () => /مفيش صورة كلامها فيه/.test(document.querySelector('#screen .ptab-list').textContent));
+      await b.fill('#screen .ptab-q', '');
+      await pic(b, 'p-locked-phone-light');
+      await b.click(`#screen .pg-it[data-pg="${ids.book[0]}"]`);
+      await b.waitForSelector('.pxv.in');
+      assert(await b.$eval('.pxv-more', (e) => e.hidden), 'B has a ⋯ on A\'s picture');
+      await b.keyboard.press('Escape');
+      const refused = await b.evaluate((x) => window.A.D.set('pics/' + x, Object.assign({}, window.A.Pics.get(x), { pin: new Date().toISOString(), id: undefined })).then(() => 'saved', (e) => 'refused: ' + (e && (e.code || e.message))), ids.book[0]);
+      assert(/^refused/.test(refused), 'B pinned A\'s picture: ' + refused);
+      assert(!(await doc(env, ids.book[0])).data.pin, 'pinned on the server');
+      // B's own: added from the tab, then moved by B
+      ids.b = await addPics(b, bid, null, [files[11]], ['سؤال عن الخريطة']);
+      await openTab(b, bid);
+      await b.click(`#screen .pg-it[data-pg="${ids.b[0]}"]`);
+      const items = await viewerMenu(b);
+      assert(items.join() === 'pxm-move,pxm-del', 'B\'s menu on B\'s picture: ' + items.join());
+      await b.click('.menu-sheet .mi.pxm-move');
+      await b.waitForSelector('.plk');
+      await b.click('.plk [data-plk="p"]');
+      await b.fill('#plk-p', '14');
+      await b.click('[data-plk-ok]');
+      await waitFor('B moved it', async () => samePl((await doc(env, ids.b[0])).data.pl, { k: "p", from: 14, to: 14 }));
+      await b.keyboard.press('Escape');
+      return 'locked, refused, B moved B\'s';
+    });
+
+    await step('«امسحها»: the owner deletes B\'s picture from the viewer\'s ⋯ (its files and doc go)', async () => {
+      await until(a, 'A sees B\'s', (x) => !!window.A.Pics.get(x), ids.b[0]);
+      const p0 = await a.evaluate((x) => JSON.parse(JSON.stringify(window.A.Pics.get(x))), ids.b[0]);
+      await openTab(a, bid);
+      await a.click(`#screen .pg-it[data-pg="${ids.b[0]}"]`);
+      const items = await viewerMenu(a);
+      assert(items.includes('pxm-del') && items.includes('pxm-move') && items.includes('pxm-pin'), 'owner menu: ' + items.join());
+      await a.click('.menu-sheet .mi.pxm-del');
+      await a.waitForSelector('[data-yes]');
+      await a.click('[data-yes]');
+      await until(a, 'gone', (x) => !window.A.Pics.get(x), ids.b[0]);
+      const objs = await objects(env, `${cid}/${bid}/${uidB}/%`);
+      assert(!objs.includes(p0.path) && !objs.includes(p0.th), 'files left');
+      assert((await doc(env, ids.b[0])).deleted, 'doc left');
+      await closeAll(a);
+      return 'deleted';
+    });
+
+    await step('«روح للمجلس»: only for a picture sent in «المجلس»; it opens that thread at the message', async () => {
+      const key = (bid + '-gen').replace(/[^a-z0-9_-]/gi, '');
+      await closeAll(a);
+      await a.evaluate((x) => window.A.V.go('book-' + x, { tab: 'talk', ch: 'gen' }), bid);
+      await a.waitForSelector(`[data-send][data-key="${key}"] [data-act="pic-tray"]`);
+      await a.click(`[data-send][data-key="${key}"] [data-act="pic-tray"]`);
+      await a.waitForSelector(`.pic-tray[data-key="tray-${key}"] input[data-pic-in]:not([capture])`, { state: 'attached' });
+      await a.setInputFiles(`.pic-tray[data-key="tray-${key}"] input[data-pic-in]:not([capture])`, [files[12]]);
+      await until(a, 'ready', (k) => { const t = document.querySelector(`.pic-tray[data-key="tray-${k}"]`); return t && t.querySelectorAll('.pt-it').length === 1 && !t.querySelector('.pt-it.prep'); }, key, 30000);
+      await a.fill(`[data-send][data-key="${key}"] textarea`, 'صورة من المجلس');
+      await a.click(`[data-send][data-key="${key}"] button.btn`);
+      await until(a, 'sent', (x) => window.A.S.msgs.some((m) => m.b === x && m.pics && m.text === 'صورة من المجلس'), bid, 30000);
+      const m = await a.evaluate((x) => JSON.parse(JSON.stringify(window.A.S.msgs.find((y) => y.b === x && y.text === 'صورة من المجلس'))), bid);
+      // more messages after it, so the jump has somewhere to go
+      for (let i = 0; i < 12; i++) await a.evaluate(([x, i]) => window.A.D.set('msgs/' + window.A.D.newId(), { b: x, ch: 'gen', by: window.A.S.me, text: 'رسالة بعدها ' + i, at: new Date(Date.now() + i * 1000).toISOString(), re: '', react: {} }), [bid, i]);
+      await openTab(a, bid);
+      await a.click(`#screen .pg-it[data-pg="${m.pics[0]}"]`);
+      const items = await viewerMenu(a);
+      assert(items.includes('pxm-majlis'), 'no «روح للمجلس»: ' + items.join());
+      await a.click('.menu-sheet .mi.pxm-majlis');
+      await until(a, 'the thread', () => (window.A.V.state.opts || {}).tab === 'talk' && !document.querySelector('.pxv'));
+      await until(a, 'lit', (id) => !!document.querySelector(`.msg[data-mid="${id}"].flash-m`), m.id, 5000);
+      return 'jumped to ' + m.id;
+    });
+
+    await step('The reader: 📷 at the first page of a place (p. 5 «٧», p. 12 one); a tap lists or opens; ⋯ «ضيف صورة للصفحة دي»; the panel\'s «الصور» tab; the eye\'s «صور» hides them', async () => {
+      await closeAll(a);
+      await a.evaluate((x) => window.A.R.open(x, { page: 5 }), bid);
+      await a.waitForSelector('.pg-ov[data-p="5"] .pic-m', { timeout: 20000 });
+      const n5 = await a.textContent('.pg-ov[data-p="5"] .pic-m i');
+      assert(n5 === (await num(a, 7)), 'count at p. 5: ' + n5);
+      await pic(a, 'p-reader-mark-phone-light');
+      await a.click('.pg-ov[data-p="5"] .pic-m');
+      await a.waitForSelector('.pm-sheet .pg-it');
+      assert((await a.$$('.pm-sheet .pg-it')).length === 7, 'the list');
+      await pic(a, 'p-reader-marklist-phone-light');
+      await a.click('.pm-sheet .pg-it');
+      await a.waitForSelector('.pxv.in');
+      await a.keyboard.press('Escape');
+      await closeAll(a);
+      // p. 12: one picture → the viewer at once
+      await a.evaluate(() => window.A.R.goToY(12, 0));
+      await a.waitForSelector('.pg-ov[data-p="12"] .pic-m', { timeout: 15000 });
+      assert(!(await a.$('.pg-ov[data-p="12"] .pic-m i')), 'a count on one');
+      await a.click('.pg-ov[data-p="12"] .pic-m');
+      await a.waitForSelector('.pxv.in');
+      await a.keyboard.press('Escape');
+      await until(a, 'closed', () => !document.querySelector('.pxv'));
+      // ⋯ «ضيف صورة للصفحة دي»: the place is this page
+      await T(600);
+      const cur = await a.evaluate(() => window.A.R.current().page);
+      await a.click('.rd [data-act="more"]');
+      await a.waitForSelector('.rd-more .mi.rd-pic-add');
+      await a.click('.rd-more .mi.rd-pic-add');
+      await a.waitForSelector('.lib-sheet');
+      const pill = await a.textContent('.lib-sheet .pt-pl span');
+      assert(pill.includes(await num(a, cur)), 'pill: ' + pill + ' at ' + cur);
+      ids.page = await addPics(a, bid, null, [files[13]], ['صورة للصفحة'], { open: true });
+      assert(samePl((await doc(env, ids.page[0])).data.pl, { k: "p", from: cur, to: cur }), 'place');
+      // the panel: «الصور» lists what covers this page (the range over portions 3–5 and the picture on it)
+      await a.evaluate(() => window.A.R.goToY(12, 0));
+      await T(700);
+      await a.click('.rd-top [data-act="panel"], .rd [data-act="panel"]');
+      await a.waitForSelector('#rd-panel [data-act="ptab"][data-tab="pics"]');
+      await a.click('#rd-panel [data-act="ptab"][data-tab="pics"]');
+      await a.waitForSelector('#rd-panel .rp-pic');
+      const rows = await a.$$eval('#rd-panel .rp-pic', (x) => x.length);
+      assert(rows >= 2, 'rows: ' + rows);
+      assert(await a.$('#rd-panel [data-act="rp-pic-add"]'), 'add from the panel');
+      await pic(a, 'p-reader-panel-phone-light');
+      await a.click('#rd-panel .rp-pic');
+      await a.waitForSelector('.pxv.in');
+      await a.keyboard.press('Escape');
+      await until(a, 'closed', () => !document.querySelector('.pxv'));
+      await a.click('#rd-panel [data-act="panel"]');
+      await T(400);
+      // the eye: «صور» off hides every 📷
+      await a.click('#rd-eye');
+      await a.waitForSelector('#rd-mk [data-act="mk-kind"][data-k="pic"]');
+      await a.click('#rd-mk [data-act="mk-kind"][data-k="pic"]');
+      await T(400);
+      assert(!(await a.$('.pg-ov[data-p="12"] .pic-m')), 'still a 📷 with «صور» off');
+      await a.click('#rd-mk [data-act="mk-pre"][data-v="all"]');
+      await T(400);
+      assert(await a.$('.pg-ov[data-p="12"] .pic-m'), 'no 📷 after «الكل»');
+      await a.click('#rd-mk [data-act="mk-close"]').catch(() => {});
+      await setTheme(a, 'dark');
+      await a.evaluate(() => window.A.R.goToY(12, 0));
+      await T(500);
+      await pic(a, 'p-reader-mark-phone-dark');
+      await setTheme(a, 'light');
+      await a.evaluate(() => window.A.R.close());
+      return `p. 5 «${n5}», p. 12, ${rows} rows in the panel`;
+    });
+
+    await step('Locks in the reader: B (at p. 16) gets no 📷 for p. 30; B\'s 📷 at p. 5', async () => {
+      const at30 = await b.evaluate((x) => window.A.Pics.startingAt(x, 30).length, bid);
+      assert(at30 === 0, 'B has p. 30\'s: ' + at30);
+      await closeAll(b);
+      await b.evaluate((x) => window.A.R.open(x, { page: 5 }), bid);
+      await b.waitForSelector('.pg-ov[data-p="5"] .pic-m', { timeout: 20000 });
+      await b.evaluate(() => window.A.R.close());
+      return 'none for p. 30';
+    });
+
+    await step('News: A\'s pictures fold into one card a day (+ a 🔒 card for p. 30) on B\'s phone; the «صور» chip; the inbox line', async () => {
+      await closeAll(b);
+      await b.evaluate(() => window.A.V.go('circle'));
+      await b.waitForSelector('#news-list .ncard.k-pic', { timeout: 15000 });
+      const cards = await b.$$eval('#news-list .ncard.k-pic', (x) => x.map((e) => ({ lock: e.classList.contains('locked'), who: (e.querySelector('.nc-who b') || {}).textContent, n: e.querySelectorAll('.picc-row .ptile').length })));
+      const open = cards.filter((c) => !c.lock && c.who === 'محمود'), locked = cards.filter((c) => c.lock);
+      assert(open.length === 1 && open[0].who === 'محمود' && open[0].n === 4, 'open cards: ' + JSON.stringify(cards));
+      assert(locked.length === 1, 'locked cards: ' + JSON.stringify(cards));
+      await b.evaluate(() => document.querySelector('#news-list .ncard.k-pic:not(.locked)').scrollIntoView({ block: 'center' }));
+      await pic(b, 'p-news-phone-light');
+      await setTheme(b, 'dark');
+      await pic(b, 'p-news-phone-dark');
+      await setTheme(b, 'light');
+      // the «صور» chip leaves only picture cards
+      await b.click('[data-act="news-filt"]');
+      await b.waitForSelector('.feed-k [data-k="pic"]');
+      await b.click('.feed-k [data-k="pic"]');
+      await T(400);
+      const kinds = await b.$$eval('#news-list > *', (x) => x.map((e) => e.className));
+      assert(kinds.length && kinds.every((c) => /k-pic/.test(c)), 'filtered: ' + kinds.join(' | '));
+      await b.click('[data-act="news-filt"]');
+      await b.click('.news-on [data-f="k"]').catch(() => {});
+      // a tile opens the viewer on that card's pictures
+      await b.click('#news-list .ncard.k-pic:not(.locked) .ptile');
+      await b.waitForSelector('.pxv.in');
+      await b.keyboard.press('Escape');
+      // the inbox: one line for A's pictures today, the locked one not counted
+      const items = await b.evaluate(() => window.A.V.inboxItems().filter((x) => x.kind === 'pics').map((x) => ({ who: x.who, n: x.n })));
+      const nOpen = await b.evaluate(() => [...window.A.S.pics.values()].filter((p) => p.by !== window.A.S.me && !window.A.Pics.locked(p)).length);
+      assert(items.length === 1 && items[0].n === nOpen, 'inbox: ' + JSON.stringify(items) + ' open ' + nOpen);
+      await b.evaluate(() => window.A.V.openInbox());
+      await b.waitForSelector('.inbox li');
+      const line = await b.$$eval('.inbox li', (x) => x.map((e) => e.textContent.replace(/\s+/g, ' ')).find((t) => /📷/.test(t)) || '');
+      assert(/(صور|صورة) جديدة من محمود/.test(line), 'line: ' + line);
+      await pic(b, 'p-inbox-phone-light');
+      await b.click('.inbox li:has(.k-pics) button');
+      await until(b, 'the tab', (x) => window.A.V.state.route === 'book-' + x && (window.A.V.state.opts || {}).tab === 'pics', bid);
+      return `${open.length} open + ${locked.length} locked; inbox «${line.trim().slice(0, 60)}»`;
+    });
+
+    await step('The PDF report: «الصور المتثبتة» with the pinned picture drawn, its caption and place (pages drawn to pictures)', async () => {
+      await closeAll(a);
+      await a.evaluate((x) => window.A.V.exportSheet({ b: x }), bid);
+      await a.waitForSelector('.ex-fmt[data-fmt="pdf"]');
+      await a.click('.ex-fmt[data-fmt="pdf"]');
+      await a.waitForSelector('.ex-pics');
+      const hint = await a.textContent('.ex-pics');
+      assert(/المتثبتة/.test(hint), 'hint: ' + hint);
+      await a.evaluate(() => (window.A.V.lastExport = null));
+      await a.click('.ex [data-run]');
+      await until(a, 'pdf made', () => window.A.V.lastExport && /\.pdf$/.test(window.A.V.lastExport.filename) && !document.querySelector('.ex.busy'), null, 40000);
+      const bg = await a.evaluate((x) => window.A.Pics.get(x).bg, ids.pinned);
+      const r = await a.evaluate(async (bg) => {
+        const buf = new Uint8Array(await window.A.V.lastExport.blob.arrayBuffer());
+        const pdf = await window.A.R.openPdf(buf);
+        const want = [1, 3, 5].map((i) => parseInt(bg.slice(i, i + 2), 16));
+        const out = { n: pdf.numPages, hits: 0, pngs: [] };
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const pg = await pdf.getPage(i);
+          const vp = pg.getViewport({ scale: 1 });
+          const cv = document.createElement('canvas');
+          cv.width = vp.width;
+          cv.height = vp.height;
+          await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+          const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+          for (let j = 0; j < d.length; j += 4) if (Math.abs(d[j] - want[0]) + Math.abs(d[j + 1] - want[1]) + Math.abs(d[j + 2] - want[2]) < 40) out.hits++;
+          out.pngs.push(cv.toDataURL('image/png'));
+        }
+        return out;
+      }, bg);
+      fs.mkdirSync(OUT, { recursive: true });
+      r.pngs.forEach((u, i) => fs.writeFileSync(path.join(OUT, `p-report-p${i + 1}.png`), Buffer.from(u.split(',')[1], 'base64')));
+      assert(r.hits > 20000, 'the pinned picture is not drawn: ' + r.hits + ' pixels of ' + bg);
+      // the text and the backup mark it 📌
+      await a.click('.ex-fmt[data-fmt="text"]');
+      await a.click('.ex [data-run]');
+      await T(600);
+      const txt = await a.evaluate(() => window.A.V.lastExport.blob.text());
+      assert(/• 📌 📷/.test(txt), 'text: ' + txt.slice(-600));
+      await closeAll(a);
+      return `${r.n} page(s), ${r.hits} pixels of the pinned picture`;
+    });
+
+    await step('Notebook: «🖼 صور الكتاب N» opens this tab', async () => {
+      await a.evaluate((x) => window.A.V.go('quotes', { bk: x, v: 'books' }), bid);
+      await a.waitForSelector('.qn-bookpage [data-act="qn-pics"]');
+      await a.click('[data-act="qn-pics"]');
+      await until(a, 'the tab', (x) => window.A.V.state.route === 'book-' + x && (window.A.V.state.opts || {}).tab === 'pics', bid);
+      await a.waitForSelector('#screen .ptab .pg-it');
+      return 'ok';
+    });
+
+    await step('A private book: «صوري» (shelf ⋯) is the same tab in a sheet; add with a place (p. 3); pin; ⋯ has move/pin/delete', async () => {
+      const my = 'my-ptabbook1';
+      await a.evaluate((id) => window.A.D.set(window.A.D.myBookPath(id), { title: 'كتابي لوحدي', author: 'كاتب', pages: 40, parts: [], addedAt: new Date().toISOString() }), my);
+      await until(a, 'private book', (id) => window.A.S.myBooks.has(id), my);
+      await closeAll(a);
+      await a.evaluate(() => window.A.V.go('shelf'));
+      await a.waitForSelector(`#mylib [data-act="my-menu"][data-b="${my}"]`);
+      await a.click(`#mylib [data-act="my-menu"][data-b="${my}"]`);
+      await a.click('.menu-sheet .mi.my-pics');
+      await a.waitForSelector('.pg-sheet .ptab [data-act="pic-add"]');
+      await a.click('.pg-sheet .ptab [data-act="pic-add"]');
+      const mine = await addPics(a, my, null, [files[3], files[4]], ['خريطة لنفسي'], {
+        open: true,
+        before: async () => {
+          await a.click('.lib-sheet [data-act="pic-place"]');
+          await a.waitForSelector('.plk [data-plk="p"]');
+          await a.click('.plk [data-plk="p"]');
+          await a.fill('#plk-p', '3');
+          await a.click('[data-plk-ok]');
+          await T(300);
+        },
+      });
+      const docs = await sql(env, 'select data from public.docs where col = $1 and not deleted', [`data/users/${uidA}/my/pics`]);
+      assert(docs.length === 2 && docs.every((d) => d.data.pl.k === 'p' && d.data.pl.from === 3 && d.data.path.startsWith(`${cid}/private/${uidA}/pics/`)), 'docs: ' + JSON.stringify(docs.map((d) => d.data.pl)));
+      assert(!(await sql(env, "select 1 from public.docs where col = 'pics' and data->>'b' = $1", [my])).length, 'in the circle');
+      await until(a, 'two tiles', () => document.querySelectorAll('.pg-sheet .ptab .pg-it').length === 2, null, 15000);
+      await a.click(`.pg-sheet .pg-it[data-pg="${mine[0]}"]`);
+      const items = await viewerMenu(a);
+      assert(items.join() === 'pxm-move,pxm-pin,pxm-del', 'private menu: ' + items.join());
+      await a.click('.menu-sheet .mi.pxm-pin');
+      await until(a, 'pinned', (x) => !!(window.A.Pics.get(x) || {}).pin, mine[0]);
+      await a.keyboard.press('Escape');
+      await until(a, 'pinned section', () => !!document.querySelector('.pg-sheet .ps-sec[data-k="pin"]'));
+      await until(a, 'loaded', () => [...document.querySelectorAll('.pg-sheet .pg-it img')].every((i) => i.complete && i.naturalWidth > 0));
+      await pic(a, 'p-private-phone-light');
+      await setTheme(a, 'dark');
+      await pic(a, 'p-private-phone-dark');
+      await setTheme(a, 'light');
+      // its reader: the 📷 on p. 3
+      await closeAll(a);
+      await a.evaluate((id) => window.A.R.open(id, { page: 3 }), my).catch(() => {});
+      await T(1500);
+      const mark = await a.evaluate((id) => window.A.Pics.startingAt(id, 3).length, my);
+      assert(mark === 2, 'private marks at p. 3: ' + mark);
+      await a.evaluate(() => window.A.R.isOpen() && window.A.R.close());
+      await closeAll(a);
+      await a.evaluate((id) => window.A.D.deletePrivateBook(id), my);
+      await until(a, 'gone', (id) => ![...window.A.S.myPics.values()].some((p) => p.b === id), my);
+      return '2 pictures on p. 3, one pinned';
+    });
+
+    await step('Pictures: the tab in dark, the viewer\'s ⋯ in dark, a laptop, the reader sideways', async () => {
+      await openTab(a, bid);
+      await setTheme(a, 'dark');
+      await until(a, 'thumbs', () => [...document.querySelectorAll('#screen .ptab .pg-it img')].slice(0, 6).every((i) => i.complete && i.naturalWidth > 0), null, 20000);
+      await pic(a, 'p-tab-phone-dark');
+      await a.click(`#screen .pg-it[data-pg="${ids.pinned}"]`);
+      await viewerMenu(a);
+      await pic(a, 'p-viewer-menu-phone-dark');
+      await closeAll(a);
+      await setTheme(a, 'light');
+      await a.setViewportSize({ width: 1280, height: 800 });
+      await openTab(a, bid);
+      await until(a, 'thumbs', () => [...document.querySelectorAll('#screen .ptab .pg-it img')].slice(0, 6).every((i) => i.complete && i.naturalWidth > 0), null, 20000);
+      await pic(a, 'p-tab-laptop-light');
+      await a.setViewportSize({ width: 844, height: 390 });
+      await closeAll(a);
+      await a.evaluate((x) => window.A.R.open(x, { page: 12 }), bid);
+      await a.waitForSelector('.pg-ov[data-p="12"] .pic-m', { timeout: 20000 });
+      await a.evaluate(() => window.A.R.goToY(12, 0));
+      await T(800);
+      await pic(a, 'p-reader-mark-land-light');
+      await a.evaluate(() => window.A.R.close());
+      await a.setViewportSize({ width: 390, height: 844 });
+      return 'ok';
+    });
+
+    await step('No console errors', async () => {
+      const errs = [...(a.__errors || []), ...(b.__errors || [])].filter((e) => !/favicon|fonts|404|status of 4\d\d/.test(e));
+      assert(!errs.length, errs.slice(0, 4).join('\n'));
+    });
+  } finally {
+    await browser.close();
+    await env.stop();
+    fs.rmSync(TMP, { recursive: true, force: true });
+    const fail = results.filter((r) => r === 'FAIL').length;
+    console.log(`\n==== ${results.length - fail} passed, ${fail} failed`);
+    process.exit(fail ? 1 : 0);
+  }
+})();

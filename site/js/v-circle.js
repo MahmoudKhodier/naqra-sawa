@@ -75,8 +75,8 @@
   const newsF = { q: '', k: '', u: '', n: 20, open: false };
   /* The kind filter: the note kinds as on the book's notes and in the notebook (V.kindChips: same names, order,
      counts), then the news' own two: portions (finished portions and books, plan changes, days off) and books. */
-  const newsKindOf = (x) => (x.kind === 'hls' ? 'hl' : x.kind === 'note' ? (x.n.kind ? V.kindOf(x.n) : 'hl') : x.kind === 'ink' ? 'ink' : x.kind === 'shelf' || x.kind === 'newbook' ? 'books' : 'wird');
-  const newsExtra = () => [['ink', V.kindLabel('ink')], ['wird', L('الأوراد', 'Portions', 'الأوراد')], ['books', L('كتب', 'Books')]];
+  const newsKindOf = (x) => (x.kind === 'hls' ? 'hl' : x.kind === 'note' ? (x.n.kind ? V.kindOf(x.n) : 'hl') : x.kind === 'ink' ? 'ink' : x.kind === 'pics' ? 'pic' : x.kind === 'shelf' || x.kind === 'newbook' ? 'books' : 'wird');
+  const newsExtra = () => [['ink', V.kindLabel('ink')], ...(A.Pics ? [['pic', V.kindLabel('pic')]] : []), ['wird', L('الأوراد', 'Portions', 'الأوراد')], ['books', L('كتب', 'Books')]];
   /* «قلم» pages shared with the circle (col 'ink', S.ink; mine too): one card per person, book and day, its pages
      folded; pages past my reach («من غير حرق») fold only with each other, so a card is all open or all locked. */
   const inkSpoils = (d) => !!(V.isSpoiler && V.isSpoiler({ by: d.by, b: d.b, page: +d.page }));
@@ -123,6 +123,7 @@
     for (const b of S.books.values()) if (b.addedAt) items.push({ t: b.addedAt, kind: 'newbook', u: b.addedBy, b });
     if (A.Off) for (const o of A.Off.items()) items.push({ t: o.at, kind: 'off', u: o.by, o });
     items.push(...inkItems());
+    if (A.Pics) items.push(...A.Pics.newsItems()); // pictures: a card per person, book and day (R3, pics.js)
     items.sort((a, b) => String(b.t).localeCompare(String(a.t)));
     // fold highlights in a row (same person and book, within 6 hours) into one card; ones on pages I haven't
     // reached («من غير حرق») fold only with each other, so a card is all open or all locked
@@ -146,6 +147,7 @@
     else if (x.kind === 'hls') parts.push(...x.list.map((n) => (V.isSpoiler && V.isSpoiler(n) ? '' : n.text || '')), (D.book(x.list[0].b) || {}).title || '');
     else if (x.kind === 'shelf') parts.push(...x.list.map((it) => `${it.title || ''} ${it.author || ''}`));
     else if (x.kind === 'ink') parts.push(V.kindLabel('ink'), x.lock || !A.InkX ? '' : x.list.map((d) => A.InkX.words(d)).join(' '), (D.book(x.b) || {}).title || '');
+    else if (x.kind === 'pics') parts.push(A.Pics.newsText(x));
     else if (x.b) parts.push(x.b.title || '');
     return parts.join(' ').toLowerCase();
   };
@@ -265,6 +267,7 @@
   function newsItem(x) {
     if (x.kind === 'note') return V.noteCard(x.n, { showBook: true });
     if (x.kind === 'ink') return inkCard(x);
+    if (x.kind === 'pics') return A.Pics.newsCard(x);
     if (x.kind === 'hls') {
       const ns = x.list.slice().sort((a, b2) => a.page - b2.page);
       if (V.isSpoiler && ns.some((n) => V.isSpoiler(n))) return V.lockedCard(ns[0], { showBook: true }); // folded all locked (above)

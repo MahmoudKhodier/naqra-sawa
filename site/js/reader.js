@@ -20,7 +20,7 @@
      rdMarks: whose highlights and notes show on the pages — everyone's, only mine, none (a clean page), or custom:
      rdMarksF = {hk: kinds hidden, hp: people hidden} (others' marks only; mine always show unless the page is clean). */
   const MARKS = ['all', 'mine', 'none', 'custom'];
-  const MK_KINDS = ['hl', 'note', 'q', 'quote', 'react', 'head', 'ink']; // 'ink': others' «خط إيدي» shared with the circle (ink-o.js)
+  const MK_KINDS = ['hl', 'note', 'q', 'quote', 'react', 'head', 'ink', 'pic']; // 'ink': others' «خط إيدي» shared with the circle (ink-o.js); 'pic': the 📷 marks (pics.js)
   /* Emoji reactions on a line (long-press the page): one per member and line, in their own doc (col 'reacts'). */
   const RX_COL = A.V.RX_COL;
   const RX_LINES = 40; // a page is about this many lines: a reaction belongs to one of them
@@ -67,6 +67,18 @@
       return !f.hk.includes('head') && !f.hp.includes(h.by);
     }
     return true;
+  };
+  /* «الصور» (R3, pics.js): a picture's 📷 mark at the first page of its place. The eye's «صور» kind hides them all
+     (mine too: a mark is a place, not a person's); a locked one («من غير حرق») never has one. */
+  R.showsPic = (p) => {
+    const v = R.marksPref();
+    if (v === 'none') return false;
+    const f = v === 'custom' ? R.marksF() : null;
+    if (f && f.hk.includes('pic')) return false;
+    if (p.by === S.me) return true;
+    if (A.Pics && A.Pics.locked(p)) return false;
+    if (v === 'mine') return false;
+    return !(f && f.hp.includes(p.by));
   };
   /* «قلم»: my own ink on the pages (ink.js) shows unless the page is clean or the eye's «خط إيدي» chip is off. */
   R.showsInk = () => R.marksPref() !== 'none' && U.store.get('rdInkShow', true) !== false;
@@ -2631,6 +2643,8 @@
     }
     st.cur = p;
     if (st.panel) panelFollow(); // beside the page (≥1100px): this page's notes lit and in view
+    // the panel's «الصور» tab comes and goes with the pictures covering this page (R3)
+    if (st.panel && A.Pics && A.Pics.covering(st.bookId, p).map((x) => x.id).join() !== (st.picsKey || '')) renderPanel();
     // further than ever: notes kept back «من غير حرق» on the pages now reached show up
     const top = st.spread ? Math.max(...onScreen()) : p; // a spread: its last page
     if (top > (st.spoilTop || 0)) {
@@ -2829,6 +2843,14 @@
       const popIt = st.rxPop === p + ':' + k && mine;
       if (popIt) st.rxPop = null;
       html += `<button class="rx-m${mine ? ' mine' : ''}${popIt ? ' pop' : ''}" data-act="rx-show" data-p="${p}" data-k="${k}" style="top:${(k / RX_LINES) * 100}%" aria-label="${L(`ردود فعل: ${L.num(rs.length)}`, `Reactions: ${rs.length}`)}">${top}${rs.length > 1 ? `<i>${L.num(rs.length)}</i>` : ''}</button>`;
+    }
+    // «الصور» (R3): one 📷 in the end margin near the top of the first page of a picture's place (how many under it)
+    if (A.Pics) {
+      const ps = A.Pics.startingAt(st.bookId, p).filter(R.showsPic);
+      if (ps.length) {
+        const y0 = st.cy ? Math.max(0, st.cy[p * 2]) : 0;
+        html += `<button class="rx-m pic-m${ps.some((x) => x.by === S.me) ? ' mine' : ''}" data-act="pic-m" data-p="${p}" style="top:${(y0 + 0.035) * 100}%" aria-label="${L(`صور الصفحة دي: ${L.num(ps.length)}`, `Pictures for this page: ${ps.length}`, `صور هذه الصفحة: ${L.num(ps.length)}`)}">📷${ps.length > 1 ? `<i>${L.num(ps.length)}</i>` : ''}</button>`;
+      }
     }
     // the circle's ink («خط إيدي»): who drew it, a small face at its start-top corner (ink-o.js; the strokes are a layer)
     if (A.InkO && A.Ink && !st.priv) html += A.InkO.faces(p, st.bookId);
@@ -4476,6 +4498,11 @@
         const r = t.getBoundingClientRect();
         rxBar(+t.dataset.p, +t.dataset.k, r.left + r.width / 2, r.top, false);
       }
+      else if (act === 'pic-m' && A.Pics) A.Pics.openPlace(A.Pics.startingAt(st.bookId, +t.dataset.p).filter(R.showsPic));
+      else if (act === 'rp-pic' && A.Pics) {
+        const list = A.Pics.covering(st.bookId, st.cur);
+        A.Pics.view(list, Math.max(0, list.findIndex((p) => p.id === t.dataset.p)));
+      } else if (act === 'rp-pic-add' && A.Pics) A.Pics.addSheet(st.bookId, { k: 'p', from: st.cur, to: st.cur });
       else if (act === 'mk-nospoil') {
         U.store.set('noSpoil', !(A.V.noSpoil && A.V.noSpoil()));
         redrawOverlays();
@@ -4866,14 +4893,15 @@
     people.sort((a, b2) => pcnt(b2) - pcnt(a) || D.name(a).localeCompare(D.name(b2)));
     const kOn = (k) => v === 'all' || (v === 'custom' && !f.hk.includes(k));
     const pOn = (u) => v === 'all' || (v === 'custom' && !f.hp.includes(u));
-    const KN = { hl: L('تظليلات', 'Highlights', 'تظليلات'), note: L('ملاحظات', 'Notes', 'ملاحظات'), q: L('أسئلة', 'Questions', 'أسئلة'), quote: L('اقتباسات', 'Quotes', 'اقتباسات'), react: L('ردود فعل', 'Reactions', 'ردود فعل'), head: L('عناوين', 'Headings', 'عناوين'), ink: L('خط الحلقة', 'Circle handwriting', 'خط الحلقة') };
+    const KN = { hl: L('تظليلات', 'Highlights', 'تظليلات'), note: L('ملاحظات', 'Notes', 'ملاحظات'), q: L('أسئلة', 'Questions', 'أسئلة'), quote: L('اقتباسات', 'Quotes', 'اقتباسات'), react: L('ردود فعل', 'Reactions', 'ردود فعل'), head: L('عناوين', 'Headings', 'عناوين'), ink: L('خط الحلقة', 'Circle handwriting', 'خط الحلقة'), pic: L('صور', 'Pictures', 'صور') };
     const rxN = [...S.reacts.values()].filter((r) => r.b === st.bookId && r.by !== S.me && r.e).length;
+    const picN = A.Pics ? A.Pics.of(st.bookId).filter((p) => p.pl && p.pl.k !== 'book' && !A.Pics.locked(p)).length : 0;
     const hdN = A.Hd ? A.Hd.hand(st.bookId).filter((h) => h.by !== S.me).length : 0;
     const pre = [['all', L('الكل', 'All')], ['mine', L('بتاعي بس', 'Only mine', 'إضافاتي فقط')], ['none', L('صفحة نضيفة', 'Clean page', 'صفحة نظيفة')]];
     el.innerHTML = `<header class="mk-h"><b>${L('اللي يظهر على الصفحات', 'What shows on the pages', 'ما يظهر على الصفحات')}</b><button class="ib sm" data-act="mk-close" aria-label="${L('قفل', 'Close', 'إغلاق')}">${U.icon('close')}</button></header>
       <div class="seg mk-pre">${pre.map(([k, t]) => `<button class="${v === k ? 'on' : ''}" aria-pressed="${v === k}" data-act="mk-pre" data-v="${k}">${t}</button>`).join('')}</div>
       <div class="mk-cols">
-        <section><span class="mk-l">${L('النوع', 'Kind', 'النوع')}</span><div class="mk-kinds">${MK_KINDS.filter((k) => k !== 'ink' || oink.length).map((k) => { const kn = k === 'react' ? rxN : k === 'head' ? hdN : k === 'ink' ? oink.length : cnt((n) => (n.kind || 'hl') === k); return `<button class="chip${kOn(k) ? ' on' : ''}${k === 'ink' ? ' mk-oink' : ''}" aria-pressed="${kOn(k)}" data-act="mk-kind" data-k="${k}"><i class="mk-sw k-${k}"></i>${KN[k]}${kn ? `<small>${L.num(kn)}</small>` : ''}</button>`; }).join('')}${inkChip()}</div></section>
+        <section><span class="mk-l">${L('النوع', 'Kind', 'النوع')}</span><div class="mk-kinds">${MK_KINDS.filter((k) => (k !== 'ink' || oink.length) && (k !== 'pic' || A.Pics)).map((k) => { const kn = k === 'react' ? rxN : k === 'head' ? hdN : k === 'ink' ? oink.length : k === 'pic' ? picN : cnt((n) => (n.kind || 'hl') === k); return `<button class="chip${kOn(k) ? ' on' : ''}${k === 'ink' ? ' mk-oink' : ''}" aria-pressed="${kOn(k)}" data-act="mk-kind" data-k="${k}"><i class="mk-sw k-${k}"></i>${KN[k]}${kn ? `<small>${L.num(kn)}</small>` : ''}</button>`; }).join('')}${inkChip()}</div></section>
         ${people.length ? `<section><span class="mk-l">${L('الناس', 'People', 'الأشخاص')}<span class="mk-pl"><button class="lnk sm" data-act="mk-people" data-v="all">${L('الكل', 'All')}</button><button class="lnk sm" data-act="mk-people" data-v="none">${L('محدش', 'Nobody', 'لا أحد')}</button></span></span>
           <div class="mk-people">${people.map((u) => `<button class="mk-p${pOn(u) ? '' : ' off'}" aria-pressed="${pOn(u)}" data-act="mk-person" data-u="${U.esc(u)}">${D.avatar(u, 'sm')}<span dir="auto">${U.esc(D.name(u))}</span>${pcnt(u) ? `<i>${L.num(pcnt(u))}</i>` : ''}</button>`).join('')}</div></section>` : ''}
       </div>
@@ -5012,12 +5040,21 @@
     const b = st.book;
     const keep = el.querySelector('.rp-list'), keepTop = keep ? keep.scrollTop : 0, keepTab = el.dataset.tab; // beside the page: a re-draw keeps the list where it was
     delete el.dataset.tab;
-    const tabs = A.Hd ? ['toc', 'bm', 'notes'] : ['bm', 'notes'];
+    // «الصور» (R3): while this page is inside some picture's place, the pictures covering it
+    const pics = A.Pics ? A.Pics.covering(st.bookId, st.cur) : [];
+    st.picsKey = pics.map((p) => p.id).join();
+    const tabs = (A.Hd ? ['toc', 'bm', 'notes'] : ['bm', 'notes']).concat(pics.length ? ['pics'] : []);
     if (!tabs.includes(st.ptab)) st.ptab = tabs.includes(U.store.get('rdPtab', '')) ? U.store.get('rdPtab', '') : 'notes';
     const mk = (S.priv && S.priv.marks && S.priv.marks[st.bookId]) || {};
     const marks = Object.keys(mk).filter((k) => mk[k]).map(Number).sort((a, b2) => a - b2);
-    const TT = { toc: [U.icon('list'), L('الفهرس', 'Contents')], bm: [U.icon('bookmark'), L('علاماتي', 'Bookmarks', 'علاماتي')], notes: [U.icon('note'), L('الملاحظات', 'Notes', 'الملاحظات')] };
-    const head = `<div class="rp-head"><div class="rp-tabs" role="tablist">${tabs.map((k) => `<button role="tab" class="${st.ptab === k ? 'on' : ''}" aria-selected="${st.ptab === k}" data-act="ptab" data-tab="${k}">${TT[k][0]}<span>${TT[k][1]}</span>${k === 'bm' && marks.length ? `<small>${L.num(marks.length)}</small>` : ''}</button>`).join('')}</div><button class="ib" data-act="panel" aria-label="${L('قفل', 'Close', 'إغلاق')}">${U.icon('close')}</button></div>`;
+    const TT = { toc: [U.icon('list'), L('الفهرس', 'Contents')], bm: [U.icon('bookmark'), L('علاماتي', 'Bookmarks', 'علاماتي')], notes: [U.icon('note'), L('الملاحظات', 'Notes', 'الملاحظات')], pics: [U.icon('image'), L('الصور', 'Pictures', 'الصور')] };
+    const head = `<div class="rp-head"><div class="rp-tabs" role="tablist">${tabs.map((k) => `<button role="tab" class="${st.ptab === k ? 'on' : ''}" aria-selected="${st.ptab === k}" aria-label="${TT[k][1]}" title="${TT[k][1]}" data-act="ptab" data-tab="${k}">${TT[k][0]}<span>${TT[k][1]}</span>${k === 'bm' && marks.length ? `<small>${L.num(marks.length)}</small>` : k === 'pics' ? `<small>${L.num(pics.length)}</small>` : ''}</button>`).join('')}</div><button class="ib" data-act="panel" aria-label="${L('قفل', 'Close', 'إغلاق')}">${U.icon('close')}</button></div>`;
+    if (st.ptab === 'pics') {
+      el.innerHTML = `${head}<p class="rp-sub muted">${L(`صور بتغطي ص ${L.num(st.cur)}`, `Pictures covering p. ${st.cur}`, `صور تغطي ص ${L.num(st.cur)}`)}</p><div class="rp-list rp-pics">${pics.map(A.Pics.rowHtml).join('')}</div>
+        ${A.Pics.canAdd(st.bookId) ? `<div class="rp-foot"><button class="btn ghost" data-act="rp-pic-add">${U.icon('plus')}${L('ضيف صورة للصفحة دي', 'Add a picture for this page', 'أضف صورة لهذه الصفحة')}</button></div>` : ''}`;
+      A.Pics.mount(el);
+      return;
+    }
     if (st.ptab === 'toc') {
       const list = A.Hd.list(st.bookId);
       let cur = { p: st.cur, y: 1 };
@@ -5088,6 +5125,7 @@
       [L('القراية', 'Reading', 'القراءة'), [
         { ic: 'list', t: L('الفهرس', 'Contents'), fn: () => R.showContents() },
         { ic: 'bookmark', t: marked ? L('شيل علامة الصفحة', 'Remove the bookmark', 'أزل علامة الصفحة') : L('علّم الصفحة دي', 'Bookmark this page', 'علّم هذه الصفحة'), fn: () => A.V.toggleMark(st.bookId, st.cur) },
+        A.Pics && A.Pics.canAdd(st.bookId) ? { ic: 'camera', cls: 'rd-pic-add', t: L('ضيف صورة للصفحة دي', 'Add a picture for this page', 'أضف صورة لهذه الصفحة'), fn: () => A.Pics.addSheet(st.bookId, { k: 'p', from: st.cur, to: st.cur }) } : null,
         st.focus ? { ic: 'clock', t: L('خلّص قعدة التركيز', 'End the focus session', 'أنهِ جلسة التركيز'), fn: () => focusEnd(false) } : { ic: 'clock', t: L('قعدة تركيز', 'Focus session', 'جلسة تركيز'), fn: focusSheet },
         fine() ? { ic: 'question', t: L('اختصارات الكيبورد', 'Keyboard shortcuts', 'اختصارات لوحة المفاتيح'), fn: keysCard } : null,
         hid ? { ic: 'eye', t: L(`رجّع الملاحظات اللي خبّيتها (${L.num(hid)})`, `Show the notes you hid (${hid})`, `أظهر الملاحظات التي أخفيتها (${L.num(hid)})`), fn: () => { const ids = R.hiddenHere(); D.privUpdate((cur) => { const h = Object.assign({}, cur.hidden); for (const id of ids) delete h[id]; return Object.assign(cur, { hidden: h }); }); } } : null,
@@ -5125,7 +5163,7 @@
       .map(([t, list]) => {
         list = list.filter(Boolean);
         if (!list.length) return '';
-        return `<section class="rdm-g"><h4>${t}</h4><div class="menu">${list.map((it) => `<button class="mi" data-i="${items.push(it) - 1}">${U.icon(it.ic)}<span>${it.t}</span></button>`).join('')}</div></section>`;
+        return `<section class="rdm-g"><h4>${t}</h4><div class="menu">${list.map((it) => `<button class="mi${it.cls ? ' ' + it.cls : ''}" data-i="${items.push(it) - 1}">${U.icon(it.ic)}<span>${it.t}</span></button>`).join('')}</div></section>`;
       })
       .join('');
     // sideways the sheet is short: the commands first, the page's look (also behind «أأ» in the rail) at the end
@@ -5766,7 +5804,9 @@
       if (st.panel && st.ptab === 'toc') renderPanel();
       chrome();
     }
-    if (st.notesRef !== S.notes || st.privRef !== S.priv || st.profVer !== S.profiles || st.rxRef !== S.reacts || st.myRef !== S.myNotes || st.hdRef !== S.heads || st.myHdRef !== S.myHeads || st.inkRef !== S.ink) {
+    if (st.notesRef !== S.notes || st.privRef !== S.priv || st.profVer !== S.profiles || st.rxRef !== S.reacts || st.myRef !== S.myNotes || st.hdRef !== S.heads || st.myHdRef !== S.myHeads || st.inkRef !== S.ink || st.picRef !== S.pics || st.myPicRef !== S.myPics) {
+      st.picRef = S.pics; // the 📷 marks and the panel's «الصور» (pics.js)
+      st.myPicRef = S.myPics;
       st.inkRef = S.ink; // the circle's «خط إيدي» (ink-o.js)
       st.hdRef = S.heads;
       st.myHdRef = S.myHeads;
