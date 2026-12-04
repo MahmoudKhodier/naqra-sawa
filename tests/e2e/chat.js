@@ -195,7 +195,8 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       await a.evaluate((id) => window.A.V.go('book-' + id), bid);
       await a.waitForSelector('.bookpage .bp-tabrow .bp-mj');
       const tabs = await a.$$eval('.bookpage nav.tabs [role="tab"]', (els) => els.map((e) => e.textContent.trim()));
-      assert(tabs.length === 3 && !tabs.some((t) => /المجلس|النقاش/.test(t)), 'tabs: ' + tabs.join(' | '));
+      // (R3's «الصور» tab sits beside them)
+      assert(tabs.filter((t) => !/الصور/.test(t)).length === 3 && !tabs.some((t) => /المجلس|النقاش/.test(t)), 'tabs: ' + tabs.join(' | '));
       const btn = (await a.textContent('.bp-mj')).replace(/\s+/g, ' ').trim();
       assert(/💬/.test(btn) && /المجلس/.test(btn), 'book page button: ' + btn);
       // an old link to the book page's chat tab lands on «المجلس», filtered to the book

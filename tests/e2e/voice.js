@@ -6,7 +6,10 @@
  * stand-in text older apps print), another member playing it, the seek bar, one playing at a time, a reply and its
  * quote, reactions, the inbox line, deleting (the author, the owner; not a plain member), the quota (one of the 30 a
  * day, bytes in the 200 MB), the mic refused / no MediaRecorder / an APK from before RECORD_AUDIO, and the export
- * lines (text, PDF report, backup). Pictures of the box recording, a bubble playing and one with replies.
+ * lines (text, PDF report, backup). In the «المجلس» stream (V.openMajlis): a book's filter tags the note with the
+ * book; the untagged stream sends with no book (b _c, the file in <circle>/_c/<me>/); a page tag goes with the note
+ * (ref, b, ch; the tile follows the tag); another member plays both. Pictures of the box recording, a bubble playing
+ * and one with replies.
  *
  *   node tests/e2e/voice.js       (pictures in tests/e2e/shots/voice, or SHOTS_DIR)
  */
@@ -65,10 +68,15 @@ async function setTheme(p, t) {
   }, t);
   await T(400);
 }
-const openTalk = async (p, bid, ch) => {
+// «المجلس» (majlis.js): one stream on the circle tab; with a book, filtered to it (its box starts tagged with the book)
+const K = {
+  all: '_all-all',
+  b: (b) => ('_all-b' + b).replace(/[^a-z0-9_-]/gi, ''),
+};
+const openTalk = async (p, bid) => {
   await closeAll(p);
-  await p.evaluate(([b, ch]) => window.A.V.go('book-' + b, { tab: 'talk', ch }), [bid, ch || 'gen']);
-  await p.waitForSelector('.talk-chips');
+  await p.evaluate((b) => window.A.V.openMajlis(b, 'gen'), bid || null);
+  await p.waitForSelector(`[data-send][data-stream][data-key="${bid ? K.b(bid) : K.all}"]`);
   await T(400);
 };
 const sql = (env, q, args) => env.fake.sql(q, args || []);
@@ -139,7 +147,7 @@ const sent = (p, bid, n) => until(p, `${n} voice notes`, ([b, n]) => window.A.S.
       for (const p of [a, b]) await p.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
       uidA = await a.evaluate(() => window.A.S.me);
       uidB = await b.evaluate(() => window.A.S.me);
-      key = (bid + '-gen').replace(/[^a-z0-9_-]/gi, '');
+      key = K.b(bid);
       await closeAll(a);
       await closeAll(b);
     });
@@ -164,6 +172,8 @@ const sent = (p, bid, n) => until(p, `${n} voice notes`, ([b, n]) => window.A.S.
       await sent(a, bid, 1);
       const [m] = await voices(a, bid);
       assert(m.by === uidA && m.pt === 1 && m.text === '🎙 رسالة صوتية', 'the message: ' + JSON.stringify(m));
+      // the box's tag (the book's filter) goes with it, as with words
+      assert(m.ch === 'gen' && m.ref && m.ref.b === bid && !m.ref.w && !m.ref.p, 'the tag: ' + JSON.stringify(m));
       assert(m.aud.p === `${cid}/${bid}/${uidA}/${m.id}.webm` && m.aud.sec >= 1 && m.aud.sec <= 3 && m.aud.kb >= 1, 'aud: ' + JSON.stringify(m.aud));
       const files = await objects(env, `${cid}/${bid}/${uidA}/%`);
       assert(files.includes(m.aud.p), 'the file is not in the bucket');
@@ -441,6 +451,74 @@ const sent = (p, bid, n) => until(p, `${n} voice notes`, ([b, n]) => window.A.S.
       assert(await a.$('.ex-aud'), 'no «lines only» hint');
       await closeAll(a);
       return `${lines.length} lines; report ${Math.round(r.pdf / 1024)} KB`;
+    });
+
+    let untagged, paged;
+    await step('The whole stream, no tag: 🎙 is there, and the note goes with no book (b _c, its file in <circle>/_c/<me>/)', async () => {
+      await openTalk(a, null);
+      assert(!(await a.$(`[data-send][data-key="${K.all}"] .mj-draft .mj-dp`)), 'the box has a tag');
+      assert(await a.$(mic(a, K.all)), 'no 🎙 tile in the untagged box');
+      assert((await a.getAttribute(mic(a, K.all), 'data-b')) === '_c', 'the tile is not for _c');
+      const n0 = await a.evaluate(() => window.A.S.msgs.filter((m) => m.b === '_c' && m.aud).length);
+      await tapRec(a, K.all);
+      await T(1500);
+      await a.click('.vrec .vrec-go');
+      await sent(a, '_c', n0 + 1);
+      const m = (await voices(a, '_c')).pop();
+      assert(m.by === uidA && m.ch === 'gen' && !m.ref, 'the message: ' + JSON.stringify(m));
+      assert(m.aud.p === `${cid}/_c/${uidA}/${m.id}.webm`, 'path: ' + m.aud.p);
+      assert((await objects(env, `${cid}/_c/%`)).includes(m.aud.p), 'the file is not in the bucket');
+      await a.waitForSelector(`.msg[data-mid="${m.id}"] .vn`);
+      assert(!(await a.$(`.msg[data-mid="${m.id}"] .mj-tag`)), 'a tag pill on an untagged note');
+      untagged = m;
+      return m.aud.p.split('/').slice(1).join('/');
+    });
+
+    await step('A page tag: the tile follows the tag, and the note carries ref {b, p}, b and the portion\'s ch (the tag pill shows)', async () => {
+      await a.click(`[data-send][data-key="${K.all}"] .mj-at`);
+      await a.click(`.mj-pk [data-act="mj-pk-b"][data-b="${bid}"]`);
+      await a.fill('.mj-pk [data-mj-page]', '6');
+      await a.click('.mj-pk [data-act="mj-pk-page"]');
+      await a.waitForSelector(`[data-send][data-key="${K.all}"] .mj-draft .mj-dp`);
+      assert(/ص ٦/.test(await a.textContent(`[data-send][data-key="${K.all}"] .mj-draft`)), 'draft: ' + (await a.textContent('.mj-draft')));
+      // the box was drawn again: the tile now writes to the book
+      await until(a, 'the tile on the book', ([s, b]) => (document.querySelector(s) || {}).dataset?.b === b, [mic(a, K.all), bid]);
+      await tapRec(a, K.all);
+      await T(1500);
+      await a.click('.vrec .vrec-go');
+      await until(a, 'the page-tagged note', (b) => window.A.S.msgs.some((m) => m.aud && m.ref && m.ref.b === b && m.ref.p === 6) && !window.A.Voice._state(), bid, 20000);
+      const m = await a.evaluate((b) => JSON.parse(JSON.stringify(window.A.S.msgs.find((m) => m.aud && m.ref && m.ref.b === b && m.ref.p === 6))), bid);
+      const w6 = await a.evaluate((b) => { const bk = window.A.S.books.get(b); return window.A.G.wirds(bk).find((w) => 6 >= w.from && 6 <= w.to).id; }, bid);
+      assert(m.b === bid && m.ch === w6 && !m.ref.w, 'b/ch: ' + JSON.stringify(m));
+      assert(m.aud.p === `${cid}/${bid}/${uidA}/${m.id}.webm`, 'path: ' + m.aud.p);
+      await a.waitForSelector(`.msg[data-mid="${m.id}"] .mj-tag`);
+      assert(/ص ٦/.test(await a.textContent(`.msg[data-mid="${m.id}"] .mj-tag`)), 'the pill: ' + (await a.textContent(`.msg[data-mid="${m.id}"] .mj-tag`)));
+      // sent: the box goes back to no tag, and the tile with it
+      await until(a, 'the box untagged', (s) => !document.querySelector(s + ' .mj-draft .mj-dp'), `[data-send][data-key="${K.all}"]`);
+      assert((await a.getAttribute(mic(a, K.all), 'data-b')) === '_c', 'the tile kept the book');
+      paged = m;
+      return `ch ${m.ch}`;
+    });
+
+    await step('Another member plays both (the page-tagged one is locked «من غير حرق» until spoilers are allowed)', async () => {
+      await openTalk(b, null);
+      await until(b, 'both on B\'s phone', ([x, y]) => !!document.querySelector(`.msg[data-mid="${x}"]`) && !!document.querySelector(`.msg[data-mid="${y}"]`), [untagged.id, paged.id]);
+      assert(await b.$(`.msg.locked[data-mid="${paged.id}"]`), 'page 6 is not locked for B');
+      assert(!(await b.$(`.msg[data-mid="${paged.id}"] .vn`)), 'a locked note shows its player');
+      await b.evaluate(() => { window.A.U.store.set('noSpoil', false); window.A.V.render(); });
+      await b.waitForSelector(`.vn[data-vn="${paged.id}"]`);
+      await b.evaluate((id) => document.querySelector(`.msg[data-mid="${id}"]`).scrollIntoView({ block: 'center' }), untagged.id);
+      await b.click(`.vn[data-vn="${untagged.id}"] .vn-pp`);
+      await until(b, 'the untagged one plays', (id) => { const s = window.A.Voice._player(); return s.mid === id && s.playing && s.pos > 0.3; }, untagged.id);
+      await b.evaluate((id) => document.querySelector(`.msg[data-mid="${id}"]`).scrollIntoView({ block: 'center' }), paged.id);
+      await b.click(`.vn[data-vn="${paged.id}"] .vn-pp`);
+      await until(b, 'the page-tagged one plays', (id) => { const s = window.A.Voice._player(); return s.mid === id && s.playing && s.pos > 0.3; }, paged.id);
+      assert(!(await b.$(`.vn.on[data-vn="${untagged.id}"]`)), 'the first still shows playing');
+      assert(/ص ٦/.test(await b.textContent(`.msg[data-mid="${paged.id}"] .mj-tag`)), 'no tag pill on B\'s phone');
+      await b.click(`.vn[data-vn="${paged.id}"] .vn-pp`);
+      await until(b, 'paused', () => !window.A.Voice._player().playing);
+      await b.evaluate(() => { window.A.U.store.set('noSpoil', true); window.A.V.render(); });
+      return 'both played';
     });
 
     await step('No console errors', async () => {

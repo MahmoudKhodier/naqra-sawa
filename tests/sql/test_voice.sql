@@ -271,3 +271,52 @@ select t.lives($$update docs set deleted = true where circle_id = t.id('cV') and
 select t.ok(t.names(pics_files(t.id('cV')) -> 'files') @> array[t.pc('cV', 'bkV2', 'VD', 'vd-msg-0001.webm')], 'voice sweep: once its book is gone, a note''s file is listed');
 select t.is(t.affected($$delete from storage.objects where bucket_id = 'pics' and name = t.pc('cV', 'bkV2', 'VD', 'vd-msg-0001.webm')$$), 1::bigint, 'voice sweep: … and the owner removes it');
 commit;
+
+-- =====================================================================
+-- 8. a voice note with no book («المجلس»'s untagged messages: b = '_c', the file in '<circle>/_c/<me>/')
+-- =====================================================================
+select t.is(public.pic_path_kind(t.pc('cV', '_c', 'VD', 'vd-cmsg-001.webm')), 'c', 'voice _c: an audio file in _c is a circle file');
+select t.is(public.pic_path_kind(t.pc('cV', '_c', 'VD', 'vd-cmsg-001.webp')), null, 'voice _c: … a picture there is not');
+select t.is(public.pic_path_kind(t.pc('cV', '_c', 'VD', 'vd-cmsg-001_t.webp')), null, 'voice _c: … nor its thumbnail');
+begin;
+select t.login('VD');
+select t.lives($$select t.pic_up(t.pc('cV', '_c', 'VD', 'vd-cmsg-001.webm'), 1000)$$, 'voice _c: VD uploads into their own _c folder');
+select t.throws($$select t.pic_up(t.pc('cV', '_c', 'VD', 'vd-cpic-001.webp'), 1000)$$, '42501', 'voice _c: no picture uploads into _c');
+select t.throws($$select t.pic_up(t.pc('cV', '_c', 'VK', 'vd-cmsg-009.webm'), 1000)$$, '42501', 'voice _c: not into another member''s _c folder');
+select t.throws($$select t.vins('vd-cmsg-001', t.vm('vd-cmsg-001', 'bkV', 'VD', 'webm', jsonb_build_object('aud', jsonb_build_object('p', t.pc('cV', '_c', 'VD', 'vd-cmsg-001.webm'), 'sec', 3, 'kb', 1))))$$,
+                '42501', 'voice _c: a book''s message can''t use a _c file');
+select t.lives($$select t.vins('vd-cmsg-001', t.vm('vd-cmsg-001', '_c', 'VD'))$$, 'voice _c: VD sends a voice note with no book');
+select t.is(t.admits('VD'), 2::bigint, 'voice _c: it is one of the 30 a day');
+select t.lives($$select t.pic_up(t.pc('cV', 'bkV', 'VD', 'vd-cmsg-002.webm'), 1000)$$, 'voice _c: (setup) a file in a book''s folder');
+select t.throws($$select t.vins('vd-cmsg-002', t.vm('vd-cmsg-002', '_c', 'VD', 'webm', jsonb_build_object('aud', jsonb_build_object('p', t.pc('cV', 'bkV', 'VD', 'vd-cmsg-002.webm'), 'sec', 3, 'kb', 1))))$$,
+                '42501', 'voice _c: … a message with no book can''t use it');
+select t.throws($$update docs set data = jsonb_set(data, '{b}', '"bkV"') where circle_id = t.id('cV') and col = 'msgs' and id = 'vd-cmsg-001'$$,
+                '42501', 'voice _c: it stays with no book');
+select t.lives($$update docs set data = data || '{"ref": null}' where circle_id = t.id('cV') and col = 'msgs' and id = 'vd-cmsg-001'$$,
+               'voice _c: other keys still change');
+commit;
+begin;
+select t.login('VK');
+select t.is((select count(*) from storage.objects where bucket_id = 'pics' and name = t.pc('cV', '_c', 'VD', 'vd-cmsg-001.webm')), 1::bigint, 'voice _c: a member reads the file');
+select t.is(t.affected($$delete from storage.objects where bucket_id = 'pics' and name = t.pc('cV', '_c', 'VD', 'vd-cmsg-001.webm')$$), 0::bigint,
+            'voice _c: a plain member can''t delete it (_c is no book that could be gone)');
+commit;
+begin;
+select t.login('VC');
+select t.is((select count(*) from storage.objects where bucket_id = 'pics' and name = t.pc('cV', '_c', 'VD', 'vd-cmsg-001.webm')), 0::bigint, 'voice _c: an outsider doesn''t');
+commit;
+update storage.objects set created_at = now() - interval '2 hours' where bucket_id = 'pics' and name like (select t.v('cV')) || '/_c/%';
+begin;
+select t.login('VA');
+select t.ok(not (t.names(pics_files(t.id('cV')) -> 'files') @> array[t.pc('cV', '_c', 'VD', 'vd-cmsg-001.webm')]), 'voice _c sweep: a live note''s file is kept');
+select t.ok(not (t.names(pics_files(t.id('cV'), 'bkV') -> 'files') @> array[t.pc('cV', '_c', 'VD', 'vd-cmsg-001.webm')]), 'voice _c sweep: … also while a book is removed');
+commit;
+begin;
+select t.login('VD');
+select t.lives($$update docs set deleted = true where circle_id = t.id('cV') and col = 'msgs' and id = 'vd-cmsg-001'$$, 'voice _c sweep: (setup) an older app deletes the message only');
+commit;
+begin;
+select t.login('VA');
+select t.ok(t.names(pics_files(t.id('cV')) -> 'files') @> array[t.pc('cV', '_c', 'VD', 'vd-cmsg-001.webm')], 'voice _c sweep: a deleted note''s file is listed');
+select t.is(t.affected($$delete from storage.objects where bucket_id = 'pics' and name = t.pc('cV', '_c', 'VD', 'vd-cmsg-001.webm')$$), 1::bigint, 'voice _c sweep: … and the owner removes it');
+commit;

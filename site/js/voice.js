@@ -4,9 +4,10 @@
    Data
      A voice note is the ordinary msgs doc with aud: {p, sec, kb} and the stand-in text «🎙 رسالة صوتية» (pt: 1),
      which older apps print and new ones hide. Its one file is '<circle>/<book>/<me>/<message id>.webm' (.m4a from
-     Safari's MP4/AAC, .ogg) in the pictures' private bucket 'pics': the same readers, deleters and caps (one of the
-     30 a day, bytes in the circle's 200 MB "pictures and voice"). The bytes go through pics.js's IndexedDB cache
-     (Pics.blob). Only book discussions (like pictures): not the circle chat, not private books.
+     Safari's MP4/AAC, .ogg), or '<circle>/_c/<me>/<message id>.webm' for a message with no book (b: '_c'), in the
+     pictures' private bucket 'pics': the same readers, deleters and caps (one of the 30 a day, bytes in the circle's
+     200 MB "pictures and voice"). The bytes go through pics.js's IndexedDB cache (Pics.blob). In «المجلس» a voice
+     note carries the box's tag (ref, b, ch from V.mjWhere) like words do; never on private books.
 
    In the box (Voice.tile, beside 📷): hold 🎙 to record, let go to send, slide away to cancel; a tap starts a
    recording with «إلغاء» and send buttons. 3 minutes at most (then it is sent). The mic is asked for on the first use;
@@ -50,7 +51,8 @@
   Voice.hideText = (m) => !!(m && m.aud && m.pt);
   // in a quote, a reply's line, the inbox: «🎙 رسالة صوتية ٠:٤٢» ('' when it isn't one)
   Voice.quote = (m) => (m && m.aud ? `${Voice.standIn()}${Voice.ok(m) ? ' ' + Voice.time(m.aud.sec) : ''}` : '');
-  Voice.can = (b) => !!(A.Pics && A.Pics.can(b));
+  // a circle book (as pictures), or no book at all ('_c': the circle's «عام» of «المجلس»; its files in '<circle>/_c/')
+  Voice.can = (b) => !!(A.Pics && (b === '_c' ? P.pics && D.canWrite() : A.Pics.can(b)));
 
   /* ---------- words ---------- */
   const howTo = () =>
@@ -234,15 +236,18 @@
     }
     if (u && u.today + 1 > u.dayMax) return U.toast(dayMsg(), 'warn'), false;
     if (u && u.bytes + st.blob.size > u.max) return U.toast(fullMsg(), 'warn'), false;
+    // «المجلس»: the box's tag as it is now (majlis.js: b and ch for older apps, ref for the tag), as a text message
+    const to = st.mj && V.mjWhere ? V.mjWhere(st.key) : { b: st.b, ch: st.ch, ref: null };
+    if (!Voice.can(to.b)) return U.toast(goneMsg(), 'warn'), false;
     const mid = D.newId();
-    const path = `${P.pics.circle()}/${st.b}/${S.me}/${mid}.${st.ext}`;
+    const path = `${P.pics.circle()}/${to.b}/${S.me}/${mid}.${st.ext}`;
     const re = V.replyTo && V.replyTo.key === st.key ? V.replyTo.mid : '';
     let up = false, tried = false;
     try {
       await P.pics.upload(path, st.blob, EXT[st.ext]);
       up = true;
       tried = true;
-      await D.set(`msgs/${mid}`, { b: st.b, ch: st.ch, by: S.me, text: Voice.standIn(), pt: 1, at: U.nowIso(), re, react: {}, aud: { p: path, sec: Math.max(1, Math.round(st.sec)), kb: Math.max(1, Math.round(st.blob.size / 1024)) } });
+      await D.set(`msgs/${mid}`, Object.assign({ b: to.b, ch: to.ch, by: S.me, text: Voice.standIn(), pt: 1, at: U.nowIso(), re, react: {}, aud: { p: path, sec: Math.max(1, Math.round(st.sec)), kb: Math.max(1, Math.round(st.blob.size / 1024)) } }, to.ref ? { ref: to.ref } : {}));
     } catch (e) {
       console.warn('send voice', e);
       let there = false;
@@ -259,6 +264,7 @@
     }
     LOCAL.set(path, st.blob); // what I sent plays from these bytes (no download)
     if (re) V.replyTo = null;
+    if (to.ref && V.mjSent) V.mjSent(st.key); // the box goes back to the filter's tag, as after words
     return true;
   };
 
@@ -283,7 +289,8 @@
   V.actions['vrec-x'] = () => REC && REC.mode !== 'busy' && drop(REC);
   V.actions['vrec-send'] = () => REC && finish(REC, true);
   const begin = (t, e) => {
-    const st = { key: t.dataset.vk, b: t.dataset.b, ch: t.dataset.ch || 'gen', mode: e ? 'hold' : 'tap', downAt: performance.now(), x: e ? e.clientX : 0, y: e ? e.clientY : 0, pid: e ? e.pointerId : null, away: false };
+    const f = t.closest('form[data-send]');
+    const st = { key: t.dataset.vk, b: t.dataset.b, ch: t.dataset.ch || 'gen', mj: !!(f && f.dataset.stream), mode: e ? 'hold' : 'tap', downAt: performance.now(), x: e ? e.clientX : 0, y: e ? e.clientY : 0, pid: e ? e.pointerId : null, away: false };
     REC = st;
     leave(); // nothing plays while recording
     V.render();
