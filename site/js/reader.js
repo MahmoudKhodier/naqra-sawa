@@ -3687,6 +3687,7 @@
   /* The eye («what shows on the pages») sits in the dock upright; sideways it goes up the other rail beside «أأ»
      (both are about how the page looks), so the tools rail keeps its room for the slider. */
   function placeEye() {
+    placePics();
     const w = st && st.root && st.root.querySelector('.tool-eye-w');
     if (!w) return;
     if (st.land) {
@@ -3695,6 +3696,22 @@
     } else {
       const row = st.root.querySelector('.rd-botrow');
       if (w.parentNode !== row) row.insertBefore(w, row.querySelector('.rd-tools'));
+    }
+  }
+
+  /* «صور الكتاب» (🖼): held sideways it sits under the tools in their rail (more room there, owner 2026-12-05), a tile
+     like them; upright in the top bar beside ☰ */
+  function placePics() {
+    const b = st && st.root && st.root.querySelector('#rd-picsb');
+    if (!b) return;
+    if (st.land) {
+      const tools = st.root.querySelector('.rd-tools');
+      if (tools && b.parentNode !== tools) tools.appendChild(b);
+      b.className = 'tool rd-picsb';
+    } else {
+      const acts = st.root.querySelector('.rd-top .rd-acts');
+      if (acts && b.parentNode !== acts) acts.insertBefore(b, acts.querySelector('[data-act="panel"]'));
+      b.className = 'ib rd-picsb';
     }
   }
 
@@ -4515,8 +4532,13 @@
           else renderPanel();
         }
       }
-      // the book's pictures inside the panel (pics.js: chips, «اعرض الكل», a tile, a locked tile)
-      else if (/^(ptab-f|ptab-more|ptab-open|pic-lock)$/.test(act) && A.V.actions && A.V.actions[act]) A.V.actions[act](t);
+      // the book's pictures inside the panel (pics.js: chips, «اعرض الكل», a tile, a locked tile); the click stops
+      // here: a chip re-draws the panel, and the app's own dispatcher (v-core) would see the button gone from
+      // #reader and run it a second time
+      else if (/^(ptab-f|ptab-more|ptab-open|pic-lock)$/.test(act) && A.V.actions && A.V.actions[act]) {
+        e.stopPropagation();
+        A.V.actions[act](t);
+      }
       else if (act === 'mk-nospoil') {
         U.store.set('noSpoil', !(A.V.noSpoil && A.V.noSpoil()));
         redrawOverlays();

@@ -683,9 +683,11 @@ const viewerMenu = async (p) => {
       await until(a, 'thumbs', () => [...document.querySelectorAll('#rd-panel .pg-it img')].slice(0, 4).every((i) => i.complete && i.naturalWidth > 0), null, 20000);
       await pic(a, 'p-reader-allpics-phone-light');
       // a chip redraws the panel in place (still «الصور»)
+      await a.evaluate(() => { window.__pf = 0; const f = window.A.V.actions["ptab-f"]; window.A.V.actions["ptab-f"] = (x) => (window.__pf++, f(x)); });
       await a.click('#rd-panel .ptab-chips .chip[data-f="book"]');
       await until(a, 'chip on', () => { const c = document.querySelector('#rd-panel .ptab-chips .chip[data-f="book"]'); return c && c.classList.contains('on'); });
       assert((await a.$$eval('#rd-panel .ps-sec', (x) => x.map((e) => e.dataset.k))).join() === 'book', 'the chip did not filter');
+      assert((await a.evaluate(() => window.__pf)) === 1, 'the chip ran ' + (await a.evaluate(() => window.__pf)) + ' times');
       await a.click('#rd-panel .ptab-chips .chip[data-f=""]');
       await T(300);
       // the search keeps the keyboard (the list only)
@@ -712,6 +714,7 @@ const viewerMenu = async (p) => {
       await a.setViewportSize({ width: 844, height: 390 });
       await T(900);
       assert(await a.$eval('#rd-picsb', (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.bottom <= innerHeight + 1; }), 'the 🖼 is cut sideways');
+      assert(await a.$eval('#rd-picsb', (e) => !!e.closest('.rd-tools') && e.classList.contains('tool')), 'sideways the 🖼 is not in the tools rail');
       await pic(a, 'p-reader-allpics-btn-land-light');
       await a.click('#rd-picsb');
       await a.waitForSelector('#rd-panel:not([hidden]) .rp-allpics .pg-it');
