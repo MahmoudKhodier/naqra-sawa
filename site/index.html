@@ -1702,6 +1702,19 @@ button.bp-fc-p::after { content: ""; position: absolute; inset: -11px -6px; }
 .notes-ch { min-width: 0; max-width: 100%; }
 .notes-ch span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46vw; }
 .notes-ch.on { border-color: var(--lapis); color: var(--lapis); background: var(--lapis-s); }
+/* c53-N1: the kinds are the one row of chips; the chapter (start, a menu ▾) and the order (end, a toggle) are a quiet
+   line of the list's own under them: smaller edged pills in the second ink, 36px to the eye and 44px to the finger */
+.notes-bar { gap: 10px; margin-bottom: 12px; }
+.notes-sub { flex-wrap: nowrap; align-items: center; gap: 8px; }
+.notes-sub .pill { position: relative; flex: none; min-height: 36px; padding: 0 12px; gap: 6px; border-width: 1px; color: var(--ink2); font-weight: 600; }
+.notes-sub .pill::after { content: ""; position: absolute; inset: -4px 0; }
+.notes-sub .pill .ic { width: 16px; height: 16px; color: var(--ink3); }
+.notes-sub .notes-ch { flex: 0 1 auto; min-width: 0; }
+.notes-sub .notes-ch span { max-width: none; min-width: 0; }
+.notes-sub .notes-ch .ic { width: 14px; height: 14px; margin-inline-start: -2px; }
+.notes-sub .notes-ch.on .ic { color: inherit; }
+.notes-sub .notes-sort { margin-inline-start: auto; }
+.notes-none { padding-block: 24px; }
 .rp-ch { display: flex; gap: 8px; align-items: baseline; }
 .rp-ch .hd-i { transform: translateY(1px) rotate(45deg); }
 /* «التقدّم»: names stay put, the portions scroll inside the card (a fade says there's more) */

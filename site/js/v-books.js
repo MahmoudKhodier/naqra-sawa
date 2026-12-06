@@ -1234,6 +1234,7 @@
   function notesTab(b, opts) {
     const f = opts.nf || 'all';
     let list = [...S.notes.values()].filter((n) => n.b === b.id && n.kind !== 'take');
+    const any = list.length;
     const chs = chaptersOf(b);
     const ch = opts.nc ? chs.find((x) => x.c.id === opts.nc) : null;
     if (ch) list = list.filter((n) => n.page >= ch.from && n.page <= ch.to);
@@ -1242,9 +1243,18 @@
     if (f !== 'all') list = list.filter((n) => V.kindOf(n) === f);
     const sort = opts.ns || 'page';
     list.sort((x, y) => (sort === 'page' ? x.page - y.page || String(x.at).localeCompare(String(y.at)) : String(y.at).localeCompare(String(x.at))));
+    const open = `<button class="btn" data-act="read" data-b="${esc(b.id)}">${L('افتح الكتاب', 'Open the book')}</button>`;
+    // c53-N1: a book nobody has written on yet: no filters over nothing, only the empty card
+    if (!any && !ch && f === 'all') return V.empty(L('مفيش ملاحظات هنا لسه', 'No notes here yet', 'لا توجد ملاحظات هنا بعد'), L('افتح الكتاب واستخدم «ظلّل» أو «ملاحظة» من تحت.', 'Open the book and use Highlight or Note at the bottom.', 'افتح الكتاب واستخدم «ظلّل» أو «ملاحظة» في الأسفل.'), open);
+    // c53-N1: the kinds are the one row of chips (it slides); the chapter and the order are the list's own quiet
+    // line under it: the chapter on the start side (a menu, ▾), the order on the end side (a toggle)
+    const chPill = chs.length ? `<button class="pill ghost notes-ch${ch ? ' on' : ''}" data-act="notes-ch" data-b="${esc(b.id)}" aria-haspopup="menu">${A.Hd.icon(1)}<span dir="auto">${ch ? esc(A.Hd.short(A.Hd.title(ch.c))) : L('كل الفصول', 'All chapters', 'كل الفصول')}</span>${icon('down')}</button>` : '';
+    const sortPill = `<button class="pill ghost notes-sort" data-act="notes-s" data-b="${esc(b.id)}">${icon(sort === 'page' ? 'list' : 'clock')}<span>${sort === 'page' ? L('بالصفحة', 'By page') : L('الأحدث', 'Newest')}</span></button>`;
+    // a filter that leaves nothing says so, and the filters stay above it
+    const none = ch ? L('مفيش ملاحظات في الفصل ده', 'No notes in this chapter', 'لا ملاحظات في هذا الفصل') : L('مفيش ملاحظات من النوع ده', 'No notes of this kind', 'لا ملاحظات من هذا النوع');
     return `<div class="notes-bar">${kinds}
-      <div class="notes-sub"><button class="pill ghost" data-act="notes-s" data-b="${esc(b.id)}">${icon(sort === 'page' ? 'list' : 'clock')}<span>${sort === 'page' ? L('بالصفحة', 'By page') : L('الأحدث', 'Newest')}</span></button>${chs.length ? `<button class="pill ghost notes-ch${ch ? ' on' : ''}" data-act="notes-ch" data-b="${esc(b.id)}">${A.Hd.icon(1)}<span dir="auto">${ch ? esc(A.Hd.short(A.Hd.title(ch.c))) : L('كل الفصول', 'All chapters', 'كل الفصول')}</span></button>` : ''}</div></div>
-      ${list.length ? `<div class="ngrid">${list.map((n) => V.noteCard(n)).join('')}</div>` : V.empty(L('مفيش ملاحظات هنا لسه', 'No notes here yet', 'لا توجد ملاحظات هنا بعد'), L('افتح الكتاب واستخدم «ظلّل» أو «ملاحظة» من تحت.', 'Open the book and use Highlight or Note at the bottom.', 'افتح الكتاب واستخدم «ظلّل» أو «ملاحظة» في الأسفل.'), `<button class="btn" data-act="read" data-b="${esc(b.id)}">${L('افتح الكتاب', 'Open the book')}</button>`)}`;
+      <div class="notes-sub">${chPill}${sortPill}</div></div>
+      ${list.length ? `<div class="ngrid">${list.map((n) => V.noteCard(n)).join('')}</div>` : `<div class="empty sm notes-none"><span class="star8 faint"></span><b>${none}</b></div>`}`;
   }
   // the notes' filters change in place, like the tabs
   const notesOpts = (b, patch) => {
