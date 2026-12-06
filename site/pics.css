@@ -254,3 +254,12 @@
 .pxv-meta { gap: 6px 8px; }
 .pxv-who { display: inline-flex; align-items: center; gap: 6px; }
 .pxv-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 99px; border: 1px solid rgb(255 255 255 / .2); background: rgb(255 255 255 / .07); color: #e4dfd4; }
+
+/* ---- G8 (climb 53, round 5): every picture in the «الصور» tab is one shape, 4:5 (a page's own shape), with or without a
+   caption, so a row's crops are even. Every tile is the same card (edge, lip); the caption band sits under the picture,
+   and the tiles of a row stretch to one height, so the band is one height across the row (empty under a tile with no
+   caption; no band at all in a row with no captions) ---- */
+#screen .ptab .pg-cell { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--card); box-shadow: var(--lip); }
+#screen .ptab .pg-cell > .pg-it { flex: none; aspect-ratio: 4 / 5; border: 0; border-radius: 0; box-shadow: 0 1px 0 var(--line); }
+#screen .ptab .pg-cap { flex: 1 0 auto; border-top: 0; }
+#screen .ptab .pg-cell:has(> .pg-it:focus-visible) { outline: 2px solid var(--lapis); outline-offset: 2px; }
