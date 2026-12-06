@@ -1733,6 +1733,14 @@ button.bp-fc-p::after { content: ""; position: absolute; inset: -11px -6px; }
    in a muted ink (≥3:1 on the card, light and dark). React and reply keep the firmer edge, the fill and the lip */
 .ncard .nc-acts .nc-end .pill.icon.ghost[data-nid] { background: transparent; border: 1px solid var(--line); box-shadow: none; color: color-mix(in srgb, var(--ink3) 70%, var(--card)); }
 .ncard .nc-acts .nc-end .pill.icon.ghost[data-nid] .ic { width: 16px; height: 16px; }
+/* c53-N9: on a 360px phone a card with all five buttons (mine, reacted) ran 2–10px too wide and dropped page, share
+   and edit to a second row. There the row keeps one line: 4px between buttons (each still a whole 44px target), no
+   spacer (the end group already pushes itself to the far side), and react and reply 10px inside their ends (were 14) */
+@media (max-width: 380px) {
+  .ncard footer.nc-acts, .circle-body .ncard footer.nc-acts, .ncard footer.nc-acts .nc-end, .circle-body .ncard footer.nc-acts .nc-end { column-gap: 4px; }
+  .ncard footer.nc-acts > .nc-gap { display: none; }
+  .ncard footer.nc-acts .pill:is(.rxp, .nc-reply), .circle-body .ncard footer.nc-acts .pill:is(.rxp, .nc-reply) { padding-inline: 10px; gap: 4px; }
+}
 .notes-none { padding-block: 24px; }
 .rp-ch { display: flex; gap: 8px; align-items: baseline; }
 .rp-ch .hd-i { transform: translateY(1px) rotate(45deg); }
