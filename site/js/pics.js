@@ -1436,8 +1436,9 @@
       .map((s) => {
         const open = ts.open.has(s.k) || !!ts.q.trim();
         const list = open ? s.list : s.list.slice(0, SHOW);
-        // the chapter isolated (<bdi>): an Arabic chapter name no longer turns an English «Chapter › Portion 1» around
-        const t = s.c ? `<span class="ps-c"><bdi>${esc(s.c)}</bdi> ›</span> ${esc(s.w)}` : esc(s.t);
+        // the chapter isolated (<bdi>): an Arabic chapter name no longer turns an English «Chapter › Portion 1» around.
+        // G6: between them a chevron that turns with the page (‹ in Arabic, › in English), not a «›» that points back in RTL
+        const t = s.c ? `<span class="ps-c"><bdi>${esc(s.c)}</bdi>${icon('fwd', 'flip-rtl ps-sep')}</span>${esc(s.w)}` : esc(s.t);
         return `<section class="ps-sec" data-k="${esc(s.k)}"><h3 class="ps-h">${s.ch ? `${A.Hd ? A.Hd.icon(1) : ''}` : ''}<span class="ps-t"${s.c ? "" : " dir=\"auto\""}>${t}</span><small>${L.num(s.list.length)}</small></h3>
           <div class="pg-grid">${list.map(cell).join('')}</div>
           ${list.length < s.list.length ? `<button type="button" class="btn ghost sm ps-more" data-act="ptab-more" data-b="${esc(bid)}" data-k="${esc(s.k)}">${L(`اعرض الكل (${L.num(s.list.length)})`, `Show all (${s.list.length})`, `اعرض الكل (${L.num(s.list.length)})`)}</button>` : ''}</section>`;

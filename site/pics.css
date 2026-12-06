@@ -237,6 +237,8 @@
 .ptab-list { gap: 22px; }
 .ps-sec { gap: 10px; }
 .ps-c { color: var(--ink3); font-weight: 600; }
+/* G6: the chapter › portion chevron turns with the page (.flip-rtl) */
+.ps-c .ps-sep { width: 12px; height: 12px; margin-inline: 4px; vertical-align: -1px; stroke-width: 2.4; }
 .ptab-none { padding: 4px 0; }
 .pg-empty { display: grid; justify-items: center; gap: 4px; padding: 24px 16px 20px; text-align: center; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); }
 .pg-empty-ic { width: 52px; height: 52px; margin-bottom: 6px; display: grid; place-items: center; border-radius: 16px; background: color-mix(in srgb, var(--k-pic) 14%, var(--card)); color: var(--k-pic-t); }

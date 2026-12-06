@@ -311,7 +311,10 @@ const viewerMenu = async (p) => {
       const s = await tabState(a);
       assert(s.chips.length === 4 && /الفصل الأول/.test(s.chips[2]) && /الفصل الثاني/.test(s.chips[3]), 'chips: ' + s.chips.join(' | '));
       const t = s.secs.map((x) => x.t);
-      assert(t[0] === 'الكتاب كله' && /الفصل الأول › الورد/.test(t[1]) && /الفصل الأول › الورد/.test(t[2]) && /الفصل الثاني › الورد/.test(t[3]), 'sections: ' + t.join(' / '));
+      assert(t[0] === 'الكتاب كله' && /الفصل الأول ?الورد/.test(t[1]) && /الفصل الأول ?الورد/.test(t[2]) && /الفصل الثاني ?الورد/.test(t[3]), 'sections: ' + t.join(' / '));
+      // c53-G6: between chapter and portion a chevron that points forward in Arabic (flipped), not a «›»
+      const sep = await a.evaluate(() => { const i = document.querySelector('.ps-h .ps-c .ps-sep'); return i ? getComputedStyle(i).transform : 'none'; });
+      assert(/matrix\(-1/.test(sep), 'separator not flipped in RTL: ' + sep);
       await pic(a, 'p-tab-chapters-phone-light');
       return t.join(' / ');
     });
