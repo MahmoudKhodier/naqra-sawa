@@ -503,14 +503,13 @@
       dones.push(doneAll);
       const here = myAt >= c.p && myAt <= end;
       const last = mine[mine.length - 1];
-      const subs = all.filter((h) => h.l === 2 && h.p >= c.p && h.p <= end).length;
       const inside = [...at.entries()].filter(([, p]) => p >= c.p && p <= end).map(([u]) => u);
       // who is in this chapter now: at the end of its portions' row (a done chapter says done once: its green bar
       // and ✓ chips, no «خلّصته» line)
       const faces = inside.length ? `<span class="wl-avs wch-avs">${inside.slice(0, 4).map((u) => D.avatar(u, 'xs')).join('')}${inside.length > 4 ? `<i>+${L.num(inside.length - 4)}</i>` : ''}</span>` : '';
-      // the foot (book-r3-8): the chapter I'm in says the pages left and its day, one to come only its day (its pages
-      // are in the header), a done one nothing; then how many sections it holds
-      const foot = doneAll ? '' : [here && read < total ? L(`فاضل ${L.count(total - read, 'page')}`, `${total - read} pages left`, `بقي ${L.count(total - read, 'page')}`) : '', last ? L(`يخلص ${L.dayShort(last.due)}`, `ends ${L.dayShort(last.due)}`, `ينتهي ${L.dayShort(last.due)}`) : '', subs ? L(subs === 1 ? 'مبحث واحد' : subs === 2 ? 'مبحثين' : `${L.num(subs)} ${subs <= 10 ? 'مباحث' : 'مبحث'}`, `${subs} section${subs > 1 ? 's' : ''}`, subs === 1 ? 'مبحث واحد' : subs === 2 ? 'مبحثان' : `${L.num(subs)} ${subs <= 10 ? 'مباحث' : 'مبحثًا'}`) : ''].filter(Boolean);
+      // the foot, one fact (climb 53 [P5]): the chapter I'm in says the pages left of it, one to come the day it ends
+      // (its pages are in the header), a done one nothing; its sections are in the portion sheet's «في الورد ده»
+      const foot = doneAll ? [] : [here && read < total ? L(`فاضل ${L.count(total - read, 'page')}`, `${total - read} pages left`, `بقي ${L.count(total - read, 'page')}`) : last ? L(`يخلص ${L.dayShort(last.due)}`, `ends ${L.dayShort(last.due)}`, `ينتهي ${L.dayShort(last.due)}`) : ''].filter(Boolean);
       const chip = (w) => {
         const k = cls(w);
         return `<button class="wch-w ${k === 'done' ? 'done' : k.startsWith('cur') ? 'now' : k.includes('late') ? 'late' : ''}" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${k === 'done' ? '✓ ' : ''}${L('الورد', 'Portion', 'الورد')} ${L.num(w.n)}</button>`;

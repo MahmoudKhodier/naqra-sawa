@@ -6508,6 +6508,12 @@ button.wm-c:hover { border-color: var(--line); }
 .wsheet .ws-more summary { color: var(--ink2); font-weight: 600; }
 .wsheet .ws-more summary > .ic:first-child { background: var(--card2); color: var(--ink2); box-shadow: inset 0 0 0 1px var(--line); }
 .wsheet .ws-more[open] summary { color: var(--ink); }
+/* [P5] a chapter card's head: its pages always at the end of the title's first line (a long title wraps under itself,
+   never pushing «ص ٢٤–٣٠» to a line of its own); the diamond and the pages sit on that first line */
+.wch-h { flex-wrap: nowrap; align-items: flex-start; }
+.wch-h span { flex: 1 1 0; }
+.wch-h > .hd-i.l1 { margin-top: 6px; }
+.wch-h small { flex: none; margin-inline-start: 0; line-height: calc(var(--fs-body) * 1.5); }
 /* ---- climb 52 r7: «الحلقة» (circle-r7-N); scoped to the circle's screens and sheets ---- */
 /* circle-r7-1: the chat's top edge never slices or washes a line of words: what lies across it in the cut row (each
    line of words, a face, a pill, a picture) is masked whole (--cut, set from the scroll in v-circle.js fitChat), so
