@@ -406,11 +406,26 @@
     // on the book's own page a tab changes in place: only its part is drawn again, the page doesn't jump
     if (V.state.route === 'book-' + a.dataset.b && !a.closest('.sheet')) {
       V.state.opts = Object.assign({}, V.state.opts, { ch: undefined }, opts);
-      return V.render();
+      V.render();
+      return bpTabsUp();
     }
     V.go('book-' + a.dataset.b, opts);
   };
 
+  /* c53-T9: a tap on a tab brings the tab row up to just under the top bar when the book's header still shows above
+     it, so the tab's own content fills the screen; scrolling up shows the header again */
+  function bpTabsUp() {
+    const tr = document.querySelector('.bookpage > .bp-tabrow');
+    if (!tr) return;
+    const sc0 = document.getElementById('screen');
+    const sc = sc0 && sc0.scrollHeight > sc0.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(sc0).overflowY) ? sc0 : null;
+    const hud = document.getElementById('hud');
+    const top = sc ? sc.getBoundingClientRect().top : hud && /sticky|fixed/.test(getComputedStyle(hud).position) ? Math.max(0, hud.getBoundingClientRect().bottom) : 0;
+    const dy = tr.getBoundingClientRect().top - top - 8;
+    if (dy <= 4) return;
+    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    (sc || window).scrollBy({ top: dy, behavior });
+  }
   /* The book page's title: smaller as it gets longer; a very long one shows three lines, a tap shows it all. */
   const titleSize = (t) => {
     const n = Array.from(String(t || '')).length;
