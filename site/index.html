@@ -6502,6 +6502,18 @@ button.wm-c:hover { border-color: var(--line); }
 .bookpage .bp-card > .bp-track { min-height: 22px; }
 .bookpage .bp-card > .bp-prog + .bp-track { margin-top: -2px; }
 .bookpage .bp-card > .bp-actions { margin-top: 4px; }
+/* c53-T2: the status tag and the pages share the row with ✏️ (no line of its own for the pages), the title and the
+   author under them; the cover a little smaller, so the hero is as tall as the cover */
+.bookpage .bp-top { gap: 12px; }
+.bookpage .bp-top .cover.bp { width: 60px; }
+@media (min-width: 700px) { .bookpage .bp-top .cover.bp { width: 104px; } }
+.bookpage .bp-tagrow { gap: 8px; min-width: 0; }
+.bookpage .bp-tagrow > .bp-tag { flex: none; }
+.bookpage .bp-tagrow > .bp-meta { flex: 0 1 auto; align-self: auto; min-width: 0; margin: 0; font-size: var(--fs-cap); font-weight: 600; color: var(--ink3); }
+.bookpage .bp-info { gap: 2px; }
+.bookpage .bp-tagrow .ib.bp-edit { width: 30px; height: 30px; }
+.bookpage .bp-tagrow .ib.bp-edit::after { inset: -7px; }
+.bookpage .bp-tagrow .ib.bp-edit .ic { width: 16px; height: 16px; }
 /* book-r7-10: the book's ⋯: an icon's tint says what kind of thing it is, by the app's own colours: «اعزم صاحب» gold
    (the circle and invites), «الفهرس» the headings' brown, «بداية جديدة» jade, «مش هكمّل دلوقتي» grey (a quiet step
    back); the rest stay lapis, delete stays red */
