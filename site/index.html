@@ -6514,6 +6514,10 @@ button.wm-c:hover { border-color: var(--line); }
 .bookpage .bp-tagrow .ib.bp-edit { width: 30px; height: 30px; }
 .bookpage .bp-tagrow .ib.bp-edit::after { inset: -7px; }
 .bookpage .bp-tagrow .ib.bp-edit .ic { width: 16px; height: 16px; }
+/* c53-T3: «كتبنا» and «💬 المجلس» share the top row (the same spacing «كتبنا» had alone, book-r7-8) */
+.bookpage > .bp-bar { margin: -10px 0 10px; }
+.bookpage > .bp-bar > .back { margin: 0; min-height: 40px; padding-block: 4px; position: relative; }
+.bookpage > .bp-bar > .back::after { content: ""; position: absolute; inset: -2px 0; }
 /* book-r7-10: the book's ⋯: an icon's tint says what kind of thing it is, by the app's own colours: «اعزم صاحب» gold
    (the circle and invites), «الفهرس» the headings' brown, «بداية جديدة» jade, «مش هكمّل دلوقتي» grey (a quiet step
    back); the rest stay lapis, delete stays red */

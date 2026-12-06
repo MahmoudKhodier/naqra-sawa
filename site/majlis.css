@@ -92,19 +92,19 @@
 .mj-pk-pg input { width: 6em; min-height: 40px; text-align: center; }
 .mj-pk-pg .btn { flex: none; min-height: 40px; }
 
-/* the book page's «💬 المجلس N»: an edged pill at the end of the tabs' row (the tabs keep their underline) */
-.bp-tabrow { display: flex; align-items: center; gap: 8px; border-bottom: 2px solid var(--line); margin-bottom: 16px; min-width: 0; }
+/* the book page's «💬 المجلس N» (c53-T3): a named edged pill at the end of the back pill's row, as tall as «كتبنا»
+   (beside the four tabs it had room for 💬 only); the tabs' row holds the tabs alone (they keep their underline) */
+.bp-tabrow { display: flex; align-items: center; border-bottom: 2px solid var(--line); margin-bottom: 16px; min-width: 0; }
 .bp-tabrow > .tabs { flex: 1 1 auto; min-width: 0; border-bottom: 0; margin-bottom: 0; }
-.bp-tabrow > .bp-mj { flex: none; gap: 4px; min-height: 40px; padding: 0 12px; margin-bottom: 4px; font-size: var(--fs-body); }
+.bp-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.bp-bar > .bp-mj { flex: none; gap: 6px; min-height: 40px; padding: 0 14px 0 12px; border-radius: 999px; font-size: var(--fs-body); font-weight: 600; color: var(--ink2); border: 1.5px solid var(--line); box-shadow: var(--lip); }
+.bp-bar > .bp-mj::after { content: ""; position: absolute; inset: -2px 0; }
 .bp-mj .nv-b { position: static; margin-inline-start: 2px; }
-/* book-r4-10: the app's line bubble (as «مجلس الورد»), the same in light and dark; the tabs' 44px height */
-.bp-tabrow > .bp-mj { min-height: 44px; }
-.bp-mj > .ic { width: 20px; height: 20px; }
-/* phones: with «الصور» there are four tabs, so the button is 💬 (+ its count) and the tabs sit closer (its name stays in aria-label) */
+/* book-r4-10: the app's line bubble (as «مجلس الورد»), the same in light and dark */
+.bp-mj > .ic { width: 20px; height: 20px; color: var(--lapis); }
+/* phones: four tabs (with counts) share the row, so they sit closer */
 @media (max-width: 480px) {
-  .bp-tabrow { gap: 4px; }
-  .bp-tabrow > .bp-mj { min-width: 44px; padding: 0 8px; justify-content: center; }
-  .bp-mj .bp-mj-t { display: none; }
   .bp-tabrow > .tabs { gap: 0; }
   .bp-tabrow > .tabs .tab { padding-inline: 6px; }
 }
+@media (max-width: 380px) { .bp-tabrow > .tabs .tab { padding-inline: 4px; } }

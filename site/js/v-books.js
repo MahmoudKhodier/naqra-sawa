@@ -336,7 +336,8 @@
     // «الصور» (R3, pics.js): a 5th tab beside «التقدّم» (owner's pick «ب»)
     const picN = A.Pics && A.P.pics ? A.Pics.n(b.id) : -1;
     if (picN >= 0) tabs.push(['pics', 'image', L('الصور', 'Pictures', 'الصور')]);
-    // «💬 المجلس N»: the circle's «المجلس» showing this book's messages (N = its unread ones); none for a private book
+    // «💬 المجلس N»: the circle's «المجلس» showing this book's messages (N = its unread ones); none for a private book.
+    // c53-T3: a named pill at the end of the back pill's row (the tabs' row was too full for its name, so it was a bare 💬)
     const talkUnread = V.mjUnread ? V.mjUnread({ b: b.id }) : 0;
     const mjBtn = D.isPrivate(b.id) || !V.openMajlis ? '' : `<button class="btn ghost bp-mj" data-act="majlis" data-b="${esc(b.id)}" aria-label="${L('مجلس الكتاب', 'The book’s Majlis', 'مجلس الكتاب')}${talkUnread ? ` • ${L.count(talkUnread, 'msg')}` : ''}">${icon('chat')}<span class="bp-mj-t">${L('المجلس', 'Majlis', 'المجلس')}</span>${talkUnread ? `<i class="nv-b" aria-hidden="true">${L.num(Math.min(talkUnread, 99))}</i>` : ''}</button>`;
     const noteCount = [...S.notes.values()].filter((n) => n.b === b.id && n.kind !== 'take').length;
@@ -344,7 +345,7 @@
     // empty bar and «ابدأ القراية» say it, so the line starts with the book's time
     const timeLine = b.pages || G.forecast(b) ? `<span class="bp-time">${b.pages ? `<span class="bp-left">${icon('clock')}${pct > 0 && pct < 1 ? L(`فاضل ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`, `${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} left`, `بقي ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`) : L(`الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`, `The whole book: ${G.timeText(G.minutesFor(sp.n))}`, `الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`)}</span>` : ''}${bpForecast(b)}</span>` : '';
     return `<div class="bookpage">
-      <button class="back" data-go="books">${icon('back', 'flip')}<span>${L('كتبنا', 'Our books')}</span></button>
+      <div class="bp-bar"><button class="back" data-go="books">${icon('back', 'flip')}<span>${L('كتبنا', 'Our books')}</span></button>${mjBtn}</div>
       <header class="bp-hero">
         <div class="bp-top">
           ${V.coverTap(V.cover(b, 'bp'), b.title)}
@@ -370,7 +371,7 @@
       </header>
       <div class="bp-tabrow"><nav class="tabs" role="tablist">${tabs
         .map(([k, ic, t]) => `<button role="tab" class="tab${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-act="book-tab" data-b="${esc(b.id)}" data-tab="${k}">${icon(ic)}<span>${t}</span>${k === 'notes' && noteCount ? `<small>${L.num(noteCount)}</small>` : ''}${k === 'pics' && picN > 0 ? `<small>${L.num(picN)}</small>` : ''}</button>`)
-        .join('')}</nav>${mjBtn}</div>
+        .join('')}</nav></div>
       ${mjBtn && A.Sess ? A.Sess.bookLine(b.id) : ''}
       <section class="tabpane">${tab === 'plan' ? planTab(b) : tab === 'notes' ? notesTab(b, opts) : tab === 'pics' && picN >= 0 ? A.Pics.tabHtml(b.id) : peopleTab(b)}</section>
     </div>`;

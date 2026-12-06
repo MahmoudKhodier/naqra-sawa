@@ -224,13 +224,13 @@ const viewerMenu = async (p) => {
       await openTab(a, bid);
       const tabs = await a.$$eval('.bookpage nav.tabs [role="tab"]', (x) => x.map((e) => e.dataset.tab));
       assert(tabs.join() === 'plan,notes,people,pics', 'tabs: ' + tabs.join());
-      // «النقاش» left the tabs for «💬 المجلس» at the end of the same row (round 50); the row fits, no sideways slide
-      const row = await a.$eval('.bookpage .bp-tabrow', (r) => {
+      // «النقاش» left the tabs for «💬 المجلس» (round 50), a named pill beside «كتبنا» since c53-T3; the page doesn't slide
+      const row = await a.$eval('.bookpage .bp-bar', (r) => {
         const btn = r.querySelector(':scope > .bp-mj[data-act="majlis"]'), rr = r.getBoundingClientRect();
         const out = btn ? btn.getBoundingClientRect() : null;
         return { btn: !!btn, inside: !!out && out.left >= rr.left - 1 && out.right <= rr.right + 1, page: document.documentElement.scrollWidth <= innerWidth + 1 };
       });
-      assert(row.btn && row.inside && row.page, 'the «المجلس» button beside the tabs: ' + JSON.stringify(row));
+      assert(row.btn && row.inside && row.page, 'the «المجلس» button beside «كتبنا»: ' + JSON.stringify(row));
       const t = await a.textContent('#screen .ptab');
       assert(/لسه مفيش صور/.test(t) && (await a.$('#screen .ptab [data-act="pic-add"]')), 'empty tab: ' + t);
       return 'four tabs + «المجلس»';
@@ -587,11 +587,11 @@ const viewerMenu = async (p) => {
       return `${g.name} (${srv.n} bytes), web «${dl.suggestedFilename()}»`;
     });
 
-    await step('360px: the four tabs (counts on «الصور» and «الملاحظات») and «💬 المجلس» share one row, every tab whole', async () => {
+    await step('360px: the four tabs (counts on «الصور» and «الملاحظات») fit one row, every tab whole; «💬 المجلس» whole beside «كتبنا»', async () => {
       await a.setViewportSize({ width: 360, height: 780 });
       await openTab(a, bid);
       const r = await a.$eval('.bookpage .bp-tabrow', (row) => {
-        const nav = row.querySelector('nav.tabs'), q = nav.getBoundingClientRect(), btn = row.querySelector('.bp-mj').getBoundingClientRect(), rr = row.getBoundingClientRect();
+        const nav = row.querySelector('nav.tabs'), q = nav.getBoundingClientRect(), btn = document.querySelector('.bookpage .bp-bar > .bp-mj').getBoundingClientRect(), rr = document.querySelector('.bookpage .bp-bar').getBoundingClientRect();
         const cut = [...nav.querySelectorAll('[role="tab"]')].filter((t) => { const b = t.getBoundingClientRect(); return b.left < q.left - 1 || b.right > q.right + 1; }).map((t) => t.dataset.tab);
         return { cut, w: [nav.scrollWidth, nav.clientWidth, Math.round(btn.width)], slides: nav.scrollWidth > nav.clientWidth + 1, btn: btn.left >= rr.left - 1 && btn.right <= rr.right + 1, page: document.documentElement.scrollWidth <= innerWidth + 1 };
       });

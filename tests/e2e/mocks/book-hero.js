@@ -120,7 +120,7 @@
       page.querySelectorAll('.bp-hero, .bp-actions').forEach((e) => e.remove());
       const d = document.createElement('div');
       d.innerHTML = { a, b, c }[style]();
-      page.querySelector('.back').after(d);
+      (page.querySelector('.bp-bar') || page.querySelector('.back')).after(d);
       page.setAttribute('data-rt-skip', '1');
     },
   };

@@ -210,7 +210,7 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
     await step('«المجلس» lives on the circle tab: the book page has no chat tab, only «💬 المجلس»; the portion sheet «مجلس الورد»; the reader ⋯ «مجلس الكتاب»', async () => {
       await closeAll(a);
       await a.evaluate((id) => window.A.V.go('book-' + id), bid);
-      await a.waitForSelector('.bookpage .bp-tabrow .bp-mj');
+      await a.waitForSelector('.bookpage .bp-bar .bp-mj'); // c53-T3: beside «كتبنا», named
       const tabs = await a.$$eval('.bookpage nav.tabs [role="tab"]', (els) => els.map((e) => e.textContent.trim()));
       // (R3's «الصور» tab sits beside them)
       assert(tabs.filter((t) => !/الصور/.test(t)).length === 3 && !tabs.some((t) => /المجلس|النقاش/.test(t)), 'tabs: ' + tabs.join(' | '));
@@ -1117,7 +1117,7 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       await a.waitForSelector('.bp-mj');
       const n = await a.$eval('.bp-mj .nv-b', (e) => e.textContent).catch(() => '');
       assert(n && n === (await a.evaluate((k) => window.A.L.num(k), badges.book)), `the button's count «${n}», want ${badges.book}`);
-      await shots(a, 'm-book-button', () => a.evaluate(() => document.querySelector('.bp-tabrow').scrollIntoView({ block: 'center' })));
+      await shots(a, 'm-book-button', () => a.evaluate(() => document.querySelector('.bp-bar').scrollIntoView({ block: 'center' })));
       await a.click('.bp-mj');
       await a.waitForSelector('.seg-chat .mj-filter');
       const f = await a.evaluate(([k, id]) => {
