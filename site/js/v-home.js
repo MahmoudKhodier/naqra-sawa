@@ -621,15 +621,20 @@
     return parts.join(' • ');
   }
 
-  /* Where everyone is inside the current portion: a track from its first page to its last. */
-  function raceCard(b, named) {
-    const mine = G.myCurrent(b);
+  /* Where everyone is inside the current portion: a track from its first page to its last.
+     o.sheet (climb 53 [R1]): the same card inside the book page's «مين وصل فين» sheet (the old «التقدّم» tab): every
+     row shown, a nudge or cheer per member, its own tab (sheetTab), no header (the sheet has the title). */
+  function raceCard(b, named, o = {}) {
+    const sheet = !!o.sheet;
+    const mine = G.reads(b) ? G.myCurrent(b) : null; // a book I don't read: the circle's portion
     const grp = G.groupCurrent(b);
     const iAmBehind = !!(mine && grp && mine.n < grp.n);
     const w = iAmBehind ? grp : mine || grp;
-    if (!w) return '';
     const members = G.readers(b); // «اقرا معاهم»: the members reading this book, not the whole circle
-    if (members.length < 2) {
+    if (sheet && (!w || !members.length))
+      return `<p class="muted rc-none">${!w ? L('لما تتعمل خطة هتشوفوا هنا مين خلّص أنهي ورد.', 'Once there is a plan you will see who finished which portion here.', 'عندما توضع خطة، سترون هنا من أنهى أي ورد.') : L('محدش بيقرا الكتاب ده لسه.', 'No one is reading this book yet.', 'لا أحد يقرأ هذا الكتاب بعد.')}</p>`;
+    if (!w) return '';
+    if (members.length < 2 && !sheet) {
       // a circle of one that fell behind gets the fresh start offer here too (round 36)
       const fresh = V.freshCard ? V.freshCard(b) : '';
       // others in the circle, none of them in this book (yet): they join from the book's page; or bring a friend to
@@ -671,24 +676,35 @@
     // so it jumped to its rank when the list opened): the others follow by how far they are, and opening only adds rows
     const meTop = me && order.indexOf(me) < 3;
     const list = me ? [me, ...order.filter((r) => r !== me)] : order;
-    const shown = raceOpen ? list : list.slice(0, me && !meTop ? 4 : 3);
+    const open = raceOpen || sheet; // the sheet shows everyone
+    const shown = open ? list : list.slice(0, me && !meTop ? 4 : 3);
+    // the sheet: the old table's nudge (✋, behind on a portion) or cheer (👏) beside each of the others
+    const poke = (r) => {
+      if (!sheet || r.uid === S.me || !D.canWrite()) return '';
+      const behind = G.wirds(b).some((x) => G.wirdStatus(b, x, r.uid) === 'late');
+      const nm = esc(D.name(r.uid));
+      return `<button class="ib rc-poke ${behind ? 'nudge' : 'cheer'}" data-act="poke" data-to="${esc(r.uid)}" data-kind="${behind ? 'poke' : 'cheer'}" data-b="${esc(b.id)}" aria-label="${behind ? L(`فكّر ⁨${nm}⁩`, `Nudge ${nm}`, `ذكّر ⁨${nm}⁩`) : L(`شجّع ⁨${nm}⁩`, `Cheer ${nm} on`, `شجّع ⁨${nm}⁩`)}">${icon(behind ? 'hand' : 'clap')}</button>`;
+    };
     const rowHtml = (r) => `<li><button class="rc-row${r.uid === S.me ? ' me' : ''}${r.done ? ' done' : ''}" data-act="who" data-uid="${esc(r.uid)}" data-b="${esc(b.id)}" data-w="${esc(w.id)}">
         <span class="rc-av-s">${D.avatar(r.uid, 'sm')}${r.live ? '<i class="on-dot"></i>' : ''}</span>
         <b dir="auto">${r.uid === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(r.uid))}</b>
         <i class="rc-mini"><i style="width:${Math.round(r.f * 100)}%"></i></i>
-        <small>${r.done ? L('✓ خلاص', '✓ Done', '✓ تمّ') : r.at >= w.from ? `${L('ص', 'p.')} ${L.num(r.at)}` : L('لسه', 'Not yet', 'ليس بعد')}</small></button></li>`;
-    const tab = ['now', 'all', 'book'].includes(raceTab) ? raceTab : 'now';
+        <small>${r.done ? L('✓ خلاص', '✓ Done', '✓ تمّ') : r.at >= w.from ? `${L('ص', 'p.')} ${L.num(r.at)}` : L('لسه', 'Not yet', 'ليس بعد')}</small></button>${poke(r)}</li>`;
+    const t0 = sheet ? sheetTab : raceTab;
+    const tab = ['now', 'all', 'book'].includes(t0) ? t0 : 'now';
     // climb 52: the title is «مين وصل فين» on every tab; the first tab names the portion («الورد ٢٢»)
     const tabs = [['now', L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`, `الورد ${L.num(w.n)}`)], ['all', L('الأوراد كلها', 'All portions', 'كل الأوراد')], ['book', L('الكتاب كله', 'Whole book', 'الكتاب كله')]];
     let pane = '';
     if (tab === 'now')
       pane = `<ul class="rc-rows">${shown.map(rowHtml).join('')}</ul>
-      <div class="rc-labels"><span>${raceOpen ? '' : doneRows.length ? L(`${L.num(doneRows.length)} من ${L.num(members.length)} خلّصوا`, `${doneRows.length} of ${members.length} done`, `${L.num(doneRows.length)} من ${L.num(members.length)} أنهوا`) : L('لسه محدش خلّصه', 'Nobody has finished it yet', 'لم يُنهِه أحد بعد')}</span>${order.length > shown.length || raceOpen ? `<button class="lnk sm rc-more" data-act="race-more" aria-expanded="${raceOpen}">${raceOpen ? L('اعرض أقل', 'Show fewer', 'اعرض أقل') : L(`اعرض الكل (${L.num(order.length)})`, `Show all (${order.length})`, `اعرض الكل (${L.num(order.length)})`)}</button>` : ''}</div>`;
+      <div class="rc-labels"><span>${raceOpen && !sheet ? '' : doneRows.length ? L(`${L.num(doneRows.length)} من ${L.num(members.length)} خلّصوا`, `${doneRows.length} of ${members.length} done`, `${L.num(doneRows.length)} من ${L.num(members.length)} أنهوا`) : L('لسه محدش خلّصه', 'Nobody has finished it yet', 'لم يُنهِه أحد بعد')}</span>${!sheet && (order.length > shown.length || raceOpen) ? `<button class="lnk sm rc-more" data-act="race-more" aria-expanded="${raceOpen}">${raceOpen ? L('اعرض أقل', 'Show fewer', 'اعرض أقل') : L(`اعرض الكل (${L.num(order.length)})`, `Show all (${order.length})`, `اعرض الكل (${L.num(order.length)})`)}</button>` : ''}</div>`;
     else if (tab === 'all') pane = raceAll(b, members, grp || w);
     else pane = raceBook(b, members, live);
+    const tabsHtml = `<div class="seg rc-tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-act="race-tab" data-t="${k}">${t}</button>`).join('')}</div>`;
+    if (sheet) return `<section class="race rc-sheet" data-b="${esc(b.id)}">${tabsHtml}<div class="rc-pane" data-tab="${tab}">${pane}</div></section>`;
     return `<section class="card race sect" data-b="${esc(b.id)}">
       <header><h3>${L('مين وصل فين', 'Who is where', 'أين وصل كل واحد')}${named ? `<small class="rc-book">${V.cover(b, 'xs')}<bdi dir="auto">${esc(b.title)}</bdi></small>` : ''}</h3>${tab === 'now' ? action : ''}</header>
-      <div class="seg rc-tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-act="race-tab" data-t="${k}">${t}</button>`).join('')}</div>
+      ${tabsHtml}
       <div class="rc-pane" data-tab="${tab}">${pane}</div>
     </section>`;
   }
@@ -696,30 +712,62 @@
   /* The race card's tab (kept per phone); a swipe on the card moves between them too. */
   let raceTab = U.store.get('raceTab', 'now');
   let raceOpen = false;
+  // the book page's sheet starts on the phone's tab (a finished book on «الأوراد كلها», its history); a tab picked in
+  // the sheet stays in the sheet
+  let sheetTab = 'now';
   // climb 52 r4: while the list is open its rows show who finished, so «١ من ٥ خلّصوا» is said on the folded card only
   V.actions['race-more'] = () => ((raceOpen = !raceOpen), V.render());
   V.actions['race-tab'] = (a) => {
+    if (a.closest('.rc-sheet')) {
+      sheetTab = a.dataset.t;
+      return V.refreshSheets();
+    }
     raceTab = a.dataset.t;
     U.store.set('raceTab', raceTab);
     V.render();
+  };
+  /* «مين وصل فين» for one book (climb 53 [R1]): the book page's bar opens it; it took the «التقدّم» tab's place. */
+  V.raceSheet = (bid) => {
+    const b = S.books.get(bid);
+    if (!b) return;
+    sheetTab = b.status === 'done' ? 'all' : raceTab;
+    const body = () => {
+      const bk = S.books.get(bid);
+      return bk ? raceCard(bk, false, { sheet: true }) : '';
+    };
+    V.sheet({
+      title: L('مين وصل فين', 'Who is where', 'أين وصل كل واحد'),
+      cls: 'race-sh',
+      html: body(),
+      onMount: (el) => mxInit(el),
+      onData: (el) => {
+        V.patch(el, body());
+        mxInit(el);
+      },
+    });
   };
   const RACE_TABS = ['now', 'all', 'book'];
   let swipe0 = null;
   document.addEventListener('touchstart', (e) => {
     const pane = e.target.closest && e.target.closest('.race .rc-pane');
-    swipe0 = pane && e.touches.length === 1 && !e.target.closest('.rc-mx-wrap') ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+    swipe0 = pane && e.touches.length === 1 && !e.target.closest('.rc-mx-wrap') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, sh: !!pane.closest('.rc-sheet') } : null;
   }, { passive: true });
   document.addEventListener('touchend', (e) => {
     if (!swipe0) return;
     const t = e.changedTouches[0];
     const dx = t.clientX - swipe0.x;
     const dy = t.clientY - swipe0.y;
+    const sh = swipe0.sh;
     swipe0 = null;
     if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
     const rtl = document.documentElement.dir === 'rtl';
     const step = (dx > 0) === rtl ? 1 : -1; // the next tab sits towards the reading direction
-    const i = RACE_TABS.indexOf(raceTab) + step;
+    const i = RACE_TABS.indexOf(sh ? sheetTab : raceTab) + step;
     if (i < 0 || i >= RACE_TABS.length) return;
+    if (sh) {
+      sheetTab = RACE_TABS[i];
+      return V.refreshSheets();
+    }
     raceTab = RACE_TABS[i];
     U.store.set('raceTab', raceTab);
     V.render();
@@ -833,7 +881,8 @@
     wrap.style.setProperty('--mxs', x + 'px');
     wrap.style.setProperty('--mxw', Math.max(0, wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) + 'px');
   };
-  V.after.push((scr) => {
+  // Today's card (V.after) and the book page's sheet (V.raceSheet) alike
+  function mxInit(scr) {
     const wrap = scr.querySelector('.rc-mx-wrap');
     if (!wrap || wrap.mxEdge) {
       if (wrap) requestAnimationFrame(() => mxEdge(wrap));
@@ -863,7 +912,8 @@
     if (getComputedStyle(wrap).direction === 'rtl') wrap.scrollLeft += r.left - (c.left + room);
     else wrap.scrollLeft += r.right - (c.right - room);
     mxEdge(wrap);
-  });
+  }
+  V.after.push(mxInit);
 
   V.actions['cheer-missed'] = async (a) => {
     const to = (a.dataset.to || '').split(',').filter(Boolean);

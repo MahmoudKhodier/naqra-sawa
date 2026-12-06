@@ -452,10 +452,14 @@ const openRange = async (p, id) => {
       const time = await s.textContent('.bp-time');
       assert(/الكتاب كله/.test(time), 'time: ' + time);
       await pic(s, '07-book-after', { marks: [['.bp-prog', 1], ['.bp-time', 2], ['.bp-meta', 3]] });
+      // the book's «مين وصل فين» (climb 53: was the «التقدّم» table), «الكتاب كله»: my lane says ١٠٠٪
       await s.evaluate((id) => window.A.V.go('book-' + id, { tab: 'people' }), bookId);
-      await s.waitForSelector('.matrix');
-      const row = await s.$eval('.matrix tbody tr.me small', (e) => e.title); // the line shows «ص N»; its ٪ is the title (book-r4-6)
-      assert(/١٠٠٪/.test(row), '«التقدّم»: ' + row);
+      await s.waitForSelector('.sheet .rc-sheet');
+      if (!(await s.$('.rc-sheet .rc-lanes'))) await s.click('.rc-sheet [data-act="race-tab"][data-t="book"]');
+      await s.waitForSelector('.rc-sheet .rc-lanes li.me');
+      const row = await s.textContent('.rc-sheet .rc-lanes li.me small');
+      assert(/١٠٠٪/.test(row), '«مين وصل فين»: ' + row);
+      await s.evaluate(() => window.A.V.sheets.slice().forEach((x) => x.close()));
       await s.evaluate(() => window.A.V.go('books'));
       await s.waitForSelector('.rcard .rc-p');
       const lib = await s.textContent('.rcard .rc-p');

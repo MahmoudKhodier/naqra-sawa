@@ -222,19 +222,28 @@ const raceAll = async (p) => {
       return hd.join(',');
     });
 
-    await step('«التقدّم» table: her early cells are grey dashes, no nudge for her; quests never pick her as «behind»', async () => {
+    await step('«مين وصل فين» sheet (was the «التقدّم» table): her early dots are grey, no nudge for her, one for يوسف; quests never pick her as «behind»', async () => {
       await closeAll(a);
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'people' }), bookId);
-      await a.waitForSelector('.matrix');
-      const rows = await a.$$eval('.matrix tbody tr', (rs) => rs.map((r) => ({ n: r.querySelector('b').textContent, c: [...r.querySelectorAll('td')].map((t) => t.className), nudge: !!r.querySelector('[data-kind="poke"]') })));
-      const hd = rows.find((r) => r.n === 'هدى');
-      const yo = rows.find((r) => r.n === 'يوسف');
-      assert(hd && hd.c.slice(0, 4).every((c) => /c-pre/.test(c)) && !hd.c.some((c) => /c-late\b/.test(c)), 'هدى cells: ' + (hd && hd.c.join(',')));
-      assert(!hd.nudge, 'a nudge for هدى');
-      assert(yo && yo.nudge && yo.c.slice(1, 4).every((c) => /c-late\b/.test(c)), 'يوسف: ' + JSON.stringify(yo));
-      const legend = await a.textContent('.legend');
-      assert(/قبل ما تنضم/.test(legend), 'legend: ' + legend);
-      await pics(a, 'owner-progress-table', '.matrix-wrap');
+      await a.waitForSelector('.sheet .rc-sheet');
+      if (!(await a.$('.rc-sheet .rc-mx'))) await a.click('.rc-sheet [data-act="race-tab"][data-t="all"]');
+      await a.waitForSelector('.rc-sheet .rc-mx');
+      const g = await grid(a);
+      const hd = g['هدى'] || [];
+      const yo = g['يوسف'] || [];
+      assert(hd.slice(0, 4).every((c) => /\bpre\b/.test(c)) && !hd.some((c) => /late/.test(c)), 'هدى: ' + hd.join(','));
+      assert(yo.slice(1, 4).every((c) => /late/.test(c)), 'يوسف: ' + yo.join(','));
+      const key = await a.textContent('.rc-sheet .rc-key');
+      assert(/قبل ما تنضم/.test(key), 'key: ' + key);
+      await pics(a, 'owner-progress-sheet', '.sheet');
+      await a.click('.rc-sheet [data-act="race-tab"][data-t="now"]');
+      await a.waitForSelector('.rc-sheet .rc-rows');
+      const rows = await a.$$eval('.rc-sheet .rc-rows li', (ls) => ls.map((l) => { const x = l.querySelector('[data-act="poke"]'); return { n: l.querySelector('b').textContent, k: x ? x.dataset.kind : '' }; }));
+      const rh = rows.find((r) => r.n === 'هدى');
+      const ry = rows.find((r) => r.n === 'يوسف');
+      assert(rh && rh.k !== 'poke', 'a nudge for هدى: ' + JSON.stringify(rows));
+      assert(ry && ry.k === 'poke', 'no nudge for يوسف: ' + JSON.stringify(rows));
+      await closeAll(a);
       const late = await a.evaluate(([id, u]) => window.A.G.behind(window.A.S.books.get(id), u).late.length, [bookId, hUid]);
       assert(late === 0, 'G.behind(هدى) late: ' + late);
     });

@@ -55,6 +55,17 @@ const closeAll = async (p) => {
   await p.evaluate(() => window.A.V.sheets.slice().forEach((s) => s.close()));
   await T(300);
 };
+/* the book's «مين وصل فين» sheet (climb 53: the old «التقدّم» tab) on «الأوراد كلها»: a column per portion */
+const sheetCols = async (p, id) => {
+  await closeAll(p);
+  await p.evaluate((b) => window.A.V.go('book-' + b, { tab: 'people' }), id);
+  await p.waitForSelector('.sheet .rc-sheet');
+  if (!(await p.$('.rc-sheet .rc-mx'))) await p.click('.rc-sheet [data-act="race-tab"][data-t="all"]');
+  await p.waitForSelector('.rc-sheet .rc-mx');
+  const n = await p.$$eval('.rc-sheet .rc-mx-h', (x) => x.length);
+  await closeAll(p);
+  return n;
+};
 async function shot(p, name) {
   await p.addStyleTag({ content: '#toasts { visibility: hidden !important; }' });
   await T(300);
@@ -242,9 +253,8 @@ const views = (p, id) =>
       const sq = await a.$$eval('#rd-wprog i', (x) => x.length);
       assert(sq === 4, 'squares: ' + sq);
       await a.evaluate(() => window.A.R.close(true));
-      // the «التقدّم» table: a column per portion
-      await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'people' }), bookId);
-      const cols = await a.$$eval('.matrix thead th[scope="col"]', (x) => x.length);
+      // «مين وصل فين» (the old «التقدّم» table): a column per portion
+      const cols = await sheetCols(a, bookId);
       assert(cols === v.n, `columns ${cols} vs ${v.n} portions`);
       return JSON.stringify(v);
     });
@@ -281,8 +291,7 @@ const views = (p, id) =>
       const v = await views(a, bookId);
       assert(v.minePages === '13-18' && v.n === 8 && /ص ١٣–١٨/.test(v.widget || ''), 'views: ' + JSON.stringify(v));
       await until(b, 'her phone', (id) => window.A.S.books.get(id).wirds.length === 8, bookId);
-      await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'people' }), bookId);
-      assert((await a.$$eval('.matrix thead th[scope="col"]', (x) => x.length)) === 8, 'table columns');
+      assert((await sheetCols(a, bookId)) === 8, 'grid columns');
       return after.map((w) => `${w.from}-${w.to}`).join(' ');
     });
 

@@ -404,12 +404,14 @@ const views = (p, id) =>
       await T(400);
       const lib = await a.evaluate(() => document.querySelector('#screen').textContent);
       assert(!/متأخر ٩/.test(lib), '«كتبنا» still says late');
-      // «التقدّم»: no red cell left for those on 18, one for عمر
+      // the book's «مين وصل فين» (was «التقدّم»): no red dot left for those on 18, one for عمر
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'people' }), bookId);
-      await a.waitForSelector('.matrix');
-      const rows = await a.$$eval('.matrix tbody tr', (rs) => rs.map((r) => ({ n: r.querySelector('b').textContent, late: [...r.querySelectorAll('td')].filter((t) => /\bc-late\b/.test(t.className)).length })));
-      const m = Object.fromEntries(rows.map((r) => [r.n, r.late]));
-      assert(m['سارة'] === 0 && m['عمر'] === 1, '«التقدّم»: ' + JSON.stringify(m));
+      await a.waitForSelector('.sheet .rc-sheet');
+      if (!(await a.$('.rc-sheet .rc-mx'))) await a.click('.rc-sheet [data-act="race-tab"][data-t="all"]');
+      await a.waitForSelector('.rc-sheet .rc-mx');
+      const gs = await grid(a);
+      const m = Object.fromEntries(Object.entries(gs).map(([n, cs]) => [n, cs.filter((c) => /\blate\b/.test(c)).length]));
+      assert(m['سارة'] === 0 && m['عمر'] === 1, '«مين وصل فين»: ' + JSON.stringify(m));
     });
 
     await step('Plan calendar and list: the skipped days are a calm rest, never 🔄; the key says «استراحة»', async () => {

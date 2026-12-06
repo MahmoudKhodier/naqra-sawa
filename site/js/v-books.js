@@ -319,8 +319,9 @@
   V.screens.book = (id, opts = {}) => {
     const b = S.books.get(id);
     if (!b) return V.empty(L('الكتاب ده مش موجود', 'Book not found', 'هذا الكتاب غير موجود'), L('يمكن اتمسح.', 'It may have been deleted.', 'ربما حُذف.'), `<button class="btn" data-go="books">${L('كتبنا', 'Our books')}</button>`);
-    // the book's chat moved to the circle tab's «المجلس» (owner, 2026-12-04): an old «talk» tab shows the portions
-    const tab = !opts.tab || opts.tab === 'talk' ? 'plan' : opts.tab;
+    // the book's chat moved to the circle tab's «المجلس» (owner, 2026-12-04): an old «talk» tab shows the portions;
+    // climb 53 [R1]: so does an old «التقدّم» («people») tab, and its sheet «مين وصل فين» opens over them (V.after)
+    const tab = !opts.tab || opts.tab === 'talk' || opts.tab === 'people' ? 'plan' : opts.tab;
     const prog = D.prog(b.id);
     const last = (prog && prog.last) || 1;
     const ws = G.wirds(b);
@@ -331,9 +332,8 @@
     const tabs = [
       ['plan', 'calendar', L('الأوراد', 'Portions')],
       ['notes', 'note', L('الملاحظات', 'Notes')],
-      ['people', 'users', L('التقدّم', 'Progress')],
     ];
-    // «الصور» (R3, pics.js): a 5th tab beside «التقدّم» (owner's pick «ب»)
+    // «الصور» (R3, pics.js): the last tab (owner's pick «ب»)
     const picN = A.Pics && A.P.pics ? A.Pics.n(b.id) : -1;
     if (picN >= 0) tabs.push(['pics', 'image', L('الصور', 'Pictures', 'الصور')]);
     // «💬 المجلس N»: the circle's «المجلس» showing this book's messages (N = its unread ones); none for a private book.
@@ -359,7 +359,9 @@
         </div>
         <div class="card bp-card">
           <div class="bp-prog">${pct > 0 ? `<b>${L(`قريت ${L.num(Math.round(pct * 100))}٪`, `${Math.round(pct * 100)}% read`, `قرأت ${L.num(Math.round(pct * 100))}٪`)}</b>` : ''}${timeLine}</div>
-          <span class="bp-track">${V.bar(pct, pct >= 1 ? 'jade' : 'lapis')}${bpFaces(b, sp, pct)}</span>
+          ${D.isPrivate(b.id) || !V.raceSheet
+            ? `<span class="bp-track">${V.bar(pct, pct >= 1 ? 'jade' : 'lapis')}${bpFaces(b, sp, pct)}</span>`
+            : `<button type="button" class="bp-who-row" data-act="book-who" data-b="${esc(b.id)}"><span class="bp-track">${V.bar(pct, pct >= 1 ? 'jade' : 'lapis')}${bpFaces(b, sp, pct)}</span><span class="bp-who-l">${L('مين وصل فين', 'Who is where', 'أين وصل كل واحد')}${icon('fwd', 'flip-rtl')}</span></button>`}
           ${out && D.canWrite() ? `<button class="btn big full bp-join" data-act="book-join" data-b="${esc(b.id)}">${icon('users')}${L('اقرا معاهم', 'Read with them', 'اقرأ معهم')}</button>` : ''}
           <div class="row-btns bp-actions">
             <button class="btn big${out && D.canWrite() ? ' ghost' : ''}" data-act="read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}<span class="bp-read-t">${pct >= 1 ? L('افتح الكتاب', 'Open book', 'افتح الكتاب') : last > 1 ? L(`كمّل من ص ${L.num(last)}`, `Read from p. ${last}`, `تابِع من ص ${L.num(last)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</span></button>
@@ -373,12 +375,31 @@
         .map(([k, ic, t]) => `<button role="tab" class="tab${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-act="book-tab" data-b="${esc(b.id)}" data-tab="${k}">${icon(ic)}<span>${t}</span>${k === 'notes' && noteCount ? `<small>${L.num(noteCount)}</small>` : ''}${k === 'pics' && picN > 0 ? `<small>${L.num(picN)}</small>` : ''}</button>`)
         .join('')}</nav></div>
       ${mjBtn && A.Sess ? A.Sess.bookLine(b.id) : ''}
-      <section class="tabpane">${tab === 'plan' ? planTab(b) : tab === 'notes' ? notesTab(b, opts) : tab === 'pics' && picN >= 0 ? A.Pics.tabHtml(b.id) : peopleTab(b)}</section>
+      <section class="tabpane">${tab === 'notes' ? notesTab(b, opts) : tab === 'pics' && picN >= 0 ? A.Pics.tabHtml(b.id) : planTab(b)}</section>
     </div>`;
   };
+  // climb 53 [R1]: «مين وصل فين» (the old «التقدّم» tab) is a sheet the top card's bar opens
+  V.actions['book-who'] = (a) => V.raceSheet && V.raceSheet(a.dataset.b);
+  // an old link to the «التقدّم» tab (`tab: 'people'`) lands on «الأوراد» and opens the sheet, once
+  V.after.push(() => {
+    const o = V.state.opts;
+    if (!o || o.tab !== 'people' || !String(V.state.route || '').startsWith('book-')) return;
+    o.tab = 'plan';
+    const bid = V.state.route.slice(5);
+    if (S.books.get(bid) && V.raceSheet) V.raceSheet(bid);
+  });
   V.actions['book-tab'] = (a) => {
     // an old «المجلس» tab (a sheet drawn by an older page) opens the circle's «المجلس» on this book
     if (a.dataset.tab === 'talk' && V.openMajlis) return V.openMajlis(a.dataset.b, a.dataset.ch);
+    // an old «التقدّم» tab (e.g. «مين لسه؟» in a sheet drawn before): the book's page and its «مين وصل فين» sheet
+    if (a.dataset.tab === 'people') {
+      if (V.state.route === 'book-' + a.dataset.b) {
+        if (!a.closest('.sheet')) return V.raceSheet && V.raceSheet(a.dataset.b);
+        // from a sheet (data-close shuts it): open the new one on its own
+        return setTimeout(() => V.raceSheet && V.raceSheet(a.dataset.b), 0);
+      }
+      return V.go('book-' + a.dataset.b, { tab: 'people' });
+    }
     const opts = a.dataset.ch ? { tab: a.dataset.tab, ch: a.dataset.ch } : { tab: a.dataset.tab };
     // on the book's own page a tab changes in place: only its part is drawn again, the page doesn't jump
     if (V.state.route === 'book-' + a.dataset.b && !a.closest('.sheet')) {
@@ -412,11 +433,12 @@
     return `<span class="bp-fc${d < 0 ? ' late' : ''}"><button type="button" class="bp-fc-p ${d > 0 ? 'ahead' : d === 0 ? 'on' : 'late'}" data-act="bp-fc" data-say="${esc(say)}" aria-label="${esc(say)}">${cmp}</button></span>`;
   }
   V.actions['bp-fc'] = (a) => U.toast(a.dataset.say);
-  // the pages a day that bring me back on the plan («التقدّم», above the table), when I'm behind it
+  // the pages a day that bring me back on the plan, when I read the book and am behind it: climb 53 [R1] the end of
+  // the «الأوراد» tab's quiet line under today's portion (it was over the «التقدّم» table)
   function catchUpLine(b) {
-    const f = G.forecast(b);
+    const f = G.reads(b) ? G.forecast(b) : null;
     if (!f || f.diff == null || f.diff >= 0 || !f.catchUp) return '';
-    return `<p class="mx-fc">${icon('flag')}<span>${L(`${L.count(f.catchUp, 'page')} في اليوم تلحقك بالخطة`, `${f.catchUp} pages a day get you back on the plan`, `${L.count(f.catchUp, 'page')} في اليوم تكفي لتلحق بالخطة`)}</span></p>`;
+    return `<span class="plan-cu">${icon('target')}${L(`${L.count(f.catchUp, 'page')} في اليوم تلحقك بالخطة`, `${f.catchUp} pages a day get you back on the plan`, `${L.count(f.catchUp, 'page')} في اليوم تكفي لتلحق بالخطة`)}</span>`;
   }
 
   function planTab(b) {
@@ -437,7 +459,7 @@
     const endT = end >= U.today() ? L(`الخطة تخلص ${L.dayShort(end)}`, `Plan ends ${L.dayShort(end)}`, `تنتهي الخطة ${L.dayShort(end)}`) : '';
     const v = planView();
     return `${nowCard(b, ws, members)}
-      <div class="plan-head"><p><b>${rate}</b>${endT ? `<span class="plan-end">${icon('flag')}${endT}</span>` : ''}</p></div>
+      <div class="plan-head"><p><b>${rate}</b>${endT ? `<span class="plan-end">${icon('flag')}${endT}</span>` : ''}${catchUpLine(b)}</p></div>
       ${planViews()}
       ${v === 'list' ? wirdList(b, ws, members) : v === 'ch' ? wirdChapters(b, ws, members) : wirdCal(b, ws, members)}
       ${planFoot(b, ws, v)}`;
@@ -1276,85 +1298,6 @@
       L('ملاحظات فصل', 'Notes of a chapter', 'ملاحظات فصل'),
     );
   };
-
-  function peopleTab(b) {
-    const ws = G.wirds(b);
-    const members = G.readers(b); // «التقدّم»: the members reading this book with the circle
-    const live = new Set(D.readingNow(b.id).map((x) => x.uid));
-    const gcur = G.groupCurrent(b);
-    const greys = new Set(); // «قبل ما تنضم» / «فوّتها» shown somewhere: they go in the key
-    const rows = members.map((u) => {
-      const p = D.prog(b.id, u);
-      const cells = ws
-        .map((w) => {
-          const st = G.wirdStatus(b, w, u);
-          const first = G.firstFinisher(b.id, w.id) === u;
-          const grey = st === 'pre' || st === 'skip';
-          if (grey) greys.add(st);
-          // late: a red dot; before joining / skipped by choice: a grey dash, never red
-          return `<td class="c-${st}${first ? ' first' : ''}${gcur && gcur.id === w.id ? ' cur' : ''}" title="${L('الورد', 'Portion')} ${L.num(w.n)}${grey ? ` • ${G.preText(st)}` : ''}">${st === 'done' || st === 'late-done' ? icon('check') : st === 'late' || grey ? '<i></i>' : ''}</td>`;
-        })
-        .join('');
-      const behind = ws.some((w) => G.wirdStatus(b, w, u) === 'late');
-      return `<tr class="${[u === S.me ? 'me' : '', behind ? 'behind' : ''].filter(Boolean).join(' ')}"><th scope="row"><div class="who-row"><button class="who" data-act="member" data-uid="${esc(u)}"><span class="who-av">${D.avatar(u, 'sm')}${live.has(u) ? `<i class="on-dot" title="${L('في القراية دلوقتي', 'reading now', 'في القراءة الآن')}"></i>` : ''}</span><span><b>${esc(D.name(u))}</b><small title="${L.num(Math.round(G.readPct(b, p) * 100))}٪">${p && p.finished ? '🏆 ' + L('الكتاب خلص', 'Finished', 'انتهى الكتاب') : `<bdi>${L('ص', 'p.')} ${L.num((p && p.last) || 1)}</bdi>`}</small></span></button>
-        ${u !== S.me && D.canWrite() ? `<span class="who-acts">${behind ? `<button class="ib sm" data-act="poke" data-to="${esc(u)}" data-kind="poke" data-b="${esc(b.id)}" aria-label="${L('تذكير', 'Nudge')}">${icon('hand')}</button>` : `<button class="ib sm" data-act="poke" data-to="${esc(u)}" data-kind="cheer" data-b="${esc(b.id)}" aria-label="${L('تشجيع', 'Cheer')}">${icon('clap')}</button>`}</span>` : ''}</div></th>${cells}</tr>`;
-    });
-    return `${ws.length ? '' : `<p class="muted">${L('لما تعملوا خطة هتشوفوا هنا مين خلّص أنهي ورد.', 'Once you have a plan you will see who finished which portion here.', 'عندما تضعون خطة، سترون هنا تقدّم كل عضو في كل ورد.')}</p>`}
-      ${ws.length && G.reads(b) ? catchUpLine(b) : ''}
-      <div class="mx-card"><div class="matrix-wrap" data-keep-scroll><table class="matrix"><thead><tr><th class="mx-c0">${ws.length ? L('الورد', 'Portion', 'الورد') : ''}</th>${ws.map((w) => `<th scope="col"${gcur && gcur.id === w.id ? ' class="cur"' : ''}>${L.num(w.n)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
-      <div class="mx-foot">${ws.length ? `<div class="legend"><span><i class="c-done"></i>${L('في الميعاد', 'On time', 'في الموعد')}</span><span><i class="c-late-done"></i>${L('بعد الميعاد', 'Late', 'بعد الموعد')}</span><span><i class="c-late"></i>${L('متأخر', 'Behind')}</span>${['pre', 'skip'].filter((k) => greys.has(k)).map((k) => `<span><i class="c-${k}"></i>${G.preText(k)}</span>`).join('')}<span><i class="c-now"></i>${L('النهارده', 'Today', 'اليوم')}</span><span><i class="first"></i>${L('الأول', 'First')}</span></div>` : ''}<p class="mx-more" hidden>${icon('swap')}<span>${L('اسحب للباقي', 'Swipe for more', 'اسحب للمزيد')}</span></p></div></div>`;
-  }
-  // a table wider than the card fades out at the side where more portions are, and says it slides
-  const mxEdges = (wrap) => {
-    const max = wrap.scrollWidth - wrap.clientWidth;
-    const x = Math.abs(wrap.scrollLeft);
-    wrap.classList.toggle('more-end', max > 2 && x < max - 2);
-    wrap.classList.toggle('more-start', max > 2 && x > 2);
-    // c53-N4: the hint sits in the card's foot, after the key
-    const hint = wrap.parentNode && wrap.parentNode.querySelector('.mx-more');
-    if (hint) hint.hidden = !(max > 2);
-  };
-  // book-r3-2: a part of the next portion (12–24px) peeks at the far edge, so the fade there has a column to fade and
-  // the table reads as going on (a column can end flush with the card): the names' column takes the few px it needs
-  const mxPeek = (wrap) => {
-    const th = wrap.querySelector('thead th.mx-c0');
-    const col = wrap.querySelector('thead th[scope="col"]');
-    if (!th || !col) return;
-    th.style.minWidth = '';
-    if (wrap.scrollWidth - wrap.clientWidth <= 2) return;
-    const cell = col.getBoundingClientRect().width;
-    if (cell < 8) return;
-    for (let i = 0; i < 2; i++) {
-      const name = th.getBoundingClientRect().width;
-      const rem = (wrap.clientWidth - name) % cell;
-      if (rem >= 12 && rem <= 24) return;
-      th.style.minWidth = `${Math.round(name + (rem > 24 ? rem - 24 : rem + cell - 24))}px`;
-    }
-  };
-  // the progress table opens at the portion the circle is on (once per visit, so it doesn't fight the finger)
-  let shownCol = '';
-  V.after.push((scr) => {
-    const wrap = scr.querySelector('.matrix-wrap');
-    if (wrap) mxPeek(wrap);
-    if (wrap && !wrap.mxEdge) {
-      wrap.mxEdge = true;
-      wrap.addEventListener('scroll', () => mxEdges(wrap), { passive: true });
-    }
-    if (wrap) requestAnimationFrame(() => mxEdges(wrap));
-    const th = wrap && wrap.querySelector('thead th.cur');
-    if (!th || shownCol === location.hash) return;
-    shownCol = location.hash;
-    // the names' column stays put over the cells, so only the rest of the width shows portions; keep the one
-    // before in view too
-    const r = th.getBoundingClientRect(), c = wrap.getBoundingClientRect();
-    const name = wrap.querySelector('thead th.mx-c0').getBoundingClientRect().width;
-    const rtl = getComputedStyle(wrap).direction === 'rtl';
-    // a column under the far edge's 26px fade is not in view (book-r4-12)
-    const fade = wrap.scrollWidth - wrap.clientWidth > 2 ? 26 : 0;
-    const lo = rtl ? c.left + fade : c.left + name, hi = rtl ? c.right - name : c.right - fade;
-    if (r.left >= lo && r.right <= hi) return;
-    wrap.scrollLeft += rtl ? r.right - (hi - r.width) : r.left - (lo + r.width);
-  });
 
   V.actions['book-menu'] = (a) => {
     const b = S.books.get(a.dataset.b);

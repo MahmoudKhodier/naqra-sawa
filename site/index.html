@@ -829,8 +829,6 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
    is a grey dashed mark everywhere «فاته» is red: never red, a shape of its own. */
 .rc-mx-c.pre, .rc-mx-c.skip { background: transparent; border: 1.5px dashed var(--ink3); }
 .rc-mx-c.skip { background: radial-gradient(circle, var(--ink3) 0 2px, transparent 2.5px); }
-.matrix td.c-pre i, .matrix td.c-skip i, .legend .c-pre, .legend .c-skip { display: inline-block; width: 12px; height: 3px; border-radius: 2px; background: var(--ink3); }
-.matrix td.c-skip i, .legend .c-skip { transform: rotate(-45deg); }
 .wc-c.pre, .wc-c.skip { background: var(--card); border-style: dashed; border-color: var(--ink3); color: var(--ink3); }
 .wc-c.skip { background: repeating-linear-gradient(135deg, var(--card) 0 5px, var(--bg2) 5px 7px); }
 .wc-key .k.pre, .wc-key .k.skip { background: var(--card); border: 1px dashed var(--ink3); }
@@ -1721,134 +1719,6 @@ button.bp-fc-p::after { content: ""; position: absolute; inset: -11px -6px; }
 .notes-none { padding-block: 24px; }
 .rp-ch { display: flex; gap: 8px; align-items: baseline; }
 .rp-ch .hd-i { transform: translateY(1px) rotate(45deg); }
-/* «التقدّم»: names stay put, the portions scroll inside the card (a fade says there's more) */
-.matrix-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); overscroll-behavior-x: contain; scrollbar-width: thin; }
-/* more portions past the edge: the last 40px fade out on that side (the names' side never fades) */
-.matrix-wrap.more-end { -webkit-mask-image: linear-gradient(to right, transparent, #000 44px); mask-image: linear-gradient(to right, transparent, #000 44px); }
-[dir="ltr"] .matrix-wrap.more-end { -webkit-mask-image: linear-gradient(to left, transparent, #000 44px); mask-image: linear-gradient(to left, transparent, #000 44px); }
-.mx-more { display: flex; align-items: center; gap: 6px; margin: 8px 2px 0; font-size: var(--fs-sm); color: var(--ink3); }
-.mx-more .ic { width: 18px; height: 18px; flex: none; }
-.mx-more[hidden] { display: none; }
-/* «التقدّم»: the pages a day that bring me back on the plan (left the book page's card) */
-.mx-fc { display: flex; gap: 6px; align-items: flex-start; margin: 0 2px 10px; font-size: var(--fs-sm); font-weight: 700; color: var(--gold-t); line-height: 1.5; }
-.mx-fc .ic { width: 15px; height: 15px; flex: none; margin-top: .2em; }
-.matrix { border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); min-width: 100%; }
-.matrix th, .matrix td { padding: 0; text-align: center; border-bottom: 1px solid var(--line); }
-.matrix tr:last-child > * { border-bottom: 0; }
-.matrix thead th { height: 36px; font: 700 var(--fs-sm) var(--f-disp); color: var(--ink3); background: var(--card); font-variant-numeric: tabular-nums; }
-.matrix thead th.mx-c0 { text-align: start; padding-inline: 12px; font: 600 var(--fs-cap) var(--f-ui); }
-.matrix th.mx-c0, .matrix tbody th { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--card); box-shadow: -1px 0 0 var(--line); }
-:root[dir="rtl"] .matrix th.mx-c0, :root[dir="rtl"] .matrix tbody th { box-shadow: 1px 0 0 var(--line); }
-.matrix tbody th { text-align: start; padding: 6px 8px 6px 10px; width: 1%; }
-.who-row { display: flex; align-items: center; gap: 2px; min-width: 150px; max-width: 46vw; }
-.who { display: flex; align-items: center; gap: 8px; text-align: start; flex: 1; min-width: 0; min-height: 44px; }
-.who > span:last-child { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
-.who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
-.who small { color: var(--ink3); font-weight: 400; white-space: nowrap; font-size: var(--fs-cap); }
-.who-av { position: relative; flex: none; display: inline-flex; }
-.who-av .on-dot { inset: auto; bottom: -1px; inset-inline-end: -1px; }
-.who-acts { display: flex; flex: none; }
-.who-acts .ib { width: 36px; height: 44px; color: var(--ink3); }
-/* book-r2-11: cheer and nudge are round edged tiles with the lip and a coloured icon, 44px to the finger, in one
-   fixed column (the cheer always at the end) */
-.matrix .who-acts { gap: 8px; width: 80px; justify-content: flex-end; }
-.matrix .who-acts .ib { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); box-shadow: var(--lip); }
-.matrix .who-acts .ib::after { inset: -4px; border-radius: 50%; }
-.matrix .who-acts .ib .ic { width: 18px; height: 18px; }
-.matrix .who-acts [data-kind="cheer"] { color: var(--gold-t); }
-.matrix .who-acts [data-kind="poke"] { color: var(--lapis); }
-/* book-r4-5: smaller round tiles (28px, 16px icon; edge and lip kept) so the portions get their room; each reaches
-   44px tall to the finger, the two areas never overlap */
-.matrix .who-acts { gap: 10px; width: 66px; }
-.matrix .who-acts .ib { width: 28px; height: 28px; }
-.matrix .who-acts .ib::after { inset: -8px -5px; border-radius: 14px; }
-.matrix .who-acts .ib .ic { width: 16px; height: 16px; }
-/* book-r2-13: a narrower names column (the name and «٪ • ص» clip rather than push the portions out) and a 12px
-   fade at the side where more portions are */
-.matrix tbody th { padding: 6px 6px 6px 8px; }
-.matrix .who-row { min-width: 0; max-width: none; gap: 6px; }
-.matrix .who { gap: 6px; }
-.matrix .who > span:last-child { max-width: 74px; }
-.matrix .who small { overflow: hidden; text-overflow: ellipsis; }
-/* book-p-2: cheer and nudge back to 36px round tiles, each 44px to the finger (the two areas meet in the 8px between
-   them, never overlap), 12px from the name */
-.matrix .who-acts { gap: 8px; width: 80px; }
-.matrix .who-acts .ib { width: 36px; height: 36px; }
-.matrix .who-acts .ib::after { inset: -4px; border-radius: 50%; }
-.matrix .who-acts .ib .ic { width: 18px; height: 18px; }
-.matrix .who-row { gap: 12px; }
-.matrix-wrap.more-end { -webkit-mask-image: linear-gradient(to right, transparent, #000 12px); mask-image: linear-gradient(to right, transparent, #000 12px); }
-[dir="ltr"] .matrix-wrap.more-end { -webkit-mask-image: linear-gradient(to left, transparent, #000 12px); mask-image: linear-gradient(to left, transparent, #000 12px); }
-/* book-r3-2: the fade covers the part of the next portion that peeks (v-books.js mxPeek keeps 12–24px of it in view) */
-.matrix-wrap.more-end { -webkit-mask-image: linear-gradient(to right, transparent, #000 26px); mask-image: linear-gradient(to right, transparent, #000 26px); }
-[dir="ltr"] .matrix-wrap.more-end { -webkit-mask-image: linear-gradient(to left, transparent, #000 26px); mask-image: linear-gradient(to left, transparent, #000 26px); }
-.matrix td { width: 36px; min-width: 36px; height: 52px; background: var(--card); }
-.matrix thead th.cur { color: var(--lapis); }
-.matrix td .ic { width: 18px; height: 18px; }
-/* «مين خلّص إيه» here keeps its own marks (owner put the old ones back, 2026-11-29): filled cells, a red dot for a missed one, the
-   current portion and the first to finish outlined in gold */
-.matrix td.c-done { color: var(--on-jade); background: var(--jade); }
-.matrix td.c-late-done { color: var(--gold-ink); background: var(--gold); }
-.matrix td.c-late i { display: inline-block; border-radius: 50%; background: var(--rubric); width: 10px; height: 10px; }
-.matrix td.c-soon { background: var(--card2); }
-.matrix td.c-now { box-shadow: inset 0 0 0 2px var(--gold); }
-.matrix td.first { box-shadow: inset 0 0 0 3px var(--gold); }
-.legend { display: flex; gap: 6px 14px; flex-wrap: wrap; margin-top: 10px; font-size: var(--fs-cap); color: var(--ink2); }
-.legend span { display: inline-flex; gap: 6px; align-items: center; }
-.legend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
-.legend .c-done { background: var(--jade); } .legend .c-late-done { background: var(--gold); } .legend .c-late { background: var(--rubric); border-radius: 50%; } .legend .c-now { background: var(--card); box-shadow: inset 0 0 0 2px var(--gold); } .legend .first { background: var(--jade); box-shadow: inset 0 0 0 3px var(--gold); }
-/* the key's marks look like the cells: «دلوقتي» an empty cell ringed in gold, «الأول» a finished (green) one ringed in gold */
-.legend i.c-now, .legend i.first { width: 16px; height: 16px; }
-/* book-r2-10: today's column is lapis (a tinted header, a 2px outline on its cells); gold stays for the first to finish */
-.matrix thead th.cur { background: var(--lapis-s); color: var(--lapis); }
-.matrix td.cur, .matrix td.c-now { box-shadow: inset 0 0 0 2px var(--lapis); }
-.matrix td.first { box-shadow: inset 0 0 0 3px var(--gold); }
-.legend .c-now { box-shadow: inset 0 0 0 2px var(--lapis); }
-/* book-r3-12: today's column is one band: its cells tinted lapis, one 2px lapis edge round the whole column (header
-   to the last row); a finished cell keeps its fill, «الأول» its gold edge inside the band */
-.matrix thead th.cur, .matrix td.cur { position: relative; box-shadow: none; }
-.matrix thead th.cur::before, .matrix td.cur::before { content: ""; position: absolute; inset: 0 0 -1px; border-inline: 2px solid var(--lapis); pointer-events: none; }
-.matrix thead th.cur::before { border-top: 2px solid var(--lapis); }
-.matrix tbody tr:last-child td.cur::before { inset-block-end: 0; border-bottom: 2px solid var(--lapis); }
-.matrix td.cur:not(.c-done):not(.c-late-done) { background: var(--lapis-s); }
-.matrix td.cur.first { box-shadow: inset 0 0 0 2px var(--jade), inset 0 0 0 5px var(--gold); }
-.matrix td.cur.first.c-late-done { box-shadow: inset 0 0 0 2px var(--gold), inset 0 0 0 5px var(--gold-d); }
-.legend .c-now { background: var(--lapis-s); }
-/* book-r5-4: each cell reads on its own: a 2px gap of the card between neighbours (the cell is 34px + the gap, so the
-   columns keep their 36px and five still show); «الأول» is a gold ring with a thin light ring inside it, so it reads
-   as a frame round the cell, not as a second gold fill beside «بعد الميعاد» (on a gold cell the ring is the deep
-   gold); today's band has rounded ends like the card it sits in */
-.matrix td { width: 34px; min-width: 34px; }
-.matrix tbody td, .matrix thead th:not(.mx-c0) { border-inline-start: 2px solid var(--card); background-clip: padding-box; }
-.matrix td.first, .legend .first { box-shadow: inset 0 0 0 3px var(--gold), inset 0 0 0 5px var(--card); }
-.matrix td.first.c-late-done { box-shadow: inset 0 0 0 3px var(--gold-d), inset 0 0 0 5px var(--card); }
-.matrix td.cur.first { box-shadow: inset 0 0 0 2px var(--card), inset 0 0 0 5px var(--gold), inset 0 0 0 7px var(--card); }
-.matrix td.cur.first.c-late-done { box-shadow: inset 0 0 0 2px var(--card), inset 0 0 0 5px var(--gold-d), inset 0 0 0 7px var(--card); }
-.matrix thead th.cur::before { border-radius: 8px 8px 0 0; }
-.matrix tbody tr:last-child td.cur::before { border-radius: 0 0 8px 8px; }
-.legend i.first { width: 18px; height: 18px; }
-/* book-r6-9: «الأول» a rounded gold ring set inside its cell (4px of the cell's own fill round it), so two framed cells
-   side by side never meet in one gold band and today's lapis edge never touches it; the key's swatch the same */
-.matrix td.first, .matrix td.first.c-late-done, .matrix td.cur.first, .matrix td.cur.first.c-late-done { position: relative; box-shadow: none; }
-.matrix td.first::after { content: ""; position: absolute; inset: 6px 4px; border: 2px solid var(--gold); border-radius: 8px; pointer-events: none; }
-.matrix td.first.c-late-done::after { border-color: var(--gold-d); }
-.legend i.first { border-radius: 5px; box-shadow: inset 0 0 0 3px var(--jade), inset 0 0 0 5px var(--gold); }
-/* c53-N3: who is behind on which portion reads at a glance: a missed cell is tinted red under its red dot (in today's
-   column too), and the page under a name that is behind is in the red ink; the key's «متأخر» is the same dot on the
-   same tint */
-.matrix tbody td.c-late, .matrix tbody td.cur.c-late:not(.c-done) { background: var(--rubric-s); }
-.matrix tr.behind .who small { color: var(--rubric-t); font-weight: 600; }
-.legend i.c-late { border-radius: 4px; background: radial-gradient(circle, var(--rubric) 0 4px, transparent 4.5px), var(--rubric-s); }
-/* c53-N4: the table and its key are one card: the key is the card's foot (a hairline over it), and «اسحب للباقي» ends
-   the key's last line on the far side instead of a line of its own */
-.mx-card { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); overflow: hidden; }
-.mx-card > .matrix-wrap { border: 0; border-radius: 0; }
-.mx-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 8px; padding: 10px 12px; border-top: 1px solid var(--line); font-size: var(--fs-cap); color: var(--ink2); }
-.mx-foot:not(:has(> .legend)):has(> .mx-more[hidden]) { display: none; }
-.mx-foot > .legend { display: contents; }
-.mx-foot > .legend > span { gap: 5px; }
-.mx-foot > .mx-more { margin: 0; margin-inline-start: auto; font-size: var(--fs-cap); }
-.mx-foot > .mx-more .ic { width: 16px; height: 16px; }
 
 /* upload & plan */
 .drop { display: grid; justify-items: center; gap: 6px; padding: 34px 16px; border: 2.5px dashed var(--line); border-radius: var(--r-md); cursor: pointer; text-align: center; color: var(--ink2); transition: border-color .15s, background .15s; }
@@ -6506,15 +6376,6 @@ button.wm-c:hover { border-color: var(--line); }
 .bookpage .wc-now-m { display: flex; align-items: baseline; gap: 10px; }
 .bookpage .wc-now-t { flex: none; }
 .bookpage .wc-now-s { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* book-r7-6: «التقدّم»: one round tile a row (✋ for someone behind, 👏 otherwise), 8px after the name, so the names'
-   column is about 45px narrower and one more portion shows; still 36px to the eye and 44px to the finger */
-.matrix .who-acts { width: 36px; gap: 0; }
-.matrix .who-row { gap: 8px; }
-/* book-r7-7: «بعد الميعاد» is a finished (green) cell with a 5px gold bar along its foot, not a solid gold cell, so gold
-   as a fill appears nowhere in the table and «الأول» (the owner's gold ring) is the only gold frame; the key the same */
-.matrix td.c-late-done { color: var(--on-jade); background: linear-gradient(to top, var(--gold) 0 5px, var(--jade) 5px); }
-.matrix td.first.c-late-done::after { border-color: var(--gold); }
-.legend i.c-late-done { background: linear-gradient(to top, var(--gold) 0 4px, var(--jade) 4px); }
 /* book-r7-8: 10px between the back pill «كتبنا» and the cover (its lip touched the cover's top edge) */
 .bookpage > .back { margin-bottom: 10px; }
 /* book-r7-9: «بدري بيوم» sits 8px after (6px gap + 2px) «فاضل ٣٥ دقيقة», one group at the start of the card's foot (it was alone at
@@ -6561,6 +6422,29 @@ button.wm-c:hover { border-color: var(--line); }
 .bookpage > .bp-bar { margin: -10px 0 10px; }
 .bookpage > .bp-bar > .back { margin: 0; min-height: 40px; padding-block: 4px; position: relative; }
 .bookpage > .bp-bar > .back::after { content: ""; position: absolute; inset: -2px 0; }
+/* ---- climb 53 round 2: «التقدّم» is a sheet, «مين وصل فين» (c53-R*) ---- */
+/* [R1] the card's bar row opens the sheet: the bar with the friends' faces, then a small edged pill naming it; the whole
+   row is the target (44px tall) */
+.bookpage .bp-card > .bp-who-row { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin-block: -8px -6px; padding: 0; text-align: start; color: inherit; background: none; border: 0; cursor: pointer; font: inherit; }
+.bookpage .bp-who-row > .bp-track { flex: 1 1 auto; min-width: 40px; min-height: 22px; }
+.bp-who-l { flex: none; display: inline-flex; align-items: center; gap: 2px; min-height: 28px; padding-inline: 10px 6px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); box-shadow: var(--lip); font: 600 var(--fs-cap)/1 var(--f-ui); color: var(--lapis); white-space: nowrap; }
+.bp-who-l .ic { width: 14px; height: 14px; flex: none; }
+.bp-who-row:active .bp-who-l { translate: 0 1px; box-shadow: none; }
+/* the sheet: the same card as Today's «مين وصل فين», on the sheet's own surface (no second frame); all rows show */
+.race.rc-sheet { padding: 0; gap: 10px; }
+.race.rc-sheet .rc-none { margin: 4px 0 8px; }
+/* each of the others has the old table's nudge (✋, behind) or cheer (👏): a round edged tile with the lip at the row's
+   end, 36px to the eye and 44px to the finger */
+.race.rc-sheet .rc-rows { grid-template-columns: auto minmax(0, max-content) minmax(var(--rc-tmin), 1fr) 4.5em 36px; }
+.race.rc-sheet .rc-rows .rc-row { grid-column: 1 / 5; }
+.race.rc-sheet .rc-poke { grid-column: 5; align-self: center; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); box-shadow: var(--lip); }
+.race.rc-sheet .rc-poke::after { inset: -4px; border-radius: 50%; }
+.race.rc-sheet .rc-poke .ic { width: 18px; height: 18px; }
+.race.rc-sheet .rc-poke.cheer { color: var(--gold-t); }
+.race.rc-sheet .rc-poke.nudge { color: var(--lapis); }
+/* [R1] the catch-up line ends the plan's quiet line (it was over the «التقدّم» table), in the gold ink of a warning */
+.plan-cu { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-size: var(--fs-sm); font-weight: 700; color: var(--gold-t); }
+.plan-cu .ic { width: 14px; height: 14px; flex: none; }
 /* book-r7-10: the book's ⋯: an icon's tint says what kind of thing it is, by the app's own colours: «اعزم صاحب» gold
    (the circle and invites), «الفهرس» the headings' brown, «بداية جديدة» jade, «مش هكمّل دلوقتي» grey (a quiet step
    back); the rest stay lapis, delete stays red */

@@ -783,7 +783,7 @@ async function shoot(p, S0) {
   // the tab says «الصور ٨» on every tab: with them only around «book-pics» the tab row changed between the pictures.
   // Added through «＋ ضيف صورة» (sub-pictures: the numbers after stay) and taken away after «book-menu», so the news,
   // the reader and the rest look as before
-  const BOOK_SCREENS = ['book', 'book-plan-calendar', 'book-plan-list', 'book-plan-chapters', 'book-portion-sheet', 'book-portion-sheet-2', 'book-talk', 'book-notes', 'book-progress', 'book-pics', 'pics-place', 'book-menu'];
+  const BOOK_SCREENS = ['book', 'book-plan-calendar', 'book-plan-list', 'book-plan-chapters', 'book-portion-sheet', 'book-portion-sheet-2', 'book-talk', 'book-notes', 'book-progress', 'book-progress-done', 'book-pics', 'pics-place', 'book-menu'];
   const picIds = BOOK_SCREENS.some(selected) ? await addShotPics(p, B1).catch((e) => (log('  ✗ pictures not added: ' + String(e.message || e).split('\n')[0]), [])) : null;
   await view(p, 'book', () => book('plan'));
   await p.evaluate(() => window.A.U.store.set('planView', 'cal'));
@@ -829,9 +829,16 @@ async function shoot(p, S0) {
     await book('notes');
     await tabsUp();
   }, { pages: true, max: 3 });
+  // climb 53 R1: «التقدّم» is the «مين وصل فين» sheet the top card's bar opens; an old `tab: 'people'` opens it
   await view(p, 'book-progress', async () => {
-    await book('people');
-    await tabsUp();
+    await book('plan');
+    await click(p, '.bp-card [data-act="book-who"]');
+    await sheetUp(p);
+  });
+  // a finished book's sheet opens on «الأوراد كلها», its history
+  await view(p, 'book-progress-done', async () => {
+    await go(p, 'book-' + B2, { tab: 'people' });
+    await sheetUp(p);
   });
   // the «الصور» tab with pictures across the chapters, and «الصورة دي عن إيه؟» open on one (the pictures: above «book»)
   if (['book-pics', 'pics-place'].some(selected)) {

@@ -163,16 +163,18 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       }
     });
 
-    await step('«التقدّم»: the key\'s «النهارده» is an empty cell ringed in lapis, «الأول» a finished (green) one ringed in gold', async () => {
+    await step('«التقدّم» is a sheet now (climb 53 R1): no tab; an old link lands on «الأوراد» with «مين وصل فين» open; the card\'s bar row opens it too', async () => {
+      await closeAll(a);
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'people' }), bookId);
-      await a.waitForSelector('.legend .first');
-      const k = await a.evaluate(() => {
-        const cs = (s) => getComputedStyle(document.querySelector('.legend ' + s));
-        const now = cs('.c-now'), first = cs('.first'), done = cs('.c-done');
-        return { now: now.backgroundColor, first: first.backgroundColor, done: done.backgroundColor, ring: first.boxShadow };
-      });
-      assert(k.first === k.done && k.first !== k.now && /inset/.test(k.ring), 'key: ' + JSON.stringify(k));
-      await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId); // where the next step starts
+      await a.waitForSelector('.sheet .rc-sheet .rc-tabs');
+      const st = await a.evaluate(() => ({ tabs: [...document.querySelectorAll('.bookpage .tabs .tab')].map((t) => t.dataset.tab), on: (document.querySelector('.bookpage .tab.on') || {}).dataset.tab, title: document.querySelector('.sheet .sh-head b').textContent }));
+      assert(!st.tabs.includes('people') && st.on === 'plan' && /مين وصل فين/.test(st.title), 'page: ' + JSON.stringify(st));
+      await closeAll(a);
+      const row = await a.$eval('.bp-card [data-act="book-who"]', (e) => ({ h: e.getBoundingClientRect().height, t: e.textContent }));
+      assert(row.h >= 44 && /مين وصل فين/.test(row.t), 'bar row: ' + JSON.stringify(row));
+      await a.click('.bp-card [data-act="book-who"]');
+      await a.waitForSelector('.sheet .rc-sheet');
+      await closeAll(a);
       await a.waitForSelector('.wcal');
     });
 
