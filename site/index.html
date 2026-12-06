@@ -6564,6 +6564,9 @@ button.wm-c:hover { border-color: var(--line); }
    around it ([R4]), 44px to the finger */
 .bookpage .bp-who-row .bp-who-l { position: relative; z-index: 2; }
 .bookpage .bp-who-row .bp-who-l::after { content: ""; position: absolute; inset: -7px -2px; border-radius: 99px; }
+/* c53-T21: 7px more between the bar with the friends' faces and the buttons under it (15px, was 8), so the faces don't
+   crowd «كمّل من ص ١٨» (Neon); a private book's bar has no faces and keeps T10's 8px */
+.bookpage .bp-card > .bp-who-row + .bp-actions, .bookpage .bp-card > .bp-who-row + .bp-join { margin-top: 9px; }
 /* ==== climb 53, the plan tab (plan-P-N, branch c53-plan) ==== */
 /* [P1] the portion now leads the tab; under it one quiet line about the whole plan: its pace at the start, the day it
    ends at the end (a flag); the planner's tools sit at the tab's foot (.plan-foot), still edged buttons with the lip */
