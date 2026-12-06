@@ -6433,11 +6433,18 @@ button.wm-c:hover { border-color: var(--line); }
 /* ---- climb 53 round 2: «التقدّم» is a sheet, «مين وصل فين» (c53-R*) ---- */
 /* [R1] the card's bar row opens the sheet: the bar with the friends' faces, then a small edged pill naming it; the whole
    row is the target (44px tall) */
-.bookpage .bp-card > .bp-who-row { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin-block: -8px -6px; padding: 0; text-align: start; color: inherit; background: none; border: 0; cursor: pointer; font: inherit; }
-.bookpage .bp-who-row > .bp-track { flex: 1 1 auto; min-width: 40px; min-height: 22px; }
-.bp-who-l { flex: none; display: inline-flex; align-items: center; gap: 2px; min-height: 28px; padding-inline: 10px 6px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); box-shadow: var(--lip); font: 600 var(--fs-cap)/1 var(--f-ui); color: var(--lapis); white-space: nowrap; }
+/* c53-T5 (round 3): the facts line and the bar are one button (≥44px): «قريت ٤٥٪ ⏱ فاضل ٣٥ دقيقة … [مين وصل فين ‹]»
+   over the bar, which has the card's whole width back for the faces; «بدري يوم» moved up beside the book's tag */
+.bookpage .bp-card > .bp-who-row { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: 100%; min-height: 44px; margin: 0; padding: 0; text-align: start; color: inherit; background: none; border: 0; border-radius: 10px; cursor: pointer; font: inherit; }
+.bookpage .bp-who-row > .bp-prog { min-height: 30px; }
+.bookpage .bp-who-row > .bp-prog > .bp-time { flex: 0 1 auto; }
+.bookpage .bp-who-row > .bp-track { flex: none; width: 100%; min-height: 22px; }
+.bp-who-l { flex: none; display: inline-flex; align-items: center; gap: 2px; min-height: 30px; margin-inline-start: auto; padding-inline: 10px 6px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); box-shadow: var(--lip); font: 600 var(--fs-cap)/1 var(--f-ui); color: var(--lapis); white-space: nowrap; }
 .bp-who-l .ic { width: 14px; height: 14px; flex: none; }
 .bp-who-row:active .bp-who-l { translate: 0 1px; box-shadow: none; }
+/* the forecast pill in the tag row: tag, pages, then the pill; the row wraps rather than cut a word */
+.bookpage .bp-tagrow { flex-wrap: wrap; row-gap: 4px; }
+.bookpage .bp-tagrow > .bp-fc { flex: none; margin: 0; }
 /* the sheet: the same card as Today's «مين وصل فين», on the sheet's own surface (no second frame); all rows show */
 .race.rc-sheet { padding: 0; gap: 10px; }
 .race.rc-sheet .rc-none { margin: 4px 0 8px; }
