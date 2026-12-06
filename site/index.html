@@ -6103,11 +6103,6 @@ button.wm-c:hover { border-color: var(--line); }
 .hero.wcard:has(> .wbar:last-child) { padding-bottom: 16px; }
 /* today-r5-2: the card's cover is 72px wide (82): the book block is shorter, so the read button comes up */
 .hero .cover.hero { width: 72px; }
-/* today-r5-4: «الأوراد كلها»: a thin edged track under the grid, its thumb the part of the plan in view (it starts at the
-   reading side and moves with a slide); hidden when every portion fits */
-.race .rc-mx-sb { position: relative; display: block; height: 6px; margin: 4px 2px 2px; border-radius: 99px; background: var(--bg2); box-shadow: inset 0 0 0 1px var(--line); }
-.race .rc-mx-sb[hidden] { display: none; }
-.race .rc-mx-sb > i { position: absolute; inset-block: 0; inset-inline-start: var(--a, 0%); width: var(--w, 100%); min-width: 24px; border-radius: inherit; background: color-mix(in srgb, var(--lapis) 55%, var(--card)); }
 /* first-r5-1: joining, the three features are one centred row of small tinted tags (icon + words, 30px, no lip), not
    62px tiles that read as choices; the name field comes up under them */
 .onboard.join .ob-feats { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; }
@@ -6218,13 +6213,6 @@ button.wm-c:hover { border-color: var(--line); }
    dashed edge read as an empty or disabled slot); its chest tile takes the gold tint of Today's quests row */
 .chest:not(.ready):not(.opened) { border: 1px solid color-mix(in srgb, var(--gold) 38%, var(--line)); background: color-mix(in srgb, var(--gold-s) 35%, var(--card)); }
 .chest:not(.ready):not(.opened) .chest-ic { background: var(--gold-s); color: var(--gold-t); }
-/* today-r6-5: «الأوراد كلها»'s slide hint is a slim neutral track (4px, the line colour, a grey thumb), 8px under the
-   last row and only under the dot columns; r5's 6px lapis bar the card's width read as one more person's progress */
-.race .rc-mx-sb { height: 4px; margin: 8px 0 4px; margin-inline-start: var(--s, 0px); background: var(--line); box-shadow: none; }
-.race .rc-mx-sb > i { min-width: 16px; background: color-mix(in srgb, var(--ink3) 75%, var(--line)); }
-/* today-r6-5 (fit): the thumb a softer grey, and the track right under the grid's own 6px foot (it sat 24px under the dots) */
-.race .rc-mx-sb { margin-top: 0; }
-.race .rc-mx-sb > i { background: color-mix(in srgb, var(--ink3) 50%, var(--line)); }
 /* today-r6-6: «حصيلتك»: a tile with no label line (the streak, «ورقات») centres its number; «العب بيها» sits on its row */
 .hud-sheet .hs-tile:not(:has(.hs-l, .hs-x, .hs-bar)) { align-content: center; }
 .hud-sheet .hs-tile.hs-coins:not(:has(.hs-l)) .coins-h { grid-row: 1; }
@@ -6535,6 +6523,18 @@ button.wm-c:hover { border-color: var(--line); }
 .bookpage > .bp-tabrow { margin-bottom: 8px; } /* c53-T10: 8px, the header's rhythm */
 .bookpage .plan-head { margin-bottom: 5px; }
 .bookpage .wc-now { margin-bottom: 6px; }
+/* ==== climb 53 round 4: the top card and «مين وصل فين» (c53-T13…) ==== */
+/* c53-T15: «الأوراد كلها» (the sheet and Today's card): no scrollbar under the grid (the browser's hidden, the slim
+   track gone); only whole columns show: the step is about 24px, stretched a little by mxFit (v-home.js) so the view
+   ends between two columns, and a slide stops on a column. The edge where more portions are fades as the chip rows
+   do (28px). The names' column is as wide as its longest name (5.5em–7.5em), so ten portions fit at 360px */
+.rc-mx-wrap { scrollbar-width: none; scroll-snap-type: x mandatory; scroll-padding-inline-start: var(--mxn, 0px); }
+.rc-mx-wrap::-webkit-scrollbar { display: none; }
+.rc-mx { grid-template-columns: max-content repeat(var(--n), var(--mxc, 20px)); }
+.rc-mx-n { min-width: 5.5em; max-width: 7.5em; }
+.rc-mx-h { width: auto; justify-self: stretch; scroll-snap-align: start; }
+.race .rc-mx-wrap.more-end { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
+[dir="ltr"] .race .rc-mx-wrap.more-end { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
 /* ==== climb 53, the plan tab (plan-P-N, branch c53-plan) ==== */
 /* [P1] the portion now leads the tab; under it one quiet line about the whole plan: its pace at the start, the day it
    ends at the end (a flag); the planner's tools sit at the tab's foot (.plan-foot), still edged buttons with the lip */

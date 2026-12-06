@@ -830,10 +830,9 @@
     const foot = fresh || (missed.length
       ? `<div class="rc-missed"><small${oneT ? ' class="rc-m1"' : ''}>${oneT ? `${D.avatar(missed[0].u, 'xs')}<span>${oneT}</span>` : L(`فاتهم أوراد: ${names}`, `Behind: ${names}`, `فاتتهم أوراد: ${names}`)}</small>${D.canWrite() ? `<button class="pill lapis" data-act="cheer-missed" data-b="${esc(b.id)}" data-to="${esc(missed.map((x) => x.u).join(','))}">${icon('cheer')}${missed.length > 1 ? L('شجّعهم كلهم', 'Cheer them all', 'شجّعهم جميعًا') : L(`شجّع ${esc(D.name(missed[0].u))}`, `Cheer ${esc(D.name(missed[0].u))}`)}</button>` : ''}</div>`
       : `<small class="rc-ok">${L('الكل ماشي مع الخطة', 'Everyone is on track', 'الجميع ماضٍ مع الخطة')}</small>`);
-    // climb 52 r5: a thin track under the grid shows how much of the plan is in view and where (the fade alone was a
-    // weak sign that more portions are off to the side); mxEdge keeps it in step with the scroll
+    // c53-T15: no track under the grid (it read as a grey scrollbar): only whole columns show, and the edge where more
+    // portions are fades, as the chip rows do (mxFit, mxEdge)
     return `<div class="rc-mx-wrap"><div class="rc-mx" style="--n:${ws.length}">${head}${body}</div></div>
-      <span class="rc-mx-sb" aria-hidden="true" hidden><i></i></span>
       <p class="rc-key"><span><i class="rc-mx-c d"></i>${L('خلّص', 'Done', 'أنهى')}</span>${marks.has('ld') ? `<span><i class="rc-mx-c d ld"></i>${L('بعد الميعاد', 'Late', 'بعد الموعد')}</span>` : ''}${marks.has('fst') ? `<span><i class="rc-mx-c d fst"></i>${L('الأول', 'First')}</span>` : ''}<span><i class="rc-mx-c h"></i>${L('بدأ', 'Started', 'بدأ')}</span><span><i class="rc-mx-c"></i>${L('لسه', 'Not yet', 'ليس بعد')}</span><span><i class="rc-mx-c late"></i>${L('فاته', 'Missed', 'فاته')}</span>${['pre', 'skip'].filter((k) => greys.has(k)).map((k) => `<span><i class="rc-mx-c ${k}"></i>${G.preText(k)}</span>`).join('')}</p>
       ${foot}`;
   }
@@ -870,25 +869,32 @@
   // kept for that book and portion and put back, so it never fights the finger.
   const mxUser = new Map();
   // all the portions laid out sideways: the edge where more portions are fades, so no mark looks cut in half
+  /* c53-T15: whole columns only. The columns step about 24px (20px + the 4px gap); when they don't all fit, the step
+     grows a little so the ones in view fill the room after the names exactly, and the view ends between two columns
+     (a slide stops on a column: the CSS snaps each number to the names' edge) */
+  const MX_GAP = 4, MX_STEP = 24;
+  const mxFit = (wrap) => {
+    const mx = wrap.firstElementChild;
+    const nm = mx && mx.querySelector('.rc-mx-n');
+    if (!nm) return;
+    const n = +mx.style.getPropertyValue('--n') || 0;
+    const cs = getComputedStyle(wrap);
+    const ps = parseFloat(cs.paddingInlineStart) || 0;
+    const room = wrap.clientWidth - ps - (parseFloat(cs.paddingInlineEnd) || 0) - nm.getBoundingClientRect().width;
+    let c = MX_STEP - MX_GAP;
+    if (room > 0 && n * MX_STEP > room) c = Math.floor((room / Math.max(1, Math.floor(room / MX_STEP)) - MX_GAP) * 10) / 10;
+    const cv = c + 'px', nv = Math.round(ps + nm.getBoundingClientRect().width + MX_GAP) + 'px';
+    if (wrap.style.getPropertyValue('--mxc') !== cv) wrap.style.setProperty('--mxc', cv);
+    if (wrap.style.getPropertyValue('--mxn') !== nv) wrap.style.setProperty('--mxn', nv);
+  };
   const mxEdge = (wrap) => {
+    mxFit(wrap);
     const max = wrap.scrollWidth - wrap.clientWidth;
     const x = Math.abs(wrap.scrollLeft);
     wrap.classList.toggle('more-end', max > 2 && x < max - 2);
     // climb 52 r3: the names' fade only once the dots have slid under them; my «إنت» band stays inset to the visible
     // content column (from where the grid is scrolled to, as wide as the column), not the whole grid
     wrap.classList.toggle('more-start', max > 2 && x > 2);
-    const sb = wrap.nextElementSibling;
-    if (sb && sb.classList.contains('rc-mx-sb')) {
-      sb.hidden = !(max > 2);
-      // climb 52 r6: the track runs under the dot columns only (the names' sticky column is left out), so it reads as
-      // "these slide", not as one more progress bar
-      const nm = wrap.querySelector('.rc-mx-n');
-      const nw = nm ? nm.getBoundingClientRect().width : 0;
-      const all = Math.max(1, wrap.scrollWidth - nw);
-      sb.style.setProperty('--s', Math.round(nw) + 'px');
-      sb.style.setProperty('--a', Math.round((x / all) * 1000) / 10 + '%');
-      sb.style.setProperty('--w', Math.round(((wrap.clientWidth - nw) / all) * 1000) / 10 + '%');
-    }
     const cs = getComputedStyle(wrap);
     wrap.style.setProperty('--mxs', x + 'px');
     wrap.style.setProperty('--mxw', Math.max(0, wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) + 'px');
@@ -901,6 +907,8 @@
       return;
     }
     wrap.mxEdge = true;
+    // a turned phone or a resized window: the columns fit again
+    if (window.ResizeObserver) new ResizeObserver(() => mxEdge(wrap)).observe(wrap);
     const cur = wrap.querySelector('.rc-mx-h.cur');
     const key = cur ? cur.dataset.b + '|' + cur.dataset.w : '';
     let auto = false; // our own scroll is not the finger's
