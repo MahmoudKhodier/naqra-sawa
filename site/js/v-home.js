@@ -685,11 +685,13 @@
       const nm = esc(D.name(r.uid));
       return `<button class="ib rc-poke ${behind ? 'nudge' : 'cheer'}" data-act="poke" data-to="${esc(r.uid)}" data-kind="${behind ? 'poke' : 'cheer'}" data-b="${esc(b.id)}" aria-label="${behind ? L(`فكّر ⁨${nm}⁩`, `Nudge ${nm}`, `ذكّر ⁨${nm}⁩`) : L(`شجّع ⁨${nm}⁩`, `Cheer ${nm} on`, `شجّع ⁨${nm}⁩`)}">${icon(behind ? 'hand' : 'clap')}</button>`;
     };
+    // c53-T14: a finished row says the key's own word beside the ✓ («خلّص», as «الأوراد كلها»'s key), in the sheet and on
+    // Today's card
     const rowHtml = (r) => `<li><button class="rc-row${r.uid === S.me ? ' me' : ''}${r.done ? ' done' : ''}" data-act="who" data-uid="${esc(r.uid)}" data-b="${esc(b.id)}" data-w="${esc(w.id)}">
         <span class="rc-av-s">${D.avatar(r.uid, 'sm')}${r.live ? '<i class="on-dot"></i>' : ''}</span>
         <b dir="auto">${r.uid === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(r.uid))}</b>
         <i class="rc-mini"><i style="width:${Math.round(r.f * 100)}%"></i></i>
-        <small>${r.done ? L('✓ خلاص', '✓ Done', '✓ تمّ') : r.at >= w.from ? `${L('ص', 'p.')} ${L.num(r.at)}` : L('لسه', 'Not yet', 'ليس بعد')}</small></button>${poke(r)}</li>`;
+        <small>${r.done ? L('✓ خلّص', '✓ Done', '✓ أنهى') : r.at >= w.from ? `${L('ص', 'p.')} ${L.num(r.at)}` : L('لسه', 'Not yet', 'ليس بعد')}</small></button>${poke(r)}</li>`;
     const t0 = sheet ? sheetTab : raceTab;
     const tab = ['now', 'all', 'book'].includes(t0) ? t0 : 'now';
     // climb 52: the title is «مين وصل فين» on every tab; the first tab names the portion («الورد ٢٢»)
