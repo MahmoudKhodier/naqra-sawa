@@ -633,7 +633,9 @@
     const greys = ['pre', 'skip'].filter((k) => ws.some((w) => cls(w) === k)); // before I joined / skipped: in the key
     let hasGap = false, hasOdd = false, hasRest = false;
     let head = '';
-    for (let i = 0; i < 7; i++) head += `<span class="wc-h">${L.weekday(U.addDays(first, i))}</span>`;
+    // the weekdays over the columns: the app's Arabic initials «س ح ن …»; English two letters («Sa Su Mo …», c53-P9: «S S»
+    // read twice)
+    for (let i = 0; i < 7; i++) head += `<span class="wc-h">${L(L.weekday(U.addDays(first, i)), L.weekdayLong(U.addDays(first, i)).slice(0, 2))}</span>`;
     let rows = '', top = '';
     for (let wk = first; wk <= lastDay; wk = U.addDays(wk, 7)) {
       // a month's name over the column where it starts (its 1st), so the last days of a month never sit under the
