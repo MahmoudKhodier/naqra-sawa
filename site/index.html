@@ -1707,7 +1707,7 @@ button.bp-fc-p::after { content: ""; position: absolute; inset: -11px -6px; }
 .notes-sub { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .notes-ch { min-width: 0; max-width: 100%; }
 .notes-ch span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46vw; }
-.notes-ch.on { border-color: var(--lapis); color: var(--lapis); background: var(--lapis-s); }
+
 /* c53-N1: the kinds are the one row of chips; the chapter (start, a menu ▾) and the order (end, a toggle) are a quiet
    line of the list's own under them: smaller edged pills in the second ink, 36px to the eye and 44px to the finger */
 .notes-bar { gap: 10px; margin-bottom: 12px; }
@@ -1717,9 +1717,13 @@ button.bp-fc-p::after { content: ""; position: absolute; inset: -11px -6px; }
 .notes-sub .pill .ic { width: 16px; height: 16px; color: var(--ink3); }
 .notes-sub .notes-ch { flex: 0 1 auto; min-width: 0; }
 .notes-sub .notes-ch span { max-width: none; min-width: 0; }
-.notes-sub .notes-ch .ic { width: 14px; height: 14px; margin-inline-start: -2px; }
-.notes-sub .notes-ch.on .ic { color: inherit; }
 .notes-sub .notes-sort { margin-inline-start: auto; }
+/* c53-N6: the chapter and the order both open a choice: one neutral surface (the card's, edged) and the same ⌄ at
+   the end. A chosen chapter darkens the edge and the words; the blue «on» stays the kind chips' alone. */
+.notes-sub .notes-pick { background: var(--card); border-color: var(--line); }
+.notes-sub .notes-pick > .ic:last-child { width: 14px; height: 14px; margin-inline-start: -2px; }
+.notes-sub .notes-pick.set { border-color: var(--ink3); color: var(--ink); }
+.notes-sub .notes-pick.set .ic { color: var(--ink2); }
 .notes-none { padding-block: 24px; }
 .rp-ch { display: flex; gap: 8px; align-items: baseline; }
 .rp-ch .hd-i { transform: translateY(1px) rotate(45deg); }

@@ -1261,9 +1261,10 @@
     // c53-N1: a book nobody has written on yet: no filters over nothing, only the empty card
     if (!any && !ch && f === 'all') return V.empty(L('مفيش ملاحظات هنا لسه', 'No notes here yet', 'لا توجد ملاحظات هنا بعد'), L('افتح الكتاب واستخدم «ظلّل» أو «ملاحظة» من تحت.', 'Open the book and use Highlight or Note at the bottom.', 'افتح الكتاب واستخدم «ظلّل» أو «ملاحظة» في الأسفل.'), open);
     // c53-N1: the kinds are the one row of chips (it slides); the chapter and the order are the list's own quiet
-    // line under it: the chapter on the start side (a menu, ▾), the order on the end side (a toggle)
-    const chPill = chs.length ? `<button class="pill ghost notes-ch${ch ? ' on' : ''}" data-act="notes-ch" data-b="${esc(b.id)}" aria-haspopup="menu">${A.Hd.icon(1)}<span dir="auto">${ch ? esc(A.Hd.short(A.Hd.title(ch.c))) : L('كل الفصول', 'All chapters', 'كل الفصول')}</span>${icon('down')}</button>` : '';
-    const sortPill = `<button class="pill ghost notes-sort" data-act="notes-s" data-b="${esc(b.id)}">${icon(sort === 'page' ? 'list' : 'clock')}<span>${sort === 'page' ? L('بالصفحة', 'By page') : L('الأحدث', 'Newest')}</span></button>`;
+    // line under it: the chapter on the start side, the order on the end side. c53-N6: both open a choice, so both
+    // are the same neutral pill with a ⌄, never the kind chips' blue «on» look
+    const chPill = chs.length ? `<button class="pill ghost notes-ch notes-pick${ch ? ' set' : ''}" data-act="notes-ch" data-b="${esc(b.id)}" aria-haspopup="menu">${A.Hd.icon(1)}<span dir="auto">${ch ? esc(A.Hd.short(A.Hd.title(ch.c))) : L('كل الفصول', 'All chapters', 'كل الفصول')}</span>${icon('down')}</button>` : '';
+    const sortPill = `<button class="pill ghost notes-sort notes-pick" data-act="notes-s" data-b="${esc(b.id)}" aria-haspopup="menu">${icon(sort === 'page' ? 'list' : 'clock')}<span>${sort === 'page' ? L('بالصفحة', 'By page') : L('الأحدث', 'Newest')}</span>${icon('down')}</button>`;
     // a filter that leaves nothing says so, and the filters stay above it
     const none = ch ? L('مفيش ملاحظات في الفصل ده', 'No notes in this chapter', 'لا ملاحظات في هذا الفصل') : L('مفيش ملاحظات من النوع ده', 'No notes of this kind', 'لا ملاحظات من هذا النوع');
     return `<div class="notes-bar">${kinds}
@@ -1277,7 +1278,15 @@
     else V.go('book-' + b, V.state.opts);
   };
   V.actions['notes-f'] = (a) => notesOpts(a.dataset.b, { nf: a.dataset.f });
-  V.actions['notes-s'] = (a) => notesOpts(a.dataset.b, { ns: (V.state.opts.ns || 'page') === 'page' ? 'new' : 'page' });
+  // c53-N6: the order is a choice of two, like the chapter: «بالصفحة» or «الأحدث», the current one ✓
+  V.actions['notes-s'] = (a) => {
+    const b = a.dataset.b;
+    const cur = V.state.opts.ns || 'page';
+    V.menu(
+      [['page', 'list', L('بالصفحة', 'By page')], ['new', 'clock', L('الأحدث', 'Newest')]].map(([v, ic, t]) => ({ ic: cur === v ? 'check' : ic, cls: cur === v ? 'on' : '', t, fn: () => notesOpts(b, { ns: v }) })),
+      L('ترتيب الملاحظات', 'Order the notes', 'ترتيب الملاحظات'),
+    );
+  };
   V.actions['notes-ch'] = (a) => {
     const b = S.books.get(a.dataset.b);
     if (!b) return;
