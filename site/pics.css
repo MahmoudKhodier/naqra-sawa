@@ -86,15 +86,19 @@
 /* six columns: three choices a row; with five, the last two share the second row; with four or two, two a row */
 .plk-os { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
 .plk-o { grid-column: span 2; display: flex; min-width: 0; }
-.plk-os:has(> :nth-child(5):last-child) > :nth-child(n+4), .plk-os:has(> :nth-child(4):last-child) > *, .plk-os:has(> :nth-child(2):last-child) > * { grid-column: span 3; }
+/* G5: every tile one width. Five: three over two, the two centred; four or two: two a row */
+.plk-os:has(> :nth-child(5):last-child) > :nth-child(4) { grid-column: 2 / span 2; }
+.plk-os:has(> :nth-child(4):last-child) > *, .plk-os:has(> :nth-child(2):last-child) > * { grid-column: span 3; }
 .plk-os > :only-child { grid-column: 1 / -1; }
-.plk-h { flex: 1; min-width: 0; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 6px 8px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); box-shadow: var(--lip); font: inherit; font-size: var(--fs-sm); color: var(--ink2); text-align: center; line-height: 1.25; }
+.plk-h { flex: 1; min-width: 0; min-height: 44px; display: inline-flex; flex-direction: column; gap: 1px; align-items: center; justify-content: center; padding: 6px 8px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); box-shadow: var(--lip); font: inherit; font-size: var(--fs-sm); color: var(--ink2); text-align: center; line-height: 1.25; }
 .plk-h b { font-weight: 700; }
+.plk-h small { font-size: var(--fs-cap); font-weight: 600; color: var(--ink3); }
+.plk-o.on .plk-h small { color: inherit; opacity: .85; }
 .plk-o.on .plk-h { border-color: var(--lapis); background: var(--lapis-s); color: var(--lapis); box-shadow: 0 2px 0 color-mix(in srgb, var(--lapis) 45%, var(--line)); }
-.plk-pane { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card2); min-width: 0; }
+/* G5: the panel belongs to the chosen tile: the same blue tint (lighter) and a blue edge */
+.plk-pane { display: grid; gap: 8px; padding: 10px 12px; border: 1.5px solid color-mix(in srgb, var(--lapis) 55%, var(--line)); border-radius: var(--r-md); background: color-mix(in srgb, var(--lapis-s) 55%, var(--card)); min-width: 0; }
 .plk-d[hidden] { display: none; }
 .plk-d { min-width: 0; }
-.plk-pp { font-weight: 700; color: var(--ink); font-size: var(--fs-sm); }
 .plk-in { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
 .plk-in input { width: 6em; min-height: 44px; }
 .plk-ww { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

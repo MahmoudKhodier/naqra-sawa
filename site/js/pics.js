@@ -1237,18 +1237,18 @@
     /* G2 (climb 53): five choice pills in one block (they were five cards, one holding a block of chapter chips), and one
        panel under them with the chosen choice's own part only (its pages, the page box, the chapters' sliding row or the
        portions' selects) and the lock line */
-    const opt = (key, title) => `<div class="plk-o${k === key ? ' on' : ''}" data-k="${key}"><button type="button" class="plk-h" data-plk="${key}" role="radio" aria-checked="${k === key}"><b>${title}</b></button></div>`;
+    // G5 (climb 53): «الورد ده» names its portion again, its pages a small second line in its tile (context beats brevity)
+    const opt = (key, title, sub) => `<div class="plk-o${k === key ? ' on' : ''}" data-k="${key}"><button type="button" class="plk-h" data-plk="${key}" role="radio" aria-checked="${k === key}"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</button></div>`;
     const part = (key, inner) => `<div class="plk-d" data-k="${key}"${k === key ? '' : ' hidden'}>${inner}</div>`;
     const html = `<div class="plk">
       <div class="plk-os" role="radiogroup">
       ${opt('book', L('الكتاب كله', 'The whole book', 'الكتاب كله'))}
-      ${cw ? opt('w', L('الورد ده', 'This portion', 'هذا الورد')) : ''}
+      ${cw ? opt('w', L('الورد ده', 'This portion', 'هذا الورد'), pp(cw.from, cw.to)) : ''}
       ${opt('p', L('صفحة', 'A page', 'صفحة'))}
       ${chs.length ? opt('ch', L('فصل', 'A chapter', 'فصل')) : ''}
       ${ws.length > 1 ? opt('ww', L('من ورد لورد', 'A few portions', 'من ورد إلى ورد')) : ''}
       </div>
       <div class="plk-pane">
-      ${cw ? part('w', `<span class="plk-pp">${pp(cw.from, cw.to)}</span>`) : ''}
       ${part('p', `<label class="plk-in">${L('ص', 'p.', 'ص')} <input type="number" id="plk-p" min="1" max="${N}" value="${cur.k === 'p' ? +cur.from : (cw && cw.from) || 1}" inputmode="numeric"></label>`)}
       ${chs.length ? part('ch', `<div class="chips scroll plk-chs">${chs.map((c, j) => `<button type="button" class="chip${c0 >= 0 && j >= c0 && j <= c1 ? ' on' : ''}" data-c="${j}"><span dir="auto">${esc(A.Hd ? A.Hd.short(A.Hd.title(c.c)) : '')}</span> <small aria-label="${pp(c.from, c.to)}">${c.from === c.to ? L.num(c.from) : `${L.num(c.from)}–${L.num(c.to)}`}</small></button>`).join('')}</div>`) : ''}
       ${ws.length > 1 ? part('ww', `<div class="plk-ww"><label>${L('من', 'From', 'من')} <select id="plk-wa">${wOpts(wa0)}</select></label><label>${L('لحد', 'To', 'إلى')} <select id="plk-wb">${wOpts(wb0)}</select></label></div>`) : ''}
@@ -1289,13 +1289,28 @@
       html,
       cls: 'plk-sheet',
       onMount: (body, api) => {
+        /* the chapters' sliding row opens at the chosen chapter, else at the reader's own (where they stopped, else this
+           portion's start), whenever the row comes into sight (G5) */
+        const seeCh = (body) => {
+          const row = body.querySelector('.plk-chs');
+          if (!row || row.closest('[hidden]')) return;
+          const prog = D.prog && D.prog(bid);
+          const at = (prog && prog.last) || (cw && cw.from) || 1;
+          const mine = chs.findIndex((x) => at >= x.from && at <= x.to);
+          const c = row.querySelector('.chip.on') || (mine >= 0 && row.querySelector(`[data-c="${mine}"]`));
+          if (!c) return;
+          const a = c.getBoundingClientRect(), r = row.getBoundingClientRect();
+          if (a.left < r.left || a.right > r.right) row.scrollLeft += a.left < r.left ? a.left - r.left - 12 : a.right - r.right + 12;
+        };
         const pick = (key) => {
+          const was = k;
           k = key;
           body.querySelectorAll('.plk-o').forEach((o) => {
             o.classList.toggle('on', o.dataset.k === k);
             o.querySelector('.plk-h').setAttribute('aria-checked', String(o.dataset.k === k));
           });
           body.querySelectorAll('.plk-d').forEach((d) => (d.hidden = d.dataset.k !== k));
+          if (k === 'ch' && was !== 'ch') seeCh(body);
           note(body);
         };
         body.addEventListener('click', (e) => {
@@ -1322,12 +1337,7 @@
           else if (/^plk-w/.test(e.target.id)) pick('ww');
         });
         body.addEventListener('change', (e) => /^plk-w/.test(e.target.id) && pick('ww'));
-        // the chosen chapter in sight in its sliding row
-        const c = body.querySelector('.plk-chs .chip.on');
-        if (c) {
-          const a = c.getBoundingClientRect(), r = c.parentNode.getBoundingClientRect();
-          if (a.left < r.left || a.right > r.right) c.parentNode.scrollLeft += a.left < r.left ? a.left - r.left - 12 : a.right - r.right + 12;
-        }
+        seeCh(body);
         note(body);
       },
     });
