@@ -786,13 +786,15 @@
 
   /* One portion: progress, who finished, read / discuss / mark done. */
   /* A portion's day beside its pages, said once: done / its day is today or tomorrow / late by N / «لحد …» for a
-     long one under way / the day(s) of one to come (a done one's day is in the calendar and the list). */
+     long one under way / the day(s) of one to come (a done one's day is in the calendar and the list).
+     c53-P10: the same pill as the page's portion row (gold now, red late, green done, neutral to come). */
   const wsWhen = (w, st, done) => {
-    if (done) return `<span class="due done">${L('خلّصته ✓', 'Done ✓', 'أنهيته ✓')}</span>`;
-    if (st === 'pre' || st === 'skip') return `<span class="due ${st}">${G.preText(st)}</span>`;
-    if (st === 'soon') return `${L.dayShort(w.start)}${w.due !== w.start ? ' – ' + L.dayShort(w.due) : ''}`;
-    if (st === 'late' || U.diffDays(U.today(), w.due) <= 1) return `<span class="due ${st}">${dueDay(w.due)}</span>`;
-    return `<span class="due ${st}">${L(`لحد ${L.dayShort(w.due)}`, `until ${L.dayShort(w.due)}`, `حتى ${L.dayShort(w.due)}`)}</span>`;
+    const [k, t] = done ? ['done', L('خلّصته ✓', 'Done ✓', 'أنهيته ✓')]
+      : st === 'pre' || st === 'skip' ? [st, G.preText(st)]
+      : st === 'soon' ? ['soon', `${L.dayShort(w.start)}${w.due !== w.start ? ' – ' + L.dayShort(w.due) : ''}`]
+      : st === 'late' || U.diffDays(U.today(), w.due) <= 1 ? [st, dueDay(w.due)]
+      : [st, L(`لحد ${L.dayShort(w.due)}`, `until ${L.dayShort(w.due)}`, `حتى ${L.dayShort(w.due)}`)];
+    return `<span class="wc-now-p ws-day ${k}">${t}</span>`;
   };
   V.actions.wird = (a) => {
     const b = S.books.get(a.dataset.b);
@@ -824,10 +826,11 @@
     const seenO = U.rangesCountIn(G.seenOut(prog), w.from, w.to); // «مقرتش فيه؟» takes pages read outside the app off too (round 44)
     const uncount = !done && seenO && D.canWrite() ? `<button class="ws-edit" data-act="wird-uncount" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('refresh')}<span>${L(`مقرتش فيه؟ شيل الصفحات اللي اتحسبت (${L.num(seenO)})`, `Didn't read it? Remove the counted pages (${seenO})`, `لم تقرأ فيه؟ أزل الصفحات المحسوبة (${L.num(seenO)})`)}</span></button>` : '';
     const tools = V.canPlan(b) ? planTools(b, w) : '';
+    // c53-P10: the head is one row: which portion, its pages and its day (the page's pill)
     V.sheet({
-      title: L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`),
+      cls: 'ws-s',
+      title: `<span class="ws-n">${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}</span> <span class="ws-pp">${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}</span> ${wsWhen(w, st, done)}`,
       html: `<div class="wsheet">
-        <p class="ws-meta pcs">${pcs(`${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}`, wsWhen(w, st, done))}</p>
         <div class="ws-prog">${V.bar(seen / total, done ? 'jade' : 'lapis')}<small class="pcs">${progT}</small></div>
         <div class="ws-acts">
           <button class="btn big ws-read" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}"${done ? '' : ' data-wird="1"'} data-close>${icon('play', 'flip-rtl')}${startAt > w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('اقرأ الورد', 'Read it')}</button>
