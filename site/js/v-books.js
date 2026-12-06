@@ -554,21 +554,14 @@
     const curDone = st === 'done' || st === 'late-done';
     const day = curDone ? L('خلّصت الخطة 🎉', 'Plan done 🎉', 'أنهيت الخطة 🎉') : st === 'pre' || st === 'skip' ? G.preText(st) : dueDay(cur.due);
     // book-r6-10: in the list the card is the portion's row (the list starts at the next one).
-    // book-r7-5: the star says which portion, so the words lead with its pages («ص ١٧–٢٠»; read out «الورد ٥، …»), and
-    // the card is one line in every view: in the list what is left of it sits beside the pages (who finished it is in
-    // its sheet, «خلّصوه»), so the card keeps one height when the view changes
-    let left = '';
-    if (planView() === 'list' && !curDone) {
-      const { prog } = planCtx(b, members);
-      const n = cur.to - cur.from + 1;
-      const seen = U.rangesCountIn(prog && prog.seen, cur.from, cur.to);
-      left = seen && seen < n ? L(`فاضل ${L.count(n - seen, 'page')}`, `${L.count(n - seen, 'page')} left`, `بقي ${L.count(n - seen, 'page', 'nom')}`) : '';
-    }
+    // book-r7-5: the star says which portion, so the words lead with its pages («ص ١٧–٢٠»; read out «الورد ٥، …»).
+    // climb 53 [P6]: the card is the same in every view, its pages and its day; what is left of it and who finished it
+    // are in its sheet
     const pp = `${L('ص', 'p.')} ${L.num(cur.from)}–${L.num(cur.to)}`;
-    const say = [L(`الورد ${L.num(cur.n)}`, `Portion ${cur.n}`), pp, left, day.replace(/\s*🎉/u, '')].filter(Boolean).join(L('، ', ', '));
+    const say = [L(`الورد ${L.num(cur.n)}`, `Portion ${cur.n}`), pp, day.replace(/\s*🎉/u, '')].filter(Boolean).join(L('، ', ', '));
     return `<button class="wc-now" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(cur.id)}" aria-label="${esc(say)}">
         ${V.star(L.num(cur.n), curDone ? 'jade' : st === 'late' ? 'rubric' : 'gold')}
-        <span class="wc-now-m"><b class="wc-now-t">${pp}</b>${left ? `<small class="wc-now-s">${left}</small>` : ''}</span>
+        <span class="wc-now-m"><b class="wc-now-t">${pp}</b></span>
         <span class="wc-now-p ${curDone ? 'done' : esc(st)}">${day}</span>
         ${icon('fwd', 'flip-rtl wc-now-go')}
       </button>`;
