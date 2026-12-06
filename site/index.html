@@ -6542,23 +6542,23 @@ button.wm-c:hover { border-color: var(--line); }
 .rc-key > span:last-child { margin-inline-end: 0; }
 /* c53-T17: «بدري يوم» is back on the card's line, with my own progress: «٤٥٪ ⏱ فاضل ٣٥ دقيقة [بدري يوم] … [مين وصل فين ‹]».
    The line never wraps and the bar keeps the card's width. The time and the pill share one box between the % and
-   «مين وصل فين»; when it is too narrow the time goes first, then the pill (R5's rule): the box shows one 30px line,
-   and an item that doesn't fit falls to a second line out of sight (never cut). It lays out from the end (row-reverse,
-   the pill first in `order`) so the time is the first to fall; a zero-wide first item keeps line 1 when both fall.
-   The clip reaches 7px past the line, so the pill's 44px touch area stays whole */
-.bookpage .bp-card .bp-prog > .bp-time { flex: 1 1 0; min-width: 0; height: 30px; display: flex; flex-direction: row-reverse; flex-wrap: wrap; justify-content: flex-end; align-items: center; align-content: flex-start; gap: 20px 8px; overflow: clip; overflow-clip-margin: 7px; }
-.bookpage .bp-card .bp-prog > .bp-time::before { content: ""; order: -2; width: 0; height: 30px; margin-inline-start: -8px; }
-.bookpage .bp-card .bp-time > .bp-fc { order: -1; flex: none; margin: 0; }
-.bookpage .bp-card .bp-time > .bp-left { display: inline-flex; flex: none; height: auto; overflow: visible; }
+   «مين وصل فين»; the box shows one 30px line, and an item that doesn't fit falls to a second line out of sight (never
+   cut). The clip reaches 7px past the line, so the pill's 44px touch area stays whole.
+   c53-T19 (round 5): the time stays, with its ⏱, in every language: the box lays out in reading order, so when the line
+   is too narrow (360px) «بدري يوم» is the one that falls (T17 dropped the time first, and the ⏱ beside «مين وصل فين»).
+   The room at 390px comes from 4px gaps, a 14px clock 2px from its words, 5px inside «بدري يوم» and a slimmer
+   «مين وصل فين ‹» (12px, like the pill beside it, with a 12px chevron); English says «35 min left» and «1 day early». «٤٥٪» keeps its size and weight */
+.bookpage .bp-card .bp-prog > .bp-time { flex: 1 1 0; min-width: 0; height: 30px; display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; align-content: flex-start; gap: 20px 4px; overflow: clip; overflow-clip-margin: 7px; }
+.bookpage .bp-card .bp-time > .bp-fc { flex: none; margin: 0; }
+.bookpage .bp-card .bp-time > .bp-left { display: inline-flex; flex: none; align-items: center; height: 30px; overflow: visible; } /* the line's full height, so the words sit on the middle of the line beside «٤٥٪» */
 .bookpage .bp-card .bp-time > .bp-left::before { content: none; }
+.bookpage .bp-card .bp-time .bp-left-i { gap: 2px; }
+.bookpage .bp-card .bp-time .bp-left-i .ic { width: 14px; height: 14px; }
+.bookpage .bp-card .bp-time .bp-fc-p { padding-inline: 5px; }
 .bookpage .bp-who-row .bp-who-l { cursor: pointer; }
-/* the room: at 390px the box between «٤٥٪» and «مين وصل فين ‹» was 174px and «فاضل ٣٥ دقيقة» + «بدري يوم» need 195px with
-   the clock. Beside «مين وصل فين» the line drops the clock («فاضل … دقيقة» says it is time) and its gaps are 6px, so
-   all four fit at 390px in Arabic (a private book's line, with no pill at its end, keeps the clock) */
-.bookpage .bp-who-row > .bp-prog { column-gap: 6px; }
-.bookpage .bp-who-row .bp-prog > .bp-time { column-gap: 6px; }
-.bookpage .bp-who-row .bp-prog > .bp-time::before { margin-inline-start: -6px; }
-.bookpage .bp-who-row .bp-left-i > .ic { display: none; }
+.bookpage .bp-who-row > .bp-prog { column-gap: 4px; }
+.bookpage .bp-who-row .bp-who-l { padding-inline: 7px 2px; gap: 0; font-size: 12px; }
+.bookpage .bp-who-row .bp-who-l .ic { width: 12px; height: 12px; }
 /* ==== climb 53, the plan tab (plan-P-N, branch c53-plan) ==== */
 /* [P1] the portion now leads the tab; under it one quiet line about the whole plan: its pace at the start, the day it
    ends at the end (a flag); the planner's tools sit at the tab's foot (.plan-foot), still edged buttons with the lip */

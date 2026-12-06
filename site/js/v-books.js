@@ -345,7 +345,10 @@
     // empty bar and «ابدأ القراية» say it, so the line starts with the book's time
     // c53-T17: the forecast pill («بدري يوم») is back on this line, after the time left (T5 had moved it up beside the
     // tag, where it read as a fact about the book); the line's end holds «مين وصل فين ‹»
-    const timeLine = b.pages || G.forecast(b) ? `<span class="bp-time">${b.pages ? `<span class="bp-left"><span class="bp-left-i">${icon('clock')}${pct > 0 && pct < 1 ? L(`فاضل ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`, `${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} left`, `بقي ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`) : L(`الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`, `The whole book: ${G.timeText(G.minutesFor(sp.n))}`, `الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`)}</span></span>` : ''}${bpForecast(b)}</span>` : '';
+    // c53-T19: in English the line says «35 min left» («35 minutes left» pushed the time off the line at 390px)
+    const minLeft = G.minutesFor(Math.round(sp.n * (1 - pct)));
+    const enShort = (m) => G.timeText(m).replace(/ minutes?$/, ' min').replace(/ hours?$/, ' hr');
+    const timeLine = b.pages || G.forecast(b) ? `<span class="bp-time">${b.pages ? `<span class="bp-left"><span class="bp-left-i">${icon('clock')}${pct > 0 && pct < 1 ? L(`فاضل ${G.timeText(minLeft)}`, `${enShort(minLeft)} left`, `بقي ${G.timeText(minLeft)}`) : L(`الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`, `The whole book: ${G.timeText(G.minutesFor(sp.n))}`, `الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`)}</span></span>` : ''}${bpForecast(b)}</span>` : '';
     // c53-T11: the % alone («٤٥٪», was «قريت ٤٥٪»): beside the bar it says itself, and the line keeps room for the time
     // left and «مين وصل فين ‹» at 360px
     const progLine = `${pct > 0 ? `<b>${L(`${L.num(Math.round(pct * 100))}٪`, `${Math.round(pct * 100)}%`, `${L.num(Math.round(pct * 100))}٪`)}</b>` : ''}${timeLine}`;
@@ -445,7 +448,9 @@
     const today = U.today();
     const when = f.date === today ? L('النهارده', 'today', 'اليوم') : f.date === U.addDays(today, 1) ? L('بكرة', 'tomorrow', 'غدًا') : L(L.dayShort(f.date), `on ${L.dayShort(f.date)}`, L.dayShort(f.date));
     const d = f.diff;
-    const cmp = d == null ? '' : d > 0 ? L(`بدري ${G.byDays(d)}`, `${G.byDays(d)} early`, `مبكرًا ${G.byDays(d)}`) : d === 0 ? L('في الميعاد', 'on plan', 'في الموعد') : d < -28 ? L('متأخر عن الخطة', 'behind the plan', 'متأخر عن الخطة') : L(`متأخر ${G.byDays(d)}`, `${G.byDays(d)} behind`, `متأخر ${G.byDays(d)}`);
+    // c53-T19: «1 day early» (was «a day early»), the shorter English the card's line has room for
+    const by = (x) => L(G.byDays(x), G.byDays(x).replace(/^a /, '1 '), G.byDays(x));
+    const cmp = d == null ? '' : d > 0 ? L(`بدري ${by(d)}`, `${by(d)} early`, `مبكرًا ${by(d)}`) : d === 0 ? L('في الميعاد', 'on plan', 'في الموعد') : d < -28 ? L('متأخر عن الخطة', 'behind the plan', 'متأخر عن الخطة') : L(`متأخر ${by(d)}`, `${by(d)} behind`, `متأخر ${by(d)}`);
     const done = L(`هتخلّصه ${when}`, `Done ${when}`, `ستنهيه ${when}`);
     // book-r6-1: the line holds two facts, the time left and how it sits with the plan (a small pill); the day it ends
     // is the same forecast, so it is a tap on the pill away (a toast, as Today's «🌴 إجازة» chip) and in its label.

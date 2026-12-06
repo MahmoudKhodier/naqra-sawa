@@ -258,7 +258,7 @@ async function pickOpt(p, act, v) {
       assert(/ساعة/.test(left) && pt.includes('فاضل ' + left) && !pt.includes(' من '), 'book page: ' + pt + ' / want ' + left);
       await lang(p, 'en');
       const en = await text(p, '.bp-time');
-      assert(/hour.* left/.test(en), 'English: ' + en);
+      assert(/\b(hours?|hr)\b.* left/.test(en), 'English: ' + en); // c53-T19: «2 hr left» on the card's line
       await lang(p, 'eg');
       return pt;
     });
