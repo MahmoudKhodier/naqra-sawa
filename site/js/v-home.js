@@ -918,6 +918,7 @@
       return;
     }
     wrap.mxEdge = true;
+    mxFit(wrap); // the columns' final width first, so the scroll to the current portion below lands where it should
     // a turned phone or a resized window: the columns fit again
     if (window.ResizeObserver) new ResizeObserver(() => mxEdge(wrap)).observe(wrap);
     const cur = wrap.querySelector('.rc-mx-h.cur');
