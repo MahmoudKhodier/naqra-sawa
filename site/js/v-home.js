@@ -781,6 +781,8 @@
     const people = members.slice().sort((x, y) => (x === S.me ? -1 : y === S.me ? 1 : 0));
     const missed = [];
     const greys = new Set(); // «قبل ما تنضم» / «فوّتها» shown: they go in the key
+    const marks = new Set(); // «بعد الميعاد» / «الأول» shown: they go in the key too
+    const firsts = new Map(ws.map((w) => [w.id, G.firstFinisher(b.id, w.id)]));
     let head = '<span class="rc-mx-n"></span>';
     for (const w of ws) head += `<button class="rc-mx-h${w.id === cur.id ? ' cur' : ''}" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" aria-label="${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}">${L.num(w.n)}</button>`;
     // climb 52 r2: my row keeps the light-blue «إنت» tint here too (as in the other two tabs): a band behind row 2
@@ -791,6 +793,12 @@
       body += `<span class="rc-mx-n${u === S.me ? ' me' : ''}">${D.avatar(u, 'xs')}<b dir="auto">${u === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(u))}</b></span>`;
       for (const w of ws) {
         const done = !!(p && p.done && p.done[w.id]);
+        // climb 53 [R2], from the old «التقدّم» table: done after its day (a gold underside) and the first to finish it
+        // (a small gold star on the dot's corner; the current portion keeps the gold ring)
+        const ld = done && G.wirdStatus(b, w, u) === 'late-done';
+        const fst = done && firsts.get(w.id) === u;
+        if (ld) marks.add('ld');
+        if (fst) marks.add('fst');
         const seen = !done && U.rangesCountIn(p && p.seen, w.from, w.to);
         const f = seen ? Math.max(8, Math.round((seen / (w.to - w.from + 1)) * 100)) : 0; // how much of it, as a slice
         // due before they joined, or skipped by their choice: a grey dashed ring, never the red «فاته»
@@ -799,8 +807,8 @@
         const grey = !seen && (st === 'pre' || st === 'skip') ? st : '';
         if (grey) greys.add(grey);
         if (isLate) late++;
-        const t = done ? L('خلّص', 'done', 'أنهى') : isLate ? L('فاته', 'missed', 'فاته') : seen ? L('بدأ', 'started', 'بدأ') : grey ? G.preText(grey) : L('لسه', 'not yet', 'ليس بعد');
-        body += `<i class="rc-mx-c${done ? ' d' : seen ? ' h' : ''}${isLate ? ' late' : ''}${grey ? ' ' + grey : ''}${w.id === cur.id ? ' cur' : ''}"${seen ? ` style="--f:${f}%"` : ''} title="${esc(D.name(u))} • ${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}: ${t}${seen ? ` (${L.of(seen, w.to - w.from + 1)})` : ''}"></i>`;
+        const t = done ? `${L('خلّص', 'done', 'أنهى')}${ld ? L(' بعد الميعاد', ', late', ' بعد الموعد') : ''}${fst ? L('، الأول', ', first', '، الأول') : ''}` : isLate ? L('فاته', 'missed', 'فاته') : seen ? L('بدأ', 'started', 'بدأ') : grey ? G.preText(grey) : L('لسه', 'not yet', 'ليس بعد');
+        body += `<i class="rc-mx-c${done ? ' d' : seen ? ' h' : ''}${ld ? ' ld' : ''}${fst ? ' fst' : ''}${isLate ? ' late' : ''}${grey ? ' ' + grey : ''}${w.id === cur.id ? ' cur' : ''}"${seen ? ` style="--f:${f}%"` : ''} title="${esc(D.name(u))} • ${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}: ${t}${seen ? ` (${L.of(seen, w.to - w.from + 1)})` : ''}"></i>`;
       }
       if (late && u !== S.me) missed.push({ u, late });
     }
@@ -822,7 +830,7 @@
     // weak sign that more portions are off to the side); mxEdge keeps it in step with the scroll
     return `<div class="rc-mx-wrap"><div class="rc-mx" style="--n:${ws.length}">${head}${body}</div></div>
       <span class="rc-mx-sb" aria-hidden="true" hidden><i></i></span>
-      <p class="rc-key"><span><i class="rc-mx-c d"></i>${L('خلّص', 'Done', 'أنهى')}</span><span><i class="rc-mx-c h"></i>${L('بدأ', 'Started', 'بدأ')}</span><span><i class="rc-mx-c"></i>${L('لسه', 'Not yet', 'ليس بعد')}</span><span><i class="rc-mx-c late"></i>${L('فاته', 'Missed', 'فاته')}</span>${['pre', 'skip'].filter((k) => greys.has(k)).map((k) => `<span><i class="rc-mx-c ${k}"></i>${G.preText(k)}</span>`).join('')}</p>
+      <p class="rc-key"><span><i class="rc-mx-c d"></i>${L('خلّص', 'Done', 'أنهى')}</span>${marks.has('ld') ? `<span><i class="rc-mx-c d ld"></i>${L('بعد الميعاد', 'Late', 'بعد الموعد')}</span>` : ''}${marks.has('fst') ? `<span><i class="rc-mx-c d fst"></i>${L('الأول', 'First')}</span>` : ''}<span><i class="rc-mx-c h"></i>${L('بدأ', 'Started', 'بدأ')}</span><span><i class="rc-mx-c"></i>${L('لسه', 'Not yet', 'ليس بعد')}</span><span><i class="rc-mx-c late"></i>${L('فاته', 'Missed', 'فاته')}</span>${['pre', 'skip'].filter((k) => greys.has(k)).map((k) => `<span><i class="rc-mx-c ${k}"></i>${G.preText(k)}</span>`).join('')}</p>
       ${foot}`;
   }
 

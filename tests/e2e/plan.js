@@ -258,6 +258,30 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       await a.waitForSelector('.rc-rows');
     });
 
+    await step('«الأول» (from the old «التقدّم» table): a gold star on the first finisher\'s dot and in the key, on Today and in the book\'s sheet; the sheet\'s rows have a cheer for the others', async () => {
+      await a.click('[data-act="race-tab"][data-t="all"]');
+      await a.waitForSelector('.race .rc-key');
+      const t = await a.evaluate(() => {
+        const f = document.querySelector('.race .rc-mx .rc-mx-c.fst');
+        return { n: document.querySelectorAll('.race .rc-mx .rc-mx-c.fst').length, d: !!f && f.classList.contains('d'), star: f ? getComputedStyle(f, '::after').clipPath : '', key: document.querySelector('.race .rc-key').textContent, cur: getComputedStyle(document.querySelector('.race .rc-mx-c.cur')).outlineStyle };
+      });
+      assert(t.n === 1 && t.d && /polygon/.test(t.star) && /الأول/.test(t.key) && t.cur === 'solid', 'Today: ' + JSON.stringify(t));
+      await a.click('[data-act="race-tab"][data-t="now"]');
+      await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'people' }), bookId);
+      await a.waitForSelector('.sheet .rc-sheet');
+      if (!(await a.$('.rc-sheet .rc-mx'))) await a.click('.rc-sheet [data-act="race-tab"][data-t="all"]');
+      await a.waitForSelector('.rc-sheet .rc-key');
+      assert((await a.$$('.rc-sheet .rc-mx .rc-mx-c.fst')).length === 1, 'sheet: no «الأول»');
+      assert(/الأول/.test(await a.textContent('.rc-sheet .rc-key')), 'sheet key');
+      // the sheet keeps its own tab: Today stays on «الورد ده»
+      assert((await a.evaluate(() => window.A.U.store.get('raceTab'))) === 'now', 'the sheet changed Today\'s tab');
+      await a.click('.rc-sheet [data-act="race-tab"][data-t="now"]');
+      await a.waitForSelector('.rc-sheet .rc-rows');
+      const pk = await a.$$eval('.rc-sheet .rc-rows li', (ls) => ls.map((l) => { const x = l.querySelector('[data-act="poke"]'); return x ? x.dataset.kind : null; }));
+      assert(pk.filter(Boolean).length === 1 && pk.filter((k) => k === null).length === 1, 'pokes: ' + JSON.stringify(pk));
+      await closeAll(a);
+    });
+
     await step('Pages of a portion counted by mistake come off from its sheet', async () => {
       await closeAll(b);
       await b.evaluate((id) => window.A.D.saveProg(id, (c) => ({ seen: window.A.U.rangesAdd(c.seen, [24, 25]), last: 25 })), bookId);
