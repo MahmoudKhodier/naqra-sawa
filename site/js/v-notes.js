@@ -299,7 +299,7 @@
           ${!mine && !n.my && n.rect && S.priv && S.priv.moved && S.priv.moved[n.id] ? `<button class="nt-q" data-unmove>${icon('refresh')}<span>${L('رجّعها مكانها', 'Put it back', 'أعدها إلى مكانها')}</span></button>` : ''}
           ${!mine && !n.my && n.rect && D.canWrite() ? `<button class="nt-q" data-hideme>${icon('eyeoff')}<span>${L('اخفيها عندي', 'Hide for me', 'أخفها عندي')}</span></button>` : ''}`;
       return `<div class="nt">
-        <div class="nt-head">${D.authorAvatar(n, 'md')}<div><b>${esc(D.authorName(n))}</b><small><span class="kind k-${esc(n.kind)}">${V.kindLabel(n.kind)}</span>${where ? where + ' • ' : ''}${L.ago(n.at)} ${V.editedTag(n)}</small></div>${n.priv && !n.my ? `<span class="kind">${icon('lock')}${L('خاصة', 'Private')}</span>` : ''}${n.my ? `<span class="kind">${icon('lock')}${n.via === 'kindle' ? 'Kindle' : L('مستورَدة', 'Imported', 'مستورَدة')}</span>` : ''}</div>
+        <div class="nt-head">${D.authorAvatar(n, 'md')}<div><b>${esc(D.authorName(n))}</b><small><span class="kind k-${esc(n.kind)}">${V.kindLabel(n.kind)}</span>${where ? `<span class="nc-pg">${where}</span> ` : ''}<span class="nc-t">${L.ago(n.at)}</span> ${V.editedTag(n)}</small></div>${n.priv && !n.my ? `<span class="kind">${icon('lock')}${L('خاصة', 'Private')}</span>` : ''}${n.my ? `<span class="kind">${icon('lock')}${n.via === 'kindle' ? 'Kindle' : L('مستورَدة', 'Imported', 'مستورَدة')}</span>` : ''}</div>
         ${n.crop ? `<figure class="nt-crop" style="--c:${U.col(n.color)}"><img src="${esc(n.crop)}" alt=""></figure>` : ''}
         ${n.text ? `<p class="nt-text${n.text.length <= 160 ? ' short' : ''}${n.crop ? '' : ' striped'}" data-k="${esc(n.kind || 'note')}" dir="auto">${esc(n.text)}</p>` : ''}
         <div class="nt-acts">
@@ -468,12 +468,12 @@
     }
     return !!page && page > D.reach(n.b);
   };
-  /* The line under a note card's name: the kind pill, then (the book •) the page • the time. No «•» right after
-     the pill: an 8px gap does it (climb 52 r3). */
+  /* The line under a note card's name: the kind's pill (an 8px gap after it), the book (where asked), the page, then
+     the time in a quieter style. Facts are kept apart by space, never «•»: it reads as an Arabic zero, so «ص ٤ • …»
+     looked like «ص ٠٤» (climb 53 N5). */
   V.ncMeta = (n, book, where) => {
-    const bk = book ? ` <span dir="auto" class="nc-bk">${esc(book.title)}</span>` : '';
-    const tail = [where, L.ago(n.at)].filter(Boolean).join(' • ');
-    return `<span class="nc-k${bk ? '' : ' gap'}">${V.kindLabel(n.kind)}</span>${bk}${bk ? ' • ' : ''}${tail}`;
+    const bk = book ? `<span dir="auto" class="nc-bk">${esc(book.title)}</span>` : '';
+    return `<span class="nc-k gap">${V.kindLabel(n.kind)}</span>${bk}${bk ? ' ' : ''}${where ? `<span class="nc-pg">${where}</span> ` : ''}<span class="nc-t">${L.ago(n.at)}</span>`;
   };
   V.lockedCard = (n, opts = {}) => {
     const book = D.book(n.b);

@@ -1214,10 +1214,14 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .nc-who { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .nc-who b { cursor: pointer; font-weight: 700; }
 .nc-who small { color: var(--ink3); font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* one line: the book's title gives way (…) so the page and «من ساعتين» are never cut (pre keeps the « • » spaces) */
+/* one line: the book's title gives way (…) so the page and «من ساعتين» are never cut (pre keeps the spaces) */
 .nc-who small:has(> .nc-bk) { display: flex; align-items: center; white-space: pre; }
 .nc-who small:has(> .nc-bk) > * { flex: none; }
-.nc-who small > .nc-bk { flex: 0 1 auto; min-width: 2.5em; overflow: hidden; text-overflow: ellipsis; margin-inline-start: .3em; }
+.nc-who small > .nc-bk { flex: 0 1 auto; min-width: 2.5em; overflow: hidden; text-overflow: ellipsis; }
+/* climb 53 N5: no «•» between the facts (it read as an Arabic zero). The page is the fact (a touch darker), the
+   time a quieter one after a wider space. */
+:is(.nc-who, .nt-head) small .nc-pg { color: var(--ink2); font-weight: 600; }
+:is(.nc-who, .nt-head) small .nc-t { margin-inline-start: .4em; font-weight: 400; }
 /* the circle's news and recap (V.newsHead): the time beside the name; the kind and page under it; the book (several
    books only) on its own line, whole */
 .nc-who.nw { gap: 1px; }
