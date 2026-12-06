@@ -501,13 +501,14 @@
       </section>`;
     });
     // book-r7-3: the chapters I finished before the first one left fold into one row, as the list's «✓ خلّصت ٤ أوراد»
-    // (a tap opens them in place), so the chapter I'm in comes first; «قسّم على الفصول» is in the tab's foot (planFoot)
+    // (a tap opens them in place). climb 53 [P3]: that row sits after the chapters to come (as the list's), so the one
+    // I'm in leads; «قسّم على الفصول» is in the tab's foot (planFoot)
     let lead = 0;
     while (lead < dones.length && dones[lead]) lead++;
     const fold = lead
       ? `<button class="wl-fold wch-fold" data-act="plan-chdone" aria-expanded="${planChOpen}">${icon('check')}<span>${L(`خلّصت ${L.count(lead, 'chapter')}`, `${L.count(lead, 'chapter')} done`, `أنهيت ${L.count(lead, 'chapter')}`)}</span><small>${planChOpen ? L('اخفيهم', 'Hide', 'أخفِها') : L('اعرضهم', 'Show', 'اعرضها')}</small></button>`
       : '';
-    return `<div class="wchs">${fold}${(planChOpen ? cards : cards.slice(lead)).join('')}</div>`;
+    return `<div class="wchs">${cards.slice(lead).join('')}${fold}${planChOpen ? cards.slice(0, lead).join('') : ''}</div>`;
   }
   let planChOpen = false;
   V.actions['plan-chdone'] = () => ((planChOpen = !planChOpen), V.render());
@@ -692,10 +693,6 @@
         <span class="wl-e"><small>${c.startsWith('cur') && w.start === today && w.due === today ? '' : esc(when(w, c))}</small></span></button>`;
     };
     let h = '';
-    if (done.length) {
-      h += `<button class="wl-fold" data-act="plan-done" aria-expanded="${planDoneOpen}">${icon('check')}<span>${L(`خلّصت ${L.count(done.length, 'wird')}`, `${L.count(done.length, 'wird')} done`, `أنهيت ${L.count(done.length, 'wird')}`)}</span><small>${planDoneOpen ? L('اخفيهم', 'Hide', 'أخفِها') : L('اعرضهم', 'Show', 'اعرضها')}</small></button>`;
-      if (planDoneOpen) h += `<div class="wl-done">${done.map(row).join('')}</div>`;
-    }
     const rest = ws.filter((w) => cls(w) !== 'done');
     const ws0 = U.weekStart();
     const limit = U.addDays(ws0, 20); // this week and the next two, then «اعرض كل الأوراد»
@@ -741,6 +738,12 @@
     }
     const left = rest.length - shown - skipped;
     if (left > 0 || planAll) h += `<button class="btn ghost sm wl-more" data-act="plan-all">${planAll ? L('اعرض أقل', 'Show fewer', 'اعرض أقل') : L(`اعرض كل الأوراد (${L.num(left)} كمان)`, `Show all portions (${left} more)`, `اعرض كل الأوراد (${L.num(left)} أخرى)`)}</button>`;
+    // climb 53 [P3]: the ones I finished fold into one row after the ones to come (the list is for what's next); a tap
+    // opens them under it
+    if (done.length) {
+      h += `<button class="wl-fold" data-act="plan-done" aria-expanded="${planDoneOpen}">${icon('check')}<span>${L(`خلّصت ${L.count(done.length, 'wird')}`, `${L.count(done.length, 'wird')} done`, `أنهيت ${L.count(done.length, 'wird')}`)}</span><small>${planDoneOpen ? L('اخفيهم', 'Hide', 'أخفِها') : L('اعرضهم', 'Show', 'اعرضها')}</small></button>`;
+      if (planDoneOpen) h += `<div class="wl-done">${done.map(row).join('')}</div>`;
+    }
     return `<div class="wlist">${h}</div>`;
   }
 
