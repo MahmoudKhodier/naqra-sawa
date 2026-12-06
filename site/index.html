@@ -6559,6 +6559,11 @@ button.wm-c:hover { border-color: var(--line); }
 .bookpage .bp-who-row > .bp-prog { column-gap: 4px; }
 .bookpage .bp-who-row .bp-who-l { padding-inline: 7px 2px; gap: 0; font-size: 12px; }
 .bookpage .bp-who-row .bp-who-l .ic { width: 12px; height: 12px; }
+/* c53-T20: «مين وصل فين ‹» keeps its 30px look and gets a 44px touch area, the app's transparent ::after (7px above and
+   below, over the bar's top edge, which opens the same sheet). ✏️ beside the title already has one: 32px seen, 6px
+   around it ([R4]), 44px to the finger */
+.bookpage .bp-who-row .bp-who-l { position: relative; z-index: 2; }
+.bookpage .bp-who-row .bp-who-l::after { content: ""; position: absolute; inset: -7px -2px; border-radius: 99px; }
 /* ==== climb 53, the plan tab (plan-P-N, branch c53-plan) ==== */
 /* [P1] the portion now leads the tab; under it one quiet line about the whole plan: its pace at the start, the day it
    ends at the end (a flag); the planner's tools sit at the tab's foot (.plan-foot), still edged buttons with the lip */
