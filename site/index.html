@@ -1268,6 +1268,10 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .ncard.take .nc-text { font: 400 1.08rem/1.75 var(--f-book); }
 .ngrid { columns: 300px; column-gap: 14px; }
 .ngrid .ncard { break-inside: avoid; margin-bottom: 14px; }
+/* c53-N2: the book's notes read as one list: 10px between cards, a little less room inside each (12px top and foot,
+   6px from the name to the words); the card's parts, order, stripe and buttons are the owner's and stay */
+.ngrid .ncard { margin-bottom: 10px; padding: 12px 14px; }
+.ngrid .ncard:has(> .nc-acts) { gap: 6px; }
 .kind { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px; border-radius: 99px; background: var(--bg2); font-size: .72rem; font-weight: 700; color: var(--ink2); white-space: nowrap; }
 .kind .ic { width: 13px; height: 13px; }
 .kind.k-note { background: color-mix(in srgb, var(--k-note) 13%, transparent); color: var(--k-note-t); }
