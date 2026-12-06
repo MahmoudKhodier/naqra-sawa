@@ -285,9 +285,8 @@
       portions: w.portions,
       full: w.full,
       people: w.rows.filter((r) => r.pages).map((r) => {
-        const m = S.members.get(r.u) || {};
         const nm = D.name(r.u);
-        return { name: nm, emoji: m.emoji || '', letter: Array.from(nm.trim())[0] || '؟', col: D.color(r.u), pages: r.pages };
+        return { name: nm, emoji: D.mark(r.u), letter: Array.from(nm.trim())[0] || '؟', col: D.color(r.u), pages: r.pages };
       }),
       notes,
     };
