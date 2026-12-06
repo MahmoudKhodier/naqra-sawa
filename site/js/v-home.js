@@ -704,7 +704,7 @@
     const tabsHtml = `<div class="${sheet ? 'segs' : 'seg'} rc-tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-act="race-tab" data-t="${k}">${t}</button>`).join('')}</div>`;
     if (sheet) return `<section class="race rc-sheet" data-b="${esc(b.id)}">${tabsHtml}<div class="rc-pane" data-tab="${tab}">${pane}</div></section>`;
     return `<section class="card race sect" data-b="${esc(b.id)}">
-      <header><h3>${L('مين وصل فين', 'Who is where', 'أين وصل كل واحد')}${named ? `<small class="rc-book">${V.cover(b, 'xs')}<bdi dir="auto">${esc(b.title)}</bdi></small>` : ''}</h3>${tab === 'now' ? action : ''}</header>
+      <header><h3>${L('مين وصل فين', 'Group progress', 'أين وصل كل واحد')}${named ? `<small class="rc-book">${V.cover(b, 'xs')}<bdi dir="auto">${esc(b.title)}</bdi></small>` : ''}</h3>${tab === 'now' ? action : ''}</header>
       ${tabsHtml}
       <div class="rc-pane" data-tab="${tab}">${pane}</div>
     </section>`;
@@ -737,7 +737,7 @@
       return bk ? raceCard(bk, false, { sheet: true }) : '';
     };
     V.sheet({
-      title: L('مين وصل فين', 'Who is where', 'أين وصل كل واحد'),
+      title: L('مين وصل فين', 'Group progress', 'أين وصل كل واحد'),
       cls: 'race-sh',
       html: body(),
       onMount: (el) => mxInit(el),

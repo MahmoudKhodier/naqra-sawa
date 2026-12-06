@@ -363,7 +363,7 @@
         <div class="card bp-card">
           ${D.isPrivate(b.id) || !V.raceSheet
             ? `<div class="bp-prog">${progLine}</div>${track}`
-            : `<button type="button" class="bp-who-row" data-act="book-who" data-b="${esc(b.id)}"><span class="bp-prog">${progLine}<span class="bp-who-l">${L('مين وصل فين', 'Who is where', 'أين وصل كل واحد')}${icon('fwd', 'flip-rtl')}</span></span>${track}</button>`}
+            : `<button type="button" class="bp-who-row" data-act="book-who" data-b="${esc(b.id)}"><span class="bp-prog">${progLine}<span class="bp-who-l">${L('مين وصل فين', 'Group progress', 'أين وصل كل واحد')}${icon('fwd', 'flip-rtl')}</span></span>${track}</button>`}
           ${out && D.canWrite() ? `<button class="btn big full bp-join" data-act="book-join" data-b="${esc(b.id)}">${icon('users')}${L('اقرا معاهم', 'Read with them', 'اقرأ معهم')}</button>` : ''}
           <div class="row-btns bp-actions">
             <button class="btn big${out && D.canWrite() ? ' ghost' : ''}" data-act="read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}<span class="bp-read-t">${pct >= 1 ? L('افتح الكتاب', 'Open book', 'افتح الكتاب') : last > 1 ? L(`كمّل من ص ${L.num(last)}`, `Read from p. ${last}`, `تابِع من ص ${L.num(last)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</span></button>
