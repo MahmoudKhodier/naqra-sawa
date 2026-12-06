@@ -6710,6 +6710,15 @@ button.wm-c:hover { border-color: var(--line); }
 }
 :root[data-theme="dark"] .wcal .wc-c.soon { background: var(--line); border-color: color-mix(in srgb, var(--ink3) 35%, var(--line)); }
 :root[data-theme="dark"] .wc-key .k.part, :root[data-theme="dark"] .wcal .wc-c.part { background: color-mix(in srgb, var(--jade) 22%, var(--card)); border-color: var(--jade); }
+/* [P18] dark: the calendar's days to come step back to the dark card surface with a 1px edge at the dark --line
+   (their numerals in --ink3, about 7:1), so the green done days and today lead as in light; the ⚑ in «الخطة تخلص …»
+   takes the key's bright green, filled and a touch bolder, so it doesn't vanish at 13px */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .wcal .wc-c.soon { background: var(--card); border-color: var(--line); color: var(--ink3); }
+  :root:not([data-theme="light"]) .plan-facts .plan-end .ic { width: 14px; height: 14px; color: var(--jade); fill: currentColor; stroke-width: 2.2; }
+}
+:root[data-theme="dark"] .wcal .wc-c.soon { background: var(--card); border-color: var(--line); color: var(--ink3); }
+:root[data-theme="dark"] .plan-facts .plan-end .ic { width: 14px; height: 14px; color: var(--jade); fill: currentColor; stroke-width: 2.2; }
 /* ---- climb 52 r7: «الحلقة» (circle-r7-N); scoped to the circle's screens and sheets ---- */
 /* circle-r7-1: the chat's top edge never slices or washes a line of words: what lies across it in the cut row (each
    line of words, a face, a pill, a picture) is masked whole (--cut, set from the scroll in v-circle.js fitChat), so
