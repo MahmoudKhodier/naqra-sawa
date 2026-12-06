@@ -343,7 +343,7 @@
     const noteCount = [...S.notes.values()].filter((n) => n.b === b.id && n.kind !== 'take').length;
     // c53-T1: the time left (or the whole book's time) and the forecast share the % line, above the bar; at 0% the
     // empty bar and «ابدأ القراية» say it, so the line starts with the book's time
-    const timeLine = b.pages || G.forecast(b) ? `<span class="bp-time">${b.pages ? `<span class="bp-left">${icon('clock')}${pct > 0 && pct < 1 ? L(`فاضل ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`, `${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} left`, `بقي ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`) : L(`الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`, `The whole book: ${G.timeText(G.minutesFor(sp.n))}`, `الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`)}</span>` : ''}${bpForecast(b)}</span>` : '';
+    const timeLine = b.pages || G.forecast(b) ? `<span class="bp-time">${b.pages ? `<span class="bp-left"><span class="bp-left-i">${icon('clock')}${pct > 0 && pct < 1 ? L(`فاضل ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`, `${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} left`, `بقي ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`) : L(`الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`, `The whole book: ${G.timeText(G.minutesFor(sp.n))}`, `الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`)}</span></span>` : ''}${bpForecast(b)}</span>` : '';
     return `<div class="bookpage">
       <div class="bp-bar"><button class="back" data-go="books">${icon('back', 'flip')}<span>${L('كتبنا', 'Our books')}</span></button>${mjBtn}</div>
       <header class="bp-hero">

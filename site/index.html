@@ -6462,6 +6462,15 @@ button.wm-c:hover { border-color: var(--line); }
 .bookpage .bp-trow > .ib.bp-edit { flex: none; width: 32px; height: 32px; margin: 2px 0 0; border: 1px solid var(--line); background: var(--card); box-shadow: var(--lip); color: var(--ink2); border-radius: 50%; }
 .bookpage .bp-trow > .ib.bp-edit::after { inset: -6px; border-radius: 50%; }
 .bookpage .bp-trow > .ib.bp-edit .ic { width: 16px; height: 16px; }
+/* [R5] the facts line never wraps: the % first and the pill last stay; when the line is too narrow the time left
+   goes (its box keeps one line; a time that doesn't fit drops to a hidden second line, never cut mid-word) */
+.bookpage .bp-card .bp-prog { flex-wrap: nowrap; }
+.bookpage .bp-card .bp-time { flex-wrap: nowrap; }
+.bookpage .bp-card .bp-left { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; min-width: 0; height: 1.6em; overflow: hidden; line-height: 1.6; }
+.bookpage .bp-card .bp-left::before { content: ""; width: 0; height: 1.6em; }
+.bookpage .bp-card .bp-left-i { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.bookpage .bp-card .bp-left-i .ic { width: 15px; height: 15px; flex: none; color: var(--ink3); }
+.bookpage .bp-card .bp-time > .bp-fc { flex: none; }
 /* book-r7-10: the book's ⋯: an icon's tint says what kind of thing it is, by the app's own colours: «اعزم صاحب» gold
    (the circle and invites), «الفهرس» the headings' brown, «بداية جديدة» jade, «مش هكمّل دلوقتي» grey (a quiet step
    back); the rest stay lapis, delete stays red */
