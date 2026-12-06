@@ -56,8 +56,9 @@
   /* The mark picker in Settings: the animated characters only (open, or with the pages still to go). An older
      plain mark stays until its owner picks a character. */
   // characters whose animation is mostly far away and tiny (the bee flies off): a still frame where they're big
-  // (and the ones that are gone for part of their loop: eaten, vanished, flown off or burnt to ash)
-  const STILL = { '1f41d': 300, '1f369': 10, '1f355': 60, '1f308': 60, '1f366': 118, '1f344': 10, '1f6f8': 40, '1f4da': 90, '1f409': 70, '1f426_200d_1f525': 40 };
+  // (and the ones that are gone for part of their loop: eaten, vanished, flown off or burnt to ash; the dolphin
+  // dives out and the shark is mostly fins)
+  const STILL = { '1f41d': 300, '1f369': 10, '1f355': 60, '1f308': 60, '1f366': 118, '1f344': 10, '1f6f8': 40, '1f4da': 90, '1f409': 70, '1f426_200d_1f525': 40, '1f42c': 44, '1f988': 70 };
   P.stillOf = (e) => STILL[codeOf(e)] || 0; // the join screen's tiles too
   // a locked tile's pages, without a thousands mark («١٠٠٠», never «١,٠٠٠»): the tile and the line a tap on it shows
   const lockN = (n) => L.num(n, { useGrouping: false });
