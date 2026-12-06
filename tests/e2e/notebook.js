@@ -817,6 +817,23 @@ const pickFile = async (p, clickSel, file) => {
       return `«all»: ${g.all.join(', ')}; report ${rep.n} pages; p. 9 annotations ${hers(p9).map((x) => x.sub).join(',')}`;
     });
 
+    await step('A member with an old plain mark (☕) is the chick in the export too (notes, ink, the keepsake\'s people), as on screen', async () => {
+      const ub = await b.evaluate(() => window.A.S.me);
+      const old = await b.evaluate(() => (window.A.S.members.get(window.A.S.me) || {}).emoji || '');
+      await b.evaluate(() => window.A.D.updateMe(() => ({ emoji: '☕' })));
+      await until(a, 'her ☕', (u) => (window.A.S.members.get(u) || {}).emoji === '☕', ub);
+      const g = await a.evaluate(([bookId, ub]) => {
+        const { Export, D } = window.A;
+        const o = { b: bookId, who: 'all', people: new Set(), kinds: new Set(['quote', 'hl', 'note', 'q', 'take']), replies: true, ink: true, fmt: 'text' };
+        const all = Export.gather(o);
+        const recs = Export.groups(all.notes, o, all.ink)[0].notes.filter((n) => n.by === ub);
+        return { emo: [...new Set(recs.map((n) => n.emo || ''))], kinds: [...new Set(recs.map((n) => n.kind))], av: D.avatar(ub) };
+      }, [bookId, ub]);
+      await b.evaluate((e) => window.A.D.updateMe(() => ({ emoji: e })), old);
+      assert(g.emo.length === 1 && g.emo[0] === '🐣' && g.kinds.includes('ink') && g.av.includes('🐣'), 'her records: ' + JSON.stringify(g));
+      return JSON.stringify(g.kinds);
+    });
+
     await step('Ink backup and restore: the backup holds «ink» (no ink records in notes); a lost page and a lost item come back; again → nothing', async () => {
       await a.evaluate(() => window.A.V.exportSheet({ fmt: 'backup' }));
       await a.waitForSelector('.ex-fmt[data-fmt="backup"].on');
@@ -1298,6 +1315,19 @@ const pickFile = async (p, clickSel, file) => {
       // nothing of hers is in the new circle's shared notes
       const shared = await env.fake.sql("select count(*)::int as n from public.docs where col = 'notes' and data->>'text' like 'اقتباس سارة%' and circle_id <> $1", [cid]);
       assert(shared[0].n === 0, 'her note went into the other circle');
+      // her name from the backup is no member here: her records carry no character and her face is her letter
+      await until(a, 'records to export', (nb) => { const o = { b: nb, who: 'me', people: new Set(), kinds: new Set(['quote', 'hl', 'note', 'q', 'take']), replies: true, fmt: 'text' }; const g = window.A.Export.gather(o); return g.notes.length && window.A.Export.groups(g.notes, o, g.ink).some((x) => x.notes.some((n) => n.name === 'سارة')); }, nb);
+      const fr = await a.evaluate((nb) => {
+        const { Export, S, D } = window.A;
+        const o = { b: nb, who: 'me', people: new Set(), kinds: new Set(['quote', 'hl', 'note', 'q', 'take']), replies: true, fmt: 'text' };
+        const g = Export.gather(o);
+        const recs = Export.groups(g.notes, o, g.ink).flatMap((x) => x.notes);
+        const hers = recs.filter((n) => n.name === 'سارة'), mine = recs.filter((n) => n.mine);
+        const n = [...S.myNotes.values()].find((x) => x.b === nb && x.from);
+        return { hers: hers.map((x) => x.emo || ''), mine: [...new Set(mine.map((x) => x.emo || ''))], me: D.mark(S.me), av: n ? D.authorAvatar(n) : '' };
+      }, nb);
+      assert(fr.hers.length && fr.hers.every((e) => !e) && /av-ch/.test(fr.av), 'her records: ' + JSON.stringify(fr));
+      assert(fr.mine.length === 1 && fr.mine[0] === fr.me && fr.me, 'my records: ' + JSON.stringify(fr));
       // her highlight on page 4, with a letter for her name
       await a.evaluate((nb) => window.A.R.open(nb, { page: 4 }), nb);
       await a.waitForSelector('.pg[data-p="4"] .hlb[data-priv="my"]', { timeout: 20000 });

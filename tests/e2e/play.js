@@ -406,11 +406,12 @@ const closeAll = async (p) => {
       const r = await a.evaluate(() => {
         const s = window.A.G.of(window.A.S.me);
         const has = (id) => s.badges.find((x) => x.b.id === id);
-        return { boss: s.bossWins, pranks: s.pranks, chars: s.chars, groups: ['gold', 'boss', 'bigchest', 'gifts', 'pranks', 'reacts', 'chars', 'offread'].every((g) => window.A.G.BADGE_GROUPS.some((x) => x.g === g)), chars5: has('chars15') && !has('chars15').got };
+        return { boss: s.bossWins, pranks: s.pranks, chars: s.chars, groups: ['gold', 'boss', 'bigchest', 'gifts', 'pranks', 'reacts', 'chars', 'offread'].every((g) => window.A.G.BADGE_GROUPS.some((x) => x.g === g)), chars1: !!(has('chars15') && has('chars15').got), chars2: !!(has('chars20') && has('chars20').got) };
       });
       assert(r.groups, 'a group is missing');
       assert(r.pranks === 3, 'pranks ' + r.pranks); // the tomato, the egg, the UFO (the crown is a gift)
-      assert(r.chars === 14 && r.chars5, 'characters ' + r.chars); // 12 open from the start + 🐤 at 15 and 🐝 at 30 pages: not 15 yet
+      // 16 open from the start + 🤓 10, 🐤 15, 🍉 20, 🐝 30, 🐞 35 at 35 pages: the first level (20), not the second (28)
+      assert(r.chars === 21 && r.chars1 && !r.chars2, 'characters ' + JSON.stringify(r));
       return JSON.stringify(r);
     });
 
@@ -479,6 +480,105 @@ const closeAll = async (p) => {
       assert(after.off === true, 'the one off screen plays after coming back: ' + JSON.stringify(after));
       await a.evaluate(() => document.querySelectorAll('[id^="lot-t-"]').forEach((e) => e.remove()));
       return JSON.stringify(after);
+    });
+
+    await step('62 characters, each with its animation; the join screen offers the 16 open ones; ladder ones play', async () => {
+      const r = await a.evaluate(async () => {
+        const P = window.A.Play;
+        const codes = P.CHARS.map(([e]) => window.A.Lot.code(e));
+        const bad = [];
+        for (const c of codes) {
+          const res = await fetch('anim/' + c + '.json');
+          const j = res.ok ? await res.json() : null;
+          if (!j || !(j.layers || []).length) bad.push(c);
+        }
+        return { n: P.CHARS.length, free: window.A.V.firstMarks().length, bad, sorted: P.CHARS.every((c, i, l) => !i || l[i - 1][1] <= c[1]), phoenix: window.A.Lot.code('🐦‍🔥'), still: P.stillOf('🍩') };
+      });
+      assert(r.n === 62 && r.free === 16 && r.sorted, JSON.stringify(r));
+      assert(!r.bad.length, 'no animation for ' + r.bad.join(', '));
+      assert(r.phoenix === '1f426_200d_1f525' && r.still > 0, JSON.stringify(r));
+      // in Settings: 🤓 (10 pages) and 🐞 (35) are open and drawn by the player; the locked 🐦‍🔥 is a still frame
+      await closeAll(a);
+      await a.evaluate(() => window.A.V.go('settings'));
+      await a.waitForSelector('details.emo-pick');
+      for (const e of ['🤓', '🐞', '🐦‍🔥']) {
+        await a.evaluate((e) => { const d = document.querySelector('details.emo-pick'); d.open = true; document.querySelector(`.emo-chars .emo-b[data-emo="${e}"]`).scrollIntoView({ block: 'center' }); }, e);
+        await until(a, e + ' animated', (e) => !!document.querySelector(`.emo-chars .emo-b[data-emo="${e}"] .lot svg`), e, 10000);
+      }
+      const st = await a.evaluate(() => ({ nerd: !document.querySelector('.emo-chars .emo-b[data-emo="🤓"]').classList.contains('locked'), bird: document.querySelector('.emo-chars .emo-b[data-emo="🐦‍🔥"]').classList.contains('locked') }));
+      assert(st.nerd && st.bird, JSON.stringify(st));
+      // five tiles a row on a phone, each 44px or more
+      const row = await a.evaluate(() => {
+        const ts = [...document.querySelectorAll('.emo-chars:not(.emo-locked) .emo-b')].slice(0, 6).map((t) => t.getBoundingClientRect());
+        return { perRow: ts.filter((t) => Math.abs(t.top - ts[0].top) < 2).length, w: Math.min(...ts.map((t) => t.width)), h: Math.min(...ts.map((t) => t.height)) };
+      });
+      assert(row.perRow === 5 && row.w >= 44 && row.h >= 44, 'tiles ' + JSON.stringify(row));
+    });
+
+    let cUid;
+    await step('The chick for members with no character: no mark at all, or an old plain mark (☕); never written for them', async () => {
+      await closeAll(a);
+      // Sara's old plain mark, from before characters
+      await b.evaluate(() => window.A.D.updateMe(() => ({ emoji: '☕' })));
+      await until(a, 'Sara ☕', (u) => (window.A.S.members.get(u) || {}).emoji === '☕', bUid);
+      // Mona joins, and her mark is cleared behind her (an old app's member with a letter)
+      const cid = await a.evaluate(() => window.A.P.circle().id);
+      const code = (await env.fake.sql('select invite_code from public.circles where id = $1', [cid]))[0].invite_code;
+      const C = await H.newUser(browser, env, 'pc@test.local', { url: env.siteUrl.replace(/\/?$/, '/') + '#join-' + code, viewport: { width: 390, height: 844 } });
+      await C.page.waitForSelector('#join-name', { timeout: 20000 });
+      await C.page.fill('#join-name', 'منى');
+      await C.page.click('#join-form .emo-b[data-emo="🐢"]');
+      await C.page.click('#join-form button[type=submit]');
+      await C.page.waitForSelector('.shell #screen .home', { timeout: 15000 });
+      cUid = await C.page.evaluate(() => window.A.S.me);
+      await C.context.close();
+      await env.fake.sql(`update public.profiles set data = data - 'emoji', updated_at = now() where user_id = $1`, [cUid]);
+      for (const p of [a, b]) {
+        await p.reload({ waitUntil: 'load' });
+        await p.waitForSelector('.shell #screen', { timeout: 20000 });
+        await p.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
+      }
+      await until(a, 'Mona with no mark', (u) => window.A.S.members.has(u) && !window.A.S.members.get(u).emoji, cUid, 15000);
+      await closeAll(a);
+      // the members list: the chick for both, my own lion stays
+      await a.evaluate(() => window.A.V.go('circle', { seg: 'members' }));
+      await a.waitForSelector('section.card.members');
+      const marks = await a.evaluate((uids) => uids.map((u) => { const e = document.querySelector(`section.card.members [data-uid="${u}"] .av`); return e ? e.textContent.trim() : null; }), [aUid, bUid, cUid]);
+      assert(marks[0] === '🦁' && marks[1] === '🐣' && marks[2] === '🐣', 'members list ' + JSON.stringify(marks));
+      // «ارمي حاجة»: the friends' characters are the animated chick
+      await until(a, 'animated chicks', (uids) => uids.every((u) => !!document.querySelector(`.playc .tf[data-to="${u}"] .lot[data-lot="1f423"]`)), [bUid, cUid], 10000);
+      // Sara's own top bar and her picker: the chick, chosen, and no «old mark» line; her ☕ stays in the data
+      await closeAll(b);
+      await b.evaluate(() => window.A.V.go('home'));
+      await b.waitForSelector('#hud .hud-me .av');
+      assert((await b.textContent('#hud .hud-me .av')).trim() === '🐣', 'top bar ' + (await b.textContent('#hud .hud-me .av')));
+      await b.evaluate(() => window.A.V.go('settings'));
+      await b.waitForSelector('details.emo-pick');
+      const pk = await b.evaluate(() => ({ on: [...document.querySelectorAll('.emo-chars .emo-b.on')].map((x) => x.dataset.emo), old: !!document.querySelector('.emo-old') }));
+      assert(pk.on.length === 1 && pk.on[0] === '🐣' && !pk.old, 'picker ' + JSON.stringify(pk));
+      // a tap on the chick that already shows changes nothing in the data
+      await b.evaluate(() => { document.querySelector('details.emo-pick').open = true; document.querySelector('.emo-chars .emo-b[data-emo="🐣"]').click(); });
+      await T(1500);
+      const rows = await env.fake.sql(`select user_id::text as u, data->>'emoji' as e from public.profiles where user_id = any($1::uuid[])`, [[bUid, cUid]]);
+      const em = Object.fromEntries(rows.map((x) => [x.u, x.e]));
+      assert(em[bUid] === '☕' && em[cUid] == null, 'marks written for others: ' + JSON.stringify(em));
+    });
+
+    await step('Mona\'s own phone saves the chick once, as her mark was empty', async () => {
+      const C = await H.newUser(browser, env, 'pc@test.local', { viewport: { width: 390, height: 844 } });
+      await C.page.waitForSelector('.shell #screen', { timeout: 20000 });
+      await C.page.waitForSelector('#hud .hud-me .av', { timeout: 15000 });
+      const top = (await C.page.textContent('#hud .hud-me .av')).trim();
+      assert(top === '🐣', 'Mona\'s top bar ' + top);
+      let e = null;
+      for (let i = 0; i < 40 && e !== '🐣'; i++) {
+        await T(250);
+        e = ((await env.fake.sql(`select data->>'emoji' as e from public.profiles where user_id = $1`, [cUid]))[0] || {}).e;
+      }
+      await C.context.close();
+      assert(e === '🐣', 'Mona\'s mark ' + e);
+      const sara = ((await env.fake.sql(`select data->>'emoji' as e from public.profiles where user_id = $1`, [bUid]))[0] || {}).e;
+      assert(sara === '☕', 'Sara\'s old mark ' + sara);
     });
 
     await step('No console errors', async () => {
