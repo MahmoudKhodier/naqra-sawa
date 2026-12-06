@@ -6560,6 +6560,11 @@ button.wm-c:hover { border-color: var(--line); }
 .bookpage .wc-key + .plan-foot { margin-top: 12px; }
 /* [P3] the done ones' row comes after what is to come (list and chapters) */
 .wlist .wl-more + .wl-fold { margin-top: 6px; }
+/* [P4] the portion sheet's «عدّل الخطة» row is the planner's quiet door: same edged row with the lip, its icon tile
+   grey (not the blue of an action) and its words in the second ink, so reading / «خلّصته» / «مجلس الورد» lead */
+.wsheet .ws-more summary { color: var(--ink2); font-weight: 600; }
+.wsheet .ws-more summary > .ic:first-child { background: var(--card2); color: var(--ink2); box-shadow: inset 0 0 0 1px var(--line); }
+.wsheet .ws-more[open] summary { color: var(--ink); }
 /* ---- climb 52 r7: «الحلقة» (circle-r7-N); scoped to the circle's screens and sheets ---- */
 /* circle-r7-1: the chat's top edge never slices or washes a line of words: what lies across it in the cut row (each
    line of words, a face, a pill, a picture) is masked whole (--cut, set from the scroll in v-circle.js fitChat), so
