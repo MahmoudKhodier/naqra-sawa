@@ -6535,6 +6535,11 @@ button.wm-c:hover { border-color: var(--line); }
 .rc-mx-h { width: auto; justify-self: stretch; scroll-snap-align: start; }
 .race .rc-mx-wrap.more-end { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
 [dir="ltr"] .race .rc-mx-wrap.more-end { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
+/* c53-T16: the grid's key balances its lines (Fable: «قبل ما تنضم» sat alone on line 2): one paragraph of no-wrap items,
+   12px apart, 21px lines (the old 4px row gap) */
+.rc-key { display: block; line-height: 21px; text-wrap: balance; }
+.rc-key > span { display: inline-flex; vertical-align: top; min-height: 21px; margin-inline-end: 9px; white-space: nowrap; }
+.rc-key > span:last-child { margin-inline-end: 0; }
 /* ==== climb 53, the plan tab (plan-P-N, branch c53-plan) ==== */
 /* [P1] the portion now leads the tab; under it one quiet line about the whole plan: its pace at the start, the day it
    ends at the end (a flag); the planner's tools sit at the tab's foot (.plan-foot), still edged buttons with the lip */
