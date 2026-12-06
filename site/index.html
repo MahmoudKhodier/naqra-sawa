@@ -6616,9 +6616,10 @@ button.wm-c:hover { border-color: var(--line); }
 .wsheet .ws-more summary, .wsheet .ws-more[open] summary { color: var(--ink); font-weight: 600; }
 .wsheet .ws-more summary > .ic:first-child { color: var(--ink); }
 .wsheet .ws-more summary .ws-chev { color: var(--ink2); }
-/* [P11] «✓ خلّصت ٤ أوراد · اعرضهم» is history, so it is no louder than the rows: their white surface and edge, a green ✓
-   only, the words in ink at 14px, «اعرضهم» in the link blue (the same row ends the chapters view) */
-.wl-fold { background: var(--card); border: 1px solid var(--line); color: var(--ink); font-size: 14px; font-weight: 600; }
+/* [P11, P14] «✓ خلّصت ٤ أوراد · اعرضهم» is the done drawer, not one more portion: a light green tint with a green edge
+   (white read as a row to come), a green ✓ and green words at 14px/600 (the rows' days are bolder and their rows
+   taller), «اعرضهم» in the link blue; the same row ends the chapters view («خلّصت فصلين») */
+.wl-fold { background: var(--jade-s); border: 1px solid color-mix(in srgb, var(--jade) 45%, var(--line)); color: var(--jade-t); font-size: 14px; font-weight: 600; min-height: 44px; padding-block: 9px; }
 .wl-fold > .ic { width: 17px; height: 17px; flex: none; color: var(--jade-t); }
 /* [P12] the chapters view's portion chips are live objects: the card's white surface and a 1px edge (grey with no
    edge read as disabled); a done one keeps its green tint, a late one its red, the current one its gold edge. Each
