@@ -431,10 +431,28 @@
     // calendar's / list's first and last (and the card's forecast); «صفحات الكتاب» is in the book's ⋯
     const ev = every === 1 ? L('كل يوم', 'a day', 'كل يوم') : every === 7 ? L('كل أسبوع', 'a week', 'كل أسبوع') : L(`كل ${L.count(every, 'day')}`, `every ${every} days`, `كل ${L.count(every, 'day')}`);
     const rate = `${even ? '' : L('حوالي ', 'About ', 'نحو ')}${L(`${L.count(per, 'page')} ${ev}`, `${per} pages ${ev}`, `${L.count(per, 'page', 'nom')} ${ev}`)}`;
-    return `<div class="plan-head"><p><b>${rate}</b></p>${V.canPlan(b) ? `<button class="btn ghost sm" data-act="plan" data-b="${esc(b.id)}">${icon('edit')}${L('عدّل الخطة', 'Edit plan')}</button>` : ''}</div>
-      ${nowCard(b, ws, members)}
+    // climb 53 [P1]: the practical part leads: the portion now (the card), then one quiet line about the whole plan (its
+    // pace and the day it ends), then the views; the planner's tools sit at the tab's foot (planFoot)
+    const end = ws[ws.length - 1].due;
+    const endT = end >= U.today() ? L(`الخطة تخلص ${L.dayShort(end)}`, `Plan ends ${L.dayShort(end)}`, `تنتهي الخطة ${L.dayShort(end)}`) : '';
+    const v = planView();
+    return `${nowCard(b, ws, members)}
+      <div class="plan-head"><p><b>${rate}</b>${endT ? `<span class="plan-end">${icon('flag')}${endT}</span>` : ''}</p></div>
       ${planViews()}
-      ${planView() === 'list' ? wirdList(b, ws, members) : planView() === 'ch' ? wirdChapters(b, ws, members) : wirdCal(b, ws, members)}`;
+      ${v === 'list' ? wirdList(b, ws, members) : v === 'ch' ? wirdChapters(b, ws, members) : wirdCal(b, ws, members)}
+      ${planFoot(b, ws, v)}`;
+  }
+  const canOffB = (b) => (A.Off ? A.Off.canBook(b) : (S.isOwner || S.canEdit) && D.canWrite());
+  /* The planner's tools, quiet at the tab's foot (climb 53 [P1]): «عدّل الخطة», the chapters view's «قسّم على الفصول»
+     (its sheet says from which portion), and the calendar's day-off hint; nothing for a member who can't change the plan. */
+  function planFoot(b, ws, v) {
+    const k0 = Math.max(0, ws.indexOf(G.myCurrent(b) || ws[0]));
+    const split = v === 'ch' && V.canPlan(b) && A.Hd && A.Hd.list(b.id).some((h) => h.l === 1)
+      ? `<button class="btn ghost sm wch-split" data-act="plan-bych" data-b="${esc(b.id)}" data-k="${k0}" aria-label="${esc(L(`قسّم الأوراد على الفصول من الورد ${L.num(ws[k0].n)}`, `Split the portions by chapter from portion ${ws[k0].n}`, `قسّم الأوراد على الفصول من الورد ${L.num(ws[k0].n)}`))}">${icon('layers')}${L('قسّم على الفصول', 'Split by chapter', 'قسّم على الفصول')}</button>`
+      : '';
+    const edit = V.canPlan(b) ? `<button class="btn ghost sm" data-act="plan" data-b="${esc(b.id)}">${icon('edit')}${L('عدّل الخطة', 'Edit plan')}</button>` : '';
+    const hint = v === 'cal' && canOffB(b) ? `<p class="wc-off-h muted sm">${L('دوس على يوم تعمله إجازة 🌴', 'Tap a day to make it a day off 🌴', 'المس يومًا لتجعله إجازة 🌴')}</p>` : '';
+    return edit || split || hint ? `<div class="plan-foot">${edit}${split}${hint}</div>` : '';
   }
   const planView = () => ({ list: 'list', ch: 'ch' })[U.store.get('planView', 'cal')] || 'cal';
   const planViews = () => {
@@ -482,16 +500,14 @@
         ${foot.length || (!mine.length && faces) ? `<div class="wch-f">${foot.length ? `<small class="pcs">${pcs(...foot)}</small>` : ''}${mine.length ? '' : faces}</div>` : ''}
       </section>`;
     });
-    const k0 = Math.max(0, ws.indexOf(G.myCurrent(b) || ws[0]));
-    const tool = V.canPlan(b) && ws.length ? `<button class="btn ghost sm wch-split" data-act="plan-bych" data-b="${esc(b.id)}" data-k="${k0}">${icon('layers')}${L(`قسّم الأوراد على الفصول من الورد ${L.num(ws[k0].n)}`, `Split the portions by chapter from portion ${ws[k0].n}`, `قسّم الأوراد على الفصول من الورد ${L.num(ws[k0].n)}`)}</button>` : '';
     // book-r7-3: the chapters I finished before the first one left fold into one row, as the list's «✓ خلّصت ٤ أوراد»
-    // (a tap opens them in place), so the chapter I'm in comes first
+    // (a tap opens them in place), so the chapter I'm in comes first; «قسّم على الفصول» is in the tab's foot (planFoot)
     let lead = 0;
     while (lead < dones.length && dones[lead]) lead++;
     const fold = lead
       ? `<button class="wl-fold wch-fold" data-act="plan-chdone" aria-expanded="${planChOpen}">${icon('check')}<span>${L(`خلّصت ${L.count(lead, 'chapter')}`, `${L.count(lead, 'chapter')} done`, `أنهيت ${L.count(lead, 'chapter')}`)}</span><small>${planChOpen ? L('اخفيهم', 'Hide', 'أخفِها') : L('اعرضهم', 'Show', 'اعرضها')}</small></button>`
       : '';
-    return `${tool}<div class="wchs">${fold}${(planChOpen ? cards : cards.slice(lead)).join('')}</div>`;
+    return `<div class="wchs">${fold}${(planChOpen ? cards : cards.slice(lead)).join('')}</div>`;
   }
   let planChOpen = false;
   V.actions['plan-chdone'] = () => ((planChOpen = !planChOpen), V.render());
@@ -574,7 +590,7 @@
     const first = U.weekStart(ws[0].start);
     const lastDay = ws[ws.length - 1].due;
     const offc = G.bookOffCfg(b); // the circle's days off and this book's own (round 48)
-    const canOff = A.Off ? A.Off.canBook(b) : (S.isOwner || S.canEdit) && D.canWrite();
+    const canOff = canOffB(b);
     const pastOk = A.Off ? A.Off.pastFrom() : today;
     const others = Math.max(1, members.filter((u) => u !== S.me).length);
     const typ = G.typSize(ws);
@@ -635,7 +651,7 @@
       }
     }
     return `<div class="wcal" role="grid">${top}${head}${rows}</div>
-      <p class="wc-key"><span><i class="k done"></i>${L('خلّصته', 'Done', 'أنهيته')}</span><span><i class="k part"></i>${L('قريت جزء', 'Started', 'قرأت جزءًا')}</span><span><i class="k cur"></i>${L('النهارده', 'Today', 'اليوم')}</span><span><i class="k late"></i>${L('متأخر', 'Late')}</span>${greys.map((k) => `<span><i class="k ${k}"></i>${G.preText(k)}</span>`).join('')}<span><i class="k-f"></i>${L('خلّصوه من الحلقة', 'Finished in the circle', 'أنهوه من الحلقة')}</span>${offc.none ? '' : `<span>🌴 ${L('إجازة', 'Day off', 'إجازة')}</span>`}${hasGap ? `<span>🔄 ${L('يوم تعويض', 'Catch-up day', 'يوم تعويض')}</span>` : ''}${hasRest ? `<span><i class="k rest"></i>${L('استراحة', 'Rest', 'استراحة')}</span>` : ''}${hasOdd ? `<span><b class="odd-k">${pagesShort(26)}</b>${L('أطول أو أقصر من العادي بكتير', 'Much longer or shorter than usual', 'أطول أو أقصر من المعتاد بكثير')}</span>` : ''}</p>${canOff ? `<p class="wc-off-h muted sm">${L('دوس على يوم تعمله إجازة 🌴', 'Tap a day to make it a day off 🌴', 'المس يومًا لتجعله إجازة 🌴')}</p>` : ''}`;
+      <p class="wc-key"><span><i class="k done"></i>${L('خلّصته', 'Done', 'أنهيته')}</span><span><i class="k part"></i>${L('قريت جزء', 'Started', 'قرأت جزءًا')}</span><span><i class="k cur"></i>${L('النهارده', 'Today', 'اليوم')}</span><span><i class="k late"></i>${L('متأخر', 'Late')}</span>${greys.map((k) => `<span><i class="k ${k}"></i>${G.preText(k)}</span>`).join('')}<span><i class="k-f"></i>${L('خلّصوه من الحلقة', 'Finished in the circle', 'أنهوه من الحلقة')}</span>${offc.none ? '' : `<span>🌴 ${L('إجازة', 'Day off', 'إجازة')}</span>`}${hasGap ? `<span>🔄 ${L('يوم تعويض', 'Catch-up day', 'يوم تعويض')}</span>` : ''}${hasRest ? `<span><i class="k rest"></i>${L('استراحة', 'Rest', 'استراحة')}</span>` : ''}${hasOdd ? `<span><b class="odd-k">${pagesShort(26)}</b>${L('أطول أو أقصر من العادي بكتير', 'Much longer or shorter than usual', 'أطول أو أقصر من المعتاد بكثير')}</span>` : ''}</p>`;
   }
   function wirdList(b, ws, members) {
     const { myCur, fins, cls, prog } = planCtx(b, members);

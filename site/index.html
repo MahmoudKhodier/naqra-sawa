@@ -6541,6 +6541,18 @@ button.wm-c:hover { border-color: var(--line); }
 .bookpage > .bp-tabrow { margin-bottom: 5px; }
 .bookpage .plan-head { margin-bottom: 5px; }
 .bookpage .wc-now { margin-bottom: 6px; }
+/* ==== climb 53, the plan tab (plan-P-N, branch c53-plan) ==== */
+/* [P1] the portion now leads the tab; under it one quiet line about the whole plan: its pace at the start, the day it
+   ends at the end (a flag); the planner's tools sit at the tab's foot (.plan-foot), still edged buttons with the lip */
+.bookpage .wc-now { margin-bottom: 8px; }
+.bookpage .plan-head { margin: 0 4px 8px; }
+.bookpage .plan-head p { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; }
+.bookpage .plan-head p b { font-size: var(--fs-sm); font-weight: 700; color: var(--ink2); }
+.plan-end { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-size: var(--fs-sm); font-weight: 600; color: var(--ink2); white-space: nowrap; }
+.plan-end .ic { width: 14px; height: 14px; flex: none; color: var(--jade-t); }
+.plan-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 14px; }
+.plan-foot .btn.sm { min-height: 44px; padding-block: 0; }
+.plan-foot .wc-off-h { flex: 1 1 12em; margin: 0; }
 /* ---- climb 52 r7: «الحلقة» (circle-r7-N); scoped to the circle's screens and sheets ---- */
 /* circle-r7-1: the chat's top edge never slices or washes a line of words: what lies across it in the cut row (each
    line of words, a face, a pill, a picture) is masked whole (--cut, set from the scroll in v-circle.js fitChat), so
