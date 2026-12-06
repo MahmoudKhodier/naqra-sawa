@@ -6581,6 +6581,14 @@ button.wm-c:hover { border-color: var(--line); }
    only, the words in ink at 14px, «اعرضهم» in the link blue (the same row ends the chapters view) */
 .wl-fold { background: var(--card); border: 1px solid var(--line); color: var(--ink); font-size: 14px; font-weight: 600; }
 .wl-fold > .ic { width: 17px; height: 17px; flex: none; color: var(--jade-t); }
+/* [P12] the chapters view's portion chips are live objects: the card's white surface and a 1px edge (grey with no
+   edge read as disabled); a done one keeps its green tint, a late one its red, the current one its gold edge. Each
+   reaches 44px to the finger with a clear ::after, as the note chips */
+.wch-w { position: relative; background: var(--card); border: 1px solid var(--line); color: var(--ink2); }
+.wch-w::after { content: ""; position: absolute; inset: -6px -3px; }
+.wch-w.done { background: var(--jade-s); border-color: color-mix(in srgb, var(--jade) 35%, var(--line)); color: var(--jade-t); }
+.wch-w.late { background: var(--rubric-s); border-color: color-mix(in srgb, var(--rubric) 40%, var(--line)); color: var(--rubric-t); }
+.wch-w.now { background: var(--gold-s); border-color: var(--gold); box-shadow: inset 0 0 0 .5px var(--gold); color: var(--gold-t); }
 /* ---- climb 52 r7: «الحلقة» (circle-r7-N); scoped to the circle's screens and sheets ---- */
 /* circle-r7-1: the chat's top edge never slices or washes a line of words: what lies across it in the cut row (each
    line of words, a face, a pill, a picture) is masked whole (--cut, set from the scroll in v-circle.js fitChat), so
