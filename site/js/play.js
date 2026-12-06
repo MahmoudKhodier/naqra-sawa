@@ -19,13 +19,18 @@
 
   /* ---------- characters ---------- */
   // [emoji, pages read in the app to open it]; the first ones are open from the start
+  // (2026-12-06: 30 more, not only animals — the 4 free ones after the first 12, the rest merged into the ladder)
   P.CHARS = [
     ['🦁', 0], ['🐢', 0], ['🐧', 0], ['🦊', 0], ['🦉', 0], ['🐼', 0], ['🐱', 0], ['🐻', 0], ['🐣', 0], ['🐕', 0], ['🐇', 0], ['🐮', 0],
-    ['🐤', 15], ['🐝', 30], ['🐌', 45], ['🐬', 60], ['🦇', 80], ['🦋', 100], ['🐺', 120], ['🐸', 150], ['🐳', 200], ['🐿️', 250], ['🦄', 300], ['🦔', 400], ['🦚', 500],
-    ['🐊', 650], ['🦈', 800], ['🦍', 1000], ['🦩', 1300], ['🦦', 1600], ['🦖', 2000], ['🦥', 2500],
+    ['🤖', 0], ['👽', 0], ['🌵', 0], ['🍩', 0],
+    ['🤓', 10], ['🐤', 15], ['🍉', 20], ['🐝', 30], ['🐞', 35], ['🐌', 45], ['👻', 50], ['🐬', 60], ['🍕', 70], ['🦇', 80], ['🦀', 90],
+    ['🦋', 100], ['🌈', 110], ['🐺', 120], ['🐙', 135], ['🐸', 150], ['🍦', 175], ['🐳', 200], ['🦝', 225], ['🐿️', 250], ['🍄', 275],
+    ['🦄', 300], ['⛄', 350], ['🦔', 400], ['🦘', 450], ['🦚', 500], ['🚀', 550], ['🐒', 600], ['🐊', 650], ['🛸', 700], ['🦈', 800],
+    ['🐅', 900], ['🦍', 1000], ['📚', 1100], ['🦅', 1150], ['🦩', 1300], ['🪐', 1400], ['🦦', 1600], ['🐉', 1800], ['🦖', 2000],
+    ['👑', 2200], ['🦥', 2500], ['🐦‍🔥', 3000], ['💎', 3500], ['🔮', 4000], ['🎓', 5000],
   ];
-  const ANIM = new Set(['1f981', '1f422', '1f427', '1f98a', '1f989', '1f43c', '1f431', '1f43b', '1f423', '1f415', '1f407', '1f42e', '1f424', '1f41d', '1f40c', '1f42c', '1f987', '1f98b', '1f43a', '1f438', '1f433', '1f43f_fe0f', '1f984', '1f994', '1f99a', '1f40a', '1f988', '1f98d', '1f9a9', '1f9a6', '1f996', '1f9a5']);
   const codeOf = (e) => (A.Lot ? A.Lot.code(e) : '');
+  const ANIM = new Set(P.CHARS.map(([e]) => codeOf(e))); // every character has its site/anim/<code>.json
   P.animated = (e) => !!e && ANIM.has(codeOf(e));
   /* Pages read in the app (the reader counts them into members/<uid>.days). */
   P.appPages = (uid = S.me) => {
@@ -48,10 +53,15 @@
   /* The mark picker in Settings: the animated characters only (open, or with the pages still to go). An older
      plain mark stays until its owner picks a character. */
   // characters whose animation is mostly far away and tiny (the bee flies off): a still frame where they're big
-  const STILL = { '1f41d': 300 };
+  // (and the ones that are gone for part of their loop: eaten, vanished, flown off or burnt to ash)
+  const STILL = { '1f41d': 300, '1f369': 10, '1f355': 60, '1f308': 60, '1f366': 118, '1f344': 10, '1f6f8': 40, '1f4da': 90, '1f409': 70, '1f426_200d_1f525': 40 };
+  P.stillOf = (e) => STILL[codeOf(e)] || 0; // the join screen's tiles too
   // a locked tile's pages, without a thousands mark («١٠٠٠», never «١,٠٠٠»): the tile and the line a tap on it shows
   const lockN = (n) => L.num(n, { useGrouping: false });
   const lockCount = (n, kase) => L.count(n, 'page', kase).replace(L.num(n), lockN(n));
+  /* a locked character's face: the plain emoji; one made of several joined emoji (🐦‍🔥) is a still frame of its
+     animation, as phones without it draw the parts side by side */
+  const poster = (e) => (e.includes('\u200d') ? `<i class="lot char-poster" data-lot="${codeOf(e)}" data-key="poster-${codeOf(e)}" data-fb="${e}" data-still="${STILL[codeOf(e)] || 30}"></i>` : `<span class="char-poster">${e}</span>`);
   V.markPicker = (m) => {
     const pages = P.appPages();
     /* climb52 settings-r6-6: the next one to open (the fewest pages to go) shows how near it is: its face in full
@@ -61,7 +71,7 @@
       const open = pages >= need || m.emoji === e;
       const next = !open && need === nextNeed;
       const left = next ? L(`، فاضل ${lockCount(need - pages)}`, `, ${need - pages} to go`, `، بقي ${lockCount(need - pages)}`) : '';
-      return `<button type="button" class="emo-b char${m.emoji === e ? ' on' : ''}${open ? '' : ' locked'}${next ? ' next' : ''}" data-act="set-emoji" data-emo="${e}" role="radio" aria-checked="${m.emoji === e}" aria-label="${e}${open ? '' : ' ' + L(`يتفتح بعد ${lockCount(need)}`, `opens at ${need} pages`, `يُفتح بعد ${lockCount(need)}`) + left}"${open ? '' : ' aria-disabled="true"'}>${open ? `<i class="lot" data-lot="${codeOf(e)}" data-key="pick-${codeOf(e)}" data-fb="${e}"${STILL[codeOf(e)] ? ` data-still="${STILL[codeOf(e)]}"` : ''}></i>` : `<span class="char-poster">${e}</span>`}${next ? `<i class="emo-next" aria-hidden="true" style="--p:${Math.round((pages / need) * 100)}%"></i>` : ''}${open ? '' : `<small>${icon('lock')}${lockN(need)}</small>`}</button>`;
+      return `<button type="button" class="emo-b char${m.emoji === e ? ' on' : ''}${open ? '' : ' locked'}${next ? ' next' : ''}" data-act="set-emoji" data-emo="${e}" role="radio" aria-checked="${m.emoji === e}" aria-label="${e}${open ? '' : ' ' + L(`يتفتح بعد ${lockCount(need)}`, `opens at ${need} pages`, `يُفتح بعد ${lockCount(need)}`) + left}"${open ? '' : ' aria-disabled="true"'}>${open ? `<i class="lot" data-lot="${codeOf(e)}" data-key="pick-${codeOf(e)}" data-fb="${e}"${STILL[codeOf(e)] ? ` data-still="${STILL[codeOf(e)]}"` : ''}></i>` : poster(e)}${next ? `<i class="emo-next" aria-hidden="true" style="--p:${Math.round((pages / need) * 100)}%"></i>` : ''}${open ? '' : `<small>${icon('lock')}${lockN(need)}</small>`}</button>`;
     };
     const isOpen = ([e, need]) => pages >= need || m.emoji === e;
     const old = m.emoji && !P.CHARS.some((c) => c[0] === m.emoji);
