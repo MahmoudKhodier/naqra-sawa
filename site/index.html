@@ -6589,6 +6589,14 @@ button.wm-c:hover { border-color: var(--line); }
 .wch-w.done { background: var(--jade-s); border-color: color-mix(in srgb, var(--jade) 35%, var(--line)); color: var(--jade-t); }
 .wch-w.late { background: var(--rubric-s); border-color: color-mix(in srgb, var(--rubric) 40%, var(--line)); color: var(--rubric-t); }
 .wch-w.now { background: var(--gold-s); border-color: var(--gold); box-shadow: inset 0 0 0 .5px var(--gold); color: var(--gold-t); }
+/* [P13] dark: the calendar's days to come and the key's «قريت جزء» swatch stood about 1.3:1 off the page; their fill
+   rises to the dark --line and their edge a step above it, so each tile is a visible object */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .wcal .wc-c.soon { background: var(--line); border-color: color-mix(in srgb, var(--ink3) 35%, var(--line)); }
+  :root:not([data-theme="light"]) .wc-key .k.part, :root:not([data-theme="light"]) .wcal .wc-c.part { background: color-mix(in srgb, var(--jade) 22%, var(--card)); border-color: var(--jade); }
+}
+:root[data-theme="dark"] .wcal .wc-c.soon { background: var(--line); border-color: color-mix(in srgb, var(--ink3) 35%, var(--line)); }
+:root[data-theme="dark"] .wc-key .k.part, :root[data-theme="dark"] .wcal .wc-c.part { background: color-mix(in srgb, var(--jade) 22%, var(--card)); border-color: var(--jade); }
 /* ---- climb 52 r7: «الحلقة» (circle-r7-N); scoped to the circle's screens and sheets ---- */
 /* circle-r7-1: the chat's top edge never slices or washes a line of words: what lies across it in the cut row (each
    line of words, a face, a pill, a picture) is masked whole (--cut, set from the scroll in v-circle.js fitChat), so
