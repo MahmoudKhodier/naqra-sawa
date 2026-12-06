@@ -6550,6 +6550,20 @@ button.wm-c:hover { border-color: var(--line); }
    the foot row is the same in all three views, 14px under what is above it */
 .bookpage .wc-key + .wc-off-h { margin: 6px 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bookpage .plan-foot { margin-top: 14px; }
+/* ==== climb 53 round 3, the plan tab (c53-P8…) ==== */
+/* [P8] the tab reads today's row → the view pill → the view → one quiet foot: the plan's facts (pace, the day it ends,
+   the pages a day that catch up) in 13px muted, then «عدّل الخطة» (and «قسّم على الفصول») with the day-off hint beside
+   them; a hairline sets the foot apart as the planning part */
+.bookpage .wc-now { margin-bottom: 8px; }
+.bookpage .plan-foot { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin: 14px 0 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.plan-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin: 0 2px; font-size: 13px; line-height: 1.45; color: var(--ink3); }
+.plan-facts .plan-rate { font-weight: 600; }
+.plan-facts .plan-end { font-size: 13px; font-weight: 600; color: var(--ink3); }
+.plan-facts .plan-end .ic { width: 13px; height: 13px; }
+.plan-facts .plan-cu { flex-basis: 100%; font-size: 13px; }
+.plan-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.plan-tools .btn.sm { flex: none; min-height: 44px; padding-block: 0; }
+.bookpage .plan-tools .wc-off-h { flex: 1 1 0; min-width: 0; margin: 0; font-size: 13px; line-height: 1.35; color: var(--ink3); white-space: normal; }
 /* ---- climb 52 r7: «الحلقة» (circle-r7-N); scoped to the circle's screens and sheets ---- */
 /* circle-r7-1: the chat's top edge never slices or washes a line of words: what lies across it in the cut row (each
    line of words, a face, a pill, a picture) is masked whole (--cut, set from the scroll in v-circle.js fitChat), so

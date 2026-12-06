@@ -205,9 +205,9 @@ async function pickOpt(p, act, v) {
       assert(fc.includes(want), 'forecast: ' + fc + ' / want ' + want);
       assert(!(await text(p, '.bp-fc')).includes(want), 'the day on the card line: ' + (await text(p, '.bp-fc')));
       assert(fc.includes('متأخر بـ٢٠ يوم') && !fc.includes('تلحقك'), 'compare: ' + fc);
-      // the pages a day that catch up: the end of «الأوراد»'s line under today's portion (climb 53 R1; was «التقدّم»)
+      // the pages a day that catch up: the end of «الأوراد»'s quiet foot (climb 53 P8; was «التقدّم»)
       await p.evaluate((b) => window.A.V.go('book-' + b, { tab: 'plan' }), bookId);
-      const cu = await text(p, '.plan-head .plan-cu');
+      const cu = await text(p, '.plan-foot .plan-cu');
       assert(cu.includes('٨ صفحات في اليوم تلحقك بالخطة'), 'catch-up in «الأوراد»: ' + cu);
       return fc;
     });
