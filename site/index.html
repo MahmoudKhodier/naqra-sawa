@@ -1833,6 +1833,12 @@ button.bp-fc-p::after { content: ""; position: absolute; inset: -11px -6px; }
 .matrix td.first::after { content: ""; position: absolute; inset: 6px 4px; border: 2px solid var(--gold); border-radius: 8px; pointer-events: none; }
 .matrix td.first.c-late-done::after { border-color: var(--gold-d); }
 .legend i.first { border-radius: 5px; box-shadow: inset 0 0 0 3px var(--jade), inset 0 0 0 5px var(--gold); }
+/* c53-N3: who is behind on which portion reads at a glance: a missed cell is tinted red under its red dot (in today's
+   column too), and the page under a name that is behind is in the red ink; the key's «متأخر» is the same dot on the
+   same tint */
+.matrix tbody td.c-late, .matrix tbody td.cur.c-late:not(.c-done) { background: var(--rubric-s); }
+.matrix tr.behind .who small { color: var(--rubric-t); font-weight: 600; }
+.legend i.c-late { border-radius: 4px; background: radial-gradient(circle, var(--rubric) 0 4px, transparent 4.5px), var(--rubric-s); }
 
 /* upload & plan */
 .drop { display: grid; justify-items: center; gap: 6px; padding: 34px 16px; border: 2.5px dashed var(--line); border-radius: var(--r-md); cursor: pointer; text-align: center; color: var(--ink2); transition: border-color .15s, background .15s; }
