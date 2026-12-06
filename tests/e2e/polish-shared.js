@@ -420,6 +420,61 @@ const seedReplyRx = (q, key, ctx) => q.evaluate(async ({ key, ctx }) => {
   for (const [nid, rid, by, e] of ctx.RRX) if (by === key) await D.update(`notes/${nid}`, { rrx: { [rid]: { [S.me]: e } } });
 }, { key, ctx });
 
+/* Pictures for the «الصور» tab, added the way a member does (Pics.addSheet: gallery files, a caption, «ضيف»):
+   the whole book, chapter 1, portion 2, chapters 2–3, and a page further on. Resolves the new pictures' ids. */
+async function addShotPics(p, B1) {
+  const pngs = await p.evaluate(async () => {
+    const out = [];
+    for (let i = 0; i < 8; i++) {
+      const c = document.createElement('canvas');
+      c.width = 480;
+      c.height = 600;
+      const x = c.getContext('2d');
+      x.fillStyle = `hsl(${(i * 47 + 20) % 360} 45% ${i % 2 ? 62 : 48}%)`;
+      x.fillRect(0, 0, 480, 600);
+      x.fillStyle = 'rgba(255,255,255,.85)';
+      for (let r = 0; r < 7; r++) x.fillRect(40, 70 + r * 70, 400 - ((r * 53) % 160), 26);
+      const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      let s = '';
+      for (let j = 0; j < buf.length; j += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(j, j + 0x8000));
+      out.push(btoa(s));
+    }
+    return out;
+  });
+  const files = pngs.map((b, i) => ({ name: `pic-${i + 1}.png`, mimeType: 'image/png', buffer: Buffer.from(b, 'base64') }));
+  const places = await p.evaluate((b) => {
+    const { D, G, V } = window.A;
+    const book = D.book(b);
+    const ws = G.wirds(book);
+    const chs = V.chaptersOf(book);
+    const ch = (a, z) => ({ k: 'r', from: chs[a].from, to: Math.max(chs[a].from, chs[z].to), of: { ch: [chs[a].c.id, chs[z].c.id] } });
+    return [null, ch(0, 0), { k: 'w', wid: ws[1].id, from: ws[1].from, to: ws[1].to }, ch(1, 2), { k: 'p', from: 30, to: 30 }];
+  }, B1);
+  const plan = [[0, [0], ['خريطة الكتاب']], [1, [1, 2], ['ليه بنقرا؟ في سطرين']], [2, [3, 4, 5], ['الحوار في الحلقة', '']], [3, [6], ['ملخص الفصلين']], [4, [7], ['جدول المخطوطات']]];
+  const ids = [];
+  for (const [pi, fi, caps] of plan) {
+    const before = await p.evaluate((b) => window.A.Pics.of(b).length, B1);
+    await p.evaluate(([b, pl]) => window.A.Pics.addSheet(b, pl || undefined), [B1, places[pi]]);
+    await p.waitForSelector('.lib-sheet input[data-pic-in]:not([capture])', { state: 'attached', timeout: 10000 });
+    await p.setInputFiles('.lib-sheet input[data-pic-in]:not([capture])', fi.map((i) => files[i]));
+    await p.waitForFunction((n) => { const t = document.querySelector('.lib-sheet .pic-tray'); return t && t.querySelectorAll('.pt-it').length === n && !t.querySelector('.pt-it.prep'); }, fi.length, { timeout: 40000 });
+    for (let i = 0; i < caps.length; i++) {
+      if (!caps[i]) continue;
+      await p.click(`.lib-sheet span.pt-it:nth-of-type(${i + 1}) [data-act="pic-cap"]`);
+      await p.waitForSelector('#pcf-t');
+      await p.fill('#pcf-t', caps[i]);
+      await p.click('.pic-capf .btn');
+      await T(350);
+    }
+    await p.click('.lib-sheet [data-act="pic-lib-send"]');
+    await p.waitForFunction(([b, n]) => window.A.Pics.of(b).length >= n && !document.querySelector('.lib-sheet'), [B1, before + fi.length], { timeout: 40000 });
+  }
+  ids.push(...(await p.evaluate((b) => window.A.Pics.of(b).filter((x) => x.by === window.A.S.me).map((x) => x.id), B1)));
+  await T(400);
+  return ids;
+}
+
 async function seed(browser, env) {
   // ---- محمود makes the circle, adds the book (the real form) and a plan of 4 pages a day
   const A = await H.newUser(browser, env, `${VIEWER.mail}@polish.local`, VP);
@@ -724,6 +779,12 @@ async function shoot(p, S0) {
     await T(500);
   }, { sub: 't' });
   await go(p, 'books', {});
+  // book-r6-12: the book's pictures are there for every book screen (from «book» to «book-menu»), as in the app, where
+  // the tab says «الصور ٨» on every tab: with them only around «book-pics» the tab row changed between the pictures.
+  // Added through «＋ ضيف صورة» (sub-pictures: the numbers after stay) and taken away after «book-menu», so the news,
+  // the reader and the rest look as before
+  const BOOK_SCREENS = ['book', 'book-plan-calendar', 'book-plan-list', 'book-plan-chapters', 'book-portion-sheet', 'book-portion-sheet-2', 'book-talk', 'book-notes', 'book-progress', 'book-pics', 'pics-place', 'book-menu'];
+  const picIds = BOOK_SCREENS.some(selected) ? await addShotPics(p, B1).catch((e) => (log('  ✗ pictures not added: ' + String(e.message || e).split('\n')[0]), [])) : null;
   await view(p, 'book', () => book('plan'));
   await p.evaluate(() => window.A.U.store.set('planView', 'cal'));
   await view(p, 'book-plan-calendar', async () => {
@@ -772,11 +833,33 @@ async function shoot(p, S0) {
     await book('people');
     await tabsUp();
   });
+  // the «الصور» tab with pictures across the chapters, and «الصورة دي عن إيه؟» open on one (the pictures: above «book»)
+  if (['book-pics', 'pics-place'].some(selected)) {
+    await view(p, 'book-pics', async () => {
+      await book('pics');
+      await tabsUp();
+    }, { sub: 'b', pages: true, max: 2 });
+    await view(p, 'pics-place', async () => {
+      await book('pics');
+      await p.evaluate((b) => {
+        const P = window.A.Pics;
+        const pic = P.of(b).find((x) => x.pl && x.pl.of && x.pl.of.ch) || P.of(b)[0];
+        if (!pic) throw new Error('no picture');
+        P.move(pic);
+      }, B1);
+      await sheetUp(p);
+    }, { sub: 'c' });
+  }
   await view(p, 'book-menu', async () => {
     await book('plan');
     await click(p, '.bp-actions [data-act="book-menu"]');
     await sheetUp(p);
   });
+  if (picIds) {
+    await closeAll(p);
+    await p.evaluate((ids) => window.A.Pics.remove(ids.map((id) => window.A.Pics.get(id))), picIds).catch(() => {});
+    await T(500);
+  }
   await view(p, 'book-send-copy', async () => {
     await book('plan');
     await click(p, '.bp-actions [data-act="send-copy"]');
@@ -917,6 +1000,7 @@ async function shoot(p, S0) {
   }).then((m) => log(`  bars, ${label}: top ${m.top} px + dock ${m.bot} px = ${m.share}% of the height${m.land ? ' (side rails)' : ''}; blank above the first line ${m.gap} px`));
   await closeAll(p);
   await view(p, 'reader', async () => {
+    await p.evaluate(() => window.A.U.store.set('rdMoveTip', true)); // the move tip has its own pictures (reader-move-tip)
     await openReader(17);
     await textPx('scrolling');
     await barsShare('scrolling');
@@ -929,6 +1013,25 @@ async function shoot(p, S0) {
   }, Object.assign({ sub: 'k' }, rd));
   await p.evaluate(() => document.querySelector('#rd-pages').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
   await T(400);
+  // the first time a note's pin that can be moved stays in view (once per phone): a small tip beside it (notes-o-2)
+  const moveTipShot = (name, sub) => view(p, name, async () => {
+    await p.evaluate(() => {
+      // a pin in view (sideways the one on page 17 is below the fold)
+      const pin = document.querySelector('#reader .pg[data-p="17"] .pinb');
+      const r = pin && pin.getBoundingClientRect();
+      if (r && (r.top < 80 || r.bottom > innerHeight - 80)) pin.scrollIntoView({ block: 'center' });
+    });
+    await T(600);
+    await p.evaluate(() => window.A.R._moveTip());
+    await p.waitForSelector('#rd-mvtip.in', { timeout: 8000 });
+    await T(400);
+  }, Object.assign({ sub }, rd));
+  const moveTipOff = async () => {
+    await p.evaluate(() => document.querySelector('#rd-pages').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+    await T(400);
+  };
+  await moveTipShot('reader-move-tip', 'k2');
+  await moveTipOff();
   // the dock's button: the marking tools and «حجم الكلام» as a second row
   await view(p, 'reader-dock-open', async () => {
     await click(p, '#reader .rd-dockb');
@@ -1173,6 +1276,8 @@ async function shoot(p, S0) {
     await textPx('sideways');
     await barsShare('sideways');
   }, Object.assign({ sub: 'c' }, rd));
+  await moveTipShot('reader-sideways-move-tip', 'c2');
+  await moveTipOff();
   // sideways the size button is in the top rail: «حجم الكلام», with «تمرير / صفحة صفحة / صفحتين» as everywhere
   await view(p, 'reader-sideways-size', async () => {
     await click(p, '#reader .rd-lookt');
@@ -1656,10 +1761,20 @@ async function shoot(p, S0) {
     await p.waitForSelector('#inv-card img', { timeout: 10000 });
     await sheetUp(p);
   });
+  // the recap is a «celebrate» sheet: settle() closes those unless the view says the sheet is its subject (moment)
   await view(p, 'circle-recap', async () => {
     await p.evaluate(() => window.A.V.circleRecap(window.A.U.weekStart()));
-    await sheetUp(p);
-  });
+    await sheetUp(p, '.sheet-wrap.in .sheet .circle-recap');
+  }, { moment: true });
+  // the rest of the recap: the sheet scrolled to its end (the notes and its buttons)
+  await view(p, 'circle-recap-end', async () => {
+    await p.evaluate(() => {
+      const sh = document.querySelector('.sheet-wrap.in .sheet');
+      if (!sh || !sh.querySelector('.circle-recap')) throw new Error('no recap sheet');
+      for (const el of [sh, sh.querySelector('.sh-body')]) if (el.scrollHeight > el.clientHeight + 2) el.scrollTop = el.scrollHeight;
+    });
+    await T(300);
+  }, { moment: true, keep: true, sub: 'b' });
 
   // ---- أنا, the notebook, the shelf
   log('me');
@@ -1813,9 +1928,11 @@ async function moments(p, S0) {
   await T(2500);
   await settle(p, { maxWait: 20000 }); // what finishing it set off by itself (XP, badges, a level)
 
-  // level up: the app's own sheet, for the level after this one
+  // level up: the app's own sheet, for the level I am on now. The app opens it (V.celebrate) only once the level is
+  // reached, after the top bar was drawn with it, so both say the same level; climb 52 r6: the picture asked for the
+  // level after this one, and the bar behind the sheet said «مستوى ٧» under a ٨ (a capture artefact, not the app)
   await view(p, 'moment-level-up', async () => {
-    await p.evaluate(() => window.A.V.levelUp(window.A.G.of(window.A.S.me).lv + 1));
+    await p.evaluate(() => window.A.V.levelUp(window.A.G.of(window.A.S.me).lv));
     await sheetUp(p);
     await T(2300);
   }, mo({ burst: 1.2 }));

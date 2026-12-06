@@ -1179,13 +1179,21 @@
   };
   /* The circle details sheet (owner and admins): «صور الحلقة: …» and, for the owner, the sweep. */
   Pics.usageHtml = () =>
-    P.pics ? `<div class="ec-pics" id="ec-pics"><span class="ecp-t">${icon('image')}<span>${L('الصور والصوت في الحلقة', "The circle's pictures and voice", 'الصور والصوت في الحلقة')}</span></span><small class="muted ecp-u">…</small>${S.isOwner ? `<button type="button" class="btn ghost sm ecp-sweep" data-act="pics-sweep">${icon('refresh')}${L('نضّف الملفات اللي ملهاش صورة ولا رسالة', 'Clean up files no picture or message uses', 'نظّف الملفات التي لا تتبع صورة ولا رسالة')}</button>` : ''}</div>` : '';
+    P.pics ? `<div class="ec-pics" id="ec-pics"><span class="ecp-t">${icon('image')}<span>${L('الصور والصوت في الحلقة', "The circle's pictures and voice", 'الصور والصوت في الحلقة')}</span></span><small class="muted ecp-u">…</small>${S.isOwner ? `<span class="ecp-sw"><button type="button" class="btn ghost sm ecp-sweep" data-act="pics-sweep">${icon('refresh')}${L('نضّف الملفات القديمة', 'Clean up old files', 'نظّف الملفات القديمة')}</button><button type="button" class="set-q" data-act="set-help" data-h="sweep" aria-label="${L('يعني إيه؟', 'What is this?', 'ما معنى هذا؟')}"><i aria-hidden="true">${L('؟', '?', '؟')}</i></button></span>` : ''}</div>` : '';
   Pics.usageFill = async (root) => {
     const el = root && root.querySelector('#ec-pics .ecp-u');
     if (!el) return;
     try {
       const u = await Pics.usage();
-      el.innerHTML = `${L(`مستخدم ${mb(u.bytes)} من ${mb(u.max)} ميجا`, `${mb(u.bytes)} of ${mb(u.max)} MB used`, `المستخدم ${mb(u.bytes)} من ${mb(u.max)} ميغابايت`)}${V.bar(u.bytes / u.max, u.bytes / u.max > 0.85 ? 'rubric' : 'lapis')}`;
+      // the amount first and in ink; nothing yet is said in words (an Arabic «٠» is a small dot and read as a gap or
+      // a bullet: «مستخدم ٠ من …»; climb 52)
+      const n = `<b class="ecp-n">${mb(u.bytes)}</b>`;
+      // circle-r6-13: «٣٤ من ٢٠٠ ميجا» over its bar; circle-r7-3: nothing stored says «لسه فاضية: ٢٠٠ ميجا» (r6's
+      // «٠ من ٢٠٠ ميجا» drew its «٠» as a dot: «• من ٢٠٠ ميجا»)
+      const said = u.bytes > 0
+        ? L(`${n} من ${mb(u.max)} ميجا`, `${n} of ${mb(u.max)} MB used`, `${n} من ${mb(u.max)} ميغابايت`)
+        : L(`لسه فاضية: ${mb(u.max)} ميجا`, `Empty so far: ${mb(u.max)} MB`, `فارغة حتى الآن: ${mb(u.max)} ميغابايت`);
+      el.innerHTML = `<span>${said}</span>${V.bar(u.bytes / u.max, u.bytes / u.max > 0.85 ? 'rubric' : 'lapis')}`;
     } catch (e) {
       el.textContent = e && e.code === 'unavailable' ? goneMsg() : '';
     }
@@ -1223,13 +1231,15 @@
     const wa0 = cur.k === 'w' ? cur.wid : cur.of && cur.of.w ? cur.of.w[0] : cw ? cw.id : ws[0] && ws[0].id;
     const wb0 = cur.k === 'w' ? cur.wid : cur.of && cur.of.w ? cur.of.w[cur.of.w.length - 1] : wa0;
     const wOpts = (sel) => ws.map((w) => `<option value="${esc(w.id)}"${w.id === sel ? ' selected' : ''}>${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`, `الورد ${L.num(w.n)}`)} • ${pp(w.from, w.to)}</option>`).join('');
+    // book-r5-7: plain names («فصل», «من ورد لورد»: no «…» that reads as a blank to fill). book-r6-4: «الورد ده» says its
+    // pages only («ص ١٧–٢٠»: «الورد ٥» under «الورد ده» said the portion twice)
     const opt = (key, title, sub, extra = '') => `<div class="plk-o${k === key ? ' on' : ''}" data-k="${key}"><button type="button" class="plk-h" data-plk="${key}"><i class="plk-dot"></i><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</button>${extra}</div>`;
     const html = `<div class="plk">
-      ${opt('book', L('الكتاب كله', 'The whole book', 'الكتاب كله'), L('تبان للكل من الأول', 'Everyone sees it from the start', 'يراها الجميع من البداية'))}
-      ${cw ? opt('w', L('الورد ده', 'This portion', 'هذا الورد'), `${L(`الورد ${L.num(cw.n)}`, `Portion ${cw.n}`, `الورد ${L.num(cw.n)}`)} • ${pp(cw.from, cw.to)}`) : ''}
+      ${opt('book', L('الكتاب كله', 'The whole book', 'الكتاب كله'), '')}
+      ${cw ? opt('w', L('الورد ده', 'This portion', 'هذا الورد'), pp(cw.from, cw.to)) : ''}
       ${opt('p', L('صفحة', 'A page', 'صفحة'), '', `<label class="plk-in">${L('ص', 'p.', 'ص')} <input type="number" id="plk-p" min="1" max="${N}" value="${cur.k === 'p' ? +cur.from : (cw && cw.from) || 1}" inputmode="numeric"></label>`)}
-      ${chs.length ? opt('ch', L('فصل…', 'Chapter…', 'فصل…'), L('اختار فصل، أو أول وآخر فصل ورا بعض', 'Pick a chapter, or the first and last of a run', 'اختر فصلًا، أو أول فصل وآخره متتاليين'), `<div class="chips wrap plk-chs">${chs.map((c, j) => `<button type="button" class="chip${c0 >= 0 && j >= c0 && j <= c1 ? ' on' : ''}" data-c="${j}"><span dir="auto">${esc(A.Hd ? A.Hd.short(A.Hd.title(c.c)) : '')}</span> <small>${pp(c.from, c.to)}</small></button>`).join('')}</div>`) : ''}
-      ${ws.length > 1 ? opt('ww', L('من ورد … لورد …', 'From portion … to portion …', 'من ورد … إلى ورد …'), '', `<div class="plk-ww"><label>${L('من', 'From', 'من')} <select id="plk-wa">${wOpts(wa0)}</select></label><label>${L('لحد', 'To', 'إلى')} <select id="plk-wb">${wOpts(wb0)}</select></label></div>`) : ''}
+      ${chs.length ? opt('ch', L('فصل', 'A chapter', 'فصل'), '', `<div class="chips wrap plk-chs">${chs.map((c, j) => `<button type="button" class="chip${c0 >= 0 && j >= c0 && j <= c1 ? ' on' : ''}" data-c="${j}"><span dir="auto">${esc(A.Hd ? A.Hd.short(A.Hd.title(c.c)) : '')}</span> <small aria-label="${pp(c.from, c.to)}">${c.from === c.to ? L.num(c.from) : `${L.num(c.from)}–${L.num(c.to)}`}</small></button>`).join('')}</div>`) : ''}
+      ${ws.length > 1 ? opt('ww', L('من ورد لورد', 'A few portions', 'من ورد إلى ورد'), '', `<div class="plk-ww"><label>${L('من', 'From', 'من')} <select id="plk-wa">${wOpts(wa0)}</select></label><label>${L('لحد', 'To', 'إلى')} <select id="plk-wb">${wOpts(wb0)}</select></label></div>`) : ''}
       <p class="muted plk-note" aria-live="polite"></p>
       <div class="row-btns foot"><button type="button" class="btn" data-plk-ok>${icon('check')}${L('تمام', 'Done', 'تم')}</button></div>
     </div>`;
@@ -1255,10 +1265,17 @@
     const note = (body) => {
       const pl = read(body);
       const st = Pics.start(pl);
-      body.querySelector('.plk-note').textContent = !pl ? L('اختار الفصل', 'Pick the chapter', 'اختر الفصل') : st ? L(`من غير حرق: تتقفل للي لسه موصلش ص ${L.num(st)}.`, `No spoilers: locked for whoever hasn't reached p. ${st}.`, `بلا حرق: تُقفل لمن لم يصل إلى ص ${L.num(st)} بعد.`) : L('مش بتتقفل على حد.', "It's never locked.", 'لا تُقفل على أحد.');
+      // «🔒 تبان من ص ٣» (book-r6-4: says what the lock does; «من غير حرق»: whoever hasn't got there yet sees it locked): a line inside the chosen
+      // option's card, under its chips (book-p-6), not after the last option
+      const el = body.querySelector('.plk-note');
+      const on = body.querySelector('.plk-o.on');
+      if (on && el.parentNode !== on) on.append(el);
+      else if (!on && el.parentNode !== body.querySelector('.plk')) body.querySelector('.plk > .row-btns').before(el);
+      el.textContent = !pl ? L('اختار الفصل', 'Pick the chapter', 'اختر الفصل') : st ? `🔒 ${L(`تبان من ص ${L.num(st)}`, `Shows from p. ${st}`, `تظهر من ص ${L.num(st)}`)}` : L('مفتوحة للكل', 'Open to all', 'مفتوحة للجميع');
+      el.title = st ? L(`من غير حرق: تتقفل للي لسه موصلش ص ${L.num(st)}`, `No spoilers: locked for whoever hasn't reached p. ${st}`, `بلا حرق: تُقفل لمن لم يصل إلى ص ${L.num(st)} بعد`) : '';
     };
     V.sheet({
-      title: `📍 ${title || L('الصور دي عن إيه؟', 'What are these pictures about?', 'عمّ هذه الصور؟')}`,
+      title: title || L('الصور دي عن إيه؟', 'What are these pictures about?', 'عمّ هذه الصور؟'),
       html,
       cls: 'plk-sheet',
       onMount: (body, api) => {
@@ -1367,7 +1384,7 @@
   };
   const cell = (p) => {
     if (Pics.locked(p)) return `<div class="pg-cell"><button type="button" class="pg-it lock" style="--pbg:${colour(p.bg)}" data-act="pic-lock" data-p="${esc(p.id)}"><span class="pl-ic">🔒</span><small>${lockWords(p)}</small></button></div>`;
-    return `<div class="pg-cell"><button type="button" class="pg-it" style="--pbg:${colour(p.bg)}" data-act="ptab-open" data-b="${esc(p.b)}" data-pg="${esc(p.id)}" aria-label="${esc(p.cap || L('افتح الصورة', 'Open the picture', 'افتح الصورة'))}">${img(p.th, p.cap || '')}${p.pin ? '<i class="pg-pin" aria-hidden="true">📌</i>' : ''}</button>${p.cap ? `<small class="pg-cap" dir="auto">${esc(p.cap)}</small>` : ''}</div>`;
+    return `<div class="pg-cell"><button type="button" class="pg-it" style="--pbg:${colour(p.bg)}" data-act="ptab-open" data-b="${esc(p.b)}" data-pg="${esc(p.id)}" aria-label="${esc(p.cap || L('افتح الصورة', 'Open the picture', 'افتح الصورة'))}">${img(p.th, p.cap || '')}${p.pin ? '<i class="pg-pin" aria-hidden="true">📌</i>' : ''}</button>${p.cap ? `<small class="pg-cap" dir="auto" data-act="ptab-open" data-b="${esc(p.b)}" data-pg="${esc(p.id)}" aria-hidden="true">${esc(p.cap)}</small>` : ''}</div>`;
   };
   // the open (unlocked) pictures in the order shown, for the viewer
   const shownList = (bid) => {
@@ -1481,13 +1498,13 @@
   };
   Pics.newsText = (x) => [L('صور', 'Pictures', 'صور'), x.lock ? '' : x.list.map((p) => p.cap || '').join(' '), (D.book(x.b) || {}).title || ''].join(' ');
   Pics.newsCard = (x) => {
-    if (x.lock) return V.lockedCard({ by: x.u, b: x.b, kind: 'pic', page: Math.min(...x.list.map((p) => Pics.start(p.pl))), at: x.t }, { showBook: true });
+    if (x.lock) return V.lockedCard({ by: x.u, b: x.b, kind: 'pic', page: Math.min(...x.list.map((p) => Pics.start(p.pl))), at: x.t }, { showBook: V.newsShowsBook(x.b), meta: 'news' });
     const book = D.book(x.b);
     const n = x.list.length;
     const places = [...new Set(x.list.map((p) => Pics.plLabel(p.b, p.pl)))];
     const cap = x.list.find((p) => p.cap);
     return `<article class="ncard k-pic picc">
-      <header>${D.avatar(x.u, 'sm')}<div class="nc-who"><b data-act="member" data-uid="${esc(x.u)}">${esc(D.name(x.u))}</b><small><span class="nc-k">${L.count(n, 'picture')}</span>${book ? ` <span dir="auto" class="nc-bk">${esc(book.title)}</span>` : ''} • 📍 ${esc(places.slice(0, 2).join('، '))}${places.length > 2 ? '…' : ''} • ${L.ago(x.t)}</small></div></header>
+      ${V.newsHead({ by: x.u, tap: true, line: `<span class="nc-k">${L.count(n, 'picture')}</span> <span>📍 ${esc(places.slice(0, 2).join('، '))}${places.length > 2 ? '…' : ''}</span>`, at: x.t, book: V.newsShowsBook(x.b) && book })}
       <div class="picc-row g${Math.min(n, 4)}">${x.list
         .slice(0, 4)
         .map((p, i) => `<button type="button" class="ptile" style="--pbg:${colour(p.bg)}" data-act="pics-news" data-ids="${esc(x.list.map((q) => q.id).join(','))}" data-p="${esc(p.id)}" aria-label="${esc(p.cap || L('افتح الصورة', 'Open the picture', 'افتح الصورة'))}">${img(p.th, p.cap || '')}${i === 3 && n > 4 ? `<b class="pmore">+${L.num(n - 4)}</b>` : ''}</button>`)

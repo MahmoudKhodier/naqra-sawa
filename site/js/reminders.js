@@ -302,9 +302,9 @@
     const on = !!(ipref() || {}).on;
     // «المجلس»: only on an APK whose background check shows it, and only while these notifications are on
     const msg = on && IN.can('msgnew')
-      ? `<div class="set-row" id="set-inbox-msg-row"><span>${icon('chat')}<span>${L('إشعار برسايل المجلس', 'Majlis message notifications', 'إشعار برسائل المجلس')}<small class="muted">${L('من غير الكلام: كام رسالة جديدة وعن أنهي كتاب', 'No words: just how many new messages, and about which book', 'دون نص الرسائل: كم رسالة جديدة وعن أي كتاب')}</small></span></span><label class="switch"><input type="checkbox" id="set-inbox-msg" ${msgPref() !== false ? 'checked' : ''}><i></i></label></div>`
+      ? `<div class="set-row" id="set-inbox-msg-row"><span>${icon('chat')}${V.setName(L('إشعار برسايل المجلس', 'Majlis message notifications', 'إشعار برسائل المجلس'), 'msg')}</span><label class="switch"><input type="checkbox" id="set-inbox-msg" ${msgPref() !== false ? 'checked' : ''}><i></i></label></div>`
       : '';
-    return `<div class="set-row" id="set-inbox-row"><span>${icon('bell')}<span>${L('إشعارات التشجيع والردود', 'Cheer and reply notifications', 'إشعارات التشجيع والردود')}<small class="muted">${L('بتوصلك حتى والتطبيق مقفول', 'Even when the app is closed', 'تصلك حتى والتطبيق مغلق')}</small></span></span><label class="switch"><input type="checkbox" id="set-inbox" ${on ? 'checked' : ''}><i></i></label></div>${msg}`;
+    return `<div class="set-row" id="set-inbox-row"><span>${icon('bell')}${V.setName(L('إشعارات التشجيع والردود', 'Cheer and reply notifications', 'إشعارات التشجيع والردود'), 'inbox')}</span><label class="switch"><input type="checkbox" id="set-inbox" ${on ? 'checked' : ''}><i></i></label></div>${msg}`;
   }
 
   /* Asked once, gently: a few seconds after the app is ready, when nothing else is on screen. */

@@ -137,7 +137,7 @@
   /* Hints and messages of two sentences or more: one sentence per line. Every hint, empty state, sheet intro,
      error line and toast that lands in the page is looked at (whatever drew it); text people wrote (dir=auto)
      is left as it is. */
-  const LINE_SEL = 'p.muted, p.lead, p.hi-sub, p.warn-t, .err-t, p.feed-none, p.rc-behind, .empty p, .celeb p, .ro-note p, .my-empty p, small.muted, .sh-body > p, .toast > span, p.rd-onlyme, p.nt-movehint, p.nc-lock, p.wm-few, ul.hints li, .bd-tip, .banner span, .goal-sub, .hint-l';
+  const LINE_SEL = 'p.muted, p.lead, p.hi-sub, p.warn-t, .err-t, p.feed-none, p.rc-behind, .empty p, .celeb p, .ro-note p, .my-empty p, small.muted, .sh-body > p, .toast > span, p.rd-onlyme, p.nc-lock, p.wm-few, ul.hints li, .bd-tip, .banner span, .goal-sub, .hint-l';
   const BREAK = /([.!؟?])\s+(?=[\p{L}«(])|\s+—\s+(?=[\p{L}«(])/gu;
   const splitLines = (el) => {
     if (el.closest('[dir="auto"], [contenteditable], .no-lines')) return;
@@ -292,7 +292,9 @@
   /* ---------- rendering that keeps inputs (the morph below leaves them alone) and lists kept at their bottom ---------- */
   function keepScrolls(root) {
     const scrolls = {};
-    for (const el of root.querySelectorAll('[data-keep-scroll][id]')) scrolls[el.id] = { atBottom: el.scrollTop + el.clientHeight >= el.scrollHeight - 30 };
+    // data-keep-scroll="top" (a note's replies): a list resting at its very top stays there (it was pulled to its end
+    // when it overflowed by under 30px)
+    for (const el of root.querySelectorAll('[data-keep-scroll][id]')) scrolls[el.id] = { atBottom: el.scrollTop + el.clientHeight >= el.scrollHeight - 30 && !(el.dataset.keepScroll === 'top' && el.scrollTop === 0 && el.scrollHeight > el.clientHeight + 1) };
     return { scrolls };
   }
   /* Minimal DOM morph: update only what changed, so focus, scroll, images and animations survive live updates. */
@@ -458,8 +460,8 @@
     const toNext = L(`فاضل ${L.num(s.toNext)} XP للمستوى الجاي`, `${s.toNext} XP to next level`, `بقي ${L.num(s.toNext)} XP للمستوى التالي`);
     const me = `<button class="hud-me" data-go="me" style="--p:${Math.round(pct * 100)}%" title="${esc(toNext)}" aria-label="${L(`ملفي — المستوى ${L.num(s.lv)}`, `My profile — level ${s.lv}`, `ملفي — المستوى ${L.num(s.lv)}`)}">${D.avatar(S.me, 'sm')}</button>`;
     const btns = `${V.inboxUnread ? `<button class="ib round hud-bell" data-act="inbox" aria-label="${L('الجديد ليك', 'For you', 'الجديد لك')}">${icon('bell')}${unread ? `<i class="nv-b">${L.num(Math.min(unread, 99))}</i>` : ''}</button>` : ''}`;
-    // a zero streak shows the flame alone (no lone «٠»)
-    const flameChip = `<span class="hchip flame ${flame}${sv.weekly ? ' weekly' : ''}" title="${esc(sv.hint)}">${icon('flame')}${sv.n ? `<b>${L.num(sv.n)}</b><span>${sv.unit}</span>` : ''}</span>`;
+    // a zero streak reads like any other, with its count-aware unit: «٠ يوم» / «0 days» beside the grey flame
+    const flameChip = `<span class="hchip flame ${flame}${sv.weekly ? ' weekly' : ''}" title="${esc(sv.hint)}">${icon('flame')}<b>${L.num(sv.n || 0)}</b><span>${sv.unit}</span></span>`;
     // the level says so in words (a lone «٧» beside a star read as a rating)
     const lvChip = `<span class="hchip lvl" title="${esc(toNext)}">${icon('star')}<span>${L('مستوى', 'Lv', 'مستوى')}</span><b>${L.num(s.lv)}</b></span>`;
     const lvWord = L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`);
@@ -491,15 +493,32 @@
     const pct = s.span ? Math.round((s.cur / s.span) * 100) : 0;
     const coinsOn = !!(V.hudCoins && V.hudCoins());
     const n = coinsOn && A.Play ? A.Play.coins() : 0;
-    const fz = s.freezes
-      ? L(`معاك ${L.num(s.freezes)} حماية للسلسلة: لو فوّت يوم بتحميها`, `${s.freezes} streak ${s.freezes > 1 ? 'freezes' : 'freeze'}: each one covers a missed day`, `لديك ${L.num(s.freezes)} حماية للسلسلة: تحميها إن فاتك يوم`)
-      : L('مفيش حماية للسلسلة دلوقتي', 'No streak freeze right now', 'لا توجد حماية للسلسلة الآن');
-    const row = (cls, ic, big, t, sub, act = '') => `<div class="hs-row ${cls}"><span class="hs-ic">${ic}</span><div class="hs-t"><b>${big}</b><span>${t}</span>${sub ? `<small>${sub}</small>` : ''}</div>${act}</div>`;
-    return `<div class="hs-list">
-      ${row(`flame ${sv.n ? (sv.risk ? 'risk' : 'hot') : 'cold'}`, icon('flame'), sv.n ? `${L.num(sv.n)} ${sv.unit}` : L.num(0), sv.weekly ? L('أسابيع قراية ورا بعض', 'Reading weeks in a row', 'أسابيع قراءة متتالية') : L('أيام قراية ورا بعض', 'Reading days in a row', 'أيام قراءة متتالية'), sv.risk || sv.weekly ? sv.hint : '')}
-      ${row('freeze', icon('snow'), L.num(s.freezes || 0), L('حماية للسلسلة', 'Streak freezes', 'حماية للسلسلة'), fz)}
-      ${coinsOn ? row('hs-coins', '<span class="coin">📄</span>', L.num(n), L('ورقاتك', 'Your sheets', 'أوراقك'), L('ورقة لكل صفحة تقراها هنا', 'One for each page you read here', 'ورقة لكل صفحة تقرؤها هنا'), `<button class="btn sm ghost coins-h" data-act="coins-go" data-close>${L('العب بيها', 'Play', 'العب بها')}</button>`) : ''}
-      ${row('lvl', icon('star'), L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`), esc(G.title(s.lv)), `<i class="hs-bar"><i style="width:${pct}%"></i></i>${L(`فاضل ${L.num(s.toNext)} XP للمستوى الجاي`, `${s.toNext} XP to the next level`, `بقي ${L.num(s.toNext)} XP للمستوى التالي`)}`)}
+    const fz = s.freezes || 0;
+    /* climb 52 r2: one pattern for every number (Duolingo's stat tiles): an edged tile with the lip, the number big with
+       its word on one line, a short label under it: streak and freezes side by side, «ورقات» full width with «العب
+       بيها» at its end, the level full width with its bar. What a freeze does is its tile's label; nothing twice. */
+    const big = (num, word) => `<b class="hs-n"><span>${num}</span> ${word}</b>`;
+    // climb 52 r6: a tile whose number says it all has no label (the streak, «ورقات»); the freeze keeps «لو فوّت يوم»
+    const tile = (cls, ic, top, lbl, more = '') => `<div class="hs-tile ${cls}"><span class="hs-ic">${ic}</span>${top}${lbl ? `<small class="hs-l">${lbl}</small>` : ''}${more}</div>`;
+    const few = L.isAr() && new Intl.PluralRules('ar').select(n) === 'few';
+    // climb 52 r3: the freezes agree with their count: «حمايتين» (the dual stands alone, as big as a number),
+    // «٣ حمايات», «١ حماية»; the label says what they protect
+    const fzFew = new Intl.PluralRules('ar').select(fz) === 'few';
+    const fzTop = L.isAr() && fz === 2
+      ? `<b class="hs-n hs-dual"><span>${L('حمايتين', 'freezes', 'حمايتان')}</span></b>`
+      : big(L.num(fz), L(fzFew ? 'حمايات' : 'حماية', fz === 1 ? 'freeze' : 'freezes', fzFew ? 'حمايات' : 'حماية'));
+    const streakX = sv.risk
+      ? sv.hint
+      : sv.weekly
+        ? L(`${L.count(sv.need, 'day')} قراية في الأسبوع`, `${sv.need} reading day${sv.need === 1 ? '' : 's'} a week`, `${L.count(sv.need, 'day')} قراءة في الأسبوع`)
+        : '';
+    // final-p-5: «فاضل ١٧٦ XP» in one right-to-left isolate (number, then XP), as on the profile (me-r2-8); L.xp's
+    // left-to-right isolate drew «فاضل XP ١٧٦»
+    return `<div class="hs-grid">
+      ${tile(`flame ${sv.n ? (sv.risk ? 'risk' : 'hot') : 'cold'}`, icon('flame'), big(L.num(sv.n), sv.unit || (sv.weekly ? L('أسابيع', 'weeks', 'أسابيع') : L('أيام', 'days', 'أيام'))), '', streakX ? `<small class="hs-x">${streakX}</small>` : '')}
+      ${tile('freeze', icon('snow'), fzTop, L('لو فوّت يوم', 'If you miss a day', 'إن فاتك يوم'))}
+      ${coinsOn ? tile('hs-coins wide', '<span class="coin">📄</span>', big(L.num(n), L(few ? 'ورقات' : 'ورقة', n === 1 ? 'sheet' : 'sheets', few ? 'أوراق' : 'ورقة')), '', `<button class="pill coins-h" data-act="coins-go" data-close>${L('العب بيها', 'Play', 'العب بها')}</button>`) : ''}
+      ${tile('lvl wide', icon('star'), `<b class="hs-n">${L(`المستوى <span>${L.num(s.lv)}</span>`, `Level <span>${s.lv}</span>`)}</b>`, esc(G.title(s.lv)), `<i class="hs-bar"><i style="width:${pct}%"></i></i><small class="hs-x">${L(`فاضل ⁧${L.num(s.toNext)} XP⁩`, `${L.xp(s.toNext, "")} to go`, `بقي ⁧${L.num(s.toNext)} XP⁩`)}</small>`)}
     </div>
     <div class="row-btns foot"><button class="btn" data-go="me" data-close>${L('افتح صفحتي', 'Open my page', 'افتح صفحتي')}</button></div>`;
   }
@@ -752,14 +771,15 @@
   }
   V.refreshSheets = refreshSheets;
 
-  V.menu = (items, title) => {
+  // cls: an extra class on the sheet, for a menu with its own layout (the book's ⋯: `.bk-menu`)
+  V.menu = (items, title, cls) => {
     const html = `<div class="menu">${items
       .map((it, i) => `<button class="mi ${it.cls || ''} ${it.danger ? 'danger' : ''}" data-i="${i}"${it.v != null ? ` data-v="${esc(it.v)}"` : ''}>${icon(it.ic || 'fwd')}<span>${it.t}</span></button>`)
       .join('')}</div>`;
     V.sheet({
       title: title || L('اختيارات', 'Options', 'خيارات'),
       html,
-      cls: 'menu-sheet',
+      cls: 'menu-sheet' + (cls ? ' ' + cls : ''),
       onMount: (body, api) =>
         body.addEventListener('click', (e) => {
           const b = e.target.closest('[data-i]');
@@ -774,7 +794,7 @@
      data-v = the choice, as a row of segment buttons would. */
   V.pick = (act, cur, opts, title) => {
     const now = opts.find(([k]) => k === cur) || opts[0];
-    return `<button type="button" class="pick" data-act="pick-open" data-pk="${esc(act)}" data-cur="${esc(cur)}" data-opts="${esc(JSON.stringify(opts))}" data-t="${esc(title || '')}" aria-haspopup="menu"><span>${now[1]}</span><i aria-hidden="true">▾</i></button>`;
+    return `<button type="button" class="pick" data-act="pick-open" data-pk="${esc(act)}" data-cur="${esc(cur)}" data-opts="${esc(JSON.stringify(opts))}" data-t="${esc(title || '')}" aria-haspopup="menu"><span>${now[1]}</span>${U.icon('down', 'pick-ch')}</button>`;
   };
 
   V.confirm = (text, ok = L('تمام', 'OK', 'حسنًا'), danger = false) =>
@@ -912,7 +932,7 @@
         U.chime('ok');
         return void U.xpPop(G.XP.bonus, L('مكافأة', 'Bonus', 'مكافأة'));
       }
-      if (!left) return; // the last one: «خلّصت مهام النهارده!» says it
+      if (!left) return; // the last one: «مهام النهارده خلصت» says it
       U.chime('soft');
       U.toast(`${icon('check')}<span class="qt"><b>${L('مهمة:', 'Quest:', 'مهمة:')}</b> <span class="qt-x">${(x.words || G.questText(x))}</span> <span class="qt-l">— ${questLeft(left)}</span></span>`, 'badge qtick');
     });
@@ -958,21 +978,31 @@
       }, 900 + i * 1200);
     });
     // (the chest already opened on another phone: nothing to open)
+    // held while a sheet (the portion's celebration) or the boss replay is up, then one line; dropped after 10 minutes
+    // (Today's quests row shows the chest ready anyway)
     if (now.qdone && !(prev.qday === now.qday && prev.qdone) && !(A.Q && A.Q.chestOpened && A.Q.chestOpened())) {
-      setTimeout(() => {
+      let waits = 0;
+      const chestToast = () => {
+        if (V.sheets.length || (A.Play && A.Play.busy && A.Play.busy())) return waits++ < 1200 && setTimeout(chestToast, 500);
+        if (A.Q && A.Q.chestOpened && A.Q.chestOpened()) return;
         U.chime('big');
-        U.toast(`${icon('chest')}<span><b>${L('خلّصت مهام النهارده!', 'Daily quests complete!', 'أنهيت مهام اليوم!')}</b> ${L('افتح الصندوق في صفحة اليوم', 'Open your chest on Today')}</span>`, 'gold');
-      }, 600);
+        U.toast(`${icon('chest')}<span><b>${L('مهام النهارده خلصت', 'Daily quests done', 'أُنجزت مهام اليوم')}</b></span>`, 'gold');
+      };
+      setTimeout(chestToast, 600);
     }
   };
 
   V.levelUp = (lv) => {
     U.confetti(1.2);
     U.chime('big');
+    // one layout for the celebrations (as «خلّصت الورد»): the header holds the handle and ✕ only, the art, one title,
+    // the button. The star holds the number; a small gold pill says it's new; the level's name is the title.
+    const t = L(`مستوى ${L.num(lv)}`, `Level ${lv}`, `المستوى ${L.num(lv)}`);
+    const name = G.title(lv);
     V.sheet({
-      title: L('مستوى جديد!', 'Level up!'),
-      cls: 'celebrate',
-      html: `<div class="celeb">${V.star(L.num(lv), 'gold huge spin-in')}<h2>${esc(G.title(lv))}</h2><p>${L(`وصلت للمستوى ${L.num(lv)}. كمّل كده!`, `You reached level ${lv}. Keep going!`, `وصلت إلى المستوى ${L.num(lv)}. واصل!`)}</p><button class="btn gold" data-close autofocus>${L('يلا بينا', "Let's go", 'هيا بنا')}</button></div>`,
+      cls: 'celebrate moment lvup',
+      html: `<div class="celeb">${V.star(L.num(lv), 'gold huge spin-in')}<span class="mo-pill lv-new">${L('مستوى جديد', 'New level', 'مستوى جديد')}</span><h2>${esc(name)}</h2><button class="btn gold" data-close autofocus>${L('يلا بينا', "Let's go", 'هيا بنا')}</button></div>`,
+      onMount: (body, api) => api.el.setAttribute('aria-label', `${t}: ${name}`),
     });
   };
 
@@ -1062,27 +1092,28 @@
     U.confetti(someoneFirst ? 0.8 : 1.3);
     U.chime('big');
     const others = D.bookProgs(bookId).filter((p) => p.u !== S.me).length;
+    // no header title: the star carries a ✓ and «خلّصت الورد ٥» is the one title line (a lone number said nothing)
     V.sheet({
-      title: L(`الورد ${L.num(w.n)} ✓`, `Portion ${w.n} ✓`),
-      cls: 'celebrate',
-      html: `<div class="celeb">${V.star(L.num(w.n), 'jade huge spin-in')}
-        <h2>${L('عاش! خلّصت الورد', 'Well done — portion complete!', 'أحسنت! أنهيت الورد')}</h2>
+      cls: 'celebrate wdone moment',
+      html: `<div class="celeb">${V.star(icon('check'), 'jade huge spin-in')}
+        <h2>${L(`خلّصت الورد ${L.num(w.n)}`, `You finished portion ${w.n}`, `أنهيت الورد ${L.num(w.n)}`)}</h2>
         <div class="xp-lines">
           <span>${L('الورد', 'Portion')} <b>${L.xp(G.XP.wird)}</b></span>
           ${onTime ? `<span>${L('في الميعاد', 'On time', 'في الموعد')} <b>${L.xp(G.XP.onTime)}</b></span>` : ''}
           ${!someoneFirst ? `<span class="gold-t">${L('أول واحد يخلّص!', 'First to finish!', 'أول من أنهاه!')} <b>${L.xp(G.XP.first)}</b></span>` : ''}
         </div>
-        <p>${L('اكتب خلاصتك في سطرين عشان صحابك يستفيدوا', 'Share your takeaway in a couple of lines so friends can learn from it', 'اكتب خلاصتك في سطرين ليستفيد منها أصدقاؤك')}</p>
         <div class="row-btns center"><button class="btn gold" data-take autofocus>${icon('sparkle')}${L('اكتب خلاصتي', 'Write my takeaway')} <small class="xp-hint">${L.xp(G.XP.take)}</small></button><button class="btn ghost" data-close>${L('بعدين', 'Later', 'لاحقًا')}</button></div>
-        ${others ? `<small class="muted">${L('شوف مين لسه، وشجّعهم من صفحة الكتاب', 'See who is still reading and cheer them on from the book page', 'شاهد من ما زالوا يقرؤون، وشجّعهم من صفحة الكتاب')}</small>` : ''}
+        ${others ? `<button type="button" class="lnk wd-who" data-act="book-tab" data-b="${esc(bookId)}" data-tab="people" data-close>${L('مين لسه؟', "Who's still reading?", 'من بقي؟')}${icon('fwd', 'flip-rtl')}</button>` : ''}
       </div>`,
-      onMount: (body, api) =>
+      onMount: (body, api) => {
+        api.el.setAttribute('aria-label', L(`الورد ${L.num(w.n)} ✓`, `Portion ${w.n} ✓`));
         body.addEventListener('click', (e) => {
           if (e.target.closest('[data-take]')) {
             api.close();
             V.writeTake(bookId, wid);
           }
-        }),
+        });
+      },
     });
     void xp;
   };
@@ -1336,12 +1367,15 @@
   V.writeTake = (bookId, wid, existing) => {
     const book = S.books.get(bookId);
     const w = G.wirds(book).find((x) => x.id === wid);
+    // the box first; what the portion covered folds into one row under it (the same list, opened in place)
+    const cov = A.Hd && w ? A.Hd.cover(bookId, w) : null;
+    const nCov = cov ? cov.cont.length + cov.inside.length : 0;
+    const covHtml = nCov ? A.Hd.coverHtml(bookId, w, { title: false }) : '';
     V.sheet({
       title: L(`خلاصتي في الورد ${L.num(w ? w.n : '')}`, `My takeaway • Portion ${w ? w.n : ''}`),
-      html: `<p class="muted">${L('إيه أكتر فكرة عجبتك أو فرقت معاك في الورد ده؟', 'What idea stood out or stayed with you in this portion?', 'ما أكثر فكرة أعجبتك أو أثّرت فيك في هذا الورد؟')}</p>
-        ${A.Hd && w ? A.Hd.coverHtml(bookId, w) : ''}
-        <textarea id="take-text" rows="5" dir="auto" maxlength="${U.MAX.take}" autofocus placeholder="${L('اكتب هنا…', 'Write here…')}">${esc(existing ? existing.text : U.store.get(`draft:take:${bookId}:${wid}`, ''))}</textarea>
-        <div class="row-btns end"><button class="btn" data-save>${icon('sparkle')}${L('انشر الخلاصة', 'Share takeaway')}</button></div>`,
+      html: `<textarea id="take-text" rows="5" dir="auto" maxlength="${U.MAX.take}" autofocus placeholder="${L('إيه أكتر فكرة فرقت معاك؟', 'What idea stayed with you?', 'ما الفكرة التي أثّرت فيك أكثر؟')}">${esc(existing ? existing.text : U.store.get(`draft:take:${bookId}:${wid}`, ''))}</textarea>
+        ${covHtml ? `<details class="tk-cov"><summary>${icon('list')}<span>${L(L.count(nCov, 'heading'), L.count(nCov, 'heading'), L.count(nCov, 'heading', 'nom'))}</span>${icon('down', 'tk-chev')}</summary>${covHtml}</details>` : ''}
+        <div class="row-btns end"><button class="btn" data-save>${icon('check')}${L('انشر الخلاصة', 'Share takeaway')}</button></div>`,
       onMount: (body, api) =>
         body.addEventListener('click', async (e) => {
           if (!e.target.closest('[data-save]')) return;
@@ -1369,7 +1403,7 @@
       cls: 'celebrate',
       html: `<div class="celeb">${V.cover(book, 'lg spin-in')}<h2 dir="auto">${esc(book.title)}</h2>
         <div class="xp-lines"><span class="gold-t">${L('خاتم الكتاب', 'Book finisher')} <b>${L.xp(G.XP.book)}</b></span></div>
-        <p>${L('قيّم الكتاب واكتب رأيك — هيتحط في مكتبتك تحت «قرأناه سوا»', "Rate it and add a review — it goes on your shelf under 'Read together'", 'قيّم الكتاب واكتب رأيك — سنضعه في مكتبتك تحت «قرأناه معًا»')}</p>
+        <p>${L('قيّم الكتاب واكتب رأيك — هيتحط في مكتبتك تحت «قريناه سوا»', "Rate it and add a review — it goes on your shelf under 'Read together'", 'قيّم الكتاب واكتب رأيك — سنضعه في مكتبتك تحت «قرأناه معًا»')}</p>
         ${V.stars(0, true, 'fin-stars')}
         <textarea id="fin-review" rows="3" dir="auto" maxlength="${U.MAX.review}" placeholder="${L('رأيك في سطرين (اختياري)', 'Your review (optional)')}"></textarea>
         <div class="row-btns center"><button class="btn" data-save autofocus>${L('احفظ في مكتبتي', 'Save to my shelf')}</button></div></div>`,
@@ -1467,23 +1501,56 @@
     const s = G.of(uid);
     const grp = G.badgeGroups(s).find((x) => x.g === g);
     if (!grp) return;
-    const mine = uid === S.me;
     const others = D.memberIds().filter((u) => u !== uid);
     const holders = (b) => others.filter((u) => (G.of(u).badges || []).some((x) => x.got && x.b.id === b.id));
     const show = grp.top || grp.tiers[0];
+    /* climb52 me-r4-7: where I am is said once, large, under the medal («٢٠ يوم»); each locked level's row says only its
+       goal («٣٠ يوم»), in one fixed column at its bar's end, on the bar's line */
+    const UNIT = { pages: 'page', marathon: 'page', streak: 'day', days: 'day', together: 'day', offread: 'day', hours: 'hour', wirds: 'wird', ontime: 'wird', books: 'book', notes: 'note', heads: 'heading' };
+    const amount = (n) => (UNIT[g] ? L.count(n, UNIT[g]) : L.num(n));
+    const next = grp.tiers.find((x) => !x.got);
+    /* climb52 me-p-2: where the number is a record, not a running total, it says so under it (the streak badge's is the
+       longest streak, not the one in the top bar) */
+    const KIND = { streak: ['أطول سلسلة', 'Longest streak', 'أطول سلسلة'], marathon: ['أحسن يوم', 'Best day', 'أفضل يوم'] };
+    /* climb52 me-r5-6: the sheet's title names the family («السلسلة»), not its first level (that level's row says its own
+       name right under it); a family of one keeps the badge's name. Each level: its name and a small tinted
+       pill for the level; an earned one has «✓ اتفتح» at the row's end; a locked one is a bar with its goal at its end
+       («٣٠ يوم», «١٠٠ يوم», «٣٦٥ يوم»), in a fixed column so the bars line up (climb52 me-r3-8, me-r4-7). */
+    const FAM = {
+      pages: ['الصفحات', 'Pages', 'الصفحات'], streak: ['السلسلة', 'Streak', 'السلسلة'], days: ['أيام القراية', 'Reading days', 'أيام القراءة'],
+      marathon: ['الماراثون', 'Marathon', 'الماراثون'], hours: ['ساعات القراية', 'Reading hours', 'ساعات القراءة'], wirds: ['الأوراد', 'Portions', 'الأوراد'],
+      ontime: ['في الميعاد', 'On time', 'في الموعد'], pioneer: ['الأول في الحلقة', 'First in the circle', 'الأول في الحلقة'], books: ['الكتب', 'Books', 'الكتب'],
+      notes: ['الملاحظات', 'Notes', 'الملاحظات'], quotes: ['الاقتباسات', 'Quotes', 'الاقتباسات'], questions: ['الأسئلة', 'Questions', 'الأسئلة'],
+      takes: ['الخلاصات', 'Takeaways', 'الخلاصات'], talk: ['النقاش', 'Discussion', 'النقاش'], loved: ['إعجابات ملاحظاتك', 'Likes on your notes', 'إعجابات ملاحظاتك'],
+      generous: ['إعجاباتك', 'Likes you give', 'إعجاباتك'], cheer: ['التشجيع', 'Cheering', 'التشجيع'], voter: ['التصويت', 'Voting', 'التصويت'],
+      shelf: ['مكتبتك', 'Your shelf', 'مكتبتك'], critic: ['الآراء', 'Reviews', 'المراجعات'], quests: ['المهام', 'Quests', 'المهام'],
+      level: ['المستوى', 'Level', 'المستوى'], boss: ['الزعماء', 'Bosses', 'الزعماء'], bigchest: ['الصندوق الكبير', 'Big chest', 'الصندوق الكبير'],
+      gifts: ['الهدايا', 'Gifts', 'الهدايا'], pranks: ['المقالب', 'Pranks', 'المقالب'], reacts: ['التفاعل', 'Reactions', 'التفاعل'],
+      chars: ['الشخصيات', 'Characters', 'الشخصيات'], offread: ['أيام الإجازة', 'Days off', 'أيام الإجازة'], heads: ['الفهرس', 'Contents', 'الفهرس'],
+      together: ['الحلقة كاملة', 'The whole circle', 'الحلقة كاملة'],
+    };
     V.sheet({
-      title: L('وسام', 'Badge'),
+      title: esc(grp.tiers.length > 1 && FAM[g] ? L(...FAM[g]) : L(...show.b.t)),
       html: `<div class="bd-sheet">
-        <div class="bd-hero">${V.badgeIcon(show.b, !!grp.top, 'lg')}<h2>${esc(L(...show.b.t))}</h2>
-          <p class="muted">${grp.top ? L(`أعلى مستوى اتفتح: ${V.tierName(grp.top.b.tier)}`, `Highest level earned: ${V.tierName(grp.top.b.tier)}`, `أعلى مستوى مفتوح: ${V.tierName(grp.top.b.tier)}`) : mine ? L('لسه ما اتفتحش — شوف إزاي تاخده تحت', 'Not earned yet — see how below', 'مغلق حتى الآن — اعرف كيف تفتحه في الأسفل') : L('لسه ما اتفتحش', 'Not earned yet', 'مغلق حتى الآن')}</p></div>
-        <p class="bd-tip">${icon('info')}<span>${esc(L(...grp.tip))}</span></p>
+        <div class="bd-hero">${V.badgeIcon(show.b, !!grp.top, 'lg')}
+          ${next ? `<p class="bd-now">${amount(next.v)}</p>${KIND[g] ? `<small class="bd-now-k">${L(...KIND[g])}</small>` : ''}` : ''}
+          ${grp.top ? '' : `<p class="muted">${L('لسه ما اتفتحش', 'Not earned yet', 'مغلق حتى الآن')}</p>`}</div>
+        <p class="bd-tip">${icon(grp.tic || 'info')}<span>${esc(L(...grp.tip).replace(/\.$/, ''))}</span></p>
         <ol class="bd-tiers">${grp.tiers
           .map((x) => {
             const h = holders(x.b);
+            /* climb52 me-r7-9: who in the circle has a level: on a locked level, their faces only at the end of its title
+               row (a lone name on a third line made that card taller than the others and didn't say they earned it); the
+               earned level keeps the faces with «٣ من الحلقة» under its name. Names stay for screen readers and on hover */
+            const names = h.map((u) => D.name(u)).join('، ');
+            const faces = h.length ? h.slice(0, 6).map((u) => D.avatar(u, 'xs')).join('') : '';
+            const who = !h.length ? '' : x.got
+              ? `<span class="bd-who" title="${esc(names)}">${faces}<small>${h.length === 1 ? esc(D.name(h[0])) : L(`${L.num(h.length)} من الحلقة`, `${h.length} in the circle`)}</small></span>`
+              : `<span class="bd-who bd-who-end" role="img" title="${esc(names)}" aria-label="${esc(names)}">${faces}</span>`;
             return `<li class="${x.got ? 'got' : ''}">${V.badgeIcon(x.b, x.got, 'sm')}
-              <div><b>${esc(L(...x.b.t))} <small class="muted">• ${V.tierName(x.b.tier)}</small></b><small>${esc(L(...x.b.d))}</small>
-                ${x.got ? `<small class="jade-t">${icon('check')}${L('اتفتح', 'Earned', 'مفتوح')}</small>` : `<div class="bd-prog">${V.bar(x.v / x.b.n, 'gold')}<small>${L.of(x.v, x.b.n)}</small></div>`}
-                ${h.length ? `<span class="bd-who">${h.slice(0, 6).map((u) => D.avatar(u, 'xs')).join('')}<small>${h.length === 1 ? esc(D.name(h[0])) : L(`${L.num(h.length)} من الحلقة`, `${h.length} in the circle`)}</small></span>` : ''}
+              <div><span class="bd-name"><b>${esc(L(...x.b.t))}</b><i class="bd-tier t${x.b.tier || 1}">${V.tierName(x.b.tier)}</i>${x.got ? `<small class="jade-t bd-ok">${icon('check')}${L('اتفتح', 'Earned', 'مفتوح')}</small>` : who}</span>
+                ${x.got ? '' : `<div class="bd-prog">${V.bar(x.v / x.b.n, 'gold')}<small>${amount(x.b.n)}</small></div>`}
+                ${x.got ? who : ''}
               </div></li>`;
           })
           .join('')}</ol>

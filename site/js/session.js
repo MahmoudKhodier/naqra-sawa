@@ -3,7 +3,7 @@
      changedAt, cby?, going: {uid: 1 | 0}}. A cleared portion or note is ''. Guard
      `20261205000000_sessions_guard.sql`: a planner (V.canPlan: owner, admins, the book's adder) makes, edits, cancels;
      each member writes only their own `going` key (D.update merges it on the server, so two answers both stay).
-   - Made from the book's ⋯ «جلسة الكتاب» and «＋ جلسة» at the top of «المجلس» (planners only); one sheet makes, edits
+   - Made from the book's ⋯ «جلسة الكتاب» and the circle's ⋯ «جلسة جديدة» (planners only); one sheet makes, edits
      and cancels: the day and time (the phone's own time, stored ISO), the link (the circle's voice room by default),
      a portion and a note, both optional.
    - Shown: cards pinned at the top of «المجلس» under the voice room row (only today's and upcoming ones; with the
@@ -89,15 +89,15 @@
       <div class="ss-acts">${rsvp}${open}</div>
     </section>`;
   };
-  // the top of «المجلس»: the cards (only this book's with the filter on) and «＋ جلسة» for planners while a book
-  // can take one (none when every book I plan is finished)
+  // the top of «المجلس»: the cards (only this book's with the filter on)
   Ss.block = (f) => {
     const list = Ss.upcoming(f && f.b);
-    const plan = D.canWrite() && (f ? canNew(f.b) : [...S.books.keys()].some(canNew));
-    if (!list.length && !plan) return '';
-    const add = plan ? `<button type="button" class="pill ss-add" data-act="sess-new"${f ? ` data-b="${esc(f.b)}"` : ''}>${icon('plus')}${L('جلسة', 'Session', 'جلسة')}</button>` : '';
-    return `<div class="ss-block">${list.slice(0, 3).map((s) => Ss.card(s, !f)).join('')}${add ? `<div class="ss-addrow">${add}</div>` : ''}</div>`;
+    if (!list.length) return '';
+    return `<div class="ss-block">${list.slice(0, 3).map((s) => Ss.card(s, !f)).join('')}</div>`;
   };
+  // «جلسة جديدة» in the circle's ⋯ (climb 52; it was a lone «＋ جلسة» row above the chat): planners, while a book can
+  // take one (none when every book I plan is finished); under a book's filter, that book's
+  Ss.canAdd = (b) => D.canWrite() && (b ? canNew(b) : [...S.books.keys()].some(canNew));
 
   /* ---------- the book page's line and Today's row ---------- */
   // on its day and the day before, under «💬 المجلس»

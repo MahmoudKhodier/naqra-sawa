@@ -166,13 +166,13 @@ const toastText = (page) => page.$$eval('#toasts .toast', (x) => x.map((t) => t.
       const calc = await p.evaluate((u) => window.A.V.worm.taste(window.A.S.me, u), ctx.Buid);
       assert(calc.score === SCORE && calc.common === 4, 'taste: ' + JSON.stringify({ score: calc.score, common: calc.common }));
       const head = await p.textContent('#wm-taste .wm-pct-t');
-      assert(head.includes('ذوقكم شبه بعض') && head.includes('٨١٪'), 'headline: ' + head);
+      assert(head.includes('ذوقكم شبه بعض') && (await p.textContent('#wm-taste .wm-score')).includes('٨١٪'), 'headline: ' + head);
       const loved = await p.$$eval('#wm-taste .wm-lv > span:last-child', (x) => x.map((e) => e.textContent.trim()));
       assert(loved.length === 1 && loved[0] === 'ثلاثية غرناطة', 'loved: ' + JSON.stringify(loved));
       const recs = await p.$$eval('#wm-taste .wm-recs .wm-rt b', (x) => x.map((e) => e.textContent));
       assert(JSON.stringify(recs) === JSON.stringify(['الطنطورية', '1984', 'دعاء الكروان']), 'recs: ' + JSON.stringify(recs));
       const h4 = await p.$$eval('#wm-taste .wm-h4', (x) => x.map((e) => e.textContent).join(' / '));
-      assert(/كتب سارة المفضلة/.test(h4), 'favourites heading: ' + h4);
+      assert(/كتب ⁨?سارة⁩? المفضلة/.test(h4), 'favourites heading: ' + h4);
       await shotAt(p, '#wm-taste', 'worm-taste');
       ctx.taste = true;
       return `${calc.score}% from ${calc.common} books`;
@@ -222,7 +222,7 @@ const toastText = (page) => page.$$eval('#toasts .toast', (x) => x.map((t) => t.
       await p.evaluate((u) => window.A.V.go('me', { uid: u }), ctx.Buid);
       await p.waitForSelector('#wm-taste .wm-score');
       const head = await p.textContent('#wm-taste .wm-pct-t');
-      assert(head === `Your tastes match ${SCORE}%`, 'headline: ' + head);
+      assert(head === 'Your tastes match' && (await p.textContent('#wm-taste .wm-score')).includes(`${SCORE}%`), 'headline: ' + head);
       const h4 = await p.$$eval('#wm-taste .wm-h4', (x) => x.map((e) => e.textContent).join(' / '));
       assert(/Books you both loved/.test(h4) && /سارة's favourites you don't have/.test(h4), 'headings: ' + h4);
       assert(/In “Want to read”/.test(await p.textContent('#wm-taste .wm-recs')), 'added marker');
@@ -235,7 +235,7 @@ const toastText = (page) => page.$$eval('#toasts .toast', (x) => x.map((t) => t.
       await p.evaluate((u) => window.A.V.go('me', { uid: u }), ctx.Buid);
       await p.waitForSelector('#wm-taste .wm-score');
       const fus = await p.textContent('#wm-taste .wm-pct-t');
-      assert(fus === 'ذوقكما متشابه بنسبة ٨١٪', 'فصحى headline: ' + fus);
+      assert(fus === 'ذوقكما متشابه' && (await p.textContent('#wm-taste .wm-score')).includes('٨١٪'), 'فصحى headline: ' + fus);
       await p.click('[data-go="settings"]');
       await p.click('[data-act="lang"][data-l="eg"]');
       await p.waitForFunction(() => document.documentElement.lang === 'ar-EG');

@@ -126,9 +126,10 @@
     const who = ms.map((u) => ({ u, n: G.weekPagesOf(u, ws).pages })).filter((x) => x.n).sort((a, b) => b.n - a.n);
     const last = U.addDays(ws, -7);
     const lastHad = U.parseD(today).getDay() !== 5 && weekOf(last).total > 0;
-    const extra = `<p class="cw-goal">${L('حياة الوحش = هدف الحلقة في الأسبوع، حطه مشرف الحلقة، وأي صفحة في أي كتاب بتضربه', "The monster's health is the circle's weekly goal, set by an admin; every page of any book hits it", 'حياة الوحش = هدف الحلقة الأسبوعي، يضعه المشرف، وكل صفحة من أي كتاب تضربه')}${(S.isOwner || S.canEdit) && D.canWrite() ? ` <button class="lnk sm" data-act="edit-circle">${icon('edit')}${L('غيّره', 'Change it', 'غيّره')}</button>` : ''}</p>
+    // circle-r4-4: the health bar and the hits say how it works; planners get the edged pill to change the goal, alone
+    const extra = `${(S.isOwner || S.canEdit) && D.canWrite() ? `<p class="cw-goal"><button class="pill cw-edit" data-act="edit-circle">${icon('edit')}${L('غيّر الهدف', 'Change goal', 'غيّر الهدف')}</button></p>` : ''}
       ${ms.length > 1 ? `<div class="cw-today"><span>${all ? L('النهارده الحلقة كاملة! 🎉', 'Everyone read today! 🎉', 'الحلقة كاملة اليوم! 🎉') : L(`النهارده: ${L.num(done.length)} من ${L.num(ms.length)} قروا`, `Today: ${done.length} of ${ms.length} read`, `اليوم: ${L.num(done.length)} من ${L.num(ms.length)} قرؤوا`)}${run > 1 ? ` • ${L(`${L.count(run, 'day')} ورا بعض 🔥`, `${run} days in a row 🔥`, `${L.count(run, 'day', 'nom')} متتالية 🔥`)}` : ''}</span>${done.length ? `<span class="tt-avs">${done.map((u) => `<span title="${esc(D.name(u))}">${D.avatar(u, 'xs')}</span>`).join('')}</span>` : ''}</div>` : ''}
-      <div class="row-btns two"><button class="btn sm ghost" data-act="circle-recap" data-ws="${ws}">${icon('sparkle')}${L('تفاصيل الأسبوع', "This week's details", 'تفاصيل الأسبوع')}</button>${lastHad ? `<button class="btn sm ghost" data-act="circle-recap" data-ws="${last}">${L('ملخص الأسبوع اللي فات', "Last week's recap", 'ملخص الأسبوع الماضي')}</button>` : ''}</div>`;
+      <div class="row-btns two"><button class="btn sm ghost" data-act="circle-recap" data-ws="${ws}">${icon('sparkle')}${L('تفاصيل الأسبوع', "This week's details", 'تفاصيل الأسبوع')}</button>${lastHad ? `<button class="btn sm ghost" data-act="circle-recap" data-ws="${last}">${L('الأسبوع اللي فات', 'Last week', 'الأسبوع الماضي')}</button>` : ''}</div>`;
     if (A.Play) return A.Play.bossCard(extra).replace('class="card cweek boss', `class="card cweek boss${all ? ' full' : ''}`);
     return `<section class="card cweek${all ? ' full' : ''}">
       <header class="sec-h"><h3>${icon('users')}${L('الحلقة الأسبوع ده', 'The circle this week', 'الحلقة هذا الأسبوع')}</h3><small class="muted">${pages >= goal ? L('الهدف خلص! 🎉', 'Goal reached! 🎉', 'تحقق الهدف! 🎉') : L(`فاضل ${L.count(daysLeft, 'day')}`, `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`, `بقي ${L.count(daysLeft, 'day', 'nom')}`)}</small></header>
@@ -170,33 +171,47 @@
     const finished = [...S.books.values()].filter((b) => b.doneAt && inWeek(b.doneAt));
     return { ws, we, rows, total: rows.reduce((t, r) => t + r.pages, 0), full, portions, best, open, finished };
   };
+  // circle-r4-2: the pages and the days as two quiet pieces (no «•»)
+  // circle-r7-4: one fact leads each row: the pages, bold in ink beside the name; the days are a quiet word under them,
+  // at the end of the track; a row with no reading says «لسه» once (it said «من غير قراية» on every such row)
   const rowLine = (r) => {
-    if (!r.pages) return L('من غير قراية الأسبوع ده', 'No reading this week', 'بلا قراءة هذا الأسبوع');
-    const paper = r.paper ? L(` (منها ${L.num(r.paper)} برّه التطبيق)`, ` (${r.paper} outside the app)`, ` (منها ${L.num(r.paper)} خارج التطبيق)`) : '';
-    return L(`${L.count(r.pages, 'page')}${paper} • قراية في ${L.count(r.days, 'day')}`, `${r.pages} pages${paper} • read on ${r.days} ${r.days === 1 ? 'day' : 'days'}`, `${L.count(r.pages, 'page')}${paper} • قراءة في ${L.count(r.days, 'day')}`);
+    if (!r.pages) return `<span>${L('لسه', 'Not yet', 'ليس بعد')}</span>`; // the week is the sheet's title
+    const paper = r.paper ? L(` (${L.num(r.paper)} برّه التطبيق)`, ` (${r.paper} outside the app)`, ` (${L.num(r.paper)} خارج التطبيق)`) : '';
+    return `<span>${L(`${L.count(r.pages, 'page')}${paper}`, `${r.pages} pages${paper}`, `${L.count(r.pages, 'page')}${paper}`)}</span>`;
   };
+  const rowDays = (r) => (r.pages ? `<small class="cr-d">${L(L.count(r.days, 'day'), `${r.days} ${r.days === 1 ? 'day' : 'days'}`, L.count(r.days, 'day'))}</small>` : '');
+  // «١٤–٢٠ نوفمبر» (the month once; two months: «٢٨ نوفمبر – ٤ ديسمبر»)
+  const weekSpan = (a, b) => (a.slice(0, 7) === b.slice(0, 7) ? `${L.num(+a.slice(8))}–${L.dayShort(b)}` : `${L.dayShort(a)} – ${L.dayShort(b)}`);
   V.circleRecap = (ws) => {
     const w = weekOf(ws);
+    const span = weekSpan(w.ws, w.we);
     const max = Math.max(1, ...w.rows.map((r) => r.pages));
-    const me = w.rows.findIndex((r) => r.u === S.me);
     V.sheet({
-      title: L(`أسبوع الحلقة • ${L.dayShort(w.ws)} – ${L.dayShort(w.we)}`, `The circle's week • ${L.dayShort(w.ws)} – ${L.dayShort(w.we)}`, `أسبوع الحلقة • ${L.dayShort(w.ws)} – ${L.dayShort(w.we)}`),
+      title: L(`أسبوعنا: ${span}`, `Our week: ${span}`, `أسبوعنا: ${span}`),
       cls: 'celebrate',
+      // circle-r4-3: the compact «الأحلى» card opens from the keyboard too (Enter / Space)
+      onMount: (body) =>
+        body.addEventListener('keydown', (e) => {
+          if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.ncard.compact')) {
+            e.preventDefault();
+            e.target.click();
+          }
+        }),
       html: `<div class="recap circle-recap">
         <div class="ss-stats">
-          <div><b>${L.num(w.total)}</b><small>${L('صفحة مع بعض', 'pages together', 'صفحة معًا')}</small></div>
-          <div><b>${L.num(w.portions)}</b><small>${L('ورد خلص', 'portions done', 'وردًا منجزًا')}</small></div>
-          <div class="${w.full ? 'jade-t' : ''}"><b>${L.num(w.full)}</b><small>${L('يوم الحلقة كاملة', 'full-circle days', 'يوم الحلقة كاملة')}</small></div>
+          <!-- circle-r7-2: a tile at zero says «لسه» (grey, on the numbers' line): a big Arabic «٠» reads as a dot -->
+          ${[[w.total, '', L('صفحة مع بعض', 'pages together', 'صفحة معًا')], [w.portions, '', L('ورد خلص', 'portions done', 'وردًا منجزًا')], [w.full, 'jade-t', L('يوم كلنا قرينا', 'days we all read', 'يوم قرأنا كلنا')]]
+            .map(([n, cls, t]) => `<div class="${n ? cls : 'zero yet'}"><b>${n ? L.num(n) : L('لسه', 'None yet', 'ليس بعد')}</b><small>${t}</small></div>`)
+            .join('')}
         </div>
         <ol class="cr-rows">${w.rows
-          .map((r, i) => `<li${r.u === S.me ? ' class="me"' : ''}><span class="cr-n">${L.num(i + 1)}</span>${D.avatar(r.u, 'sm')}<span class="cr-t"><b>${esc(D.name(r.u))}</b><small>${rowLine(r)}</small></span><i class="cr-bar" style="--f:${r.pages / max}"></i></li>`)
+          .map((r, i) => `<li class="${r.u === S.me ? 'me' : ''}${r.pages ? '' : ' none'}${i === 0 && r.pages ? ' top' : ''}"><span class="cr-n">${i === 0 && r.pages ? `<span aria-hidden="true">👑</span><span class="vh">${L.num(1)}</span>` : L.num(i + 1)}</span>${D.avatar(r.u, 'sm')}<span class="cr-t"><b>${esc(D.name(r.u))}</b><small class="cr-m">${rowLine(r)}</small><i class="cr-bar" style="--f:${r.pages / max}"></i>${rowDays(r)}</span></li>`)
           .join('')}</ol>
-        ${me >= 0 ? `<p class="muted">${me === 0 && w.rows[0].pages ? L('كنت الأول الأسبوع ده! 🏆', 'You topped the circle this week! 🏆', 'كنت الأول هذا الأسبوع! 🏆') : L(`مكانك: ${L.num(me + 1)} من ${L.num(w.rows.length)}`, `You: #${me + 1} of ${w.rows.length}`, `مكانك: ${L.num(me + 1)} من ${L.num(w.rows.length)}`)}</p>` : ''}
         ${w.finished.length ? `<p class="gold-t">${icon('trophy')}${L('خلّصنا:', 'We finished:', 'أنهينا:')} ${w.finished.map((b) => `<bdi>«${esc(b.title)}»</bdi>`).join(L('، ', ', '))}</p>` : ''}
-        ${w.best ? `<div class="recap-best"><small class="eyebrow">${L('أحلى حاجة اتكتبت الأسبوع ده', 'Best thing written this week', 'أجمل ما كُتب هذا الأسبوع')}</small>${V.noteCard(w.best.n, { showBook: true })}</div>` : ''}
-        ${w.open.length ? `<div class="cr-open"><small class="eyebrow">${L('أسئلة لسه مستنية رد', 'Questions still waiting for an answer', 'أسئلة ما زالت تنتظر ردًا')}</small>${w.open.map((n) => V.noteCard(n, { showBook: true })).join('')}</div>` : ''}
+        ${w.best ? `<div class="recap-best"><small class="eyebrow">${L('الأحلى', 'The best', 'الأجمل')}</small>${V.noteCard(w.best.n, { showBook: V.newsShowsBook(w.best.n.b), meta: 'news', compact: true })}</div>` : ''}
+        ${w.open.length ? `<div class="cr-open"><small class="eyebrow">${L('أسئلة مستنية رد', 'Open questions', 'أسئلة تنتظر ردًا')}</small>${w.open.map((n) => V.noteCard(n, { showBook: V.newsShowsBook(n.b), meta: 'news' })).join('')}</div>` : ''}
         ${w.total && V.recapCard ? `<button class="btn ghost full cr-pic" data-act="recap-pic" data-ws="${esc(w.ws)}">${icon('share')}<span>${L('ابعتها صورة', 'Send it as a picture', 'أرسلها صورة')}</span></button>` : ''}
-        <button class="btn gold full" data-close autofocus>${L('يلا على الأسبوع الجاي', 'On to next week', 'هيا إلى الأسبوع القادم')}</button>
+        <button class="btn gold full" data-close autofocus>${L('تمام', 'OK', 'حسنًا')}</button>
       </div>`,
     });
   };

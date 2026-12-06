@@ -246,7 +246,8 @@
     // One order, one rhythm: the main card first (the read button is always the first thing to tap), then quiet
     // one-line rows (cheers, today's quests) that open in place or in a sheet, then who is where.
     // the page's title, like the other tabs: the greeting and the date (the top bar above is the same everywhere)
-    const date = `${esc(L.weekdayLong(U.today()))} ${esc(L.dayShort(U.today()))}${V.showHijri && V.showHijri() && L.hijriShort ? ` • ${esc(L.hijriShort())}` : ''}`;
+    // climb 52 r3: the Hijri date is a small pill beside the day, not a second fact joined with «•»
+    const date = `<span>${esc(L.weekdayLong(U.today()))} ${esc(L.dayShort(U.today()))}</span>${V.showHijri && V.showHijri() && L.hijriShort ? `<span class="home-hj">${esc(L.hijriShort())}</span>` : ''}`;
     return `<div class="home simple">
       <header class="page-head home-hi"><h1 class="vh">${L('اليوم', 'Today')}</h1><p class="home-date">${date}${V.offBanner ? V.offBanner(primary) : ''}</p></header>
       <div class="home-main">
@@ -256,34 +257,39 @@
         ${mine ? myCard(cur) : primary ? heroCard(primary) : fresh ? startList() : othersN() ? othersCard() : noBooks()}
         ${pokesBlock()}
         ${A.Sess && !fresh ? A.Sess.todayRow() : ''}
-        ${D.canWrite() && !fresh ? questsRow() : ''}
+        ${D.canWrite() && !fresh ? questsRow(primary) : ''}
         ${primary && V.restStrip ? V.restStrip(primary) : ''}
         ${primary ? raceCard(primary, list.length > 1) : ''}
       </div>
     </div>`;
   };
 
-  /* First steps of a new circle: add a book → make a plan → invite people, each ticked when done. */
+  /* First steps of a new circle: add a book → make a plan → invite people, each ticked when done. The labels name
+     the thing (their buttons say the verb); the plan waits for the book (dashed, a lock in its disc). The member's own
+     character heads the card, the three stars around it. climb 52 r5: inviting can be done any time, so its disc
+     holds the people icon, not a «٣» after the locked «٢». */
   function startList() {
     const canUp = D.canWrite();
     const people = D.memberIds().length;
     const steps = [
-      { k: 'book', done: false, t: L('ضيف أول كتاب', 'Add the first book', 'أضف أول كتاب'), s: L('ارفع ملف PDF اللي هتقروه سوا', "Upload the PDF you'll read together", 'ارفع ملف PDF الذي ستقرؤونه معًا'), btn: canUp ? (c) => `<button class="btn sm ${c}" data-act="add-book">${icon('upload')}${L('ضيف', 'Add', 'أضف')}</button>` : null },
-      { k: 'plan', done: false, t: L('اعملوا خطة', 'Make a plan', 'ضعوا خطة'), s: L('قسّموه أوراد: ورد صغير كل يوم', 'Split it into small daily portions', 'قسّموه أورادًا: وردًا صغيرًا كل يوم'), btn: null },
-      { k: 'invite', done: people > 1, t: L('اعزم صحابك', 'Invite your friends', 'ادعُ أصدقاءك'), s: people > 1 ? L(`الحلقة فيها ${L.count(people, 'member')}`, `${people} members so far`, `في الحلقة ${L.count(people, 'member')}`) : L('ابعتلهم لينك الحلقة', 'Send them the circle link', 'أرسل إليهم رابط الحلقة'), btn: (c) => `<button class="btn sm ${c}" data-act="invite">${icon('share')}${people > 1 ? L('اعزم تاني', 'Invite more', 'ادعُ المزيد') : L('اعزم', 'Invite', 'ادعُ')}</button>` },
+      // climb 52 r7: one line, «أول كتاب»; that it is a PDF is said on its button («ضيف PDF»), not on a line of its own
+      { k: 'book', done: false, t: L('أول كتاب', 'First book', 'أول كتاب'), s: '', btn: canUp ? (c) => `<button class="btn sm ${c}" data-act="add-book">${icon('upload')}${L('ضيف PDF', 'Add a PDF', 'أضف PDF')}</button>` : null },
+      { k: 'plan', done: false, wait: true, t: L('خطة الأوراد', 'Daily plan', 'خطة الأوراد'), s: '', btn: null }, // the lock says it waits for the book
+      { k: 'invite', done: people > 1, t: L('صحاب الحلقة', 'Circle friends', 'أصدقاء الحلقة'), s: people > 1 ? L(`الحلقة فيها ${L.count(people, 'member')}`, `${people} members so far`, `في الحلقة ${L.count(people, 'member')}`) : '', btn: (c) => `<button class="btn sm ${c}" data-act="invite">${icon('share')}${people > 1 ? L('اعزم تاني', 'Invite more', 'ادعُ المزيد') : L('اعزم', 'Invite', 'ادعُ')}</button>` },
     ];
-    const next = steps.find((x) => !x.done);
+    const next = steps.find((x) => !x.done && !x.wait);
     const nDone = steps.filter((x) => x.done).length;
+    const me = A.Play && A.Play.mascot ? A.Play.mascot(S.me, 'first-steps') : D.avatar(S.me, 'lg');
     return `<section class="card hero-empty first-steps">
-      <div class="he-art" aria-hidden="true">${[0, 1, 2].map((i) => `<span class="star8 ${['gold', 'lapis', 'jade'][i]}"></span>`).join('')}</div>
+      <div class="he-art fs-art" aria-hidden="true">${[0, 1, 2].map((i) => `<span class="star8 ${['gold', 'lapis', 'jade'][i]}"></span>`).join('')}<span class="fs-me">${me}</span></div>
       <h2>${L('يلا نبدأ الحلقة', "Let's get the circle going", 'لنبدأ الحلقة')}</h2>
-      <p>${L(`٣ خطوات وتبدأوا تقرأوا سوا${nDone ? ` • ${L.of(nDone, 3)} خلصت` : ''}`, `Three steps to reading together${nDone ? ` • ${nDone} of 3 done` : ''}`, `ثلاث خطوات وتبدؤون القراءة معًا${nDone ? ` • ${L.of(nDone, 3)} تمّت` : ''}`)}</p>
-      <ol class="sl-steps">${steps.map((x, i) => `<li class="sl-${x.k}${x.done ? ' done' : x === next ? ' now' : ' later'}">
+      ${nDone ? `<p>${L(`${L.of(nDone, 3)} خلصت`, `${nDone} of 3 done`, `${L.of(nDone, 3)} تمّت`)}</p>` : ''}
+      <ol class="sl-steps">${steps.map((x, i) => `<li class="sl-${x.k}${x.done ? ' done' : x.wait ? ' wait' : x === next ? ' now' : ' later'}">
           <span class="sl-n">${x.done ? icon('check') : L.num(i + 1)}</span>
-          <span class="sl-t"><b>${x.t}</b><small>${x.s}</small></span>
-          ${x.btn ? x.btn(x === next ? '' : 'ghost') : ''}</li>`).join('')}</ol>
-      <button class="lnk sm" data-act="bulk-shelf">${icon('shelf')}${L('وعلى ما ييجي: ضيف كتب قريتها لمكتبتك', 'Meanwhile: add books you have read', 'وإلى أن يصل: أضف كتبًا قرأتها')}</button>
-    </section>`;
+          <span class="sl-t"><b>${x.t}</b>${x.s ? `<small>${x.s}</small>` : ''}</span>
+          ${x.btn ? x.btn(x === next ? '' : 'ghost') : x.wait ? `<span class="sl-lock-t" aria-hidden="true"><i>${icon('lock')}</i></span>` : ''}</li>`).join('')}</ol>
+    </section>
+    <button type="button" class="hrow fs-shelf" data-act="bulk-shelf"><span class="fs-sh-ic">${icon('shelf')}</span><span class="fs-sh-t">${L('ضيف كتب قريتها', 'Add books I have read', 'أضف كتبًا قرأتها')}</span>${icon('fwd', 'flip-rtl fs-sh-go')}</button>`;
   }
 
   function noBooks() {
@@ -336,6 +342,13 @@
     </section>`;
   }
 
+  // a long title steps down in size on the card beside the cover (owner, 2026-12-06): «منهجية التعامل مع المخالفين»
+  // took two big lines
+  const heroT = (t) => {
+    const n = Array.from(String(t || '')).length;
+    return n > 34 ? ' ht-l' : n > 18 ? ' ht-m' : '';
+  };
+
   /* A private book on the card: the same card with what fits a book without a plan — cover, title, «لوحدي» and ٪,
      one read button. No path, no late row, and no «مين وصل فين» under it (nobody else sees it). The button opens it
      like the shelf's (`my-read`): when its file is on another device, picking the file here comes first. */
@@ -350,7 +363,7 @@
         <button class="hero-cover" data-act="my-read" data-b="${esc(b.id)}" aria-label="${esc(b.title)}">${V.cover(b, 'hero')}</button>
         <div class="hero-info">
           <span class="tag my">${icon('lock')}${L('لوحدي', 'On my own', 'وحدي')}${pct ? `<span class="tag-pct">${L.num(pct)}${L.isAr() ? '٪' : '%'}</span>` : ''}</span>
-          <h2 class="book-t" dir="auto"><button data-act="my-read" data-b="${esc(b.id)}">${esc(b.title)}</button></h2>
+          <h2 class="book-t${heroT(b.title)}" dir="auto"><button data-act="my-read" data-b="${esc(b.id)}">${esc(b.title)}</button></h2>
           ${b.author ? `<p class="muted" dir="auto">${esc(b.author)}</p>` : ''}
           ${away ? `<p class="hi-sub my-away">${icon('info')}<span>${L('الملف على جهاز تاني', 'The file is on another device', 'الملف على جهاز آخر')}</span></p>` : ''}
         </div>
@@ -382,7 +395,7 @@
         <button class="hero-cover" data-go="book-${esc(b.id)}" aria-label="${L('صفحة الكتاب', 'Book page')}">${V.cover(b, 'hero')}</button>
         <div class="hero-info">
           ${tag ? `<span class="tag">${L('بنقراه سوا', 'Reading together', 'نقرؤه معًا')}${pct ? `<span class="tag-pct">${L.num(pct)}${L.isAr() ? '٪' : '%'}</span>` : ''}</span>` : ''}
-          <h2 class="book-t" dir="auto"><button data-go="book-${esc(b.id)}">${esc(b.title)}</button></h2>
+          <h2 class="book-t${heroT(b.title)}" dir="auto"><button data-go="book-${esc(b.id)}">${esc(b.title)}</button></h2>
           ${lines}
         </div>
       </div>`;
@@ -395,8 +408,8 @@
     if (!w) {
       const fin = prog && prog.finished;
       return `<section class="card wcard hero">${head(`<p class="hi-w">${L('خلّصت كل الأوراد!', 'All portions done!', 'أنهيت كل الأوراد!')}</p><p class="hi-sub">${fin ? L('وخلّصت الكتاب كمان. شجّع الباقيين 👏', 'And you finished the book. Cheer the others on 👏', 'وأنهيت الكتاب أيضًا. شجّع الآخرين 👏') : L('فاضل تعلّم إنك خلّصت الكتاب', 'Mark the book as finished', 'بقي أن تعلّم أنك أنهيت الكتاب')}</p>`)}
-        ${bookBar(b, ws, null, false)}
         <div class="hero-acts">${!fin && D.canWrite() ? `<button class="btn big" data-act="finish-book" data-b="${esc(b.id)}">${icon('trophy')}${L('خلّصت الكتاب', 'I finished the book', 'أنهيت الكتاب')}</button>` : ''}<button class="btn ghost big" data-go="book-${esc(b.id)}">${L('صفحة الكتاب', 'Book page')}</button></div>
+        ${bookBar(b, ws, null, false)}
       </section>`;
     }
     const total = w.to - w.from + 1;
@@ -407,18 +420,16 @@
     const st = G.wirdStatus(b, w);
     const bh = G.behind(b);
     const behind = bh.late.length > 0;
-    // ONE status line, about this portion only (how much, how long); how far behind lives in «خطة اللحاق»
-    const t = G.timeText(G.minutesFor(left));
-    const sub = left === total
-        ? L(`${L.count(total, 'page')} • حوالي ${t}`, `${total} pages • about ${t}`, `${L.count(total, 'page')} • نحو ${t}`)
-        : left
-          ? L(`فاضل ${L.count(left, 'page')} • حوالي ${t}`, `${left} pages left • about ${t}`, `بقي ${L.count(left, 'page', 'nom')} • نحو ${t}`)
-          : L('قريت صفحاته كلها — علّم إنك خلّصته', 'You read every page — mark it done', 'قرأت صفحاته كلها — علّم أنك أنهيته');
-    // When it is due, said calmly (due today is the normal day: nothing to say); late is never said on the card.
-    const dd = U.diffDays(U.today(), w.due);
-    // a book on a break after «بداية جديدة» (round 36): the line says when it comes back, not «قدامك ٧ أيام»
+    // ONE status line, about this portion only; how far behind lives in «خطة اللحاق». climb 52 r2: one fact, the
+    // pages left («فاضل صفحتين»); how long it takes is in the portion's sheet (it clashed with «مستعجل؟ ٥ دقايق»)
+    const sub = left
+      ? L(`فاضل ${L.count(left, 'page')}`, `${left} page${left > 1 ? 's' : ''} left`, `بقي ${L.count(left, 'page', 'nom')}`)
+      : L('قريت صفحاته كلها', 'You read every page', 'قرأت صفحاته كلها');
+    // climb 52: two facts at most (how much, how long); when it is due lives in the portion's sheet and the plan
+    // (late is never said on the card). A book on a break after «بداية جديدة» (round 36): the line says only when it
+    // comes back.
     const rest = !behind && G.resting ? G.resting(b) : null;
-    const dueTxt = rest ? L(`استراحة لحد ${L.day(rest.until)}`, `On a break until ${L.day(rest.until)}`, `استراحة حتى ${L.day(rest.until)}`) : behind || dd <= 0 ? '' : dd === 1 ? L('ميعاده بكرة', 'Due tomorrow', 'موعده غدًا') : L(`قدامك ${L.count(dd, 'day')}`, `${L.count(dd, 'day')} to go`, `أمامك ${L.count(dd, 'day')}`);
+    const dueTxt = rest ? L(`استراحة لحد ${L.day(rest.until)}`, `On a break until ${L.day(rest.until)}`, `استراحة حتى ${L.day(rest.until)}`) : '';
     const ready = bh.readyToMark;
     /* Behind (round 36, Neon's «خطوتك دلوقتي»): no «متأخر» and no red on the card. ONE calm lapis row under
        «خلّصته / مستعجل؟» says where the circle is («🚩 الحلقة في الورد ٢٧», or «الخطة في الورد ٢٧» when the whole
@@ -455,22 +466,23 @@
     const s0 = G.startOf(b);
     const slowLine = !catchRow && (s0.k === 'slow' || st === 'pre' || st === 'skip') ? V.catchUpLine(b) : '';
     // Beside the cover three lines: the title; the portion, its pages and a quiet ٪ chip; ONE status line (how much,
-    // how long). The chapter lives in the portion's sheet, the finish-date forecast on the book page. Then the
-    // whole-book bar, one full-width read button, and a quiet row of two text buttons: «خلّصته» and «مستعجل؟».
+    // how long). The chapter lives in the portion's sheet, the finish-date forecast on the book page. Then one
+    // full-width read button and a quiet row of two text buttons: «خلّصته» and «مستعجل؟». climb 52 r5: the
+    // whole-book bar and its line come last, a quiet tile at the card's foot, so the button follows the book at once.
     const extra = `${G.gapDay(b) ? `<p class="hi-gap">🔄 ${behind ? L('النهارده يوم تعويض: الحق اللي فاتك', 'Today is a catch-up day: catch up', 'اليوم يوم تعويض: الحق ما فاتك') : L('النهارده يوم تعويض: مفيش ورد جديد', 'Today is a catch-up day: no new portion', 'اليوم يوم تعويض: لا ورد جديد')}</p>` : ''}${slowLine ? `<p class="hi-slow">${icon('flag')}<span>${slowLine}</span></p>` : ''}`;
     return `<section class="card wcard hero${behind ? ' behind' : ''}">
-      ${head(`<p class="hi-w"><span>${L(`الورد ${L.num(w.n)} • ص ${L.num(w.from)}–${L.num(w.to)}`, `Portion ${w.n} • p. ${w.from}–${w.to}`)}</span>${pct ? `<span class="pct-chip">${L.num(pct)}${L.isAr() ? '٪' : '%'}</span>` : ''}</p>
-        <p class="hi-sub hi-st">${icon('clock')}<span>${dueTxt ? `<b class="due ${st}">${dueTxt}</b> • ` : ''}${sub}</span></p>`)}
+      ${head(`<p class="hi-w"><span>${L(`الورد ${L.num(w.n)} • ص ${L.num(w.from)}–${L.num(w.to)}`, `Portion ${w.n} • p. ${w.from}–${w.to}`)}</span></p>
+        <p class="hi-sub hi-st">${icon(dueTxt ? 'clock' : 'file')}<span>${dueTxt ? `<b class="due ${st}">${dueTxt}</b>` : sub}</span></p>`)}
       ${extra ? `<div class="hi-meta">${extra}</div>` : ''}
-      ${bookBar(b, ws, w, behind, cp)}
       <div class="hero-acts">
         <button class="btn big cta" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1">${startAt > w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('يلا نقرأ', 'Start reading', 'لنقرأ')}${icon('play', 'flip-rtl')}</button>
       </div>
       <div class="hero-more">
         ${D.canWrite() ? `<button class="lnk sm hero-done" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('check')}<span>${L('خلّصته', 'Done', 'أنهيته')}</span></button>` : ''}
-        <button class="lnk sm hero-quick" data-act="read-quick" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1">${icon('clock')}${L(`مستعجل؟ ${L.count(5, 'minute')} بس`, 'In a hurry? Just 5 minutes', `مستعجل؟ ${L.count(5, 'minute')} فقط`)}</button>
+        <button class="lnk sm hero-quick" data-act="read-quick" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1">${icon('clock')}${L(`مستعجل؟ ${L.count(5, 'minute')}`, 'In a hurry? 5 minutes', `مستعجل؟ ${L.count(5, 'minute')}`)}</button>
       </div>
       ${catchRow}${outRow}
+      ${bookBar(b, ws, w, behind, cp, pct)}
     </section>`;
   }
 
@@ -500,7 +512,7 @@
   /* The whole book in one bar (round 36, Fable's «المشوار»; it took the dots' place): green for the portions I
      finished with my mark at the end of it, a small mark where the circle is; under it «١٧ ورد ورا ضهرك 💪» (and
      «إنت مع الحلقة 👏» when I'm with it). A tap opens the book page, as the dots did. */
-  function bookBar(b, ws, w, behind, cp) {
+  function bookBar(b, ws, w, behind, cp, pct) {
     if (ws.length < 2) return '';
     const sts = ws.map((x) => G.wirdStatus(b, x));
     const doneN = sts.filter((s) => /done/.test(s)).length;
@@ -526,33 +538,73 @@
     // with the circle: on time and at or past its portion, or (the whole circle behind the plan) where they really are
     const withCircle = !!w && ci >= 0 && wi >= ci && (cp && cp.late ? true : !behind);
     // everyone else reading it, each at the portion they are on (owner, 2026-12-01: in place of the one 👥 mark,
-    // which left the circle a puzzle); the same place shares one spot, three faces at most and «+N»
-    const at = new Map();
+    // which left the circle a puzzle); three faces at most in one spot and «+N»
+    const pts = [];
     const ahead = [], level = [], back = [];
     for (const u of G.readers(b)) {
       if (u === S.me) continue;
       const pl = G.placeOf(b, u) || { x: 0, page: 0 };
-      const k = pos(pl.x);
-      if (!at.has(k)) at.set(k, []);
-      at.get(k).push(u);
+      pts.push({ u, k: pos(pl.x) });
       (pl.page > mine.page ? ahead : pl.page < mine.page ? back : level).push([u, pl.page - mine.page]);
     }
-    const others = [...at]
-      .sort((x, y) => x[0] - y[0])
-      .map(([k, us]) => `<b class="wb-o${k === pos(meX) ? ' with-me' : ''}" style="--x:${k}%">${us.slice(0, 3).map((u) => D.avatar(u, 'xs')).join('')}${us.length > 3 ? `<i>+${L.num(us.length - 3)}</i>` : ''}</b>`)
+    /* climb 52 r2: faces closer than about 20px (7% of a phone's track) share one spot, fanned 13px apart, so no face
+       hides under another; a spot that close to my mark sits beside it, on the side where they really are (or the
+       side with room at the track's ends), my bigger face on top. */
+    const NEAR = 7;
+    const M = pos(meX);
+    const spots = [];
+    for (const p of pts.sort((x, y) => x.k - y.k)) {
+      const g = spots[spots.length - 1];
+      if (g && p.k - g.k0 < NEAR) (g.us.push(p.u), (g.k1 = p.k));
+      else spots.push({ k0: p.k, k1: p.k, us: [p.u] });
+    }
+    const others = spots
+      .map((g) => {
+        const k = Math.round(((g.k0 + g.k1) / 2) * 10) / 10;
+        const near = Math.abs(k - M) < NEAR;
+        const side = !near ? '' : M < NEAR ? ' with-me ahead' : M > 100 - NEAR ? ' with-me' : k > M ? ' with-me ahead' : ' with-me';
+        return `<b class="wb-o${side}" style="--x:${k}%${near ? `;--m:${M}%` : ''}">${g.us.slice(0, 3).map((u) => D.avatar(u, 'xs')).join('')}${g.us.length > 3 ? `<i>+${L.num(g.us.length - 3)}</i>` : ''}</b>`;
+      })
       .join('');
     const who = whoLine(ahead, level, back);
-    const cap = doneN
-      ? L(`${L.count(doneN, 'wird')} ورا ضهرك 💪`, `${doneN} portion${doneN > 1 ? 's' : ''} behind you 💪`, `وراءك ${L.count(doneN, 'wird', 'nom')} 💪`)
-      : L('أول ورد هيبقى ورا ضهرك قريب 💪', 'Your first portion will soon be behind you 💪', 'قريبًا يصير أول ورد وراءك 💪');
+    // climb 52: who is ahead of me / behind me is in the bar's label (read aloud) and in «مين وصل فين» right under the
+    // card. today-o-2 (owner): no «N أوراد ورا ضهرك» under the bar in any state; the bar draws no mark for the circle
+    // (the others' faces took the 👥 mark's place), so «✓ مع الحلقة» stays as the only thing under it, and nothing
+    // (no empty row) when I'm not with the circle
     const circleT = ci >= 0 ? L(`الحلقة في الورد ${L.num(ci + 1)}`, `The circle is on portion ${ci + 1}`, `الحلقة في الورد ${L.num(ci + 1)}`) : '';
     const label = `${who ? `${who.replace(/<[^>]+>/g, '')} • ` : ''}${L(`الأوراد: ${L.num(doneN)} من ${L.num(ws.length)} خلصوا`, `Portions: ${doneN} of ${ws.length} done`, `الأوراد المنتهية: ${L.num(doneN)} من ${L.num(ws.length)}`)}${circleT ? ` • ${circleT}` : ''}`;
     return `<button class="wbar" data-go="book-${esc(b.id)}" aria-label="${label}">
-      <span class="wb-track" aria-hidden="true"><i class="wb-fill" style="width:${pos(meN)}%"></i>${preN ? `<i class="wb-pre" style="width:${pos(preN)}%"></i>` : ''}${others}<b class="wb-me" style="--x:${pos(meX)}%">${D.avatar(S.me, 'xs')}</b></span>
-      <span class="wb-cap" aria-hidden="true"><b>${cap}</b>${withCircle ? `<small>${L('إنت مع الحلقة 👏', "You're with the circle 👏", 'أنت مع الحلقة 👏')}</small>` : ''}</span>
-      ${who ? `<span class="wb-who">${who}</span>` : ''}
+      <span class="wb-row"><span class="wb-track" aria-hidden="true"><i class="wb-fill" style="width:${pos(meN)}%"></i>${preN ? `<i class="wb-pre" style="width:${pos(preN)}%"></i>` : ''}${others}<b class="wb-me" style="--x:${pos(meX)}%">${D.avatar(S.me, 'xs')}</b></span>${pct ? `<span class="pct-chip">${L.num(pct)}${L.isAr() ? '٪' : '%'}</span>` : ''}</span>
+      ${withCircle ? `<span class="wb-cap" aria-hidden="true"><small>${icon('check')}${L('مع الحلقة', 'With the circle', 'مع الحلقة')}</small></span>` : ''}
     </button>`;
   }
+  /* climb 52 r4: NEAR (7% of the track) is about 19px on a phone, so a face 20–26px from mine still hid part of it
+     (عمر's lion under my owl). Once drawn, the track's real width decides: a spot whose centre is under 26px from mine
+     moves beside my mark too, on the side where it really is (the side with room at the track's ends); mine stays on
+     top. Every face stays on the bar (owner's pick). */
+  V.after.push((scr) => {
+    for (const tr of scr.querySelectorAll('.wbar .wb-track')) {
+      const me = tr.querySelector('.wb-me');
+      const tw = tr.clientWidth;
+      if (!me || !tw) continue;
+      const M = parseFloat(me.style.getPropertyValue('--x')) || 0;
+      const at = (k) => Math.min(tw - 12, Math.max(12, (k / 100) * tw)); // the CSS keeps faces 12px inside the ends
+      const m = at(M);
+      // final-p-4: 26px still left عمر's lion under my owl at 26px. A spot moves beside my mark when its faces (with
+      // their 2px rings) come within 3px of mine: my radius + its half width + the rings + 3px (31px for one face);
+      // the CSS then draws it 21px from my centre, so both show whole, mine on top
+      const rm = me.offsetWidth / 2 + 2;
+      for (const o of tr.querySelectorAll('.wb-o:not(.with-me)')) {
+        const k = parseFloat(o.style.getPropertyValue('--x')) || 0;
+        const near = rm + o.offsetWidth / 2 + 2 + 3;
+        if (Math.abs(at(k) - m) >= near) continue;
+        const ahead = m < near ? true : m > tw - near ? false : k >= M;
+        o.classList.add('with-me');
+        o.classList.toggle('ahead', ahead);
+        o.style.setProperty('--m', M + '%');
+      }
+    }
+  });
   /* «⁨سارة⁩ قدامك بـ٣ صفحات • ٢ وراك»: who is ahead of me, with me and behind me in a book, by the page reached. */
   function whoLine(ahead, level, back) {
     if (!ahead.length && !level.length && !back.length) return '';
@@ -608,31 +660,34 @@
     const fresh = idle ? null : others.filter((r) => r.done).sort((a, b2) => String(b2.t).localeCompare(String(a.t)))[0];
     let action = '';
     if (D.canWrite() && idle)
-      action = `<button class="pill lapis" data-act="poke" data-to="${esc(idle.uid)}" data-kind="cheer" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('clap')}${L(`شجّع <bdi>${esc(D.name(idle.uid))}</bdi>`, `Cheer <bdi>${esc(D.name(idle.uid))}</bdi> on`, `شجّع <bdi>${esc(D.name(idle.uid))}</bdi>`)}</button>`;
+      action = `<button class="pill lapis" data-act="poke" data-to="${esc(idle.uid)}" data-kind="cheer" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('cheer')}<span>${L(`شجّع <bdi>${esc(D.name(idle.uid))}</bdi>`, `Cheer <bdi>${esc(D.name(idle.uid))}</bdi> on`, `شجّع <bdi>${esc(D.name(idle.uid))}</bdi>`)}</span></button>`;
     else if (D.canWrite() && fresh)
-      action = `<button class="pill lapis" data-act="poke" data-to="${esc(fresh.uid)}" data-kind="cheer" data-why="done" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('sparkle')}${L(`بارك لـ<bdi>${esc(D.name(fresh.uid))}</bdi>`, `Congratulate <bdi>${esc(D.name(fresh.uid))}</bdi>`, `هنّئ <bdi>${esc(D.name(fresh.uid))}</bdi>`)}</button>`;
-    else if (liveOther) action = `<button class="pill jade" data-act="read" data-b="${esc(b.id)}" ${liveOther.at ? `data-p="${liveOther.at}"` : ''}><span class="pulse"></span>${L(`اقرا مع ${esc(D.name(liveOther.uid))}`, `Read with ${esc(D.name(liveOther.uid))}`, `اقرأ مع ${esc(D.name(liveOther.uid))}`)}</button>`;
+      action = `<button class="pill lapis" data-act="poke" data-to="${esc(fresh.uid)}" data-kind="cheer" data-why="done" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('sparkle')}<span>${L(`بارك لـ<bdi>${esc(D.name(fresh.uid))}</bdi>`, `Congratulate <bdi>${esc(D.name(fresh.uid))}</bdi>`, `هنّئ <bdi>${esc(D.name(fresh.uid))}</bdi>`)}</span></button>`;
+    else if (liveOther) action = `<button class="pill jade" data-act="read" data-b="${esc(b.id)}" ${liveOther.at ? `data-p="${liveOther.at}"` : ''}><span class="pulse"></span><span>${L(`اقرا مع <bdi>${esc(D.name(liveOther.uid))}</bdi>`, `Read with <bdi>${esc(D.name(liveOther.uid))}</bdi>`, `اقرأ مع <bdi>${esc(D.name(liveOther.uid))}</bdi>`)}</span></button>`;
     // One row per member: their place in the portion, never piled on top of each other.
     const order = rows.slice().sort((a, b2) => b2.f - a.f || (a.uid === S.me ? -1 : 1));
-    // the three furthest along, plus me when I'm not among them; «اعرض الكل» opens the rest in place
-    const shown = raceOpen ? order.slice() : order.slice(0, 3);
-    if (me && !shown.includes(me)) shown.push(me);
+    // the three furthest along, plus me when I'm not among them; «اعرض الكل» opens the rest in place.
+    // climb 52 r6: my own row is first in both states (folded it sat under the tab bar; r5 put it first folded only,
+    // so it jumped to its rank when the list opened): the others follow by how far they are, and opening only adds rows
+    const meTop = me && order.indexOf(me) < 3;
+    const list = me ? [me, ...order.filter((r) => r !== me)] : order;
+    const shown = raceOpen ? list : list.slice(0, me && !meTop ? 4 : 3);
     const rowHtml = (r) => `<li><button class="rc-row${r.uid === S.me ? ' me' : ''}${r.done ? ' done' : ''}" data-act="who" data-uid="${esc(r.uid)}" data-b="${esc(b.id)}" data-w="${esc(w.id)}">
         <span class="rc-av-s">${D.avatar(r.uid, 'sm')}${r.live ? '<i class="on-dot"></i>' : ''}</span>
         <b dir="auto">${r.uid === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(r.uid))}</b>
         <i class="rc-mini"><i style="width:${Math.round(r.f * 100)}%"></i></i>
-        <small>${r.done ? L('خلاص ✓', 'Done ✓', 'تمّ ✓') : r.at >= w.from ? `${L('ص', 'p.')} ${L.num(r.at)}` : L('لسه', 'Not yet', 'ليس بعد')}</small></button></li>`;
+        <small>${r.done ? L('✓ خلاص', '✓ Done', '✓ تمّ') : r.at >= w.from ? `${L('ص', 'p.')} ${L.num(r.at)}` : L('لسه', 'Not yet', 'ليس بعد')}</small></button></li>`;
     const tab = ['now', 'all', 'book'].includes(raceTab) ? raceTab : 'now';
-    const tabs = [['now', L('الورد ده', 'This portion', 'هذا الورد')], ['all', L('الأوراد كلها', 'All portions', 'كل الأوراد')], ['book', L('الكتاب كله', 'Whole book', 'الكتاب كله')]];
+    // climb 52: the title is «مين وصل فين» on every tab; the first tab names the portion («الورد ٢٢»)
+    const tabs = [['now', L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`, `الورد ${L.num(w.n)}`)], ['all', L('الأوراد كلها', 'All portions', 'كل الأوراد')], ['book', L('الكتاب كله', 'Whole book', 'الكتاب كله')]];
     let pane = '';
     if (tab === 'now')
       pane = `<ul class="rc-rows">${shown.map(rowHtml).join('')}</ul>
-      <div class="rc-labels"><span>${L('ص', 'p.')} ${L.num(w.from)} – ${L.num(w.to)}</span><span>${doneRows.length ? L(`${L.num(doneRows.length)} من ${L.num(members.length)} خلّصوا`, `${doneRows.length} of ${members.length} done`, `${L.num(doneRows.length)} من ${L.num(members.length)} أنهوا`) : L('لسه محدش خلّصه', 'Nobody has finished it yet', 'لم يُنهِه أحد بعد')}</span>${order.length > shown.length || raceOpen ? `<button class="lnk sm rc-more" data-act="race-more" aria-expanded="${raceOpen}">${raceOpen ? L('اعرض أقل', 'Show fewer', 'اعرض أقل') : L(`اعرض الكل (${L.num(order.length)})`, `Show all (${order.length})`, `اعرض الكل (${L.num(order.length)})`)}</button>` : ''}</div>
-      ${iAmBehind && /pre|skip/.test(G.wirdStatus(b, mine)) ? `<p class="rc-behind">${L(`الحلقة في الورد ${L.num(grp.n)} وإنت بتبدأ من الورد ${L.num(mine.n)}`, `The circle is on portion ${grp.n}, you're starting from ${mine.n}`, `الحلقة في الورد ${L.num(grp.n)} وأنت تبدأ من الورد ${L.num(mine.n)}`)}${V.catchUpLine(b) ? ` — ${V.catchUpLine(b)}` : ''}</p>` : iAmBehind ? `<p class="rc-behind">${L(`الحلقة في الورد ${L.num(grp.n)} وإنت لسه في الورد ${L.num(mine.n)} — شد حيلك وهتلحقهم`, `The circle is on portion ${grp.n}, you're on ${mine.n} — you can catch up`, `الحلقة في الورد ${L.num(grp.n)} وأنت ما زلت في الورد ${L.num(mine.n)} — اجتهد وستلحق بهم`)}</p>` : ''}`;
+      <div class="rc-labels"><span>${raceOpen ? '' : doneRows.length ? L(`${L.num(doneRows.length)} من ${L.num(members.length)} خلّصوا`, `${doneRows.length} of ${members.length} done`, `${L.num(doneRows.length)} من ${L.num(members.length)} أنهوا`) : L('لسه محدش خلّصه', 'Nobody has finished it yet', 'لم يُنهِه أحد بعد')}</span>${order.length > shown.length || raceOpen ? `<button class="lnk sm rc-more" data-act="race-more" aria-expanded="${raceOpen}">${raceOpen ? L('اعرض أقل', 'Show fewer', 'اعرض أقل') : L(`اعرض الكل (${L.num(order.length)})`, `Show all (${order.length})`, `اعرض الكل (${L.num(order.length)})`)}</button>` : ''}</div>`;
     else if (tab === 'all') pane = raceAll(b, members, grp || w);
     else pane = raceBook(b, members, live);
     return `<section class="card race sect" data-b="${esc(b.id)}">
-      <header><h3>${tab === 'now' ? L(`مين وصل فين في الورد ${L.num(w.n)}`, `Who is where in portion ${w.n}`, `أين وصل كل واحد في الورد ${L.num(w.n)}`) : L('مين وصل فين', 'Who is where', 'أين وصل كل واحد')}${named ? `<small class="rc-book">${V.cover(b, 'xs')}<bdi dir="auto">${esc(b.title)}</bdi></small>` : ''}</h3>${tab === 'now' ? action : ''}</header>
+      <header><h3>${L('مين وصل فين', 'Who is where', 'أين وصل كل واحد')}${named ? `<small class="rc-book">${V.cover(b, 'xs')}<bdi dir="auto">${esc(b.title)}</bdi></small>` : ''}</h3>${tab === 'now' ? action : ''}</header>
       <div class="seg rc-tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-act="race-tab" data-t="${k}">${t}</button>`).join('')}</div>
       <div class="rc-pane" data-tab="${tab}">${pane}</div>
     </section>`;
@@ -641,6 +696,7 @@
   /* The race card's tab (kept per phone); a swipe on the card moves between them too. */
   let raceTab = U.store.get('raceTab', 'now');
   let raceOpen = false;
+  // climb 52 r4: while the list is open its rows show who finished, so «١ من ٥ خلّصوا» is said on the folded card only
   V.actions['race-more'] = () => ((raceOpen = !raceOpen), V.render());
   V.actions['race-tab'] = (a) => {
     raceTab = a.dataset.t;
@@ -679,7 +735,8 @@
     const greys = new Set(); // «قبل ما تنضم» / «فوّتها» shown: they go in the key
     let head = '<span class="rc-mx-n"></span>';
     for (const w of ws) head += `<button class="rc-mx-h${w.id === cur.id ? ' cur' : ''}" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" aria-label="${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}">${L.num(w.n)}</button>`;
-    let body = '';
+    // climb 52 r2: my row keeps the light-blue «إنت» tint here too (as in the other two tabs): a band behind row 2
+    let body = people[0] === S.me ? '<i class="rc-mx-me" aria-hidden="true"></i>' : '';
     for (const u of people) {
       const p = D.prog(b.id, u);
       let late = 0;
@@ -700,12 +757,23 @@
       if (late && u !== S.me) missed.push({ u, late });
     }
     const names = missed.map((x) => `<bdi>${esc(D.name(x.u))}</bdi> (${L.num(x.late)})`).join(L('، ', ', '));
+    // climb 52 r2: one member behind is named once, on the pill («شجّع يوسف»); the line beside it is the count only
+    // (r4: with their 20px face before it, so the box says who)
+    const oneN = missed.length === 1 && D.canWrite() ? missed[0].late : 0;
+    const fewAr = (n) => new Intl.PluralRules('ar').select(n) === 'few';
+    const oneT = !oneN ? '' : L(
+      oneN === 1 ? 'ورد فايت' : oneN === 2 ? 'وردين فايتين' : `${L.count(oneN, 'wird')} ${fewAr(oneN) ? 'فايتة' : 'فايت'}`,
+      `${oneN} missed`,
+      oneN === 1 ? 'ورد فائت' : oneN === 2 ? 'وردان فائتان' : `${L.count(oneN, 'wird')} ${fewAr(oneN) ? 'فائتة' : 'فائتًا'}`);
     // the whole circle fell behind (round 36): a calm offer of a fresh start instead of a list of everyone
     const fresh = V.freshCard ? V.freshCard(b) : '';
     const foot = fresh || (missed.length
-      ? `<div class="rc-missed"><small>${L(`فاتهم أوراد: ${names}`, `Behind: ${names}`, `فاتتهم أوراد: ${names}`)}</small>${D.canWrite() ? `<button class="pill lapis" data-act="cheer-missed" data-b="${esc(b.id)}" data-to="${esc(missed.map((x) => x.u).join(','))}">${icon('clap')}${missed.length > 1 ? L('شجّعهم كلهم', 'Cheer them all', 'شجّعهم جميعًا') : L(`شجّع ${esc(D.name(missed[0].u))}`, `Cheer ${esc(D.name(missed[0].u))}`)}</button>` : ''}</div>`
-      : `<small class="rc-ok">${L('الحلقة كلها ماشية مع الخطة 👏', 'The whole circle is on track 👏', 'الحلقة كلها ماضية مع الخطة 👏')}</small>`);
+      ? `<div class="rc-missed"><small${oneT ? ' class="rc-m1"' : ''}>${oneT ? `${D.avatar(missed[0].u, 'xs')}<span>${oneT}</span>` : L(`فاتهم أوراد: ${names}`, `Behind: ${names}`, `فاتتهم أوراد: ${names}`)}</small>${D.canWrite() ? `<button class="pill lapis" data-act="cheer-missed" data-b="${esc(b.id)}" data-to="${esc(missed.map((x) => x.u).join(','))}">${icon('cheer')}${missed.length > 1 ? L('شجّعهم كلهم', 'Cheer them all', 'شجّعهم جميعًا') : L(`شجّع ${esc(D.name(missed[0].u))}`, `Cheer ${esc(D.name(missed[0].u))}`)}</button>` : ''}</div>`
+      : `<small class="rc-ok">${L('الكل ماشي مع الخطة', 'Everyone is on track', 'الجميع ماضٍ مع الخطة')}</small>`);
+    // climb 52 r5: a thin track under the grid shows how much of the plan is in view and where (the fade alone was a
+    // weak sign that more portions are off to the side); mxEdge keeps it in step with the scroll
     return `<div class="rc-mx-wrap"><div class="rc-mx" style="--n:${ws.length}">${head}${body}</div></div>
+      <span class="rc-mx-sb" aria-hidden="true" hidden><i></i></span>
       <p class="rc-key"><span><i class="rc-mx-c d"></i>${L('خلّص', 'Done', 'أنهى')}</span><span><i class="rc-mx-c h"></i>${L('بدأ', 'Started', 'بدأ')}</span><span><i class="rc-mx-c"></i>${L('لسه', 'Not yet', 'ليس بعد')}</span><span><i class="rc-mx-c late"></i>${L('فاته', 'Missed', 'فاته')}</span>${['pre', 'skip'].filter((k) => greys.has(k)).map((k) => `<span><i class="rc-mx-c ${k}"></i>${G.preText(k)}</span>`).join('')}</p>
       ${foot}`;
   }
@@ -732,8 +800,8 @@
     return `<ul class="rc-lanes">${people.map((x) => `<li class="${x.u === S.me ? 'me' : ''}"><button class="rc-lane" data-act="who" data-uid="${esc(x.u)}" data-b="${esc(b.id)}">
         <b dir="auto">${x.u === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(x.u))}</b>
         <span class="rc-tr"><span class="rc-tk">${ticks}</span><i class="rc-fill" style="width:${Math.round(x.f * 100)}%"></i>${x.at ? `<span class="rc-at" style="inset-inline-start:${pos(x.at)}%">${D.avatar(x.u, 'xs')}</span>` : ''}</span>
-        <small>${!x.f && !x.done ? L('لسه', 'Not yet', 'ليس بعد') : `${L.num(Math.round(x.f * 100))}${L.isAr() ? '٪' : '%'}${ws.length && x.done ? ` • ${L(`${L.num(x.done)} من ${L.count(ws.length, 'wird')}`, `${x.done} of ${ws.length}`, `${L.num(x.done)} من ${L.count(ws.length, 'wird')}`)}` : ''}`}</small></button></li>`).join('')}</ul>
-      <p class="rc-labels"><span>${L(`الحلقة كلها قرت ${L.num(Math.round(avg * 100))}٪ من الكتاب`, `The circle has read ${Math.round(avg * 100)}% of the book together`, `قرأت الحلقة ${L.num(Math.round(avg * 100))}٪ من الكتاب`)}</span><span>${L.count(N, 'page')}</span></p>`;
+        <small>${!x.f && !x.done ? L('لسه', 'Not yet', 'ليس بعد') : `${L.num(Math.round(x.f * 100))}${L.isAr() ? '٪' : '%'}`}</small></button></li>`).join('')}</ul>
+      <p class="rc-labels"><span>${L(`الحلقة كلها: ${L.num(Math.round(avg * 100))}٪`, `The whole circle: ${Math.round(avg * 100)}%`, `الحلقة كلها: ${L.num(Math.round(avg * 100))}٪`)}</span><span>${L.count(N, 'page')}</span></p>`;
   }
 
   // «الأوراد كلها» opens with the circle's current portion near the far edge: the past, where the colours are, fills
@@ -746,6 +814,24 @@
     const max = wrap.scrollWidth - wrap.clientWidth;
     const x = Math.abs(wrap.scrollLeft);
     wrap.classList.toggle('more-end', max > 2 && x < max - 2);
+    // climb 52 r3: the names' fade only once the dots have slid under them; my «إنت» band stays inset to the visible
+    // content column (from where the grid is scrolled to, as wide as the column), not the whole grid
+    wrap.classList.toggle('more-start', max > 2 && x > 2);
+    const sb = wrap.nextElementSibling;
+    if (sb && sb.classList.contains('rc-mx-sb')) {
+      sb.hidden = !(max > 2);
+      // climb 52 r6: the track runs under the dot columns only (the names' sticky column is left out), so it reads as
+      // "these slide", not as one more progress bar
+      const nm = wrap.querySelector('.rc-mx-n');
+      const nw = nm ? nm.getBoundingClientRect().width : 0;
+      const all = Math.max(1, wrap.scrollWidth - nw);
+      sb.style.setProperty('--s', Math.round(nw) + 'px');
+      sb.style.setProperty('--a', Math.round((x / all) * 1000) / 10 + '%');
+      sb.style.setProperty('--w', Math.round(((wrap.clientWidth - nw) / all) * 1000) / 10 + '%');
+    }
+    const cs = getComputedStyle(wrap);
+    wrap.style.setProperty('--mxs', x + 'px');
+    wrap.style.setProperty('--mxw', Math.max(0, wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) + 'px');
   };
   V.after.push((scr) => {
     const wrap = scr.querySelector('.rc-mx-wrap');
@@ -906,8 +992,9 @@
 
 
   /* Under the main card: today's quests as one quiet row («مهام النهارده ٢ من ٣», a step per quest towards the
-     chest); a tap opens the full card in a sheet, or the chest itself once the three are done. */
-  function questsRow() {
+     chest, lit from the start side like every bar: climb 52 r2); a tap opens the full card in a sheet, or the chest
+     itself once the three are done. */
+  function questsRow(primary) {
     const q = G.myQuests();
     if (!q.length) return '';
     const n = q.filter((x) => x.done).length;
@@ -915,14 +1002,16 @@
     const opened = !!(A.Q && A.Q.chestOpened());
     const ready = all && !opened;
     const t = ready ? L('افتح الصندوق!', 'Open the chest!', 'افتح الصندوق!') : L('مهام النهارده', "Today's quests", 'مهام اليوم');
-    const end = opened ? L('الصندوق اتفتح ✓', 'Chest opened ✓', 'فُتح الصندوق ✓') : L.of(n, q.length);
-    // round 43: the next quest to do, on one line under the title (its words, so a new set shows on Today)
-    const next = all ? null : q.find((x) => !x.done);
-    const sub = next ? `<small class="qr-next">${L('الجاية:', 'Next:', 'التالية:')} <span>${(next.words || G.questText(next))}</span></small>` : '';
+    const end = opened ? L('✓ الصندوق اتفتح', '✓ Chest opened', '✓ فُتح الصندوق') : L.of(n, q.length);
+    // round 43: a quest to do, on one line under the title (its words, so a new set shows on Today). climb 52: no
+    // «الجاية:» label, and never the reading quest of the book on the card right above (said once on the screen)
+    const onCard = (x) => !!primary && (x.id === 'wird' || x.id === 'catch') && x.act && x.act.read === primary.id;
+    const next = all ? null : q.find((x) => !x.done && !onCard(x));
+    const sub = next ? `<small class="qr-next"><span>${(next.words || G.questText(next))}</span></small>` : '';
     return `<button class="hrow qrow${ready ? ' ready' : ''}${opened ? ' opened' : ''}${sub ? ' has-next' : ''}" data-act="${ready ? 'chest' : 'quests'}">
       <span class="qr-ic">${icon(opened ? 'check' : 'chest')}</span>
       <span class="qr-tt"><b class="qr-t">${t}${G.offToday() ? ' 🌴' : ''}</b>${sub}</span>
-      <span class="qr-steps" aria-hidden="true">${q.map((x) => `<i class="${x.done ? 'on' : ''}"></i>`).join('')}</span>
+      <span class="qr-steps" aria-hidden="true">${q.map((x, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>
       <small class="qr-n">${end}</small>${icon('fwd', 'flip-rtl qr-go')}
     </button>`;
   }
@@ -990,7 +1079,27 @@
     });
   };
 
-  V.actions.quests = () => V.sheet({ title: L('مهام النهارده', "Today's quests", 'مهام اليوم'), html: questsBlock(), onData: (body) => (body.innerHTML = questsBlock()) });
+  // today-o-1 (owner): one top row in the sheet: the title with the «٢ من ٣» pill beside it, and on the other side the
+  // quiet «بتتجدد بعد ١٤ ساعة» next to ✕; the card's own header row (which would hold only the pill) is not shown
+  const questsHead = (api) => {
+    const h = api.el.querySelector('.sh-head');
+    const hd = api.body.querySelector('.card.quests > header');
+    if (!h || !hd) return;
+    h.querySelectorAll('.q-n, .q-reset').forEach((e) => e.remove());
+    const n = hd.querySelector('.q-n');
+    const r = hd.querySelector('.q-reset');
+    if (n) h.querySelector('b').appendChild(n);
+    if (r) h.insertBefore(r, h.querySelector('[data-close]'));
+  };
+  V.actions.quests = () => V.sheet({
+    title: L('مهام النهارده', "Today's quests", 'مهام اليوم'),
+    html: questsBlock(),
+    onMount: (body, api) => questsHead(api),
+    onData: (body, api) => {
+      body.innerHTML = questsBlock();
+      questsHead(api);
+    },
+  });
 
   V.actions.who = (a) => {
     const uid = a.dataset.uid;
@@ -1015,21 +1124,24 @@
     if (!ps.length) return '';
     // On «اليوم» they count as seen: the tab's number goes once they have been on screen a moment.
     setTimeout(() => V.state.route === 'home' && V.seePokes() && V.nav(), 1500);
-    const row = (p) => {
+    // climb 52 r5: opened from «٢ تشجيع 👏», a plain cheer's row is the sender's name alone (each row's «ردّ 👏» and the
+    // gold card say it is a cheer); congratulations and reminders keep their words
+    const row = (p, inGroup) => {
       const b = S.books.get(p.b);
       const w = b && p.wid ? G.wirds(b).find((x) => x.id === p.wid) : null;
-      const txt =
-        p.kind === 'cheer' && p.why === 'done'
+      const txt = inGroup && p.kind === 'cheer' && p.why !== 'done'
+        ? `<bdi>${esc(D.name(p.from))}</bdi>`
+        : p.kind === 'cheer' && p.why === 'done'
           ? L(`تهنئة من ${esc(D.name(p.from))}${w ? ` على الورد ${L.num(w.n)}` : ''} 🎉`, `<bdi>${esc(D.name(p.from))}</bdi> congratulates you${w ? ` on portion ${w.n}` : ''} 🎉`, `تهنئة من ${esc(D.name(p.from))}${w ? ` على الورد ${L.num(w.n)}` : ''} 🎉`)
           : p.kind === 'cheer'
-          ? L(`تشجيع من ${esc(D.name(p.from))} 👏`, `${esc(D.name(p.from))} is cheering you on 👏`)
+          ? L(`تشجيع من ${esc(D.name(p.from))}`, `${esc(D.name(p.from))} is cheering you on`, `تشجيع من ${esc(D.name(p.from))}`)
           : L(`تذكير من ${esc(D.name(p.from))} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراية'} 👋`, `${esc(D.name(p.from))} nudged you${w ? ` about portion ${w.n}` : ''} 👋`, `تذكير من ${esc(D.name(p.from))} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراءة'} 👋`);
       return `<div class="poke ${p.kind}">${D.avatar(p.from, 'sm')}<span class="pk-t"><b>${txt}</b><small>${L.ago(p.at)}</small></span>
-          ${p.kind === 'poke' && b ? `<button class="btn sm ghost" data-act="read" data-b="${esc(b.id)}">${L('اقرأ', 'Read')}</button>` : D.canWrite() ? `<button class="btn sm ghost" data-act="poke" data-to="${esc(p.from)}" data-kind="cheer">${L('رد التشجيع', 'Cheer back')}</button>` : ''}
+          ${p.kind === 'poke' && b ? `<button class="pill lapis pk-back" data-act="read" data-b="${esc(b.id)}">${L('اقرأ', 'Read')}</button>` : D.canWrite() ? `<button class="pill lapis pk-back" data-act="poke" data-to="${esc(p.from)}" data-kind="cheer">${L('ردّ 👏', 'Cheer back', 'ردّ 👏')}</button>` : ''}
           <button class="ib sm" data-act="dismiss-poke" data-id="${esc(p.id)}" aria-label="${L('إخفاء', 'Dismiss')}">${icon('close')}</button></div>`;
     };
     if (ps.length === 1) return `<section class="pokes">${row(ps[0])}</section>`;
-    // Several: one row that says who, with «رد التشجيع» for all of them; a tap on it shows each one.
+    // Several: one row that says who, with «ردّ على الكل» (one pill look for every answer, climb 52 r3); a tap on it shows each one.
     const from = [...new Set(ps.map((p) => p.from))];
     const back = [...new Set(ps.filter((p) => p.kind === 'cheer').map((p) => p.from))];
     const nm = from.map((u) => esc(D.name(u)));
@@ -1037,15 +1149,21 @@
     const kinds = new Set(ps.map((p) => p.kind));
     const kind = kinds.size > 1 ? L('تشجيع وتذكير 👏', 'Cheers and nudges 👏', 'تشجيع وتذكير 👏') : kinds.has('cheer') ? L(`${L.num(ps.length)} تشجيع 👏`, `${ps.length} cheers 👏`, `${L.num(ps.length)} تشجيعات 👏`) : L('تذكير بالقراية 👋', 'Nudges to read 👋', 'تذكير بالقراءة 👋');
     // Open: the rows take the summary's place (nothing said twice), in one card, with a line to fold them back.
+    // climb 52 r6: what they are is said once, in a head row that also folds them (its chevron, where «اطويهم» was
+    // in the foot); the rows stay a face, a name and a time; the foot holds only «ردّ على الكل»
+    const head = kinds.size > 1 ? L('تشجيع وتذكير', 'Cheers and nudges', 'تشجيع وتذكير') : kinds.has('cheer') ? L('تشجيع', 'Cheers', 'تشجيع') : L('تذكير بالقراية', 'Nudges to read', 'تذكير بالقراءة');
+    // climb 52 r7: «ردّ على الكل» sits in that head row, before the chevron (it had a foot row of its own, ~56px with
+    // nothing else in it); the head's words and its chevron both fold them (the chevron is one more tap area, hidden
+    // from screen readers)
     if (pokesOpen)
-      return `<section class="pokes many open"><div class="pk-list">${ps.map(row).join('')}</div>
-        <div class="pk-foot"><button class="lnk sm pk-fold" data-act="pokes-open" aria-expanded="true">${icon('fwd', 'pk-chev')}${L('اطويهم', 'Fold', 'اطوِها')}</button>${D.canWrite() && back.length > 1 ? `<button class="lnk sm" data-act="cheer-back" data-to="${esc(back.join(','))}">${L('رد التشجيع على الكل', 'Cheer them all back', 'ردّ التشجيع على الجميع')}</button>` : ''}</div>
+      return `<section class="pokes many open"><div class="pk-head"><button class="pk-fold-h" data-act="pokes-open" aria-expanded="true" aria-label="${esc(head)} — ${L('اطويهم', 'Fold', 'اطوِها')}">${icon(kinds.has('cheer') ? 'cheer' : 'bell', 'pk-hic')}<b>${head}</b></button>${D.canWrite() && back.length > 1 ? `<button class="pill lapis pk-all" data-act="cheer-back" data-to="${esc(back.join(','))}">${L('ردّ على الكل', 'Cheer all back', 'ردّ على الجميع')}</button>` : ''}<button class="pk-chev-b" data-act="pokes-open" aria-hidden="true" tabindex="-1">${icon('fwd', 'pk-chev')}</button></div>
+        <div class="pk-list">${ps.map((p) => row(p, true)).join('')}</div>
       </section>`;
     return `<section class="pokes many">
       <div class="poke sum ${kinds.has('cheer') ? 'cheer' : 'poke'}">
         <button class="pk-open" data-act="pokes-open" aria-expanded="${pokesOpen}"><span class="pk-avs">${from.slice(0, 3).map((u) => D.avatar(u, 'sm')).join('')}</span>
           <span class="pk-t"><b>${names}${icon('fwd', 'pk-chev')}</b><small>${kind}${all.length > ps.length ? ` • ${L(`و${L.num(all.length - ps.length)} أقدم`, `+${all.length - ps.length} older`, `و${L.num(all.length - ps.length)} أقدم`)}` : ''}</small></span></button>
-        ${D.canWrite() && back.length ? `<button class="btn sm ghost" data-act="cheer-back" data-to="${esc(back.join(','))}">${L('رد التشجيع', 'Cheer back')}</button>` : ''}
+        ${D.canWrite() && back.length ? `<button class="pill lapis pk-all" data-act="cheer-back" data-to="${esc(back.join(','))}">${back.length > 1 ? L('ردّ على الكل', 'Cheer all back', 'ردّ على الجميع') : L('ردّ 👏', 'Cheer back', 'ردّ 👏')}</button>` : ''}
         <button class="ib sm" data-act="dismiss-pokes" aria-label="${L('إخفاء الكل', 'Dismiss all', 'إخفاء الكل')}">${icon('close')}</button>
       </div>
     </section>`;
@@ -1081,29 +1199,38 @@
     const row = (x) => {
       const started = x.need > 1 && x.have > 0;
       // done: the row's icon turns into a green check, which says it (no «تم ✓» beside it)
-      const end = x.done ? `<small class="q-done"><span class="sr">${L('تم', 'Done', 'تمّ')}</span></small>` : started ? `<small>${L.of(Math.min(x.have, x.need), x.need)}</small>` : x.act ? `<small>${icon('fwd', 'flip-rtl')}</small>` : '<small></small>';
+      // a count carries its unit (climb 52 r2): «٢ من ٤ ص», «٥ من ١٥ د»
+      const unit = x.unit === 'p' ? ` ${L('ص', 'p.', 'ص')}` : x.unit === 'min' ? ` ${L('د', 'min', 'د')}` : '';
+      // climb 52 r3: the bonus is one line: its short name («ورد ونص»), its XP pill beside it, the count at the end
+      // (from «٠ من ٦ ص»: the pages are said once, there); the dashed line above it says it is extra
+      const bonusN = x.bonus && !x.done && x.need > 1 && unit;
+      const end = x.done ? `<small class="q-done"><span class="sr">${L('تم', 'Done', 'تمّ')}</span></small>` : started || bonusN ? `<small>${L.of(Math.min(x.have, x.need), x.need)}${unit}</small>` : x.act ? `<small>${icon('fwd', 'flip-rtl')}</small>` : '<small></small>';
       const swap = canSwap && x.swappable && !x.done;
+      const words = x.bonus && x.short ? x.short : G.questText(x);
       return `<li class="${x.done ? 'done' : ''}${x.bonus ? ' bonus' : ''}${swap ? ' swappable' : ''}">
-        <button class="q-go" data-act="quest-go" data-i="${x.i}" data-close ${x.act && !x.done ? '' : 'disabled'}><span class="q-ic">${icon(x.done ? 'check' : x.ic)}</span><div><span>${x.bonus ? `<i class="q-tag">${L(`إضافي ${L.xp(G.XP.bonus)}`, `Bonus +${G.XP.bonus} XP`, `إضافية ${L.xp(G.XP.bonus)}`)}</i>` : ''}${G.questText(x)}</span>${started && !x.done ? V.bar(x.have / x.need, 'gold') : ''}</div>${end}</button>
+        <button class="q-go" data-act="quest-go" data-i="${x.i}" data-close ${x.act && !x.done ? '' : 'disabled'}><span class="q-ic">${icon(x.done ? 'check' : x.ic)}</span><div><span>${x.bonus ? `<span class="vh">${L('مهمة إضافية:', 'Bonus quest:', 'مهمة إضافية:')} </span>` : ''}${words}${x.bonus ? ` <i class="chest-xp q-xp">${L.xp(G.XP.bonus)}</i>` : ''}</span>${started && !x.done ? V.bar(x.have / x.need, 'gold') : ''}</div>${end}</button>
         ${swap ? `<button class="q-swap" data-act="quest-swap" data-i="${x.i}" title="${L('بدّلها بمهمة تانية', 'Swap for another quest', 'بدّلها بمهمة أخرى')}" aria-label="${L('بدّلها', 'Swap', 'بدّلها')}">${icon('refresh')}<span>${L('بدّلها', 'Swap', 'بدّلها')}</span></button>` : ''}</li>`;
     };
     const s = G.of(S.me);
     const bigN = G.bigChestDays(); // five, or fewer in a week with days off
     const wk = Math.min(s.questWeek || 0, bigN);
     const dots = Array.from({ length: bigN }, (_, i) => `<i class="${i < wk ? 'on' : ''}"></i>`).join('');
+    // climb 52 r4: the line is the prize, «الصندوق الكبير» with its XP pill; the squares say the days and are read aloud
+    // as «١ من ٥ أيام» (r3 printed that in place of the prize's name). final-p-1: a quiet caption after the squares says
+    // what they count («يومين من ٥»); the squares' label already reads it out, so the caption is hidden from it
+    // climb 52 r6: two lines: «صندوق النهارده +٣٠ XP», then the squares and one pill «الكبير +١٠٠ XP» (the squares say
+    // the days, read aloud as «١ من ٥ أيام»; no «يوم واحد من ٥» caption)
     const weekT = wk >= bigN
-      ? L('اتفتح الصندوق الكبير الأسبوع ده 🎉', 'Big chest opened this week 🎉', 'فُتح الصندوق الكبير هذا الأسبوع 🎉')
-      : wk
-        ? L(`${L.of(wk, bigN)} أيام للصندوق الكبير ${L.xp(G.XP.bigChest)}`, `${wk} of ${bigN} days to the big chest ${L.xp(G.XP.bigChest)}`, `${L.of(wk, bigN)} أيام للصندوق الكبير ${L.xp(G.XP.bigChest)}`)
-        : L(`${L.count(bigN, 'day')} كاملين = الصندوق الكبير ${L.xp(G.XP.bigChest)}`, `${bigN} full days = the big chest ${L.xp(G.XP.bigChest)}`, `${L.count(bigN, 'day')} كاملة = الصندوق الكبير ${L.xp(G.XP.bigChest)}`);
+      ? L('✓ الصندوق الكبير اتفتح', '✓ Big chest opened', '✓ فُتح الصندوق الكبير')
+      : `<i class="chest-xp q-big">${icon('gift')}${L(`الكبير ${L.xp(G.XP.bigChest)}`, `Big ${L.xp(G.XP.bigChest)}`, `الكبير ${L.xp(G.XP.bigChest)}`)}</i>`;
     return `<section class="card quests${all ? ' complete' : ''}">
       <header><h3>${L('مهام النهارده', "Today's quests", 'مهام اليوم')}</h3><span class="q-n">${L.of(n, q.length)}</span><span class="muted sm q-reset">${L(`بتتجدد بعد ${L.count(hrs, 'hour')}`, `Resets in ${L.count(hrs, 'hour')}`, `تتجدد بعد ${L.count(hrs, 'hour')}`)}</span></header>
       ${G.offToday() ? `<p class="q-off">🌴 ${L('النهارده إجازة — المهام على راحتك', "Day off today — quests if you like", 'اليوم إجازة — المهام اختيارية')}</p>` : ''}
       <ul class="qlist">${q.map(row).join('')}${bonus ? row(bonus) : ''}</ul>
       <button class="chest${all ? ' ready' : ''}${opened ? ' opened' : ''}" data-act="chest" ${all && !opened ? '' : 'disabled'} aria-label="${L('صندوق المكافأة', 'Reward chest')}">
         <span class="chest-ic">${icon('chest')}</span>
-        <span class="chest-t"><span class="chest-h"><b>${opened ? L('الصندوق اتفتح النهارده', 'Chest opened today', 'فُتح الصندوق اليوم') : all ? L('افتح الصندوق!', 'Open the chest!') : L('خلّص التلاتة للصندوق', 'Finish all three for the chest', 'أنهِ الثلاث لتفتح الصندوق')} <i class="chest-xp">${opened ? '✓ ' : ''}${L.xp(G.XP.quests)}</i></b></span>
-          <small class="q-week"><span class="q-dots">${dots}</span><span>${weekT}</span></small></span>
+        <span class="chest-t"><span class="chest-h"><b>${opened ? L('الصندوق اتفتح النهارده', 'Chest opened today', 'فُتح الصندوق اليوم') : all ? L('افتح الصندوق!', 'Open the chest!') : L('صندوق النهارده', "Today's chest", 'صندوق اليوم')} <i class="chest-xp">${opened ? '✓ ' : ''}${L.xp(G.XP.quests)}</i></b></span>
+          <small class="q-week"><span class="q-dots" role="img" aria-label="${L(`${L.of(wk, bigN)} أيام`, `${wk} of ${bigN} days`, `${L.of(wk, bigN)} أيام`)}">${dots}</span><span>${weekT}</span></small></span>
       </button>
     </section>`;
   }
@@ -1115,19 +1242,22 @@
     const w = wisdomOf(U.today());
     U.chime('big');
     if (c.big) U.confetti(1.2);
-    const lines = [`<span class="gold-t">${L('مهام النهارده', 'Daily quests', 'مهام اليوم')} <b>${L.xp(G.XP.quests)}</b></span>`];
-    if (c.bonus) lines.push(`<span class="gold-t">${L('المهمة الإضافية', 'Bonus quest', 'المهمة الإضافية')} <b>${L.xp(G.XP.bonus)}</b></span>`);
+    const lines = [`<span>${L('المهام', 'Quests', 'المهام')} <b>${L.xp(G.XP.quests)}</b></span>`];
+    if (c.bonus) lines.push(`<span>${L('المهمة الإضافية', 'Bonus quest', 'المهمة الإضافية')} <b>${L.xp(G.XP.bonus)}</b></span>`);
     // from G.CHEST_V2: a freeze while I already hold two (the cap) is +15 XP instead (game.js counts it)
-    if (c.reward === 'xp' || (c.reward === 'fz' && c.fzXp)) lines.push(`<span class="gold-t">${L('مفاجأة الصندوق', 'Chest surprise', 'مفاجأة الصندوق')} <b>${L.xp(G.XP.chestXp)}</b></span>`);
-    if (c.reward === 'fz' && c.fzXp) lines.push(`<small class="fz-xp">${icon('snow')}${L('معاك حمايتين للسلسلة (أقصى حاجة)، فالحماية بقت XP', 'You already hold two streak freezes (the most), so this one is XP', 'لديك حمايتان للسلسلة (الحد الأقصى)، فصارت الحماية XP')}</small>`);
-    else if (c.reward === 'fz') lines.push(`<span class="sky-t">${icon('snow')}${L('حماية للسلسلة: لو فوّت يوم، سلسلتك محمية', 'A streak freeze: miss a day and your streak is safe', 'حماية للسلسلة: إن فاتك يوم فسلسلتك محمية')}</span>`);
+    if (c.reward === 'xp' || (c.reward === 'fz' && c.fzXp)) lines.push(`<span>${L('مفاجأة الصندوق', 'Chest surprise', 'مفاجأة الصندوق')} <b>${L.xp(G.XP.chestXp)}</b></span>`);
+    if (c.reward === 'fz' && c.fzXp) lines.push(`<small class="fz-xp">${icon('snow')}${L('معاك حمايتين، فبقت XP', 'You hold two freezes, so XP', 'لديك حمايتان، فصارت XP')}</small>`);
+    else if (c.reward === 'fz') lines.push(`<span class="sky-t">${icon('snow')}${L('حماية للسلسلة', 'A streak freeze', 'حماية للسلسلة')}</span>`);
     // five full days, or fewer in a week with days off
     const bigN = G.bigChestDays();
-    if (c.big) lines.push(`<span class="gold-t big">${L(`الصندوق الكبير! ${L.count(bigN, 'day')} الأسبوع ده`, `The big chest! ${bigN} ${bigN === 1 ? 'day' : 'days'} this week`, `الصندوق الكبير! ${L.count(bigN, 'day')} هذا الأسبوع`)} <b>${L.xp(G.XP.bigChest)}</b></span>`);
+    if (c.big) lines.push(`<span class="gold-t big">${L(`${L.count(bigN, 'day')} الأسبوع ده`, `${bigN} ${bigN === 1 ? 'day' : 'days'} this week`, `${L.count(bigN, 'day')} هذا الأسبوع`)} <b>${L.xp(G.XP.bigChest)}</b></span>`);
+    // the celebrations' one layout: handle and ✕ in the header, the chest, its name as the one title, the prize
+    const t = c.big ? L('الصندوق الكبير', 'The big chest', 'الصندوق الكبير') : L('صندوق النهارده', "Today's chest", 'صندوق اليوم');
     V.sheet({
-      title: c.big ? L('الصندوق الكبير', 'The big chest', 'الصندوق الكبير') : L('صندوق النهارده', "Today's chest", 'صندوق اليوم'),
-      cls: 'celebrate',
+      cls: 'celebrate moment',
+      onMount: (body, api) => api.el.setAttribute('aria-label', t),
       html: `<div class="celeb"><div class="chest-open${c.big ? ' big' : ''}">${icon('chest')}</div>
+        <h2>${t}</h2>
         <div class="xp-lines">${lines.join('')}</div>
         <blockquote class="wisdom"><p dir="auto">${esc(L(w[0], w[2]))}</p><cite>${esc(L(w[1], w[3]))}</cite></blockquote>
         <button class="btn gold" data-close autofocus>${L('حلو!', 'Nice!', 'رائع!')}</button></div>`,
@@ -1139,12 +1269,17 @@
   function liveBlock() {
     const live = D.readingNow();
     if (!live.length) return '';
-    return `<section class="card live">
-      <h3><span class="pulse"></span>${L('بيقرأوا دلوقتي', 'Reading right now', 'يقرؤون الآن')}</h3>
+    /* the circle's news (climb 52): a row per reader, no heading line: the face with the members list's live dot
+       on its corner, the name, «في القراية» and the page, «اقرا سوا»; the book only when the circle reads more than
+       one (its cover, as on the news cards) */
+    const go = L('اقرا سوا', 'Read along', 'اقرأ معًا');
+    return `<section class="card live" aria-label="${L('بيقرأوا دلوقتي', 'Reading right now', 'يقرؤون الآن')}">
       <div class="live-list">${live
         .map((x) => {
           const b = S.books.get(x.b);
-          return `<button class="live-it" data-act="read" data-b="${esc(x.b)}" ${x.p ? `data-p="${x.p}"` : ''}>${D.avatar(x.uid, 'sm')}<span><b>${esc(D.name(x.uid))}</b><small dir="auto">${b ? esc(b.title) : ''}${x.p ? ` • ${L('ص', 'p.')} ${L.num(x.p)}` : ''}</small></span><span class="join">${L('انضم', 'Join in')}</span></button>`;
+          const cv = b && V.newsShowsBook && V.newsShowsBook(x.b) ? V.newsCover(b) : '';
+          const where = x.p ? `${L('ص', 'p.')} ${L.num(x.p)}` : b ? `<bdi>${esc(b.title)}</bdi>` : '';
+          return `<button class="live-it" data-act="read" data-b="${esc(x.b)}" ${x.p ? `data-p="${x.p}"` : ''} aria-label="${esc(`${go}: ${D.name(x.uid)}${b ? ` — ${b.title}` : ''}${x.p ? ` ${L('ص', 'p.')} ${x.p}` : ''}`)}"><span class="live-av">${D.avatar(x.uid, 'md')}<i class="on-dot"></i></span><span><b>${esc(D.name(x.uid))}</b><small class="live-w"><span class="live-t">${L('في القراية', 'Reading', 'في القراءة')}</span>${where ? `<span>${where}</span>` : ''}${x.p ? cv : ''}</small></span><span class="join">${go}</span></button>`;
         })
         .join('')}</div>
     </section>`;
@@ -1158,30 +1293,41 @@
     const n = S.members.size;
     // drawn outside V.render's after-hooks: start the characters (their still emoji first) once it's on the page
     if (A.Lot) setTimeout(() => A.Lot.mount(document.querySelector('.onboard')), 0);
-    return `<div class="onboard join">
+    return `<div class="onboard join">${A.Auth && A.Auth.topBtns ? A.Auth.topBtns() : ''}
       <div class="ob-art" aria-hidden="true"><span class="star8 gold big"></span><span class="star8 lapis"></span><span class="star8 jade sm"></span><span class="star8 rubric xs"></span></div>
       <div class="ob-card">
-        <small class="eyebrow">${circle ? esc(circle) : L('حلقة قراءة', 'A reading circle')}${n ? ' • ' + L.count(n, 'member') : ''}</small>
-        <h1>${L('نقرأ سوا', 'Read Together')}</h1>
-        <p class="lead">${L('كتاب واحد، ورد صغير كل يوم، وصحابك معاك على نفس الصفحة.', 'One book, a small portion a day, and your friends on the same page.', 'كتاب واحد، وورد صغير كل يوم، وأصدقاؤك معك على الصفحة نفسها.')}</p>
-        <ul class="ob-feats">
-          <li>${icon('books')}<span>${L('اقرا ملف PDF هنا', 'Read the PDF here', 'اقرأ ملف PDF هنا')}</span></li>
-          <li>${icon('hl')}<span>${L('ظلّل وعلّق سوا', 'Highlight together', 'ظلّلوا وعلّقوا معًا')}</span></li>
-          <li>${icon('flame')}<span>${L('سلسلة ومهام', 'Streaks & quests', 'سلسلة ومهام')}</span></li>
-        </ul>
+        ${n ? `<small class="eyebrow">${L.count(n, 'member')}</small>` : ''}
+        <h1 class="ob-circle${circle && circle.length > 18 ? ' long' : ''}">${circle ? `<bdi>${esc(circle)}</bdi>` : L('حلقة قراءة', 'A reading circle', 'حلقة قراءة')}</h1>
         ${canJoin
           ? `<form id="join-form" class="ob-form">
-          <label for="join-name">${L('اسمك اللي صحابك هيشوفوه', 'The name your friends will see', 'الاسم الذي سيراه أصدقاؤك')}</label>
+          <label for="join-name">${L('اسمك', 'Your name', 'اسمك')}</label>
           <input id="join-name" maxlength="40" required autocomplete="nickname" dir="auto" value="${esc(pname)}" placeholder="${L('مثلا: محمود', 'e.g. Sam', 'مثلًا: محمود')}">
-          <span class="lbl">${L('اختار شخصيتك', 'Pick your character', 'اختر شخصيتك')} <small>${L('(تقدر تغيّرها بعدين)', '(you can change it later)', '(يمكنك تغييرها لاحقًا)')}</small></span>
-          <div class="emo" role="radiogroup">${(V.firstMarks ? V.firstMarks() : V.EMOJI.slice(0, 16)).map((e) => `<button type="button" class="emo-b char" data-emo="${e}" role="radio" aria-checked="false" aria-label="${e}">${A.Lot ? `<i class="lot" data-lot="${A.Lot.code(e)}" data-key="ob-${A.Lot.code(e)}" data-fb="${e}"></i>` : e}</button>`).join('')}</div>
-          <button class="btn big full" type="submit">${L('انضم للحلقة', 'Join the circle', 'انضم إلى الحلقة')}</button>
+          <span class="lbl">${L('اختار شخصيتك', 'Pick your character', 'اختر شخصيتك')}</span>
+          <div class="emo" role="radiogroup">${(V.firstMarks ? V.firstMarks() : V.EMOJI.slice(0, 16)).map((e) => `<button type="button" class="emo-b char${e === pickedEmoji ? ' on' : ''}" data-emo="${e}" role="radio" aria-checked="${e === pickedEmoji}" aria-label="${e}">${A.Lot ? `<i class="lot" data-lot="${A.Lot.code(e)}" data-key="ob-${A.Lot.code(e)}" data-fb="${e}"></i>` : e}</button>`).join('')}</div>
+          <button class="btn big full${pname.trim() && pickedEmoji ? '' : ' wait'}" type="submit">${L('انضم للحلقة', 'Join the circle', 'انضم إلى الحلقة')}</button>
         </form>`
           : `<div class="ro-note">${icon('eye')}<p>${L('مش قادر تكتب في الحلقة دي دلوقتي. اطلب لينك دعوة جديد من صاحب الحلقة.', 'You cannot write in this circle right now. Ask the owner for a new invite link.', 'لا يمكنك الكتابة في هذه الحلقة الآن. اطلب رابط دعوة جديدًا من صاحب الحلقة.')}</p><button class="btn ghost" data-act="view-only">${L('اتفرّج بس', 'Just look around', 'تصفّح فقط')}</button></div>`}
+        <ul class="ob-feats">
+          <li class="f-lapis">${icon('books')}<span>${L('كتاب PDF', 'PDF book', 'كتاب PDF')}</span></li>
+          <li class="f-rose">${icon('hl')}<span>${L('ظلّل وعلّق', 'Mark & note', 'ظلّل وعلّق')}</span></li>
+          <li class="f-gold">${icon('flame')}<span>${L('سلسلة ومهام', 'Streaks & quests', 'سلسلة ومهام')}</span></li>
+        </ul>
       </div>
     </div>`;
   };
   let pickedEmoji = '';
+  /* The language or theme button on the join screen (auth.js, the same as on sign-in): drawn again at once in the
+     new language or theme, keeping the name typed so far and the character picked. */
+  V.redrawJoin = () => {
+    const app = document.getElementById('app');
+    const nm = document.getElementById('join-name');
+    const typed = nm ? nm.value : null;
+    app.innerHTML = V.screens.onboard();
+    const nm2 = document.getElementById('join-name');
+    if (nm2 && typed != null) nm2.value = typed;
+    const form = document.getElementById('join-form');
+    if (form) joinReady(form);
+  };
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button.emo-b');
     if (!b || b.getAttribute('aria-disabled') === 'true') return; // a locked character is not picked (play.js says when it opens)
@@ -1196,6 +1342,18 @@
       x.classList.toggle('on', x.dataset.emo === pickedEmoji);
       x.setAttribute('aria-checked', String(x.dataset.emo === pickedEmoji));
     });
+    joinReady(form);
+  });
+  // climb 52 r6: «انضم للحلقة» rests at a quieter tint until a name and a character are both there (it still joins the
+  // same way: a name is required, the character is not)
+  const joinReady = (form) => {
+    const btn = form.querySelector('button[type=submit]');
+    const nm = form.querySelector('#join-name');
+    if (btn && nm) btn.classList.toggle('wait', !(nm.value.trim() && pickedEmoji));
+  };
+  document.addEventListener('input', (e) => {
+    const form = e.target.id === 'join-name' && e.target.closest('#join-form');
+    if (form) joinReady(form);
   });
   document.addEventListener('submit', async (e) => {
     if (e.target.id !== 'join-form') return;

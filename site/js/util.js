@@ -264,7 +264,11 @@
     ['#3c6b2a', '#e8f5c8'],
     ['#14576b', '#ffe3a3'],
   ];
-  U.spineOf = (s) => U.SPINES[U.hash(String(s || '')) % U.SPINES.length];
+  // a made-up cover and its spine (by title): twelve hues, no two alike (U.SPINES has two teals, which made most of
+  // the shelf one colour, shelf-r7-7): blue, green, rust, plum, teal, ochre, slate, wine, olive, walnut, indigo,
+  // sky. U.SPINES stays as it is: members' colours come from it (D.color)
+  U.COVERS = [...U.SPINES.slice(0, 9), ['#6e4426', '#f8dfb8'], ['#4a3d8f', '#e4ddff'], ['#2f6fa8', '#fff3cf']];
+  U.spineOf = (s) => U.COVERS[U.hash(String(s || '')) % U.COVERS.length];
 
   U.col = (c, d = '#f5c542') => (/^#[0-9a-f]{3,8}$/i.test(String(c || '')) ? c : d);
   U.isArabic = (s) => /[؀-ۿ]/.test(String(s || ''));
@@ -283,7 +287,10 @@
     down: '<path d="M5 9l7 7 7-7"/>',
     sort: '<path d="M8 20V4M4 8l4-4 4 4"/><path d="M16 4v16M12 16l4 4 4-4"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    headphones: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3.5" y="14" width="4.5" height="6.5" rx="1.6"/><rect x="16" y="14" width="4.5" height="6.5" rx="1.6"/>',
     check: '<path d="m5 12.5 4.2 4.2L19 7"/>',
+    headphones: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3.5" y="14" width="4.5" height="6.5" rx="1.8"/><rect x="16" y="14" width="4.5" height="6.5" rx="1.8"/>',
+    userAdd: '<circle cx="10" cy="8" r="3.4"/><path d="M3.5 20c.7-3.6 3.3-5.8 6.5-5.8 1.5 0 2.8.4 3.9 1.2"/><path d="M18 14v6M15 17h6"/>',
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
     flame: '<path d="M12 3c.6 3.2 4.8 5.2 4.8 10a4.8 4.8 0 1 1-9.6 0c0-2.3 1.2-3.8 2.4-4.8.2 1.6.9 2.6 2 3 0-3.2-.7-5.6.4-8.2z"/>',
     heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
@@ -303,8 +310,13 @@
     send: '<path d="M4.5 4.5 20.5 12l-16 7.5L7.5 12z"/><path d="M7.5 12H13"/>',
     trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H4.5c0 3 1.5 4.5 3.7 4.8M16 6h3.5c0 3-1.5 4.5-3.7 4.8"/><path d="M12 13v3.5M8.5 20h7l-.8-3.5h-5.4z"/>',
     chest: '<path d="M4 10h16v9H4z"/><path d="M4 10c0-3 2-5 5-5h6c3 0 5 2 5 5"/><path d="M10 10v3h4v-3"/>',
+    // a clapping hand with motion (climb 52 r2: the cheer pills, the inbox's cheer badge, the cheer quest); `clap` is
+    // the same drawing since final-p-7
+    cheer: '<path d="M6.4 9.6 4.6 7.8a1.3 1.3 0 0 1 1.9-1.8l4.3 4.3"/><path d="M8.5 6.3 7.6 5.4a1.3 1.3 0 0 1 1.9-1.9l5.3 5.3"/><path d="M12.6 7 15 9.4V7.2a1.4 1.4 0 0 1 2.8 0v5.3a7.2 7.2 0 0 1-12.3 5.1L3.3 15.4a1.3 1.3 0 0 1 1.9-1.9l1.8 1.8"/><path d="M19.5 3.2 20.4 2M21.2 6.5l1.3-.5M17.6 2.4l.1-1.4"/>',
     hand: '<path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V12"/><path d="M11 11V5a1.5 1.5 0 0 1 3 0v6"/><path d="M14 11V6.5a1.5 1.5 0 0 1 3 0V14c0 3.6-2.4 6.5-6 6.5-2.6 0-4.1-1.3-5.3-3.5L4 13.6a1.5 1.5 0 0 1 2.5-1.6L8 14"/>',
-    clap: '<path d="m7 12 4.5-4.5a1.4 1.4 0 0 1 2 2L10 13"/><path d="m9.5 9.5 3.8-3.8a1.4 1.4 0 0 1 2 2l-4 4"/><path d="m12.5 11 2.6-2.6a1.4 1.4 0 0 1 2 2l-5 5a5 5 0 0 1-7-7l1.4-1.4"/><path d="M17 3.5 18 2M20 6.5l1.6-.6M19.5 4l1.5-1.5"/>',
+    // final-p-7: one drawing for «تشجيع» everywhere: `clap` (badges, firsts, the member menu, «التقدّم», the profile)
+    // draws the waving hand of `cheer` (Today's cheers, the inbox, the quest), set after this list; me-r3-11's two
+    // raised hands read as two thin shapes at 20px
     sparkle: '<path d="M12 3c.8 4.2 2.8 6.2 7 7-4.2.8-6.2 2.8-7 7-.8-4.2-2.8-6.2-7-7 4.2-.8 6.2-2.8 7-7z"/><path d="M19 15.5c.3 1.6 1 2.3 2.5 2.5-1.5.3-2.2 1-2.5 2.5-.3-1.5-1-2.2-2.5-2.5 1.5-.2 2.2-.9 2.5-2.5z"/>',
     calendar: '<path d="M4 6h16v14H4z"/><path d="M4 10h16M8 3.5v4M16 3.5v4"/>',
     edit: '<path d="m4 20 1-4L16.5 4.5l3 3L8 19z"/>',
@@ -334,6 +346,8 @@
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
     layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
     filter: '<path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/>',
+    // three sliders: «خيارات تانية» in the share-picture sheet (notes-r6-10; the gear read as a sun / the theme)
+    sliders: '<path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>',
     refresh: '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/>',
     bell: '<path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
     snow: '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/><path d="m9.5 4.5 2.5 2 2.5-2M9.5 19.5l2.5-2 2.5 2"/>',
@@ -344,9 +358,21 @@
     logout: '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M15 8l4 4-4 4"/><path d="M19 12H9.5"/>',
     camera: '<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.4-2h5.8l1.4 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.8" r="3.4"/>',
     image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="9.5" r="1.7"/><path d="m4 17 5-5 4 4 2.5-2.5L20 18"/>',
+    // a painter's palette: «غيّر علامتك» in Settings
+    palette: '<path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-.9.7-1.6 1.6-1.6h2.2a3.9 3.9 0 0 0 3.9-3.9C20.5 7 16.7 3.5 12 3.5z"/><circle cx="7.6" cy="11.2" r="1"/><circle cx="9.8" cy="7.4" r="1"/><circle cx="14.3" cy="7.4" r="1"/>',
+    // Settings' sounds, vibration and throws
+    speaker: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+    vibrate: '<rect x="8" y="4" width="8" height="16" rx="1.8"/><path d="M11 17h2"/><path d="M4.5 9v6M19.5 9v6M2 10.5v3M22 10.5v3"/>',
+    gift: '<rect x="4" y="9" width="16" height="4" rx="1"/><path d="M5.5 13v7h13v-7M12 9v11"/><path d="M12 9C10.5 5.5 6.5 5 6.5 7.5S10 9 12 9zM12 9c1.5-3.5 5.5-4 5.5-1.5S14 9 12 9z"/>',
+    // Settings › صفحة الكتاب: a phone turning sideways («اقترح القراية بالعرض») and a side panel («الأدوات بالعرض»)
+    rotate: '<rect x="7.5" y="11.5" width="13.5" height="8.5" rx="1.8"/><path d="M18 16h.01"/><path d="M3.5 14V9.5a4 4 0 0 1 4-4h5"/><path d="m10 3 2.5 2.5L10 8"/>',
+    panel: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15"/><path d="M17 8.5h1M17 11.5h1M17 14.5h1"/>',
+    // Settings › «الأرقام» (climb52 settings-r5-4: it shared the list icon with «حط عناوين للفهرس»)
+    hash: '<path d="M10 4 8 20M16 4l-2 16M5 9h15M4 15h15"/>',
     // a stack of pictures: the book's «الصور» (the reader's bar)
     images: '<path d="M7 7V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2"/><rect x="3" y="7" width="14" height="14" rx="2"/><circle cx="7.6" cy="11.4" r="1.4"/><path d="m3.5 18.6 4.2-4 3.1 2.9 2-1.9 3.7 3.4"/>',
   };
+  P.clap = P.cheer; // final-p-7
   U.icon = (name, cls = '') =>
     `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${P[name] || ''}</svg>`;
 
@@ -451,8 +477,18 @@
       };
     });
     const t0 = performance.now();
+    // With a bottom sheet open (a celebration opens right after its confetti), the canvas moves into that sheet's
+    // layer, between the scrim and the sheet: over the scrim in full colour, falling around the sheet, never over its
+    // header, ✕, title, words or buttons (a moved canvas keeps its drawing)
+    const seat = () => {
+      const wraps = document.querySelectorAll('#layers > .sheet-wrap:not(.side):not(.top)');
+      const wrap = wraps[wraps.length - 1];
+      const sheet = wrap && wrap.querySelector(':scope > .sheet');
+      if (sheet && c.parentNode !== wrap) wrap.insertBefore(c, sheet);
+    };
     const step = (t) => {
       const el = t - t0;
+      if (c.parentNode === document.body) seat();
       ctx.clearRect(0, 0, W, H);
       for (const p of parts) {
         p.vy += 0.42 * dpr;

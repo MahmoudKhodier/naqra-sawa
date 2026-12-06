@@ -61,7 +61,7 @@ These are referred to from other strings, so they keep exactly this wording.
 | بعدين | لاحقًا | Later |
 | دوّر على تحديث | ابحث عن تحديث | Check for updates |
 | هات مراجعاتي | اجلب مراجعاتي | Get my reviews |
-| قرأناه سوا | قرأناه معًا | Read together |
+| قريناه سوا | قرأناه معًا | Read together |
 | اخفي شريط الساعة وقت القراية | أخفِ شريط الساعة أثناء القراءة | Hide the clock bar while reading |
 | صحابك | أصدقاؤك | your friends |
 | اعزم | ادعُ | Invite |

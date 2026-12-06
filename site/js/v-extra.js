@@ -14,13 +14,7 @@
     const chest = document.querySelector('.sheet.celebrate .chest-open');
     if (!chest) return;
     chest.innerHTML = '<i class="lot" data-lot="1f381" data-key="chest-prize" data-fb="🎁"></i>';
-    const wisdom = chest.parentElement.querySelector('.wisdom');
-    if (wisdom) {
-      const label = document.createElement('small');
-      label.className = 'chest-wisdom-label';
-      label.textContent = L('كلمة تاخدها معاك', 'A thought to keep', 'كلمة تحتفظ بها');
-      wisdom.prepend(label);
-    }
+    // the saying opens its own card (no label over it), its author under it
     if (A.Lot) A.Lot.mount(chest);
   };
 
@@ -32,9 +26,10 @@
     return r ? L(`${L.count(h, 'hour')} و${L.count(r, 'minute')}`, `${h} h ${r} min`) : L.count(h, 'hour');
   };
 
-  /* Short, for tiles: «٢ س ١٧ د», «٤٥ د», "2h 17m". */
+  /* Short, for tiles: «٢ س ١٧ د», «٤٥ د», "2h 17m"; from 10 hours on the hours alone («١٢ س», «١٢٨ س»). */
   L.durShort = (secs) => {
     const m = Math.round((secs || 0) / 60);
+    if (m >= 600) return L(`${L.num(Math.round(m / 60))} س`, `${Math.round(m / 60)}h`, `${L.num(Math.round(m / 60))} س`);
     const h = Math.floor(m / 60), r = m % 60;
     if (!h) return L(`${L.num(Math.max(m, secs ? 1 : 0))} د`, `${Math.max(m, secs ? 1 : 0)}m`, `${L.num(Math.max(m, secs ? 1 : 0))} د`);
     return r ? L(`${L.num(h)} س ${L.num(r)} د`, `${h}h ${r}m`, `${L.num(h)} س ${L.num(r)} د`) : L(`${L.num(h)} س`, `${h}h`, `${L.num(h)} س`);
@@ -175,11 +170,12 @@
 
   /* ---------- reading-plan presets ---------- */
   V.planPresets = (pages) => [
-    { id: 'khatma30', t: L('ختمة في ٣٠ يوم', 'Finish in 30 days', 'ختمة في ٣٠ يومًا'), apply: (st) => Object.assign(st, { mode: 'end', every: 1, end: U.addDays(st.start, 29) }) },
-    { id: 'p10', t: L('١٠ صفحات كل يوم', '10 pages a day'), apply: (st) => Object.assign(st, { mode: 'per', every: 1, per: Math.min(10, pages) }) },
-    { id: 'p20', t: L('٢٠ صفحة كل يوم', '20 pages a day'), apply: (st) => Object.assign(st, { mode: 'per', every: 1, per: Math.min(20, pages) }) },
-    { id: 'w2', t: L('الكتاب في أسبوعين', 'The book in 2 weeks'), apply: (st) => Object.assign(st, { mode: 'end', every: 1, end: U.addDays(st.start, 13) }) },
+    // two full rows on a phone, nothing cut at the edge (notes-r5-4): by time first, then pages a day
+    { id: 'khatma30', t: L('في شهر', 'In a month', 'في شهر'), apply: (st) => Object.assign(st, { mode: 'end', every: 1, end: U.addDays(st.start, 29) }) },
+    { id: 'w2', t: L('في أسبوعين', 'In 2 weeks', 'في أسبوعين'), apply: (st) => Object.assign(st, { mode: 'end', every: 1, end: U.addDays(st.start, 13) }) },
     { id: 'weekly', t: L('ورد أسبوعي', 'A portion a week'), apply: (st) => Object.assign(st, { mode: 'end', every: 7, end: U.addDays(st.start, 7 * Math.max(1, Math.ceil(pages / 50)) - 1) }) },
+    { id: 'p10', t: L('١٠ ص في اليوم', '10 p. a day', '١٠ ص يوميًا'), apply: (st) => Object.assign(st, { mode: 'per', every: 1, per: Math.min(10, pages) }) },
+    { id: 'p20', t: L('٢٠ ص في اليوم', '20 p. a day', '٢٠ ص يوميًا'), apply: (st) => Object.assign(st, { mode: 'per', every: 1, per: Math.min(20, pages) }) },
   ];
 
   /* ---------- streak protection notices (called from V.celebrate) ---------- */

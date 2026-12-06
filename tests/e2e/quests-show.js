@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * Round 43, part «show»: how the daily quests show.
- * - Today's row names the next quest («الجاية: …», one line), keeps the steps and the tap.
+ * - Today's row names a quest to do (one line, no label; not the card's own reading quest), keeps the steps and the tap.
  * - A slim toast for each quest done («✓ مهمة: … — فاضل اتنين للصندوق»), none on load, none for the last one
  *   (the «all three» toast says it).
  * - The chest opens once on all my phones (priv.chestSeen; chest:<me> still read and written for older apps).
@@ -144,9 +144,10 @@ const ctx = {};
         };
       });
       const q = await quests(a);
-      const first = q.find((x) => !x.bonus && !x.done);
+      // climb 52: the portion's quest is the card's read button right above: the row names the next other one
+      const first = q.find((x) => !x.bonus && !x.done && x.id !== 'wird' && x.id !== 'catch');
       assert(r.act === 'quests' && /مهام النهارده/.test(r.t), 'row: ' + JSON.stringify(r));
-      assert(/^الجاية: /.test(r.next) && r.next.includes(first.text), `next: ${r.next} / ${first.text}`);
+      assert(!/الجاية/.test(r.next) && r.next.trim() === first.text.trim(), `next: ${r.next} / ${first.text}`);
       assert(r.steps === 3 && /٠ من ٣/.test(r.n), 'steps/count: ' + JSON.stringify(r));
       assert(r.ws === 'nowrap' && r.ov === 'ellipsis' && r.h < 24 && r.fits, 'one line: ' + JSON.stringify(r));
       assert(r.rowH >= 44, 'row height ' + r.rowH);
@@ -167,7 +168,7 @@ const ctx = {};
         const nx = row.querySelector('.qr-next');
         if (nx) nx.remove();
         row.querySelector('.qr-t').textContent = 'مهام النهارده 🌴';
-        row.querySelector('.qr-n').textContent = 'الصندوق اتفتح ✓';
+        row.querySelector('.qr-n').textContent = '✓ الصندوق اتفتح';
         row.style.width = '358px';
         row0.after(row);
         const box = (el) => el.getBoundingClientRect();
@@ -228,7 +229,7 @@ const ctx = {};
       return t[0].t.trim();
     });
 
-    await step('The last one: only «خلّصت مهام النهارده!», no tick; the row says «افتح الصندوق!»', async () => {
+    await step('The last one: only «مهام النهارده خلصت», no tick; the row says «افتح الصندوق!»', async () => {
       await a.evaluate(() => (window.__toasts.length = 0));
       await a.evaluate(async (bid) => {
         const { D, U, S } = window.A;
@@ -238,13 +239,21 @@ const ctx = {};
         await D.saveProg(bid, (c) => ({ seen: U.rangesAdd(c.seen, pages), done: Object.assign({}, c.done, { [w.id]: U.nowIso() }) }));
       }, ctx.bookId);
       await until(a, 'all three', () => window.A.Q.core().every((x) => x.done));
-      await until(a, 'the all-three toast', () => window.__toasts.some((x) => /خلّصت مهام النهارده/.test(x.t)));
+      // the toast waits while a sheet is open (a level-up the portion brings): close it, as the member would
+      await until(a, 'the all-three toast', () => {
+        for (const sh of window.A.V.sheets.slice()) {
+          (window.__closedSheets = window.__closedSheets || []).push(sh.el.getAttribute('aria-label'));
+          sh.close();
+        }
+        return window.__toasts.some((x) => /مهام النهارده خلصت/.test(x.t));
+      });
       await T(800);
       const t = await toasts(a);
       assert(!t.some((x) => /qtick/.test(x.cls)), 'a tick for the last one: ' + JSON.stringify(t));
       await until(a, 'row ready', () => !!document.querySelector('.home .qrow.ready[data-act="chest"]'));
       const r = await a.evaluate(() => ({ t: document.querySelector('.home .qrow .qr-t').textContent, next: !!document.querySelector('.home .qrow .qr-next') }));
       assert(/افتح الصندوق/.test(r.t) && !r.next, 'row: ' + JSON.stringify(r));
+      return 'sheets closed first: ' + JSON.stringify(await a.evaluate(() => window.__closedSheets || []));
     });
 
     await step('The chest opens once: kept in my private doc and in chest:<me>; a saying of about forty', async () => {
@@ -391,10 +400,10 @@ const ctx = {};
         window.A.L.set('en');
         window.A.V.render();
       });
-      await until(a, 'English next line', () => /^Next: /.test(((document.querySelector('.home .qrow .qr-next') || {}).textContent) || ''));
+      await until(a, 'English next line', () => /^Read 500 pages/.test(((document.querySelector('.home .qrow .qr-next') || {}).textContent) || ''));
       const en = await a.textContent('.home .qrow .qr-next');
       await a.evaluate(() => (window.A.L.set('ar'), window.A.V.render()));
-      await until(a, 'فصحى next line', () => /^التالية: /.test(((document.querySelector('.home .qrow .qr-next') || {}).textContent) || ''));
+      await until(a, 'فصحى next line', () => /^اقرأ ٥٠٠/.test(((document.querySelector('.home .qrow .qr-next') || {}).textContent) || ''));
       const ar = await a.textContent('.home .qrow .qr-next');
       await a.evaluate(() => (window.A.L.set('eg'), window.A.V.render()));
       const errs = [...(a.__errors || []), ...(b.__errors || []), ...((a2 && a2.__errors) || [])].filter((e) => !/favicon|fonts|404/.test(e));

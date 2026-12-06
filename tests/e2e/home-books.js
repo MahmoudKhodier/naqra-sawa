@@ -5,7 +5,7 @@
  *     (a lock on the tab, their own card: «لوحدي», ٪, one read button, no path / late row / race); a tap switches the
  *     card and «مين وصل فين» in place; the pick is kept on this phone, back to the book due first when it ends;
  *   - F1 the calm card (round 36, Neon's «خطوتك دلوقتي» + Fable's whole-book bar: no «متأخر» and no red on it,
- *     three lines beside the cover, the «فاضل» line counts this portion only, the bar «N ورد ورا ضهرك 💪», one calm
+ *     three lines beside the cover, the «فاضل» line counts this portion only, the bar (today-o-2: no «N ورد ورا ضهرك» under it, only «✓ مع الحلقة» when I am), one calm
  *     row «الحلقة في الورد N • خطة اللحاق ›» that opens the sheet with the count and what left the card;
  *     «الخطة في الورد N» when the whole circle is behind the plan; ⚡ on the late book's tab); F2 «كتبنا» says late in portions; F3 «الأوراد كلها» opens with the current
  *     portion near the far edge; F4 the numbers over the grid are inside it; F5 «مين وصل فين» names its book.
@@ -160,7 +160,8 @@ async function pic(p, name, sel) {
       });
       assert(!red.length, 'red on the card: ' + red.slice(0, 4).join(' | '));
       // beside the cover: the title, «الورد ٣ • ص ٩–١٢» with a quiet ٪ chip, ONE status line (this portion only)
-      assert(/^الورد ٣ • ص ٩–١٢/.test(await txt(a, '.hero .hi-w')) && (await a.$('.hero .hi-w .pct-chip')), 'portion line: ' + (await txt(a, '.hero .hi-w')));
+      // climb 52 r2: the ٪ chip is the book's: it sits at the end of the whole-book bar, not on the portion's line
+      assert(/^الورد ٣ • ص ٩–١٢$/.test(await txt(a, '.hero .hi-w')) && (await a.$('.hero .wbar .pct-chip')), 'portion line: ' + (await txt(a, '.hero .hi-w')));
       const st = await txt(a, '.hero .hi-st');
       // portion 3 is pages 9–12, pages 9–10 read: 2 left (not the 16+ pages of the 4 late portions)
       assert(/فاضل صفحتين/.test(st) && !/تلحق/.test(st), 'status line: ' + st);
@@ -169,9 +170,10 @@ async function pic(p, name, sel) {
       assert(!(await a.$('.hero .wpath')) && !(await a.$('.hero .wp-n')), 'the dots are still there');
       const bar = await a.evaluate(() => {
         const q = (s) => document.querySelector(s);
-        return { cap: q('.hero .wbar .wb-cap').textContent.replace(/\s+/g, ' ').trim(), fill: q('.hero .wb-fill').style.width, me: !!q('.hero .wb-me .av'), flag: (q('.hero .wb-o') || { style: { getPropertyValue: () => '' } }).style.getPropertyValue('--x'), faces: document.querySelectorAll('.hero .wb-o .av').length, flagOld: !!q('.hero .wb-flag'), go: q('.hero .wbar').dataset.go, label: q('.hero .wbar').getAttribute('aria-label') };
+        return { cap: (q('.hero .wbar .wb-cap') || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim(), fill: q('.hero .wb-fill').style.width, me: !!q('.hero .wb-me .av'), flag: (q('.hero .wb-o') || { style: { getPropertyValue: () => '' } }).style.getPropertyValue('--x'), faces: document.querySelectorAll('.hero .wb-o .av').length, flagOld: !!q('.hero .wb-flag'), go: q('.hero .wbar').dataset.go, label: q('.hero .wbar').getAttribute('aria-label') };
       });
-      assert(/^وردين ورا ضهرك 💪$/.test(bar.cap), 'bar caption: ' + bar.cap);
+      // today-o-2 (owner): no «وردين ورا ضهرك» under the bar, and behind the circle no «مع الحلقة» either: no row at all
+      assert(bar.cap === '' && !(await a.$('.hero .wb-cap')), 'bar caption: ' + bar.cap);
       // the others on the bar, each at their portion (owner, 2026-12-01; was one 👥 mark): سارة on portion 7
       assert(bar.fill === '20%' && bar.me && bar.flag === '60%' && bar.faces === 1 && !bar.flagOld && bar.go === 'book-' + B1, 'bar: ' + JSON.stringify(bar));
       assert(/الحلقة في الورد ٧/.test(bar.label), 'bar label: ' + bar.label);
@@ -221,9 +223,11 @@ async function pic(p, name, sel) {
       // سارة's face sits where she really is: on page 3, inside the first portion (by the page, round 42), behind me
       const flag = await a.evaluate(() => ((document.querySelector('.hero .wb-o') || { style: { getPropertyValue: () => '' } }).style.getPropertyValue('--x')));
       assert(parseFloat(flag) > 0 && parseFloat(flag) < 10, 'سارة on the bar: ' + flag + ' / ' + (await a.evaluate(() => document.querySelector('.hero .wbar').outerHTML.slice(0, 400))));
-      const who = await txt(a, '.hero .wb-who');
-      assert(/مفيش حد قدامك/.test(who) && /سارة.*وراك/.test(who), 'who line: ' + who);
-      assert(/إنت مع الحلقة/.test(await txt(a, '.hero .wb-cap')), 'with the circle where it really is: ' + (await txt(a, '.hero .wb-cap')));
+      // climb 52: who is ahead / behind left the card for «مين وصل فين»; the bar's label still says it
+      assert(!(await a.$('.hero .wb-who')), 'the who line is still on the card');
+      const who = await a.getAttribute('.hero .wbar', 'aria-label');
+      assert(/مفيش حد قدامك/.test(who) && /سارة.*وراك/.test(who), 'who in the bar label: ' + who);
+      assert(/مع الحلقة$/.test(await txt(a, '.hero .wb-cap')), 'with the circle where it really is: ' + (await txt(a, '.hero .wb-cap')));
       await a.click('.hero .cu-row');
       await a.waitForSelector('.sheet .cu');
       assert(/عشان تلحق الخطة في الورد ٧/.test(await txt(a, '.sheet .cu-lead')), 'sheet lead: ' + (await txt(a, '.sheet .cu-lead')));
@@ -251,19 +255,19 @@ async function pic(p, name, sel) {
       }, [B1, mine.page + 3]);
       await until(a, 'سارة moved on', ([id, page]) => (window.A.D.prog(id, [...window.A.S.members.keys()].find((u) => u !== window.A.S.me)) || {}).last === page, [B1, mine.page + 3]);
       await home(a);
-      const who = await txt(a, '.hero .wb-who');
+      const who = await a.getAttribute('.hero .wbar', 'aria-label');
       const her = await a.evaluate((id) => { const { G, S, D } = window.A; const u = [...S.members.keys()].find((x) => x !== S.me); return { pl: G.placeOf(S.books.get(id), u), prog: D.prog(id, u), ws: G.wirds(S.books.get(id)).map((w) => [w.from, w.to]) }; }, B1);
       await pic(a, 'r42-bar-ahead', '.hero');
       assert(/سارة.*قدامك بـ٣ صفحات/.test(who), 'who line: ' + who + ' (me ' + JSON.stringify(mine) + ' her ' + JSON.stringify(her) + ')');
       const xs = await a.evaluate(() => ({ me: parseFloat(document.querySelector('.hero .wb-me').style.getPropertyValue('--x')), her: parseFloat(document.querySelector('.hero .wb-o').style.getPropertyValue('--x')) }));
       assert(xs.her > xs.me, 'سارة not ahead on the bar: ' + JSON.stringify(xs));
       await pic(a, 'r42-bar-ahead', '.hero');
-      // the book page: her face on the bar and «⁨سارة⁩ في ص N»
+      // the book page: her face on the bar, read out as «سارة في ص N» (no names line under it since book-r1-2)
       await a.evaluate((id) => window.A.V.go('book-' + id), B1);
       await a.waitForSelector('.bp-card .bp-track');
       const faces = await a.$$eval('.bp-card .bp-track .wb-o .av', (e) => e.length);
-      const line = await txt(a, '.bp-card .bp-who');
-      assert(faces === 1 && /سارة/.test(line) && /في ص/.test(line), 'book page: ' + faces + ' / ' + line);
+      const line = await a.$eval('.bp-card .bp-track .wb-o', (e) => e.getAttribute('aria-label') || '');
+      assert(faces === 1 && /سارة/.test(line) && /في ص/.test(line) && !(await a.$('.bp-card .bp-who')), 'book page: ' + faces + ' / ' + line);
       await pic(a, 'r42-book-page', '.bp-card');
       // the circle ⋯: «اخرج من الحلقة» last, opening the owner's «مين يمسك الحلقة بعدك؟»
       await a.evaluate(() => window.A.V.go('circle'));
@@ -352,9 +356,12 @@ async function pic(p, name, sel) {
       assert((await txt(a, '.race .rc-book bdi')) === 'اللص والكلاب', 'race book: ' + (await txt(a, '.race .rc-book bdi')));
       assert(!(await a.$('.hero .tag.late')) && !(await a.$('.hero .cu-row')), 'late things on the book on time');
       // on time (portion 1 of 8, due tomorrow): no row; the bar with nothing done yet says something kind
-      const cap = await txt(a, '.hero .wb-cap');
-      assert(/أول ورد هيبقى ورا ضهرك قريب/.test(cap), 'bar caption at 0: ' + cap);
-      assert(/ميعاده بكرة/.test(await txt(a, '.hero .hi-st')), 'due line: ' + (await txt(a, '.hero .hi-st')));
+      // nothing done yet: no caption (or only «مع الحلقة»)
+      const cap = (await a.$('.hero .wb-cap')) ? await txt(a, '.hero .wb-cap') : '';
+      assert(!/ورا ضهرك/.test(cap), 'bar caption at 0: ' + cap);
+      // climb 52: the card's line is one fact, the pages left; when it is due and how long are in the portion's sheet
+      const hs = await txt(a, '.hero .hi-st');
+      assert(/^فاضل/.test(hs) && !/ميعاده|قدامك|حوالي|•/.test(hs), 'status line: ' + hs);
       // «الأوراد كلها» follows too
       await a.click('[data-act="race-tab"][data-t="all"]');
       await a.waitForSelector(`.race[data-b="${B2}"] .rc-mx`);
@@ -487,10 +494,11 @@ async function pic(p, name, sel) {
         out.push(row);
         if (lang === 'en') assert(/^The (circle|plan) is on portion 14/.test(row) && /Catch-up plan/.test(row), 'en row: ' + row);
         else assert(/^(الحلقة|الخطة) في الورد ١٤/.test(row) && /خطة اللحاق/.test(row), 'ar row: ' + row);
-        const cap = await txt(a, '.hero .wb-cap');
+        // today-o-2 (owner): no count of portions under the bar; at most «✓ مع الحلقة»
+        const cap = (await a.$('.hero .wb-cap')) ? await txt(a, '.hero .wb-cap') : '';
         out.push(cap);
-        if (lang === 'en') assert(/^1 portion behind you 💪/.test(cap), 'en bar: ' + cap);
-        else assert(/^وراءك ورد واحد 💪/.test(cap), 'ar bar: ' + cap);
+        if (lang === 'en') assert(/^(With the circle)?$/.test(cap), 'en bar: ' + cap);
+        else assert(/^(مع الحلقة)?$/.test(cap), 'ar bar: ' + cap);
         await a.click('.hero .cu-row');
         await a.waitForSelector('.sheet .cu');
         const sh = await txt(a, '.sheet .cu');

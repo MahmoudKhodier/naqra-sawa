@@ -21,7 +21,7 @@
     return t ? L(t[1], t[2], t[3]) : k;
   };
   const STATUS = {
-    read: ['قرأته', 'Read'],
+    read: ['قريته', 'Read', 'قرأته'],
     reading: ['بقرأه', 'Reading', 'أقرؤه'],
     want: ['عايز أقرأه', 'Want to read', 'أريد قراءته'],
     dnf: ['سبته', 'Didn’t finish', 'لم أكمله'],
@@ -31,34 +31,6 @@
   V.shelfTagName = (k) => tagName(k);
   const PAGE = 80; // rows drawn at first; more come as you scroll
   const SPINES = 24; // the wooden shelf shows the first few only
-  // folded to one row («🔒 كتب بقراها لوحدي ›  + ضيف»), so the books show in the first screenful; a tap unfolds the help
-  let privateHelpOpen = false;
-  const shelfSections = (ctx) => {
-    const page = document.createElement('template');
-    page.innerHTML = V.sections('shelf', ctx);
-    const block = page.content.querySelector('#mylib');
-    if (!block) return page.innerHTML;
-    const title = block.querySelector('h2');
-    const help = block.querySelector('header p');
-    const add = block.querySelector('[data-act="my-add"]');
-    if (add) add.innerHTML = `${icon('plus')}${L('ضيف', 'Add', 'أضف')}`;
-    const header = block.querySelector('header');
-    if (title && help && header) {
-      header.outerHTML = `<div class="my-heading"><details class="my-help"${privateHelpOpen ? ' open' : ''}><summary>${title.outerHTML}${icon('fwd')}</summary>${help.outerHTML}</details>${add ? add.outerHTML : ''}</div>`;
-      if (block.querySelector('.my-empty')) block.classList.add('none');
-      block.querySelector('.my-empty')?.remove();
-    }
-    return page.innerHTML;
-  };
-  document.addEventListener('toggle', (e) => {
-    if (e.target.isConnected && e.target.matches && e.target.matches('.my-help')) privateHelpOpen = e.target.open;
-  }, true);
-  V.after = V.after || [];
-  let privateHelpVisited = false;
-  V.after.push((screen) => {
-    if (screen.querySelector('.my-help')) privateHelpVisited = true;
-    else if (privateHelpVisited) privateHelpOpen = false;
-  });
 
   /* Shelf items of a member, plus books finished together in the circle. */
   V.shelfItems = (uid) => {
@@ -96,6 +68,14 @@
     return /[\p{L}]/u.test(c) ? c : '#';
   };
   const yearOf = (it) => (/^\d{4}/.test(it.finished || '') ? it.finished.slice(0, 4) : '');
+  /* «١٠ السنة دي», «٢٬٨٧٥ صفحة» and «١ مع الحلقة»: on a friend's challenge card, and in my goal sheet. The year's
+     count is there while the ring shows the target (no goal yet, shelf-r3-5). */
+  const shelfNums = (all, yearN = null) => {
+    const pages = all.filter((x) => x.status === 'read').reduce((s2, x) => s2 + (+x.pages || 0), 0);
+    const tg = all.filter((x) => x.together).length;
+    return `${yearN ? `<span class="ss-n"><b>${L.num(yearN)}</b><small>${L('السنة دي', 'this year', 'هذا العام')}</small></span>` : ''}${pages ? `<span class="ss-n"><b>${L.num(pages)}</b><small>${L('صفحة', 'pages', 'صفحات')}</small></span>` : ''}${tg ? `<span class="ss-n"><b>${L.num(tg)}</b><small>${L('مع الحلقة', 'together', 'مع الحلقة')}</small></span>` : ''}`;
+  };
+  const yearDone = (all, year) => all.filter((x) => x.status === 'read' && String(x.finished || '').startsWith(year)).length;
 
   V.screens.shelf = (opts = {}) => {
     const uid = opts.uid && S.members.has(opts.uid) ? opts.uid : S.me;
@@ -107,7 +87,7 @@
     const year = String(new Date().getFullYear());
     const m = S.members.get(uid) || {};
     const goal = (m.goal && +m.goal[year]) || 0;
-    const doneYear = all.filter((x) => x.status === 'read' && String(x.finished || '').startsWith(year)).length;
+    const doneYear = yearDone(all, year);
     const inTab = all.filter((x) => x.status === tab);
     const q = String(opts.q || '').trim();
     const sort = opts.sort || 'recent';
@@ -125,8 +105,8 @@
       );
     const nFilters = (f.rating ? 1 : 0) + (f.tag ? 1 : 0) + (f.list ? 1 : 0);
     const lists = V.shelfLists(uid);
-    const tools = inTab.length > 6 || q || nFilters ? `<div class="shelf-tools"><label class="sh-search">${icon('search')}<input id="sh-q" type="search" dir="auto" placeholder="${L('دوّر بالاسم أو المؤلف…', 'Search title or author…', 'ابحث بالعنوان أو المؤلف…')}" value="${esc(q)}" aria-label="${L('دوّر في المكتبة', 'Search the shelf', 'ابحث في المكتبة')}"></label>
-        <select id="sh-sort" aria-label="${L('الترتيب', 'Sort')}">${[['recent', L('الأحدث', 'Recent')], ['title', L('بالاسم', 'Title', 'بالعنوان')], ['author', L('بالمؤلف', 'Author')], ['rating', L('بالتقييم', 'Rating')], ['pages', L('بالطول', 'Length')]].map(([k, t]) => `<option value="${k}" ${sort === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    const tools = inTab.length > 6 || q || nFilters ? `<div class="shelf-tools" id="sh-tools"><label class="sh-search">${icon('search')}<input id="sh-q" type="search" dir="auto" placeholder="${L('كتاب أو مؤلف', 'Book or author', 'كتاب أو مؤلف')}" value="${esc(q)}" aria-label="${L('دوّر في المكتبة', 'Search the shelf', 'ابحث في المكتبة')}"></label>
+        <span class="sh-sort"><select id="sh-sort" aria-label="${L('الترتيب', 'Sort')}">${[['recent', L('الأحدث', 'Recent')], ['title', L('بالاسم', 'Title', 'بالعنوان')], ['author', L('بالمؤلف', 'Author')], ['rating', L('بالتقييم', 'Rating')], ['pages', L('بالطول', 'Length')]].map(([k, t]) => `<option value="${k}" ${sort === k ? 'selected' : ''}>${t}</option>`).join('')}</select>${icon('down', 'sh-chev')}</span>
         <button class="ib round sh-filter${nFilters ? ' on' : ''}" data-act="shelf-filter" aria-label="${L('فلتر', 'Filter', 'تصفية')}">${icon('filter')}${nFilters ? `<i class="nv-b">${L.num(nFilters)}</i>` : ''}</button></div>` : '';
     const chips = [
       f.rating ? [`★ ${L.num(f.rating)}+`, 'rating'] : null,
@@ -135,45 +115,83 @@
     ].filter(Boolean);
     const active = chips.length ? `<div class="chips wrap sh-active">${chips.map(([t, k]) => `<button class="chip on" data-act="shelf-unfilter" data-k="${k}" aria-label="${L('شيل الفلتر', 'Remove filter', 'أزل التصفية')}"><span dir="auto">${esc(t)}</span>${icon('close')}</button>`).join('')}<span class="muted sm">${L.count(list.length, 'book')}</span></div>` : '';
     const listRow = lists.length && !f.list ? `<div class="chips sh-lists" role="list">${lists.slice(0, 12).map(([n, c]) => `<button class="chip" data-act="shelf-list-pick" data-list="${esc(n)}">${icon('layers')}<span dir="auto">${esc(n)}</span><small>${L.num(c)}</small></button>`).join('')}</div>` : '';
-    const pagesTotal = all.filter((x) => x.status === 'read').reduce((s2, x) => s2 + (+x.pages || 0), 0);
     const owners = D.memberIds();
     const shown = Math.max(PAGE, +opts.n || 0);
+    // while the empty shelf's «ضيف كتب قريتها» shows, the header's «+» is the neutral tile (one blue add, shelf-r3-11)
+    const quietAdd = mine && D.canWrite() && tab === 'read' && !list.length && !q && !nFilters;
+    // my own shelf: the challenge and «🔒 كتبي لوحدي» (one folded row) share one 44px row under the people
+    // (shelf-r6-1); the pages and «مع الحلقة» numbers are in the goal sheet. A friend's shelf keeps the full-width
+    // card with its numbers.
+    const mineSec = V.sections('shelf', { uid, mine, all }).trim();
+    const yearL = L(`تحدي ${L.num(+year, { useGrouping: false })}`, `${year} challenge`);
+    const sum = mineSec ? '' : `<button class="shelf-sum" ${mine && D.canWrite() ? 'data-act="set-goal"' : 'disabled'} aria-label="${yearL}">
+        ${/* the ring: the target until a goal is set (the count is on the «قريته» tab and in the goal sheet), then
+             the number alone (shelf-r3-5) */ ''}
+        ${V.ring(goal ? doneYear / goal : 0, goal ? `<b>${L.num(doneYear)}</b>` : icon('target'), doneYear >= goal && goal ? 'jade' : 'gold', 44)}
+        <span class="ss-goal"><b>${yearL}</b>${goal ? `<small>${doneYear >= goal ? L('حققت الهدف 🎉', 'Goal reached 🎉', 'حققت الهدف 🎉') : L(`الهدف ${L.count(goal, 'book')}`, `Goal: ${goal} books`, `الهدف ${L.count(goal, 'book', 'nom')}`)}</small>` : mine && D.canWrite() ? `<i class="ss-set">${L('حط هدف', 'Set a goal', 'حدد هدفًا')}</i>` : `<small>${L('مفيش هدف', 'No goal', 'لا هدف')}</small>`}</span>
+        ${shelfNums(all, goal ? null : doneYear)}
+      </button>`;
+    // the challenge: one line on a tile beside «🔒 كتبي لوحدي», under the people (the header is the title, ＋ and ⋯
+    // again, shelf-r6-1): the gold ring with the target (its arc fills towards the goal, jade once reached), then
+    // «حط هدف», or «٣ من ١٢» once there is a goal. «تحدي ٢٠٢٦» is the name of the sheet it opens (and its label here).
+    const won = goal && doneYear >= goal;
+    // before a goal: «حط هدف» (gold), once set its state «٣ من ١٢» («هدف ٢٠٢٦» looked the same either way,
+    // shelf-r7-16); the year is the sheet's title and the tile's name
+    const goalW = goal ? L.of(doneYear, goal) : D.canWrite() ? L('حط هدف', 'Set a goal', 'حدد هدفًا') : yearL;
+    const goalA = goal ? goalW : D.canWrite() ? L('حط هدف', 'Set a goal', 'حدد هدفًا') : '';
+    const pill = mineSec ? `<button class="shelf-sum ss-pill" ${D.canWrite() ? 'data-act="set-goal"' : 'disabled'} aria-label="${yearL}${goalA ? `: ${goalA}` : ''}" title="${yearL}">
+        ${V.ring(goal ? doneYear / goal : 0, icon('target'), won ? 'jade' : 'gold', 28)}
+        <span class="ss-goal"><b class="${won ? 'ss-won' : goal ? '' : D.canWrite() ? 'ss-cta' : ''}">${goalW}</b></span>
+      </button>` : '';
     return `<div class="shelfpage">
       <header class="page-head shelf-head"><h1>${mine ? L('مكتبتي', 'My shelf') : L(`مكتبة ${esc(D.name(uid))}`, `${esc(D.name(uid))}'s shelf`)}</h1>
-        ${mine && D.canWrite() ? `<div class="row-btns"><button class="btn sm" data-act="shelf-add">${icon('plus')}${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}</button><button class="ib round" data-act="shelf-more" aria-label="${L('المزيد', 'More')}">${icon('more')}</button></div>` : ''}</header>
+        ${mine && D.canWrite() ? `<div class="row-btns"><button class="btn lib-add${quietAdd ? ' quiet' : ''}" data-act="shelf-add" aria-label="${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}" title="${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}">${icon('plus')}<span class="lib-add-w">${L('ضيف', 'Add', 'أضف')}</span></button><button class="ib round" data-act="shelf-more" aria-label="${L('المزيد', 'More')}">${icon('more')}</button></div>` : ''}</header>
       ${owners.length > 1 ? `<div class="owners" role="tablist">${owners.map((u) => `<button class="owner${u === uid ? ' on' : ''}" data-act="shelf-of" data-uid="${esc(u)}" role="tab" aria-selected="${u === uid}">${D.avatar(u, 'sm')}<span>${u === S.me ? L('أنا', 'Me') : esc(D.name(u))}</span></button>`).join('')}</div>` : ''}
-      <button class="shelf-sum" ${mine && D.canWrite() ? 'data-act="set-goal"' : 'disabled'} aria-label="${L(`تحدي ${L.num(+year, { useGrouping: false })}`, `${year} challenge`)}">
-        ${V.ring(goal ? doneYear / goal : 0, doneYear || goal ? `<b>${L.num(doneYear)}</b>` : icon('target'), doneYear >= goal && goal ? 'jade' : 'gold', 40)}
-        <span class="ss-goal"><b>${L(`تحدي ${L.num(+year, { useGrouping: false })}`, `${year} challenge`)}</b><small>${goal ? (doneYear >= goal ? L('حققت الهدف! 🎉', 'Goal reached! 🎉', 'حققت الهدف! 🎉') : L(`${L.num(doneYear)} من ${L.num(goal)}`, `${doneYear} of ${goal}`)) : mine ? L('حط هدف للسنة', 'Set a goal', 'حدد هدفًا للعام') : L('مفيش هدف لسه', 'No goal yet', 'لا يوجد هدف بعد')}</small></span>
-        ${counts.read ? `<span class="ss-n"><b>${L.num(counts.read)}</b><small>${L('كتاب', 'books', 'كتب')}</small></span>` : ''}
-        ${pagesTotal ? `<span class="ss-n"><b>${L.num(pagesTotal)}</b><small>${L('صفحة', 'pages', 'صفحات')}</small></span>` : ''}
-        ${all.some((x) => x.together) ? `<span class="ss-n"><b>${L.num(all.filter((x) => x.together).length)}</b><small>${L('مع الحلقة', 'together', 'مع الحلقة')}</small></span>` : ''}
-      </button>
-      ${shelfSections({ uid, mine, all })}
+      ${mineSec ? `<div class="shelf-bar">${pill}${mineSec}</div>` : sum}
       <nav class="tabs" role="tablist">${Object.entries(STATUS).filter(([k]) => k !== 'dnf' || counts.dnf || tab === 'dnf').map(([k, t]) => `<button role="tab" class="tab${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-act="shelf-tab" data-st="${k}" data-uid="${esc(uid)}"><span>${L(...t)}</span>${counts[k] > 1 ? `<small>${L.num(counts[k])}</small>` : ''}</button>`).join('')}</nav>
-      ${tools}${active}${listRow}
-      ${list.length ? shelfRows(list, { shown, sort, tab }) : q || nFilters ? V.empty(L('مفيش كتاب كده', 'No book matches', 'لا يوجد كتاب مطابق'), L('جرّب كلمة تانية أو شيل فلتر.', 'Try another word or remove a filter.', 'جرّب كلمة أخرى أو أزل تصفية.')) : V.empty(tab === 'read' ? L('الرف فاضي', 'This shelf is empty', 'الرف فارغ') : L('مفيش حاجة هنا لسه', 'Nothing here yet', 'لا شيء هنا بعد'), mine ? L('كل كتاب قريته له مكان هنا.', 'Make room for every book you have read.', 'لكل كتاب قرأته مكان هنا.') : '', mine && D.canWrite() && tab === 'read' ? `<div class="shelf-empty-acts"><button class="btn" data-act="bulk-shelf">${icon('plus')}${L('ضيف كتب قريتها', 'Add books you have read', 'أضف كتبًا قرأتها')}</button><button class="lnk" data-act="import-shelf">${L('استورد من Goodreads', 'Import from Goodreads', 'استورد من Goodreads')}</button></div>` : '')}
+      ${list.length ? shelfRows(list, { shown, sort, tab, tools: tools + active + listRow }) : `${tools}${active}${listRow}`}
+      ${list.length ? '' : q || nFilters ? V.empty(L('مفيش كتاب كده', 'No book matches', 'لا يوجد كتاب مطابق'), '') : emptyShelf(tab === 'read' ? L('الرف فاضي', 'This shelf is empty', 'الرف فارغ') : L('لسه فاضي', 'Nothing here yet', 'لا شيء بعد'), mine && D.canWrite() && tab === 'read' ? `<div class="shelf-empty-acts"><button class="btn" data-act="bulk-shelf">${icon('plus')}${L('ضيف كتب قريتها', 'Add books you have read', 'أضف كتبًا قرأتها')}</button><button class="btn ghost" data-act="import-shelf">${L('استورد من Goodreads', 'Import from Goodreads', 'استورد من Goodreads')}</button></div>` : '')}
     </div>`;
   };
 
-  const rowHtml = (it, i) =>
-    `<li id="sl-${i}"><button data-act="shelf-item" data-id="${esc(it.id)}">${V.coverOf ? V.coverOf(it, 'xs') : V.genCover(it.title, it.author, 'xs')}<span class="sl-t"><b dir="auto">${esc(it.title)}</b><small>${it.author ? `<span dir="auto">${esc(it.author)}</span>` : ''}${it.finished ? ` • ${it.finished.length === 4 ? L.num(+it.finished, { useGrouping: false }) : L.monthYear(it.finished)}` : ''}${it.reads && it.reads.length ? ` • <span class="re-n">${icon('refresh')}${L.num(it.reads.length + 1)}×</span>` : ''}${it.together ? ` • <span class="gold-t">${L('قرأناه سوا', 'Read together', 'قرأناه معًا')}</span>` : ''}</small></span>${it.rating ? V.stars(it.rating) : ''}</button></li>`;
+  /* An empty tab: the shelf itself, empty (the same edged card and wooden board as a full one) with three dashed
+     places for books, the first with the book glyph of «كتبنا»'s empty cover; then its name and the ways to fill it
+     (a pale grey star read as "disabled", shelf-r7-10). */
+  const emptyShelf = (title, acts) => `<div class="empty sh-empty"><div class="sh-ghost" aria-hidden="true"><i class="sg-bk">${icon('book')}</i><i></i><i></i></div><b>${title}</b>${acts}</div>`;
+
+  /* One row: cover, title, the author alone (the date is a pill in the book's sheet, shelf-r3-6), ↻ for a book read
+     again; a book read with the circle has an edged 👥 badge on its cover's corner (its words «قريناه سوا» are in
+     the book's sheet). */
+  const rowHtml = (it, i) => {
+    const words = it.author ? `<span dir="auto">${esc(it.author)}</span>` : '';
+    const tg = L('قريناه سوا', 'Read together', 'قرأناه معًا');
+    const marks = it.reads && it.reads.length ? `<span class="re-n">${icon('refresh')}${L.num(it.reads.length + 1)}×</span>` : '';
+    const badge = it.together ? `<span class="sl-tg" role="img" aria-label="${tg}" title="${tg}">${icon('users')}</span>` : '';
+    return `<li id="sl-${i}"><button data-act="shelf-item" data-id="${esc(it.id)}"><span class="sl-cv">${V.coverOf ? V.coverOf(it, 'xs') : V.genCover(it.title, it.author, 'xs')}${badge}</span><span class="sl-t"><b dir="auto">${esc(it.title)}</b>${words || marks ? `<small>${words}${marks ? `${words ? ' ' : ''}${marks}` : ''}</small>` : ''}</span>${it.rating ? V.stars(it.rating) : ''}</button></li>`;
+  };
 
   /* Spines on a wooden shelf for the first few, then the list — in pages, by year when sorted by date, with a
      letter index when sorted by name. */
-  function shelfRows(list, { shown, sort, tab }) {
-    const spines = `<div class="bookshelf">${list
+  function shelfRows(list, { shown, sort, tab, tools = '' }) {
+    // the spines slide in their own row inside the shelf's padding, so the one at the edge is cut inside the
+    // wood, not by the shelf's border
+    const spines = `<div class="bookshelf"><div class="spine-row">${list
       .slice(0, SPINES)
       .map((it) => {
-        const [bg, fg] = U.spineOf(it.title + (it.author || ''));
-        const h = 70 + (U.hash(it.title) % 30);
-        return `<button class="spine${it.together ? ' together' : ''}" data-act="shelf-item" data-id="${esc(it.id)}" style="--bg:${bg};--fg:${fg};--h:${h}%;--w:${30 + (U.hash(it.id) % 14)}px" title="${esc(it.title)}">
-          <span class="sp-body"><span class="sp-t" dir="auto">${esc(it.title)}</span>
+        // the same colour as the book's made-up cover in the rows and its sheet (V.coverOf / V.genCover: the title)
+        const [bg, fg] = U.spineOf(it.title);
+        // the title in one line down the spine, centred, cut after a whole word with «…» (fitSpines; two to four
+        // sideways lines were cramped, shelf-r7-6), so a spine is a slim 36–44px
+        // 88–100% of the shelf's height: the tallest reach its top, no empty band above them (shelf-r6-1)
+        const h = 88 + (U.hash(it.title) % 13);
+        const w = 36 + (U.hash(it.id) % 9);
+        return `<button class="spine${it.together ? ' together' : ''}" data-act="shelf-item" data-id="${esc(it.id)}" data-wb="${w}" style="--bg:${bg};--fg:${fg};--h:${h}%;--w:${w}px" title="${esc(it.title)}">
+          <span class="sp-body"><span class="sp-t" dir="auto" data-t="${esc(it.title)}">${esc(it.title)}</span>
           ${it.rating ? `<span class="sp-r" aria-label="${L.num(it.rating)} ★">${'★'.repeat(it.rating)}</span>` : ''}
-          ${it.together ? `<span class="sp-tg" aria-label="${L('قرأناه سوا', 'Read together', 'قرأناه معًا')}"></span>` : ''}</span>
+          ${it.together ? `<span class="sp-tg" aria-label="${L('قريناه سوا', 'Read together', 'قرأناه معًا')}"></span>` : ''}</span>
         </button>`;
       })
-      .join('')}</div>`;
+      .join('')}</div></div>`;
     const vis = list.slice(0, shown);
     let body = '';
     if (sort === 'recent' && (tab === 'read' || tab === 'dnf') && list.length > 12) {
@@ -202,11 +220,13 @@
         });
         index = `<nav class="sh-az" aria-label="${L('اقفز لحرف', 'Jump to a letter', 'انتقل إلى حرف')}">${[...first.entries()].map(([c, i]) => `<button data-act="shelf-jump" data-i="${i}">${esc(c)}</button>`).join('')}</nav>`;
       }
-      body = `${index}<ul class="shelf-list">${vis.map(rowHtml).join('')}</ul>`;
+      body = `${index}<ul class="shelf-list">${vis.map((it, i) => rowHtml(it, i)).join('')}</ul>`;
     }
     const left = list.length - vis.length;
     const more = left > 0 ? `<button class="btn ghost sh-more" data-act="shelf-more-rows" data-n="${shown}">${L(`اعرض كمان (فاضل ${L.count(left, 'book')})`, `Show more (${left} left)`, `اعرض المزيد (بقي ${L.count(left, 'book', 'nom')})`)}</button>` : '';
-    return spines + body + more;
+    // the search / sort / filter row sits under the wooden shelf, right above the list it filters (shelf-r3-4); its
+    // id keeps the box focused while typing makes the shelf come and go (V.patch drops the unkeyed shelf around it)
+    return spines + tools + body + more;
   }
 
   const setOpts = (patch) => {
@@ -229,6 +249,97 @@
     }, { rootMargin: '600px' });
     moreObs.observe(btn);
   });
+  /* The member chips run the full width; while more chips wait past the end, the last 24px fade (`.peek`), so the
+     next chip's face and first letters show (shelf-r3-2; round 2 cut the row short and left a sliver). */
+  const peekOwners = (scr) => {
+    const row = scr && scr.querySelector('.shelfpage .owners');
+    if (!row) return;
+    row.style.maxWidth = '';
+    const set = () => row.classList.toggle('peek', row.scrollWidth - row.clientWidth - Math.abs(row.scrollLeft) > 2);
+    set();
+    if (!row._pk) {
+      row._pk = 1;
+      row.addEventListener('scroll', set, { passive: true });
+    }
+  };
+  V.after.push((scr) => V.state.route === 'shelf' && peekOwners(scr));
+  /* A spine's title in one line when it fits (two to four sideways lines were cramped, shelf-r7-6), else two lines on
+     a thicker spine (shelf-r7-15), and only past two lines cut after its last whole word that fits, then «…» (a first
+     word too long for the spine ends in CSS's «…»). Again
+     once the fonts are in, since they change the measure. The spine keeps its own width (`data-w0`), which
+     peekSpines widens from. The full title is in the row under the shelf and the book's sheet. */
+  const fitSpines = (scr) => {
+    if (!scr) return;
+    for (const t of scr.querySelectorAll('.bookshelf .sp-t[data-t]')) {
+      const sp = t.closest('.spine');
+      const full = t.dataset.t;
+      if (t.textContent !== full) t.textContent = full;
+      // strict down the spine: 1px over clipped the last letter with no «…» («العادات الذرية»)
+      const over = () => t.scrollWidth > t.clientWidth + 1 || t.scrollHeight > t.clientHeight;
+      const wb = +sp.dataset.wb || 40;
+      const setW = (w) => {
+        sp.style.setProperty('--w', `${w}px`);
+        sp.dataset.w0 = `${w}px`;
+      };
+      sp.classList.remove('two');
+      setW(wb);
+      if (!over()) continue;
+      // too long for one line: two lines on a spine a little thicker, by the title's length (44–56px; one line cut
+      // four of eight titles to a word and «…», shelf-r7-15)
+      sp.classList.add('two');
+      setW(Math.max(wb, Math.min(56, 42 + Math.round(full.length / 2))));
+      if (!over()) continue;
+      const words = full.split(/\s+/);
+      while (words.length > 1 && over()) {
+        words.pop();
+        t.textContent = `${words.join(' ')}…`;
+      }
+    }
+  };
+  /* More spines than the shelf shows: the ones in view widen a little (a few px each) so the next spine peeks 16–20px
+     at the end edge, under the fade (7 spines filled the shelf edge to edge with no sign of more, shelf-r4-8). */
+  const peekSpines = (scr) => {
+    const row = scr && scr.querySelector('.shelfpage .spine-row');
+    if (!row) return;
+    const sp = [...row.querySelectorAll('.spine')];
+    for (const x of sp) if (x.dataset.w0) x.style.setProperty('--w', x.dataset.w0);
+    const W = row.clientWidth;
+    if (sp.length < 2 || !W) return;
+    const rtl = getComputedStyle(row).direction === 'rtl';
+    const end = (el) => el.offsetLeft + el.offsetWidth;
+    const off = (el) => (rtl ? end(sp[0]) - end(el) : el.offsetLeft - sp[0].offsetLeft);
+    const last = sp[sp.length - 1];
+    if (off(last) + last.offsetWidth <= W) return; // they all fit
+    let k = 0;
+    for (let i = 1; i < sp.length && off(sp[i]) <= W - 16; i++) k = i;
+    const extra = W - 18 - off(sp[k]);
+    if (k < 1 || extra <= 0) return;
+    for (const x of sp.slice(0, k)) {
+      const w0 = x.dataset.w0 || x.style.getPropertyValue('--w');
+      x.dataset.w0 = w0;
+      x.style.setProperty('--w', `${(parseFloat(w0) + extra / k).toFixed(1)}px`);
+    }
+  };
+  /* A spine showing less than half its width at an edge of the shelf is a plain coloured spine: no title, no stars
+     (the peeking one's title was cut mid-letter under the fade, shelf-p-3). Again as the row slides. */
+  const cutSpines = (scr) => {
+    const row = scr && scr.querySelector('.shelfpage .spine-row');
+    if (!row) return;
+    const r = row.getBoundingClientRect();
+    for (const s of row.querySelectorAll('.spine')) {
+      const q = s.getBoundingClientRect();
+      s.classList.toggle('cut', Math.min(q.right, r.right) - Math.max(q.left, r.left) < q.width / 2);
+    }
+    if (!row._cut) {
+      row._cut = 1;
+      let raf = 0;
+      row.addEventListener('scroll', () => raf || (raf = requestAnimationFrame(() => ((raf = 0), cutSpines(scr)))), { passive: true });
+    }
+  };
+  const spines = (scr) => (fitSpines(scr), peekSpines(scr), cutSpines(scr));
+  V.after.push((scr) => V.state.route === 'shelf' && spines(scr));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => V.state && V.state.route === 'shelf' && spines(document.getElementById('screen')));
+  window.addEventListener('resize', () => V.state && V.state.route === 'shelf' && (peekOwners(document.getElementById('screen')), spines(document.getElementById('screen'))));
   V.actions['shelf-more-rows'] = (a) => setOpts({ n: (+a.dataset.n || PAGE) + 160 });
   V.actions['shelf-jump'] = (a) => {
     const i = +a.dataset.i;
@@ -347,13 +458,18 @@
   });
   V.actions['shelf-add'] = () => V.shelfForm();
   V.actions['bulk-shelf'] = () => V.bulkShelf();
-  V.actions['shelf-more'] = () =>
+  // the ways to add a book together first («ضيف كتاب لوحدي» comes from v-books.js with `add`), then after a gap
+  // «رفوفي» and the rest («دفتر اقتباساتي») (shelf-p-4)
+  V.actions['shelf-more'] = () => {
+    const extra = V.menuItems('shelf', { uid: S.me });
     V.menu([
-      { ic: 'list', t: L('ضيف كذا كتاب مرة واحدة', 'Add many at once', 'أضف عدة كتب دفعة واحدة'), fn: () => V.bulkShelf() },
+      { ic: 'list', t: L('ضيف كذا كتاب', 'Add several', 'أضف عدة كتب'), fn: () => V.bulkShelf() },
+      ...extra.filter((x) => x.add),
       { ic: 'download', t: L('استورد من Goodreads', 'Import from Goodreads'), fn: () => V.importShelf() },
-      { ic: 'layers', t: L('رفوفي', 'My shelves', 'رفوفي'), fn: () => V.manageLists() },
-      ...V.menuItems('shelf', { uid: S.me }),
+      { ic: 'layers', t: L('رفوفي', 'My shelves', 'رفوفي'), fn: () => V.manageLists(), cls: 'mi-gap' },
+      ...extra.filter((x) => !x.add),
     ]);
+  };
   V.actions['shelf-item'] = (a) => {
     const uid = (V.state.opts && V.state.opts.uid) || S.me;
     const it = V.shelfItems(uid).find((x) => x.id === a.dataset.id);
@@ -383,27 +499,34 @@
     const v = it || { status: 'read', rating: 0, tags: [] };
     V.sheet({
       title: it ? L('عدّل الكتاب', 'Edit book') : L('ضيف كتاب لمكتبتك', 'Add a book to your shelf', 'أضف كتابًا إلى مكتبتك'),
+      // under the search, the name and author with the cover beside them at the end side, from the name's box to the
+      // author's (the labels start at the page's edge like «الحالة», shelf-r7-1; the cover's own row pushed «رأيك في
+      // الكتاب» under «احفظ», shelf-r6-3)
       html: `${A.B ? A.B.box('sf-bs') : ''}<form id="sf-form" class="form">
-        ${A.B ? A.B.coverField('sf-cover', v.cover, v.title) : ''}
-        <label for="sf-title">${L('اسم الكتاب', 'Title')}</label><input id="sf-title" required maxlength="140" dir="auto" value="${esc(v.title || '')}" autofocus>
-        <label for="sf-author">${L('المؤلف', 'Author')}</label><input id="sf-author" maxlength="100" dir="auto" value="${esc(v.author || '')}">
+        <div class="sf-top"><div class="sf-names">
+          <label for="sf-title">${L('اسم الكتاب', 'Title')}</label><input id="sf-title" required maxlength="140" dir="auto" value="${esc(v.title || '')}" autofocus>
+          <label for="sf-author">${L('المؤلف', 'Author')}</label><input id="sf-author" maxlength="100" dir="auto" value="${esc(v.author || '')}"></div>${A.B ? A.B.coverField('sf-cover', v.cover, v.title, { chip: true }) : ''}</div>
         <span class="lbl">${L('الحالة', 'Status')}</span>
         <div class="seg-pick">${Object.entries(STATUS).map(([k, t]) => `<label class="sp${v.status === k ? ' on' : ''}"><input type="radio" name="sf-status" value="${k}" ${v.status === k ? 'checked' : ''}><span>${L(...t)}</span></label>`).join('')}</div>
+        <div class="sf-rate"><span class="lbl">${L('تقييمك', 'Your rating')}</span>${V.stars(v.rating || 0, true, 'sf-stars')}</div>
         <div class="grid2"><div><label for="sf-fin">${L('خلّصته إمتى؟', 'Finished when?', 'متى أنهيته؟')}</label><input id="sf-fin" type="month" value="${esc(v.finished && v.finished.length === 7 ? v.finished : '')}"></div>
           <div><label for="sf-pages">${L('عدد الصفحات', 'Pages')}</label><input id="sf-pages" type="number" min="0" max="20000" value="${esc(v.pages || '')}"></div></div>
-        <span class="lbl">${L('تقييمك', 'Your rating')}</span>${V.stars(v.rating || 0, true, 'sf-stars')}
-        <label for="sf-review">${L('رأيك في الكتاب', 'Your review')} <small class="muted">(${L.xp(G.XP.review)} ${L('لو أكتر من سطر', 'if more than a line', 'إن كان أكثر من سطر')})</small></label><textarea id="sf-review" rows="3" maxlength="${U.MAX.review}" dir="auto">${esc(v.review || '')}</textarea>
+        <label for="sf-review">${L('رأيك في الكتاب', 'Your review')} <small class="sf-xp">${L.xp(G.XP.review)}</small></label><textarea id="sf-review" rows="3" maxlength="${U.MAX.review}" dir="auto">${esc(v.review || '')}</textarea>
         <span class="lbl">${L('تصنيف', 'Tags')}</span>
         <div class="chips wrap" id="sf-tags">${TAGS.map(([k]) => `<button type="button" class="chip${(v.tags || []).includes(k) ? ' on' : ''}" data-tag="${k}">${tagName(k)}</button>`).join('')}</div>
-        <span class="lbl">${L('رفوفي', 'My shelves', 'رفوفي')} <small class="muted">${L('(اختياري: «كلاسيكيات»، «أعيده»…)', '(optional: “Classics”, “Re-read”…)', '(اختياري: «كلاسيكيات»، «أعيده»…)')}</small></span>
+        <span class="lbl">${L('رفوفي', 'My shelves', 'رفوفي')}</span>
         <div class="chips wrap" id="sf-lists">${[...new Set([...V.shelfLists(S.me).map(([n]) => n), ...(v.lists || [])])].map((n) => `<button type="button" class="chip${(v.lists || []).includes(n) ? ' on' : ''}" data-list="${esc(n)}"><span dir="auto">${esc(n)}</span></button>`).join('')}
-          <span class="sf-newlist"><input id="sf-list-new" maxlength="40" dir="auto" placeholder="${L('رف جديد…', 'New shelf…', 'رف جديد…')}" aria-label="${L('اسم رف جديد', 'New shelf name', 'اسم رف جديد')}"><button type="button" class="chip" data-addlist aria-label="${L('ضيف الرف', 'Add shelf', 'أضف الرف')}">${icon('plus')}</button></span></div>
+          <span class="sf-newlist"><input id="sf-list-new" maxlength="40" dir="auto" placeholder="${L('رف جديد: «كلاسيكيات»…', 'New shelf: “Classics”…', 'رف جديد: «كلاسيكيات»…')}" aria-label="${L('اسم رف جديد', 'New shelf name', 'اسم رف جديد')}"><button type="button" class="chip" data-addlist aria-label="${L('ضيف الرف', 'Add shelf', 'أضف الرف')}">${icon('plus')}</button></span></div>
         <div class="row-btns end"><button class="btn">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
       onMount: (body, api) => {
         V.bindStars(body);
         if (A.B) {
           const title = () => body.querySelector('#sf-title').value;
           A.B.bindCover(body, 'sf-cover', title);
+          // a made-up cover shows the name as it is typed, as the shelf will (a blank slab before, shelf-r7-1)
+          body.querySelector('#sf-title').addEventListener('input', () => {
+            if (!A.B.coverValue(body, 'sf-cover')) A.B.setCover(body, 'sf-cover', '', title());
+          });
           A.B.bind(body, 'sf-bs', (b) => {
             body.querySelector('#sf-title').value = b.title;
             body.querySelector('#sf-author').value = b.author;
@@ -476,7 +599,7 @@
       title: L('ضيف الكتب اللي قريتها', 'Add books you have read', 'أضف الكتب التي قرأتها'),
       html: `<p class="muted">${L('اكتب كل كتاب في سطر. لو عايز تكتب المؤلف حطه بعد شرطة: «العنوان - المؤلف».', 'One book per line. Add the author after a dash: “Title - Author”.', 'اكتب كل كتاب في سطر. لإضافة المؤلف ضعه بعد شرطة: «العنوان - المؤلف».')}</p>
         <textarea id="bulk-text" rows="8" dir="auto" autofocus placeholder="${L('ثلاثية غرناطة - رضوى عاشور\nعبقرية عمر - العقاد\nالأيام - طه حسين', 'Atomic Habits - James Clear\nSapiens - Yuval Noah Harari')}"></textarea>
-        <div class="grid2"><div><label for="bulk-status">${L('الحالة', 'Status')}</label><select id="bulk-status"><option value="read">${L('قرأته', 'Read')}</option><option value="want">${L('عايز أقرأه', 'Want to read', 'أريد قراءته')}</option></select></div><div><label for="bulk-year">${L('سنة القراية (اختياري)', 'Year read (optional)', 'سنة القراءة (اختياري)')}</label><input id="bulk-year" type="number" min="1950" max="2100" placeholder="${new Date().getFullYear()}"></div></div>
+        <div class="grid2"><div><label for="bulk-status">${L('الحالة', 'Status')}</label><select id="bulk-status"><option value="read">${L('قريته', 'Read', 'قرأته')}</option><option value="want">${L('عايز أقرأه', 'Want to read', 'أريد قراءته')}</option></select></div><div><label for="bulk-year">${L('سنة القراية (اختياري)', 'Year read (optional)', 'سنة القراءة (اختياري)')}</label><input id="bulk-year" type="number" min="1950" max="2100" placeholder="${new Date().getFullYear()}"></div></div>
         <p class="muted sm" id="bulk-count"></p>
         <div class="row-btns end"><button class="btn" data-bulk>${icon('check')}${L('ضيفهم', 'Add them', 'أضفها')}</button></div>`,
       onMount: (body, api) => {
@@ -528,24 +651,36 @@
       .map((u) => ({ u, x: V.shelfItems(u).find((y) => A.Imp.key(y.title, y.author) === k) }))
       .filter((o) => o.x);
     const month = U.today().slice(0, 7);
+    // the sheet ends with its main step, full width (shelf-r3-7): «قريته تاني» (a blue button with the lip), the
+    // status moves, or «عايز أقرأه» on a friend's book; above it «عدّل» and the red-tinted «شيله» as an equal pair,
+    // and «اقترحه على الحلقة» full width under them
+    const mineW = mine && D.canWrite();
+    const move = mineW && !it.virtual
+      ? `${it.status === 'want' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('بدأت أقرأه', 'Started it', 'بدأت قراءته')}</button>` : ''}${it.status === 'dnf' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('رجعت أقرأه', 'Reading it again', 'عدت إلى قراءته')}</button>` : ''}${it.status === 'want' || it.status === 'reading' ? `<button class="btn jade" data-move="read">${icon('check')}${L('خلّصته', 'Finished it', 'أنهيته')}</button>` : ''}${it.status === 'reading' ? `<button class="btn ghost" data-move="dnf">${icon('close')}${L('سبته', 'Didn’t finish', 'لم أكمله')}</button>` : ''}${it.status === 'read' ? `<button class="btn" data-reread>${icon('refresh')}${L('قريته تاني', 'Read it again', 'قرأته مرة أخرى')}</button>` : ''}`
+      : !mine && D.canWrite() ? `<button class="btn" data-want>${icon('bookmark')}${L('عايز أقرأه', 'I want to read it', 'أريد قراءته')}</button>` : '';
+    const acts = `${mineW ? `<button class="btn ghost" data-edit>${icon('edit')}${it.virtual ? L('قيّم الكتاب', 'Rate it') : L('عدّل', 'Edit')}</button>${!it.virtual ? `<button class="btn ghost" data-del>${icon('trash')}${L('شيله', 'Remove', 'احذفه')}</button>` : ''}` : ''}${D.canWrite() && !it.together ? `<button class="btn ghost" data-prop>${icon('vote')}${L('اقترحه على الحلقة', 'Suggest to the circle')}</button>` : ''}`;
     V.sheet({
-      title: L(...STATUS[it.status]),
-      html: `<div class="sd">${V.coverTap(book ? V.cover(book, 'md') : V.coverOf ? V.coverOf(it, 'md') : V.genCover(it.title, it.author, 'md'), it.title)}
+      // the status is a small pill on the title's side, ✕ alone at the other end; «✓ قريته» green-tinted (shelf-r4-5),
+      // so the book's title (24px Naskh) still leads the sheet (shelf-r3-8)
+      title: `<span class="sd-st${it.status === 'read' ? ' read' : ''}">${it.status === 'read' ? icon('check') : ''}${esc(L(...STATUS[it.status]))}</span>`,
+      cls: 'sd-sheet',
+      // the cover about as tall as the words beside it (a 45px hole was left under them, shelf-r7-4); a book read with
+      // the circle has the list's gold 👥 badge on its corner
+      html: `<div class="sd"><span class="sd-cv">${V.coverTap(book ? V.cover(book, 'md') : V.coverOf ? V.coverOf(it, 'md') : V.genCover(it.title, it.author, 'md'), it.title)}${it.together ? `<span class="sl-tg" role="img" aria-label="${L('قريناه سوا', 'Read together', 'قرأناه معًا')}" title="${L('قريناه سوا', 'Read together', 'قرأناه معًا')}">${icon('users')}</span>` : ''}</span>
         <div class="sd-info"><h2 dir="auto">${esc(it.title)}</h2>${it.author ? `<p class="muted" dir="auto">${esc(it.author)}</p>` : ''}
           ${it.rating ? V.stars(it.rating) : ''}
-          <div class="meta-chips">${it.finished ? `<span>${icon('calendar')}${it.finished.length === 4 ? L.num(+it.finished, { useGrouping: false }) : L.monthYear(it.finished)}</span>` : ''}${it.pages ? `<span>${icon('scroll')}${L.count(+it.pages, 'page')}</span>` : ''}${it.together ? `<span class="gold-t">${icon('users')}${L('قرأناه سوا', 'Read together', 'قرأناه معًا')}</span>` : ''}${(it.tags || []).map((t) => `<span>${tagName(t)}</span>`).join('')}${(it.lists || []).map((n) => `<span class="sd-list">${icon('layers')}<span dir="auto">${esc(n)}</span></span>`).join('')}</div>
+          <div class="meta-chips">${it.finished ? `<span>${icon('calendar')}${it.finished.length === 4 ? L.num(+it.finished, { useGrouping: false }) : L.monthYear(it.finished)}</span>` : ''}${it.pages ? `<span>${icon('scroll')}${L.count(+it.pages, 'page')}</span>` : ''}${/* «قريناه سوا» only when no «في الحلقة» section says it (it was a chip, the list's 👥 badge and the section,
+            shelf-r6-6) */ it.together && !others.length ? `<span class="gold-t">${icon('users')}${L('قريناه سوا', 'Read together', 'قرأناه معًا')}</span>` : ''}${(it.tags || []).map((t) => `<span>${tagName(t)}</span>`).join('')}${(it.lists || []).map((n) => `<span class="sd-list">${icon('layers')}<span dir="auto">${esc(n)}</span></span>`).join('')}</div>
           ${it.reads && it.reads.length ? `<p class="sd-reads">${icon('refresh')}${L(`قريته ${L.num(it.reads.length + 1)} مرات`, `Read ${it.reads.length + 1} times`, `قرأته ${L.num(it.reads.length + 1)} مرات`)}<small>${[...it.reads.map((r) => r.finished), it.finished].filter(Boolean).map((f2) => (f2.length === 4 ? L.num(+f2, { useGrouping: false }) : L.monthYear(f2))).join(' • ')}</small></p>` : ''}
         </div></div>
         ${it.review ? `<blockquote class="review" dir="auto">${esc(it.review)}</blockquote>` : ''}
-        ${mine && D.canWrite() && !it.virtual ? `<div class="sd-move">${it.status === 'want' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('بدأت أقرأه', 'Started it', 'بدأت قراءته')}</button>` : ''}${it.status === 'dnf' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('رجعت أقرأه', 'Reading it again', 'عدت إلى قراءته')}</button>` : ''}${it.status === 'want' || it.status === 'reading' ? `<button class="btn jade" data-move="read">${icon('check')}${L('خلّصته', 'Finished it', 'أنهيته')}</button>` : ''}${it.status === 'reading' ? `<button class="btn ghost" data-move="dnf">${icon('close')}${L('سبته', 'Didn’t finish', 'لم أكمله')}</button>` : ''}${it.status === 'read' ? `<button class="btn ghost" data-reread>${icon('refresh')}${L('قريته تاني', 'Read it again', 'قرأته مرة أخرى')}</button>` : ''}</div>` : ''}
+        ${/* one line per friend: face, name, stars; their status only when it isn't «قريته» (the heading says the
+             rest, and that we read it together) */ ''}
         ${others.length ? `<div class="sd-others"><h4>${L('في الحلقة', 'In the circle')}</h4>${others
-          .map((o) => `<button class="sd-o" data-act="shelf-of" data-uid="${esc(o.u)}">${D.avatar(o.u, 'sm')}<span><b>${esc(D.name(o.u))}</b><small>${esc(L(...STATUS[o.x.status]))}${o.x.together ? ` • ${L('مع الحلقة', 'with the circle')}` : ''}</small></span>${o.x.rating ? V.stars(o.x.rating) : ''}</button>`)
+          .map((o) => `<button class="sd-o" data-act="shelf-of" data-uid="${esc(o.u)}">${D.avatar(o.u, 'sm')}<span><b>${esc(D.name(o.u))}</b>${o.x.status !== 'read' ? `<small>${esc(L(...STATUS[o.x.status]))}</small>` : ''}</span>${o.x.rating ? V.stars(o.x.rating) : ''}</button>`)
           .join('')}</div>` : ''}
-        <div class="row-btns">
-          ${mine && D.canWrite() ? `<button class="btn ghost" data-edit>${icon('edit')}${it.virtual ? L('قيّم الكتاب', 'Rate it') : L('عدّل', 'Edit')}</button>${!it.virtual ? `<button class="btn ghost" data-del>${icon('trash')}${L('شيله', 'Remove', 'احذفه')}</button>` : ''}` : ''}
-          ${!mine && D.canWrite() ? `<button class="btn" data-want>${icon('bookmark')}${L('عايز أقرأه', 'I want to read it', 'أريد قراءته')}</button>` : ''}
-          ${D.canWrite() && !it.together ? `<button class="btn ghost" data-prop>${icon('vote')}${L('اقترحه على الحلقة', 'Suggest to the circle')}</button>` : ''}
-        </div>`,
+        ${acts ? `<div class="sd-acts">${acts}</div>` : ''}
+        ${move ? `<div class="sd-move">${move}</div>` : ''}`,
       onMount: (body, api) =>
         body.addEventListener('click', async (e) => {
           const mv = e.target.closest('[data-move]');
@@ -614,9 +749,11 @@
     const year = String(new Date().getFullYear());
     const m = S.members.get(S.me) || {};
     const cur = (m.goal && m.goal[year]) || 12;
+    const mine = V.shelfItems(S.me);
+    const nums = shelfNums(mine, yearDone(mine, year)); // left the challenge tile on my shelf (shelf-r2-1, shelf-r3-5)
     V.sheet({
       title: L(`هدف ${L.num(+year, { useGrouping: false })}`, `${year} goal`),
-      html: `<form id="goal-form" class="form"><label for="goal-n">${L('عايز تقرأ كام كتاب السنة دي؟', 'How many books this year?', 'كم كتابًا تريد أن تقرأ هذا العام؟')}</label>
+      html: `${nums ? `<div class="goal-nums">${nums}</div>` : ''}<form id="goal-form" class="form"><label for="goal-n">${L('عايز تقرأ كام كتاب السنة دي؟', 'How many books this year?', 'كم كتابًا تريد أن تقرأ هذا العام؟')}</label>
         <div class="stepper"><button type="button" class="ib" data-d="-1" aria-label="-">−</button><input id="goal-n" type="number" min="1" max="365" value="${cur}"><button type="button" class="ib" data-d="1" aria-label="+">+</button></div>
         <div class="chips">${[6, 12, 24, 52].map((n) => `<button type="button" class="chip" data-n="${n}">${L.num(n)}</button>`).join('')}</div>
         <div class="row-btns end"><button class="btn">${icon('target')}${L('احفظ الهدف', 'Save goal')}</button></div></form>`,

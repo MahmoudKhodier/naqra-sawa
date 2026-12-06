@@ -157,8 +157,8 @@ const appState = (page) =>
       await B.page.waitForSelector('#join-name', { timeout: 20000 });
       const cid = await B.page.evaluate(() => window.A.P.circle().id);
       assert(cid === ctx.circleId, `B is in ${cid}, expected ${ctx.circleId}`);
-      const eyebrow = await B.page.textContent('.ob-card .eyebrow');
-      assert(/حلقة الاختبار/.test(eyebrow), 'onboarding does not show the circle name: ' + eyebrow);
+      const head = await B.page.textContent('.ob-card h1');
+      assert(/حلقة الاختبار/.test(head), 'onboarding does not show the circle name: ' + head);
     }, ['invite']);
 
     await step('B sets a name; A sees B join live (no reload)', async () => {
@@ -303,7 +303,7 @@ const appState = (page) =>
       const p = pages.A;
       const before = await p.evaluate((b) => window.A.S.books.get(b).wirds, ctx.bookId);
       await p.evaluate((b) => window.A.V.planWizard(b), ctx.bookId);
-      await p.waitForSelector('#pl-form .warn-t', { timeout: 8000 });
+      await p.waitForSelector('#pl-form .pv-keep', { timeout: 8000 });
       await p.fill('#pl-per', '3');
       await p.click('#pl-form .row-btns.end > .btn:last-child');
       await until(p, 'new plan saved', ([b, n]) => window.A.S.books.get(b).wirds.length !== n, [ctx.bookId, before.length]);
@@ -753,8 +753,12 @@ const appState = (page) =>
       await p.waitForFunction(() => document.documentElement.lang === 'ar');
       const ar = await state();
       assert(ar.dir === 'rtl' && JSON.parse(ar.saved) === 'ar', `فصحى not saved: ${ar.saved}`);
-      const changed = ar.text.split('\n').filter((l) => l.trim() && !eg.text.includes(l)).length;
-      assert(changed >= 3, `Settings barely changed in فصحى (${changed} lines)`);
+      // whole lines (a circle named «حلقة القراءة…» must not hide «القراءة»); the main page is short labels now,
+      // most of them the same in both (e.g. «القراية → القراءة», «ملاحظاتي والبيانات → ملاحظاتي وبياناتي» differ)
+      const egLines = new Set(eg.text.split('\n').map((l) => l.trim()));
+      const diff = ar.text.split('\n').map((l) => l.trim()).filter((l) => l && !egLines.has(l));
+      const changed = diff.length;
+      assert(changed >= 2, `Settings barely changed in فصحى (${changed} lines: ${diff.join(' / ')})`);
       await p.reload();
       await p.waitForSelector('[data-go="settings"]');
       assert((await p.evaluate(() => document.documentElement.lang)) === 'ar', 'فصحى lost on reload');

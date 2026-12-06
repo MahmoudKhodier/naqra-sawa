@@ -23,7 +23,7 @@ function loadPlaywright() {
 const { chromium } = loadPlaywright();
 const PDF = path.join(H.FIXTURES, 'arabic-40.pdf');
 const T = (ms) => new Promise((r) => setTimeout(r, ms));
-// the planner's tools (and «مقرتش فيه؟») fold behind «عدّل في الخطة» at the end of a portion's sheet
+// the planner's tools (and «مقرتش فيه؟») fold behind «عدّل الخطة» at the end of a portion's sheet
 const tools = async (p) => {
   await p.waitForSelector('.wsheet');
   const s = await p.$('.wsheet details.ws-more:not([open]) > summary');
@@ -154,8 +154,10 @@ const views = (p, id) =>
       const v = await views(a, bookId);
       assert(v.mine === 4 && v.mineDue === tom && /الورد ٤/.test(v.widget || ''), 'views: ' + JSON.stringify(v));
       await a.evaluate(() => window.A.V.go('home'));
-      const due = await a.textContent('.hero .due');
-      assert(/بكرة/.test(due), 'Today says: ' + due);
+      // climb 52 (today-r1-1): the card no longer says when it is due (that is in the portion's sheet); it still shows portion 4
+      await a.waitForSelector('.hero .hi-w');
+      const hw = await a.textContent('.hero .hi-w');
+      assert(/الورد ٤/.test(hw), 'Today says: ' + hw);
       await until(b, 'her phone', (arg) => window.A.S.books.get(arg.id).wirds[3].due === arg.tom, { id: bookId, tom });
       await until(b, 'news for her', () => window.A.V.inboxItems().some((x) => x.kind === 'off' && x.o && x.o.kind === 'plan'));
       await b.evaluate(() => window.A.V.go('circle'));
@@ -232,7 +234,7 @@ const views = (p, id) =>
       await a.evaluate(() => window.A.V.go('home'));
       await a.waitForSelector('.hero .hi-gap');
       const hero = await a.textContent('.hero');
-      assert(/الورد ٤/.test(hero) && /بكرة/.test(hero), 'Today: ' + hero.replace(/\s+/g, ' ').slice(0, 200));
+      assert(/الورد ٤/.test(hero), 'Today: ' + hero.replace(/\s+/g, ' ').slice(0, 200));
       await shot(a, 'pe-today-gap');
       // the reader's portion bar: a square per page of my portion
       await a.evaluate((id) => window.A.R.open(id, { page: 13 }), bookId);

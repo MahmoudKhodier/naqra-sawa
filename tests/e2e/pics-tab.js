@@ -13,6 +13,11 @@
  *   node tests/e2e/pics-tab.js       (pictures in tests/e2e/shots/pics-tab, or SHOTS_DIR)
  */
 'use strict';
+/* «المجلس»'s 📷: inside the box at its end (owner, 2026-12-06, as in WhatsApp) */
+const camTile = async (p, key) => {
+  const sel = `[data-send][data-key="${key}"]`;
+  await p.click(`${sel} [data-act="pic-tray"]`);
+};
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -455,8 +460,8 @@ const viewerMenu = async (p) => {
       const key = ('_all-b' + bid).replace(/[^a-z0-9_-]/gi, '');
       await closeAll(a);
       await a.evaluate((x) => window.A.V.openMajlis(x, 'gen'), bid);
-      await a.waitForSelector(`[data-send][data-key="${key}"] [data-act="pic-tray"]`);
-      await a.click(`[data-send][data-key="${key}"] [data-act="pic-tray"]`);
+      await a.waitForSelector(`[data-send][data-key="${key}"] [data-act="pic-tray"]`, { state: 'attached' });
+      await camTile(a, key);
       await a.waitForSelector(`.pic-tray[data-key="tray-${key}"] input[data-pic-in]:not([capture])`, { state: 'attached' });
       await a.setInputFiles(`.pic-tray[data-key="tray-${key}"] input[data-pic-in]:not([capture])`, [files[12]]);
       await until(a, 'ready', (k) => { const t = document.querySelector(`.pic-tray[data-key="tray-${k}"]`); return t && t.querySelectorAll('.pt-it').length === 1 && !t.querySelector('.pt-it.prep'); }, key, 30000);

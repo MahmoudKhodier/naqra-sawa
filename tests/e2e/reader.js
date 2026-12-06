@@ -173,7 +173,7 @@ async function pickOpt(p, act, v) {
       await p.setInputFiles('#ab-file', PDF);
       await p.waitForSelector('#ab-form', { timeout: 30000 });
       ctx.author = await p.$eval('#ab-author', (e) => e.value);
-      await p.selectOption('#ab-lang', 'ar'); // read it as an Arabic (right-to-left) book
+      await p.click('#ab-form .bk-lang .sp:has(input[value="ar"])'); // read it as an Arabic (right-to-left) book
       await p.click('#ab-form button.btn.big');
       await p.waitForSelector('#pl-form', { timeout: 30000 });
       await p.click('#pl-form .row-btns.end > .btn:last-child');
@@ -547,6 +547,40 @@ async function pickOpt(p, act, v) {
       return `${before.all} marks → ${mine.all} (mine only) → 0 (clean) → ${back.all}`;
     }, ['open', 'cdp']);
 
+    await step('Move tip: once per phone, beside a pin that can be moved, no touches, gone with a tap', async () => {
+      await closeSheets(p);
+      const c = await cur(p);
+      const sel = `.pg[data-p="${c}"] .pinb`;
+      assert(await p.$(sel), 'no pin on this page');
+      // this phone may have had it already (the pins of earlier steps): let it come again
+      await p.evaluate(() => window.A.R._moveTip());
+      await p.$eval(sel, (e) => e.scrollIntoView({ block: 'center' }));
+      await p.waitForSelector('#rd-mvtip.in', { timeout: 6000 });
+      const m = await p.evaluate((s) => {
+        const tip = document.querySelector('#rd-mvtip'), t = tip.getBoundingClientRect();
+        const near = [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect()).map((r) => Math.hypot(r.left + r.width / 2 - (t.left + t.width / 2), r.top + r.height / 2 - (t.top + t.height / 2)));
+        return { pe: getComputedStyle(tip).pointerEvents, d: Math.min(...near), h: t.height, inView: t.left >= 0 && t.right <= innerWidth && t.top >= 0 && t.bottom <= innerHeight, text: tip.textContent, kept: window.A.U.store.get('rdMoveTip', false) };
+      }, sel);
+      assert(m.pe === 'none', 'the tip takes touches: ' + m.pe);
+      assert(m.d < m.h + 60, 'the tip is not beside a pin: ' + Math.round(m.d) + 'px away');
+      assert(m.inView, 'the tip is off the screen');
+      assert(/حرّكها/.test(m.text), 'tip words: ' + m.text);
+      assert(m.kept === true, 'not remembered on this phone');
+      await p.evaluate(() => document.querySelector('#rd-pages').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); // any tap
+      await until(p, 'tip gone', () => document.querySelector('#rd-mvtip').hidden, undefined, 3000);
+      // never again on this phone
+      await p.evaluate(() => document.querySelector('#rd-scroll').scrollBy(0, 200));
+      await T(400);
+      await p.$eval(sel, (e) => e.scrollIntoView({ block: 'center' }));
+      await T(2600);
+      assert(await p.evaluate(() => document.querySelector('#rd-mvtip').hidden), 'the tip came a second time');
+      // a few seconds on its own and it goes
+      await p.evaluate(() => window.A.R._moveTip());
+      await p.waitForSelector('#rd-mvtip.in', { timeout: 6000 });
+      await until(p, 'tip gone by itself', () => document.querySelector('#rd-mvtip').hidden, undefined, 7000);
+      return `beside a pin (${Math.round(m.d)}px), gone with a tap, not again, gone by itself`;
+    }, ['open', 'cdp']);
+
     await step("Move notes: mine moves for everyone; someone else's only on my screen; hide for me and bring back", async () => {
       await closeSheets(p);
       const c = await cur(p);
@@ -573,6 +607,7 @@ async function pickOpt(p, act, v) {
       }, c);
       assert(myPin, 'no pin of mine on this page');
       const under = await p.evaluate((sel) => { const e = document.querySelector(sel); e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); const t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return (t && t.outerHTML.slice(0, 120)) + ' @' + [b.left, b.top, b.width].map(Math.round); }, `.pg[data-p="${c}"] .pinb[data-nid="${myPin.id}"]`);
+      await p.evaluate(() => window.A.U.store.del('rdMoveTip')); // a move retires the tip (checked in the sheet below)
       await hold(`.pg[data-p="${c}"] .pinb[data-nid="${myPin.id}"]`, -50, -60);
       const moved = await p.evaluate((id) => window.A.S.notes.get(id).rect, myPin.id);
       // upright a pin sits on its spot: it moves across and down with the finger
@@ -597,6 +632,9 @@ async function pickOpt(p, act, v) {
       await T(400);
       await tap(ctx.cdp, ...(await (async () => { const b = await (await p.$(`.pg[data-p="${c}"] .pinb[data-nid="other-pin-1"]`)).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; })()));
       await p.waitForSelector('[data-ntmore]', { timeout: 4000 });
+      assert(!(await p.$('.nt-movehint')), 'the note sheet still says how to move it (notes-o-1)');
+      // a note moved: the reader's move tip never comes again on this phone (notes-o-2)
+      assert(await p.evaluate(() => window.A.U.store.get('rdMoveTip', false) === true), 'moving a note did not retire the move tip');
       await p.click('[data-ntmore]'); // «رجّعها مكانها» / «اخفيها عندي» are behind ⋯ in the note's sheet
       await p.waitForSelector('[data-unmove]', { timeout: 4000 });
       await T(500);
@@ -1043,7 +1081,7 @@ async function pickOpt(p, act, v) {
       await p.waitForSelector('#eb-form');
       await p.fill('#eb-title', 'كتاب باسم جديد');
       await p.fill('#eb-author', 'مؤلف معروف');
-      await p.click('#eb-form button.btn');
+      await p.click('#eb-form .row-btns button.btn');
       await until(p, 'title saved', () => [...window.A.S.books.values()].some((b) => b.title === 'كتاب باسم جديد' && b.author === 'مؤلف معروف'), null, 6000);
       await until(p, 'sheet closed after saving', () => !document.querySelector('#eb-form'), null, 4000);
       const h1 = await p.$eval('.bp-info h1', (e) => e.textContent.trim());

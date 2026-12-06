@@ -21,13 +21,13 @@
       const show = g.top || g.tiers[0];
       return `<button class="bdg${g.top ? ' got' : ''}" data-act="badge" data-g="${esc(g.g)}" data-uid="${esc(uid)}">
         ${V.badgeIcon(show.b, !!g.top)}<b>${esc(L(...show.b.t))}</b>
-        <small>${g.top ? esc(V.tierName(show.b.tier || 1)) : g.next && g.next.v ? L.of(g.next.v, g.next.b.n) : L('لسه قدامك', 'Still to discover', 'لم يُفتح بعد')}</small></button>`;
+        <small>${g.top ? esc(V.tierName(show.b.tier || 1)) : g.next ? L.of(g.next.v || 0, g.next.b.n) : ''}</small></button>`;
     };
     const grid = page.content.querySelector('.badges');
     if (grid) {
       grid.closest('.card').classList.add('badge-collection');
-      grid.outerHTML = `${earned.length ? `<h3 class="bdg-label">${L('أوسمة فتحتها', 'Earned badges', 'أوسمة نلتها')}</h3><div class="badges">${earned.slice(0, 6).map(card).join('')}</div>` : ''}
-        ${locked.length ? `<h3 class="bdg-label">${L('خطوتك الجاية', 'Your next milestones', 'خطوتك التالية')}</h3><div class="badges bdg-near">${locked.slice(0, 3).map(card).join('')}</div>` : ''}
+      grid.outerHTML = `${earned.length ? `<h3 class="bdg-label">${L('اتفتحت', 'Earned', 'المفتوحة')}</h3><div class="badges">${earned.slice(0, 6).map(card).join('')}</div>` : ''}
+        ${locked.length ? `<h3 class="bdg-label">${L('الجاية', 'Up next', 'التالية')}</h3><div class="badges bdg-near">${locked.slice(0, 3).map(card).join('')}</div>` : ''}
         ${rest.length ? `<details class="bdg-all"><summary>${L('اعرض الباقي', 'Show the rest', 'اعرض الباقي')} <span class="cnt">${L.num(rest.length)}</span>${icon('fwd')}</summary><div class="badges">${rest.map(card).join('')}</div></details>` : ''}`;
     }
     return page.innerHTML;
@@ -36,10 +36,12 @@
   /* ================= reading stats ================= */
 
   const PERIODS = ['d30', 'w12', 'yr'];
-  const METRICS = { d30: ['pages', 'time'], w12: ['pages', 'time'], yr: ['books', 'pages'] };
-  let period = U.store.get('meStatsP', 'd30');
-  if (!PERIODS.includes(period)) period = 'd30';
-  let metric = U.store.get('meStatsM', 'pages');
+  // pages first everywhere, the year too (owner, 2026-12-06)
+  const METRICS = { d30: ['pages', 'time'], w12: ['pages', 'time'], yr: ['pages', 'books'] };
+  // the card opens on 30 days and pages each time the app starts (owner, 2026-12-06: it kept the year and books); a
+  // choice holds while the app is open
+  let period = 'd30';
+  let metric = 'pages';
   let sel = -1; // the bar tapped (its readout shows instead of the total)
   let selUid = null;
 
@@ -143,24 +145,32 @@
       : per === 'w12' ? (row.k === U.weekStart() ? L('الأسبوع ده', 'This week', 'هذا الأسبوع') : L(`أسبوع ${L.dayShort(row.k)}`, `Week of ${L.dayShort(row.k)}`, `أسبوع ${L.dayShort(row.k)}`))
         : L.monthYear(row.k);
 
+  /* climb52 me-r5-3: the card's one main fact: the total's number large, its unit and words a step down (Duolingo's
+     big number, small unit) */
+  /* climb52 me-r7-4: in Readex Pro's heavy weights two Arabic digits touch («٢٦٦» read as one block), and Chromium
+     ignores letter-spacing on Arabic-script text, digits included: a number of 2+ digits is drawn one box per digit
+     with a small gap (kept left to right); the text itself is unchanged (copying it gives «٢٦٦») */
+  V.digits = (s) => String(s).replace(/[\d٠-٩۰-۹][\d٠-٩۰-۹٬,.]+/g, (n) => `<span class="dg-i">${[...n].map((c) => `<i>${c}</i>`).join('')}</span>`);
+  const big = (s) => String(s).replace(/[\d٠-٩۰-۹][\d٠-٩۰-۹٬,.]*/g, (n) => `<span class="n">${V.digits(n)}</span>`);
   function totalLine(st, per, met) {
     const rows = st[per];
     if (met === 'books') {
-      return L(`${L.count(st.booksYear, 'book')} في ${L.num(+st.year, { useGrouping: false })}`, `${L.count(st.booksYear, 'book')} in ${st.year}`, `${L.count(st.booksYear, 'book')} في ${L.num(+st.year, { useGrouping: false })}`) +
-        (st.noMonth ? ' • ' + L(`${L.num(st.noMonth)} من غير شهر`, `${st.noMonth} without a month`, `${L.num(st.noMonth)} دون شهر`) : '');
+      return `<b class="mst-tot">${big(L.count(st.booksYear, 'book'))}</b>` +
+        (st.noMonth ? ` <small class="mst-days">${L(`${L.num(st.noMonth)} من غير شهر`, `${st.noMonth} without a month`, `${L.num(st.noMonth)} دون شهر`)}</small>` : '');
     }
-    const span = per === 'd30' ? L('آخر ٣٠ يوم', 'Last 30 days', 'آخر ٣٠ يومًا') : per === 'w12' ? L('آخر ١٢ أسبوع', 'Last 12 weeks', 'آخر ١٢ أسبوعًا') : L(`سنة ${L.num(+st.year, { useGrouping: false })}`, String(st.year), `عام ${L.num(+st.year, { useGrouping: false })}`);
     if (met === 'time') {
       const t = rows.reduce((a, r) => a + r.secs, 0);
-      return `${span}: ${esc(L.duration(t))}`;
+      return `<b class="mst-tot">${big(esc(L.duration(t)))}</b>`;
     }
     const p = rows.reduce((a, r) => a + r.pages, 0);
     let extra = '';
     if (per === 'd30') {
       const n = rows.filter((r) => r.pages).length;
-      if (n) extra = ' • ' + L(`${L.count(n, 'day')} قراية`, `${n} reading ${n === 1 ? 'day' : 'days'}`, `${L.count(n, 'day')} قراءة`);
+      // the reading days as a quiet second fact: «٢١٥ صفحة» and «٢٤ يوم قراية» ("in 24 days" under a lit «٣٠ يوم» read as a mismatch)
+      if (n) extra = ` <small class="mst-days">${L(n === 1 ? 'يوم قراية واحد' : `${L.count(n, 'day')} قراية`, `${n} reading ${n === 1 ? 'day' : 'days'}`, `${L.count(n, 'day')} من القراءة`)}</small>`;
     }
-    return `${span}: ${L.count(p, 'page')}${extra}`;
+    // climb52 me-r4-4: the total is the card's headline (28px), the reading days quiet beside it
+    return `<b class="mst-tot">${big(L.count(p, 'page'))}</b>${extra}`;
   }
 
   function chart(st, per, met) {
@@ -169,12 +179,15 @@
     const max = Math.max(0, ...vals);
     const color = met === 'time' ? 'jade' : met === 'books' ? 'gold' : 'lapis';
     const now = per === 'd30' ? U.today() : per === 'w12' ? U.weekStart() : U.today().slice(0, 7);
+    // 30 days of pages: every bar of the top value is gold (a tie is a tie, climb52 me-p-1). climb52 me-r5-4: no number
+    // over a gold bar (the gold «أحسن يوم» tile below says it); the top line's value is the chart's scale, with its unit
+    const gold = per === 'd30' && met === 'pages' && max > 0 && !!st.per.d30.bestDay;
     const bars = rows
       .map((r, i) => {
         const v = vals[i];
         const h = max ? Math.max(v ? 4 : 0, Math.round((v / max) * 100)) : 0;
         const tip = `${rowLabel(r, per)}: ${fmtVal(r, met)}`;
-        return `<button type="button" class="mst-bar${v ? '' : ' zero'}${r.future ? ' future' : ''}${r.k === now ? ' now' : ''}${i === sel ? ' on' : ''}" data-act="mst-bar" data-i="${i}" data-v="${v}" data-tip="${esc(tip)}" aria-label="${esc(tip)}" ${r.future ? 'disabled' : ''}><i style="height:${h}%"></i>${met === 'books' && v ? `<small>${L.num(v)}</small>` : ''}</button>`;
+        return `<button type="button" class="mst-bar${v ? '' : ' zero'}${r.future ? ' future' : ''}${r.k === now ? ' now' : ''}${gold && v === max ? ' best' : ''}${i === sel ? ' on' : ''}" data-act="mst-bar" data-i="${i}"${per === 'd30' ? ` data-k="${r.k}"` : ''} data-v="${v}" data-tip="${esc(tip)}" aria-label="${esc(tip)}" ${r.future ? 'disabled' : ''}><i style="height:${h}%"></i>${met === 'books' && v ? `<small>${L.num(v)}</small>` : ''}</button>`;
       })
       .join('');
     let axis;
@@ -201,18 +214,30 @@
     const metName = { pages: L('صفحات', 'Pages'), time: L('وقت', 'Time'), books: L('كتب', 'Books') };
     const perName = { d30: L('٣٠ يوم', '30 days', '٣٠ يومًا'), w12: L('١٢ أسبوع', '12 weeks', '١٢ أسبوعًا'), yr: L('السنة دي', 'This year', 'هذا العام') };
     const seg = (act, cur, opts, label, cls = '') => `<div class="seg sm ${cls}" role="group" aria-label="${label}">${opts.map(([k, t]) => `<button type="button" class="${cur === k ? 'on' : ''}" data-act="${act}" data-v="${k}" aria-pressed="${cur === k}">${t}</button>`).join('')}</div>`;
+    /* One label of two words at most on every tile, all one width, three to a row (climb52 me-r3-1). The best day's
+       date is a tap away: on the tile (and on its gold bar), in the line over the chart. */
     const nums = [];
     const pn = st.per[period] || st.per.d30; // the period chosen above: 30 days, 12 weeks or this year
-    nums.push(['avg', L.num(pn.avg), L('صفحة في يوم القراية (متوسط)', 'pages per reading day (avg)', 'صفحة في يوم القراءة (متوسط)')]);
-    if (pn.speed) nums.push(['speed', L.num(pn.speed), L('صفحة في الساعة', 'pages an hour', 'صفحة في الساعة')]);
-    if (pn.bestDay) nums.push(['best', L.num(pn.bestDay.n), L(`أحسن يوم • ${L.dayShort(pn.bestDay.k)}`, `best day • ${L.dayShort(pn.bestDay.k)}`, `أفضل يوم • ${L.dayShort(pn.bestDay.k)}`)]);
-    nums.push(['streak', L.num(st.streakBest), L('أطول سلسلة من الأول (يوم)', 'longest streak ever (days)', 'أطول سلسلة منذ البداية (أيام)')]);
-    if (pn.busiest >= 0) nums.push(['wday', esc(weekdayLong(pn.busiest)), L('أنشط يوم في الأسبوع', 'busiest weekday', 'أنشط أيام الأسبوع')]);
+    // the average is over the days read, not every day (the line over the chart says «٢٤ يوم قراية»)
+    // climb52 me-r5-5: four tiles, two by two: the pages an hour is a time fact, so it takes the average's place under «وقت»
+    if (met === 'time' && pn.speed) nums.push(['speed', L.num(pn.speed), L('في الساعة', 'Per hour', 'في الساعة'), L('صفحة في الساعة', 'Pages an hour', 'صفحة في الساعة')]);
+    // climb52 me-r6-6: the label says what it averages over: the days read (٢١٥ ÷ ٢٤ = ٩), not every day of the period
+    else nums.push(['avg', L.num(pn.avg), L('لكل يوم قراية', 'Per reading day', 'لكل يوم قراءة'), L('متوسط يوم القراية', 'Per reading day', 'متوسط يوم القراءة')]);
+    if (pn.bestDay) nums.push(['best', L.num(pn.bestDay.n), L('أحسن يوم', 'Best day', 'أفضل يوم'), `${L.day(pn.bestDay.k)}: ${L.count(pn.bestDay.n, 'page')}`]);
+    // the best streak lives here only (the streak tile above shows the current one); weeks when the streak is weekly
+    const wk = G.streakPref && G.streakPref(uid).mode === 'week';
+    nums.push(['streak', wk ? L.count(G.of(uid).bestWeekStreak || 0, 'week') : L.num(st.streakBest), L('أطول سلسلة', 'Best streak', 'أطول سلسلة')]);
+    // English weekday names are long («Wednesday»): the short one fits the tile
+    if (pn.busiest >= 0) nums.push(['wday', esc(L.isAr() ? weekdayLong(pn.busiest) : dfmt({ weekday: 'short' }).format(new Date(2026, 0, 4 + pn.busiest))), L('أنشط يوم', 'Busiest day', 'أنشط يوم')]);
+    const tile = ([k, n, t, full]) =>
+      k === 'best'
+        ? `<button type="button" class="mst-n best" data-k="${k}" data-act="mst-best" data-day="${esc(pn.bestDay.k)}" data-tip="${esc(full)}" aria-label="${esc(`${t}: ${full}`)}"><b>${n}</b><small>${t}</small>${icon('fwd', 'flip-rtl mst-go')}</button>`
+        : `<div class="mst-n" data-k="${k}"${full ? ` title="${esc(full)}"` : ''}><b>${n}</b><small>${t}</small></div>`;
     return `<section class="card mst" id="me-stats" data-uid="${esc(uid)}">
       <header class="sec-h"><h2>${icon('target')}${L('إحصائيات القراية', 'Reading stats', 'إحصاءات القراءة')}</h2></header>
       <div class="mst-sub">${seg('mst-period', period, PERIODS.map((k) => [k, perName[k]]), L('الفترة', 'Period'), 'mst-per')}${mets.length > 1 ? seg('mst-metric', met, mets.map((k) => [k, metName[k]]), L('المقياس', 'Measure', 'المقياس'), 'mst-met') : ''}</div>
       ${chart(st, period, met)}
-      <div class="mst-nums">${nums.map(([k, n, t]) => `<div class="mst-n" data-k="${k}"><b>${n}</b><small>${t}</small></div>`).join('')}</div>
+      <div class="mst-nums">${nums.map(tile).join('')}</div>
     </section>`;
   }
 
@@ -221,16 +246,13 @@
   V.actions['mst-period'] = (a) => {
     if (period === a.dataset.v) return;
     period = a.dataset.v;
-    metric = METRICS[period][0]; // a new period starts on its main measure: pages, or books for the year
+    metric = METRICS[period][0]; // a new period starts on pages
     sel = -1;
-    U.store.set('meStatsP', period);
-    U.store.set('meStatsM', metric);
     V.render();
   };
   V.actions['mst-metric'] = (a) => {
     metric = a.dataset.v;
     sel = -1;
-    U.store.set('meStatsM', metric);
     V.render();
   };
   function showBar(b) {
@@ -242,9 +264,21 @@
     card.querySelectorAll('.mst-bar.on').forEach((x) => x.classList.remove('on'));
     if (!again) b.classList.add('on');
     const r = card.querySelector('#mst-read');
-    if (r) r.textContent = again ? r.dataset.total : b.dataset.tip;
+    if (r) again ? (r.innerHTML = r.dataset.total) : (r.textContent = b.dataset.tip);
   }
   V.actions['mst-bar'] = (b) => showBar(b);
+  /* The «أحسن يوم» tile: its day in the line over the chart (and its bar lit, when the chart shows that day); again = the total. */
+  V.actions['mst-best'] = (t) => {
+    const card = t.closest('.mst');
+    const bar = card && card.querySelector(`.mst-bar[data-k="${t.dataset.day}"]`);
+    if (bar) return showBar(bar);
+    const r = card && card.querySelector('#mst-read');
+    if (!r) return;
+    sel = -1;
+    card.querySelectorAll('.mst-bar.on').forEach((x) => x.classList.remove('on'));
+    if (r.textContent === t.dataset.tip) r.innerHTML = r.dataset.total;
+    else r.textContent = t.dataset.tip;
+  };
   // a mouse hovering, or a finger sliding along the bars, shows each value in passing (a tap keeps it)
   const peek = (b) => {
     const r = b && !b.disabled && b.closest('.mst') && b.closest('.mst').querySelector('#mst-read');
@@ -253,7 +287,7 @@
   const unpeek = (card) => {
     const r = card && card.querySelector('#mst-read');
     const on = card && card.querySelector('.mst-bar.on');
-    if (r) r.textContent = on ? on.dataset.tip : r.dataset.total;
+    if (r) on ? (r.textContent = on.dataset.tip) : (r.innerHTML = r.dataset.total); // the total carries a <small>
   };
   document.addEventListener('pointerover', (e) => {
     if (e.pointerType !== 'mouse' || !e.target.closest) return;

@@ -482,6 +482,7 @@
     clearTimeout(st.focusPopT);
     clearTimeout(st.szT);
     if (st.szOff) document.removeEventListener('pointerdown', st.szOff, true);
+    if (st.mvOff) st.mvOff();
     if (A.Ink) A.Ink.detach(); // it saves what is still waiting
     savePlace();
     flush();
@@ -2714,6 +2715,7 @@
       pillUi();
     }
     if (st.focus) focusTick(reading);
+    moveTip();
   }
   function markSeen(p) {
     if (st.browsing) return; // looking around doesn't count
@@ -3257,6 +3259,9 @@
       m.pin.classList.remove('moving');
       hint('');
       if (m.x == null) return;
+      // a note moved: the move tip is never needed on this phone (moveTip)
+      U.store.set('rdMoveTip', true);
+      st.mvDone = true;
       const x = r4(m.x), y = r4(m.y);
       try {
         if (!m.mine) {
@@ -5758,6 +5763,95 @@
     }, tries ? 3000 : 1400);
   }
   R._sizeHint = () => st && (U.store.del('rdSizeHint'), hideOrient(), sizeHint()); // for the pictures: show it again (the sideways offer, which it waits for, goes first)
+  /* Once on this phone (notes-o-2, owner 2026-12): the first time a note's pin that can be moved (a long press and a
+     drag, bindMove: any pin while I may write) has stayed in view for a moment, a small tip beside it says how. It
+     sits by the pin on the side with room, takes no touches, and goes with any tap, key, scroll or resize, or after
+     5 s. Never again after that, nor once I have moved a note (here, or a friend's before: priv.moved). Called by
+     tick(). The note's sheet no longer says it (notes-o-1). */
+  function moveTip() {
+    if (st.mvDone) return;
+    if (U.store.get('rdMoveTip', false) || !D.canWrite() || (S.priv && S.priv.moved && Object.keys(S.priv.moved).length)) return (st.mvDone = true);
+    const rd = st.root.querySelector('.rd');
+    const shown = (sel) => {
+      const el = rd.querySelector(sel);
+      return el && !el.hidden;
+    };
+    const busy = st.mode !== 'none' || st.panel || st.focus || (st.spread && !legible()) || document.querySelector('.sheet-wrap, .rx-bar')
+      || ['#rd-load', '#rd-orient', '#rd-szhint', '#rd-sptip', '#rd-foffer', '#rd-cheer', '#rd-hint'].some(shown);
+    if (busy) return (st.mvSeen = null);
+    // the room the page shows in: the reader minus whichever bars are on screen (bands upright, rails sideways)
+    const box = rd.getBoundingClientRect();
+    let { left: x0, right: x1, top: y0, bottom: y1 } = box;
+    for (const bar of rd.querySelectorAll('.rd-top, .rd-bot')) {
+      const r = bar.getBoundingClientRect();
+      if (!r.width || !r.height || r.bottom <= box.top || r.top >= box.bottom || r.right <= box.left || r.left >= box.right) continue;
+      if (r.width > box.width * 0.6) r.top + r.height / 2 < box.top + box.height / 2 ? (y0 = Math.max(y0, r.bottom)) : (y1 = Math.min(y1, r.top));
+      else if (r.left + r.width / 2 < box.left + box.width / 2) x0 = Math.max(x0, r.right);
+      else x1 = Math.min(x1, r.left);
+    }
+    // a pin wholly in that room and not under anything (the top element at its middle is the pin)
+    const pin = [...st.pagesEl.querySelectorAll('.pinb')].find((b) => {
+      const r = b.getBoundingClientRect();
+      if (!r.width || r.left < x0 + 4 || r.right > x1 - 4 || r.top < y0 + 4 || r.bottom > y1 - 4) return false;
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !!hit && b.contains(hit);
+    });
+    // it has to stay a tick (not one flying past in a scroll)
+    const key = pin && pin.dataset.nid;
+    if (!key || st.mvSeen !== key) return (st.mvSeen = key || null);
+    st.mvDone = true;
+    U.store.set('rdMoveTip', true);
+    let el = rd.querySelector('#rd-mvtip');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'rd-mvtip';
+      el.setAttribute('role', 'status');
+      rd.appendChild(el);
+    }
+    el.className = 'rd-szhint rd-mvtip';
+    el.innerHTML = `<span>${L('حرّكها بدوسة طويلة في الهامش', 'Long-press it in the margin to move it', 'حرّكها بضغطة طويلة في الهامش')}</span>`;
+    el.hidden = false;
+    const r = pin.getBoundingClientRect();
+    const w = Math.min(el.offsetWidth, x1 - x0 - 16), h = el.offsetHeight, gap = 10;
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    let left, top, side = '';
+    if (r.top - gap - h >= y0 + 8) top = r.top - gap - h; // over the pin, the arrow pointing down at it
+    else if (r.bottom + gap + h <= y1 - 8) (top = r.bottom + gap), (side = 'dn'); // under it, pointing up
+    if (top != null) {
+      left = U.clamp(cx - w / 2, x0 + 8, x1 - w - 8);
+      el.style.setProperty('--ax', Math.round(cx - left) + 'px');
+    } else {
+      // no room over or under it (a short screen held sideways): beside it, on the side with more room
+      const right = x1 - r.right > r.left - x0;
+      side = 'side ' + (right ? 'to-l' : 'to-r');
+      left = right ? r.right + gap : r.left - gap - w;
+      top = U.clamp(cy - h / 2, y0 + 8, y1 - h - 8);
+      el.style.setProperty('--ay', Math.round(cy - top) + 'px');
+    }
+    if (side) el.className += ' ' + side;
+    el.style.left = Math.round(left - box.left) + 'px';
+    el.style.top = Math.round(top - box.top) + 'px';
+    requestAnimationFrame(() => el.classList.add('in'));
+    const off = () => {
+      document.removeEventListener('pointerdown', off, true);
+      document.removeEventListener('keydown', off, true);
+      window.removeEventListener('resize', off);
+      if (st) {
+        clearTimeout(st.mvT);
+        st.sc.removeEventListener('scroll', off);
+        st.mvOff = null;
+      }
+      el.classList.remove('in');
+      setTimeout(() => !el.classList.contains('in') && (el.hidden = true), 250);
+    };
+    st.mvOff = off;
+    document.addEventListener('pointerdown', off, true);
+    document.addEventListener('keydown', off, true);
+    window.addEventListener('resize', off);
+    st.sc.addEventListener('scroll', off, { passive: true });
+    st.mvT = setTimeout(off, 5000);
+  }
+  R._moveTip = () => st && (U.store.del('rdMoveTip'), (st.mvDone = false), (st.mvSeen = null)); // for the pictures and tests: let it come again
   function hideOffer() {
     const el = st && st.root.querySelector('#rd-foffer');
     if (!el || el.hidden) return;

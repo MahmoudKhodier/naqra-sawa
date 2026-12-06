@@ -112,6 +112,11 @@ const menuItem = async (p, id, text) => {
   return p.locator('.menu-sheet .mi', { hasText: text });
 };
 const sheetText = (p) => p.textContent('.rg-sheet');
+// «صفحات الكتاب» from the book's ⋯ (the plan tab has no pill since book-r1-4)
+const openRange = async (p, id) => {
+  await (await menuItem(p, id, 'صفحات الكتاب')).click();
+  await p.waitForSelector('.rg-sheet');
+};
 
 (async () => {
   const env = await H.start();
@@ -203,7 +208,7 @@ const sheetText = (p) => p.textContent('.rg-sheet');
       assert(!(await item.count()), 'a member has «صفحات الكتاب»');
       await closeAll(s);
       await bookPage(s, bookId);
-      assert(!(await s.$('.rg-pill')), 'a member has the pill');
+      assert(!(await s.$('.rg-pill')), 'a pill on the plan tab');
       const r = await s.evaluate((id) => window.A.S.db.doc('books/' + id).update({ range: { from: 1, to: 2 } }).then(() => 'ok', (e) => 'denied ' + ((e && (e.code || e.message)) || '')), bookId);
       assert(/denied/.test(r), 'database: ' + r);
       const can = await s.evaluate((id) => window.A.V.canRange(window.A.S.books.get(id)), bookId);
@@ -345,11 +350,12 @@ const sheetText = (p) => p.textContent('.rg-sheet');
       return `12 → ${ws[11].from}–${ws[11].to}`;
     });
 
-    await step('The start moved to 8 from the plan tab\'s pill: portion 1 becomes 8–10 and stays ✓ for both; no date moves; the warning names محمود', async () => {
+    await step('The start moved to 8 from the book\'s ⋯ «صفحات الكتاب»: portion 1 becomes 8–10 and stays ✓ for both; no date moves; the warning names محمود', async () => {
       await bookPage(a, bookId);
-      const pill = await a.textContent('.rg-pill');
-      assert(/صفحات الكتاب/.test(pill) && /ص ١–١١٥/.test(pill), 'pill: ' + pill);
-      await a.click('.rg-pill');
+      assert(!(await a.$('.rg-pill')), 'a pill on the plan tab');
+      const meta = await a.textContent('.bp-meta');
+      assert(/ص ١–١١٥/.test(meta), 'meta: ' + meta);
+      await openRange(a, bookId);
       await a.waitForSelector('.rg-sheet #rg-from');
       for (let i = 0; i < 7; i++) await a.click('.rg-sheet [data-rs="from"][data-d="1"]');
       const v = await a.$eval('#rg-from', (e) => e.value);
@@ -417,8 +423,7 @@ const sheetText = (p) => p.textContent('.rg-sheet');
     });
 
     await step('The end extended to 120: portion 12 (111–115, unfinished) comes back up to 120; the plan calendar after', async () => {
-      await bookPage(a, bookId);
-      await a.click('.rg-pill');
+      await openRange(a, bookId);
       await a.waitForSelector('.rg-sheet #rg-to');
       for (let i = 0; i < 5; i++) await a.click('.rg-sheet [data-rs="to"][data-d="1"]');
       const t = await a.textContent('#rg-body');
@@ -429,9 +434,9 @@ const sheetText = (p) => p.textContent('.rg-sheet');
       await a.evaluate(() => window.A.U.store.set('planView', 'cal'));
       await bookPage(a, bookId);
       await a.waitForSelector('.wcal');
-      await pic(a, '06-plan-calendar-after', { sel: '.rg-pill', block: 'start', marks: [['.rg-pill', 1], ['.wcal .wc-c.cur, .wcal .wc-c[data-w="w5"]', 2]] });
+      await pic(a, '06-plan-calendar-after', { sel: '.plan-head', block: 'start', marks: [['.plan-head', 1], ['.wcal .wc-c.cur, .wcal .wc-c[data-w="w5"]', 2]] });
       // back to 115 for the rest (the plan's end is the book's end)
-      await a.click('.rg-pill');
+      await openRange(a, bookId);
       await a.waitForSelector('.rg-sheet #rg-to');
       await a.fill('#rg-to', '115');
       await T(200);
@@ -445,11 +450,11 @@ const sheetText = (p) => p.textContent('.rg-sheet');
       const t = await s.textContent('.bp-prog > b');
       assert(/قريت ١٠٠٪/.test(t), 'book page: ' + t);
       const time = await s.textContent('.bp-time');
-      assert(/الكتاب كله حوالي/.test(time), 'time: ' + time);
+      assert(/الكتاب كله/.test(time), 'time: ' + time);
       await pic(s, '07-book-after', { marks: [['.bp-prog', 1], ['.bp-time', 2], ['.bp-meta', 3]] });
       await s.evaluate((id) => window.A.V.go('book-' + id, { tab: 'people' }), bookId);
       await s.waitForSelector('.matrix');
-      const row = await s.$eval('.matrix tbody tr.me small', (e) => e.textContent);
+      const row = await s.$eval('.matrix tbody tr.me small', (e) => e.title); // the line shows «ص N»; its ٪ is the title (book-r4-6)
       assert(/١٠٠٪/.test(row), '«التقدّم»: ' + row);
       await s.evaluate(() => window.A.V.go('books'));
       await s.waitForSelector('.rcard .rc-p');

@@ -272,15 +272,24 @@
     const book = D.book(n0.b);
     // react / reply / open the page up front; favourite, share, copy, pin, edit, hide behind ⋯ (opened in place)
     let moreOpen = false;
-    // how to move a margin note: said once on this phone, then never again
-    const showHint = !U.store.get('ntMoveHint', 0);
-    if (showHint && n0.rect && !(n0.rect.w > 0.012) && !n0.my && D.canWrite()) U.store.set('ntMoveHint', 1);
+    // how to move a pinned note is said in the book, by the mark itself (reader.js `moveTip`), not here (notes-o-1)
+    const fade = (el) => {
+      const l = el.querySelector('#nt-replies');
+      if (!l) return;
+      l.toggleAttribute('data-rt-fade', l.scrollTop > 2);
+      // more replies below the list's foot: a soft bottom edge too (r3), so a cut card reads as "more". Only real
+      // content counts: the list's own bottom room (its padding) left below no longer fades the last reply, which
+      // showed whole but dissolved into the reply box's fade (notes-r6-7)
+      const room = parseFloat(getComputedStyle(l).paddingBottom) || 0;
+      l.toggleAttribute('data-rt-more', l.scrollTop + l.clientHeight < l.scrollHeight - room - 0.5);
+    };
     const body = (n) => {
       if (!n) return V.empty(L('الملاحظة دي اتمسحت', 'This note was deleted', 'تم حذف هذه الملاحظة'), '');
       const mine = n.by === S.me && !n.from;
       const rs = replies(n);
       const arch = archOf(n);
-      const where = n.page && n.kind !== 'take' ? `${L('ص', 'p.')} ${L.num(n.page)}` : n.loc ? `${L('مكان', 'Loc.', 'موضع')} ${esc(L.num(String(n.loc)))}` : '';
+      // the page is said once: by «افتح ص N» when that button shows (a book of the circle or mine), else here
+      const where = n.page && n.kind !== 'take' && !book ? `${L('ص', 'p.')} ${L.num(n.page)}` : n.loc ? `${L('مكان', 'Loc.', 'موضع')} ${esc(L.num(String(n.loc)))}` : '';
       const more = `          ${V.toggleStar && D.canWrite() ? `<button class="nt-q nt-star${V.isStar(n.id) ? ' on' : ''}" data-star aria-pressed="${V.isStar(n.id)}">${icon('star')}<span>${V.isStar(n.id) ? L('في المفضلة', 'Favourite', 'في المفضلة') : L('المفضلة', 'Favourite', 'المفضلة')}</span></button>` : ''}
           ${(n.text || n.crop) && n.kind !== 'q' && V.storySheet ? `<button class="nt-q" data-story>${icon('share')}<span>${L('شارك كصورة', 'Share as picture', 'شارك كصورة')}</span></button>` : ''}
           ${n.text ? `<button class="nt-q" data-copy>${icon('copy')}<span>${L('انسخ', 'Copy', 'انسخ')}</span></button>` : ''}
@@ -290,33 +299,51 @@
           ${!mine && !n.my && n.rect && S.priv && S.priv.moved && S.priv.moved[n.id] ? `<button class="nt-q" data-unmove>${icon('refresh')}<span>${L('رجّعها مكانها', 'Put it back', 'أعدها إلى مكانها')}</span></button>` : ''}
           ${!mine && !n.my && n.rect && D.canWrite() ? `<button class="nt-q" data-hideme>${icon('eyeoff')}<span>${L('اخفيها عندي', 'Hide for me', 'أخفها عندي')}</span></button>` : ''}`;
       return `<div class="nt">
-        <div class="nt-head">${D.authorAvatar(n, 'md')}<div><b>${esc(D.authorName(n))}</b><small>${L.ago(n.at)}${where ? ' • ' + where : ''} ${V.editedTag(n)}</small></div><span class="kind k-${esc(n.kind)}">${V.kindLabel(n.kind)}</span>${n.priv && !n.my ? `<span class="kind">${icon('lock')}${L('خاصة', 'Private')}</span>` : ''}${n.my ? `<span class="kind">${icon('lock')}${n.via === 'kindle' ? 'Kindle' : L('مستورَدة', 'Imported', 'مستورَدة')}</span>` : ''}</div>
+        <div class="nt-head">${D.authorAvatar(n, 'md')}<div><b>${esc(D.authorName(n))}</b><small><span class="kind k-${esc(n.kind)}">${V.kindLabel(n.kind)}</span>${where ? where + ' • ' : ''}${L.ago(n.at)} ${V.editedTag(n)}</small></div>${n.priv && !n.my ? `<span class="kind">${icon('lock')}${L('خاصة', 'Private')}</span>` : ''}${n.my ? `<span class="kind">${icon('lock')}${n.via === 'kindle' ? 'Kindle' : L('مستورَدة', 'Imported', 'مستورَدة')}</span>` : ''}</div>
         ${n.crop ? `<figure class="nt-crop" style="--c:${U.col(n.color)}"><img src="${esc(n.crop)}" alt=""></figure>` : ''}
-        ${n.text ? `<p class="nt-text" dir="auto">${esc(n.text)}</p>` : ''}
+        ${n.text ? `<p class="nt-text${n.text.length <= 160 ? ' short' : ''}${n.crop ? '' : ' striped'}" data-k="${esc(n.kind || 'note')}" dir="auto">${esc(n.text)}</p>` : ''}
         <div class="nt-acts">
           <div class="nt-main">
           ${!n.priv && V.rxPill ? V.rxPill('note', n.id) : ''}
           ${!n.priv && D.canWrite() ? `<button class="pill nt-reply" data-replyto>${icon('chat')}<span>${L('ردّ', 'Reply', 'ردّ')}${rs.length ? ` <i>${L.num(rs.length)}</i>` : ''}</span></button>` : ''}
           ${book && n.page ? (() => {
-            // the reader open on the note's own page: the button shows where the note is (its mark flashes)
+            // the reader open on the note's own page: the button shows where the note is (its mark flashes); the pin,
+            // as on the note card's page button (notes-r5-2)
             const inBook = A.R.isOpen() && A.R.bookId() === n.b, here = inBook && (A.R.current() || {}).page === n.page;
-            return `<button class="pill nt-page${here ? ' here' : ''}" data-gopage>${icon(here ? 'pin' : 'book')}<span>${here ? L('ورّيني مكانها', 'Show me where', 'أرني مكانها') : inBook ? L(`روح لصفحة ${L.num(n.page)}`, `Go to p. ${n.page}`, `انتقل إلى ص ${L.num(n.page)}`) : L(`افتح ص ${L.num(n.page)}`, `Open p. ${n.page}`, `افتح ص ${L.num(n.page)}`)}</span></button>`;
+            return `<button class="pill nt-page${here ? ' here' : ''}" data-gopage>${icon('pin')}<span>${here ? L('ورّيني مكانها', 'Show me where', 'أرني مكانها') : inBook ? L(`روح لصفحة ${L.num(n.page)}`, `Go to p. ${n.page}`, `انتقل إلى ص ${L.num(n.page)}`) : L(`افتح ص ${L.num(n.page)}`, `Open p. ${n.page}`, `افتح ص ${L.num(n.page)}`)}</span></button>`;
           })() : ''}
           ${more.trim() ? `<button class="ib round nt-dots" data-ntmore aria-expanded="${moreOpen}" aria-label="${L('اختيارات تانية', 'More options', 'خيارات أخرى')}">${icon('more')}</button>` : ''}
           </div>
           ${more.trim() ? `<div class="nt-more${moreOpen ? '' : ' shut'}">${more}</div>` : ''}
         </div>
-        ${showHint && n.rect && !(n.rect.w > 0.012) && !n.my && D.canWrite() ? `<p class="nt-movehint">${icon('info')}<span>${mine ? L('عشان تحرّكها: دوس عليها مطوّل في الهامش وطلّعها أو نزّلها — هتتحرك عند الكل.', 'To move it: long-press it in the margin and slide it up or down — it moves for everyone.', 'لتحريكها: اضغط عليها مطولًا في الهامش وحرّكها لأعلى أو لأسفل — ستتحرك عند الجميع.') : L('مش في مكانها؟ دوس عليها مطوّل في الهامش وطلّعها أو نزّلها — هتتحرك عندك بس.', 'Not in the right spot? Long-press it in the margin and slide it up or down — it moves on your screen only.', 'ليست في مكانها؟ اضغط عليها مطولًا في الهامش وحرّكها لأعلى أو لأسفل — ستتحرك عندك فقط.')}</span></p>` : ''}
         ${arch.length ? `<div class="replies arch"><p class="arch-h">${icon('lock')}<span>${L('ردود اتحفظت معاها (ليك بس)', 'Replies kept with it (only you)', 'ردود حُفظت معها (لك وحدك)')}</span></p>${arch.map((r) => `<div class="rep">${D.authorAvatar({ from: r.n || '؟' }, 'sm')}<div class="rep-b"><b>${esc(r.n || '')}</b><small>${L.ago(r.at)}</small><p dir="auto">${esc(r.t || '')}</p></div></div>`).join('')}</div>` : ''}
-        ${!n.priv ? `<div class="replies" id="nt-replies" data-keep-scroll>${rs.length ? rs.map((r) => `<div class="rep">${D.avatar(r.by, 'sm')}<div class="rep-b"><div class="rep-h"><b>${esc(D.name(r.by))}</b>${r.by === S.me ? `<span class="rep-acts"><button class="ib sm" data-editrep="${esc(r.id)}" aria-label="${L('عدّل', 'Edit')}">${icon('edit')}</button><button class="ib sm del" data-delrep="${esc(r.id)}" aria-label="${L('امسح', 'Delete', 'احذف')}">${icon('trash')}</button></span>` : ''}</div><small>${L.ago(r.at)} ${V.editedTag(r)}</small><p dir="auto">${esc(r.text)}</p>${V.rxPill ? V.rxPill('rep', `${n.id}|${r.id}`, { cls: 'sm' }) : ''}</div></div>`).join('') : `<p class="muted sm">${L('محدش رد لسه. ابدأ النقاش!', 'No replies yet. Start the conversation!', 'لا ردود بعد. ابدأ النقاش!')}</p>`}</div>
+        ${!n.priv ? `<div class="replies" id="nt-replies" data-keep-scroll="top">${rs.length ? rs.map((r) => `<div class="rep" data-rid="${esc(r.id)}">${D.avatar(r.by, 'sm')}<div class="rep-b"><div class="rep-h"><b>${esc(D.name(r.by))}</b><small>${L.ago(r.at)} ${V.editedTag(r)}</small>${r.by === S.me ? `<span class="rep-acts"><button class="ib sm" data-editrep="${esc(r.id)}" aria-label="${L('عدّل', 'Edit')}">${icon('edit')}</button><button class="ib sm del" data-delrep="${esc(r.id)}" aria-label="${L('امسح', 'Delete', 'احذف')}">${icon('trash')}</button></span>` : ''}</div><p dir="auto">${esc(r.text)}</p>${V.rxPill ? V.rxPill('rep', `${n.id}|${r.id}`, { cls: 'sm' }) : ''}</div></div>`).join('') : `<p class="muted sm">${L('لسه مفيش ردود', 'No replies yet', 'لا ردود بعد')}</p>`}</div>
         ${D.canWrite() ? `<form class="composer" data-reply><textarea id="nt-reply-${esc(n.id)}" rows="1" dir="auto" maxlength="${U.MAX.reply}" placeholder="${L('اكتب ردك…', 'Write a reply…')}"></textarea><button class="btn icon-only" aria-label="${L('ابعت', 'Send', 'أرسل')}">${icon('send', 'flip-rtl')}</button></form>` : ''}` : ''}
       </div>`;
     };
     V.sheet({
       title: `${icon(book ? 'book' : KIND_IC[n0.kind] || 'note')} ${book ? esc(book.title) : n0.xt ? esc(n0.xt) : ''}`,
       html: body(n0),
-      onData: (el) => V.patch(el, body(get())),
+      onData: (el) => {
+        V.patch(el, body(get()));
+        fade(el);
+      },
       onMount: (el, api) => {
+        // the replies open at their top (or at the reply the inbox row was about); a soft edge only once they scroll
+        const list = el.querySelector('#nt-replies');
+        if (list) {
+          list.scrollTop = 0;
+          list.addEventListener('scroll', () => fade(el), { passive: true });
+          if (window.ResizeObserver) new ResizeObserver(() => fade(el)).observe(list);
+          const r = opts.rep && list.querySelector(`.rep[data-rid="${CSS.escape(opts.rep)}"]`);
+          if (r)
+            requestAnimationFrame(() => {
+              list.scrollTop = Math.max(0, r.offsetTop - list.offsetTop - 8);
+              r.classList.add('lit');
+              fade(el);
+            });
+          requestAnimationFrame(() => fade(el));
+        }
         el.addEventListener('click', async (e) => {
           const n = get();
           if (!n) return;
@@ -441,6 +468,13 @@
     }
     return !!page && page > D.reach(n.b);
   };
+  /* The line under a note card's name: the kind pill, then (the book •) the page • the time. No «•» right after
+     the pill: an 8px gap does it (climb 52 r3). */
+  V.ncMeta = (n, book, where) => {
+    const bk = book ? ` <span dir="auto" class="nc-bk">${esc(book.title)}</span>` : '';
+    const tail = [where, L.ago(n.at)].filter(Boolean).join(' • ');
+    return `<span class="nc-k${bk ? '' : ' gap'}">${V.kindLabel(n.kind)}</span>${bk}${bk ? ' • ' : ''}${tail}`;
+  };
   V.lockedCard = (n, opts = {}) => {
     const book = D.book(n.b);
     // a takeaway has no page of its own: it opens at the start of its portion (as V.isSpoiler reads it)
@@ -449,8 +483,12 @@
     const wait = page
       ? L(`مستنياك لما توصل ص ${L.num(page)} — من غير حرق 👀`, `Waiting for you at p. ${page} — no spoilers 👀`, `بانتظارك حين تصل ص ${L.num(page)} — بلا حرق 👀`)
       : L('مستنياك لما توصل للورد ده — من غير حرق 👀', 'Waiting for you to reach this portion — no spoilers 👀', 'بانتظارك حين تصل إلى هذا الورد — بلا حرق 👀');
+    const where = page ? (w ? L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`) : `${L('ص', 'p.')} ${L.num(page)}`) : '';
+    const head = opts.meta === 'news'
+      ? V.newsHead({ by: n.by, line: `<span class="nc-k">${V.kindLabel(n.kind)}</span>${where ? ` <span>${where}</span>` : ''}`, at: n.at, book: opts.showBook && book })
+      : `<header>${D.avatar(n.by, 'sm')}<div class="nc-who"><b>${esc(D.name(n.by))}</b><small>${V.ncMeta(n, opts.showBook && book, page ? (w ? L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`) : `${L('ص', 'p.')} ${L.num(page)}`) : '')}</small></div></header>`;
     return `<article class="ncard locked k-${esc(n.kind)}">
-      <header>${D.avatar(n.by, 'sm')}<div class="nc-who"><b>${esc(D.name(n.by))}</b><small><span class="nc-k">${V.kindLabel(n.kind)}</span>${opts.showBook && book ? ` <span dir="auto" class="nc-bk">${esc(book.title)}</span>` : ''}${page ? ` • ${w ? L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`) : `${L('ص', 'p.')} ${L.num(page)}`}` : ''} • ${L.ago(n.at)}</small></div></header>
+      ${head}
       <p class="nc-lock">${icon('lock')}<span>${wait}</span></p>
     </article>`;
   };
@@ -487,10 +525,11 @@
   V.pinnedBlock = () => {
     const ps = pinsNow();
     if (!ps.length) return '';
-    return `<section class="pinned"><h3>${icon('tack')}${L('متثبّت', 'Pinned', 'مثبّت')}</h3>${ps
+    // «متثبّت» sits in each card's top corner (V.noteCard opts.pinned), not on a row of its own (climb 52)
+    return `<section class="pinned" aria-label="${L('متثبّت', 'Pinned', 'مثبّت')}">${ps
       .slice()
       .reverse()
-      .map((p) => V.noteCard(S.notes.get(p.nid), { showBook: true, pinned: true }))
+      .map((p) => V.noteCard(S.notes.get(p.nid), { showBook: V.newsShowsBook(S.notes.get(p.nid).b), pinned: true, meta: 'news' }))
       .join('')}</section>`;
   };
   // the card's own buttons
@@ -528,6 +567,18 @@
     const total = o.total != null ? o.total : o.list.length;
     return `<div class="chips scroll kfs ${o.cls || ''}" role="group" aria-label="${L('النوع', 'Kind')}">${chip(all, L('الكل', 'All'), total)}${rows.join('')}${extra.join('')}</div>`;
   };
+  /* The circle's news and recap only (climb 52; opts.meta === 'news'): the name with the time beside it, under it
+     the kind's pill and the page, then the book's cover (16×22, its title for screen readers and on hover) only when
+     the news holds more than one book (V.newsShowsBook). Elsewhere (the book's notes, the notebook) the card keeps
+     its one meta line. */
+  V.newsShowsBook = (bid) => {
+    const b = bid && D.book(bid);
+    if (!b) return false;
+    const reading = [...S.books.values()].filter((x) => (x.status || 'reading') === 'reading').length;
+    return reading > 1 || (b.status || 'reading') !== 'reading';
+  };
+  V.newsCover = (book) => (book ? `<span class="nc-cv" role="img" aria-label="${esc(book.title)}" title="${esc(book.title)}">${V.cover(book, 'xs')}</span>` : '');
+  V.newsHead = (o) => `<header>${D.avatar(o.by, 'sm')}<div class="nc-who nw"><span class="nc-top"><b${o.tap ? ` data-act="member" data-uid="${esc(o.by)}"` : ''}>${o.name || esc(D.name(o.by))}</b><small class="nc-ago">${L.ago(o.at)}${o.edited ? ` ${o.edited}` : ''}</small></span>${o.line || o.book ? `<small class="nc-l2">${o.line || ''}${V.newsCover(o.book)}</small>` : ''}</div>${o.pin ? `<span class="nc-pinl">${icon('tack')}${L('متثبّت', 'Pinned', 'مثبّت')}</span>` : ''}</header>`;
   V.noteCard = (n, opts = {}) => {
     if (V.isSpoiler(n)) return V.lockedCard(n, opts);
     const book = D.book(n.b);
@@ -537,8 +588,24 @@
     /* The kind shows twice: a stripe of its colour down the card's side and its label at the start of the line under
        the name. Under the words one row: react and reply, then the page (a pin; its number is in the line under the name), share as picture and edit
        (mine) on the far side; the note's sheet (a tap on the words) has them too, with copy, pin and ⭐. */
+    const where = n.page && !isTake ? `${L('ص', 'p.')} ${L.num(n.page)}` : isTake && w ? `${L('الورد', 'Portion')} ${L.num(w.n)}` : '';
+    /* circle-r4-3: compact (the weekly recap's «الأحلى»): name, kind, the words and the reactions' count; the whole
+       card opens the note's sheet, which holds the actions */
+    if (opts.compact) {
+      const cut = n.text && n.text.length > 220 ? n.text.slice(0, 200).replace(/\s+\S*$/, '') + '…' : n.text;
+      const sum = V.rxSum ? V.rxSum('note', n.id) : '';
+      return `<article class="ncard compact k-${esc(n.kind)}" data-act="open-note" data-nid="${esc(n.id)}" role="button" tabindex="0">
+      ${V.newsHead({ by: n.by, line: `<span class="nc-k">${V.kindLabel(n.kind)}</span>${where ? ` <span>${where}</span>` : ''}`, at: n.at, book: opts.showBook && book })}
+      ${n.crop && !n.text ? `<span class="nc-crop" style="--c:${U.col(n.color)}"><img src="${esc(n.crop)}" alt="${esc(L('الجزء المظلّل', 'Highlighted passage'))}" loading="lazy"></span>` : ''}
+      ${cut ? `<p class="nc-text${n.kind === 'quote' ? ' quote' : ''}" dir="auto">${esc(cut)}</p>` : ''}
+      ${sum ? `<footer class="nc-sum">${sum}</footer>` : ''}
+    </article>`;
+    }
+    const head = opts.meta === 'news'
+      ? V.newsHead({ by: n.by, tap: true, line: `<span class="nc-k">${V.kindLabel(n.kind)}</span>${where ? ` <span>${where}</span>` : ''}`, at: n.at, edited: V.editedTag(n), book: opts.showBook && book, pin: opts.pinned })
+      : `<header>${D.avatar(n.by, 'sm')}<div class="nc-who"><b data-act="member" data-uid="${esc(n.by)}">${esc(D.name(n.by))}</b><small>${V.ncMeta(n, opts.showBook && book, n.page && !isTake ? `${L('ص', 'p.')} ${L.num(n.page)}` : isTake && w && !opts.noWird ? `${L('الورد', 'Portion')} ${L.num(w.n)}` : '')} ${V.editedTag(n)}</small></div></header>`;
     return `<article class="ncard k-${esc(n.kind)}${isTake ? ' take' : ''}${opts.pinned ? ' is-pinned' : ''}">
-      <header>${D.avatar(n.by, 'sm')}<div class="nc-who"><b data-act="member" data-uid="${esc(n.by)}">${esc(D.name(n.by))}</b><small><span class="nc-k">${V.kindLabel(n.kind)}</span>${opts.showBook && book ? ` <span dir="auto" class="nc-bk">${esc(book.title)}</span>` : ''}${n.page && !isTake ? ` • ${L('ص', 'p.')} ${L.num(n.page)}` : ''}${isTake && w ? ` • ${L('الورد', 'Portion')} ${L.num(w.n)}` : ''} • ${L.ago(n.at)} ${V.editedTag(n)}</small></div></header>
+      ${head}
       ${n.crop ? `<button class="nc-crop" data-act="open-note" data-nid="${esc(n.id)}" style="--c:${U.col(n.color)}"><img src="${esc(n.crop)}" alt="${esc(L('الجزء المظلّل', 'Highlighted passage'))}" loading="lazy"></button>` : ''}
       ${n.text ? `<p class="nc-text${n.kind === 'quote' ? ' quote' : ''}" dir="auto" data-act="open-note" data-nid="${esc(n.id)}">${esc(n.text.length > 420 ? n.text.slice(0, 400).replace(/\s+\S*$/, '') + '…' : n.text)}</p>${n.text.length > 420 ? `<button class="lnk nc-more" data-act="open-note" data-nid="${esc(n.id)}">${L('اقرأ الباقي', 'Read more', 'اقرأ البقية')}</button>` : ''}` : ''}
       <footer class="nc-acts">

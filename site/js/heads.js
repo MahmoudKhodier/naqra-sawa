@@ -28,7 +28,7 @@
   /* What an empty contents says: how to add one, or where to turn it on. */
   Hd.emptyText = (where) =>
     !Hd.on()
-      ? L('لسه مفيش عناوين في الكتاب ده. لو عايز تعمل فهرس ليه، شغّل «الفهرس» من الإعدادات ← القراءة.', 'No headings in this book yet. To make its contents, turn on «Contents» in Settings → Reading.', 'لا عناوين في هذا الكتاب بعد. لتصنع فهرسه، فعّل «الفهرس» من الإعدادات ← القراءة.')
+      ? L('لسه مفيش عناوين في الكتاب ده. لو عايز تعمل فهرس ليه، شغّل «حط عناوين للفهرس» من الإعدادات ← القراية.', 'No headings in this book yet. To make its contents, turn on «Add contents headings» in Settings → Reading.', 'لا عناوين في هذا الكتاب بعد. لتصنع فهرسه، فعّل «إضافة عناوين للفهرس» من الإعدادات ← القراءة.')
       : where === 'chapters'
         ? L('لسه مفيش فصول في فهرس الكتاب ده. وإنت بتقرا دوس «عنوان» جنب أول فصل واختار «فصل»، وهيظهر هنا بأوراده.', 'No chapters in this book’s contents yet. While reading, tap «Heading» beside a chapter and pick «Chapter»; it shows here with its portions.', 'لا فصول في فهرس هذا الكتاب بعد. أثناء القراءة اضغط «عنوان» بجانب أول فصل واختر «فصل»، وسيظهر هنا بأوراده.')
         : L('لسه مفيش عناوين في الكتاب ده. وإنت بتقرا استخدم «عنوان» تحت ودوس جنب أول عنوان تقابله، وهيظهر هنا للحلقة كلها.', 'No headings in this book yet. While reading, use «Heading» below and tap beside the first one you meet; it shows here for the whole circle.', 'لا عناوين في هذا الكتاب بعد. أثناء القراءة استخدم «عنوان» في الأسفل واضغط بجانب أول عنوان تقابله، وسيظهر هنا للحلقة كلها.');
@@ -134,14 +134,23 @@
     return path;
   };
   /* What a portion covered: the headings it continues (in effect where it starts, «تكملة») and the ones that
-     start inside it; and the first one after it. */
+     start inside it; and where the next portion of the plan starts (next): a heading that opens its first page,
+     else the chapter its first page is in (nextCont: it goes on with it). Not simply the next heading after this
+     portion: a portion that ends inside a chapter is followed by more of that chapter (judges, climb 52). */
   Hd.cover = (b, w) => {
-    if (!w) return { cont: [], inside: [], next: null };
+    if (!w) return { cont: [], inside: [], next: null, nextCont: false };
     const all = Hd.list(b);
     const inside = all.filter((h) => h.p >= w.from && h.p <= w.to);
     const cont = Hd.pathAt(b, w.from, -1).filter((h) => !(inside[0] && inside[0].p === w.from && Hd.startsPage(inside[0]) && inside[0].l <= h.l));
-    const next = all.find((h) => h.p > w.to) || null;
-    return { cont, inside, next };
+    const ws = G.wirds(D.book(b));
+    const k = ws.findIndex((x) => x.id === w.id);
+    const nw = k >= 0 ? ws[k + 1] : null;
+    let next = null, nextCont = false;
+    if (nw) {
+      next = all.find((h) => h.p === nw.from && Hd.startsPage(h)) || null;
+      if (!next) (next = Hd.pathAt(b, nw.from, -1)[0] || null), (nextCont = !!next);
+    }
+    return { cont, inside, next, nextCont };
   };
   /* «من غير حرق»: someone else's long, sentence-like heading on pages I haven't reached waits for me. */
   Hd.hidden = (h) => !!(h && h.src === 'hand' && h.by !== S.me && h.t.length > 50 && V.noSpoil && V.noSpoil() && h.p > D.reach(h.b));
@@ -164,12 +173,25 @@
   Hd.coverHtml = (b, w, o = {}) => {
     const c = Hd.cover(b, w);
     if (!c.cont.length && !c.inside.length) return '';
-    const row = (h, cont) => `<button type="button" class="hd-cr l${h.l}" data-act="hd-go" data-b="${esc(b)}" data-p="${h.p}" data-y="${h.y}">${Hd.icon(h.l)}<span class="t" dir="auto">${esc(Hd.title(h))}${cont ? `<small class="hd-cont">${L('تكملة', 'continued', 'تتمة')}</small>` : ''}</span><span class="p">${L('ص', 'p.')} ${L.num(h.p)}</span></button>`;
-    const head = o.title === false ? '' : o.ahead ? L('الورد ده فيه:', 'This portion has:', 'هذا الورد فيه:') : L('في الورد ده قريت:', 'In this portion you read:', 'في هذا الورد قرأت:');
+    // book-r7-2: in a portion's sheet (o.short) a row on the same page as the row above prints no page again
+    let lastP = 0;
+    const row = (h, cont) => {
+      const pg = o.short && h.p === lastP ? '' : `${L('ص', 'p.')} ${L.num(h.p)}`;
+      lastP = h.p;
+      return `<button type="button" class="hd-cr l${h.l}" data-act="hd-go" data-b="${esc(b)}" data-p="${h.p}" data-y="${h.y}">${Hd.icon(h.l)}<span class="t" dir="auto">${esc(Hd.title(h))}${cont ? `<small class="hd-cont">${L('تكملة', 'continued', 'تتمة')}</small>` : ''}</span><span class="p">${pg}</span></button>`;
+    };
+    // o.head: the sheet's own short heading; o.short: the next portion as one clipped line «الجاي: ◆ …» (a portion's sheet)
+    const head = o.title === false ? '' : o.head ? o.head : o.ahead ?L('الورد ده فيه:', 'This portion has:', 'هذا الورد فيه:') : L('في الورد ده قريت:', 'In this portion you read:', 'في هذا الورد قرأت:');
     return `<div class="hd-cov">${head ? `<b class="hd-cov-h">${icon('list')}${head}</b>` : ''}
       ${c.cont.map((h) => row(h, true)).join('')}${c.inside.map((h) => row(h, false)).join('')}
       ${c.next && !Hd.hidden(c.next) ? (() => {
         const n = esc(clip(c.next.t, 60) || Hd.name(c.next.l));
+        // book-r7-2: the next portion goes on with a heading listed just above: «الجاي: ◆ تكملة الفصل», not its name again
+        const same = c.nextCont && [...c.cont, ...c.inside].some((h) => h.id === c.next.id);
+        const nm = Hd.name(c.next.l);
+        if (o.short && same) return `<p class="hd-next short">${L('الجاي:', 'Next:', 'التالي:')} ${Hd.icon(c.next.l)}<span>${L(`تكملة ال${nm}`, `More of this ${nm.toLowerCase()}`, `تتمة ال${nm}`)}</span></p>`;
+        if (o.short) return `<p class="hd-next short">${L('الجاي:', 'Next:', 'التالي:')} ${Hd.icon(c.next.l)}<span dir="auto">${c.nextCont ? L('تكملة ', 'more of ', 'تتمة ') : ''}${esc(Hd.title(c.next))}</span></p>`;
+        if (c.nextCont) return `<p class="hd-next">${L(`والورد الجاي بيكمّل «⁨${n}⁩»`, `The next portion goes on with “${n}”`, `ويكمل الورد التالي «⁨${n}⁩»`)}</p>`;
         return `<p class="hd-next">${L(`والورد الجاي بيبدأ من «\u2068${n}\u2069»`, `The next portion starts with “${n}”`, `ويبدأ الورد التالي من «\u2068${n}\u2069»`)}</p>`;
       })() : ''}</div>`;
   };

@@ -50,6 +50,23 @@ async function until(p, what, fn, arg, timeout = 10000) {
     throw new Error('timed out waiting for: ' + what);
   }
 }
+/* «المجلس»'s 📷: inside the box at its end (owner, 2026-12-06, as in WhatsApp) */
+const camTile = async (p, key) => {
+  const sel = `[data-send][data-key="${key}"]`;
+  await p.click(`${sel} [data-act="pic-tray"]`);
+};
+/* Take the box's tag off: its pill's ✕, or (the tag is the filter's own, so no pill: climb 52) the @ picker's «من غير ربط» */
+const untag = async (p, key) => {
+  const sel = `[data-send][data-key="${key}"]`;
+  if (await p.isVisible(`${sel} .mj-draft [data-act="mj-untag"]`)) return p.click(`${sel} .mj-draft [data-act="mj-untag"]`);
+  await p.click(`${sel} .mj-at`);
+  await p.click(`${sel} .mj-pk [data-act="mj-untag"]`);
+};
+/* The @ of «المجلس»'s box: inside the box, it steps out while there are words (owner, 2026-12-06) */
+const atTile = async (p, key) => {
+  const sel = `[data-send][data-key="${key}"]`;
+  await p.click(`${sel} .mj-at`);
+};
 const closeAll = async (p) => {
   await p.evaluate(() => window.A.V.sheets.slice().forEach((s) => s.close()));
   await T(300);
@@ -198,7 +215,7 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       // (R3's «الصور» tab sits beside them)
       assert(tabs.filter((t) => !/الصور/.test(t)).length === 3 && !tabs.some((t) => /المجلس|النقاش/.test(t)), 'tabs: ' + tabs.join(' | '));
       const btn = (await a.textContent('.bp-mj')).replace(/\s+/g, ' ').trim();
-      assert(/💬/.test(btn) && /المجلس/.test(btn), 'book page button: ' + btn);
+      assert((await a.$('.bp-mj svg.ic')) && /المجلس/.test(btn), 'book page button: ' + btn); // the bubble is the app's line icon (book-r4-10)
       // an old link to the book page's chat tab lands on «المجلس», filtered to the book
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'talk', ch: 'gen' }), bid);
       await a.waitForSelector('.seg-chat .mj-filter');
@@ -255,8 +272,9 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
 
     await step('Only https:// is taken: http://, javascript:, ftp:, spaces, a host with no dot are refused (sheet stays)', async () => {
       await openEdit(a);
-      const help = await a.textContent('#ec-v-h');
-      assert(/اعملوا سيرفر ديسكورد \(أو أي لينك\) وحطّوا لينك أوضة الصوت هنا/.test(help), 'help line: ' + help);
+      // the room's card has its title inside (climb 52: no «(لو حابين)», no hint line repeating the placeholder)
+      const help = await a.textContent('#ec-v-t');
+      assert(/أوضة الصوت/.test(help) && !(await a.$('#ec-v-h')), 'title: ' + help);
       await a.evaluate(() => document.querySelector('#ec-form .ec-voice').scrollIntoView({ block: 'center' }));
       await T(300);
       await pic(a, 'r1-setting-light');
@@ -688,7 +706,7 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
         return c.toDataURL('image/png').split(',')[1];
       });
       await openTalk(b, bid, 'gen');
-      if (!(await b.$(`.pic-tray[data-key="tray-${keyGen}"]`))) await b.click(`[data-send][data-key="${keyGen}"] [data-act="pic-tray"]`);
+      if (!(await b.$(`.pic-tray[data-key="tray-${keyGen}"]`))) await camTile(b, keyGen);
       await b.waitForSelector(`.pic-tray[data-key="tray-${keyGen}"] input[data-pic-in]:not([capture])`, { state: 'attached' });
       await b.setInputFiles(`.pic-tray[data-key="tray-${keyGen}"] input[data-pic-in]:not([capture])`, [{ name: 'green.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') }]);
       await until(b, 'ready in the tray', (k) => {
@@ -944,7 +962,7 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       assert(r.order.every((i) => i >= 0) && r.order[0] < r.order[1] && r.order[1] < r.order[2], 'order: ' + r.order);
       assert(r.tags[0] === '', 'the circle\'s «عام» has a tag: ' + r.tags[0]);
       assert(r.tags[1].includes('الورد ١') && r.tags[1].includes('›'), 'portion tag: ' + r.tags[1]);
-      assert(r.tags[2] && !r.tags[2].includes('›'), 'book tag: ' + r.tags[2]);
+      assert(r.tags[2] && !/[‹›]/.test(r.tags[2]), 'book tag: ' + r.tags[2]);
       await a.evaluate((id) => document.querySelector(`.msg[data-mid="${id}"]`).scrollIntoView({ block: 'center' }), S1.portion);
       await shots(a, 'm-stream', () => a.evaluate((id) => document.querySelector(`.msg[data-mid="${id}"]`).scrollIntoView({ block: 'center' }), S1.portion));
       return r.tags.join(' | ');
@@ -979,7 +997,7 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       await shots(a, 'm-picker', () => a.evaluate(() => document.querySelector('.chat .composer').scrollIntoView({ block: 'end' })));
       if (!(await a.$('.mj-pk [data-act="mj-pk-pick"]'))) {
         // the theme/size changes redrew it: open it on the book again (the typed «@» is still there)
-        await a.click(`[data-send][data-key="${K.all}"] .mj-at`);
+        await atTile(a, K.all);
         await a.click(`.mj-pk [data-act="mj-pk-b"][data-b="${bid}"]`);
       }
       await a.click('.mj-pk [data-act="mj-pk-pick"]:not([data-w])');
@@ -997,7 +1015,7 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
 
     await step('The @ tile: a portion (its channel), a page inside the plan (that portion\'s channel), no tag (the circle\'s «عام»)', async () => {
       await openTalk(a, null);
-      await a.click(`[data-send][data-key="${K.all}"] .mj-at`);
+      await atTile(a, K.all);
       await a.click(`.mj-pk [data-act="mj-pk-b"][data-b="${bid}"]`);
       await a.click(`.mj-pk [data-act="mj-pk-pick"][data-w="${ws[1].id}"]`);
       await a.waitForSelector('.mj-draft .mj-dp');
@@ -1005,7 +1023,7 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       let m = await send(a, K.all, 'الورد التاني فيه فكرة جميلة');
       assert(m.b === bid && m.ch === ws[1].id && m.ref.b === bid && m.ref.w === ws[1].id && !m.ref.p, 'portion tag written: ' + JSON.stringify(m));
       tagged.portion = m.id;
-      await a.click(`[data-send][data-key="${K.all}"] .mj-at`);
+      await atTile(a, K.all);
       await a.click(`.mj-pk [data-act="mj-pk-b"][data-b="${bid}"]`);
       await a.fill('.mj-pk [data-mj-page]', '10');
       await a.click('.mj-pk [data-act="mj-pk-page"]');
@@ -1018,15 +1036,53 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       m = await send(a, K.all, 'رسالة من غير ربط');
       assert(m.b === '_c' && m.ch === 'gen' && !m.ref, 'no tag written: ' + JSON.stringify(m));
       // one tag only: picking another replaces it
-      await a.click(`[data-send][data-key="${K.all}"] .mj-at`);
+      await atTile(a, K.all);
       await a.click(`.mj-pk [data-act="mj-pk-b"][data-b="${bid}"]`);
       await a.click(`.mj-pk [data-act="mj-pk-pick"][data-w="${ws[1].id}"]`);
-      await a.click(`[data-send][data-key="${K.all}"] .mj-at`);
+      await atTile(a, K.all);
       await a.click('.mj-pk [data-act="mj-pk-pick"]:not([data-w])');
-      assert((await a.$$('.mj-draft .mj-dp')).length === 1 && !/›/.test(await a.textContent('.mj-draft')), 'two tags or the old one kept');
+      assert((await a.$$('.mj-draft .mj-dp')).length === 1 && !/[‹›]/.test(await a.textContent('.mj-draft')), 'two tags or the old one kept');
       await a.click('.mj-draft [data-act="mj-untag"]');
       assert(!(await a.$('.mj-draft .mj-dp')), 'the ✕ did not take it off');
       return `portion → ${ws[1].id}, page 10 → ${w10.id}`;
+    });
+
+    await step('Sides (circle-o-1): my messages on the right with no face or name, everyone else\'s on the left with their face on the outer edge and their name, in مصري, فصحى and English', async () => {
+      await openTalk(a, null);
+      // my untagged message from the step before (no new message: the steps after count the stream)
+      const mine = await msgOf(a, 'رسالة من غير ربط');
+      assert(mine && mine.b === '_c', 'my message: ' + JSON.stringify(mine));
+      const out = [];
+      try {
+        for (const lang of ['eg', 'ar', 'en']) {
+          await a.evaluate((l) => window.A.L.set(l), lang);
+          await openTalk(a, null);
+          await a.evaluate(([k, id]) => document.querySelector(`#msgs-${k} .msg[data-mid="${id}"]`).scrollIntoView({ block: 'center' }), [K.all, mine.id]);
+          const r = await a.evaluate(([k, id, other]) => {
+            const box = document.getElementById('msgs-' + k).getBoundingClientRect();
+            const me = document.querySelector(`#msgs-${k} .msg[data-mid="${id}"]`), ot = document.querySelector(`#msgs-${k} .msg[data-mid="${other}"]`);
+            const mb = me.querySelector('.bub').getBoundingClientRect(), ob = ot.querySelector('.bub').getBoundingClientRect();
+            const av = ot.querySelector(':scope > .av');
+            const ab = av ? av.getBoundingClientRect() : null;
+            const cs = getComputedStyle(me.querySelector('.bub')), co = getComputedStyle(ot.querySelector('.bub'));
+            return {
+              meFace: !!me.querySelector(':scope > .av'), meName: !!me.querySelector('header b[data-act="member"]'), otName: !!ot.querySelector('header b[data-act="member"]'),
+              meR: Math.round(box.right - mb.right), meL: Math.round(mb.left - box.left), otL: ab ? Math.round(ab.left - box.left) : -1, otR: Math.round(box.right - ob.right),
+              faceOut: !!ab && ab.right <= ob.left + 1,
+              corners: [cs.borderTopRightRadius, cs.borderTopLeftRadius, co.borderTopLeftRadius, co.borderTopRightRadius],
+            };
+          }, [K.all, mine.id, S1.circle]);
+          out.push(`${lang}: ${JSON.stringify(r)}`);
+          assert(!r.meFace && !r.meName && r.otName, `${lang}: faces/names: ` + JSON.stringify(r));
+          assert(r.meR <= 24 && r.meL > r.meR, `${lang}: my message is not on the right: ` + JSON.stringify(r));
+          assert(r.otL >= 0 && r.otL <= 24 && r.faceOut && r.otR > r.otL, `${lang}: the other message is not on the left (face outside): ` + JSON.stringify(r));
+          assert(r.corners[0] === '4px' && r.corners[1] !== '4px' && r.corners[2] === '4px' && r.corners[3] !== '4px', `${lang}: the sharp corners: ` + JSON.stringify(r.corners));
+          if (lang === 'eg') await shots(a, 'm-sides', () => a.evaluate(([k, id]) => document.querySelector(`#msgs-${k} .msg[data-mid="${id}"]`).scrollIntoView({ block: 'center' }), [K.all, mine.id]));
+        }
+      } finally {
+        await a.evaluate(() => window.A.L.set('eg'));
+      }
+      return out.join(' | ');
     });
 
     await step('A tag\'s pill opens what it points to: a page → the reader there; a portion → its sheet; a book → the book page', async () => {
@@ -1067,11 +1123,12 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       const f = await a.evaluate(([k, id]) => {
         const { S, V } = window.A;
         const els = [...document.querySelectorAll(`#msgs-${k} .msg`)];
-        return { pill: document.querySelector('.mj-fp').textContent.replace(/\s+/g, ' ').trim(), n: els.length, others: els.filter((e) => { const m = S.msgs.find((x) => x.id === e.dataset.mid); const r = V.mjRef(m); return !r || r.b !== id; }).length, draft: (document.querySelector('.mj-draft') || {}).textContent || '' };
+        return { pill: document.querySelector('.mj-fp').textContent.replace(/\s+/g, ' ').trim(), n: els.length, others: els.filter((e) => { const m = S.msgs.find((x) => x.id === e.dataset.mid); const r = V.mjRef(m); return !r || r.b !== id; }).length, draft: (document.querySelector('.mj-draft') || {}).textContent || '', box: document.querySelector(`[data-send][data-key="${k}"]`).dataset.b };
       }, [K.b(bid), bid]);
       assert(f.n > 3 && f.others === 0, 'the filter shows others: ' + JSON.stringify(f));
-      assert(f.pill.includes(title.slice(0, 8)) && !f.pill.includes('›'), 'pill: ' + f.pill);
-      assert(f.draft && !f.draft.includes('›'), 'the box is not tagged with the book: ' + f.draft);
+      assert(f.pill.includes(title.slice(0, 8)) && !/[‹›]/.test(f.pill), 'pill: ' + f.pill);
+      // the box is tagged with the book; its pill is hidden, the filter's pill above says it (climb 52)
+      assert(!f.draft.trim() && f.box === bid, 'the box is not tagged with the book (or repeats the filter\'s pill): ' + JSON.stringify(f));
       await shots(a, 'm-filter', () => a.evaluate(() => window.scrollTo(0, 0)));
       // read under the filter: the book's count goes, the circle's own message stays unread
       await until(a, 'the book read', (id) => window.A.V.mjUnread({ b: id }) === 0, bid, 8000);
@@ -1087,9 +1144,10 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       const fp = await a.evaluate(([k, wid]) => {
         const { S, V } = window.A;
         const ids = [...document.querySelectorAll(`#msgs-${k} .msg`)].map((e) => e.dataset.mid);
-        return { pill: document.querySelector('.mj-fp').textContent.replace(/\s+/g, ' ').trim(), ids, draft: document.querySelector('.mj-draft').textContent, takes: !!document.querySelector('.circle-body > .takes') };
+        const box = document.querySelector(`[data-send][data-key="${k}"]`);
+        return { pill: document.querySelector('.mj-fp').textContent.replace(/\s+/g, ' ').trim(), ids, draft: document.querySelector('.mj-draft').textContent, ch: box.dataset.ch, takes: !!document.querySelector('.circle-body > .takes') };
       }, [K.w(bid, ws[1].id), ws[1].id]);
-      assert(/الورد ٢/.test(fp.pill) && /الورد ٢/.test(fp.draft) && fp.takes, 'portion filter: ' + JSON.stringify(fp));
+      assert(/الورد ٢/.test(fp.pill) && !fp.draft.trim() && fp.ch === ws[1].id && fp.takes, 'portion filter: ' + JSON.stringify(fp));
       assert(fp.ids.includes(tagged.portion) && !fp.ids.includes(tagged.book) && !fp.ids.includes(tagged.page), 'portion filter list: ' + JSON.stringify(fp.ids));
       // the reader's ⋯ «مجلس الكتاب»: the book, the box tagged with the page on screen
       await a.evaluate((id) => window.A.R.open(id, { page: 6 }), bid);
@@ -1171,12 +1229,13 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       assert(/ص ٦/.test(d0), 'not tagged with the page: ' + d0);
       const d1 = await startReply(a, K.b(bid), tagged.portion);
       assert(/الورد ٢/.test(d1) && !/ص ٦/.test(d1), 'a reply to portion 2: ' + d1);
-      // to a book-only message: the book (no ›)
+      // to a book-only message: the book (here the book's filter: the box's pill is hidden, its tag the filter's; climb 52)
       const d2 = await startReply(a, K.b(bid), tagged.book);
-      assert(d2.trim() && !/›/.test(d2), 'a reply to a book message: ' + d2);
+      const box2 = await a.evaluate((k) => { const f = document.querySelector(`[data-send][data-key="${k}"]`); return [f.dataset.b, f.dataset.ch]; }, K.b(bid));
+      assert(!d2.trim() && box2[0] === bid && box2[1] === 'gen', 'a reply to a book message: ' + JSON.stringify([d2, box2]));
       // the whole stream, a page picked, then a reply to the circle's own message: no tag
       await openTalk(a, null);
-      await a.click(`[data-send][data-key="${K.all}"] .mj-at`);
+      await atTile(a, K.all);
       await a.click(`.mj-pk [data-act="mj-pk-b"][data-b="${bid}"]`);
       await a.click('.mj-pk [data-act="mj-pk-pick"]:not([data-w])');
       await a.waitForSelector('.mj-draft .mj-dp');
@@ -1206,12 +1265,12 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
 
     await step('Sending under a filter: with the tag taken off, the message goes to the circle, a toast says the filter hides it («اعرض الكل»), the box goes back to the book', async () => {
       await openTalk(a, bid);
-      await a.click('.mj-draft [data-act="mj-untag"]');
-      assert(!(await a.$('.mj-draft .mj-dp')), 'still tagged');
+      await untag(a, K.b(bid));
+      await until(a, 'untagged', (k) => document.querySelector(`[data-send][data-key="${k}"]`).dataset.b === '_c', K.b(bid));
       await a.evaluate(() => document.querySelectorAll('#toasts .toast').forEach((t) => t.remove()));
       const m = await send(a, K.b(bid), 'رسالة للحلقة من جوه الفلتر');
       assert(m.b === '_c' && !m.ref, 'not untagged: ' + JSON.stringify(m));
-      await until(a, 'the box back on the book', () => !!document.querySelector('.mj-draft .mj-dp'));
+      await until(a, 'the box back on the book', ([k, b]) => document.querySelector(`[data-send][data-key="${k}"]`).dataset.b === b, [K.b(bid), bid]);
       await until(a, 'the filter toast', () => [...document.querySelectorAll('#toasts .toast')].some((t) => /مش ظاهرة هنا عشان الفلتر/.test(t.textContent) && t.querySelector('[data-act="mj-unfilter"]')));
       // a tagged one under the same filter: no toast
       await a.evaluate(() => document.querySelectorAll('#toasts .toast').forEach((t) => t.remove()));

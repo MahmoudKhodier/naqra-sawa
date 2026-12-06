@@ -52,6 +52,11 @@ async function until(p, what, fn, arg, timeout = 15000) {
     throw new Error('timed out waiting for: ' + what);
   }
 }
+/* The @ of «المجلس»'s box: inside the box, it steps out while there are words (owner, 2026-12-06) */
+const atTile = async (p, key) => {
+  const sel = `[data-send][data-key="${key}"]`;
+  await p.click(`${sel} .mj-at`);
+};
 const closeAll = async (p) => {
   await p.evaluate(() => window.A.V.sheets.slice().forEach((s) => s.close()));
   await T(300);
@@ -87,13 +92,19 @@ const voices = (p, bid) => p.evaluate((b) => window.A.S.msgs.filter((m) => m.b =
 const state = (p) => p.evaluate(() => window.A.Voice._state());
 const player = (p) => p.evaluate(() => window.A.Voice._player());
 const mic = (p, key) => `[data-send][data-key="${key}"] .vn-mic`;
+// «المجلس»'s box: 🎙 keeps its slot (send takes it once there are words); @ and 📷 sit inside the box (owner, 2026-12-06)
+async function showMic(p, key) {
+  await p.waitForSelector(mic(p, key), { state: 'visible' });
+}
 // a tap on the tile (a quick press: the recording waits for a button)
 async function tapRec(p, key) {
+  await showMic(p, key);
   await p.click(mic(p, key));
   await until(p, 'recording (tap)', () => { const s = window.A.Voice._state(); return s && s.rec && s.mode === 'tap'; });
 }
 // press and hold the tile (the mouse, as a finger's pointer events)
 async function holdDown(p, key) {
+  await showMic(p, key);
   await p.evaluate((s) => document.querySelector(s).scrollIntoView({ block: 'center' }), mic(p, key));
   await T(300);
   const box = await p.locator(mic(p, key)).boundingBox();
@@ -199,7 +210,7 @@ const sent = (p, bid, n) => until(p, `${n} voice notes`, ([b, n]) => window.A.S.
       await openTalk(a, bid, 'gen');
       await holdDown(a, key);
       await a.waitForSelector('.vrec.hold');
-      assert(/سيب عشان تبعت/.test(await a.textContent('.vrec.hold')), 'the hold hint');
+      assert(/سيب تبعت/.test(await a.textContent('.vrec.hold')), 'the hold hint');
       await T(3600);
       await a.mouse.up();
       await sent(a, bid, 2);
@@ -560,7 +571,7 @@ const sent = (p, bid, n) => until(p, `${n} voice notes`, ([b, n]) => window.A.S.
     });
 
     await step('A page tag: the tile follows the tag, and the note carries ref {b, p}, b and the portion\'s ch (the tag pill shows)', async () => {
-      await a.click(`[data-send][data-key="${K.all}"] .mj-at`);
+      await atTile(a, K.all);
       await a.click(`.mj-pk [data-act="mj-pk-b"][data-b="${bid}"]`);
       await a.fill('.mj-pk [data-mj-page]', '6');
       await a.click('.mj-pk [data-act="mj-pk-page"]');

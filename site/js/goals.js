@@ -23,19 +23,17 @@
     const mode = !g.on ? 'off' : g.auto ? 'auto' : 'num';
     const sp = G.streakPref(S.me);
     // «اليوم» has no goal strip any more: today's count is here (and on the widget, and a cheer when it's hit)
-    const todayLine = g.on ? L(`النهارده ${L.num(Math.min(g.have, g.pages))} من ${L.count(g.pages, 'page')}${g.done ? ' ✓' : ''}`, `Today ${Math.min(g.have, g.pages)} of ${g.pages} pages${g.done ? ' ✓' : ''}`, `اليوم ${L.num(Math.min(g.have, g.pages))} من ${L.count(g.pages, 'page')}${g.done ? ' ✓' : ''}`) : '';
+    // climb52 settings-r6-4: «٢ من ٧ صفحات» (the row's name says daily; «النهارده» made the line wrap beside the picker)
+    const todayLine = g.on ? L(`${L.num(Math.min(g.have, g.pages))} من ${L.count(g.pages, 'page')}${g.done ? ' ✓' : ''}`, `${Math.min(g.have, g.pages)} of ${g.pages} pages${g.done ? ' ✓' : ''}`, `${L.num(Math.min(g.have, g.pages))} من ${L.count(g.pages, 'page')}${g.done ? ' ✓' : ''}`) : '';
     // one line: today's count (what each choice means is said in its menu)
-    const goalSub = mode === 'off' ? L('مفيش هدف صفحات لكل يوم', 'No daily page target', 'لا هدف صفحات لكل يوم') : todayLine;
-    const streakSub = sp.mode === 'week'
-      ? L(`أسابيع ورا بعض فيها ${L.count(sp.n, 'day')} قراية على الأقل`, `Weeks in a row with at least ${sp.n} reading day${sp.n === 1 ? '' : 's'}`, `أسابيع متتالية فيها ${L.count(sp.n, 'day')} قراءة على الأقل`)
-      : L('كل يوم تقرأ فيه ولو صفحة', 'Every day you read at least a page', 'كل يوم تقرأ فيه ولو صفحة');
-    return `<div class="set-row" id="set-goal-row"><span>${icon('target')}<span>${L('هدف يومي', 'Daily goal')}<small class="muted">${goalSub}</small></span></span>${V.pick('goal-mode', mode, [
-        ['auto', L('يكبر معايا', 'Grows with me', 'يكبر معي'), L('يبدأ صغيّر ويزيد لما تحققه ٥ أيام من ٧', 'Starts small and grows when you hit it 5 days out of 7', 'يبدأ صغيرًا ويزيد عندما تحققه ٥ أيام من ٧')],
-        ['num', L('رقم ثابت', 'Fixed number', 'عدد ثابت'), L('إنت تختار كام صفحة كل يوم', 'You choose how many pages a day', 'أنت تختار عدد الصفحات كل يوم')],
-        ['off', L('من غير هدف', 'No goal', 'بلا هدف'), L('مفيش عدد صفحات مطلوب كل يوم', 'No page count asked of you each day', 'لا عدد صفحات مطلوب كل يوم')],
+    // (no goal: the picker already says «من غير هدف»; the streak's meaning is behind its «؟»)
+    return `<div class="set-row" id="set-goal-row"><span>${icon('target')}<span>${L('هدف يومي', 'Daily goal')}${todayLine ? `<small class="muted">${todayLine}</small>` : ''}</span></span>${V.pick('goal-mode', mode, [
+        ['auto', L('يكبر معايا', 'Grows with me', 'يكبر معي'), L('يزيد لما تحققه ٥ أيام من ٧', 'Grows when you hit it 5 days out of 7', 'يزيد عندما تحققه ٥ أيام من ٧')],
+        ['num', L('رقم ثابت', 'Fixed number', 'عدد ثابت')],
+        ['off', L('من غير هدف', 'No goal', 'بلا هدف')],
       ], L('هدفك اليومي', 'Your daily goal', 'هدفك اليومي'))}</div>
       ${mode === 'num' ? `<div class="set-row sub"><label for="set-goal-n">${L('صفحات في اليوم', 'Pages a day')}</label><input id="set-goal-n" class="set-num" type="number" min="1" max="500" inputmode="numeric" value="${g.pages}"></div>` : ''}
-      <div class="set-row" id="set-streak-row"><span>${icon('flame')}<span>${L('السلسلة', 'Streak')}<small class="muted">${streakSub}</small></span></span>${seg('streak-mode', sp.mode, [['day', L('يومية', 'Daily')], ['week', L('أسبوعية', 'Weekly')]])}</div>
+      <div class="set-row" id="set-streak-row"><span>${icon('flame')}${L('السلسلة', 'Streak')}</span>${seg('streak-mode', sp.mode, [['day', L('يومية', 'Daily')], ['week', L('أسبوعية', 'Weekly')]])}</div>
       ${sp.mode === 'week' ? `<div class="set-row sub"><label for="set-streak-n">${L('أيام القراية في الأسبوع', 'Reading days a week', 'أيام القراءة في الأسبوع')}</label><select id="set-streak-n" class="set-num">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<option value="${n}" ${n === sp.n ? 'selected' : ''}>${L.num(n)}</option>`).join('')}</select></div>` : ''}`;
   };
   /* Every change keeps a dated entry (hist), so «مهام اليوم» can ask for that day's goal even later on. */

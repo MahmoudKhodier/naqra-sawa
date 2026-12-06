@@ -9,7 +9,7 @@
      For older apps a new message still gets `b`/`ch`: a portion, or a page inside one → that portion's channel; a
      book alone or a page outside the plan → the book's «عام»; no tag → the circle's «عام».
    - «من غير حرق»: someone else's message tagged with a page or portion that starts past my reach is a locked bubble.
-   - The tag is picked with «@» typed at the start of a word, or the @ tile beside 📷: the circle's books, then the
+   - The tag is picked with «@» typed at the start of a word, or the @ inside the box beside 📷: the circle's books, then the
      whole book, its portions (the current one first) or a page. One tag a message; it sits above the box with ✕.
    - V.openMajlis(b, ch, mid): the one way in. With a book (and a portion), «المجلس» shows only that book's (or
      portion's) messages under one filter pill «📖 ⁨title⁩ › الورد ٣ ✕», and the box starts with that tag; with a page
@@ -58,10 +58,21 @@
     return `${book ? book.title : ''}${r.p ? ` • ${wordP(r.p)}` : w ? ` • ${wordW(w)}` : ''}`;
   };
   // the pill on a message: a tap opens what it points to
+  // Under a filter (climb 52) a pill says only what the filter pill above doesn't: none when it points where the
+  // filter does, and only «› الورد ٣ / ص ٤٥» when it is inside the filter's book.
+  const filterNow = () => (V.state && V.state.route === 'circle' ? filterOf(V.state.opts) : null);
   V.mjTagPill = (m) => {
     const r = V.mjRef(m);
     if (!r) return '';
-    return `<button type="button" class="mj-tag" data-act="mj-go" data-b="${esc(r.b)}"${r.w ? ` data-w="${esc(r.w)}"` : ''}${r.p ? ` data-p="${r.p}"` : ''} aria-label="${esc(L('افتح', 'Open', 'افتح') + ': ' + tagWords(r))}">${tagHtml(r)}</button>`;
+    const f = filterNow();
+    const inF = !!f && f.b === r.b;
+    if (inF && !r.p && (r.w || '') === (f.w || '')) return '';
+    let inner = tagHtml(r);
+    if (inF) {
+      const w = r.w && wirdOf(S.books.get(r.b), r.w);
+      inner = `<span class="mj-tl">${r.p ? wordP(r.p) : w ? wordW(w) : ''}</span>`;
+    }
+    return `<button type="button" class="mj-tag${inF ? ' in-f' : ''}" data-act="mj-go" data-b="${esc(r.b)}"${r.w ? ` data-w="${esc(r.w)}"` : ''}${r.p ? ` data-p="${r.p}"` : ''} aria-label="${esc(L('افتح', 'Open', 'افتح') + ': ' + tagWords(r))}">${inner}</button>`;
   };
   V.actions['mj-go'] = (a) => {
     const b = a.dataset.b;
@@ -258,24 +269,50 @@
       return ok;
     };
   }
+  // a message's pictures: their «📍 …» line goes when it says what the message's tag says already (climb 52: «📖 الكتاب»
+  // above and «📍 الكتاب كله» under the pictures were one fact twice); a different place, or locked ones, keep it
+  if (A.Pics && A.Pics.bubble) {
+    const bubble = A.Pics.bubble;
+    A.Pics.bubble = (m, ch) => {
+      const html = bubble(m, ch);
+      const r = html && V.mjRef(m);
+      if (!r || !Array.isArray(m.pics)) return html;
+      const same = A.Pics.plLabel(r.b, where(r).pl);
+      const list = A.Pics.ofMsg(m);
+      if (!list.length || list.some((p) => p.b !== r.b || A.Pics.locked(p) || A.Pics.plLabel(p.b, p.pl) !== same)) return html;
+      return html.replace(/<span class="pic-pl">[^<]*<\/span>$/, '');
+    };
+  }
   const picsOk = () => !!(A.Pics && A.P.pics && D.canWrite() && [...S.books.keys()].some(bookOk));
+  // the box's tag is the filter's own: the filter pill above the list already says it (climb 52), so the box shows none
+  const sameTag = (a, b) => !!(a && b && a.b === b.b && (a.w || '') === (b.w || '') && !a.p && !b.p);
   V.mjCompose = (key, opts) => {
     DEF.set(key, opts.mjDef || null);
     const t = draftOf(key);
     const w = where(t);
     // both always there (the tag's row empty without one) and keyed: a redraw (V.patch) never shifts the box's
     // children, which would move the textarea being typed in (and blur it), nor puts one onto the other
-    const top = `<div class="mj-draft" data-key="mjdr-${esc(key)}">${t ? `<span class="mj-dp">${tagHtml(t)}<button type="button" class="mj-x" data-act="mj-untag" data-k="${esc(key)}" aria-label="${L('شيل الربط', 'Remove the tag', 'أزل الربط')}">${icon('close')}</button></span>` : ''}</div><div class="mj-pk" data-key="mjpk-${esc(key)}" data-k="${esc(key)}" data-rt-skip></div>`;
+    const top = `<div class="mj-draft" data-key="mjdr-${esc(key)}">${t && !sameTag(t, opts.mjDef) ? `<span class="mj-dp">${tagHtml(t)}<button type="button" class="mj-x" data-act="mj-untag" data-k="${esc(key)}" aria-label="${L('شيل الربط', 'Remove the tag', 'أزل الربط')}">${icon('close')}</button></span>` : ''}</div><div class="mj-pk" data-key="mjpk-${esc(key)}" data-k="${esc(key)}" data-rt-skip></div>`;
     const at = `<button type="button" class="ib mj-at${PK && PK.key === key ? ' on' : ''}" data-act="mj-at" data-k="${esc(key)}" aria-label="${L('اربط الرسالة بكتاب أو ورد أو صفحة', 'Tag a book, portion or page', 'اربط الرسالة بكتاب أو ورد أو صفحة')}">@</button>`;
     // 📷: pictures belong to a book; with no tag yet, the picker asks which one first
     const cam = !A.Pics ? '' : t && A.Pics.can(t.b) ? A.Pics.button(w.b, w.ch, key) : picsOk() ? `<button type="button" class="ib pic-btn" data-act="mj-pic" data-k="${esc(key)}" aria-label="${L('ضيف صور', 'Add pictures', 'أضف صورًا')}">${icon('camera')}</button>` : '';
+    // @ and 📷 sit inside the box at its end, as in WhatsApp (owner, 2026-12-06; majlis.css): @ steps out once there
+    // are words, 📷 stays
     return { b: w.b, ch: w.ch, pl: w.pl, top, tools: `${at}${cam}` };
   };
+  // @ and 📷 never take the focus from the box while it has it (the keyboard stays up)
+  document.addEventListener('pointerdown', (e) => {
+    const t = e.target.closest && e.target.closest('.mj-comp .mj-at, .mj-comp .pic-btn');
+    if (!t) return;
+    const ta = t.closest('form') && t.closest('form').querySelector(':scope > textarea');
+    if (ta && document.activeElement === ta) e.preventDefault();
+  });
   V.actions['mj-untag'] = (a) => {
     // pictures on their way out keep their book
     if (A.Pics && A.Pics.busy && A.Pics.busy(a.dataset.k)) return;
     DRAFT.set(a.dataset.k, null);
     ASKED.delete(a.dataset.k);
+    if (PK && PK.key === a.dataset.k) PK = null;
     V.render();
   };
 
@@ -311,10 +348,12 @@
     const sp = G.span(book);
     const page = Math.max(1, prog.last || sp.from || 1);
     const pw = (w) => `${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}`;
+    // the box's tag is the filter's own (its pill hidden): taking it off lives here, first
+    const off = !PK.pic && sameTag(draftOf(PK.key), DEF.get(PK.key)) ? row(`data-act="mj-untag" data-k="${esc(PK.key)}"`, `<span class="mj-pk-ic" aria-hidden="true">${icon('close')}</span><span class="mj-pk-t">${L('من غير ربط', 'No tag', 'بلا ربط')}</span>`) : '';
     return `<div class="mj-pk-in" role="dialog" aria-label="${esc(book.title)}">
       <header><button type="button" class="ib sm mj-pk-back" data-act="mj-pk-back" aria-label="${L('الكتب', 'Books', 'الكتب')}">${icon('back', 'flip')}</button><b dir="auto">${esc(book.title)}</b>${x}</header>
       <div class="mj-pk-l">
-        ${row(`data-act="mj-pk-pick" data-b="${esc(book.id)}"`, `<span class="mj-pk-ic" aria-hidden="true">📖</span><span class="mj-pk-t">${L('الكتاب كله', 'The whole book', 'الكتاب كله')}</span>`)}
+        ${off}${row(`data-act="mj-pk-pick" data-b="${esc(book.id)}"`, `<span class="mj-pk-ic" aria-hidden="true">📖</span><span class="mj-pk-t">${L('الكتاب كله', 'The whole book', 'الكتاب كله')}</span>`)}
         ${list.map((w) => row(`data-act="mj-pk-pick" data-b="${esc(book.id)}" data-w="${esc(w.id)}"`, `<span class="mj-pk-t">${wordW(w)}</span><small>${pw(w)}</small>${w === cur ? `<i class="mj-pk-now">${L('دلوقتي', 'now', 'الآن')}</i>` : ''}`, w === cur ? ' cur' : '')).join('')}
         ${ws.length > list.length ? row('data-act="mj-pk-all"', `<span class="mj-pk-t">${L('كل الأوراد', 'All portions', 'كل الأوراد')}</span><small>${L.num(ws.length)}</small>`, ' more') : ''}
         <div class="mj-pk-pg"><label><span>${L('صفحة…', 'A page…', 'صفحة…')}</span><input type="number" min="1" max="${Math.max(1, +book.pages || 9999)}" value="${page}" inputmode="numeric" data-mj-page aria-label="${L('رقم الصفحة', 'Page number', 'رقم الصفحة')}"></label><button type="button" class="btn sm" data-act="mj-pk-page" data-b="${esc(book.id)}">${L('تمام', 'Done', 'تم')}</button></div>
@@ -461,13 +500,14 @@
     const fk = fkOf(f);
     const book = f && S.books.get(f.b);
     const w = f && f.w ? wirdOf(book, f.w) : null;
+    // the chip alone (notes-r5-3): no «٨ رسايل» beside it, the messages are right under it
     const pill = f
-      ? `<div class="mj-filter"><span class="mj-fp">${icon('filter')}${tagHtml(f)}<button type="button" class="mj-x" data-act="mj-unfilter" aria-label="${L('اعرض كل الرسايل', 'Show every message', 'اعرض كل الرسائل')}">${icon('close')}</button></span><small class="muted">${L.count(V.mjList(fk).length, 'message')}</small></div>`
+      ? `<div class="mj-filter"><span class="mj-fp">${icon('filter')}${tagHtml(f)}<button type="button" class="mj-x" data-act="mj-unfilter" aria-label="${L('اعرض كل الرسايل', 'Show every message', 'اعرض كل الرسائل')}">${icon('close')}</button></span></div>`
       : '';
-    // the book's name is in the tag above the box: the placeholder stays one short line
-    const ph = f ? (w ? L('اكتب عن الورد ده…', 'Write about this portion…', 'اكتب عن هذا الورد…') : L('اكتب عن الكتاب…', 'Write about the book…', 'اكتب عن الكتاب…')) :L('اكتب للحلقة…', 'Write to the circle…', 'اكتب للحلقة…');
+    // the book or portion is in the tag above the box: the placeholder is one short word, never cut
+    const ph = L('رسالة…', 'Message…', 'رسالة…');
     // «جلسة الكتاب» (session.js): pinned under the voice room row, this book's only with the filter on
-    return `${V.voiceRow ? V.voiceRow() : ''}${A.Sess ? A.Sess.block(f) : ''}${pill}${w && V.takesBlock ? V.takesBlock(book, w) : ''}<section class="card chat">${V.thread('_all', fk, { cls: 'tall', mjDef: f, placeholder: esc(ph) })}</section>`;
+    return `${V.voiceRow ? V.voiceRow() : ''}${A.Sess ? A.Sess.block(f) : ''}${pill}${w && V.takesBlock ? V.takesBlock(book, w) : ''}<section class="card chat">${V.thread('_all', fk, { cls: 'tall', mjDef: f, placeholder: esc(ph), mineEnd: true })}</section>`;
   };
   V.actions['mj-unfilter'] = () => V.go('circle', { seg: 'chat' });
 

@@ -119,11 +119,36 @@ const homeOn = async (p, id, cid) => {
   let B1, B2, B4, B5;
   const TI = { B1: 'رحلة البداية', B2: 'نهر الوسط', B4: 'دفتر قديم', B5: 'دفتر تاني' };
   const VP = { allRead: false, viewport: { width: 412, height: 915 }, deviceScaleFactor: 2 };
-  const join = async (mail, name) => {
+  const join = async (mail, name, look) => {
     const U2 = await H.newUser(browser, env, mail, Object.assign({ url: env.siteUrl.replace(/\/?$/, '/') + '#join-' + code }, VP));
     const q = U2.page;
     await q.waitForSelector('#join-name', { timeout: 20000 });
     await q.fill('#join-name', name);
+    if (look) {
+      // first-o-1: the join screen has the sign-in screen's language and theme buttons in the same corner; a tap
+      // redraws the screen at once and keeps the name typed and the character picked
+      const lbl = () => q.textContent('label[for="join-name"]');
+      const th = () => q.evaluate(() => document.documentElement.dataset.theme || '');
+      assert(await q.isVisible('.onboard.join > .ob-top [data-auth="lang"]') && await q.isVisible('.onboard.join > .ob-top [data-auth="theme"]'), 'the join screen has the language and theme buttons');
+      const box = await q.$eval('.onboard.join > .ob-top', (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top]; });
+      assert(box[0] < 100 && box[1] < 40, 'the buttons sit in the top corner: ' + box);
+      await q.click('#join-form .emo-b >> nth=2');
+      const emo = await q.getAttribute('#join-form .emo-b >> nth=2', 'data-emo');
+      await q.click('.ob-top [data-auth="lang"]');
+      await until(q, 'English at once', () => document.documentElement.lang === 'en');
+      assert((await lbl()).includes('Your name'), 'label: ' + (await lbl()));
+      assert((await q.inputValue('#join-name')) === name, 'name kept');
+      assert((await q.getAttribute(`#join-form .emo-b[data-emo="${emo}"]`, 'aria-checked')) === 'true', 'character kept');
+      assert(!(await q.getAttribute('#join-form button[type=submit]', 'class')).includes('wait'), 'the join button is ready');
+      const t0 = await th();
+      await q.click('.ob-top [data-auth="theme"]');
+      await until(q, 'theme at once', (t0) => (document.documentElement.dataset.theme || '') !== t0, t0);
+      await pic(q, 'join-top-en-dark');
+      await q.click('.ob-top [data-auth="theme"]');
+      await q.click('.ob-top [data-auth="lang"]');
+      await until(q, 'Arabic again', () => document.documentElement.lang !== 'en');
+      assert((await lbl()).includes('اسمك') && (await q.inputValue('#join-name')) === name, 'back in Arabic, name kept');
+    }
     await q.click('#join-form button[type=submit]');
     await q.waitForSelector('.shell #screen .home', { timeout: 15000 });
     await q.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
@@ -144,7 +169,7 @@ const homeOn = async (p, id, cid) => {
       cid = await a.evaluate(() => window.A.P.circle().id);
       code = (await env.fake.sql('select invite_code from public.circles where id = $1', [cid]))[0].invite_code;
       // سارة and هدى are in the circle before any book comes
-      b = await join('bj-sara@test.local', 'سارة');
+      b = await join('bj-sara@test.local', 'سارة', true);
       c = await join('bj-hoda@test.local', 'هدى');
       bUid = await b.evaluate(() => window.A.S.me);
       cUid = await c.evaluate(() => window.A.S.me);
@@ -203,11 +228,11 @@ const homeOn = async (p, id, cid) => {
       // the widget says where to pick a book
       const wd = await b.evaluate(() => window.A.Widget.data());
       assert(!wd.book && /اختار كتاب تقراه مع الحلقة/.test(wd.empty || ''), 'widget: ' + JSON.stringify(wd));
-      // «كتبنا»: «كتب تانية في الحلقة (٢)» open, each with «اقرا معاهم» + «مش دلوقتي», no progress bar
+      // «كتبنا»: «كتب تانية في الحلقة ٢» (a count pill) open, each with «اقرا معاهم» + «مش دلوقتي», no progress bar
       await go(b, 'books', '#screen .books');
       await b.waitForSelector('.lib-others.open .lx-list');
       const head = (await b.textContent('.lib-others .lx-head')).replace(/\s+/g, ' ');
-      assert(/كتب تانية في الحلقة \(٢\)/.test(head), 'head: ' + head);
+      assert(/كتب تانية في الحلقة ٢/.test(head), 'head: ' + head);
       const rows = await b.$$eval('.lib-others .lx-row', (rs) => rs.map((r) => ({ id: r.querySelector('[data-act="book-join"]').dataset.b, join: /اقرا معاهم/.test(r.textContent), skip: !!r.querySelector('[data-act="book-skip"]'), bar: !!r.querySelector('.bar, progress'), faces: (r.querySelector('.rf') || {}).textContent || '' })));
       assert(rows.length === 2 && rows.every((r) => r.join && r.skip && !r.bar), 'rows: ' + JSON.stringify(rows));
       assert(rows.every((r) => /واحد بيقراه/.test(r.faces)), 'faces: ' + rows.map((r) => r.faces).join(' | '));
@@ -327,7 +352,7 @@ const homeOn = async (p, id, cid) => {
         return { me: q('.hero .wb-me').style.getPropertyValue('--x'), pre: (q('.hero .wb-pre') || { style: {} }).style.width || '', cap: q('.hero .wb-cap').textContent.replace(/\s+/g, ' ').trim(), withMe: !!q('.hero .wb-o.with-me') };
       });
       assert(bar.me === '40%' && bar.pre === '40%' && bar.withMe, 'سارة\'s bar: ' + JSON.stringify(bar));
-      assert(/أول ورد هيبقى ورا ضهرك/.test(bar.cap) && /إنت مع الحلقة/.test(bar.cap), 'caption: ' + bar.cap);
+      assert(/^مع الحلقة$/.test(bar.cap), 'caption: ' + bar.cap); // climb 52: nothing done yet says nothing, «مع الحلقة» stays
       await pic(b, '5c-sara-today-bar', '.hero');
       // هدى from the book page: «اقرا معاهم» → the sheet → «ابدأ من الأول على مهلي»
       await go(c, 'book-' + B2, '#screen .bp-card');
@@ -368,7 +393,7 @@ const homeOn = async (p, id, cid) => {
       assert(!(await b.$('.bp-join')), '«اقرا معاهم» on a book I read');
       await b.click('[data-act="book-menu"]');
       await b.waitForSelector('.menu-sheet .mi');
-      await b.locator('.menu-sheet .mi', { hasText: 'مش هكمّل معاهم دلوقتي' }).click();
+      await b.locator('.menu-sheet .mi', { hasText: 'مش هكمّل دلوقتي' }).click();
       await until(b, 'in 0', (id) => (window.A.D.prog(id) || {}).in === 0, B1);
       await b.waitForSelector('[data-act="book-leave-undo"]', { state: 'visible' });
       assert(!(await homeIds(b)).includes(B1), 'still on Today');

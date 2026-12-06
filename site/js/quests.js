@@ -9,6 +9,10 @@
    The day's set is picked once and kept in my private doc (the same on all my phones); one quest can be swapped
    a day. When the three are done the day is recorded on my member doc (questDays), which is what everyone's XP
    counts (game.js). Tapping a quest takes you to it.
+   Owner, 2026-12-06: they are about no one book. They are still picked as above (older apps read them so), but say
+   «خلّص ورد النهارده» / «اقرأ ١٠ صفحات» / «ظلّل أو اكتب ملاحظة النهارده» / «علّق أو اتفاعل مع إضافة من صحابك» /
+   «ردّ على سؤال من أسئلة الحلقة», and any book I read ticks them (`r0`/`a0`: how many of friends' marks I had
+   reacted to, questions answered, when picked). A cheer, a takeaway, a rating and a heading keep their target.
    Round 43 («ب + ج»): only kinds older apps know are stored; new meaning sits in extra fields they ignore:
      wird/catch `any: 1` (any reading book's portion finished today ticks it) and `s0` (pages of the portion seen
      when it was picked: pages seen on earlier days don't tick it), read `s0` (pages of its book seen when picked),
@@ -115,13 +119,13 @@
     // an open question: not answered by me yet; the ones in my portion first, then the least answered
     const qs = notes.filter((n) => n.kind === 'q' && daysAgo(n.at, 21) && !repliedBy(n, me));
     qs.sort((a, b) => (inPortion(b, mp) - inPortion(a, mp)) || V.noteReplies(a).length - V.noteReplies(b).length || newest(a, b));
-    for (const n of qs.slice(0, 5)) out.push({ k: 'answer', nid: n.id });
+    for (const n of qs.slice(0, 5)) out.push({ k: 'answer', nid: n.id, a0: answeredCount() });
     // a friend's mark
     const open = notes.filter((n) => n.kind !== 'q' && !reactedBy(n, me));
     let rx = open.filter(inMine).sort(newest);
     rx = rx.concat(open.filter((n) => !inMine(n) && daysAgo(n.at, 14)).sort(newest));
     if (!rx.length) rx = open.slice().sort(newest); // a quiet circle: any of their marks I can see in my books
-    for (const n of rx.slice(0, 5)) out.push({ k: 'react', nid: n.id });
+    for (const n of rx.slice(0, 5)) out.push({ k: 'react', nid: n.id, r0: reactedCount() });
     // cheers
     const pokes = [...S.pokes.values()];
     const lately = (u) => pokes.some((p) => p.from === me && p.to === u && daysAgo(p.at, 2));
@@ -417,12 +421,57 @@
     return !!p && !!p.done && Object.values(p.done).some((d) => U.isoKey(d) === today());
   });
   const cheeredToday = (u) => [...S.pokes.values()].some((p) => p.from === S.me && p.to === u && p.kind === 'cheer' && U.isoKey(p.at) === today());
+  /* The quests are about no one book (owner, 2026-12-06: all three came from the same book). Stored as before, so
+     older apps still read them; here they say «خلّص ورد النهارده», «ظلّل أو اكتب ملاحظة النهارده», «علّق أو اتفاعل
+     مع إضافة من صحابك», and anything in any book I read ticks them. A tap still goes somewhere: the book on Today's
+     card, or the friend's mark picked this morning. */
+  // «خلّص ورد النهارده»: a portion of mine finished today in any book I read. Its count follows the portion on Today's
+  // card now (the one picked this morning when that card has none to ask); false: no portion to show (some pages)
+  function anyWird(x, o) {
+    const { b: b0, w: w0 } = portionOf(x);
+    const picked = b0 && w0 && G.reads(b0) ? { b: b0, w: w0 } : null;
+    const mp = mainPortion();
+    const now = mp && !mp.rest && !longPortion(mp.w) ? mp : picked;
+    if (!now) return false;
+    const p = D.prog(now.b.id);
+    const seen = wirdIn(p, now.w.from, now.w.to);
+    o.ic = 'scroll';
+    o.need = now.w.to - now.w.from + 1;
+    o.unit = 'p';
+    // the portion picked this morning read through since then (pages read before today don't tick it)
+    const pp = picked && D.prog(picked.b.id);
+    const pickedRead = !!picked && wirdIn(pp, picked.w.from, picked.w.to) >= picked.w.to - picked.w.from + 1 && wirdIn(pp, picked.w.from, picked.w.to) > x.s0;
+    let hint = '';
+    if (doneToday() || pickedRead) o.have = o.need;
+    else {
+      o.have = Math.min(seen, o.need - 1);
+      if (seen >= o.need) hint = L(' — قريته؟ علّم إنك خلّصته', ' — read it? Mark it done', ' — قرأته؟ علّم أنك أنهيته');
+    }
+    o.text = L('خلّص ورد النهارده', 'Finish a portion today', 'أنهِ وردًا اليوم') + hint;
+    o.act = { read: now.b.id, p: resumeIn(now.b, now.w) };
+    return true;
+  }
+  // friends' marks I reacted to or replied to, and their questions I answered: a quest ticks when one more is there
+  // than when it was picked (`r0`, `a0`; reactions keep no time)
+  const friendNotes = () => [...S.notes.values()].filter((n) => n.by !== S.me && S.members.has(n.by));
+  const reactedCount = () => friendNotes().filter((n) => n.kind !== 'q' && reactedBy(n, S.me)).length;
+  const answeredCount = () => friendNotes().filter((n) => n.kind === 'q' && repliedBy(n, S.me)).length;
+  // where a tap on a reading or marking quest goes: the book on Today's card
+  const todayAct = () => {
+    const mp = mainPortion();
+    return mp ? { read: mp.b.id, p: resumeIn(mp.b, mp.rest ? null : mp.w) } : { go: 'books' };
+  };
 
   function evalQuest(x, i) {
     const o = { id: x.k, slot: SLOTS[i] || 'bonus', bonus: !!x.bonus, ic: 'target', need: 1, have: 0, text: '', act: null, i, book: null };
     switch (x.k) {
       case 'wird':
       case 'catch': {
+        // a set of this version: any book's portion (owner, 2026-12-06: the quests are about no one book)
+        if (x.any && x.s0 !== undefined) {
+          if (!anyWird(x, o)) return evalQuest({ k: 'read', n: dayGoal() }, i);
+          break;
+        }
         const { b, w } = portionOf(x);
         // a book I stopped reading since this morning («اقرا معاهم»): some pages, not its portion (until it is
         // replaced, see Q.list)
@@ -433,6 +482,7 @@
         const k = x.k === 'catch' && G.wirdStatus(b, w) !== 'late' ? 'wird' : x.k;
         o.ic = k === 'catch' ? 'bolt' : 'scroll';
         o.need = w.to - w.from + 1;
+        o.unit = 'p'; // its count says «٢ من ٤ ص» (climb 52 r2)
         o.book = b;
         const mark = p && p.done && p.done[w.id];
         const seen = wirdIn(p, w.from, w.to);
@@ -446,57 +496,47 @@
           if (seen >= o.need) hint = L(' — قريته؟ علّم إنك خلّصته', ' — read it? Mark it done', ' — قرأته؟ علّم أنك أنهيته');
         }
         o.text = (k === 'catch'
-          ? L(`الحق الورد ${wn(w)} اللي فاتك (لحد ص ${L.num(w.to)})`, `Catch up on portion ${w.n} (to p. ${w.to})`, `الحق بالورد ${wn(w)} الذي فاتك (حتى ص ${L.num(w.to)})`)
-          : L(`خلّص الورد ${wn(w)} (لحد ص ${L.num(w.to)})`, `Finish portion ${w.n} (to p. ${w.to})`, `أنهِ الورد ${wn(w)} (حتى ص ${L.num(w.to)})`)) + hint;
+          ? L(`الحق الورد ${wn(w)}`, `Catch up on portion ${w.n}`, `الحق بالورد ${wn(w)}`)
+          : L(`خلّص الورد ${wn(w)}`, `Finish portion ${w.n}`, `أنهِ الورد ${wn(w)}`)) + hint; // climb 52: its pages are on Today's card
         o.act = { read: b.id, p: resumeIn(b, w) };
         break;
       }
       case 'read':
       case 'more': {
-        const po = portionOf(x);
-        const { b, w } = po.b && !G.reads(po.b) ? {} : po;
         o.ic = x.k === 'more' ? 'flame' : 'scroll';
         o.need = x.n || dayGoal();
-        // of that book only (pages first seen since the quest was picked; its portion marked done today counts
-        // whole); without a book: any book, as the words say
-        if (x.k === 'read' && b && x.s0 !== undefined) {
-          const p = D.prog(b.id);
-          o.have = w && p && p.done && p.done[w.id] && U.isoKey(p.done[w.id]) === today() ? o.need : Math.max(0, bookSeen(b) - x.s0);
-        } else o.have = pagesToday();
-        if (x.k === 'read' && b) o.book = b;
+        o.unit = 'p';
+        // pages read today in any book (owner, 2026-12-06: no quest is about one book; a set picked by this app
+        // before that named one, `b`/`s0`, reads the same way now)
+        o.have = pagesToday();
         o.text = x.k === 'more'
-          ? L(`ورد ونص: اقرأ ${L.count(o.need, 'page')} النهارده`, `A portion and a half: read ${o.need} pages today`, `ورد ونصف: اقرأ ${L.count(o.need, 'page')} اليوم`)
-          : w ? L(`اقرأ ${L.count(o.need, 'page')} من الورد ${wn(w)}`, `Read ${o.need} pages of portion ${w.n}`, `اقرأ ${L.count(o.need, 'page')} من الورد ${wn(w)}`)
-            : b ? L(`اقرأ ${L.count(o.need, 'page')} من الكتاب ده`, `Read ${o.need} pages of this book`, `اقرأ ${L.count(o.need, 'page')} من هذا الكتاب`)
-              : L(`اقرأ ${L.count(o.need, 'page')}`, `Read ${o.need} pages`);
-        const mp = mainPortion();
-        const bb = b || (mp && mp.b);
-        // only a portion of that same book (a page quest on book B opened at A's portion's page before)
-        o.act = bb ? { read: bb.id, p: resumeIn(bb, w || (mp && mp.b === bb ? mp.w : G.myCurrent(bb))) } : { go: 'books' };
+          ? L(`ورد ونص: ${L.count(o.need, 'page')}`, `A portion and a half: ${o.need} pages`, `ورد ونصف: ${L.count(o.need, 'page')}`)
+          : L(`اقرأ ${L.count(o.need, 'page')}`, `Read ${o.need} pages`);
+        if (x.k === 'more') o.short = L('ورد ونص', 'A portion and a half', 'ورد ونصف'); // the quests sheet: the pages are its count
+        o.act = todayAct();
         break;
       }
       case 'answer': {
         const n = S.notes.get(x.nid);
         o.ic = 'question';
-        // a question gone (deleted, made private, its author left) is no tick: Q.list puts another quest in its place
-        o.have = n && repliedBy(n, S.me) ? 1 : 0;
-        o.book = n ? D.book(n.b) : null;
-        o.text = n ? L(`ردّ على سؤال ⁨${esc(D.name(n.by))}⁩ في ص ${L.num(n.page)}`, `Answer <bdi>${esc(D.name(n.by))}</bdi>'s question on p. ${n.page}`, `أجب عن سؤال ⁨${esc(D.name(n.by))}⁩ في ص ${L.num(n.page)}`) : L('ردّ على سؤال في الكتاب', 'Answer a question in the book', 'أجب عن سؤال في الكتاب');
-        o.act = n ? { note: n.id } : null;
+        // any friend's question answered since it was picked (`a0`); a set without it: the one picked
+        o.have = (x.a0 !== undefined && answeredCount() > x.a0) || (n && repliedBy(n, S.me)) ? 1 : 0;
+        o.text = L('ردّ على سؤال من أسئلة الحلقة', 'Answer a question from the circle', 'أجب عن سؤال من أسئلة الحلقة');
+        // a tap opens the one picked; gone: the news
+        o.act = n ? { note: n.id } : { go: 'circle' };
         break;
       }
       case 'react': {
         const n = S.notes.get(x.nid);
         o.ic = 'heart';
-        o.have = n && reactedBy(n, S.me) ? 1 : 0;
-        o.book = n ? D.book(n.b) : null;
-        const what = n && n.kind === 'note' ? L('ملاحظة', 'note') : n && n.kind === 'quote' ? L('اقتباس', 'quote') : L('تظليل', 'highlight');
-        o.text = n ? L(`علّق أو اتفاعل مع ${what} ⁨${esc(D.name(n.by))}⁩ في ص ${L.num(n.page)}`, `React or reply to <bdi>${esc(D.name(n.by))}</bdi>'s ${what} on p. ${n.page}`, `علّق أو تفاعل مع ${what} ⁨${esc(D.name(n.by))}⁩ في ص ${L.num(n.page)}`) : L('تفاعل مع إضافة من صحابك', "React to a friend's highlight", 'تفاعل مع إضافة لأصدقائك');
-        o.act = n ? { note: n.id } : null;
+        // any friend's mark reacted or replied to since it was picked (`r0`); a set without it: the one picked
+        o.have = (x.r0 !== undefined && reactedCount() > x.r0) || (n && reactedBy(n, S.me)) ? 1 : 0;
+        o.text = L('علّق أو اتفاعل مع إضافة من صحابك', "React or reply to a friend's mark", 'علّق أو تفاعل مع إضافة لأصدقائك');
+        o.act = n ? { note: n.id } : { go: 'circle' };
         break;
       }
       case 'cheerU': {
-        o.ic = 'clap';
+        o.ic = 'cheer';
         // a cheer (a congratulation is one too); a reminder («تذكير») is not
         o.have = cheeredToday(x.u) ? 1 : 0;
         if (x.why === 'done') {
@@ -549,19 +589,14 @@
       }
       case 'hlW':
       case 'askW': {
-        const { b, w } = portionOf(x);
-        const at = (n) => !b || (n.b === b.id && (!w || (n.page >= w.from && n.page <= w.to)));
         o.ic = x.k === 'askW' ? 'question' : 'hl';
-        o.book = b;
-        // a mark: a highlight, a quote or a note on a line, for the circle or «ليا بس»
-        o.have = (x.k === 'askW' ? madeToday((n) => at(n) && n.kind === 'q') : myMarksToday((n) => at(n) && isMark(n))) ? 1 : 0;
+        // in any book I read (owner, 2026-12-06); a mark: a highlight, a quote or a note on a line, for the circle or
+        // «ليا بس». `b`/`w` stay in the set for older apps, which still ask for that portion
+        o.have = (x.k === 'askW' ? madeToday((n) => n.kind === 'q') : myMarksToday(isMark)) ? 1 : 0;
         o.text = x.k === 'askW'
-          ? w ? L(`اكتب سؤال للنقاش عن الورد ${wn(w)}`, `Ask the circle a question about portion ${w.n}`, `اكتب سؤالًا للنقاش عن الورد ${wn(w)}`) : L('اكتب سؤال للنقاش عن اللي بتقراه', 'Ask the circle a question about your reading', 'اكتب سؤالًا للنقاش عمّا تقرؤه')
-          : w ? L(`سيب علامة في الورد ${wn(w)}: تظليل أو ملاحظة على سطر`, `Leave a mark in portion ${w.n}: a highlight or a note on a line`, `ضع علامة في الورد ${wn(w)}: تظليلًا أو ملاحظة على سطر`)
-            : L('سيب علامة النهارده: تظليل أو ملاحظة على سطر', 'Leave a mark today: a highlight or a note on a line', 'ضع علامة اليوم: تظليلًا أو ملاحظة على سطر');
-        const mp = mainPortion();
-        const bb = b || (mp && mp.b);
-        o.act = bb ? { read: bb.id, p: resumeIn(bb, w || (mp && mp.b === bb ? mp.w : G.myCurrent(bb))) } : { go: 'books' };
+          ? L('اكتب سؤال للنقاش عن اللي بتقراه', 'Ask the circle a question about your reading', 'اكتب سؤالًا للنقاش عمّا تقرؤه')
+          : L('ظلّل أو اكتب ملاحظة النهارده', 'Highlight or note today', 'ظلّل أو اكتب ملاحظة اليوم');
+        o.act = todayAct();
         break;
       }
       case 'headW': {
@@ -577,8 +612,11 @@
         const f = (S.priv && S.priv.focus && S.priv.focus[today()]) || {};
         o.ic = 'clock';
         o.need = x.m || 15;
+        o.unit = 'min';
         o.have = Math.floor((f.secs || 0) / 60);
         o.text = L(`قعدة تركيز ${L.count(o.need, 'minute')}`, `A ${o.need}-minute focus session`, `جلسة تركيز ${L.count(o.need, 'minute')}`);
+        o.short = L('قعدة تركيز', 'Focus session', 'جلسة تركيز'); // the quests sheet: the minutes are its count
+
         const mp = mainPortion();
         o.act = mp ? { read: mp.b.id, p: resumeIn(mp.b, mp.w), focus: o.need } : { go: 'books' };
         break;
@@ -587,7 +625,9 @@
     o.done = o.have >= o.need;
     o.swappable = (i === 1 || i === 2) && !o.done;
     o.words = o.text; // the words alone (one line: the Today row, a toast)
-    if (o.book) o.text += bookLine(o.book);
+    // climb 52: the book's name only when there is more than one book to tell apart (or the quest is about a book of
+    // my own); with one book it was the same line under every quest
+    if (o.book && (readingBooks().length > 1 || D.isPrivate(o.book.id))) o.text += bookLine(o.book);
     o.book = o.book ? o.book.title || '' : '';
     return o;
   }

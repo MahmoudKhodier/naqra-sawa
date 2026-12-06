@@ -205,7 +205,8 @@ const raceAll = async (p) => {
       const yo = g['يوسف'] || [];
       assert(hd.slice(0, 4).every((c) => /\bpre\b/.test(c)) && !hd.some((c) => /late/.test(c)), 'هدى: ' + hd.join(','));
       assert(yo.slice(1, 4).every((c) => /late/.test(c)), 'يوسف: ' + yo.join(','));
-      const foot = await a.textContent('.rc-missed small');
+      // climb 52 r2: one member behind is named once, on the pill; the line is the count
+      const foot = await a.textContent('.rc-missed');
       assert(/يوسف/.test(foot) && !/هدى/.test(foot), 'missed line: ' + foot);
       const key = await a.textContent('.rc-key');
       assert(/قبل ما تنضم/.test(key) && !/فوّتها/.test(key), 'key: ' + key);
@@ -331,8 +332,8 @@ const raceAll = async (p) => {
       await raceAll(a);
       const yo = (await grid(a))['يوسف'] || [];
       assert(/\bskip\b/.test(yo[1]) && /late/.test(yo[2]) && /late/.test(yo[3]), 'يوسف: ' + yo.join(','));
-      const foot = await a.textContent('.rc-missed small');
-      assert(/يوسف \(٢\)/.test(foot), 'missed: ' + foot);
+      const foot = await a.textContent('.rc-missed');
+      assert(/وردين فايتين/.test(foot) && /شجّع يوسف/.test(foot) && (foot.match(/يوسف/g) || []).length === 1, 'missed: ' + foot);
       const bh = await y.evaluate((id) => window.A.G.behind(window.A.S.books.get(id)).late.map((w) => w.n).join(), bookId);
       assert(bh === '3,4', 'his late portions: ' + bh);
       // two late since the choice: not offered again yet

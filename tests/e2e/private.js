@@ -58,6 +58,12 @@ async function until(p, what, fn, arg, timeout = 15000) {
 const closeSheets = async (p) => {
   for (let i = 0; i < 4 && (await p.$('.sheet-wrap')); i++) await p.keyboard.press('Escape').then(() => T(300));
 };
+/* «🔒 لوحدي» is a tile beside the challenge; its books, help and «＋ ضيف» unfold under it (shelf-r2-1) */
+const openMy = async (p) => {
+  await p.waitForSelector('#mylib .my-tile');
+  if ((await p.getAttribute('#mylib .my-tile', 'aria-expanded')) !== 'true') await p.click('#mylib .my-tile');
+  await p.waitForSelector('#my-panel:not([hidden])');
+};
 const readerReady = (p, what = 'reader open') => until(p, what, () => window.A.R.isOpen() && [...document.querySelectorAll('.pg canvas')].some((c) => c.width > 50), null, 30000);
 /* What this browser keeps under 'lb:<id>' (the device copy) and whether it is in the evictable cache index. */
 const deviceCopy = (p, id) =>
@@ -125,25 +131,26 @@ const noRecap = (p) =>
 
     await step('«مكتبتي» shows «كتب بقراها لوحدي» on my own shelf only (the file stays on the phone), with the add in the ⋯ menu too', async () => {
       await a.click('[data-go="shelf"]');
-      await a.waitForSelector('#mylib', { timeout: 8000 });
+      await a.waitForSelector('#mylib .my-tile', { timeout: 8000 });
       const txt = await a.textContent('#mylib');
       assert(/لوحدي/.test(txt) && /محدش في الحلقة/.test(txt) && /موبايلك/.test(txt), 'the block does not explain who sees it and where the file is: ' + txt);
       await a.click('[data-act="shelf-more"]');
       await a.waitForSelector('.menu-sheet .mi', { timeout: 5000 });
       const items = await a.$$eval('.menu-sheet .mi', (els) => els.map((e) => e.textContent.trim()));
-      assert(items.some((t) => /ليا أنا بس/.test(t)), 'no private add in the shelf ⋯ menu: ' + items.join(' | '));
+      assert(items.some((t) => /ضيف كتاب لوحدي/.test(t)), 'no private add in the shelf ⋯ menu: ' + items.join(' | '));
       await closeSheets(a);
       await a.evaluate((u) => window.A.V.go('shelf', { uid: u }), ctx.Buid);
       await T(300);
       assert(!(await a.$('#mylib')), 'the private block shows on someone else\'s shelf');
       await a.evaluate(() => window.A.V.go('shelf'));
-      await a.waitForSelector('#mylib');
+      await openMy(a);
       await H.shot(a, 'p01-shelf-empty');
       ctx.shelf = true;
     }, ['b']);
 
     await step('A picks arabic-40.pdf: no upload, no storage request, no plan; the reader opens right away from the device', async () => {
       const storage = watchStorage(a);
+      await openMy(a);
       await a.click('#mylib [data-act="my-add"]');
       const hints = await a.textContent('.sheet');
       assert(/موبايلك/.test(hints) && !/٢٠ ميجا/.test(hints), 'the pick step does not say the file stays on the phone: ' + hints);
@@ -355,6 +362,7 @@ const noRecap = (p) =>
     await step('Option «احفظ نسخة على السيرفر»: the file goes to my private folder, B cannot read it, deleting removes it', async () => {
       await T(600);
       await closeSheets(a); // a «first book finished» celebration may be up
+      await openMy(a);
       await a.click('#mylib [data-act="my-add"]');
       await a.setInputFiles('#ab-file', PDF);
       await a.waitForSelector('#ab-form', { timeout: 30000 });

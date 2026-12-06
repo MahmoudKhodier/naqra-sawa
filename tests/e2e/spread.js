@@ -73,7 +73,7 @@ async function addBook(p, file, lang, per) {
   await p.locator('[data-act="add-book"]:visible').first().click();
   await p.setInputFiles('#ab-file', path.join(H.FIXTURES, file));
   await p.waitForSelector('#ab-form', { timeout: 30000 });
-  await p.selectOption('#ab-lang', lang);
+  await p.click(`#ab-form .bk-lang .sp:has(input[value="${lang}"])`);
   await p.click('#ab-form button.btn.big');
   await p.waitForSelector('#pl-form', { timeout: 30000 });
   if (per) await p.fill('#pl-per', String(per));

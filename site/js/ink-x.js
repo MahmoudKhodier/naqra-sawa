@@ -622,10 +622,9 @@
         const r = X.record(d);
         const html = `<article class="qn k-ink priv" data-key="qn-${esc(r.id)}" style="border-inline-start-color: var(--k-ink, var(--ink2))">
       <button type="button" class="qn-main" data-act="qn-open" data-nid="${esc(r.id)}" data-src="ink" data-y="${r.rect.y.toFixed(3)}">
-        <span class="qn-top"><span class="kind k-ink">${X.ic()}${esc(X.name())}</span>${X.shared(d) ? `<span class="qn-sh" role="img" title="${esc(L('بيبان للحلقة', 'Shared with the circle', 'يظهر للحلقة'))}" aria-label="${esc(L('بيبان للحلقة', 'Shared with the circle', 'يظهر للحلقة'))}">👥</span>` : ''}<small class="qn-ago">${esc(r.at ? L.ago(r.at) : '')}</small></span>
+        <span class="qn-top"><span class="kind k-ink">${X.ic()}${esc(X.name())}</span>${X.shared(d) ? `<span class="qn-sh" role="img" title="${esc(L('بيبان للحلقة', 'Shared with the circle', 'يظهر للحلقة'))}" aria-label="${esc(L('بيبان للحلقة', 'Shared with the circle', 'يظهر للحلقة'))}">👥</span>` : ''}<span class="qn-pg top">${U.icon('pin')}<bdi>${L('ص', 'p.')} ${L.num(r.page)}</bdi></span>${r.at ? `<small class="qn-ago">${esc(L.ago(r.at))}</small>` : ''}</span>
         ${r.crop ? `<img class="qn-crop" src="${esc(r.crop)}" alt="" style="max-height: 180px">` : ''}
         ${r.text ? `<span class="qn-text" dir="auto" style="font-family: var(--f-ui); font-size: var(--fs-body); line-height: 1.6">${esc(r.text)}</span>` : ''}
-        <span class="qn-src"><span>${L('ص', 'p.')} ${L.num(r.page)}</span></span>
       </button>
     </article>`;
         return { id: r.id, page: r.page, y: r.rect.y, at: r.at, text: r.text, html };

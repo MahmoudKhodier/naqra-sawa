@@ -19,10 +19,13 @@
 .mj-lock .ic { width: 16px; height: 16px; flex: none; color: var(--gold-t); }
 .msg.locked .bub { background: repeating-linear-gradient(135deg, var(--bg2) 0 10px, color-mix(in srgb, var(--bg2) 80%, var(--line)) 10px 20px); border-style: dashed; }
 
-/* the filter pill at the top: «📖 title › الورد ٣ ✕» and how many messages */
-.mj-filter { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
-.mj-fp { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; padding: 0 4px 0 14px; border: 1.5px solid var(--lapis); border-radius: 999px; background: var(--lapis-s); color: var(--lapis); font-weight: 700; box-shadow: var(--lip); }
-[dir="rtl"] .mj-fp { padding: 0 14px 0 4px; }
+/* the filter pill at the top: «📖 title › الورد ٣ ✕». A slim chip (notes-r5-3): 36px to the eye, 15px words, its ✕
+   44px to the finger; 8px less above the thread, so the talk starts higher */
+.mj-filter { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; margin-bottom: -6px; }
+.mj-fp { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 36px; padding: 0 3px 0 12px; border: 1.5px solid var(--lapis); border-radius: 999px; background: var(--lapis-s); color: var(--lapis); font-size: var(--fs-body); font-weight: 700; line-height: 1.3; box-shadow: var(--lip); }
+[dir="rtl"] .mj-fp { padding: 0 12px 0 3px; }
+.mj-fp > .mj-x { width: 28px; height: 28px; }
+.mj-fp > .mj-x::after { inset: -8px; }
 .mj-fp > .ic { width: 16px; height: 16px; flex: none; }
 .mj-fp .mj-tt { color: var(--ink); max-width: 11em; }
 .mj-x { position: relative; display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; color: inherit; background: color-mix(in srgb, currentColor 12%, transparent); }
@@ -36,8 +39,35 @@
 .mj-dp { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: 36px; padding: 0 4px 0 12px; border: 1px solid var(--lapis); border-radius: 999px; background: var(--lapis-s); color: var(--ink2); font-size: var(--fs-sm); font-weight: 600; }
 [dir="rtl"] .mj-dp { padding: 0 12px 0 4px; }
 .mj-dp .mj-x { width: 28px; height: 28px; color: var(--lapis); }
-.composer .mj-at { width: 44px; height: 44px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); box-shadow: var(--lip); color: var(--ink2); font: 700 20px/1 var(--f-ui); }
-.composer .mj-at.on { background: var(--lapis-s); border-color: var(--lapis); color: var(--lapis); }
+/* The box as in WhatsApp (owner, 2026-12-06; it was a ＋ tile holding @ and 📷): one round-ended box, 48px, with @ and
+   📷 inside it at its end as plain icons (44px to the finger), 🎙 / send a round 48px button beside it. 📷 stays
+   while typing, @ steps out (below). The padding at the box's end is physical (the page's
+   side), since the box's own direction follows what is typed (dir=auto). The row takes most of the card's padding. */
+.chat .composer.mj-comp { margin-inline: -4px; gap: 6px; }
+.composer.mj-comp > textarea { min-height: 48px; border-radius: 24px; padding-block: 12px; }
+[dir="rtl"] .composer.mj-comp > textarea { padding-left: 92px; padding-right: 16px; }
+[dir="ltr"] .composer.mj-comp > textarea { padding-right: 92px; padding-left: 16px; }
+.composer.mj-comp > :is(.vn-mic, button.btn.icon-only) { width: 48px; height: 48px; border-radius: 50%; }
+.composer.mj-comp > :is(.mj-at, .pic-btn) { position: absolute; bottom: 0; z-index: 1; display: inline-grid; place-items: center; width: 44px; height: 48px; padding: 0; border: 0; border-radius: 24px; background: none; box-shadow: none; color: var(--ink3, var(--ink2)); }
+.composer.mj-comp > .mj-at { font: 700 21px/1 var(--f-ui); }
+.composer.mj-comp > :is(.mj-at, .pic-btn).on { color: var(--lapis); }
+/* the end slot (beside 🎙 / send) is 📷's, kept while typing (pictures can join words); @ sits before it and steps
+   out once there are words (typing «@» still opens the picker; lit while the picker is open), or takes the end slot
+   when there is no 📷 */
+.composer.mj-comp > .pic-btn { inset-inline-end: 56px; }
+.composer.mj-comp > .mj-at { inset-inline-end: 98px; }
+.composer.mj-comp:not(:has(> .pic-btn)) > .mj-at { inset-inline-end: 56px; }
+.composer.mj-comp:has(> textarea:not(:placeholder-shown)) > .mj-at:not(.on) { display: none; }
+[dir="rtl"] .composer.mj-comp:is(:has(> textarea:not(:placeholder-shown)):not(:has(> .mj-at.on)), :not(:has(> .pic-btn))) > textarea { padding-left: 50px; }
+[dir="ltr"] .composer.mj-comp:is(:has(> textarea:not(:placeholder-shown)):not(:has(> .mj-at.on)), :not(:has(> .pic-btn))) > textarea { padding-right: 50px; }
+/* 🎙 and send share one slot (climb 52): send once there is something to send (words or pictures in the tray),
+   else 🎙, so the words box keeps its room; a recording keeps its 🎙 (the hold lives on it) */
+.composer.mj-comp:has(> .vn-mic):has(> textarea:placeholder-shown):not(:has(.pt-it)) > button.btn.icon-only { display: none; }
+.composer.mj-comp:is(:has(> textarea:not(:placeholder-shown)), :has(.pt-it)) > .vn-mic:not(.on) { display: none; }
+/* while it records the bar takes the row: @ and 📷 step aside so its time, «إلغاء» and send always show */
+.composer.mj-comp:is(:has(> .vrec), :has(> .vn-mic.on)) > :is(.mj-at, .pic-btn) { display: none; }
+/* the placeholder stays on one line (a second line was cut in half by the box's height) */
+.composer.mj-comp > textarea:placeholder-shown { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mj-pk:empty { display: none; }
 .mj-pk { position: absolute; inset-inline: 0; bottom: calc(100% + 6px); z-index: 6; max-width: 520px; }
 .mj-pk-in { display: flex; flex-direction: column; max-height: min(380px, 56vh); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md, 16px); box-shadow: 0 10px 30px rgb(15 20 40 / .22); overflow: hidden; }
@@ -67,6 +97,9 @@
 .bp-tabrow > .tabs { flex: 1 1 auto; min-width: 0; border-bottom: 0; margin-bottom: 0; }
 .bp-tabrow > .bp-mj { flex: none; gap: 4px; min-height: 40px; padding: 0 12px; margin-bottom: 4px; font-size: var(--fs-body); }
 .bp-mj .nv-b { position: static; margin-inline-start: 2px; }
+/* book-r4-10: the app's line bubble (as «مجلس الورد»), the same in light and dark; the tabs' 44px height */
+.bp-tabrow > .bp-mj { min-height: 44px; }
+.bp-mj > .ic { width: 20px; height: 20px; }
 /* phones: with «الصور» there are four tabs, so the button is 💬 (+ its count) and the tabs sit closer (its name stays in aria-label) */
 @media (max-width: 480px) {
   .bp-tabrow { gap: 4px; }

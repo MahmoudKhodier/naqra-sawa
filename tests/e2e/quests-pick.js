@@ -3,8 +3,10 @@
  * Daily quests, round 43 part «pick» (ب: a quest ticks when you do it; ج: different every day):
  *   - the reading quest follows the book leading Today (a late book never pins it while another is read on time;
  *     the card's book wins a tie); it ticks when any book's portion is finished today; pages seen on earlier days
- *     don't tick it; a page-count quest counts its own book only («اقرأ N صفحات» counts any book);
- *   - every quest about a book names it; «سيب علامة»: a highlight / a note on a line / «ليا بس» / a private book;
+ *     don't tick it; «اقرأ N صفحات» counts today's pages in any book;
+ *   - the quests are about no one book (owner, 2026-12-06): no book or portion is named, though two books are read
+ *     here; «ظلّل أو اكتب ملاحظة»: a highlight / a note on a line / «ليا بس» / a private book, in any book;
+ *     «ردّ على سؤال» / «علّق أو اتفاعل»: any friend's question or mark in any book (a set without `a0`/`r0`: the one picked);
  *   - a target that went is replaced in its slot (the swap stays), saved for every phone; a done one stays done;
  *   - the focus quest opens the focus sheet at 15; a portion not due yet only when I'm already reading in it;
  *   - takeaway only for a portion finished today, at most twice in 7 days unless I wrote one lately; a question only
@@ -155,12 +157,13 @@ const reset = async (p) => {
       return `${T1} • ${T2}`;
     });
 
-    await step('ب٢ Reading follows what I read: a late book never pins the quest; the card\'s book wins a tie; the book is named', async () => {
+    await step('ب٢ Reading follows what I read: a late book never pins the quest; the card\'s book wins a tie; no book is named, a tap opens it', async () => {
       await reset(a);
       let q = await raw(a);
       assert(q[0].k === 'wird' && q[0].b === B2 && q[0].w === 'w1' && q[0].any === 1 && q[0].s0 === 0, 'reading quest: ' + JSON.stringify(q[0]));
       let l = await quests(a);
-      assert(l[0].book === T2 && l[0].text.includes('class="q-bk"') && l[0].text.includes(T2) && !l[0].words.includes(T2), 'named: ' + l[0].text);
+      assert(!l[0].book && !l[0].text.includes('q-bk') && !l[0].text.includes(T2) && !l[0].text.includes(T1) && l[0].words === 'خلّص ورد النهارده' && l[0].need === 8, 'named: ' + l[0].text);
+      assert(l[0].act && l[0].act.read === B2, 'tap: ' + JSON.stringify(l[0].act));
       // the late book picked on the card: still the book read on time
       await a.evaluate((id) => window.A.U.store.set('homeBook:' + window.A.P.circle().id, id), B1);
       await reset(a);
@@ -203,63 +206,125 @@ const reset = async (p) => {
       await reset(a);
       const q = await raw(a);
       assert(q[0].b === B1 && q[0].w === 'w4' && q[0].any === 1, 'quest: ' + JSON.stringify(q[0]));
-      const l = await quests(a);
+      let l = await quests(a);
       assert(l[0].done, 'not ticked by book 2\'s portion: ' + JSON.stringify(l[0]));
+      // a set picked this morning on book 2's portion: its count and tap follow the portion on Today's card now (book 1's)
+      await setSet(a, [{ k: 'wird', b: B2, w: 'w1', any: 1, s0: 0 }, { k: 'talk' }, { k: 'hlW' }, { k: 'focus', m: 15, bonus: 1 }]);
+      l = await quests(a);
+      const mp = await a.evaluate(() => { const m = window.A.Q._t.mainPortion(); return m && { b: m.b.id, w: m.w.id }; });
+      assert(mp && mp.b === B1 && mp.w === 'w4' && l[0].act && l[0].act.read === B1 && l[0].need === 8 && l[0].done && l[0].words === 'خلّص ورد النهارده', 'follows the card: ' + JSON.stringify([mp, l[0]]));
       return strip(l[0].text);
     });
 
-    await step('ب٢ «اقرأ N صفحات من الورد X» counts that book only; «اقرأ N صفحات» says any book; `talk` needs one', async () => {
+    await step('ب٢ «اقرأ N صفحات» counts today\'s pages in any book (a set that named a book too) and opens Today\'s book; `talk` needs one', async () => {
+      const pagesToday = (n) => a.evaluate((n) => window.A.D.updateMe((m) => ({ days: Object.assign({}, m.days, { [window.A.U.today()]: n }) })), n);
       const s0 = await a.evaluate((id) => window.A.U.rangesCountIn(window.A.D.prog(id).seen, 1, 80), B2);
+      // picked by this app before 2026-12-06 on book 2's portion 2: now any book
       await setSet(a, [{ k: 'read', n: 3, b: B2, w: 'w2', s0 }, { k: 'talk' }, { k: 'hlW' }, { k: 'focus', m: 15, bonus: 1 }]);
       let l = await quests(a);
-      assert(/اقرأ ٣ صفحات من الورد ٢/.test(l[0].words) && l[0].book === T2 && l[0].have === 0, 'page quest: ' + JSON.stringify(l[0]));
+      assert(l[0].words === 'اقرأ ٣ صفحات' && !l[0].book && !l[0].text.includes('q-bk') && l[0].have === 0, 'page quest: ' + JSON.stringify(l[0]));
+      const mp = await a.evaluate(() => { const m = window.A.Q._t.mainPortion(); return m && m.b.id; });
+      assert(l[0].act && l[0].act.read === mp, 'tap: ' + JSON.stringify(l[0].act) + ' Today: ' + mp);
       assert(l[1].need === 1 && /شارك/.test(l[1].text), 'talk: ' + JSON.stringify(l[1]));
-      await a.evaluate((id) => window.A.D.saveProg(id, (c) => ({ seen: window.A.U.rangesAdd(c.seen, [33, 34, 35]) })), B1);
-      await T(500);
-      l = await quests(a);
-      assert(l[0].have === 0, 'another book\'s pages counted: ' + l[0].have);
-      await a.evaluate((id) => window.A.D.saveProg(id, (c) => ({ seen: window.A.U.rangesAdd(c.seen, [9, 10, 11]) })), B2);
-      await until(a, 'its pages count', () => window.A.Q.list()[0].done);
+      // pages read in book 1 (not the one it was picked on) count: the day's pages, whatever the book
+      await a.evaluate((id) => window.A.D.saveProg(id, (c) => ({ seen: window.A.U.rangesAdd(c.seen, [33, 34]) })), B1);
+      await pagesToday(2);
+      await until(a, 'two pages count', () => window.A.Q.list()[0].have === 2);
+      await a.evaluate((id) => window.A.D.saveProg(id, (c) => ({ seen: window.A.U.rangesAdd(c.seen, [35]) })), B1);
+      await a.evaluate((id) => window.A.D.saveProg(id, (c) => ({ seen: window.A.U.rangesAdd(c.seen, [9, 10, 11]) })), B2); // ب٦: portion 2 started
+      await pagesToday(3);
+      await until(a, 'three pages tick it', () => window.A.Q.list()[0].done);
       await setSet(a, [{ k: 'read', n: 3 }, { k: 'talk' }, { k: 'hlW' }, { k: 'focus', m: 15, bonus: 1 }]);
       l = await quests(a);
-      assert(strip(l[0].text) === 'اقرأ ٣ صفحات' && !l[0].book, 'any book: ' + l[0].text);
+      assert(strip(l[0].text) === 'اقرأ ٣ صفحات' && !l[0].book && l[0].done, 'any book: ' + JSON.stringify(l[0]));
+      // back to no pages today, so the steps below don't finish the day by accident
+      await pagesToday(0);
+      await until(a, 'no pages today', () => !window.A.G.of(window.A.S.me).days[window.A.U.today()]);
     });
 
-    await step('ب١ «سيب علامة»: a mark in a private book, then «ليا بس» note on a line in the portion; the words', async () => {
-      await setSet(a, [{ k: 'read', n: 3 }, { k: 'talk' }, { k: 'hlW' }, { k: 'focus', m: 15, bonus: 1 }]);
+    await step('ب١ «سيب علامة» in any book: a set picked on book 1\'s portion 4 names neither; a private book\'s highlight, then a «ليا بس» note on a line in book 2 tick it', async () => {
+      // picked on book 1's portion 4 (kept so for older apps): the words name no book and no portion; a tap opens Today's book
+      await setSet(a, [{ k: 'read', n: 3 }, { k: 'talk' }, { k: 'hlW', b: B1, w: 'w4' }, { k: 'focus', m: 15, bonus: 1 }]);
       let l = await quests(a);
-      assert(!l[2].done && /سيب علامة النهارده: تظليل أو ملاحظة على سطر/.test(l[2].words), 'hlW: ' + JSON.stringify(l[2]));
-      await a.evaluate(async () => {
+      const mp = await a.evaluate(() => { const m = window.A.Q._t.mainPortion(); return m && m.b.id; });
+      assert(!l[2].done && l[2].words === 'ظلّل أو اكتب ملاحظة النهارده' && !l[2].book && !l[2].text.includes('q-bk'), 'hlW in w4: ' + JSON.stringify(l[2]));
+      assert(l[2].act && l[2].act.read === mp, 'tap: ' + JSON.stringify(l[2].act) + ' Today: ' + mp);
+      const pid = await a.evaluate(async () => {
         const { D, U } = window.A;
         const id = D.newId();
         await D.set(D.myNotePath(id), { b: 'my-x', page: 3, kind: 'hl', text: '', rect: { x: 0.1, y: 0.2, w: 0.5, h: 0.04 }, at: U.nowIso() });
+        return id;
       });
       await until(a, 'a private book\'s highlight', () => window.A.Q.list()[2].done);
-      await setSet(a, [{ k: 'read', n: 3 }, { k: 'talk' }, { k: 'hlW', b: B1, w: 'w4' }, { k: 'focus', m: 15, bonus: 1 }]);
+      // a set without a book: the same words, ticked the same
+      await setSet(a, [{ k: 'read', n: 3 }, { k: 'talk' }, { k: 'hlW' }, { k: 'focus', m: 15, bonus: 1 }]);
       l = await quests(a);
-      assert(!l[2].done && /سيب علامة في الورد ٤: تظليل أو ملاحظة على سطر/.test(l[2].words) && l[2].book === T1, 'hlW in w4: ' + JSON.stringify(l[2]));
+      assert(l[2].done && l[2].words === 'ظلّل أو اكتب ملاحظة النهارده', 'hlW: ' + JSON.stringify(l[2]));
+      // that highlight taken away: not done; a «ليا بس» note on a line in book 2 (outside portion 4 of book 1) ticks it
+      await a.evaluate((id) => window.A.D.del(window.A.D.myNotePath(id)), pid);
+      await until(a, 'highlight gone', (id) => !window.A.S.myNotes.has(id), pid);
+      await T(300);
+      await setSet(a, [{ k: 'read', n: 3 }, { k: 'talk' }, { k: 'hlW', b: B1, w: 'w4' }, { k: 'focus', m: 15, bonus: 1 }]);
+      await until(a, 'no mark today', () => !window.A.Q.list()[2].done);
       await a.evaluate(async (bid) => {
         const { D, U } = window.A;
         const id = D.newId();
-        await D.privUpdate((c) => Object.assign(c, { notes: Object.assign({}, c.notes, { [id]: { b: bid, page: 27, rect: { x: 0.8, y: 0.3, w: 0.01, h: 0.01 }, kind: 'note', color: '', text: 'ملاحظة ليا', at: U.nowIso() } }) }));
-      }, B1);
-      await until(a, 'a «ليا بس» note on a line', () => window.A.Q.list()[2].done);
+        await D.privUpdate((c) => Object.assign(c, { notes: Object.assign({}, c.notes, { [id]: { b: bid, page: 12, rect: { x: 0.8, y: 0.3, w: 0.01, h: 0.01 }, kind: 'note', color: '', text: 'ملاحظة ليا', at: U.nowIso() } }) }));
+      }, B2);
+      await until(a, 'a «ليا بس» note on a line in another book', () => window.A.Q.list()[2].done);
       return strip(l[2].text);
     });
 
-    let q1, h1;
-    await step('ب٤ A deleted question is replaced in its slot (the swap stays, saved for every phone); a done one stays done', async () => {
-      ({ q1, h1 } = await s.evaluate(async (bid) => {
+    let q1, h1, q2, h2;
+    await step('ب٣ «ردّ على سؤال» / «علّق أو اتفاعل» name no one; a question or mark of a friend in the other book ticks them; a tap opens the one picked', async () => {
+      // سارة: a question and a highlight in each book
+      ({ q1, h1, q2, h2 } = await s.evaluate(async ([b1, b2]) => {
         const { D, S, U } = window.A;
-        const q1 = D.newId(), h1 = D.newId();
-        await D.set(`notes/${q1}`, { b: bid, page: 2, kind: 'q', text: 'ليه بدأ كده؟', rect: null, by: S.me, at: U.nowIso(), wid: 'w1', likes: {}, replies: {} });
-        await D.set(`notes/${h1}`, { b: bid, page: 3, kind: 'hl', text: '', rect: { x: 0.1, y: 0.2, w: 0.5, h: 0.04 }, by: S.me, at: U.nowIso(), wid: 'w1', likes: {}, replies: {} });
-        return { q1, h1 };
-      }, B1));
-      await until(a, 'notes', (x) => window.A.S.notes.has(x.q1) && window.A.S.notes.has(x.h1), { q1, h1 });
+        const q1 = D.newId(), h1 = D.newId(), q2 = D.newId(), h2 = D.newId();
+        await D.set(`notes/${q1}`, { b: b1, page: 2, kind: 'q', text: 'ليه بدأ كده؟', rect: null, by: S.me, at: U.nowIso(), wid: 'w1', likes: {}, replies: {} });
+        await D.set(`notes/${h1}`, { b: b1, page: 3, kind: 'hl', text: '', rect: { x: 0.1, y: 0.2, w: 0.5, h: 0.04 }, by: S.me, at: U.nowIso(), wid: 'w1', likes: {}, replies: {} });
+        await D.set(`notes/${q2}`, { b: b2, page: 2, kind: 'q', text: 'مين ده؟', rect: null, by: S.me, at: U.nowIso(), wid: 'w1', likes: {}, replies: {} });
+        await D.set(`notes/${h2}`, { b: b2, page: 3, kind: 'hl', text: '', rect: { x: 0.1, y: 0.2, w: 0.5, h: 0.04 }, by: S.me, at: U.nowIso(), wid: 'w1', likes: {}, replies: {} });
+        return { q1, h1, q2, h2 };
+      }, [B1, B2]));
+      await until(a, 'notes', (x) => Object.values(x).every((id) => window.A.S.notes.has(id)), { q1, h1, q2, h2 });
+      // picked as before (a target each), with how many I had answered / reacted to then
+      const opts = await a.evaluate(() => window.A.Q._t.peopleOptions().filter((x) => x.k === 'answer' || x.k === 'react'));
+      const oq = opts.find((x) => x.nid === q1);
+      const oh = opts.find((x) => x.nid === h1);
+      assert(oq && oq.a0 === 0 && oh && oh.r0 === 0 && opts.some((x) => x.nid === q2) && opts.some((x) => x.nid === h2), 'options: ' + JSON.stringify(opts));
+      // the question in book 1 picked; I answer the one in book 2
+      await setSet(a, [{ k: 'read', n: 3 }, oq, { k: 'hlW' }, { k: 'focus', m: 15, bonus: 1 }]);
+      let l = await quests(a);
+      assert(l[1].id === 'answer' && l[1].words === 'ردّ على سؤال من أسئلة الحلقة' && !/سارة|ص [٠-٩]/.test(l[1].text) && !l[1].book && !l[1].done, 'answer: ' + JSON.stringify(l[1]));
+      assert(l[1].act && l[1].act.note === q1, 'answer tap: ' + JSON.stringify(l[1].act));
+      await a.evaluate(() => window.A.V.actions['quest-go']({ dataset: { i: '1' } }));
+      await a.waitForSelector('#nt-replies', { timeout: 6000 });
+      await closeAll(a);
+      await a.evaluate((id) => {
+        const { D, S, U } = window.A;
+        return D.update(`notes/${id}`, { replies: { [D.newId()]: { by: S.me, text: 'ده البطل', at: U.nowIso() } } });
+      }, q2);
+      await until(a, 'a question in the other book ticks it', () => window.A.Q.list()[1].done);
+      // a set from before `a0`: only the question picked
+      await setSet(a, [{ k: 'read', n: 3 }, { k: 'answer', nid: q1 }, { k: 'hlW' }, { k: 'focus', m: 15, bonus: 1 }]);
+      await T(500);
+      l = await quests(a);
+      assert(!l[1].done, 'a set without a0 ticked by another question: ' + JSON.stringify(l[1]));
+      // the highlight in book 1 picked; I react to the one in book 2
+      await setSet(a, [{ k: 'read', n: 3 }, oh, { k: 'hlW' }, { k: 'focus', m: 15, bonus: 1 }]);
+      l = await quests(a);
+      assert(l[1].id === 'react' && l[1].words === 'علّق أو اتفاعل مع إضافة من صحابك' && !/سارة|ص [٠-٩]/.test(l[1].text) && !l[1].book && !l[1].done, 'react: ' + JSON.stringify(l[1]));
+      assert(l[1].act && l[1].act.note === h1, 'react tap: ' + JSON.stringify(l[1].act));
+      await a.evaluate(({ id, me }) => window.A.D.update('notes/' + id, { rx: { [me]: '😮' } }), { id: h2, me });
+      await until(a, 'a mark in the other book ticks it', () => window.A.Q.list()[1].done);
+      return `${strip(l[1].words)}`;
+    });
+
+    await step('ب٤ A deleted question is replaced in its slot (the swap stays, saved for every phone); a done one stays done', async () => {
       await setSet(a, [{ k: 'read', n: 3 }, { k: 'answer', nid: q1 }, { k: 'hlW' }, { k: 'focus', m: 15, bonus: 1 }]);
       let l = await quests(a);
-      assert(l[1].id === 'answer' && !l[1].done && l[1].book === T1, 'answer: ' + JSON.stringify(l[1]));
+      assert(l[1].id === 'answer' && !l[1].done && !l[1].book, 'answer: ' + JSON.stringify(l[1]));
       await s.evaluate((id) => window.A.D.del('notes/' + id), q1);
       await until(a, 'replaced', () => window.A.Q.list()[1].id !== 'answer');
       l = await quests(a);
@@ -449,14 +514,27 @@ const reset = async (p) => {
     });
 
     await step('English and فصحى words, and no console errors', async () => {
+      const both = async () => {
+        await a.evaluate(() => window.A.L.set('en'));
+        const en = (await quests(a)).map((x) => strip(x.words));
+        await a.evaluate(() => window.A.L.set('ar'));
+        const ar = (await quests(a)).map((x) => strip(x.words));
+        await a.evaluate(() => window.A.L.set('eg'));
+        return { en, ar };
+      };
+      // the people quests and the page count first (the last set below finishes the day)
+      await setSet(a, [{ k: 'read', n: 3, b: B2, w: 'w2', s0: 0 }, { k: 'answer', nid: q2 }, { k: 'askW', b: B1, w: 'w4' }, { k: 'focus', m: 15, bonus: 1 }]);
+      let w = await both();
+      assert(w.en[0] === 'Read 3 pages' && w.en[1] === 'Answer a question from the circle' && w.en[2] === 'Ask the circle a question about your reading', 'en: ' + w.en.join(' | '));
+      assert(w.ar[0] === 'اقرأ ٣ صفحات' && w.ar[1] === 'أجب عن سؤال من أسئلة الحلقة' && w.ar[2] === 'اكتب سؤالًا للنقاش عمّا تقرؤه', 'ar: ' + w.ar.join(' | '));
+      await setSet(a, [{ k: 'read', n: 3 }, { k: 'react', nid: h2 }, { k: 'hlW' }, { k: 'focus', m: 15, bonus: 1 }]);
+      w = await both();
+      assert(w.en[1] === "React or reply to a friend's mark" && w.ar[1] === 'علّق أو تفاعل مع إضافة لأصدقائك', 'react: ' + w.en[1] + ' | ' + w.ar[1]);
       await setSet(a, [{ k: 'wird', b: B2, w: 'w2', any: 1, s0: 0 }, { k: 'cheerU', u: uY, why: 'done', b: B2, w: 'w1' }, { k: 'hlW', b: B1, w: 'w4' }, { k: 'focus', m: 15, bonus: 1 }]);
-      await a.evaluate(() => window.A.L.set('en'));
-      const en = await quests(a);
-      await a.evaluate(() => window.A.L.set('ar'));
-      const ar = await quests(a);
-      await a.evaluate(() => window.A.L.set('eg'));
-      assert(/Finish portion 2/.test(en[0].words) && /Congratulate/.test(en[1].words) && /Leave a mark in portion 4/.test(en[2].words), 'en: ' + en.map((x) => x.words).join(' | '));
-      assert(/أنهِ الورد ٢/.test(ar[0].words) && /هنّئ/.test(ar[1].words) && /ضع علامة في الورد ٤/.test(ar[2].words), 'ar: ' + ar.map((x) => x.words).join(' | '));
+      w = await both();
+      const en = w.en.map((words) => ({ words }));
+      assert(w.en[0] === 'Finish a portion today' && /Congratulate/.test(w.en[1]) && w.en[2] === 'Highlight or note today', 'en: ' + w.en.join(' | '));
+      assert(w.ar[0] === 'أنهِ وردًا اليوم' && /هنّئ/.test(w.ar[1]) && w.ar[2] === 'ظلّل أو اكتب ملاحظة اليوم', 'ar: ' + w.ar.join(' | '));
       const errs = [a, s, h, y].flatMap((p) => p.__errors || []).filter((e) => !/favicon|fonts|404/.test(e));
       assert(!errs.length, errs.slice(0, 4).join('\n'));
       return en.map((x) => strip(x.words)).join(' | ');

@@ -24,8 +24,8 @@
       const iReplied = replies.some((r) => r.by === me);
       for (const r of replies) {
         if (r.by === me) continue;
-        if (n.by === me) out.push({ t: r.at, kind: 'reply', who: r.by, nid: n.id, text: r.text, book });
-        else if (iReplied && replies.find((x) => x.by === me && x.at < r.at)) out.push({ t: r.at, kind: 'thread', who: r.by, nid: n.id, text: r.text, book });
+        if (n.by === me) out.push({ t: r.at, kind: 'reply', who: r.by, nid: n.id, rid: r.id, text: r.text, book });
+        else if (iReplied && replies.find((x) => x.by === me && x.at < r.at)) out.push({ t: r.at, kind: 'thread', who: r.by, nid: n.id, rid: r.id, text: r.text, book });
       }
       if (n.by === me)
         // a like without an emoji (an older app) reads as 👍
@@ -113,18 +113,19 @@
     const who = `<b><bdi>${esc(D.name(x.who))}</bdi></b>`;
     const title = x.book ? `<bdi>«${esc(x.book.title)}»</bdi>` : '';
     // reactions folded into one row: every emoji, and who (up to three names, else two and «و٢ كمان»)
-    const es = (x.es || [x.e]).join('');
+    // climb 52 r7: the reactions in their own span, drawn from a colour emoji font (😂 came out black and white)
+    const es = `<span class="ib-e">${(x.es || [x.e]).join('')}</span>`;
     const nm = (x.whos || [x.who]).map((u) => `<b><bdi>${esc(D.name(u))}</bdi></b>`);
     const and = (list) => list.slice(0, -1).join(L('، ', ', ')) + L(' و', ' and ') + list[list.length - 1];
     const whos = nm.length > 3 ? L(`${nm[0]}، ${nm[1]} و${L.num(nm.length - 2)} كمان`, `${nm[0]}, ${nm[1]} and ${nm.length - 2} more`, `${nm[0]}، ${nm[1]} و${L.num(nm.length - 2)} غيرهم`) : nm.length > 1 ? and(nm) : who;
     switch (x.kind) {
-      case 'reply': return L(`رد من ${who} على ملاحظتك في ${title}`, `${who} replied to your note in ${title}`);
-      case 'thread': return L(`رد جديد من ${who} في نقاش شاركت فيه`, `${who} replied in a thread you're in`);
-      case 'like': return L(`${es} من ${whos} على ملاحظتك في ${title}`, `${es} from ${whos} on your note in ${title}`);
-      case 'rrx': return L(`${es} من ${whos} على ردك`, `${es} from ${whos} on your reply`);
+      case 'reply': return L(`رد من ${who} على ملاحظتك في ${title}`, `${who} replied to your note in ${title}`, `رد من ${who} على ملاحظتك في ${title}`);
+      case 'thread': return L(`رد جديد من ${who} في نقاش شاركت فيه`, `${who} replied in a thread you're in`, `رد جديد من ${who} في نقاش شاركت فيه`);
+      case 'like': return L(`${es} من ${whos} على ملاحظتك في ${title}`, `${es} from ${whos} on your note in ${title}`, `${es} من ${whos} على ملاحظتك في ${title}`);
+      case 'rrx': return L(`${es} من ${whos} على ردك`, `${es} from ${whos} on your reply`, `${es} من ${whos} على ردك`);
       case 'evrx': return x.what === 'book' ? L(`${es} من ${whos} على إنك خلّصت ${title}`, `${es} from ${whos} on finishing ${title}`, `${es} من ${whos} على إنهائك ${title}`) : L(`${es} من ${whos} على الورد اللي خلّصته`, `${es} from ${whos} on the portion you finished`, `${es} من ${whos} على الورد الذي أنهيته`);
       case 'cheer': {
-        if (x.why !== 'done') return L(`تشجيع من ${who} 👏`, `${who} cheered you on 👏`);
+        if (x.why !== 'done') return L(`تشجيع من ${who} 👏`, `${who} cheered you on 👏`, `تشجيع من ${who} 👏`);
         const b = S.books.get(x.b);
         const w = b && x.wid ? G.wirds(b).find((y) => y.id === x.wid) : null;
         return L(`تهنئة من ${who}${w ? ` على الورد ${L.num(w.n)}` : ''} 🎉`, `${who} congratulates you${w ? ` on portion ${w.n}` : ''} 🎉`);
@@ -140,7 +141,7 @@
         const bt = bk ? `<bdi>«${esc(bk.title)}»</bdi>` : '';
         return bk ? L(`رد من ${who} على رسالتك في مجلس ${bt}`, `${who} replied to your message in the Majlis of ${bt}`, `رد من ${who} على رسالتك في مجلس ${bt}`) : L(`رد من ${who} على رسالتك`, `${who} replied to your message`);
       }
-      case 'book': return L(`كتاب جديد في الحلقة من ${who}: ${title}`, `${who} added a new book: ${title}`);
+      case 'book': return L(`كتاب جديد في الحلقة من ${who}: ${title}`, `${who} added a new book: ${title}`, `كتاب جديد في الحلقة من ${who}: ${title}`);
       case 'off': return L(`${who}: ${A.Off.text(x.o)}`, `${who}: ${A.Off.text(x.o)}`);
       case 'heads': return L(`في فهرس ${title}: ${L.count(x.n, 'heading')} من ${who}`, `${who} added ${L.count(x.n, 'heading')} to the contents of ${title}`, `في فهرس ${title}: ${L.count(x.n, 'heading')} من ${who}`);
       case 'pics': return L(`${x.n > 1 ? `${L.count(x.n, 'picture')} جديدة` : 'صورة جديدة'} من ${who} في ${title} 📷`, `${L.count(x.n, 'picture')} from ${who} in ${title} 📷`, `${x.n > 1 ? `${L.count(x.n, 'picture')} جديدة` : 'صورة جديدة'} من ${who} في ${title} 📷`);
@@ -150,7 +151,25 @@
     }
     return '';
   };
-  const ICON = { sess: 'clock', sesscx: 'clock', pics: 'image', heads: 'list', reply: 'chat', thread: 'chat', like: 'heart', cheer: 'clap', poke: 'hand', msgreply: 'chat', book: 'books', throw: 'sparkle', off: 'calendar', rrx: 'heart', evrx: 'heart' };
+  const ICON = { sess: 'clock', sesscx: 'clock', pics: 'image', heads: 'list', reply: 'chat', thread: 'chat', like: 'heart', cheer: 'cheer', poke: 'hand', msgreply: 'chat', book: 'books', throw: 'sparkle', off: 'calendar', rrx: 'heart', evrx: 'heart' };
+
+  /* climb 52 r7: a quoted note ends on a whole word («…أهم من الإجابة…», never «الإجابة الـ…»): cut at a space here,
+     then, once drawn, words come off the end until the line fits (fitWords) */
+  const cutWords = (s, n) => {
+    s = s.replace(/\s+/g, ' ').trim();
+    if (s.length <= n) return s;
+    const sp = s.lastIndexOf(' ', n);
+    return s.slice(0, sp > n * 0.6 ? sp : n) + '…';
+  };
+  const fitWords = (root) => root.querySelectorAll('.inbox .ib-q').forEach((q) => {
+    if (q.scrollWidth <= q.clientWidth + 1) return;
+    const ws = q.textContent.replace(/…$/, '').split(' ');
+    while (ws.length > 1) {
+      ws.pop();
+      q.textContent = ws.join(' ').replace(/[\s،,.:؛]+$/, '') + '…';
+      if (q.scrollWidth <= q.clientWidth + 1) break;
+    }
+  });
 
   V.openInbox = () => {
     const seen = seenAt();
@@ -166,16 +185,24 @@
       html: items.length
         ? `${fresh || onToday ? `<div class="ib-all"><small class="muted">${fresh ? L(`${L.num(fresh)} جديد`, `${fresh} new`, `${L.num(fresh)} جديد`) : ''}</small><button class="btn ghost sm" data-all>${icon('check')}${L('علّم الكل اتقرا', 'Mark all as read', 'علّم الكل كمقروء')}</button></div>` : ''}<ul class="inbox">${items
             .map(
-              (x, i) => `<li class="${x.t > seen ? 'new' : ''}"><button data-i="${i}"><span class="ib-ic k-${x.kind}">${icon(ICON[x.kind])}</span>${D.avatar(x.who, 'sm')}<span class="ib-t"><span>${line(x)}</span>${x.text ? `<small class="ib-q" dir="auto">${esc(String(x.text).slice(0, 90))}</small>` : ''}<small>${L.ago(x.t)}</small></span></button></li>`
+              // climb 52 r2: two lines an item: who and what with the time at its end, then the quoted words; the kind
+              // is a small edged badge on the face's corner (it gave back a column of width)
+              (x, i) => `<li class="${x.t > seen ? 'new' : ''}"><button data-i="${i}"><span class="ib-av">${D.avatar(x.who, 'md')}<span class="ib-ic k-${x.kind}">${icon(ICON[x.kind])}</span></span><span class="ib-t"><span class="ib-h"><span class="ib-l">${line(x)}</span><small class="ib-when">${L.ago(x.t)}</small></span>${x.text ? `<small class="ib-q" dir="auto">${esc(cutWords(String(x.text), 140))}</small>` : ''}</span></button></li>`
             )
             .join('')}</ul>`
         : V.empty(L('مفيش جديد لسه', 'Nothing new yet', 'لا جديد بعد'), L('لما حد يرد عليك أو يشجعك هتلاقيه هنا.', 'Replies, likes and cheers for you will show up here.', 'عندما يرد عليك أحد أو يشجعك ستجد ذلك هنا.')),
-      onMount: (body, api) =>
+      onMount: (body, api) => {
+        // final-p-2: the foot's 16px fade only while more rows are below (at the end the last row shows whole)
+        const more = () => body.classList.toggle('ib-more', body.scrollTop + body.clientHeight < body.scrollHeight - 2);
+        body.addEventListener('scroll', more, { passive: true });
+        requestAnimationFrame(more);
+        requestAnimationFrame(() => fitWords(body));
         body.addEventListener('click', (e) => {
           if (e.target.closest('[data-all]')) {
             // everything read: the highlights here go, and the cheers and nudges waiting on «اليوم» too
             body.querySelectorAll('.inbox li.new').forEach((li) => li.classList.remove('new'));
             e.target.closest('.ib-all').remove();
+            more();
             V.dismissAllPokes();
             U.toast(L('تمام، كله اتقرا ✓', 'All caught up ✓', 'تم، قُرئ كل شيء ✓'));
             return;
@@ -184,7 +211,7 @@
           if (!b) return;
           const x = items[+b.dataset.i];
           api.close();
-          if (x.nid) V.openNote(x.nid);
+          if (x.nid) V.openNote(x.nid, x.rid ? { rep: x.rid } : {}); // a reply: the list opens at it
           // «المجلس»: the whole stream, at that reply, lit
           else if (x.kind === 'msgreply') V.openMajlis ? V.openMajlis(null, null, x.mid) : V.go('circle', { seg: 'chat' });
           else if (x.kind === 'poke' && x.b && S.books.has(x.b)) A.R.open(x.b);
@@ -195,7 +222,8 @@
           else if (x.kind === 'off') x.o && x.o.kind === 'plan' && S.books.has(x.o.b) ? V.go('book-' + x.o.b, { tab: 'plan' }) : V.offSheet();
           else if (x.b && S.books.has(x.b)) V.go('book-' + x.b);
           else V.go('home');
-        }),
+        });
+      },
     });
   };
   V.actions.inbox = () => V.openInbox();

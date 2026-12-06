@@ -13,8 +13,9 @@
   const SIZES = { story: [1080, 1920], square: [1080, 1080] };
   const MAX_PAGES = 6;
 
-  const PAPER = { bg: '#f7f1e3', ink: '#1d1a14', ink2: '#6b6352', gold: '#d9a22b', frame: 'rgba(29,26,20,.12)', faint: 'rgba(217,162,43,.07)', glow: ['rgba(217,162,43,.30)', 'rgba(36,64,160,.16)'], pillInk: '#2a1a00', card: '#fffdf8' };
-  const NIGHT = { bg: '#141a33', ink: '#f4ecda', ink2: '#a9a4c0', gold: '#e8b84a', frame: 'rgba(255,255,255,.12)', faint: 'rgba(232,184,74,.08)', glow: ['rgba(232,184,74,.18)', 'rgba(90,120,255,.22)'], pillInk: '#2a1a00', card: '#fffdf8' };
+  // meta: the author, page and name under the quote (notes-r6-9)
+  const PAPER = { bg: '#f7f1e3', ink: '#1d1a14', ink2: '#6b6352', meta: '#4d4134', gold: '#d9a22b', frame: 'rgba(29,26,20,.12)', faint: 'rgba(217,162,43,.07)', glow: ['rgba(217,162,43,.30)', 'rgba(36,64,160,.16)'], pillInk: '#2a1a00', card: '#fffdf8' };
+  const NIGHT = { bg: '#141a33', ink: '#f4ecda', ink2: '#a9a4c0', meta: '#d8d2ea', gold: '#e8b84a', frame: 'rgba(255,255,255,.12)', faint: 'rgba(232,184,74,.08)', glow: ['rgba(232,184,74,.18)', 'rgba(90,120,255,.22)'], pillInk: '#2a1a00', card: '#fffdf8' };
   /* The cover's average colour (null when the picture can't be read). */
   const coverCache = new Map();
   async function coverColour(src) {
@@ -68,8 +69,24 @@
     ctx.stroke();
   }
 
-  /* Lines of at most maxW pixels, the note's own line breaks kept (an empty line stays as a gap). */
-  function lines(ctx, text, maxW) {
+  /* Lines of at most maxW pixels, the note's own line breaks kept (an empty line stays as a gap). bal: each paragraph
+     keeps its number of lines at the narrowest width that allows it, so the lines come out even and no word is left
+     alone on the last one (notes-r6-8, like CSS text-wrap: balance). */
+  function lines(ctx, text, maxW, bal) {
+    const fill = (words, w) => {
+      const ls = [];
+      let cur = '';
+      for (const x of words) {
+        const t = cur ? cur + ' ' + x : x;
+        if (ctx.measureText(t).width <= w || !cur) cur = t;
+        else {
+          ls.push(cur);
+          cur = x;
+        }
+      }
+      if (cur) ls.push(cur);
+      return ls;
+    };
     const out = [];
     for (const para of String(text).split(/\n/)) {
       const words = para.split(/\s+/).filter(Boolean);
@@ -77,16 +94,17 @@
         if (out.length && out[out.length - 1] !== '') out.push('');
         continue;
       }
-      let cur = '';
-      for (const w of words) {
-        const t = cur ? cur + ' ' + w : w;
-        if (ctx.measureText(t).width <= maxW || !cur) cur = t;
-        else {
-          out.push(cur);
-          cur = w;
+      let ls = fill(words, maxW);
+      if (bal && ls.length > 1) {
+        let lo = maxW / 2, hi = maxW;
+        for (let k = 0; k < 12; k++) {
+          const mid = (lo + hi) / 2;
+          if (fill(words, mid).length <= ls.length) hi = mid;
+          else lo = mid;
         }
+        ls = fill(words, hi);
       }
-      if (cur) out.push(cur);
+      out.push(...ls);
     }
     while (out.length && out[out.length - 1] === '') out.pop();
     return out;
@@ -106,13 +124,15 @@
     const text = o.words ? String(o.text != null ? o.text : n.text || '').trim() : '';
     const cropImg = o.crop && n.crop ? await loadImg(n.crop) : null;
     const coverImg = o.cover && book.cover ? await loadImg(book.cover) : null;
-    const disp = (px, w = 700) => `${w} ${px}px "Readex Pro", "Amiri", system-ui, sans-serif`;
-    const bookFont = (px, w = 400) => `${w} ${px}px "Amiri", "Noto Naskh Arabic", serif`;
+    const disp = (px, w = 700) => `${w} ${px}px "Readex Pro", "Amiri", "NS Emoji", system-ui, sans-serif`;
+    const bookFont = (px, w = 400) => `${w} ${px}px "Amiri", "NS Emoji", "Noto Naskh Arabic", serif`;
     const rtl = /[؀-ۿ]/.test(text || book.title || '') || L.isAr();
-    // where things go
+    // where things go (the author, page and name are big enough to read in the sheet's small preview: ~12px there)
+    // (r3) the name line has 1.5 line spacing and ~60px (12–16px in the preview) above the pill: the foot moved up
+    // into the empty band above the title
     const Y = sq
-      ? { star: 92, name: 160, top: 210, bottom: H - (o.meta ? 300 : 170), title: H - 250, sub: H - 196, chosen: H - 156, pill: H - 122, pillH: 70 }
-      : { star: 190, name: 290, top: 400, bottom: H - (o.meta ? 520 : 300), title: H - 420, sub: H - 290, chosen: H - 236, pill: H - 190, pillH: 92 };
+      ? { star: 92, name: 160, top: 210, bottom: H - (o.meta ? 370 : o.name ? 230 : 170), title: H - 322, sub: H - 258, chosen: H - 192, pill: H - 122, pillH: 70 }
+      : { star: 190, name: 290, top: 400, bottom: H - (o.meta ? 581 : o.name ? 330 : 300), title: H - 481, sub: H - 343, chosen: H - 265, pill: H - 190, pillH: 92 };
     if (!sq && coverImg && o.meta) Y.bottom -= 170;
     const textW = W - (sq ? 200 : 240);
     const probe = document.createElement('canvas').getContext('2d');
@@ -132,13 +152,24 @@
     if (text) {
       for (; size >= minOne; size -= 4) {
         probe.font = bookFont(size);
-        ls = lines(probe, text, textW);
+        ls = lines(probe, text, textW, true);
         if (ls.length * size * 1.55 <= room1) break;
       }
       if (size < minOne) {
         size = minOne;
         probe.font = bookFont(size);
-        ls = lines(probe, text, textW);
+        ls = lines(probe, text, textW, true);
+      }
+      // a short quote (one or two lines at the full size) sat small in a wide card: ~19% bigger when it still fits
+      // (notes-p-6); longer words keep their size and their split over pictures
+      if (ls.length <= 2 && size === (sq ? 64 : 84)) {
+        const big = sq ? 76 : 100;
+        probe.font = bookFont(big);
+        const bl = lines(probe, text, textW, true);
+        if (bl.length <= 3 && bl.length * big * 1.55 <= room1) {
+          size = big;
+          ls = bl;
+        }
       }
     }
     const lh = size * 1.55;
@@ -238,15 +269,19 @@
         ctx.fillStyle = T.ink;
         ctx.font = disp(sq ? 42 : 52);
         V.cardKit.wrap(ctx, book.title || '', W - (sq ? 320 : 220), sq ? 1 : 2).forEach((ln, i) => ctx.fillText(ln, W / 2, Y.title + i * 64));
-        ctx.fillStyle = T.ink2;
-        ctx.font = disp(sq ? 30 : 36, 500);
+        // notes-r6-9: the author, page and name in a darker warm ink, at least 12px in the sheet's preview (story
+        // 240px wide: 54px here; square 280px: 48px); they were small and muted over the gradient
+        ctx.fillStyle = T.meta || T.ink2;
+        let fs = sq ? 48 : 54;
+        ctx.font = disp(fs, 600);
         const sub = [book.author, n.page ? L(`ص ${L.num(n.page)}`, `p. ${n.page}`) : ''].filter(Boolean).join(' • ');
+        while (sub && fs > 30 && ctx.measureText(sub).width > W - 160) ctx.font = disp((fs -= 2), 600); // a long author still fits
         if (sub) ctx.fillText(sub, W / 2, Y.sub);
       }
       if (o.name) {
-        ctx.fillStyle = T.ink2;
-        ctx.font = disp(sq ? 26 : 32, 500);
-        ctx.fillText(L(`اختيار ${D.authorName(n)}`, `Chosen by ${D.authorName(n)}`, `اختيار ${D.authorName(n)}`), W / 2, o.meta ? Y.chosen : Y.pill - 30);
+        ctx.fillStyle = T.meta || T.ink2;
+        ctx.font = disp(sq ? 48 : 54, 500);
+        ctx.fillText(L(`اختيار ${D.authorName(n)}`, `Chosen by ${D.authorName(n)}`, `اختيار ${D.authorName(n)}`), W / 2, Y.chosen);
       }
       // the invitation at the bottom
       ctx.fillStyle = T.gold;
@@ -273,8 +308,8 @@
     const T = night ? NIGHT : PAPER;
     const KC = KIND_COL[night ? 'night' : 'paper'];
     const tile = night ? 'rgba(255,255,255,.07)' : 'rgba(255,253,248,.88)';
-    const disp = (px, w = 700) => `${w} ${px}px "Readex Pro", "Amiri", system-ui, sans-serif`;
-    const bookFont = (px, w = 400) => `${w} ${px}px "Amiri", "Noto Naskh Arabic", serif`;
+    const disp = (px, w = 700) => `${w} ${px}px "Readex Pro", "Amiri", "NS Emoji", system-ui, sans-serif`;
+    const bookFont = (px, w = 400) => `${w} ${px}px "Amiri", "NS Emoji", "Noto Naskh Arabic", serif`;
     const emoFont = (px) => `${px}px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
     const rtl = L.isAr();
     const iso = (t) => `⁨${t}⁩`; // a name or title inside a sentence keeps its own direction
@@ -301,7 +336,7 @@
     ctx.fillText(d.range || '', W / 2, 376);
     // the numbers
     const stats = [[d.total, L('صفحة مع بعض', 'pages together', 'صفحة معًا')], [d.portions, L('ورد خلص', 'portions done', 'وردًا منجزًا')]];
-    if (d.full) stats.push([d.full, L('يوم الحلقة كاملة', 'full-circle days', 'يوم الحلقة كاملة')]);
+    if (d.full) stats.push([d.full, L('يوم كلنا قرينا', 'days we all read', 'يوم قرأنا كلنا')]);
     const gap = 24, tw = (W - 2 * PAD - gap * (stats.length - 1)) / stats.length, ty = 420, th = 176;
     stats.forEach(([n, t], i) => {
       const x = rtl ? W - PAD - (i + 1) * tw - i * gap : PAD + i * (tw + gap);
@@ -489,6 +524,7 @@
     });
     const keep = new Set(parts.map((_, i) => i));
     const partsText = () => parts.filter((_, i) => keep.has(i)).map((pt, i) => (i && pt.br ? '\n' : i ? ' ' : '') + pt.t).join('');
+    const mine = n.by === A.S.me && !n.from; // «اسمي / كلامي» on my own note, «الاسم / الكلام» on a friend's
     const sw = (k, on, t) => `<label class="st-sw"><input type="checkbox" data-o="${k}" ${on ? 'checked' : ''}><span>${t}</span></label>`;
     const api = V.sheet({
       title: L('شارك كصورة', 'Share as a picture', 'شارك كصورة'),
@@ -498,10 +534,10 @@
           <div class="seg sm" role="group" aria-label="${L('المقاس', 'Size', 'المقاس')}"><button data-size="story" class="${o.size === 'story' ? 'on' : ''}">${L('ستوري', 'Story', 'قصة')}</button><button data-size="square" class="${o.size === 'square' ? 'on' : ''}">${L('مربعة', 'Square', 'مربعة')}</button></div>
           <div class="st-themes" role="group" aria-label="${L('الشكل', 'Look', 'الشكل')}">${[['paper', '#f7f1e3', L('ورق', 'Paper', 'ورق')], ['night', '#141a33', L('ليلي', 'Night', 'ليلي')], ['cover', 'linear-gradient(135deg,#d9a22b,#23347a)', L('ألوان الغلاف', 'Cover colours', 'ألوان الغلاف')]].map(([k, c, t]) => `<button class="st-th${o.theme === k ? ' on' : ''}" data-st-theme="${k}" style="--c:${c}" aria-label="${t}" title="${t}"></button>`).join('')}</div>
         </div>
-        <details class="st-more"><summary>${icon('gear')}${L('خيارات تانية', 'More options', 'خيارات أخرى')}</summary>
-          <div class="st-sws">${hasCrop && hasText ? sw('crop', o.crop, L('الجزء المظلّل', 'The highlight', 'الجزء المظلّل')) + sw('words', o.words, L('كلامي', 'My words', 'كلماتي')) : ''}${sw('name', o.name, L('اسمي', 'My name', 'اسمي'))}${sw('meta', o.meta, L('الكتاب والصفحة', 'Book and page', 'الكتاب والصفحة'))}${book.cover ? sw('cover', o.cover, L('صورة الغلاف', 'The cover', 'صورة الغلاف')) : ''}</div>
+        <details class="st-more"><summary>${icon('sliders')}<span>${L('خيارات تانية', 'More options', 'خيارات أخرى')}</span>${icon('down', 'st-chev')}</summary>
+          <div class="st-sws">${hasCrop && hasText ? sw('crop', o.crop, L('الجزء المظلّل', 'The highlight', 'الجزء المظلّل')) + sw('words', o.words, mine ? L('كلامي', 'My words', 'كلماتي') : L('الكلام', 'The words', 'الكلام')) : ''}${sw('name', o.name, mine ? L('اسمي', 'My name', 'اسمي') : L('الاسم', 'The name', 'الاسم'))}${sw('meta', o.meta, L('الكتاب والصفحة', 'Book and page', 'الكتاب والصفحة'))}${book.cover ? sw('cover', o.cover, L('صورة الغلاف', 'The cover', 'صورة الغلاف')) : ''}</div>
           ${parts.length > 1 ? `<button type="button" class="lnk sm" data-trim aria-expanded="false">${icon('edit')}${L('اختار جزء من الكلام', 'Use only part of the words', 'اختر جزءًا من الكلام')}</button>
-          <div class="st-trim" hidden><small class="muted">${L('دوس على الجمل اللي مش عايزها تتشال من الصورة — ودوس تاني ترجع.', 'Tap the sentences you don’t want to leave them out — tap again to bring them back.', 'المس الجمل التي لا تريدها لتُستبعد — والمس مجددًا لإعادتها.')}</small>
+          <div class="st-trim" hidden><small class="muted">${L('دوس على جملة تشيلها أو ترجّعها', 'Tap a sentence to drop or keep it', 'المس جملة لتحذفها أو تعيدها')}</small>
             <div class="st-parts">${parts.map((pt, i) => `<button type="button" class="st-part on" data-part="${i}" aria-pressed="true" dir="auto">${esc(pt.t)}</button>`).join('')}</div>
             <div class="row-btns"><button type="button" class="btn ghost sm" data-parts="all">${L('الكلام كله', 'All of it', 'النص كله')}</button></div></div>` : ''}
         </details>
@@ -521,7 +557,7 @@
           box.innerHTML = urls.map((u, i) => `<img src="${u}" alt="${esc(L(`صورة ${L.num(i + 1)}`, `Picture ${i + 1}`, `صورة ${L.num(i + 1)}`))}">`).join('');
           const cnt = body.querySelector('#st-n');
           cnt.hidden = urls.length < 2;
-          cnt.textContent = L(`${L.count(urls.length, 'picture')} — اسحب عشان تشوفهم`, `${urls.length} pictures — swipe to see them`, `${L.count(urls.length, 'picture')} — اسحب لتراها`);
+          cnt.textContent = L(`${L.count(urls.length, 'picture')} • اسحب`, `${urls.length} pictures • swipe`, `${L.count(urls.length, 'picture')} • اسحب`);
           api.blobs = blobs;
         };
         draw();

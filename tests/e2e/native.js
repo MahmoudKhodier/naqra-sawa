@@ -335,7 +335,11 @@ function nativeStub() {
       await p.waitForSelector('#set-inbox-msg', { timeout: 5000 });
       assert(await p.isChecked('#set-inbox-msg'), 'the switch starts off');
       const row = await p.evaluate(() => document.getElementById('set-inbox-msg-row').innerText);
-      assert(row.includes('إشعار برسايل المجلس') && row.includes('من غير الكلام'), 'row: ' + row);
+      assert(row.includes('إشعار برسايل المجلس'), 'row: ' + row);
+      // what it shows («من غير الكلام…») is behind the row's «؟»
+      await p.click('#set-inbox-msg-row [data-act="set-help"]');
+      await until(p, 'help sheet', () => /من غير الكلام/.test(document.body.innerText));
+      await closeSheets(p);
       await H.shot(p, 'native-msgnew-settings');
 
       // messages: a circle-mate writes two about the book (a page tag and the book) and one to the circle; I write one

@@ -300,7 +300,7 @@
     const p = `--vp:${Math.min(100, (s * 1000 * 100) / CAP).toFixed(1)}%`;
     const time = st.t0 ? `<span class="vrec-dot" aria-hidden="true"></span><b class="vrec-t" dir="ltr">${Voice.time(Math.floor(s))}</b>` : `<span class="vrec-wait">${L('بنستنى المايك…', 'Waiting for the mic…', 'بانتظار الميكروفون…')}</span>`;
     if (st.mode === 'hold')
-      return `<div class="vrec hold${st.away ? ' away' : ''}" data-k="${k}" style="${p}" role="status">${time}<span class="vrec-h">${st.away ? L('سيب عشان تلغي', 'Let go to cancel', 'اترك للإلغاء') : L('سيب عشان تبعت • اسحب بعيد عشان تلغي', 'Let go to send • slide away to cancel', 'اترك للإرسال • اسحب بعيدًا للإلغاء')}</span></div>`;
+      return `<div class="vrec hold${st.away ? ' away' : ''}" data-k="${k}" style="${p}" role="status">${time}<span class="vrec-h">${st.away ? L('سيب عشان تلغي', 'Let go to cancel', 'اترك للإلغاء') : L('سيب تبعت • اسحب تلغي', 'Let go: send • Slide: cancel', 'اترك للإرسال • اسحب للإلغاء')}</span></div>`;
     if (st.mode === 'busy') return `<div class="vrec busy" data-k="${k}" style="${p}" role="status">${time}<span class="vrec-h">${L('بتتبعت…', 'Sending…', 'يجري الإرسال…')}</span></div>`;
     return `<div class="vrec tap${st.mode === 'ready' ? ' ready' : ''}" data-k="${k}" style="${p}" role="status">${time}<span class="vrec-sp"></span>
       <button type="button" class="vrec-x" data-act="vrec-x" aria-label="${L('إلغاء التسجيل', 'Cancel the recording', 'إلغاء التسجيل')}">${icon('close')}<span>${L('إلغاء', 'Cancel', 'إلغاء')}</span></button>

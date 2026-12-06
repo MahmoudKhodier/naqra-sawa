@@ -49,16 +49,31 @@
      plain mark stays until its owner picks a character. */
   // characters whose animation is mostly far away and tiny (the bee flies off): a still frame where they're big
   const STILL = { '1f41d': 300 };
+  // a locked tile's pages, without a thousands mark («١٠٠٠», never «١,٠٠٠»): the tile and the line a tap on it shows
+  const lockN = (n) => L.num(n, { useGrouping: false });
+  const lockCount = (n, kase) => L.count(n, 'page', kase).replace(L.num(n), lockN(n));
   V.markPicker = (m) => {
     const pages = P.appPages();
-    const chars = P.CHARS.map(([e, need]) => {
+    /* climb52 settings-r6-6: the next one to open (the fewest pages to go) shows how near it is: its face in full
+       colour, a small gold bar filled pages/need, and «فاضل ٩١ صفحة» read out; the other locked ones stay as they are */
+    const nextNeed = Math.min(...P.CHARS.filter(([e, need]) => !(pages >= need || m.emoji === e)).map(([, need]) => need));
+    const tile = ([e, need]) => {
       const open = pages >= need || m.emoji === e;
-      return `<button type="button" class="emo-b char${m.emoji === e ? ' on' : ''}${open ? '' : ' locked'}" data-act="set-emoji" data-emo="${e}" role="radio" aria-checked="${m.emoji === e}" aria-label="${e}${open ? '' : ' ' + L(`يتفتح بعد ${L.count(need, 'page')}`, `opens at ${need} pages`, `يُفتح بعد ${L.count(need, 'page')}`)}"${open ? '' : ' aria-disabled="true"'}>${open ? `<i class="lot" data-lot="${codeOf(e)}" data-key="pick-${codeOf(e)}" data-fb="${e}"${STILL[codeOf(e)] ? ` data-still="${STILL[codeOf(e)]}"` : ''}></i>` : `<span class="char-poster">${e}</span>`}${open ? '' : `<small>${icon('lock')}${L.count(need, 'page')}</small>`}</button>`;
-    }).join('');
+      const next = !open && need === nextNeed;
+      const left = next ? L(`، فاضل ${lockCount(need - pages)}`, `, ${need - pages} to go`, `، بقي ${lockCount(need - pages)}`) : '';
+      return `<button type="button" class="emo-b char${m.emoji === e ? ' on' : ''}${open ? '' : ' locked'}${next ? ' next' : ''}" data-act="set-emoji" data-emo="${e}" role="radio" aria-checked="${m.emoji === e}" aria-label="${e}${open ? '' : ' ' + L(`يتفتح بعد ${lockCount(need)}`, `opens at ${need} pages`, `يُفتح بعد ${lockCount(need)}`) + left}"${open ? '' : ' aria-disabled="true"'}>${open ? `<i class="lot" data-lot="${codeOf(e)}" data-key="pick-${codeOf(e)}" data-fb="${e}"${STILL[codeOf(e)] ? ` data-still="${STILL[codeOf(e)]}"` : ''}></i>` : `<span class="char-poster">${e}</span>`}${next ? `<i class="emo-next" aria-hidden="true" style="--p:${Math.round((pages / need) * 100)}%"></i>` : ''}${open ? '' : `<small>${icon('lock')}${lockN(need)}</small>`}</button>`;
+    };
+    const isOpen = ([e, need]) => pages >= need || m.emoji === e;
     const old = m.emoji && !P.CHARS.some((c) => c[0] === m.emoji);
-    return `<p class="emo-h">${L('شخصيات متحركة', 'Animated characters', 'شخصيات متحركة')}<small>${L(`بتتفتح بالقراية جوه التطبيق • قريت ${L.count(pages, 'page')}`, `They open as you read in the app • ${pages} pages read`, `تُفتح بالقراءة داخل التطبيق • قرأت ${L.count(pages, 'page')}`)}</small></p>
-      ${old ? `<p class="emo-old"><span class="emo-b on" aria-hidden="true">${esc(m.emoji)}</span><small>${L('علامتك القديمة — فاضلة لحد ما تختار شخصية', 'Your old mark — it stays until you pick a character', 'علامتك القديمة — تبقى حتى تختار شخصية')}</small></p>` : ''}
-      <div class="emo emo-chars">${chars}</div>`;
+    /* one quiet line, only the number bold; a locked tile shows «🔒 ٤٠٠», a tap says the rest. climb52 settings-r5-3:
+       the open ones first, then this line right over the locked ones, so their numbers read as pages wherever the
+       picker is scrolled to (the line led the grid, nine rows away from the last lock) */
+    const cnt = L.count(pages, 'page').replace(L.num(pages), `<b>${L.num(pages)}</b>`);
+    const line = `<p class="emo-h">${L(`قريت ${cnt}`, `${cnt} read`, `قرأت ${cnt}`)}</p>`;
+    const shut = P.CHARS.filter((c) => !isOpen(c));
+    return `${old ? `<p class="emo-old"><span class="emo-b on" aria-hidden="true">${esc(m.emoji)}</span><small>${L('علامتك القديمة', 'Your old mark', 'علامتك القديمة')}</small></p>` : ''}
+      ${shut.length ? '' : line}<div class="emo emo-chars">${P.CHARS.filter(isOpen).map(tile).join('')}</div>
+      ${shut.length ? `${line}<div class="emo emo-chars emo-locked">${shut.map(tile).join('')}</div>` : ''}`;
   };
   /* The marks to pick from when joining: the open characters. */
   V.firstMarks = () => P.CHARS.filter((c) => !c[1]).map((c) => c[0]);
@@ -67,7 +82,7 @@
     const e = a.dataset.emo || '';
     if (e && !P.unlocked(e) && (S.members.get(S.me) || {}).emoji !== e) {
       const c = P.CHARS.find((x) => x[0] === e);
-      return U.toast(`${icon('lock')}<span>${L(`${e} بيتفتح لما تقرا ${L.count(c[1], 'page')} جوه التطبيق — فاضلك ${L.count(c[1] - P.appPages(), 'page')}`, `${e} opens at ${c[1]} pages read in the app — ${c[1] - P.appPages()} to go`, `${e} يُفتح حين تقرأ ${L.count(c[1], 'page')} داخل التطبيق — بقي ${L.count(c[1] - P.appPages(), 'page', 'nom')}`)}</span>`);
+      return U.toast(`${icon('lock')}<span>${L(`${e} بيتفتح لما تقرا ${lockCount(c[1])} جوه التطبيق — فاضلك ${lockCount(c[1] - P.appPages())}`, `${e} opens at ${c[1]} pages read in the app — ${c[1] - P.appPages()} to go`, `${e} يُفتح حين تقرأ ${lockCount(c[1])} داخل التطبيق — بقي ${lockCount(c[1] - P.appPages(), 'nom')}`)}</span>`);
     }
     return setEmoji(a);
   };
@@ -87,12 +102,16 @@
       if (V.sheets.length || (A.R && A.R.isOpen())) return U.store.set(key, seen); // later, when nothing is in the way
       U.chime && U.chime('big');
       U.confetti && U.confetti(0.8);
+      // the celebrations' one layout: handle and ✕ in the header, the character on a gold disc, one title, the
+      // reason as a gold pill
+      const t = L('شخصية جديدة', 'New character', 'شخصية جديدة');
       V.sheet({
-        title: L('شخصية جديدة اتفتحت!', 'A new character!', 'شخصية جديدة!'),
-        cls: 'celebrate',
-        html: `<div class="celeb"><i class="lot unlock-big" data-lot="${codeOf(e)}" data-fb="${e}"></i>
-          <p>${L(`قريت ${L.count(pages, 'page')} جوه التطبيق — ${e} بقى بتاعك`, `You've read ${pages} pages in the app — ${e} is yours`, `قرأت ${L.count(pages, 'page')} داخل التطبيق — ${e} أصبح لك`)}</p>
-          <div class="row-btns center"><button class="btn gold" data-act="set-emoji" data-emo="${e}" data-close>${L('خليه شخصيتي', 'Make it mine', 'اجعله شخصيتي')}</button><button class="btn ghost" data-close>${L('بعدين', 'Later', 'لاحقًا')}</button></div></div>`,
+        cls: 'celebrate moment',
+        onMount: (body, api) => api.el.setAttribute('aria-label', t),
+        html: `<div class="celeb"><span class="unlock-disc"><i class="lot unlock-big" data-lot="${codeOf(e)}" data-fb="${e}"></i></span>
+          <h2>${t}</h2>
+          <span class="mo-pill">${L(`قريت ${L.count(pages, 'page')}`, `Read ${pages} pages`, `قرأت ${L.count(pages, 'page')}`)}</span>
+          <div class="row-btns center"><button class="btn gold" data-act="set-emoji" data-emo="${e}" data-close>${L('خليها شخصيتي', 'Make it mine', 'اجعلها شخصيتي')}</button><button class="btn ghost" data-close>${L('بعدين', 'Later', 'لاحقًا')}</button></div></div>`,
       });
     }, 900);
   };
@@ -151,16 +170,35 @@
     if (!D.canWrite() || (S.members.get(S.me) || {}).noThrows) return '';
     const friends = D.memberIds().filter((u) => P.canThrowAt(u));
     if (!friends.length) return '';
+    // circle-r7-9: no sheets yet shows the 📄 alone, as the top bar's chip does (a big lone «٠» read as a dot)
     const coins = P.coins();
     const names = ITEM_NAME();
     return `<section class="card sect playc">
-      <header class="sec-h"><h3>${icon('sparkle')}${L('العب مع صحابك', 'Play with friends', 'العب مع أصدقائك')}</h3><span class="coins" title="${L('ورقة لكل صفحة تقراها جوه التطبيق', 'One for every page you read in the app', 'ورقة لكل صفحة تقرؤها داخل التطبيق')}"><span class="coin">📄</span><b>${L.num(coins)}</b></span></header>
-      <p class="muted sm lines"><span>${L('كل صفحة تقراها جوه التطبيق = ورقة.', 'Every page you read in the app = one sheet.', 'كل صفحة تقرؤها داخل التطبيق = ورقة.')}</span><span>${L('اختار حاجة ودوس على حد من صحابك.', 'Pick something and tap a friend.', 'اختر شيئًا والمس أحد أصدقائك.')}</span></p>
+      <header class="sec-h"><h3>${icon('sparkle')}${L('ارمي حاجة على صاحبك', 'Throw something at a friend', 'ارمِ شيئًا على صديقك')}</h3><span class="coins" title="${L('ورقة لكل صفحة تقراها جوه التطبيق', 'One for every page you read in the app', 'ورقة لكل صفحة تقرؤها داخل التطبيق')}"><span class="coin">📄</span>${coins ? `<b>${L.num(coins)}</b>` : `<span class="vh">${L.num(0)}</span>`}</span></header>
       <div class="throw-items" role="radiogroup">${P.ITEMS.map(([id, e, price]) => `<button class="ti${id === pick ? ' on' : ''}${coins < price ? ' poor' : ''}" data-act="throw-pick" data-it="${id}" role="radio" aria-checked="${id === pick}" aria-label="${esc(names[id])}">${id === pick && P.hasLot(e) ? `<i class="lot" data-lot="${codeOf(e)}" data-key="ti-${id}" data-fb="${glyph(e)}"></i>` : `<span class="ti-e">${glyph(e)}</span>`}<small><span class="coin sm">📄</span>${L.num(price)}</small></button>`).join('')}</div>
-      <div class="throw-friends">${friends.map((u) => `<button class="tf" data-act="throw" data-to="${esc(u)}"><span class="tf-st pl-st">${P.mascot(u, 'play')}</span><b dir="auto">${esc(D.name(u))}</b></button>`).join('')}</div>
+      <div class="throw-friends${friends.length > 4 ? ' many' : ''}">${friends.map((u) => `<button class="tf" data-act="throw" data-to="${esc(u)}"><span class="tf-st pl-st">${P.mascot(u, 'play')}</span><b dir="auto">${esc(D.name(u))}</b></button>`).join('')}</div>
     </section>`;
   }
   V.addSection('circle-members', { order: 5, render: () => playCard() });
+  /* the picked thing in sight the first time the strip is drawn (it may sit past the first five); circle-p-3: when it
+     is already whole the row opens on the first thing; else it opens with the picked thing flush at the start edge,
+     and the start fade waits for a finger (`data-rest`), so no faint sliver of a tile shows before it */
+  V.after = V.after || [];
+  V.after.push(() => {
+    const strip = document.querySelector('.playc .throw-items:not([data-seen])');
+    if (!strip) return;
+    strip.dataset.seen = '1';
+    const on = strip.querySelector('.ti.on');
+    if (!on || strip.scrollLeft !== 0 || on === strip.firstElementChild) return;
+    const sr = strip.getBoundingClientRect(), r = on.getBoundingClientRect();
+    if (r.left >= sr.left + 8 && r.right <= sr.right - 8) return; // circle-r6-11: clear of the 8px fade
+    const rtl = getComputedStyle(strip).direction === 'rtl';
+    const pad = parseFloat(getComputedStyle(strip).paddingInlineStart) || 0;
+    strip.toggleAttribute('data-rest', true);
+    strip.scrollLeft += rtl ? r.right - (sr.right - pad) : r.left - (sr.left + pad);
+    const off = () => strip.removeAttribute('data-rest');
+    for (const ev of ['pointerdown', 'touchstart', 'wheel']) strip.addEventListener(ev, off, { once: true, passive: true });
+  });
   V.actions['throw-pick'] = (a) => {
     pick = a.dataset.it;
     U.store.set('throwPick', pick);
@@ -168,7 +206,13 @@
     const x = (a.closest('.throw-items') || {}).scrollLeft || 0;
     V.render();
     const strip = document.querySelector('.playc .throw-items');
-    if (strip) strip.scrollLeft = x;
+    if (strip) {
+      strip.removeAttribute('data-rest');
+      strip.scrollLeft = x;
+      // circle-r6-11: a picked tile half under the edge slides in, clear of the fade (scroll-padding 8px)
+      const on = strip.querySelector('.ti.on');
+      if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
   };
   V.actions.throw = (a) => P.throwAt(a.dataset.to, pick, a.querySelector('.tf-st'), `.playc .tf[data-to="${CSS.escape(a.dataset.to)}"] .tf-st`);
   P.throwAt = async (to, it, targetEl, sel) => {
@@ -292,30 +336,34 @@
       A.Lot.play(box.firstChild, lotEl.dataset.lot, { fallback: lotEl.dataset.fb || '', detached: true });
     } else box.innerHTML = el.innerHTML;
     document.body.appendChild(box);
-    let alive = true;
+    let alive = true, miss = 0;
     const find = () => (el.isConnected ? el : (sel && document.querySelector(sel)) || null);
-    const follow = () => {
-      if (!alive) return;
-      const t = find();
-      if (t) {
-        el = t;
-        t.style.visibility = 'hidden';
-        const r = t.getBoundingClientRect();
-        box.style.left = r.left + 'px';
-        box.style.top = r.top + 'px';
-      }
-      requestAnimationFrame(follow);
-    };
-    follow();
     const key = sel || el;
-    const timer = setTimeout(() => {
+    const end = () => {
+      if (!alive) return;
       alive = false;
+      clearTimeout(timer);
       if (stages.get(key) === drop) stages.delete(key);
       const t = find();
       if (t) t.style.visibility = '';
       box.classList.add('out');
       setTimeout(() => box.remove(), 220);
-    }, ms);
+    };
+    const follow = () => {
+      if (!alive) return;
+      const t = find();
+      const r = t && t.getBoundingClientRect();
+      if (r && r.width) {
+        miss = 0;
+        el = t;
+        t.style.visibility = 'hidden';
+        box.style.left = r.left + 'px';
+        box.style.top = r.top + 'px';
+      } else if (++miss > 3) return end(); // the character left the screen (another tab or route): the copy goes with it
+      requestAnimationFrame(follow);
+    };
+    const timer = setTimeout(end, ms);
+    follow();
     const drop = () => {
       alive = false;
       clearTimeout(timer);
@@ -543,12 +591,18 @@
     const total = hits.reduce((s, x) => s + x.n, 0);
     return { ws, goal, hits, total, hp: Math.max(0, goal - total), dead: total >= goal, mon: P.monster(ws) };
   };
+  /* circle-r6-2: the number on the health bar says it is the health left («باقي ٢٦١ من ٣٠٠»), as the red bar shows;
+     a bare «٢٦١ من ٣٠٠» was read as the hits (or, in the small bold face, as «٢١») */
+  // circle-r7-7: a beaten boss's line says its health is gone (a lone «٠» in «باقي ٠ من ٣٠٠» read as a dot)
+  const hpTxt = (hp, goal) => (hp > 0 ? L(`باقي ${L.of(hp, goal)}`, `${L.of(hp, goal)} left`, `بقي ${L.of(hp, goal)}`) : L('خلصت صحته', 'No health left', 'نفدت صحته'));
   P.bossCard = (extra) => {
     const b = P.boss();
     const [code, name, line] = b.mon;
     const today = U.today();
     const daysLeft = Math.max(1, U.diffDays(today, U.addDays(b.ws, 6)) + 1);
     const max = Math.max(1, b.hits[0] ? b.hits[0].n : 1);
+    /* circle-r5-6: each hit is under its character (the top one crowned); the list under the scene holds only the
+       hitters past the eighth, so no hit shows twice */
     const party = b.hits.slice(0, 8);
     // keyed: on another tab the page's re-draw replaces this card instead of reusing it (with a replay still in it)
     return `<section class="card cweek boss${b.dead ? ' dead full' : ''}" data-ws="${b.ws}" data-key="boss-card">
@@ -556,16 +610,16 @@
         <div class="ar-stars"></div>
         <div class="ar-plate">
           <div class="ar-t"><span>${L('زعيم الأسبوع:', 'Boss of the week:', 'زعيم الأسبوع:')} <b>${esc(name)}</b></span><small>${b.dead ? L('اتهزم! 🎉', 'Defeated! 🎉', 'هُزم! 🎉') : L(`فاضل ${L.count(daysLeft, 'day')}`, `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`, `بقي ${L.count(daysLeft, 'day', 'nom')}`)}</small></div>
-          <div class="ar-hp"><i class="lag" style="width:${(b.hp / b.goal) * 100}%"></i><i class="now" style="width:${(b.hp / b.goal) * 100}%"></i><span class="seg"></span><b>${L.of(b.hp, b.goal)}</b></div>
+          <div class="ar-hp"><i class="lag" style="width:${(b.hp / b.goal) * 100}%"></i><i class="now" style="width:${(b.hp / b.goal) * 100}%"></i><span class="seg"></span><b>${hpTxt(b.hp, b.goal)}</b></div>
         </div>
         <div class="ar-floor"></div>
         <div class="ar-mon"><i class="lot" data-lot="${code}" data-key="boss-${b.ws}"></i></div>
+        ${b.dead ? '' : `<p class="ar-say" dir="auto">${esc(line)}</p>`}
         ${b.dead ? `<div class="ar-win"><i class="lot" data-lot="1f381" data-key="boss-gift" data-fb="🎁"></i><b>${L(`هزمنا ${esc(name)}!`, `We beat ${esc(name)}!`, `هزمنا ${esc(name)}!`)}</b><span class="ar-prize" dir="ltr">+${L.num(G.XP.boss)} XP</span><small>${L('لكل اللي شارك بصفحاته', 'For everyone who read a page', 'لكل من ساهم بصفحاته')}</small></div>` : ''}
-        <div class="ar-party${party.length > 5 ? ' many' : ''}">${party.map((x, i) => `<div class="ar-mate" data-uid="${esc(x.u)}" data-w="${WEAPONS[i % WEAPONS.length]}"><span class="pl-st sm">${P.mascot(x.u, 'boss')}</span><b dir="auto">${x.u === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(x.u))}</b><small>${x.n ? L.signed(-x.n) : L('لسه', 'not yet', 'ليس بعد')}</small></div>`).join('')}</div>
+        <div class="ar-party${party.length > 5 ? ' many' : ''}">${party.map((x, i) => `<div class="ar-mate${x.n ? '' : ' idle'}" data-uid="${esc(x.u)}" data-w="${WEAPONS[i % WEAPONS.length]}"><span class="pl-st sm">${P.mascot(x.u, 'boss')}${i === 0 && x.n ? '<i class="ar-crown" aria-hidden="true">👑</i>' : ''}</span><b dir="auto">${x.u === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(x.u))}</b>${x.n ? `<small class="ar-n">${L.signed(-x.n)}</small>` : `<small>${L('لسه', 'not yet', 'ليس بعد')}</small>`}</div>`).join('')}</div>
       </div>
-      <p class="ar-line muted sm"><span>${esc(line)}</span><span>${L('كل صفحة يقراها أي حد بتضربه.', 'Every page anyone reads hits it.', 'كل صفحة يقرؤها أي عضو تضربه.')}</span></p>
       ${b.dead ? `<button class="btn gold full" data-go="books">${L('نكمّل القراية', 'Keep reading', 'نواصل القراءة')}</button>` : ''}
-      <div class="ar-board">${b.hits.filter((x) => x.n).map((x, i) => `<div class="ar-row${i === 0 ? ' top' : ''}"><span class="rk">${i === 0 ? '👑' : L.num(i + 1)}</span>${D.avatar(x.u, 'xs')}<b dir="auto">${esc(D.name(x.u))}</b><span class="bb"><i style="width:${(x.n / max) * 100}%"></i></span><small>${L.signed(-x.n)}</small></div>`).join('')}</div>
+      <div class="ar-board">${b.hits.slice(party.length).filter((x) => x.n).map((x, i) => `<div class="ar-row"><span class="rk">${L.num(i + party.length + 1)}</span>${D.avatar(x.u, 'xs')}<b dir="auto">${x.u === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(x.u))}</b><span class="bb"><i style="width:${(x.n / max) * 100}%"></i></span><small>${L.signed(-x.n)}</small></div>`).join('')}</div>
       ${extra || ''}
     </section>`;
   };
@@ -608,12 +662,11 @@
       const w = (Math.max(0, hp) / b.goal) * 100 + '%';
       arena.querySelector('.ar-hp .now').style.width = w;
       if (now) arena.querySelector('.ar-hp .lag').style.width = w;
-      arena.querySelector('.ar-hp b').textContent = L.of(Math.max(0, hp), b.goal);
+      arena.querySelector('.ar-hp b').textContent = hpTxt(Math.max(0, hp), b.goal);
     };
-    // everyone back to «not yet» until their turn
+    // everyone waits (dimmed) until their turn; the hit's number flies off the monster (the ranked list keeps it)
     const mates = [...arena.querySelectorAll('.ar-mate')];
-    const small = new Map(mates.map((m) => [m, m.querySelector('small').textContent]));
-    for (const m of mates) m.querySelector('small').textContent = '…';
+    for (const m of mates) m.classList.add('wait');
     setHp(true);
     const tag = document.createElement('div');
     tag.className = 'ar-replay';
@@ -627,7 +680,7 @@
       replaying = false;
       tag.remove();
       if (!arena.isConnected) document.querySelectorAll('.boss-fx').forEach((x) => x.remove()); // left the screen: nothing keeps flying
-      for (const [m, t] of small) m.querySelector('small').textContent = t;
+      for (const m of mates) m.classList.remove('wait');
       hp = b.hp;
       setHp(true);
       if (b.dead && arena.isConnected) winUntil = Date.now() + 4500; // the monster goes down, then the prize: a moment of its own
@@ -656,7 +709,7 @@
         hp -= h.n;
         setHp();
         const m = arena.querySelector(`.ar-mate[data-uid="${CSS.escape(h.u)}"]`);
-        if (m && small.has(m)) m.querySelector('small').textContent = small.get(m);
+        if (m) m.classList.remove('wait');
       });
       setTimeout(step, gap);
     };

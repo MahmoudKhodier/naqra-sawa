@@ -120,7 +120,7 @@
     return `<section class="qn-old" data-key="qn-old">
       <div class="qo-h"><span>🕰️ ${L('اقتباس من زمان', 'From your past reading', 'اقتباس من الماضي')}</span><small>${esc(L.agoLong(n.at))}</small></div>
       <button type="button" class="qo-text" data-act="qn-open" data-nid="${esc(n.id)}" data-src="${n.src}"><q dir="auto">${esc(t.length > 320 ? t.slice(0, 300).replace(/\s+\S*$/, '') + '…' : t)}</q></button>
-      <div class="qo-f"><span class="qn-src">${icon('books')}<b dir="auto">${esc(info.title)}</b>${n.page ? `<span>• ${L('ص', 'p.')} ${L.num(n.page)}</span>` : ''}</span>
+      <div class="qo-f"><span class="qn-src">${icon('books')}<b dir="auto">${esc(info.title)}</b>${n.page ? `<span class="qn-pg">${icon('pin')}<bdi>${L('ص', 'p.')} ${L.num(n.page)}</bdi></span>` : ''}</span>
         <button type="button" class="ib qn-star${V.isStar(n.id) ? ' on' : ''}" data-act="qn-star" data-nid="${esc(n.id)}" aria-pressed="${V.isStar(n.id)}" aria-label="${L('المفضلة', 'Favourite', 'المفضلة')}">${icon('star')}</button>
         ${V.storySheet ? `<button type="button" class="ib" data-act="qn-share" data-nid="${esc(n.id)}" aria-label="${L('شارك كصورة', 'Share as picture', 'شارك كصورة')}">${icon('share')}</button>` : ''}</div>
     </section>`;
@@ -136,15 +136,17 @@
     const q = String(opts.q || '');
     const qn = norm(q.trim());
     const kind = KINDS.includes(opts.k) ? opts.k : '';
-    const head = (title, back, sub) => `<button class="back" data-act="${back ? 'qn-books' : 'qn-back'}">${icon('back', 'flip')}<span>${back ? L('كل الكتب', 'All books', 'كل الكتب') : L('أنا', 'Me')}</span></button>
-      <header class="page-head qn-head"><div class="qn-ht"><h1 dir="auto">${title}</h1>${sub ? `<small class="muted">${sub}</small>` : ''}</div><button class="ib round" data-act="qn-menu" aria-label="${L('تصدير واستيراد', 'Export and import', 'تصدير واستيراد')}">${icon('more')}</button></header>`;
+    /* One row (climb52 me-r3-4): the back pill at the start, the title, ⋯ at the end (a row of its own for «أنا» left the
+       first note at ~350px). A book's view has the same row with «كل الكتب» and no title (its block is under it). */
+    const menuBtn = `<button class="ib round" data-act="qn-menu" aria-label="${L('تصدير واستيراد', 'Export and import', 'تصدير واستيراد')}">${icon('more')}</button>`;
+    const head = (title, back, sub = '') => `<header class="qn-head"><button class="back" data-act="${back ? 'qn-books' : 'qn-back'}">${icon('back', 'flip')}<span>${back ? L('كل الكتب', 'All books', 'كل الكتب') : L('أنا', 'Me')}</span></button>${title ? `<h1 dir="auto">${title}</h1>${sub}` : ''}${menuBtn}</header>`;
     const title0 = L('دفتر اقتباساتي', 'My quotes notebook', 'دفتر اقتباساتي');
     const inkBooks = A.InkX ? A.InkX.books() : new Map(); // «قلم»: book → inked pages (ink alone keeps a book on the shelf)
     const picBooks = myPicBooks(); // pictures I posted (or «صوري») keep a book on the shelf too
     if (!all.length && !Object.keys(stars()).length && !inkBooks.size && !picBooks.size) {
-      return `<div class="quotes-page">${head(title0, false, '')}${V.empty(
+      return `<div class="quotes-page">${head(title0, false)}${V.empty(
         L('الدفتر لسه فاضي', 'Your notebook is empty', 'الدفتر فارغ بعد'),
-        L('وإنت بتقرأ، دوس مطوّل على جملة عجبتك واختار «اقتباس» أو «ظلّل»، أو حط «ملاحظة» أو «سؤال». كل اللي بتكتبه في الكتب — حتى الخاص بيك لوحدك — هيتجمع هنا.', 'While reading, long-press a sentence you like and choose “Quote” or “Highlight”, or add a “Note” or “Question”. Everything you write in the books — even the private ones — gathers here.', 'أثناء القراءة، اضغط مطولًا على جملة أعجبتك واختر «اقتباس» أو «ظلّل»، أو أضف «ملاحظة» أو «سؤال». كل ما تكتبه في الكتب — حتى الخاص بك وحدك — يُجمع هنا.'),
+        L('اللي بتظلّله وتكتبه وإنت بتقرا بيتجمع هنا.', 'What you highlight and write while reading gathers here.', 'ما تظلّله وتكتبه أثناء القراءة يُجمع هنا.'),
         `<div class="row-btns center">${S.books.size ? `<button class="btn" data-go="books">${icon('books')}${L('روح لكتبنا', 'Go to Our books', 'اذهب إلى كتبنا')}</button>` : ''}<button class="btn ghost" data-act="qn-import">${icon('upload')}${L('استورد ملاحظات', 'Import notes', 'استورد ملاحظات')}</button></div>`,
       )}</div>`;
     }
@@ -154,15 +156,17 @@
       const info = infoOf(keyOf(n), n);
       return norm((n.text || '') + ' ' + info.title + ' ' + (info.author || '') + ' ' + (n.from || '')).includes(qn);
     };
-    const search = `<label class="sh-search qn-search">${icon('search')}<input id="qn-q" type="search" dir="auto" value="${esc(q)}" placeholder="${bk ? L('دوّر في ملاحظات الكتاب ده…', 'Search this book’s notes…', 'ابحث في ملاحظات هذا الكتاب…') : L('دوّر في الكلام أو اسم الكتاب…', 'Search the text or a book title…', 'ابحث في النص أو عنوان الكتاب…')}" aria-label="${L('دوّر في الدفتر', 'Search the notebook', 'ابحث في الدفتر')}"></label>`;
+    const search = `<label class="sh-search qn-search">${icon('search')}<input id="qn-q" type="search" dir="auto" value="${esc(q)}" placeholder="${bk ? L('دوّر في الملاحظات…', 'Search the notes…', 'ابحث في الملاحظات…') : L('دوّر في الدفتر…', 'Search the notebook…', 'ابحث في الدفتر…')}" aria-label="${L('دوّر في الدفتر', 'Search the notebook', 'ابحث في الدفتر')}"></label>`;
     // the same kind filter as the book's notes and the news (V.kindChips)
     const kindChips = (list) => V.kindChips({ list, cur: kind, act: 'qn-kind', attr: 'data-v', all: '', cls: 'qn-kinds' });
     const listHtml = (list, grouped) => {
       if (!list.length && !grouped)
-        return V.empty(L('مفيش حاجة كده', 'Nothing matches', 'لا يوجد ما يطابق'), qn || kind ? L('جرّب كلمة تانية أو شيل الفلتر.', 'Try another word or clear the filter.', 'جرّب كلمة أخرى أو أزل التصفية.') : '', qn || kind ? `<div class="row-btns center"><button class="btn ghost" data-act="qn-clear">${L('شيل الفلتر', 'Clear filters', 'أزل التصفية')}</button></div>` : '');
+        return V.empty(L('مفيش حاجة كده', 'Nothing matches', 'لا يوجد ما يطابق'), '', qn || kind ? `<div class="row-btns center"><button class="btn ghost" data-act="qn-clear">${L('شيل الفلتر', 'Clear filters', 'أزل التصفية')}</button></div>` : '');
       if (grouped) return grouped;
       const items = list.slice(0, shown);
-      return `<p class="muted sm qn-count">${L.count(list.length, 'note')}</p><div class="qn-list">${items.map((n) => card(n, { book: true })).join('')}</div>${list.length > shown ? `<div class="qn-sent" id="qn-sent" aria-hidden="true"></div>` : ''}`;
+      // climb52 me-p-3: notes all from one book don't repeat its name on every card (the page pill moves up, as in a book's view)
+      const book = list.length < 2 || list.some((n) => keyOf(n) !== keyOf(list[0]));
+      return `${qn ? `<p class="muted sm qn-count">${L.count(list.length, 'note')}</p>` : ''}<div class="qn-list">${items.map((n) => card(n, { book })).join('')}</div>${list.length > shown ? `<div class="qn-sent" id="qn-sent" aria-hidden="true"></div>` : ''}`;
     };
 
     // one book: its notes by page, in its portions
@@ -177,19 +181,22 @@
       const cover = info.book ? V.cover(info.book, 'sm') : V.genCover(info.title, info.author, 'sm');
       const nPics = info.ext || info.gone ? 0 : picsOf(bk).length;
       // a book with pictures alone: no «nothing matches» under its row
-      const body = list.length || inkC.length ? byPortion(bk, info, list, inkC) : !mine.length && !inkAll.length && nPics && !qn && !kind ? ' ' : '';
-      return `<div class="quotes-page qn-bookpage">${head(esc(info.title), true, '')}
-        <div class="qn-bhero">${V.coverTap(cover, info.title)}<div class="qn-bh-t">${info.author ? `<small dir="auto">${esc(info.author)}</small>` : ''}<b>${L.count(mine.length, 'note')}</b>${inkAll.length ? `<small>+ ${esc(A.InkX.pagesLine(inkAll.length))}</small>` : ''}${info.ext ? `<span class="kind">${icon('upload')}Kindle</span>` : info.gone ? `<span class="kind">${removed()}</span>` : ''}</div>
-          <button class="btn ghost sm" data-act="qn-export" data-b="${esc(bk)}">${icon('download')}${L('صدّر', 'Export', 'صدّر')}</button></div>
+      const body = list.length || inkC.length ? byPortion(bk, info, list, inkC, !!qn) : !mine.length && !inkAll.length && nPics && !qn && !kind ? ' ' : '';
+      // the book page's pattern: one block — the cover beside the title (two lines at most) and the author, ⋯ at the end
+      // (was a title row of its own over a second row: 230px, now about 140); export is the ⋯ sheet's first row
+      // (climb52 me-r4-9: a «صدّر» button here said it twice)
+      return `<div class="quotes-page qn-bookpage">${head('', true)}
+        <header class="qn-bhero">${V.coverTap(cover, info.title)}<div class="qn-bh-t"><h1 dir="auto">${esc(info.title)}</h1>${info.author ? `<small dir="auto">${esc(info.author)}</small>` : ''}${inkAll.length ? `<small>+ ${esc(A.InkX.pagesLine(inkAll.length))}</small>` : ''}
+            <span class="qn-bh-f">${mine.length && !kindChips(mine) ? `<small class="qn-bk-n">${L.count(mine.length, 'note')}</small>` : ''}${info.ext ? `<span class="kind">${icon('upload')}Kindle</span>` : info.gone ? `<span class="kind">${removed()}</span>` : ''}</span></div></header>
         ${nPics ? picsRow(bk, nPics) : ''}
         <div class="qn-tools">${search}${kindChips(mine)}</div>
         ${listHtml(list, body)}
       </div>`;
     }
 
-    const segs = `<div class="segs qn-views" role="tablist">${[
+    const segs = `<div class="seg qn-views" role="tablist">${[
       ['books', icon('books') + `<span>${L('حسب الكتاب', 'By book', 'حسب الكتاب')}</span>`],
-      ['all', icon('list') + `<span>${L('الكل', 'All', 'الكل')}</span>`],
+      ['all', icon('list', 'flip-rtl') + `<span>${L('الكل', 'All', 'الكل')}</span>`],
       ['stars', icon('star') + `<span>${L('المفضلة', 'Favourites', 'المفضلة')}</span>`],
     ]
       .map(([k, t]) => `<button type="button" role="tab" class="${v === k ? 'on' : ''}" aria-selected="${v === k}" data-act="qn-view" data-v="${k}">${t}</button>`)
@@ -200,7 +207,7 @@
       const list = favs().filter(match);
       bodyHtml = Object.keys(stars()).length
         ? `${kindChips(favs())}${listHtml(list)}`
-        : V.empty(L('مفيش مفضلة لسه', 'No favourites yet', 'لا مفضلة بعد'), L('دوس على ⭐ جنب أي اقتباس عجبك — بتاعك أو بتاع حد في الحلقة — وهتلاقيه هنا.', 'Tap ⭐ next to any quote you love — yours or a friend’s — and it shows up here.', 'اضغط ⭐ بجانب أي اقتباس أعجبك — لك أو لأحد في الحلقة — وستجده هنا.'));
+        : V.empty(L('مفيش مفضلة لسه', 'No favourites yet', 'لا مفضلة بعد'), L('دوس ⭐ على أي اقتباس يعجبك.', 'Tap ⭐ on any quote you love.', 'اضغط ⭐ على أي اقتباس يعجبك.'));
     } else if (v === 'all' || qn) {
       bodyHtml = `${kindChips(all)}${listHtml(all.filter(match))}`;
     } else {
@@ -208,8 +215,10 @@
       const groups = new Map();
       for (const n of all) {
         const k = keyOf(n);
-        const g = groups.get(k) || { k, n: 0, at: '', any: n };
+        const g = groups.get(k) || { k, n: 0, at: '', any: n, kc: {} };
         g.n++;
+        const kd = V.kindOf(n);
+        if (kd) g.kc[kd] = (g.kc[kd] || 0) + 1;
         if (String(n.at || '') > g.at) g.at = String(n.at || '');
         groups.set(k, g);
       }
@@ -225,18 +234,24 @@
         if (at > g.at) g.at = at;
         groups.set(k, g);
       }
-      const pen = A.InkX ? A.InkX.ic().replace('class="ic"', 'class="ic" width="12" height="12" style="width: 12px; height: 12px; vertical-align: -1px"') : '';
+      const pen = A.InkX ? A.InkX.ic().replace('class="ic"', 'class="ic" width="14" height="14" style="width: 14px; height: 14px"') : '';
       const gs = [...groups.values()].filter((g) => !kind || all.some((n) => keyOf(n) === g.k && V.kindOf(n) === kind)).sort((a, b) => b.at.localeCompare(a.at));
+      /* A book is a full-width edged row with the lip (climb52 me-r2-12; one lone cover floated in a blank screen): its
+         cover, its title on one line, and under it a quiet strip of a dot per kind (their names and counts are on the
+         chips one tap in), my ink and pictures, and the total with its unit in an edged pill («٦ ملاحظات», me-r3-6). */
       bodyHtml = `<div class="qn-shelf">${gs
         .map((g) => {
           const info = infoOf(g.k, g.any);
-          return `<button type="button" class="qn-bk${info.gone ? ' gone' : ''}" data-act="qn-book" data-v="${esc(g.k)}" data-key="qnb-${esc(g.k)}">
-            <span class="qn-bk-cv">${info.book ? V.cover(info.book, 'md') : V.genCover(info.title, info.author, 'md')}<i class="qn-bk-n"${g.ink ? ` title="${esc(A.InkX.pagesLine(g.ink))}" style="display: inline-flex; align-items: center; justify-content: center; gap: 3px"` : ''}>${g.ink ? pen : ''}${!g.n && !g.ink && g.pic ? '🖼' : g.n || !g.ink ? L.num(g.n) : ''}</i>${info.ext ? '<i class="qn-bk-x">Kindle</i>' : ''}</span>
-            <b dir="auto">${esc(info.title)}</b></button>`;
+          const kinds = V.NOTE_KINDS.filter((k) => g.kc && g.kc[k]).map((k) => `<span class="qk" style="--dc: var(--k-${k})" title="${esc(`${V.kindLabel(k)} ${L.num(g.kc[k])}`)}" data-n="${g.kc[k]}"><i></i></span>`).join('');
+          return `<button type="button" class="qn-bk${info.gone ? ' gone' : ''}" data-act="qn-book" data-v="${esc(g.k)}" data-key="qnb-${esc(g.k)}" data-n="${g.n}" aria-label="${esc(`${info.title} — ${L.count(g.n, 'note')}`)}">
+            <span class="qn-bk-cv">${info.book ? V.cover(info.book, 'sm') : V.genCover(info.title, info.author, 'sm')}</span>
+            <span class="qn-bk-t"><b dir="auto">${esc(info.title)}</b><span class="qn-bk-k">${kinds}${g.ink ? `<span class="qn-bk-ink" title="${esc(A.InkX.pagesLine(g.ink))}">${pen}${L.num(g.ink)}</span>` : ''}${g.pic && !g.n && !g.ink ? '<span class="qn-bk-pic" aria-hidden="true">🖼</span>' : ''}${info.ext ? '<span class="kind">Kindle</span>' : ''}${g.n ? `<span class="qn-bk-n">${L.count(g.n, 'note')}</span>` : ''}</span></span>
+            ${icon('fwd', 'flip-rtl')}</button>`;
         })
         .join('')}</div>`;
     }
-    return `<div class="quotes-page">${head(title0, false, L.count(all.length, 'note'))}
+    // the count once: «الكل ٦» on the kind chips, «٦ ملاحظات» on each book's row; no bare number by the title
+    return `<div class="quotes-page">${head(title0, false)}
       ${old ? oldCard(old) : ''}
       <div class="qn-tools">${segs}${search}</div>
       ${bodyHtml}
@@ -244,7 +259,7 @@
   };
 
   /* A book's notes in order: by portion when it has a plan, by page; Kindle ones by location. */
-  function byPortion(bk, info, list, ink = []) {
+  function byPortion(bk, info, list, ink = [], counted = false) {
     const pos = (n) => (n.page || 0) * 10 + (n.rect ? n.rect.y || 0 : n.kind === 'take' ? 9.9 : 0);
     const loc = (n) => (n.loc ? parseInt(String(n.loc), 10) || 0 : 0);
     // my ink's cards (InkX.cards) slot in by their page and place
@@ -264,7 +279,7 @@
           return pre + (n.ink ? n.ink.html : card(n));
         })
         .join('');
-    if (!ws.length) return `<p class="muted sm qn-count">${L.count(list.length, 'note')}</p><div class="qn-list">${cards(sorted)}</div>`;
+    if (!ws.length) return `${counted ? `<p class="muted sm qn-count">${L.count(list.length, 'note')}</p>` : ''}<div class="qn-list">${cards(sorted)}</div>`;
     const groups = new Map();
     for (const n of sorted) {
       const w = (n.wid && ws.find((x) => x.id === n.wid)) || (n.page ? ws.find((x) => n.page >= x.from && n.page <= x.to) : null);
@@ -273,10 +288,11 @@
       groups.get(k).list.push(n);
     }
     const order = [...groups.values()].sort((a, b) => (a.w ? a.w.n : 1e9) - (b.w ? b.w.n : 1e9));
+    // climb52 me-r5-10: a portion's head is its name and its pages in an edged pill (no bare count: its cards are right under it)
     return order
       .map(
         (g) => `<section class="qn-wird">
-        <h3>${g.w ? `<span class="qw-n">${L('الورد', 'Portion', 'الورد')} ${L.num(g.w.n)}</span><small>${L('ص', 'p.')} ${L.num(g.w.from)}–${L.num(g.w.to)}</small>` : `<span class="qw-n">${L('برّه الأوراد', 'Outside the portions', 'خارج الأوراد')}</span>`}<i class="cnt">${L.num(g.list.filter((n) => !n.ink).length)}</i></h3>
+        <h3>${g.w ? `<span class="qw-n">${L('الورد', 'Portion', 'الورد')} ${L.num(g.w.n)}</span><small class="qw-p">${L('ص', 'p.')} ${L.num(g.w.from)}–${L.num(g.w.to)}</small>` : `<span class="qw-n">${L('برّه الأوراد', 'Outside the portions', 'خارج الأوراد')}</span>`}</h3>
         <div class="qn-list">${cards(g.list)}</div>
       </section>`,
       )
@@ -296,11 +312,18 @@
     const k = V.kindOf(n);
     const other = n.from || n.by !== S.me;
     const star = V.isStar(n.id);
+    /* The page (or a Kindle location) is a small edged pill with the pin, as on the news cards, never «•»-joined
+       (climb52 me-r3-7): in every view in the top line right after the kind pill (me-r4-11; me-r5-9: «الكل» and
+       «المفضلة» too, so it never moves between rows); the book line under the words holds the title only. The time
+       stands alone in grey beside ⭐. */
+    const pg = n.page && k !== 'take' ? n.page : n.kpage || 0;
+    const pgT = n.pic && n.pic.label ? '' : pg ? `${L('ص', 'p.')} ${L.num(pg)}` : n.loc ? `${L('مكان', 'Loc.', 'موضع')} ${esc(L.num(String(n.loc)))}` : '';
+    const pgPill = pgT ? `<span class="qn-pg">${icon('pin')}<bdi>${pgT}</bdi></span>` : '';
     return `<article class="qn k-${esc(k)}${n.priv ? ' priv' : ''}" data-key="qn-${esc(n.id)}">
       <button type="button" class="qn-main" data-act="qn-open" data-nid="${esc(n.id)}" data-src="${n.src}" data-priv="${n.src === 'p' ? '1' : ''}">
-        <span class="qn-top">${other ? `<span class="qn-who">${D.authorAvatar(n, 'xs')}<b>${esc(D.authorName(n))}</b></span>` : ''}<span class="kind k-${esc(k)}">${icon(KIND_IC[k] || 'note')}${V.kindLabel(k)}</span>${n.src === 'p' ? `<span class="kind">${icon('lock')}${L('خاصة', 'Private')}</span>` : ''}${n.src === 'm' && n.via === 'kindle' ? '<span class="kind">Kindle</span>' : ''}<small class="qn-ago">${esc(when(n.at))}</small></span>
-        ${text ? `<span class="qn-text${long && !unfolded ? ' fold' : ''}" dir="auto">${esc(text)}</span>` : n.crop ? `<img class="qn-crop" src="${esc(n.crop)}" alt="">` : `<span class="qn-text muted">${L('تظليل من غير كلام', 'A highlight without words', 'تظليل دون نص')}</span>`}
-        <span class="qn-src">${o.book ? `${icon('books')}<b dir="auto">${esc(info.title)}</b>` : ''}${n.pic && n.pic.label ? `<span class="qn-pl">${o.book ? '• ' : ''}📍 <bdi>${esc(String(n.pic.label))}</bdi></span>` : n.page && k !== 'take' ? `<span>${o.book ? '• ' : ''}${L('ص', 'p.')} ${L.num(n.page)}</span>` : n.kpage ? `<span>${o.book ? '• ' : ''}${L('ص', 'p.')} ${L.num(n.kpage)}</span>` : n.loc ? `<span>${o.book ? '• ' : ''}${L('مكان', 'Loc.', 'موضع')} ${esc(L.num(String(n.loc)))}</span>` : ''}</span>
+        <span class="qn-top">${other ? `<span class="qn-who">${D.authorAvatar(n, 'xs')}<b>${esc(D.authorName(n))}</b></span>` : ''}<span class="kind k-${esc(k)}">${icon(KIND_IC[k] || 'note')}${V.kindLabel(k)}</span>${n.src === 'p' ? `<span class="kind">${icon('lock')}${L('خاصة', 'Private')}</span>` : ''}${n.src === 'm' && n.via === 'kindle' ? '<span class="kind">Kindle</span>' : ''}${pgPill.replace('class="qn-pg"', 'class="qn-pg top"')}<small class="qn-ago">${esc(when(n.at))}</small></span>
+        ${text ? `<span class="qn-text${long && !unfolded ? ' fold' : ''}" dir="auto">${esc(text)}</span>` : n.crop ? `<img class="qn-crop" src="${esc(n.crop)}" alt="">` : `<span class="qn-text muted">${L('من غير كلام', 'No words', 'دون نص')}</span>`}
+        <span class="qn-src">${o.book ? `${icon('books')}<b dir="auto">${esc(info.title)}</b>` : ''}${n.pic && n.pic.label ? `<span class="qn-pl">📍 <bdi>${esc(String(n.pic.label))}</bdi></span>` : ''}</span>
       </button>
       <button type="button" class="qn-star${star ? ' on' : ''}" data-act="qn-star" data-nid="${esc(n.id)}" aria-pressed="${star}" aria-label="${L('المفضلة', 'Favourite', 'المفضلة')}">${icon('star')}</button>
       ${long ? `<button type="button" class="qn-more" data-act="qn-more" data-nid="${esc(n.id)}" aria-expanded="${unfolded}">${unfolded ? L('اقفل', 'Show less', 'أغلق') : L('اقرأ الباقي', 'Read the rest', 'اقرأ الباقي')}</button>` : ''}
@@ -364,10 +387,13 @@
     const bk = (V.state.opts || {}).bk || '';
     V.menu(
       [
-        { ic: 'download', t: bk ? L('صدّر ملاحظات الكتاب ده', 'Export this book’s notes', 'صدّر ملاحظات هذا الكتاب') : L('صدّر ملاحظاتي', 'Export my notes', 'صدّر ملاحظاتي'), fn: () => V.exportSheet && V.exportSheet({ b: bk }) },
-        { ic: 'upload', t: L('استورد ملاحظات (نسخة احتياطية أو Kindle)', 'Import notes (a backup or Kindle)', 'استورد ملاحظات (نسخة احتياطية أو Kindle)'), fn: () => V.importPick && V.importPick({ b: bk && !bk.startsWith('x:') ? bk : '' }) },
+        /* climb52 me-r7-10: two parallel one-word rows under a title that says what they do (the sheet was titled
+           «دفتر اقتباساتي» right over the same page title, its rows «صدّر ملاحظاتي» / «استورد ملاحظات») */
+        { ic: 'download', t: L('صدّر', 'Export', 'صدّر'), fn: () => V.exportSheet && V.exportSheet({ b: bk }) },
+        { ic: 'upload', t: L('استورد', 'Import', 'استورد'), fn: () => V.importPick && V.importPick({ b: bk && !bk.startsWith('x:') ? bk : '' }) },
       ],
-      L('دفتر اقتباساتي', 'My quotes notebook', 'دفتر اقتباساتي'),
+      // climb52 me-r4-12: a book's sheet is named for its book; the notebook's says what it is for
+      esc(bk ? (document.querySelector('.qn-bhero h1') || {}).textContent || infoOf(bk).title || '' : L('نقل الملاحظات', 'Export & import', 'نقل الملاحظات')),
     );
   };
   V.actions['qn-pics'] = (a) => A.Pics && A.Pics.gridSheet && A.Pics.gridSheet(a.dataset.b);
@@ -402,6 +428,26 @@
     );
     io.observe(s);
   });
+
+  // climb52 me-r5-8: the kind chips wrap (index.html `.quotes-page .chips.scroll.kfs`), so nothing peeks or fades
+  /* climb52 me-r6-4: the kind chips sit on one row; when a language's words don't fit it, two balanced rows (3 + 2,
+     `.two` with --cols), never a lone chip on a row of its own */
+  const fitKinds = (scr) => {
+    for (const r of (scr || document).querySelectorAll('.quotes-page .kfs')) {
+      r.classList.remove('two');
+      r.style.removeProperty('--cols');
+      // the row wraps by itself (CSS); more than one line of chips → the balanced grid
+      const out = new Set([...r.children].map((c) => Math.round(c.offsetTop))).size > 1;
+      if (out) {
+        r.classList.add('two');
+        r.style.setProperty('--cols', String(Math.ceil(r.children.length / 2)));
+      }
+    }
+  };
+  V.after.push((scr) => V.state.route === 'quotes' && fitKinds(scr));
+  addEventListener('resize', () => V.state.route === 'quotes' && fitKinds(document));
+  // the words' widths change once the app's fonts arrive
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => V.state && V.state.route === 'quotes' && fitKinds(document));
 
   /* The way in: a small card on my «أنا» and an entry in the shelf's ⋯ menu. */
   V.addSection('me', {

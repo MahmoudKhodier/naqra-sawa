@@ -28,9 +28,6 @@
 .ss-rsvp button { flex: 1; min-height: 44px; white-space: nowrap; }
 .ss-rsvp button.on[data-v="1"] { color: var(--jade-t); background: var(--jade-s); box-shadow: var(--shadow), inset 0 0 0 1.5px color-mix(in srgb, var(--jade) 60%, transparent); }
 .ss-open { flex: 1 1 auto; min-height: 44px; text-decoration: none; justify-content: center; }
-.ss-addrow { display: flex; justify-content: flex-end; }
-.ss-add { min-height: 44px; padding-inline: 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); box-shadow: var(--lip); color: var(--lapis); font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
-.ss-add .ic { width: 18px; height: 18px; }
 .circle-body > .ss-block { margin: 0; }
 
 /* the sheet */

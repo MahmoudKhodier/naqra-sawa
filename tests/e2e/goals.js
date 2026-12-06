@@ -105,6 +105,8 @@ const lang = async (p, l) => {
   await T(200);
 };
 const go = (p, r, o) => p.evaluate(([r, o]) => window.A.V.go(r, o), [r, o || {}]).then(() => T(250));
+// book-r6-1: the card's line shows the pill; the day it ends is in the pill's toast (its data-say)
+const fcAll = (p) => p.evaluate(() => { const e = document.querySelector('.bp-fc'); const b = e && e.querySelector('[data-act="bp-fc"]'); return [(e ? e.innerText.replace(/\s+/g, ' ').trim() : ''), b ? b.dataset.say : ''].join(' | '); });
 const text = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(s)].map((e) => e.innerText.replace(/\s+/g, ' ').trim()).join(' | '), sel);
 /* Replace my reading days: {offset from today: pages}. */
 const setDays = (p, map, extra) =>
@@ -149,7 +151,7 @@ async function pickOpt(p, act, v) {
       assert(fz.length === 1, 'firsts already marked: ' + fz);
     });
 
-    await step('Upload a book; the plan preview shows minutes per portion and for the whole book', async () => {
+    await step('Upload a book; the plan preview shows the day it ends and minutes per portion (the whole book: the book page)', async () => {
       await p.locator('[data-act="add-book"]:visible').first().click();
       await p.setInputFiles('#ab-file', PDF);
       await p.waitForSelector('#ab-form', { timeout: 30000 });
@@ -157,8 +159,10 @@ async function pickOpt(p, act, v) {
       await p.waitForSelector('#pl-form', { timeout: 30000 });
       await p.fill('#pl-per', '8');
       await T(200);
-      const pv = await text(p, '#pl-pv .pv-time');
-      assert(pv.includes('كل ورد حوالي ١٠ دقايق') && pv.includes('الكتاب كله حوالي ٥٠ دقيقة'), 'preview: ' + pv);
+      // the minutes per portion sit beside «صفحات كل ورد» (notes-r7-3), the card keeps the day it ends
+      const pv = await text(p, '#pl-pv .pv-sum');
+      const tip = await text(p, '#pl-per-w [data-pl-hint]');
+      assert(pv.includes('نخلّص') && tip.includes('حوالي ١٠ دقايق'), 'preview: ' + pv + ' | ' + tip);
       await H.shot(p, 'goals-plan');
       await p.click('#pl-form .row-btns.end > .btn:last-child');
       await p.waitForFunction(() => [...window.A.S.books.values()].some((b) => (b.wirds || []).length === 5));
@@ -170,13 +174,18 @@ async function pickOpt(p, act, v) {
     await step('Estimates on «اليوم» and the book page (1.2 min a page until there is reading time)', async () => {
       await go(p, 'home');
       const sub = await text(p, '.hero .hi-sub');
-      assert(sub.includes('٨ صفحات • حوالي ١٠ دقايق'), 'hero: ' + sub);
+      // climb 52 r2: the card says the pages left only; the time is in the portion's sheet, the book page and the plan
+      assert(sub.includes('فاضل ٨ صفحات') && !/حوالي/.test(sub), 'hero: ' + sub);
       assert(!(await p.$('.fcast')), 'a forecast without enough data');
       await go(p, 'book-' + bookId);
       const bt = await text(p, '.bp-time');
-      assert(bt.includes('الكتاب كله حوالي ٥٠ دقيقة'), 'book page: ' + bt);
-      const pt = await text(p, '.wc-now small');
-      assert(pt.includes('حوالي ١٠ دقايق'), 'plan tab: ' + pt);
+      assert(bt.includes('الكتاب كله ٥٠ دقيقة'), 'book page: ' + bt);
+      // the plan tab's «now» row is one line (book-r2-7): the portion's time is in its sheet
+      await p.click('.wc-now');
+      await p.waitForSelector('.wsheet .ws-prog small');
+      const pt = await text(p, '.wsheet .ws-prog small');
+      assert(pt.includes('١٠ دقايق'), 'portion sheet: ' + pt);
+      for (let i = 0; i < 5 && (await p.$('.sheet-wrap')); i++) await p.keyboard.press('Escape').then(() => T(250));
       const n = await p.evaluate(() => [window.A.G.minutesFor(8), window.A.G.minutesFor(0), window.A.G.timeText(300), window.A.G.timeText(270), window.A.G.timeText(7)]);
       assert(JSON.stringify(n) === JSON.stringify([10, 0, '٥ ساعات', '٤ ساعات ونص', '٧ دقايق']), 'helpers: ' + JSON.stringify(n));
     });
@@ -191,10 +200,15 @@ async function pickOpt(p, act, v) {
       await go(p, 'home');
       assert(!(await p.$('.hero .fcast')), 'a behind-the-plan forecast on the main card');
       await go(p, 'book-' + bookId);
-      const want = await p.evaluate(() => 'هتخلّص الكتاب يوم ' + window.A.L.dayShort(window.A.U.addDays(window.A.U.today(), 24)));
-      const fc = await text(p, '.bp-fc');
+      const want = await p.evaluate(() => 'هتخلّصه ' + window.A.L.dayShort(window.A.U.addDays(window.A.U.today(), 24)));
+      const fc = await fcAll(p);
       assert(fc.includes(want), 'forecast: ' + fc + ' / want ' + want);
-      assert(fc.includes('متأخر عن الخطة بـ٢٠ يوم — ٨ صفحات في اليوم تلحقك'), 'compare: ' + fc);
+      assert(!(await text(p, '.bp-fc')).includes(want), 'the day on the card line: ' + (await text(p, '.bp-fc')));
+      assert(fc.includes('متأخر بـ٢٠ يوم') && !fc.includes('تلحقك'), 'compare: ' + fc);
+      // the pages a day that catch up: in «التقدّم» (book-r1-3)
+      await p.evaluate((b) => window.A.V.go('book-' + b, { tab: 'people' }), bookId);
+      const cu = await text(p, '.mx-fc');
+      assert(cu.includes('٨ صفحات في اليوم تلحقك بالخطة'), 'catch-up in «التقدّم»: ' + cu);
       return fc;
     });
 
@@ -212,17 +226,21 @@ async function pickOpt(p, act, v) {
       assert(!(await p.$('.hero .fcast')), 'an ahead-of-plan forecast on the main card');
       await H.shot(p, 'goals-home');
       await go(p, 'book-' + bookId);
-      const bf = await text(p, '.bp-fc');
-      assert(bf.includes(want) && bf.includes('قبل الخطة بيومين'), 'book page: ' + bf);
+      const bf = await fcAll(p);
+      assert(bf.includes(want) && bf.includes('بدري بيومين'), 'book page: ' + bf);
+      // a tap on the pill says the day
+      await p.click('.bp-fc [data-act="bp-fc"]');
+      await p.waitForFunction((w) => ((document.getElementById('toasts') || {}).innerText || '').includes(w), want, { timeout: 5000 });
       await H.shot(p, 'goals-book');
       await lang(p, 'en');
-      const en = await text(p, '.bp-fc');
-      assert(en.includes("You'll finish the book on") && en.includes('2 days ahead of the plan'), 'English: ' + en);
+      const en = await fcAll(p);
+      assert(en.includes('Done on') && en.includes('2 days early'), 'English: ' + en);
       const ent = await text(p, '.bp-time');
-      assert(/left of 50 minutes|The whole book takes about 50 minutes/.test(ent), 'English time: ' + ent);
+      // one line (book-r2-14): the time, then the forecast and its pill
+      assert(/^.+ left\b|^The whole book: 50 minutes/.test(ent.trim()) && !/ of /.test(ent), 'English time: ' + ent);
       await lang(p, 'ar');
-      const ar = await text(p, '.bp-fc');
-      assert(ar.includes('ستنهي الكتاب يوم') && ar.includes('قبل الخطة بيومين'), 'فصحى: ' + ar);
+      const ar = await fcAll(p);
+      assert(ar.includes('ستنهيه ') && ar.includes('مبكرًا بيومين'), 'فصحى: ' + ar);
       await lang(p, 'eg');
       return bf;
     });
@@ -235,10 +253,12 @@ async function pickOpt(p, act, v) {
       await until(p, 'speed', () => Math.round(window.A.G.secsPerPage()) === 120);
       await go(p, 'book-' + bookId);
       const pt = await text(p, '.bp-time');
-      assert(pt.includes('ساعة ونص'), 'book page: ' + pt);
+      // the time left at my own speed (2 minutes a page), said once: no «من …» total (book-r1-2)
+      const left = await p.evaluate((b) => { const { G, D, S } = window.A; const bk = S.books.get(b); const sp = G.span(bk); return G.timeText(G.minutesFor(Math.round(sp.n * (1 - G.readPct(bk, D.prog(b)))))); }, bookId);
+      assert(/ساعة/.test(left) && pt.includes('فاضل ' + left) && !pt.includes(' من '), 'book page: ' + pt + ' / want ' + left);
       await lang(p, 'en');
       const en = await text(p, '.bp-time');
-      assert(en.includes('1.5 hours'), 'English: ' + en);
+      assert(/hour.* left/.test(en), 'English: ' + en);
       await lang(p, 'eg');
       return pt;
     });
@@ -344,8 +364,8 @@ async function pickOpt(p, act, v) {
       await go(p, 'home');
       const d = await p.$eval('.hud .hchip.flame', (c) => c.innerText.replace(/\s+/g, ' ').trim());
       const dn = await p.evaluate(() => window.A.G.streakView(window.A.S.me).n);
-      // a zero streak shows the flame only (no lone «٠»); otherwise the count and «يوم»
-      assert(dn ? /يوم$/.test(d) : d === '', 'daily HUD: ' + d + ' (n=' + dn + ')');
+      // the count and its unit, a zero streak too («٠ يوم»)
+      assert(dn ? /يوم$/.test(d) : d === '٠ يوم', 'daily HUD: ' + d + ' (n=' + dn + ')');
       return chip.t;
     });
 
@@ -453,6 +473,28 @@ async function pickOpt(p, act, v) {
       const keys = await p.evaluate(() => Object.keys(window.A.S.priv.firsts).sort());
       assert(JSON.stringify(keys) === JSON.stringify(['_since', 'book', 'cheer', 'pages10', 'quote', 'streak7', 'wird']), 'remembered: ' + keys);
       return keys.join(', ');
+    });
+
+    await step('A celebration’s confetti stays under its sheet: never over the ✕, the title or the buttons (climb 52 r5)', async () => {
+      await go(p, 'home');
+      await p.evaluate(() => window.A.V.levelUp(9));
+      await p.waitForSelector('.sheet-wrap.in .sheet.lvup');
+      await T(200);
+      const r = await p.evaluate(() => {
+        const c = document.querySelector('canvas.confetti');
+        const sh = document.querySelector('.sheet.lvup');
+        if (!c) return { reduced: matchMedia('(prefers-reduced-motion: reduce)').matches };
+        return {
+          inWrap: c.parentNode === sh.closest('.sheet-wrap'),
+          before: !!(c.compareDocumentPosition(sh) & Node.DOCUMENT_POSITION_FOLLOWING),
+          pos: getComputedStyle(sh).position,
+          z: getComputedStyle(c).zIndex,
+        };
+      });
+      assert(r.reduced || (r.inWrap && r.before && r.pos !== 'static' && r.z === 'auto'), 'confetti layer: ' + JSON.stringify(r));
+      await p.click('.sheet.lvup .celeb > .btn[data-close]');
+      await p.waitForSelector('.sheet.lvup', { state: 'detached' });
+      return JSON.stringify(r);
     });
 
     await step('Two devices: a phone that has not caught up never erases today’s pages or a key written elsewhere (fix round 41)', async () => {

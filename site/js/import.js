@@ -296,7 +296,7 @@
       const others = Object.entries(parsed.otherShelves);
       const xp = Math.min(by.read, Math.max(0, 60 - G.of(S.me).shelfRead)) * G.XP.shelf;
       return `<div class="imp-sum">
-          <div><b>${L.num(by.read)}</b><small>${L('قرأته', 'Read')}</small></div>
+          <div><b>${L.num(by.read)}</b><small>${L('قريته', 'Read', 'قرأته')}</small></div>
           <div><b>${L.num(by.reading)}</b><small>${L('بقرأه', 'Reading', 'أقرؤه')}</small></div>
           <div><b>${L.num(by.want)}</b><small>${L('عايز أقرأه', 'Want to read', 'أريد قراءته')}</small></div>
         </div>

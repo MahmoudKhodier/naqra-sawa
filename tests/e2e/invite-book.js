@@ -183,7 +183,7 @@ const route = (p) => p.evaluate(() => window.A.V.state.route);
       await a.waitForSelector('.bookpage');
       await a.click('.bp-actions [data-act="book-menu"]');
       await a.waitForSelector('.menu-sheet');
-      const item = a.locator('.menu-sheet button', { hasText: 'اعزم صاحب على الكتاب ده' });
+      const item = a.locator('.menu-sheet button', { hasText: 'اعزم صاحب' }); // the ⋯ tile's short words (book-r1-5)
       assert((await item.count()) === 1, 'no menu item');
       await item.click();
       await a.waitForSelector('.sheet.inv-book #inv-card img', { timeout: 8000 });

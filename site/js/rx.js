@@ -20,11 +20,17 @@
      label pill above the bar (.rx-cap) for the emoji under the finger or the mouse. */
   V.rxGrid = (mine, extra = () => '') => {
     const names = V.rxName();
-    return `<div class="rx-pick">${V.RX.map((e, i) => `<button type="button" class="rx-i${mine === e ? ' on' : ''}" style="animation-delay:${(i % 5) * 24 + Math.floor(i / 5) * 45}ms" data-e="${e}" ${extra(e)} aria-label="${names[e]}"${mine === e ? ' aria-pressed="true"' : ''}><i class="lot" data-lot="${A.Lot ? A.Lot.code(e) : ''}" data-fb="${e}"></i></button>`).join('')}</div><span class="rx-cap" aria-hidden="true"></span>`;
+    return `<div class="rx-pick">${V.RX.map((e, i) => `<button type="button" class="rx-i${mine === e ? ' on' : ''}" style="animation-delay:${(i % 5) * 24 + Math.floor(i / 5) * 45}ms" data-e="${e}" ${extra(e)} aria-label="${names[e]}"${mine === e ? ' aria-pressed="true"' : ''}><i class="lot" data-lot="${A.Lot ? A.Lot.code(e) : ''}" data-still="rest" data-fb="${e}"></i></button>`).join('')}</div><span class="rx-cap" aria-hidden="true"></span>`;
   };
   /* «شيل تفاعلي»: at the end of the who-reacted row (a tap on my lit emoji takes it back too). */
   V.rxOff = (extra = '') => `<button type="button" class="rx-off" data-e="" ${extra} aria-label="${L('شيل تفاعلي', 'Remove mine', 'أزل تفاعلي')}" title="${L('شيل تفاعلي', 'Remove mine', 'أزل تفاعلي')}">${U.icon('close')}</button>`;
+  /* The cells rest on the whole glyph (climb 52 r3); the one named (under the finger or the mouse) plays its loop. */
   V.rxCap = (el, b) => {
+    if (el._rxHot !== (b || null) && A.Lot && A.Lot.wake) {
+      if (el._rxHot) A.Lot.wake(el._rxHot.querySelector('.lot'), false);
+      if (b) A.Lot.wake(b.querySelector('.lot'), true);
+      el._rxHot = b || null;
+    }
     const cap = el.querySelector('.rx-cap');
     if (!cap) return;
     if (b) cap.textContent = V.rxName()[b.dataset.e] || b.dataset.e;
@@ -135,6 +141,17 @@
       ${shown.length ? `<span class="rxp-top">${shown.map((e) => `<i>${e}</i>`).join('')}</span><span class="rxp-n">${L.num(list.length)}</span>` : '<span class="rxp-me off">👍</span>'}</button>`;
   };
 
+  /* The reactions as words to read, not a button (the weekly recap's compact note, circle-r4-3): the emoji used
+     (up to 3) and how many; '' when none. */
+  V.rxSum = (kind, id) => {
+    const list = listOf(kind, id);
+    if (!list.length) return '';
+    const counts = {};
+    for (const x of list) counts[x.e] = (counts[x.e] || 0) + 1;
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).map((x) => x[0]).slice(0, 3);
+    return `<span class="rx-sum" role="img" aria-label="${esc(`${L.num(list.length)} ${L('تفاعل', 'reactions', 'تفاعل')}`)}"><span class="rxp-top">${top.map((e) => `<i>${e}</i>`).join('')}</span><span class="rxp-n">${L.num(list.length)}</span></span>`;
+  };
+
   async function pick(kind, id, e, from) {
     const k = kinds[kind];
     if (!k || !D.canWrite() || ownerOf(kind, id) === S.me) return;
@@ -143,7 +160,7 @@
     const wait = (msg) => {
       U.store.set(QKEY(), [...queue().filter((x) => !(x.kind === kind && x.id === id)), { kind, id, e, at: Date.now() }]);
       V.render && V.render();
-      if (msg) U.toast(L('مفيش نت دلوقتي — هيتبعت لوحده لما النت يرجع', 'No connection — it goes out by itself once you’re back online', 'لا اتصال الآن — سيُرسل تلقائيًا عند عودة الاتصال'));
+      if (msg) U.toast(L('هيتبعت لما النت يرجع', 'Sends once you’re online', 'يُرسل عند عودة الاتصال'));
     };
     if (!navigator.onLine) return wait(true);
     try {
@@ -176,19 +193,71 @@
     }
   }
 
-  /* The bar above the button (below it when there's no room). dragging: the finger is still down. */
+  /* The bar 8px under the button (over it when the screen's foot is too near), with a caret aimed at the button,
+     which stays in view and lit while the bar is open (notes-r6-1: it opened over the card above and covered a
+     lit pill there, so it was unclear which note it was for). dragging: the finger is still down. */
   let bar = null;
+  const GAP = 8;
+  const lightBtn = (b) => {
+    for (const x of document.querySelectorAll('.rx-open')) if (x !== b) x.classList.remove('rx-open');
+    if (b && b.classList) b.classList.add('rx-open');
+  };
+  const placeBar = (el, r, up) => {
+    const w = el.offsetWidth, h = el.offsetHeight;
+    const left = U.clamp(r.left + r.width / 2 - w / 2, 16, innerWidth - w - 16);
+    if (up == null) up = r.bottom + GAP + h > innerHeight - 8 && r.top - GAP - h >= 8;
+    const top = up ? r.top - GAP - h : Math.max(8, Math.min(innerHeight - h - 8, r.bottom + GAP));
+    el.style.left = left + 'px';
+    el.style.top = top + 'px';
+    el.classList.toggle('up', up);
+    el.style.setProperty('--cx', U.clamp(r.left + r.width / 2 - left, 24, w - 24) + 'px');
+    return { up, top };
+  };
   function closeBar() {
     if (!bar) return;
     const b = bar;
     bar = null;
     if (b.stop) b.stop();
+    lightBtn(null);
     b.el.classList.add('out');
     setTimeout(() => b.el.remove(), 180);
   }
   V.rxClose = closeBar;
+  /* The page scrolls or is drawn again under an open bar (notes-r5-8): it follows its button (found again by its
+     data-rx / data-rx-id once a redraw replaced it), on the side it opened on, so it never sits over the card's own
+     buttons and words; once the button leaves the screen the bar closes. A scroll inside the bar (the row of who
+     reacted) or a slide in progress leaves it be. */
+  let follow = 0;
+  const btnRect = () => {
+    let r = bar.btn.getBoundingClientRect();
+    if (r.width || r.height) return r;
+    const now = document.querySelector(`[data-rx="${CSS.escape(bar.kind)}"][data-rx-id="${CSS.escape(bar.id)}"]`);
+    if (!now) return null;
+    bar.btn = now;
+    lightBtn(now);
+    r = now.getBoundingClientRect();
+    return r.width || r.height ? r : null;
+  };
+  const followSoon = () => {
+    if (!bar || bar.stop || follow) return;
+    follow = requestAnimationFrame(() => {
+      follow = 0;
+      if (!bar || bar.stop) return;
+      const r = btnRect();
+      if (!r) return; // nowhere to go: it stays where it is
+      if (r.bottom < 0 || r.top > innerHeight) return closeBar();
+      // a redraw that patched the pill in place took its lit class off: light it again
+      const real = bar.btn.classList ? bar.btn : bar.btn.el;
+      if (real && real.classList && !real.classList.contains('rx-open')) lightBtn(real);
+      placeBar(bar.el, r, bar.up);
+    });
+  };
+  document.addEventListener('scroll', (e) => !(bar && e.target && e.target.nodeType === 1 && bar.el.contains(e.target)) && followSoon(), { capture: true, passive: true });
+  V.after = V.after || [];
+  V.after.push(() => followSoon());
+  addEventListener('resize', followSoon);
   /* Open the bar for something from elsewhere (a message's ⋯ menu), anchored on el. */
-  V.rxOpen = (el, kind, id) => openBar({ dataset: { rx: kind, rxId: id }, getBoundingClientRect: () => el.getBoundingClientRect() }, false);
+  V.rxOpen = (el, kind, id) => openBar({ dataset: { rx: kind, rxId: id }, getBoundingClientRect: () => el.getBoundingClientRect(), el }, false);
   function openBar(btn, dragging, x0, y0) {
     closeBar();
     try { window.getSelection().removeAllRanges(); } catch (e) {}
@@ -199,20 +268,15 @@
     const el = document.createElement('div');
     el.className = 'rx-bar fix';
     el.id = 'rx-gbar';
-    el.innerHTML = `${list.length ? `<div class="rx-who">${list.slice(0, 24).map((r) => `<span title="${esc(D.name(r.u))}">${D.avatar(r.u, 'xs')}<b>${esc(r.e)}</b></span>`).join('')}${mine && !own ? V.rxOff() : ''}</div>` : ''}
+    el.innerHTML = `<i class="rx-caret" aria-hidden="true"></i>${list.length ? `<div class="rx-who">${list.slice(0, 24).map((r) => `<span title="${esc(D.name(r.u))}">${D.avatar(r.u, 'xs')}<b>${esc(r.e)}</b></span>`).join('')}${mine && !own ? V.rxOff() : ''}</div>` : ''}
       ${own ? (list.length ? '' : `<p class="rx-none muted sm">${L('لسه محدش اتفاعل', 'No reactions yet', 'لا تفاعلات بعد')}</p>`) : V.rxGrid(mine)}`;
     document.body.appendChild(el);
     if (A.Lot) A.Lot.mount(el);
     else el.querySelectorAll('.lot').forEach((i) => (i.textContent = i.dataset.fb));
-    const r = btn.getBoundingClientRect();
-    const w = el.offsetWidth, h = el.offsetHeight;
-    el.style.left = U.clamp(r.left + r.width / 2 - w / 2, 16, innerWidth - w - 16) + 'px';
-    // above the button with room for the label pill over it, else below
-    const above = r.top - h - 14;
-    const top = above >= 42 ? above : Math.max(8, Math.min(innerHeight - h - 8, r.bottom + 14));
-    el.style.top = top + 'px';
+    const { up, top } = placeBar(el, btn.getBoundingClientRect());
     V.rxBarReady(el, top);
-    bar = { el, kind, id, btn };
+    lightBtn(btn.classList ? btn : btn.el);
+    bar = { el, kind, id, btn, up };
     el.addEventListener('click', (ev) => {
       const b = ev.target.closest('[data-e]');
       if (!b) return;

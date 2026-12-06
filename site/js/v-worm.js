@@ -75,8 +75,8 @@
     const name = esc(D.name(uid));
     const mineKeys = new Set(V.shelfItems(S.me).map(bkey));
     const head = t.score != null
-      ? `<div class="wm-score">${V.ring(t.score / 100, `<b>${pct(t.score)}</b>`, t.score >= 70 ? 'jade' : 'gold', 64)}<div><b class="wm-pct-t">${L(`ذوقكم شبه بعض ${pct(t.score)}`, `Your tastes match ${pct(t.score)}`, `ذوقكما متشابه بنسبة ${pct(t.score)}`)}</b><small class="muted">${L(`من ${L.count(t.common, 'book')} قريتوها انتو الاتنين`, `from ${L.count(t.common, 'book')} you have both read`, `من ${L.count(t.common, 'book')} قرأتماها كلاكما`)}</small></div></div>`
-      : `<p class="muted wm-few">${L(`لسه مفيش كتب مشتركة كفاية عشان نقارن — محتاجين ${L.count(MIN_COMMON, 'book')} على الأقل قريتوها انتو الاتنين${t.common ? ` (عندكم ${L.num(t.common)})` : ''}.`, `Not enough books in common to compare yet — at least ${MIN_COMMON} you have both read are needed${t.common ? ` (you have ${t.common})` : ''}.`, `لا توجد كتب مشتركة كافية للمقارنة بعد — نحتاج إلى ${L.count(MIN_COMMON, 'book')} على الأقل قرأتماها كلاكما${t.common ? ` (لديكما ${L.num(t.common)})` : ''}.`)}</p>`;
+      ? `<div class="wm-score">${V.ring(t.score / 100, `<b>${pct(t.score)}</b>`, t.score >= 70 ? 'jade' : 'gold', 64)}<div><b class="wm-pct-t">${L('ذوقكم شبه بعض', 'Your tastes match', 'ذوقكما متشابه')}</b><small class="muted">${L(`${L.count(t.common, 'book')} مشتركة`, `${L.count(t.common, 'book')} in common`, `${L.count(t.common, 'book')} مشتركة`)}</small></div></div>`
+      : `<p class="muted wm-few">${L(`لسه مفيش كتب مشتركة كفاية (${L.of(t.common || 0, MIN_COMMON)})`, `Not enough books in common yet (${L.of(t.common || 0, MIN_COMMON)})`, `لا كتب مشتركة كافية بعد (${L.of(t.common || 0, MIN_COMMON)})`)}</p>`;
     const loved = t.loved.length
       ? `<h4 class="wm-h4">${icon('heart')}${L('كتب حبيتوها انتو الاتنين', 'Books you both loved', 'كتب أحببتماها كلاكما')}</h4><div class="wm-loved">${t.loved
         .slice(0, 8)
@@ -84,7 +84,7 @@
         .join('')}</div>`
       : '';
     const recHtml = recs.length
-      ? `<h4 class="wm-h4">${icon('sparkle')}${L(`من كتب ${name} المفضلة ومش عندك`, `${name}'s favourites you don't have`, `من كتب ${name} المفضلة وليست لديك`)}</h4><ul class="wm-recs">${recs
+      ? `<h4 class="wm-h4">${icon('sparkle')}${L(`من كتب ⁨${name}⁩ المفضلة ومش عندك`, `${name}'s favourites you don't have`, `من كتب ⁨${name}⁩ المفضلة وليست لديك`)}</h4><ul class="wm-recs">${recs
         .map((x) => {
           const on = mineKeys.has(bkey(x));
           return `<li>${cover(x, 'xs')}<span class="wm-rt"><b dir="auto">${esc(x.title)}</b>${x.author ? `<small dir="auto">${esc(x.author)}</small>` : ''}</span>${V.stars(x.rating)}${on ? `<span class="wm-added">${icon('check')}${L('في «عايز أقرأه»', 'In “Want to read”', 'في «أريد قراءته»')}</span>` : D.canWrite() ? `<button class="btn sm ghost" data-act="wm-want" data-uid="${esc(uid)}" data-id="${esc(x.id)}">${icon('bookmark')}${L('عايز أقرأه', 'Want to read', 'أريد قراءته')}</button>` : ''}</li>`;
@@ -106,7 +106,7 @@
         .join('')}</ol>`
       : '';
     const note = rest
-      ? `<p class="muted sm">${scored.length ? L(`و${L.count(rest, 'member')} لسه مفيش كتب مشتركة كفاية.`, `${L.count(rest, 'member')} without enough books in common yet.`, `و${L.count(rest, 'member')} بلا كتب مشتركة كافية بعد.`) : L(`لما تقرأ انت وحد من الحلقة ${L.count(MIN_COMMON, 'book')} نفس الكتب، هتعرف مين ذوقه أقرب ليك.`, `Once you and someone in the circle have read ${MIN_COMMON} of the same books, you'll see whose taste is closest to yours.`, `حين تقرأ أنت وأحد أعضاء الحلقة ${L.count(MIN_COMMON, 'book')} مشتركة، ستعرف من الأقرب إلى ذوقك.`)}</p>`
+      ? `<p class="muted sm">${scored.length ? L(`و${L.count(rest, 'member')} لسه مفيش كتب مشتركة كفاية.`, `${L.count(rest, 'member')} without enough books in common yet.`, `و${L.count(rest, 'member')} بلا كتب مشتركة كافية بعد.`) : L(`لسه مفيش ${L.count(MIN_COMMON, 'book')} مشتركة مع حد`, `No one shares ${MIN_COMMON} books with you yet`, `لا أحد يشاركك ${L.count(MIN_COMMON, 'book')} بعد`)}</p>`
       : '';
     return `<section class="card sect wm-card wm-taste" id="wm-taste"><header class="sec-h"><h2>${icon('users')}${L('أقرب ذوق ليك', 'Closest taste to yours', 'الأقرب إلى ذوقك')}</h2></header>${list}${note}</section>`;
   }

@@ -354,9 +354,21 @@ async function addHead(p, page, y) {
       await until(a, 'six', () => window.A.S.heads.size === 6);
       await a.evaluate(() => window.A.R.close());
       await a.evaluate((id) => window.A.V.writeTake(id, 'w1'), bookId);
-      await a.waitForSelector('.sheet .hd-cov');
+      // the takeaway: the box first, the list folded into one row under it, no «next portion» line there
+      await a.waitForSelector('.sheet .tk-cov summary');
+      const fold = await a.textContent('.sheet .tk-cov summary');
+      // the sheet's title names the portion; the fold says only how many (notes-r5-7)
+      assert(/٥ عناوين/.test(fold) && !/في الورد/.test(fold), 'fold: ' + fold);
+      await a.click('.sheet .tk-cov summary');
+      await a.waitForSelector('.sheet .tk-cov .hd-cov');
       const rows = await a.$$eval('.sheet .hd-cov .hd-cr', (x) => x.map((e) => e.className.match(/l\d/)[0]));
-      const next = await a.textContent('.sheet .hd-next');
+      assert(!(await a.isVisible('.sheet .tk-cov .hd-next')), 'the next portion\'s line in the takeaway');
+      const next = await a.evaluate((id) => {
+        const w = window.A.G.wirds(window.A.S.books.get(id)).find((x) => x.id === 'w1');
+        const d = document.createElement('div');
+        d.innerHTML = window.A.Hd.coverHtml(id, w);
+        return (d.querySelector('.hd-next') || {}).textContent || '';
+      }, bookId);
       assert(rows.join() === 'l1,l2,l3,l4,l4', 'rows ' + rows);
       assert(/المطلب الثاني: معركة اليمامة/.test(next) || /المطلب الثاني/.test(next), 'next: ' + next);
       await shot(a, 'hd2-5-take');
@@ -365,7 +377,7 @@ async function addHead(p, page, y) {
       await a.evaluate((id) => window.A.V.actions.wird({ dataset: { b: id, w: 'w2' } }), bookId);
       await a.waitForSelector('.sheet .wsheet .hd-cov');
       const t2 = await a.textContent('.sheet .hd-cov');
-      assert(/الورد ده فيه/.test(t2) && /تكملة/.test(t2) && /معركة اليمامة/.test(t2), 'portion 2: ' + t2);
+      assert(/في الورد ده/.test(t2) && /تكملة/.test(t2) && /معركة اليمامة/.test(t2), 'portion 2: ' + t2);
       // «معركة اليمامة» (a مطلب) opens page 4 (only the running head above it, y ≈ 0.12): the مطلب and فرع before it
       // are not «تكملة» — only the chapter and the section go on (fable/neon review: a new chapter showed the old one
       // continued)
@@ -431,7 +443,7 @@ async function addHead(p, page, y) {
       // portion 1 (pages 1–3): «يخلص مع آخر الفصل (ص ٢)» in its sheet
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
       await a.evaluate((id) => window.A.V.actions.wird({ dataset: { b: id, w: 'w1' } }), bookId);
-      // the planner's tools fold behind «عدّل في الخطة» at the end of the sheet
+      // the planner's tools fold behind «عدّل الخطة» at the end of the sheet
       await a.click('.sheet .wsheet details.ws-more > summary');
       await a.waitForSelector('.sheet [data-act="wird-chend"]');
       const lbl = await a.textContent('.sheet [data-act="wird-chend"]');

@@ -89,10 +89,10 @@
     return [...seen.values()].sort((a, b) => score(b) - score(a)).slice(0, 14);
   };
 
-  /* A search box that fills a form when a result is picked. onPick(book) */
+  /* A search box that fills a form when a result is picked. onPick(book). No heading over it: its «دوّر» button
+     says what it does (shelf-r4-4); the box keeps the name for screen readers. */
   B.box = (id) => `<div class="bsearch" id="${id}">
-      <label class="lbl" for="${id}-q">${icon('globe')}${L('دوّر على الكتاب (العنوان أو المؤلف أو ISBN)', 'Look the book up (title, author or ISBN)', 'ابحث عن الكتاب (العنوان أو المؤلف أو ISBN)')}</label>
-      <div class="bs-row"><input id="${id}-q" type="search" dir="auto" autocomplete="off" placeholder="${L('مثلا: رياض الصالحين', 'e.g. The Sealed Nectar', 'مثلًا: رياض الصالحين')}"><button type="button" class="btn sm" data-bs-go>${L('دوّر', 'Search', 'ابحث')}</button></div>
+      <div class="bs-row"><input id="${id}-q" type="search" dir="auto" autocomplete="off" aria-label="${L('دوّر على الكتاب', 'Look the book up', 'ابحث عن الكتاب')}" placeholder="${L('كتاب أو مؤلف أو ISBN', 'Book, author or ISBN', 'كتاب أو مؤلف أو ISBN')}"><button type="button" class="btn sm" data-bs-go>${L('دوّر', 'Search', 'ابحث')}</button></div>
       <div class="bs-res" id="${id}-res" aria-live="polite"></div>
     </div>`;
   B.bind = (root, id, onPick) => {
@@ -165,10 +165,19 @@
     });
 
   /* Cover field: preview + "photograph the cover" + remove. State lives in data-cover on the wrapper. */
-  B.coverField = (id, cover, title) => `<div class="cover-field" id="${id}" data-cover="${esc(cover || '')}">
+  // o.short (climb 52, «بيانات الكتاب»): «غيّر الغلاف» (the camera or a picture: the phone asks which)
+  // and «شيل الغلاف» with a bin, red words and a red-tinted edge on a white fill, so «غيّر الغلاف» stays the stronger
+  // one (notes-r6-11: the middle way between r4's red pill and r5's neutral ✕, which looked like the sheet's close)
+  // o.chip (the shelf add form): the whole cover is «صورة الغلاف» (one label around the preview, shelf-r7-1; a 30px
+  // chip on its corner was the only way in), a camera badge inside its lower corner says so; «شيل الغلاف» a ✕ chip
+  // on its upper corner (each named for screen readers, a 44px touch area)
+  B.coverField = (id, cover, title, o = {}) => o.chip ? `<div class="cover-field cf-chip" id="${id}" data-cover="${esc(cover || '')}">
+      <label class="cf-up" role="button" tabindex="0" aria-label="${L('صورة الغلاف', 'Cover photo', 'صورة الغلاف')}" title="${L('صورة الغلاف', 'Cover photo', 'صورة الغلاف')}"><span class="cf-prev">${V.coverOf({ cover, title: title || '' }, 'sm')}</span><span class="cf-cam" aria-hidden="true">${icon('camera')}</span><input type="file" accept="image/*" capture="environment" hidden data-cf-file></label>
+      <button type="button" class="cf-x" data-cf-clear ${cover ? '' : 'hidden'} aria-label="${L('شيل الغلاف', 'Remove cover', 'احذف الغلاف')}" title="${L('شيل الغلاف', 'Remove cover', 'احذف الغلاف')}">${icon('close')}</button>
+    </div>` : `<div class="cover-field" id="${id}" data-cover="${esc(cover || '')}">
       <span class="cf-prev">${V.coverOf({ cover, title: title || '' }, 'sm')}</span>
-      <div class="cf-acts"><label class="btn ghost sm">${icon('upload')}${L('صوّر الغلاف أو اختار صورة', 'Photograph or pick a cover', 'صوّر الغلاف أو اختر صورة')}<input type="file" accept="image/*" capture="environment" hidden data-cf-file></label>
-      <button type="button" class="lnk sm" data-cf-clear ${cover ? '' : 'hidden'}>${L('شيل الغلاف', 'Remove cover', 'احذف الغلاف')}</button></div>
+      <div class="cf-acts${o.short ? ' row' : ''}"><label class="btn ghost sm">${icon('upload')}${o.short ? L('غيّر الغلاف', 'Change cover', 'غيّر الغلاف') : L('صورة الغلاف', 'Cover photo', 'صورة الغلاف')}<input type="file" accept="image/*" capture="environment" hidden data-cf-file></label>
+      ${o.short ? `<button type="button" class="btn ghost sm cf-off" data-cf-clear ${cover ? '' : 'hidden'}>${icon('trash')}${L('شيل الغلاف', 'Remove cover', 'احذف الغلاف')}</button>` : `<button type="button" class="lnk sm" data-cf-clear ${cover ? '' : 'hidden'}>${L('شيل الغلاف', 'Remove cover', 'احذف الغلاف')}</button>`}</div>
     </div>`;
   B.setCover = (root, id, cover, title) => {
     const w = root.querySelector('#' + id);
@@ -199,6 +208,13 @@
     });
     w.addEventListener('click', (e) => {
       if (e.target.closest('[data-cf-clear]')) B.setCover(root, id, '', getTitle());
+    });
+    // the camera chip is a label with a button's role: Enter / Space open the picker too
+    w.addEventListener('keydown', (e) => {
+      const up = (e.key === 'Enter' || e.key === ' ') && e.target.closest('.cf-up');
+      if (!up) return;
+      e.preventDefault();
+      up.querySelector('[data-cf-file]').click();
     });
   };
   B.coverValue = (root, id) => {

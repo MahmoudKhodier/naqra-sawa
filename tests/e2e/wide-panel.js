@@ -193,7 +193,7 @@ const boxOf = (p, sel) => p.$eval(sel, (e) => { const b = e.getBoundingClientRec
       await p.locator('[data-act="add-book"]:visible').first().click();
       await p.setInputFiles('#ab-file', path.join(H.FIXTURES, 'arabic-40.pdf'));
       await p.waitForSelector('#ab-form', { timeout: 30000 });
-      await p.selectOption('#ab-lang', 'ar');
+      await p.click('#ab-form .bk-lang .sp:has(input[value="ar"])');
       await p.click('#ab-form button.btn.big');
       await p.waitForSelector('#pl-form', { timeout: 30000 });
       await p.click('#pl-form .row-btns.end > .btn:last-child');

@@ -318,7 +318,13 @@ const views = (p, id) =>
       await a.evaluate(() => window.A.Q && window.A.Q._reset());
       await T(300);
       const q0 = await views(a, bookId);
-      assert(q0.questId === 'catch' && /الحق الورد ١٨/.test(q0.quest), 'quest before: ' + q0.quest);
+      // picked as «الحق» portion 18 (kept so for older apps), said about no one book (owner, 2026-12-06)
+      const st0 = await a.evaluate((id) => {
+        const x = window.A.Q.state().list[0];
+        return { k: x.k, w: x.w, w18: window.A.S.books.get(id).wirds[17].id };
+      }, bookId);
+      assert(st0.k === 'catch' && st0.w === st0.w18, 'stored quest before: ' + JSON.stringify(st0));
+      assert(q0.questId === 'catch' && q0.quest === 'خلّص ورد النهارده', 'quest before: ' + q0.quest);
       await a.click('.fs-sug [data-act="fresh-open"]');
       await a.waitForSelector('.fs-sheet .fs-step');
       const w = await a.textContent('.fs-step .fs-w b');
@@ -388,7 +394,7 @@ const views = (p, id) =>
       const g = await grid(a);
       assert(!g['إنت'].some((c) => /late/.test(c)), 'my row: ' + g['إنت']);
       assert(g['عمر'].filter((c) => /late/.test(c)).length === 1, 'عمر: ' + g['عمر']);
-      const foot = await a.textContent('.race .rc-missed small');
+      const foot = await a.textContent('.race .rc-missed'); // one member behind: named on the pill (climb 52 r2)
       assert(/عمر/.test(foot) && !/سارة/.test(foot), 'missed: ' + foot);
       await pic(a, '05-today-after', { marks: [['.hero .hi-w', 1], ['.hero .wpath', 2]] });
       await pic(a, '06-grid-after', { sel: '.race .fs-sug, .race .rc-missed', marks: [['.race .rc-mx-wrap', 1], ['.race .rc-missed', 2]] });
@@ -459,9 +465,15 @@ const views = (p, id) =>
       return line;
     });
 
-    await step('Quests say what stands now («خلّص الورد ١٨»); هدى (who chose «كمّل مع الحلقة» at 27) is back on 18, not ahead with skips; XP never drops', async () => {
+    await step('Quests say what stands now («خلّص ورد النهارده», no «الحق», counting portion 18\'s pages); هدى (who chose «كمّل مع الحلقة» at 27) is back on 18, not ahead with skips; XP never drops', async () => {
       const v = await views(a, bookId);
-      assert(/خلّص الورد ١٨/.test(v.quest || '') && v.questId === 'catch', 'quest: ' + v.quest);
+      assert(v.quest === 'خلّص ورد النهارده' && v.questId === 'catch', 'quest: ' + v.quest);
+      const qn = await a.evaluate((id) => {
+        const q = window.A.Q.list()[0];
+        const w = window.A.S.books.get(id).wirds[17];
+        return { need: q.need, pages: w.to - w.from + 1, read: q.act && q.act.read };
+      }, bookId);
+      assert(qn.need === qn.pages && qn.read === bookId, 'its count / tap: ' + JSON.stringify(qn));
       const st = await a.evaluate(([id, u]) => {
         const { G, S } = window.A;
         const b = S.books.get(id);
@@ -505,7 +517,7 @@ const views = (p, id) =>
       await a.evaluate((id) => window.A.V.go('book-' + id), bookId);
       await a.click('[data-act="book-menu"]');
       await a.waitForSelector('.menu-sheet .mi');
-      const item = a.locator('.menu-sheet .mi', { hasText: 'بداية جديدة للكتاب' });
+      const item = a.locator('.menu-sheet .mi', { hasText: 'بداية جديدة' });
       assert(await item.count(), 'no menu item');
       await item.first().click();
       await a.waitForSelector('.fs-sheet .fs-when');

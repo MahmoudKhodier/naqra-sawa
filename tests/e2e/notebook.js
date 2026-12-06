@@ -211,8 +211,8 @@ const pickFile = async (p, clickSel, file) => {
     await step('Notebook: by book (covers with counts), «اقتباس من زمان» with the 40-day-old quote', async () => {
       await a.evaluate(() => window.A.V.go('quotes'));
       await a.waitForSelector('.qn-shelf .qn-bk');
-      const tile = await a.$eval('.qn-shelf .qn-bk', (e) => ({ n: e.querySelector('.qn-bk-n').textContent, t: e.querySelector('b').textContent, on: document.querySelector('.qn-views .on').dataset.v }));
-      assert(tile.n === '٦' && tile.on === 'books', 'tile: ' + JSON.stringify(tile));
+      const tile = await a.$eval('.qn-shelf .qn-bk', (e) => ({ n: e.dataset.n, t: e.querySelector('b').textContent, on: document.querySelector('.qn-views .on').dataset.v }));
+      assert(tile.n === '6' && tile.on === 'books', 'tile: ' + JSON.stringify(tile));
       const old = await a.$eval('.qn-old', (e) => e.textContent);
       assert(old.includes('القراءة سفر بلا حقائب') && /شهر/.test(old), 'old quote: ' + old.replace(/\s+/g, ' '));
       // the same one on the next render
@@ -225,7 +225,7 @@ const pickFile = async (p, clickSel, file) => {
     await step('A book: its notes by page, in its portions (the takeaway at the end of portion 1)', async () => {
       await a.click('.qn-shelf .qn-bk');
       await a.waitForSelector('.qn-bookpage .qn-wird');
-      const groups = await a.$$eval('.qn-wird', (gs) => gs.map((g) => ({ h: g.querySelector('h3 .qw-n').textContent, pages: [...g.querySelectorAll('.qn')].map((c) => (c.querySelector('.qn-src') || {}).textContent.trim() + '|' + c.className.match(/k-(\w+)/)[1]) })));
+      const groups = await a.$$eval('.qn-wird', (gs) => gs.map((g) => ({ h: g.querySelector('h3 .qw-n').textContent, pages: [...g.querySelectorAll('.qn')].map((c) => (((c.querySelector('.qn-pg') || {}).textContent || '').match(/^(?:ص|p\.) \S+/) || [''])[0] + '|' + c.className.match(/k-(\w+)/)[1]) })));
       const flat = groups.map((g) => g.h + ': ' + g.pages.join(', ')).join(' / ');
       assert(groups.length === 3, 'portions: ' + flat);
       assert(groups[0].h.includes('١') && groups[1].h.includes('٢') && groups[2].h.includes('٣'), 'portion order: ' + flat);
@@ -273,7 +273,8 @@ const pickFile = async (p, clickSel, file) => {
 
     await step('Export sheet: four shapes, «مين وإيه؟» folded; the whole circle / some people; a spoiler is left out', async () => {
       await a.click('.qn-shelf .qn-bk');
-      await a.click('[data-act="qn-export"]');
+      await a.click('[data-act="qn-menu"]'); // the book's export is the ⋯ sheet's first row
+      await a.click('.menu-sheet .mi[data-i="0"]');
       await a.waitForSelector('.ex .ex-fmts');
       const fmts = await a.$$eval('.ex-fmt', (x) => x.map((e) => e.dataset.fmt));
       assert(fmts.join() === 'pdf,book,text,backup', 'shapes: ' + fmts);
@@ -529,12 +530,12 @@ const pickFile = async (p, clickSel, file) => {
       await until(a, 'in', () => [...window.A.S.myNotes.values()].filter((n) => n.via === 'kindle').length === 5);
       const lp = await a.evaluate(() => [...window.A.S.myNotes.values()].filter((n) => n.via === 'kindle' && /Little/.test(n.xt)).map((n) => [n.kind, n.loc, n.kpage, n.text.slice(0, 20)]));
       assert(lp.length === 3 && lp.some((x) => x[1] === '520-523' && x[3].startsWith('You become')), 'Little Prince: ' + JSON.stringify(lp));
-      await a.waitForSelector('.qn-bk .qn-bk-x');
+      await a.waitForSelector('.qn-bk .qn-bk-k .kind');
       assert((await a.$$('.qn-shelf .qn-bk')).length === 3, 'three books on the shelf');
       await shot(a, 'nb-books-kindle');
       await a.click('.qn-bk:has-text("Little Prince")');
       await a.waitForSelector('.qn-bookpage .qn');
-      const order = await a.$$eval('.qn-bookpage .qn .qn-src', (x) => x.map((e) => e.textContent.trim()));
+      const order = await a.$$eval('.qn-bookpage .qn .qn-pg', (x) => x.map((e) => (e.textContent.match(/^(?:ص|p\.) \S+/) || [''])[0]));
       assert(order.join('|') === 'ص ٢١|ص ٢١|ص ٤٠', 'order: ' + order);
       await shot(a, 'nb-kindle-book');
       await a.click('.qn-bookpage .qn .qn-main');
@@ -587,15 +588,15 @@ const pickFile = async (p, clickSel, file) => {
       await closeAll(a);
       await a.evaluate(() => window.A.V.go('quotes', { v: 'books' }));
       await a.waitForSelector('.qn-shelf .qn-bk');
-      const tiles = await a.$$eval('.qn-shelf .qn-bk', (x) => x.map((e) => ({ t: e.querySelector('b').textContent, n: e.querySelector('.qn-bk-n').textContent, pen: !!e.querySelector('.qn-bk-n svg') })));
+      const tiles = await a.$$eval('.qn-shelf .qn-bk', (x) => x.map((e) => ({ t: e.querySelector('b').textContent, n: +e.dataset.n, pen: !!e.querySelector('.qn-bk-ink svg') })));
       assert(tiles.length === 4, 'tiles: ' + JSON.stringify(tiles));
       const only = tiles.find((t) => t.t === 'كراسة الخط');
-      assert(only && only.pen && only.n === '', 'the ink-only book: ' + JSON.stringify(tiles));
+      assert(only && only.pen && only.n === 0, 'the ink-only book: ' + JSON.stringify(tiles));
       assert(tiles.some((t) => t.t !== 'كراسة الخط' && t.pen && t.n), 'pen mark on the inked book: ' + JSON.stringify(tiles));
       await shot(a, 'nb-ink-shelf');
       await a.evaluate((id) => window.A.V.go('quotes', { bk: id, v: 'books' }), bookId);
       await a.waitForSelector('.qn-bookpage .qn.k-ink');
-      const groups = await a.$$eval('.qn-wird', (gs) => gs.map((g) => [...g.querySelectorAll('.qn')].map((c) => (c.querySelector('.qn-src') || {}).textContent.trim() + '|' + c.className.match(/k-(\w+)/)[1])));
+      const groups = await a.$$eval('.qn-wird', (gs) => gs.map((g) => [...g.querySelectorAll('.qn')].map((c) => (((c.querySelector('.qn-pg') || {}).textContent || '').match(/^(?:ص|p\.) \S+/) || [''])[0] + '|' + c.className.match(/k-(\w+)/)[1])));
       assert(groups[1].join(',') === 'ص ٥|note,ص ٦|hl,ص ٧|ink,ص ٨|ink', 'portion 2: ' + JSON.stringify(groups));
       const c7 = await a.$eval('.qn.k-ink', (e) => ({ kind: e.querySelector('.kind').textContent.trim(), img: (e.querySelector('.qn-crop') || {}).src || '', text: (e.querySelector('.qn-text') || {}).textContent || '', star: !!e.querySelector('.qn-star') }));
       assert(c7.kind === 'خط إيدي' && c7.img.startsWith('data:image/') && c7.text.includes('كلمة على الهامش') && !c7.star, 'card: ' + JSON.stringify(Object.assign({}, c7, { img: c7.img.slice(0, 30) })));
@@ -987,9 +988,9 @@ const pickFile = async (p, clickSel, file) => {
     await step('Pictures in the notebook: the picture-only private book on the shelf (🖼), «🖼 صور الكتاب ٣» in the book view opens the book page\'s «الصور» tab (R3), «🖼 صوري ١» on the private book opens «صوري»', async () => {
       await a.evaluate(() => window.A.V.go('quotes', { v: 'books' }));
       await a.waitForSelector('.qn-shelf .qn-bk');
-      const tiles = await a.$$eval('.qn-shelf .qn-bk', (x) => x.map((e) => ({ t: e.querySelector('b').textContent, n: e.querySelector('.qn-bk-n').textContent })));
+      const tiles = await a.$$eval('.qn-shelf .qn-bk', (x) => x.map((e) => ({ t: e.querySelector('b').textContent, n: +e.dataset.n, pic: !!e.querySelector('.qn-bk-pic') })));
       const alb = tiles.find((t) => t.t === 'ألبوم صوري');
-      assert(alb && alb.n === '🖼', 'the picture-only book on the shelf: ' + JSON.stringify(tiles));
+      assert(alb && alb.pic && alb.n === 0, 'the picture-only book on the shelf: ' + JSON.stringify(tiles));
       await a.evaluate((id) => window.A.V.go('quotes', { bk: id, v: 'books' }), bookId);
       await a.waitForSelector('.qn-bookpage [data-act="qn-pics"]');
       const row = await a.$eval('[data-act="qn-pics"]', (e) => e.textContent.replace(/\s+/g, ' ').trim());
@@ -1352,7 +1353,8 @@ const pickFile = async (p, clickSel, file) => {
       await a.waitForSelector('.qn-shelf');
       await shot(a, 'nb-books-en-dark');
       await a.click('.qn-shelf .qn-bk');
-      await a.click('[data-act="qn-export"]');
+      await a.click('[data-act="qn-menu"]'); // the book's export is the ⋯ sheet's first row
+      await a.click('.menu-sheet .mi[data-i="0"]');
       await a.waitForSelector('.ex .ex-fmts');
       await a.click('.ex-more summary');
       await shot(a, 'nb-export-en-dark');

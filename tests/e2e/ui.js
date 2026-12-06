@@ -157,7 +157,7 @@ async function touchDrag(cdp, pts, stepMs = 16) {
       assert((await p.evaluate(() => window.A.L.num(12))) === '١٢', 'back to ١٢٣');
     });
 
-    await step('Settings «القارئ»: «التقليب» has the reader\'s three ways; «فعّل التذكير» opens the notifications page; «اهتزاز خفيف» off stops every vibration', async () => {
+    await step('Settings «صفحة الكتاب»: «التقليب» has the reader\'s three ways; «فعّل التذكير» opens the notifications page; «اهتزاز خفيف» off stops every vibration', async () => {
       await p.evaluate(() => window.A.V.go('settings', { g: 'reader' }));
       await p.waitForSelector('[data-act="pick-open"][data-pk="rd-paged"]');
       await p.click('[data-act="pick-open"][data-pk="rd-paged"]');

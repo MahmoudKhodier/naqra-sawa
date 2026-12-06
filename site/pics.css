@@ -95,10 +95,31 @@
 .plk-ww label { display: grid; gap: 4px; font-size: var(--fs-cap); color: var(--ink2); }
 .plk-ww select { min-height: 44px; min-width: 0; }
 .plk-chs { display: flex; flex-wrap: wrap; gap: 6px; }
-.plk-chs .chip { white-space: normal; text-align: start; min-height: 40px; }
+.plk-chs .chip { white-space: normal; text-align: start; min-height: 44px; } /* book-r5-6: 44px to the eye too (was 40) */
 .plk-chs .chip.on { background: var(--lapis-s); border-color: var(--lapis); color: var(--lapis); }
-.plk-chs .chip small { color: var(--ink3); }
+.plk-chs .chip small { color: var(--ink3); font-size: var(--fs-cap); font-weight: 600; }
+/* «صفحة»: the page box on the option's own row */
+.plk-o[data-k="p"] { display: flex; align-items: center; }
+.plk-o[data-k="p"] .plk-h { flex: 1; width: auto; min-width: 0; }
+.plk-o[data-k="p"] .plk-in { margin: 0 14px; }
+.plk-o[data-k="p"] .plk-in input { width: 5.5em; }
 .plk-note { min-height: 1.4em; }
+/* book-r2-17: the portions' selects only once «من ورد … لورد …» is chosen; the empty radio ring 2px at 3:1; «تمام» stays in view at the foot */
+.plk-o[data-k="ww"]:not(.on) .plk-ww { display: none; }
+.plk-dot { border-color: var(--ink3); }
+/* book-r3-9: the page box only once «صفحة» is chosen (like the portions' selects); the spoiler line a small tinted pill */
+.plk-o[data-k="p"]:not(.on) .plk-in { display: none; }
+.plk > .plk-note { justify-self: start; display: inline-flex; align-items: center; gap: 4px; min-height: 28px; margin: 2px 0 0; padding: 2px 10px; border-radius: 99px; border: 1px solid var(--line); background: var(--bg2); color: var(--ink2); font-size: var(--fs-cap); font-weight: 600; }
+.plk > .plk-note:empty { display: none; }
+/* book-p-6: the line sits inside the chosen option's card, 8px under its chips (13px, with the lock); the chapter chips
+   reach 44px to the finger */
+.plk-o > .plk-note { display: flex; align-items: center; gap: 4px; flex: 1 0 100%; min-height: 0; margin: -2px 14px 10px; font-size: 13px; font-weight: 600; color: var(--ink2); line-height: 1.4; }
+.plk-o > .plk-note:empty { display: none; }
+.plk-o > .plk-h + .plk-note { margin-top: -4px; padding-inline-start: 28px; }
+.plk-o[data-k="p"] { flex-wrap: wrap; }
+.plk-o[data-k="p"] > .plk-note { margin-top: 0; padding-inline-start: 28px; }
+.plk-chs .chip::after { content: ""; position: absolute; inset: -2px 0; border-radius: inherit; }
+.plk > .row-btns.foot { position: sticky; bottom: 0; z-index: 2; margin-top: 4px; padding: 8px 0 4px; background: var(--card); box-shadow: 0 -10px 10px -6px var(--card); }
 
 /* ---- the caption sheet ---- */
 .pic-capf .pcf-im { max-height: 30vh; max-width: 100%; border-radius: 12px; border: 1px solid var(--line); justify-self: center; display: block; margin: 0 auto 8px; }
@@ -121,8 +142,12 @@
 .ec-pics { display: grid; gap: 6px; border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; background: var(--card2); }
 .ecp-t { display: inline-flex; gap: 6px; align-items: center; font-weight: 700; }
 .ecp-t .ic { width: 18px; height: 18px; color: var(--lapis); }
+.ecp-u .ecp-n { color: var(--ink); font-weight: 800; font-size: var(--fs-sm); }
 .ecp-u { display: grid; gap: 4px; }
 .ecp-sweep { justify-self: start; }
+/* «نضّف الملفات القديمة» and its «؟» (the long wording) side by side */
+.ecp-sw { display: flex; align-items: center; gap: 4px; justify-self: start; }
+.ecp-sw .set-q { margin: 0; }
 
 /* ---- R3: the «الصور» tab (the book page; «صوري» in a sheet) ---- */
 :root { --k-pic: #0e8a83; --k-pic-t: #0b6b66; }
@@ -150,6 +175,23 @@
 .pg-cell { display: grid; gap: 4px; min-width: 0; align-content: start; }
 .pg-cell .pg-it { width: 100%; }
 .pg-cap { font-size: var(--fs-cap); color: var(--ink2); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* book-p-5: the book page's «الصور» tab: a caption is one line with «…» in a slot of one height under every tile (empty
+   when there is none), so the tiles in a row line up; the whole caption is in the picture's own view */
+#screen .ptab .pg-cell { grid-template-rows: auto calc(var(--fs-cap) * 1.35); }
+#screen .ptab .pg-cap { display: block; white-space: nowrap; text-overflow: ellipsis; -webkit-line-clamp: none; }
+/* book-r5-5: the book page's tiles are square (they were 4:5): every row is about 25px shorter, so a section of one picture
+   leaves less empty room beside it and more of the tab shows; the top of the picture stays in view (its title), the
+   whole picture is in its own view */
+#screen .ptab .pg-it { aspect-ratio: 1; }
+/* book-r6-6: the caption sits inside the tile's foot (one line, white on a dark strip inside the edge), so every tile in
+   a row is the same height with or without a caption and nothing hangs under the grid; a tap on it opens the picture */
+#screen .ptab .pg-cell { position: relative; grid-template-rows: auto; }
+#screen .ptab .pg-cap { position: absolute; inset-inline: 1px; bottom: 1px; padding: 5px 8px; border-radius: 0 0 13px 13px; background: rgb(15 17 21 / .6); color: #fff; font-weight: 600; pointer-events: none; }
+/* book-r6-6: a darker strip (white words stay 5:1 or more over a light picture) */
+#screen .ptab .pg-cap { background: rgb(15 17 21 / .74); }
+/* book-r6-13: the chips slide out to the screen's edge and fade there (they stopped at the page's margin, so the last
+   one looked cut off) */
+#screen .ptab .ptab-chips { margin-left: calc(-1 * var(--gut-l)); margin-right: calc(-1 * var(--gut-r)); padding-left: var(--gut-l); padding-right: var(--gut-r); }
 .pg-pin { position: absolute; top: 5px; inset-inline-start: 5px; font-style: normal; font-size: 14px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 99px; background: var(--card); box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgb(0 0 0 / .15); }
 
 /* ---- R3: «＋ ضيف صورة» ---- */
@@ -181,3 +223,14 @@
 .rp-allh { margin: 8px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: var(--fs-cap); font-weight: 700; color: var(--ink2); }
 .rp-allpics .pg-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
 .rp-allpics .ptab-chips { margin-inline: 0; }
+
+/* ---- book-r7-1 (round 7): the book page's tiles: a caption is a solid foot under the picture, inside the tile's own
+   edge (13px/600, up to two lines, ink on the card), so the words are whole and nothing of the picture shows behind
+   them; a tile with no caption is all picture and grows to its row's height, so the rows stay even; a tap on the
+   caption opens the picture as the tile does ---- */
+#screen .ptab .pg-cell { display: flex; flex-direction: column; gap: 0; }
+#screen .ptab .pg-it { flex: 1 0 auto; aspect-ratio: 1; }
+#screen .ptab .pg-it img { position: absolute; inset: 0; }
+#screen .ptab .pg-cell:has(> .pg-cap) { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--card); box-shadow: var(--lip); }
+#screen .ptab .pg-cell:has(> .pg-cap) > .pg-it { border: 0; border-radius: 0; box-shadow: none; }
+#screen .ptab .pg-cap { position: static; inset: auto; flex: none; padding: 6px 8px 7px; border-radius: 0; border-top: 1px solid var(--line); background: var(--card); color: var(--ink); font: 600 var(--fs-cap)/1.35 var(--f-ui); white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; pointer-events: auto; cursor: zoom-in; }

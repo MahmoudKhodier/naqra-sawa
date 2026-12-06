@@ -243,9 +243,21 @@ const write = (name, b64) => {
   return f;
 };
 
+/* Take the box's tag off: its pill's ✕, or (the tag is the filter's own, so no pill: climb 52) the @ picker's «من غير ربط» */
+const untag = async (p, key) => {
+  const sel = `[data-send][data-key="${key}"]`;
+  if (await p.isVisible(`${sel} .mj-draft [data-act="mj-untag"]`)) return p.click(`${sel} .mj-draft [data-act="mj-untag"]`);
+  await p.click(`${sel} .mj-at`);
+  await p.click(`${sel} .mj-pk [data-act="mj-untag"]`);
+};
+/* «المجلس»'s 📷: inside the box at its end (owner, 2026-12-06, as in WhatsApp) */
+const camTile = async (p, key) => {
+  const sel = `[data-send][data-key="${key}"]`;
+  await p.click(`${sel} [data-act="pic-tray"]`);
+};
 // the tray of «عام» (or a portion's thread) on page p: open it if needed, then choose files from the gallery
 const trayPick = async (p, key, files) => {
-  if (!(await p.$(`.pic-tray[data-key="tray-${key}"]`))) await p.click(`[data-send][data-key="${key}"] [data-act="pic-tray"]`);
+  if (!(await p.$(`.pic-tray[data-key="tray-${key}"]`))) await camTile(p, key);
   await p.waitForSelector(`.pic-tray[data-key="tray-${key}"] input[data-pic-in]:not([capture])`, { state: 'attached' });
   await p.setInputFiles(`.pic-tray[data-key="tray-${key}"] input[data-pic-in]:not([capture])`, files);
 };
@@ -393,7 +405,7 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       await a.click('.pic-tray .pt-it .pt-x');
       await until(a, 'tray empty', (k) => !document.querySelector(`.pic-tray[data-key="tray-${k}"] .pt-it`), key);
       // close the empty tray (📷 again)
-      await a.click(`[data-send][data-key="${key}"] [data-act="pic-tray"]`);
+      await camTile(a, key);
       await until(a, 'tray closed', (k) => !document.querySelector(`.pic-tray[data-key="tray-${k}"]`), key);
       await closeAll(a);
       if (!wasPrep) return `${r.w}×${r.h} (${r.kb} KB), the line shows (the removed one had finished shrinking)`;
@@ -402,7 +414,7 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
 
     await step('The tray: 📷 opens camera + gallery tiles; 2 pictures; a caption on one; 📍 «من ورد … لورد …» (3–5); sent with words', async () => {
       await openTalk(a, bid, 'gen');
-      await a.click(`[data-send][data-key="${key}"] [data-act="pic-tray"]`);
+      await camTile(a, key);
       await a.waitForSelector(`.pic-tray[data-key="tray-${key}"]`);
       const cam = await a.$eval(`.pic-tray input[capture]`, (e) => ({ cap: e.getAttribute('capture'), multi: e.multiple, acc: e.accept }));
       const gal = await a.$eval(`.pic-tray input[data-pic-in]:not([capture])`, (e) => ({ multi: e.multiple, acc: e.accept }));
@@ -724,7 +736,7 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       assert(c1b.files === c1.files + 2 && c1b.docs === c1.docs + 1, `nothing deleted when the phone can't tell: ${JSON.stringify([c1, c1b])}`);
       assert((await b.$$eval('.pic-tray .pt-it', (e) => e.length)) === 1, 'the tray emptied though the phone couldn\'t tell');
       await b.click('.pic-tray .pt-it .pt-x');
-      await b.click(`[data-send][data-key="${key}"] [data-act="pic-tray"]`);
+      await camTile(b, key);
       if (b.__errors) b.__errors.length = errs0; // the 503s and aborted reads above
       // 4. the message write really fails (before it reaches the server) → files and docs go back, the tray stays
       await clearToasts(b);
@@ -746,7 +758,7 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       assert(c2.files === c1b.files && c2.docs === c1b.docs, `taken back: ${JSON.stringify([c1b, c2])}`);
       assert((await b.$$eval('.pic-tray .pt-it', (e) => e.length)) === 1, 'the tray emptied after a real failure');
       await b.click('.pic-tray .pt-it .pt-x');
-      await b.click(`[data-send][data-key="${key}"] [data-act="pic-tray"]`);
+      await camTile(b, key);
       return `kept ${c1.files - c0.files} files on a lost answer; took back on a real failure`;
     });
 
@@ -963,7 +975,7 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       assert((await a.$$eval('.pic-tray .pt-it', (e) => e.length)) === 2, 'the tray emptied');
       await a.click('.pic-tray .pt-it:first-of-type .pt-x');
       await a.click('.pic-tray .pt-it:first-of-type .pt-x');
-      await a.click(`[data-send][data-key="${key}"] [data-act="pic-tray"]`);
+      await camTile(a, key);
       // clean up the cap pictures (docs and files) and the 31st's files
       await a.evaluate(async ([cid, bid, me, left]) => {
         await window.A.Pics.remove([...window.A.S.pics.values()].filter((p) => /^capx/.test(p.id)));
@@ -1184,7 +1196,8 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       await openTalk(a, bid, ws[1].id);
       await trayPick(a, k, [files.small[1]]);
       await trayReady(a, k, 1);
-      await a.click(`[data-send][data-key="${k}"] .mj-draft [data-act="mj-untag"]`);
+      // the box's tag is the filter's own, so its pill is hidden (climb 52): «من غير ربط» in the @ picker
+      await untag(a, k);
       await T(300);
       assert(await a.$(`.pic-tray[data-key="tray-${k}"] .pt-it`), 'the tray went with the tag');
       assert(await a.$(`.pic-tray[data-key="tray-${k}"] .pt-ask[data-act="mj-pic"]`), 'no «اختار كتاب» in the tray');
@@ -1208,7 +1221,8 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       await until(a, 'sent', () => window.A.S.msgs.some((m) => m.text === 'كلام من غير كتاب'));
       const m = await a.evaluate(() => JSON.parse(JSON.stringify(window.A.S.msgs.find((x) => x.text === 'كلام من غير كتاب'))));
       assert(m.b === '_c' && !m.ref, 'not to the circle: ' + JSON.stringify(m));
-      await until(a, 'the box back on the portion', (k) => !!document.querySelector(`[data-send][data-key="${k}"] .mj-draft .mj-dp`), k);
+      // (its pill hidden: the filter's own tag, climb 52)
+      await until(a, 'the box back on the portion', ([k, w]) => (document.querySelector(`[data-send][data-key="${k}"]`) || {}).dataset?.ch === w, [k, ws[1].id]);
       await a.evaluate(() => (window.A.U.toast = window.A.U.__toast));
       assert(await a.evaluate(() => window.__tq.some((h) => /مش ظاهرة هنا عشان الفلتر/.test(h))), 'no «the filter hides it» toast');
       // the toasts in line play out (the next step waits for its own)

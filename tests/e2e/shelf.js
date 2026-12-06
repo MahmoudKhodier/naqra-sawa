@@ -86,24 +86,50 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
       ctx.joined = true;
     });
 
-    await step('Private books: one folded row (help a tap away), folds again on return, survives reload, tolerates blocked phone storage', async () => {
+    // shelf-r2-1: «🔒 لوحدي» is a tile beside the challenge; a tap unfolds the help, «＋ ضيف» (and the books) under it
+    await step('Private books: one folded tile (help and add a tap away), folds again on return, survives reload, tolerates blocked phone storage', async () => {
       await p.click('[data-go="shelf"]');
-      await p.waitForSelector('.my-help:not([open])');
-      await p.click('.my-help summary');
-      await p.waitForSelector('.my-help[open]');
+      await p.waitForSelector('.my-tile[aria-expanded="false"]');
+      // shelf-r6-1: the header is the title, ＋ and ⋯; the challenge and «كتبي لوحدي» share one row under the people
+      assert(!(await p.$('.shelf-head .ss-pill')) && await p.$('.shelf-bar > .ss-pill[data-act="set-goal"]') && await p.$('.shelf-bar > .mylib > .my-tile'), 'the challenge and «لوحدي» do not share the row under the people');
+      const row = await p.evaluate(() => {
+        const a = document.querySelector('.shelf-bar > .ss-pill').getBoundingClientRect(), b = document.querySelector('.shelf-bar .my-tile').getBoundingClientRect();
+        return { same: Math.abs(a.top - b.top) < 2, h: Math.round(Math.max(a.height, b.height)) };
+      });
+      assert(row.same && row.h >= 44 && row.h <= 48, `the challenge and «لوحدي» are not one 44–48px row: ${JSON.stringify(row)}`);
+      // at 360px in the three languages: the title beside ＋ ⋯, the two tiles on one row, no words cut, nothing past the edge
+      const vp = p.viewportSize();
+      await p.setViewportSize({ width: 360, height: 780 });
+      for (const lang of ['eg', 'en', 'ar']) {
+        await p.evaluate((l) => window.A.L.set(l), lang);
+        await p.waitForTimeout(300);
+        const m = await p.evaluate(() => {
+          const q = (s) => document.querySelector(s);
+          const r = (s) => q(s).getBoundingClientRect();
+          const h1 = r('.shelf-head h1'), btns = r('.shelf-head .row-btns'), a = r('.shelf-bar > .ss-pill'), b = r('.shelf-bar .my-tile');
+          const W = document.documentElement.clientWidth;
+          const cut = ['.shelf-bar > .ss-pill .ss-goal > b', '.shelf-bar .my-tile > b'].some((s) => q(s).scrollWidth > q(s).clientWidth + 1);
+          return { head: Math.abs((h1.top + h1.bottom) / 2 - (btns.top + btns.bottom) / 2) < 12, row: Math.abs(a.top - b.top) < 2, inside: [h1, btns, a, b].every((x) => x.left >= -0.5 && x.right <= W + 0.5), cut, w: [a.width, b.width].map(Math.round) };
+        });
+        assert(m.head && m.row && m.inside && !m.cut, `${lang} at 360px: ${JSON.stringify(m)}`);
+      }
+      await p.evaluate(() => window.A.L.set('eg'));
+      await p.setViewportSize(vp);
+      await p.click('.my-tile');
+      await p.waitForSelector('#my-panel:not([hidden]) [data-act="my-add"]');
       await p.click('[data-go="me"]');
       await p.waitForSelector('.profile');
       await p.click('[data-go="shelf"]');
-      await p.waitForSelector('.my-help:not([open])');
-      assert(await p.$('[data-act="my-add"]'), 'the compact row lost its add action');
+      await p.waitForSelector('.my-tile[aria-expanded="false"]');
+      assert(await p.$('#my-panel[hidden] [data-act="my-add"]'), 'the folded tile lost its add action');
       await p.reload();
       await p.waitForSelector('.shelfpage');
-      assert(await p.$('.my-help:not([open])'), 'the explanation did not stay folded after reload');
+      assert(await p.$('.my-tile[aria-expanded="false"]'), 'the help did not stay folded after reload');
       const safe = await p.evaluate(() => {
         const get = Storage.prototype.getItem, set = Storage.prototype.setItem;
         try {
           Storage.prototype.getItem = Storage.prototype.setItem = () => { throw new Error('storage blocked'); };
-          return window.A.V.screens.shelf().includes('my-help');
+          return window.A.V.screens.shelf().includes('my-tile');
         } finally {
           Storage.prototype.getItem = get;
           Storage.prototype.setItem = set;
@@ -188,7 +214,7 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
       await T(300);
       const first = await p.$eval('.shelf-list .sl-t b', (e) => e.textContent);
       assert(['The Fellowship of the Ring', 'الأيام', "Man's Search for Meaning"].includes(first), 'sorted by rating, first is ' + first);
-      // the line under a title wraps (to two lines at most) instead of cutting «قرأناه سوا» and the like
+      // the line under a title wraps (to two lines at most) instead of cutting «قريناه سوا» and the like
       const cut = await p.$$eval('.shelf-list .sl-t small', (x) => x.filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 || getComputedStyle(e).whiteSpace === 'nowrap').map((e) => e.textContent));
       assert(!cut.length, 'cut under a title: ' + cut.slice(0, 3).join(' | '));
       await H.shot(p, 's03-shelf-search');
@@ -496,7 +522,7 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
       const hadCover = await p.evaluate((bid) => !!window.A.S.books.get(bid).cover, bid);
       if (hadCover) await p.click('#eb-cover [data-cf-clear]');
       await p.fill('#eb-title', 'عنوان جديد');
-      await p.click('#eb-form button.btn');
+      await p.click('#eb-form .row-btns button.btn');
       await until(p, 'book edited', (bid) => { const b = window.A.S.books.get(bid); return b.title === 'عنوان جديد' && !b.cover; }, bid);
       return `note, reply, message, suggestion, book (cover ${hadCover ? 'removed' : 'none'})`;
     }, ['joined']);

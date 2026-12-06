@@ -174,10 +174,25 @@ const cards = (p) => p.$$eval('.qn-list .qn', (x) => x.length);
           bestLabel: L.dayShort(U.addDays(U.today(), -10)),
         };
       });
-      const got = { avg: await num(p, 'avg'), speed: await num(p, 'speed'), best: await num(p, 'best'), streak: await num(p, 'streak'), wday: await num(p, 'wday') };
-      for (const k of Object.keys(got)) assert(got[k] === want[k], `${k}: ${got[k]} ≠ ${want[k]}`);
+      const got = { avg: await num(p, 'avg'), best: await num(p, 'best'), streak: await num(p, 'streak'), wday: await num(p, 'wday') };
+      // pages an hour is a time fact: it takes the average's place under «وقت» (climb52 me-r5-5)
+      assert((await num(p, 'speed')) === null, 'pages an hour shows under «صفحات»');
+      await p.evaluate(() => document.querySelector('#me-stats [data-act="mst-metric"][data-v="time"]').click());
+      await p.waitForSelector('#me-stats [data-act="mst-metric"][data-v="time"].on');
+      got.speed = await num(p, 'speed');
+      assert((await num(p, 'avg')) === null, 'the average stays under «وقت»');
+      await p.evaluate(() => document.querySelector('#me-stats [data-act="mst-metric"][data-v="pages"]').click());
+      await p.waitForSelector('#me-stats [data-act="mst-metric"][data-v="pages"].on');
+      for (const k of Object.keys(want)) if (k !== 'bestLabel') assert(got[k] === want[k], `${k}: ${got[k]} ≠ ${want[k]}`);
+      // the label is two words; the best day's date is a tap away (the tile lights its gold bar and says it over the chart)
       const bestTxt = await p.$eval('#me-stats .mst-n[data-k="best"] small', (e) => e.textContent);
-      assert(bestTxt.includes(want.bestLabel), 'best day label: ' + bestTxt);
+      assert(bestTxt === 'أحسن يوم', 'best day label: ' + bestTxt);
+      await p.locator('#me-stats .mst-n[data-k="best"]').tap();
+      const bestRead = await p.textContent('#mst-read');
+      assert(bestRead.includes(want.bestLabel) && bestRead.includes('٤٠ صفحة'), 'best day tap: ' + bestRead);
+      assert(await p.$$eval('#me-stats .mst-bar.on.best', (x) => x.length) === 1, 'the tap lights the gold bar');
+      await p.locator('#me-stats .mst-n[data-k="best"]').tap(); // again: back to the total
+      assert((await p.textContent('#mst-read')).includes('١٠٠ صفحة'), 'second tap on the tile did not go back to the total');
       // the tiles follow the period: «السنة دي» counts the days of this year only
       await p.evaluate(() => document.querySelector('#me-stats [data-act="mst-period"][data-v="yr"]').click());
       await p.waitForSelector('#me-stats [data-act="mst-period"][data-v="yr"].on');
@@ -188,7 +203,7 @@ const cards = (p) => p.$$eval('.qn-list .qn', (x) => x.length);
         const best = ds.reduce((a, d) => (!a || d[1] > a[1] ? d : a), null);
         return { avg: L.num(Math.round(ds.reduce((t, d) => t + d[1], 0) / ds.length)), best: L.num(best[1]), label: L.dayShort(best[0]) };
       });
-      const gotY = { avg: await num(p, 'avg'), best: await num(p, 'best'), label: await p.$eval('#me-stats .mst-n[data-k="best"] small', (e) => e.textContent) };
+      const gotY = { avg: await num(p, 'avg'), best: await num(p, 'best'), label: await p.$eval('#me-stats .mst-n[data-k="best"]', (e) => e.dataset.tip) };
       assert(gotY.avg === wantY.avg && gotY.best === wantY.best && gotY.label.includes(wantY.label), 'this year: ' + JSON.stringify(gotY) + ' want ' + JSON.stringify(wantY));
       await p.evaluate(() => document.querySelector('#me-stats [data-act="mst-period"][data-v="d30"]').click());
       await p.waitForSelector('#me-stats [data-act="mst-period"][data-v="d30"].on');
@@ -226,6 +241,9 @@ const cards = (p) => p.$$eval('.qn-list .qn', (x) => x.length);
       read = await p.textContent('#mst-read');
       assert(read.includes('ساعتين و٣٠ دقيقة'), '12-week time total: ' + read);
       await p.click('#me-stats [data-act="mst-period"][data-v="yr"]');
+      // the year opens on pages too (owner, 2026-12-06): books are the second measure
+      await p.click('#me-stats [data-act="mst-metric"][data-v="books"]');
+      await p.waitForSelector('#me-stats [data-act="mst-metric"][data-v="books"].on');
       const yr = await p.$$eval('#me-stats .mst-bar', (x) => x.map((b) => +b.dataset.v));
       assert(yr.length === 12, '12 months: ' + yr.length);
       const month = await p.evaluate(() => +window.A.U.today().slice(5, 7));
@@ -242,15 +260,18 @@ const cards = (p) => p.$$eval('.qn-list .qn', (x) => x.length);
       await p.waitForSelector('.qn-entry');
       const t = await p.textContent('.qn-entry');
       assert(t.includes('٧٣ ملاحظة') && t.includes('القراءة سفر بلا حقائب'), 'entry card: ' + t.replace(/\s+/g, ' '));
+      // the latest quote's book is named under it (owner put it back, me-6b)
+      const src = await p.$eval('.qn-entry .qn-e-t > small', (e) => e.textContent.trim()).catch(() => '');
+      assert(src.length > 0, 'the notebook card names the quote\'s book');
       await p.click('[data-go="shelf"]');
       await p.click('[data-act="shelf-more"]');
       await p.click('.mi:has-text("دفتر اقتباساتي")');
       await until(p, 'notebook opened', () => window.A.V.state.route === 'quotes' && !!document.querySelector('.qn-shelf'));
       const nav = await p.$eval('.nav .nv.on', (e) => e.dataset.go);
       assert(nav === 'me', 'tab lit: ' + nav);
-      // by book first: the book and the removed one, as covers with their counts
-      const tiles = await p.$$eval('.qn-shelf .qn-bk', (x) => x.map((e) => e.querySelector('.qn-bk-n').textContent));
-      assert(tiles.length === 2 && tiles.includes('٧٢') && tiles.includes('١'), 'tiles: ' + tiles);
+      // by book first: the book and the removed one, as rows with their count pill («٧٢ ملاحظة») and kind dots that add up
+      const tiles = await p.$$eval('.qn-shelf .qn-bk', (x) => x.map((e) => e.dataset.n + '=' + [...e.querySelectorAll('.qk')].reduce((t, k) => t + +k.dataset.n, 0) + '|' + e.querySelector('.qn-bk-n').textContent));
+      assert(tiles.length === 2 && tiles.includes('72=72|٧٢ ملاحظة') && tiles.includes('1=1|ملاحظة واحدة'), 'tiles: ' + tiles);
       await p.click('.qn-views [data-v="all"]');
       await until(p, 'all of them', () => !!document.querySelector('.qn-list'));
     });
@@ -332,7 +353,12 @@ const cards = (p) => p.$$eval('.qn-list .qn', (x) => x.length);
       await p.waitForSelector('#me-stats');
       const h = await p.textContent('#me-stats h2');
       assert(h.includes('Reading stats'), 'title: ' + h);
-      assert((await num(p, 'avg')) === '25' && (await num(p, 'speed')) === '60' && (await num(p, 'best')) === '40', 'numbers in English');
+      assert((await num(p, 'avg')) === '25' && (await num(p, 'best')) === '40', 'numbers in English');
+      await p.evaluate(() => document.querySelector('#me-stats [data-act="mst-metric"][data-v="time"]').click());
+      await p.waitForSelector('#me-stats [data-act="mst-metric"][data-v="time"].on');
+      assert((await num(p, 'speed')) === '60', 'pages an hour in English');
+      await p.evaluate(() => document.querySelector('#me-stats [data-act="mst-metric"][data-v="pages"]').click());
+      await p.waitForSelector('#me-stats [data-act="mst-metric"][data-v="pages"].on');
       const xs = await p.$$eval('#me-stats .mst-bar', (x) => x.map((b) => b.getBoundingClientRect().x));
       assert(xs[0] < xs[29], 'in English the oldest day should be on the left');
       const total = await p.textContent('#mst-read');
@@ -369,12 +395,15 @@ const cards = (p) => p.$$eval('.qn-list .qn', (x) => x.length);
       assert((await num(b, 'avg')) === '٢٥' && (await num(b, 'best')) === '٤٠', 'numbers on the friend’s view');
       assert(!(await b.$('.qn-entry')), 'the notebook card shows on someone else’s profile');
       await b.click('#me-stats [data-act="mst-period"][data-v="yr"]');
+      // the year opens on «صفحات»; «كتب» is the second measure
+      await b.click('#me-stats [data-act="mst-metric"][data-v="books"]');
+      await b.waitForSelector('#me-stats [data-act="mst-metric"][data-v="books"].on');
       const yr = await b.$$eval('#me-stats .mst-bar', (x) => x.reduce((s, e) => s + +e.dataset.v, 0));
       assert(yr === 6, 'books in this year’s months as the friend sees them: ' + yr);
       // my own empty notebook
       await b.evaluate(() => window.A.V.go('quotes'));
       await b.waitForSelector('.quotes-page .empty');
-      assert((await b.textContent('.quotes-page .empty')).includes('اقتباس'), 'empty state explains how to add quotes');
+      assert((await b.textContent('.quotes-page .empty')).includes('بتظلّله'), 'empty state says where notes come from');
       await shot(b, 'me-quotes-empty', 'top');
     });
 

@@ -21,7 +21,7 @@ function loadPlaywright() {
 const { chromium } = loadPlaywright();
 const PDF = path.join(H.FIXTURES, 'arabic-40.pdf');
 const T = (ms) => new Promise((r) => setTimeout(r, ms));
-// the planner's tools (and «مقرتش فيه؟») fold behind «عدّل في الخطة» at the end of a portion's sheet
+// the planner's tools (and «مقرتش فيه؟») fold behind «عدّل الخطة» at the end of a portion's sheet
 const tools = async (p) => {
   await p.waitForSelector('.wsheet');
   const s = await p.$('.wsheet details.ws-more:not([open]) > summary');
@@ -108,16 +108,23 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       await closeAll(b);
     });
 
-    await step('The plan as a list: a row per portion with its pages and how many; the calendar shows the page counts; the choice stays', async () => {
+    await step('The plan as a list: a row per portion with its pages; the calendar shows the page counts; the choice stays', async () => {
       await closeAll(a);
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
       await a.waitForSelector('.wcal');
       const small = await a.$$eval('.wcal .wc-c:not(.cont) small', (x) => x.map((e) => e.textContent.trim()));
-      assert(small.length === 5 && small.every((t) => /ص$/.test(t)), 'page counts in the calendar: ' + small.join('|'));
+      // every portion's tile says its pages («٤ ص», owner 2026-11-27; book-r3-1); one far from the usual size in red
+      const [n, odd] = await a.evaluate((id) => { const { G, S } = window.A; const ws = G.wirds(S.books.get(id)); const t = G.typSize(ws); return [ws.length, ws.filter((w) => G.oddSize(w, t)).length]; }, bookId);
+      const oddN = await a.$$eval('.wcal .wc-c:not(.cont) small.odd', (x) => x.length);
+      assert(small.length === n && small.every((t) => /ص$/.test(t)) && oddN === odd, 'page counts in the calendar: ' + small.join('|') + ' / odd ' + oddN + ' of ' + odd);
       await a.click('.plan-views [data-v="list"]');
       await a.waitForSelector('.wlist .wl-r');
       const rows = await a.$$eval('.wlist .wl-r', (x) => x.map((e) => e.querySelector('.wl-t').textContent.replace(/\s+/g, ' ').trim()));
-      assert(rows.length === 5 && rows.every((r) => /ص .+–.+صفح/.test(r)), 'rows: ' + rows.join(' | '));
+      // one line a row (book-r2-6): the pages a day are in the header, the time in the portion's sheet; the portion the
+      // card above holds has no row of its own (book-r6-10): the card says its pages
+      const nowCard = await a.$eval('.wc-now', (e) => ({ w: e.dataset.w, t: e.textContent.replace(/\s+/g, ' ') }));
+      assert(rows.length === 4 && rows.every((r) => /^ص \S+–\S+/.test(r) && !/دقيق|دقايق/.test(r)), 'rows: ' + rows.join(' | '));
+      assert(!(await a.$(`.wlist .wl-r[data-w="${nowCard.w}"]`)) && /ص \S+–\S+/.test(nowCard.t), 'the card’s portion: ' + JSON.stringify(nowCard));
       await a.click('.wlist .wl-r[data-w="w2"]');
       await a.waitForSelector('.wsheet');
       await closeAll(a);
@@ -144,7 +151,8 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
           los.map((lo) => {
             const R = lo.getBoundingClientRect();
             let c = lo.nextElementSibling;
-            while (c && (c.classList.contains('wc-mo') || Math.abs(c.getBoundingClientRect().right - R.right) > 3)) c = c.nextElementSibling;
+            // the first row's names sit above the weekday letters (book-r3-6): the day under a name is the first tile below it
+            while (c && (c.classList.contains('wc-mo') || c.classList.contains('wc-h') || Math.abs(c.getBoundingClientRect().right - R.right) > 3)) c = c.nextElementSibling;
             return { t: lo.textContent.trim(), w: Math.round(R.width), day: c ? (c.querySelector('.wc-d') || {}).textContent : '' };
           }),
         );
@@ -155,7 +163,7 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       }
     });
 
-    await step('«التقدّم»: the key\'s «دلوقتي» is an empty cell ringed in gold, «الأول» a finished (green) one ringed in gold', async () => {
+    await step('«التقدّم»: the key\'s «النهارده» is an empty cell ringed in lapis, «الأول» a finished (green) one ringed in gold', async () => {
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'people' }), bookId);
       await a.waitForSelector('.legend .first');
       const k = await a.evaluate(() => {

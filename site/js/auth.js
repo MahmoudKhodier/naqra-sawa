@@ -30,9 +30,19 @@
     return { pages, away, ink, rx };
   };
 
-  const shell = (inner) => `<div class="onboard"><div class="ob-art" aria-hidden="true"><span class="star8 gold big"></span><span class="star8 lapis"></span><span class="star8 jade sm"></span><span class="star8 rubric xs"></span></div>
-    <div class="ob-card">${inner}</div></div>`;
+  // o.chars: three of the app's characters sit on the card's top edge (sign-in, circles); no words
+  const CHARS = ['🦊', '🦉', '🐢'];
+  const seat = () => `<div class="ob-chars" aria-hidden="true">${CHARS.map((e) => (A.Lot ? `<i class="lot" data-lot="${A.Lot.code(e)}" data-key="obc-${A.Lot.code(e)}" data-fb="${e}"></i>` : `<span>${e}</span>`)).join('')}</div>`;
+  // o.top: the theme and language buttons, in the page's top corner (not on the card)
+  const shell = (inner, o = {}) => `<div class="onboard${o.chars ? ' has-chars' : ''}">${o.top ? topBtns() : ''}<div class="ob-art" aria-hidden="true"><span class="star8 gold big"></span><span class="star8 lapis"></span><span class="star8 jade sm"></span><span class="star8 rubric xs"></span></div>
+    <div class="ob-card">${o.chars ? seat() : ''}${inner}</div>${o.after ? `<div class="ob-after">${o.after}</div>` : ''}</div>`;
+  const paint = (html) => {
+    app().innerHTML = html;
+    if (A.Lot) A.Lot.mount(app());
+  };
   const topBtns = () => `<div class="ob-top">${A.V.themeBtn('data-auth="theme"')}<button class="ib lang" data-auth="lang" aria-label="${L('English', 'العربية')}">${L('EN', 'ع')}</button></div>`;
+  // the join screen (v-home.js, V.screens.onboard) has the same two buttons in the same corner (first-o-1)
+  Auth.topBtns = topBtns;
 
   /* Invite links look like …/#join-abc123def456; an invite to one book: …/?b=<book id>#join-abc123def456 (the book
      before the hash, so older apps still read the code). The book waits in pendingJoinBook with the code. */
@@ -54,31 +64,30 @@
   /* ---------- sign in ---------- */
   Auth.signIn = (state = {}) => {
     const invited = !!U.store.get('pendingJoin', null);
-    app().innerHTML = shell(`${topBtns()}
-      <small class="eyebrow">${invited ? L('عندك دعوة لحلقة قراءة 🎉', 'You have an invitation to a reading circle 🎉', 'لديك دعوة إلى حلقة قراءة 🎉') : L('حلقة قراءة لصحابك وعيلتك', 'A reading circle for friends and family', 'حلقة قراءة لأصدقائك وعائلتك')}</small>
+    paint(shell(`
       <h1>${L('نقرأ سوا', 'Read Together')}</h1>
+      <small class="eyebrow">${invited ? L('عندك دعوة لحلقة قراية 🎉', 'You have an invitation to a reading circle 🎉', 'لديك دعوة إلى حلقة قراءة 🎉') : L('حلقة قراية لصحابك وعيلتك', 'A reading circle for friends and family', 'حلقة قراءة لأصدقائك وعائلتك')}</small>
       ${state.sent
-        ? `<p class="lead">${L('بعتنالك كود من ٦ أرقام على', 'We sent a 6-digit code to', 'أرسلنا رمزًا من ٦ أرقام إلى')} <b class="ob-mail" dir="ltr">${esc(state.email)}</b></p>
+        ? `<p class="lead">${L('بعتنا الكود على', 'Code sent to', 'أرسلنا الرمز إلى')} <b class="ob-mail" dir="ltr">${esc(state.email)}</b></p>
           <form id="auth-code" class="ob-form">
             <label for="auth-otp">${L('اكتب الكود', 'Type the code', 'اكتب الرمز')}</label>
             <div class="otp-box">
               <input id="auth-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required dir="ltr" class="otp" spellcheck="false" aria-describedby="auth-otp-help">
               <div class="otp-cells" aria-hidden="true">${'<i></i>'.repeat(6)}</div>
             </div>
-            <button class="btn big full" type="submit">${L('ادخل', 'Sign in')}</button>
-            <p class="muted sm" id="auth-otp-help">${P.native
-              // the email's link can't sign in the Android app (it opens the browser, which never asked for it): the code only
-              ? L('ملقتش الإيميل؟ بص في الرسايل المزعجة (<bdi>Spam</bdi>).', "Can't find it? Check spam.", 'لم تجد الرسالة؟ ابحث في الرسائل المزعجة (<bdi>Spam</bdi>).')
-              : L('ملقتش الإيميل؟ بص في الرسايل المزعجة (<bdi>Spam</bdi>)، أو دوس على اللينك اللي فيه.', "Can't find it? Check spam, or tap the link in the email.", 'لم تجد الرسالة؟ ابحث في الرسائل المزعجة (<bdi>Spam</bdi>)، أو اضغط الرابط الذي فيها.')}</p>
+            <button class="btn big full wait" type="submit">${L('ادخل', 'Sign in')}</button>
             <div class="row-btns"><button type="button" class="btn ghost sm" data-auth="back">${L('غيّر الإيميل', 'Change email', 'غيّر البريد الإلكتروني')}</button><button type="button" class="btn ghost sm" data-auth="resend" id="auth-resend">${L('ابعت تاني', 'Resend', 'أعد الإرسال')}</button></div>
+            <p class="muted sm ob-help" id="auth-otp-help">${P.native
+              // the email's link can't sign in the Android app (it opens the browser, which never asked for it): the code only
+              ? L('مش لاقيه؟ بص في الرسايل المزعجة.', "Can't find it? Check spam.", 'لم تجده؟ ابحث في الرسائل المزعجة.')
+              : L('مش لاقيه؟ بص في الرسايل المزعجة، أو دوس اللينك اللي فيه.', "Can't find it? Check spam, or tap the link in it.", 'لم تجده؟ ابحث في الرسائل المزعجة، أو اضغط الرابط الذي فيه.')}</p>
           </form>`
-        : `<p class="lead">${L('ادخل بإيميلك وهنبعتلك كود صغير — من غير باسورد.', "Sign in with your email and we'll send you a short code — no password.", 'ادخل ببريدك الإلكتروني وسنرسل إليك رمزًا قصيرًا — دون كلمة مرور.')}</p>
-          <form id="auth-email" class="ob-form">
-            <label for="auth-mail">${L('الإيميل', 'Email', 'البريد الإلكتروني')}</label>
+        : `<form id="auth-email" class="ob-form">
+            <label for="auth-mail">${L('إيميلك', 'Your email', 'بريدك الإلكتروني')}</label>
             <input id="auth-mail" type="email" inputmode="email" autocomplete="email" required dir="ltr" value="${esc(state.email || '')}" placeholder="name@example.com">
-            <button class="btn big full" type="submit">${L('ابعتلي الكود', 'Send me a code', 'أرسل لي الرمز')}</button>
+            <button class="btn big full${state.email ? '' : ' wait'}" type="submit">${L('ابعتلي الكود', 'Send me a code', 'أرسل لي الرمز')}</button>
           </form>`}
-      <p class="err-t" id="auth-err" hidden></p>`);
+      <p class="err-t" id="auth-err" hidden></p>`, { chars: true, top: true }));
     const f = app().querySelector('form');
     otpDraw();
     setTimeout(() => f.querySelector('input').focus(), 50);
@@ -104,6 +113,22 @@
     const v = e.target.value.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '').slice(0, 10);
     if (v !== e.target.value) e.target.value = v;
     otpDraw();
+  });
+  /* climb 52 r7: a form's button rests in the quiet «not yet» look (.wait: a soft surface, grey words, a shallow lip)
+     while its box is empty, and turns into the blue button once it holds something to send: an email, six digits of
+     the code, an invite, a circle's name. It still works the same when tapped (the form asks for what is missing). */
+  const READY = { 'auth-mail': (i) => /\S+@\S+\.\S+/.test(i.value), 'auth-otp': (i) => i.value.length >= 6, 'cj-code': (i) => !!i.value.trim(), 'cn-name': (i) => !!i.value.trim() };
+  document.addEventListener('input', (e) => {
+    const ok = READY[e.target.id];
+    const btn = ok && e.target.form && e.target.form.querySelector('button:not([type=button])');
+    if (btn) btn.classList.toggle('wait', !ok(e.target));
+  });
+  // the invite box: the page's direction while empty (its placeholder on the page's side), left-to-right once a link
+  // or code is in it
+  document.addEventListener('input', (e) => {
+    if (e.target.id !== 'cj-code') return;
+    if (e.target.value) e.target.dir = 'ltr';
+    else e.target.removeAttribute('dir');
   });
   document.addEventListener('focusin', (e) => e.target.id === 'auth-otp' && otpDraw());
   document.addEventListener('focusout', (e) => e.target.id === 'auth-otp' && setTimeout(otpDraw));
@@ -176,6 +201,7 @@
       else A.V.toggleTheme();
       if (document.getElementById('auth-email') || document.getElementById('auth-code')) Auth.signIn(authState);
       else if (document.querySelector('.circles-pick')) Auth.circlesScreen(Auth._circles || []);
+      else if (document.querySelector('.onboard.join') && V.redrawJoin) V.redrawJoin();
     } else if (a === 'back') {
       authState = { email: authState.email };
       Auth.signIn(authState);
@@ -263,12 +289,12 @@
      phone already, «بعدين» opens them (the invite is tried again on the next open). */
   Auth.joinRetry = () => {
     const mine = (U.store.get('circles:' + Auth.uid, null) || []).length;
-    app().innerHTML = shell(`${topBtns()}<div class="join-retry">
-      <small class="eyebrow">${L('عندك دعوة لحلقة قراءة 🎉', 'You have an invitation to a reading circle 🎉', 'لديك دعوة إلى حلقة قراءة 🎉')}</small>
+    app().innerHTML = shell(`<div class="join-retry">
+      <small class="eyebrow">${L('عندك دعوة لحلقة قراية 🎉', 'You have an invitation to a reading circle 🎉', 'لديك دعوة إلى حلقة قراءة 🎉')}</small>
       <h1>${L('مفيش نت', 'No connection', 'لا يوجد اتصال')}</h1>
       <p class="lead">${netLine()} ${L('أول ما النت يرجع دوس «جرّب تاني».', 'Tap “Try again” once you are back online.', 'اضغط «حاول مجددًا» حين يعود الاتصال.')}</p>
       <div class="row-btns end">${mine ? `<button type="button" class="btn ghost" data-auth="join-later">${L('بعدين', 'Later', 'لاحقًا')}</button>` : ''}${retryBtn('btn')}</div>
-    </div>`);
+    </div>`, { top: true });
   };
 
   /* An invite link opened in a tab that's already open only changes the hash. */
@@ -284,22 +310,19 @@
   /* ---------- circles ---------- */
   Auth.circlesScreen = (circles) => {
     Auth._circles = circles;
-    app().innerHTML = shell(`${topBtns()}
+    paint(shell(`
       <div class="circles-pick">
-      <small class="eyebrow">${L('أهلا بيك 👋', 'Welcome 👋', 'أهلًا بك 👋')}</small>
       <h1>${L('الحلقات', 'Circles')}</h1>
-      <p class="lead">${L('الحلقة هي الناس اللي بتقرأ معاهم: صحابك أو عيلتك.', 'A circle is the people you read with: friends or family.', 'الحلقة هي من تقرأ معهم: أصدقاؤك أو عائلتك.')}</p>
       ${circles.length ? `<div class="clist">${circles.map((c) => `<button class="citem" data-auth="pick" data-id="${esc(c.id)}"><span class="star8 sm ${c.role === 'owner' ? 'gold' : 'lapis'}"></span><b dir="auto">${esc(c.name)}</b><small>${{ owner: L('صاحب الحلقة', 'Owner'), admin: L('مشرف', 'Admin'), member: L('عضو', 'Member') }[c.role] || ''}</small></button>`).join('')}</div>` : ''}
       <form id="circle-join" class="ob-form">
-        <label for="cj-code">${L('عندك لينك أو كود دعوة؟', 'Have an invite link or code?', 'لديك رابط أو رمز دعوة؟')}</label>
-        <div class="row"><input id="cj-code" dir="ltr" autocomplete="off" placeholder="${L('الصق اللينك أو الكود', 'Paste the link or code', 'الصق الرابط أو الرمز')}"><button class="btn">${L('ادخل', 'Join', 'انضم')}</button></div>
+        <label for="cj-code">${L('عندك دعوة؟', 'Have an invite?', 'لديك دعوة؟')}</label>
+        <div class="row"><input id="cj-code" autocomplete="off" placeholder="${L('الصق اللينك أو الكود', 'Paste the link or code', 'الصق الرابط أو الرمز')}"><button class="btn wait">${L('ادخل', 'Join', 'انضم')}</button></div>
       </form>
       <form id="circle-new" class="ob-form">
-        <label for="cn-name">${L('أو اعمل حلقة جديدة', 'Or start a new circle', 'أو أنشئ حلقة جديدة')}</label>
-        <div class="row"><input id="cn-name" dir="auto" maxlength="60" placeholder="${L('مثلا: حلقة العيلة', 'e.g. Family circle', 'مثلًا: حلقة العائلة')}" required><button class="btn ghost">${L('اعمل', 'Create', 'أنشئ')}</button></div>
+        <label for="cn-name">${L('أو حلقة جديدة', 'Or a new circle', 'أو حلقة جديدة')}</label>
+        <div class="row"><input id="cn-name" dir="auto" maxlength="60" placeholder="${L('مثلا: حلقة العيلة', 'e.g. Family circle', 'مثلًا: حلقة العائلة')}" required><button class="btn wait">${L('اعمل', 'Create', 'أنشئ')}</button></div>
       </form>
-      <div class="row-btns end"><button class="btn ghost sm" data-auth="signout">${icon('logout', 'flip-rtl')}${L('خروج', 'Sign out')}</button></div>
-      </div>`);
+      </div>`, { chars: true, top: true, after: `<button class="btn ghost sm ob-out" data-auth="signout">${icon('logout', 'flip-rtl')}${L('خروج', 'Sign out')}</button>` }));
   };
 
   /* After sign-in: join pending invite, pick a circle, open it, start the app. */
@@ -385,7 +408,11 @@
   V.memberMenu = (uid) => {
     const myRole = P.role();
     const theirRole = P.role(uid);
-    const items = [{ ic: 'user', t: L(`ملف ${esc(D.name(uid))}`, `${esc(D.name(uid))}'s profile`), fn: () => V.go('me', { uid }) }];
+    // circle-r6-9: someone reading now: the book's title under «ملف …» (the members row shows only «📖 ص ١٩»)
+    const rd = D.readingNow ? D.readingNow().find((x) => x.uid === uid) : null;
+    const rdb = rd && S.books.get(rd.b);
+    const rdLine = rdb ? `<small class="mi-sub">${L('في القراية:', 'Reading:', 'في القراءة:')} <bdi>${esc(rdb.title)}</bdi>${rd.p ? ` ${L(`ص ${L.num(rd.p)}`, `p. ${rd.p}`, `ص ${L.num(rd.p)}`)}` : ''}</small>` : '';
+    const items = [{ ic: 'user', t: L(`ملف ${esc(D.name(uid))}`, `${esc(D.name(uid))}'s profile`) + rdLine, fn: () => V.go('me', { uid }) }];
     if (uid !== S.me && myRole === 'owner' && theirRole !== 'owner')
       items.push(theirRole === 'admin'
         ? { ic: 'user', t: L('شيل الإشراف', 'Remove admin', 'إلغاء الإشراف'), fn: async () => { await P.setRole(A.CIRCLE.id, uid, 'member').catch(() => U.toast(L('ماتعملش', 'Failed', 'تعذّر ذلك'), 'warn')); P.resync(); } }
@@ -412,12 +439,15 @@
     const role = P.role ? P.role() : '';
     const installable = !!Auth.installPrompt;
     const apk = P.cfg.apkUrl;
-    return `<div class="set-row"><span>${icon('users')}${L('الحلقة', 'Circle')}: <b dir="auto">${esc((P.circle && P.circle().name) || c.name || '')}</b></span><div class="row-btns" style="margin:0"><button class="btn ghost sm" data-act="circle-menu">${L('بدّل', 'Switch', 'تبديل')}</button>${role ? `<button class="btn ghost sm" data-act="leave-circle">${L('اخرج منها', 'Leave', 'غادرها')}</button>` : ''}</div></div>
+    // the circle's name is the row's label (the page is «الحلقة» already) with «بدّل» beside it; leaving is a
+    // row of its own under it (a red-tinted door tile and its words; the whole row is the button)
+    return `<div class="set-row set-circ"><span>${icon('users')}<b dir="auto">${esc((P.circle && P.circle().name) || c.name || '')}</b></span><button class="btn ghost sm" data-act="circle-menu">${L('بدّل', 'Switch', 'تبديل')}</button></div>
+      ${role ? `<div class="set-row set-circ-out"><button type="button" class="set-leave-b" data-act="leave-circle"><i class="set-ti" aria-hidden="true">${icon('logout', 'flip')}</i><span>${L('اخرج من الحلقة', 'Leave the circle', 'غادر الحلقة')}</span></button></div>` : ''}
       ${V.reminderSettings ? V.reminderSettings() : ''}
       ${V.exportSheet && D.canWrite() ? `<div class="set-row"><span>${icon('note')}<span>${L('ملاحظاتي', 'My notes', 'ملاحظاتي')}<small class="muted">${L('نسخة احتياطية ترجّع بيها كل حاجة، أو استورد من نسخة أو Kindle', 'A backup that brings everything back, or import from one or a Kindle', 'نسخة احتياطية تستعيد بها كل شيء، أو استورد من نسخة أو Kindle')}</small></span></span><div class="row-btns" style="margin:0"><button class="btn ghost sm" data-act="set-backup">${L('نسخة احتياطية', 'Backup', 'نسخة احتياطية')}</button><button class="btn ghost sm" data-act="qn-import">${L('استورد', 'Import', 'استورد')}</button></div></div>` : ''}
       ${A.Upd ? A.Upd.settingsRow() : ''}
       ${installable ? `<div class="set-row"><span>${icon('download')}${L('ثبّت التطبيق على موبايلك', 'Install the app on this device', 'ثبّت التطبيق على جهازك')}</span><button class="btn sm" data-act="install">${L('ثبّت', 'Install')}</button></div>` : ''}
-      ${apk && !P.native ? `<div class="set-row"><span>${icon('download')}${L('تطبيق أندرويد (APK)', 'Android app (APK)')}</span><a class="btn ghost sm" href="${esc(apk)}" target="_blank" rel="noopener">${L('نزّل', 'Download', 'تنزيل')}</a></div>` : ''}
+      ${apk && !P.native ? `<div class="set-row"><span>${icon('download')}${L('تطبيق أندرويد', 'Android app', 'تطبيق أندرويد')}</span><a class="btn ghost sm" href="${esc(apk)}" target="_blank" rel="noopener">${L('نزّل', 'Download', 'تنزيل')}</a></div>` : ''}
       <div class="set-row"><span>${icon('user')}<span dir="ltr">${esc(Auth.email || '')}</span></span><button class="btn ghost sm" data-auth="signout">${L('خروج', 'Sign out')}</button></div>`;
   };
   const leave = async (heir) => {

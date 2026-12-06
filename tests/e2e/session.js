@@ -89,6 +89,19 @@ const majlis = async (p, bid) => {
   await p.waitForSelector('.seg-chat [data-send]');
   await T(300);
 };
+// «جلسة جديدة» lives in the circle's ⋯ (climb 52; it was «＋ جلسة» above the chat): is it there (the menu closes again)
+const hasNew = async (p) => {
+  await p.click('.circle-head [data-act="circle-more"]');
+  await p.waitForSelector('.menu-sheet');
+  const has = !!(await p.$('.menu-sheet .mi.sess-new'));
+  await closeAll(p);
+  return has;
+};
+const tapNew = async (p) => {
+  await p.click('.circle-head [data-act="circle-more"]');
+  await p.waitForSelector('.menu-sheet .mi.sess-new');
+  await p.click('.menu-sheet .mi.sess-new');
+};
 const sess = (p) => p.evaluate(() => [...window.A.S.sessions.values()].map((s) => JSON.parse(JSON.stringify(s))));
 // the stand-in APK: LocalNotifications logs its calls (native.js's pattern), no inbox plugin (no ask sheet)
 function nativeStub() {
@@ -179,9 +192,9 @@ const laterToday = (p) =>
 
     await step('A member who can\'t plan sees no «＋ جلسة» (stream, filter, book ⋯), and the database refuses one', async () => {
       await majlis(b);
-      assert(!(await b.$('[data-act="sess-new"]')), '«＋ جلسة» in the stream');
+      assert(!(await hasNew(b)), '«جلسة جديدة» in the stream');
       await majlis(b, bid);
-      assert(!(await b.$('[data-act="sess-new"]')), '«＋ جلسة» with the filter');
+      assert(!(await hasNew(b)), '«جلسة جديدة» with the filter');
       await closeAll(b);
       await b.evaluate((id) => window.A.V.go('book-' + id), bid);
       await b.waitForSelector('.bp-actions [data-act="book-menu"]');
@@ -207,8 +220,7 @@ const laterToday = (p) =>
 
     await step('The planner makes one from «المجلس» «＋ جلسة»: the sheet (the voice room link by default)', async () => {
       await majlis(a);
-      await a.waitForSelector('[data-act="sess-new"]');
-      await a.click('[data-act="sess-new"]');
+      await tapNew(a);
       await a.waitForSelector('#ss-form');
       await a.selectOption('#ss-b', bid);
       const f = await a.evaluate(() => ({ url: document.getElementById('ss-url').value, books: document.querySelectorAll('#ss-b option').length, w: document.querySelectorAll('#ss-w option').length }));
@@ -503,7 +515,7 @@ const laterToday = (p) =>
 
     await step('Saving waits for the write: a failed one keeps the sheet and what was typed (no «✓»), the next try closes it', async () => {
       await majlis(a);
-      await a.click('[data-act="sess-new"]');
+      await tapNew(a);
       await a.waitForSelector('#ss-form');
       if (await a.$('#ss-b')) await a.selectOption('#ss-b', bid);
       await a.fill('#ss-note', 'جلسة النت الواقع');
@@ -537,9 +549,9 @@ const laterToday = (p) =>
       await until(a, 'both done', ([x, y]) => window.A.S.books.get(x).status === 'done' && window.A.S.books.get(y).status === 'done', [bid, bid2], 20000);
       await majlis(a);
       await T(300);
-      assert(!(await a.$('[data-act="sess-new"]')), '«＋ جلسة» with every book finished');
+      assert(!(await hasNew(a)), '«جلسة جديدة» with every book finished');
       await majlis(a, bid);
-      assert(!(await a.$('[data-act="sess-new"]')), '«＋ جلسة» under a finished book\'s filter');
+      assert(!(await hasNew(a)), '«جلسة جديدة» under a finished book\'s filter');
       return 'hidden';
     });
 

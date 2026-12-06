@@ -47,7 +47,8 @@ const closeAll = async (p) => {
   await p.evaluate(() => window.A.V.sheets.slice().forEach((s) => s.close()));
   await T(300);
 };
-const quests = (p) => p.evaluate(() => window.A.Q.list().map((x) => ({ id: x.id, text: x.text.replace(/<[^>]+>/g, ''), done: x.done, have: x.have, need: x.need, bonus: x.bonus, swappable: x.swappable })));
+const quests = (p) => p.evaluate(() => window.A.Q.list().map((x) => ({ id: x.id, text: x.text.replace(/<[^>]+>/g, ''), book: x.book, done: x.done, have: x.have, need: x.need, bonus: x.bonus, swappable: x.swappable, act: x.act })));
+const raw = (p) => p.evaluate(() => window.A.Q.state().list);
 
 (async () => {
   const env = await H.start();
@@ -87,57 +88,76 @@ const quests = (p) => p.evaluate(() => window.A.Q.list().map((x) => ({ id: x.id,
       });
     });
 
-    await step('The reading quest is my portion; three quests and a bonus', async () => {
+    await step('The reading quest: «خلّص ورد النهارده» (no book, no portion number), counting my portion; three quests and a bonus', async () => {
       await a.evaluate(() => window.A.Q._reset());
       const q = await quests(a);
       assert(q.length === 4 && q.filter((x) => x.bonus).length === 1, 'quests: ' + JSON.stringify(q));
-      assert(q[0].id === 'wird' && /الورد ١/.test(q[0].text) && /ص ٨/.test(q[0].text) && q[0].need === 8, 'reading quest: ' + JSON.stringify(q[0]));
+      // picked from my portion (kept so for older apps), said about no one book (owner, 2026-12-06)
+      const r = await raw(a);
+      assert(r[0].k === 'wird' && r[0].b === bookId && r[0].w === 'w1' && r[0].any === 1, 'stored: ' + JSON.stringify(r[0]));
+      assert(q[0].id === 'wird' && q[0].text === 'خلّص ورد النهارده' && !q[0].book && q[0].need === 8, 'reading quest: ' + JSON.stringify(q[0]));
+      assert(q[0].act && q[0].act.read === bookId, 'tap: ' + JSON.stringify(q[0].act));
       return q.map((x) => x.text).join(' | ');
     });
 
-    await step('A question and a highlight from Sara: the people quest is about them', async () => {
+    await step('Questions and highlights from Sara: the people quest is picked from them, its words name no one', async () => {
+      // two of each, so the next step can do the one that wasn't picked
       const ids = await b.evaluate(async (bid) => {
         const { D, S, U } = window.A;
-        const q = D.newId(), h = D.newId();
+        const q = D.newId(), h = D.newId(), q2 = D.newId(), h2 = D.newId();
         await D.set(`notes/${q}`, { b: bid, page: 3, kind: 'q', text: 'ليه الكاتب بدأ كده؟', rect: null, by: S.me, at: U.nowIso(), wid: 'w1', likes: {}, replies: {} });
         await D.set(`notes/${h}`, { b: bid, page: 4, kind: 'hl', text: '', rect: { x: 0.1, y: 0.2, w: 0.5, h: 0.04 }, by: S.me, at: U.nowIso(), wid: 'w1', likes: {}, replies: {} });
-        return { q, h };
+        await D.set(`notes/${q2}`, { b: bid, page: 2, kind: 'q', text: 'مين البطل هنا؟', rect: null, by: S.me, at: U.nowIso(), wid: 'w1', likes: {}, replies: {} });
+        await D.set(`notes/${h2}`, { b: bid, page: 2, kind: 'hl', text: '', rect: { x: 0.1, y: 0.5, w: 0.5, h: 0.04 }, by: S.me, at: U.nowIso(), wid: 'w1', likes: {}, replies: {} });
+        return { q, h, q2, h2 };
       }, bookId);
-      await until(a, 'notes arrived', (x) => window.A.S.notes.has(x.q) && window.A.S.notes.has(x.h), ids);
+      await until(a, 'notes arrived', (x) => Object.values(x).every((id) => window.A.S.notes.has(id)), ids);
       // «من غير حرق»: notes on pages I haven't reached are not quests; I've read up to p. 4
       await a.evaluate((bid) => window.A.D.saveProg(bid, (c) => ({ seen: window.A.U.rangesAdd(c.seen, [1, 2, 3, 4]) })), bookId);
       await a.evaluate(() => window.A.Q._reset());
       const q = await quests(a);
       const people = q[1];
-      assert(['answer', 'react'].includes(people.id) && /سارة/.test(people.text) && /ص [٣٤]/.test(people.text), 'people quest: ' + JSON.stringify(people));
+      const words = { answer: 'ردّ على سؤال من أسئلة الحلقة', react: 'علّق أو اتفاعل مع إضافة من صحابك' };
+      const sara = Object.values(ids);
+      let r = await raw(a);
+      assert(['answer', 'react'].includes(people.id) && people.text === words[people.id] && !/سارة|ص [٠-٩]/.test(people.text) && !people.book, 'people quest: ' + JSON.stringify(people));
+      assert(sara.includes(r[1].nid) && r[1][people.id === 'answer' ? 'a0' : 'r0'] === 0, 'stored: ' + JSON.stringify(r[1]));
+      assert(people.act && people.act.note === r[1].nid, 'tap: ' + JSON.stringify(people.act));
       assert(people.swappable, 'not swappable');
-      // swap it: the other one about Sara comes, and there are no more swaps today
+      // swap it: the other kind comes, and there are no more swaps today
       await a.evaluate(() => window.A.V.actions.quests());
       await a.waitForSelector('.sheet .qlist [data-act="quest-swap"][data-i="1"]');
       await a.click('.sheet .qlist [data-act="quest-swap"][data-i="1"]');
       await T(400);
       const q2 = await quests(a);
+      r = await raw(a);
       assert(q2[1].id !== people.id, `swap kept ${people.id}`);
-      assert(['answer', 'react'].includes(q2[1].id) && /سارة/.test(q2[1].text), 'swapped to: ' + JSON.stringify(q2[1]));
+      assert(['answer', 'react'].includes(q2[1].id) && q2[1].text === words[q2[1].id] && sara.includes(r[1].nid), 'swapped to: ' + JSON.stringify(q2[1]) + ' ' + JSON.stringify(r[1]));
       assert(!(await a.$('.sheet .qlist [data-act="quest-swap"]')), 'a second swap is offered');
       await closeAll(a);
       ctx.ids = ids;
       return `${people.id} → ${q2[1].id}`;
     });
 
-    await step('Tapping a quest takes you there; doing it ticks it', async () => {
+    await step('Tapping a quest opens the one picked; doing another one of its kind ticks it too', async () => {
       const q = await quests(a);
       const i = 1;
+      const picked = (await raw(a))[i].nid;
       await a.evaluate(() => window.A.V.actions.quests());
       await a.click(`.sheet .qlist [data-act="quest-go"][data-i="${i}"]`);
       if (q[i].id === 'answer' || q[i].id === 'react') {
         await a.waitForSelector('#nt-replies', { timeout: 6000 });
+        assert(q[i].act && q[i].act.note === picked, 'tap: ' + JSON.stringify(q[i].act));
         await closeAll(a);
+        // not the one picked: any friend's question / mark counts
+        const other = q[i].id === 'answer' ? (picked === ctx.ids.q ? ctx.ids.q2 : ctx.ids.q) : picked === ctx.ids.h ? ctx.ids.h2 : ctx.ids.h;
+        await T(600);
+        assert(!(await quests(a))[i].done, 'done before doing it');
         await a.evaluate(async ({ id, nid }) => {
           const { D, S, U } = window.A;
           if (id === 'answer') await D.update(`notes/${nid}`, { replies: { [D.newId()]: { by: S.me, text: 'عشان يشدّنا', at: U.nowIso() } } });
           else await D.update(`notes/${nid}`, { likes: { [S.me]: U.nowIso() } });
-        }, { id: q[i].id, nid: q[i].id === 'answer' ? ctx.ids.q : ctx.ids.h });
+        }, { id: q[i].id, nid: other });
       } else if (q[i].id === 'cheerU') {
         await T(800);
       } else {
@@ -208,7 +228,7 @@ const quests = (p) => p.evaluate(() => window.A.Q.list().map((x) => ({ id: x.id,
         await D.privUpdate((c) => Object.assign(c, { questOk: null, quests: keep }));
         return out;
       }, ctx.ids);
-      assert(/علّق أو اتفاعل مع/.test(t[0]) && !/قلب/.test(t[0]), 'react quest: ' + t[0]);
+      assert(t[0] === 'علّق أو اتفاعل مع إضافة من صحابك' && !/قلب|سارة/.test(t[0]), 'react quest: ' + t[0]);
       // Sara isn't behind here, so the kept quest is said as it stands («على القراية», round 36)
       assert(/شجّع .*سارة.* على (الورد المتأخر|القراية)/.test(t[1]) && !/عنده|عندها/.test(t[1]), 'cheer quest: ' + t[1]);
       return t.join(' | ');
@@ -239,7 +259,7 @@ const quests = (p) => p.evaluate(() => window.A.Q.list().map((x) => ({ id: x.id,
     await step('English and no console errors', async () => {
       await a.evaluate(() => window.A.L.set('en'));
       const q = await quests(a);
-      assert(/portion 1|Finish portion|pages/.test(q[0].text), 'English: ' + q[0].text);
+      assert(q[0].text === 'Finish a portion today', 'English: ' + q[0].text);
       const errs = [...(a.__errors || []), ...(b.__errors || [])].filter((e) => !/favicon|fonts|404/.test(e));
       assert(!errs.length, errs.slice(0, 4).join('\n'));
     });

@@ -51,10 +51,15 @@
       .then(([lottie, txt]) => {
         if (!el.isConnected && !o.detached) return null;
         el.textContent = '';
-        const a = lottie.loadAnimation({ container: el, renderer: 'svg', loop: o.loop !== false, autoplay: false, animationData: JSON.parse(txt), rendererSettings: { preserveAspectRatio: 'xMidYMid meet', progressiveLoad: true } });
+        const json = JSON.parse(txt);
+        // o.frame 'rest': the frame the file marks as the whole glyph (Noto's «rest» marker), else the first
+        const restAt = ((json.markers || []).find((m) => m.cm === 'rest') || {}).tm || 0;
+        const frame = o.frame === 'rest' ? restAt : o.frame;
+        const a = lottie.loadAnimation({ container: el, renderer: 'svg', loop: o.loop !== false, autoplay: false, animationData: json, rendererSettings: { preserveAspectRatio: 'xMidYMid meet', progressiveLoad: true } });
+        a._rest = restAt;
         if (o.speed) a.setSpeed(o.speed);
-        if (reduced() && o.loop !== false) a.goToAndStop(Math.floor(a.totalFrames / 2), true);
-        else if (o.frame != null) a.goToAndStop(o.frame, true);
+        if (reduced() && o.loop !== false) a.goToAndStop(o.frame === 'rest' ? restAt : Math.floor(a.totalFrames / 2), true);
+        else if (frame != null) a.goToAndStop(frame, true);
         else if (o.autoplay !== false) a.play();
         if (o.once) a.addEventListener('complete', () => o.once(a));
         if (!o.keep) live.add({ a, el }); // one-off players: destroyed as soon as their element is gone
@@ -114,14 +119,23 @@
         el.textContent = el.dataset.fb;
         el.classList.add('lot-wait');
       }
-      Lot.play(el, code, { fallback: el.dataset.fb || '', frame: still ? +el.dataset.still || 30 : null, keep: !!el.dataset.key }).then((a) => {
+      Lot.play(el, code, { fallback: el.dataset.fb || '', frame: still ? (el.dataset.still === 'rest' ? 'rest' : +el.dataset.still || 30) : null, keep: !!el.dataset.key }).then((a) => {
         el.classList.remove('lot-wait');
         if (!a) return;
         r.anim = a;
         r.svg = el.querySelector('svg');
+        el._lot = r;
         watch(el, r);
       });
     }
+  };
+  /* A still one (data-still="rest") plays its loop from the whole glyph while pointed at, and rests there again
+     after (the reaction bar: the cell under the finger or the mouse). Reduced motion: it stays still. */
+  Lot.wake = (el, on) => {
+    const r = el && el._lot;
+    if (!r || !r.anim) return;
+    if (on && !reduced()) r.anim.goToAndPlay(r.anim._rest || 0, true);
+    else r.anim.goToAndStop(r.anim._rest || 0, true);
   };
   // animations whose screen is gone: destroyed after ~20 s (coming back sooner reuses them)
   setInterval(() => {

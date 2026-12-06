@@ -90,7 +90,7 @@ const inkCards = (p) =>
   p.$$eval('#news-list .ncard.k-ink', (cs) =>
     cs.map((c) => ({
       who: (c.querySelector('.nc-who b') || {}).textContent || '',
-      sub: ((c.querySelector('.nc-who small') || {}).textContent || '').replace(/\s+/g, ' '),
+      sub: ((c.querySelector('.nc-l2') || c.querySelector('.nc-who small') || {}).textContent || '').replace(/\s+/g, ' '),
       img: !!c.querySelector('.inkc-pic img'),
       words: ((c.querySelector('.inkc-w') || {}).textContent || '').trim(),
       locked: c.classList.contains('locked'),
@@ -183,14 +183,14 @@ const inkCards = (p) =>
       await shot(a, 'inknews-folded');
       const one = await a.$$('#news-list .ncard.k-ink:not(.locked)');
       for (const el of one) {
-        const t = await el.$eval('.nc-who small', (e) => e.textContent);
+        const t = await el.$eval('.nc-l2', (e) => e.textContent);
         if (/ص ٤/.test(t)) {
           await el.evaluate((e) => e.scrollIntoView({ block: 'center' }));
           break;
         }
       }
       await shot(a, 'inknews-one');
-      return cards.map((x) => `${x.who}${x.locked ? '🔒' : ''}: ${x.sub.split('•').slice(1, 2).join('').trim()}`).join(' | ');
+      return cards.map((x) => `${x.who}${x.locked ? '🔒' : ''}: ${x.sub.trim()}`).join(' | ');
     });
 
     await step('«من غير حرق»: Sara\'s p. 30 is a locked card of its own (V.lockedCard, «ص ٣٠»), no picture', async () => {
@@ -233,6 +233,58 @@ const inkCards = (p) =>
       await a.click('.feed-k [data-k=""]');
       await a.click('[data-act="news-filt"]');
       return chips.map((x) => `${x.t}`).join(' · ');
+    });
+
+    await step('The kind chips are one row that slides sideways (circle-45 put back): a finger drag reaches the last chip, whole, and a tap on it picks it', async () => {
+      await a.click('[data-act="news-filt"]');
+      await a.waitForSelector('.feed-k .chip.kf');
+      await a.evaluate(() => window.scrollTo(0, 0));
+      // this circle's few kinds fit a phone's width: the row is narrowed to 200px so it has to slide (the owner's
+      // circle has all eight kinds, past a phone's width)
+      await a.$eval('.feed-k', (row) => { row.style.maxWidth = '200px'; });
+      const cdp = await a.context().newCDPSession(a);
+      try {
+      const geo = () => a.$eval('.feed-k', (row) => {
+        const r = row.getBoundingClientRect();
+        const cs = [...row.querySelectorAll('.chip.kf')];
+        const last = cs[cs.length - 1].getBoundingClientRect();
+        return { tops: [...new Set(cs.map((c) => Math.round(c.getBoundingClientRect().top)))], sw: row.scrollWidth, cw: row.clientWidth, sl: row.scrollLeft, rl: r.left, rr: r.right, rt: r.top, rb: r.bottom, ll: last.left, lr: last.right, lt: last.top, lb: last.bottom, k: cs[cs.length - 1].dataset.kf };
+      });
+      const g0 = await geo();
+      assert(g0.tops.length === 1, 'the kinds are not one row: ' + JSON.stringify(g0.tops));
+      assert(g0.sw > g0.cw + 20, 'the row does not overflow (nothing to slide): ' + JSON.stringify(g0));
+      // the finger drags the row towards the reading way's start (rightwards in Arabic) until it stops
+      const y = Math.round((g0.rt + g0.rb) / 2);
+      for (let i = 0; i < 4; i++) {
+        const x0 = Math.round(g0.rl + 40), x1 = Math.round(g0.rr - 40);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
+        for (let s = 1; s <= 10; s++) {
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: Math.round(x0 + ((x1 - x0) * s) / 10), y }] });
+          await T(16);
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await T(500);
+      }
+      const g1 = await geo();
+      assert(Math.abs(g1.sl - g0.sl) > 20, 'a finger drag did not slide the row: ' + JSON.stringify([g0.sl, g1.sl]));
+      assert(g1.ll >= g1.rl - 1 && g1.lr <= g1.rr + 1, 'the last chip is not whole in the row: ' + JSON.stringify(g1));
+      assert(Math.abs(Math.abs(g1.sl) - (g1.sw - g1.cw)) <= 2, 'the row did not reach its end: ' + JSON.stringify(g1));
+      // the row's edge fade is gone at the end (the chip is not under it): the mask's end stop is 0
+      const fade = await a.$eval('.feed-k', (row) => getComputedStyle(row).getPropertyValue('--fade-e').trim());
+      await shot(a, 'inknews-kinds-end');
+      // a tap (finger) on the last chip picks it
+      const x = Math.round((g1.ll + g1.lr) / 2), ty = Math.round((g1.lt + g1.lb) / 2);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: ty }] });
+      await T(40);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await until(a, 'the last chip picked', (k) => !!document.querySelector(`.feed-k .chip.kf.on[data-kf="${k}"]`), g1.k);
+      return `slid ${Math.round(Math.abs(g1.sl - g0.sl))}px of ${g1.sw - g1.cw}; last «${g1.k}» picked; end fade ${fade || '?'}`;
+      } finally {
+        await cdp.detach().catch(() => {});
+        // back as the next steps expect it: «الكل», the filter folded
+        if (await a.$('.feed-k [data-k=""]:not(.on)')) await a.click('.feed-k [data-k=""]');
+        if (await a.$('.feed-k')) await a.click('[data-act="news-filt"]');
+      }
     });
 
     await step('A tap on the picture opens the reader at that page (the newest, p. 8)', async () => {
