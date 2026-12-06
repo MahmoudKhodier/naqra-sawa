@@ -500,7 +500,7 @@
     return `<div class="pic-tray${t.busy ? ' busy' : ''}" data-key="tray-${esc(key)}">
       <div class="pt-row">${src(true)}${src(false)}${t.items.map(it).join('')}</div>
       ${t.items.some((x) => x.thin) ? `<p class="pt-thin">${icon('info')}<span>${thinMsg()}</span></p>` : ''}
-      <div class="pt-foot">${stray ? `<button type="button" class="pill pt-pl pt-ask" data-act="mj-pic" data-k="${esc(key)}">📖 <span>${L('اختار كتاب للصور', 'Pick a book for them', 'اختر كتابًا للصور')}</span></button>` : `<button type="button" class="pill pt-pl" data-act="pic-place" data-k="${esc(key)}" aria-label="${t.lib ? askOne() : L('الصور دي عن إيه؟', 'What are these pictures about?', 'عمّ هذه الصور؟')}">📍 <span>${esc(Pics.plLabel(b, t.pl || t.pl0 || defaultPl(b, ch)))}</span></button>`}
+      <div class="pt-foot">${stray ? `<button type="button" class="pill pt-pl pt-ask" data-act="mj-pic" data-k="${esc(key)}">📖 <span>${L('اختار كتاب للصور', 'Pick a book for them', 'اختر كتابًا للصور')}</span></button>` : `<button type="button" class="pill pt-pl" data-act="pic-place" data-k="${esc(key)}" aria-label="${t.lib ? askOne() : L('الصور دي عن إيه؟', 'What are these pictures about?', 'عمّ هذه الصور؟')}">📍 <span>${esc(Pics.plLabel(b, t.pl || t.pl0 || defaultPl(b, ch)))}</span>${t.lib ? icon('down') : ''}</button>`}
         <small class="pt-n">${L.of(t.items.length, MAX)}</small>${off ? `<small class="pt-off">${icon('info')}${L('محتاج إنترنت', 'Needs the internet', 'يحتاج إلى الإنترنت')}</small>` : ''}${t.busy ? `<small class="pt-busy">${L('بتتبعت…', 'Sending…', 'يجري الإرسال…')}</small>` : ''}</div>
     </div>`;
   };
@@ -1626,7 +1626,9 @@
     Object.assign(t, { open: true, lib: true }, pl ? { pl } : {});
     TRAY.set(key, t);
     const n = () => t.items.length;
-    const body = () => `<p class="muted lib-ask">${D.isPrivate(bid) ? L('ليك إنت بس: خريطة، ملخص، صورة صفحة… قول الصورة دي عن إيه من 📍.', 'Just for you: a map, a summary, a photo of a page… Say what it is about with 📍.', 'لك وحدك: خريطة، ملخص، صورة صفحة… حدّد موضوعها من 📍.') : L('بتظهر للحلقة في «الصور» من غير رسالة في المجلس. قول الصورة دي عن إيه من 📍.', 'It shows to the circle under Pictures, with no message in the Majlis. Say what it is about with 📍.', 'تظهر للحلقة في «الصور» دون رسالة في المجلس. حدّد موضوعها من 📍.')}</p>
+    // G3 (climb 53): no two-line how-to; the 📍 pill reads as a choice (its ⌄) and says the place itself. A private
+    // book keeps «ليك إنت بس», the one fact the sheet can't show
+    const body = () => `${D.isPrivate(bid) ? `<p class="muted lib-ask">🔒 ${L('ليك إنت بس', 'Just for you', 'لك وحدك')}</p>` : ''}
       <div class="lib-tray">${Pics.tray(bid, '', key)}</div>
       <div class="row-btns foot"><button type="button" class="btn" data-act="pic-lib-send" data-k="${esc(key)}"${n() && !t.busy && !t.items.some((x) => x.st !== 'ok') ? '' : ' disabled'}>${icon('plus')}${n() > 1 ? L(`ضيف ${L.count(n(), 'picture')}`, `Add ${n()} pictures`, `أضف ${L.count(n(), 'picture')}`) : L('ضيف', 'Add', 'أضف')}</button></div>`;
     V.sheet({

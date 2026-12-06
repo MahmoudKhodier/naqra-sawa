@@ -240,3 +240,6 @@
 .pg-empty b { font-size: var(--fs-body); color: var(--ink); }
 .pg-empty small { font-size: var(--fs-cap); color: var(--ink3); }
 .pg-empty .btn { margin-top: 12px; }
+
+/* ---- G3 (climb 53): «＋ ضيف صورة»: the 📍 pill's ⌄ says it is a choice ---- */
+.lib-sheet .pt-pl .ic { flex: none; width: 16px; height: 16px; color: var(--ink3); }
