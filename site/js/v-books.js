@@ -345,7 +345,9 @@
     // empty bar and «ابدأ القراية» say it, so the line starts with the book's time
     // c53-T5: the forecast pill («بدري يوم») moved up beside the tag, so the line's end holds «مين وصل فين ‹»
     const timeLine = b.pages ? `<span class="bp-time"><span class="bp-left"><span class="bp-left-i">${icon('clock')}${pct > 0 && pct < 1 ? L(`فاضل ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`, `${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} left`, `بقي ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`) : L(`الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`, `The whole book: ${G.timeText(G.minutesFor(sp.n))}`, `الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`)}</span></span></span>` : '';
-    const progLine = `${pct > 0 ? `<b>${L(`قريت ${L.num(Math.round(pct * 100))}٪`, `${Math.round(pct * 100)}% read`, `قرأت ${L.num(Math.round(pct * 100))}٪`)}</b>` : ''}${timeLine}`;
+    // c53-T11: the % alone («٤٥٪», was «قريت ٤٥٪»): beside the bar it says itself, and the line keeps room for the time
+    // left and «مين وصل فين ‹» at 360px
+    const progLine = `${pct > 0 ? `<b>${L(`${L.num(Math.round(pct * 100))}٪`, `${Math.round(pct * 100)}%`, `${L.num(Math.round(pct * 100))}٪`)}</b>` : ''}${timeLine}`;
     const track = `<span class="bp-track">${V.bar(pct, pct >= 1 ? 'jade' : 'lapis')}${bpFaces(b, sp, pct)}</span>`;
     return `<div class="bookpage">
       <div class="bp-bar"><button class="back" data-go="books">${icon('back', 'flip')}<span>${L('كتبنا', 'Our books')}</span></button>${mjBtn}</div>

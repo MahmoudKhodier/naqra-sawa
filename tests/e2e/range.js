@@ -194,11 +194,11 @@ const openRange = async (p, id) => {
     });
 
     let before;
-    await step('Before: سارة\'s book page says «قريت ٩٠٪» (108 of the file\'s 120 pages), «التقدّم» the same', async () => {
+    await step('Before: سارة\'s book page says «٩٠٪» (108 of the file\'s 120 pages), «التقدّم» the same', async () => {
       before = await plan(a, bookId);
       await bookPage(s, bookId);
       const t = await s.textContent('.bp-prog > b');
-      assert(/قريت ٩٦٪/.test(t), 'before: ' + t);
+      assert(/^\s*٩٦٪\s*$/.test(t), 'before: ' + t);
       await pic(s, '01-book-before', { marks: [['.bp-prog', 1], ['.bp-time', 2], ['.bp-meta', 3]] });
       return t;
     });
@@ -296,7 +296,7 @@ const openRange = async (p, id) => {
       const meta = await s.textContent('.bp-meta');
       assert(/ص ١–١٠٥/.test(meta), 'meta: ' + meta);
       const t = await s.textContent('.bp-prog > b');
-      assert(/قريت ١٠٠٪/.test(t), '٪: ' + t); // 105 of 105 (portions 1–11 finished)
+      assert(/^\s*١٠٠٪\s*$/.test(t), '٪: ' + t); // 105 of 105 (portions 1–11 finished)
       await closeAll(s);
       await s.evaluate(() => window.A.V.go('circle', { seg: 'feed' }));
       await T(900);
@@ -448,7 +448,7 @@ const openRange = async (p, id) => {
       await until(s, 'her copy', (id) => { const b = window.A.S.books.get(id); return b.range && b.range.from === 8 && b.range.to === 115; }, bookId, 15000);
       await bookPage(s, bookId);
       const t = await s.textContent('.bp-prog > b');
-      assert(/قريت ١٠٠٪/.test(t), 'book page: ' + t);
+      assert(/^\s*١٠٠٪\s*$/.test(t), 'book page: ' + t);
       const time = await s.textContent('.bp-time');
       assert(/الكتاب كله/.test(time), 'time: ' + time);
       await pic(s, '07-book-after', { marks: [['.bp-prog', 1], ['.bp-time', 2], ['.bp-meta', 3]] });

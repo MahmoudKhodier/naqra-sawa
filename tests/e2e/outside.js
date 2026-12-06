@@ -224,8 +224,8 @@ const askSheet = (p) => p.$('.sheet-wrap .out-q');
       assert(lib === '٢٥٪', '«كتبنا»: ' + lib);
       await a.evaluate((id) => window.A.V.go('book-' + id), bookId);
       await a.waitForSelector('.bp-hero');
-      const page = await a.$eval('#screen', (e) => e.textContent);
-      assert(/قريت ٢٥٪/.test(page), 'book page has no «قريت ٢٥٪»');
+      const page = await a.$eval('.bp-prog > b', (e) => e.textContent.trim());
+      assert(page === '٢٥٪', 'book page has no «٢٥٪»: ' + page);
       return [chip, lane, lib].join(' | ');
     });
 
