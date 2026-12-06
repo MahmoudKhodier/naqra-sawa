@@ -1218,16 +1218,16 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .nc-who small:has(> .nc-bk) { display: flex; align-items: center; white-space: pre; }
 .nc-who small:has(> .nc-bk) > * { flex: none; }
 .nc-who small > .nc-bk { flex: 0 1 auto; min-width: 2.5em; overflow: hidden; text-overflow: ellipsis; }
-/* climb 53 N5: no «•» between the facts (it read as an Arabic zero). The page is the fact (a touch darker), the
-   time a quieter one after a wider space. */
+/* climb 53 N5: no «•» between the facts (it read as an Arabic zero). The page is the fact (a touch darker). */
 :is(.nc-who, .nt-head) small .nc-pg { color: var(--ink2); font-weight: 600; }
-:is(.nc-who, .nt-head) small .nc-t { margin-inline-start: .4em; font-weight: 400; }
-/* the circle's news and recap (V.newsHead): the time beside the name; the kind and page under it; the book (several
-   books only) on its own line, whole */
+/* c53-N10: every note head (a card on the book page, the news, the recap, a note's sheet): the name, and at the far
+   end of its line the time, 12px muted («ص ٤ من ٤ أيام» read as "page 4 of 4 days"); the kind and page under it; in
+   the news the book (several books only) on that line, whole. A pinned news card's «متثبّت» keeps the far corner, so
+   there the time stays beside the name. */
 .nc-who.nw { gap: 1px; }
-.nc-who.nw .nc-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.nc-who.nw .nc-top > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nc-who.nw .nc-ago { flex: none; font-size: .78rem; color: var(--ink3); }
+:is(.nc-who, .nt-head) .nc-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+:is(.nc-who, .nt-head) .nc-top > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.nc-who, .nt-head) .nc-ago { flex: none; font-size: .75rem; font-weight: 400; color: var(--ink3); }
 .nc-who.nw small.nc-l2 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; overflow: visible; white-space: normal; }
 .nc-who.nw small.nc-l2 .nc-k { margin: 0; }
 /* the book of a news item, when the news holds more than one: its cover, 16×22, at the end of the kind / page line */

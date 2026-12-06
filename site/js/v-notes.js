@@ -299,7 +299,7 @@
           ${!mine && !n.my && n.rect && S.priv && S.priv.moved && S.priv.moved[n.id] ? `<button class="nt-q" data-unmove>${icon('refresh')}<span>${L('رجّعها مكانها', 'Put it back', 'أعدها إلى مكانها')}</span></button>` : ''}
           ${!mine && !n.my && n.rect && D.canWrite() ? `<button class="nt-q" data-hideme>${icon('eyeoff')}<span>${L('اخفيها عندي', 'Hide for me', 'أخفها عندي')}</span></button>` : ''}`;
       return `<div class="nt">
-        <div class="nt-head">${D.authorAvatar(n, 'md')}<div><b>${esc(D.authorName(n))}</b><small><span class="kind k-${esc(n.kind)}">${V.kindLabel(n.kind)}</span>${where ? `<span class="nc-pg">${where}</span> ` : ''}<span class="nc-t">${L.ago(n.at)}</span> ${V.editedTag(n)}</small></div>${n.priv && !n.my ? `<span class="kind">${icon('lock')}${L('خاصة', 'Private')}</span>` : ''}${n.my ? `<span class="kind">${icon('lock')}${n.via === 'kindle' ? 'Kindle' : L('مستورَدة', 'Imported', 'مستورَدة')}</span>` : ''}</div>
+        <div class="nt-head">${D.authorAvatar(n, 'md')}<div>${V.ncTop(`<b>${esc(D.authorName(n))}</b>`, n.at, V.editedTag(n))}<small><span class="kind k-${esc(n.kind)}">${V.kindLabel(n.kind)}</span>${where ? `<span class="nc-pg">${where}</span>` : ''}</small></div>${n.priv && !n.my ? `<span class="kind">${icon('lock')}${L('خاصة', 'Private')}</span>` : ''}${n.my ? `<span class="kind">${icon('lock')}${n.via === 'kindle' ? 'Kindle' : L('مستورَدة', 'Imported', 'مستورَدة')}</span>` : ''}</div>
         ${n.crop ? `<figure class="nt-crop" style="--c:${U.col(n.color)}"><img src="${esc(n.crop)}" alt=""></figure>` : ''}
         ${n.text ? `<p class="nt-text${n.text.length <= 160 ? ' short' : ''}${n.crop ? '' : ' striped'}" data-k="${esc(n.kind || 'note')}" dir="auto">${esc(n.text)}</p>` : ''}
         <div class="nt-acts">
@@ -468,13 +468,16 @@
     }
     return !!page && page > D.reach(n.b);
   };
-  /* The line under a note card's name: the kind's pill (an 8px gap after it), the book (where asked), the page, then
-     the time in a quieter style. Facts are kept apart by space, never «•»: it reads as an Arabic zero, so «ص ٤ • …»
-     looked like «ص ٠٤» (climb 53 N5). */
+  /* The line under a note card's name: the kind's pill (an 8px gap after it), the book (where asked), then the page.
+     Facts are kept apart by space, never «•»: it reads as an Arabic zero, so «ص ٤ • …» looked like «ص ٠٤» (climb 53
+     N5). The time is not here: «ص ٤ من ٤ أيام» read as "page 4 of 4 days", so it sits on the name's line (c53-N10). */
   V.ncMeta = (n, book, where) => {
     const bk = book ? `<span dir="auto" class="nc-bk">${esc(book.title)}</span>` : '';
-    return `<span class="nc-k gap">${V.kindLabel(n.kind)}</span>${bk}${bk ? ' ' : ''}${where ? `<span class="nc-pg">${where}</span> ` : ''}<span class="nc-t">${L.ago(n.at)}</span>`;
+    return `<span class="nc-k gap">${V.kindLabel(n.kind)}</span>${bk}${bk && where ? ' ' : ''}${where ? `<span class="nc-pg">${where}</span>` : ''}`;
   };
+  /* The name's line of every note head (a card, the news, a note's sheet): the name, then the time (and «معدّلة»)
+     at the far end, small and muted (c53-N10) */
+  V.ncTop = (name, at, edited) => `<span class="nc-top">${name}<small class="nc-ago">${L.ago(at)}${edited ? ` ${edited}` : ''}</small></span>`;
   V.lockedCard = (n, opts = {}) => {
     const book = D.book(n.b);
     // a takeaway has no page of its own: it opens at the start of its portion (as V.isSpoiler reads it)
@@ -486,7 +489,7 @@
     const where = page ? (w ? L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`) : `${L('ص', 'p.')} ${L.num(page)}`) : '';
     const head = opts.meta === 'news'
       ? V.newsHead({ by: n.by, line: `<span class="nc-k">${V.kindLabel(n.kind)}</span>${where ? ` <span>${where}</span>` : ''}`, at: n.at, book: opts.showBook && book })
-      : `<header>${D.avatar(n.by, 'sm')}<div class="nc-who"><b>${esc(D.name(n.by))}</b><small>${V.ncMeta(n, opts.showBook && book, page ? (w ? L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`) : `${L('ص', 'p.')} ${L.num(page)}`) : '')}</small></div></header>`;
+      : `<header>${D.avatar(n.by, 'sm')}<div class="nc-who">${V.ncTop(`<b>${esc(D.name(n.by))}</b>`, n.at)}<small>${V.ncMeta(n, opts.showBook && book, page ? (w ? L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`) : `${L('ص', 'p.')} ${L.num(page)}`) : '')}</small></div></header>`;
     return `<article class="ncard locked k-${esc(n.kind)}">
       ${head}
       <p class="nc-lock">${icon('lock')}<span>${wait}</span></p>
@@ -578,7 +581,7 @@
     return reading > 1 || (b.status || 'reading') !== 'reading';
   };
   V.newsCover = (book) => (book ? `<span class="nc-cv" role="img" aria-label="${esc(book.title)}" title="${esc(book.title)}">${V.cover(book, 'xs')}</span>` : '');
-  V.newsHead = (o) => `<header>${D.avatar(o.by, 'sm')}<div class="nc-who nw"><span class="nc-top"><b${o.tap ? ` data-act="member" data-uid="${esc(o.by)}"` : ''}>${o.name || esc(D.name(o.by))}</b><small class="nc-ago">${L.ago(o.at)}${o.edited ? ` ${o.edited}` : ''}</small></span>${o.line || o.book ? `<small class="nc-l2">${o.line || ''}${V.newsCover(o.book)}</small>` : ''}</div>${o.pin ? `<span class="nc-pinl">${icon('tack')}${L('متثبّت', 'Pinned', 'مثبّت')}</span>` : ''}</header>`;
+  V.newsHead = (o) => `<header>${D.avatar(o.by, 'sm')}<div class="nc-who nw">${V.ncTop(`<b${o.tap ? ` data-act="member" data-uid="${esc(o.by)}"` : ''}>${o.name || esc(D.name(o.by))}</b>`, o.at, o.edited)}${o.line || o.book ? `<small class="nc-l2">${o.line || ''}${V.newsCover(o.book)}</small>` : ''}</div>${o.pin ? `<span class="nc-pinl">${icon('tack')}${L('متثبّت', 'Pinned', 'مثبّت')}</span>` : ''}</header>`;
   V.noteCard = (n, opts = {}) => {
     if (V.isSpoiler(n)) return V.lockedCard(n, opts);
     const book = D.book(n.b);
@@ -603,7 +606,7 @@
     }
     const head = opts.meta === 'news'
       ? V.newsHead({ by: n.by, tap: true, line: `<span class="nc-k">${V.kindLabel(n.kind)}</span>${where ? ` <span>${where}</span>` : ''}`, at: n.at, edited: V.editedTag(n), book: opts.showBook && book, pin: opts.pinned })
-      : `<header>${D.avatar(n.by, 'sm')}<div class="nc-who"><b data-act="member" data-uid="${esc(n.by)}">${esc(D.name(n.by))}</b><small>${V.ncMeta(n, opts.showBook && book, n.page && !isTake ? `${L('ص', 'p.')} ${L.num(n.page)}` : isTake && w && !opts.noWird ? `${L('الورد', 'Portion')} ${L.num(w.n)}` : '')} ${V.editedTag(n)}</small></div></header>`;
+      : `<header>${D.avatar(n.by, 'sm')}<div class="nc-who">${V.ncTop(`<b data-act="member" data-uid="${esc(n.by)}">${esc(D.name(n.by))}</b>`, n.at, V.editedTag(n))}<small>${V.ncMeta(n, opts.showBook && book, n.page && !isTake ? `${L('ص', 'p.')} ${L.num(n.page)}` : isTake && w && !opts.noWird ? `${L('الورد', 'Portion')} ${L.num(w.n)}` : '')}</small></div></header>`;
     return `<article class="ncard k-${esc(n.kind)}${isTake ? ' take' : ''}${opts.pinned ? ' is-pinned' : ''}">
       ${head}
       ${n.crop ? `<button class="nc-crop" data-act="open-note" data-nid="${esc(n.id)}" style="--c:${U.col(n.color)}"><img src="${esc(n.crop)}" alt="${esc(L('الجزء المظلّل', 'Highlighted passage'))}" loading="lazy"></button>` : ''}
