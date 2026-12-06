@@ -1724,6 +1724,10 @@ button.bp-fc-p::after { content: ""; position: absolute; inset: -11px -6px; }
 .notes-sub .notes-pick > .ic:last-child { width: 14px; height: 14px; margin-inline-start: -2px; }
 .notes-sub .notes-pick.set { border-color: var(--ink3); color: var(--ink); }
 .notes-sub .notes-pick.set .ic { color: var(--ink2); }
+/* c53-N7: every kind chip (the book's notes, the notebook, the news) keeps its 34px look but gives the finger 44px: a
+   clear ::after reaches up and down into the sliding row's own 6px padding, so the row still slides as one */
+.kfs .chip.kf { position: relative; }
+.kfs .chip.kf::after { content: ""; position: absolute; inset: min(0px, calc((100% - 44px) / 2)) 0; }
 .notes-none { padding-block: 24px; }
 .rp-ch { display: flex; gap: 8px; align-items: baseline; }
 .rp-ch .hd-i { transform: translateY(1px) rotate(45deg); }
