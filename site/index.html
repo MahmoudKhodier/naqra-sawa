@@ -1730,8 +1730,10 @@ button.bp-fc-p::after { content: ""; position: absolute; inset: -11px -6px; }
 .kfs .chip.kf::after { content: ""; position: absolute; inset: min(0px, calc((100% - 44px) / 2)) 0; }
 /* c53-N8: a note card's page, share and edit (mine) step back from react and reply everywhere (the book's notes, the
    notebook, the news): still 44px edged circles, but a 1px edge in the line colour, no lip, no fill, and a 16px icon
-   in a muted ink (≥3:1 on the card, light and dark). React and reply keep the firmer edge, the fill and the lip */
-.ncard .nc-acts .nc-end .pill.icon.ghost[data-nid] { background: transparent; border: 1px solid var(--line); box-shadow: none; color: color-mix(in srgb, var(--ink3) 70%, var(--card)); }
+   in a muted ink. React and reply keep the fill and the lip.
+   c53-N11: that ink read as disabled. The icon is the secondary text ink (--ink2: 7.5:1 light, 9.5:1 dark) and the
+   edge the same 1px as react and reply; only the fill and the lip still set those two apart */
+.ncard .nc-acts .nc-end .pill.icon.ghost[data-nid] { background: transparent; border: 1px solid color-mix(in srgb, var(--ink) 14%, var(--line)); box-shadow: none; color: var(--ink2); }
 .ncard .nc-acts .nc-end .pill.icon.ghost[data-nid] .ic { width: 16px; height: 16px; }
 /* c53-N9: on a 360px phone a card with all five buttons (mine, reacted) ran 2–10px too wide and dropped page, share
    and edit to a second row. There the row keeps one line: 4px between buttons (each still a whole 44px target), no
