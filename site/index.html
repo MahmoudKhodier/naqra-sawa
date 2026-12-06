@@ -6502,6 +6502,16 @@ button.wm-c:hover { border-color: var(--line); }
 .bookpage .bp-card > .bp-track { min-height: 22px; }
 .bookpage .bp-card > .bp-prog + .bp-track { margin-top: -2px; }
 .bookpage .bp-card > .bp-actions { margin-top: 4px; }
+/* c53-T4: on a phone the icon buttons beside the read button are 48px tiles (their words are hidden there anyway), so a
+   finished book's four buttons fit at 360px with «افتح الكتاب» whole */
+@media (max-width: 419px) {
+  .bookpage .bp-actions { gap: 6px; }
+  .bookpage .bp-actions > .btn.ghost:not(.big) { width: 48px; min-width: 48px; padding-inline: 0; }
+  .bookpage .bp-actions > .btn.big { padding-inline: 10px; gap: .35em; }
+}
+.bookpage .bp-actions .bp-read-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* a finished book has four buttons: at 360px its words take one step smaller, so «Open book» shows whole */
+@media (max-width: 380px) { .bookpage .bp-actions > .btn.big:nth-last-child(4) { font-size: var(--fs-body); } }
 /* c53-T2: the status tag and the pages share the row with ✏️ (no line of its own for the pages), the title and the
    author under them; the cover a little smaller, so the hero is as tall as the cover */
 .bookpage .bp-top { gap: 12px; }
