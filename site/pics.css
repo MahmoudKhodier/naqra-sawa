@@ -86,9 +86,9 @@
 /* six columns: three choices a row; with five, the last two share the second row; with four or two, two a row */
 .plk-os { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
 .plk-o { grid-column: span 2; display: flex; min-width: 0; }
-/* G5: every tile one width. Five: three over two, the two centred; four or two: two a row */
-.plk-os:has(> :nth-child(5):last-child) > :nth-child(4) { grid-column: 2 / span 2; }
-.plk-os:has(> :nth-child(4):last-child) > *, .plk-os:has(> :nth-child(2):last-child) > * { grid-column: span 3; }
+/* G7: five: three over two, the two equal halves of the full width on the same grid and 8px gap (a centred narrower
+   pair read as a group of its own); four or two: two a row */
+.plk-os:has(> :nth-child(5):last-child) > :nth-child(n+4), .plk-os:has(> :nth-child(4):last-child) > *, .plk-os:has(> :nth-child(2):last-child) > * { grid-column: span 3; }
 .plk-os > :only-child { grid-column: 1 / -1; }
 .plk-h { flex: 1; min-width: 0; min-height: 44px; display: inline-flex; flex-direction: column; gap: 1px; align-items: center; justify-content: center; padding: 6px 8px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); box-shadow: var(--lip); font: inherit; font-size: var(--fs-sm); color: var(--ink2); text-align: center; line-height: 1.25; }
 .plk-h b { font-weight: 700; }
