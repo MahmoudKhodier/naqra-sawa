@@ -941,7 +941,8 @@
       wrap.querySelector('.pxv-n').textContent = list.length > 1 ? L.of(i + 1, list.length) : '';
       wrap.querySelector('.pxv-cap').textContent = p.cap || '';
       wrap.querySelector('.pxv-cap').hidden = !p.cap;
-      wrap.querySelector('.pxv-meta').innerHTML = `${isMine(p) ? '' : `${D.avatar(p.by, 'xs')}<b>⁨${esc(D.name(p.by))}⁩</b> • `}<span>${L.ago(p.at)}</span> • <span>📍 ${esc(Pics.plLabel(p.b, p.pl))}</span>${p.pin ? ` • <span>📌 ${L('متثبتة', 'Pinned', 'مثبّتة')}</span>` : ''}`;
+      // G4 (climb 53): who and when, then the place (and 📌) as small pills; no «•» chain
+      wrap.querySelector('.pxv-meta').innerHTML = `<span class="pxv-who">${isMine(p) ? '' : `${D.avatar(p.by, 'xs')}<b>⁨${esc(D.name(p.by))}⁩</b>`}<span>${L.ago(p.at)}</span></span><span class="pxv-tag">📍 ${esc(Pics.plLabel(p.b, p.pl))}</span>${p.pin ? `<span class="pxv-tag">📌 ${L('متثبتة', 'Pinned', 'مثبّتة')}</span>` : ''}`;
       wrap.querySelector('.pxv-more').hidden = !menuOf(p, {}).length;
       wrap.querySelector('.pxv-prev').hidden = i === 0;
       wrap.querySelector('.pxv-next').hidden = i >= list.length - 1;

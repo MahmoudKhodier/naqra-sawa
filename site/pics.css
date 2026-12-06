@@ -243,3 +243,8 @@
 
 /* ---- G3 (climb 53): «＋ ضيف صورة»: the 📍 pill's ⌄ says it is a choice ---- */
 .lib-sheet .pt-pl .ic { flex: none; width: 16px; height: 16px; color: var(--ink3); }
+
+/* ---- G4 (climb 53): the viewer's foot: who and when, then the place as a small pill (no «•» chain) ---- */
+.pxv-meta { gap: 6px 8px; }
+.pxv-who { display: inline-flex; align-items: center; gap: 6px; }
+.pxv-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 99px; border: 1px solid rgb(255 255 255 / .2); background: rgb(255 255 255 / .07); color: #e4dfd4; }
