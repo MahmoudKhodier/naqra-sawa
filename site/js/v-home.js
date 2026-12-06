@@ -713,9 +713,10 @@
   /* The race card's tab (kept per phone); a swipe on the card moves between them too. */
   let raceTab = U.store.get('raceTab', 'now');
   let raceOpen = false;
-  // the book page's sheet starts on «الأوراد كلها», the old «التقدّم» tab's grid (c53-T7); a tab picked in the sheet
-  // stays in the sheet, and Today's card keeps its own remembered tab
-  let sheetTab = 'all';
+  // the book page's sheet starts on the current portion («الورد ٥»: each member's bar in it; c53-T13 undid T7's grid),
+  // a finished book on «الأوراد كلها», its history; a tab picked in the sheet stays in the sheet, and Today's card
+  // keeps its own remembered tab
+  let sheetTab = 'now';
   // climb 52 r4: while the list is open its rows show who finished, so «١ من ٥ خلّصوا» is said on the folded card only
   V.actions['race-more'] = () => ((raceOpen = !raceOpen), V.render());
   V.actions['race-tab'] = (a) => {
@@ -731,7 +732,7 @@
   V.raceSheet = (bid) => {
     const b = S.books.get(bid);
     if (!b) return;
-    sheetTab = 'all';
+    sheetTab = b.status === 'done' ? 'all' : 'now';
     const body = () => {
       const bk = S.books.get(bid);
       return bk ? raceCard(bk, false, { sheet: true }) : '';
