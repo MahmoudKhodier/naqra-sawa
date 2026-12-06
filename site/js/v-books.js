@@ -701,17 +701,13 @@
       const us = fins(w).filter((u) => u !== S.me);
       return us.length ? `<span class="wl-avs"><span class="vh">${L('خلّصوه:', 'Finished:', 'أنهوه:')}</span>${us.slice(0, 3).map((u) => D.avatar(u, 'xs')).join('')}${us.length > 3 ? `<i>+${L.num(us.length - 3)}</i>` : ''}</span>` : '';
     };
-    // book-r7-4: a row's day is «الثلاثاء ١٧»; the month is said on the first dated row and again when it changes
-    let moSaid = '';
-    const dayLbl = (d) => {
-      const say = d.slice(0, 7) !== moSaid;
-      moSaid = d.slice(0, 7);
-      return `${L.weekdayLong(d)} ${L.num(+d.slice(8))}${say ? ' ' + L.monthName(d) : ''}`;
-    };
+    // book-r7-4, c53-P11: a row's day is one format, «الثلاثاء ١٧» (the weekday and its day), «النهارده» / «بكرة» for
+    // the next two; the week's heading says which week
+    const dayLbl = (d) => `${L.weekdayLong(d)} ${L.num(+d.slice(8))}`;
     const when = (w, c) => {
       if (c === 'pre' || c === 'skip') return G.preText(c);
       if (c.includes('late')) return L.due(w.due);
-      if (w.start !== w.due) return w.start <= today && today <= w.due ? dueDay(w.due) : `${L.dayShort(w.start)} – ${L.dayShort(w.due)}`;
+      if (w.start !== w.due) return w.start <= today && today <= w.due ? dueDay(w.due) : `${dayLbl(w.start)} – ${dayLbl(w.due)}`;
       return w.start === today ? L('النهارده', 'Today', 'اليوم') : w.start === U.addDays(today, 1) ? L('بكرة', 'Tomorrow', 'غدًا') : w.start === U.addDays(today, -1) ? L('امبارح', 'Yesterday', 'أمس') : dayLbl(w.start);
     };
     const typ = G.typSize(ws);

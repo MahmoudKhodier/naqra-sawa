@@ -6577,6 +6577,10 @@ button.wm-c:hover { border-color: var(--line); }
 .wsheet .ws-more summary, .wsheet .ws-more[open] summary { color: var(--ink); font-weight: 600; }
 .wsheet .ws-more summary > .ic:first-child { color: var(--ink); }
 .wsheet .ws-more summary .ws-chev { color: var(--ink2); }
+/* [P11] «✓ خلّصت ٤ أوراد · اعرضهم» is history, so it is no louder than the rows: their white surface and edge, a green ✓
+   only, the words in ink at 14px, «اعرضهم» in the link blue (the same row ends the chapters view) */
+.wl-fold { background: var(--card); border: 1px solid var(--line); color: var(--ink); font-size: 14px; font-weight: 600; }
+.wl-fold > .ic { width: 17px; height: 17px; flex: none; color: var(--jade-t); }
 /* ---- climb 52 r7: «الحلقة» (circle-r7-N); scoped to the circle's screens and sheets ---- */
 /* circle-r7-1: the chat's top edge never slices or washes a line of words: what lies across it in the cut row (each
    line of words, a face, a pill, a picture) is masked whole (--cut, set from the scroll in v-circle.js fitChat), so
