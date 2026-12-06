@@ -6445,6 +6445,13 @@ button.wm-c:hover { border-color: var(--line); }
 /* the forecast pill in the tag row: tag, pages, then the pill; the row wraps rather than cut a word */
 .bookpage .bp-tagrow { flex-wrap: wrap; row-gap: 4px; }
 .bookpage .bp-tagrow > .bp-fc { flex: none; margin: 0; }
+/* c53-T10 (round 3): the header's bands on one 8px rhythm: top bar → back row → book → card → tabs → the tab's first
+   row, 8px each; inside the card 8px between the bar's row and the buttons; the tab row 44px (was 47). No object goes */
+.bookpage > .bp-bar { margin-bottom: 8px; }
+.bookpage > .bp-hero { margin-bottom: 8px; }
+.bookpage > .bp-tabrow .tab { min-height: 44px; padding-block: 8px; }
+.bookpage .bp-card { padding-bottom: 10px; }
+.bookpage .bp-card > .bp-actions { margin-top: 2px; }
 /* the sheet: the same card as Today's «مين وصل فين», on the sheet's own surface (no second frame); all rows show */
 .race.rc-sheet { padding: 0; gap: 10px; }
 .race.rc-sheet .rc-none { margin: 4px 0 8px; }
@@ -6504,7 +6511,7 @@ button.wm-c:hover { border-color: var(--line); }
 /* book-r7-11: the plan's band a little tighter (tabs → plan row 5px, plan row → now card 5px, now card → view pill
    6px), which wins back the 8px book-r7-8 put above the cover: the second calendar week shows whole again above the
    tab bar at 390×844. Every row keeps its edge, lip and 44px to the finger */
-.bookpage > .bp-tabrow { margin-bottom: 5px; }
+.bookpage > .bp-tabrow { margin-bottom: 8px; } /* c53-T10: 8px, the header's rhythm */
 .bookpage .plan-head { margin-bottom: 5px; }
 .bookpage .wc-now { margin-bottom: 6px; }
 /* ==== climb 53, the plan tab (plan-P-N, branch c53-plan) ==== */
