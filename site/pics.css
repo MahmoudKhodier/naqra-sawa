@@ -80,46 +80,35 @@
 .pxv ~ .sheet-wrap { z-index: 96; }
 @media (prefers-reduced-motion: reduce) { .pxv { transition: none; } .pt-spin { animation: none; } }
 
-/* ---- 📍 the place picker ---- */
-.plk { display: grid; gap: 8px; }
-.plk-o { border: 1.5px solid var(--line); border-radius: var(--r-md); background: var(--card); box-shadow: var(--lip); overflow: hidden; }
-.plk-o.on { border-color: var(--lapis); background: var(--lapis-s); }
-.plk-h { width: 100%; min-height: 52px; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 8px 14px; text-align: start; background: none; border: 0; font: inherit; color: var(--ink); }
-.plk-h small { grid-column: 2; color: var(--ink3); font-size: var(--fs-cap); }
-.plk-dot { grid-row: span 2; width: 18px; height: 18px; border-radius: 999px; border: 2px solid var(--line); background: var(--card); }
-.plk-o.on .plk-dot { border-color: var(--lapis); background: radial-gradient(circle, var(--lapis) 45%, var(--card) 50%); }
-.plk-in, .plk-ww, .plk-chs { margin: 0 14px 10px; }
-.plk-in { display: inline-flex; align-items: center; gap: 8px; }
-.plk-in input { width: 7em; min-height: 44px; }
+/* ---- 📍 the place picker (G2, climb 53): the choices are pills in one block, each row filled edge to edge; one panel
+   under them holds the chosen choice's own part and the lock line ---- */
+.plk { display: grid; gap: 10px; }
+/* six columns: three choices a row; with five, the last two share the second row; with four or two, two a row */
+.plk-os { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.plk-o { grid-column: span 2; display: flex; min-width: 0; }
+.plk-os:has(> :nth-child(5):last-child) > :nth-child(n+4), .plk-os:has(> :nth-child(4):last-child) > *, .plk-os:has(> :nth-child(2):last-child) > * { grid-column: span 3; }
+.plk-os > :only-child { grid-column: 1 / -1; }
+.plk-h { flex: 1; min-width: 0; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 6px 8px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); box-shadow: var(--lip); font: inherit; font-size: var(--fs-sm); color: var(--ink2); text-align: center; line-height: 1.25; }
+.plk-h b { font-weight: 700; }
+.plk-o.on .plk-h { border-color: var(--lapis); background: var(--lapis-s); color: var(--lapis); box-shadow: 0 2px 0 color-mix(in srgb, var(--lapis) 45%, var(--line)); }
+.plk-pane { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card2); min-width: 0; }
+.plk-d[hidden] { display: none; }
+.plk-d { min-width: 0; }
+.plk-pp { font-weight: 700; color: var(--ink); font-size: var(--fs-sm); }
+.plk-in { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.plk-in input { width: 6em; min-height: 44px; }
 .plk-ww { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.plk-ww label { display: grid; gap: 4px; font-size: var(--fs-cap); color: var(--ink2); }
+.plk-ww label { display: grid; gap: 4px; font-size: var(--fs-cap); color: var(--ink2); min-width: 0; }
 .plk-ww select { min-height: 44px; min-width: 0; }
-.plk-chs { display: flex; flex-wrap: wrap; gap: 6px; }
-.plk-chs .chip { white-space: normal; text-align: start; min-height: 44px; } /* book-r5-6: 44px to the eye too (was 40) */
-.plk-chs .chip.on { background: var(--lapis-s); border-color: var(--lapis); color: var(--lapis); }
+/* the chapters: one sliding row (the owner's rule for a row of chips), out to the panel's edges */
+.plk-chs { margin-inline: -12px; padding-inline: 12px; scrollbar-width: none; }
+.plk-chs::-webkit-scrollbar { display: none; }
+.plk-chs .chip { min-height: 44px; flex: none; }
 .plk-chs .chip small { color: var(--ink3); font-size: var(--fs-cap); font-weight: 600; }
-/* «صفحة»: the page box on the option's own row */
-.plk-o[data-k="p"] { display: flex; align-items: center; }
-.plk-o[data-k="p"] .plk-h { flex: 1; width: auto; min-width: 0; }
-.plk-o[data-k="p"] .plk-in { margin: 0 14px; }
-.plk-o[data-k="p"] .plk-in input { width: 5.5em; }
-.plk-note { min-height: 1.4em; }
-/* book-r2-17: the portions' selects only once «من ورد … لورد …» is chosen; the empty radio ring 2px at 3:1; «تمام» stays in view at the foot */
-.plk-o[data-k="ww"]:not(.on) .plk-ww { display: none; }
-.plk-dot { border-color: var(--ink3); }
-/* book-r3-9: the page box only once «صفحة» is chosen (like the portions' selects); the spoiler line a small tinted pill */
-.plk-o[data-k="p"]:not(.on) .plk-in { display: none; }
-.plk > .plk-note { justify-self: start; display: inline-flex; align-items: center; gap: 4px; min-height: 28px; margin: 2px 0 0; padding: 2px 10px; border-radius: 99px; border: 1px solid var(--line); background: var(--bg2); color: var(--ink2); font-size: var(--fs-cap); font-weight: 600; }
-.plk > .plk-note:empty { display: none; }
-/* book-p-6: the line sits inside the chosen option's card, 8px under its chips (13px, with the lock); the chapter chips
-   reach 44px to the finger */
-.plk-o > .plk-note { display: flex; align-items: center; gap: 4px; flex: 1 0 100%; min-height: 0; margin: -2px 14px 10px; font-size: 13px; font-weight: 600; color: var(--ink2); line-height: 1.4; }
-.plk-o > .plk-note:empty { display: none; }
-.plk-o > .plk-h + .plk-note { margin-top: -4px; padding-inline-start: 28px; }
-.plk-o[data-k="p"] { flex-wrap: wrap; }
-.plk-o[data-k="p"] > .plk-note { margin-top: 0; padding-inline-start: 28px; }
-.plk-chs .chip::after { content: ""; position: absolute; inset: -2px 0; border-radius: inherit; }
-.plk > .row-btns.foot { position: sticky; bottom: 0; z-index: 2; margin-top: 4px; padding: 8px 0 4px; background: var(--card); box-shadow: 0 -10px 10px -6px var(--card); }
+.plk-chs .chip.on small { color: inherit; }
+.plk-note { margin: 0; display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--ink2); line-height: 1.4; }
+.plk-note:empty { display: none; }
+.plk > .row-btns.foot { position: sticky; bottom: 0; z-index: 2; margin-top: 2px; padding: 8px 0 4px; background: var(--card); box-shadow: 0 -10px 10px -6px var(--card); }
 
 /* ---- the caption sheet ---- */
 .pic-capf .pcf-im { max-height: 30vh; max-width: 100%; border-radius: 12px; border: 1px solid var(--line); justify-self: center; display: block; margin: 0 auto 8px; }
