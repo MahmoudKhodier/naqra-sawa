@@ -220,10 +220,10 @@ const viewerMenu = async (p) => {
       return `${ws.length} portions`;
     });
 
-    await step('The tab: «الصور» beside «التقدّم»; empty, it says what it is for and offers «ضيف صورة»', async () => {
+    await step('The tab: «الصور» last (climb 53 R1: «التقدّم» is a sheet now); empty, it says what it is for and offers «ضيف صورة»', async () => {
       await openTab(a, bid);
       const tabs = await a.$$eval('.bookpage nav.tabs [role="tab"]', (x) => x.map((e) => e.dataset.tab));
-      assert(tabs.join() === 'plan,notes,people,pics', 'tabs: ' + tabs.join());
+      assert(tabs.join() === 'plan,notes,pics', 'tabs: ' + tabs.join());
       // «النقاش» left the tabs for «💬 المجلس» (round 50), a named pill beside «كتبنا» since c53-T3; the page doesn't slide
       const row = await a.$eval('.bookpage .bp-bar', (r) => {
         const btn = r.querySelector(':scope > .bp-mj[data-act="majlis"]'), rr = r.getBoundingClientRect();
