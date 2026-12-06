@@ -1728,6 +1728,11 @@ button.bp-fc-p::after { content: ""; position: absolute; inset: -11px -6px; }
    clear ::after reaches up and down into the sliding row's own 6px padding, so the row still slides as one */
 .kfs .chip.kf { position: relative; }
 .kfs .chip.kf::after { content: ""; position: absolute; inset: min(0px, calc((100% - 44px) / 2)) 0; }
+/* c53-N8: a note card's page, share and edit (mine) step back from react and reply everywhere (the book's notes, the
+   notebook, the news): still 44px edged circles, but a 1px edge in the line colour, no lip, no fill, and a 16px icon
+   in a muted ink (≥3:1 on the card, light and dark). React and reply keep the firmer edge, the fill and the lip */
+.ncard .nc-acts .nc-end .pill.icon.ghost[data-nid] { background: transparent; border: 1px solid var(--line); box-shadow: none; color: color-mix(in srgb, var(--ink3) 70%, var(--card)); }
+.ncard .nc-acts .nc-end .pill.icon.ghost[data-nid] .ic { width: 16px; height: 16px; }
 .notes-none { padding-block: 24px; }
 .rp-ch { display: flex; gap: 8px; align-items: baseline; }
 .rp-ch .hd-i { transform: translateY(1px) rotate(45deg); }
