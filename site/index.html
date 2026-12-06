@@ -6629,6 +6629,14 @@ button.wm-c:hover { border-color: var(--line); }
 .wch-w.done { background: var(--jade-s); border-color: color-mix(in srgb, var(--jade) 35%, var(--line)); color: var(--jade-t); }
 .wch-w.late { background: var(--rubric-s); border-color: color-mix(in srgb, var(--rubric) 40%, var(--line)); color: var(--rubric-t); }
 .wch-w.now { background: var(--gold-s); border-color: var(--gold); box-shadow: inset 0 0 0 .5px var(--gold); color: var(--gold-t); }
+/* [P15] a chapter card is 3 rows: the title alone (a long one wraps under itself with nothing beside it), then
+   «ص ١٧–٢٣» at the start, the bar, and the one fact («فاضل ٥ صفحات» / «يخلص ١٨ نوفمبر») as a short label at the end,
+   then the portion chips and faces */
+.wch-r { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.wch-r > .bar { flex: 1 1 auto; min-width: 48px; }
+.wch-r > small { flex: none; font-size: 12px; line-height: 1.4; white-space: nowrap; }
+.wch-pp { color: var(--ink3); font-weight: 700; }
+.wch-fact { color: var(--ink2); font-weight: 600; }
 /* [P13] dark: the calendar's days to come and the key's «قريت جزء» swatch stood about 1.3:1 off the page; their fill
    rises to the dark --line and their edge a step above it, so each tile is a visible object */
 @media (prefers-color-scheme: dark) {

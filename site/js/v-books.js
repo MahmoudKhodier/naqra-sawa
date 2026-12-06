@@ -531,18 +531,17 @@
       // who is in this chapter now: at the end of its portions' row (a done chapter says done once: its green bar
       // and ✓ chips, no «خلّصته» line)
       const faces = inside.length ? `<span class="wl-avs wch-avs">${inside.slice(0, 4).map((u) => D.avatar(u, 'xs')).join('')}${inside.length > 4 ? `<i>+${L.num(inside.length - 4)}</i>` : ''}</span>` : '';
-      // the foot, one fact (climb 53 [P5]): the chapter I'm in says the pages left of it, one to come the day it ends
-      // (its pages are in the header), a done one nothing; its sections are in the portion sheet's «في الورد ده»
-      const foot = doneAll ? [] : [here && read < total ? L(`فاضل ${L.count(total - read, 'page')}`, `${total - read} pages left`, `بقي ${L.count(total - read, 'page')}`) : last ? L(`يخلص ${L.dayShort(last.due)}`, `ends ${L.dayShort(last.due)}`, `ينتهي ${L.dayShort(last.due)}`) : ''].filter(Boolean);
+      // one fact (climb 53 [P5], [P15]): the chapter I'm in says the pages left of it, one to come the day it ends, a
+      // done one nothing; it closes the bar's row as a short label. Its sections are in the portion sheet's «في الورد ده»
+      const fact = doneAll ? '' : here && read < total ? L(`فاضل ${L.count(total - read, 'page')}`, `${total - read} pages left`, `بقي ${L.count(total - read, 'page')}`) : last ? L(`يخلص ${L.dayShort(last.due)}`, `ends ${L.dayShort(last.due)}`, `ينتهي ${L.dayShort(last.due)}`) : '';
       const chip = (w) => {
         const k = cls(w);
         return `<button class="wch-w ${k === 'done' ? 'done' : k.startsWith('cur') ? 'now' : k.includes('late') ? 'late' : ''}" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${k === 'done' ? '✓ ' : ''}${L('الورد', 'Portion', 'الورد')} ${L.num(w.n)}</button>`;
       };
       return `<section class="wch${here ? ' on' : ''}${doneAll ? ' done' : ''}" data-key="wch-${esc(c.id)}">
-        <button class="wch-h" data-act="hd-go" data-b="${esc(b.id)}" data-p="${c.p}" data-y="${c.y}">${A.Hd.icon(1)}<span dir="auto">${esc(A.Hd.title(c))}</span><small>${L('ص', 'p.')} ${L.num(c.p)}–${L.num(end)}</small></button>
-        ${V.bar(read / total, doneAll ? 'jade' : 'lapis')}
-        ${mine.length ? `<div class="wch-ws">${mine.map(chip).join('')}${faces}</div>` : ''}
-        ${foot.length || (!mine.length && faces) ? `<div class="wch-f">${foot.length ? `<small class="pcs">${pcs(...foot)}</small>` : ''}${mine.length ? '' : faces}</div>` : ''}
+        <button class="wch-h" data-act="hd-go" data-b="${esc(b.id)}" data-p="${c.p}" data-y="${c.y}">${A.Hd.icon(1)}<span dir="auto">${esc(A.Hd.title(c))}</span></button>
+        <div class="wch-r"><small class="wch-pp">${L('ص', 'p.')} ${L.num(c.p)}–${L.num(end)}</small>${V.bar(read / total, doneAll ? 'jade' : 'lapis')}${fact ? `<small class="wch-fact">${fact}</small>` : ''}</div>
+        ${mine.length ? `<div class="wch-ws">${mine.map(chip).join('')}${faces}</div>` : faces ? `<div class="wch-f">${faces}</div>` : ''}
       </section>`;
     });
     // book-r7-3: the chapters I finished before the first one left fold into one row, as the list's «✓ خلّصت ٤ أوراد»
