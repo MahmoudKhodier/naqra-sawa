@@ -6455,6 +6455,13 @@ button.wm-c:hover { border-color: var(--line); }
    seemed to float) */
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .bookpage .bp-card .bar { background: color-mix(in srgb, var(--ink3) 22%, var(--card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink3) 55%, var(--card)); } }
 :root[data-theme="dark"] .bookpage .bp-card .bar { background: color-mix(in srgb, var(--ink3) 22%, var(--card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink3) 55%, var(--card)); }
+/* [R4] ✏️ sits at the end of the title's row (it edits the title, not the pages beside the tag): 32px to the eye, 44px
+   to the finger */
+.bookpage .bp-trow { display: flex; align-items: flex-start; gap: 8px; width: 100%; min-width: 0; }
+.bookpage .bp-trow > .bp-title { flex: 0 1 auto; min-width: 0; }
+.bookpage .bp-trow > .ib.bp-edit { flex: none; width: 32px; height: 32px; margin: 2px 0 0; border: 1px solid var(--line); background: var(--card); box-shadow: var(--lip); color: var(--ink2); border-radius: 50%; }
+.bookpage .bp-trow > .ib.bp-edit::after { inset: -6px; border-radius: 50%; }
+.bookpage .bp-trow > .ib.bp-edit .ic { width: 16px; height: 16px; }
 /* book-r7-10: the book's ⋯: an icon's tint says what kind of thing it is, by the app's own colours: «اعزم صاحب» gold
    (the circle and invites), «الفهرس» the headings' brown, «بداية جديدة» jade, «مش هكمّل دلوقتي» grey (a quiet step
    back); the rest stay lapis, delete stays red */
