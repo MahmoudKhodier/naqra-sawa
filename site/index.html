@@ -6457,6 +6457,14 @@ button.wm-c:hover { border-color: var(--line); }
 .race.rc-sheet .rc-poke .ic { width: 18px; height: 18px; }
 .race.rc-sheet .rc-poke.cheer { color: var(--gold-t); }
 .race.rc-sheet .rc-poke.nudge { color: var(--lapis); }
+/* c53-T6 (round 3): «إنت» in the app's blue (owner: «إنت in blue»), on Today's card and in the sheet, in every view;
+   in the sheet my row's tint runs the row's whole width (no nudge column of its own); the sheet's tabs are the page's
+   segmented pill (.segs), sized like the plan's views */
+.race .rc-row.me > b, .race .rc-lanes li.me .rc-lane > b { color: var(--lapis); }
+.race.rc-sheet .rc-rows .rc-row.me { grid-column: 1 / -1; }
+.race.rc-sheet .segs.rc-tabs { padding: 3px; }
+.race.rc-sheet .segs.rc-tabs button { min-height: 38px; position: relative; font-size: var(--fs-sm); }
+.race.rc-sheet .segs.rc-tabs button::after { content: ""; position: absolute; inset: -3px -2px; }
 /* [R2] from the old table, in «الأوراد كلها» (Today's too): done after its day keeps the green with a gold underside;
    the first to finish a portion has a small gold star on the dot's corner (the current portion keeps the gold ring) */
 .rc-mx-c.d.ld { box-shadow: inset 0 -3px 0 var(--gold); }
