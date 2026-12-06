@@ -6553,6 +6553,11 @@ button.wm-c:hover { border-color: var(--line); }
 .plan-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 14px; }
 .plan-foot .btn.sm { min-height: 44px; padding-block: 0; }
 .plan-foot .wc-off-h { flex: 1 1 12em; margin: 0; }
+/* [P2] the calendar's key: every item kept, packed closer (10px between items, 4px between its lines) and close under
+   the tiles it explains; the foot row follows 12px under it */
+.bookpage .wc-key { gap: 4px 10px; margin: 8px 2px 0; line-height: 1.35; }
+.bookpage .wc-key > span { gap: 4px; }
+.bookpage .wc-key + .plan-foot { margin-top: 12px; }
 /* ---- climb 52 r7: «الحلقة» (circle-r7-N); scoped to the circle's screens and sheets ---- */
 /* circle-r7-1: the chat's top edge never slices or washes a line of words: what lies across it in the cut row (each
    line of words, a face, a pill, a picture) is masked whole (--cut, set from the scroll in v-circle.js fitChat), so
