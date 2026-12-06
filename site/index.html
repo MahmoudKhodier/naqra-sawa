@@ -6495,12 +6495,10 @@ button.wm-c:hover { border-color: var(--line); }
 .plan-end .ic { width: 14px; height: 14px; flex: none; color: var(--jade-t); }
 .plan-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 14px; }
 .plan-foot .btn.sm { min-height: 44px; padding-block: 0; }
-.plan-foot .wc-off-h { flex: 1 1 12em; margin: 0; }
 /* [P2] the calendar's key: every item kept, packed closer (10px between items, 4px between its lines) and close under
    the tiles it explains; the foot row follows 12px under it */
 .bookpage .wc-key { gap: 4px 10px; margin: 8px 2px 0; line-height: 1.35; }
 .bookpage .wc-key > span { gap: 4px; }
-.bookpage .wc-key + .plan-foot { margin-top: 12px; }
 /* [P3] the done ones' row comes after what is to come (list and chapters) */
 .wlist .wl-more + .wl-fold { margin-top: 6px; }
 /* [P4] the portion sheet's «عدّل الخطة» row is the planner's quiet door: same edged row with the lip, its icon tile
@@ -6514,6 +6512,10 @@ button.wm-c:hover { border-color: var(--line); }
 .wch-h span { flex: 1 1 0; }
 .wch-h > .hd-i.l1 { margin-top: 6px; }
 .wch-h small { flex: none; margin-inline-start: 0; line-height: calc(var(--fs-body) * 1.5); }
+/* [P7] the calendar's day-off hint is one short line right under its key (it explains the tiles, not the button);
+   the foot row is the same in all three views, 14px under what is above it */
+.bookpage .wc-key + .wc-off-h { margin: 6px 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bookpage .plan-foot { margin-top: 14px; }
 /* ---- climb 52 r7: «الحلقة» (circle-r7-N); scoped to the circle's screens and sheets ---- */
 /* circle-r7-1: the chat's top edge never slices or washes a line of words: what lies across it in the cut row (each
    line of words, a face, a pill, a picture) is masked whole (--cut, set from the scroll in v-circle.js fitChat), so

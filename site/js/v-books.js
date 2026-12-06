@@ -465,16 +465,16 @@
       ${planFoot(b, ws, v)}`;
   }
   const canOffB = (b) => (A.Off ? A.Off.canBook(b) : (S.isOwner || S.canEdit) && D.canWrite());
-  /* The planner's tools, quiet at the tab's foot (climb 53 [P1]): «عدّل الخطة», the chapters view's «قسّم على الفصول»
-     (its sheet says from which portion), and the calendar's day-off hint; nothing for a member who can't change the plan. */
+  /* The planner's tools, quiet at the tab's foot (climb 53 [P1]): «عدّل الخطة» and the chapters view's «قسّم على
+     الفصول» (its sheet says from which portion), one row the same in every view; nothing for a member who can't change
+     the plan. The calendar's day-off hint is a line under its key (climb 53 [P7]). */
   function planFoot(b, ws, v) {
     const k0 = Math.max(0, ws.indexOf(G.myCurrent(b) || ws[0]));
     const split = v === 'ch' && V.canPlan(b) && A.Hd && A.Hd.list(b.id).some((h) => h.l === 1)
       ? `<button class="btn ghost sm wch-split" data-act="plan-bych" data-b="${esc(b.id)}" data-k="${k0}" aria-label="${esc(L(`قسّم الأوراد على الفصول من الورد ${L.num(ws[k0].n)}`, `Split the portions by chapter from portion ${ws[k0].n}`, `قسّم الأوراد على الفصول من الورد ${L.num(ws[k0].n)}`))}">${icon('layers')}${L('قسّم على الفصول', 'Split by chapter', 'قسّم على الفصول')}</button>`
       : '';
     const edit = V.canPlan(b) ? `<button class="btn ghost sm" data-act="plan" data-b="${esc(b.id)}">${icon('edit')}${L('عدّل الخطة', 'Edit plan')}</button>` : '';
-    const hint = v === 'cal' && canOffB(b) ? `<p class="wc-off-h muted sm">${L('دوس على يوم تعمله إجازة 🌴', 'Tap a day to make it a day off 🌴', 'المس يومًا لتجعله إجازة 🌴')}</p>` : '';
-    return edit || split || hint ? `<div class="plan-foot">${edit}${split}${hint}</div>` : '';
+    return edit || split ? `<div class="plan-foot">${edit}${split}</div>` : '';
   }
   const planView = () => ({ list: 'list', ch: 'ch' })[U.store.get('planView', 'cal')] || 'cal';
   const planViews = () => {
@@ -666,7 +666,7 @@
       }
     }
     return `<div class="wcal" role="grid">${top}${head}${rows}</div>
-      <p class="wc-key"><span><i class="k done"></i>${L('خلّصته', 'Done', 'أنهيته')}</span><span><i class="k part"></i>${L('قريت جزء', 'Started', 'قرأت جزءًا')}</span><span><i class="k cur"></i>${L('النهارده', 'Today', 'اليوم')}</span><span><i class="k late"></i>${L('متأخر', 'Late')}</span>${greys.map((k) => `<span><i class="k ${k}"></i>${G.preText(k)}</span>`).join('')}<span><i class="k-f"></i>${L('خلّصوه من الحلقة', 'Finished in the circle', 'أنهوه من الحلقة')}</span>${offc.none ? '' : `<span>🌴 ${L('إجازة', 'Day off', 'إجازة')}</span>`}${hasGap ? `<span>🔄 ${L('يوم تعويض', 'Catch-up day', 'يوم تعويض')}</span>` : ''}${hasRest ? `<span><i class="k rest"></i>${L('استراحة', 'Rest', 'استراحة')}</span>` : ''}${hasOdd ? `<span><b class="odd-k">${pagesShort(26)}</b>${L('أطول أو أقصر من العادي بكتير', 'Much longer or shorter than usual', 'أطول أو أقصر من المعتاد بكثير')}</span>` : ''}</p>`;
+      <p class="wc-key"><span><i class="k done"></i>${L('خلّصته', 'Done', 'أنهيته')}</span><span><i class="k part"></i>${L('قريت جزء', 'Started', 'قرأت جزءًا')}</span><span><i class="k cur"></i>${L('النهارده', 'Today', 'اليوم')}</span><span><i class="k late"></i>${L('متأخر', 'Late')}</span>${greys.map((k) => `<span><i class="k ${k}"></i>${G.preText(k)}</span>`).join('')}<span><i class="k-f"></i>${L('خلّصوه من الحلقة', 'Finished in the circle', 'أنهوه من الحلقة')}</span>${offc.none ? '' : `<span>🌴 ${L('إجازة', 'Day off', 'إجازة')}</span>`}${hasGap ? `<span>🔄 ${L('يوم تعويض', 'Catch-up day', 'يوم تعويض')}</span>` : ''}${hasRest ? `<span><i class="k rest"></i>${L('استراحة', 'Rest', 'استراحة')}</span>` : ''}${hasOdd ? `<span><b class="odd-k">${pagesShort(26)}</b>${L('أطول أو أقصر من العادي بكتير', 'Much longer or shorter than usual', 'أطول أو أقصر من المعتاد بكثير')}</span>` : ''}</p>${canOff ? `<p class="wc-off-h muted sm">${L('دوس على يوم تعمله إجازة 🌴', 'Tap a day to make it a day off 🌴', 'المس يومًا لتجعله إجازة 🌴')}</p>` : ''}`;
   }
   function wirdList(b, ws, members) {
     const { myCur, fins, cls, prog } = planCtx(b, members);
