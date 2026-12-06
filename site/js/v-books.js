@@ -845,7 +845,8 @@
     // «فاضل صفحتين • ٣ دقايق» (book-r3-7: the list row's words, and the time is said to be what's left); a done one
     // «٤ من ٤» (the bar takes the room)
     const timeT = done || seen >= total ? '' : G.timeText(G.minutesFor(left));
-    const progT = timeT ? pcs(L(`فاضل ${L.count(left, 'page')}`, `${L.count(left, 'page')} left`, `بقي ${L.count(left, 'page', 'nom')}`), timeT) : L.of(seen, total);
+    // c53-P17: a small ⏱ sets the time apart from the pages left (not a bare gap)
+    const progT = timeT ? pcs(L(`فاضل ${L.count(left, 'page')}`, `${L.count(left, 'page')} left`, `بقي ${L.count(left, 'page', 'nom')}`), `${icon('clock', 'ws-clock')}${timeT}`) : L.of(seen, total);
     const seenO = U.rangesCountIn(G.seenOut(prog), w.from, w.to); // «مقرتش فيه؟» takes pages read outside the app off too (round 44)
     const uncount = !done && seenO && D.canWrite() ? `<button class="ws-edit" data-act="wird-uncount" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('refresh')}<span>${L(`مقرتش فيه؟ شيل الصفحات اللي اتحسبت (${L.num(seenO)})`, `Didn't read it? Remove the counted pages (${seenO})`, `لم تقرأ فيه؟ أزل الصفحات المحسوبة (${L.num(seenO)})`)}</span></button>` : '';
     const tools = V.canPlan(b) ? planTools(b, w) : '';
