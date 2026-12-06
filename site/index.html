@@ -6442,8 +6442,12 @@ button.wm-c:hover { border-color: var(--line); }
 .bp-who-l { flex: none; display: inline-flex; align-items: center; gap: 2px; min-height: 30px; margin-inline-start: auto; padding-inline: 10px 6px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); box-shadow: var(--lip); font: 600 var(--fs-cap)/1 var(--f-ui); color: var(--lapis); white-space: nowrap; }
 .bp-who-l .ic { width: 14px; height: 14px; flex: none; }
 .bp-who-row:active .bp-who-l { translate: 0 1px; box-shadow: none; }
-/* the forecast pill in the tag row: tag, pages, then the pill; the row wraps rather than cut a word */
-.bookpage .bp-tagrow { flex-wrap: wrap; row-gap: 4px; }
+/* 8px between the line's facts and a slimmer pill, so «⏱ 35 minutes left» stays whole at 360px in English too */
+.bookpage .bp-who-row > .bp-prog { column-gap: 8px; }
+.bookpage .bp-who-row .bp-who-l { padding-inline: 8px 4px; }
+/* the forecast pill in the tag row: tag, pages, then the pill (6px apart: the three fit at 360px); the row wraps rather
+   than cut a word */
+.bookpage .bp-tagrow { flex-wrap: wrap; gap: 4px 6px; }
 .bookpage .bp-tagrow > .bp-fc { flex: none; margin: 0; }
 /* c53-T10 (round 3): the header's bands on one 8px rhythm: top bar → back row → book → card → tabs → the tab's first
    row, 8px each; inside the card 8px between the bar's row and the buttons; the tab row 44px (was 47). No object goes */
