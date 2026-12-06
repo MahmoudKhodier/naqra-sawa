@@ -1301,9 +1301,8 @@
     });
     return `${ws.length ? '' : `<p class="muted">${L('لما تعملوا خطة هتشوفوا هنا مين خلّص أنهي ورد.', 'Once you have a plan you will see who finished which portion here.', 'عندما تضعون خطة، سترون هنا تقدّم كل عضو في كل ورد.')}</p>`}
       ${ws.length && G.reads(b) ? catchUpLine(b) : ''}
-      <div class="matrix-wrap" data-keep-scroll><table class="matrix"><thead><tr><th class="mx-c0">${ws.length ? L('الورد', 'Portion', 'الورد') : ''}</th>${ws.map((w) => `<th scope="col"${gcur && gcur.id === w.id ? ' class="cur"' : ''}>${L.num(w.n)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
-      <p class="mx-more" hidden>${icon('swap')}<span>${L('اسحب للباقي', 'Swipe for more', 'اسحب للمزيد')}</span></p>
-      ${ws.length ? `<div class="legend"><span><i class="c-done"></i>${L('في الميعاد', 'On time', 'في الموعد')}</span><span><i class="c-late-done"></i>${L('بعد الميعاد', 'Late', 'بعد الموعد')}</span><span><i class="c-late"></i>${L('متأخر', 'Behind')}</span>${['pre', 'skip'].filter((k) => greys.has(k)).map((k) => `<span><i class="c-${k}"></i>${G.preText(k)}</span>`).join('')}<span><i class="c-now"></i>${L('النهارده', 'Today', 'اليوم')}</span><span><i class="first"></i>${L('الأول', 'First')}</span></div>` : ''}`;
+      <div class="mx-card"><div class="matrix-wrap" data-keep-scroll><table class="matrix"><thead><tr><th class="mx-c0">${ws.length ? L('الورد', 'Portion', 'الورد') : ''}</th>${ws.map((w) => `<th scope="col"${gcur && gcur.id === w.id ? ' class="cur"' : ''}>${L.num(w.n)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
+      <div class="mx-foot">${ws.length ? `<div class="legend"><span><i class="c-done"></i>${L('في الميعاد', 'On time', 'في الموعد')}</span><span><i class="c-late-done"></i>${L('بعد الميعاد', 'Late', 'بعد الموعد')}</span><span><i class="c-late"></i>${L('متأخر', 'Behind')}</span>${['pre', 'skip'].filter((k) => greys.has(k)).map((k) => `<span><i class="c-${k}"></i>${G.preText(k)}</span>`).join('')}<span><i class="c-now"></i>${L('النهارده', 'Today', 'اليوم')}</span><span><i class="first"></i>${L('الأول', 'First')}</span></div>` : ''}<p class="mx-more" hidden>${icon('swap')}<span>${L('اسحب للباقي', 'Swipe for more', 'اسحب للمزيد')}</span></p></div></div>`;
   }
   // a table wider than the card fades out at the side where more portions are, and says it slides
   const mxEdges = (wrap) => {
@@ -1311,8 +1310,9 @@
     const x = Math.abs(wrap.scrollLeft);
     wrap.classList.toggle('more-end', max > 2 && x < max - 2);
     wrap.classList.toggle('more-start', max > 2 && x > 2);
-    const hint = wrap.nextElementSibling;
-    if (hint && hint.classList.contains('mx-more')) hint.hidden = !(max > 2);
+    // c53-N4: the hint sits in the card's foot, after the key
+    const hint = wrap.parentNode && wrap.parentNode.querySelector('.mx-more');
+    if (hint) hint.hidden = !(max > 2);
   };
   // book-r3-2: a part of the next portion (12–24px) peeks at the far edge, so the fade there has a column to fade and
   // the table reads as going on (a column can end flush with the card): the names' column takes the few px it needs

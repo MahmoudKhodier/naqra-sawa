@@ -1839,6 +1839,16 @@ button.bp-fc-p::after { content: ""; position: absolute; inset: -11px -6px; }
 .matrix tbody td.c-late, .matrix tbody td.cur.c-late:not(.c-done) { background: var(--rubric-s); }
 .matrix tr.behind .who small { color: var(--rubric-t); font-weight: 600; }
 .legend i.c-late { border-radius: 4px; background: radial-gradient(circle, var(--rubric) 0 4px, transparent 4.5px), var(--rubric-s); }
+/* c53-N4: the table and its key are one card: the key is the card's foot (a hairline over it), and «اسحب للباقي» ends
+   the key's last line on the far side instead of a line of its own */
+.mx-card { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); overflow: hidden; }
+.mx-card > .matrix-wrap { border: 0; border-radius: 0; }
+.mx-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 8px; padding: 10px 12px; border-top: 1px solid var(--line); font-size: var(--fs-cap); color: var(--ink2); }
+.mx-foot:not(:has(> .legend)):has(> .mx-more[hidden]) { display: none; }
+.mx-foot > .legend { display: contents; }
+.mx-foot > .legend > span { gap: 5px; }
+.mx-foot > .mx-more { margin: 0; margin-inline-start: auto; font-size: var(--fs-cap); }
+.mx-foot > .mx-more .ic { width: 16px; height: 16px; }
 
 /* upload & plan */
 .drop { display: grid; justify-items: center; gap: 6px; padding: 34px 16px; border: 2.5px dashed var(--line); border-radius: var(--r-md); cursor: pointer; text-align: center; color: var(--ink2); transition: border-color .15s, background .15s; }
