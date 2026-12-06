@@ -6579,6 +6579,9 @@ button.wm-c:hover { border-color: var(--line); }
 .race.rc-sheet .rc-poke.sent { box-shadow: none; }
 .race.rc-sheet .rc-poke.cheer.sent { background: var(--gold-s); border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); }
 .race.rc-sheet .rc-poke.nudge.sent { background: var(--lapis-s); border-color: color-mix(in srgb, var(--lapis) 35%, var(--line)); }
+/* c53-T23: «ص ١٨» in my row lines up with «ص ١٩ / لسه / ✓ خلّص» (it sat 8px further out): my row runs the whole width for
+   its tint, so its end padding fell in the buttons' column instead of beside the status; the status takes it back */
+.race.rc-sheet .rc-rows .rc-row.me > small { margin-inline-end: 8px; }
 /* ==== climb 53, the plan tab (plan-P-N, branch c53-plan) ==== */
 /* [P1] the portion now leads the tab; under it one quiet line about the whole plan: its pace at the start, the day it
    ends at the end (a flag); the planner's tools sit at the tab's foot (.plan-foot), still edged buttons with the lip */
