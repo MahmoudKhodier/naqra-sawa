@@ -343,11 +343,14 @@
     const noteCount = [...S.notes.values()].filter((n) => n.b === b.id && n.kind !== 'take').length;
     // c53-T1: the time left (or the whole book's time) and the forecast share the % line, above the bar; at 0% the
     // empty bar and «ابدأ القراية» say it, so the line starts with the book's time
-    // c53-T5: the forecast pill («بدري يوم») moved up beside the tag, so the line's end holds «مين وصل فين ‹»
-    const timeLine = b.pages ? `<span class="bp-time"><span class="bp-left"><span class="bp-left-i">${icon('clock')}${pct > 0 && pct < 1 ? L(`فاضل ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`, `${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} left`, `بقي ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`) : L(`الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`, `The whole book: ${G.timeText(G.minutesFor(sp.n))}`, `الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`)}</span></span></span>` : '';
+    // c53-T17: the forecast pill («بدري يوم») is back on this line, after the time left (T5 had moved it up beside the
+    // tag, where it read as a fact about the book); the line's end holds «مين وصل فين ‹»
+    const timeLine = b.pages || G.forecast(b) ? `<span class="bp-time">${b.pages ? `<span class="bp-left"><span class="bp-left-i">${icon('clock')}${pct > 0 && pct < 1 ? L(`فاضل ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`, `${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} left`, `بقي ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`) : L(`الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`, `The whole book: ${G.timeText(G.minutesFor(sp.n))}`, `الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`)}</span></span>` : ''}${bpForecast(b)}</span>` : '';
     // c53-T11: the % alone («٤٥٪», was «قريت ٤٥٪»): beside the bar it says itself, and the line keeps room for the time
     // left and «مين وصل فين ‹» at 360px
     const progLine = `${pct > 0 ? `<b>${L(`${L.num(Math.round(pct * 100))}٪`, `${Math.round(pct * 100)}%`, `${L.num(Math.round(pct * 100))}٪`)}</b>` : ''}${timeLine}`;
+    // c53-T17: the line and the bar stay one tap that opens «مين وصل فين» (a tap on «بدري يوم» says its day); the row
+    // holds two buttons, so it is a plain box, and «مين وصل فين ‹» is the button for the keyboard
     const track = `<span class="bp-track">${V.bar(pct, pct >= 1 ? 'jade' : 'lapis')}${bpFaces(b, sp, pct)}</span>`;
     return `<div class="bookpage">
       <div class="bp-bar"><button class="back" data-go="books">${icon('back', 'flip')}<span>${L('كتبنا', 'Our books')}</span></button>${mjBtn}</div>
@@ -355,7 +358,7 @@
         <div class="bp-top">
           ${V.coverTap(V.cover(b, 'bp'), b.title)}
           <div class="bp-info">
-            <div class="bp-tagrow"><span class="bp-tag st-${esc(b.status || 'reading')}">${{ reading: L('بنقرأه دلوقتي', 'Reading now', 'نقرؤه الآن'), planned: L('الجاي', 'Up next', 'التالي'), done: L('خلّصناه', 'Finished', 'أنهيناه') }[b.status || 'reading']}</span><span class="bp-meta">${sp.set ? `${L('ص', 'p.')} ${L.num(sp.from)}–${L.num(sp.to)}` : L.count(b.pages || 0, 'page')}</span>${bpForecast(b)}</div>
+            <div class="bp-tagrow"><span class="bp-tag st-${esc(b.status || 'reading')}">${{ reading: L('بنقرأه دلوقتي', 'Reading now', 'نقرؤه الآن'), planned: L('الجاي', 'Up next', 'التالي'), done: L('خلّصناه', 'Finished', 'أنهيناه') }[b.status || 'reading']}</span><span class="bp-meta">${sp.set ? `${L('ص', 'p.')} ${L.num(sp.from)}–${L.num(sp.to)}` : L.count(b.pages || 0, 'page')}</span></div>
             <div class="bp-trow"><h1 dir="auto" class="bp-title ${titleSize(b.title)}"${titleSize(b.title) === 't-xl' ? ' data-act="bp-title"' : ''} title="${esc(b.title)}">${esc(b.title)}</h1>${D.canWrite() ? `<button class="ib sm bp-edit" data-act="edit-book" data-b="${esc(b.id)}" aria-label="${L('عدّل اسم الكتاب', 'Edit the title')}">${icon('edit')}</button>` : ''}</div>
             ${b.author ? `<p class="bp-au" dir="auto">${esc(b.author)}</p>` : ''}
             ${(b.parts || []).length ? '' : `<p class="bp-warn">${icon('info')}${L('كل واحد بيفتح نسخته', 'Everyone opens their own copy', 'كل عضو يفتح نسخته')}</p>`}
@@ -365,7 +368,7 @@
         <div class="card bp-card">
           ${D.isPrivate(b.id) || !V.raceSheet
             ? `<div class="bp-prog">${progLine}</div>${track}`
-            : `<button type="button" class="bp-who-row" data-act="book-who" data-b="${esc(b.id)}"><span class="bp-prog">${progLine}<span class="bp-who-l">${L('مين وصل فين', 'Group progress', 'أين وصل كل واحد')}${icon('fwd', 'flip-rtl')}</span></span>${track}</button>`}
+            : `<div class="bp-who-row" data-act="book-who" data-b="${esc(b.id)}"><span class="bp-prog">${progLine}<button type="button" class="bp-who-l" data-act="book-who" data-b="${esc(b.id)}">${L('مين وصل فين', 'Group progress', 'أين وصل كل واحد')}${icon('fwd', 'flip-rtl')}</button></span>${track}</div>`}
           ${out && D.canWrite() ? `<button class="btn big full bp-join" data-act="book-join" data-b="${esc(b.id)}">${icon('users')}${L('اقرا معاهم', 'Read with them', 'اقرأ معهم')}</button>` : ''}
           <div class="row-btns bp-actions">
             <button class="btn big${out && D.canWrite() ? ' ghost' : ''}" data-act="read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}<span class="bp-read-t">${pct >= 1 ? L('افتح الكتاب', 'Open book', 'افتح الكتاب') : last > 1 ? L(`كمّل من ص ${L.num(last)}`, `Read from p. ${last}`, `تابِع من ص ${L.num(last)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</span></button>

@@ -172,7 +172,7 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       await closeAll(a);
       const row = await a.$eval('.bp-card [data-act="book-who"]', (e) => ({ h: e.getBoundingClientRect().height, t: e.textContent }));
       assert(row.h >= 44 && /مين وصل فين/.test(row.t), 'bar row: ' + JSON.stringify(row));
-      await a.click('.bp-card [data-act="book-who"]');
+      await a.click('.bp-card .bp-who-l[data-act="book-who"]'); // c53-T17: the row's centre can be «بدري يوم»
       await a.waitForSelector('.sheet .rc-sheet');
       await closeAll(a);
       await a.waitForSelector('.wcal');

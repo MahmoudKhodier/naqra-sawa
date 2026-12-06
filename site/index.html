@@ -6450,10 +6450,8 @@ button.wm-c:hover { border-color: var(--line); }
 /* 8px between the line's facts and a slimmer pill, so «⏱ 35 minutes left» stays whole at 360px in English too */
 .bookpage .bp-who-row > .bp-prog { column-gap: 8px; }
 .bookpage .bp-who-row .bp-who-l { padding-inline: 8px 4px; }
-/* the forecast pill in the tag row: tag, pages, then the pill (6px apart: the three fit at 360px); the row wraps rather
-   than cut a word */
+/* the tag row: tag and pages (6px apart); the row wraps rather than cut a word */
 .bookpage .bp-tagrow { flex-wrap: wrap; gap: 4px 6px; }
-.bookpage .bp-tagrow > .bp-fc { flex: none; margin: 0; }
 /* c53-T10 (round 3): the header's bands on one 8px rhythm: top bar → back row → book → card → tabs → the tab's first
    row, 8px each; inside the card 8px between the bar's row and the buttons; the tab row 44px (was 47). No object goes */
 .bookpage > .bp-bar { margin-bottom: 8px; }
@@ -6540,6 +6538,25 @@ button.wm-c:hover { border-color: var(--line); }
 .rc-key { display: block; line-height: 21px; text-wrap: balance; }
 .rc-key > span { display: inline-flex; vertical-align: top; min-height: 21px; margin-inline-end: 9px; white-space: nowrap; }
 .rc-key > span:last-child { margin-inline-end: 0; }
+/* c53-T17: «بدري يوم» is back on the card's line, with my own progress: «٤٥٪ ⏱ فاضل ٣٥ دقيقة [بدري يوم] … [مين وصل فين ‹]».
+   The line never wraps and the bar keeps the card's width. The time and the pill share one box between the % and
+   «مين وصل فين»; when it is too narrow the time goes first, then the pill (R5's rule): the box shows one 30px line,
+   and an item that doesn't fit falls to a second line out of sight (never cut). It lays out from the end (row-reverse,
+   the pill first in `order`) so the time is the first to fall; a zero-wide first item keeps line 1 when both fall.
+   The clip reaches 7px past the line, so the pill's 44px touch area stays whole */
+.bookpage .bp-card .bp-prog > .bp-time { flex: 1 1 0; min-width: 0; height: 30px; display: flex; flex-direction: row-reverse; flex-wrap: wrap; justify-content: flex-end; align-items: center; align-content: flex-start; gap: 20px 8px; overflow: clip; overflow-clip-margin: 7px; }
+.bookpage .bp-card .bp-prog > .bp-time::before { content: ""; order: -2; width: 0; height: 30px; margin-inline-start: -8px; }
+.bookpage .bp-card .bp-time > .bp-fc { order: -1; flex: none; margin: 0; }
+.bookpage .bp-card .bp-time > .bp-left { display: inline-flex; flex: none; height: auto; overflow: visible; }
+.bookpage .bp-card .bp-time > .bp-left::before { content: none; }
+.bookpage .bp-who-row .bp-who-l { cursor: pointer; }
+/* the room: at 390px the box between «٤٥٪» and «مين وصل فين ‹» was 174px and «فاضل ٣٥ دقيقة» + «بدري يوم» need 195px with
+   the clock. Beside «مين وصل فين» the line drops the clock («فاضل … دقيقة» says it is time) and its gaps are 6px, so
+   all four fit at 390px in Arabic (a private book's line, with no pill at its end, keeps the clock) */
+.bookpage .bp-who-row > .bp-prog { column-gap: 6px; }
+.bookpage .bp-who-row .bp-prog > .bp-time { column-gap: 6px; }
+.bookpage .bp-who-row .bp-prog > .bp-time::before { margin-inline-start: -6px; }
+.bookpage .bp-who-row .bp-left-i > .ic { display: none; }
 /* ==== climb 53, the plan tab (plan-P-N, branch c53-plan) ==== */
 /* [P1] the portion now leads the tab; under it one quiet line about the whole plan: its pace at the start, the day it
    ends at the end (a flag); the planner's tools sit at the tab's foot (.plan-foot), still edged buttons with the lip */

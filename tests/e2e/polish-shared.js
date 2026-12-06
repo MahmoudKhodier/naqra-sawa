@@ -832,7 +832,7 @@ async function shoot(p, S0) {
   // climb 53 R1: «التقدّم» is the «مين وصل فين» sheet the top card's bar opens; an old `tab: 'people'` opens it
   await view(p, 'book-progress', async () => {
     await book('plan');
-    await click(p, '.bp-card [data-act="book-who"]');
+    await click(p, '.bp-card .bp-who-l[data-act="book-who"]');
     await sheetUp(p);
   });
   // a finished book's sheet opens on «الأوراد كلها», its history
