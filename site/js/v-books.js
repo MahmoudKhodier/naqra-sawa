@@ -825,7 +825,7 @@
     // c53-P10: the head is one row: which portion, its pages and its day (the page's pill)
     V.sheet({
       cls: 'ws-s',
-      title: `<span class="ws-n">${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}</span> <span class="ws-pp">${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}</span> ${wsWhen(w, st, done)}`,
+      title: `<span class="ws-hn">${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}</span> <span class="ws-pp">${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}</span> ${wsWhen(w, st, done)}`,
       html: `<div class="wsheet">
         <div class="ws-prog">${V.bar(seen / total, done ? 'jade' : 'lapis')}<small class="pcs">${progT}</small></div>
         <div class="ws-acts">
