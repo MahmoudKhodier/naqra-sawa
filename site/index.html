@@ -6993,6 +6993,14 @@ button.wm-c:hover { border-color: var(--line); }
 .sh-head > b > .q-n { flex: none; font: 700 var(--fs-cap)/1.7 var(--f-ui); color: var(--gold-t); background: var(--gold-s); padding: 0 9px; border-radius: 99px; white-space: nowrap; }
 .sh-head:has(> .q-reset) > b { flex: 0 1 auto; white-space: nowrap; }
 .sh-head > .q-reset { flex: 1 1 0; min-width: 5.5em; font-size: .78rem; line-height: 1.3; text-align: end; text-wrap: balance; }
+/* N12 (climb 53, round 5): the book page's two chip rows (the notes' kinds, the pictures' chapters) slide out to the
+   screen's edge and melt there like «الصورة دي عن إيه؟»'s chapter chips: a 40px fade (28px read as a hard cut on a
+   chip that meets the screen's edge), the same at the start once the row has slid; one sliding row still. Browsers
+   with no scroll timelines keep the trailing fade */
+@keyframes x-fade40 { 0% { --fade-s: 0px; --fade-e: 40px; } 6% { --fade-s: 40px; } 94% { --fade-e: 40px; } 100% { --fade-s: 40px; --fade-e: 0px; } }
+#screen .notes-bar .notes-k { margin-left: calc(-1 * var(--gut-l)); margin-right: calc(-1 * var(--gut-r)); padding-left: var(--gut-l); padding-right: var(--gut-r); }
+@supports (animation-timeline: scroll()) { #screen :is(.notes-bar .notes-k, .ptab .ptab-chips) { animation-name: x-fade40; } }
+@supports not (animation-timeline: scroll()) { #screen :is(.notes-bar .notes-k, .ptab .ptab-chips) { --fade-e: 40px; } }
 </style>
 <link rel="stylesheet" href="ink.css">
 <link rel="stylesheet" href="pics.css">
