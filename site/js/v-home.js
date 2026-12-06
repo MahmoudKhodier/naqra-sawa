@@ -679,11 +679,18 @@
     const open = raceOpen || sheet; // the sheet shows everyone
     const shown = open ? list : list.slice(0, me && !meTop ? 4 : 3);
     // the sheet: the old table's nudge (✋, behind on a portion) or cheer (👏) beside each of the others
+    // c53-T22: each says its word: «👏 شجّع» (the word of Today's «شجّع يوسف»), «✋ فكّر» for someone behind (the word of
+    // its old name «فكّر يوسف»); one sent today (V.poke's own check: me, them, this kind, this book, today) reads «✓ اتبعت»
+    // on a filled tint with no lip, and a tap on it still says «اتبعت النهارده خلاص»
     const poke = (r) => {
       if (!sheet || r.uid === S.me || !D.canWrite()) return '';
       const behind = G.wirds(b).some((x) => G.wirdStatus(b, x, r.uid) === 'late');
+      const kind = behind ? 'poke' : 'cheer';
       const nm = esc(D.name(r.uid));
-      return `<button class="ib rc-poke ${behind ? 'nudge' : 'cheer'}" data-act="poke" data-to="${esc(r.uid)}" data-kind="${behind ? 'poke' : 'cheer'}" data-b="${esc(b.id)}" aria-label="${behind ? L(`فكّر ⁨${nm}⁩`, `Nudge ${nm}`, `ذكّر ⁨${nm}⁩`) : L(`شجّع ⁨${nm}⁩`, `Cheer ${nm} on`, `شجّع ⁨${nm}⁩`)}">${icon(behind ? 'hand' : 'clap')}</button>`;
+      const sent = [...S.pokes.values()].some((p) => p.from === S.me && p.to === r.uid && p.kind === kind && U.isoKey(p.at) === today && (p.b || '') === b.id);
+      const name = behind ? L(`فكّر ⁨${nm}⁩`, `Nudge ${nm}`, `ذكّر ⁨${nm}⁩`) : L(`شجّع ⁨${nm}⁩`, `Cheer ${nm} on`, `شجّع ⁨${nm}⁩`);
+      const word = sent ? L('اتبعت', 'Sent', 'أُرسل') : behind ? L('فكّر', 'Nudge', 'ذكّر') : L('شجّع', 'Cheer', 'شجّع');
+      return `<button class="rc-poke ${behind ? 'nudge' : 'cheer'}${sent ? ' sent' : ''}" data-act="poke" data-to="${esc(r.uid)}" data-kind="${kind}" data-b="${esc(b.id)}" aria-label="${sent ? `${name}: ${L('اتبعت النهارده', 'sent today', 'أُرسل اليوم')}` : name}">${icon(sent ? 'check' : behind ? 'hand' : 'cheer')}<span>${word}</span></button>`;
     };
     // c53-T14: a finished row says the key's own word beside the ✓ («خلّص», as «الأوراد كلها»'s key), in the sheet and on
     // Today's card

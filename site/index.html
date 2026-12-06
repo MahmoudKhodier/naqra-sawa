@@ -6567,6 +6567,18 @@ button.wm-c:hover { border-color: var(--line); }
 /* c53-T21: 7px more between the bar with the friends' faces and the buttons under it (15px, was 8), so the faces don't
    crowd «كمّل من ص ١٨» (Neon); a private book's bar has no faces and keeps T10's 8px */
 .bookpage .bp-card > .bp-who-row + .bp-actions, .bookpage .bp-card > .bp-who-row + .bp-join { margin-top: 9px; }
+/* c53-T22: «مين وصل فين» › «الورد ٥»: the button beside each of the others says what it sends, one icon for one meaning:
+   «👏 شجّع» (gold) for anyone on track or done, «✋ فكّر» (blue) for someone behind; one sent today is «✓ اتبعت» on a
+   filled tint of its colour, with no lip. An edged pill, 36px seen and 44px to the finger; the column is as wide as its
+   widest pill, so the pills line up */
+.race.rc-sheet .rc-rows { grid-template-columns: auto minmax(0, max-content) minmax(var(--rc-tmin), 1fr) 4.5em auto; }
+.race.rc-sheet .rc-poke { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 4px; justify-self: stretch; width: auto; height: 36px; padding: 0 10px; border-radius: 99px; font: 600 var(--fs-cap)/1 var(--f-ui); white-space: nowrap; }
+.race.rc-sheet .rc-poke::after { content: ""; position: absolute; inset: -4px 0; border-radius: 99px; }
+.race.rc-sheet .rc-poke .ic { width: 16px; height: 16px; flex: none; }
+.race.rc-sheet .rc-poke:active { translate: 0 1px; box-shadow: none; }
+.race.rc-sheet .rc-poke.sent { box-shadow: none; }
+.race.rc-sheet .rc-poke.cheer.sent { background: var(--gold-s); border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); }
+.race.rc-sheet .rc-poke.nudge.sent { background: var(--lapis-s); border-color: color-mix(in srgb, var(--lapis) 35%, var(--line)); }
 /* ==== climb 53, the plan tab (plan-P-N, branch c53-plan) ==== */
 /* [P1] the portion now leads the tab; under it one quiet line about the whole plan: its pace at the start, the day it
    ends at the end (a flag); the planner's tools sit at the tab's foot (.plan-foot), still edged buttons with the lip */
