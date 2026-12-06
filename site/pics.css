@@ -159,8 +159,6 @@
 .ptab { display: grid; gap: 12px; }
 .ptab-head { display: flex; gap: 8px; align-items: center; }
 .ptab-search { flex: 1; min-width: 0; margin: 0; }
-.ptab-add { flex: none; }
-@media (max-width: 400px) { .ptab-head:not(.solo) .ptab-add span { display: none; } }
 .ptab-chips .chip { max-width: 15em; }
 .ptab-chips .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .ptab-chips .chip .hd-i { flex: none; }
@@ -169,7 +167,7 @@
 .ptab-list { display: grid; gap: 16px; }
 .ps-sec { display: grid; gap: 8px; }
 .ps-h { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-body); font-weight: 700; color: var(--ink); }
-.ps-h span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ps-h > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .ps-h small { flex: none; min-width: 22px; padding: 0 7px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--ink3); font-size: var(--fs-cap); text-align: center; }
 .ps-more { justify-self: center; min-height: 44px; }
 .pg-cell { display: grid; gap: 4px; min-width: 0; align-content: start; }
@@ -234,3 +232,22 @@
 #screen .ptab .pg-cell:has(> .pg-cap) { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--card); box-shadow: var(--lip); }
 #screen .ptab .pg-cell:has(> .pg-cap) > .pg-it { border: 0; border-radius: 0; box-shadow: none; }
 #screen .ptab .pg-cap { position: static; inset: auto; flex: none; padding: 6px 8px 7px; border-radius: 0; border-top: 1px solid var(--line); background: var(--card); color: var(--ink); font: 600 var(--fs-cap)/1.35 var(--f-ui); white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; pointer-events: auto; cursor: zoom-in; }
+
+/* ---- G1 (climb 53): the «الصور» tab, the pictures first. The search a 44px pill like the shelf's (its box had a second
+   frame inside), «＋» a tinted square beside it, the chapter in a lighter ink over each group, more room between groups,
+   and an empty tab that is one card with its one button ---- */
+.ptab-search { min-height: 44px; padding-inline: 14px; border: 1px solid var(--line); border-radius: 99px; background: var(--card); }
+.ptab-search input.ptab-q:not(#_) { flex: 1; min-width: 0; min-height: 0; padding: 10px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: none; text-overflow: ellipsis; }
+.ptab-add { flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border-radius: 14px; border: 1.5px solid color-mix(in srgb, var(--lapis) 40%, var(--line)); background: var(--lapis-s); color: var(--lapis); box-shadow: 0 2px 0 color-mix(in srgb, var(--lapis) 40%, var(--line)); }
+.ptab-add .ic { width: 22px; height: 22px; }
+.ptab-add:active { transform: translateY(2px); box-shadow: none; }
+.ptab-list { gap: 22px; }
+.ps-sec { gap: 10px; }
+.ps-c { color: var(--ink3); font-weight: 600; }
+.ptab-none { padding: 4px 0; }
+.pg-empty { display: grid; justify-items: center; gap: 4px; padding: 24px 16px 20px; text-align: center; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); }
+.pg-empty-ic { width: 52px; height: 52px; margin-bottom: 6px; display: grid; place-items: center; border-radius: 16px; background: color-mix(in srgb, var(--k-pic) 14%, var(--card)); color: var(--k-pic-t); }
+.pg-empty-ic .ic { width: 26px; height: 26px; }
+.pg-empty b { font-size: var(--fs-body); color: var(--ink); }
+.pg-empty small { font-size: var(--fs-cap); color: var(--ink3); }
+.pg-empty .btn { margin-top: 12px; }

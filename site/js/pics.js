@@ -1364,7 +1364,7 @@
       let s = out[out.length - 1];
       if (!s || s.k !== k) {
         const t = [at.c ? chName(at.c) : '', at.w ? wName(at.w) : ''].filter(Boolean).join(' › ') || L('صفحات الكتاب', "The book's pages", 'صفحات الكتاب');
-        out.push((s = { k, t, ch: !!at.c, list: [] }));
+        out.push((s = { k, t, ch: !!at.c, c: at.c && at.w ? chName(at.c) : '', w: at.c && at.w ? wName(at.w) : '', list: [] }));
       }
       s.list.push(p);
     }
@@ -1399,12 +1399,16 @@
     if (!secs.length)
       return ts.q.trim()
         ? `<p class="muted pg-none">${L(`مفيش صورة كلامها فيه «${esc(ts.q.trim())}».`, `No picture's caption has «${esc(ts.q.trim())}».`, `لا توجد صورة في وصفها «${esc(ts.q.trim())}».`)}</p>`
-        : `<p class="muted pg-none">${D.isPrivate(bid) ? L('لسه مفيش صور. صوّر صفحة، أو ضيف خريطة أو ملخص للكتاب — ليك أنت بس.', 'No pictures yet. Snap a page, or add a map or summary of the book — just for you.', 'لا صور بعد. صوّر صفحة، أو أضف خريطة أو ملخصًا للكتاب — لك وحدك.') : L('لسه مفيش صور للكتاب ده. ضيف خريطة أو ملخص أو صورة صفحة، أو ابعت صور في المجلس.', 'No pictures for this book yet. Add a map, a summary or a photo of a page, or send pictures in the Majlis.', 'لا صور لهذا الكتاب بعد. أضف خريطة أو ملخصًا أو صورة صفحة، أو أرسل صورًا في المجلس.')}</p>`;
+        : `<p class="muted pg-none">${L('لسه مفيش صور', 'No pictures yet', 'لا صور بعد')}</p>`;
+    // G1 (climb 53): «chapter › portion» keeps the chapter over each group (the owner's pick); the chapter in a lighter ink,
+    // the portion in the heading's weight, so the eye lands on the group's own name
     return secs
       .map((s) => {
         const open = ts.open.has(s.k) || !!ts.q.trim();
         const list = open ? s.list : s.list.slice(0, SHOW);
-        return `<section class="ps-sec" data-k="${esc(s.k)}"><h3 class="ps-h">${s.ch ? `${A.Hd ? A.Hd.icon(1) : ''}` : ''}<span dir="auto">${esc(s.t)}</span><small>${L.num(s.list.length)}</small></h3>
+        // the chapter isolated (<bdi>): an Arabic chapter name no longer turns an English «Chapter › Portion 1» around
+        const t = s.c ? `<span class="ps-c"><bdi>${esc(s.c)}</bdi> ›</span> ${esc(s.w)}` : esc(s.t);
+        return `<section class="ps-sec" data-k="${esc(s.k)}"><h3 class="ps-h">${s.ch ? `${A.Hd ? A.Hd.icon(1) : ''}` : ''}<span class="ps-t"${s.c ? "" : " dir=\"auto\""}>${t}</span><small>${L.num(s.list.length)}</small></h3>
           <div class="pg-grid">${list.map(cell).join('')}</div>
           ${list.length < s.list.length ? `<button type="button" class="btn ghost sm ps-more" data-act="ptab-more" data-b="${esc(bid)}" data-k="${esc(s.k)}">${L(`اعرض الكل (${L.num(s.list.length)})`, `Show all (${s.list.length})`, `اعرض الكل (${L.num(s.list.length)})`)}</button>` : ''}</section>`;
       })
@@ -1416,12 +1420,17 @@
     const all = Pics.of(bid);
     const chips = chipsOf(bid);
     if (ts.f && !chips.some(([k]) => k === ts.f)) ts.f = '';
-    const add = !o.noAdd && Pics.canAdd(bid) ? `<button type="button" class="btn ptab-add" data-act="pic-add" data-b="${esc(bid)}">${icon('plus')}<span>${L('ضيف صورة', 'Add a picture', 'أضف صورة')}</span></button>` : '';
-    const head = all.length
-      ? `<div class="ptab-head"><label class="sh-search ptab-search">${icon('search')}<input class="ptab-q" type="search" dir="auto" enterkeyhint="search" autocomplete="off" data-b="${esc(bid)}" value="${esc(ts.q)}" placeholder="${L('دوّر في وصف الصور', 'Search the captions', 'ابحث في وصف الصور')}" aria-label="${L('دوّر في وصف الصور', 'Search the captions', 'ابحث في وصف الصور')}"></label>${add}</div>
-        ${chips.length > 2 ? `<div class="chips scroll ptab-chips">${chips.map(([k, t, n, ch]) => `<button type="button" class="chip${ts.f === k ? ' on' : ''}" aria-pressed="${ts.f === k}" data-act="ptab-f" data-b="${esc(bid)}" data-f="${esc(k)}">${ch && A.Hd ? A.Hd.icon(1) : ''}<span dir="auto">${esc(t)}</span>${k ? `<small>${L.num(n)}</small>` : ''}</button>`).join('')}</div>` : ''}`
-      : add ? `<div class="ptab-head solo">${add}</div>` : '';
-    return `<div class="ptab" data-b="${esc(bid)}">${head}<div class="ptab-list">${Pics.listHtml(bid)}</div>${D.isPrivate(bid) ? '<small class="muted pg-use" id="pg-use" data-rt-skip></small>' : ''}</div>`;
+    const canAdd = !o.noAdd && Pics.canAdd(bid);
+    const addL = L('ضيف صورة', 'Add a picture', 'أضف صورة');
+    // G1 (climb 53): beside the search, «＋» is a tinted square (the composer's 📷 look), not the tab's loudest block, so
+    // the pictures lead; its words stay for the screen reader. The empty tab's own «ضيف صورة» is the full button
+    const add = canAdd ? `<button type="button" class="ptab-add" data-act="pic-add" data-b="${esc(bid)}" aria-label="${addL}" title="${addL}">${icon('plus')}</button>` : '';
+    const priv = D.isPrivate(bid);
+    const empty = `<div class="pg-empty"><span class="pg-empty-ic" aria-hidden="true">${icon('image')}</span><b>${priv ? L('لسه مفيش صور', 'No pictures yet', 'لا صور بعد') : L('لسه مفيش صور للكتاب ده', 'No pictures for this book yet', 'لا صور لهذا الكتاب بعد')}</b><small>${priv ? L('خريطة، ملخص، صورة صفحة — ليك إنت بس', 'A map, a summary, a page — just for you', 'خريطة، ملخص، صورة صفحة — لك وحدك') : L('خريطة، ملخص، صورة صفحة', 'A map, a summary, a page', 'خريطة، ملخص، صورة صفحة')}</small>${canAdd ? `<button type="button" class="btn" data-act="pic-add" data-b="${esc(bid)}">${icon('plus')}<span>${addL}</span></button>` : ''}</div>`;
+    if (!all.length) return `<div class="ptab ptab-none" data-b="${esc(bid)}">${empty}${priv ? '<small class="muted pg-use" id="pg-use" data-rt-skip></small>' : ''}</div>`;
+    const head = `<div class="ptab-head"><label class="sh-search ptab-search">${icon('search')}<input class="ptab-q" type="search" dir="auto" enterkeyhint="search" autocomplete="off" data-b="${esc(bid)}" value="${esc(ts.q)}" placeholder="${L('دوّر في الوصف', 'Search the captions', 'ابحث في الوصف')}" aria-label="${L('دوّر في وصف الصور', 'Search the captions', 'ابحث في وصف الصور')}"></label>${add}</div>
+        ${chips.length > 2 ? `<div class="chips scroll ptab-chips">${chips.map(([k, t, n, ch]) => `<button type="button" class="chip${ts.f === k ? ' on' : ''}" aria-pressed="${ts.f === k}" data-act="ptab-f" data-b="${esc(bid)}" data-f="${esc(k)}">${ch && A.Hd ? A.Hd.icon(1) : ''}<span dir="auto">${esc(t)}</span>${k ? `<small>${L.num(n)}</small>` : ''}</button>`).join('')}</div>` : ''}`;
+    return `<div class="ptab" data-b="${esc(bid)}">${head}<div class="ptab-list">${Pics.listHtml(bid)}</div>${priv ? '<small class="muted pg-use" id="pg-use" data-rt-skip></small>' : ''}</div>`;
   };
   // the book page's tab, and «صوري»'s sheet (its onData); inside the reader's panel, the panel (A.R.panel)
   const tabRedraw = (a) => (a && a.closest && a.closest('#rd-panel') && A.R && A.R.panel ? A.R.panel() : V.render());
