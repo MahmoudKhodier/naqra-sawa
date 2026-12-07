@@ -254,3 +254,12 @@
 .pxv-meta { gap: 6px 8px; }
 .pxv-who { display: inline-flex; align-items: center; gap: 6px; }
 .pxv-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 99px; border: 1px solid rgb(255 255 255 / .2); background: rgb(255 255 255 / .07); color: #e4dfd4; }
+
+/* ---- owner's pick (onepic, after climb 53): a group with one picture is a wide row (it was one square beside empty
+   room): the picture a 112px square at the start, its caption beside it in the same edged card, up to three lines; a
+   picture with no caption fills the row at 2:1, its top showing ---- */
+#screen .ptab .pg-grid.one { grid-template-columns: 1fr; }
+#screen .ptab .pg-grid.one > .pg-cell:has(> .pg-cap) { flex-direction: row; align-items: stretch; }
+#screen .ptab .pg-grid.one > .pg-cell:has(> .pg-cap) > .pg-it { flex: none; width: 112px; aspect-ratio: 1; }
+#screen .ptab .pg-grid.one > .pg-cell > .pg-cap { flex: 1 1 auto; align-self: stretch; display: flex; align-items: center; min-width: 0; padding: 10px 12px; border-top: 0; border-inline-start: 1px solid var(--line); font-size: var(--fs-body); -webkit-line-clamp: none; }
+#screen .ptab .pg-grid.one > .pg-cell:not(:has(> .pg-cap)) > .pg-it { aspect-ratio: 2 / 1; }

@@ -1439,8 +1439,9 @@
         // the chapter isolated (<bdi>): an Arabic chapter name no longer turns an English «Chapter › Portion 1» around.
         // G6: between them a chevron that turns with the page (‹ in Arabic, › in English), not a «›» that points back in RTL
         const t = s.c ? `<span class="ps-c"><bdi>${esc(s.c)}</bdi>${icon('fwd', 'flip-rtl ps-sep')}</span>${esc(s.w)}` : esc(s.t);
+        // owner's pick (onepic): a group of one picture is one wide row, the picture at the start and its caption beside it
         return `<section class="ps-sec" data-k="${esc(s.k)}"><h3 class="ps-h">${s.ch ? `${A.Hd ? A.Hd.icon(1) : ''}` : ''}<span class="ps-t"${s.c ? "" : " dir=\"auto\""}>${t}</span><small>${L.num(s.list.length)}</small></h3>
-          <div class="pg-grid">${list.map(cell).join('')}</div>
+          <div class="pg-grid${s.list.length === 1 ? ' one' : ''}">${list.map(cell).join('')}</div>
           ${list.length < s.list.length ? `<button type="button" class="btn ghost sm ps-more" data-act="ptab-more" data-b="${esc(bid)}" data-k="${esc(s.k)}">${L(`اعرض الكل (${L.num(s.list.length)})`, `Show all (${s.list.length})`, `اعرض الكل (${L.num(s.list.length)})`)}</button>` : ''}</section>`;
       })
       .join('');
