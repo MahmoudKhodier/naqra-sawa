@@ -434,7 +434,7 @@ const openRange = async (p, id) => {
       await a.evaluate(() => window.A.U.store.set('planView', 'cal'));
       await bookPage(a, bookId);
       await a.waitForSelector('.wcal');
-      await pic(a, '06-plan-calendar-after', { sel: '.bookpage .wc-now', block: 'start', marks: [['.bookpage .wc-now', 1], ['.wcal .wc-c.cur, .wcal .wc-c[data-w="w5"]', 2]] });
+      await pic(a, '06-plan-calendar-after', { sel: '.bookpage .plan-views', block: 'start', marks: [['.bookpage .wlist .wl-r.cur', 1], ['.wcal .wc-c.cur, .wcal .wc-c[data-w="w5"]', 2]] });
       // back to 115 for the rest (the plan's end is the book's end)
       await openRange(a, bookId);
       await a.waitForSelector('.rg-sheet #rg-to');

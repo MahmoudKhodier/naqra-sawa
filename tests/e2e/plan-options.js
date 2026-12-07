@@ -109,7 +109,7 @@ const closeAll = async (p) => {
     await H.shot(a, 'po-news');
     await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
     await a.waitForSelector('.wcal');
-    await a.$eval('.wc-now', (e) => e.scrollIntoView());
+    await a.$eval('.wlist .wl-r.cur, .wlist .wl-r', (e) => e.scrollIntoView());
     await T(300);
     await H.shot(a, 'po-0-now');
     // the two looks: the calendar and the list (the done ones folded, then open)
@@ -118,9 +118,9 @@ const closeAll = async (p) => {
     await a.$eval('.plan-views', (e) => e.scrollIntoView());
     await T(300);
     await H.shot(a, 'po-cal');
-    await a.click('.plan-views [data-v="list"]');
+    // the list is under the calendar (owner's pick, merge)
     await a.waitForSelector('.wlist .wl-r');
-    await a.$eval('.plan-views', (e) => e.scrollIntoView());
+    await a.$eval('.wlist', (e) => e.scrollIntoView());
     await T(300);
     await H.shot(a, 'po-list');
     await a.click('.wl-fold');

@@ -290,12 +290,10 @@ const raceAll = async (p) => {
       const key = await h.textContent('.wc-key');
       assert(/قبل ما تنضم/.test(key), 'key: ' + key);
       await pics(h, 'hoda-plan-calendar', '.wcal');
-      await h.click('.plan-views [data-v="list"]');
-      await h.waitForSelector('.wlist .wl-r');
+      await h.waitForSelector('.wlist .wl-r'); // the list is under the calendar (owner's pick, merge)
       const greyRows = await h.$$eval('.wlist .wl-r.pre', (x) => x.map((e) => e.textContent.replace(/\s+/g, ' ')));
       assert(greyRows.length >= 1 && greyRows.every((t) => /قبل ما تنضم/.test(t)), 'list rows: ' + greyRows.join(' | '));
       assert(!(await h.$('.wlist .wl-r.late')), 'a red row');
-      await h.click('.plan-views [data-v="cal"]');
     });
 
     await step('يوسف, 3 portions behind: «كمّل مع الحلقة من النهارده» on the behind row; after it the 3 are «فوّتها» (grey), no XP for them', async () => {

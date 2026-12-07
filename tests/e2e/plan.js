@@ -113,25 +113,24 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
       await a.waitForSelector('.wcal');
       const small = await a.$$eval('.wcal .wc-c:not(.cont) small', (x) => x.map((e) => e.textContent.trim()));
-      // every portion's tile says its pages («٤ ص», owner 2026-11-27; book-r3-1); one far from the usual size in red
-      const [n, odd] = await a.evaluate((id) => { const { G, S } = window.A; const ws = G.wirds(S.books.get(id)); const t = G.typSize(ws); return [ws.length, ws.filter((w) => G.oddSize(w, t)).length]; }, bookId);
+      // a tile says its pages («٦ ص») only when its portion isn't the usual size (owner's pick after climb 53); one far
+      // from the usual size in red
+      const [n, odd] = await a.evaluate((id) => { const { G, S } = window.A; const ws = G.wirds(S.books.get(id)); const t = G.typSize(ws); return [ws.filter((w) => w.to - w.from + 1 !== t).length, ws.filter((w) => G.oddSize(w, t)).length]; }, bookId);
       const oddN = await a.$$eval('.wcal .wc-c:not(.cont) small.odd', (x) => x.length);
       assert(small.length === n && small.every((t) => /ص$/.test(t)) && oddN === odd, 'page counts in the calendar: ' + small.join('|') + ' / odd ' + oddN + ' of ' + odd);
-      await a.click('.plan-views [data-v="list"]');
-      await a.waitForSelector('.wlist .wl-r');
+      await a.waitForSelector('.wlist .wl-r'); // the list is under the calendar (owner's pick, merge)
       const rows = await a.$$eval('.wlist .wl-r', (x) => x.map((e) => e.querySelector('.wl-t').textContent.replace(/\s+/g, ' ').trim()));
-      // one line a row (book-r2-6): the pages a day are in the header, the time in the portion's sheet; the portion the
-      // card above holds has no row of its own (book-r6-10): the card says its pages
-      const nowCard = await a.$eval('.wc-now', (e) => ({ w: e.dataset.w, t: e.textContent.replace(/\s+/g, ' ') }));
-      assert(rows.length === 4 && rows.every((r) => /^ص \S+–\S+/.test(r) && !/دقيق|دقايق/.test(r)), 'rows: ' + rows.join(' | '));
-      assert(!(await a.$(`.wlist .wl-r[data-w="${nowCard.w}"]`)) && /ص \S+–\S+/.test(nowCard.t), 'the card’s portion: ' + JSON.stringify(nowCard));
+      // one line a row (book-r2-6): the pages a day are in the header, the time in the portion's sheet; today's portion
+      // is a row of the list (owner's pick: no card of its own above), the first, saying «النهارده»
+      const cur = await a.$eval('.wlist .wl-r.cur', (e) => e.textContent.replace(/\s+/g, ' '));
+      assert(rows.length === 5 && rows.every((r) => /^ص \S+–\S+/.test(r) && !/دقيق|دقايق/.test(r)), 'rows: ' + rows.join(' | '));
+      assert(!(await a.$('.wc-now')) && /النهارده/.test(cur), 'today’s row: ' + cur);
       await a.click('.wlist .wl-r[data-w="w2"]');
       await a.waitForSelector('.wsheet');
       await closeAll(a);
       await a.evaluate(() => window.A.V.go('home'));
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
       await a.waitForSelector('.wlist');
-      await a.click('.plan-views [data-v="cal"]');
       await a.waitForSelector('.wcal');
       return rows[0];
     });

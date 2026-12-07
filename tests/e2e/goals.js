@@ -180,8 +180,9 @@ async function pickOpt(p, act, v) {
       await go(p, 'book-' + bookId);
       const bt = await text(p, '.bp-time');
       assert(bt.includes('الكتاب كله ٥٠ دقيقة'), 'book page: ' + bt);
-      // the plan tab's «now» row is one line (book-r2-7): the portion's time is in its sheet
-      await p.click('.wc-now');
+      // the plan tab's «now» row is one line (book-r2-7): the portion's time is in its sheet (today's row of the list,
+      // owner's pick after climb 53)
+      await p.click('.wlist .wl-r.cur');
       await p.waitForSelector('.wsheet .ws-prog small');
       const pt = await text(p, '.wsheet .ws-prog small');
       assert(pt.includes('١٠ دقايق'), 'portion sheet: ' + pt);

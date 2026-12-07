@@ -480,9 +480,10 @@
     const endT = end >= U.today() ? L(`الخطة تخلص ${L.dayShort(end)}`, `Plan ends ${L.dayShort(end)}`, `تنتهي الخطة ${L.dayShort(end)}`) : '';
     const v = planView();
     const facts = `<p class="plan-facts"><span class="plan-rate">${rate}</span>${endT ? `<span class="plan-end">${icon('flag')}${endT}</span>` : ''}${catchUpLine(b)}</p>`;
-    return `${nowCard(b, ws, members)}
-      ${planViews()}
-      ${v === 'list' ? wirdList(b, ws, members) : v === 'ch' ? wirdChapters(b, ws, members) : wirdCal(b, ws, members)}
+    // owner's picks (merge, pill): the view pill leads, right under the tabs; the calendar and the list are one view,
+    // the list under the calendar, today's portion a row in it (there is no card of its own above any more)
+    return `${planViews()}
+      ${v === 'ch' ? wirdChapters(b, ws, members) : `${wirdCal(b, ws, members)}${wirdList(b, ws, members)}`}
       ${planFoot(b, ws, v, facts)}`;
   }
   const canOffB = (b) => (A.Off ? A.Off.canBook(b) : (S.isOwner || S.canEdit) && D.canWrite());
@@ -498,10 +499,11 @@
     const hint = v === 'cal' && canOffB(b) ? `<p class="wc-off-h">${L('دوس على يوم تعمله إجازة 🌴', 'Tap a day for a day off 🌴', 'المس يومًا لتجعله إجازة 🌴')}</p>` : '';
     return `<div class="plan-foot">${facts}${edit || split || hint ? `<div class="plan-tools">${edit}${split}${hint}</div>` : ''}</div>`;
   }
-  const planView = () => ({ list: 'list', ch: 'ch' })[U.store.get('planView', 'cal')] || 'cal';
+  // a phone that kept «قايمة» opens the calendar, which holds the list now
+  const planView = () => (U.store.get('planView', 'cal') === 'ch' ? 'ch' : 'cal');
   const planViews = () => {
     const v = planView();
-    return `<div class="segs plan-views" role="tablist">${[['cal', 'calendar', L('تقويم', 'Calendar', 'تقويم')], ['list', 'list', L('قايمة', 'List', 'قائمة')], ['ch', 'book', L('فصول', 'Chapters', 'فصول')]].map(([k, ic, t]) => `<button role="tab" class="${v === k ? 'on' : ''}" aria-selected="${v === k}" data-act="plan-view" data-v="${k}">${icon(ic)}<span>${t}</span></button>`).join('')}</div>`;
+    return `<div class="segs plan-views" role="tablist">${[['cal', 'calendar', L('تقويم', 'Calendar', 'تقويم')], ['ch', 'book', L('فصول', 'Chapters', 'فصول')]].map(([k, ic, t]) => `<button role="tab" class="${v === k ? 'on' : ''}" aria-selected="${v === k}" data-act="plan-view" data-v="${k}">${icon(ic)}<span>${t}</span></button>`).join('')}</div>`;
   };
   /* The plan by chapter («الفهرس»'s chapters): each chapter, its pages, its portions under it (done, now, to
      come), the day it ends, how far I got in it and who is in it now; a tap opens the book there. */
@@ -578,37 +580,14 @@
     const b = S.books.get(a.dataset.b);
     if (b && V.canPlan(b)) V.replan(b, +a.dataset.k || 0, { by: 'ch' });
   };
-  /* My portion now (or the last one): which one and its pages (in the list only which one: its row has the pages,
-     book-r3-5), and its day as a pill; › opens its sheet, which
-     holds how far I got, the time and who finished it (the list's next row is the same portion). */
   // one word for a portion's day on this page: «النهارده» / «بكرة» (not «آخر يوم النهارده» / «عليه الدور» / «دلوقتي»)
   const dueDay = (k) => {
     const d = U.diffDays(U.today(), k);
     return d === 0 ? L('النهارده', 'Today', 'اليوم') : d === 1 ? L('بكرة', 'Tomorrow', 'غدًا') : L.due(k);
   };
-  function nowCard(b, ws, members) {
-    const { myCur } = planCtx(b, members);
-    // a book I don't read («اقرا معاهم»): the circle's portion, its day said plainly (none of it is mine to be late on)
-    const out = !G.reads(b);
-    const cur = (out ? G.groupCurrent(b) : myCur) || ws[ws.length - 1];
-    const st = out ? (/done/.test(G.wirdStatus(b, cur)) ? 'done' : 'soon') : G.wirdStatus(b, cur);
-    const curDone = st === 'done' || st === 'late-done';
-    const day = curDone ? L('خلّصت الخطة 🎉', 'Plan done 🎉', 'أنهيت الخطة 🎉') : st === 'pre' || st === 'skip' ? G.preText(st) : dueDay(cur.due);
-    // book-r6-10: in the list the card is the portion's row (the list starts at the next one).
-    // book-r7-5: the star says which portion, so the words lead with its pages («ص ١٧–٢٠»; read out «الورد ٥، …»).
-    // climb 53 [P6]: the card is the same in every view, its pages and its day; what is left of it and who finished it
-    // are in its sheet
-    const pp = `${L('ص', 'p.')} ${L.num(cur.from)}–${L.num(cur.to)}`;
-    const say = [L(`الورد ${L.num(cur.n)}`, `Portion ${cur.n}`), pp, day.replace(/\s*🎉/u, '')].filter(Boolean).join(L('، ', ', '));
-    return `<button class="wc-now" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(cur.id)}" aria-label="${esc(say)}">
-        ${V.star(L.num(cur.n), curDone ? 'jade' : st === 'late' ? 'rubric' : 'gold')}
-        <span class="wc-now-m"><b class="wc-now-t">${pp}</b></span>
-        <span class="wc-now-p ${curDone ? 'done' : esc(st)}">${day}</span>
-        ${icon('fwd', 'flip-rtl wc-now-go')}
-      </button>`;
-  }
 
-  /* The plan, two ways (the choice kept on this phone): a calendar (a row per week, Saturday first, a month's
+  /* (owner's pick, merge: the two are one view now, the list under the calendar.)
+     The plan, two ways (the choice kept on this phone): a calendar (a row per week, Saturday first, a month's
      name where one starts; each portion on its days with its number and how many pages, coloured by where I
      am in it, a green line under it as long as the share of the others who finished it) or a list (a row per
      portion: its pages, how many, about how long, its day and the faces of who finished it; the ones I finished
@@ -745,7 +724,7 @@
         : seen && seen < n ? L(`فاضل ${L.count(n - seen, 'page')}`, `${L.count(n - seen, 'page')} left`, `بقي ${L.count(n - seen, 'page', 'nom')}`) : '';
       return `<button class="wl-r ${c}" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-d="${w.start}">${V.star(L.num(w.n), c.includes('late') ? 'rubric' : c === 'done' ? 'jade' : c.startsWith('cur') ? 'gold' : c === 'pre' || c === 'skip' ? 'faint' : 'lapis')}
         <span class="wl-t"><b>${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}</b>${faces(w)}${sub ? `<small>${sub}</small>` : ''}</span>
-        <span class="wl-e"><small>${c.startsWith('cur') && w.start === today && w.due === today ? '' : esc(when(w, c))}</small></span></button>`;
+        <span class="wl-e"><small>${esc(when(w, c))}</small></span></button>`;
     };
     let h = '';
     const rest = ws.filter((w) => cls(w) !== 'done');
@@ -755,18 +734,11 @@
     // the days between the last one I finished and the first one left count too (a catch-up day today)
     const i0 = rest.length ? ws.indexOf(rest[0]) : -1;
     let prevDue = i0 > 0 ? ws[i0 - 1].due : null;
-    // book-r6-10: the portion the card above holds (mine now, or the circle's in a book I don't read) has no row of its
-    // own: the card is its row, so it isn't said twice 200px apart
-    const nowW = G.reads(b) ? myCur : G.groupCurrent(b);
-    const skipped = nowW && rest.some((w) => w.id === nowW.id) ? 1 : 0;
     for (const w of rest) {
-      // the card's portion: no row, but the days off / catch-up days / rest before it keep theirs (and their week's name)
-      const isNow = !!nowW && w.id === nowW.id;
-      if (!isNow && !planAll && w.start > limit && shown >= 3) break;
+      if (!planAll && w.start > limit && shown >= 3) break;
       const wk = U.weekStart(w.start);
       const cw = cls(w);
       const lbl = cw === 'pre' || cw === 'skip' ? G.preText(cw) : wk < ws0 ? L('فات ميعاده', 'Past due', 'فات موعده') : wk === ws0 ? L('الأسبوع ده', 'This week', 'هذا الأسبوع') : wk === U.addDays(ws0, 7) ? L('الأسبوع الجاي', 'Next week', 'الأسبوع القادم') : `${L.dayShort(wk)} – ${L.dayShort(U.addDays(wk, 6))}`;
-      const label0 = label;
       let hd = '', offs = '';
       if (lbl !== label) {
         label = lbl;
@@ -783,15 +755,10 @@
         else offs += `<button class="wl-off gap" data-act="gap-day" data-b="${esc(b.id)}" data-d="${d}"><span>🔄</span><span>${esc(L.day(d))} — ${L('يوم تعويض: الحق اللي فاتك', 'Catch-up day', 'يوم تعويض: الحق ما فاتك')}</span></button>`;
       }
       prevDue = w.due;
-      if (isNow) {
-        if (offs) h += hd + offs;
-        else label = label0;
-        continue;
-      }
       h += hd + offs + row(w);
       shown++;
     }
-    const left = rest.length - shown - skipped;
+    const left = rest.length - shown;
     if (left > 0 || planAll) h += `<button class="btn ghost sm wl-more" data-act="plan-all">${planAll ? L('اعرض أقل', 'Show fewer', 'اعرض أقل') : L(`اعرض كل الأوراد (${L.num(left)} كمان)`, `Show all portions (${left} more)`, `اعرض كل الأوراد (${L.num(left)} أخرى)`)}</button>`;
     // climb 53 [P3]: the ones I finished fold into one row after the ones to come (the list is for what's next); a tap
     // opens them under it

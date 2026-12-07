@@ -792,9 +792,9 @@ async function shoot(p, S0) {
     await tabsUp();
   }, { pages: true, max: 2 });
   await view(p, 'book-plan-list', async () => {
-    await click(p, '.plan-views [data-v="list"]');
+    // owner's pick (merge): the list is under the calendar in the one «تقويم» view
     await p.waitForSelector('.wlist .wl-r');
-    await p.evaluate(() => window.__ps.toTop(document.querySelector('.plan-views')));
+    await p.evaluate(() => window.__ps.toTop(document.querySelector('.wlist')));
   }, { keep: true, pages: true, max: 2 });
   await view(p, 'book-plan-chapters', async () => {
     await click(p, '.plan-views [data-v="ch"]');
@@ -804,7 +804,7 @@ async function shoot(p, S0) {
   await p.evaluate(() => window.A.U.store.set('planView', 'cal'));
   await view(p, 'book-portion-sheet', async () => {
     await book('plan');
-    await click(p, '.wc-now');
+    await click(p, '.wlist .wl-r.cur');
     await sheetUp(p);
   });
   await view(p, 'book-portion-sheet-2', () => p.evaluate(() => {
