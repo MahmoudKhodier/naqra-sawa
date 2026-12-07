@@ -515,45 +515,65 @@
     const E = G.span(b).set ? G.span(b).to : N; // the last chapter ends with the book's own pages
     const at = new Map(D.bookProgs(b.id).filter((p) => p.u !== S.me && members.includes(p.u)).map((p) => [p.u, p.last || 0]));
     const myAt = (prog && prog.last) || 0;
-    const dones = [];
-    const cards = chs.map((c, i) => {
+    // climb 53 [P16] the chapters are a path («سكة»): one rail on the start edge, a medallion per chapter on it (✓ done,
+    // the gold number of the one I'm in, a hollow number to come); the one I'm in keeps its 3 rows (title; pages, bar
+    // and its fact; chips and faces), the others are short cards (title, «ص ٢٤–٣٠ · يخلص ١٨ نوفمبر», chips and faces)
+    const info = chs.map((c, i) => {
       const end = (chs[i + 1] ? chs[i + 1].p : (c.p <= E ? E : N) + 1) - 1;
       const mine = ws.filter((w) => w.to >= c.p && w.from <= end);
       const read = U.rangesCountIn(prog && prog.seen, c.p, end);
       const total = Math.max(1, end - c.p + 1);
       const doneAll = mine.length ? mine.every((w) => cls(w) === 'done') : read >= total;
-      dones.push(doneAll);
-      const here = myAt >= c.p && myAt <= end;
+      return { c, end, mine, read, total, doneAll, here: myAt >= c.p && myAt <= end };
+    });
+    // book-r7-3: the chapters I finished before the first one left fold into one row (a tap opens them in place).
+    // [P16] that drawer heads the path, so it reads past → now → to come
+    let lead = 0;
+    while (lead < info.length && info[lead].doneAll) lead++;
+    // the chapter I'm in: where my page is (past the done ones), else the first one not done
+    let curI = info.findIndex((x, i) => i >= lead && x.here);
+    if (curI < 0 && lead < info.length) curI = lead;
+    const card = (x, i) => {
+      const { c, end, mine, read, total, doneAll } = x;
+      const now = i === curI;
       const last = mine[mine.length - 1];
       const inside = [...at.entries()].filter(([, p]) => p >= c.p && p <= end).map(([u]) => u);
-      // who is in this chapter now: at the end of its portions' row (a done chapter says done once: its green bar
-      // and ✓ chips, no «خلّصته» line)
+      // who is in this chapter now: at the end of its portions' row
       const faces = inside.length ? `<span class="wl-avs wch-avs">${inside.slice(0, 4).map((u) => D.avatar(u, 'xs')).join('')}${inside.length > 4 ? `<i>+${L.num(inside.length - 4)}</i>` : ''}</span>` : '';
       // one fact (climb 53 [P5], [P15]): the chapter I'm in says the pages left of it, one to come the day it ends, a
-      // done one nothing; it closes the bar's row as a short label. Its sections are in the portion sheet's «في الورد ده»
-      const fact = doneAll ? '' : here && read < total ? L(`فاضل ${L.count(total - read, 'page')}`, `${total - read} pages left`, `بقي ${L.count(total - read, 'page')}`) : last ? L(`يخلص ${L.dayShort(last.due)}`, `ends ${L.dayShort(last.due)}`, `ينتهي ${L.dayShort(last.due)}`) : '';
+      // done one nothing
+      const fact = doneAll ? '' : now && x.here && read < total ? L(`فاضل ${L.count(total - read, 'page')}`, `${total - read} pages left`, `بقي ${L.count(total - read, 'page')}`) : last ? L(`يخلص ${L.dayShort(last.due)}`, `ends ${L.dayShort(last.due)}`, `ينتهي ${L.dayShort(last.due)}`) : '';
       const chip = (w) => {
         const k = cls(w);
         return `<button class="wch-w ${k === 'done' ? 'done' : k.startsWith('cur') ? 'now' : k.includes('late') ? 'late' : ''}" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${k === 'done' ? '✓ ' : ''}${L('الورد', 'Portion', 'الورد')} ${L.num(w.n)}</button>`;
       };
-      return `<section class="wch${here ? ' on' : ''}${doneAll ? ' done' : ''}" data-key="wch-${esc(c.id)}">
-        <button class="wch-h" data-act="hd-go" data-b="${esc(b.id)}" data-p="${c.p}" data-y="${c.y}">${A.Hd.icon(1)}<span dir="auto">${esc(A.Hd.title(c))}</span></button>
-        <div class="wch-r"><small class="wch-pp">${L('ص', 'p.')} ${L.num(c.p)}–${L.num(end)}</small>${read > 0 || here || doneAll ? V.bar(read / total, doneAll ? 'jade' : 'lapis') : '<i class="wch-sp"></i>'}${fact ? `<small class="wch-fact">${fact}</small>` : ''}</div>
+      const pp = `${L('ص', 'p.')} ${L.num(c.p)}–${L.num(end)}`;
+      const row = now
+        ? `<div class="wch-r"><small class="wch-pp">${pp}</small>${V.bar(read / total, doneAll ? 'jade' : 'lapis')}${fact ? `<small class="wch-fact">${fact}</small>` : ''}</div>`
+        : `<p class="wch-m"><span class="wch-pp">${pp}</span>${fact ? `<span class="wch-fact">${fact}</span>` : ''}</p>`;
+      const st = doneAll ? 'done' : now ? 'now' : 'soon';
+      return `<section class="wch wch-${st}${now ? ' on' : ''}${doneAll ? ' done' : ''}" data-key="wch-${esc(c.id)}">
+        <span class="wch-md" aria-hidden="true">${doneAll ? icon('check') : L.num(i + 1)}</span>
+        <button class="wch-h" data-act="hd-go" data-b="${esc(b.id)}" data-p="${c.p}" data-y="${c.y}"><span dir="auto">${esc(A.Hd.title(c))}</span></button>
+        ${row}
         ${mine.length ? `<div class="wch-ws">${mine.map(chip).join('')}${faces}</div>` : faces ? `<div class="wch-f">${faces}</div>` : ''}
       </section>`;
-    });
-    // book-r7-3: the chapters I finished before the first one left fold into one row, as the list's «✓ خلّصت ٤ أوراد»
-    // (a tap opens them in place). climb 53 [P3]: that row sits after the chapters to come (as the list's), so the one
-    // I'm in leads; «قسّم على الفصول» is in the tab's foot (planFoot)
-    let lead = 0;
-    while (lead < dones.length && dones[lead]) lead++;
+    };
     const fold = lead
       ? `<button class="wl-fold wch-fold" data-act="plan-chdone" aria-expanded="${planChOpen}">${icon('check')}<span>${L(`خلّصت ${L.count(lead, 'chapter')}`, `${L.count(lead, 'chapter')} done`, `أنهيت ${L.count(lead, 'chapter')}`)}</span><small>${planChOpen ? L('اخفيهم', 'Hide', 'أخفِها') : L('اعرضهم', 'Show', 'اعرضها')}</small></button>`
       : '';
-    return `<div class="wchs">${cards.slice(lead).join('')}${fold}${planChOpen ? cards.slice(0, lead).join('') : ''}</div>`;
+    // a long book: the chapter I'm in and the next 4, then «اعرض كل الفصول (n)»
+    const upTo = curI < 0 ? info.length : planChAll ? info.length : Math.min(info.length, curI + 5);
+    const left = info.length - Math.min(info.length, curI + 5);
+    const shown = info.map((x, i) => (i < lead ? (planChOpen ? card(x, i) : '') : i < upTo ? card(x, i) : '')).join('');
+    const more = curI >= 0 && left > 0
+      ? `<button class="btn ghost sm wl-more wch-more" data-act="plan-chall">${planChAll ? L('اعرض أقل', 'Show fewer', 'اعرض أقل') : L(`اعرض كل الفصول (${L.num(left)})`, `Show all chapters (${left})`, `اعرض كل الفصول (${L.num(left)})`)}</button>`
+      : '';
+    return `<div class="wchs">${fold}${shown ? `<div class="wch-path">${shown}</div>` : ''}${more}</div>`;
   }
-  let planChOpen = false;
+  let planChOpen = false, planChAll = false;
   V.actions['plan-chdone'] = () => ((planChOpen = !planChOpen), V.render());
+  V.actions['plan-chall'] = () => ((planChAll = !planChAll), V.render());
   V.actions['plan-bych'] = (a) => {
     const b = S.books.get(a.dataset.b);
     if (b && V.canPlan(b)) V.replan(b, +a.dataset.k || 0, { by: 'ch' });

@@ -6624,6 +6624,35 @@ button.wm-c:hover { border-color: var(--line); }
 .wch-r > small { flex: none; font-size: 12px; line-height: 1.4; white-space: nowrap; }
 .wch-pp { color: var(--ink3); font-weight: 700; }
 .wch-fact { color: var(--ink2); font-weight: 600; }
+/* [P16] the chapters view is a path («سكة»): the done drawer heads it (past → now → to come); one rail runs down the
+   start edge (green past the done chapters, blue through the one I'm in, grey to come) with a medallion per chapter
+   on it: a green ✓, the gold number of the one I'm in, a hollow number to come. The one I'm in keeps its 3 rows and
+   the gold edge; the others are short cards (the title on one line, «ص ٢٤–٣٠ · يخلص ١٨ نوفمبر», chips and faces).
+   Cards and chips are edged objects with the lip */
+.wch-path { position: relative; display: grid; gap: 10px; padding-inline-start: 34px; }
+.wch-path > .wch { position: relative; box-shadow: var(--lip); }
+.wch-path > .wch::before { content: ""; position: absolute; inset-inline-start: -20px; top: -1px; bottom: -12px; width: 4px; border-radius: 4px; background: color-mix(in srgb, var(--ink3) 30%, var(--line)); }
+.wch-path > .wch:first-child::before { top: 20px; }
+.wch-path > .wch:last-child::before { bottom: auto; height: 22px; }
+.wch-path > .wch:only-child::before { display: none; }
+.wch-path > .wch-done::before { background: var(--jade); }
+.wch-path > .wch-now::before { background: var(--lapis); }
+.wch-md { position: absolute; z-index: 1; inset-inline-start: -31px; top: 8px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--ink3) 40%, var(--line)); background: var(--card); color: var(--ink3); font: 800 12px/1 var(--f-ui); font-variant-numeric: tabular-nums; box-shadow: 0 0 0 3px var(--bg); }
+.wch-md .ic { width: 14px; height: 14px; stroke-width: 3; }
+.wch-done > .wch-md { background: var(--jade); border-color: var(--jade); color: #fff; }
+.wch-now > .wch-md { background: var(--gold); border-color: var(--gold-d); color: var(--gold-ink); }
+.wch-path > .wch.on { border-color: var(--gold); box-shadow: 0 2px 0 color-mix(in srgb, var(--gold) 60%, var(--line)); }
+.wch-path > .wch.done { opacity: 1; }
+.wch-path > .wch:not(.on) { gap: 6px; }
+.wch-path > .wch:not(.on) .wch-h { font-weight: 700; }
+.wch-path > .wch:not(.on) .wch-h span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wch-m { display: flex; flex-wrap: wrap; align-items: center; margin: 0; font-size: 12px; line-height: 1.4; color: var(--ink3); }
+.wch-m .wch-fact::before { content: "·"; margin-inline: 6px; color: var(--ink3); font-weight: 700; }
+.wch-w { box-shadow: 0 2px 0 var(--line); }
+.wch-w.done { box-shadow: 0 2px 0 color-mix(in srgb, var(--jade) 35%, var(--line)); }
+.wch-w.late { box-shadow: 0 2px 0 color-mix(in srgb, var(--rubric) 40%, var(--line)); }
+.wch-w.now { box-shadow: inset 0 0 0 .5px var(--gold), 0 2px 0 color-mix(in srgb, var(--gold) 60%, var(--line)); }
+.wchs > .wch-more { margin-top: 0; }
 /* [P17] the portion sheet's head: «الورد ٥» leads; its pages sit beside it in regular, muted type; «فاضل صفحتين» and
    «٣ دقايق» are set apart by a small ⏱ before the time; the × is a quiet round surface (36px seen, 44px to the
    finger); the «عدّل الخطة» row keeps its edge with a shallower, neutral lip, under the portion's own actions */
