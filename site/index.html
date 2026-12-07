@@ -6674,6 +6674,10 @@ button.wm-c:hover { border-color: var(--line); }
 .ws-s > .sh-head > .ib::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
 .ws-s > .sh-head > .ib .ic { width: 18px; height: 18px; }
 .wsheet .ws-more summary { box-shadow: 0 1px 0 var(--line); }
+/* [T24] the book page's other sheets («مين وصل فين», «الصورة دي عن إيه؟») close on the same quiet round × */
+.race-sh > .sh-head > .ib, .plk-sheet > .sh-head > .ib { position: relative; width: 36px; height: 36px; border-radius: 50%; background: var(--bg2); color: var(--ink2); }
+.race-sh > .sh-head > .ib::after, .plk-sheet > .sh-head > .ib::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
+.race-sh > .sh-head > .ib .ic, .plk-sheet > .sh-head > .ib .ic { width: 18px; height: 18px; }
 /* [P13] dark: the calendar's days to come and the key's «قريت جزء» swatch stood about 1.3:1 off the page; their fill
    rises to the dark --line and their edge a step above it, so each tile is a visible object */
 @media (prefers-color-scheme: dark) {
