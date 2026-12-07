@@ -545,7 +545,7 @@
       };
       return `<section class="wch${here ? ' on' : ''}${doneAll ? ' done' : ''}" data-key="wch-${esc(c.id)}">
         <button class="wch-h" data-act="hd-go" data-b="${esc(b.id)}" data-p="${c.p}" data-y="${c.y}">${A.Hd.icon(1)}<span dir="auto">${esc(A.Hd.title(c))}</span></button>
-        <div class="wch-r"><small class="wch-pp">${L('ص', 'p.')} ${L.num(c.p)}–${L.num(end)}</small>${V.bar(read / total, doneAll ? 'jade' : 'lapis')}${fact ? `<small class="wch-fact">${fact}</small>` : ''}</div>
+        <div class="wch-r"><small class="wch-pp">${L('ص', 'p.')} ${L.num(c.p)}–${L.num(end)}</small>${read > 0 || here || doneAll ? V.bar(read / total, doneAll ? 'jade' : 'lapis') : '<i class="wch-sp"></i>'}${fact ? `<small class="wch-fact">${fact}</small>` : ''}</div>
         ${mine.length ? `<div class="wch-ws">${mine.map(chip).join('')}${faces}</div>` : faces ? `<div class="wch-f">${faces}</div>` : ''}
       </section>`;
     });
