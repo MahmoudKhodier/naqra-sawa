@@ -341,20 +341,14 @@
     const talkUnread = V.mjUnread ? V.mjUnread({ b: b.id }) : 0;
     const mjBtn = D.isPrivate(b.id) || !V.openMajlis ? '' : `<button class="btn ghost bp-mj" data-act="majlis" data-b="${esc(b.id)}" aria-label="${L('مجلس الكتاب', 'The book’s Majlis', 'مجلس الكتاب')}${talkUnread ? ` • ${L.count(talkUnread, 'msg')}` : ''}">${icon('chat')}<span class="bp-mj-t">${L('المجلس', 'Majlis', 'المجلس')}</span>${talkUnread ? `<i class="nv-b" aria-hidden="true">${L.num(Math.min(talkUnread, 99))}</i>` : ''}</button>`;
     const noteCount = [...S.notes.values()].filter((n) => n.b === b.id && n.kind !== 'take').length;
-    // c53-T1: the time left (or the whole book's time) and the forecast share the % line, above the bar; at 0% the
-    // empty bar and «ابدأ القراية» say it, so the line starts with the book's time
-    // c53-T17: the forecast pill («بدري يوم») is back on this line, after the time left (T5 had moved it up beside the
-    // tag, where it read as a fact about the book); the line's end holds «مين وصل فين ‹»
-    // c53-T19: in English the line says «35 min left» («35 minutes left» pushed the time off the line at 390px)
-    const minLeft = G.minutesFor(Math.round(sp.n * (1 - pct)));
-    const enShort = (m) => G.timeText(m).replace(/ minutes?$/, ' min').replace(/ hours?$/, ' hr');
-    const timeLine = b.pages || G.forecast(b) ? `<span class="bp-time">${b.pages ? `<span class="bp-left"><span class="bp-left-i">${icon('clock')}${pct > 0 && pct < 1 ? L(`فاضل ${G.timeText(minLeft)}`, `${enShort(minLeft)} left`, `بقي ${G.timeText(minLeft)}`) : L(`الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`, `The whole book: ${G.timeText(G.minutesFor(sp.n))}`, `الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`)}</span></span>` : ''}${bpForecast(b)}</span>` : '';
-    // c53-T11: the % alone («٤٥٪», was «قريت ٤٥٪»): beside the bar it says itself, and the line keeps room for the time
-    // left and «مين وصل فين ‹» at 360px
-    const progLine = `${pct > 0 ? `<b>${L(`${L.num(Math.round(pct * 100))}٪`, `${Math.round(pct * 100)}%`, `${L.num(Math.round(pct * 100))}٪`)}</b>` : ''}${timeLine}`;
-    // c53-T17: the line and the bar stay one tap that opens «مين وصل فين» (a tap on «بدري يوم» says its day); the row
-    // holds two buttons, so it is a plain box, and «مين وصل فين ‹» is the button for the keyboard
-    const track = `<span class="bp-track">${V.bar(pct, pct >= 1 ? 'jade' : 'lapis')}${bpFaces(b, sp, pct)}</span>`;
+    // owner's pick (decide c53, book-4a): the time left and the forecast are the card's quiet foot again, under the
+    // buttons (book-r5-1); the bar row holds only the bar, the % and «مين وصل فين ‹»
+    const timeLine = b.pages || G.forecast(b) ? `<p class="bp-time">${icon('clock')}${b.pages ? `<span>${pct > 0 && pct < 1 ? L(`فاضل ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`, `${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} left`, `بقي ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`) : L(`الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`, `The whole book: ${G.timeText(G.minutesFor(sp.n))}`, `الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`)}</span>` : ''}${bpForecast(b)}</p>` : '';
+    // c53-T11: the % alone («٤٥٪», was «قريت ٤٥٪»): beside the bar it says itself
+    const pctB = pct > 0 ? `<b>${L(`${L.num(Math.round(pct * 100))}٪`, `${Math.round(pct * 100)}%`, `${L.num(Math.round(pct * 100))}٪`)}</b>` : '';
+    // owner's pick (book-4c): «مين وصل فين ‹» is a small pill at the end of the bar's row again ([R1]); the whole row opens
+    // the sheet, and the pill is the button for the keyboard
+    const barRow = `<span class="bp-track">${V.bar(pct, pct >= 1 ? 'jade' : 'lapis')}${bpFaces(b, sp, pct)}</span>${pctB}`;
     return `<div class="bookpage">
       <div class="bp-bar"><button class="back" data-go="books">${icon('back', 'flip')}<span>${L('كتبنا', 'Our books')}</span></button>${mjBtn}</div>
       <header class="bp-hero">
@@ -370,8 +364,8 @@
         </div>
         <div class="card bp-card">
           ${D.isPrivate(b.id) || !V.raceSheet
-            ? `<div class="bp-prog">${progLine}</div>${track}`
-            : `<div class="bp-who-row" data-act="book-who" data-b="${esc(b.id)}"><span class="bp-prog">${progLine}<button type="button" class="bp-who-l" data-act="book-who" data-b="${esc(b.id)}">${L('مين وصل فين', 'Group progress', 'أين وصل كل واحد')}${icon('fwd', 'flip-rtl')}</button></span>${track}</div>`}
+            ? `<div class="bp-prog">${barRow}</div>`
+            : `<div class="bp-who-row" data-act="book-who" data-b="${esc(b.id)}"><span class="bp-prog">${barRow}</span><button type="button" class="bp-who-l" data-act="book-who" data-b="${esc(b.id)}">${L('مين وصل فين', 'Group progress', 'أين وصل كل واحد')}${icon('fwd', 'flip-rtl')}</button></div>`}
           ${out && D.canWrite() ? `<button class="btn big full bp-join" data-act="book-join" data-b="${esc(b.id)}">${icon('users')}${L('اقرا معاهم', 'Read with them', 'اقرأ معهم')}</button>` : ''}
           <div class="row-btns bp-actions">
             <button class="btn big${out && D.canWrite() ? ' ghost' : ''}" data-act="read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}<span class="bp-read-t">${pct >= 1 ? L('افتح الكتاب', 'Open book', 'افتح الكتاب') : last > 1 ? L(`كمّل من ص ${L.num(last)}`, `Read from p. ${last}`, `تابِع من ص ${L.num(last)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</span></button>
@@ -379,6 +373,7 @@
             <button class="btn ghost" data-act="send-copy" data-b="${esc(b.id)}" aria-label="${L('ابعت نسخة', 'Send a copy', 'أرسل نسخة')}">${icon('share')}<span class="hide-xs">${L('ابعت نسخة', 'Send a copy', 'أرسل نسخة')}</span></button>
             <button class="btn ghost icon-only" data-act="book-menu" data-b="${esc(b.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button>
           </div>
+          ${timeLine}
         </div>
       </header>
       <div class="bp-tabrow"><nav class="tabs" role="tablist">${tabs
@@ -448,9 +443,7 @@
     const today = U.today();
     const when = f.date === today ? L('النهارده', 'today', 'اليوم') : f.date === U.addDays(today, 1) ? L('بكرة', 'tomorrow', 'غدًا') : L(L.dayShort(f.date), `on ${L.dayShort(f.date)}`, L.dayShort(f.date));
     const d = f.diff;
-    // c53-T19: «1 day early» (was «a day early»), the shorter English the card's line has room for
-    const by = (x) => L(G.byDays(x), G.byDays(x).replace(/^a /, '1 '), G.byDays(x));
-    const cmp = d == null ? '' : d > 0 ? L(`بدري ${by(d)}`, `${by(d)} early`, `مبكرًا ${by(d)}`) : d === 0 ? L('في الميعاد', 'on plan', 'في الموعد') : d < -28 ? L('متأخر عن الخطة', 'behind the plan', 'متأخر عن الخطة') : L(`متأخر ${by(d)}`, `${by(d)} behind`, `متأخر ${by(d)}`);
+    const cmp = d == null ? '' : d > 0 ? L(`بدري ${G.byDays(d)}`, `${G.byDays(d)} early`, `مبكرًا ${G.byDays(d)}`) : d === 0 ? L('في الميعاد', 'on plan', 'في الموعد') : d < -28 ? L('متأخر عن الخطة', 'behind the plan', 'متأخر عن الخطة') : L(`متأخر ${G.byDays(d)}`, `${G.byDays(d)} behind`, `متأخر ${G.byDays(d)}`);
     const done = L(`هتخلّصه ${when}`, `Done ${when}`, `ستنهيه ${when}`);
     // book-r6-1: the line holds two facts, the time left and how it sits with the plan (a small pill); the day it ends
     // is the same forecast, so it is a tap on the pill away (a toast, as Today's «🌴 إجازة» chip) and in its label.

@@ -6398,18 +6398,11 @@ button.wm-c:hover { border-color: var(--line); }
 .bookpage .bp-card .bp-time { justify-content: flex-start; }
 .bookpage .bp-card .bp-time > span + .bp-fc, .bookpage .bp-card .bp-fc { margin-inline-start: 2px; }
 /* ---- climb 53: the book page's top (c53-T*) ---- */
-/* c53-T1: each fact once, on one line over the bar: «قريت ٤٥٪ · ⏱ فاضل ٣٥ دقيقة … [بدري يوم]» (the % in ink, the time
-   quieter, the pill right after it as one group (book-r7-9), under it only when the line can't hold it); then the bar with the friends'
-   faces, right over «كمّل من ص N» */
+/* c53-T1: the card's rhythm (owner's picks book-4a/4c: the % sits beside the bar and the time left is the card's foot
+   again, so the line over the bar went) */
 .bookpage .bp-card { gap: 6px; padding: 10px 12px 12px; }
 .bookpage .bp-card .bp-prog { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 22px; margin: 0; }
 .bookpage .bp-card .bp-prog > b { flex: none; font-size: var(--fs-body); font-weight: 800; }
-.bookpage .bp-card .bp-time { display: flex; flex: 1 1 auto; min-width: 0; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; color: var(--ink2); font-size: var(--fs-cap); font-weight: 600; }
-.bookpage .bp-card .bp-left { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.bookpage .bp-card .bp-left .ic { width: 15px; height: 15px; flex: none; margin: 0; color: var(--ink3); }
-.bookpage .bp-card .bp-time > .bp-fc { flex: none; color: var(--ink3); }
-.bookpage .bp-card > .bp-track { min-height: 22px; }
-.bookpage .bp-card > .bp-prog + .bp-track { margin-top: -2px; }
 .bookpage .bp-card > .bp-actions { margin-top: 4px; }
 /* c53-T4: on a phone the icon buttons beside the read button are 48px tiles (their words are hidden there anyway), so a
    finished book's four buttons fit at 360px with «افتح الكتاب» whole */
@@ -6440,18 +6433,13 @@ button.wm-c:hover { border-color: var(--line); }
 /* ---- climb 53 round 2: «التقدّم» is a sheet, «مين وصل فين» (c53-R*) ---- */
 /* [R1] the card's bar row opens the sheet: the bar with the friends' faces, then a small edged pill naming it; the whole
    row is the target (44px tall) */
-/* c53-T5 (round 3): the facts line and the bar are one button (≥44px): «قريت ٤٥٪ ⏱ فاضل ٣٥ دقيقة … [مين وصل فين ‹]»
-   over the bar, which has the card's whole width back for the faces; «بدري يوم» moved up beside the book's tag */
-.bookpage .bp-card > .bp-who-row { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: 100%; min-height: 44px; margin: 0; padding: 0; text-align: start; color: inherit; background: none; border: 0; border-radius: 10px; cursor: pointer; font: inherit; }
-.bookpage .bp-who-row > .bp-prog { min-height: 30px; }
-.bookpage .bp-who-row > .bp-prog > .bp-time { flex: 0 1 auto; }
-.bookpage .bp-who-row > .bp-track { flex: none; width: 100%; min-height: 22px; }
+/* owner's pick (book-4c): one row again, as [R1]: the bar with the faces, «٤٥٪», then the small pill; the whole row
+   opens the sheet (44px tall) */
+.bookpage .bp-card > .bp-who-row { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0; padding: 0; text-align: start; color: inherit; background: none; border: 0; border-radius: 10px; cursor: pointer; font: inherit; }
+.bookpage .bp-who-row > .bp-prog { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; }
 .bp-who-l { flex: none; display: inline-flex; align-items: center; gap: 2px; min-height: 30px; margin-inline-start: auto; padding-inline: 10px 6px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); box-shadow: var(--lip); font: 600 var(--fs-cap)/1 var(--f-ui); color: var(--lapis); white-space: nowrap; }
 .bp-who-l .ic { width: 14px; height: 14px; flex: none; }
 .bp-who-row:active .bp-who-l { translate: 0 1px; box-shadow: none; }
-/* 8px between the line's facts and a slimmer pill, so «⏱ 35 minutes left» stays whole at 360px in English too */
-.bookpage .bp-who-row > .bp-prog { column-gap: 8px; }
-.bookpage .bp-who-row .bp-who-l { padding-inline: 8px 4px; }
 /* the tag row: tag and pages (6px apart); the row wraps rather than cut a word */
 .bookpage .bp-tagrow { flex-wrap: wrap; gap: 4px 6px; }
 /* c53-T10 (round 3): the header's bands on one 8px rhythm: top bar → back row → book → card → tabs → the tab's first
@@ -6501,15 +6489,6 @@ button.wm-c:hover { border-color: var(--line); }
 .bookpage .bp-trow > .ib.bp-edit { flex: none; width: 32px; height: 32px; margin: 2px 0 0; border: 1px solid var(--line); background: var(--card); box-shadow: var(--lip); color: var(--ink2); border-radius: 50%; }
 .bookpage .bp-trow > .ib.bp-edit::after { inset: -6px; border-radius: 50%; }
 .bookpage .bp-trow > .ib.bp-edit .ic { width: 16px; height: 16px; }
-/* [R5] the facts line never wraps: the % first and the pill last stay; when the line is too narrow the time left
-   goes (its box keeps one line; a time that doesn't fit drops to a hidden second line, never cut mid-word) */
-.bookpage .bp-card .bp-prog { flex-wrap: nowrap; }
-.bookpage .bp-card .bp-time { flex-wrap: nowrap; }
-.bookpage .bp-card .bp-left { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; min-width: 0; height: 1.6em; overflow: hidden; line-height: 1.6; }
-.bookpage .bp-card .bp-left::before { content: ""; width: 0; height: 1.6em; }
-.bookpage .bp-card .bp-left-i { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.bookpage .bp-card .bp-left-i .ic { width: 15px; height: 15px; flex: none; color: var(--ink3); }
-.bookpage .bp-card .bp-time > .bp-fc { flex: none; }
 /* book-r7-10: the book's ⋯: an icon's tint says what kind of thing it is, by the app's own colours: «اعزم صاحب» gold
    (the circle and invites), «الفهرس» the headings' brown, «بداية جديدة» jade, «مش هكمّل دلوقتي» grey (a quiet step
    back); the rest stay lapis, delete stays red */
@@ -6540,25 +6519,7 @@ button.wm-c:hover { border-color: var(--line); }
 .rc-key { display: block; line-height: 21px; text-wrap: balance; }
 .rc-key > span { display: inline-flex; vertical-align: top; min-height: 21px; margin-inline-end: 9px; white-space: nowrap; }
 .rc-key > span:last-child { margin-inline-end: 0; }
-/* c53-T17: «بدري يوم» is back on the card's line, with my own progress: «٤٥٪ ⏱ فاضل ٣٥ دقيقة [بدري يوم] … [مين وصل فين ‹]».
-   The line never wraps and the bar keeps the card's width. The time and the pill share one box between the % and
-   «مين وصل فين»; the box shows one 30px line, and an item that doesn't fit falls to a second line out of sight (never
-   cut). The clip reaches 7px past the line, so the pill's 44px touch area stays whole.
-   c53-T19 (round 5): the time stays, with its ⏱, in every language: the box lays out in reading order, so when the line
-   is too narrow (360px) «بدري يوم» is the one that falls (T17 dropped the time first, and the ⏱ beside «مين وصل فين»).
-   The room at 390px comes from 4px gaps, a 14px clock 2px from its words, 5px inside «بدري يوم» and a slimmer
-   «مين وصل فين ‹» (12px, like the pill beside it, with a 12px chevron); English says «35 min left» and «1 day early». «٤٥٪» keeps its size and weight */
-.bookpage .bp-card .bp-prog > .bp-time { flex: 1 1 0; min-width: 0; height: 30px; display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; align-content: flex-start; gap: 20px 4px; overflow: clip; overflow-clip-margin: 7px; }
-.bookpage .bp-card .bp-time > .bp-fc { flex: none; margin: 0; }
-.bookpage .bp-card .bp-time > .bp-left { display: inline-flex; flex: none; align-items: center; height: 30px; overflow: visible; } /* the line's full height, so the words sit on the middle of the line beside «٤٥٪» */
-.bookpage .bp-card .bp-time > .bp-left::before { content: none; }
-.bookpage .bp-card .bp-time .bp-left-i { gap: 2px; }
-.bookpage .bp-card .bp-time .bp-left-i .ic { width: 14px; height: 14px; }
-.bookpage .bp-card .bp-time .bp-fc-p { padding-inline: 5px; }
 .bookpage .bp-who-row .bp-who-l { cursor: pointer; }
-.bookpage .bp-who-row > .bp-prog { column-gap: 4px; }
-.bookpage .bp-who-row .bp-who-l { padding-inline: 7px 2px; gap: 0; font-size: 12px; }
-.bookpage .bp-who-row .bp-who-l .ic { width: 12px; height: 12px; }
 /* c53-T20: «مين وصل فين ‹» keeps its 30px look and gets a 44px touch area, the app's transparent ::after (7px above and
    below, over the bar's top edge, which opens the same sheet). ✏️ beside the title already has one: 32px seen, 6px
    around it ([R4]), 44px to the finger */
