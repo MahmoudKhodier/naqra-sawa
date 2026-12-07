@@ -682,8 +682,10 @@
         const lead = d === w.start || i === 0; // the portion's first day, or its first day in this row
         const f = lead ? fins(w).filter((u) => u !== S.me).length : 0;
         const unread = lead && (V.mjUnread ? V.mjUnread({ b: b.id, w: w.id }) : V.unread(b.id, w.id)); // «المجلس»'s seen map (majlis.js)
+        // owner's pick (tiles4): a tile says its pages («٦ ص») only when its portion isn't the plan's usual size; the
+        // usual size is in the tab's foot («٤ صفحات كل يوم»)
         const label = `${L.day(d)} • ${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)} • ${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)} • ${L.count(w.to - w.from + 1, 'page')}`;
-        rows += `<button class="wc-c ${cls(w)}${lead ? '' : ' cont'}${off ? ' off' : ''}${d === today ? ' today' : ''}" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-d="${d}" aria-label="${esc(label)}${off ? ' • 🌴' : ''}">${dn}${lead ? `<b>${L.num(w.n)}</b><small${G.oddSize(w, typ) ? ((hasOdd = true), ' class="odd"') : ''}>${pagesShort(w.to - w.from + 1)}</small>` : ''}${
+        rows += `<button class="wc-c ${cls(w)}${lead ? '' : ' cont'}${off ? ' off' : ''}${d === today ? ' today' : ''}" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-d="${d}" aria-label="${esc(label)}${off ? ' • 🌴' : ''}">${dn}${lead ? `<b>${L.num(w.n)}</b>${w.to - w.from + 1 !== typ ? `<small${G.oddSize(w, typ) ? ((hasOdd = true), ' class="odd"') : ''}>${pagesShort(w.to - w.from + 1)}</small>` : ''}` : ''}${
           f ? `<i class="wc-f" style="width:${Math.round((Math.min(f, others) / others) * 100)}%" title="${esc(L(`${L.num(f)} من الحلقة خلّصوه`, `${f} in the circle finished it`, `${L.num(f)} من الحلقة أنهوه`))}"></i>` : ''
         }${unread ? '<i class="wc-dot"></i>' : ''}</button>`;
       }
