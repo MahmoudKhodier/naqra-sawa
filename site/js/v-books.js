@@ -474,7 +474,7 @@
     const { prog, cls } = planCtx(b, members);
     const N = b.pages || (ws.length ? ws[ws.length - 1].to : 1);
     const E = G.span(b).set ? G.span(b).to : N; // the last chapter ends with the book's own pages
-    // faces by pages read (G.readTo, the point Today's bar puts them at), never a page only opened (`prog.last`):
+    // faces by pages read (G.readTo: the furthest page read), never a page only opened (`prog.last`):
     // a member who read nothing has no face (owner, 2026-12-08; council-faces)
     const at = new Map(D.bookProgs(b.id).filter((p) => p.u !== S.me && members.includes(p.u)).map((p) => [p.u, G.readTo(b, p)]));
     const myAt = G.readTo(b, prog);

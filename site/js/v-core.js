@@ -1203,7 +1203,9 @@
       // taken off by hand: never marked again by itself because its pages are read (V.autoDone)
       const ww = G.wirds(S.books.get(bookId)).find((x) => x.id === wid);
       const autoOff = Object.assign({}, c.autoOff, { [wid]: ww ? [ww.from, ww.to] : 1 });
-      return { done, doneR, doneO, autoOff, doneP: r ? U.rangesRemove(c.doneP || [], r[0], r[1]) : c.doneP || [] };
+      const doneA = Object.assign({}, c.doneA);
+      delete doneA[wid];
+      return { done, doneR, doneO, doneA, autoOff, doneP: r ? U.rangesRemove(c.doneP || [], r[0], r[1]) : c.doneP || [] };
     });
   };
 
@@ -1313,24 +1315,27 @@
     try {
       await D.saveProg(bookId, (c) => {
         const cut = (r) => U.rangesRemove(r || [], p + 1, hi);
-        const done = Object.assign({}, c.done), doneR = Object.assign({}, c.doneR), doneO = Object.assign({}, c.doneO);
+        const done = Object.assign({}, c.done), doneR = Object.assign({}, c.doneR), doneO = Object.assign({}, c.doneO), doneA = Object.assign({}, c.doneA);
+        const autoGone = [];
         let doneP = cut(c.doneP);
         for (const w of ws) {
           if (!done[w.id] || w.to <= p || w.from > hi) continue;
+          if (G.autoOf(c, w.id)) autoGone.push(w.id);
           delete done[w.id];
           delete doneR[w.id];
           delete doneO[w.id];
+          delete doneA[w.id];
           // its pages before the line (and past hi) were read with it: they stay
           const keep = [];
           if (w.from <= p) keep.push([w.from, p]);
           if (w.to > hi) keep.push([hi + 1, w.to]);
           doneP = U.rangesAdd(doneP.concat(keep), []);
         }
-        const o = { done, doneR, doneO, doneP, seen: cut(c.seen), outP: cut(c.outP) };
+        const o = { done, doneR, doneO, doneA, doneP, seen: cut(c.seen), outP: cut(c.outP) };
         for (const k of Object.keys(c)) if (k.startsWith('outP@') && Array.isArray(c[k])) o[k] = cut(c[k]);
-        const na = V.noAuto(book, c, p + 1, hi);
-        if (na.autoOff) o.autoOff = na.autoOff;
-        if (na.frontOff) o.frontOff = 1;
+        // a mark written by itself and taken off here isn't written again; the front pages stop counting
+        if (autoGone.length) o.autoOff = Object.assign({}, c.autoOff, Object.fromEntries(ws.filter((w) => autoGone.includes(w.id)).map((w) => [w.id, [w.from, w.to]])));
+        if (ws[0] && ws[0].to > p && ws[0].from <= hi) o.frontOff = 1;
         if ((c.last || 0) > p) o.last = p;
         return o;
       });
@@ -1418,18 +1423,20 @@
   /* «مقرتش فيه؟» (un-count pages a..b) takes them out of `outP` and of the day they were recorded on. A patch for
      D.saveProg's cur, {} when none of them were outside pages. */
   /* Pages a..b taken off what I read («شيل من المقروء», «مقرتش فيه؟», «لأ، شيلهم»): the portions they touch are never
-     marked by themselves again (`autoOff[wid]` = its pages, so a re-split doesn't move it), a mark written by itself
-     there (`doneA`) goes with the pages (a mark by hand stays: it is what I said), and when they touch the first
+     a mark written by itself there (G.autoOf) goes with the pages and isn't written again (`autoOff[wid]` = its
+     pages, so a re-split doesn't move it); a mark by hand stays (it is what I said); when they touch the first
      portion its front pages stop counting (`frontOff`). → a patch to merge. */
   V.noAuto = (book, c, a, b) => {
     const ws = book ? G.wirds(book) : [];
     const hit = ws.filter((w) => w.to >= a && w.from <= b);
     if (!c || !hit.length) return {};
-    const o = { autoOff: Object.assign({}, c.autoOff) };
-    for (const w of hit) o.autoOff[w.id] = [w.from, w.to];
+    const o = {};
     if (hit.includes(ws[0])) o.frontOff = 1;
-    const auto = hit.filter((w) => c.done && c.done[w.id] && c.doneA && c.doneA[w.id]);
+    const auto = hit.filter((w) => G.autoOf(c, w.id));
     if (auto.length) {
+      // taken off with its pages: not written again by itself (a portion never marked stays free to be, read again)
+      o.autoOff = Object.assign({}, c.autoOff);
+      for (const w of auto) o.autoOff[w.id] = [w.from, w.to];
       o.done = Object.assign({}, c.done);
       o.doneR = Object.assign({}, c.doneR);
       o.doneO = Object.assign({}, c.doneO);
@@ -1558,10 +1565,29 @@
       }
       return out;
     };
-    if (!whole(p).length) return;
-    // the book open in the reader: its own «خلّصته» and celebration first (marked by itself once it is closed)
-    if (A.R && A.R.isOpen && A.R.isOpen() && A.R.bookId && A.R.bookId() === b.id) return;
+    if (!autoSnap) return; // not caught up yet: can't tell read just now from read before
+    const now0 = whole(p);
+    if (!now0.length) return;
+    const liveKey = 'autoLive:' + b.id;
+    const isLive = (w) => {
+      const base = autoSnap.get(b.id);
+      return !base || U.rangesCountIn(base, w.from, w.to) < w.to - w.from + 1;
+    };
+    // the book open in the reader: its own «خلّصته» and celebration first; the ones read whole just now are kept on
+    // this phone with their time (a reload before it closes still gives them their full points)
+    if (A.R && A.R.isOpen && A.R.isOpen() && A.R.bookId && A.R.bookId() === b.id) {
+      const keep = Object.assign({}, U.store.get(liveKey, {}) || {});
+      for (const w of now0) if (isLive(w) && !keep[w.id]) keep[w.id] = U.nowIso();
+      U.store.set(liveKey, keep);
+      return;
+    }
     if ((autoCool.get(b.id) || 0) > Date.now()) return;
+    const kept = Object.assign({}, U.store.get(liveKey, {}) || {});
+    // marked since (by hand in the reader): nothing to keep
+    if (Object.keys(kept).some((k) => p.done && p.done[k])) {
+      for (const k of Object.keys(kept)) if (p.done && p.done[k]) delete kept[k];
+      U.store.set(liveKey, kept);
+    }
     let got = [];
     const t = U.nowIso();
     try {
@@ -1572,17 +1598,17 @@
         let doneP = c.doneP || [];
         const fr = G.frontRead(b, c); // the front pages before my reading, not read here
         for (const w of got) {
-          done[w.id] = t;
+          const tw = kept[w.id] || t; // read whole while the reader was open: that time
+          done[w.id] = tw;
           doneR[w.id] = [w.from, w.to];
           doneP = U.rangesAdd(doneP.concat([[w.from, w.to]]), []);
           // read whole just now (seen not whole earlier in this session) and in the app (the front pages aside): its
           // full points; read before (the first pass after the update, a phone back after days) or elsewhere: an
           // outside mark (+20 only: no on time, no «الأول», no streak day, not today's quest), as it can't say when
-          const base = autoSnap && autoSnap.get(b.id);
-          const live = !base || U.rangesCountIn(base, w.from, w.to) < w.to - w.from + 1;
+          const live = !!kept[w.id] || isLive(w);
           const lo = fr && fr[1] >= w.from && fr[0] <= w.to ? Math.min(w.to, fr[1] + 1) : w.from;
           if (!live || !G.readHere(c, { from: lo, to: w.to })) doneO[w.id] = 1;
-          doneA[w.id] = live ? 1 : 'b';
+          doneA[w.id] = live ? tw : 'b' + tw; // the mark's own time (G.autoOf)
         }
         const o = { done, doneR, doneP, doneA };
         if (Object.keys(doneO).length !== Object.keys(c.doneO || {}).length) o.doneO = doneO;
@@ -1593,6 +1619,11 @@
       return;
     }
     if (!got.length) return;
+    if (Object.keys(kept).length) {
+      const rest = Object.assign({}, kept);
+      for (const w of got) delete rest[w.id];
+      U.store.set(liveKey, rest);
+    }
     const n = got.map((w) => w.n);
     U.toast(n.length > 1
       ? L(`✓ قريت الأوراد ${L.num(n[0])}–${L.num(n[n.length - 1])} كلها: اتعلّموا خلّصتهم`, `✓ You read portions ${n[0]}–${n[n.length - 1]}: marked done`, `✓ قرأت الأوراد ${L.num(n[0])}–${L.num(n[n.length - 1])} كلها: عُلّمت منتهية`)
@@ -1602,11 +1633,15 @@
   const reconcileMine = async () => {
     if (reconciling || !D.canWrite() || !D.joined() || !S.loaded.books || !S.loaded.prog) return;
     reconciling = true;
-    if (!autoSnap) {
+    // once caught up with the server, with the pages still waiting on this phone (read offline earlier)
+    if (!autoSnap && D.fresh()) {
       autoSnap = new Map();
+      const obx = (D.outboxKey && U.store.get(D.outboxKey(), [])) || [];
       for (const b of S.books.values()) {
         const p = D.prog(b.id);
-        if (p) autoSnap.set(b.id, G.readRanges(b, p));
+        let r = p ? G.readRanges(b, p) : [];
+        for (const e of obx) if (e && e.b === b.id && e.seen && e.seen.length) r = U.rangesAdd(r, e.seen);
+        if (p || r.length) autoSnap.set(b.id, r);
       }
     }
     try {

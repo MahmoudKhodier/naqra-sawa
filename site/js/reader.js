@@ -502,7 +502,14 @@
     root.innerHTML = '';
     root.hidden = true;
     document.body.classList.remove('reading');
+    const closedId = st.bookId;
     st = null;
+    // a portion read whole here and not marked: done by itself now the book is closed (V.autoDone waits while it's open)
+    if (A.V && A.V.autoDone)
+      setTimeout(() => {
+        const b = A.S.books.get(closedId);
+        if (b) A.V.autoDone(b);
+      }, 1500);
     if (A.Sys) A.Sys.fullscreen(false);
     sysRefresh();
     D.presence({ b: null, p: null });

@@ -418,7 +418,7 @@
   const doneToday = () => readingBooks().some((b) => {
     const p = D.prog(b.id);
     // a portion read before and only marked by itself today (V.autoDone's first pass) is not today's
-    return !!p && !!p.done && Object.entries(p.done).some(([k, d]) => U.isoKey(d) === today() && !(p.doneA && p.doneA[k] === 'b'));
+    return !!p && !!p.done && Object.entries(p.done).some(([k, d]) => U.isoKey(d) === today() && G.autoOf(p, k) !== 'b');
   });
   const cheeredToday = (u) => [...S.pokes.values()].some((p) => p.from === S.me && p.to === u && p.kind === 'cheer' && U.isoKey(p.at) === today());
   /* The quests are about no one book (owner, 2026-12-06: all three came from the same book). Stored as before, so

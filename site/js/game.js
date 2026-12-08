@@ -663,6 +663,8 @@
     const ws = G.wirds(book);
     const s = G.span(book);
     if (!ws.length || s.set) return null;
+    // started with the circle at a later portion: the first portion's pages aren't mine to fill
+    if (p.from && (p.from.k === 'join' || p.from.k === 'catch') && ws.findIndex((w) => w.id === p.from.w) !== 0) return null;
     const lo = Math.max(s.from, ws[0].from);
     const hi = ws[0].to;
     const cap = Math.min(12, Math.max(4, Math.round(s.n / 10)));
@@ -686,7 +688,19 @@
     const s = G.span(book);
     if (p.finished) return s.to;
     const r = G.readRanges(book, p).filter((x) => x[0] <= s.to && x[1] >= s.from);
-    return r.length ? Math.min(s.to, r[r.length - 1][1]) : 0;
+    // a lone page further on (a look at the index at the back) doesn't move me there: the last run of 2+ pages
+    const runs = r.filter((x) => x[1] > x[0]);
+    const top = runs.length ? runs : r;
+    return top.length ? Math.min(s.to, top[top.length - 1][1]) : 0;
+  };
+  /* A mark written by itself (V.autoDone): 'live' (read whole with the app open: full points), 'b' (found read whole
+     when the app started: +20 only), '' (a mark by hand). `doneA[wid]` holds that mark's own time ('b' + time), so a
+     mark made since (by hand, another device, a re-split) is never taken for one. */
+  G.autoOf = (p, wid) => {
+    const a = p && p.doneA && p.doneA[wid];
+    const d = p && p.done && p.done[wid];
+    if (!a || !d) return '';
+    return a === d ? 'live' : a === 'b' + d ? 'b' : '';
   };
   G.groupCurrent = (book) => {
     const ws = G.wirds(book);
@@ -1470,7 +1484,7 @@
   /* Pages of a portion that weren't read in the app (read on paper, say): not in `seen`, and not in `outP` either
      (those count once, on the day they were recorded: `prog['outP@<day>']`, round 44). */
   const paperOf = (p, w) => {
-    if (p.doneA && p.doneA[w.id]) return 0; // marked by itself from reading (V.autoDone): no pages on paper
+    if (G.autoOf(p, w.id)) return 0; // marked by itself from reading (V.autoDone): no pages on paper
     const inApp = U.rangesAdd((p.seen || []).concat(p.outP || []), []);
     return Math.max(0, w.to - w.from + 1 - U.rangesCountIn(inApp, w.from, w.to));
   };

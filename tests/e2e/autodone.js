@@ -110,10 +110,11 @@ const read = (p, id, r) => p.evaluate(([b, r]) => window.A.D.saveProg(b, (c) => 
 
     await step('The front pages: only from reading in the app that starts a few pages into the first portion; never after pages there were taken off, never from a mark', async () => {
       const r = await a.evaluate((id) => {
-        const b = window.A.S.books.get(id), F = window.A.G.frontRead;
-        return [F(b, { seen: [[9, 12]] }), F(b, { seen: [[2, 3]] }), F(b, { seen: [[3, 3]] }), F(b, { seen: [[1, 4]] }), F(b, { seen: [[3, 4]], frontOff: 1 }), F(b, { seen: [], doneP: [[3, 4]] }), F(b, { seen: [[1, 1], [3, 4]] })];
+        const b = window.A.S.books.get(id), G = window.A.G, F = G.frontRead;
+        const late = { seen: [[3, 4]], from: { k: 'join', w: G.wirds(b)[1].id } };
+        return [F(b, { seen: [[9, 12]] }), F(b, { seen: [[2, 3]] }), F(b, { seen: [[3, 3]] }), F(b, { seen: [[1, 4]] }), F(b, { seen: [[3, 4]], frontOff: 1 }), F(b, { seen: [], doneP: [[3, 4]] }), F(b, { seen: [[1, 1], [3, 4]] }), F(b, late)];
       }, bookId);
-      const want = [null, [1, 1], null, null, null, null, [1, 2]];
+      const want = [null, [1, 1], null, null, null, null, [1, 2], null];
       assert(JSON.stringify(r) === JSON.stringify(want), 'frontRead: ' + JSON.stringify(r));
       return JSON.stringify(r);
     });
@@ -123,7 +124,7 @@ const read = (p, id, r) => p.evaluate(([b, r]) => window.A.D.saveProg(b, (c) => 
       await read(a, bookId, [9, 12]);
       await until(a, 'portion 3 done', ([id, w]) => !!((window.A.D.prog(id) || {}).done || {})[w], [bookId, ws[2].id], 10000);
       let pr = await prog(a, bookId);
-      assert(pr.doneA && pr.doneA[ws[2].id] === 1 && !(pr.doneO || {})[ws[2].id], 'a live mark: ' + JSON.stringify({ A: pr.doneA, O: pr.doneO }));
+      assert(pr.doneA && pr.doneA[ws[2].id] === pr.done[ws[2].id] && !(pr.doneO || {})[ws[2].id], 'a live mark: ' + JSON.stringify({ A: pr.doneA, O: pr.doneO }));
       await a.evaluate(([id, w]) => window.A.V.actions['wird-uncount']({ dataset: { b: id, w } }), [bookId, ws[2].id]);
       await until(a, 'portion 3 not done', ([id, w]) => !((window.A.D.prog(id) || {}).done || {})[w], [bookId, ws[2].id], 10000);
       await read(a, bookId, [9, 12]); // read again: still not by itself (taken off by hand)
@@ -139,7 +140,7 @@ const read = (p, id, r) => p.evaluate(([b, r]) => window.A.D.saveProg(b, (c) => 
       await until(a, 'loaded again', () => !!(window.A && window.A.D && window.A.D.fresh && window.A.D.fresh()), null, 20000);
       await until(a, 'portion 7 done', ([id, w]) => !!((window.A.D.prog(id) || {}).done || {})[w], [bookId, ws[6].id], 15000);
       const pr = await prog(a, bookId);
-      assert(pr.doneA[ws[6].id] === 'b' && pr.doneO[ws[6].id], 'a quiet mark: ' + JSON.stringify({ A: pr.doneA, O: pr.doneO }));
+      assert(pr.doneA[ws[6].id] === 'b' + pr.done[ws[6].id] && pr.doneO[ws[6].id], 'a quiet mark: ' + JSON.stringify({ A: pr.doneA, O: pr.doneO }));
       return JSON.stringify({ A: pr.doneA, O: pr.doneO });
     });
 
@@ -153,6 +154,20 @@ const read = (p, id, r) => p.evaluate(([b, r]) => window.A.D.saveProg(b, (c) => 
       const pr = await prog(a, bookId);
       assert(!pr.done[ws[1].id] && (pr.autoOff || {})[ws[1].id], 'marked again: ' + JSON.stringify({ d: doneIds(pr), off: pr.autoOff }));
       return 'autoOff ' + JSON.stringify(pr.autoOff);
+    });
+
+    await step('Read whole with the book open in the reader: not marked while it is open (its own «خلّصته» first); marked with its full points once it closes', async () => {
+      await a.evaluate((id) => window.A.R.open(id, { page: 21 }), bookId);
+      await until(a, 'reader open', () => window.A.R.isOpen(), null, 20000);
+      await read(a, bookId, [21, 24]);
+      await T(2600);
+      let pr = await prog(a, bookId);
+      assert(!pr.done[ws[5].id], 'marked while the reader is open');
+      await a.evaluate(() => window.A.R.close(true));
+      await until(a, 'portion 6 done', ([id, w]) => !!((window.A.D.prog(id) || {}).done || {})[w], [bookId, ws[5].id], 10000);
+      pr = await prog(a, bookId);
+      assert(pr.doneA[ws[5].id] === pr.done[ws[5].id] && !(pr.doneO || {})[ws[5].id], 'full points: ' + JSON.stringify({ A: pr.doneA[ws[5].id], d: pr.done[ws[5].id], O: pr.doneO }));
+      return 'closed → done';
     });
 
     const errs = (a ? a.__errors : []).filter((x) => !/favicon|Failed to load resource: the server responded with a status of 404/.test(x));
