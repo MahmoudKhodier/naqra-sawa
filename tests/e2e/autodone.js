@@ -156,6 +156,14 @@ const read = (p, id, r) => p.evaluate(([b, r]) => window.A.D.saveProg(b, (c) => 
       return 'autoOff ' + JSON.stringify(pr.autoOff);
     });
 
+    await step('Marked again by hand after that: a mark by hand (G.autoOf empty), its paper pages count', async () => {
+      await a.evaluate(([id, w]) => window.A.V.markWird(id, w), [bookId, ws[1].id]);
+      await until(a, 'portion 2 done', ([id, w]) => !!((window.A.D.prog(id) || {}).done || {})[w], [bookId, ws[1].id], 10000);
+      const k = await a.evaluate(([id, w]) => window.A.G.autoOf(window.A.D.prog(id), w), [bookId, ws[1].id]);
+      assert(k === '', 'autoOf: ' + k);
+      return 'by hand';
+    });
+
     await step('Read whole with the book open in the reader: not marked while it is open (its own «خلّصته» first); marked with its full points once it closes', async () => {
       await a.evaluate((id) => window.A.R.open(id, { page: 21 }), bookId);
       await until(a, 'reader open', () => window.A.R.isOpen(), null, 20000);

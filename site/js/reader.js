@@ -2769,6 +2769,7 @@
     // on their way: still drawn as read on the portion bar until the save lands (or waits in the outbox)
     const saving = st.saving;
     for (const p of fresh) saving.add(p);
+    if (fresh.length && A.V && A.V.readNow) A.V.readNow(bookId, fresh); // read on this phone now (V.autoDone)
     let progSaved = false;
     try {
       if (fresh.length || !prog || prog.last !== cur) await D.saveProg(bookId, (c) => ({ seen: U.rangesAdd(c.seen, fresh), last: !moved && (c.last || 0) > cur ? c.last : cur }));

@@ -1520,9 +1520,9 @@
       const r = R[id] || (byId.has(id) ? [byId.get(id).from, byId.get(id).to] : null);
       if (!r) continue;
       pages = U.rangesAdd(pages.concat([[r[0], r[1]]]), []);
-      marks.push({ a: r[0], z: r[1], t: p.done[id], o: G.outMark(p, id) });
+      marks.push({ a: r[0], z: r[1], t: p.done[id], o: G.outMark(p, id), au: G.autoOf(p, id) });
     }
-    const done = {}, doneR = {}, doneO = {};
+    const done = {}, doneR = {}, doneO = {}, doneA = {};
     for (const w of ws) {
       if (U.rangesCountIn(pages, w.from, w.to) < w.to - w.from + 1) continue;
       const from = marks.filter((m) => m.z >= w.from && m.a <= w.to);
@@ -1530,8 +1530,10 @@
       done[w.id] = ts[ts.length - 1] || Object.values(p.done).sort().pop();
       doneR[w.id] = [w.from, w.to];
       if (from.length && from.every((m) => m.o)) doneO[w.id] = 1; // only from marks read outside the app (round 44)
+      // only from marks written by themselves: still one (G.autoOf), quiet when any of them was
+      if (from.length && from.every((m) => m.au)) doneA[w.id] = from.some((m) => m.au === 'b') ? 'b' + done[w.id] : done[w.id];
     }
-    return { done, doneR, doneO, doneP: pages };
+    return { done, doneR, doneO, doneA, doneP: pages };
   };
   /* A portion whose every page I read is done by itself (owner, 2026-12-08): «خلّصته» is written for me when all its
      pages count as read (G.readRanges: here, outside, the front pages before my reading) and some of them were read
@@ -1542,6 +1544,8 @@
   // what I had read when the app started (book → pages, G.readRanges): a portion whole now and not then was read
   // whole just now; one whole already then was read before (the first pass after the update, a phone back after days)
   let autoSnap = null;
+  const autoNow = new Map(); // book → pages read in the reader on this phone since the app started (never "before")
+  V.readNow = (bookId, pages) => autoNow.set(bookId, U.rangesAdd(autoNow.get(bookId) || [], pages));
   const autoCool = new Map(); // book → no try before (a save that failed: no retry storm)
   if (typeof window !== 'undefined') window.addEventListener('online', () => autoCool.clear());
   const autoBlocked = (c, w) => {
@@ -1567,27 +1571,28 @@
     };
     if (!autoSnap) return; // not caught up yet: can't tell read just now from read before
     const now0 = whole(p);
-    if (!now0.length) return;
     const liveKey = 'autoLive:' + b.id;
+    const open = !!(A.R && A.R.isOpen && A.R.isOpen() && A.R.bookId && A.R.bookId() === b.id);
+    const kept = Object.assign({}, U.store.get(liveKey, {}) || {});
+    // a time kept while the reader was open: gone once the portion is marked (by hand too) or no longer whole
+    if (!open && Object.keys(kept).length) {
+      for (const k of Object.keys(kept)) if (!now0.some((w) => w.id === k)) delete kept[k];
+      if (Object.keys(kept).length) U.store.set(liveKey, kept);
+      else U.store.del(liveKey);
+    }
+    if (!now0.length) return;
     const isLive = (w) => {
       const base = autoSnap.get(b.id);
       return !base || U.rangesCountIn(base, w.from, w.to) < w.to - w.from + 1;
     };
     // the book open in the reader: its own «خلّصته» and celebration first; the ones read whole just now are kept on
     // this phone with their time (a reload before it closes still gives them their full points)
-    if (A.R && A.R.isOpen && A.R.isOpen() && A.R.bookId && A.R.bookId() === b.id) {
-      const keep = Object.assign({}, U.store.get(liveKey, {}) || {});
-      for (const w of now0) if (isLive(w) && !keep[w.id]) keep[w.id] = U.nowIso();
-      U.store.set(liveKey, keep);
+    if (open) {
+      for (const w of now0) if (isLive(w) && !kept[w.id]) kept[w.id] = U.nowIso();
+      U.store.set(liveKey, kept);
       return;
     }
     if ((autoCool.get(b.id) || 0) > Date.now()) return;
-    const kept = Object.assign({}, U.store.get(liveKey, {}) || {});
-    // marked since (by hand in the reader): nothing to keep
-    if (Object.keys(kept).some((k) => p.done && p.done[k])) {
-      for (const k of Object.keys(kept)) if (p.done && p.done[k]) delete kept[k];
-      U.store.set(liveKey, kept);
-    }
     let got = [];
     const t = U.nowIso();
     try {
@@ -1634,13 +1639,20 @@
     if (reconciling || !D.canWrite() || !D.joined() || !S.loaded.books || !S.loaded.prog) return;
     reconciling = true;
     // once caught up with the server, with the pages still waiting on this phone (read offline earlier)
+    // pages read on this phone today and still waiting, or read since the app started, are "now"; ones waiting from an
+    // earlier day are "before"
     if (!autoSnap && D.fresh()) {
       autoSnap = new Map();
       const obx = (D.outboxKey && U.store.get(D.outboxKey(), [])) || [];
+      const td = U.today();
       for (const b of S.books.values()) {
         const p = D.prog(b.id);
-        let r = p ? G.readRanges(b, p) : [];
-        for (const e of obx) if (e && e.b === b.id && e.seen && e.seen.length) r = U.rangesAdd(r, e.seen);
+        let seen = (p && p.seen) || [];
+        const mine = obx.filter((e) => e && e.b === b.id && e.seen && e.seen.length);
+        for (const e of mine) if (e.day && e.day < td) seen = U.rangesAdd(seen, e.seen);
+        for (const e of mine) if (!(e.day && e.day < td)) for (const q of e.seen) seen = U.rangesRemove(seen, q, q);
+        for (const r of autoNow.get(b.id) || []) seen = U.rangesRemove(seen, r[0], r[1]);
+        const r = p || seen.length ? G.readRanges(b, Object.assign({}, p, { seen })) : [];
         if (p || r.length) autoSnap.set(b.id, r);
       }
     }

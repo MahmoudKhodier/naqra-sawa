@@ -663,8 +663,12 @@
     const ws = G.wirds(book);
     const s = G.span(book);
     if (!ws.length || s.set) return null;
-    // started with the circle at a later portion: the first portion's pages aren't mine to fill
-    if (p.from && (p.from.k === 'join' || p.from.k === 'catch') && ws.findIndex((w) => w.id === p.from.w) !== 0) return null;
+    // started with the circle at a later portion (joined late, «ابدأ معاهم»): the first portion's pages aren't mine to
+    // fill; «على مهلي» reads from the first one
+    const f = p.from;
+    if (f && (f.k === 'join' || f.k === 'catch') && ws.findIndex((w) => w.id === f.w) > 0) return null;
+    const so = G.startOf(book, p.u || S.me);
+    if (so.k !== 'slow' && so.i > 0) return null;
     const lo = Math.max(s.from, ws[0].from);
     const hi = ws[0].to;
     const cap = Math.min(12, Math.max(4, Math.round(s.n / 10)));
@@ -688,9 +692,10 @@
     const s = G.span(book);
     if (p.finished) return s.to;
     const r = G.readRanges(book, p).filter((x) => x[0] <= s.to && x[1] >= s.from);
-    // a lone page further on (a look at the index at the back) doesn't move me there: the last run of 2+ pages
+    // a look further on (the index at the back, a few pages) doesn't move me there: the last stretch of 4+ pages read
+    const long = r.filter((x) => x[1] - x[0] >= 3);
     const runs = r.filter((x) => x[1] > x[0]);
-    const top = runs.length ? runs : r;
+    const top = long.length ? long : runs.length ? runs : r;
     return top.length ? Math.min(s.to, top[top.length - 1][1]) : 0;
   };
   /* A mark written by itself (V.autoDone): 'live' (read whole with the app open: full points), 'b' (found read whole
