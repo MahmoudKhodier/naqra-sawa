@@ -152,11 +152,13 @@
     const id = U.store.get(hbKey(), '');
     return list.find((b) => b.id === id) || list[0] || null;
   };
-  V.actions['home-book'] = (a) => {
-    U.store.set(hbKey(), a.dataset.b);
+  // a tab and a swipe on the card both land here
+  const pickBook = (id) => {
+    U.store.set(hbKey(), id);
     raceOpen = false;
     V.render(); // in place: the page keeps its scroll, the strip its own (V.patch)
   };
+  V.actions['home-book'] = (a) => pickBook(a.dataset.b);
   /* Where I am in a book, for its tab: late (how many), today's, ahead (today's done or not), all done, no plan,
      or a private book. */
   function bookState(b) {
@@ -234,6 +236,102 @@
       tabsX = nav.scrollLeft;
     }
   });
+  /* A sideways pull on the card goes to the next / previous book in the strip (in Arabic a pull to the right brings
+     the next one, as the race card's tabs; no wrap). The card follows the finger, springs back under the threshold,
+     and the new book's card slides in from the side the old one went. The offset lives on #screen (`--hbx`), which
+     V.patch never touches, so a live redraw mid-pull keeps it. Vertical scroll stays native (touch-action pan-y). */
+  let hb = null; // the pull under way
+  let hbSwiped = 0; // when a locked pull ended: the click it may leave behind is swallowed
+  let hbSlide = 0; // the latest slide-in
+  const hbCalm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const hbScr = () => document.getElementById('screen');
+  const hbSet = (scr, x, o) => {
+    scr.style.setProperty('--hbx', x + 'px');
+    scr.style.setProperty('--hbo', o);
+  };
+  const hbOff = (scr) => {
+    scr.classList.remove('hb-on', 'hb-ease');
+    scr.style.removeProperty('--hbx');
+    scr.style.removeProperty('--hbo');
+  };
+  const hbStep = (d, dx) => d.list[d.i + ((dx > 0) === d.rtl ? 1 : -1)];
+  function hbBack() { // a short pull (or one taken away) springs back
+    const d = hb;
+    hb = null;
+    if (!d || !d.on) return;
+    hbSwiped = Date.now();
+    const scr = hbScr();
+    if (!scr || hbCalm()) return scr && hbOff(scr);
+    scr.classList.add('hb-ease');
+    hbSet(scr, 0, 1);
+    setTimeout(() => { if (!(hb && hb.on)) hbOff(scr); }, 200);
+  }
+  document.addEventListener('touchstart', (e) => {
+    if (hb && hb.on) return hbBack(); // a second finger
+    hb = null;
+    const t = e.touches[0];
+    const card = e.target.closest && e.target.closest('#screen[data-route="home"] .hb-tabs ~ .hero');
+    if (!card || e.touches.length !== 1 || e.target.closest('input, textarea, select, [contenteditable]')) return;
+    if (t.clientX < 24 || t.clientX > innerWidth - 24) return; // the phone's back gesture
+    if ((V.sheets && V.sheets.length) || (A.R && A.R.isOpen && A.R.isOpen())) return;
+    hb = { x: t.clientX, y: t.clientY, t0: Date.now(), dx: 0, on: false, w: card.offsetWidth || innerWidth };
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!hb) return;
+    if (e.touches.length !== 1) return hbBack();
+    const dx = e.touches[0].clientX - hb.x;
+    const dy = e.touches[0].clientY - hb.y;
+    const scr = hbScr();
+    if (!hb.on) {
+      const ax = Math.abs(dx);
+      const ay = Math.abs(dy);
+      if (ax < 10 && ay < 10) return;
+      if (ax <= ay * 1.4) return void (hb = null); // the page's scroll
+      const list = homeBooks();
+      if (list.length < 2 || !scr) return void (hb = null);
+      hb.on = true;
+      hb.list = list;
+      hb.i = list.indexOf(shownBook(list));
+      hb.rtl = document.documentElement.dir === 'rtl';
+      scr.classList.remove('hb-ease', 'hb-in-l', 'hb-in-r');
+      if (!hbCalm()) scr.classList.add('hb-on');
+    }
+    hb.dx = dx;
+    if (hbCalm()) return;
+    const x = hbStep(hb, dx) ? dx : Math.max(-32, Math.min(32, dx * 0.25)); // no book that way: it resists
+    hbSet(scr, x, 1 - Math.min(Math.abs(x) / hb.w, 1) * 0.18);
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!hb || !hb.on) return void (hb = null);
+    if (e.cancelable) e.preventDefault(); // a pull that began on a button never presses it
+    const d = hb;
+    const dx = d.dx;
+    const to = hbStep(d, dx);
+    const ax = Math.abs(dx);
+    const far = ax >= Math.min(96, d.w / 4) || (ax >= 40 && Date.now() - d.t0 < 260);
+    const scr = hbScr();
+    if (!to || !far || !scr || scr.dataset.route !== 'home' || (V.sheets && V.sheets.length)) return hbBack();
+    hb = null;
+    hbSwiped = Date.now();
+    U.buzz('soft');
+    hbOff(scr);
+    pickBook(to.id);
+    if (hbCalm()) return;
+    // the new card comes in from the side the finger came from (drag right: from the left)
+    const cls = dx > 0 ? 'hb-in-l' : 'hb-in-r';
+    scr.classList.remove('hb-in-l', 'hb-in-r');
+    void scr.offsetWidth;
+    scr.classList.add(cls);
+    const n = ++hbSlide;
+    setTimeout(() => n === hbSlide && scr.classList.remove(cls), 260);
+  }, { passive: false });
+  document.addEventListener('touchcancel', () => hb && hbBack(), { passive: true });
+  document.addEventListener('click', (e) => {
+    if (Date.now() - hbSwiped > 400 || !e.target.closest || !e.target.closest('.hero')) return;
+    hbSwiped = 0;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
 
   V.screens.home = () => {
     // A circle with no book yet gets a short checklist; the game cards wait until there is something to read.
