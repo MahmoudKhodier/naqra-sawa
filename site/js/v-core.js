@@ -1283,6 +1283,55 @@
     }
     U.toast(L('رجع زي ما كان ↩️', 'Back as it was ↩️', 'عاد كما كان ↩️'));
   };
+  /* «وقفت هنا» moved back (owner, 2026-12-08): pages p+1..hi count as read; ask whether they were. «لأ، شيلهم» takes
+     them off my progress (read here, outside, and the pages of marked portions), and every portion with a page in
+     them loses its «خلّصته» (its pages outside them stay read). The days' pages, points and streak stay as they were. */
+  V.unreadAsk = (bookId, p, hi) => {
+    if (!S.books.get(bookId)) return;
+    V.sheet({
+      title: L('قريت اللي بعدها؟', 'Did you read past it?', 'هل قرأت ما بعدها؟'),
+      cls: 'out-ask unread-ask',
+      html: `<div class="out-q"><p class="out-qt">${L(`من ص ${L.num(p + 1)} لـ ص ${L.num(hi)} متعلّمين إنك قريتهم`, `Pages ${p + 1}–${hi} are marked as read`, `الصفحات من ${L.num(p + 1)} إلى ${L.num(hi)} معلّمة أنك قرأتها`)}</p>
+        <div class="row-btns foot"><button class="btn jade full" data-un="keep">${icon('check')}${L('أيوه، قريتهم', 'Yes, I read them', 'نعم، قرأتها')}</button><button class="btn ghost full" data-un="drop">${L('لأ، شيلهم', 'No, unmark them', 'لا، أزلها')}</button></div></div>`,
+      onMount: (body, api) =>
+        body.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-un]');
+          if (!b) return;
+          api.close();
+          if (b.dataset.un === 'drop') V.unreadAfter(bookId, p, hi);
+        }),
+    });
+  };
+  V.unreadAfter = async (bookId, p, hi) => {
+    const book = S.books.get(bookId);
+    if (!book || !D.canWrite() || !(hi > p)) return;
+    const ws = G.wirds(book);
+    try {
+      await D.saveProg(bookId, (c) => {
+        const cut = (r) => U.rangesRemove(r || [], p + 1, hi);
+        const done = Object.assign({}, c.done), doneR = Object.assign({}, c.doneR), doneO = Object.assign({}, c.doneO);
+        let doneP = cut(c.doneP);
+        for (const w of ws) {
+          if (!done[w.id] || w.to <= p || w.from > hi) continue;
+          delete done[w.id];
+          delete doneR[w.id];
+          delete doneO[w.id];
+          // its pages before the line (and past hi) were read with it: they stay
+          const keep = [];
+          if (w.from <= p) keep.push([w.from, p]);
+          if (w.to > hi) keep.push([hi + 1, w.to]);
+          doneP = U.rangesAdd(doneP.concat(keep), []);
+        }
+        const o = { done, doneR, doneO, doneP, seen: cut(c.seen), outP: cut(c.outP) };
+        for (const k of Object.keys(c)) if (k.startsWith('outP@') && Array.isArray(c[k])) o[k] = cut(c[k]);
+        if ((c.last || 0) > p) o.last = p;
+        return o;
+      });
+    } catch (e) {
+      return D.notSaved();
+    }
+    U.toast(L('شلتهم ↩️', 'Unmarked ↩️', 'أزلتها ↩️'));
+  };
   const undoLnk = (k) => `<button type="button" class="lnk undo" data-act="out-undo" data-k="${esc(k)}" data-close>${L('رجّعها', 'Undo', 'تراجع')}</button>`;
   // a portion read in the app (G.readHere) is an ordinary mark (on time, «first»); the others +20 only
   V.markOutside = async (bookId, X, Y, opt = {}) => {

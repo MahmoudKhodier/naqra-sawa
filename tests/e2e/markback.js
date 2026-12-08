@@ -329,6 +329,53 @@ const doneIds = (pr) => Object.keys(pr.done || {}).filter((k) => pr.done[k]);
       return t;
     });
 
+    await step('«وقفت هنا» moved back asks about the pages after it: «لأ، شيلهم» takes them off (and the portions in them), «أيوه» keeps them', async () => {
+      const line = async (pg) => {
+        for (let i = 0; i < 10 && !(await a.$(`.pg[data-p="${pg}"] .pill-edge`)); i++) {
+          await a.evaluate((q) => window.A.R.goTo(q), pg);
+          await T(600);
+        }
+        await a.evaluate((q) => document.querySelector(`.pg[data-p="${q}"] .pill-edge`).click(), pg);
+        await until(a, 'place ' + pg, ([id, q]) => ((window.A.S.priv.place || {})[id] || {}).p === q && !!(window.A.S.priv.place || {})[id].manual, [bookId, pg]);
+      };
+      const readIn = (lo, hi) => a.evaluate(([id, lo, hi]) => window.A.U.rangesCountIn(window.A.G.readRanges(window.A.S.books.get(id), window.A.D.prog(id)), lo, hi), [bookId, lo, hi]);
+      await a.evaluate((id) => window.A.R.open(id, { page: 38 }), bookId);
+      await readerReady(a);
+      await line(38);
+      await until(a, 'read to 37', ([id]) => window.A.U.rangesCountIn(window.A.G.readRanges(window.A.S.books.get(id), window.A.D.prog(id)), 1, 37) === 37, [bookId], 15000);
+      await closeAll(a);
+      // back to p. 22: the question; «لأ، شيلهم»
+      await line(22);
+      await a.waitForSelector('.unread-ask [data-un="drop"]', { timeout: 8000 });
+      const q = await a.$eval('.unread-ask .out-qt', (e) => e.textContent.trim());
+      assert(/٢٣/.test(q) && /٣٨/.test(q), 'question: ' + q);
+      await H.shot(a, 'mb-unread-ask');
+      await a.click('.unread-ask [data-un="drop"]');
+      await until(a, 'unmarked', ([id, w]) => !((window.A.D.prog(id) || {}).done || {})[w], [bookId, ws[6].id], 10000);
+      const pr = await prog(a, bookId);
+      const d = doneIds(pr);
+      assert((await readIn(23, 38)) === 0, 'pages 23–38 still read: ' + (await readIn(23, 38)));
+      assert((await readIn(1, 22)) >= 21, 'pages before the line lost: ' + (await readIn(1, 22)));
+      assert(!d.includes(ws[5].id) && !d.includes(ws[6].id) && d.includes(ws[4].id), 'done: ' + JSON.stringify(d));
+      await closeAll(a);
+      // again to 38, then back to 30: «أيوه، قريتهم» keeps 31–37
+      await line(38);
+      await until(a, 'read to 37 again', ([id]) => window.A.U.rangesCountIn(window.A.G.readRanges(window.A.S.books.get(id), window.A.D.prog(id)), 1, 37) === 37, [bookId], 15000);
+      await closeAll(a);
+      await line(30);
+      await a.waitForSelector('.unread-ask [data-un="keep"]', { timeout: 8000 });
+      await a.click('.unread-ask [data-un="keep"]');
+      await T(1200);
+      assert((await readIn(31, 37)) === 7, 'kept pages lost: ' + (await readIn(31, 37)));
+      // a step back of one page asks nothing
+      await line(29);
+      await T(1200);
+      assert(!(await a.$('.unread-ask')), 'asked for a one-page step');
+      await closeReader(a);
+      await closeAll(a);
+      return q;
+    });
+
     const errs = [...(a ? a.__errors : []), ...(b ? b.__errors : [])].filter((x) => !/favicon|Failed to load resource: the server responded with a status of 404/.test(x));
     await step('No page errors', async () => assert(!errs.length, errs.slice(0, 5).join('\n')));
   } catch (e) {

@@ -3948,6 +3948,7 @@
   function setPlace(p, y) {
     const old = placeOf(st.bookId);
     if (old && old.manual && old.p === p && Math.abs(old.y - y) < 0.03) return clearPlace();
+    const back = old && old.p > p + 1 ? old.p : 0; // moved back from further on: ask about the pages between (askBack)
     focusOn(p, true); // a spread: «I am here» (the one sign that may also move back)
     st.front = p;
     st.moved = { last: true, place: false }; // the place is saved right here
@@ -3967,6 +3968,24 @@
     cheer(L(`علّمت مكانك: ص ${L.num(p)}`, `Marked where you are: p. ${p}`));
     chrome();
     readUpTo(p, at);
+    if (back) askBack(p, back);
+  }
+  /* «وقفت هنا» moved back by hand (owner, 2026-12-08): the pages after the line, up to where my place was, that count
+     as read (2 or more) get a question, «قريتهم؟»: «أيوه» keeps them, «لأ، شيلهم» takes them off my progress (A.V.unreadAfter).
+     Same gates as readUpTo (a book I read with the circle, a phone that has caught up). */
+  function askBack(p, hi) {
+    if (!st || st.priv || !D.canWrite() || !D.joined()) return;
+    if (!D.fresh() || navigator.onLine === false) return;
+    const b = st.book;
+    if (!b || !G.wirds(b).length || (G.reads && !G.reads(b))) return;
+    const id = st.bookId;
+    Promise.resolve(flush())
+      .catch(() => {})
+      .then(() => {
+        if (!st || st.bookId !== id) return;
+        if (U.rangesCountIn(G.readRanges(b, D.prog(id)), p + 1, hi) < 2) return;
+        A.V.unreadAsk(id, p, hi);
+      });
   }
   /* «وقفت هنا» put by hand says I read up to that line (owner, 2026-12-08): the pages before its page, back to where
      my portions start (G.markFloor), that aren't read yet count as read outside the app and the portions they fill are
