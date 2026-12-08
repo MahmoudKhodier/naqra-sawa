@@ -123,8 +123,8 @@ const doneIds = (pr) => Object.keys(pr.done || {}).filter((k) => pr.done[k]);
       assert(doneIds(await prog(a, bookId)).length === 3, 'marks changed');
       // «الكتاب كله»: my face where my fill ends; سارة read nothing: «لسه», no face in her lane
       await a.evaluate((id) => window.A.V.go('book-' + id), bookId);
-      await a.waitForSelector('.bp-card .bp-who-l');
-      await a.click('.bp-card .bp-who-l');
+      await a.waitForSelector('.bp-bar [data-act="book-who"]');
+      await a.click('.bp-bar [data-act="book-who"]');
       await T(800);
       const tabs = await a.evaluate(() => [...document.querySelectorAll('.sheet-wrap button, .sheet-wrap [role="tab"]')].filter((e) => /الكتاب كله/.test(e.textContent)).length);
       await a.evaluate(() => { const t = [...document.querySelectorAll('.sheet-wrap button, .sheet-wrap [role="tab"]')].find((e) => /الكتاب كله/.test(e.textContent)); if (t) t.click(); });
@@ -147,8 +147,8 @@ const doneIds = (pr) => Object.keys(pr.done || {}).filter((k) => pr.done[k]);
       assert(to === 0, 'G.readTo for her: ' + to);
       // «مين وصل فين» › the current portion, from the book page
       await a.evaluate((id) => window.A.V.go('book-' + id), bookId);
-      await a.waitForSelector('.bp-card .bp-who-l');
-      await a.click('.bp-card .bp-who-l');
+      await a.waitForSelector('.bp-bar [data-act="book-who"]');
+      await a.click('.bp-bar [data-act="book-who"]');
       await a.waitForSelector('.sheet-wrap [data-act="race-tab"][data-t="now"]', { timeout: 8000 });
       await a.click('.sheet-wrap [data-act="race-tab"][data-t="now"]');
       await a.waitForSelector('.sheet-wrap .rc-rows', { timeout: 8000 });

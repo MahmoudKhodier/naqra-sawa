@@ -157,17 +157,17 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       }
     });
 
-    await step('«التقدّم» is a sheet now (climb 53 R1): no tab; an old link lands on «الأوراد» with «مين وصل فين» open; «مين وصل فين ‹» at the end of the card foot line opens it too', async () => {
+    await step('«التقدّم» is a sheet now (climb 53 R1): no tab; an old link lands on «الأوراد» with «مين وصل فين» open; the faces pill beside «المجلس» opens it too', async () => {
       await closeAll(a);
       await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'people' }), bookId);
       await a.waitForSelector('.sheet .rc-sheet .rc-tabs');
       const st = await a.evaluate(() => ({ tabs: [...document.querySelectorAll('.bookpage .tabs .tab')].map((t) => t.dataset.tab), on: (document.querySelector('.bookpage .tab.on') || {}).dataset.tab, title: document.querySelector('.sheet .sh-head b').textContent }));
       assert(!st.tabs.includes('people') && st.on === 'plan' && /مين وصل فين/.test(st.title), 'page: ' + JSON.stringify(st));
       await closeAll(a);
-      // the card has no bar (owner, 2026-12-08): the pill ends the line under the buttons, 30px seen and 44px to the finger
-      const row = await a.$eval('.bp-card .bp-time .bp-who-l[data-act="book-who"]', (e) => ({ h: e.getBoundingClientRect().height, touch: parseFloat(getComputedStyle(e, '::after').top) * -2 + e.getBoundingClientRect().height, t: e.textContent }));
-      assert(row.touch >= 44 && /مين وصل فين/.test(row.t), 'the pill: ' + JSON.stringify(row));
-      await a.click('.bp-card .bp-time .bp-who-l[data-act="book-who"]');
+      // c54: a pill of faces in the top row before «المجلس», no word (its name is its label), 44px to the finger
+      const row = await a.$eval('.bp-bar [data-act="book-who"]', (e) => ({ h: e.getBoundingClientRect().height, touch: parseFloat(getComputedStyle(e, '::after').top) * -2 + e.getBoundingClientRect().height, t: e.textContent.trim(), l: e.getAttribute('aria-label'), next: (e.nextElementSibling || {}).dataset.act }));
+      assert(row.touch >= 44 && row.l === 'مين وصل فين' && !/وصل/.test(row.t) && row.next === 'majlis', 'the pill: ' + JSON.stringify(row));
+      await a.click('.bp-bar [data-act="book-who"]');
       await a.waitForSelector('.sheet .rc-sheet');
       await closeAll(a);
       await a.waitForSelector('.wcal');

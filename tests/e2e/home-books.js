@@ -264,9 +264,9 @@ async function pic(p, name, sel) {
       const xs = await a.evaluate(() => ({ me: parseFloat(document.querySelector('.hero .wb-me').style.getPropertyValue('--x')), her: parseFloat(document.querySelector('.hero .wb-o').style.getPropertyValue('--x')) }));
       assert(xs.her > xs.me, 'سارة not ahead on the bar: ' + JSON.stringify(xs));
       await pic(a, 'r42-bar-ahead', '.hero');
-      // the book page: no bar on its card (owner, 2026-12-08: «كتبنا» shows it); «مين وصل فين ‹» ends the line under the buttons
+      // the book page: no bar on its card (owner, 2026-12-08: «كتبنا» shows it); «مين وصل فين» is the faces pill beside «المجلس»
       await a.evaluate((id) => window.A.V.go('book-' + id), B1);
-      await a.waitForSelector('.bp-card .bp-time .bp-who-l');
+      await a.waitForSelector('.bp-bar [data-act="book-who"]');
       assert(!(await a.$('.bp-card .bp-track')) && !(await a.$('.bp-card .bp-who')), 'a bar on the book page');
       await pic(a, 'r42-book-page', '.bp-card');
       // the circle ⋯: «اخرج من الحلقة» last, opening the owner's «مين يمسك الحلقة بعدك؟»
