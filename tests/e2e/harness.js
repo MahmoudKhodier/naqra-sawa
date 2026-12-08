@@ -136,7 +136,7 @@ function attachErrors(page) {
 
 /** A browser context whose requests to non-local hosts get an empty 404. */
 async function newContext(browser, opts = {}) {
-  const { viewport, colorScheme, locale, allRead, ...rest } = opts;
+  const { viewport, colorScheme, locale, allRead, autoDone, ...rest } = opts;
   const ctx = await browser.newContext(Object.assign({ viewport: viewport || { width: 390, height: 844 }, colorScheme: colorScheme || 'light', locale: locale || 'ar-EG', acceptDownloads: true }, rest));
   await ctx.route(
     (u) => !/^(127\.0\.0\.1|localhost|\[::1\])$/.test(u.hostname) && /^(https?|wss?):$/.test(u.protocol),
@@ -145,6 +145,9 @@ async function newContext(browser, opts = {}) {
   // «اقرا معاهم» (2026-12-01): the older suites expect every member to read every circle book; book-join.js passes
   // allRead: false to see the real rule (an explicit choice on a progress doc wins either way).
   if (allRead !== false) await ctx.addInitScript(() => (window.NAQRA_ALL_READ = 1));
+  // a portion read whole is done by itself (2026-12-08, V.autoDone): the older suites write whole portions into `seen`
+  // to test other things; autodone.js passes autoDone: true to see it
+  if (autoDone !== true) await ctx.addInitScript(() => (window.NAQRA_NO_AUTODONE = 1));
   // Capture plain-object rejections, which Playwright only reports as "Object".
   await ctx.addInitScript(() => {
     window.addEventListener('unhandledrejection', (e) => {

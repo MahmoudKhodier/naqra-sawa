@@ -57,7 +57,7 @@ const read = (p, id, r) => p.evaluate(([b, r]) => window.A.D.saveProg(b, (c) => 
   let a, bookId, ws;
   try {
     await step('A circle of one, a 40-page book in portions of 4 pages', async () => {
-      const A = await H.newUser(browser, env, 'ad@test.local', { viewport: { width: 390, height: 844 } });
+      const A = await H.newUser(browser, env, 'ad@test.local', { viewport: { width: 390, height: 844 }, autoDone: true });
       a = A.page;
       await a.fill('#cn-name', 'حلقة التعليم');
       await a.click('#circle-new button');
@@ -78,6 +78,7 @@ const read = (p, id, r) => p.evaluate(([b, r]) => window.A.D.saveProg(b, (c) => 
       assert(ws.length === 10 && ws[0].from === 1 && ws[0].to === 4, 'plan: ' + JSON.stringify(ws.slice(0, 2)));
       await a.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
       await until(a, 'caught up', () => window.A.D.fresh(), null, 15000);
+      await T(2000); // the first pass over my books has seen the portions not read yet
       return ws.length + ' portions';
     });
 
@@ -107,13 +108,39 @@ const read = (p, id, r) => p.evaluate(([b, r]) => window.A.D.saveProg(b, (c) => 
       return doneIds(pr).length + ' done';
     });
 
-    await step('The front pages are the first portion\'s only: reading that starts in portion 2, or a lone page, fills nothing', async () => {
+    await step('The front pages: only from reading in the app that starts a few pages into the first portion; never after pages there were taken off, never from a mark', async () => {
       const r = await a.evaluate((id) => {
-        const b = window.A.S.books.get(id);
-        return [window.A.G.frontRead(b, [[9, 12]]), window.A.G.frontRead(b, [[2, 3]]), window.A.G.frontRead(b, [[3, 3]]), window.A.G.frontRead(b, [[1, 4]])];
+        const b = window.A.S.books.get(id), F = window.A.G.frontRead;
+        return [F(b, { seen: [[9, 12]] }), F(b, { seen: [[2, 3]] }), F(b, { seen: [[3, 3]] }), F(b, { seen: [[1, 4]] }), F(b, { seen: [[3, 4]], frontOff: 1 }), F(b, { seen: [], doneP: [[3, 4]] }), F(b, { seen: [[1, 1], [3, 4]] })];
       }, bookId);
-      assert(r[0] === null && JSON.stringify(r[1]) === '[1,1]' && r[2] === null && r[3] === null, 'frontRead: ' + JSON.stringify(r));
+      const want = [null, [1, 1], null, null, null, null, [1, 2]];
+      assert(JSON.stringify(r) === JSON.stringify(want), 'frontRead: ' + JSON.stringify(r));
       return JSON.stringify(r);
+    });
+
+    await step('«مقرتش فيه؟» on a portion marked by itself: the mark goes with the pages, and it is not marked again', async () => {
+      await a.evaluate(() => { window.A.V.confirm = async () => true; });
+      await read(a, bookId, [9, 12]);
+      await until(a, 'portion 3 done', ([id, w]) => !!((window.A.D.prog(id) || {}).done || {})[w], [bookId, ws[2].id], 10000);
+      let pr = await prog(a, bookId);
+      assert(pr.doneA && pr.doneA[ws[2].id] === 1 && !(pr.doneO || {})[ws[2].id], 'a live mark: ' + JSON.stringify({ A: pr.doneA, O: pr.doneO }));
+      await a.evaluate(([id, w]) => window.A.V.actions['wird-uncount']({ dataset: { b: id, w } }), [bookId, ws[2].id]);
+      await until(a, 'portion 3 not done', ([id, w]) => !((window.A.D.prog(id) || {}).done || {})[w], [bookId, ws[2].id], 10000);
+      await read(a, bookId, [9, 12]); // read again: still not by itself (taken off by hand)
+      await T(2600);
+      pr = await prog(a, bookId);
+      assert(!pr.done[ws[2].id] && JSON.stringify((pr.autoOff || {})[ws[2].id]) === '[9,12]', 'after «مقرتش فيه؟»: ' + JSON.stringify({ d: doneIds(pr), off: pr.autoOff }));
+      return 'autoOff ' + JSON.stringify(pr.autoOff);
+    });
+
+    await step('A portion found read whole when the app starts (read before this update, or on a phone away for days): marked quietly (+20 only, not today\'s quest)', async () => {
+      await read(a, bookId, [25, 28]);
+      await a.reload();
+      await until(a, 'loaded again', () => !!(window.A && window.A.D && window.A.D.fresh && window.A.D.fresh()), null, 20000);
+      await until(a, 'portion 7 done', ([id, w]) => !!((window.A.D.prog(id) || {}).done || {})[w], [bookId, ws[6].id], 15000);
+      const pr = await prog(a, bookId);
+      assert(pr.doneA[ws[6].id] === 'b' && pr.doneO[ws[6].id], 'a quiet mark: ' + JSON.stringify({ A: pr.doneA, O: pr.doneO }));
+      return JSON.stringify({ A: pr.doneA, O: pr.doneO });
     });
 
     await step('A mark taken off by hand («شيل علامة خلّصته») is never written again by itself', async () => {

@@ -643,26 +643,31 @@
   // the pages read without the front pages (G.frontRead is worked out from these)
   G.readBase = (book, p) => {
     if (!p) return [];
-    let r = (p.seen || []).concat(p.outP || [], p.doneP || []);
-    if (book && p.done) for (const w of G.wirds(book)) if (p.done[w.id]) r = r.concat([[w.from, w.to]]);
+    const r = (p.seen || []).concat(p.outP || [], p.doneP || []);
+    if (book && p.done) for (const w of G.wirds(book)) if (p.done[w.id]) r.push([w.from, w.to]);
     return U.rangesAdd(r, []);
   };
   G.readRanges = (book, p) => {
     const r = G.readBase(book, p);
-    const fr = book ? G.frontRead(book, r) : null;
+    const fr = book ? G.frontRead(book, p) : null;
     return fr ? U.rangesAdd(r.concat([fr]), []) : r;
   };
   /* The book's front pages (title, contents, a foreword before the text) count as read once I read on right after
-     them (owner, 2026-12-08: nobody sets «صفحات الكتاب», the app follows the reading): reading that starts inside
-     the first portion, after its first page, two pages in a row at least, makes the pages of that portion before it
-     read. Never pages further in the book (a gap there stays unread). r: pages read, merged. → [from, to] or null. */
-  G.frontRead = (book, r) => {
+     them (owner, 2026-12-08: nobody sets «صفحات الكتاب», the app follows the reading). Reading in the app (`seen`, never
+     a mark or pages said read outside) whose first run of 2+ pages starts inside the first portion, a few pages
+     in (at most 12, or a tenth of the book), makes the pages of that portion before it read. Never when the
+     planner set the book's own pages (G.span set), never after I took pages of the first portion off what I read
+     (`prog.frontOff`), never a gap further in. → [from, to] or null. */
+  G.frontRead = (book, p) => {
+    if (!p || p.frontOff) return null;
     const ws = G.wirds(book);
-    if (!ws.length || !r || !r.length) return null;
-    const lo = Math.max(G.span(book).from, ws[0].from);
+    const s = G.span(book);
+    if (!ws.length || s.set) return null;
+    const lo = Math.max(s.from, ws[0].from);
     const hi = ws[0].to;
-    const x = r.find((y) => y[1] >= lo && y[0] <= hi && y[1] > y[0]);
-    if (!x || x[0] <= lo || x[0] > hi) return null;
+    const cap = Math.min(12, Math.max(4, Math.round(s.n / 10)));
+    const x = U.rangesAdd(p.seen || [], []).find((y) => y[1] >= lo && y[1] > y[0]);
+    if (!x || x[0] <= lo || x[0] > hi || x[0] - lo > cap) return null;
     return [lo, x[0] - 1];
   };
   /* How much of the book a member read, 0..1, against G.span (a book marked finished is 1): pages read in the app,
@@ -673,14 +678,15 @@
     const s = G.span(book);
     return Math.min(1, U.rangesCountIn(G.readRanges(book, p), s.from, s.to) / s.n);
   };
-  /* The page a member's reading reaches, on the book's own ruler (G.span): where Today's bar and «الكتاب كله» put
-     their face (pages read, counted, never a page only opened: `prog.last`). 0 when nothing is read (owner,
-     2026-12-08; council-faces). Used to place a face anywhere by page (the chapters path). */
+  /* The furthest page a member read (G.readRanges, inside the book's own pages): where a face sits on a path of pages
+     (the chapters), never a page only opened (`prog.last`). 0 when nothing is read (owner, 2026-12-08;
+     council-faces: by page, so one who started with the circle at chapter 10 is on chapter 10). */
   G.readTo = (book, p) => {
-    const f = G.readPct(book, p);
-    if (!(f > 0)) return 0;
+    if (!p) return 0;
     const s = G.span(book);
-    return Math.min(s.to, s.from + Math.max(1, Math.round(f * s.n)) - 1);
+    if (p.finished) return s.to;
+    const r = G.readRanges(book, p).filter((x) => x[0] <= s.to && x[1] >= s.from);
+    return r.length ? Math.min(s.to, r[r.length - 1][1]) : 0;
   };
   G.groupCurrent = (book) => {
     const ws = G.wirds(book);
@@ -1464,6 +1470,7 @@
   /* Pages of a portion that weren't read in the app (read on paper, say): not in `seen`, and not in `outP` either
      (those count once, on the day they were recorded: `prog['outP@<day>']`, round 44). */
   const paperOf = (p, w) => {
+    if (p.doneA && p.doneA[w.id]) return 0; // marked by itself from reading (V.autoDone): no pages on paper
     const inApp = U.rangesAdd((p.seen || []).concat(p.outP || []), []);
     return Math.max(0, w.to - w.from + 1 - U.rangesCountIn(inApp, w.from, w.to));
   };

@@ -4173,7 +4173,8 @@
             st.pending.delete(p);
             if (st.counted.delete(p)) today++;
           }
-          await D.saveProg(st.bookId, (c) => Object.assign({ seen: U.rangesRemove(c.seen, a, b) }, A.V.outRemove ? A.V.outRemove(c, a, b) : {})); // outside pages too (round 44)
+          const bk = st.book;
+          await D.saveProg(st.bookId, (c) => Object.assign({ seen: U.rangesRemove(c.seen, a, b) }, A.V.outRemove ? A.V.outRemove(c, a, b) : {}, A.V.noAuto ? A.V.noAuto(bk, c, a, b) : {})); // outside pages too (round 44); a mark written by itself goes with them
           if (today) await D.addPagesToday(-today);
           st.sessionPages = Math.max(0, st.sessionPages - today);
           if (st.front > b || st.front < a) {

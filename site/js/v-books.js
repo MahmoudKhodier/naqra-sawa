@@ -562,6 +562,7 @@
   function planCtx(b, members) {
     const myCur = G.myCurrent(b);
     const prog = D.prog(b.id);
+    const rd = G.readRanges(b, prog); // once for every tile
     const fins = (w) => members.filter((u) => {
       const p = D.prog(b.id, u);
       return p && p.done && p.done[w.id];
@@ -572,8 +573,8 @@
       if (myCur && myCur.id === w.id) return st === 'late' ? 'cur late' : 'cur';
       if (st === 'late') return 'late';
       // before I joined / skipped by my choice: grey, never red; unless I read some of it (owner, 2026-12-08)
-      if (st === 'pre' || st === 'skip') return U.rangesCountIn(G.readRanges(b, prog), w.from, w.to) ? 'part' : st;
-      return U.rangesCountIn(G.readRanges(b, prog), w.from, w.to) ? 'part' : 'soon'; // read here or outside, as the ٪
+      if (st === 'pre' || st === 'skip') return U.rangesCountIn(rd, w.from, w.to) ? 'part' : st;
+      return U.rangesCountIn(rd, w.from, w.to) ? 'part' : 'soon'; // read here or outside, as the ٪
     };
     return { myCur, prog, fins, cls };
   }
@@ -1236,7 +1237,7 @@
     if (!w) return;
     const n = U.rangesCountIn(G.seenOut(D.prog(b.id)), w.from, w.to); // read here or outside the app (round 44)
     if (!n || !(await V.confirm(L(`هنشيل ${L.count(n, 'page')} من الورد ${L.num(w.n)} من اللي قريته. نقطك وأيامك زي ما هي.`, `${n} pages of portion ${w.n} will no longer count as read. Your points and days stay.`, `ستُزال ${L.count(n, 'page')} من الورد ${L.num(w.n)} من المقروء. تبقى نقاطك وأيامك كما هي.`), L('شيلها', 'Remove', 'أزلها')))) return;
-    await D.saveProg(b.id, (c) => Object.assign({ seen: U.rangesRemove(c.seen, w.from, w.to) }, V.outRemove(c, w.from, w.to), c.last >= w.from && c.last <= w.to ? { last: Math.max(1, w.from - 1) } : {}));
+    await D.saveProg(b.id, (c) => Object.assign({ seen: U.rangesRemove(c.seen, w.from, w.to) }, V.outRemove(c, w.from, w.to), V.noAuto(b, c, w.from, w.to), c.last >= w.from && c.last <= w.to ? { last: Math.max(1, w.from - 1) } : {}));
     const lastHere = +U.store.get('last:' + b.id, 0) || 0;
     if (lastHere >= w.from && lastHere <= w.to) U.store.set('last:' + b.id, Math.max(1, w.from - 1));
     const pl = S.priv && S.priv.place && S.priv.place[b.id];
