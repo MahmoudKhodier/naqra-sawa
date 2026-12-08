@@ -284,7 +284,7 @@ async function pic(p, name, sel) {
         await window.A.D.saveProg(id, () => ({ done: old.done || {}, doneR: old.doneR || {}, doneP: old.doneP || [], seen: old.seen || [], last: old.last || 1 }));
       }, [B1, before]);
       await home(a);
-      return who + ' | ' + line;
+      return who + ' | no bar on the book page';
     });
 
     await step('F2: «كتبنا» says late in portions, as «اليوم» does', async () => {
