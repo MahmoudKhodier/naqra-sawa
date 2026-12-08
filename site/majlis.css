@@ -97,8 +97,17 @@
 .bp-tabrow { display: flex; align-items: center; border-bottom: 2px solid var(--line); margin-bottom: 16px; min-width: 0; }
 .bp-tabrow > .tabs { flex: 1 1 auto; min-width: 0; border-bottom: 0; margin-bottom: 0; }
 .bp-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
-.bp-bar > .bp-mj { flex: none; gap: 6px; min-height: 40px; padding: 0 14px 0 12px; border-radius: 999px; font-size: var(--fs-body); font-weight: 600; color: var(--ink2); border: 1.5px solid var(--line); box-shadow: var(--lip); }
-.bp-bar > .bp-mj::after { content: ""; position: absolute; inset: -2px 0; }
+.bp-bar > .bp-mj, .bp-bar > .bp-who { flex: none; gap: 6px; min-height: 40px; padding: 0 14px 0 12px; border-radius: 999px; font-size: var(--fs-body); font-weight: 600; color: var(--ink2); border: 1.5px solid var(--line); box-shadow: var(--lip); }
+.bp-bar > .bp-mj::after, .bp-bar > .bp-who::after { content: ""; position: absolute; inset: -2px 0; }
+/* c54: «مين وصل فين» = the other readers' faces in the same pill, with «المجلس» at the row's end (8px apart);
+   two faces under 360px (+N then counts the third) */
+.bp-bar > .bp-who { margin: 0; margin-inline-start: auto; padding-inline: 8px; }
+.bp-bar > .bp-who > .ic { width: 20px; height: 20px; color: var(--lapis); }
+.bp-who .bp-who-m2 { display: none; }
+@media (max-width: 359px) {
+  .bp-who .rf-avs > .av:nth-child(3), .bp-who .bp-who-m3 { display: none; }
+  .bp-who .bp-who-m2 { display: inline; }
+}
 .bp-mj .nv-b { position: static; margin-inline-start: 2px; }
 /* book-r4-10: the app's line bubble (as «مجلس الورد»), the same in light and dark */
 .bp-mj > .ic { width: 20px; height: 20px; color: var(--lapis); }

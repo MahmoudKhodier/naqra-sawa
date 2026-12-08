@@ -6375,14 +6375,7 @@ button.wm-c:hover { border-color: var(--line); }
 .bookpage > .bp-bar { margin: -10px 0 10px; }
 .bookpage > .bp-bar > .back { margin: 0; min-height: 40px; padding-block: 4px; position: relative; }
 .bookpage > .bp-bar > .back::after { content: ""; position: absolute; inset: -2px 0; }
-/* ---- climb 53 round 2: «التقدّم» is a sheet, «مين وصل فين» (c53-R*) ---- */
-/* owner (2026-12-08): «مين وصل فين ‹» closes the card's foot line (the bar it sat beside is gone); the line wraps
-   before it would cut the time, and the pill keeps the line's end */
-.bookpage .bp-card .bp-time { flex-wrap: wrap; row-gap: 6px; }
-.bookpage .bp-card .bp-time > span:first-of-type { flex: none; overflow: visible; }
-.bookpage .bp-card .bp-time > .bp-who-l { margin-inline-start: auto; }
-.bp-who-l { flex: none; display: inline-flex; align-items: center; gap: 2px; min-height: 30px; margin-inline-start: auto; padding-inline: 10px 6px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); box-shadow: var(--lip); font: 600 var(--fs-cap)/1 var(--f-ui); color: var(--lapis); white-space: nowrap; }
-.bp-who-l .ic { width: 14px; height: 14px; flex: none; }
+/* ---- climb 53 round 2: «التقدّم» is a sheet, «مين وصل فين» (c53-R*; since c54 a faces pill in `.bp-bar`, majlis.css) ---- */
 /* the tag row: tag and pages (6px apart); the row wraps rather than cut a word */
 .bookpage .bp-tagrow { flex-wrap: wrap; gap: 4px 6px; }
 /* c53-T10 (round 3): the header's bands on one 8px rhythm: top bar → back row → book → card → tabs → the tab's first
@@ -6393,7 +6386,6 @@ button.wm-c:hover { border-color: var(--line); }
 /* owner (2026-12-08): the book's tabs share the row's width equally, each one's words in the middle of its share */
 .bookpage > .bp-tabrow > .tabs { flex: 1 1 auto; min-width: 0; }
 .bookpage > .bp-tabrow .tabs > .tab { flex: 1 1 0; justify-content: center; min-width: 0; padding-inline: 6px; }
-.bookpage .bp-card .bp-who-l:active { translate: 0 1px; box-shadow: none; }
 .bookpage .bp-card { padding-bottom: 10px; }
 .bookpage .bp-card > .bp-actions { margin-top: 2px; }
 /* the sheet: the same card as Today's «مين وصل فين», on the sheet's own surface (no second frame); all rows show */
@@ -6465,12 +6457,6 @@ button.wm-c:hover { border-color: var(--line); }
 .rc-key { display: block; line-height: 21px; text-wrap: balance; }
 .rc-key > span { display: inline-flex; vertical-align: top; min-height: 21px; margin-inline-end: 9px; white-space: nowrap; }
 .rc-key > span:last-child { margin-inline-end: 0; }
-.bookpage .bp-card .bp-who-l { cursor: pointer; }
-/* c53-T20: «مين وصل فين ‹» keeps its 30px look and gets a 44px touch area, the app's transparent ::after (7px above and
-   below, over the bar's top edge, which opens the same sheet). ✏️ beside the title already has one: 32px seen, 6px
-   around it ([R4]), 44px to the finger */
-.bookpage .bp-card .bp-who-l { position: relative; z-index: 2; }
-.bookpage .bp-card .bp-who-l::after { content: ""; position: absolute; inset: -7px -2px; border-radius: 99px; }
 /* c53-T22: «مين وصل فين» › «الورد ٥»: the button beside each of the others says what it sends, one icon for one meaning:
    «👏 شجّع» (gold) for anyone on track or done, «✋ فكّر» (blue) for someone behind; one sent today is «✓ اتبعت» on a
    filled tint of its colour, with no lip. An edged pill, 36px seen and 44px to the finger; the column is as wide as its

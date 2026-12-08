@@ -307,11 +307,18 @@
     const mjBtn = D.isPrivate(b.id) || !V.openMajlis ? '' : `<button class="btn ghost bp-mj" data-act="majlis" data-b="${esc(b.id)}" aria-label="${L('مجلس الكتاب', 'The book’s Majlis', 'مجلس الكتاب')}${talkUnread ? ` • ${L.count(talkUnread, 'msg')}` : ''}">${icon('chat')}<span class="bp-mj-t">${L('المجلس', 'Majlis', 'المجلس')}</span>${talkUnread ? `<i class="nv-b" aria-hidden="true">${L.num(Math.min(talkUnread, 99))}</i>` : ''}</button>`;
     const noteCount = [...S.notes.values()].filter((n) => n.b === b.id && n.kind !== 'take').length;
     // owner (2026-12-08): no progress bar on the card, the shelf («كتبنا») shows it; the card's foot under the buttons
-    // is the time left, the forecast (book-4a) and, at its end, «مين وصل فين ‹», which opens the sheet
-    const who = D.isPrivate(b.id) || !V.raceSheet ? '' : `<button type="button" class="bp-who-l" data-act="book-who" data-b="${esc(b.id)}">${L('مين وصل فين', 'Group progress', 'أين وصل كل واحد')}${icon('fwd', 'flip-rtl')}</button>`;
-    const timeLine = b.pages || G.forecast(b) || who ? `<p class="bp-time">${b.pages || G.forecast(b) ? icon('clock') : ''}${b.pages ? `<span>${pct > 0 && pct < 1 ? L(`فاضل ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`, `${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} left`, `بقي ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`) : L(`الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`, `The whole book: ${G.timeText(G.minutesFor(sp.n))}`, `الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`)}</span>` : ''}${bpForecast(b)}${who}</p>` : '';
+    // is the time left and the forecast (book-4a)
+    // c54 (owner): «مين وصل فين» sits in the top row just before «المجلس», with no word: up to 3 of the other readers'
+    // faces (+N; two under 360px), or 👥 when nobody else reads it; it opens the sheet (Fable, council-ui54 §1)
+    const whoOthers = G.readers(b).filter((u) => u !== S.me);
+    const whoFaces = whoOthers.length
+      ? `<span class="rf-avs" aria-hidden="true">${whoOthers.slice(0, 3).map((u) => D.avatar(u, 'xs')).join('')}${whoOthers.length > 3 ? `<i class="bp-who-m3">+${L.num(whoOthers.length - 3)}</i>` : ''}${whoOthers.length > 2 ? `<i class="bp-who-m2">+${L.num(whoOthers.length - 2)}</i>` : ''}</span>`
+      : icon('users');
+    const whoLbl = L('مين وصل فين', 'Group progress', 'أين وصل كل واحد');
+    const who = D.isPrivate(b.id) || !V.raceSheet ? '' : `<button type="button" class="btn ghost bp-who" data-act="book-who" data-b="${esc(b.id)}" aria-label="${whoLbl}" title="${whoLbl}">${whoFaces}</button>`;
+    const timeLine = b.pages || G.forecast(b) ? `<p class="bp-time">${icon('clock')}${b.pages ? `<span>${pct > 0 && pct < 1 ? L(`فاضل ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`, `${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} left`, `بقي ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`) : L(`الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`, `The whole book: ${G.timeText(G.minutesFor(sp.n))}`, `الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`)}</span>` : ''}${bpForecast(b)}</p>` : '';
     return `<div class="bookpage">
-      <div class="bp-bar"><button class="back" data-go="books">${icon('back', 'flip')}<span>${L('كتبنا', 'Our books')}</span></button>${mjBtn}</div>
+      <div class="bp-bar"><button class="back" data-go="books">${icon('back', 'flip')}<span>${L('كتبنا', 'Our books')}</span></button>${who}${mjBtn}</div>
       <header class="bp-hero">
         <div class="bp-top">
           ${V.coverTap(V.cover(b, 'bp'), b.title)}
