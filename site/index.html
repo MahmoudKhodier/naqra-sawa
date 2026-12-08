@@ -5116,6 +5116,10 @@ button.wm-c:hover { border-color: var(--line); }
   .rd.land .rd-bot .rd-hint .hint-x { flex-direction: row; min-height: 44px; padding: 0; font-size: .7rem; }
   .rd.land .rd-bot .rd-hint .hint-x .ic { display: none; }
   .rd.land .rd-bot:has(#rd-hint:not([hidden])) .rd-pg > span { display: none; }
+  /* «صور الكتاب» is no marking tool: it steps aside with the hint (back on «إلغاء»), and the page box keeps its 26px
+     number (the inputs' 44px floor made it 55px tall and pushed it out of the rail) */
+  .rd.land .rd-bot:has(#rd-hint:not([hidden])) .rd-picsb { display: none; }
+  .rd.land .rd-bot:has(#rd-hint:not([hidden])) .rd-pg input { min-height: 0; }
 }
 @media (max-height: 340px) {
   .rd.land .rd-bot:has(#rd-hint:not([hidden])) .rd-tools { gap: 3px; padding-bottom: 5px; }

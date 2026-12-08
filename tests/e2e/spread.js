@@ -588,6 +588,8 @@ async function lookTile(p, way) {
       const n = await lookTile(q, 'spread');
       assert(n === 3, 'upright tiles: ' + n);
       await home(q, 'the upright home');
+      // the first time upright the page grows in from the open book (a 650 ms transform): measure once it has landed
+      await until(q, 'the pull-in landed', () => !document.getAnimations().some((a) => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.contains && a.effect.target.contains(document.querySelector('.pg[data-p="16"]'))));
       const s = await sp(q);
       assert(!s.both && (await cur(q)) === 16 && (await pgBox(q)) === '١٦' && s.map === '01', 'home: ' + JSON.stringify(s) + ' box ' + (await pgBox(q)));
       const c = (await colsOn(q, [16]))[0];
