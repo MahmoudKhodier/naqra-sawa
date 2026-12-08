@@ -1200,7 +1200,9 @@
       delete done[wid];
       delete doneR[wid];
       delete doneO[wid];
-      return { done, doneR, doneO, doneP: r ? U.rangesRemove(c.doneP || [], r[0], r[1]) : c.doneP || [] };
+      // taken off by hand: never marked again by itself because its pages are read (V.autoDone)
+      const autoOff = Object.assign({}, c.autoOff, { [wid]: 1 });
+      return { done, doneR, doneO, autoOff, doneP: r ? U.rangesRemove(c.doneP || [], r[0], r[1]) : c.doneP || [] };
     });
   };
 
@@ -1270,6 +1272,7 @@
           if (lo <= hi) less.push([lo, hi]);
         }
         const o = { done, doneR, doneO, doneP: minus(c.doneP, less) };
+        if (gone.length) o.autoOff = Object.assign({}, c.autoOff, Object.fromEntries(gone.map((id) => [id, 1]))); // V.autoDone
         if (u.pages.length) {
           o.outP = minus(c.outP, u.pages);
           o['outP@' + u.day] = minus(c['outP@' + u.day], u.pages);
@@ -1491,6 +1494,55 @@
     }
     return { done, doneR, doneO, doneP: pages };
   };
+  /* A portion whose every page I read is done by itself (owner, 2026-12-08): «خلّصته» is written for me when all its
+     pages count as read (G.readRanges: here, outside, the front pages before my reading) and some of them were read
+     in the app; as a mark by hand it gives the portion's points (on time, «الأول»), or +20 only when it wasn't read in
+     the app (doneO, as V.markOutside). Only a book I read, on a phone that has caught up, online; never one I took
+     the mark off by hand (prog.autoOff); never the portions before it (that is what a mark by hand says). A quiet
+     toast, no celebration sheet. */
+  V.autoDone = async (b) => {
+    if (!b || !D.canWrite() || !D.fresh() || navigator.onLine === false) return;
+    if (G.reads && !G.reads(b)) return;
+    const ws = G.wirds(b);
+    const p = D.prog(b.id);
+    if (!ws.length || !p || p.finished) return;
+    const whole = (c) => {
+      const rr = G.readRanges(b, c);
+      const off = c.autoOff || {};
+      const done = c.done || {};
+      return ws.filter((w) => !done[w.id] && !off[w.id] && U.rangesCountIn(rr, w.from, w.to) >= w.to - w.from + 1 && U.rangesCountIn(c.seen, w.from, w.to) > 0);
+    };
+    if (!whole(p).length) return;
+    let got = [];
+    const t = U.nowIso();
+    try {
+      await D.saveProg(b.id, (c) => {
+        got = whole(c);
+        if (!got.length) return null; // marked meanwhile: nothing to write
+        const done = Object.assign({}, c.done), doneR = Object.assign({}, c.doneR), doneO = Object.assign({}, c.doneO);
+        let doneP = c.doneP || [];
+        const fr = G.frontRead(b, G.readBase(b, c)); // the front pages before my reading, not read here
+        for (const w of got) {
+          done[w.id] = t;
+          doneR[w.id] = [w.from, w.to];
+          doneP = U.rangesAdd(doneP.concat([[w.from, w.to]]), []);
+          // read in the app (the front pages before my reading aside): its full points; else an outside mark
+          const lo = fr && fr[1] >= w.from && fr[0] <= w.to ? Math.min(w.to, fr[1] + 1) : w.from;
+          if (!G.readHere(c, { from: lo, to: w.to })) doneO[w.id] = 1;
+        }
+        const o = { done, doneR, doneP };
+        if (Object.keys(doneO).length !== Object.keys(c.doneO || {}).length) o.doneO = doneO;
+        return o;
+      });
+    } catch (e) {
+      return;
+    }
+    if (!got.length) return;
+    const n = got.map((w) => w.n);
+    U.toast(n.length > 1
+      ? L(`✓ قريت الأوراد ${L.num(n[0])}–${L.num(n[n.length - 1])} كلها: اتعلّموا خلّصتهم`, `✓ You read portions ${n[0]}–${n[n.length - 1]}: marked done`, `✓ قرأت الأوراد ${L.num(n[0])}–${L.num(n[n.length - 1])} كلها: عُلّمت منتهية`)
+      : L(`✓ قريت الورد ${L.num(n[0])} كله: اتعلّم خلّصته`, `✓ You read portion ${n[0]}: marked done`, `✓ قرأت الورد ${L.num(n[0])} كله: عُلّم منتهيًا`));
+  };
   let reconciling = false;
   const reconcileMine = async () => {
     if (reconciling || !D.canWrite() || !D.joined() || !S.loaded.books || !S.loaded.prog) return;
@@ -1500,6 +1552,7 @@
         const p = D.prog(b.id);
         const patch = p && V.reconcileDone(b, p);
         if (patch) await D.saveProg(b.id, () => patch);
+        await V.autoDone(b);
       }
     } catch (e) {
       console.warn('reconcile', e);

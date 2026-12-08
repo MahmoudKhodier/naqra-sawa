@@ -640,11 +640,30 @@
   G.seenOut = (p) => (p ? U.rangesAdd((p.seen || []).concat(p.outP || []), []) : []);
   /* Everything a member has behind them in a book: read in the app, read outside, and the pages of portions marked
      done (doneP, and the done portions as the plan has them now, for marks from before doneP). */
-  G.readRanges = (book, p) => {
+  // the pages read without the front pages (G.frontRead is worked out from these)
+  G.readBase = (book, p) => {
     if (!p) return [];
     let r = (p.seen || []).concat(p.outP || [], p.doneP || []);
     if (book && p.done) for (const w of G.wirds(book)) if (p.done[w.id]) r = r.concat([[w.from, w.to]]);
     return U.rangesAdd(r, []);
+  };
+  G.readRanges = (book, p) => {
+    const r = G.readBase(book, p);
+    const fr = book ? G.frontRead(book, r) : null;
+    return fr ? U.rangesAdd(r.concat([fr]), []) : r;
+  };
+  /* The book's front pages (title, contents, a foreword before the text) count as read once I read on right after
+     them (owner, 2026-12-08: nobody sets «صفحات الكتاب», the app follows the reading): reading that starts inside
+     the first portion, after its first page, two pages in a row at least, makes the pages of that portion before it
+     read. Never pages further in the book (a gap there stays unread). r: pages read, merged. → [from, to] or null. */
+  G.frontRead = (book, r) => {
+    const ws = G.wirds(book);
+    if (!ws.length || !r || !r.length) return null;
+    const lo = Math.max(G.span(book).from, ws[0].from);
+    const hi = ws[0].to;
+    const x = r.find((y) => y[1] >= lo && y[0] <= hi && y[1] > y[0]);
+    if (!x || x[0] <= lo || x[0] > hi) return null;
+    return [lo, x[0] - 1];
   };
   /* How much of the book a member read, 0..1, against G.span (a book marked finished is 1): pages read in the app,
      outside it, and portions marked done (round 44: the same everywhere, «الكتاب كله» too). */

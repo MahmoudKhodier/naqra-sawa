@@ -710,7 +710,9 @@ async function pickOpt(p, act, v) {
       await T(500);
       const counted = await p.evaluate(({ id, pg }) => window.A.U.rangesHas((window.A.D.prog(id) || {}).seen, pg), { id: ctx.book.id, pg: far });
       assert(counted, 'page not counted after «كمّل من هنا»');
-      // take them back off
+      // take them back off (a portion read whole was marked by itself, V.autoDone: its level-up sheet goes first)
+      await T(1200);
+      await closeSheets(p);
       await menu(p, 'شيل من المقروء');
       await p.waitForSelector('#uc-form');
       await p.fill('#uc-from', String(far));
