@@ -263,6 +263,15 @@ svg.ink-l path.ink-loop { stroke: var(--lapis); stroke-linecap: round; stroke-li
 .pg > .ink-pill.rtl { transform: translate(-100%, -100%); }
 .ink-pill > button { min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 12px; background: var(--rd-btn); border: 1px solid var(--rd-sep, var(--line)); box-shadow: 0 2px 0 var(--rd-sep, var(--line)); color: var(--rd-ink); font: 600 15px/1 var(--f-ui); cursor: pointer; }
 .ink-pill > button.ok { background: var(--lapis-f, var(--lapis)); border-color: var(--lapis-fd, var(--lapis)); box-shadow: 0 2px 0 var(--lapis-fd, var(--lapis)); color: var(--on-lapis-f, #fff); }
+/* the grip moves the box; the side handles (the lasso's dot) set its width, a 44px touch area reaching outward */
+.ink-pill > button.mv { padding: 0 8px; touch-action: none; cursor: grab; }
+.ink-pill > button.mv.on { cursor: grabbing; }
+.ink-pill > button.mv > svg { width: 20px; height: 20px; vertical-align: middle; }
+.pg > .ink-eh { position: absolute; z-index: 7; width: 14px; height: 14px; margin: -7px 0 0 -9px; box-sizing: border-box; border-radius: 50%; background: var(--rd-solid, #fff); border: 2px solid var(--lapis); box-shadow: 0 1px 3px rgb(0 0 0 / .25); pointer-events: auto; touch-action: none; cursor: ew-resize; }
+.pg > .ink-eh.r { margin-left: -5px; }
+.pg > .ink-eh.on { background: var(--lapis); }
+.pg > .ink-eh::after { content: ""; position: absolute; top: -17px; left: -31px; width: 44px; height: 44px; }
+.pg > .ink-eh.r::after { left: -3px; }
 
 /* ==== T: the quick tools in the top bar (ink-ui.js UI.quick; a laptop, a tablet sideways: the reader ≥1000px wide) ==== */
 .rd-qt[hidden] { display: none !important; }
