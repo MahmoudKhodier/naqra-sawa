@@ -479,11 +479,13 @@
     // the gold number of the one I'm in, a hollow number to come); the one I'm in keeps its 3 rows (title; pages, bar
     // and its fact; chips and faces), the others are short cards (title, «ص ٢٤–٣٠ · يخلص ١٨ نوفمبر», chips and faces)
     const info = chs.map((c, i) => {
-      const end = (chs[i + 1] ? chs[i + 1].p : (c.p <= E ? E : N) + 1) - 1;
+      // a chapter that shares its start page with the next one is that one page (never «ص ٦٧–٦٦»)
+      const end = Math.max(c.p, (chs[i + 1] ? chs[i + 1].p : (c.p <= E ? E : N) + 1) - 1);
       const mine = ws.filter((w) => w.to >= c.p && w.from <= end);
       const read = U.rangesCountIn(prog && prog.seen, c.p, end);
       const total = Math.max(1, end - c.p + 1);
-      const doneAll = mine.length ? mine.every((w) => cls(w) === 'done') : read >= total;
+      // done: all its pages read (a one-page chapter inside a longer portion too), or all its portions done
+      const doneAll = read >= total || (mine.length > 0 && mine.every((w) => cls(w) === 'done'));
       return { c, end, mine, read, total, doneAll, here: myAt >= c.p && myAt <= end };
     });
     // book-r7-3: the chapters I finished before the first one left fold into one row (a tap opens them in place).
@@ -1316,18 +1318,25 @@
   const MODES = ['roll', 'next', 'spread'];
 
   /* ---------- the planner's tools on a portion ---------- */
-  /* The book's chapters (level 1 of «الفهرس»), each with its last page. */
+  /* The book's chapters (level 1 of «الفهرس»), each with its last page. A chapter the next one starts on the same
+     page as is that one page (shared: the page goes on with the next one), never an upside-down range. */
   const chaptersOf = (b) => {
     const chs = A.Hd ? A.Hd.list(b.id).filter((h) => h.l === 1) : [];
     // the last chapter ends with the book's own pages (G.span), not with the indexes after them
     const N = b.pages || 1, E = G.span(b).to;
-    return chs.map((c, i) => ({ c, from: c.p, to: (chs[i + 1] ? chs[i + 1].p : (c.p <= E ? E : N) + 1) - 1 }));
+    return chs.map((c, i) => ({ c, from: c.p, to: Math.max(c.p, (chs[i + 1] ? chs[i + 1].p : (c.p <= E ? E : N) + 1) - 1), shared: !!chs[i + 1] && chs[i + 1].p === c.p }));
   };
   V.chaptersOf = chaptersOf;
+  /* The chapter page p is in: a page two chapters share goes with the later one (the one that goes on). */
+  const chapterAt = (chs, p) => {
+    for (let i = chs.length - 1; i >= 0; i--) if (p >= chs[i].from && p <= chs[i].to) return chs[i];
+    return null;
+  };
+  V.chapterAt = chapterAt;
   /* Where portion w's chapter ends, when that's not already its end (and not past the plan). */
   const chapterEndFor = (b, ws, k) => {
     const w = ws[k];
-    const ch = chaptersOf(b).find((x) => w.from >= x.from && w.from <= x.to);
+    const ch = chapterAt(chaptersOf(b), w.from);
     if (!ch || ch.to === w.to || ch.to < w.from) return null;
     const last = ws.length - 1;
     if (k < last && ch.to >= ws[last].to) return null;
@@ -1473,7 +1482,8 @@
       // each chapter (its part from F to E) in portions of about o.per pages, none crossing a chapter's end;
       // a chapter shorter than half a portion joins the one before it
       sizes = [];
-      const cuts = [...new Set([...o.chs.map((x) => x.to).filter((t) => t >= F && t < E), E])].sort((a, c) => a - c);
+      // a chapter whose next one starts on the same page cuts nothing (that page goes on with the next one)
+      const cuts = [...new Set([...o.chs.filter((x) => !x.shared).map((x) => x.to).filter((t) => t >= F && t < E), E])].sort((a, c) => a - c);
       let from = F;
       const parts = [];
       for (const t of cuts) {

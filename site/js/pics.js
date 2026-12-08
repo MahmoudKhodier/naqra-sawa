@@ -1358,7 +1358,8 @@
   const placeOf = (bk, p) => {
     const st = Pics.start(p.pl);
     if (!st) return null;
-    const c = bk.chs.find((x) => st >= x.from && st <= x.to) || null;
+    // a page two chapters share goes with the later one (as before: the earlier one had no pages then)
+    const c = (V.chapterAt ? V.chapterAt(bk.chs, st) : bk.chs.find((x) => st >= x.from && st <= x.to)) || null;
     const w = bk.ws.find((x) => st >= x.from && st <= x.to) || null;
     return { st, c, w };
   };

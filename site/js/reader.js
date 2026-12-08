@@ -3840,20 +3840,24 @@
     }
     if (msg) R.isQuiet() ? holdMsg(U.esc(msg)) : cheer(msg); // a focus session keeps it for afterwards
   }
-  /* «الفهرس»: the last page of a chapter read, with all its pages: «خلّصت الفصل …» once (this phone). */
+  /* «الفهرس»: the last page of a chapter read, with all its pages: «خلّصت الفصل …» once (this phone). A chapter of
+     one page counts too, and one that shares its start page with the next is that one page (never p. 67–66). */
   function chapterCheck(p) {
     if (!A.Hd) return;
     const chs = A.Hd.list(st.bookId).filter((h) => h.l === 1);
-    const i = chs.findIndex((c, k) => p >= c.p && p < (chs[k + 1] ? chs[k + 1].p : st.N + 1));
-    if (i < 0) return;
-    const c = chs[i];
-    const end = (chs[i + 1] ? chs[i + 1].p : st.N + 1) - 1;
-    if (p !== end || end - c.p < 1) return;
-    const key = `chDone:${st.bookId}:${c.id}`;
-    if (U.store.get(key, '')) return;
     const prog = D.prog(st.bookId);
-    for (let q = c.p; q <= end; q++) if (!(st.pending.has(q) || D.outboxHas(st.bookId, q) || (prog && U.rangesHas(prog.seen, q)))) return;
-    U.store.set(key, U.today());
+    const has = (q) => st.pending.has(q) || D.outboxHas(st.bookId, q) || (prog && U.rangesHas(prog.seen, q));
+    let c = null;
+    chs.forEach((x, i) => {
+      const end = Math.max(x.p, (chs[i + 1] ? chs[i + 1].p : st.N + 1) - 1);
+      if (end !== p || x.p > p) return;
+      const key = `chDone:${st.bookId}:${x.id}`;
+      if (U.store.get(key, '')) return;
+      for (let q = x.p; q <= end; q++) if (!has(q)) return;
+      U.store.set(key, U.today());
+      c = x; // two chapters done on one page: one cheer, the later one's name
+    });
+    if (!c) return;
     const name = A.Hd.short(A.Hd.title(c)) || A.Hd.name(1);
     const msg = L(`خلّصت «${name}» 🎉`, `You finished «${name}» 🎉`, `أنهيت «${name}» 🎉`);
     if (R.isQuiet()) return holdMsg(U.esc(msg));

@@ -528,6 +528,91 @@ async function addHead(p, page, y) {
       return `counted before: [${before}]; ${news}`;
     });
 
+    await step('One-page chapters: two chapters on one page are that page (never «ص ٣–٢»), each done when it is read, the reader cheers', async () => {
+      const wirds0 = await a.evaluate((id) => JSON.parse(JSON.stringify(window.A.S.books.get(id).wirds)), bookId);
+      await a.evaluate(async (id) => {
+        const { D, U, S } = window.A;
+        const wirds = [
+          { id: 'w1', n: 1, from: 1, to: 2, start: U.today(), due: U.today() },
+          { id: 'w2', n: 2, from: 3, to: 4, start: U.addDays(U.today(), 1), due: U.addDays(U.today(), 1) },
+        ];
+        await D.update(`books/${id}`, { wirds });
+        const at = new Date().toISOString();
+        // two chapters start on page 3 (the owner's «العصر الراشدي ص ٦٧–٦٦»); the second runs to the book's end
+        await D.set('heads/hc3a', { b: id, page: 3, y: 0.3, l: 1, t: 'الفصل الرابع: خلافة عمر', by: S.me, at });
+        await D.set('heads/hc3b', { b: id, page: 3, y: 0.6, l: 1, t: 'الفصل الخامس: خلافة عثمان', by: S.me, at });
+      }, bookId);
+      await until(a, 'three chapters', (id) => window.A.V.chaptersOf(window.A.S.books.get(id)).length === 3 && window.A.S.books.get(id).wirds[0].to === 2, bookId);
+      let chs = await a.evaluate((id) => JSON.stringify(window.A.V.chaptersOf(window.A.S.books.get(id)).map((x) => [x.from, x.to])), bookId);
+      assert(chs === '[[1,2],[3,3],[3,4]]', 'chapters ' + chs);
+      // «قسّم على الفصول» does not cut page 3 out on its own because two chapters start on it
+      const split = await a.evaluate((id) => {
+        const { V, G, S } = window.A;
+        const b = S.books.get(id);
+        return JSON.stringify(V.replanFrom(G.wirds(b), 0, { by: 'ch', per: 2, chs: V.chaptersOf(b) }).map((w) => [w.from, w.to]));
+      }, bookId);
+      assert(split === '[[1,2],[3,4]]', 'split by chapter ' + split);
+      // and a real one-page chapter: one more from page 4 makes the second one on page 3 just that page
+      await a.evaluate((id) => window.A.D.set('heads/hc4', { b: id, page: 4, y: 0.5, l: 1, t: 'الفصل السادس: خلافة علي', by: window.A.S.me, at: new Date().toISOString() }), bookId);
+      await until(a, 'four chapters', (id) => window.A.V.chaptersOf(window.A.S.books.get(id)).length === 4, bookId);
+      chs = await a.evaluate((id) => JSON.stringify(window.A.V.chaptersOf(window.A.S.books.get(id)).map((x) => [x.from, x.to])), bookId);
+      assert(chs === '[[1,2],[3,3],[3,3],[4,4]]', 'chapters ' + chs);
+      // a picture or a note on the shared page groups with the later chapter, as before
+      const at3 = await a.evaluate((id) => window.A.V.chapterAt(window.A.V.chaptersOf(window.A.S.books.get(id)), 3).c.id, bookId);
+      assert(at3 === 'hc3b', 'page 3 is in ' + at3);
+      const seen3 = await a.evaluate((id) => window.A.U.rangesHas((window.A.D.prog(id) || {}).seen, 3), bookId);
+      // the «فصول» path: no upside-down pages, the two chapters on page 3 have portion 2 as their chip
+      const path = async () => {
+        await a.evaluate(() => window.A.U.store.set('planView', 'ch'));
+        await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
+        await a.waitForSelector('.wchs');
+        if (await a.$('.wch-fold[aria-expanded="false"]')) await a.click('.wch-fold');
+        await a.waitForSelector('.wch-path .wch');
+        return a.evaluate(() => [...document.querySelectorAll('.wch-path .wch')].map((c) => ({
+          t: c.querySelector('.wch-h span').textContent,
+          pp: c.querySelector('.wch-pp').textContent.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)),
+          ws: [...c.querySelectorAll('.wch-w')].map((x) => x.textContent.trim()),
+          done: c.classList.contains('done'),
+        })));
+      };
+      let cards = await path();
+      assert(cards.length === 4, 'cards: ' + JSON.stringify(cards));
+      for (const c of cards) {
+        const [f, t] = c.pp.match(/\d+/g).map(Number);
+        assert(t >= f, 'upside-down pages: ' + JSON.stringify(c));
+      }
+      const on3 = cards.filter((c) => /الفصل الرابع|الفصل الخامس/.test(c.t));
+      assert(on3.length === 2 && on3.every((c) => /3.3/.test(c.pp) && c.ws.length === 1 && /الورد ٢/.test(c.ws[0])), 'page 3 chapters: ' + JSON.stringify(on3));
+      if (!seen3) assert(on3.every((c) => !c.done), 'done before page 3 was read: ' + JSON.stringify(on3));
+      // reading page 3: «خلّصت «الفصل الخامس…» 🎉» once (both chapters on it are done; the later one's name)
+      await a.evaluate((id) => window.A.R.open(id, { page: 3 }), bookId);
+      await a.waitForSelector('.pg[data-p="3"] canvas', { timeout: 20000 });
+      await T(800);
+      await a.evaluate(() => window.A.R._markSeen(3));
+      await until(a, 'the one-page chapter cheer', () => /خلّصت «الفصل الخامس/.test(document.querySelector('#rd-cheer').textContent), null, 9000);
+      const keys = await a.evaluate(() => ['hc3a', 'hc3b', 'hc4'].map((h) => !!window.A.U.store.get(`chDone:${window.A.R.bookId()}:${h}`, '')));
+      assert(keys.join() === 'true,true,false', 'remembered: ' + keys);
+      await a.evaluate(() => window.A.R.close());
+      await until(a, 'page 3 counted', (id) => window.A.U.rangesHas((window.A.D.prog(id) || {}).seen, 3), bookId, 15000);
+      cards = await path();
+      const done3 = cards.filter((c) => /الفصل الرابع|الفصل الخامس/.test(c.t));
+      assert(done3.length === 2 && done3.every((c) => c.done), 'page 3 chapters not done: ' + JSON.stringify(done3));
+      await shot(a, 'hd2-15-onepage');
+      // as it was for the steps after
+      if (await a.$('.wch-fold[aria-expanded="true"]')) await a.click('.wch-fold');
+      await a.evaluate(() => window.A.U.store.set('planView', 'cal'));
+      await a.evaluate(async ([id, ws]) => {
+        const { D } = window.A;
+        await D.update(`books/${id}`, { wirds: ws });
+        await D.del('heads/hc3a');
+        await D.del('heads/hc3b');
+        await D.del('heads/hc4');
+      }, [bookId, wirds0]);
+      await until(a, 'cleaned', () => !window.A.S.heads.has('hc3a') && !window.A.S.heads.has('hc3b') && !window.A.S.heads.has('hc4'));
+      await a.evaluate(() => window.A.V.go('home'));
+      return `page 3 read before: ${seen3}; ${JSON.stringify(cards.map((c) => [c.pp, c.done]))}`;
+    });
+
     await step('Search on «كتبنا»: a chapter\'s name finds its heading (with the path above it) and opens the book at its line', async () => {
       await a.evaluate(() => window.A.V.go('books'));
       await a.waitForSelector('#lib-q');
