@@ -173,6 +173,10 @@ const heroBtn = (p) => p.evaluate(() => {
       await placeHere(p);
       const s1 = await p.evaluate(() => window.A.R._state());
       assert(s1.front === 50 && !s1.browsing, 'after «وقفت هنا»: ' + JSON.stringify({ b: s1.browsing, f: s1.front }));
+      // owner, 2026-12-08: the line marks what is before it (portions 1–6); its celebration comes, then goes
+      await until(p, 'portions 1–6 done', (b) => !!(((window.A.D.prog(b) || {}).done || {}).w6), ctx.b, 15000);
+      await T(400);
+      await closeSheets(p);
       await closeBook(p);
       await until(p, 'last 50 here', (b) => (window.A.D.prog(b) || {}).last === 50, ctx.b);
       const sv = await onServer(env, ctx.b, ctx.me);
@@ -200,11 +204,14 @@ const heroBtn = (p) => p.evaluate(() => {
     }, ['placed']);
 
     await step('«مستعجل؟», the portion sheet, «خطة اللحاق»-style buttons and the reading quest go on from 50 too', async () => {
-      // the portion sheet of portion 1 (mine now, not done)
-      await p.evaluate((b) => window.A.V.actions.wird({ dataset: { b, w: 'w1' } }), ctx.b);
+      // owner, 2026-12-08: «وقفت هنا» on 50 read what is before it: portions 1–6 (pp. 1–48) done, p. 49 read outside;
+      // the portion sheet of portion 7 (mine now, pp. 49–56)
+      const dn = await p.evaluate((b) => Object.keys((window.A.D.prog(b) || {}).done || {}).sort(), ctx.b);
+      assert(JSON.stringify(dn) === JSON.stringify(['w1', 'w2', 'w3', 'w4', 'w5', 'w6']), 'done before 50: ' + JSON.stringify(dn));
+      await p.evaluate((b) => window.A.V.actions.wird({ dataset: { b, w: 'w7' } }), ctx.b);
       await p.waitForSelector('.sheet-wrap .ws-read', { timeout: 6000 });
       const ws = await p.evaluate(() => { const x = document.querySelector('.sheet-wrap .ws-read'); return { t: x.textContent.trim(), p: +x.dataset.p, w: x.dataset.wird }; });
-      assert(ws.p === 50 && ws.t.includes('ص ٥٠') && ws.w === '1', 'portion sheet: ' + JSON.stringify(ws));
+      assert(ws.p === 50 && ws.t.includes('ص ٥٠') && ws.w === '1', 'portion sheet: ' + JSON.stringify(ws)); // data-wird: a portion's button
       await p.click('.sheet-wrap .ws-read');
       await opened(p, 50);
       const s = await p.evaluate(() => window.A.R._state());
@@ -213,14 +220,12 @@ const heroBtn = (p) => p.evaluate(() => {
       // «مستعجل؟ ٥ دقايق بس» carries the same page
       await home(p);
       const q = await p.evaluate(() => { const x = document.querySelector('.hero [data-act="read-quick"]'); return x && { p: +x.dataset.p, w: x.dataset.wird }; });
-      assert(q && q.p === 50 && q.w === '1', '«مستعجل؟»: ' + JSON.stringify(q));
+      assert(q && q.p === 50 && q.w === '1', '«مستعجل؟»: ' + JSON.stringify(q)); // data-wird: a portion's button
       // the helpers every portion button uses (the reading quest's resumeIn and «خطة اللحاق» call G.resumeAt)
       const r = await p.evaluate((id) => { const { G, S } = window.A; const b = S.books.get(id); const w = G.wirds(b)[0]; return { place: G.myPlace(b), at: G.resumeAt(b, w), atIn: G.resumeAt(b, w, false), next: G.resumeAt(b, G.wirds(b)[7]) }; }, ctx.b);
       assert(r.place === 50 && r.at === 50 && r.atIn === 50 && r.next === 57, 'resumeAt: ' + JSON.stringify(r));
-      // an old-style call with the portion's first page but marked as a portion's button still lands on 50
-      await p.evaluate((b) => window.A.R.open(b, { page: 1, wird: true }), ctx.b);
-      await opened(p, 50);
-      await closeBook(p);
+      // (the old-style call «portion 1's first page as a portion's button» is gone with portion 1: «وقفت هنا» on 50 marked
+      // it done, owner 2026-12-08; resumeAt above still sends its buttons to 50)
       return `sheet «${ws.t}», resumeAt ${JSON.stringify(r)}`;
     }, ['placed']);
 

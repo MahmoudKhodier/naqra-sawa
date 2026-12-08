@@ -540,8 +540,6 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .wb-track { position: relative; display: block; height: 14px; border-radius: 99px; background: var(--bg2); border: 1px solid var(--line); }
 .wb-fill { position: absolute; inset-block: -1px; inset-inline-start: -1px; min-width: 14px; border-radius: 99px; background: linear-gradient(to left, var(--jade), color-mix(in srgb, var(--jade) 70%, var(--gold))); }
 [dir="ltr"] .wb-fill { background: linear-gradient(to right, var(--jade), color-mix(in srgb, var(--jade) 70%, var(--gold))); }
-/* the portions before I started with the circle: passed, not read (grey dashed, like «قبل ما تنضم» elsewhere) */
-.wb-pre { position: absolute; inset-block: -1px; inset-inline-start: -1px; border-radius: 99px; background: color-mix(in srgb, var(--ink3) 18%, var(--bg2)); border: 1.5px dashed var(--ink3); box-sizing: border-box; }
 .wb-me, .wb-flag { position: absolute; top: 50%; inset-inline-start: clamp(12px, var(--x), calc(100% - 12px)); translate: 50% -50%; display: grid; place-items: center; } /* kept inside the track at 0 and 100% */
 [dir="ltr"] .wb-me, [dir="ltr"] .wb-flag { translate: -50% -50%; }
 .wb-me .av { width: 28px; height: 28px; font-size: 13px; box-shadow: 0 0 0 2px var(--card), 0 2px 5px rgb(21 26 48 / .25); }

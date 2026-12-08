@@ -717,24 +717,6 @@
     return r;
   };
   const idxOf = (ws, w) => (ws.indexOf(w) >= 0 ? ws.indexOf(w) : ws.findIndex((x) => x.id === w.id));
-  /* Where a reader really is in a planned book (owner's pick «ب», 2026-12-03): the furthest of the portions they
-     finished (as G.myCurrent) and the page they are reading on (`prog.last`), so someone pages ahead inside the same
-     portion shows ahead. `x` in portions (0 … ws.length, a part of one for pages inside it), `page` the page reached. */
-  G.placeOf = (book, uid = S.me) => {
-    const ws = G.wirds(book);
-    if (!ws.length) return null;
-    const p = A.D.prog(book.id, uid);
-    if (p && p.finished) return { x: ws.length, page: ws[ws.length - 1].to };
-    const cur = G.myCurrent(book, uid);
-    const ci = cur ? idxOf(ws, cur) : ws.length;
-    const base = ci > 0 ? ws[ci - 1].to : ws[0].from - 1; // pages behind the portions they finished
-    const last = Math.min((p && p.last) || 0, ws[ws.length - 1].to);
-    if (last <= base || ci >= ws.length) return { x: ci, page: base };
-    const j = ws.findIndex((w) => last >= w.from && last <= w.to);
-    if (j < 0) return { x: ci, page: base };
-    const w = ws[j];
-    return { x: Math.max(ci, j + (last - w.from) / Math.max(1, w.to - w.from + 1)), page: last };
-  };
   /* Where my reading goes on in this book, as the reader opens it: «وقفت هنا» (priv.place), unless I read further
      on another device (prog.last more than 2 pages past it), else the last page read. 0 when nothing yet. */
   G.myPlace = (book) => {
@@ -760,6 +742,23 @@
     const s = G.startOf(book, uid);
     const from = s.k === 'join' || s.k === 'catch' ? s.i : 0; // started with the circle: the portions before aren't theirs
     return ws.find((w, j) => j >= from && !done[w.id]) || null;
+  };
+  /* A mark means I read what comes before it (owner, 2026-12-08): «خلّصته» on a portion, or «وقفت هنا» put by hand,
+     settles the pages and portions before it too, back to where my portions start (a start with the circle: from
+     there; a portion before that start, which I read anyway: from the first). Never anything after the mark, and
+     never a page only opened or flipped past (`prog.last`). The index of the first portion a mark at portion j reaches. */
+  G.markFloor = (book, j, uid = S.me) => {
+    const s = G.startOf(book, uid);
+    const from = s.k === 'join' || s.k === 'catch' ? s.i : 0;
+    return j < from ? 0 : from;
+  };
+  // the portions before w, not marked done yet, that a mark on w settles too
+  G.marksBefore = (book, w, p = A.D.prog(book.id)) => {
+    const ws = G.wirds(book);
+    const j = idxOf(ws, w);
+    if (j <= 0) return [];
+    const done = (p && p.done) || {};
+    return ws.slice(G.markFloor(book, j), j).filter((x) => !done[x.id]);
   };
   /* «لو قريت وردين في اليوم هتلحقهم يوم الخميس»: reading k portions a reading day from today (in order), the first
      day every portion due by then is read; tries 2 then 3 a day. null when not behind or never before the end. */

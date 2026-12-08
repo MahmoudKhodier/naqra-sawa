@@ -175,7 +175,8 @@ async function pic(p, name, sel) {
       // today-o-2 (owner): no «وردين ورا ضهرك» under the bar, and behind the circle no «مع الحلقة» either: no row at all
       assert(bar.cap === '' && !(await a.$('.hero .wb-cap')), 'bar caption: ' + bar.cap);
       // the others on the bar, each at their portion (owner, 2026-12-01; was one 👥 mark): سارة on portion 7
-      assert(bar.fill === '20%' && bar.me && bar.flag === '60%' && bar.faces === 1 && !bar.flagOld && bar.go === 'book-' + B1, 'bar: ' + JSON.stringify(bar));
+      // owner, 2026-12-08: the green is the pages read (G.readPct, the ٪ chip): 2 portions done and 2 pages of the third
+      assert(bar.fill === '25%' && /٢٥/.test(await txt(a, '.hero .wbar .pct-chip')) && bar.me && bar.flag === '60%' && bar.faces === 1 && !bar.flagOld && bar.go === 'book-' + B1, 'bar: ' + JSON.stringify(bar));
       assert(/الحلقة في الورد ٧/.test(bar.label), 'bar label: ' + bar.label);
       assert(!(await a.$('.hero .catchup')) && !(await a.$('.hero .hi-slow')), 'the pink box or the catch-up line is still on the card');
       assert(!(await a.$('.hero [data-act="join-sheet"]')) && !(await a.$('.hero .cu-row [data-act="read"]')), 'a button that moved is still on the card');
@@ -248,7 +249,8 @@ async function pic(p, name, sel) {
 
     await step('Round 42: the bar puts people by the page they reached (سارة 3 pages ahead in my portion shows ahead, «⁨سارة⁩ قدامك بـ٣ صفحات»); the book page shows the readers on its bar; the circle ⋯ has «اخرج من الحلقة»', async () => {
       const before = await s.evaluate((id) => JSON.stringify(window.A.D.prog(id) || {}), B1);
-      const mine = await a.evaluate((id) => window.A.G.placeOf(window.A.S.books.get(id)), B1);
+      // owner, 2026-12-08: the bar is pages read (G.readPct), so «ahead» is pages read: the end of what I read
+      const mine = await a.evaluate((id) => { const { G, S, D } = window.A; const r = G.readRanges(S.books.get(id), D.prog(id)); return { page: r.length ? r[r.length - 1][1] : 0 }; }, B1);
       await s.evaluate(async ([id, page]) => {
         // her marks off: she is 3 pages into my portion, ahead of me only by pages
         await window.A.D.saveProg(id, () => ({ done: {}, doneR: {}, doneP: [], seen: [[1, page]], last: page }));
@@ -256,7 +258,7 @@ async function pic(p, name, sel) {
       await until(a, 'سارة moved on', ([id, page]) => (window.A.D.prog(id, [...window.A.S.members.keys()].find((u) => u !== window.A.S.me)) || {}).last === page, [B1, mine.page + 3]);
       await home(a);
       const who = await a.getAttribute('.hero .wbar', 'aria-label');
-      const her = await a.evaluate((id) => { const { G, S, D } = window.A; const u = [...S.members.keys()].find((x) => x !== S.me); return { pl: G.placeOf(S.books.get(id), u), prog: D.prog(id, u), ws: G.wirds(S.books.get(id)).map((w) => [w.from, w.to]) }; }, B1);
+      const her = await a.evaluate((id) => { const { G, S, D } = window.A; const u = [...S.members.keys()].find((x) => x !== S.me); return { pl: G.readPct(S.books.get(id), D.prog(id, u)), prog: D.prog(id, u), ws: G.wirds(S.books.get(id)).map((w) => [w.from, w.to]) }; }, B1);
       await pic(a, 'r42-bar-ahead', '.hero');
       assert(/سارة.*قدامك بـ٣ صفحات/.test(who), 'who line: ' + who + ' (me ' + JSON.stringify(mine) + ' her ' + JSON.stringify(her) + ')');
       const xs = await a.evaluate(() => ({ me: parseFloat(document.querySelector('.hero .wb-me').style.getPropertyValue('--x')), her: parseFloat(document.querySelector('.hero .wb-o').style.getPropertyValue('--x')) }));

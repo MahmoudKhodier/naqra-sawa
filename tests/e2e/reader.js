@@ -780,6 +780,11 @@ async function pickOpt(p, act, v) {
       await pills[5].click();
       await until(p, 'line placed', (pg) => { const s = window.A.R._state(); return s.place && s.place.p === pg && s.place.manual; }, c, 5000);
       await until(p, 'line drawn', (pg) => !!document.querySelector(`.pg[data-p="${pg}"] .place-line`), c, 5000);
+      // owner, 2026-12-08: the line marks the pages before it as read (portions done, a celebration with «رجّعها»):
+      // let it come, then close it so the steps after find the reader as they expect
+      await p.waitForSelector('.sheet.celebrate', { timeout: 6000 }).catch(() => {});
+      await p.evaluate(() => window.A.V.sheets.slice().forEach((s) => s.close()));
+      await T(300);
       // upright: a line across the page with its tab «وقفت هنا», and the dots show by default (with the bars or not)
       const look = await p.evaluate((pg) => { const t = document.querySelector(`.pg[data-p="${pg}"] .place-line .pl-tab`); return { words: t ? t.textContent.trim() : '', show: document.querySelector('.rd').dataset.pills }; }, c);
       assert(/وقفت هنا/.test(look.words) && look.show === 'always', 'upright «وقفت هنا»: ' + JSON.stringify(look));

@@ -568,7 +568,7 @@
       if (myCur && myCur.id === w.id) return st === 'late' ? 'cur late' : 'cur';
       if (st === 'late') return 'late';
       if (st === 'pre' || st === 'skip') return st; // before I joined / skipped by my choice: grey, never red
-      return U.rangesCountIn(prog && prog.seen, w.from, w.to) ? 'part' : 'soon';
+      return U.rangesCountIn(G.seenOut(prog), w.from, w.to) ? 'part' : 'soon'; // read here or outside, as the ٪
     };
     return { myCur, prog, fins, cls };
   }

@@ -416,7 +416,21 @@
     const seen = U.rangesCountIn(G.seenOut(prog), w.from, w.to); // read here or outside the app (round 44)
     const left = Math.max(0, total - seen);
     // my place when I'm already past this portion (read elsewhere, then «وقفت هنا»): «كمّل من ص ٥٠», never back to its start
-    const startAt = G.resumeAt(b, w);
+    // my place before this portion, put there after my last «خلّصته» (moved back by hand to read again, «كمّل من هنا»
+    // on an earlier page, or reading the pages before my start with the circle): Today goes on from there, «كمّل من ص
+    // ٤٠». A mark made after it wins: the portions it settled are behind me (owner, 2026-12-08: a mark means I read
+    // what comes before it).
+    const pl = S.priv && S.priv.place && S.priv.place[b.id];
+    const here = G.myPlace(b);
+    const lastMark = Object.values((prog && prog.done) || {}).filter(Boolean).sort().pop() || '';
+    const since = [lastMark, (prog && prog.from && prog.from.at) || ''].sort().pop();
+    // put there by hand («وقفت هنا», «كمّل من هنا»), or a page outside the portions I marked done (not the last page of
+    // a portion I just marked); a line's own marks share its time
+    const inDone = (q) => U.rangesHas((prog && prog.doneP) || [], q) || ws.some((x) => prog && prog.done && prog.done[x.id] && q >= x.from && q <= x.to);
+    // a page only opened (nothing read on it or just before it) is not a place to go on from
+    const readNear = (q) => U.rangesHas((prog && prog.seen) || [], q) || U.rangesHas((prog && prog.seen) || [], q - 1);
+    const meant = pl && (pl.manual || pl.hand || (!inDone(here) && readNear(here)));
+    const startAt = meant && pl.p === here && here > 0 && here < w.from && (pl.at || '') >= since ? here : G.resumeAt(b, w);
     const st = G.wirdStatus(b, w);
     const bh = G.behind(b);
     const behind = bh.late.length > 0;
@@ -475,7 +489,7 @@
         <p class="hi-sub hi-st">${icon(dueTxt ? 'clock' : 'file')}<span>${dueTxt ? `<b class="due ${st}">${dueTxt}</b>` : sub}</span></p>`)}
       ${extra ? `<div class="hi-meta">${extra}</div>` : ''}
       <div class="hero-acts">
-        <button class="btn big cta" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1">${startAt > w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('يلا نقرأ', 'Start reading', 'لنقرأ')}${icon('play', 'flip-rtl')}</button>
+        <button class="btn big cta" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1">${startAt !== w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('يلا نقرأ', 'Start reading', 'لنقرأ')}${icon('play', 'flip-rtl')}</button>
       </div>
       <div class="hero-more">
         ${D.canWrite() ? `<button class="lnk sm hero-done" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('check')}<span>${L('خلّصته', 'Done', 'أنهيته')}</span></button>` : ''}
@@ -509,25 +523,19 @@
     return { k, late: past - k >= 3 && far * 2 > ms.length };
   }
 
-  /* The whole book in one bar (round 36, Fable's «المشوار»; it took the dots' place): green for the portions I
-     finished with my mark at the end of it, a small mark where the circle is; under it «١٧ ورد ورا ضهرك 💪» (and
-     «إنت مع الحلقة 👏» when I'm with it). A tap opens the book page, as the dots did. */
+  /* The whole book in one bar (round 36, Fable's «المشوار»; it took the dots' place): green for the pages I read with
+     my face at its end, everyone else's face where their pages read end (owner, 2026-12-08: the ٪ chip's measure), and
+     «✓ مع الحلقة» under it when I'm with the circle. A tap opens the book page, as the dots did. */
   function bookBar(b, ws, w, behind, cp, pct) {
     if (ws.length < 2) return '';
-    const sts = ws.map((x) => G.wirdStatus(b, x));
-    const doneN = sts.filter((s) => /done/.test(s)).length;
-    // started with the circle («ابدأ مع الحلقة من الورد ٥» / «كمّل مع الحلقة», round 41): the portions before my
-    // start («قبل ما تنضم» / «فوّتها») are passed, not read — a grey stretch at the bar's start, my mark at my start
-    // after it (where G.myCurrent puts me, as the others' faces), never at 0% beside «إنت مع الحلقة 👏». From the
-    // start at my pace they are still ahead of me. «ورا ضهرك» counts only what I finished.
-    const s0 = G.startOf(b);
-    const preN = s0.k === 'join' || s0.k === 'catch' ? sts.slice(0, s0.i).filter((s) => s === 'pre' || s === 'skip').length : 0;
-    const meN = doneN + preN;
-    const pos = (n) => Math.round((Math.min(ws.length, Math.max(0, n)) / ws.length) * 1000) / 10;
-    // my mark and everyone's face where they really are (owner's pick «ب», 2026-12-03): the page each reached, not
-    // only the portions marked finished; my green stays the portions I finished
-    const mine = G.placeOf(b) || { x: meN, page: 0 };
-    const meX = Math.max(meN, mine.x);
+    const doneN = ws.filter((x) => /done/.test(G.wirdStatus(b, x))).length;
+    // owner, 2026-12-08: one ruler, the book's own pages (G.span), and one measure, the pages each one read (G.readPct,
+    // the ٪ chip beside it): my green and every face end where that reaches, so the faces keep the ٪'s order. Where
+    // someone started with the circle, or a page only opened, moves nobody.
+    const rd = (u) => G.readPct(b, D.prog(b.id, u));
+    const pos = (f) => Math.round(Math.min(1, Math.max(0, f)) * 1000) / 10;
+    const meF = rd(S.me);
+    const spanN = G.span(b).n;
     const grp = G.groupCurrent(b);
     const gi = grp ? ws.indexOf(grp) : -1;
     const planOver = !grp || grp.due < U.today();
@@ -543,15 +551,16 @@
     const ahead = [], level = [], back = [];
     for (const u of G.readers(b)) {
       if (u === S.me) continue;
-      const pl = G.placeOf(b, u) || { x: 0, page: 0 };
-      pts.push({ u, k: pos(pl.x) });
-      (pl.page > mine.page ? ahead : pl.page < mine.page ? back : level).push([u, pl.page - mine.page]);
+      const f = rd(u);
+      const d = Math.round((f - meF) * spanN); // pages read more than me
+      pts.push({ u, k: pos(f) });
+      (d > 0 ? ahead : d < 0 ? back : level).push([u, d]);
     }
     /* climb 52 r2: faces closer than about 20px (7% of a phone's track) share one spot, fanned 13px apart, so no face
        hides under another; a spot that close to my mark sits beside it, on the side where they really are (or the
        side with room at the track's ends), my bigger face on top. */
     const NEAR = 7;
-    const M = pos(meX);
+    const M = pos(meF);
     const spots = [];
     for (const p of pts.sort((x, y) => x.k - y.k)) {
       const g = spots[spots.length - 1];
@@ -574,7 +583,7 @@
     const circleT = ci >= 0 ? L(`الحلقة في الورد ${L.num(ci + 1)}`, `The circle is on portion ${ci + 1}`, `الحلقة في الورد ${L.num(ci + 1)}`) : '';
     const label = `${who ? `${who.replace(/<[^>]+>/g, '')} • ` : ''}${L(`الأوراد: ${L.num(doneN)} من ${L.num(ws.length)} خلصوا`, `Portions: ${doneN} of ${ws.length} done`, `الأوراد المنتهية: ${L.num(doneN)} من ${L.num(ws.length)}`)}${circleT ? ` • ${circleT}` : ''}`;
     return `<button class="wbar" data-go="book-${esc(b.id)}" aria-label="${label}">
-      <span class="wb-row"><span class="wb-track" aria-hidden="true"><i class="wb-fill" style="width:${pos(meN)}%"></i>${preN ? `<i class="wb-pre" style="width:${pos(preN)}%"></i>` : ''}${others}<b class="wb-me" style="--x:${pos(meX)}%">${D.avatar(S.me, 'xs')}</b></span>${pct ? `<span class="pct-chip">${L.num(pct)}${L.isAr() ? '٪' : '%'}</span>` : ''}</span>
+      <span class="wb-row"><span class="wb-track" aria-hidden="true"><i class="wb-fill" style="width:${M}%"></i>${others}<b class="wb-me" style="--x:${M}%">${D.avatar(S.me, 'xs')}</b></span>${pct ? `<span class="pct-chip">${L.num(pct)}${L.isAr() ? '٪' : '%'}</span>` : ''}</span>
       ${withCircle ? `<span class="wb-cap" aria-hidden="true"><small>${icon('check')}${L('مع الحلقة', 'With the circle', 'مع الحلقة')}</small></span>` : ''}
     </button>`;
   }
@@ -708,7 +717,7 @@
       pane = `<ul class="rc-rows">${shown.map(rowHtml).join('')}</ul>
       <div class="rc-labels"><span>${raceOpen && !sheet ? '' : doneRows.length ? L(`${L.num(doneRows.length)} من ${L.num(members.length)} خلّصوا`, `${doneRows.length} of ${members.length} done`, `${L.num(doneRows.length)} من ${L.num(members.length)} أنهوا`) : L('لسه محدش خلّصه', 'Nobody has finished it yet', 'لم يُنهِه أحد بعد')}</span>${!sheet && (order.length > shown.length || raceOpen) ? `<button class="lnk sm rc-more" data-act="race-more" aria-expanded="${raceOpen}">${raceOpen ? L('اعرض أقل', 'Show fewer', 'اعرض أقل') : L(`اعرض الكل (${L.num(order.length)})`, `Show all (${order.length})`, `اعرض الكل (${L.num(order.length)})`)}</button>` : ''}</div>`;
     else if (tab === 'all') pane = raceAll(b, members, grp || w);
-    else pane = raceBook(b, members, live);
+    else pane = raceBook(b, members);
     // c53-T6: in the book page's sheet the tabs are the page's own segmented pill (.segs: the chosen one raised white)
     const tabsHtml = `<div class="${sheet ? 'segs' : 'seg'} rc-tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-act="race-tab" data-t="${k}">${t}</button>`).join('')}</div>`;
     if (sheet) return `<section class="race rc-sheet" data-b="${esc(b.id)}">${tabsHtml}<div class="rc-pane" data-tab="${tab}">${pane}</div></section>`;
@@ -800,6 +809,7 @@
     let body = people[0] === S.me ? '<i class="rc-mx-me" aria-hidden="true"></i>' : '';
     for (const u of people) {
       const p = D.prog(b.id, u);
+      const so = G.seenOut(p); // read in the app or outside it, as the ٪ counts them
       let late = 0;
       body += `<span class="rc-mx-n${u === S.me ? ' me' : ''}">${D.avatar(u, 'xs')}<b dir="auto">${u === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(u))}</b></span>`;
       for (const w of ws) {
@@ -810,7 +820,7 @@
         const fst = done && firsts.get(w.id) === u;
         if (ld) marks.add('ld');
         if (fst) marks.add('fst');
-        const seen = !done && U.rangesCountIn(p && p.seen, w.from, w.to);
+        const seen = !done && U.rangesCountIn(so, w.from, w.to);
         const f = seen ? Math.max(8, Math.round((seen / (w.to - w.from + 1)) * 100)) : 0; // how much of it, as a slice
         // due before they joined, or skipped by their choice: a grey dashed ring, never the red «فاته»
         const st = !done && w.due < today ? G.wirdStatus(b, w, u) : '';
@@ -856,7 +866,7 @@
   }
 
   /* «الكتاب كله»: everyone on a line across the whole book (ticks at portions), how much of it they read. */
-  function raceBook(b, members, live) {
+  function raceBook(b, members) {
     const ws = G.wirds(b);
     // the book's own pages (G.span, round 37): from its first page to its last, the cover and indexes left out
     const sp = b.pages ? G.span(b) : { from: 1, to: Math.max(1, ws.length ? ws[ws.length - 1].to : 1) };
@@ -865,18 +875,17 @@
       const p = D.prog(b.id, u);
       // pages read in the app, outside it, and the pages of portions marked done: G.readPct, the same ٪ as Today's
       // chip, the book page and «كتبنا» (round 44)
-      const doneWs = ws.filter((w) => p && p.done && p.done[w.id]);
-      const reach = doneWs.reduce((m, w) => Math.max(m, w.to), 0);
-      const at = Math.max(live.has(u) ? live.get(u) : (p && p.last) || 0, reach);
-      const done = doneWs.length;
-      return { u, f: b.pages ? G.readPct(b, p) : Math.min(1, U.rangesCountIn(G.readRanges(b, p), F, E) / N), at: at ? U.clamp(at, F, E) : 0, done };
+      // owner, 2026-12-08: the face sits where the fill ends (pages read), never on a page only opened (`prog.last`,
+      // the live page): «لسه» has no face out in the lane
+      const done = ws.filter((w) => p && p.done && p.done[w.id]).length;
+      return { u, f: b.pages ? G.readPct(b, p) : Math.min(1, U.rangesCountIn(G.readRanges(b, p), F, E) / N), done };
     }).sort((x, y) => y.f - x.f || (x.u === S.me ? -1 : 1));
     const pos = (pg) => Math.round(((U.clamp(pg, F, E) - F) / Math.max(1, N - 1)) * 1000) / 10;
     const ticks = ws.slice(1).map((w) => `<i style="inset-inline-start:${pos(w.from)}%"></i>`).join('');
     const avg = people.reduce((s, x) => s + x.f, 0) / people.length;
     return `<ul class="rc-lanes">${people.map((x) => `<li class="${x.u === S.me ? 'me' : ''}"><button class="rc-lane" data-act="who" data-uid="${esc(x.u)}" data-b="${esc(b.id)}">
         <b dir="auto">${x.u === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(x.u))}</b>
-        <span class="rc-tr"><span class="rc-tk">${ticks}</span><i class="rc-fill" style="width:${Math.round(x.f * 100)}%"></i>${x.at ? `<span class="rc-at" style="inset-inline-start:${pos(x.at)}%">${D.avatar(x.u, 'xs')}</span>` : ''}</span>
+        <span class="rc-tr"><span class="rc-tk">${ticks}</span><i class="rc-fill" style="width:${Math.round(x.f * 100)}%"></i>${x.f > 0 ? `<span class="rc-at" style="inset-inline-start:${Math.round(x.f * 1000) / 10}%">${D.avatar(x.u, 'xs')}</span>` : ''}</span>
         <small>${!x.f && !x.done ? L('لسه', 'Not yet', 'ليس بعد') : `${L.num(Math.round(x.f * 100))}${L.isAr() ? '٪' : '%'}`}</small></button></li>`).join('')}</ul>
       <p class="rc-labels"><span>${L(`الحلقة كلها: ${L.num(Math.round(avg * 100))}٪`, `The whole circle: ${Math.round(avg * 100)}%`, `الحلقة كلها: ${L.num(Math.round(avg * 100))}٪`)}</span><span>${L.count(N, 'page')}</span></p>`;
   }

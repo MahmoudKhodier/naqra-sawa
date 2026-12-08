@@ -343,15 +343,15 @@ const homeOn = async (p, id, cid) => {
       }, [B2, bUid]);
       assert(sa.every((x) => x === 'pre'), 'on منى\'s phone: ' + sa);
       await until(b, 'the sheet closed once saved', () => !document.querySelector('.jsheet-s'));
-      // round 41: on Today's whole-book bar she sits at portion 5 (beside منى), the 4 before it a grey stretch;
-      // «ورا ضهرك» counts only what she finished
+      // owner, 2026-12-08: Today's bar is pages read, so she sits at the start (no grey stretch for the portions before
+      // her start: where she started moves nobody)
       await homeOn(b, B2, cid);
       await b.waitForSelector('.hero .wbar');
       const bar = await b.evaluate(() => {
         const q = (s) => document.querySelector(s);
         return { me: q('.hero .wb-me').style.getPropertyValue('--x'), pre: (q('.hero .wb-pre') || { style: {} }).style.width || '', cap: q('.hero .wb-cap').textContent.replace(/\s+/g, ' ').trim(), withMe: !!q('.hero .wb-o.with-me') };
       });
-      assert(bar.me === '40%' && bar.pre === '40%' && bar.withMe, 'سارة\'s bar: ' + JSON.stringify(bar));
+      assert(bar.me === '0%' && bar.pre === '', 'سارة\'s bar: ' + JSON.stringify(bar));
       assert(/^مع الحلقة$/.test(bar.cap), 'caption: ' + bar.cap); // climb 52: nothing done yet says nothing, «مع الحلقة» stays
       await pic(b, '5c-sara-today-bar', '.hero');
       // هدى from the book page: «اقرا معاهم» → the sheet → «ابدأ من الأول على مهلي»

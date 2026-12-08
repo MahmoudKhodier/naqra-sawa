@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /*
  * Round 44 «out»: pages read outside the app.
- *  - «كمّل من هنا» / «وقفت هنا» jumping past unread pages asks «قريت من ص X لـ ص Y برّه التطبيق؟» once
+ *  - «كمّل من هنا» jumping past unread pages asks «قريت من ص X لـ ص Y برّه التطبيق؟» once («وقفت هنا» by hand marks
+ *    them by itself since 2026-12-08, with «رجّعها»: markback.js)
  *    (a sheet on a phone, a small card on a laptop); «لا» changes nothing, «أيوه» marks the whole portions done and
  *    puts the rest into prog.outP (never seen); the same jump is never asked twice
  *  - those marks get +20 only: no «أول واحد يخلّص», no on-time; a member who reads it in the app is first

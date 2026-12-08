@@ -1075,12 +1075,36 @@
     if (mine && mine.done && mine.done[wid]) return;
     marking.set(bookId, Date.now());
     let someoneFirst = G.firstFinisher(bookId, wid);
-    const t = U.nowIso();
+    const t = U.nowIso(), day = U.today();
     const join = V.joinOnMark ? V.joinOnMark(book, t) : null; // a circle book I wasn't reading: this mark joins me
+    // the portions before it that aren't marked yet are done with it (owner, 2026-12-08: G.marksBefore); not on the
+    // mark that joins me (where I start is being chosen by it)
+    // only on a phone that has caught up with the server: an older copy could rewrite marks I made on another device
+    // (on time, «الأول») as late outside ones; offline or not caught up yet, the portion alone, as before
+    const back = !join && D.fresh() && navigator.onLine !== false;
+    const firsts = new Map((back ? G.marksBefore(book, w, mine) : []).map((x) => [x.id, !G.firstFinisher(bookId, x.id)]));
+    let prev = [], prevXp = 0;
     try {
-      // a portion with pages recorded as read outside the app gets +20 only, however it is marked (round 44)
-      const outHere = (c) => (G.outIn(c, w) && !G.readHere(c, w) ? { doneO: Object.assign({}, c.doneO, { [wid]: 1 }) } : {});
-      await D.saveProg(bookId, (c) => Object.assign({ done: Object.assign({}, c.done, { [wid]: t }), doneR: Object.assign({}, c.doneR, { [wid]: [w.from, w.to] }), doneP: U.rangesAdd((c.doneP || []).concat([[w.from, w.to]]), []) }, outHere(c), join));
+      await D.saveProg(bookId, (c) => {
+        const done = Object.assign({}, c.done, { [wid]: t });
+        const doneR = Object.assign({}, c.doneR, { [wid]: [w.from, w.to] });
+        let doneP = U.rangesAdd((c.doneP || []).concat([[w.from, w.to]]), []);
+        const doneO = Object.assign({}, c.doneO);
+        // a portion with pages recorded as read outside the app gets +20 only, however it is marked (round 44)
+        if (G.outIn(c, w) && !G.readHere(c, w)) doneO[wid] = 1;
+        prev = back ? G.marksBefore(book, w, c) : [];
+        prevXp = 0;
+        for (const x of prev) {
+          done[x.id] = t;
+          doneR[x.id] = [x.from, x.to];
+          doneP = U.rangesAdd(doneP.concat([[x.from, x.to]]), []);
+          if (!G.readHere(c, x)) doneO[x.id] = 1; // not read in the app: an outside mark (+20 only, as V.markOutside)
+          prevXp += G.XP.wird + (doneO[x.id] ? 0 : (day <= x.due ? G.XP.onTime : 0) + (firsts.get(x.id) ? G.XP.first : 0));
+        }
+        const o = { done, doneR, doneP };
+        if (Object.keys(doneO).length !== Object.keys(c.doneO || {}).length) o.doneO = doneO;
+        return Object.assign(o, join);
+      });
     } finally {
       marking.set(bookId, Date.now());
     }
@@ -1101,6 +1125,7 @@
           <span>${L('الورد', 'Portion')} <b>${L.xp(G.XP.wird)}</b></span>
           ${onTime ? `<span>${L('في الميعاد', 'On time', 'في الموعد')} <b>${L.xp(G.XP.onTime)}</b></span>` : ''}
           ${!someoneFirst ? `<span class="gold-t">${L('أول واحد يخلّص!', 'First to finish!', 'أول من أنهاه!')} <b>${L.xp(G.XP.first)}</b></span>` : ''}
+          ${prev.length ? `<span>${L(`ومعاه ${L.count(prev.length, 'wird')} قبله`, `And ${prev.length} before it`, `ومعه ${L.count(prev.length, 'wird')} قبله`)} <b>${L.xp(prevXp)}</b></span>` : ''}
         </div>
         <div class="row-btns center"><button class="btn gold" data-take autofocus>${icon('sparkle')}${L('اكتب خلاصتي', 'Write my takeaway')} <small class="xp-hint">${L.xp(G.XP.take)}</small></button><button class="btn ghost" data-close>${L('بعدين', 'Later', 'لاحقًا')}</button></div>
         ${others ? `<button type="button" class="lnk wd-who" data-act="book-tab" data-b="${esc(bookId)}" data-tab="people" data-close>${L('مين لسه؟', "Who's still reading?", 'من بقي؟')}${icon('fwd', 'flip-rtl')}</button>` : ''}
@@ -1123,14 +1148,20 @@
     if (!D.canWrite() || !wids.length) return;
     if (wids.length === 1) return V.markWird(bookId, wids[0]);
     const book = S.books.get(bookId);
-    const ws = G.wirds(book).filter((w) => wids.includes(w.id));
+    let ws = G.wirds(book).filter((w) => wids.includes(w.id));
+    if (!ws.length) return;
     const t = U.nowIso();
     const join = V.joinOnMark ? V.joinOnMark(book, t) : null;
     const day = U.today();
-    const firsts = new Map(ws.map((w) => [w.id, !G.firstFinisher(bookId, w.id)]));
+    // and the portions before the last of them not marked yet (owner, 2026-12-08: G.marksBefore), in order
+    const last = ws[ws.length - 1];
+    const back = !join && D.fresh() && navigator.onLine !== false; // as V.markWird: only on a phone that has caught up
+    const withBefore = (c) => (!back ? ws : G.wirds(book).filter((w) => ws.includes(w) || G.marksBefore(book, last, c).includes(w)));
+    const firsts = new Map(withBefore(D.prog(bookId)).map((w) => [w.id, !G.firstFinisher(bookId, w.id)]));
     let xp = 0; // what the marks give (game.js counts the same)
     await D.saveProg(bookId, (c) => {
       xp = 0;
+      ws = withBefore(c).filter((w) => !(c.done || {})[w.id]);
       const done = Object.assign({}, c.done);
       const doneR = Object.assign({}, c.doneR);
       let doneP = c.doneP || [];
@@ -1139,12 +1170,14 @@
         done[w.id] = t;
         doneR[w.id] = [w.from, w.to];
         doneP = U.rangesAdd(doneP.concat([[w.from, w.to]]), []);
-        if (G.outIn(c, w) && !G.readHere(c, w)) doneO[w.id] = 1; // pages of it read outside the app: +20 only
+        // pages of it read outside the app: +20 only; one of the portions before them not read in the app: the same
+        if ((G.outIn(c, w) && !G.readHere(c, w)) || (!wids.includes(w.id) && !G.readHere(c, w))) doneO[w.id] = 1;
         xp += G.XP.wird + (doneO[w.id] ? 0 : (day <= w.due ? G.XP.onTime : 0) + (firsts.get(w.id) ? G.XP.first : 0));
       }
       return Object.assign({ done, doneR, doneP, doneO }, join);
     });
     if (join) V.joinedToast(book);
+    if (!ws.length) return; // all of them were marked meanwhile (another device, a second tap)
     U.confetti(1.3);
     U.chime('big');
     V.sheet({
@@ -1188,10 +1221,14 @@
   V.outsidePlan = (book, X, Y, p = D.prog(book.id)) => {
     const ws = G.wirds(book);
     const done = (p && p.done) || {};
-    const s0 = G.startOf(book);
-    const from = s0.k === 'join' || s0.k === 'catch' ? s0.i : 0; // as G.myCurrent: portions before my start aren't mine
+    // as G.myCurrent, portions before my start aren't mine, unless the pages are in them: I read those anyway
+    // (owner, 2026-12-08: G.markFloor)
+    // where the pages end: the page after the last one marked (for «وقفت هنا» the place itself), so a line on the first
+    // page of my start with the circle reaches nothing before it
+    const jY = ws.findIndex((w) => w.to >= Y + 1);
+    const from = ws.length ? G.markFloor(book, jY < 0 ? ws.length : jY) : 0;
     if (!ws.length || from >= ws.length) return { whole: [], out: [], n: 0, x: X, y: Y };
-    const have = U.rangesAdd(((p && p.seen) || []).concat((p && p.doneP) || [], (p && p.outP) || []), []);
+    const have = G.readRanges(book, p); // read here, outside, and every portion marked done (older marks have no doneP)
     const cover = U.rangesAdd(have.concat([[X, Y]]), []);
     const whole = ws.filter((w, j) => j >= from && !done[w.id] && w.to >= X && w.to <= Y && U.rangesCountIn(cover, w.from, w.to) >= w.to - w.from + 1);
     // only pages of my own portions (not the pages before the first one, nor portions from before my start)
@@ -1202,20 +1239,68 @@
     // x..y: the pages the question names (inside my own portions)
     return { whole, out, n: U.rangesCount(out), x: Math.max(X, lo), y: Math.min(Y, hi) };
   };
+  /* «وقفت هنا» by hand marks the pages before it by itself (owner, 2026-12-08), so what it did can be taken back for a
+     minute: «رجّعها» puts the marks and outside pages as they were (o.undo). */
+  const outUndos = new Map(); // a mark's time → what it added, for its own «رجّعها» (never another line's)
+  V.outUndone = {}; // book → {page: when}: «رجّعها» on that page's line; the reader doesn't mark it again while open
+  V.outUndo = async (a) => {
+    const k = (a && a.dataset && a.dataset.k) || '';
+    const u = outUndos.get(k);
+    if (!u || Date.now() - u.at > 60000) return U.toast(L('فات وقت الرجوع', 'Too late to undo', 'فات وقت التراجع'));
+    outUndos.delete(k);
+    V.outUndone[u.bookId] = Object.assign({}, V.outUndone[u.bookId], { [u.p]: Date.now() }); // at once: that page's line doesn't mark again
+    try {
+      // only the marks and pages that mark added, taken off my progress as it is now: a mark made since (here or on
+      // another device) stays
+      await D.saveProg(u.bookId, (c) => {
+        const done = Object.assign({}, c.done), doneR = Object.assign({}, c.doneR), doneO = Object.assign({}, c.doneO);
+        const gone = [];
+        for (const id of u.ids) {
+          if (done[id] !== u.t) continue; // marked again since: it stays
+          delete done[id];
+          delete doneR[id];
+          delete doneO[id];
+          gone.push(id);
+        }
+        const minus = (r, less) => less.reduce((a, x) => U.rangesRemove(a, x[0], x[1]), r || []);
+        // the pages this mark added to doneP, only inside the portions taken back
+        const less = [];
+        for (const id of gone) for (const x of u.doneP) {
+          const lo = Math.max(x[0], u.rng[id][0]), hi = Math.min(x[1], u.rng[id][1]);
+          if (lo <= hi) less.push([lo, hi]);
+        }
+        const o = { done, doneR, doneO, doneP: minus(c.doneP, less) };
+        if (u.pages.length) {
+          o.outP = minus(c.outP, u.pages);
+          o['outP@' + u.day] = minus(c['outP@' + u.day], u.pages);
+        }
+        return o;
+      });
+    } catch (e) {
+      outUndos.set(k, u); // still within its minute: «رجّعها» can be tapped again
+      delete (V.outUndone[u.bookId] || {})[u.p];
+      return D.notSaved();
+    }
+    U.toast(L('رجع زي ما كان ↩️', 'Back as it was ↩️', 'عاد كما كان ↩️'));
+  };
+  const undoLnk = (k) => `<button type="button" class="lnk undo" data-act="out-undo" data-k="${esc(k)}" data-close>${L('رجّعها', 'Undo', 'تراجع')}</button>`;
   // a portion read in the app (G.readHere) is an ordinary mark (on time, «first»); the others +20 only
-  V.markOutside = async (bookId, X, Y) => {
+  V.markOutside = async (bookId, X, Y, opt = {}) => {
     if (!D.canWrite() || !(Y >= X)) return;
-    if (Date.now() - (marking.get(bookId) || 0) < 1500) return;
+    // the double-tap guard is for buttons; «وقفت هنا» right after a «خلّصته» is its own act (opt.undo)
+    if (!opt.undo && Date.now() - (marking.get(bookId) || 0) < 1500) return;
     const book = S.books.get(bookId);
     if (!book) return;
     const plan = V.outsidePlan(book, X, Y);
     if (!plan.whole.length && !plan.n) return;
     marking.set(bookId, Date.now());
-    const t = U.nowIso(), day = U.today();
+    // a line's marks take the line's own time (opt.t), so Today sees them as one act with it
+    const t = opt.t || U.nowIso(), day = U.today();
     const join = plan.whole.length && V.joinOnMark ? V.joinOnMark(book, t) : null;
     let pages = 0;
     let xp = 0; // what the marks give (game.js counts the same)
     const firsts = new Map(plan.whole.map((w) => [w.id, !G.firstFinisher(bookId, w.id)]));
+    let snap = null;
     try {
       await D.saveProg(bookId, (c) => {
         xp = 0;
@@ -1232,8 +1317,15 @@
         }
         // only pages not held anywhere yet (another device may have saved some meanwhile)
         let add = plan.out;
-        for (const r of (c.seen || []).concat(c.doneP || [], c.outP || [])) add = U.rangesRemove(add, r[0], r[1]);
+        for (const r of G.readRanges(book, c)) add = U.rangesRemove(add, r[0], r[1]);
         pages = U.rangesCount(add);
+        if (opt.undo) {
+          // what this mark adds, for «رجّعها»: the portions it marks, their pages new to doneP, the pages read outside
+          let dp = doneP;
+          for (const r of c.doneP || []) dp = U.rangesRemove(dp, r[0], r[1]);
+          const ids = plan.whole.filter((w) => !(c.done || {})[w.id]).map((w) => w.id);
+          snap = ids.length || add.length ? { ids, doneP: dp, pages: add, rng: Object.fromEntries(plan.whole.map((w) => [w.id, [w.from, w.to]])), p: opt.p || 0 } : null;
+        }
         const o = { done, doneR, doneP, doneO };
         if (pages) {
           o.outP = U.rangesAdd((c.outP || []).concat(add), []);
@@ -1245,9 +1337,16 @@
       marking.set(bookId, Date.now());
     }
     if (join) V.joinedToast(book);
+    if (snap) {
+      for (const [k, x] of outUndos) if (Date.now() - x.at > 60000) outUndos.delete(k);
+      outUndos.set(t, Object.assign({ bookId, day, t, at: Date.now() }, snap));
+    }
     const ws = plan.whole;
     const pgLine = pages ? L(`و${L.count(pages, 'page')} اتسجّلت إنك قريتها برّه التطبيق`, `and ${pages} page${pages > 1 ? 's' : ''} recorded as read outside the app`, `و${L.count(pages, 'page')} سُجّلت أنك قرأتها خارج التطبيق`) : '';
-    if (!ws.length) return U.toast(L(`اتسجّلت ${L.count(pages, 'page')} قريتها برّه التطبيق ✓`, `${pages} page${pages > 1 ? 's' : ''} recorded as read outside the app ✓`, `سُجّلت ${L.count(pages, 'page')} قرأتها خارج التطبيق ✓`));
+    if (!ws.length) {
+      const said = L(`اتسجّلت ${L.count(pages, 'page')} قريتها برّه التطبيق ✓`, `${pages} page${pages > 1 ? 's' : ''} recorded as read outside the app ✓`, `سُجّلت ${L.count(pages, 'page')} قرأتها خارج التطبيق ✓`);
+      return snap ? U.toast(`${icon('book')}<span>${said}</span>${undoLnk(t)}`, 'undo') : U.toast(said);
+    }
     U.confetti(1);
     U.chime('big');
     V.sheet({
@@ -1257,7 +1356,7 @@
         <h2>${ws.length > 1 ? L(`خلّصت ${L.count(ws.length, 'wird')}`, `${ws.length} portions marked done`, `أنهيت ${L.count(ws.length, 'wird')}`) : L(`خلّصت الورد ${L.num(ws[0].n)}`, `Portion ${ws[0].n} marked done`, `أنهيت الورد ${L.num(ws[0].n)}`)}</h2>
         <div class="xp-lines"><span>${ws.length > 1 ? L('الأوراد', 'Portions') : L('الورد', 'Portion')} <b>${L.xp(xp)}</b></span></div>
         ${pgLine ? `<p class="muted">${pgLine}</p>` : ''}
-        <button class="btn gold" data-close autofocus>${L('يلا نكمّل', 'Keep going', 'هيا نواصل')}</button></div>`,
+        <button class="btn gold" data-close autofocus>${L('يلا نكمّل', 'Keep going', 'هيا نواصل')}</button>${snap ? undoLnk(t) : ''}</div>`,
     });
   };
   /* «مقرتش فيه؟» (un-count pages a..b) takes them out of `outP` and of the day they were recorded on. A patch for
@@ -1484,6 +1583,7 @@
     else if (V.actions && V.actions[act]) V.actions[act](a, e);
   });
   V.actions = {};
+  V.actions['out-undo'] = (a) => V.outUndo(a); // «رجّعها» after «وقفت هنا» marked the pages before it
   V.actions['hud-sheet'] = () => V.hudSheet();
   V.actions['cover-big'] = (a) => V.coverBig(a.querySelector('.cover'));
   V.actions['pick-open'] = (a) => {

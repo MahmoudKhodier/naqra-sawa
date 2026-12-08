@@ -3942,13 +3942,13 @@
     if (old && old.manual && old.p > p && !(st.moved && st.moved.place)) return;
     if (old && old.p === p && Math.abs((old.y || 0) - y) < 0.01 && (x == null ? old.x == null : Math.abs((old.x || 0) - x) < 0.01)) return;
     if (st.moved) st.moved = Object.assign({}, st.moved, { place: false }); // used up
-    savePlaceDoc(Object.assign({ p, y, at: U.nowIso(), manual: false }, x == null ? {} : { x }));
+    // a place moved on purpose («كمّل من هنا») stays one while it stays on that page
+    savePlaceDoc(Object.assign({ p, y, at: U.nowIso(), manual: false }, x == null ? {} : { x }, old && old.hand && old.p === p ? { hand: true, at: old.at } : {}));
   }
   function setPlace(p, y) {
     const old = placeOf(st.bookId);
     if (old && old.manual && old.p === p && Math.abs(old.y - y) < 0.03) return clearPlace();
     focusOn(p, true); // a spread: «I am here» (the one sign that may also move back)
-    const from0 = st.front; // where reading went on before: pages jumped over may have been read elsewhere (round 44)
     st.front = p;
     st.moved = { last: true, place: false }; // the place is saved right here
     U.store.set('last:' + st.bookId, p);
@@ -3956,7 +3956,8 @@
       st.browsing = false;
       browseUi();
     }
-    savePlaceDoc({ p, y, at: U.nowIso(), manual: true }).then(() => st && redrawOverlays());
+    const at = U.nowIso();
+    savePlaceDoc({ p, y, at, manual: true }).then(() => st && redrawOverlays());
     // the spots along the track show for a moment, to move the line a spot up or down
     const rd = st.root.querySelector('.rd');
     rd.classList.add('placing');
@@ -3965,7 +3966,31 @@
     U.buzz(10);
     cheer(L(`علّمت مكانك: ص ${L.num(p)}`, `Marked where you are: p. ${p}`));
     chrome();
-    askOutside(from0, p);
+    readUpTo(p, at);
+  }
+  /* «وقفت هنا» put by hand says I read up to that line (owner, 2026-12-08): the pages before its page, back to where
+     my portions start (G.markFloor), that aren't read yet count as read outside the app and the portions they fill are
+     done (V.markOutside, with «رجّعها» for a minute). Nothing after it. Never from a place saved by itself on leaving,
+     a page flipped past or opened, or a book I don't read with the circle. The pages read just now go first, so a
+     portion read here counts as read here. */
+  function readUpTo(to, at) {
+    if (!st || st.priv || !D.canWrite() || !D.joined()) return;
+    // as «خلّصته»: only on a phone that has caught up (an older copy could rewrite marks made on another device)
+    if (!D.fresh() || navigator.onLine === false) return;
+    const b = st.book;
+    if (!b || !G.wirds(b).length || (G.reads && !G.reads(b))) return;
+    const id = st.bookId;
+    const un = A.V.outUndone && A.V.outUndone[id];
+    if (un && un[to] > st.startedAt) return; // «رجّعها» on this page's line: moving it here doesn't mark again
+    Promise.resolve(flush())
+      .catch(() => {})
+      .then(() => {
+        const plan = A.V.outsidePlan(b, 1, to - 1);
+        if (!plan.whole.length && !plan.n) return;
+        return A.V.markOutside(id, plan.x, plan.y, { undo: true, t: at, p: to });
+      })
+      .catch(() => D.notSaved())
+      .then(() => st && chrome());
   }
   function clearPlace() {
     savePlaceDoc(null).then(() => st && redrawOverlays());
@@ -4020,7 +4045,7 @@
     st.browsing = false;
     st.dwell.delete(st.cur);
     browseUi();
-    savePlaceDoc({ p: st.cur, y: 0, at: U.nowIso(), manual: false });
+    savePlaceDoc({ p: st.cur, y: 0, at: U.nowIso(), manual: false, hand: true }); // moved on purpose (Today goes on from it)
     chrome();
     askOutside(from0, st.front);
   }
@@ -4219,8 +4244,16 @@
       const ws = G.wirds(b);
       const wi = w ? ws.indexOf(w) : -1;
       const past = wi < 0 ? [] : ws.slice(wi).filter((x) => x.to <= far && !(prog && prog.done && prog.done[x.id]));
+      // a portion before the one I'm on (or any, once mine are all done), read here to its end: a page only opened or
+      // turned back to never offers it
+      const ci = curW ? ws.indexOf(curW) : -1;
+      const early = ci >= 0 && ci < (wi < 0 ? ws.length : wi) && !(prog && prog.done && prog.done[curW.id]) && G.readHere(prog, curW) ? curW : null;
       if (past.length > 1 && st.dismissed !== w.id) {
         html = `<span class="star8 sm gold"></span><span>${L(`وصلت لآخر الورد ${L.num(past[past.length - 1].n)}!`, `You reached the end of portion ${past[past.length - 1].n}!`, `وصلت إلى آخر الورد ${L.num(past[past.length - 1].n)}!`)}</span><button class="btn jade sm" data-act="out-mark" data-x="${past[0].from}" data-y="${past[past.length - 1].to}">${U.icon('check')}${A.V.markWordsLbl(past)}</button><button class="ib sm" data-act="dismiss" aria-label="${L('إخفاء', 'Hide')}">${U.icon('close')}</button>`;
+      } else if (early && far >= early.to && st.dismissed !== early.id) {
+        // owner, 2026-12-08: a portion before the one I'm on (before my start with the circle, say) read to its end:
+        // «خلّصته» there marks it and the ones before it (G.marksBefore)
+        html = `<span class="star8 sm gold"></span><span>${L(`وصلت لآخر الورد ${L.num(early.n)}!`, `You reached the end of portion ${early.n}!`, `وصلت إلى آخر الورد ${L.num(early.n)}!`)}</span><button class="btn jade sm" data-act="wird-done" data-wid="${U.esc(early.id)}">${U.icon('check')}${L('خلّصته', 'Mark done', 'أنهيته')}</button><button class="ib sm" data-act="dismiss" data-what="${U.esc(early.id)}" aria-label="${L('إخفاء', 'Hide')}">${U.icon('close')}</button>`;
       } else if (w && far >= w.to && st.dismissed !== w.id) {
         html = `<span class="star8 sm gold"></span><span>${L(`وصلت لآخر الورد ${L.num(w.n)}!`, `You reached the end of portion ${w.n}!`, `وصلت إلى آخر الورد ${L.num(w.n)}!`)}</span><button class="btn jade sm" data-act="wird-done" data-wid="${U.esc(w.id)}">${U.icon('check')}${L('خلّصته', 'Mark done', 'أنهيته')}</button><button class="ib sm" data-act="dismiss" aria-label="${L('إخفاء', 'Hide')}">${U.icon('close')}</button>`;
       } else if (!w && far >= Math.min(st.N, G.span(b).to) && !(prog && prog.finished) && st.dismissed !== 'book') {
@@ -4617,7 +4650,7 @@
       }
       else if (act === 'book-done') (st.priv && A.V.finishPrivate ? A.V.finishPrivate : A.V.finishBook)(st.bookId);
       else if (act === 'dismiss') {
-        st.dismissed = t.dataset.what === 'book' ? 'book' : (G.myCurrent(st.book) || {}).id;
+        st.dismissed = t.dataset.what === 'book' ? 'book' : t.dataset.what || (G.myCurrent(st.book) || {}).id; // an earlier portion's banner names it
         chrome();
       } else if (act === 'pfilter') {
         st.filter = t.dataset.f;
