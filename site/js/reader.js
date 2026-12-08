@@ -16,7 +16,7 @@
   /* Phones held sideways: the bars become side rails so the page gets the whole height. */
   const isLand = () => window.innerWidth > window.innerHeight && window.innerHeight <= 560;
   /* Reader preferences kept on this device.
-     rdTools: which physical side the tools rail (highlight, note, page slider) sits on when the phone is sideways.
+     rdTools: which physical side the tools rail (highlight, note, page box) sits on when the phone is sideways.
      rdMarks: whose highlights and notes show on the pages — everyone's, only mine, none (a clean page), or custom:
      rdMarksF = {hk: kinds hidden, hp: people hidden} (others' marks only; mine always show unless the page is clean). */
   const MARKS = ['all', 'mine', 'none', 'custom'];
@@ -1268,7 +1268,7 @@
     // Page-by-page mode shows whole pages; zooming in switches to free scrolling until the zoom is back to fit.
     const paged = st.pagedPref && z <= st.fitZ * 1.001;
     // «صفحتين»: zoomed in from both pages whole, the spread goes on in rows at that zoom (free panning across the
-    // spine); back at the fit, both pages whole again. flip: one page or two in the page box, the slider, the ring
+    // spine); back at the fit, both pages whole again. flip: one page or two in the page box, the ring
     const flip = st.spreadPref && paged !== st.paged;
     if (paged !== st.paged) {
       st.paged = paged;
@@ -1277,7 +1277,7 @@
     savePrefs();
     relayout(paged ? null : a);
     zoomUi();
-    if (flip) chrome(); // the page box, the slider and the portion's ring: one page or two
+    if (flip) chrome(); // the page box and the portion's ring: one page or two
   }
   function zoomUi() {
     const zl = st.root.querySelector('#rd-zoom');
@@ -1610,7 +1610,7 @@
     update();
     if (fit && !on) fitText('refit');
     if (sp) spreadHome(home); // the words across sideways and upright, both pages whole wide (or the zoom kept)
-    if (sp || wasSp) chrome(); // the page box, the slider and the portion's ring: one page or two
+    if (sp || wasSp) chrome(); // the page box and the portion's ring: one page or two
   }
   /* +1 = next page in reading order. In page-by-page mode the new page slides in from the side, like a book. */
   function turn(dir) {
@@ -1644,7 +1644,7 @@
       if (el && el.animate) el.animate([{ transform: `translateX(${from * 56}px)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
     }
   }
-  /* §4: which page of the spread at slot s is the one being read. A page asked for (goTo: the slider, the page box,
+  /* §4: which page of the spread at slot s is the one being read. A page asked for (goTo: the page box,
      a note, a heading, «وقفت هنا») is; staying on the spread keeps it; arriving forward (a turn, a scroll down, the
      book opened with no page to go to: aim -1) it is the first page not read yet (the first when both are read);
      arriving backward, the second (next to where the reader came from). */
@@ -2321,7 +2321,7 @@
     el.remove();
   }
 
-  /* The dock rests as one row («أأ» the text size, the tools button, the eye, the slider, the page); the tools
+  /* The dock rests as one row («أأ» the text size, the tools button, the eye, the page); the tools
      button opens a second row with the marking tools. It folds again when the bars go away. */
   function dockOpen(on) {
     const rd = st && st.root && st.root.querySelector('.rd');
@@ -3638,10 +3638,9 @@
     };
   }
 
-  /* ---------- chrome (bars, scrubber, prompts) ---------- */
+  /* ---------- chrome (bars, prompts) ---------- */
   function shell() {
     const b = st.book;
-    const dirBook = b.lang === 'en' ? 'ltr' : 'rtl';
     return `<div class="rd" data-theme="${st.theme}" data-mode="none">
       <header class="rd-top">
         <button class="ib" data-act="close" aria-label="${L('رجوع', 'Back')}">${U.icon('back', 'flip')}</button>
@@ -3681,7 +3680,6 @@
           </div>
           <div class="rd-hint" id="rd-hint" role="status" hidden></div>
           <div class="rd-ink" id="rd-ink" hidden></div>
-          <div class="rd-scrub" id="rd-scrub" dir="${dirBook}" role="slider" tabindex="0" aria-label="${L('مكانك في الكتاب', 'Position in book')}" aria-valuemin="1" aria-valuemax="${st.N}"></div>
           <span class="rd-wtag" id="rd-wtag" hidden></span>
           <label class="rd-pg" title="${L('روح لصفحة', 'Go to a page', 'انتقل إلى صفحة')}"><input id="rd-pgin" inputmode="numeric" aria-label="${L('رقم الصفحة', 'Page number')}" value="${L.num(st.cur, { useGrouping: false })}"><span>${L('من', 'of', 'من')} ${L.num(st.N, { useGrouping: false })}</span></label>
           <button class="tool rd-lookb" data-act="look" aria-label="${L('حجم الكلام وشكل الصفحة', 'Text size and page look', 'حجم النص وشكل الصفحة')}" title="${L('حجم الكلام وشكل الصفحة', 'Text size and page look', 'حجم النص وشكل الصفحة')}"><i class="lk-g" aria-hidden="true"><b class="s">${L('أ', 'A', 'أ')}</b><b>${L('أ', 'A', 'أ')}</b></i><small class="lk-t">${L('حجم الكلام', 'Text size', 'حجم النص')}</small></button>
@@ -3698,7 +3696,7 @@
   }
 
   /* The eye («what shows on the pages») sits in the dock upright; sideways it goes up the other rail beside «أأ»
-     (both are about how the page looks), so the tools rail keeps its room for the slider. */
+     (both are about how the page looks), so the tools rail keeps its room. */
   function placeEye() {
     placePics();
     const w = st && st.root && st.root.querySelector('.tool-eye-w');
@@ -4193,7 +4191,6 @@
           }
           U.toast(L(`اتشالت ص ${L.num(a)}–${L.num(b)} من المقروء`, `Pages ${a}–${b} are no longer counted`, `لم تعد ص ${L.num(a)}–${L.num(b)} من المقروء`));
           chrome();
-          scrub();
         }),
     });
   }
@@ -4293,41 +4290,9 @@
       pr.innerHTML = html;
       pr.dataset.h = html;
     }
-    scrub();
     const cnt = [...S.notes.values()].filter((n) => n.b === st.bookId && n.kind !== 'take').length;
     const nc = st.root.querySelector('#rd-ncount');
     if (nc) nc.hidden = !cnt;
-  }
-
-  function scrub() {
-    const el = st.root.querySelector('#rd-scrub');
-    if (!el) return;
-    const b = st.book;
-    const N = st.N;
-    const vert = st.land;
-    const side = vert ? 'top' : el.dir === 'rtl' ? 'right' : 'left';
-    const dim = vert ? 'height' : 'width';
-    el.setAttribute('aria-orientation', vert ? 'vertical' : 'horizontal');
-    const pos = (p) => (N <= 1 ? 0 : ((p - 1) / (N - 1)) * 100);
-    let segs = '';
-    for (const w of G.wirds(b)) {
-      const s = G.wirdStatus(b, w);
-      segs += `<i class="seg s-${s}" style="${side}:${pos(w.from)}%;${dim}:${Math.max(0.6, pos(w.to) - pos(w.from))}%"></i>`;
-    }
-    const prog = D.prog(st.bookId);
-    let seenBar = '';
-    if (prog && prog.seen) for (const r of prog.seen) seenBar += `<i class="seen" style="${side}:${pos(r[0])}%;${dim}:${Math.max(0.4, pos(r[1]) - pos(r[0]))}%"></i>`;
-    const mk = (S.priv && S.priv.marks && S.priv.marks[st.bookId]) || {};
-    let ticks = '';
-    for (const k of Object.keys(mk)) if (mk[k]) ticks += `<i class="bm-tick" style="${side}:${pos(+k)}%"></i>`;
-    if (st.front !== st.cur) ticks += `<i class="front-tick" style="${side}:${pos(st.front)}%"></i>`;
-    if (A.Hd) for (const h of A.Hd.list(st.bookId)) if (h.l === 1) ticks += `<i class="hd-tick" style="${side}:${pos(h.p)}%"></i>`;
-    el.setAttribute('aria-valuenow', st.cur);
-    // a spread: the thumb stands on it, mid-way between its two pages, named «١٦–١٧»
-    const pr = onScreen();
-    if (pr.length > 1) el.setAttribute('aria-valuetext', L(`ص ${pgText()}`, `pp. ${pr[0]}–${pr[1]}`, `ص ${pgText()}`));
-    else el.removeAttribute('aria-valuetext');
-    el.innerHTML = `<div class="trk">${segs}${seenBar}${ticks}</div><span class="thumb" style="${side}:${pos((pr[0] + pr[pr.length - 1]) / 2)}%"><b>${pgText()}</b></span>`;
   }
 
   function showLoading(on, f = 0, part) {
@@ -4703,37 +4668,6 @@
       }
     });
     pin.addEventListener('blur', () => (pin.value = st ? pgText() : L.num(1)));
-
-    // scrubber
-    const scr = root.querySelector('#rd-scrub');
-    let scrubbing = false;
-    const pageAtPoint = (e) => {
-      const r = scr.getBoundingClientRect();
-      let f;
-      if (st.land) f = (e.clientY - r.top) / r.height;
-      else {
-        f = (e.clientX - r.left) / r.width;
-        if (scr.dir === 'rtl') f = 1 - f;
-      }
-      return U.clamp(Math.round(f * (st.N - 1)) + 1, 1, st.N);
-    };
-    scr.addEventListener('pointerdown', (e) => {
-      scrubbing = true;
-      try { scr.setPointerCapture(e.pointerId); } catch (er) {}
-      goTo(pageAtPoint(e), false);
-    });
-    scr.addEventListener('pointermove', (e) => scrubbing && goTo(pageAtPoint(e), false));
-    scr.addEventListener('pointerup', () => (scrubbing = false));
-    scr.addEventListener('keydown', (e) => {
-      const rtl = scr.dir === 'rtl';
-      const d = e.key === 'ArrowLeft' ? (rtl ? 1 : -1) : e.key === 'ArrowRight' ? (rtl ? -1 : 1) : st.land && e.key === 'ArrowDown' ? 1 : st.land && e.key === 'ArrowUp' ? -1 : 0;
-      if (!d) return;
-      // one press, one page (a spread: the next two): the page's own keys (onKey) don't turn it again
-      e.preventDefault();
-      e.stopPropagation();
-      if (st.spread) turnSpread(d);
-      else goTo(st.cur + d, false);
-    });
 
     // page by page and «صفحتين» whole: a wheel notch turns one page (one spread); scroll snap alone snapped a notch
     // back to the same page. A mouse notch (~100px, or a line step) turns at once; a trackpad's run of small steps

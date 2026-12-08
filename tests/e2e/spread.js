@@ -3,7 +3,7 @@
  * «صفحتين»: two pages side by side (package 1 of .ui-climb/notes30/spread-fable.md: both pages whole), against the
  * fake Supabase. A laptop (1440×900, a mouse): the third tile and what is kept per way of holding the screen; the
  * pairs (the cover alone on its side, 2 right of 3, the spine in the middle, 40 alone, the English book mirrored);
- * both pages between the bars; turning two pages by every input; the page box «١٦–١٧ من ٤٠» and the slider; the
+ * both pages between the bars; turning two pages by every input; the page box «١٦–١٧ من ٤٠»; the
  * counting of §4 with the clock driven by hand (3 s / 6 s / 8 s, a mark on the second page, the stay, past my
  * portion, turning back); the portion bar's two rings; looking around; «وقفت هنا» on a page and on leaving, and
  * reopening; a note's «الصفحة»; zoom in and back; the panel beside it; a tablet turned upright and back. Then a

@@ -9,7 +9,7 @@
  * box always on the screen with the pen on (1000–1140, the strip folds instead); the zoom is one ٪ pill with a menu,
  * so 1280 and 1440 keep all 3+3 quick pens with the pen on; the dock's eye, page box and «أأ» grouped in the middle;
  * tablets upright (820×1180, 768×1024) have no slider either (the page box, ✎ and the dock stay); 390×844 and
- * 844×390 (a phone) stay as they were: slider and dock, nothing in the top bar.
+ * 844×390 (a phone) stay as they were: the page box and dock, nothing in the top bar.
  *
  *   node tests/e2e/wide-tools.js        # PASS/FAIL per step, exit 1 on any FAIL
  */
@@ -105,7 +105,7 @@ const bars = (p) =>
       level: window.A.InkUI._quick().level,
       folds: window.A.InkUI._quick().folds || [],
       qt: vis(qt),
-      scrub: vis(rd.querySelector('#rd-scrub')),
+      scrub: !!rd.querySelector('#rd-scrub'), // no slider on any screen (owner, 2026-12-08)
       pg: vis(rd.querySelector('.rd-bot .rd-pg')),
       pgText: ((rd.querySelector('#rd-pgin') || {}).value || '') + ' ' + ((rd.querySelector('.rd-bot .rd-pg') || {}).textContent || ''),
       eye: vis(rd.querySelector('.rd-bot #rd-eye')),
@@ -654,9 +654,9 @@ const cardBox = (p) =>
       await H.shot(q, 'wt11-phone-sideways');
       await u.context.close();
       const n = (b) => b.items.length;
-      assert(!up.wide && !up.qt && !n(up) && up.scrub && up.dockb, 'upright ' + JSON.stringify(up));
+      assert(!up.wide && !up.qt && !n(up) && !up.scrub && up.pg && up.dockb, 'upright ' + JSON.stringify(up));
       assert(land && !side.wide && !side.qt && !n(side), 'sideways ' + JSON.stringify(side));
-      return 'upright: slider + ✎; sideways: rails';
+      return 'upright: page box + ✎; sideways: rails';
     }, ['ar']);
 
     await step('No errors in the console', async () => {
