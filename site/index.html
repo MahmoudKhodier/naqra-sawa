@@ -469,7 +469,7 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
    never by taking the container away:
    (a) the hero — one .card with the drop shadow (Today's portion, the book's progress, the boss, my stats);
    (b) a section — .card.sect: the same rounded, edged card, without the drop shadow;
-   (c) a row you tap — .hrow, .wc-now, the shelf's challenge line: an edged, rounded row with a small lip under it
+   (c) a row you tap — .hrow, the shelf's challenge line: an edged, rounded row with a small lip under it
        (like the ghost buttons), no drop shadow. */
 .card.sect { box-shadow: none; }
 :root { --lip: 0 2px 0 var(--line); }
@@ -782,8 +782,6 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .wcal .wc-c small.odd { color: var(--rubric-t); opacity: 1; font-weight: 800; }
 .wcal .wc-c.done small.odd, .wcal .wc-c.cur small.odd { color: inherit; text-decoration: underline wavy; }
 .odd-k { color: var(--rubric-t); font-size: var(--fs-cap); margin-inline-end: 4px; }
-.wl-odd { font-style: normal; color: var(--rubric-t); font-weight: 700; margin-inline-end: 6px; }
-.wl-off.gap { border-color: color-mix(in srgb, var(--lapis) 45%, var(--line)); background: var(--lapis-s); color: var(--lapis); }
 .hi-gap { margin: 4px 0 0; font-size: var(--fs-sm); font-weight: 700; color: var(--lapis); }
 .rp-by { margin: 8px 0 10px; }
 .rp-by button { font-size: var(--fs-sm); }
@@ -831,8 +829,6 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .wc-c.skip { background: repeating-linear-gradient(135deg, var(--card) 0 5px, var(--bg2) 5px 7px); }
 .wc-key .k.pre, .wc-key .k.skip { background: var(--card); border: 1px dashed var(--ink3); }
 .wc-key .k.skip { background: repeating-linear-gradient(135deg, var(--card) 0 3px, var(--bg2) 3px 5px); }
-.wl-r.pre, .wl-r.skip { border-style: dashed; }
-.wl-r.pre .wl-e > small, .wl-r.skip .wl-e > small { color: var(--ink3); }
 .hi-meta .hi-slow { color: var(--ink2); }
 .hi-meta .hi-slow .ic { color: var(--lapis); }
 .js-lead { margin: 0 0 12px; color: var(--ink2); line-height: 1.7; }
@@ -933,10 +929,6 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 @media (min-width: 1000px) { .home-grid, .circle-grid { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; } .col-side { position: sticky; top: 76px; } }
 .wcard { position: relative; overflow: hidden; }
 .wcard::after { content: ""; position: absolute; inset-block-start: -60px; inset-inline-end: -60px; width: 200px; height: 200px; clip-path: var(--star); background: radial-gradient(circle, color-mix(in srgb, var(--gold) 22%, transparent), transparent 70%); pointer-events: none; animation: spin 60s linear infinite; }
-.wc-head { display: flex; gap: 14px; align-items: center; cursor: pointer; margin-bottom: 16px; position: relative; z-index: 1; }
-.wc-head > div { flex: 1; min-width: 0; }
-.wc-head h2 { font-size: var(--fs-title); }
-.wc-head .go { color: var(--ink3); }
 .wird-line { display: flex; gap: 12px; align-items: center; }
 .wird-line .star8 { --sz: 46px; }
 .wl-t { display: flex; flex-direction: column; }
@@ -945,8 +937,6 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .due { font-weight: 600; }
 .due.late { color: var(--rubric-t); }
 .due.now { color: var(--gold-t); }
-.wl-prog { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
-.wl-prog small { color: var(--ink3); white-space: nowrap; font-size: var(--fs-cap); }
 .group-row { display: flex; align-items: center; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); flex-wrap: wrap; }
 .group-row small { color: var(--ink3); }
 .mavs { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -1664,11 +1654,9 @@ button.bp-fc-p::after { content: ""; position: absolute; inset: -11px -6px; }
 .bookpage > .bp-hero { margin-bottom: 6px; }
 .bookpage > .bp-tabrow { margin-bottom: 12px; }
 .bookpage .plan-head { margin-bottom: 10px; }
-.bookpage .wc-now { margin-bottom: 10px; }
 .bookpage .plan-views { margin-bottom: 10px; }
 /* book-r3-3: one row, the pace at the start and «عدّل الخطة» at the end */
 .plan-head p b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wlist { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .wrow { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
 .wrow.cur { border-color: var(--gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 20%, transparent); }
 .wrow .star8 { --sz: 40px; }
@@ -2009,16 +1997,11 @@ button.bp-fc-p::after { content: ""; position: absolute; inset: -11px -6px; }
 /* ---------- book page: the portions path ---------- */
 /* the plan as a calendar (v-books.js wirdCal) */
 /* the current portion: an edged, rounded row you tap (no drop shadow: the book's progress card above leads) */
-.wc-now { display: flex; align-items: center; gap: 12px; width: 100%; text-align: start; padding: 12px 14px; margin-bottom: 14px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--lip); font: inherit; }
-.wc-now .star8 { --sz: 34px; }
 /* one line (book-r2-7): the star, «الورد ٥ • ص ١٧–٢٠» and its day as an edged pill before the chevron */
-.wc-now { padding: 10px 14px; gap: 10px; }
-.wc-now-t { flex: 1; min-width: 0; font: 700 var(--fs-lg) var(--f-ui); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wc-now-p { flex: none; display: inline-flex; align-items: center; min-height: 28px; padding: 2px 10px; border-radius: 99px; font-size: var(--fs-cap); font-weight: 700; white-space: nowrap; color: var(--gold-t); background: color-mix(in srgb, var(--gold) 14%, var(--card)); border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line)); }
 .wc-now-p.late { color: var(--rubric-t); background: var(--rubric-s); border-color: color-mix(in srgb, var(--rubric) 40%, var(--line)); }
 .wc-now-p.done { color: var(--jade-t); background: var(--jade-s); border-color: color-mix(in srgb, var(--jade) 35%, var(--line)); }
 .wc-now-p.soon, .wc-now-p.pre, .wc-now-p.skip { color: var(--ink2); background: var(--card2); border-color: var(--line); }
-.wc-now-go { width: 16px; height: 16px; flex: none; color: var(--ink3); }
 .offs h4 { display: flex; align-items: center; gap: 6px; margin: 14px 0 8px; font-size: var(--fs-body); }
 .offs h4 .ic { width: 17px; height: 17px; color: var(--ink3); }
 .off-wk { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
@@ -2066,47 +2049,22 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 /* the plan as a list */
 .plan-views { margin: 0 0 12px; }
 .plan-views button .ic { width: 17px; height: 17px; }
-.wlist { display: grid; gap: 6px; margin-bottom: 18px; }
-.wl-wk { margin: 10px 4px 0; font-size: var(--fs-cap); font-weight: 800; color: var(--ink3); }
-.wl-r { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); text-align: start; color: var(--ink); font: inherit; }
-.wl-r .star8 { --sz: 34px; }
 /* one line a row (pages + day): about 48px tall; a second line only for an odd-sized or part-read portion */
-.wlist .wl-r { min-height: 48px; padding-block: 6px; }
 .wl-t { display: grid; gap: 1px; min-width: 0; }
 .wl-t b { font-size: var(--fs-body); }
 .wl-t small { color: var(--ink3); font-size: .76rem; }
-.wl-e { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; max-width: 11em; }
-.wl-e .wl-avs { order: -1; } /* the day and who finished it on one line when they fit: rows keep one height */
-.wl-e > small { font-size: .74rem; color: var(--ink3); font-weight: 700; white-space: nowrap; }
 .wl-avs { display: flex; align-items: center; }
 .wl-avs .av { box-shadow: 0 0 0 2px var(--card); }
 .wl-avs .av + .av, .wl-avs i { margin-inline-start: -6px; }
 .wl-avs i { font: 700 .62rem/18px var(--f-ui); font-style: normal; padding: 0 4px; border-radius: 99px; background: var(--bg2); color: var(--ink2); }
-.wl-r.cur { border: 2px solid var(--gold); background: color-mix(in srgb, var(--gold) 8%, var(--card)); }
-.wl-r.cur .wl-e > small { color: var(--gold-t); }
-.wl-r.late .wl-e > small { color: var(--rubric-t); }
 /* book-r5-2: the now card above the list already announces today's portion: its row is a list row like the others (1px edge, a
    touch of gold in it, no tint); its gold star still marks it */
-.wlist .wl-r.cur { border: 1px solid color-mix(in srgb, var(--gold) 60%, var(--line)); background: var(--card); }
 /* book-r4-9 (9.5em: book-r4-13): the day in a fixed column at the row's end, the faces in their own column just before it: they sit in
    the same place on every row, whatever the day's length */
-.wlist .wl-e { display: grid; grid-template-columns: minmax(28px, auto) 9.5em; align-items: center; column-gap: 8px; max-width: none; font-size: .74rem; }
-.wlist .wl-e .wl-avs { order: 0; grid-column: 1; grid-row: 1; justify-self: end; }
-.wlist .wl-e > small { grid-column: 2; grid-row: 1; text-align: end; white-space: normal; }
 /* book-p-3: who finished it sits 12px after the pages (the ranges are one width, so the faces make a column); the
    day stays flush at the row's end in its own column */
-.wlist .wl-t { grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; }
-.wlist .wl-t > b { grid-column: 1; grid-row: 1; }
-.wlist .wl-t > .wl-avs { grid-column: 2; grid-row: 1; justify-self: start; }
-.wlist .wl-t > small { grid-column: 1 / -1; }
-.wlist .wl-e { grid-template-columns: 9.5em; }
-.wlist .wl-e > small { grid-column: 1; }
-.wl-r.part { border-color: color-mix(in srgb, var(--jade) 35%, var(--line)); }
-.wl-r.done { background: var(--jade-s); border-color: color-mix(in srgb, var(--jade) 30%, transparent); }
 .wl-fold { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 11px 12px; border-radius: 14px; background: var(--jade-s); border: 1px solid color-mix(in srgb, var(--jade) 25%, transparent); color: var(--jade-t); font: inherit; font-weight: 700; font-size: var(--fs-body); text-align: start; }
 .wl-fold small { margin-inline-start: auto; font-size: var(--fs-sm); font-weight: 700; color: var(--lapis); } /* the one link look */
-.wl-done { display: grid; gap: 6px; }
-.wl-off { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 14px; border-radius: 14px; border: 1.5px dashed color-mix(in srgb, var(--jade) 40%, var(--line)); background: transparent; color: var(--ink2); font: inherit; font-size: var(--fs-sm); text-align: start; }
 .wl-more { justify-self: center; margin-top: 6px; }
 .wc-h { text-align: center; font-size: var(--fs-cap); color: var(--ink3); font-weight: 600; }
 .wc-c, .wc-x { position: relative; aspect-ratio: 1; min-height: 38px; border-radius: 12px; }
@@ -2123,16 +2081,11 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .wc-c.late { background: var(--rubric-s); border-color: color-mix(in srgb, var(--rubric) 40%, transparent); color: var(--rubric-t); }
 .wc-c.cur.late { background: var(--rubric); border-color: var(--rubric-d); color: var(--on-rubric); outline-color: var(--rubric-s); }
 .wc-c.today { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--lapis); }
-.wc-avs { display: flex; align-items: center; justify-content: center; max-width: 100%; }
-.wc-avs .av { width: 15px; height: 15px; font-size: 8px; box-shadow: 0 0 0 1.5px var(--card); }
-.wc-avs .av + .av, .wc-avs i { margin-inline-start: -5px; }
-.wc-avs i { font: 700 .55rem/15px var(--f-ui); font-style: normal; padding: 0 3px; border-radius: 99px; background: var(--card); color: var(--ink2); }
 .wc-dot { position: absolute; top: -3px; inset-inline-end: -3px; width: 10px; height: 10px; border-radius: 50%; background: var(--rubric); border: 2px solid var(--bg); }
 .wc-key { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 12px 0 20px; font-size: var(--fs-cap); color: var(--ink2); }
 .wc-key > span { display: inline-flex; align-items: center; gap: 5px; }
 .wc-key .k { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
 .wc-key .k.done { background: var(--jade); } .wc-key .k.part { background: var(--jade-s); border: 1px solid var(--jade); } .wc-key .k.cur { background: var(--gold); } .wc-key .k.late { background: var(--rubric-s); border: 1px solid var(--rubric); }
-.wc-key-av .av { width: 15px; height: 15px; font-size: 8px; }
 /* the plan's small labels (their old small sizes: owner, 2026-11-27) */
 .wcal .wc-d { top: 4px; inset-inline-start: 6px; opacity: .75; }
 .wcal .wc-x .wc-d { opacity: .55; }
@@ -2179,22 +2132,16 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .wcal .wc-c small { line-height: 1.1; }
 .odd-k { font-size: .72rem; }
 .wl-avs i { font-size: .62rem; line-height: 20px; }
-.wch-h small, .wch-f { font-size: var(--fs-cap); }
+.wch-f { font-size: var(--fs-cap); }
 .wch-w { font-size: var(--fs-cap); min-height: 32px; display: inline-flex; align-items: center; }
-.ws-meta { color: var(--ink2); font-size: var(--fs-body); }
 .ws-prog { display: flex; align-items: center; gap: 10px; margin: 14px 0; }
 .ws-prog small { color: var(--ink2); white-space: nowrap; }
 /* book-p-1: two facts as two pieces 12px apart, no «•» beside an Arabic digit (the sheet, the chapter cards, the plan's
    «now» card) */
 .wsheet .pcs, .wch-f .pcs { display: inline-flex; flex-wrap: wrap; align-items: center; column-gap: 12px; }
-.wsheet .ws-meta.pcs { display: flex; }
 .wsheet .ws-prog .pcs { flex-wrap: nowrap; }
-.wc-now-pp { margin-inline-start: 12px; }
 /* book-r6-10: the card's words in one column: «الورد ٥  ص ١٧–٢٠», and in the list a quiet second line (what is left,
    who finished it); the list's rows line their faces up in one column after the pages */
-.wc-now-m { flex: 1; min-width: 0; display: grid; gap: 1px; }
-.wc-now-s { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: var(--fs-cap); font-weight: 600; color: var(--ink3); line-height: 1.4; }
-.wlist .wl-t { grid-template-columns: minmax(6.6em, max-content) minmax(0, 1fr); }
 /* book-r6-11: the rows before the calendar a little tighter, so a full second week shows above the tab bar at
    390×844 when the tab opens: smaller gaps between the back pill, the card, the tabs, the plan row, the now card and
    the view pill, and slimmer paddings in each; every one keeps its edge, its lip and 44px to the finger */
@@ -2205,8 +2152,6 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .bookpage .plan-head { margin-bottom: 8px; }
 .bookpage .plan-head .btn.sm { min-height: 34px; padding-block: 0; position: relative; }
 .bookpage .plan-head .btn.sm::after { content: ""; position: absolute; inset: -5px 0; }
-.bookpage .wc-now { min-height: 46px; padding-block: 4px; margin-bottom: 8px; }
-.bookpage .wc-now .star8 { --sz: 30px; }
 .bookpage .plan-views { padding: 3px; margin-bottom: 6px; }
 .bookpage .plan-views button { min-height: 38px; position: relative; }
 .bookpage .plan-views button::after { content: ""; position: absolute; inset: -3px -2px; }
@@ -4051,7 +3996,6 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .wch.done { opacity: .8; }
 .wch-h { display: flex; gap: 8px; align-items: center; font-weight: 800; font-size: var(--fs-body); text-align: start; width: 100%; color: var(--ink); }
 .wch-h span { flex: 1; min-width: 0; line-height: 1.5; }
-.wch-h small { color: var(--ink3); font-weight: 700; font-size: .78rem; white-space: nowrap; }
 .wch-ws { display: flex; gap: 6px; flex-wrap: wrap; }
 /* book-r2-15: who is in the chapter now, at the end of its portions' row */
 .wch-ws { align-items: center; }
@@ -4059,7 +4003,6 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 /* book-r3-8: a long chapter title takes the whole first line; its pages then drop under it, at the end */
 .wch-h { flex-wrap: wrap; row-gap: 2px; }
 .wch-h span { flex: 1 1 auto; }
-.wch-h small { margin-inline-start: auto; }
 .wch-w { padding: 3px 10px; border-radius: 10px; font-size: .78rem; font-weight: 700; background: var(--bg2); color: var(--ink2); }
 .wch-w.done { background: var(--jade-s); color: var(--jade-t); }
 .wch-w.now { background: var(--gold-s); color: var(--gold-t); box-shadow: inset 0 0 0 1.5px var(--gold); }
@@ -4972,8 +4915,8 @@ button.wm-c:hover { border-color: var(--line); }
 .hero .fcast.hero-fc > span { display: block; }
 .hero .fcast.hero-fc small { display: inline; font-size: inherit; }
 .hero-info { justify-content: center; }
-.bp-time, .plan-time, .ws-time, .pv-time { display: flex; gap: 6px; align-items: flex-start; line-height: 1.5; font-size: var(--fs-cap); color: var(--ink3); margin: 4px 0 0; }
-.bp-time .ic, .plan-time .ic, .ws-time .ic, .pv-time .ic { width: 15px; height: 15px; flex: none; margin-top: .2em; }
+.bp-time, .plan-time, .pv-time { display: flex; gap: 6px; align-items: flex-start; line-height: 1.5; font-size: var(--fs-cap); color: var(--ink3); margin: 4px 0 0; }
+.bp-time .ic, .plan-time .ic, .pv-time .ic { width: 15px; height: 15px; flex: none; margin-top: .2em; }
 .plan-time { margin: -4px 0 10px; }
 .settings .set-row input.set-num { flex: none; width: 84px; max-width: 84px; min-width: 0; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg2); color: inherit; font: inherit; text-align: center; }
 .first-celeb .first-ic { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: var(--gold-s); color: var(--gold-t); animation: spinIn .8s cubic-bezier(.2, 1.4, .4, 1) both; }
@@ -5814,7 +5757,6 @@ button.wm-c:hover { border-color: var(--line); }
 .rest-strip .pill { flex: none; min-height: 44px; }
 .wcal .wc-x.rest { border-radius: 12px; background: color-mix(in srgb, var(--sky-t) 11%, var(--card2)); border: 1px dashed color-mix(in srgb, var(--sky-t) 35%, transparent); }
 .wc-key .k.rest { background: color-mix(in srgb, var(--sky-t) 14%, var(--card2)); border: 1px dashed color-mix(in srgb, var(--sky-t) 45%, transparent); }
-.wl-off.rest { border-color: color-mix(in srgb, var(--sky-t) 40%, var(--line)); background: color-mix(in srgb, var(--sky-t) 8%, transparent); color: var(--ink2); }
 /* ---- round 37: «صفحات الكتاب» (range.js) ---- */
 .rg-help { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--r-md); background: var(--card2); border: 1px solid var(--line); color: var(--ink2); font-size: var(--fs-sm); line-height: 1.5; }
 .rg-help .ic { width: 17px; height: 17px; flex: none; margin-top: 2px; color: var(--lapis); }
@@ -6389,12 +6331,7 @@ button.wm-c:hover { border-color: var(--line); }
 .wsheet .hd-cov .hd-cr:is(.l2, .l3, .l4) .t { font-size: var(--fs-body); font-weight: 600; color: var(--ink2); }
 /* book-r7-4: the list's faces sit 8px after the pages they finished, with a small green ✓ before them («خلّصوه»), not
    in a column of their own in the middle of the row */
-.bookpage .wlist .wl-t { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; }
-.bookpage .wlist .wl-t > .wl-avs::before { content: "✓"; margin-inline-end: 3px; font: 800 12px/1 var(--f-ui); color: var(--jade-t); }
 /* book-r7-5: the now card is one line in every view: its pages, then (in the list) what is left of it, quiet */
-.bookpage .wc-now-m { display: flex; align-items: baseline; gap: 10px; }
-.bookpage .wc-now-t { flex: none; }
-.bookpage .wc-now-s { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* book-r7-8: 10px between the back pill «كتبنا» and the cover (its lip touched the cover's top edge) */
 .bookpage > .back { margin-bottom: 10px; }
 /* book-r7-9: «بدري بيوم» sits 8px after (6px gap + 2px) «فاضل ٣٥ دقيقة», one group at the start of the card's foot (it was alone at
@@ -6505,7 +6442,6 @@ button.wm-c:hover { border-color: var(--line); }
    tab bar at 390×844. Every row keeps its edge, lip and 44px to the finger */
 .bookpage > .bp-tabrow { margin-bottom: 8px; } /* c53-T10: 8px, the header's rhythm */
 .bookpage .plan-head { margin-bottom: 5px; }
-.bookpage .wc-now { margin-bottom: 6px; }
 /* ==== climb 53 round 4: the top card and «مين وصل فين» (c53-T13…) ==== */
 /* c53-T15: «الأوراد كلها» (the sheet and Today's card): no scrollbar under the grid (the browser's hidden, the slim
    track gone); only whole columns show: the step is about 24px, stretched a little by mxFit (v-home.js) so the view
@@ -6547,7 +6483,6 @@ button.wm-c:hover { border-color: var(--line); }
 /* ==== climb 53, the plan tab (plan-P-N, branch c53-plan) ==== */
 /* [P1] the portion now leads the tab; under it one quiet line about the whole plan: its pace at the start, the day it
    ends at the end (a flag); the planner's tools sit at the tab's foot (.plan-foot), still edged buttons with the lip */
-.bookpage .wc-now { margin-bottom: 8px; }
 .bookpage .plan-head { margin: 0 4px 8px; }
 .bookpage .plan-head p { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; }
 .bookpage .plan-head p b { font-size: var(--fs-sm); font-weight: 700; color: var(--ink2); }
@@ -6560,7 +6495,6 @@ button.wm-c:hover { border-color: var(--line); }
 .bookpage .wc-key { gap: 4px 10px; margin: 8px 2px 0; line-height: 1.35; }
 .bookpage .wc-key > span { gap: 4px; }
 /* [P3] the done ones' row comes after what is to come (list and chapters) */
-.wlist .wl-more + .wl-fold { margin-top: 6px; }
 /* [P4] the portion sheet's «عدّل الخطة» row is the planner's quiet door: same edged row with the lip, its icon tile
    grey (not the blue of an action) and its words in the second ink, so reading / «خلّصته» / «مجلس الورد» lead */
 .wsheet .ws-more summary { color: var(--ink2); font-weight: 600; }
@@ -6571,7 +6505,6 @@ button.wm-c:hover { border-color: var(--line); }
 .wch-h { flex-wrap: nowrap; align-items: flex-start; }
 .wch-h span { flex: 1 1 0; }
 .wch-h > .hd-i.l1 { margin-top: 6px; }
-.wch-h small { flex: none; margin-inline-start: 0; line-height: calc(var(--fs-body) * 1.5); }
 /* [P7] the calendar's day-off hint is one short line right under its key (it explains the tiles, not the button);
    the foot row is the same in all three views, 14px under what is above it */
 .bookpage .wc-key + .wc-off-h { margin: 6px 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -6580,7 +6513,6 @@ button.wm-c:hover { border-color: var(--line); }
 /* [P8] the tab reads today's row → the view pill → the view → one quiet foot: the plan's facts (pace, the day it ends,
    the pages a day that catch up) in 13px muted, then «عدّل الخطة» (and «قسّم على الفصول») with the day-off hint beside
    them; a hairline sets the foot apart as the planning part */
-.bookpage .wc-now { margin-bottom: 8px; }
 .bookpage .plan-foot { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin: 14px 0 14px; padding-top: 10px; border-top: 1px solid var(--line); }
 .plan-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin: 0 2px; font-size: 13px; line-height: 1.45; color: var(--ink3); }
 .plan-facts .plan-rate { font-weight: 600; }
@@ -6621,7 +6553,6 @@ button.wm-c:hover { border-color: var(--line); }
    then the portion chips and faces */
 .wch-r { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .wch-r > .bar { flex: 1 1 auto; min-width: 48px; }
-.wch-r > .wch-sp { flex: 1 1 auto; } /* [P19] a chapter not started has no empty bar: its pages at the start, the day it ends at the end */
 .wch-r > small { flex: none; font-size: 12px; line-height: 1.4; white-space: nowrap; }
 .wch-pp { color: var(--ink3); font-weight: 700; }
 .wch-fact { color: var(--ink2); font-weight: 600; }
