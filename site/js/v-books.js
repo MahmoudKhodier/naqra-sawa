@@ -161,11 +161,11 @@
     // and the bar says how far the book is (shelf-r1-1)
     const dd = w ? U.diffDays(U.today(), w.due) : 0;
     const when = !w ? '' : nLate ? L(`متأخر ${L.count(nLate, 'wird')}`, `${nLate} portion${nLate > 1 ? 's' : ''} behind`, `متأخر بـ${L.count(nLate, 'wird')}`)
-      : dd === 0 ? L('النهارده', 'today', 'اليوم') : dd === 1 ? L('بكرة', 'tomorrow', 'غدًا') : L.due(w.due);
+      : dd === 0 ? L('النهارده', 'today', 'اليوم') : dd === 1 ? L('بكرة', 'tomorrow', 'غدًا') : dd < 0 ? '' : L.due(w.due);
     return `<button class="rcard" data-go="book-${esc(b.id)}">
       ${V.cover(b, 'sm')}
       <span class="rc-b"><b class="t-title" dir="auto">${esc(b.title)}</b>${b.author && !now ? `<small dir="auto">${esc(b.author)}</small>` : ''}
-        <small class="rc-w">${ws.length ? (w ? `<span>${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`, `الورد ${L.num(w.n)}`)}</span> <span class="due rc-due${st === 'late' ? ' late' : dd === 0 ? ' now' : ''}">${when}</span>` : L('خلّصت الأوراد', 'All portions done', 'أنهيت الأوراد')) : L('لسه مفيش خطة', 'No plan yet', 'لا خطة بعد')}</small>
+        <small class="rc-w">${ws.length ? (w ? `<span>${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`, `الورد ${L.num(w.n)}`)}</span>${when ? ` <span class="due rc-due${st === 'late' ? ' late' : dd === 0 ? ' now' : ''}">${when}</span>` : ''}` : L('خلّصت الأوراد', 'All portions done', 'أنهيت الأوراد')) : L('لسه مفيش خطة', 'No plan yet', 'لا خطة بعد')}</small>
         <span class="rc-p">${V.bar(pct, pct >= 1 ? 'jade' : 'lapis')}<small>${L.num(Math.round(pct * 100))}${L.isAr() ? '٪' : '%'}</small></span>
         ${liveTag(readers)}</span>${/* a book being read opens its page: a quiet ‹ at the end of the title's line (shelf-r7-3);
           not beside the bar, which runs the card's width (shelf-r6-2) */ ''}${now ? icon('fwd', 'rc-go') : ''}
@@ -401,13 +401,14 @@
     const today = U.today();
     const when = f.date === today ? L('النهارده', 'today', 'اليوم') : f.date === U.addDays(today, 1) ? L('بكرة', 'tomorrow', 'غدًا') : L(L.dayShort(f.date), `on ${L.dayShort(f.date)}`, L.dayShort(f.date));
     const d = f.diff;
-    const cmp = d == null ? '' : d > 0 ? L(`بدري ${G.byDays(d)}`, `${G.byDays(d)} early`, `مبكرًا ${G.byDays(d)}`) : d === 0 ? L('في الميعاد', 'on plan', 'في الموعد') : d < -28 ? L('متأخر عن الخطة', 'behind the plan', 'متأخر عن الخطة') : L(`متأخر ${G.byDays(d)}`, `${G.byDays(d)} behind`, `متأخر ${G.byDays(d)}`);
     const done = L(`هتخلّصه ${when}`, `Done ${when}`, `ستنهيه ${when}`);
+    // after the plan's last day: the day itself (owner, 2026-12-08: «متأخر» is said once, in portions, on «اليوم»)
+    const cmp = d == null ? '' : d > 0 ? L(`بدري ${G.byDays(d)}`, `${G.byDays(d)} early`, `مبكرًا ${G.byDays(d)}`) : d === 0 ? L('في الميعاد', 'on plan', 'في الموعد') : done;
     // book-r6-1: the line holds two facts, the time left and how it sits with the plan (a small pill); the day it ends
     // is the same forecast, so it is a tap on the pill away (a toast, as Today's «🌴 إجازة» chip) and in its label.
     // With no plan to compare, the day itself stays.
     if (!cmp) return `<span class="bp-fc"><span>${done}</span></span>`;
-    const say = `${done}، ${cmp}`;
+    const say = d < 0 ? `${done}، ${L(`بعد آخر الخطة ${G.byDays(d)}`, `${G.byDays(d)} after the plan ends`, `بعد نهاية الخطة ${G.byDays(d)}`)}` : `${done}، ${cmp}`;
     return `<span class="bp-fc${d < 0 ? ' late' : ''}"><button type="button" class="bp-fc-p ${d > 0 ? 'ahead' : d === 0 ? 'on' : 'late'}" data-act="bp-fc" data-say="${esc(say)}" aria-label="${esc(say)}">${cmp}</button></span>`;
   }
   V.actions['bp-fc'] = (a) => U.toast(a.dataset.say);
@@ -567,7 +568,8 @@
       if (st === 'done' || st === 'late-done') return 'done';
       if (myCur && myCur.id === w.id) return st === 'late' ? 'cur late' : 'cur';
       if (st === 'late') return 'late';
-      if (st === 'pre' || st === 'skip') return st; // before I joined / skipped by my choice: grey, never red
+      // before I joined / skipped by my choice: grey, never red; unless I read some of it (owner, 2026-12-08)
+      if (st === 'pre' || st === 'skip') return U.rangesCountIn(G.seenOut(prog), w.from, w.to) ? 'part' : st;
       return U.rangesCountIn(G.seenOut(prog), w.from, w.to) ? 'part' : 'soon'; // read here or outside, as the ٪
     };
     return { myCur, prog, fins, cls };
@@ -656,8 +658,10 @@
   const wsWhen = (w, st, done) => {
     const [k, t] = done ? ['done', L('خلّصته ✓', 'Done ✓', 'أنهيته ✓')]
       : st === 'pre' || st === 'skip' ? [st, G.preText(st)]
+      : st === 'soon' && w.due < U.today() ? ['soon', L('على مهلك', 'At your pace', 'على مهلك')] // «على مهلي»: its day has gone by, never late
       : st === 'soon' ? ['soon', `${L.dayShort(w.start)}${w.due !== w.start ? ' – ' + L.dayShort(w.due) : ''}`]
-      : st === 'late' || U.diffDays(U.today(), w.due) <= 1 ? [st, dueDay(w.due)]
+      : st === 'late' ? [st, L('متأخر', 'Late', 'متأخر')] // one meaning of «متأخر» (owner, 2026-12-08): no count of days
+      : U.diffDays(U.today(), w.due) <= 1 ? [st, dueDay(w.due)]
       : [st, L(`لحد ${L.dayShort(w.due)}`, `until ${L.dayShort(w.due)}`, `حتى ${L.dayShort(w.due)}`)];
     return `<span class="wc-now-p ws-day ${k}">${t}</span>`;
   };

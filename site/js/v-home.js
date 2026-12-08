@@ -1021,8 +1021,8 @@
       html: `<div class="jsheet">
         <p class="js-lead">${lead}</p>
         <div class="js-opts" role="radiogroup">
-          ${tile(k1, V.star(L.num(grp.n), 'gold'), isCatch ? L('كمّل مع الحلقة من النهارده', 'Go on with the circle from today', 'أكمل مع الحلقة من اليوم') : L(`ابدأ مع الحلقة من الورد ${L.num(grp.n)}`, `Start with the circle at portion ${grp.n}`, `ابدأ مع الحلقة من الورد ${L.num(grp.n)}`), sub1, true)}
-          ${tile('slow', V.star(L.num(first.n), 'lapis'), isCatch ? L('الحق اللي فاتني على مهلي', 'Catch up at my own pace', 'ألحق ما فاتني على مهلي') : L('ابدأ من الأول على مهلي', 'Start from the beginning at my pace', 'ابدأ من الأول على مهلي'), line, false)}
+          ${tile(k1, V.star(L.num(grp.n), 'gold'), isCatch ? L('كمّل مع الحلقة من النهارده', 'Go on with the circle from today', 'أكمل مع الحلقة من اليوم') : L(`ابدأ مع الحلقة من الورد ${L.num(grp.n)}`, `Start with the circle at portion ${grp.n}`, `ابدأ مع الحلقة من الورد ${L.num(grp.n)}`), sub1, isCatch)}
+          ${tile('slow', V.star(L.num(first.n), 'lapis'), isCatch ? L('الحق اللي فاتني على مهلي', 'Catch up at my own pace', 'ألحق ما فاتني على مهلي') : L('ابدأ من الأول على مهلي', 'Start from the beginning at my pace', 'ابدأ من الأول على مهلي'), line, !isCatch)}
         </div>
         <p class="err-t js-err" role="alert" hidden></p>
         <div class="row-btns end"><button class="btn big full js-go">${L('يلا بينا', "Let's go", 'هيا بنا')}</button></div>
@@ -1039,7 +1039,8 @@
           }
           const go = e.target.closest('.js-go');
           if (!go || go.disabled) return;
-          const k = (body.querySelector('.js-o.on') || {}).dataset.k || k1;
+          // joining: «من الأول على مهلي» is ticked (owner, 2026-12-08: nobody should start a book from its middle by default)
+          const k = (body.querySelector('.js-o.on') || {}).dataset.k || (isCatch ? k1 : 'slow');
           const err = body.querySelector('.js-err');
           const at = U.nowIso();
           const data = { from: k === 'slow' ? { k, at } : { k, w: grp.id, n: grp.n, at } };
@@ -1205,7 +1206,10 @@
     if (uid !== S.me && D.canWrite()) {
       items.unshift({ ic: 'clap', t: L('ابعت تشجيع 👏', 'Send a cheer 👏', 'أرسل تشجيعًا 👏'), fn: () => V.poke(uid, 'cheer', { b: a.dataset.b, wid: a.dataset.w }) });
       const p = D.prog(a.dataset.b, uid);
-      if (!(p && p.done && p.done[a.dataset.w])) items.splice(1, 0, { ic: 'hand', t: L('ابعت تذكير بالورد 👋', 'Send a reminder 👋', 'أرسل تذكيرًا بالورد 👋'), fn: () => V.poke(uid, 'poke', { b: a.dataset.b, wid: a.dataset.w }) });
+      const bk = S.books.get(a.dataset.b);
+      const ww = bk && G.wirds(bk).find((x) => x.id === a.dataset.w);
+      const ws0 = ww ? G.wirdStatus(bk, ww, uid) : '';
+      if (!(p && p.done && p.done[a.dataset.w]) && (ws0 === 'late' || ws0 === 'now')) items.splice(1, 0, { ic: 'hand', t: L('ابعت تذكير بالورد 👋', 'Send a reminder 👋', 'أرسل تذكيرًا بالورد 👋'), fn: () => V.poke(uid, 'poke', { b: a.dataset.b, wid: a.dataset.w }) });
     }
     V.menu(items);
   };

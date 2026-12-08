@@ -183,10 +183,11 @@ const raceAll = async (p) => {
       const box = await h.$eval('.jsheet .js-o', (e) => e.getBoundingClientRect().height);
       assert(box >= 44, 'tile height ' + box);
       await pics(h, 'joiner-sheet', '.sheet');
-      // the choice moves to the second tile and back
-      await h.click('.jsheet .js-o[data-k="slow"]');
-      assert(await h.$('.jsheet .js-o[data-k="slow"].on[aria-checked="true"]'), 'second tile not chosen');
+      // «من الأول على مهلي» is ticked (owner, 2026-12-08); the choice moves to the first tile and back
+      assert(await h.$('.jsheet .js-o[data-k="slow"].on[aria-checked="true"]'), '«على مهلي» not ticked by default');
       await h.click('.jsheet .js-o[data-k="join"]');
+      assert(await h.$('.jsheet .js-o[data-k="join"].on[aria-checked="true"]'), 'first tile not chosen');
+      await h.click('.jsheet .js-o[data-k="slow"]');
       // not chosen yet: closed with ✕, nothing stored; it doesn't come back on this phone
       await closeAll(h);
       const from = await h.evaluate((id) => (window.A.D.prog(id) || {}).from || null, bookId);
@@ -263,6 +264,8 @@ const raceAll = async (p) => {
 
     await step('She picks «ابدأ مع الحلقة من الورد ٥» (from the sheet): stored in her progress, Today is portion 5, every phone paints the same', async () => {
       await h.evaluate((id) => window.A.V.joinSheet(id, 'join'), bookId);
+      await h.waitForSelector('.jsheet .js-o[data-k="slow"].on');
+      await h.click('.jsheet .js-o[data-k="join"]');
       await h.waitForSelector('.jsheet .js-o[data-k="join"].on');
       await h.click('.jsheet .js-go');
       await until(h, 'stored', (id) => ((window.A.D.prog(id) || {}).from || {}).k === 'join', bookId);

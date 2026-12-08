@@ -300,6 +300,8 @@ const homeOn = async (p, id, cid) => {
       await go(b, 'books', '#screen .books');
       await b.waitForSelector(`.lib-others.open .lx-join[data-b="${B2}"]`);
       await b.click(`.lib-others .lx-join[data-b="${B2}"]`);
+      await b.waitForSelector('.jsheet .js-o[data-k="slow"].on'); // «من الأول على مهلي» is ticked (owner, 2026-12-08)
+      await b.click('.jsheet .js-o[data-k="join"]');
       await b.waitForSelector('.jsheet .js-o[data-k="join"].on');
       const title = (await b.textContent('.jsheet-s .sh-head')).replace(/\s+/g, ' ');
       assert(title.includes(TI.B2) && /معاهم/.test(title), 'title: ' + title);

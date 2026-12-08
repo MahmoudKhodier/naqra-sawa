@@ -685,16 +685,20 @@
     const jd = G.joinDay(book, uid);
     const key = book.id + '|' + uid;
     const rd = G.reads(book, uid);
+    const td = U.today();
     const m = startMemo.get(key);
-    if (m && m.ws === ws && m.p === p && m.jd === jd && m.rd === rd) return m.r;
+    if (m && m.ws === ws && m.p === p && m.jd === jd && m.rd === rd && m.td === td) return m.r;
     if (!rd) {
       // a book this member doesn't read: none of its portions are theirs (grey «قبل ما تنضم», never late)
       const r = { pre: ws.length, i: ws.length, k: 'out', at: '' };
-      startMemo.set(key, { ws, p, jd, rd, r });
+      startMemo.set(key, { ws, p, jd, rd, td, r });
       return r;
     }
     let pre = 0;
-    if (jd) while (pre < ws.length && ws[pre].due < jd) pre++;
+    // the portion due on the day I joined is mine to read if I like, never late (owner, 2026-12-08, council-latejoin):
+    // that day it is Today's portion as for everyone; undone, it greys «قبل ما تنضم» the next day, and my first day
+    // to keep is the next portion's
+    if (jd) while (pre < ws.length && (ws[pre].due < jd || (ws[pre].due === jd && jd < td))) pre++;
     const f = (p && p.from) || null;
     let i = pre, k = '';
     if (f && (f.k === 'join' || f.k === 'catch')) {
@@ -711,9 +715,14 @@
       k = f.k;
       i = Math.max(pre, j);
       if (k === 'join') pre = i;
-    } else if (f && f.k === 'slow') k = 'slow';
+    } else if (f && f.k === 'slow') {
+      // «على مهلي» (owner, 2026-12-08): from the first portion at my pace, with no days to keep, so nothing of mine is
+      // ever late (no red, no «متأخر», no nudge, not counted in «الحلقة متأخرة»); the catch-up line is the only pace
+      k = 'slow';
+      i = ws.length;
+    }
     const r = { pre, i, k, at: (f && f.at) || '' };
-    startMemo.set(key, { ws, p, jd, rd, r });
+    startMemo.set(key, { ws, p, jd, rd, td, r });
     return r;
   };
   const idxOf = (ws, w) => (ws.indexOf(w) >= 0 ? ws.indexOf(w) : ws.findIndex((x) => x.id === w.id));
@@ -828,7 +837,7 @@
       // before they joined: 'pre' («قبل ما تنضم»); skipped by their choice: 'skip' («فوّتها»); both grey, never red
       const s = G.startOf(book, uid);
       const j = idxOf(G.wirds(book), w);
-      if (j >= 0 && j < s.i) return j < s.pre ? 'pre' : 'skip';
+      if (j >= 0 && j < s.i) return j < s.pre ? 'pre' : s.k === 'slow' ? 'soon' : 'skip'; // «على مهلي»: not read yet, no more
       return 'late';
     }
     if (w.start <= t) return 'now';

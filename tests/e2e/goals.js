@@ -203,8 +203,10 @@ async function pickOpt(p, act, v) {
       const want = await p.evaluate(() => 'هتخلّصه ' + window.A.L.dayShort(window.A.U.addDays(window.A.U.today(), 24)));
       const fc = await fcAll(p);
       assert(fc.includes(want), 'forecast: ' + fc + ' / want ' + want);
-      assert(!(await text(p, '.bp-fc')).includes(want), 'the day on the card line: ' + (await text(p, '.bp-fc')));
-      assert(fc.includes('متأخر بـ٢٠ يوم') && !fc.includes('تلحقك'), 'compare: ' + fc);
+      // behind the plan: the pill is the day itself, its toast says how far past the plan's end (owner, 2026-12-08:
+      // «متأخر» is said once, in portions)
+      assert((await text(p, '.bp-fc')).includes(want), 'the day on the card pill: ' + (await text(p, '.bp-fc')));
+      assert(fc.includes('بعد آخر الخطة بـ٢٠ يوم') && !fc.includes('متأخر') && !fc.includes('تلحقك'), 'compare: ' + fc);
       // the pages a day that catch up: the end of «الأوراد»'s quiet foot (climb 53 P8; was «التقدّم»)
       await p.evaluate((b) => window.A.V.go('book-' + b, { tab: 'plan' }), bookId);
       const cu = await text(p, '.plan-foot .plan-cu');

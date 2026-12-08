@@ -310,6 +310,10 @@
     const d = a.dataset && a.dataset.d;
     const b = a.dataset && a.dataset.b ? S.books.get(a.dataset.b) : null;
     if (!d || !canEdit() || d < Off.pastFrom() || G.isOff(d, b ? G.bookOffCfg(b) : G.offCfg())) return;
+    // a day gone by whose portion the others marked: only I am behind, and moving everyone's plan is not the answer
+    // (owner, 2026-12-08)
+    const lw = b && a.dataset && a.dataset.w && G.wirds(b).find((x) => x.id === a.dataset.w);
+    if (lw && d < U.today() && G.wirdStatus(b, lw) === 'late' && G.readers(b).some((u) => u !== S.me && ((D.prog(b.id, u) || {}).done || {})[lw.id])) return;
     const api = V.sheets[V.sheets.length - 1];
     if (!api || !api.body) return;
     const row = document.createElement('div');
