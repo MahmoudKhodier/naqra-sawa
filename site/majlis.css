@@ -103,6 +103,9 @@
    two faces under 360px (+N then counts the third) */
 .bp-bar > .bp-who { margin: 0; margin-inline-start: auto; padding-inline: 8px; }
 .bp-bar > .bp-who > .ic { width: 20px; height: 20px; color: var(--lapis); }
+/* the back pill keeps one line beside the two pills (English «Our books» at 360px): its word shortens instead */
+.bp-bar > .back { min-width: 0; }
+.bp-bar > .back > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .bp-who .bp-who-m2 { display: none; }
 @media (max-width: 359px) {
   .bp-who .rf-avs > .av:nth-child(3), .bp-who .bp-who-m3 { display: none; }
