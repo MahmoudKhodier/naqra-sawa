@@ -578,11 +578,12 @@ async function addHead(p, page, y) {
       let cards = await path();
       assert(cards.length === 4, 'cards: ' + JSON.stringify(cards));
       for (const c of cards) {
-        const [f, t] = c.pp.match(/\d+/g).map(Number);
+        const [f, t = f] = c.pp.match(/\d+/g).map(Number);
         assert(t >= f, 'upside-down pages: ' + JSON.stringify(c));
       }
       const on3 = cards.filter((c) => /الفصل الرابع|الفصل الخامس/.test(c.t));
-      assert(on3.length === 2 && on3.every((c) => /3.3/.test(c.pp) && c.ws.length === 1 && /الورد ٢/.test(c.ws[0])), 'page 3 chapters: ' + JSON.stringify(on3));
+      assert(/^ص 3$/.test(on3[0].pp.trim()), "a one-page chapter says one page («ص ٣», not «ص ٣–٣»): " + on3[0].pp);
+      assert(on3.length === 2 && on3.every((c) => /ص 3(?!\d)/.test(c.pp) && c.ws.length === 1 && /الورد ٢/.test(c.ws[0])), 'page 3 chapters: ' + JSON.stringify(on3));
       if (!seen3) assert(on3.every((c) => !c.done), 'done before page 3 was read: ' + JSON.stringify(on3));
       // reading page 3: «خلّصت «الفصل الخامس…» 🎉» once (both chapters on it are done; the later one's name)
       await a.evaluate((id) => window.A.R.open(id, { page: 3 }), bookId);

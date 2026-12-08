@@ -509,7 +509,7 @@
         const k = cls(w);
         return `<button class="wch-w ${k === 'done' ? 'done' : k.startsWith('cur') ? 'now' : k.includes('late') ? 'late' : ''}" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${k === 'done' ? '✓ ' : ''}${L('الورد', 'Portion', 'الورد')} ${L.num(w.n)}</button>`;
       };
-      const pp = `${L('ص', 'p.')} ${L.num(c.p)}–${L.num(end)}`;
+      const pp = `${L('ص', 'p.')} ${L.num(c.p)}${end > c.p ? `–${L.num(end)}` : ''}`; // one page: «ص ٣», not «ص ٣–٣»
       const row = now
         ? `<div class="wch-r"><small class="wch-pp">${pp}</small>${V.bar(read / total, doneAll ? 'jade' : 'lapis')}${fact ? `<small class="wch-fact">${fact}</small>` : ''}</div>`
         : `<p class="wch-m"><span class="wch-pp">${pp}</span>${fact ? `<span class="wch-fact">${fact}</span>` : ''}</p>`;
@@ -1186,7 +1186,7 @@
     const cur = V.state.opts.nc || '';
     V.menu(
       [{ ic: cur ? 'blank' : 'check', cls: cur ? '' : 'on', t: L('كل الفصول', 'All chapters', 'كل الفصول'), fn: () => notesOpts(b.id, { nc: '' }) }].concat(
-        chs.map((x) => ({ ic: cur === x.c.id ? 'check' : 'blank', cls: cur === x.c.id ? 'on' : '', t: `${esc(A.Hd.title(x.c))} <small>${L('ص', 'p.')} ${L.num(x.from)}–${L.num(x.to)}</small>`, fn: () => notesOpts(b.id, { nc: x.c.id }) })),
+        chs.map((x) => ({ ic: cur === x.c.id ? 'check' : 'blank', cls: cur === x.c.id ? 'on' : '', t: `${esc(A.Hd.title(x.c))} <small>${L('ص', 'p.')} ${L.num(x.from)}${x.to > x.from ? `–${L.num(x.to)}` : ''}</small>`, fn: () => notesOpts(b.id, { nc: x.c.id }) })),
       ),
       L('ملاحظات فصل', 'Notes of a chapter', 'ملاحظات فصل'),
     );
