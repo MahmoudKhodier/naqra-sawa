@@ -663,19 +663,8 @@
     const ws = G.wirds(book);
     const s = G.span(book);
     if (!ws.length || s.set) return null;
-    // started with the circle at a later portion (joined late, «ابدأ معاهم»): the first portion's pages aren't mine to
-    // fill; «على مهلي» reads from the first one
-    const f = p.from;
-    if (f && (f.k === 'join' || f.k === 'catch') && ws.findIndex((w) => w.id === f.w) > 0) return null;
-    const uid = p.u || S.me;
-    const so = G.startOf(book, uid);
-    if (so.k === 'join' || so.k === 'catch') {
-      if (so.i > 0) return null;
-    } else if (so.k !== 'slow') {
-      // joined after the first portion was due (on its day it is still mine: G.startOf)
-      const jd = G.joinDay(book, uid);
-      if (jd && ws[0].due && ws[0].due < jd) return null;
-    }
+    // a member who joined late counts them too when they read the first portion anyway (owner, 2026-12-08: the reading
+    // inside it below is the proof; one who started with the circle later has none there)
     const lo = Math.max(s.from, ws[0].from);
     const hi = ws[0].to;
     const cap = Math.min(12, Math.max(4, Math.round(s.n / 10)));

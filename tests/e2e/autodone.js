@@ -114,7 +114,7 @@ const read = (p, id, r) => p.evaluate(([b, r]) => window.A.D.saveProg(b, (c) => 
         const late = { seen: [[3, 4]], from: { k: 'join', w: G.wirds(b)[1].id } };
         return [F(b, { seen: [[9, 12]] }), F(b, { seen: [[2, 3]] }), F(b, { seen: [[3, 3]] }), F(b, { seen: [[1, 4]] }), F(b, { seen: [[3, 4]], frontOff: 1 }), F(b, { seen: [], doneP: [[3, 4]] }), F(b, { seen: [[1, 1], [3, 4]] }), F(b, late)];
       }, bookId);
-      const want = [null, [1, 1], null, null, null, null, [1, 2], null];
+      const want = [null, [1, 1], null, null, null, null, [1, 2], [1, 2]];
       assert(JSON.stringify(r) === JSON.stringify(want), 'frontRead: ' + JSON.stringify(r));
       return JSON.stringify(r);
     });
