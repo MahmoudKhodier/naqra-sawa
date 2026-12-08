@@ -446,6 +446,8 @@
         : L('مساحة صورك خلصت (٥٠ ميجا). امسح صور قديمة من «صوري» وجرّب تاني.', 'Your picture space is full (50 MB). Delete some old ones from “My pictures” and try again.', 'امتلأت مساحة صورك (٥٠ ميغابايت). احذف صورًا قديمة من «صوري» وحاول مرة أخرى.');
   const offMsg = () => L('محتاج إنترنت عشان الصور تتبعت. هتفضل مستنية هنا.', 'Pictures need the internet to send. They will wait here.', 'تحتاج الصور إلى الإنترنت لتُرسَل. ستبقى هنا بانتظارك.');
   const goneMsg = () => L('الصور مش متاحة دلوقتي. جرّب بعدين.', "Pictures aren't available right now. Try later.", 'الصور غير متاحة الآن. حاول لاحقًا.');
+  // the circle's owner and admins have no day cap (pics_usage says dayFree): the last answer, for sendErr's wording
+  let dayFree = false;
   /* Before sending n pictures of these sizes: null if it fits, else the friendly reason. */
   const preCheck = async (n, bytes, mine) => {
     let u;
@@ -455,7 +457,8 @@
       return e && e.code === 'unavailable' ? goneMsg() : offMsg();
     }
     if (!u) return null;
-    if (u.today + n > u.dayMax) return capMsg('day', Math.max(0, u.dayMax - u.today));
+    dayFree = !!u.dayFree;
+    if (!dayFree && u.today + n > u.dayMax) return capMsg('day', Math.max(0, u.dayMax - u.today));
     if (mine ? u.mine + bytes > u.mineMax : u.bytes + bytes > u.max) return capMsg(mine ? 'mine' : 'circle');
     return null;
   };
@@ -463,7 +466,9 @@
     e && e.code === 'unavailable'
       ? goneMsg()
       : e && e.code === 'denied'
-        ? L('السيرفر رفض الصور: يمكن عدّيت ٣٠ صورة النهارده أو المساحة خلصت.', 'The server refused the pictures: maybe 30 today already, or no space left.', 'رفض الخادم الصور: ربما تجاوزت ٣٠ صورة اليوم أو امتلأت المساحة.')
+        ? dayFree
+          ? L('السيرفر رفض الصور: يمكن المساحة خلصت.', 'The server refused the pictures: maybe no space left.', 'رفض الخادم الصور: ربما امتلأت المساحة.')
+          : L('السيرفر رفض الصور: يمكن عدّيت ٣٠ صورة النهارده أو المساحة خلصت.', 'The server refused the pictures: maybe 30 today already, or no space left.', 'رفض الخادم الصور: ربما تجاوزت ٣٠ صورة اليوم أو امتلأت المساحة.')
         : L('الصور مااتبعتتش. اتأكد من النت وجرّب تاني — لسه هنا.', "The pictures weren't sent. Check your connection and try again — they're still here.", 'لم تُرسل الصور. تأكد من اتصالك وحاول مرة أخرى — ما زالت هنا.');
 
   /* ---------- the tray in a thread's composer (state, not DOM: redraws keep it) ---------- */

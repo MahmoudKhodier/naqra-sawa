@@ -68,9 +68,12 @@
   const goneMsg = () => L('الرسايل الصوتية مش متاحة دلوقتي. جرّب بعدين.', "Voice messages aren't available right now. Try later.", 'الرسائل الصوتية غير متاحة الآن. حاول لاحقًا.');
   const dayMsg = () => L('خلّصت النهارده: ٣٠ صورة ورسالة صوتية في اليوم. جرّب بكرة.', "You've used today's 30 pictures and voice messages. Try tomorrow.", 'استهلكت حدّ اليوم: ٣٠ صورة ورسالة صوتية في اليوم. حاول غدًا.');
   const fullMsg = () => L('مساحة الصور والصوت في الحلقة خلصت (٢٠٠ ميجا). اطلب من صاحب الحلقة أو المشرف يمسح حاجات قديمة.', "The circle's space for pictures and voice is full (200 MB). Ask the owner or an admin to delete some old ones.", 'امتلأت مساحة الصور والصوت في الحلقة (٢٠٠ ميغابايت). اطلب من صاحب الحلقة أو المشرف حذف بعض القديم.');
+  let dayFree = false; // the circle's owner and admins have no day cap (pics_usage says dayFree)
   const sendErr = (e) =>
     e && e.code === 'unavailable'
       ? goneMsg()
+      : e && e.code === 'denied' && dayFree
+        ? L('السيرفر رفض الرسالة الصوتية: يمكن المساحة خلصت.', 'The server refused the voice message: maybe no space left.', 'رفض الخادم الرسالة الصوتية: ربما امتلأت المساحة.')
       : e && e.code === 'denied'
         ? L('السيرفر رفض الرسالة الصوتية: يمكن عدّيت ٣٠ صورة ورسالة صوتية النهارده، أو المساحة خلصت.', 'The server refused the voice message: maybe 30 pictures and voice messages today already, or no space left.', 'رفض الخادم الرسالة الصوتية: ربما تجاوزت ٣٠ صورة ورسالة صوتية اليوم، أو امتلأت المساحة.')
         : L('الرسالة الصوتية مااتبعتتش. اتأكد من النت وجرّب تاني — لسه هنا.', "The voice message wasn't sent. Check your connection and try again — it's still here.", 'لم تُرسل الرسالة الصوتية. تأكد من اتصالك وحاول مجددًا — ما زالت هنا.');
@@ -254,7 +257,8 @@
       U.toast(e && e.code === 'unavailable' ? goneMsg() : offMsg(), 'warn');
       return false;
     }
-    if (u && u.today + 1 > u.dayMax) return U.toast(dayMsg(), 'warn'), false;
+    dayFree = !!(u && u.dayFree);
+    if (u && !dayFree && u.today + 1 > u.dayMax) return U.toast(dayMsg(), 'warn'), false;
     if (u && u.bytes + st.blob.size > u.max) return U.toast(fullMsg(), 'warn'), false;
     // «المجلس»: the box's tag as it is now (majlis.js: b and ch for older apps, ref for the tag), as a text message
     const to = st.mj && V.mjWhere ? V.mjWhere(st.key) : { b: st.b, ch: st.ch, ref: null };

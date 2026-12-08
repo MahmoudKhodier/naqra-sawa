@@ -727,8 +727,8 @@ select t.lives($$select t.pic_up(n, s) from (values
                    (t.pc('cU', 'bu', 'L', 'u-0002.webp'), 200), (t.pc('cU', 'bu', 'L', 'u-0002_t.webp'), 20),
                    (t.pp('cU', 'L', 'u-0003.webp'), 500), (t.pp('cU', 'L', 'u-0003_t.webp'), 50)) v (n, s)$$,
                'pics usage: (setup) L uploads 2 circle and 1 private picture');
-select t.is(pics_usage(t.id('cU')), '{"bytes": 330, "max": 209715200, "mine": 550, "mineMax": 52428800, "today": 3, "dayMax": 30}'::jsonb,
-            'pics usage: bytes (circle only), mine (private), today (full pictures, private included)');
+select t.is(pics_usage(t.id('cU')), '{"bytes": 330, "max": 209715200, "mine": 550, "mineMax": 52428800, "today": 3, "dayMax": 1000000, "dayFree": true}'::jsonb,
+            'pics usage: bytes (circle only), mine (private), today (full pictures, private included); the owner has no day cap');
 commit;
 update storage.objects set created_at = public.pic_day_start() - interval '1 hour'
  where bucket_id = 'pics' and name = t.pc('cU', 'bu', 'L', 'u-0002.webp');
@@ -1322,4 +1322,42 @@ select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ')
 select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'po-pin2', t.pn('bkOld', 'K', 'po-pin2'))$$,
                'pics pin: (setup) K posts a picture there');
 select t.throws($$select doc_merge(t.id('cQ'), 'pics', 'po-pin2', '{"pin": true}')$$, '42501', 'pics pin: … nor pin it afterwards');
+commit;
+
+-- =====================================================================
+-- the owner and admins have no day cap (20261208000000_pics_owner_free.sql): at the upload (30 pictures, 60 files)
+-- and at the backstop (pic_admit); a plain member keeps the 30; the circle's 200 MB still holds for the owner
+-- =====================================================================
+insert into public.pic_admits (uid, circle_id, kind) select t.id(w), t.id('cQ'), 'c' from unnest(array['A', 'D', 'K']) w, generate_series(1, 30);
+begin;
+select t.login('A');
+select t.is(pics_usage(t.id('cQ')) -> 'dayFree', 'true'::jsonb, 'pics free day: the owner''s pics_usage says dayFree');
+select t.ok((pics_usage(t.id('cQ')) ->> 'dayMax')::int >= 1000000, 'pics free day: … and a dayMax no one reaches (apps from before dayFree)');
+select t.ok((pics_usage(t.id('cQ')) ->> 'today')::int >= 30, 'pics free day: (setup) the owner is at 30 today');
+select t.lives($$select t.pic_up(t.pc('cQ', 'bk1', 'A', 'fo-' || lpad(g::text, 4, '0') || s || '.webp'), 100)
+                   from generate_series(1, 35) g, unnest(array['', '_t']) s$$,
+               'pics free day: the owner uploads 35 more pictures (70 files) in a day');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'fo-0001', t.pd('bk1', 'A', 'fo-0001'))$$,
+               'pics free day: … and its doc passes the backstop past 30');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'data/users/' || t.v('A') || '/my/pics', 'fo-p01', t.ppx('cQ', 'A', 'fo-p01'))$$,
+               'pics free day: … a «صوري» picture too');
+select t.ok((pics_usage(t.id('cQ')) ->> 'today')::int >= 36, 'pics free day: today still counts them');
+select t.throws($$select t.pic_up(t.pc('cQ2', 'bq', 'A', 'own-002.webp'), 1)$$, '42501', 'pics free day: the circle''s 200 MB still holds for the owner');
+commit;
+begin;
+select t.login('D');
+select t.is(pics_usage(t.id('cQ')) -> 'dayFree', 'true'::jsonb, 'pics free day: an admin has no day cap either');
+select t.lives($$select t.pic_up(t.pc('cQ', 'bk1', 'D', 'fd-0001' || s || '.webp'), 100) from unnest(array['', '_t']) s$$,
+               'pics free day: the admin uploads a 31st picture');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'fd-0001', t.pd('bk1', 'D', 'fd-0001'))$$,
+               'pics free day: … and its doc passes the backstop');
+commit;
+begin;
+select t.login('K');
+select t.ok(pics_usage(t.id('cQ')) ->> 'dayMax' = '30' and pics_usage(t.id('cQ')) -> 'dayFree' is null,
+            'pics free day: a plain member keeps the 30 (no dayFree)');
+select t.throws($$select t.pic_up(t.pc('cQ', 'bk1', 'K', 'fk-0001.webp'), 100)$$, '42501', 'pics free day: a plain member at 30 is refused at the upload');
+select t.lives($$select t.pdx('cQ', 'bk1', 'K', 'fk-0002')$$, 'pics free day: (setup) the member''s files past the policy');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'pics', 'fk-0002', t.pd('bk1', 'K', 'fk-0002'))$$, '42501',
+                'pics free day: … and at the backstop', '%30 pictures%');
 commit;

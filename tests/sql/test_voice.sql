@@ -208,6 +208,22 @@ select t.throws($$select t.vins('vk-msg-0004', t.vm('vk-msg-0004', 'bkV', 'VK'))
 select t.throws($$select t.pic_up(t.pc('cV', 'bkV', 'VK', 'vk-pic-0001.webp'), 1000)$$, '42501', 'voice day: a picture after it is refused too');
 commit;
 
+-- the owner and admins have no day cap (20261208000000_pics_owner_free.sql)
+select t.set('vdMax', coalesce(max(id), 0)::text) from public.pic_admits where uid = t.id('VD');
+insert into public.pic_admits (uid, circle_id, kind) select t.id(w), t.id('cV'), 'c' from unnest(array['VA', 'VD']) w, generate_series(1, 30);
+begin;
+select t.login('VA');
+select t.lives($$select t.pic_up(t.pc('cV', 'bkV', 'VA', 'va-msg-0031.webm'), 1000)$$, 'voice free day: the owner at 30 uploads a voice file');
+select t.lives($$select t.vins('va-msg-0031', t.vm('va-msg-0031', 'bkV', 'VA'))$$, 'voice free day: … and sends it (the 31st)');
+commit;
+begin;
+select t.login('VD');
+select t.lives($$select t.pic_put(t.pc('cV', 'bkV', 'VD', 'vd-msg-0031.webm'), 1000)$$, 'voice free day: (setup) the admin''s file past the policy');
+select t.lives($$select t.vins('vd-msg-0031', t.vm('vd-msg-0031', 'bkV', 'VD'))$$, 'voice free day: an admin at 30 sends a note too');
+commit;
+-- VD's day back as it was (the _c test below counts VD's admissions)
+delete from public.pic_admits where uid = t.id('VD') and id > t.v('vdMax')::bigint;
+
 -- =====================================================================
 -- 6. the circle's 200 MB, with the pictures
 -- =====================================================================

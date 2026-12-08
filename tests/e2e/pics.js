@@ -910,14 +910,10 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
       await setTheme(a, 'light');
     });
 
-    await step('The 30-a-day cap: pictures 1–30 of the day go in; the 31st is refused at the upload, and its doc (files put in past the policy) at the backstop; deleting gives no slot back at either; the tray says so before sending', async () => {
-      // every picture A made today counts, the deleted ones and «صوري»'s too
-      const u0 = await a.evaluate(() => window.A.P.pics.usage());
-      assert(u0.today >= 18 && u0.today < 30 && u0.dayMax === 30, 'today: ' + JSON.stringify(u0));
-      const left = 30 - u0.today;
-      // the rest straight through the API: two tiny files and a picture doc each → 30, then one more
-      const run = (from, n, past) =>
-        a.evaluate(async ([cid, bid, me, from, n, past]) => {
+    await step('The 30-a-day cap: the owner has none (dayFree: past 30 at the upload and at the doc); a member (B): the 30th goes in, the 31st is refused at the upload, and its doc (files put in past the policy) at the backstop; deleting gives no slot back at either; the tray says so before sending', async () => {
+      // pictures straight through the API on page p: two tiny files and a picture doc each
+      const run = (p, uid, from, n, past) =>
+        p.evaluate(async ([cid, bid, me, from, n, past]) => {
           const c = document.createElement('canvas');
           c.width = c.height = 8;
           const blob = await new Promise((res) => c.toBlob(res, 'image/webp', 0.8));
@@ -940,51 +936,82 @@ const lastMsg = (p, bid) => p.evaluate((b) => {
             }
           }
           return out;
-        }, [cid, bid, uidA, from, n, past]);
+        }, [cid, bid, uid, from, n, past]);
       // the files of a picture put in past the upload policy, as a signed upload URL writes them
-      const putPast = async (i) => {
+      const putPast = async (uid, i) => {
         for (const sfx of ['', '_t'])
           await sql(env, "insert into storage.objects (bucket_id, name, owner, metadata) values ('pics', $1, $2, '{\"size\": 60}') on conflict do nothing",
-            [`${cid}/${bid}/${uidA}/capx${String(i).padStart(4, '0')}${sfx}.webp`, uidA]);
+            [`${cid}/${bid}/${uid}/capx${String(i).padStart(4, '0')}${sfx}.webp`, uid]);
       };
-      const r = await run(0, left + 1);
-      // the 31st: refused at the upload already (the pictures admitted today count there too)…
-      assert(r.slice(0, left).every((x) => x === 'ok') && /^file:/.test(r[left]), 'pictures: ' + r.join(','));
-      // …and its doc, with its files put in past the policy, at the doc
-      await putPast(left);
-      const rp = await run(left, 1, true);
-      assert(rp[0] === 'doc:refused', 'the 31st doc with its files: ' + rp.join(','));
-      // deleting two of them gives nothing back, at the upload or at the doc
-      await a.evaluate(async () => {
-        const mine = [...window.A.S.pics.values()].filter((p) => /^capx000[01]$/.test(p.id));
-        await window.A.Pics.remove(mine);
-      });
-      const r2 = await run(100, 1);
-      assert(/^file:/.test(r2[0]), 'after deleting, the upload: ' + r2.join(','));
-      await putPast(100);
-      const r3 = await run(100, 1, true);
-      assert(r3[0] === 'doc:refused', 'after deleting, the doc: ' + r3.join(','));
-      const u1 = await a.evaluate(() => window.A.P.pics.usage());
-      assert(u1.today >= 30, 'usage after deleting: ' + JSON.stringify(u1));
-      // the tray: sending says «٣٠ صورة ورسالة صوتية في اليوم» (pictures and voice share the 30) and keeps the pictures
+      // pictures admitted by hand, up to `to` today
+      const fill = async (p, uid, to) => {
+        const left = to - (await p.evaluate(() => window.A.P.pics.usage())).today;
+        if (left > 0) await sql(env, "insert into public.pic_admits (uid, circle_id, kind) select $1::uuid, $2::uuid, 'c' from generate_series(1, $3::int)", [uid, cid, left]);
+      };
+      const clean = (p, uid, re, past) =>
+        p.evaluate(async ([cid, bid, me, re, past]) => {
+          await window.A.Pics.remove([...window.A.S.pics.values()].filter((x) => new RegExp(re).test(x.id) && x.by === me));
+          await window.A.P.pics.remove(past.flatMap((i) => ['', '_t'].map((s) => `${cid}/${bid}/${me}/capx${String(i).padStart(4, '0')}${s}.webp`)));
+        }, [cid, bid, uid, re, past]).catch(() => {});
+
+      // the owner: no day cap (an app from before dayFree reads a dayMax no one reaches)
+      const u0 = await a.evaluate(() => window.A.P.pics.usage());
+      assert(u0.dayFree === true && u0.dayMax > 1000 && u0.today >= 18, 'owner: ' + JSON.stringify(u0));
+      await fill(a, uidA, 30);
+      const ra = await run(a, uidA, 0, 2);
+      assert(ra.every((x) => x === 'ok'), 'the owner past 30: ' + ra.join(','));
+      await putPast(uidA, 2);
+      const rap = await run(a, uidA, 2, 1, true);
+      assert(rap[0] === 'ok', 'the owner past 30, a doc with its files put in past the policy: ' + rap.join(','));
+      const ua = await a.evaluate(() => window.A.P.pics.usage());
+      assert(ua.today >= 33 && ua.dayFree === true, 'owner usage: ' + JSON.stringify(ua));
+      // the two left in A's tray by the dark pictures above: taken out, the tray closed
       await openTalk(a, bid, 'gen');
-      await trayReady(a, key, 2); // the two left in the tray by the dark pictures above
-      await a.evaluate(() => { const t = document.getElementById('toasts'); if (t) t.innerHTML = ''; });
-      await a.click(`[data-send][data-key="${key}"] button.btn`);
-      await until(a, 'the toast', () => /٣٠ صورة ورسالة صوتية في اليوم/.test(document.getElementById('toasts').textContent), null, 10000);
-      assert((await a.$$eval('.pic-tray .pt-it', (e) => e.length)) === 2, 'the tray emptied');
+      await trayReady(a, key, 2);
       await a.click('.pic-tray .pt-it:first-of-type .pt-x');
       await a.click('.pic-tray .pt-it:first-of-type .pt-x');
       await camTile(a, key);
-      // clean up the cap pictures (docs and files) and the 31st's files
-      await a.evaluate(async ([cid, bid, me, left]) => {
-        await window.A.Pics.remove([...window.A.S.pics.values()].filter((p) => /^capx/.test(p.id)));
-        const ps = [];
-        for (const i of [left, 100]) ps.push(`${cid}/${bid}/${me}/capx${String(i).padStart(4, '0')}.webp`, `${cid}/${bid}/${me}/capx${String(i).padStart(4, '0')}_t.webp`);
-        await window.A.P.pics.remove(ps);
-      }, [cid, bid, uidA, left]).catch(() => {});
+      await clean(a, uidA, '^capx000[0-2]$', []);
+
+      // a member: 30 a day as before
+      const v0 = await b.evaluate(() => window.A.P.pics.usage());
+      assert(!v0.dayFree && v0.dayMax === 30 && v0.today < 29, 'member: ' + JSON.stringify(v0));
+      await fill(b, uidB, 28);
+      const r = await run(b, uidB, 200, 3);
+      // the 31st: refused at the upload already (the pictures admitted today count there too)…
+      assert(r[0] === 'ok' && r[1] === 'ok' && /^file:/.test(r[2]), 'the member\'s 29th–31st: ' + r.join(','));
+      // …and its doc, with its files put in past the policy, at the doc
+      await putPast(uidB, 202);
+      const rp = await run(b, uidB, 202, 1, true);
+      assert(rp[0] === 'doc:refused', 'the 31st doc with its files: ' + rp.join(','));
+      // deleting two of them gives nothing back, at the upload or at the doc
+      await b.evaluate(async () => {
+        const mine = [...window.A.S.pics.values()].filter((p) => /^capx020[01]$/.test(p.id));
+        await window.A.Pics.remove(mine);
+      });
+      const r2 = await run(b, uidB, 300, 1);
+      assert(/^file:/.test(r2[0]), 'after deleting, the upload: ' + r2.join(','));
+      await putPast(uidB, 300);
+      const r3 = await run(b, uidB, 300, 1, true);
+      assert(r3[0] === 'doc:refused', 'after deleting, the doc: ' + r3.join(','));
+      const u1 = await b.evaluate(() => window.A.P.pics.usage());
+      assert(u1.today >= 30, 'usage after deleting: ' + JSON.stringify(u1));
+      // the tray: sending says «٣٠ صورة ورسالة صوتية في اليوم» (pictures and voice share the 30) and keeps the picture
+      await openTalk(b, bid, 'gen');
+      await trayPick(b, key, [files.small[2]]);
+      await trayReady(b, key, 1);
+      await b.evaluate(() => { const t = document.getElementById('toasts'); if (t) t.innerHTML = ''; });
+      await b.click(`[data-send][data-key="${key}"] button.btn`);
+      await until(b, 'the toast', () => /٣٠ صورة ورسالة صوتية في اليوم/.test(document.getElementById('toasts').textContent), null, 10000);
+      assert((await b.$$eval('.pic-tray .pt-it', (e) => e.length)) === 1, 'the tray emptied');
+      await b.click('.pic-tray .pt-it:first-of-type .pt-x');
+      await camTile(b, key);
+      // clean up B's cap pictures (docs and files) and the 31st's files; B's day back to its real pictures (the 200 MB
+      // step below sends as B)
+      await clean(b, uidB, '^capx0', [202, 300]);
+      await sql(env, 'delete from public.pic_admits where uid = $1', [uidB]);
       await T(300);
-      return `${left} more went in, the 31st refused, still refused after deleting two`;
+      return `the owner at ${ua.today} today; the member's 31st refused, still refused after deleting two`;
     });
 
     await step('The 200 MB cap (B): with the circle at 199.99 MB the tray says the space is full; the server refuses the upload', async () => {
