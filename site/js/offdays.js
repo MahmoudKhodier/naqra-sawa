@@ -21,6 +21,8 @@
   const WEEK = [6, 0, 1, 2, 3, 4, 5];
   const wdName = (d) => new Intl.DateTimeFormat(L.isAr() ? 'ar-EG' : 'en', { weekday: 'long' }).format(new Date(2026, 10, 1 + ((d - 0 + 7) % 7))); // 1 Nov 2026 is a Sunday
   Off.wdName = wdName;
+  // the sheet's chips: English takes the short name ("Wednesday" and a ✓ don't fit a quarter of a phone)
+  const wdChip = (d) => (L.isAr() ? wdName(d) : new Intl.DateTimeFormat('en', { weekday: 'short' }).format(new Date(2026, 10, 1 + ((d - 0 + 7) % 7))));
   const dayName = (d) => L.day(d);
   const bdi = (t) => `⁨${esc(t)}⁩`; // a title inside an Arabic sentence (FSI … PDI)
   const bookOf = (id) => (id && (D.book(id) || (S.gone && S.gone.get(id)))) || null;
@@ -187,7 +189,7 @@
           ...wk.map((d) => `<li><span>🌴 ${L(`كل ${wdName(d)}`, `Every ${wdName(d)}`, `كل ${wdName(d)}`)}</span>${edit ? rmBtn(`data-rb="${id}" data-rw="${d}"`) : ''}</li>`),
           ...dates.map((d) => `<li><span>🌴 ${esc(dayName(d))}</span>${edit ? rmBtn(`data-rb="${id}" data-rm="${d}"`) : ''}</li>`),
         ];
-        return `<h4 class="off-bk">${icon('book')}<span dir="auto">${esc(b.title || '')}</span><small class="muted">${L('الكتاب ده بس', 'This book only', 'هذا الكتاب فقط')}</small></h4><ul class="off-list">${rows.join('')}</ul>`;
+        return `<h4 class="off-bk">${icon('book')}<span dir="auto">${esc(b.title || '')}</span></h4><ul class="off-list">${rows.join('')}</ul>`;
       })
       .join('');
   const sheetHtml = () => {
@@ -198,14 +200,14 @@
     const edit = canEdit();
     const books = bookBlocks(edit, today);
     return `<div class="offs">
-      <p class="muted">${L('في يوم الإجازة مفيش ورد، والسلسلة ما بتتقطعش.', 'On a day off there is no portion, and streaks wait.', 'في يوم الإجازة لا ورد، ولا تنقطع السلسلة.')} ${L('واللي يحب يقرا بتتحسبله عادي.', 'Anyone who reads still gets it counted.', 'ومن يقرأ تُحسب له قراءته كالمعتاد.')}</p>
-      <h4>${icon('calendar')}${L('كل أسبوع', 'Every week', 'كل أسبوع')}</h4>
-      <div class="off-wk" role="group" aria-label="${L('أيام الإجازة كل أسبوع', 'Weekly days off', 'أيام الإجازة الأسبوعية')}">${WEEK.map((d) => `<button type="button" class="off-d${weekly.has(d) ? ' on' : ''}" ${edit ? `data-wd="${d}"` : 'disabled'} aria-pressed="${weekly.has(d)}">${esc(wdName(d))}${weekly.has(d) ? ' 🌴' : ''}</button>`).join('')}</div>
+      <p class="muted">${L('يوم الإجازة مفيش فيه ورد، والسلسلة ما بتتقطعش، والأوراد اللي بعده بتتأخر يوم.', 'No portion on a day off, streaks wait, and the portions after it move a day.', 'لا ورد في يوم الإجازة، ولا تنقطع السلسلة، وتتأخر الأوراد التي بعده يومًا.')}</p>
+      <h4>${icon('refresh')}${L('كل أسبوع', 'Every week', 'كل أسبوع')}</h4>
+      <div class="off-wk" role="group" aria-label="${L('أيام الإجازة كل أسبوع', 'Weekly days off', 'أيام الإجازة الأسبوعية')}">${WEEK.map((d) => `<button type="button" class="off-d${weekly.has(d) ? ' on' : ''}" ${edit ? `data-wd="${d}"` : 'disabled'} aria-pressed="${weekly.has(d)}"${L.isAr() ? '' : ` aria-label="${esc(wdName(d))}"`}>${esc(wdChip(d))}</button>`).join('')}</div>
       <h4>${icon('calendar')}${L('أيام معيّنة', 'Particular days', 'أيام محددة')}</h4>
-      ${dates.length ? `<ul class="off-list">${dates.map((d) => `<li><span>🌴 ${esc(dayName(d))}</span>${edit ? rmBtn(`data-rm="${d}"`) : ''}</li>`).join('')}</ul>` : `<p class="muted sm">${L('مفيش أيام إجازة جاية.', 'No days off coming up.', 'لا أيام إجازة قادمة.')}</p>`}
+      ${dates.length ? `<ul class="off-list">${dates.map((d) => `<li><span>🌴 ${esc(dayName(d))}</span>${edit ? rmBtn(`data-rm="${d}"`) : ''}</li>`).join('')}</ul>` : edit ? '' : `<p class="muted sm">${L('مفيش أيام إجازة جاية.', 'No days off coming up.', 'لا أيام إجازة قادمة.')}</p>`}
       ${edit ? `<form class="off-add row"><input type="date" id="off-date" min="${Off.pastFrom()}" value="${U.addDays(today, 1)}" required><button class="btn sm">${icon('plus')}${L('ضيف', 'Add', 'أضف')}</button></form>
-      <p class="muted sm">${L('الأوراد اللي بعد يوم الإجازة بتتأخر يوم، والكتاب بيخلص بعد ميعاده بيوم.', 'Portions after a day off move a day later, and the book ends a day later.', 'تتأخر الأوراد التي بعد يوم الإجازة يومًا، وينتهي الكتاب بعد موعده بيوم.')} ${L('وتقدر تخلّي يوم فات إجازة (لحد أسبوع): ورده والأوراد اللي بعده يترحّلوا، والسلسلة ما تتقطعش عليه.', 'A day that has gone by (up to a week) can be a day off too: its portion and the ones after move, and no streak breaks on it.', 'ويمكن جعل يوم مضى إجازة (حتى أسبوع): يتأخر ورده والأوراد التي بعده، ولا تنقطع السلسلة عليه.')}</p>` : `<p class="muted sm">${L('صاحب الحلقة والمشرفين بس يقدروا يغيّروها.', 'Only the owner and admins can change these.', 'يغيّرها صاحب الحلقة والمشرفون فقط.')}</p>`}
-      ${books ? `<div class="off-books"><h4>${icon('book')}${L('إجازات كتاب واحد', 'Days off for one book', 'إجازات كتاب واحد')}</h4><p class="muted sm">${L('اتعملت من خطة الكتاب، والأوراد اللي اتحركت هي أوراده بس.', 'Set from the book’s plan; only its portions moved.', 'وُضعت من خطة الكتاب، ولم تتحرك إلا أوراده.')}</p>${books}</div>` : ''}
+      <p class="muted sm">${L('ينفع يوم فات، لحد أسبوع.', 'A past day works too, up to a week back.', 'يصلح يوم مضى، حتى أسبوع.')}</p>` : `<p class="muted sm">${L('صاحب الحلقة والمشرفين بس يقدروا يغيّروها.', 'Only the owner and admins can change these.', 'يغيّرها صاحب الحلقة والمشرفون فقط.')}</p>`}
+      ${books ? `<div class="off-books"><h4>${icon('book')}<span>${L('إجازات كتاب واحد', 'Days off for one book', 'إجازات كتاب واحد')}</span><small class="muted">${L('من خطة الكتاب', 'from its plan', 'من خطة الكتاب')}</small></h4>${books}</div>` : ''}
     </div>`;
   };
   V.offSheet = () =>
