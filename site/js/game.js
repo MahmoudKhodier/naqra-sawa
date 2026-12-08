@@ -515,10 +515,13 @@
     B('reacts', 1, 'reacts10', 10, (s) => s.reacts, ['متفاعل', 'Reactor'], ['اتفاعل بإيموجي على ١٠ سطور', 'React with an emoji on 10 lines', 'تفاعل برمز على ١٠ أسطر']),
     B('reacts', 2, 'reacts50', 50, (s) => s.reacts, ['حاسس بالكتاب', 'Feels every page', 'يشعر بالكتاب'], ['اتفاعل على ٥٠ سطر', 'React on 50 lines', 'تفاعل على ٥٠ سطرًا']),
     B('reacts', 3, 'reacts200', 200, (s) => s.reacts, ['قلب القارئ', "A reader's heart", 'قلب القارئ'], ['اتفاعل على ٢٠٠ سطر', 'React on 200 lines', 'تفاعل على ٢٠٠ سطر']),
-    B('chars', 1, 'chars15', 15, (s) => s.chars, ['جامع الشخصيات', 'Collector'], ['افتح ١٥ شخصية', 'Have 15 characters', 'افتح ١٥ شخصية']), // 12 are open from the start
-    B('chars', 2, 'chars20', 20, (s) => s.chars, ['حديقة حيوانات', 'Little zoo'], ['افتح ٢٠ شخصية', 'Have 20 characters', 'افتح ٢٠ شخصية']),
-    B('chars', 3, 'chars26', 26, (s) => s.chars, ['حارس الغابة', 'Forest keeper'], ['افتح ٢٦ شخصية', 'Have 26 characters', 'افتح ٢٦ شخصية']),
-    B('chars', 4, 'chars32', 32, (s) => s.chars, ['الكل معايا', 'Got them all', 'جمعتها كلها'], ['افتح الـ٣٢ شخصية كلهم', 'Have all 32 characters', 'افتح الشخصيات الـ٣٢ كلها']),
+    /* 2026-12-06: 62 characters, 16 open from the start. The ids stay (badges earned stay earned); each level now
+       opens at the same pages read in the app as before or sooner (old 15/20/26/32 = 45/100/650/2500 pages; now
+       20/28/45/58 characters = 30/100/650/2500 pages), as they are counted live and none may be taken back. */
+    B('chars', 1, 'chars15', 20, (s) => s.chars, ['جامع الشخصيات', 'Collector'], ['افتح ٢٠ شخصية', 'Have 20 characters', 'افتح ٢٠ شخصية']),
+    B('chars', 2, 'chars20', 28, (s) => s.chars, ['حديقة حيوانات', 'Little zoo'], ['افتح ٢٨ شخصية', 'Have 28 characters', 'افتح ٢٨ شخصية']),
+    B('chars', 3, 'chars26', 45, (s) => s.chars, ['حارس الغابة', 'Forest keeper'], ['افتح ٤٥ شخصية', 'Have 45 characters', 'افتح ٤٥ شخصية']),
+    B('chars', 4, 'chars32', 58, (s) => s.chars, ['ملك الشخصيات', 'Character king', 'ملك الشخصيات'], ['افتح ٥٨ شخصية', 'Have 58 characters', 'افتح ٥٨ شخصية']),
     B('offread', 1, 'offread1', 1, (s) => s.offReads, ['مبيعرفش إجازة', 'No days off', 'لا يعرف الإجازة'], ['اقرا في يوم إجازة', 'Read on a day off', 'اقرأ في يوم إجازة']),
     B('offread', 2, 'offread5', 5, (s) => s.offReads, ['الكتاب صاحبه', 'Book never off', 'الكتاب رفيقه'], ['اقرا في ٥ أيام إجازة', 'Read on 5 days off', 'اقرأ في ٥ أيام إجازة']),
     B('offread', 3, 'offread20', 20, (s) => s.offReads, ['الإجازة قراية', 'Days off are for reading', 'الإجازة للقراءة'], ['اقرا في ٢٠ يوم إجازة', 'Read on 20 days off', 'اقرأ في ٢٠ يوم إجازة']),

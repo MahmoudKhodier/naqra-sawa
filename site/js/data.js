@@ -329,12 +329,24 @@
     if (p && p.color) return p.color;
     return U.SPINES[U.hash(uid || '') % U.SPINES.length][0];
   };
+  /* A circle member's mark as shown: their character, or the chick (A.Play.DEFAULT) for one with no character yet
+     (no mark, or a plain mark from before characters). On screen only: their profile is never written for it.
+     '' for someone who isn't a member (they keep the letter). */
+  D.mark = (uid) => {
+    const m = uid && S.members.get(uid);
+    if (!m) return '';
+    const e = m.emoji || '';
+    const P = A.Play;
+    if (!P) return e;
+    return P.isChar(e) ? e : P.DEFAULT;
+  };
   D.avatar = (uid, size = 'md') => {
     const p = S.profiles[uid];
     const n = D.name(uid);
     const col = D.color(uid);
     const m = S.members.get(uid);
-    if (m && m.emoji) return `<span class="av av-${size}" style="--c:${U.esc(col)}" title="${U.esc(n)}"><span class="av-emo">${U.esc(m.emoji)}</span></span>`;
+    const mk = D.mark(uid);
+    if (mk) return `<span class="av av-${size}" style="--c:${U.esc(col)}" title="${U.esc(n)}"><span class="av-emo">${U.esc(mk)}</span></span>`;
     if (p && p.avatarUrl && !(m && m.nick && !p.name)) {
       return `<span class="av av-${size}" style="--c:${U.esc(col)}" title="${U.esc(n)}"><img src="${U.esc(p.avatarUrl)}" alt=""></span>`;
     }

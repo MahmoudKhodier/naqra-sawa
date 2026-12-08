@@ -2717,11 +2717,14 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 /* (lapis while typing comes from the base focus rule since final-p-8) */
 /* climb 52 (first-r1-2): the code screen's help sits under its two buttons */
 .ob-form .ob-help { margin: 2px 0 0; }
-/* climb 52 (first-r2-4): four across (six made them under 44px on a 360px phone), 56px tall, the pressed lip;
-   the chosen one lapis-tinted with a lapis ring and its ✓ */
-.onboard.join .emo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px; }
-.onboard.join .emo-b { width: auto; height: 56px; aspect-ratio: auto; border-radius: var(--r-sm); box-shadow: 0 2px 0 var(--line); }
-.onboard.join .emo-b.char .lot { width: 40px; height: 40px; font-size: 1.9rem; }
+/* climb 52 (first-r2-4): 56px tall, the pressed lip; the chosen one lapis-tinted with a lapis ring and its ✓.
+   2026-12-06 (16 characters to start with): five across on a phone (each still 44px+ at 360px), more where there is
+   room, 48px tall with a smaller animation */
+.onboard.join .emo { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 6px; } /* a short last row sits in the middle */
+.onboard.join .emo-b { flex: 0 0 calc((100% - 24px) / 5); }
+@media (min-width: 560px) { .onboard.join .emo-b { flex-basis: calc((100% - 42px) / 8); } }
+.onboard.join .emo-b { width: auto; height: 48px; aspect-ratio: auto; border-radius: var(--r-sm); box-shadow: 0 2px 0 var(--line); }
+.onboard.join .emo-b.char .lot { width: 34px; height: 34px; font-size: 1.6rem; }
 .onboard.join .emo-b.on { transform: none; border-color: var(--lapis); background: var(--lapis-s); box-shadow: 0 0 0 2px var(--lapis), 0 2px 0 2px var(--lapis); }
 .otp-box { position: relative; margin-top: 2px; }
 .otp-cells { display: flex; justify-content: center; gap: 8px; direction: ltr; }
@@ -2800,8 +2803,10 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .emo-pick .emo-h b { font-weight: 700; color: var(--ink); }
 /* climb52 settings-r5-3: the line sits between the open characters and the locked ones, 14px under the open grid */
 .emo-pick .emo-chars + .emo-h { margin-top: 14px; }
-/* four characters a row (all the same size) */
-.emo-pick .emo-all .emo-chars { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+/* five characters a row on a phone (all the same size, 44px+ at 360px), more where there is room (2026-12-06: 62
+   characters, the four big ones a row took the whole page) */
+.emo-pick .emo-all .emo-chars { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+@media (min-width: 560px) { .emo-pick .emo-all .emo-chars { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); } }
 .emo-pick summary .set-ti { margin-inline-end: 0; }
 .emo-pick .emo-all { padding: 0 10px 10px; }
 /* the characters picker: a heading, then the characters in a grid (not each piece in a narrow grid cell) */
@@ -3603,11 +3608,10 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .emo-b.char.on::after { content: "✓"; position: absolute; top: -7px; inset-inline-end: -7px; width: 20px; height: 20px; border-radius: 50%; background: var(--lapis); color: var(--on-lapis); font: 700 12px/20px var(--f-ui); text-align: center; box-shadow: 0 0 0 2px var(--card); }
 /* Settings' picker: the chosen tile keeps its size and its ✓ sits inside it (it ran over the next tile) */
 .emo-pick .emo-b.char.on { transform: none; }
-.emo-pick .emo-b.char.on::after { top: 6px; inset-inline-start: 6px; inset-inline-end: auto; box-shadow: 0 0 0 2px var(--lapis-s); } /* the start corner (top-right in Arabic) */
+.emo-pick .emo-b.char.on::after { top: 3px; inset-inline-start: 3px; inset-inline-end: auto; width: 16px; height: 16px; font: 700 10px/16px var(--f-ui); box-shadow: 0 0 0 2px var(--lapis-s); } /* the start corner (top-right in Arabic) */
+.emo-pick .emo-b.char { padding: 4px; border-radius: 10px; }
 .emo-b.char .lot { width: 100%; height: 100%; display: grid; place-items: center; font-size: 1.3rem; pointer-events: none; }
 .emo-chars .emo-b { width: 52px; height: 52px; }
-.emo-old { display: flex; align-items: center; gap: 10px; margin: 6px 4px; }
-.emo-old small { color: var(--ink3); font-size: .74rem; }
 .emo-b.locked { filter: grayscale(1); opacity: .45; }
 .emo-b.locked small { position: absolute; bottom: -2px; inset-inline: 0; display: flex; align-items: center; justify-content: center; gap: 1px; font: 700 .52rem var(--f-ui); color: var(--ink2); }
 .emo-b.locked small .ic { width: 9px; height: 9px; }
@@ -3615,18 +3619,20 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .settings .emo-b.locked .char-poster { filter: grayscale(.65); opacity: .75; font-size: 30px; }
 .settings .emo-b.locked small { bottom: 4px; padding-inline: 2px; color: var(--ink2); font-size: .52rem; line-height: 1.35; flex-wrap: wrap; }
 .settings .emo-b.locked small .ic { width: 12px; height: 12px; flex: none; }
-/* four a row: a locked tile stays as small as an open one */
-.emo-pick .emo-b.locked { padding-bottom: 20px; }
-.emo-pick .emo-b.locked .char-poster { font-size: 26px; line-height: 1; }
+/* a locked tile stays as small as an open one */
+.emo-pick .emo-b.locked { padding-bottom: 17px; }
+.emo-pick .emo-b.locked .char-poster { font-size: 20px; line-height: 1; }
+/* a character drawn from several emoji (🐦‍🔥): its still animation, as some phones draw the plain one in two parts */
+.emo-pick .emo-b.locked .lot.char-poster { width: 24px; height: 24px; }
 /* its label is the lock and the number only («🔒 ٤٠٠»: the unit is in «قريت … صفحات» above), readable, one line */
-.emo-pick .emo-b.locked small { bottom: 5px; gap: 2px; flex-wrap: nowrap; white-space: nowrap; font: 600 12px/1.2 var(--f-ui); color: var(--ink2); }
-.emo-pick .emo-b.locked small .ic { width: 12px; height: 12px; }
+.emo-pick .emo-b.locked small { bottom: 3px; gap: 1px; flex-wrap: nowrap; white-space: nowrap; font: 600 12px/1.2 var(--f-ui); color: var(--ink2); }
+.emo-pick .emo-b.locked small .ic { width: 10px; height: 10px; }
 /* climb52 settings-r6-6: the next character to open: its face in full colour, a solid gold-tinted edge, and a 4px gold
    bar over its «🔒 ٤٠٠» filled with the pages read (٣٠٩ of ٤٠٠); the other locked tiles stay dashed and grey */
 .emo-pick .emo-b.locked.next { border-style: solid; border-color: color-mix(in srgb, var(--gold) 50%, var(--line)); background: color-mix(in srgb, var(--gold) 8%, var(--card2)); }
 .emo-pick .emo-b.locked.next .char-poster { filter: none; opacity: 1; }
-.emo-pick .emo-b.locked.next { padding-bottom: 26px; }
-.emo-next { position: absolute; inset-inline: 12px; bottom: 24px; height: 4px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 12%, transparent); overflow: hidden; }
+.emo-pick .emo-b.locked.next { padding-bottom: 22px; }
+.emo-next { position: absolute; inset-inline: 8px; bottom: 19px; height: 3px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 12%, transparent); overflow: hidden; }
 .emo-next::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: var(--p, 0%); border-radius: inherit; background: var(--gold); }
 .emo-pick .emo-b.locked.next small { color: var(--gold-t); }
 .unlock-big { width: 140px; height: 140px; display: grid; place-items: center; font-size: 90px; }
@@ -6243,7 +6249,7 @@ button.wm-c:hover { border-color: var(--line); }
    in lapis and a 20px ✓ inside its start corner (r5's 4px ring and a ✓ hanging off the corner were the only place
    it looked that way) */
 .onboard.join .emo-b.on { border: 2px solid var(--lapis); background: var(--lapis-s); box-shadow: 0 2px 0 var(--lapis); }
-.onboard.join .emo-b.char.on::after { top: 4px; inset-inline-start: 4px; inset-inline-end: auto; box-shadow: 0 0 0 2px var(--lapis-s); }
+.onboard.join .emo-b.char.on::after { top: 3px; inset-inline-start: 3px; inset-inline-end: auto; width: 16px; height: 16px; font: 700 10px/16px var(--f-ui); box-shadow: 0 0 0 2px var(--lapis-s); }
 /* first-r6-7: joining: until a name and a character are both there, «انضم للحلقة» rests as the tonal lapis button
    (lapis-s fill, lapis words, a lapis-tinted edge and lip); it still submits as before */
 .onboard.join .btn.wait { background: var(--lapis-s); color: var(--lapis); border: 1px solid color-mix(in srgb, var(--lapis) 30%, var(--line)); box-shadow: 0 4px 0 color-mix(in srgb, var(--lapis) 30%, var(--line)); }

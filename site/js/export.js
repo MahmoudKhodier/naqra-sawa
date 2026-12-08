@@ -173,10 +173,11 @@
     };
     for (const k of ['loc', 'kpage', 'via', 'xt', 'xa']) if (n[k]) x[k] = n[k];
     if (n.pic && typeof n.pic === 'object') x.pic = picLine(n.pic); // a picture's line brought in from a backup
-    // who: their colour and character (a friend's from another circle: a letter)
-    const m = !n.from && S.members.get(n.by);
+    // who: their colour and character as shown in the app (the chick for a member with no character yet; a friend's
+    // from another circle: a letter)
     x.col = n.from ? '#8a806c' : D.color(n.by);
-    if (m && m.emoji) x.emo = m.emoji;
+    const mk = !n.from && D.mark(n.by);
+    if (mk) x.emo = mk;
     // reactions: emoji → how many (a like without an emoji is 👍), the author's own left out
     const rx = {};
     if (n.src === 'c') {
@@ -1267,10 +1268,7 @@
     const everyone = D.memberIds().filter((u) => S.members.has(u));
     // «مين قراه»: the book's readers («اقرا معاهم») and anyone who finished it
     const ms = everyone.filter((u) => G.reads(b, u) || !!(D.prog(bookId, u) || {}).finished);
-    const person = (u) => {
-      const m = S.members.get(u) || {};
-      return { name: D.name(u), col: D.color(u), emo: m.emoji || '' };
-    };
+    const person = (u) => ({ name: D.name(u), col: D.color(u), emo: D.mark(u) });
     const recs = [...S.notes.values()].filter((n) => n.b === bookId && !V.isSpoiler(n)).map((n) => record(Object.assign({}, n, { src: 'c' }), { replies: true }));
     const rxN = (n) => (n.rx || []).reduce((t, x) => t + x[1], 0);
     const ws = portions(b);

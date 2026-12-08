@@ -373,12 +373,12 @@
     const pic = X.picture(doc);
     const by = byOf(doc);
     const mine = by === S.me;
-    const m = S.members && S.members.get(by);
     const x = {
       id: 'ink:' + (mine ? '' : by + '~') + keyOf(doc), key: doc.b, b: doc.b, page: +doc.page, rect: pic.rect, kind: 'ink', color: '', text: X.words(doc), at: X.iso(doc.at), edited: '',
       by, name: D.name(by), mine, priv: mine, wid: '', crop: pic.src || '', replies: [], col: D.color(by),
     };
-    if (m && m.emoji) x.emo = m.emoji;
+    const mk = D.mark(by); // as shown in the app (the chick for a member with no character yet)
+    if (mk) x.emo = mk;
     return x;
   };
 
