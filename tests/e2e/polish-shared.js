@@ -792,9 +792,9 @@ async function shoot(p, S0) {
     await tabsUp();
   }, { pages: true, max: 2 });
   await view(p, 'book-plan-list', async () => {
-    // owner's pick (merge): the list is under the calendar in the one «تقويم» view
-    await p.waitForSelector('.wlist .wl-r');
-    await p.evaluate(() => window.__ps.toTop(document.querySelector('.wlist')));
+    // the list view is gone (owner, 2026-12-08): this shows the calendar's last weeks
+    await p.waitForSelector('.wcal');
+    await p.evaluate(() => window.__ps.toTop(document.querySelector('.wc-key') || document.querySelector('.wcal')));
   }, { keep: true, pages: true, max: 2 });
   await view(p, 'book-plan-chapters', async () => {
     await click(p, '.plan-views [data-v="ch"]');
@@ -804,7 +804,7 @@ async function shoot(p, S0) {
   await p.evaluate(() => window.A.U.store.set('planView', 'cal'));
   await view(p, 'book-portion-sheet', async () => {
     await book('plan');
-    await click(p, '.wlist .wl-r.cur');
+    await click(p, '.wcal .wc-c.cur');
     await sheetUp(p);
   });
   await view(p, 'book-portion-sheet-2', () => p.evaluate(() => {

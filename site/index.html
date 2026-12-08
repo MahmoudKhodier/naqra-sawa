@@ -6398,11 +6398,9 @@ button.wm-c:hover { border-color: var(--line); }
 .bookpage .bp-card .bp-time { justify-content: flex-start; }
 .bookpage .bp-card .bp-time > span + .bp-fc, .bookpage .bp-card .bp-fc { margin-inline-start: 2px; }
 /* ---- climb 53: the book page's top (c53-T*) ---- */
-/* c53-T1: the card's rhythm (owner's picks book-4a/4c: the % sits beside the bar and the time left is the card's foot
-   again, so the line over the bar went) */
+/* c53-T1: the card's rhythm (owner, 2026-12-08: no progress bar on the card; the foot under the buttons is the time
+   left, the forecast and «مين وصل فين ‹») */
 .bookpage .bp-card { gap: 6px; padding: 10px 12px 12px; }
-.bookpage .bp-card .bp-prog { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 22px; margin: 0; }
-.bookpage .bp-card .bp-prog > b { flex: none; font-size: var(--fs-body); font-weight: 800; }
 .bookpage .bp-card > .bp-actions { margin-top: 4px; }
 /* c53-T4: on a phone the icon buttons beside the read button are 48px tiles (their words are hidden there anyway), so a
    finished book's four buttons fit at 360px with «افتح الكتاب» whole */
@@ -6431,15 +6429,13 @@ button.wm-c:hover { border-color: var(--line); }
 .bookpage > .bp-bar > .back { margin: 0; min-height: 40px; padding-block: 4px; position: relative; }
 .bookpage > .bp-bar > .back::after { content: ""; position: absolute; inset: -2px 0; }
 /* ---- climb 53 round 2: «التقدّم» is a sheet, «مين وصل فين» (c53-R*) ---- */
-/* [R1] the card's bar row opens the sheet: the bar with the friends' faces, then a small edged pill naming it; the whole
-   row is the target (44px tall) */
-/* owner's pick (book-4c): one row again, as [R1]: the bar with the faces, «٤٥٪», then the small pill; the whole row
-   opens the sheet (44px tall) */
-.bookpage .bp-card > .bp-who-row { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0; padding: 0; text-align: start; color: inherit; background: none; border: 0; border-radius: 10px; cursor: pointer; font: inherit; }
-.bookpage .bp-who-row > .bp-prog { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; }
+/* owner (2026-12-08): «مين وصل فين ‹» closes the card's foot line (the bar it sat beside is gone); the line wraps
+   before it would cut the time, and the pill keeps the line's end */
+.bookpage .bp-card .bp-time { flex-wrap: wrap; row-gap: 6px; }
+.bookpage .bp-card .bp-time > span:first-of-type { flex: none; overflow: visible; }
+.bookpage .bp-card .bp-time > .bp-who-l { margin-inline-start: auto; }
 .bp-who-l { flex: none; display: inline-flex; align-items: center; gap: 2px; min-height: 30px; margin-inline-start: auto; padding-inline: 10px 6px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); box-shadow: var(--lip); font: 600 var(--fs-cap)/1 var(--f-ui); color: var(--lapis); white-space: nowrap; }
 .bp-who-l .ic { width: 14px; height: 14px; flex: none; }
-.bp-who-row:active .bp-who-l { translate: 0 1px; box-shadow: none; }
 /* the tag row: tag and pages (6px apart); the row wraps rather than cut a word */
 .bookpage .bp-tagrow { flex-wrap: wrap; gap: 4px 6px; }
 /* c53-T10 (round 3): the header's bands on one 8px rhythm: top bar → back row → book → card → tabs → the tab's first
@@ -6447,6 +6443,10 @@ button.wm-c:hover { border-color: var(--line); }
 .bookpage > .bp-bar { margin-bottom: 8px; }
 .bookpage > .bp-hero { margin-bottom: 8px; }
 .bookpage > .bp-tabrow .tab { min-height: 44px; padding-block: 8px; }
+/* owner (2026-12-08): the book's tabs share the row's width equally, each one's words in the middle of its share */
+.bookpage > .bp-tabrow > .tabs { flex: 1 1 auto; min-width: 0; }
+.bookpage > .bp-tabrow .tabs > .tab { flex: 1 1 0; justify-content: center; min-width: 0; padding-inline: 6px; }
+.bookpage .bp-card .bp-who-l:active { translate: 0 1px; box-shadow: none; }
 .bookpage .bp-card { padding-bottom: 10px; }
 .bookpage .bp-card > .bp-actions { margin-top: 2px; }
 /* the sheet: the same card as Today's «مين وصل فين», on the sheet's own surface (no second frame); all rows show */
@@ -6519,15 +6519,12 @@ button.wm-c:hover { border-color: var(--line); }
 .rc-key { display: block; line-height: 21px; text-wrap: balance; }
 .rc-key > span { display: inline-flex; vertical-align: top; min-height: 21px; margin-inline-end: 9px; white-space: nowrap; }
 .rc-key > span:last-child { margin-inline-end: 0; }
-.bookpage .bp-who-row .bp-who-l { cursor: pointer; }
+.bookpage .bp-card .bp-who-l { cursor: pointer; }
 /* c53-T20: «مين وصل فين ‹» keeps its 30px look and gets a 44px touch area, the app's transparent ::after (7px above and
    below, over the bar's top edge, which opens the same sheet). ✏️ beside the title already has one: 32px seen, 6px
    around it ([R4]), 44px to the finger */
-.bookpage .bp-who-row .bp-who-l { position: relative; z-index: 2; }
-.bookpage .bp-who-row .bp-who-l::after { content: ""; position: absolute; inset: -7px -2px; border-radius: 99px; }
-/* c53-T21: 7px more between the bar with the friends' faces and the buttons under it (15px, was 8), so the faces don't
-   crowd «كمّل من ص ١٨» (Neon); a private book's bar has no faces and keeps T10's 8px */
-.bookpage .bp-card > .bp-who-row + .bp-actions, .bookpage .bp-card > .bp-who-row + .bp-join { margin-top: 9px; }
+.bookpage .bp-card .bp-who-l { position: relative; z-index: 2; }
+.bookpage .bp-card .bp-who-l::after { content: ""; position: absolute; inset: -7px -2px; border-radius: 99px; }
 /* c53-T22: «مين وصل فين» › «الورد ٥»: the button beside each of the others says what it sends, one icon for one meaning:
    «👏 شجّع» (gold) for anyone on track or done, «✋ فكّر» (blue) for someone behind; one sent today is «✓ اتبعت» on a
    filled tint of its colour, with no lip. An edged pill, 36px seen and 44px to the finger; the column is as wide as its
@@ -6630,6 +6627,12 @@ button.wm-c:hover { border-color: var(--line); }
    the gold edge; the others are short cards (the title on one line, «ص ٢٤–٣٠ · يخلص ١٨ نوفمبر», chips and faces).
    Cards and chips are edged objects with the lip */
 .wch-path { position: relative; display: grid; gap: 10px; padding-inline-start: 34px; }
+/* owner's test copy (2026-12-08): «اعرض كل الفصول» on a long book made the page 3× the phone's width; the path's one
+   column took the widest chapter title (a long or unbroken one). The column and every card now fit the phone: a
+   short card's title ends in …, the one I'm in breaks anywhere */
+.wchs, .wch-path { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.wch-path > .wch, .wch-path > .wch > * { min-width: 0; }
+.wch-path > .wch .wch-h > span { overflow-wrap: anywhere; }
 .wch-path > .wch { position: relative; box-shadow: var(--lip); }
 .wch-path > .wch::before { content: ""; position: absolute; inset-inline-start: -20px; top: -1px; bottom: -12px; width: 4px; border-radius: 4px; background: color-mix(in srgb, var(--ink3) 30%, var(--line)); }
 .wch-path > .wch:first-child::before { top: 20px; }
@@ -6640,6 +6643,7 @@ button.wm-c:hover { border-color: var(--line); }
 .wch-md { position: absolute; z-index: 1; inset-inline-start: -31px; top: 8px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--ink3) 40%, var(--line)); background: var(--card); color: var(--ink3); font: 800 12px/1 var(--f-ui); font-variant-numeric: tabular-nums; box-shadow: 0 0 0 3px var(--bg); }
 .wch-md .ic { width: 14px; height: 14px; stroke-width: 3; }
 .wch-done > .wch-md { background: var(--jade); border-color: var(--jade); color: #fff; }
+.wch-md.n3 { font-size: 10px; letter-spacing: -.02em; }
 .wch-now > .wch-md { background: var(--gold); border-color: var(--gold-d); color: var(--gold-ink); }
 .wch-path > .wch.on { border-color: var(--gold); box-shadow: 0 2px 0 color-mix(in srgb, var(--gold) 60%, var(--line)); }
 .wch-path > .wch.done { opacity: 1; }

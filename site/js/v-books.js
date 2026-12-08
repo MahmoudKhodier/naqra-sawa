@@ -279,41 +279,6 @@
     V.menu(items);
   };
 
-  /* The book page's bar shows where the others reading it are (owner's pick, 2026-12-03), books I read or not:
-     each face at the page they are reading on, and a line «⁨سارة⁩ في ص ٣٠ • … • الحلقة في الورد ٦». */
-  const bpOthers = (b, sp) =>
-    G.readers(b)
-      .filter((u) => u !== S.me)
-      .map((u) => {
-        const p = D.prog(b.id, u);
-        const page = p && p.finished ? sp.to : Math.min((p && p.last) || 0, sp.to);
-        return { u, page, on: !!p && (p.finished || page > sp.from || (p.seen || []).length > 0) };
-      })
-      .filter((x) => x.on)
-      .sort((x, y) => y.page - x.page);
-  function bpFaces(b, sp, mine) {
-    if (!sp || !sp.n) return '';
-    const at = new Map();
-    const me = mine > 0 ? Math.round(U.clamp(mine, 0, 1) * 1000) / 10 : -1;
-    for (const o of bpOthers(b, sp)) {
-      const p = Math.round(U.clamp((o.page - sp.from + 1) / sp.n, 0, 1) * 1000) / 10;
-      let k = p + '%';
-      // book-r3-13 / book-r4-11: a friend's face never covers the end of my fill (the bar read as theirs): a face
-      // near it sits at least 18px (its 10px half and 8px of my fill's end) along the track, ahead of my end if
-      // they're ahead, else behind it; a face already further keeps its place
-      if (me >= 0 && Math.abs(p - me) < 12) {
-        let ahead = p >= me;
-        if (ahead && me > 90) ahead = false;
-        if (!ahead && me < 10) ahead = true;
-        k = ahead ? `max(${p}%, calc(${me}% + 18px))` : `min(${p}%, calc(${me}% - 18px))`;
-      }
-      if (!at.has(k)) at.set(k, []);
-      at.get(k).push(o);
-    }
-    // who is where is said by the faces (names and pages are in «التقدّم»; a screen reader reads them from here)
-    const say = (os) => os.map((o) => `${D.name(o.u)} ${L(`في ص ${L.num(Math.max(o.page, sp.from))}`, `on p. ${Math.max(o.page, sp.from)}`, `في ص ${L.num(Math.max(o.page, sp.from))}`)}`).join('، ');
-    return [...at].map(([k, os]) => `<b class="wb-o" style="--x:${k}" role="img" aria-label="${esc(say(os))}">${os.slice(0, 3).map((o) => D.avatar(o.u, 'xs')).join('')}${os.length > 3 ? `<i>+${L.num(os.length - 3)}</i>` : ''}</b>`).join('');
-  }
 
   /* ---------- book page ---------- */
   V.screens.book = (id, opts = {}) => {
@@ -341,14 +306,10 @@
     const talkUnread = V.mjUnread ? V.mjUnread({ b: b.id }) : 0;
     const mjBtn = D.isPrivate(b.id) || !V.openMajlis ? '' : `<button class="btn ghost bp-mj" data-act="majlis" data-b="${esc(b.id)}" aria-label="${L('مجلس الكتاب', 'The book’s Majlis', 'مجلس الكتاب')}${talkUnread ? ` • ${L.count(talkUnread, 'msg')}` : ''}">${icon('chat')}<span class="bp-mj-t">${L('المجلس', 'Majlis', 'المجلس')}</span>${talkUnread ? `<i class="nv-b" aria-hidden="true">${L.num(Math.min(talkUnread, 99))}</i>` : ''}</button>`;
     const noteCount = [...S.notes.values()].filter((n) => n.b === b.id && n.kind !== 'take').length;
-    // owner's pick (decide c53, book-4a): the time left and the forecast are the card's quiet foot again, under the
-    // buttons (book-r5-1); the bar row holds only the bar, the % and «مين وصل فين ‹»
-    const timeLine = b.pages || G.forecast(b) ? `<p class="bp-time">${icon('clock')}${b.pages ? `<span>${pct > 0 && pct < 1 ? L(`فاضل ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`, `${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} left`, `بقي ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`) : L(`الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`, `The whole book: ${G.timeText(G.minutesFor(sp.n))}`, `الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`)}</span>` : ''}${bpForecast(b)}</p>` : '';
-    // c53-T11: the % alone («٤٥٪», was «قريت ٤٥٪»): beside the bar it says itself
-    const pctB = pct > 0 ? `<b>${L(`${L.num(Math.round(pct * 100))}٪`, `${Math.round(pct * 100)}%`, `${L.num(Math.round(pct * 100))}٪`)}</b>` : '';
-    // owner's pick (book-4c): «مين وصل فين ‹» is a small pill at the end of the bar's row again ([R1]); the whole row opens
-    // the sheet, and the pill is the button for the keyboard
-    const barRow = `<span class="bp-track">${V.bar(pct, pct >= 1 ? 'jade' : 'lapis')}${bpFaces(b, sp, pct)}</span>${pctB}`;
+    // owner (2026-12-08): no progress bar on the card, the shelf («كتبنا») shows it; the card's foot under the buttons
+    // is the time left, the forecast (book-4a) and, at its end, «مين وصل فين ‹», which opens the sheet
+    const who = D.isPrivate(b.id) || !V.raceSheet ? '' : `<button type="button" class="bp-who-l" data-act="book-who" data-b="${esc(b.id)}">${L('مين وصل فين', 'Group progress', 'أين وصل كل واحد')}${icon('fwd', 'flip-rtl')}</button>`;
+    const timeLine = b.pages || G.forecast(b) || who ? `<p class="bp-time">${b.pages || G.forecast(b) ? icon('clock') : ''}${b.pages ? `<span>${pct > 0 && pct < 1 ? L(`فاضل ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`, `${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} left`, `بقي ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`) : L(`الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`, `The whole book: ${G.timeText(G.minutesFor(sp.n))}`, `الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`)}</span>` : ''}${bpForecast(b)}${who}</p>` : '';
     return `<div class="bookpage">
       <div class="bp-bar"><button class="back" data-go="books">${icon('back', 'flip')}<span>${L('كتبنا', 'Our books')}</span></button>${mjBtn}</div>
       <header class="bp-hero">
@@ -363,9 +324,6 @@
           </div>
         </div>
         <div class="card bp-card">
-          ${D.isPrivate(b.id) || !V.raceSheet
-            ? `<div class="bp-prog">${barRow}</div>`
-            : `<div class="bp-who-row" data-act="book-who" data-b="${esc(b.id)}"><span class="bp-prog">${barRow}</span><button type="button" class="bp-who-l" data-act="book-who" data-b="${esc(b.id)}">${L('مين وصل فين', 'Group progress', 'أين وصل كل واحد')}${icon('fwd', 'flip-rtl')}</button></div>`}
           ${out && D.canWrite() ? `<button class="btn big full bp-join" data-act="book-join" data-b="${esc(b.id)}">${icon('users')}${L('اقرا معاهم', 'Read with them', 'اقرأ معهم')}</button>` : ''}
           <div class="row-btns bp-actions">
             <button class="btn big${out && D.canWrite() ? ' ghost' : ''}" data-act="read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}<span class="bp-read-t">${pct >= 1 ? L('افتح الكتاب', 'Open book', 'افتح الكتاب') : last > 1 ? L(`كمّل من ص ${L.num(last)}`, `Read from p. ${last}`, `تابِع من ص ${L.num(last)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</span></button>
@@ -480,10 +438,10 @@
     const endT = end >= U.today() ? L(`الخطة تخلص ${L.dayShort(end)}`, `Plan ends ${L.dayShort(end)}`, `تنتهي الخطة ${L.dayShort(end)}`) : '';
     const v = planView();
     const facts = `<p class="plan-facts"><span class="plan-rate">${rate}</span>${endT ? `<span class="plan-end">${icon('flag')}${endT}</span>` : ''}${catchUpLine(b)}</p>`;
-    // owner's picks (merge, pill): the view pill leads, right under the tabs; the calendar and the list are one view,
-    // the list under the calendar, today's portion a row in it (there is no card of its own above any more)
+    // owner's picks (merge, pill): the view pill leads, right under the tabs; the days are the calendar alone (the owner
+    // took the list out after trying it under the calendar; today is the calendar's gold tile)
     return `${planViews()}
-      ${v === 'ch' ? wirdChapters(b, ws, members) : `${wirdCal(b, ws, members)}${wirdList(b, ws, members)}`}
+      ${v === 'ch' ? wirdChapters(b, ws, members) : wirdCal(b, ws, members)}
       ${planFoot(b, ws, v, facts)}`;
   }
   const canOffB = (b) => (A.Off ? A.Off.canBook(b) : (S.isOwner || S.canEdit) && D.canWrite());
@@ -554,8 +512,9 @@
         ? `<div class="wch-r"><small class="wch-pp">${pp}</small>${V.bar(read / total, doneAll ? 'jade' : 'lapis')}${fact ? `<small class="wch-fact">${fact}</small>` : ''}</div>`
         : `<p class="wch-m"><span class="wch-pp">${pp}</span>${fact ? `<span class="wch-fact">${fact}</span>` : ''}</p>`;
       const st = doneAll ? 'done' : now ? 'now' : 'soon';
+      // owner (2026-12-08): the medallion keeps the chapter's number; a done one is green with the number in white
       return `<section class="wch wch-${st}${now ? ' on' : ''}${doneAll ? ' done' : ''}" data-key="wch-${esc(c.id)}">
-        <span class="wch-md" aria-hidden="true">${doneAll ? icon('check') : L.num(i + 1)}</span>
+        <span class="wch-md${i >= 99 ? ' n3' : ''}" aria-hidden="true">${L.num(i + 1)}</span>
         <button class="wch-h" data-act="hd-go" data-b="${esc(b.id)}" data-p="${c.p}" data-y="${c.y}"><span dir="auto">${esc(A.Hd.title(c))}</span></button>
         ${row}
         ${mine.length ? `<div class="wch-ws">${mine.map(chip).join('')}${faces}</div>` : faces ? `<div class="wch-f">${faces}</div>` : ''}
@@ -586,19 +545,14 @@
     return d === 0 ? L('النهارده', 'Today', 'اليوم') : d === 1 ? L('بكرة', 'Tomorrow', 'غدًا') : L.due(k);
   };
 
-  /* (owner's pick, merge: the two are one view now, the list under the calendar.)
-     The plan, two ways (the choice kept on this phone): a calendar (a row per week, Saturday first, a month's
-     name where one starts; each portion on its days with its number and how many pages, coloured by where I
-     am in it, a green line under it as long as the share of the others who finished it) or a list (a row per
-     portion: its pages, how many, about how long, its day and the faces of who finished it; the ones I finished
-     folded on top). Tapping a portion opens it; the owner and admins tap a day to make it a day off. */
-  let planDoneOpen = false, planAll = false;
+  /* The plan by days: a calendar (a row per week, Saturday first, a month's name where one starts; each portion on
+     its days with its number, its pages only when it isn't the usual size, coloured by where I am in it, a green line
+     under it as long as the share of the others who finished it). The list view is gone (owner, 2026-12-08). Tapping
+     a portion opens it; the owner and admins tap a day to make it a day off. */
   V.actions['plan-view'] = (a) => {
     U.store.set('planView', a.dataset.v);
     V.render();
   };
-  V.actions['plan-done'] = () => ((planDoneOpen = !planDoneOpen), V.render());
-  V.actions['plan-all'] = () => ((planAll = !planAll), V.render());
   function planCtx(b, members) {
     const myCur = G.myCurrent(b);
     const prog = D.prog(b.id);
@@ -691,82 +645,6 @@
     }
     return `<div class="wcal" role="grid">${top}${head}${rows}</div>
       <p class="wc-key"><span><i class="k done"></i>${L('خلّصته', 'Done', 'أنهيته')}</span><span><i class="k part"></i>${L('قريت جزء', 'Started', 'قرأت جزءًا')}</span><span><i class="k cur"></i>${L('النهارده', 'Today', 'اليوم')}</span><span><i class="k late"></i>${L('متأخر', 'Late')}</span>${greys.map((k) => `<span><i class="k ${k}"></i>${G.preText(k)}</span>`).join('')}<span><i class="k-f"></i>${L('خلّصوه من الحلقة', 'Finished in the circle', 'أنهوه من الحلقة')}</span>${offc.none ? '' : `<span>🌴 ${L('إجازة', 'Day off', 'إجازة')}</span>`}${hasGap ? `<span>🔄 ${L('يوم تعويض', 'Catch-up day', 'يوم تعويض')}</span>` : ''}${hasRest ? `<span><i class="k rest"></i>${L('استراحة', 'Rest', 'استراحة')}</span>` : ''}${hasOdd ? `<span><b class="odd-k">${pagesShort(26)}</b>${L('أطول أو أقصر من العادي بكتير', 'Much longer or shorter than usual', 'أطول أو أقصر من المعتاد بكثير')}</span>` : ''}</p>`;
-  }
-  function wirdList(b, ws, members) {
-    const { myCur, fins, cls, prog } = planCtx(b, members);
-    const today = U.today();
-    const offc = G.bookOffCfg(b); // the circle's days off and this book's own (round 48)
-    const canOff = A.Off ? A.Off.canBook(b) : (S.isOwner || S.canEdit) && D.canWrite();
-    const done = ws.filter((w) => cls(w) === 'done');
-    const faces = (w) => {
-      const us = fins(w).filter((u) => u !== S.me);
-      return us.length ? `<span class="wl-avs"><span class="vh">${L('خلّصوه:', 'Finished:', 'أنهوه:')}</span>${us.slice(0, 3).map((u) => D.avatar(u, 'xs')).join('')}${us.length > 3 ? `<i>+${L.num(us.length - 3)}</i>` : ''}</span>` : '';
-    };
-    // book-r7-4, c53-P11: a row's day is one format, «الثلاثاء ١٧» (the weekday and its day), «النهارده» / «بكرة» for
-    // the next two; the week's heading says which week
-    const dayLbl = (d) => `${L.weekdayLong(d)} ${L.num(+d.slice(8))}`;
-    const when = (w, c) => {
-      if (c === 'pre' || c === 'skip') return G.preText(c);
-      if (c.includes('late')) return L.due(w.due);
-      if (w.start !== w.due) return w.start <= today && today <= w.due ? dueDay(w.due) : `${dayLbl(w.start)} – ${dayLbl(w.due)}`;
-      return w.start === today ? L('النهارده', 'Today', 'اليوم') : w.start === U.addDays(today, 1) ? L('بكرة', 'Tomorrow', 'غدًا') : w.start === U.addDays(today, -1) ? L('امبارح', 'Yesterday', 'أمس') : dayLbl(w.start);
-    };
-    const typ = G.typSize(ws);
-    const row = (w) => {
-      const c = cls(w);
-      const n = w.to - w.from + 1;
-      const odd = G.oddSize(w, typ);
-      // one line (pages + day) under a header that already says the pages a day; a second line only for a portion
-      // far from the usual size or one I'm part way through (its time: the portion's sheet)
-      const seen = c === 'done' ? 0 : U.rangesCountIn(prog && prog.seen, w.from, w.to);
-      const sub = odd
-        ? `<i class="wl-odd">${odd === 'long' ? L('أطول من العادي', 'Longer than usual', 'أطول من المعتاد') : L('أقصر من العادي', 'Shorter than usual', 'أقصر من المعتاد')}</i>${L.count(n, 'page')}`
-        : seen && seen < n ? L(`فاضل ${L.count(n - seen, 'page')}`, `${L.count(n - seen, 'page')} left`, `بقي ${L.count(n - seen, 'page', 'nom')}`) : '';
-      return `<button class="wl-r ${c}" data-act="wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-d="${w.start}">${V.star(L.num(w.n), c.includes('late') ? 'rubric' : c === 'done' ? 'jade' : c.startsWith('cur') ? 'gold' : c === 'pre' || c === 'skip' ? 'faint' : 'lapis')}
-        <span class="wl-t"><b>${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}</b>${faces(w)}${sub ? `<small>${sub}</small>` : ''}</span>
-        <span class="wl-e"><small>${esc(when(w, c))}</small></span></button>`;
-    };
-    let h = '';
-    const rest = ws.filter((w) => cls(w) !== 'done');
-    const ws0 = U.weekStart();
-    const limit = U.addDays(ws0, 20); // this week and the next two, then «اعرض كل الأوراد»
-    let label = '', shown = 0;
-    // the days between the last one I finished and the first one left count too (a catch-up day today)
-    const i0 = rest.length ? ws.indexOf(rest[0]) : -1;
-    let prevDue = i0 > 0 ? ws[i0 - 1].due : null;
-    for (const w of rest) {
-      if (!planAll && w.start > limit && shown >= 3) break;
-      const wk = U.weekStart(w.start);
-      const cw = cls(w);
-      const lbl = cw === 'pre' || cw === 'skip' ? G.preText(cw) : wk < ws0 ? L('فات ميعاده', 'Past due', 'فات موعده') : wk === ws0 ? L('الأسبوع ده', 'This week', 'هذا الأسبوع') : wk === U.addDays(ws0, 7) ? L('الأسبوع الجاي', 'Next week', 'الأسبوع القادم') : `${L.dayShort(wk)} – ${L.dayShort(U.addDays(wk, 6))}`;
-      let hd = '', offs = '';
-      if (lbl !== label) {
-        label = lbl;
-        hd = `<h4 class="wl-wk">${lbl}</h4>`;
-      }
-      // the days off between the one before and this one
-      let restRow = false;
-      if (prevDue || w.fresh) for (let d = prevDue ? U.addDays(prevDue, 1) : today; d < w.start; d = U.addDays(d, 1)) if (d >= today) {
-        // a break before a «بداية جديدة» (round 36): one row for the whole rest, not a 🔄 row a day
-        if (!G.isOff(d, offc) && G.restDay(b, d, offc)) {
-          if (!restRow) offs += `<button class="wl-off rest" data-act="rest-day" data-b="${esc(b.id)}" data-d="${d}"><span>⏸</span><span>${L(`استراحة — الورد ${L.num(w.n)} يبدأ ${esc(L.day(w.start))}`, `A break — portion ${w.n} starts ${esc(L.day(w.start))}`, `استراحة — يبدأ الورد ${L.num(w.n)} ${esc(L.day(w.start))}`)}</span></button>`;
-          restRow = true;
-        } else if (G.isOff(d, offc)) offs += `<${canOff ? 'button' : 'div'} class="wl-off" ${canOff ? `data-act="day-off" data-b="${esc(b.id)}" data-d="${d}"` : ''}><span>🌴</span><span>${esc(L.day(d))} — ${L('إجازة', 'Day off', 'إجازة')}</span></${canOff ? 'button' : 'div'}>`;
-        else offs += `<button class="wl-off gap" data-act="gap-day" data-b="${esc(b.id)}" data-d="${d}"><span>🔄</span><span>${esc(L.day(d))} — ${L('يوم تعويض: الحق اللي فاتك', 'Catch-up day', 'يوم تعويض: الحق ما فاتك')}</span></button>`;
-      }
-      prevDue = w.due;
-      h += hd + offs + row(w);
-      shown++;
-    }
-    const left = rest.length - shown;
-    if (left > 0 || planAll) h += `<button class="btn ghost sm wl-more" data-act="plan-all">${planAll ? L('اعرض أقل', 'Show fewer', 'اعرض أقل') : L(`اعرض كل الأوراد (${L.num(left)} كمان)`, `Show all portions (${left} more)`, `اعرض كل الأوراد (${L.num(left)} أخرى)`)}</button>`;
-    // climb 53 [P3]: the ones I finished fold into one row after the ones to come (the list is for what's next); a tap
-    // opens them under it
-    if (done.length) {
-      h += `<button class="wl-fold" data-act="plan-done" aria-expanded="${planDoneOpen}">${icon('check')}<span>${L(`خلّصت ${L.count(done.length, 'wird')}`, `${L.count(done.length, 'wird')} done`, `أنهيت ${L.count(done.length, 'wird')}`)}</span><small>${planDoneOpen ? L('اخفيهم', 'Hide', 'أخفِها') : L('اعرضهم', 'Show', 'اعرضها')}</small></button>`;
-      if (planDoneOpen) h += `<div class="wl-done">${done.map(row).join('')}</div>`;
-    }
-    return `<div class="wlist">${h}</div>`;
   }
 
   /* One portion: progress, who finished, read / discuss / mark done. */

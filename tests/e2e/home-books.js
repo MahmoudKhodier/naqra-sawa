@@ -262,12 +262,10 @@ async function pic(p, name, sel) {
       const xs = await a.evaluate(() => ({ me: parseFloat(document.querySelector('.hero .wb-me').style.getPropertyValue('--x')), her: parseFloat(document.querySelector('.hero .wb-o').style.getPropertyValue('--x')) }));
       assert(xs.her > xs.me, 'سارة not ahead on the bar: ' + JSON.stringify(xs));
       await pic(a, 'r42-bar-ahead', '.hero');
-      // the book page: her face on the bar, read out as «سارة في ص N» (no names line under it since book-r1-2)
+      // the book page: no bar on its card (owner, 2026-12-08: «كتبنا» shows it); «مين وصل فين ‹» ends the line under the buttons
       await a.evaluate((id) => window.A.V.go('book-' + id), B1);
-      await a.waitForSelector('.bp-card .bp-track');
-      const faces = await a.$$eval('.bp-card .bp-track .wb-o .av', (e) => e.length);
-      const line = await a.$eval('.bp-card .bp-track .wb-o', (e) => e.getAttribute('aria-label') || '');
-      assert(faces === 1 && /سارة/.test(line) && /في ص/.test(line) && !(await a.$('.bp-card .bp-who')), 'book page: ' + faces + ' / ' + line);
+      await a.waitForSelector('.bp-card .bp-time .bp-who-l');
+      assert(!(await a.$('.bp-card .bp-track')) && !(await a.$('.bp-card .bp-who')), 'a bar on the book page');
       await pic(a, 'r42-book-page', '.bp-card');
       // the circle ⋯: «اخرج من الحلقة» last, opening the owner's «مين يمسك الحلقة بعدك؟»
       await a.evaluate(() => window.A.V.go('circle'));

@@ -224,8 +224,9 @@ const askSheet = (p) => p.$('.sheet-wrap .out-q');
       assert(lib === '٢٥٪', '«كتبنا»: ' + lib);
       await a.evaluate((id) => window.A.V.go('book-' + id), bookId);
       await a.waitForSelector('.bp-hero');
-      const page = await a.$eval('.bp-prog > b', (e) => e.textContent.trim());
-      assert(page === '٢٥٪', 'book page has no «٢٥٪»: ' + page);
+      // the card has no bar (owner, 2026-12-08); the % it said, from the same numbers
+      const page = await a.evaluate((id) => { const { A } = window; return A.L.num(Math.round(A.G.readPct(A.S.books.get(id), A.D.prog(id)) * 100)) + '٪'; }, bookId);
+      assert(page === '٢٥٪' && !(await a.$('.bp-card .bp-track')), 'book page: ' + page);
       return [chip, lane, lib].join(' | ');
     });
 

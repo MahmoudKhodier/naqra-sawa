@@ -433,10 +433,7 @@ const views = (p, id) =>
       }, bookId);
       assert(old === 0, 'G.gapDay on the skipped days: ' + old);
       await pic(a, '07-plan-calendar-after', { sel: '.wcal .wc-c.cur', marks: [['.wcal .wc-x.rest', 1], ['.wcal .wc-c.cur', 2], ['.wc-key', 3]] });
-      await a.evaluate(() => { window.A.U.store.set('planView', 'list'); window.A.V.render(); });
-      await a.waitForSelector('.wlist');
-      assert(!(await a.$('.wlist .wl-off.gap')), 'a 🔄 row in the list');
-      await a.evaluate(() => { window.A.U.store.set('planView', 'cal'); window.A.V.render(); });
+      assert(!(await a.$('.wcal .wc-x.gap')), 'a 🔄 day in the calendar'); // (the list is gone, owner 2026-12-08)
       return `${c.rest} rest days`;
     });
 
@@ -571,11 +568,6 @@ const views = (p, id) =>
       await a.waitForSelector(`.wcal .wc-x.rest[data-d="${t}"]`);
       assert(!(await a.$('.wcal .wc-x.gap')), '🔄 in the calendar');
       await pic(a, '11-break-calendar', { sel: `.wcal .wc-x.rest[data-d="${t}"]`, marks: [[`.wcal .wc-x.rest[data-d="${t}"]`, 1], ['.wcal .wc-c.cur, .wcal .wc-c[data-w="w18"]', 2]] });
-      await a.evaluate(() => { window.A.U.store.set('planView', 'list'); window.A.V.render(); });
-      await a.waitForSelector('.wlist .wl-off.rest');
-      const n = await a.$$eval('.wlist .wl-off.rest', (x) => x.length);
-      assert(n === 1 && !(await a.$('.wlist .wl-off.gap')), 'rows: ' + n);
-      await a.evaluate(() => { window.A.U.store.set('planView', 'cal'); window.A.V.render(); });
     });
 
     await step('«رجّعه دلوقتي»: 18 is today\'s again, the book no longer rests, a news line «رجعنا للكتاب»', async () => {

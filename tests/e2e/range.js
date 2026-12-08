@@ -102,7 +102,7 @@ const book = (p, id) => p.evaluate((id) => { const b = window.A.S.books.get(id);
 const bookPage = async (p, id, tab = 'plan') => {
   await closeAll(p);
   await p.evaluate(([id, tab]) => window.A.V.go('book-' + id, { tab }), [id, tab]);
-  await p.waitForSelector('.bookpage .bp-prog');
+  await p.waitForSelector('.bookpage .bp-card');
   await T(250);
 };
 const menuItem = async (p, id, text) => {
@@ -197,9 +197,10 @@ const openRange = async (p, id) => {
     await step('Before: سارة\'s book page says «٩٠٪» (108 of the file\'s 120 pages), «التقدّم» the same', async () => {
       before = await plan(a, bookId);
       await bookPage(s, bookId);
-      const t = await s.textContent('.bp-prog > b');
+      // the card has no bar (owner, 2026-12-08): the % it said, from the same numbers
+      const t = await s.evaluate((id) => { const { A } = window; return A.L.num(Math.round(A.G.readPct(A.S.books.get(id), A.D.prog(id)) * 100)) + '٪'; }, bookId);
       assert(/^\s*٩٦٪\s*$/.test(t), 'before: ' + t);
-      await pic(s, '01-book-before', { marks: [['.bp-prog', 1], ['.bp-time', 2], ['.bp-meta', 3]] });
+      await pic(s, '01-book-before', { marks: [['.bp-time', 2], ['.bp-meta', 3]] });
       return t;
     });
 
@@ -295,7 +296,7 @@ const openRange = async (p, id) => {
       await bookPage(s, bookId);
       const meta = await s.textContent('.bp-meta');
       assert(/ص ١–١٠٥/.test(meta), 'meta: ' + meta);
-      const t = await s.textContent('.bp-prog > b');
+      const t = await s.evaluate((id) => { const { A } = window; return A.L.num(Math.round(A.G.readPct(A.S.books.get(id), A.D.prog(id)) * 100)) + '٪'; }, bookId);
       assert(/^\s*١٠٠٪\s*$/.test(t), '٪: ' + t); // 105 of 105 (portions 1–11 finished)
       await closeAll(s);
       await s.evaluate(() => window.A.V.go('circle', { seg: 'feed' }));
@@ -434,7 +435,7 @@ const openRange = async (p, id) => {
       await a.evaluate(() => window.A.U.store.set('planView', 'cal'));
       await bookPage(a, bookId);
       await a.waitForSelector('.wcal');
-      await pic(a, '06-plan-calendar-after', { sel: '.bookpage .plan-views', block: 'start', marks: [['.bookpage .wlist .wl-r.cur', 1], ['.wcal .wc-c.cur, .wcal .wc-c[data-w="w5"]', 2]] });
+      await pic(a, '06-plan-calendar-after', { sel: '.bookpage .plan-views', block: 'start', marks: [['.bookpage .wcal .wc-c.cur', 1], ['.wcal .wc-c.cur, .wcal .wc-c[data-w="w5"]', 2]] });
       // back to 115 for the rest (the plan's end is the book's end)
       await openRange(a, bookId);
       await a.waitForSelector('.rg-sheet #rg-to');
@@ -447,11 +448,11 @@ const openRange = async (p, id) => {
     await step('٪ at the plan\'s end: سارة read 8–115 = the whole book: 100٪ on the book page, «التقدّم», «كتبنا» and the race «الكتاب كله»', async () => {
       await until(s, 'her copy', (id) => { const b = window.A.S.books.get(id); return b.range && b.range.from === 8 && b.range.to === 115; }, bookId, 15000);
       await bookPage(s, bookId);
-      const t = await s.textContent('.bp-prog > b');
+      const t = await s.evaluate((id) => { const { A } = window; return A.L.num(Math.round(A.G.readPct(A.S.books.get(id), A.D.prog(id)) * 100)) + '٪'; }, bookId);
       assert(/^\s*١٠٠٪\s*$/.test(t), 'book page: ' + t);
       const time = await s.textContent('.bp-time');
       assert(/الكتاب كله/.test(time), 'time: ' + time);
-      await pic(s, '07-book-after', { marks: [['.bp-prog', 1], ['.bp-time', 2], ['.bp-meta', 3]] });
+      await pic(s, '07-book-after', { marks: [['.bp-time', 2], ['.bp-meta', 3]] });
       // the book's «مين وصل فين» (climb 53: was the «التقدّم» table), «الكتاب كله»: my lane says ١٠٠٪
       await s.evaluate((id) => window.A.V.go('book-' + id, { tab: 'people' }), bookId);
       await s.waitForSelector('.sheet .rc-sheet');

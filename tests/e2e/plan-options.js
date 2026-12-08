@@ -109,7 +109,7 @@ const closeAll = async (p) => {
     await H.shot(a, 'po-news');
     await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
     await a.waitForSelector('.wcal');
-    await a.$eval('.wlist .wl-r.cur, .wlist .wl-r', (e) => e.scrollIntoView());
+    await a.$eval('.wcal .wc-c.cur, .wcal', (e) => e.scrollIntoView());
     await T(300);
     await H.shot(a, 'po-0-now');
     // the two looks: the calendar and the list (the done ones folded, then open)
@@ -118,15 +118,7 @@ const closeAll = async (p) => {
     await a.$eval('.plan-views', (e) => e.scrollIntoView());
     await T(300);
     await H.shot(a, 'po-cal');
-    // the list is under the calendar (owner's pick, merge)
-    await a.waitForSelector('.wlist .wl-r');
-    await a.$eval('.wlist', (e) => e.scrollIntoView());
-    await T(300);
-    await H.shot(a, 'po-list');
-    await a.click('.wl-fold');
-    await a.waitForSelector('.wl-done .wl-r');
-    await T(300);
-    await H.shot(a, 'po-list-open');
+    // (the list view is gone, owner 2026-12-08)
     // yesterday becomes a day off: its portion and the ones after move a day
     const before = await a.evaluate((id) => window.A.S.books.get(id).wirds.map((w) => w.n + ':' + w.start), bookId);
     await a.click('.plan-views [data-v="cal"]');

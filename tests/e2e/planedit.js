@@ -238,8 +238,6 @@ const views = (p, id) =>
       await closeAll(a);
       await a.waitForSelector(`.wcal .wc-x.gap[data-d="${today}"]`);
       await shot(a, 'pe-cal-gap');
-      await a.waitForSelector('.wlist .wl-off.gap'); // the list is under the calendar (owner's pick, merge)
-      await shot(a, 'pe-list-gap');
       await a.evaluate(() => window.A.V.go('home'));
       await a.waitForSelector('.hero .hi-gap');
       const hero = await a.textContent('.hero');
@@ -322,7 +320,6 @@ const views = (p, id) =>
       await closeAll(a);
       await a.waitForSelector('.wcal .wc-c[data-w="w6"] small.odd');
       await shot(a, 'pe-cal-odd');
-      await a.waitForSelector('.wlist .wl-r[data-w="w6"] .wl-odd');
     });
 
     await step('«خلّصته» follows the pages: a planner moves pages, my marks and hers are laid again on the new portions; a day off changes nothing', async () => {
