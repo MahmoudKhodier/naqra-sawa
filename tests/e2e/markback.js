@@ -242,7 +242,7 @@ const doneIds = (pr) => Object.keys(pr.done || {}).filter((k) => pr.done[k]);
       return 'still ' + doneIds(after).length + ' done';
     });
 
-    await step('Today\'s button after an ordinary «خلّصته» on a portion\'s last page: the next portion («يلا نقرأ»), not «كمّل من ص ١٦»', async () => {
+    await step('Today\'s button after an ordinary «خلّصته» on a portion\'s last page: the next page, «كمّل من ص ١٧» (owner, 2026-12-08), not back to ص ١٦', async () => {
       await T(1600);
       await a.evaluate(([id, w]) => window.A.V.markWird(id, w), [bookId, ws[3].id]);
       await until(a, '4 done', ([id, w]) => !!((window.A.D.prog(id) || {}).done || {})[w], [bookId, ws[3].id]);
@@ -254,7 +254,7 @@ const doneIds = (pr) => Object.keys(pr.done || {}).filter((k) => pr.done[k]);
       await a.evaluate(() => window.A.V.go('home'));
       await a.waitForSelector('.hero .btn.cta[data-act="read"]');
       const hb = await a.$eval('.hero .btn.cta[data-act="read"]', (e) => ({ t: e.textContent.trim(), p: +e.dataset.p }));
-      assert(hb.p === 17 && /يلا نقرأ/.test(hb.t), 'Today: ' + JSON.stringify(hb));
+      assert(hb.p === 17 && hb.t.includes('كمّل من ص ١٧'), 'Today: ' + JSON.stringify(hb));
       return hb.t;
     });
 
@@ -407,6 +407,68 @@ const doneIds = (pr) => Object.keys(pr.done || {}).filter((k) => pr.done[k]);
       await closeReader(a);
       await closeAll(a);
       return q;
+    });
+
+    await step('Today\'s button goes on from my page, as inside the book (owner, 2026-12-08): marks before my place leave it; «خلّصته» at or after it moves it to the portion\'s end and Today goes on after it; a place on the portion\'s first page says «كمّل»; the widget and the book page say the same', async () => {
+      await closeAll(a);
+      await T(1600);
+      const iso = (s) => new Date(Date.now() + s * 1000).toISOString();
+      // «اللص والكلاب»: started with the circle at portion 8, read pp. 1–10 anyway, my place saved by itself on p. 10,
+      // then portions 1–2 marked after it (one by itself, one by hand)
+      const t0 = iso(-30), t1 = iso(-20), t2 = iso(-10);
+      await a.evaluate(([id, ws, t0, t2]) => window.A.D.saveProg(id, () => ({
+        from: { k: 'join', w: ws[7].id, n: ws[7].n, at: t0 },
+        seen: [[1, 10]], last: 10, outP: [], finished: null,
+        done: { [ws[0].id]: t2, [ws[1].id]: t2 }, doneA: { [ws[0].id]: 'b' + t2 },
+        doneR: { [ws[0].id]: [ws[0].from, ws[0].to], [ws[1].id]: [ws[1].from, ws[1].to] }, doneP: [[ws[0].from, ws[1].to]],
+      })), [bookId, ws, t0, t2]);
+      await a.evaluate(([id, t1]) => window.A.D.privUpdate((cur) => Object.assign(cur, { place: Object.assign({}, cur.place, { [id]: { p: 10, y: 0.4, at: t1, manual: false } }) })), [bookId, t1]);
+      await until(a, 'place 10, 2 done', ([id]) => ((window.A.S.priv.place || {})[id] || {}).p === 10 && Object.keys((window.A.D.prog(id) || {}).done || {}).length === 2, [bookId]);
+      const look = async () => {
+        await a.evaluate(() => window.A.V.go('home'));
+        await a.waitForSelector('.hero .btn.cta[data-act="read"]');
+        await T(300);
+        const hb = await a.$eval('.hero .btn.cta[data-act="read"]', (e) => ({ t: e.textContent.trim(), p: +e.dataset.p }));
+        const wd = await a.evaluate(() => { const d = window.A.Widget.data(); return { page: d.page, cta: d.cta }; });
+        await a.evaluate((id) => window.A.V.go('book-' + id), bookId);
+        await a.waitForSelector('.bp-actions [data-act="read"]');
+        const bp = await a.$eval('.bp-actions [data-act="read"]', (e) => ({ t: e.textContent.trim(), p: +e.dataset.p }));
+        return { hb, wd, bp };
+      };
+      const same = (r, p, pa) => {
+        assert(r.hb.p === p && r.hb.t.includes('كمّل من ص ' + pa), 'Today: ' + JSON.stringify(r));
+        assert(r.wd.page === p && r.wd.cta === 'كمّل', 'widget: ' + JSON.stringify(r));
+        assert(r.bp.p === p && r.bp.t.includes('كمّل من ص ' + pa), 'book page: ' + JSON.stringify(r));
+      };
+      const r1 = await look();
+      same(r1, 10, '١٠');
+      // opening it and closing leaves my place where it was (the wrong button used to overwrite it with the portion's start)
+      await a.evaluate(() => window.A.V.go('home'));
+      await a.waitForSelector('.hero .btn.cta[data-act="read"]');
+      await a.click('.hero .btn.cta[data-act="read"]');
+      await readerReady(a);
+      await T(800);
+      await closeReader(a);
+      await T(600);
+      const pl = await a.evaluate((id) => ((window.A.S.priv.place || {})[id] || {}).p, bookId);
+      assert(pl === 10, 'place after opening from Today: ' + pl);
+      // «خلّصته» on portion 3 (9–12, holds my place): the place moves to 12, Today goes on at 13
+      await closeAll(a);
+      await T(1600);
+      await a.evaluate(([id, w]) => window.A.V.markWird(id, w), [bookId, ws[2].id]);
+      await until(a, 'place 12', (id) => ((window.A.S.priv.place || {})[id] || {}).p === 12, bookId);
+      await closeAll(a);
+      const r2 = await look();
+      same(r2, 13, '١٣');
+      // a place put by hand on the current portion's first page: «كمّل من ص N» there, not «يلا نقرأ»
+      const w0 = await a.evaluate((id) => { const w = window.A.G.myCurrent(window.A.S.books.get(id)); return w && w.from; }, bookId);
+      await a.evaluate(([id, p]) => window.A.D.privUpdate((cur) => Object.assign(cur, { place: Object.assign({}, cur.place, { [id]: { p, y: 0.2, at: new Date().toISOString(), manual: true } }) })), [bookId, w0]);
+      await a.evaluate(([id, p]) => window.A.D.saveProg(id, (c) => ({ last: p, seen: window.A.U.rangesAdd((c.seen || []).concat([[p, p]]), []) })), [bookId, w0]);
+      await until(a, 'place on the first page', ([id, p]) => ((window.A.S.priv.place || {})[id] || {}).p === p, [bookId, w0]);
+      const r3 = await look();
+      same(r3, w0, String(w0).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]));
+      await closeAll(a);
+      return `p. 10 → 13 after «خلّصته» → p. ${w0} by hand; Today, the widget and the book page agree`;
     });
 
     const errs = [...(a ? a.__errors : []), ...(b ? b.__errors : [])].filter((x) => !/favicon|Failed to load resource: the server responded with a status of 404/.test(x));

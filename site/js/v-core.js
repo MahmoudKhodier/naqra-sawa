@@ -1065,6 +1065,17 @@
   /* One mark at a time per book, and a moment after it: a quick second tap on «خلّصته» lands on the next
      portion's button once the card redraws, and must not mark that one too. */
   const marking = new Map();
+  /* «خلّصته» on a portion at or after my place (read it elsewhere): my place moves to its end, so Today, the widget
+     and the book page go on after it, not back to the old page (owner, 2026-12-08); a mark before my place leaves it. */
+  const placeToMark = (bookId, end) => {
+    if (!(end > 0) || G.myPlace(bookId) >= end) return;
+    D.privUpdate((cur) => {
+      const place = Object.assign({}, cur.place);
+      if (place[bookId] && place[bookId].p >= end) return cur;
+      place[bookId] = { p: end, y: 0, at: U.nowIso(), manual: false };
+      return Object.assign(cur, { place });
+    }).catch(() => {});
+  };
   V.markWird = async (bookId, wid) => {
     if (!D.canWrite()) return;
     if (Date.now() - (marking.get(bookId) || 0) < 1500) return;
@@ -1108,6 +1119,7 @@
     } finally {
       marking.set(bookId, Date.now());
     }
+    placeToMark(bookId, w.to);
     if (join) V.joinedToast(book);
     const outside = G.outMark(D.prog(bookId), wid); // part of it read outside the app: +20 only (round 44)
     const onTime = !outside && U.today() <= w.due;
@@ -1178,6 +1190,7 @@
     });
     if (join) V.joinedToast(book);
     if (!ws.length) return; // all of them were marked meanwhile (another device, a second tap)
+    placeToMark(bookId, Math.max(...ws.map((w) => w.to)));
     U.confetti(1.3);
     U.chime('big');
     V.sheet({

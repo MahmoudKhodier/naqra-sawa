@@ -48,7 +48,8 @@
     if (w) {
       const total = w.to - w.from + 1;
       const got = Math.min(total, U.rangesCountIn(seen, w.from, w.to));
-      const startAt = last >= w.from && last <= w.to ? last : w.from;
+      const at = G.openAt(b, w); // where I am, as Today's button (owner, 2026-12-08)
+      const startAt = at.p;
       Object.assign(out, {
         line: L(`الورد ${L.num(w.n)} • ص ${L.num(w.from)}–${L.num(w.to)}`, `Portion ${w.n} • p. ${w.from}–${w.to}`),
         short: L(`الورد ${L.num(w.n)} • ${L.num(got)} من ${L.num(total)}`, `Portion ${w.n} • ${got} of ${total}`),
@@ -56,7 +57,7 @@
         done: got >= total,
         progress: got >= total ? L('قريت صفحاته كلها — علّم إنك خلّصته', 'You read every page — mark it done', 'قرأت صفحاته كلها — علّم أنك أنهيته') : L(`${L.num(got)} من ${L.count(total, 'page')}`, `${got} of ${total} pages`),
         page: startAt,
-        cta: startAt > w.from ? L('كمّل', 'Continue', 'تابِع') : L('يلا نقرأ', 'Start reading', 'لنقرأ'),
+        cta: at.cont ? L('كمّل', 'Continue', 'تابِع') : L('يلا نقرأ', 'Start reading', 'لنقرأ'),
       });
       // a break after a «بداية جديدة» (round 36): no portion is asked for yet
       const rest = G.resting && G.resting(b);

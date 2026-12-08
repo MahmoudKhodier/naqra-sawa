@@ -314,7 +314,7 @@ function nativeStub() {
       await p.evaluate(() => window.A.L.set('en'));
       await until(p, 'English widget', () => window.__widget && window.__widget.lang === 'en');
       const en = await p.evaluate(() => window.__widget);
-      assert(en.rtl === false && en.line === 'Portion 2 • p. 9–16' && en.goal === '3 of 5 pages today' && en.cta === 'Start reading', 'English: ' + JSON.stringify(en));
+      assert(en.rtl === false && en.line === 'Portion 2 • p. 9–16' && en.goal === '3 of 5 pages today' && en.cta === 'Continue', 'English: ' + JSON.stringify(en));
       await p.evaluate(() => window.A.L.set('eg'));
       await until(p, 'back to مصري', () => window.__widget && window.__widget.lang === 'eg');
       return en.line;

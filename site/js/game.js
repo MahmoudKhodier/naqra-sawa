@@ -796,6 +796,25 @@
     const last = (A.D.prog(book.id) || {}).last || 0;
     return last >= w.from && (inTo ? last <= w.to : last < w.to) ? last : w.from;
   };
+  /* Where Today's button, the home widget and the book page open a book, and whether they say «كمّل من ص N» (owner,
+     2026-12-08: outside as inside, never back to a portion's start when I'm ahead or behind): where I am
+     (G.myPlace); the page after it when a portion I marked done ends right there; a book I haven't started (nothing
+     read, no page past the first): the portion's start (`w`, else the book's first page) with «يلا نقرأ». */
+  G.openAt = (book, w) => {
+    const id = book && (book.id || book);
+    const b = typeof book === 'object' ? book : A.D.book(id);
+    const p = A.D.prog(id);
+    const here = G.myPlace(id);
+    const start = w ? w.from : G.span(b).from || 1;
+    if (!here || (here <= 1 && !G.seenOut(p).length)) return { p: start, cont: false };
+    const done = (p && p.done) || {};
+    // …unless I put my place on that page by hand after the mark (moved back to read it again)
+    const pl = S.priv && S.priv.place && S.priv.place[id];
+    const hand = (x) => pl && pl.p === here && (pl.manual || pl.hand) && String(pl.at || '') > String(done[x.id]);
+    const ends = G.wirds(b).some((x) => done[x.id] && ((p.doneR && p.doneR[x.id]) || [x.from, x.to])[1] === here && !hand(x));
+    const n = (b && b.pages) || here;
+    return { p: ends && here < n ? here + 1 : here, cont: true };
+  };
   G.myCurrent = (book, uid = S.me) => {
     const ws = G.wirds(book);
     const p = A.D.prog(book.id, uid);

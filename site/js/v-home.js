@@ -513,22 +513,10 @@
     const total = w.to - w.from + 1;
     const seen = U.rangesCountIn(G.seenOut(prog), w.from, w.to); // read here or outside the app (round 44)
     const left = Math.max(0, total - seen);
-    // my place when I'm already past this portion (read elsewhere, then «وقفت هنا»): «كمّل من ص ٥٠», never back to its start
-    // my place before this portion, put there after my last «خلّصته» (moved back by hand to read again, «كمّل من هنا»
-    // on an earlier page, or reading the pages before my start with the circle): Today goes on from there, «كمّل من ص
-    // ٤٠». A mark made after it wins: the portions it settled are behind me (owner, 2026-12-08: a mark means I read
-    // what comes before it).
-    const pl = S.priv && S.priv.place && S.priv.place[b.id];
-    const here = G.myPlace(b);
-    const lastMark = Object.values((prog && prog.done) || {}).filter(Boolean).sort().pop() || '';
-    const since = [lastMark, (prog && prog.from && prog.from.at) || ''].sort().pop();
-    // put there by hand («وقفت هنا», «كمّل من هنا»), or a page outside the portions I marked done (not the last page of
-    // a portion I just marked); a line's own marks share its time
-    const inDone = (q) => U.rangesHas((prog && prog.doneP) || [], q) || ws.some((x) => prog && prog.done && prog.done[x.id] && q >= x.from && q <= x.to);
-    // a page only opened (nothing read on it or just before it) is not a place to go on from
-    const readNear = (q) => U.rangesHas((prog && prog.seen) || [], q) || U.rangesHas((prog && prog.seen) || [], q - 1);
-    const meant = pl && (pl.manual || pl.hand || (!inDone(here) && readNear(here)));
-    const startAt = meant && pl.p === here && here > 0 && here < w.from && (pl.at || '') >= since ? here : G.resumeAt(b, w);
+    // where I am, as inside the book (owner, 2026-12-08): behind, ahead or reading earlier pages, the button goes on
+    // from my page and says «كمّل من ص N»; «يلا نقرأ» only for a book I haven't started (G.openAt)
+    const at = G.openAt(b, w);
+    const startAt = at.p;
     const st = G.wirdStatus(b, w);
     const bh = G.behind(b);
     const behind = bh.late.length > 0;
@@ -590,7 +578,7 @@
         <p class="hi-sub hi-st">${icon(dueTxt ? 'clock' : 'file')}<span>${dueTxt ? `<b class="due ${st}">${dueTxt}</b>` : sub}</span></p>`)}
       ${extra ? `<div class="hi-meta">${extra}</div>` : ''}
       <div class="hero-acts">
-        <button class="btn big cta" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1">${startAt !== w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('يلا نقرأ', 'Start reading', 'لنقرأ')}${icon('play', 'flip-rtl')}</button>
+        <button class="btn big cta" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1">${at.cont ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('يلا نقرأ', 'Start reading', 'لنقرأ')}${icon('play', 'flip-rtl')}</button>
       </div>
       <div class="hero-more">
         ${D.canWrite() ? `<button class="lnk sm hero-done" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('check')}<span>${L('خلّصته', 'Done', 'أنهيته')}</span></button>` : ''}
