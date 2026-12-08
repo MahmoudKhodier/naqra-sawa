@@ -372,6 +372,122 @@ async function pic(p, name, sel) {
       await pic(a, 'second-tab');
     });
 
+    await step('A sideways pull on the card switches books (RTL: right = next), no wrap, guards (edge, vertical, a button, the race card), English reverses', async () => {
+      const cdp = await a.context().newCDPSession(a);
+      const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+      // a pull from (x0, y0) by (dx, dy) in n moves; `mid` looks at the page before the finger lifts
+      const pull = async (x0, y0, dx, dy = 0, o = {}) => {
+        const n = o.n || 8;
+        await touch('touchStart', [{ x: x0, y: y0 }]);
+        for (let i = 1; i <= n; i++) {
+          await T(o.wait || 20);
+          await touch('touchMove', [{ x: Math.round(x0 + (dx * i) / n), y: Math.round(y0 + (dy * i) / n) }]);
+        }
+        const mid = o.mid ? await a.evaluate(o.mid) : null;
+        await touch('touchEnd', []);
+        await T(450);
+        return mid;
+      };
+      const card = () => a.evaluate(() => { const r = document.querySelector('.hero').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + 30) }; });
+      const on = () => a.evaluate(() => (document.querySelector('.hb-tab.on') || {}).dataset.b);
+      const swipe = async (dx, o) => { const c = await card(); return pull(c.x, c.y, dx, 0, o); };
+      const wide = () => ({ sw: document.scrollingElement.scrollWidth, iw: innerWidth, hbx: document.getElementById('screen').style.getPropertyValue('--hbx'), tf: getComputedStyle(document.querySelector('.hero')).transform });
+      await a.evaluate(() => (document.scrollingElement.scrollTop = 0));
+      assert((await on()) === B2, 'not starting on the second book');
+      // forward: B2 → P1 (the private card); the page is never wider than the screen, during or after
+      const y0 = await a.evaluate(() => document.scrollingElement.scrollTop);
+      const mid = await swipe(150, { mid: wide });
+      assert(mid.sw <= mid.iw + 1 && mid.hbx && mid.tf !== 'none', 'mid-pull: ' + JSON.stringify(mid));
+      await until(a, 'on the private book', (id) => !!document.querySelector(`.hb-tab.on[data-b="${id}"]`) && !!document.querySelector('.hero.my-hero'), P1);
+      const after = await a.evaluate(wide);
+      assert(after.sw <= after.iw + 1 && !after.hbx, 'after: ' + JSON.stringify(after));
+      assert((await a.evaluate(() => window.A.V.state.route)) === 'home', 'navigated away');
+      assert(Math.abs((await a.evaluate(() => document.scrollingElement.scrollTop)) - y0) < 2, 'the page scrolled');
+      assert((await a.evaluate((k) => window.A.U.store.get(k), 'homeBook:' + cid)) === P1, 'the pick was not kept');
+      // the last book: no wrap; the card springs back
+      await swipe(150);
+      assert((await on()) === P1, 'wrapped past the last book: ' + (await on()));
+      assert(!(await a.evaluate(wide)).hbx, 'the offset stayed after a spring back');
+      // back: P1 → B2 → B1, the race follows; the first book: no wrap
+      await swipe(-150);
+      await until(a, 'back on B2', (id) => !!document.querySelector(`.hb-tab.on[data-b="${id}"]`) && !!document.querySelector(`.race[data-b="${id}"]`), B2);
+      await swipe(-150);
+      await until(a, 'back on B1', (id) => !!document.querySelector(`.hb-tab.on[data-b="${id}"]`) && !!document.querySelector(`.race[data-b="${id}"]`), B1);
+      await swipe(-150);
+      assert((await on()) === B1, 'wrapped past the first book: ' + (await on()));
+      // a short slow pull springs back; a vertical drag scrolls (no switch); a pull from the screen's edge does nothing
+      await swipe(30, { wait: 60, n: 6 });
+      assert((await on()) === B1, 'a 30px pull switched');
+      let c = await a.evaluate(() => { const r = document.querySelector('.hero').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(Math.min(r.bottom, innerHeight) - 20) }; });
+      await pull(c.x, c.y, 30, -Math.min(200, c.y - 20));
+      assert((await on()) === B1, 'a vertical drag switched');
+      await a.evaluate(() => (document.scrollingElement.scrollTop = 0));
+      await T(200);
+      c = await card();
+      assert(await a.evaluate((y) => !!(document.elementFromPoint(20, y) || document.body).closest('.hero'), c.y), 'x = 20 is not on the card');
+      await pull(20, c.y, 160);
+      assert((await on()) === B1, 'a pull from the edge switched');
+      // a pull that starts on «يلا نقرأ» switches without opening the reader
+      const cta = await a.evaluate(() => { const r = document.querySelector('.hero .cta').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; });
+      await pull(cta.x, cta.y, 140);
+      await until(a, 'on B2 from the button', (id) => !!document.querySelector(`.hb-tab.on[data-b="${id}"]`), B2);
+      await T(400);
+      assert(!(await a.evaluate(() => window.A.R.isOpen())), 'the pull on the button opened the reader');
+      // a pull that starts on «خلّصته» marks nothing
+      const done0 = await a.evaluate((id) => JSON.stringify(((window.A.D.prog(id) || {}).done) || {}), B2);
+      const hd = await a.evaluate(() => { const e = document.querySelector('.hero .hero-done'); if (!e) return null; const r = e.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; });
+      if (hd) {
+        await pull(hd.x, hd.y, hd.x > 200 ? -140 : 140);
+        await T(300);
+        assert((await a.evaluate((id) => JSON.stringify(((window.A.D.prog(id) || {}).done) || {}), B2)) === done0, 'a pull on «خلّصته» marked the portion');
+        assert(!(await a.evaluate(() => window.A.V.sheets.length)), 'a pull on «خلّصته» opened something');
+        await a.click(`.hb-tab[data-b="${B2}"]`);
+        await until(a, 'B2 again', (id) => !!document.querySelector(`.hb-tab.on[data-b="${id}"]`), B2);
+      }
+      // a tap on the button still reads (on B1, the book with a file)
+      await a.click(`.hb-tab[data-b="${B1}"]`);
+      await until(a, 'B1 for the tap', (id) => !!document.querySelector(`.hb-tab.on[data-b="${id}"]`), B1);
+      await T(300);
+      const cta2 = await a.evaluate(() => { const r = document.querySelector('.hero .cta').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; });
+      await touch('touchStart', [cta2]);
+      await T(60);
+      await touch('touchEnd', []);
+      await until(a, 'reader open from a tap', () => window.A.R.isOpen(), null, 15000);
+      await a.evaluate(() => window.A.R.close(true));
+      await T(500);
+      await home(a);
+      // the race card's own swipe changes its tab, not the book
+      const rc = await a.evaluate(() => { const p = document.querySelector('.race .rc-pane'); p.scrollIntoView({ block: 'center' }); const r = p.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + Math.min(40, r.height / 2)) }; });
+      await T(200);
+      const tab0 = await a.evaluate(() => window.A.U.store.get('raceTab', 'now'));
+      await pull(rc.x, rc.y, 120);
+      const tab1 = await a.evaluate(() => window.A.U.store.get('raceTab', 'now'));
+      assert(tab1 !== tab0 && (await on()) === B1, `race swipe: tab ${tab0} → ${tab1}, book ${await on()}`);
+      await a.evaluate(() => document.querySelector('[data-act="race-tab"][data-t="now"]').click());
+      await a.evaluate(() => (document.scrollingElement.scrollTop = 0));
+      await T(300);
+      // reduced motion: the card does not move, the pull still switches
+      await a.emulateMedia({ reducedMotion: 'reduce' });
+      const rm = await swipe(150, { mid: wide });
+      assert(rm.tf === 'none', 'the card moved under reduced motion: ' + rm.tf);
+      await until(a, 'switched under reduced motion', (id) => !!document.querySelector(`.hb-tab.on[data-b="${id}"]`), B2);
+      await a.emulateMedia({ reducedMotion: 'no-preference' });
+      await swipe(-150);
+      await until(a, 'B1 again', (id) => !!document.querySelector(`.hb-tab.on[data-b="${id}"]`), B1);
+      // English: the same pull to the right goes back (nothing before B1); to the left goes on
+      await a.evaluate(() => window.A.L.set('en'));
+      await home(a);
+      await swipe(150);
+      assert((await on()) === B1, 'English: a pull right went forward');
+      await swipe(-150);
+      await until(a, 'English: left goes on', (id) => !!document.querySelector(`.hb-tab.on[data-b="${id}"]`), B2);
+      await a.evaluate(() => window.A.L.set('eg'));
+      await home(a);
+      await cdp.detach();
+      assert((await on()) === B2, 'not left on B2 for the next step');
+      return hd ? 'pull on «خلّصته» checked' : 'no «خلّصته» on the card';
+    });
+
     await step('The pick is kept on this phone; when that book is no longer read it falls back to the one due first', async () => {
       await a.reload();
       await a.waitForSelector('.shell #screen', { timeout: 20000 });

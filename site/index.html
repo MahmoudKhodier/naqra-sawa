@@ -672,6 +672,17 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .hb-m.ok .ic { width: 12px; height: 12px; stroke-width: 3.2; }
 .hb-m.my { background: var(--ink2); color: var(--card); padding: 0; width: 20px; }
 .hb-m.my .ic { width: 11px; height: 11px; stroke-width: 2.6; }
+/* a sideways pull on the card switches books (v-home.js): it follows the finger (--hbx on #screen), springs back, or the
+   new card slides in; the page never gets wider meanwhile (clip, with hidden for an older WebView) */
+.hb-tabs ~ .hero { touch-action: pan-y; }
+.screen.hb-on, .screen.hb-in-l, .screen.hb-in-r { overflow-x: hidden; overflow-x: clip; }
+.screen.hb-on .hb-tabs ~ .hero { transform: translateX(var(--hbx, 0)); opacity: var(--hbo, 1); will-change: transform; }
+.screen.hb-ease .hb-tabs ~ .hero { transition: transform .2s cubic-bezier(.2, .8, .2, 1), opacity .2s cubic-bezier(.2, .8, .2, 1); }
+.screen.hb-in-l .hb-tabs ~ .hero { animation: hbInL .19s cubic-bezier(.2, .8, .2, 1); }
+.screen.hb-in-r .hb-tabs ~ .hero { animation: hbInR .19s cubic-bezier(.2, .8, .2, 1); }
+@keyframes hbInL { from { opacity: .35; transform: translateX(-44px); } to { opacity: 1; transform: none; } }
+@keyframes hbInR { from { opacity: .35; transform: translateX(44px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .screen.hb-on .hb-tabs ~ .hero, .screen.hb-in-l .hb-tabs ~ .hero, .screen.hb-in-r .hb-tabs ~ .hero { transform: none; opacity: 1; transition: none; animation: none; } }
 /* a private book on the card: «لوحدي» with a small lock, in ink rather than the circle's blue */
 .hero-info .tag.my { display: inline-flex; align-items: center; gap: 4px; color: var(--ink2); }
 .hero-info .tag.my .ic { width: 13px; height: 13px; }
