@@ -38,8 +38,9 @@
     rc: '<rect x="4" y="6" width="16" height="12" rx="1"/>',
     el: '<ellipse cx="12" cy="12" rx="8.5" ry="6.5"/>',
     hl2: '<path d="M4 9.5h16v5H4z" opacity=".5"/><path d="M4 18.5h16"/>',
+    mv: '<path d="M12 3.5v17M3.5 12h17"/><path d="m9.2 6.3 2.8-2.8 2.8 2.8M9.2 17.7l2.8 2.8 2.8-2.8M6.3 9.2 3.5 12l2.8 2.8M17.7 9.2l2.8 2.8-2.8 2.8"/>',
   };
-  /** A glyph: hl pen er more las tx sh undo redo hist paste dup copy del (and done plus back ln ar rc el ink). */
+  /** A glyph: hl pen er more las tx sh undo redo hist paste dup copy del (and done plus back ln ar rc el ink mv). */
   UI.ic = (name, cls = '') => `<svg class="ic ink-ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${P[name] || ''}</svg>`;
   const ic = UI.ic;
   // undo ↶ and redo ↷ keep their shapes in both directions (as in the spec's sketches)

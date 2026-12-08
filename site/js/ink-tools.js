@@ -940,7 +940,7 @@
   T.eraser = eraser;
 
   /* ---- text boxes ---- */
-  let ed = null; // { p, el, pill, it (the item being edited, or null), x, y, z, c, d }
+  let ed = null; // { p, el, pill, hs (side handles), it (the item being edited, or null), ax, ay, z, c, d, fw (width set by hand, units, or null), mv/rs (moved/resized) }
   const RTL = /[֐-ࣿיִ-﷿ﹰ-﻿]/;
   const LTR = /[A-Za-zÀ-ɏЀ-ӿ]/;
   T.dirOf = (s) => {
@@ -988,10 +988,19 @@
     el.textContent = it ? it.tx : '';
     const pill = document.createElement('div');
     pill.className = 'ink-pill';
-    pill.innerHTML = `<button type="button" data-ink-tx="dn" aria-label="${esc(L('صغّر الكلام', 'Smaller text', 'صغّر الخط'))}">${esc(L('أ−', 'A−', 'أ−'))}</button><button type="button" data-ink-tx="up" aria-label="${esc(L('كبّر الكلام', 'Bigger text', 'كبّر الخط'))}">${esc(L('أ+', 'A+', 'أ+'))}</button><button type="button" class="ok" data-ink-tx="ok">${esc(L('تم', 'Done', 'تم'))} ✓</button>`;
+    pill.innerHTML = `<button type="button" data-ink-tx="dn" aria-label="${esc(L('صغّر الكلام', 'Smaller text', 'صغّر الخط'))}">${esc(L('أ−', 'A−', 'أ−'))}</button><button type="button" data-ink-tx="up" aria-label="${esc(L('كبّر الكلام', 'Bigger text', 'كبّر الخط'))}">${esc(L('أ+', 'A+', 'أ+'))}</button><button type="button" class="ok" data-ink-tx="ok">${esc(L('تم', 'Done', 'تم'))} ✓</button><button type="button" class="mv" data-ink-tx="mv" aria-label="${esc(L('حرّك', 'Move', 'حرّك'))}">${glyph('mv')}</button>`;
+    // two side handles set the box's width (s: its start edge, right in Arabic; e: its end edge)
+    const hs = ['s', 'e'].map((k) => {
+      const h = document.createElement('i');
+      h.className = 'ink-eh ' + k;
+      h.setAttribute('aria-hidden', 'true');
+      return h;
+    });
     pg.appendChild(el);
+    for (const h of hs) pg.appendChild(h);
     pg.appendChild(pill);
-    ed = { p, el, pill, it: it || null, ax, ay, z, c, d: d0, ar, tx0: it ? it.tx : '' };
+    const fw = it && it.fw ? +it.w : null;
+    ed = { p, el, pill, hs, it: it || null, ax, ay, z, c, d: d0, ar, tx0: it ? it.tx : '', fw };
     // the part of the page in view sideways (the page can be wider than the screen): a box wraps inside it
     const pr0 = pg.getBoundingClientRect(), vw = document.documentElement.clientWidth;
     if (pr0.width) ed.vis = [Math.max(0, (-pr0.left / pr0.width) * UN), Math.min(UN, ((vw - pr0.left) / pr0.width) * UN)];
@@ -1021,7 +1030,7 @@
     document.addEventListener('mousedown', ed.md, true);
     el.addEventListener('blur', () =>
       setTimeout(() => {
-        if (!ed || ed.el !== el || document.activeElement === el) return;
+        if (!ed || ed.el !== el || document.activeElement === el || ed.drag) return;
         if (now() - ed.t0 < 800) return el.focus();
         T.close();
       }, 150),
@@ -1035,6 +1044,7 @@
       if (!b || !ed) return;
       e.stopPropagation();
       const k = b.dataset.inkTx;
+      if (k === 'mv') return;
       if (k === 'ok') return T.close();
       const W = Ink.W.tx;
       let i = W.indexOf(ed.z);
@@ -1044,6 +1054,74 @@
       Ink.set({ tx: Object.assign({}, Ink.prefs().tx, { z: ed.z }) });
       layEditor();
       el.focus();
+    });
+    /* The side handles and the grip: pointer drags (finger, mouse, pencil) that keep the keyboard up. All of it
+       stays in ed until T.close, so typing, moving and resizing are one undo step and Esc drops them together. */
+    const grab = (node, onMove) => {
+      node.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+      node.addEventListener('pointerdown', (e) => {
+        if (!ed || ed.el !== el || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        e.preventDefault(); // the box keeps the focus and the keyboard
+        e.stopPropagation();
+        try {
+          node.setPointerCapture(e.pointerId);
+        } catch (er) {}
+        const g = { id: e.pointerId, r: el.parentNode.getBoundingClientRect(), x0: e.clientX, y0: e.clientY, ax: ed.ax, ay: ed.ay };
+        ed.drag = g;
+        node.classList.add('on');
+        const mv = (ev) => {
+          if (ev.pointerId !== g.id || !ed || ed.drag !== g) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (!g.go && Math.hypot(ev.clientX - g.x0, ev.clientY - g.y0) < 4) return;
+          g.go = true;
+          onMove(g, ev);
+          layEditor();
+        };
+        const up = (ev) => {
+          if (ev.pointerId !== g.id) return;
+          ev.stopPropagation();
+          node.removeEventListener('pointermove', mv);
+          node.removeEventListener('pointerup', up);
+          node.removeEventListener('pointercancel', up);
+          node.classList.remove('on');
+          try {
+            node.releasePointerCapture(g.id);
+          } catch (er) {}
+          if (!ed || ed.drag !== g) return;
+          ed.drag = null;
+          if (document.activeElement !== el) el.focus({ preventScroll: true });
+          keepInView();
+        };
+        node.addEventListener('pointermove', mv);
+        node.addEventListener('pointerup', up);
+        node.addEventListener('pointercancel', up);
+      });
+    };
+    // a side: the edge opposite stays; at least max(1500, 2z) wide, at most the page (and the part in view)
+    for (const h of hs)
+      grab(h, (g, ev) => {
+        const d = ed.dd || ed.d;
+        const [L, R] = ed.bx;
+        const ux = ((ev.clientX - g.r.left) / g.r.width) * UN;
+        const right = h.classList.contains('s') === (d === 'r');
+        const lo = Math.max(100, (ed.vis && ed.vis[0]) || 0), hi = Math.min(UN - 100, ed.vis ? ed.vis[1] : UN);
+        const fw = Math.min(UN - 200, Math.max(Math.max(1500, 2 * ed.z), right ? Math.min(ux, hi) - L : R - Math.max(ux, lo)));
+        ed.fw = fw;
+        ed.ax = right ? (d === 'r' ? L + fw : L) : d === 'r' ? R : R - fw;
+        ed.rs = true;
+      });
+    // the grip: the whole box, kept on the page; the first drag freezes the width so it moves as one object
+    grab(pill.querySelector('[data-ink-tx="mv"]'), (g, ev) => {
+      const d = ed.dd || ed.d;
+      // frozen at the width the box would be saved with (its longest line), so its lines stay as they are
+      if (!ed.fw) ed.fw = T.textItem((el.innerText || el.textContent || '').replace(/\s+$/, '') || ' ', ed.ax, ed.ay, ed.z, ed.c, d, T.measure(ed.z), ed.vis).w;
+      const fw = ed.fw;
+      const dx = ((ev.clientX - g.x0) / g.r.width) * UN, dy = ((ev.clientY - g.y0) / g.r.height) * UN;
+      const L = Math.max(100, Math.min(UN - 100 - fw, (d === 'r' ? g.ax - fw : g.ax) + dx));
+      ed.ax = d === 'r' ? L + fw : L;
+      ed.ay = Math.max(0, Math.min(UN - (el.offsetHeight / g.r.height) * UN, g.ay + dy));
+      ed.mv = true;
     });
     el.focus();
     caretEnd(el);
@@ -1067,18 +1145,31 @@
     if (!pg) return;
     const W = pg.offsetWidth || 400;
     const d = T.dirOf(el.textContent) || ed.d;
+    // a box with a set width keeps its place when the words change direction: the anchor goes to the other edge
+    if (ed.fw && ed.dd && ed.dd !== d) ed.ax += d === 'r' ? ed.fw : -ed.fw;
     ed.dd = d;
     const fs = (ed.z / UN) * W;
     const maxW = wrapW(ed.ax, d, ed.vis);
-    // its own width (as wide as the words, up to the room towards the page's edge), wherever it is placed
-    Object.assign(el.style, { width: 'max-content', fontSize: fs + 'px', color: colHex(ed.c), maxWidth: (maxW / UN) * W + 'px', top: ed.ay / 100 + '%', direction: d === 'r' ? 'rtl' : 'ltr', textAlign: 'start' });
-    const wU = (el.offsetWidth / W) * UN;
+    // its own width (as wide as the words, up to the room towards the page's edge), or the width set by hand
+    const wd = ed.fw ? { width: (ed.fw / UN) * W + 'px', maxWidth: 'none' } : { width: 'max-content', maxWidth: (maxW / UN) * W + 'px' };
+    Object.assign(el.style, wd, { fontSize: fs + 'px', color: colHex(ed.c), top: ed.ay / 100 + '%', direction: d === 'r' ? 'rtl' : 'ltr', textAlign: 'start' });
+    const wU = ed.fw || (el.offsetWidth / W) * UN;
     let left = d === 'r' ? ed.ax - wU : ed.ax;
     left = Math.max(100, Math.min(UN - 100 - wU, left));
     el.style.left = left / 100 + '%';
     pill.style.left = (d === 'r' ? left + wU : left) / 100 + '%';
     pill.style.top = ed.ay / 100 + '%';
     pill.classList.toggle('rtl', d === 'r');
+    // the box's two edges in page units (the words' own width), and a handle on each at mid-height
+    const cw = (el.clientWidth / W) * UN;
+    ed.bx = ed.fw ? [left, left + ed.fw] : d === 'r' ? [left + wU - cw, left + wU] : [left, left + cw];
+    const top = `calc(${ed.ay / 100}% + ${el.offsetHeight / 2 - 3}px)`;
+    for (const h of ed.hs) {
+      const right = h.classList.contains('s') === (d === 'r');
+      h.style.left = ed.bx[right ? 1 : 0] / 100 + '%';
+      h.style.top = top;
+      h.classList.toggle('r', right);
+    }
   }
   function keepInView() {
     const vv = window.visualViewport;
@@ -1099,15 +1190,19 @@
       vv.addEventListener('resize', ed.vv);
     }
   }
-  /* The box as an item: wrapped lines (ls), kept as typed. */
-  T.textItem = (tx, ax, ay, z, c, d, measure, vis) => {
-    const maxW = wrapW(ax, d, vis);
+  /* The box as an item: wrapped lines (ls), kept as typed. fw (units): the width set by hand, then w is the box's
+     width (and fw: 1), else w is its longest line. */
+  T.textItem = (tx, ax, ay, z, c, d, measure, vis, fw) => {
+    fw = fw ? Math.min(UN - 200, rnd(fw)) : 0;
+    const maxW = fw || wrapW(ax, d, vis);
     const ls = T.wrap(tx, maxW, measure);
     while (ls.length && !ls[ls.length - 1].trim()) ls.pop();
-    const w = Math.min(UN - 200, Math.ceil(Math.max(1, ...ls.map((s) => measure(s))) + z * 0.1));
+    const w = fw || Math.min(UN - 200, Math.ceil(Math.max(1, ...ls.map((s) => measure(s))) + z * 0.1));
     let x = d === 'r' ? ax - w : ax;
     x = Math.max(100, Math.min(UN - 100 - w, x));
-    return { t: 'tx', c, z, x: rnd(x), y: rnd(ay), w: rnd(w), d, tx, ls };
+    const it = { t: 'tx', c, z, x: rnd(x), y: rnd(ay), w: rnd(w), d, tx, ls };
+    if (fw) it.fw = 1;
+    return it;
   };
   /* Close the editor: save it, or (drop) leave the page as it was. An empty box leaves nothing. */
   T.close = (drop) => {
@@ -1119,6 +1214,7 @@
     const tx = (e.el.innerText || e.el.textContent || '').replace(/ /g, ' ').replace(/\s+$/, '').replace(/^\n+/, '').slice(0, Ink.CAP.chars);
     e.el.remove();
     e.pill.remove();
+    for (const h of e.hs) h.remove();
     if (e.it) for (const x of elsOf(e.p, [e.it.i])) x.style.visibility = '';
     if (drop) return true;
     const d = T.dirOf(tx) || e.d;
@@ -1126,12 +1222,14 @@
       if (e.it) step(e.p, { rm: [e.it.i], add: [], label: 'del' });
       return true;
     }
-    if (e.it && tx === e.tx0 && e.z === e.it.z) return true;
+    // nothing changed: no words, no size, not moved, not resized
+    const same = e.it && tx === e.tx0 && e.z === e.it.z;
+    if (same && !e.mv && !e.rs) return true;
     const save = () => {
-      const it = T.textItem(tx, e.ax, e.ay, e.z, e.c, d, T.measure(e.z), e.vis);
+      const it = T.textItem(tx, e.ax, e.ay, e.z, e.c, d, T.measure(e.z), e.vis, e.fw);
       it.i = e.it ? e.it.i : T.withIds([{}], docOf(e.p))[0].i;
       const short = tx.replace(/\s+/g, ' ').slice(0, 24);
-      step(e.p, { rm: e.it ? [e.it.i] : [], add: [it], label: 'tx:' + short });
+      step(e.p, { rm: e.it ? [e.it.i] : [], add: [it], label: same ? (e.rs ? 'size' : 'move') : 'tx:' + short });
     };
     // the lines are measured in the page's own font: wait for its letters (Arabic is a subset of its own)
     const fs = document.fonts;
@@ -1160,6 +1258,7 @@
     deco(p, el) {
       if (ed && ed.p === p && el && !ed.el.isConnected) {
         el.appendChild(ed.el);
+        for (const h of ed.hs) el.appendChild(h);
         el.appendChild(ed.pill);
         layEditor();
       }

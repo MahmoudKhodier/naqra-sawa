@@ -384,6 +384,109 @@ async function shot(p, name) {
       assert((await doc(1)).s.find((x) => x.i === en.i).tx === EN_TX, 'Esc kept the change');
     });
 
+    await step('Text: the side handles set the width (words re-wrap, the other edge stays), the grip moves the box; one undo step; kept; Esc drops', async () => {
+      const mid = (sel) => a.$eval(sel, (e) => {
+        const r = e.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      });
+      const open = async (it) => {
+        await typeBox(1, it.d === 'r' ? it.x + it.w - 300 : it.x + 300, it.y + 200, '');
+        assert((await a.$eval('.ink-ed', (e) => e.textContent)) === it.tx, 'opened another box');
+      };
+      const drag = async (sel, dx, dy = 0) => {
+        const c = await mid(sel);
+        await touchDrag(cdp, line(c, { x: c.x + dx, y: c.y + dy }, 10), 16);
+        await T(150);
+      };
+      const done = async () => {
+        await a.click('.ink-pill [data-ink-tx="ok"]');
+        await T(350);
+      };
+      const box = async (i) => (await doc(1)).s.find((x) => x.i === i);
+      await setTool({ tool: 'tx' });
+      await show(1, 0.3);
+      const ar0 = (await doc(1)).s.find((x) => x.t === 'tx' && x.d === 'r');
+      assert(!ar0.fw, 'a box nobody sized has fw');
+      // the end handle (left in Arabic): narrower, more lines, the start (right) edge stays
+      let u0 = (await S()).undo;
+      await open(ar0);
+      assert((await a.$$('.pg[data-p="1"] .ink-eh')).length === 2 && (await a.$('.ink-pill [data-ink-tx="mv"][aria-label]')), 'handles and grip');
+      const h0 = await a.$eval('.ink-ed', (e) => e.offsetHeight);
+      await drag('.pg[data-p="1"] .ink-eh.e', 170);
+      assert((await a.$eval('.ink-ed', (e) => e.offsetHeight)) > h0, 'the words did not re-wrap while dragging');
+      assert(await a.evaluate(() => document.activeElement && document.activeElement.classList.contains('ink-ed')), 'the box lost the focus');
+      await done();
+      const ar1 = await box(ar0.i);
+      assert(ar1.fw === 1 && ar1.w < ar0.w - 1500 && ar1.ls.length > ar0.ls.length, 'resized: ' + JSON.stringify([ar1.fw, ar0.w, ar1.w, ar0.ls.length, ar1.ls.length]));
+      assert(Math.abs(ar1.x + ar1.w - (ar0.x + ar0.w)) < 120, `the start edge moved: ${ar0.x + ar0.w} → ${ar1.x + ar1.w}`);
+      assert(ar1.ls.join(' ') === AR_TX && ar1.tx === AR_TX, 'the words changed');
+      assert((await S()).undo === u0 + 1, 'not one undo step');
+      await a.evaluate(() => window.A.Ink.undo());
+      await T(200);
+      const back = await box(ar0.i);
+      assert(!back.fw && back.w === ar0.w && JSON.stringify(back.ls) === JSON.stringify(ar0.ls), 'undo did not restore the box');
+      await a.evaluate(() => window.A.Ink.redo());
+      await T(200);
+      // the start handle (right in Arabic): the left edge stays
+      u0 = (await S()).undo;
+      await open(ar1);
+      await shot(a, 'text-handles-light');
+      await a.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+      await shot(a, 'text-handles-dark');
+      await a.evaluate(() => (document.querySelector('.rd').dataset.theme = 'night'));
+      await shot(a, 'text-handles-night');
+      await a.evaluate(() => {
+        document.querySelector('.rd').dataset.theme = 'day';
+        document.documentElement.setAttribute('data-theme', 'light');
+      });
+      await drag('.pg[data-p="1"] .ink-eh.s', -60);
+      await done();
+      const ar2 = await box(ar0.i);
+      assert(ar2.fw === 1 && ar2.w < ar1.w - 800 && Math.abs(ar2.x - ar1.x) < 60, `start handle: x ${ar1.x} → ${ar2.x}, w ${ar1.w} → ${ar2.w}`);
+      assert((await S()).undo === u0 + 1, 'not one undo step (start)');
+      // the grip: an English box nobody sized moves as one object (its lines stay)
+      const en0 = (await doc(1)).s.find((x) => x.t === 'tx' && x.d === 'l');
+      u0 = (await S()).undo;
+      await open(en0);
+      await drag('.ink-pill [data-ink-tx="mv"]', -20, 60);
+      await done();
+      const en1 = await box(en0.i);
+      assert(en1.x < en0.x - 200 && en1.y > en0.y + 200, `not moved: ${[en0.x, en0.y]} → ${[en1.x, en1.y]}`);
+      assert(JSON.stringify(en1.ls) === JSON.stringify(en0.ls) && Math.abs(en1.w - en0.w) < 80 && en1.fw === 1, 'the move re-wrapped: ' + JSON.stringify([en0.ls.length, en1.ls.length, en0.w, en1.w]));
+      assert((await S()).undo === u0 + 1, 'not one undo step (move)');
+      await shot(a, 'text-sized');
+      // open the book again: the same boxes
+      await a.evaluate(async () => {
+        await window.A.Ink.flush();
+        window.A.R.close();
+      });
+      await T(800);
+      await a.evaluate((id) => window.A.R.open(id, { page: 1 }), bookId);
+      await a.waitForSelector('.pg[data-p="1"] canvas', { timeout: 20000 });
+      await T(1000);
+      const again = await a.evaluate((b) => JSON.parse(JSON.stringify(window.A.Ink.get(b, 1))), bookId);
+      for (const it of [ar2, en1]) {
+        const k = again.s.find((x) => x.i === it.i);
+        assert(k && k.fw === 1 && k.x === it.x && k.y === it.y && k.w === it.w && JSON.stringify(k.ls) === JSON.stringify(it.ls), 'changed after reopening: ' + it.i);
+      }
+      if (!(await a.isVisible('.rd-tools [data-tool="ink"]'))) await a.click('.rd .rd-dockb');
+      await a.click('.rd-tools [data-tool="ink"]');
+      await until(a, 'the pen on', () => window.A.Ink._state().on);
+      // Esc drops a resize and a move
+      await setTool({ tool: 'tx' });
+      await show(1, 0.3);
+      u0 = (await S()).undo;
+      await open(ar2);
+      await drag('.pg[data-p="1"] .ink-eh.e', -50);
+      await drag('.ink-pill [data-ink-tx="mv"]', 0, 40);
+      await a.keyboard.press('Escape');
+      await T(300);
+      const ar3 = await box(ar2.i);
+      assert(!(await a.$('.ink-ed')) && !(await a.$('.ink-eh')), 'the editor stays');
+      assert(ar3.x === ar2.x && ar3.y === ar2.y && ar3.w === ar2.w && (await S()).undo === u0, 'Esc kept the change');
+      return `Arabic w ${ar0.w} → ${ar1.w} → ${ar2.w} (${ar0.ls.length} → ${ar2.ls.length} lines), English moved by ${en1.x - en0.x}, ${en1.y - en0.y}`;
+    });
+
     await step('Shapes: a line, an arrow, a box and a circle by dragging', async () => {
       await clearPage(1);
       await show(1, 0.4);
