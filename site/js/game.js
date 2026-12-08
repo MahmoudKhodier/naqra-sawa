@@ -654,6 +654,15 @@
     const s = G.span(book);
     return Math.min(1, U.rangesCountIn(G.readRanges(book, p), s.from, s.to) / s.n);
   };
+  /* The page a member's reading reaches, on the book's own ruler (G.span): where Today's bar and «الكتاب كله» put
+     their face (pages read, counted, never a page only opened: `prog.last`). 0 when nothing is read (owner,
+     2026-12-08; council-faces). Used to place a face anywhere by page (the chapters path). */
+  G.readTo = (book, p) => {
+    const f = G.readPct(book, p);
+    if (!(f > 0)) return 0;
+    const s = G.span(book);
+    return Math.min(s.to, s.from + Math.max(1, Math.round(f * s.n)) - 1);
+  };
   G.groupCurrent = (book) => {
     const ws = G.wirds(book);
     if (!ws.length) return null;

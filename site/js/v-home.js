@@ -469,7 +469,10 @@
     /* E (round 44): my place («وقفت هنا» / where I read) is past whole portions not marked done and none is late
        (read on paper, say): the same green row, «علّم الأوراد ٣–٥ خلصوا». A tap does what «أيوه» does in the
        reader for the pages up to my place (V.markOutside: those portions done, the rest of the pages outside). */
-    const myPlace = Math.max((prog && prog.last) || 0, (S.priv && S.priv.place && S.priv.place[b.id] && +S.priv.place[b.id].p) || 0);
+    // only a place put on purpose («وقفت هنا» by hand, «كمّل من هنا»), never a page only opened (`prog.last`): a skim to
+    // the end would offer the whole book (owner, 2026-12-08; council-faces)
+    const pl0 = S.priv && S.priv.place && S.priv.place[b.id];
+    const myPlace = pl0 && (pl0.manual || pl0.hand) ? +pl0.p || 0 : 0;
     const outPlan = !catchRow && !behind && D.canWrite() && V.outsidePlan && myPlace - 1 >= w.to ? V.outsidePlan(b, w.from, myPlace - 1, prog) : null;
     // only when one of them wasn't read in the app: a portion read here has its own «خلّصته» (owner, 2026-12-03)
     const outRow = outPlan && outPlan.whole.some((x) => !G.readHere(prog, x))
@@ -657,10 +660,14 @@
     const rows = members.map((uid) => {
       const p = D.prog(b.id, uid);
       const done = !!(p && p.done && p.done[w.id]);
-      const at = live.has(uid) ? live.get(uid) : (p && p.last) || 0;
-      const f = done ? 1 : at < w.from ? 0 : U.clamp((at - w.from + 1) / total, 0, 0.94);
-      const started = done || at >= w.from || !!(p && U.rangesCountIn(p.seen, w.from, w.to));
-      return { uid, done, at, f, started, live: live.has(uid), t: done ? p.done[w.id] : '' };
+      // pages read inside the portion (owner, 2026-12-08; council-faces): never the page open now or `prog.last`, which
+      // move without reading; «ص N» is the last page read in it. The open page only lights the dot and «اقرا مع».
+      const rr = G.readRanges(b, p);
+      const got = U.rangesCountIn(rr, w.from, w.to);
+      const at = got ? Math.max(...rr.filter((x) => x[0] <= w.to && x[1] >= w.from).map((x) => Math.min(x[1], w.to))) : 0;
+      const f = done ? 1 : U.clamp(got / total, 0, 0.94);
+      const started = done || got > 0;
+      return { uid, done, at, f, started, live: live.has(uid), liveAt: live.get(uid) || 0, t: done ? p.done[w.id] : '' };
     });
     const me = rows.find((r) => r.uid === S.me);
     const doneRows = rows.filter((r) => r.done).sort((a, b2) => String(a.t).localeCompare(String(b2.t)));
@@ -677,7 +684,7 @@
       action = `<button class="pill lapis" data-act="poke" data-to="${esc(idle.uid)}" data-kind="cheer" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('cheer')}<span>${L(`شجّع <bdi>${esc(D.name(idle.uid))}</bdi>`, `Cheer <bdi>${esc(D.name(idle.uid))}</bdi> on`, `شجّع <bdi>${esc(D.name(idle.uid))}</bdi>`)}</span></button>`;
     else if (D.canWrite() && fresh)
       action = `<button class="pill lapis" data-act="poke" data-to="${esc(fresh.uid)}" data-kind="cheer" data-why="done" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('sparkle')}<span>${L(`بارك لـ<bdi>${esc(D.name(fresh.uid))}</bdi>`, `Congratulate <bdi>${esc(D.name(fresh.uid))}</bdi>`, `هنّئ <bdi>${esc(D.name(fresh.uid))}</bdi>`)}</span></button>`;
-    else if (liveOther) action = `<button class="pill jade" data-act="read" data-b="${esc(b.id)}" ${liveOther.at ? `data-p="${liveOther.at}"` : ''}><span class="pulse"></span><span>${L(`اقرا مع <bdi>${esc(D.name(liveOther.uid))}</bdi>`, `Read with <bdi>${esc(D.name(liveOther.uid))}</bdi>`, `اقرأ مع <bdi>${esc(D.name(liveOther.uid))}</bdi>`)}</span></button>`;
+    else if (liveOther) action = `<button class="pill jade" data-act="read" data-b="${esc(b.id)}" ${liveOther.liveAt ? `data-p="${liveOther.liveAt}"` : ''}><span class="pulse"></span><span>${L(`اقرا مع <bdi>${esc(D.name(liveOther.uid))}</bdi>`, `Read with <bdi>${esc(D.name(liveOther.uid))}</bdi>`, `اقرأ مع <bdi>${esc(D.name(liveOther.uid))}</bdi>`)}</span></button>`;
     // One row per member: their place in the portion, never piled on top of each other.
     const order = rows.slice().sort((a, b2) => b2.f - a.f || (a.uid === S.me ? -1 : 1));
     // the three furthest along, plus me when I'm not among them; «اعرض الكل» opens the rest in place.
@@ -707,7 +714,7 @@
         <span class="rc-av-s">${D.avatar(r.uid, 'sm')}${r.live ? '<i class="on-dot"></i>' : ''}</span>
         <b dir="auto">${r.uid === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(r.uid))}</b>
         <i class="rc-mini"><i style="width:${Math.round(r.f * 100)}%"></i></i>
-        <small>${r.done ? L('✓ خلّص', '✓ Done', '✓ أنهى') : r.at >= w.from ? `${L('ص', 'p.')} ${L.num(r.at)}` : L('لسه', 'Not yet', 'ليس بعد')}</small></button>${poke(r)}</li>`;
+        <small>${r.done ? L('✓ خلّص', '✓ Done', '✓ أنهى') : r.at ? `${L('ص', 'p.')} ${L.num(r.at)}` : L('لسه', 'Not yet', 'ليس بعد')}</small></button>${poke(r)}</li>`;
     const t0 = sheet ? sheetTab : raceTab;
     const tab = ['now', 'all', 'book'].includes(t0) ? t0 : 'now';
     // climb 52: the title is «مين وصل فين» on every tab; the first tab names the portion («الورد ٢٢»)
@@ -809,7 +816,7 @@
     let body = people[0] === S.me ? '<i class="rc-mx-me" aria-hidden="true"></i>' : '';
     for (const u of people) {
       const p = D.prog(b.id, u);
-      const so = G.seenOut(p); // read in the app or outside it, as the ٪ counts them
+      const so = G.readRanges(b, p); // read in the app, outside it, or kept from a mark, as the ٪ counts them
       let late = 0;
       body += `<span class="rc-mx-n${u === S.me ? ' me' : ''}">${D.avatar(u, 'xs')}<b dir="auto">${u === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(u))}</b></span>`;
       for (const w of ws) {

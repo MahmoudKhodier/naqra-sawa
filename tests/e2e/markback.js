@@ -139,6 +139,39 @@ const doneIds = (pr) => Object.keys(pr.done || {}).filter((k) => pr.done[k]);
       return JSON.stringify(lanes);
     });
 
+    await step('A page only opened by someone else (سارة on p. 38, nothing read) moves her nowhere: «الورد N» says «لسه» with an empty bar, no chapter face, G.readTo 0', async () => {
+      await b.evaluate((id) => window.A.D.saveProg(id, () => ({ last: 38 })), bookId);
+      const bUid = await b.evaluate(() => window.A.S.me);
+      await until(a, 'her last 38', ([id, u]) => (window.A.D.prog(id, u) || {}).last === 38, [bookId, bUid]);
+      const to = await a.evaluate(([id, u]) => window.A.G.readTo(window.A.S.books.get(id), window.A.D.prog(id, u)), [bookId, bUid]);
+      assert(to === 0, 'G.readTo for her: ' + to);
+      // «مين وصل فين» › the current portion, from the book page
+      await a.evaluate((id) => window.A.V.go('book-' + id), bookId);
+      await a.waitForSelector('.bp-card .bp-who-l');
+      await a.click('.bp-card .bp-who-l');
+      await a.waitForSelector('.sheet-wrap [data-act="race-tab"][data-t="now"]', { timeout: 8000 });
+      await a.click('.sheet-wrap [data-act="race-tab"][data-t="now"]');
+      await a.waitForSelector('.sheet-wrap .rc-rows', { timeout: 8000 });
+      const rows = await a.$$eval('.sheet-wrap .rc-rows .rc-row', (rs) => rs.map((r) => ({ me: r.classList.contains('me'), w: r.querySelector('.rc-mini i').style.width, t: r.querySelector('small').textContent.trim() })));
+      const her = rows.find((r) => !r.me);
+      assert(her && her.w === '0%' && /لسه/.test(her.t), 'her row: ' + JSON.stringify(rows));
+      await H.shot(a, 'mb-now-row');
+      await closeAll(a);
+      // the chapters path (when the book has chapters): no face of hers anywhere
+      await a.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
+      await T(800);
+      const ch = await a.$('.plan-views [data-v="ch"]');
+      let faces = -1;
+      if (ch) {
+        await ch.click();
+        await T(600);
+        faces = await a.$$eval('.wch-avs .av', (x) => x.length);
+        assert(faces === 0, 'faces on the chapters path: ' + faces);
+      }
+      await b.evaluate((id) => window.A.D.saveProg(id, () => ({ last: 1 })), bookId);
+      return JSON.stringify(her) + ' · chapter faces ' + faces;
+    });
+
     await step('«وقفت هنا» by hand on p. 21: pages 13–20 read, 4–5 done (outside); nothing from p. 21 on; «رجّعها» puts it back', async () => {
       await a.evaluate((id) => window.A.R.open(id, { page: 21 }), bookId);
       await readerReady(a);

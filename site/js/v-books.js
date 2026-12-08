@@ -474,8 +474,11 @@
     const { prog, cls } = planCtx(b, members);
     const N = b.pages || (ws.length ? ws[ws.length - 1].to : 1);
     const E = G.span(b).set ? G.span(b).to : N; // the last chapter ends with the book's own pages
-    const at = new Map(D.bookProgs(b.id).filter((p) => p.u !== S.me && members.includes(p.u)).map((p) => [p.u, p.last || 0]));
-    const myAt = (prog && prog.last) || 0;
+    // faces by pages read (G.readTo, the point Today's bar puts them at), never a page only opened (`prog.last`):
+    // a member who read nothing has no face (owner, 2026-12-08; council-faces)
+    const at = new Map(D.bookProgs(b.id).filter((p) => p.u !== S.me && members.includes(p.u)).map((p) => [p.u, G.readTo(b, p)]));
+    const myAt = G.readTo(b, prog);
+    const myRead = G.readRanges(b, prog);
     // climb 53 [P16] the chapters are a path («سكة»): one rail on the start edge, a medallion per chapter on it (✓ done,
     // the gold number of the one I'm in, a hollow number to come); the one I'm in keeps its 3 rows (title; pages, bar
     // and its fact; chips and faces), the others are short cards (title, «ص ٢٤–٣٠ · يخلص ١٨ نوفمبر», chips and faces)
@@ -483,7 +486,7 @@
       // a chapter that shares its start page with the next one is that one page (never «ص ٦٧–٦٦»)
       const end = Math.max(c.p, (chs[i + 1] ? chs[i + 1].p : (c.p <= E ? E : N) + 1) - 1);
       const mine = ws.filter((w) => w.to >= c.p && w.from <= end);
-      const read = U.rangesCountIn(prog && prog.seen, c.p, end);
+      const read = U.rangesCountIn(myRead, c.p, end); // read here, outside, or in a portion marked done (as the ٪)
       const total = Math.max(1, end - c.p + 1);
       // done: all its pages read (a one-page chapter inside a longer portion too), or all its portions done
       const doneAll = read >= total || (mine.length > 0 && mine.every((w) => cls(w) === 'done'));
@@ -569,8 +572,8 @@
       if (myCur && myCur.id === w.id) return st === 'late' ? 'cur late' : 'cur';
       if (st === 'late') return 'late';
       // before I joined / skipped by my choice: grey, never red; unless I read some of it (owner, 2026-12-08)
-      if (st === 'pre' || st === 'skip') return U.rangesCountIn(G.seenOut(prog), w.from, w.to) ? 'part' : st;
-      return U.rangesCountIn(G.seenOut(prog), w.from, w.to) ? 'part' : 'soon'; // read here or outside, as the ٪
+      if (st === 'pre' || st === 'skip') return U.rangesCountIn(G.readRanges(b, prog), w.from, w.to) ? 'part' : st;
+      return U.rangesCountIn(G.readRanges(b, prog), w.from, w.to) ? 'part' : 'soon'; // read here or outside, as the ٪
     };
     return { myCur, prog, fins, cls };
   }

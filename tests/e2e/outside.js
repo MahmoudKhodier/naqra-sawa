@@ -60,6 +60,8 @@ const closeAll = async (p) => {
 };
 const closeReader = (p) => p.evaluate(() => window.A.R.isOpen() && window.A.R.close(true));
 const readerReady = (p) => until(p, 'reader open', () => window.A.R.isOpen() && document.querySelector('.pg canvas'), null, 20000);
+// a place put on purpose («كمّل من هنا»), as the reader saves it; Today's green row reads only such a place
+const handPlace = (p, id, pg) => p.evaluate(([id, pg]) => window.A.D.privUpdate((cur) => Object.assign(cur, { place: Object.assign({}, cur.place, { [id]: { p: pg, y: 0, at: new Date().toISOString(), manual: false, hand: true } }) })), [id, pg]);
 const txt = (p, sel) => p.$eval(sel, (e) => e.textContent.replace(/\s+/g, ' ').trim()).catch(() => '');
 const prog = (p, id) => p.evaluate((b) => JSON.parse(JSON.stringify(window.A.D.prog(b) || {})), id);
 /* Jump to page n (looking around), then «كمّل من هنا». */
@@ -244,7 +246,7 @@ const askSheet = (p) => p.$('.sheet-wrap .out-q');
     });
 
     await step('E: Today\'s green row «علّم الأوراد ٣–٥ خلصوا» when my place is past whole portions, not late', async () => {
-      await a.evaluate((id) => window.A.D.saveProg(id, () => ({ last: 21 })), bookId); // «وقفت هنا» on p. 21 (portion 6)
+      await handPlace(a, bookId, 21); // «كمّل من هنا» on p. 21 (portion 6)
       await closeAll(a);
       await a.evaluate(() => window.A.V.go('home'));
       await until(a, 'green row', () => !!document.querySelector('.hero .out-row [data-act="mark-out"]'));
@@ -400,7 +402,7 @@ const askSheet = (p) => p.$('.sheet-wrap .out-q');
         return window.A.G.myCurrent ? (window.A.G.myCurrent(b) || {}) : {};
       }, bookId);
       assert(w && w.id && w.from, 'no current portion: ' + JSON.stringify(w));
-      await a.evaluate(([id, to]) => window.A.D.saveProg(id, () => ({ last: to + 2 })), [bookId, w.to]);
+      await handPlace(a, bookId, w.to + 2);
       await a.evaluate(() => window.A.V.go('home'));
       await until(a, 'green row', () => !!document.querySelector('.hero .out-row [data-act="mark-out"]'));
       await a.evaluate(([id, f, t]) => window.A.D.saveProg(id, (c) => ({ seen: window.A.U.rangesAdd((c.seen || []).concat([[f, t]]), []) })), [bookId, w.from, w.to]);

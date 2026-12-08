@@ -46,8 +46,7 @@
   const startedIn = (b, w) => {
     const p = D.prog(b.id);
     if (!p || !w) return false;
-    const last = p.last || 0;
-    return U.rangesCountIn(p.seen, w.from, w.to) > 0 || (last > w.from && last <= w.to);
+    return U.rangesCountIn(G.readRanges(b, p), w.from, w.to) > 0; // pages read, never a page only opened (`last`)
   };
   /* My portion for today («القراية بتمشي على اللي بتقراه»). Each book's current portion, in Today's order, by tier:
        1. on time: today's portion (started, due today or later), or one ahead of the plan I already read in;
