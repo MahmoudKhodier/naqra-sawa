@@ -2,11 +2,11 @@
 
 /* ==== B: the strip and its cards (ink-ui.js) ==== */
 /* While the pen is on the dock's row (upright, wide) or the tools rail (sideways) is the strip: the other tools,
-   the slider, the page box and «أأ» give it their room, and the bars never hide. */
-.rd[data-mode="ink"] .rd-bot :is(.rd-dockb, .rd-tools, .rd-scrub, .rd-wtag, .rd-hint) { display: none !important; }
+   the page box and «أأ» give it their room, and the bars never hide. */
+.rd[data-mode="ink"] .rd-bot :is(.rd-dockb, .rd-tools, .rd-wtag, .rd-hint) { display: none !important; }
 .rd[data-mode="ink"]:not(.qt-in) .rd-bot :is(.tool-eye-w, .rd-lookb) { display: none !important; } /* the strip in the top bar (T, below): the dock keeps them */
-/* a tablet or a laptop with the strip in the dock: the page box stays beside it (no slider there to go by; the strip
-   folds to make room, ink-ui.js measure) */
+/* a tablet or a laptop with the strip in the dock: the page box stays beside it (the strip folds to make room,
+   ink-ui.js measure) */
 .rd[data-mode="ink"]:not(.qt-in):not(.wtools) .rd-bot .rd-pg { display: none !important; }
 .rd.wtools:not(.land):not(.qt-in)[data-mode="ink"] .rd-bot .rd-pg { flex: none; }
 .rd[data-mode="ink"] :is(.rd-top, .rd-bot) { transform: none !important; opacity: 1 !important; }

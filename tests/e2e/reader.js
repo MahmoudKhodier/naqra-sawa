@@ -245,8 +245,11 @@ async function pickOpt(p, act, v) {
       // the dock rests as one row, «أأ» (the text size) in it; the marking tools wait behind the tools button
       assert(await p.isVisible('.rd-bot [data-act="look"]'), '«أأ» is not in the resting dock');
       assert(!(await p.isVisible('.rd-bot [data-tool="hl"]')), 'the marking tools show before the tools button');
-      const rowH = await p.evaluate(() => { const b = document.querySelector('.rd-bot [data-act="look"]').getBoundingClientRect(), s = document.querySelector('#rd-scrub').getBoundingClientRect(); return Math.abs(b.top + b.height / 2 - (s.top + s.height / 2)); });
-      assert(rowH < 6, `«أأ» is not on the slider's row (${Math.round(rowH)} px off)`);
+      // no slider (owner, 2026-12-08): «أأ» shares the row with the page box, an edged 44px pill
+      assert(!(await p.$('#rd-scrub')), 'the slider is still in the dock');
+      const rowH = await p.evaluate(() => { const b = document.querySelector('.rd-bot [data-act="look"]').getBoundingClientRect(), s = document.querySelector('.rd-bot .rd-pg').getBoundingClientRect(); return { off: Math.abs(b.top + b.height / 2 - (s.top + s.height / 2)), h: s.height }; });
+      assert(rowH.off < 6, `«أأ» is not on the page box's row (${Math.round(rowH.off)} px off)`);
+      assert(Math.abs(rowH.h - 44) < 1, `the page box is ${rowH.h}px tall`);
       await p.click('.rd-bot [data-act="look"]');
       await p.waitForSelector('.rd-lk [data-lk="zin"]', { timeout: 5000 });
       await T(350);
@@ -751,7 +754,7 @@ async function pickOpt(p, act, v) {
       return `p. ${q} counted on leaving; p. ${q + 1} passed in a second: not counted`;
     }, ['open', 'cdp']);
 
-    await step('«وقفت هنا»: a pill on the edge puts the line; book look pages alternate sides; bookmarks get names and slider marks', async () => {
+    await step('«وقفت هنا»: a pill on the edge puts the line; book look pages alternate sides; bookmarks get names', async () => {
       await closeSheets(p);
       await menu(p, 'صفحة صفحة');
       await T(800);
@@ -791,15 +794,13 @@ async function pickOpt(p, act, v) {
       const look = await p.evaluate((pg) => { const t = document.querySelector(`.pg[data-p="${pg}"] .place-line .pl-tab`); return { words: t ? t.textContent.trim() : '', show: document.querySelector('.rd').dataset.pills }; }, c);
       assert(/وقفت هنا/.test(look.words) && look.show === 'always', 'upright «وقفت هنا»: ' + JSON.stringify(look));
       await H.shot(p, 'r08e-book-look-line');
-      // bookmark button, name, slider tick
+      // bookmark button, name
       await showBars(p);
       await p.click('#rd-bm');
       await until(p, 'bookmarked', ({ id, pg }) => !!((window.A.S.priv.marks || {})[id] || {})[pg], { id: ctx.book.id, pg: c }, 5000);
-      // the button and the slider draw a moment after the mark is saved (a fast machine checked too soon)
+      // the button draws a moment after the mark is saved (a fast machine checked too soon)
       await p.waitForSelector('#rd-bm.on', { timeout: 3000 }).catch(() => {});
-      await p.waitForSelector('#rd-scrub .bm-tick', { timeout: 3000 }).catch(() => {});
       assert(await p.$('#rd-bm.on'), 'bookmark button not lit');
-      assert(await p.$('#rd-scrub .bm-tick'), 'no bookmark mark on the slider');
       await p.click('.rd [data-act="panel"]');
       await p.click('.rd-panel [data-act="ptab"][data-tab="bm"]');
       await p.click(`.rp-bm [data-act="bm-name"][data-p="${c}"]`);
@@ -991,7 +992,7 @@ async function pickOpt(p, act, v) {
           return { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom), w: Math.round(b.width), h: Math.round(b.height) };
         };
         const shown = (sel) => { const e = document.querySelector(sel); return !!e && getComputedStyle(e).display !== 'none'; };
-        return { land: document.querySelector('.rd').classList.contains('land'), top: r('.rd-top'), bot: r('.rd-bot'), gone: ['#rd-scrub', '#rd-today', '#rd-wtag'].filter(shown), pg: shown('.rd-pg'), page: r(`.pg[data-p="${window.A.R.current().page}"]`) };
+        return { land: document.querySelector('.rd').classList.contains('land'), top: r('.rd-top'), bot: r('.rd-bot'), gone: ['#rd-today', '#rd-wtag'].filter(shown), pg: shown('.rd-pg'), page: r(`.pg[data-p="${window.A.R.current().page}"]`) };
       });
       await H.shot(p, 'r09-landscape');
       assert(info.land, 'no landscape layout');
@@ -1037,7 +1038,7 @@ async function pickOpt(p, act, v) {
       await T(1000);
       const back = await p.evaluate(() => !document.querySelector('.rd').classList.contains('land'));
       assert(back, 'still in landscape layout after rotating back');
-      return `slider → page ${c}; rails ${info.top.w}px / ${info.bot.w}px`;
+      return `page box → page ${c}; rails ${info.top.w}px / ${info.bot.w}px`;
     }, ['open', 'cdp']);
 
     await step('Screen stays awake while reading', async () => {

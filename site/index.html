@@ -3044,19 +3044,6 @@ html { overscroll-behavior-y: contain; }
 .eye-n { position: absolute; top: -6px; inset-inline-end: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--gold); color: #2a1a00; font: 700 10px/18px var(--f-ui); font-style: normal; text-align: center; }
 .tool.tool-eye.on { background: color-mix(in srgb, var(--gold) 30%, transparent); color: var(--rd-ink); box-shadow: inset 0 0 0 1.5px var(--gold); }
 @media (max-width: 420px) { .tool span { display: none; } .tool { padding: 8px 10px; } }
-.rd-scrub { position: relative; flex: 1; height: 44px; cursor: pointer; touch-action: none; min-width: 80px; }
-.rd-scrub .trk { position: absolute; inset: 19px 0 auto; height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--rd-ink) 12%, transparent); overflow: hidden; }
-.rd-scrub .seg { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--rd-ink) 8%, transparent); border-inline-start: 1px solid var(--rd-bar); }
-.rd-scrub .seg.s-done, .rd-scrub .seg.s-late-done { background: color-mix(in srgb, var(--jade) 45%, transparent); }
-.rd-scrub .seg.s-now { background: color-mix(in srgb, var(--gold) 55%, transparent); }
-.rd-scrub .seg.s-late { background: color-mix(in srgb, var(--rubric) 45%, transparent); }
-.rd-scrub .seen { position: absolute; top: 2px; bottom: 2px; background: var(--lapis); border-radius: 2px; opacity: .55; }
-.rd-scrub .trk { overflow: visible; }
-.rd-scrub .bm-tick, .rd-scrub .front-tick { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-inline-start: -1px; border-radius: 2px; background: var(--rubric); }
-.rd-scrub .front-tick { background: var(--jade); width: 4px; }
-.rd.land .rd-scrub .bm-tick, .rd.land .rd-scrub .front-tick { top: auto; bottom: auto; left: -4px; right: -4px; width: auto; height: 3px; margin: -1px 0 0; }
-.rd-scrub .thumb { position: absolute; top: 8px; width: 28px; height: 28px; margin-inline: -14px; clip-path: var(--star); background: var(--lapis); display: grid; place-items: center; transition: left .15s, right .15s; }
-.rd-scrub .thumb b { color: #fff; font: 700 9px var(--f-disp); }
 .rd-hint { position: absolute; z-index: 6; top: calc(64px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-radius: 14px; background: var(--lapis); color: #fff; font-weight: 600; font-size: .9rem; box-shadow: var(--shadow-lg); width: max-content; max-width: calc(100% - 32px); }
 .rd-hint .lnk { color: #fff; }
 .rd-prompt { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-bottom: 8px; border-radius: 14px; background: var(--gold-s); color: var(--ink); border: 1.5px solid var(--gold); font-weight: 600; font-size: .9rem; animation: slideIn .35s both; flex-wrap: wrap; transition: transform .25s; }
@@ -3143,7 +3130,7 @@ html { overscroll-behavior-y: contain; }
 .home-grid .start { order: 1; }
 .pl-presets { margin-bottom: 0; row-gap: 12px; } /* wraps (notes-r5-4); 12px between rows keeps the chips' 46px touch areas apart */
 /* Landscape phones: the top bar becomes a rail on the start side, the bottom bar a rail on the end side
-   (tools + a vertical page slider). Tapping the page still hides both. */
+   (tools + the page box). Tapping the page still hides both. */
 .rd.land .rd-top { inset: 0; inset-inline-end: auto; width: auto; min-width: 60px; flex-direction: column; justify-content: flex-start; gap: 4px; padding: 8px max(6px, env(safe-area-inset-right, 0px)) 8px max(6px, env(safe-area-inset-left, 0px)); border-bottom: 0; border-inline-end: 1px solid var(--rd-line); overflow-y: auto; scrollbar-width: none; }
 .rd.land .rd-title { display: none; }
 .rd.land .rd-today { padding: 3px 6px; font-size: .74rem; }
@@ -3156,11 +3143,6 @@ html { overscroll-behavior-y: contain; }
 .rd.land .rd-tools { flex-direction: column; }
 .rd.land .tool { padding: 8px; justify-content: center; }
 .rd.land .tool span { display: none; }
-.rd.land .rd-scrub { flex: 1; width: 44px; height: auto; min-width: 0; min-height: 60px; }
-.rd.land .rd-scrub .trk { inset: 0 auto 0 19px; width: 6px; height: auto; }
-.rd.land .rd-scrub .seg { top: auto; bottom: auto; left: 0; right: 0; border-inline-start: 0; border-top: 1px solid var(--rd-bar); }
-.rd.land .rd-scrub .seen { top: auto; bottom: auto; left: 2px; right: 2px; }
-.rd.land .rd-scrub .thumb { left: 8px; margin: -14px 0 0; transition: top .15s; }
 @keyframes pulseRingSm { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--jade) 60%, transparent); } 100% { box-shadow: 0 0 0 4px transparent; } }
 .rd.land .rd-prompt { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100vw - 170px)); z-index: 6; margin: 0; box-shadow: var(--shadow-lg); }
 .rd.land.ui-off .rd-prompt { display: none; }
@@ -3497,7 +3479,6 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .rd.land .rd-bot .rd-botrow { align-items: center; gap: 8px; width: 100%; }
 .rd.land .rd-tools { gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--rd-sep); }
 .rd.land .tool { width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; }
-.rd.land .rd-scrub { width: 44px; }
 [dir="rtl"] .rd.land.ui-off .rd-top, [dir="ltr"] .rd.land.ui-off .rd-bot, [dir="ltr"] .rd.land.swap.ui-off .rd-top, [dir="rtl"] .rd.land.swap.ui-off .rd-bot { transform: translateX(calc(100% + 24px)); opacity: 0; }
 [dir="ltr"] .rd.land.ui-off .rd-top, [dir="rtl"] .rd.land.ui-off .rd-bot, [dir="rtl"] .rd.land.swap.ui-off .rd-top, [dir="ltr"] .rd.land.swap.ui-off .rd-bot { transform: translateX(calc(-100% - 24px)); opacity: 0; }
 .rd.land .rd-panel { box-shadow: var(--shadow-lg); }
@@ -3881,8 +3862,6 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .rd[data-mode="hl"] .hdm, .rd[data-mode="pin"] .hdm, .rd[data-mode="head"] .hdm { pointer-events: none; }
 .hdm.flash .hd-i { animation: hdflash 1.2s ease 2; }
 @keyframes hdflash { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--gold) 55%, transparent); } }
-.rd-scrub .hd-tick { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-inline-start: -1px; background: var(--hd-1); opacity: .7; border-radius: 1px; }
-.rd.land .rd-scrub .hd-tick { top: auto; bottom: auto; left: -2px; right: -2px; width: auto; height: 2px; margin: -1px 0 0; }
 .rd-hstrip { position: absolute; top: 100%; inset-inline: 0; display: flex; align-items: center; gap: 6px; padding: 5px var(--gut-r) 5px var(--gut-l); border: 0; border-bottom: 1px solid var(--rd-line); background: var(--rd-bar); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: var(--rd-ink); font: 600 .78rem/1.5 var(--f-ui); text-align: start; cursor: pointer; }
 .rd-hstrip .ic { width: 15px; height: 15px; flex: none; color: var(--lapis); }
 .rd[data-theme="night"] .rd-hstrip .ic { color: #8fa6ff; }
@@ -4998,7 +4977,7 @@ button.wm-c:hover { border-color: var(--line); }
 .rd.ui-off .rd-foffer, .rd.land .rd-foffer { top: calc(12px + env(safe-area-inset-top, 0px)); }
 .rd.ui-off .rd-focus { top: calc(10px + env(safe-area-inset-top, 0px)); }
 .rd.land .rd-focus { top: 10px; }
-/* The dock: tools, the slider, «١٧ من ٢٤٠» (a box to type a page in). */
+/* The dock: tools, «١٧ من ٢٤٠» (a box to type a page in). */
 .rd:not(.land) .rd-bot { background: var(--rd-bar); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); }
 .rd-bot .rd-pg { flex: none; display: flex; align-items: center; gap: 4px; font-size: .8rem; color: var(--rd-ink3); white-space: nowrap; }
 .rd-bot .rd-pg span { display: inline; }
@@ -5012,19 +4991,6 @@ button.wm-c:hover { border-color: var(--line); }
 .tool-eye-w .rd-ahead { position: absolute; top: -6px; inset-inline-start: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; text-align: center; background: var(--gold); color: var(--gold-ink); box-shadow: 0 0 0 2px var(--rd-bar); font: 700 .75rem/18px var(--f-ui); pointer-events: none; }
 .tool-eye-w .rd-ahead b { margin: 0; }
 .eye-n { min-width: 18px; height: 18px; font: 700 10px/18px var(--f-ui); }
-/* the slider: the pages read, the portion you are in, bookmarks and chapters as small marks; friends above */
-.rd-scrub .trk { inset: 20px 0 auto; height: 4px; }
-.rd-scrub .seg { border: 0; background: none; box-shadow: none; padding: 0; border-radius: 0; }
-.rd-scrub .seg.s-now { background: color-mix(in srgb, var(--gold) 45%, transparent); border-radius: 2px; }
-.rd-scrub .seen { top: 0; bottom: 0; opacity: .5; border-radius: 2px; }
-.rd-scrub .bm-tick { top: -3px; bottom: auto; height: 10px; width: 2px; }
-.rd-scrub .front-tick { top: -3px; bottom: auto; height: 10px; width: 3px; }
-.rd-scrub .hd-tick { top: 6px; bottom: auto; height: 4px; width: 2px; opacity: .55; }
-.rd-scrub .thumb { top: 11px; width: 22px; height: 22px; margin-inline: -11px; }
-.rd-scrub .thumb b { display: none; }
-.rd.land .rd-scrub .trk { inset: 0 auto 0 20px; width: 4px; }
-.rd.land .rd-scrub .thumb { left: 11px; margin: -11px 0 0; }
-.rd.land .rd-scrub .bm-tick, .rd.land .rd-scrub .front-tick, .rd.land .rd-scrub .hd-tick { top: auto; height: 2px; left: -3px; right: auto; width: 10px; }
 /* Marks in the margins, never on the words: the start of a line (right in an Arabic book) has who highlighted,
    pinned notes, headings and «وقفت هنا»; the end has reactions. --tx0 / --tx1 = where the words begin and end
    across the page (reader.js textBounds). */
@@ -5119,7 +5085,7 @@ button.wm-c:hover { border-color: var(--line); }
 .rd:not(.land) .tool:hover { background: var(--rd-btn); }
 .rd:not(.land) .tool.on { background: var(--lapis); color: var(--on-lapis); }
 .rd:not(.land) .tool.tool-eye.on { background: color-mix(in srgb, var(--gold) 22%, transparent); color: var(--rd-ink); box-shadow: none; }
-/* A tool's one-line how-to sits in the dock in place of the slider (the page stays clear); the other tools step
+/* A tool's one-line how-to sits in the dock in place of the page box (the page stays clear); the other tools step
    aside until it is done. Sideways it is a small card beside the rail. */
 .rd-bot .rd-hint { position: static; top: auto; left: auto; transform: none; z-index: auto; flex: 1 1 auto; min-width: 0; width: auto; max-width: none; display: flex; align-items: center; gap: 8px; padding: 0 2px; border-radius: 0; background: none; color: var(--rd-ink); box-shadow: none; font: 600 .86rem/1.35 var(--f-ui); }
 .rd-bot .rd-hint > span { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
@@ -5130,17 +5096,17 @@ button.wm-c:hover { border-color: var(--line); }
 .rd-bot .rd-hint .hint-x::after { content: ""; position: absolute; inset: -3px -2px; }
 .rd-bot .rd-hint .hint-x .ic { width: 16px; height: 16px; }
 .rd-bot .rd-hint .hint-x b { font: inherit; }
-.rd:not(.land) .rd-bot:has(#rd-hint:not([hidden])) :is(.rd-scrub, .rd-pg) { display: none; }
+.rd:not(.land) .rd-bot:has(#rd-hint:not([hidden])) .rd-pg { display: none; }
 .rd:not(.land) .rd-bot:has(#rd-hint:not([hidden])) .rd-tools > :not(.on) { display: none; }
 .rd:has(#rd-hint:not([hidden])) .rd-bot { transform: none; opacity: 1; }
 /* sideways: under the tools, a small edged card with a few words and «إلغاء»; the other tools and the page box stay,
-   the slider and the portion step aside for it (nothing covers the page) */
+   the portion steps aside for it (nothing covers the page) */
 .rd.land .rd-bot .rd-hint { flex: none; width: 100%; flex-direction: column; align-items: stretch; gap: 6px; padding: 7px 2px 2px; border-radius: 14px; background: var(--lapis-s); border: 1px solid color-mix(in srgb, var(--lapis) 35%, transparent); color: var(--rd-ink); text-align: center; font: 600 var(--fs-cap)/1.3 var(--f-ui); }
 .rd.land .rd-bot .rd-hint > :is(span.h-l, .ic, .hd-i) { display: none; }
 .rd.land .rd-bot .rd-hint > span.h-s { display: block; overflow: visible; -webkit-line-clamp: none; }
 .rd.land .rd-bot .rd-hint:not(:has(.hint-x)) { padding-bottom: 7px; }
 .rd.land .rd-bot .rd-hint .hint-x { flex-direction: column; gap: 2px; width: 100%; min-height: 48px; padding: 4px 0; border-radius: 12px; }
-.rd.land .rd-bot:has(#rd-hint:not([hidden])) :is(.rd-scrub, .rd-wtag) { display: none; }
+.rd.land .rd-bot:has(#rd-hint:not([hidden])) .rd-wtag { display: none; }
 /* a short phone sideways (740×360, 568×320): the card shrinks so the page box stays in the rail: smaller words,
    «إلغاء» a 44px pill without its ×, the page box its number only («من ٤٠» comes back with the hint gone) */
 @media (max-height: 400px) {
@@ -5157,18 +5123,6 @@ button.wm-c:hover { border-color: var(--line); }
   .rd.land .rd-bot .rd-hint .hint-x { min-height: 38px; }
   .rd.land .rd-bot .rd-hint .hint-x::after { inset: -3px -2px; } /* 44px to the finger */
 }
-/* The slider: a thin track, the pages read, the portion you are in; a round thumb; bookmarks a dot below, chapters
-   a tick above; friends sit on it. */
-.rd-scrub .trk { inset: 21px 0 auto; height: 3px; background: color-mix(in srgb, var(--rd-ink) 13%, transparent); }
-.rd-scrub .seen { opacity: .45; }
-.rd-scrub .bm-tick { top: 7px; height: 4px; width: 4px; margin-inline-start: -2px; border-radius: 50%; opacity: .8; }
-.rd-scrub .front-tick { top: -3px; height: 9px; width: 2px; }
-.rd-scrub .hd-tick { top: -5px; height: 3px; width: 2px; opacity: .5; }
-.rd-scrub .thumb { top: 13.5px; width: 18px; height: 18px; margin-inline: -9px; clip-path: none; border-radius: 50%; background: var(--lapis); box-shadow: 0 0 0 3px var(--rd-solid), 0 1px 4px rgb(0 0 0 / .25); }
-.rd.land .rd-scrub .thumb { left: 13px; margin: -9px 0 0; }
-.rd.land .rd-scrub .trk { inset: 0 auto 0 19px; width: 6px; border-radius: 99px; background: color-mix(in srgb, var(--rd-ink) 7%, var(--rd-bar)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rd-ink) 22%, transparent); }
-.rd.land .rd-scrub .seg { border: 0; border-radius: 99px; }
-.rd.land .rd-scrub .seen { left: 1px; right: 1px; border-radius: 99px; }
 /* «خلّصته» at the end of a portion is a done state: tonal green, not gold */
 .rd-prompt { background: var(--jade-s); border-color: color-mix(in srgb, var(--jade) 45%, transparent); }
 /* messages above the flush dock */
@@ -5210,11 +5164,10 @@ button.wm-c:hover { border-color: var(--line); }
 /* «اللي يظهر على الصفحات»: the switch is the app's blue */
 .mk-ns .sw.on { background: var(--lapis); }
 /* ---- reader, round 4: text you can read ---- */
-/* The dock upright, in two rows: going through the book on top (the slider with friends on it, the page box);
+/* The dock upright, in two rows: the page box on top;
    below, the marking tools on the start side and the page's look («حجم الكلام») on the end. A tool's how-to takes
    the dock as one row. */
-.rd:not(.land) .rd-botrow { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "scrub scrub pg" "tools . look"; align-items: center; column-gap: 8px; row-gap: 0; }
-.rd:not(.land) .rd-scrub { grid-area: scrub; min-width: 0; }
+.rd:not(.land) .rd-botrow { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: ". . pg" "tools . look"; align-items: center; column-gap: 8px; row-gap: 0; }
 .rd:not(.land) .rd-bot .rd-pg { grid-area: pg; }
 .rd:not(.land) .rd-tools { grid-area: tools; }
 .rd:not(.land) .rd-lookb { grid-area: look; }
@@ -5290,17 +5243,16 @@ button.wm-c:hover { border-color: var(--line); }
 .rd-top > .rd-wprog i.se { margin-inline-end: 6px; }
 .rd-top > .rd-wprog i.se::after { top: -3px; inset-inline-end: -6px; width: 6px; height: 9px; }
 .rd-top > .rd-wprog.many { border-radius: 0; }
-/* The dock rests as one row: the tools button, the eye (what shows on the pages), the slider and the page. The
+/* The dock rests as one row: the tools button, the eye (what shows on the pages) and the page. The
    button opens a second row with the marking tools and «حجم الكلام»; a tool's how-to takes the dock as one row. */
-.rd:not(.land) .rd-botrow { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "dock eye scrub pg"; column-gap: 4px; }
-.rd:not(.land).dock-open .rd-botrow { grid-template-areas: "dock eye scrub pg" "tools tools tools look"; }
+.rd:not(.land) .rd-botrow { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "dock eye . pg"; column-gap: 4px; }
+.rd:not(.land).dock-open .rd-botrow { grid-template-areas: "dock eye . pg" "tools tools tools look"; }
 .rd:not(.land) .rd-dockb { grid-area: dock; }
 .rd:not(.land) .tool-eye-w { grid-area: eye; }
 .rd:not(.land):not(.dock-open) .rd-bot :is(.rd-tools, .rd-lookb) { display: none; }
 .rd:not(.land):not(.dock-open) .rd-botrow::before { display: none; }
 .rd:not(.land).dock-open .rd-botrow { row-gap: 4px; }
 .rd:not(.land).dock-open .rd-botrow::before { align-self: end; margin-bottom: -2px; }
-.rd:not(.land) .rd-scrub { margin-inline: 4px; }
 .rd-dockb { padding: 0; }
 .rd:not(.land) .rd-dockb.on { background: var(--lapis-s); color: var(--lapis); box-shadow: none; }
 .rd:not(.land) .rd-bot:has(#rd-hint:not([hidden])) .rd-botrow { grid-template-areas: "tools hint hint hint"; }
@@ -5325,20 +5277,18 @@ button.wm-c:hover { border-color: var(--line); }
 .rd .tool[data-tool="hl"]:not(.on) .ic { color: var(--gold-t); }
 .rd .tool[data-tool="pin"]:not(.on) .ic { color: var(--jade); }
 .rd.land .rd-hint { order: 3; }
-.rd.land .rd-scrub { order: 4; }
 .rd.land .rd-bot .rd-pg { order: 5; font-size: .75rem; flex: none; padding: 4px 0 5px; margin-bottom: 6px; border: 1px solid var(--rd-sep); border-radius: 12px; background: var(--rd-btn); box-shadow: 0 2px 0 var(--rd-sep); }
 .rd.land .rd-bot .rd-pg input { height: 26px; background: none !important; font-size: 1.05rem; }
 .rd-today[hidden] { display: none; }
 /* the portion you are in, at the foot of the tools rail (it used to float over the page's words) */
 .rd-wtag { display: none; }
 /* sideways the rails keep the tools and the page box only (owner, 2026-11-29): no pages-this-session count,
-   no slider, no portion tile; the page box and the contents take you anywhere in the book */
-.rd.land :is(.rd-today, .rd-scrub) { display: none; }
+   no portion tile; the page box and the contents take you anywhere in the book */
+.rd.land .rd-today { display: none; }
 /* a laptop or a tablet either way (.wtools from ink-ui.js: the reader ≥1000px wide, or the screen's short side
-   ≥600px): no slider either (owner, 2026-11-29), the page box stays; ≥1000px the marking tools sit in the top bar
+   ≥600px): the page box stays; ≥1000px the marking tools sit in the top bar
    (#rd-qt), so the dock keeps the eye, the page box and «أأ», and ✎ only comes back when the tools don't fit up there
    (a tablet upright: ✎ as before) */
-.rd.wtools:not(.land) .rd-scrub { display: none; }
 .rd.qt-in:not(.land) .rd-bot :is(.rd-dockb, .rd-tools) { display: none !important; }
 .rd-wtag small { font: 600 var(--fs-cap)/1.25 var(--f-ui); color: var(--rd-ink3); }
 .rd-wtag b { font: 700 var(--fs-cap)/1.25 var(--f-ui); font-variant-numeric: tabular-nums; }
@@ -5356,9 +5306,10 @@ button.wm-c:hover { border-color: var(--line); }
 .pg-ov > :is(.mt, .pinb.mg, .rx-m, .mg-grp, .hdm):is(:hover, :active, :focus-visible, .flash, .moving, .pop) { opacity: 1; filter: none; }
 .pg-ov > .rx-m.mine, .pg-ov > .pinb.mg.moved { opacity: .85; }
 /* ---- reader, round 6: the words lead ---- */
-/* «أأ» (the text size) rests at the start of the dock's one row; the tools button opens the marking tools only */
-.rd:not(.land) .rd-botrow { grid-template-columns: auto auto auto minmax(0, 1fr) auto; grid-template-areas: "look dock eye scrub pg"; column-gap: 2px; }
-.rd:not(.land).dock-open .rd-botrow { grid-template-areas: "look dock eye scrub pg" "tools tools tools tools tools"; }
+/* «أأ» (the text size) rests at the start of the dock's one row; the tools button opens the marking tools only.
+   No slider (owner, 2026-12-08): the three tiles at the start, an empty middle, the page box at the end */
+.rd:not(.land) .rd-botrow { grid-template-columns: auto auto auto minmax(0, 1fr) auto; grid-template-areas: "look dock eye . pg"; column-gap: 8px; }
+.rd:not(.land).dock-open .rd-botrow { grid-template-areas: "look dock eye . pg" "tools tools tools tools tools"; }
 .rd:not(.land):not(.dock-open) .rd-bot .rd-lookb { display: inline-flex; }
 .rd:not(.land) .rd-lookb { width: 44px; min-height: 44px; padding: 0; justify-content: center; background: var(--rd-btn); box-shadow: inset 0 0 0 1px var(--rd-sep); }
 /* U13: the open dock's marking tools share their row as equal edged tiles, each with its word */
@@ -5366,12 +5317,9 @@ button.wm-c:hover { border-color: var(--line); }
 .rd:not(.land).dock-open .rd-tools .tool { justify-content: center; }
 /* U31: while a tool is on, its tile shows its glyph: the how-to doesn't repeat it */
 .rd:not(.land) .rd-bot:has(.rd-tools > .on) .rd-hint > :is(.ic, .hd-i) { display: none; }
-/* U4: friends ride just above the slider's track, clear of its thumb */
-.rd:not(.land) .rd-scrub .trk { top: 24px; }
-.rd:not(.land) .rd-scrub .thumb { top: 16.5px; }
-.rd:not(.land) .rd-scrub .bm-tick { top: 10px; }
-.rd:not(.land) .rd-scrub .front-tick { top: 0; }
-.rd:not(.land) .rd-scrub .hd-tick { top: -2px; }
+/* the page box on an upright phone: one edged 44px pill like the tiles beside it (the sideways rail's page tile) */
+.rd:not(.land):not(.wtools) .rd-bot .rd-pg { height: 44px; box-sizing: border-box; gap: 6px; padding-inline: 2px 12px; border-radius: 12px; background: var(--rd-btn); box-shadow: inset 0 0 0 1px var(--rd-sep); }
+.rd:not(.land):not(.wtools) .rd-bot .rd-pg input { background: none !important; }
 .rd:not(.land) .rd-lookb .lk-g { font-size: 1.3rem; }
 .rd:not(.land) .rd-lookb .lk-t { display: none; }
 .rd:not(.land) .rd-bot:has(#rd-hint:not([hidden])) .rd-botrow { grid-template-areas: "tools hint hint hint hint"; }
@@ -5525,17 +5473,16 @@ button.wm-c:hover { border-color: var(--line); }
 .rd.land.spread:not(.paged) .rd-pages .pg[data-side="l"] .pg-ov > .place-line > .pl-tab { left: min(max(calc(var(--tx0, 7%) - 4px), calc(var(--vx0, 0px) + 10px)), var(--tx1, 93%)); }
 /* the page box holds both pages («١٦–١٧ من ٤٠») */
 .rd.spread .rd-bot .rd-pg input.two { width: 74px !important; }
-@media (max-width: 430px) { .rd.spread:not(.land) .rd-bot .rd-pg input.two { width: 60px !important; } } /* a phone upright: the slider keeps its room */
 .rd.land.spread .rd-bot .rd-pg input { width: 48px !important; font-size: .78rem; }
 /* «صفحتين» zoomed in (rows, package 2): the plain look, the spreads one under another. The little map in the dock
    (upright and wide, reader.js spreadUi): an edged 44px tile of two small pages, the half on screen filled; a tap
    shows both pages. It takes its own cell beside the page box. */
-.rd:not(.land) .rd-bot:not(:has(#rd-hint:not([hidden]))) .rd-botrow:has(> .rd-map:not([hidden])) { grid-template-columns: auto auto auto minmax(0, 1fr) auto auto; grid-template-areas: "look dock eye scrub map pg"; }
-.rd:not(.land).dock-open .rd-bot:not(:has(#rd-hint:not([hidden]))) .rd-botrow:has(> .rd-map:not([hidden])) { grid-template-areas: "look dock eye scrub map pg" "tools tools tools tools tools tools"; }
+.rd:not(.land) .rd-bot:not(:has(#rd-hint:not([hidden]))) .rd-botrow:has(> .rd-map:not([hidden])) { grid-template-columns: auto auto auto minmax(0, 1fr) auto auto; grid-template-areas: "look dock eye . map pg"; }
+.rd:not(.land).dock-open .rd-bot:not(:has(#rd-hint:not([hidden]))) .rd-botrow:has(> .rd-map:not([hidden])) { grid-template-areas: "look dock eye . map pg" "tools tools tools tools tools tools"; }
 .rd-map { grid-area: map; flex: none; gap: 2px; width: 44px; min-width: 44px; padding: 0 !important; justify-content: center; background: var(--rd-btn); box-shadow: inset 0 0 0 1px var(--rd-sep); }
 .rd-map[hidden], .rd.land .rd-map, .rd .rd-bot:has(#rd-hint:not([hidden])) .rd-map, .rd[data-mode="ink"] .rd-map { display: none !important; }
 /* ---- wide bars (fix round 32, owner 2026-11-29) ---- */
-/* A tablet either way or a laptop (.wtools: no slider): the dock's few buttons gather in the middle — ✎ (when the
+/* A tablet either way or a laptop (.wtools): the dock's few buttons gather in the middle — ✎ (when the
    tools are down here), the eye, the little map («صفحتين»), the page box, «أأ» — instead of sitting at its two ends
    (1,700px apart on a big screen); the same places with the pen on or off */
 .rd.wtools:not(.land):is(.qt-in, :not([data-mode="ink"])) .rd-bot:not(:has(#rd-hint:not([hidden]))) .rd-botrow:is(:has(> .rd-map), *) { grid-template-columns: minmax(0, 1fr) auto auto auto auto auto minmax(0, 1fr); grid-template-areas: ". dock eye map pg look ."; column-gap: 0; justify-items: center; }
