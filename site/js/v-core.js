@@ -1575,7 +1575,7 @@
     const open = !!(A.R && A.R.isOpen && A.R.isOpen() && A.R.bookId && A.R.bookId() === b.id);
     const kept = Object.assign({}, U.store.get(liveKey, {}) || {});
     // a time kept while the reader was open: gone once the portion is marked (by hand too) or no longer whole
-    if (!open && Object.keys(kept).length) {
+    if (Object.keys(kept).length) {
       for (const k of Object.keys(kept)) if (!now0.some((w) => w.id === k)) delete kept[k];
       if (Object.keys(kept).length) U.store.set(liveKey, kept);
       else U.store.del(liveKey);

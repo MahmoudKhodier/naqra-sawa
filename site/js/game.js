@@ -667,8 +667,15 @@
     // fill; «على مهلي» reads from the first one
     const f = p.from;
     if (f && (f.k === 'join' || f.k === 'catch') && ws.findIndex((w) => w.id === f.w) > 0) return null;
-    const so = G.startOf(book, p.u || S.me);
-    if (so.k !== 'slow' && so.i > 0) return null;
+    const uid = p.u || S.me;
+    const so = G.startOf(book, uid);
+    if (so.k === 'join' || so.k === 'catch') {
+      if (so.i > 0) return null;
+    } else if (so.k !== 'slow') {
+      // joined after the first portion was due (on its day it is still mine: G.startOf)
+      const jd = G.joinDay(book, uid);
+      if (jd && ws[0].due && ws[0].due < jd) return null;
+    }
     const lo = Math.max(s.from, ws[0].from);
     const hi = ws[0].to;
     const cap = Math.min(12, Math.max(4, Math.round(s.n / 10)));

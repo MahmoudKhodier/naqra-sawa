@@ -589,6 +589,8 @@
       const e = list[0];
       // pages, or only a place (a «وقفت هنا» offline with no page read in the app)
       if ((e.seen && e.seen.length) || e.last) {
+        // read on this phone today: "now" for V.autoDone even when sent before it looks (full points)
+        if (e.seen && e.seen.length && (!e.day || e.day >= U.today()) && A.V && A.V.readNow) A.V.readNow(e.b, e.seen);
         // a move by hand (mv) is kept as it is, back too; otherwise the furthest
         await D.saveProg(e.b, (c) => ({ seen: U.rangesAdd(c.seen, e.seen || []), last: e.mv && e.last ? e.last : Math.max(c.last || 1, e.last || 0) }));
         // read the box again: reading that came in while that was saving is only there (only ever added after the first)
