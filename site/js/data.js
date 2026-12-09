@@ -73,6 +73,9 @@
      copy cached on this phone. One-time steps that write from what they read wait for it; the change it brings
      runs D.onChange again even when nothing differed. */
   D.fresh = () => !(A.P && A.P.fresh) || A.P.fresh();
+  /* A phone that has caught up and is online: steps that write marks from what they read (an older copy could rewrite
+     marks made on another device) run only then. */
+  D.settled = () => D.fresh() && navigator.onLine !== false;
   window.addEventListener('naqra:fresh', () => D.bump());
 
   /* ---------- boot ---------- */

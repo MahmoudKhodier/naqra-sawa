@@ -1092,7 +1092,7 @@
     // mark that joins me (where I start is being chosen by it)
     // only on a phone that has caught up with the server: an older copy could rewrite marks I made on another device
     // (on time, «الأول») as late outside ones; offline or not caught up yet, the portion alone, as before
-    const back = !join && D.fresh() && navigator.onLine !== false;
+    const back = !join && D.settled();
     const firsts = new Map((back ? G.marksBefore(book, w, mine) : []).map((x) => [x.id, !G.firstFinisher(bookId, x.id)]));
     let prev = [], prevXp = 0;
     try {
@@ -1167,7 +1167,7 @@
     const day = U.today();
     // and the portions before the last of them not marked yet (owner, 2026-12-08: G.marksBefore), in order
     const last = ws[ws.length - 1];
-    const back = !join && D.fresh() && navigator.onLine !== false; // as V.markWird: only on a phone that has caught up
+    const back = !join && D.settled(); // as V.markWird: only on a phone that has caught up
     const withBefore = (c) => (!back ? ws : G.wirds(book).filter((w) => ws.includes(w) || G.marksBefore(book, last, c).includes(w)));
     const firsts = new Map(withBefore(D.prog(bookId)).map((w) => [w.id, !G.firstFinisher(bookId, w.id)]));
     let xp = 0; // what the marks give (game.js counts the same)
@@ -1567,7 +1567,7 @@
   };
   V.autoDone = async (b) => {
     if (typeof window !== 'undefined' && window.NAQRA_NO_AUTODONE) return; // the older test suites
-    if (!b || !D.canWrite() || !D.fresh() || navigator.onLine === false) return;
+    if (!b || !D.canWrite() || !D.settled()) return;
     if (G.reads && !G.reads(b)) return;
     const ws = G.wirds(b);
     const p = D.prog(b.id);

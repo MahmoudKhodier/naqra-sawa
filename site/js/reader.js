@@ -3981,7 +3981,7 @@
      Same gates as readUpTo (a book I read with the circle, a phone that has caught up). */
   function askBack(p, hi) {
     if (!st || st.priv || !D.canWrite() || !D.joined()) return;
-    if (!D.fresh() || navigator.onLine === false) return;
+    if (!D.settled()) return;
     const b = st.book;
     if (!b || !G.wirds(b).length || (G.reads && !G.reads(b))) return;
     const id = st.bookId;
@@ -4001,7 +4001,7 @@
   function readUpTo(to, at) {
     if (!st || st.priv || !D.canWrite() || !D.joined()) return;
     // as «خلّصته»: only on a phone that has caught up (an older copy could rewrite marks made on another device)
-    if (!D.fresh() || navigator.onLine === false) return;
+    if (!D.settled()) return;
     const b = st.book;
     if (!b || !G.wirds(b).length || (G.reads && !G.reads(b))) return;
     const id = st.bookId;
