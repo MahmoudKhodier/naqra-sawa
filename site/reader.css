@@ -1,6 +1,78 @@
 /* The reader (reader.js): moved word for word from index.html's <style> (cleanup step A1, .ui-climb/notes55),
    in the same order. It loads right after that <style> and before ink.css, which must stay after it.
    tests/e2e/rd-css-check.js checks the move. */
+
+/* ==== page marks (cleanup step A7): moved word for word from index.html's <style>, in the same order, ahead of
+   every reader rule below (they came before all of them since A1). tests/e2e/rd-css-move7.js checks the move. ==== */
+/* ---------- sheets, menus, toasts, celebrations ---------- (the rest of this section stays in index.html) */
+.pg { position: absolute; background: var(--rd-page); box-shadow: 0 1px 3px rgb(0 0 0 / .14), 0 10px 26px rgb(0 0 0 / .08); border-radius: 2px; overflow: visible; }
+.pg canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 2px; }
+.hlb { position: absolute; background: color-mix(in srgb, var(--c) 42%, transparent); mix-blend-mode: multiply; border-bottom: 2.5px solid var(--a); border-radius: 3px; cursor: pointer; padding: 0; }
+.hlb.k-q { border: 2px dashed var(--a); }
+.hlb.k-quote { border-left: 4px solid var(--a); border-bottom: 0; }
+.hlb.priv { background: transparent; border: 2px dotted var(--c); mix-blend-mode: normal; }
+.hlb:hover { filter: saturate(1.4); }
+.pinb { position: absolute; transform: translate(-50%, -100%); display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 14px 14px 14px 3px; background: var(--c); box-shadow: 0 3px 10px rgb(0 0 0 / .25); }
+.pinb.priv { background: #fff; border: 2px dotted var(--c); }
+.pinb { z-index: 1; touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; } /* a pin always above a highlight drawn after it (a pin under one could not be held or tapped) */
+.pinb.moving { z-index: 3; transform: translate(-50%, -100%) scale(1.25); box-shadow: 0 10px 24px rgb(0 0 0 / .35); transition: transform .12s; }
+.pinb.moved { outline: 2px dashed color-mix(in srgb, var(--c) 70%, #000); outline-offset: 2px; }
+
+/* ---------- standalone app additions ---------- (the rest of this section stays in index.html) */
+.pill-edge { position: absolute; width: 6px; height: 6px; margin-top: -3px; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--rd-ink) 24%, transparent); transition: opacity .25s, background .15s; }
+.pill-edge::before { content: ""; position: absolute; inset: -11px -19px; }
+.pill-edge:hover, .pill-edge:focus-visible { background: var(--place-c); }
+.pg[data-side="r"] .pill-edge { right: 4px; }
+.pg[data-side="l"] .pill-edge { left: 4px; }
+.pg[data-side="r"] .pill-edge.on { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 5px 50%); }
+.pg[data-side="l"] .pill-edge.on { clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 50%, 100% 100%, 0 100%); }
+.place-line { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid var(--place-c); pointer-events: none; z-index: 2; }
+.place-line::before { content: ""; position: absolute; left: 0; right: 0; top: -2px; height: 8px; background: linear-gradient(color-mix(in srgb, var(--place-c) 18%, transparent), transparent); }
+.pl-tab { pointer-events: auto; position: absolute; top: -13px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px 4px 8px; border-radius: 12px; background: var(--place-c); color: #fff; font: 700 11px/1 var(--f-ui); box-shadow: 0 3px 10px rgb(0 0 0 / .2); }
+.pl-tab .ic { width: 12px; height: 12px; }
+.pg[data-side="r"] .pl-tab { right: 22px; }
+.pg[data-side="l"] .pl-tab { left: 22px; }
+/* emoji reactions on a line (reader.js bindReact / rxBar) */
+.rx-m { position: absolute; z-index: 2; left: 4px; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 1px; padding: 1px 6px; border-radius: 99px; border: 0; background: color-mix(in srgb, var(--card) 88%, transparent); box-shadow: 0 1px 4px rgb(0 0 0 / .18); font-size: 13px; line-height: 1.5; }
+.pg[data-side="l"] .rx-m { left: auto; right: 4px; }
+.rx-m i { font: 700 .62rem var(--f-ui); font-style: normal; color: var(--ink2); margin-inline-start: 2px; }
+.rx-m.mine { box-shadow: 0 0 0 1.5px var(--gold), 0 1px 4px rgb(0 0 0 / .18); }
+.rd:not([data-mode="none"]) .pg-turn, .pg:has(> .pg-blank) .pg-turn { display: none !important; }
+.rx-m.pop { animation: rxmpop .55s cubic-bezier(.3, 1.8, .5, 1) .45s backwards; }
+
+/* ---- personal motivation: daily goal, forecast, time estimates, firsts (goals.js) ---- (the rest of this section stays in index.html) */
+.pinb.mg { z-index: 2; padding: 2px; border-radius: 50% 50% 50% 4px; }
+.pinb.mg.moving { transform: translate(-50%, -50%) scale(1.25); }
+.pinb.mg .av { box-shadow: none; }
+.hlb { border-bottom: 0; } /* who made it is the mark in the margin; a line under it read as a rule through the next line */
+/* reactions: one small round bubble at the end of the line, the most used emoji and how many */
+.rx-m, .pg[data-side="l"] .rx-m { left: calc(var(--tx0, 7%) - 12px); right: auto; transform: translate(-50%, -50%); justify-content: center; width: 22px; height: 22px; padding: 0; gap: 0; background: var(--rd-page); color: var(--rd-ink); box-shadow: 0 0 0 1px var(--rd-line), 0 1px 3px rgb(0 0 0 / .14); font-size: 14px; line-height: 1; }
+.rx-m i { position: absolute; top: -7px; inset-inline-start: -8px; min-width: 16px; height: 16px; padding: 0 4px; margin: 0; border-radius: 8px; background: var(--rd-ink); color: var(--rd-page); font: 700 .75rem/16px var(--f-ui); text-align: center; }
+.rx-m.mine { box-shadow: 0 0 0 1.5px var(--gold), 0 1px 3px rgb(0 0 0 / .14); }
+/* The column of marks where a line starts (right in an Arabic book): who highlighted, pinned notes, headings and
+   reactions, one per line, clear of the words. Several on one line fold into one bubble with «+٢»; a tap fans them
+   out across the line on a small card. Counts sit on the outer side, away from the words. */
+.pg-ov > :is(.mt, .pinb.mg, .hdm, .rx-m, .mg-grp) { left: calc(var(--tx1, 93%) + 15px); right: auto; margin: 0; transform: translate(-50%, -50%); }
+.pg-ov > .pinb.mg.moving { transform: translate(-50%, -50%) scale(1.25); }
+.pg-ov > .rx-m.pop { animation-name: rxmpop2; }
+.pg-ov > :is(.mt, .pinb.mg, .rx-m, .mg-grp) > i { top: -4px; inset-inline-start: auto; inset-inline-end: auto; right: -6px; left: auto; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; font: 700 .66rem/15px var(--f-ui); }
+/* Marks in the margin rest quiet beside the words: muted until a finger is on them or they fan out */
+.pg-ov > :is(.mt, .pinb.mg, .rx-m, .mg-grp, .hdm):not(.fan) { opacity: .7; filter: saturate(.6); transition: opacity .2s, filter .2s; }
+.pg-ov > :is(.mt, .pinb.mg, .rx-m, .mg-grp, .hdm):is(:hover, :active, :focus-visible, .flash, .moving, .pop) { opacity: 1; filter: none; }
+.pg-ov > .rx-m.mine, .pg-ov > .pinb.mg.moved { opacity: .85; }
+/* a quote's bar sits just outside its box, never over the line's last letters */
+.hlb.k-quote { border-left: 0; box-shadow: -5px 0 0 -1px var(--a); }
+.pg-ov > :is(.mt.oth, .pinb.mg.oth, .mg-grp.oth, .rx-m:not(.mine)):not(.fan) { opacity: .5; filter: saturate(.35); }
+.pg-ov > :is(.mt.oth, .pinb.mg.oth, .mg-grp.oth, .rx-m:not(.mine)):not(.fan):is(:hover, :active, :focus-visible, .flash, .moving, .pop) { opacity: 1; filter: none; }
+.pg-ov > :is(.mt.oth, .pinb.mg.oth, .mg-grp.oth):not(.fan) .av { width: 17px; height: 17px; font-size: 9px; }
+.pg-ov > :is(.mt, .pinb.mg, .rx-m, .mg-grp) > i { right: -3px; background: color-mix(in srgb, var(--rd-ink) 10%, var(--rd-page)); color: var(--rd-ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--rd-ink) 18%, transparent); }
+/* the marks' column: centred 14px out from the words (the start margin is 30px) */
+.pg-ov > :is(.mt, .pinb.mg, .hdm, .rx-m, .mg-grp) { left: min(calc(var(--tx1, 93%) + 14px), calc(100% - 13px)); }
+.rd.placing .pg-ov > .pill-edge:not(.on)::after, .pg-ov > .pill-edge:not(.on):is(:hover, :focus-visible)::after { opacity: 1; }
+/* «وقفت هنا» waits for its page to be painted: no line or lit dot across a blank page (a book with no file) */
+.pg:has(> .pg-blank) > .pg-ov > :is(.place-line, .pill-edge.on) { display: none; }
+
+/* ==== end of the page marks moved in A7 ==== */
 @media (max-width: 699px) { .rd:not(.land) .rd-acts .zl.away { display: inline-grid !important; } }
 
 /* ---------- books ---------- (the rest of this section stays in index.html) */
