@@ -120,20 +120,20 @@
     const whos = nm.length > 3 ? L(`${nm[0]}، ${nm[1]} و${L.num(nm.length - 2)} كمان`, `${nm[0]}, ${nm[1]} and ${nm.length - 2} more`, `${nm[0]}، ${nm[1]} و${L.num(nm.length - 2)} غيرهم`) : nm.length > 1 ? and(nm) : who;
     switch (x.kind) {
       case 'reply': return L(`رد من ${who} على ملاحظتك في ${title}`, `${who} replied to your note in ${title}`, `رد من ${who} على ملاحظتك في ${title}`);
-      case 'thread': return L(`رد جديد من ${who} في نقاش شاركت فيه`, `${who} replied in a thread you're in`, `رد جديد من ${who} في نقاش شاركت فيه`);
+      case 'thread': return L(`رد من ${who} في نقاش شاركت فيه`, `${who} replied in a thread you're in`, `رد من ${who} في نقاش شاركت فيه`);
       case 'like': return L(`${es} من ${whos} على ملاحظتك في ${title}`, `${es} from ${whos} on your note in ${title}`, `${es} من ${whos} على ملاحظتك في ${title}`);
       case 'rrx': return L(`${es} من ${whos} على ردك`, `${es} from ${whos} on your reply`, `${es} من ${whos} على ردك`);
       case 'evrx': return x.what === 'book' ? L(`${es} من ${whos} على إنك خلّصت ${title}`, `${es} from ${whos} on finishing ${title}`, `${es} من ${whos} على إنهائك ${title}`) : L(`${es} من ${whos} على الورد اللي خلّصته`, `${es} from ${whos} on the portion you finished`, `${es} من ${whos} على الورد الذي أنهيته`);
       case 'cheer': {
-        if (x.why !== 'done') return L(`تشجيع من ${who} 👏`, `${who} cheered you on 👏`, `تشجيع من ${who} 👏`);
+        if (x.why !== 'done') return L(`تشجيع من ${who}`, `${who} cheered you on`, `تشجيع من ${who}`);
         const b = S.books.get(x.b);
         const w = b && x.wid ? G.wirds(b).find((y) => y.id === x.wid) : null;
-        return L(`تهنئة من ${who}${w ? ` على الورد ${L.num(w.n)}` : ''} 🎉`, `${who} congratulates you${w ? ` on portion ${w.n}` : ''} 🎉`);
+        return L(`تهنئة من ${who}${w ? ` على الورد ${L.num(w.n)}` : ''}`, `${who} congratulates you${w ? ` on portion ${w.n}` : ''}`);
       }
       case 'poke': {
         const b = S.books.get(x.b);
         const w = b && x.wid ? G.wirds(b).find((y) => y.id === x.wid) : null;
-        return L(`تذكير من ${who} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراية'} 👋`, `${who} nudged you${w ? ` about portion ${w.n}` : ''} 👋`, `تذكير من ${who} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراءة'} 👋`);
+        return L(`تذكير من ${who} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراية'}`, `${who} nudged you${w ? ` about portion ${w.n}` : ''}`, `تذكير من ${who} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراءة'}`);
       }
       case 'msgreply': {
         // a book's discussion is «المجلس» (owner, 2026-12-04); the circle's own chat keeps its name
@@ -141,10 +141,10 @@
         const bt = bk ? `<bdi>«${esc(bk.title)}»</bdi>` : '';
         return bk ? L(`رد من ${who} على رسالتك في مجلس ${bt}`, `${who} replied to your message in the Majlis of ${bt}`, `رد من ${who} على رسالتك في مجلس ${bt}`) : L(`رد من ${who} على رسالتك`, `${who} replied to your message`);
       }
-      case 'book': return L(`كتاب جديد في الحلقة من ${who}: ${title}`, `${who} added a new book: ${title}`, `كتاب جديد في الحلقة من ${who}: ${title}`);
+      case 'book': return L(`كتاب جديد من ${who}: ${title}`, `${who} added a new book: ${title}`, `كتاب جديد من ${who}: ${title}`);
       case 'off': return L(`${who}: ${A.Off.text(x.o)}`, `${who}: ${A.Off.text(x.o)}`);
       case 'heads': return L(`في فهرس ${title}: ${L.count(x.n, 'heading')} من ${who}`, `${who} added ${L.count(x.n, 'heading')} to the contents of ${title}`, `في فهرس ${title}: ${L.count(x.n, 'heading')} من ${who}`);
-      case 'pics': return L(`${x.n > 1 ? `${L.count(x.n, 'picture')} جديدة` : 'صورة جديدة'} من ${who} في ${title} 📷`, `${L.count(x.n, 'picture')} from ${who} in ${title} 📷`, `${x.n > 1 ? `${L.count(x.n, 'picture')} جديدة` : 'صورة جديدة'} من ${who} في ${title} 📷`);
+      case 'pics': return L(`${x.n > 1 ? L.count(x.n, 'picture') : 'صورة'} من ${who} في ${title}`, `${L.count(x.n, 'picture')} from ${who} in ${title}`, `${x.n > 1 ? L.count(x.n, 'picture') : 'صورة'} من ${who} في ${title}`);
       case 'sess':
       case 'sesscx': return A.Sess.inboxLine(x.x, who, title);
       case 'throw': { const g = A.Play.glyph(A.Play.item(x.it, x.th)[1]), n = A.Play.itemName(x.it); return L(`${n} ${g} من ${who}`.trim(), `${n} ${g} from ${who}`.trim()); }
@@ -190,7 +190,7 @@
               (x, i) => `<li class="${x.t > seen ? 'new' : ''}"><button data-i="${i}"><span class="ib-av">${D.avatar(x.who, 'md')}<span class="ib-ic k-${x.kind}">${icon(ICON[x.kind])}</span></span><span class="ib-t"><span class="ib-h"><span class="ib-l">${line(x)}</span><small class="ib-when">${L.ago(x.t)}</small></span>${x.text ? `<small class="ib-q" dir="auto">${esc(cutWords(String(x.text), 140))}</small>` : ''}</span></button></li>`
             )
             .join('')}</ul>`
-        : V.empty(L('مفيش جديد لسه', 'Nothing new yet', 'لا جديد بعد'), L('لما حد يرد عليك أو يشجعك هتلاقيه هنا.', 'Replies, likes and cheers for you will show up here.', 'عندما يرد عليك أحد أو يشجعك ستجد ذلك هنا.')),
+        : V.empty(L('مفيش جديد لسه', 'Nothing new yet', 'لا جديد بعد')),
       onMount: (body, api) => {
         // final-p-2: the foot's 16px fade only while more rows are below (at the end the last row shows whole)
         const more = () => body.classList.toggle('ib-more', body.scrollTop + body.clientHeight < body.scrollHeight - 2);

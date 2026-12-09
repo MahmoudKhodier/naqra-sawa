@@ -776,8 +776,8 @@ const viewerMenu = async (p) => {
       assert(items.length === 1 && items[0].n === nOpen, 'inbox: ' + JSON.stringify(items) + ' open ' + nOpen);
       await b.evaluate(() => window.A.V.openInbox());
       await b.waitForSelector('.inbox li');
-      const line = await b.$$eval('.inbox li', (x) => x.map((e) => e.textContent.replace(/\s+/g, ' ')).find((t) => /📷/.test(t)) || '');
-      assert(/(صور|صورة) جديدة من محمود/.test(line), 'line: ' + line);
+      const line = await b.$$eval('.inbox li:has(.k-pics)', (x) => x.map((e) => e.textContent.replace(/\s+/g, ' '))[0] || '');
+      assert(/(صور|صورة) من محمود/.test(line), 'line: ' + line);
       await pic(b, 'p-inbox-phone-light');
       await b.click('.inbox li:has(.k-pics) button');
       await until(b, 'the tab', (x) => window.A.V.state.route === 'book-' + x && (window.A.V.state.opts || {}).tab === 'pics', bid);
