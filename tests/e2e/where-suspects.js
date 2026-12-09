@@ -263,8 +263,25 @@ const planOf = (size, ends) =>
       ctx.s2 = 1;
       assert(after.place && after.place.p === 10 && sv.place && sv.place.p === 10, 'the place: ' + said);
       assert(today.p === 11 && today.t.includes('كمّل من ص ١١'), 'Today: ' + said);
+      // still the place the mark wrote (bug 2: taking the mark off puts back what it replaced)
+      assert(after.place.mk === 1 && 'was' in after.place, 'the mark's place: ' + JSON.stringify(after.place));
       return said;
     }, ['books']);
+
+    await step('Suspect 2, taken off: «شيل العلامة» on portion 1 after that puts the place back (none before it: G.myPlace = last)', async () => {
+      const id = ctx.books[1];
+      const pr0 = await where(b, id);
+      await b.evaluate(() => { window.__confirm0 = window.A.V.confirm; window.A.V.confirm = async () => true; });
+      try {
+        await b.evaluate((id) => window.A.V.unmarkWird(id, 'w1'), id);
+      } finally {
+        await b.evaluate(() => { window.A.V.confirm = window.__confirm0; });
+      }
+      await until(b, 'the mark's place gone', (id) => !((window.A.S.priv.place || {})[id]), id);
+      const after = await where(b, id);
+      assert(after.myPlace === after.last && !(((await prog(b, id)).done || {}).w1), 'after: ' + JSON.stringify({ before: pr0, after }));
+      return `place ${pr0.place && pr0.place.p} → none, G.myPlace ${after.myPlace} (last ${after.last})`;
+    }, ['s2']);
 
     await step('Suspect 2, reading on: «خلّصته» at the banner of portion 2 (pp. 11–20), read on to p. 22, close: the place is p. 22', async () => {
       const id = ctx.books[1];

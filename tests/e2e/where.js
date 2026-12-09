@@ -119,8 +119,9 @@ const STATES = [
   //    G.openAt takes `last` 5 as "started": «كمّل من ص ٥»
   { name: 'bug1-late-joiner-flipped-to-5', book: 'c', plan: P10L, prog: { seen: [], done: {}, last: 5, in: '@0:9', from: { k: 'join', w: 'w6', n: 6, at: '@0:9' } } },
   // 2. place on 25 (read), «خلّصته» on portion 4 (31–40) by mistake moved it to 40 (placeToMark), then the mark taken
-  //    off: the place stays on 40
-  { name: 'bug2-unmark-keeps-moved-place', book: 'c', plan: { size: 10, cur: 2 }, prog: { seen: [[1, 25]], done: done('w1', 'w2'), doneR: doneR(10, 'w1', 'w2'), doneP: [[1, 20]], last: 25, autoOff: { w4: [31, 40] } }, place: { p: 40, y: 0, at: '@0:10', manual: false } },
+  //    off: (fixed) the place goes back to 25 with its line (V.unmarkWird puts back what the mark's place replaced;
+  //    the flow is in markback.js), so this is what the app leaves
+  { name: 'bug2-unmark-keeps-moved-place', book: 'c', plan: { size: 10, cur: 2 }, prog: { seen: [[1, 25]], done: done('w1', 'w2'), doneR: doneR(10, 'w1', 'w2'), doneP: [[1, 20]], last: 25, autoOff: { w4: [31, 40] } }, place: { p: 25, y: 0.4, at: '@0:5', manual: false } },
   // 3. portion 3 (21–30), pages 21–25 said read outside the app: Today «فاضل ٥ صفحات», the widget «٠ من ١٠»
   { name: 'bug3-widget-counts-seen-only', book: 'c', plan: { size: 10, cur: 2 }, prog: { seen: [[1, 20]], outP: [[21, 25]], done: done('w1', 'w2'), doneR: doneR(10, 'w1', 'w2'), doneP: [[1, 20]], last: 20 }, place: { p: 26, y: 0.1, at: '@0', manual: true } },
   // 4. portions 1–5 marked done on paper (no pages read here or said read outside): 50% read, the forecast counts 40 left

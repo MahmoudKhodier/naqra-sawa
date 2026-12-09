@@ -1758,14 +1758,14 @@
   }
  },
  "bug2-unmark-keeps-moved-place": {
-  "myPlace": 40,
+  "myPlace": 25,
   "openAt": {
-   "p": 40,
+   "p": 25,
    "cont": true
   },
   "resumeAt": [
-   40,
-   40
+   25,
+   25
   ],
   "myCurrent": {
    "id": "w3",
@@ -1793,17 +1793,17 @@
    "pct": 50,
    "done": false,
    "progress": "٥ من ١٠ صفحات",
-   "page": 40,
+   "page": 25,
    "cta": "كمّل"
   },
   "today": {
-   "button": "كمّل من ص ٤٠",
-   "page": 40,
+   "button": "كمّل من ص ٢٥",
+   "page": 25,
    "status": "فاضل ٥ صفحات"
   },
   "bookPage": {
-   "button": "كمّل من ص ٤٠",
-   "page": 40
+   "button": "كمّل من ص ٢٥",
+   "page": 25
   }
  },
  "bug3-widget-counts-seen-only": {

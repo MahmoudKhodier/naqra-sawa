@@ -1069,13 +1069,39 @@
      portion's button once the card redraws, and must not mark that one too. */
   const marking = new Map();
   /* «خلّصته» on a portion at or after my place (read it elsewhere): my place moves to its end, so Today, the widget
-     and the book page go on after it, not back to the old page (owner, 2026-12-08); a mark before my place leaves it. */
+     and the book page go on after it, not back to the old page (owner, 2026-12-08); a mark before my place leaves it.
+     The place it writes says so (`mk: 1`) and keeps the one it replaced (`was`, 0 when there was none), so taking the
+     mark off puts that back (V.unmarkWird); any other place write builds a new object without them. Older apps
+     ignore both keys. Two marks deep at most (a mark's place over another mark's place keeps that one's `was`). */
   const placeToMark = (bookId, end) => {
     if (!(end > 0) || G.myPlace(bookId) >= end) return;
     D.privUpdate((cur) => {
       const place = Object.assign({}, cur.place);
-      if (place[bookId] && place[bookId].p >= end) return cur;
-      place[bookId] = { p: end, y: 0, at: U.nowIso(), manual: false };
+      const old = place[bookId];
+      if (old && old.p >= end) return cur;
+      let was = 0;
+      if (old && old.p) {
+        was = Object.assign({}, old);
+        if (was.was) {
+          was.was = Object.assign({}, was.was);
+          delete was.was.was;
+        }
+      }
+      place[bookId] = { p: end, y: 0, at: U.nowIso(), manual: false, mk: 1, was };
+      return Object.assign(cur, { place });
+    }).catch(() => {});
+  };
+  /* The mark that moved my place to page `end` is gone: the place goes back to the one it replaced (none: the place
+     goes, so G.place falls back to prog.last). Only while it is still the place that mark wrote. */
+  const placeFromMark = (bookId, end) => {
+    const pl = S.priv && S.priv.place && S.priv.place[bookId];
+    if (!(end > 0) || !pl || !pl.mk || pl.p !== end) return;
+    D.privUpdate((cur) => {
+      const place = Object.assign({}, cur.place);
+      const q = place[bookId];
+      if (!q || !q.mk || q.p !== end) return cur;
+      if (q.was && q.was.p) place[bookId] = q.was;
+      else delete place[bookId];
       return Object.assign(cur, { place });
     }).catch(() => {});
   };
@@ -1208,6 +1234,7 @@
 
   V.unmarkWird = async (bookId, wid) => {
     if (!(await V.confirm(L('هتشيل علامة «خلّصته» من الورد ده.', 'This removes the done mark from this portion.', 'ستزيل علامة «أنهيته» من هذا الورد.'), L('شيل العلامة', 'Remove mark', 'أزل العلامة'), true))) return;
+    let end = 0;
     await D.saveProg(bookId, (c) => {
       const done = Object.assign({}, c.done);
       const doneR = Object.assign({}, c.doneR);
@@ -1218,11 +1245,13 @@
       delete doneO[wid];
       // taken off by hand: never marked again by itself because its pages are read (V.autoDone)
       const ww = G.wirds(S.books.get(bookId)).find((x) => x.id === wid);
+      end = (r && r[1]) || (ww && ww.to) || 0;
       const autoOff = Object.assign({}, c.autoOff, { [wid]: ww ? [ww.from, ww.to] : 1 });
       const doneA = Object.assign({}, c.doneA);
       delete doneA[wid];
       return { done, doneR, doneO, doneA, autoOff, doneP: r ? U.rangesRemove(c.doneP || [], r[0], r[1]) : c.doneP || [] };
     });
+    placeFromMark(bookId, end); // the place this mark moved goes back
   };
 
   /* ---------- read outside the app (round 44, owner's picks B + E + «record it as pages») ----------

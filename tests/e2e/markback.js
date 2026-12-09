@@ -471,6 +471,94 @@ const doneIds = (pr) => Object.keys(pr.done || {}).filter((k) => pr.done[k]);
       return `p. 10 → 13 after «خلّصته» → p. ${w0} by hand; Today, the widget and the book page agree`;
     });
 
+    await step('«خلّصته» by mistake, then taken off: my place goes back where it was (its line too), here and on the server; one moved on since stays; two marks deep', async () => {
+      await closeAll(a);
+      await T(1600);
+      const confirm0 = await a.evaluate(() => { window.__confirm0 = window.A.V.confirm; window.A.V.confirm = async () => true; return true; });
+      const iso = (s) => new Date(Date.now() + s * 1000).toISOString();
+      const place = () => a.evaluate((id) => JSON.parse(JSON.stringify(((window.A.S.priv && window.A.S.priv.place) || {})[id] || null)), bookId);
+      const onServer = async () => {
+        const me = await a.evaluate(() => window.A.S.me);
+        const pv = ((await env.fake.sql(`select data from public.docs where col = $1 and id = 'priv' and not deleted`, ['data/users/' + me]))[0] || {}).data || {};
+        return (pv.place || {})[bookId] || null;
+      };
+      const setPlace = (v) => a.evaluate(([id, v]) => window.A.D.privUpdate((cur) => { const place = Object.assign({}, cur.place); if (v) place[id] = v; else delete place[id]; return Object.assign(cur, { place }); }), [bookId, v]);
+      const mark = async (w, to) => {
+        await T(1600);
+        await a.evaluate(([id, w]) => window.A.V.markWird(id, w), [bookId, w.id]);
+        await until(a, 'place ' + to, ([id, to]) => ((window.A.S.priv.place || {})[id] || {}).p === to, [bookId, to]);
+        await closeAll(a);
+      };
+      const unmark = async (w) => {
+        await a.evaluate(([id, w]) => window.A.V.unmarkWird(id, w), [bookId, w.id]);
+        await until(a, w.n + ' not done', ([id, w]) => !((window.A.D.prog(id) || {}).done || {})[w], [bookId, w.id]);
+        await T(800);
+      };
+      const today = async () => {
+        await a.evaluate(() => window.A.V.go('home'));
+        await a.waitForSelector('.hero .btn.cta[data-act="read"]');
+        await T(300);
+        return a.$eval('.hero .btn.cta[data-act="read"]', (e) => ({ t: e.textContent.trim(), p: +e.dataset.p }));
+      };
+      try {
+        // portions 1–6 (pp. 1–24) done, pp. 1–25 read, my place on p. 25 a little down the page (saved by itself)
+        const t0 = iso(-60);
+        await a.evaluate(([id, ws, t0]) => window.A.D.saveProg(id, () => ({
+          from: null, seen: [[1, 25]], last: 25, outP: [], finished: null, doneA: {}, doneO: {}, autoOff: {},
+          done: Object.fromEntries(ws.slice(0, 6).map((w) => [w.id, t0])), doneR: Object.fromEntries(ws.slice(0, 6).map((w) => [w.id, [w.from, w.to]])), doneP: [[1, 24]],
+        })), [bookId, ws, t0]);
+        const p25 = { p: 25, y: 0.4, at: iso(-30), manual: false };
+        await setPlace(p25);
+        await until(a, 'place 25', (id) => ((window.A.S.priv.place || {})[id] || {}).p === 25, bookId);
+        // 1) «خلّصته» on portion 8 (29–32) by mistake: portion 7 goes with it, my place to 32, Today «كمّل من ص ٣٣»
+        await mark(ws[7], 32);
+        const m1 = await place();
+        assert(m1.mk === 1 && m1.was && m1.was.p === 25 && m1.was.y === 0.4, 'the mark\'s place: ' + JSON.stringify(m1));
+        let hb = await today();
+        assert(hb.p === 33, 'Today after the mark: ' + JSON.stringify(hb));
+        // taken off: the place is 25 again with its line, here and on the server; Today «كمّل من ص ٢٥»
+        await unmark(ws[7]);
+        await until(a, 'place 25 again', (id) => ((window.A.S.priv.place || {})[id] || {}).p === 25, bookId);
+        const u1 = await place();
+        assert(u1.y === 0.4 && !u1.mk && !('was' in u1) && u1.manual === false, 'put back: ' + JSON.stringify(u1));
+        await T(1500);
+        const s1 = await onServer();
+        assert(s1 && s1.p === 25 && s1.y === 0.4 && !s1.mk && !s1.was, 'on the server: ' + JSON.stringify(s1));
+        hb = await today();
+        assert(hb.p === 25 && hb.t.includes('كمّل من ص ٢٥'), 'Today after taking it off: ' + JSON.stringify(hb));
+        // 2) two marks deep: «خلّصته» on 8 (→ 32), then 9 (33–36, → 36); off 9 → 32, off 8 → 25
+        await mark(ws[7], 32);
+        await mark(ws[8], 36);
+        await unmark(ws[8]);
+        await until(a, 'place 32 again', (id) => ((window.A.S.priv.place || {})[id] || {}).p === 32, bookId);
+        await unmark(ws[7]);
+        await until(a, 'place 25 again', (id) => ((window.A.S.priv.place || {})[id] || {}).p === 25, bookId);
+        const u2 = await place();
+        assert(u2.y === 0.4 && !u2.mk, 'two deep: ' + JSON.stringify(u2));
+        // 3) no place saved before the mark (only `last` 25): taking it off removes the mark's place, so G.myPlace is 25
+        await setPlace(null);
+        await until(a, 'no place', (id) => !((window.A.S.priv.place || {})[id]), bookId);
+        await mark(ws[7], 32);
+        assert((await place()).was === 0, 'was 0: ' + JSON.stringify(await place()));
+        await unmark(ws[7]);
+        await until(a, 'the place gone', (id) => !((window.A.S.priv.place || {})[id]), bookId);
+        const mp = await a.evaluate((id) => window.A.G.myPlace(id), bookId);
+        assert(mp === 25, 'G.myPlace with no place: ' + mp);
+        // 4) the place moved on since the mark (by hand on p. 34): taking the mark off leaves it
+        await mark(ws[7], 32);
+        await setPlace({ p: 34, y: 0.2, at: iso(0), manual: true });
+        await until(a, 'place 34', (id) => ((window.A.S.priv.place || {})[id] || {}).p === 34, bookId);
+        await unmark(ws[7]);
+        await T(800);
+        const u4 = await place();
+        assert(u4.p === 34 && u4.manual, 'moved on since: ' + JSON.stringify(u4));
+        return 'p. 25 → 32 → back to 25 (y 0.4, server too); 32 → 36 → 32 → 25; no place → none (G.myPlace 25); moved on to 34 → stays';
+      } finally {
+        if (confirm0) await a.evaluate(() => { window.A.V.confirm = window.__confirm0; });
+        await closeAll(a);
+      }
+    });
+
     const errs = [...(a ? a.__errors : []), ...(b ? b.__errors : [])].filter((x) => !/favicon|Failed to load resource: the server responded with a status of 404/.test(x));
     await step('No page errors', async () => assert(!errs.length, errs.slice(0, 5).join('\n')));
   } catch (e) {

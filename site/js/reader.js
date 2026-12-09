@@ -3960,8 +3960,9 @@
     // a «وقفت هنا» put by hand further on (read elsewhere, or on another device) stays, unless I moved it myself here
     if (old && old.manual && old.p > p && !(st.moved && st.moved.place)) return;
     // so does a place at the end of a portion I marked done when I'm still inside that portion: «خلّصته» from the
-    // banner comes while the line a third down is on the page before, and a look back never moves my place
-    if (old && old.p > p && !(st.moved && st.moved.place) && markedEnd(old.p, p)) return;
+    // banner comes while the line a third down is on the page before, and a look back never moves my place; on that
+    // very page too while it is the place the mark wrote (`mk`: taking the mark off puts the old place back)
+    if (old && (old.p > p || (old.p === p && old.mk)) && !(st.moved && st.moved.place) && markedEnd(old.p, p)) return;
     if (old && old.p === p && Math.abs((old.y || 0) - y) < 0.01 && (x == null ? old.x == null : Math.abs((old.x || 0) - x) < 0.01)) return;
     if (st.moved) st.moved = Object.assign({}, st.moved, { place: false }); // used up
     // a place moved on purpose («كمّل من هنا») stays one while it stays on that page
