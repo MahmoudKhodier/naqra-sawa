@@ -199,10 +199,10 @@
     if (st.mk) marksPanel(true);
     if (!quiet)
       U.toast(
-        v === 'all' ? L('إضافات الكل ظاهرة على الصفحات', "Everyone's highlights and notes are showing", 'إضافات الجميع ظاهرة على الصفحات')
-          : v === 'mine' ? L('خبّينا إضافات الباقيين — إضافاتك بس اللي ظاهرة', "Others' highlights and notes are hidden — only yours show", 'أخفينا إضافات الآخرين — إضافاتك فقط ظاهرة')
-            : v === 'none' ? L('صفحة نضيفة: كل الإضافات مخفية', 'Clean page: all highlights and notes are hidden', 'صفحة نظيفة: كل الإضافات مخفية')
-              : L('بنظهر اللي اخترته بس من إضافات الباقيين', "Showing only what you picked from others' marks", 'نُظهر ما اخترته فقط من إضافات الآخرين'),
+        v === 'all' ? L('إضافات الكل ظاهرة', "Everyone's marks show", 'إضافات الجميع ظاهرة')
+          : v === 'mine' ? L('إضافاتك بس اللي ظاهرة', 'Only your marks show', 'إضافاتك فقط ظاهرة')
+            : v === 'none' ? L('صفحة نضيفة', 'Clean page', 'صفحة نظيفة')
+              : L('إضافاتك واللي اخترته بس', 'Yours and what you picked', 'إضافاتك وما اخترته فقط'),
       );
   };
   const topPad = () => (st && st.land ? 40 : TOP_PAD); // sideways: room for the portion's tag at the top
@@ -3756,10 +3756,10 @@
 
   /* «٣ ملاحظات من الحلقة مستنياك…», with the pages of the circle's «خط إيدي» waiting too (k pages). */
   function aheadText(n, k) {
-    if (!k) return L(`${L.count(n, 'note')} من الحلقة مستنياك في الصفحات الجاية`, `${n} note${n > 1 ? 's' : ''} from the circle wait for you ahead`, `${L.count(n, 'note')} من الحلقة بانتظارك في الصفحات القادمة`);
+    if (!k) return L(`${L.count(n, 'note')} مستنياك قدام`, `${n} note${n > 1 ? 's' : ''} ahead`, `${L.count(n, 'note')} بانتظارك لاحقًا`);
     const pg = L.count(k, 'page');
-    if (!n) return L(`خط إيد في ${pg} من الحلقة مستنياك في الصفحات الجاية`, `Handwriting on ${k} page${k > 1 ? 's' : ''} from the circle waits for you ahead`, `خط يد في ${pg} من الحلقة بانتظارك في الصفحات القادمة`);
-    return L(`${L.count(n, 'note')} وخط إيد في ${pg} من الحلقة مستنياك في الصفحات الجاية`, `${n} note${n > 1 ? 's' : ''} and handwriting on ${k} page${k > 1 ? 's' : ''} from the circle wait for you ahead`, `${L.count(n, 'note')} وخط يد في ${pg} من الحلقة بانتظارك في الصفحات القادمة`);
+    if (!n) return L(`خط إيد في ${pg} مستنياك قدام`, `Handwriting on ${k} page${k > 1 ? 's' : ''} ahead`, `خط يد في ${pg} بانتظارك لاحقًا`);
+    return L(`${L.count(n, 'note')} وخط إيد في ${pg} مستنياك قدام`, `${n} note${n > 1 ? 's' : ''} and handwriting on ${k} page${k > 1 ? 's' : ''} ahead`, `${L.count(n, 'note')} وخط يد في ${pg} بانتظارك لاحقًا`);
   }
   /* Is page p drawn as read (the portion bar, its stars, «الورد ٣ ✓»)? Counted this session (waiting for the next
      save, or on its way), saved, or kept on this phone for a save later (offline, a failed save). Only for
@@ -4975,8 +4975,8 @@
         ${people.length ? `<section><span class="mk-l">${L('الناس', 'People', 'الأشخاص')}<span class="mk-pl"><button class="lnk sm" data-act="mk-people" data-v="all">${L('الكل', 'All')}</button><button class="lnk sm" data-act="mk-people" data-v="none">${L('محدش', 'Nobody', 'لا أحد')}</button></span></span>
           <div class="mk-people">${people.map((u) => `<button class="mk-p${pOn(u) ? '' : ' off'}" aria-pressed="${pOn(u)}" data-act="mk-person" data-u="${U.esc(u)}">${D.avatar(u, 'sm')}<span dir="auto">${U.esc(D.name(u))}</span>${pcnt(u) ? `<i>${L.num(pcnt(u))}</i>` : ''}</button>`).join('')}</div></section>` : ''}
       </div>
-      <button class="mk-ns" data-act="mk-nospoil" aria-pressed="${!!(A.V.noSpoil && A.V.noSpoil())}"><span>${L('من غير حرق', 'No spoilers', 'بلا حرق')}<small>${st.ahead ? `👀 ${st.aheadT || aheadText(st.ahead, 0)}` : L('إضافات الصفحات اللي لسه ماوصلتهاش تستناك', "Notes on pages you haven't reached wait for you", 'إضافات الصفحات التي لم تصلها تنتظرك')}</small></span><i class="sw${A.V.noSpoil && A.V.noSpoil() ? ' on' : ''}"></i></button>
-      <p class="mk-foot">${L('إضافاتك إنت بتفضل ظاهرة، إلا في «صفحة نضيفة».', 'Your own marks always show, except on a clean page.', 'إضافاتك تبقى ظاهرة دائمًا، إلا في «صفحة نظيفة».')}</p>`;
+      <button class="mk-ns" data-act="mk-nospoil" aria-pressed="${!!(A.V.noSpoil && A.V.noSpoil())}"><span>${L('من غير حرق', 'No spoilers', 'بلا حرق')}<small>${st.ahead ? `👀 ${st.aheadT || aheadText(st.ahead, 0)}` : L('إضافات الصفحات الجاية تستناك', 'Notes ahead wait for you', 'إضافات الصفحات القادمة تنتظرك')}</small></span><i class="sw${A.V.noSpoil && A.V.noSpoil() ? ' on' : ''}"></i></button>
+`;
   }
   /* «خط إيدي»: my own ink on the pages on or off (rdInkShow, kept apart from the kinds of others' marks) */
   function inkChip() {
