@@ -5343,6 +5343,13 @@ button.wm-c:hover { border-color: var(--line); }
 .hero .hero-info .book-t { font-size: 1.55rem; }
 .hero .hero-info .book-t.ht-m { font-size: 1.3rem; }
 .hero .hero-info .book-t.ht-l { font-size: 1.15rem; }
+/* today-r2-2: the title keeps its own letter order (dir=auto) but lines up with the lines under it, on the page's
+   side: an Arabic title in English sat against the card's far edge while «Portion 5 • p. 17–20» started at the cover
+   (the h2 is a flex box in the title's own direction, so its button is pushed to the page's side by a margin) */
+html[dir="ltr"] .hero .hero-info .book-t, html[dir="ltr"] .hero .hero-info .book-t button { text-align: left; }
+html[dir="rtl"] .hero .hero-info .book-t, html[dir="rtl"] .hero .hero-info .book-t button { text-align: right; }
+html[dir="ltr"] .hero .hero-info .book-t > button { margin-right: auto; }
+html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 /* today-r6-8: in light the card's cover has a faint 1px edge (a cream cover on the white card was held by its shadow
    only); dark keeps its own edge (the dark rules above are more specific) */
 .hero .cover.hero { box-shadow: 0 0 0 1px rgb(0 0 0 / .10), 0 10px 22px rgb(0 0 0 / .18); }
