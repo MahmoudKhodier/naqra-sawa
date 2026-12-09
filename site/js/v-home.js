@@ -1100,10 +1100,10 @@
     const k1 = isCatch ? 'catch' : 'join';
     const t = `⁨${esc(b.title)}⁩`;
     const lead = isBook
-      ? L(`الحلقة وصلت للورد ${L.num(grp.n)}. تحب تبدأ منين؟`, `The circle has reached portion ${grp.n}. Where would you like to start?`, `وصلت الحلقة إلى الورد ${L.num(grp.n)}. من أين تحب أن تبدأ؟`)
+      ? L(`الحلقة وصلت للورد ${L.num(grp.n)}`, `The circle has reached portion ${grp.n}`, `وصلت الحلقة إلى الورد ${L.num(grp.n)}`)
       : isCatch
-      ? L(`الحلقة في الورد ${L.num(grp.n)}${mine ? ` وإنت في الورد ${L.num(mine.n)}` : ''}. تحب تكمّل إزاي؟`, `The circle is on portion ${grp.n}${mine ? `, you're on ${mine.n}` : ''}. How would you like to go on?`, `الحلقة في الورد ${L.num(grp.n)}${mine ? ` وأنت في الورد ${L.num(mine.n)}` : ''}. كيف تحب أن تكمل؟`)
-      : L(`الحلقة بتقرا «${t}» ووصلت للورد ${L.num(grp.n)}. تحب تبدأ منين؟`, `The circle is reading “${t}” and has reached portion ${grp.n}. Where would you like to start?`, `الحلقة تقرأ «${t}» ووصلت إلى الورد ${L.num(grp.n)}. من أين تحب أن تبدأ؟`);
+      ? L(`الحلقة في الورد ${L.num(grp.n)}${mine ? ` وإنت في الورد ${L.num(mine.n)}` : ''}`, `The circle is on portion ${grp.n}${mine ? `, you're on ${mine.n}` : ''}`, `الحلقة في الورد ${L.num(grp.n)}${mine ? ` وأنت في الورد ${L.num(mine.n)}` : ''}`)
+      : L(`الحلقة بتقرا «${t}» ووصلت للورد ${L.num(grp.n)}`, `The circle is reading “${t}” and has reached portion ${grp.n}`, `الحلقة تقرأ «${t}» ووصلت إلى الورد ${L.num(grp.n)}`);
     const sub1 = isCatch
       ? L(`${grey ? `الـ${L.count(grey, 'wird')} اللي فاتوك هيبانوا «فوّتها» بالرمادي، من غير XP` : 'من الورد ده وإنت ماشي مع الحلقة'}`, `${grey ? `The ${L.count(grey, 'wird')} you missed show as “Skipped” in grey, with no XP` : 'From this one on you are with the circle'}`, `${grey ? `ستظهر الأوراد التي فاتتك (${L.num(grey)}) «تجاوزها» بالرمادي، بلا XP` : 'من هذا الورد تمضي مع الحلقة'}`)
       : L(`${grey ? `الأوراد اللي قبله هتبان «قبل ما تنضم»، مش متأخرة عليك` : 'ومن هنا وإنت ماشي مع الحلقة'}`, `${grey ? 'The ones before it show as “Before joining”, never as late' : 'From here on you are with the circle'}`, `${grey ? 'تظهر الأوراد التي قبله «قبل الانضمام»، ولا تُحسب متأخرة' : 'ومن هنا تمضي مع الحلقة'}`);
