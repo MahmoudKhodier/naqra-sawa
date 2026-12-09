@@ -25,12 +25,10 @@
 .rd-today { display: inline-flex; align-items: center; gap: 3px; padding: 3px 9px; border-radius: 99px; background: var(--gold-s); color: var(--gold-t); font: 700 .82rem var(--f-disp); }
 .rd-today .ic { width: 16px; height: 16px; }
 .rd-today.pop { animation: pop .5s cubic-bezier(.2, 1.6, .4, 1); }
-.rd-pg { display: flex; align-items: center; gap: 4px; font-size: .82rem; color: var(--rd-ink3); }
-.rd-pg input { width: 54px !important; text-align: center; padding: 4px 4px !important; border-radius: 9px !important; background: color-mix(in srgb, var(--rd-ink) 6%, transparent) !important; border: 1.5px solid var(--rd-line) !important; color: var(--rd-ink); font-variant-numeric: tabular-nums; }
 .rd-acts { display: flex; align-items: center; }
 .rd-acts .zl { width: auto; padding: 0 6px; font: 700 .78rem var(--f-ui); }
 .rd-acts .dot { position: absolute; top: 7px; inset-inline-end: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
-@media (max-width: 520px) { .rd-today { display: none; } .rd-pg span { display: none; } }
+@media (max-width: 520px) { .rd-today { display: none; } }
 .rd-scroll { position: absolute; inset: 0; overflow: auto; touch-action: pan-x pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; outline: none; }
 .rd-pages { position: relative; transform-origin: 0 0; margin: 0 auto; }
 .rd[data-theme="night"] .pg canvas { filter: invert(.88) hue-rotate(180deg) brightness(1.02) contrast(.92); }
@@ -80,8 +78,6 @@
 .rd.land .rd-top { inset: 0; inset-inline-end: auto; width: auto; min-width: 60px; flex-direction: column; justify-content: flex-start; gap: 4px; padding: 8px max(6px, env(safe-area-inset-right, 0px)) 8px max(6px, env(safe-area-inset-left, 0px)); border-bottom: 0; border-inline-end: 1px solid var(--rd-line); overflow-y: auto; scrollbar-width: none; }
 .rd.land .rd-title { display: none; }
 .rd.land .rd-today { padding: 3px 6px; font-size: .74rem; }
-.rd.land .rd-pg { flex-direction: column; gap: 0; font-size: .72rem; }
-.rd.land .rd-pg input { width: 48px !important; }
 .rd.land .rd-acts { flex-direction: column; gap: 2px; }
 .rd.land .rd-acts [data-act="zout"], .rd.land .rd-acts [data-act="zin"] { display: none; }
 .rd.land .rd-bot { backdrop-filter: none; -webkit-backdrop-filter: none; inset: 0; inset-inline-start: auto; width: auto; min-width: 60px; display: flex; flex-direction: column; padding: 8px max(6px, env(safe-area-inset-right, 0px)) 8px max(6px, env(safe-area-inset-left, 0px)); border-top: 0; border-inline-start: 1px solid var(--rd-line); }
@@ -239,8 +235,6 @@
 @media (hover: hover) { .rd-top .ib:hover, .rd-bot .ib:hover { background: var(--rd-btn-h); } }
 :root.kbd .rd-top .ib:focus-visible { background: var(--rd-btn-h); }
 .rd-acts .zl { min-width: 46px; height: 30px; border-radius: 99px; background: var(--rd-btn); font-variant-numeric: tabular-nums; }
-.rd-pg input { border-radius: 99px !important; border-color: transparent !important; background: var(--rd-btn) !important; font-weight: 700; }
-.rd-pg input:focus { border-color: var(--lapis) !important; }
 .rd-bm[aria-pressed="true"], .rd-bm.on { color: var(--rubric); }
 @media (max-width: 760px) {
   .rd:not(.land) .rd-bot { inset: auto 8px calc(8px + env(safe-area-inset-bottom, 0px)); padding: 6px 8px; border: 1px solid var(--rd-sep); border-radius: 22px; box-shadow: var(--rd-float); }
@@ -254,9 +248,6 @@
 .rd.land .rd-top { gap: 6px; }
 .rd.land .rd-top .ib { background: var(--rd-btn); }
 @media (hover: hover) { .rd.land .rd-top .ib:hover { background: var(--rd-btn-h); } }
-.rd.land .rd-pg { padding: 4px 0; border-block: 1px solid var(--rd-sep); width: 100%; align-items: center; }
-.rd.land .rd-pg input { width: 46px !important; padding: 5px 2px !important; }
-.rd.land .rd-pg span { display: block; margin-top: 2px; color: var(--rd-ink3); }
 .rd.land .rd-acts { gap: 4px; align-items: center; }
 .rd.land .rd-acts .zl { min-width: 44px; height: 32px; font-size: .72rem; }
 .rd.land .rd-acts .zl::after { inset: -6px -2px; }
@@ -324,8 +315,6 @@
   .rd:not(.land) .rd-top { gap: 2px; padding-left: max(6px, env(safe-area-inset-left, 0px)); padding-right: max(6px, env(safe-area-inset-right, 0px)); }
   .rd:not(.land) .rd-top .ib { width: 36px; }
   .rd:not(.land) .rd-title { margin-inline: 2px 6px; }
-  .rd:not(.land) .rd-pg { margin-inline-end: 2px; }
-  .rd:not(.land) .rd-pg input { width: 42px !important; padding-inline: 2px !important; }
   .rd:not(.land) .rd-acts .dot { inset-inline-end: 5px; }
 }
 /* Reader, landscape: the looking-around bar is one slim row. */
@@ -363,14 +352,9 @@
 .rd.land .rd-focus { top: 10px; }
 /* The dock: tools, «١٧ من ٢٤٠» (a box to type a page in). */
 .rd:not(.land) .rd-bot { background: var(--rd-bar); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); }
-.rd-bot .rd-pg { flex: none; display: flex; align-items: center; gap: 4px; font-size: .8rem; color: var(--rd-ink3); white-space: nowrap; }
-.rd-bot .rd-pg span { display: inline; }
-.rd-bot .rd-pg input { width: 46px !important; height: 34px; padding: 2px !important; font: 700 .92rem var(--f-ui); }
 .rd:not(.land) .rd-botrow { gap: 8px; }
 .rd:not(.land) .rd-tools { gap: 4px; }
 .rd:not(.land) .tool { min-width: 42px; min-height: 42px; padding: 0 10px; }
-.rd.land .rd-bot .rd-pg { flex-direction: column; gap: 0; padding-top: 6px; border-top: 1px solid var(--rd-sep); font-size: .75rem; }
-.rd.land .rd-bot .rd-pg input { width: 44px !important; height: 30px; }
 .tool-eye-w .rd-ahead { position: absolute; top: -6px; inset-inline-start: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; text-align: center; background: var(--gold); color: var(--gold-ink); box-shadow: 0 0 0 2px var(--rd-bar); font: 700 .75rem/18px var(--f-ui); pointer-events: none; }
 .tool-eye-w .rd-ahead b { margin: 0; }
 .rd-pages.ltr .pg-ov .mt, .rd-pages.ltr .pg-ov .pinb.mg { left: calc(var(--tx0, 7%) - 12px); }
@@ -428,7 +412,6 @@
 .rd-bot .rd-hint .hint-x::after { content: ""; position: absolute; inset: -3px -2px; }
 .rd-bot .rd-hint .hint-x .ic { width: 16px; height: 16px; }
 .rd-bot .rd-hint .hint-x b { font: inherit; }
-.rd:not(.land) .rd-bot:has(#rd-hint:not([hidden])) .rd-pg { display: none; }
 .rd:not(.land) .rd-bot:has(#rd-hint:not([hidden])) .rd-tools > :not(.on) { display: none; }
 .rd:has(#rd-hint:not([hidden])) .rd-bot { transform: none; opacity: 1; }
 /* sideways: under the tools, a small edged card with a few words and «إلغاء»; the other tools and the page box stay,
@@ -447,11 +430,9 @@
   .rd.land .rd-bot .rd-hint:not(:has(.hint-x)) { padding-bottom: 4px; }
   .rd.land .rd-bot .rd-hint .hint-x { flex-direction: row; min-height: 44px; padding: 0; font-size: .7rem; }
   .rd.land .rd-bot .rd-hint .hint-x .ic { display: none; }
-  .rd.land .rd-bot:has(#rd-hint:not([hidden])) .rd-pg > span { display: none; }
-  /* «صور الكتاب» is no marking tool: it steps aside with the hint (back on «إلغاء»), and the page box keeps its 26px
-     number (the inputs' 44px floor made it 55px tall and pushed it out of the rail) */
+  /* «صور الكتاب» is no marking tool: it steps aside with the hint (back on «إلغاء»); the page box's part is with
+     the page box (sideways) */
   .rd.land .rd-bot:has(#rd-hint:not([hidden])) .rd-picsb { display: none; }
-  .rd.land .rd-bot:has(#rd-hint:not([hidden])) .rd-pg input { min-height: 0; }
 }
 @media (max-height: 340px) {
   .rd.land .rd-bot:has(#rd-hint:not([hidden])) .rd-tools { gap: 3px; padding-bottom: 5px; }
@@ -487,7 +468,6 @@
    below, the marking tools on the start side and the page's look («حجم الكلام») on the end. A tool's how-to takes
    the dock as one row. */
 .rd:not(.land) .rd-botrow { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: ". . pg" "tools . look"; align-items: center; column-gap: 8px; row-gap: 0; }
-.rd:not(.land) .rd-bot .rd-pg { grid-area: pg; }
 .rd:not(.land) .rd-tools { grid-area: tools; }
 .rd:not(.land) .rd-lookb { grid-area: look; }
 .rd:not(.land) .rd-bot .rd-hint { grid-area: hint; }
@@ -566,7 +546,17 @@
 .rd:not(.land) .rd-bot:has(#rd-hint:not([hidden])) .rd-botrow { grid-template-areas: "tools hint hint hint"; }
 .rd:not(.land) .rd-bot:has(#rd-hint:not([hidden])) .rd-botrow .rd-tools { display: flex; }
 .rd-bot:has(#rd-hint:not([hidden])) :is(.rd-dockb, .tool-eye-w) { display: none; }
-.rd-bot .rd-pg, .rd-bot .rd-pg span { font-size: var(--fs-cap); }
+/* The page box («١٧ من ٢٤٠» in the dock: a box to type a page in) on every screen; sideways and upright below
+   (cleanup A2: its layers from the base, the glass bars, round 3 and round 5 folded here). The app's input rule in
+   index.html (min-height: 44px, a stronger selector) still holds the input at 44px or more wherever no rule here
+   sets min-height. */
+.rd-pg { display: flex; align-items: center; gap: 4px; font-size: .82rem; color: var(--rd-ink3); }
+@media (max-width: 520px) { .rd-pg span { display: none; } }
+.rd-pg input { width: 54px !important; text-align: center; padding: 4px 4px !important; border: 1.5px solid var(--rd-line) !important; color: var(--rd-ink); font-variant-numeric: tabular-nums; border-radius: 99px !important; border-color: transparent !important; background: var(--rd-btn) !important; font-weight: 700; }
+.rd-pg input:focus { border-color: var(--lapis) !important; }
+.rd-bot .rd-pg { flex: none; display: flex; align-items: center; gap: 4px; color: var(--rd-ink3); white-space: nowrap; font-size: var(--fs-cap); }
+.rd-bot .rd-pg span { display: inline; font-size: var(--fs-cap); }
+.rd-bot .rd-pg input { width: 46px !important; height: 34px; padding: 2px !important; font: 700 .92rem var(--f-ui); }
 /* messages over the page sit just above the one-row dock (higher while its second row is open) */
 .rd:not(.land) .rd-cheer { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
 .rd:not(.land):has(#rd-prompt:not([hidden])) .rd-cheer { bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
@@ -585,8 +575,18 @@
 .rd .tool[data-tool="hl"]:not(.on) .ic { color: var(--gold-t); }
 .rd .tool[data-tool="pin"]:not(.on) .ic { color: var(--jade); }
 .rd.land .rd-hint { order: 3; }
-.rd.land .rd-bot .rd-pg { order: 5; font-size: .75rem; flex: none; padding: 4px 0 5px; margin-bottom: 6px; border: 1px solid var(--rd-sep); border-radius: 12px; background: var(--rd-btn); box-shadow: 0 2px 0 var(--rd-sep); }
-.rd.land .rd-bot .rd-pg input { height: 26px; background: none !important; font-size: 1.05rem; }
+/* the page box sideways: an edged tile at the foot of the tools rail, the number over «من ٤٠» */
+.rd.land .rd-pg { flex-direction: column; gap: 0; font-size: .72rem; padding: 4px 0; border-block: 1px solid var(--rd-sep); width: 100%; align-items: center; }
+.rd.land .rd-pg input { width: 46px !important; padding: 5px 2px !important; }
+.rd.land .rd-pg span { display: block; margin-top: 2px; color: var(--rd-ink3); }
+.rd.land .rd-bot .rd-pg { flex-direction: column; gap: 0; order: 5; font-size: .75rem; flex: none; padding: 4px 0 5px; margin-bottom: 6px; border: 1px solid var(--rd-sep); border-radius: 12px; background: var(--rd-btn); box-shadow: 0 2px 0 var(--rd-sep); }
+.rd.land .rd-bot .rd-pg input { width: 44px !important; height: 26px; background: none !important; font-size: 1.05rem; }
+/* a short phone sideways with a tool's hint in the rail: the number only, and 26px tall (the inputs' 44px floor
+   made it 55px tall and pushed it out of the rail); «من ٤٠» comes back with the hint gone */
+@media (max-height: 400px) {
+  .rd.land .rd-bot:has(#rd-hint:not([hidden])) .rd-pg > span { display: none; }
+  .rd.land .rd-bot:has(#rd-hint:not([hidden])) .rd-pg input { min-height: 0; }
+}
 .rd-today[hidden] { display: none; }
 /* the portion you are in, at the foot of the tools rail (it used to float over the page's words) */
 .rd-wtag { display: none; }
@@ -622,7 +622,14 @@
 .rd:not(.land).dock-open .rd-tools .tool { justify-content: center; }
 /* U31: while a tool is on, its tile shows its glyph: the how-to doesn't repeat it */
 .rd:not(.land) .rd-bot:has(.rd-tools > .on) .rd-hint > :is(.ic, .hd-i) { display: none; }
-/* the page box on an upright phone: one edged 44px pill like the tiles beside it (the sideways rail's page tile) */
+/* the page box upright: at the dock's end (grid area pg); a tool's how-to takes its place */
+.rd:not(.land) .rd-bot .rd-pg { grid-area: pg; }
+.rd:not(.land) .rd-bot:has(#rd-hint:not([hidden])) .rd-pg { display: none; }
+@media (max-width: 520px) {
+  .rd:not(.land) .rd-pg { margin-inline-end: 2px; }
+  .rd:not(.land) .rd-pg input { width: 42px !important; padding-inline: 2px !important; }
+}
+/* on an upright phone: one edged 44px pill like the tiles beside it (the sideways rail's page tile) */
 .rd:not(.land):not(.wtools) .rd-bot .rd-pg { height: 44px; box-sizing: border-box; gap: 6px; padding-inline: 2px 12px; border-radius: 12px; background: var(--rd-btn); box-shadow: inset 0 0 0 1px var(--rd-sep); }
 .rd:not(.land):not(.wtools) .rd-bot .rd-pg input { background: none !important; }
 .rd:not(.land) .rd-lookb .lk-g { font-size: 1.3rem; }

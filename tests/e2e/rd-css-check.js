@@ -6,6 +6,9 @@
  *   node tests/e2e/rd-css-check.js            # check: exit 1 unless the move is exact (see below)
  *   node tests/e2e/rd-css-check.js --write    # make the move from BASE (rewrites site/index.html, site/reader.css)
  *
+ * It holds for the move itself (e1d5f36) and stops matching once reader.css is folded (A2 on): check those steps
+ * with rd-css-fold.js (the cascade) and rd-style-snap.js (the browser), e.g. `git show e1d5f36:site/reader.css`.
+ *
  * What moves: every rule whose selectors all name .rd, .rd-… or #reader (lib: rd-css-lib.js), in its present order,
  * with the comments right before it. A @media/@supports block that holds only such rules moves whole; one that
  * mixes them with other rules is split, the same query written again in reader.css around the reader's part.

@@ -15,7 +15,8 @@
  *   3. Order: for every two live entries whose order flipped, it reports the pair when it could decide an element's
  *      value: the same specificity, the same importance, properties that overlap (a shorthand and its longhands, by
  *      family: padding*, margin*, border*, inset/top/…, font*, grid*, …) and subjects that could be one element
- *      (the same pseudo-element; the last compound's classes, ids and tags not known to differ).
+ *      (the same pseudo-element; the last compound's classes, ids and tags carried together by some element of the
+ *      snapshot's DOM, see loadDom, or not known to differ).
  *   Every pair found is printed for a look by eye; exit 1 on any difference or pair. KNOWN lists pairs checked by eye.
  */
 'use strict';
@@ -177,8 +178,52 @@ const COMPONENTS = ['rd-pg', 'rd-bot', 'rd-top', 'rd-botrow', 'rd-tools', 'tool'
 // a tool button (.tool) may also be .tool-eye, .tool-hd, .rd-dockb (rd-dockb is a .tool with its own class) …
 const SAME = [['tool', 'rd-dockb'], ['tool', 'rd-lookb'], ['tool', 'rd-map'], ['ib', 'rd-lookt'], ['ib', 'zl'], ['tool', 'rd-picsb'], ['ib', 'rd-bm']];
 const pairOk = (x, y) => SAME.some(([p, q]) => (p === x && q === y) || (p === y && q === x));
+/* The elements the reader really has: tag, id and classes of every element in a rd-style-snap.js folder (DOM=,
+   default .ui-climb/rd-snap/base). Two subjects are one element only if some element carries both; a subject
+   that no element carries is kept (it may be a state the matrix doesn't open). */
+let ELS = null;
+function loadDom() {
+  const dir = process.env.DOM || path.join(ROOT, '.ui-climb', 'rd-snap', 'base');
+  if (!fs.existsSync(dir)) return;
+  const zlib = require('zlib');
+  const seen = new Set();
+  ELS = [];
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json.gz'))) {
+    const j = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir, f))));
+    for (const [p, n] of Object.entries(j.nodes)) {
+      if (p.includes('::')) continue;
+      const seg = p.split('>').pop();
+      const m = /^([a-zA-Z][\w-]*)?(?:#([\w-]+))?/.exec(seg);
+      const tag = (m[1] || '').toLowerCase(), id = m[2] || '';
+      const cls = String(n['@class'] || '').split(/\s+/).filter(Boolean).sort();
+      const k = tag + '#' + id + '.' + cls.join('.');
+      if (seen.has(k)) continue;
+      seen.add(k);
+      ELS.push({ tag, id, cls: new Set(cls) });
+    }
+  }
+}
+/* The reader's root states a selector asks for on the `.rd` compound: classes it needs and classes it forbids
+   (`:not(.x)`). `.rd.land …` and `.rd:not(.land) …` never hold together. */
+function rootState(sel) {
+  const m = /(?:^|[\s>+~])((?:[^\s>+~()]|\([^()]*\))*\.rd(?![\w-])(?:[^\s>+~()]|\([^()]*\))*)/.exec(sel);
+  if (!m) return { need: new Set(), not: new Set() };
+  const c = m[1];
+  const not = new Set([...c.matchAll(/:not\(\.([\w-]+)\)/g)].map((x) => x[1]));
+  const need = new Set((c.replace(/:[\w-]+\([^()]*\)/g, '').match(/\.[\w-]+/g) || []).map((x) => x.slice(1)));
+  return { need, not };
+}
+const exclusive = (a, b) => {
+  const x = rootState(a), y = rootState(b);
+  return [...x.need].some((k) => y.not.has(k)) || [...y.need].some((k) => x.not.has(k));
+};
+const carries = (el, s) => (!s.tag || s.tag === el.tag) && [...s.ids].every((i) => i === el.id) && [...s.cls].every((c) => el.cls.has(c));
 function sameElement(s, t) {
   if (s.pe !== t.pe) return false;
+  if (ELS && (s.cls.size || s.ids.size) && (t.cls.size || t.ids.size)) {
+    const sa = ELS.some((el) => carries(el, s)), ta = ELS.some((el) => carries(el, t));
+    if (sa && ta) return ELS.some((el) => carries(el, s) && carries(el, t));
+  }
   if (s.tag && t.tag && s.tag !== t.tag) return false;
   for (const i of s.ids) for (const j of t.ids) if (i !== j) return false;
   const cs = [...s.cls].filter((c) => COMPONENTS.includes(c));
@@ -199,6 +244,25 @@ const FAM = [
   [/^(-webkit-)?mask/, 'mask'], [/^(-webkit-)?user-select$/, 'user-select'], [/^scroll-snap/, 'scroll-snap'],
   [/^(-webkit-)?line-clamp$|^-webkit-box-orient$/, 'clamp'], [/^columns?(-|$)/, 'columns'],
 ];
+// a shorthand and every longhand it sets (only the ones the reader uses; `font` and `border` leave out the parts
+// whose reset is in doubt)
+const COVERS = {
+  padding: /^padding-(top|right|bottom|left|inline|block)(-start|-end)?$/,
+  'padding-inline': /^padding-inline-(start|end)$/, 'padding-block': /^padding-block-(start|end)$/,
+  margin: /^margin-(top|right|bottom|left|inline|block)(-start|-end)?$/,
+  'margin-inline': /^margin-inline-(start|end)$/, 'margin-block': /^margin-block-(start|end)$/,
+  inset: /^(top|right|bottom|left|inset-(inline|block)(-start|-end)?)$/,
+  border: /^border-(top|right|bottom|left|inline|block)?(-start|-end)?-?(color|style|width)?$/,
+  'border-block': /^border-(top|bottom|block-start|block-end)(-color|-style|-width)?$|^border-block-(color|style|width)$/,
+  'border-inline': /^border-(left|right|inline-start|inline-end)(-color|-style|-width)?$|^border-inline-(color|style|width)$/,
+  background: /^background-(color|image|position|size|repeat|attachment|origin|clip)$/,
+  font: /^(font-(size|weight|family|style)|line-height)$/,
+  gap: /^(row|column)-gap$/, flex: /^flex-(grow|shrink|basis)$/,
+  'grid-template': /^grid-template-(areas|columns|rows)$/,
+  'place-items': /^(align|justify)-items$/, overflow: /^overflow-[xy]$/,
+};
+const LONG = { gap: ['row-gap', 'column-gap'] }; // a shorthand dead once all of these come later
+const covers = (short, long) => short !== long && !!COVERS[short] && COVERS[short].test(long);
 const family = (p) => {
   for (const [re, f] of FAM) if (re.test(p)) return f;
   return p;
@@ -223,25 +287,52 @@ function entries(css) {
     }
   };
   walk(L.parse(css), []);
-  // dead: a later entry, same selector + chain + property, at least as important
-  const last = new Map();
-  for (let i = out.length - 1; i >= 0; i--) {
-    const e = out[i];
-    const k = e.chain + '\u0001' + e.sel + '\u0001' + e.prop;
-    const later = last.get(k);
-    e.dead = !!(later && (later.imp || !e.imp) && e.prop !== '@');
-    if (!later || (e.imp && !later.imp)) last.set(k, e);
+  /* dead: a later entry with the same selector, under the same chain or a shorter one (it holds wherever this one
+     does), the same property or a shorthand that sets it (or every longhand of this shorthand), at least as
+     important */
+  const groups = new Map();
+  for (const e of out) {
+    if (!groups.has(e.sel)) groups.set(e.sel, []);
+    groups.get(e.sel).push(e);
+  }
+  const within = (inner, outer) => !outer || inner === outer || inner.startsWith(outer + ' | '); // outer holds wherever inner does
+  for (const list of groups.values()) {
+    list.forEach((e, i) => {
+      if (e.prop === '@') return void (e.dead = false);
+      const later = list.slice(i + 1).filter((l) => within(e.chain, l.chain) && (l.imp || !e.imp));
+      e.dead = later.some((l) => l.prop === e.prop || covers(l.prop, e.prop)) ||
+        (!!LONG[e.prop] && LONG[e.prop].every((p) => later.some((l) => l.prop === p)));
+    });
   }
   return out;
 }
 const key = (e) => [e.chain, e.sel, e.prop, e.value, e.imp ? '!' : ''].join('\u0001');
 
-/* Pairs looked at by eye: [selector a, selector b, property family, why it cannot change anything]. */
-const KNOWN = [];
-const known = (x, y) => KNOWN.find((k) => ((k[0] === x.sel && k[1] === y.sel) || (k[0] === y.sel && k[1] === x.sel)) && k[2] === x.fam);
+/* Pairs looked at by eye: [selector a, selector b, property family or '*', why they never meet on one element]. */
+const KNOWN = [
+  // '*' as a selector: any (the reason holds for every element of the reader's bars)
+  ['.rd-onlyme', '*', '*', '.rd-onlyme is the «ليا بس» line in the note sheet, never part of the reader\'s bars'],
+  ['.rd-wp', '*', '*', 'no JS makes .rd-wp (the top bar\'s old portion row)'],
+  ['.rd-pages.ltr .mg-back', '*', '*', 'a mark\'s «back» button on the page, never part of the reader\'s bars'],
+  ['.rd-pages.ltr .pg-ov .mt', '*', '*', 'a mark on the page, never part of the reader\'s bars'],
+  ['.rd .pg .pg-ov > .fan', '*', '*', 'a mark on the page, never part of the reader\'s bars'],
+  ['.rd.land .tool span', '.rd-bot .rd-hint > span.h-s', '*', 'the hint is no tool button: its spans are the hint\'s children'],
+  // A3, the dock
+  ['.rd-hint .lnk', '.rd-orient .ro-never', '*', 'a link in the hint vs a button in the sideways offer'],
+  ['.rd-hint .lnk', '.rd-bm.on', '*', 'a link in the hint vs the bookmark button in the top bar'],
+  ['.rd-hint .lnk', '.rd-foffer .rfo-never', '*', 'a link in the hint vs a button in the focus offer'],
+  ['.rd:not(.land) .tool.tool-eye.on', '.rd .tool[data-tool="hl"]:not(.on) .ic', '*', 'a tool button vs the icon inside another one'],
+  ['.rd:not(.land) .tool.tool-eye.on', '.rd .tool[data-tool="pin"]:not(.on) .ic', '*', 'a tool button vs the icon inside another one'],
+  ['.rd-lookb .lk-g b', '.rd-title .rd-hstrip b', '*', '«أأ»\'s glyph in the dock vs the heading in the title'],
+  ['.rd.land .rd-pg span', '.rd-bot .rd-hint > span.h-s', '*', 'the hint is no part of the page box: its spans are the hint\'s children'],
+  ['.rd-bot .rd-pg span', '.rd-bot .rd-hint > span', '*', 'the hint is no part of the page box: its spans are the hint\'s children'],
+];
+const sm = (k, s) => k === '*' || k === s;
+const known = (x, y) => KNOWN.find((k) => ((sm(k[0], x.sel) && sm(k[1], y.sel)) || (sm(k[0], y.sel) && sm(k[1], x.sel))) && (k[2] === '*' || k[2] === x.fam));
 
 function main() {
   const [oldSpec, newSpec] = process.argv.slice(2);
+  loadDom();
   const A = entries(read(oldSpec || 'HEAD'));
   const B = entries(read(newSpec));
   const la = A.filter((e) => !e.dead);
@@ -284,7 +375,7 @@ function main() {
       if (pos.get(x) < pos.get(y)) continue;
       if (x.imp !== y.imp || cmp(x.sp, y.sp) !== 0) continue;
       if (x.sel === y.sel && x.chain === y.chain && x.prop === y.prop) continue; // can't both be live
-      if (!sameElement(x.sub, y.sub)) continue;
+      if (!sameElement(x.sub, y.sub) || exclusive(x.sel, y.sel)) continue;
       seen++;
       if (known(x, y)) continue;
       pairs++;
