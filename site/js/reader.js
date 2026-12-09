@@ -5482,12 +5482,12 @@
     hideOffer();
     const last = +pre > 0 ? Math.min(180, Math.round(+pre)) : +U.store.get('rdFocusLen', 20) || 20;
     const custom = !FOCUS_LENS.includes(last);
-    const chip = (m) => `<button type="button" class="chip${m === last ? ' on' : ''}" data-min="${m}" role="radio" aria-checked="${m === last}">${L.count(m, 'minute')}</button>`;
+    const chip = (m) => `<button type="button" class="chip${m === last ? ' on' : ''}" data-min="${m}" role="radio" aria-checked="${m === last}" aria-label="${L.count(m, 'minute')}">${L.num(m)}</button>`;
     A.V.sheet({
       title: L('قعدة تركيز', 'Focus session', 'جلسة تركيز'),
       html: `<form class="form rf-form" id="rf-form">
-        <p class="muted">${L('هنخبّي كل حاجة، والوقت بيعدّ وإنت بتقرا بس.', 'Everything else hides; the clock runs only while you read.', 'سنخفي كل شيء، ولا يُحسب الوقت إلا وأنت تقرأ.')}</p>
-        <label id="rf-len-l">${L('المدة', 'How long', 'المدة')}</label>
+        <p class="muted">${L('الرسايل هتستناك، والوقت بيعدّ وإنت بتقرا بس.', 'Messages wait; the clock runs only while you read.', 'الرسائل تنتظرك، ولا يُحسب الوقت إلا وأنت تقرأ.')}</p>
+        <label id="rf-len-l">${L('المدة بالدقايق', 'Minutes', 'المدة بالدقائق')}</label>
         <div class="chips rf-lens" role="radiogroup" aria-labelledby="rf-len-l">${FOCUS_LENS.map(chip).join('')}<button type="button" class="chip${custom ? ' on' : ''}" data-min="custom" role="radio" aria-checked="${custom}">${L('مدة تانية', 'Other', 'مدة أخرى')}</button></div>
         <div class="rf-custom"${custom ? '' : ' hidden'}><label for="rf-mins">${L('كام دقيقة؟', 'How many minutes?', 'كم دقيقة؟')}</label><input id="rf-mins" inputmode="numeric" autocomplete="off" maxlength="3" value="${custom ? L.num(last, { useGrouping: false }) : ''}"></div>
         <label for="rf-goal">${L('هدف صفحات (لو حابب)', 'Page goal (optional)', 'هدف صفحات (اختياري)')}</label>

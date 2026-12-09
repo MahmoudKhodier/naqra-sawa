@@ -350,7 +350,7 @@ const stat = (p) => p.evaluate(() => (window.A.S.priv && window.A.S.priv.focus &
       await p.evaluate(() => window.A.R.close(true));
       await p.evaluate(() => window.A.L.set('eg'));
       await T(400);
-      assert(/10 minutes/.test(txt) && /Page goal/.test(txt) && !/[؀-ۿ]/.test(txt), 'English sheet: ' + txt.slice(0, 200));
+      assert(/Minutes/.test(txt) && /\b10\b/.test(txt) && /Page goal/.test(txt) && !/[؀-ۿ]/.test(txt), 'English sheet: ' + txt.slice(0, 200));
     }, ['ended']);
 
     await step('Saved for real: after a reload the private doc still has today’s focus sessions', async () => {
