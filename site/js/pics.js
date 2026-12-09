@@ -1285,10 +1285,11 @@
     const note = (body) => {
       const pl = read(body);
       const st = Pics.start(pl);
+      // book-r2-5: «🔒 هتظهر للي يوصل ص ٣» (it was «تبان من ص ٣», which read as where the picture is, not who sees it)
       // «🔒 تبان من ص ٣» (book-r6-4: says what the lock does; «من غير حرق»: whoever hasn't got there yet sees it locked): the
       // last line of the chosen choice's panel (G2)
       const el = body.querySelector('.plk-note');
-      el.textContent = !pl ? L('اختار الفصل', 'Pick the chapter', 'اختر الفصل') : st ? `🔒 ${L(`تبان من ص ${L.num(st)}`, `Shows from p. ${st}`, `تظهر من ص ${L.num(st)}`)}` : L('مفتوحة للكل', 'Open to all', 'مفتوحة للجميع');
+      el.textContent = !pl ? L('اختار الفصل', 'Pick the chapter', 'اختر الفصل') : st ? `🔒 ${L(`هتظهر للي يوصل ص ${L.num(st)}`, `Shows to readers at p. ${st}`, `تظهر لمن يصل إلى ص ${L.num(st)}`)}` : L('مفتوحة للكل', 'Open to all', 'مفتوحة للجميع');
       el.title = st ? L(`من غير حرق: تتقفل للي لسه موصلش ص ${L.num(st)}`, `No spoilers: locked for whoever hasn't reached p. ${st}`, `بلا حرق: تُقفل لمن لم يصل إلى ص ${L.num(st)} بعد`) : '';
     };
     V.sheet({
