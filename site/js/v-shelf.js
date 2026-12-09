@@ -740,7 +740,7 @@
           const reads = [...(it.reads || [])];
           if (it.finished) reads.push({ finished: it.finished });
           await V.saveShelfItem(it.id, { status: 'read', finished: m2, reads });
-          U.toast(L(`قريته ${L.num(reads.length + 1)} مرات 👏`, `Read ${reads.length + 1} times 👏`, `قرأته ${L.num(reads.length + 1)} مرات 👏`));
+          U.toast(L(`قريته ${L.num(reads.length + 1)} مرات`, `Read ${reads.length + 1} times`, `قرأته ${L.num(reads.length + 1)} مرات`));
         }),
     });
   };
@@ -770,7 +770,7 @@
           const n = U.clamp(+inp.value || 12, 1, 365);
           api.close();
           await D.updateMe((m2) => ({ goal: Object.assign({}, m2.goal || {}, { [year]: n }) }));
-          U.toast(L(`هدفك ${L.count(n, 'book')} السنة دي. يلا!`, `Goal set: ${n} books this year. Go!`, `هدفك ${L.count(n, 'book', 'nom')} هذا العام. هيا!`));
+          U.toast(L(`هدفك ${L.count(n, 'book')} السنة دي`, `Goal: ${n} books this year`, `هدفك ${L.count(n, 'book', 'nom')} هذا العام`));
         });
       },
     });
