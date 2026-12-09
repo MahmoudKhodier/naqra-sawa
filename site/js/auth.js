@@ -225,14 +225,14 @@
         w = Auth.waiting();
         const rxN = (n) => L(`${L.num(n)} ${n === 1 || n > 10 ? 'تفاعل' : n === 2 ? 'تفاعلين' : 'تفاعلات'}`, `${n} reaction${n === 1 ? '' : 's'}`, `${L.num(n)} ${n === 1 || n > 10 ? 'تفاعل' : n === 2 ? 'تفاعلان' : 'تفاعلات'}`);
         const what = [
-          w.pages ? L(`قراية ${L.count(w.pages, 'page')}`, `reading (${w.pages} pages)`, `قراءة ${L.count(w.pages, 'page')}`) + (w.away ? L(` (${L.count(w.away, 'page')} منهم في حلقة تانية: افتحها والنت شغال عشان تتبعت)`, ` (${w.away} of them in another circle: open it while online to send them)`, ` (${L.count(w.away, 'page')} منها في حلقة أخرى: افتحها والاتصال متاح لتُرسل)`) : '') : '',
+          w.pages ? L(`قراية ${L.count(w.pages, 'page')}`, `reading (${w.pages} pages)`, `قراءة ${L.count(w.pages, 'page')}`) + (w.away ? L(` (${L.count(w.away, 'page')} منهم في حلقة تانية: افتحها والنت شغال)`, ` (${w.away} of them in another circle: open it while online)`, ` (${L.count(w.away, 'page')} منها في حلقة أخرى: افتحها والاتصال متاح)`) : '') : '',
           w.ink ? L(`خط إيدك على ${L.count(w.ink, 'page')}`, `your handwriting on ${w.ink} page${w.ink === 1 ? '' : 's'}`, `خط يدك على ${L.count(w.ink, 'page')}`) : '',
           w.rx ? rxN(w.rx) : '',
         ].filter(Boolean).join(L('، ', ', ', '، '));
         const msg = [
-          what ? L(`فيه حاجات لسه ما اتحفظتش على النت: ${what}. لو خرجت دلوقتي هتضيع.`, `Some things haven't reached the server yet: ${what}. Signing out now loses them.`, `توجد أشياء لم تُحفظ على الخادم بعد: ${what}. الخروج الآن يُضيّعها.`) : '',
-          files ? L(`ملفات الكتب اللي بتقراها لوحدك متخزّنة على الموبايل ده بس (${L.count(files, 'book')})، والخروج بيمسحها: بعد ما تدخل هتختار الملف تاني (ملاحظاتك وتقدّمك محفوظين).`, `Your private books' files (${files}) are kept only on this phone and signing out deletes them: after signing in you'll pick the file again (your notes and progress stay saved).`, `ملفات كتبك الخاصة محفوظة على هذا الهاتف فقط (${L.count(files, 'book')})، والخروج يحذفها: بعد الدخول ستختار الملف مجددًا (ملاحظاتك وتقدّمك محفوظة).`) : '',
-          what ? L('استنى لما النت يرجع، ولا تخرج برضه؟', "Wait until you're online, or sign out anyway?", 'انتظر عودة الاتصال، أم تخرج على أي حال؟') : L('تخرج برضه؟', 'Sign out anyway?', 'أتخرج على أي حال؟'),
+          what ? L(`لسه ما اتحفظتش: ${what}. لو خرجت دلوقتي هتضيع.`, `Not saved yet: ${what}. Signing out now loses them.`, `لم تُحفظ بعد: ${what}. الخروج الآن يُضيّعها.`) : '',
+          files ? L(`الخروج بيمسح ملفات الكتب اللي بتقراها لوحدك (${L.count(files, 'book')}) وهتختار الملف تاني. ملاحظاتك وتقدّمك محفوظين.`, `Signing out deletes your private books' files (${files}); you'll pick the file again. Notes and progress stay.`, `الخروج يحذف ملفات كتبك الخاصة (${L.count(files, 'book')}) وستختار الملف مجددًا. ملاحظاتك وتقدّمك محفوظة.`) : '',
+          L('تخرج برضه؟', 'Sign out anyway?', 'أتخرج على أي حال؟'),
         ].filter(Boolean).join(' ');
         if ((what || files) && !(await V.confirm(msg, L('اخرج برضه', 'Sign out anyway', 'اخرج على أي حال'), true))) return;
       }
