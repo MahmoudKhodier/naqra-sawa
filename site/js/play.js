@@ -620,6 +620,7 @@
   };
   /* circle-r6-2: the number on the health bar says it is the health left («باقي ٢٦١ من ٣٠٠»), as the red bar shows;
      a bare «٢٦١ من ٣٠٠» was read as the hits (or, in the small bold face, as «٢١») */
+  // circle-r2-2: the words sit on the dark stage beside the bar (`.ar-tr`), no longer over its red fill and ticks
   // circle-r7-7: a beaten boss's line says its health is gone (a lone «٠» in «باقي ٠ من ٣٠٠» read as a dot)
   const hpTxt = (hp, goal) => (hp > 0 ? L(`باقي ${L.of(hp, goal)}`, `${L.of(hp, goal)} left`, `بقي ${L.of(hp, goal)}`) : L('خلصت صحته', 'No health left', 'نفدت صحته'));
   P.bossCard = (extra) => {
@@ -637,7 +638,7 @@
         <div class="ar-stars"></div>
         <div class="ar-plate">
           <div class="ar-t"><span>${L('زعيم الأسبوع:', 'Boss of the week:', 'زعيم الأسبوع:')} <b>${esc(name)}</b></span><small>${b.dead ? L('اتهزم! 🎉', 'Defeated! 🎉', 'هُزم! 🎉') : L(`فاضل ${L.count(daysLeft, 'day')}`, `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`, `بقي ${L.count(daysLeft, 'day', 'nom')}`)}</small></div>
-          <div class="ar-hp"><i class="lag" style="width:${(b.hp / b.goal) * 100}%"></i><i class="now" style="width:${(b.hp / b.goal) * 100}%"></i><span class="seg"></span><b>${hpTxt(b.hp, b.goal)}</b></div>
+          <div class="ar-hp"><b>${hpTxt(b.hp, b.goal)}</b><span class="ar-tr"><i class="lag" style="width:${(b.hp / b.goal) * 100}%"></i><i class="now" style="width:${(b.hp / b.goal) * 100}%"></i><span class="seg"></span></span></div>
         </div>
         <div class="ar-floor"></div>
         <div class="ar-mon"><i class="lot" data-lot="${code}" data-key="boss-${b.ws}"></i></div>
