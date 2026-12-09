@@ -4885,7 +4885,9 @@ button.wm-c:hover { border-color: var(--line); }
 .cw-goal { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 2px 0 0; font-size: .76rem; color: var(--ink3); }
 .cw-goal .lnk { display: inline-flex; align-items: center; gap: 3px; }
 .cw-goal .lnk .ic { width: 13px; height: 13px; }
-.cweek.boss .cw-goal { justify-content: space-between; margin: 0 4px; font-size: var(--fs-cap); }
+.cweek.boss .cw-goal { justify-content: flex-end; margin: -4px 4px 0; font-size: var(--fs-cap); }
+/* circle-r2-3: the week's details are the card's next step: a lapis tint on its edged button (the lip stays) */
+.cweek.boss .row-btns .cw-main { --b: var(--lapis-s); --t: var(--lapis); border-color: color-mix(in srgb, var(--lapis) 35%, var(--line)); box-shadow: 0 3px 0 color-mix(in srgb, var(--lapis) 35%, var(--line)); }
 .cw-goal .cw-edit { min-height: 44px; box-shadow: var(--lip); font-size: var(--fs-cap); color: var(--lapis); }
 .cw-goal .cw-edit .ic { width: 15px; height: 15px; }
 .cw-today { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0; padding: 8px 10px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--line); font-weight: 600; font-size: var(--fs-sm); }
