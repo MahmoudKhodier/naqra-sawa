@@ -4209,7 +4209,8 @@
             if (st.counted.delete(p)) today++;
           }
           const bk = st.book;
-          await D.saveProg(st.bookId, (c) => Object.assign({ seen: U.rangesRemove(c.seen, a, b) }, A.V.outRemove ? A.V.outRemove(c, a, b) : {}, A.V.noAuto ? A.V.noAuto(bk, c, a, b) : {})); // outside pages too (round 44); a mark written by itself goes with them
+          // outside pages too (round 44); a mark written by itself goes with them; the front is moved below, not `last`
+          await D.saveProg(st.bookId, (c) => (A.V.takeOff ? A.V.takeOff(bk, c, a, b) : { seen: U.rangesRemove(c.seen, a, b) }));
           if (today) await D.addPagesToday(-today);
           st.sessionPages = Math.max(0, st.sessionPages - today);
           if (st.front > b || st.front < a) {

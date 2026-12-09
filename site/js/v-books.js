@@ -1247,7 +1247,7 @@
     if (!w) return;
     const n = G.readIn(b, D.prog(b.id), w.from, w.to, 'said'); // read here or outside the app (round 44)
     if (!n || !(await V.confirm(L(`هنشيل ${L.count(n, 'page')} من الورد ${L.num(w.n)} من اللي قريته. نقطك وأيامك زي ما هي.`, `${n} pages of portion ${w.n} will no longer count as read. Your points and days stay.`, `ستُزال ${L.count(n, 'page')} من الورد ${L.num(w.n)} من المقروء. تبقى نقاطك وأيامك كما هي.`), L('شيلها', 'Remove', 'أزلها')))) return;
-    await D.saveProg(b.id, (c) => Object.assign({ seen: U.rangesRemove(c.seen, w.from, w.to) }, V.outRemove(c, w.from, w.to), V.noAuto(b, c, w.from, w.to), c.last >= w.from && c.last <= w.to ? { last: Math.max(1, w.from - 1) } : {}));
+    await D.saveProg(b.id, (c) => V.takeOff(b, c, w.from, w.to, { last: 'in' }));
     const lastHere = +U.store.get('last:' + b.id, 0) || 0;
     if (lastHere >= w.from && lastHere <= w.to) U.store.set('last:' + b.id, Math.max(1, w.from - 1));
     const pl = S.priv && S.priv.place && S.priv.place[b.id];
