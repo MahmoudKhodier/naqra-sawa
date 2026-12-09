@@ -1,8 +1,14 @@
 # Developer dashboard (`tools/dash`)
 
-A read-only report of the live app for its developer, made on the PC: alarms first, then the summary, free-plan
-limits, activity, features, members (email, activity, features, plan and purchases), circles, payments, deploys and
-the Google Play checklist. One self-contained page (Arabic, works offline) plus `data.json`. Spec:
+A read-only report of the live app for its developer, made on the PC: the summary, alarms, free-plan limits,
+activity, features, members (email, activity, features, plan and purchases), circles, payments, deploys and the Google
+Play checklist. One self-contained page (Arabic, works offline) plus `data.json`.
+
+The page is laid out like a control panel (`page.mjs`): a side menu on the right with each section and its alarm count
+(a top menu under 900px), a top bar with the refresh time, the alarm counts and a light/dark button (the system's unless
+pinned; kept in the browser), KPI tiles with the change since last week (▲/▼) and a trend line, the free-plan limits
+as dials with the 70% / 90% thresholds, charts in inline SVG, and dense tables (sticky headers, sort by any column, a
+filter box each, zebra rows). An alarm counts in a section by its `area` (`AREA_SEC` in `page.mjs`). Spec:
 `.ui-climb/notes56/dashboard/spec.md` Part B. The database side (schema `report`, role `naqra_report`) is in
 `supabase/migrations/20261210000000_report.sql` and `supabase/setup/report-role.sql`.
 
@@ -13,7 +19,8 @@ the Google Play checklist. One self-contained page (Arabic, works offline) plus 
 - In WSL: `node tools/dash/report.mjs` (Node 24, no npm packages; needs `psql`).
 - Just the look, with made-up people: `node tools/dash/report.mjs --sample` → `tools/dash/out/` (gitignored).
 - Tests: `NODE_PATH=$(npm root -g) node tools/dash/test.mjs` (sample, empty and missing data; in Chromium too when
-  Playwright is on `NODE_PATH`). Pictures of the sample page: `NODE_PATH=$(npm root -g) node tools/dash/shots.mjs`.
+  Playwright is on `NODE_PATH`). Pictures of the sample page (1440×900, 1280×800, 390×844, light and dark):
+  `NODE_PATH=$(npm root -g) node tools/dash/shots.mjs`.
 - One part of the last `data.json`, chat-sized (the `naqra-dash` skill uses it): `node tools/dash/ask.mjs brief`
   (also `alarms summary limits members member <email|nick> features circles daily retention deploy checklist errors`;
   `--sample` reads the sample's).

@@ -1,5 +1,5 @@
-// Pictures of the dashboard page for a visual check: 1440×900 and 390×844, light and dark, the whole page, plus the
-// member panel and a chart's hover. Uses the global Playwright in WSL:
+// Pictures of the dashboard page for a visual check: 1440×900, 1280×800 and 390×844, light and dark, the whole page,
+// plus the member panel, a chart's hover and (on the phone) the open section menu. Uses the global Playwright in WSL:
 //   NODE_PATH=$(npm root -g) node tools/dash/shots.mjs [page.html] [out dir]
 // Only ever point it at the sample page (tools/dash/out/index.html): the live page has real emails.
 import { mkdirSync } from 'node:fs';
@@ -17,7 +17,7 @@ mkdirSync(join(out, 'sections'), { recursive: true });
 
 const browser = await chromium.launch();
 const errors = [];
-for (const [w, h, tag] of [[1440, 900, 'pc'], [390, 844, 'phone']]) {
+for (const [w, h, tag] of [[1440, 900, 'pc'], [1280, 800, 'laptop'], [390, 844, 'phone']]) {
   for (const scheme of ['light', 'dark']) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, deviceScaleFactor: tag === 'phone' ? 2 : 1, locale: 'ar-EG', timezoneId: 'Africa/Cairo' });
     const p = await ctx.newPage();
@@ -32,6 +32,12 @@ for (const [w, h, tag] of [[1440, 900, 'pc'], [390, 844, 'phone']]) {
     // each section on its own, to look at closely
     for (const id of await p.$$eval('section.card', (s) => s.map((x) => x.id))) {
       await p.locator('#' + id).screenshot({ path: join(out, 'sections', `${tag}-${scheme}-${id}.png`) });
+    }
+    // the section menu folded into the top menu on a phone
+    if (tag === 'phone') {
+      await p.click('#menu-btn');
+      await p.screenshot({ path: join(out, `${tag}-${scheme}-menu.png`) });
+      await p.click('#menu-btn');
     }
     // a chart's hover
     const plot = p.locator('#activity .plot').first();
