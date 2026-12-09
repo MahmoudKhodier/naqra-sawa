@@ -207,7 +207,8 @@
       <div class="off-wk" role="group" aria-label="${L('أيام الإجازة كل أسبوع', 'Weekly days off', 'أيام الإجازة الأسبوعية')}">${WEEK.map((d) => `<button type="button" class="off-d${weekly.has(d) ? ' on' : ''}" ${edit ? `data-wd="${d}"` : 'disabled'} aria-pressed="${weekly.has(d)}"${L.isAr() ? '' : ` aria-label="${esc(wdName(d))}"`}>${esc(wdChip(d))}</button>`).join('')}</div>
       <h4>${icon('calendar')}${L('أيام معيّنة', 'Particular days', 'أيام محددة')}</h4>
       ${dates.length ? `<ul class="off-list">${dates.map((d) => `<li><span>🌴 ${esc(dayName(d))}</span>${edit ? rmBtn(`data-rm="${d}"`) : ''}</li>`).join('')}</ul>` : edit ? '' : `<p class="muted sm">${L('مفيش أيام إجازة جاية.', 'No days off coming up.', 'لا أيام إجازة قادمة.')}</p>`}
-      ${edit ? `<form class="off-add row"><input type="date" id="off-date" min="${Off.pastFrom()}" value="${U.addDays(today, 1)}" required><button class="btn sm">${icon('plus')}${L('ضيف', 'Add', 'أضف')}</button></form>` : `<p class="muted sm">${L('صاحب الحلقة والمشرفين بس يقدروا يغيّروها.', 'Only the owner and admins can change these.', 'يغيّرها صاحب الحلقة والمشرفون فقط.')}</p>`}
+      ${edit ? `<form class="off-add row"><input type="date" id="off-date" min="${Off.pastFrom()}" value="${U.addDays(today, 1)}" required><button class="btn sm">${icon('plus')}${L('ضيف', 'Add', 'أضف')}</button></form>
+      <p class="muted sm">${L('ينفع يوم فات، لحد أسبوع.', 'A past day works too, up to a week back.', 'يصلح يوم مضى، حتى أسبوع.')}</p>` : `<p class="muted sm">${L('صاحب الحلقة والمشرفين بس يقدروا يغيّروها.', 'Only the owner and admins can change these.', 'يغيّرها صاحب الحلقة والمشرفون فقط.')}</p>`}
       ${books ? `<div class="off-books"><h4>${icon('book')}<span>${L('إجازات كتاب واحد', 'Days off for one book', 'إجازات كتاب واحد')}</span></h4>${books}</div>` : ''}
     </div>`;
   };
