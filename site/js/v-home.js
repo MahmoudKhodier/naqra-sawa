@@ -733,7 +733,7 @@
     const w = iAmBehind ? grp : mine || grp;
     const members = G.readers(b); // «اقرا معاهم»: the members reading this book, not the whole circle
     if (sheet && (!w || !members.length))
-      return `<p class="muted rc-none">${!w ? L('لما تتعمل خطة هتشوفوا هنا مين خلّص أنهي ورد.', 'Once there is a plan you will see who finished which portion here.', 'عندما توضع خطة، سترون هنا من أنهى أي ورد.') : L('محدش بيقرا الكتاب ده لسه.', 'No one is reading this book yet.', 'لا أحد يقرأ هذا الكتاب بعد.')}</p>`;
+      return `<p class="muted rc-none">${!w ? L('لسه مفيش خطة.', 'No plan yet.', 'لا خطة بعد.') : L('محدش بيقرا الكتاب ده لسه.', 'No one is reading this book yet.', 'لا أحد يقرأ هذا الكتاب بعد.')}</p>`;
     if (!w) return '';
     if (members.length < 2 && !sheet) {
       // a circle of one that fell behind gets the fresh start offer here too (round 36)
@@ -741,8 +741,8 @@
       // others in the circle, none of them in this book (yet): they join from the book's page; or bring a friend to
       // this very book (an invite that lands on it, invite.js)
       if (D.memberIds().length > 1)
-        return `<section class="card race solo">${icon('users')}<div><b>${L('إنت لوحدك في الكتاب ده لحد دلوقتي', "You're the only one reading this book so far", 'أنت وحدك في هذا الكتاب حتى الآن')}</b><p class="muted sm">${L('أول ما حد من الحلقة يدوس «اقرا معاهم» هتشوفوا هنا مين وصل فين.', 'Once someone in the circle taps «Read with them», you will see who is where here.', 'حين يضغط أحد من الحلقة «اقرأ معهم» سترون هنا أين وصل كل واحد.')}</p></div><button class="btn sm ghost rs-inv" data-act="invite" data-b="${esc(b.id)}">${icon('share')}${L('اعزم صاحب', 'Invite a friend', 'ادعُ صديقًا')}</button></section>${fresh}`;
-      return `<section class="card race solo">${icon('users')}<div><b>${L('القراية أحلى مع حد', 'Reading is better together', 'القراءة أجمل مع الآخرين')}</b><p class="muted sm">${L('اعزم صحابك أو عيلتك، وشوفوا مين وصل فين في الورد.', 'Invite friends or family and see who is where in each portion.', 'ادعُ أصدقاءك أو عائلتك، وشاهدوا أين وصل كل واحد في الورد.')}</p></div><button class="btn sm rs-inv" data-act="invite" data-b="${esc(b.id)}">${icon('share')}${L('ادعُ', 'Invite')}</button></section>${fresh}`;
+        return `<section class="card race solo">${icon('users')}<div><b>${L('إنت لوحدك في الكتاب ده', "You're the only one reading this book", 'أنت وحدك في هذا الكتاب')}</b></div><button class="btn sm ghost rs-inv" data-act="invite" data-b="${esc(b.id)}">${icon('share')}${L('اعزم صاحب', 'Invite a friend', 'ادعُ صديقًا')}</button></section>${fresh}`;
+      return `<section class="card race solo">${icon('users')}<div><b>${L('القراية أحلى مع حد', 'Reading is better together', 'القراءة أجمل مع الآخرين')}</b></div><button class="btn sm rs-inv" data-act="invite" data-b="${esc(b.id)}">${icon('share')}${L('اعزم', 'Invite', 'ادعُ')}</button></section>${fresh}`;
     }
     const total = w.to - w.from + 1;
     const live = new Map(D.readingNow(b.id).map((x) => [x.uid, x.p]));
