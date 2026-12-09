@@ -866,6 +866,9 @@
       const read = G.seenOut(p).some(([x]) => x < f0) || [...A.D.outboxSeen(id)].some((x) => x < f0);
       if (here < f0 && !read) return { p: start, cont: false };
     }
+    // a book I read alone the same way: only pages flipped through (`last`, or a place saved by itself), nothing read
+    // (here, outside, or waiting in the outbox) and no place put by hand: not started (not on Today's strip, «ابدأ»)
+    if (A.D.isPrivate(id) && pl.by !== 'hand' && !G.readOf(b, p, 'all').length && !A.D.outboxSeen(id).size) return { p: start, cont: false };
     const done = (p && p.done) || {};
     // …unless I put my place on that page by hand after the mark (moved back to read it again)
     const hand = (x) => pl.by === 'hand' && String(pl.at || '') > String(done[x.id]);

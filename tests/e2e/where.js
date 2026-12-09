@@ -118,6 +118,13 @@ const STATES = [
   { name: 'private-read-to-15', book: 'p', prog: { seen: [[1, 15]], done: {}, last: 15 }, place: { p: 15, y: 0.5, at: '@0', manual: false } },
   { name: 'private-last-past-place-by-3', book: 'p', prog: { seen: [[1, 18]], done: {}, last: 18 }, place: { p: 15, y: 0.5, at: '@-1', manual: false } },
   { name: 'private-finished', book: 'p', prog: { seen: [[1, 40]], done: {}, last: 40, finished: '@-1' } },
+  // only flipped to p. 5, nothing read: not started (not on Today's strip, «ابدأ»), the "started" rule of circle books
+  { name: 'private-flipped-to-5', book: 'p', prog: { seen: [], done: {}, last: 5 } },
+  { name: 'private-flipped-to-5-place-saved', book: 'p', prog: { seen: [], done: {}, last: 5 }, place: { p: 5, y: 0.3, at: '@0', manual: false } },
+  //   started: «وقفت هنا» put by hand; pages said read outside the app; pages read offline, waiting in the outbox
+  { name: 'private-hand-place-5-nothing-read', book: 'p', prog: { seen: [], done: {}, last: 5 }, place: { p: 5, y: 0.3, at: '@0', manual: true } },
+  { name: 'private-said-read-outside', book: 'p', prog: { seen: [], outP: [[1, 6]], done: {}, last: 6 } },
+  { name: 'private-read-offline', book: 'p', prog: { seen: [], done: {}, last: 1 }, outbox: [{ seen: [4, 5], last: 5, n: 2 }] },
   // the 8 bugs (notes55/cleanup): today's answers, wrong ones included
   // 1. a late joiner flipped to p. 5 (nothing read), then started with the circle at portion 6 (pp. 21–24):
   //    G.openAt takes `last` 5 as "started": «كمّل من ص ٥»

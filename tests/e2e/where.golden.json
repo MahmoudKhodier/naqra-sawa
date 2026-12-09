@@ -1809,6 +1809,144 @@
   "privateCard": null,
   "bookPage": null
  },
+ "private-flipped-to-5": {
+  "myPlace": 5,
+  "openAt": {
+   "p": 1,
+   "cont": false
+  },
+  "resumeAt": null,
+  "myCurrent": null,
+  "readPct": 0,
+  "readTo": 0,
+  "count": {
+   "of": "book",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 0
+  },
+  "reach": 5,
+  "forecastLeft": 40,
+  "circlePlace": null,
+  "widget": null,
+  "today": null,
+  "privateCard": null,
+  "bookPage": null
+ },
+ "private-flipped-to-5-place-saved": {
+  "myPlace": 5,
+  "openAt": {
+   "p": 1,
+   "cont": false
+  },
+  "resumeAt": null,
+  "myCurrent": null,
+  "readPct": 0,
+  "readTo": 0,
+  "count": {
+   "of": "book",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 0
+  },
+  "reach": 5,
+  "forecastLeft": 40,
+  "circlePlace": null,
+  "widget": null,
+  "today": null,
+  "privateCard": null,
+  "bookPage": null
+ },
+ "private-hand-place-5-nothing-read": {
+  "myPlace": 5,
+  "openAt": {
+   "p": 5,
+   "cont": true
+  },
+  "resumeAt": null,
+  "myCurrent": null,
+  "readPct": 0,
+  "readTo": 0,
+  "count": {
+   "of": "book",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 0
+  },
+  "reach": 5,
+  "forecastLeft": 40,
+  "circlePlace": null,
+  "widget": null,
+  "today": {
+   "button": "كمّل من ص ٥",
+   "page": null,
+   "status": null
+  },
+  "privateCard": {
+   "button": "كمّل من ص ٥"
+  },
+  "bookPage": null
+ },
+ "private-said-read-outside": {
+  "myPlace": 6,
+  "openAt": {
+   "p": 6,
+   "cont": true
+  },
+  "resumeAt": null,
+  "myCurrent": null,
+  "readPct": 0.15,
+  "readTo": 6,
+  "count": {
+   "of": "book",
+   "seen": 0,
+   "seenOut": 6,
+   "readRanges": 6
+  },
+  "reach": 6,
+  "forecastLeft": 34,
+  "circlePlace": null,
+  "widget": null,
+  "today": {
+   "button": "كمّل من ص ٦",
+   "page": null,
+   "status": null
+  },
+  "privateCard": {
+   "button": "كمّل من ص ٦"
+  },
+  "bookPage": null
+ },
+ "private-read-offline": {
+  "myPlace": 5,
+  "openAt": {
+   "p": 5,
+   "cont": true
+  },
+  "resumeAt": null,
+  "myCurrent": null,
+  "readPct": 0,
+  "readTo": 0,
+  "count": {
+   "of": "book",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 0
+  },
+  "reach": 1,
+  "forecastLeft": 40,
+  "circlePlace": null,
+  "widget": null,
+  "today": {
+   "button": "كمّل من ص ٥",
+   "page": null,
+   "status": null
+  },
+  "privateCard": {
+   "button": "كمّل من ص ٥"
+  },
+  "bookPage": null
+ },
  "bug1-late-joiner-flipped-to-5": {
   "myPlace": 5,
   "openAt": {

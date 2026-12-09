@@ -68,10 +68,11 @@
   /* ---------- several books at once: «رف فوق الكارت» (round 35, the owner's pick) ----------
      The books I'm reading now: the circle's (status «reading»), the one whose portion of mine is due first in front
      (ties: the newest), then my private books in progress (most recently read first). A private book counts once I
-     started it (`last` past page 1, or any page read) and until I mark it finished. */
+     started it (G.openFor: a page read, here or outside, or «وقفت هنا» put by hand; never a page only flipped to)
+     and until I mark it finished. */
   const myReading = (b) => {
     const p = D.prog(b.id);
-    return !!p && !p.finished && (G.openFor(b, { mode: 'plain' }).cont || !!(p.seen && p.seen.length));
+    return !!p && !p.finished && G.openFor(b).cont;
   };
   /* «رتّب كتبك» (owner, 2026-12-01): my own order of the books I'm reading, kept in my private doc
      (`priv.bookOrder` = ids, this circle only; nobody else's order changes). Books in it come first in that order;
