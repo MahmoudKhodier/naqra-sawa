@@ -990,8 +990,8 @@
   "reach": 18,
   "forecastLeft": 22,
   "circlePlace": {
-   "k": 2,
-   "late": true
+   "k": 4,
+   "late": false
   },
   "widget": {
    "line": "الورد ٥ • ص ١٧–٢٠",
@@ -2075,8 +2075,8 @@
   "reach": 24,
   "forecastLeft": 16,
   "circlePlace": {
-   "k": 0,
-   "late": true
+   "k": 6,
+   "late": false
   },
   "widget": {
    "line": "الورد ٧ • ص ٢٥–٢٨",

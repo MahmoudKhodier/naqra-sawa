@@ -601,7 +601,9 @@
       .map((u) => {
         const p = D.prog(b.id, u);
         const done = (p && p.done) || {};
-        const ci = ws.findIndex((w) => !done[w.id]);
+        // the portion they are on (G.myCurrent): a start with the circle passes over the portions before it
+        const cur = G.myCurrent(b, u);
+        const ci = cur ? ws.findIndex((w) => w.id === cur.id) : ws.length;
         return { ci: ci < 0 ? ws.length : ci, started: !!(p && (Object.keys(done).length || (p.seen && p.seen.length))) };
       })
       .filter((x) => x.started);
