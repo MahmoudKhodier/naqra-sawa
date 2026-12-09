@@ -1916,7 +1916,7 @@
       // sees the book; the 20 MB note waits for a file that big (formHtml)
       return `<label class="drop ab-drop" for="ab-file">${icon('upload')}<b>${L('اختار ملف PDF', 'Choose a PDF file', 'اختر ملف PDF')}</b><span class="ab-dnd">${L('أو اسحبه هنا', 'or drop it here', 'أو اسحبه هنا')}</span><input type="file" id="ab-file" accept="application/pdf,.pdf" hidden></label>
         <ul class="hints">
-          ${priv ? `<li>${icon('lock')}${L('الملف بيفضل على موبايلك، ومحدش غيرك يشوفه', 'The file stays on your phone, and only you see it', 'يبقى الملف على هاتفك، ولا يراه أحد غيرك')}</li>` : canUpload ? '' : `<li>${icon('info')}${L('الرفع مش متاح دلوقتي', 'Uploading is unavailable right now', 'الرفع غير متاح الآن')}</li>`}
+          ${priv ? `<li>${icon('lock')}${L('الملف بيفضل على موبايلك، ومحدش غيرك يشوفه', 'The file stays on your phone, and only you see it', 'يبقى الملف على هاتفك، ولا يراه أحد غيرك')}</li>` : canUpload ? `<li>${icon('users')}${L('كل الحلقة تقدر تنزّله', 'The whole circle can download it', 'تستطيع الحلقة كلها تنزيله')}</li>` : `<li>${icon('info')}${L('الرفع مش متاح دلوقتي', 'Uploading is unavailable right now', 'الرفع غير متاح الآن')}</li>`}
           <li class="usage" id="ab-usage"></li>
         </ul>`;
     }
