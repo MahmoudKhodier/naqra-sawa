@@ -167,7 +167,7 @@
           <button type="button" class="sp${priv ? '' : ' on'}" data-vis="all" role="radio" aria-checked="${!priv}">${icon('users')}<span>${L('للحلقة كلها', 'Whole circle')}</span></button>
           <button type="button" class="sp${priv ? ' on' : ''}" data-vis="me" role="radio" aria-checked="${priv}">${icon('lock')}<span>${L('ليا بس', 'Only me', 'لي فقط')}</span></button>
         </div>
-        ${lost ? `<p class="warn-t" id="en-lost" hidden>${icon('info')}<span>${L('لو خلّيتها ليك بس، الإعجابات والردود اللي عليها هتتشال.', 'Making it private removes its likes and replies.', 'إن جعلتها لك فقط، ستُزال الإعجابات والردود التي عليها.')}</span></p>` : ''}`}
+        ${lost ? `<p class="warn-t" id="en-lost" hidden>${icon('info')}<span>${L('«ليا بس» هيشيل إعجاباتها وردودها', '“Only me” removes its likes and replies', '«لي فقط» يزيل إعجاباتها وردودها')}</span></p>` : ''}`}
         <p class="err-t" hidden></p>
         <div class="row-btns en-btns foot"><button type="button" class="btn ghost danger" data-del>${icon('trash')}${L('امسحها', 'Delete', 'احذفها')}</button><span class="sp-grow"></span><button class="btn ghost" data-close>${L('إلغاء', 'Cancel')}</button><button class="btn" data-save>${icon('check')}${L('احفظ', 'Save')}</button></div>`,
       onMount: (body, api) =>
