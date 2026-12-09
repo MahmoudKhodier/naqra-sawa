@@ -252,7 +252,8 @@ const planOf = (size, ends) =>
       return { bug: today.p !== 11 || !(after.place && after.place.p >= 10), said };
     }, ['books']);
 
-    await suspect('Suspect 3: a plan change lands while a new «خلّصته» waits behind another save (slow network): the mark stays', async () => {
+    // (bug 11, fixed: reconcileMine works its patch out inside the save queue)
+    await step('Suspect 3: a plan change lands while a new «خلّصته» waits behind another save (slow network): the mark stays', async () => {
       const id = ctx.books[2];
       // سارة marked portion 1 (pp. 1–10) earlier
       await b.evaluate(([id]) => window.A.V.markWird(id, 'w1'), [id]);
@@ -303,7 +304,11 @@ const planOf = (size, ends) =>
       await closeAll(b);
       const said = `markWird ${mark}; saves sent: ${sent.join(', ')}; portion 3's mark on her phone: ${seen}; now done here ${JSON.stringify(Object.keys(pr.done || {}).sort())}, on the server ${JSON.stringify(Object.keys(sv.done).sort())}`;
       ctx.s3 = 1;
-      return { bug: !(pr.done && pr.done.w3) || !sv.done.w3, said };
+      // portion 3 stays, and portion 1 (now pp. 1–12) is covered by the pages of portions 1 and 2, so it stays too
+      assert(mark === 'ok', said);
+      assert(pr.done && pr.done.w3 && sv.done.w3, 'portion 3 lost: ' + said);
+      assert(pr.done.w1 && sv.done.w1, 'portion 1 lost: ' + said);
+      return said;
     }, ['books']);
 
     await step('Suspect 3, the control: the same slow saves and «خلّصته» (portion 4) with no plan change keep the mark', async () => {

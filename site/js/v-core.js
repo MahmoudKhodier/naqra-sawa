@@ -1675,8 +1675,9 @@
     try {
       for (const b of S.books.values()) {
         const p = D.prog(b.id);
-        const patch = p && V.reconcileDone(b, p);
-        if (patch) await D.saveProg(b.id, () => patch);
+        // a cheap look first; the patch itself is worked out inside the save queue, from the copy a save queued
+        // before it left (a «خلّصته» on its way would otherwise be dropped by a patch made before it)
+        if (p && V.reconcileDone(b, p)) await D.saveProg(b.id, (c) => V.reconcileDone(S.books.get(b.id) || b, c));
         await V.autoDone(b);
       }
     } catch (e) {
