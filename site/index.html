@@ -5935,6 +5935,10 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 .books .rcard > .ic.rc-go { position: absolute; top: 22px; inset-inline-end: 12px; width: 18px; height: 18px; color: var(--ink3); stroke-width: 2.2; pointer-events: none; }
 :root[dir="rtl"] .books .rcard > .ic.rc-go { transform: scaleX(-1); }
 .books .rcard:has(> .rc-go) .rc-b > .t-title { padding-inline-end: 24px; }
+/* books-r2-1: the title is dir="auto", so «inline-end» followed the title's own direction: an Arabic title in the
+   English app got its 24px on the left and started inside the column. The room is kept on the UI's end side. */
+:root[dir="ltr"] .books .rcard:has(> .rc-go) .rc-b > .t-title { padding-inline: 0; padding-right: 24px; }
+:root[dir="rtl"] .books .rcard:has(> .rc-go) .rc-b > .t-title { padding-inline: 0; padding-left: 24px; }
 /* shelf-r7-4: a shelf book's sheet: the cover 86px wide (about 129px tall, the height of the title, author, stars and
    chips beside it; at 110px a 45px hole was left under them); a book read with the circle carries the list's gold
    👥 badge (24px) on the cover's lower corner */
