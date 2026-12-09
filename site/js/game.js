@@ -801,13 +801,12 @@
   // the page of where I am (G.place), as the reader opens it. 0 when nothing yet.
   G.myPlace = (book) => G.place(book).p;
   /* The page a button for portion w opens at (Today, the portion sheet, «خطة اللحاق», the reading quest): my place
-     when I'm already past the portion's end (round 44: never back into pages I read elsewhere), else the last page
-     read inside it (`inTo` false: not its very last page), else its first page. */
+     when I'm already past the portion's end (round 44: never back into pages I read elsewhere), else my place when it
+     is inside it (`inTo` false: not its very last page), else its first page. */
   G.resumeAt = (book, w, inTo = true) => {
     const here = G.myPlace(book);
     if (here > w.to) return here;
-    const last = (A.D.prog(book.id) || {}).last || 0;
-    return last >= w.from && (inTo ? last <= w.to : last < w.to) ? last : w.from;
+    return here >= w.from && (inTo ? here <= w.to : here < w.to) ? here : w.from;
   };
   /* Where Today's button, the home widget and the book page open a book, and whether they say «كمّل من ص N» (owner,
      2026-12-08: outside as inside, never back to a portion's start when I'm ahead or behind): where I am
