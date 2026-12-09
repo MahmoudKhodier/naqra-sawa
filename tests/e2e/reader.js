@@ -442,7 +442,7 @@ async function pickOpt(p, act, v) {
       });
       // the warning cuts in front of a message already on screen («اتحفظت ليك لوحدك»), after it slides away
       const warned = await p
-        .waitForFunction(() => [...document.querySelectorAll('.toast')].some((t) => /أطول من المسموح/.test(t.textContent)), null, { timeout: 4000 })
+        .waitForFunction(() => [...document.querySelectorAll('.toast')].some((t) => /اتقص آخر اللي لزقته/.test(t.textContent)), null, { timeout: 4000 })
         .then(() => true, () => false);
       assert(warned, 'no warning for a paste that does not fit');
       await closeSheets(p);
