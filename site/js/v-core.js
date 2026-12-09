@@ -1661,25 +1661,18 @@
       await D.saveProg(b.id, (c) => {
         got = whole(c);
         if (!got.length) return null; // marked meanwhile: nothing to write
-        const done = Object.assign({}, c.done), doneR = Object.assign({}, c.doneR), doneO = Object.assign({}, c.doneO), doneA = Object.assign({}, c.doneA);
-        let doneP = c.doneP || [];
         const fr = G.frontRead(b, c); // the front pages before my reading, not read here
-        for (const w of got) {
-          const tw = kept[w.id] || t; // read whole while the reader was open: that time
-          done[w.id] = tw;
-          doneR[w.id] = [w.from, w.to];
-          doneP = U.rangesAdd(doneP.concat([[w.from, w.to]]), []);
-          // read whole just now (seen not whole earlier in this session) and in the app (the front pages aside): its
-          // full points; read before (the first pass after the update, a phone back after days) or elsewhere: an
-          // outside mark (+20 only: no on time, no «الأول», no streak day, not today's quest), as it can't say when
-          const live = !!kept[w.id] || isLive(w);
-          const lo = fr && fr[1] >= w.from && fr[0] <= w.to ? Math.min(w.to, fr[1] + 1) : w.from;
-          if (!live || !G.readHere(c, { from: lo, to: w.to })) doneO[w.id] = 1;
-          doneA[w.id] = live ? tw : 'b' + tw; // the mark's own time (G.autoOf)
-        }
-        const o = { done, doneR, doneP, doneA };
-        if (Object.keys(doneO).length !== Object.keys(c.doneO || {}).length) o.doneO = doneO;
-        return o;
+        // read whole just now (seen not whole earlier in this session) and in the app (the front pages aside): its
+        // full points; read before (the first pass after the update, a phone back after days) or elsewhere: an
+        // outside mark (+20 only: no on time, no «الأول», no streak day, not today's quest), as it can't say when
+        const live = (w) => !!kept[w.id] || isLive(w);
+        return markPatch(c, got, (w) => kept[w.id] || t, { // read whole while the reader was open: that time
+          out: (w) => {
+            const lo = fr && fr[1] >= w.from && fr[0] <= w.to ? Math.min(w.to, fr[1] + 1) : w.from;
+            return !live(w) || !G.readHere(c, { from: lo, to: w.to });
+          },
+          auto: (w, tw) => (live(w) ? tw : 'b' + tw), // the mark's own time (G.autoOf)
+        });
       });
     } catch (e) {
       autoCool.set(b.id, Date.now() + 5 * 60e3);
