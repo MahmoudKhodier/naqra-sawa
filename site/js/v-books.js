@@ -1917,7 +1917,7 @@
       return `<label class="drop ab-drop" for="ab-file">${icon('upload')}<b>${L('اختار ملف PDF', 'Choose a PDF file', 'اختر ملف PDF')}</b><span class="ab-dnd">${L('أو اسحبه هنا', 'or drop it here', 'أو اسحبه هنا')}</span><input type="file" id="ab-file" accept="application/pdf,.pdf" hidden></label>
         <ul class="hints">
           ${priv ? `<li>${icon('lock')}${L('الملف بيفضل على موبايلك وبيفتح على طول، مش بيترفع على أي سيرفر، ومحدش غيرك يقدر يشوفه.', 'The file stays on your phone and opens right away. It is not uploaded anywhere, and only you can see it.', 'يبقى الملف على هاتفك ويُفتح فورًا، ولا يُرفع إلى أي خادم، ولا يراه أحد غيرك.')}</li>
-          <li>${icon('refresh')}${L('تقدّمك وملاحظاتك و«وقفت هنا» بيتحفظوا في حسابك ليك لوحدك، فتلاقيهم على أي جهاز.', 'Your progress, notes and place are saved in your account, for you only, so you find them on any device.', 'يُحفظ تقدّمك وملاحظاتك و«وقفت هنا» في حسابك لك وحدك، فتجدها على أي جهاز.')}</li>` : `<li>${canUpload ? `${icon('users')}${L('كل الحلقة تقدر تنزّله', 'The whole circle can download it', 'تستطيع الحلقة كلها تنزيله')}` : `${icon('info')}${L('الرفع مش متاح دلوقتي: كل واحد يفتح نسخته من جهازه.', 'Uploading is unavailable right now: everyone opens their own copy.', 'الرفع غير متاح الآن: يفتح كل عضو نسخته من جهازه.')}`}</li>`}
+          <li>${icon('refresh')}${L('تقدّمك وملاحظاتك و«وقفت هنا» بيتحفظوا في حسابك ليك لوحدك، فتلاقيهم على أي جهاز.', 'Your progress, notes and place are saved in your account, for you only, so you find them on any device.', 'يُحفظ تقدّمك وملاحظاتك و«وقفت هنا» في حسابك لك وحدك، فتجدها على أي جهاز.')}</li>` : canUpload ? '' : `<li>${icon('info')}${L('الرفع مش متاح دلوقتي', 'Uploading is unavailable right now', 'الرفع غير متاح الآن')}</li>`}
           <li class="usage" id="ab-usage"></li>
         </ul>`;
     }
@@ -2038,7 +2038,7 @@
           <label for="ab-author">${L('المؤلف', 'Author')}</label><input id="ab-author" maxlength="100" dir="auto" value="${esc(info.author)}">
         </div></div>
         <div class="form">
-          ${big && canUpload && !priv ? `<ul class="hints ab-big"><li>${icon('layers')}${L('أكبر من ٢٠ ميجا، فهيتقسّم أجزاء لوحده. الكتب الكبيرة قوي أسهل من كمبيوتر.', 'Over 20 MB, so it is split into parts by itself. Very large books are easier from a computer.', 'أكبر من ٢٠ ميغابايت، فسيُقسَّم إلى أجزاء تلقائيًا. والكتب الكبيرة جدًا أسهل من حاسوب.')}</li></ul>` : ''}
+          ${big && canUpload && !priv ? `<ul class="hints ab-big"><li>${icon('layers')}${L('أكبر من ٢٠ ميجا: هيتقسّم أجزاء لوحده', 'Over 20 MB: it is split into parts by itself', 'أكبر من ٢٠ ميغابايت: سيُقسَّم إلى أجزاء تلقائيًا')}</li></ul>` : ''}
           ${langSeg('ab-lang', ar ? 'ar' : 'en')}
           ${priv ? `<p class="my-note">${icon('lock')}<span>${privacyNote()} <span id="ab-where">${whereNote()}</span></span></p>
           <label class="my-up"><span class="my-up-t"><b>${L('احفظ نسخة على السيرفر عشان أفتحه من أي جهاز', 'Keep a copy on the server so I can open it on any device', 'احفظ نسخة على الخادم لأفتحه من أي جهاز')}</b><small class="muted">${canUpload ? L('في فولدر خاص بيك، محدش غيرك يقدر يفتحه. الملفات الكبيرة بتتقسّم أجزاء.', 'In a private folder of yours that nobody else can open. Big files are split into parts.', 'في مجلد خاص بك لا يستطيع أحد غيرك فتحه. وتُقسَّم الملفات الكبيرة إلى أجزاء.') : L('مش متاح دلوقتي.', 'Not available right now.', 'غير متاح الآن.')}</small></span><span class="switch"><input type="checkbox" id="ab-cloud" ${!canUpload ? 'disabled' : cloud ? 'checked' : ''}><i></i></span></label>
