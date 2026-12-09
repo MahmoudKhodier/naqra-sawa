@@ -154,7 +154,7 @@
       html: `<form id="ss-form" class="form">
         ${!old && !b && plans.length > 1 ? `<label for="ss-b">${L('الكتاب', 'Book', 'الكتاب')}</label><select id="ss-b">${plans.map((x) => `<option value="${esc(x.id)}"${x.id === book0.id ? ' selected' : ''}>${esc(x.title)}</option>`).join('')}</select>` : `<p class="ss-sbk">${V.cover(book0, 'xs')}<b dir="auto">${esc(book0.title)}</b></p>`}
         <div class="ss-dt"><span><label for="ss-day">${L('اليوم', 'Day', 'اليوم')}</label><input id="ss-day" type="date" required min="${U.today()}" value="${U.dkey(d0)}"></span><span><label for="ss-time">${L('الساعة', 'Time', 'الساعة')}</label><input id="ss-time" type="time" required value="${timeOf(d0)}"></span></div>
-        <small class="muted">${L('بتوقيت موبايلك؛ كل واحد هيشوفها بتوقيته', "In your phone's time; everyone sees it in their own", 'بتوقيت هاتفك؛ يراها كل عضو بتوقيته')}</small>
+        <small class="muted">${L('بتوقيت موبايلك', "In your phone's time", 'بتوقيت هاتفك')}</small>
         <label for="ss-url">${L('اللينك', 'Link', 'الرابط')}</label><input id="ss-url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" maxlength="300" required value="${esc(url0)}" placeholder="https://discord.gg/…">
         <small class="ss-err" id="ss-err" role="alert" hidden>${L('اللينك لازم يبدأ كده: <bdi>https://</bdi>', 'The link must start with <bdi>https://</bdi>', 'يجب أن يبدأ الرابط هكذا: <bdi>https://</bdi>')}</small>
         <label for="ss-w">${L('الورد', 'Portion', 'الورد')} <small class="muted">${L('(لو حابب)', '(optional)', '(اختياري)')}</small></label><select id="ss-w">${wOpts(book0)}</select>
@@ -203,7 +203,7 @@
           }
           api.close();
           if (!old && A.Use) A.Use.hit('sess.new');
-          U.toast(old ? L('اتعدّلت ✓', 'Updated ✓', 'عُدّلت ✓') : L('الجلسة اتعملت ✓ والحلقة هتشوفها في المجلس', 'Session made ✓ — the circle will see it in the Majlis', 'أُنشئت الجلسة ✓ وستراها الحلقة في المجلس'));
+          U.toast(old ? L('اتعدّلت ✓', 'Updated ✓', 'عُدّلت ✓') : L('الجلسة اتعملت ✓', 'Session made ✓', 'أُنشئت الجلسة ✓'));
         });
       },
     });
