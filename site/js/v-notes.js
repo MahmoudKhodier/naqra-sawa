@@ -485,8 +485,8 @@
     const w = !n.page && n.wid && S.books.get(n.b) ? G.wirds(S.books.get(n.b)).find((x) => x.id === n.wid) : null;
     const page = n.page || (w && w.from) || 0;
     const wait = page
-      ? L(`مستنياك لما توصل ص ${L.num(page)} — من غير حرق 👀`, `Waiting for you at p. ${page} — no spoilers 👀`, `بانتظارك حين تصل ص ${L.num(page)} — بلا حرق 👀`)
-      : L('مستنياك لما توصل للورد ده — من غير حرق 👀', 'Waiting for you to reach this portion — no spoilers 👀', 'بانتظارك حين تصل إلى هذا الورد — بلا حرق 👀');
+      ? L(`تبان لما توصل ص ${L.num(page)}`, `Opens at p. ${page}`, `تظهر حين تصل ص ${L.num(page)}`)
+      : L('تبان لما توصل للورد ده', 'Opens when you reach this portion', 'تظهر حين تصل إلى هذا الورد');
     const where = page ? (w ? L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`) : `${L('ص', 'p.')} ${L.num(page)}`) : '';
     const head = opts.meta === 'news'
       ? V.newsHead({ by: n.by, line: `<span class="nc-k">${V.kindLabel(n.kind)}</span>${where ? ` <span>${where}</span>` : ''}`, at: n.at, book: opts.showBook && book })

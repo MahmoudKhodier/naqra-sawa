@@ -323,7 +323,7 @@ const inkCards = (p) =>
       const sara = cards.find((x) => x.who === 'سارة' && !x.locked);
       assert(sara && sara.sub.startsWith('Handwriting') && sara.sub.includes('p. 5, 8'), 'English card: ' + JSON.stringify(sara));
       const lock = cards.find((x) => x.locked);
-      assert(lock && /Waiting for you at p\. 30/.test(lock.lock) && lock.sub.startsWith('Handwriting'), 'English lock: ' + JSON.stringify(lock));
+      assert(lock && /Opens at p\. 30/.test(lock.lock) && lock.sub.startsWith('Handwriting'), 'English lock: ' + JSON.stringify(lock));
       await a.click('[data-act="news-filt"]');
       const chip = await a.$eval('.feed-k [data-k="ink"]', (e) => e.textContent.replace(/\s+/g, ' ').trim());
       assert(/^Handwriting ?5$/.test(chip), 'chip: ' + chip);
