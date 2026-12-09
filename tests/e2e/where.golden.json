@@ -1440,6 +1440,104 @@
    "page": null
   }
  },
+ "plan-outbox-read-on-offline": {
+  "myPlace": 24,
+  "openAt": {
+   "p": 24,
+   "cont": true
+  },
+  "resumeAt": [
+   24,
+   24
+  ],
+  "myCurrent": {
+   "id": "w3",
+   "n": 3,
+   "from": 9,
+   "to": 12
+  },
+  "readPct": 0.225,
+  "readTo": 9,
+  "count": {
+   "of": "w3",
+   "seen": 1,
+   "seenOut": 1,
+   "readRanges": 1
+  },
+  "reach": 10,
+  "forecastLeft": 31,
+  "circlePlace": {
+   "k": 2,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ٣ • ص ٩–١٢",
+   "short": "الورد ٣ • ١ من ٤",
+   "pct": 25,
+   "done": false,
+   "progress": "١ من ٤ صفحات",
+   "page": 24,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٢٤",
+   "page": 24,
+   "status": "فاضل ٣ صفحات"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ٢٤",
+   "page": 24
+  }
+ },
+ "plan-outbox-moved-back-by-hand": {
+  "myPlace": 15,
+  "openAt": {
+   "p": 15,
+   "cont": true
+  },
+  "resumeAt": [
+   15,
+   15
+  ],
+  "myCurrent": {
+   "id": "w3",
+   "n": 3,
+   "from": 9,
+   "to": 12
+  },
+  "readPct": 0.225,
+  "readTo": 9,
+  "count": {
+   "of": "w3",
+   "seen": 1,
+   "seenOut": 1,
+   "readRanges": 1
+  },
+  "reach": 10,
+  "forecastLeft": 31,
+  "circlePlace": {
+   "k": 2,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ٣ • ص ٩–١٢",
+   "short": "الورد ٣ • ١ من ٤",
+   "pct": 25,
+   "done": false,
+   "progress": "١ من ٤ صفحات",
+   "page": 15,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ١٥",
+   "page": 15,
+   "status": "فاضل ٣ صفحات"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ١٥",
+   "page": 15
+  }
+ },
  "plan-place-past-book-plan-end": {
   "myPlace": 36,
   "openAt": {

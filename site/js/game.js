@@ -794,7 +794,8 @@
     const id = book && (book.id || book);
     const pl = (id && S.priv && S.priv.place && S.priv.place[id]) || null;
     if (saved) return pl && pl.p ? placeView(pl) : null;
-    const last = (id && ((A.D.prog(id) || {}).last || +U.store.get('last:' + id, 0))) || 0;
+    // reading waiting on this phone to be sent (offline) counts already, as it will once sent
+    const last = (id && (A.D.outboxLast(id, (A.D.prog(id) || {}).last || 0) || +U.store.get('last:' + id, 0))) || 0;
     return pl && pl.p && !(last > pl.p + 2) ? placeView(pl) : { p: last, y: null, x: null, by: 'last', at: '' };
   };
   // the page of where I am (G.place), as the reader opens it. 0 when nothing yet.

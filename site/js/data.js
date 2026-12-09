@@ -584,6 +584,28 @@
   D.outboxCount = (key) => (U.store.get(key || obxKey(), []) || []).reduce((t, e) => t + Math.max(e.n || 0, (e.seen && e.seen.length) || 0), 0);
   D.outboxHas = (b, p) => U.store.get(obxKey(), []).some((e) => e.b === b && e.seen && e.seen.includes(p));
   D.outboxSeen = (b) => new Set(U.store.get(obxKey(), []).flatMap((e) => (e.b === b && e.seen) || [])); // a book's pages waiting here
+  /* Where reading goes on once what waits here is sent: `last` (prog.last) taken through the book's entries in order,
+     the way sendOutbox will (a move by hand as it is, back too; else the furthest). G.place reads it on every draw,
+     so the box is parsed again only when its text changed (nearly always empty). */
+  let obxMemo = { raw: null, by: new Map() };
+  D.outboxLast = (b, last) => {
+    let raw = null;
+    try {
+      raw = localStorage.getItem('qs:' + obxKey());
+    } catch (e) {}
+    if (!raw || raw === '[]') return last;
+    if (raw !== obxMemo.raw) {
+      const by = new Map();
+      let list = [];
+      try {
+        list = JSON.parse(raw) || [];
+      } catch (e) {}
+      for (const e of list) if (e && e.last) (by.get(e.b) || by.set(e.b, []).get(e.b)).push([e.last, !!e.mv]);
+      obxMemo = { raw, by };
+    }
+    for (const [l, mv] of obxMemo.by.get(b) || []) last = mv ? l : Math.max(last || 0, l);
+    return last;
+  };
   let obxRun = null;
   async function sendOutbox() {
     const key = obxKey();

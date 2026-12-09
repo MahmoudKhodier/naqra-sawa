@@ -65,6 +65,7 @@ async function until(p, what, fn, arg, timeout = 15000) {
      book), ids w1, w2, …; portion i (0-based) is due `i - cur` days from today (cur = today's portion).
    range: «صفحات الكتاب» {from, to}.
    prog: the progress doc (null: none). place: priv.place for the book (null: none). local: this phone's `last:<book>`.
+   outbox: reading waiting on this phone to be sent (offline), entries of this book ({seen, last, mv?, n}).
    A string '@d' is today + d days at noon (ISO); '@d:h' at hour h. '%today' is today's date key. */
 const P10 = { size: 4, cur: 2 }; // 10 portions of 4 pages, today's is w3 (pp. 9–12)
 const P10L = { size: 4, cur: 5 }; // the same, today's is w6 (pp. 21–24): a late joiner's book
@@ -104,6 +105,9 @@ const STATES = [
   { name: 'plan-big-portions-half-read', book: 'c', plan: P4, prog: { seen: [[1, 15]], done: done('w1'), doneR: doneR(10, 'w1'), doneP: [[1, 10]], last: 15 }, place: { p: 15, y: 0.5, at: '@0', manual: false } },
   { name: 'plan-range-1-36-middle', book: 'c', plan: { size: 4, cur: 2, from: 1, to: 36 }, range: R36, prog: { seen: [[1, 10]], done: done('w1', 'w2'), doneR: doneR(4, 'w1', 'w2'), doneP: [[1, 8]], last: 10 }, place: { p: 10, y: 0.5, at: '@0', manual: false } },
   { name: 'plan-range-from-3-fresh', book: 'c', plan: { size: 4, cur: 0, from: 3, to: 38 }, range: { from: 3, to: 38 }, prog: { seen: [], done: {}, last: 1 } },
+  // read on offline (fix of bug 9): pp. 10–24 and `last` 24 wait in the outbox; then a move back by hand to 15 (mv)
+  { name: 'plan-outbox-read-on-offline', book: 'c', plan: P10, prog: { seen: [[1, 9]], done: done('w1', 'w2'), doneR: doneR(4, 'w1', 'w2'), doneP: [[1, 8]], last: 10 }, place: { p: 10, y: 0.05, at: '@0', manual: false }, outbox: [{ seen: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24], last: 24, n: 15 }] },
+  { name: 'plan-outbox-moved-back-by-hand', book: 'c', plan: P10, prog: { seen: [[1, 9]], done: done('w1', 'w2'), doneR: doneR(4, 'w1', 'w2'), doneP: [[1, 8]], last: 10 }, place: { p: 10, y: 0.05, at: '@0', manual: false }, outbox: [{ seen: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24], last: 24, n: 15 }, { seen: [], last: 15, mv: 1 }] },
   { name: 'plan-place-past-book-plan-end', book: 'c', plan: { size: 4, cur: 2, from: 1, to: 32 }, prog: { seen: [[1, 36]], done: done('w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7'), doneR: doneR(4, 'w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7'), doneP: [[1, 28]], last: 36 }, place: { p: 36, y: 0.5, at: '@0', manual: false } },
   // a circle book with no plan
   { name: 'noplan-fresh', book: 'c', plan: null, prog: { seen: [], done: {}, last: 1 } },
@@ -184,6 +188,7 @@ function runState([st, ids]) {
   else delete place[id];
   S.priv = Object.assign({}, S.priv, { place });
   U.store.set('last:' + id, st.local || 0);
+  U.store.set(D.outboxKey(), (st.outbox || []).map((e) => Object.assign({ b: id, day: td }, e)));
   S.ver++;
 
   const b = D.book(id);
@@ -253,6 +258,7 @@ function runState([st, ids]) {
     out.bookPage = bb ? { button: txt(bb), page: bb.dataset.p ? +bb.dataset.p : null } : null;
   } else out.bookPage = null;
   V.go('home');
+  U.store.set(D.outboxKey(), []); // nothing left for the outbox's own timer to send (writes are blocked) meanwhile
   return JSON.parse(JSON.stringify(out));
 }
 

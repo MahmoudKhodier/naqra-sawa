@@ -162,7 +162,7 @@ const planOf = (size, ends) =>
       return ctx.books.join(', ');
     });
 
-    await suspect('Suspect 1: read p. 10 → 25 with no network, close: Today and the reader go on from about p. 25, not back at p. 10', async () => {
+    await step('Suspect 1 (bug 9, fixed): read p. 10 → 25 with no network, close: Today and the reader go on from about p. 25, not back at p. 10', async () => {
       const id = ctx.books[0];
       // where I am: «وقفت هنا» on p. 10 (pages 1–9 read), saved; the book's file on this phone (opened once online)
       await a.evaluate((id) => window.A.D.saveProg(id, (c) => ({ seen: window.A.U.rangesAdd((c.seen || []).concat([[1, 9]]), []), last: 10 })), id);
@@ -206,9 +206,50 @@ const planOf = (size, ends) =>
       await T(1500);
       const healed = await heroBtn(a);
       const said = `offline, read to p. ${inBook}; after closing: last ${w1.last}, this phone's last: ${w1.local}, place ${w1.place && w1.place.p}, G.myPlace ${w1.myPlace}; Today «${today.t}» (p. ${today.p}); the reader reopened at p. ${reopened}; outbox ${JSON.stringify(outbox)}; back online Today says «${healed.t}» (p. ${healed.p})`;
+      assert(outbox.some((e) => e.last >= 24), 'nothing waiting in the outbox: ' + said);
+      assert(w1.myPlace >= 24, 'G.myPlace offline: ' + said);
+      assert(today.p >= 24 && today.t.includes('كمّل من ص'), 'Today offline: ' + said);
+      assert(reopened >= 24, 'the reader offline: ' + said);
+      assert(healed.p >= 24 && healed.t.includes('كمّل من ص'), 'Today back online: ' + said);
       ctx.s1 = 1;
-      return { bug: today.p < 20 || reopened < 20, said };
+      return said;
     }, ['books']);
+    if (a) await a.context().setOffline(false).catch(() => {});
+
+    await step('Suspect 1, a move back by hand offline: read on to p. 25, put «وقفت هنا» back on p. 15, close: Today goes on from p. 15, also once sent', async () => {
+      const id = ctx.books[0];
+      await a.context().setOffline(true);
+      await until(a, 'offline', () => navigator.onLine === false);
+      await heroBtn(a);
+      await a.click('.hero .btn.cta[data-act="read"]');
+      await until(a, 'reader open', () => window.A.R.isOpen(), null, 30000);
+      await T(1000);
+      for (let i = 0; i < 10 && !(await a.$('.pg[data-p="15"] .pill-edge')); i++) {
+        await a.evaluate(() => window.A.R.goTo(15));
+        await T(600);
+      }
+      assert(await a.$('.pg[data-p="15"] .pill-edge'), 'no «وقفت هنا» dots on p. 15');
+      await a.evaluate(() => document.querySelector('.pg[data-p="15"] .pill-edge').click());
+      await T(800);
+      await a.evaluate(() => window.A.R.close());
+      await until(a, 'closed', () => !window.A.R.isOpen());
+      await T(2500);
+      const w1 = await where(a, id);
+      const outbox = await a.evaluate(() => window.A.U.store.get(window.A.D.outboxKey(), []).map((e) => ({ last: e.last, mv: e.mv })));
+      const today = await heroBtn(a);
+      await a.context().setOffline(false);
+      await until(a, 'online', () => navigator.onLine !== false);
+      await a.evaluate(() => window.A.D.flushOutbox());
+      await until(a, 'the outbox sent', () => !window.A.U.store.get(window.A.D.outboxKey(), []).length, null, 30000);
+      await T(1500);
+      const sent = await where(a, id);
+      const healed = await heroBtn(a);
+      const said = `offline: last ${w1.last}, place ${w1.place && w1.place.p}, G.myPlace ${w1.myPlace}, outbox ${JSON.stringify(outbox)}, Today «${today.t}»; sent: last ${sent.last}, G.myPlace ${sent.myPlace}, Today «${healed.t}»`;
+      assert(outbox.some((e) => e.last === 15 && e.mv), 'the move is not waiting: ' + said);
+      assert(w1.myPlace === 15 && today.p === 15 && today.t.includes('كمّل من ص ١٥'), 'offline: ' + said);
+      assert(sent.last === 15 && healed.p === 15 && healed.t.includes('كمّل من ص ١٥'), 'once sent: ' + said);
+      return said;
+    }, ['s1']);
     if (a) await a.context().setOffline(false).catch(() => {});
 
     await suspect('Suspect 2: the reader\'s «خلّصته» banner at the end of portion 1 (pp. 1–10), then closing: the place stays at its end and Today goes on at p. 11', async () => {
