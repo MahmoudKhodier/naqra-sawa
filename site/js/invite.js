@@ -232,13 +232,13 @@
       cls: book ? 'inv-s inv-book' : 'inv-s',
       html: `<div class="inv-card" id="inv-card"><div class="inv-ph"></div></div>
         <p class="muted">${book
-          ? L(`ابعت الكارت واللينك. اللي يفتحه يدخل بإيميله، ينضم للحلقة ويفتح على ${esc(bt)} على طول.`, `Send the card and the link. Whoever opens it signs in with their email, joins the circle and lands right on “${esc(book.title)}”.`, `أرسل البطاقة والرابط. من يفتحه يدخل ببريده، وينضم إلى الحلقة ويفتح على ${esc(bt)} مباشرة.`)
-          : L('ابعت الكارت واللينك. اللي يفتحه يدخل بإيميله وينضم للحلقة على طول.', 'Send the card and the link. Whoever opens it signs in with their email and joins straight away.', 'أرسل البطاقة والرابط. من يفتحه يدخل ببريده وينضم إلى الحلقة مباشرة.')}</p>
+          ? L(`اللي يفتح اللينك يدخل الحلقة على ${esc(bt)} على طول.`, `Whoever opens the link joins and lands on “${esc(book.title)}”.`, `من يفتح الرابط يدخل الحلقة على ${esc(bt)} مباشرة.`)
+          : L('اللي يفتح اللينك يدخل الحلقة على طول.', 'Whoever opens the link joins straight away.', 'من يفتح الرابط يدخل الحلقة مباشرة.')}</p>
         <div class="row-btns foot"><button class="btn" data-share-card>${icon('share')}${L('ابعت الكارت واللينك', 'Send card and link', 'أرسل البطاقة والرابط')}</button>${navigator.share ? `<button class="btn ghost" data-share>${L('اللينك بس', 'Link only', 'الرابط فقط')}</button>` : ''}<button class="btn ghost" data-copy>${icon('copy')}${L('انسخ اللينك', 'Copy link', 'انسخ الرابط')}</button></div>
         <div class="inv-alt">
           <p class="inv-code"><span>${L('أو قولهم الكود', 'Or tell them the code', 'أو أخبرهم بالرمز')}</span><b class="code" dir="ltr">${esc(c.invite_code)}</b></p>
           <code id="inv-url" dir="ltr">${esc(link)}</code>
-          ${canAdmin ? `<button class="lnk sm" data-reset>${L('اعمل لينك جديد (القديم يبطل)', 'Make a new link (the old one stops working)', 'أنشئ رابطًا جديدًا (يتوقف القديم)')}</button>` : ''}
+          ${canAdmin ? `<button class="lnk sm" data-reset>${L('اعمل لينك جديد', 'Make a new link', 'أنشئ رابطًا جديدًا')}</button>` : ''}
         </div>`,
       onMount: (body) => {
         V.inviteCard(c, book).then((blob) => {
