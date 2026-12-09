@@ -1439,29 +1439,25 @@
     try {
       await D.saveProg(bookId, (c) => {
         xp = 0;
-        const done = Object.assign({}, c.done), doneR = Object.assign({}, c.doneR), doneO = Object.assign({}, c.doneO);
-        let doneP = c.doneP || [];
-        for (const w of plan.whole) {
-          if (done[w.id]) continue;
-          done[w.id] = t;
-          doneR[w.id] = [w.from, w.to];
-          doneP = U.rangesAdd(doneP.concat([[w.from, w.to]]), []);
+        const o = markPatch(c, plan.whole.filter((w) => !(c.done || {})[w.id]), t, {
+          allO: true,
           // not read here: an outside mark (no «first», on-time or streak day)
-          if (!G.readHere(c, w)) doneO[w.id] = 1;
-          xp += G.XP.wird + (doneO[w.id] ? 0 : (day <= w.due ? G.XP.onTime : 0) + (firsts.get(w.id) ? G.XP.first : 0));
-        }
+          out: (w) => !G.readHere(c, w),
+          each: (w, doneO) => {
+            xp += G.XP.wird + (doneO[w.id] ? 0 : (day <= w.due ? G.XP.onTime : 0) + (firsts.get(w.id) ? G.XP.first : 0));
+          },
+        });
         // only pages not held anywhere yet (another device may have saved some meanwhile)
         let add = plan.out;
         for (const r of G.readRanges(book, c)) add = U.rangesRemove(add, r[0], r[1]);
         pages = U.rangesCount(add);
         if (opt.undo) {
           // what this mark adds, for «رجّعها»: the portions it marks, their pages new to doneP, the pages read outside
-          let dp = doneP;
+          let dp = o.doneP;
           for (const r of c.doneP || []) dp = U.rangesRemove(dp, r[0], r[1]);
           const ids = plan.whole.filter((w) => !(c.done || {})[w.id]).map((w) => w.id);
           snap = ids.length || add.length ? { ids, doneP: dp, pages: add, rng: Object.fromEntries(plan.whole.map((w) => [w.id, [w.from, w.to]])), p: opt.p || 0 } : null;
         }
-        const o = { done, doneR, doneP, doneO };
         if (pages) {
           o.outP = U.rangesAdd((c.outP || []).concat(add), []);
           o['outP@' + day] = U.rangesAdd((c['outP@' + day] || []).concat(add), []);
