@@ -211,32 +211,34 @@ const planOf = (size, ends) =>
     }, ['books']);
     if (a) await a.context().setOffline(false).catch(() => {});
 
-    await suspect('Suspect 2: the reader\'s «خلّصته» banner at the end of portion 1 (pp. 1–10), then closing: the place stays at its end and Today goes on at p. 11', async () => {
-      const id = ctx.books[1];
-      await b.evaluate((id) => window.A.R.open(id, { page: 7, read: true }), id);
-      await opened(b, 7);
-      await readOn(b, 7, 9);
-      await until(b, '5 s on p. 9', () => (window.A.R._state().dwell[9] || 0) >= 5, null, 20000);
-      // scroll on a little at a time, as a reader does, until the banner comes (p. 10 shows at the foot of the screen)
-      const banner = () => b.evaluate(() => { const e = document.querySelector('#rd-prompt'); return !!e && !e.hidden && /الورد ١/.test(e.textContent) && !!e.querySelector('[data-act="wird-done"]'); });
+    // (bug 10, fixed: savePlace keeps a place at the end of a portion I marked done while I'm still inside it)
+    /* Read on to page `to` - 1, then scroll a little at a time, as a reader does, until the banner «وصلت لآخر الورد n»
+       comes (page `to` shows at the foot of the screen), and tap its «خلّصته». */
+    const bannerMark = async (id, n, to) => {
+      const re = new RegExp('الورد ' + n.toLocaleString('ar-EG'));
+      const banner = () => b.evaluate((src) => { const e = document.querySelector('#rd-prompt'); return !!e && !e.hidden && new RegExp(src).test(e.textContent) && !!e.querySelector('[data-act="wird-done"]'); }, re.source);
       let pos = null;
       for (let i = 0; i < 60 && !(await banner()); i++) {
-        pos = await b.evaluate(() => {
+        pos = await b.evaluate((to) => {
           const sc = document.getElementById('rd-scroll');
-          sc.scrollBy(0, 40);
-          return { top10: Math.round(document.querySelector('.pg[data-p="10"]').getBoundingClientRect().top - sc.getBoundingClientRect().top), h: sc.clientHeight };
-        });
+          if (document.querySelector('.rd.paged')) window.A.R.goTo(to);
+          else sc.scrollBy(0, 40);
+          const pg = document.querySelector(`.pg[data-p="${to}"]`);
+          return { top: pg ? Math.round(pg.getBoundingClientRect().top - sc.getBoundingClientRect().top) : null, h: sc.clientHeight };
+        }, to);
         await T(250);
       }
-      await until(b, 'the banner «وصلت لآخر الورد ١»', () => { const e = document.querySelector('#rd-prompt'); return !!e && !e.hidden && /الورد ١/.test(e.textContent) && !!e.querySelector('[data-act="wird-done"]'); }, null, 5000).catch(async (e) => {
-        const s = await b.evaluate(() => { const r = document.querySelector('#rd-prompt'); const st = window.A.R._state(); return { prompt: r && { hidden: r.hidden, t: r.textContent }, cur: st.cur, front: st.front, browsing: st.browsing, onScreen: st.spread.pages, w: (window.A.G.myCurrent(window.A.S.books.get(window.A.R.current().bookId)) || {}).id }; });
+      await until(b, 'the banner «وصلت لآخر الورد ' + n + '»', (src) => { const e = document.querySelector('#rd-prompt'); return !!e && !e.hidden && new RegExp(src).test(e.textContent) && !!e.querySelector('[data-act="wird-done"]'); }, re.source, 5000).catch(async (e) => {
+        const s = await b.evaluate(() => { const r = document.querySelector('#rd-prompt'); const st = window.A.R._state(); return { prompt: r && { hidden: r.hidden, t: r.textContent }, cur: st.cur, front: st.front, browsing: st.browsing, onScreen: st.spread.pages }; });
         throw new Error(e.message + ' ' + JSON.stringify(Object.assign(s, { pos })));
       });
       const before = await b.evaluate(() => ({ cur: window.A.R.current().page, front: window.A.R._state().front }));
       await b.click('#rd-prompt [data-act="wird-done"]');
-      await until(b, 'portion 1 done', (id) => !!(((window.A.D.prog(id) || {}).done || {}).w1), id);
-      await until(b, 'the place moved to its end', (id) => ((window.A.S.priv.place || {})[id] || {}).p === 10, id).catch(() => {});
-      const marked = await where(b, id);
+      await until(b, 'portion ' + n + ' done', ([id, w]) => !!(((window.A.D.prog(id) || {}).done || {})[w]), [id, 'w' + n]);
+      await until(b, 'the place moved to its end', ([id, to]) => ((window.A.S.priv.place || {})[id] || {}).p === to, [id, to]).catch(() => {});
+      return { pos, before, marked: await where(b, id) };
+    };
+    const closeBook = async (id) => {
       await T(800);
       await closeAll(b);
       const atClose = await b.evaluate(() => ({ cur: window.A.R.current().page, front: window.A.R._state().front }));
@@ -247,10 +249,59 @@ const planOf = (size, ends) =>
       await b.evaluate(([id]) => window.A.U.store.set('homeBook:' + window.A.P.circle().id, id), [id]);
       const today = await heroBtn(b);
       const sv = await onServer(env, id, ctx.bUid);
-      const said = `p. 10 at ${pos ? pos.top10 : '?'}px of ${pos ? pos.h : '?'}px; at the banner p. ${before.cur} (front ${before.front}); after «خلّصته» place ${marked.place && marked.place.p}; at closing p. ${atClose.cur} (front ${atClose.front}); after closing place ${after.place && after.place.p} (server ${sv.place && sv.place.p}), last ${after.last}; Today «${today.t}» (p. ${today.p})`;
+      return { atClose, after, today, sv };
+    };
+    await step('Suspect 2: the reader\'s «خلّصته» banner at the end of portion 1 (pp. 1–10), then closing: the place stays at its end and Today goes on at p. 11', async () => {
+      const id = ctx.books[1];
+      await b.evaluate((id) => window.A.R.open(id, { page: 7, read: true }), id);
+      await opened(b, 7);
+      await readOn(b, 7, 9);
+      await until(b, '5 s on p. 9', () => (window.A.R._state().dwell[9] || 0) >= 5, null, 20000);
+      const { pos, before, marked } = await bannerMark(id, 1, 10);
+      const { atClose, after, today, sv } = await closeBook(id);
+      const said = `p. 10 at ${pos ? pos.top : '?'}px of ${pos ? pos.h : '?'}px; at the banner p. ${before.cur} (front ${before.front}); after «خلّصته» place ${marked.place && marked.place.p}; at closing p. ${atClose.cur} (front ${atClose.front}); after closing place ${after.place && after.place.p} (server ${sv.place && sv.place.p}), last ${after.last}; Today «${today.t}» (p. ${today.p})`;
       ctx.s2 = 1;
-      return { bug: today.p !== 11 || !(after.place && after.place.p >= 10), said };
+      assert(after.place && after.place.p === 10 && sv.place && sv.place.p === 10, 'the place: ' + said);
+      assert(today.p === 11 && today.t.includes('كمّل من ص ١١'), 'Today: ' + said);
+      return said;
     }, ['books']);
+
+    await step('Suspect 2, reading on: «خلّصته» at the banner of portion 2 (pp. 11–20), read on to p. 22, close: the place is p. 22', async () => {
+      const id = ctx.books[1];
+      await b.evaluate((id) => window.A.R.open(id, { page: 17, read: true }), id);
+      await opened(b, 17);
+      await readOn(b, 17, 19);
+      await until(b, '5 s on p. 19', () => (window.A.R._state().dwell[19] || 0) >= 5, null, 20000);
+      const { before } = await bannerMark(id, 2, 20);
+      await readOn(b, before.cur, 22);
+      await until(b, '3 s on p. 22', () => (window.A.R._state().dwell[22] || 0) >= 3, null, 20000);
+      const { after, today, sv } = await closeBook(id);
+      const said = `at the banner p. ${before.cur} (front ${before.front}); after closing place ${after.place && after.place.p} (server ${sv.place && sv.place.p}); Today «${today.t}» (p. ${today.p})`;
+      assert(after.place && after.place.p === 22 && sv.place && sv.place.p === 22, 'the place: ' + said);
+      assert(today.p === 22, 'Today: ' + said);
+      return said;
+    }, ['s2']);
+
+    await step('Suspect 2, page by page: «خلّصته» at the banner of portion 3 (pp. 21–30) right after turning to p. 30, close: Today goes on at p. 31', async () => {
+      const id = ctx.books[1];
+      const paged = (on) => b.evaluate((on) => { const { U, R } = window.A; U.store.set('readerPrefs', Object.assign({}, U.store.get('readerPrefs', {}), { paged: on })); R.setPagedPref(on, on ? 'paged' : 'scroll'); }, on);
+      await paged(true);
+      try {
+        await b.evaluate((id) => window.A.R.open(id, { page: 28, read: true }), id);
+        await opened(b, 28);
+        await until(b, 'page by page', () => !!document.querySelector('.rd.paged'), null, 5000);
+        await readOn(b, 28, 29);
+        await until(b, '5 s on p. 29', () => (window.A.R._state().dwell[29] || 0) >= 5, null, 20000);
+        const { before, marked } = await bannerMark(id, 3, 30);
+        const { atClose, after, today, sv } = await closeBook(id);
+        const said = `at the banner p. ${before.cur} (front ${before.front}); after «خلّصته» place ${marked.place && marked.place.p}; at closing p. ${atClose.cur} (front ${atClose.front}); after closing place ${after.place && after.place.p} (server ${sv.place && sv.place.p}); Today «${today.t}» (p. ${today.p})`;
+        assert(after.place && after.place.p === 30 && sv.place && sv.place.p === 30, 'the place: ' + said);
+        assert(today.p === 31 && today.t.includes('كمّل من ص ٣١'), 'Today: ' + said);
+        return said;
+      } finally {
+        await paged(false);
+      }
+    }, ['s2']);
 
     // (bug 11, fixed: reconcileMine works its patch out inside the save queue)
     await step('Suspect 3: a plan change lands while a new «خلّصته» waits behind another save (slow network): the mark stays', async () => {

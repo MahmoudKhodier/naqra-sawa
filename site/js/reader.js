@@ -3927,6 +3927,16 @@
   /* On leaving (close, app to the background): remember the line you were reading — unless you were only
      looking around, or you put the line yourself on this page. */
   const prog0 = (id) => (D.prog(id) || {}).last || 0;
+  // page `end` is the end of a portion I marked done (its pages as marked) and page p is inside that portion
+  const markedEnd = (end, p) => {
+    const pr = D.prog(st.bookId);
+    const done = (pr && pr.done) || {};
+    return G.wirds(st.book).some((w) => {
+      if (!done[w.id]) return false;
+      const r = (pr.doneR && pr.doneR[w.id]) || [w.from, w.to];
+      return r[1] === end && p >= r[0];
+    });
+  };
   function savePlace() {
     if (!st || st.browsing || !D.canWrite()) return;
     if (st.noteVisit && st.front === st.front0) return; // only visited a note: «وقفت هنا» stays where it was
@@ -3949,6 +3959,9 @@
     if (old && old.manual && old.p === p) return;
     // a «وقفت هنا» put by hand further on (read elsewhere, or on another device) stays, unless I moved it myself here
     if (old && old.manual && old.p > p && !(st.moved && st.moved.place)) return;
+    // so does a place at the end of a portion I marked done when I'm still inside that portion: «خلّصته» from the
+    // banner comes while the line a third down is on the page before, and a look back never moves my place
+    if (old && old.p > p && !(st.moved && st.moved.place) && markedEnd(old.p, p)) return;
     if (old && old.p === p && Math.abs((old.y || 0) - y) < 0.01 && (x == null ? old.x == null : Math.abs((old.x || 0) - x) < 0.01)) return;
     if (st.moved) st.moved = Object.assign({}, st.moved, { place: false }); // used up
     // a place moved on purpose («كمّل من هنا») stays one while it stays on that page
