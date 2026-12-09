@@ -1910,14 +1910,13 @@
         });
       },
     });
-    const whereNote = () => (cloud ? L('وهيتحفظ منه نسخة في فولدر خاص بيك على السيرفر.', 'A copy is kept in your private folder on the server.', 'وتُحفظ منه نسخة في مجلد خاص بك على الخادم.') : L('الملف بيفضل على موبايلك ده بس.', 'The file stays on this phone only.', 'ويبقى الملف على هاتفك هذا فقط.'));
+    const whereNote = () => (cloud ? L('ونسخة منه على السيرفر.', 'A copy is kept on the server.', 'ونسخة منه على الخادم.') : L('والملف على موبايلك ده بس.', 'The file stays on this phone only.', 'والملف على هاتفك هذا فقط.'));
     function pickHtml() {
       // the box says only «اختار ملف PDF» (dropping a file is offered where a mouse can: .ab-dnd); one line on who
       // sees the book; the 20 MB note waits for a file that big (formHtml)
       return `<label class="drop ab-drop" for="ab-file">${icon('upload')}<b>${L('اختار ملف PDF', 'Choose a PDF file', 'اختر ملف PDF')}</b><span class="ab-dnd">${L('أو اسحبه هنا', 'or drop it here', 'أو اسحبه هنا')}</span><input type="file" id="ab-file" accept="application/pdf,.pdf" hidden></label>
         <ul class="hints">
-          ${priv ? `<li>${icon('lock')}${L('الملف بيفضل على موبايلك وبيفتح على طول، مش بيترفع على أي سيرفر، ومحدش غيرك يقدر يشوفه.', 'The file stays on your phone and opens right away. It is not uploaded anywhere, and only you can see it.', 'يبقى الملف على هاتفك ويُفتح فورًا، ولا يُرفع إلى أي خادم، ولا يراه أحد غيرك.')}</li>
-          <li>${icon('refresh')}${L('تقدّمك وملاحظاتك و«وقفت هنا» بيتحفظوا في حسابك ليك لوحدك، فتلاقيهم على أي جهاز.', 'Your progress, notes and place are saved in your account, for you only, so you find them on any device.', 'يُحفظ تقدّمك وملاحظاتك و«وقفت هنا» في حسابك لك وحدك، فتجدها على أي جهاز.')}</li>` : canUpload ? '' : `<li>${icon('info')}${L('الرفع مش متاح دلوقتي', 'Uploading is unavailable right now', 'الرفع غير متاح الآن')}</li>`}
+          ${priv ? `<li>${icon('lock')}${L('الملف بيفضل على موبايلك، ومحدش غيرك يشوفه', 'The file stays on your phone, and only you see it', 'يبقى الملف على هاتفك، ولا يراه أحد غيرك')}</li>` : canUpload ? '' : `<li>${icon('info')}${L('الرفع مش متاح دلوقتي', 'Uploading is unavailable right now', 'الرفع غير متاح الآن')}</li>`}
           <li class="usage" id="ab-usage"></li>
         </ul>`;
     }
@@ -2041,7 +2040,7 @@
           ${big && canUpload && !priv ? `<ul class="hints ab-big"><li>${icon('layers')}${L('أكبر من ٢٠ ميجا: هيتقسّم أجزاء لوحده', 'Over 20 MB: it is split into parts by itself', 'أكبر من ٢٠ ميغابايت: سيُقسَّم إلى أجزاء تلقائيًا')}</li></ul>` : ''}
           ${langSeg('ab-lang', ar ? 'ar' : 'en')}
           ${priv ? `<p class="my-note">${icon('lock')}<span>${privacyNote()} <span id="ab-where">${whereNote()}</span></span></p>
-          <label class="my-up"><span class="my-up-t"><b>${L('احفظ نسخة على السيرفر عشان أفتحه من أي جهاز', 'Keep a copy on the server so I can open it on any device', 'احفظ نسخة على الخادم لأفتحه من أي جهاز')}</b><small class="muted">${canUpload ? L('في فولدر خاص بيك، محدش غيرك يقدر يفتحه. الملفات الكبيرة بتتقسّم أجزاء.', 'In a private folder of yours that nobody else can open. Big files are split into parts.', 'في مجلد خاص بك لا يستطيع أحد غيرك فتحه. وتُقسَّم الملفات الكبيرة إلى أجزاء.') : L('مش متاح دلوقتي.', 'Not available right now.', 'غير متاح الآن.')}</small></span><span class="switch"><input type="checkbox" id="ab-cloud" ${!canUpload ? 'disabled' : cloud ? 'checked' : ''}><i></i></span></label>
+          <label class="my-up"><span class="my-up-t"><b>${L('احفظ نسخة على السيرفر', 'Keep a copy on the server', 'احفظ نسخة على الخادم')}</b><small class="muted">${canUpload ? L('تفتحه من أي جهاز، ومحدش غيرك يفتحه', 'Open it on any device; nobody else can', 'تفتحه من أي جهاز، ولا يفتحه أحد غيرك') : L('مش متاح دلوقتي.', 'Not available right now.', 'غير متاح الآن.')}</small></span><span class="switch"><input type="checkbox" id="ab-cloud" ${!canUpload ? 'disabled' : cloud ? 'checked' : ''}><i></i></span></label>
           <div class="row-btns end pin"><button class="btn big">${icon('lock')}${L('ضيفه ليا أنا بس', 'Add it just for me', 'أضفه لي وحدي')}</button></div>` : `<span class="lbl">${L('هنبدأه إمتى؟', 'When do we start?', 'متى نبدؤه؟')}</span>
           <div class="seg ab-when" role="radiogroup"><label class="sp on"><input type="radio" name="ab-status" value="reading" checked><span>${L('دلوقتي', 'Now', 'الآن')}</span></label><label class="sp"><input type="radio" name="ab-status" value="planned"><span>${L('بعدين', 'Later', 'لاحقًا')}</span></label></div>
           <label class="my-up ab-up"><span class="my-up-t"><b>${L('ارفع الملف للحلقة', 'Upload the file to the circle', 'ارفع الملف إلى الحلقة')}</b></span><span class="switch"><input type="checkbox" id="ab-upload" ${canUpload ? 'checked' : 'disabled'}><i></i></span></label>
@@ -2412,7 +2411,7 @@
 
   /* ---------- «مكتبتي الخاصة»: books I read on my own ---------- */
   function privacyNote() {
-    return L('الكتاب ده ليك لوحدك: محدش في الحلقة يقدر يشوفه أو يفتح ملفه، ولا يشوف ملاحظاتك عليه ولا إنك بتقرأه. الصفحات بتتحسب في يومك وسلسلتك ونقطك.', 'This book is only yours: nobody in the circle can see it, open its file, see your notes on it or that you are reading it. Its pages still count for your day, your streak and XP.', 'هذا الكتاب لك وحدك: لا يستطيع أحد في الحلقة رؤيته أو فتح ملفه، ولا رؤية ملاحظاتك عليه ولا أنك تقرؤه. وتُحسب صفحاته في يومك وسلسلتك ونقاطك.');
+    return L('ليك لوحدك: محدش في الحلقة يشوفه ولا يشوف ملاحظاتك عليه، وصفحاته بتتحسب في سلسلتك.', 'Only yours: nobody in the circle sees it or your notes on it, and its pages count for your streak.', 'لك وحدك: لا يراه أحد في الحلقة ولا يرى ملاحظاتك عليه، وتُحسب صفحاته في سلسلتك.');
   }
   function tooBigMsg() {
     const mb = L.num(Math.round(D.LOCAL_MAX / 1048576));
