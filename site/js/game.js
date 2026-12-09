@@ -1097,7 +1097,7 @@
     const sp = G.span(book);
     const from = w0 ? w0.from : sp.from;
     const to = ws.length ? ws[ws.length - 1].to : sp.to;
-    const left = Math.max(0, to - from + 1 - U.rangesCountIn(G.seenOut(p), from, to));
+    const left = Math.max(0, to - from + 1 - U.rangesCountIn(G.readRanges(book, p), from, to));
     if (!left) return null;
     const cfg = G.bookOffCfg(book);
     const pace = G.pace(uid, cfg);

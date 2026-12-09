@@ -606,7 +606,7 @@
    "readRanges": 4
   },
   "reach": 6,
-  "forecastLeft": 36,
+  "forecastLeft": 34,
   "circlePlace": {
    "k": 0,
    "late": false
@@ -704,7 +704,7 @@
    "readRanges": 2
   },
   "reach": 4,
-  "forecastLeft": 40,
+  "forecastLeft": 34,
   "circlePlace": {
    "k": 1,
    "late": false
@@ -2024,7 +2024,7 @@
    "readRanges": 0
   },
   "reach": 20,
-  "forecastLeft": 40,
+  "forecastLeft": 20,
   "circlePlace": {
    "k": 5,
    "late": false
