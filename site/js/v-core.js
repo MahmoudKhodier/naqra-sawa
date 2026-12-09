@@ -1377,34 +1377,9 @@
   V.unreadAfter = async (bookId, p, hi) => {
     const book = S.books.get(bookId);
     if (!book || !D.canWrite() || !(hi > p)) return;
-    const ws = G.wirds(book);
     try {
-      await D.saveProg(bookId, (c) => {
-        const cut = (r) => U.rangesRemove(r || [], p + 1, hi);
-        const done = Object.assign({}, c.done), doneR = Object.assign({}, c.doneR), doneO = Object.assign({}, c.doneO), doneA = Object.assign({}, c.doneA);
-        const autoGone = [];
-        let doneP = cut(c.doneP);
-        for (const w of ws) {
-          if (!done[w.id] || w.to <= p || w.from > hi) continue;
-          if (G.autoOf(c, w.id)) autoGone.push(w.id);
-          delete done[w.id];
-          delete doneR[w.id];
-          delete doneO[w.id];
-          delete doneA[w.id];
-          // its pages before the line (and past hi) were read with it: they stay
-          const keep = [];
-          if (w.from <= p) keep.push([w.from, p]);
-          if (w.to > hi) keep.push([hi + 1, w.to]);
-          doneP = U.rangesAdd(doneP.concat(keep), []);
-        }
-        const o = { done, doneR, doneO, doneA, doneP, seen: cut(c.seen), outP: cut(c.outP) };
-        for (const k of Object.keys(c)) if (k.startsWith('outP@') && Array.isArray(c[k])) o[k] = cut(c[k]);
-        // a mark written by itself and taken off here isn't written again; the front pages stop counting
-        if (autoGone.length) o.autoOff = Object.assign({}, c.autoOff, Object.fromEntries(ws.filter((w) => autoGone.includes(w.id)).map((w) => [w.id, [w.from, w.to]])));
-        if (ws[0] && ws[0].to > p && ws[0].from <= hi) o.frontOff = 1;
-        if ((c.last || 0) > p) o.last = p;
-        return o;
-      });
+      // every mark with a page in them goes too (by hand or by itself); `last` comes back to the line
+      await D.saveProg(bookId, (c) => V.takeOff(book, c, p + 1, hi, { marks: 'all', last: 'past' }));
     } catch (e) {
       return D.notSaved();
     }
@@ -1484,36 +1459,6 @@
   };
   /* «مقرتش فيه؟» (un-count pages a..b) takes them out of `outP` and of the day they were recorded on. A patch for
      D.saveProg's cur, {} when none of them were outside pages. */
-  /* Pages a..b taken off what I read («شيل من المقروء», «مقرتش فيه؟», «لأ، شيلهم»): the portions they touch are never
-     a mark written by itself there (G.autoOf) goes with the pages and isn't written again (`autoOff[wid]` = its
-     pages, so a re-split doesn't move it); a mark by hand stays (it is what I said); when they touch the first
-     portion its front pages stop counting (`frontOff`). → a patch to merge. */
-  V.noAuto = (book, c, a, b) => {
-    const ws = book ? G.wirds(book) : [];
-    const hit = ws.filter((w) => w.to >= a && w.from <= b);
-    if (!c || !hit.length) return {};
-    const o = {};
-    if (hit.includes(ws[0])) o.frontOff = 1;
-    const auto = hit.filter((w) => G.autoOf(c, w.id));
-    if (auto.length) {
-      // taken off with its pages: not written again by itself (a portion never marked stays free to be, read again)
-      o.autoOff = Object.assign({}, c.autoOff);
-      for (const w of auto) o.autoOff[w.id] = [w.from, w.to];
-      o.done = Object.assign({}, c.done);
-      o.doneR = Object.assign({}, c.doneR);
-      o.doneO = Object.assign({}, c.doneO);
-      o.doneA = Object.assign({}, c.doneA);
-      o.doneP = c.doneP || [];
-      for (const w of auto) {
-        delete o.done[w.id];
-        delete o.doneR[w.id];
-        delete o.doneO[w.id];
-        delete o.doneA[w.id];
-        o.doneP = U.rangesRemove(o.doneP, w.from, w.to);
-      }
-    }
-    return o;
-  };
   V.outRemove = (c, a, b) => {
     if (!c || !U.rangesCountIn(c.outP, a, b)) return {};
     const o = { outP: U.rangesRemove(c.outP, a, b) };
@@ -1522,11 +1467,41 @@
   };
   /* Pages a..b taken off what I read: one builder for «مقرتش فيه؟» (wird-uncount), «شيل من المقروء» (the reader) and
      «لأ، شيلهم» (V.unreadAfter); a patch for D.saveProg's cur. Each caller keeps its own extra effects (this phone's
-     `last:`, the place, the reader's front, today's count). o.last: 'in' = a resume point inside a..b goes back to the
-     page before a (at least 1). */
+     `last:`, the place, the reader's front, today's count).
+     o.marks: by default only a mark written by itself (G.autoOf) goes, with its portion's pages; a mark by hand stays
+     (it is what I said). 'all' («لأ، شيلهم»): every marked portion with a page in a..b loses its mark, its pages
+     outside a..b stay in doneP, and outP and every outP@<day> are written emptied of a..b.
+     A mark written by itself that goes isn't written again (`autoOff[wid]` = its pages, so a re-split doesn't move
+     it; a portion never marked stays free to be, read again); when they touch the first portion its front pages stop
+     counting (`frontOff`).
+     o.last: 'in' = a resume point inside a..b goes back to the page before a (at least 1); 'past' = one at or past a
+     comes back to a − 1. */
   V.takeOff = (book, c, a, b, o = {}) => {
-    const t = Object.assign({ seen: U.rangesRemove(c.seen, a, b) }, V.outRemove(c, a, b), V.noAuto(book, c, a, b));
+    const all = o.marks === 'all';
+    const ws = book ? G.wirds(book) : [];
+    const hit = ws.filter((w) => w.to >= a && w.from <= b);
+    const gone = hit.filter((w) => (all ? (c.done || {})[w.id] : G.autoOf(c, w.id)));
+    const t = { seen: U.rangesRemove(c.seen, a, b) };
+    if (all) {
+      t.outP = U.rangesRemove(c.outP, a, b);
+      for (const k of Object.keys(c)) if (k.startsWith('outP@') && Array.isArray(c[k])) t[k] = U.rangesRemove(c[k], a, b);
+    } else Object.assign(t, V.outRemove(c, a, b));
+    if (all || gone.length) {
+      const rng = new Map(gone.map((w) => [w.id, [w.from, w.to]]));
+      const keep = []; // 'all': its pages before a (and past b) were read with it
+      if (all) for (const w of gone) {
+        if (w.from < a) keep.push([w.from, a - 1]);
+        if (w.to > b) keep.push([b + 1, w.to]);
+      }
+      Object.assign(t, unmarkPatch(c, [...rng.keys()], {
+        drop: all ? [[a, b]] : [...rng.values()],
+        keep: all ? keep : null,
+        off: (id) => (G.autoOf(c, id) ? rng.get(id) : undefined),
+      }));
+    }
+    if (hit.includes(ws[0])) t.frontOff = 1;
     if (o.last === 'in' && c.last >= a && c.last <= b) t.last = Math.max(1, a - 1);
+    if (o.last === 'past' && (c.last || 0) > a - 1) t.last = a - 1;
     return t;
   };
   /* The question itself (a sheet; the reader shows it as a small card on a wide screen with the same words). */
