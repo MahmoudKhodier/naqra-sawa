@@ -401,9 +401,9 @@
     V.sheet({
       title: L('رفوفي', 'My shelves', 'رفوفي'),
       html: lists.length
-        ? `<p class="muted">${L('الرفوف دي بتعملها بنفسك: «كلاسيكيات»، «عايز أعيده»، «سلسلة كذا»… تحط فيها أي كتاب من صفحته.', 'Shelves you make yourself — “Classics”, “Re-read some day”… Put any book on one from its page.', 'رفوف تصنعها بنفسك: «كلاسيكيات»، «أريد إعادته»… ضع أي كتاب عليها من صفحته.')}</p>
+        ? `<p class="muted">${L('رفوف بتعملها بنفسك، وتحط فيها أي كتاب من «عدّل».', 'Shelves you make yourself; put any book on one from Edit.', 'رفوف تنشئها بنفسك، وتضع فيها أي كتاب من «عدّل».')}</p>
           <ul class="lists-edit">${lists.map(([n, c]) => `<li><span dir="auto">${esc(n)}</span><small>${L.count(c, 'book')}</small><button class="ib sm" data-ren="${esc(n)}" aria-label="${L('غيّر الاسم', 'Rename', 'أعد التسمية')}">${icon('edit')}</button><button class="ib sm" data-rm="${esc(n)}" aria-label="${L('امسح الرف', 'Delete shelf', 'احذف الرف')}">${icon('trash')}</button></li>`).join('')}</ul>`
-        : V.empty(L('لسه معندكش رفوف', 'No shelves yet', 'لا رفوف بعد'), L('افتح أي كتاب في مكتبتك ودوس «عدّل»، وتحت «رفوفي» اكتب اسم رف جديد.', 'Open any book on your shelf, tap Edit, and type a new shelf name under “My shelves”.', 'افتح أي كتاب في مكتبتك واضغط «عدّل»، ثم اكتب اسم رف جديد تحت «رفوفي».')),
+        : V.empty(L('لسه معندكش رفوف', 'No shelves yet', 'لا رفوف بعد'), L('افتح أي كتاب ودوس «عدّل» ← «رفوفي».', 'Open any book and tap Edit → “My shelves”.', 'افتح أي كتاب واضغط «عدّل» ← «رفوفي».')),
       onMount: (body, api) =>
         body.addEventListener('click', async (e) => {
           const r = e.target.closest('[data-ren]');
