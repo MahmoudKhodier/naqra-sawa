@@ -113,7 +113,7 @@
     };
     V.sheet({
       title: L('رتّب كتبك', 'Order your books', 'رتّب كتبك'),
-      html: `<p class="muted sm bo-lead">${L('الأهم عندك فوق. الترتيب ده ليك إنت بس، و«اليوم» و«كتبنا» بيمشوا عليه.', 'Your priorities on top. This order is only yours; Today and «Our books» follow it.', 'الأهم عندك في الأعلى. هذا الترتيب لك وحدك، و«اليوم» و«كتبنا» يتبعانه.')}</p>
+      html: `<p class="muted sm bo-lead">${L('الترتيب ده ليك إنت بس', 'This order is only yours', 'هذا الترتيب لك وحدك')}</p>
         <ol class="bo-list" id="bo-list">${list()}</ol>
         ${bookOrder().length ? `<button type="button" class="btn ghost sm bo-reset" data-bo-reset>${L('رجّع الترتيب العادي', 'Back to the usual order', 'أعد الترتيب المعتاد')}</button>` : ''}
         <div class="row-btns foot"><button class="btn big full" data-bo-save>${icon('check')}${L('تمام', 'Done', 'تم')}</button></div>`,
