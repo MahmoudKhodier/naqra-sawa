@@ -255,7 +255,7 @@
           }
           const id = D.newId();
           await D.set(`proposals/${id}`, { title, author: body.querySelector('#pr-author').value.trim(), cover, note: body.querySelector('#pr-note').value.trim(), by: S.me, at: U.nowIso(), votes: { [S.me]: U.nowIso() } });
-          U.toast(L('الاقتراح نزل! خلّي صحابك يصوّتوا', 'Suggested! Get your friends to vote', 'تم نشر الاقتراح! اطلب من أصدقائك أن يصوّتوا'));
+          U.toast(L('✓ الاقتراح نزل', '✓ Suggested', '✓ نُشر الاقتراح'));
         });
       },
     });
