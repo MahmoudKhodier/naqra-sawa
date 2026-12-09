@@ -1105,6 +1105,33 @@
       return Object.assign(cur, { place });
     }).catch(() => {});
   };
+  /* The mark builders: the shape of a «خلّصته» in one place, as a patch for D.saveProg's cur (V.reconcileDone keeps
+     its own). Each writer passes its own rules, so what it writes stays as it was.
+     unmarkPatch: the marks `ids` come off done, doneR, doneO and doneA (o.keepA: doneA stays); doneP loses o.drop
+     (ranges; by default each mark's own pages, doneR), then gains o.keep when a mark came off (pages of those
+     portions that stay read); o.off(id) → the autoOff value that stops V.autoDone writing it again (undefined: none;
+     no autoOff key when there is none). */
+  const unmarkPatch = (c, ids, o = {}) => {
+    const done = Object.assign({}, c.done), doneR = Object.assign({}, c.doneR), doneO = Object.assign({}, c.doneO);
+    const doneA = o.keepA ? null : Object.assign({}, c.doneA);
+    const off = {};
+    for (const id of ids) {
+      delete done[id];
+      delete doneR[id];
+      delete doneO[id];
+      if (doneA) delete doneA[id];
+      const v = o.off ? o.off(id) : undefined;
+      if (v !== undefined) off[id] = v;
+    }
+    const drop = o.drop || ids.map((id) => (c.doneR || {})[id]).filter(Boolean);
+    let doneP = drop.reduce((r, x) => U.rangesRemove(r, x[0], x[1]), c.doneP || []);
+    if (o.keep && ids.length) doneP = U.rangesAdd(doneP.concat(o.keep), []);
+    const p = { done, doneR, doneO };
+    if (doneA) p.doneA = doneA;
+    p.doneP = doneP;
+    if (Object.keys(off).length) p.autoOff = Object.assign({}, c.autoOff, off);
+    return p;
+  };
   V.markWird = async (bookId, wid) => {
     if (!D.canWrite()) return;
     if (Date.now() - (marking.get(bookId) || 0) < 1500) return;
@@ -1236,20 +1263,11 @@
     if (!(await V.confirm(L('هتشيل علامة «خلّصته» من الورد ده.', 'This removes the done mark from this portion.', 'ستزيل علامة «أنهيته» من هذا الورد.'), L('شيل العلامة', 'Remove mark', 'أزل العلامة'), true))) return;
     let end = 0;
     await D.saveProg(bookId, (c) => {
-      const done = Object.assign({}, c.done);
-      const doneR = Object.assign({}, c.doneR);
-      const doneO = Object.assign({}, c.doneO);
-      const r = doneR[wid];
-      delete done[wid];
-      delete doneR[wid];
-      delete doneO[wid];
+      const r = (c.doneR || {})[wid];
       // taken off by hand: never marked again by itself because its pages are read (V.autoDone)
       const ww = G.wirds(S.books.get(bookId)).find((x) => x.id === wid);
       end = (r && r[1]) || (ww && ww.to) || 0;
-      const autoOff = Object.assign({}, c.autoOff, { [wid]: ww ? [ww.from, ww.to] : 1 });
-      const doneA = Object.assign({}, c.doneA);
-      delete doneA[wid];
-      return { done, doneR, doneO, doneA, autoOff, doneP: r ? U.rangesRemove(c.doneP || [], r[0], r[1]) : c.doneP || [] };
+      return unmarkPatch(c, [wid], { off: () => (ww ? [ww.from, ww.to] : 1) });
     });
     placeFromMark(bookId, end); // the place this mark moved goes back
   };
