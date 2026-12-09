@@ -197,7 +197,9 @@
     const mine = done && pct >= 1;
     const fact = done
       ? (pct > 0 && !mine ? L(`قريت ${L.num(Math.round(pct * 100))}٪`, `${Math.round(pct * 100)}% read`, `قرأت ${L.num(Math.round(pct * 100))}٪`) : mine ? '' : day)
-      : ws.length ? L(`يبدأ ${L.dayShort(ws[0].start)}`, `starts ${L.dayShort(ws[0].start)}`, `يبدأ ${L.dayShort(ws[0].start)}`) : '';
+      : ws.length ? L(`يبدأ ${L.dayShort(ws[0].start)}`, `starts ${L.dayShort(ws[0].start)}`, `يبدأ ${L.dayShort(ws[0].start)}`)
+        // books-r2-4: an up-next book with no plan says so at the row's end (its far half was empty), the search's words
+        : L('لسه مفيش خطة', 'No plan yet', 'لا خطة بعد');
     const end = mine ? `<small class="rc-end rc-done" title="${L('خلّصته', 'You finished it', 'أنهيته')}">${icon('check')}${day || L('خلّصته', 'You finished it', 'أنهيته')}</small>`
       : fact ? `<small class="rc-end">${fact}</small>` : '';
     return `<button class="rcard rc-sm" data-go="book-${esc(b.id)}">
