@@ -537,7 +537,7 @@
     V.sheet({
       title: L('وصف الصورة', 'Caption', 'وصف الصورة'),
       html: `<form class="form pic-capf">${x.url ? `<img class="pcf-im" src="${x.url}" alt="">` : ''}
-        <label for="pcf-t">${L('اكتب سطر عن الصورة دي (لو حابب)', 'A line about this picture (optional)', 'اكتب سطرًا عن هذه الصورة (اختياري)')}</label>
+        <label for="pcf-t">${L('سطر عنها (لو حابب)', 'A line about it (optional)', 'سطر عنها (اختياري)')}</label>
         <textarea id="pcf-t" rows="2" dir="auto" maxlength="300" autofocus>${esc(x.cap || '')}</textarea>
         <div class="row-btns foot"><button class="btn">${icon('check')}${L('تمام', 'Done', 'تم')}</button></div></form>`,
       onMount: (body, api) =>
