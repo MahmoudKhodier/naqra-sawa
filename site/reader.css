@@ -8,12 +8,24 @@
 
 /* ---------- reader ---------- */
 #reader { position: fixed; inset: 0; z-index: 40; }
-.rd { --rd-bg: #e6e8ef; --rd-bar: rgb(255 255 255 / .9); --rd-ink: #151a30; --rd-ink3: #636a89; --rd-line: #d6dae6; --rd-page: #fff; position: absolute; inset: 0; background: var(--rd-bg); color: var(--rd-ink); }
-.rd[data-theme="sepia"] { --rd-bg: #e3d6bd; --rd-bar: rgb(246 238 222 / .92); --rd-ink: #3b2f1d; --rd-ink3: #7d6a4c; --rd-line: #d3c3a3; --rd-page: #f8f0de; }
-.rd[data-theme="night"] { --rd-bg: #0d0f15; --rd-bar: rgb(22 25 34 / .92); --rd-ink: #e3e6f0; --rd-ink3: #8d93a8; --rd-line: #2a2f3d; --rd-page: #1b1d23; color-scheme: dark; }
-.rd { --pg-ink: #151a30; --pg-line: #d6dae6; }
-.rd[data-theme="sepia"] { --pg-ink: #3b2f1d; --pg-line: #d3c3a3; }
-.rd[data-theme="night"] { --pg-ink: #e3e6f0; --pg-line: #2a2f3d; }
+/* The reader's colours: one table per paper (day, sepia, night), then the app in dark mode (day and sepia; night
+   paper is dark already).
+   --rd-*: the bars and the room around the page. --rd-solid: the solid bars of round 3, also the colours sysui.js
+   and reader.js (R.sysColours) paint the phone's strips with. --rd-float: the floating cards' shadow.
+   --pg-*: what is drawn on the paper (.rd-pages takes them, whatever the app's theme).
+   --board, --leaf*: the book look's cover board and page edges.
+   --rd-glass, --rd-btn*, --rd-sep: the bars' glass, round buttons and lines, mixed from the colours above. */
+.rd { --rd-bg: #e6e8ef; --rd-bar: rgb(255 255 255 / .9); --rd-ink: #151a30; --rd-ink3: #636a89; --rd-line: #d6dae6; --rd-page: #fff; --rd-solid: #fcfcfd; --rd-float: 0 1px 2px rgb(0 0 0 / .06), 0 8px 28px rgb(0 0 0 / .12); --pg-ink: #151a30; --pg-line: #d6dae6; --board: #6b3a22; --leaf: #fbfaf5; --leaf-line: #d3cbba; --rd-glass: color-mix(in srgb, var(--rd-bar) 86%, transparent); --rd-btn: color-mix(in srgb, var(--rd-ink) 6%, transparent); --rd-btn-h: color-mix(in srgb, var(--rd-ink) 11%, transparent); --rd-sep: color-mix(in srgb, var(--rd-line) 75%, transparent); position: absolute; inset: 0; background: var(--rd-bg); color: var(--rd-ink); }
+.rd[data-theme="sepia"] { --rd-bg: #e3d6bd; --rd-bar: rgb(246 238 222 / .92); --rd-ink: #3b2f1d; --rd-ink3: #7d6a4c; --rd-line: #d3c3a3; --rd-page: #f8f0de; --rd-solid: #f5ecdb; --pg-ink: #3b2f1d; --pg-line: #d3c3a3; --board: #5c3a1f; --leaf: #f6ecd6; --leaf-line: #c9b994; }
+.rd[data-theme="night"] { --rd-bg: #0d0f15; --rd-bar: rgb(22 25 34 / .92); --rd-ink: #e3e6f0; --rd-ink3: #8d93a8; --rd-line: #2a2f3d; --rd-page: #1b1d23; --rd-solid: #151821; --rd-float: 0 1px 2px rgb(0 0 0 / .4), 0 10px 30px rgb(0 0 0 / .45); --pg-ink: #e3e6f0; --pg-line: #2a2f3d; --board: #4a2c1e; --leaf: #2b2c31; --leaf-line: #16171a; color-scheme: dark; }
+/* Reader follows dark mode: with the app dark, the bars and the background around the page are dark; the page
+   keeps the colour picked in the reader (day stays white, sepia stays warm). */
+:root[data-theme="dark"] .rd:not([data-theme="night"]) { --rd-bg: #0d0f15; --rd-bar: rgb(22 25 34 / .92); --rd-ink: #e3e6f0; --rd-ink3: #8d93a8; --rd-line: #2a2f3d; --rd-solid: #151821; --rd-float: 0 1px 2px rgb(0 0 0 / .4), 0 10px 30px rgb(0 0 0 / .45); color-scheme: dark; }
+:root[data-theme="dark"] .rd[data-theme="sepia"] { --rd-bg: #14110d; --rd-bar: rgb(31 26 20 / .92); --rd-ink: #efe5d2; --rd-ink3: #a89a80; --rd-line: #3a3226; --rd-solid: #1f1a14; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .rd:not([data-theme="night"]) { --rd-bg: #0d0f15; --rd-bar: rgb(22 25 34 / .92); --rd-ink: #e3e6f0; --rd-ink3: #8d93a8; --rd-line: #2a2f3d; --rd-solid: #151821; --rd-float: 0 1px 2px rgb(0 0 0 / .4), 0 10px 30px rgb(0 0 0 / .45); color-scheme: dark; }
+  :root:not([data-theme]) .rd[data-theme="sepia"] { --rd-bg: #14110d; --rd-bar: rgb(31 26 20 / .92); --rd-ink: #efe5d2; --rd-ink3: #a89a80; --rd-line: #3a3226; --rd-solid: #1f1a14; }
+}
 .rd-pages { --rd-ink: var(--pg-ink); --rd-line: var(--pg-line); }
 /* night paper in a light app: the bars are dark, so their blues and golds are the dark theme's (the thumb was 2:1) */
 .rd[data-theme="night"] :is(.rd-top, .rd-bot) { --lapis: #92a8ff; --lapis-s: #1c2340; --on-lapis: #0b1020; --gold-s: #2a2214; --gold-t: #f0b35a; }
@@ -80,10 +92,8 @@
 [dir="rtl"] .rd.land.ui-off .rd-top, [dir="ltr"] .rd.land.ui-off .rd-bot { transform: translateX(110%); }
 [dir="ltr"] .rd.land.ui-off .rd-top, [dir="rtl"] .rd.land.ui-off .rd-bot { transform: translateX(-110%); }
 /* Book look (page-by-page): a cover board around the page, the stack of page edges on its outer side (thicker
-   where more pages have piled up) and the shadow of the spine on the inner side. */
-.rd { --board: #6b3a22; --leaf: #fbfaf5; --leaf-line: #d3cbba; }
-.rd[data-theme="sepia"] { --board: #5c3a1f; --leaf: #f6ecd6; --leaf-line: #c9b994; }
-.rd[data-theme="night"] { --board: #4a2c1e; --leaf: #2b2c31; --leaf-line: #16171a; }
+   where more pages have piled up) and the shadow of the spine on the inner side. Its colours are in the theme
+   tables at the top (--board, --leaf, --leaf-line). */
 .rd.paged.booky .pg { border-radius: 1px; }
 /* The cover board shows on the outer side (with the page edges), top and bottom; the spine side has none,
    as if the book goes on there. */
@@ -217,8 +227,6 @@
 .rd.paged .pg { scroll-snap-align: center; scroll-snap-stop: always; }
 /* Reading bars: frosted glass, quieter lines, round icon buttons. On phones the bottom bar floats as a dock;
    in landscape both bars are floating rails that leave the page room around them. */
-.rd { --rd-glass: color-mix(in srgb, var(--rd-bar) 86%, transparent); --rd-btn: color-mix(in srgb, var(--rd-ink) 6%, transparent); --rd-btn-h: color-mix(in srgb, var(--rd-ink) 11%, transparent); --rd-sep: color-mix(in srgb, var(--rd-line) 75%, transparent); --rd-float: 0 1px 2px rgb(0 0 0 / .06), 0 8px 28px rgb(0 0 0 / .12); }
-.rd[data-theme="night"] { --rd-float: 0 1px 2px rgb(0 0 0 / .4), 0 10px 30px rgb(0 0 0 / .45); }
 .rd-top { border-bottom-color: var(--rd-sep); box-shadow: 0 6px 18px rgb(0 0 0 / .05); }
 .rd-top .ib, .rd-bot .ib { border-radius: 14px; }
 @media (hover: hover) { .rd-top .ib:hover, .rd-bot .ib:hover { background: var(--rd-btn-h); } }
@@ -278,15 +286,10 @@
 .rd-foffer .rfo-never { flex-basis: 100%; text-align: center; font-size: .78rem; color: var(--ink3); padding: 4px; }
 
 /* ---- landscape phones, sheets and the reader's bars (visual review 6, 8–13) ---- */
-/* Reader follows dark mode: with the app dark, the bars and the background around the page are dark; the page
-   keeps the colour picked in the reader (day stays white, sepia stays warm). reader.js paints the phone's strips
+/* Reader follows dark mode (its colours are in the theme tables at the top). reader.js paints the phone's strips
    the same way (R.sysColours). */
-:root[data-theme="dark"] .rd:not([data-theme="night"]) { --rd-bg: #0d0f15; --rd-bar: rgb(22 25 34 / .92); --rd-ink: #e3e6f0; --rd-ink3: #8d93a8; --rd-line: #2a2f3d; --rd-float: 0 1px 2px rgb(0 0 0 / .4), 0 10px 30px rgb(0 0 0 / .45); color-scheme: dark; }
-:root[data-theme="dark"] .rd[data-theme="sepia"] { --rd-bg: #14110d; --rd-bar: rgb(31 26 20 / .92); --rd-ink: #efe5d2; --rd-ink3: #a89a80; --rd-line: #3a3226; }
 :root[data-theme="dark"] .rd:not([data-theme="night"]):not(.paged.booky) .pill-edge:not(.on) { background: rgb(21 26 48 / .24); }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .rd:not([data-theme="night"]) { --rd-bg: #0d0f15; --rd-bar: rgb(22 25 34 / .92); --rd-ink: #e3e6f0; --rd-ink3: #8d93a8; --rd-line: #2a2f3d; --rd-float: 0 1px 2px rgb(0 0 0 / .4), 0 10px 30px rgb(0 0 0 / .45); color-scheme: dark; }
-  :root:not([data-theme]) .rd[data-theme="sepia"] { --rd-bg: #14110d; --rd-bar: rgb(31 26 20 / .92); --rd-ink: #efe5d2; --rd-ink3: #a89a80; --rd-line: #3a3226; }
   :root:not([data-theme]) .rd:not([data-theme="night"]):not(.paged.booky) .pill-edge:not(.on) { background: rgb(21 26 48 / .24); }
 }
 /* Reader top bar on phones: tighter buttons so the title and the portion line get the room. */
@@ -343,16 +346,7 @@
 .rd-more .rdm-g + .rdm-look { margin: 10px 0 0; padding-top: 14px; border-bottom: 0; border-top: 1px solid var(--line); }
 
 /* ---- reader, round 3: reading first ---- */
-/* Solid bars (the page never shows through them), the colours sysui.js paints the phone's strips with. */
-.rd { --rd-solid: #fcfcfd; }
-.rd[data-theme="sepia"] { --rd-solid: #f5ecdb; }
-.rd[data-theme="night"] { --rd-solid: #151821; }
-:root[data-theme="dark"] .rd:not([data-theme="night"]) { --rd-solid: #151821; }
-:root[data-theme="dark"] .rd[data-theme="sepia"] { --rd-solid: #1f1a14; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .rd:not([data-theme="night"]) { --rd-solid: #151821; }
-  :root:not([data-theme]) .rd[data-theme="sepia"] { --rd-solid: #1f1a14; }
-}
+/* Solid bars (the page never shows through them): --rd-solid, in the theme tables at the top. */
 /* Top bar: a title row (back, the title, bookmark, contents, ⋯) and one «where am I» row: «إنت فين» on the start
    side, the portion and its squares on the end. Neither: one row. */
 .rd { --rd-th: 46px; }
