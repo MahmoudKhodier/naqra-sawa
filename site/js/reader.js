@@ -5327,20 +5327,21 @@
       return `<button type="button" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}" data-lk="${k}"><b>${t}</b></button>`;
     }).join('')}</div>`;
     // how the pages go, as tiles named by the way (one word or two; the names say it)
-    // a screen wider than tall: a third tile «صفحتين» (the open book); every tile has a small picture over its name (it took the place of the old sub-line)
+    // a screen wider than tall: a third tile «صفحتين» (the open book); every tile has a small picture over its name and a short grey line under it
     const three = spreadOk();
     // one set of names on every screen, upright and sideways (owner, 2026-11-29): «تمرير / صفحة صفحة / صفحتين»
-    const ways = [['scroll', L('تمرير', 'Scroll', 'تمرير')], ['paged', L('صفحة صفحة', 'Page by page', 'صفحة صفحة')]];
-    if (three) ways.push(['spread', L('صفحتين', 'Two pages', 'صفحتان')]);
+    // each with a short grey line saying what it is like (judges, round 2: the names alone left «تمرير» unclear)
+    const ways = [['scroll', L('تمرير', 'Scroll', 'تمرير'), L('ورا بعض', 'One long page', 'متتالية')], ['paged', L('صفحة صفحة', 'Page by page', 'صفحة صفحة'), L('زي الكتاب', 'Like a book', 'كالكتاب')]];
+    if (three) ways.push(['spread', L('صفحتين', 'Two pages', 'صفحتان'), L('كتاب مفتوح', 'Open book', 'كتاب مفتوح')]);
     const WG = {
       scroll: '<path d="M6 4.5h14M6 9h14M6 13.5h14M6 18h9"/>',
       paged: '<rect x="7.5" y="2.5" width="11" height="17" rx="1.5"/>',
       spread: '<path d="M13 4.5C10.5 3 7 2.6 3 3v15.5c4-.4 7.5 0 10 1.5 2.5-1.5 6-1.9 10-1.5V3c-4-.4-7.5 0-10 1.5zM13 4.5V20"/>',
     };
     const glyph = (k) => `<svg class="wy-g" viewBox="0 0 26 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${WG[k]}</svg>`;
-    const pagesRow = `<div class="rdm-ways${three ? ' three' : ''}" role="radiogroup" aria-label="${L('الصفحات', 'Pages', 'الصفحات')}">${ways.map(([k, t]) => {
+    const pagesRow = `<div class="rdm-ways${three ? ' three' : ''}" role="radiogroup" aria-label="${L('الصفحات', 'Pages', 'الصفحات')}">${ways.map(([k, t, sub]) => {
       const on = three ? k === st.way : (k === 'paged') === !!st.pagedPref;
-      return `<button type="button" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}" data-lk="${k}">${glyph(k)}<b>${t}</b></button>`;
+      return `<button type="button" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}" data-lk="${k}">${glyph(k)}<b>${t}</b><small>${sub}</small></button>`;
     }).join('')}</div>`;
     return `<div class="rdm-row"><span class="rdm-l">${L('تكبير', 'Zoom', 'التكبير')}</span>
         <div class="rdm-zoom"><button type="button" class="rdm-a" data-lk="zout" aria-label="${L('صغّر الكلام', 'Smaller text', 'صغّر النص')}"><span class="az s">${L('أ', 'A', 'أ')}</span><i>−</i></button><button type="button" class="rdm-pct${atFit ? ' on' : ''}" data-lk="fit" data-v="fit" aria-label="${fitT}"><b>${zoomText()}</b><small>${fitT}</small></button><button type="button" class="rdm-a" data-lk="zin" aria-label="${L('كبّر الكلام', 'Bigger text', 'كبّر النص')}"><span class="az">${L('أ', 'A', 'أ')}</span><i>+</i></button></div></div>
