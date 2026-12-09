@@ -340,6 +340,10 @@ const KNOWN = [
   ['.rd-title b', '.rd-ahead b', '*', 'the book\'s title in the top bar vs the 👀 count\'s number in the dock'],
   ['.rd-onlyme .ic', '*', '*', '.rd-onlyme is the «ليا بس» line in the note sheet, never part of the reader\'s bars'],
   ['.rd-pages.ltr .pinb.mg', '*', '*', 'a mark on the page, never part of the reader\'s bars'],
+  // A5, the messages over the page
+  ['.rd.land .rd-focus', '.rd.ui-off .rd-focus', 'inset', 'inset-inline-end against top: two sides, neither sets the other (each top keeps its place)'],
+  ['.rd-prompt .ib', '.rd-bm.on', '*', 'a button in the end-of-portion banner (in the dock) vs the bookmark button in the top bar'],
+  ['.rd-prompt .ib', '.rd-bm[aria-pressed="true"]', '*', 'a button in the end-of-portion banner (in the dock) vs the bookmark button in the top bar'],
 ];
 const sm = (k, s) => k === '*' || k === s;
 const known = (x, y) => KNOWN.find((k) => ((sm(k[0], x.sel) && sm(k[1], y.sel)) || (sm(k[0], y.sel) && sm(k[1], x.sel))) && (k[2] === '*' || k[2] === x.fam));
