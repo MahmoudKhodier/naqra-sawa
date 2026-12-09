@@ -38,12 +38,7 @@
 .rd[data-mode="hl"] .pg-ov > *, .rd[data-mode="pin"] .pg-ov > *, .rd[data-mode="head"] .pg-ov > * { pointer-events: none; }
 .rd[data-theme="night"] .hlb { mix-blend-mode: screen; background: color-mix(in srgb, var(--c) 30%, transparent); }
 .rd.ui-off .rd-top { transform: translateY(-110%); }
-.rd.ui-off .rd-bot { transform: translateY(110%); }
 .rd.ui-off .rd-prompt { transform: translateY(-10px); }
-.rd-botrow { display: flex; align-items: center; gap: 14px; }
-.rd-tools { display: flex; gap: 6px; }
-.rd-hint { position: absolute; z-index: 6; top: calc(64px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-radius: 14px; background: var(--lapis); color: #fff; font-weight: 600; font-size: .9rem; box-shadow: var(--shadow-lg); width: max-content; max-width: calc(100% - 32px); }
-.rd-hint .lnk { color: #fff; }
 .rd-prompt { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-bottom: 8px; border-radius: 14px; background: var(--gold-s); color: var(--ink); border: 1.5px solid var(--gold); font-weight: 600; font-size: .9rem; animation: slideIn .35s both; flex-wrap: wrap; transition: transform .25s; }
 .rd-prompt > span:not(.star8) { flex: 1; min-width: 140px; }
 .rd-prompt .ib { color: var(--ink2); }
@@ -236,12 +231,6 @@
 :root.kbd .rd-top .ib:focus-visible { background: var(--rd-btn-h); }
 .rd-acts .zl { min-width: 46px; height: 30px; border-radius: 99px; background: var(--rd-btn); font-variant-numeric: tabular-nums; }
 .rd-bm[aria-pressed="true"], .rd-bm.on { color: var(--rubric); }
-@media (max-width: 760px) {
-  .rd:not(.land) .rd-bot { inset: auto 8px calc(8px + env(safe-area-inset-bottom, 0px)); padding: 6px 8px; border: 1px solid var(--rd-sep); border-radius: 22px; box-shadow: var(--rd-float); }
-  .rd:not(.land).ui-off .rd-bot { transform: translateY(calc(100% + 24px + env(safe-area-inset-bottom, 0px))); opacity: 0; }
-  .rd:not(.land) .rd-botrow { gap: 10px; }
-  .rd:not(.land) .tool { min-width: 44px; min-height: 44px; justify-content: center; }
-}
 .rd.land .rd-top, .rd.land .rd-bot, .rd.land.swap .rd-top, .rd.land.swap .rd-bot { margin: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); width: 60px; min-width: 0; padding: 8px 6px; border: 1px solid var(--rd-sep); border-radius: 26px; box-shadow: var(--rd-float); align-items: center; background: var(--rd-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* the rails' inner edges (60px rails 8px from the screen's edge): panels and sheets sit between them */
 .rd { --rail-l: calc(max(8px, env(safe-area-inset-left, 0px)) + 68px); --rail-r: calc(max(8px, env(safe-area-inset-right, 0px)) + 68px); --rail-t: max(8px, env(safe-area-inset-top, 0px)); --rail-b: max(8px, env(safe-area-inset-bottom, 0px)); }
@@ -279,7 +268,6 @@
 .rd-hstrip .par { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--rd-ink3); font-weight: 500; font-size: .72rem; }
 .rd-hstrip b { flex: 0 1 auto; min-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rd.land .rd-hstrip { display: none; }
-.rd-hint .hd-i.l1 { background: #fff; }
 
 /* ---------- «مكتبتي الخاصة»: books I read on my own (v-books.js, reader.js) ---------- (the rest of this section stays in index.html) */
 .rd-title b .rd-lock { display: inline-flex; vertical-align: -2px; margin-inline-end: 5px; font-size: inherit; color: inherit; overflow: visible; }
@@ -344,17 +332,11 @@
 .rd-hstrip .ic { width: 14px; height: 14px; color: var(--rd-ink3); }
 .rd[data-theme="night"] .rd-hstrip .ic { color: var(--rd-ink3); }
 .rd-hstrip .par { font-size: .72rem; color: var(--rd-ink3); }
-.rd-hint { top: calc(var(--rd-th) + 8px + env(safe-area-inset-top, 0px)); }
 .rd-orient, .rd-foffer { top: calc(var(--rd-th) + 12px + env(safe-area-inset-top, 0px)); }
 .rd-focus { top: calc(var(--rd-th) + 8px + env(safe-area-inset-top, 0px)); }
 .rd.ui-off .rd-foffer, .rd.land .rd-foffer { top: calc(12px + env(safe-area-inset-top, 0px)); }
 .rd.ui-off .rd-focus { top: calc(10px + env(safe-area-inset-top, 0px)); }
 .rd.land .rd-focus { top: 10px; }
-/* The dock: tools, «١٧ من ٢٤٠» (a box to type a page in). */
-.rd:not(.land) .rd-bot { background: var(--rd-bar); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); }
-.rd:not(.land) .rd-botrow { gap: 8px; }
-.rd:not(.land) .rd-tools { gap: 4px; }
-.rd:not(.land) .tool { min-width: 42px; min-height: 42px; padding: 0 10px; }
 .tool-eye-w .rd-ahead { position: absolute; top: -6px; inset-inline-start: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; text-align: center; background: var(--gold); color: var(--gold-ink); box-shadow: 0 0 0 2px var(--rd-bar); font: 700 .75rem/18px var(--f-ui); pointer-events: none; }
 .tool-eye-w .rd-ahead b { margin: 0; }
 .rd-pages.ltr .pg-ov .mt, .rd-pages.ltr .pg-ov .pinb.mg { left: calc(var(--tx0, 7%) - 12px); }
@@ -393,27 +375,6 @@
 @media (max-width: 460px) { .rd-wp .wp-of { display: none; } } /* the page in the portion: the ringed square says it */
 .rd-wp #rd-wird:empty { display: none; }
 .rd-wp .rd-wprog { flex: none; width: 64px; max-width: none; height: 5px; margin: 0; }
-/* The dock: flush with the bottom edge, solid; the tools are quiet icons until one is on. */
-.rd:not(.land) .rd-bot { inset: auto 0 0; padding: 5px max(8px, var(--gut-r)) calc(5px + env(safe-area-inset-bottom, 0px)) max(8px, var(--gut-l)); background: var(--rd-solid); -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; border-top: 1px solid var(--rd-sep); border-radius: 0; box-shadow: none; }
-.rd:not(.land) .rd-botrow { gap: 6px; }
-.rd:not(.land) .rd-tools { gap: 2px; }
-.rd:not(.land) .tool { min-width: 44px; min-height: 44px; padding: 0 8px; border-radius: 12px; background: var(--rd-btn); box-shadow: inset 0 0 0 1px var(--rd-sep); }
-.rd:not(.land) .tool:hover { background: var(--rd-btn); }
-.rd:not(.land) .tool.on { background: var(--lapis); color: var(--on-lapis); }
-.rd:not(.land) .tool.tool-eye.on { background: color-mix(in srgb, var(--gold) 22%, transparent); color: var(--rd-ink); box-shadow: none; }
-/* A tool's one-line how-to sits in the dock in place of the page box (the page stays clear); the other tools step
-   aside until it is done. Sideways it is a small card beside the rail. */
-.rd-bot .rd-hint { position: static; top: auto; left: auto; transform: none; z-index: auto; flex: 1 1 auto; min-width: 0; width: auto; max-width: none; display: flex; align-items: center; gap: 8px; padding: 0 2px; border-radius: 0; background: none; color: var(--rd-ink); box-shadow: none; font: 600 .86rem/1.35 var(--f-ui); }
-.rd-bot .rd-hint > span { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.rd-bot .rd-hint > .ic, .rd-bot .rd-hint > .hd-i { flex: none; width: 18px; height: 18px; color: var(--lapis); }
-.rd-bot .rd-hint > .hd-i { width: 10px; height: 10px; }
-.rd-bot .rd-hint > span.h-s { display: none; }
-.rd-bot .rd-hint .hint-x { flex: none; position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 40px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--rd-sep); background: var(--rd-solid); color: var(--lapis); box-shadow: 0 2px 0 var(--rd-sep); font: 700 var(--fs-cap)/1.2 var(--f-ui); }
-.rd-bot .rd-hint .hint-x::after { content: ""; position: absolute; inset: -3px -2px; }
-.rd-bot .rd-hint .hint-x .ic { width: 16px; height: 16px; }
-.rd-bot .rd-hint .hint-x b { font: inherit; }
-.rd:not(.land) .rd-bot:has(#rd-hint:not([hidden])) .rd-tools > :not(.on) { display: none; }
-.rd:has(#rd-hint:not([hidden])) .rd-bot { transform: none; opacity: 1; }
 /* sideways: under the tools, a small edged card with a few words and «إلغاء»; the other tools and the page box stay,
    the portion steps aside for it (nothing covers the page) */
 .rd.land .rd-bot .rd-hint { flex: none; width: 100%; flex-direction: column; align-items: stretch; gap: 6px; padding: 7px 2px 2px; border-radius: 14px; background: var(--lapis-s); border: 1px solid color-mix(in srgb, var(--lapis) 35%, transparent); color: var(--rd-ink); text-align: center; font: 600 var(--fs-cap)/1.3 var(--f-ui); }
@@ -464,27 +425,6 @@
 .rd .rd-pages.ltr .pill-edge { left: min(calc(var(--tx1, 93%) + 9px), calc(100% - 4px)) !important; }
 
 /* ---- reader, round 4: text you can read ---- */
-/* The dock upright, in two rows: the page box on top;
-   below, the marking tools on the start side and the page's look («حجم الكلام») on the end. A tool's how-to takes
-   the dock as one row. */
-.rd:not(.land) .rd-botrow { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: ". . pg" "tools . look"; align-items: center; column-gap: 8px; row-gap: 0; }
-.rd:not(.land) .rd-tools { grid-area: tools; }
-.rd:not(.land) .rd-lookb { grid-area: look; }
-.rd:not(.land) .rd-bot .rd-hint { grid-area: hint; }
-.rd:not(.land) .rd-bot:has(#rd-hint:not([hidden])) .rd-botrow { grid-template-areas: "tools hint hint"; }
-.rd-bot:has(#rd-hint:not([hidden])) .rd-lookb { display: none; }
-.rd:not(.land) .rd-bot:has(#rd-hint:not([hidden])) .rd-tools .tool span { display: none; }
-.rd:not(.land) .rd-botrow::before { content: ""; grid-row: 2; grid-column: 1 / -1; align-self: start; height: 0; margin-inline: -4px; border-top: 1px solid var(--rd-sep); pointer-events: none; }
-.rd:not(.land) .rd-bot:has(#rd-hint:not([hidden])) .rd-botrow::before { display: none; }
-.rd:not(.land) .rd-tools .tool span { display: inline; }
-.rd:not(.land) .rd-tools .tool { gap: 5px; padding: 0 10px; font-size: .85rem; }
-.rd:not(.land) .rd-tools:has(.tool-hd) .tool:not(.on) span { display: none; }
-.rd-lookb { gap: 6px; }
-.rd:not(.land) .rd-lookb { padding: 0 12px; background: var(--rd-btn); }
-.rd-lookb .lk-g { display: inline-flex; align-items: baseline; gap: 1px; font: 700 1.2rem/1 var(--f-disp); font-style: normal; }
-.rd-lookb .lk-g b { font: inherit; }
-.rd-lookb .lk-g .s { font-size: .68em; }
-.rd-lookb .lk-t { font: 700 .85rem var(--f-ui); }
 .rd.land .rd-lookb { display: none; } /* sideways the words are big already; the size rows stay in ⋯ */
 /* Page by page upright on a phone: the page cut to the words takes the width; its white margins stay off screen */
 .rd.paged.crop .rd-scroll { overflow-x: hidden; }
@@ -531,21 +471,6 @@
 .rd-top > .rd-wprog i.se { margin-inline-end: 6px; }
 .rd-top > .rd-wprog i.se::after { top: -3px; inset-inline-end: -6px; width: 6px; height: 9px; }
 .rd-top > .rd-wprog.many { border-radius: 0; }
-/* The dock rests as one row: the tools button, the eye (what shows on the pages) and the page. The
-   button opens a second row with the marking tools and «حجم الكلام»; a tool's how-to takes the dock as one row. */
-.rd:not(.land) .rd-botrow { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "dock eye . pg"; column-gap: 4px; }
-.rd:not(.land).dock-open .rd-botrow { grid-template-areas: "dock eye . pg" "tools tools tools look"; }
-.rd:not(.land) .rd-dockb { grid-area: dock; }
-.rd:not(.land) .tool-eye-w { grid-area: eye; }
-.rd:not(.land):not(.dock-open) .rd-bot :is(.rd-tools, .rd-lookb) { display: none; }
-.rd:not(.land):not(.dock-open) .rd-botrow::before { display: none; }
-.rd:not(.land).dock-open .rd-botrow { row-gap: 4px; }
-.rd:not(.land).dock-open .rd-botrow::before { align-self: end; margin-bottom: -2px; }
-.rd-dockb { padding: 0; }
-.rd:not(.land) .rd-dockb.on { background: var(--lapis-s); color: var(--lapis); box-shadow: none; }
-.rd:not(.land) .rd-bot:has(#rd-hint:not([hidden])) .rd-botrow { grid-template-areas: "tools hint hint hint"; }
-.rd:not(.land) .rd-bot:has(#rd-hint:not([hidden])) .rd-botrow .rd-tools { display: flex; }
-.rd-bot:has(#rd-hint:not([hidden])) :is(.rd-dockb, .tool-eye-w) { display: none; }
 /* The page box («١٧ من ٢٤٠» in the dock: a box to type a page in) on every screen; sideways and upright below
    (cleanup A2: its layers from the base, the glass bars, round 3 and round 5 folded here). The app's input rule in
    index.html (min-height: 44px, a stronger selector) still holds the input at 44px or more wherever no rule here
@@ -572,8 +497,38 @@
 .rd.land .tool-eye-w .tool { width: 44px; height: 40px; min-height: 0; padding: 0; border-radius: 14px; }
 .rd.land .tool, .rd.land .rd-top .ib, .rd.land .rd-lookt { border-radius: 14px; box-shadow: inset 0 0 0 1px var(--rd-sep), 0 2px 0 var(--rd-sep); }
 .rd.land .tool.on { box-shadow: 0 4px 12px color-mix(in srgb, var(--lapis) 35%, transparent); }
+/* The dock (bottom bar) and the tools rail on every screen; upright, sideways and on wide screens below (cleanup A3:
+   the layers of the base, the glass bars, rounds 3 to 6 folded here; the bars' own base, `.rd-bot` and
+   `.rd-top, .rd-bot`, stays in index.html for the order of reduced motion's transitions). */
+.rd.ui-off .rd-bot { transform: translateY(110%); }
+.rd:has(#rd-hint:not([hidden])) .rd-bot { transform: none; opacity: 1; }
+.rd-botrow { display: flex; align-items: center; gap: 14px; }
+.rd-tools { display: flex; gap: 6px; }
 .rd .tool[data-tool="hl"]:not(.on) .ic { color: var(--gold-t); }
 .rd .tool[data-tool="pin"]:not(.on) .ic { color: var(--jade); }
+.rd-dockb { padding: 0; }
+/* «أأ», the page's look («حجم الكلام») */
+.rd-lookb { gap: 6px; }
+.rd-lookb .lk-g { display: inline-flex; align-items: baseline; gap: 1px; font: 700 1.2rem/1 var(--f-disp); font-style: normal; }
+.rd-lookb .lk-g b { font: inherit; }
+.rd-lookb .lk-g .s { font-size: .68em; }
+.rd-lookb .lk-t { font: 700 .85rem var(--f-ui); }
+/* A tool's one-line how-to sits in the dock in place of the page box (the page stays clear); the other tools step
+   aside until it is done. Sideways it is a small card in the rail. */
+.rd-hint { position: absolute; z-index: 6; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-radius: 14px; background: var(--lapis); color: #fff; font-weight: 600; font-size: .9rem; box-shadow: var(--shadow-lg); width: max-content; max-width: calc(100% - 32px); top: calc(var(--rd-th) + 8px + env(safe-area-inset-top, 0px)); }
+.rd-hint .lnk { color: #fff; }
+.rd-hint .hd-i.l1 { background: #fff; }
+.rd-bot .rd-hint { position: static; top: auto; left: auto; transform: none; z-index: auto; flex: 1 1 auto; min-width: 0; width: auto; max-width: none; display: flex; align-items: center; gap: 8px; padding: 0 2px; border-radius: 0; background: none; color: var(--rd-ink); box-shadow: none; font: 600 .86rem/1.35 var(--f-ui); }
+.rd-bot .rd-hint > span { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.rd-bot .rd-hint > .ic, .rd-bot .rd-hint > .hd-i { flex: none; width: 18px; height: 18px; color: var(--lapis); }
+.rd-bot .rd-hint > .hd-i { width: 10px; height: 10px; }
+.rd-bot .rd-hint > span.h-s { display: none; }
+.rd-bot .rd-hint .hint-x { flex: none; position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 40px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--rd-sep); background: var(--rd-solid); color: var(--lapis); box-shadow: 0 2px 0 var(--rd-sep); font: 700 var(--fs-cap)/1.2 var(--f-ui); }
+.rd-bot .rd-hint .hint-x::after { content: ""; position: absolute; inset: -3px -2px; }
+.rd-bot .rd-hint .hint-x .ic { width: 16px; height: 16px; }
+.rd-bot .rd-hint .hint-x b { font: inherit; }
+.rd-bot:has(#rd-hint:not([hidden])) .rd-lookb { display: none; }
+.rd-bot:has(#rd-hint:not([hidden])) :is(.rd-dockb, .tool-eye-w) { display: none; }
 .rd.land .rd-hint { order: 3; }
 /* the page box sideways: an edged tile at the foot of the tools rail, the number over «من ٤٠» */
 .rd.land .rd-pg { flex-direction: column; gap: 0; font-size: .72rem; padding: 4px 0; border-block: 1px solid var(--rd-sep); width: 100%; align-items: center; }
@@ -611,17 +566,6 @@
 .rd .pg.trim .pg-mark { top: calc(var(--cy0, 0%) - 4px); }
 
 /* ---- reader, round 6: the words lead ---- */
-/* «أأ» (the text size) rests at the start of the dock's one row; the tools button opens the marking tools only.
-   No slider (owner, 2026-12-08): the three tiles at the start, an empty middle, the page box at the end */
-.rd:not(.land) .rd-botrow { grid-template-columns: auto auto auto minmax(0, 1fr) auto; grid-template-areas: "look dock eye . pg"; column-gap: 8px; }
-.rd:not(.land).dock-open .rd-botrow { grid-template-areas: "look dock eye . pg" "tools tools tools tools tools"; }
-.rd:not(.land):not(.dock-open) .rd-bot .rd-lookb { display: inline-flex; }
-.rd:not(.land) .rd-lookb { width: 44px; min-height: 44px; padding: 0; justify-content: center; background: var(--rd-btn); box-shadow: inset 0 0 0 1px var(--rd-sep); }
-/* U13: the open dock's marking tools share their row as equal edged tiles, each with its word */
-.rd:not(.land).dock-open .rd-tools { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
-.rd:not(.land).dock-open .rd-tools .tool { justify-content: center; }
-/* U31: while a tool is on, its tile shows its glyph: the how-to doesn't repeat it */
-.rd:not(.land) .rd-bot:has(.rd-tools > .on) .rd-hint > :is(.ic, .hd-i) { display: none; }
 /* the page box upright: at the dock's end (grid area pg); a tool's how-to takes its place */
 .rd:not(.land) .rd-bot .rd-pg { grid-area: pg; }
 .rd:not(.land) .rd-bot:has(#rd-hint:not([hidden])) .rd-pg { display: none; }
@@ -632,9 +576,45 @@
 /* on an upright phone: one edged 44px pill like the tiles beside it (the sideways rail's page tile) */
 .rd:not(.land):not(.wtools) .rd-bot .rd-pg { height: 44px; box-sizing: border-box; gap: 6px; padding-inline: 2px 12px; border-radius: 12px; background: var(--rd-btn); box-shadow: inset 0 0 0 1px var(--rd-sep); }
 .rd:not(.land):not(.wtools) .rd-bot .rd-pg input { background: none !important; }
+/* The dock upright: flush with the bottom edge, solid. It rests as one row: «أأ», the tools button (✎), the eye, an
+   empty middle, the page box at the end (no slider, owner 2026-12-08); ✎ opens a second row where the marking tools
+   share the width as equal edged tiles, each with its word. A tool's how-to takes the dock as one row beside its
+   tool (the others step aside). */
+@media (max-width: 760px) {
+  .rd:not(.land).ui-off .rd-bot { transform: translateY(calc(100% + 24px + env(safe-area-inset-bottom, 0px))); opacity: 0; }
+  .rd:not(.land) .tool { justify-content: center; }
+}
+.rd:not(.land) .rd-bot { inset: auto 0 0; padding: 5px max(8px, var(--gut-r)) calc(5px + env(safe-area-inset-bottom, 0px)) max(8px, var(--gut-l)); background: var(--rd-solid); -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; border-top: 1px solid var(--rd-sep); border-radius: 0; box-shadow: none; }
+.rd:not(.land) .rd-botrow { display: grid; align-items: center; row-gap: 0; grid-template-columns: auto auto auto minmax(0, 1fr) auto; grid-template-areas: "look dock eye . pg"; column-gap: 8px; }
+.rd:not(.land).dock-open .rd-botrow { row-gap: 4px; grid-template-areas: "look dock eye . pg" "tools tools tools tools tools"; }
+.rd:not(.land) .rd-botrow::before { content: ""; grid-row: 2; grid-column: 1 / -1; align-self: start; height: 0; margin-inline: -4px; border-top: 1px solid var(--rd-sep); pointer-events: none; }
+.rd:not(.land):not(.dock-open) .rd-botrow::before { display: none; }
+.rd:not(.land).dock-open .rd-botrow::before { align-self: end; margin-bottom: -2px; }
+.rd:not(.land) .rd-dockb { grid-area: dock; }
+.rd:not(.land) .tool-eye-w { grid-area: eye; }
+.rd:not(.land) .rd-tools { gap: 2px; grid-area: tools; }
+.rd:not(.land):not(.dock-open) .rd-bot :is(.rd-tools, .rd-lookb) { display: none; }
+.rd:not(.land).dock-open .rd-tools { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.rd:not(.land) .tool { min-width: 44px; min-height: 44px; padding: 0 8px; border-radius: 12px; background: var(--rd-btn); box-shadow: inset 0 0 0 1px var(--rd-sep); }
+.rd:not(.land) .tool:hover { background: var(--rd-btn); }
+.rd:not(.land) .tool.on { background: var(--lapis); color: var(--on-lapis); }
+.rd:not(.land) .tool.tool-eye.on { background: color-mix(in srgb, var(--gold) 22%, transparent); color: var(--rd-ink); box-shadow: none; }
+.rd:not(.land) .rd-dockb.on { background: var(--lapis-s); color: var(--lapis); box-shadow: none; }
+.rd:not(.land) .rd-tools .tool { gap: 5px; padding: 0 10px; font-size: .85rem; }
+.rd:not(.land).dock-open .rd-tools .tool { justify-content: center; }
+.rd:not(.land) .rd-tools .tool span { display: inline; }
+.rd:not(.land) .rd-tools:has(.tool-hd) .tool:not(.on) span { display: none; }
+.rd:not(.land) .rd-lookb { grid-area: look; width: 44px; min-height: 44px; padding: 0; justify-content: center; background: var(--rd-btn); box-shadow: inset 0 0 0 1px var(--rd-sep); }
+.rd:not(.land):not(.dock-open) .rd-bot .rd-lookb { display: inline-flex; }
 .rd:not(.land) .rd-lookb .lk-g { font-size: 1.3rem; }
 .rd:not(.land) .rd-lookb .lk-t { display: none; }
+.rd:not(.land) .rd-bot .rd-hint { grid-area: hint; }
 .rd:not(.land) .rd-bot:has(#rd-hint:not([hidden])) .rd-botrow { grid-template-areas: "tools hint hint hint hint"; }
+.rd:not(.land) .rd-bot:has(#rd-hint:not([hidden])) .rd-botrow::before { display: none; }
+.rd:not(.land) .rd-bot:has(#rd-hint:not([hidden])) .rd-tools > :not(.on) { display: none; }
+.rd:not(.land) .rd-bot:has(#rd-hint:not([hidden])) .rd-botrow .rd-tools { display: flex; }
+.rd:not(.land) .rd-bot:has(#rd-hint:not([hidden])) .rd-tools .tool span { display: none; }
+.rd:not(.land) .rd-bot:has(.rd-tools > .on) .rd-hint > :is(.ic, .hd-i) { display: none; } /* the lit tile shows its glyph */
 /* the first time a book opens: one line pointing at «أأ» */
 .rd-szhint { position: absolute; z-index: 7; max-width: calc(100% - 20px); padding: 9px 14px; border-radius: 14px; background: var(--ink); color: var(--card); font: 700 var(--fs-body)/1.35 var(--f-ui); white-space: nowrap; box-shadow: var(--shadow-lg); pointer-events: none; opacity: 0; transform: translateY(6px); transition: opacity .25s, transform .25s; }
 .rd-szhint.in { opacity: 1; transform: none; }
