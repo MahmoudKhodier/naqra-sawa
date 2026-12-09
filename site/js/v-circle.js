@@ -466,7 +466,7 @@
     V.sheet({
       title: L('إزاي أكسب XP؟', 'How to earn XP', 'كيف أكسب XP؟'),
       html: `<ul class="xp-help">${rows.map(([ic, t, n]) => `<li>${icon(ic)}<span>${t}</span><b>+${L.num(n)}</b></li>`).join('')}</ul>
-        <p class="muted sm">${L('المستويات بتعلى كل ما تجمع XP. والسلسلة بتزيد كل يوم تقرأ فيه أو تشارك. ترتيب الأسبوع بيبدأ السبت.', 'Levels rise as XP adds up. Your streak grows every day you read or take part. The weekly ranking starts on Saturday.', 'ترتفع المستويات كلما جمعت XP. وتزيد السلسلة كل يوم تقرأ فيه أو تشارك. يبدأ ترتيب الأسبوع يوم السبت.')}</p>`,
+        <p class="muted sm">${L('السلسلة بتزيد كل يوم تقرا فيه أو تشارك. ترتيب الأسبوع بيبدأ السبت.', 'Your streak grows every day you read or take part. The weekly ranking starts on Saturday.', 'تزيد السلسلة كل يوم تقرأ فيه أو تشارك. يبدأ ترتيب الأسبوع يوم السبت.')}</p>`,
     });
   };
 
