@@ -1607,7 +1607,7 @@
           <div class="ex-row"><span>${L('لون التظليل', 'Highlight colour', 'لون التظليل')}</span><div class="chips">${chip('data-colorby', 'person', o.colorBy === 'person', L('لون الشخص', 'Each person’s', 'لون الشخص'))}${chip('data-colorby', 'kind', o.colorBy === 'kind', L('لون النوع', 'By kind', 'لون النوع'))}${chip('data-colorby', 'mark', o.colorBy === 'mark', L('زي ما اتعلّم', 'As marked', 'كما عُلّم'))}</div></div>
           <label class="ex-sw"><span>${L('الكلام يبان تحت كل صفحة', 'The words show below each page', 'الكلام يظهر أسفل كل صفحة')}<small>${L('برقم جنب كل ملاحظة', 'With a number by each note', 'برقم بجانب كل ملاحظة')}</small></span><span class="switch"><input type="checkbox" data-onpage ${o.onPage ? 'checked' : ''}><i></i></span></label>
         </div>` : ''}
-        <details class="ex-more"${opts.open ? ' open' : ''}><summary><span>${L('مين وإيه؟', 'Whose and what?', 'لمن وماذا؟')}</span><small>${esc(summary())}</small></summary>
+        <details class="ex-more"${opts.open ? ' open' : ''}><summary><span>${L('مين وإيه؟', 'Whose and what?', 'لمن وماذا؟')}</span><small>${esc(summary())}</small>${icon('fwd', 'ex-chev')}</summary>
           ${privOnly ? '' : `<div class="ex-row"><span>${L('مين', 'Whose', 'لمن')}</span><div class="chips">${chip('data-who', 'me', o.who === 'me', L('أنا بس', 'Only me', 'أنا فقط'))}${chip('data-who', 'all', o.who === 'all', L('الحلقة كلها', 'Whole circle', 'الحلقة كلها'))}${chip('data-who', 'some', o.who === 'some', L('ناس معيّنين', 'Some people', 'أشخاص معيّنون'))}</div></div>
           ${o.who === 'some' ? `<div class="chips ex-people">${people().map(([u, c]) => `<button type="button" class="chip person${o.people.has(u) ? ' on' : ''}" data-person="${esc(u)}" aria-pressed="${o.people.has(u)}">${D.avatar(u, 'xs')}<span>${esc(D.name(u))}</span><small>${L.num(c)}</small></button>`).join('')}</div>` : ''}`}
           <div class="ex-row"><span>${L('إيه', 'What', 'ماذا')}</span><div class="chips">${KINDS.map((k) => chip('data-kind', k, o.kinds.has(k), V.kindLabel(k))).join('')}</div></div>
@@ -1625,8 +1625,10 @@
       </div>`;
     };
     const remember = () => U.store.set('exportOpts', { who: o.who === 'some' ? 'me' : o.who, kinds: [...o.kinds], replies: o.replies, fmt: o.fmt === 'file' ? pref.fmt : o.fmt, colorBy: o.colorBy, onPage: o.onPage, ink: o.ink });
+    // book-r2-2: the round close of the book's other sheets (`ex-sheet`); «ابعت نسخة» has no icon before its title, as they do
     const api = V.sheet({
-      title: opts.send ? `${icon('share')} ${L('ابعت نسخة', 'Send a copy', 'أرسل نسخة')}` : `${icon('download')} ${key ? esc(info0.title) : L('صدّر ملاحظاتي', 'Export my notes', 'صدّر ملاحظاتي')}`,
+      cls: 'ex-sheet',
+      title: opts.send ? L('ابعت نسخة', 'Send a copy', 'أرسل نسخة') : `${icon('download')} ${key ? esc(info0.title) : L('صدّر ملاحظاتي', 'Export my notes', 'صدّر ملاحظاتي')}`,
       html: html(),
       onMount: (el) => {
         const redraw = () => {

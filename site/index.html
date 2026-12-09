@@ -4173,18 +4173,20 @@ img { max-width: 100%; }
 .qn-wird h3 .qw-p { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 99px; border: 1px solid var(--line); background: var(--card2); color: var(--ink2); font: 600 .8125rem/1 var(--f-ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* export and import */
 .ex-fmts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
-.ex-fmt { display: grid; justify-items: start; gap: 3px; padding: 12px 12px 11px; border-radius: var(--r-md); border: 2px solid var(--line); background: var(--card); text-align: start; color: inherit; font: inherit; cursor: pointer; min-width: 0; }
+.ex-fmt { display: grid; justify-items: start; align-content: start; gap: 3px; padding: 12px 12px 11px; border-radius: var(--r-md); border: 2px solid var(--line); background: var(--card); text-align: start; color: inherit; font: inherit; cursor: pointer; min-width: 0; }
 .ex-fmt .ic { width: 22px; height: 22px; color: var(--ink3); margin-bottom: 2px; }
 .ex-fmt b { font-weight: 700; font-size: var(--fs-body); }
 .ex-fmt small { color: var(--ink3); font-size: .76rem; line-height: 1.35; }
 .ex-fmt.on { border-color: var(--lapis); background: var(--lapis-s); }
 .ex-fmt.on .ic, .ex-fmt.on b { color: var(--lapis); }
 .ex-more { margin: 0 0 12px; border: 1px solid var(--line); border-radius: 14px; padding: 0 12px; }
-.ex-more summary { display: flex; align-items: baseline; gap: 8px; padding: 10px 0; font-weight: 700; font-size: var(--fs-body); cursor: pointer; list-style: none; }
+.ex-more summary { display: flex; align-items: center; gap: 8px; padding: 10px 0; font-weight: 700; font-size: var(--fs-body); cursor: pointer; list-style: none; }
 .ex-more summary::-webkit-details-marker { display: none; }
-.ex-more summary::after { content: "›"; margin-inline-start: auto; color: var(--ink3); transition: transform .2s; }
-:root[dir="rtl"] .ex-more summary::after { content: "‹"; }
-.ex-more[open] summary::after { transform: rotate(-90deg); }
+/* book-r2-2: the fold's chevron is the app's icon (the «‹» glyph was mirrored by the text direction and pointed the
+   wrong way in Arabic), the same as «عدّل الخطة» in the portion sheet */
+.ex-more summary .ex-chev { width: 16px; height: 16px; margin-inline-start: auto; color: var(--ink3); flex: none; transition: transform .2s; }
+:root[dir="rtl"] .ex-more summary .ex-chev { transform: scaleX(-1); }
+.ex-more[open] summary .ex-chev, :root[dir="rtl"] .ex-more[open] summary .ex-chev { transform: rotate(90deg); }
 .ex-more summary small { color: var(--ink3); font-weight: 500; font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .ex-row { display: grid; gap: 6px; margin: 4px 0 12px; }
 .ex-row > span { font-size: var(--fs-cap); font-weight: 700; color: var(--ink3); }
@@ -5800,9 +5802,9 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 .ws-s > .sh-head > .ib .ic { width: 18px; height: 18px; }
 .wsheet .ws-more summary { box-shadow: 0 1px 0 var(--line); }
 /* [T24] the book page's other sheets («مين وصل فين», «الصورة دي عن إيه؟») close on the same quiet round × */
-.race-sh > .sh-head > .ib, .plk-sheet > .sh-head > .ib { position: relative; width: 36px; height: 36px; border-radius: 50%; background: var(--bg2); color: var(--ink2); }
-.race-sh > .sh-head > .ib::after, .plk-sheet > .sh-head > .ib::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
-.race-sh > .sh-head > .ib .ic, .plk-sheet > .sh-head > .ib .ic { width: 18px; height: 18px; }
+.race-sh > .sh-head > .ib, .plk-sheet > .sh-head > .ib, .ex-sheet > .sh-head > .ib { position: relative; width: 36px; height: 36px; border-radius: 50%; background: var(--bg2); color: var(--ink2); }
+.race-sh > .sh-head > .ib::after, .plk-sheet > .sh-head > .ib::after, .ex-sheet > .sh-head > .ib::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
+.race-sh > .sh-head > .ib .ic, .plk-sheet > .sh-head > .ib .ic, .ex-sheet > .sh-head > .ib .ic { width: 18px; height: 18px; }
 /* [P13] dark: the calendar's days to come and the key's «قريت جزء» swatch stood about 1.3:1 off the page; their fill
    rises to the dark --line and their edge a step above it, so each tile is a visible object */
 @media (prefers-color-scheme: dark) {
