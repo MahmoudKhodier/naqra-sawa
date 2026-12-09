@@ -5538,8 +5538,14 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 .card.quests .qlist li.done .q-go > div > span { color: var(--ink2); }
 /* first-r7-1: one «not yet» look for every first-run button whose box is still empty (sign-in, the code, the invite,
    a new circle's name, joining): a soft surface, grey words, a 1px edge and a shallow 2px lip; full blue once it can
-   be sent. r6's lapis-tinted join button read as a chosen chip, and the others were full blue while empty */
-.onboard .btn.wait, .onboard.join .btn.wait { background: var(--bg2); color: var(--ink3); border: 1px solid var(--line); box-shadow: 0 2px 0 var(--line); }
+   be sent. r6's lapis-tinted join button read as a chosen chip, and the others were full blue while empty (the grey
+   look is now the faded blue of sheets-r2-4 below) */
+/* sheets-r2-4: one «not yet» look for a main button whose box is still empty, everywhere: the same blue button,
+   faded (60% lapis on the card), white words, its lip; same size. The grey one read as another field on sign-in, and
+   the reply's send and «انشر الخلاصة» were full blue over an empty box. Each still answers a tap as before. */
+.onboard .btn.wait, .onboard.join .btn.wait,
+.nt > .composer:has(> textarea:placeholder-shown) > .btn.icon-only,
+.sh-body:has(> #take-text:placeholder-shown) .btn[data-save] { --b: color-mix(in srgb, var(--lapis-f) 60%, var(--card)); --bd: color-mix(in srgb, var(--lapis-fd) 45%, var(--card)); --t: var(--on-lapis-f); background: var(--b); color: var(--t); border: 0; box-shadow: 0 4px 0 var(--bd); }
 /* first-r7-2: empty Today: the locked step's disc is a clean «٢»; its lock is a 44px dashed grey tile in the row's end
    slot, centred under the buttons of steps ١ and ٣ (as a badge on the disc it crowded the numeral) */
 .first-steps .sl-steps .sl-t { flex: 1; min-width: 0; }
