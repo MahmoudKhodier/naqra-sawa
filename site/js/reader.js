@@ -3692,7 +3692,7 @@
       <div class="rd-mk" id="rd-mk" role="dialog" aria-label="${L('اللي يظهر على الصفحات', 'What shows on the pages', 'ما يظهر على الصفحات')}" hidden></div>
       <div class="rd-zm" id="rd-zm" role="group" aria-label="${L('الحجم', 'Zoom', 'الحجم')}" hidden>
         <div class="rd-zm-r"><button type="button" class="rd-zm-b" data-act="zout" aria-label="${L('تصغير', 'Zoom out')}" title="${L('تصغير', 'Zoom out')} (−)">${U.icon('zout')}</button><b class="rd-zm-v" id="rd-zm-v">${zoomText()}</b><button type="button" class="rd-zm-b" data-act="zin" aria-label="${L('تكبير', 'Zoom in')}" title="${L('تكبير', 'Zoom in')} (+)">${U.icon('zin')}</button></div>
-        <div class="seg rd-wfit" id="rd-wfit" role="radiogroup" aria-label="${L('حجم الكلام', 'Text size', 'حجم النص')}" hidden><button type="button" role="radio" data-act="wfit" data-v="page">${L('الصفحة كلها', 'Whole page', 'الصفحة كاملة')}</button><button type="button" role="radio" data-act="wfit" data-v="text">${L('كبّر الكلام', 'Larger text', 'كبّر الكلام')}</button></div>
+        <div class="seg rd-wfit" id="rd-wfit" role="radiogroup" aria-label="${L('تكبير', 'Zoom', 'التكبير')}" hidden><button type="button" role="radio" data-act="wfit" data-v="page">${L('الصفحة كلها', 'Whole page', 'الصفحة كاملة')}</button><button type="button" role="radio" data-act="wfit" data-v="text">${L('كبّر الكلام', 'Larger text', 'كبّر الكلام')}</button></div>
         <button type="button" class="rd-zm-fit" data-act="fit" id="rd-zfit">${L('ملء العرض', 'Fit width')}</button>
       </div>
     </div>`;
@@ -5316,7 +5316,7 @@
     const atFit = !wide && !st.fitMode && Math.abs(st.zoom - baseZoom()) < 0.01;
     const sw =[['day', L('نهار', 'Day', 'نهار')], ['sepia', L('سيبيا', 'Sepia', 'سيبيا')], ['night', L('ليل', 'Night', 'ليل')]];
     const fitT = st.spreadPref ? L('الصفحتين كلهم', 'Both pages whole', 'الصفحتان كاملتان') : st.pagedPref ? L('الصفحة كلها', 'Whole page', 'الصفحة كاملة') : wide ? (st.fitMode && st.wpage ? L('الصفحة كلها', 'Whole page', 'الصفحة كاملة') : L('كبّر الكلام', 'Larger text', 'كبّر الكلام')) : L('ملء العرض', 'Fit width');
-    const wideRow = !(wide || spw) ? '' : `<div class="rdm-ways rdm-wfit" role="radiogroup" aria-label="${L('حجم الكلام', 'Text size', 'حجم النص')}">${(spw ? [
+    const wideRow = !(wide || spw) ? '' : `<div class="rdm-ways rdm-wfit" role="radiogroup" aria-label="${L('تكبير', 'Zoom', 'التكبير')}">${(spw ? [
       ['wpage', L('الصفحتين كلهم', 'Both pages whole', 'الصفحتان كاملتان')],
       ['wtext', L('كبّر الكلام', 'Larger text', 'كبّر الكلام')],
     ] : [
@@ -5342,8 +5342,8 @@
       const on = three ? k === st.way : (k === 'paged') === !!st.pagedPref;
       return `<button type="button" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}" data-lk="${k}">${glyph(k)}<b>${t}</b></button>`;
     }).join('')}</div>`;
-    return `<div class="rdm-row"><span class="rdm-l">${L('حجم الكلام', 'Text size', 'حجم النص')}</span>
-        <div class="rdm-zoom"><button type="button" class="rdm-a" data-lk="zout" aria-label="${L('صغّر الكلام', 'Smaller text', 'صغّر النص')}"><span class="az s">${L('أ', 'A', 'أ')}</span><i>−</i></button><button type="button" class="rdm-pct${atFit ? ' on' : ''}" data-lk="fit" data-v="fit" aria-label="${fitT}"><b>${zoomText()}</b><small>${atText ? L('على قد الكلام', 'Fit the text', 'على قدر النص') : fitT}</small></button><button type="button" class="rdm-a" data-lk="zin" aria-label="${L('كبّر الكلام', 'Bigger text', 'كبّر النص')}"><span class="az">${L('أ', 'A', 'أ')}</span><i>+</i></button></div></div>
+    return `<div class="rdm-row"><span class="rdm-l">${L('تكبير', 'Zoom', 'التكبير')}</span>
+        <div class="rdm-zoom"><button type="button" class="rdm-a" data-lk="zout" aria-label="${L('صغّر الكلام', 'Smaller text', 'صغّر النص')}"><span class="az s">${L('أ', 'A', 'أ')}</span><i>−</i></button><button type="button" class="rdm-pct${atFit ? ' on' : ''}" data-lk="fit" data-v="fit" aria-label="${fitT}"><b>${zoomText()}</b><small>${fitT}</small></button><button type="button" class="rdm-a" data-lk="zin" aria-label="${L('كبّر الكلام', 'Bigger text', 'كبّر النص')}"><span class="az">${L('أ', 'A', 'أ')}</span><i>+</i></button></div></div>
       ${canText ? `<button type="button" class="rdm-text${atText ? ' on' : ''}" data-lk="text" aria-pressed="${!!atText}">${U.icon('fit')}<span>${L('على قد الكلام', 'Fit the text', 'على قدر النص')}<small>${!st.spreadPref ? L('من غير الهوامش البيضا', 'Without the white margins', 'دون الهوامش البيضاء') : st.land && !st.spOne ? L('كلام الصفحتين بعرض الشاشة', "Both pages' words across the screen", 'نص الصفحتين بعرض الشاشة') : L('صفحة واحدة بعرض الشاشة', 'One page across the screen', 'صفحة واحدة بعرض الشاشة')}</small></span></button>` : ''}
       ${wideRow}
       ${full ? pagesRow : ''}
