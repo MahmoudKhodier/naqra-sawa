@@ -547,11 +547,6 @@
 /* sideways the rails keep the tools and the page box only (owner, 2026-11-29): no pages-this-session count,
    no portion tile; the page box and the contents take you anywhere in the book */
 .rd.land .rd-today { display: none; }
-/* a laptop or a tablet either way (.wtools from ink-ui.js: the reader ≥1000px wide, or the screen's short side
-   ≥600px): the page box stays; ≥1000px the marking tools sit in the top bar
-   (#rd-qt), so the dock keeps the eye, the page box and «أأ», and ✎ only comes back when the tools don't fit up there
-   (a tablet upright: ✎ as before) */
-.rd.qt-in:not(.land) .rd-bot :is(.rd-dockb, .rd-tools) { display: none !important; }
 .rd-wtag small { font: 600 var(--fs-cap)/1.25 var(--f-ui); color: var(--rd-ink3); }
 .rd-wtag b { font: 700 var(--fs-cap)/1.25 var(--f-ui); font-variant-numeric: tabular-nums; }
 .rd-lookt { display: none; }
@@ -747,9 +742,13 @@
 .rd-map[hidden], .rd.land .rd-map, .rd .rd-bot:has(#rd-hint:not([hidden])) .rd-map, .rd[data-mode="ink"] .rd-map { display: none !important; }
 
 /* ---- wide bars (fix round 32, owner 2026-11-29) ---- */
-/* A tablet either way or a laptop (.wtools): the dock's few buttons gather in the middle — ✎ (when the
-   tools are down here), the eye, the little map («صفحتين»), the page box, «أأ» — instead of sitting at its two ends
-   (1,700px apart on a big screen); the same places with the pen on or off */
+/* The dock on a laptop or a tablet either way (.wtools from ink-ui.js: the reader ≥1000px wide, or the screen's short
+   side ≥600px): the page box stays. Its few buttons gather in the middle — ✎ (when the tools are down here), the eye,
+   the little map («صفحتين»), the page box, «أأ» — instead of sitting at its two ends (1,700px apart on a big
+   screen); the same places with the pen on or off. ≥1000px the marking tools sit in the top bar (#rd-qt, .qt-in), so
+   the dock keeps the eye, the page box and «أأ», and ✎ only comes back when the tools don't fit up there (a tablet
+   upright: ✎ as before). */
+.rd.qt-in:not(.land) .rd-bot :is(.rd-dockb, .rd-tools) { display: none !important; }
 .rd.wtools:not(.land):is(.qt-in, :not([data-mode="ink"])) .rd-bot:not(:has(#rd-hint:not([hidden]))) .rd-botrow:is(:has(> .rd-map), *) { grid-template-columns: minmax(0, 1fr) auto auto auto auto auto minmax(0, 1fr); grid-template-areas: ". dock eye map pg look ."; column-gap: 0; justify-items: center; }
 .rd.wtools:not(.land):is(.qt-in, :not([data-mode="ink"])).dock-open .rd-bot:not(:has(#rd-hint:not([hidden]))) .rd-botrow:is(:has(> .rd-map), *) { grid-template-areas: ". dock eye map pg look ." "tools tools tools tools tools tools tools"; }
 .rd.wtools:not(.land):is(.qt-in, :not([data-mode="ink"])) .rd-bot:not(:has(#rd-hint:not([hidden]))) .rd-botrow > :is(.rd-dockb, .tool-eye-w, .rd-map, .rd-pg, .rd-lookb) { margin-inline: 5px; }
