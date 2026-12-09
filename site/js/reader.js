@@ -5485,7 +5485,7 @@
     A.V.sheet({
       title: L('قعدة تركيز', 'Focus session', 'جلسة تركيز'),
       html: `<form class="form rf-form" id="rf-form">
-        <p class="muted">${L('هنخبّي كل حاجة ونسيبك مع الكتاب، والرسايل هتستناك لحد ما تخلّص. الوقت بيعدّ وإنت بتقرا بس.', "We'll hide everything and leave you with the book; messages wait until you're done. The clock only runs while you read.", 'سنخفي كل شيء ونتركك مع الكتاب، وستنتظرك الرسائل حتى تنتهي. لا يُحسب الوقت إلا وأنت تقرأ.')}</p>
+        <p class="muted">${L('هنخبّي كل حاجة، والوقت بيعدّ وإنت بتقرا بس.', 'Everything else hides; the clock runs only while you read.', 'سنخفي كل شيء، ولا يُحسب الوقت إلا وأنت تقرأ.')}</p>
         <label id="rf-len-l">${L('المدة', 'How long', 'المدة')}</label>
         <div class="chips rf-lens" role="radiogroup" aria-labelledby="rf-len-l">${FOCUS_LENS.map(chip).join('')}<button type="button" class="chip${custom ? ' on' : ''}" data-min="custom" role="radio" aria-checked="${custom}">${L('مدة تانية', 'Other', 'مدة أخرى')}</button></div>
         <div class="rf-custom"${custom ? '' : ' hidden'}><label for="rf-mins">${L('كام دقيقة؟', 'How many minutes?', 'كم دقيقة؟')}</label><input id="rf-mins" inputmode="numeric" autocomplete="off" maxlength="3" value="${custom ? L.num(last, { useGrouping: false }) : ''}"></div>
@@ -5627,7 +5627,7 @@
     const pr = focusPortion();
     const done = pr.read >= pr.total;
     const goal = f.goal
-      ? `<p class="rf-goal${f.pages >= f.goal ? ' hit' : ''}">${U.icon(f.pages >= f.goal ? 'check' : 'target')}${f.pages >= f.goal ? L(`وصلت لهدفك: ${L.count(f.goal, 'page')}`, `Goal reached: ${f.goal} pages`, `بلغت هدفك: ${L.count(f.goal, 'page')}`) : L(`${L.num(f.pages)} من ${L.count(f.goal, 'page')} — قرّبت`, `${f.pages} of ${f.goal} pages — getting there`, `${L.num(f.pages)} من ${L.count(f.goal, 'page')} — اقتربت`)}</p>`
+      ? `<p class="rf-goal${f.pages >= f.goal ? ' hit' : ''}">${U.icon(f.pages >= f.goal ? 'check' : 'target')}${f.pages >= f.goal ? L(`وصلت لهدفك: ${L.count(f.goal, 'page')}`, `Goal reached: ${f.goal} pages`, `بلغت هدفك: ${L.count(f.goal, 'page')}`) : L(`${L.num(f.pages)} من ${L.count(f.goal, 'page')}`, `${f.pages} of ${f.goal} pages`)}</p>`
       : '';
     const portion = `<div class="ss-wird">${A.V.star(pr.w ? L.num(pr.w.n) : '', 'gold sm')}<div><b>${pr.w ? L(`الورد ${L.num(pr.w.n)}`, `Portion ${pr.w.n}`) : L('الكتاب', 'The book')}</b>${A.V.bar(pr.read / pr.total, done ? 'jade' : 'gold')}<small>${L(`${L.num(pr.read)} من ${L.count(pr.total, 'page')}`, `${pr.read} of ${pr.total} pages`)}</small></div></div>`;
     let more = false;
@@ -5636,7 +5636,7 @@
       cls: 'celebrate',
       html: `<div class="ss rf-sum" id="rf-sum">
         <p class="ss-book" dir="auto">${U.esc(st.book.title)}</p>
-        <p class="muted">${f.timeUp ? L('خلّصت الوقت اللي حددته — برافو عليك!', 'You made it to the end — well done!', 'أكملت الوقت الذي حددته — أحسنت!') : L('خلّصت بدري؟ ولا يهمك، كل دقيقة بتفرق.', 'Ended early? No problem, every minute counts.', 'أنهيت مبكرًا؟ لا بأس، كل دقيقة تُحدث فرقًا.')}</p>
+        ${f.timeUp ? '' : `<p class="muted">${L('خلّصت بدري', 'Ended early', 'أنهيت مبكرًا')}</p>`}
         <div class="ss-stats">
           <div><b data-k="mins">${L.num(mins)}</b><small>${L('دقيقة تركيز', 'focused minutes', 'دقيقة تركيز')}</small></div>
           <div><b data-k="pages">${L.num(f.pages)}</b><small>${L('صفحة في القعدة', 'pages this session', 'صفحة في الجلسة')}</small></div>
@@ -5733,7 +5733,7 @@
       if (busy) return tries < 3 && offerFocus(tries + 1);
       U.store.set('rdFocusOffered', U.today());
       const el = st.root.querySelector('#rd-foffer');
-      el.innerHTML = `<span class="rfo-t">${U.icon('clock')}<span>${L('قعدة تركيز؟ نخبّي كل حاجة ونسيبك تقرا', 'A focus session? We hide everything so you can read', 'جلسة تركيز؟ نخفي كل شيء لتقرأ')}</span></span>
+      el.innerHTML = `<span class="rfo-t">${U.icon('clock')}<span>${L('قعدة تركيز؟', 'Focus session?', 'جلسة تركيز؟')}</span></span>
         <button class="btn sm" data-act="foffer-go">${L('يلا', 'Start', 'ابدأ')}</button>
         <button class="ib sm" data-act="foffer-x" aria-label="${L('مش دلوقتي', 'Not now', 'ليس الآن')}">${U.icon('close')}</button>
         <button class="lnk rfo-never" data-act="foffer-never">${L('ماتعرضهاش تاني', "Don't offer again", 'لا تعرضها مجددًا')}</button>`;
