@@ -1332,15 +1332,7 @@
       // only the marks and pages that mark added, taken off my progress as it is now: a mark made since (here or on
       // another device) stays
       await D.saveProg(u.bookId, (c) => {
-        const done = Object.assign({}, c.done), doneR = Object.assign({}, c.doneR), doneO = Object.assign({}, c.doneO);
-        const gone = [];
-        for (const id of u.ids) {
-          if (done[id] !== u.t) continue; // marked again since: it stays
-          delete done[id];
-          delete doneR[id];
-          delete doneO[id];
-          gone.push(id);
-        }
+        const gone = u.ids.filter((id) => (c.done || {})[id] === u.t); // marked again since: it stays
         const minus = (r, less) => less.reduce((a, x) => U.rangesRemove(a, x[0], x[1]), r || []);
         // the pages this mark added to doneP, only inside the portions taken back
         const less = [];
@@ -1348,8 +1340,8 @@
           const lo = Math.max(x[0], u.rng[id][0]), hi = Math.min(x[1], u.rng[id][1]);
           if (lo <= hi) less.push([lo, hi]);
         }
-        const o = { done, doneR, doneO, doneP: minus(c.doneP, less) };
-        if (gone.length) o.autoOff = Object.assign({}, c.autoOff, Object.fromEntries(gone.map((id) => [id, u.rng[id] || 1]))); // V.autoDone
+        // doneA stays as it was here; autoOff only for the marks taken back (V.autoDone)
+        const o = unmarkPatch(c, gone, { keepA: true, drop: less, off: (id) => u.rng[id] || 1 });
         if (u.pages.length) {
           o.outP = minus(c.outP, u.pages);
           o['outP@' + u.day] = minus(c['outP@' + u.day], u.pages);
