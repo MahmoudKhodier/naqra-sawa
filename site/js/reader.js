@@ -5229,7 +5229,7 @@
             t: { scroll: L('تمرير', 'Scroll', 'تمرير'), paged: L('صفحة صفحة', 'Page by page', 'صفحة صفحة'), spread: L('صفحتين', 'Two pages', 'صفحتان') }[k],
             fn: () => setWay(k),
           }))
-          .concat(st.spreadPref ? [{ ic: 'swap', t: L('الصفحتين مش قدام بعض؟ بدّلهم', "Pages don't face each other? Shift them", 'الصفحتان غير متقابلتين؟ بدّلهما'), fn: flipPairs }] : [])
+          .concat(st.spreadPref ? [{ ic: 'swap', t: L('بدّل ترتيب الصفحتين', 'Shift the page pairs', 'بدّل ترتيب الصفحتين'), fn: flipPairs }] : [])
           : [st.pagedPref
             ? { ic: 'scroll', t: L('تمرير', 'Scroll', 'تمرير'), fn: () => setPaged(false) }
             : { ic: 'book', t: L('صفحة صفحة', 'Page by page', 'صفحة صفحة'), fn: () => setPaged(true) }]),
