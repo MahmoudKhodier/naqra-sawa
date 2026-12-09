@@ -196,9 +196,9 @@ async function pic(p, name, sel) {
       await a.waitForSelector('.sheet .cu');
       const sh = await txt(a, '.sheet .cu');
       // what left the card: the count first (the 4 late portions' unread pages: 2 + 4 + 4 + 4)
-      assert(/^فاضلك ٤ أوراد \(١٤ صفحة • حوالي .+\) عشان تلحق الحلقة في الورد ٧\. اختار السرعة اللي تريحك:/.test(sh), 'sheet lead: ' + sh.slice(0, 140));
+      assert(/^فاضلك ٤ أوراد \(١٤ صفحة • حوالي .+\) عشان تلحق الحلقة في الورد ٧ /.test(sh), 'sheet lead: ' + sh.slice(0, 140));
       assert(/لو قريت (وردين|٣ أوراد) في اليوم هتلحقهم/.test(sh), 'no «لو قريت وردين…» in the sheet');
-      assert(/اقرا ١٠ صفحات بس النهارده وانت كده بتقرّب/.test(sh), 'no small step in the sheet');
+      assert(/اقرا ١٠ صفحات بس النهارده/.test(sh) && !/وانت كده بتقرّب|اختار السرعة|ده بيحسب الصفحات/.test(sh), 'no small step in the sheet');
       assert(/يلا ١٠ صفحات/.test(await txt(a, '.sheet .cu .cu-step [data-act="read"]')), 'no «يلا ١٠ صفحات» in the sheet');
       assert(await a.$('.sheet .cu .cu-with'), 'no «كمّل مع الحلقة من النهارده» in the sheet (4 late)');
       assert(/ابدأ من الورد ٣/.test(await txt(a, '.sheet .cu .cu-btns .btn.big')), 'main button');
@@ -618,8 +618,8 @@ async function pic(p, name, sel) {
         await a.click('.hero .cu-row');
         await a.waitForSelector('.sheet .cu');
         const sh = await txt(a, '.sheet .cu');
-        if (lang === 'en') assert(/^\d+ portions \(\d+ pages • about .+\) to catch up with the (circle|plan) on portion 14\. Pick a pace that suits you:/.test(sh) && /and you're closer/.test(sh), 'en sheet: ' + sh.slice(0, 160));
-        else assert(/^بقي لك .+ لتلحق بال(حلقة|خطة) في الورد ١٤\. اختر السرعة التي تناسبك:/.test(sh), 'ar sheet: ' + sh.slice(0, 160));
+        if (lang === 'en') assert(/^\d+ portions \(\d+ pages • about .+\) to catch up with the (circle|plan) on portion 14/.test(sh) && /Just \d+ pages today/.test(sh), 'en sheet: ' + sh.slice(0, 160));
+        else assert(/^بقي لك .+ لتلحق بال(حلقة|خطة) في الورد ١٤/.test(sh), 'ar sheet: ' + sh.slice(0, 160));
         await closeAll(a);
       }
       await a.evaluate(() => window.A.L.set('eg'));
