@@ -4125,7 +4125,7 @@
       redrawOverlays();
       renderPanel();
     });
-    cheer(had ? L('شلت العلامة', 'Bookmark removed', 'أزلت العلامة') : L(`علّمت ص ${L.num(p)} — تقدر تسمّيها من قايمة الملاحظات`, `Bookmarked p. ${p} — name it from the notes list`, `علّمت ص ${L.num(p)} — يمكنك تسميتها من قائمة الملاحظات`));
+    cheer(had ? L('شلت العلامة', 'Bookmark removed', 'أزلت العلامة') : L(`علّمت ص ${L.num(p)}`, `Bookmarked p. ${p}`, `علّمت ص ${L.num(p)}`));
   }
   function nameBookmark(p) {
     const m = ((S.priv && S.priv.marks && S.priv.marks[st.bookId]) || {})[p];
@@ -5152,7 +5152,7 @@
       el.innerHTML = `${head}<div class="rp-list">${marks.length ? `<div class="rp-bms">${marks
         .map((p) => `<div class="rp-bm"><button class="rp-bm-go" data-act="pgo" data-p="${p}"><b>${L('ص', 'p.')} ${L.num(p)}</b>${mk[p] && mk[p].t ? `<span dir="auto">${U.esc(mk[p].t)}</span>` : `<small>${L('من غير اسم', 'no name', 'بلا اسم')}</small>`}</button>
           <button class="ib sm" data-act="bm-name" data-p="${p}" aria-label="${L('سمّيها', 'Name it', 'سمّها')}">${U.icon('edit')}</button><button class="ib sm" data-act="bm-del" data-p="${p}" aria-label="${L('شيلها', 'Remove', 'أزلها')}">${U.icon('trash')}</button></div>`)
-        .join('')}</div>` : `<div class="empty sm"><span class="star8 faint"></span><p>${L('مفيش علامات لسه. دوس على 🔖 فوق عشان تعلّم الصفحة اللي إنت فيها، ليك إنت بس.', 'No bookmarks yet. Tap 🔖 at the top to mark the page you are on, just for you.', 'لا علامات بعد. اضغط 🔖 في الأعلى لتعلّم الصفحة التي أنت فيها، لك وحدك.')}</p></div>`}</div>`;
+        .join('')}</div>` : `<div class="empty sm"><span class="star8 faint"></span><p>${L('مفيش علامات لسه. علّم الصفحة من 🔖 فوق.', 'No bookmarks yet. Mark a page with 🔖 at the top.', 'لا علامات بعد. علّم الصفحة من 🔖 في الأعلى.')}</p></div>`}</div>`;
       return;
     }
     const w = G.wirds(b).find((x) => st.cur >= x.from && st.cur <= x.to) || G.myCurrent(b);
@@ -5174,7 +5174,7 @@
     el.innerHTML = `${head}
       <div class="chips">${w ? chip('wird', L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)) : ''}${chip('all', L('الكل', 'All'))}${chip('mine', L('بتوعي', 'Mine', 'ملاحظاتي'))}${chip('q', L('أسئلة', 'Questions'))}</div>
       ${locked ? `<p class="rp-locked">👀 ${L(`${L.count(locked, 'note')} مستخبية لحد ما توصل صفحاتها`, `${locked} note${locked > 1 ? 's' : ''} wait until you reach their pages`, `${L.count(locked, 'note')} مخفية حتى تصل إلى صفحاتها`)}</p>` : ''}
-      <div class="rp-list">${list.length ? list.map(noteRow).join('') : `<div class="empty sm"><span class="star8 faint"></span><p>${L('مفيش ملاحظات هنا لسه. استخدم «ظلّل» أو «ملاحظة» تحت وابدأ أول واحدة.', 'No notes here yet. Use Highlight or Note below to add the first one.', 'لا توجد ملاحظات هنا بعد. استخدم «ظلّل» أو «ملاحظة» في الأسفل وأضف أول ملاحظة.')}</p></div>`}</div>`;
+      <div class="rp-list">${list.length ? list.map(noteRow).join('') : `<div class="empty sm"><span class="star8 faint"></span><p>${L('مفيش ملاحظات هنا لسه', 'No notes here yet', 'لا توجد ملاحظات هنا بعد')}</p></div>`}</div>`;
     if (!sidePanel(1100)) return;
     if (keepTab === 'notes:' + f) el.querySelector('.rp-list').scrollTop = keepTop;
     el.dataset.tab = 'notes:' + f;
