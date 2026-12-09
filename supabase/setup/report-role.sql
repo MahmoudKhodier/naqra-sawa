@@ -24,23 +24,33 @@ alter role naqra_report with login noinherit connection limit 3 password 'CHANGE
 alter role naqra_report set default_transaction_read_only = on;
 alter role naqra_report set statement_timeout = '30s';
 
--- Nothing on the app's own schemas (a warning such as "no privileges could be revoked" is fine)
-revoke all on schema public from naqra_report;
-revoke all on all tables in schema public from naqra_report;
-revoke all on all sequences in schema public from naqra_report;
-revoke all on all functions in schema public from naqra_report;
-revoke all on schema auth from naqra_report;
-revoke all on all tables in schema auth from naqra_report;
-revoke all on all functions in schema auth from naqra_report;
-revoke all on schema storage from naqra_report;
-revoke all on all tables in schema storage from naqra_report;
-revoke all on all functions in schema storage from naqra_report;
+-- Nothing on the app's own schemas. Each revoke runs on its own and a failure is only a notice: on live Supabase
+-- some objects in these schemas belong to Supabase's own roles (e.g. `protect_active_lifecycle_states`), and a
+-- plain `revoke all on all functions …` stops the whole script with "permission denied" (42501). The role never had
+-- a grant on those objects, so skipping them leaves nothing open.
 do $$
+declare s text;
 begin
-  if exists (select 1 from pg_namespace where nspname = 'naqra_meta') then
-    execute 'revoke all on schema naqra_meta from naqra_report';
-    execute 'revoke all on all tables in schema naqra_meta from naqra_report';
-  end if;
+  foreach s in array array[
+    'revoke all on schema public from naqra_report',
+    'revoke all on all tables in schema public from naqra_report',
+    'revoke all on all sequences in schema public from naqra_report',
+    'revoke all on all functions in schema public from naqra_report',
+    'revoke all on schema auth from naqra_report',
+    'revoke all on all tables in schema auth from naqra_report',
+    'revoke all on all functions in schema auth from naqra_report',
+    'revoke all on schema storage from naqra_report',
+    'revoke all on all tables in schema storage from naqra_report',
+    'revoke all on all functions in schema storage from naqra_report',
+    'revoke all on schema naqra_meta from naqra_report',
+    'revoke all on all tables in schema naqra_meta from naqra_report'
+  ] loop
+    begin
+      execute s;
+    exception when others then
+      raise notice 'skipped: % (%)', s, sqlerrm;
+    end;
+  end loop;
 end $$;
 
 -- Only the report (the same grants as the end of 20261210000000_report.sql), and the views added later
@@ -52,6 +62,7 @@ grant execute on all functions in schema report to naqra_report;
 alter default privileges in schema report grant select on tables to naqra_report;
 alter default privileges in schema report grant execute on functions to naqra_report;
 
--- A check: both lines should say true
+-- A check: all three should say true
 select has_schema_privilege('naqra_report', 'report', 'usage')          as reads_report,
-       not has_table_privilege('naqra_report', 'public.docs', 'select') as no_docs;
+       not has_table_privilege('naqra_report', 'public.docs', 'select') as no_docs,
+       not has_table_privilege('naqra_report', 'auth.users', 'select')  as no_auth_users;
