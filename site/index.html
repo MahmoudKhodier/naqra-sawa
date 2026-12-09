@@ -2018,9 +2018,9 @@ button.bp-fc-p::after { content: ""; position: absolute; inset: -11px -6px; }
 .offs h4 { display: flex; align-items: center; gap: 6px; margin: 16px 0 8px; font-size: var(--fs-body); }
 .offs h4 .ic { width: 17px; height: 17px; color: var(--ink3); }
 /* c54: four chips then three, both rows the full width */
-.off-wk { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; }
-.off-wk > .off-d { grid-column: span 3; }
-.off-wk > .off-d:nth-child(n+5) { grid-column: span 4; }
+/* circle-r2-4: a fixed grid of 4 (CLAUDE.md), the second row's three under the first row's columns, the 8th cell
+   empty (they stretched to three wider pills, so nothing lined up) */
+.off-wk { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .off-d { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 6px 8px; border-radius: 99px; border: 1.5px solid var(--line); background: var(--card2); font-weight: 600; font-size: var(--fs-sm); }
 .off-d.on { border-color: var(--jade); background: var(--jade-s); color: var(--jade-t); }
 .off-d.on::before { content: "✓"; font-weight: 800; }
