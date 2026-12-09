@@ -75,11 +75,6 @@
 .rd.land .rd-today { padding: 3px 6px; font-size: .74rem; }
 .rd.land .rd-acts { flex-direction: column; gap: 2px; }
 .rd.land .rd-acts [data-act="zout"], .rd.land .rd-acts [data-act="zin"] { display: none; }
-.rd.land .rd-bot { backdrop-filter: none; -webkit-backdrop-filter: none; inset: 0; inset-inline-start: auto; width: auto; min-width: 60px; display: flex; flex-direction: column; padding: 8px max(6px, env(safe-area-inset-right, 0px)) 8px max(6px, env(safe-area-inset-left, 0px)); border-top: 0; border-inline-start: 1px solid var(--rd-line); }
-.rd.land .rd-botrow { flex-direction: column; flex: 1; gap: 10px; min-height: 0; }
-.rd.land .rd-tools { flex-direction: column; }
-.rd.land .tool { padding: 8px; justify-content: center; }
-.rd.land .tool span { display: none; }
 .rd.land .rd-prompt { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100vw - 170px)); z-index: 6; margin: 0; box-shadow: var(--shadow-lg); }
 .rd.land.ui-off .rd-prompt { display: none; }
 [dir="rtl"] .rd.land.ui-off .rd-top, [dir="ltr"] .rd.land.ui-off .rd-bot { transform: translateX(110%); }
@@ -190,7 +185,6 @@
 .rd.land:has(#rd-prompt:not([hidden])) .rd-cheer { bottom: 96px; }
 /* Tools rail on the other side (Settings → Reading, or ⋯ in the reader). */
 .rd.land.swap .rd-top { inset: 0; inset-inline-start: auto; border-inline-end: 0; border-inline-start: 1px solid var(--rd-line); }
-.rd.land.swap .rd-bot { inset: 0; inset-inline-end: auto; border-inline-start: 0; border-inline-end: 1px solid var(--rd-line); }
 [dir="rtl"] .rd.land.swap.ui-off .rd-top, [dir="ltr"] .rd.land.swap.ui-off .rd-bot { transform: translateX(-110%); }
 [dir="ltr"] .rd.land.swap.ui-off .rd-top, [dir="rtl"] .rd.land.swap.ui-off .rd-bot { transform: translateX(110%); }
 @media (min-width: 900px) { .rd.land.has-panel .rd-scroll { inset-inline-end: 0; inset-inline-start: 456px; } .rd.land.swap.has-panel .rd-scroll { inset-inline-start: 0; inset-inline-end: 456px; } }
@@ -246,9 +240,6 @@
 .rd-wfit[hidden] { display: none; }
 .rd-wfit button { min-height: 36px; padding: 0 .9em; color: var(--rd-ink); white-space: nowrap; }
 @media (hover: hover) { .rd-wfit button:not(.on):hover { background: var(--rd-btn-h); } }
-.rd.land .rd-bot .rd-botrow { align-items: center; gap: 8px; width: 100%; }
-.rd.land .rd-tools { gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--rd-sep); }
-.rd.land .tool { width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; }
 [dir="rtl"] .rd.land.ui-off .rd-top, [dir="ltr"] .rd.land.ui-off .rd-bot, [dir="ltr"] .rd.land.swap.ui-off .rd-top, [dir="rtl"] .rd.land.swap.ui-off .rd-bot { transform: translateX(calc(100% + 24px)); opacity: 0; }
 [dir="ltr"] .rd.land.ui-off .rd-top, [dir="rtl"] .rd.land.ui-off .rd-bot, [dir="rtl"] .rd.land.swap.ui-off .rd-top, [dir="ltr"] .rd.land.swap.ui-off .rd-bot { transform: translateX(calc(-100% - 24px)); opacity: 0; }
 .rd.land .rd-panel { box-shadow: var(--shadow-lg); }
@@ -375,32 +366,6 @@
 @media (max-width: 460px) { .rd-wp .wp-of { display: none; } } /* the page in the portion: the ringed square says it */
 .rd-wp #rd-wird:empty { display: none; }
 .rd-wp .rd-wprog { flex: none; width: 64px; max-width: none; height: 5px; margin: 0; }
-/* sideways: under the tools, a small edged card with a few words and «إلغاء»; the other tools and the page box stay,
-   the portion steps aside for it (nothing covers the page) */
-.rd.land .rd-bot .rd-hint { flex: none; width: 100%; flex-direction: column; align-items: stretch; gap: 6px; padding: 7px 2px 2px; border-radius: 14px; background: var(--lapis-s); border: 1px solid color-mix(in srgb, var(--lapis) 35%, transparent); color: var(--rd-ink); text-align: center; font: 600 var(--fs-cap)/1.3 var(--f-ui); }
-.rd.land .rd-bot .rd-hint > :is(span.h-l, .ic, .hd-i) { display: none; }
-.rd.land .rd-bot .rd-hint > span.h-s { display: block; overflow: visible; -webkit-line-clamp: none; }
-.rd.land .rd-bot .rd-hint:not(:has(.hint-x)) { padding-bottom: 7px; }
-.rd.land .rd-bot .rd-hint .hint-x { flex-direction: column; gap: 2px; width: 100%; min-height: 48px; padding: 4px 0; border-radius: 12px; }
-.rd.land .rd-bot:has(#rd-hint:not([hidden])) .rd-wtag { display: none; }
-/* a short phone sideways (740×360, 568×320): the card shrinks so the page box stays in the rail: smaller words,
-   «إلغاء» a 44px pill without its ×, the page box its number only («من ٤٠» comes back with the hint gone) */
-@media (max-height: 400px) {
-  .rd.land .rd-bot:has(#rd-hint:not([hidden])) .rd-botrow { gap: 6px; }
-  .rd.land .rd-bot .rd-hint { gap: 3px; padding: 4px 1px 1px; font: 600 .66rem/1.15 var(--f-ui); }
-  .rd.land .rd-bot .rd-hint:not(:has(.hint-x)) { padding-bottom: 4px; }
-  .rd.land .rd-bot .rd-hint .hint-x { flex-direction: row; min-height: 44px; padding: 0; font-size: .7rem; }
-  .rd.land .rd-bot .rd-hint .hint-x .ic { display: none; }
-  /* «صور الكتاب» is no marking tool: it steps aside with the hint (back on «إلغاء»); the page box's part is with
-     the page box (sideways) */
-  .rd.land .rd-bot:has(#rd-hint:not([hidden])) .rd-picsb { display: none; }
-}
-@media (max-height: 340px) {
-  .rd.land .rd-bot:has(#rd-hint:not([hidden])) .rd-tools { gap: 3px; padding-bottom: 5px; }
-  .rd.land .rd-bot:has(#rd-hint:not([hidden])) .rd-botrow { gap: 4px; }
-  .rd.land .rd-bot .rd-hint .hint-x { min-height: 38px; }
-  .rd.land .rd-bot .rd-hint .hint-x::after { inset: -3px -2px; } /* 44px to the finger */
-}
 /* «خلّصته» at the end of a portion is a done state: tonal green, not gold */
 .rd-prompt { background: var(--jade-s); border-color: color-mix(in srgb, var(--jade) 45%, transparent); }
 /* messages above the flush dock */
@@ -425,7 +390,6 @@
 .rd .rd-pages.ltr .pill-edge { left: min(calc(var(--tx1, 93%) + 9px), calc(100% - 4px)) !important; }
 
 /* ---- reader, round 4: text you can read ---- */
-.rd.land .rd-lookb { display: none; } /* sideways the words are big already; the size rows stay in ⋯ */
 /* Page by page upright on a phone: the page cut to the words takes the width; its white margins stay off screen */
 .rd.paged.crop .rd-scroll { overflow-x: hidden; }
 .rd.paged.crop .pg { box-shadow: 0 1px 3px rgb(0 0 0 / .1); scroll-snap-align: none; }
@@ -489,14 +453,7 @@
 .rd:not(.land).browsing .rd-cheer { bottom: calc(178px + env(safe-area-inset-bottom, 0px)); }
 .rd:not(.land).dock-open .rd-cheer { bottom: calc(118px + env(safe-area-inset-bottom, 0px)); }
 .rd:not(.land).dock-open .rd-browse { bottom: calc(116px + env(safe-area-inset-bottom, 0px)); }
-/* sideways the rails hold everything: no button for a second row; the size button goes in the top rail */
-.rd.land .rd-dockb { display: none; }
-.rd.land .rd-tools { order: 1; padding-bottom: 8px; border-bottom: 1px solid var(--rd-sep); }
-/* the eye sideways sits in the top rail beside «أأ» (placeEye), a button like its neighbours, room above for its 👀 */
-.rd.land .tool-eye-w { margin-top: 8px; }
-.rd.land .tool-eye-w .tool { width: 44px; height: 40px; min-height: 0; padding: 0; border-radius: 14px; }
 .rd.land .tool, .rd.land .rd-top .ib, .rd.land .rd-lookt { border-radius: 14px; box-shadow: inset 0 0 0 1px var(--rd-sep), 0 2px 0 var(--rd-sep); }
-.rd.land .tool.on { box-shadow: 0 4px 12px color-mix(in srgb, var(--lapis) 35%, transparent); }
 /* The dock (bottom bar) and the tools rail on every screen; upright, sideways and on wide screens below (cleanup A3:
    the layers of the base, the glass bars, rounds 3 to 6 folded here; the bars' own base, `.rd-bot` and
    `.rd-top, .rd-bot`, stays in index.html for the order of reduced motion's transitions). */
@@ -529,7 +486,49 @@
 .rd-bot .rd-hint .hint-x b { font: inherit; }
 .rd-bot:has(#rd-hint:not([hidden])) .rd-lookb { display: none; }
 .rd-bot:has(#rd-hint:not([hidden])) :is(.rd-dockb, .tool-eye-w) { display: none; }
+/* The tools rail sideways: the 60px rail on the end side (the start side with the rails swapped; their shared look,
+   `.rd.land .rd-top, .rd.land .rd-bot`, is with the top rail): the tools in a column, then a tool's hint, then the
+   page box. No ✎ and no «أأ» (everything is in the rails; the size button is in the top rail, .rd-lookt), and the
+   eye sits in the top rail (placeEye). */
+.rd.land .rd-bot { inset: 0; inset-inline-start: auto; display: flex; flex-direction: column; }
+.rd.land.swap .rd-bot { inset: 0; inset-inline-end: auto; }
+.rd.land .rd-botrow { flex-direction: column; flex: 1; gap: 10px; min-height: 0; }
+.rd.land .rd-bot .rd-botrow { align-items: center; gap: 8px; width: 100%; }
+.rd.land .rd-dockb { display: none; }
+.rd.land .rd-lookb { display: none; } /* sideways the words are big already; the size rows stay in ⋯ */
+.rd.land .rd-tools { flex-direction: column; gap: 6px; order: 1; padding-bottom: 8px; border-bottom: 1px solid var(--rd-sep); }
+.rd.land .tool { justify-content: center; width: 44px; height: 44px; min-height: 0; padding: 0; }
+.rd.land .tool span { display: none; }
+.rd.land .tool.on { box-shadow: 0 4px 12px color-mix(in srgb, var(--lapis) 35%, transparent); }
+/* the eye in the top rail beside «أأ», a button like its neighbours, room above for its 👀 */
+.rd.land .tool-eye-w { margin-top: 8px; }
+.rd.land .tool-eye-w .tool { width: 44px; height: 40px; min-height: 0; padding: 0; border-radius: 14px; }
+/* a tool's how-to: under the tools, a small edged card with a few words and «إلغاء»; the other tools and the page box
+   stay, the portion steps aside for it (nothing covers the page) */
 .rd.land .rd-hint { order: 3; }
+.rd.land .rd-bot .rd-hint { flex: none; width: 100%; flex-direction: column; align-items: stretch; gap: 6px; padding: 7px 2px 2px; border-radius: 14px; background: var(--lapis-s); border: 1px solid color-mix(in srgb, var(--lapis) 35%, transparent); color: var(--rd-ink); text-align: center; font: 600 var(--fs-cap)/1.3 var(--f-ui); }
+.rd.land .rd-bot .rd-hint > :is(span.h-l, .ic, .hd-i) { display: none; }
+.rd.land .rd-bot .rd-hint > span.h-s { display: block; overflow: visible; -webkit-line-clamp: none; }
+.rd.land .rd-bot .rd-hint:not(:has(.hint-x)) { padding-bottom: 7px; }
+.rd.land .rd-bot .rd-hint .hint-x { flex-direction: column; gap: 2px; width: 100%; min-height: 48px; padding: 4px 0; border-radius: 12px; }
+.rd.land .rd-bot:has(#rd-hint:not([hidden])) .rd-wtag { display: none; }
+/* a short phone sideways (740×360, 568×320): the card shrinks so the page box stays in the rail: smaller words,
+   «إلغاء» a 44px pill without its ×, the page box its number only (with the page box below); «صور الكتاب» is no
+   marking tool: it steps aside with the hint (back on «إلغاء») */
+@media (max-height: 400px) {
+  .rd.land .rd-bot:has(#rd-hint:not([hidden])) .rd-botrow { gap: 6px; }
+  .rd.land .rd-bot .rd-hint { gap: 3px; padding: 4px 1px 1px; font: 600 .66rem/1.15 var(--f-ui); }
+  .rd.land .rd-bot .rd-hint:not(:has(.hint-x)) { padding-bottom: 4px; }
+  .rd.land .rd-bot .rd-hint .hint-x { flex-direction: row; min-height: 44px; padding: 0; font-size: .7rem; }
+  .rd.land .rd-bot .rd-hint .hint-x .ic { display: none; }
+  .rd.land .rd-bot:has(#rd-hint:not([hidden])) .rd-picsb { display: none; }
+}
+@media (max-height: 340px) {
+  .rd.land .rd-bot:has(#rd-hint:not([hidden])) .rd-tools { gap: 3px; padding-bottom: 5px; }
+  .rd.land .rd-bot:has(#rd-hint:not([hidden])) .rd-botrow { gap: 4px; }
+  .rd.land .rd-bot .rd-hint .hint-x { min-height: 38px; }
+  .rd.land .rd-bot .rd-hint .hint-x::after { inset: -3px -2px; } /* 44px to the finger */
+}
 /* the page box sideways: an edged tile at the foot of the tools rail, the number over «من ٤٠» */
 .rd.land .rd-pg { flex-direction: column; gap: 0; font-size: .72rem; padding: 4px 0; border-block: 1px solid var(--rd-sep); width: 100%; align-items: center; }
 .rd.land .rd-pg input { width: 46px !important; padding: 5px 2px !important; }
