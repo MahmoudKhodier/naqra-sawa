@@ -5205,7 +5205,7 @@
   function noteRow(n) {
     const likes = n.likes ? Object.values(n.likes).filter(Boolean).length : 0;
     const rc = n.replies ? Object.values(n.replies).filter(Boolean).length : 0;
-    return `<button class="rp-item" data-act="pgo" data-p="${n.page}" data-nid="${U.esc(n.id)}">
+    return `<button class="rp-item" data-act="pgo" data-p="${n.page}" data-nid="${U.esc(n.id)}" data-k="${U.esc(n.kind || 'hl')}">
       <span class="rp-meta">${D.avatar(n.by, 'xs')}<b>${U.esc(D.name(n.by))}</b><span class="kind k-${U.esc(n.kind)}">${A.V.kindLabel(n.kind)}</span>${n.priv ? `<span class="kind">${U.icon('lock')}</span>` : ''}<span class="pgn">${L('ص', 'p.')} ${L.num(n.page)}</span></span>
       ${n.crop ? `<img class="rp-crop" src="${U.esc(n.crop)}" alt="">` : ''}
       ${n.text ? `<span class="rp-text" dir="auto">${U.esc(n.text)}</span>` : ''}

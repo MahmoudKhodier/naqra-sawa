@@ -3251,6 +3251,10 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .rp-item > * { grid-column: 1 / -1; }
 .rp-item > .rp-text { grid-column: 1; }
 .rp-item > .rp-stats { grid-column: 2; align-self: end; }
+/* the reader panel's note rows: the kind's colour down the start side, as a note card has (judges, round 2); kept
+   when the row is the current page's (its other edges light blue) */
+.rd .rp-list > .rp-item[data-k][data-nid] { border-inline-start: 4px solid var(--kc, var(--line)); }
+.rd .rp-list > .rp-item[data-k="note"] { --kc: var(--k-note); } .rd .rp-list > .rp-item[data-k="hl"] { --kc: var(--k-hl); } .rd .rp-list > .rp-item[data-k="quote"] { --kc: var(--k-quote); } .rd .rp-list > .rp-item[data-k="q"] { --kc: var(--k-q); } .rd .rp-list > .rp-item[data-k="take"] { --kc: var(--k-take); }
 .rd-top, .rd-bot { background: var(--rd-glass); backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5); transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .2s; }
 .rd-top .ib:active, .rd-bot .ib:active, .tool:active { transform: scale(.92); }
 .tool { border-radius: 14px; background: var(--rd-btn); transition: background .15s, color .15s, transform .1s; }
