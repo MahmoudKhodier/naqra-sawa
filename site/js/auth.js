@@ -292,7 +292,7 @@
     app().innerHTML = shell(`<div class="join-retry">
       <small class="eyebrow">${L('عندك دعوة لحلقة قراية 🎉', 'You have an invitation to a reading circle 🎉', 'لديك دعوة إلى حلقة قراءة 🎉')}</small>
       <h1>${L('مفيش نت', 'No connection', 'لا يوجد اتصال')}</h1>
-      <p class="lead">${netLine()} ${L('أول ما النت يرجع دوس «جرّب تاني».', 'Tap “Try again” once you are back online.', 'اضغط «حاول مجددًا» حين يعود الاتصال.')}</p>
+      <p class="lead">${L('الدعوة لسه محفوظة.', 'Your invite is kept.', 'دعوتك محفوظة.')}</p>
       <div class="row-btns end">${mine ? `<button type="button" class="btn ghost" data-auth="join-later">${L('بعدين', 'Later', 'لاحقًا')}</button>` : ''}${retryBtn('btn')}</div>
     </div>`, { top: true });
   };
