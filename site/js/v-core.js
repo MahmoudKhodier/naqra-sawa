@@ -556,7 +556,7 @@
     const add = ((e.clipboardData && e.clipboardData.getData('text')) || '').length;
     const room = max - ta.value.length + ((ta.selectionEnd || 0) - (ta.selectionStart || 0));
     if (max && add > room) {
-      U.toast(L(`النص اللي لزقته أطول من المسموح هنا (${L.num(max)} حرف) — اتقص آخره. قسّمه على جزئين.`, `What you pasted is longer than fits here (${max} characters) — the end was cut. Split it in two.`, `النص الذي لصقته أطول من المسموح هنا (${L.num(max)} حرف) — لم يدخل آخره. قسّمه إلى جزأين.`), 'warn');
+      U.toast(L(`اتقص آخر اللي لزقته: الحد ${L.num(max)} حرف`, `The end was cut: ${max} characters max`, `قُصّ آخر ما لصقته: الحد ${L.num(max)} حرف`), 'warn');
       setTimeout(() => lenNote(ta), 0);
     }
   });
