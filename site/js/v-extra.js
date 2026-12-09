@@ -66,7 +66,7 @@
     let wird = '';
     if (w) {
       const total = w.to - w.from + 1;
-      const seen = U.rangesCountIn(prog && prog.seen, w.from, w.to);
+      const seen = G.readIn(b, prog, w.from, w.to, 'app');
       wird = `<div class="ss-wird">${V.star(L.num(w.n), 'gold sm')}<div><b>${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}</b>${V.bar(seen / total, seen >= total ? 'jade' : 'gold')}<small>${L(`${L.num(seen)} من ${L.count(total, 'page')}`, `${seen} of ${total} pages`)} • ${L.due(w.due)}</small></div>
         ${seen >= Math.max(1, total - 1) && D.canWrite() ? `<button class="btn jade sm" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('check')}${L('خلّصته', 'Done', 'أنهيته')}</button>` : ''}</div>`;
     }

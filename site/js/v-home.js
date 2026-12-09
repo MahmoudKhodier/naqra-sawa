@@ -511,7 +511,7 @@
       </section>`;
     }
     const total = w.to - w.from + 1;
-    const seen = U.rangesCountIn(G.seenOut(prog), w.from, w.to); // read here or outside the app (round 44)
+    const seen = G.readIn(b, prog, w.from, w.to, 'said'); // read here or outside the app (round 44)
     const left = Math.max(0, total - seen);
     // where I am, as inside the book (owner, 2026-12-08): behind, ahead or reading earlier pages, the button goes on
     // from my page and says «كمّل من ص N»; «يلا نقرأ» only for a book I haven't started (G.openFor)
@@ -750,7 +750,7 @@
       const done = !!(p && p.done && p.done[w.id]);
       // pages read inside the portion (owner, 2026-12-08; council-faces): never the page open now or `prog.last`, which
       // move without reading; «ص N» is the last page read in it. The open page only lights the dot and «اقرا مع».
-      const rr = G.readRanges(b, p);
+      const rr = G.readOf(b, p, 'all');
       const got = U.rangesCountIn(rr, w.from, w.to);
       const at = got ? Math.max(...rr.filter((x) => x[0] <= w.to && x[1] >= w.from).map((x) => Math.min(x[1], w.to))) : 0;
       const f = done ? 1 : U.clamp(got / total, 0, 0.94);
@@ -904,7 +904,7 @@
     let body = people[0] === S.me ? '<i class="rc-mx-me" aria-hidden="true"></i>' : '';
     for (const u of people) {
       const p = D.prog(b.id, u);
-      const so = G.readRanges(b, p); // read in the app, outside it, or kept from a mark, as the ٪ counts them
+      const so = G.readOf(b, p, 'all'); // read in the app, outside it, or kept from a mark, as the ٪ counts them
       let late = 0;
       body += `<span class="rc-mx-n${u === S.me ? ' me' : ''}">${D.avatar(u, 'xs')}<b dir="auto">${u === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(u))}</b></span>`;
       for (const w of ws) {
@@ -973,7 +973,7 @@
       // owner, 2026-12-08: the face sits where the fill ends (pages read), never on a page only opened (`prog.last`,
       // the live page): «لسه» has no face out in the lane
       const done = ws.filter((w) => p && p.done && p.done[w.id]).length;
-      return { u, f: b.pages ? G.readPct(b, p) : Math.min(1, U.rangesCountIn(G.readRanges(b, p), F, E) / N), done };
+      return { u, f: b.pages ? G.readPct(b, p) : Math.min(1, G.readIn(b, p, F, E, 'all') / N), done };
     }).sort((x, y) => y.f - x.f || (x.u === S.me ? -1 : 1));
     const pos = (pg) => Math.round(((U.clamp(pg, F, E) - F) / Math.max(1, N - 1)) * 1000) / 10;
     const ticks = ws.slice(1).map((w) => `<i style="inset-inline-start:${pos(w.from)}%"></i>`).join('');

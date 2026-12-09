@@ -652,6 +652,16 @@
     const fr = book ? G.frontRead(book, p) : null;
     return fr ? U.rangesAdd(r.concat([fr]), []) : r;
   };
+  /* The three read measures, named. Each caller picks one on purpose; never swap one for another (XP, days and
+     «ورقات» count the app only):
+     - 'app'  read in this app (`prog.seen`): G.readHere, the focus summary, the quests' page counts;
+     - 'said' read here or said read outside the app (G.seenOut): a portion's pages left (Today's line, its sheet, the
+       widget, «مقرتش فيه؟»), G.behind and the catch-up, a portion quest, paper pages (XP);
+     - 'all'  all of it, with the pages of portions marked done and the front pages (G.readRanges): the ٪, the faces,
+       the calendar and the chapters, the forecast, «started» for the quests, the reader's «شيل من المقروء» question.
+     G.readOf gives the pages read (ranges), G.readIn how many of pages a..b (book: for 'all'). */
+  G.readOf = (book, p, how) => (how === 'app' ? (p && p.seen) || [] : how === 'said' ? G.seenOut(p) : G.readRanges(book, p));
+  G.readIn = (book, p, a, b, how) => U.rangesCountIn(G.readOf(book, p, how), a, b);
   /* The book's front pages (title, contents, a foreword before the text) count as read once I read on right after
      them (owner, 2026-12-08: nobody sets «صفحات الكتاب», the app follows the reading). Reading in the app (`seen`, never
      a mark or pages said read outside) whose first run of 2+ pages starts inside the first portion, a few pages
@@ -678,7 +688,7 @@
     if (!book || !p) return 0;
     if (p.finished) return 1;
     const s = G.span(book);
-    return Math.min(1, U.rangesCountIn(G.readRanges(book, p), s.from, s.to) / s.n);
+    return Math.min(1, G.readIn(book, p, s.from, s.to, 'all') / s.n);
   };
   /* The furthest page a member read (G.readRanges, inside the book's own pages): where a face sits on a path of pages
      (the chapters), never a page only opened (`prog.last`). 0 when nothing is read (owner, 2026-12-08;
@@ -916,7 +926,7 @@
     const t = U.today();
     const p = A.D.prog(book.id, uid);
     const done = (p && p.done) || {};
-    const seen = G.seenOut(p); // read outside the app counts as read (round 44)
+    const seen = G.readOf(book, p, 'said'); // read outside the app counts as read (round 44)
     const s0 = G.startOf(book, uid);
     const late = ws.filter((w, j) => !done[w.id] && w.due < t && j >= s0.i);
     let pages = 0;
@@ -938,7 +948,7 @@
     let pages = b.pages;
     for (const w of G.wirds(book)) {
       if (w.due < t || w.due > end || (p && p.done && p.done[w.id])) continue;
-      pages += w.to - w.from + 1 - U.rangesCountIn(G.seenOut(p), w.from, w.to);
+      pages += w.to - w.from + 1 - G.readIn(book, p, w.from, w.to, 'said');
     }
     return Math.ceil(pages / Math.max(1, G.workDays(t, end, G.bookOffCfg(book)))); // spread over the book's reading days only
   };
@@ -971,7 +981,7 @@
      outside mark (round 44). */
   G.readHere = (p, w) => {
     const n = w.to - w.from + 1;
-    return U.rangesCountIn(p && p.seen, w.from, w.to) >= Math.max(1, n - Math.max(1, Math.floor(n / 10)));
+    return G.readIn(null, p, w.from, w.to, 'app') >= Math.max(1, n - Math.max(1, Math.floor(n / 10)));
   };
   // pages of a portion recorded as read outside the app and not read here since
   G.outIn = (p, w) => {
@@ -1124,7 +1134,7 @@
     const sp = G.span(book);
     const from = w0 ? w0.from : sp.from;
     const to = ws.length ? ws[ws.length - 1].to : sp.to;
-    const left = Math.max(0, to - from + 1 - U.rangesCountIn(G.readRanges(book, p), from, to));
+    const left = Math.max(0, to - from + 1 - G.readIn(book, p, from, to, 'all'));
     if (!left) return null;
     const cfg = G.bookOffCfg(book);
     const pace = G.pace(uid, cfg);
@@ -1551,8 +1561,7 @@
      (those count once, on the day they were recorded: `prog['outP@<day>']`, round 44). */
   const paperOf = (p, w) => {
     if (G.autoOf(p, w.id)) return 0; // marked by itself from reading (V.autoDone): no pages on paper
-    const inApp = U.rangesAdd((p.seen || []).concat(p.outP || []), []);
-    return Math.max(0, w.to - w.from + 1 - U.rangesCountIn(inApp, w.from, w.to));
+    return Math.max(0, w.to - w.from + 1 - G.readIn(null, p, w.from, w.to, 'said'));
   };
   /* Pages read outside the app recorded on a day (round 44). */
   // (a page read in the app later counts there instead: `seen` is taken out; a page recorded on two days, by two

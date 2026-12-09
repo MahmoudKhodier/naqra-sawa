@@ -46,7 +46,7 @@
   const startedIn = (b, w) => {
     const p = D.prog(b.id);
     if (!p || !w) return false;
-    return U.rangesCountIn(G.readRanges(b, p), w.from, w.to) > 0; // pages read, never a page only opened (`last`)
+    return G.readIn(b, p, w.from, w.to, 'all') > 0; // pages read, never a page only opened (`last`)
   };
   /* My portion for today («القراية بتمشي على اللي بتقراه»). Each book's current portion, in Today's order, by tier:
        1. on time: today's portion (started, due today or later), or one ahead of the plan I already read in;
@@ -78,9 +78,9 @@
   // any emoji counts (rx), the older like too, or a reply
   const reactedBy = (n, u) => likedBy(n, u) || !!(n.rx && n.rx[u]) || repliedBy(n, u);
   const inPortion = (n, mp) => !!mp && n.b === mp.b.id && n.page >= mp.w.from && n.page <= mp.w.to;
-  const seenIn = (p, a, b) => U.rangesCountIn(p && p.seen, a, b);
+  const seenIn = (p, a, b) => G.readIn(null, p, a, b, 'app');
   // a portion quest: its pages read here or outside the app (prog.outP, round 44); page counts stay seen only
-  const wirdIn = (p, a, b) => U.rangesCountIn(G.seenOut(p), a, b);
+  const wirdIn = (p, a, b) => G.readIn(null, p, a, b, 'said');
   const bookSeen = (b) => seenIn(D.prog(b.id), 1, Math.max(1, +b.pages || 0, ...G.wirds(b).map((w) => w.to)));
   const longPortion = (w) => w.to - w.from + 1 > Math.max(25, dayGoal() * 2.5);
 

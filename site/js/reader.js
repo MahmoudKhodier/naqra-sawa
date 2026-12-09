@@ -4018,7 +4018,7 @@
       .then(() => {
         if (st !== s0 || st.bookId !== id || st.placeN !== n) return;
         if (A.V.sheets.length) return askBack(p, hi, n, waits + 1); // one opened meanwhile: wait for it too
-        if (U.rangesCountIn(G.readRanges(b, D.prog(id)), p + 1, hi) < 2) return;
+        if (G.readIn(b, D.prog(id), p + 1, hi, 'all') < 2) return;
         A.V.unreadAsk(id, p, hi);
       });
   }

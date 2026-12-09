@@ -488,7 +488,7 @@
     // a member who read nothing has no face (owner, 2026-12-08; council-faces)
     const at = new Map(D.bookProgs(b.id).filter((p) => p.u !== S.me && members.includes(p.u)).map((p) => [p.u, G.readTo(b, p)]));
     const myAt = G.readTo(b, prog);
-    const myRead = G.readRanges(b, prog);
+    const myRead = G.readOf(b, prog, 'all');
     // climb 53 [P16] the chapters are a path («سكة»): one rail on the start edge, a medallion per chapter on it (✓ done,
     // the gold number of the one I'm in, a hollow number to come); the one I'm in keeps its 3 rows (title; pages, bar
     // and its fact; chips and faces), the others are short cards (title, «ص ٢٤–٣٠ · يخلص ١٨ نوفمبر», chips and faces)
@@ -572,7 +572,7 @@
   function planCtx(b, members) {
     const myCur = G.myCurrent(b);
     const prog = D.prog(b.id);
-    const rd = G.readRanges(b, prog); // once for every tile
+    const rd = G.readOf(b, prog, 'all'); // once for every tile
     const fins = (w) => members.filter((u) => {
       const p = D.prog(b.id, u);
       return p && p.done && p.done[w.id];
@@ -692,7 +692,7 @@
       .sort((x, y) => String(x.p.done[w.id]).localeCompare(String(y.p.done[w.id])));
     const prog = D.prog(b.id);
     const total = w.to - w.from + 1;
-    const seen = U.rangesCountIn(G.seenOut(prog), w.from, w.to); // read here or outside the app (round 44)
+    const seen = G.readIn(b, prog, w.from, w.to, 'said'); // read here or outside the app (round 44)
     // an unfinished portion I'm already past (read elsewhere): its button goes on from my place; a done one opens
     // where it was (a look back, which never moves my place)
     const startAt = G.openFor(b, done ? { w, mode: 'done' } : { w, mode: 'portion', inTo: false }).p;
@@ -706,7 +706,7 @@
     const timeT = done || seen >= total ? '' : G.timeText(G.minutesFor(left));
     // c53-P17: a small ⏱ sets the time apart from the pages left (not a bare gap)
     const progT = timeT ? pcs(L(`فاضل ${L.count(left, 'page')}`, `${L.count(left, 'page')} left`, `بقي ${L.count(left, 'page', 'nom')}`), `${icon('clock', 'ws-clock')}${timeT}`) : L.of(seen, total);
-    const seenO = U.rangesCountIn(G.seenOut(prog), w.from, w.to); // «مقرتش فيه؟» takes pages read outside the app off too (round 44)
+    const seenO = G.readIn(b, prog, w.from, w.to, 'said'); // «مقرتش فيه؟» takes pages read outside the app off too (round 44)
     const uncount = !done && seenO && D.canWrite() ? `<button class="ws-edit" data-act="wird-uncount" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('refresh')}<span>${L(`مقرتش فيه؟ شيل الصفحات اللي اتحسبت (${L.num(seenO)})`, `Didn't read it? Remove the counted pages (${seenO})`, `لم تقرأ فيه؟ أزل الصفحات المحسوبة (${L.num(seenO)})`)}</span></button>` : '';
     const tools = V.canPlan(b) ? planTools(b, w) : '';
     // c53-P10: the head is one row: which portion, its pages and its day (the page's pill)
@@ -1245,7 +1245,7 @@
     const b = S.books.get(a.dataset.b);
     const w = b && G.wirds(b).find((x) => x.id === a.dataset.w);
     if (!w) return;
-    const n = U.rangesCountIn(G.seenOut(D.prog(b.id)), w.from, w.to); // read here or outside the app (round 44)
+    const n = G.readIn(b, D.prog(b.id), w.from, w.to, 'said'); // read here or outside the app (round 44)
     if (!n || !(await V.confirm(L(`هنشيل ${L.count(n, 'page')} من الورد ${L.num(w.n)} من اللي قريته. نقطك وأيامك زي ما هي.`, `${n} pages of portion ${w.n} will no longer count as read. Your points and days stay.`, `ستُزال ${L.count(n, 'page')} من الورد ${L.num(w.n)} من المقروء. تبقى نقاطك وأيامك كما هي.`), L('شيلها', 'Remove', 'أزلها')))) return;
     await D.saveProg(b.id, (c) => Object.assign({ seen: U.rangesRemove(c.seen, w.from, w.to) }, V.outRemove(c, w.from, w.to), V.noAuto(b, c, w.from, w.to), c.last >= w.from && c.last <= w.to ? { last: Math.max(1, w.from - 1) } : {}));
     const lastHere = +U.store.get('last:' + b.id, 0) || 0;

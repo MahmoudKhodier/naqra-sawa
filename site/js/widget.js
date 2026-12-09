@@ -42,7 +42,7 @@
     const out = Object.assign(base, { book: String(b.title || '').slice(0, 120), bookId: b.id });
     const prog = D.prog(b.id);
     // pages read here and said read outside the app (G.seenOut), as Today's line counts them
-    const seen = G.seenOut(prog);
+    const seen = G.readOf(b, prog, 'said');
     const ws = G.wirds(b);
     const w = G.myCurrent(b);
     if (w) {
