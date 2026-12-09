@@ -448,7 +448,8 @@
   V.actions['xp-help'] = () => {
     const X = G.XP;
     const rows = [
-      ['scroll', L('كل صفحة جديدة تقراها (تفضل عليها ٣ ثواني)', 'Each new page you read (stay ~3 seconds)', 'كل صفحة جديدة تقرؤها (تبقى عليها ٣ ثوان)'), X.page],
+      // circle-r2-6: no «(تفضل عليها ٣ ثواني)»: the only row on two lines, and the real rule is longer (reader.js)
+      ['scroll', L('كل صفحة جديدة تقراها', 'Each new page you read', 'كل صفحة جديدة تقرؤها'), X.page],
       ['check', L('تخلّص ورد', 'Finish a portion', 'تنهي وردًا'), X.wird],
       ['clock', L('تخلّصه في الميعاد', 'Finish it on time', 'تنهيه في موعده'), X.onTime],
       ['bolt', L('تكون أول واحد يخلّصه', 'Be the first to finish it', 'تكون أول من ينهيه'), X.first],
