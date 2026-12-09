@@ -53,7 +53,7 @@
       return;
     }
     U.chime && U.chime('ok');
-    U.toast(L(`تمام! إنت بتقرا ${title(b)} مع الحلقة 👏`, `Done! You're reading ${title(b)} with the circle 👏`, `تمّ! أنت تقرأ ${title(b)} مع الحلقة 👏`));
+    U.toast(L(`✓ إنت بتقرا ${title(b)} مع الحلقة`, `✓ You're reading ${title(b)} with the circle`, `✓ أنت تقرأ ${title(b)} مع الحلقة`));
   };
 
   /** «خلّصته» on a circle book I don't read (round 41): the mark joins me then, as «اقرا معاهم» would — on the plan's
@@ -126,7 +126,7 @@
     } catch (e) {
       return;
     }
-    U.toast(L('تمام، مش دلوقتي. لو غيّرت رأيك هتلاقيه في «كتبنا»', "OK, not now. If you change your mind it's in “Our books”", 'حسنًا، ليس الآن. لو غيّرت رأيك فستجده في «كتبنا»'));
+    U.toast(L('تمام، هتلاقيه في «كتبنا»', "OK, it's in “Our books”", 'حسنًا، ستجده في «كتبنا»'));
   };
 
   V.actions['book-join'] = (a) => V.joinBook(a.dataset.b);
