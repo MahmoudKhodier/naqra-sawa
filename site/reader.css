@@ -7,14 +7,13 @@
 /* ---------- sheets, menus, toasts, celebrations ---------- (the rest of this section stays in index.html) */
 .pg { position: absolute; background: var(--rd-page); box-shadow: 0 1px 3px rgb(0 0 0 / .14), 0 10px 26px rgb(0 0 0 / .08); border-radius: 2px; overflow: visible; }
 .pg canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 2px; }
-.hlb { position: absolute; background: color-mix(in srgb, var(--c) 42%, transparent); mix-blend-mode: multiply; border-bottom: 2.5px solid var(--a); border-radius: 3px; cursor: pointer; padding: 0; }
 .hlb.k-q { border: 2px dashed var(--a); }
-.hlb.k-quote { border-left: 4px solid var(--a); border-bottom: 0; }
+/* a quote: no line under it (it must stay before .hlb.priv, whose dotted border wins on a private quote) */
+.hlb.k-quote { border-bottom: 0; }
 .hlb.priv { background: transparent; border: 2px dotted var(--c); mix-blend-mode: normal; }
 .hlb:hover { filter: saturate(1.4); }
-.pinb { position: absolute; transform: translate(-50%, -100%); display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 14px 14px 14px 3px; background: var(--c); box-shadow: 0 3px 10px rgb(0 0 0 / .25); }
 .pinb.priv { background: #fff; border: 2px dotted var(--c); }
-.pinb { z-index: 1; touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; } /* a pin always above a highlight drawn after it (a pin under one could not be held or tapped) */
+.pinb { position: absolute; transform: translate(-50%, -100%); display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 14px 14px 14px 3px; background: var(--c); box-shadow: 0 3px 10px rgb(0 0 0 / .25); z-index: 1; touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; } /* z-index: a pin always above a highlight drawn after it (a pin under one could not be held or tapped) */
 .pinb.moving { z-index: 3; transform: translate(-50%, -100%) scale(1.25); box-shadow: 0 10px 24px rgb(0 0 0 / .35); transition: transform .12s; }
 .pinb.moved { outline: 2px dashed color-mix(in srgb, var(--c) 70%, #000); outline-offset: 2px; }
 
@@ -33,10 +32,7 @@
 .pg[data-side="r"] .pl-tab { right: 22px; }
 .pg[data-side="l"] .pl-tab { left: 22px; }
 /* emoji reactions on a line (reader.js bindReact / rxBar) */
-.rx-m { position: absolute; z-index: 2; left: 4px; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 1px; padding: 1px 6px; border-radius: 99px; border: 0; background: color-mix(in srgb, var(--card) 88%, transparent); box-shadow: 0 1px 4px rgb(0 0 0 / .18); font-size: 13px; line-height: 1.5; }
-.pg[data-side="l"] .rx-m { left: auto; right: 4px; }
-.rx-m i { font: 700 .62rem var(--f-ui); font-style: normal; color: var(--ink2); margin-inline-start: 2px; }
-.rx-m.mine { box-shadow: 0 0 0 1.5px var(--gold), 0 1px 4px rgb(0 0 0 / .18); }
+.rx-m { position: absolute; z-index: 2; display: inline-flex; align-items: center; border-radius: 99px; border: 0; }
 .rd:not([data-mode="none"]) .pg-turn, .pg:has(> .pg-blank) .pg-turn { display: none !important; }
 .rx-m.pop { animation: rxmpop .55s cubic-bezier(.3, 1.8, .5, 1) .45s backwards; }
 
@@ -44,7 +40,7 @@
 .pinb.mg { z-index: 2; padding: 2px; border-radius: 50% 50% 50% 4px; }
 .pinb.mg.moving { transform: translate(-50%, -50%) scale(1.25); }
 .pinb.mg .av { box-shadow: none; }
-.hlb { border-bottom: 0; } /* who made it is the mark in the margin; a line under it read as a rule through the next line */
+.hlb { position: absolute; background: color-mix(in srgb, var(--c) 42%, transparent); mix-blend-mode: multiply; border-bottom: 0; border-radius: 3px; cursor: pointer; padding: 0; } /* border-bottom: who made it is the mark in the margin; a line under it read as a rule through the next line */
 /* reactions: one small round bubble at the end of the line, the most used emoji and how many */
 .rx-m, .pg[data-side="l"] .rx-m { left: calc(var(--tx0, 7%) - 12px); right: auto; transform: translate(-50%, -50%); justify-content: center; width: 22px; height: 22px; padding: 0; gap: 0; background: var(--rd-page); color: var(--rd-ink); box-shadow: 0 0 0 1px var(--rd-line), 0 1px 3px rgb(0 0 0 / .14); font-size: 14px; line-height: 1; }
 .rx-m i { position: absolute; top: -7px; inset-inline-start: -8px; min-width: 16px; height: 16px; padding: 0 4px; margin: 0; border-radius: 8px; background: var(--rd-ink); color: var(--rd-page); font: 700 .75rem/16px var(--f-ui); text-align: center; }
@@ -52,10 +48,8 @@
 /* The column of marks where a line starts (right in an Arabic book): who highlighted, pinned notes, headings and
    reactions, one per line, clear of the words. Several on one line fold into one bubble with «+٢»; a tap fans them
    out across the line on a small card. Counts sit on the outer side, away from the words. */
-.pg-ov > :is(.mt, .pinb.mg, .hdm, .rx-m, .mg-grp) { left: calc(var(--tx1, 93%) + 15px); right: auto; margin: 0; transform: translate(-50%, -50%); }
 .pg-ov > .pinb.mg.moving { transform: translate(-50%, -50%) scale(1.25); }
 .pg-ov > .rx-m.pop { animation-name: rxmpop2; }
-.pg-ov > :is(.mt, .pinb.mg, .rx-m, .mg-grp) > i { top: -4px; inset-inline-start: auto; inset-inline-end: auto; right: -6px; left: auto; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; font: 700 .66rem/15px var(--f-ui); }
 /* Marks in the margin rest quiet beside the words: muted until a finger is on them or they fan out */
 .pg-ov > :is(.mt, .pinb.mg, .rx-m, .mg-grp, .hdm):not(.fan) { opacity: .7; filter: saturate(.6); transition: opacity .2s, filter .2s; }
 .pg-ov > :is(.mt, .pinb.mg, .rx-m, .mg-grp, .hdm):is(:hover, :active, :focus-visible, .flash, .moving, .pop) { opacity: 1; filter: none; }
@@ -65,9 +59,9 @@
 .pg-ov > :is(.mt.oth, .pinb.mg.oth, .mg-grp.oth, .rx-m:not(.mine)):not(.fan) { opacity: .5; filter: saturate(.35); }
 .pg-ov > :is(.mt.oth, .pinb.mg.oth, .mg-grp.oth, .rx-m:not(.mine)):not(.fan):is(:hover, :active, :focus-visible, .flash, .moving, .pop) { opacity: 1; filter: none; }
 .pg-ov > :is(.mt.oth, .pinb.mg.oth, .mg-grp.oth):not(.fan) .av { width: 17px; height: 17px; font-size: 9px; }
-.pg-ov > :is(.mt, .pinb.mg, .rx-m, .mg-grp) > i { right: -3px; background: color-mix(in srgb, var(--rd-ink) 10%, var(--rd-page)); color: var(--rd-ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--rd-ink) 18%, transparent); }
+.pg-ov > :is(.mt, .pinb.mg, .rx-m, .mg-grp) > i { top: -4px; inset-inline-start: auto; inset-inline-end: auto; left: auto; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; font: 700 .66rem/15px var(--f-ui); right: -3px; background: color-mix(in srgb, var(--rd-ink) 10%, var(--rd-page)); color: var(--rd-ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--rd-ink) 18%, transparent); }
 /* the marks' column: centred 14px out from the words (the start margin is 30px) */
-.pg-ov > :is(.mt, .pinb.mg, .hdm, .rx-m, .mg-grp) { left: min(calc(var(--tx1, 93%) + 14px), calc(100% - 13px)); }
+.pg-ov > :is(.mt, .pinb.mg, .hdm, .rx-m, .mg-grp) { right: auto; margin: 0; transform: translate(-50%, -50%); left: min(calc(var(--tx1, 93%) + 14px), calc(100% - 13px)); }
 .rd.placing .pg-ov > .pill-edge:not(.on)::after, .pg-ov > .pill-edge:not(.on):is(:hover, :focus-visible)::after { opacity: 1; }
 /* «وقفت هنا» waits for its page to be painted: no line or lit dot across a blank page (a book with no file) */
 .pg:has(> .pg-blank) > .pg-ov > :is(.place-line, .pill-edge.on) { display: none; }
@@ -186,7 +180,6 @@
 .rd.paged.booky .pill-edge { background: rgb(255 255 255 / .36); }
 .rd.paged.booky .pg[data-side="r"] .pill-edge { right: calc(-1 * (var(--stack) + 9px)); }
 .rd.paged.booky .pg[data-side="l"] .pill-edge { left: calc(-1 * (var(--stack) + 9px)); }
-.rd .pill-edge.on, .rd.paged.booky .pill-edge.on { width: 18px; height: 10px; margin-top: -5px; border-radius: 0; background: var(--place-c); box-shadow: 0 2px 6px rgb(0 0 0 / .3); opacity: 1; }
 .rd.paged.booky .pg[data-side="r"] .pill-edge.on { right: calc(-1 * (var(--stack) + 14px)); }
 .rd.paged.booky .pg[data-side="l"] .pill-edge.on { left: calc(-1 * (var(--stack) + 14px)); }
 .rd:not(.paged) .pg[data-side="r"] .pill-edge.on, .rd:not(.booky) .pg[data-side="r"] .pill-edge.on { right: -2px; }
@@ -409,9 +402,8 @@
 .rd-pages.ltr .pinb.mg { border-radius: 50% 50% 4px 50%; }
 .rd-pages.ltr .hdm { left: calc(var(--tx0, 6.2%) - 12px); }
 .rd-pages.ltr .rx-m { left: calc(var(--tx1, 93%) + 12px); }
-.rd .pill-edge.on, .rd.paged.booky .pill-edge.on { opacity: 0; }
-/* the dots that put «وقفت هنا» on a line: small and quiet, in the start margin past the marks */
-.rd:not(.paged) .pill-edge, .rd.paged:not(.booky) .pill-edge { left: min(calc(var(--tx1, 93%) + 19px), calc(100% - 6px)); right: auto; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; background: color-mix(in srgb, var(--rd-ink) 18%, transparent); }
+/* the lit dot: a ribbon in the line's colour, hidden where the line itself shows (the book look shows it again) */
+.rd .pill-edge.on, .rd.paged.booky .pill-edge.on { width: 18px; height: 10px; margin-top: -5px; border-radius: 0; background: var(--place-c); box-shadow: 0 2px 6px rgb(0 0 0 / .3); opacity: 0; }
 .rd-pages.ltr .pill-edge { left: max(calc(var(--tx0, 7%) - 19px), 6px) !important; }
 /* the ⋯ sheet: the page's look on top, then short groups */
 .rd-more .rdm-look { display: flex; flex-direction: column; gap: 12px; padding: 2px 10px 14px; margin-bottom: 2px; border-bottom: 1px solid var(--line); outline: none; }
@@ -439,8 +431,6 @@
 .rd:has(#rd-prompt:not([hidden])) .rd-cheer { bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
 .rd-browse { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
 .rd.browsing .rd-cheer { bottom: calc(178px + env(safe-area-inset-bottom, 0px)); }
-.rd-pages.ltr .pg-ov > :is(.mt, .pinb.mg, .hdm, .rx-m, .mg-grp) { left: calc(var(--tx0, 7%) - 15px); }
-.rd-pages.ltr .pg-ov > :is(.mt, .pinb.mg, .rx-m, .mg-grp) > i { right: auto; left: -6px; }
 .rd-pages.ltr .pg-ov > .mt > b { right: auto; left: -7px; }
 .rd .pg .pg-ov > .fan { z-index: 4; left: calc(var(--tx1, 93%) + 15px - var(--i) * 30px); }
 .rd .rd-pages.ltr .pg .pg-ov > .fan { left: calc(var(--tx0, 7%) - 15px + var(--i) * 30px); }
@@ -451,8 +441,8 @@
 .rd .rd-pages.mk .pg .pg-ov > .place-line > .pl-tab { transform: scale(var(--mk)); transform-origin: right center; }
 .rd .rd-pages.mk .pg[data-side="l"] .pg-ov > .place-line > .pl-tab, .rd .rd-pages.mk.ltr .pg:not([data-side]) .pg-ov > .place-line > .pl-tab { transform-origin: left center; }
 .rd-pages.ltr .mg-back { left: calc(var(--tx0, 7%) - 32px); transform: translate(0, -50%); }
-/* «وقفت هنا» lives in the other margin, where a line ends: its dots */
-.rd:not(.paged) .pill-edge, .rd.paged:not(.booky) .pill-edge { left: max(calc(var(--tx0, 7%) - 9px), 4px); }
+/* the dots that put «وقفت هنا» on a line: small and quiet, in the other margin, where a line ends */
+.rd:not(.paged) .pill-edge, .rd.paged:not(.booky) .pill-edge { right: auto; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; background: color-mix(in srgb, var(--rd-ink) 18%, transparent); left: max(calc(var(--tx0, 7%) - 9px), 4px); }
 .rd .rd-pages.ltr .pill-edge { left: min(calc(var(--tx1, 93%) + 9px), calc(100% - 4px)) !important; }
 
 /* ---- reader, round 4: text you can read ---- */

@@ -326,6 +326,8 @@ const KNOWN = [
   ['.rd-lookb .lk-g b', '.rd-title .rd-hstrip b', '*', '«أأ»\'s glyph in the dock vs the heading in the title'],
   ['.rd.land .rd-pg span', '.rd-bot .rd-hint > span.h-s', '*', 'the hint is no part of the page box: its spans are the hint\'s children'],
   ['.rd-bot .rd-pg span', '.rd-bot .rd-hint > span', '*', 'the hint is no part of the page box: its spans are the hint\'s children'],
+  // A7, the margin marks (no level-4 heading in the snapshot's book, so its DOM can't tell these apart)
+  ['.rd.paged.booky .pill-edge.on', '.rd[data-theme="night"] .hdm .hd-i.l4', '*', 'the lit «وقفت هنا» dot is a button of its own, the heading icon an <i> inside a heading mark'],
 ];
 const sm = (k, s) => k === '*' || k === s;
 const known = (x, y) => KNOWN.find((k) => ((sm(k[0], x.sel) && sm(k[1], y.sel)) || (sm(k[0], y.sel) && sm(k[1], x.sel))) && (k[2] === '*' || k[2] === x.fam));
@@ -385,4 +387,5 @@ function main() {
   console.log(`entries ${A.length} → ${B.length}; dead ${deadA} → ${deadB}; live ${la.length} → ${lb.length}; differences ${bad}; order pairs to look at ${pairs} (${seen - pairs} known)`);
   process.exit(bad || pairs ? 1 : 0);
 }
-main();
+if (require.main === module) main();
+module.exports = { entries, specificity };
