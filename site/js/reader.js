@@ -1996,8 +1996,8 @@
       if (!m) return;
       U.store.set('rdSpTip', true);
       t = sideOf(m) === 'l'
-        ? L('الصفحة التانية على الشمال: اسحب، أو دوس على حافة الشاشة', "The facing page is to the left: swipe, or tap the screen's edge", 'الصفحة المقابلة إلى اليسار: اسحب، أو اضغط حافة الشاشة')
-        : L('الصفحة التانية على اليمين: اسحب، أو دوس على حافة الشاشة', "The facing page is to the right: swipe, or tap the screen's edge", 'الصفحة المقابلة إلى اليمين: اسحب، أو اضغط حافة الشاشة');
+        ? L('الصفحة التانية على الشمال — اسحب أو دوس الحافة', 'The facing page is to the left — swipe or tap the edge', 'الصفحة المقابلة إلى اليسار — اسحب أو اضغط الحافة')
+        : L('الصفحة التانية على اليمين — اسحب أو دوس الحافة', 'The facing page is to the right — swipe or tap the edge', 'الصفحة المقابلة إلى اليمين — اسحب أو اضغط الحافة');
     } else t = L('دوس مرتين على صفحة تقرّبها', 'Double-tap a page to zoom in', 'انقر مرتين على صفحة لتقريبها');
     const rd = st.root.querySelector('.rd');
     let el = rd.querySelector('#rd-sptip');
@@ -4340,7 +4340,7 @@
     s.textContent = multi
       ? L(`الجزء ص ${L.num(part.from)}–${L.num(part.to)} • ${L.num(Math.round(f * 100))}٪`, `Part p. ${part.from}–${part.to} • ${Math.round(f * 100)}%`)
       : f
-        ? L(`${L.num(Math.round(f * 100))}٪ — بعد كده هيفتح على طول من جهازك`, `${Math.round(f * 100)}% — next time it opens instantly from this device`, `${L.num(Math.round(f * 100))}٪ — في المرة القادمة سيفتح فورًا من جهازك`)
+        ? `${L.num(Math.round(f * 100))}٪`
         : '';
   }
 
