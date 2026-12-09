@@ -3955,9 +3955,13 @@
     savePlaceDoc(Object.assign({ p, y, at: U.nowIso(), manual: false }, x == null ? {} : { x }, old && old.hand && old.p === p ? { hand: true, at: old.at } : {}));
   }
   function setPlace(p, y) {
+    const n = (st.placeN = (st.placeN || 0) + 1); // this act (a question still waiting for an older one is dropped)
     const old = placeOf(st.bookId);
     if (old && old.manual && old.p === p && Math.abs(old.y - y) < 0.03) return clearPlace();
-    const back = old && old.p > p + 1 ? old.p : 0; // moved back from further on: ask about the pages between (askBack)
+    // moved back from further on: ask about the pages between (askBack). «Further on» is the saved place or where
+    // reading went on in this session (st.front), whichever is later: the saved place is only written on leaving.
+    const was = Math.max((old && old.p) || 0, st.front || 0);
+    const back = was > p + 1 ? was : 0;
     focusOn(p, true); // a spread: «I am here» (the one sign that may also move back)
     st.front = p;
     st.moved = { last: true, place: false }; // the place is saved right here
@@ -3976,22 +3980,30 @@
     U.buzz(10);
     cheer(L(`علّمت مكانك: ص ${L.num(p)}`, `Marked where you are: p. ${p}`));
     chrome();
-    readUpTo(p, at);
-    if (back) askBack(p, back);
+    // one after the other: the pages before the line first (its celebration, if any), then the question about the
+    // pages after it, so two sheets never open at once
+    const up = readUpTo(p, at);
+    const s0 = st;
+    if (back) Promise.resolve(up).then(() => st === s0 && askBack(p, back, n));
   }
   /* «وقفت هنا» moved back by hand (owner, 2026-12-08): the pages after the line, up to where my place was, that count
      as read (2 or more) get a question, «قريتهم؟»: «أيوه» keeps them, «لأ، شيلهم» takes them off my progress (A.V.unreadAfter).
      Same gates as readUpTo (a book I read with the circle, a phone that has caught up). */
-  function askBack(p, hi) {
+  function askBack(p, hi, n, waits = 0) {
     if (!st || st.priv || !D.canWrite() || !D.joined()) return;
     if (!D.settled()) return;
     const b = st.book;
     if (!b || !G.wirds(b).length || (G.reads && !G.reads(b))) return;
     const id = st.bookId;
+    if (st.placeN !== n) return; // the line was moved or taken off since
+    // another sheet is open (readUpTo's celebration): ask once it closes, if the book and the line are still there
+    const s0 = st; // the same open book (a reopened one starts its count again)
+    if (A.V.sheets.length) return waits < 1200 && setTimeout(() => st === s0 && askBack(p, hi, n, waits + 1), 500);
     Promise.resolve(flush())
       .catch(() => {})
       .then(() => {
-        if (!st || st.bookId !== id) return;
+        if (st !== s0 || st.bookId !== id || st.placeN !== n) return;
+        if (A.V.sheets.length) return askBack(p, hi, n, waits + 1); // one opened meanwhile: wait for it too
         if (U.rangesCountIn(G.readRanges(b, D.prog(id)), p + 1, hi) < 2) return;
         A.V.unreadAsk(id, p, hi);
       });
@@ -4010,7 +4022,7 @@
     const id = st.bookId;
     const un = A.V.outUndone && A.V.outUndone[id];
     if (un && un[to] > st.startedAt) return; // «رجّعها» on this page's line: moving it here doesn't mark again
-    Promise.resolve(flush())
+    return Promise.resolve(flush())
       .catch(() => {})
       .then(() => {
         const plan = A.V.outsidePlan(b, 1, to - 1);
