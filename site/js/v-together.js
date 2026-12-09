@@ -288,7 +288,6 @@
       title: L('ملخص الأسبوع صورة', 'The week as a picture', 'ملخص الأسبوع صورة'),
       html: `<div class="story-prev no-swipe" id="rp-prev"><div class="inv-ph"></div></div>
         <div class="st-quick"><div class="st-themes" role="group" aria-label="${L('الشكل', 'Look', 'الشكل')}">${[['paper', '#f7f1e3', L('ورق', 'Paper', 'ورق')], ['night', '#141a33', L('ليلي', 'Night', 'ليلي')]].map(([k, c, t]) => `<button class="st-th${theme === k ? ' on' : ''}" data-rp-theme="${k}" style="--c:${c}" aria-label="${t}" title="${t}"></button>`).join('')}</div></div>
-        <p class="muted sm rp-note">${L('من غير ملاحظات «ليا بس»، ومن غير حاجة في صفحات أغلب الحلقة لسه موصلتلهاش.', 'No “just me” notes, and nothing from pages most of the circle hasn’t reached yet.', 'بلا ملاحظات «لي فقط»، وبلا شيء من صفحات لم يصل إليها أغلب الحلقة بعد.')}</p>
         <button class="btn full" data-rp-share>${icon('share')}<span>${L('ابعت', 'Send', 'أرسل')}</span></button>`,
       onMount(body) {
         const draw = async () => {
