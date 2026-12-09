@@ -425,7 +425,7 @@
   V.mjAsk = (key) => {
     if (ASKED.has(key)) return;
     ASKED.add(key);
-    U.toast(L('الصور لازم تبقى عن كتاب: اختار كتاب للصور أو شيلها، وكلامك مستنيك في الخانة.', 'Pictures go with a book: pick a book for them or take them out. Your words are still in the box.', 'الصور تكون عن كتاب: اختر كتابًا للصور أو أزلها، وكلامك باقٍ في الخانة.'), 'warn');
+    U.toast(L('الصور لازم تبقى عن كتاب: اختار كتاب أو شيلها.', 'Pictures go with a book: pick one or take them out.', 'الصور تكون عن كتاب: اختر كتابًا أو أزلها.'), 'warn');
   };
   V.actions['mj-pk-close'] = () => closePk();
   V.actions['mj-pk-back'] = () => PK && (Object.assign(PK, { step: 'books', b: '', all: false }), paint());
