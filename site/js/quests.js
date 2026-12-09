@@ -11,7 +11,7 @@
    counts (game.js). Tapping a quest takes you to it.
    Owner, 2026-12-06: they are about no one book. They are still picked as above (older apps read them so), but say
    «خلّص ورد النهارده» / «اقرأ ١٠ صفحات» / «ظلّل أو اكتب ملاحظة النهارده» / «علّق أو اتفاعل مع إضافة من صحابك» /
-   «ردّ على سؤال من أسئلة الحلقة», and any book I read ticks them (`r0`/`a0`: how many of friends' marks I had
+   «ردّ على سؤال في الحلقة», and any book I read ticks them (`r0`/`a0`: how many of friends' marks I had
    reacted to, questions answered, when picked). A cheer, a takeaway, a rating and a heading keep their target.
    Round 43 («ب + ج»): only kinds older apps know are stored; new meaning sits in extra fields they ignore:
      wird/catch `any: 1` (any reading book's portion finished today ticks it) and `s0` (pages of the portion seen
@@ -518,7 +518,7 @@
         o.ic = 'question';
         // any friend's question answered since it was picked (`a0`); a set without it: the one picked
         o.have = (x.a0 !== undefined && answeredCount() > x.a0) || (n && repliedBy(n, S.me)) ? 1 : 0;
-        o.text = L('ردّ على سؤال من أسئلة الحلقة', 'Answer a question from the circle', 'أجب عن سؤال من أسئلة الحلقة');
+        o.text = L('ردّ على سؤال في الحلقة', 'Answer a circle question', 'أجب عن سؤال في الحلقة');
         // a tap opens the one picked; gone: the news
         o.act = n ? { note: n.id } : { go: 'circle' };
         break;
@@ -540,8 +540,8 @@
           const { b, w } = portionOf(x);
           o.book = b;
           o.text = w
-            ? L(`بارك لـ⁨${esc(D.name(x.u))}⁩ على الورد ${wn(w)} 🎉`, `Congratulate <bdi>${esc(D.name(x.u))}</bdi> on portion ${w.n} 🎉`, `هنّئ ⁨${esc(D.name(x.u))}⁩ على إتمام الورد ${wn(w)} 🎉`)
-            : L(`بارك لـ⁨${esc(D.name(x.u))}⁩ 🎉`, `Congratulate <bdi>${esc(D.name(x.u))}</bdi> 🎉`, `هنّئ ⁨${esc(D.name(x.u))}⁩ 🎉`);
+            ? L(`بارك لـ⁨${esc(D.name(x.u))}⁩ على الورد ${wn(w)}`, `Congratulate <bdi>${esc(D.name(x.u))}</bdi> on portion ${w.n}`, `هنّئ ⁨${esc(D.name(x.u))}⁩ على الورد ${wn(w)}`)
+            : L(`بارك لـ⁨${esc(D.name(x.u))}⁩`, `Congratulate <bdi>${esc(D.name(x.u))}</bdi>`, `هنّئ ⁨${esc(D.name(x.u))}⁩`);
           o.act = { cheer: x.u, why: 'done', b: x.b || '', w: x.w || '' };
           break;
         }
@@ -591,7 +591,7 @@
         // «ليا بس». `b`/`w` stay in the set for older apps, which still ask for that portion
         o.have = (x.k === 'askW' ? madeToday((n) => n.kind === 'q') : myMarksToday(isMark)) ? 1 : 0;
         o.text = x.k === 'askW'
-          ? L('اكتب سؤال للنقاش عن اللي بتقراه', 'Ask the circle a question about your reading', 'اكتب سؤالًا للنقاش عمّا تقرؤه')
+          ? L('اكتب سؤال للنقاش', 'Ask the circle a question', 'اكتب سؤالًا للنقاش')
           : L('ظلّل أو اكتب ملاحظة النهارده', 'Highlight or note today', 'ظلّل أو اكتب ملاحظة اليوم');
         o.act = todayAct();
         break;

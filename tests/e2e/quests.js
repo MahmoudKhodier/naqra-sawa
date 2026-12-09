@@ -117,7 +117,7 @@ const raw = (p) => p.evaluate(() => window.A.Q.state().list);
       await a.evaluate(() => window.A.Q._reset());
       const q = await quests(a);
       const people = q[1];
-      const words = { answer: 'ردّ على سؤال من أسئلة الحلقة', react: 'علّق أو اتفاعل مع إضافة من صحابك' };
+      const words = { answer: 'ردّ على سؤال في الحلقة', react: 'علّق أو اتفاعل مع إضافة من صحابك' };
       const sara = Object.values(ids);
       let r = await raw(a);
       assert(['answer', 'react'].includes(people.id) && people.text === words[people.id] && !/سارة|ص [٠-٩]/.test(people.text) && !people.book, 'people quest: ' + JSON.stringify(people));

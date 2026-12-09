@@ -296,7 +296,7 @@ const reset = async (p) => {
       // the question in book 1 picked; I answer the one in book 2
       await setSet(a, [{ k: 'read', n: 3 }, oq, { k: 'hlW' }, { k: 'focus', m: 15, bonus: 1 }]);
       let l = await quests(a);
-      assert(l[1].id === 'answer' && l[1].words === 'ردّ على سؤال من أسئلة الحلقة' && !/سارة|ص [٠-٩]/.test(l[1].text) && !l[1].book && !l[1].done, 'answer: ' + JSON.stringify(l[1]));
+      assert(l[1].id === 'answer' && l[1].words === 'ردّ على سؤال في الحلقة' && !/سارة|ص [٠-٩]/.test(l[1].text) && !l[1].book && !l[1].done, 'answer: ' + JSON.stringify(l[1]));
       assert(l[1].act && l[1].act.note === q1, 'answer tap: ' + JSON.stringify(l[1].act));
       await a.evaluate(() => window.A.V.actions['quest-go']({ dataset: { i: '1' } }));
       await a.waitForSelector('#nt-replies', { timeout: 6000 });
@@ -525,8 +525,8 @@ const reset = async (p) => {
       // the people quests and the page count first (the last set below finishes the day)
       await setSet(a, [{ k: 'read', n: 3, b: B2, w: 'w2', s0: 0 }, { k: 'answer', nid: q2 }, { k: 'askW', b: B1, w: 'w4' }, { k: 'focus', m: 15, bonus: 1 }]);
       let w = await both();
-      assert(w.en[0] === 'Read 3 pages' && w.en[1] === 'Answer a question from the circle' && w.en[2] === 'Ask the circle a question about your reading', 'en: ' + w.en.join(' | '));
-      assert(w.ar[0] === 'اقرأ ٣ صفحات' && w.ar[1] === 'أجب عن سؤال من أسئلة الحلقة' && w.ar[2] === 'اكتب سؤالًا للنقاش عمّا تقرؤه', 'ar: ' + w.ar.join(' | '));
+      assert(w.en[0] === 'Read 3 pages' && w.en[1] === 'Answer a circle question' && w.en[2] === 'Ask the circle a question', 'en: ' + w.en.join(' | '));
+      assert(w.ar[0] === 'اقرأ ٣ صفحات' && w.ar[1] === 'أجب عن سؤال في الحلقة' && w.ar[2] === 'اكتب سؤالًا للنقاش', 'ar: ' + w.ar.join(' | '));
       await setSet(a, [{ k: 'read', n: 3 }, { k: 'react', nid: h2 }, { k: 'hlW' }, { k: 'focus', m: 15, bonus: 1 }]);
       w = await both();
       assert(w.en[1] === "React or reply to a friend's mark" && w.ar[1] === 'علّق أو تفاعل مع إضافة لأصدقائك', 'react: ' + w.en[1] + ' | ' + w.ar[1]);
