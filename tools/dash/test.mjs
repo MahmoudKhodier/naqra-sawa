@@ -116,6 +116,25 @@ check('a purchase: the money section fills itself', () => {
   assert.ok(!h.includes('لسه مفيش مدفوعات'));
   assert.ok(h.includes('اشتراك شهري') && h.includes('مشترك'));
 });
+check('layout: a menu link per section with its alarm count, the top bar\'s alarms, a filter box per table, KPI trends', () => {
+  const h = readFileSync(pages.sample, 'utf8');
+  for (const [id] of SECTIONS) assert.ok(h.includes(`<a href="#${id}">`), `menu link #${id}`);
+  const nb = (id) => (h.match(new RegExp(`<a href="#${id}">[\\s\\S]*?</a>`)) || [''])[0].match(/class="nb (red|amber)"[^>]*>([^<]+)</);
+  assert.deepEqual(nb('alarms')?.slice(1), ['red', '٣'], 'alarms: 3, red');
+  assert.deepEqual(nb('deploy')?.slice(1), ['red', '٢'], 'deploy: 2, red');
+  assert.deepEqual(nb('limits')?.slice(1), ['amber', '١'], 'limits: 1, amber');
+  assert.equal(nb('members'), null, 'no count on members');
+  assert.ok(h.includes('class="pill red big">٢ مهم') && h.includes('class="pill amber big">١ خلي بالك'), 'top bar alarms');
+  const tables = [...h.matchAll(/<table id="([a-z]+)"/g)].map((m) => m[1]);
+  assert.ok(tables.length >= 5, tables.join());
+  for (const t of tables) assert.ok(h.includes(`data-t="${t}"`), `filter box for #${t}`);
+  const tiles = h.split('<div class="tiles">')[1].split('</section>')[0];
+  assert.equal((tiles.match(/class="spark hov"/g) || []).length, 7, 'trend lines on the KPI tiles');
+  assert.ok(tiles.includes('▲') && !tiles.includes('↑'), '▲/▼ for changes');
+  assert.equal((h.match(/role="meter"/g) || []).length, 6 + Object.keys(sample.report.limits[0].storage).length, 'a gauge per limit and bucket');
+  const calm = readFileSync(pages.calm, 'utf8');
+  assert.ok(calm.includes('class="pill ok big">كله تمام') && !/class="nb /.test(calm), 'calm: green top bar, no counts');
+});
 check('feature names come from site/js/usage.js', () => {
   const k = readKeys();
   assert.ok(k.ok && k.order.length >= 40, `only ${k.order.length} keys`);
@@ -159,6 +178,29 @@ if (chromium) {
         await p.click('#mt tbody tr:first-child');
         panel = { shown, order, open: await p.$eval('#panel', (d) => d.open), text: await p.$eval('#panel', (d) => d.textContent) };
         await p.keyboard.press('Escape');
+        // another table's filter, zebra rows, the theme button, the menu following the page
+        await p.fill('input[data-t="ft"]', 'app.open');
+        panel.ft = await p.$$eval('#ft tbody tr', (rs) => rs.filter((r) => !r.hidden).length);
+        await p.fill('input[data-t="ft"]', '');
+        panel.zebra = await p.$$eval('#ft tbody tr', (rs) => rs.slice(0, 4).map((r) => r.classList.contains('alt')));
+        await p.click('#theme');
+        panel.theme = [await p.$eval('html', (e) => e.dataset.theme || 'auto')];
+        await p.click('#theme');
+        panel.theme.push(await p.$eval('html', (e) => e.dataset.theme || 'auto'));
+        await p.click('#theme');
+        panel.theme.push(await p.$eval('html', (e) => e.dataset.theme || 'auto'));
+        await p.locator('#circles').scrollIntoViewIfNeeded();
+        await p.evaluate(() => document.getElementById('circles').scrollIntoView({ block: 'start', behavior: 'instant' }));
+        await p.waitForTimeout(150);
+        panel.cur = await p.$eval('nav.nav a[aria-current=true]', (a) => a.getAttribute('href'));
+        panel.side = await p.$eval('#side', (s) => { const r = s.getBoundingClientRect(); return { right: Math.round(window.innerWidth - r.right), top: Math.round(r.top) }; });
+      }
+      if (k === 'sample' && w === 390) {
+        const before = await p.$eval('#nav', (n) => getComputedStyle(n).display);
+        await p.click('#menu-btn');
+        const open = await p.$eval('#nav', (n) => getComputedStyle(n).display);
+        await p.click('nav.nav a[href="#members"]');
+        panel = { phone: true, before, open, after: await p.$eval('#nav', (n) => getComputedStyle(n).display) };
       }
       await ctx.close();
       check(`browser ${k} ${w}px: runs clean, all ${SECTIONS.length} sections shown, no sideways scroll`, () => {
@@ -167,7 +209,20 @@ if (chromium) {
         assert.deepEqual(r.hidden, []);
         assert.ok(r.sideways <= 0, `scrolls sideways by ${r.sideways}px`);
       });
-      if (panel) {
+      if (panel?.phone) {
+        check('browser sample 390px: the side menu folds into a top menu that opens and closes', () => {
+          assert.equal(panel.before, 'none');
+          assert.equal(panel.open, 'grid');
+          assert.equal(panel.after, 'none', 'a pick closes it');
+        });
+      } else if (panel) {
+        check('browser sample 1440px: another table\'s filter, zebra rows, light/dark button, menu on the right follows the page', () => {
+          assert.equal(panel.ft, 1, 'filter the features table');
+          assert.deepEqual(panel.zebra, [false, true, false, true]);
+          assert.deepEqual(panel.theme, ['light', 'dark', 'auto']);
+          assert.equal(panel.cur, '#circles');
+          assert.deepEqual(panel.side, { right: 0, top: 0 }, 'side menu on the right, stuck at the top');
+        });
         check('browser sample: search, sort and the member panel', () => {
           assert.equal(panel.shown, 1, 'search for one email');
           assert.deepEqual(panel.order, [...panel.order].sort((a, b) => b - a), 'sorted by pages, most first');
