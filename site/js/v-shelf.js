@@ -223,7 +223,8 @@
       body = `${index}<ul class="shelf-list">${vis.map((it, i) => rowHtml(it, i)).join('')}</ul>`;
     }
     const left = list.length - vis.length;
-    const more = left > 0 ? `<button class="btn ghost sh-more" data-act="shelf-more-rows" data-n="${shown}">${L(`اعرض كمان (فاضل ${L.count(left, 'book')})`, `Show more (${left} left)`, `اعرض المزيد (بقي ${L.count(left, 'book', 'nom')})`)}</button>` : '';
+    const more = left > 0 ? `<button class="btn ghost sh-more" data-act="shelf-more-rows" data-n="${shown}">${/* ui-text me-r1-7: a label and the count left in a pill, as «اعرض الباقي ٢٤» on «أنا» (was «اعرض كمان (فاضل ٢٤ كتاب)»);
+      «كمان», not «الباقي»: a tap shows 160 more, not always all */ ''}${L('اعرض كمان', 'Show more', 'اعرض المزيد')} <span class="cnt">${L.num(left)}</span></button>` : '';
     // the search / sort / filter row sits under the wooden shelf, right above the list it filters (shelf-r3-4); its
     // id keeps the box focused while typing makes the shelf come and go (V.patch drops the unkeyed shelf around it)
     return spines + tools + body + more;
