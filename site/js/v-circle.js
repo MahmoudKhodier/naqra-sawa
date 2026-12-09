@@ -463,7 +463,9 @@
     ];
     V.sheet({
       title: L('إزاي أكسب XP؟', 'How to earn XP', 'كيف أكسب XP؟'),
-      html: `<ul class="xp-help">${rows.map(([ic, t, n]) => `<li>${icon(ic)}<span>${t}</span><b>+${L.num(n)}</b></li>`).join('')}</ul>
+      // circle-r2-5: an edged list with a line between rows (the eye kept losing its row across the sheet); the value
+      // reads «+١٠» with its sign first (L.signed), as the boss's hits read «−١٩»
+      html: `<ul class="xp-help">${rows.map(([ic, t, n]) => `<li>${icon(ic)}<span>${t}</span><b>${L.signed(n)}</b></li>`).join('')}</ul>
         <p class="muted sm">${L('السلسلة بتزيد كل يوم تقرا فيه أو تشارك. ترتيب الأسبوع بيبدأ السبت.', 'Your streak grows every day you read or take part. The weekly ranking starts on Saturday.', 'تزيد السلسلة كل يوم تقرأ فيه أو تشارك. يبدأ ترتيب الأسبوع يوم السبت.')}</p>`,
     });
   };

@@ -2270,10 +2270,14 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .steps li span { display: block; color: var(--ink2); font-size: var(--fs-body); }
 .copy-row { display: flex; gap: 8px; align-items: center; background: var(--card2); padding: 8px 10px; border-radius: 12px; margin-bottom: 10px; }
 .copy-row code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-cap); direction: ltr; }
-.xp-help { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; }
-.xp-help li { display: flex; gap: 10px; align-items: center; }
+/* circle-r2-5: the rewards as one edged list, a hairline between rows, the icons in the rewards' gold, the values in
+   a fixed column at the end, so a label keeps its value */
+.xp-help { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; background: var(--card2); border: 1px solid var(--line); border-radius: 14px; }
+.xp-help li { display: flex; gap: 10px; align-items: center; min-height: 44px; padding: 6px 12px; }
+.xp-help li + li { border-top: 1px solid var(--line); }
+.xp-help li > .ic { flex: none; color: var(--gold-t); }
 .xp-help li span { flex: 1; }
-.xp-help b { font: 700 var(--fs-body) var(--f-disp); color: var(--gold-t); }
+.xp-help b { flex: none; min-width: 3em; text-align: end; font: 700 var(--fs-body) var(--f-disp); color: var(--gold-t); }
 /* the name, title and XP sit beside the picture (never under it), so the page starts with less scrolling */
 .pf-hero { display: flex; gap: 18px; align-items: center; margin-bottom: 18px; }
 .pf-av { position: relative; flex: none; display: grid; justify-items: center; }
