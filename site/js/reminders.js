@@ -151,7 +151,7 @@
   const dailySettings = () => {
     if (!R.available()) {
       if (!P.native && isIOS && !standalone() && P.cfg.vapidPublicKey)
-        return `<div class="set-row rem-ios"><span>${icon('clock')}${L('عشان التذكير يشتغل على آيفون: من Safari دوس مشاركة ← «إضافة إلى الشاشة الرئيسية» وافتح التطبيق من هناك.', 'For reminders on iPhone: in Safari tap Share → “Add to Home Screen”, then open the app from there.', 'لتفعيل التذكير على آيفون: في Safari اضغط مشاركة ← «إضافة إلى الشاشة الرئيسية» ثم افتح التطبيق من هناك.')}</span></div>`;
+        return `<div class="set-row rem-ios"><span>${icon('clock')}${L('التذكير على آيفون: Safari ← مشاركة ← «إضافة إلى الشاشة الرئيسية».', 'Reminders on iPhone: Safari → Share → “Add to Home Screen”.', 'التذكير على آيفون: Safari ← مشاركة ← «إضافة إلى الشاشة الرئيسية».')}</span></div>`;
       return '';
     }
     const p = pref();
