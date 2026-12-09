@@ -209,6 +209,8 @@
       if (V.trail.length > 30) V.trail.shift();
     }
     V.state = { route, opts };
+    // the usage counter (usage.js): a main screen reached by moving to it (not back, not a re-draw); the notebook
+    if (!back && A.Use && (!prev || prev.route !== route)) A.Use.hit(route === 'quotes' ? 'nb.open' : 'go.' + route);
     setHash('#' + route);
     V.render(true);
     const sc = document.getElementById('screen');
@@ -886,6 +888,7 @@
     const id = D.newId();
     // why: 'done' = a cheer for finishing the portion («بارك لـ…»); the receiver's line says so
     await D.set(`pokes/${id}`, Object.assign({ to, from: S.me, kind, at: U.nowIso(), b: ctx.b || '', wid: ctx.wid || '' }, ctx.why === 'done' ? { why: 'done' } : {}));
+    if (A.Use) A.Use.hit('poke');
     U.chime('soft');
     if (ctx.quiet) return true;
     if (ctx.why === 'done') U.toast(L(`التهنئة وصلت لـ⁨${esc(D.name(to))}⁩ 🎉`, `You congratulated <bdi>${esc(D.name(to))}</bdi> 🎉`, `وصلت التهنئة إلى ⁨${esc(D.name(to))}⁩ 🎉`));

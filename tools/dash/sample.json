@@ -1,0 +1,6465 @@
+{
+ "_note": "Made-up sample data (tools/dash/make-sample.mjs). Never put real people here.",
+ "now": "2026-12-09T09:30:00.000Z",
+ "report": {
+  "members": [
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "email": "a@example.com",
+    "nick": "سارة",
+    "signed_up": "2026-07-02T08:30:00.000Z",
+    "last_sign_in": "2026-12-03T09:30:00.000Z",
+    "last_active": "2026-12-09T07:00:00.000Z",
+    "circles": [
+     {
+      "id": "10000000-0000-4000-8000-000000000001",
+      "name": "حلقة الخميس",
+      "role": "owner",
+      "joined": "2026-07-12T09:30:00.000Z"
+     },
+     {
+      "id": "10000000-0000-4000-8000-000000000002",
+      "name": "بنات الجامعة",
+      "role": "admin",
+      "joined": "2026-07-12T09:30:00.000Z"
+     }
+    ],
+    "pages_total": 396,
+    "pages_30d": 198,
+    "days_read_30d": 27,
+    "notes": 81,
+    "msgs": 162,
+    "pics": 4,
+    "voice": 4,
+    "books_added": 3,
+    "features_30d": {
+     "app.open": 59,
+     "go.books": 37,
+     "go.circle": 39,
+     "rd.spread": 27,
+     "toc.open": 39,
+     "note.new": 21,
+     "hd.add": 28,
+     "rx.line": 26,
+     "voice.send": 4,
+     "voice.play": 3,
+     "throw": 4,
+     "go.home": 52,
+     "rd.open": 31,
+     "rd.paged": 36,
+     "ink.on": 26,
+     "mj.send": 22,
+     "pic.view": 18,
+     "nb.open": 3,
+     "story.open": 3,
+     "go.me": 40,
+     "focus.start": 11,
+     "mj.open": 14,
+     "pic.send": 17,
+     "sess.new": 12,
+     "sess.going": 11,
+     "poke": 12,
+     "rd.scroll": 29,
+     "rx": 22,
+     "chest.open": 11,
+     "quests.open": 10,
+     "exp.run": 8,
+     "plan.shift": 3
+    },
+    "plan": "free",
+    "purchases": [],
+    "spent": 0
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "email": "b@example.com",
+    "nick": "أحمد",
+    "signed_up": "2026-07-12T08:30:00.000Z",
+    "last_sign_in": "2026-12-04T09:30:00.000Z",
+    "last_active": "2026-12-08T07:00:00.000Z",
+    "circles": [
+     {
+      "id": "10000000-0000-4000-8000-000000000001",
+      "name": "حلقة الخميس",
+      "role": "member",
+      "joined": "2026-07-12T09:30:00.000Z"
+     }
+    ],
+    "pages_total": 504,
+    "pages_30d": 126,
+    "days_read_30d": 21,
+    "notes": 14,
+    "msgs": 56,
+    "pics": 7,
+    "voice": 4,
+    "books_added": 0,
+    "features_30d": {
+     "go.home": 17,
+     "go.books": 25,
+     "rd.open": 22,
+     "toc.open": 24,
+     "hd.add": 18,
+     "focus.start": 18,
+     "throw": 11,
+     "go.circle": 23,
+     "go.me": 29,
+     "rd.scroll": 15,
+     "rd.paged": 10,
+     "rx.line": 21,
+     "exp.run": 5,
+     "app.open": 33,
+     "note.new": 17,
+     "mj.open": 18,
+     "pic.send": 6,
+     "pic.view": 10,
+     "nb.open": 6,
+     "rd.spread": 23,
+     "rx": 18,
+     "voice.send": 4,
+     "mj.send": 12,
+     "sess.going": 5,
+     "poke": 7,
+     "quests.open": 2,
+     "ink.on": 18,
+     "sess.new": 4,
+     "voice.play": 3,
+     "plan.shift": 3
+    },
+    "plan": "free",
+    "purchases": [],
+    "spent": 0
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "email": "c@example.com",
+    "nick": "منى",
+    "signed_up": "2026-08-11T08:30:00.000Z",
+    "last_sign_in": "2026-12-09T09:30:00.000Z",
+    "last_active": "2026-12-09T07:00:00.000Z",
+    "circles": [
+     {
+      "id": "10000000-0000-4000-8000-000000000001",
+      "name": "حلقة الخميس",
+      "role": "member",
+      "joined": "2026-08-11T09:30:00.000Z"
+     },
+     {
+      "id": "10000000-0000-4000-8000-000000000003",
+      "name": "نادي الرواية",
+      "role": "member",
+      "joined": "2026-08-11T09:30:00.000Z"
+     }
+    ],
+    "pages_total": 600,
+    "pages_30d": 120,
+    "days_read_30d": 18,
+    "notes": 54,
+    "msgs": 30,
+    "pics": 2,
+    "voice": 0,
+    "books_added": 0,
+    "features_30d": {
+     "app.open": 23,
+     "go.home": 15,
+     "go.books": 22,
+     "rd.open": 11,
+     "rd.paged": 14,
+     "note.new": 16,
+     "go.circle": 12,
+     "rd.spread": 11,
+     "toc.open": 10,
+     "quests.open": 8,
+     "focus.start": 13,
+     "mj.open": 21,
+     "go.me": 12,
+     "rd.scroll": 15,
+     "hd.add": 11,
+     "nb.open": 6,
+     "ink.on": 5,
+     "exp.run": 1,
+     "pic.send": 9,
+     "pic.view": 7,
+     "rx": 2,
+     "rx.line": 4,
+     "sess.going": 5,
+     "poke": 2,
+     "sess.new": 8,
+     "throw": 2,
+     "story.open": 3,
+     "mj.send": 5,
+     "voice.send": 3
+    },
+    "plan": "free",
+    "purchases": [],
+    "spent": 0
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "email": "d@example.com",
+    "nick": "يوسف",
+    "signed_up": "2026-08-31T08:30:00.000Z",
+    "last_sign_in": "2026-12-08T09:30:00.000Z",
+    "last_active": "2026-12-09T07:00:00.000Z",
+    "circles": [
+     {
+      "id": "10000000-0000-4000-8000-000000000002",
+      "name": "بنات الجامعة",
+      "role": "owner",
+      "joined": "2026-08-31T09:30:00.000Z"
+     }
+    ],
+    "pages_total": 768,
+    "pages_30d": 192,
+    "days_read_30d": 24,
+    "notes": 64,
+    "msgs": 32,
+    "pics": 5,
+    "voice": 2,
+    "books_added": 1,
+    "features_30d": {
+     "app.open": 57,
+     "go.home": 36,
+     "go.books": 29,
+     "go.circle": 36,
+     "rd.open": 21,
+     "rd.scroll": 36,
+     "rd.paged": 16,
+     "toc.open": 29,
+     "sess.new": 21,
+     "poke": 6,
+     "go.me": 38,
+     "hd.add": 26,
+     "rx.line": 20,
+     "mj.send": 13,
+     "chest.open": 15,
+     "nb.open": 6,
+     "focus.start": 17,
+     "mj.open": 20,
+     "pic.send": 18,
+     "pic.view": 17,
+     "sess.going": 17,
+     "exp.run": 5,
+     "note.new": 18,
+     "ink.on": 22,
+     "story.open": 8,
+     "rx": 17,
+     "rd.spread": 24,
+     "throw": 8,
+     "plan.shift": 6,
+     "quests.open": 11,
+     "voice.send": 3
+    },
+    "plan": "free",
+    "purchases": [],
+    "spent": 0
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "email": "e@example.com",
+    "nick": "هالة",
+    "signed_up": "2026-09-04T08:30:00.000Z",
+    "last_sign_in": "2026-12-05T09:30:00.000Z",
+    "last_active": "2026-12-08T07:00:00.000Z",
+    "circles": [
+     {
+      "id": "10000000-0000-4000-8000-000000000002",
+      "name": "بنات الجامعة",
+      "role": "member",
+      "joined": "2026-09-04T09:30:00.000Z"
+     }
+    ],
+    "pages_total": 448,
+    "pages_30d": 112,
+    "days_read_30d": 12,
+    "notes": 8,
+    "msgs": 52,
+    "pics": 3,
+    "voice": 0,
+    "books_added": 0,
+    "features_30d": {
+     "go.home": 5,
+     "toc.open": 9,
+     "rd.open": 5,
+     "rd.paged": 9,
+     "rx": 7,
+     "nb.open": 4,
+     "go.circle": 6,
+     "rd.scroll": 5,
+     "rd.spread": 9,
+     "focus.start": 7,
+     "rx.line": 8,
+     "sess.new": 2,
+     "ink.on": 5,
+     "app.open": 16,
+     "go.books": 5,
+     "go.me": 8,
+     "quests.open": 3,
+     "exp.run": 4,
+     "hd.add": 2,
+     "mj.open": 4,
+     "pic.send": 1,
+     "pic.view": 2,
+     "mj.send": 5,
+     "poke": 3,
+     "note.new": 1,
+     "throw": 1
+    },
+    "plan": "free",
+    "purchases": [],
+    "spent": 0
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "email": "f@example.com",
+    "nick": "كريم",
+    "signed_up": "2026-09-20T08:30:00.000Z",
+    "last_sign_in": "2026-12-06T09:30:00.000Z",
+    "last_active": "2026-12-09T07:00:00.000Z",
+    "circles": [
+     {
+      "id": "10000000-0000-4000-8000-000000000001",
+      "name": "حلقة الخميس",
+      "role": "admin",
+      "joined": "2026-09-20T09:30:00.000Z"
+     }
+    ],
+    "pages_total": 375,
+    "pages_30d": 75,
+    "days_read_30d": 9,
+    "notes": 27,
+    "msgs": 18,
+    "pics": 0,
+    "voice": 0,
+    "books_added": 2,
+    "features_30d": {
+     "go.home": 4,
+     "go.me": 4,
+     "ink.on": 12,
+     "pic.view": 5,
+     "poke": 3,
+     "go.circle": 5,
+     "rd.open": 6,
+     "rd.spread": 7,
+     "hd.add": 6,
+     "rx.line": 7,
+     "note.new": 1,
+     "go.books": 7,
+     "rd.paged": 2,
+     "rd.scroll": 3,
+     "toc.open": 2,
+     "focus.start": 4,
+     "pic.send": 3,
+     "quests.open": 3,
+     "sess.new": 3,
+     "sess.going": 2,
+     "story.open": 2,
+     "app.open": 4,
+     "plan.shift": 1,
+     "mj.send": 3
+    },
+    "plan": "free",
+    "purchases": [],
+    "spent": 0
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "email": "g@example.com",
+    "nick": "نور",
+    "signed_up": "2026-10-10T08:30:00.000Z",
+    "last_sign_in": "2026-12-08T09:30:00.000Z",
+    "last_active": "2026-12-09T07:00:00.000Z",
+    "circles": [
+     {
+      "id": "10000000-0000-4000-8000-000000000002",
+      "name": "بنات الجامعة",
+      "role": "member",
+      "joined": "2026-10-10T09:30:00.000Z"
+     }
+    ],
+    "pages_total": 270,
+    "pages_30d": 90,
+    "days_read_30d": 15,
+    "notes": 30,
+    "msgs": 60,
+    "pics": 0,
+    "voice": 0,
+    "books_added": 0,
+    "features_30d": {
+     "go.books": 6,
+     "sess.new": 5,
+     "sess.going": 3,
+     "rd.paged": 8,
+     "rd.spread": 8,
+     "toc.open": 5,
+     "hd.add": 13,
+     "focus.start": 11,
+     "pic.send": 4,
+     "app.open": 33,
+     "go.home": 14,
+     "go.circle": 14,
+     "go.me": 8,
+     "rd.scroll": 9,
+     "mj.send": 8,
+     "story.open": 3,
+     "note.new": 12,
+     "poke": 2,
+     "rx": 11,
+     "rx.line": 9,
+     "pic.view": 2,
+     "throw": 2,
+     "ink.on": 7,
+     "voice.send": 1,
+     "exp.run": 4,
+     "mj.open": 9,
+     "voice.play": 3,
+     "plan.shift": 1,
+     "rd.open": 2,
+     "nb.open": 1
+    },
+    "plan": "free",
+    "purchases": [],
+    "spent": 0
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "email": "h@example.com",
+    "nick": "عمر",
+    "signed_up": "2026-10-30T08:30:00.000Z",
+    "last_sign_in": "2026-12-06T09:30:00.000Z",
+    "last_active": "2026-12-09T07:00:00.000Z",
+    "circles": [
+     {
+      "id": "10000000-0000-4000-8000-000000000003",
+      "name": "نادي الرواية",
+      "role": "owner",
+      "joined": "2026-10-30T09:30:00.000Z"
+     }
+    ],
+    "pages_total": 216,
+    "pages_30d": 108,
+    "days_read_30d": 18,
+    "notes": 48,
+    "msgs": 78,
+    "pics": 5,
+    "voice": 0,
+    "books_added": 2,
+    "features_30d": {
+     "go.home": 18,
+     "go.circle": 22,
+     "focus.start": 12,
+     "rx": 10,
+     "pic.view": 8,
+     "throw": 8,
+     "chest.open": 6,
+     "exp.run": 5,
+     "go.books": 22,
+     "go.me": 26,
+     "rd.paged": 10,
+     "rd.spread": 13,
+     "note.new": 5,
+     "ink.on": 4,
+     "plan.shift": 3,
+     "app.open": 36,
+     "rd.scroll": 14,
+     "toc.open": 9,
+     "hd.add": 12,
+     "mj.open": 9,
+     "nb.open": 6,
+     "sess.new": 10,
+     "sess.going": 3,
+     "quests.open": 7,
+     "mj.send": 9,
+     "rd.open": 6,
+     "rx.line": 8,
+     "pic.send": 6,
+     "voice.send": 1
+    },
+    "plan": "free",
+    "purchases": [],
+    "spent": 0
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000009",
+    "email": "i@example.com",
+    "nick": "ليلى",
+    "signed_up": "2026-11-19T08:30:00.000Z",
+    "last_sign_in": "2026-12-08T09:30:00.000Z",
+    "last_active": "2026-12-08T07:00:00.000Z",
+    "circles": [
+     {
+      "id": "10000000-0000-4000-8000-000000000003",
+      "name": "نادي الرواية",
+      "role": "member",
+      "joined": "2026-11-19T09:30:00.000Z"
+     }
+    ],
+    "pages_total": 120,
+    "pages_30d": 40,
+    "days_read_30d": 6,
+    "notes": 10,
+    "msgs": 14,
+    "pics": 2,
+    "voice": 0,
+    "books_added": 0,
+    "features_30d": {
+     "app.open": 6,
+     "rd.scroll": 2,
+     "note.new": 5,
+     "mj.open": 2,
+     "exp.run": 1,
+     "toc.open": 2,
+     "ink.on": 3,
+     "rx": 2,
+     "mj.send": 1,
+     "sess.new": 3
+    },
+    "plan": "free",
+    "purchases": [],
+    "spent": 0
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000010",
+    "email": "j@example.com",
+    "nick": "مصطفى",
+    "signed_up": "2026-11-30T08:30:00.000Z",
+    "last_sign_in": "2026-11-30T08:30:00.000Z",
+    "last_active": null,
+    "circles": [
+     {
+      "id": "10000000-0000-4000-8000-000000000003",
+      "name": "نادي الرواية",
+      "role": "member",
+      "joined": "2026-11-30T09:30:00.000Z"
+     }
+    ],
+    "pages_total": 0,
+    "pages_30d": 0,
+    "days_read_30d": 0,
+    "notes": 0,
+    "msgs": 0,
+    "pics": 0,
+    "voice": 0,
+    "books_added": 0,
+    "features_30d": {},
+    "plan": "free",
+    "purchases": [],
+    "spent": 0
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000011",
+    "email": "k@example.com",
+    "nick": null,
+    "signed_up": "2026-12-04T08:30:00.000Z",
+    "last_sign_in": "2026-12-04T08:30:00.000Z",
+    "last_active": null,
+    "circles": [],
+    "pages_total": 0,
+    "pages_30d": 0,
+    "days_read_30d": 0,
+    "notes": 0,
+    "msgs": 0,
+    "pics": 0,
+    "voice": 0,
+    "books_added": 0,
+    "features_30d": {},
+    "plan": "free",
+    "purchases": [],
+    "spent": 0
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000012",
+    "email": "l@example.com",
+    "nick": "زياد",
+    "signed_up": "2026-12-07T08:30:00.000Z",
+    "last_sign_in": "2026-12-07T09:30:00.000Z",
+    "last_active": "2026-12-07T08:30:00.000Z",
+    "circles": [
+     {
+      "id": "10000000-0000-4000-8000-000000000001",
+      "name": "حلقة الخميس",
+      "role": "member",
+      "joined": "2026-12-07T09:30:00.000Z"
+     }
+    ],
+    "pages_total": 58,
+    "pages_30d": 29,
+    "days_read_30d": 3,
+    "notes": 7,
+    "msgs": 18,
+    "pics": 1,
+    "voice": 0,
+    "books_added": 0,
+    "features_30d": {},
+    "plan": "free",
+    "purchases": [],
+    "spent": 0
+   }
+  ],
+  "circles": [
+   {
+    "id": "10000000-0000-4000-8000-000000000001",
+    "name": "حلقة الخميس",
+    "owner_email": "a@example.com",
+    "created": "2026-07-12T10:30:00.000Z",
+    "members": 5,
+    "active_7d": 5,
+    "books": 7,
+    "docs_30d": 412,
+    "storage_bytes": 301000000
+   },
+   {
+    "id": "10000000-0000-4000-8000-000000000002",
+    "name": "بنات الجامعة",
+    "owner_email": "d@example.com",
+    "created": "2026-09-05T10:30:00.000Z",
+    "members": 4,
+    "active_7d": 4,
+    "books": 4,
+    "docs_30d": 236,
+    "storage_bytes": 118000000
+   },
+   {
+    "id": "10000000-0000-4000-8000-000000000003",
+    "name": "نادي الرواية",
+    "owner_email": "h@example.com",
+    "created": "2026-11-27T10:30:00.000Z",
+    "members": 4,
+    "active_7d": 3,
+    "books": 1,
+    "docs_30d": 18,
+    "storage_bytes": 2400000
+   }
+  ],
+  "daily": [
+   {
+    "day": "2026-06-13",
+    "active_users": 0,
+    "new_users": 0,
+    "pages": 0,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-06-14",
+    "active_users": 0,
+    "new_users": 0,
+    "pages": 0,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-06-15",
+    "active_users": 0,
+    "new_users": 0,
+    "pages": 0,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-06-16",
+    "active_users": 0,
+    "new_users": 0,
+    "pages": 0,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-06-17",
+    "active_users": 0,
+    "new_users": 0,
+    "pages": 0,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-06-18",
+    "active_users": 0,
+    "new_users": 0,
+    "pages": 0,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-06-19",
+    "active_users": 0,
+    "new_users": 0,
+    "pages": 0,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-06-20",
+    "active_users": 0,
+    "new_users": 0,
+    "pages": 0,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-06-21",
+    "active_users": 0,
+    "new_users": 0,
+    "pages": 0,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-06-22",
+    "active_users": 0,
+    "new_users": 0,
+    "pages": 0,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-06-23",
+    "active_users": 0,
+    "new_users": 0,
+    "pages": 0,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-06-24",
+    "active_users": 0,
+    "new_users": 0,
+    "pages": 0,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-06-25",
+    "active_users": 0,
+    "new_users": 0,
+    "pages": 0,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-06-26",
+    "active_users": 0,
+    "new_users": 0,
+    "pages": 0,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-06-27",
+    "active_users": 0,
+    "new_users": 0,
+    "pages": 0,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-06-28",
+    "active_users": 0,
+    "new_users": 0,
+    "pages": 0,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-06-29",
+    "active_users": 0,
+    "new_users": 0,
+    "pages": 0,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-06-30",
+    "active_users": 0,
+    "new_users": 0,
+    "pages": 0,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-07-01",
+    "active_users": 0,
+    "new_users": 0,
+    "pages": 0,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-07-02",
+    "active_users": 1,
+    "new_users": 1,
+    "pages": 9,
+    "notes": 0,
+    "msgs": 2,
+    "app_opens": 6
+   },
+   {
+    "day": "2026-07-03",
+    "active_users": 1,
+    "new_users": 0,
+    "pages": 24,
+    "notes": 1,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-07-04",
+    "active_users": 1,
+    "new_users": 0,
+    "pages": 8,
+    "notes": 0,
+    "msgs": 3,
+    "app_opens": 2
+   },
+   {
+    "day": "2026-07-05",
+    "active_users": 1,
+    "new_users": 0,
+    "pages": 25,
+    "notes": 1,
+    "msgs": 3,
+    "app_opens": 6
+   },
+   {
+    "day": "2026-07-06",
+    "active_users": 1,
+    "new_users": 0,
+    "pages": 9,
+    "notes": 0,
+    "msgs": 1,
+    "app_opens": 1
+   },
+   {
+    "day": "2026-07-07",
+    "active_users": 1,
+    "new_users": 0,
+    "pages": 13,
+    "notes": 3,
+    "msgs": 0,
+    "app_opens": 1
+   },
+   {
+    "day": "2026-07-08",
+    "active_users": 1,
+    "new_users": 0,
+    "pages": 20,
+    "notes": 2,
+    "msgs": 0,
+    "app_opens": 6
+   },
+   {
+    "day": "2026-07-09",
+    "active_users": 1,
+    "new_users": 0,
+    "pages": 14,
+    "notes": 1,
+    "msgs": 0,
+    "app_opens": 1
+   },
+   {
+    "day": "2026-07-10",
+    "active_users": 1,
+    "new_users": 0,
+    "pages": 15,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 3
+   },
+   {
+    "day": "2026-07-11",
+    "active_users": 1,
+    "new_users": 0,
+    "pages": 15,
+    "notes": 0,
+    "msgs": 1,
+    "app_opens": 5
+   },
+   {
+    "day": "2026-07-12",
+    "active_users": 0,
+    "new_users": 1,
+    "pages": 0,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-07-13",
+    "active_users": 1,
+    "new_users": 0,
+    "pages": 15,
+    "notes": 1,
+    "msgs": 0,
+    "app_opens": 2
+   },
+   {
+    "day": "2026-07-14",
+    "active_users": 1,
+    "new_users": 0,
+    "pages": 20,
+    "notes": 3,
+    "msgs": 0,
+    "app_opens": 1
+   },
+   {
+    "day": "2026-07-15",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 18,
+    "notes": 2,
+    "msgs": 2,
+    "app_opens": 11
+   },
+   {
+    "day": "2026-07-16",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 26,
+    "notes": 2,
+    "msgs": 0,
+    "app_opens": 5
+   },
+   {
+    "day": "2026-07-17",
+    "active_users": 1,
+    "new_users": 0,
+    "pages": 19,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 4
+   },
+   {
+    "day": "2026-07-18",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 18,
+    "notes": 3,
+    "msgs": 1,
+    "app_opens": 8
+   },
+   {
+    "day": "2026-07-19",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 20,
+    "notes": 2,
+    "msgs": 6,
+    "app_opens": 1
+   },
+   {
+    "day": "2026-07-20",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 42,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 3
+   },
+   {
+    "day": "2026-07-21",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 38,
+    "notes": 2,
+    "msgs": 3,
+    "app_opens": 2
+   },
+   {
+    "day": "2026-07-22",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 32,
+    "notes": 1,
+    "msgs": 3,
+    "app_opens": 5
+   },
+   {
+    "day": "2026-07-23",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 28,
+    "notes": 3,
+    "msgs": 1,
+    "app_opens": 1
+   },
+   {
+    "day": "2026-07-24",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 32,
+    "notes": 3,
+    "msgs": 3,
+    "app_opens": 7
+   },
+   {
+    "day": "2026-07-25",
+    "active_users": 1,
+    "new_users": 0,
+    "pages": 16,
+    "notes": 0,
+    "msgs": 3,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-07-26",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 26,
+    "notes": 3,
+    "msgs": 1,
+    "app_opens": 6
+   },
+   {
+    "day": "2026-07-27",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 26,
+    "notes": 1,
+    "msgs": 1,
+    "app_opens": 9
+   },
+   {
+    "day": "2026-07-28",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 22,
+    "notes": 3,
+    "msgs": 0,
+    "app_opens": 1
+   },
+   {
+    "day": "2026-07-29",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 30,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 3
+   },
+   {
+    "day": "2026-07-30",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 50,
+    "notes": 1,
+    "msgs": 0,
+    "app_opens": 3
+   },
+   {
+    "day": "2026-07-31",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 40,
+    "notes": 2,
+    "msgs": 1,
+    "app_opens": 7
+   },
+   {
+    "day": "2026-08-01",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 48,
+    "notes": 3,
+    "msgs": 0,
+    "app_opens": 6
+   },
+   {
+    "day": "2026-08-02",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 30,
+    "notes": 2,
+    "msgs": 1,
+    "app_opens": 6
+   },
+   {
+    "day": "2026-08-03",
+    "active_users": 1,
+    "new_users": 0,
+    "pages": 20,
+    "notes": 2,
+    "msgs": 0,
+    "app_opens": 3
+   },
+   {
+    "day": "2026-08-04",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 36,
+    "notes": 1,
+    "msgs": 4,
+    "app_opens": 5
+   },
+   {
+    "day": "2026-08-05",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 28,
+    "notes": 4,
+    "msgs": 2,
+    "app_opens": 3
+   },
+   {
+    "day": "2026-08-06",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 42,
+    "notes": 1,
+    "msgs": 1,
+    "app_opens": 3
+   },
+   {
+    "day": "2026-08-07",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 22,
+    "notes": 0,
+    "msgs": 2,
+    "app_opens": 3
+   },
+   {
+    "day": "2026-08-08",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 46,
+    "notes": 0,
+    "msgs": 3,
+    "app_opens": 9
+   },
+   {
+    "day": "2026-08-09",
+    "active_users": 1,
+    "new_users": 0,
+    "pages": 22,
+    "notes": 0,
+    "msgs": 2,
+    "app_opens": 2
+   },
+   {
+    "day": "2026-08-10",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 38,
+    "notes": 3,
+    "msgs": 5,
+    "app_opens": 3
+   },
+   {
+    "day": "2026-08-11",
+    "active_users": 2,
+    "new_users": 1,
+    "pages": 44,
+    "notes": 0,
+    "msgs": 2,
+    "app_opens": 5
+   },
+   {
+    "day": "2026-08-12",
+    "active_users": 1,
+    "new_users": 0,
+    "pages": 18,
+    "notes": 0,
+    "msgs": 2,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-08-13",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 44,
+    "notes": 1,
+    "msgs": 1,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-08-14",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 69,
+    "notes": 0,
+    "msgs": 3,
+    "app_opens": 1
+   },
+   {
+    "day": "2026-08-15",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 44,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 10
+   },
+   {
+    "day": "2026-08-16",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 66,
+    "notes": 4,
+    "msgs": 1,
+    "app_opens": 5
+   },
+   {
+    "day": "2026-08-17",
+    "active_users": 1,
+    "new_users": 0,
+    "pages": 16,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 5
+   },
+   {
+    "day": "2026-08-18",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 20,
+    "notes": 1,
+    "msgs": 0,
+    "app_opens": 5
+   },
+   {
+    "day": "2026-08-19",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 24,
+    "notes": 0,
+    "msgs": 3,
+    "app_opens": 5
+   },
+   {
+    "day": "2026-08-20",
+    "active_users": 0,
+    "new_users": 0,
+    "pages": 0,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-08-21",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 36,
+    "notes": 1,
+    "msgs": 4,
+    "app_opens": 11
+   },
+   {
+    "day": "2026-08-22",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 22,
+    "notes": 0,
+    "msgs": 1,
+    "app_opens": 2
+   },
+   {
+    "day": "2026-08-23",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 44,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-08-24",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 22,
+    "notes": 1,
+    "msgs": 0,
+    "app_opens": 2
+   },
+   {
+    "day": "2026-08-25",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 42,
+    "notes": 4,
+    "msgs": 0,
+    "app_opens": 2
+   },
+   {
+    "day": "2026-08-26",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 60,
+    "notes": 1,
+    "msgs": 5,
+    "app_opens": 4
+   },
+   {
+    "day": "2026-08-27",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 24,
+    "notes": 5,
+    "msgs": 2,
+    "app_opens": 5
+   },
+   {
+    "day": "2026-08-28",
+    "active_users": 1,
+    "new_users": 0,
+    "pages": 14,
+    "notes": 2,
+    "msgs": 0,
+    "app_opens": 5
+   },
+   {
+    "day": "2026-08-29",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 39,
+    "notes": 1,
+    "msgs": 4,
+    "app_opens": 11
+   },
+   {
+    "day": "2026-08-30",
+    "active_users": 1,
+    "new_users": 0,
+    "pages": 17,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 6
+   },
+   {
+    "day": "2026-08-31",
+    "active_users": 4,
+    "new_users": 1,
+    "pages": 40,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 13
+   },
+   {
+    "day": "2026-09-01",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 18,
+    "notes": 4,
+    "msgs": 3,
+    "app_opens": 2
+   },
+   {
+    "day": "2026-09-02",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 66,
+    "notes": 3,
+    "msgs": 1,
+    "app_opens": 11
+   },
+   {
+    "day": "2026-09-03",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 50,
+    "notes": 5,
+    "msgs": 0,
+    "app_opens": 4
+   },
+   {
+    "day": "2026-09-04",
+    "active_users": 5,
+    "new_users": 1,
+    "pages": 120,
+    "notes": 3,
+    "msgs": 1,
+    "app_opens": 9
+   },
+   {
+    "day": "2026-09-05",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 69,
+    "notes": 0,
+    "msgs": 1,
+    "app_opens": 7
+   },
+   {
+    "day": "2026-09-06",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 54,
+    "notes": 4,
+    "msgs": 4,
+    "app_opens": 15
+   },
+   {
+    "day": "2026-09-07",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 69,
+    "notes": 0,
+    "msgs": 3,
+    "app_opens": 4
+   },
+   {
+    "day": "2026-09-08",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 27,
+    "notes": 1,
+    "msgs": 0,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-09-09",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 56,
+    "notes": 4,
+    "msgs": 4,
+    "app_opens": 3
+   },
+   {
+    "day": "2026-09-10",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 36,
+    "notes": 2,
+    "msgs": 0,
+    "app_opens": 15
+   },
+   {
+    "day": "2026-09-11",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 54,
+    "notes": 5,
+    "msgs": 0,
+    "app_opens": 6
+   },
+   {
+    "day": "2026-09-12",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 48,
+    "notes": 2,
+    "msgs": 0,
+    "app_opens": 7
+   },
+   {
+    "day": "2026-09-13",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 24,
+    "notes": 0,
+    "msgs": 3,
+    "app_opens": 5
+   },
+   {
+    "day": "2026-09-14",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 63,
+    "notes": 2,
+    "msgs": 1,
+    "app_opens": 9
+   },
+   {
+    "day": "2026-09-15",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 51,
+    "notes": 7,
+    "msgs": 2,
+    "app_opens": 3
+   },
+   {
+    "day": "2026-09-16",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 52,
+    "notes": 3,
+    "msgs": 5,
+    "app_opens": 13
+   },
+   {
+    "day": "2026-09-17",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 55,
+    "notes": 4,
+    "msgs": 5,
+    "app_opens": 6
+   },
+   {
+    "day": "2026-09-18",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 96,
+    "notes": 0,
+    "msgs": 3,
+    "app_opens": 3
+   },
+   {
+    "day": "2026-09-19",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 48,
+    "notes": 1,
+    "msgs": 2,
+    "app_opens": 6
+   },
+   {
+    "day": "2026-09-20",
+    "active_users": 3,
+    "new_users": 1,
+    "pages": 33,
+    "notes": 5,
+    "msgs": 0,
+    "app_opens": 13
+   },
+   {
+    "day": "2026-09-21",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 88,
+    "notes": 6,
+    "msgs": 3,
+    "app_opens": 10
+   },
+   {
+    "day": "2026-09-22",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 48,
+    "notes": 0,
+    "msgs": 0,
+    "app_opens": 5
+   },
+   {
+    "day": "2026-09-23",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 66,
+    "notes": 3,
+    "msgs": 1,
+    "app_opens": 1
+   },
+   {
+    "day": "2026-09-24",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 39,
+    "notes": 2,
+    "msgs": 3,
+    "app_opens": 6
+   },
+   {
+    "day": "2026-09-25",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 68,
+    "notes": 6,
+    "msgs": 2,
+    "app_opens": 22
+   },
+   {
+    "day": "2026-09-26",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 30,
+    "notes": 3,
+    "msgs": 0,
+    "app_opens": 2
+   },
+   {
+    "day": "2026-09-27",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 40,
+    "notes": 3,
+    "msgs": 7,
+    "app_opens": 2
+   },
+   {
+    "day": "2026-09-28",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 48,
+    "notes": 4,
+    "msgs": 1,
+    "app_opens": 5
+   },
+   {
+    "day": "2026-09-29",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 40,
+    "notes": 4,
+    "msgs": 3,
+    "app_opens": 11
+   },
+   {
+    "day": "2026-09-30",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 120,
+    "notes": 4,
+    "msgs": 6,
+    "app_opens": 3
+   },
+   {
+    "day": "2026-10-01",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 69,
+    "notes": 0,
+    "msgs": 7,
+    "app_opens": 5
+   },
+   {
+    "day": "2026-10-02",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 64,
+    "notes": 4,
+    "msgs": 0,
+    "app_opens": 7
+   },
+   {
+    "day": "2026-10-03",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 120,
+    "notes": 4,
+    "msgs": 1,
+    "app_opens": 10
+   },
+   {
+    "day": "2026-10-04",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 84,
+    "notes": 6,
+    "msgs": 2,
+    "app_opens": 2
+   },
+   {
+    "day": "2026-10-05",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 52,
+    "notes": 9,
+    "msgs": 2,
+    "app_opens": 2
+   },
+   {
+    "day": "2026-10-06",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 92,
+    "notes": 2,
+    "msgs": 3,
+    "app_opens": 2
+   },
+   {
+    "day": "2026-10-07",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 36,
+    "notes": 2,
+    "msgs": 1,
+    "app_opens": 3
+   },
+   {
+    "day": "2026-10-08",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 75,
+    "notes": 2,
+    "msgs": 0,
+    "app_opens": 9
+   },
+   {
+    "day": "2026-10-09",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 45,
+    "notes": 3,
+    "msgs": 2,
+    "app_opens": 5
+   },
+   {
+    "day": "2026-10-10",
+    "active_users": 5,
+    "new_users": 1,
+    "pages": 40,
+    "notes": 7,
+    "msgs": 0,
+    "app_opens": 12
+   },
+   {
+    "day": "2026-10-11",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 42,
+    "notes": 3,
+    "msgs": 2,
+    "app_opens": 6
+   },
+   {
+    "day": "2026-10-12",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 40,
+    "notes": 3,
+    "msgs": 0,
+    "app_opens": 11
+   },
+   {
+    "day": "2026-10-13",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 84,
+    "notes": 5,
+    "msgs": 1,
+    "app_opens": 7
+   },
+   {
+    "day": "2026-10-14",
+    "active_users": 7,
+    "new_users": 0,
+    "pages": 140,
+    "notes": 2,
+    "msgs": 4,
+    "app_opens": 23
+   },
+   {
+    "day": "2026-10-15",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 115,
+    "notes": 9,
+    "msgs": 1,
+    "app_opens": 12
+   },
+   {
+    "day": "2026-10-16",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 84,
+    "notes": 4,
+    "msgs": 0,
+    "app_opens": 9
+   },
+   {
+    "day": "2026-10-17",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 30,
+    "notes": 2,
+    "msgs": 3,
+    "app_opens": 2
+   },
+   {
+    "day": "2026-10-18",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 110,
+    "notes": 3,
+    "msgs": 2,
+    "app_opens": 10
+   },
+   {
+    "day": "2026-10-19",
+    "active_users": 6,
+    "new_users": 0,
+    "pages": 84,
+    "notes": 10,
+    "msgs": 6,
+    "app_opens": 16
+   },
+   {
+    "day": "2026-10-20",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 115,
+    "notes": 6,
+    "msgs": 0,
+    "app_opens": 8
+   },
+   {
+    "day": "2026-10-21",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 40,
+    "notes": 2,
+    "msgs": 4,
+    "app_opens": 16
+   },
+   {
+    "day": "2026-10-22",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 90,
+    "notes": 7,
+    "msgs": 0,
+    "app_opens": 14
+   },
+   {
+    "day": "2026-10-23",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 45,
+    "notes": 2,
+    "msgs": 5,
+    "app_opens": 19
+   },
+   {
+    "day": "2026-10-24",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 50,
+    "notes": 0,
+    "msgs": 2,
+    "app_opens": 1
+   },
+   {
+    "day": "2026-10-25",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 80,
+    "notes": 4,
+    "msgs": 0,
+    "app_opens": 6
+   },
+   {
+    "day": "2026-10-26",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 68,
+    "notes": 2,
+    "msgs": 0,
+    "app_opens": 8
+   },
+   {
+    "day": "2026-10-27",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 115,
+    "notes": 2,
+    "msgs": 3,
+    "app_opens": 8
+   },
+   {
+    "day": "2026-10-28",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 110,
+    "notes": 5,
+    "msgs": 2,
+    "app_opens": 11
+   },
+   {
+    "day": "2026-10-29",
+    "active_users": 6,
+    "new_users": 0,
+    "pages": 144,
+    "notes": 9,
+    "msgs": 6,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-10-30",
+    "active_users": 4,
+    "new_users": 1,
+    "pages": 100,
+    "notes": 1,
+    "msgs": 4,
+    "app_opens": 4
+   },
+   {
+    "day": "2026-10-31",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 27,
+    "notes": 3,
+    "msgs": 0,
+    "app_opens": 6
+   },
+   {
+    "day": "2026-11-01",
+    "active_users": 6,
+    "new_users": 0,
+    "pages": 138,
+    "notes": 4,
+    "msgs": 1,
+    "app_opens": 3
+   },
+   {
+    "day": "2026-11-02",
+    "active_users": 7,
+    "new_users": 0,
+    "pages": 140,
+    "notes": 7,
+    "msgs": 4,
+    "app_opens": 6
+   },
+   {
+    "day": "2026-11-03",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 33,
+    "notes": 1,
+    "msgs": 1,
+    "app_opens": 3
+   },
+   {
+    "day": "2026-11-04",
+    "active_users": 7,
+    "new_users": 0,
+    "pages": 77,
+    "notes": 10,
+    "msgs": 5,
+    "app_opens": 10
+   },
+   {
+    "day": "2026-11-05",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 40,
+    "notes": 3,
+    "msgs": 3,
+    "app_opens": 9
+   },
+   {
+    "day": "2026-11-06",
+    "active_users": 7,
+    "new_users": 0,
+    "pages": 98,
+    "notes": 6,
+    "msgs": 1,
+    "app_opens": 16
+   },
+   {
+    "day": "2026-11-07",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 45,
+    "notes": 6,
+    "msgs": 3,
+    "app_opens": 11
+   },
+   {
+    "day": "2026-11-08",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 70,
+    "notes": 4,
+    "msgs": 10,
+    "app_opens": 1
+   },
+   {
+    "day": "2026-11-09",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 92,
+    "notes": 6,
+    "msgs": 0,
+    "app_opens": 10
+   },
+   {
+    "day": "2026-11-10",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 105,
+    "notes": 3,
+    "msgs": 0,
+    "app_opens": 9
+   },
+   {
+    "day": "2026-11-11",
+    "active_users": 6,
+    "new_users": 0,
+    "pages": 72,
+    "notes": 2,
+    "msgs": 4,
+    "app_opens": 3
+   },
+   {
+    "day": "2026-11-12",
+    "active_users": 6,
+    "new_users": 0,
+    "pages": 60,
+    "notes": 2,
+    "msgs": 0,
+    "app_opens": 12
+   },
+   {
+    "day": "2026-11-13",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 70,
+    "notes": 5,
+    "msgs": 0,
+    "app_opens": 3
+   },
+   {
+    "day": "2026-11-14",
+    "active_users": 2,
+    "new_users": 0,
+    "pages": 36,
+    "notes": 0,
+    "msgs": 5,
+    "app_opens": 0
+   },
+   {
+    "day": "2026-11-15",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 32,
+    "notes": 6,
+    "msgs": 7,
+    "app_opens": 14
+   },
+   {
+    "day": "2026-11-16",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 50,
+    "notes": 4,
+    "msgs": 1,
+    "app_opens": 5
+   },
+   {
+    "day": "2026-11-17",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 52,
+    "notes": 5,
+    "msgs": 5,
+    "app_opens": 2
+   },
+   {
+    "day": "2026-11-18",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 68,
+    "notes": 1,
+    "msgs": 0,
+    "app_opens": 9
+   },
+   {
+    "day": "2026-11-19",
+    "active_users": 2,
+    "new_users": 1,
+    "pages": 50,
+    "notes": 1,
+    "msgs": 0,
+    "app_opens": 3
+   },
+   {
+    "day": "2026-11-20",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 45,
+    "notes": 2,
+    "msgs": 2,
+    "app_opens": 6
+   },
+   {
+    "day": "2026-11-21",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 115,
+    "notes": 0,
+    "msgs": 3,
+    "app_opens": 13
+   },
+   {
+    "day": "2026-11-22",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 84,
+    "notes": 2,
+    "msgs": 2,
+    "app_opens": 8
+   },
+   {
+    "day": "2026-11-23",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 100,
+    "notes": 2,
+    "msgs": 2,
+    "app_opens": 16
+   },
+   {
+    "day": "2026-11-24",
+    "active_users": 7,
+    "new_users": 0,
+    "pages": 168,
+    "notes": 5,
+    "msgs": 5,
+    "app_opens": 17
+   },
+   {
+    "day": "2026-11-25",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 39,
+    "notes": 2,
+    "msgs": 4,
+    "app_opens": 5
+   },
+   {
+    "day": "2026-11-26",
+    "active_users": 7,
+    "new_users": 0,
+    "pages": 161,
+    "notes": 0,
+    "msgs": 4,
+    "app_opens": 14
+   },
+   {
+    "day": "2026-11-27",
+    "active_users": 3,
+    "new_users": 0,
+    "pages": 75,
+    "notes": 2,
+    "msgs": 0,
+    "app_opens": 6
+   },
+   {
+    "day": "2026-11-28",
+    "active_users": 6,
+    "new_users": 0,
+    "pages": 150,
+    "notes": 5,
+    "msgs": 6,
+    "app_opens": 13
+   },
+   {
+    "day": "2026-11-29",
+    "active_users": 6,
+    "new_users": 0,
+    "pages": 78,
+    "notes": 6,
+    "msgs": 3,
+    "app_opens": 5
+   },
+   {
+    "day": "2026-11-30",
+    "active_users": 4,
+    "new_users": 1,
+    "pages": 88,
+    "notes": 3,
+    "msgs": 0,
+    "app_opens": 9
+   },
+   {
+    "day": "2026-12-01",
+    "active_users": 6,
+    "new_users": 0,
+    "pages": 114,
+    "notes": 2,
+    "msgs": 1,
+    "app_opens": 9
+   },
+   {
+    "day": "2026-12-02",
+    "active_users": 5,
+    "new_users": 0,
+    "pages": 105,
+    "notes": 4,
+    "msgs": 4,
+    "app_opens": 13
+   },
+   {
+    "day": "2026-12-03",
+    "active_users": 4,
+    "new_users": 0,
+    "pages": 92,
+    "notes": 4,
+    "msgs": 0,
+    "app_opens": 10
+   },
+   {
+    "day": "2026-12-04",
+    "active_users": 6,
+    "new_users": 1,
+    "pages": 150,
+    "notes": 2,
+    "msgs": 2,
+    "app_opens": 7
+   },
+   {
+    "day": "2026-12-05",
+    "active_users": 7,
+    "new_users": 0,
+    "pages": 91,
+    "notes": 5,
+    "msgs": 0,
+    "app_opens": 4
+   },
+   {
+    "day": "2026-12-06",
+    "active_users": 6,
+    "new_users": 0,
+    "pages": 144,
+    "notes": 7,
+    "msgs": 0,
+    "app_opens": 11
+   },
+   {
+    "day": "2026-12-07",
+    "active_users": 5,
+    "new_users": 1,
+    "pages": 125,
+    "notes": 3,
+    "msgs": 3,
+    "app_opens": 17
+   },
+   {
+    "day": "2026-12-08",
+    "active_users": 8,
+    "new_users": 0,
+    "pages": 168,
+    "notes": 6,
+    "msgs": 7,
+    "app_opens": 3
+   },
+   {
+    "day": "2026-12-09",
+    "active_users": 6,
+    "new_users": 0,
+    "pages": 138,
+    "notes": 5,
+    "msgs": 8,
+    "app_opens": 21
+   }
+  ],
+  "features": [
+   {
+    "key": "app.open",
+    "users_30d": 9,
+    "uses_30d": 267,
+    "circles_30d": 3,
+    "users_all": 9,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 4,
+      "uses": 63
+     },
+     {
+      "week": "2026-09-26",
+      "users": 4,
+      "uses": 35
+     },
+     {
+      "week": "2026-10-03",
+      "users": 5,
+      "uses": 33
+     },
+     {
+      "week": "2026-10-10",
+      "users": 7,
+      "uses": 80
+     },
+     {
+      "week": "2026-10-17",
+      "users": 6,
+      "uses": 85
+     },
+     {
+      "week": "2026-10-24",
+      "users": 4,
+      "uses": 38
+     },
+     {
+      "week": "2026-10-31",
+      "users": 7,
+      "uses": 53
+     },
+     {
+      "week": "2026-11-07",
+      "users": 6,
+      "uses": 49
+     },
+     {
+      "week": "2026-11-14",
+      "users": 6,
+      "uses": 39
+     },
+     {
+      "week": "2026-11-21",
+      "users": 7,
+      "uses": 79
+     },
+     {
+      "week": "2026-11-28",
+      "users": 7,
+      "uses": 66
+     },
+     {
+      "week": "2026-12-05",
+      "users": 7,
+      "uses": 56
+     }
+    ]
+   },
+   {
+    "key": "go.home",
+    "users_30d": 8,
+    "uses_30d": 161,
+    "circles_30d": 3,
+    "users_all": 8,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 4,
+      "uses": 25
+     },
+     {
+      "week": "2026-09-26",
+      "users": 5,
+      "uses": 38
+     },
+     {
+      "week": "2026-10-03",
+      "users": 5,
+      "uses": 37
+     },
+     {
+      "week": "2026-10-10",
+      "users": 7,
+      "uses": 31
+     },
+     {
+      "week": "2026-10-17",
+      "users": 6,
+      "uses": 43
+     },
+     {
+      "week": "2026-10-24",
+      "users": 6,
+      "uses": 33
+     },
+     {
+      "week": "2026-10-31",
+      "users": 6,
+      "uses": 42
+     },
+     {
+      "week": "2026-11-07",
+      "users": 8,
+      "uses": 46
+     },
+     {
+      "week": "2026-11-14",
+      "users": 7,
+      "uses": 40
+     },
+     {
+      "week": "2026-11-21",
+      "users": 7,
+      "uses": 34
+     },
+     {
+      "week": "2026-11-28",
+      "users": 4,
+      "uses": 26
+     },
+     {
+      "week": "2026-12-05",
+      "users": 6,
+      "uses": 30
+     }
+    ]
+   },
+   {
+    "key": "go.books",
+    "users_30d": 8,
+    "uses_30d": 153,
+    "circles_30d": 3,
+    "users_all": 8,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 4,
+      "uses": 26
+     },
+     {
+      "week": "2026-09-26",
+      "users": 5,
+      "uses": 28
+     },
+     {
+      "week": "2026-10-03",
+      "users": 5,
+      "uses": 25
+     },
+     {
+      "week": "2026-10-10",
+      "users": 6,
+      "uses": 37
+     },
+     {
+      "week": "2026-10-17",
+      "users": 5,
+      "uses": 31
+     },
+     {
+      "week": "2026-10-24",
+      "users": 6,
+      "uses": 34
+     },
+     {
+      "week": "2026-10-31",
+      "users": 8,
+      "uses": 52
+     },
+     {
+      "week": "2026-11-07",
+      "users": 7,
+      "uses": 37
+     },
+     {
+      "week": "2026-11-14",
+      "users": 5,
+      "uses": 31
+     },
+     {
+      "week": "2026-11-21",
+      "users": 8,
+      "uses": 41
+     },
+     {
+      "week": "2026-11-28",
+      "users": 6,
+      "uses": 37
+     },
+     {
+      "week": "2026-12-05",
+      "users": 6,
+      "uses": 24
+     }
+    ]
+   },
+   {
+    "key": "go.circle",
+    "users_30d": 8,
+    "uses_30d": 157,
+    "circles_30d": 3,
+    "users_all": 8,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 5,
+      "uses": 31
+     },
+     {
+      "week": "2026-09-26",
+      "users": 5,
+      "uses": 36
+     },
+     {
+      "week": "2026-10-03",
+      "users": 5,
+      "uses": 34
+     },
+     {
+      "week": "2026-10-10",
+      "users": 6,
+      "uses": 39
+     },
+     {
+      "week": "2026-10-17",
+      "users": 6,
+      "uses": 34
+     },
+     {
+      "week": "2026-10-24",
+      "users": 6,
+      "uses": 36
+     },
+     {
+      "week": "2026-10-31",
+      "users": 5,
+      "uses": 32
+     },
+     {
+      "week": "2026-11-07",
+      "users": 7,
+      "uses": 44
+     },
+     {
+      "week": "2026-11-14",
+      "users": 8,
+      "uses": 34
+     },
+     {
+      "week": "2026-11-21",
+      "users": 7,
+      "uses": 28
+     },
+     {
+      "week": "2026-11-28",
+      "users": 8,
+      "uses": 45
+     },
+     {
+      "week": "2026-12-05",
+      "users": 5,
+      "uses": 25
+     }
+    ]
+   },
+   {
+    "key": "go.me",
+    "users_30d": 8,
+    "uses_30d": 165,
+    "circles_30d": 3,
+    "users_all": 8,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 5,
+      "uses": 30
+     },
+     {
+      "week": "2026-09-26",
+      "users": 5,
+      "uses": 31
+     },
+     {
+      "week": "2026-10-03",
+      "users": 5,
+      "uses": 34
+     },
+     {
+      "week": "2026-10-10",
+      "users": 6,
+      "uses": 27
+     },
+     {
+      "week": "2026-10-17",
+      "users": 7,
+      "uses": 35
+     },
+     {
+      "week": "2026-10-24",
+      "users": 5,
+      "uses": 32
+     },
+     {
+      "week": "2026-10-31",
+      "users": 5,
+      "uses": 26
+     },
+     {
+      "week": "2026-11-07",
+      "users": 7,
+      "uses": 33
+     },
+     {
+      "week": "2026-11-14",
+      "users": 6,
+      "uses": 32
+     },
+     {
+      "week": "2026-11-21",
+      "users": 8,
+      "uses": 43
+     },
+     {
+      "week": "2026-11-28",
+      "users": 8,
+      "uses": 41
+     },
+     {
+      "week": "2026-12-05",
+      "users": 6,
+      "uses": 26
+     }
+    ]
+   },
+   {
+    "key": "rd.open",
+    "users_30d": 8,
+    "uses_30d": 104,
+    "circles_30d": 3,
+    "users_all": 8,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 5,
+      "uses": 19
+     },
+     {
+      "week": "2026-09-26",
+      "users": 5,
+      "uses": 23
+     },
+     {
+      "week": "2026-10-03",
+      "users": 5,
+      "uses": 28
+     },
+     {
+      "week": "2026-10-10",
+      "users": 6,
+      "uses": 30
+     },
+     {
+      "week": "2026-10-17",
+      "users": 5,
+      "uses": 23
+     },
+     {
+      "week": "2026-10-24",
+      "users": 6,
+      "uses": 28
+     },
+     {
+      "week": "2026-10-31",
+      "users": 7,
+      "uses": 42
+     },
+     {
+      "week": "2026-11-07",
+      "users": 4,
+      "uses": 27
+     },
+     {
+      "week": "2026-11-14",
+      "users": 6,
+      "uses": 16
+     },
+     {
+      "week": "2026-11-21",
+      "users": 7,
+      "uses": 32
+     },
+     {
+      "week": "2026-11-28",
+      "users": 7,
+      "uses": 28
+     },
+     {
+      "week": "2026-12-05",
+      "users": 5,
+      "uses": 16
+     }
+    ]
+   },
+   {
+    "key": "rd.scroll",
+    "users_30d": 9,
+    "uses_30d": 128,
+    "circles_30d": 3,
+    "users_all": 9,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 4,
+      "uses": 30
+     },
+     {
+      "week": "2026-09-26",
+      "users": 4,
+      "uses": 26
+     },
+     {
+      "week": "2026-10-03",
+      "users": 5,
+      "uses": 27
+     },
+     {
+      "week": "2026-10-10",
+      "users": 5,
+      "uses": 26
+     },
+     {
+      "week": "2026-10-17",
+      "users": 7,
+      "uses": 32
+     },
+     {
+      "week": "2026-10-24",
+      "users": 6,
+      "uses": 31
+     },
+     {
+      "week": "2026-10-31",
+      "users": 7,
+      "uses": 26
+     },
+     {
+      "week": "2026-11-07",
+      "users": 6,
+      "uses": 25
+     },
+     {
+      "week": "2026-11-14",
+      "users": 7,
+      "uses": 29
+     },
+     {
+      "week": "2026-11-21",
+      "users": 7,
+      "uses": 26
+     },
+     {
+      "week": "2026-11-28",
+      "users": 8,
+      "uses": 33
+     },
+     {
+      "week": "2026-12-05",
+      "users": 6,
+      "uses": 26
+     }
+    ]
+   },
+   {
+    "key": "rd.paged",
+    "users_30d": 8,
+    "uses_30d": 105,
+    "circles_30d": 3,
+    "users_all": 8,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 4,
+      "uses": 21
+     },
+     {
+      "week": "2026-09-26",
+      "users": 5,
+      "uses": 27
+     },
+     {
+      "week": "2026-10-03",
+      "users": 5,
+      "uses": 29
+     },
+     {
+      "week": "2026-10-10",
+      "users": 6,
+      "uses": 27
+     },
+     {
+      "week": "2026-10-17",
+      "users": 6,
+      "uses": 25
+     },
+     {
+      "week": "2026-10-24",
+      "users": 6,
+      "uses": 25
+     },
+     {
+      "week": "2026-10-31",
+      "users": 7,
+      "uses": 39
+     },
+     {
+      "week": "2026-11-07",
+      "users": 6,
+      "uses": 28
+     },
+     {
+      "week": "2026-11-14",
+      "users": 5,
+      "uses": 27
+     },
+     {
+      "week": "2026-11-21",
+      "users": 5,
+      "uses": 18
+     },
+     {
+      "week": "2026-11-28",
+      "users": 6,
+      "uses": 21
+     },
+     {
+      "week": "2026-12-05",
+      "users": 5,
+      "uses": 22
+     }
+    ]
+   },
+   {
+    "key": "rd.spread",
+    "users_30d": 8,
+    "uses_30d": 122,
+    "circles_30d": 3,
+    "users_all": 8,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 5,
+      "uses": 22
+     },
+     {
+      "week": "2026-09-26",
+      "users": 3,
+      "uses": 20
+     },
+     {
+      "week": "2026-10-03",
+      "users": 5,
+      "uses": 19
+     },
+     {
+      "week": "2026-10-10",
+      "users": 6,
+      "uses": 30
+     },
+     {
+      "week": "2026-10-17",
+      "users": 6,
+      "uses": 25
+     },
+     {
+      "week": "2026-10-24",
+      "users": 6,
+      "uses": 32
+     },
+     {
+      "week": "2026-10-31",
+      "users": 7,
+      "uses": 41
+     },
+     {
+      "week": "2026-11-07",
+      "users": 5,
+      "uses": 28
+     },
+     {
+      "week": "2026-11-14",
+      "users": 7,
+      "uses": 23
+     },
+     {
+      "week": "2026-11-21",
+      "users": 7,
+      "uses": 25
+     },
+     {
+      "week": "2026-11-28",
+      "users": 6,
+      "uses": 30
+     },
+     {
+      "week": "2026-12-05",
+      "users": 5,
+      "uses": 25
+     }
+    ]
+   },
+   {
+    "key": "toc.open",
+    "users_30d": 9,
+    "uses_30d": 129,
+    "circles_30d": 3,
+    "users_all": 9,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 4,
+      "uses": 20
+     },
+     {
+      "week": "2026-09-26",
+      "users": 5,
+      "uses": 23
+     },
+     {
+      "week": "2026-10-03",
+      "users": 5,
+      "uses": 19
+     },
+     {
+      "week": "2026-10-10",
+      "users": 6,
+      "uses": 26
+     },
+     {
+      "week": "2026-10-17",
+      "users": 4,
+      "uses": 20
+     },
+     {
+      "week": "2026-10-24",
+      "users": 5,
+      "uses": 40
+     },
+     {
+      "week": "2026-10-31",
+      "users": 7,
+      "uses": 31
+     },
+     {
+      "week": "2026-11-07",
+      "users": 7,
+      "uses": 33
+     },
+     {
+      "week": "2026-11-14",
+      "users": 4,
+      "uses": 18
+     },
+     {
+      "week": "2026-11-21",
+      "users": 5,
+      "uses": 32
+     },
+     {
+      "week": "2026-11-28",
+      "users": 7,
+      "uses": 32
+     },
+     {
+      "week": "2026-12-05",
+      "users": 8,
+      "uses": 25
+     }
+    ]
+   },
+   {
+    "key": "note.new",
+    "users_30d": 9,
+    "uses_30d": 96,
+    "circles_30d": 3,
+    "users_all": 9,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 5,
+      "uses": 23
+     },
+     {
+      "week": "2026-09-26",
+      "users": 6,
+      "uses": 22
+     },
+     {
+      "week": "2026-10-03",
+      "users": 4,
+      "uses": 28
+     },
+     {
+      "week": "2026-10-10",
+      "users": 6,
+      "uses": 33
+     },
+     {
+      "week": "2026-10-17",
+      "users": 6,
+      "uses": 32
+     },
+     {
+      "week": "2026-10-24",
+      "users": 6,
+      "uses": 23
+     },
+     {
+      "week": "2026-10-31",
+      "users": 6,
+      "uses": 34
+     },
+     {
+      "week": "2026-11-07",
+      "users": 6,
+      "uses": 28
+     },
+     {
+      "week": "2026-11-14",
+      "users": 6,
+      "uses": 19
+     },
+     {
+      "week": "2026-11-21",
+      "users": 7,
+      "uses": 13
+     },
+     {
+      "week": "2026-11-28",
+      "users": 7,
+      "uses": 26
+     },
+     {
+      "week": "2026-12-05",
+      "users": 7,
+      "uses": 26
+     }
+    ]
+   },
+   {
+    "key": "hd.add",
+    "users_30d": 8,
+    "uses_30d": 116,
+    "circles_30d": 3,
+    "users_all": 8,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 5,
+      "uses": 23
+     },
+     {
+      "week": "2026-09-26",
+      "users": 5,
+      "uses": 21
+     },
+     {
+      "week": "2026-10-03",
+      "users": 4,
+      "uses": 23
+     },
+     {
+      "week": "2026-10-10",
+      "users": 7,
+      "uses": 28
+     },
+     {
+      "week": "2026-10-17",
+      "users": 6,
+      "uses": 25
+     },
+     {
+      "week": "2026-10-24",
+      "users": 4,
+      "uses": 16
+     },
+     {
+      "week": "2026-10-31",
+      "users": 5,
+      "uses": 29
+     },
+     {
+      "week": "2026-11-07",
+      "users": 6,
+      "uses": 31
+     },
+     {
+      "week": "2026-11-14",
+      "users": 6,
+      "uses": 16
+     },
+     {
+      "week": "2026-11-21",
+      "users": 7,
+      "uses": 39
+     },
+     {
+      "week": "2026-11-28",
+      "users": 7,
+      "uses": 24
+     },
+     {
+      "week": "2026-12-05",
+      "users": 5,
+      "uses": 18
+     }
+    ]
+   },
+   {
+    "key": "ink.on",
+    "users_30d": 9,
+    "uses_30d": 102,
+    "circles_30d": 3,
+    "users_all": 9,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 3,
+      "uses": 15
+     },
+     {
+      "week": "2026-09-26",
+      "users": 5,
+      "uses": 14
+     },
+     {
+      "week": "2026-10-03",
+      "users": 5,
+      "uses": 18
+     },
+     {
+      "week": "2026-10-10",
+      "users": 3,
+      "uses": 13
+     },
+     {
+      "week": "2026-10-17",
+      "users": 5,
+      "uses": 26
+     },
+     {
+      "week": "2026-10-24",
+      "users": 4,
+      "uses": 17
+     },
+     {
+      "week": "2026-10-31",
+      "users": 6,
+      "uses": 20
+     },
+     {
+      "week": "2026-11-07",
+      "users": 6,
+      "uses": 15
+     },
+     {
+      "week": "2026-11-14",
+      "users": 6,
+      "uses": 16
+     },
+     {
+      "week": "2026-11-21",
+      "users": 7,
+      "uses": 31
+     },
+     {
+      "week": "2026-11-28",
+      "users": 6,
+      "uses": 21
+     },
+     {
+      "week": "2026-12-05",
+      "users": 7,
+      "uses": 28
+     }
+    ]
+   },
+   {
+    "key": "focus.start",
+    "users_30d": 8,
+    "uses_30d": 93,
+    "circles_30d": 3,
+    "users_all": 8,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 4,
+      "uses": 20
+     },
+     {
+      "week": "2026-09-26",
+      "users": 3,
+      "uses": 9
+     },
+     {
+      "week": "2026-10-03",
+      "users": 4,
+      "uses": 26
+     },
+     {
+      "week": "2026-10-10",
+      "users": 3,
+      "uses": 14
+     },
+     {
+      "week": "2026-10-17",
+      "users": 5,
+      "uses": 22
+     },
+     {
+      "week": "2026-10-24",
+      "users": 5,
+      "uses": 19
+     },
+     {
+      "week": "2026-10-31",
+      "users": 7,
+      "uses": 33
+     },
+     {
+      "week": "2026-11-07",
+      "users": 6,
+      "uses": 22
+     },
+     {
+      "week": "2026-11-14",
+      "users": 7,
+      "uses": 18
+     },
+     {
+      "week": "2026-11-21",
+      "users": 5,
+      "uses": 14
+     },
+     {
+      "week": "2026-11-28",
+      "users": 8,
+      "uses": 28
+     },
+     {
+      "week": "2026-12-05",
+      "users": 7,
+      "uses": 16
+     }
+    ]
+   },
+   {
+    "key": "rx",
+    "users_30d": 8,
+    "uses_30d": 89,
+    "circles_30d": 3,
+    "users_all": 9,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 4,
+      "uses": 24
+     },
+     {
+      "week": "2026-09-26",
+      "users": 4,
+      "uses": 15
+     },
+     {
+      "week": "2026-10-03",
+      "users": 4,
+      "uses": 27
+     },
+     {
+      "week": "2026-10-10",
+      "users": 5,
+      "uses": 21
+     },
+     {
+      "week": "2026-10-17",
+      "users": 6,
+      "uses": 29
+     },
+     {
+      "week": "2026-10-24",
+      "users": 6,
+      "uses": 24
+     },
+     {
+      "week": "2026-10-31",
+      "users": 6,
+      "uses": 25
+     },
+     {
+      "week": "2026-11-07",
+      "users": 5,
+      "uses": 17
+     },
+     {
+      "week": "2026-11-14",
+      "users": 4,
+      "uses": 9
+     },
+     {
+      "week": "2026-11-21",
+      "users": 6,
+      "uses": 22
+     },
+     {
+      "week": "2026-11-28",
+      "users": 6,
+      "uses": 31
+     },
+     {
+      "week": "2026-12-05",
+      "users": 5,
+      "uses": 21
+     }
+    ]
+   },
+   {
+    "key": "rx.line",
+    "users_30d": 8,
+    "uses_30d": 103,
+    "circles_30d": 3,
+    "users_all": 8,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 5,
+      "uses": 16
+     },
+     {
+      "week": "2026-09-26",
+      "users": 3,
+      "uses": 12
+     },
+     {
+      "week": "2026-10-03",
+      "users": 4,
+      "uses": 19
+     },
+     {
+      "week": "2026-10-10",
+      "users": 5,
+      "uses": 27
+     },
+     {
+      "week": "2026-10-17",
+      "users": 7,
+      "uses": 25
+     },
+     {
+      "week": "2026-10-24",
+      "users": 5,
+      "uses": 14
+     },
+     {
+      "week": "2026-10-31",
+      "users": 6,
+      "uses": 23
+     },
+     {
+      "week": "2026-11-07",
+      "users": 3,
+      "uses": 25
+     },
+     {
+      "week": "2026-11-14",
+      "users": 6,
+      "uses": 28
+     },
+     {
+      "week": "2026-11-21",
+      "users": 7,
+      "uses": 27
+     },
+     {
+      "week": "2026-11-28",
+      "users": 5,
+      "uses": 18
+     },
+     {
+      "week": "2026-12-05",
+      "users": 6,
+      "uses": 18
+     }
+    ]
+   },
+   {
+    "key": "mj.open",
+    "users_30d": 8,
+    "uses_30d": 97,
+    "circles_30d": 3,
+    "users_all": 9,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 4,
+      "uses": 11
+     },
+     {
+      "week": "2026-09-26",
+      "users": 6,
+      "uses": 20
+     },
+     {
+      "week": "2026-10-03",
+      "users": 5,
+      "uses": 18
+     },
+     {
+      "week": "2026-10-10",
+      "users": 4,
+      "uses": 12
+     },
+     {
+      "week": "2026-10-17",
+      "users": 6,
+      "uses": 26
+     },
+     {
+      "week": "2026-10-24",
+      "users": 4,
+      "uses": 24
+     },
+     {
+      "week": "2026-10-31",
+      "users": 7,
+      "uses": 28
+     },
+     {
+      "week": "2026-11-07",
+      "users": 6,
+      "uses": 18
+     },
+     {
+      "week": "2026-11-14",
+      "users": 5,
+      "uses": 12
+     },
+     {
+      "week": "2026-11-21",
+      "users": 6,
+      "uses": 26
+     },
+     {
+      "week": "2026-11-28",
+      "users": 8,
+      "uses": 30
+     },
+     {
+      "week": "2026-12-05",
+      "users": 4,
+      "uses": 20
+     }
+    ]
+   },
+   {
+    "key": "mj.send",
+    "users_30d": 9,
+    "uses_30d": 78,
+    "circles_30d": 3,
+    "users_all": 9,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 3,
+      "uses": 11
+     },
+     {
+      "week": "2026-09-26",
+      "users": 5,
+      "uses": 24
+     },
+     {
+      "week": "2026-10-03",
+      "users": 4,
+      "uses": 11
+     },
+     {
+      "week": "2026-10-10",
+      "users": 6,
+      "uses": 8
+     },
+     {
+      "week": "2026-10-17",
+      "users": 6,
+      "uses": 20
+     },
+     {
+      "week": "2026-10-24",
+      "users": 5,
+      "uses": 17
+     },
+     {
+      "week": "2026-10-31",
+      "users": 4,
+      "uses": 15
+     },
+     {
+      "week": "2026-11-07",
+      "users": 5,
+      "uses": 17
+     },
+     {
+      "week": "2026-11-14",
+      "users": 5,
+      "uses": 20
+     },
+     {
+      "week": "2026-11-21",
+      "users": 4,
+      "uses": 20
+     },
+     {
+      "week": "2026-11-28",
+      "users": 5,
+      "uses": 16
+     },
+     {
+      "week": "2026-12-05",
+      "users": 6,
+      "uses": 18
+     }
+    ]
+   },
+   {
+    "key": "pic.send",
+    "users_30d": 8,
+    "uses_30d": 64,
+    "circles_30d": 3,
+    "users_all": 8,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 3,
+      "uses": 12
+     },
+     {
+      "week": "2026-09-26",
+      "users": 6,
+      "uses": 13
+     },
+     {
+      "week": "2026-10-03",
+      "users": 3,
+      "uses": 14
+     },
+     {
+      "week": "2026-10-10",
+      "users": 5,
+      "uses": 24
+     },
+     {
+      "week": "2026-10-17",
+      "users": 5,
+      "uses": 27
+     },
+     {
+      "week": "2026-10-24",
+      "users": 3,
+      "uses": 6
+     },
+     {
+      "week": "2026-10-31",
+      "users": 5,
+      "uses": 14
+     },
+     {
+      "week": "2026-11-07",
+      "users": 4,
+      "uses": 10
+     },
+     {
+      "week": "2026-11-14",
+      "users": 2,
+      "uses": 9
+     },
+     {
+      "week": "2026-11-21",
+      "users": 5,
+      "uses": 14
+     },
+     {
+      "week": "2026-11-28",
+      "users": 6,
+      "uses": 23
+     },
+     {
+      "week": "2026-12-05",
+      "users": 3,
+      "uses": 10
+     }
+    ]
+   },
+   {
+    "key": "pic.view",
+    "users_30d": 8,
+    "uses_30d": 69,
+    "circles_30d": 3,
+    "users_all": 8,
+    "last_day": "2026-12-08",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 2,
+      "uses": 5
+     },
+     {
+      "week": "2026-09-26",
+      "users": 5,
+      "uses": 12
+     },
+     {
+      "week": "2026-10-03",
+      "users": 4,
+      "uses": 25
+     },
+     {
+      "week": "2026-10-10",
+      "users": 5,
+      "uses": 17
+     },
+     {
+      "week": "2026-10-17",
+      "users": 4,
+      "uses": 20
+     },
+     {
+      "week": "2026-10-24",
+      "users": 4,
+      "uses": 18
+     },
+     {
+      "week": "2026-10-31",
+      "users": 4,
+      "uses": 17
+     },
+     {
+      "week": "2026-11-07",
+      "users": 5,
+      "uses": 23
+     },
+     {
+      "week": "2026-11-14",
+      "users": 4,
+      "uses": 11
+     },
+     {
+      "week": "2026-11-21",
+      "users": 6,
+      "uses": 17
+     },
+     {
+      "week": "2026-11-28",
+      "users": 6,
+      "uses": 18
+     },
+     {
+      "week": "2026-12-05",
+      "users": 2,
+      "uses": 8
+     }
+    ]
+   },
+   {
+    "key": "voice.send",
+    "users_30d": 6,
+    "uses_30d": 16,
+    "circles_30d": 3,
+    "users_all": 6,
+    "last_day": "2026-12-08",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 0,
+      "uses": 0
+     },
+     {
+      "week": "2026-09-26",
+      "users": 2,
+      "uses": 5
+     },
+     {
+      "week": "2026-10-03",
+      "users": 0,
+      "uses": 0
+     },
+     {
+      "week": "2026-10-10",
+      "users": 0,
+      "uses": 0
+     },
+     {
+      "week": "2026-10-17",
+      "users": 1,
+      "uses": 3
+     },
+     {
+      "week": "2026-10-24",
+      "users": 1,
+      "uses": 1
+     },
+     {
+      "week": "2026-10-31",
+      "users": 3,
+      "uses": 7
+     },
+     {
+      "week": "2026-11-07",
+      "users": 1,
+      "uses": 1
+     },
+     {
+      "week": "2026-11-14",
+      "users": 1,
+      "uses": 1
+     },
+     {
+      "week": "2026-11-21",
+      "users": 1,
+      "uses": 1
+     },
+     {
+      "week": "2026-11-28",
+      "users": 1,
+      "uses": 1
+     },
+     {
+      "week": "2026-12-05",
+      "users": 5,
+      "uses": 12
+     }
+    ]
+   },
+   {
+    "key": "voice.play",
+    "users_30d": 3,
+    "uses_30d": 9,
+    "circles_30d": 2,
+    "users_all": 6,
+    "last_day": "2026-11-28",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 1,
+      "uses": 3
+     },
+     {
+      "week": "2026-09-26",
+      "users": 1,
+      "uses": 3
+     },
+     {
+      "week": "2026-10-03",
+      "users": 2,
+      "uses": 4
+     },
+     {
+      "week": "2026-10-10",
+      "users": 0,
+      "uses": 0
+     },
+     {
+      "week": "2026-10-17",
+      "users": 1,
+      "uses": 2
+     },
+     {
+      "week": "2026-10-24",
+      "users": 1,
+      "uses": 2
+     },
+     {
+      "week": "2026-10-31",
+      "users": 1,
+      "uses": 3
+     },
+     {
+      "week": "2026-11-07",
+      "users": 1,
+      "uses": 2
+     },
+     {
+      "week": "2026-11-14",
+      "users": 1,
+      "uses": 3
+     },
+     {
+      "week": "2026-11-21",
+      "users": 1,
+      "uses": 1
+     },
+     {
+      "week": "2026-11-28",
+      "users": 1,
+      "uses": 3
+     },
+     {
+      "week": "2026-12-05",
+      "users": 0,
+      "uses": 0
+     }
+    ]
+   },
+   {
+    "key": "sess.new",
+    "users_30d": 9,
+    "uses_30d": 68,
+    "circles_30d": 3,
+    "users_all": 9,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 5,
+      "uses": 13
+     },
+     {
+      "week": "2026-09-26",
+      "users": 3,
+      "uses": 15
+     },
+     {
+      "week": "2026-10-03",
+      "users": 4,
+      "uses": 19
+     },
+     {
+      "week": "2026-10-10",
+      "users": 6,
+      "uses": 16
+     },
+     {
+      "week": "2026-10-17",
+      "users": 4,
+      "uses": 12
+     },
+     {
+      "week": "2026-10-24",
+      "users": 4,
+      "uses": 15
+     },
+     {
+      "week": "2026-10-31",
+      "users": 3,
+      "uses": 12
+     },
+     {
+      "week": "2026-11-07",
+      "users": 4,
+      "uses": 15
+     },
+     {
+      "week": "2026-11-14",
+      "users": 3,
+      "uses": 5
+     },
+     {
+      "week": "2026-11-21",
+      "users": 5,
+      "uses": 14
+     },
+     {
+      "week": "2026-11-28",
+      "users": 4,
+      "uses": 19
+     },
+     {
+      "week": "2026-12-05",
+      "users": 5,
+      "uses": 15
+     }
+    ]
+   },
+   {
+    "key": "sess.going",
+    "users_30d": 7,
+    "uses_30d": 46,
+    "circles_30d": 3,
+    "users_all": 8,
+    "last_day": "2026-12-08",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 4,
+      "uses": 9
+     },
+     {
+      "week": "2026-09-26",
+      "users": 3,
+      "uses": 11
+     },
+     {
+      "week": "2026-10-03",
+      "users": 5,
+      "uses": 19
+     },
+     {
+      "week": "2026-10-10",
+      "users": 4,
+      "uses": 10
+     },
+     {
+      "week": "2026-10-17",
+      "users": 3,
+      "uses": 9
+     },
+     {
+      "week": "2026-10-24",
+      "users": 4,
+      "uses": 10
+     },
+     {
+      "week": "2026-10-31",
+      "users": 4,
+      "uses": 15
+     },
+     {
+      "week": "2026-11-07",
+      "users": 4,
+      "uses": 12
+     },
+     {
+      "week": "2026-11-14",
+      "users": 4,
+      "uses": 5
+     },
+     {
+      "week": "2026-11-21",
+      "users": 4,
+      "uses": 14
+     },
+     {
+      "week": "2026-11-28",
+      "users": 4,
+      "uses": 13
+     },
+     {
+      "week": "2026-12-05",
+      "users": 2,
+      "uses": 5
+     }
+    ]
+   },
+   {
+    "key": "poke",
+    "users_30d": 7,
+    "uses_30d": 35,
+    "circles_30d": 2,
+    "users_all": 8,
+    "last_day": "2026-12-08",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 4,
+      "uses": 10
+     },
+     {
+      "week": "2026-09-26",
+      "users": 4,
+      "uses": 11
+     },
+     {
+      "week": "2026-10-03",
+      "users": 4,
+      "uses": 10
+     },
+     {
+      "week": "2026-10-10",
+      "users": 3,
+      "uses": 15
+     },
+     {
+      "week": "2026-10-17",
+      "users": 3,
+      "uses": 7
+     },
+     {
+      "week": "2026-10-24",
+      "users": 5,
+      "uses": 11
+     },
+     {
+      "week": "2026-10-31",
+      "users": 4,
+      "uses": 11
+     },
+     {
+      "week": "2026-11-07",
+      "users": 3,
+      "uses": 7
+     },
+     {
+      "week": "2026-11-14",
+      "users": 3,
+      "uses": 5
+     },
+     {
+      "week": "2026-11-21",
+      "users": 3,
+      "uses": 8
+     },
+     {
+      "week": "2026-11-28",
+      "users": 4,
+      "uses": 11
+     },
+     {
+      "week": "2026-12-05",
+      "users": 2,
+      "uses": 4
+     }
+    ]
+   },
+   {
+    "key": "throw",
+    "users_30d": 7,
+    "uses_30d": 36,
+    "circles_30d": 3,
+    "users_all": 8,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 2,
+      "uses": 6
+     },
+     {
+      "week": "2026-09-26",
+      "users": 1,
+      "uses": 3
+     },
+     {
+      "week": "2026-10-03",
+      "users": 2,
+      "uses": 6
+     },
+     {
+      "week": "2026-10-10",
+      "users": 5,
+      "uses": 14
+     },
+     {
+      "week": "2026-10-17",
+      "users": 3,
+      "uses": 7
+     },
+     {
+      "week": "2026-10-24",
+      "users": 6,
+      "uses": 19
+     },
+     {
+      "week": "2026-10-31",
+      "users": 5,
+      "uses": 11
+     },
+     {
+      "week": "2026-11-07",
+      "users": 4,
+      "uses": 15
+     },
+     {
+      "week": "2026-11-14",
+      "users": 1,
+      "uses": 2
+     },
+     {
+      "week": "2026-11-21",
+      "users": 3,
+      "uses": 5
+     },
+     {
+      "week": "2026-11-28",
+      "users": 4,
+      "uses": 14
+     },
+     {
+      "week": "2026-12-05",
+      "users": 3,
+      "uses": 6
+     }
+    ]
+   },
+   {
+    "key": "quests.open",
+    "users_30d": 7,
+    "uses_30d": 44,
+    "circles_30d": 3,
+    "users_all": 7,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 2,
+      "uses": 6
+     },
+     {
+      "week": "2026-09-26",
+      "users": 2,
+      "uses": 9
+     },
+     {
+      "week": "2026-10-03",
+      "users": 1,
+      "uses": 2
+     },
+     {
+      "week": "2026-10-10",
+      "users": 5,
+      "uses": 7
+     },
+     {
+      "week": "2026-10-17",
+      "users": 5,
+      "uses": 22
+     },
+     {
+      "week": "2026-10-24",
+      "users": 3,
+      "uses": 4
+     },
+     {
+      "week": "2026-10-31",
+      "users": 3,
+      "uses": 5
+     },
+     {
+      "week": "2026-11-07",
+      "users": 2,
+      "uses": 2
+     },
+     {
+      "week": "2026-11-14",
+      "users": 3,
+      "uses": 6
+     },
+     {
+      "week": "2026-11-21",
+      "users": 5,
+      "uses": 7
+     },
+     {
+      "week": "2026-11-28",
+      "users": 5,
+      "uses": 21
+     },
+     {
+      "week": "2026-12-05",
+      "users": 3,
+      "uses": 8
+     }
+    ]
+   },
+   {
+    "key": "chest.open",
+    "users_30d": 3,
+    "uses_30d": 32,
+    "circles_30d": 3,
+    "users_all": 7,
+    "last_day": "2026-12-08",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 1,
+      "uses": 5
+     },
+     {
+      "week": "2026-09-26",
+      "users": 1,
+      "uses": 3
+     },
+     {
+      "week": "2026-10-03",
+      "users": 2,
+      "uses": 2
+     },
+     {
+      "week": "2026-10-10",
+      "users": 5,
+      "uses": 11
+     },
+     {
+      "week": "2026-10-17",
+      "users": 3,
+      "uses": 4
+     },
+     {
+      "week": "2026-10-24",
+      "users": 2,
+      "uses": 4
+     },
+     {
+      "week": "2026-10-31",
+      "users": 3,
+      "uses": 7
+     },
+     {
+      "week": "2026-11-07",
+      "users": 2,
+      "uses": 2
+     },
+     {
+      "week": "2026-11-14",
+      "users": 1,
+      "uses": 1
+     },
+     {
+      "week": "2026-11-21",
+      "users": 2,
+      "uses": 11
+     },
+     {
+      "week": "2026-11-28",
+      "users": 3,
+      "uses": 10
+     },
+     {
+      "week": "2026-12-05",
+      "users": 3,
+      "uses": 8
+     }
+    ]
+   },
+   {
+    "key": "nb.open",
+    "users_30d": 7,
+    "uses_30d": 32,
+    "circles_30d": 3,
+    "users_all": 7,
+    "last_day": "2026-12-07",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 2,
+      "uses": 5
+     },
+     {
+      "week": "2026-09-26",
+      "users": 1,
+      "uses": 1
+     },
+     {
+      "week": "2026-10-03",
+      "users": 0,
+      "uses": 0
+     },
+     {
+      "week": "2026-10-10",
+      "users": 3,
+      "uses": 7
+     },
+     {
+      "week": "2026-10-17",
+      "users": 2,
+      "uses": 4
+     },
+     {
+      "week": "2026-10-24",
+      "users": 1,
+      "uses": 6
+     },
+     {
+      "week": "2026-10-31",
+      "users": 1,
+      "uses": 2
+     },
+     {
+      "week": "2026-11-07",
+      "users": 4,
+      "uses": 11
+     },
+     {
+      "week": "2026-11-14",
+      "users": 4,
+      "uses": 12
+     },
+     {
+      "week": "2026-11-21",
+      "users": 2,
+      "uses": 5
+     },
+     {
+      "week": "2026-11-28",
+      "users": 4,
+      "uses": 6
+     },
+     {
+      "week": "2026-12-05",
+      "users": 1,
+      "uses": 1
+     }
+    ]
+   },
+   {
+    "key": "exp.run",
+    "users_30d": 8,
+    "uses_30d": 33,
+    "circles_30d": 3,
+    "users_all": 9,
+    "last_day": "2026-12-09",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 0,
+      "uses": 0
+     },
+     {
+      "week": "2026-09-26",
+      "users": 2,
+      "uses": 11
+     },
+     {
+      "week": "2026-10-03",
+      "users": 3,
+      "uses": 7
+     },
+     {
+      "week": "2026-10-10",
+      "users": 1,
+      "uses": 3
+     },
+     {
+      "week": "2026-10-17",
+      "users": 2,
+      "uses": 4
+     },
+     {
+      "week": "2026-10-24",
+      "users": 2,
+      "uses": 4
+     },
+     {
+      "week": "2026-10-31",
+      "users": 1,
+      "uses": 2
+     },
+     {
+      "week": "2026-11-07",
+      "users": 3,
+      "uses": 7
+     },
+     {
+      "week": "2026-11-14",
+      "users": 1,
+      "uses": 1
+     },
+     {
+      "week": "2026-11-21",
+      "users": 5,
+      "uses": 15
+     },
+     {
+      "week": "2026-11-28",
+      "users": 3,
+      "uses": 5
+     },
+     {
+      "week": "2026-12-05",
+      "users": 3,
+      "uses": 6
+     }
+    ]
+   },
+   {
+    "key": "story.open",
+    "users_30d": 5,
+    "uses_30d": 19,
+    "circles_30d": 2,
+    "users_all": 8,
+    "last_day": "2026-12-06",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 2,
+      "uses": 3
+     },
+     {
+      "week": "2026-09-26",
+      "users": 1,
+      "uses": 2
+     },
+     {
+      "week": "2026-10-03",
+      "users": 3,
+      "uses": 10
+     },
+     {
+      "week": "2026-10-10",
+      "users": 3,
+      "uses": 5
+     },
+     {
+      "week": "2026-10-17",
+      "users": 2,
+      "uses": 7
+     },
+     {
+      "week": "2026-10-24",
+      "users": 2,
+      "uses": 3
+     },
+     {
+      "week": "2026-10-31",
+      "users": 2,
+      "uses": 5
+     },
+     {
+      "week": "2026-11-07",
+      "users": 1,
+      "uses": 1
+     },
+     {
+      "week": "2026-11-14",
+      "users": 2,
+      "uses": 5
+     },
+     {
+      "week": "2026-11-21",
+      "users": 1,
+      "uses": 4
+     },
+     {
+      "week": "2026-11-28",
+      "users": 3,
+      "uses": 5
+     },
+     {
+      "week": "2026-12-05",
+      "users": 2,
+      "uses": 4
+     }
+    ]
+   },
+   {
+    "key": "plan.shift",
+    "users_30d": 6,
+    "uses_30d": 17,
+    "circles_30d": 3,
+    "users_all": 7,
+    "last_day": "2026-12-06",
+    "weekly": [
+     {
+      "week": "2026-09-19",
+      "users": 3,
+      "uses": 4
+     },
+     {
+      "week": "2026-09-26",
+      "users": 2,
+      "uses": 3
+     },
+     {
+      "week": "2026-10-03",
+      "users": 0,
+      "uses": 0
+     },
+     {
+      "week": "2026-10-10",
+      "users": 1,
+      "uses": 3
+     },
+     {
+      "week": "2026-10-17",
+      "users": 1,
+      "uses": 2
+     },
+     {
+      "week": "2026-10-24",
+      "users": 1,
+      "uses": 3
+     },
+     {
+      "week": "2026-10-31",
+      "users": 3,
+      "uses": 6
+     },
+     {
+      "week": "2026-11-07",
+      "users": 1,
+      "uses": 3
+     },
+     {
+      "week": "2026-11-14",
+      "users": 0,
+      "uses": 0
+     },
+     {
+      "week": "2026-11-21",
+      "users": 2,
+      "uses": 5
+     },
+     {
+      "week": "2026-11-28",
+      "users": 3,
+      "uses": 8
+     },
+     {
+      "week": "2026-12-05",
+      "users": 1,
+      "uses": 1
+     }
+    ]
+   }
+  ],
+  "member_features": [
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "app.open",
+    "n_30d": 59,
+    "n_all": 373,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "go.home",
+    "n_30d": 52,
+    "n_all": 220,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "go.books",
+    "n_30d": 37,
+    "n_all": 182,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "go.circle",
+    "n_30d": 39,
+    "n_all": 187,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "go.me",
+    "n_30d": 40,
+    "n_all": 209,
+    "last_day": "2026-12-07"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "rd.spread",
+    "n_30d": 27,
+    "n_all": 158,
+    "last_day": "2026-12-06"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "toc.open",
+    "n_30d": 39,
+    "n_all": 169,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "ink.on",
+    "n_30d": 26,
+    "n_all": 140,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "rx",
+    "n_30d": 22,
+    "n_all": 113,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "mj.send",
+    "n_30d": 22,
+    "n_all": 98,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "pic.view",
+    "n_30d": 18,
+    "n_all": 93,
+    "last_day": "2026-12-04"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "poke",
+    "n_30d": 12,
+    "n_all": 48,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "rd.open",
+    "n_30d": 31,
+    "n_all": 176,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "rd.scroll",
+    "n_30d": 29,
+    "n_all": 148,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "rd.paged",
+    "n_30d": 36,
+    "n_all": 165,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "note.new",
+    "n_30d": 21,
+    "n_all": 147,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "hd.add",
+    "n_30d": 28,
+    "n_all": 146,
+    "last_day": "2026-12-07"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "focus.start",
+    "n_30d": 11,
+    "n_all": 117,
+    "last_day": "2026-12-07"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "rx.line",
+    "n_30d": 26,
+    "n_all": 123,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "mj.open",
+    "n_30d": 14,
+    "n_all": 123,
+    "last_day": "2026-12-02"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "sess.going",
+    "n_30d": 11,
+    "n_all": 97,
+    "last_day": "2026-11-26"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "pic.send",
+    "n_30d": 17,
+    "n_all": 112,
+    "last_day": "2026-12-05"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "sess.new",
+    "n_30d": 12,
+    "n_all": 91,
+    "last_day": "2026-12-05"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "chest.open",
+    "n_30d": 11,
+    "n_all": 39,
+    "last_day": "2026-12-06"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "throw",
+    "n_30d": 4,
+    "n_all": 41,
+    "last_day": "2026-11-12"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "quests.open",
+    "n_30d": 10,
+    "n_all": 62,
+    "last_day": "2026-12-03"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "exp.run",
+    "n_30d": 8,
+    "n_all": 31,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "voice.play",
+    "n_30d": 3,
+    "n_all": 15,
+    "last_day": "2026-11-21"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "nb.open",
+    "n_30d": 3,
+    "n_all": 35,
+    "last_day": "2026-11-29"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "voice.send",
+    "n_30d": 4,
+    "n_all": 16,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "story.open",
+    "n_30d": 3,
+    "n_all": 9,
+    "last_day": "2026-11-29"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000001",
+    "key": "plan.shift",
+    "n_30d": 3,
+    "n_all": 13,
+    "last_day": "2026-12-01"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "app.open",
+    "n_30d": 33,
+    "n_all": 219,
+    "last_day": "2026-12-07"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "go.home",
+    "n_30d": 17,
+    "n_all": 152,
+    "last_day": "2026-12-06"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "go.books",
+    "n_30d": 25,
+    "n_all": 117,
+    "last_day": "2026-12-07"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "rd.open",
+    "n_30d": 22,
+    "n_all": 111,
+    "last_day": "2026-12-07"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "rd.scroll",
+    "n_30d": 15,
+    "n_all": 100,
+    "last_day": "2026-12-05"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "rd.paged",
+    "n_30d": 10,
+    "n_all": 80,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "hd.add",
+    "n_30d": 18,
+    "n_all": 100,
+    "last_day": "2026-12-05"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "focus.start",
+    "n_30d": 18,
+    "n_all": 106,
+    "last_day": "2026-12-05"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "rx",
+    "n_30d": 18,
+    "n_all": 82,
+    "last_day": "2026-12-06"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "rx.line",
+    "n_30d": 21,
+    "n_all": 102,
+    "last_day": "2026-12-05"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "mj.send",
+    "n_30d": 12,
+    "n_all": 71,
+    "last_day": "2026-12-04"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "pic.send",
+    "n_30d": 6,
+    "n_all": 64,
+    "last_day": "2026-12-04"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "go.circle",
+    "n_30d": 23,
+    "n_all": 117,
+    "last_day": "2026-12-07"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "toc.open",
+    "n_30d": 24,
+    "n_all": 97,
+    "last_day": "2026-12-07"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "note.new",
+    "n_30d": 17,
+    "n_all": 78,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "throw",
+    "n_30d": 11,
+    "n_all": 38,
+    "last_day": "2026-11-30"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "rd.spread",
+    "n_30d": 23,
+    "n_all": 88,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "go.me",
+    "n_30d": 29,
+    "n_all": 154,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "mj.open",
+    "n_30d": 18,
+    "n_all": 72,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "pic.view",
+    "n_30d": 10,
+    "n_all": 63,
+    "last_day": "2026-12-02"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "quests.open",
+    "n_30d": 2,
+    "n_all": 30,
+    "last_day": "2026-11-23"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "exp.run",
+    "n_30d": 5,
+    "n_all": 25,
+    "last_day": "2026-11-29"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "voice.send",
+    "n_30d": 4,
+    "n_all": 16,
+    "last_day": "2026-12-07"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "sess.new",
+    "n_30d": 4,
+    "n_all": 40,
+    "last_day": "2026-12-06"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "ink.on",
+    "n_30d": 18,
+    "n_all": 74,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "sess.going",
+    "n_30d": 5,
+    "n_all": 36,
+    "last_day": "2026-11-24"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "nb.open",
+    "n_30d": 6,
+    "n_all": 19,
+    "last_day": "2026-11-23"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "story.open",
+    "n_30d": 0,
+    "n_all": 20,
+    "last_day": "2026-10-05"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "chest.open",
+    "n_30d": 0,
+    "n_all": 15,
+    "last_day": "2026-10-30"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "poke",
+    "n_30d": 7,
+    "n_all": 25,
+    "last_day": "2026-12-05"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "plan.shift",
+    "n_30d": 3,
+    "n_all": 7,
+    "last_day": "2026-11-21"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000002",
+    "key": "voice.play",
+    "n_30d": 3,
+    "n_all": 3,
+    "last_day": "2026-11-20"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "app.open",
+    "n_30d": 23,
+    "n_all": 126,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "go.home",
+    "n_30d": 15,
+    "n_all": 50,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "rd.open",
+    "n_30d": 11,
+    "n_all": 70,
+    "last_day": "2026-12-07"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "mj.open",
+    "n_30d": 21,
+    "n_all": 51,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "sess.new",
+    "n_30d": 8,
+    "n_all": 28,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "quests.open",
+    "n_30d": 8,
+    "n_all": 28,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "go.circle",
+    "n_30d": 12,
+    "n_all": 71,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "rd.scroll",
+    "n_30d": 15,
+    "n_all": 75,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "rd.paged",
+    "n_30d": 14,
+    "n_all": 69,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "rd.spread",
+    "n_30d": 11,
+    "n_all": 51,
+    "last_day": "2026-12-04"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "ink.on",
+    "n_30d": 5,
+    "n_all": 44,
+    "last_day": "2026-12-02"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "rx",
+    "n_30d": 2,
+    "n_all": 41,
+    "last_day": "2026-11-26"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "rx.line",
+    "n_30d": 4,
+    "n_all": 37,
+    "last_day": "2026-12-07"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "pic.view",
+    "n_30d": 7,
+    "n_all": 44,
+    "last_day": "2026-12-05"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "sess.going",
+    "n_30d": 5,
+    "n_all": 16,
+    "last_day": "2026-11-29"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "chest.open",
+    "n_30d": 0,
+    "n_all": 12,
+    "last_day": "2026-11-04"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "go.me",
+    "n_30d": 12,
+    "n_all": 61,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "throw",
+    "n_30d": 2,
+    "n_all": 21,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "note.new",
+    "n_30d": 16,
+    "n_all": 63,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "pic.send",
+    "n_30d": 9,
+    "n_all": 35,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "go.books",
+    "n_30d": 22,
+    "n_all": 85,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "toc.open",
+    "n_30d": 10,
+    "n_all": 68,
+    "last_day": "2026-12-07"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "focus.start",
+    "n_30d": 13,
+    "n_all": 29,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "hd.add",
+    "n_30d": 11,
+    "n_all": 36,
+    "last_day": "2026-11-29"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "mj.send",
+    "n_30d": 5,
+    "n_all": 47,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "nb.open",
+    "n_30d": 6,
+    "n_all": 9,
+    "last_day": "2026-11-18"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "poke",
+    "n_30d": 2,
+    "n_all": 24,
+    "last_day": "2026-12-04"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "exp.run",
+    "n_30d": 1,
+    "n_all": 8,
+    "last_day": "2026-11-18"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "story.open",
+    "n_30d": 3,
+    "n_all": 12,
+    "last_day": "2026-12-05"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "plan.shift",
+    "n_30d": 0,
+    "n_all": 8,
+    "last_day": "2026-11-05"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "voice.send",
+    "n_30d": 3,
+    "n_all": 6,
+    "last_day": "2026-12-07"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000003",
+    "key": "voice.play",
+    "n_30d": 0,
+    "n_all": 4,
+    "last_day": "2026-10-18"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "app.open",
+    "n_30d": 57,
+    "n_all": 177,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "go.home",
+    "n_30d": 36,
+    "n_all": 112,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "go.books",
+    "n_30d": 29,
+    "n_all": 102,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "go.circle",
+    "n_30d": 36,
+    "n_all": 119,
+    "last_day": "2026-12-07"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "rd.open",
+    "n_30d": 21,
+    "n_all": 91,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "rd.scroll",
+    "n_30d": 36,
+    "n_all": 93,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "hd.add",
+    "n_30d": 26,
+    "n_all": 76,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "rx",
+    "n_30d": 17,
+    "n_all": 77,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "mj.open",
+    "n_30d": 20,
+    "n_all": 67,
+    "last_day": "2026-12-06"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "pic.view",
+    "n_30d": 17,
+    "n_all": 61,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "sess.new",
+    "n_30d": 21,
+    "n_all": 53,
+    "last_day": "2026-12-07"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "rd.spread",
+    "n_30d": 24,
+    "n_all": 87,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "note.new",
+    "n_30d": 18,
+    "n_all": 90,
+    "last_day": "2026-12-07"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "quests.open",
+    "n_30d": 11,
+    "n_all": 27,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "go.me",
+    "n_30d": 38,
+    "n_all": 99,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "toc.open",
+    "n_30d": 29,
+    "n_all": 94,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "ink.on",
+    "n_30d": 22,
+    "n_all": 60,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "focus.start",
+    "n_30d": 17,
+    "n_all": 63,
+    "last_day": "2026-12-06"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "pic.send",
+    "n_30d": 18,
+    "n_all": 47,
+    "last_day": "2026-12-07"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "nb.open",
+    "n_30d": 6,
+    "n_all": 23,
+    "last_day": "2026-12-07"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "poke",
+    "n_30d": 6,
+    "n_all": 32,
+    "last_day": "2026-11-28"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "chest.open",
+    "n_30d": 15,
+    "n_all": 32,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "rd.paged",
+    "n_30d": 16,
+    "n_all": 83,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "rx.line",
+    "n_30d": 20,
+    "n_all": 81,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "mj.send",
+    "n_30d": 13,
+    "n_all": 49,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "sess.going",
+    "n_30d": 17,
+    "n_all": 32,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "throw",
+    "n_30d": 8,
+    "n_all": 26,
+    "last_day": "2026-12-07"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "story.open",
+    "n_30d": 8,
+    "n_all": 14,
+    "last_day": "2026-12-06"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "voice.send",
+    "n_30d": 3,
+    "n_all": 6,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "plan.shift",
+    "n_30d": 6,
+    "n_all": 10,
+    "last_day": "2026-12-03"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "exp.run",
+    "n_30d": 5,
+    "n_all": 10,
+    "last_day": "2026-11-22"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000004",
+    "key": "voice.play",
+    "n_30d": 0,
+    "n_all": 3,
+    "last_day": "2026-11-01"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "go.books",
+    "n_30d": 5,
+    "n_all": 31,
+    "last_day": "2026-11-26"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "go.circle",
+    "n_30d": 6,
+    "n_all": 29,
+    "last_day": "2026-12-03"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "rx",
+    "n_30d": 7,
+    "n_all": 19,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "rx.line",
+    "n_30d": 8,
+    "n_all": 21,
+    "last_day": "2026-11-26"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "mj.send",
+    "n_30d": 5,
+    "n_all": 11,
+    "last_day": "2026-11-26"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "rd.open",
+    "n_30d": 5,
+    "n_all": 16,
+    "last_day": "2026-12-01"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "rd.scroll",
+    "n_30d": 5,
+    "n_all": 21,
+    "last_day": "2026-12-01"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "hd.add",
+    "n_30d": 2,
+    "n_all": 25,
+    "last_day": "2026-11-22"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "pic.send",
+    "n_30d": 1,
+    "n_all": 18,
+    "last_day": "2026-11-22"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "poke",
+    "n_30d": 3,
+    "n_all": 17,
+    "last_day": "2026-11-24"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "go.home",
+    "n_30d": 5,
+    "n_all": 32,
+    "last_day": "2026-11-24"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "go.me",
+    "n_30d": 8,
+    "n_all": 23,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "rd.paged",
+    "n_30d": 9,
+    "n_all": 36,
+    "last_day": "2026-11-24"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "ink.on",
+    "n_30d": 5,
+    "n_all": 18,
+    "last_day": "2026-12-03"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "story.open",
+    "n_30d": 0,
+    "n_all": 8,
+    "last_day": "2026-10-23"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "app.open",
+    "n_30d": 16,
+    "n_all": 45,
+    "last_day": "2026-12-01"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "focus.start",
+    "n_30d": 7,
+    "n_all": 20,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "sess.going",
+    "n_30d": 0,
+    "n_all": 7,
+    "last_day": "2026-10-13"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "note.new",
+    "n_30d": 1,
+    "n_all": 11,
+    "last_day": "2026-12-03"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "mj.open",
+    "n_30d": 4,
+    "n_all": 16,
+    "last_day": "2026-12-03"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "quests.open",
+    "n_30d": 3,
+    "n_all": 9,
+    "last_day": "2026-12-03"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "nb.open",
+    "n_30d": 4,
+    "n_all": 12,
+    "last_day": "2026-12-03"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "rd.spread",
+    "n_30d": 9,
+    "n_all": 25,
+    "last_day": "2026-12-01"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "sess.new",
+    "n_30d": 2,
+    "n_all": 6,
+    "last_day": "2026-11-21"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "voice.play",
+    "n_30d": 0,
+    "n_all": 5,
+    "last_day": "2026-10-30"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "toc.open",
+    "n_30d": 9,
+    "n_all": 15,
+    "last_day": "2026-12-05"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "pic.view",
+    "n_30d": 2,
+    "n_all": 10,
+    "last_day": "2026-11-22"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "exp.run",
+    "n_30d": 4,
+    "n_all": 10,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "chest.open",
+    "n_30d": 0,
+    "n_all": 3,
+    "last_day": "2026-10-11"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000005",
+    "key": "throw",
+    "n_30d": 1,
+    "n_all": 3,
+    "last_day": "2026-12-03"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "note.new",
+    "n_30d": 1,
+    "n_all": 8,
+    "last_day": "2026-11-24"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "plan.shift",
+    "n_30d": 1,
+    "n_all": 3,
+    "last_day": "2026-12-06"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "go.books",
+    "n_30d": 7,
+    "n_all": 14,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "go.me",
+    "n_30d": 4,
+    "n_all": 15,
+    "last_day": "2026-12-01"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "rd.paged",
+    "n_30d": 2,
+    "n_all": 13,
+    "last_day": "2026-11-26"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "hd.add",
+    "n_30d": 6,
+    "n_all": 13,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "mj.open",
+    "n_30d": 0,
+    "n_all": 10,
+    "last_day": "2026-11-02"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "mj.send",
+    "n_30d": 3,
+    "n_all": 8,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "pic.send",
+    "n_30d": 3,
+    "n_all": 4,
+    "last_day": "2026-11-28"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "go.circle",
+    "n_30d": 5,
+    "n_all": 15,
+    "last_day": "2026-12-01"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "sess.going",
+    "n_30d": 2,
+    "n_all": 5,
+    "last_day": "2026-12-01"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "exp.run",
+    "n_30d": 0,
+    "n_all": 2,
+    "last_day": "2026-10-03"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "story.open",
+    "n_30d": 2,
+    "n_all": 11,
+    "last_day": "2026-12-01"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "go.home",
+    "n_30d": 4,
+    "n_all": 9,
+    "last_day": "2026-11-24"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "rd.open",
+    "n_30d": 6,
+    "n_all": 9,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "rd.scroll",
+    "n_30d": 3,
+    "n_all": 15,
+    "last_day": "2026-12-06"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "toc.open",
+    "n_30d": 2,
+    "n_all": 6,
+    "last_day": "2026-11-28"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "ink.on",
+    "n_30d": 12,
+    "n_all": 16,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "app.open",
+    "n_30d": 4,
+    "n_all": 8,
+    "last_day": "2026-12-06"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "sess.new",
+    "n_30d": 3,
+    "n_all": 6,
+    "last_day": "2026-12-01"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "throw",
+    "n_30d": 0,
+    "n_all": 9,
+    "last_day": "2026-11-02"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "quests.open",
+    "n_30d": 3,
+    "n_all": 6,
+    "last_day": "2026-11-28"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "rd.spread",
+    "n_30d": 7,
+    "n_all": 16,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "rx",
+    "n_30d": 0,
+    "n_all": 3,
+    "last_day": "2026-11-02"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "rx.line",
+    "n_30d": 7,
+    "n_all": 10,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "pic.view",
+    "n_30d": 5,
+    "n_all": 5,
+    "last_day": "2026-11-28"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "poke",
+    "n_30d": 3,
+    "n_all": 3,
+    "last_day": "2026-11-11"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000006",
+    "key": "focus.start",
+    "n_30d": 4,
+    "n_all": 4,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "app.open",
+    "n_30d": 33,
+    "n_all": 47,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "go.circle",
+    "n_30d": 14,
+    "n_all": 18,
+    "last_day": "2026-11-29"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "rd.open",
+    "n_30d": 2,
+    "n_all": 6,
+    "last_day": "2026-11-30"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "rd.scroll",
+    "n_30d": 9,
+    "n_all": 15,
+    "last_day": "2026-12-04"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "note.new",
+    "n_30d": 12,
+    "n_all": 20,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "mj.send",
+    "n_30d": 8,
+    "n_all": 15,
+    "last_day": "2026-12-02"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "throw",
+    "n_30d": 2,
+    "n_all": 8,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "go.home",
+    "n_30d": 14,
+    "n_all": 25,
+    "last_day": "2026-12-06"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "hd.add",
+    "n_30d": 13,
+    "n_all": 21,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "chest.open",
+    "n_30d": 0,
+    "n_all": 4,
+    "last_day": "2026-11-01"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "go.books",
+    "n_30d": 6,
+    "n_all": 17,
+    "last_day": "2026-11-27"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "rd.paged",
+    "n_30d": 8,
+    "n_all": 18,
+    "last_day": "2026-12-04"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "ink.on",
+    "n_30d": 7,
+    "n_all": 20,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "focus.start",
+    "n_30d": 11,
+    "n_all": 18,
+    "last_day": "2026-12-02"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "rx",
+    "n_30d": 11,
+    "n_all": 16,
+    "last_day": "2026-12-04"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "go.me",
+    "n_30d": 8,
+    "n_all": 9,
+    "last_day": "2026-11-30"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "rx.line",
+    "n_30d": 9,
+    "n_all": 15,
+    "last_day": "2026-12-02"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "mj.open",
+    "n_30d": 9,
+    "n_all": 13,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "sess.new",
+    "n_30d": 5,
+    "n_all": 12,
+    "last_day": "2026-11-27"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "nb.open",
+    "n_30d": 1,
+    "n_all": 3,
+    "last_day": "2026-11-30"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "toc.open",
+    "n_30d": 5,
+    "n_all": 11,
+    "last_day": "2026-12-06"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "pic.view",
+    "n_30d": 2,
+    "n_all": 3,
+    "last_day": "2026-12-04"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "sess.going",
+    "n_30d": 3,
+    "n_all": 5,
+    "last_day": "2026-12-06"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "rd.spread",
+    "n_30d": 8,
+    "n_all": 14,
+    "last_day": "2026-11-27"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "pic.send",
+    "n_30d": 4,
+    "n_all": 6,
+    "last_day": "2026-11-30"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "poke",
+    "n_30d": 2,
+    "n_all": 4,
+    "last_day": "2026-11-27"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "story.open",
+    "n_30d": 3,
+    "n_all": 3,
+    "last_day": "2026-11-15"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "voice.send",
+    "n_30d": 1,
+    "n_all": 1,
+    "last_day": "2026-11-26"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "exp.run",
+    "n_30d": 4,
+    "n_all": 4,
+    "last_day": "2026-11-27"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "voice.play",
+    "n_30d": 3,
+    "n_all": 3,
+    "last_day": "2026-11-28"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000007",
+    "key": "plan.shift",
+    "n_30d": 1,
+    "n_all": 1,
+    "last_day": "2026-11-29"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "app.open",
+    "n_30d": 36,
+    "n_all": 47,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "go.home",
+    "n_30d": 18,
+    "n_all": 30,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "go.circle",
+    "n_30d": 22,
+    "n_all": 30,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "go.me",
+    "n_30d": 26,
+    "n_all": 34,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "rd.paged",
+    "n_30d": 10,
+    "n_all": 12,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "toc.open",
+    "n_30d": 9,
+    "n_all": 14,
+    "last_day": "2026-12-07"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "mj.open",
+    "n_30d": 9,
+    "n_all": 12,
+    "last_day": "2026-12-01"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "throw",
+    "n_30d": 8,
+    "n_all": 10,
+    "last_day": "2026-12-04"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "go.books",
+    "n_30d": 22,
+    "n_all": 29,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "hd.add",
+    "n_30d": 12,
+    "n_all": 19,
+    "last_day": "2026-12-01"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "ink.on",
+    "n_30d": 4,
+    "n_all": 8,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "rx",
+    "n_30d": 10,
+    "n_all": 16,
+    "last_day": "2026-12-04"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "rd.open",
+    "n_30d": 6,
+    "n_all": 12,
+    "last_day": "2026-11-29"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "rd.scroll",
+    "n_30d": 14,
+    "n_all": 19,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "note.new",
+    "n_30d": 5,
+    "n_all": 11,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "focus.start",
+    "n_30d": 12,
+    "n_all": 15,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "mj.send",
+    "n_30d": 9,
+    "n_all": 16,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "sess.going",
+    "n_30d": 3,
+    "n_all": 9,
+    "last_day": "2026-11-21"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "rd.spread",
+    "n_30d": 13,
+    "n_all": 19,
+    "last_day": "2026-12-07"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "pic.send",
+    "n_30d": 6,
+    "n_all": 9,
+    "last_day": "2026-12-01"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "poke",
+    "n_30d": 0,
+    "n_all": 3,
+    "last_day": "2026-11-05"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "story.open",
+    "n_30d": 0,
+    "n_all": 3,
+    "last_day": "2026-11-05"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "rx.line",
+    "n_30d": 8,
+    "n_all": 9,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "voice.send",
+    "n_30d": 1,
+    "n_all": 4,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "pic.view",
+    "n_30d": 8,
+    "n_all": 12,
+    "last_day": "2026-12-04"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "chest.open",
+    "n_30d": 6,
+    "n_all": 6,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "exp.run",
+    "n_30d": 5,
+    "n_all": 5,
+    "last_day": "2026-11-28"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "plan.shift",
+    "n_30d": 3,
+    "n_all": 3,
+    "last_day": "2026-11-11"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "nb.open",
+    "n_30d": 6,
+    "n_all": 6,
+    "last_day": "2026-11-23"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "sess.new",
+    "n_30d": 10,
+    "n_all": 10,
+    "last_day": "2026-11-29"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000008",
+    "key": "quests.open",
+    "n_30d": 7,
+    "n_all": 7,
+    "last_day": "2026-12-09"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000009",
+    "key": "app.open",
+    "n_30d": 6,
+    "n_all": 6,
+    "last_day": "2026-11-24"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000009",
+    "key": "rd.scroll",
+    "n_30d": 2,
+    "n_all": 2,
+    "last_day": "2026-11-24"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000009",
+    "key": "note.new",
+    "n_30d": 5,
+    "n_all": 5,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000009",
+    "key": "mj.open",
+    "n_30d": 2,
+    "n_all": 2,
+    "last_day": "2026-12-03"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000009",
+    "key": "exp.run",
+    "n_30d": 1,
+    "n_all": 1,
+    "last_day": "2026-12-05"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000009",
+    "key": "toc.open",
+    "n_30d": 2,
+    "n_all": 2,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000009",
+    "key": "ink.on",
+    "n_30d": 3,
+    "n_all": 3,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000009",
+    "key": "rx",
+    "n_30d": 2,
+    "n_all": 2,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000009",
+    "key": "mj.send",
+    "n_30d": 1,
+    "n_all": 1,
+    "last_day": "2026-12-08"
+   },
+   {
+    "uid": "00000000-0000-4000-8000-000000000009",
+    "key": "sess.new",
+    "n_30d": 3,
+    "n_all": 3,
+    "last_day": "2026-12-08"
+   }
+  ],
+  "limits": [
+   {
+    "db_bytes": 400556032,
+    "storage": {
+     "books": 417333248,
+     "pics": 42991616,
+     "voice": 9961472
+    },
+    "auth_users": 12,
+    "mau": 12,
+    "emails_1h": 2,
+    "emails_24h": 11,
+    "last_write": "2026-12-09T06:30:00.000Z"
+   }
+  ],
+  "retention": [
+   {
+    "cohort_week": "2026-10-17",
+    "signed_up": 1,
+    "active_w1": 1,
+    "active_w2": 0,
+    "active_w4": 1
+   },
+   {
+    "cohort_week": "2026-10-24",
+    "signed_up": 0,
+    "active_w1": 0,
+    "active_w2": 0,
+    "active_w4": 0
+   },
+   {
+    "cohort_week": "2026-10-31",
+    "signed_up": 2,
+    "active_w1": 1,
+    "active_w2": 0,
+    "active_w4": 0
+   },
+   {
+    "cohort_week": "2026-11-07",
+    "signed_up": 0,
+    "active_w1": 0,
+    "active_w2": 0,
+    "active_w4": 0
+   },
+   {
+    "cohort_week": "2026-11-14",
+    "signed_up": 1,
+    "active_w1": 1,
+    "active_w2": 0,
+    "active_w4": null
+   },
+   {
+    "cohort_week": "2026-11-21",
+    "signed_up": 1,
+    "active_w1": 1,
+    "active_w2": 1,
+    "active_w4": null
+   },
+   {
+    "cohort_week": "2026-11-28",
+    "signed_up": 2,
+    "active_w1": 1,
+    "active_w2": null,
+    "active_w4": null
+   },
+   {
+    "cohort_week": "2026-12-05",
+    "signed_up": 1,
+    "active_w1": null,
+    "active_w2": null,
+    "active_w4": null
+   }
+  ],
+  "migrations": [
+   {
+    "name": "20261029000000_author_guard.sql",
+    "applied_at": "2026-10-30T14:30:00.000Z"
+   },
+   {
+    "name": "20261029120000_owner_guard.sql",
+    "applied_at": "2026-11-04T14:30:00.000Z"
+   },
+   {
+    "name": "20261030000000_shelf_books.sql",
+    "applied_at": "2026-11-09T14:30:00.000Z"
+   },
+   {
+    "name": "20261204000000_pics.sql",
+    "applied_at": "2026-11-14T14:30:00.000Z"
+   },
+   {
+    "name": "20261204120000_voice.sql",
+    "applied_at": "2026-11-19T14:30:00.000Z"
+   },
+   {
+    "name": "20261208000000_pics_owner_free.sql",
+    "applied_at": "2026-11-24T14:30:00.000Z"
+   },
+   {
+    "name": "20261209000000_usage.sql",
+    "applied_at": "2026-11-29T14:30:00.000Z"
+   }
+  ]
+ },
+ "github": {
+  "ok": true,
+  "source": "sample",
+  "runs": {
+   "pages": {
+    "status": "completed",
+    "conclusion": "success",
+    "at": "2026-12-09T04:30:00.000Z",
+    "url": "https://github.com/example/naqra-sawa/actions/runs/101",
+    "branch": "main",
+    "event": "push"
+   },
+   "android": {
+    "status": "completed",
+    "conclusion": "failure",
+    "at": "2026-12-09T04:30:00.000Z",
+    "url": "https://github.com/example/naqra-sawa/actions/runs/102",
+    "branch": "main",
+    "event": "push"
+   },
+   "migrate": {
+    "status": "completed",
+    "conclusion": "success",
+    "at": "2026-12-08T07:30:00.000Z",
+    "url": "https://github.com/example/naqra-sawa/actions/runs/103",
+    "branch": "main",
+    "event": "push"
+   },
+   "keep-signing-key": {
+    "status": "completed",
+    "conclusion": "success",
+    "at": "2026-12-08T03:30:00.000Z",
+    "url": "https://github.com/example/naqra-sawa/actions/runs/104",
+    "branch": "main",
+    "event": "push"
+   }
+  },
+  "signing_last_success": "2026-12-08T03:30:00.000Z",
+  "release": {
+   "tag": "android-latest",
+   "at": "2026-12-07T07:30:00.000Z",
+   "apk_bytes": 10276044.8,
+   "url": "https://github.com/example/naqra-sawa/releases/tag/android-latest"
+  },
+  "migration_files": [
+   "20261029000000_author_guard.sql",
+   "20261029120000_owner_guard.sql",
+   "20261030000000_shelf_books.sql",
+   "20261204000000_pics.sql",
+   "20261204120000_voice.sql",
+   "20261208000000_pics_owner_free.sql",
+   "20261209000000_usage.sql",
+   "20261210000000_report.sql"
+  ],
+  "migration_source": "sample"
+ }
+}

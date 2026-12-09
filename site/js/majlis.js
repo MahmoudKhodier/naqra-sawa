@@ -516,6 +516,7 @@
     let bid = b && typeof b === 'object' ? b.id : b ? String(b) : '';
     if (bid === '_c' || bid === '_all') bid = '';
     if (bid && D.isPrivate(bid)) return; // a private book has no «المجلس»
+    if (A.Use) A.Use.hit('mj.open');
     if (bid && !bookOk(bid)) bid = '';
     let w = '', p = 0;
     if (ch && typeof ch === 'object') {

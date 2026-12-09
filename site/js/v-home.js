@@ -1283,7 +1283,7 @@
     if (n) h.querySelector('b').appendChild(n);
     if (r) h.insertBefore(r, h.querySelector('[data-close]'));
   };
-  V.actions.quests = () => V.sheet({
+  V.actions.quests = () => (A.Use && A.Use.hit('quests.open'), V.sheet({
     title: L('مهام النهارده', "Today's quests", 'مهام اليوم'),
     html: questsBlock(),
     onMount: (body, api) => questsHead(api),
@@ -1291,7 +1291,7 @@
       body.innerHTML = questsBlock();
       questsHead(api);
     },
-  });
+  }));
 
   V.actions.who = (a) => {
     const uid = a.dataset.uid;

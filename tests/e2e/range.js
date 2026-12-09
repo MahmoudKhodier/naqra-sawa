@@ -475,8 +475,9 @@ const openRange = async (p, id) => {
       // محمود: 33 + 10 of 108
       const mine = await a.evaluate((id) => Math.round(window.A.G.readPct(window.A.S.books.get(id), window.A.D.prog(id)) * 100), bookId);
       assert(mine === 40, 'محمود ' + mine);
-      // the forecast and «فهرس كامل» count the book's own pages
-      const fc = await a.evaluate((id) => { const { G, S } = window.A; const b = S.books.get(id); return { sp: G.span(b), idx: G.indexedToEnd(b, [{ page: 30 }, { page: 60 }, { page: 88 }]), idx0: G.indexedToEnd(Object.assign({}, b, { range: null }), [{ page: 30 }, { page: 60 }, { page: 88 }]) }; }, bookId);
+      // the forecast and «فهرس كامل» count the book's own pages (only the headings given here: the reader may have
+      // filled the book's contents from the file by now, and those would close every gap)
+      const fc = await a.evaluate((id) => { const { G, S } = window.A; const b = S.books.get(id), nt = Object.assign({}, b, { toc: [] }); return { sp: G.span(b), idx: G.indexedToEnd(nt, [{ page: 30 }, { page: 60 }, { page: 88 }]), idx0: G.indexedToEnd(Object.assign({}, nt, { range: null }), [{ page: 30 }, { page: 60 }, { page: 88 }]) }; }, bookId);
       assert(fc.sp.from === 8 && fc.sp.to === 115 && fc.sp.n === 108 && fc.idx && !fc.idx0, 'span / index: ' + JSON.stringify(fc));
       return `${t}; race ${lane}`;
     });

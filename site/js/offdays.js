@@ -112,6 +112,7 @@
       moved++;
       await D.update(`books/${b.id}`, { wirds: r }).catch(() => {});
     }
+    if (A.Use) A.Use.hit('off.set');
     D.set(`offs/${D.newId()}`, Object.assign({ by: S.me, at: U.nowIso() }, news)).catch(() => {});
     if (A.Remind && A.Remind.reschedule) A.Remind.reschedule();
     savedToast(news, moved);
@@ -133,6 +134,7 @@
     }
     // a plan line for older apps (see Off.text); this app reads `what` as the book's day off
     const n = { by: S.me, at: U.nowIso(), b: b.id, kind: 'plan', what: Object.assign({ k: 'off' }, news) };
+    if (A.Use) A.Use.hit('off.set');
     D.set(`offs/${D.newId()}`, n).catch(() => {});
     if (A.Remind && A.Remind.reschedule) A.Remind.reschedule();
     savedToast(n, r ? 1 : 0);

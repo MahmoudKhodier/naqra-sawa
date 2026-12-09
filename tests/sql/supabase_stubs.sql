@@ -83,9 +83,18 @@ end $$;
 create schema auth authorization supabase_auth_admin;
 grant usage on schema auth to postgres, anon, authenticated, service_role;
 
+-- id and email, plus the times Supabase keeps that the report schema reads (20261210000000_report.sql)
 create table auth.users (
-  id    uuid primary key,
-  email text
+  id                       uuid primary key,
+  email                    text,
+  created_at               timestamptz default now(),
+  updated_at               timestamptz default now(),
+  last_sign_in_at          timestamptz,
+  email_confirmed_at       timestamptz,
+  confirmation_sent_at     timestamptz,
+  recovery_sent_at         timestamptz,
+  email_change_sent_at     timestamptz,
+  reauthentication_sent_at timestamptz
 );
 alter table auth.users owner to supabase_auth_admin;
 grant all on auth.users to postgres;          -- lets postgres reference / read it

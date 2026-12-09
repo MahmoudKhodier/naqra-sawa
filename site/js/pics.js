@@ -681,6 +681,7 @@
     });
     TRAY.delete(key);
     V.render();
+    if (A.Use) A.Use.hit('pic.send');
     return true;
   };
 
@@ -886,6 +887,7 @@
   };
   Pics.view = (list, start = 0) => {
     let i = start;
+    if (A.Use) A.Use.hit('pic.view');
     const rtl = document.documentElement.dir === 'rtl';
     const wrap = document.createElement('div');
     wrap.className = 'pxv';
@@ -1740,6 +1742,7 @@
     if (stop === 'unsure')
       U.toast(mine ? L('مش متأكد إن الصورة اتحفظت. افتح «صوري» تاني لما النت يرجع.', "Not sure the picture was saved. Open My pictures again once you're back online.", 'لست متأكدًا من حفظ الصورة. افتح «صوري» مرة أخرى حين يعود الاتصال.') : L('مش متأكد إن الصورة اتحفظت. بص على «الصور» لما النت يرجع.', "Not sure the picture was saved. Check Pictures once you're back online.", 'لست متأكدًا من حفظ الصورة. تحقّق من «الصور» حين يعود الاتصال.'), 'warn');
     else if (stop) U.toast(stop, 'warn');
+    if (n && A.Use) A.Use.hit('pic.send');
     if (n) U.toast(L(`اتحفظ ${L.count(n, 'picture')} ✓`, `${n === 1 ? 'Picture' : n + ' pictures'} saved ✓`, `حُفظ ${L.count(n, 'picture')} ✓`));
     return n;
   };

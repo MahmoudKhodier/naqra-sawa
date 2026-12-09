@@ -1466,6 +1466,7 @@
   V.memoryBook = (bookId) => {
     const b = D.book(bookId);
     if (!b) return;
+    if (A.Use) A.Use.hit('exp.memory');
     let busy = false;
     V.sheet({
       title: `${icon('trophy')} ${L('ذكرى الكتاب', 'A keepsake of the book', 'ذكرى الكتاب')}`,
@@ -1661,6 +1662,7 @@
           } else if (q('[data-copytext]')) {
             const gg = gather(o);
             const ok = await U.copy(asText(groups(gg.notes, o, gg.ink, gg.pics, gg.aud), o));
+            if (ok && A.Use) A.Use.hit('exp.run');
             return U.toast(ok ? L('اتنسخ ✓ — الصقه في أي مكان', 'Copied ✓ — paste it anywhere', 'نُسخ ✓ — الصقه في أي مكان') : L('مقدرتش أنسخ', "Couldn't copy", 'تعذّر النسخ'), ok ? '' : 'warn');
           } else if (q('[data-run]')) return run();
           else return;
@@ -1674,12 +1676,14 @@
         const run = async () => {
           if (o.fmt === 'file') {
             api.close();
+            if (A.Use) A.Use.hit('exp.run');
             return V.download(key);
           }
           const gg = gather(o);
           const gp = picsFor(o.fmt, gg.pics); // the report draws the pinned ones; the book-with-notes PDF none
           const ga = audFmt(o.fmt) ? gg.aud : []; // the book with its notes carries no voice notes
           if (!gg.notes.length && !gg.ink.length && !gp.length && !ga.length && !sessIn(o).length) return;
+          if (A.Use) A.Use.hit('exp.run');
           busy = true;
           el.classList.add('busy');
           const gs = groups(gg.notes, o, gg.ink, gp, ga);
@@ -1725,6 +1729,7 @@
     return V.importFile(f, opts);
   };
   V.importFile = async (f, opts = {}) => {
+    if (A.Use) A.Use.hit('imp.notes');
     let txt = '';
     try {
       txt = await f.text();

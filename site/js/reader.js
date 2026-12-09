@@ -385,6 +385,8 @@
     st.browsing = noteVisit ? start !== st.front : start > st.front + 2 || start < st.front - 1;
     browseUi();
     chrome();
+    // the usage counter (usage.js): a book opened, and the way it opened in (rd.scroll / rd.paged / rd.spread)
+    if (A.Use) A.Use.hit('rd.open'), A.Use.hit('rd.' + st.way);
     // the file's own contents (its outline), once, for «الفهرس»
     if (!book.toc) setTimeout(() => st && st.bookId === bookId && !st.book.toc && tocList(), 2500);
     D.presence({ b: bookId, p: start });
@@ -3561,6 +3563,7 @@
       });
     }
     st.rxPop = p + ':' + k;
+    if (A.Use) A.Use.hit('rx.line');
     await D.set(`reacts/${id}`, { b: st.bookId, page: p, y: r4(k / RX_LINES), e, by: S.me, at: U.nowIso() }).catch(() => U.toast(L('ماتحفظش، جرّب تاني', "Didn't save — try again", 'لم يُحفظ، حاول مجددًا'), 'warn'));
   }
 
@@ -5063,6 +5066,7 @@
   /* The book's panel: «الفهرس» (heads.js), «علاماتي» and «الملاحظات». */
   R.showContents = async () => {
     if (!st) return;
+    if (A.Use) A.Use.hit('toc.open');
     st.ptab = 'toc';
     U.store.set('rdPtab', 'toc');
     if (!st.panel) togglePanel(true);
@@ -5493,6 +5497,7 @@
 
   function focusStart(mins, goal) {
     if (!st) return;
+    if (A.Use) A.Use.hit('focus.start');
     hideOffer();
     hideOrient();
     if (st.mode !== 'none') setMode(st.mode);
