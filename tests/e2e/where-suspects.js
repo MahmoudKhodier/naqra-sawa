@@ -264,7 +264,7 @@ const planOf = (size, ends) =>
       assert(after.place && after.place.p === 10 && sv.place && sv.place.p === 10, 'the place: ' + said);
       assert(today.p === 11 && today.t.includes('كمّل من ص ١١'), 'Today: ' + said);
       // still the place the mark wrote (bug 2: taking the mark off puts back what it replaced)
-      assert(after.place.mk === 1 && 'was' in after.place, 'the mark's place: ' + JSON.stringify(after.place));
+      assert(after.place.mk === 1 && 'was' in after.place, 'the place the mark wrote: ' + JSON.stringify(after.place));
       return said;
     }, ['books']);
 
@@ -277,9 +277,15 @@ const planOf = (size, ends) =>
       } finally {
         await b.evaluate(() => { window.A.V.confirm = window.__confirm0; });
       }
-      await until(b, 'the mark's place gone', (id) => !((window.A.S.priv.place || {})[id]), id);
+      await until(b, 'the place the mark wrote gone', (id) => !((window.A.S.priv.place || {})[id]), id);
       const after = await where(b, id);
       assert(after.myPlace === after.last && !(((await prog(b, id)).done || {}).w1), 'after: ' + JSON.stringify({ before: pr0, after }));
+      // marked again, for the steps after this one (their banners offer «خلّصته» on one portion only)
+      await T(1600);
+      await b.evaluate((id) => window.A.V.markWird(id, 'w1'), id);
+      await until(b, 'portion 1 done again', (id) => !!(((window.A.D.prog(id) || {}).done || {}).w1), id);
+      await T(800);
+      await closeAll(b);
       return `place ${pr0.place && pr0.place.p} → none, G.myPlace ${after.myPlace} (last ${after.last})`;
     }, ['s2']);
 
