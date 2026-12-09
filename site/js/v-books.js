@@ -2444,7 +2444,8 @@
       return `<section class="mylib${open ? ' open' : ''}" id="mylib" aria-label="${name}">
         <button type="button" class="my-tile" data-act="my-fold" aria-expanded="${open}" aria-controls="my-panel" aria-label="${name}">${icon('lock')}<b>${L('كتبي لوحدي', 'My own books', 'كتبي وحدي')}</b>${list.length ? `<small class="cnt">${L.num(list.length)}</small>` : ''}${icon('down', 'my-chev')}</button>
         <div class="my-panel" id="my-panel"${open ? '' : ' hidden'}>
-          <div class="my-top"><p>${L('ليك لوحدك: الملف على موبايلك، ومحدش في الحلقة بيشوفه. صفحاته بتتحسب في سلسلتك.', 'Only yours: the file stays on your phone and nobody in the circle sees it. Its pages count for your streak.', 'لك وحدك: الملف على هاتفك، ولا يراه أحد في الحلقة. وتُحسب صفحاته في سلسلتك.')}</p>${add}</div>
+          ${/* ui-text me-r1-8: the help line only while the panel is empty (it opens by itself once there are books, and
+               said it on every visit); the add form keeps the full privacy note */ ''}<div class="my-top">${list.length ? '' : `<p>${L('الملف على موبايلك ومحدش في الحلقة بيشوفه. صفحاته بتتحسب في سلسلتك.', 'The file stays on your phone and nobody in the circle sees it. Its pages count for your streak.', 'الملف على هاتفك ولا يراه أحد في الحلقة. وتُحسب صفحاته في سلسلتك.')}</p>`}${add}</div>
           ${list.length ? `<ul class="my-list">${list.map(myRow).join('')}</ul>` : ''}
         </div>
       </section>`;
