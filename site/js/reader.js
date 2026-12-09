@@ -4351,17 +4351,17 @@
     const status = e && e.status;
     const msg =
       e && e.code === 'noparts' && st.priv
-        ? L('الملف على جهاز تاني: الكتاب ده بيتقري من ملف على الجهاز اللي ضفته منه. اختار نفس الملف من الموبايل ده وكمّل من مكانك.', 'The file is on another device: this book reads from a file on the device you added it from. Pick the same file on this phone and go on where you were.', 'الملف على جهاز آخر: يُقرأ هذا الكتاب من ملف على الجهاز الذي أضفته منه. اختر الملف نفسه على هذا الهاتف وتابع من مكانك.')
+        ? L('الملف على جهاز تاني. اختار نفس الملف من الموبايل ده.', 'The file is on another device. Pick the same file on this phone.', 'الملف على جهاز آخر. اختر الملف نفسه على هذا الهاتف.')
         : e && e.code === 'noparts'
-        ? L('الكتاب ده مالوش ملف مرفوع. افتح نسختك من جهازك.', 'This book has no uploaded file. Open your own copy.', 'لا يوجد ملف مرفوع لهذا الكتاب. افتح نسختك من جهازك.')
+        ? L('الكتاب ده مالوش ملف مرفوع', 'This book has no uploaded file', 'لا يوجد ملف مرفوع لهذا الكتاب')
         : status === 403 || status === 404 || status === 401
-          ? L('مش قادر أجيب ملف الكتاب. يمكن اتمسح من الحلقة — جرّب تاني أو افتح نسختك من جهازك.', "Couldn't fetch the book file. It may have been removed — try again or open your own copy.", 'تعذّر جلب ملف الكتاب. ربما لم يعد موجودًا في الحلقة — حاول مجددًا أو افتح نسختك من جهازك.')
-          : L('حصلت مشكلة وإحنا بنفتح الكتاب. اتأكد من النت وجرّب تاني، أو افتح نسختك من جهازك.', 'Something went wrong opening the book. Check your connection and retry, or open your own copy.', 'حدثت مشكلة أثناء فتح الكتاب. تأكد من اتصالك بالإنترنت وحاول مجددًا، أو افتح نسختك من جهازك.');
+          ? L('مش قادر أجيب ملف الكتاب. يمكن اتمسح.', "Couldn't fetch the book file. It may have been removed.", 'تعذّر جلب ملف الكتاب. ربما حُذف.')
+          : L('مش قادر أفتح الكتاب. اتأكد من النت.', "Couldn't open the book. Check your connection.", 'تعذّر فتح الكتاب. تأكد من اتصالك بالإنترنت.');
     el.innerHTML = `<div class="rd-load-card err"><span class="star8 rubric"></span><b>${msg}</b>
       <div class="row-btns"><button class="btn" data-act="retry">${L('جرّب تاني', 'Try again', 'حاول مجددًا')}</button>
       <label class="btn ghost">${U.icon('upload')}${st.priv ? L('اختار الملف تاني', 'Pick the file again', 'اختر الملف مرة أخرى') : L('افتح نسخة من جهازي', 'Open my copy')}<input type="file" id="rd-localfile" accept="application/pdf,.pdf" hidden></label>
       <button class="btn ghost" data-act="close">${L('رجوع', 'Back')}</button></div>
-      <small>${L('النسخة اللي هتفتحها لازم تكون نفس الكتاب بنفس عدد الصفحات عشان الملاحظات تيجي في مكانها.', 'Your copy must be the same edition (same page count) so notes land in the right place.', 'يجب أن تكون النسخة التي ستفتحها من الطبعة نفسها وبعدد الصفحات نفسه لتظهر الملاحظات في مكانها.')}</small></div>`;
+      <small>${L('نسختك لازم تكون نفس الطبعة، بنفس عدد الصفحات.', 'Your copy must be the same edition, with the same page count.', 'يجب أن تكون نسختك من الطبعة نفسها، بعدد الصفحات نفسه.')}</small></div>`;
   }
 
   async function useLocalFile(file) {
