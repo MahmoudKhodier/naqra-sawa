@@ -1085,6 +1085,7 @@
       V.restoreText(document.querySelector(`[data-send][data-key="${CSS.escape(f.dataset.key)}"] textarea`) || ta, text);
       return;
     }
+    if (A.Use) A.Use.hit('mj.send');
     if (untag && V.mjShown) V.mjShown(f.dataset.key, to);
     const box = document.getElementById('msgs-' + f.dataset.key);
     if (box) box.scrollTop = box.scrollHeight;
@@ -1461,6 +1462,7 @@
     } catch (e) {
       return false;
     }
+    if (what && what.k && A.Use) A.Use.hit('plan.' + what.k); // plan.shift / range / pages / extend / gap / replan (others dropped)
     const nid = D.newId();
     D.set(`offs/${nid}`, { by: S.me, kind: 'plan', b: b.id, what, end0: prev.length ? prev[prev.length - 1].due : '', end1: ws.length ? ws[ws.length - 1].due : '', at: U.nowIso() }).catch(() => {});
     undoPlan = Object.assign({ b: b.id, prev, mine: planKey(ws), nid, at: Date.now() }, rng ? { range: prevRange } : {});
@@ -2634,6 +2636,7 @@
   /* ---------- ask Claude ---------- */
   V.askPage = async (bookId, page) => {
     const b = S.books.get(bookId);
+    if (A.Use) A.Use.hit('ai.page');
     const presets = [
       [L('اشرحلي الصفحة دي ببساطة', 'Explain this page simply', 'اشرح لي هذه الصفحة ببساطة'), 'explain'],
       [L('لخّص الصفحة في نقط', 'Summarise the page in bullet points', 'لخّص الصفحة في نقاط'), 'sum'],
@@ -2707,6 +2710,7 @@
 
   V.askBook = (id) => {
     const b = S.books.get(id);
+    if (A.Use) A.Use.hit('ai.book');
     const w = G.groupCurrent(b);
     V.sheet({
       title: `${icon('claude')} ${L('أسئلة للنقاش', 'Discussion questions')}`,

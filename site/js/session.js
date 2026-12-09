@@ -126,6 +126,7 @@
     const v = +a.dataset.v === 1 ? 1 : 0;
     if (Ss.mine(s) === v) return;
     D.update('sessions/' + s.id, { going: { [S.me]: v } }).catch(() => {});
+    if (v === 1 && A.Use) A.Use.hit('sess.going');
     if (v === 1) U.toast(L('تمام! هنفكّرك قبلها بربع ساعة', "Great! We'll remind you 15 minutes before", 'حسنًا! سنذكّرك قبلها بربع ساعة'));
   };
 
@@ -201,6 +202,7 @@
             return;
           }
           api.close();
+          if (!old && A.Use) A.Use.hit('sess.new');
           U.toast(old ? L('اتعدّلت ✓', 'Updated ✓', 'عُدّلت ✓') : L('الجلسة اتعملت ✓ والحلقة هتشوفها في المجلس', 'Session made ✓ — the circle will see it in the Majlis', 'أُنشئت الجلسة ✓ وستراها الحلقة في المجلس'));
         });
       },

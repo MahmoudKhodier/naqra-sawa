@@ -511,6 +511,7 @@
   /* The sheet: the pictures (slide across when there are several), the size and the look right under them, and
      the rest folded away under «خيارات تانية». */
   V.storySheet = (n) => {
+    if (A.Use) A.Use.hit('story.open');
     let urls = [];
     let gen = 0;
     const book = D.book(n.b) || (n.xt ? { title: n.xt, author: n.xa || '' } : {});

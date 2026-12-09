@@ -719,6 +719,8 @@
     tools: () => [L('الأدوات بالعرض', 'Tools sideways', 'الأدوات أفقيًا'), L('التظليل والملاحظة والقلم ورقم الصفحة، لما الموبايل بالعرض.', 'Highlight, note, pen and the page box, when the phone is sideways.', 'التظليل والملاحظة والقلم ورقم الصفحة، حين يكون الهاتف أفقيًا.')],
     throws: () => [L('صحابي يرموا عليّا حاجات', 'Friends can throw things at me', 'يرمي أصدقائي عليّ أشياء'), L('بلونات وورد وحاجات تانية، بيدفعوها من الورقات اللي بيجمعوها.', 'Balloons, flowers and more, paid with the sheets they earn.', 'بالونات وورود وأشياء أخرى، يدفعون ثمنها من الأوراق التي يجمعونها.')],
     inbox: () => [L('إشعارات التشجيع والردود', 'Cheer and reply notifications', 'إشعارات التشجيع والردود'), L('بتوصلك حتى والتطبيق مقفول.', 'They reach you even when the app is closed.', 'تصلك حتى والتطبيق مغلق.')],
+    // the usage counter (usage.js)
+    usage: () => [L('ساعدنا نحسّن التطبيق', 'Help improve the app', 'ساعدنا في تحسين التطبيق'), [L('بنعرف منه إنت بتستخدم إيه في التطبيق وقد إيه، عشان نعرف نهتم بإيه.', 'It tells us which parts of the app you use and how often, so we know what to work on.', 'نعرف منه ما تستخدمه في التطبيق وكم مرة، لنعرف بماذا نهتم.'), L('بيتسجّل على حسابك، ومبيشوفش كلامك ولا ملاحظاتك ولا كتبك.', 'It is tied to your account and never sees your words, notes or books.', 'يُسجَّل على حسابك، ولا يرى كلامك ولا ملاحظاتك ولا كتبك.')]],
     msg: () => [L('إشعار برسايل المجلس', 'Majlis message notifications', 'إشعار برسائل المجلس'), L('من غير الكلام: كام رسالة جديدة وعن أنهي كتاب.', 'No words: just how many new messages, and about which book.', 'دون نص الرسائل: كم رسالة جديدة وعن أي كتاب.')],
   };
   const setHelp = (k) => `<button type="button" class="set-q" data-act="set-help" data-h="${k}" aria-label="${L('يعني إيه؟', 'What is this?', 'ما معنى هذا؟')}"><i aria-hidden="true">${L('؟', '?', '؟')}</i></button>`;
@@ -758,6 +760,7 @@
       ${navigator.vibrate ? `<div class="set-row"><span>${icon('vibrate')}${L('اهتزاز خفيف', 'Light vibration', 'اهتزاز خفيف')}</span><label class="switch"><input type="checkbox" id="set-haptics" ${U.store.get('haptics', true) ? 'checked' : ''}><i></i></label></div>` : ''}
       ${readingSettings()}
       ${V.extraSettings ? V.extraSettings() : ''}
+      ${A.Use ? `<div class="set-row"><span>${icon('hash')}${V.setName(L('ساعدنا نحسّن التطبيق', 'Help improve the app', 'ساعدنا في تحسين التطبيق'), 'usage')}</span><label class="switch"><input type="checkbox" id="set-usage" ${A.Use.on() ? 'checked' : ''}><i></i></label></div>` : ''}
     </section>`;
     // Group extension rows here too: their controls and event hooks stay with the original row.
     const page = document.createElement('template');
@@ -796,6 +799,7 @@
         last = 'notes';
         continue;
       } else if (has('.upd-row, [data-act="install"], a[target="_blank"]')) { group = 'app'; reading = false; }
+      else if (has('#set-usage')) { group = 'app'; reading = false; } // owner, 2026-12-09: beside the app's own things, not the notes
       else group = reading ? 'reader' : 'account';
       last = group;
       tileUp(row);
@@ -937,6 +941,7 @@
     const emoji = a.dataset.emo || '';
     const m = S.members.get(S.me) || {};
     if ((m.emoji || '') === emoji) return;
+    if (A.Use) A.Use.hit('char.pick');
     await D.updateMe(() => ({ emoji }));
     U.toast(emoji ? L(`علامتك بقت ${emoji}`, `Your mark is now ${emoji}`, `أصبحت علامتك ${emoji}`) : L('هيظهر أول حرف من اسمك', 'Showing the first letter of your name', 'سيظهر أول حرف من اسمك'));
   };
@@ -1023,6 +1028,7 @@
     if (e.target.id === 'set-hdon') U.store.set('hdOn', e.target.checked);
     if (e.target.id === 'set-throws') D.updateMe(() => ({ noThrows: !e.target.checked })).catch(() => {});
     if (e.target.id === 'set-rdfocus') U.store.set('rdFocusAsk', e.target.checked);
+    if (e.target.id === 'set-usage' && A.Use) A.Use.setOn(e.target.checked);
     if (e.target.id === 'set-haptics') {
       U.store.set('haptics', e.target.checked);
       if (e.target.checked) U.buzz('ok');

@@ -315,6 +315,7 @@
             return;
           }
           const id = D.newId();
+          if (A.Use) A.Use.hit('hd.add');
           await D.set(`${Hd.col(b)}/${id}`, Object.assign({ b, page, y: Math.round(y * 10000) / 10000, l, t, by: S.me, at: U.nowIso() }, o.top == null ? {} : { top: o.top ? 1 : 0 }));
           U.chime && U.chime('ok');
           if (!D.isPrivate(b) && Hd.xpToday() <= Hd.XP_DAY) U.xpPop(Hd.XP, L('عنوان', 'Heading', 'عنوان'));
@@ -401,6 +402,7 @@
   Hd.sheet = (b) => {
     const book = D.book(b);
     if (!book) return;
+    if (A.Use) A.Use.hit('toc.open');
     const prog = D.prog(b);
     const cur = { p: (prog && prog.last) || 1, y: 0.5 };
     const list = Hd.list(b);

@@ -854,6 +854,7 @@
   };
   Q.openChest = () => {
     const day = today();
+    if (A.Use) A.Use.hit('chest.open');
     U.store.set('chest:' + S.me, day);
     U.store.set('chestC:' + S.me, cid());
     U.store.set('chestP:' + S.me, cid() + '|' + day); // to save in my private doc, until it is there

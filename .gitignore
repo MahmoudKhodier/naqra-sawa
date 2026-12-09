@@ -41,3 +41,6 @@ playwright-report/
 
 # Test screenshots
 tests/e2e/shots/
+
+# The dashboard sample page (made-up people; the live report is written outside the repo)
+tools/dash/out/

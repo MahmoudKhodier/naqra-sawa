@@ -157,6 +157,7 @@
     if (!k || !D.canWrite() || ownerOf(kind, id) === S.me) return;
     if (U.buzz) U.buzz('soft');
     if (e && from) burst(e, from);
+    if (e && A.Use) A.Use.hit('rx');
     const wait = (msg) => {
       U.store.set(QKEY(), [...queue().filter((x) => !(x.kind === kind && x.id === id)), { kind, id, e, at: Date.now() }]);
       V.render && V.render();

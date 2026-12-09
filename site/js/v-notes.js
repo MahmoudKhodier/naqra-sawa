@@ -99,6 +99,7 @@
             if (text) U.store.set(draftKey, { t: text, priv, kind });
             api.close();
             const base = { b: ctx.bookId, page: ctx.page, rect: ctx.rect, kind, color, text, at: U.nowIso() };
+            if (A.Use) A.Use.hit('note.new');
             if (priv) {
               const id = D.newId();
               await D.mutate(`data/users/${S.me}/priv`, () => {

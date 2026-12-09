@@ -1631,6 +1631,7 @@
     if (v) {
       U.store.set('rdInkShow', true);
       on = true;
+      if (A.Use) A.Use.hit('ink.on');
       // a non-passive touch listener only while the pen is on (it would slow the page's own scrolling otherwise)
       ctx.sc.addEventListener('touchstart', onTouchStart, { capture: true, passive: false });
       rootAttrs();

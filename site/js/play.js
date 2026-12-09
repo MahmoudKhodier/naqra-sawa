@@ -248,6 +248,7 @@
     const lim = thrownToday(to);
     if (lim.all >= MAX_DAY || lim.each >= MAX_EACH) return U.toast(L('كفاية كده النهارده 😄 بكره ترمي تاني', "That's enough for today 😄 more tomorrow", 'يكفي هذا اليوم 😄 غدًا ترمي مجددًا'));
     vib(15);
+    if (A.Use) A.Use.hit('throw');
     const from = document.querySelector('.playc .coins') || document.body;
     if (targetEl) await fly(item[1], from, targetEl).then((at) => P.effect(targetEl, it, at, sel));
     // e/p/m: the emoji, price and mood, so an app that doesn't know this id yet still draws and counts it
@@ -661,6 +662,7 @@
     if (!card || replaying) return;
     if (shownFor === V.state) return; // the same visit: data came in and the screen drew itself again
     shownFor = V.state;
+    if (V.state.route === 'circle' && A.Use) A.Use.hit('boss.open'); // the arena's card, not Today's small one
     const b = P.boss(card.dataset.ws);
     const seq = b.hits.filter((x) => x.n > 0).reverse();
     if (!seq.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;

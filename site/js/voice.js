@@ -272,6 +272,7 @@
       up = true;
       tried = true;
       await D.set(`msgs/${mid}`, Object.assign({ b: to.b, ch: to.ch, by: S.me, text: Voice.standIn(), pt: 1, at: U.nowIso(), re, react: {}, aud: { p: path, sec: Math.max(1, Math.round(st.sec)), kb: Math.max(1, Math.round(st.blob.size / 1024)) } }, to.ref ? { ref: to.ref } : {}));
+      if (A.Use) A.Use.hit('voice.send');
     } catch (e) {
       console.warn('send voice', e);
       let there = false;
@@ -483,6 +484,7 @@
     PL.loading = false;
     try {
       await el.play();
+      if (A.Use) A.Use.hit('voice.play');
     } catch (e) {
       if (PL.mid === m.id) {
         leave();

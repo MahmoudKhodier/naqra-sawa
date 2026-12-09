@@ -217,6 +217,7 @@
      book, the message names it, and the link carries it (P.inviteLink: …/?b=<id>#join-<code>) so the friend lands on
      its page after joining. A private or deleted book: the circle's sheet. */
   V.invite = (bid) => {
+    if (A.Use) A.Use.hit('invite.open');
     const c = P.circle ? P.circle() : A.CIRCLE;
     const book = (bid && !D.isPrivate(bid) && S.books.get(bid)) || null;
     const link = P.inviteLink(c.invite_code, book && book.id);
