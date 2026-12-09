@@ -1296,12 +1296,12 @@
     const uid = a.dataset.uid;
     const items = [{ ic: 'user', t: L(`ملف ${esc(D.name(uid))}`, `${esc(D.name(uid))}'s profile`), fn: () => V.go('me', { uid }) }];
     if (uid !== S.me && D.canWrite()) {
-      items.unshift({ ic: 'clap', t: L('ابعت تشجيع 👏', 'Send a cheer 👏', 'أرسل تشجيعًا 👏'), fn: () => V.poke(uid, 'cheer', { b: a.dataset.b, wid: a.dataset.w }) });
+      items.unshift({ ic: 'clap', t: L('ابعت تشجيع', 'Send a cheer', 'أرسل تشجيعًا'), fn: () => V.poke(uid, 'cheer', { b: a.dataset.b, wid: a.dataset.w }) });
       const p = D.prog(a.dataset.b, uid);
       const bk = S.books.get(a.dataset.b);
       const ww = bk && G.wirds(bk).find((x) => x.id === a.dataset.w);
       const ws0 = ww ? G.wirdStatus(bk, ww, uid) : '';
-      if (!(p && p.done && p.done[a.dataset.w]) && (ws0 === 'late' || ws0 === 'now')) items.splice(1, 0, { ic: 'hand', t: L('ابعت تذكير بالورد 👋', 'Send a reminder 👋', 'أرسل تذكيرًا بالورد 👋'), fn: () => V.poke(uid, 'poke', { b: a.dataset.b, wid: a.dataset.w }) });
+      if (!(p && p.done && p.done[a.dataset.w]) && (ws0 === 'late' || ws0 === 'now')) items.splice(1, 0, { ic: 'hand', t: L('ابعت تذكير بالورد', 'Send a reminder', 'أرسل تذكيرًا بالورد'), fn: () => V.poke(uid, 'poke', { b: a.dataset.b, wid: a.dataset.w }) });
     }
     V.menu(items);
   };
