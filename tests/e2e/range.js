@@ -541,7 +541,8 @@ const openRange = async (p, id) => {
       await a.fill('#rg-to', '38');
       await T(200);
       const t = await a.textContent('#rg-body');
-      assert(/مفيش خطة أوراد/.test(t) && /٣٦ صفحة للكتاب من ٤٠ صفحة/.test(t), 'preview: ' + t);
+      // book-r1-6: no plan: the ٪ line and «القارئ بيفتح كل الصفحات» (no «مفيش خطة أوراد: …» saying the ٪ twice)
+      assert(/القارئ بيفتح كل الصفحات/.test(t) && /٣٦ صفحة للكتاب من ٤٠ صفحة/.test(t), 'preview: ' + t);
       await a.click('.rg-sheet .row-btns.end .btn');
       await until(a, 'saved', (id) => { const b = window.A.S.myBooks.get(id); return b.range && b.range.from === 3 && b.range.to === 38; }, id);
       await until(a, 'row', () => /١٠٠٪/.test((document.querySelector('#mylib .my-it .rc-p small') || {}).textContent || ''), null, 8000);

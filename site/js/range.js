@@ -212,7 +212,7 @@
       const F = o.from, T = o.to;
       const n = T - F + 1;
       const of = `<p class="rg-of">${L(`${L.count(n, 'page')} للكتاب من ${L.count(N, 'page')} في الملف — الـ٪ هيتحسب منهم`, `${n} of the file's ${N} pages are the book — the % counts these`, `${L.count(n, 'page')} للكتاب من ${L.count(N, 'page')} في الملف — تُحسب النسبة منها`)}</p>`;
-      if (!ws0.length) return `${of}<div class="rg-prev"><p>${icon('info')}<span>${L('مفيش خطة أوراد: الصفحات دي بس اللي بتتحسب في الـ٪، والقارئ بيفتح كل الصفحات زي ما هو.', 'No reading plan: only these pages count in the %; the reader still opens every page.', 'لا خطة أوراد: هذه الصفحات وحدها تُحسب في النسبة، ويفتح القارئ كل الصفحات كما هو.')}</span></p></div>`;
+      if (!ws0.length) return `${of}<div class="rg-prev"><p>${icon('info')}<span>${L('القارئ بيفتح كل الصفحات زي ما هو.', 'The reader still opens every page.', 'يفتح القارئ كل الصفحات كما هو.')}</span></p></div>`;
       const r = V.rangePlan(b, F, T);
       if (!r) return of;
       const lines = [];
@@ -229,7 +229,7 @@
       else lines.push(`<p>${icon('check')}<span>${L('الأوراد زي ما هي.', 'The portions stay as they are.', 'تبقى الأوراد كما هي.')}</span></p>`);
       const ren = r.out.find((w) => old.get(w.id) && old.get(w.id).n !== w.n);
       if (ren) lines.push(`<p>${icon('list')}<span>${L(`الأوراد بتتعدّ من ١ تاني: الورد ${L.num(old.get(ren.id).n)} بقى الورد ${L.num(ren.n)}.`, `Portions are numbered from 1 again: portion ${old.get(ren.id).n} is now portion ${ren.n}.`, `تُرقَّم الأوراد من ١ من جديد: صار الورد ${L.num(old.get(ren.id).n)} هو الورد ${L.num(ren.n)}.`)}</span></p>`);
-      if (r.handed) lines.push(`<p>${icon('calendar')}<span>${L(`الورد ${L.num(r.out[0].n)} بيبدأ ${esc(L.day(r.handed))} وياخد أيام اللي اتشالوا — ومحدش هيتأخر.`, `Portion ${r.out[0].n} starts ${esc(L.day(r.handed))}, taking the days of the ones taken out — nobody falls behind.`, `يبدأ الورد ${L.num(r.out[0].n)} ${esc(L.day(r.handed))} ويأخذ أيام المحذوفة — ولن يتأخر أحد.`)}</span></p>`);
+      if (r.handed) lines.push(`<p>${icon('calendar')}<span>${L(`الورد ${L.num(r.out[0].n)} بيبدأ ${esc(L.day(r.handed))}، في أيام اللي اتشالوا.`, `Portion ${r.out[0].n} starts ${esc(L.day(r.handed))}, on the days of the ones taken out.`, `يبدأ الورد ${L.num(r.out[0].n)} ${esc(L.day(r.handed))}، في أيام المحذوفة.`)}</span></p>`);
       const e0 = ws0[ws0.length - 1].due, e1 = r.out[r.out.length - 1].due;
       lines.push(`<p class="rg-end">${icon('flag')}<span>${e1 !== e0 ? L(`آخر يوم في الكتاب: <b>${esc(L.day(e1))}</b> (بدل ${esc(L.day(e0))})`, `The book's last day: <b>${esc(L.day(e1))}</b> (was ${esc(L.day(e0))})`, `آخر يوم في الكتاب: <b>${esc(L.day(e1))}</b> (بدل ${esc(L.day(e0))})`) : L(`آخر يوم في الكتاب زي ما هو: <b>${esc(L.day(e1))}</b>`, `The book's last day stays <b>${esc(L.day(e1))}</b>`, `آخر يوم في الكتاب كما هو: <b>${esc(L.day(e1))}</b>`)}</span></p>`);
       // a finished portion that is cut stays done
@@ -238,7 +238,7 @@
       // reading or marks that fall outside
       const outs = outsiders(b, lo, hi, F, T, r);
       const warn = outs.length
-        ? `<p class="rg-warn">${icon('info')}<span><b>${L('قراية برّه الحدود الجديدة', 'Reading outside the new range', 'قراءة خارج الحدود الجديدة')}</b><br>${outs.slice(0, 4).map((x) => `${who(x.u)}: ${[x.read ? L(`قرا ${L.count(x.read, 'page')}`, `read ${x.read} page${x.read > 1 ? 's' : ''}`, `قرأ ${L.count(x.read, 'page')}`) : '', x.done ? L(`خلّص ${x.done > 1 ? L.count(x.done, 'wird') : 'ورد'} هيتشال`, `finished ${x.done} portion${x.done > 1 ? 's' : ''} that go${x.done > 1 ? '' : 'es'}`, `أنهى ${x.done > 1 ? L.count(x.done, 'wird') : 'وردًا'} سيُحذف`) : ''].filter(Boolean).join(L('، و', ', and ', '، و'))}`).join('<br>')}${outs.length > 4 ? `<br>${L(`و${L.num(outs.length - 4)} كمان`, `and ${outs.length - 4} more`, `و${L.num(outs.length - 4)} آخرون`)}` : ''}<br>${L('قرايتهم بتفضل محسوبة (النقط والأيام والسلسلة)، بس مش في الـ٪.', 'Their reading stays counted (points, days, streak), just not in the %.', 'تبقى قراءتهم محسوبة (النقاط والأيام والسلسلة)، لكن ليس في النسبة.')}</span></p>`
+        ? `<p class="rg-warn">${icon('info')}<span><b>${L('قراية برّه الحدود الجديدة', 'Reading outside the new range', 'قراءة خارج الحدود الجديدة')}</b><br>${outs.slice(0, 4).map((x) => `${who(x.u)}: ${[x.read ? L(`قرا ${L.count(x.read, 'page')}`, `read ${x.read} page${x.read > 1 ? 's' : ''}`, `قرأ ${L.count(x.read, 'page')}`) : '', x.done ? L(`خلّص ${x.done > 1 ? L.count(x.done, 'wird') : 'ورد'} هيتشال`, `finished ${x.done} portion${x.done > 1 ? 's' : ''} that go${x.done > 1 ? '' : 'es'}`, `أنهى ${x.done > 1 ? L.count(x.done, 'wird') : 'وردًا'} سيُحذف`) : ''].filter(Boolean).join(L('، و', ', and ', '، و'))}`).join('<br>')}${outs.length > 4 ? `<br>${L(`و${L.num(outs.length - 4)} كمان`, `and ${outs.length - 4} more`, `و${L.num(outs.length - 4)} آخرون`)}` : ''}<br>${L('قرايتهم بتفضل محسوبة، بس مش في الـ٪.', 'Their reading stays counted, just not in the %.', 'تبقى قراءتهم محسوبة، لكن ليس في النسبة.')}</span></p>`
         : '';
       return `${of}<div class="rg-prev">${lines.join('')}</div>${warn}`;
     };
