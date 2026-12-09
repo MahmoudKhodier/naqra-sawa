@@ -2807,6 +2807,8 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):not(:has(> [data-take])) > .btn.ghost { flex: 0 1 auto; min-height: 44px; background: transparent; border-color: transparent; box-shadow: none; color: var(--ink2); font-weight: 600; }
 .sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):not(:has(> [data-take])) > .btn.ghost.danger { color: var(--rubric-t); background: color-mix(in srgb, var(--rubric) 6%, var(--card)); border-color: color-mix(in srgb, var(--rubric) 40%, var(--line)); box-shadow: 0 3px 0 color-mix(in srgb, var(--rubric) 40%, var(--line)); }
 .sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):not(:has(> [data-take])) > .sp-grow { display: none; }
+/* sheets-r2-1: a red «امسحها» under the main button keeps 14px clear of its lip (it touched it at 2px) */
+.sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):has(> .btn.ghost.danger):not(:has(> [data-take])) { row-gap: 14px; }
 /* a sheet that drops down from the top, like phone notifications (V.sheet({top: true})) */
 .sheet-wrap.top { align-items: flex-start; }
 .sheet-wrap.top .sheet { border-radius: 0 0 24px 24px; max-height: min(80vh, 760px); padding-top: 0; padding-bottom: 22px; }
