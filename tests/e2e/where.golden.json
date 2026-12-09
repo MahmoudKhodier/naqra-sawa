@@ -1,0 +1,2171 @@
+{
+ "plan-no-doc": {
+  "myPlace": 0,
+  "openAt": {
+   "p": 1,
+   "cont": false
+  },
+  "resumeAt": [
+   1,
+   1
+  ],
+  "myCurrent": {
+   "id": "w1",
+   "n": 1,
+   "from": 1,
+   "to": 4
+  },
+  "readPct": 0,
+  "readTo": 0,
+  "count": {
+   "of": "w1",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 0
+  },
+  "reach": 0,
+  "forecastLeft": 40,
+  "circlePlace": null,
+  "widget": {
+   "line": "الورد ١ • ص ١–٤",
+   "short": "الورد ١ • ٠ من ٤",
+   "pct": 0,
+   "done": false,
+   "progress": "٠ من ٤ صفحات",
+   "page": 1,
+   "cta": "يلا نقرأ"
+  },
+  "today": {
+   "button": "يلا نقرأ",
+   "page": 1,
+   "status": "فاضل ٤ صفحات"
+  },
+  "bookPage": {
+   "button": "ابدأ القراية",
+   "page": null
+  }
+ },
+ "plan-fresh": {
+  "myPlace": 1,
+  "openAt": {
+   "p": 1,
+   "cont": false
+  },
+  "resumeAt": [
+   1,
+   1
+  ],
+  "myCurrent": {
+   "id": "w1",
+   "n": 1,
+   "from": 1,
+   "to": 4
+  },
+  "readPct": 0,
+  "readTo": 0,
+  "count": {
+   "of": "w1",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 0
+  },
+  "reach": 1,
+  "forecastLeft": 40,
+  "circlePlace": null,
+  "widget": {
+   "line": "الورد ١ • ص ١–٤",
+   "short": "الورد ١ • ٠ من ٤",
+   "pct": 0,
+   "done": false,
+   "progress": "٠ من ٤ صفحات",
+   "page": 1,
+   "cta": "يلا نقرأ"
+  },
+  "today": {
+   "button": "يلا نقرأ",
+   "page": 1,
+   "status": "فاضل ٤ صفحات"
+  },
+  "bookPage": {
+   "button": "ابدأ القراية",
+   "page": null
+  }
+ },
+ "plan-read-1-6": {
+  "myPlace": 6,
+  "openAt": {
+   "p": 6,
+   "cont": true
+  },
+  "resumeAt": [
+   6,
+   6
+  ],
+  "myCurrent": {
+   "id": "w1",
+   "n": 1,
+   "from": 1,
+   "to": 4
+  },
+  "readPct": 0.15,
+  "readTo": 6,
+  "count": {
+   "of": "w1",
+   "seen": 4,
+   "seenOut": 4,
+   "readRanges": 4
+  },
+  "reach": 6,
+  "forecastLeft": 34,
+  "circlePlace": {
+   "k": 0,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ١ • ص ١–٤",
+   "short": "الورد ١ • ٤ من ٤",
+   "pct": 100,
+   "done": true,
+   "progress": "قريت صفحاته كلها — علّم إنك خلّصته",
+   "page": 6,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٦",
+   "page": 6,
+   "status": "قريت صفحاته كلها"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ٦",
+   "page": 6
+  }
+ },
+ "plan-hand-place-7": {
+  "myPlace": 7,
+  "openAt": {
+   "p": 7,
+   "cont": true
+  },
+  "resumeAt": [
+   7,
+   7
+  ],
+  "myCurrent": {
+   "id": "w1",
+   "n": 1,
+   "from": 1,
+   "to": 4
+  },
+  "readPct": 0.15,
+  "readTo": 6,
+  "count": {
+   "of": "w1",
+   "seen": 4,
+   "seenOut": 4,
+   "readRanges": 4
+  },
+  "reach": 6,
+  "forecastLeft": 34,
+  "circlePlace": {
+   "k": 0,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ١ • ص ١–٤",
+   "short": "الورد ١ • ٤ من ٤",
+   "pct": 100,
+   "done": true,
+   "progress": "قريت صفحاته كلها — علّم إنك خلّصته",
+   "page": 7,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٧",
+   "page": 7,
+   "status": "قريت صفحاته كلها"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ٧",
+   "page": 7
+  }
+ },
+ "plan-last-past-place-by-3": {
+  "myPlace": 12,
+  "openAt": {
+   "p": 12,
+   "cont": true
+  },
+  "resumeAt": [
+   12,
+   12
+  ],
+  "myCurrent": {
+   "id": "w1",
+   "n": 1,
+   "from": 1,
+   "to": 4
+  },
+  "readPct": 0.3,
+  "readTo": 12,
+  "count": {
+   "of": "w1",
+   "seen": 4,
+   "seenOut": 4,
+   "readRanges": 4
+  },
+  "reach": 12,
+  "forecastLeft": 28,
+  "circlePlace": {
+   "k": 0,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ١ • ص ١–٤",
+   "short": "الورد ١ • ٤ من ٤",
+   "pct": 100,
+   "done": true,
+   "progress": "قريت صفحاته كلها — علّم إنك خلّصته",
+   "page": 12,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ١٢",
+   "page": 12,
+   "status": "قريت صفحاته كلها"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ١٢",
+   "page": 12
+  }
+ },
+ "plan-last-past-place-by-2": {
+  "myPlace": 5,
+  "openAt": {
+   "p": 5,
+   "cont": true
+  },
+  "resumeAt": [
+   5,
+   5
+  ],
+  "myCurrent": {
+   "id": "w1",
+   "n": 1,
+   "from": 1,
+   "to": 4
+  },
+  "readPct": 0.175,
+  "readTo": 7,
+  "count": {
+   "of": "w1",
+   "seen": 4,
+   "seenOut": 4,
+   "readRanges": 4
+  },
+  "reach": 7,
+  "forecastLeft": 33,
+  "circlePlace": {
+   "k": 0,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ١ • ص ١–٤",
+   "short": "الورد ١ • ٤ من ٤",
+   "pct": 100,
+   "done": true,
+   "progress": "قريت صفحاته كلها — علّم إنك خلّصته",
+   "page": 5,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٥",
+   "page": 5,
+   "status": "قريت صفحاته كلها"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ٥",
+   "page": 5
+  }
+ },
+ "plan-hand-place-back": {
+  "myPlace": 10,
+  "openAt": {
+   "p": 10,
+   "cont": true
+  },
+  "resumeAt": [
+   10,
+   10
+  ],
+  "myCurrent": {
+   "id": "w1",
+   "n": 1,
+   "from": 1,
+   "to": 4
+  },
+  "readPct": 0.25,
+  "readTo": 10,
+  "count": {
+   "of": "w1",
+   "seen": 4,
+   "seenOut": 4,
+   "readRanges": 4
+  },
+  "reach": 10,
+  "forecastLeft": 30,
+  "circlePlace": {
+   "k": 0,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ١ • ص ١–٤",
+   "short": "الورد ١ • ٤ من ٤",
+   "pct": 100,
+   "done": true,
+   "progress": "قريت صفحاته كلها — علّم إنك خلّصته",
+   "page": 10,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ١٠",
+   "page": 10,
+   "status": "قريت صفحاته كلها"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ١٠",
+   "page": 10
+  }
+ },
+ "plan-local-last-only": {
+  "myPlace": 9,
+  "openAt": {
+   "p": 9,
+   "cont": true
+  },
+  "resumeAt": [
+   9,
+   9
+  ],
+  "myCurrent": {
+   "id": "w1",
+   "n": 1,
+   "from": 1,
+   "to": 4
+  },
+  "readPct": 0.225,
+  "readTo": 9,
+  "count": {
+   "of": "w1",
+   "seen": 4,
+   "seenOut": 4,
+   "readRanges": 4
+  },
+  "reach": 9,
+  "forecastLeft": 31,
+  "circlePlace": {
+   "k": 0,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ١ • ص ١–٤",
+   "short": "الورد ١ • ٤ من ٤",
+   "pct": 100,
+   "done": true,
+   "progress": "قريت صفحاته كلها — علّم إنك خلّصته",
+   "page": 9,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٩",
+   "page": 9,
+   "status": "قريت صفحاته كلها"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ٩",
+   "page": 9
+  }
+ },
+ "plan-done-1-2-place-at-end": {
+  "myPlace": 8,
+  "openAt": {
+   "p": 9,
+   "cont": true
+  },
+  "resumeAt": [
+   9,
+   9
+  ],
+  "myCurrent": {
+   "id": "w3",
+   "n": 3,
+   "from": 9,
+   "to": 12
+  },
+  "readPct": 0.2,
+  "readTo": 8,
+  "count": {
+   "of": "w3",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 0
+  },
+  "reach": 8,
+  "forecastLeft": 32,
+  "circlePlace": {
+   "k": 2,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ٣ • ص ٩–١٢",
+   "short": "الورد ٣ • ٠ من ٤",
+   "pct": 0,
+   "done": false,
+   "progress": "٠ من ٤ صفحات",
+   "page": 9,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٩",
+   "page": 9,
+   "status": "فاضل ٤ صفحات"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ٩",
+   "page": 9
+  }
+ },
+ "plan-done-1-2-hand-place-after-mark": {
+  "myPlace": 8,
+  "openAt": {
+   "p": 8,
+   "cont": true
+  },
+  "resumeAt": [
+   9,
+   9
+  ],
+  "myCurrent": {
+   "id": "w3",
+   "n": 3,
+   "from": 9,
+   "to": 12
+  },
+  "readPct": 0.2,
+  "readTo": 8,
+  "count": {
+   "of": "w3",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 0
+  },
+  "reach": 8,
+  "forecastLeft": 32,
+  "circlePlace": {
+   "k": 2,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ٣ • ص ٩–١٢",
+   "short": "الورد ٣ • ٠ من ٤",
+   "pct": 0,
+   "done": false,
+   "progress": "٠ من ٤ صفحات",
+   "page": 8,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٨",
+   "page": 8,
+   "status": "فاضل ٤ صفحات"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ٨",
+   "page": 8
+  }
+ },
+ "plan-done-1-2-hand-place-before-mark": {
+  "myPlace": 8,
+  "openAt": {
+   "p": 9,
+   "cont": true
+  },
+  "resumeAt": [
+   9,
+   9
+  ],
+  "myCurrent": {
+   "id": "w3",
+   "n": 3,
+   "from": 9,
+   "to": 12
+  },
+  "readPct": 0.2,
+  "readTo": 8,
+  "count": {
+   "of": "w3",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 0
+  },
+  "reach": 8,
+  "forecastLeft": 32,
+  "circlePlace": {
+   "k": 2,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ٣ • ص ٩–١٢",
+   "short": "الورد ٣ • ٠ من ٤",
+   "pct": 0,
+   "done": false,
+   "progress": "٠ من ٤ صفحات",
+   "page": 9,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٩",
+   "page": 9,
+   "status": "فاضل ٤ صفحات"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ٩",
+   "page": 9
+  }
+ },
+ "plan-outside-pages-in-portion": {
+  "myPlace": 11,
+  "openAt": {
+   "p": 11,
+   "cont": true
+  },
+  "resumeAt": [
+   9,
+   9
+  ],
+  "myCurrent": {
+   "id": "w3",
+   "n": 3,
+   "from": 9,
+   "to": 12
+  },
+  "readPct": 0.25,
+  "readTo": 10,
+  "count": {
+   "of": "w3",
+   "seen": 0,
+   "seenOut": 2,
+   "readRanges": 2
+  },
+  "reach": 10,
+  "forecastLeft": 30,
+  "circlePlace": {
+   "k": 2,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ٣ • ص ٩–١٢",
+   "short": "الورد ٣ • ٠ من ٤",
+   "pct": 0,
+   "done": false,
+   "progress": "٠ من ٤ صفحات",
+   "page": 11,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ١١",
+   "page": 11,
+   "status": "فاضل صفحتين"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ١١",
+   "page": 11
+  }
+ },
+ "plan-front-pages": {
+  "myPlace": 6,
+  "openAt": {
+   "p": 6,
+   "cont": true
+  },
+  "resumeAt": [
+   6,
+   6
+  ],
+  "myCurrent": {
+   "id": "w1",
+   "n": 1,
+   "from": 1,
+   "to": 4
+  },
+  "readPct": 0.15,
+  "readTo": 6,
+  "count": {
+   "of": "w1",
+   "seen": 2,
+   "seenOut": 2,
+   "readRanges": 4
+  },
+  "reach": 6,
+  "forecastLeft": 36,
+  "circlePlace": {
+   "k": 0,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ١ • ص ١–٤",
+   "short": "الورد ١ • ٢ من ٤",
+   "pct": 50,
+   "done": false,
+   "progress": "٢ من ٤ صفحات",
+   "page": 6,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٦",
+   "page": 6,
+   "status": "فاضل صفحتين"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ٦",
+   "page": 6
+  }
+ },
+ "plan-front-pages-off": {
+  "myPlace": 6,
+  "openAt": {
+   "p": 6,
+   "cont": true
+  },
+  "resumeAt": [
+   6,
+   6
+  ],
+  "myCurrent": {
+   "id": "w1",
+   "n": 1,
+   "from": 1,
+   "to": 4
+  },
+  "readPct": 0.1,
+  "readTo": 6,
+  "count": {
+   "of": "w1",
+   "seen": 2,
+   "seenOut": 2,
+   "readRanges": 2
+  },
+  "reach": 6,
+  "forecastLeft": 36,
+  "circlePlace": {
+   "k": 0,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ١ • ص ١–٤",
+   "short": "الورد ١ • ٢ من ٤",
+   "pct": 50,
+   "done": false,
+   "progress": "٢ من ٤ صفحات",
+   "page": 6,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٦",
+   "page": 6,
+   "status": "فاضل صفحتين"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ٦",
+   "page": 6
+  }
+ },
+ "plan-resplit-donep-past-mark": {
+  "myPlace": 1,
+  "openAt": {
+   "p": 5,
+   "cont": false
+  },
+  "resumeAt": [
+   5,
+   5
+  ],
+  "myCurrent": {
+   "id": "w2",
+   "n": 2,
+   "from": 5,
+   "to": 8
+  },
+  "readPct": 0.15,
+  "readTo": 6,
+  "count": {
+   "of": "w2",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 2
+  },
+  "reach": 4,
+  "forecastLeft": 40,
+  "circlePlace": {
+   "k": 1,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ٢ • ص ٥–٨",
+   "short": "الورد ٢ • ٠ من ٤",
+   "pct": 0,
+   "done": false,
+   "progress": "٠ من ٤ صفحات",
+   "page": 5,
+   "cta": "يلا نقرأ"
+  },
+  "today": {
+   "button": "يلا نقرأ",
+   "page": 5,
+   "status": "فاضل ٤ صفحات"
+  },
+  "bookPage": {
+   "button": "ابدأ القراية",
+   "page": null
+  }
+ },
+ "plan-all-done-not-finished": {
+  "myPlace": 40,
+  "openAt": {
+   "p": 40,
+   "cont": true
+  },
+  "resumeAt": null,
+  "myCurrent": null,
+  "readPct": 1,
+  "readTo": 40,
+  "count": {
+   "of": "book",
+   "seen": 40,
+   "seenOut": 40,
+   "readRanges": 40
+  },
+  "reach": 40,
+  "forecastLeft": null,
+  "circlePlace": {
+   "k": 9,
+   "late": false
+  },
+  "widget": {
+   "line": "خلّصت كل الأوراد!",
+   "short": "خلّصت كل الأوراد!",
+   "pct": 100,
+   "done": true
+  },
+  "today": {
+   "button": null,
+   "page": null,
+   "status": null,
+   "acts": [
+    "خلّصت الكتاب",
+    "صفحة الكتاب"
+   ]
+  },
+  "bookPage": {
+   "button": "افتح الكتاب",
+   "page": null
+  }
+ },
+ "plan-finished": {
+  "myPlace": 30,
+  "openAt": {
+   "p": 30,
+   "cont": true
+  },
+  "resumeAt": [
+   30,
+   30
+  ],
+  "myCurrent": {
+   "id": "w3",
+   "n": 3,
+   "from": 9,
+   "to": 12
+  },
+  "readPct": 1,
+  "readTo": 40,
+  "count": {
+   "of": "w3",
+   "seen": 4,
+   "seenOut": 4,
+   "readRanges": 4
+  },
+  "reach": "all",
+  "forecastLeft": null,
+  "circlePlace": {
+   "k": 2,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ٣ • ص ٩–١٢",
+   "short": "الورد ٣ • ٤ من ٤",
+   "pct": 100,
+   "done": true,
+   "progress": "قريت صفحاته كلها — علّم إنك خلّصته",
+   "page": 30,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٣٠",
+   "page": 30,
+   "status": "قريت صفحاته كلها"
+  },
+  "bookPage": {
+   "button": "افتح الكتاب",
+   "page": null
+  }
+ },
+ "plan-late-two-portions": {
+  "myPlace": 2,
+  "openAt": {
+   "p": 2,
+   "cont": true
+  },
+  "resumeAt": [
+   2,
+   2
+  ],
+  "myCurrent": {
+   "id": "w1",
+   "n": 1,
+   "from": 1,
+   "to": 4
+  },
+  "readPct": 0.05,
+  "readTo": 2,
+  "count": {
+   "of": "w1",
+   "seen": 2,
+   "seenOut": 2,
+   "readRanges": 2
+  },
+  "reach": 2,
+  "forecastLeft": 38,
+  "circlePlace": {
+   "k": 0,
+   "late": true
+  },
+  "widget": {
+   "line": "الورد ١ • ص ١–٤",
+   "short": "الورد ١ • ٢ من ٤",
+   "pct": 50,
+   "done": false,
+   "progress": "٢ من ٤ صفحات",
+   "page": 2,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٢",
+   "page": 2,
+   "status": "فاضل صفحتين"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ٢",
+   "page": 2
+  }
+ },
+ "plan-ahead-done-1-5": {
+  "myPlace": 20,
+  "openAt": {
+   "p": 21,
+   "cont": true
+  },
+  "resumeAt": [
+   21,
+   21
+  ],
+  "myCurrent": {
+   "id": "w6",
+   "n": 6,
+   "from": 21,
+   "to": 24
+  },
+  "readPct": 0.5,
+  "readTo": 20,
+  "count": {
+   "of": "w6",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 0
+  },
+  "reach": 20,
+  "forecastLeft": 20,
+  "circlePlace": {
+   "k": 5,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ٦ • ص ٢١–٢٤",
+   "short": "الورد ٦ • ٠ من ٤",
+   "pct": 0,
+   "done": false,
+   "progress": "٠ من ٤ صفحات",
+   "page": 21,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٢١",
+   "page": 21,
+   "status": "فاضل ٤ صفحات"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ٢١",
+   "page": 21
+  }
+ },
+ "plan-join-at-6-nothing-read": {
+  "myPlace": 1,
+  "openAt": {
+   "p": 21,
+   "cont": false
+  },
+  "resumeAt": [
+   21,
+   21
+  ],
+  "myCurrent": {
+   "id": "w6",
+   "n": 6,
+   "from": 21,
+   "to": 24
+  },
+  "readPct": 0,
+  "readTo": 0,
+  "count": {
+   "of": "w6",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 0
+  },
+  "reach": 1,
+  "forecastLeft": 20,
+  "circlePlace": null,
+  "widget": {
+   "line": "الورد ٦ • ص ٢١–٢٤",
+   "short": "الورد ٦ • ٠ من ٤",
+   "pct": 0,
+   "done": false,
+   "progress": "٠ من ٤ صفحات",
+   "page": 21,
+   "cta": "يلا نقرأ"
+  },
+  "today": {
+   "button": "يلا نقرأ",
+   "page": 21,
+   "status": "فاضل ٤ صفحات"
+  },
+  "bookPage": {
+   "button": "ابدأ القراية",
+   "page": null
+  }
+ },
+ "plan-catch-at-5": {
+  "myPlace": 18,
+  "openAt": {
+   "p": 18,
+   "cont": true
+  },
+  "resumeAt": [
+   18,
+   18
+  ],
+  "myCurrent": {
+   "id": "w5",
+   "n": 5,
+   "from": 17,
+   "to": 20
+  },
+  "readPct": 0.25,
+  "readTo": 8,
+  "count": {
+   "of": "w5",
+   "seen": 2,
+   "seenOut": 2,
+   "readRanges": 2
+  },
+  "reach": 18,
+  "forecastLeft": 22,
+  "circlePlace": {
+   "k": 2,
+   "late": true
+  },
+  "widget": {
+   "line": "الورد ٥ • ص ١٧–٢٠",
+   "short": "الورد ٥ • ٢ من ٤",
+   "pct": 50,
+   "done": false,
+   "progress": "٢ من ٤ صفحات",
+   "page": 18,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ١٨",
+   "page": 18,
+   "status": "فاضل صفحتين"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ١٨",
+   "page": 18
+  }
+ },
+ "plan-slow-from-first": {
+  "myPlace": 4,
+  "openAt": {
+   "p": 5,
+   "cont": true
+  },
+  "resumeAt": [
+   5,
+   5
+  ],
+  "myCurrent": {
+   "id": "w2",
+   "n": 2,
+   "from": 5,
+   "to": 8
+  },
+  "readPct": 0.1,
+  "readTo": 4,
+  "count": {
+   "of": "w2",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 0
+  },
+  "reach": 4,
+  "forecastLeft": 36,
+  "circlePlace": {
+   "k": 1,
+   "late": true
+  },
+  "widget": {
+   "line": "الورد ٢ • ص ٥–٨",
+   "short": "الورد ٢ • ٠ من ٤",
+   "pct": 0,
+   "done": false,
+   "progress": "٠ من ٤ صفحات",
+   "page": 5,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٥",
+   "page": 5,
+   "status": "فاضل ٤ صفحات"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ٥",
+   "page": 5
+  }
+ },
+ "plan-not-reading-in-0": {
+  "myPlace": 3,
+  "openAt": {
+   "p": 3,
+   "cont": true
+  },
+  "resumeAt": [
+   3,
+   3
+  ],
+  "myCurrent": {
+   "id": "w1",
+   "n": 1,
+   "from": 1,
+   "to": 4
+  },
+  "readPct": 0.075,
+  "readTo": 3,
+  "count": {
+   "of": "w1",
+   "seen": 3,
+   "seenOut": 3,
+   "readRanges": 3
+  },
+  "reach": 3,
+  "forecastLeft": 37,
+  "circlePlace": null,
+  "widget": {
+   "line": "الورد ١ • ص ١–٤",
+   "short": "الورد ١ • ٣ من ٤",
+   "pct": 75,
+   "done": false,
+   "progress": "٣ من ٤ صفحات",
+   "page": 3,
+   "cta": "كمّل"
+  },
+  "today": null,
+  "bookPage": {
+   "button": "كمّل من ص ٣",
+   "page": 3
+  }
+ },
+ "plan-hand-place-first-page-of-portion": {
+  "myPlace": 9,
+  "openAt": {
+   "p": 9,
+   "cont": true
+  },
+  "resumeAt": [
+   9,
+   9
+  ],
+  "myCurrent": {
+   "id": "w3",
+   "n": 3,
+   "from": 9,
+   "to": 12
+  },
+  "readPct": 0.225,
+  "readTo": 9,
+  "count": {
+   "of": "w3",
+   "seen": 1,
+   "seenOut": 1,
+   "readRanges": 1
+  },
+  "reach": 9,
+  "forecastLeft": 31,
+  "circlePlace": {
+   "k": 2,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ٣ • ص ٩–١٢",
+   "short": "الورد ٣ • ١ من ٤",
+   "pct": 25,
+   "done": false,
+   "progress": "١ من ٤ صفحات",
+   "page": 9,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٩",
+   "page": 9,
+   "status": "فاضل ٣ صفحات"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ٩",
+   "page": 9
+  }
+ },
+ "plan-hand-place-p1-nothing-read": {
+  "myPlace": 1,
+  "openAt": {
+   "p": 1,
+   "cont": false
+  },
+  "resumeAt": [
+   1,
+   1
+  ],
+  "myCurrent": {
+   "id": "w1",
+   "n": 1,
+   "from": 1,
+   "to": 4
+  },
+  "readPct": 0,
+  "readTo": 0,
+  "count": {
+   "of": "w1",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 0
+  },
+  "reach": 1,
+  "forecastLeft": 40,
+  "circlePlace": null,
+  "widget": {
+   "line": "الورد ١ • ص ١–٤",
+   "short": "الورد ١ • ٠ من ٤",
+   "pct": 0,
+   "done": false,
+   "progress": "٠ من ٤ صفحات",
+   "page": 1,
+   "cta": "يلا نقرأ"
+  },
+  "today": {
+   "button": "يلا نقرأ",
+   "page": 1,
+   "status": "فاضل ٤ صفحات"
+  },
+  "bookPage": {
+   "button": "ابدأ القراية",
+   "page": null
+  }
+ },
+ "plan-read-here-from-here-hand": {
+  "myPlace": 14,
+  "openAt": {
+   "p": 14,
+   "cont": true
+  },
+  "resumeAt": [
+   14,
+   14
+  ],
+  "myCurrent": {
+   "id": "w2",
+   "n": 2,
+   "from": 5,
+   "to": 8
+  },
+  "readPct": 0.1,
+  "readTo": 4,
+  "count": {
+   "of": "w2",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 0
+  },
+  "reach": 14,
+  "forecastLeft": 36,
+  "circlePlace": {
+   "k": 1,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ٢ • ص ٥–٨",
+   "short": "الورد ٢ • ٠ من ٤",
+   "pct": 0,
+   "done": false,
+   "progress": "٠ من ٤ صفحات",
+   "page": 14,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ١٤",
+   "page": 14,
+   "status": "فاضل ٤ صفحات"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ١٤",
+   "page": 14
+  }
+ },
+ "plan-zoomed-place-x": {
+  "myPlace": 10,
+  "openAt": {
+   "p": 10,
+   "cont": true
+  },
+  "resumeAt": [
+   10,
+   10
+  ],
+  "myCurrent": {
+   "id": "w3",
+   "n": 3,
+   "from": 9,
+   "to": 12
+  },
+  "readPct": 0.25,
+  "readTo": 10,
+  "count": {
+   "of": "w3",
+   "seen": 2,
+   "seenOut": 2,
+   "readRanges": 2
+  },
+  "reach": 10,
+  "forecastLeft": 30,
+  "circlePlace": {
+   "k": 2,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ٣ • ص ٩–١٢",
+   "short": "الورد ٣ • ٢ من ٤",
+   "pct": 50,
+   "done": false,
+   "progress": "٢ من ٤ صفحات",
+   "page": 10,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ١٠",
+   "page": 10,
+   "status": "فاضل صفحتين"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ١٠",
+   "page": 10
+  }
+ },
+ "plan-big-portions-half-read": {
+  "myPlace": 15,
+  "openAt": {
+   "p": 15,
+   "cont": true
+  },
+  "resumeAt": [
+   15,
+   15
+  ],
+  "myCurrent": {
+   "id": "w2",
+   "n": 2,
+   "from": 11,
+   "to": 20
+  },
+  "readPct": 0.375,
+  "readTo": 15,
+  "count": {
+   "of": "w2",
+   "seen": 5,
+   "seenOut": 5,
+   "readRanges": 5
+  },
+  "reach": 15,
+  "forecastLeft": 25,
+  "circlePlace": {
+   "k": 1,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ٢ • ص ١١–٢٠",
+   "short": "الورد ٢ • ٥ من ١٠",
+   "pct": 50,
+   "done": false,
+   "progress": "٥ من ١٠ صفحات",
+   "page": 15,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ١٥",
+   "page": 15,
+   "status": "فاضل ٥ صفحات"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ١٥",
+   "page": 15
+  }
+ },
+ "plan-range-1-36-middle": {
+  "myPlace": 10,
+  "openAt": {
+   "p": 10,
+   "cont": true
+  },
+  "resumeAt": [
+   10,
+   10
+  ],
+  "myCurrent": {
+   "id": "w3",
+   "n": 3,
+   "from": 9,
+   "to": 12
+  },
+  "readPct": 0.2778,
+  "readTo": 10,
+  "count": {
+   "of": "w3",
+   "seen": 2,
+   "seenOut": 2,
+   "readRanges": 2
+  },
+  "reach": 10,
+  "forecastLeft": 26,
+  "circlePlace": {
+   "k": 2,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ٣ • ص ٩–١٢",
+   "short": "الورد ٣ • ٢ من ٤",
+   "pct": 50,
+   "done": false,
+   "progress": "٢ من ٤ صفحات",
+   "page": 10,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ١٠",
+   "page": 10,
+   "status": "فاضل صفحتين"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ١٠",
+   "page": 10
+  }
+ },
+ "plan-range-from-3-fresh": {
+  "myPlace": 1,
+  "openAt": {
+   "p": 3,
+   "cont": false
+  },
+  "resumeAt": [
+   3,
+   3
+  ],
+  "myCurrent": {
+   "id": "w1",
+   "n": 1,
+   "from": 3,
+   "to": 6
+  },
+  "readPct": 0,
+  "readTo": 0,
+  "count": {
+   "of": "w1",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 0
+  },
+  "reach": 1,
+  "forecastLeft": 36,
+  "circlePlace": null,
+  "widget": {
+   "line": "الورد ١ • ص ٣–٦",
+   "short": "الورد ١ • ٠ من ٤",
+   "pct": 0,
+   "done": false,
+   "progress": "٠ من ٤ صفحات",
+   "page": 3,
+   "cta": "يلا نقرأ"
+  },
+  "today": {
+   "button": "يلا نقرأ",
+   "page": 3,
+   "status": "فاضل ٤ صفحات"
+  },
+  "bookPage": {
+   "button": "ابدأ القراية",
+   "page": null
+  }
+ },
+ "plan-place-past-book-plan-end": {
+  "myPlace": 36,
+  "openAt": {
+   "p": 36,
+   "cont": true
+  },
+  "resumeAt": [
+   36,
+   36
+  ],
+  "myCurrent": {
+   "id": "w8",
+   "n": 8,
+   "from": 29,
+   "to": 32
+  },
+  "readPct": 0.9,
+  "readTo": 36,
+  "count": {
+   "of": "w8",
+   "seen": 4,
+   "seenOut": 4,
+   "readRanges": 4
+  },
+  "reach": 36,
+  "forecastLeft": null,
+  "circlePlace": {
+   "k": 7,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ٨ • ص ٢٩–٣٢",
+   "short": "الورد ٨ • ٤ من ٤",
+   "pct": 100,
+   "done": true,
+   "progress": "قريت صفحاته كلها — علّم إنك خلّصته",
+   "page": 36,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٣٦",
+   "page": 36,
+   "status": "قريت صفحاته كلها"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ٣٦",
+   "page": 36
+  }
+ },
+ "noplan-fresh": {
+  "myPlace": 1,
+  "openAt": {
+   "p": 1,
+   "cont": false
+  },
+  "resumeAt": null,
+  "myCurrent": null,
+  "readPct": 0,
+  "readTo": 0,
+  "count": {
+   "of": "book",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 0
+  },
+  "reach": 1,
+  "forecastLeft": 40,
+  "circlePlace": null,
+  "widget": {
+   "line": "لسه مفيش خطة أوراد",
+   "short": "ص ١ من ٤٠",
+   "pct": 0,
+   "done": false,
+   "progress": "٠ من ٤٠ صفحة",
+   "page": 1,
+   "cta": "ابدأ"
+  },
+  "today": {
+   "button": "ابدأ القراية",
+   "page": null,
+   "status": null
+  },
+  "bookPage": {
+   "button": "ابدأ القراية",
+   "page": null
+  }
+ },
+ "noplan-read-to-12": {
+  "myPlace": 12,
+  "openAt": {
+   "p": 12,
+   "cont": true
+  },
+  "resumeAt": null,
+  "myCurrent": null,
+  "readPct": 0.3,
+  "readTo": 12,
+  "count": {
+   "of": "book",
+   "seen": 12,
+   "seenOut": 12,
+   "readRanges": 12
+  },
+  "reach": 12,
+  "forecastLeft": 28,
+  "circlePlace": null,
+  "widget": {
+   "line": "لسه مفيش خطة أوراد",
+   "short": "ص ١٢ من ٤٠",
+   "pct": 30,
+   "done": false,
+   "progress": "١٢ من ٤٠ صفحة",
+   "page": 12,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ١٢",
+   "page": null,
+   "status": null
+  },
+  "bookPage": {
+   "button": "كمّل من ص ١٢",
+   "page": 12
+  }
+ },
+ "noplan-finished": {
+  "myPlace": 40,
+  "openAt": {
+   "p": 40,
+   "cont": true
+  },
+  "resumeAt": null,
+  "myCurrent": null,
+  "readPct": 1,
+  "readTo": 40,
+  "count": {
+   "of": "book",
+   "seen": 40,
+   "seenOut": 40,
+   "readRanges": 40
+  },
+  "reach": "all",
+  "forecastLeft": null,
+  "circlePlace": null,
+  "widget": {
+   "line": "لسه مفيش خطة أوراد",
+   "short": "ص ٤٠ من ٤٠",
+   "pct": 100,
+   "done": true,
+   "progress": "٤٠ من ٤٠ صفحة",
+   "page": 40,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٤٠",
+   "page": null,
+   "status": null
+  },
+  "bookPage": {
+   "button": "افتح الكتاب",
+   "page": null
+  }
+ },
+ "private-fresh": {
+  "myPlace": 1,
+  "openAt": {
+   "p": 1,
+   "cont": false
+  },
+  "resumeAt": null,
+  "myCurrent": null,
+  "readPct": 0,
+  "readTo": 0,
+  "count": {
+   "of": "book",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 0
+  },
+  "reach": 1,
+  "forecastLeft": 40,
+  "circlePlace": null,
+  "widget": null,
+  "today": null,
+  "privateCard": null,
+  "bookPage": null
+ },
+ "private-read-to-15": {
+  "myPlace": 15,
+  "openAt": {
+   "p": 15,
+   "cont": true
+  },
+  "resumeAt": null,
+  "myCurrent": null,
+  "readPct": 0.375,
+  "readTo": 15,
+  "count": {
+   "of": "book",
+   "seen": 15,
+   "seenOut": 15,
+   "readRanges": 15
+  },
+  "reach": 15,
+  "forecastLeft": 25,
+  "circlePlace": null,
+  "widget": null,
+  "today": {
+   "button": "كمّل من ص ١٥",
+   "page": null,
+   "status": null
+  },
+  "privateCard": {
+   "button": "كمّل من ص ١٥"
+  },
+  "bookPage": null
+ },
+ "private-last-past-place-by-3": {
+  "myPlace": 18,
+  "openAt": {
+   "p": 18,
+   "cont": true
+  },
+  "resumeAt": null,
+  "myCurrent": null,
+  "readPct": 0.45,
+  "readTo": 18,
+  "count": {
+   "of": "book",
+   "seen": 18,
+   "seenOut": 18,
+   "readRanges": 18
+  },
+  "reach": 18,
+  "forecastLeft": 22,
+  "circlePlace": null,
+  "widget": null,
+  "today": {
+   "button": "كمّل من ص ١٨",
+   "page": null,
+   "status": null
+  },
+  "privateCard": {
+   "button": "كمّل من ص ١٨"
+  },
+  "bookPage": null
+ },
+ "private-finished": {
+  "myPlace": 40,
+  "openAt": {
+   "p": 40,
+   "cont": true
+  },
+  "resumeAt": null,
+  "myCurrent": null,
+  "readPct": 1,
+  "readTo": 40,
+  "count": {
+   "of": "book",
+   "seen": 40,
+   "seenOut": 40,
+   "readRanges": 40
+  },
+  "reach": "all",
+  "forecastLeft": null,
+  "circlePlace": null,
+  "widget": null,
+  "today": null,
+  "privateCard": null,
+  "bookPage": null
+ },
+ "bug1-late-joiner-flipped-to-5": {
+  "myPlace": 5,
+  "openAt": {
+   "p": 5,
+   "cont": true
+  },
+  "resumeAt": [
+   21,
+   21
+  ],
+  "myCurrent": {
+   "id": "w6",
+   "n": 6,
+   "from": 21,
+   "to": 24
+  },
+  "readPct": 0,
+  "readTo": 0,
+  "count": {
+   "of": "w6",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 0
+  },
+  "reach": 5,
+  "forecastLeft": 20,
+  "circlePlace": null,
+  "widget": {
+   "line": "الورد ٦ • ص ٢١–٢٤",
+   "short": "الورد ٦ • ٠ من ٤",
+   "pct": 0,
+   "done": false,
+   "progress": "٠ من ٤ صفحات",
+   "page": 5,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٥",
+   "page": 5,
+   "status": "فاضل ٤ صفحات"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ٥",
+   "page": 5
+  }
+ },
+ "bug2-unmark-keeps-moved-place": {
+  "myPlace": 40,
+  "openAt": {
+   "p": 40,
+   "cont": true
+  },
+  "resumeAt": [
+   40,
+   40
+  ],
+  "myCurrent": {
+   "id": "w3",
+   "n": 3,
+   "from": 21,
+   "to": 30
+  },
+  "readPct": 0.625,
+  "readTo": 25,
+  "count": {
+   "of": "w3",
+   "seen": 5,
+   "seenOut": 5,
+   "readRanges": 5
+  },
+  "reach": 25,
+  "forecastLeft": 15,
+  "circlePlace": {
+   "k": 2,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ٣ • ص ٢١–٣٠",
+   "short": "الورد ٣ • ٥ من ١٠",
+   "pct": 50,
+   "done": false,
+   "progress": "٥ من ١٠ صفحات",
+   "page": 40,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٤٠",
+   "page": 40,
+   "status": "فاضل ٥ صفحات"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ٤٠",
+   "page": 40
+  }
+ },
+ "bug3-widget-counts-seen-only": {
+  "myPlace": 26,
+  "openAt": {
+   "p": 26,
+   "cont": true
+  },
+  "resumeAt": [
+   21,
+   21
+  ],
+  "myCurrent": {
+   "id": "w3",
+   "n": 3,
+   "from": 21,
+   "to": 30
+  },
+  "readPct": 0.625,
+  "readTo": 25,
+  "count": {
+   "of": "w3",
+   "seen": 0,
+   "seenOut": 5,
+   "readRanges": 5
+  },
+  "reach": 25,
+  "forecastLeft": 15,
+  "circlePlace": {
+   "k": 2,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ٣ • ص ٢١–٣٠",
+   "short": "الورد ٣ • ٠ من ١٠",
+   "pct": 0,
+   "done": false,
+   "progress": "٠ من ١٠ صفحات",
+   "page": 26,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٢٦",
+   "page": 26,
+   "status": "فاضل ٥ صفحات"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ٢٦",
+   "page": 26
+  }
+ },
+ "bug4-forecast-ignores-marks": {
+  "myPlace": 1,
+  "openAt": {
+   "p": 21,
+   "cont": false
+  },
+  "resumeAt": [
+   21,
+   21
+  ],
+  "myCurrent": {
+   "id": "w6",
+   "n": 6,
+   "from": 21,
+   "to": 24
+  },
+  "readPct": 0.5,
+  "readTo": 20,
+  "count": {
+   "of": "w6",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 0
+  },
+  "reach": 20,
+  "forecastLeft": 40,
+  "circlePlace": {
+   "k": 5,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ٦ • ص ٢١–٢٤",
+   "short": "الورد ٦ • ٠ من ٤",
+   "pct": 0,
+   "done": false,
+   "progress": "٠ من ٤ صفحات",
+   "page": 21,
+   "cta": "يلا نقرأ"
+  },
+  "today": {
+   "button": "يلا نقرأ",
+   "page": 21,
+   "status": "فاضل ٤ صفحات"
+  },
+  "bookPage": {
+   "button": "ابدأ القراية",
+   "page": null
+  }
+ },
+ "bug5-circleplace-ignores-from": {
+  "myPlace": 24,
+  "openAt": {
+   "p": 25,
+   "cont": true
+  },
+  "resumeAt": [
+   25,
+   25
+  ],
+  "myCurrent": {
+   "id": "w7",
+   "n": 7,
+   "from": 25,
+   "to": 28
+  },
+  "readPct": 0.1,
+  "readTo": 24,
+  "count": {
+   "of": "w7",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 0
+  },
+  "reach": 24,
+  "forecastLeft": 16,
+  "circlePlace": {
+   "k": 0,
+   "late": true
+  },
+  "widget": {
+   "line": "الورد ٧ • ص ٢٥–٢٨",
+   "short": "الورد ٧ • ٠ من ٤",
+   "pct": 0,
+   "done": false,
+   "progress": "٠ من ٤ صفحات",
+   "page": 25,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٢٥",
+   "page": 25,
+   "status": "فاضل ٤ صفحات"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ٢٥",
+   "page": 25
+  }
+ },
+ "bug6-resumeat-ignores-place": {
+  "myPlace": 11,
+  "openAt": {
+   "p": 11,
+   "cont": true
+  },
+  "resumeAt": [
+   10,
+   10
+  ],
+  "myCurrent": {
+   "id": "w3",
+   "n": 3,
+   "from": 9,
+   "to": 12
+  },
+  "readPct": 0.25,
+  "readTo": 10,
+  "count": {
+   "of": "w3",
+   "seen": 2,
+   "seenOut": 2,
+   "readRanges": 2
+  },
+  "reach": 10,
+  "forecastLeft": 30,
+  "circlePlace": {
+   "k": 2,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ٣ • ص ٩–١٢",
+   "short": "الورد ٣ • ٢ من ٤",
+   "pct": 50,
+   "done": false,
+   "progress": "٢ من ٤ صفحات",
+   "page": 11,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ١١",
+   "page": 11,
+   "status": "فاضل صفحتين"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ١١",
+   "page": 11
+  }
+ },
+ "bug6-resumeat-last-at-portion-end": {
+  "myPlace": 11,
+  "openAt": {
+   "p": 11,
+   "cont": true
+  },
+  "resumeAt": [
+   12,
+   9
+  ],
+  "myCurrent": {
+   "id": "w3",
+   "n": 3,
+   "from": 9,
+   "to": 12
+  },
+  "readPct": 0.25,
+  "readTo": 10,
+  "count": {
+   "of": "w3",
+   "seen": 2,
+   "seenOut": 2,
+   "readRanges": 2
+  },
+  "reach": 12,
+  "forecastLeft": 30,
+  "circlePlace": {
+   "k": 2,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ٣ • ص ٩–١٢",
+   "short": "الورد ٣ • ٢ من ٤",
+   "pct": 50,
+   "done": false,
+   "progress": "٢ من ٤ صفحات",
+   "page": 11,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ١١",
+   "page": 11,
+   "status": "فاضل صفحتين"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ١١",
+   "page": 11
+  }
+ },
+ "bug7-private-card-says-last": {
+  "myPlace": 30,
+  "openAt": {
+   "p": 30,
+   "cont": true
+  },
+  "resumeAt": null,
+  "myCurrent": null,
+  "readPct": 0.7,
+  "readTo": 28,
+  "count": {
+   "of": "book",
+   "seen": 28,
+   "seenOut": 28,
+   "readRanges": 28
+  },
+  "reach": 28,
+  "forecastLeft": 12,
+  "circlePlace": null,
+  "widget": null,
+  "today": {
+   "button": "كمّل من ص ٢٨",
+   "page": null,
+   "status": null
+  },
+  "privateCard": {
+   "button": "كمّل من ص ٢٨"
+  },
+  "bookPage": null
+ },
+ "bug7-noplan-card-says-last": {
+  "myPlace": 30,
+  "openAt": {
+   "p": 30,
+   "cont": true
+  },
+  "resumeAt": null,
+  "myCurrent": null,
+  "readPct": 0.7,
+  "readTo": 28,
+  "count": {
+   "of": "book",
+   "seen": 28,
+   "seenOut": 28,
+   "readRanges": 28
+  },
+  "reach": 28,
+  "forecastLeft": 12,
+  "circlePlace": null,
+  "widget": {
+   "line": "لسه مفيش خطة أوراد",
+   "short": "ص ٢٨ من ٤٠",
+   "pct": 70,
+   "done": false,
+   "progress": "٢٨ من ٤٠ صفحة",
+   "page": 28,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٢٨",
+   "page": null,
+   "status": null
+  },
+  "bookPage": {
+   "button": "كمّل من ص ٣٠",
+   "page": 30
+  }
+ },
+ "bug8-openat-past-span-end": {
+  "myPlace": 36,
+  "openAt": {
+   "p": 37,
+   "cont": true
+  },
+  "resumeAt": [
+   36,
+   36
+  ],
+  "myCurrent": {
+   "id": "w1",
+   "n": 1,
+   "from": 1,
+   "to": 4
+  },
+  "readPct": 0.2222,
+  "readTo": 36,
+  "count": {
+   "of": "w1",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 0
+  },
+  "reach": 36,
+  "forecastLeft": 28,
+  "circlePlace": {
+   "k": 0,
+   "late": false
+  },
+  "widget": {
+   "line": "الورد ١ • ص ١–٤",
+   "short": "الورد ١ • ٠ من ٤",
+   "pct": 0,
+   "done": false,
+   "progress": "٠ من ٤ صفحات",
+   "page": 37,
+   "cta": "كمّل"
+  },
+  "today": {
+   "button": "كمّل من ص ٣٧",
+   "page": 37,
+   "status": "فاضل ٤ صفحات"
+  },
+  "bookPage": {
+   "button": "كمّل من ص ٣٧",
+   "page": 37
+  }
+ }
+}
