@@ -101,7 +101,7 @@
     lblOff: () => L('خط الصفحة دي ليك بس — دوس يبان للحلقة', 'Ink on this page is only yours — tap to show it to the circle', 'خط هذه الصفحة لك وحدك — اضغط ليظهر للحلقة'),
     toOn: () => L('الصفحة دي بقت للحلقة', 'This page now shows to the circle', 'أصبحت هذه الصفحة للحلقة'),
     toOff: () => L('الصفحة دي بقت ليك بس', 'This page is now only yours', 'أصبحت هذه الصفحة لك وحدك'),
-    tip: () => L('خطك بيبان للحلقة دلوقتي زي الملاحظات — لو عايزه ليك بس دوس هنا', 'Your ink now shows to the circle, like notes — to keep it to yourself, tap here', 'خطّك يظهر للحلقة الآن مثل الملاحظات — إن أردته لك وحدك فاضغط هنا'),
+    tip: () => L('خطك بيبان للحلقة — دوس هنا يبقى ليك بس', 'Your ink shows to the circle — tap here to keep it yours', 'خطّك يظهر للحلقة — اضغط هنا ليبقى لك وحدك'),
   };
   const shBook = () => (ctx && ctx.bookId) || null;
   const shPage = () => {
@@ -182,7 +182,7 @@
     shRaf = requestAnimationFrame(() => refreshShare());
   };
 
-  /* the one-time tip «خطك بيبان للحلقة دلوقتي…» (inkShareTip), over the pill (over «⋯» when the pill is in its card);
+  /* the one-time tip «خطك بيبان للحلقة…» (inkShareTip), over the pill (over «⋯» when the pill is in its card);
      a tap on it opens that card on phones */
   let stipEl = null;
   let stipT = 0;
