@@ -4192,7 +4192,7 @@
     const to = counted.length ? counted[counted.length - 1] : st.cur;
     A.V.sheet({
       title: L('شيل صفحات من المقروء', 'Un-count pages', 'أزل صفحات من المقروء'),
-      html: `<form class="form" id="uc-form"><p class="muted">${L('اتحسبت صفحات وإنت بس بتتفرّج؟ شيلها من اللي قريته — مش هتضيع حاجة تانية.', "Pages counted while you were only looking? Take them off what you've read — nothing else changes.", 'دخلت صفحات في العدّ وأنت تتصفح فقط؟ أزلها مما قرأته — لن يتغير شيء آخر.')}</p>
+      html: `<form class="form" id="uc-form"><p class="muted">${L('هتتشال الصفحات دي بس، والباقي زي ما هو.', 'Only these pages come off; the rest stays.', 'تُزال هذه الصفحات فقط، ويبقى الباقي كما هو.')}</p>
         <div class="grid2"><div><label for="uc-from">${L('من صفحة', 'From page')}</label><input id="uc-from" type="number" min="1" max="${st.N}" value="${from}"></div>
         <div><label for="uc-to">${L('لحد صفحة', 'To page', 'إلى صفحة')}</label><input id="uc-to" type="number" min="1" max="${st.N}" value="${to}"></div></div>
         <div class="row-btns end"><button class="btn">${U.icon('check')}${L('شيلها', 'Un-count', 'أزلها')}</button></div></form>`,
@@ -4640,12 +4640,12 @@
       else if (act === 'foffer-never') {
         U.store.set('rdFocusAsk', false);
         hideOffer();
-        U.toast(L('تمام، مش هنعرضها تاني. تلاقيها في ⋯ وقت ما تحب.', "OK, we won't offer it again. It's always in the ⋯ menu.", 'حسنًا، لن نعرضها مجددًا. ستجدها في قائمة ⋯ متى شئت.'));
+        U.toast(L('مش هنعرضها تاني — تلاقيها في ⋯', "We won't offer it again — it's in ⋯", 'لن نعرضها مجددًا — تجدها في ⋯'));
       }
       else if (act === 'orient-never') {
         U.store.set('rdOrientAsk', false);
         hideOrient();
-        U.toast(L('تمام، مش هنسأل تاني. تقدر ترجّعه من الإعدادات.', "OK, we won't ask again. You can turn it back on in Settings.", 'حسنًا، لن نسأل مجددًا. يمكنك إعادته من الإعدادات.'));
+        U.toast(L('مش هنسأل تاني — ترجّعه من الإعدادات', "We won't ask again — it's back in Settings", 'لن نسأل مجددًا — أعده من الإعدادات'));
       }
       else if (act === 'retry') {
         const id = st.bookId, p = st.cur;
@@ -5425,7 +5425,7 @@
   async function showToc() { // (kept for the file's outline alone; the panel's «الفهرس» tab replaces it)
     const list = await tocList();
     if (!st) return;
-    if (!list.length) return U.toast(L('الملف ده مالوش فهرس جواه. علّم الأماكن المهمة من «علّم الصفحة دي» في نفس القايمة.', 'This PDF has no table of contents. Bookmark important pages from this menu instead.', 'لا يوجد فهرس داخل هذا الملف. علّم الأماكن المهمة من «علّم هذه الصفحة» في القائمة نفسها.'));
+    if (!list.length) return U.toast(L('الملف ده مالوش فهرس', 'This PDF has no contents', 'لا يوجد فهرس في هذا الملف'));
     let on = -1;
     list.forEach((x, i) => x.p <= st.cur && (on = i));
     A.V.sheet({
