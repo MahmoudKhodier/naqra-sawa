@@ -260,10 +260,10 @@
     const prefs = U.store.get('readerPrefs', { zoom: 1, theme: 'day', paged: false });
     const prog = D.prog(bookId);
     const N0 = book.pages || 1;
-    // Where reading goes on: «وقفت هنا» (unless you read further on another device), else the last page read.
-    const place = placeOf(bookId);
+    // Where reading goes on: «وقفت هنا» (unless you read further on another device), else the last page read (G.place).
+    const place = G.place(bookId, true); // «وقفت هنا» as saved: its line on the page
     const last = (prog && prog.last) || U.store.get('last:' + bookId, 1) || 1;
-    let front = U.clamp((place && place.p ? (last > place.p + 2 ? last : place.p) : last) | 0, 1, N0);
+    let front = U.clamp(G.place(bookId).p | 0, 1, N0);
     // «كمّل من ص ١١» is the page you were on; «وقفت هنا» may be on the one next to it (the line a third down the
     // screen): open at the line, unless a note or a mark on that page is what's being opened
     if (opts.page && !opts.flash && place && place.p && opts.page === last && Math.abs(opts.page - place.p) <= 1 && Math.abs(front - place.p) <= 1) opts = Object.assign({}, opts, { page: place.p });

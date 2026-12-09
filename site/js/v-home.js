@@ -557,8 +557,8 @@
        reader for the pages up to my place (V.markOutside: those portions done, the rest of the pages outside). */
     // only a place put on purpose («وقفت هنا» by hand, «كمّل من هنا»), never a page only opened (`prog.last`): a skim to
     // the end would offer the whole book (owner, 2026-12-08; council-faces)
-    const pl0 = S.priv && S.priv.place && S.priv.place[b.id];
-    const myPlace = pl0 && (pl0.manual || pl0.hand) ? +pl0.p || 0 : 0;
+    const pl0 = G.place(b.id, true);
+    const myPlace = pl0 && pl0.by === 'hand' ? +pl0.p || 0 : 0;
     const outPlan = !catchRow && !behind && D.canWrite() && V.outsidePlan && myPlace - 1 >= w.to ? V.outsidePlan(b, w.from, myPlace - 1, prog) : null;
     // only when one of them wasn't read in the app: a portion read here has its own «خلّصته» (owner, 2026-12-03)
     const outRow = outPlan && outPlan.whole.some((x) => !G.readHere(prog, x))

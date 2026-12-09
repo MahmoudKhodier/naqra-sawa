@@ -783,15 +783,22 @@
     return s.k === 'join' || s.k === 'catch' ? s.i : 0;
   };
   const idxOf = (ws, w) => (ws.indexOf(w) >= 0 ? ws.indexOf(w) : ws.findIndex((x) => x.id === w.id));
-  /* Where my reading goes on in this book, as the reader opens it: «وقفت هنا» (priv.place), unless I read further
-     on another device (prog.last more than 2 pages past it), else the last page read. 0 when nothing yet. */
-  G.myPlace = (book) => {
+  /* Where I am in a book: {p, y, x, by, at}. «وقفت هنا» (priv.place: its page, its line on the page `y`/`x`, when
+     `at`), unless I read further on another device (prog.last more than 2 pages past it), else the last page read
+     (prog.last, else this phone's). by: 'hand' a place put on purpose («وقفت هنا» by hand, «كمّل من هنا»), 'auto' one
+     saved by itself on leaving the reader, 'last' the last page read. p 0 when nothing yet.
+     `saved`: «وقفت هنا» as saved, even when I read further (the reader's line to land on, Today's green row), null
+     when there is none. */
+  const placeView = (pl) => ({ p: pl.p, y: pl.y, x: pl.x, by: pl.manual || pl.hand ? 'hand' : 'auto', at: pl.at });
+  G.place = (book, saved = false) => {
     const id = book && (book.id || book);
-    if (!id) return 0;
-    const pl = S.priv && S.priv.place && S.priv.place[id];
-    const last = (A.D.prog(id) || {}).last || +U.store.get('last:' + id, 0) || 0;
-    return pl && pl.p ? (last > pl.p + 2 ? last : pl.p) : last;
+    const pl = (id && S.priv && S.priv.place && S.priv.place[id]) || null;
+    if (saved) return pl && pl.p ? placeView(pl) : null;
+    const last = (id && ((A.D.prog(id) || {}).last || +U.store.get('last:' + id, 0))) || 0;
+    return pl && pl.p && !(last > pl.p + 2) ? placeView(pl) : { p: last, y: null, x: null, by: 'last', at: '' };
   };
+  // the page of where I am (G.place), as the reader opens it. 0 when nothing yet.
+  G.myPlace = (book) => G.place(book).p;
   /* The page a button for portion w opens at (Today, the portion sheet, «خطة اللحاق», the reading quest): my place
      when I'm already past the portion's end (round 44: never back into pages I read elsewhere), else the last page
      read inside it (`inTo` false: not its very last page), else its first page. */
@@ -809,13 +816,13 @@
     const id = book && (book.id || book);
     const b = typeof book === 'object' ? book : A.D.book(id);
     const p = A.D.prog(id);
-    const here = G.myPlace(id);
+    const pl = G.place(id);
+    const here = pl.p;
     const start = w ? w.from : G.span(b).from || 1;
     if (!here || (here <= 1 && !G.seenOut(p).length)) return { p: start, cont: false };
     const done = (p && p.done) || {};
     // …unless I put my place on that page by hand after the mark (moved back to read it again)
-    const pl = S.priv && S.priv.place && S.priv.place[id];
-    const hand = (x) => pl && pl.p === here && (pl.manual || pl.hand) && String(pl.at || '') > String(done[x.id]);
+    const hand = (x) => pl.by === 'hand' && String(pl.at || '') > String(done[x.id]);
     const ends = G.wirds(b).some((x) => done[x.id] && ((p.doneR && p.doneR[x.id]) || [x.from, x.to])[1] === here && !hand(x));
     const n = (b && b.pages) || here;
     return { p: ends && here < n ? here + 1 : here, cont: true };
