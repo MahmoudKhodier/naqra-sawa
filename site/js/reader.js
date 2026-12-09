@@ -2931,15 +2931,15 @@
       A.Ink.mode(st.mode === 'ink');
       retrimSoon(); // whole pages while it is on, trimmed around the ink again after
     }
-    // the how-to in full (upright, in the dock) and in a few words (sideways, a card in the rail under the tools)
+    // the how-to (upright, in the dock) and in fewer words (sideways, a card in the rail under the tools)
     const say = (ic, long, short) => `${ic}<span class="h-l">${long}</span><span class="h-s">${short}</span><button class="hint-x" data-act="mode-off">${U.icon('close')}<b>${L('إلغاء', 'Cancel')}</b></button>`;
     hint.innerHTML =
       st.mode === 'hl'
-        ? say(U.icon('hl'), L('اسحب على الجزء اللي عايز تظلّله', 'Drag over the passage you want to highlight', 'اسحب على الجزء الذي تريد تظليله'), L('اسحب على الكلام', 'Drag over text', 'اسحب على النص'))
+        ? say(U.icon('hl'), L('اسحب على الكلام', 'Drag over the words', 'اسحب على النص'), L('اسحب على الكلام', 'Drag over text', 'اسحب على النص'))
         : st.mode === 'pin'
-          ? say(U.icon('pin'), L('دوس على المكان اللي عايز تحط فيه ملاحظة', 'Tap where you want to pin a note', 'اضغط على المكان الذي تريد وضع ملاحظة فيه'), L('دوس مكانها', 'Tap its spot', 'اضغط مكانها'))
+          ? say(U.icon('pin'), L('دوس مكان الملاحظة', 'Tap where the note goes', 'اضغط مكان الملاحظة'), L('دوس مكانها', 'Tap its spot', 'اضغط مكانها'))
           : st.mode === 'head'
-            ? say(A.Hd.icon(1), L('دوس جنب العنوان عشان تحط علامته', 'Tap beside the heading to put its mark', 'اضغط بجانب العنوان لتضع علامته'), L('دوس جنب السطر', 'Tap by the title', 'اضغط بجانب السطر'))
+            ? say(A.Hd.icon(1), L('دوس جنب العنوان', 'Tap beside the heading', 'اضغط بجانب العنوان'), L('دوس جنب السطر', 'Tap by the title', 'اضغط بجانب السطر'))
             : '';
     for (const b of st.root.querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === st.mode);
   }
@@ -3243,7 +3243,7 @@
         } catch (er) {}
         mv.pin.classList.add('moving');
         U.buzz(12);
-        hint(mv.mine ? L('اسحبها لمكانها الجديد — هتتحرك عند الكل', 'Drag it to its new place — it moves for everyone', 'اسحبها إلى مكانها الجديد — ستتحرك عند الجميع') : L('بتحرّكها عندك بس — عند الباقيين هتفضل مكانها', 'Moving it on your screen only — it stays put for everyone else', 'تحرّكها على شاشتك فقط — ستبقى في مكانها عند الآخرين'));
+        hint(mv.mine ? L('اسحبها — هتتحرك عند الكل', 'Drag it — it moves for everyone', 'اسحبها — ستتحرك عند الجميع') : L('اسحبها — هتتحرك عندك بس', 'Drag it — it moves on your screen only', 'اسحبها — ستتحرك على شاشتك فقط'));
       }, 420);
     });
     st.pagesEl.addEventListener('pointermove', (e) => {
@@ -3276,7 +3276,7 @@
       try {
         if (!m.mine) {
           await D.privUpdate((cur) => Object.assign(cur, { moved: Object.assign({}, cur.moved, { [m.n.id]: { x, y } }) }));
-          U.toast(L('اتحرّكت عندك بس. تقدر ترجّعها من الملاحظة نفسها.', 'Moved on your screen only. Put it back from the note itself.', 'تحرّكت على شاشتك فقط. يمكنك إعادتها من الملاحظة نفسها.'));
+          U.toast(L('اتحرّكت عندك بس', 'Moved on your screen only', 'تحرّكت على شاشتك فقط'));
         } else if (m.n.my) {
           await D.update(D.myNotePath(m.n.id), { rect: Object.assign({}, m.n.rect, { x, y }) });
         } else if (m.n.priv) {
