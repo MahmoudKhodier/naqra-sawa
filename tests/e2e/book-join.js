@@ -220,7 +220,7 @@ const homeOn = async (p, id, cid) => {
       assert(!(await b.$('.hb-tab')) && !(await b.$('.hero')), 'a strip or a card on Today');
       await b.waitForSelector('.others-empty');
       const oe = (await b.textContent('.others-empty')).replace(/\s+/g, ' ');
-      assert(/الحلقة بتقرا/.test(oe) && /اختار اللي هتقراه معاهم/.test(oe), 'others card: ' + oe);
+      assert(/الحلقة بتقرا/.test(oe) && /اقرا معاهم/.test(oe) && !/اختار اللي هتقراه معاهم/.test(oe), 'others card: ' + oe);
       assert(await b.$('.others-empty [data-go="books"]'), 'no way to «كتبنا»');
       let txt = await screenText(b);
       assert(!/متأخر/.test(txt), '«متأخر» on Today');

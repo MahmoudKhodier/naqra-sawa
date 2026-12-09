@@ -396,7 +396,6 @@
     return `<section class="card hero-empty">
       <div class="he-art" aria-hidden="true">${[0, 1, 2].map((i) => `<span class="star8 ${['gold', 'lapis', 'jade'][i]}"></span>`).join('')}</div>
       <h2>${S.books.size ? L('يلا نختار الكتاب الجاي', "Let's pick our next book", 'لنختر الكتاب التالي') : L('يلا نختار أول كتاب', "Let's pick our first book", 'لنختر أول كتاب')}</h2>
-      <p>${L('ارفع كتاب PDF، قسّموه أوراد، وابدأوا تقرأوا سوا. ولحد ما الكتاب ييجي، ضيف الكتب اللي قريتها قبل كده لمكتبتك واكسب XP.', 'Upload a PDF, split it into daily portions and start reading together. Meanwhile, add books you have already read to your shelf and earn XP.', 'ارفع كتاب PDF، وقسّموه أورادًا، وابدؤوا القراءة معًا. وإلى أن يصل الكتاب، أضف الكتب التي قرأتها من قبل إلى مكتبتك واكسب XP.')}</p>
       <div class="row-btns center">${canUp ? `<button class="btn" data-act="add-book">${icon('upload')}${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}</button>` : ''}<button class="btn ghost" data-act="bulk-shelf">${icon('shelf')}${L('ضيف كتب قريتها', 'Add books I have read', 'أضف كتبًا قرأتها')}</button></div>
     </section>`;
   }
@@ -433,7 +432,6 @@
     const rows = bs.slice(0, OE_ROWS);
     return `<section class="card hero-empty others-empty">
       <h2>${L(`الحلقة بتقرا ${L.count(n, 'book')}`, `The circle is reading ${n} books`, `الحلقة تقرأ ${L.count(n, 'book')}`)}</h2>
-      <p>${L('اختار اللي هتقراه معاهم', 'Pick the ones you will read with them', 'اختر ما ستقرؤه معهم')}</p>
       <ul class="bj-list oe-list">${rows
         .map((b) => `<li class="bj-row"><button class="oe-main" data-go="book-${esc(b.id)}">${V.cover(b, 'xs')}<span class="bj-t"><b dir="auto">${esc(b.title)}</b>${V.readerFaces ? V.readerFaces(b) : ''}</span></button>${can ? `<button type="button" class="pill bj-in" data-act="book-join" data-b="${esc(b.id)}" aria-label="${joinLbl(b)}">${L('اقرا معاهم', 'Read with them', 'اقرأ معهم')}</button>` : ''}</li>`)
         .join('')}</ul>
