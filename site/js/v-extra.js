@@ -183,12 +183,12 @@
     if (prev.fz != null && now.fz > prev.fz) {
       setTimeout(() => {
         U.chime('ok');
-        U.toast(`${icon('snow')}<span><b>${L('كسبت حماية للسلسلة!', 'You earned a streak freeze!', 'ربحت حماية للسلسلة!')}</b> ${L('لو فوّت يوم، هتحمي سلسلتك لوحدها.', 'If you miss a day, it saves your streak automatically.', 'إن فاتك يوم، ستحمي سلسلتك تلقائيًا.')}</span>`, 'badge');
+        U.toast(`${icon('snow')}<span><b>${L('كسبت حماية للسلسلة!', 'You earned a streak freeze!', 'ربحت حماية للسلسلة!')}</b></span>`, 'badge');
       }, 1600);
     }
     const newFrozen = (now.frozen || []).filter((d) => !(prev.frozen || []).includes(d));
     if (prev.frozen && newFrozen.length) {
-      setTimeout(() => U.toast(`${icon('snow')}<span>${L('الحماية أنقذت سلسلتك 🔥 — اقرأ النهارده عشان تكمّل', 'A freeze saved your streak 🔥 — read today to keep going', 'الحماية أنقذت سلسلتك 🔥 — اقرأ اليوم لتواصل')}</span>`, 'gold'), 2200);
+      setTimeout(() => U.toast(`${icon('snow')}<span>${L('الحماية أنقذت سلسلتك', 'A freeze saved your streak', 'الحماية أنقذت سلسلتك')}</span>`, 'gold'), 2200);
     }
   };
 })();
