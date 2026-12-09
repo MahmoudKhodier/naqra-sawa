@@ -710,7 +710,7 @@
     // c53-P17: a small ⏱ sets the time apart from the pages left (not a bare gap)
     const progT = timeT ? pcs(L(`فاضل ${L.count(left, 'page')}`, `${L.count(left, 'page')} left`, `بقي ${L.count(left, 'page', 'nom')}`), `${icon('clock', 'ws-clock')}${timeT}`) : L.of(seen, total);
     const seenO = G.readIn(b, prog, w.from, w.to, 'said'); // «مقرتش فيه؟» takes pages read outside the app off too (round 44)
-    const uncount = !done && seenO && D.canWrite() ? `<button class="ws-edit" data-act="wird-uncount" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('refresh')}<span>${L(`مقرتش فيه؟ شيل الصفحات اللي اتحسبت (${L.num(seenO)})`, `Didn't read it? Remove the counted pages (${seenO})`, `لم تقرأ فيه؟ أزل الصفحات المحسوبة (${L.num(seenO)})`)}</span></button>` : '';
+    const uncount = !done && seenO && D.canWrite() ? `<button class="ws-edit" data-act="wird-uncount" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('refresh')}<span>${L(`مقرتش فيه؟ شيل صفحاته (${L.num(seenO)})`, `Didn't read it? Uncount its pages (${seenO})`, `لم تقرأ فيه؟ أزل صفحاته (${L.num(seenO)})`)}</span></button>` : '';
     const tools = V.canPlan(b) ? planTools(b, w) : '';
     // c53-P10: the head is one row: which portion, its pages and its day (the page's pill)
     V.sheet({
@@ -1406,7 +1406,7 @@
     const cfg = G.bookOffCfg(p.b);
     const due = G.addWork(p.w.due, 1, cfg);
     const out = relayAfter(p.ws, p.k, due, 0, cfg);
-    if (!(await V.confirm(`${L(`الورد ${L.num(p.w.n)} هياخد يوم زيادة (لحد ${esc(L.day(due))}) بنفس صفحاته، والأوراد اللي بعده هتتأخر يوم.`, `Portion ${p.w.n} gets one more day (to ${esc(L.day(due))}) with the same pages; the ones after move a day.`, `سيأخذ الورد ${L.num(p.w.n)} يومًا زيادة (حتى ${esc(L.day(due))}) بصفحاته نفسها، وتتأخر الأوراد التي بعده يومًا.`)}<br><small class="muted">${endLine(p.ws, out)}</small>`, L('تمام', 'OK', 'حسنًا'))))
+    if (!(await V.confirm(`${L(`الورد ${L.num(p.w.n)} يخلص ${esc(L.day(due))}، واللي بعده يتأخروا يوم.`, `Portion ${p.w.n} ends ${esc(L.day(due))}; the ones after move a day.`, `ينتهي الورد ${L.num(p.w.n)} ${esc(L.day(due))}، وتتأخر الأوراد التي بعده يومًا.`)}<br><small class="muted">${endLine(p.ws, out)}</small>`, L('تمام', 'OK', 'حسنًا'))))
       return;
     await V.savePlan(p.b, out, { k: 'extend', n: p.w.n }, L(`الورد ${L.num(p.w.n)} بقى ياخد يوم زيادة`, `Portion ${p.w.n} has a day more`, `صار للورد ${L.num(p.w.n)} يوم زيادة`));
   };
@@ -1417,7 +1417,7 @@
     const cfg = G.bookOffCfg(p.b);
     const out = relayAfter(p.ws, p.k, p.w.due, 1, cfg);
     const day = G.nextOn(U.addDays(p.w.due, 1), cfg);
-    if (!(await V.confirm(`${L(`يوم ${esc(L.day(day))} هيبقى يوم تعويض: مفيش ورد جديد، اللي متأخر يلحق. الأوراد اللي بعده هتتأخر يوم.`, `${esc(L.day(day))} becomes a catch-up day: no new portion, whoever is behind catches up. The ones after move a day.`, `سيكون ${esc(L.day(day))} يوم تعويض: لا ورد جديد، ويلحق المتأخر. وتتأخر الأوراد التي بعده يومًا.`)}<br><small class="muted">${endLine(p.ws, out)}</small>`, L('تمام', 'OK', 'حسنًا'))))
+    if (!(await V.confirm(`${L(`${esc(L.day(day))} يوم تعويض من غير ورد جديد، واللي بعده يتأخروا يوم.`, `${esc(L.day(day))} is a catch-up day with no new portion; the ones after move a day.`, `${esc(L.day(day))} يوم تعويض دون ورد جديد، وتتأخر الأوراد التي بعده يومًا.`)}<br><small class="muted">${endLine(p.ws, out)}</small>`, L('تمام', 'OK', 'حسنًا'))))
       return;
     await V.savePlan(p.b, out, { k: 'gap', n: p.w.n, d: day }, L(`🔄 يوم تعويض ${L.day(day)}`, `🔄 Catch-up day ${L.day(day)}`, `🔄 يوم تعويض ${L.day(day)}`));
   };
@@ -1427,7 +1427,7 @@
     const d = a.dataset.d;
     const ws = b ? G.wirds(b) : [];
     const k = ws.reduce((x, w, i) => (w.due < d ? i : x), -1);
-    const info = L(`${L.day(d)}: يوم تعويض — مفيش ورد جديد، الحق اللي فاتك 🔄`, `${L.day(d)}: a catch-up day — no new portion, catch up 🔄`, `${L.day(d)}: يوم تعويض — لا ورد جديد، الحق ما فاتك 🔄`);
+    const info = L(`🔄 ${L.day(d)}: يوم تعويض، الحق اللي فاتك`, `🔄 ${L.day(d)}: a catch-up day, catch up`, `🔄 ${L.day(d)}: يوم تعويض، الحق ما فاتك`);
     if (!V.canPlan(b) || k < 0) return U.toast(esc(info));
     V.menu(
       [{ ic: 'close', t: L('شيل يوم التعويض ده', 'Take this catch-up day out', 'أزل يوم التعويض هذا'), fn: () => V.savePlan(b, relayAfter(ws, k, ws[k].due, -1, G.bookOffCfg(b)), { k: 'ungap', n: ws[k].n }, L('يوم التعويض اتشال', 'Catch-up day removed', 'أُزيل يوم التعويض')) }],
