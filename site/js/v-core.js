@@ -1105,6 +1105,93 @@
       return Object.assign(cur, { place });
     }).catch(() => {});
   };
+  /* A place a mark moved before the place kept `mk`/`was` (placeToMark from 2026-12-08 until the fix of 2026-12-09)
+     stays at the end of a portion when that mark is taken off: Today says «كمّل من ص ٤٠» though I read to 25. Such a
+     place is healed (removed, so G.place falls back to prog.last) only when all of these say a mark wrote it:
+     - it has the shape that old placeToMark wrote and nothing else writes: `y` exactly 0, no `x`, not `manual`, not
+       `hand` (hand-put places carry one of those), no `mk`/`was` (a new mark's place heals by itself on unmark);
+     - it was written after placeToMark first shipped (`at`);
+     - it is the end of a portion whose mark I took off by hand (`autoOff[wid]` ends there, V.unmarkWird) and that is
+       not marked done again (nor is any other portion ending there);
+     - it is more than 2 pages past the last page read (`prog.last`, the outbox, this phone's `last:`): a place the
+       reader saves by itself is never more than 2 pages past `last`, written on the same close (`st.front`, ±2
+       before it counts as looking around);
+     - nothing from the page after `last` up to it counts as read (here, outside, a mark, waiting in the outbox). */
+  const MARK_PLACE_FROM = '2026-12-08T18:45:00.000Z';
+  V.stuckPlace = (bookId, pl = S.priv && S.priv.place && S.priv.place[bookId]) => {
+    if (!pl || !(pl.p > 0) || pl.y !== 0 || pl.x != null || pl.manual || pl.hand || pl.mk || pl.was !== undefined) return false;
+    if (!(String(pl.at || '') >= MARK_PLACE_FROM)) return false;
+    const b = D.book(bookId);
+    const p = D.prog(bookId);
+    if (!b || !p) return false;
+    const E = pl.p;
+    const ws = G.wirds(b);
+    const done = p.done || {};
+    const off = p.autoOff || {};
+    if (!ws.some((w) => !done[w.id] && Array.isArray(off[w.id]) && off[w.id][1] === E)) return false;
+    if (ws.some((w) => done[w.id] && ((p.doneR && p.doneR[w.id]) || [w.from, w.to])[1] === E)) return false;
+    const last = Math.max(+p.last || 0, +D.outboxLast(bookId, +p.last || 0) || 0, +U.store.get('last:' + bookId, 0) || 0);
+    if (!(E > last + 2)) return false;
+    if (U.rangesCountIn(G.readRanges(b, p), last + 1, E) > 0) return false;
+    return ![...D.outboxSeen(bookId)].some((q) => q > last && q <= E);
+  };
+  /* Once per phone, circle and member (`placeHeal:<circle>:<me>`), on a phone that has caught up (my private doc and
+     progress as the server has them), online, the reader closed: stuck places go in one write. Done only once that
+     write went through (a failed one is tried again a minute later or when the connection is back). */
+  const healKey = () => {
+    const c = A.P && A.P.circle && A.P.circle();
+    return c && c.id && S.me ? `placeHeal:${c.id}:${S.me}` : '';
+  };
+  let healing = false;
+  let healRetry = 0;
+  V.placeHealStep = () => {
+    const k = healKey();
+    if (!k || healing || U.store.get(k, null)) return null;
+    if (!D.privReady() || !D.canWrite() || navigator.onLine === false || Date.now() < healRetry) return null;
+    if (!['books', 'prog', 'myBooks', 'myProg'].every((x) => S.loaded && S.loaded[x])) return null;
+    if (A.R && A.R.isOpen && A.R.isOpen()) return null; // the reader writes the place itself on leaving
+    const ids = Object.keys((S.priv && S.priv.place) || {}).filter((id) => V.stuckPlace(id));
+    if (!ids.length) {
+      U.store.set(k, U.nowIso());
+      return ids;
+    }
+    healing = true;
+    D.privUpdate((cur) => {
+      const place = Object.assign({}, cur.place);
+      let n = 0;
+      for (const id of ids) {
+        if (!V.stuckPlace(id, place[id])) continue; // changed meanwhile
+        delete place[id];
+        n++;
+      }
+      return n ? Object.assign(cur, { place }) : cur;
+    }, { quiet: true }).then(
+      () => {
+        healing = false;
+        U.store.set(k, U.nowIso());
+        D.bump();
+      },
+      () => {
+        healing = false;
+        healRetry = Date.now() + 60000;
+      },
+    );
+    return ids;
+  };
+  let healT = 0;
+  let healDone = '';
+  D.onChange(() => {
+    const k = healKey();
+    if (!k || k === healDone) return;
+    if (U.store.get(k, null)) return void (healDone = k);
+    clearTimeout(healT);
+    healT = setTimeout(() => V.placeHealStep(), 800);
+  });
+  window.addEventListener('online', () => {
+    healRetry = 0;
+    setTimeout(() => V.placeHealStep(), 1500);
+  });
+  setInterval(() => healRetry && Date.now() >= healRetry && V.placeHealStep(), 15000);
   V.markWird = async (bookId, wid) => {
     if (!D.canWrite()) return;
     if (Date.now() - (marking.get(bookId) || 0) < 1500) return;
