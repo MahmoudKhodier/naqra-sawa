@@ -1520,6 +1520,15 @@
     for (const k of Object.keys(c)) if (k.startsWith('outP@') && U.rangesCountIn(c[k], a, b)) o[k] = U.rangesRemove(c[k], a, b);
     return o;
   };
+  /* Pages a..b taken off what I read: one builder for «مقرتش فيه؟» (wird-uncount), «شيل من المقروء» (the reader) and
+     «لأ، شيلهم» (V.unreadAfter); a patch for D.saveProg's cur. Each caller keeps its own extra effects (this phone's
+     `last:`, the place, the reader's front, today's count). o.last: 'in' = a resume point inside a..b goes back to the
+     page before a (at least 1). */
+  V.takeOff = (book, c, a, b, o = {}) => {
+    const t = Object.assign({ seen: U.rangesRemove(c.seen, a, b) }, V.outRemove(c, a, b), V.noAuto(book, c, a, b));
+    if (o.last === 'in' && c.last >= a && c.last <= b) t.last = Math.max(1, a - 1);
+    return t;
+  };
   /* The question itself (a sheet; the reader shows it as a small card on a wide screen with the same words). */
   V.outsideQ = (X, Y) =>
     X === Y
