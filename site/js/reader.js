@@ -401,6 +401,7 @@
     document.addEventListener('visibilitychange', st.onVis);
     st.onResize = U.debounce(() => {
       if (!st) return;
+      fitSub(); // the chapter's name under the title: its whole name again when there is room
       if (st.zm) zoomMenu(false); // the ٪ pill's menu: its place under the pill changed
       const land = isLand(), shape = shapeNow();
       let home = null; // «صفحتين» staying a spread on another way of holding the screen: that way's zoom
@@ -2364,7 +2365,22 @@
     if (cur) el.innerHTML = `${U.icon('list')}${path.length ? `<span class="par" dir="auto">${path.map((h) => U.esc(A.Hd.short(A.Hd.title(h)))).join(' › ')} ›</span>` : ''}<b dir="auto">${U.esc(A.Hd.title(cur))}</b>`;
     // the small line under it: the chapter it is in (the book's title when it is a chapter itself)
     const sub = st.root.querySelector('.rd-bt2');
-    if (sub) sub.textContent = cur && path.length ? A.Hd.title(path[0]) : st.book.title;
+    if (sub) {
+      sub.dataset.full = sub.title = cur && path.length ? A.Hd.title(path[0]) : st.book.title;
+      fitSub();
+    }
+  }
+  /* The small line's chapter, when it doesn't fit: its own name without the «الفصل الثالث:» before the colon
+     («هوامش القرّاء · الورد ٥»), so the words that name it survive the ellipsis. The whole name stays in its title,
+     the strip above and the contents. Measured again on a resize and when the bars come back. */
+  function fitSub() {
+    const sub = st && st.root.querySelector('.rd-bt2');
+    const full = sub && sub.dataset.full;
+    if (!full) return;
+    sub.textContent = full;
+    if (!sub.clientWidth || sub.scrollWidth <= sub.clientWidth + 1) return;
+    const m = full.match(/^(?=[^:：]*\p{L})[^:：]{1,40}[:：]\s*(\S.*)$/u);
+    if (m) sub.textContent = m[1];
   }
   function update() {
     if (!st) return;
@@ -4282,6 +4298,7 @@
       wEl.innerHTML = outside ? `<span class="rd-out">${L('خارج الأوراد', 'Outside the portions', 'خارج الأوراد')}</span>` : !curW ? '' : `${L(`الورد ${L.num(curW.n)}`, `Portion ${curW.n}`)}${doneAt || read >= total ? ' ✓' : ''}<span class="wp-of"> · ${where}</span>`;
       wEl.title = doneAt ? L(`خلّصته ${L.day(U.isoKey(doneAt))}`, `Done ${L.day(U.isoKey(doneAt))}`, `أنهيته ${L.day(U.isoKey(doneAt))}`) : '';
       barsClass('has-wird', !!curW);
+      fitSub(); // the room beside «الورد ٥ · ص ٣ من ٨» changed
     }
     wirdProgress(curW, prog);
     aheadUi(curW);
@@ -4908,6 +4925,7 @@
     st.uiHidden = !on;
     st.root.querySelector('.rd').classList.toggle('ui-off', st.uiHidden);
     if (st.uiHidden) dockOpen(false);
+    else fitSub();
     sysRefresh();
   }
   /* «اختصارات الكيبورد»: from «?» (or «؟») and the ⋯ sheet when there is a mouse. */
