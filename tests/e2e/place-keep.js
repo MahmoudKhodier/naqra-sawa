@@ -115,11 +115,17 @@ async function home(p) {
   await p.waitForSelector('.hero .btn.cta[data-act="read"]', { timeout: 15000 });
   await T(300);
 }
+// Under load a page that shared the screen with a second tab can stop drawing frames for a while, and Playwright's
+// click then waits for the button to be "stable" forever. Bring the page to the front each try; the last try presses
+// the button through the DOM (what is tested is where it opens, not the tap).
 async function tapHero(p) {
+  const sel = '.hero .btn.cta[data-act="read"]';
   for (let i = 0; ; i++) {
     await closeSheets(p);
+    await p.bringToFront();
     try {
-      await p.click('.hero .btn.cta[data-act="read"]', { timeout: 8000 });
+      if (i < 2) await p.click(sel, { timeout: 8000 });
+      else await p.$eval(sel, (el) => el.click());
       return;
     } catch (e) {
       if (i >= 2) throw e;
