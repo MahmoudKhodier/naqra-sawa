@@ -1245,19 +1245,15 @@
     await D.saveProg(bookId, (c) => {
       xp = 0;
       ws = withBefore(c).filter((w) => !(c.done || {})[w.id]);
-      const done = Object.assign({}, c.done);
-      const doneR = Object.assign({}, c.doneR);
-      let doneP = c.doneP || [];
-      const doneO = Object.assign({}, c.doneO);
-      for (const w of ws) {
-        done[w.id] = t;
-        doneR[w.id] = [w.from, w.to];
-        doneP = U.rangesAdd(doneP.concat([[w.from, w.to]]), []);
+      const o = markPatch(c, ws, t, {
+        allO: true, // always written here
         // pages of it read outside the app: +20 only; one of the portions before them not read in the app: the same
-        if ((G.outIn(c, w) && !G.readHere(c, w)) || (!wids.includes(w.id) && !G.readHere(c, w))) doneO[w.id] = 1;
-        xp += G.XP.wird + (doneO[w.id] ? 0 : (day <= w.due ? G.XP.onTime : 0) + (firsts.get(w.id) ? G.XP.first : 0));
-      }
-      return Object.assign({ done, doneR, doneP, doneO }, join);
+        out: (w) => (G.outIn(c, w) && !G.readHere(c, w)) || (!wids.includes(w.id) && !G.readHere(c, w)),
+        each: (w, doneO) => {
+          xp += G.XP.wird + (doneO[w.id] ? 0 : (day <= w.due ? G.XP.onTime : 0) + (firsts.get(w.id) ? G.XP.first : 0));
+        },
+      });
+      return Object.assign(o, join);
     });
     if (join) V.joinedToast(book);
     if (!ws.length) return; // all of them were marked meanwhile (another device, a second tap)
