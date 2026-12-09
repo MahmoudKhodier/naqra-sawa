@@ -707,12 +707,15 @@ async function addHead(p, page, y) {
     await step('The file\'s own outline joins in (its single top entry, the book itself, left out)', async () => {
       const r = await a.evaluate(async (id) => {
         const { D, Hd } = window.A;
-        await D.update(`books/${id}`, { toc: [{ d: 0, p: 1, t: 'الخلافة الراشدة' }, { d: 1, p: 1, t: 'تقديم' }, { d: 1, p: 4, t: 'الخاتمة' }] });
+        await D.update(`books/${id}`, { toc: [{ d: 0, p: 1, t: 'الخلافة الراشدة' }, { d: 1, p: 1, t: 'تقديم' }, { d: 1, p: 4, t: 'الخاتمة' }, { d: 2, p: 4, t: 'خاتمة أولى' }, { d: 3, p: 4, t: 'خاتمة صغيرة' }] });
         await new Promise((r) => setTimeout(r, 600));
         return Hd.list(id).map((h) => `${h.src}:${h.l}:${h.t}`);
       }, bookId);
       assert(!r.some((x) => /pdf:.*الخلافة الراشدة/.test(x)), 'the book itself: ' + r);
       assert(r.includes('pdf:1:تقديم') && r.includes('pdf:1:الخاتمة'), 'outline: ' + r);
+      // entries on the same page keep the file's order (a فصل before its مبحث), never reversed
+      const p4 = r.filter((x) => /^pdf:.*(الخاتمة|خاتمة أولى|خاتمة صغيرة)$/.test(x));
+      assert(p4.join('|') === 'pdf:1:الخاتمة|pdf:2:خاتمة أولى|pdf:3:خاتمة صغيرة', 'same-page order: ' + p4);
       await a.evaluate((id) => window.A.D.update(`books/${id}`, { toc: [] }), bookId);
       return r.length + ' entries';
     });

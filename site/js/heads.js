@@ -78,7 +78,8 @@
     const m = memo.get(b);
     if (m && m.ver === S.ver && m.book === book) return m.list;
     const hand = Hd.hand(b).map((h) => ({ id: h.id, src: 'hand', b, p: h.page, y: U.clamp(+h.y || 0, 0, 1), l: lv(h.l), t: String(h.t || ''), by: h.by, at: h.at, top: h.top }));
-    const list = [...fromPdf(book), ...hand].sort((x, y) => x.p - y.p || x.y - y.y || (x.src === 'pdf' ? -1 : 1));
+    // same page and spot: the file's outline before hand headings; two of a kind keep their own order (the sort is stable)
+    const list = [...fromPdf(book), ...hand].sort((x, y) => x.p - y.p || x.y - y.y || (x.src === y.src ? 0 : x.src === 'pdf' ? -1 : 1));
     memo.set(b, { ver: S.ver, book, list });
     return list;
   };
