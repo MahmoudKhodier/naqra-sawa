@@ -482,7 +482,7 @@
       const b = document.createElement('div');
       b.id = 'ro-banner';
       b.className = 'ro-banner';
-      b.innerHTML = `${icon('eye')}<span>${L('التغييرات مش بتتحفظ دلوقتي. اتأكد من النت، ولو اتشلت من الحلقة اطلب لينك دعوة جديد.', 'Changes are not saving right now. Check your connection; if you were removed from the circle, ask for a new invite link.', 'حفظ التغييرات متوقف الآن. تأكد من اتصالك بالإنترنت، وإن لم تعد عضوًا في الحلقة فاطلب رابط دعوة جديدًا.')}</span>`;
+      b.innerHTML = `${icon('eye')}<span>${L('التغييرات مش بتتحفظ. اتأكد من النت أو اطلب دعوة جديدة.', 'Changes aren’t saving. Check your connection or ask for a new invite.', 'التغييرات لا تُحفظ. تأكد من اتصالك أو اطلب دعوة جديدة.')}</span>`;
       el.after(b);
     }
   }
