@@ -1715,12 +1715,16 @@
     });
   };
 
+  /* «خلّصت الكتاب»: a circle book (Today's card, the reader) or one of mine (the reader). Saved the same way for both;
+     a private book then offers my shelf (V.shelvePrivate), a circle book its own sheet with the rating. */
   V.finishBook = async (bookId) => {
-    if (!D.canWrite()) return;
-    const book = S.books.get(bookId);
+    const priv = D.isPrivate(bookId);
+    const book = priv ? S.myBooks.get(bookId) : S.books.get(bookId);
+    if ((priv && !book) || !D.canWrite()) return;
     await D.saveProg(bookId, () => ({ finished: U.nowIso(), last: book.pages }));
-    U.confetti(1.6);
+    U.confetti(priv ? 1.2 : 1.6);
     U.chime('big');
+    if (priv) return V.shelvePrivate(bookId, true);
     V.sheet({
       title: L('خلّصت الكتاب!', 'Book finished!', 'أنهيت الكتاب!'),
       cls: 'celebrate',

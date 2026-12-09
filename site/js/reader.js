@@ -4641,7 +4641,7 @@
             .then(() => outAsked(id, q.X, q.Y, true), () => D.notSaved())
             .then(() => st && chrome());
       }
-      else if (act === 'book-done') (st.priv && A.V.finishPrivate ? A.V.finishPrivate : A.V.finishBook)(st.bookId);
+      else if (act === 'book-done') A.V.finishBook(st.bookId);
       else if (act === 'dismiss') {
         st.dismissed = t.dataset.what === 'book' ? 'book' : t.dataset.what || (G.myCurrent(st.book) || {}).id; // an earlier portion's banner names it
         chrome();

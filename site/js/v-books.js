@@ -2596,16 +2596,8 @@
     }
   };
 
-  /* Finished a private book: celebrate, and offer to put it on my (shared) shelf as read — only its title and
-     author go there, never the file or the notes. */
-  V.finishPrivate = async (id) => {
-    const b = S.myBooks.get(id);
-    if (!b || !D.canWrite()) return;
-    await D.saveProg(id, () => ({ finished: U.nowIso(), last: b.pages }));
-    U.confetti(1.2);
-    U.chime('big');
-    V.shelvePrivate(id, true);
-  };
+  /* Offer to put a private book on my (shared) shelf as read — only its title and author go there, never the file or
+     the notes. `justDone`: after «خلّصت الكتاب» (V.finishBook). */
   V.shelvePrivate = (id, justDone) => {
     const b = S.myBooks.get(id);
     if (!b) return;
