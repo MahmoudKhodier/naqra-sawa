@@ -238,7 +238,7 @@
         <div class="inv-alt">
           <p class="inv-code"><span>${L('أو قولهم الكود', 'Or tell them the code', 'أو أخبرهم بالرمز')}</span><b class="code" dir="ltr">${esc(c.invite_code)}</b></p>
           <code id="inv-url" dir="ltr">${esc(link)}</code>
-          ${canAdmin ? `<button class="lnk sm" data-reset>${L('اعمل لينك جديد', 'Make a new link', 'أنشئ رابطًا جديدًا')}</button>` : ''}
+          ${canAdmin ? `<button class="lnk sm" data-reset>${L('اعمل لينك جديد (القديم يبطل)', 'Make a new link (the old one stops working)', 'أنشئ رابطًا جديدًا (يتوقف القديم)')}</button>` : ''}
         </div>`,
       onMount: (body) => {
         V.inviteCard(c, book).then((blob) => {
