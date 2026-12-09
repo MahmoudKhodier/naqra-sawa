@@ -1172,7 +1172,7 @@
     list.sort((x, y) => (sort === 'page' ? x.page - y.page || String(x.at).localeCompare(String(y.at)) : String(y.at).localeCompare(String(x.at))));
     const open = `<button class="btn" data-act="read" data-b="${esc(b.id)}">${L('افتح الكتاب', 'Open the book')}</button>`;
     // c53-N1: a book nobody has written on yet: no filters over nothing, only the empty card
-    if (!any && !ch && f === 'all') return V.empty(L('مفيش ملاحظات هنا لسه', 'No notes here yet', 'لا توجد ملاحظات هنا بعد'), L('افتح الكتاب واستخدم «ظلّل» أو «ملاحظة» من تحت.', 'Open the book and use Highlight or Note at the bottom.', 'افتح الكتاب واستخدم «ظلّل» أو «ملاحظة» في الأسفل.'), open);
+    if (!any && !ch && f === 'all') return V.empty(L('مفيش ملاحظات هنا لسه', 'No notes here yet', 'لا توجد ملاحظات هنا بعد'), '', open);
     // c53-N1: the kinds are the one row of chips (it slides); the chapter and the order are the list's own quiet
     // line under it: the chapter on the start side, the order on the end side. c53-N6: both open a choice, so both
     // are the same neutral pill with a ⌄, never the kind chips' blue «on» look
