@@ -5557,6 +5557,10 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 /* book-r2-3: the forecast with no plan to compare («هتخلّصه ٢٢ ديسمبر», no pill) after the time is a second fact: a «•»
    between them (they ran together with a space only) */
 .bookpage .bp-card .bp-time > span + .bp-fc > span:only-child::before { content: "•"; margin-inline: 4px 6px; }
+/* book-r2-6: «ذكرى الكتاب» on a finished book is the reward: its trophy in gold, on a gold-tinted tile with a gold edge
+   (it was a grey icon like share and ⋯); its lip stays */
+.bp-actions > .btn.ghost[data-act="memory-book"] { --b: color-mix(in srgb, var(--gold) 12%, var(--card)); --bd: color-mix(in srgb, var(--gold) 35%, var(--line)); --t: var(--gold-t); border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); box-shadow: 0 3px 0 var(--bd); }
+.bp-actions > .btn.ghost[data-act="memory-book"] .ic { color: var(--gold); }
 /* book-r2-4: «مفيش خطة لسه» in an outlined card under the tabs (no shadow: the book's card above keeps it), a soft gold star */
 .plan-none { padding: 0; }
 .plan-none > .empty { padding: 24px 16px; }
