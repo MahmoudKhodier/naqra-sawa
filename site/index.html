@@ -313,6 +313,10 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .vis { display: flex; gap: 8px; margin: 10px 0 2px; }
 .vis .sp { display: inline-flex; align-items: center; gap: .4em; padding: .4em .8em; min-height: 44px; border-radius: 12px; border: 2px solid var(--line); font-weight: 600; font-size: var(--fs-sm); }
 .vis .sp.on { border-color: var(--lapis); background: var(--lapis-s); color: var(--lapis); }
+/* sheets-r2-2: editing a note: «للحلقة كلها / ليا بس» share the row half and half, in line with the kind tiles and the
+   box above (they bunched at the start edge) */
+.sh-body:has(> #en-text) > .vis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sh-body:has(> #en-text) > .vis .sp { justify-content: center; }
 
 /* ---------- bars, rings, avatars, covers ---------- */
 .bar { display: block; height: 8px; border-radius: 99px; background: var(--bg2); overflow: hidden; position: relative; flex: 1; min-width: 40px; box-shadow: inset 0 0 0 1px var(--line); }
