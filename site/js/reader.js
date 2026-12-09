@@ -4109,7 +4109,7 @@
     el.hidden = !st.browsing;
     st.root.querySelector('.rd').classList.toggle('browsing', st.browsing);
     if (st.browsing)
-      el.innerHTML = `<span class="rb-t">${U.icon('eye')}<span>${L('بتتصفّح — الصفحات هنا مش بتتحسب', "Looking around — these pages don't count", 'أنت تتصفح — هذه الصفحات لا تدخل في العدّ')}</span></span>
+      el.innerHTML = `<span class="rb-t">${U.icon('eye')}<span>${L('بتتصفّح — مش بتتحسب', "Looking around — not counted", 'تتصفح — لا تُحتسب')}</span></span>
         <span class="rb-acts"><button class="btn sm ghost" data-act="browse-back">${U.icon('back', 'flip')}${L(`ارجع لمكانك (ص ${L.num(st.front)})`, `Back to p. ${st.front}`, `عُد إلى مكانك (ص ${L.num(st.front)})`)}</button>
         <button class="btn sm" data-act="browse-here">${U.icon('play', 'flip-rtl')}${L('كمّل من هنا', 'Read from here', 'تابِع من هنا')}</button></span>`;
   }
