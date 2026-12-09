@@ -1132,6 +1132,27 @@
     if (Object.keys(off).length) p.autoOff = Object.assign({}, c.autoOff, off);
     return p;
   };
+  /* markPatch: the portions `ws` marked done at time t (or t(w)): done, doneR and their pages in doneP; o.out(w) →
+     an outside mark (doneO, +20 only); o.auto(w, time) → doneA (a mark written by itself); o.each(w, doneO) after
+     each one (the points). doneO is written when its size changed, or always with o.allO. */
+  const markPatch = (c, ws, t, o = {}) => {
+    const done = Object.assign({}, c.done), doneR = Object.assign({}, c.doneR), doneO = Object.assign({}, c.doneO);
+    const doneA = o.auto ? Object.assign({}, c.doneA) : null;
+    let doneP = c.doneP || [];
+    for (const w of ws) {
+      const tw = typeof t === 'function' ? t(w) : t;
+      done[w.id] = tw;
+      doneR[w.id] = [w.from, w.to];
+      doneP = U.rangesAdd(doneP.concat([[w.from, w.to]]), []);
+      if (o.out && o.out(w)) doneO[w.id] = 1;
+      if (doneA) doneA[w.id] = o.auto(w, tw);
+      if (o.each) o.each(w, doneO);
+    }
+    const p = { done, doneR, doneP };
+    if (doneA) p.doneA = doneA;
+    if (o.allO || Object.keys(doneO).length !== Object.keys(c.doneO || {}).length) p.doneO = doneO;
+    return p;
+  };
   V.markWird = async (bookId, wid) => {
     if (!D.canWrite()) return;
     if (Date.now() - (marking.get(bookId) || 0) < 1500) return;
@@ -1153,23 +1174,17 @@
     let prev = [], prevXp = 0;
     try {
       await D.saveProg(bookId, (c) => {
-        const done = Object.assign({}, c.done, { [wid]: t });
-        const doneR = Object.assign({}, c.doneR, { [wid]: [w.from, w.to] });
-        let doneP = U.rangesAdd((c.doneP || []).concat([[w.from, w.to]]), []);
-        const doneO = Object.assign({}, c.doneO);
         // a portion with pages recorded as read outside the app gets +20 only, however it is marked (round 44)
-        if (G.outIn(c, w) && !G.readHere(c, w)) doneO[wid] = 1;
+        const out = G.outIn(c, w) && !G.readHere(c, w);
         prev = back ? G.marksBefore(book, w, c) : [];
         prevXp = 0;
-        for (const x of prev) {
-          done[x.id] = t;
-          doneR[x.id] = [x.from, x.to];
-          doneP = U.rangesAdd(doneP.concat([[x.from, x.to]]), []);
-          if (!G.readHere(c, x)) doneO[x.id] = 1; // not read in the app: an outside mark (+20 only, as V.markOutside)
-          prevXp += G.XP.wird + (doneO[x.id] ? 0 : (day <= x.due ? G.XP.onTime : 0) + (firsts.get(x.id) ? G.XP.first : 0));
-        }
-        const o = { done, doneR, doneP };
-        if (Object.keys(doneO).length !== Object.keys(c.doneO || {}).length) o.doneO = doneO;
+        const o = markPatch(c, [w, ...prev], t, {
+          // one before it not read in the app: an outside mark (+20 only, as V.markOutside)
+          out: (x) => (x === w ? out : !G.readHere(c, x)),
+          each: (x, doneO) => {
+            if (x !== w) prevXp += G.XP.wird + (doneO[x.id] ? 0 : (day <= x.due ? G.XP.onTime : 0) + (firsts.get(x.id) ? G.XP.first : 0));
+          },
+        });
         return Object.assign(o, join);
       });
     } finally {
