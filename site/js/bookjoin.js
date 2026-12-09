@@ -210,9 +210,9 @@
       title: L('كتب لسه ما بدأتهاش', "Books you haven't started", 'كتب لم تبدأها بعد'),
       cls: 'bj-s',
       html: `<p class="js-lead">${L(
-        'مش هتظهرلك في «اليوم» ولا هيقولك متأخر فيها. عايز تقرا حاجة منهم مع الحلقة؟',
-        "These books won't show on Today and won't say you're late in them. To read one of them with the circle:",
-        'هذه الكتب لن تظهر لك في «اليوم» ولن يُقال إنك متأخر فيها. لو أحببت أن تقرأ شيئًا منها مع الحلقة:',
+        'مش هتظهر في «اليوم» ومش هتتحسب عليك.',
+        "They stay off Today and never count as late.",
+        'لن تظهر في «اليوم» ولن تُحسب عليك.',
       )}</p>
         <ul class="bj-list">${bs
           .map(
