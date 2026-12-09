@@ -202,14 +202,13 @@
     const edit = canEdit();
     const books = bookBlocks(edit, today);
     return `<div class="offs">
-      <p class="muted">${L('يوم الإجازة مفيش فيه ورد، والسلسلة ما بتتقطعش، والأوراد اللي بعده بتتأخر يوم.', 'No portion on a day off, streaks wait, and the portions after it move a day.', 'لا ورد في يوم الإجازة، ولا تنقطع السلسلة، وتتأخر الأوراد التي بعده يومًا.')}</p>
+      <p class="muted">${L('مفيش ورد، والسلسلة في أمان، والأوراد بتتأخر يوم.', 'No portion, streaks stay safe, portions move a day.', 'لا ورد، والسلسلة في أمان، وتتأخر الأوراد يومًا.')}</p>
       <h4>${icon('refresh')}${L('كل أسبوع', 'Every week', 'كل أسبوع')}</h4>
       <div class="off-wk" role="group" aria-label="${L('أيام الإجازة كل أسبوع', 'Weekly days off', 'أيام الإجازة الأسبوعية')}">${WEEK.map((d) => `<button type="button" class="off-d${weekly.has(d) ? ' on' : ''}" ${edit ? `data-wd="${d}"` : 'disabled'} aria-pressed="${weekly.has(d)}"${L.isAr() ? '' : ` aria-label="${esc(wdName(d))}"`}>${esc(wdChip(d))}</button>`).join('')}</div>
       <h4>${icon('calendar')}${L('أيام معيّنة', 'Particular days', 'أيام محددة')}</h4>
       ${dates.length ? `<ul class="off-list">${dates.map((d) => `<li><span>🌴 ${esc(dayName(d))}</span>${edit ? rmBtn(`data-rm="${d}"`) : ''}</li>`).join('')}</ul>` : edit ? '' : `<p class="muted sm">${L('مفيش أيام إجازة جاية.', 'No days off coming up.', 'لا أيام إجازة قادمة.')}</p>`}
-      ${edit ? `<form class="off-add row"><input type="date" id="off-date" min="${Off.pastFrom()}" value="${U.addDays(today, 1)}" required><button class="btn sm">${icon('plus')}${L('ضيف', 'Add', 'أضف')}</button></form>
-      <p class="muted sm">${L('ينفع يوم فات، لحد أسبوع.', 'A past day works too, up to a week back.', 'يصلح يوم مضى، حتى أسبوع.')}</p>` : `<p class="muted sm">${L('صاحب الحلقة والمشرفين بس يقدروا يغيّروها.', 'Only the owner and admins can change these.', 'يغيّرها صاحب الحلقة والمشرفون فقط.')}</p>`}
-      ${books ? `<div class="off-books"><h4>${icon('book')}<span>${L('إجازات كتاب واحد', 'Days off for one book', 'إجازات كتاب واحد')}</span><small class="muted">${L('من خطة الكتاب', 'from its plan', 'من خطة الكتاب')}</small></h4>${books}</div>` : ''}
+      ${edit ? `<form class="off-add row"><input type="date" id="off-date" min="${Off.pastFrom()}" value="${U.addDays(today, 1)}" required><button class="btn sm">${icon('plus')}${L('ضيف', 'Add', 'أضف')}</button></form>` : `<p class="muted sm">${L('صاحب الحلقة والمشرفين بس يقدروا يغيّروها.', 'Only the owner and admins can change these.', 'يغيّرها صاحب الحلقة والمشرفون فقط.')}</p>`}
+      ${books ? `<div class="off-books"><h4>${icon('book')}<span>${L('إجازات كتاب واحد', 'Days off for one book', 'إجازات كتاب واحد')}</span></h4>${books}</div>` : ''}
     </div>`;
   };
   V.offSheet = () =>
@@ -266,7 +265,7 @@
       <div class="off-pick" role="group">${pill('data-wk="0"', !o.wk, esc(dayName(d)))}${pill('data-wk="1"', o.wk, L(`كل ${wdName(wd)}`, `Every ${wdName(wd)}`, `كل ${wdName(wd)}`))}</div>`}
       ${solo ? '' : `<h4>${icon('book')}${L('لأنهي كتب؟', 'For which books?', 'لأي الكتب؟')}</h4>
       <div class="off-pick" role="group">${pill('data-who="book"', o.who === 'book', L('الكتاب ده بس', 'This book only', 'هذا الكتاب فقط'))}${pill('data-who="all"', o.who === 'all', L('الكتب كلها', 'All books', 'كل الكتب'))}</div>`}
-      <p class="muted sm">${o.who === 'book' ? L('أوراد الكتاب ده بس هي اللي تتأخر، والكتب التانية زي ما هي.', 'Only this book’s portions move; the other books stay as they are.', 'تتأخر أوراد هذا الكتاب فقط، وتبقى الكتب الأخرى كما هي.') : L('إجازة للحلقة كلها: أوراد كل الكتب تتأخر، والسلسلة ما تتقطعش.', 'A day off for the whole circle: every book’s portions move, and streaks wait.', 'إجازة للحلقة كلها: تتأخر أوراد كل الكتب، ولا تنقطع السلسلة.')}</p>
+      <p class="muted sm">${o.who === 'book' ? L('الكتب التانية زي ما هي.', 'The other books stay as they are.', 'تبقى الكتب الأخرى كما هي.') : L('أوراد كل الكتب بتتأخر، والسلسلة في أمان.', 'Every book’s portions move; streaks stay safe.', 'تتأخر أوراد كل الكتب، والسلسلة في أمان.')}</p>
       <div class="row-btns foot"><button type="button" class="btn" data-off-go>${offLabel(d)}</button></div>
     </div>`;
     V.sheet({
