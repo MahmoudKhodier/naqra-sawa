@@ -326,8 +326,8 @@
     const api = V.sheet({
       title: `${icon('bell')} ${L('يوصلك التشجيع والردود؟', 'Get cheers and replies?', 'هل يصلك التشجيع والردود؟')}`,
       html: `<div class="inbox-ask">
-        <p>${L('لما حد في الحلقة يشجعك، أو يفكّرك بالورد، أو يرد على ملاحظتك أو رسالتك — يوصلك إشعار حتى لو التطبيق مقفول.', 'When someone in your circle cheers you on, nudges you about your reading, or replies to your note or message, you get a notification even when the app is closed.', 'عندما يشجعك أحد في الحلقة، أو يذكّرك بالورد، أو يرد على ملاحظتك أو رسالتك، يصلك إشعار حتى لو كان التطبيق مغلقًا.')}</p>
-        <p class="muted sm">${L('تقدر تقفلها في أي وقت من الإعدادات.', 'You can turn it off any time in Settings.', 'يمكنك إيقافها في أي وقت من الإعدادات.')}</p>
+        <p>${L('تشجيع أو تذكير أو رد من الحلقة يوصلك حتى لو التطبيق مقفول.', 'A cheer, nudge or reply from your circle reaches you even when the app is closed.', 'يصلك التشجيع أو التذكير أو الرد من الحلقة حتى لو كان التطبيق مغلقًا.')}</p>
+        <p class="muted sm">${L('تقدر تقفلها من الإعدادات.', 'You can turn it off in Settings.', 'يمكنك إيقافها من الإعدادات.')}</p>
         <div class="row-btns end"><button class="btn ghost" data-inbox-ask="no">${L('مش دلوقتي', 'Not now', 'ليس الآن')}</button><button class="btn" data-inbox-ask="yes">${icon('bell')}${L('أيوه، فعّلها', 'Yes, turn on', 'نعم، فعّلها')}</button></div>
       </div>`,
       onMount(body) {
