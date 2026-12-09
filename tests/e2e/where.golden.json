@@ -1812,6 +1812,52 @@
  "bug1-late-joiner-flipped-to-5": {
   "myPlace": 5,
   "openAt": {
+   "p": 21,
+   "cont": false
+  },
+  "resumeAt": [
+   21,
+   21
+  ],
+  "myCurrent": {
+   "id": "w6",
+   "n": 6,
+   "from": 21,
+   "to": 24
+  },
+  "readPct": 0,
+  "readTo": 0,
+  "count": {
+   "of": "w6",
+   "seen": 0,
+   "seenOut": 0,
+   "readRanges": 0
+  },
+  "reach": 5,
+  "forecastLeft": 20,
+  "circlePlace": null,
+  "widget": {
+   "line": "الورد ٦ • ص ٢١–٢٤",
+   "short": "الورد ٦ • ٠ من ٤",
+   "pct": 0,
+   "done": false,
+   "progress": "٠ من ٤ صفحات",
+   "page": 21,
+   "cta": "يلا نقرأ"
+  },
+  "today": {
+   "button": "يلا نقرأ",
+   "page": 21,
+   "status": "فاضل ٤ صفحات"
+  },
+  "bookPage": {
+   "button": "ابدأ القراية",
+   "page": 21
+  }
+ },
+ "bug1-late-joiner-read-offline-before-start": {
+  "myPlace": 5,
+  "openAt": {
    "p": 5,
    "cont": true
   },
@@ -2220,7 +2266,7 @@
  "bug8-openat-past-span-end": {
   "myPlace": 36,
   "openAt": {
-   "p": 37,
+   "p": 36,
    "cont": true
   },
   "resumeAt": [
@@ -2253,17 +2299,17 @@
    "pct": 0,
    "done": false,
    "progress": "٠ من ٤ صفحات",
-   "page": 37,
+   "page": 36,
    "cta": "كمّل"
   },
   "today": {
-   "button": "كمّل من ص ٣٧",
-   "page": 37,
+   "button": "كمّل من ص ٣٦",
+   "page": 36,
    "status": "فاضل ٤ صفحات"
   },
   "bookPage": {
-   "button": "كمّل من ص ٣٧",
-   "page": 37
+   "button": "كمّل من ص ٣٦",
+   "page": 36
   }
  }
 }

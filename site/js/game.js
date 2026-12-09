@@ -820,11 +820,20 @@
     const here = pl.p;
     const start = w ? w.from : G.span(b).from || 1;
     if (!here || (here <= 1 && !G.seenOut(p).length)) return { p: start, cont: false };
+    // a start with the circle, and only pages flipped through before it (`last`, or a place saved by itself), nothing
+    // read there (here, outside, or waiting in the outbox): not started yet either
+    const i0 = w ? startIdx(b, S.me) : 0;
+    const w0 = i0 > 0 && pl.by !== 'hand' && G.wirds(b)[i0];
+    if (w0) {
+      const f0 = w0.from;
+      const read = G.seenOut(p).some(([x]) => x < f0) || [...A.D.outboxSeen(id)].some((x) => x < f0);
+      if (here < f0 && !read) return { p: start, cont: false };
+    }
     const done = (p && p.done) || {};
     // …unless I put my place on that page by hand after the mark (moved back to read it again)
     const hand = (x) => pl.by === 'hand' && String(pl.at || '') > String(done[x.id]);
     const ends = G.wirds(b).some((x) => done[x.id] && ((p.doneR && p.doneR[x.id]) || [x.from, x.to])[1] === here && !hand(x));
-    const n = (b && b.pages) || here;
+    const n = G.span(b).to; // the book's own last page («صفحات الكتاب»), never into the index after it
     return { p: ends && here < n ? here + 1 : here, cont: true };
   };
   G.myCurrent = (book, uid = S.me) => {
