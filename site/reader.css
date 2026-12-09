@@ -404,9 +404,6 @@
 .rd:not(.land) .rd-top .ib { width: 40px; height: 42px; }
 .rd:not(.land) .rd-top .ib:not(.zl) { background: var(--rd-btn); }
 .rd-title b { font-size: 1.02rem; }
-.rd-r2 { display: none; }
-.rd:not(.land):is(.has-hstrip, .has-wird) .rd-r2 { order: 9; flex: 1 0 100%; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 30px; padding: 0 8px 2px; border-top: 1px solid var(--rd-sep); }
-.rd:not(.land) .rd-r2 .rd-hstrip { order: 0; flex: 1 1 auto; min-width: 0; min-height: 28px; margin: 0; padding: 0; border: 0; }
 .rd-wp { display: flex; align-items: center; gap: 8px; flex: none; white-space: nowrap; }
 .rd-wp #rd-wird { font-size: .78rem; color: var(--rd-ink3); }
 @media (max-width: 460px) { .rd-wp .wp-of { display: none; } } /* the page in the portion: the ringed square says it */
@@ -544,7 +541,7 @@
 .rd-title .rd-hstrip .ic { display: none; } /* the contents button beside it has the same icon */
 .rd-title .rd-hstrip .par { font: 500 .72rem var(--f-ui); color: var(--rd-ink3); }
 .rd-title .rd-hstrip b { font: inherit; }
-.rd-r2, .rd-wp { display: none; }
+.rd-wp { display: none; }
 /* the portion's squares: a hairline under the bar (read: gold; the page on screen: darker; the stations: gaps) */
 .rd:not(.land) .rd-top > .rd-wprog { position: absolute; left: 0; right: 0; bottom: -1px; z-index: 1; width: auto; max-width: none; height: 3px; margin: 0; gap: 1px; }
 .rd-top > .rd-wprog i { border-radius: 0; }
