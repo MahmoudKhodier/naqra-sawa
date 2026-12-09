@@ -597,7 +597,7 @@
   V.bulkShelf = () => {
     V.sheet({
       title: L('ضيف الكتب اللي قريتها', 'Add books you have read', 'أضف الكتب التي قرأتها'),
-      html: `<p class="muted">${L('اكتب كل كتاب في سطر. لو عايز تكتب المؤلف حطه بعد شرطة: «العنوان - المؤلف».', 'One book per line. Add the author after a dash: “Title - Author”.', 'اكتب كل كتاب في سطر. لإضافة المؤلف ضعه بعد شرطة: «العنوان - المؤلف».')}</p>
+      html: `<p class="muted">${L('كتاب في كل سطر: «العنوان - المؤلف».', 'One book per line: “Title - Author”.', 'كتاب في كل سطر: «العنوان - المؤلف».')}</p>
         <textarea id="bulk-text" rows="8" dir="auto" autofocus placeholder="${L('ثلاثية غرناطة - رضوى عاشور\nعبقرية عمر - العقاد\nالأيام - طه حسين', 'Atomic Habits - James Clear\nSapiens - Yuval Noah Harari')}"></textarea>
         <div class="grid2"><div><label for="bulk-status">${L('الحالة', 'Status')}</label><select id="bulk-status"><option value="read">${L('قريته', 'Read', 'قرأته')}</option><option value="want">${L('عايز أقرأه', 'Want to read', 'أريد قراءته')}</option></select></div><div><label for="bulk-year">${L('سنة القراية (اختياري)', 'Year read (optional)', 'سنة القراءة (اختياري)')}</label><input id="bulk-year" type="number" min="1950" max="2100" placeholder="${new Date().getFullYear()}"></div></div>
         <p class="muted sm" id="bulk-count"></p>
