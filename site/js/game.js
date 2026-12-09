@@ -800,19 +800,46 @@
   };
   // the page of where I am (G.place), as the reader opens it. 0 when nothing yet.
   G.myPlace = (book) => G.place(book).p;
-  /* The page a button for portion w opens at (Today, the portion sheet, «خطة اللحاق», the reading quest): my place
-     when I'm already past the portion's end (round 44: never back into pages I read elsewhere), else my place when it
-     is inside it (`inTo` false: not its very last page), else its first page. */
-  G.resumeAt = (book, w, inTo = true) => {
-    const here = G.myPlace(book);
-    if (here > w.to) return here;
-    return here >= w.from && (inTo ? here <= w.to : here < w.to) ? here : w.from;
+  /* The page a button opens a book at: {p, cont}, `cont` = it goes on from where I am («كمّل من ص N»). One function,
+     one mode per kind of button; each mode keeps its own rule:
+     - 'book' (default; `w` my current portion or none): Today's button, the home widget, the book page, the private
+       book's card and its shelf row (openBook below);
+     - 'portion' (`w` the portion named; `inTo`, default true): a portion's own button (the sheet of an undone one,
+       «خطة اللحاق», the reading quest). My place when I'm already past the portion's end (round 44: never back into
+       pages I read elsewhere), else my place when it is inside it (`inTo` false: not its very last page), else its
+       first page. The owner decided these open the portion named, never openBook's place;
+     - 'done' (`w` a portion marked done): its sheet's look back, which never moves my place: the last page read when
+       it is inside the portion (not its last page), else its first page;
+     - 'plain': the last page read (prog.last, else 1), nothing else (a quest with no portion). */
+  G.openFor = (book, o = {}) => {
+    const w = o.w || null;
+    const mode = o.mode || 'book';
+    if (mode === 'book') return openBook(book, w);
+    const id = book && (book.id || book);
+    if (mode === 'portion') {
+      const here = G.myPlace(book);
+      const inTo = o.inTo !== false;
+      const p = here > w.to ? here : here >= w.from && (inTo ? here <= w.to : here < w.to) ? here : w.from;
+      return { p, cont: p !== w.from };
+    }
+    const prog = A.D.prog(id);
+    if (mode === 'done') {
+      const last = (prog && prog.last) || 0;
+      const p = last >= w.from && last < w.to ? last : w.from;
+      return { p, cont: p !== w.from };
+    }
+    const last = (prog && prog.last) || 1; // 'plain'
+    return { p: last, cont: last > 1 };
   };
+  // the page a button for portion w opens at (G.openFor 'portion'); tests read it
+  G.resumeAt = (book, w, inTo = true) => G.openFor(book, { w, mode: 'portion', inTo }).p;
+  // G.openFor 'book'; tests read it
+  G.openAt = (book, w) => G.openFor(book, { w });
   /* Where Today's button, the home widget and the book page open a book, and whether they say «كمّل من ص N» (owner,
      2026-12-08: outside as inside, never back to a portion's start when I'm ahead or behind): where I am
      (G.myPlace); the page after it when a portion I marked done ends right there; a book I haven't started (nothing
      read, no page past the first): the portion's start (`w`, else the book's first page) with «يلا نقرأ». */
-  G.openAt = (book, w) => {
+  const openBook = (book, w) => {
     const id = book && (book.id || book);
     const b = typeof book === 'object' ? book : A.D.book(id);
     const p = A.D.prog(id);

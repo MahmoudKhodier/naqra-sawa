@@ -48,7 +48,7 @@
     if (w) {
       const total = w.to - w.from + 1;
       const got = Math.min(total, U.rangesCountIn(seen, w.from, w.to));
-      const at = G.openAt(b, w); // where I am, as Today's button (owner, 2026-12-08)
+      const at = G.openFor(b, { w }); // where I am, as Today's button (owner, 2026-12-08)
       const startAt = at.p;
       Object.assign(out, {
         line: L(`الورد ${L.num(w.n)} • ص ${L.num(w.from)}–${L.num(w.to)}`, `Portion ${w.n} • p. ${w.from}–${w.to}`),
@@ -69,7 +69,7 @@
       const sp = G.span(b);
       const pages = b.pages ? sp.n : 0;
       const got = pages ? Math.min(pages, U.rangesCountIn(seen, sp.from, sp.to)) : 0;
-      const at = G.openAt(b); // where I am, as Today's button and the reader
+      const at = G.openFor(b); // where I am, as Today's button and the reader
       Object.assign(out, {
         line: L('لسه مفيش خطة أوراد', 'No reading plan yet', 'لا توجد خطة أوراد بعد'),
         short: pages ? L(`ص ${L.num(at.p)} من ${L.num(sp.to)}`, `p. ${at.p} of ${sp.to}`) : L('لسه مفيش خطة', 'No plan yet', 'لا توجد خطة بعد'),

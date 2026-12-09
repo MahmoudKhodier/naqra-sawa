@@ -406,11 +406,8 @@
     const w = b && x.w ? G.wirds(b).find((y) => y.id === x.w) : null;
     return { b, w };
   };
-  const resumeIn = (b, w) => {
-    const p = D.prog(b.id);
-    const last = (p && p.last) || 1;
-    return w ? G.resumeAt(b, w) : last; // past the portion already (read elsewhere): my place
-  };
+  // past the portion already (read elsewhere): my place; no portion: the last page read
+  const resumeIn = (b, w) => G.openFor(b, w ? { w, mode: 'portion' } : { mode: 'plain' }).p;
   const wn = (w) => L.num(w.n);
   // the book a quest is about, on a short line of its own (`.q-bk`; inline after a « • » where one line is shown)
   const bookLine = (b) => (b && b.title ? `<small class="q-bk" dir="auto">${esc(b.title)}</small>` : '');

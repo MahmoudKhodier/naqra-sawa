@@ -288,9 +288,9 @@
     // climb 53 [R1]: so does an old «التقدّم» («people») tab, and its sheet «مين وصل فين» opens over them (V.after)
     const tab = !opts.tab || opts.tab === 'talk' || opts.tab === 'people' ? 'plan' : opts.tab;
     const prog = D.prog(b.id);
-    const at = G.openAt(b, G.myCurrent(b)); // the same page and words as Today's button (owner, 2026-12-08)
+    const at = G.openFor(b, { w: G.myCurrent(b) }); // the same page and words as Today's button (owner, 2026-12-08)
     // not started, though the reader would open past p. 1: pages only flipped through before my start with the
-    // circle (G.openAt); «ابدأ القراية» opens my portion's start, as Today does
+    // circle (G.openFor); «ابدأ القراية» opens my portion's start, as Today does
     const flipped = !at.cont && G.myPlace(b) > 1;
     const ws = G.wirds(b);
     const pct = bookPct(b);
@@ -693,10 +693,9 @@
     const prog = D.prog(b.id);
     const total = w.to - w.from + 1;
     const seen = U.rangesCountIn(G.seenOut(prog), w.from, w.to); // read here or outside the app (round 44)
-    const last = (prog && prog.last) || 0;
     // an unfinished portion I'm already past (read elsewhere): its button goes on from my place; a done one opens
     // where it was (a look back, which never moves my place)
-    const startAt = done ? (last >= w.from && last < w.to ? last : w.from) : G.resumeAt(b, w, false);
+    const startAt = G.openFor(b, done ? { w, mode: 'done' } : { w, mode: 'portion', inTo: false }).p;
     const takes = [...S.notes.values()].filter((n) => n.b === b.id && n.kind === 'take' && n.wid === w.id).length;
     const talk = takes + (V.mjUnread ? V.mjUnread({ b: b.id, w: w.id }) : 0);
     // Reading first (where it stands, then read / done / discuss), then what it covers and who finished it; the
@@ -2466,7 +2465,7 @@
   function myRow(b) {
     const pct = bookPct(b);
     const p = D.prog(b.id);
-    const started = G.openAt(b).cont; // as Today's card and the reader (my place)
+    const started = G.openFor(b).cont; // as Today's card and the reader (my place)
     const done = !!(p && p.finished);
     const away = fileAway(b);
     const act = away

@@ -71,7 +71,7 @@
      started it (`last` past page 1, or any page read) and until I mark it finished. */
   const myReading = (b) => {
     const p = D.prog(b.id);
-    return !!p && !p.finished && ((p.last || 1) > 1 || !!(p.seen && p.seen.length));
+    return !!p && !p.finished && (G.openFor(b, { mode: 'plain' }).cont || !!(p.seen && p.seen.length));
   };
   /* «رتّب كتبك» (owner, 2026-12-01): my own order of the books I'm reading, kept in my private doc
      (`priv.bookOrder` = ids, this circle only; nobody else's order changes). Books in it come first in that order;
@@ -452,7 +452,7 @@
      like the shelf's (`my-read`): when its file is on another device, picking the file here comes first. */
   function myCard(b) {
     const p = D.prog(b.id);
-    const at = G.openAt(b); // where the reader opens it (my place), as for a circle book
+    const at = G.openFor(b); // where the reader opens it (my place), as for a circle book
     const pct = Math.round(G.readPct(b, p) * 100); // its own pages (round 37); read outside the app too (round 44)
     if (D.localBook(b.id) === undefined && !(b.parts || []).length) D.checkLocalBooks([b.id]).then((changed) => changed && V.render());
     const away = !!(V.myFileAway && V.myFileAway(b));
@@ -497,7 +497,7 @@
         </div>
       </div>`;
     if (!ws.length) {
-      const at = G.openAt(b); // where the reader opens it (my place)
+      const at = G.openFor(b); // where the reader opens it (my place)
       return `<section class="card wcard hero">${head(`${b.author ? `<p class="muted" dir="auto">${esc(b.author)}</p>` : ''}<p class="hi-sub">${L('لسه مفيش خطة. قسّموه أوراد عشان كل واحد يعرف هيقرأ إيه وإمتى.', 'No plan yet. Split it into portions so everyone knows what to read and when.', 'لا توجد خطة بعد. قسّموه أورادًا ليعرف كل واحد ماذا سيقرأ ومتى.')}</p>`, true)}
         ${heroForecast(b)}
         <div class="hero-acts">${V.canPlan(b) ? `<button class="btn big" data-act="plan" data-b="${esc(b.id)}">${icon('calendar')}${L('اعمل خطة', 'Make a plan', 'ضع خطة')}</button>` : ''}<button class="btn big${V.canPlan(b) ? ' ghost' : ''}" data-act="read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}${at.cont ? L(`كمّل من ص ${L.num(at.p)}`, `Continue from p. ${at.p}`, `تابِع من ص ${L.num(at.p)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</button></div>
@@ -514,8 +514,8 @@
     const seen = U.rangesCountIn(G.seenOut(prog), w.from, w.to); // read here or outside the app (round 44)
     const left = Math.max(0, total - seen);
     // where I am, as inside the book (owner, 2026-12-08): behind, ahead or reading earlier pages, the button goes on
-    // from my page and says «كمّل من ص N»; «يلا نقرأ» only for a book I haven't started (G.openAt)
-    const at = G.openAt(b, w);
+    // from my page and says «كمّل من ص N»; «يلا نقرأ» only for a book I haven't started (G.openFor)
+    const at = G.openFor(b, { w });
     const startAt = at.p;
     const st = G.wirdStatus(b, w);
     const bh = G.behind(b);
@@ -1227,8 +1227,7 @@
     }
     const first = bh.late[0];
     const prog = D.prog(b.id);
-    const last = (prog && prog.last) || 0;
-    const startAt = G.resumeAt(b, first, false);
+    const startAt = G.openFor(b, { w: first, mode: 'portion', inTo: false }).p;
     const past = startAt > first.to; // my place is already past it: go on from there
     // what left the Today card lives here: the whole catch-up (pages and time), when two a day catch up, the small
     // step for today with its button, and «كمّل مع الحلقة من النهارده»
