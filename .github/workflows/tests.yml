@@ -1,0 +1,124 @@
+# Runs the tests on GitHub: the database rules (tests/sql) and the end-to-end suites (tests/e2e, through
+# run-all.sh, split into a few groups that run side by side). Nothing here deploys or blocks a deploy:
+# pages.yml, android.yml and migrate.yml run on their own.
+name: tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request stops the older run; runs on main always finish.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # The suites are written and run on a PC in Cairo's time zone; keep the same clock here.
+  TZ: Africa/Cairo
+  LANG: C.UTF-8
+  PG_BIN: /usr/lib/postgresql/16/bin
+
+jobs:
+  sql:
+    name: SQL (database rules)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: PostgreSQL 16
+        run: bash tests/ci/pg16.sh
+
+      # Starts its own throwaway cluster on a private socket (no service container).
+      - name: tests/sql/run.sh
+        run: bash tests/sql/run.sh
+
+  e2e:
+    name: e2e ${{ matrix.group }}/4
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2, 3, 4]
+    env:
+      OUT: /tmp/naqra-e2e
+      N: 2
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tests/fake-supabase/package-lock.json
+
+      - name: PostgreSQL 16 and poppler-utils
+        run: bash tests/ci/pg16.sh poppler-utils
+
+      - name: Playwright 1.56.1
+        run: |
+          npm install -g playwright@1.56.1
+          echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
+
+      - name: Cache Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-1.56.1-${{ runner.os }}-${{ runner.arch }}
+
+      # --with-deps installs Chromium's system libraries and fonts every time (they are not cached).
+      - name: Chromium
+        run: playwright install --with-deps chromium
+
+      - name: Fake Supabase
+        run: npm ci --prefix tests/fake-supabase
+
+      - name: Suites of group ${{ matrix.group }}
+        run: |
+          SUITES="$(node tests/ci/e2e-groups.js 4 ${{ matrix.group }})"
+          export SUITES
+          echo "suites: $SUITES"
+          bash tests/e2e/run-all.sh | tee "$RUNNER_TEMP/e2e.txt"
+
+      - name: Summary
+        if: always()
+        run: |
+          [ -f "$RUNNER_TEMP/e2e.txt" ] || exit 0
+          {
+            echo "### e2e group ${{ matrix.group }}"
+            echo '```'
+            cat "$RUNNER_TEMP/e2e.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Failed suites (end of their logs)
+        if: failure()
+        run: |
+          [ -f "$RUNNER_TEMP/e2e.txt" ] || exit 0
+          awk '$2 != "rc=0" {print $1}' "$RUNNER_TEMP/e2e.txt" | while read -r s; do
+            echo "::group::$s (last 80 lines)"
+            tail -n 80 "$OUT/$s.log" || true
+            echo "::endgroup::"
+          done
+
+      - name: Upload logs and pictures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-${{ matrix.group }}
+          path: |
+            /tmp/naqra-e2e/*.log
+            tests/e2e/shots
+          if-no-files-found: ignore
+          retention-days: 14
