@@ -450,8 +450,9 @@ const openRange = async (p, id) => {
       await bookPage(s, bookId);
       const t = await s.evaluate((id) => { const { A } = window; return A.L.num(Math.round(A.G.readPct(A.S.books.get(id), A.D.prog(id)) * 100)) + '٪'; }, bookId);
       assert(/^\s*١٠٠٪\s*$/.test(t), 'book page: ' + t);
-      const time = await s.textContent('.bp-time');
-      assert(/الكتاب كله/.test(time), 'time: ' + time);
+      // book-r1-1: read through, the card says no time (no «فاضل …», no «الكتاب كله …»)
+      const time = await s.evaluate(() => (document.querySelector('.bp-time') || {}).textContent || '');
+      assert(!/فاضل|الكتاب كله/.test(time), 'time: ' + time);
       await pic(s, '07-book-after', { marks: [['.bp-time', 2], ['.bp-meta', 3]] });
       // the book's «مين وصل فين» (climb 53: was the «التقدّم» table), «الكتاب كله»: my lane says ١٠٠٪
       await s.evaluate((id) => window.A.V.go('book-' + id, { tab: 'people' }), bookId);
