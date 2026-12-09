@@ -306,7 +306,7 @@ const homeOn = async (p, id, cid) => {
       const title = (await b.textContent('.jsheet-s .sh-head')).replace(/\s+/g, ' ');
       assert(title.includes(TI.B2) && /معاهم/.test(title), 'title: ' + title);
       const lead = await b.textContent('.jsheet .js-lead');
-      assert(/للورد ٥/.test(lead), 'lead: ' + lead);
+      assert(/الحلقة في الورد ٥/.test(lead) && !/؟/.test(lead), 'lead: ' + lead);
       await pic(b, '5-sara-book-sheet');
       // round 41: a save that fails keeps the sheet and her choice, says so with «جرّب تاني», never «تمام!»
       const e0 = b.__errors.length;

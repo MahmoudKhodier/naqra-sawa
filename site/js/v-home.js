@@ -1099,15 +1099,16 @@
     const isBook = mode === 'book'; // «اقرا معاهم» on a book under way: the same choice, and the answer `in` with it
     const k1 = isCatch ? 'catch' : 'join';
     const t = `⁨${esc(b.title)}⁩`;
+    // the title asks; the lead only says where the circle is (sheets-r1-1)
     const lead = isBook
-      ? L(`الحلقة وصلت للورد ${L.num(grp.n)}`, `The circle has reached portion ${grp.n}`, `وصلت الحلقة إلى الورد ${L.num(grp.n)}`)
+      ? L(`الحلقة في الورد ${L.num(grp.n)}`, `The circle is on portion ${grp.n}`, `الحلقة في الورد ${L.num(grp.n)}`)
       : isCatch
       ? L(`الحلقة في الورد ${L.num(grp.n)}${mine ? ` وإنت في الورد ${L.num(mine.n)}` : ''}`, `The circle is on portion ${grp.n}${mine ? `, you're on ${mine.n}` : ''}`, `الحلقة في الورد ${L.num(grp.n)}${mine ? ` وأنت في الورد ${L.num(mine.n)}` : ''}`)
-      : L(`الحلقة بتقرا «${t}» ووصلت للورد ${L.num(grp.n)}`, `The circle is reading “${t}” and has reached portion ${grp.n}`, `الحلقة تقرأ «${t}» ووصلت إلى الورد ${L.num(grp.n)}`);
+      : L(`الحلقة في الورد ${L.num(grp.n)} من «${t}»`, `The circle is on portion ${grp.n} of “${t}”`, `الحلقة في الورد ${L.num(grp.n)} من «${t}»`);
     const sub1 = isCatch
-      ? L(`${grey ? `الـ${L.count(grey, 'wird')} اللي فاتوك هيبانوا «فوّتها» بالرمادي، من غير XP` : 'من الورد ده وإنت ماشي مع الحلقة'}`, `${grey ? `The ${L.count(grey, 'wird')} you missed show as “Skipped” in grey, with no XP` : 'From this one on you are with the circle'}`, `${grey ? `ستظهر الأوراد التي فاتتك (${L.num(grey)}) «تجاوزها» بالرمادي، بلا XP` : 'من هذا الورد تمضي مع الحلقة'}`)
-      : L(`${grey ? `الأوراد اللي قبله هتبان «قبل ما تنضم»، مش متأخرة عليك` : 'ومن هنا وإنت ماشي مع الحلقة'}`, `${grey ? 'The ones before it show as “Before joining”, never as late' : 'From here on you are with the circle'}`, `${grey ? 'تظهر الأوراد التي قبله «قبل الانضمام»، ولا تُحسب متأخرة' : 'ومن هنا تمضي مع الحلقة'}`);
-    const line = V.catchUpLine(b) || L('اقرا على راحتك، والحلقة مستنياك', 'Read at your own pace; the circle is waiting for you', 'اقرأ على راحتك، والحلقة في انتظارك');
+      ? L(`${grey ? `${L.count(grey, 'wird')} «فوّتها»، من غير XP` : 'مع الحلقة من هنا'}`, `${grey ? `${L.count(grey, 'wird')} “Skipped”, no XP` : 'With the circle from here'}`, `${grey ? `الأوراد الفائتة (${L.num(grey)}) «تجاوزها»، بلا XP` : 'مع الحلقة من هنا'}`)
+      : L(`${grey ? 'اللي قبله «قبل ما تنضم»، مش متأخر' : 'مع الحلقة من هنا'}`, `${grey ? 'Earlier ones “Before joining”, never late' : 'With the circle from here'}`, `${grey ? 'ما قبله «قبل الانضمام»، لا تأخير' : 'مع الحلقة من هنا'}`);
+    const line = V.catchUpLine(b) || L('الحلقة مستنياك', 'The circle will wait for you', 'الحلقة في انتظارك');
     const tile = (k, star, title, sub, on) => `<button type="button" class="js-o${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-k="${k}">${star}<span class="js-t"><b>${title}</b><small>${sub}</small></span><i class="js-tick" aria-hidden="true">${icon('check')}</i></button>`;
     V.sheet({
       title: isBook ? L(`تقرا ${t} معاهم؟`, `Read “${t}” with them?`, `تقرأ ${t} معهم؟`) : isCatch ? L('نكمّل إزاي؟', 'How shall we go on?', 'كيف نكمل؟') : L('أهلًا بيك في الحلقة 👋', 'Welcome to the circle 👋', 'أهلًا بك في الحلقة 👋'),
