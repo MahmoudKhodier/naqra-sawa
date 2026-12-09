@@ -2966,12 +2966,9 @@ html { overscroll-behavior-y: contain; }
 
 .rd-top { position: absolute; inset: 0 0 auto; z-index: 5; display: flex; align-items: center; gap: 6px; padding: calc(6px + env(safe-area-inset-top, 0px)) var(--gut-r) 6px var(--gut-l); background: var(--rd-bar); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--rd-line); transition: transform .25s; }
 @keyframes pop { 40% { transform: scale(1.3); } }
-.pg { position: absolute; background: var(--rd-page); box-shadow: 0 1px 3px rgb(0 0 0 / .14), 0 10px 26px rgb(0 0 0 / .08); border-radius: 2px; overflow: visible; }
-.pg canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 2px; }
 .pg-blank { position: absolute; inset: 0; display: grid; place-items: center; color: var(--rd-ink3); font: 700 2rem var(--f-disp); opacity: .35; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--rd-ink) 5%, transparent) 50%, transparent 70%) var(--rd-page); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
 .pg-ov { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .pg-ov > * { pointer-events: auto; }
-.hlb { position: absolute; background: color-mix(in srgb, var(--c) 42%, transparent); mix-blend-mode: multiply; border-bottom: 2.5px solid var(--a); border-radius: 3px; cursor: pointer; padding: 0; }
 .toc-list { display: flex; flex-direction: column; margin: 0 -4px; }
 .toc-it { display: flex; align-items: baseline; gap: 12px; width: 100%; min-height: 48px; padding: 10px 6px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 1rem; text-align: start; cursor: pointer; }
 .toc-it span { flex: 1; line-height: 1.5; }
@@ -2980,18 +2977,9 @@ html { overscroll-behavior-y: contain; }
 .toc-it.d1 { padding-inline-start: 24px; }
 .toc-it.d2 { padding-inline-start: 42px; font-size: .94rem; }
 .toc-it.on { color: var(--lapis); background: var(--lapis-s); border-radius: 10px; }
-.hlb.k-q { border: 2px dashed var(--a); }
-.hlb.k-quote { border-left: 4px solid var(--a); border-bottom: 0; }
-.hlb.priv { background: transparent; border: 2px dotted var(--c); mix-blend-mode: normal; }
-.hlb:hover { filter: saturate(1.4); }
 .hl-tag { position: absolute; top: -11px; right: -11px; display: flex; align-items: center; gap: 2px; mix-blend-mode: normal; isolation: isolate; }
 .hl-tag b { width: 18px; height: 18px; border-radius: 50%; background: var(--lapis); color: #fff; display: grid; place-items: center; font-size: 12px; }
 .hl-tag i, .pinb i { min-width: 18px; height: 18px; border-radius: 9px; background: var(--rubric); color: #fff; font: 700 10px/18px var(--f-ui); font-style: normal; padding: 0 4px; text-align: center; }
-.pinb { position: absolute; transform: translate(-50%, -100%); display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 14px 14px 14px 3px; background: var(--c); box-shadow: 0 3px 10px rgb(0 0 0 / .25); }
-.pinb.priv { background: #fff; border: 2px dotted var(--c); }
-.pinb { z-index: 1; touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; } /* a pin always above a highlight drawn after it (a pin under one could not be held or tapped) */
-.pinb.moving { z-index: 3; transform: translate(-50%, -100%) scale(1.25); box-shadow: 0 10px 24px rgb(0 0 0 / .35); transition: transform .12s; }
-.pinb.moved { outline: 2px dashed color-mix(in srgb, var(--c) 70%, #000); outline-offset: 2px; }
 .flash { animation: flash 1.2s ease 2; }
 @keyframes flash { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--gold) 70%, transparent); } }
 .hl-draft { position: absolute; border: 2px dashed var(--lapis); background: color-mix(in srgb, var(--lapis) 14%, transparent); border-radius: 3px; pointer-events: none; }
@@ -3062,19 +3050,6 @@ html { overscroll-behavior-y: contain; }
 .home-grid .start { order: 1; }
 .pl-presets { margin-bottom: 0; row-gap: 12px; } /* wraps (notes-r5-4); 12px between rows keeps the chips' 46px touch areas apart */
 @keyframes pulseRingSm { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--jade) 60%, transparent); } 100% { box-shadow: 0 0 0 4px transparent; } }
-.pill-edge { position: absolute; width: 6px; height: 6px; margin-top: -3px; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--rd-ink) 24%, transparent); transition: opacity .25s, background .15s; }
-.pill-edge::before { content: ""; position: absolute; inset: -11px -19px; }
-.pill-edge:hover, .pill-edge:focus-visible { background: var(--place-c); }
-.pg[data-side="r"] .pill-edge { right: 4px; }
-.pg[data-side="l"] .pill-edge { left: 4px; }
-.pg[data-side="r"] .pill-edge.on { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 5px 50%); }
-.pg[data-side="l"] .pill-edge.on { clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 50%, 100% 100%, 0 100%); }
-.place-line { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid var(--place-c); pointer-events: none; z-index: 2; }
-.place-line::before { content: ""; position: absolute; left: 0; right: 0; top: -2px; height: 8px; background: linear-gradient(color-mix(in srgb, var(--place-c) 18%, transparent), transparent); }
-.pl-tab { pointer-events: auto; position: absolute; top: -13px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px 4px 8px; border-radius: 12px; background: var(--place-c); color: #fff; font: 700 11px/1 var(--f-ui); box-shadow: 0 3px 10px rgb(0 0 0 / .2); }
-.pl-tab .ic { width: 12px; height: 12px; }
-.pg[data-side="r"] .pl-tab { right: 22px; }
-.pg[data-side="l"] .pl-tab { left: 22px; }
 .rp-bms { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 10px; }
 .rp-bms h4 { display: flex; align-items: center; gap: 6px; font-size: .88rem; color: var(--ink2); margin: 0; }
 .rp-bms h4 .ic { width: 16px; height: 16px; color: var(--rubric); }
@@ -3085,11 +3060,6 @@ html { overscroll-behavior-y: contain; }
 .rp-bm-go span, .rp-bm-go small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rp-bm-go small { color: var(--ink3); }
 .out-q .out-qt { font-size: var(--fs-lg); font-weight: 700; margin: 4px 0 6px; }
-/* emoji reactions on a line (reader.js bindReact / rxBar) */
-.rx-m { position: absolute; z-index: 2; left: 4px; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 1px; padding: 1px 6px; border-radius: 99px; border: 0; background: color-mix(in srgb, var(--card) 88%, transparent); box-shadow: 0 1px 4px rgb(0 0 0 / .18); font-size: 13px; line-height: 1.5; }
-.pg[data-side="l"] .rx-m { left: auto; right: 4px; }
-.rx-m i { font: 700 .62rem var(--f-ui); font-style: normal; color: var(--ink2); margin-inline-start: 2px; }
-.rx-m.mine { box-shadow: 0 0 0 1.5px var(--gold), 0 1px 4px rgb(0 0 0 / .18); }
 .rx-bar { position: absolute; z-index: 9; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 22px; background: var(--card); color: var(--ink); box-shadow: 0 12px 40px rgb(0 0 0 / .3), 0 0 0 1px var(--line); transform-origin: 50% 100%; animation: rxin .26s cubic-bezier(.3, 1.5, .5, 1); }
 @keyframes rxin { from { transform: scale(.4) translateY(14px); opacity: 0; } }
 .rx-bar.out { animation: rxout .16s ease-in forwards; }
@@ -3145,7 +3115,6 @@ html { overscroll-behavior-y: contain; }
 /* centre, size and touch area per button, from tbPlace (reader.js): clear of the words and the marks */
 .pg-turn.pv { --tb-s: var(--tbv-s, 26px); --tb-t: var(--tbv-t, 44px); --tb-ox: var(--tbv-ox, 0px); --tb-oy: var(--tbv-oy, 0px); top: var(--tbv-y); left: var(--tbv-x); }
 .pg-turn.nx { --tb-s: var(--tbn-s, 26px); --tb-t: var(--tbn-t, 44px); --tb-ox: var(--tbn-ox, 0px); --tb-oy: var(--tbn-oy, 0px); top: var(--tbn-y); left: var(--tbn-x); }
-.rd:not([data-mode="none"]) .pg-turn, .pg:has(> .pg-blank) .pg-turn { display: none !important; }
 .pg-turn:active { opacity: 1; background: color-mix(in srgb, var(--rd-ink) 12%, var(--rd-page)); }
 @media (hover: hover) { .pg-turn:hover { opacity: 1; } }
 .kb-r { display: flex; align-items: center; gap: 12px; min-height: 34px; }
@@ -3179,7 +3148,6 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .ev .rxp { flex: none; align-self: center; }
 .rx-fly { position: fixed; z-index: 120; width: 52px; height: 52px; margin: -26px 0 0 -26px; pointer-events: none; display: grid; place-items: center; font-size: 34px; }
 .rx-dot { position: fixed; z-index: 119; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; pointer-events: none; }
-.rx-m.pop { animation: rxmpop .55s cubic-bezier(.3, 1.8, .5, 1) .45s backwards; }
 @keyframes rxmpop { 0% { transform: translateY(-50%) scale(.2); } 60% { transform: translateY(-50%) scale(1.35); } 100% { transform: translateY(-50%) scale(1); } }
 .rx-who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 6px 6px; border-bottom: 1px solid var(--line); max-width: 236px; }
 .rx-who:last-child { border-bottom: 0; padding-bottom: 2px; }
@@ -4644,16 +4612,8 @@ button.wm-c:hover { border-color: var(--line); }
 .mt.priv .av { box-shadow: 0 0 0 1.5px var(--rd-page), 0 0 0 3px var(--rd-page); outline: 2px dotted var(--c); outline-offset: 1px; }
 .mt i, .pinb.mg i { position: absolute; top: -8px; inset-inline-end: -7px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--rd-ink); color: var(--rd-page); font: 700 .75rem/16px var(--f-ui); font-style: normal; text-align: center; }
 .mt b { position: absolute; bottom: -6px; inset-inline-end: -7px; width: 16px; height: 16px; border-radius: 50%; background: var(--k-q, var(--lapis)); color: #fff; display: grid; place-items: center; font: 700 .75rem/1 var(--f-ui); }
-.pinb.mg { z-index: 2; padding: 2px; border-radius: 50% 50% 50% 4px; }
-.pinb.mg.moving { transform: translate(-50%, -50%) scale(1.25); }
-.pinb.mg .av { box-shadow: none; }
-.hlb { border-bottom: 0; } /* who made it is the mark in the margin; a line under it read as a rule through the next line */
 .hl-tag { display: none; }
 .hdm { left: calc(var(--tx1, 93.8%) + 12px); }
-/* reactions: one small round bubble at the end of the line, the most used emoji and how many */
-.rx-m, .pg[data-side="l"] .rx-m { left: calc(var(--tx0, 7%) - 12px); right: auto; transform: translate(-50%, -50%); justify-content: center; width: 22px; height: 22px; padding: 0; gap: 0; background: var(--rd-page); color: var(--rd-ink); box-shadow: 0 0 0 1px var(--rd-line), 0 1px 3px rgb(0 0 0 / .14); font-size: 14px; line-height: 1; }
-.rx-m i { position: absolute; top: -7px; inset-inline-start: -8px; min-width: 16px; height: 16px; padding: 0 4px; margin: 0; border-radius: 8px; background: var(--rd-ink); color: var(--rd-page); font: 700 .75rem/16px var(--f-ui); text-align: center; }
-.rx-m.mine { box-shadow: 0 0 0 1.5px var(--gold), 0 1px 3px rgb(0 0 0 / .14); }
 .rdm-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .rdm-l { font: 700 var(--fs-cap) var(--f-ui); color: var(--ink3); }
 .rdm-zoom { display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 99px; background: var(--bg2); box-shadow: inset 0 0 0 1.5px var(--line); }
@@ -4683,14 +4643,7 @@ button.wm-c:hover { border-color: var(--line); }
 .rdm-g .mi { padding-block: 7px; }
 .mk-ns small { color: var(--ink2); } /* --ink3 on --bg2 is under 4.5:1 */
 .hd-lv button small { color: var(--ink2); }
-/* The column of marks where a line starts (right in an Arabic book): who highlighted, pinned notes, headings and
-   reactions, one per line, clear of the words. Several on one line fold into one bubble with «+٢»; a tap fans them
-   out across the line on a small card. Counts sit on the outer side, away from the words. */
-.pg-ov > :is(.mt, .pinb.mg, .hdm, .rx-m, .mg-grp) { left: calc(var(--tx1, 93%) + 15px); right: auto; margin: 0; transform: translate(-50%, -50%); }
-.pg-ov > .pinb.mg.moving { transform: translate(-50%, -50%) scale(1.25); }
-.pg-ov > .rx-m.pop { animation-name: rxmpop2; }
 @keyframes rxmpop2 { 0% { transform: translate(-50%, -50%) scale(.2); } 60% { transform: translate(-50%, -50%) scale(1.35); } 100% { transform: translate(-50%, -50%) scale(1); } }
-.pg-ov > :is(.mt, .pinb.mg, .rx-m, .mg-grp) > i { top: -4px; inset-inline-start: auto; inset-inline-end: auto; right: -6px; left: auto; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; font: 700 .66rem/15px var(--f-ui); }
 .pg-ov > .mt > b { inset-inline-start: auto; inset-inline-end: auto; right: -7px; left: auto; }
 .pg-ov > .mg-hid { display: none; }
 .mg-grp { position: absolute; z-index: 3; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: var(--rd-page); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--rd-ink) 30%, transparent), 0 1px 3px rgb(0 0 0 / .15); cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -4713,10 +4666,6 @@ button.wm-c:hover { border-color: var(--line); }
 .rdm-seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
 /* «اللي يظهر على الصفحات»: how many each person left, a solid little count (grey on grey was faint in the dark) */
 .mk-p i { background: var(--ink2); color: var(--card); }
-/* Marks in the margin rest quiet beside the words: muted until a finger is on them or they fan out */
-.pg-ov > :is(.mt, .pinb.mg, .rx-m, .mg-grp, .hdm):not(.fan) { opacity: .7; filter: saturate(.6); transition: opacity .2s, filter .2s; }
-.pg-ov > :is(.mt, .pinb.mg, .rx-m, .mg-grp, .hdm):is(:hover, :active, :focus-visible, .flash, .moving, .pop) { opacity: 1; filter: none; }
-.pg-ov > .rx-m.mine, .pg-ov > .pinb.mg.moved { opacity: .85; }
 /* the size sheet: how the pages go, two tiles that say what each one does */
 .rdm-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .rdm-ways button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 60px; padding: 8px 6px; border-radius: 14px; background: var(--bg2); color: var(--ink); text-align: center; box-shadow: inset 0 0 0 1.5px var(--line); }
@@ -4729,20 +4678,9 @@ button.wm-c:hover { border-color: var(--line); }
 .rdm-ways.three button { min-height: 76px; padding-inline: 4px; }
 .rdm-ways .wy-g { width: 26px; height: 22px; margin-bottom: 1px; opacity: .75; }
 .rdm-ways button.on .wy-g { opacity: 1; }
-/* a quote's bar sits just outside its box, never over the line's last letters */
-.hlb.k-quote { border-left: 0; box-shadow: -5px 0 0 -1px var(--a); }
-.pg-ov > :is(.mt.oth, .pinb.mg.oth, .mg-grp.oth, .rx-m:not(.mine)):not(.fan) { opacity: .5; filter: saturate(.35); }
-.pg-ov > :is(.mt.oth, .pinb.mg.oth, .mg-grp.oth, .rx-m:not(.mine)):not(.fan):is(:hover, :active, :focus-visible, .flash, .moving, .pop) { opacity: 1; filter: none; }
-.pg-ov > :is(.mt.oth, .pinb.mg.oth, .mg-grp.oth):not(.fan) .av { width: 17px; height: 17px; font-size: 9px; }
 .pg-ov > .mg-grp.oth { width: 21px; height: 21px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--rd-ink) 22%, transparent); }
-.pg-ov > :is(.mt, .pinb.mg, .rx-m, .mg-grp) > i { right: -3px; background: color-mix(in srgb, var(--rd-ink) 10%, var(--rd-page)); color: var(--rd-ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--rd-ink) 18%, transparent); }
-/* the marks' column: centred 14px out from the words (the start margin is 30px) */
-.pg-ov > :is(.mt, .pinb.mg, .hdm, .rx-m, .mg-grp) { left: min(calc(var(--tx1, 93%) + 14px), calc(100% - 13px)); }
 .pg-ov > :is(.mt, .pinb.mg, .rx-m, .hdm)::after, .pg-ov > .mg-grp::before { content: ""; position: absolute; inset: auto; top: calc(50% - 22px); left: calc(50% - 14px); width: 44px; height: 44px; margin: 0; }
-.rd.placing .pg-ov > .pill-edge:not(.on)::after, .pg-ov > .pill-edge:not(.on):is(:hover, :focus-visible)::after { opacity: 1; }
 @keyframes rxmpop3 { 0% { transform: translate(-100%, -50%) scale(.2); } 60% { transform: translate(-100%, -50%) scale(1.35); } 100% { transform: translate(-100%, -50%) scale(1); } }
-/* «وقفت هنا» waits for its page to be painted: no line or lit dot across a blank page (a book with no file) */
-.pg:has(> .pg-blank) > .pg-ov > :is(.place-line, .pill-edge.on) { display: none; }
 .pg-end { display: none; position: absolute; pointer-events: none; }
 /* Landscape phones (short and wide): the tab bar becomes a slim rail on the start side, the top bar one slim row,
    and sheets sit in the middle using the height. Portrait and desktop are unchanged. */

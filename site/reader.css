@@ -1,6 +1,72 @@
 /* The reader (reader.js): moved word for word from index.html's <style> (cleanup step A1, .ui-climb/notes55),
    in the same order. It loads right after that <style> and before ink.css, which must stay after it.
    tests/e2e/rd-css-check.js checks the move. */
+
+/* ==== page marks (cleanup step A7): moved word for word from index.html's <style>, in the same order, ahead of
+   every reader rule below (they came before all of them since A1). tests/e2e/rd-css-move7.js checks the move. ==== */
+/* ---------- sheets, menus, toasts, celebrations ---------- (the rest of this section stays in index.html) */
+.pg { position: absolute; background: var(--rd-page); box-shadow: 0 1px 3px rgb(0 0 0 / .14), 0 10px 26px rgb(0 0 0 / .08); border-radius: 2px; overflow: visible; }
+.pg canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 2px; }
+.hlb.k-q { border: 2px dashed var(--a); }
+/* a quote: no line under it (it must stay before .hlb.priv, whose dotted border wins on a private quote) */
+.hlb.k-quote { border-bottom: 0; }
+.hlb.priv { background: transparent; border: 2px dotted var(--c); mix-blend-mode: normal; }
+.hlb:hover { filter: saturate(1.4); }
+.pinb.priv { background: #fff; border: 2px dotted var(--c); }
+.pinb { position: absolute; transform: translate(-50%, -100%); display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 14px 14px 14px 3px; background: var(--c); box-shadow: 0 3px 10px rgb(0 0 0 / .25); z-index: 1; touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; } /* z-index: a pin always above a highlight drawn after it (a pin under one could not be held or tapped) */
+.pinb.moving { z-index: 3; transform: translate(-50%, -100%) scale(1.25); box-shadow: 0 10px 24px rgb(0 0 0 / .35); transition: transform .12s; }
+.pinb.moved { outline: 2px dashed color-mix(in srgb, var(--c) 70%, #000); outline-offset: 2px; }
+
+/* ---------- standalone app additions ---------- (the rest of this section stays in index.html) */
+.pill-edge { position: absolute; width: 6px; height: 6px; margin-top: -3px; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--rd-ink) 24%, transparent); transition: opacity .25s, background .15s; }
+.pill-edge::before { content: ""; position: absolute; inset: -11px -19px; }
+.pill-edge:hover, .pill-edge:focus-visible { background: var(--place-c); }
+.pg[data-side="r"] .pill-edge { right: 4px; }
+.pg[data-side="l"] .pill-edge { left: 4px; }
+.pg[data-side="r"] .pill-edge.on { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 5px 50%); }
+.pg[data-side="l"] .pill-edge.on { clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 50%, 100% 100%, 0 100%); }
+.place-line { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid var(--place-c); pointer-events: none; z-index: 2; }
+.place-line::before { content: ""; position: absolute; left: 0; right: 0; top: -2px; height: 8px; background: linear-gradient(color-mix(in srgb, var(--place-c) 18%, transparent), transparent); }
+.pl-tab { pointer-events: auto; position: absolute; top: -13px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px 4px 8px; border-radius: 12px; background: var(--place-c); color: #fff; font: 700 11px/1 var(--f-ui); box-shadow: 0 3px 10px rgb(0 0 0 / .2); }
+.pl-tab .ic { width: 12px; height: 12px; }
+.pg[data-side="r"] .pl-tab { right: 22px; }
+.pg[data-side="l"] .pl-tab { left: 22px; }
+/* emoji reactions on a line (reader.js bindReact / rxBar) */
+.rx-m { position: absolute; z-index: 2; display: inline-flex; align-items: center; border-radius: 99px; border: 0; }
+.rd:not([data-mode="none"]) .pg-turn, .pg:has(> .pg-blank) .pg-turn { display: none !important; }
+.rx-m.pop { animation: rxmpop .55s cubic-bezier(.3, 1.8, .5, 1) .45s backwards; }
+
+/* ---- personal motivation: daily goal, forecast, time estimates, firsts (goals.js) ---- (the rest of this section stays in index.html) */
+.pinb.mg { z-index: 2; padding: 2px; border-radius: 50% 50% 50% 4px; }
+.pinb.mg.moving { transform: translate(-50%, -50%) scale(1.25); }
+.pinb.mg .av { box-shadow: none; }
+.hlb { position: absolute; background: color-mix(in srgb, var(--c) 42%, transparent); mix-blend-mode: multiply; border-bottom: 0; border-radius: 3px; cursor: pointer; padding: 0; } /* border-bottom: who made it is the mark in the margin; a line under it read as a rule through the next line */
+/* reactions: one small round bubble at the end of the line, the most used emoji and how many */
+.rx-m, .pg[data-side="l"] .rx-m { left: calc(var(--tx0, 7%) - 12px); right: auto; transform: translate(-50%, -50%); justify-content: center; width: 22px; height: 22px; padding: 0; gap: 0; background: var(--rd-page); color: var(--rd-ink); box-shadow: 0 0 0 1px var(--rd-line), 0 1px 3px rgb(0 0 0 / .14); font-size: 14px; line-height: 1; }
+.rx-m i { position: absolute; top: -7px; inset-inline-start: -8px; min-width: 16px; height: 16px; padding: 0 4px; margin: 0; border-radius: 8px; background: var(--rd-ink); color: var(--rd-page); font: 700 .75rem/16px var(--f-ui); text-align: center; }
+.rx-m.mine { box-shadow: 0 0 0 1.5px var(--gold), 0 1px 3px rgb(0 0 0 / .14); }
+/* The column of marks where a line starts (right in an Arabic book): who highlighted, pinned notes, headings and
+   reactions, one per line, clear of the words. Several on one line fold into one bubble with «+٢»; a tap fans them
+   out across the line on a small card. Counts sit on the outer side, away from the words. */
+.pg-ov > .pinb.mg.moving { transform: translate(-50%, -50%) scale(1.25); }
+.pg-ov > .rx-m.pop { animation-name: rxmpop2; }
+/* Marks in the margin rest quiet beside the words: muted until a finger is on them or they fan out */
+.pg-ov > :is(.mt, .pinb.mg, .rx-m, .mg-grp, .hdm):not(.fan) { opacity: .7; filter: saturate(.6); transition: opacity .2s, filter .2s; }
+.pg-ov > :is(.mt, .pinb.mg, .rx-m, .mg-grp, .hdm):is(:hover, :active, :focus-visible, .flash, .moving, .pop) { opacity: 1; filter: none; }
+.pg-ov > .rx-m.mine, .pg-ov > .pinb.mg.moved { opacity: .85; }
+/* a quote's bar sits just outside its box, never over the line's last letters */
+.hlb.k-quote { border-left: 0; box-shadow: -5px 0 0 -1px var(--a); }
+.pg-ov > :is(.mt.oth, .pinb.mg.oth, .mg-grp.oth, .rx-m:not(.mine)):not(.fan) { opacity: .5; filter: saturate(.35); }
+.pg-ov > :is(.mt.oth, .pinb.mg.oth, .mg-grp.oth, .rx-m:not(.mine)):not(.fan):is(:hover, :active, :focus-visible, .flash, .moving, .pop) { opacity: 1; filter: none; }
+.pg-ov > :is(.mt.oth, .pinb.mg.oth, .mg-grp.oth):not(.fan) .av { width: 17px; height: 17px; font-size: 9px; }
+.pg-ov > :is(.mt, .pinb.mg, .rx-m, .mg-grp) > i { top: -4px; inset-inline-start: auto; inset-inline-end: auto; left: auto; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; font: 700 .66rem/15px var(--f-ui); right: -3px; background: color-mix(in srgb, var(--rd-ink) 10%, var(--rd-page)); color: var(--rd-ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--rd-ink) 18%, transparent); }
+/* the marks' column: centred 14px out from the words (the start margin is 30px) */
+.pg-ov > :is(.mt, .pinb.mg, .hdm, .rx-m, .mg-grp) { right: auto; margin: 0; transform: translate(-50%, -50%); left: min(calc(var(--tx1, 93%) + 14px), calc(100% - 13px)); }
+.rd.placing .pg-ov > .pill-edge:not(.on)::after, .pg-ov > .pill-edge:not(.on):is(:hover, :focus-visible)::after { opacity: 1; }
+/* «وقفت هنا» waits for its page to be painted: no line or lit dot across a blank page (a book with no file) */
+.pg:has(> .pg-blank) > .pg-ov > :is(.place-line, .pill-edge.on) { display: none; }
+
+/* ==== end of the page marks moved in A7 ==== */
 @media (max-width: 699px) { .rd:not(.land) .rd-acts .zl.away { display: inline-grid !important; } }
 
 /* ---------- books ---------- (the rest of this section stays in index.html) */
@@ -8,12 +74,24 @@
 
 /* ---------- reader ---------- */
 #reader { position: fixed; inset: 0; z-index: 40; }
-.rd { --rd-bg: #e6e8ef; --rd-bar: rgb(255 255 255 / .9); --rd-ink: #151a30; --rd-ink3: #636a89; --rd-line: #d6dae6; --rd-page: #fff; position: absolute; inset: 0; background: var(--rd-bg); color: var(--rd-ink); }
-.rd[data-theme="sepia"] { --rd-bg: #e3d6bd; --rd-bar: rgb(246 238 222 / .92); --rd-ink: #3b2f1d; --rd-ink3: #7d6a4c; --rd-line: #d3c3a3; --rd-page: #f8f0de; }
-.rd[data-theme="night"] { --rd-bg: #0d0f15; --rd-bar: rgb(22 25 34 / .92); --rd-ink: #e3e6f0; --rd-ink3: #8d93a8; --rd-line: #2a2f3d; --rd-page: #1b1d23; color-scheme: dark; }
-.rd { --pg-ink: #151a30; --pg-line: #d6dae6; }
-.rd[data-theme="sepia"] { --pg-ink: #3b2f1d; --pg-line: #d3c3a3; }
-.rd[data-theme="night"] { --pg-ink: #e3e6f0; --pg-line: #2a2f3d; }
+/* The reader's colours: one table per paper (day, sepia, night), then the app in dark mode (day and sepia; night
+   paper is dark already).
+   --rd-*: the bars and the room around the page. --rd-solid: the solid bars of round 3, also the colours sysui.js
+   and reader.js (R.sysColours) paint the phone's strips with. --rd-float: the floating cards' shadow.
+   --pg-*: what is drawn on the paper (.rd-pages takes them, whatever the app's theme).
+   --board, --leaf*: the book look's cover board and page edges.
+   --rd-glass, --rd-btn*, --rd-sep: the bars' glass, round buttons and lines, mixed from the colours above. */
+.rd { --rd-bg: #e6e8ef; --rd-bar: rgb(255 255 255 / .9); --rd-ink: #151a30; --rd-ink3: #636a89; --rd-line: #d6dae6; --rd-page: #fff; --rd-solid: #fcfcfd; --rd-float: 0 1px 2px rgb(0 0 0 / .06), 0 8px 28px rgb(0 0 0 / .12); --pg-ink: #151a30; --pg-line: #d6dae6; --board: #6b3a22; --leaf: #fbfaf5; --leaf-line: #d3cbba; --rd-glass: color-mix(in srgb, var(--rd-bar) 86%, transparent); --rd-btn: color-mix(in srgb, var(--rd-ink) 6%, transparent); --rd-btn-h: color-mix(in srgb, var(--rd-ink) 11%, transparent); --rd-sep: color-mix(in srgb, var(--rd-line) 75%, transparent); position: absolute; inset: 0; background: var(--rd-bg); color: var(--rd-ink); }
+.rd[data-theme="sepia"] { --rd-bg: #e3d6bd; --rd-bar: rgb(246 238 222 / .92); --rd-ink: #3b2f1d; --rd-ink3: #7d6a4c; --rd-line: #d3c3a3; --rd-page: #f8f0de; --rd-solid: #f5ecdb; --pg-ink: #3b2f1d; --pg-line: #d3c3a3; --board: #5c3a1f; --leaf: #f6ecd6; --leaf-line: #c9b994; }
+.rd[data-theme="night"] { --rd-bg: #0d0f15; --rd-bar: rgb(22 25 34 / .92); --rd-ink: #e3e6f0; --rd-ink3: #8d93a8; --rd-line: #2a2f3d; --rd-page: #1b1d23; --rd-solid: #151821; --rd-float: 0 1px 2px rgb(0 0 0 / .4), 0 10px 30px rgb(0 0 0 / .45); --pg-ink: #e3e6f0; --pg-line: #2a2f3d; --board: #4a2c1e; --leaf: #2b2c31; --leaf-line: #16171a; color-scheme: dark; }
+/* Reader follows dark mode: with the app dark, the bars and the background around the page are dark; the page
+   keeps the colour picked in the reader (day stays white, sepia stays warm). */
+:root[data-theme="dark"] .rd:not([data-theme="night"]) { --rd-bg: #0d0f15; --rd-bar: rgb(22 25 34 / .92); --rd-ink: #e3e6f0; --rd-ink3: #8d93a8; --rd-line: #2a2f3d; --rd-solid: #151821; --rd-float: 0 1px 2px rgb(0 0 0 / .4), 0 10px 30px rgb(0 0 0 / .45); color-scheme: dark; }
+:root[data-theme="dark"] .rd[data-theme="sepia"] { --rd-bg: #14110d; --rd-bar: rgb(31 26 20 / .92); --rd-ink: #efe5d2; --rd-ink3: #a89a80; --rd-line: #3a3226; --rd-solid: #1f1a14; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .rd:not([data-theme="night"]) { --rd-bg: #0d0f15; --rd-bar: rgb(22 25 34 / .92); --rd-ink: #e3e6f0; --rd-ink3: #8d93a8; --rd-line: #2a2f3d; --rd-solid: #151821; --rd-float: 0 1px 2px rgb(0 0 0 / .4), 0 10px 30px rgb(0 0 0 / .45); color-scheme: dark; }
+  :root:not([data-theme]) .rd[data-theme="sepia"] { --rd-bg: #14110d; --rd-bar: rgb(31 26 20 / .92); --rd-ink: #efe5d2; --rd-ink3: #a89a80; --rd-line: #3a3226; --rd-solid: #1f1a14; }
+}
 .rd-pages { --rd-ink: var(--pg-ink); --rd-line: var(--pg-line); }
 /* night paper in a light app: the bars are dark, so their blues and golds are the dark theme's (the thumb was 2:1) */
 .rd[data-theme="night"] :is(.rd-top, .rd-bot) { --lapis: #92a8ff; --lapis-s: #1c2340; --on-lapis: #0b1020; --gold-s: #2a2214; --gold-t: #f0b35a; }
@@ -65,10 +143,8 @@
 .rd.land .rd-acts { flex-direction: column; gap: 2px; }
 .rd.land .rd-acts [data-act="zout"], .rd.land .rd-acts [data-act="zin"] { display: none; }
 /* Book look (page-by-page): a cover board around the page, the stack of page edges on its outer side (thicker
-   where more pages have piled up) and the shadow of the spine on the inner side. */
-.rd { --board: #6b3a22; --leaf: #fbfaf5; --leaf-line: #d3cbba; }
-.rd[data-theme="sepia"] { --board: #5c3a1f; --leaf: #f6ecd6; --leaf-line: #c9b994; }
-.rd[data-theme="night"] { --board: #4a2c1e; --leaf: #2b2c31; --leaf-line: #16171a; }
+   where more pages have piled up) and the shadow of the spine on the inner side. Its colours are in the theme
+   tables at the top (--board, --leaf, --leaf-line). */
 .rd.paged.booky .pg { border-radius: 1px; }
 /* The cover board shows on the outer side (with the page edges), top and bottom; the spine side has none,
    as if the book goes on there. */
@@ -89,7 +165,6 @@
 .rd.paged.booky .pill-edge { background: rgb(255 255 255 / .36); }
 .rd.paged.booky .pg[data-side="r"] .pill-edge { right: calc(-1 * (var(--stack) + 9px)); }
 .rd.paged.booky .pg[data-side="l"] .pill-edge { left: calc(-1 * (var(--stack) + 9px)); }
-.rd .pill-edge.on, .rd.paged.booky .pill-edge.on { width: 18px; height: 10px; margin-top: -5px; border-radius: 0; background: var(--place-c); box-shadow: 0 2px 6px rgb(0 0 0 / .3); opacity: 1; }
 .rd.paged.booky .pg[data-side="r"] .pill-edge.on { right: calc(-1 * (var(--stack) + 14px)); }
 .rd.paged.booky .pg[data-side="l"] .pill-edge.on { left: calc(-1 * (var(--stack) + 14px)); }
 .rd:not(.paged) .pg[data-side="r"] .pill-edge.on, .rd:not(.booky) .pg[data-side="r"] .pill-edge.on { right: -2px; }
@@ -166,8 +241,6 @@
 .rd.paged .pg { scroll-snap-align: center; scroll-snap-stop: always; }
 /* Reading bars: frosted glass, quieter lines, round icon buttons. On phones the bottom bar floats as a dock;
    in landscape both bars are floating rails that leave the page room around them. */
-.rd { --rd-glass: color-mix(in srgb, var(--rd-bar) 86%, transparent); --rd-btn: color-mix(in srgb, var(--rd-ink) 6%, transparent); --rd-btn-h: color-mix(in srgb, var(--rd-ink) 11%, transparent); --rd-sep: color-mix(in srgb, var(--rd-line) 75%, transparent); --rd-float: 0 1px 2px rgb(0 0 0 / .06), 0 8px 28px rgb(0 0 0 / .12); }
-.rd[data-theme="night"] { --rd-float: 0 1px 2px rgb(0 0 0 / .4), 0 10px 30px rgb(0 0 0 / .45); }
 .rd-top .ib, .rd-bot .ib { border-radius: 14px; }
 @media (hover: hover) { .rd-top .ib:hover, .rd-bot .ib:hover { background: var(--rd-btn-h); } }
 :root.kbd .rd-top .ib:focus-visible { background: var(--rd-btn-h); }
@@ -204,15 +277,10 @@
 .rd-onlyme .ic { width: 16px; height: 16px; flex: none; margin-top: 3px; }
 
 /* ---- landscape phones, sheets and the reader's bars (visual review 6, 8–13) ---- */
-/* Reader follows dark mode: with the app dark, the bars and the background around the page are dark; the page
-   keeps the colour picked in the reader (day stays white, sepia stays warm). reader.js paints the phone's strips
+/* Reader follows dark mode (its colours are in the theme tables at the top). reader.js paints the phone's strips
    the same way (R.sysColours). */
-:root[data-theme="dark"] .rd:not([data-theme="night"]) { --rd-bg: #0d0f15; --rd-bar: rgb(22 25 34 / .92); --rd-ink: #e3e6f0; --rd-ink3: #8d93a8; --rd-line: #2a2f3d; --rd-float: 0 1px 2px rgb(0 0 0 / .4), 0 10px 30px rgb(0 0 0 / .45); color-scheme: dark; }
-:root[data-theme="dark"] .rd[data-theme="sepia"] { --rd-bg: #14110d; --rd-bar: rgb(31 26 20 / .92); --rd-ink: #efe5d2; --rd-ink3: #a89a80; --rd-line: #3a3226; }
 :root[data-theme="dark"] .rd:not([data-theme="night"]):not(.paged.booky) .pill-edge:not(.on) { background: rgb(21 26 48 / .24); }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .rd:not([data-theme="night"]) { --rd-bg: #0d0f15; --rd-bar: rgb(22 25 34 / .92); --rd-ink: #e3e6f0; --rd-ink3: #8d93a8; --rd-line: #2a2f3d; --rd-float: 0 1px 2px rgb(0 0 0 / .4), 0 10px 30px rgb(0 0 0 / .45); color-scheme: dark; }
-  :root:not([data-theme]) .rd[data-theme="sepia"] { --rd-bg: #14110d; --rd-bar: rgb(31 26 20 / .92); --rd-ink: #efe5d2; --rd-ink3: #a89a80; --rd-line: #3a3226; }
   :root:not([data-theme]) .rd:not([data-theme="night"]):not(.paged.booky) .pill-edge:not(.on) { background: rgb(21 26 48 / .24); }
 }
 /* Reader top bar on phones: the notes count's dot a little further in (the bar's own narrow rules: with the top bar,
@@ -236,25 +304,15 @@
 .rd-pages.ltr .pinb.mg { border-radius: 50% 50% 4px 50%; }
 .rd-pages.ltr .hdm { left: calc(var(--tx0, 6.2%) - 12px); }
 .rd-pages.ltr .rx-m { left: calc(var(--tx1, 93%) + 12px); }
-.rd .pill-edge.on, .rd.paged.booky .pill-edge.on { opacity: 0; }
-/* the dots that put «وقفت هنا» on a line: small and quiet, in the start margin past the marks */
-.rd:not(.paged) .pill-edge, .rd.paged:not(.booky) .pill-edge { left: min(calc(var(--tx1, 93%) + 19px), calc(100% - 6px)); right: auto; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; background: color-mix(in srgb, var(--rd-ink) 18%, transparent); }
+/* the lit dot: a ribbon in the line's colour, hidden where the line itself shows (the book look shows it again) */
+.rd .pill-edge.on, .rd.paged.booky .pill-edge.on { width: 18px; height: 10px; margin-top: -5px; border-radius: 0; background: var(--place-c); box-shadow: 0 2px 6px rgb(0 0 0 / .3); opacity: 0; }
 .rd-pages.ltr .pill-edge { left: max(calc(var(--tx0, 7%) - 19px), 6px) !important; }
 /* the ⋯ sheet: the page's look on top, then short groups */
 .rd-more .rdm-look { display: flex; flex-direction: column; gap: 12px; padding: 2px 10px 14px; margin-bottom: 2px; border-bottom: 1px solid var(--line); outline: none; }
 .rd-more .rdm-g + .rdm-look { margin: 10px 0 0; padding-top: 14px; border-bottom: 0; border-top: 1px solid var(--line); }
 
 /* ---- reader, round 3: reading first ---- */
-/* Solid bars (the page never shows through them), the colours sysui.js paints the phone's strips with. */
-.rd { --rd-solid: #fcfcfd; }
-.rd[data-theme="sepia"] { --rd-solid: #f5ecdb; }
-.rd[data-theme="night"] { --rd-solid: #151821; }
-:root[data-theme="dark"] .rd:not([data-theme="night"]) { --rd-solid: #151821; }
-:root[data-theme="dark"] .rd[data-theme="sepia"] { --rd-solid: #1f1a14; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .rd:not([data-theme="night"]) { --rd-solid: #151821; }
-  :root:not([data-theme]) .rd[data-theme="sepia"] { --rd-solid: #1f1a14; }
-}
+/* Solid bars (the page never shows through them): --rd-solid, in the theme tables at the top. */
 /* Top bar: a title row (back, the title, bookmark, contents, ⋯) and one «where am I» row: «إنت فين» on the start
    side, the portion and its squares on the end. Neither: one row. */
 .rd { --rd-th: 46px; }
@@ -264,8 +322,6 @@
 @media (max-width: 460px) { .rd-wp .wp-of { display: none; } } /* the page in the portion: the ringed square says it */
 .rd-wp #rd-wird:empty { display: none; }
 .rd-wp .rd-wprog { flex: none; width: 64px; max-width: none; height: 5px; margin: 0; }
-.rd-pages.ltr .pg-ov > :is(.mt, .pinb.mg, .hdm, .rx-m, .mg-grp) { left: calc(var(--tx0, 7%) - 15px); }
-.rd-pages.ltr .pg-ov > :is(.mt, .pinb.mg, .rx-m, .mg-grp) > i { right: auto; left: -6px; }
 .rd-pages.ltr .pg-ov > .mt > b { right: auto; left: -7px; }
 .rd .pg .pg-ov > .fan { z-index: 4; left: calc(var(--tx1, 93%) + 15px - var(--i) * 30px); }
 .rd .rd-pages.ltr .pg .pg-ov > .fan { left: calc(var(--tx0, 7%) - 15px + var(--i) * 30px); }
@@ -276,8 +332,8 @@
 .rd .rd-pages.mk .pg .pg-ov > .place-line > .pl-tab { transform: scale(var(--mk)); transform-origin: right center; }
 .rd .rd-pages.mk .pg[data-side="l"] .pg-ov > .place-line > .pl-tab, .rd .rd-pages.mk.ltr .pg:not([data-side]) .pg-ov > .place-line > .pl-tab { transform-origin: left center; }
 .rd-pages.ltr .mg-back { left: calc(var(--tx0, 7%) - 32px); transform: translate(0, -50%); }
-/* «وقفت هنا» lives in the other margin, where a line ends: its dots */
-.rd:not(.paged) .pill-edge, .rd.paged:not(.booky) .pill-edge { left: max(calc(var(--tx0, 7%) - 9px), 4px); }
+/* the dots that put «وقفت هنا» on a line: small and quiet, in the other margin, where a line ends */
+.rd:not(.paged) .pill-edge, .rd.paged:not(.booky) .pill-edge { right: auto; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; background: color-mix(in srgb, var(--rd-ink) 18%, transparent); left: max(calc(var(--tx0, 7%) - 9px), 4px); }
 .rd .rd-pages.ltr .pill-edge { left: min(calc(var(--tx1, 93%) + 9px), calc(100% - 4px)) !important; }
 
 /* ---- reader, round 4: text you can read ---- */
