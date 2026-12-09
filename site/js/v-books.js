@@ -435,8 +435,9 @@
   function planTab(b) {
     const ws = G.wirds(b);
     // book-r1-2 (judges): one short line under the title says what a plan is
+    // book-r2-4: in an outlined card (it floated on the bare page), its star gold-tinted (the grey one read as disabled)
     if (!ws.length)
-      return V.empty(L('مفيش خطة لسه', 'No reading plan yet', 'لا توجد خطة بعد'), L('قسّموه أوراد بصفحات ومواعيد', 'Split it into dated portions', 'قسّموه إلى أوراد بصفحات ومواعيد'), V.canPlan(b) ? `<button class="btn ghost" data-act="plan" data-b="${esc(b.id)}">${icon('calendar')}${L('اعمل خطة', 'Make a plan', 'أنشئ خطة')}</button>` : '');
+      return '<div class="card sect plan-none">' + V.empty(L('مفيش خطة لسه', 'No reading plan yet', 'لا توجد خطة بعد'), L('قسّموه أوراد بصفحات ومواعيد', 'Split it into dated portions', 'قسّموه إلى أوراد بصفحات ومواعيد'), V.canPlan(b) ? `<button class="btn ghost" data-act="plan" data-b="${esc(b.id)}">${icon('calendar')}${L('اعمل خطة', 'Make a plan', 'أنشئ خطة')}</button>` : '') + '</div>';
     const members = G.readers(b); // «اقرا معاهم»: who finished what counts this book's readers only
     const per = G.typSize(ws);
     const even = ws.every((w) => w.to - w.from + 1 === per || w === ws[ws.length - 1]);
