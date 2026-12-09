@@ -223,24 +223,13 @@
      circle's readers of that book («من غير حرق» for the group that will see it), nor past my own reach; names as
      the app shows them (the nick). The drawing is V.recapCard (story.js). */
   const PIC_KINDS = ['note', 'hl', 'quote'];
-  const reachOf = (bid, u) => {
-    if (u === S.me) return D.reach(bid);
-    const p = D.prog(bid, u);
-    if (!p) return 0;
-    if (p.finished) return Infinity;
-    let r = p.last || 0;
-    for (const x of (p.seen || []).concat(p.outP || [])) r = Math.max(r, x[1]); // read outside the app too (round 44)
-    const book = S.books.get(bid);
-    if (book && p.done) for (const w of G.wirds(book)) if (p.done[w.id]) r = Math.max(r, w.to);
-    return r;
-  };
   // most of the book's readers (the author counts) have got to the note's page
   const mostReached = (n) => {
     const book = S.books.get(n.b);
     if (!book || !n.page) return !!book;
     const rs = readersOf(book);
     if (!rs.includes(n.by)) rs.push(n.by);
-    const got = rs.filter((u) => u === n.by || reachOf(n.b, u) >= n.page).length;
+    const got = rs.filter((u) => u === n.by || D.reach(n.b, u) >= n.page).length;
     return got * 2 > rs.length;
   };
   const picOk = (n) =>

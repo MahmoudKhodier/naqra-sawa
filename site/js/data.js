@@ -299,9 +299,9 @@
   D.prog = (b, u = S.me) => (D.isPrivate(b) ? (u === S.me && S.myProg.get(b)) || null : S.prog.get(D.progKey(b, u)) || null);
   /* How far I've got in a book: the furthest page read, my place, the end of portions I marked done, the page
      on screen if the book is open; all of it once I finished the book. Others' notes past this stay hidden
-     («من غير حرق»). */
-  D.reach = (b) => {
-    const p = D.prog(b);
+     («من غير حرق»). Another member's (`u`): the same, without the open book, which is only on my phone. */
+  D.reach = (b, u = S.me) => {
+    const p = D.prog(b, u);
     let r = 0;
     if (p) {
       if (p.finished) return Infinity;
@@ -310,7 +310,7 @@
       const book = S.books.get(b);
       if (book && p.done && A.G) for (const w of A.G.wirds(book)) if (p.done[w.id]) r = Math.max(r, w.to);
     }
-    if (A.R && A.R.isOpen && A.R.isOpen() && A.R.bookId() === b) r = Math.max(r, A.R.current().page);
+    if (u === S.me && A.R && A.R.isOpen && A.R.isOpen() && A.R.bookId() === b) r = Math.max(r, A.R.current().page);
     return r;
   };
   D.bookProgs = (b) => [...S.prog.values()].filter((p) => p.b === b);
