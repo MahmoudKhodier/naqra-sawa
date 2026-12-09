@@ -499,14 +499,14 @@
       </div>`;
     if (!ws.length) {
       const at = G.openFor(b); // where the reader opens it (my place)
-      return `<section class="card wcard hero">${head(`${b.author ? `<p class="muted" dir="auto">${esc(b.author)}</p>` : ''}<p class="hi-sub">${L('لسه مفيش خطة. قسّموه أوراد عشان كل واحد يعرف هيقرأ إيه وإمتى.', 'No plan yet. Split it into portions so everyone knows what to read and when.', 'لا توجد خطة بعد. قسّموه أورادًا ليعرف كل واحد ماذا سيقرأ ومتى.')}</p>`, true)}
+      return `<section class="card wcard hero">${head(`${b.author ? `<p class="muted" dir="auto">${esc(b.author)}</p>` : ''}<p class="hi-sub">${L('لسه مفيش خطة', 'No plan yet', 'لا خطة بعد')}</p>`, true)}
         ${heroForecast(b)}
         <div class="hero-acts">${V.canPlan(b) ? `<button class="btn big" data-act="plan" data-b="${esc(b.id)}">${icon('calendar')}${L('اعمل خطة', 'Make a plan', 'ضع خطة')}</button>` : ''}<button class="btn big${V.canPlan(b) ? ' ghost' : ''}" data-act="read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}${at.cont ? L(`كمّل من ص ${L.num(at.p)}`, `Continue from p. ${at.p}`, `تابِع من ص ${L.num(at.p)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</button></div>
       </section>`;
     }
     if (!w) {
       const fin = prog && prog.finished;
-      return `<section class="card wcard hero">${head(`<p class="hi-w">${L('خلّصت كل الأوراد!', 'All portions done!', 'أنهيت كل الأوراد!')}</p><p class="hi-sub">${fin ? L('وخلّصت الكتاب كمان. شجّع الباقيين 👏', 'And you finished the book. Cheer the others on 👏', 'وأنهيت الكتاب أيضًا. شجّع الآخرين 👏') : L('فاضل تعلّم إنك خلّصت الكتاب', 'Mark the book as finished', 'بقي أن تعلّم أنك أنهيت الكتاب')}</p>`)}
+      return `<section class="card wcard hero">${head(`<p class="hi-w">${L('خلّصت كل الأوراد!', 'All portions done!', 'أنهيت كل الأوراد!')}</p>${fin ? `<p class="hi-sub">${L('وخلّصت الكتاب كمان', 'And the book too', 'وأنهيت الكتاب أيضًا')}</p>` : ''}`)}
         <div class="hero-acts">${!fin && D.canWrite() ? `<button class="btn big" data-act="finish-book" data-b="${esc(b.id)}">${icon('trophy')}${L('خلّصت الكتاب', 'I finished the book', 'أنهيت الكتاب')}</button>` : ''}<button class="btn ghost big" data-go="book-${esc(b.id)}">${L('صفحة الكتاب', 'Book page')}</button></div>
         ${bookBar(b, ws, null, false)}
       </section>`;
@@ -573,7 +573,7 @@
     // how long). The chapter lives in the portion's sheet, the finish-date forecast on the book page. Then one
     // full-width read button and a quiet row of two text buttons: «خلّصته» and «مستعجل؟». climb 52 r5: the
     // whole-book bar and its line come last, a quiet tile at the card's foot, so the button follows the book at once.
-    const extra = `${G.gapDay(b) ? `<p class="hi-gap">🔄 ${behind ? L('النهارده يوم تعويض: الحق اللي فاتك', 'Today is a catch-up day: catch up', 'اليوم يوم تعويض: الحق ما فاتك') : L('النهارده يوم تعويض: مفيش ورد جديد', 'Today is a catch-up day: no new portion', 'اليوم يوم تعويض: لا ورد جديد')}</p>` : ''}${slowLine ? `<p class="hi-slow">${icon('flag')}<span>${slowLine}</span></p>` : ''}`;
+    const extra = `${G.gapDay(b) ? `<p class="hi-gap">🔄 ${behind ? L('يوم تعويض: الحق اللي فاتك', 'Catch-up day: catch up', 'يوم تعويض: الحق ما فاتك') : L('يوم تعويض، مفيش ورد جديد', 'Catch-up day, no new portion', 'يوم تعويض، لا ورد جديد')}</p>` : ''}${slowLine ? `<p class="hi-slow">${icon('flag')}<span>${slowLine}</span></p>` : ''}`;
     return `<section class="card wcard hero${behind ? ' behind' : ''}">
       ${head(`<p class="hi-w"><span>${L(`الورد ${L.num(w.n)} • ص ${L.num(w.from)}–${L.num(w.to)}`, `Portion ${w.n} • p. ${w.from}–${w.to}`)}</span></p>
         <p class="hi-sub hi-st">${icon(dueTxt ? 'clock' : 'file')}<span>${dueTxt ? `<b class="due ${st}">${dueTxt}</b>` : sub}</span></p>`)}
