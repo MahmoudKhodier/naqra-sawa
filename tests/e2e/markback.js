@@ -53,6 +53,17 @@ const closeAll = async (p) => {
   await p.evaluate(() => window.A.V.sheets.slice().forEach((s) => s.close()));
   await T(300);
 };
+/** The «قريت اللي بعدها؟» question waits for any open sheet; under load a celebration can land late. Close the others while waiting. */
+async function askFor(p, which, timeout = 25000) {
+  const sel = '.unread-ask [data-un="' + which + '"]';
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    if (await p.$(sel)) return;
+    await p.evaluate(() => window.A.V.sheets.slice().forEach((s) => { if (!s.el.classList.contains('unread-ask')) s.close(); }));
+    await T(400);
+  }
+  throw new Error('timed out waiting for: ' + sel);
+}
 const closeReader = (p) => p.evaluate(() => window.A.R.isOpen() && window.A.R.close(true));
 const readerReady = (p) => until(p, 'reader open', () => window.A.R.isOpen() && document.querySelector('.pg canvas'), null, 20000);
 const prog = (p, id) => p.evaluate((b) => JSON.parse(JSON.stringify(window.A.D.prog(b) || {})), id);
@@ -379,7 +390,7 @@ const doneIds = (pr) => Object.keys(pr.done || {}).filter((k) => pr.done[k]);
       await closeAll(a);
       // back to p. 22: the question; «لأ، شيلهم»
       await line(22);
-      await a.waitForSelector('.unread-ask [data-un="drop"]', { timeout: 8000 });
+      await askFor(a, 'drop');
       const q = await a.$eval('.unread-ask .out-qt', (e) => e.textContent.trim());
       assert(/٢٣/.test(q) && /٣٨/.test(q), 'question: ' + q);
       await H.shot(a, 'mb-unread-ask');
@@ -396,7 +407,7 @@ const doneIds = (pr) => Object.keys(pr.done || {}).filter((k) => pr.done[k]);
       await until(a, 'read to 37 again', ([id]) => window.A.U.rangesCountIn(window.A.G.readRanges(window.A.S.books.get(id), window.A.D.prog(id)), 1, 37) === 37, [bookId], 15000);
       await closeAll(a);
       await line(30);
-      await a.waitForSelector('.unread-ask [data-un="keep"]', { timeout: 8000 });
+      await askFor(a, 'keep');
       await a.click('.unread-ask [data-un="keep"]');
       await T(1200);
       assert((await readIn(31, 37)) === 7, 'kept pages lost: ' + (await readIn(31, 37)));

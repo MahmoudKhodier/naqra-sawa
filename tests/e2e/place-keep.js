@@ -115,6 +115,17 @@ async function home(p) {
   await p.waitForSelector('.hero .btn.cta[data-act="read"]', { timeout: 15000 });
   await T(300);
 }
+async function tapHero(p) {
+  for (let i = 0; ; i++) {
+    await closeSheets(p);
+    try {
+      await p.click('.hero .btn.cta[data-act="read"]', { timeout: 8000 });
+      return;
+    } catch (e) {
+      if (i >= 2) throw e;
+    }
+  }
+}
 const heroBtn = (p) => p.evaluate(() => {
   const b = document.querySelector('.hero .btn.cta[data-act="read"]');
   return b && { t: b.textContent.trim(), p: +b.dataset.p, w: b.dataset.wird };
@@ -163,7 +174,7 @@ const heroBtn = (p) => p.evaluate(() => {
     });
 
     await step('Today «يلا نقرأ» → G → 50 → right-click «وقفت هنا» → close: place 50 (by hand), last 50 on the server', async () => {
-      await p.click('.hero .btn.cta[data-act="read"]');
+      await tapHero(p);
       await opened(p, 1);
       await T(800);
       await closeSheets(p);
@@ -189,7 +200,7 @@ const heroBtn = (p) => p.evaluate(() => {
       await home(p);
       const hb = await heroBtn(p);
       assert(hb.t.includes('كمّل من ص ٥٠') && hb.p === 50, 'Today: ' + JSON.stringify(hb));
-      await p.click('.hero .btn.cta[data-act="read"]');
+      await tapHero(p);
       await opened(p, 50);
       const s = await p.evaluate(() => window.A.R._state());
       assert(s.front === 50 && !s.browsing, 'opened: ' + JSON.stringify({ b: s.browsing, f: s.front, cur: s.cur }));
@@ -252,7 +263,7 @@ const heroBtn = (p) => p.evaluate(() => {
       // the laptop: G → 70, «وقفت هنا», close
       await p.bringToFront();
       await home(p);
-      await p.click('.hero .btn.cta[data-act="read"]');
+      await tapHero(p);
       await opened(p, 50);
       await gotoPage(p, 70);
       await placeHere(p);
@@ -286,7 +297,7 @@ const heroBtn = (p) => p.evaluate(() => {
 
     await step('Moving back by hand still works: «وقفت هنا» at 40 → last and place 40; Today then opens at 40', async () => {
       await home(p);
-      await p.click('.hero .btn.cta[data-act="read"]');
+      await tapHero(p);
       await opened(p, 70);
       await gotoPage(p, 40);
       const at = (await placeHere(p)).p; // the line under the pointer: page 40 (or the end of 39 above it)
@@ -303,7 +314,7 @@ const heroBtn = (p) => p.evaluate(() => {
     }, ['placed']);
 
     await step('«كمّل من هنا» on an earlier page moves the place back too (last 30)', async () => {
-      await p.click('.hero .btn.cta[data-act="read"]');
+      await tapHero(p);
       await opened(p, ctx.at);
       await gotoPage(p, 30);
       await p.click('#rd-browse [data-act="browse-here"]');

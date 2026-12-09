@@ -93,6 +93,19 @@ async function closeSheets(p) {
   const open = () => p.evaluate(() => !!(window.A && window.A.V && window.A.V.sheets && window.A.V.sheets.length));
   for (let i = 0; i < 3 && (await open()); i++) await p.keyboard.press('Escape').then(() => T(300));
 }
+/** Tap Today's read button. A celebration (a new character, play.js) can open on a timer after the sheets were
+    closed and cover it; close sheets again and retry. */
+async function tapRead(p) {
+  for (let i = 0; ; i++) {
+    await closeSheets(p);
+    try {
+      await p.locator('[data-act="read"]:visible').first().click({ timeout: 6000 });
+      return;
+    } catch (e) {
+      if (i >= 2) throw e;
+    }
+  }
+}
 /** Make sure the reader's bars are showing (a middle tap toggles them). */
 async function showBars(p) {
   // a celebration (a new level…) may have come up meanwhile
@@ -191,7 +204,7 @@ async function pickOpt(p, act, v) {
       await closeSheets(p);
       await H.shot(p, 'r00-home');
       const t0 = Date.now();
-      await p.locator('[data-act="read"]:visible').first().click({ timeout: 8000 });
+      await tapRead(p);
       await until(p, 'page painted', () => [...document.querySelectorAll('.pg canvas')].some((c) => c.width > 100), null, 30000);
       const ms = Date.now() - t0;
       const pg = await painted(p);
@@ -828,7 +841,7 @@ async function pickOpt(p, act, v) {
       const on = (r) => /storage\/v1\/object/.test(r.url()) && reqs.push(r.url());
       p.on('request', on);
       const t0 = Date.now();
-      await p.locator('[data-act="read"]:visible').first().click({ timeout: 8000 });
+      await tapRead(p);
       await until(p, 'painted', () => [...document.querySelectorAll('.pg canvas')].some((x) => x.width > 100), null, 20000);
       const ms = Date.now() - t0;
       p.off('request', on);
@@ -918,7 +931,7 @@ async function pickOpt(p, act, v) {
       assert(/110/.test(seen) || /\[1\d\d,\s*112\]/.test(seen), 'pages not in progress: ' + seen);
       await T(1200); // the pages that came in may bring a celebration
       await closeSheets(p);
-      await p.locator('[data-act="read"]:visible').first().click({ timeout: 8000 });
+      await tapRead(p);
       await until(p, 'painted', () => [...document.querySelectorAll('.pg canvas')].some((x) => x.width > 100), null, 20000);
       return `today ${d0} → ${d1}, seen ${seen}`;
     }, ['open', 'cdp']);
