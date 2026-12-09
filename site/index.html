@@ -2803,6 +2803,10 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .sh-head { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 16px 0 10px; background: var(--card); }
 .sh-head > b { flex: 1; font: 700 var(--fs-lg)/1.35 var(--f-disp); display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: normal; max-height: 2.9em; padding-bottom: .15em; text-wrap: balance; }
 .sh-head::before { content: ""; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: var(--line); }
+/* sheets-r2-3: every sheet's ✕ is the celebrations' round edged tile with the lip (it was a bare glyph on the note,
+   edit and takeaway sheets): 40px to the eye, 44px to the finger (.ib's ::after) */
+.sh-head > .ib[data-close] { border-radius: 50%; border: 1px solid var(--line); background: var(--card); box-shadow: var(--lip); }
+.sh-head > .ib[data-close] .ic { width: 18px; height: 18px; stroke-width: 2.2; }
 .sh-body { display: flex; flex-direction: column; gap: 10px; padding-bottom: 6px; }
 /* A bottom sheet's confirming action: one full-width button at the bottom (blue; gold only for game/circle rewards
    and invites; tonal green for «done»); cancel and other secondary buttons sit quietly under it, delete in red text. */
