@@ -744,6 +744,12 @@
   // climb52 settings-r7-1: when my name was last saved (its ✓ shows for SAVED_MS, even if the page re-draws meanwhile)
   let savedAt = 0;
   const SAVED_MS = 1500;
+  /* ui-text r2 (settings-r2-3): the name box follows its own words' direction (the first strong letter), so the pencil
+     sits at the end of the words and never on them (an Arabic name with English chosen drew it over the name) */
+  const nickDir = (s) => {
+    const c = String(s || '').match(/[A-Za-zÀ-ɏ]|[֐-ࣿיִ-﷿ﹰ-﻿]/);
+    return c ? (/[A-Za-zÀ-ɏ]/.test(c[0]) ? 'ltr' : 'rtl') : '';
+  };
   function settings(sub) {
     const m = S.members.get(S.me) || {};
     const theme = U.store.get('theme', 'light');
@@ -751,7 +757,7 @@
       <header class="sec-h"><h2>${icon('gear')}${L('الإعدادات', 'Settings')}</h2></header>
       ${D.canWrite() && S.members.has(S.me) ? `<div class="set-me">
         <button class="set-me-av" data-go="me" aria-label="${L('ملفي', 'My profile')}">${D.avatar(S.me, 'xl')}</button>
-        <form id="me-form" class="form inline"><label for="me-nick" class="vh">${L('اسمك', 'Your name', 'اسمك')}</label><div class="row"><span class="set-nick">${icon('edit', 'set-nick-ic')}<input id="me-nick" maxlength="40" dir="auto" value="${esc(m.nick || '')}" data-saved="${esc(m.nick || '')}"></span><button class="btn sm set-save off${Date.now() - savedAt < SAVED_MS ? ' done' : ''}" aria-disabled="true"><span class="ss-t">${L('احفظ', 'Save')}</span>${icon('check', 'ss-ok')}</button></div></form>
+        <form id="me-form" class="form inline"><label for="me-nick" class="vh">${L('اسمك', 'Your name', 'اسمك')}</label><div class="row"><span class="set-nick"${nickDir(m.nick) ? ` dir="${nickDir(m.nick)}"` : ''}>${icon('edit', 'set-nick-ic')}<input id="me-nick" maxlength="40" dir="auto" value="${esc(m.nick || '')}" data-saved="${esc(m.nick || '')}"></span><button class="btn sm set-save off${Date.now() - savedAt < SAVED_MS ? ' done' : ''}" aria-disabled="true"><span class="ss-t">${L('احفظ', 'Save')}</span>${icon('check', 'ss-ok')}</button></div></form>
       </div>
       <details class="emo-pick"><summary>${setTile('palette').replace('set-ti', 'set-ti tn-gold')}<span>${L('غيّر علامتك', 'Change your mark', 'غيّر علامتك')}</span>${icon('down')}</summary>
       ${V.markPicker ? `<div class="emo-all" role="radiogroup" aria-label="${L('علامتك', 'Your mark')}">${V.markPicker(m)}</div>` : `<div class="emo emo-all" role="radiogroup" aria-label="${L('علامتك', 'Your mark')}">
@@ -1084,5 +1090,7 @@
     const b = e.target.form && e.target.form.querySelector('button');
     const v = e.target.value.trim();
     if (b) saveOff(b, !v || v === (e.target.dataset.saved || ''));
+    const box = e.target.closest('.set-nick'), d = nickDir(v);
+    if (box) { if (d) box.setAttribute('dir', d); else box.removeAttribute('dir'); }
   });
 })();
