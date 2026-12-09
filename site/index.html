@@ -6132,6 +6132,10 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
    so it reads as a button; its quiet look and the blue one once the name changes stay as settings-r7-1 made them */
 :root .settings-page .set-account .set-save.off, :root:not([data-theme="light"]) .settings-page .set-account .set-save.off { box-shadow: 0 3px 0 var(--line); }
 :root .settings-page .set-account .set-save.off.done, :root:not([data-theme="light"]) .settings-page .set-account .set-save.off.done { box-shadow: 0 3px 0 color-mix(in srgb, var(--jade) 35%, var(--line)); }
+/* ---- ui-text r2: «أنا», the shelf and Settings (me-r2-N, settings-r2-N) ---- */
+/* settings-r2-2: «قريت ٣٠٩ صفحات • فاضل ٤١ على ⛄» leads the picker; the locked grid sits 14px under the open one */
+.emo-pick .emo-all > .emo-h:first-child { margin: 2px 4px 10px; }
+.emo-pick .emo-chars + .emo-locked { margin-top: 14px; }
 /* today-o-1 (owner): the quests sheet's top row: «مهام النهارده» with its yellow «٢ من ٣» pill, then the quiet
    «بتتجدد بعد ١٤ ساعة» beside ✕ (moved there by questsHead in v-home.js); the card's own header row is not shown */
 .sh-body > .card.quests > header { display: none; }

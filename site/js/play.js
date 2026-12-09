@@ -83,11 +83,15 @@
     /* one quiet line, only the number bold; a locked tile shows «🔒 ٤٠٠», a tap says the rest. climb52 settings-r5-3:
        the open ones first, then this line right over the locked ones, so their numbers read as pages wherever the
        picker is scrolled to (the line led the grid, nine rows away from the last lock) */
+    /* ui-text r2 (settings-r2-2): the line and the next one's distance lead the picker («قريت ٣٠٩ صفحات • فاضل ٤١
+       على ⛄»), so the reward is seen before eight rows of open characters; the locked tiles keep their «🔒 ٣٥٠» */
     const cnt = L.count(pages, 'page').replace(L.num(pages), `<b>${L.num(pages)}</b>`);
-    const line = `<p class="emo-h">${L(`قريت ${cnt}`, `${cnt} read`, `قرأت ${cnt}`)}</p>`;
+    const nx = P.CHARS.find(([e, need]) => need === nextNeed && !isOpen([e, need]));
+    const togo = nx ? L(` • فاضل <b>${L.num(nextNeed - pages)}</b> على ${nx[0]}`, ` • <b>${nextNeed - pages}</b> more to ${nx[0]}`, ` • بقي <b>${L.num(nextNeed - pages)}</b> على ${nx[0]}`) : '';
+    const line = `<p class="emo-h">${L(`قريت ${cnt}`, `${cnt} read`, `قرأت ${cnt}`)}${togo}</p>`;
     const shut = P.CHARS.filter((c) => !isOpen(c));
-    return `${shut.length ? '' : line}<div class="emo emo-chars">${P.CHARS.filter(isOpen).map(tile).join('')}</div>
-      ${shut.length ? `${line}<div class="emo emo-chars emo-locked">${shut.map(tile).join('')}</div>` : ''}`;
+    return `${line}<div class="emo emo-chars">${P.CHARS.filter(isOpen).map(tile).join('')}</div>
+      ${shut.length ? `<div class="emo emo-chars emo-locked">${shut.map(tile).join('')}</div>` : ''}`;
   };
   /* The marks to pick from when joining: the open characters. */
   V.firstMarks = () => P.CHARS.filter((c) => !c[1]).map((c) => c[0]);
