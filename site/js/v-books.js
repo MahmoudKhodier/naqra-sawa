@@ -2466,12 +2466,12 @@
   function myRow(b) {
     const pct = bookPct(b);
     const p = D.prog(b.id);
-    const last = (p && p.last) || 1;
+    const started = G.openAt(b).cont; // as Today's card and the reader (my place)
     const done = !!(p && p.finished);
     const away = fileAway(b);
     const act = away
       ? `<label class="btn sm my-repick">${icon('upload')}${L('اختار الملف تاني', 'Pick the file again', 'اختر الملف مرة أخرى')}<input type="file" accept="application/pdf,.pdf" data-repick="${esc(b.id)}" hidden></label>`
-      : `<button class="btn ghost sm" data-act="my-read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}${last > 1 && !done ? L('كمّل', 'Continue', 'تابِع') : done ? L('افتح', 'Open', 'افتح') : L('ابدأ', 'Start', 'ابدأ')}</button>`;
+      : `<button class="btn ghost sm" data-act="my-read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}${started && !done ? L('كمّل', 'Continue', 'تابِع') : done ? L('افتح', 'Open', 'افتح') : L('ابدأ', 'Start', 'ابدأ')}</button>`;
     return `<li class="my-it${away ? ' away' : ''}" data-b="${esc(b.id)}">
       <button class="my-cv" data-act="my-read" data-b="${esc(b.id)}" aria-label="${esc(b.title)}">${V.cover(b, 'sm')}</button>
       <span class="my-b"><b class="t-title" dir="auto">${esc(b.title)}</b>${b.author ? `<small dir="auto">${esc(b.author)}</small>` : ''}

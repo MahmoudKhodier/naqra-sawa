@@ -564,10 +564,10 @@
   },
   "widget": {
    "line": "الورد ٣ • ص ٩–١٢",
-   "short": "الورد ٣ • ٠ من ٤",
-   "pct": 0,
+   "short": "الورد ٣ • ٢ من ٤",
+   "pct": 50,
    "done": false,
-   "progress": "٠ من ٤ صفحات",
+   "progress": "٢ من ٤ صفحات",
    "page": 11,
    "cta": "كمّل"
   },
@@ -1982,10 +1982,10 @@
   },
   "widget": {
    "line": "الورد ٣ • ص ٢١–٣٠",
-   "short": "الورد ٣ • ٠ من ١٠",
-   "pct": 0,
+   "short": "الورد ٣ • ٥ من ١٠",
+   "pct": 50,
    "done": false,
-   "progress": "٠ من ١٠ صفحات",
+   "progress": "٥ من ١٠ صفحات",
    "page": 26,
    "cta": "كمّل"
   },
@@ -2216,12 +2216,12 @@
   "circlePlace": null,
   "widget": null,
   "today": {
-   "button": "كمّل من ص ٢٨",
+   "button": "كمّل من ص ٣٠",
    "page": null,
    "status": null
   },
   "privateCard": {
-   "button": "كمّل من ص ٢٨"
+   "button": "كمّل من ص ٣٠"
   },
   "bookPage": null
  },
@@ -2246,15 +2246,15 @@
   "circlePlace": null,
   "widget": {
    "line": "لسه مفيش خطة أوراد",
-   "short": "ص ٢٨ من ٤٠",
+   "short": "ص ٣٠ من ٤٠",
    "pct": 70,
    "done": false,
    "progress": "٢٨ من ٤٠ صفحة",
-   "page": 28,
+   "page": 30,
    "cta": "كمّل"
   },
   "today": {
-   "button": "كمّل من ص ٢٨",
+   "button": "كمّل من ص ٣٠",
    "page": null,
    "status": null
   },

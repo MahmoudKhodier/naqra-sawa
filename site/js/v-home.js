@@ -452,7 +452,7 @@
      like the shelf's (`my-read`): when its file is on another device, picking the file here comes first. */
   function myCard(b) {
     const p = D.prog(b.id);
-    const last = (p && p.last) || 1;
+    const at = G.openAt(b); // where the reader opens it (my place), as for a circle book
     const pct = Math.round(G.readPct(b, p) * 100); // its own pages (round 37); read outside the app too (round 44)
     if (D.localBook(b.id) === undefined && !(b.parts || []).length) D.checkLocalBooks([b.id]).then((changed) => changed && V.render());
     const away = !!(V.myFileAway && V.myFileAway(b));
@@ -468,7 +468,7 @@
       </div>
       <div class="hero-acts">${away
         ? `<label class="btn big cta">${icon('upload')}${L('اختار الملف وكمّل', 'Pick the file and go on', 'اختر الملف وتابِع')}<input type="file" accept="application/pdf,.pdf" data-repick="${esc(b.id)}" hidden></label>`
-        : `<button class="btn big cta" data-act="my-read" data-b="${esc(b.id)}">${last > 1 ? L(`كمّل من ص ${L.num(last)}`, `Continue from p. ${last}`, `تابِع من ص ${L.num(last)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}${icon('play', 'flip-rtl')}</button>`}
+        : `<button class="btn big cta" data-act="my-read" data-b="${esc(b.id)}">${at.cont ? L(`كمّل من ص ${L.num(at.p)}`, `Continue from p. ${at.p}`, `تابِع من ص ${L.num(at.p)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}${icon('play', 'flip-rtl')}</button>`}
       </div>
     </section>`;
   }
@@ -485,7 +485,6 @@
     const ws = G.wirds(b);
     const prog = D.prog(b.id);
     const w = G.myCurrent(b);
-    const last = (prog && prog.last) || 1;
     const pct = Math.round(G.readPct(b, prog) * 100); // the book's own pages (round 37); as «الكتاب كله» (round 44)
     // round 36: the card with a plan has no «بنقراه سوا» tag (the ٪ is a quiet chip on the portion's line); the
     // no-plan card keeps it
@@ -498,9 +497,10 @@
         </div>
       </div>`;
     if (!ws.length) {
+      const at = G.openAt(b); // where the reader opens it (my place)
       return `<section class="card wcard hero">${head(`${b.author ? `<p class="muted" dir="auto">${esc(b.author)}</p>` : ''}<p class="hi-sub">${L('لسه مفيش خطة. قسّموه أوراد عشان كل واحد يعرف هيقرأ إيه وإمتى.', 'No plan yet. Split it into portions so everyone knows what to read and when.', 'لا توجد خطة بعد. قسّموه أورادًا ليعرف كل واحد ماذا سيقرأ ومتى.')}</p>`, true)}
         ${heroForecast(b)}
-        <div class="hero-acts">${V.canPlan(b) ? `<button class="btn big" data-act="plan" data-b="${esc(b.id)}">${icon('calendar')}${L('اعمل خطة', 'Make a plan', 'ضع خطة')}</button>` : ''}<button class="btn big${V.canPlan(b) ? ' ghost' : ''}" data-act="read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}${last > 1 ? L(`كمّل من ص ${L.num(last)}`, `Continue from p. ${last}`, `تابِع من ص ${L.num(last)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</button></div>
+        <div class="hero-acts">${V.canPlan(b) ? `<button class="btn big" data-act="plan" data-b="${esc(b.id)}">${icon('calendar')}${L('اعمل خطة', 'Make a plan', 'ضع خطة')}</button>` : ''}<button class="btn big${V.canPlan(b) ? ' ghost' : ''}" data-act="read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}${at.cont ? L(`كمّل من ص ${L.num(at.p)}`, `Continue from p. ${at.p}`, `تابِع من ص ${L.num(at.p)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</button></div>
       </section>`;
     }
     if (!w) {
