@@ -31,6 +31,8 @@
     else if (seg === 'chat') body = V.majlisSeg ? V.majlisSeg(opts) : `<section class="card chat">${V.thread('_c', 'gen', { cls: 'tall', placeholder: L('اكتب للحلقة…', 'Write to the circle…') })}</section>`;
     else if (seg === 'board') body = boardSeg(opts.board || 'week', online);
     else body = membersSeg(online);
+    // circle-r1-1: one fact under the name: the motto, or (none set) how many we are (the count with the motto
+    // wrapped it onto a second line; the people are the «الأعضاء» tab)
     return `<div class="circle">
       <header class="circle-head">
         <div class="ch-t"><h1 dir="auto">${esc(c.name || L('حلقة القراءة', 'Reading Circle'))}</h1></div>
@@ -38,7 +40,7 @@
         <button class="btn sm ghost" data-act="invite">${icon('share')}${L('اعزم', 'Invite', 'ادعُ')}</button>
         ${canAdmin && D.canWrite() ? `<button class="ib round" data-act="edit-circle" aria-label="${L('بيانات الحلقة والهدف الأسبوعي', 'Circle details & weekly goal')}">${icon('edit')}</button>` : ''}
         <button class="ib round" data-act="circle-more" aria-label="${L('اختيارات الحلقة', 'Circle options', 'خيارات الحلقة')}">${icon('more')}</button>
-        <p class="ch-sub">${L.count(S.members.size, 'member')}${c.motto ? ` • <span dir="auto">${esc(c.motto)}</span>` : ''}</p>
+        <p class="ch-sub">${c.motto ? `<span dir="auto">${esc(c.motto)}</span>` : L.count(S.members.size, 'member')}</p>
       </header>
       <nav class="segs" role="tablist" aria-label="${L('أقسام الحلقة', 'Circle sections')}">${segs
         .map(([k, t, n]) => `<button role="tab" aria-selected="${k === seg}" class="${k === seg ? 'on' : ''}" data-act="circle-seg" data-seg="${k}">${t}${n ? `<i class="nv-b">${L.num(Math.min(n, 99))}</i>` : ''}</button>`)
