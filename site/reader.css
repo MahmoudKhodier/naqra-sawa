@@ -18,10 +18,6 @@
 /* night paper in a light app: the bars are dark, so their blues and golds are the dark theme's (the thumb was 2:1) */
 .rd[data-theme="night"] :is(.rd-top, .rd-bot) { --lapis: #92a8ff; --lapis-s: #1c2340; --on-lapis: #0b1020; --gold-s: #2a2214; --gold-t: #f0b35a; }
 .rd-top .ib, .rd-bot .ib { color: var(--rd-ink); }
-@media (hover: hover) { .rd-top .ib:hover { background: color-mix(in srgb, var(--rd-ink) 8%, transparent); } }
-.rd-title { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
-.rd-title b { font: 700 .98rem var(--f-disp); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rd-title span { font-size: .76rem; color: var(--rd-ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rd-today { display: inline-flex; align-items: center; gap: 3px; padding: 3px 9px; border-radius: 99px; background: var(--gold-s); color: var(--gold-t); font: 700 .82rem var(--f-disp); }
 .rd-today .ic { width: 16px; height: 16px; }
 .rd-today.pop { animation: pop .5s cubic-bezier(.2, 1.6, .4, 1); }
@@ -37,7 +33,6 @@
 .rd[data-mode="head"] .pg-ov { pointer-events: auto; cursor: pointer; }
 .rd[data-mode="hl"] .pg-ov > *, .rd[data-mode="pin"] .pg-ov > *, .rd[data-mode="head"] .pg-ov > * { pointer-events: none; }
 .rd[data-theme="night"] .hlb { mix-blend-mode: screen; background: color-mix(in srgb, var(--c) 30%, transparent); }
-.rd.ui-off .rd-top { transform: translateY(-110%); }
 .rd.ui-off .rd-prompt { transform: translateY(-10px); }
 .rd-prompt { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-bottom: 8px; border-radius: 14px; background: var(--gold-s); color: var(--ink); border: 1.5px solid var(--gold); font-weight: 600; font-size: .9rem; animation: slideIn .35s both; flex-wrap: wrap; transition: transform .25s; }
 .rd-prompt > span:not(.star8) { flex: 1; min-width: 140px; }
@@ -134,16 +129,14 @@
 .rd-bm.on { color: var(--rubric); }
 .rd-bm.on .ic { fill: var(--rubric); }
 /* Portion progress: a bar under the title and a thin line along the top edge while the bars are hidden. */
-/* the portion's pages (reader.js wirdProgress): a square per page, read ones filled, the one on screen ringed */
-.rd-wprog { display: flex; gap: 2px; height: 6px; margin-top: 4px; max-width: 280px; }
+/* the portion's pages (reader.js wirdProgress): a square per page, read ones filled, the one on screen ringed (the top
+   bar's own squares: with the top bar, cleanup A4) */
 .rd-wprog i, .rd-wline .wl-segs i { flex: 1; min-width: 0; border-radius: 2px; background: color-mix(in srgb, var(--rd-ink) 16%, transparent); transition: background .3s; }
 .rd-wprog i.r, .rd-wline .wl-segs i.r { background: var(--gold); }
 .rd-wprog.done i.r, .rd-wline.done .wl-segs i.r { background: var(--jade); }
-.rd-wprog i.c { box-shadow: 0 0 0 1.5px var(--rd-ink); }
 /* round 44: pages read outside the app (prog.outP): counted, but quieter than the gold read-here squares */
 .rd-wprog i.o, .rd-wline .wl-segs i.o { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--rd-ink) 42%, transparent) 0 2px, color-mix(in srgb, var(--rd-ink) 20%, transparent) 2px 4px); }
 .rd-wprog.done i.o, .rd-wline.done .wl-segs i.o { background: color-mix(in srgb, var(--jade) 45%, transparent); }
-.rd-top > .rd-wprog i.c.o { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--rd-ink) 60%, transparent) 0 2px, color-mix(in srgb, var(--rd-ink) 34%, transparent) 2px 4px); }
 /* round 44: «قريت من ص … برّه التطبيق؟» as a small card in the banner's place on a wide screen */
 .rd-prompt .rd-out-qt { flex: 1 1 220px; }
 .rd:not([data-mode="none"]) .rx-m { display: none; }
@@ -161,11 +154,7 @@
 .rd-keys .kb-rows { display: flex; flex-direction: column; gap: 2px; }
 .rd-keys kbd { min-width: 26px; padding: 1px 7px; text-align: center; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 7px; background: var(--card2, var(--bg2)); color: var(--ink); font: 600 var(--fs-cap, .8rem)/1.7 var(--f-ui); white-space: nowrap; }
 /* stations: a gap and a little star after the last page of each stretch; the bar bounces when one is reached */
-.rd-wprog i.se { position: relative; margin-inline-end: 5px; }
-.rd-wprog i.se::after { content: ""; position: absolute; top: -2px; inset-inline-end: -6px; width: 6px; height: 10px; clip-path: polygon(50% 0, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0 50%, 35% 35%); background: color-mix(in srgb, var(--rd-ink) 30%, transparent); }
-.rd-wprog i.se.r::after { background: var(--gold); }
 .rd-wline .wl-segs i.se { margin-inline-end: 3px; }
-.rd-wprog.pop { animation: wpop .5s cubic-bezier(.3, 1.6, .5, 1); }
 .rd-wline .wl-segs i.c { background: var(--rd-ink); }
 .rd-wprog.many, .rd-wline.many .wl-segs { background: color-mix(in srgb, var(--rd-ink) 16%, transparent); border-radius: 2px; }
 .rd-wline { position: absolute; top: 0; inset-inline: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .25s; }
@@ -219,7 +208,6 @@
    in landscape both bars are floating rails that leave the page room around them. */
 .rd { --rd-glass: color-mix(in srgb, var(--rd-bar) 86%, transparent); --rd-btn: color-mix(in srgb, var(--rd-ink) 6%, transparent); --rd-btn-h: color-mix(in srgb, var(--rd-ink) 11%, transparent); --rd-sep: color-mix(in srgb, var(--rd-line) 75%, transparent); --rd-float: 0 1px 2px rgb(0 0 0 / .06), 0 8px 28px rgb(0 0 0 / .12); }
 .rd[data-theme="night"] { --rd-float: 0 1px 2px rgb(0 0 0 / .4), 0 10px 30px rgb(0 0 0 / .45); }
-.rd-top { border-bottom-color: var(--rd-sep); box-shadow: 0 6px 18px rgb(0 0 0 / .05); }
 .rd-top .ib, .rd-bot .ib { border-radius: 14px; }
 @media (hover: hover) { .rd-top .ib:hover, .rd-bot .ib:hover { background: var(--rd-btn-h); } }
 :root.kbd .rd-top .ib:focus-visible { background: var(--rd-btn-h); }
@@ -253,11 +241,6 @@
 .rd[data-theme="night"] .hdm .hd-i.l3 { border-color: #7f9bff; }
 .rd[data-theme="night"] .hdm .hd-i.l4 { background: #9aa0b4; }
 .rd[data-mode="hl"] .hdm, .rd[data-mode="pin"] .hdm, .rd[data-mode="head"] .hdm { pointer-events: none; }
-.rd-hstrip { position: absolute; top: 100%; inset-inline: 0; display: flex; align-items: center; gap: 6px; padding: 5px var(--gut-r) 5px var(--gut-l); border: 0; border-bottom: 1px solid var(--rd-line); background: var(--rd-bar); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: var(--rd-ink); font: 600 .78rem/1.5 var(--f-ui); text-align: start; cursor: pointer; }
-.rd-hstrip .ic { width: 15px; height: 15px; flex: none; color: var(--lapis); }
-.rd[data-theme="night"] .rd-hstrip .ic { color: #8fa6ff; }
-.rd-hstrip .par { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--rd-ink3); font-weight: 500; font-size: .72rem; }
-.rd-hstrip b { flex: 0 1 auto; min-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rd.land .rd-hstrip { display: none; }
 
 /* ---------- «مكتبتي الخاصة»: books I read on my own (v-books.js, reader.js) ---------- (the rest of this section stays in index.html) */
@@ -289,11 +272,9 @@
   :root:not([data-theme]) .rd[data-theme="sepia"] { --rd-bg: #14110d; --rd-bar: rgb(31 26 20 / .92); --rd-ink: #efe5d2; --rd-ink3: #a89a80; --rd-line: #3a3226; }
   :root:not([data-theme]) .rd:not([data-theme="night"]):not(.paged.booky) .pill-edge:not(.on) { background: rgb(21 26 48 / .24); }
 }
-/* Reader top bar on phones: tighter buttons so the title and the portion line get the room. */
+/* Reader top bar on phones: the notes count's dot a little further in (the bar's own narrow rules: with the top bar,
+   cleanup A4). */
 @media (max-width: 520px) {
-  .rd:not(.land) .rd-top { gap: 2px; padding-left: max(6px, env(safe-area-inset-left, 0px)); padding-right: max(6px, env(safe-area-inset-right, 0px)); }
-  .rd:not(.land) .rd-top .ib { width: 36px; }
-  .rd:not(.land) .rd-title { margin-inline: 2px 6px; }
   .rd:not(.land) .rd-acts .dot { inset-inline-end: 5px; }
 }
 /* Reader, landscape: the looking-around bar is one slim row. */
@@ -313,16 +294,6 @@
    «إنت فين» is the bar's own second row, quiet; the page box and the 👀 count live in the dock. */
 .rd { --rd-th: 58px; }
 .rd.has-hstrip { --rd-th: 84px; }
-.rd:not(.land) .rd-top { flex-wrap: wrap; row-gap: 0; padding-top: calc(4px + env(safe-area-inset-top, 0px)); padding-bottom: 2px; }
-.rd:not(.land) .rd-top .ib { width: 42px; height: 42px; }
-.rd-title { line-height: 1.3; gap: 1px; }
-.rd-title b { font-size: 1rem; }
-.rd-title #rd-wird { font-size: .8rem; color: var(--rd-ink3); }
-.rd-wprog { height: 4px; margin-top: 3px; max-width: 200px; }
-.rd:not(.land) .rd-hstrip { position: static; order: 9; flex: 1 0 100%; min-width: 0; min-height: 28px; margin-top: 2px; padding: 3px 4px 4px; gap: 6px; background: none; border: 0; border-top: 1px solid var(--rd-sep); -webkit-backdrop-filter: none; backdrop-filter: none; font: 600 .8rem/1.4 var(--f-ui); color: var(--rd-ink); }
-.rd-hstrip .ic { width: 14px; height: 14px; color: var(--rd-ink3); }
-.rd[data-theme="night"] .rd-hstrip .ic { color: var(--rd-ink3); }
-.rd-hstrip .par { font-size: .72rem; color: var(--rd-ink3); }
 .rd-orient, .rd-foffer { top: calc(var(--rd-th) + 12px + env(safe-area-inset-top, 0px)); }
 .rd-focus { top: calc(var(--rd-th) + 8px + env(safe-area-inset-top, 0px)); }
 .rd.ui-off .rd-foffer, .rd.land .rd-foffer { top: calc(12px + env(safe-area-inset-top, 0px)); }
@@ -357,10 +328,6 @@
    side, the portion and its squares on the end. Neither: one row. */
 .rd { --rd-th: 46px; }
 .rd:is(.has-hstrip, .has-wird) { --rd-th: 75px; }
-.rd:not(.land) .rd-top { background: var(--rd-solid); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; padding-top: calc(2px + env(safe-area-inset-top, 0px)); padding-bottom: 0; }
-.rd:not(.land) .rd-top .ib { width: 40px; height: 42px; }
-.rd:not(.land) .rd-top .ib:not(.zl) { background: var(--rd-btn); }
-.rd-title b { font-size: 1.02rem; }
 .rd-wp { display: flex; align-items: center; gap: 8px; flex: none; white-space: nowrap; }
 .rd-wp #rd-wird { font-size: .78rem; color: var(--rd-ink3); }
 @media (max-width: 460px) { .rd-wp .wp-of { display: none; } } /* the page in the portion: the ringed square says it */
@@ -403,13 +370,21 @@
 .sheet-wrap:has(.rd-lk) .sheet-bg { background: rgb(0 0 0 / .14); -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 /* ---- reader, round 5: the page first ---- */
-/* The top bar is one slim row: back, then where you are (the heading you're in, or the book's title) with a small
-   line under it (the chapter, or the book · the portion), then the page's buttons. The portion's squares run as a hairline along
-   its foot. */
+/* The top bar is one slim row (its rules: the top bar, cleanup A4, after round 5); its height: */
 .rd, .rd:is(.has-hstrip, .has-wird) { --rd-th: 50px; }
-.rd:not(.land) .rd-top { flex-wrap: nowrap; min-height: 48px; padding-bottom: 2px; }
-.rd:not(.land) .rd-top .ib { width: 40px; height: 44px; }
+.rd-wp { display: none; }
+/* The top bar on every screen; upright below, sideways with the rails (cleanup A4: the layers of the base, the glass
+   bars, round r1, round 3 and round 5 folded here). The bars' own base, `.rd-top` and `.rd-top, .rd-bot`, stays in
+   index.html for the order of reduced motion's transitions; the buttons' look shared with the dock (`.rd-top .ib,
+   .rd-bot .ib`) stays at the top of the reader's rules, before the banner's and the zoom pill's own; the squares' look
+   shared with the line along the top edge (.rd-wline) stays with it. One slim row: back, then where you are (the
+   heading you're in, or the book's title) with a small line under it (the chapter, or the book · the portion), then
+   the page's buttons; the portion's squares run as a hairline along its foot. */
+.rd.ui-off .rd-top { transform: translateY(-110%); }
+.rd-top { border-bottom-color: var(--rd-sep); box-shadow: 0 6px 18px rgb(0 0 0 / .05); }
 .rd-title { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 0; line-height: 1.3; }
+.rd-title b { font: 700 .98rem var(--f-disp); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.02rem; }
+.rd-title span { font-size: .76rem; color: var(--rd-ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rd-title .rd-bt { font: 700 var(--fs-lg)/1.3 var(--f-disp); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rd-title .rd-sub { display: flex; align-items: baseline; gap: 0; min-width: 0; font-size: var(--fs-cap); line-height: 1.35; color: var(--rd-ink3); white-space: nowrap; }
 .rd-title .rd-sub:has(#rd-wird:empty) { display: none; }
@@ -419,15 +394,25 @@
 .rd:not(.has-hstrip) .rd-title .rd-bt2 { display: none; }
 .rd.has-hstrip .rd-title .rd-bt { display: none; }
 .rd.has-hstrip .rd-title .rd-bt2 + #rd-wird:not(:empty)::before { content: " · "; white-space: pre; }
-.rd-title .rd-hstrip .par { display: none; } /* the chapter it is in is the small line under it */
 @media (max-width: 460px) { .rd.has-hstrip .rd-title .wp-of { display: none; } } /* the page in the portion: the hairline says it */
-.rd:not(.land) .rd-title .rd-hstrip { position: static; order: 0; flex: none; display: flex; align-items: baseline; gap: 4px; width: 100%; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--rd-ink); font: 700 var(--fs-body)/1.3 var(--f-disp); text-align: start; cursor: pointer; }
 .rd-title .rd-hstrip .ic { display: none; } /* the contents button beside it has the same icon */
-.rd-title .rd-hstrip .par { font: 500 .72rem var(--f-ui); color: var(--rd-ink3); }
+.rd-title .rd-hstrip .par { display: none; font: 500 .72rem var(--f-ui); color: var(--rd-ink3); } /* the chapter it is in is the small line under it */
 .rd-title .rd-hstrip b { font: inherit; }
-.rd-wp { display: none; }
-/* the portion's squares: a hairline under the bar (read: gold; the page on screen: darker; the stations: gaps) */
-.rd:not(.land) .rd-top > .rd-wprog { position: absolute; left: 0; right: 0; bottom: -1px; z-index: 1; width: auto; max-width: none; height: 3px; margin: 0; gap: 1px; }
+/* «إنت فين» (heads.js): the heading you're in, the title's first line */
+.rd-hstrip { position: absolute; top: 100%; inset-inline: 0; display: flex; align-items: center; gap: 6px; padding: 5px var(--gut-r) 5px var(--gut-l); border: 0; border-bottom: 1px solid var(--rd-line); background: var(--rd-bar); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: var(--rd-ink); font: 600 .78rem/1.5 var(--f-ui); text-align: start; cursor: pointer; }
+.rd-hstrip .ic { width: 14px; height: 14px; flex: none; color: var(--rd-ink3); }
+.rd[data-theme="night"] .rd-hstrip .ic { color: var(--rd-ink3); }
+.rd-hstrip .par { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-size: .72rem; color: var(--rd-ink3); }
+.rd-hstrip b { flex: 0 1 auto; min-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the portion's squares (read: gold; the page on screen: darker; the stations: gaps and a little star; the bar
+   bounces when one is reached), a hairline under the bar */
+.rd-wprog { display: flex; gap: 2px; height: 4px; margin-top: 3px; max-width: 200px; }
+.rd-wprog i.c { box-shadow: 0 0 0 1.5px var(--rd-ink); }
+.rd-top > .rd-wprog i.c.o { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--rd-ink) 60%, transparent) 0 2px, color-mix(in srgb, var(--rd-ink) 34%, transparent) 2px 4px); }
+.rd-wprog i.se { position: relative; margin-inline-end: 5px; }
+.rd-wprog i.se::after { content: ""; position: absolute; top: -2px; inset-inline-end: -6px; width: 6px; height: 10px; clip-path: polygon(50% 0, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0 50%, 35% 35%); background: color-mix(in srgb, var(--rd-ink) 30%, transparent); }
+.rd-wprog i.se.r::after { background: var(--gold); }
+.rd-wprog.pop { animation: wpop .5s cubic-bezier(.3, 1.6, .5, 1); }
 .rd-top > .rd-wprog i { border-radius: 0; }
 .rd-top > .rd-wprog i.c { box-shadow: none; background: color-mix(in srgb, var(--rd-ink) 42%, transparent); }
 .rd-top > .rd-wprog i.c.r { background: color-mix(in srgb, var(--gold) 70%, var(--rd-ink)); }
@@ -435,6 +420,18 @@
 .rd-top > .rd-wprog i.se { margin-inline-end: 6px; }
 .rd-top > .rd-wprog i.se::after { top: -3px; inset-inline-end: -6px; width: 6px; height: 9px; }
 .rd-top > .rd-wprog.many { border-radius: 0; }
+/* The top bar upright: solid, one row (on a phone tighter, so the title and the portion line get the room); «إنت
+   فين» takes the title's first line; the squares run along the bar's foot. */
+@media (max-width: 520px) {
+  .rd:not(.land) .rd-top { gap: 2px; padding-left: max(6px, env(safe-area-inset-left, 0px)); padding-right: max(6px, env(safe-area-inset-right, 0px)); }
+  .rd:not(.land) .rd-title { margin-inline: 2px 6px; }
+}
+.rd:not(.land) .rd-top { row-gap: 0; padding-top: calc(2px + env(safe-area-inset-top, 0px)); background: var(--rd-solid); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; flex-wrap: nowrap; min-height: 48px; padding-bottom: 2px; }
+.rd:not(.land) .rd-top .ib { width: 40px; height: 44px; }
+.rd:not(.land) .rd-top .ib:not(.zl) { background: var(--rd-btn); }
+.rd:not(.land) .rd-hstrip { position: static; order: 9; flex: 1 0 100%; min-width: 0; min-height: 28px; margin-top: 2px; padding: 3px 4px 4px; gap: 6px; background: none; border: 0; border-top: 1px solid var(--rd-sep); -webkit-backdrop-filter: none; backdrop-filter: none; font: 600 .8rem/1.4 var(--f-ui); color: var(--rd-ink); }
+.rd:not(.land) .rd-title .rd-hstrip { position: static; order: 0; flex: none; display: flex; align-items: baseline; gap: 4px; width: 100%; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--rd-ink); font: 700 var(--fs-body)/1.3 var(--f-disp); text-align: start; cursor: pointer; }
+.rd:not(.land) .rd-top > .rd-wprog { position: absolute; left: 0; right: 0; bottom: -1px; z-index: 1; width: auto; max-width: none; height: 3px; margin: 0; gap: 1px; }
 /* The page box («١٧ من ٢٤٠» in the dock: a box to type a page in) on every screen; sideways and upright below
    (cleanup A2: its layers from the base, the glass bars, round 3 and round 5 folded here). The app's input rule in
    index.html (min-height: 44px, a stronger selector) still holds the input at 44px or more wherever no rule here
