@@ -860,6 +860,9 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .rf-avs .av { box-shadow: 0 0 0 2px var(--card); }
 .rf-avs .av + .av, .rf-avs i { margin-inline-start: -6px; }
 .rf-avs i { font: 700 .62rem/20px var(--f-ui); font-style: normal; padding: 0 5px; border-radius: 99px; background: var(--bg2); color: var(--ink2); box-shadow: 0 0 0 2px var(--card); }
+/* book-r2-1: the «+N» count is drawn over the last face (a face is position: relative, so it painted over the count
+   and «+١» read as «H»), and overlaps it by 2px only */
+.rf-avs i { position: relative; z-index: 1; margin-inline-start: -2px; }
 .rf small { color: var(--ink2); font-size: var(--fs-cap); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rf.none small { color: var(--ink3); }
 .bj-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
