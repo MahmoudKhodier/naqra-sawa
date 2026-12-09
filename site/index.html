@@ -2203,6 +2203,8 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .circle-head > .btn, .circle-head > .ib { flex: none; }
 @media (max-width: 419px) { .circle-head > .btn.sm { padding-inline: .8em; } }
 .circle-head > .btn.sm { min-height: 44px; }
+/* circle-r2-1: ✏️ and ⋯ beside «اعزم» carry the same pressed lip (they were the header's only flat buttons) */
+.circle-head > .ib.round { box-shadow: var(--lip); }
 .ib.round::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
 .ch-avs { display: flex; flex: none; }
 .ch-avs .av { margin-inline-start: -10px; box-shadow: 0 0 0 2px var(--bg); }
