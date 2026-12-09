@@ -777,6 +777,11 @@
     startMemo.set(key, { ws, p, jd, rd, td, r });
     return r;
   };
+  // the index of the first portion that is mine: a start with the circle ('join', 'catch'), from there; else the first
+  const startIdx = (book, uid) => {
+    const s = G.startOf(book, uid);
+    return s.k === 'join' || s.k === 'catch' ? s.i : 0;
+  };
   const idxOf = (ws, w) => (ws.indexOf(w) >= 0 ? ws.indexOf(w) : ws.findIndex((x) => x.id === w.id));
   /* Where my reading goes on in this book, as the reader opens it: «وقفت هنا» (priv.place), unless I read further
      on another device (prog.last more than 2 pages past it), else the last page read. 0 when nothing yet. */
@@ -819,8 +824,7 @@
     const ws = G.wirds(book);
     const p = A.D.prog(book.id, uid);
     const done = (p && p.done) || {};
-    const s = G.startOf(book, uid);
-    const from = s.k === 'join' || s.k === 'catch' ? s.i : 0; // started with the circle: the portions before aren't theirs
+    const from = startIdx(book, uid); // started with the circle: the portions before aren't theirs
     return ws.find((w, j) => j >= from && !done[w.id]) || null;
   };
   /* A mark means I read what comes before it (owner, 2026-12-08): «خلّصته» on a portion, or «وقفت هنا» put by hand,
@@ -828,8 +832,7 @@
      there; a portion before that start, which I read anyway: from the first). Never anything after the mark, and
      never a page only opened or flipped past (`prog.last`). The index of the first portion a mark at portion j reaches. */
   G.markFloor = (book, j, uid = S.me) => {
-    const s = G.startOf(book, uid);
-    const from = s.k === 'join' || s.k === 'catch' ? s.i : 0;
+    const from = startIdx(book, uid);
     return j < from ? 0 : from;
   };
   // the portions before w, not marked done yet, that a mark on w settles too
