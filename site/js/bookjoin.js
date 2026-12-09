@@ -92,9 +92,9 @@
     undoLeave = { bid, prev, prevLeft, at: Date.now() };
     U.toast(
       `${icon('book')}<span>${L(
-        'خلاص، مش هيظهر في «اليوم» ولا هيقولك متأخر. ترجعله من «كتبنا»',
-        "Done: it won't show on Today or say you're late. It's in “Our books”",
-        'تمّ، لن يظهر في «اليوم» ولن يقول إنك متأخر. تعود إليه من «كتبنا»',
+        'اتشال من «اليوم». ترجعله من «كتبنا»',
+        'Off Today. It’s in “Our books”',
+        'أُزيل من «اليوم». تعود إليه من «كتبنا»',
       )}</span><button type="button" class="lnk undo" data-act="book-leave-undo">${L('رجّعها', 'Undo', 'تراجع')}</button>`,
       'undo',
     );
