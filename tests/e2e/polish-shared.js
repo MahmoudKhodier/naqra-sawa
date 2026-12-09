@@ -2047,6 +2047,19 @@ async function run(options = {}) {
       LANG = lang;
       seq = 0;
       await closeAll(S0.p);
+      /* Every language starts from the viewer's real place: leaving the reader (consume's suggestions, the reader
+         shots of the language before) saves a place by itself on whatever page it showed, so Today's «كمّل من ص N»
+         said ص ١٧ in Egyptian and p. 20 in English while the race row and «فاضل صفحتين» said page 18. */
+      await S0.p.evaluate(async ([b, last]) => {
+        const { D, U } = window.A;
+        await D.privUpdate((cur) => {
+          const place = Object.assign({}, cur.place);
+          delete place[b];
+          return Object.assign(cur, { place });
+        });
+        await D.saveProg(b, (cur) => Object.assign({}, cur, { last }));
+        U.store.set('last:' + b, last);
+      }, [S0.B1, VIEWER.last]);
       await S0.p.evaluate((l) => {
         window.A.L.set(l);
         document.getElementById('app').innerHTML = '';
