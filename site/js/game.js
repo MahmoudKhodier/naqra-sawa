@@ -794,19 +794,19 @@
     const id = book && (book.id || book);
     const pl = (id && S.priv && S.priv.place && S.priv.place[id]) || null;
     if (saved) return pl && pl.p ? placeView(pl) : null;
-    const last = (id && ((A.D.prog(id) || {}).last || +U.store.get('last:' + id, 0))) || 0;
+    // reading waiting on this phone to be sent (offline) counts already, as it will once sent
+    const last = (id && (A.D.outboxLast(id, (A.D.prog(id) || {}).last || 0) || +U.store.get('last:' + id, 0))) || 0;
     return pl && pl.p && !(last > pl.p + 2) ? placeView(pl) : { p: last, y: null, x: null, by: 'last', at: '' };
   };
   // the page of where I am (G.place), as the reader opens it. 0 when nothing yet.
   G.myPlace = (book) => G.place(book).p;
   /* The page a button for portion w opens at (Today, the portion sheet, «خطة اللحاق», the reading quest): my place
-     when I'm already past the portion's end (round 44: never back into pages I read elsewhere), else the last page
-     read inside it (`inTo` false: not its very last page), else its first page. */
+     when I'm already past the portion's end (round 44: never back into pages I read elsewhere), else my place when it
+     is inside it (`inTo` false: not its very last page), else its first page. */
   G.resumeAt = (book, w, inTo = true) => {
     const here = G.myPlace(book);
     if (here > w.to) return here;
-    const last = (A.D.prog(book.id) || {}).last || 0;
-    return last >= w.from && (inTo ? last <= w.to : last < w.to) ? last : w.from;
+    return here >= w.from && (inTo ? here <= w.to : here < w.to) ? here : w.from;
   };
   /* Where Today's button, the home widget and the book page open a book, and whether they say «كمّل من ص N» (owner,
      2026-12-08: outside as inside, never back to a portion's start when I'm ahead or behind): where I am
@@ -820,11 +820,20 @@
     const here = pl.p;
     const start = w ? w.from : G.span(b).from || 1;
     if (!here || (here <= 1 && !G.seenOut(p).length)) return { p: start, cont: false };
+    // a start with the circle, and only pages flipped through before it (`last`, or a place saved by itself), nothing
+    // read there (here, outside, or waiting in the outbox): not started yet either
+    const i0 = w ? startIdx(b, S.me) : 0;
+    const w0 = i0 > 0 && pl.by !== 'hand' && G.wirds(b)[i0];
+    if (w0) {
+      const f0 = w0.from;
+      const read = G.seenOut(p).some(([x]) => x < f0) || [...A.D.outboxSeen(id)].some((x) => x < f0);
+      if (here < f0 && !read) return { p: start, cont: false };
+    }
     const done = (p && p.done) || {};
     // …unless I put my place on that page by hand after the mark (moved back to read it again)
     const hand = (x) => pl.by === 'hand' && String(pl.at || '') > String(done[x.id]);
     const ends = G.wirds(b).some((x) => done[x.id] && ((p.doneR && p.doneR[x.id]) || [x.from, x.to])[1] === here && !hand(x));
-    const n = (b && b.pages) || here;
+    const n = G.span(b).to; // the book's own last page («صفحات الكتاب»), never into the index after it
     return { p: ends && here < n ? here + 1 : here, cont: true };
   };
   G.myCurrent = (book, uid = S.me) => {
@@ -1088,7 +1097,7 @@
     const sp = G.span(book);
     const from = w0 ? w0.from : sp.from;
     const to = ws.length ? ws[ws.length - 1].to : sp.to;
-    const left = Math.max(0, to - from + 1 - U.rangesCountIn(G.seenOut(p), from, to));
+    const left = Math.max(0, to - from + 1 - U.rangesCountIn(G.readRanges(book, p), from, to));
     if (!left) return null;
     const cfg = G.bookOffCfg(book);
     const pace = G.pace(uid, cfg);

@@ -289,6 +289,9 @@
     const tab = !opts.tab || opts.tab === 'talk' || opts.tab === 'people' ? 'plan' : opts.tab;
     const prog = D.prog(b.id);
     const at = G.openAt(b, G.myCurrent(b)); // the same page and words as Today's button (owner, 2026-12-08)
+    // not started, though the reader would open past p. 1: pages only flipped through before my start with the
+    // circle (G.openAt); «ابدأ القراية» opens my portion's start, as Today does
+    const flipped = !at.cont && G.myPlace(b) > 1;
     const ws = G.wirds(b);
     const pct = bookPct(b);
     const sp = G.span(b);
@@ -333,7 +336,7 @@
         <div class="card bp-card">
           ${out && D.canWrite() ? `<button class="btn big full bp-join" data-act="book-join" data-b="${esc(b.id)}">${icon('users')}${L('اقرا معاهم', 'Read with them', 'اقرأ معهم')}</button>` : ''}
           <div class="row-btns bp-actions">
-            <button class="btn big${out && D.canWrite() ? ' ghost' : ''}" data-act="read" data-b="${esc(b.id)}"${pct < 1 && at.cont ? ` data-p="${at.p}"` : ''}>${icon('play', 'flip-rtl')}<span class="bp-read-t">${pct >= 1 ? L('افتح الكتاب', 'Open book', 'افتح الكتاب') : at.cont ? L(`كمّل من ص ${L.num(at.p)}`, `Read from p. ${at.p}`, `تابِع من ص ${L.num(at.p)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</span></button>
+            <button class="btn big${out && D.canWrite() ? ' ghost' : ''}" data-act="read" data-b="${esc(b.id)}"${pct < 1 && (at.cont || flipped) ? ` data-p="${at.p}"` : ''}>${icon('play', 'flip-rtl')}<span class="bp-read-t">${pct >= 1 ? L('افتح الكتاب', 'Open book', 'افتح الكتاب') : at.cont ? L(`كمّل من ص ${L.num(at.p)}`, `Read from p. ${at.p}`, `تابِع من ص ${L.num(at.p)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</span></button>
             ${b.status === 'done' && V.memoryBook ? `<button class="btn ghost" data-act="memory-book" data-b="${esc(b.id)}" aria-label="${L('ذكرى الكتاب', 'A keepsake', 'ذكرى الكتاب')}">${icon('trophy')}<span class="hide-xs">${L('ذكرى الكتاب', 'Keepsake', 'ذكرى الكتاب')}</span></button>` : ''}
             <button class="btn ghost" data-act="send-copy" data-b="${esc(b.id)}" aria-label="${L('ابعت نسخة', 'Send a copy', 'أرسل نسخة')}">${icon('share')}<span class="hide-xs">${L('ابعت نسخة', 'Send a copy', 'أرسل نسخة')}</span></button>
             <button class="btn ghost icon-only" data-act="book-menu" data-b="${esc(b.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button>
@@ -2463,12 +2466,12 @@
   function myRow(b) {
     const pct = bookPct(b);
     const p = D.prog(b.id);
-    const last = (p && p.last) || 1;
+    const started = G.openAt(b).cont; // as Today's card and the reader (my place)
     const done = !!(p && p.finished);
     const away = fileAway(b);
     const act = away
       ? `<label class="btn sm my-repick">${icon('upload')}${L('اختار الملف تاني', 'Pick the file again', 'اختر الملف مرة أخرى')}<input type="file" accept="application/pdf,.pdf" data-repick="${esc(b.id)}" hidden></label>`
-      : `<button class="btn ghost sm" data-act="my-read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}${last > 1 && !done ? L('كمّل', 'Continue', 'تابِع') : done ? L('افتح', 'Open', 'افتح') : L('ابدأ', 'Start', 'ابدأ')}</button>`;
+      : `<button class="btn ghost sm" data-act="my-read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}${started && !done ? L('كمّل', 'Continue', 'تابِع') : done ? L('افتح', 'Open', 'افتح') : L('ابدأ', 'Start', 'ابدأ')}</button>`;
     return `<li class="my-it${away ? ' away' : ''}" data-b="${esc(b.id)}">
       <button class="my-cv" data-act="my-read" data-b="${esc(b.id)}" aria-label="${esc(b.title)}">${V.cover(b, 'sm')}</button>
       <span class="my-b"><b class="t-title" dir="auto">${esc(b.title)}</b>${b.author ? `<small dir="auto">${esc(b.author)}</small>` : ''}

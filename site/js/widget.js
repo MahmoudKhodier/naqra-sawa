@@ -41,8 +41,8 @@
     if (!b) return Object.assign(base, { empty: L('مفيش كتاب بنقراه دلوقتي — اختاروا كتاب سوا', 'No book being read right now — pick one together', 'لا يوجد كتاب نقرؤه الآن — اختاروا كتابًا معًا') });
     const out = Object.assign(base, { book: String(b.title || '').slice(0, 120), bookId: b.id });
     const prog = D.prog(b.id);
-    const seen = prog && prog.seen;
-    const last = (prog && prog.last) || 1;
+    // pages read here and said read outside the app (G.seenOut), as Today's line counts them
+    const seen = G.seenOut(prog);
     const ws = G.wirds(b);
     const w = G.myCurrent(b);
     if (w) {
@@ -69,11 +69,12 @@
       const sp = G.span(b);
       const pages = b.pages ? sp.n : 0;
       const got = pages ? Math.min(pages, U.rangesCountIn(seen, sp.from, sp.to)) : 0;
+      const at = G.openAt(b); // where I am, as Today's button and the reader
       Object.assign(out, {
         line: L('لسه مفيش خطة أوراد', 'No reading plan yet', 'لا توجد خطة أوراد بعد'),
-        short: pages ? L(`ص ${L.num(last)} من ${L.num(sp.to)}`, `p. ${last} of ${sp.to}`) : L('لسه مفيش خطة', 'No plan yet', 'لا توجد خطة بعد'),
-        page: last,
-        cta: last > 1 ? L('كمّل', 'Continue', 'تابِع') : L('ابدأ', 'Start', 'ابدأ'),
+        short: pages ? L(`ص ${L.num(at.p)} من ${L.num(sp.to)}`, `p. ${at.p} of ${sp.to}`) : L('لسه مفيش خطة', 'No plan yet', 'لا توجد خطة بعد'),
+        page: at.p,
+        cta: at.cont ? L('كمّل', 'Continue', 'تابِع') : L('ابدأ', 'Start', 'ابدأ'),
       });
       if (pages) Object.assign(out, { pct: Math.round((got / pages) * 100), done: got >= pages, progress: L(`${L.num(got)} من ${L.count(pages, 'page')}`, `${got} of ${pages} pages`) });
     }
