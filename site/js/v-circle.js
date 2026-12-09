@@ -166,7 +166,7 @@
     const all = newsItems();
     const list = all.filter((x) => (!newsF.k || newsKindOf(x) === newsF.k) && (!newsF.u || x.u === newsF.u) && (!q || newsText(x).includes(q)));
     const top = list.slice(0, newsF.n);
-    if (!top.length) return all.length ? `<p class="feed-none muted">${L('مفيش أخبار بالشكل ده — جرّب فلتر تاني', 'Nothing matches — try another filter', 'لا أخبار مطابقة — جرّب عامل تصفية آخر')}</p>` : '';
+    if (!top.length) return all.length ? `<p class="feed-none muted">${L('مفيش أخبار بالشكل ده', 'Nothing matches', 'لا أخبار مطابقة')}</p>` : '';
     // activity lines in a row (portions done, books, days off) share one quiet card, so notes stand out between them
     let html = '', run = '';
     for (const x of top) {
@@ -379,7 +379,7 @@
     } else if (x.kind === 'sess') {
       // «جلسة الكتاب»: made or cancelled (session.js); a tap on the book opens its «المجلس»
       const when = A.Sess.whenLong ? A.Sess.whenLong(x.s.start) : '';
-      what = x.cx ? L(`الجلسة اتلغت: ${when}`, `Session cancelled: ${when}`, `أُلغيت الجلسة: ${when}`) : L(`جلسة جديدة: ${when} 🎧`, `New session: ${when} 🎧`, `جلسة جديدة: ${when} 🎧`);
+      what = x.cx ? L(`الجلسة اتلغت: ${when}`, `Session cancelled: ${when}`, `أُلغيت الجلسة: ${when}`) : L(`جلسة جديدة: ${when}`, `New session: ${when}`, `جلسة جديدة: ${when}`);
       const bk = S.books.get(x.s.b);
       if (bk) extra = `<button type="button" class="lnk sm" data-act="majlis" data-b="${esc(bk.id)}" dir="auto">${esc(bk.title)}</button>`;
       ic = 'clock';
