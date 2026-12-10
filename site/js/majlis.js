@@ -509,8 +509,9 @@
     const ph = L('رسالة…', 'Message…', 'رسالة…');
     // «جلسة الكتاب» (session.js): pinned under the voice room row, this book's only with the filter on
     // majlis-r3-4: an empty filtered stream says what nobody wrote about yet, in one line
-    const empty = w ? L(`لسه محدش كتب عن الورد ${L.num(w.n)}`, `No one has written about portion ${w.n} yet`, `لم يكتب أحد عن الورد ${L.num(w.n)} بعد`) : book ? L(`لسه محدش كتب عن ⁨${esc(book.title)}⁩`, `No one has written about ⁨${esc(book.title)}⁩ yet`, `لم يكتب أحد عن ⁨${esc(book.title)}⁩ بعد`) : '';
-    return `${V.voiceRow ? V.voiceRow() : ''}${A.Sess ? A.Sess.block(f) : ''}${pill}${w && V.takesBlock ? V.takesBlock(book, w) : ''}<section class="card chat">${V.thread('_all', fk, { cls: 'tall', mjDef: f, placeholder: esc(ph), mineEnd: true, empty })}</section>`;
+    // majlis-r4-4: «رسايل» (the takeaways above are writing too, so «محدش كتب» read as a contradiction)
+    const empty = w ? L(`لسه مفيش رسايل عن الورد ${L.num(w.n)}`, `No messages about portion ${w.n} yet`, `لا رسائل عن الورد ${L.num(w.n)} بعد`) : book ? L(`لسه مفيش رسايل عن ⁨${esc(book.title)}⁩`, `No messages about ⁨${esc(book.title)}⁩ yet`, `لا رسائل عن ⁨${esc(book.title)}⁩ بعد`) : '';
+    return `${V.voiceRow ? V.voiceRow() : ''}${A.Sess ? A.Sess.block(f) : ''}${pill}${w && V.takesBlock ? V.takesBlock(book, w) : ''}<section class="card chat">${V.thread('_all', fk, { cls: 'tall', mjDef: f, placeholder: esc(ph), mineEnd: true, empty, emptyIc: 'chat' })}</section>`;
   };
   V.actions['mj-unfilter'] = () => V.go('circle', { seg: 'chat' });
 

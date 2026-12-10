@@ -929,7 +929,7 @@
     const mj = stream && V.mjCompose ? V.mjCompose(key, opts) : null;
     const wb = mj ? mj.b : b, wch = mj ? mj.ch : ch;
     return `<div class="thread ${opts.cls || ''}${opts.mineEnd ? ' me-sides' : ''}${typing ? ' ty' : ''}">
-      <div class="msgs" id="msgs-${key}" data-keep-scroll>${rows.length ? rows.join('') : `<div class="empty sm"><span class="star8 faint"></span><p>${opts.empty || L('لسه مفيش رسايل', 'No messages yet', 'لا رسائل بعد')}</p></div>`}</div>
+      <div class="msgs" id="msgs-${key}" data-keep-scroll>${rows.length ? rows.join('') : `<div class="empty sm">${opts.emptyIc ? `<span class="th-eic">${icon(opts.emptyIc)}</span>` : '<span class="star8 faint"></span>'}<p>${opts.empty || L('لسه مفيش رسايل', 'No messages yet', 'لا رسائل بعد')}</p></div>`}</div>
       <div class="th-float"><button type="button" class="new-pill" data-act="msgs-end" data-k="${key}"${st.pill ? '' : ' hidden'}>${L('رسايل جديدة', 'New messages', 'رسائل جديدة')} <i>${L.num(st.pill)}</i> ↓</button><p class="typing" data-tk="${esc(tk)}" aria-live="polite"${typing ? '' : ' hidden'}>${typing}</p></div>
       ${D.canWrite() ? `<form class="composer${mj ? ' mj-comp' : ''}" data-send data-b="${esc(wb)}" data-ch="${esc(wch)}" data-key="${key}"${mj ? ` data-stream="1" data-tk="${esc(tk)}"` : ''}>
         ${replyTo ? `<div class="replying">${icon('chat')}<span dir="auto">${L('رد على', 'Replying to', 'ردًا على')} <b>${esc(D.name(replyTo.by))}</b>: ${esc(quoteOf(replyTo).slice(0, 60))}</span><button type="button" class="ib sm" data-act="cancel-reply" aria-label="${L('إلغاء', 'Cancel')}">${icon('close')}</button></div>` : ''}

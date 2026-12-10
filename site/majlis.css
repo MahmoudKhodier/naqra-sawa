@@ -161,3 +161,6 @@
 .circle-body > .takes header .btn { min-height: 36px; padding-block: 0; padding-inline: 12px; font-size: 13px; font-weight: 600; }
 /* majlis-r3-4: an empty stream's star is the app's gold (the faint one nearly vanished on the card) */
 .circle-body.seg-chat .msgs > .empty .star8.faint { --c: var(--gold); --t: var(--gold-ink); }
+/* majlis-r4-4: an empty «المجلس» shows a lapis speech bubble on a lapis-tinted disc (gold is for rewards) */
+.th-eic { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--lapis-s); border: 1px solid color-mix(in srgb, var(--lapis) 25%, var(--line)); color: var(--lapis); }
+.th-eic .ic { width: 24px; height: 24px; }
