@@ -199,11 +199,12 @@ async function pic(p, name, sel) {
       assert(/^فاضلك ٤ أوراد \(١٤ صفحة • حوالي .+\) عشان تلحق الحلقة في الورد ٧ /.test(sh), 'sheet lead: ' + sh.slice(0, 140));
       assert(/لو قريت (وردين|٣ أوراد) في اليوم هتلحقهم/.test(sh), 'no «لو قريت وردين…» in the sheet');
       assert(/اقرا ١٠ صفحات بس النهارده/.test(sh) && !/وانت كده بتقرّب|اختار السرعة|ده بيحسب الصفحات/.test(sh), 'no small step in the sheet');
-      assert(/يلا ١٠ صفحات/.test(await txt(a, '.sheet .cu .cu-step [data-act="read"]')), 'no «يلا ١٠ صفحات» in the sheet');
+      // today-r2-11: the count is said once, on the line; the button is «يلا»
+      assert(/^\s*يلا\s*$/.test(await txt(a, '.sheet .cu .cu-step [data-act="read"]')), 'no «يلا» button in the small step');
       assert(await a.$('.sheet .cu .cu-with'), 'no «كمّل مع الحلقة من النهارده» in the sheet (4 late)');
       assert(/ابدأ من الورد ٣/.test(await txt(a, '.sheet .cu .cu-btns .btn.big')), 'main button');
       await pic(a, 'f1-sheet', '.sheet');
-      // «يلا ١٠ صفحات» opens the book at my place in portion 3
+      // «يلا» (the small step's button) opens the book at my place in portion 3
       await a.click('.sheet .cu .cu-step [data-act="read"]');
       await until(a, 'reader open', () => window.A.R.isOpen(), null, 20000);
       await a.evaluate(() => window.A.R.close(true));
