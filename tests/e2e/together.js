@@ -210,7 +210,7 @@ const closeAll = async (p) => {
       await b.evaluate(() => window.A.V.go('home'));
       await until(b, 'congratulations on Today', () => /تهنئة من .*أحمد.* على الورد ١/.test((document.querySelector('.pokes') || {}).textContent || ''));
       const lineB = await b.evaluate(() => { window.A.V.openInbox(); return (document.querySelector('.sheet .inbox li') || {}).textContent || ''; });
-      assert(/تهنئة من .*أحمد.* على الورد ١/.test(lineB), 'inbox: ' + lineB);
+      assert(/تهنئة من .*أحمد.* على الورد ١ 🎉/.test(lineB), 'inbox: ' + lineB);
       await closeAll(b);
       await until(c, 'cheer on Today', () => /تشجيع من .*أحمد/.test((document.querySelector('.pokes') || {}).textContent || ''), null, 8000).catch(() => {});
       return `${p1} → ${p2}`;
