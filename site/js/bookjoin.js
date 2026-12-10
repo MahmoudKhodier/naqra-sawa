@@ -57,17 +57,40 @@
   };
 
   /** «خلّصته» on a circle book I don't read (round 41): the mark joins me then, as «اقرا معاهم» would — on the plan's
-      first portion `in` alone, past it with the 'book' sheet's default «ابدأ مع الحلقة من الورد N» (a `from` I had
-      stays). The fields to save with the mark, or null when I read it already. Reading pages never joins anyone. */
+      first portion `in` alone; past it (owner, 2026-12-10, round 59: never a start chosen silently) «من الأول على
+      مهلي» (`from.k` 'slow', the join sheet's tick) saved with the mark, then the join sheet asks how I start
+      (V.joinedAfterMark); a `from` I had stays. The fields to save with the mark, or null when I read it already.
+      Reading pages never joins anyone. */
   V.joinOnMark = (b, at) => {
     if (!b || !circleBook(b.id) || G.reads(b)) return null;
     const grp = G.groupCurrent(b);
     const p = D.prog(b.id);
     const out = { in: at };
-    if (grp && G.wirds(b).indexOf(grp) >= 1 && !(p && p.from)) out.from = { k: 'join', w: grp.id, n: grp.n, at };
+    if (grp && G.wirds(b).indexOf(grp) >= 1 && !(p && p.from)) out.from = { k: 'slow', at };
     return out;
   };
-  V.joinedToast = (b) => U.toast(L(`وبقيت بتقرا ${title(b)} مع الحلقة 👏`, `And you're now reading ${title(b)} with the circle 👏`, `وصرت تقرأ ${title(b)} مع الحلقة 👏`));
+  // the toast says how I read it now: «مع الحلقة من الورد N», or «على مهلك من الأول»
+  V.joinedToast = (b, k = '', n = 0) =>
+    U.toast(
+      k === 'slow'
+        ? L(`وبقيت بتقرا ${title(b)} على مهلك من الأول 👏`, `And you're now reading ${title(b)} at your own pace from the start 👏`, `وصرت تقرأ ${title(b)} على مهلك من البداية 👏`)
+        : n
+          ? L(`وبقيت بتقرا ${title(b)} مع الحلقة من الورد ${L.num(n)} 👏`, `And you're now reading ${title(b)} with the circle from portion ${n} 👏`, `وصرت تقرأ ${title(b)} مع الحلقة من الورد ${L.num(n)} 👏`)
+          : L(`وبقيت بتقرا ${title(b)} مع الحلقة 👏`, `And you're now reading ${title(b)} with the circle 👏`, `وصرت تقرأ ${title(b)} مع الحلقة 👏`),
+    );
+  /* After the mark that joined me (round 59): on the first portion the toast; past it, once the mark's own sheet (its
+     celebration) is closed, the join sheet in 'mark' mode («على مهلي» ticked, as saved): «يلا بينا» saves the start
+     picked and its toast; closing it leaves «على مهلي» and says so. */
+  V.joinedAfterMark = (b, join) => {
+    if (!join || !join.from) return V.joinedToast(b);
+    let n = 0;
+    const ask = () => {
+      if (!S.books.get(b.id) || !G.reads(S.books.get(b.id))) return;
+      if (V.sheets.length) return n++ < 1200 && setTimeout(ask, 500);
+      V.joinSheet(b.id, 'mark');
+    };
+    setTimeout(ask, 400);
+  };
 
   /* «مش هكمّل معاهم دلوقتي»: out of the book (never on Today, never late); «رجّعها» puts back the `in` it had. */
   let undoLeave = null;

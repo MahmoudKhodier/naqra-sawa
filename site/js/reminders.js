@@ -386,7 +386,16 @@
     if (r.open === 'book' && r.book && A.S.books.get(r.book)) {
       if (A.R.isOpen() && A.R.current && A.R.current().bookId === r.book) return;
       if (A.R.isOpen()) A.R.close();
-      return A.R.open(r.book, r.page ? { page: +r.page } : {});
+      // the page is worked out now, as Today's button does (G.openFor), never the one baked into the widget's data
+      // when it was last pushed (round 59: a stale page in the circle's portion opened there). Wait a little for my
+      // progress and my place to be there and fresh; past that (offline, slow), the baked page
+      for (let i = 0; i < 12 && !(A.S.loaded.prog && A.S.loaded.priv && (A.D.fresh() || navigator.onLine === false)); i++) await new Promise((ok) => setTimeout(ok, 250));
+      const b = A.S.books.get(r.book);
+      const live = A.S.loaded.prog && A.S.loaded.priv && b ? A.G.openFor(b, { w: A.G.myCurrent(b) }).p : 0;
+      const page = live || +r.page || 0;
+      if (A.R.isOpen() && A.R.current && A.R.current().bookId === r.book) return; // the same book opened meanwhile (Today's button): left as it is
+      if (A.R.isOpen()) A.R.close(); // another one opened meanwhile
+      return A.R.open(r.book, page ? { page } : {});
     }
     if (A.R.isOpen()) A.R.close();
     while (V.sheets && V.sheets.length) V.sheets[V.sheets.length - 1].close();

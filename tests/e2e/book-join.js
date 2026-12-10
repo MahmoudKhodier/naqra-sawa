@@ -553,8 +553,9 @@ const homeOn = async (p, id, cid) => {
       await T(300);
       const r4 = await c.evaluate((id) => ({ reads: window.A.G.reads(window.A.S.books.get(id)), in: (window.A.D.prog(id) || {}).in }), B4);
       assert(!r4.reads && r4.in === 0, 'reading pages joined her: ' + JSON.stringify(r4));
-      // past the first portion the mark joins with the 'book' sheet's default «ابدأ مع الحلقة» (a copy of B1 four days
-      // on; asked before the real mark below, while she is still out of B1)
+      // past the first portion the mark joins with «على مهلي» (round 59, owner 2026-12-10: no start chosen silently;
+      // the join sheet then asks, open-late.js) (a copy of B1 four days on; asked before the real mark below, while she
+      // is still out of B1)
       const mid = await c.evaluate((id) => {
         const { S, U, V } = window.A;
         const b0 = S.books.get(id);
@@ -576,7 +577,7 @@ const homeOn = async (p, id, cid) => {
       await until(a, 'منى counts هدى in B1', ([id, u]) => window.A.G.readers(window.A.S.books.get(id)).includes(u), [B1, cUid], 15000);
       await closeAll(c);
       assert((await homeIds(c)).includes(B1), 'B1 not on her Today: ' + (await homeIds(c)));
-      assert(mid && mid.in === 'T' && mid.from && mid.from.k === 'join' && mid.from.n === 5 && mid.from.at === 'T', 'mid-book: ' + JSON.stringify(mid));
+      assert(mid && mid.in === 'T' && mid.from && mid.from.k === 'slow' && mid.from.at === 'T' && !mid.from.w, 'mid-book: ' + JSON.stringify(mid));
       return 'toast «' + tt.trim().slice(0, 60) + '»';
     });
 

@@ -46,13 +46,14 @@
     const ws = G.wirds(b);
     const w = G.myCurrent(b);
     if (w) {
-      const total = w.to - w.from + 1;
-      const got = Math.min(total, U.rangesCountIn(seen, w.from, w.to));
+      const cw = G.cardWird ? G.cardWird(b, w) : w; // the portion Today's card names (round 59)
+      const total = cw.to - cw.from + 1;
+      const got = Math.min(total, U.rangesCountIn(seen, cw.from, cw.to));
       const at = G.openFor(b, { w }); // where I am, as Today's button (owner, 2026-12-08)
       const startAt = at.p;
       Object.assign(out, {
-        line: L(`الورد ${L.num(w.n)} • ص ${L.num(w.from)}–${L.num(w.to)}`, `Portion ${w.n} • p. ${w.from}–${w.to}`),
-        short: L(`الورد ${L.num(w.n)} • ${L.num(got)} من ${L.num(total)}`, `Portion ${w.n} • ${got} of ${total}`),
+        line: L(`الورد ${L.num(cw.n)} • ص ${L.num(cw.from)}–${L.num(cw.to)}`, `Portion ${cw.n} • p. ${cw.from}–${cw.to}`),
+        short: L(`الورد ${L.num(cw.n)} • ${L.num(got)} من ${L.num(total)}`, `Portion ${cw.n} • ${got} of ${total}`),
         pct: Math.round((got / total) * 100),
         done: got >= total,
         progress: got >= total ? L('قريت صفحاته كلها — علّم إنك خلّصته', 'You read every page — mark it done', 'قرأت صفحاته كلها — علّم أنك أنهيته') : L(`${L.num(got)} من ${L.count(total, 'page')}`, `${got} of ${total} pages`),
@@ -94,11 +95,16 @@
 
   let last = '';
   let timer = 0;
-  W.push = () => {
+  W.push = (leaving) => {
     clearTimeout(timer);
     timer = 0;
     const p = plug();
     if (!p || !p.update || !S.me || !S.loaded.members || !S.loaded.books || !S.loaded.prog) return;
+    // my place lives in my private doc, and a cached copy may be older than the server (another phone moved on, or
+    // back by hand): wait for both (round 59; `naqra:fresh` bumps D.onChange, which schedules a push). Offline, this
+    // phone's own copy is the newest there is; so is it on leaving the app (`leaving`) when the first refresh never
+    // finished (a weak signal): what I read here is in it
+    if (!S.loaded.priv || !(D.fresh() || navigator.onLine === false || leaving === true)) return;
     let data;
     try {
       data = W.data();
@@ -124,7 +130,7 @@
 
   D.onChange(W.schedule);
   // leaving the app (home button, screen off): the widget is up to date right away
-  document.addEventListener('visibilitychange', () => document.hidden && P.native && W.push());
+  document.addEventListener('visibilitychange', () => document.hidden && P.native && W.push(true));
   const setLang = L.set;
   L.set = function () {
     const r = setLang.apply(this, arguments);

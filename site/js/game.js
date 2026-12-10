@@ -794,9 +794,14 @@
   };
   const idxOf = (ws, w) => (ws.indexOf(w) >= 0 ? ws.indexOf(w) : ws.findIndex((x) => x.id === w.id));
   /* Where I am in a book: {p, y, x, by, at}. «وقفت هنا» (priv.place: its page, its line on the page `y`/`x`, when
-     `at`), unless I read further on another device (prog.last more than 2 pages past it), else the last page read
-     (prog.last, else this phone's). by: 'hand' a place put on purpose («وقفت هنا» by hand, «كمّل من هنا»), 'auto' one
-     saved by itself on leaving the reader, 'last' the last page read. p 0 when nothing yet.
+     `at`), else the last page read (prog.last, else this phone's). by: 'hand' a place put on purpose («وقفت هنا» by
+     hand, «كمّل من هنا»), 'auto' one saved by itself on leaving the reader, 'last' the last page read. p 0 when
+     nothing yet.
+     Opening or skimming a page never moves my place; only reading or my own hand does (owner, 2026-12-10, round 59:
+     a late joiner reading in portion 3 got «كمّل» at the circle's portion 10 because `last` had been pushed there by a
+     look): a place gives way only to reading further on (pages read more than 2 pages past it: here, outside, marked
+     done, or waiting in the outbox; one put by hand only when the progress doc was written after it), and then to
+     `last` no further than the page after that reading. `last` alone never moves it.
      `saved`: «وقفت هنا» as saved, even when I read further (the reader's line to land on, Today's green row), null
      when there is none. */
   const placeView = (pl) => ({ p: pl.p, y: pl.y, x: pl.x, by: pl.manual || pl.hand ? 'hand' : 'auto', at: pl.at });
@@ -804,9 +809,23 @@
     const id = book && (book.id || book);
     const pl = (id && S.priv && S.priv.place && S.priv.place[id]) || null;
     if (saved) return pl && pl.p ? placeView(pl) : null;
+    const prog = id ? A.D.prog(id) : null;
     // reading waiting on this phone to be sent (offline) counts already, as it will once sent
-    const last = (id && (A.D.outboxLast(id, (A.D.prog(id) || {}).last || 0) || +U.store.get('last:' + id, 0))) || 0;
-    return pl && pl.p && !(last > pl.p + 2) ? placeView(pl) : { p: last, y: null, x: null, by: 'last', at: '' };
+    const last = (id && (A.D.outboxLast(id, (prog || {}).last || 0) || +U.store.get('last:' + id, 0))) || 0;
+    if (!pl || !pl.p) return { p: last, y: null, x: null, by: 'last', at: '' };
+    if (!(last > pl.p + 2)) return placeView(pl);
+    // the furthest page read. A place put by hand counts only reading after it: pages waiting in the outbox saved
+    // after it (read offline after «وقفت هنا»), and what the server holds only once `last` moved forward after it
+    // (`prog.lastAt`: reading on, here or on another phone; not a mark, a day's seconds or «وقفت هنا» elsewhere, which
+    // also rewrite the doc). A place moved back by hand stays over the pages read before it.
+    const hand = !!(pl.manual || pl.hand);
+    const at = String(pl.at || '');
+    let to = A.D.outboxTo(id, hand ? at || ' ' : '');
+    if (!hand || String((prog && prog.lastAt) || '') > at) {
+      const b = book && typeof book === 'object' ? book : A.D.book(id);
+      for (const r of G.readOf(b, prog, 'all')) if (r[1] > to) to = r[1];
+    }
+    return to > pl.p + 2 ? { p: Math.min(last, to + 1), y: null, x: null, by: 'last', at: '' } : placeView(pl);
   };
   // the page of where I am (G.place), as the reader opens it. 0 when nothing yet.
   G.myPlace = (book) => G.place(book).p;
@@ -817,29 +836,36 @@
      - 'portion' (`w` the portion named; `inTo`, default true): a portion's own button (the sheet of an undone one,
        «خطة اللحاق», the reading quest). My place when I'm already past the portion's end (round 44: never back into
        pages I read elsewhere), else my place when it is inside it (`inTo` false: not its very last page), else its
-       first page. The owner decided these open the portion named, never openBook's place;
+       first page. The owner decided these open the portion named; but when my place is before it in a book I
+       started, openBook's place (placeBefore; round 59: every way in opens where I am);
      - 'done' (`w` a portion marked done): its sheet's look back, which never moves my place: the last page read when
        it is inside the portion (not its last page), else its first page;
-     - 'plain': the last page read (prog.last, else 1), nothing else (a quest with no portion). */
+     - 'plain': where I am (G.myPlace, else 1), nothing else (a quest with no portion). */
   G.openFor = (book, o = {}) => {
     const w = o.w || null;
     const mode = o.mode || 'book';
     if (mode === 'book') return openBook(book, w);
     const id = book && (book.id || book);
     if (mode === 'portion') {
+      // my place is before the portion named, in a book I started (a late joiner who reads from the first portion
+      // while the circle is further on): where I am, with «كمّل من ص N», as Today's button (owner, 2026-12-10,
+      // round 59: every way in opens where I am; a look at the portion is the reader's «كمّل من هنا»)
+      const mine = placeBefore(book, w);
+      if (mine) return mine;
       const here = G.myPlace(book);
       const inTo = o.inTo !== false;
       const p = here > w.to ? here : here >= w.from && (inTo ? here <= w.to : here < w.to) ? here : w.from;
       return { p, cont: p !== w.from };
     }
-    const prog = A.D.prog(id);
     if (mode === 'done') {
+      const prog = A.D.prog(id);
       const last = (prog && prog.last) || 0;
       const p = last >= w.from && last < w.to ? last : w.from;
       return { p, cont: p !== w.from };
     }
-    const last = (prog && prog.last) || 1; // 'plain'
-    return { p: last, cont: last > 1 };
+    // 'plain': where I am (round 59: every way in opens my place, never a page only opened), else the first page
+    const here = G.myPlace(book) || 1;
+    return { p: here, cont: here > 1 };
   };
   // the page a button for portion w opens at (G.openFor 'portion'); tests read it
   G.resumeAt = (book, w, inTo = true) => G.openFor(book, { w, mode: 'portion', inTo }).p;
@@ -856,14 +882,17 @@
     const pl = G.place(id);
     const here = pl.p;
     const start = w ? w.from : G.span(b).from || 1;
+    // no place past the first page and nothing read here or outside: the portion's start (after any portions marked
+    // done, which is where `w` starts), «يلا نقرأ»
     if (!here || (here <= 1 && !G.seenOut(p).length)) return { p: start, cont: false };
     // a start with the circle, and only pages flipped through before it (`last`, or a place saved by itself), nothing
-    // read there (here, outside, or waiting in the outbox): not started yet either
+    // read there (here, outside, marked done — «خلّصته» means I read it, round 59 — or waiting in the outbox): not
+    // started yet either
     const i0 = w ? startIdx(b, S.me) : 0;
     const w0 = i0 > 0 && pl.by !== 'hand' && G.wirds(b)[i0];
     if (w0) {
       const f0 = w0.from;
-      const read = G.seenOut(p).some(([x]) => x < f0) || [...A.D.outboxSeen(id)].some((x) => x < f0);
+      const read = G.readOf(b, p, 'all').some(([x]) => x < f0) || [...A.D.outboxSeen(id)].some((x) => x < f0);
       if (here < f0 && !read) return { p: start, cont: false };
     }
     // a book I read alone the same way: only pages flipped through (`last`, or a place saved by itself), nothing read
@@ -876,6 +905,30 @@
     const n = G.span(b).to; // the book's own last page («صفحات الكتاب»), never into the index after it
     return { p: ends && here < n ? here + 1 : here, cont: true };
   };
+  /* The portion Today's card (and the widget) names (owner, 2026-12-10, round 59): my current portion, except for a
+     start with the circle ('join' / 'catch') while where I go on (openBook) is before that portion's start in a book
+     I started: the portion that holds my place («الورد ٣» over «كمّل من ص ٢٠», its pages, its «خلّصته»). The race
+     card, «خطة اللحاق», the circle's place and the late marks keep G.myCurrent. */
+  G.cardWird = (book, w = G.myCurrent(book)) => {
+    if (!w) return w;
+    const k = G.startOf(book).k;
+    if (k !== 'join' && k !== 'catch') return w;
+    const at = placeBefore(book, w);
+    if (!at) return w;
+    // the first portion not marked done that ends at or after my place: never one I already marked (its «خلّصته»
+    // would do nothing), never past my current one
+    const done = (A.D.prog(book.id) || {}).done || {};
+    return G.wirds(book).find((x) => x.from < w.from && x.to >= at.p && !done[x.id]) || w;
+  };
+  /* My place (where I go on, openBook) is before portion w's first page, in a book I started: that place
+     ({p, cont}), else null. The one rule for "my place is before this portion" (round 59): a portion's button opens
+     it (G.openFor 'portion'), Today's card names the portion holding it (G.cardWird). */
+  function placeBefore(book, w) {
+    if (!w) return null;
+    const at = openBook(book, w);
+    return at.cont && at.p < w.from ? at : null;
+  }
+  G.placeBefore = placeBefore;
   G.myCurrent = (book, uid = S.me) => {
     const ws = G.wirds(book);
     const p = A.D.prog(book.id, uid);

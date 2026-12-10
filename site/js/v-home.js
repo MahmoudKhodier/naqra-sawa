@@ -511,8 +511,11 @@
         ${bookBar(b, ws, null, false)}
       </section>`;
     }
-    const total = w.to - w.from + 1;
-    const seen = G.readIn(b, prog, w.from, w.to, 'said'); // read here or outside the app (round 44)
+    // the portion the card names: mine, or the one holding my place when I started with the circle and read before
+    // its portion (round 59: «الورد ٣» over «كمّل من ص ٢٠», never «الورد ١٠»)
+    const cw = G.cardWird(b, w);
+    const total = cw.to - cw.from + 1;
+    const seen = G.readIn(b, prog, cw.from, cw.to, 'said'); // read here or outside the app (round 44)
     const left = Math.max(0, total - seen);
     // where I am, as inside the book (owner, 2026-12-08): behind, ahead or reading earlier pages, the button goes on
     // from my page and says «كمّل من ص N»; «يلا نقرأ» only for a book I haven't started (G.openFor)
@@ -560,10 +563,10 @@
     // the end would offer the whole book (owner, 2026-12-08; council-faces)
     const pl0 = G.place(b.id, true);
     const myPlace = pl0 && pl0.by === 'hand' ? +pl0.p || 0 : 0;
-    const outPlan = !catchRow && !behind && D.canWrite() && V.outsidePlan && myPlace - 1 >= w.to ? V.outsidePlan(b, w.from, myPlace - 1, prog) : null;
+    const outPlan = !catchRow && !behind && D.canWrite() && V.outsidePlan && myPlace - 1 >= cw.to ? V.outsidePlan(b, cw.from, myPlace - 1, prog) : null;
     // only when one of them wasn't read in the app: a portion read here has its own «خلّصته» (owner, 2026-12-03)
     const outRow = outPlan && outPlan.whole.some((x) => !G.readHere(prog, x))
-      ? `<div class="hrow cu-row ready out-row"><button class="btn jade sm" data-act="mark-out" data-b="${esc(b.id)}" data-x="${w.from}" data-y="${myPlace - 1}">${icon('check')}${V.markWordsLbl(outPlan.whole)}</button></div>`
+      ? `<div class="hrow cu-row ready out-row"><button class="btn jade sm" data-act="mark-out" data-b="${esc(b.id)}" data-x="${cw.from}" data-y="${myPlace - 1}">${icon('check')}${V.markWordsLbl(outPlan.whole)}</button></div>`
       : '';
     // reading from the start at my own pace (or portions from before I joined): when two a day catch the circle up;
     // while the catch-up row shows, that line is in its sheet
@@ -575,14 +578,14 @@
     // whole-book bar and its line come last, a quiet tile at the card's foot, so the button follows the book at once.
     const extra = `${G.gapDay(b) ? `<p class="hi-gap">🔄 ${behind ? L('النهارده يوم تعويض: الحق اللي فاتك', 'Today is a catch-up day: catch up', 'اليوم يوم تعويض: الحق ما فاتك') : L('النهارده يوم تعويض: مفيش ورد جديد', 'Today is a catch-up day: no new portion', 'اليوم يوم تعويض: لا ورد جديد')}</p>` : ''}${slowLine ? `<p class="hi-slow">${icon('flag')}<span>${slowLine}</span></p>` : ''}`;
     return `<section class="card wcard hero${behind ? ' behind' : ''}">
-      ${head(`<p class="hi-w"><span>${L(`الورد ${L.num(w.n)} • ص ${L.num(w.from)}–${L.num(w.to)}`, `Portion ${w.n} • p. ${w.from}–${w.to}`)}</span></p>
+      ${head(`<p class="hi-w"><span>${L(`الورد ${L.num(cw.n)} • ص ${L.num(cw.from)}–${L.num(cw.to)}`, `Portion ${cw.n} • p. ${cw.from}–${cw.to}`)}</span></p>
         <p class="hi-sub hi-st">${icon(dueTxt ? 'clock' : 'file')}<span>${dueTxt ? `<b class="due ${st}">${dueTxt}</b>` : sub}</span></p>`)}
       ${extra ? `<div class="hi-meta">${extra}</div>` : ''}
       <div class="hero-acts">
         <button class="btn big cta" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1">${at.cont ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('يلا نقرأ', 'Start reading', 'لنقرأ')}${icon('play', 'flip-rtl')}</button>
       </div>
       <div class="hero-more">
-        ${D.canWrite() ? `<button class="lnk sm hero-done" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('check')}<span>${L('خلّصته', 'Done', 'أنهيته')}</span></button>` : ''}
+        ${D.canWrite() ? `<button class="lnk sm hero-done" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(cw.id)}">${icon('check')}<span>${L('خلّصته', 'Done', 'أنهيته')}</span></button>` : ''}
         <button class="lnk sm hero-quick" data-act="read-quick" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1">${icon('clock')}${L(`مستعجل؟ ${L.count(5, 'minute')}`, 'In a hurry? 5 minutes', `مستعجل؟ ${L.count(5, 'minute')}`)}</button>
       </div>
       ${catchRow}${outRow}
@@ -1099,9 +1102,11 @@
     const mine = G.myCurrent(b);
     const isCatch = mode === 'catch';
     const isBook = mode === 'book'; // «اقرا معاهم» on a book under way: the same choice, and the answer `in` with it
+    // «خلّصته» joined me (round 59): `in` and «على مهلي» are saved already; the sheet asks how I start
+    const isMark = mode === 'mark';
     const k1 = isCatch ? 'catch' : 'join';
     const t = `⁨${esc(b.title)}⁩`;
-    const lead = isBook
+    const lead = isBook || isMark
       ? L(`الحلقة وصلت للورد ${L.num(grp.n)}. تحب تبدأ منين؟`, `The circle has reached portion ${grp.n}. Where would you like to start?`, `وصلت الحلقة إلى الورد ${L.num(grp.n)}. من أين تحب أن تبدأ؟`)
       : isCatch
       ? L(`الحلقة في الورد ${L.num(grp.n)}${mine ? ` وإنت في الورد ${L.num(mine.n)}` : ''}. تحب تكمّل إزاي؟`, `The circle is on portion ${grp.n}${mine ? `, you're on ${mine.n}` : ''}. How would you like to go on?`, `الحلقة في الورد ${L.num(grp.n)}${mine ? ` وأنت في الورد ${L.num(mine.n)}` : ''}. كيف تحب أن تكمل؟`)
@@ -1112,7 +1117,7 @@
     const line = V.catchUpLine(b) || L('اقرا على راحتك، والحلقة مستنياك', 'Read at your own pace; the circle is waiting for you', 'اقرأ على راحتك، والحلقة في انتظارك');
     const tile = (k, star, title, sub, on) => `<button type="button" class="js-o${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-k="${k}">${star}<span class="js-t"><b>${title}</b><small>${sub}</small></span><i class="js-tick" aria-hidden="true">${icon('check')}</i></button>`;
     V.sheet({
-      title: isBook ? L(`تقرا ${t} معاهم؟`, `Read “${t}” with them?`, `تقرأ ${t} معهم؟`) : isCatch ? L('نكمّل إزاي؟', 'How shall we go on?', 'كيف نكمل؟') : L('أهلًا بيك في الحلقة 👋', 'Welcome to the circle 👋', 'أهلًا بك في الحلقة 👋'),
+      title: isMark ? L(`بقيت بتقرا ${t} معاهم — تبدأ منين؟`, `You're reading “${t}” with them — where do you start?`, `صرت تقرأ ${t} معهم — من أين تبدأ؟`) : isBook ? L(`تقرا ${t} معاهم؟`, `Read “${t}” with them?`, `تقرأ ${t} معهم؟`) : isCatch ? L('نكمّل إزاي؟', 'How shall we go on?', 'كيف نكمل؟') : L('أهلًا بيك في الحلقة 👋', 'Welcome to the circle 👋', 'أهلًا بك في الحلقة 👋'),
       cls: 'jsheet-s',
       html: `<div class="jsheet">
         <p class="js-lead">${lead}</p>
@@ -1124,6 +1129,9 @@
         <div class="row-btns end"><button class="btn big full js-go">${L('يلا بينا', "Let's go", 'هيا بنا')}</button></div>
       </div>`,
       onMount: (body, api) => {
+        let saved = false;
+        // the mark's join closed without «يلا بينا»: «على مهلي» as saved with the mark
+        if (isMark) api.onClose = () => !saved && V.joinedToast && V.joinedToast(b, 'slow');
         body.addEventListener('click', async (e) => {
           const o = e.target.closest('.js-o');
           if (o) {
@@ -1152,7 +1160,9 @@
             err.hidden = false;
             return;
           }
+          saved = true;
           api.close();
+          if (isMark && V.joinedToast) return V.joinedToast(b, k, k === 'slow' ? 0 : grp.n);
           U.toast(k === 'slow' ? L('تمام! من الأول على راحتك 📖', 'Done! From the start, at your pace 📖', 'تمّ! من البداية على راحتك 📖') : L(`تمام! إنت مع الحلقة من الورد ${L.num(grp.n)} 🎉`, `Done! You're with the circle from portion ${grp.n} 🎉`, `تمّ! أنت مع الحلقة من الورد ${L.num(grp.n)} 🎉`));
         });
       },
@@ -1229,7 +1239,8 @@
     const first = bh.late[0];
     const prog = D.prog(b.id);
     const startAt = G.openFor(b, { w: first, mode: 'portion', inTo: false }).p;
-    const past = startAt > first.to; // my place is already past it: go on from there
+    // my place is already past it, or well before it in a book I started (round 59): go on from there
+    const past = startAt > first.to || startAt < first.from;
     // what left the Today card lives here: the whole catch-up (pages and time), when two a day catch up, the small
     // step for today with its button, and «كمّل مع الحلقة من النهارده»
     const t = G.timeText(G.minutesFor(bh.pages));

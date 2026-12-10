@@ -1333,7 +1333,7 @@
       marking.set(bookId, Date.now());
     }
     placeToMark(bookId, w.to);
-    if (join) V.joinedToast(book);
+    if (join) V.joinedAfterMark(book, join); // the toast, or (past the first portion) how I start
     const outside = G.outMark(D.prog(bookId), wid); // part of it read outside the app: +20 only (round 44)
     const onTime = !outside && U.today() <= w.due;
     if (outside) someoneFirst = true; // no «first» line either
@@ -1397,7 +1397,7 @@
       });
       return Object.assign(o, join);
     });
-    if (join) V.joinedToast(book);
+    if (join) V.joinedAfterMark(book, join); // the toast, or (past the first portion) how I start
     if (!ws.length) return; // all of them were marked meanwhile (another device, a second tap)
     placeToMark(bookId, Math.max(...ws.map((w) => w.to)));
     U.confetti(1.3);
@@ -1576,7 +1576,7 @@
     } finally {
       marking.set(bookId, Date.now());
     }
-    if (join) V.joinedToast(book);
+    if (join) V.joinedAfterMark(book, join); // the toast, or (past the first portion) how I start
     if (snap) {
       for (const [k, x] of outUndos) if (Date.now() - x.at > 60000) outUndos.delete(k);
       outUndos.set(t, Object.assign({ bookId, day, t, at: Date.now() }, snap));

@@ -11,7 +11,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
 [ -z "${NODE_PATH:-}" ] && NODE_PATH="$(npm root -g)" && export NODE_PATH
 OUT="${OUT:-/tmp/naqra-e2e}"
 rm -rf "$OUT"; mkdir -p "$OUT"
-SUITES="${SUITES:-smoke reader ui heads notebook play young quests quests-safe offdays plan planedit shelf notes together focus goals native library goodreads me worm private book-hero ink ink-ui ink-tools wide-panel wide-size wide-keys wide-tools spread joiner home-books shift range book-order ink-share ink-news ink-others book-join invite-book leave-owner quests-pick quests-show place-keep place-heal outside markback autodone chat turn-btns pics pics-tab voice session usage where where-suspects where-sheets}"
+SUITES="${SUITES:-smoke reader ui heads notebook play young quests quests-safe offdays plan planedit shelf notes together focus goals native library goodreads me worm private book-hero ink ink-ui ink-tools wide-panel wide-size wide-keys wide-tools spread joiner home-books shift range book-order ink-share ink-news ink-others book-join invite-book leave-owner quests-pick quests-show place-keep place-heal open-late outside markback autodone chat turn-btns pics pics-tab voice session usage where where-suspects where-sheets}"
 export OUT
 one() {
   local s=$1 t0 rc

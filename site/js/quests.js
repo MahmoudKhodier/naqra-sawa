@@ -431,9 +431,11 @@
     const now = mp && !mp.rest && !longPortion(mp.w) ? mp : picked;
     if (!now) return false;
     const p = D.prog(now.b.id);
-    const seen = wirdIn(p, now.w.from, now.w.to);
+    // the portion the card names (round 59: a late joiner reading in an earlier portion counts that one's pages)
+    const cw = (now === mp && G.cardWird && G.cardWird(now.b, now.w)) || now.w;
+    const seen = wirdIn(p, cw.from, cw.to);
     o.ic = 'scroll';
-    o.need = now.w.to - now.w.from + 1;
+    o.need = cw.to - cw.from + 1;
     o.unit = 'p';
     // the portion picked this morning read through since then (pages read before today don't tick it)
     const pp = picked && D.prog(picked.b.id);
