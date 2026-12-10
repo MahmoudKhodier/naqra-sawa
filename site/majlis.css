@@ -149,3 +149,5 @@
 .circle-body > .takes .ncard .nc-who > small { order: 1; flex: none; }
 .circle-body > .takes .ncard .nc-who > .nc-top > .nc-ago { order: 2; margin-inline-start: auto; }
 .circle-body > .takes .ncard .nc-acts { margin-top: 0; }
+/* majlis-r3-4: an empty stream's star is the app's gold (the faint one nearly vanished on the card) */
+.circle-body.seg-chat .msgs > .empty .star8.faint { --c: var(--gold); --t: var(--gold-ink); }
