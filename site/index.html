@@ -6403,6 +6403,9 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
    icon, about 2:1), and its icon has a thin dark shadow so it reads on the shine */
 .badge8.tier2.got::before { background: linear-gradient(150deg, #e3e8f2, #a6b0c6 38%, #6f7a96 68%, #48526c); }
 .badge8.tier2.got .ic { filter: drop-shadow(0 1px 0 rgb(40 48 68 / .55)); }
+/* me-r3-6: dark: the stats chart's dates and its scale take the second ink (the third read dim on the dark card) */
+:root[data-theme="dark"] .mst-axis, :root[data-theme="dark"] .mst-chart > .mst-max { color: var(--ink2); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mst-axis, :root:not([data-theme="light"]) .mst-chart > .mst-max { color: var(--ink2); } }
 /* me-r3-7: «مكتبتي»'s header: ⋯ is the same 44px rounded-square tile as the blue «+» beside it (a circle beside a
    square), with the edge and a 2px lip; both centred on the title's line */
 .shelfpage > .shelf-head > .row-btns { align-items: center; gap: 8px; }
