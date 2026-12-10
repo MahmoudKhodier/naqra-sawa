@@ -159,7 +159,7 @@
         <small class="ss-err" id="ss-err" role="alert" hidden>${L('اللينك لازم يبدأ كده: <bdi>https://</bdi>', 'The link must start with <bdi>https://</bdi>', 'يجب أن يبدأ الرابط هكذا: <bdi>https://</bdi>')}</small>
         <label for="ss-w">${L('الورد', 'Portion', 'الورد')} <small class="muted">${L('(لو حابب)', '(optional)', '(اختياري)')}</small></label><select id="ss-w">${wOpts(book0)}</select>
         <label for="ss-note">${L('كلمة للحلقة', 'A note for the circle', 'كلمة للحلقة')} <small class="muted">${L('(لو حابب)', '(optional)', '(اختياري)')}</small></label><textarea id="ss-note" rows="2" maxlength="300" dir="auto" placeholder="${L('مثلًا: هنتكلم عن الفصل التاني', 'e.g. We’ll talk about chapter two', 'مثلًا: سنتحدث عن الفصل الثاني')}">${esc((old && old.note) || '')}</textarea>
-        <small class="ss-err" id="ss-ferr" role="alert" hidden>${L('الجلسة ماتحفظتش. اتأكد من النت وجرّب تاني — اللي كتبته لسه هنا.', "The session wasn't saved. Check your connection and try again — what you wrote is still here.", 'لم تُحفظ الجلسة. تأكد من اتصالك وحاول مجددًا — ما كتبته ما زال هنا.')}</small>
+        <small class="ss-err" id="ss-ferr" role="alert" hidden>${L('الجلسة ماتحفظتش. اتأكد من النت وجرّب تاني.', "The session wasn't saved. Check your connection and try again.", 'لم تُحفظ الجلسة. تأكد من اتصالك وحاول مجددًا.')}</small>
         <div class="row-btns foot">${old && Ss.on(old) ? `<button type="button" class="btn ghost danger" data-cx>${icon('close')}${L('الغي الجلسة', 'Cancel the session', 'ألغِ الجلسة')}</button>` : ''}<button class="btn" data-save>${icon('check')}${old ? L('احفظ', 'Save', 'احفظ') : L('اعمل الجلسة', 'Make the session', 'أنشئ الجلسة')}</button></div>
       </form>`,
       onMount: (body, api) => {
