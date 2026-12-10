@@ -4,7 +4,11 @@
  *   - without an order: Today's strip = the book due first in front, «بنقرأ دلوقتي» = newest first (as before);
  *   - the «رتّب» button beside «بنقرأ دلوقتي» opens the sheet; ↑ / ↓ move a book; «تمام» saves;
  *   - Today's strip, the card's default book and «بنقرأ دلوقتي» follow it; another member's order does not change;
- *   - a book added later goes at the end; «رجّع الترتيب العادي» forgets the order.
+ *   - a book added later goes at the end; «رجّع الترتيب العادي» forgets the order;
+ *   - hold and drag (2026-12-11): a 400ms touch hold lifts a card in «بنقرأ دلوقتي» (only there), a drag moves it,
+ *     letting go saves the same order (reload, Today and the widget follow); a tap opens the book, a swipe scrolls;
+ *     a second finger, Esc or the app going away put it back; 360px with the auto-scroll and reduced motion; a mouse
+ *     (6px drag, a click still opens) and the laptop's grid.
  *
  *   node tests/e2e/book-order.js          (pictures in tests/e2e/shots/book-order, or SHOTS_DIR)
  */
@@ -72,9 +76,10 @@ const reading = (p) => p.evaluate(() => [...[...document.querySelectorAll('.lib-
   const browser = await chromium.launch();
   let a, s, B1, B2, B3, B4, cid;
   const VP = { viewport: { width: 412, height: 915 }, deviceScaleFactor: 2 };
+  const VPT = Object.assign({ hasTouch: true, isMobile: true }, VP); // منى's phone has touch (hold and drag)
   try {
     await step('Three books: without an order Today puts the one due first in front, «كتبنا» the newest', async () => {
-      const A = await H.newUser(browser, env, 'bo-owner@test.local', VP);
+      const A = await H.newUser(browser, env, 'bo-owner@test.local', VPT);
       a = A.page;
       await a.fill('#cn-name', 'حلقة الترتيب');
       await a.click('#circle-new button');
@@ -98,6 +103,9 @@ const reading = (p) => p.evaluate(() => [...[...document.querySelectorAll('.lib-
       await a.click('#pl-form .row-btns.end > .btn:last-child');
       await a.waitForFunction(() => [...window.A.S.books.values()].some((x) => (x.wirds || []).length));
       B1 = await a.evaluate(() => [...window.A.S.books.keys()][0]);
+      // one book: nothing to drag
+      await go(a, 'books', '#screen .books .lib-now');
+      assert(!(await a.$('[data-bo-drag]')), 'one book can be dragged');
       cid = await a.evaluate(() => window.A.P.circle().id);
       // two more books copied from the first: B2 added later and due later, B3 newest and due first (late)
       [B2, B3] = await a.evaluate(async (id) => {
@@ -204,6 +212,218 @@ const reading = (p) => p.evaluate(() => [...[...document.querySelectorAll('.lib-
       assert(t[0] === B4, 'the book due first leads again: ' + t.join(','));
       assert((await a.evaluate(() => (window.A.Widget.primary() || {}).id)) === B4, 'the widget is back to the book due first');
       return t.join(',');
+    });
+
+    /* ---- «رتّب كتبك» by hold and drag (owner, 2026-12-11) ---- */
+    const cdp = await a.context().newCDPSession(a);
+    const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+    // the centres of «بنقرأ دلوقتي»'s cards, in the screen's terms
+    const cards = () => a.evaluate(() => [...document.querySelectorAll('.lib-now .rcards > .rcard')].map((c) => { const r = c.getBoundingClientRect(); return { id: c.dataset.go.slice(5), x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), top: Math.round(r.top), h: Math.round(r.height) }; }));
+    const lifted = () => a.evaluate(() => !!document.querySelector('.lib-now .rcard.bo-lift') && window.A.V.bookDrag());
+    const order = () => a.evaluate(() => ((window.A.S.priv || {}).bookOrder || []).join(','));
+    // a finger held on (x, y), then moved by dy in n steps; `mid` looks at the page before it lets go
+    const hold = async (x, y, dy, o = {}) => {
+      await touch('touchStart', [{ x, y }]);
+      await T(o.hold || 560);
+      const up = await lifted();
+      const n = o.n || 10;
+      for (let i = 1; i <= n; i++) {
+        await touch('touchMove', [{ x, y: Math.round(y + (dy * i) / n) }]);
+        await T(30);
+      }
+      if (o.stay) await T(o.stay);
+      const mid = o.mid ? await a.evaluate(o.mid) : null;
+      if (o.end !== false) await touch('touchEnd', []);
+      return { up, mid };
+    };
+    const books0 = async () => {
+      await go(a, 'books', '#screen .books .lib-now');
+      await a.evaluate(() => (document.scrollingElement.scrollTop = 0));
+      await T(200);
+    };
+
+    await step('Only «بنقرأ دلوقتي» drags; a touch hold of 400ms lifts a card, a drag moves it, letting go saves my order', async () => {
+      await books0();
+      const boxes = await a.evaluate(() => [...document.querySelectorAll('.rcards[data-bo-drag]')].map((x) => !!x.closest('.lib-now')));
+      assert(boxes.length === 1 && boxes[0], 'drag boxes: ' + JSON.stringify(boxes));
+      const c = await cards();
+      assert(c.length === 4, 'four cards: ' + c.length);
+      const before = c.map((x) => x.id);
+      const y0 = await a.evaluate(() => scrollY);
+      // the first card down past the third one
+      const { up, mid } = await hold(c[0].x, c[0].y, c[2].y - c[0].y + 12, {
+        mid: () => ({ sy: scrollY, lift: !!document.querySelector('.rcard.bo-lift'), sc: getComputedStyle(document.querySelector('.rcard.bo-lift')).scale, sh: getComputedStyle(document.querySelector('.rcard.bo-lift')).boxShadow, moved: [...document.querySelectorAll('.lib-now .rcards > .rcard:not(.bo-lift)')].map((x) => x.style.translate) }),
+      });
+      assert(up, 'the card did not lift after the hold');
+      assert(mid.lift && mid.sc !== 'none' && parseFloat(mid.sc) > 1 && /rgba?\(/.test(mid.sh), 'the lifted look: ' + JSON.stringify(mid));
+      assert(Math.abs(mid.sy - y0) < 2, 'the page scrolled under a lifted card: ' + mid.sy + ' vs ' + y0);
+      assert(mid.moved.filter((t) => t && !/^0px 0px$|^0px$/.test(t)).length === 2, 'the two cards it passed did not slide: ' + JSON.stringify(mid.moved));
+      const want = [before[1], before[2], before[0], before[3]];
+      await until(a, 'the order saved', (w) => ((window.A.S.priv || {}).bookOrder || []).slice(0, 4).join(',') === w, want.join(','));
+      await T(400);
+      assert((await a.evaluate(() => window.A.V.state.route)) === 'books', 'the lift opened the book');
+      assert(!(await a.$('.rcard.bo-lift')), 'a card stayed up');
+      const r = await reading(a);
+      assert(r.join(',') === want.join(','), '«كتبنا» after the drop: ' + r.join(','));
+      assert(await a.evaluate(() => [...document.querySelectorAll('.lib-now .rcards > .rcard')].every((x) => !x.style.translate)), 'a slide offset stayed');
+      await pic(a, '6-after-drag');
+      return want.join(',');
+    });
+
+    await step('The dragged order survives a reload; Today\'s strip and the widget follow', async () => {
+      const want = (await reading(a)).join(',');
+      await a.reload({ waitUntil: 'load' });
+      await a.waitForSelector('.shell #screen', { timeout: 20000 });
+      await a.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
+      await until(a, 'priv after reload', (w) => ((window.A.S.priv || {}).bookOrder || []).slice(0, 4).join(',') === w, want);
+      await books0();
+      assert((await reading(a)).join(',') === want, '«كتبنا» after a reload: ' + (await reading(a)).join(','));
+      await a.evaluate(() => window.A.U.store.del('homeBook:' + window.A.P.circle().id));
+      await go(a, 'home', '#screen .home .hb-tabs');
+      const t = await tabs(a);
+      assert(t.join(',') === want, 'Today follows the drag: ' + t.join(','));
+      assert((await a.evaluate(() => (window.A.Widget.primary() || {}).id)) === want.split(',')[0], 'the widget follows the drag');
+      return t.join(',');
+    });
+
+    await step('A short tap still opens the book; a vertical swipe scrolls and never lifts', async () => {
+      await books0();
+      let c = await cards();
+      const o0 = await order();
+      await touch('touchStart', [{ x: c[1].x, y: c[1].y }]);
+      await T(90);
+      await touch('touchEnd', []);
+      await until(a, 'the book opened', (id) => window.A.V.state.route === 'book-' + id, c[1].id);
+      // a short page: make room to scroll (a tall spacer under the list)
+      await books0();
+      await a.evaluate(() => { const s = document.createElement('div'); s.id = 'bo-spacer'; s.style.height = '1600px'; document.querySelector('#screen .books').appendChild(s); });
+      c = await cards();
+      const y0 = await a.evaluate(() => scrollY);
+      await touch('touchStart', [{ x: c[2].x, y: c[2].y }]);
+      for (let i = 1; i <= 10; i++) {
+        await T(25);
+        await touch('touchMove', [{ x: c[2].x, y: c[2].y - i * 24 }]);
+      }
+      await T(600); // past the hold time, the finger still down
+      const up = await lifted();
+      await touch('touchEnd', []);
+      await T(500);
+      const y1 = await a.evaluate(() => scrollY);
+      assert(!up, 'a swipe lifted a card');
+      assert(y1 > y0 + 40, 'the page did not scroll: ' + y0 + ' → ' + y1);
+      assert((await order()) === o0, 'a swipe changed the order');
+      assert((await a.evaluate(() => window.A.V.state.route)) === 'books', 'a swipe opened a book');
+      await a.evaluate(() => { const s = document.getElementById('bo-spacer'); if (s) s.remove(); });
+      return `scrolled ${y1 - y0}px`;
+    });
+
+    await step('Cancel puts it back: a second finger, Esc, the app going away', async () => {
+      await books0();
+      const o0 = await order();
+      const r0 = (await reading(a)).join(',');
+      let c = await cards();
+      // a second finger
+      await hold(c[0].x, c[0].y, c[2].y - c[0].y + 12, { end: false });
+      assert(await lifted(), 'not lifted (second finger)');
+      await touch('touchStart', [{ x: c[0].x, y: c[2].y + 12 }, { x: c[0].x - 60, y: c[3].y }]);
+      await T(50);
+      await touch('touchEnd', []);
+      await T(400);
+      assert(!(await lifted()) && (await order()) === o0 && (await reading(a)).join(',') === r0, 'a second finger did not put it back');
+      // Esc
+      c = await cards();
+      await hold(c[0].x, c[0].y, c[3].y - c[0].y, { end: false });
+      assert(await lifted(), 'not lifted (Esc)');
+      await a.keyboard.press('Escape');
+      await T(100);
+      await touch('touchEnd', []);
+      await T(400);
+      assert((await order()) === o0 && (await reading(a)).join(',') === r0, 'Esc did not put it back');
+      assert((await a.evaluate(() => window.A.V.state.route)) === 'books', 'Esc left «كتبنا»');
+      // the app going to the background
+      c = await cards();
+      await hold(c[1].x, c[1].y, c[3].y - c[1].y, { end: false });
+      assert(await lifted(), 'not lifted (hidden)');
+      await a.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        delete document.hidden;
+      });
+      await T(100);
+      await touch('touchEnd', []);
+      await T(400);
+      assert(!(await lifted()) && (await order()) === o0 && (await reading(a)).join(',') === r0, 'going away did not put it back');
+      assert(await a.evaluate(() => [...document.querySelectorAll('.lib-now .rcards > .rcard')].every((x) => !x.style.translate)), 'a slide offset stayed');
+    });
+
+    await step('360px wide: the drag works, the page scrolls by itself near the tab bar, reduced motion slides nothing', async () => {
+      await a.setViewportSize({ width: 360, height: 560 });
+      await a.emulateMedia({ reducedMotion: 'reduce' });
+      await books0();
+      const sw = await a.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth + 1);
+      assert(sw, 'the page is wider than 360');
+      let c = await cards();
+      const before = c.map((x) => x.id);
+      // to the bottom edge (over the tab bar) and wait: the page scrolls by itself
+      const y0 = await a.evaluate(() => scrollY);
+      const edge = await a.evaluate(() => innerHeight - 30);
+      const { up, mid } = await hold(c[0].x, c[0].y, edge - c[0].y, { stay: 700, end: false, mid: () => ({ sy: scrollY, tr: getComputedStyle(document.querySelector('.lib-now .rcard:not(.bo-lift)')).transitionDuration }) });
+      assert(up, 'not lifted at 360');
+      assert(mid.sy > y0 + 20, 'no auto-scroll near the bottom: ' + y0 + ' → ' + mid.sy);
+      assert(mid.tr.split(",").every((d) => parseFloat(d) < 0.01), 'slides with reduced motion: ' + mid.tr);
+      await touch('touchEnd', []);
+      await until(a, 'saved at 360', (id) => { const o = (window.A.S.priv || {}).bookOrder || []; return o.indexOf(id) > 0; }, before[0]);
+      await T(300);
+      const r = await reading(a);
+      assert(r[r.length - 1] === before[0], 'the card did not go to the end: ' + r.join(','));
+      await a.evaluate(() => (document.scrollingElement.scrollTop = 0));
+      await T(200);
+      await pic(a, '7-360');
+      await a.emulateMedia({ reducedMotion: 'no-preference' });
+      await a.setViewportSize(VPT.viewport);
+      return r.join(',');
+    });
+
+    await step('A mouse: press and drag 6px lifts, letting go saves and opens nothing; a click still opens the book', async () => {
+      await books0();
+      let c = await cards();
+      const before = c.map((x) => x.id);
+      await a.mouse.move(c[3].x, c[3].y);
+      await a.mouse.down();
+      await a.mouse.move(c[3].x, c[3].y - 10, { steps: 2 });
+      assert(await lifted(), 'a 10px mouse drag did not lift');
+      await a.mouse.move(c[3].x, c[0].y - 12, { steps: 12 });
+      await a.mouse.up();
+      const want = [before[3], before[0], before[1], before[2]];
+      await until(a, 'the mouse order saved', (w) => ((window.A.S.priv || {}).bookOrder || []).slice(0, 4).join(',') === w, want.join(','));
+      await T(400);
+      assert((await a.evaluate(() => window.A.V.state.route)) === 'books', 'the mouse drag opened the book');
+      assert((await reading(a)).join(',') === want.join(','), '«كتبنا» after the mouse: ' + (await reading(a)).join(','));
+      // a little wobble under 6px is still a click
+      c = await cards();
+      await a.mouse.move(c[2].x, c[2].y);
+      await a.mouse.down();
+      await a.mouse.move(c[2].x + 3, c[2].y + 2);
+      await a.mouse.up();
+      await until(a, 'a click opened the book', (id) => window.A.V.state.route === 'book-' + id, c[2].id);
+      // laptop: the cards in a grid; drag the first onto the second place
+      await a.setViewportSize({ width: 1280, height: 800 });
+      await books0();
+      c = await cards();
+      const grid = await a.evaluate(() => getComputedStyle(document.querySelector('.lib-now .rcards')).display === 'grid');
+      if (grid) {
+        const ids = c.map((x) => x.id);
+        await a.mouse.move(c[0].x, c[0].y);
+        await a.mouse.down();
+        await a.mouse.move(c[1].x, c[1].y, { steps: 12 });
+        await a.mouse.up();
+        const w2 = [ids[1], ids[0], ids[2], ids[3]];
+        await until(a, 'the grid order saved', (w) => ((window.A.S.priv || {}).bookOrder || []).slice(0, 4).join(',') === w, w2.join(','));
+        await T(400);
+        await pic(a, '8-laptop');
+      }
+      await a.setViewportSize(VPT.viewport);
+      return grid ? 'grid too' : 'no grid at 1280';
     });
 
     await step('The sheet in dark', async () => {
