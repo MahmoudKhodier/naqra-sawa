@@ -5702,10 +5702,6 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
    each other (two ragged lines of 3 + 4 before); a column narrows to its longest word only when a phone is too narrow */
 .race .rc-key { display: grid; grid-template-columns: repeat(4, minmax(min-content, max-content)); gap: 0 12px; justify-content: start; }
 .race .rc-key > span { margin-inline-end: 0; white-space: normal; }
-/* today-r2-7: quests sheet: an unfilled track keeps the race's edge (it faded into the white row); the chest's day
-   squares come after «الكبير +١٠٠ XP», so they read as its days, and an empty square has the same edge */
-.card.quests .q-go .bar { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink3) 70%, var(--card)); }
-.chest:not(.ready) .q-dots i:not(.on) { background: var(--bg2); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink3) 55%, var(--card)); }
 /* today-r2-8: dark: Today's main card is one step lighter than the cards under it, with a faint top highlight (its
    shadow is lost on the dark page, so the three cards looked like one surface); the edge stays */
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .card.hero { --card: #1e2230; background: var(--card); box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), var(--shadow); } }
@@ -6650,13 +6646,6 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 .hero .wbar .wb-fill { min-width: 10px; }
 .hero .wbar:not(.full) .wb-fill { background: var(--lapis); }
 .hero > .wbar { padding-top: 14px; gap: 10px; }
-/* today-r4-5: quests sheet: «يوم ١ من ٥» after the big chest's squares (12px, the second ink), so the five squares
-   say what they count (squares 4px apart, 8px between the three, so it fits one line at 390px); «+١٠٠ XP» isolated 5px
-   from «الكبير»; on a narrower phone the caption drops under them */
-.chest .q-week { flex-wrap: wrap; row-gap: 2px; column-gap: 8px; }
-.chest .q-dots { gap: 4px; }
-.chest .q-dots + .q-wk-n { font-size: 12px; font-weight: 500; color: var(--ink2); margin: 0; }
-.chest .q-big .q-big-xp { margin-inline-start: 5px; unicode-bidi: isolate; }
 /* today-r4-8: «الجديد ليك»: «و» between two bold names sits a little apart from the first (they ran together), and a
    short book title stays whole on one line («رحلة في / عالم الكتب» broke inside its «») */
 .inbox .ib-and { margin-inline-start: .14em; }

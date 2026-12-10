@@ -1443,14 +1443,9 @@
     // what they count («يومين من ٥»); the squares' label already reads it out, so the caption is hidden from it
     // climb 52 r6: two lines: «صندوق النهارده +٣٠ XP», then the squares and one pill «الكبير +١٠٠ XP» (the squares say
     // the days, read aloud as «١ من ٥ أيام»; no «يوم واحد من ٥» caption)
-    // today-r2-7: the pill first, then its squares: «الكبير +١٠٠ XP ■□□□□» reads as the big chest's own days (the
-    // squares came first and their link to «الكبير» was a guess); still no caption
     const weekT = wk >= bigN
       ? L('✓ الصندوق الكبير اتفتح', '✓ Big chest opened', '✓ فُتح الصندوق الكبير')
-      : `<i class="chest-xp q-big">${icon('gift')}${L('الكبير', 'Big', 'الكبير')}<bdi class="q-big-xp">${L.xp(G.XP.bigChest)}</bdi></i>`;
-    // today-r4-5: the squares say what they count after them («يوم ١ من ٥», read aloud by their own label already);
-    // «+١٠٠ XP» is isolated with a gap from «الكبير» (they ran together in Arabic)
-    const wkN = wk < bigN ? `<span class="q-wk-n" aria-hidden="true">${L(`يوم ${L.of(wk, bigN)}`, `Day ${wk} of ${bigN}`, `يوم ${L.of(wk, bigN)}`)}</span>` : '';
+      : `<i class="chest-xp q-big">${icon('gift')}${L(`الكبير ${L.xp(G.XP.bigChest)}`, `Big ${L.xp(G.XP.bigChest)}`, `الكبير ${L.xp(G.XP.bigChest)}`)}</i>`;
     return `<section class="card quests${all ? ' complete' : ''}">
       <header><h3>${L('مهام النهارده', "Today's quests", 'مهام اليوم')}</h3><span class="q-n">${L.of(n, q.length)}</span><span class="muted sm q-reset">${L(`بتتجدد بعد ${L.count(hrs, 'hour')}`, `Resets in ${L.count(hrs, 'hour')}`, `تتجدد بعد ${L.count(hrs, 'hour')}`)}</span></header>
       ${G.offToday() ? `<p class="q-off">🌴 ${L('النهارده إجازة — المهام على راحتك', "Day off today — quests if you like", 'اليوم إجازة — المهام اختيارية')}</p>` : ''}
@@ -1458,7 +1453,7 @@
       <button class="chest${all ? ' ready' : ''}${opened ? ' opened' : ''}" data-act="chest" ${all && !opened ? '' : 'disabled'} aria-label="${L('صندوق المكافأة', 'Reward chest')}">
         <span class="chest-ic">${icon('chest')}</span>
         <span class="chest-t"><span class="chest-h"><b>${opened ? L('الصندوق اتفتح النهارده', 'Chest opened today', 'فُتح الصندوق اليوم') : all ? L('افتح الصندوق!', 'Open the chest!') : L('صندوق النهارده', "Today's chest", 'صندوق اليوم')} <i class="chest-xp">${opened ? '✓ ' : ''}${L.xp(G.XP.quests)}</i></b></span>
-          <small class="q-week"><span>${weekT}</span><span class="q-dots" role="img" aria-label="${L(`${L.of(wk, bigN)} أيام`, `${wk} of ${bigN} days`, `${L.of(wk, bigN)} أيام`)}">${dots}</span>${wkN}</small></span>
+          <small class="q-week"><span class="q-dots" role="img" aria-label="${L(`${L.of(wk, bigN)} أيام`, `${wk} of ${bigN} days`, `${L.of(wk, bigN)} أيام`)}">${dots}</span><span>${weekT}</span></small></span>
       </button>
     </section>`;
   }
