@@ -5702,9 +5702,6 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
    each other (two ragged lines of 3 + 4 before); a column narrows to its longest word only when a phone is too narrow */
 .race .rc-key { display: grid; grid-template-columns: repeat(4, minmax(min-content, max-content)); gap: 0 12px; justify-content: start; }
 .race .rc-key > span { margin-inline-end: 0; white-space: normal; }
-/* today-r2-6: «الأوراد كلها»: the «الأول» star sits closer to its own dot, a touch smaller (it touched the next
-   column's ring) */
-.rc-mx .rc-mx-c.fst::after { top: -5px; inset-inline-end: -2px; width: 9px; height: 9px; }
 /* today-r2-7: quests sheet: an unfilled track keeps the race's edge (it faded into the white row); the chest's day
    squares come after «الكبير +١٠٠ XP», so they read as its days, and an empty square has the same edge */
 .card.quests .q-go .bar { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink3) 70%, var(--card)); }
@@ -6663,10 +6660,6 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 .chest .q-dots { gap: 4px; }
 .chest .q-dots + .q-wk-n { font-size: 12px; font-weight: 500; color: var(--ink2); margin: 0; }
 .chest .q-big .q-big-xp { margin-inline-start: 5px; unicode-bidi: isolate; }
-/* today-r4-6: «الأوراد كلها»: rows 9px apart (were 6), so a ★ on a dot clears the row above and stays inside «إنت»'s
-   band; my band reaches 4px past the dots (was 3). Columns keep their step, so as many portions fit as before */
-.race .rc-mx { row-gap: 9px; }
-.race .rc-mx-me { inset-block: -4px; }
 /* today-r4-8: «الجديد ليك»: «و» between two bold names sits a little apart from the first (they ran together), and a
    short book title stays whole on one line («رحلة في / عالم الكتب» broke inside its «») */
 .inbox .ib-and { margin-inline-start: .14em; }
