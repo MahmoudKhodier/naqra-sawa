@@ -66,7 +66,7 @@
     const invited = !!U.store.get('pendingJoin', null);
     paint(shell(`
       <h1>${L('نقرأ سوا', 'Read Together')}</h1>
-      <small class="eyebrow">${invited ? L('عندك دعوة لحلقة قراية', 'An invitation to a reading circle', 'لديك دعوة إلى حلقة قراءة') : L('حلقة قراية لصحابك وعيلتك', 'A reading circle for friends and family', 'حلقة قراءة لأصدقائك وعائلتك')}</small>
+      <small class="eyebrow">${invited ? L('عندك دعوة لحلقة قراية 🎉', 'You have an invitation to a reading circle 🎉', 'لديك دعوة إلى حلقة قراءة 🎉') : L('حلقة قراية لصحابك وعيلتك', 'A reading circle for friends and family', 'حلقة قراءة لأصدقائك وعائلتك')}</small>
       ${state.sent
         ? `<p class="lead">${L('بعتنا الكود على', 'Code sent to', 'أرسلنا الرمز إلى')} <b class="ob-mail" dir="ltr">${esc(state.email)}</b></p>
           <form id="auth-code" class="ob-form">
@@ -290,7 +290,7 @@
   Auth.joinRetry = () => {
     const mine = (U.store.get('circles:' + Auth.uid, null) || []).length;
     app().innerHTML = shell(`<div class="join-retry">
-      <small class="eyebrow">${L('عندك دعوة لحلقة قراية', 'An invitation to a reading circle', 'لديك دعوة إلى حلقة قراءة')}</small>
+      <small class="eyebrow">${L('عندك دعوة لحلقة قراية 🎉', 'You have an invitation to a reading circle 🎉', 'لديك دعوة إلى حلقة قراءة 🎉')}</small>
       <h1>${L('مفيش نت', 'No connection', 'لا يوجد اتصال')}</h1>
       <p class="lead">${L('الدعوة لسه محفوظة.', 'Your invite is kept.', 'دعوتك محفوظة.')}</p>
       <div class="row-btns end">${mine ? `<button type="button" class="btn ghost" data-auth="join-later">${L('بعدين', 'Later', 'لاحقًا')}</button>` : ''}${retryBtn('btn')}</div>
