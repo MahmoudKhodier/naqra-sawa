@@ -1350,10 +1350,10 @@
       const txt = inGroup && p.kind === 'cheer' && p.why !== 'done'
         ? `<bdi>${esc(D.name(p.from))}</bdi>`
         : p.kind === 'cheer' && p.why === 'done'
-          ? L(`تهنئة من ${esc(D.name(p.from))}${w ? ` على الورد ${L.num(w.n)}` : ''}`, `<bdi>${esc(D.name(p.from))}</bdi> congratulates you${w ? ` on portion ${w.n}` : ''}`, `تهنئة من ${esc(D.name(p.from))}${w ? ` على الورد ${L.num(w.n)}` : ''}`)
+          ? L(`تهنئة من ${esc(D.name(p.from))}${w ? ` على الورد ${L.num(w.n)}` : ''} 🎉`, `<bdi>${esc(D.name(p.from))}</bdi> congratulates you${w ? ` on portion ${w.n}` : ''} 🎉`, `تهنئة من ${esc(D.name(p.from))}${w ? ` على الورد ${L.num(w.n)}` : ''} 🎉`)
           : p.kind === 'cheer'
           ? L(`تشجيع من ${esc(D.name(p.from))}`, `${esc(D.name(p.from))} is cheering you on`, `تشجيع من ${esc(D.name(p.from))}`)
-          : L(`تذكير من ${esc(D.name(p.from))} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراية'}`, `${esc(D.name(p.from))} nudged you${w ? ` about portion ${w.n}` : ''}`, `تذكير من ${esc(D.name(p.from))} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراءة'}`);
+          : L(`تذكير من ${esc(D.name(p.from))} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراية'} 👋`, `${esc(D.name(p.from))} nudged you${w ? ` about portion ${w.n}` : ''} 👋`, `تذكير من ${esc(D.name(p.from))} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراءة'} 👋`);
       return `<div class="poke ${p.kind}">${D.avatar(p.from, 'sm')}<span class="pk-t"><b>${txt}</b><small>${L.ago(p.at)}</small></span>
           ${p.kind === 'poke' && b ? `<button class="pill lapis pk-back" data-act="read" data-b="${esc(b.id)}">${L('اقرأ', 'Read')}</button>` : D.canWrite() ? `<button class="pill lapis pk-back" data-act="poke" data-to="${esc(p.from)}" data-kind="cheer">${L('ردّ 👏', 'Cheer back', 'ردّ 👏')}</button>` : ''}
           <button class="ib sm" data-act="dismiss-poke" data-id="${esc(p.id)}" aria-label="${L('إخفاء', 'Dismiss')}">${icon('close')}</button></div>`;
@@ -1365,7 +1365,7 @@
     const nm = from.map((u) => esc(D.name(u)));
     const names = nm.length > 3 ? L(`${nm.slice(0, 2).join('، ')} و${L.num(nm.length - 2)} كمان`, `${nm.slice(0, 2).join(', ')} and ${nm.length - 2} more`, `${nm.slice(0, 2).join('، ')} و${L.num(nm.length - 2)} غيرهم`) : nm.length > 1 ? nm.slice(0, -1).join(L('، ', ', ')) + L(' و', ' and ') + nm[nm.length - 1] : nm[0];
     const kinds = new Set(ps.map((p) => p.kind));
-    const kind = kinds.size > 1 ? L('تشجيع وتذكير', 'Cheers and nudges', 'تشجيع وتذكير') : kinds.has('cheer') ? L(`${L.num(ps.length)} تشجيع`, `${ps.length} cheers`, `${L.num(ps.length)} تشجيعات`) : L('تذكير بالقراية', 'Nudges to read', 'تذكير بالقراءة');
+    const kind = kinds.size > 1 ? L('تشجيع وتذكير 👏', 'Cheers and nudges 👏', 'تشجيع وتذكير 👏') : kinds.has('cheer') ? L(`${L.num(ps.length)} تشجيع 👏`, `${ps.length} cheers 👏`, `${L.num(ps.length)} تشجيعات 👏`) : L('تذكير بالقراية 👋', 'Nudges to read 👋', 'تذكير بالقراءة 👋');
     // Open: the rows take the summary's place (nothing said twice), in one card, with a line to fold them back.
     // climb 52 r6: what they are is said once, in a head row that also folds them (its chevron, where «اطويهم» was
     // in the foot); the rows stay a face, a name and a time; the foot holds only «ردّ على الكل»
