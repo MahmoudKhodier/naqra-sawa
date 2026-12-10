@@ -283,6 +283,13 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .nc-pinl .ic { width: 15px; height: 15px; }
 .ncard header:has(> .nc-pinl) > .nc-who { flex: 0 1 auto; }
 .ncard.is-pinned { border: 1.5px solid color-mix(in srgb, var(--gold) 55%, var(--line)); background: color-mix(in srgb, var(--gold) 6%, var(--card)); }
+/* circle-r3-8: a pinned card keeps its kind's stripe like every note card, and the time at the far end of the name's
+   line as the others; «متثبّت» moves to the far end of the kind / page line under it */
+.ncard.is-pinned { border-inline-start: 4px solid var(--kc); }
+.ncard header:has(> .nc-pinl) { position: relative; }
+.ncard header:has(> .nc-pinl) > .nc-who { flex: 1 1 auto; }
+.ncard header:has(> .nc-pinl) .nc-l2 { padding-inline-end: 88px; }
+.ncard header > .nc-pinl { position: absolute; inset-inline-end: 0; bottom: 0; }
 .en-btns { align-items: center; }
 .en-btns .sp-grow { flex: 1; }
 .btn.danger { color: var(--rubric-t); border-color: color-mix(in srgb, var(--rubric) 35%, var(--line)); }
