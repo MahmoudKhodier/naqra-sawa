@@ -5705,6 +5705,9 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 /* first-r7-10: the celebrations' last button sits 12px higher above the screen's foot (its lip was about 14px from the
    edge) */
 .sheet.moment .celeb { padding-bottom: 12px; }
+/* sheets-r3-7: the celebrations' big star sits in a soft gold glow that follows its points (as the chest's box glows),
+   so the moment reads as a reward and not a plain sheet with a badge on it */
+.sheet.moment .celeb > .star8.huge { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--gold) 45%, transparent)) drop-shadow(0 0 36px color-mix(in srgb, var(--gold) 30%, transparent)); }
 /* first-r7-11: the opened chest's glow is shorter (24px, was 40) and the chest 24px under the sheet's top, so the glow
    fades out whole (the sheet's scrolling body cut it with a straight edge above and at the sides) */
 .sheet.moment .celeb .chest-open { margin-top: 24px; box-shadow: 0 0 24px 2px color-mix(in srgb, var(--gold) 45%, transparent); }
