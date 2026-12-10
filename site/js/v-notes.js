@@ -30,7 +30,7 @@
       title: L(`صفحة ${L.num(ctx.page)}`, `Page ${ctx.page}`),
       html: `${ctx.crop ? `<div class="crop-prev"><img src="${esc(ctx.crop)}" alt=""></div>` : `<div class="pin-prev">${icon('pin')}<span>${L('ملاحظة مثبّتة على الصفحة', 'A note pinned to the page')}</span></div>`}
         <div class="seg-pick" role="radiogroup" id="nk-kinds">${KINDS.map((k) => `<button type="button" class="sp${k === kind ? ' on' : ''}" data-kind="${k}" role="radio" aria-checked="${k === kind}">${icon(KIND_IC[k])}<span>${V.kindLabel(k)}</span></button>`).join('')}</div>
-        <div class="colors" id="nk-colors" ${hasRect ? '' : 'hidden'}>${A.R.COLORS.map((c) => `<button type="button" class="cdot${c === color ? ' on' : ''}" data-color="${c}" style="--c:${c}" aria-label="${c}"></button>`).join('')}</div>
+        <div class="colors" id="nk-colors" role="group" aria-label="${L('لون التظليل', 'Highlight colour', 'لون التظليل')}" ${hasRect ? '' : 'hidden'}><span class="cl-l" aria-hidden="true">${L('لون التظليل', 'Highlight colour', 'لون التظليل')}</span>${A.R.COLORS.map((c) => `<button type="button" class="cdot${c === color ? ' on' : ''}" data-color="${c}" style="--c:${c}" aria-label="${c}"></button>`).join('')}</div>
         <textarea id="nk-text" rows="3" dir="auto" maxlength="${U.MAX.note}" placeholder="${L('اكتب تعليقك أو سؤالك… (اختياري للتظليل)', 'Write your comment or question… (optional for highlights)')}"></textarea>
         ${ctx.onlyMe ? `<p class="rd-onlyme">${icon('lock')}<span>${L('ليك لوحدك، زي الكتاب', 'Only yours, like the book', 'لك وحدك، مثل الكتاب')}</span></p>` : `<div class="vis" role="radiogroup">
           <button type="button" class="sp on" data-vis="all">${icon('users')}<span>${L('للحلقة كلها', 'Whole circle')}</span></button>
@@ -161,7 +161,7 @@
       title: L('عدّل الملاحظة', 'Edit note'),
       html: `${n.crop ? `<div class="crop-prev"><img src="${esc(n.crop)}" alt=""></div>` : ''}
         <div class="seg-pick" role="radiogroup">${KINDS.map((k) => `<button type="button" class="sp${k === kind ? ' on' : ''}" data-kind="${k}" role="radio" aria-checked="${k === kind}">${icon(KIND_IC[k])}<span>${V.kindLabel(k)}</span></button>`).join('')}</div>
-        <div class="colors" role="group" aria-label="${L('لون التظليل', 'Highlight colour', 'لون التظليل')}" ${hasRect ? '' : 'hidden'}>${A.R.COLORS.map((c) => `<button type="button" class="cdot${c === color ? ' on' : ''}" data-color="${c}" style="--c:${c}" aria-label="${c}"></button>`).join('')}</div>
+        <div class="colors" role="group" aria-label="${L('لون التظليل', 'Highlight colour', 'لون التظليل')}" ${hasRect ? '' : 'hidden'}><span class="cl-l" aria-hidden="true">${L('لون التظليل', 'Highlight colour', 'لون التظليل')}</span>${A.R.COLORS.map((c) => `<button type="button" class="cdot${c === color ? ' on' : ''}" data-color="${c}" style="--c:${c}" aria-label="${c}"></button>`).join('')}</div>
         <textarea id="en-text" rows="5" dir="auto" maxlength="${U.MAX.note}">${esc(n.text || '')}</textarea>
         ${onlyMeBook ? '' : `<div class="vis" role="radiogroup" aria-label="${L('مين يشوفها', 'Who sees it', 'من يراها')}">
           <button type="button" class="sp${priv ? '' : ' on'}" data-vis="all" role="radio" aria-checked="${!priv}">${icon('users')}<span>${L('للحلقة كلها', 'Whole circle')}</span></button>
