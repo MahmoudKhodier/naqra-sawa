@@ -306,7 +306,7 @@
         <div class="nt-acts">
           <div class="nt-main">
           ${!n.priv && V.rxPill ? V.rxPill('note', n.id) : ''}
-          ${!n.priv && D.canWrite() ? `<button class="pill nt-reply" data-replyto>${icon('chat')}<span>${L('ردّ', 'Reply', 'ردّ')}${rs.length ? ` <i>${L.num(rs.length)}</i>` : ''}</span></button>` : ''}
+          ${!n.priv && D.canWrite() ? `<button class="pill nt-reply" data-replyto>${icon('chat')}<span>${rs.length && L.lang() === 'en' ? `<i>${rs.length}</i> ${rs.length === 1 ? 'reply' : 'replies'}` : `${L('ردّ', 'Reply', 'ردّ')}${rs.length ? ` <i>${L.num(rs.length)}</i>` : ''}`}</span></button>` : ''}
           ${book && n.page ? (() => {
             // the reader open on the note's own page: the button shows where the note is (its mark flashes); the pin,
             // as on the note card's page button (notes-r5-2)
