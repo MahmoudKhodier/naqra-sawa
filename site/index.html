@@ -3335,6 +3335,12 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 /* 25 things: five even rows in the sheet (a short screen gets a smaller character and tiles, so more of them show);
    the members' strip slides, and fades at the edge where more things are (as .chips.scroll) */
 @media (max-height: 720px) { .ts .ts-to .pl-st { width: 80px; height: 80px; } .ts .ti { min-height: 88px; padding-top: 6px; } }
+/* circle-r3-4: every tile the same height with its price on one baseline at the foot (a two-line name pushed it down);
+   the pranks' heading in the game layer's gold, not the danger red */
+.ts .ti { height: 104px; min-height: 0; grid-template-rows: auto 1fr auto; align-content: stretch; }
+.ts .ti > small { align-self: end; }
+.ts-g.sad .ts-h { color: var(--gold-t); }
+@media (max-height: 720px) { .ts .ti { height: 96px; } }
 .playc :is(.throw-items, .throw-friends.many) { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); }
 [dir="rtl"] .playc :is(.throw-items, .throw-friends.many) { -webkit-mask-image: linear-gradient(to left, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); mask-image: linear-gradient(to left, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); }
 @supports (animation-timeline: scroll()) { .playc :is(.throw-items, .throw-friends.many) { animation: x-fade linear both; animation-timeline: scroll(self inline); } }
