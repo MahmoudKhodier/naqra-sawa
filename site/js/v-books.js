@@ -1496,6 +1496,7 @@
     try {
       await D.update(`books/${b.id}`, Object.assign({ wirds: ws }, rng ? { range: { from: what.from, to: what.to } } : {}));
     } catch (e) {
+      D.notSaved(e); // a refusal already said why (handleWriteError); a lost save says «النت» once
       return false;
     }
     if (what && what.k && A.Use) A.Use.hit('plan.' + what.k); // plan.shift / range / pages / extend / gap / replan (others dropped)

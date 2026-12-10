@@ -422,7 +422,23 @@
   U.toast = (html, kind = '') => {
     if (A.R && A.R.hold && A.R.hold(html, kind)) return; // a focus session in the reader keeps it for later
     const last = toastQ[toastQ.length - 1] || toastOn;
-    if (last && last.html === html) return;
+    if (last && last.html === html) {
+      // the same message again (a second refusal a moment later): the one on screen stays up longer and nudges, so
+      // an answer to a new tap is never silent; one already going away (or taken off the page) shows again
+      if (last !== toastOn) return;
+      if (!last.done && last.el && last.el.isConnected) {
+        clearTimeout(last.timer);
+        last.timer = setTimeout(last.end, last.kind === 'warn' ? 4200 : 3000);
+        last.el.classList.remove('again');
+        void last.el.offsetWidth;
+        last.el.classList.add('again');
+        return;
+      }
+      if (!last.done && last.el && !last.el.isConnected) {
+        last.cut = true;
+        last.end();
+      }
+    }
     const now = kind === 'warn' || Date.now() - tappedAt < 1200;
     const t = { html, kind, tap: now ? tappedAt || 1 : 0 };
     if (now) {

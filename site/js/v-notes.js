@@ -508,7 +508,7 @@
   const savePins = async (fn) => {
     const c = S.circle || {};
     const pins = fn(pinsNow()).slice(-3);
-    await D.set('meta/circle', Object.assign({}, V.clean(c), { pins })).catch(() => U.toast(L('ماتحفظش. اتأكد من النت وجرّب تاني.', "Didn't save. Check your connection and try again.", 'لم يُحفظ. تأكد من الاتصال وحاول مجددًا.'), 'warn'));
+    await D.set('meta/circle', Object.assign({}, V.clean(c), { pins })).catch((e) => D.notSaved(e));
   };
   V.pinMenu = (n) => {
     if (!V.canPin()) return;

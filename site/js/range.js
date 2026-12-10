@@ -303,7 +303,7 @@
           if (!r) return;
           const what = { k: 'range', from: F, to: T, from0: sp.set ? sp.from : 0, to0: sp.set ? sp.to : 0, gone: r.gone.length, add: r.added.length, cut: r.changed.length };
           const ok2 = await V.savePlan(b, r.out, what, L(`الكتاب بقى من ص ${L.num(F)} لحد ص ${L.num(T)}`, `The book now runs p. ${F}–${T}`, `صار الكتاب من ص ${L.num(F)} إلى ص ${L.num(T)}`));
-          if (!ok2) U.toast(L('ماتحفظش. اتأكد من النت وجرّب تاني.', "Didn't save. Check your connection and try again.", 'لم يُحفظ. تأكد من الاتصال وحاول مجددًا.'), 'warn');
+          if (!ok2) return; // V.savePlan said why
         });
       },
     });
@@ -316,7 +316,7 @@
     try {
       await D.update(D.myBookPath(b.id), { range: { from: F, to: T } });
     } catch (e) {
-      return U.toast(L('ماتحفظش. اتأكد من النت وجرّب تاني.', "Didn't save. Check your connection and try again.", 'لم يُحفظ. تأكد من الاتصال وحاول مجددًا.'), 'warn');
+      return D.notSaved(e);
     }
     undoMine = { b: b.id, prev, at: Date.now() };
     U.chime('ok');

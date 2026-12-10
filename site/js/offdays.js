@@ -102,7 +102,7 @@
     try {
       await D.set('meta/circle', nc);
     } catch (e) {
-      return U.toast(L('ماتحفظش. اتأكد من النت وجرّب تاني.', "Didn't save. Check your connection and try again.", 'لم يُحفظ. تأكد من الاتصال وحاول مجددًا.'), 'warn');
+      return D.notSaved(e); // a refusal already said why (handleWriteError); only a lost save says «النت»
     }
     let moved = 0;
     for (const b of S.books.values()) {
@@ -130,7 +130,7 @@
     try {
       await D.update(`books/${b.id}`, Object.assign({ off: next }, r ? { wirds: r } : {}));
     } catch (e) {
-      return U.toast(L('ماتحفظش. اتأكد من النت وجرّب تاني.', "Didn't save. Check your connection and try again.", 'لم يُحفظ. تأكد من الاتصال وحاول مجددًا.'), 'warn');
+      return D.notSaved(e); // a refusal already said why (handleWriteError); only a lost save says «النت»
     }
     // a plan line for older apps (see Off.text); this app reads `what` as the book's day off
     const n = { by: S.me, at: U.nowIso(), b: b.id, kind: 'plan', what: Object.assign({ k: 'off' }, news) };

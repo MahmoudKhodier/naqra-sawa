@@ -757,7 +757,7 @@
   };
   const saveFail = (e) => {
     console.warn('picture change', e);
-    U.toast(L('ماتحفظش. اتأكد من النت وجرّب تاني.', "Didn't save. Check your connection and try again.", 'لم يُحفظ. تأكد من الاتصال وحاول مجددًا.'), 'warn');
+    D.notSaved(e); // a refusal already said why
     return null;
   };
   Pics.move = (p, done) => {

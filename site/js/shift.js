@@ -161,10 +161,7 @@
       ? L(`الكتاب في استراحة لحد ${L.day(sd)} ⏸`, `The book rests until ${L.day(sd)} ⏸`, `الكتاب في استراحة حتى ${L.day(sd)} ⏸`)
       : L(`بداية جديدة من الورد ${L.num(w.n)} 🌱`, `A fresh start from portion ${w.n} 🌱`, `بداية جديدة من الورد ${L.num(w.n)} 🌱`);
     const ok = await V.savePlan(b, out, what, msg);
-    if (!ok) {
-      U.toast(L('ماتحفظش. اتأكد من النت وجرّب تاني.', "Didn't save. Check your connection and try again.", 'لم يُحفظ. تأكد من الاتصال وحاول مجددًا.'), 'warn');
-      return null;
-    }
+    if (!ok) return null; // V.savePlan said why
     U.store.set(hideKey(b.id), ''); // a new stall later is offered again
     return out;
   };
