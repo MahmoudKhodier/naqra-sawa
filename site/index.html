@@ -5494,6 +5494,9 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
    shadow is lost on the dark page, so the three cards looked like one surface); the edge stays */
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .card.hero { --card: #1e2230; background: var(--card); box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), var(--shadow); } }
 :root[data-theme="dark"] .card.hero { --card: #1e2230; background: var(--card); box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), var(--shadow); }
+/* today-r2-12: Today's card: the book bar sits as close under «خلّصته / مستعجل؟» as they sit under the read button
+   (about 20px of air each side of the words; the bar had 26) */
+.hero > .hero-more + .wbar { margin-top: -4px; }
 /* today-r7-14: quests sheet: a done quest's words in the second ink (they were full ink, as loud as the one still
    open); its green tint and ✓ stay */
 .card.quests .qlist li.done .q-go > div > span { color: var(--ink2); }
