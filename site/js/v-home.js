@@ -1000,7 +1000,7 @@
     const pos = (pg) => Math.round(((U.clamp(pg, F, E) - F) / Math.max(1, N - 1)) * 1000) / 10;
     const ticks = ws.slice(1).map((w) => `<i style="inset-inline-start:${pos(w.from)}%"></i>`).join('');
     const avg = people.reduce((s, x) => s + x.f, 0) / people.length;
-    return `<ul class="rc-lanes">${people.map((x) => `<li class="${[x.u === S.me ? 'me' : '', x.f >= 1 ? 'full' : ''].filter(Boolean).join(' ')}"><button class="rc-lane" data-act="who" data-uid="${esc(x.u)}" data-b="${esc(b.id)}">
+    return `<ul class="rc-lanes">${people.map((x) => `<li class="${x.u === S.me ? 'me' : ''}"><button class="rc-lane" data-act="who" data-uid="${esc(x.u)}" data-b="${esc(b.id)}">
         <b dir="auto">${x.u === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(x.u))}</b>
         <span class="rc-tr"><span class="rc-tk">${ticks}</span><i class="rc-fill" style="width:${Math.round(x.f * 100)}%"></i>${x.f > 0 ? `<span class="rc-at" style="inset-inline-start:${Math.round(x.f * 1000) / 10}%">${D.avatar(x.u, 'xs')}</span>` : ''}</span>
         <small>${!x.f && !x.done ? L('لسه', 'Not yet', 'ليس بعد') : `${L.num(Math.round(x.f * 100))}${L.isAr() ? '٪' : '%'}`}</small></button></li>`).join('')}</ul>
