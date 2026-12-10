@@ -1863,6 +1863,8 @@
 
   V.deleteBook = async (id) => {
     const b = S.books.get(id);
+    if (!b) return false;
+    if (!V.canPlan(b)) return V.noRole(); // the server lets only the adder, the owner and admins remove it
     const np = A.Pics ? A.Pics.of(id).length : 0;
     const picsT = np ? ' ' + L(`و${L.count(np, 'picture')} بتوعه هيتمسحوا كمان.`, `Its ${L.count(np, 'picture')} will be deleted too.`, `وستُحذف ${L.count(np, 'picture')} الخاصة به أيضًا.`) : '';
     if (!(await V.confirm(L(`هتشيل «${esc(b.title)}» من الحلقة. الملاحظات والمجلس هيختفوا معاه، بس النقاط اللي الكل كسبها بتفضل.`, `Remove “${esc(b.title)}” from the circle? Its notes and Majlis will disappear with it; the XP everyone earned stays.`, `ستزيل «${esc(b.title)}» من الحلقة، وستختفي معه الملاحظات والمجلس، أما النقاط التي كسبها الجميع فتبقى.`) + picsT, L('امسح', 'Remove', 'احذف'), true))) return;
@@ -1878,8 +1880,21 @@
         return false;
       }
     }
-    await D.set(`gone/${id}`, { title: b.title || '', wirds: b.wirds || [], at: U.nowIso() }); // keeps the XP earned on it
-    await D.del(`books/${id}`);
+    // `gone/<id>` keeps the XP earned on it. It goes first (a book removed without it would take that XP away),
+    // and is taken back when the book can't be removed (refused, or the connection dropped): a live book never
+    // keeps a `gone` copy (walks-b N1)
+    const gone = `gone/${id}`;
+    try {
+      await D.set(gone, { title: b.title || '', wirds: b.wirds || [], at: U.nowIso() });
+    } catch (e) {
+      return false; // D.set said why
+    }
+    try {
+      await D.del(`books/${id}`);
+    } catch (e) {
+      D.del(gone).catch(() => {});
+      return false;
+    }
     if (S.assets) for (const p of b.parts || []) S.assets.delete(p.id).catch(() => {});
     D.cacheDel(['lb:' + id, ...(b.parts || []).map((p) => 'a:' + p.id)]); // and this phone's copies of its file
     V.go('books');
