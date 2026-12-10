@@ -700,12 +700,7 @@
      drawn. today-r4-4 (opus): a face near mine no longer moves a full face away (عمر at 48% was drawn at 55%, so he
      looked further ahead than he was): every face stays at its own place and may slip under mine by up to 40% of a
      face; only one closer than that moves, just far enough, on the side where it really is (the side with room at the
-     track's ends). Mine stays on top; every face stays on the bar (owner's pick).
-     today-fix-1 (all five judges): 40% under mine still hid half of عمر's lion (45% vs 48%, centres ~18px apart). The
-     nearest face's centre now keeps 26px from mine (FACE_GAP: my 14px radius + my 2px ring + its 10px radius, so my
-     ring meets its ring and its face shows whole); a closer spot moves only that far, on its true side, so عمر shows
-     whole without being drawn far ahead (the old push put him 31px out). */
-  const FACE_GAP = 26;
+     track's ends). Mine stays on top; every face stays on the bar (owner's pick). */
   V.after.push((scr) => {
     for (const tr of scr.querySelectorAll('.wbar .wb-track')) {
       const me = tr.querySelector('.wb-me');
@@ -715,11 +710,12 @@
       // the CSS keeps my face 12px and the others 10px inside the ends
       const at = (k, e) => Math.min(tw - e, Math.max(e, (k / 100) * tw));
       const m = at(M, 12);
+      const rm = me.offsetWidth / 2 + 2; // my face and its ring
       for (const o of tr.querySelectorAll('.wb-o')) {
         const k = parseFloat(o.style.getPropertyValue('--x')) || 0;
         const ow = o.offsetWidth;
         const fw = (o.querySelector('.av') || o).offsetWidth;
-        const g = Math.max(0, Math.round(FACE_GAP - fw / 2)); // the nearest its edge may come to my centre
+        const g = Math.max(0, Math.round(rm - 0.4 * fw)); // the nearest its edge may come to my centre
         const edge = Math.abs(at(k, 10) - m) - ow / 2;
         if (edge >= g) {
           o.classList.remove('with-me', 'ahead');
