@@ -5576,6 +5576,9 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 /* today-r3-3: «الجديد ليك»: the time sits at the end of the last line on every card (cheers had it under the name at
    the start, notes and replies at the far end) */
 .inbox .ib-m > .ib-when { margin-inline-start: auto; }
+/* today-r3-4: «الكتاب كله»'s foot: «الحلقة كلها: ٣٧٪» at the start, the book's length «٤٠ صفحة» at the end, one line */
+.rc-labels:has(> .rc-len) { gap: 12px; }
+.rc-labels > span:has(+ .rc-len), .rc-labels > .rc-len { white-space: nowrap; }
 /* today-r7-14: quests sheet: a done quest's words in the second ink (they were full ink, as loud as the one still
    open); its green tint and ✓ stay */
 .card.quests .qlist li.done .q-go > div > span { color: var(--ink2); }

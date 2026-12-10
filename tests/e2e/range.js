@@ -471,9 +471,9 @@ const openRange = async (p, id) => {
       await s.click('[data-act="race-tab"][data-t="book"]');
       await s.waitForSelector('.rc-lanes');
       const lane = await s.$eval('.rc-lanes li.me small', (e) => e.textContent);
-      // the lane's ٪ counts the book's own pages (100% = all 108); the footer no longer prints the page count (today-r2-9)
+      // the lane's ٪ counts the book's own pages (100% = all 108); the footer says the book's own length (today-r3-4)
       const lab = await s.textContent('.rc-labels');
-      assert(/١٠٠٪/.test(lane) && /الحلقة كلها/.test(lab) && !/صفح/.test(lab), 'race: ' + lane + ' / ' + lab);
+      assert(/١٠٠٪/.test(lane) && /الحلقة كلها/.test(lab) && /١٠٨ صفح/.test(lab), 'race: ' + lane + ' / ' + lab);
       // محمود: 33 + 10 of 108
       const mine = await a.evaluate((id) => Math.round(window.A.G.readPct(window.A.S.books.get(id), window.A.D.prog(id)) * 100), bookId);
       assert(mine === 40, 'محمود ' + mine);
