@@ -513,7 +513,8 @@
   V.shelfForm = (it = null) => {
     const v = it || { status: 'read', rating: 0, tags: [] };
     V.sheet({
-      title: it ? L('عدّل الكتاب', 'Edit book') : L('ضيف كتاب لمكتبتك', 'Add a book to your shelf', 'أضف كتابًا إلى مكتبتك'),
+      // ui-text r4 (me-r4-8): «ضيف كتاب» (the sheet opens from «مكتبتي»: «لمكتبتك» said it twice)
+      title: it ? L('عدّل الكتاب', 'Edit book') : L('ضيف كتاب', 'Add a book', 'أضف كتابًا'),
       // under the search, the name and author with the cover beside them at the end side, from the name's box to the
       // author's (the labels start at the page's edge like «الحالة», shelf-r7-1; the cover's own row pushed «رأيك في
       // الكتاب» under «احفظ», shelf-r6-3)
