@@ -5476,6 +5476,9 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 .inbox .ib-m { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .inbox .ib-m .ib-q { flex: 1; min-width: 0; }
 .inbox li:not(:has(.ib-q)) button { align-items: center; }
+/* today-r2-4: «مين وصل فين» › «الكتاب كله»: a book still being read fills lapis, a finished one jade, as the rows of
+   «الورد ٥» do (every bar here was jade, so «done» meant two things in one card) */
+.rc-lanes li:not(.full) .rc-fill { background: var(--lapis); }
 /* today-r7-14: quests sheet: a done quest's words in the second ink (they were full ink, as loud as the one still
    open); its green tint and ✓ stay */
 .card.quests .qlist li.done .q-go > div > span { color: var(--ink2); }
