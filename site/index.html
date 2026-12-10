@@ -4244,12 +4244,19 @@ img { max-width: 100%; }
 .ex-fmt small { color: var(--ink3); font-size: .76rem; line-height: 1.35; }
 .ex-fmt.on { border-color: var(--lapis); background: var(--lapis-s); }
 .ex-fmt.on .ic, .ex-fmt.on b { color: var(--lapis); }
+/* book-r3-5 (round 3, judges): each format's icon in its own hue (coloured icons, the owner's taste); the chosen tile
+   keeps its lapis icon, edge and tint */
+.ex-fmt:not(.on)[data-fmt="file"] .ic { color: var(--k-note); }
+.ex-fmt:not(.on)[data-fmt="pdf"] .ic { color: var(--k-quote); }
+.ex-fmt:not(.on)[data-fmt="book"] .ic { color: var(--k-hl); }
+.ex-fmt:not(.on)[data-fmt="text"] .ic { color: var(--k-take); }
+.ex-fmt:not(.on)[data-fmt="backup"] .ic { color: var(--k-q); }
 .ex-more { margin: 0 0 12px; border: 1px solid var(--line); border-radius: 14px; padding: 0 12px; }
 .ex-more summary { display: flex; align-items: center; gap: 8px; padding: 10px 0; font-weight: 700; font-size: var(--fs-body); cursor: pointer; list-style: none; }
 .ex-more summary::-webkit-details-marker { display: none; }
 /* book-r2-2: the fold's chevron is the app's icon (the «‹» glyph was mirrored by the text direction and pointed the
    wrong way in Arabic), the same as «عدّل الخطة» in the portion sheet */
-.ex-more summary .ex-chev { width: 16px; height: 16px; margin-inline-start: auto; color: var(--ink3); flex: none; transition: transform .2s; }
+.ex-more summary .ex-chev { width: 16px; height: 16px; margin-inline-start: auto; color: var(--ink2); flex: none; transition: transform .2s; } /* book-r3-5: «عدّل الخطة»'s ink */
 :root[dir="rtl"] .ex-more summary .ex-chev { transform: scaleX(-1); }
 .ex-more[open] summary .ex-chev, :root[dir="rtl"] .ex-more[open] summary .ex-chev { transform: rotate(90deg); }
 .ex-more summary small { color: var(--ink3); font-weight: 500; font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
