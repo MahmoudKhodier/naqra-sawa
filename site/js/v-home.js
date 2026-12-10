@@ -1291,7 +1291,8 @@
   };
 
   // today-o-1 (owner): one top row in the sheet: the title with the «٢ من ٣» pill beside it, and on the other side the
-  // quiet «بتتجدد بعد ١٤ ساعة» next to ✕; the card's own header row (which would hold only the pill) is not shown
+  // quiet «بتتجدد بعد ١٤ ساعة» next to ✕ (today-r3-7: drawn as the title's subtitle, under it); the card's own header
+  // row (which would hold only the pill) is not shown
   const questsHead = (api) => {
     const h = api.el.querySelector('.sh-head');
     const hd = api.body.querySelector('.card.quests > header');

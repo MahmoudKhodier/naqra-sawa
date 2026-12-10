@@ -5583,6 +5583,12 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
    so «بدأ» stood far off alone and the end side was empty); each column as wide as its widest item, so no Arabic
    label breaks; a long English one still wraps inside its column on a narrow phone */
 .race .rc-key { grid-template-columns: repeat(4, auto); justify-content: space-between; column-gap: 8px; }
+/* today-r3-7: the quests sheet's head: «مهام النهارده ٢ من ٣» with «بتتجدد بعد ١٤ ساعة» as its subtitle under it
+   (it sat squeezed between the title and ✕); ✕ beside both lines */
+.sh-head:has(> .q-reset) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 0; align-items: center; }
+.sh-head:has(> .q-reset) > b { grid-column: 1; grid-row: 1; }
+.sh-head:has(> .q-reset) > .q-reset { grid-column: 1; grid-row: 2; min-width: 0; text-align: start; line-height: 1.4; }
+.sh-head:has(> .q-reset) > [data-close] { grid-column: 2; grid-row: 1 / span 2; }
 /* today-r7-14: quests sheet: a done quest's words in the second ink (they were full ink, as loud as the one still
    open); its green tint and ✓ stay */
 .card.quests .qlist li.done .q-go > div > span { color: var(--ink2); }
