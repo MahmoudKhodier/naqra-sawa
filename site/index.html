@@ -3216,6 +3216,9 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .rx-who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 6px 6px; border-bottom: 1px solid var(--line); max-width: 236px; }
 .rx-who:last-child { border-bottom: 0; padding-bottom: 2px; }
 .rx-who span { display: inline-flex; align-items: center; gap: 2px; font-size: 15px; }
+/* sheets-r2-10: above the 5×2 choices, who already reacted sits on its own light tinted strip with an edge (on the
+   same white as the choices, a face and its emoji read as one more choice); alone (my own note) it stays plain */
+.rx-who:not(:last-child) { width: fit-content; padding: 4px 8px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--card2); }
 @keyframes wpop { 40% { transform: scale(1.06, 1.6); } }
 @keyframes mk-in { from { transform: translateY(16px); opacity: 0; } }
 .mk-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
