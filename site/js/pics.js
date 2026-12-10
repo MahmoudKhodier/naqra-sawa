@@ -1425,6 +1425,12 @@
     if (Pics.locked(p)) return `<div class="pg-cell"><button type="button" class="pg-it lock" style="--pbg:${colour(p.bg)}" data-act="pic-lock" data-p="${esc(p.id)}"><span class="pl-ic">🔒</span><small>${lockWords(p)}</small></button></div>`;
     return `<div class="pg-cell"><button type="button" class="pg-it" style="--pbg:${colour(p.bg)}" data-act="ptab-open" data-b="${esc(p.b)}" data-pg="${esc(p.id)}" aria-label="${esc(p.cap || L('افتح الصورة', 'Open the picture', 'افتح الصورة'))}">${img(p.th, p.cap || '')}${p.pin ? '<i class="pg-pin" aria-hidden="true">📌</i>' : ''}</button>${p.cap ? `<small class="pg-cap" dir="auto" data-act="ptab-open" data-b="${esc(p.b)}" data-pg="${esc(p.id)}" aria-hidden="true">${esc(p.cap)}</small>` : ''}</div>`;
   };
+  /* book-r3-o1 (owner, round 3): a group is one row that slides sideways on the book page, so «اعرض الكل» is the row's
+     last tile («+N» and the words), not a button under it; the reader's panel keeps its grid with the same tile */
+  const more = (bid, s, left) => {
+    const t = L(`اعرض الكل (${L.num(s.list.length)})`, `Show all (${s.list.length})`, `اعرض الكل (${L.num(s.list.length)})`);
+    return `<button type="button" class="ps-more pg-more" data-act="ptab-more" data-b="${esc(bid)}" data-k="${esc(s.k)}" aria-label="${t}"><b>+${L.num(left)}</b><small>${L('اعرض الكل', 'Show all', 'اعرض الكل')}</small></button>`;
+  };
   // the open (unlocked) pictures in the order shown, for the viewer
   const shownList = (bid) => {
     const seen = new Set();
@@ -1450,8 +1456,7 @@
         const t = s.c ? `<span class="ps-c"><bdi>${esc(s.c)}</bdi>${icon('fwd', 'flip-rtl ps-sep')}</span>${esc(s.w)}` : esc(s.t);
         // owner's pick (onepic): a group of one picture is one wide row, the picture at the start and its caption beside it
         return `<section class="ps-sec" data-k="${esc(s.k)}"><h3 class="ps-h">${s.ch ? `${A.Hd ? A.Hd.icon(1) : ''}` : ''}<span class="ps-t"${s.c ? "" : " dir=\"auto\""}>${t}</span><small>${L.num(s.list.length)}</small></h3>
-          <div class="pg-grid${s.list.length === 1 ? ' one' : ''}">${list.map(cell).join('')}</div>
-          ${list.length < s.list.length ? `<button type="button" class="btn ghost sm ps-more" data-act="ptab-more" data-b="${esc(bid)}" data-k="${esc(s.k)}">${L(`اعرض الكل (${L.num(s.list.length)})`, `Show all (${s.list.length})`, `اعرض الكل (${L.num(s.list.length)})`)}</button>` : ''}</section>`;
+          <div class="pg-grid${s.list.length === 1 ? ' one' : ''}">${list.map(cell).join('')}${list.length < s.list.length ? more(bid, s, s.list.length - list.length) : ''}</div></section>`;
       })
       .join('');
   };

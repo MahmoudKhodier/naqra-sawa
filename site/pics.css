@@ -266,3 +266,17 @@
 #screen .ptab .pg-grid.one > .pg-cell:has(> .pg-cap) > .pg-it { flex: none; width: 112px; aspect-ratio: 1; }
 #screen .ptab .pg-grid.one > .pg-cell > .pg-cap { flex: 1 1 auto; align-self: stretch; display: flex; align-items: center; min-width: 0; padding: 10px 12px; border-top: 0; border-inline-start: 1px solid var(--line); font-size: var(--fs-body); -webkit-line-clamp: none; }
 #screen .ptab .pg-grid.one > .pg-cell:not(:has(> .pg-cap)) > .pg-it { aspect-ratio: 2 / 1; }
+
+/* ---- book-r3-o1 (owner, round 3): on the book page each group (chapter › الورد N) is one row that slides sideways (it
+   was a grid wrapping over several lines): the row runs to the screen's edges like the chips, about two and a half tiles
+   in view so the next one peeks in; tiles keep their edge, lip and caption foot. «اعرض الكل» is the row's last tile
+   (`.pg-more`, also in the reader panel's grid). A group of one picture keeps its wide card (owner's pick onepic). ---- */
+.pg-more { display: grid; place-items: center; align-content: center; gap: 2px; aspect-ratio: 4 / 5; padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: var(--lip); color: var(--lapis); cursor: pointer; font: inherit; }
+.pg-more b { font-size: var(--fs-title); font-weight: 800; line-height: 1.1; }
+.pg-more small { font-size: var(--fs-cap); font-weight: 700; }
+.pg-more:active { transform: translateY(2px); box-shadow: none; }
+#screen .ptab .pg-grid:not(.one) { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; margin-left: calc(-1 * var(--gut-l)); margin-right: calc(-1 * var(--gut-r)); padding: 2px var(--gut-r) 4px var(--gut-l); scroll-padding-left: var(--gut-l); scroll-padding-right: var(--gut-r); }
+#screen .ptab .pg-grid:not(.one)::-webkit-scrollbar { display: none; }
+#screen .ptab .pg-grid:not(.one) > .pg-cell { flex: 0 0 128px; scroll-snap-align: start; }
+#screen .ptab .pg-grid:not(.one) > .pg-more { flex: 0 0 92px; aspect-ratio: auto; scroll-snap-align: end; }
+@media (min-width: 600px) { #screen .ptab .pg-grid:not(.one) > .pg-cell { flex-basis: 148px; } }

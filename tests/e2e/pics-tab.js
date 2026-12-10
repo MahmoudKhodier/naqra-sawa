@@ -279,6 +279,15 @@ const viewerMenu = async (p) => {
       const sw2 = s.secs[1];
       assert(sw2.n === 6 && sw2.more, 'portion 2 shows 6 then «اعرض الكل»: ' + JSON.stringify(sw2));
       await pic(a, 'p-tab-phone-light');
+      // book-r3-o1 (owner, round 3): a group is one row that slides sideways, «اعرض الكل» its last tile
+      const row = await a.$eval(`#screen .ps-sec[data-k="${sw2.k}"] .pg-grid`, (g) => {
+        const tops = [...g.children].map((c) => Math.round(c.getBoundingClientRect().top));
+        return { one: new Set(tops).size === 1, slides: g.scrollWidth > g.clientWidth + 20, last: g.lastElementChild.matches('.ps-more'), n: g.children.length };
+      });
+      assert(row.one && row.slides && row.last && row.n === 7, 'one sliding row ending in «اعرض الكل»: ' + JSON.stringify(row));
+      await a.$eval(`#screen .ps-sec[data-k="${sw2.k}"]`, (s) => { s.scrollIntoView({ block: 'center' }); const g = s.querySelector('.pg-grid'); g.scrollLeft = -g.scrollWidth; });
+      await T(300);
+      await pic(a, 'p-tab-row-end-phone-light');
       await a.click(`#screen .ps-sec[data-k="${sw2.k}"] .ps-more`);
       await until(a, 'all 7', (k) => document.querySelectorAll(`#screen .ps-sec[data-k="${k}"] .pg-it`).length === 7, sw2.k);
       return s.chips.join(' | ');
