@@ -6655,6 +6655,10 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 :root[dir="rtl"] .settings-page .set-account .set-nick-ic { inset-inline: auto; right: auto; left: 12px; }
 :root[dir="ltr"] .settings-page .set-account .set-nick input { padding-left: .8em; padding-right: 38px; }
 :root[dir="rtl"] .settings-page .set-account .set-nick input { padding-right: .8em; padding-left: 38px; }
+/* settings-r4-3: a row's «؟» keeps its edged 28px disc and 44px finger area; its glyph is the second ink at rest (two
+   blue things on a row: the «؟» and the switch), lapis while pressed or focused */
+.set-q > i { color: var(--ink2); transition: color .15s, border-color .15s; }
+.set-q:active > i, .set-q:focus-visible > i { color: var(--lapis); border-color: var(--lapis); }
 </style>
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="ink.css">
