@@ -1267,7 +1267,7 @@
     V.sheet({
       title: L('خطة اللحاق', 'Catch-up plan'),
       html: `<div class="cu">
-        <p class="cu-lead">${L(`فاضلك ${L.count(n, 'wird')} (${L.count(bh.pages, 'page')} • حوالي ${t}) ${to}`, `${n} portion${n > 1 ? 's' : ''} (${bh.pages} pages • about ${t}) ${to}`, `بقي لك ${L.count(n, 'wird', 'nom')} (${L.count(bh.pages, 'page')} • نحو ${t}) ${to}`)}</p>
+        <p class="cu-lead">${L(`فاضلك ${L.count(n, 'wird')} (${L.count(bh.pages, 'page')} • ${t}) ${to}`, `${n} portion${n > 1 ? 's' : ''} (${bh.pages} pages • ${t}) ${to}`, `بقي لك ${L.count(n, 'wird', 'nom')} (${L.count(bh.pages, 'page')} • ${t}) ${to}`)}</p>
         ${line ? `<p class="cu-line">${icon('flag')}<span>${line}</span></p>` : ''}
         <ul class="cu-opts">${opts.map((o) => `<li><b>${o.d === 7 ? L('أسبوع', 'A week') : o.d === 14 ? L('أسبوعين', 'Two weeks') : L.count(o.d, 'day')}</b><span>${L(`~${L.count(o.n, 'page')} في اليوم`, `~${o.n} pages a day`)}</span></li>`).join('')}</ul>
         <div class="cu-step"><span>${icon('bolt')}${L(`اقرا ${L.count(ten, 'page')} بس النهارده`, `Just ${ten} pages today`, `اقرأ ${L.count(ten, 'page')} فقط اليوم`)}</span><button class="btn ghost sm" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1" data-close>${icon('play', 'flip-rtl')}${L('يلا', 'Go', 'هيا')}</button></div>
