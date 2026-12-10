@@ -3294,6 +3294,11 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 /* sheets-r2-10: above the 5×2 choices, who already reacted sits on its own light tinted strip with an edge (on the
    same white as the choices, a face and its emoji read as one more choice); alone (my own note) it stays plain */
 .rx-who:not(:last-child) { width: fit-content; padding: 4px 8px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--card2); }
+/* sheets-r4-7: the choices run in the page's direction (👍 at the start side in Arabic, nearest the pill the popup
+   hangs from; it was always left to right), and the who-reacted strip sits 8px over them (with the bar's 6px gap it
+   was 14px, plus the cells' own room, a ~20px hole that cut the strip off from the choices) */
+.rx-pick { direction: inherit; }
+.rx-who:not(:last-child) { margin-bottom: 2px; }
 @keyframes wpop { 40% { transform: scale(1.06, 1.6); } }
 @keyframes mk-in { from { transform: translateY(16px); opacity: 0; } }
 .mk-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
