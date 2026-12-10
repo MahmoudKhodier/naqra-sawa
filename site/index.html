@@ -1254,8 +1254,6 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .circle-body.seg-chat .msgs > .day-line:first-child { margin-top: 0; }
 /* majlis-r4-1: a list that starts on its day line needs no room for a bubble's ⋯ above it (≈12px to the day pill) */
 .circle-body.seg-chat .msgs:has(> .day-line:first-child) { padding-top: 4px; }
-/* majlis-fix-1: a row the list's top cuts at its name, while at the bottom, is masked whole (--cut, fitChat in v-circle.js); no taps on it */
-.circle-body.seg-chat .msgs > .cut-hid { pointer-events: none; }
 .circle-body.seg-chat .msgs[data-sc] { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 6px); mask-image: linear-gradient(to bottom, transparent, #000 6px); }
 
 /* ---------- notes ---------- */

@@ -217,8 +217,7 @@
     m.style.maxHeight = full + 'px';
     if (atEnd) m.scrollTop = m.scrollHeight;
     /* majlis-fix-1: the list keeps its full height (the card reaches the tab bar, the box at its foot); majlis-r3-2 and
-       r4-1 made it up to 30% shorter to open on a whole row, which left a band of empty page under the card. At its
-       bottom a row cut at its top (its face and name gone) is hidden whole instead (`sc` below, `.cut-hid`). */
+       r4-1 made it up to 30% shorter to open on a whole row, which left a band of empty page under the card. */
     // circle-r4-5: the top fade only once older messages are scrolled up behind it
     // circle-r7-1: the list's top edge never slices or washes a line of words: in the row the edge cuts, everything
     // that can't be cut (each line of words, a face, a pill, a picture, a button) and lies across the edge is masked
@@ -227,20 +226,13 @@
     const rg = document.createRange();
     const sc = () => {
       const top = m.scrollTop, up = top > 0;
-      let cut = 0, hid = null;
+      let cut = 0;
       if (up) {
         let el = null;
         for (const c of m.children) if (c.offsetTop + c.offsetHeight > top + 1) { el = c; break; }
-        // majlis-fix-1: at the bottom (as it opens, or after a new message) a row cut at its top goes whole, up to 30%
-        // of the list: the list starts 4px above the next row (a day line or a message), never on a bubble without
-        // its name; scrolled up, the lines are masked as below
-        const end = !(m._jumpAt > Date.now() - 1000) && top + m.clientHeight >= m.scrollHeight - 4;
-        const nx = el && el.nextElementSibling;
-        const d = el && el.offsetTop < top ? (nx ? Math.max(el.offsetTop + el.offsetHeight, nx.offsetTop - 4) : el.offsetTop + el.offsetHeight) - top : 0;
-        if (end && nx && d > 0 && d <= Math.max(80, Math.round(m.clientHeight * 0.3))) {
-          hid = el;
-          cut = Math.ceil(d);
-        } else if (el && el.offsetTop < top) {
+        // majlis-fix-2: a row cut at the top is never hidden whole (that left a tall blank band inside the card); its
+        // lines across the edge are masked as below and the rest of it shows under the fade
+        if (el && el.offsetTop < top) {
           const y0 = m.getBoundingClientRect().top, rs = [];
           const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
           for (let t; (t = tw.nextNode()); ) {
@@ -261,8 +253,6 @@
           cut = Math.ceil(y - y0);
         }
       }
-      for (const c of m.querySelectorAll(':scope > .cut-hid')) if (c !== hid) c.classList.remove('cut-hid');
-      if (hid) hid.classList.add('cut-hid');
       m.toggleAttribute('data-sc', up);
       if (m.parentElement) m.parentElement.toggleAttribute('data-up', up);
       m.style.setProperty('--cut', cut + 'px');
