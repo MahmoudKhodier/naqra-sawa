@@ -384,7 +384,8 @@
     const steps = [
       // climb 52 r7: one line, «أول كتاب»; that it is a PDF is said on its button («ضيف PDF»), not on a line of its own
       { k: 'book', done: false, t: L('أول كتاب', 'First book', 'أول كتاب'), s: '', btn: canUp ? (c) => `<button class="btn sm ${c}" data-act="add-book">${icon('upload')}${L('ضيف PDF', 'Add a PDF', 'أضف PDF')}</button>` : null },
-      { k: 'plan', done: false, wait: true, t: L('خطة الأوراد', 'Daily plan', 'خطة الأوراد'), s: '', btn: null }, // the lock says it waits for the book
+      // today-r4-9: the lock says it waits; «بعد أول كتاب» says for what
+      { k: 'plan', done: false, wait: true, t: L('خطة الأوراد', 'Daily plan', 'خطة الأوراد'), s: L('بعد أول كتاب', 'After the first book', 'بعد أول كتاب'), btn: null },
       { k: 'invite', done: people > 1, t: L('صحاب الحلقة', 'Circle friends', 'أصدقاء الحلقة'), s: people > 1 ? L(`الحلقة فيها ${L.count(people, 'member')}`, `${people} members so far`, `في الحلقة ${L.count(people, 'member')}`) : '', btn: (c) => `<button class="btn sm ${c}" data-act="invite">${icon('share')}${people > 1 ? L('اعزم تاني', 'Invite more', 'ادعُ المزيد') : L('اعزم', 'Invite', 'ادعُ')}</button>` },
     ];
     const next = steps.find((x) => !x.done && !x.wait);
