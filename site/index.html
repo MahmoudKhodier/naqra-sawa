@@ -1243,6 +1243,8 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
    is never cut flat by the card's edge); circle-r4-5: only while scrolled (`data-sc`, set by fitChat in v-circle.js),
    so at the top the first bubble's name and time are whole */
 .circle-body.seg-chat .msgs { padding-top: 12px; }
+/* majlis-r3-2: the first day line sits at the list's top (no 24px blank band above it) */
+.circle-body.seg-chat .msgs > .day-line:first-child { margin-top: 0; }
 .circle-body.seg-chat .msgs[data-sc] { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 6px); mask-image: linear-gradient(to bottom, transparent, #000 6px); }
 
 /* ---------- notes ---------- */

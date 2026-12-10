@@ -210,8 +210,21 @@
     const top = m.getBoundingClientRect().top + scrollY;
     const h = Math.round(bottom - top - (form ? form.offsetHeight + 12 : 0) - 26);
     const atEnd = m.scrollTop + m.clientHeight >= m.scrollHeight - 4;
-    m.style.maxHeight = Math.max(180, h) + 'px';
+    const full = Math.max(180, h);
+    m.style.maxHeight = full + 'px';
     if (atEnd) m.scrollTop = m.scrollHeight;
+    /* majlis-r3-2: at its bottom the list opens on a boundary (a day line or a message), never on a sliver of an earlier
+       bubble or the blank band its mask left: it gets up to 80px shorter so its top edge falls where a row ends */
+    if (atEnd && m.scrollHeight > m.clientHeight + 1) {
+      const top = m.scrollTop;
+      let el = null;
+      for (const c of m.children) if (c.offsetTop + c.offsetHeight > top + 1) { el = c; break; }
+      const d = el && el.offsetTop < top ? el.offsetTop + el.offsetHeight - top : 0;
+      if (d > 0 && d <= 80 && full - d >= 180) {
+        m.style.maxHeight = full - d + 'px';
+        m.scrollTop = m.scrollHeight;
+      }
+    }
     // circle-r4-5: the top fade only once older messages are scrolled up behind it
     // circle-r7-1: the list's top edge never slices or washes a line of words: in the row the edge cuts, everything
     // that can't be cut (each line of words, a face, a pill, a picture, a button) and lies across the edge is masked
