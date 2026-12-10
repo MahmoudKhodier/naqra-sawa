@@ -5192,7 +5192,7 @@
     const chip = (id, label) => `<button class="chip${f === id ? ' on' : ''}" data-act="pfilter" data-f="${id}">${label}</button>`;
     el.innerHTML = `${head}
       <div class="chips">${w ? chip('wird', L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)) : ''}${chip('all', L('الكل', 'All'))}${chip('mine', L('بتوعي', 'Mine', 'ملاحظاتي'))}${chip('q', L('أسئلة', 'Questions'))}</div>
-      ${locked ? `<p class="rp-locked">👀 ${L(`${L.count(locked, 'note')} مستخبية لحد ما توصل صفحاتها`, `${locked} note${locked > 1 ? 's' : ''} wait until you reach their pages`, `${L.count(locked, 'note')} مخفية حتى تصل إلى صفحاتها`)}</p>` : ''}
+      ${locked ? `<p class="rp-locked">👀 ${aheadText(locked, 0)}</p>` : ''}
       <div class="rp-list">${list.length ? list.map(noteRow).join('') : `<div class="empty sm"><span class="star8 faint"></span><p>${L('مفيش ملاحظات هنا لسه', 'No notes here yet', 'لا توجد ملاحظات هنا بعد')}</p></div>`}</div>`;
     if (!sidePanel(1100)) return;
     if (keepTab === 'notes:' + f) el.querySelector('.rp-list').scrollTop = keepTop;
