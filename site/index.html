@@ -2893,6 +2893,9 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 @keyframes prizeReveal { from { transform: translateY(12px) scale(.96); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .celeb:has(.chest-open) .xp-lines { animation: none; } }
 .xp-lines { display: flex; flex-direction: column; gap: 4px; background: var(--card2); border: 1px solid var(--line); border-radius: 14px; padding: 10px 18px; min-width: 240px; }
+/* sheets-r2-8: the XP card is a reward, so it takes gold's light tint and a gold-tinted edge (on the chest it had the
+   same beige and edge as the saying under it, so the prize didn't lead) */
+.xp-lines { background: color-mix(in srgb, var(--gold) 10%, var(--card)); border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); }
 .xp-lines span { display: flex; justify-content: space-between; gap: 20px; }
 .xp-lines b { font-family: var(--f-disp); color: var(--gold-t); }
 .chest-open { width: 110px; height: 110px; border-radius: 28px; display: grid; place-items: center; background: linear-gradient(135deg, var(--gold), color-mix(in srgb, var(--gold) 60%, #fff)); color: var(--gold-ink); animation: spinIn .7s both; box-shadow: 0 0 40px color-mix(in srgb, var(--gold) 55%, transparent); }
