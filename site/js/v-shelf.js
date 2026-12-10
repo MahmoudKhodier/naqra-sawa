@@ -147,8 +147,10 @@
         <span class="ss-goal"><b class="${won ? 'ss-won' : goal ? '' : D.canWrite() ? 'ss-cta' : ''}">${goalW}</b></span>
       </button>` : '';
     return `<div class="shelfpage">
+      ${/* ui-text r4 (me-r4-6): the blue «＋» says «ضيف كتاب» beside it on phones too (it was a bare «＋»); the empty
+         shelf's quiet one stays «＋» alone (its body has the worded button) */ ''}
       <header class="page-head shelf-head"><h1>${mine ? L('مكتبتي', 'My shelf') : L(`مكتبة ${esc(D.name(uid))}`, `${esc(D.name(uid))}'s shelf`)}</h1>
-        ${mine && D.canWrite() ? `<div class="row-btns"><button class="btn lib-add${quietAdd ? ' quiet' : ''}" data-act="shelf-add" aria-label="${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}" title="${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}">${icon('plus')}<span class="lib-add-w">${L('ضيف', 'Add', 'أضف')}</span></button><button class="ib round" data-act="shelf-more" aria-label="${L('المزيد', 'More')}">${icon('more')}</button></div>` : ''}</header>
+        ${mine && D.canWrite() ? `<div class="row-btns"><button class="btn lib-add${quietAdd ? ' quiet' : ''}" data-act="shelf-add" aria-label="${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}" title="${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}">${icon('plus')}<span class="lib-add-w">${L('ضيف كتاب', 'Add book', 'أضف كتابًا')}</span></button><button class="ib round" data-act="shelf-more" aria-label="${L('المزيد', 'More')}">${icon('more')}</button></div>` : ''}</header>
       ${owners.length > 1 ? `<div class="owners" role="tablist">${owners.map((u) => `<button class="owner${u === uid ? ' on' : ''}" data-act="shelf-of" data-uid="${esc(u)}" role="tab" aria-selected="${u === uid}">${D.avatar(u, 'sm')}<span>${u === S.me ? L('أنا', 'Me') : esc(D.name(u))}</span></button>`).join('')}</div>` : ''}
       ${mineSec ? `<div class="shelf-bar">${pill}${mineSec}</div>` : sum}
       <nav class="tabs" role="tablist">${Object.entries(STATUS).filter(([k]) => k !== 'dnf' || counts.dnf || tab === 'dnf').map(([k, t]) => `<button role="tab" class="tab${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-act="shelf-tab" data-st="${k}" data-uid="${esc(uid)}"><span>${L(...t)}</span>${counts[k] > 1 ? `<small>${L.num(counts[k])}</small>` : ''}</button>`).join('')}</nav>

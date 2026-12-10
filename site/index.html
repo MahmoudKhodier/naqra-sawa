@@ -6637,6 +6637,14 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 .qn-head .ib.round[data-act="qn-menu"]:active { transform: translateY(2px); box-shadow: none; }
 /* me-r4-5: the empty shelf's one quiet line under «الرف فاضي» (14px, the second ink, 4px under the title) */
 .shelfpage .sh-empty .sh-empty-l { margin: -6px 0 4px; max-width: 280px; font-size: var(--fs-sm); line-height: 1.5; color: var(--ink2); text-align: center; }
+/* me-r4-6: «مكتبتي»'s blue «＋» carries «ضيف كتاب» on phones too (from 340px; a bare «＋» under that); the empty shelf's
+   quiet white one stays a 44px «＋» tile at every width (the body's «ضيف كتب قريتها» says it) */
+@media (min-width: 340px) and (max-width: 399px) {
+  .shelf-head .lib-add:not(.quiet) { width: auto; padding-inline: .85em; }
+  .shelf-head .lib-add:not(.quiet) .lib-add-w { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+}
+.shelf-head .lib-add.quiet { width: 44px; padding: 0; }
+.shelf-head .lib-add.quiet .lib-add-w { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="ink.css">
