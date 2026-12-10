@@ -10,6 +10,8 @@ What the counter does: `CLAUDE.md`, sections «The usage counter» and «Develop
 - **Feature keys and counts, per day, linked to the account.** For example: "on 8 December this account opened the
   pen 3 times and the contents once". The keys are a fixed list in the app (`Use.KEYS` in `site/js/usage.js`); nothing
   else can be sent. Each row holds the circle, the account's id, the day, the feature key and a count.
+- The keys name screens and tabs opened, buttons and tools used, and the look picked: the app's theme (light / dark /
+  system, once a day), the page colour and the reading view. Never which book, page, person, picture or words.
 - It is sent at most every 6 hours, only while the switch is on.
 
 ## What is never collected

@@ -675,6 +675,10 @@
     io.observe(card.querySelector('.arena') || card);
   });
   P._replaying = () => replaying;
+  // usage.js: any tap on the boss card (the arena, the party, its buttons)
+  document.addEventListener('click', (e) => {
+    if (e.target && e.target.closest && e.target.closest('.cweek.boss') && A.Use) A.Use.hit('boss.tap');
+  }, true);
   /* The boss replay or the «beaten» moment after it is on screen: a level-up or a «first time» sheet waits (P.busy). */
   let winUntil = 0;
   P.busy = () => replaying || (Date.now() < winUntil && !!document.querySelector('.cweek.boss .arena'));
@@ -723,7 +727,10 @@
         setTimeout(done, 700);
       } else done();
     };
-    arena.addEventListener('click', finish, { once: true });
+    arena.addEventListener('click', () => {
+      if (replaying && A.Use) A.Use.hit('boss.skip'); // usage.js: a tap skipped the replay
+      finish();
+    }, { once: true });
     replayStop = () => {
       finish();
       document.querySelectorAll('.boss-fx').forEach((x) => x.remove());
@@ -731,7 +738,11 @@
     const step = () => {
       if (stop) return;
       if (!arena.isConnected) return finish();
-      if (i >= seq.length) return setTimeout(finish, 500);
+      if (i >= seq.length)
+        return setTimeout(() => {
+          if (replaying && !stop && arena.isConnected && A.Use) A.Use.hit('boss.end'); // usage.js: watched to its end
+          finish();
+        }, 500);
       const h = seq[i++];
       hit(arena, h.u, h.n, () => {
         hp -= h.n;

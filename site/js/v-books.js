@@ -376,7 +376,10 @@
     const opts = a.dataset.ch ? { tab: a.dataset.tab, ch: a.dataset.ch } : { tab: a.dataset.tab };
     // on the book's own page a tab changes in place: only its part is drawn again, the page doesn't jump
     if (V.state.route === 'book-' + a.dataset.b && !a.closest('.sheet')) {
+      const was = V.subView(V.state.route, V.state.opts || {});
       V.state.opts = Object.assign({}, V.state.opts, { ch: undefined }, opts);
+      const now = V.subView(V.state.route, V.state.opts);
+      if (now !== was && A.Use) A.Use.hit(now); // usage.js: bk.plan / notes / pics
       V.render();
       return bpTabsUp();
     }
@@ -566,6 +569,7 @@
      under it as long as the share of the others who finished it). The list view is gone (owner, 2026-12-08). Tapping
      a portion opens it; the owner and admins tap a day to make it a day off. */
   V.actions['plan-view'] = (a) => {
+    if (a.dataset.v !== planView() && (a.dataset.v === 'cal' || a.dataset.v === 'ch') && A.Use) A.Use.hit('pv.' + a.dataset.v);
     U.store.set('planView', a.dataset.v);
     V.render();
   };

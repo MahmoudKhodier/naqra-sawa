@@ -200,6 +200,16 @@
 
   /* Where back goes: the screens you came through (not just «اليوم»). */
   V.trail = [];
+  /* The usage counter's key for the part of a screen shown (usage.js): the circle's tab, a book page's tab (an old
+     «talk» / «people» tab shows the portions), a settings page, a shelf's tab. '' = none. */
+  const subView = (route, o) => {
+    if (route === 'circle') return 'ci.' + (['news', 'chat', 'board', 'members'].includes(o.seg) ? o.seg : 'news');
+    if (/^book-/.test(route)) return 'bk.' + (o.tab === 'notes' || o.tab === 'pics' ? o.tab : 'plan');
+    if (route === 'settings') return o.g ? 'set.' + o.g : '';
+    if (route === 'shelf') return 'sh.' + (['read', 'reading', 'want', 'dnf'].includes(o.st) ? o.st : 'read');
+    return '';
+  };
+  V.subView = subView;
   V.go = (route, opts = {}, back) => {
     // an old way to a screen that moved (the book page's chat → «المجلس», majlis.js) goes to its new place
     if (V.routeFix && V.routeFix(route, opts)) return;
@@ -211,6 +221,9 @@
     V.state = { route, opts };
     // the usage counter (usage.js): a main screen reached by moving to it (not back, not a re-draw); the notebook
     if (!back && A.Use && (!prev || prev.route !== route)) A.Use.hit(route === 'quotes' ? 'nb.open' : 'go.' + route);
+    // … and the part of it shown (a circle or book tab, a settings page, a shelf tab), when that changes
+    const part = subView(route, opts);
+    if (!back && A.Use && part && (!prev || prev.route !== route || subView(prev.route, prev.opts || {}) !== part)) A.Use.hit(part);
     setHash('#' + route);
     V.render(true);
     const sc = document.getElementById('screen');

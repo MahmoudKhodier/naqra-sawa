@@ -11,6 +11,11 @@
  *     old useMo box) and counts nothing
  *  7. offline: uses wait; back online (the 6-hour gate reset) one call sends them
  *  8. a database without the RPC (404 PGRST202): no toast, no console error, `useWait` set, the next try makes no call
+ *  9. sub-views (round 59): the circle's tab, the book page's tab, a settings page: each change once; re-draws, the
+ *     same tab again and the same screen asked for again count nothing
+ * 10. the reader: «ظلّل» on (off counts nothing), the B shortcut (+ its bookmark), the page colour (once), the view
+ * 11. the boss: a tap skips the replay (skip + tap); a replay left alone counts its end
+ * 12. the new keys reach the server under the owner's uid; th.light went once with app.open; the list holds ≤ 120 keys
  *
  *   node tests/e2e/usage.js
  */
@@ -273,6 +278,127 @@ const resetGate = (p) => p.evaluate(() => localStorage.removeItem(`qs:useAt:${wi
       const errs = b.__errors.slice(errs0).filter((x) => !/Failed to load resource/.test(x));
       assert(!errs.length, 'console: ' + errs.join(' | '));
       await b.unroute('**/rest/v1/rpc/usage_add');
+    });
+
+    // round 59: sub-views, reader tools and the boss (on the owner's phone, which still sends)
+    let bookId = '';
+    const counts = async (p) => ((await queue(p)) || {})[await today(p)] || {};
+    // what changed between two snapshots of today's counts, only the keys that moved
+    const delta = (x, y) => Object.fromEntries(Object.keys(y).filter((k) => (y[k] || 0) !== (x[k] || 0)).map((k) => [k, (y[k] || 0) - (x[k] || 0)]));
+    const same = (d, want, what) => assert(JSON.stringify(Object.entries(d).sort()) === JSON.stringify(Object.entries(want).sort()), `${what}: ${JSON.stringify(d)} (want ${JSON.stringify(want)})`);
+
+    await step('9. Sub-views: a tab change counts once, a re-draw or the same tab again nothing', async () => {
+      await closeAll(a);
+      // step 6's throw shows its scene once over everything: see it out first
+      await a.evaluate(() => { window.A.V.go('home'); window.A.V.celebrate(); });
+      if (await a.waitForSelector('.pl-scene', { timeout: 6000 }).catch(() => null)) {
+        await a.waitForSelector('.pl-sc-acts:not([hidden]) [data-ok]', { timeout: 10000 });
+        await a.click('.pl-sc-acts [data-ok]');
+        await until(a, 'the scene gone', () => !document.querySelector('.pl-scene'), null, 8000);
+      }
+      await a.evaluate(() => window.A.V.go('books'));
+      await T(600);
+      const ids0 = await a.evaluate(() => [...window.A.S.books.keys()]);
+      await a.locator('[data-act="add-book"]:visible').first().click();
+      await a.setInputFiles('#ab-file', path.join(H.FIXTURES, 'english-12.pdf'));
+      await a.waitForSelector('#ab-form', { timeout: 30000 });
+      await a.click('#ab-form .bk-lang .sp:has(input[value="en"])');
+      await a.click('#ab-form button.btn.big');
+      await a.waitForSelector('#pl-form', { timeout: 30000 });
+      await a.click('#pl-form .row-btns.end > .btn:last-child');
+      await until(a, 'book added', (n) => window.A.S.books.size > n, ids0.length, 30000);
+      await closeAll(a);
+      bookId = await a.evaluate((ids) => [...window.A.S.books.keys()].find((id) => !ids.includes(id)), ids0);
+      await a.evaluate(() => window.A.V.go('home'));
+      await T(300);
+      // the circle: arriving shows «الأخبار», then a tap on «الأعضاء»
+      let c0 = await counts(a);
+      await a.evaluate(() => window.A.V.go('circle'));
+      await a.waitForSelector('[data-act="circle-seg"][data-seg="members"]');
+      await a.click('[data-act="circle-seg"][data-seg="members"]');
+      await until(a, 'members tab', () => window.A.V.state.opts.seg === 'members');
+      // re-draws, the same tab tapped again, the same screen asked for again: nothing more
+      await a.evaluate(() => { for (let i = 0; i < 3; i++) window.A.V.render(true); });
+      await a.click('[data-act="circle-seg"][data-seg="members"]');
+      await a.evaluate(() => window.A.V.go('circle', { seg: 'members' }));
+      await T(300);
+      same(delta(c0, await counts(a)), { 'go.circle': 1, 'ci.news': 1, 'ci.members': 1 }, 'circle');
+      // the book page: arriving on «الأوراد», «الملاحظات» in place (twice), «الصور», a re-draw
+      c0 = await counts(a);
+      await a.evaluate((id) => window.A.V.go('book-' + id), bookId);
+      await a.waitForSelector('[data-act="book-tab"][data-tab="notes"]');
+      for (let i = 0; i < 2; i++) await a.click('[data-act="book-tab"][data-tab="notes"]');
+      await a.evaluate(() => window.A.V.render(true));
+      const picsTab = await a.$('[data-act="book-tab"][data-tab="pics"]');
+      if (picsTab) await picsTab.click();
+      await T(300);
+      same(delta(c0, await counts(a)), Object.assign({ 'bk.plan': 1, 'bk.notes': 1 }, picsTab ? { 'bk.pics': 1 } : {}), 'book page');
+      // a settings page, and the plan's view (a change only)
+      c0 = await counts(a);
+      await a.evaluate(() => window.A.V.go('settings'));
+      await a.click('[data-act="set-g"][data-g="reading"]');
+      await a.waitForSelector('.set-reading');
+      await a.evaluate(() => window.A.V.render(true));
+      same(delta(c0, await counts(a)), { 'go.settings': 1, 'set.reading': 1 }, 'settings');
+      return 'circle, book page, settings';
+    });
+
+    await step('10. A reader tool, a shortcut, the page colour and the view: counted on the act, not on drawing', async () => {
+      await a.evaluate((id) => window.A.R.open(id), bookId);
+      await until(a, 'reader open', () => window.A.R.isOpen() && !!document.querySelector('.pg canvas'), null, 30000);
+      await T(800);
+      await closeAll(a);
+      const c0 = await counts(a);
+      // «ظلّل» on, then off (off counts nothing)
+      await a.evaluate(() => document.querySelector('#reader [data-act="tool"][data-tool="hl"]').click());
+      await a.evaluate(() => document.querySelector('#reader [data-act="tool"][data-tool="hl"]').click());
+      // B: a shortcut and a bookmark
+      await a.keyboard.press('b');
+      // night paper twice (the second is no change), «صفحة صفحة»
+      await a.evaluate(() => { window.A.R._theme('night'); window.A.R._theme('night'); });
+      await a.evaluate(() => window.A.R._way('paged'));
+      await T(600);
+      // the reader re-drawing its pages and marks counts nothing
+      await a.evaluate(() => window.A.V.render(true));
+      await T(300);
+      const d = delta(c0, await counts(a));
+      same(d, { 'rd.hl': 1, 'rd.keys': 1, 'rd.bm': 1, 'pg.night': 1, 'way.paged': 1 }, 'reader');
+      await a.evaluate(() => window.A.R.close(true));
+      return JSON.stringify(d);
+    });
+
+    await step('11. The boss: a tap skips the replay (skip + tap), a replay left to play out counts its end', async () => {
+      await closeAll(a);
+      await a.evaluate(() => window.A.V.go('home'));
+      await T(300);
+      let c0 = await counts(a);
+      await a.evaluate(() => window.A.V.go('circle', { seg: 'board' }));
+      await until(a, 'the replay', () => window.A.Play._replaying(), null, 10000);
+      await a.click('.cweek.boss .arena');
+      await until(a, 'the replay skipped', () => !window.A.Play._replaying(), null, 5000);
+      await T(900); // its end and the re-draw after it
+      same(delta(c0, await counts(a)), { 'go.circle': 1, 'ci.board': 1, 'boss.open': 1, 'boss.skip': 1, 'boss.tap': 1 }, 'skip');
+      // away and back: it replays; left alone it plays to its end
+      await a.evaluate(() => window.A.V.go('home'));
+      await T(300);
+      c0 = await counts(a);
+      await a.evaluate(() => window.A.V.go('circle', { seg: 'board' }));
+      await until(a, 'the second replay', () => window.A.Play._replaying(), null, 10000);
+      await until(a, 'the replay ended', () => !window.A.Play._replaying(), null, 15000);
+      await T(900);
+      same(delta(c0, await counts(a)), { 'go.circle': 1, 'ci.board': 1, 'boss.open': 1, 'boss.end': 1 }, 'watched');
+    });
+
+    await step('12. The new keys reach the server under the owner\'s uid; the app\'s theme went once with app.open', async () => {
+      mark = new Date().toISOString();
+      await a.evaluate(() => window.A.Use.flush(true));
+      assert(calls(env, aUid, mark).length === 1, 'calls: ' + calls(env, aUid, mark).length);
+      const r = await env.fake.sql(`select key, n from public.usage where circle_id = $1 and uid = $2 and key in ('ci.members', 'bk.notes', 'rd.hl', 'boss.skip', 'boss.end', 'th.light') order by key`, [cid, aUid]);
+      const got = Object.fromEntries(r.map((x) => [x.key, x.n]));
+      same(got, { 'bk.notes': 1, 'boss.end': 1, 'boss.skip': 1, 'ci.members': 1, 'rd.hl': 1, 'th.light': 1 }, 'rows');
+      const all = await a.evaluate(() => Object.keys(window.A.Use.KEYS).length);
+      assert(all <= 120, 'more keys than a day may hold: ' + all);
+      return all + ' keys in the list';
     });
 
     await step('No page errors on either phone', async () => {
