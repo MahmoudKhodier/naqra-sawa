@@ -2496,10 +2496,38 @@
   const fileAway = (b) => !!b && !(b.parts || []).length && D.localBook(b.id) === false;
   V.myFileAway = fileAway;
 
+  /* Private books stay in the circle they were added in. A member in 2+ circles with some in another one sees a line
+     under the tile, «كتبك لوحدك في ⁨حلقة ب⁩» (a tap opens that circle, as «بدّل»). The circles come from one small
+     query (P.myBooksElsewhere) once per opening of the app, kept on the phone (`myElse:<me>:<circle>`) so the line
+     shows at once next time. */
+  let elseAsked = false;
+  const elseKey = () => 'myElse:' + S.me + ':' + ((A.CIRCLE && A.CIRCLE.id) || '');
+  const myElsewhere = () => {
+    const mine = A.CIRCLES || [];
+    if (mine.length < 2 || !A.P.myBooksElsewhere) return [];
+    if (!elseAsked && navigator.onLine !== false) {
+      elseAsked = true;
+      const was = JSON.stringify(U.store.get(elseKey(), {}));
+      A.P.myBooksElsewhere()
+        .then((m) => {
+          U.store.set(elseKey(), m);
+          if (JSON.stringify(m) !== was) V.render();
+        })
+        .catch((e) => {
+          console.warn('private books elsewhere', e);
+          elseAsked = false;
+        });
+    }
+    const m = U.store.get(elseKey(), {}) || {};
+    return mine.filter((c) => c.id !== (A.CIRCLE || {}).id && m[c.id]);
+  };
   V.addSection('shelf', {
     order: 10,
     render: (ctx) => {
       if (!ctx.mine) return '';
+      const elsewhere = myElsewhere()
+        .map((c) => `<button type="button" class="my-else" data-act="circle-go" data-c="${esc(c.id)}">${icon('users')}<span>${L(`كتبك لوحدك في \u2068${esc(c.name)}\u2069`, `Your private books in \u2068${esc(c.name)}\u2069`, `كتبك الخاصة في \u2068${esc(c.name)}\u2069`)}</span>${icon('fwd', 'flip-rtl')}</button>`)
+        .join('');
       const list = V.myBooks();
       const unknown = list.filter((b) => !(b.parts || []).length && D.localBook(b.id) === undefined).map((b) => b.id);
       if (unknown.length) D.checkLocalBooks(unknown).then((changed) => changed && V.render());
@@ -2511,6 +2539,7 @@
       const add = D.canWrite() ? `<button class="btn ghost sm my-add" data-act="my-add">${icon('plus')}${L('ضيف', 'Add', 'أضف')}</button>` : '';
       return `<section class="mylib${open ? ' open' : ''}" id="mylib" aria-label="${name}">
         <button type="button" class="my-tile" data-act="my-fold" aria-expanded="${open}" aria-controls="my-panel" aria-label="${name}">${icon('lock')}<b>${L('كتبي لوحدي', 'Private books', 'كتبي وحدي')}</b>${list.length ? `<small class="cnt">${L.num(list.length)}</small>` : ''}${icon('down', 'my-chev')}</button>
+        ${elsewhere}
         <div class="my-panel" id="my-panel"${open ? '' : ' hidden'}>
           ${/* ui-text me-r1-8: the help line only while the panel is empty (it opens by itself once there are books, and
                said it on every visit); the add form keeps the full privacy note */ ''}<div class="my-top">${list.length ? '' : `<p>${L('الملف على موبايلك ومحدش في الحلقة بيشوفه. صفحاته بتتحسب في سلسلتك.', 'The file stays on your phone and nobody in the circle sees it. Its pages count for your streak.', 'الملف على هاتفك ولا يراه أحد في الحلقة. وتُحسب صفحاته في سلسلتك.')}</p>`}${add}</div>

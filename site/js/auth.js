@@ -446,9 +446,16 @@
   };
 
   /* ---------- circle switcher, invites and members ---------- */
+  // open another of my circles, as «بدّل» does
+  V.switchCircle = (id) => {
+    if (!id || id === (A.CIRCLE || {}).id) return;
+    U.store.set('circle', id);
+    location.reload();
+  };
+  V.actions['circle-go'] = (a) => V.switchCircle(a.dataset.c);
   V.circleMenu = () => {
     const circles = A.CIRCLES || [];
-    const items = circles.map((c) => ({ ic: c.id === (A.CIRCLE || {}).id ? 'check' : 'users', t: esc(c.name), fn: () => { if (c.id !== A.CIRCLE.id) { U.store.set('circle', c.id); location.reload(); } } }));
+    const items = circles.map((c) => ({ ic: c.id === (A.CIRCLE || {}).id ? 'check' : 'users', t: esc(c.name), fn: () => V.switchCircle(c.id) }));
     items.push({ ic: 'plus', t: L('حلقة جديدة أو كود دعوة', 'New circle or invite code', 'حلقة جديدة أو رمز دعوة'), fn: () => Auth.circlesScreen(circles) });
     V.menu(items);
   };

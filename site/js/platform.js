@@ -1240,6 +1240,15 @@
     P.joinedAt = (uid) => st.joined.get(uid || me) || ''; // when a member joined this circle (ISO), '' if not known yet
     P.memberRoles = () => [...st.roles]; // [[uid, role], …] for everyone in this circle
     P.circle = () => st.circle;
+    /* My private books in my other circles (they stay stored per circle): one small query, the circle of each live
+       `data/users/<me>/my/books` row outside this circle (the RLS shows only circles I'm in). → {circleId: count} */
+    P.myBooksElsewhere = async () => {
+      const { data, error } = await client.from('docs').select('circle_id').eq('col', `data/users/${me}/my/books`).eq('deleted', false).neq('circle_id', C).limit(500);
+      if (error) throw error;
+      const out = {};
+      for (const r of data || []) out[r.circle_id] = (out[r.circle_id] || 0) + 1;
+      return out;
+    };
 
     /* ---------- files (PDF books) ---------- */
     const bucket = client.storage.from('books');

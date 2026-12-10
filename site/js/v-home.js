@@ -356,7 +356,9 @@
     // one-line rows (cheers, today's quests) that open in place or in a sheet, then who is where.
     // the page's title, like the other tabs: the greeting and the date (the top bar above is the same everywhere)
     // climb 52 r3: the Hijri date is a small pill beside the day, not a second fact joined with «•»
-    const date = `<span>${esc(L.weekdayLong(U.today()))} ${esc(L.dayShort(U.today()))}</span>${V.showHijri && V.showHijri() && L.hijriShort ? `<span class="home-hj">${esc(L.hijriShort())}</span>` : ''}`;
+    // walks-a #12 (owner's «ماشي»): a member in 2+ circles sees which one is open, a pill like the Hijri date's
+    const cn = (A.CIRCLES || []).length > 1 ? ((A.P && A.P.circle && A.P.circle()) || A.CIRCLE || {}).name || '' : '';
+    const date = `<span>${esc(L.weekdayLong(U.today()))} ${esc(L.dayShort(U.today()))}</span>${V.showHijri && V.showHijri() && L.hijriShort ? `<span class="home-hj">${esc(L.hijriShort())}</span>` : ''}${cn ? `<span class="home-hj home-circ"><span class="vh">${L('الحلقة:', 'Circle:', 'الحلقة:')} </span><bdi>${esc(cn)}</bdi></span>` : ''}`;
     return `<div class="home simple">
       <header class="page-head home-hi"><h1 class="vh">${L('اليوم', 'Today')}</h1><p class="home-date">${date}${V.offBanner ? V.offBanner(primary) : ''}</p></header>
       <div class="home-main">

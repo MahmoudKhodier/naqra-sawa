@@ -4627,6 +4627,12 @@ button.wm-c:hover { border-color: var(--line); }
 .shelfpage .shelf-bar > .ss-pill .ring > svg circle { stroke-width: 9; }
 .shelfpage .shelf-bar .my-tile { padding-inline: 12px; }
 .shelfpage .shelf-bar .my-panel { flex: 0 0 100%; min-width: 0; margin: 0; contain: inline-size; }
+/* private books in another of my circles (walks-a #6, owner's «ماشي»): one quiet edged line under the row, the whole
+   line opens that circle */
+.my-else { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; margin: 8px 0 0; padding: 0 12px; border-radius: var(--r-md); border: 1px solid var(--line); background: transparent; color: var(--ink2); font: 600 13px/1.3 var(--f-ui); text-align: start; }
+.my-else > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.my-else > .ic { flex: none; width: 16px; height: 16px; color: var(--ink3); }
+.shelfpage .shelf-bar .my-else { flex: 0 0 100%; margin: 0; }
 .shelfpage .owners { margin-bottom: 4px; }
 .shelfpage .bookshelf { padding-top: 4px; margin-bottom: 10px; background: linear-gradient(to bottom, transparent 0 110px, var(--wood) 110px 122px, color-mix(in srgb, var(--wood-d) 70%, transparent) 122px 126px, transparent 126px), var(--card2); }
 .shelfpage .bookshelf .spine { margin-bottom: 10px; }
@@ -5315,6 +5321,8 @@ button.wm-c:hover { border-color: var(--line); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hero .cover.hero { filter: brightness(.88); box-shadow: 0 0 0 1px var(--line), 0 10px 22px rgb(0 0 0 / .18); } }
 :root[data-theme="dark"] .hero .cover.hero { filter: brightness(.88); box-shadow: 0 0 0 1px var(--line), 0 10px 22px rgb(0 0 0 / .18); }
 .home-hi .home-hj { display: inline-flex; align-items: center; min-height: 24px; padding: 0 9px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); font-size: var(--fs-cap); font-weight: 500; color: var(--ink2); white-space: nowrap; }
+.home-hi .home-circ { max-width: 14em; overflow: hidden; }
+.home-hi .home-circ > bdi { overflow: hidden; text-overflow: ellipsis; }
 /* ---- climb 52 r4: «اليوم»; scoped to those screens ---- */
 /* r4-1: «الأوراد كلها»: the grid is clipped at the card's content edge again (in line with the tabs and the foot box; r3
    let it run 16px into the gutter, where a column showed cut in half), and the far edge fades over 26px, the header's
