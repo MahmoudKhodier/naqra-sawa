@@ -657,7 +657,8 @@
       </section>
       ${V.sections('me', { uid, mine, s })}
       <section class="card sect">
-        <header class="sec-h"><h2>${L('الأوسمة', 'Badges')}</h2><small class="cnt">${L.of(s.badgeCount, (s.badges || []).length || G.BADGES.length)}</small></header>
+        ${/* ui-text r4 (me-r4-2): a small gold medal leads the title like its sibling cards' icons; the count is a gold pill */ ''}
+        <header class="sec-h"><h2>${V.star('', 'xs bdg-h-ic')}${L('الأوسمة', 'Badges')}</h2><small class="cnt bdg-cnt">${L.of(s.badgeCount, (s.badges || []).length || G.BADGES.length)}</small></header>
         <div class="badges">${G.badgeGroups(s).map((grp) => V.badgeCard(grp, uid)).join('')}</div>
       </section>
     </div>`;
