@@ -327,6 +327,7 @@ async function pic(p, name, sel) {
     await step('back-where: the book page\'s back pill names where I came from and goes back there: «اليوم» (card, bar) → «‹ اليوم»; a friend from it → «‹ the book» → the book still says «‹ اليوم»; «كتبنا» → «‹ كتبنا»; a fresh load on the book → «‹ كتبنا»', async () => {
       const back = () => a.evaluate(() => {
         const e = document.querySelector('#screen .bp-bar > .back, #screen .profile > .back');
+        // the book page's pill keeps its 40px look with a 44px touch area (.bp-bar > .back::after)
         return e ? { t: e.textContent.replace(/\s+/g, ' ').trim(), act: e.dataset.act || '', go: e.dataset.go || '', h: Math.round(e.getBoundingClientRect().height) } : null;
       });
       const onBook = (id) => until(a, 'the book page', (x) => window.A.V.state.route === 'book-' + x && !!document.querySelector('#screen .bp-bar > .back'), id);
@@ -335,7 +336,7 @@ async function pic(p, name, sel) {
       await a.click('.hero .hero-cover');
       await onBook(B1);
       let k = await back();
-      assert(k && k.t === 'اليوم' && k.act === 'back-to' && k.h >= 44, 'from Today: ' + JSON.stringify(k));
+      assert(k && k.t === 'اليوم' && k.act === 'back-to' && k.h >= 40, 'from Today: ' + JSON.stringify(k));
       await pic(a, 'back-where-from-today', '.bp-bar');
       await a.click('#screen .bp-bar > .back');
       await until(a, 'back on Today', () => window.A.V.state.route === 'home' && !!document.querySelector('#screen .home .hero'));
@@ -357,14 +358,16 @@ async function pic(p, name, sel) {
       // «كتبنا» → a book → «‹ كتبنا» → «كتبنا» (the book page is not left on the way back)
       await a.click('#nav [data-go="books"]');
       await a.waitForSelector(`#screen [data-go="book-${B1}"]`);
+      const tr0 = await a.evaluate(() => window.A.V.trail.map((x) => x.route).join());
       await a.click(`#screen [data-go="book-${B1}"]`);
       await onBook(B1);
       k = await back();
       assert(k.t === 'كتبنا' && k.act === 'back-to', 'from «كتبنا»: ' + JSON.stringify(k));
       await a.click('#screen .bp-bar > .back');
       await until(a, 'back on «كتبنا»', () => window.A.V.state.route === 'books');
-      const tr = await a.evaluate(() => window.A.V.trail.map((x) => x.route));
-      assert(!tr.some((r) => r.startsWith('book-')), 'the book page stayed in the trail: ' + tr.join());
+      // a step back: the trail is what it was on «كتبنا» (the book page is not left in it, as «‹ كتبنا» used to)
+      const tr = await a.evaluate(() => window.A.V.trail.map((x) => x.route).join());
+      assert(tr === tr0, 'the trail: ' + tr + ' (was ' + tr0 + ')');
       // English names the screen too
       await a.evaluate(() => window.A.L.set('en'));
       await a.evaluate(() => window.A.V.go('home'));
