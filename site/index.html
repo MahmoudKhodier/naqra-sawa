@@ -3323,6 +3323,8 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .mk-p.off { opacity: .5; background: var(--card); border-color: var(--line); }
 .mk-p.off .av { filter: grayscale(1); }
 .mk-p.off span { text-decoration: line-through; }
+/* reader-r4-6: someone with nothing on the pages is shown, not lit: a plain edged tile, the name in grey */
+.mk-p.zero:not(.off) { background: var(--card); border-color: var(--line); color: var(--ink3); }
 .mk-foot { margin: -4px 4px 0; font-size: .74rem; color: var(--ink2); } /* one line under the presets, only on «صفحة نضيفة» or a picked mix */
 .rp-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 4px; }
 .rp-item > * { grid-column: 1 / -1; }
@@ -3878,8 +3880,9 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .mk-sw.k-head { background: var(--hd-1); transform: rotate(45deg); border-radius: 2px; width: 8px; height: 8px; margin: 1px; }
 /* reactions: a small edged round bubble like theirs in the margin (they had the default yellow square, the same as
    highlights: two kinds, one colour) */
-/* reactions: the 👍 the reaction pills use everywhere (reader-r3-6), not a colour: they are not a note kind */
-.mk-sw.k-react { width: auto; height: auto; background: none; border-radius: 0; font: normal 12px/1 var(--f-ui); }
+/* reactions: one outline thumb in the chip's own ink (reader-r4-6; a coloured 👍 read as «I reacted»): not a note kind */
+.mk-sw.k-react { display: inline-grid; place-items: center; width: auto; height: auto; background: none; border-radius: 0; color: inherit; }
+.mk-sw.k-react svg { display: block; }
 .hi-hd { display: flex; gap: 6px; align-items: flex-start; color: var(--ink2); font-weight: 500; font-size: var(--fs-cap); margin: 2px 0 0; line-height: 1.5; }
 .hi-hd .ic { width: 15px; height: 15px; flex: none; margin-top: 3px; color: var(--lapis); }
 .hi-hd > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -4870,6 +4873,10 @@ button.wm-c:hover { border-color: var(--line); }
 .rdm-go > span { flex: 1; min-width: 0; }
 .rdm-go > .ic:last-child { width: 16px; height: 16px; color: var(--ink3); flex: none; }
 .mk-ns small { color: var(--ink2); } /* --ink3 on --bg2 is under 4.5:1 */
+/* «من غير حرق» is a switch row: a white edged tile with the lip, as the people tiles (reader-r4-6; it was a beige
+   block that read as a text box) */
+.mk-ns { background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line), var(--lip); }
+.mk-ns:active { transform: translateY(1px); box-shadow: inset 0 0 0 1.5px var(--line); }
 .hd-lv button small { color: var(--ink2); }
 /* The column of marks where a line starts (right in an Arabic book): who highlighted, pinned notes, headings and
    reactions, one per line, clear of the words. Several on one line fold into one bubble with «+٢»; a tap fans them
