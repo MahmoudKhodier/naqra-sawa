@@ -6168,6 +6168,11 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
    the rows keeps 10px from them and the rows' inner edge */
 .wm-row .wm-pct { flex: none; min-width: 3.2em; text-align: end; }
 .wm-taste .wm-rest { margin: 10px 4px 0; }
+/* me-r2-6: one search box look: the notebook's box is the white edged pill of «مكتبتي» and «كتبنا» (it was a beige
+   rectangle like the segment's track, read as not for typing) */
+.qn-tools .qn-search { min-height: 44px; padding-inline: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 99px; }
+.qn-tools .qn-search:focus-within { border-color: var(--lapis); }
+.qn-tools .qn-search input#qn-q { text-overflow: ellipsis; }
 /* today-o-1 (owner): the quests sheet's top row: «مهام النهارده» with its yellow «٢ من ٣» pill, then the quiet
    «بتتجدد بعد ١٤ ساعة» beside ✕ (moved there by questsHead in v-home.js); the card's own header row is not shown */
 .sh-body > .card.quests > header { display: none; }
