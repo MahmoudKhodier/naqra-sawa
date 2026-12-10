@@ -185,9 +185,10 @@
       html: items.length
         ? `${fresh || onToday ? `<div class="ib-all"><small class="muted">${fresh ? L(`${L.num(fresh)} جديد`, `${fresh} new`, `${L.num(fresh)} جديد`) : ''}</small><button class="btn ghost sm" data-all>${icon('check')}${L('علّم الكل اتقرا', 'Mark all as read', 'علّم الكل كمقروء')}</button></div>` : ''}<ul class="inbox">${items
             .map(
-              // climb 52 r2: two lines an item: who and what with the time at its end, then the quoted words; the kind
-              // is a small edged badge on the face's corner (it gave back a column of width)
-              (x, i) => `<li class="${x.t > seen ? 'new' : ''}"><button data-i="${i}"><span class="ib-av">${D.avatar(x.who, 'md')}<span class="ib-ic k-${x.kind}">${icon(ICON[x.kind])}</span></span><span class="ib-t"><span class="ib-h"><span class="ib-l">${line(x)}</span><small class="ib-when">${L.ago(x.t)}</small></span>${x.text ? `<small class="ib-q" dir="auto">${esc(cutWords(String(x.text), 140))}</small>` : ''}</span></button></li>`
+              // climb 52 r2: the kind is a small edged badge on the face's corner (it gave back a column of width).
+              // today-r2-3: who and what take the whole width; the quoted words and the time share the small line under
+              // it (the time held a column the card's full height, so titles wrapped onto a third line)
+              (x, i) => `<li class="${x.t > seen ? 'new' : ''}"><button data-i="${i}"><span class="ib-av">${D.avatar(x.who, 'md')}<span class="ib-ic k-${x.kind}">${icon(ICON[x.kind])}</span></span><span class="ib-t"><span class="ib-l">${line(x)}</span><span class="ib-m">${x.text ? `<small class="ib-q" dir="auto">${esc(cutWords(String(x.text), 140))}</small>` : ''}<small class="ib-when">${L.ago(x.t)}</small></span></span></button></li>`
             )
             .join('')}</ul>`
         : V.empty(L('مفيش جديد لسه', 'Nothing new yet', 'لا جديد بعد')),

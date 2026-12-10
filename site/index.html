@@ -5025,7 +5025,6 @@ button.wm-c:hover { border-color: var(--line); }
 .inbox li.new .ib-av > .ib-ic { border-color: var(--lapis-s); }
 .inbox .ib-av > .ib-ic .ic { width: 13px; height: 13px; }
 .inbox .ib-t { flex: 1; gap: 3px; }
-.inbox .ib-h { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .inbox .ib-l { flex: 1; min-width: 0; line-height: 1.45; }
 .inbox .ib-when { flex: none; font-size: .75rem; color: var(--ink3); white-space: nowrap; }
 /* r2-8: the sheet that drops from the top (only «الجديد ليك» uses it): its list scrolls inside the body and ends above an
@@ -5470,6 +5469,13 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 /* today-r7-13: «الجديد ليك»: the reactions after the names come from a colour emoji font by name, at normal weight
    (in the bold line 😂 fell back to a black-and-white font beside a colour ❤️) */
 .inbox .ib-e { font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", "Android Emoji", var(--f-ui); font-weight: 400; }
+/* today-r2-3: «الجديد ليك»: who and what take the card's whole width (no lone «الكتب»» or «فيه» on a last line); the
+   quoted words and the time share the small line under it, the time at its end; a card with no quote has the time
+   alone there, and its face sits centred beside the two lines */
+.inbox .ib-l { text-wrap: pretty; }
+.inbox .ib-m { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.inbox .ib-m .ib-q { flex: 1; min-width: 0; }
+.inbox li:not(:has(.ib-q)) button { align-items: center; }
 /* today-r7-14: quests sheet: a done quest's words in the second ink (they were full ink, as loud as the one still
    open); its green tint and ✓ stay */
 .card.quests .qlist li.done .q-go > div > span { color: var(--ink2); }
