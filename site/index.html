@@ -6142,6 +6142,13 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 #screen .notes-bar .notes-k { margin-left: calc(-1 * var(--gut-l)); margin-right: calc(-1 * var(--gut-r)); padding-left: var(--gut-l); padding-right: var(--gut-r); }
 @supports (animation-timeline: scroll()) { #screen :is(.notes-bar .notes-k, .ptab .ptab-chips) { animation-name: x-fade40; } }
 @supports not (animation-timeline: scroll()) { #screen :is(.notes-bar .notes-k, .ptab .ptab-chips) { --fade-e: 40px; } }
+/* circle-r2-9: the news filter's two sliding rows (kinds, «من:» people) do the same: out to the screen's edge, a 40px
+   fade where more chips are; the people's row had no fade at all and cut a tile in half */
+#screen :is(.feed-k, .feed-u) { margin-left: calc(-1 * var(--gut-l)); margin-right: calc(-1 * var(--gut-r)); padding-left: var(--gut-l); padding-right: var(--gut-r); }
+#screen .feed-u { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); }
+[dir="rtl"] #screen .feed-u { -webkit-mask-image: linear-gradient(to left, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); mask-image: linear-gradient(to left, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); }
+@supports (animation-timeline: scroll()) { #screen :is(.feed-k, .feed-u) { animation: x-fade40 linear both; animation-timeline: scroll(self inline); } }
+@supports not (animation-timeline: scroll()) { #screen :is(.feed-k, .feed-u) { --fade-e: 40px; } }
 </style>
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="ink.css">
