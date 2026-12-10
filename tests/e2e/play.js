@@ -161,19 +161,26 @@ const closeAll = async (p) => {
       assert(inbox, 'not in «الجديد ليك»');
     });
 
-    await step('The throw sheet: 25 things in five even rows; ⚡ ☕ drawn in colour (U+FE0F)', async () => {
+    await step('The throw sheet: 25 things, the friendly ones then the pranks under two headings, five a row; ⚡ ☕ drawn in colour (U+FE0F)', async () => {
       await closeAll(a);
       await a.evaluate((u) => window.A.Play.throwSheet(u), bUid);
       await a.waitForSelector('.ts .throw-items .ti');
       const r = await a.evaluate(() => {
         const tiles = [...document.querySelectorAll('.ts .throw-items .ti')];
-        const rows = new Map();
-        for (const t of tiles) { const y = Math.round(t.getBoundingClientRect().top); rows.set(y, (rows.get(y) || 0) + 1); }
+        // circle-r2-7: two groups (friendly first, then pranks), each in rows of five with a shorter last row
+        const groups = [...document.querySelectorAll('.ts .ts-g')].map((gr) => {
+          const ts = [...gr.querySelectorAll('.ti')];
+          const rows = new Map();
+          for (const t of ts) { const y = Math.round(t.getBoundingClientRect().top); rows.set(y, (rows.get(y) || 0) + 1); }
+          return { head: (gr.querySelector('.ts-h') || {}).textContent || '', moods: ts.map((t) => window.A.Play.item(t.dataset.it)[4]), rows: [...rows.values()] };
+        });
         const g = (id) => document.querySelector(`.ts [data-it="${id}"] .ti-e`).textContent;
-        return { n: tiles.length, rows: [...rows.values()], zap: g('zap') === '⚡️', coffee: g('coffee') === '☕️', egg: g('egg') === '🥚', names: tiles.every((t) => t.querySelector('.ti-n').textContent.trim()) };
+        return { n: tiles.length, groups, zap: g('zap') === '⚡️', coffee: g('coffee') === '☕️', egg: g('egg') === '🥚', names: tiles.every((t) => t.querySelector('.ti-n').textContent.trim()) };
       });
       assert(r.n === 25, 'things: ' + r.n);
-      assert(r.rows.length === 5 && r.rows.every((x) => x === 5), 'rows: ' + r.rows.join(','));
+      assert(r.groups.length === 2 && /حاجات حلوة/.test(r.groups[0].head) && /مقالب/.test(r.groups[1].head), 'groups: ' + JSON.stringify(r.groups.map((x) => x.head)));
+      assert(r.groups[0].moods.every((m) => m === 'happy') && r.groups[1].moods.every((m) => m === 'sad'), 'friendly first, pranks after');
+      for (const gr of r.groups) assert(gr.rows.slice(0, -1).every((x) => x === 5) && gr.rows[gr.rows.length - 1] <= 5, 'rows: ' + gr.rows.join(','));
       assert(r.zap && r.coffee && r.egg, 'glyphs ' + JSON.stringify(r));
       assert(r.names, 'a thing without its name');
       // the members' strip slides and fades at its edge

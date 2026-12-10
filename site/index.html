@@ -3270,9 +3270,15 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .ts { display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .ts .ts-to .pl-st { width: 110px; height: 110px; }
 .ts .throw-items { flex-wrap: wrap; justify-content: center; overflow: visible; }
-/* in the sheet each thing says what it is (the friendly ones first, the pranks after) */
-.ts .throw-items { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; width: 100%; }
-.ts .ti { width: auto; min-height: 96px; align-content: start; padding: 8px 2px 6px; }
+/* in the sheet each thing says what it is (the friendly ones first, the pranks after).
+   circle-r2-7: two groups under a small tinted heading each; five a row, a short last row centred */
+.ts-g { display: grid; gap: 6px; width: 100%; }
+.ts-g + .ts-g { margin-top: 6px; }
+.ts-h { margin: 0 2px; font-size: var(--fs-cap); font-weight: 700; }
+.ts-g.happy .ts-h { color: var(--jade-t); }
+.ts-g.sad .ts-h { color: var(--rubric-t); }
+.ts .throw-items { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 100%; padding: 0; margin: 0; }
+.ts .ti { flex: none; width: calc((100% - 24px) / 5); min-height: 96px; align-content: start; padding: 8px 2px 6px; }
 .ts .ti-n { font-size: .75rem; font-weight: 600; line-height: 1.25; color: var(--ink2); text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.5em; }
 /* 25 things: five even rows in the sheet (a short screen gets a smaller character and tiles, so more of them show);
    the members' strip slides, and fades at the edge where more things are (as .chips.scroll) */

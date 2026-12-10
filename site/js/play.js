@@ -563,11 +563,15 @@
     const names = ITEM_NAME();
     const have = (n) => L(`معاك ${L.num(n)} ورقة`, `You have ${n} sheets`, `لديك ${L.num(n)} ورقة`);
     const coins = P.coins();
+    const tile = ([id, e, price]) => `<button class="ti${coins < price ? ' poor' : ''}" data-it="${id}" data-p="${price}" aria-label="${esc(names[id])}"><span class="ti-e">${glyph(e)}</span><span class="ti-n" aria-hidden="true">${esc(names[id])}</span><small><span class="coin sm">📄</span>${L.num(price)}</small></button>`;
+    // circle-r2-7: the same tiles in the same order, under two small headings: the friendly ones (the friend's
+    // character is happy) first, then the pranks (it is sad); they ran together as one wall of 25
+    const group = (mood, title) => `<section class="ts-g ${mood}"><h4 class="ts-h">${title}</h4><div class="throw-items">${P.ITEMS.filter((x) => x[4] === mood).map(tile).join('')}</div></section>`;
     const api = V.sheet({
       title: L(`ارمي حاجة على ${esc(D.name(to))}`, `Throw something at ${esc(D.name(to))}`, `ارمِ شيئًا على ${esc(D.name(to))}`),
       html: `<div class="ts"><div class="ts-to"><span class="pl-st">${P.mascot(to, 'sheet')}</span></div>
         <p class="muted sm"><span class="coin sm">📄</span> <span class="ts-n">${have(coins)}</span></p>
-        <div class="throw-items">${P.ITEMS.map(([id, e, price]) => `<button class="ti${coins < price ? ' poor' : ''}" data-it="${id}" data-p="${price}" aria-label="${esc(names[id])}"><span class="ti-e">${glyph(e)}</span><span class="ti-n" aria-hidden="true">${esc(names[id])}</span><small><span class="coin sm">📄</span>${L.num(price)}</small></button>`).join('')}</div></div>`,
+        ${group('happy', L('حاجات حلوة', 'Nice things', 'أشياء لطيفة'))}${group('sad', L('مقالب', 'Pranks', 'مقالب'))}</div>`,
       // after a throw (or pages read meanwhile): the count and the things I can't pay for follow, in place (a
       // re-draw would cut the effect on the character short)
       onData: (body) => {
