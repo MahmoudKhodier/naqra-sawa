@@ -87,7 +87,11 @@
   function libFound(all, q) {
     const qn = arNorm(q);
     if (!qn) return '';
-    const books = all.filter((b) => arNorm(`${b.title || ''} ${b.author || ''}`).includes(qn));
+    // books-r3-1 (judges): in the list's order (reading, the circle's other books, up next, finished) and the list's
+    // compact rows; a reading card keeps its author only when the author is what matched (the title didn't)
+    const rank = (b) => (isOther(b) ? 1 : { reading: 0, planned: 2, done: 3 }[b.status || 'reading'] ?? 2);
+    const books = all.filter((b) => arNorm(`${b.title || ''} ${b.author || ''}`).includes(qn)).sort((x, y) => rank(x) - rank(y));
+    const byAu = (b) => !arNorm(b.title || '').includes(qn);
     const groups = [];
     let n = 0;
     for (const b of all) {
@@ -103,7 +107,7 @@
         .join('')}</section>`);
     }
     if (!books.length && !groups.length) return `<p class="muted lib-none">${L(`مالقيتش كتاب ولا فصل فيه «${esc(q)}».`, `No book or chapter matches «${esc(q)}».`, `لم أجد كتابًا ولا فصلًا فيه «${esc(q)}».`)}</p>`;
-    return `${books.length ? `<section class="lib-sec"><h2>${L('كتب', 'Books', 'كتب')}${books.length > 1 ? ` <small class="cnt">${L.num(books.length)}</small>` : ''}</h2><div class="rcards">${books.map((b) => (isOther(b) ? otherRow(b) : (b.status || 'reading') === 'reading' ? rcard(b) : tile(b))).join('')}</div></section>` : ''}
+    return `${books.length ? `<section class="lib-sec"><h2>${L('كتب', 'Books', 'كتب')}${books.length > 1 ? ` <small class="cnt">${L.num(books.length)}</small>` : ''}</h2><div class="rcards">${books.map((b) => (isOther(b) ? otherRow(b) : (b.status || 'reading') === 'reading' ? rcard(b, true, byAu(b)) : tile(b))).join('')}</div></section>` : ''}
       ${groups.length ? `<section class="lib-sec"><h2>${L('في الفهارس', 'In the contents', 'في الفهارس')} <small class="cnt">${L.num(n)}</small></h2>${groups.join('')}</section>` : ''}`;
   }
   document.addEventListener('input', (e) => {
@@ -151,7 +155,7 @@
 
   /* A book being read: cover, title, my current portion and progress. Under «بنقرأ دلوقتي» no author (it is on the
      book page, shelf-r4-2); a search result keeps it (it may be what matched). */
-  function rcard(b, now = false) {
+  function rcard(b, now = false, au = !now) {
     const pct = bookPct(b);
     const w = G.myCurrent(b);
     const ws = G.wirds(b);
@@ -166,9 +170,9 @@
       : dd === 0 ? L('النهارده', 'today', 'اليوم') : dd === 1 ? L('بكرة', 'tomorrow', 'غدًا') : dd < 0 ? '' : L.due(w.due);
     return `<button class="rcard" data-go="book-${esc(b.id)}">
       ${V.cover(b, 'sm')}
-      <span class="rc-b"><b class="t-title" dir="auto">${esc(b.title)}</b>${b.author && !now ? `<small dir="auto">${esc(b.author)}</small>` : ''}
+      <span class="rc-b"><b class="t-title" dir="auto">${esc(b.title)}</b>${b.author && au ? `<small dir="auto">${esc(b.author)}</small>` : ''}
         <small class="rc-w">${ws.length ? (w ? `<span>${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`, `الورد ${L.num(w.n)}`)}</span>${when ? ` <span class="due rc-due${st === 'late' ? ' late' : dd === 0 ? ' now' : ''}">${when}</span>` : ''}` : L('خلّصت الأوراد', 'All portions done', 'أنهيت الأوراد')) : L('لسه مفيش خطة', 'No plan yet', 'لا خطة بعد')}</small>
-        <span class="rc-p">${V.bar(pct, pct >= 1 ? 'jade' : 'lapis')}<small>${L.num(Math.round(pct * 100))}${L.isAr() ? '٪' : '%'}</small></span>
+        ${/* books-r3-1: no empty ٪٠ bar under «لسه مفيش خطة» (a book with no plan that nobody here read yet) */ !ws.length && pct <= 0 ? '' : `<span class="rc-p">${V.bar(pct, pct >= 1 ? 'jade' : 'lapis')}<small>${L.num(Math.round(pct * 100))}${L.isAr() ? '٪' : '%'}</small></span>`}
         ${liveTag(readers)}</span>${/* a book being read opens its page: a quiet ‹ at the end of the title's line (shelf-r7-3);
           not beside the bar, which runs the card's width (shelf-r6-2) */ ''}${now ? icon('fwd', 'rc-go') : ''}
     </button>`;
