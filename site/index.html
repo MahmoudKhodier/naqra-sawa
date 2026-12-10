@@ -3777,6 +3777,8 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 /* the takeaway (climb 52 r2): the box right under the title; what the portion covered is one edged row under it that
    opens the same list in place; no «next portion» line here (the portion's sheet keeps it) */
 .sh-body > #take-text { min-height: 150px; }
+/* sheets-r4-9: the question over the box as its label (it was the placeholder): body size, second ink, 8px above */
+.sh-body > .tk-q { margin-bottom: -2px; font-size: var(--fs-body); font-weight: 600; color: var(--ink2); }
 .tk-cov { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); box-shadow: var(--lip); }
 .tk-cov summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; list-style: none; cursor: pointer; font-weight: 600; font-size: var(--fs-sm); color: var(--ink2); }
 .tk-cov summary::-webkit-details-marker { display: none; }
