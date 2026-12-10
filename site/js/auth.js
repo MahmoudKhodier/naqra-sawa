@@ -8,26 +8,45 @@
   const Auth = (A.Auth = {});
   const app = () => document.getElementById('app');
   /* What waits on this phone to reach the server, in every circle (sign-out empties them all): reading pages
-     (outbox:<circle>; `away` = those in circles other than the open one, which only go out from there), inked pages
-     (inkOut:<circle>:<me> and the old inkOut:<me>) and queued reactions (rxQueue:<circle>:<me> and the old rxQueue:<me>). */
+     (outbox:<circle>), inked pages (inkOut:<circle>:<me> and the old inkOut:<me>, which moves into the open circle)
+     and queued reactions (rxQueue:<circle>:<me> and the old rxQueue:<me>). What waits in a circle other than the open
+     one only goes out from there: `in[<circle>] = {pages, ink, rx}` (`away` = those pages, as before). */
   Auth.waiting = () => {
     const me = S.me || '';
-    const here = D.outboxKey ? D.outboxKey() : '';
+    const cur = ((P.circle && P.circle()) || A.CIRCLE || {}).id || '';
     let ink = 0, rx = 0, pages = 0, away = 0;
+    const inC = {};
+    const add = (cid, k, n) => {
+      if (!n || !cid || cid === cur) return;
+      const o = inC[cid] || (inC[cid] = { pages: 0, ink: 0, rx: 0 });
+      o[k] += n;
+    };
+    // `<kind>:<circle>:<me>` → the circle; the old `<kind>:<me>` → the open one
+    const cidOf = (key, kind) => (key === kind + ':' + me ? cur : key.slice(kind.length + 1, -(me.length + 1)));
     try {
       for (const k of Object.keys(localStorage)) {
         if (!me || !k.startsWith('qs:')) continue;
         const key = k.slice(3);
-        if (key === 'rxQueue:' + me || (key.startsWith('rxQueue:') && key.endsWith(':' + me))) rx += (U.store.get(key, []) || []).length;
-        else if (key === 'inkOut:' + me || (key.startsWith('inkOut:') && key.endsWith(':' + me))) ink += Object.keys(U.store.get(key, null) || {}).length;
-        else if (key.startsWith('outbox:') && D.outboxCount) {
+        if (key === 'rxQueue:' + me || (key.startsWith('rxQueue:') && key.endsWith(':' + me))) {
+          const n = (U.store.get(key, []) || []).length;
+          rx += n;
+          add(cidOf(key, 'rxQueue'), 'rx', n);
+        } else if (key === 'inkOut:' + me || (key.startsWith('inkOut:') && key.endsWith(':' + me))) {
+          const n = Object.keys(U.store.get(key, null) || {}).length;
+          ink += n;
+          add(cidOf(key, 'inkOut'), 'ink', n);
+        } else if (key.startsWith('outbox:') && D.outboxCount) {
           const n = D.outboxCount(key);
           pages += n;
-          if (key !== here) away += n;
+          const cid = key.slice(7);
+          if (cid !== cur) {
+            away += n;
+            add(cid || '?', 'pages', n);
+          }
         }
       }
     } catch (e) {}
-    return { pages, away, ink, rx };
+    return { pages, away, ink, rx, in: inC };
   };
 
   // o.chars: three of the app's characters sit on the card's top edge (sign-in, circles); no words
@@ -224,13 +243,30 @@
         await Promise.all([D.flushOutbox && w.pages ? D.flushOutbox() : 0, A.Ink && A.Ink.sendNow && w.ink ? A.Ink.sendNow() : 0, V.rxFlush && w.rx ? V.rxFlush() : 0].map((x) => Promise.resolve(x).catch(() => {})));
         w = Auth.waiting();
         const rxN = (n) => L(`${L.num(n)} ${n === 1 || n > 10 ? 'تفاعل' : n === 2 ? 'تفاعلين' : 'تفاعلات'}`, `${n} reaction${n === 1 ? '' : 's'}`, `${L.num(n)} ${n === 1 || n > 10 ? 'تفاعل' : n === 2 ? 'تفاعلان' : 'تفاعلات'}`);
-        const what = [
-          w.pages ? L(`قراية ${L.count(w.pages, 'page')}`, `reading (${w.pages} pages)`, `قراءة ${L.count(w.pages, 'page')}`) + (w.away ? L(` (${L.count(w.away, 'page')} منهم في حلقة تانية: افتحها والنت شغال)`, ` (${w.away} of them in another circle: open it while online)`, ` (${L.count(w.away, 'page')} منها في حلقة أخرى: افتحها والاتصال متاح)`) : '') : '',
-          w.ink ? L(`خط إيدك على ${L.count(w.ink, 'page')}`, `your handwriting on ${w.ink} page${w.ink === 1 ? '' : 's'}`, `خط يدك على ${L.count(w.ink, 'page')}`) : '',
-          w.rx ? rxN(w.rx) : '',
+        const list = (o) => [
+          o.pages ? L(`قراية ${L.count(o.pages, 'page')}`, `reading (${o.pages} pages)`, `قراءة ${L.count(o.pages, 'page')}`) : '',
+          o.ink ? L(`خط إيدك على ${L.count(o.ink, 'page')}`, `your handwriting on ${o.ink} page${o.ink === 1 ? '' : 's'}`, `خط يدك على ${L.count(o.ink, 'page')}`) : '',
+          o.rx ? rxN(o.rx) : '',
         ].filter(Boolean).join(L('، ', ', ', '، '));
+        // what waits in another circle is named with its circle: it only goes out from there
+        const other = Object.entries(w.in || {});
+        const tot = other.reduce((t, [, o]) => ({ pages: t.pages + o.pages, ink: t.ink + o.ink, rx: t.rx + o.rx }), { pages: 0, ink: 0, rx: 0 });
+        const here = list({ pages: w.pages - tot.pages, ink: w.ink - tot.ink, rx: w.rx - tot.rx });
+        const cName = (cid) => {
+          const c = (A.CIRCLES || []).find((x) => x.id === cid);
+          return c && c.name ? `\u2068${esc(c.name)}\u2069` : L('حلقة تانية', 'another circle', 'حلقة أخرى');
+        };
+        const there = other.map(([cid, o]) => L(`في ${cName(cid)}: ${list(o)}`, `in ${cName(cid)}: ${list(o)}`, `في ${cName(cid)}: ${list(o)}`));
+        const what = [here, ...there].filter(Boolean).join(L('؛ ', '; ', '؛ '));
+        const open = other.length
+          ? other.length === 1
+            ? L(`اللي في ${cName(other[0][0])} بيتبعت لما تفتحها والنت شغال.`, `What waits in ${cName(other[0][0])} goes out when you open it online.`, `ما في ${cName(other[0][0])} يُرسل حين تفتحها والاتصال متاح.`)
+            : L('اللي في كل حلقة بيتبعت لما تفتحها والنت شغال.', 'What waits in each circle goes out when you open it online.', 'ما في كل حلقة يُرسل حين تفتحها والاتصال متاح.')
+          : '';
         const msg = [
-          what ? L(`لسه ما اتحفظتش: ${what}. لو خرجت دلوقتي هتضيع.`, `Not saved yet: ${what}. Signing out now loses them.`, `لم تُحفظ بعد: ${what}. الخروج الآن يُضيّعها.`) : '',
+          what ? L(`لسه ما اتحفظتش: ${what}.`, `Not saved yet: ${what}.`, `لم تُحفظ بعد: ${what}.`) : '',
+          open,
+          what ? L('لو خرجت دلوقتي هتضيع.', 'Signing out now loses them.', 'الخروج الآن يُضيّعها.') : '',
           files ? L(`الخروج بيمسح ملفات الكتب اللي بتقراها لوحدك (${L.count(files, 'book')}) وهتختار الملف تاني. ملاحظاتك وتقدّمك محفوظين.`, `Signing out deletes your private books' files (${files}); you'll pick the file again. Notes and progress stay.`, `الخروج يحذف ملفات كتبك الخاصة (${L.count(files, 'book')}) وستختار الملف مجددًا. ملاحظاتك وتقدّمك محفوظة.`) : '',
           L('تخرج برضه؟', 'Sign out anyway?', 'أتخرج على أي حال؟'),
         ].filter(Boolean).join(' ');

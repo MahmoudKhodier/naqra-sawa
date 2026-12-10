@@ -951,9 +951,23 @@
       .filter((p) => p.to === S.me && p.from !== S.me && S.members.has(p.from) && U.isoKey(p.at) >= week && !dis.has(p.id) && !doneNow(p))
       .sort((a, b) => String(b.at).localeCompare(String(a.at)));
   };
-  /* The number on the «اليوم» tab: only the ones I haven't seen yet, on «اليوم» or in the bell. */
+  /* A mark this phone keeps for me in the open circle: `<base>:<me>:<circle>` (what belongs to a circle stays in it).
+     The old mark for every circle (`<base>:<me>`, before 2026-12-11) counts once for the first circle opened, then goes
+     (as the week recap's, `V.recapKey`). */
+  V.circleKey = (base) => {
+    const c = (A.P && A.P.circle && A.P.circle()) || A.CIRCLE || {};
+    const key = base + ':' + S.me + ':' + (c.id || 'c');
+    const oldK = base + ':' + S.me;
+    const old = U.store.get(oldK, null);
+    if (old) {
+      U.store.del(oldK);
+      if (!U.store.get(key, '')) U.store.set(key, old);
+    }
+    return key;
+  };
+  /* The number on the «اليوم» tab: only the ones I haven't seen yet, on «اليوم» or in the bell, in this circle. */
   const pokesSeenAt = () => {
-    const a = U.store.get('pokesSeen:' + S.me, '');
+    const a = U.store.get(V.circleKey('pokesSeen'), '');
     const b = (S.priv && S.priv.pokesSeen) || '';
     return a > b ? a : b;
   };
@@ -964,7 +978,7 @@
   V.seePokes = () => {
     const last = V.myPokes()[0];
     if (!last || String(last.at) <= pokesSeenAt()) return false;
-    U.store.set('pokesSeen:' + S.me, last.at);
+    U.store.set(V.circleKey('pokesSeen'), last.at);
     if (D.canWrite()) D.privUpdate((cur) => Object.assign(cur, { pokesSeen: last.at })).catch(() => {});
     return true;
   };

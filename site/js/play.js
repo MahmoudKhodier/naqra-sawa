@@ -474,7 +474,8 @@
   };
 
   /* ---------- what was thrown at me: a scene, once, when I next open the app ---------- */
-  const seenKey = () => 'throwsSeen:' + S.me;
+  // per circle (priv is too): a throw seen in one circle never hides an older one in another
+  const seenKey = () => V.circleKey('throwsSeen');
   const seenAt = () => {
     const a = U.store.get(seenKey(), '') || '';
     const b = (S.priv && S.priv.throwsSeen) || '';
