@@ -868,10 +868,10 @@
     };
     const summary = {
       reading: () => {
-        /* ui-text r4 (settings-r4-7): the same words as the goal row's line on the page («٢ من ٧ صفحات»; «٧ صفحات في
-           اليوم» was nowhere on that page, which leads with «يكبر معايا»), or nothing with no goal */
-        const r = find('reading', '#set-goal-row');
-        return txt(r && r.querySelector(':scope > span small'));
+        // the goal itself («٧ صفحات في اليوم»), or nothing (a mode's name alone, «يكبر معايا», says little here)
+        if (!find('reading', '#set-goal-row') || !G.goalOf) return '';
+        const g = G.goalOf(S.me);
+        return g.on && g.pages ? L(`${L.count(g.pages, 'page')} في اليوم`, `${L.count(g.pages, 'page')} a day`, `${L.count(g.pages, 'page')} في اليوم`) : '';
       },
       reader: () => txt(find('reader', '[data-pk="rd-paged"] > span')),
       circle: () => {
