@@ -259,7 +259,15 @@
     const row = scr && scr.querySelector('.shelfpage .owners');
     if (!row) return;
     row.style.maxWidth = '';
-    const set = () => row.classList.toggle('peek', row.scrollWidth - row.clientWidth - Math.abs(row.scrollLeft) > 2);
+    /* ui-text r4 (me-r4-4): judged by the last chip's own edge, not scrollWidth (the chips' 44px touch areas made the
+       row "scroll" a few px when every chip fitted, and the fade washed the last one) */
+    const set = () => {
+      const last = row.lastElementChild;
+      if (!last) return row.classList.remove('peek');
+      const r = row.getBoundingClientRect(), c = last.getBoundingClientRect();
+      const rtl = getComputedStyle(row).direction === 'rtl';
+      row.classList.toggle('peek', rtl ? c.left < r.left - 2 : c.right > r.right + 2);
+    };
     set();
     if (!row._pk) {
       row._pk = 1;
