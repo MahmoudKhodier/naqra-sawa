@@ -133,3 +133,14 @@
 .circle-body > .takes .take-list { gap: 8px; }
 .circle-body > .takes .ncard { padding: 10px 12px; gap: 6px; }
 .circle-body > .takes .ncard.take .nc-text { line-height: 1.6; }
+/* majlis-r3-1: the cards tighter still, so the thread's card shows on the first screen: the «خلاصة» pill on the
+   name's row (name, pill, then the time at the far end), 8px between the name and the words, the words' row 6px
+   above the buttons. Same stripe, pill and buttons. */
+.circle-body > .takes { padding: 10px 12px 12px; }
+.circle-body > .takes header { margin-bottom: 6px; }
+.circle-body > .takes .ncard { padding: 8px 12px; gap: 4px; }
+.circle-body > .takes .ncard .nc-who { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+.circle-body > .takes .ncard .nc-who > .nc-top { display: contents; }
+.circle-body > .takes .ncard .nc-who > small { order: 1; flex: none; }
+.circle-body > .takes .ncard .nc-who > .nc-top > .nc-ago { order: 2; margin-inline-start: auto; }
+.circle-body > .takes .ncard .nc-acts { margin-top: 0; }
