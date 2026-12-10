@@ -5215,6 +5215,18 @@
     </button>`;
   }
 
+  /* ⋯ glyphs of their own (reader-r4-2: three rows shared the scroll and two the calendar): «شيل من المقروء» a tick
+     with an undo hook, the book's start a flag, its end a chequered flag, a portion ending here an arrow down to a
+     bar, a portion running on to here an arrow across to a bar (in the reading direction). */
+  const MENU_G = {
+    untick: '<path d="m4 8 2.8 2.8L12.5 5"/><path d="M8.5 19.5h7a4 4 0 0 0 0-8H13"/><path d="m11 17-2.5 2.5L11 22"/>',
+    bstart: '<path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/>',
+    bend: '<path d="M5 21V4"/><path d="M5 4h14v9H5"/><path d="M5 8.5h14M9.7 4v9M14.3 4v9"/>',
+    wend: '<path d="M12 3.5v11"/><path d="m7.5 10 4.5 4.5 4.5-4.5"/><path d="M5 19.5h14"/>',
+    wext: '<path d="M3.5 12h12"/><path d="m11 7.5 4.5 4.5-4.5 4.5"/><path d="M20 5v14"/>',
+  };
+  const menuIcon = (it) => (MENU_G[it.ic] ? `<svg class="ic${it.ic === 'wext' ? ' flip-rtl' : ''}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${MENU_G[it.ic]}</svg>` : U.icon(it.ic));
+
   /* ⋯: the commands in four short groups (reading, this portion, the book, the view), then one row that opens
      «حجم الكلام وشكل الصفحة» (reader-r3-3: the size and colour rows were here too, a copy of that sheet). */
   function moreMenu() {
@@ -5233,7 +5245,7 @@
       ]],
       [L('الورد ده', 'This portion', 'هذا الورد'), [
         ...boundItems(),
-        st.counted.size || (D.prog(st.bookId) || {}).seen ? { ic: 'scroll', t: L('شيل من المقروء', 'Un-count pages', 'أزل صفحات من المقروء'), fn: uncountSheet } : null,
+        st.counted.size || (D.prog(st.bookId) || {}).seen ? { ic: 'untick', t: L('شيل من المقروء', 'Un-count pages', 'أزل صفحات من المقروء'), fn: uncountSheet } : null,
       ]],
       [L('الكتاب', 'The book', 'الكتاب'), [
         ...rangeItems(),
@@ -5265,7 +5277,7 @@
       .map(([t, list]) => {
         list = list.filter(Boolean);
         if (!list.length) return '';
-        return `<section class="rdm-g"><h4>${t}</h4><div class="menu">${list.map((it) => `<button class="mi${it.cls ? ' ' + it.cls : ''}" data-i="${items.push(it) - 1}">${U.icon(it.ic)}<span>${it.t}</span></button>`).join('')}</div></section>`;
+        return `<section class="rdm-g"><h4>${t}</h4><div class="menu">${list.map((it) => `<button class="mi${it.cls ? ' ' + it.cls : ''}" data-i="${items.push(it) - 1}">${menuIcon(it)}<span>${it.t}</span></button>`).join('')}</div></section>`;
       })
       .join('');
     // the page's look: one row to its own sheet (the dock's «أأ» opens the same), every way the phone is held
@@ -5381,8 +5393,8 @@
     const sp = G.span(st.book);
     const p = st.cur;
     const items = [];
-    if (p !== sp.from && p <= sp.to) items.push({ ic: 'scroll', t: L('الكتاب يبدأ من الصفحة دي', 'The book starts on this page', 'الكتاب يبدأ من هذه الصفحة'), fn: () => A.V.rangeSheet(st.book, { from: p }) });
-    if (p !== sp.to && p >= sp.from) items.push({ ic: 'scroll', t: L('الكتاب يخلص عند الصفحة دي', 'The book ends on this page', 'الكتاب ينتهي عند هذه الصفحة'), fn: () => A.V.rangeSheet(st.book, { to: p }) });
+    if (p !== sp.from && p <= sp.to) items.push({ ic: 'bstart', t: L('الكتاب يبدأ من الصفحة دي', 'The book starts on this page', 'الكتاب يبدأ من هذه الصفحة'), fn: () => A.V.rangeSheet(st.book, { from: p }) });
+    if (p !== sp.to && p >= sp.from) items.push({ ic: 'bend', t: L('الكتاب يخلص عند الصفحة دي', 'The book ends on this page', 'الكتاب ينتهي عند هذه الصفحة'), fn: () => A.V.rangeSheet(st.book, { to: p }) });
     return items;
   }
 
@@ -5398,9 +5410,9 @@
     // the portion's pages sheet, ending it on this page; there the owner picks where the difference goes
     const go = (i) => A.V.wirdPages(st.book, i, { to: st.cur });
     if (st.cur < w.to && ws[k + 1])
-      items.push({ ic: 'calendar', t: L(`الورد ${L.num(w.n)} يخلص هنا`, `End portion ${w.n} on this page`, `اجعل الورد ${L.num(w.n)} ينتهي في هذه الصفحة`), fn: () => go(k) });
+      items.push({ ic: 'wend', t: L(`الورد ${L.num(w.n)} يخلص هنا`, `End portion ${w.n} on this page`, `اجعل الورد ${L.num(w.n)} ينتهي في هذه الصفحة`), fn: () => go(k) });
     if (k > 0 && st.cur < w.to && st.cur - w.from < 5)
-      items.push({ ic: 'calendar', t: L(`الورد ${L.num(ws[k - 1].n)} يكمّل لهنا`, `Extend portion ${ws[k - 1].n} to this page`, `مُدّ الورد ${L.num(ws[k - 1].n)} حتى هذه الصفحة`), fn: () => go(k - 1) });
+      items.push({ ic: 'wext', t: L(`الورد ${L.num(ws[k - 1].n)} يكمّل لهنا`, `Extend portion ${ws[k - 1].n} to this page`, `مُدّ الورد ${L.num(ws[k - 1].n)} حتى هذه الصفحة`), fn: () => go(k - 1) });
     return items;
   }
 
