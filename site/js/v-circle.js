@@ -209,7 +209,10 @@
     const form = m.parentElement.querySelector('.composer');
     const top = m.getBoundingClientRect().top + scrollY;
     const h = Math.round(bottom - top - (form ? form.offsetHeight + 12 : 0) - 26);
-    const atEnd = m.scrollTop + m.clientHeight >= m.scrollHeight - 4;
+    // ui-text r3 fix: a quote's jump (msg-jump) is a smooth scroll that hasn't moved yet when the size change it
+    // caused (majlis-r3-2's shorter list) brings fitChat back: for a second it doesn't count as «at the end», so it
+    // isn't pulled back down
+    const atEnd = !(m._jumpAt > Date.now() - 1000) && m.scrollTop + m.clientHeight >= m.scrollHeight - 4;
     const full = Math.max(180, h);
     m.style.maxHeight = full + 'px';
     if (atEnd) m.scrollTop = m.scrollHeight;

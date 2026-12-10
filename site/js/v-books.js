@@ -1025,6 +1025,7 @@
     const el = box.querySelector(`.msg[data-mid="${CSS.escape(id)}"]`);
     if (!el) return;
     el.classList.add('flash-m');
+    box._jumpAt = Date.now(); // fitChat (v-circle.js) leaves it to scroll
     box.scrollTo({ top: Math.max(0, el.offsetTop - box.clientHeight / 3), behavior: 'smooth' });
     setTimeout(() => el.classList.remove('flash-m'), 2400);
   };
