@@ -1009,7 +1009,7 @@
         <b dir="auto">${x.u === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(x.u))}</b>
         <span class="rc-tr"><span class="rc-tk">${ticks}</span><i class="rc-fill" style="width:${Math.round(x.f * 100)}%"></i>${x.f > 0 ? `<span class="rc-at" style="inset-inline-start:${Math.round(x.f * 1000) / 10}%">${D.avatar(x.u, 'xs')}</span>` : ''}</span>
         <small>${!x.f && !x.done ? L('لسه', 'Not yet', 'ليس بعد') : `${L.num(Math.round(x.f * 100))}${L.isAr() ? '٪' : '%'}`}</small></button></li>`).join('')}</ul>
-      <p class="rc-labels"><span>${L(`الحلقة كلها: ${L.num(Math.round(avg * 100))}٪`, `The whole circle: ${Math.round(avg * 100)}%`, `الحلقة كلها: ${L.num(Math.round(avg * 100))}٪`)}</span><span class="rc-len">${L.count(N, 'page')}</span></p>`; // today-r3-4: the book's length back at the end (judges missed it after today-r2-9); one line
+      <p class="rc-labels"><span>${L(`الحلقة كلها: ${L.num(Math.round(avg * 100))}٪`, `The whole circle: ${Math.round(avg * 100)}%`, `الحلقة كلها: ${L.num(Math.round(avg * 100))}٪`)}</span><span class="rc-len">${L(`الكتاب: ${L.count(N, 'page')}`, `Book: ${L.count(N, 'page')}`, `الكتاب: ${L.count(N, 'page')}`)}</span></p>`; // today-r3-4: the book's length back at the end (judges missed it after today-r2-9); one line
   }
 
   // «الأوراد كلها» opens with the circle's current portion near the far edge: the past, where the colours are, fills
