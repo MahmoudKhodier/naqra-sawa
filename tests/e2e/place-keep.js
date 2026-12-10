@@ -56,6 +56,15 @@ async function until(page, what, fn, arg, timeout = 15000) {
 const sheets = (p) => p.evaluate(() => window.A.V.sheets.length);
 async function closeSheets(p) {
   for (let i = 0; i < 3 && (await sheets(p)); i++) await p.keyboard.press('Escape').then(() => T(300));
+  // a celebration («أول مرة! أول ورد خلّصته!») waits for its own button: tap the top sheet's last button
+  for (let i = 0; i < 3 && (await sheets(p)); i++) {
+    await p.evaluate(() => {
+      const w = [...document.querySelectorAll('.sheet-wrap.in')].pop();
+      const b = w && [...w.querySelectorAll('.btn')].filter((x) => x.offsetParent).pop();
+      if (b) b.click();
+    });
+    await T(400);
+  }
 }
 const key = (p, k, code) =>
   p.evaluate(([k, code]) => {
@@ -99,7 +108,10 @@ async function gotoPage(p, n) {
     if (await focused()) break;
     await T(500);
   }
-  assert(await focused(), 'G did not focus the page box');
+  if (!(await focused())) {
+    const why = await p.evaluate(() => ({ act: document.activeElement && (document.activeElement.id || document.activeElement.tagName + '.' + document.activeElement.className), sheets: window.A.V.sheets.length, open: !!document.querySelector('#reader .rd'), pgin: !!document.querySelector('#rd-pgin'), pginVis: !!(document.querySelector('#rd-pgin') || {}).offsetParent, hasFocus: document.hasFocus(), top: [...document.querySelectorAll('.sheet-wrap, .ov, .toast')].map((e) => e.className + ': ' + e.textContent.replace(/\s+/g, ' ').slice(0, 160)).slice(0, 5) }));
+    throw new Error('G did not focus the page box: ' + JSON.stringify(why));
+  }
   await p.keyboard.type(String(n));
   await p.keyboard.press('Enter');
   await until(p, 'page ' + n, (n) => window.A.R.current().page === n, n);
