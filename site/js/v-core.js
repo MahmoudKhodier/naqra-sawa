@@ -941,8 +941,8 @@
     if (A.Use) A.Use.hit('poke');
     U.chime('soft');
     if (ctx.quiet) return true;
-    if (ctx.why === 'done') U.toast(L(`التهنئة وصلت لـ⁨${esc(D.name(to))}⁩`, `You congratulated <bdi>${esc(D.name(to))}</bdi>`, `وصلت التهنئة إلى ⁨${esc(D.name(to))}⁩`));
-    else U.toast(kind === 'cheer' ? L(`التشجيع وصل لـ\u2068${esc(D.name(to))}\u2069`, `You cheered <bdi>${esc(D.name(to))}</bdi>`, `وصل التشجيع إلى \u2068${esc(D.name(to))}\u2069`) : L(`التذكير وصل لـ\u2068${esc(D.name(to))}\u2069`, `You nudged <bdi>${esc(D.name(to))}</bdi>`, `وصل التذكير إلى \u2068${esc(D.name(to))}\u2069`));
+    if (ctx.why === 'done') U.toast(L(`التهنئة وصلت لـ⁨${esc(D.name(to))}⁩ 🎉`, `You congratulated <bdi>${esc(D.name(to))}</bdi> 🎉`, `وصلت التهنئة إلى ⁨${esc(D.name(to))}⁩ 🎉`));
+    else U.toast(kind === 'cheer' ? L(`التشجيع وصل لـ\u2068${esc(D.name(to))}\u2069 👏`, `You cheered ${esc(D.name(to))} 👏`, `وصل التشجيع إلى ${esc(D.name(to))} 👏`) : L(`التذكير وصل لـ\u2068${esc(D.name(to))}\u2069 👋`, `You nudged ${esc(D.name(to))} 👋`, `وصل التذكير إلى ${esc(D.name(to))} 👋`));
     return true;
   };
 
