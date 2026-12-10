@@ -55,7 +55,21 @@ async function until(page, what, fn, arg, timeout = 15000) {
 }
 const sheets = (p) => p.evaluate(() => window.A.V.sheets.length);
 async function closeSheets(p) {
-  for (let i = 0; i < 3 && (await sheets(p)); i++) await p.keyboard.press('Escape').then(() => T(300));
+  for (let i = 0; i < 4 && (await sheets(p)); i++) {
+    const n = await sheets(p);
+    await p.keyboard.press('Escape').then(() => T(300));
+    // Escape reaches a sheet only with the focus inside it: the «أول مرة!» celebration that came while this test
+    // opened a portion's sheet over it and then the reader keeps none, and stays under the reader. Its own button
+    if ((await sheets(p)) >= n) {
+      await p.evaluate(() => {
+        const s = window.A.V.sheets[window.A.V.sheets.length - 1];
+        const x = s && s.el && s.el.querySelector('[data-close]');
+        if (x) x.click();
+        else if (s) s.close();
+      });
+      await T(300);
+    }
+  }
 }
 const key = (p, k, code) =>
   p.evaluate(([k, code]) => {
