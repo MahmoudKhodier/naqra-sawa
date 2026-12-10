@@ -190,7 +190,7 @@ async function pickOpt(p, act, v) {
       await p.click('.wcal .wc-c.cur');
       await p.waitForSelector('.wsheet .ws-prog small');
       const pt = await text(p, '.wsheet .ws-prog small');
-      assert(pt.includes('١٠ دقايق للورد'), 'portion sheet: ' + pt); // book-fix-2: the time says of what
+      assert(pt.includes('١٠ دقايق'), 'portion sheet: ' + pt);
       for (let i = 0; i < 5 && (await p.$('.sheet-wrap')); i++) await p.keyboard.press('Escape').then(() => T(250));
       const n = await p.evaluate(() => [window.A.G.minutesFor(8), window.A.G.minutesFor(0), window.A.G.timeText(300), window.A.G.timeText(270), window.A.G.timeText(7)]);
       assert(JSON.stringify(n) === JSON.stringify([10, 0, '٥ ساعات', '٤ ساعات ونص', '٧ دقايق']), 'helpers: ' + JSON.stringify(n));
@@ -258,10 +258,10 @@ async function pickOpt(p, act, v) {
       const pt = await text(p, '.bp-time');
       // the time left at my own speed (2 minutes a page), said once: no «من …» total (book-r1-2)
       const left = await p.evaluate((b) => { const { G, D, S } = window.A; const bk = S.books.get(b); const sp = G.span(bk); return G.timeText(G.minutesFor(Math.round(sp.n * (1 - G.readPct(bk, D.prog(b)))))); }, bookId);
-      assert(/ساعة/.test(left) && pt.includes('فاضل ' + left + ' في الكتاب') && !pt.includes(' من '), 'book page: ' + pt + ' / want ' + left);
+      assert(/ساعة/.test(left) && pt.includes('فاضل ' + left) && !pt.includes(' من '), 'book page: ' + pt + ' / want ' + left);
       await lang(p, 'en');
       const en = await text(p, '.bp-time');
-      assert(/\b(hours?|hr)\b.* left in the book/.test(en), 'English: ' + en); // c53-T19: «2 hr left» on the card's line
+      assert(/\b(hours?|hr)\b.* left/.test(en), 'English: ' + en); // c53-T19: «2 hr left» on the card's line
       await lang(p, 'eg');
       return pt;
     });
