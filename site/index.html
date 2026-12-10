@@ -6659,6 +6659,11 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
    blue things on a row: the «؟» and the switch), lapis while pressed or focused */
 .set-q > i { color: var(--ink2); transition: color .15s, border-color .15s; }
 .set-q:active > i, .set-q:focus-visible > i { color: var(--lapis); border-color: var(--lapis); }
+/* settings-r4-8: «صفحة الكتاب»: the «النقط» panel keeps its full width, its labels («عدد النقط», «لون الخط») start on the
+   parent's label column (the 34px icon tile + 12px); the colour tray is the white edged surface the «١٢» picker beside
+   it has (it was beige on the beige panel) */
+.settings-page .set-group > .set-row.sub { padding-inline-start: 45px; }
+.settings .set-row.sub .seg.swatches { background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
 </style>
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="ink.css">
