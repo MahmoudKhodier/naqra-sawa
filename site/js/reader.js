@@ -5213,8 +5213,8 @@
     </button>`;
   }
 
-  /* ⋯: the page's look on top (size and colour: taps there keep the sheet open, so the change shows behind it),
-     then the rest in four short groups: reading, this portion, the book, the view. */
+  /* ⋯: the commands in four short groups (reading, this portion, the book, the view), then one row that opens
+     «حجم الكلام وشكل الصفحة» (reader-r3-3: the size and colour rows were here too, a copy of that sheet). */
   function moreMenu() {
     const b = st.book;
     const marks = (S.priv && S.priv.marks && S.priv.marks[st.bookId]) || {};
@@ -5266,9 +5266,9 @@
         return `<section class="rdm-g"><h4>${t}</h4><div class="menu">${list.map((it) => `<button class="mi${it.cls ? ' ' + it.cls : ''}" data-i="${items.push(it) - 1}">${U.icon(it.ic)}<span>${it.t}</span></button>`).join('')}</div></section>`;
       })
       .join('');
-    // sideways the sheet is short: the commands first, the page's look (also behind «أأ» in the rail) at the end
-    const look = `<div class="rdm-look" tabindex="-1" autofocus>${lookHtml()}</div>`;
-    const html = st.land ? cmds + look : look + cmds;
+    // the page's look: one row to its own sheet (the dock's «أأ» opens the same), every way the phone is held
+    const lookAt = items.push({ fn: lookSheet }) - 1;
+    const html = cmds + `<section class="rdm-g rdm-lkg"><div class="menu"><button class="mi rdm-go" data-i="${lookAt}">${U.icon('sliders')}<span>${L('حجم الكلام وشكل الصفحة', 'Text size and page look', 'حجم النص وشكل الصفحة')}</span>${U.icon('fwd', 'flip-rtl')}</button></div></section>`;
     A.V.sheet({
       title: L('اختيارات القراية', 'Reading options', 'خيارات القراءة'),
       html,

@@ -146,7 +146,15 @@ async function openMore(p) {
   await closeSheets(p);
   await showBars(p);
   await p.click('.rd [data-act="more"]', { timeout: 8000 });
-  await p.waitForSelector('.rd-more .rdm-look', { timeout: 5000 });
+  await p.waitForSelector('.rd-more .mi', { timeout: 5000 });
+  await T(300);
+}
+
+/** «حجم الكلام وشكل الصفحة» from the ⋯ sheet's last row (reader-r3-3: the look rows left ⋯ for their own sheet). */
+async function openLook(p) {
+  await openMore(p);
+  await p.click('.rd-more .mi.rdm-go');
+  await p.waitForSelector('.rd-lk .rdm-look', { timeout: 5000 });
   await T(300);
 }
 
@@ -303,9 +311,9 @@ async function pickOpt(p, act, v) {
       return `zoom ${z}: ${mp.toFixed(1)} MP`;
     }, ['open', 'cdp']);
 
-    await step('Back to fit width from the ⋯ sheet (its size row keeps the sheet open)', async () => {
+    await step('Back to fit width from «حجم الكلام», opened from ⋯ (its size row keeps the sheet open)', async () => {
       await showBars(p);
-      await openMore(p);
+      await openLook(p);
       await p.click('.rd-more [data-lk="fit"]');
       await closeSheets(p);
       await T(800);
@@ -313,9 +321,9 @@ async function pickOpt(p, act, v) {
       assert(z === 1, 'zoom ' + z);
     }, ['open']);
 
-    await step('Page colour from the ⋯ sheet: day → sepia → night, kept once picked', async () => {
+    await step('Page colour from «حجم الكلام», opened from ⋯: day → sepia → night, kept once picked', async () => {
       const seen = [];
-      await openMore(p);
+      await openLook(p);
       for (const v of ['sepia', 'night', 'day']) {
         await p.click(`.rd-more [data-act="theme"][data-v="${v}"]`);
         seen.push(await p.$eval('.rd', (e) => e.dataset.theme));
@@ -324,7 +332,7 @@ async function pickOpt(p, act, v) {
       await closeSheets(p);
       await H.shot(p, 'r04-night');
       const kept = await p.evaluate(() => [JSON.parse(localStorage.getItem('qs:readerPrefs')).theme, JSON.parse(localStorage.getItem('qs:rdThemeSet'))]);
-      await openMore(p);
+      await openLook(p);
       await p.click('.rd-more [data-act="theme"][data-v="day"]');
       await closeSheets(p);
       assert(seen.join() === 'sepia,night,day', seen.join());

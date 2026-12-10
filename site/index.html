@@ -4811,6 +4811,10 @@ button.wm-c:hover { border-color: var(--line); }
 .rdm-th .on i { box-shadow: inset 0 0 0 1.5px var(--line), 0 0 0 2px var(--card), 0 0 0 4px var(--lapis); }
 .rdm-g h4 { margin: 12px 10px 2px; font: 700 .8rem var(--f-ui); color: var(--ink3); }
 .rdm-g .mi { padding-block: 7px; }
+/* ⋯ ends in one row to «حجم الكلام وشكل الصفحة» (reader-r3-3): the name, then a chevron at the far end */
+.rdm-lkg { margin-top: 14px; }
+.rdm-go > span { flex: 1; min-width: 0; }
+.rdm-go > .ic:last-child { width: 16px; height: 16px; color: var(--ink3); flex: none; }
 .mk-ns small { color: var(--ink2); } /* --ink3 on --bg2 is under 4.5:1 */
 .hd-lv button small { color: var(--ink2); }
 /* The column of marks where a line starts (right in an Arabic book): who highlighted, pinned notes, headings and
@@ -4926,6 +4930,7 @@ button.wm-c:hover { border-color: var(--line); }
   .menu-sheet .rdm-g .menu { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .menu-sheet .rdm-g .mi { padding: 6px 8px; gap: 8px; font-size: var(--fs-sm); line-height: 1.35; }
   .menu-sheet .rdm-g h4 { margin: 8px 4px 6px; }
+  .menu-sheet .rdm-lkg .menu { grid-template-columns: minmax(0, 1fr); } /* the look row: one full-width row */
   .sh-body:has(> #nk-text) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: 18px; align-items: start; }
   .sh-body:has(> #nk-text) > * { grid-column: 1; min-width: 0; }
   .sh-body:has(> #nk-text) > #nk-text { grid-column: 2; grid-row: 1 / span 3; align-self: stretch; min-height: 132px; margin: 0; }
