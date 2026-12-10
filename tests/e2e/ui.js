@@ -68,6 +68,35 @@ async function touchDrag(cdp, pts, stepMs = 16) {
       await T(3500); // let the welcome messages go by
     });
 
+    await step('«أنا» left the tab bar: five tabs, my picture and name open it, a one-time tip points there', async () => {
+      const tabs = await p.$$eval('.nav .nv', (x) => x.map((e) => e.dataset.go).join());
+      assert(tabs === 'home,books,circle,shelf,settings', 'tabs: ' + tabs);
+      // the tip: once per phone, under my picture, never in the way of a tap
+      await p.evaluate(() => {
+        localStorage.removeItem('qs:meHint');
+        window.A.V.render(true);
+      });
+      await p.waitForSelector('.me-hint.in', { timeout: 6000 });
+      const tip = await p.evaluate(() => {
+        const t = document.querySelector('.me-hint').getBoundingClientRect();
+        const pic = document.querySelector('#hud .hud-me').getBoundingClientRect();
+        return { text: document.querySelector('.me-hint').textContent, below: t.top >= pic.bottom, side: Math.abs(t.right - pic.right) < 12, pe: getComputedStyle(document.querySelector('.me-hint')).pointerEvents };
+      });
+      assert(tip.text === 'صفحتك بقت هنا ↑' && tip.below && tip.side && tip.pe === 'none', 'tip: ' + JSON.stringify(tip));
+      await p.click('[data-go="books"]');
+      await until(p, 'the tip goes at a tap', () => !document.querySelector('.me-hint'));
+      await p.evaluate(() => window.A.V.render(true));
+      await T(2000);
+      assert(!(await p.$('.me-hint')), 'the tip came back');
+      // the name is a way in too, and the top bar lights while «أنا» is open (no tab does)
+      await p.click('#hud .hud-t');
+      await until(p, '«أنا» from the name', () => window.A.V.state.route === 'me' && !!document.querySelector('.profile'));
+      const lit = await p.evaluate(() => ({ top: !!document.querySelector('#hud .hud-who.on[aria-current="page"]'), tab: !!document.querySelector('.nav .nv.on') }));
+      assert(lit.top && !lit.tab, 'lit: ' + JSON.stringify(lit));
+      await p.click('[data-go="home"]');
+      assert(!(await p.$('#hud .hud-who.on')), 'the top bar stays lit on Today');
+    });
+
     await step('The phone’s back closes a sheet first, then goes to the screen before', async () => {
       await p.click('[data-go="circle"]');
       await p.click('[data-go="shelf"]');

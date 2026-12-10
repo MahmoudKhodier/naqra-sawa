@@ -267,8 +267,9 @@ const cards = (p) => p.$$eval('.qn-list .qn', (x) => x.length);
       await p.click('[data-act="shelf-more"]');
       await p.click('.mi:has-text("دفتر اقتباساتي")');
       await until(p, 'notebook opened', () => window.A.V.state.route === 'quotes' && !!document.querySelector('.qn-shelf'));
-      const nav = await p.$eval('.nav .nv.on', (e) => e.dataset.go);
-      assert(nav === 'me', 'tab lit: ' + nav);
+      // «أنا» has no tab (ui-text r3): no tab lights, my picture and name in the top bar do
+      const nav = await p.evaluate(() => ({ tab: (document.querySelector('.nav .nv.on') || { dataset: {} }).dataset.go || '', top: !!document.querySelector('#hud .hud-who.on[aria-current="page"]'), tabs: [...document.querySelectorAll('.nav .nv')].map((e) => e.dataset.go).join() }));
+      assert(!nav.tab && nav.top && nav.tabs === 'home,books,circle,shelf,settings', 'lit: ' + JSON.stringify(nav));
       // by book first: the book and the removed one, as rows with their count pill («٧٢ ملاحظة») and kind dots that add up
       const tiles = await p.$$eval('.qn-shelf .qn-bk', (x) => x.map((e) => e.dataset.n + '=' + [...e.querySelectorAll('.qk')].reduce((t, k) => t + +k.dataset.n, 0) + '|' + e.querySelector('.qn-bk-n').textContent));
       assert(tiles.length === 2 && tiles.includes('72=72|٧٢ ملاحظة') && tiles.includes('1=1|ملاحظة واحدة'), 'tiles: ' + tiles);

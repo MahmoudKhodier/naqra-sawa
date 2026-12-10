@@ -405,6 +405,18 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .hud-me .av { box-shadow: 0 0 0 2px var(--bg); }
 .hud-xp { flex: 1; min-width: 0; display: flex; flex-direction: column; margin-inline-start: 2px; }
 .hud-t { font: 700 var(--fs-lg)/1.3 var(--f-disp); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* my picture and name: one button to «أنا» (it left the tab bar, owner ui-text r3); lit (the name in lapis) while «أنا»
+   or a page under it is open, as a tab lights */
+/* only as wide as the picture and the name (the rest of the bar is no button); the pill keeps to the far end */
+.hud-who { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 44px; text-align: start; border-radius: 99px; }
+.hud-who + .hud-stats { margin-inline-start: auto; }
+.hud-who.on .hud-t { color: var(--lapis); }
+@media (max-width: 380px) { .hud-who { gap: 8px; } }
+/* «صفحتك بقت هنا ↑»: the one-time tip under my picture (the app's tinted tip card, a pointer up at the picture) */
+.me-hint { position: fixed; z-index: 30; max-width: calc(100vw - 32px); padding: 9px 14px; border-radius: 14px; background: var(--lapis-s); border: 1px solid color-mix(in srgb, var(--lapis) 35%, transparent); color: var(--ink); font: 700 var(--fs-sm)/1.35 var(--f-ui); box-shadow: var(--shadow-lg); pointer-events: none; opacity: 0; transform: translateY(-4px); transition: opacity .2s, transform .2s; }
+.me-hint.in { opacity: 1; transform: none; }
+.me-hint::before { content: ""; position: absolute; top: -7px; inset-inline-start: calc(var(--hx, 20px) - 6px); width: 12px; height: 12px; background: var(--lapis-s); border: 1px solid color-mix(in srgb, var(--lapis) 35%, transparent); border-width: 1px 0 0 1px; transform: rotate(45deg); border-radius: 2px 0 0 0; }
+@media (prefers-reduced-motion: reduce) { .me-hint { transition: none; transform: none; } }
 .ib.round { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
 @media (hover: hover) { .ib.round:hover { background: var(--card2); } }
 .ib.round .nv-b { position: absolute; top: -3px; inset-inline-end: -3px; border: 2px solid var(--bg); line-height: 15px; height: 20px; min-width: 20px; }
