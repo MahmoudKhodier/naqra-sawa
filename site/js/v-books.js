@@ -82,6 +82,8 @@
   };
   /* What the search on «كتبنا» found: books by title or author, and headings of their contents (the hand ones
      and the files' own outlines) by name; a heading opens the book at its line. */
+  /* books-r2-5: a book up next or finished is found as the list shows it (the compact row: «لسه مفيش خطة» / «يبدأ …» /
+     «✓ ٢٥ أكتوبر»), not as a reading card with an empty or full bar, so the heading matches come up the screen */
   function libFound(all, q) {
     const qn = arNorm(q);
     if (!qn) return '';
@@ -101,7 +103,7 @@
         .join('')}</section>`);
     }
     if (!books.length && !groups.length) return `<p class="muted lib-none">${L(`مالقيتش كتاب ولا فصل فيه «${esc(q)}».`, `No book or chapter matches «${esc(q)}».`, `لم أجد كتابًا ولا فصلًا فيه «${esc(q)}».`)}</p>`;
-    return `${books.length ? `<section class="lib-sec"><h2>${L('كتب', 'Books', 'كتب')}${books.length > 1 ? ` <small class="cnt">${L.num(books.length)}</small>` : ''}</h2><div class="rcards">${books.map((b) => (isOther(b) ? otherRow(b) : rcard(b))).join('')}</div></section>` : ''}
+    return `${books.length ? `<section class="lib-sec"><h2>${L('كتب', 'Books', 'كتب')}${books.length > 1 ? ` <small class="cnt">${L.num(books.length)}</small>` : ''}</h2><div class="rcards">${books.map((b) => (isOther(b) ? otherRow(b) : (b.status || 'reading') === 'reading' ? rcard(b) : tile(b))).join('')}</div></section>` : ''}
       ${groups.length ? `<section class="lib-sec"><h2>${L('في الفهارس', 'In the contents', 'في الفهارس')} <small class="cnt">${L.num(n)}</small></h2>${groups.join('')}</section>` : ''}`;
   }
   document.addEventListener('input', (e) => {
