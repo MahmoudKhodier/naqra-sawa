@@ -250,6 +250,10 @@
             ${icon('fwd', 'flip-rtl')}</button>`;
         })
         .join('')}</div>`;
+      /* ui-text r3 (me-r3-8): one or two books left most of the screen empty: the three newest notes follow under a
+         small head («آخر اللي كتبته»), the same cards as «الكل» (a tap opens the note as there) */
+      const recent = gs.length <= 2 ? [...all].filter((n) => !kind || V.kindOf(n) === kind).sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))).slice(0, 3) : [];
+      if (recent.length) bodyHtml += `<h2 class="qn-recent-h">${L('آخر اللي كتبته', 'Latest you wrote', 'آخر ما كتبته')}</h2><div class="qn-list qn-recent">${recent.map((n) => card(n, { book: gs.length > 1 })).join('')}</div>`;
     }
     // the count once: «الكل ٦» on the kind chips, «٦ ملاحظات» on each book's row; no bare number by the title
     return `<div class="quotes-page">${head(title0, false)}

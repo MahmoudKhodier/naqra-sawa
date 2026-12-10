@@ -276,8 +276,11 @@ const cards = (p) => p.$$eval('.qn-list .qn', (x) => x.length);
       // by book first: the book and the removed one, as rows with their count pill («٧٢ ملاحظة») and kind dots that add up
       const tiles = await p.$$eval('.qn-shelf .qn-bk', (x) => x.map((e) => e.dataset.n + '=' + [...e.querySelectorAll('.qk')].reduce((t, k) => t + +k.dataset.n, 0) + '|' + e.querySelector('.qn-bk-n').textContent));
       assert(tiles.length === 2 && tiles.includes('72=72|٧٢ ملاحظة') && tiles.includes('1=1|ملاحظة واحدة'), 'tiles: ' + tiles);
+      // ui-text r3 (me-r3-8): two books leave room: the three newest notes follow under «آخر اللي كتبته»
+      const recent = await p.$$eval('.qn-recent .qn .qn-text', (x) => x.map((e) => e.textContent));
+      assert(recent.length === 3 && (await p.textContent('.qn-recent-h')).includes('آخر اللي كتبته'), 'latest under the books: ' + recent.length);
       await p.click('.qn-views [data-v="all"]');
-      await until(p, 'all of them', () => !!document.querySelector('.qn-list'));
+      await until(p, 'all of them', () => !!document.querySelector('.qn-views [data-v="all"].on') && !!document.querySelector('.qn-list:not(.qn-recent)'));
     });
 
     await step('Notebook: newest first, 60 at a time, more as you scroll', async () => {

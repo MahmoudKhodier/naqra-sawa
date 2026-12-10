@@ -6403,6 +6403,9 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
    icon, about 2:1), and its icon has a thin dark shadow so it reads on the shine */
 .badge8.tier2.got::before { background: linear-gradient(150deg, #e3e8f2, #a6b0c6 38%, #6f7a96 68%, #48526c); }
 .badge8.tier2.got .ic { filter: drop-shadow(0 1px 0 rgb(40 48 68 / .55)); }
+/* me-r3-8: the notebook by book, with one or two books: «آخر اللي كتبته» heads the three newest notes under the rows
+   (a 15px / 700 head in the second ink, 20px under the rows) */
+.quotes-page .qn-recent-h { margin: 20px 4px 8px; font: 700 var(--fs-body)/1.3 var(--f-ui); color: var(--ink2); }
 /* me-r3-6: dark: the stats chart's dates and its scale take the second ink (the third read dim on the dark card) */
 :root[data-theme="dark"] .mst-axis, :root[data-theme="dark"] .mst-chart > .mst-max { color: var(--ink2); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mst-axis, :root:not([data-theme="light"]) .mst-chart > .mst-max { color: var(--ink2); } }
