@@ -86,6 +86,7 @@
             <label for="auth-mail">${L('إيميلك', 'Your email', 'بريدك الإلكتروني')}</label>
             <input id="auth-mail" type="email" inputmode="email" autocomplete="email" required dir="ltr" value="${esc(state.email || '')}" placeholder="name@example.com">
             <button class="btn big full${state.email ? '' : ' wait'}" type="submit">${L('ابعتلي الكود', 'Send me a code', 'أرسل لي الرمز')}</button>
+            <p class="muted sm ob-help">${L('هنبعتلك كود على الإيميل، من غير باسورد', "We'll email you a code, no password", 'سنرسل إليك رمزًا على البريد، بلا كلمة مرور')}</p>
           </form>`}
       <p class="err-t" id="auth-err" hidden></p>`, { chars: true, top: true }));
     const f = app().querySelector('form');
