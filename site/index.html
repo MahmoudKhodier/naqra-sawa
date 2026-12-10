@@ -1475,7 +1475,9 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
    kind's stripe (as on the card) */
 .sheet:has(> .sh-body > .nt) .sh-head > b { font: 600 var(--fs-body)/1.4 var(--f-ui); color: var(--ink2); }
 .sheet:has(> .sh-body > .nt) .sh-head > b .ic { width: 18px; height: 18px; color: var(--ink3); flex: none; }
-.nt-text.short { font-size: var(--fs-title); line-height: 1.6; text-wrap: balance; } /* balance (r3): no word left alone on a last line */
+/* sheets-r4-4: pretty, not balance: the lines run the full inner width (balance broke a short note into three lines at
+   about 65% of the width, a wide gap beside it, most of all in English); still no word left alone on a last line */
+.nt-text.short { font-size: var(--fs-title); line-height: 1.6; text-wrap: pretty; }
 .nt-text.striped { border-inline-start: 4px solid var(--kc, var(--line)); padding-inline-start: 12px; border-radius: 2px; }
 .nt-text[data-k="note"] { --kc: var(--k-note); } .nt-text[data-k="hl"] { --kc: var(--k-hl); } .nt-text[data-k="quote"] { --kc: var(--k-quote); } .nt-text[data-k="q"] { --kc: var(--k-q); } .nt-text[data-k="take"] { --kc: var(--k-take); }
 .nc-more { display: inline-block; margin-top: 2px; font-size: var(--fs-sm); font-weight: 700; color: var(--lapis); }
