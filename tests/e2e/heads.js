@@ -496,6 +496,15 @@ async function addHead(p, page, y) {
       await a.click('.notes-ch');
       await a.click('.menu .mi:has-text("كل الفصول")');
       await until(a, 'all again', () => /في الفصل الأول/.test(document.querySelector('.ngrid').textContent));
+      // book-r3-o2: the shared filter bar's search box finds a note by its words (only the list redraws: the box keeps
+      // its focus), says when nothing matches, and clears
+      await a.fill('.notes-bar .notes-q', 'الرابع');
+      await until(a, 'found by its words', () => { const g = document.querySelector('.ngrid'); return g && /في الفصل الرابع/.test(g.textContent) && !/في الفصل الأول/.test(g.textContent); });
+      assert(await a.evaluate(() => document.activeElement && document.activeElement.classList.contains('notes-q')), 'the search box lost its focus');
+      await a.fill('.notes-bar .notes-q', 'مفيش كلام كده');
+      await until(a, 'none', () => /مفيش ملاحظة فيها/.test((document.querySelector('.notes-none') || {}).textContent || ''));
+      await a.fill('.notes-bar .notes-q', '');
+      await until(a, 'all back', () => /في الفصل الأول/.test((document.querySelector('.ngrid') || {}).textContent || ''));
       // reading: the last page of the first chapter, with all its pages → «خلّصت «الفصل الثالث…» 🎉» (after the portion's)
       await a.evaluate((id) => window.A.R.open(id, { page: 1 }), bookId);
       await a.waitForSelector('.pg[data-p="1"] canvas', { timeout: 20000 });

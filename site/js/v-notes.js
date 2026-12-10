@@ -571,6 +571,28 @@
     const total = o.total != null ? o.total : o.list.length;
     return `<div class="chips scroll kfs ${o.cls || ''}" role="group" aria-label="${L('النوع', 'Kind')}">${chip(all, L('الكل', 'All'), total)}${rows.join('')}${extra.join('')}</div>`;
   };
+  /* One filter look everywhere (owner, round 3: the book's notes tab is the model): a search box (and a button beside
+     it, e.g. the pictures' «＋»), the kind chips with their counts (V.kindChips), then the choices that open a menu
+     (V.pickPill: «كل الفصول», «بالصفحة», «كل الناس»). Each screen passes only what it has: the book's notes, the
+     circle's news, the «الصور» tab. o = {cls, q: V.fbarQ(…), add, chips, pills: [html], subCls} */
+  V.filterBar = (o) => {
+    const pills = (o.pills || []).filter(Boolean);
+    return `<div class="fbar ${o.cls || ''}">${o.q ? `<div class="fbar-top">${o.q}${o.add || ''}</div>` : ''}${o.chips || ''}${pills.length ? `<div class="fbar-sub ${o.subCls || ''}">${pills.join('')}</div>` : ''}</div>`;
+  };
+  // the bar's search box; typing redraws only the screen's list (each screen listens to its own input). o = {id, cls
+  // (the input's own class), attrs, value, ph, aria}
+  V.fbarQ = (o) =>
+    `<label class="fbar-q">${icon('search')}<input${o.id ? ` id="${o.id}"` : ''} class="fbar-in ${o.cls || ''}" type="search" dir="auto" enterkeyhint="search" autocomplete="off"${o.attrs || ''} value="${esc(o.value || '')}" placeholder="${o.ph}" aria-label="${o.aria || o.ph}"></label>`;
+  // a choice that opens a menu: the same neutral edged pill with a ⌄ (never the chips' blue «on»); `set` darkens it
+  // while it narrows the list. o = {act, attrs, cls, ic (html), t (html), set}
+  V.pickPill = (o) =>
+    `<button type="button" class="pill ghost fbar-pick ${o.cls || ''}${o.set ? ' set' : ''}" data-act="${o.act}"${o.attrs || ''} aria-haspopup="menu">${o.ic || ''}<span dir="auto">${o.t}</span>${icon('down')}</button>`;
+  // after typing: the kind chips' counts follow the words too (the bar keeps its search box and the keyboard)
+  V.fbarChips = (bar, html) => {
+    const old = bar && bar.querySelector(':scope > .kfs');
+    if (old) old.outerHTML = html;
+    else if (bar && html) bar.querySelector(':scope > .fbar-top').insertAdjacentHTML('afterend', html);
+  };
   /* The circle's news and recap only (climb 52; opts.meta === 'news'): the name with the time beside it, under it
      the kind's pill and the page, then the book's cover (16×22, its title for screen readers and on hover) only when
      the news holds more than one book (V.newsShowsBook). Elsewhere (the book's notes, the notebook) the card keeps

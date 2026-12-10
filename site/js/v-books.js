@@ -1167,32 +1167,61 @@
   };
   V.actions['write-take'] = (a) => V.writeTake(a.dataset.b, a.dataset.w, a.dataset.nid ? S.notes.get(a.dataset.nid) : null);
 
-  function notesTab(b, opts) {
+  /* What the notes tab shows: the chapter and the words narrow it first (the kind chips count what they leave, so the
+     counts add up to «الكل»), then the kind; o.q = the search (book-r3-o2): a note's words and who wrote it, never a
+     locked note's words («من غير حرق») */
+  const notesPick = (b, opts) => {
     const f = opts.nf || 'all';
+    const q = arNorm(String(opts.nq || '').trim());
     let list = [...S.notes.values()].filter((n) => n.b === b.id && n.kind !== 'take');
     const any = list.length;
     const chs = chaptersOf(b);
     const ch = opts.nc ? chs.find((x) => x.c.id === opts.nc) : null;
     if (ch) list = list.filter((n) => n.page >= ch.from && n.page <= ch.to);
-    // the kind filter (same names, order and counts as the notebook and the news) counts what the chapter leaves
-    const kinds = V.kindChips({ list, cur: f, act: 'notes-f', attr: 'data-f', all: 'all', b: b.id, cls: 'notes-k' });
+    if (q) list = list.filter((n) => arNorm(D.name(n.by) || '').includes(q) || (!V.isSpoiler(n) && arNorm(n.text || '').includes(q)));
+    const pool = list;
     if (f !== 'all') list = list.filter((n) => V.kindOf(n) === f);
     const sort = opts.ns || 'page';
     list.sort((x, y) => (sort === 'page' ? x.page - y.page || String(x.at).localeCompare(String(y.at)) : String(y.at).localeCompare(String(x.at))));
+    return { f, q, any, chs, ch, pool, list, sort };
+  };
+  // the kind filter (same names, order and counts as the notebook and the news)
+  const notesKinds = (b, o) => V.kindChips({ list: o.pool, cur: o.f, act: 'notes-f', attr: 'data-f', all: 'all', b: b.id, cls: 'notes-k' });
+  const notesList = (o) => {
+    if (o.list.length) return `<div class="ngrid">${o.list.map((n) => V.noteCard(n)).join('')}</div>`;
+    // a filter that leaves nothing says so, and the filters stay above it
+    const qs = esc(String(V.state.opts.nq || '').trim());
+    const none = o.q ? L(`مفيش ملاحظة فيها «${qs}»`, `No note has «${qs}»`, `لا توجد ملاحظة فيها «${qs}»`) : o.ch ? L('مفيش ملاحظات في الفصل ده', 'No notes in this chapter', 'لا ملاحظات في هذا الفصل') : L('مفيش ملاحظات من النوع ده', 'No notes of this kind', 'لا ملاحظات من هذا النوع');
+    return `<div class="empty sm notes-none"><span class="star8 faint"></span><b>${none}</b></div>`;
+  };
+  function notesTab(b, opts) {
+    const o = notesPick(b, opts);
     const open = `<button class="btn" data-act="read" data-b="${esc(b.id)}">${L('افتح الكتاب', 'Open the book')}</button>`;
     // c53-N1: a book nobody has written on yet: no filters over nothing, only the empty card
-    if (!any && !ch && f === 'all') return V.empty(L('مفيش ملاحظات هنا لسه', 'No notes here yet', 'لا توجد ملاحظات هنا بعد'), '', open);
+    if (!o.any && !o.ch && o.f === 'all' && !o.q) return V.empty(L('مفيش ملاحظات هنا لسه', 'No notes here yet', 'لا توجد ملاحظات هنا بعد'), '', open);
     // c53-N1: the kinds are the one row of chips (it slides); the chapter and the order are the list's own quiet
     // line under it: the chapter on the start side, the order on the end side. c53-N6: both open a choice, so both
-    // are the same neutral pill with a ⌄, never the kind chips' blue «on» look
-    const chPill = chs.length ? `<button class="pill ghost notes-ch notes-pick${ch ? ' set' : ''}" data-act="notes-ch" data-b="${esc(b.id)}" aria-haspopup="menu">${A.Hd.icon(1)}<span dir="auto">${ch ? esc(A.Hd.short(A.Hd.title(ch.c))) : L('كل الفصول', 'All chapters', 'كل الفصول')}</span>${icon('down')}</button>` : '';
-    const sortPill = `<button class="pill ghost notes-sort notes-pick" data-act="notes-s" data-b="${esc(b.id)}" aria-haspopup="menu">${icon(sort === 'page' ? 'list' : 'clock')}<span>${sort === 'page' ? L('بالصفحة', 'By page') : L('الأحدث', 'Newest')}</span>${icon('down')}</button>`;
-    // a filter that leaves nothing says so, and the filters stay above it
-    const none = ch ? L('مفيش ملاحظات في الفصل ده', 'No notes in this chapter', 'لا ملاحظات في هذا الفصل') : L('مفيش ملاحظات من النوع ده', 'No notes of this kind', 'لا ملاحظات من هذا النوع');
-    return `<div class="notes-bar">${kinds}
-      <div class="notes-sub">${chPill}${sortPill}</div></div>
-      ${list.length ? `<div class="ngrid">${list.map((n) => V.noteCard(n)).join('')}</div>` : `<div class="empty sm notes-none"><span class="star8 faint"></span><b>${none}</b></div>`}`;
+    // are the same neutral pill with a ⌄, never the kind chips' blue «on» look. book-r3-o2: the shared bar
+    // (V.filterBar), with a search box on top as the news and the pictures have
+    const chPill = o.chs.length ? V.pickPill({ act: 'notes-ch', attrs: ` data-b="${esc(b.id)}"`, cls: 'notes-ch notes-pick', set: !!o.ch, ic: A.Hd.icon(1), t: o.ch ? esc(A.Hd.short(A.Hd.title(o.ch.c))) : L('كل الفصول', 'All chapters', 'كل الفصول') }) : '';
+    const sortPill = V.pickPill({ act: 'notes-s', attrs: ` data-b="${esc(b.id)}"`, cls: 'notes-sort notes-pick', ic: icon(o.sort === 'page' ? 'list' : 'clock'), t: o.sort === 'page' ? L('بالصفحة', 'By page') : L('الأحدث', 'Newest') });
+    const ph = L('دوّر في الملاحظات', 'Search the notes', 'ابحث في الملاحظات');
+    const q = V.fbarQ({ cls: 'notes-q', attrs: ` data-b="${esc(b.id)}"`, value: opts.nq || '', ph });
+    return `${V.filterBar({ cls: 'notes-bar', subCls: 'notes-sub', q, chips: notesKinds(b, o), pills: [chPill, sortPill] })}
+      <div class="notes-list">${notesList(o)}</div>`;
   }
+  // typing in the notes' search redraws only the list and the kind chips' counts, so the keyboard stays up
+  document.addEventListener('input', (e) => {
+    const q = e.target && e.target.classList && e.target.classList.contains('notes-q') ? e.target : null;
+    const b = q && S.books.get(q.dataset.b);
+    const bar = q && q.closest('.notes-bar');
+    const el = bar && bar.parentElement.querySelector('.notes-list');
+    if (!b || !el) return;
+    V.state.opts = Object.assign({}, V.state.opts, { nq: q.value });
+    const o = notesPick(b, V.state.opts);
+    V.fbarChips(bar, notesKinds(b, o));
+    el.innerHTML = notesList(o);
+  });
   // the notes' filters change in place, like the tabs
   const notesOpts = (b, patch) => {
     V.state.opts = Object.assign({}, V.state.opts, { tab: 'notes' }, patch);
