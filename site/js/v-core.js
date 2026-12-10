@@ -2036,9 +2036,12 @@
                earned level keeps the faces with «٣ من الحلقة» under its name. Names stay for screen readers and on hover */
             const names = h.map((u) => D.name(u)).join('، ');
             const faces = h.length ? h.slice(0, 6).map((u) => D.avatar(u, 'xs')).join('') : '';
+            const whoT = h.length === 1 ? esc(D.name(h[0])) : L(`${L.num(h.length)} من الحلقة`, `${h.length} in the circle`);
+            // ui-text r3 (me-r3-9): a locked level's faces say whose they are again (a lone 🦊 read as decoration): the
+            // name, or «٢ من الحلقة», beside them at the end of the title row (2 faces at most there)
             const who = !h.length ? '' : x.got
-              ? `<span class="bd-who" title="${esc(names)}">${faces}<small>${h.length === 1 ? esc(D.name(h[0])) : L(`${L.num(h.length)} من الحلقة`, `${h.length} in the circle`)}</small></span>`
-              : `<span class="bd-who bd-who-end" role="img" title="${esc(names)}" aria-label="${esc(names)}">${faces}</span>`;
+              ? `<span class="bd-who" title="${esc(names)}">${faces}<small>${whoT}</small></span>`
+              : `<span class="bd-who bd-who-end" title="${esc(names)}">${h.slice(0, 2).map((u) => D.avatar(u, 'xs')).join('')}<small>${whoT}</small></span>`;
             return `<li class="${x.got ? 'got' : ''}">${V.badgeIcon(x.b, x.got, 'sm')}
               <div><span class="bd-name"><b>${esc(L(...x.b.t))}</b><i class="bd-tier t${x.b.tier || 1}">${V.tierName(x.b.tier)}</i>${x.got ? `<small class="jade-t bd-ok">${icon('check')}${L('اتفتح', 'Earned', 'مفتوح')}</small>` : who}</span>
                 ${x.got ? '' : `<div class="bd-prog">${V.bar(x.v / x.b.n, 'gold')}<small>${amount(x.b.n)}</small></div>`}
