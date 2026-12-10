@@ -139,7 +139,7 @@
     /* One row (climb52 me-r3-4): the back pill at the start, the title, ⋯ at the end (a row of its own for «أنا» left the
        first note at ~350px). A book's view has the same row with «كل الكتب» and no title (its block is under it). */
     const menuBtn = `<button class="ib round" data-act="qn-menu" aria-label="${L('تصدير واستيراد', 'Export and import', 'تصدير واستيراد')}">${icon('more')}</button>`;
-    const head = (title, back, sub = '') => `<header class="qn-head"><button class="back" data-act="${back ? 'qn-books' : 'qn-back'}">${icon('back', 'flip')}<span>${back ? L('كل الكتب', 'All books', 'كل الكتب') : L('أنا', 'Me')}</span></button>${title ? `<h1 dir="auto">${title}</h1>${sub}` : ''}${menuBtn}</header>`;
+    const head = (title, back, sub = '') => `<header class="qn-head">${back ? `<button class="back" data-act="qn-books">${icon('back', 'flip')}<span>${L('كل الكتب', 'All books', 'كل الكتب')}</span></button>` : V.backPill('me', true)}${title ? `<h1 dir="auto">${title}</h1>${sub}` : ''}${menuBtn}</header>`;
     const title0 = L('دفتر اقتباساتي', 'My quotes notebook', 'دفتر اقتباساتي');
     const inkBooks = A.InkX ? A.InkX.books() : new Map(); // «قلم»: book → inked pages (ink alone keeps a book on the shelf)
     const picBooks = myPicBooks(); // pictures I posted (or «صوري») keep a book on the shelf too
@@ -336,7 +336,7 @@
     shown = PAGE;
     V.render();
   };
-  V.actions['qn-back'] = () => (V.trail.length ? V.back() : V.go('me', {}, true));
+  V.actions['qn-back'] = () => V.backTo('me', true); // the header's pill is V.backPill('me', true) now
   V.actions['qn-view'] = (a) => {
     if (VIEWS.includes(a.dataset.v) && a.dataset.v !== viewNow(V.state.opts || {}) && A.Use) A.Use.hit('nb.' + a.dataset.v);
     U.store.set('qnView', a.dataset.v);

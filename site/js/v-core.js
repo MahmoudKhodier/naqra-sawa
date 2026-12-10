@@ -245,6 +245,48 @@
     if (V.state.route !== 'home') return V.go('home', {}, true), true;
     return false;
   };
+  /* A «‹ back» pill that names the screen it goes back to (back-where, 2026-12-10): the last screen in V.trail that is
+     not this one (the same route and person: a book page's own tabs are skipped), at its options (a tab, a segment),
+     the way back does. Nothing known before it (a link, an invite, a fresh start on this route): the fixed screen
+     `fall`, as before. */
+  const sameScreen = (t, cur) => t.route === cur.route && (t.opts || {}).uid === (cur.opts || {}).uid;
+  const backIndex = () => {
+    for (let i = V.trail.length - 1; i >= 0; i--) if (!sameScreen(V.trail[i], V.state)) return i;
+    return -1;
+  };
+  V.screenName = (st) => {
+    const r = st.route || '';
+    const uid = (st.opts || {}).uid;
+    if (r === 'me' && uid && uid !== S.me) return D.name(uid);
+    if (r.startsWith('book-')) {
+      const b = D.book(r.slice(5)); // a private book too
+      if (b) return b.title;
+    }
+    return (
+      {
+        home: L('اليوم', 'Today'),
+        books: L('كتبنا', 'Our books'),
+        circle: L('الحلقة', 'Circle'),
+        shelf: L('مكتبتي', 'My shelf'),
+        me: L('أنا', 'Me'),
+        settings: L('الإعدادات', 'Settings', 'الإعدادات'),
+        quotes: L('الدفتر', 'Notebook', 'الدفتر'),
+      }[r] || L('رجوع', 'Back') // a screen with no name of its own (a book that is gone)
+    );
+  };
+  // asBack: the fixed screen is reached as a step back (the notebook's «أنا»), not as a new screen (the book's «كتبنا»)
+  V.backPill = (fall, asBack) => {
+    const i = backIndex();
+    const name = V.screenName(i >= 0 ? V.trail[i] : { route: fall, opts: {} });
+    return `<button class="back" data-act="back-to" data-fall="${fall}"${asBack ? ' data-fb="1"' : ''}>${icon('back', 'flip')}<span dir="auto">${esc(name)}</span></button>`;
+  };
+  V.backTo = (fall, asBack) => {
+    const i = backIndex();
+    if (i < 0) return V.go(fall, {}, !!asBack);
+    const t = V.trail[i];
+    V.trail.length = i;
+    V.go(t.route, t.opts, true);
+  };
   /* In the browser (not the app), the phone's back gesture moves through history: give each sheet and the open
      book a history step of its own, so back closes them instead of leaving the screen. */
   const native = () => !!(A.P && A.P.native);
@@ -1941,6 +1983,7 @@
   V.actions['out-undo'] = (a) => V.outUndo(a); // «رجّعها» after «وقفت هنا» marked the pages before it
   V.actions['hud-sheet'] = () => V.hudSheet();
   V.actions['cover-big'] = (a) => V.coverBig(a.querySelector('.cover'));
+  V.actions['back-to'] = (a) => V.backTo(a.dataset.fall || 'books', !!a.dataset.fb); // V.backPill
   V.actions['pick-open'] = (a) => {
     const act = a.dataset.pk, cur = a.dataset.cur;
     let opts = [];

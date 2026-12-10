@@ -321,7 +321,7 @@
     const who = D.isPrivate(b.id) || !V.raceSheet ? '' : `<button type="button" class="btn ghost bp-who" data-act="book-who" data-b="${esc(b.id)}" aria-label="${whoLbl}" title="${whoLbl}">${whoFaces}</button>`;
     const timeLine = b.pages || G.forecast(b) ? `<p class="bp-time">${icon('clock')}${b.pages ? `<span>${pct > 0 && pct < 1 ? L(`فاضل ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`, `${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} left`, `بقي ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`) : L(`الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`, `The whole book: ${G.timeText(G.minutesFor(sp.n))}`, `الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`)}</span>` : ''}${bpForecast(b)}</p>` : '';
     return `<div class="bookpage">
-      <div class="bp-bar"><button class="back" data-go="books">${icon('back', 'flip')}<span>${L('كتبنا', 'Our books')}</span></button>${who}${mjBtn}</div>
+      <div class="bp-bar">${V.backPill('books')}${who}${mjBtn}</div>
       <header class="bp-hero">
         <div class="bp-top">
           ${V.coverTap(V.cover(b, 'bp'), b.title)}

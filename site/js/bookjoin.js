@@ -271,6 +271,10 @@
     }
     U.store.set('joinBook', null);
     clearTimeout(landT);
+    // back-where: a landing has nowhere known to go back to, so the book's pill says «كتبنا» (the phone's back still
+    // ends on «اليوم», V.back's last step)
+    V.trail.length = 0;
+    V.state = { route: '', opts: {} };
     V.go(b ? 'book-' + b.id : 'books');
     return true;
   };

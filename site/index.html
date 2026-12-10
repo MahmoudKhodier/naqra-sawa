@@ -480,6 +480,9 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .btn.ghost[data-del] { --t: var(--rubric-t); --b: color-mix(in srgb, var(--rubric) 6%, var(--card)); border-color: color-mix(in srgb, var(--rubric) 40%, var(--line)); }
 .back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--ink2); font-weight: 600; margin-bottom: 12px; padding: 6px 14px 6px 10px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--card); box-shadow: var(--lip); }
 @media (hover: hover) { .back:hover { color: var(--ink); background: var(--bg2); } }
+/* back-where: the pill names the screen it goes back to, a book's title or a friend's name too: one line, cut with … */
+.back { max-width: 100%; }
+.back > span { max-width: 16em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .empty { display: grid; justify-items: center; text-align: center; gap: 8px; padding: 30px 16px; color: var(--ink2); }
 .empty .star8 { --sz: 46px; margin-bottom: 4px; }
 .empty b { font: 700 var(--fs-lg) var(--f-disp); color: var(--ink); }
