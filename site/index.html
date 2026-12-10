@@ -6446,7 +6446,9 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
    bold words, the thin chevron; it stays a native select (the phone's own list); while the reminder is off it fades */
 .settings .rm-ctl select { -webkit-appearance: none; appearance: none; width: auto; min-height: 44px; padding: 4px 12px; padding-inline-end: 30px; border-radius: 12px; border: 1px solid var(--line); background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E") no-repeat; background-size: 16px; background-position: left 10px center; box-shadow: 0 2px 0 var(--line); font-weight: 700; font-size: var(--fs-sm); color: var(--ink); white-space: nowrap; }
 [dir="ltr"] .settings .rm-ctl select { background-position: right 10px center; }
-.settings .rm-ctl select:disabled { opacity: .5; box-shadow: none; }
+/* settings-fix-2: while the reminder is off the hour keeps its edge and lip and readable words (--ink2, ≥4.5:1); at
+   half opacity it was a pale ~2:1 blob that read as not settable at all. Only the weight drops a little */
+.settings .rm-ctl select:disabled { opacity: 1; color: var(--ink2); -webkit-text-fill-color: var(--ink2); border-color: var(--line); background-color: var(--card); box-shadow: var(--lip); font-weight: 600; }
 /* settings-r2-8: «احفظ» before any edit is plainly not ready: the third ink and the plain edge (it read as a button
    waiting to be pressed); still a button with its edge and a 2px lip. Blue once the name changes, as before */
 :root .settings-page .set-account .set-save.off:not(.done), :root:not([data-theme="light"]) .settings-page .set-account .set-save.off:not(.done) { color: var(--ink3); border-color: var(--line); box-shadow: 0 2px 0 var(--line); }
