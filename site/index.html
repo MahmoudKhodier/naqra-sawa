@@ -6414,6 +6414,11 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 .bookshelf .sp-t { order: 0; }
 .bookshelf .sp-tg { order: 1; margin-bottom: 4px; }
 .bookshelf .sp-r { order: 2; }
+/* settings-r3-2: the daily reminder's hour box is capped (82px; the widest hour set its width, 94px, and pushed
+   «تذكير يومي بالورد» onto two lines): 8px words padding, the chevron 14px, 6px from the edge */
+.settings .set-rem-row .rm-ctl { gap: 8px; flex: none; }
+.settings .set-rem-row .rm-ctl select { width: 82px; max-width: 82px; padding-inline: 8px 24px; background-size: 14px; background-position: left 6px center; text-overflow: clip; }
+[dir="ltr"] .settings .set-rem-row .rm-ctl select { width: 92px; max-width: 92px; background-position: right 6px center; }
 /* settings-r3-1: «احفظ» while the name is the saved one rests flat: no lip, the card's surface, its edge and the third
    ink (it still read as ready to press); the blue button with the lip once the name differs, the green ✓ after a save */
 :root .settings-page .set-account .set-save.off:not(.done), :root:not([data-theme="light"]) .settings-page .set-account .set-save.off:not(.done) { box-shadow: none; background: var(--card2); border-color: var(--line); color: var(--ink3); cursor: default; }
