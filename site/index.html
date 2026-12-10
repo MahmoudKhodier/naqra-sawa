@@ -4725,6 +4725,10 @@ button.wm-c:hover { border-color: var(--line); }
 .inv-card img, .inv-card .inv-ph { width: min(100%, 300px); aspect-ratio: 1; border-radius: 18px; box-shadow: var(--shadow-lg); }
 .inv-alt { display: grid; justify-items: center; gap: 4px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); text-align: center; }
 .inv-code { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink2); font-size: var(--fs-body); }
+/* circle-r3-6: «انسخ اللينك» (and «اللينك بس») an edged white button with the lip under the blue one (it was bare
+   text); «اعمل لينك جديد» kills the old link, so it is quiet red text, not a lapis action */
+.sheet-wrap:not(.side) .sh-body:has(> .inv-card) .row-btns.foot > .btn.ghost:is([data-copy], [data-share]) { background: var(--card); border: 2px solid var(--line); box-shadow: 0 3px 0 var(--line); color: var(--lapis); font-weight: 700; }
+.inv-alt .lnk[data-reset] { min-height: 44px; color: var(--rubric-t); font-weight: 600; }
 #inv-url { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink3); font-size: .75rem; }
 .inv-card .inv-ph { background: linear-gradient(100deg, var(--bg2) 30%, var(--card) 50%, var(--bg2) 70%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
 .tool-eye-w { position: relative; display: inline-flex; }
