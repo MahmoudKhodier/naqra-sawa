@@ -832,7 +832,8 @@
          a row from another file with no part lands in the first card.
          climb52 settings-r7-3: the first card has no label («الصفحة» said the page's title again); the other two keep theirs */
       const parts = sub === 'reader' && g.els.length
-        ? [['page', ''], ['place', L('وقفت هنا', 'Stopped here', 'وقفت هنا')], ['side', L('بالعرض', 'Sideways', 'أفقيًا')]]
+        // ui-text r4 (settings-r4-9): the first card has its label too, like the two after it (an uneven rhythm)
+        ? [['page', L('القراية على الصفحة', 'Reading the page', 'القراءة على الصفحة')], ['place', L('وقفت هنا', 'Stopped here', 'وقفت هنا')], ['side', L('بالعرض', 'Sideways', 'أفقيًا')]]
           .map(([k, t]) => [t, g.els.filter((e) => (e.dataset.sg || 'page') === k)])
           .filter(([, els]) => els.length)
           // climb52 settings-r7-8: the first card is the page's one raised card, as on every other settings page
