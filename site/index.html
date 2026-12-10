@@ -5490,6 +5490,10 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
    squares come after «الكبير +١٠٠ XP», so they read as its days, and an empty square has the same edge */
 .card.quests .q-go .bar { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink3) 70%, var(--card)); }
 .chest:not(.ready) .q-dots i:not(.on) { background: var(--bg2); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink3) 55%, var(--card)); }
+/* today-r2-8: dark: Today's main card is one step lighter than the cards under it, with a faint top highlight (its
+   shadow is lost on the dark page, so the three cards looked like one surface); the edge stays */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .card.hero { --card: #1e2230; background: var(--card); box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), var(--shadow); } }
+:root[data-theme="dark"] .card.hero { --card: #1e2230; background: var(--card); box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), var(--shadow); }
 /* today-r7-14: quests sheet: a done quest's words in the second ink (they were full ink, as loud as the one still
    open); its green tint and ✓ stay */
 .card.quests .qlist li.done .q-go > div > span { color: var(--ink2); }
