@@ -1813,7 +1813,9 @@
         <label for="eb-title">${L('اسم الكتاب', 'Title')}</label><input id="eb-title" required maxlength="140" dir="auto" enterkeyhint="done" value="${esc(b.title)}">
         <label for="eb-author">${L('المؤلف', 'Author')}</label><input id="eb-author" maxlength="100" dir="auto" enterkeyhint="done" value="${esc(b.author || '')}">
         ${langSeg('eb-lang', b.lang)}
-        <label for="eb-status">${L('الحالة', 'Status')}</label><select id="eb-status">${['reading', 'planned', 'done'].map((s) => `<option value="${s}" ${(b.status || 'reading') === s ? 'selected' : ''}>${{ reading: L('بنقرأه دلوقتي', 'Reading now', 'نقرؤه الآن'), planned: L('الجاي', 'Up next', 'التالي'), done: L('خلّصناه', 'Finished', 'أنهيناه') }[s]}</option>`).join('')}</select>
+        ${/* books-r4-9 (judges): the status is a three-part segment like «لغة الكتاب» above it (it was the area's only
+          native select); the hidden #eb-status keeps the value the save reads */ ''}<span class="lbl" id="eb-status-l">${L('الحالة', 'Status')}</span>
+        <div class="seg bk-lang bk-st" role="radiogroup" aria-labelledby="eb-status-l">${['reading', 'planned', 'done'].map((s) => `<label class="sp${(b.status || 'reading') === s ? ' on' : ''}"><input type="radio" name="eb-status-r" value="${s}" ${(b.status || 'reading') === s ? 'checked' : ''}><span>${{ reading: L('بنقرأه', 'Reading', 'نقرؤه'), planned: L('الجاي', 'Up next', 'التالي'), done: L('خلّصناه', 'Finished', 'أنهيناه') }[s]}</span></label>`).join('')}</div><input type="hidden" id="eb-status" value="${esc(b.status || 'reading')}">
         <p class="err-t" id="eb-err" hidden></p>
         <div class="row-btns end"><button class="btn">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
       onMount: (body, api) => {
