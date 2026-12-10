@@ -1128,7 +1128,10 @@
     // majlis-r2-6: «تفاعل» with its ♡ icon, no «👍❤️😂» before it (the bar that opens shows them)
     // majlis-r2-1: the sheet names whose message it is («رسالة ⁨عمر⁩», mine «رسالتك»), not a bare «اختيارات»
     const who = m.kind === 'ai' ? 'Claude' : esc(D.name(m.by));
-    const title = m.by === S.me && m.kind !== 'ai' ? L('رسالتك', 'Your message', 'رسالتك') : L(`رسالة ⁨${who}⁩`, `${who}’s message`, `رسالة ⁨${who}⁩`);
+    const name = m.by === S.me && m.kind !== 'ai' ? L('رسالتك', 'Your message', 'رسالتك') : L(`رسالة ⁨${who}⁩`, `${who}’s message`, `رسالة ⁨${who}⁩`);
+    // majlis-r4-5: one line of its words under the name (ellipsized), so the sheet says which message it is
+    const said = quoteOf(m).replace(/\s+/g, ' ').trim().slice(0, 160);
+    const title = said ? `${name} <small class="mm-q" dir="auto">${esc(said)}</small>` : name;
     // a voice note (voice.js): no edit; deleted by its author, the owner or admins, its file with it
     if (m.aud && A.Voice) return V.menu(A.Voice.menu(m, items), title);
     // a picture message with no words: editing starts empty, and an emptied box puts the stand-in back (pt)
