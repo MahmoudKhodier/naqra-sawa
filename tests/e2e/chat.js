@@ -466,7 +466,9 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       await openTalk(a, bid, 'gen');
       await closeAll(a);
       await a.evaluate(() => window.A.V.go('books'));
-      const d3 = await iso(a, 3 * 1440 + 30), d1 = await iso(a, 1440 + 30);
+      // noon of 3 days ago and of yesterday: «now − a day and 30 minutes» crossed a midnight in a run just after one
+      const noon = (days) => a.evaluate((n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return d.toISOString(); }, days);
+      const d3 = await noon(3), d1 = await noon(1);
       await post(b, [{ b: bid, text: 'الفصل الأول كان حلو قوي، خصوصًا الجزء بتاع البداية.', at: d3 }]);
       [old] = await post(a, [{ b: bid, text: 'فعلًا، وأنا عجبني إزاي ربط الأحداث ببعض.', at: plus(d3, 5) }]);
       await post(b, [{ b: bid, text: 'حد وصل للفصل التاني؟', at: d1 }]);
@@ -1098,7 +1100,16 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       assert(/الورد ٢/.test(sheet), 'the wrong portion\'s sheet: ' + sheet);
       await closeAll(a);
       await openTalk(a, null);
-      await a.click(`.msg[data-mid="${tagged.book}"] .mj-tag`);
+      // majlis-r3-3: a run of messages with the same tag shows its pill once, on the first: the book's message follows
+      // another one tagged with the book, so its own pill is hidden and the run's first one carries it
+      const bookPill = await a.evaluate(([k, id, b]) => {
+        const ms = [...document.querySelectorAll(`#msgs-${k} .msg`)];
+        const ref = (e) => JSON.stringify(window.A.V.mjRef(window.A.S.msgs.find((m) => m.id === e.dataset.mid)));
+        for (let i = ms.findIndex((e) => e.dataset.mid === id); i >= 0 && ref(ms[i]) === JSON.stringify({ b }); i--) if (ms[i].querySelector('.mj-tag')) return ms[i].dataset.mid;
+        return '';
+      }, [K.all, tagged.book, bid]);
+      assert(bookPill, 'no book pill on the book\'s run');
+      await a.click(`.msg[data-mid="${bookPill}"] .mj-tag`);
       await until(a, 'the book page', (id) => window.A.V.state.route === 'book-' + id, bid);
       return 'page → reader, portion → sheet, book → page';
     });

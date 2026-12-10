@@ -196,15 +196,17 @@ async function pic(p, name, sel) {
       await a.waitForSelector('.sheet .cu');
       const sh = await txt(a, '.sheet .cu');
       // what left the card: the count first (the 4 late portions' unread pages: 2 + 4 + 4 + 4)
-      assert(/^فاضلك ٤ أوراد \(١٤ صفحة • حوالي .+\) عشان تلحق الحلقة في الورد ٧\. اختار السرعة اللي تريحك:/.test(sh), 'sheet lead: ' + sh.slice(0, 140));
+      // today-r3-9: the time with no «حوالي» («(١٤ صفحة • ٢٥ دقيقة)»)
+      assert(/^فاضلك ٤ أوراد \(١٤ صفحة • (?!حوالي)[^)]+\) عشان تلحق الحلقة في الورد ٧ /.test(sh), 'sheet lead: ' + sh.slice(0, 140));
       assert(/لو قريت (وردين|٣ أوراد) في اليوم هتلحقهم/.test(sh), 'no «لو قريت وردين…» in the sheet');
-      assert(/اقرا ١٠ صفحات بس النهارده وانت كده بتقرّب/.test(sh), 'no small step in the sheet');
-      assert(/يلا ١٠ صفحات/.test(await txt(a, '.sheet .cu .cu-step [data-act="read"]')), 'no «يلا ١٠ صفحات» in the sheet');
+      assert(/اقرا ١٠ صفحات بس النهارده/.test(sh) && !/وانت كده بتقرّب|اختار السرعة|ده بيحسب الصفحات/.test(sh), 'no small step in the sheet');
+      // today-r2-11: the count is said once, on the line; the button is «يلا»
+      assert(/^\s*يلا\s*$/.test(await txt(a, '.sheet .cu .cu-step [data-act="read"]')), 'no «يلا» button in the small step');
       // owner, 2026-12-10: no «كمّل مع الحلقة من النهارده» any more, however late
       assert(!(await a.$('.sheet .cu .cu-with')) && !/كمّل مع الحلقة/.test(sh), '«كمّل مع الحلقة» in the sheet (4 late)');
       assert(/ابدأ من الورد ٣/.test(await txt(a, '.sheet .cu .cu-btns .btn.big')), 'main button');
       await pic(a, 'f1-sheet', '.sheet');
-      // «يلا ١٠ صفحات» opens the book at my place in portion 3
+      // «يلا» (the small step's button) opens the book at my place in portion 3
       await a.click('.sheet .cu .cu-step [data-act="read"]');
       await until(a, 'reader open', () => window.A.R.isOpen(), null, 20000);
       await a.evaluate(() => window.A.R.close(true));
@@ -322,6 +324,20 @@ async function pic(p, name, sel) {
       assert((await txt(a, '.race .rc-book bdi')) === t1, 'race book: ' + (await txt(a, '.race .rc-book bdi')));
       const box = await a.evaluate(() => [...document.querySelectorAll('.hb-tab')].map((e) => Math.round(e.getBoundingClientRect().height)));
       assert(box.every((h) => h >= 44), 'tab heights ' + box);
+      // owner, round 3 of «ui-text»: covers only (no title on the tab; the title is still its name), and a sliver of
+      // the next book's card peeks in at the card's left (in Arabic a pull to the right brings it), inside the screen
+      const tt = await a.evaluate(() => [...document.querySelectorAll('.hb-tab')].map((e) => { const c = e.cloneNode(true); c.querySelectorAll('.cover').forEach((x) => x.remove()); return c.textContent.trim(); }).join(''));
+      assert(!tt && !(await a.$('.hb-tt')), 'words on the tabs: ' + tt);
+      assert((await a.getAttribute(`.hb-tab[data-b="${B2}"]`, 'aria-label')).startsWith('اللص والكلاب'), 'tab name: ' + (await a.getAttribute(`.hb-tab[data-b="${B2}"]`, 'aria-label')));
+      const pk = await a.evaluate(() => {
+        const p = document.querySelector('.hb-deck > .hb-peek.pk-nx');
+        const h = document.querySelector('.hb-deck > .hero');
+        if (!p || !h) return null;
+        const r = p.getBoundingClientRect();
+        const c = h.getBoundingClientRect();
+        return { l: Math.round(r.left), r: Math.round(r.right), w: Math.round(r.width), hl: Math.round(c.left), cv: !!p.querySelector('.cover'), hid: p.getAttribute('aria-hidden'), sw: document.scrollingElement.scrollWidth, iw: innerWidth };
+      });
+      assert(pk && pk.l >= 0 && pk.l <= 1 && pk.r <= pk.hl - 4 && pk.w >= 8 && pk.cv && pk.hid === 'true' && pk.sw <= pk.iw + 1, 'the peek: ' + JSON.stringify(pk));
       await pic(a, 'two-books');
     });
 
@@ -408,6 +424,14 @@ async function pic(p, name, sel) {
       const tabs = await a.$$eval('.hb-tab', (x) => x.map((e) => e.dataset.b));
       assert(tabs.length === 3 && tabs[2] === P1, 'tabs: ' + tabs.join());
       assert(await a.$(`.hb-tab[data-b="${P1}"] .hb-m.my`), 'no lock on the private tab');
+      // on the last book the one before peeks in on the other side (the right, in Arabic)
+      await a.click(`.hb-tab[data-b="${P1}"]`);
+      await until(a, 'on the private book', () => !!document.querySelector('.hero.my-hero') && !!document.querySelector('.hb-peek.pk-pv'));
+      await T(300);
+      const pv = await a.evaluate(() => { const p = document.querySelector('.hb-peek.pk-pv'); const r = p.getBoundingClientRect(); const c = document.querySelector('.hero').getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), hr: Math.round(c.right), iw: innerWidth }; });
+      assert(!(await a.$('.hb-peek.pk-nx')) && pv.l >= pv.hr + 4 && pv.r <= pv.iw && pv.r >= pv.iw - 1, 'the peek on the last book: ' + JSON.stringify(pv));
+      await a.click(`.hb-tab[data-b="${B1}"]`);
+      await until(a, 'back on the first book', (id) => !!document.querySelector(`.hb-tab.on[data-b="${id}"]`), B1);
       return tabs.length + ' tabs';
     });
 
@@ -650,6 +674,9 @@ async function pic(p, name, sel) {
         const r = await a.evaluate(() => ({ sw: document.scrollingElement.scrollWidth, iw: innerWidth, tabs: [...document.querySelectorAll('.hb-tab')].map((e) => Math.round(e.getBoundingClientRect().height)) }));
         assert(r.sw <= r.iw + 1, `page wider than the screen at ${w}: ${r.sw}`);
         assert(r.tabs.length === 3 && r.tabs.every((x) => x >= 44), `tabs at ${w}: ${r.tabs}`);
+        // the peek shows on a phone, not beside the middle column of a wide screen
+        const pk = await a.evaluate(() => { const p = document.querySelector('.hb-peek'); return !!p && p.getBoundingClientRect().width > 0; });
+        assert(pk === (w < 1000), `peek at ${w}: ${pk}`);
         await pic(a, 'strip-' + w);
       }
       await a.setViewportSize({ width: 390, height: 844 });
@@ -685,8 +712,8 @@ async function pic(p, name, sel) {
         await a.click('.hero .cu-row');
         await a.waitForSelector('.sheet .cu');
         const sh = await txt(a, '.sheet .cu');
-        if (lang === 'en') assert(/^\d+ portions \(\d+ pages • about .+\) to catch up with the (circle|plan) on portion 14\. Pick a pace that suits you:/.test(sh) && /and you're closer/.test(sh), 'en sheet: ' + sh.slice(0, 160));
-        else assert(/^بقي لك .+ لتلحق بال(حلقة|خطة) في الورد ١٤\. اختر السرعة التي تناسبك:/.test(sh), 'ar sheet: ' + sh.slice(0, 160));
+        if (lang === 'en') assert(/^\d+ portions \(\d+ pages • (?!about)[^)]+\) to catch up with the (circle|plan) on portion 14/.test(sh) && /Just \d+ pages today/.test(sh), 'en sheet: ' + sh.slice(0, 160));
+        else assert(/^بقي لك .+ لتلحق بال(حلقة|خطة) في الورد ١٤/.test(sh), 'ar sheet: ' + sh.slice(0, 160));
         await closeAll(a);
       }
       await a.evaluate(() => window.A.L.set('eg'));

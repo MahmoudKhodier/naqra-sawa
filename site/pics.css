@@ -90,6 +90,9 @@
    pair read as a group of its own); four or two: two a row */
 .plk-os:has(> :nth-child(5):last-child) > :nth-child(n+4), .plk-os:has(> :nth-child(4):last-child) > *, .plk-os:has(> :nth-child(2):last-child) > * { grid-column: span 3; }
 .plk-os > :only-child { grid-column: 1 / -1; }
+/* book-r2-10: every row of choices as tall as the tallest («الورد ده» with its pages under it): the rows were 50px and
+   44px, so the gutters didn't line up */
+.plk-os { grid-auto-rows: 1fr; }
 .plk-h { flex: 1; min-width: 0; min-height: 44px; display: inline-flex; flex-direction: column; gap: 1px; align-items: center; justify-content: center; padding: 6px 8px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); box-shadow: var(--lip); font: inherit; font-size: var(--fs-sm); color: var(--ink2); text-align: center; line-height: 1.25; }
 .plk-h b { font-weight: 700; }
 .plk-h small { font-size: var(--fs-cap); font-weight: 600; color: var(--ink3); }
@@ -110,6 +113,10 @@
 .plk-chs .chip { min-height: 44px; flex: none; }
 .plk-chs .chip small { color: var(--ink3); font-size: var(--fs-cap); font-weight: 600; }
 .plk-chs .chip.on small { color: inherit; }
+/* book-r3-6 (round 3, judges): the chip cut at the panel's edge read as a cut label; a longer fade (64px) at the edge
+   where more chapters are makes it read as the next one sliding in */
+@keyframes plk-fade { 0% { --fade-s: 0px; --fade-e: 64px; } 8% { --fade-s: 64px; } 92% { --fade-e: 64px; } 100% { --fade-s: 64px; --fade-e: 0px; } }
+@supports (animation-timeline: scroll()) { .plk-chs.chips.scroll { animation-name: plk-fade; } }
 .plk-note { margin: 0; display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--ink2); line-height: 1.4; }
 .plk-note:empty { display: none; }
 /* pic-line: a place at a line of the page («عند السطر ده» + «شيل السطر» under the page box) */
@@ -154,13 +161,9 @@
 .kfs [data-kf="pic"] { --dc: var(--k-pic); }
 .mk-sw.k-pic { background: var(--k-pic); border-radius: 3px; }
 .ptab { display: grid; gap: 12px; }
-.ptab-head { display: flex; gap: 8px; align-items: center; }
-.ptab-search { flex: 1; min-width: 0; margin: 0; }
-.ptab-chips .chip { max-width: 15em; }
-.ptab-chips .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.ptab-chips .chip .hd-i { flex: none; }
-.ptab-chips .chip small { color: var(--ink3); margin-inline-start: 2px; }
-.ptab-chips .chip.on small { color: inherit; }
+.ptab > .fbar { margin: 0; }
+.ptab-pl { max-width: 100%; }
+.menu .mi small { color: var(--ink3); }
 .ptab-list { display: grid; gap: 16px; }
 .ps-sec { display: grid; gap: 8px; }
 .ps-h { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-body); font-weight: 700; color: var(--ink); }
@@ -184,9 +187,6 @@
 #screen .ptab .pg-cap { position: absolute; inset-inline: 1px; bottom: 1px; padding: 5px 8px; border-radius: 0 0 13px 13px; background: rgb(15 17 21 / .6); color: #fff; font-weight: 600; pointer-events: none; }
 /* book-r6-6: a darker strip (white words stay 5:1 or more over a light picture) */
 #screen .ptab .pg-cap { background: rgb(15 17 21 / .74); }
-/* book-r6-13: the chips slide out to the screen's edge and fade there (they stopped at the page's margin, so the last
-   one looked cut off) */
-#screen .ptab .ptab-chips { margin-left: calc(-1 * var(--gut-l)); margin-right: calc(-1 * var(--gut-r)); padding-left: var(--gut-l); padding-right: var(--gut-r); }
 .pg-pin { position: absolute; top: 5px; inset-inline-start: 5px; font-style: normal; font-size: 14px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 99px; background: var(--card); box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgb(0 0 0 / .15); }
 
 /* ---- R3: «＋ ضيف صورة» ---- */
@@ -217,7 +217,6 @@
 .rp-allpics .rp-pics { display: grid; gap: 6px; }
 .rp-allh { margin: 8px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: var(--fs-cap); font-weight: 700; color: var(--ink2); }
 .rp-allpics .pg-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
-.rp-allpics .ptab-chips { margin-inline: 0; }
 
 /* ---- book-r7-1 (round 7): the book page's tiles: a caption is a solid foot under the picture, inside the tile's own
    edge (13px/600, up to two lines, ink on the card), so the words are whole and nothing of the picture shows behind
@@ -233,8 +232,6 @@
 /* ---- G1 (climb 53): the «الصور» tab, the pictures first. The search a 44px pill like the shelf's (its box had a second
    frame inside), «＋» a tinted square beside it, the chapter in a lighter ink over each group, more room between groups,
    and an empty tab that is one card with its one button ---- */
-.ptab-search { min-height: 44px; padding-inline: 14px; border: 1px solid var(--line); border-radius: 99px; background: var(--card); }
-.ptab-search input.ptab-q:not(#_) { flex: 1; min-width: 0; min-height: 0; padding: 10px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: none; text-overflow: ellipsis; }
 .ptab-add { flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border-radius: 14px; border: 1.5px solid color-mix(in srgb, var(--lapis) 40%, var(--line)); background: var(--lapis-s); color: var(--lapis); box-shadow: 0 2px 0 color-mix(in srgb, var(--lapis) 40%, var(--line)); }
 .ptab-add .ic { width: 22px; height: 22px; }
 .ptab-add:active { transform: translateY(2px); box-shadow: none; }
@@ -267,3 +264,24 @@
 #screen .ptab .pg-grid.one > .pg-cell:has(> .pg-cap) > .pg-it { flex: none; width: 112px; aspect-ratio: 1; }
 #screen .ptab .pg-grid.one > .pg-cell > .pg-cap { flex: 1 1 auto; align-self: stretch; display: flex; align-items: center; min-width: 0; padding: 10px 12px; border-top: 0; border-inline-start: 1px solid var(--line); font-size: var(--fs-body); -webkit-line-clamp: none; }
 #screen .ptab .pg-grid.one > .pg-cell:not(:has(> .pg-cap)) > .pg-it { aspect-ratio: 2 / 1; }
+
+/* ---- book-r3-o1 (owner, round 3): on the book page each group (chapter › الورد N) is one row that slides sideways (it
+   was a grid wrapping over several lines): the row runs to the screen's edges like the chips, about two and a half tiles
+   in view so the next one peeks in; tiles keep their edge, lip and caption foot. «اعرض الكل» is the row's last tile
+   (`.pg-more`, also in the reader panel's grid). A group of one picture keeps its wide card (owner's pick onepic). ---- */
+.pg-more { display: grid; place-items: center; align-content: center; gap: 2px; aspect-ratio: 4 / 5; padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: var(--lip); color: var(--lapis); cursor: pointer; font: inherit; }
+.pg-more b { font-size: var(--fs-title); font-weight: 800; line-height: 1.1; }
+.pg-more small { font-size: var(--fs-cap); font-weight: 700; }
+.pg-more:active { transform: translateY(2px); box-shadow: none; }
+#screen .ptab .pg-grid:not(.one) { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; margin-left: calc(-1 * var(--gut-l)); margin-right: calc(-1 * var(--gut-r)); padding: 2px var(--gut-r) 4px var(--gut-l); scroll-padding-left: var(--gut-l); scroll-padding-right: var(--gut-r); }
+#screen .ptab .pg-grid:not(.one)::-webkit-scrollbar { display: none; }
+#screen .ptab .pg-grid:not(.one) > .pg-cell { flex: 0 0 128px; scroll-snap-align: start; }
+#screen .ptab .pg-grid:not(.one) > .pg-more { flex: 0 0 92px; aspect-ratio: auto; scroll-snap-align: end; }
+@media (min-width: 600px) { #screen .ptab .pg-grid:not(.one) > .pg-cell { flex-basis: 148px; } }
+
+/* ---- ui-text r4: the place picker (book-r4-7) ---- */
+/* book-r4-7 (judges, neon, opus): the panel under the choices is a neutral tray (its edge and fill kept, in the page's
+   neutral tones), so only the chosen tile and the chosen chapter are lapis (three nested blue boxes before); the empty
+   space above «تمام» is about 24px (it was ~30) */
+.plk-pane { border-color: var(--line); background: var(--card2); }
+.sheet.plk-sheet .sh-body .plk > .row-btns.foot { margin-top: 6px; }

@@ -85,11 +85,11 @@
     }
     promptedThisRun = b;
     const api = V.sheet({
-      title: L('في نسخة جديدة من التطبيق 🎉', 'A new version is ready 🎉', 'نسخة جديدة من التطبيق جاهزة 🎉'),
+      title: L('نسخة جديدة جاهزة', 'A new version is ready', 'نسخة جديدة جاهزة'),
       html: `<div class="upd-ask">
           <p class="upd-ver">${L(`نسخة ${L.num(b)}${sizeMb()} • إنت على ${L.num(Upd.current)}`, `Version ${b}${sizeMb()} • you have ${Upd.current}`, `نسخة ${L.num(b)}${sizeMb()} • نسختك ${L.num(Upd.current)}`)}</p>
           <h3>${L('الجديد', "What's new")}</h3>${newsList()}
-          <p class="muted sm">${L('هتنزّل آخر نسخة على طول، حتى لو فاتك كذا تحديث. كل حاجة بتاعتك محفوظة.', "You get the newest version straight away, even if you missed a few. Everything of yours stays saved.", 'ستنزّل أحدث نسخة مباشرة، حتى لو فاتتك عدة تحديثات. كل بياناتك محفوظة.')}</p>
+          <p class="muted sm">${L('كل حاجة بتاعتك محفوظة.', 'Everything of yours stays saved.', 'كل بياناتك محفوظة.')}</p>
           <div class="row-btns"><button class="btn big" data-upd-now>${icon('download')}${L('حدّث دلوقتي', 'Update now', 'حدّث الآن')}</button><button class="btn ghost" data-upd-later>${L('بعدين', 'Later', 'لاحقًا')}</button></div>
         </div>`,
       onMount: (body, s) =>
@@ -109,7 +109,7 @@
   /* Banner on «اليوم» (dismissible per version). */
   Upd.banner = () => {
     if (!Upd.nag()) return '';
-    return `<section class="upd-bar">${icon('download')}<span><b>${L('في تحديث جديد للتطبيق', 'A new version of the app is ready', 'يوجد تحديث جديد للتطبيق')}</b><small>${L(`نسخة ${L.num(Upd.latest.build)} • إنت على ${L.num(Upd.current)}`, `Version ${Upd.latest.build} • you have ${Upd.current}`, `نسخة ${L.num(Upd.latest.build)} • نسختك ${L.num(Upd.current)}`)}</small></span>
+    return `<section class="upd-bar">${icon('download')}<span><b>${L('تحديث جديد', 'A new version is ready', 'تحديث جديد')}</b><small>${L(`نسخة ${L.num(Upd.latest.build)} • إنت على ${L.num(Upd.current)}`, `Version ${Upd.latest.build} • you have ${Upd.current}`, `نسخة ${L.num(Upd.latest.build)} • نسختك ${L.num(Upd.current)}`)}</small></span>
       <button class="btn sm" data-act="app-update">${L('حدّث', 'Update')}</button>
       <button class="ib sm" data-act="upd-skip" aria-label="${L('بعدين', 'Later', 'لاحقًا')}">${icon('close')}</button></section>`;
   };
@@ -124,7 +124,9 @@
     const status = Upd.available()
       ? `<button class="btn sm" data-act="app-update">${L(`حدّث لنسخة ${L.num(Upd.latest.build)}`, `Update to ${Upd.latest.build}`, `حدّث إلى النسخة ${L.num(Upd.latest.build)}`)}</button>`
       : `<button class="btn ghost sm" data-act="upd-check">${Upd.checking ? L('بيدوّر…', 'Checking…', 'جارٍ البحث…') : L('دوّر على تحديث', 'Check for updates', 'ابحث عن تحديث')}</button>`;
-    return `<div class="set-row upd-row"><span>${icon('download')}${L('نسخة التطبيق', 'App version')}: <b>${Upd.current ? L.num(Upd.current) : '…'}</b>${Upd.latest && !Upd.available() ? ` <small class="muted">${L('(أحدث نسخة)', '(latest)')}</small>` : ''}</span>${status}
+    // the version on one line, its state a line under it (the settings rows' name + one line), so neither is squeezed
+    // into broken pieces beside the button at 360–412px (owner, ui-text r3; it was «(أحدث نسخة)» in brackets)
+    return `<div class="set-row upd-row"><span>${icon('download')}<span><span class="upd-v">${L('نسخة التطبيق', 'App version')}: <b>${Upd.current ? L.num(Upd.current) : '…'}</b></span>${Upd.latest && !Upd.available() ? `<small class="upd-ok">${L('أحدث نسخة ✓', 'Up to date ✓', 'أحدث نسخة ✓')}</small>` : ''}</span></span>${status}
       ${Upd.available() ? `<div class="upd-row-news">${newsList()}</div>` : ''}</div>`;
   };
   V.actions['upd-check'] = async () => {
@@ -144,7 +146,7 @@
     if (!can.allowed) {
       V.sheet({
         title: L('خطوة واحدة قبل التحديث', 'One step before updating'),
-        html: `<p>${L('أندرويد محتاج تسمح للتطبيق «نقرأ سوا» إنه يثبّت تحديثاته. دوس الزرار، فعّل «السماح من هذا المصدر»، وارجع دوس «حدّث» تاني.', 'Android needs you to let «نقرأ سوا» install its updates. Tap the button, turn on “Allow from this source”, then come back and tap Update again.', 'يحتاج أندرويد إلى إذنك كي يثبّت «نقرأ سوا» تحديثاته. اضغط الزر، وفعّل «السماح من هذا المصدر»، ثم عد واضغط «حدّث» مجددًا.')}</p>
+        html: `<p>${L('فعّل «السماح من هذا المصدر»، وارجع دوس «حدّث».', 'Turn on “Allow from this source”, then come back and tap Update.', 'فعّل «السماح من هذا المصدر»، ثم عد واضغط «حدّث».')}</p>
           <div class="row-btns"><button class="btn" data-upd-perm data-close>${icon('gear')}${L('افتح الإعدادات', 'Open settings')}</button></div>`,
         onMount: (body) => body.querySelector('[data-upd-perm]').addEventListener('click', () => AU.openInstallSettings().catch(() => {})),
       });
@@ -156,7 +158,7 @@
     } catch (e) {}
     const api = V.sheet({
       title: L('بنزّل التحديث…', 'Downloading the update…', 'جارٍ تنزيل التحديث…'),
-      html: `<div class="upd-prog">${V.bar(0, 'gold big')}<small id="upd-pct">${L('بيبدأ…', 'Starting…', 'جارٍ البدء…')}</small><p class="muted sm">${L('بعد التحميل هتظهرلك شاشة التثبيت — دوس «تثبيت». كل حاجة بتاعتك محفوظة.', 'When it finishes, Android shows the install screen — tap Install. Everything of yours stays saved.', 'بعد التنزيل ستظهر شاشة التثبيت — اضغط «تثبيت». كل بياناتك محفوظة.')}</p></div>`,
+      html: `<div class="upd-prog">${V.bar(0, 'gold big')}<small id="upd-pct">${L('بيبدأ…', 'Starting…', 'جارٍ البدء…')}</small><p class="muted sm">${L('بعد التحميل دوس «تثبيت». كل حاجة بتاعتك محفوظة.', 'When it finishes, tap Install. Everything of yours stays saved.', 'بعد التنزيل اضغط «تثبيت». كل بياناتك محفوظة.')}</p></div>`,
     });
     const handle = await AU.addListener('progress', (p) => {
       const f = p.total > 0 ? p.loaded / p.total : 0;

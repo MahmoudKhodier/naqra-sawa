@@ -31,8 +31,8 @@
       html: `${ctx.crop ? `<div class="crop-prev"><img src="${esc(ctx.crop)}" alt=""></div>` : `<div class="pin-prev">${icon('pin')}<span>${L('ملاحظة مثبّتة على الصفحة', 'A note pinned to the page')}</span></div>`}
         <div class="seg-pick" role="radiogroup" id="nk-kinds">${KINDS.map((k) => `<button type="button" class="sp${k === kind ? ' on' : ''}" data-kind="${k}" role="radio" aria-checked="${k === kind}">${icon(KIND_IC[k])}<span>${V.kindLabel(k)}</span></button>`).join('')}</div>
         <div class="colors" id="nk-colors" ${hasRect ? '' : 'hidden'}>${A.R.COLORS.map((c) => `<button type="button" class="cdot${c === color ? ' on' : ''}" data-color="${c}" style="--c:${c}" aria-label="${c}"></button>`).join('')}</div>
-        <textarea id="nk-text" rows="3" dir="auto" maxlength="${U.MAX.note}" placeholder="${L('اكتب تعليقك أو سؤالك… (اختياري للتظليل)', 'Write your comment or question… (optional for highlights)')}"></textarea>
-        ${ctx.onlyMe ? `<p class="rd-onlyme">${icon('lock')}<span>${L('الكتاب ده ليك لوحدك، فالملاحظة كمان ليك لوحدك — محدش في الحلقة هيشوفها.', 'This book is only yours, so the note is only yours too — nobody in the circle will see it.', 'هذا الكتاب لك وحدك، فالملاحظة لك وحدك أيضًا — لن يراها أحد في الحلقة.')}</span></p>` : `<div class="vis" role="radiogroup">
+        <textarea id="nk-text" rows="3" dir="auto" maxlength="${U.MAX.note}" placeholder="${L('اكتب تعليقك… (اختياري للتظليل)', 'Write a comment… (optional for highlights)', 'اكتب تعليقك… (اختياري للتظليل)')}"></textarea>
+        ${ctx.onlyMe ? `<p class="rd-onlyme">${icon('lock')}<span>${L('ليك لوحدك، زي الكتاب', 'Only yours, like the book', 'لك وحدك، مثل الكتاب')}</span></p>` : `<div class="vis" role="radiogroup">
           <button type="button" class="sp on" data-vis="all">${icon('users')}<span>${L('للحلقة كلها', 'Whole circle')}</span></button>
           <button type="button" class="sp" data-vis="me">${icon('lock')}<span>${L('ليا بس', 'Only me', 'لي فقط')}</span></button>
         </div>`}
@@ -161,13 +161,13 @@
       title: L('عدّل الملاحظة', 'Edit note'),
       html: `${n.crop ? `<div class="crop-prev"><img src="${esc(n.crop)}" alt=""></div>` : ''}
         <div class="seg-pick" role="radiogroup">${KINDS.map((k) => `<button type="button" class="sp${k === kind ? ' on' : ''}" data-kind="${k}" role="radio" aria-checked="${k === kind}">${icon(KIND_IC[k])}<span>${V.kindLabel(k)}</span></button>`).join('')}</div>
-        <div class="colors" ${hasRect ? '' : 'hidden'}>${A.R.COLORS.map((c) => `<button type="button" class="cdot${c === color ? ' on' : ''}" data-color="${c}" style="--c:${c}" aria-label="${c}"></button>`).join('')}</div>
+        <div class="colors" role="group" aria-label="${L('لون التظليل', 'Highlight colour', 'لون التظليل')}" ${hasRect ? '' : 'hidden'}>${A.R.COLORS.map((c) => `<button type="button" class="cdot${c === color ? ' on' : ''}" data-color="${c}" style="--c:${c}" aria-label="${c}"></button>`).join('')}</div>
         <textarea id="en-text" rows="5" dir="auto" maxlength="${U.MAX.note}">${esc(n.text || '')}</textarea>
         ${onlyMeBook ? '' : `<div class="vis" role="radiogroup" aria-label="${L('مين يشوفها', 'Who sees it', 'من يراها')}">
           <button type="button" class="sp${priv ? '' : ' on'}" data-vis="all" role="radio" aria-checked="${!priv}">${icon('users')}<span>${L('للحلقة كلها', 'Whole circle')}</span></button>
           <button type="button" class="sp${priv ? ' on' : ''}" data-vis="me" role="radio" aria-checked="${priv}">${icon('lock')}<span>${L('ليا بس', 'Only me', 'لي فقط')}</span></button>
         </div>
-        ${lost ? `<p class="warn-t" id="en-lost" hidden>${icon('info')}<span>${L('لو خلّيتها ليك بس، الإعجابات والردود اللي عليها هتتشال.', 'Making it private removes its likes and replies.', 'إن جعلتها لك فقط، ستُزال الإعجابات والردود التي عليها.')}</span></p>` : ''}`}
+        ${lost ? `<p class="warn-t" id="en-lost" hidden>${icon('info')}<span>${L('«ليا بس» هيشيل إعجاباتها وردودها', '“Only me” removes its likes and replies', '«لي فقط» يزيل إعجاباتها وردودها')}</span></p>` : ''}`}
         <p class="err-t" hidden></p>
         <div class="row-btns en-btns foot"><button type="button" class="btn ghost danger" data-del>${icon('trash')}${L('امسحها', 'Delete', 'احذفها')}</button><span class="sp-grow"></span><button class="btn ghost" data-close>${L('إلغاء', 'Cancel')}</button><button class="btn" data-save>${icon('check')}${L('احفظ', 'Save')}</button></div>`,
       onMount: (body, api) =>
@@ -306,7 +306,7 @@
         <div class="nt-acts">
           <div class="nt-main">
           ${!n.priv && V.rxPill ? V.rxPill('note', n.id) : ''}
-          ${!n.priv && D.canWrite() ? `<button class="pill nt-reply" data-replyto>${icon('chat')}<span>${L('ردّ', 'Reply', 'ردّ')}${rs.length ? ` <i>${L.num(rs.length)}</i>` : ''}</span></button>` : ''}
+          ${!n.priv && D.canWrite() ? `<button class="pill nt-reply" data-replyto>${icon('chat')}<span>${rs.length ? L.count(rs.length, 'reply').replace(L.num(rs.length), `<i>${L.num(rs.length)}</i>`) : L('ردّ', 'Reply', 'ردّ')}</span></button>` : ''}
           ${book && n.page ? (() => {
             // the reader open on the note's own page: the button shows where the note is (its mark flashes); the pin,
             // as on the note card's page button (notes-r5-2)
@@ -570,6 +570,28 @@
     if (rows.length + extra.length < 2 && o.cur === all) return '';
     const total = o.total != null ? o.total : o.list.length;
     return `<div class="chips scroll kfs ${o.cls || ''}" role="group" aria-label="${L('النوع', 'Kind')}">${chip(all, L('الكل', 'All'), total)}${rows.join('')}${extra.join('')}</div>`;
+  };
+  /* One filter look everywhere (owner, round 3: the book's notes tab is the model): a search box (and a button beside
+     it, e.g. the pictures' «＋»), the kind chips with their counts (V.kindChips), then the choices that open a menu
+     (V.pickPill: «كل الفصول», «بالصفحة», «كل الناس»). Each screen passes only what it has: the book's notes, the
+     circle's news, the «الصور» tab. o = {cls, q: V.fbarQ(…), add, chips, pills: [html], subCls} */
+  V.filterBar = (o) => {
+    const pills = (o.pills || []).filter(Boolean);
+    return `<div class="fbar ${o.cls || ''}">${o.q ? `<div class="fbar-top">${o.q}${o.add || ''}</div>` : ''}${o.chips || ''}${pills.length ? `<div class="fbar-sub ${o.subCls || ''}">${pills.join('')}</div>` : ''}</div>`;
+  };
+  // the bar's search box; typing redraws only the screen's list (each screen listens to its own input). o = {id, cls
+  // (the input's own class), attrs, value, ph, aria}
+  V.fbarQ = (o) =>
+    `<label class="fbar-q">${icon('search')}<input${o.id ? ` id="${o.id}"` : ''} class="fbar-in ${o.cls || ''}" type="search" dir="auto" enterkeyhint="search" autocomplete="off"${o.attrs || ''} value="${esc(o.value || '')}" placeholder="${o.ph}" aria-label="${o.aria || o.ph}"></label>`;
+  // a choice that opens a menu: the same neutral edged pill with a ⌄ (never the chips' blue «on»); `set` darkens it
+  // while it narrows the list. o = {act, attrs, cls, ic (html), t (html), set}
+  V.pickPill = (o) =>
+    `<button type="button" class="pill ghost fbar-pick ${o.cls || ''}${o.set ? ' set' : ''}" data-act="${o.act}"${o.attrs || ''} aria-haspopup="menu">${o.ic || ''}<span dir="auto">${o.t}</span>${icon('down')}</button>`;
+  // after typing: the kind chips' counts follow the words too (the bar keeps its search box and the keyboard)
+  V.fbarChips = (bar, html) => {
+    const old = bar && bar.querySelector(':scope > .kfs');
+    if (old) old.outerHTML = html;
+    else if (bar && html) bar.querySelector(':scope > .fbar-top').insertAdjacentHTML('afterend', html);
   };
   /* The circle's news and recap only (climb 52; opts.meta === 'news'): the name with the time beside it, under it
      the kind's pill and the page, then the book's cover (16×22, its title for screen readers and on hover) only when

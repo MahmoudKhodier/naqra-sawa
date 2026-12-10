@@ -92,7 +92,8 @@
     if (!m || m.by === S.me || !V.noSpoil || !V.noSpoil()) return '';
     const r = V.mjRef(m);
     const st = startOf(r);
-    if (st && st > D.reach(r.b)) return L(`مستنياك لما توصل ص ${L.num(st)} — من غير حرق 👀`, `Waiting for you at p. ${st} — no spoilers 👀`, `بانتظارك حين تصل ص ${L.num(st)} — بلا حرق 👀`);
+    // majlis-r2-7: the news' locked card's words (v-notes.js), beside the bubble's 🔒: no «— من غير حرق 👀» tail
+    if (st && st > D.reach(r.b)) return L(`تبان لما توصل ص ${L.num(st)}`, `Opens at p. ${st}`, `تظهر حين تصل ص ${L.num(st)}`);
     const re = m.re && depth < 8 ? msgById(m.re) : null;
     return re && re !== m ? V.mjLock(re, depth + 1) : '';
   };
@@ -293,7 +294,7 @@
     // both always there (the tag's row empty without one) and keyed: a redraw (V.patch) never shifts the box's
     // children, which would move the textarea being typed in (and blur it), nor puts one onto the other
     const top = `<div class="mj-draft" data-key="mjdr-${esc(key)}">${t && !sameTag(t, opts.mjDef) ? `<span class="mj-dp">${tagHtml(t)}<button type="button" class="mj-x" data-act="mj-untag" data-k="${esc(key)}" aria-label="${L('شيل الربط', 'Remove the tag', 'أزل الربط')}">${icon('close')}</button></span>` : ''}</div><div class="mj-pk" data-key="mjpk-${esc(key)}" data-k="${esc(key)}" data-rt-skip></div>`;
-    const at = `<button type="button" class="ib mj-at${PK && PK.key === key ? ' on' : ''}" data-act="mj-at" data-k="${esc(key)}" aria-label="${L('اربط الرسالة بكتاب أو ورد أو صفحة', 'Tag a book, portion or page', 'اربط الرسالة بكتاب أو ورد أو صفحة')}">@</button>`;
+    const at = `<button type="button" class="ib mj-at${PK && PK.key === key ? ' on' : ''}" data-act="mj-at" data-k="${esc(key)}" aria-label="${L('اربط الرسالة بكتاب أو ورد أو صفحة', 'Tag a book, portion or page', 'اربط الرسالة بكتاب أو ورد أو صفحة')}">${icon('at')}</button>`;
     // 📷: pictures belong to a book; with no tag yet, the picker asks which one first
     const cam = !A.Pics ? '' : t && A.Pics.can(t.b) ? A.Pics.button(w.b, w.ch, key) : picsOk() ? `<button type="button" class="ib pic-btn" data-act="mj-pic" data-k="${esc(key)}" aria-label="${L('ضيف صور', 'Add pictures', 'أضف صورًا')}">${icon('camera')}</button>` : '';
     // @ and 📷 sit inside the box at its end, as in WhatsApp (owner, 2026-12-06; majlis.css): @ steps out once there
@@ -425,7 +426,7 @@
   V.mjAsk = (key) => {
     if (ASKED.has(key)) return;
     ASKED.add(key);
-    U.toast(L('الصور لازم تبقى عن كتاب: اختار كتاب للصور أو شيلها، وكلامك مستنيك في الخانة.', 'Pictures go with a book: pick a book for them or take them out. Your words are still in the box.', 'الصور تكون عن كتاب: اختر كتابًا للصور أو أزلها، وكلامك باقٍ في الخانة.'), 'warn');
+    U.toast(L('الصور لازم تبقى عن كتاب: اختار كتاب أو شيلها.', 'Pictures go with a book: pick one or take them out.', 'الصور تكون عن كتاب: اختر كتابًا أو أزلها.'), 'warn');
   };
   V.actions['mj-pk-close'] = () => closePk();
   V.actions['mj-pk-back'] = () => PK && (Object.assign(PK, { step: 'books', b: '', all: false }), paint());
@@ -507,7 +508,10 @@
     // the book or portion is in the tag above the box: the placeholder is one short word, never cut
     const ph = L('رسالة…', 'Message…', 'رسالة…');
     // «جلسة الكتاب» (session.js): pinned under the voice room row, this book's only with the filter on
-    return `${V.voiceRow ? V.voiceRow() : ''}${A.Sess ? A.Sess.block(f) : ''}${pill}${w && V.takesBlock ? V.takesBlock(book, w) : ''}<section class="card chat">${V.thread('_all', fk, { cls: 'tall', mjDef: f, placeholder: esc(ph), mineEnd: true })}</section>`;
+    // majlis-r3-4: an empty filtered stream says what nobody wrote about yet, in one line
+    // majlis-r4-4: «رسايل» (the takeaways above are writing too, so «محدش كتب» read as a contradiction)
+    const empty = w ? L(`لسه مفيش رسايل عن الورد ${L.num(w.n)}`, `No messages about portion ${w.n} yet`, `لا رسائل عن الورد ${L.num(w.n)} بعد`) : book ? L(`لسه مفيش رسايل عن ⁨${esc(book.title)}⁩`, `No messages about ⁨${esc(book.title)}⁩ yet`, `لا رسائل عن ⁨${esc(book.title)}⁩ بعد`) : '';
+    return `${V.voiceRow ? V.voiceRow() : ''}${A.Sess ? A.Sess.block(f) : ''}${pill}${w && V.takesBlock ? V.takesBlock(book, w) : ''}<section class="card chat">${V.thread('_all', fk, { cls: 'tall', mjDef: f, placeholder: esc(ph), mineEnd: true, empty, emptyIc: 'chat' })}</section>`;
   };
   V.actions['mj-unfilter'] = () => V.go('circle', { seg: 'chat' });
 

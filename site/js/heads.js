@@ -28,10 +28,10 @@
   /* What an empty contents says: how to add one, or where to turn it on. */
   Hd.emptyText = (where) =>
     !Hd.on()
-      ? L('لسه مفيش عناوين في الكتاب ده. لو عايز تعمل فهرس ليه، شغّل «حط عناوين للفهرس» من الإعدادات ← القراية.', 'No headings in this book yet. To make its contents, turn on «Add contents headings» in Settings → Reading.', 'لا عناوين في هذا الكتاب بعد. لتصنع فهرسه، فعّل «إضافة عناوين للفهرس» من الإعدادات ← القراءة.')
+      ? L('لسه مفيش عناوين. شغّل «حط عناوين للفهرس» من الإعدادات ← القراية.', 'No headings yet. Turn on «Add contents headings» in Settings → Reading.', 'لا عناوين بعد. فعّل «إضافة عناوين للفهرس» من الإعدادات ← القراءة.')
       : where === 'chapters'
         ? L('لسه مفيش فصول في فهرس الكتاب ده. وإنت بتقرا دوس «عنوان» جنب أول فصل واختار «فصل»، وهيظهر هنا بأوراده.', 'No chapters in this book’s contents yet. While reading, tap «Heading» beside a chapter and pick «Chapter»; it shows here with its portions.', 'لا فصول في فهرس هذا الكتاب بعد. أثناء القراءة اضغط «عنوان» بجانب أول فصل واختر «فصل»، وسيظهر هنا بأوراده.')
-        : L('لسه مفيش عناوين في الكتاب ده. وإنت بتقرا استخدم «عنوان» تحت ودوس جنب أول عنوان تقابله، وهيظهر هنا للحلقة كلها.', 'No headings in this book yet. While reading, use «Heading» below and tap beside the first one you meet; it shows here for the whole circle.', 'لا عناوين في هذا الكتاب بعد. أثناء القراءة استخدم «عنوان» في الأسفل واضغط بجانب أول عنوان تقابله، وسيظهر هنا للحلقة كلها.');
+        : L('لسه مفيش عناوين. حطّها وإنت بتقرا من «عنوان».', 'No headings yet. Add them with «Heading» while reading.', 'لا عناوين بعد. أضفها من «عنوان» أثناء القراءة.');
   const short = (t) => {
     const s = String(t || '').trim();
     const i = s.indexOf(':');
@@ -236,6 +236,11 @@
       return p.length ? `${icon('list')}<span>${L('هيبقى جوّه:', 'Goes under:', 'سيكون داخل:')}</span>${p.map((x) => `<b dir="auto">${esc(short(Hd.title(x)))}</b>`).join(' › ')}` : `${icon('list')}<span>${L('في أول الفهرس', 'At the top of the contents', 'في أعلى الفهرس')}</span>`;
     };
     const fixOther = h0 && h0.by !== S.me;
+    // one short help line, only when it says something: whose heading it is (an admin fixing it), or that a name
+    // read from the line may be changed or left empty
+    const hint = h0
+      ? fixOther ? L(`من ⁨${esc(D.name(h0.by))}⁩ — إنت مشرف فتقدر تصلّحه`, `By ${esc(D.name(h0.by))} — you're an admin, so you can fix it`, `من ⁨${esc(D.name(h0.by))}⁩ — أنت مشرف فيمكنك تصحيحه`) : ''
+      : o.text ? L('اتكتب من السطر ده — عدّله أو سيبه فاضي', 'Read from this line — change it or leave it empty', 'كُتب من هذا السطر — عدّله أو اتركه فارغًا') : L('ممكن تسيبه فاضي وتكتبه بعدين', 'You can leave it empty for now', 'يمكنك تركه فارغًا الآن');
     // The reader held sideways: a panel down the side away from the marks, the page stays in view with the line
     // marked on it (so no picture of the line).
     const ovOf = () => document.querySelector(`#reader .pg-ov[data-p="${page}"]`);
@@ -250,7 +255,7 @@
         <p class="hd-path" id="hd-path">${pathHtml()}</p>
         <label class="hd-lbl" for="hd-name">${L('اسمه', 'Its name', 'اسمه')}</label>
         <input id="hd-name" class="hd-in" dir="auto" maxlength="${Hd.MAX}" autocomplete="off" value="${esc(h0 ? h0.t : o.text || '')}" placeholder="${L('مثلًا: الفصل الأول: …', 'e.g. Chapter 1: …', 'مثلًا: الفصل الأول: …')}">
-        <p class="hd-hint">${icon('info')}<span>${h0 ? (fixOther ? L(`حطّه ${D.name(h0.by)}. إنت مشرف فتقدر تصلّحه.`, `Added by ${D.name(h0.by)}. You're an admin, so you can fix it.`, `أضافه ${D.name(h0.by)}. أنت مشرف فيمكنك تصحيحه.`) : L('الاسم ده بيظهر في الفهرس وفي خلاصة الورد.', 'This name shows in the contents and in portion takeaways.', 'يظهر هذا الاسم في الفهرس وفي خلاصة الورد.')) : o.text ? L('الاسم اتكتب لوحده من السطر ده. تقدر تعدّله، أو تسيبه فاضي وتكتبه بعدين لما تدوس على العلامة.', 'The name was read from this line. Change it, or leave it empty and write it later by tapping the mark.', 'كُتب الاسم من هذا السطر. يمكنك تعديله، أو تركه فارغًا وكتابته لاحقًا بالضغط على العلامة.') : L('تقدر تسيب الاسم فاضي وتكتبه بعدين لما تدوس على العلامة.', 'You can leave the name empty and write it later by tapping the mark.', 'يمكنك ترك الاسم فارغًا وكتابته لاحقًا بالضغط على العلامة.')}</span></p>
+        ${hint ? `<p class="hd-hint">${icon('info')}<span>${hint}</span></p>` : ''}
         <div class="row-btns end hd-btns">${h0 && Hd.canFix(h0) ? `<button type="button" class="btn ghost danger" data-del>${icon('trash')}${L('امسحه', 'Delete', 'احذفه')}</button>` : `<button type="button" class="btn ghost" data-close>${L('إلغاء', 'Cancel')}</button>`}<button type="button" class="btn" data-save>${icon('check')}${h0 ? L('احفظ', 'Save') : L('حطّه', 'Add it', 'أضفه')}${h0 || D.isPrivate(b) ? '' : ` <small class="xp-hint">${L.xp(Hd.XP)}</small>`}</button></div>`,
       onMount: (body, sh) => {
         const inp = body.querySelector('#hd-name');

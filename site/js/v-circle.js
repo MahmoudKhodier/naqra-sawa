@@ -75,10 +75,10 @@
   }
 
   /* ---------- «آخر الأخبار» (the circle's news; it used to live in v-home.js as V.feedBlock) ----------
-     Search, a kind and a person narrow it down, folded behind one small button so the news starts near the top
-     (what's chosen shows as small chips you can clear). Highlights in a row from the same person in the same book
+     Search, a kind and a person narrow it down, in the filter bar the book's notes have (V.filterBar; owner, round 3:
+     it was folded behind «دوّر وفلتر»). Highlights in a row from the same person in the same book
      fold into one card. «خلّص الورد» and the like are two calm lines: who and what, then the book and when. */
-  const newsF = { q: '', k: '', u: '', n: 20, open: false };
+  const newsF = { q: '', k: '', u: '', n: 20 };
   /* The kind filter: the note kinds as on the book's notes and in the notebook (V.kindChips: same names, order,
      counts), then the news' own two: portions (finished portions and books, plan changes, days off) and books. */
   const newsKindOf = (x) => (x.kind === 'hls' ? 'hl' : x.kind === 'note' ? (x.n.kind ? V.kindOf(x.n) : 'hl') : x.kind === 'ink' ? 'ink' : x.kind === 'pics' ? 'pic' : x.kind === 'shelf' || x.kind === 'newbook' ? 'books' : 'wird');
@@ -102,7 +102,6 @@
     for (const g of by.values()) g.list.sort((a, b) => a.page - b.page);
     return [...by.values()];
   }
-  const newsKindName = (k) => (V.NOTE_KINDS.includes(k) ? V.kindLabel(k) : (newsExtra().find(([v]) => v === k) || [])[1] || '');
   function newsItems() {
     const items = [];
     const pinned = V.pinnedIds ? V.pinnedIds() : new Set(); // shown on top instead
@@ -164,7 +163,7 @@
     const all = newsItems();
     const list = all.filter((x) => (!newsF.k || newsKindOf(x) === newsF.k) && (!newsF.u || x.u === newsF.u) && (!q || newsText(x).includes(q)));
     const top = list.slice(0, newsF.n);
-    if (!top.length) return all.length ? `<p class="feed-none muted">${L('مفيش أخبار بالشكل ده — جرّب فلتر تاني', 'Nothing matches — try another filter', 'لا أخبار مطابقة — جرّب عامل تصفية آخر')}</p>` : '';
+    if (!top.length) return all.length ? `<p class="feed-none muted">${L('مفيش أخبار بالشكل ده', 'Nothing matches', 'لا أخبار مطابقة')}</p>` : '';
     // activity lines in a row (portions done, books, days off) share one quiet card, so notes stand out between them
     let html = '', run = '';
     for (const x of top) {
@@ -179,35 +178,24 @@
     if (run) html += `<div class="ev-run">${run}</div>`;
     return html + (list.length > top.length ? `<button class="btn ghost sm feed-more" data-act="news-more">${L(`اعرض أكتر (${L.num(list.length - top.length)})`, `Show more (${list.length - top.length})`, `اعرض المزيد (${L.num(list.length - top.length)})`)}</button>` : '');
   }
+  // the kind chips, counted on what the person and the words leave, so the numbers add up to «الكل»
+  const newsChips = () => {
+    const q = newsF.q.trim().toLowerCase();
+    const pool = newsItems().filter((x) => (!newsF.u || x.u === newsF.u) && (!q || newsText(x).includes(q)));
+    const n = (k) => pool.filter((x) => newsKindOf(x) === k).length;
+    return V.kindChips({ list: pool, cur: newsF.k, act: 'news-k', attr: 'data-k', all: '', cls: 'feed-k', kindOf: (x) => { const k = newsKindOf(x); return V.NOTE_KINDS.includes(k) ? k : ''; }, extra: newsExtra().map(([v, t]) => [v, t, n(v)]) });
+  };
+  /* circle-r3-o1 (owner, round 3): the book notes' filter bar (V.filterBar), always open: the search box, the kind
+     chips with counts, then «كل الناس ⌄» (the person, a menu like «كل الفصول»; it was a row of named tiles) */
   function newsBlock() {
     const body = newsList();
     if (!body) return '';
-    const people = D.memberIds();
-    const on = [newsF.k, newsF.u, newsF.q.trim()].filter(Boolean).length;
-    const open = newsF.open;
-    // what's chosen, as small chips that clear it (when the filters are folded)
-    const kindName = newsKindName(newsF.k);
-    const picked = !open && on
-      ? `<div class="news-on">${newsF.k ? `<button class="chip on" data-act="news-clear" data-f="k">${kindName}${icon('close')}</button>` : ''}${newsF.u ? `<button class="chip on" data-act="news-clear" data-f="u">${D.avatar(newsF.u, 'xs')}${esc(D.name(newsF.u))}${icon('close')}</button>` : ''}${newsF.q.trim() ? `<button class="chip on" data-act="news-clear" data-f="q">«${esc(newsF.q.trim().slice(0, 20))}»${icon('close')}</button>` : ''}</div>`
+    const who = D.memberIds().length > 1
+      ? V.pickPill({ act: 'news-who', cls: 'news-who', set: !!newsF.u, ic: newsF.u ? D.avatar(newsF.u, 'xs') : icon('users'), t: newsF.u ? esc(D.name(newsF.u)) : L('كل الناس', 'Everyone', 'الجميع') })
       : '';
-    /* circle-r5-1: no heading (it said the tab's name again): folded, the row is one field-like button «دوّر في
-       الأخبار…» that opens the filters; opened, the real search box with «اقفل» beside it */
-    const qPh = L('دوّر في الأخبار…', 'Search the news…', 'ابحث في الأخبار…');
+    const q = V.fbarQ({ id: 'news-q', value: newsF.q, ph: L('دوّر في الأخبار', 'Search the news', 'ابحث في الأخبار') });
     return `<section class="feed" aria-label="${L('آخر الأخبار', 'Latest', 'آخر الأخبار')}">
-      <header class="news-h${open ? ' open' : ''}">${open
-        ? `<label class="feed-q">${icon('search')}<input id="news-q" class="feed-q-in" type="search" enterkeyhint="search" placeholder="${qPh}" value="${esc(newsF.q)}" aria-label="${L('دوّر في الأخبار', 'Search the news', 'ابحث في الأخبار')}"></label>
-        <button class="pill ghost news-fbtn" data-act="news-filt" aria-expanded="true">${icon('close')}<span>${L('اقفل', 'Close', 'أغلق')}</span></button>`
-        : `<button class="feed-q news-fbtn as-q${on ? ' has' : ''}" data-act="news-filt" aria-expanded="false" aria-label="${L('دوّر وفلتر', 'Search & filter', 'ابحث وصفِّ')}">${icon('search')}<span>${qPh}</span>${on ? `<i>${L.num(on)}</i>` : ''}</button>`}</header>
-      ${open ? `<div class="feed-bar">
-        ${(() => {
-          // counted on what the person and the words leave, so the numbers add up to «الكل»
-          const q = newsF.q.trim().toLowerCase();
-          const pool = newsItems().filter((x) => (!newsF.u || x.u === newsF.u) && (!q || newsText(x).includes(q)));
-          const n = (k) => pool.filter((x) => newsKindOf(x) === k).length;
-          return V.kindChips({ list: pool, cur: newsF.k, act: 'news-k', attr: 'data-k', all: '', cls: 'feed-k', kindOf: (x) => { const k = newsKindOf(x); return V.NOTE_KINDS.includes(k) ? k : ''; }, extra: newsExtra().map(([v, t]) => [v, t, n(v)]) });
-        })()}
-        ${people.length > 1 ? `<div class="feed-u"><small>${L('من:', 'From:', 'من:')}</small>${people.map((u) => `<button class="feed-p${newsF.u === u ? ' on' : ''}${newsF.u && newsF.u !== u ? ' off' : ''}" aria-pressed="${newsF.u === u}" data-act="news-u" data-u="${esc(u)}" title="${esc(D.name(u))}" aria-label="${esc(D.name(u))}">${D.avatar(u, 'sm')}<span dir="auto">${esc(D.name(u))}</span></button>`).join('')}${newsF.u ? `<button class="lnk sm" data-act="news-u" data-u="">${L('الكل', 'All')}</button>` : ''}</div>` : ''}
-      </div>` : picked}
+      ${V.filterBar({ cls: 'news-bar', q, add: who, chips: newsChips() })}
       <div id="news-list">${body}</div></section>`;
   }
   /* The circle's chat: the messages take the room left above the bottom tabs, so the box to write in is in view
@@ -221,9 +209,15 @@
     const form = m.parentElement.querySelector('.composer');
     const top = m.getBoundingClientRect().top + scrollY;
     const h = Math.round(bottom - top - (form ? form.offsetHeight + 12 : 0) - 26);
-    const atEnd = m.scrollTop + m.clientHeight >= m.scrollHeight - 4;
-    m.style.maxHeight = Math.max(180, h) + 'px';
+    // ui-text r3 fix: a quote's jump (msg-jump) is a smooth scroll that hasn't moved yet when the size change it
+    // caused (majlis-r3-2's shorter list) brings fitChat back: for a second it doesn't count as «at the end», so it
+    // isn't pulled back down
+    const atEnd = !(m._jumpAt > Date.now() - 1000) && m.scrollTop + m.clientHeight >= m.scrollHeight - 4;
+    const full = Math.max(180, h);
+    m.style.maxHeight = full + 'px';
     if (atEnd) m.scrollTop = m.scrollHeight;
+    /* majlis-fix-1: the list keeps its full height (the card reaches the tab bar, the box at its foot); majlis-r3-2 and
+       r4-1 made it up to 30% shorter to open on a whole row, which left a band of empty page under the card. */
     // circle-r4-5: the top fade only once older messages are scrolled up behind it
     // circle-r7-1: the list's top edge never slices or washes a line of words: in the row the edge cuts, everything
     // that can't be cut (each line of words, a face, a pill, a picture, a button) and lies across the edge is masked
@@ -236,6 +230,8 @@
       if (up) {
         let el = null;
         for (const c of m.children) if (c.offsetTop + c.offsetHeight > top + 1) { el = c; break; }
+        // majlis-fix-2: a row cut at the top is never hidden whole (that left a tall blank band inside the card); its
+        // lines across the edge are masked as below and the rest of it shows under the fade
         if (el && el.offsetTop < top) {
           const y0 = m.getBoundingClientRect().top, rs = [];
           const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -250,6 +246,10 @@
             moved = false;
             for (const x of rs) if (x.height && x.top < y && x.bottom > y) { y = x.bottom + 1; moved = true; }
           }
+          // majlis-r2-3: what is left of that row under the edge is only a sliver of bubble (its foot, no words): it
+          // goes whole too; an empty lozenge under the edge read as a stray button
+          const eb = el.getBoundingClientRect().bottom;
+          if (eb - y < 24) y = Math.max(y, eb);
           cut = Math.ceil(y - y0);
         }
       }
@@ -277,37 +277,25 @@
     if (s && V.arFields) V.arFields(s);
   });
   addEventListener('resize', fitChat);
-  V.actions['news-filt'] = () => {
-    newsF.open = !newsF.open;
-    V.render();
-    if (!newsF.open) return;
-    setTimeout(() => {
-      // opened low on the screen (the «من:» row half under the tab bar): the heading goes up near the top, so every
-      // filter row shows (climb 52)
-      const bar = document.querySelector('.feed .feed-bar');
-      const nav = document.querySelector('.nav');
-      const foot = nav && getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().top : innerHeight;
-      const h0 = document.querySelector('.feed .news-h');
-      // …and when the heading row is cut by the top edge (it then sits 10px under it: scroll-margin-top)
-      if (bar && (bar.getBoundingClientRect().bottom > foot - 8 || (h0 && h0.getBoundingClientRect().top < 8))) {
-        const h = document.querySelector('.feed .news-h');
-        if (h) h.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-      }
-      const q = document.getElementById('news-q');
-      if (q) q.focus({ preventScroll: true });
-    }, 30);
-  };
   V.actions['news-k'] = (a) => ((newsF.k = a.dataset.k), (newsF.n = 20), V.render());
-  V.actions['news-u'] = (a) => ((newsF.u = newsF.u === a.dataset.u ? '' : a.dataset.u), (newsF.n = 20), V.render());
-  V.actions['news-clear'] = (a) => ((newsF[a.dataset.f] = ''), (newsF.n = 20), V.render());
-  V.actions['news-more'] = () => ((newsF.n += 20), V.render());
-  // typing only redraws the list, so the keyboard stays up
+  // «كل الناس ⌄»: everyone, then each member (face and name), the chosen one ✓ (data-v = the member's id)
+  V.actions['news-who'] = () => {
+    const pick = (u) => () => ((newsF.u = u), (newsF.n = 20), V.render());
+    V.menu(
+      [{ v: '', ic: newsF.u ? 'blank' : 'check', cls: newsF.u ? '' : 'on', t: L('كل الناس', 'Everyone', 'الجميع'), fn: pick('') }].concat(
+        D.memberIds().map((u) => ({ v: u, ic: newsF.u === u ? 'check' : 'blank', cls: `news-who-mi${newsF.u === u ? ' on' : ''}`, t: `${D.avatar(u, 'xs')}<bdi>${esc(D.name(u))}</bdi>`, fn: pick(u) })),
+      ),
+      L('أخبار مين؟', 'News from', 'أخبار مَن؟'),
+    );
+  };
+  // typing only redraws the list and the kind chips' counts, so the keyboard stays up
   document.addEventListener('input', (e) => {
     if (e.target.id !== 'news-q') return;
     newsF.q = e.target.value;
     newsF.n = 20;
     const el = document.getElementById('news-list');
     if (el) el.innerHTML = newsList();
+    V.fbarChips(e.target.closest('.fbar'), newsChips());
   });
 
   /* «خط إيدي» in the news: who, the book and the pages («ص ١٢، ١٣، ١٥»), the newest page's picture (th, made when
@@ -377,7 +365,7 @@
     } else if (x.kind === 'sess') {
       // «جلسة الكتاب»: made or cancelled (session.js); a tap on the book opens its «المجلس»
       const when = A.Sess.whenLong ? A.Sess.whenLong(x.s.start) : '';
-      what = x.cx ? L(`الجلسة اتلغت: ${when}`, `Session cancelled: ${when}`, `أُلغيت الجلسة: ${when}`) : L(`جلسة جديدة: ${when} 🎧`, `New session: ${when} 🎧`, `جلسة جديدة: ${when} 🎧`);
+      what = x.cx ? L(`الجلسة اتلغت: ${when}`, `Session cancelled: ${when}`, `أُلغيت الجلسة: ${when}`) : L(`جلسة جديدة: ${when}`, `New session: ${when}`, `جلسة جديدة: ${when}`);
       const bk = S.books.get(x.s.b);
       if (bk) extra = `<button type="button" class="lnk sm" data-act="majlis" data-b="${esc(bk.id)}" dir="auto">${esc(bk.title)}</button>`;
       ic = 'clock';
@@ -400,7 +388,7 @@
       ${board.length >= 3 ? podium(board.slice(0, 3), mode) : ''}
       <ol class="lb">${board
         .map((s, i) => `<li class="${s.uid === S.me ? 'me' : ''}"><button data-act="member" data-uid="${esc(s.uid)}"><span class="rank ${medal[i] || ''}" aria-label="${L(`المركز ${L.num(i + 1)}`, `#${i + 1}`)}">${L.num(i + 1)}</span>${D.avatar(s.uid, 'md')}${online.has(s.uid) ? '<i class="on-dot"></i>' : ''}
-          <span class="lb-n"><b>${esc(D.name(s.uid))}</b><small>${V.star(L.num(s.lv), 'xs gold')} ${esc(G.title(s.lv))}${s.streak ? ` • <span class="flame-t">${icon('flame')}${L.num(s.streak)}</span>` : ''}</small></span>
+          <span class="lb-n"><b>${esc(D.name(s.uid))}</b><small>${V.star(L.num(s.lv), 'xs gold')} ${esc(G.title(s.lv))}${s.streak ? `<span class="flame-t">${icon('flame')}${L.num(s.streak)}</span>` : ''}</small></span>
           <span class="lb-xp"><b>${L.num(mode === 'week' ? s.week : s.xp)}</b><small>XP</small></span></button></li>`)
         .join('')}</ol>
       <p class="muted sm lb-foot"><button class="lnk" data-act="xp-help">${L('إزاي أكسب XP؟', 'How do I earn XP?', 'كيف أكسب XP؟')}</button></p>
@@ -448,7 +436,8 @@
   V.actions['xp-help'] = () => {
     const X = G.XP;
     const rows = [
-      ['scroll', L('كل صفحة جديدة تقراها (تفضل عليها ٣ ثواني)', 'Each new page you read (stay ~3 seconds)', 'كل صفحة جديدة تقرؤها (تبقى عليها ٣ ثوان)'), X.page],
+      // circle-r2-6: no «(تفضل عليها ٣ ثواني)»: the only row on two lines, and the real rule is longer (reader.js)
+      ['scroll', L('كل صفحة جديدة تقراها', 'Each new page you read', 'كل صفحة جديدة تقرؤها'), X.page],
       ['check', L('تخلّص ورد', 'Finish a portion', 'تنهي وردًا'), X.wird],
       ['clock', L('تخلّصه في الميعاد', 'Finish it on time', 'تنهيه في موعده'), X.onTime],
       ['bolt', L('تكون أول واحد يخلّصه', 'Be the first to finish it', 'تكون أول من ينهيه'), X.first],
@@ -463,8 +452,10 @@
     ];
     V.sheet({
       title: L('إزاي أكسب XP؟', 'How to earn XP', 'كيف أكسب XP؟'),
-      html: `<ul class="xp-help">${rows.map(([ic, t, n]) => `<li>${icon(ic)}<span>${t}</span><b>+${L.num(n)}</b></li>`).join('')}</ul>
-        <p class="muted sm">${L('المستويات بتعلى كل ما تجمع XP. والسلسلة بتزيد كل يوم تقرأ فيه أو تشارك. ترتيب الأسبوع بيبدأ السبت.', 'Levels rise as XP adds up. Your streak grows every day you read or take part. The weekly ranking starts on Saturday.', 'ترتفع المستويات كلما جمعت XP. وتزيد السلسلة كل يوم تقرأ فيه أو تشارك. يبدأ ترتيب الأسبوع يوم السبت.')}</p>`,
+      // circle-r2-5: an edged list with a line between rows (the eye kept losing its row across the sheet); the value
+      // reads «+١٠» with its sign first (L.signed), as the boss's hits read «−١٩»
+      html: `<ul class="xp-help">${rows.map(([ic, t, n]) => `<li>${icon(ic)}<span>${t}</span><b>${L.signed(n)}</b></li>`).join('')}</ul>
+        <p class="muted sm">${L('السلسلة بتزيد كل يوم تقرا فيه أو تشارك. ترتيب الأسبوع بيبدأ السبت.', 'Your streak grows every day you read or take part. The weekly ranking starts on Saturday.', 'تزيد السلسلة كل يوم تقرأ فيه أو تشارك. يبدأ ترتيب الأسبوع يوم السبت.')}</p>`,
     });
   };
 
@@ -654,7 +645,8 @@
       </section>
       ${V.sections('me', { uid, mine, s })}
       <section class="card sect">
-        <header class="sec-h"><h2>${L('الأوسمة', 'Badges')}</h2><small class="cnt">${L.of(s.badgeCount, (s.badges || []).length || G.BADGES.length)}</small></header>
+        ${/* ui-text r4 (me-r4-2): a small gold medal leads the title like its sibling cards' icons; the count is a gold pill */ ''}
+        <header class="sec-h"><h2>${V.star('', 'xs bdg-h-ic')}${L('الأوسمة', 'Badges')}</h2><small class="cnt bdg-cnt">${L.of(s.badgeCount, (s.badges || []).length || G.BADGES.length)}</small></header>
         <div class="badges">${G.badgeGroups(s).map((grp) => V.badgeCard(grp, uid)).join('')}</div>
       </section>
     </div>`;
@@ -707,17 +699,17 @@
   const SET_HELP = {
     // the circle details' «نضّف الملفات القديمة» (pics.js): its long wording lives here (climb 52)
     sweep: () => [L('نضّف الملفات القديمة', 'Clean up old files', 'نظّف الملفات القديمة'), L('بيمسح الملفات اللي ملهاش صورة ولا رسالة في الحلقة، فيفضّي مكان.', 'Deletes the files no picture or message in the circle uses, to free up space.', 'يحذف الملفات التي لا تتبع صورة ولا رسالة في الحلقة، فيوفّر مساحة.')],
-    hdon: () => [L('حط عناوين للفهرس', 'Add contents headings', 'إضافة عناوين للفهرس'), [L('ضيف العناوين من صفحة الكتاب عشان تظهر في فهرس الحلقة.', "Add headings on the book page so they show in the circle's contents.", 'أضف العناوين من صفحة الكتاب لتظهر في فهرس الحلقة.'), L('عناوين صحابك بتظهر حتى لو قفلتها.', "Your friends' headings show even if you turn this off.", 'عناوين أصدقائك تظهر حتى لو أغلقته.')]],
-    nospoil: () => [L('من غير حرق', 'No spoilers', 'بلا حرق'), L('ملاحظات الحلقة على صفحات لسه ماوصلتهاش بتستخبى لحد ما توصلها: في الأخبار وصفحة الكتاب والمهام. تقدر تفتح واحدة بإيدك لو حبيت.', "The circle's notes on pages you haven't reached stay hidden until you get there: in the news, on the book page and in the quests. You can still open one yourself.", 'تختفي ملاحظات الحلقة على الصفحات التي لم تصلها بعد حتى تبلغها: في الأخبار وصفحة الكتاب والمهام. ويمكنك فتح إحداها بنفسك.')],
-    rdfull: () => [L('اخفي شريط الساعة', 'Hide the clock bar', 'أخفِ شريط الساعة'), L('وقت القراية بس. شريط التنقل بتاع الموبايل بيفضل ظاهر. اسحب من فوق تشوف الساعة.', "Only while reading. Your phone's navigation bar stays. Swipe down from the top to see the clock.", 'أثناء القراءة فقط. يبقى شريط التنقل في الهاتف ظاهرًا. اسحب من الأعلى لترى الساعة.')],
+    hdon: () => [L('حط عناوين للفهرس', 'Add contents headings', 'إضافة عناوين للفهرس'), [L('ضيف عناوين من صفحة الكتاب لفهرس الحلقة.', "Add headings on the book page for the circle's contents.", 'أضف عناوين من صفحة الكتاب لفهرس الحلقة.'), L('عناوين صحابك بتظهر حتى لو قفلتها.', "Your friends' headings show even if you turn this off.", 'عناوين أصدقائك تظهر حتى لو أغلقته.')]],
+    nospoil: () => [L('من غير حرق', 'No spoilers', 'بلا حرق'), L('ملاحظات الحلقة على صفحات لسه ماوصلتهاش بتستخبى لحد ما توصلها. تقدر تفتح واحدة بإيدك.', "The circle's notes on pages you haven't reached stay hidden until you get there. You can still open one yourself.", 'تختفي ملاحظات الحلقة على الصفحات التي لم تصلها بعد حتى تبلغها. ويمكنك فتح إحداها بنفسك.')],
+    rdfull: () => [L('اخفي شريط الساعة', 'Hide the clock bar', 'أخفِ شريط الساعة'), L('وقت القراية بس. اسحب من فوق تشوف الساعة.', 'Only while reading. Swipe down from the top to see the clock.', 'أثناء القراءة فقط. اسحب من الأعلى لترى الساعة.')],
     // what used to be a grey line under each row («السلسلة» has none: «يومية / أسبوعية» says it)
     focus: () => [L('اقترح قعدة تركيز', 'Suggest a focus session', 'اقترح جلسة تركيز'), L('مرة في اليوم، لما تفتح كتاب.', 'Once a day, when you open a book.', 'مرة في اليوم، عند فتح كتاب.')],
-    marks: () => [L('إضافات الصفحة', 'Page marks', 'إضافات الصفحة'), L('تظليل الحلقة وملاحظاتها على صفحات الكتاب. تقدر تغيّرها كمان من زرار العين في صفحة الكتاب.', "The circle's highlights and notes on the book's pages. You can also change this from the eye button on the book page.", 'تظليل الحلقة وملاحظاتها على صفحات الكتاب. ويمكنك تغييرها أيضًا من زر العين في صفحة الكتاب.')],
+    marks: () => [L('إضافات الصفحة', 'Page marks', 'إضافات الصفحة'), L('تظليل الحلقة وملاحظاتها على الصفحات. وكمان من زرار العين وإنت بتقرا.', "The circle's highlights and notes on the pages. The eye button while reading sets this too.", 'تظليل الحلقة وملاحظاتها على الصفحات. ويضبطها زر العين أثناء القراءة أيضًا.')],
     book: () => [L('شكل الكتاب', 'Book look'), L('في «صفحة صفحة»: غلاف وحافة ورق حوالين الصفحة.', 'In “Page by page”: a cover and page edges around the page.', 'في «صفحة صفحة»: غلاف وحافة أوراق حول الصفحة.')],
     turn: () => [L('زراير التقليب', 'Page turn buttons', 'أزرار التقليب'), L('دايرة صغيرة على الصفحة: اللي قبلها فوق والجاية تحت.', 'A small circle on the page: previous at the top, next at the bottom.', 'دائرة صغيرة على الصفحة: السابقة في الأعلى والتالية في الأسفل.')],
     dots: () => [L('نقط «وقفت هنا»', '«Stopped here» dots', 'نقاط «وقفت هنا»'), L('نقط على حافة الصفحة: دوس على واحدة تعلّم السطر اللي وقفت عنده.', 'Dots on the edge of the page: tap one to mark the line you stopped at.', 'نقاط على حافة الصفحة: اضغط إحداها لتعلّم السطر الذي توقفت عنده.')],
     tools: () => [L('الأدوات بالعرض', 'Tools sideways', 'الأدوات أفقيًا'), L('التظليل والملاحظة والقلم ورقم الصفحة، لما الموبايل بالعرض.', 'Highlight, note, pen and the page box, when the phone is sideways.', 'التظليل والملاحظة والقلم ورقم الصفحة، حين يكون الهاتف أفقيًا.')],
-    throws: () => [L('صحابي يرموا عليّا حاجات', 'Friends can throw things at me', 'يرمي أصدقائي عليّ أشياء'), L('بلونات وورد وحاجات تانية، بيدفعوها من الورقات اللي بيجمعوها.', 'Balloons, flowers and more, paid with the sheets they earn.', 'بالونات وورود وأشياء أخرى، يدفعون ثمنها من الأوراق التي يجمعونها.')],
+    throws: () => [L('صحابي يرموا عليّا حاجات', 'Friends can throw things at me', 'يرمي أصدقائي عليّ أشياء'), L('بلونات وورد وغيرها، بالورقات اللي بيجمعوها.', 'Balloons, flowers and more, paid in the sheets they earn.', 'بالونات وورود وغيرها، بالأوراق التي يجمعونها.')],
     inbox: () => [L('إشعارات التشجيع والردود', 'Cheer and reply notifications', 'إشعارات التشجيع والردود'), L('بتوصلك حتى والتطبيق مقفول.', 'They reach you even when the app is closed.', 'تصلك حتى والتطبيق مغلق.')],
     // the usage counter (usage.js)
     usage: () => [L('ساعدنا نحسّن التطبيق', 'Help improve the app', 'ساعدنا في تحسين التطبيق'), [L('بنعرف منه إنت بتستخدم إيه في التطبيق وقد إيه، عشان نعرف نهتم بإيه.', 'It tells us which parts of the app you use and how often, so we know what to work on.', 'نعرف منه ما تستخدمه في التطبيق وكم مرة، لنعرف بماذا نهتم.'), L('بيتسجّل على حسابك، ومبيشوفش كلامك ولا ملاحظاتك ولا كتبك.', 'It is tied to your account and never sees your words, notes or books.', 'يُسجَّل على حسابك، ولا يرى كلامك ولا ملاحظاتك ولا كتبك.')]],
@@ -737,6 +729,12 @@
   // climb52 settings-r7-1: when my name was last saved (its ✓ shows for SAVED_MS, even if the page re-draws meanwhile)
   let savedAt = 0;
   const SAVED_MS = 1500;
+  /* ui-text r2 (settings-r2-3): the name box follows its own words' direction (the first strong letter), so the pencil
+     sits at the end of the words and never on them (an Arabic name with English chosen drew it over the name) */
+  const nickDir = (s) => {
+    const c = String(s || '').match(/[A-Za-zÀ-ɏ]|[֐-ࣿיִ-﷿ﹰ-﻿]/);
+    return c ? (/[A-Za-zÀ-ɏ]/.test(c[0]) ? 'ltr' : 'rtl') : '';
+  };
   function settings(sub) {
     const m = S.members.get(S.me) || {};
     const theme = U.store.get('theme', 'light');
@@ -744,9 +742,9 @@
       <header class="sec-h"><h2>${icon('gear')}${L('الإعدادات', 'Settings')}</h2></header>
       ${D.canWrite() && S.members.has(S.me) ? `<div class="set-me">
         <button class="set-me-av" data-go="me" aria-label="${L('ملفي', 'My profile')}">${D.avatar(S.me, 'xl')}</button>
-        <form id="me-form" class="form inline"><label for="me-nick" class="vh">${L('اسمك', 'Your name', 'اسمك')}</label><div class="row"><span class="set-nick">${icon('edit', 'set-nick-ic')}<input id="me-nick" maxlength="40" dir="auto" value="${esc(m.nick || '')}" data-saved="${esc(m.nick || '')}"></span><button class="btn sm set-save off${Date.now() - savedAt < SAVED_MS ? ' done' : ''}" aria-disabled="true"><span class="ss-t">${L('احفظ', 'Save')}</span>${icon('check', 'ss-ok')}</button></div></form>
+        <form id="me-form" class="form inline"><label for="me-nick" class="vh">${L('اسمك', 'Your name', 'اسمك')}</label><div class="row"><span class="set-nick"${nickDir(m.nick) ? ` dir="${nickDir(m.nick)}"` : ''}>${icon('edit', 'set-nick-ic')}<input id="me-nick" maxlength="40" dir="auto" value="${esc(m.nick || '')}" data-saved="${esc(m.nick || '')}"></span><button class="btn sm set-save off${Date.now() - savedAt < SAVED_MS ? ' done' : ''}" aria-disabled="true"><span class="ss-t">${L('احفظ', 'Save')}</span>${icon('check', 'ss-ok')}</button></div></form>
       </div>
-      <details class="emo-pick"><summary>${setTile('palette').replace('set-ti', 'set-ti tn-gold')}<span>${L('غيّر علامتك', 'Change your mark', 'غيّر علامتك')}</span>${icon('down')}</summary>
+      <details class="emo-pick"><summary>${setTile('palette').replace('set-ti', 'set-ti tn-gold')}<span>${L('غيّر علامتك', 'Choose your character', 'غيّر علامتك')}</span>${icon('down')}</summary>
       ${V.markPicker ? `<div class="emo-all" role="radiogroup" aria-label="${L('علامتك', 'Your mark')}">${V.markPicker(m)}</div>` : `<div class="emo emo-all" role="radiogroup" aria-label="${L('علامتك', 'Your mark')}">
         <button type="button" class="emo-b letter${m.emoji ? '' : ' on'}" data-act="set-emoji" data-emo="" role="radio" aria-checked="${!m.emoji}" aria-label="${L('أول حرف من اسمي', 'First letter of my name')}">${esc(Array.from(D.name(S.me).trim())[0] || '؟')}</button>
         ${V.EMOJI.map((e) => `<button type="button" class="emo-b${m.emoji === e ? ' on' : ''}" data-act="set-emoji" data-emo="${e}" role="radio" aria-checked="${m.emoji === e}" aria-label="${e}">${e}</button>`).join('')}
@@ -760,7 +758,7 @@
       ${navigator.vibrate ? `<div class="set-row"><span>${icon('vibrate')}${L('اهتزاز خفيف', 'Light vibration', 'اهتزاز خفيف')}</span><label class="switch"><input type="checkbox" id="set-haptics" ${U.store.get('haptics', true) ? 'checked' : ''}><i></i></label></div>` : ''}
       ${readingSettings()}
       ${V.extraSettings ? V.extraSettings() : ''}
-      ${A.Use ? `<div class="set-row"><span>${icon('hash')}${V.setName(L('ساعدنا نحسّن التطبيق', 'Help improve the app', 'ساعدنا في تحسين التطبيق'), 'usage')}</span><label class="switch"><input type="checkbox" id="set-usage" ${A.Use.on() ? 'checked' : ''}><i></i></label></div>` : ''}
+      ${A.Use ? `<div class="set-row"><span>${icon('sparkle')}${V.setName(L('ساعدنا نحسّن التطبيق', 'Help improve the app', 'ساعدنا في تحسين التطبيق'), 'usage')}</span><label class="switch"><input type="checkbox" id="set-usage" ${A.Use.on() ? 'checked' : ''}><i></i></label></div>` : ''}
     </section>`;
     // Group extension rows here too: their controls and event hooks stay with the original row.
     const page = document.createElement('template');
@@ -822,7 +820,8 @@
          a row from another file with no part lands in the first card.
          climb52 settings-r7-3: the first card has no label («الصفحة» said the page's title again); the other two keep theirs */
       const parts = sub === 'reader' && g.els.length
-        ? [['page', ''], ['place', L('وقفت هنا', 'Stopped here', 'وقفت هنا')], ['side', L('بالعرض', 'Sideways', 'أفقيًا')]]
+        // ui-text r4 (settings-r4-9): the first card has its label too, like the two after it (an uneven rhythm)
+        ? [['page', L('القراية على الصفحة', 'Reading the page', 'القراءة على الصفحة')], ['place', L('وقفت هنا', 'Stopped here', 'وقفت هنا')], ['side', L('بالعرض', 'Sideways', 'أفقيًا')]]
           .map(([k, t]) => [t, g.els.filter((e) => (e.dataset.sg || 'page') === k)])
           .filter(([, els]) => els.length)
           // climb52 settings-r7-8: the first card is the page's one raised card, as on every other settings page
@@ -873,7 +872,10 @@
       notifications: () => {
         // one short value: the reminder (its time, or none) where this phone has one, else the sounds
         const h = find('notifications', '#set-remind-hour option[selected]');
-        if (find('notifications', '#set-remind')) return on('notifications', '#set-remind') ? L(`تذكير ${txt(h)}`, `Reminder at ${txt(h)}`, `تذكير ${txt(h)}`) : L('من غير تذكير', 'No reminder', 'دون تذكير');
+        // (settings-r2-5: the English value is short, so "Reminders & sounds" keeps one line; "Reminder off" was tried
+        // in round 4 and broke both onto two lines at 390px, "No reminder" in round 5 too; settings-fix-4: "No alarm" fits
+        // and, unlike "Off", doesn't read as if the sounds were off too)
+        if (find('notifications', '#set-remind')) return on('notifications', '#set-remind') ? L(`تذكير ${txt(h)}`, `At ${txt(h)}`, `تذكير ${txt(h)}`) : L('من غير تذكير', 'No alarm', 'دون تذكير');
         // sounds only: which of the two switches is on (a phone with no vibration: the sounds, on or off)
         const snd = on('notifications', '#set-sound'), vib = on('notifications', '#set-haptics');
         if (!find('notifications', '#set-haptics')) return snd ? L('شغّالة', 'On', 'مفعّلة') : L('مقفولة', 'Off', 'مغلقة');
@@ -924,8 +926,8 @@
       <div class="set-row" data-sg="page"><span>${icon('scroll')}${L('التقليب', 'Page turning')}</span>${V.pick('rd-paged', R.upWay ? { paged: 'page', spread: 'spread' }[R.upWay()] || 'scroll' : paged ? 'page' : 'scroll', [['scroll', L('تمرير', 'Scroll', 'تمرير')], ['page', L('صفحة صفحة', 'Page by page', 'صفحة صفحة')], ['spread', L('صفحتين', 'Two pages', 'صفحتان')]], L('التقليب', 'Page turning'))}</div>
       <div class="set-row" data-sg="page"><span>${icon('eye')}${V.setName(L('إضافات الصفحة', 'Page marks', 'إضافات الصفحة'), 'marks')}</span>${V.pick('rd-marks', R.marksPref(), [['all', L('الكل', 'Everyone')], ['mine', L('بتاعتي', 'Mine', 'إضافاتي')], ['none', L('ولا حاجة', 'None', 'لا شيء')], ...(R.marksPref() === 'custom' ? [['custom', L('على مزاجي', 'Custom', 'مخصص')]] : [])], L('إضافات الصفحة', 'Page marks', 'إضافات الصفحة'))}</div>
       <div class="set-row" data-sg="page"><span>${icon('book')}${V.setName(L('شكل الكتاب', 'Book look'), 'book')}</span><label class="switch"><input type="checkbox" id="set-rdbook" ${R.bookPref() ? 'checked' : ''}><i></i></label></div>
-      ${R.turnBtns ? `<div class="set-row" data-sg="page"><span>${icon('sort')}${V.setName(L('زراير التقليب', 'Page turn buttons', 'أزرار التقليب'), 'turn')}</span><label class="switch"><input type="checkbox" id="set-rdturn" ${R.turnBtns() ? 'checked' : ''}><i></i></label></div>` : ''}
-      <div class="set-row" data-sg="place"><span>${icon('bookmark')}${V.setName(L('النقط', 'Dots', 'النقاط'), 'dots')}</span>${V.pick('rd-pillshow', R.pillShow(), [['always', L('دايماً', 'Always', 'دائمًا')], ['bars', L('مع الأزرار', 'With the bars')], ['off', L('مخفية', 'Off')]], L('نقط «وقفت هنا»', '«Stopped here» dots', 'نقاط «وقفت هنا»'))}</div>
+      ${R.turnBtns ? `<div class="set-row" data-sg="page"><span>${icon('pgturn')}${V.setName(L('زراير التقليب', 'Page turn buttons', 'أزرار التقليب'), 'turn')}</span><label class="switch"><input type="checkbox" id="set-rdturn" ${R.turnBtns() ? 'checked' : ''}><i></i></label></div>` : ''}
+      <div class="set-row" data-sg="place"><span>${icon('bookmark')}${V.setName(L('النقط', 'Dots', 'النقاط'), 'dots')}</span>${V.pick('rd-pillshow', R.pillShow(), [['always', L('دايمًا', 'Always', 'دائمًا')], ['bars', L('مع الأزرار', 'With the bars')], ['off', L('مخفية', 'Off')]], L('نقط «وقفت هنا»', '«Stopped here» dots', 'نقاط «وقفت هنا»'))}</div>
       ${R.pillShow() !== 'off' ? `<div class="set-row sub" data-sg="place"><span>${L('عدد النقط', 'How many dots', 'عدد النقاط')}</span>${V.pick('rd-pillcount', String(R.pillCount()), [['8', L.num(8)], ['12', L.num(12)], ['20', L.num(20)]], L('عدد النقط', 'How many dots', 'عدد النقاط'))}</div>
       <div class="set-row sub" data-sg="place"><span>${L('لون الخط', 'Line colour', 'لون الخط')}</span><div class="seg sm swatches">${[['green', 'var(--jade)', L('أخضر', 'Green')], ['gold', 'var(--gold)', L('دهبي', 'Gold', 'ذهبي')], ['red', 'var(--rubric)', L('أحمر', 'Red')], ['blue', 'var(--lapis)', L('أزرق', 'Blue')]].map(([k, c, t]) => `<button class="${R.lineColor() === k ? 'on' : ''}" data-act="rd-linecolor" data-v="${k}" aria-pressed="${R.lineColor() === k}" aria-label="${t}" title="${t}"><i style="--c:${c}"></i></button>`).join('')}</div></div>` : ''}
       ${native ? `<div class="set-row" data-sg="side"><span>${icon('swap')}${L('اتجاه القراية', 'Reading orientation', 'اتجاه القراءة')}</span>${V.pick('rd-orient', R.orientPref(), [['auto', L('حسب الموبايل', 'Follow phone', 'حسب الهاتف')], ['portrait', L('بالطول', 'Upright', 'عمودي')], ['landscape', L('بالعرض', 'Sideways', 'أفقي')]], L('اتجاه القراية', 'Reading orientation', 'اتجاه القراءة'))}</div>` : ''}
@@ -1077,5 +1079,7 @@
     const b = e.target.form && e.target.form.querySelector('button');
     const v = e.target.value.trim();
     if (b) saveOff(b, !v || v === (e.target.dataset.saved || ''));
+    const box = e.target.closest('.set-nick'), d = nickDir(v);
+    if (box) { if (d) box.setAttribute('dir', d); else box.removeAttribute('dir'); }
   });
 })();

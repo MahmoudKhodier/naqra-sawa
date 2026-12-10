@@ -226,15 +226,26 @@
     if (pn.bestDay) nums.push(['best', L.num(pn.bestDay.n), L('أحسن يوم', 'Best day', 'أفضل يوم'), `${L.day(pn.bestDay.k)}: ${L.count(pn.bestDay.n, 'page')}`]);
     // the best streak lives here only (the streak tile above shows the current one); weeks when the streak is weekly
     const wk = G.streakPref && G.streakPref(uid).mode === 'week';
-    nums.push(['streak', wk ? L.count(G.of(uid).bestWeekStreak || 0, 'week') : L.num(st.streakBest), L('أطول سلسلة', 'Best streak', 'أطول سلسلة')]);
+    const streakN = wk ? G.of(uid).bestWeekStreak || 0 : st.streakBest;
+    nums.push(['streak', L.num(streakN), L('أطول سلسلة', 'Best streak', 'أطول سلسلة')]);
     // English weekday names are long («Wednesday»): the short one fits the tile
     if (pn.busiest >= 0) nums.push(['wday', esc(L.isAr() ? weekdayLong(pn.busiest) : dfmt({ weekday: 'short' }).format(new Date(2026, 0, 4 + pn.busiest))), L('أنشط يوم', 'Busiest day', 'أنشط يوم')]);
+    /* ui-text r2 (me-r2-1): a page count says «صفحات» beside its number («٩ صفحات / لكل يوم قراية»: the bare «٩» left
+       the unit to guess); the number itself stays alone in its <b> */
+    /* ui-text r3 (me-r3-2): every count says its unit, the streak too («٢٠ يوم»; «٢٠ يومًا» in فصحى, weeks when the
+       streak is weekly): the unit word of L.count, without its number (1 and 2 take the plural-free form, «١ يوم») */
+    const unitOf = (n, noun) => {
+      const m = n >= 3 ? n : L.isAr() ? 100 : n === 1 ? 1 : 2;
+      return L.count(m, noun).replace(L.num(m), '').trim();
+    };
+    const unit = { avg: [pn.avg, 'page'], best: [pn.bestDay && pn.bestDay.n, 'page'], speed: [pn.speed, 'page'], streak: [streakN, wk ? 'week' : 'day'] };
+    const val = (k, n) => (k in unit ? `<span class="mst-v"><b>${n}</b><i>${unitOf(unit[k][0] || 0, unit[k][1])}</i></span>` : `<b>${n}</b>`);
     const tile = ([k, n, t, full]) =>
       k === 'best'
-        ? `<button type="button" class="mst-n best" data-k="${k}" data-act="mst-best" data-day="${esc(pn.bestDay.k)}" data-tip="${esc(full)}" aria-label="${esc(`${t}: ${full}`)}"><b>${n}</b><small>${t}</small>${icon('fwd', 'flip-rtl mst-go')}</button>`
-        : `<div class="mst-n" data-k="${k}"${full ? ` title="${esc(full)}"` : ''}><b>${n}</b><small>${t}</small></div>`;
+        ? `<button type="button" class="mst-n best" data-k="${k}" data-act="mst-best" data-day="${esc(pn.bestDay.k)}" data-tip="${esc(full)}" aria-label="${esc(`${t}: ${full}`)}">${val(k, n)}<small>${t}</small>${icon('fwd', 'flip-rtl mst-go')}</button>`
+        : `<div class="mst-n" data-k="${k}"${full ? ` title="${esc(full)}"` : ''}>${val(k, n)}<small>${t}</small></div>`;
     return `<section class="card mst" id="me-stats" data-uid="${esc(uid)}">
-      <header class="sec-h"><h2>${icon('target')}${L('إحصائيات القراية', 'Reading stats', 'إحصاءات القراءة')}</h2></header>
+      <header class="sec-h"><h2>${icon('chart')}${L('إحصائيات القراية', 'Reading stats', 'إحصاءات القراءة')}</h2></header>
       <div class="mst-sub">${seg('mst-period', period, PERIODS.map((k) => [k, perName[k]]), L('الفترة', 'Period'), 'mst-per')}${mets.length > 1 ? seg('mst-metric', met, mets.map((k) => [k, metName[k]]), L('المقياس', 'Measure', 'المقياس'), 'mst-met') : ''}</div>
       ${chart(st, period, met)}
       <div class="mst-nums">${nums.map(tile).join('')}</div>

@@ -283,6 +283,13 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .nc-pinl .ic { width: 15px; height: 15px; }
 .ncard header:has(> .nc-pinl) > .nc-who { flex: 0 1 auto; }
 .ncard.is-pinned { border: 1.5px solid color-mix(in srgb, var(--gold) 55%, var(--line)); background: color-mix(in srgb, var(--gold) 6%, var(--card)); }
+/* circle-r3-8: a pinned card keeps its kind's stripe like every note card, and the time at the far end of the name's
+   line as the others; «متثبّت» moves to the far end of the kind / page line under it */
+.ncard.is-pinned { border-inline-start: 4px solid var(--kc); }
+.ncard header:has(> .nc-pinl) { position: relative; }
+.ncard header:has(> .nc-pinl) > .nc-who { flex: 1 1 auto; }
+.ncard header:has(> .nc-pinl) .nc-l2 { padding-inline-end: 88px; }
+.ncard header > .nc-pinl { position: absolute; inset-inline-end: 0; bottom: 0; }
 .en-btns { align-items: center; }
 .en-btns .sp-grow { flex: 1; }
 .btn.danger { color: var(--rubric-t); border-color: color-mix(in srgb, var(--rubric) 35%, var(--line)); }
@@ -313,6 +320,10 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .vis { display: flex; gap: 8px; margin: 10px 0 2px; }
 .vis .sp { display: inline-flex; align-items: center; gap: .4em; padding: .4em .8em; min-height: 44px; border-radius: 12px; border: 2px solid var(--line); font-weight: 600; font-size: var(--fs-sm); }
 .vis .sp.on { border-color: var(--lapis); background: var(--lapis-s); color: var(--lapis); }
+/* sheets-r2-2: editing a note: «للحلقة كلها / ليا بس» share the row half and half, in line with the kind tiles and the
+   box above (they bunched at the start edge) */
+.sh-body:has(> #en-text) > .vis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sh-body:has(> #en-text) > .vis .sp { justify-content: center; }
 
 /* ---------- bars, rings, avatars, covers ---------- */
 .bar { display: block; height: 8px; border-radius: 99px; background: var(--bg2); overflow: hidden; position: relative; flex: 1; min-width: 40px; box-shadow: inset 0 0 0 1px var(--line); }
@@ -353,6 +364,12 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .cover.gen .gc-star { width: 28%; aspect-ratio: 1; clip-path: var(--star); background: var(--fg); opacity: .9; flex: 0 1 auto; min-height: 0; }
 .cover.gen b { flex: none; max-width: 100%; font: 700 clamp(7px, 13cqi, 19px)/1.25 var(--f-disp); overflow: hidden; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
 .cover.gen small { flex: none; font-size: clamp(6px, 8.5cqi, 12px); opacity: .85; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; }
+/* books-r3-4 (round 3, judges): dark: «كتبنا»'s reading card's track was its own fill (bg2 on the card); a step
+   lighter with a lighter edge, so the empty part reads as a track */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .books .rcard .rc-p .bar { background: var(--line); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink3) 30%, var(--line)); } }
+:root[data-theme="dark"] .books .rcard .rc-p .bar { background: var(--line); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink3) 30%, var(--line)); }
+/* books-r3-2 (round 3, judges): on a small made-up cover (40–46px in «كتبنا») the title's two lines touched: 1.35 */
+.cover.gen b { line-height: 1.35; }
 .cover.xs.gen { padding: 4px; } .cover.xs.gen b, .cover.xs.gen small { display: none; } .cover.xs.gen .gc-star { width: 50%; }
 .cover.sm.gen small { display: none; }
 
@@ -401,6 +418,18 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .hud-me .av { box-shadow: 0 0 0 2px var(--bg); }
 .hud-xp { flex: 1; min-width: 0; display: flex; flex-direction: column; margin-inline-start: 2px; }
 .hud-t { font: 700 var(--fs-lg)/1.3 var(--f-disp); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* my picture and name: one button to «أنا» (it left the tab bar, owner ui-text r3); lit (the name in lapis) while «أنا»
+   or a page under it is open, as a tab lights */
+/* only as wide as the picture and the name (the rest of the bar is no button); the pill keeps to the far end */
+.hud-who { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 44px; text-align: start; border-radius: 99px; }
+.hud-who + .hud-stats { margin-inline-start: auto; }
+.hud-who.on .hud-t { color: var(--lapis); }
+@media (max-width: 380px) { .hud-who { gap: 8px; } }
+/* «صفحتك بقت هنا ↑»: the one-time tip under my picture (the app's tinted tip card, a pointer up at the picture) */
+.me-hint { position: fixed; z-index: 30; max-width: calc(100vw - 32px); padding: 9px 14px; border-radius: 14px; background: var(--lapis-s); border: 1px solid color-mix(in srgb, var(--lapis) 35%, transparent); color: var(--ink); font: 700 var(--fs-sm)/1.35 var(--f-ui); box-shadow: var(--shadow-lg); pointer-events: none; opacity: 0; transform: translateY(-4px); transition: opacity .2s, transform .2s; }
+.me-hint.in { opacity: 1; transform: none; }
+.me-hint::before { content: ""; position: absolute; top: -7px; inset-inline-start: calc(var(--hx, 20px) - 6px); width: 12px; height: 12px; background: var(--lapis-s); border: 1px solid color-mix(in srgb, var(--lapis) 35%, transparent); border-width: 1px 0 0 1px; transform: rotate(45deg); border-radius: 2px 0 0 0; }
+@media (prefers-reduced-motion: reduce) { .me-hint { transition: none; transform: none; } }
 .ib.round { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
 @media (hover: hover) { .ib.round:hover { background: var(--card2); } }
 .ib.round .nv-b { position: absolute; top: -3px; inset-inline-end: -3px; border: 2px solid var(--bg); line-height: 15px; height: 20px; min-width: 20px; }
@@ -506,6 +535,8 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .upd-news { margin: 0 0 10px; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 4px; line-height: 1.55; }
 .settings .set-row.upd-row, .upd-row { flex-wrap: wrap; }
 .upd-row-news { width: 100%; }
+.upd-row .upd-v { white-space: nowrap; }
+.settings .set-row > span small.upd-ok { color: var(--jade-t); font-weight: 600; white-space: nowrap; }
 .upd-row-news .upd-news { font-size: var(--fs-body); color: var(--ink2); }
 .upd-bar { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-md); background: var(--gold-s); border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); }
 .upd-bar > .ic { color: var(--gold-t); }
@@ -651,17 +682,15 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .race .rc-book { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font: 600 var(--fs-cap)/1.4 var(--f-ui); color: var(--ink2); }
 .race .rc-book .cover.xs { width: 16px; flex: none; padding: 2px; border-radius: 2px 3px 3px 2px; box-shadow: none; }
 .race .rc-book bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-/* the strip of books above the card (round 35, «رف فوق الكارت»): a tab per book, the chosen one lit like a chosen
-   chip and a little wider; a mark on each cover (late count, today's star, done tick, a lock for a private book) */
+/* the strip of books above the card (round 35, «رف فوق الكارت»; owner, round 3 of «ui-text»: covers only): a tile per
+   book, the chosen one lit like a chosen chip; a mark on each cover (⚡ late, today's star, done tick, a lock for a
+   private book). Tiles keep their size; more than fit slide sideways. */
 .hb-tabs { display: flex; gap: 8px; margin-bottom: -4px; }
 .hb-tabs.scroll { overflow-x: auto; scrollbar-width: none; padding: 8px var(--gut-l, 16px) 4px; margin: -8px calc(-1 * var(--gut-l, 16px)) -4px; scroll-padding-inline: var(--gut-l, 16px); scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
 .hb-tabs.scroll::-webkit-scrollbar { display: none; }
-.hb-tabs.scroll .hb-tab { flex: 0 0 auto; width: 150px; }
-.hb-tab { position: relative; flex: 1 1 0; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 58px; padding: 7px 10px 7px 8px; text-align: start; font: inherit; color: var(--ink); background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; box-shadow: var(--lip); scroll-snap-align: start; }
-.hb-tab.on { flex-grow: 1.35; background: var(--lapis-s); border-color: var(--lapis); box-shadow: 0 2px 0 color-mix(in srgb, var(--lapis) 45%, transparent); }
-.hb-tab .cover.xs { width: 28px; border-radius: 2px 5px 5px 2px; box-shadow: 0 1px 0 var(--line), 0 3px 6px rgb(21 26 48 / .14); }
-.hb-tab .hb-tt { min-width: 0; font: 700 var(--fs-cap)/1.35 var(--f-ui); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.hb-tab.on .hb-tt { color: var(--lapis); }
+.hb-tab { position: relative; flex: none; display: grid; place-items: center; padding: 6px; font: inherit; color: var(--ink); background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; box-shadow: var(--lip); scroll-snap-align: start; }
+.hb-tab.on { background: var(--lapis-s); border-color: var(--lapis); box-shadow: 0 2px 0 color-mix(in srgb, var(--lapis) 45%, transparent); }
+.hb-tab .cover.xs { width: 38px; border-radius: 2px 5px 5px 2px; box-shadow: 0 1px 0 var(--line), 0 3px 6px rgb(21 26 48 / .14); }
 .hb-cv { position: relative; flex: none; display: block; line-height: 0; }
 .hb-m { position: absolute; inset-block-start: -7px; inset-inline-end: -8px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; display: grid; place-items: center; font: 700 11px/1 var(--f-ui); font-style: normal; border: 2px solid var(--card); }
 .hb-tab.on .hb-m { border-color: var(--lapis-s); }
@@ -677,15 +706,28 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .hb-m.my .ic { width: 11px; height: 11px; stroke-width: 2.6; }
 /* a sideways pull on the card switches books (v-home.js): it follows the finger (--hbx on #screen), springs back, or the
    new card slides in; the page never gets wider meanwhile (clip, with hidden for an older WebView) */
-.hb-tabs ~ .hero { touch-action: pan-y; }
+.hb-deck > .hero { touch-action: pan-y; }
 .screen.hb-on, .screen.hb-in-l, .screen.hb-in-r { overflow-x: hidden; overflow-x: clip; }
-.screen.hb-on .hb-tabs ~ .hero { transform: translateX(var(--hbx, 0)); opacity: var(--hbo, 1); will-change: transform; }
-.screen.hb-ease .hb-tabs ~ .hero { transition: transform .2s cubic-bezier(.2, .8, .2, 1), opacity .2s cubic-bezier(.2, .8, .2, 1); }
-.screen.hb-in-l .hb-tabs ~ .hero { animation: hbInL .19s cubic-bezier(.2, .8, .2, 1); }
-.screen.hb-in-r .hb-tabs ~ .hero { animation: hbInR .19s cubic-bezier(.2, .8, .2, 1); }
+.screen.hb-on .hb-deck > .hero { transform: translateX(var(--hbx, 0)); opacity: var(--hbo, 1); will-change: transform; }
+.screen.hb-ease .hb-deck > .hero { transition: transform .2s cubic-bezier(.2, .8, .2, 1), opacity .2s cubic-bezier(.2, .8, .2, 1); }
+.screen.hb-in-l .hb-deck > .hero { animation: hbInL .19s cubic-bezier(.2, .8, .2, 1); }
+.screen.hb-in-r .hb-deck > .hero { animation: hbInR .19s cubic-bezier(.2, .8, .2, 1); }
 @keyframes hbInL { from { opacity: .35; transform: translateX(-44px); } to { opacity: 1; transform: none; } }
 @keyframes hbInR { from { opacity: .35; transform: translateX(44px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .screen.hb-on .hb-tabs ~ .hero, .screen.hb-in-l .hb-tabs ~ .hero, .screen.hb-in-r .hb-tabs ~ .hero { transform: none; opacity: 1; transition: none; animation: none; } }
+@media (prefers-reduced-motion: reduce) { .screen.hb-on .hb-deck > .hero, .screen.hb-in-l .hb-deck > .hero, .screen.hb-in-r .hb-deck > .hero { transform: none; opacity: 1; transition: none; animation: none; } }
+/* the next book's card peeks in from the screen's edge beside the card (owner, round 3 of «ui-text»): a sliver in the
+   gutter, a little shorter than the card, cut by the screen's edge, a strip of its cover showing. In Arabic the next
+   book is on the left (a pull to the right brings it); on the last book the one before peeks in on the other side.
+   Only on a phone-wide page: on a wide one the column stands in the middle of the screen. */
+.hb-deck { position: relative; --pk-e: var(--gut-l); --pk-s: var(--gut-r); }
+[dir="ltr"] .hb-deck { --pk-e: var(--gut-r); --pk-s: var(--gut-l); }
+.hb-peek { position: absolute; inset-block: 18px; overflow: hidden; background: var(--card); border: 1.5px solid var(--line); box-shadow: var(--lip); pointer-events: none; }
+.hb-peek.pk-nx { inset-inline-end: calc(-1 * var(--pk-e)); width: calc(var(--pk-e) - 5px); border-inline-end: 0; border-start-start-radius: 14px; border-end-start-radius: 14px; }
+.hb-peek.pk-pv { inset-inline-start: calc(-1 * var(--pk-s)); width: calc(var(--pk-s) - 5px); border-inline-start: 0; border-start-end-radius: 14px; border-end-end-radius: 14px; }
+.hb-peek .cover.xs { position: absolute; inset-block-start: 14px; width: 44px; max-width: none; border-radius: 2px 5px 5px 2px; box-shadow: none; }
+.hb-peek.pk-nx .cover.xs { inset-inline-start: 4px; }
+.hb-peek.pk-pv .cover.xs { inset-inline-end: 4px; }
+@media (min-width: 1000px) { .hb-peek { display: none; } }
 /* a private book on the card: «لوحدي» with a small lock, in ink rather than the circle's blue */
 .hero-info .tag.my { display: inline-flex; align-items: center; gap: 4px; color: var(--ink2); }
 .hero-info .tag.my .ic { width: 13px; height: 13px; }
@@ -860,6 +902,9 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .rf-avs .av { box-shadow: 0 0 0 2px var(--card); }
 .rf-avs .av + .av, .rf-avs i { margin-inline-start: -6px; }
 .rf-avs i { font: 700 .62rem/20px var(--f-ui); font-style: normal; padding: 0 5px; border-radius: 99px; background: var(--bg2); color: var(--ink2); box-shadow: 0 0 0 2px var(--card); }
+/* book-r2-1: the «+N» count is drawn over the last face (a face is position: relative, so it painted over the count
+   and «+١» read as «H»), and overlaps it by 2px only */
+.rf-avs i { position: relative; z-index: 1; margin-inline-start: -2px; }
 .rf small { color: var(--ink2); font-size: var(--fs-cap); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rf.none small { color: var(--ink3); }
 .bj-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
@@ -1205,6 +1250,10 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
    is never cut flat by the card's edge); circle-r4-5: only while scrolled (`data-sc`, set by fitChat in v-circle.js),
    so at the top the first bubble's name and time are whole */
 .circle-body.seg-chat .msgs { padding-top: 12px; }
+/* majlis-r3-2: the first day line sits at the list's top (no 24px blank band above it) */
+.circle-body.seg-chat .msgs > .day-line:first-child { margin-top: 0; }
+/* majlis-r4-1: a list that starts on its day line needs no room for a bubble's ⋯ above it (≈12px to the day pill) */
+.circle-body.seg-chat .msgs:has(> .day-line:first-child) { padding-top: 4px; }
 .circle-body.seg-chat .msgs[data-sc] { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 6px); mask-image: linear-gradient(to bottom, transparent, #000 6px); }
 
 /* ---------- notes ---------- */
@@ -1348,6 +1397,32 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .nt .rep-h b { flex: 0 1 auto; }
 .nt .rep-h small { flex: 1 1 auto; min-width: 0; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nt .rep-h + p { margin-top: 2px; }
+/* sheets-r2-6: my reply's edit/delete: 32px edged tiles with the lip (40px tiles were louder than the words and
+   pushed the reply's first line down); a 44px touch area each (::after 6px round), 12px apart so the areas don't meet */
+.rep-acts { gap: 12px; margin: 0; align-self: center; }
+.rep-acts .ib.sm { width: 32px; height: 32px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line), 0 2px 0 var(--line); }
+.rep-acts .ib.sm .ic { width: 16px; height: 16px; }
+.rep-acts .ib.sm::after, .rep-acts .ib.sm:first-child::after, .rep-acts .ib.sm:last-child::after { inset: -6px; }
+/* sheets-r3-1: the open note's front row stays one line on a phone upright (English «3 replies» pushed ⋯ alone onto a
+   second row): 6px gaps, 12px inside the pills, no wrapping; the page pill gives way first (its words end in … ).
+   A wide note (the container query above) keeps its wrapping row of every button. */
+.nt-main { flex-wrap: nowrap; gap: 6px; }
+.nt-main > * { flex: none; }
+.nt-main .pill { padding-inline: 12px; }
+.nt-main .nt-page { flex: 0 1 auto; min-width: 0; }
+.nt-main .nt-page > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* sheets-r4-5: ⋯ follows the page pill with the row's own 6px gap (it was pushed to the row's far end, a ~45px hole that
+   split the row into two groups); one gap for all four */
+.nt-main .nt-dots { margin-inline-start: 0; }
+/* sheets-fix-3: ⋯ is pinned to the row's end edge, so it lines up under the sheet's ✕ (it floated mid-row) */
+.nt-main .nt-dots { margin-inline-start: auto; }
+/* sheets-r3-3: my reply's edit/delete are 36px edged tiles with the lip (32px looked undersized beside the sheet's
+   other controls); each 44px to the finger (::after 4px round), 12px apart so the areas don't meet; pulled 4px into
+   the card's padding above and below (4px clear of its edge), so the reply's head grows by only 4px */
+.rep-acts { margin-block: -4px; }
+.rep-acts .ib.sm { width: 36px; height: 36px; border-radius: 11px; }
+.rep-acts .ib.sm .ic { width: 17px; height: 17px; }
+.rep-acts .ib.sm::after, .rep-acts .ib.sm:first-child::after, .rep-acts .ib.sm:last-child::after { inset: -4px; }
 .crop-prev { border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #fff; max-height: 200px; display: flex; justify-content: center; }
 .crop-prev img { max-height: 200px; object-fit: contain; }
 .pin-prev { display: flex; gap: 8px; align-items: center; color: var(--ink2); background: var(--bg2); padding: 10px 12px; border-radius: 12px; }
@@ -1398,7 +1473,11 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
    kind's stripe (as on the card) */
 .sheet:has(> .sh-body > .nt) .sh-head > b { font: 600 var(--fs-body)/1.4 var(--f-ui); color: var(--ink2); }
 .sheet:has(> .sh-body > .nt) .sh-head > b .ic { width: 18px; height: 18px; color: var(--ink3); flex: none; }
-.nt-text.short { font-size: var(--fs-title); line-height: 1.6; text-wrap: balance; } /* balance (r3): no word left alone on a last line */
+/* sheets-r4-4: pretty, not balance: the lines run the full inner width (balance broke a short note into three lines at
+   about 65% of the width, a wide gap beside it, most of all in English); still no word left alone on a last line */
+.nt-text.short { font-size: var(--fs-title); line-height: 1.6; text-wrap: pretty; }
+/* sheets-fix-4: in the note's sheet a short note's lines are balanced (its last line was one or two words) */
+.nt > .nt-text.short { text-wrap: balance; }
 .nt-text.striped { border-inline-start: 4px solid var(--kc, var(--line)); padding-inline-start: 12px; border-radius: 2px; }
 .nt-text[data-k="note"] { --kc: var(--k-note); } .nt-text[data-k="hl"] { --kc: var(--k-hl); } .nt-text[data-k="quote"] { --kc: var(--k-quote); } .nt-text[data-k="q"] { --kc: var(--k-q); } .nt-text[data-k="take"] { --kc: var(--k-take); }
 .nc-more { display: inline-block; margin-top: 2px; font-size: var(--fs-sm); font-weight: 700; color: var(--lapis); }
@@ -1600,32 +1679,14 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .bp-card .bp-prog { margin: 0; max-width: none; }
 .bp-card .bp-prog > b { white-space: nowrap; font-size: var(--fs-body); }
 .bp-card .bp-time { margin: 0; color: var(--ink2); }
-.bp-fc { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: var(--fs-cap); font-weight: 700; color: var(--jade-t); line-height: 1.5; }
-.bp-fc .ic { width: 15px; height: 15px; flex: none; margin-top: .2em; }
-.bp-fc.late { color: var(--gold-t); }
-/* book-r2-14: one quiet line: «فاضل ٣٥ دقيقة • هتخلّصه ١٩ نوفمبر» and a small pill for how it sits with the plan */
+/* book-r2-14: one quiet line: «فاضل ٣٥ دقيقة» (the forecast pill went in book-r3-o20) */
 .bp-card .bp-time { flex-wrap: wrap; align-items: center; gap: 4px 6px; font-weight: 500; }
 .bp-card .bp-time .ic { margin-top: 0; }
-.bp-card .bp-fc { display: contents; font-size: inherit; font-weight: inherit; color: inherit; }
-.bp-card .bp-fc > span::before { content: "•"; margin-inline-end: 6px; }
-.bp-card .bp-time > .ic + .bp-fc > span::before { content: none; }
-.bp-fc-p { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 99px; font: 600 12px/1 var(--f-ui); white-space: nowrap; color: var(--jade-t); background: var(--jade-s); border: 1px solid color-mix(in srgb, var(--jade) 35%, var(--line)); }
-/* book-r4-1: no «•»: the clock and the time left on the start side, «هتخلّصه …» with its pill on the end side
-   (under them only when the line can't hold both) */
-.bp-card .bp-fc { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-.bp-card .bp-time > span + .bp-fc { margin-inline-start: auto; }
-.bp-card .bp-fc > span::before { content: none; }
-.bp-fc-p.on { color: var(--ink2); background: var(--card2); border-color: var(--line); }
-.bp-fc-p.late { color: var(--gold-t); background: color-mix(in srgb, var(--gold) 12%, var(--card)); border-color: color-mix(in srgb, var(--gold) 40%, var(--line)); }
-/* book-r5-1: the time left and the forecast are the card's foot, under the buttons, in the quiet ink (the read button sits right under the bar) */
+/* book-r5-1: the time left is the card's foot, under the buttons, in the quiet ink (the read button sits right under the bar) */
 .bp-card .bp-actions + .bp-time { color: var(--ink3); margin-top: 2px; }
-/* book-r6-1: the pill is a button (the day it ends in a toast): one short line, the time left at the start, the pill
-   at the end; 44px to the finger */
+/* book-r6-1: one short line, the time left at the start */
 .bp-card .bp-time { flex-wrap: nowrap; }
 .bp-card .bp-time > span:first-of-type { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bp-card .bp-fc { flex: none; margin-inline-start: auto; }
-button.bp-fc-p { position: relative; cursor: pointer; box-shadow: none; }
-button.bp-fc-p::after { content: ""; position: absolute; inset: -11px -6px; }
 .ib.bp-edit { display: inline-grid; vertical-align: middle; width: 34px; height: 34px; margin-inline-start: 4px; color: var(--ink3); background: var(--bg2); border-radius: 50%; }
 .ib.bp-edit svg { width: 17px; height: 17px; }
 /* book-r3-11: the ✏️ beside the tag is a round edged tile with the lip, like «التقدّم»'s ✋ and cheer: 36px to the eye,
@@ -2043,7 +2104,6 @@ button.bp-fc-p::after { content: ""; position: absolute; inset: -11px -6px; }
 .off-books > h4 > span { flex: 1; min-width: 0; }
 .offs h4.off-bk { margin-top: 12px; }
 .off-bk span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.off-books > h4 > small { font-weight: 600; font-size: var(--fs-cap); flex: none; }
 .wc-x.off, .wc-c.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2)); }
 .wc-x.off { display: grid; place-items: center; font-size: 1rem; border: 1px dashed color-mix(in srgb, var(--jade) 40%, transparent); }
 .wc-c.off::after { content: '🌴'; position: absolute; top: 1px; inset-inline-end: 2px; font-size: .55rem; }
@@ -2139,6 +2199,10 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .wcal .wc-c.done { background: #157a46; border-color: #2a9a5c; } :root:not([data-theme="light"]) .wc-key .k.done { background: #157a46; } }
 :root[data-theme="dark"] .wcal .wc-c.done { border-color: #2a9a5c; }
 .wcal .wc-c.done .wc-d { color: rgb(255 255 255 / .88); }
+/* book-r3-2 (round 3, judges): a portion not reached yet is a white tile with its edge and the lip, its number in the
+   second ink (cream on the cream page read as disabled); done, today, late and the key stay as they were. Dark keeps
+   its own lighter fill (below) */
+.wcal .wc-c.soon:not(.today) { background: var(--card); border-color: var(--line); color: var(--ink2); box-shadow: var(--lip); }
 /* book-r3-6: the first month's name above the weekday letters (they sit right on their columns) */
 .wcal > .wc-mo.top { margin: 0 2px; }
 /* book-r3-1: every portion's tile says its pages again («٤ ص», owner 2026-11-27), at the small labels' 12px, sitting
@@ -2186,7 +2250,8 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 
 /* ---------- circle tab ---------- */
 .circle { display: flex; flex-direction: column; gap: 14px; max-width: 760px; margin: 0 auto; }
-.circle-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+/* circle-r3-1: 8px between the buttons' row and the count line (it nearly touched «اعزم»'s lip) */
+.circle-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 /* the name takes the room left by the buttons and wraps to a second line instead of being cut */
 .ch-t { flex: 1; min-width: 0; }
 .ch-t h1 { font-size: var(--fs-title); line-height: 1.3; overflow-wrap: anywhere; text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -2201,6 +2266,8 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .circle-head > .btn, .circle-head > .ib { flex: none; }
 @media (max-width: 419px) { .circle-head > .btn.sm { padding-inline: .8em; } }
 .circle-head > .btn.sm { min-height: 44px; }
+/* circle-r2-1: ✏️ and ⋯ beside «اعزم» carry the same pressed lip (they were the header's only flat buttons) */
+.circle-head > .ib.round { box-shadow: var(--lip); }
 .ib.round::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
 .ch-avs { display: flex; flex: none; }
 .ch-avs .av { margin-inline-start: -10px; box-shadow: 0 0 0 2px var(--bg); }
@@ -2244,6 +2311,8 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .lb-n small { color: var(--ink3); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .flame-t { color: var(--rubric-t); display: inline-flex; align-items: center; gap: 1px; font-weight: 700; }
 .flame-t .ic { width: 14px; height: 14px; }
+/* circle-r1-8: the ranking's streak sits apart from the level by space, not a «•» */
+.lb-n small > .flame-t { margin-inline-start: 6px; }
 /* a member row's streak: the warm filled flame of the top bar (the number stays in the row's ink) */
 .mem-fl { display: inline-flex; align-items: center; gap: 2px; }
 .mem-fl .ic { width: 14px; height: 14px; color: var(--flame); fill: var(--flame); stroke: var(--flame); }
@@ -2264,10 +2333,14 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .steps li span { display: block; color: var(--ink2); font-size: var(--fs-body); }
 .copy-row { display: flex; gap: 8px; align-items: center; background: var(--card2); padding: 8px 10px; border-radius: 12px; margin-bottom: 10px; }
 .copy-row code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-cap); direction: ltr; }
-.xp-help { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; }
-.xp-help li { display: flex; gap: 10px; align-items: center; }
+/* circle-r2-5: the rewards as one edged list, a hairline between rows, the icons in the rewards' gold, the values in
+   a fixed column at the end, so a label keeps its value */
+.xp-help { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; background: var(--card2); border: 1px solid var(--line); border-radius: 14px; }
+.xp-help li { display: flex; gap: 10px; align-items: center; min-height: 44px; padding: 6px 12px; }
+.xp-help li + li { border-top: 1px solid var(--line); }
+.xp-help li > .ic { flex: none; color: var(--gold-t); }
 .xp-help li span { flex: 1; }
-.xp-help b { font: 700 var(--fs-body) var(--f-disp); color: var(--gold-t); }
+.xp-help b { flex: none; min-width: 3em; text-align: end; font: 700 var(--fs-body) var(--f-disp); color: var(--gold-t); }
 /* the name, title and XP sit beside the picture (never under it), so the page starts with less scrolling */
 .pf-hero { display: flex; gap: 18px; align-items: center; margin-bottom: 18px; }
 .pf-av { position: relative; flex: none; display: grid; justify-items: center; }
@@ -2698,6 +2771,9 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .ob-form label, .ob-form .lbl { margin-top: 6px; }
 /* climb 52 (first-r2-13): one label look on sign-in, circles and joining (a plain «اسمك» beside a bold grey «شخصيتك» before) */
 .onboard .ob-form label, .onboard .ob-form .lbl { display: block; font-weight: 700; font-size: var(--fs-sm); color: var(--ink); }
+/* sheets-r2-11: the code screen: «اكتب الكود» is for screen readers only (the line above says the code was sent, the
+   six boxes say the rest); the boxes keep 12px under that line */
+#auth-code > .otp-box { margin-top: 6px; }
 .ob-form .btn { margin-top: 14px; }
 .ob-form .row .btn { margin-top: 0; min-width: 72px; }
 .emo { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -2789,6 +2865,10 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .sh-head { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 16px 0 10px; background: var(--card); }
 .sh-head > b { flex: 1; font: 700 var(--fs-lg)/1.35 var(--f-disp); display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: normal; max-height: 2.9em; padding-bottom: .15em; text-wrap: balance; }
 .sh-head::before { content: ""; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: var(--line); }
+/* sheets-r2-3: every sheet's ✕ is the celebrations' round edged tile with the lip (it was a bare glyph on the note,
+   edit and takeaway sheets): 40px to the eye, 44px to the finger (.ib's ::after) */
+.sh-head > .ib[data-close] { border-radius: 50%; border: 1px solid var(--line); background: var(--card); box-shadow: var(--lip); }
+.sh-head > .ib[data-close] .ic { width: 18px; height: 18px; stroke-width: 2.2; }
 .sh-body { display: flex; flex-direction: column; gap: 10px; padding-bottom: 6px; }
 /* A bottom sheet's confirming action: one full-width button at the bottom (blue; gold only for game/circle rewards
    and invites; tonal green for «done»); cancel and other secondary buttons sit quietly under it, delete in red text. */
@@ -2797,6 +2877,22 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):not(:has(> [data-take])) > .btn.ghost { flex: 0 1 auto; min-height: 44px; background: transparent; border-color: transparent; box-shadow: none; color: var(--ink2); font-weight: 600; }
 .sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):not(:has(> [data-take])) > .btn.ghost.danger { color: var(--rubric-t); background: color-mix(in srgb, var(--rubric) 6%, var(--card)); border-color: color-mix(in srgb, var(--rubric) 40%, var(--line)); box-shadow: 0 3px 0 color-mix(in srgb, var(--rubric) 40%, var(--line)); }
 .sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):not(:has(> [data-take])) > .sp-grow { display: none; }
+/* sheets-r2-1: a red «امسحها» under the main button keeps 14px clear of its lip (it touched it at 2px) */
+.sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):has(> .btn.ghost.danger):not(:has(> [data-take])) { row-gap: 14px; }
+/* sheets-r3-4: under the main button, «إلغاء» and the red «امسحها» are two equal halves, 16px under its lip: «إلغاء»
+   an edged card pill with the lip (it was bare words beside an edged pill, off-centre as a pair), «امسحها» keeps its
+   red tint. A red button alone (a heading, a session) keeps its own width */
+.sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):has(> .btn.ghost.danger):has(> .btn.ghost:not(.danger)):not(:has(> [data-take])) { row-gap: 16px; column-gap: 10px; }
+.sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):has(> .btn.ghost.danger):has(> .btn.ghost:not(.danger)):not(:has(> [data-take])) > .btn.ghost { flex: 1 1 0; min-width: 0; }
+.sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):has(> .btn.ghost.danger):has(> .btn.ghost:not(.danger)):not(:has(> [data-take])) > .btn.ghost:not(.danger) { background: var(--card); border-color: var(--line); box-shadow: 0 3px 0 var(--line); color: var(--ink2); }
+/* sheets-r4-3: «إلغاء» first (the start side), the red «امسحها» after it at the end side and narrower (3:2), so the safe
+   choice sits under the reader's eye and delete is not the first thing under «احفظ»; both keep their edge and lip */
+.sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):has(> .btn.ghost.danger):has(> .btn.ghost:not(.danger)):not(:has(> [data-take])) > .btn.ghost:not(.danger) { flex: 3 1 0; }
+.sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):has(> .btn.ghost.danger):has(> .btn.ghost:not(.danger)):not(:has(> [data-take])) > .btn.ghost.danger { order: 1; flex: 2 1 0; }
+/* sheets-fix-1: «إلغاء» and the red «امسحها» are two equal halves 12px apart («إلغاء» at the start, «امسحها» at the end;
+   at 3:2 the pair looked uneven); both keep their edge and lip */
+.sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):has(> .btn.ghost.danger):has(> .btn.ghost:not(.danger)):not(:has(> [data-take])) { column-gap: 12px; }
+.sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):has(> .btn.ghost.danger):has(> .btn.ghost:not(.danger)):not(:has(> [data-take])) > :is(.btn.ghost:not(.danger), .btn.ghost.danger) { flex: 1 1 0; }
 /* a sheet that drops down from the top, like phone notifications (V.sheet({top: true})) */
 .sheet-wrap.top { align-items: flex-start; }
 .sheet-wrap.top .sheet { border-radius: 0 0 24px 24px; max-height: min(80vh, 760px); padding-top: 0; padding-bottom: 22px; }
@@ -2864,6 +2960,9 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 @keyframes prizeReveal { from { transform: translateY(12px) scale(.96); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .celeb:has(.chest-open) .xp-lines { animation: none; } }
 .xp-lines { display: flex; flex-direction: column; gap: 4px; background: var(--card2); border: 1px solid var(--line); border-radius: 14px; padding: 10px 18px; min-width: 240px; }
+/* sheets-r2-8: the XP card is a reward, so it takes gold's light tint and a gold-tinted edge (on the chest it had the
+   same beige and edge as the saying under it, so the prize didn't lead) */
+.xp-lines { background: color-mix(in srgb, var(--gold) 10%, var(--card)); border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); }
 .xp-lines span { display: flex; justify-content: space-between; gap: 20px; }
 .xp-lines b { font-family: var(--f-disp); color: var(--gold-t); }
 .chest-open { width: 110px; height: 110px; border-radius: 28px; display: grid; place-items: center; background: linear-gradient(135deg, var(--gold), color-mix(in srgb, var(--gold) 60%, #fff)); color: var(--gold-ink); animation: spinIn .7s both; box-shadow: 0 0 40px color-mix(in srgb, var(--gold) 55%, transparent); }
@@ -2883,6 +2982,12 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .celeb .wisdom { width: 100%; }
 .wisdom p { font: 700 1.4rem/1.6 var(--f-book); }
 .wisdom cite { color: var(--ink3); font-style: normal; font-size: var(--fs-sm); }
+/* sheets-r4-6: the chest's wisdom card says what it is (a small label over the words: it read as a text field), and
+   each XP row keeps its source and amount together, centred under the title (they sat at the box's two ends) */
+.wisdom .wz-h { display: block; margin-bottom: 2px; color: var(--ink3); font-size: var(--fs-cap); font-weight: 600; }
+/* sheets-fix-5: 10px between «حكمة النهارده» and the saying (the label sat 2–4px over its vowel marks) */
+.wisdom .wz-h { margin-bottom: 10px; }
+.celeb:has(.chest-open) .xp-lines > :is(span, small) { justify-content: center; gap: 10px; }
 /* climb 52 (first-r3-1): one layout for the four celebrations (portion done, level up, chest, new character): the
    header holds the handle and ✕ only; the art about 160px, centred; one centred title (24px, 800); at most one 15px
    muted fact line; the reward box and the buttons share one width (the sheet's 16px inset) */
@@ -2990,7 +3095,7 @@ html { overscroll-behavior-y: contain; }
 .tool.on { background: var(--lapis); color: var(--on-lapis); }
 .tool.tool-eye { padding: 8px 10px; justify-content: center; }
 .tool.tool-eye { position: relative; }
-.eye-n { position: absolute; top: -6px; inset-inline-end: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--gold); color: #2a1a00; font: 700 10px/18px var(--f-ui); font-style: normal; text-align: center; }
+.eye-n { position: absolute; top: -6px; inset-inline-end: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--rd-ink, var(--ink)); color: var(--rd-page, var(--card)); font: 700 10px/18px var(--f-ui); font-style: normal; text-align: center; } /* ink, as the margin's counts: gold is for rewards (reader-r4-7) */
 .tool.tool-eye.on { background: color-mix(in srgb, var(--gold) 30%, transparent); color: var(--rd-ink); box-shadow: inset 0 0 0 1.5px var(--gold); }
 @media (max-width: 420px) { .tool span { display: none; } .tool { padding: 8px 10px; } }
 .spin8 { width: 46px; height: 46px; clip-path: var(--star); background: var(--gold); animation: spin 1.6s linear infinite; }
@@ -3156,6 +3261,14 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .rx-who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 6px 6px; border-bottom: 1px solid var(--line); max-width: 236px; }
 .rx-who:last-child { border-bottom: 0; padding-bottom: 2px; }
 .rx-who span { display: inline-flex; align-items: center; gap: 2px; font-size: 15px; }
+/* sheets-r2-10: above the 5×2 choices, who already reacted sits on its own light tinted strip with an edge (on the
+   same white as the choices, a face and its emoji read as one more choice); alone (my own note) it stays plain */
+.rx-who:not(:last-child) { width: fit-content; padding: 4px 8px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--card2); }
+/* sheets-r4-7: the choices run in the page's direction (👍 at the start side in Arabic, nearest the pill the popup
+   hangs from; it was always left to right), and the who-reacted strip sits 8px over them (with the bar's 6px gap it
+   was 14px, plus the cells' own room, a ~20px hole that cut the strip off from the choices) */
+.rx-pick { direction: inherit; }
+.rx-who:not(:last-child) { margin-bottom: 2px; }
 @keyframes wpop { 40% { transform: scale(1.06, 1.6); } }
 @keyframes mk-in { from { transform: translateY(16px); opacity: 0; } }
 .mk-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -3180,11 +3293,17 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .mk-p.off { opacity: .5; background: var(--card); border-color: var(--line); }
 .mk-p.off .av { filter: grayscale(1); }
 .mk-p.off span { text-decoration: line-through; }
-.mk-foot { margin: 0; font-size: .74rem; color: var(--ink3); }
+/* reader-r4-6: someone with nothing on the pages is shown, not lit: a plain edged tile, the name in grey */
+.mk-p.zero:not(.off) { background: var(--card); border-color: var(--line); color: var(--ink3); }
+.mk-foot { margin: -4px 4px 0; font-size: .74rem; color: var(--ink2); } /* one line under the presets, only on «صفحة نضيفة» or a picked mix */
 .rp-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 4px; }
 .rp-item > * { grid-column: 1 / -1; }
 .rp-item > .rp-text { grid-column: 1; }
 .rp-item > .rp-stats { grid-column: 2; align-self: end; }
+/* the reader panel's note rows: the kind's colour down the start side, as a note card has (judges, round 2); kept
+   when the row is the current page's (its other edges light blue) */
+.rd .rp-list > .rp-item[data-k][data-nid] { border-inline-start: 4px solid var(--kc, var(--line)); }
+.rd .rp-list > .rp-item[data-k="note"] { --kc: var(--k-note); } .rd .rp-list > .rp-item[data-k="hl"] { --kc: var(--k-hl); } .rd .rp-list > .rp-item[data-k="quote"] { --kc: var(--k-quote); } .rd .rp-list > .rp-item[data-k="q"] { --kc: var(--k-q); } .rd .rp-list > .rp-item[data-k="take"] { --kc: var(--k-take); }
 .rd-top, .rd-bot { background: var(--rd-glass); backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5); transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .2s; }
 .rd-top .ib:active, .rd-bot .ib:active, .tool:active { transform: scale(.92); }
 .tool { border-radius: 14px; background: var(--rd-btn); transition: background .15s, color .15s, transform .1s; }
@@ -3232,13 +3351,30 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .ts { display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .ts .ts-to .pl-st { width: 110px; height: 110px; }
 .ts .throw-items { flex-wrap: wrap; justify-content: center; overflow: visible; }
-/* in the sheet each thing says what it is (the friendly ones first, the pranks after) */
-.ts .throw-items { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; width: 100%; }
-.ts .ti { width: auto; min-height: 96px; align-content: start; padding: 8px 2px 6px; }
+/* in the sheet each thing says what it is (the friendly ones first, the pranks after).
+   circle-r2-7: two groups under a small tinted heading each; five a row, a short last row centred */
+.ts-g { display: grid; gap: 6px; width: 100%; }
+.ts-g + .ts-g { margin-top: 6px; }
+.ts-h { margin: 0 2px; font-size: var(--fs-cap); font-weight: 700; }
+.ts-g.happy .ts-h { color: var(--jade-t); }
+.ts-g.sad .ts-h { color: var(--rubric-t); }
+.ts .throw-items { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 100%; padding: 0; margin: 0; }
+.ts .ti { flex: none; width: calc((100% - 24px) / 5); min-height: 96px; align-content: start; padding: 8px 2px 6px; }
 .ts .ti-n { font-size: .75rem; font-weight: 600; line-height: 1.25; color: var(--ink2); text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.5em; }
 /* 25 things: five even rows in the sheet (a short screen gets a smaller character and tiles, so more of them show);
    the members' strip slides, and fades at the edge where more things are (as .chips.scroll) */
 @media (max-height: 720px) { .ts .ts-to .pl-st { width: 80px; height: 80px; } .ts .ti { min-height: 88px; padding-top: 6px; } }
+/* circle-r3-4: every tile the same height with its price on one baseline at the foot (a two-line name pushed it down);
+   the pranks' heading in the game layer's gold, not the danger red */
+.ts .ti { height: 104px; min-height: 0; grid-template-rows: auto 1fr auto; align-content: stretch; }
+.ts .ti > small { align-self: end; }
+.ts-g.sad .ts-h { color: var(--gold-t); }
+@media (max-height: 720px) { .ts .ti { height: 96px; } }
+/* circle-r4-4: a partial row starts at the start edge, as the pranks' rows do (the second «حاجات حلوة» row was
+   centred); the character's stage 88px and the balance 4px under it (a tall blank band sat between them) */
+.ts .throw-items { justify-content: flex-start; }
+@media (min-height: 721px) { .ts .ts-to .pl-st { width: 88px; height: 88px; } }
+.ts > .ts-to + p { margin-top: -6px; }
 .playc :is(.throw-items, .throw-friends.many) { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); }
 [dir="rtl"] .playc :is(.throw-items, .throw-friends.many) { -webkit-mask-image: linear-gradient(to left, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); mask-image: linear-gradient(to left, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); }
 @supports (animation-timeline: scroll()) { .playc :is(.throw-items, .throw-friends.many) { animation: x-fade linear both; animation-timeline: scroll(self inline); } }
@@ -3527,6 +3663,10 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .ar-mate.idle, .ar-mate.wait { opacity: 1; }
 .ar-mate:is(.idle, .wait) .pl-st { opacity: .5; }
 .arena .ar-mate small { font-size: 12px; font-weight: 600; color: #ffffffb3; opacity: 1; }
+/* circle-fix-2: «لسه» and «فاضل ٦ أيام» read faint on the dark stage: «لسه» a lighter white (≈88%), the days left full white;
+   same size and weight (the hits keep their gold, .ar-n) */
+.arena .ar-mate small:not(.ar-n) { color: #ffffffe0; opacity: 1; }
+.arena .ar-t small { color: #fff; opacity: 1; }
 /* the boss's own line: a speech bubble beside it, inside the stage (its tail points at the monster) */
 .ar-say { position: absolute; z-index: 4; top: 78px; inset-inline-start: 4px; max-width: 92px; margin: 0; padding: 6px 10px; border-radius: 14px; background: #fff; color: #2b1f47; font: 700 var(--fs-cap)/1.45 var(--f-ui); box-shadow: 0 2px 0 rgb(0 0 0 / .3); text-wrap: balance; }
 .ar-say::after { content: ""; position: absolute; top: 10px; inset-inline-end: -7px; border-block: 6px solid transparent; border-inline-start: 8px solid #fff; }
@@ -3570,6 +3710,13 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .rp-tabs button small { font-size: .7rem; color: var(--ink3); }
 .rp-tabs button.on { background: var(--lapis-s); color: var(--lapis); }
 .rp-tabs button.on small { color: inherit; opacity: .8; }
+/* reader-r3-5: the panel's tabs are edged tiles with the lip (the chosen one lapis), and the reader's two panels
+   close with the sheets' round edged ✕ (the notes panel and «اللي يظهر على الصفحات») */
+.rp-tabs { gap: 6px; }
+.rp-tabs button { box-shadow: inset 0 0 0 1px var(--line), var(--lip); }
+.rp-tabs button.on { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lapis) 45%, var(--line)), var(--lip); }
+.rp-head > .ib[data-act="panel"], .mk-h > .ib[data-act="mk-close"] { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); box-shadow: var(--lip); }
+.rp-head > .ib[data-act="panel"] .ic, .mk-h > .ib[data-act="mk-close"] .ic { width: 18px; height: 18px; stroke-width: 2.2; }
 .rp-foot { display: flex; justify-content: center; padding: 6px 0 10px; }
 .hd-rows { gap: 0; }
 .hd-row { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: start; width: 100%; }
@@ -3700,6 +3847,11 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .wch-f { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--ink3); font-size: .78rem; font-weight: 600; }
 .wch-empty { margin-top: 12px; }
 .mk-sw.k-head { background: var(--hd-1); transform: rotate(45deg); border-radius: 2px; width: 8px; height: 8px; margin: 1px; }
+/* reactions: a small edged round bubble like theirs in the margin (they had the default yellow square, the same as
+   highlights: two kinds, one colour) */
+/* reactions: one outline thumb in the chip's own ink (reader-r4-6; a coloured 👍 read as «I reacted»): not a note kind */
+.mk-sw.k-react { display: inline-grid; place-items: center; width: auto; height: auto; background: none; border-radius: 0; color: inherit; }
+.mk-sw.k-react svg { display: block; }
 .hi-hd { display: flex; gap: 6px; align-items: flex-start; color: var(--ink2); font-weight: 500; font-size: var(--fs-cap); margin: 2px 0 0; line-height: 1.5; }
 .hi-hd .ic { width: 15px; height: 15px; flex: none; margin-top: 3px; color: var(--lapis); }
 .hi-hd > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -3883,6 +4035,10 @@ img { max-width: 100%; }
 .cover-field .cf-acts.row .btn.ghost.cf-off { --b: var(--card); background: var(--card); color: var(--rubric-t); font-weight: 600; border-color: color-mix(in srgb, var(--rubric) 40%, var(--line)); box-shadow: 0 3px 0 color-mix(in srgb, var(--rubric) 30%, var(--line)); }
 .cover-field .cf-acts.row .btn.ghost.cf-off .ic { color: var(--rubric); }
 .cover-field .cf-acts.row .btn.ghost.cf-off[hidden] { display: none; }
+/* books-r2-3: «شيل الغلاف» lighter than «غيّر الغلاف» beside it: narrower (10px sides), a smaller bin, the 13px words;
+   it keeps its red words, red-tinted edge and lip, and the 44px height */
+.cover-field .cf-acts.row .btn.ghost.cf-off { gap: 4px; padding-inline: 10px; font-size: var(--fs-cap); }
+.cover-field .cf-acts.row .btn.ghost.cf-off .ic { width: 15px; height: 15px; }
 .cover.broken::before { content: ""; position: absolute; inset: 6%; border: 1px solid color-mix(in srgb, var(--fg) 45%, transparent); border-radius: 3px; }
 /* ---------- shelf for big libraries: years, letters, filters, my shelves, re-reads ---------- */
 .sh-year { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 18px 2px 8px; font: 700 1.05rem var(--f-disp); color: var(--ink); padding: 6px 2px; border-bottom: 1px solid var(--line); }
@@ -4141,18 +4297,27 @@ img { max-width: 100%; }
 .qn-wird h3 .qw-p { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 99px; border: 1px solid var(--line); background: var(--card2); color: var(--ink2); font: 600 .8125rem/1 var(--f-ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* export and import */
 .ex-fmts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
-.ex-fmt { display: grid; justify-items: start; gap: 3px; padding: 12px 12px 11px; border-radius: var(--r-md); border: 2px solid var(--line); background: var(--card); text-align: start; color: inherit; font: inherit; cursor: pointer; min-width: 0; }
+.ex-fmt { display: grid; justify-items: start; align-content: start; gap: 3px; padding: 12px 12px 11px; border-radius: var(--r-md); border: 2px solid var(--line); background: var(--card); text-align: start; color: inherit; font: inherit; cursor: pointer; min-width: 0; }
 .ex-fmt .ic { width: 22px; height: 22px; color: var(--ink3); margin-bottom: 2px; }
 .ex-fmt b { font-weight: 700; font-size: var(--fs-body); }
 .ex-fmt small { color: var(--ink3); font-size: .76rem; line-height: 1.35; }
 .ex-fmt.on { border-color: var(--lapis); background: var(--lapis-s); }
 .ex-fmt.on .ic, .ex-fmt.on b { color: var(--lapis); }
+/* book-r3-5 (round 3, judges): each format's icon in its own hue (coloured icons, the owner's taste); the chosen tile
+   keeps its lapis icon, edge and tint */
+.ex-fmt:not(.on)[data-fmt="file"] .ic { color: var(--k-note); }
+.ex-fmt:not(.on)[data-fmt="pdf"] .ic { color: var(--k-quote); }
+.ex-fmt:not(.on)[data-fmt="book"] .ic { color: var(--k-hl); }
+.ex-fmt:not(.on)[data-fmt="text"] .ic { color: var(--k-take); }
+.ex-fmt:not(.on)[data-fmt="backup"] .ic { color: var(--k-q); }
 .ex-more { margin: 0 0 12px; border: 1px solid var(--line); border-radius: 14px; padding: 0 12px; }
-.ex-more summary { display: flex; align-items: baseline; gap: 8px; padding: 10px 0; font-weight: 700; font-size: var(--fs-body); cursor: pointer; list-style: none; }
+.ex-more summary { display: flex; align-items: center; gap: 8px; padding: 10px 0; font-weight: 700; font-size: var(--fs-body); cursor: pointer; list-style: none; }
 .ex-more summary::-webkit-details-marker { display: none; }
-.ex-more summary::after { content: "›"; margin-inline-start: auto; color: var(--ink3); transition: transform .2s; }
-:root[dir="rtl"] .ex-more summary::after { content: "‹"; }
-.ex-more[open] summary::after { transform: rotate(-90deg); }
+/* book-r2-2: the fold's chevron is the app's icon (the «‹» glyph was mirrored by the text direction and pointed the
+   wrong way in Arabic), the same as «عدّل الخطة» in the portion sheet */
+.ex-more summary .ex-chev { width: 16px; height: 16px; margin-inline-start: auto; color: var(--ink2); flex: none; transition: transform .2s; } /* book-r3-5: «عدّل الخطة»'s ink */
+:root[dir="rtl"] .ex-more summary .ex-chev { transform: scaleX(-1); }
+.ex-more[open] summary .ex-chev, :root[dir="rtl"] .ex-more[open] summary .ex-chev { transform: rotate(90deg); }
 .ex-more summary small { color: var(--ink3); font-weight: 500; font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .ex-row { display: grid; gap: 6px; margin: 4px 0 12px; }
 .ex-row > span { font-size: var(--fs-cap); font-weight: 700; color: var(--ink3); }
@@ -4266,7 +4431,7 @@ button.wm-c:hover { border-color: var(--line); }
 .my-panel[hidden] { display: none; }
 .my-top { display: flex; align-items: center; gap: 10px; }
 .my-top p { flex: 1; min-width: 0; margin: 0; color: var(--ink2); font-size: var(--fs-cap); line-height: 1.6; }
-.my-top .my-add { flex: none; min-height: 44px; }
+.my-top .my-add { flex: none; min-height: 44px; margin-inline-start: auto; } /* alone (books listed, no help line): at the end */
 .my-panel .my-list { margin-top: 10px; }
 /* shelf-r3-3: the two tiles about 56px tall and 8px around the tabs, so the wooden shelf comes sooner */
 .shelfpage .shelf-pair { margin-bottom: 8px; }
@@ -4505,7 +4670,8 @@ button.wm-c:hover { border-color: var(--line); }
 /* ---------- the circle together (v-together.js) ---------- */
 /* «ابعتها صورة»: above the recap's last button (both full width, also in the wide two-column recap) */
 .circle-recap > .cr-pic, .circle-recap > .cr-pic + .btn.full { grid-column: 1 / -1; }
-.rp-note { text-align: center; margin: 0 0 12px; }
+/* the week as a picture: the send button 12px under the look dots (a note sat between them until ui-text r1) */
+.st-quick + [data-rp-share] { margin-top: 12px; }
 .together-done { display: flex; gap: 14px; align-items: center; border: 2px solid var(--gold); background: linear-gradient(135deg, var(--gold-s), var(--card)); margin-bottom: 14px; }
 .together-done h3 { margin: 2px 0; }
 .together-done .eyebrow { display: inline-flex; gap: 6px; align-items: center; color: var(--gold-t); font-weight: 700; }
@@ -4560,6 +4726,9 @@ button.wm-c:hover { border-color: var(--line); }
 .rd-foffer { position: absolute; z-index: 7; left: 50%; top: calc(70px + env(safe-area-inset-top, 0px)); transform: translate(-50%, -8px); opacity: 0; transition: opacity .25s, transform .25s; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px; padding: 10px 12px 6px; width: min(440px, calc(100vw - 24px)); background: var(--card); color: var(--ink); border-radius: 18px; box-shadow: var(--shadow-lg); border: 1.5px solid color-mix(in srgb, var(--lapis) 45%, transparent); }
 .rf-form .rf-lens { margin-top: 4px; }
 .rf-form .rf-lens .chip { font-variant-numeric: tabular-nums; }
+/* «قعدة تركيز»: the minute chips are full 44px targets, 8px apart (reader-r4-9; they were about 35px) */
+.rf-form .rf-lens { gap: 8px; }
+.rf-form .rf-lens .chip { min-height: 44px; min-width: 46px; justify-content: center; }
 .rf-sum .row-btns { width: 100%; max-width: 420px; }
 .rf-sum .row-btns .btn { flex: 1 1 auto; }
 .rf-goal { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--ink2); margin: 0; }
@@ -4603,6 +4772,14 @@ button.wm-c:hover { border-color: var(--line); }
 .inv-card img, .inv-card .inv-ph { width: min(100%, 300px); aspect-ratio: 1; border-radius: 18px; box-shadow: var(--shadow-lg); }
 .inv-alt { display: grid; justify-items: center; gap: 4px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); text-align: center; }
 .inv-code { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink2); font-size: var(--fs-body); }
+/* circle-r3-6: «انسخ اللينك» (and «اللينك بس») an edged white button with the lip under the blue one (it was bare
+   text); «اعمل لينك جديد» kills the old link, so it is quiet red text, not a lapis action */
+.sheet-wrap:not(.side) .sh-body:has(> .inv-card) .row-btns.foot > .btn.ghost:is([data-copy], [data-share]) { background: var(--card); border: 2px solid var(--line); box-shadow: 0 3px 0 var(--line); color: var(--lapis); font-weight: 700; }
+/* circle-r3-9: and as wide as the row under the blue button (two share it when the phone has «اللينك بس») */
+.sheet-wrap:not(.side) .sh-body:has(> .inv-card) .row-btns.foot > .btn.ghost:is([data-copy], [data-share]) { flex: 1 1 40%; min-height: 48px; }
+.inv-alt .lnk[data-reset] { min-height: 44px; color: var(--rubric-t); font-weight: 600; }
+/* circle-r4-6: 10px between «ابعت الكارت واللينك» and the row under it (the edged button touched the blue one's lip) */
+.sheet-wrap:not(.side) .sh-body:has(> .inv-card) .row-btns.foot { row-gap: 10px; }
 #inv-url { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink3); font-size: .75rem; }
 .inv-card .inv-ph { background: linear-gradient(100deg, var(--bg2) 30%, var(--card) 50%, var(--bg2) 70%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
 .tool-eye-w { position: relative; display: inline-flex; }
@@ -4645,7 +4822,20 @@ button.wm-c:hover { border-color: var(--line); }
 .rdm-th .on i { box-shadow: inset 0 0 0 1.5px var(--line), 0 0 0 2px var(--card), 0 0 0 4px var(--lapis); }
 .rdm-g h4 { margin: 12px 10px 2px; font: 700 .8rem var(--f-ui); color: var(--ink3); }
 .rdm-g .mi { padding-block: 7px; }
+/* ⋯ rows a little shorter and closer (reader-r4-1): ten commands fit a phone's height, each keeps its edge and lip */
+.rd-more .rdm-g .menu { gap: 6px; }
+.rd-more .rdm-g .menu > .mi { min-height: 46px; padding-block: 4px; }
+.rd-more .rdm-g .menu > .mi > .ic:first-child { padding: 7px; }
+.rd-more .rdm-g h4 { margin-top: 10px; }
+/* ⋯ ends in one row to «حجم الكلام وشكل الصفحة» (reader-r3-3): the name, then a chevron at the far end */
+.rdm-lkg { margin-top: 14px; }
+.rdm-go > span { flex: 1; min-width: 0; }
+.rdm-go > .ic:last-child { width: 16px; height: 16px; color: var(--ink3); flex: none; }
 .mk-ns small { color: var(--ink2); } /* --ink3 on --bg2 is under 4.5:1 */
+/* «من غير حرق» is a switch row: a white edged tile with the lip, as the people tiles (reader-r4-6; it was a beige
+   block that read as a text box) */
+.mk-ns { background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line), var(--lip); }
+.mk-ns:active { transform: translateY(1px); box-shadow: inset 0 0 0 1.5px var(--line); }
 .hd-lv button small { color: var(--ink2); }
 @keyframes rxmpop2 { 0% { transform: translate(-50%, -50%) scale(.2); } 60% { transform: translate(-50%, -50%) scale(1.35); } 100% { transform: translate(-50%, -50%) scale(1); } }
 .pg-ov > .mt > b { inset-inline-start: auto; inset-inline-end: auto; right: -7px; left: auto; }
@@ -4738,6 +4928,7 @@ button.wm-c:hover { border-color: var(--line); }
   .menu-sheet .rdm-g .menu { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .menu-sheet .rdm-g .mi { padding: 6px 8px; gap: 8px; font-size: var(--fs-sm); line-height: 1.35; }
   .menu-sheet .rdm-g h4 { margin: 8px 4px 6px; }
+  .menu-sheet .rdm-lkg .menu { grid-template-columns: minmax(0, 1fr); } /* the look row: one full-width row */
   .sh-body:has(> #nk-text) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: 18px; align-items: start; }
   .sh-body:has(> #nk-text) > * { grid-column: 1; min-width: 0; }
   .sh-body:has(> #nk-text) > #nk-text { grid-column: 2; grid-row: 1 / span 3; align-self: stretch; min-height: 132px; margin: 0; }
@@ -4811,9 +5002,22 @@ button.wm-c:hover { border-color: var(--line); }
 .cw-goal { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 2px 0 0; font-size: .76rem; color: var(--ink3); }
 .cw-goal .lnk { display: inline-flex; align-items: center; gap: 3px; }
 .cw-goal .lnk .ic { width: 13px; height: 13px; }
-.cweek.boss .cw-goal { justify-content: space-between; margin: 0 4px; font-size: var(--fs-cap); }
+.cweek.boss .cw-goal { justify-content: flex-end; margin: -4px 4px 0; font-size: var(--fs-cap); }
+/* circle-r2-3: the week's details are the card's next step: a lapis tint on its edged button (the lip stays) */
+.cweek.boss .row-btns .cw-main { --b: var(--lapis-s); --t: var(--lapis); border-color: color-mix(in srgb, var(--lapis) 35%, var(--line)); box-shadow: 0 3px 0 color-mix(in srgb, var(--lapis) 35%, var(--line)); }
 .cw-goal .cw-edit { min-height: 44px; box-shadow: var(--lip); font-size: var(--fs-cap); color: var(--lapis); }
+/* circle-r3-2: the boss card's week buttons: one grid of equal white edged tiles with the lip, lapis words and icons;
+   alone it is full width, three put the first on a row of its own */
+.cweek.boss .cw-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cweek.boss .cw-btns > :only-child, .cweek.boss .cw-btns > :first-child:nth-last-child(3) { grid-column: 1 / -1; }
+.cweek.boss .cw-btns > .btn, .cweek.boss .cw-btns > .btn.cw-main { --b: var(--card); --t: var(--lapis); min-width: 0; min-height: 44px; justify-content: center; text-align: center; white-space: normal; line-height: 1.25; border-color: var(--line); box-shadow: 0 3px 0 var(--line); color: var(--lapis); }
+.cweek.boss .cw-btns > .btn .ic { color: var(--lapis); }
 .cw-goal .cw-edit .ic { width: 15px; height: 15px; }
+/* circle-r4-3: «تفاصيل الأسبوع» leads again: lapis-tinted with a lapis edge and lip, bold, across the first row;
+   «الأسبوع اللي فات» | «غيّر الهدف» stay white edged tiles with lapis words under it. The health line «باقي ٢٦١ من ٣٠٠»
+   gets a taller line box (its digits' tops were cut) */
+.cweek.boss .cw-btns > .btn.cw-main { --b: var(--lapis-s); border-color: color-mix(in srgb, var(--lapis) 35%, var(--line)); box-shadow: 0 3px 0 color-mix(in srgb, var(--lapis) 35%, var(--line)); font-weight: 700; }
+.cweek.boss .ar-hp b { line-height: 1.6; padding-top: 1px; }
 .cw-today { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0; padding: 8px 10px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--line); font-weight: 600; font-size: var(--fs-sm); }
 .cweek.full .cw-today { background: color-mix(in srgb, var(--jade-s) 70%, var(--card)); color: var(--jade-t); border-color: color-mix(in srgb, var(--jade) 35%, var(--line)); }
 .cw-today .tt-avs { margin: 0; gap: 2px; }
@@ -4965,7 +5169,6 @@ button.wm-c:hover { border-color: var(--line); }
 .inbox li.new .ib-av > .ib-ic { border-color: var(--lapis-s); }
 .inbox .ib-av > .ib-ic .ic { width: 13px; height: 13px; }
 .inbox .ib-t { flex: 1; gap: 3px; }
-.inbox .ib-h { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .inbox .ib-l { flex: 1; min-width: 0; line-height: 1.45; }
 .inbox .ib-when { flex: none; font-size: .75rem; color: var(--ink3); white-space: nowrap; }
 /* r2-8: the sheet that drops from the top (only «الجديد ليك» uses it): its list scrolls inside the body and ends above an
@@ -5255,6 +5458,10 @@ button.wm-c:hover { border-color: var(--line); }
 .playc .sec-h { margin-bottom: 0; }
 .playc .throw-friends:not(.many) { display: flex; }
 .playc .throw-friends:not(.many) .tf { flex: 1 1 auto; }
+/* circle-r4-5: a thing's tile on the members tab gives its price a row of its own (the coin sat on the emoji's
+   foot): 56×60, the emoji in a 26px row, 4px, then the price; sizes of the emoji, coin and digits unchanged */
+.playc .ti { width: 56px; min-height: 60px; grid-template-rows: 26px 16px; align-content: center; gap: 4px; padding: 4px 2px 5px; }
+.playc .ti small { line-height: 1; }
 .circle-body.seg-members .card.members { padding-top: 10px; }
 /* ---- climb 52 r6: «اليوم» and the first run; scoped to those screens (today-r6-N, first-r6-N) ---- */
 /* today-r6-2: the cheers opened: one head row says what they are («تشجيع» with the clapping hand) and folds them with
@@ -5283,6 +5490,13 @@ button.wm-c:hover { border-color: var(--line); }
 .hero .hero-info .book-t { font-size: 1.55rem; }
 .hero .hero-info .book-t.ht-m { font-size: 1.3rem; }
 .hero .hero-info .book-t.ht-l { font-size: 1.15rem; }
+/* today-r2-2: the title keeps its own letter order (dir=auto) but lines up with the lines under it, on the page's
+   side: an Arabic title in English sat against the card's far edge while «Portion 5 • p. 17–20» started at the cover
+   (the h2 is a flex box in the title's own direction, so its button is pushed to the page's side by a margin) */
+html[dir="ltr"] .hero .hero-info .book-t, html[dir="ltr"] .hero .hero-info .book-t button { text-align: left; }
+html[dir="rtl"] .hero .hero-info .book-t, html[dir="rtl"] .hero .hero-info .book-t button { text-align: right; }
+html[dir="ltr"] .hero .hero-info .book-t > button { margin-right: auto; }
+html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 /* today-r6-8: in light the card's cover has a faint 1px edge (a cream cover on the white card was held by its shadow
    only); dark keeps its own edge (the dark rules above are more specific) */
 .hero .cover.hero { box-shadow: 0 0 0 1px rgb(0 0 0 / .10), 0 10px 22px rgb(0 0 0 / .18); }
@@ -5333,6 +5547,9 @@ button.wm-c:hover { border-color: var(--line); }
 .circle-body .ncard .nc-acts :is(.rxp, .nc-reply) { min-width: 56px; justify-content: center; }
 .circle-body .ncard .nc-acts .nc-end .pill.icon { width: 44px; min-height: 44px; }
 .circle-body .ncard .nc-acts .nc-end .pill.icon .ic { width: 18px; height: 18px; }
+/* circle-r4-2: the page, share and edit buttons are the same objects as react and reply (the tonal surface, the edge
+   and the lip); they stay icon-only and quieter in ink2 */
+.circle-body .ncard .nc-acts .nc-end .pill.icon.ghost[data-nid] { background: var(--card2); border: 1px solid color-mix(in srgb, var(--ink) 14%, var(--line)); box-shadow: var(--lip); color: var(--ink2); }
 /* circle-r6-9: the members' second line: the same small edged pills on every row (⭐ level, 🔥 streak, and a green
    «📖 ص ١٩» for someone reading now); numbers in ink, icons coloured, as in the top bar */
 .members small.mem-st { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 3px; }
@@ -5403,13 +5620,71 @@ button.wm-c:hover { border-color: var(--line); }
 /* today-r7-13: «الجديد ليك»: the reactions after the names come from a colour emoji font by name, at normal weight
    (in the bold line 😂 fell back to a black-and-white font beside a colour ❤️) */
 .inbox .ib-e { font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", "Android Emoji", var(--f-ui); font-weight: 400; }
+/* today-r2-3: «الجديد ليك»: who and what take the card's whole width (no lone «الكتب»» or «فيه» on a last line); the
+   quoted words and the time share the small line under it, the time at its end; a card with no quote has the time
+   alone there, and its face sits centred beside the two lines */
+.inbox .ib-l { text-wrap: pretty; }
+.inbox .ib-m { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.inbox .ib-m .ib-q { flex: 1; min-width: 0; }
+.inbox li:not(:has(.ib-q)) button { align-items: center; }
+/* today-r2-5: «الأوراد كلها»'s key: every item kept, laid on four columns from the names' edge so the marks sit under
+   each other (two ragged lines of 3 + 4 before); a column narrows to its longest word only when a phone is too narrow */
+.race .rc-key { display: grid; grid-template-columns: repeat(4, minmax(min-content, max-content)); gap: 0 12px; justify-content: start; }
+.race .rc-key > span { margin-inline-end: 0; white-space: normal; }
+/* today-r2-8: dark: Today's main card is one step lighter than the cards under it, with a faint top highlight (its
+   shadow is lost on the dark page, so the three cards looked like one surface); the edge stays */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .card.hero { --card: #1e2230; background: var(--card); box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), var(--shadow); } }
+:root[data-theme="dark"] .card.hero { --card: #1e2230; background: var(--card); box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), var(--shadow); }
+/* today-r2-12: Today's card: the book bar sits as close under «خلّصته / مستعجل؟» as they sit under the read button
+   (about 20px of air each side of the words; the bar had 26) */
+.hero > .hero-more + .wbar { margin-top: -4px; }
+/* today-r3-2: the bar fills lapis while the book is being read and jade once it is read whole, as «الكتاب كله»'s
+   lanes (today-r2-4): jade means done in this palette */
+.wbar:not(.full) .wb-fill { background: var(--lapis); }
+/* today-r3-3: «الجديد ليك»: the time sits at the end of the last line on every card (cheers had it under the name at
+   the start, notes and replies at the far end) */
+.inbox .ib-m > .ib-when { margin-inline-start: auto; }
+/* today-r3-5: «الأوراد كلها»'s key: four columns spread evenly across the card's width (r2-5's packed from the start,
+   so «بدأ» stood far off alone and the end side was empty); each column as wide as its widest item, so no Arabic
+   label breaks; a long English one still wraps inside its column on a narrow phone */
+.race .rc-key { grid-template-columns: repeat(4, auto); justify-content: space-between; column-gap: 8px; }
+/* today-r3-8: the chest waiting for the three quests keeps its plain card (today-r7-2) but its tile is gold, as on
+   Today's quests row: the chest is a reward (it was grey in the sheet, gold on Today, in the same state) */
+.chest:not(.ready):not(.opened) .chest-ic { background: var(--gold-s); color: var(--gold-t); }
 /* today-r7-14: quests sheet: a done quest's words in the second ink (they were full ink, as loud as the one still
    open); its green tint and ✓ stay */
 .card.quests .qlist li.done .q-go > div > span { color: var(--ink2); }
 /* first-r7-1: one «not yet» look for every first-run button whose box is still empty (sign-in, the code, the invite,
    a new circle's name, joining): a soft surface, grey words, a 1px edge and a shallow 2px lip; full blue once it can
-   be sent. r6's lapis-tinted join button read as a chosen chip, and the others were full blue while empty */
-.onboard .btn.wait, .onboard.join .btn.wait { background: var(--bg2); color: var(--ink3); border: 1px solid var(--line); box-shadow: 0 2px 0 var(--line); }
+   be sent. r6's lapis-tinted join button read as a chosen chip, and the others were full blue while empty (the grey
+   look is now the faded blue of sheets-r2-4 below) */
+/* sheets-r2-4: one «not yet» look for a main button whose box is still empty, everywhere: the same blue button,
+   faded (60% lapis on the card), white words, its lip; same size. The grey one read as another field on sign-in, and
+   the reply's send and «انشر الخلاصة» were full blue over an empty box. Each still answers a tap as before. */
+.onboard .btn.wait, .onboard.join .btn.wait,
+.nt > .composer:has(> textarea:placeholder-shown) > .btn.icon-only,
+.sh-body:has(> #take-text:placeholder-shown) .btn[data-save] { --b: color-mix(in srgb, var(--lapis-f) 60%, var(--card)); --bd: color-mix(in srgb, var(--lapis-fd) 45%, var(--card)); --t: var(--on-lapis-f); background: var(--b); color: var(--t); border: 0; box-shadow: 0 4px 0 var(--bd); }
+/* sheets-r3-2: one «not yet» look for every main button that can't act yet, app-wide (an empty box's button and a
+   disabled one): the chosen-chip tint (--lapis-s), lapis words at reduced strength, a 1px tinted edge and no lip, so
+   it reads as "not ready" and not as a pressable button (the faded blue above still read as enabled: white words, a
+   lip). Same size and place; full blue once there is something to send. Ghost buttons keep their own look.
+   sheets-r4-1: neutral, not lapis (the lapis tint was also the chosen chip and the tonal action, words ≈2.5:1): the sand
+   surface (--card2), a 1px --line edge, grey words (--ink3 at 90%: 4.7:1 light, 5.5:1 dark), no lip; lapis and the lip
+   only when live. */
+.btn:not(.ghost):disabled,
+.onboard .btn.wait, .onboard.join .btn.wait,
+.nt > .composer:has(> textarea:placeholder-shown) > .btn.icon-only,
+.sh-body:has(> #take-text:placeholder-shown) .btn[data-save] { --b: var(--card2); --bd: transparent; --t: color-mix(in srgb, var(--ink3) 90%, var(--card2)); background: var(--b); color: var(--t); border: 1px solid var(--line); box-shadow: none; filter: none; transform: none; }
+/* sheets-fix-2: that sand was the input's own fill, so the button under a field read as a second text box: a fill a
+   step darker than the field (light #e6e1d6, dark #2a2f3a), a 1px --line edge, --ink2 words (5.6:1 light, 7:1 dark),
+   no lip; still neutral, lapis and the lip only when live */
+:root { --btn-off: #e6e1d6; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --btn-off: #2a2f3a; } }
+:root[data-theme="dark"] { --btn-off: #2a2f3a; }
+.btn:not(.ghost):disabled,
+.onboard .btn.wait, .onboard.join .btn.wait,
+.nt > .composer:has(> textarea:placeholder-shown) > .btn.icon-only,
+.sh-body:has(> #take-text:placeholder-shown) .btn[data-save] { --b: var(--btn-off); --t: var(--ink2); }
 /* first-r7-2: empty Today: the locked step's disc is a clean «٢»; its lock is a 44px dashed grey tile in the row's end
    slot, centred under the buttons of steps ١ and ٣ (as a badge on the disc it crowded the numeral) */
 .first-steps .sl-steps .sl-t { flex: 1; min-width: 0; }
@@ -5430,6 +5705,9 @@ button.wm-c:hover { border-color: var(--line); }
 /* first-r7-10: the celebrations' last button sits 12px higher above the screen's foot (its lip was about 14px from the
    edge) */
 .sheet.moment .celeb { padding-bottom: 12px; }
+/* sheets-r3-7: the celebrations' big star sits in a soft gold glow that follows its points (as the chest's box glows),
+   so the moment reads as a reward and not a plain sheet with a badge on it */
+.sheet.moment .celeb > .star8.huge { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--gold) 45%, transparent)) drop-shadow(0 0 36px color-mix(in srgb, var(--gold) 30%, transparent)); }
 /* first-r7-11: the opened chest's glow is shorter (24px, was 40) and the chest 24px under the sheet's top, so the glow
    fades out whole (the sheet's scrolling body cut it with a straight edge above and at the sides) */
 .sheet.moment .celeb .chest-open { margin-top: 24px; box-shadow: 0 0 24px 2px color-mix(in srgb, var(--gold) 45%, transparent); }
@@ -5442,15 +5720,58 @@ button.wm-c:hover { border-color: var(--line); }
    (15px/600, the second ink), so the two rows don't read as two equal titles */
 .wsheet .hd-cov .hd-cr.l1 .t { font-size: var(--fs-lg); font-weight: 700; }
 .wsheet .hd-cov .hd-cr:is(.l2, .l3, .l4) .t { font-size: var(--fs-body); font-weight: 600; color: var(--ink2); }
+/* book-r3-4 (round 3, judges): the chapter weighed like the sheet's title «الورد ٥»: 15px/600 in ink, a section under
+   it 14px/600 in the second ink */
+.wsheet .hd-cov .hd-cr.l1 .t { font-size: var(--fs-body); font-weight: 600; }
+.wsheet .hd-cov .hd-cr:is(.l2, .l3, .l4) .t { font-size: var(--fs-sm); }
 /* book-r7-4: the list's faces sit 8px after the pages they finished, with a small green ✓ before them («خلّصوه»), not
    in a column of their own in the middle of the row */
 /* book-r7-5: the now card is one line in every view: its pages, then (in the list) what is left of it, quiet */
 /* book-r7-8: 10px between the back pill «كتبنا» and the cover (its lip touched the cover's top edge) */
 .bookpage > .back { margin-bottom: 10px; }
-/* book-r7-9: «بدري بيوم» sits 8px after (6px gap + 2px) «فاضل ٣٥ دقيقة», one group at the start of the card's foot (it was alone at
-   the far edge with ~150px of nothing between) */
 .bookpage .bp-card .bp-time { justify-content: flex-start; }
-.bookpage .bp-card .bp-time > span + .bp-fc, .bookpage .bp-card .bp-fc { margin-inline-start: 2px; }
+/* book-r2-6: «ذكرى الكتاب» on a finished book is the reward: its trophy in gold, on a gold-tinted tile with a gold edge
+   (it was a grey icon like share and ⋯); its lip stays */
+.bp-actions > .btn.ghost[data-act="memory-book"] { --b: color-mix(in srgb, var(--gold) 12%, var(--card)); --bd: color-mix(in srgb, var(--gold) 35%, var(--line)); --t: var(--gold-t); border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); box-shadow: 0 3px 0 var(--bd); }
+.bp-actions > .btn.ghost[data-act="memory-book"] .ic { color: var(--gold); }
+/* book-r2-7: «ⓘ كل واحد بيفتح نسخته» is a notice, not a reward: the second ink at 500 (it was bold gold-brown and
+   outweighed the author above it); the ⓘ keeps a lapis tint */
+.bookpage .bp-warn { color: var(--ink2); font-weight: 500; }
+.bookpage .bp-warn .ic { color: var(--lapis); }
+/* book-r2-8: in a portion's sheet «اعمل الأحد، ١٥ نوفمبر إجازة 🌴» runs the column's width, 48px like «عدّل الخطة» above
+   it (it was a narrower centred pill that broke the column's edges) */
+/* book-r3-4 (round 3, judges): the full-width button read as the sheet's main action; it is a centred pill as wide as
+   its words, 44px, with its edge and the lip (a rare action under «عدّل الخطة») */
+.ws-s .off-row > .btn { flex: none; max-width: 100%; min-height: 44px; padding-inline: 18px; border-radius: 99px; box-shadow: var(--lip); white-space: normal; }
+/* book-r2-11: on today's gold tile the «خلّصوه من الحلقة» line is a deep jade with a light rim (the jade was about
+   1.7:1 on the gold); on a late (red) tile it is white, as on a done one */
+.wcal .wc-c.cur .wc-f { background: color-mix(in srgb, var(--jade) 62%, #000); box-shadow: 0 0 0 1px rgb(255 255 255 / .55); }
+.wcal .wc-c.cur.late .wc-f { background: rgb(255 255 255 / .75); box-shadow: none; }
+/* book-r4-2 (judges, neon): what a portion covers: a section (●) sits 14px in under its chapter (◆), and the levels
+   under it step in by the same 14px (they sat flush with the chapter) */
+.hd-cov .hd-cr.l2 { padding-inline-start: 16px; }
+.hd-cov .hd-cr.l3 { padding-inline-start: 30px; }
+.hd-cov .hd-cr.l4 { padding-inline-start: 44px; }
+/* book-r4-3 (judges, neon): the «خلّصوه من الحلقة» line has its track the tile's width (the tile's own ink, faint), so
+   a short line reads as a share, not a stray dot; on the gold today tile the line is white like on a green one (the
+   deep jade on gold was muddy) */
+.wcal .wc-c:has(> .wc-f)::before { content: ''; position: absolute; bottom: 4px; inset-inline: 6px; height: 4px; border-radius: 2px; background: currentColor; opacity: .2; }
+.wcal .wc-c.cur .wc-f { background: #fff; box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold-ink) 35%, transparent); }
+/* book-r4-5 (judges, neon): «ابعت نسخة»: the four format tiles and the «مين وإيه؟» row are things to press: the pressed
+   lip under each (lapis under the chosen tile), edges and coloured icons kept */
+.ex-fmt { box-shadow: 0 3px 0 var(--line); }
+.ex-fmt.on { box-shadow: 0 3px 0 color-mix(in srgb, var(--lapis) 55%, var(--line)); }
+.ex-more { box-shadow: var(--lip); }
+/* book-r4-6 (judges, neon): «هيتصدّر ٦ ملاحظات» is a note on the button under it: 500 weight in the second ink (it was
+   bold black, as loud as the title) */
+.ex-count { font-weight: 500; color: var(--ink2); }
+/* book-r4-8 (judges, neon): dark: the tabs' counts («١٦», «٨») a step lighter on a lighter pill (about 3.5:1 before) */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .bp-tabrow .tab small { background: var(--line); color: var(--ink2); } }
+:root[data-theme="dark"] .bp-tabrow .tab small { background: var(--line); color: var(--ink2); }
+/* book-r2-4: «مفيش خطة لسه» in an outlined card under the tabs (no shadow: the book's card above keeps it), a soft gold star */
+.plan-none { padding: 0; }
+.plan-none > .empty { padding: 24px 16px; }
+.plan-none .star8.faint { --c: color-mix(in srgb, var(--gold) 45%, var(--card)); }
 /* ---- climb 53: the book page's top (c53-T*) ---- */
 /* c53-T1: the card's rhythm (owner, 2026-12-08: no progress bar on the card; the foot under the buttons is the time
    left, the forecast and «مين وصل فين ‹») */
@@ -5564,6 +5885,11 @@ button.wm-c:hover { border-color: var(--line); }
 .rc-key { display: block; line-height: 21px; text-wrap: balance; }
 .rc-key > span { display: inline-flex; vertical-align: top; min-height: 21px; margin-inline-end: 9px; white-space: nowrap; }
 .rc-key > span:last-child { margin-inline-end: 0; }
+/* book-r3-3 (round 3, judges): «مين وصل فين» (the sheet) › «الأوراد كلها»'s key wrapped 4 + 2 with holes: on a phone
+   three equal columns (3 × 2, the marks under each other), on one row where the sheet is wide enough */
+.race.rc-sheet .rc-key { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 10px; justify-content: stretch; }
+.race.rc-sheet .rc-key > span { margin: 0; min-width: 0; white-space: nowrap; }
+@media (min-width: 560px) { .race.rc-sheet .rc-key { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: max-content; gap: 2px 14px; justify-content: start; } }
 /* c53-T22: «مين وصل فين» › «الورد ٥»: the button beside each of the others says what it sends, one icon for one meaning:
    «👏 شجّع» (gold) for anyone on track or done, «✋ فكّر» (blue) for someone behind; one sent today is «✓ اتبعت» on a
    filled tint of its colour, with no lip. An edged pill, 36px seen and 44px to the finger; the column is as wide as its
@@ -5620,7 +5946,8 @@ button.wm-c:hover { border-color: var(--line); }
 .plan-facts .plan-cu { flex-basis: 100%; font-size: 13px; }
 .plan-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .plan-tools .btn.sm { flex: none; min-height: 44px; padding-block: 0; }
-.bookpage .plan-tools .wc-off-h { flex: 1 1 0; min-width: 0; margin: 0; font-size: 13px; line-height: 1.35; color: var(--ink3); white-space: normal; }
+/* book-r3-1 (judges): the day-off hint is back right under the key it explains (it read as «عدّل الخطة»'s caption) */
+.bookpage .wc-key + .wc-off-h { margin: 6px 2px 0; font-size: 13px; line-height: 1.35; color: var(--ink3); white-space: normal; overflow: visible; }
 /* [P9] the weekday heads over the calendar: 12px (the floor), wide enough for English «Sa Su Mo …» */
 .bookpage .wc-h { font-size: 12px; }
 /* [P10] the portion sheet's head is one row: «الورد ٥» (the title), its pages in ink and its day in the page's own
@@ -5703,9 +6030,9 @@ button.wm-c:hover { border-color: var(--line); }
 .ws-s > .sh-head > .ib .ic { width: 18px; height: 18px; }
 .wsheet .ws-more summary { box-shadow: 0 1px 0 var(--line); }
 /* [T24] the book page's other sheets («مين وصل فين», «الصورة دي عن إيه؟») close on the same quiet round × */
-.race-sh > .sh-head > .ib, .plk-sheet > .sh-head > .ib { position: relative; width: 36px; height: 36px; border-radius: 50%; background: var(--bg2); color: var(--ink2); }
-.race-sh > .sh-head > .ib::after, .plk-sheet > .sh-head > .ib::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
-.race-sh > .sh-head > .ib .ic, .plk-sheet > .sh-head > .ib .ic { width: 18px; height: 18px; }
+.race-sh > .sh-head > .ib, .plk-sheet > .sh-head > .ib, .ex-sheet > .sh-head > .ib { position: relative; width: 36px; height: 36px; border-radius: 50%; background: var(--bg2); color: var(--ink2); }
+.race-sh > .sh-head > .ib::after, .plk-sheet > .sh-head > .ib::after, .ex-sheet > .sh-head > .ib::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
+.race-sh > .sh-head > .ib .ic, .plk-sheet > .sh-head > .ib .ic, .ex-sheet > .sh-head > .ib .ic { width: 18px; height: 18px; }
 /* [P13] dark: the calendar's days to come and the key's «قريت جزء» swatch stood about 1.3:1 off the page; their fill
    rises to the dark --line and their edge a step above it, so each tile is a visible object */
 @media (prefers-color-scheme: dark) {
@@ -5734,6 +6061,11 @@ button.wm-c:hover { border-color: var(--line); }
    edge, the lip, the pills and the 44px ⋯ stay, and the fifth member comes into view above the tab bar */
 .circle-body.seg-members .members li > button { min-height: 58px; padding-block: 5px; }
 .circle-body.seg-members .members li > button > span > b { line-height: 1.3; }
+/* circle-r2-10: the whole row is the button, so its ⋯ is a mark, not a target: a 34px edged round tile (it was 44px,
+   as big as the face, five times down the list); the card around the rows keeps 12px at its sides (was 18) */
+/* circle-r3-3: ⋯ is 38px to the eye (it read as 34px); the whole row is the button, so the finger has 60px */
+.circle-body.seg-members .members li > button > .ic:last-child { width: 38px; height: 38px; padding: 9px; }
+.circle-body.seg-members .card.members { padding-inline: 12px; }
 .circle-body.seg-members .members small.mem-st { margin-top: 2px; }
 .circle-body.seg-members .mpill { height: 22px; }
 /* circle-r7-6: the circle's header, tabs and content 10px apart (were 14px); the header's lines and buttons are as
@@ -5829,6 +6161,10 @@ button.wm-c:hover { border-color: var(--line); }
 .books .rcard > .ic.rc-go { position: absolute; top: 22px; inset-inline-end: 12px; width: 18px; height: 18px; color: var(--ink3); stroke-width: 2.2; pointer-events: none; }
 :root[dir="rtl"] .books .rcard > .ic.rc-go { transform: scaleX(-1); }
 .books .rcard:has(> .rc-go) .rc-b > .t-title { padding-inline-end: 24px; }
+/* books-r2-1: the title is dir="auto", so «inline-end» followed the title's own direction: an Arabic title in the
+   English app got its 24px on the left and started inside the column. The room is kept on the UI's end side. */
+:root[dir="ltr"] .books .rcard:has(> .rc-go) .rc-b > .t-title { padding-inline: 0; padding-right: 24px; }
+:root[dir="rtl"] .books .rcard:has(> .rc-go) .rc-b > .t-title { padding-inline: 0; padding-left: 24px; }
 /* shelf-r7-4: a shelf book's sheet: the cover 86px wide (about 129px tall, the height of the title, author, stars and
    chips beside it; at 110px a 45px hole was left under them); a book read with the circle carries the list's gold
    👥 badge (24px) on the cover's lower corner */
@@ -5982,6 +6318,49 @@ button.wm-c:hover { border-color: var(--line); }
    so it reads as a button; its quiet look and the blue one once the name changes stay as settings-r7-1 made them */
 :root .settings-page .set-account .set-save.off, :root:not([data-theme="light"]) .settings-page .set-account .set-save.off { box-shadow: 0 3px 0 var(--line); }
 :root .settings-page .set-account .set-save.off.done, :root:not([data-theme="light"]) .settings-page .set-account .set-save.off.done { box-shadow: 0 3px 0 color-mix(in srgb, var(--jade) 35%, var(--line)); }
+/* settings-r2-4: the reminder's hour is drawn as the other choosers (V.pick): a white edged button with a 2px lip,
+   bold words, the thin chevron; it stays a native select (the phone's own list); while the reminder is off it fades */
+.settings .rm-ctl select { -webkit-appearance: none; appearance: none; width: auto; min-height: 44px; padding: 4px 12px; padding-inline-end: 30px; border-radius: 12px; border: 1px solid var(--line); background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E") no-repeat; background-size: 16px; background-position: left 10px center; box-shadow: 0 2px 0 var(--line); font-weight: 700; font-size: var(--fs-sm); color: var(--ink); white-space: nowrap; }
+[dir="ltr"] .settings .rm-ctl select { background-position: right 10px center; }
+/* settings-fix-2: while the reminder is off the hour keeps its edge and lip and readable words (--ink2, ≥4.5:1); at
+   half opacity it was a pale ~2:1 blob that read as not settable at all. Only the weight drops a little */
+.settings .rm-ctl select:disabled { opacity: 1; color: var(--ink2); -webkit-text-fill-color: var(--ink2); border-color: var(--line); background-color: var(--card); box-shadow: var(--lip); font-weight: 600; }
+/* settings-r2-8: «احفظ» before any edit is plainly not ready: the third ink and the plain edge (it read as a button
+   waiting to be pressed); still a button with its edge and a 2px lip. Blue once the name changes, as before */
+:root .settings-page .set-account .set-save.off:not(.done), :root:not([data-theme="light"]) .settings-page .set-account .set-save.off:not(.done) { color: var(--ink3); border-color: var(--line); box-shadow: 0 2px 0 var(--line); }
+/* me-r2-1: the stats tiles' unit sits beside the number, a step down (the number keeps its 18px) */
+.mst-n .mst-v { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.mst-n .mst-v > b { flex: none; }
+.mst-n .mst-v > i { min-width: 0; font: 600 .78rem/1.2 var(--f-ui); font-style: normal; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mst-n.best .mst-v > i { color: var(--gold-t); }
+/* me-r2-1: the chart's scale («١٧ صفحة» on the top line) sits at the line's far end, quiet, away from the total above
+   the chart's start (it read as a second total) */
+.mst-chart > .mst-max { inset-inline: auto 0; font-weight: 400; font-size: .6875rem; }
+/* me-r2-2: an earned silver star is polished metal (a bright white-blue shine to a deep steel edge), not the grey
+   of a locked one; a locked star is flat: one even grey, no shine, its icon in the card's colour (star shape kept) */
+.badge8.tier2.got::before { background: linear-gradient(150deg, #f4f7fd, #c3cce0 42%, #8792b0 72%, #5d6884); }
+.badge8:not(.got), .bdg:not(.got) .badge8, .badge-collection .bdg:not(.got) .badge8, .bd-sheet .badge8:not(.got) { filter: none; opacity: 1; color: var(--card); }
+.badge8:not(.got)::before { background: color-mix(in srgb, var(--ink3) 38%, var(--card2)); }
+/* me-fix-1: earned tiles are the bright ones (the card's white, the edge); a locked one sits in the
+   recessed beige with its star a little faded (they were the other way round, so the locked looked brighter) */
+.badge-collection .bdg.got { background: var(--card); border-color: var(--line); }
+.badge-collection .bdg:not(.got) { background: var(--card2); border-color: var(--line); }
+.badge-collection .bdg:not(.got) .badge8 { opacity: .78; }
+/* me-r2-4: the taste rows' ٪ sits in one fixed end column, so every bar starts and ends at the same x; the line under
+   the rows keeps 10px from them and the rows' inner edge */
+.wm-row .wm-pct { flex: none; min-width: 3.2em; text-align: end; }
+.wm-taste .wm-rest { margin: 10px 4px 0; }
+/* me-r2-6: one search box look: the notebook's box is the white edged pill of «مكتبتي» and «كتبنا» (it was a beige
+   rectangle like the segment's track, read as not for typing) */
+.qn-tools .qn-search { min-height: 44px; padding-inline: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 99px; }
+.qn-tools .qn-search:focus-within { border-color: var(--lapis); }
+.qn-tools .qn-search input#qn-q { text-overflow: ellipsis; }
+/* me-r2-7: a shelf book's sheet: my own rating under the title is the sheet's largest stars (18px), not the smallest
+   (14px under friends' 16px) */
+.sd .sd-info > .stars { font-size: 18px; gap: 2px; margin-top: 2px; }
+/* me-r2-11: in dark, a day with no reading keeps a visible 2px stub on the chart's base (it melted into the line) */
+:root[data-theme="dark"] .mst-bar.zero:not(.on) i { background: color-mix(in srgb, var(--ink3) 60%, var(--card)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mst-bar.zero:not(.on) i { background: color-mix(in srgb, var(--ink3) 60%, var(--card)); } }
 /* today-o-1 (owner): the quests sheet's top row: «مهام النهارده» with its yellow «٢ من ٣» pill, then the quiet
    «بتتجدد بعد ١٤ ساعة» beside ✕ (moved there by questsHead in v-home.js); the card's own header row is not shown */
 .sh-body > .card.quests > header { display: none; }
@@ -5994,8 +6373,238 @@ button.wm-c:hover { border-color: var(--line); }
    with no scroll timelines keep the trailing fade */
 @keyframes x-fade40 { 0% { --fade-s: 0px; --fade-e: 40px; } 6% { --fade-s: 40px; } 94% { --fade-e: 40px; } 100% { --fade-s: 40px; --fade-e: 0px; } }
 #screen .notes-bar .notes-k { margin-left: calc(-1 * var(--gut-l)); margin-right: calc(-1 * var(--gut-r)); padding-left: var(--gut-l); padding-right: var(--gut-r); }
-@supports (animation-timeline: scroll()) { #screen :is(.notes-bar .notes-k, .ptab .ptab-chips) { animation-name: x-fade40; } }
-@supports not (animation-timeline: scroll()) { #screen :is(.notes-bar .notes-k, .ptab .ptab-chips) { --fade-e: 40px; } }
+@supports (animation-timeline: scroll()) { #screen .notes-bar .notes-k { animation-name: x-fade40; } }
+@supports not (animation-timeline: scroll()) { #screen .notes-bar .notes-k { --fade-e: 40px; } }
+/* circle-r2-9: the news filter's two sliding rows (kinds, «من:» people) do the same: out to the screen's edge, a 40px
+   fade where more chips are; the people's row had no fade at all and cut a tile in half */
+#screen :is(.feed-k, .feed-u) { margin-left: calc(-1 * var(--gut-l)); margin-right: calc(-1 * var(--gut-r)); padding-left: var(--gut-l); padding-right: var(--gut-r); }
+#screen .feed-u { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); }
+[dir="rtl"] #screen .feed-u { -webkit-mask-image: linear-gradient(to left, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); mask-image: linear-gradient(to left, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); }
+@supports (animation-timeline: scroll()) { #screen :is(.feed-k, .feed-u) { animation: x-fade40 linear both; animation-timeline: scroll(self inline); } }
+@supports not (animation-timeline: scroll()) { #screen :is(.feed-k, .feed-u) { --fade-e: 40px; } }
+/* book-r3-o2 (owner, round 3): one filter bar everywhere (V.filterBar; the book's notes tab is the model, the circle's
+   news and the «الصور» tab use it too): a 44px search pill (with «＋» beside it on the pictures), the kind chips with
+   counts sliding out to the screen's edge, then the menu pills (edged, the card's surface, 36px to the eye and 44px to
+   the finger, a ⌄ at the end; the first on the start side, «بالصفحة» on the end side) */
+.fbar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; min-width: 0; }
+.fbar-top { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.fbar-q { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; padding-inline: 14px; border: 1px solid var(--line); border-radius: 99px; background: var(--card); color: var(--ink3); }
+.fbar-q > .ic { width: 18px; height: 18px; flex: none; }
+.fbar-q:focus-within { border-color: var(--lapis); }
+.fbar-q input.fbar-in:not(#_), .fbar-q input.fbar-in:not(#_):focus { flex: 1; min-width: 0; width: auto; min-height: 0; padding: 10px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: none; color: var(--ink); font: inherit; text-overflow: ellipsis; }
+.fbar > .kfs { flex: none; }
+.fbar > .kfs .chip { flex: none; }
+#screen .fbar > .kfs { margin-left: calc(-1 * var(--gut-l)); margin-right: calc(-1 * var(--gut-r)); padding-left: var(--gut-l); padding-right: var(--gut-r); scrollbar-width: none; }
+#screen .fbar > .kfs::-webkit-scrollbar { display: none; }
+@supports (animation-timeline: scroll()) { #screen .fbar > .kfs { animation: x-fade40 linear both; animation-timeline: scroll(self inline); } }
+@supports not (animation-timeline: scroll()) { #screen .fbar > .kfs { --fade-e: 40px; } }
+.fbar-sub { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-width: 0; }
+.fbar-sub .fbar-pick { position: relative; flex: 0 1 auto; min-width: 0; min-height: 36px; padding: 0 12px; gap: 6px; border-width: 1px; border-color: var(--line); background: var(--card); color: var(--ink2); font-weight: 600; }
+.fbar-sub .fbar-pick::after { content: ""; position: absolute; inset: -4px 0; }
+.fbar-sub .fbar-pick .ic { width: 16px; height: 16px; color: var(--ink3); flex: none; }
+.fbar-sub .fbar-pick > .ic:last-child { width: 14px; height: 14px; margin-inline-start: -2px; }
+.fbar-sub .fbar-pick > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.fbar-sub .fbar-pick > .av { flex: none; }
+.fbar-sub .fbar-pick.set { border-color: var(--ink3); color: var(--ink); }
+.fbar-sub .fbar-pick.set .ic { color: var(--ink2); }
+.fbar-sub .notes-sort { flex: none; margin-inline-start: auto; }
+.notes-list { display: contents; }
+/* circle-r3-o1: the news' «كل الناس» menu: each member's face beside the name */
+.menu .mi.news-who-mi > span { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.feed > .fbar { margin: 0 0 12px; }
+/* circle-r4-1: the news' «كل الناس ⌄» sits on the search row, 8px from the box (two rows of filters, not three): the
+   same edged pill, as tall as the box (44px), up to 45% of the row (a long name ellipsized) */
+.news-bar > .fbar-top > .fbar-pick { position: relative; flex: 0 1 auto; max-width: 45%; min-width: 0; min-height: 44px; padding: 0 12px; gap: 6px; border-width: 1px; border-color: var(--line); background: var(--card); color: var(--ink2); font-weight: 600; }
+.news-bar > .fbar-top > .fbar-pick .ic { width: 16px; height: 16px; color: var(--ink3); flex: none; }
+.news-bar > .fbar-top > .fbar-pick > .ic:last-child { width: 14px; height: 14px; margin-inline-start: -2px; }
+.news-bar > .fbar-top > .fbar-pick > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.news-bar > .fbar-top > .fbar-pick > .av { flex: none; }
+.news-bar > .fbar-top > .fbar-pick.set { border-color: var(--ink3); color: var(--ink); }
+.news-bar > .fbar-top > .fbar-pick.set .ic { color: var(--ink2); }
+/* the kind chips under it: a 24px fade where more chips are (40px washed out the count of the last chip in view) */
+@keyframes x-fade24 { 0% { --fade-s: 0px; --fade-e: 24px; } 6% { --fade-s: 24px; } 94% { --fade-e: 24px; } 100% { --fade-s: 24px; --fade-e: 0px; } }
+@supports (animation-timeline: scroll()) { #screen .news-bar > .kfs { animation-name: x-fade24; } }
+@supports not (animation-timeline: scroll()) { #screen .news-bar > .kfs { --fade-e: 24px; } }
+/* books-r3-o1 (owner, round 3: «الكروت طويلة»): «كتبنا»'s cards are compact. A reading card: a 46px cover (was 64,
+   about 96px tall, taller than the three lines beside it, so the card ran ~140px with a gap under the bar), 10px
+   padding, the 17px title; ~92px a card. Up next and finished rows: a 40px cover (was 46) and 8px padding. Same card,
+   edge, lip and shadow; the ‹ follows the title's line. */
+.books .rcard:not(.rc-sm):not(.lib-first) { padding: 10px 12px; gap: 12px; }
+.books .rcard:not(.rc-sm):not(.lib-first) > .cover { width: 46px; margin-top: 2px; }
+.books .rcard:not(.rc-sm):not(.lib-first) .rc-b { gap: 1px; }
+.books .rcard:not(.rc-sm):not(.lib-first) .rc-b .t-title { font-size: var(--fs-lg); }
+.books .rcard:not(.rc-sm):not(.lib-first) .rc-p { margin-top: 3px; }
+.books .rcard:not(.rc-sm):not(.lib-first) .t-live { margin-top: 2px; }
+.books .rcard > .ic.rc-go { top: 14px; }
+.books .rcard.rc-sm { padding: 8px 12px; }
+.books .rcard.rc-sm > .cover { width: 40px; }
+.books .rcards { gap: 8px; }
+/* ==== ui-text r4: «كتبنا» (books-r4-N) ==== */
+/* books-r4-2 (judges: fable, neon): the search's «في الفهارس»: each book's name in the book face like its card above
+   (it was the UI's bold), and a heading under a chapter steps in 16px a level (they were flush) */
+.lib-hds header b { font: 700 var(--fs-lg)/1.35 var(--f-book); }
+.lib-hd.l2 { padding-inline-start: 20px; }
+.lib-hd.l3 { padding-inline-start: 36px; }
+.lib-hd.l4 { padding-inline-start: 52px; }
+/* books-r4-3 (judges: opus): a row's end fact («لسه مفيش خطة», «يبدأ …», «قريت ٤٠٪») is a quiet note: 13px regular in
+   the second ink (it was bold and weighed like the title); the green «✓ ٢٥ أكتوبر» keeps its weight */
+.rcard.rc-sm > .rc-end:not(.rc-done) { font-weight: 400; }
+/* books-r4-5 (judges: opus): «كتبنا»'s sections sit closer: ~24px from a card to the next heading (was ~35 with the
+   heading's leading), 12px from a heading to its card */
+.books .lib-sec { margin-bottom: 20px; }
+.books .lib-sec h2 { line-height: 1.25; margin-bottom: 12px; }
+/* books-fix-1 (round 5, judges): an up-next or finished card opens its book too, so it has the same quiet 18px ‹ at
+   its end, after the row's fact and centred on the cover (in the row, not over the fact); mirrored in English */
+.books .rcard.rc-sm > .ic.rc-go { position: static; flex: none; align-self: center; margin-inline-start: -4px; }
+:root[dir] .books .rcard.rc-sm:has(> .rc-go) .rc-b > .t-title { padding: 0; }
+/* ---- ui-text r3: «أنا», the shelf and Settings (me-r3-N, settings-r3-N) ---- */
+/* me-r3-2: a unit is a quiet word beside its number: regular weight, a step smaller, the second ink (it was as heavy
+   as the number) — the stats card's four tiles and the three tiles over it */
+.mst-n .mst-v > i { font-weight: 400; font-size: .75rem; }
+.stat-tiles .stile b .u, .stat-tiles.n3 .stile b .u { font-weight: 400; }
+/* me-r3-3: «أنا» fits the stats card whole on the first screen, under the notebook card. The three tiles were 98px
+   (a 30px icon tile on a row of its own): the number leads the tile on its own line, the coloured icon tile (22px,
+   same tint and edge) sits beside the label under it, ~62px a tile. The stats card's chart is 90px (was 120), its four
+   tiles 48px, the switches and the total a few px closer, and the cards keep 12px between them */
+.stat-tiles.n3 .stile { grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; row-gap: 2px; padding: 8px 10px; }
+.stat-tiles.n3 .stile > b { grid-row: 1; grid-column: 1 / -1; }
+.stat-tiles.n3 .st-ic { grid-row: 2; grid-column: 1; width: 22px; height: 22px; border-radius: 7px; margin: 0; }
+.stat-tiles.n3 .stile .st-ic .ic { width: 13px; height: 13px; }
+.stat-tiles.n3 .stile > small { grid-row: 2; grid-column: 2; }
+.profile .mst, .profile .qn-entry { margin-bottom: 12px; }
+.profile .qn-entry { padding-block: 12px; }
+.mst-chart { height: 90px; }
+.mst-sub { margin-bottom: 6px; }
+.mst-read { margin: 0 0 4px; }
+.mst-nums { margin-top: 12px; }
+.mst-n { min-height: 48px; padding-block: 5px; }
+/* me-r3-4: an earned silver star is deeper: a steel-blue body to a dark slate edge (its pale top half lost the white
+   icon, about 2:1), and its icon has a thin dark shadow so it reads on the shine */
+.badge8.tier2.got::before { background: linear-gradient(150deg, #e3e8f2, #a6b0c6 38%, #6f7a96 68%, #48526c); }
+.badge8.tier2.got .ic { filter: drop-shadow(0 1px 0 rgb(40 48 68 / .55)); }
+/* me-r3-8: the notebook by book, with one or two books: «آخر اللي كتبته» heads the three newest notes under the rows
+   (a 15px / 700 head in the second ink, 20px under the rows) */
+.quotes-page .qn-recent-h { margin: 20px 4px 8px; font: 700 var(--fs-body)/1.3 var(--f-ui); color: var(--ink2); }
+/* ui-text r3 fix: the browser's scroll anchoring followed one of those cards into «الكل»'s long list on a switch of
+   view and jumped the page thousands of pixels down (the next 60 came in at once): the notebook never anchors */
+.quotes-page { overflow-anchor: none; }
+/* me-r3-9: the badge sheet: a locked level's holders: up to two faces and their name (or «٢ من الحلقة») in small
+   second ink, on one line at the title row's end */
+.bd-name .bd-who.bd-who-end small { margin-inline-start: 4px; font-size: var(--fs-cap); color: var(--ink2); white-space: nowrap; }
+/* me-r3-6: dark: the stats chart's dates and its scale take the second ink (the third read dim on the dark card) */
+:root[data-theme="dark"] .mst-axis, :root[data-theme="dark"] .mst-chart > .mst-max { color: var(--ink2); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mst-axis, :root:not([data-theme="light"]) .mst-chart > .mst-max { color: var(--ink2); } }
+/* me-r3-7: «مكتبتي»'s header: ⋯ is the same 44px rounded-square tile as the blue «+» beside it (a circle beside a
+   square), with the edge and a 2px lip; both centred on the title's line */
+.shelfpage > .shelf-head > .row-btns { align-items: center; gap: 8px; }
+.shelfpage > .shelf-head .ib.round[data-act="shelf-more"] { border-radius: 14px; box-shadow: 0 2px 0 var(--line); }
+.shelfpage > .shelf-head .ib.round[data-act="shelf-more"]::after { border-radius: 14px; }
+.shelfpage > .shelf-head .ib.round[data-act="shelf-more"]:active { transform: translateY(2px); box-shadow: none; }
+/* me-r3-5: «مكتبتي»: a book read with the circle keeps its ★ row on the same line as every other spine's (the gold
+   seal under it pushed it ~14px up): the seal sits above the stars, 4px over them */
+.bookshelf .sp-t { order: 0; }
+.bookshelf .sp-tg { order: 1; margin-bottom: 4px; }
+.bookshelf .sp-r { order: 2; }
+/* settings-r3-2: the daily reminder's hour box is capped (82px; the widest hour set its width, 94px, and pushed
+   «تذكير يومي بالورد» onto two lines): 8px words padding, the chevron 14px, 6px from the edge */
+.settings .set-rem-row .rm-ctl { gap: 8px; flex: none; }
+.settings .set-rem-row .rm-ctl select { width: 82px; max-width: 82px; padding-inline: 8px 24px; background-size: 14px; background-position: left 6px center; text-overflow: clip; }
+[dir="ltr"] .settings .set-rem-row .rm-ctl select { width: 92px; max-width: 92px; background-position: right 6px center; }
+/* settings-r3-1: «احفظ» while the name is the saved one rests flat: no lip, the card's surface, its edge and the third
+   ink (it still read as ready to press); the blue button with the lip once the name differs, the green ✓ after a save */
+:root .settings-page .set-account .set-save.off:not(.done), :root:not([data-theme="light"]) .settings-page .set-account .set-save.off:not(.done) { box-shadow: none; background: var(--card2); border-color: var(--line); color: var(--ink3); cursor: default; }
+/* settings-r3-5: a row's «؟» is a visible little button: 28px (was 24), the card's surface, a 1px lapis-tinted edge,
+   «؟» in lapis; its finger area stays 44px (::after) */
+.set-q, .set-q > i { width: 28px; height: 28px; }
+.set-q > i { background: var(--card); border-color: color-mix(in srgb, var(--lapis) 35%, var(--line)); color: var(--lapis); font-size: 15px; }
+.set-q::after { inset: -8px; }
+/* settings-r3-6: «صفحة الكتاب»: the «وقفت هنا» sub-card (dot count, line colour) is inset evenly: it spans the row
+   above it edge to edge (it started 46px in on the start side only, under the icon tile, and ran to the end edge) */
+.settings .set-row.sub { margin-inline: 0; }
+/* settings-r3-7: the labels over the book page's cards («وقفت هنا», «بالعرض») read as section heads, not captions:
+   15px, 700, the second ink */
+.settings-page .set-part { font: 700 var(--fs-body)/1.3 var(--f-ui); color: var(--ink2); }
+/* settings-r3-8: dark: the groups' current values and chevrons on the main page take the second ink (a step lighter) */
+:root[data-theme="dark"] .set-nav small, :root[data-theme="dark"] .set-nav .set-go { color: var(--ink2); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .set-nav small, :root:not([data-theme="light"]) .set-nav .set-go { color: var(--ink2); } }
+/* today-r4-3: the book bar under the read button: an 8px track (was 14) and a lighter fill, 70% lapis on the card, so
+   the button stays the card's only solid blue (two solid blue blocks one under the other); jade once read whole. The
+   tile keeps its height: 15px over the track and 11px under it, so my face and its ring clear the tile's edge and the
+   row under it as before */
+.hero .wbar .wb-track { height: 8px; }
+.hero .wbar .wb-fill { min-width: 8px; }
+.hero .wbar:not(.full) .wb-fill { background: color-mix(in srgb, var(--lapis) 70%, var(--card)); }
+.hero > .wbar { padding-top: 15px; gap: 11px; }
+/* today-r4-4: a face beside mine sits only as far out as the bar's code says (--g: up to 40% of it under my face),
+   not a whole face away; mine stays on top */
+.wbar .wb-o.with-me { translate: calc(100% + var(--g, 21px)) -50%; }
+.wbar .wb-o.with-me.ahead { translate: calc(-1 * var(--g, 21px)) -50%; }
+[dir="ltr"] .wbar .wb-o.with-me { translate: calc(-100% - var(--g, 21px)) -50%; }
+[dir="ltr"] .wbar .wb-o.with-me.ahead { translate: var(--g, 21px) -50%; }
+/* today-fix-2: the book bar's fill is the race rows' lapis again (r4's 70% mix read pale, muddy in dark; the dark
+   theme's --lapis is its full-strength light lapis) on a 10px track (r4: 8px); the tile keeps its height (14 + 10 + 10
+   = r4's 15 + 8 + 11), so my face and its ring still clear the tile's edge and the row under it */
+.hero .wbar .wb-track { height: 10px; }
+.hero .wbar .wb-fill { min-width: 10px; }
+.hero .wbar:not(.full) .wb-fill { background: var(--lapis); }
+.hero > .wbar { padding-top: 14px; gap: 10px; }
+/* today-r4-8: «الجديد ليك»: «و» between two bold names sits a little apart from the first (they ran together), and a
+   short book title stays whole on one line («رحلة في / عالم الكتب» broke inside its «») */
+.inbox .ib-and { margin-inline-start: .14em; }
+.inbox .ib-bt { white-space: nowrap; }
+/* today-r4-10: dark: Today's main card keeps its lead where its shadow is lost: a lighter edge (#3e4454, the cards
+   under it keep --line #343946); the covers on Today are dimmed a little (a pale cover was the brightest thing on the
+   screen, brighter than the read button) */
+:root[data-theme="dark"] .card.hero { border-color: #3e4454; }
+:root[data-theme="dark"] .home .cover img, :root[data-theme="dark"] .home .cover.gen { filter: brightness(.86); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .card.hero { border-color: #3e4454; }
+  :root:not([data-theme="light"]) .home .cover img, :root:not([data-theme="light"]) .home .cover.gen { filter: brightness(.86); }
+}
+/* ---- ui-text r4: «أنا», the shelf and Settings (me-r4-N, settings-r4-N) ---- */
+/* me-r4-1: the badge sheet: the level being worked on says «٢٠ من ٣٠ يوم» beside its bar; the column is wide enough for
+   it, so every bar of the sheet still ends in one place */
+.bd-sheet .bd-prog small { min-width: 8.5em; }
+/* me-r4-2: «الأوسمة»: a 22px gold medal (the badges' 8-point star) leads the title, as the chart and people icons lead
+   their cards; the «١٨ من ٩٧» count is gold-tinted with a gold edge (badges are rewards: gold) */
+.sec-h h2 .bdg-h-ic { margin-inline-end: 8px; vertical-align: -3px; }
+.sec-h .cnt.bdg-cnt { background: var(--gold-s); color: var(--gold-t); border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); }
+/* me-r4-3: the notebook's ⋯ is the shelf's: a 44px rounded-square tile with its edge and a 2px lip (it was a flat circle) */
+.qn-head .ib.round[data-act="qn-menu"] { border-radius: 14px; box-shadow: 0 2px 0 var(--line); }
+.qn-head .ib.round[data-act="qn-menu"]::after { border-radius: 14px; }
+.qn-head .ib.round[data-act="qn-menu"]:active { transform: translateY(2px); box-shadow: none; }
+/* me-r4-6: «مكتبتي»'s blue «＋» carries «ضيف كتاب» on phones too (from 340px; a bare «＋» under that); the empty shelf's
+   quiet white one stays a 44px «＋» tile at every width (the body's «ضيف كتب قريتها» says it) */
+@media (min-width: 340px) and (max-width: 399px) {
+  .shelf-head .lib-add:not(.quiet) { width: auto; padding-inline: .85em; }
+  .shelf-head .lib-add:not(.quiet) .lib-add-w { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+}
+.shelf-head .lib-add.quiet { width: 44px; padding: 0; }
+.shelf-head .lib-add.quiet .lib-add-w { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* settings-r4-1: «احفظ» while the name is the saved one: the card's white surface (the beige matched the name box and
+   read as a second field), its edge, no lip, the words at ~55% ink; the blue button with the lip once the name differs */
+:root .settings-page .set-account .set-save.off:not(.done), :root:not([data-theme="light"]) .settings-page .set-account .set-save.off:not(.done) { background: var(--card); color: color-mix(in srgb, var(--ink) 55%, var(--card)); }
+/* settings-r4-2: the name box's pencil sits at the end of the interface's line (the right in English, the left in
+   Arabic), whatever the name's own direction (it stayed on the left in English); the room for it is on that same
+   physical side, so a name written either way never runs under it */
+:root[dir="ltr"] .settings-page .set-account .set-nick-ic { inset-inline: auto; left: auto; right: 12px; }
+:root[dir="rtl"] .settings-page .set-account .set-nick-ic { inset-inline: auto; right: auto; left: 12px; }
+:root[dir="ltr"] .settings-page .set-account .set-nick input { padding-left: .8em; padding-right: 38px; }
+:root[dir="rtl"] .settings-page .set-account .set-nick input { padding-right: .8em; padding-left: 38px; }
+/* settings-r4-3: a row's «؟» keeps its edged 28px disc and 44px finger area; its glyph is the second ink at rest (two
+   blue things on a row: the «؟» and the switch), lapis while pressed or focused */
+.set-q > i { color: var(--ink2); transition: color .15s, border-color .15s; }
+.set-q:active > i, .set-q:focus-visible > i { color: var(--lapis); border-color: var(--lapis); }
+/* settings-r4-8: «صفحة الكتاب»: the «النقط» panel keeps its full width, its labels («عدد النقط», «لون الخط») start on the
+   parent's label column (the 34px icon tile + 12px); the colour tray is the white edged surface the «١٢» picker beside
+   it has (it was beige on the beige panel) */
+.settings-page .set-group > .set-row.sub { padding-inline-start: 45px; }
+.settings .set-row.sub .seg.swatches { background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+/* me-r4-7: the stats card's four tiles: the one that opens something («أحسن يوم ›») is a white button with its edge,
+   lip and chevron; the three passive ones keep the beige tile with its edge and no lip (all four looked alike). The
+   busiest day's word («السبت») is a step under the numbers (an Arabic word in the display face read heavier) */
+.mst-n.best { background: var(--card); }
+.mst-n[data-k="wday"] > b { font-size: 1rem; }
 </style>
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="ink.css">

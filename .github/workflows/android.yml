@@ -172,7 +172,9 @@ jobs:
           # app can show everything someone missed since their own build.
           prev=$(git rev-parse -q --verify "refs/tags/$tag^{commit}" || true)
           range=$([ -n "$prev" ] && echo "$prev..$GITHUB_SHA" || echo "$GITHUB_SHA~1..$GITHUB_SHA")
-          new=$(git log --format=%B "$range" | sed -n 's/^Whats-New: *//p' | awk -v b="$BUILD" -F ' [|][|] ' 'NF { gsub(/[|]/, "/", $1); gsub(/[|]/, "/", $2); gsub(/[|]/, "/", $3); print b "|" $1 "|" ($2 == "" ? $1 : $2) ($3 == "" ? "" : "|" $3) }')
+          # --first-parent: a branch merged with a merge commit gives only that merge's own Whats-New lines (its commits
+          # may carry lines for changes later put back); commits pushed or fast-forwarded onto main count one by one.
+          new=$(git log --first-parent --format=%B "$range" | sed -n 's/^Whats-New: *//p' | awk -v b="$BUILD" -F ' [|][|] ' 'NF { gsub(/[|]/, "/", $1); gsub(/[|]/, "/", $2); gsub(/[|]/, "/", $3); print b "|" $1 "|" ($2 == "" ? $1 : $2) ($3 == "" ? "" : "|" $3) }')
           old=$(gh release view "$tag" --json body -q .body 2>/dev/null | sed -n '/^<!-- whats-new/,/^-->/p' | grep -E '^[0-9]+[|]' || true)
           news=$(printf '%s\n%s\n' "$new" "$old" | grep -E '^[0-9]+[|]' | head -40 || true)
           {

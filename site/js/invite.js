@@ -130,21 +130,24 @@
     ctx.textAlign = 'center';
     const disp = (px, w = 700) => `${w} ${px}px "Readex Pro", "Amiri", system-ui, sans-serif`;
     // the app's star and name
-    star(ctx, W / 2, 128, 50, gold);
+    // circle-r3-5: the heading block sits ~50px higher so the book's cover can be bigger (below)
+    star(ctx, W / 2, 112, 46, gold);
     ctx.fillStyle = ink;
     ctx.font = disp(46);
-    ctx.fillText(L('نقرأ سوا', 'Read Together'), W / 2, 232);
+    ctx.fillText(L('نقرأ سوا', 'Read Together'), W / 2, 206);
     // invitation
     ctx.font = disp(64);
     ctx.fillStyle = ink;
-    ctx.fillText(L('تعالى نقرأ سوا!', 'Come read with us!', 'تعالَ نقرأ معًا!'), W / 2, 336);
+    ctx.fillText(L('تعالى نقرأ سوا!', 'Come read with us!', 'تعالَ نقرأ معًا!'), W / 2, 298);
     ctx.font = disp(52, 600);
     ctx.fillStyle = lapis;
     const nameLines = wrap(ctx, `«${c.name || L('حلقة القراءة', 'Reading Circle')}»`, W - 200, 2);
-    nameLines.forEach((ln, i) => ctx.fillText(ln, W / 2, 414 + i * 62));
+    nameLines.forEach((ln, i) => ctx.fillText(ln, W / 2, 370 + i * 62));
     // the book we're reading: its cover (or a drawn one), then «بنقرأ دلوقتي» and the title, all above the code pill
-    const y0 = 414 + (nameLines.length - 1) * 62 + 48;
-    const cw = 180, ch = 256, cx = W / 2 - cw / 2;
+    // circle-r3-5: the cover as big as the room above the pill allows (260×370 with a one-line circle name, ~72px in
+    // the sheet; it was 180×256, ~50px and nearly blank), with a thin edge
+    const y0 = 370 + (nameLines.length - 1) * 62 + 44;
+    const ch = Math.min(370, 870 - 90 - y0), cw = Math.round(ch * 0.703), cx = W / 2 - cw / 2;
     if (book) {
       const img = await loadImg(book.cover);
       ctx.save();
@@ -165,12 +168,16 @@
         wrap(ctx, book.title, cw - 28, 4).forEach((ln, i) => ctx.fillText(ln, W / 2, y0 + 60 + i * 32));
       }
       ctx.restore();
+      ctx.strokeStyle = 'rgba(29,26,20,.18)';
+      ctx.lineWidth = 3;
+      roundRect(ctx, cx, y0, cw, ch, 10);
+      ctx.stroke();
       ctx.fillStyle = ink2;
       ctx.font = disp(30, 500);
-      ctx.fillText(forBook ? L('تعالى اقراه معانا', 'Read it with us', 'تعالَ اقرأه معنا') : L('بنقرأ دلوقتي', 'Reading now', 'نقرأ الآن'), W / 2, y0 + ch + 50);
+      ctx.fillText(forBook ? L('تعالى اقراه معانا', 'Read it with us', 'تعالَ اقرأه معنا') : L('بنقرأ دلوقتي', 'Reading now', 'نقرأ الآن'), W / 2, y0 + ch + 44);
       ctx.fillStyle = ink;
       ctx.font = disp(40);
-      wrap(ctx, book.title, W - 240, 1).forEach((ln) => ctx.fillText(ln, W / 2, y0 + ch + 100));
+      wrap(ctx, book.title, W - 240, 1).forEach((ln) => ctx.fillText(ln, W / 2, y0 + ch + 90));
     } else {
       ctx.fillStyle = ink2;
       ctx.font = disp(46, 500);
@@ -232,12 +239,12 @@
       cls: book ? 'inv-s inv-book' : 'inv-s',
       html: `<div class="inv-card" id="inv-card"><div class="inv-ph"></div></div>
         <p class="muted">${book
-          ? L(`ابعت الكارت واللينك. اللي يفتحه يدخل بإيميله، ينضم للحلقة ويفتح على ${esc(bt)} على طول.`, `Send the card and the link. Whoever opens it signs in with their email, joins the circle and lands right on “${esc(book.title)}”.`, `أرسل البطاقة والرابط. من يفتحه يدخل ببريده، وينضم إلى الحلقة ويفتح على ${esc(bt)} مباشرة.`)
-          : L('ابعت الكارت واللينك. اللي يفتحه يدخل بإيميله وينضم للحلقة على طول.', 'Send the card and the link. Whoever opens it signs in with their email and joins straight away.', 'أرسل البطاقة والرابط. من يفتحه يدخل ببريده وينضم إلى الحلقة مباشرة.')}</p>
+          ? L(`اللي يفتح اللينك يدخل الحلقة على ${esc(bt)} على طول.`, `Whoever opens the link joins and lands on “${esc(book.title)}”.`, `من يفتح الرابط يدخل الحلقة على ${esc(bt)} مباشرة.`)
+          : L('اللي يفتح اللينك يدخل الحلقة على طول.', 'Whoever opens the link joins straight away.', 'من يفتح الرابط يدخل الحلقة مباشرة.')}</p>
         <div class="row-btns foot"><button class="btn" data-share-card>${icon('share')}${L('ابعت الكارت واللينك', 'Send card and link', 'أرسل البطاقة والرابط')}</button>${navigator.share ? `<button class="btn ghost" data-share>${L('اللينك بس', 'Link only', 'الرابط فقط')}</button>` : ''}<button class="btn ghost" data-copy>${icon('copy')}${L('انسخ اللينك', 'Copy link', 'انسخ الرابط')}</button></div>
         <div class="inv-alt">
           <p class="inv-code"><span>${L('أو قولهم الكود', 'Or tell them the code', 'أو أخبرهم بالرمز')}</span><b class="code" dir="ltr">${esc(c.invite_code)}</b></p>
-          <code id="inv-url" dir="ltr">${esc(link)}</code>
+          <code id="inv-url" dir="ltr" hidden>${esc(link)}</code>
           ${canAdmin ? `<button class="lnk sm" data-reset>${L('اعمل لينك جديد (القديم يبطل)', 'Make a new link (the old one stops working)', 'أنشئ رابطًا جديدًا (يتوقف القديم)')}</button>` : ''}
         </div>`,
       onMount: (body) => {
@@ -267,7 +274,16 @@
             } catch (er) {}
           }
           if (e.target.closest('[data-copy]')) {
-            const ok = await U.copy(link, body.querySelector('#inv-url'));
+            const el = body.querySelector('#inv-url');
+            const ok = await U.copy(link, el);
+            // circle-fix-1: the raw link shows only when it couldn't be copied, selected to copy by hand
+            if (!ok && el) {
+              el.hidden = false;
+              const r = document.createRange();
+              r.selectNodeContents(el);
+              getSelection().removeAllRanges();
+              getSelection().addRange(r);
+            }
             U.toast(ok ? L('اتنسخ اللينك', 'Link copied', 'تم نسخ الرابط') : L('اختار اللينك وانسخه', 'Select the link to copy', 'حدّد الرابط وانسخه'));
           }
           if (e.target.closest('[data-reset]')) {

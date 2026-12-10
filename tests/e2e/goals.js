@@ -105,8 +105,14 @@ const lang = async (p, l) => {
   await T(200);
 };
 const go = (p, r, o) => p.evaluate(([r, o]) => window.A.V.go(r, o), [r, o || {}]).then(() => T(250));
-// book-r6-1: the card's line shows the pill; the day it ends is in the pill's toast (its data-say)
-const fcAll = (p) => p.evaluate(() => { const e = document.querySelector('.bp-fc'); const b = e && e.querySelector('[data-act="bp-fc"]'); return [(e ? e.innerText.replace(/\s+/g, ' ').trim() : ''), b ? b.dataset.say : ''].join(' | '); });
+// book-r3-o20 (owner, round 3): the book card has no forecast pill (`.bp-fc`) and no toast; the forecast itself
+// (G.forecast: the day and how it sits with the plan) is still worked out, for the catch-up line in «الأوراد»
+const noPill = async (p) => {
+  const c = await p.evaluate(() => { const e = document.querySelector('.bp-card'); return [!!document.querySelector('.bp-fc, [data-act="bp-fc"]'), e ? e.innerText.replace(/\s+/g, ' ').trim() : '']; });
+  assert(!c[0] && !/هتخلّصه|بدري|بعد آخر الخطة|ستنهيه|مبكرًا|Done on|early/.test(c[1]), 'a forecast on the book card: ' + c[1]);
+  return c[1];
+};
+const fcOf = (p, b) => p.evaluate((b) => { const { G, S, U } = window.A; const f = G.forecast(S.books.get(b)); return f ? { days: U.diffDays(U.today(), f.date), diff: f.diff } : null; }, b);
 const text = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(s)].map((e) => e.innerText.replace(/\s+/g, ' ').trim()).join(' | '), sel);
 /* Replace my reading days: {offset from today: pages}. */
 const setDays = (p, map, extra) =>
@@ -200,21 +206,19 @@ async function pickOpt(p, act, v) {
       await go(p, 'home');
       assert(!(await p.$('.hero .fcast')), 'a behind-the-plan forecast on the main card');
       await go(p, 'book-' + bookId);
-      const want = await p.evaluate(() => 'هتخلّصه ' + window.A.L.dayShort(window.A.U.addDays(window.A.U.today(), 24)));
-      const fc = await fcAll(p);
-      assert(fc.includes(want), 'forecast: ' + fc + ' / want ' + want);
-      // behind the plan: the pill is the day itself, its toast says how far past the plan's end (owner, 2026-12-08:
-      // «متأخر» is said once, in portions)
-      assert((await text(p, '.bp-fc')).includes(want), 'the day on the card pill: ' + (await text(p, '.bp-fc')));
-      assert(fc.includes('بعد آخر الخطة بـ٢٠ يوم') && !fc.includes('متأخر') && !fc.includes('تلحقك'), 'compare: ' + fc);
+      // the forecast: 24 days from today, 20 past the plan's end; not on the book card (book-r3-o20)
+      const fc = await fcOf(p, bookId);
+      assert(fc && fc.days === 24 && fc.diff === -20, 'forecast: ' + JSON.stringify(fc));
+      const card = await noPill(p);
+      assert(!card.includes('متأخر'), 'late on the card: ' + card);
       // the pages a day that catch up: the end of «الأوراد»'s quiet foot (climb 53 P8; was «التقدّم»)
       await p.evaluate((b) => window.A.V.go('book-' + b, { tab: 'plan' }), bookId);
       const cu = await text(p, '.plan-foot .plan-cu');
       assert(cu.includes('٨ صفحات في اليوم تلحقك بالخطة'), 'catch-up in «الأوراد»: ' + cu);
-      return fc;
+      return JSON.stringify(fc);
     });
 
-    await step('Forecast: ahead of the plan, on the book page (not on the main card)', async () => {
+    await step('Forecast: ahead of the plan, on neither the main card nor the book card', async () => {
       await p.evaluate(async (b) => {
         const { D, U } = window.A;
         await D.saveProg(b, (c) => ({ seen: U.rangesAdd(c.seen, [1, 2, 3, 4, 5, 6, 7, 8]), last: 8 }));
@@ -228,23 +232,20 @@ async function pickOpt(p, act, v) {
       assert(!(await p.$('.hero .fcast')), 'an ahead-of-plan forecast on the main card');
       await H.shot(p, 'goals-home');
       await go(p, 'book-' + bookId);
-      const bf = await fcAll(p);
-      assert(bf.includes(want) && bf.includes('بدري بيومين'), 'book page: ' + bf);
-      // a tap on the pill says the day
-      await p.click('.bp-fc [data-act="bp-fc"]');
-      await p.waitForFunction((w) => ((document.getElementById('toasts') || {}).innerText || '').includes(w), want, { timeout: 5000 });
+      // two days from today, two days before the plan's end; the book card says neither (book-r3-o20)
+      const bf = await fcOf(p, bookId);
+      assert(bf && bf.days === 2 && bf.diff === 2 && want, 'forecast: ' + JSON.stringify(bf));
+      await noPill(p);
       await H.shot(p, 'goals-book');
       await lang(p, 'en');
-      const en = await fcAll(p);
-      assert(en.includes('Done on') && en.includes('2 days early'), 'English: ' + en);
+      await noPill(p);
       const ent = await text(p, '.bp-time');
       // one line (book-r2-14): the time, then the forecast and its pill
       assert(/^.+ left\b|^The whole book: 50 minutes/.test(ent.trim()) && !/ of /.test(ent), 'English time: ' + ent);
       await lang(p, 'ar');
-      const ar = await fcAll(p);
-      assert(ar.includes('ستنهيه ') && ar.includes('مبكرًا بيومين'), 'فصحى: ' + ar);
+      await noPill(p);
       await lang(p, 'eg');
-      return bf;
+      return JSON.stringify(bf);
     });
 
     await step('With reading time, estimates follow my own speed', async () => {

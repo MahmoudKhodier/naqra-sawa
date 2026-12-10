@@ -113,7 +113,7 @@
     };
     V.sheet({
       title: L('رتّب كتبك', 'Order your books', 'رتّب كتبك'),
-      html: `<p class="muted sm bo-lead">${L('الأهم عندك فوق. الترتيب ده ليك إنت بس، و«اليوم» و«كتبنا» بيمشوا عليه.', 'Your priorities on top. This order is only yours; Today and «Our books» follow it.', 'الأهم عندك في الأعلى. هذا الترتيب لك وحدك، و«اليوم» و«كتبنا» يتبعانه.')}</p>
+      html: `<p class="muted sm bo-lead">${L('الترتيب ده ليك إنت بس', 'This order is only yours', 'هذا الترتيب لك وحدك')}</p>
         <ol class="bo-list" id="bo-list">${list()}</ol>
         ${bookOrder().length ? `<button type="button" class="btn ghost sm bo-reset" data-bo-reset>${L('رجّع الترتيب العادي', 'Back to the usual order', 'أعد الترتيب المعتاد')}</button>` : ''}
         <div class="row-btns foot"><button class="btn big full" data-bo-save>${icon('check')}${L('تمام', 'Done', 'تم')}</button></div>`,
@@ -203,19 +203,29 @@
       : s.k === 'rest' ? '<i class="hb-m rest" aria-hidden="true">⏸</i>'
         : s.k === 'today' && !s.doneToday ? '<i class="hb-m today"><span class="star8 xs"></span></i>'
           : s.doneToday || s.k === 'all' ? `<i class="hb-m ok">${icon('check')}</i>` : '';
-  /* A tab per book above the card: a small cover with its mark, the title in two lines at most. The chosen one is
-     lit like a chosen chip and a little wider. Up to three share the width; more slide sideways. */
+  /* A tab per book above the card (owner, round 3 of «ui-text»: covers only, so switching is easier): the cover with
+     its mark, lit like a chosen chip when it is the card's book. The title stays the button's name (aria-label). Tabs
+     keep their size; more than fit slide sideways. */
   function bookTabs(list, cur) {
-    return `<nav class="hb-tabs${list.length > 3 ? ' scroll' : ''}" role="tablist" aria-label="${L('الكتب اللي بقراها', 'Books I am reading', 'الكتب التي أقرؤها')}">
+    return `<nav class="hb-tabs scroll" role="tablist" aria-label="${L('الكتب اللي بقراها', 'Books I am reading', 'الكتب التي أقرؤها')}">
       ${list.map((b) => {
         const s = bookState(b);
         const on = b.id === cur.id;
         return `<button role="tab" aria-selected="${on}" class="hb-tab${on ? ' on' : ''} st-${s.k}" data-act="home-book" data-b="${esc(b.id)}" aria-label="${esc(b.title)} • ${stateText(s)}">
           <span class="hb-cv">${V.cover(b, 'xs')}${stateMark(s)}</span>
-          <b class="hb-tt" dir="auto">${esc(b.title)}</b>
         </button>`;
       }).join('')}
     </nav>`;
+  }
+  /* A sliver of the next book's card peeks in at the card's far side (in Arabic the left, where a pull to the right
+     brings it from), so it shows the card swipes (owner, round 3 of «ui-text»; it replaces round 54's «no hint»).
+     On the last book the one before peeks in on the other side. It only shows; the tabs and the pull switch. */
+  function bookPeek(list, cur) {
+    const i = list.indexOf(cur);
+    const nx = list[i + 1];
+    const b = nx || list[i - 1];
+    if (!b) return '';
+    return `<div class="hb-peek ${nx ? 'pk-nx' : 'pk-pv'}" aria-hidden="true">${V.cover(b, 'xs')}</div>`;
   }
   // the strip keeps its sideways place when the page is drawn again (and the chosen tab comes into view)
   let tabsX = null;
@@ -271,7 +281,7 @@
     if (hb && hb.on) return hbBack(); // a second finger
     hb = null;
     const t = e.touches[0];
-    const card = e.target.closest && e.target.closest('#screen[data-route="home"] .hb-tabs ~ .hero');
+    const card = e.target.closest && e.target.closest('#screen[data-route="home"] .hb-deck > .hero');
     if (!card || e.touches.length !== 1 || e.target.closest('input, textarea, select, [contenteditable]')) return;
     if (t.clientX < 24 || t.clientX > innerWidth - 24) return; // the phone's back gesture
     if ((V.sheets && V.sheets.length) || (A.R && A.R.isOpen && A.R.isOpen())) return;
@@ -353,7 +363,8 @@
         ${A.Upd ? A.Upd.banner() : ''}
         ${V.sections('home', { primary, reading })}
         ${list.length > 1 ? bookTabs(list, cur) : ''}
-        ${mine ? myCard(cur) : primary ? heroCard(primary) : fresh ? startList() : othersN() ? othersCard() : noBooks()}
+        ${list.length > 1 ? `<div class="hb-deck">${bookPeek(list, cur)}${mine ? myCard(cur) : heroCard(primary)}</div>`
+          : mine ? myCard(cur) : primary ? heroCard(primary) : fresh ? startList() : othersN() ? othersCard() : noBooks()}
         ${pokesBlock()}
         ${A.Sess && !fresh ? A.Sess.todayRow() : ''}
         ${D.canWrite() && !fresh ? questsRow(primary) : ''}
@@ -396,7 +407,6 @@
     return `<section class="card hero-empty">
       <div class="he-art" aria-hidden="true">${[0, 1, 2].map((i) => `<span class="star8 ${['gold', 'lapis', 'jade'][i]}"></span>`).join('')}</div>
       <h2>${S.books.size ? L('يلا نختار الكتاب الجاي', "Let's pick our next book", 'لنختر الكتاب التالي') : L('يلا نختار أول كتاب', "Let's pick our first book", 'لنختر أول كتاب')}</h2>
-      <p>${L('ارفع كتاب PDF، قسّموه أوراد، وابدأوا تقرأوا سوا. ولحد ما الكتاب ييجي، ضيف الكتب اللي قريتها قبل كده لمكتبتك واكسب XP.', 'Upload a PDF, split it into daily portions and start reading together. Meanwhile, add books you have already read to your shelf and earn XP.', 'ارفع كتاب PDF، وقسّموه أورادًا، وابدؤوا القراءة معًا. وإلى أن يصل الكتاب، أضف الكتب التي قرأتها من قبل إلى مكتبتك واكسب XP.')}</p>
       <div class="row-btns center">${canUp ? `<button class="btn" data-act="add-book">${icon('upload')}${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}</button>` : ''}<button class="btn ghost" data-act="bulk-shelf">${icon('shelf')}${L('ضيف كتب قريتها', 'Add books I have read', 'أضف كتبًا قرأتها')}</button></div>
     </section>`;
   }
@@ -433,7 +443,6 @@
     const rows = bs.slice(0, OE_ROWS);
     return `<section class="card hero-empty others-empty">
       <h2>${L(`الحلقة بتقرا ${L.count(n, 'book')}`, `The circle is reading ${n} books`, `الحلقة تقرأ ${L.count(n, 'book')}`)}</h2>
-      <p>${L('اختار اللي هتقراه معاهم', 'Pick the ones you will read with them', 'اختر ما ستقرؤه معهم')}</p>
       <ul class="bj-list oe-list">${rows
         .map((b) => `<li class="bj-row"><button class="oe-main" data-go="book-${esc(b.id)}">${V.cover(b, 'xs')}<span class="bj-t"><b dir="auto">${esc(b.title)}</b>${V.readerFaces ? V.readerFaces(b) : ''}</span></button>${can ? `<button type="button" class="pill bj-in" data-act="book-join" data-b="${esc(b.id)}" aria-label="${joinLbl(b)}">${L('اقرا معاهم', 'Read with them', 'اقرأ معهم')}</button>` : ''}</li>`)
         .join('')}</ul>
@@ -499,14 +508,14 @@
       </div>`;
     if (!ws.length) {
       const at = G.openFor(b); // where the reader opens it (my place)
-      return `<section class="card wcard hero">${head(`${b.author ? `<p class="muted" dir="auto">${esc(b.author)}</p>` : ''}<p class="hi-sub">${L('لسه مفيش خطة. قسّموه أوراد عشان كل واحد يعرف هيقرأ إيه وإمتى.', 'No plan yet. Split it into portions so everyone knows what to read and when.', 'لا توجد خطة بعد. قسّموه أورادًا ليعرف كل واحد ماذا سيقرأ ومتى.')}</p>`, true)}
+      return `<section class="card wcard hero">${head(`${b.author ? `<p class="muted" dir="auto">${esc(b.author)}</p>` : ''}<p class="hi-sub">${L('لسه مفيش خطة', 'No plan yet', 'لا خطة بعد')}</p>`, true)}
         ${heroForecast(b)}
         <div class="hero-acts">${V.canPlan(b) ? `<button class="btn big" data-act="plan" data-b="${esc(b.id)}">${icon('calendar')}${L('اعمل خطة', 'Make a plan', 'ضع خطة')}</button>` : ''}<button class="btn big${V.canPlan(b) ? ' ghost' : ''}" data-act="read" data-b="${esc(b.id)}">${icon('play', 'flip-rtl')}${at.cont ? L(`كمّل من ص ${L.num(at.p)}`, `Continue from p. ${at.p}`, `تابِع من ص ${L.num(at.p)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</button></div>
       </section>`;
     }
     if (!w) {
       const fin = prog && prog.finished;
-      return `<section class="card wcard hero">${head(`<p class="hi-w">${L('خلّصت كل الأوراد!', 'All portions done!', 'أنهيت كل الأوراد!')}</p><p class="hi-sub">${fin ? L('وخلّصت الكتاب كمان. شجّع الباقيين 👏', 'And you finished the book. Cheer the others on 👏', 'وأنهيت الكتاب أيضًا. شجّع الآخرين 👏') : L('فاضل تعلّم إنك خلّصت الكتاب', 'Mark the book as finished', 'بقي أن تعلّم أنك أنهيت الكتاب')}</p>`)}
+      return `<section class="card wcard hero">${head(`<p class="hi-w">${L('خلّصت كل الأوراد!', 'All portions done!', 'أنهيت كل الأوراد!')}</p>${fin ? `<p class="hi-sub">${L('وخلّصت الكتاب كمان', 'And the book too', 'وأنهيت الكتاب أيضًا')}</p>` : ''}`)}
         <div class="hero-acts">${!fin && D.canWrite() ? `<button class="btn big" data-act="finish-book" data-b="${esc(b.id)}">${icon('trophy')}${L('خلّصت الكتاب', 'I finished the book', 'أنهيت الكتاب')}</button>` : ''}<button class="btn ghost big" data-go="book-${esc(b.id)}">${L('صفحة الكتاب', 'Book page')}</button></div>
         ${bookBar(b, ws, null, false)}
       </section>`;
@@ -576,7 +585,7 @@
     // how long). The chapter lives in the portion's sheet, the finish-date forecast on the book page. Then one
     // full-width read button and a quiet row of two text buttons: «خلّصته» and «مستعجل؟». climb 52 r5: the
     // whole-book bar and its line come last, a quiet tile at the card's foot, so the button follows the book at once.
-    const extra = `${G.gapDay(b) ? `<p class="hi-gap">🔄 ${behind ? L('النهارده يوم تعويض: الحق اللي فاتك', 'Today is a catch-up day: catch up', 'اليوم يوم تعويض: الحق ما فاتك') : L('النهارده يوم تعويض: مفيش ورد جديد', 'Today is a catch-up day: no new portion', 'اليوم يوم تعويض: لا ورد جديد')}</p>` : ''}${slowLine ? `<p class="hi-slow">${icon('flag')}<span>${slowLine}</span></p>` : ''}`;
+    const extra = `${G.gapDay(b) ? `<p class="hi-gap">🔄 ${behind ? L('يوم تعويض: الحق اللي فاتك', 'Catch-up day: catch up', 'يوم تعويض: الحق ما فاتك') : L('يوم تعويض، مفيش ورد جديد', 'Catch-up day, no new portion', 'يوم تعويض، لا ورد جديد')}</p>` : ''}${slowLine ? `<p class="hi-slow">${icon('flag')}<span>${slowLine}</span></p>` : ''}`;
     return `<section class="card wcard hero${behind ? ' behind' : ''}">
       ${head(`<p class="hi-w"><span>${L(`الورد ${L.num(cw.n)} • ص ${L.num(cw.from)}–${L.num(cw.to)}`, `Portion ${cw.n} • p. ${cw.from}–${cw.to}`)}</span></p>
         <p class="hi-sub hi-st">${icon(dueTxt ? 'clock' : 'file')}<span>${dueTxt ? `<b class="due ${st}">${dueTxt}</b>` : sub}</span></p>`)}
@@ -677,35 +686,45 @@
     // (no empty row) when I'm not with the circle
     const circleT = ci >= 0 ? L(`الحلقة في الورد ${L.num(ci + 1)}`, `The circle is on portion ${ci + 1}`, `الحلقة في الورد ${L.num(ci + 1)}`) : '';
     const label = `${who ? `${who.replace(/<[^>]+>/g, '')} • ` : ''}${L(`الأوراد: ${L.num(doneN)} من ${L.num(ws.length)} خلصوا`, `Portions: ${doneN} of ${ws.length} done`, `الأوراد المنتهية: ${L.num(doneN)} من ${L.num(ws.length)}`)}${circleT ? ` • ${circleT}` : ''}`;
-    return `<button class="wbar" data-go="book-${esc(b.id)}" aria-label="${label}">
+    // today-r3-2: lapis while reading, jade once the book is read whole (as «الكتاب كله», today-r2-4)
+    const full = meF >= 1 || !!(D.prog(b.id) || {}).finished;
+    return `<button class="wbar${full ? ' full' : ''}" data-go="book-${esc(b.id)}" aria-label="${label}">
       <span class="wb-row"><span class="wb-track" aria-hidden="true"><i class="wb-fill" style="width:${M}%"></i>${others}<b class="wb-me" style="--x:${M}%">${D.avatar(S.me, 'xs')}</b></span>${pct ? `<span class="pct-chip">${L.num(pct)}${L.isAr() ? '٪' : '%'}</span>` : ''}</span>
       ${withCircle ? `<span class="wb-cap" aria-hidden="true"><small>${icon('check')}${L('مع الحلقة', 'With the circle', 'مع الحلقة')}</small></span>` : ''}
     </button>`;
   }
-  /* climb 52 r4: NEAR (7% of the track) is about 19px on a phone, so a face 20–26px from mine still hid part of it
-     (عمر's lion under my owl). Once drawn, the track's real width decides: a spot whose centre is under 26px from mine
-     moves beside my mark too, on the side where it really is (the side with room at the track's ends); mine stays on
-     top. Every face stays on the bar (owner's pick). */
+  /* climb 52 r4: NEAR (7% of the track) is about 19px on a phone, so the render's guess is checked once the track is
+     drawn. today-r4-4 (opus): a face near mine no longer moves a full face away (عمر at 48% was drawn at 55%, so he
+     looked further ahead than he was): every face stays at its own place and may slip under mine by up to 40% of a
+     face; only one closer than that moves, just far enough, on the side where it really is (the side with room at the
+     track's ends). Mine stays on top; every face stays on the bar (owner's pick). */
   V.after.push((scr) => {
     for (const tr of scr.querySelectorAll('.wbar .wb-track')) {
       const me = tr.querySelector('.wb-me');
       const tw = tr.clientWidth;
       if (!me || !tw) continue;
       const M = parseFloat(me.style.getPropertyValue('--x')) || 0;
-      const at = (k) => Math.min(tw - 12, Math.max(12, (k / 100) * tw)); // the CSS keeps faces 12px inside the ends
-      const m = at(M);
-      // final-p-4: 26px still left عمر's lion under my owl at 26px. A spot moves beside my mark when its faces (with
-      // their 2px rings) come within 3px of mine: my radius + its half width + the rings + 3px (31px for one face);
-      // the CSS then draws it 21px from my centre, so both show whole, mine on top
-      const rm = me.offsetWidth / 2 + 2;
-      for (const o of tr.querySelectorAll('.wb-o:not(.with-me)')) {
+      // the CSS keeps my face 12px and the others 10px inside the ends
+      const at = (k, e) => Math.min(tw - e, Math.max(e, (k / 100) * tw));
+      const m = at(M, 12);
+      const rm = me.offsetWidth / 2 + 2; // my face and its ring
+      for (const o of tr.querySelectorAll('.wb-o')) {
         const k = parseFloat(o.style.getPropertyValue('--x')) || 0;
-        const near = rm + o.offsetWidth / 2 + 2 + 3;
-        if (Math.abs(at(k) - m) >= near) continue;
-        const ahead = m < near ? true : m > tw - near ? false : k >= M;
+        const ow = o.offsetWidth;
+        const fw = (o.querySelector('.av') || o).offsetWidth;
+        const g = Math.max(0, Math.round(rm - 0.4 * fw)); // the nearest its edge may come to my centre
+        const edge = Math.abs(at(k, 10) - m) - ow / 2;
+        if (edge >= g) {
+          o.classList.remove('with-me', 'ahead');
+          o.style.removeProperty('--m');
+          o.style.removeProperty('--g');
+          continue;
+        }
+        const ahead = m - g - ow < 0 ? true : m + g + ow > tw ? false : k >= M;
         o.classList.add('with-me');
         o.classList.toggle('ahead', ahead);
         o.style.setProperty('--m', M + '%');
+        o.style.setProperty('--g', g + 'px');
       }
     }
   });
@@ -736,7 +755,7 @@
     const w = iAmBehind ? grp : mine || grp;
     const members = G.readers(b); // «اقرا معاهم»: the members reading this book, not the whole circle
     if (sheet && (!w || !members.length))
-      return `<p class="muted rc-none">${!w ? L('لما تتعمل خطة هتشوفوا هنا مين خلّص أنهي ورد.', 'Once there is a plan you will see who finished which portion here.', 'عندما توضع خطة، سترون هنا من أنهى أي ورد.') : L('محدش بيقرا الكتاب ده لسه.', 'No one is reading this book yet.', 'لا أحد يقرأ هذا الكتاب بعد.')}</p>`;
+      return `<p class="muted rc-none">${!w ? L('لسه مفيش خطة.', 'No plan yet.', 'لا خطة بعد.') : L('محدش بيقرا الكتاب ده لسه.', 'No one is reading this book yet.', 'لا أحد يقرأ هذا الكتاب بعد.')}</p>`;
     if (!w) return '';
     if (members.length < 2 && !sheet) {
       // a circle of one that fell behind gets the fresh start offer here too (round 36)
@@ -744,8 +763,8 @@
       // others in the circle, none of them in this book (yet): they join from the book's page; or bring a friend to
       // this very book (an invite that lands on it, invite.js)
       if (D.memberIds().length > 1)
-        return `<section class="card race solo">${icon('users')}<div><b>${L('إنت لوحدك في الكتاب ده لحد دلوقتي', "You're the only one reading this book so far", 'أنت وحدك في هذا الكتاب حتى الآن')}</b><p class="muted sm">${L('أول ما حد من الحلقة يدوس «اقرا معاهم» هتشوفوا هنا مين وصل فين.', 'Once someone in the circle taps «Read with them», you will see who is where here.', 'حين يضغط أحد من الحلقة «اقرأ معهم» سترون هنا أين وصل كل واحد.')}</p></div><button class="btn sm ghost rs-inv" data-act="invite" data-b="${esc(b.id)}">${icon('share')}${L('اعزم صاحب', 'Invite a friend', 'ادعُ صديقًا')}</button></section>${fresh}`;
-      return `<section class="card race solo">${icon('users')}<div><b>${L('القراية أحلى مع حد', 'Reading is better together', 'القراءة أجمل مع الآخرين')}</b><p class="muted sm">${L('اعزم صحابك أو عيلتك، وشوفوا مين وصل فين في الورد.', 'Invite friends or family and see who is where in each portion.', 'ادعُ أصدقاءك أو عائلتك، وشاهدوا أين وصل كل واحد في الورد.')}</p></div><button class="btn sm rs-inv" data-act="invite" data-b="${esc(b.id)}">${icon('share')}${L('ادعُ', 'Invite')}</button></section>${fresh}`;
+        return `<section class="card race solo">${icon('users')}<div><b>${L('إنت لوحدك في الكتاب ده', "You're the only one reading this book", 'أنت وحدك في هذا الكتاب')}</b></div><button class="btn sm ghost rs-inv" data-act="invite" data-b="${esc(b.id)}">${icon('share')}${L('اعزم صاحب', 'Invite a friend', 'ادعُ صديقًا')}</button></section>${fresh}`;
+      return `<section class="card race solo">${icon('users')}<div><b>${L('القراية أحلى مع حد', 'Reading is better together', 'القراءة أجمل مع الآخرين')}</b></div><button class="btn sm rs-inv" data-act="invite" data-b="${esc(b.id)}">${icon('share')}${L('اعزم', 'Invite', 'ادعُ')}</button></section>${fresh}`;
     }
     const total = w.to - w.from + 1;
     const live = new Map(D.readingNow(b.id).map((x) => [x.uid, x.p]));
@@ -773,7 +792,7 @@
     const fresh = idle ? null : others.filter((r) => r.done).sort((a, b2) => String(b2.t).localeCompare(String(a.t)))[0];
     let action = '';
     if (D.canWrite() && idle)
-      action = `<button class="pill lapis" data-act="poke" data-to="${esc(idle.uid)}" data-kind="cheer" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('cheer')}<span>${L(`شجّع <bdi>${esc(D.name(idle.uid))}</bdi>`, `Cheer <bdi>${esc(D.name(idle.uid))}</bdi> on`, `شجّع <bdi>${esc(D.name(idle.uid))}</bdi>`)}</span></button>`;
+      action = `<button class="pill lapis" data-act="poke" data-to="${esc(idle.uid)}" data-kind="cheer" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('cheer')}<span>${L(`شجّع <bdi>${esc(D.name(idle.uid))}</bdi>`, `Cheer <bdi>${esc(D.name(idle.uid))}</bdi>`, `شجّع <bdi>${esc(D.name(idle.uid))}</bdi>`)}</span></button>`;
     else if (D.canWrite() && fresh)
       action = `<button class="pill lapis" data-act="poke" data-to="${esc(fresh.uid)}" data-kind="cheer" data-why="done" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('sparkle')}<span>${L(`بارك لـ<bdi>${esc(D.name(fresh.uid))}</bdi>`, `Congratulate <bdi>${esc(D.name(fresh.uid))}</bdi>`, `هنّئ <bdi>${esc(D.name(fresh.uid))}</bdi>`)}</span></button>`;
     else if (liveOther) action = `<button class="pill jade" data-act="read" data-b="${esc(b.id)}" ${liveOther.liveAt ? `data-p="${liveOther.liveAt}"` : ''}><span class="pulse"></span><span>${L(`اقرا مع <bdi>${esc(D.name(liveOther.uid))}</bdi>`, `Read with <bdi>${esc(D.name(liveOther.uid))}</bdi>`, `اقرأ مع <bdi>${esc(D.name(liveOther.uid))}</bdi>`)}</span></button>`;
@@ -796,7 +815,7 @@
       const kind = behind ? 'poke' : 'cheer';
       const nm = esc(D.name(r.uid));
       const sent = [...S.pokes.values()].some((p) => p.from === S.me && p.to === r.uid && p.kind === kind && U.isoKey(p.at) === today && (p.b || '') === b.id);
-      const name = behind ? L(`ابعت تذكير لـ⁨${nm}⁩`, `Nudge ${nm}`, `ذكّر ⁨${nm}⁩`) : L(`شجّع ⁨${nm}⁩`, `Cheer ${nm} on`, `شجّع ⁨${nm}⁩`);
+      const name = behind ? L(`ابعت تذكير لـ⁨${nm}⁩`, `Nudge ${nm}`, `ذكّر ⁨${nm}⁩`) : L(`شجّع ⁨${nm}⁩`, `Cheer ⁨${nm}⁩`,`شجّع ⁨${nm}⁩`);
       const word = sent ? L('اتبعت', 'Sent', 'أُرسل') : behind ? L('تذكير', 'Nudge', 'ذكّر') : L('شجّع', 'Cheer', 'شجّع');
       return `<button class="rc-poke ${behind ? 'nudge' : 'cheer'}${sent ? ' sent' : ''}" data-act="poke" data-to="${esc(r.uid)}" data-kind="${kind}" data-b="${esc(b.id)}" aria-label="${sent ? `${name}: ${L('اتبعت النهارده', 'sent today', 'أُرسل اليوم')}` : name}">${icon(sent ? 'check' : behind ? 'hand' : 'cheer')}<span>${word}</span></button>`;
     };
@@ -921,13 +940,14 @@
         if (fst) marks.add('fst');
         const seen = !done && U.rangesCountIn(so, w.from, w.to);
         const f = seen ? Math.max(8, Math.round((seen / (w.to - w.from + 1)) * 100)) : 0; // how much of it, as a slice
-        // due before they joined, or skipped by their choice: a grey dashed ring, never the red «فاته»
+        // due before they joined, or skipped by their choice: a grey dashed ring, never the red «فايت»
         const st = !done && w.due < today ? G.wirdStatus(b, w, u) : '';
         const isLate = st === 'late';
         const grey = !seen && (st === 'pre' || st === 'skip') ? st : '';
         if (grey) greys.add(grey);
         if (isLate) late++;
-        const t = done ? `${L('خلّص', 'done', 'أنهى')}${ld ? L(' بعد الميعاد', ', late', ' بعد الموعد') : ''}${fst ? L('، الأول', ', first', '، الأول') : ''}` : isLate ? L('فاته', 'missed', 'فاته') : seen ? L('بدأ', 'started', 'بدأ') : grey ? G.preText(grey) : L('لسه', 'not yet', 'ليس بعد');
+        if (isLate && seen) marks.add('hl'); // today-r3-5: started and missed: its own sample in the key
+        const t = done ? `${L('خلّص', 'done', 'أنهى')}${ld ? L(' بعد الميعاد', ', late', ' بعد الموعد') : ''}${fst ? L('، الأول', ', first', '، الأول') : ''}` : isLate ? L('فايت', 'missed', 'فائت') : seen ? L('اتبدأ', 'started', 'بُدِئ') : grey ? G.preText(grey) : L('لسه', 'not yet', 'ليس بعد');
         body += `<i class="rc-mx-c${done ? ' d' : seen ? ' h' : ''}${ld ? ' ld' : ''}${fst ? ' fst' : ''}${isLate ? ' late' : ''}${grey ? ' ' + grey : ''}${w.id === cur.id ? ' cur' : ''}"${seen ? ` style="--f:${f}%"` : ''} title="${esc(D.name(u))} • ${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}: ${t}${seen ? ` (${L.of(seen, w.to - w.from + 1)})` : ''}"></i>`;
       }
       if (late && u !== S.me) missed.push({ u, late });
@@ -944,17 +964,19 @@
     // the whole circle fell behind (round 36): a calm offer of a fresh start instead of a list of everyone
     const fresh = V.freshCard ? V.freshCard(b) : '';
     const foot = fresh || (missed.length
-      ? `<div class="rc-missed"><small${oneT ? ' class="rc-m1"' : ''}>${oneT ? `${D.avatar(missed[0].u, 'xs')}<span>${oneT}</span>` : L(`فاتهم أوراد: ${names}`, `Behind: ${names}`, `فاتتهم أوراد: ${names}`)}</small>${D.canWrite() ? `<button class="pill lapis" data-act="cheer-missed" data-b="${esc(b.id)}" data-to="${esc(missed.map((x) => x.u).join(','))}">${icon('cheer')}${missed.length > 1 ? L('شجّعهم كلهم', 'Cheer them all', 'شجّعهم جميعًا') : L(`شجّع ${esc(D.name(missed[0].u))}`, `Cheer ${esc(D.name(missed[0].u))}`)}</button>` : ''}</div>`
+      ? `<div class="rc-missed"><small${oneT ? ' class="rc-m1"' : ''}>${oneT ? `${D.avatar(missed[0].u, 'xs')}<span>${oneT}</span>` : L(`فاتهم أوراد: ${names}`, `Behind: ${names}`, `فاتتهم أوراد: ${names}`)}</small>${D.canWrite() ? `<button class="pill lapis" data-act="cheer-missed" data-b="${esc(b.id)}" data-to="${esc(missed.map((x) => x.u).join(','))}">${icon('cheer')}${missed.length > 1 ? L('شجّعهم كلهم', 'Cheer them all', 'شجّعهم جميعًا') : L(`شجّع <bdi>${esc(D.name(missed[0].u))}</bdi>`, `Cheer <bdi>${esc(D.name(missed[0].u))}</bdi>`)}</button>` : ''}</div>`
       : `<small class="rc-ok">${L('الكل ماشي مع الخطة', 'Everyone is on track', 'الجميع ماضٍ مع الخطة')}</small>`);
+    // grid-words (owner's call): «اتبدأ / فايت» say what the portion is, so they fit every reader (were «بدأ / فاته»)
     // c53-T16: the key's items are words in one balanced paragraph (the CSS balances its lines: «4 + 3», never one item
     // alone on the last line)
     const keyItems = [
       `<span><i class="rc-mx-c d"></i>${L('خلّص', 'Done', 'أنهى')}</span>`,
       marks.has('ld') ? `<span><i class="rc-mx-c d ld"></i>${L('بعد الميعاد', 'Late', 'بعد الموعد')}</span>` : '',
       marks.has('fst') ? `<span><i class="rc-mx-c d fst"></i>${L('الأول', 'First')}</span>` : '',
-      `<span><i class="rc-mx-c h"></i>${L('بدأ', 'Started', 'بدأ')}</span>`,
+      `<span><i class="rc-mx-c h"></i>${L('اتبدأ', 'Started', 'بُدِئ')}</span>`,
       `<span><i class="rc-mx-c"></i>${L('لسه', 'Not yet', 'ليس بعد')}</span>`,
-      `<span><i class="rc-mx-c late"></i>${L('فاته', 'Missed', 'فاته')}</span>`,
+      `<span><i class="rc-mx-c late"></i>${L('فايت', 'Missed', 'فائت')}</span>`,
+      marks.has('hl') ? `<span><i class="rc-mx-c h late" style="--f:50%"></i>${L('اتبدأ وفايت', 'Started, missed', 'بُدِئ وفائت')}</span>` : '',
       ...['pre', 'skip'].filter((k) => greys.has(k)).map((k) => `<span><i class="rc-mx-c ${k}"></i>${G.preText(k)}</span>`),
     ].filter(Boolean);
     // c53-T15: no track under the grid (it read as a grey scrollbar): only whole columns show, and the edge where more
@@ -1191,15 +1213,14 @@
     V.sheet({
       title: L('خطة اللحاق', 'Catch-up plan'),
       html: `<div class="cu">
-        <p class="cu-lead">${L(`فاضلك ${L.count(n, 'wird')} (${L.count(bh.pages, 'page')} • حوالي ${t}) ${to}. اختار السرعة اللي تريحك:`, `${n} portion${n > 1 ? 's' : ''} (${bh.pages} pages • about ${t}) ${to}. Pick a pace that suits you:`, `بقي لك ${L.count(n, 'wird', 'nom')} (${L.count(bh.pages, 'page')} • نحو ${t}) ${to}. اختر السرعة التي تناسبك:`)}</p>
+        <p class="cu-lead">${L(`فاضلك ${L.count(n, 'wird')} (${L.count(bh.pages, 'page')} • ${t}) ${to}`, `${n} portion${n > 1 ? 's' : ''} (${bh.pages} pages • ${t}) ${to}`, `بقي لك ${L.count(n, 'wird', 'nom')} (${L.count(bh.pages, 'page')} • ${t}) ${to}`)}</p>
         ${line ? `<p class="cu-line">${icon('flag')}<span>${line}</span></p>` : ''}
         <ul class="cu-opts">${opts.map((o) => `<li><b>${o.d === 7 ? L('أسبوع', 'A week') : o.d === 14 ? L('أسبوعين', 'Two weeks') : L.count(o.d, 'day')}</b><span>${L(`~${L.count(o.n, 'page')} في اليوم`, `~${o.n} pages a day`)}</span></li>`).join('')}</ul>
-        <p class="muted sm">${L('ده بيحسب الصفحات اللي فاتتك + الأوراد الجاية في نفس المدة. اقرأ الأوراد بالترتيب، وكل ما تخلّص واحد علّمه.', 'This counts the pages you missed plus the portions due in that time. Read the portions in order and mark each one done.', 'يحسب هذا الصفحات التي فاتتك + الأوراد القادمة في المدة نفسها. اقرأ الأوراد بالترتيب، وكلما أنهيت وردًا علّمه.')}</p>
-        <div class="cu-step"><span>${icon('bolt')}${L(`اقرا ${L.count(ten, 'page')} بس النهارده وانت كده بتقرّب`, `Just ${ten} pages today and you're closer`, `اقرأ ${L.count(ten, 'page')} فقط اليوم وستقترب`)}</span><button class="btn ghost sm" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1" data-close>${icon('play', 'flip-rtl')}${L(`يلا ${L.count(ten, 'page')}`, `Go: ${ten} pages`, `هيا: ${L.count(ten, 'page')}`)}</button></div>
+        <div class="cu-step"><span>${icon('bolt')}${L(`اقرا ${L.count(ten, 'page')} بس النهارده`, `Just ${ten} pages today`, `اقرأ ${L.count(ten, 'page')} فقط اليوم`)}</span><button class="btn ghost sm" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1" data-close>${icon('play', 'flip-rtl')}${L('يلا', 'Go', 'هيا')}</button></div>
         <div class="cu-btns">
           <button class="btn big full" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1" data-close>${icon('play', 'flip-rtl')}${past ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L(`ابدأ من الورد ${L.num(first.n)}`, `Start with portion ${first.n}`, `ابدأ من الورد ${L.num(first.n)}`)}</button>
         </div>
-        <details class="cu-mark"><summary>${L('قريتهم برّه التطبيق؟ علّم إنهم خلصوا', 'Read them elsewhere? Mark them done', 'قرأتها خارج التطبيق؟ علّم أنها انتهت')}</summary>
+        <details class="cu-mark"><summary>${L('قريتهم برّه التطبيق؟', 'Read them elsewhere?', 'قرأتها خارج التطبيق؟')}</summary>
           <form id="cu-form">${bh.late.map((w) => `<label class="check"><input type="checkbox" value="${esc(w.id)}" ${bh.readyToMark.includes(w) ? 'checked' : ''}><span>${L(`الورد ${L.num(w.n)} • ص ${L.num(w.from)}–${L.num(w.to)}`, `Portion ${w.n} • p. ${w.from}–${w.to}`)}</span></label>`).join('')}
           <button class="btn jade full">${icon('check')}${L('علّم اللي اخترته', 'Mark selected', 'علّم ما اخترته')}</button></form>
         </details></div>`,
@@ -1240,12 +1261,12 @@
     const uid = a.dataset.uid;
     const items = [{ ic: 'user', t: L(`ملف ${esc(D.name(uid))}`, `${esc(D.name(uid))}'s profile`), fn: () => V.go('me', { uid }) }];
     if (uid !== S.me && D.canWrite()) {
-      items.unshift({ ic: 'clap', t: L('ابعت تشجيع 👏', 'Send a cheer 👏', 'أرسل تشجيعًا 👏'), fn: () => V.poke(uid, 'cheer', { b: a.dataset.b, wid: a.dataset.w }) });
+      items.unshift({ ic: 'clap', t: L('ابعت تشجيع', 'Send a cheer', 'أرسل تشجيعًا'), fn: () => V.poke(uid, 'cheer', { b: a.dataset.b, wid: a.dataset.w }) });
       const p = D.prog(a.dataset.b, uid);
       const bk = S.books.get(a.dataset.b);
       const ww = bk && G.wirds(bk).find((x) => x.id === a.dataset.w);
       const ws0 = ww ? G.wirdStatus(bk, ww, uid) : '';
-      if (!(p && p.done && p.done[a.dataset.w]) && (ws0 === 'late' || ws0 === 'now')) items.splice(1, 0, { ic: 'hand', t: L('ابعت تذكير بالورد 👋', 'Send a reminder 👋', 'أرسل تذكيرًا بالورد 👋'), fn: () => V.poke(uid, 'poke', { b: a.dataset.b, wid: a.dataset.w }) });
+      if (!(p && p.done && p.done[a.dataset.w]) && (ws0 === 'late' || ws0 === 'now')) items.splice(1, 0, { ic: 'hand', t: L('ابعت تذكير بالورد', 'Send a reminder', 'أرسل تذكيرًا بالورد'), fn: () => V.poke(uid, 'poke', { b: a.dataset.b, wid: a.dataset.w }) });
     }
     V.menu(items);
   };
@@ -1397,7 +1418,7 @@
       html: `<div class="celeb"><div class="chest-open${c.big ? ' big' : ''}">${icon('chest')}</div>
         <h2>${t}</h2>
         <div class="xp-lines">${lines.join('')}</div>
-        <blockquote class="wisdom"><p dir="auto">${esc(L(w[0], w[2]))}</p><cite>${esc(L(w[1], w[3]))}</cite></blockquote>
+        <blockquote class="wisdom"><small class="wz-h">${L('حكمة النهارده', "Today's wisdom", 'حكمة اليوم')}</small><p dir="auto">${esc(L(w[0], w[2]))}</p><cite>${esc(L(w[1], w[3]))}</cite></blockquote>
         <button class="btn gold" data-close autofocus>${L('حلو!', 'Nice!', 'رائع!')}</button></div>`,
     });
     V.render();

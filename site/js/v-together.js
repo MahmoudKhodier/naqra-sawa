@@ -126,10 +126,14 @@
     const who = ms.map((u) => ({ u, n: G.weekPagesOf(u, ws).pages })).filter((x) => x.n).sort((a, b) => b.n - a.n);
     const last = U.addDays(ws, -7);
     const lastHad = U.parseD(today).getDay() !== 5 && weekOf(last).total > 0;
-    // circle-r4-4: the health bar and the hits say how it works; planners get the edged pill to change the goal, alone
-    const extra = `${(S.isOwner || S.canEdit) && D.canWrite() ? `<p class="cw-goal"><button class="pill cw-edit" data-act="edit-circle">${icon('edit')}${L('غيّر الهدف', 'Change goal', 'غيّر الهدف')}</button></p>` : ''}
-      ${ms.length > 1 ? `<div class="cw-today"><span>${all ? L('النهارده الحلقة كاملة! 🎉', 'Everyone read today! 🎉', 'الحلقة كاملة اليوم! 🎉') : L(`النهارده: ${L.num(done.length)} من ${L.num(ms.length)} قروا`, `Today: ${done.length} of ${ms.length} read`, `اليوم: ${L.num(done.length)} من ${L.num(ms.length)} قرؤوا`)}${run > 1 ? ` • ${L(`${L.count(run, 'day')} ورا بعض 🔥`, `${run} days in a row 🔥`, `${L.count(run, 'day', 'nom')} متتالية 🔥`)}` : ''}</span>${done.length ? `<span class="tt-avs">${done.map((u) => `<span title="${esc(D.name(u))}">${D.avatar(u, 'xs')}</span>`).join('')}</span>` : ''}</div>` : ''}
-      <div class="row-btns two"><button class="btn sm ghost" data-act="circle-recap" data-ws="${ws}">${icon('sparkle')}${L('تفاصيل الأسبوع', "This week's details", 'تفاصيل الأسبوع')}</button>${lastHad ? `<button class="btn sm ghost" data-act="circle-recap" data-ws="${last}">${L('الأسبوع اللي فات', 'Last week', 'الأسبوع الماضي')}</button>` : ''}</div>`;
+    // circle-r4-4: the health bar and the hits say how it works; planners get the edged pill to change the goal.
+    // circle-r2-3: who read today and the week's buttons come first, the goal pill last at the card's end (it sat alone
+    // between the boss and today's row); «تفاصيل الأسبوع» is lapis-tinted, the card's one next step
+    const extra = `${ms.length > 1 ? `<div class="cw-today"><span>${all ? L('النهارده الحلقة كاملة! 🎉', 'Everyone read today! 🎉', 'الحلقة كاملة اليوم! 🎉') : L(`النهارده: ${L.num(done.length)} من ${L.num(ms.length)} قروا`, `Today: ${done.length} of ${ms.length} read`, `اليوم: ${L.num(done.length)} من ${L.num(ms.length)} قرؤوا`)}${run > 1 ? ` • ${L(`${L.count(run, 'day')} ورا بعض 🔥`, `${run} days in a row 🔥`, `${L.count(run, 'day', 'nom')} متتالية 🔥`)}` : ''}</span>${done.length ? `<span class="tt-avs">${done.map((u) => `<span title="${esc(D.name(u))}">${D.avatar(u, 'xs')}</span>`).join('')}</span>` : ''}</div>` : ''}
+      <div class="row-btns cw-btns"><button class="btn sm ghost cw-main" data-act="circle-recap" data-ws="${ws}">${icon('sparkle')}${L('تفاصيل الأسبوع', "This week's details", 'تفاصيل الأسبوع')}</button>${lastHad ? `<button class="btn sm ghost" data-act="circle-recap" data-ws="${last}">${icon('calendar')}${L('الأسبوع اللي فات', 'Last week', 'الأسبوع الماضي')}</button>` : ''}${(S.isOwner || S.canEdit) && D.canWrite() ? `<button class="btn sm ghost cw-edit" data-act="edit-circle">${icon('edit')}${L('غيّر الهدف', 'Change goal', 'غيّر الهدف')}</button>` : ''}</div>`;
+    // circle-r3-2: the week's buttons are equal white edged tiles with the lip, lapis words and icons (the chosen-chip
+    // tint on «تفاصيل الأسبوع» read as a selected toggle); «غيّر الهدف» (planners) joins them instead of a row of its
+    // own: with three, «تفاصيل الأسبوع» takes the first row and the other two share the second
     if (A.Play) return A.Play.bossCard(extra).replace('class="card cweek boss', `class="card cweek boss${all ? ' full' : ''}`);
     return `<section class="card cweek${all ? ' full' : ''}">
       <header class="sec-h"><h3>${icon('users')}${L('الحلقة الأسبوع ده', 'The circle this week', 'الحلقة هذا الأسبوع')}</h3><small class="muted">${pages >= goal ? L('الهدف خلص! 🎉', 'Goal reached! 🎉', 'تحقق الهدف! 🎉') : L(`فاضل ${L.count(daysLeft, 'day')}`, `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`, `بقي ${L.count(daysLeft, 'day', 'nom')}`)}</small></header>
@@ -288,7 +292,6 @@
       title: L('ملخص الأسبوع صورة', 'The week as a picture', 'ملخص الأسبوع صورة'),
       html: `<div class="story-prev no-swipe" id="rp-prev"><div class="inv-ph"></div></div>
         <div class="st-quick"><div class="st-themes" role="group" aria-label="${L('الشكل', 'Look', 'الشكل')}">${[['paper', '#f7f1e3', L('ورق', 'Paper', 'ورق')], ['night', '#141a33', L('ليلي', 'Night', 'ليلي')]].map(([k, c, t]) => `<button class="st-th${theme === k ? ' on' : ''}" data-rp-theme="${k}" style="--c:${c}" aria-label="${t}" title="${t}"></button>`).join('')}</div></div>
-        <p class="muted sm rp-note">${L('من غير ملاحظات «ليا بس»، ومن غير حاجة في صفحات أغلب الحلقة لسه موصلتلهاش.', 'No “just me” notes, and nothing from pages most of the circle hasn’t reached yet.', 'بلا ملاحظات «لي فقط»، وبلا شيء من صفحات لم يصل إليها أغلب الحلقة بعد.')}</p>
         <button class="btn full" data-rp-share>${icon('share')}<span>${L('ابعت', 'Send', 'أرسل')}</span></button>`,
       onMount(body) {
         const draw = async () => {

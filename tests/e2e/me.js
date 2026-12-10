@@ -175,6 +175,9 @@ const cards = (p) => p.$$eval('.qn-list .qn', (x) => x.length);
         };
       });
       const got = { avg: await num(p, 'avg'), best: await num(p, 'best'), streak: await num(p, 'streak'), wday: await num(p, 'wday') };
+      // ui-text r3 (me-r3-2): the best streak says its unit beside the number («٢٠ يوم»)
+      const streakU = await p.$eval('#me-stats .mst-n[data-k="streak"] .mst-v > i', (e) => e.textContent.trim()).catch(() => '');
+      assert(/^(يوم|أيام|أسبوع|أسابيع)$/.test(streakU), 'the best streak has its unit: ' + streakU);
       // pages an hour is a time fact: it takes the average's place under «وقت» (climb52 me-r5-5)
       assert((await num(p, 'speed')) === null, 'pages an hour shows under «صفحات»');
       await p.evaluate(() => document.querySelector('#me-stats [data-act="mst-metric"][data-v="time"]').click());
@@ -267,13 +270,17 @@ const cards = (p) => p.$$eval('.qn-list .qn', (x) => x.length);
       await p.click('[data-act="shelf-more"]');
       await p.click('.mi:has-text("دفتر اقتباساتي")');
       await until(p, 'notebook opened', () => window.A.V.state.route === 'quotes' && !!document.querySelector('.qn-shelf'));
-      const nav = await p.$eval('.nav .nv.on', (e) => e.dataset.go);
-      assert(nav === 'me', 'tab lit: ' + nav);
+      // «أنا» has no tab (ui-text r3): no tab lights, my picture and name in the top bar do
+      const nav = await p.evaluate(() => ({ tab: (document.querySelector('.nav .nv.on') || { dataset: {} }).dataset.go || '', top: !!document.querySelector('#hud .hud-who.on[aria-current="page"]'), tabs: [...document.querySelectorAll('.nav .nv')].map((e) => e.dataset.go).join() }));
+      assert(!nav.tab && nav.top && nav.tabs === 'home,books,circle,shelf,settings', 'lit: ' + JSON.stringify(nav));
       // by book first: the book and the removed one, as rows with their count pill («٧٢ ملاحظة») and kind dots that add up
       const tiles = await p.$$eval('.qn-shelf .qn-bk', (x) => x.map((e) => e.dataset.n + '=' + [...e.querySelectorAll('.qk')].reduce((t, k) => t + +k.dataset.n, 0) + '|' + e.querySelector('.qn-bk-n').textContent));
       assert(tiles.length === 2 && tiles.includes('72=72|٧٢ ملاحظة') && tiles.includes('1=1|ملاحظة واحدة'), 'tiles: ' + tiles);
+      // ui-text r3 (me-r3-8): two books leave room: the three newest notes follow under «آخر اللي كتبته»
+      const recent = await p.$$eval('.qn-recent .qn .qn-text', (x) => x.map((e) => e.textContent));
+      assert(recent.length === 3 && (await p.textContent('.qn-recent-h')).includes('آخر اللي كتبته'), 'latest under the books: ' + recent.length);
       await p.click('.qn-views [data-v="all"]');
-      await until(p, 'all of them', () => !!document.querySelector('.qn-list'));
+      await until(p, 'all of them', () => !!document.querySelector('.qn-views [data-v="all"].on') && !!document.querySelector('.qn-list:not(.qn-recent)'));
     });
 
     await step('Notebook: newest first, 60 at a time, more as you scroll', async () => {

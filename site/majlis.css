@@ -50,6 +50,8 @@
 .composer.mj-comp > :is(.vn-mic, button.btn.icon-only) { width: 48px; height: 48px; border-radius: 50%; }
 .composer.mj-comp > :is(.mj-at, .pic-btn) { position: absolute; bottom: 0; z-index: 1; display: inline-grid; place-items: center; width: 44px; height: 48px; padding: 0; border: 0; border-radius: 24px; background: none; box-shadow: none; color: var(--ink3, var(--ink2)); }
 .composer.mj-comp > .mj-at { font: 700 21px/1 var(--f-ui); }
+/* majlis-r3-5: «@» is a line icon now, the size and stroke of 📷 and 🎙 */
+.composer.mj-comp > .mj-at .ic { width: 22px; height: 22px; }
 .composer.mj-comp > :is(.mj-at, .pic-btn).on { color: var(--lapis); }
 /* the end slot (beside 🎙 / send) is 📷's, kept while typing (pictures can join words); @ sits before it and steps
    out once there are words (typing «@» still opens the picker; lit while the picker is open), or takes the end slot
@@ -120,3 +122,33 @@
   .bp-tabrow > .tabs .tab { padding-inline: 6px; }
 }
 @media (max-width: 380px) { .bp-tabrow > .tabs .tab { padding-inline: 4px; } }
+
+/* majlis-r2-2: a portion's «الخلاصات» above its thread sits tighter (it pushed the thread and the box down a whole
+   screen): no extra margin on the circle body's own 14px gap, less padding, the cards' gaps and the takeaway's line
+   height trimmed. Same card, stripe, kind pill and buttons. */
+.circle-body > .takes { margin: 0; padding: 12px; }
+.circle-body > .takes header { margin-bottom: 8px; }
+.circle-body > .takes .take-list { gap: 8px; }
+.circle-body > .takes .ncard { padding: 10px 12px; gap: 6px; }
+.circle-body > .takes .ncard.take .nc-text { line-height: 1.6; }
+/* majlis-r3-1: the cards tighter still, so the thread's card shows on the first screen: the «خلاصة» pill on the
+   name's row (name, pill, then the time at the far end), 8px between the name and the words, the words' row 6px
+   above the buttons. Same stripe, pill and buttons. */
+.circle-body > .takes { padding: 10px 12px 12px; }
+.circle-body > .takes header { margin-bottom: 6px; }
+.circle-body > .takes .ncard { padding: 8px 12px; gap: 4px; }
+.circle-body > .takes .ncard .nc-acts { margin-top: 0; }
+/* majlis-r4-3: these are note cards (V.noteCard): the «خلاصة» pill goes back first on the line under the name, as on
+   every note card (CLAUDE.md, owner 2026-11-27; the name-row layout of majlis-r3-1 is undone). The buttons 40px (44px
+   to the finger), lip and edges kept; «عدّل خلاصتي / اكتب خلاصتك» 36px, 13px semibold, so the title leads. */
+.circle-body > .takes .ncard { gap: 6px; }
+.circle-body > .takes .ncard .nc-who { gap: 2px; }
+.circle-body > .takes .ncard .nc-acts .pill { min-height: 40px; }
+.circle-body > .takes .ncard .nc-acts .pill::after { inset: -2px 0; }
+.circle-body > .takes .ncard .nc-acts .nc-end .pill.icon { width: 40px; min-height: 40px; }
+.circle-body > .takes header .btn { min-height: 36px; padding-block: 0; padding-inline: 12px; font-size: 13px; font-weight: 600; }
+/* majlis-r3-4: an empty stream's star is the app's gold (the faint one nearly vanished on the card) */
+.circle-body.seg-chat .msgs > .empty .star8.faint { --c: var(--gold); --t: var(--gold-ink); }
+/* majlis-r4-4: an empty «المجلس» shows a lapis speech bubble on a lapis-tinted disc (gold is for rewards) */
+.th-eic { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--lapis-s); border: 1px solid color-mix(in srgb, var(--lapis) 25%, var(--line)); color: var(--lapis); }
+.th-eic .ic { width: 24px; height: 24px; }

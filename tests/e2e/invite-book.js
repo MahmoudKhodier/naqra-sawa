@@ -148,7 +148,7 @@ const route = (p) => p.evaluate(() => window.A.V.state.route);
       // the invite sheet copies it
       await a.evaluate(() => window.A.V.go('circle'));
       await a.click('[data-act="invite"]');
-      await a.waitForSelector('#inv-url');
+      await a.waitForSelector('#inv-url', { state: 'attached' }); // hidden unless a copy fails (circle-fix-1)
       const shown = (await a.textContent('#inv-url')).trim();
       assert(shown === PUBLIC + '#join-' + code, 'the sheet: ' + shown);
       await closeAll(a);

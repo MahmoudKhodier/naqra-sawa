@@ -279,11 +279,12 @@ const readHere = async (p) => {
         const el = document.querySelector('#rx-bar');
         const r = el.getBoundingClientRect();
         const cells = [...el.querySelectorAll('.rx-i')].map((c) => { const q = c.getBoundingClientRect(); return { e: c.dataset.e, x: Math.round(q.left), y: Math.round(q.top), w: Math.round(q.width), h: Math.round(q.height), lot: Math.round(c.querySelector('.lot').getBoundingClientRect().width) }; });
-        return { w: el.offsetWidth, l: Math.round(r.left), rg: Math.round(innerWidth - r.right), cells };
+        return { w: el.offsetWidth, l: Math.round(r.left), rg: Math.round(innerWidth - r.right), rtl: getComputedStyle(el).direction === 'rtl', cells };
       });
       assert(g.cells.length === 10, 'cells: ' + g.cells.length);
       const ys = [...new Set(g.cells.map((c) => c.y))].sort((p, q) => p - q);
-      const rows = ys.map((y) => g.cells.filter((c) => c.y === y).sort((p, q) => p.x - q.x).map((c) => c.e).join(''));
+      // the grid follows the page's direction (sheets-r4-7): 👍 at the start side, the right in Arabic
+      const rows = ys.map((y) => g.cells.filter((c) => c.y === y).sort((p, q) => (g.rtl ? q.x - p.x : p.x - q.x)).map((c) => c.e).join(''));
       assert(rows.length === 2 && rows[0] === '👍❤️😂😮😭' && rows[1] === '🔥🤯🤔🤲💔', 'rows: ' + rows.join(' / '));
       assert(g.cells.every((c) => c.w === 44 && c.h === 44 && c.lot === 38), 'cell sizes: ' + JSON.stringify(g.cells[0]));
       assert(Math.abs(g.w - 256) <= 2 && g.l >= 16 && g.rg >= 16, `bar ${g.w}px wide, ${g.l}px / ${g.rg}px from the edges`);

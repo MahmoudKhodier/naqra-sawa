@@ -55,7 +55,7 @@
       return U.toast(L('ماتحفظش، جرّب تاني', "Couldn't save, try again", 'لم يُحفظ، حاول مرة أخرى'), 'warn');
     }
     U.chime && U.chime('ok');
-    U.toast(L(`تمام! إنت بتقرا ${title(b)} مع الحلقة 👏`, `Done! You're reading ${title(b)} with the circle 👏`, `تمّ! أنت تقرأ ${title(b)} مع الحلقة 👏`));
+    U.toast(L(`✓ إنت بتقرا ${title(b)} مع الحلقة`, `✓ You're reading ${title(b)} with the circle`, `✓ أنت تقرأ ${title(b)} مع الحلقة`));
   };
 
   /* The welcome for a late start (owner's pick «ج», 2026-12-10; mock-ups .ui-climb/notes59/welcome/): one sheet about
@@ -115,12 +115,13 @@
     if (grp && G.wirds(b).indexOf(grp) >= 1 && !(p && p.from)) out.from = { k: 'slow', at };
     return out;
   };
-  // the toast says how I read it now: «على مهلك من الأول», or «مع الحلقة»
+  // the toast says how I read it now: «على مهلك من الأول», or «مع الحلقة». books-r2-6: a ✓ in front, no 👏 at the end
+  // (as «✓ إنت بتقرا … مع الحلقة», books-r1-3)
   V.joinedToast = (b, k = '') =>
     U.toast(
       k === 'slow'
-        ? L(`وبقيت بتقرا ${title(b)} على مهلك من الأول 👏`, `And you're now reading ${title(b)} at your own pace from the start 👏`, `وصرت تقرأ ${title(b)} على مهلك من البداية 👏`)
-        : L(`وبقيت بتقرا ${title(b)} مع الحلقة 👏`, `And you're now reading ${title(b)} with the circle 👏`, `وصرت تقرأ ${title(b)} مع الحلقة 👏`),
+        ? L(`✓ وبقيت بتقرا ${title(b)} على مهلك من الأول`, `✓ And you're now reading ${title(b)} at your own pace from the start`, `✓ وصرت تقرأ ${title(b)} على مهلك من البداية`)
+        : L(`✓ وبقيت بتقرا ${title(b)} مع الحلقة`, `✓ And you're now reading ${title(b)} with the circle`, `✓ وصرت تقرأ ${title(b)} مع الحلقة`),
     );
   /* After the mark that joined me: its toast («على مهلك من الأول» past the first portion; no sheet since 2026-12-10). */
   V.joinedAfterMark = (b, join) => V.joinedToast(b, join && join.from ? 'slow' : '');
@@ -148,9 +149,9 @@
     undoLeave = { bid, prev, prevLeft, at: Date.now() };
     U.toast(
       `${icon('book')}<span>${L(
-        'خلاص، مش هيظهر في «اليوم» ولا هيقولك متأخر. ترجعله من «كتبنا»',
-        "Done: it won't show on Today or say you're late. It's in “Our books”",
-        'تمّ، لن يظهر في «اليوم» ولن يقول إنك متأخر. تعود إليه من «كتبنا»',
+        'اتشال من «اليوم». ترجعله من «كتبنا»',
+        'Off Today. It’s in “Our books”',
+        'أُزيل من «اليوم». تعود إليه من «كتبنا»',
       )}</span><button type="button" class="lnk undo" data-act="book-leave-undo">${L('رجّعها', 'Undo', 'تراجع')}</button>`,
       'undo',
     );
@@ -182,7 +183,7 @@
     } catch (e) {
       return;
     }
-    U.toast(L('تمام، مش دلوقتي. لو غيّرت رأيك هتلاقيه في «كتبنا»', "OK, not now. If you change your mind it's in “Our books”", 'حسنًا، ليس الآن. لو غيّرت رأيك فستجده في «كتبنا»'));
+    U.toast(L('تمام، هتلاقيه في «كتبنا»', "OK, it's in “Our books”", 'حسنًا، ستجده في «كتبنا»'));
   };
 
   V.actions['book-join'] = (a) => V.joinBook(a.dataset.b);
@@ -266,9 +267,9 @@
       title: L('كتب لسه ما بدأتهاش', "Books you haven't started", 'كتب لم تبدأها بعد'),
       cls: 'bj-s',
       html: `<p class="js-lead">${L(
-        'مش هتظهرلك في «اليوم» ولا هيقولك متأخر فيها. عايز تقرا حاجة منهم مع الحلقة؟',
-        "These books won't show on Today and won't say you're late in them. To read one of them with the circle:",
-        'هذه الكتب لن تظهر لك في «اليوم» ولن يُقال إنك متأخر فيها. لو أحببت أن تقرأ شيئًا منها مع الحلقة:',
+        'مش هتظهر في «اليوم» ومش هتتحسب عليك.',
+        "They stay off Today and never count as late.",
+        'لن تظهر في «اليوم» ولن تُحسب عليك.',
       )}</p>
         <ul class="bj-list">${bs
           .map(

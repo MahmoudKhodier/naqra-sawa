@@ -95,11 +95,21 @@ async function lineOn(p, which = 0.4) {
 async function placeHere(p) {
   const l = await lineOn(p);
   assert(l, 'no line of words on the page');
-  await p.mouse.move(l.xm, l.y);
-  await p.mouse.click(l.xm, l.y, { button: 'right' });
-  await p.waitForSelector('#rx-bar.ctx', { timeout: 5000 });
-  await T(250);
-  await p.click('#rx-bar.ctx [data-do="place"]');
+  // under load a re-draw can close the right-click card before its «وقفت هنا» item is tapped: open it again
+  for (let i = 0; ; i++) {
+    await p.mouse.move(l.xm, l.y);
+    await p.mouse.click(l.xm, l.y, { button: 'right' });
+    try {
+      await p.waitForSelector('#rx-bar.ctx [data-do="place"]', { state: 'visible', timeout: 5000 });
+      await T(250);
+      await p.click('#rx-bar.ctx [data-do="place"]', { timeout: 5000 });
+      break;
+    } catch (e) {
+      if (i >= 2) throw e;
+      await p.keyboard.press('Escape').catch(() => {});
+      await T(400);
+    }
+  }
   await until(p, 'place saved', (pg) => { const s = window.A.R._state(); return s.place && s.place.manual && s.place.p === pg; }, l.p);
   return l;
 }

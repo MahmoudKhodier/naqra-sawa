@@ -338,7 +338,7 @@ const views = (p, id) =>
       assert(/٩ أوراد متأخرين هيرجعوا على الميعاد للحلقة كلها/.test(prev), 'p3: ' + prev);
       assert(/خلصانة عند ⁨عمر⁩/.test(prev), 'ahead note: ' + prev);
       assert(/لسه قبله: ⁨عمر⁩ \(١٧\)/.test(prev), 'before note: ' + prev);
-      assert(await a.$('.fs-sheet .fs-replan'), 'no «تقلّل عدد الصفحات»');
+      assert(await a.$('.fs-sheet .fs-replan'), 'no «وصفحات أقل في الورد؟»');
       const last = await a.$eval('.fs-sheet .fs', (e) => e.lastElementChild.querySelector('.btn.full') && e.lastElementChild.textContent.trim());
       assert(/رحّل الخطة دلوقتي/.test(last || ''), 'the sheet does not end in its main button: ' + last);
       await pic(a, '03-sheet-today', { marks: [['.fs-step', 1], ['.fs-when', 2], ['.fs-prev', 3], ['.fs-replan', 4], ['.fs-go', 5]] });

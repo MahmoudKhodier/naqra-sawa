@@ -96,7 +96,8 @@
   /* ---------- routing ---------- */
   const ROUTES = ['home', 'books', 'shelf', 'circle', 'me', 'settings'];
   /* Extension points, so a feature can live in a file of its own:
-     V.addRoute('quotes', 'me')            a screen (V.screens.quotes) whose tab in the bottom bar is «أنا»;
+     V.addRoute('quotes', 'me')            a screen (V.screens.quotes) that lights its parent («أنا»: the top bar's
+                                           picture and name, not a tab since ui-text r3);
      V.addSection('me', {order, render})   a block on a screen: render(ctx) returns HTML ('' to skip);
      V.addMenu('shelf', (ctx) => item)     an entry in a ⋯ menu ({ic, t, fn} or null). */
   V.routes = ROUTES;
@@ -475,12 +476,17 @@
     </div>`;
   }
 
+  /* The tab a route lights: a book under «كتبنا», a friend's profile under «الحلقة», an added route under its parent.
+     «أنا» has no tab (owner, ui-text r3: five tabs); my picture and name in the top bar open it and light for it. */
+  const navOn = () => {
+    const st0 = V.state;
+    const friend = st0.route === 'me' && st0.opts && st0.opts.uid && st0.opts.uid !== S.me;
+    return st0.route.startsWith('book-') ? 'books' : friend ? 'circle' : V.navParent[st0.route] || st0.route;
+  };
   V.nav = () => nav();
   function nav() {
     const el = document.getElementById('nav');
-    const st0 = V.state;
-    const friend = st0.route === 'me' && st0.opts && st0.opts.uid && st0.opts.uid !== S.me; // a friend's profile lives under «الحلقة»
-    const r = st0.route.startsWith('book-') ? 'books' : friend ? 'circle' : V.navParent[st0.route] || st0.route;
+    const r = navOn();
     const pokes = V.newPokes();
     // every unread message of «المجلس» as one total (majlis.js)
     const unreadCircle = V.mjUnread ? V.mjUnread() : V.unread('_c', 'gen');
@@ -488,10 +494,9 @@
       `<a href="#${id}" class="nv${r === id ? ' on' : ''}" data-go="${id}" ${r === id ? 'aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${badge ? `<i class="nv-b">${L.num(Math.min(badge, 99))}</i>` : ''}</a>`;
     el.innerHTML = `<div class="brand">${V.star('', 'gold sm')}<b>${L('نقرأ سوا', 'Read Together')}</b></div>
       ${item('home', 'home', L('اليوم', 'Today'), pokes)}
-      ${item('books', 'bookOpen', L('كتبنا', 'Books'))}
+      ${item('books', 'bookOpen', L('كتبنا', 'Our books'))}
       ${item('circle', 'users', L('الحلقة', 'Circle'), unreadCircle)}
       ${item('shelf', 'shelf', L('مكتبتي', 'My shelf'))}
-      ${item('me', 'user', L('أنا', 'Me'))}
       ${item('settings', 'gear', L('إعدادات', 'Settings'), A.Upd && A.Upd.nag() ? 1 : 0)}`;
   }
 
@@ -515,7 +520,9 @@
     const pct = s.span ? s.cur / s.span : 0;
     const unread = V.inboxUnread ? V.inboxUnread() : 0;
     const toNext = L(`فاضل ${L.num(s.toNext)} XP للمستوى الجاي`, `${s.toNext} XP to next level`, `بقي ${L.num(s.toNext)} XP للمستوى التالي`);
-    const me = `<button class="hud-me" data-go="me" style="--p:${Math.round(pct * 100)}%" title="${esc(toNext)}" aria-label="${L(`ملفي — المستوى ${L.num(s.lv)}`, `My profile — level ${s.lv}`, `ملفي — المستوى ${L.num(s.lv)}`)}">${D.avatar(S.me, 'sm')}</button>`;
+    // my picture and name are one button to «أنا» (it left the tab bar, ui-text r3), lit while «أنا» is open
+    const onMe = navOn() === 'me';
+    const me = `<button class="hud-who${onMe ? ' on' : ''}" data-go="me" ${onMe ? 'aria-current="page" ' : ''}aria-label="${L(`ملفي — المستوى ${L.num(s.lv)}`, `My profile — level ${s.lv}`, `ملفي — المستوى ${L.num(s.lv)}`)}"><span class="hud-me" style="--p:${Math.round(pct * 100)}%" title="${esc(toNext)}">${D.avatar(S.me, 'sm')}</span><span class="hud-xp" title="${esc(`${G.title(s.lv)} • ${toNext}`)}"><span class="hud-t" dir="auto">${esc(D.name(S.me))}</span></span></button>`;
     const btns = `${V.inboxUnread ? `<button class="ib round hud-bell" data-act="inbox" aria-label="${L('الجديد ليك', 'For you', 'الجديد لك')}">${icon('bell')}${unread ? `<i class="nv-b">${L.num(Math.min(unread, 99))}</i>` : ''}</button>` : ''}`;
     // a zero streak reads like any other, with its count-aware unit: «٠ يوم» / «0 days» beside the grey flame
     const flameChip = `<span class="hchip flame ${flame}${sv.weekly ? ' weekly' : ''}" title="${esc(sv.hint)}">${icon('flame')}<b>${L.num(sv.n || 0)}</b><span>${sv.unit}</span></span>`;
@@ -523,7 +530,7 @@
     const lvChip = `<span class="hchip lvl" title="${esc(toNext)}">${icon('star')}<span>${L('مستوى', 'Lv', 'مستوى')}</span><b>${L.num(s.lv)}</b></span>`;
     const lvWord = L(`المستوى ${L.num(s.lv)}`, `Level ${s.lv}`);
     const pill = `<button class="hud-stats" data-act="hud-sheet" aria-label="${esc(`${sv.n ? `${L.num(sv.n)} ${sv.unit}` : L('السلسلة', 'Streak', 'السلسلة')} • ${lvWord} — ${L('حصيلتك', 'Your progress', 'حصيلتك')}`)}">${flameChip}${lvChip}</button>`;
-    const html = `<div class="hud-row">${me}<div class="hud-xp" title="${esc(`${G.title(s.lv)} • ${toNext}`)}"><span class="hud-t" dir="auto">${esc(D.name(S.me))}</span></div>${pill}${btns}</div>`;
+    const html = `<div class="hud-row">${me}${pill}${btns}</div>`;
     el.classList.remove('is-home');
     if (el.dataset.rtH !== html) {
       el.innerHTML = html;
@@ -533,13 +540,56 @@
     const nm = el.querySelector('.hud-t');
     el.classList.remove('tight');
     if (nm && nm.scrollWidth > nm.clientWidth + 1) el.classList.add('tight');
+    meHint(el);
     if (S.readOnly && !document.getElementById('ro-banner')) {
       const b = document.createElement('div');
       b.id = 'ro-banner';
       b.className = 'ro-banner';
-      b.innerHTML = `${icon('eye')}<span>${L('التغييرات مش بتتحفظ دلوقتي. اتأكد من النت، ولو اتشلت من الحلقة اطلب لينك دعوة جديد.', 'Changes are not saving right now. Check your connection; if you were removed from the circle, ask for a new invite link.', 'حفظ التغييرات متوقف الآن. تأكد من اتصالك بالإنترنت، وإن لم تعد عضوًا في الحلقة فاطلب رابط دعوة جديدًا.')}</span>`;
+      b.innerHTML = `${icon('eye')}<span>${L('التغييرات مش بتتحفظ. اتأكد من النت أو اطلب دعوة جديدة.', 'Changes aren’t saving. Check your connection or ask for a new invite.', 'التغييرات لا تُحفظ. تأكد من اتصالك أو اطلب دعوة جديدة.')}</span>`;
       el.after(b);
     }
+  }
+
+  /* «صفحتك بقت هنا ↑»: once per phone (`meHint`), a small tip under my picture saying «أنا» moved there from the tab
+     bar. It waits for a calm screen (not «أنا», no sheet, no reader), never takes a tap (pointer-events: none), and goes
+     at the first touch, key, scroll, resize or another screen, or after 7 s. */
+  let hintT = 0, hintBye = null, hintRoute = '';
+  function meHint(hudEl) {
+    if (hintBye && V.state.route !== hintRoute) hintBye(); // another screen (also one opened without a touch)
+    if (hintT || U.store.get('meHint', false)) return;
+    hintT = setTimeout(() => {
+      hintT = 0;
+      const pic = hudEl.querySelector('.hud-me');
+      if (!pic || !hudEl.isConnected || U.store.get('meHint', false)) return;
+      if (navOn() === 'me' || document.querySelector('.sheet-wrap') || (A.R && A.R.isOpen && A.R.isOpen()) || document.hidden) return;
+      U.store.set('meHint', true);
+      const tip = document.createElement('div');
+      tip.className = 'me-hint';
+      tip.setAttribute('role', 'status');
+      tip.textContent = L('صفحتك بقت هنا ↑', 'Your page is here now ↑', 'صفحتك أصبحت هنا ↑');
+      // fixed under the picture (the top bar re-draws and, on phones, scrolls away; a scroll takes the tip with it)
+      const pr = pic.getBoundingClientRect();
+      const rtl = document.documentElement.dir === 'rtl';
+      tip.style.top = `${Math.round(pr.bottom + 10)}px`;
+      tip.style.insetInlineStart = `${Math.max(8, Math.round(rtl ? innerWidth - pr.right : pr.left))}px`;
+      tip.style.setProperty('--hx', `${Math.round(pr.width / 2)}px`);
+      document.body.appendChild(tip);
+      requestAnimationFrame(() => tip.classList.add('in'));
+      const bye = () => {
+        hintBye = null;
+        clearTimeout(gone);
+        for (const ev of ['pointerdown', 'keydown']) removeEventListener(ev, bye, true);
+        for (const ev of ['scroll', 'resize']) removeEventListener(ev, bye);
+        tip.classList.remove('in');
+        setTimeout(() => tip.remove(), 250);
+      };
+      const gone = setTimeout(bye, 7000);
+      hintBye = bye;
+      hintRoute = V.state.route;
+      // the page's own scroll only (a strip of chips sliding never fires on window)
+      for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, bye, { capture: true, passive: true });
+      for (const ev of ['scroll', 'resize']) addEventListener(ev, bye, { passive: true });
+    }, 1500);
   }
 
   /* «حصيلتك» (the top bar's pill): the streak with its freezes, my «ورقات» and where to spend them, the level.
@@ -611,7 +661,7 @@
     const add = ((e.clipboardData && e.clipboardData.getData('text')) || '').length;
     const room = max - ta.value.length + ((ta.selectionEnd || 0) - (ta.selectionStart || 0));
     if (max && add > room) {
-      U.toast(L(`النص اللي لزقته أطول من المسموح هنا (${L.num(max)} حرف) — اتقص آخره. قسّمه على جزئين.`, `What you pasted is longer than fits here (${max} characters) — the end was cut. Split it in two.`, `النص الذي لصقته أطول من المسموح هنا (${L.num(max)} حرف) — لم يدخل آخره. قسّمه إلى جزأين.`), 'warn');
+      U.toast(L(`اتقص آخر اللي لزقته: الحد ${L.num(max)} حرف`, `The end was cut: ${max} characters max`, `قُصّ آخر ما لصقته: الحد ${L.num(max)} حرف`), 'warn');
       setTimeout(() => lenNote(ta), 0);
     }
   });
@@ -2012,8 +2062,8 @@
     const KIND = { streak: ['أطول سلسلة', 'Longest streak', 'أطول سلسلة'], marathon: ['أحسن يوم', 'Best day', 'أفضل يوم'] };
     /* climb52 me-r5-6: the sheet's title names the family («السلسلة»), not its first level (that level's row says its own
        name right under it); a family of one keeps the badge's name. Each level: its name and a small tinted
-       pill for the level; an earned one has «✓ اتفتح» at the row's end; a locked one is a bar with its goal at its end
-       («٣٠ يوم», «١٠٠ يوم», «٣٦٥ يوم»), in a fixed column so the bars line up (climb52 me-r3-8, me-r4-7). */
+       pill for the level; an earned one has «✓ اتفتح» at the row's end; a locked one is a bar with my count of its goal
+       at its end («٢٠ من ١٠٠ يوم», me-fix-2), in a fixed column so the bars line up (climb52 me-r3-8, me-r4-7). */
     const FAM = {
       pages: ['الصفحات', 'Pages', 'الصفحات'], streak: ['السلسلة', 'Streak', 'السلسلة'], days: ['أيام القراية', 'Reading days', 'أيام القراءة'],
       marathon: ['الماراثون', 'Marathon', 'الماراثون'], hours: ['ساعات القراية', 'Reading hours', 'ساعات القراءة'], wirds: ['الأوراد', 'Portions', 'الأوراد'],
@@ -2037,18 +2087,18 @@
         <ol class="bd-tiers">${grp.tiers
           .map((x) => {
             const h = holders(x.b);
-            /* climb52 me-r7-9: who in the circle has a level: on a locked level, their faces only at the end of its title
-               row (a lone name on a third line made that card taller than the others and didn't say they earned it); the
-               earned level keeps the faces with «٣ من الحلقة» under its name. Names stay for screen readers and on hover */
+            // who in the circle has a level; names stay for screen readers and on hover
             const names = h.map((u) => D.name(u)).join('، ');
             const faces = h.length ? h.slice(0, 6).map((u) => D.avatar(u, 'xs')).join('') : '';
-            const who = !h.length ? '' : x.got
-              ? `<span class="bd-who" title="${esc(names)}">${faces}<small>${h.length === 1 ? esc(D.name(h[0])) : L(`${L.num(h.length)} من الحلقة`, `${h.length} in the circle`)}</small></span>`
-              : `<span class="bd-who bd-who-end" role="img" title="${esc(names)}" aria-label="${esc(names)}">${faces}</span>`;
+            const whoT = h.length === 1 ? esc(D.name(h[0])) : L(`${L.num(h.length)} من الحلقة`, `${h.length} in the circle`);
+            /* me-fix-2: every level as the earned one: who has it (faces + «٣ من الحلقة», or the one name) on the line
+               under its name, and a locked level's bar ends in my count of its goal («٢٠ من ١٠٠ يوم»; a bare «١٠٠ يوم»
+               read as reached, and a friend's face sat over the count) */
+            const who = h.length ? `<span class="bd-who" title="${esc(names)}">${faces}<small>${whoT}</small></span>` : '';
             return `<li class="${x.got ? 'got' : ''}">${V.badgeIcon(x.b, x.got, 'sm')}
-              <div><span class="bd-name"><b>${esc(L(...x.b.t))}</b><i class="bd-tier t${x.b.tier || 1}">${V.tierName(x.b.tier)}</i>${x.got ? `<small class="jade-t bd-ok">${icon('check')}${L('اتفتح', 'Earned', 'مفتوح')}</small>` : who}</span>
-                ${x.got ? '' : `<div class="bd-prog">${V.bar(x.v / x.b.n, 'gold')}<small>${amount(x.b.n)}</small></div>`}
-                ${x.got ? who : ''}
+              <div><span class="bd-name"><b>${esc(L(...x.b.t))}</b><i class="bd-tier t${x.b.tier || 1}">${V.tierName(x.b.tier)}</i>${x.got ? `<small class="jade-t bd-ok">${icon('check')}${L('اتفتح', 'Earned', 'مفتوح')}</small>` : ''}</span>
+                ${who}
+                ${x.got ? '' : `<div class="bd-prog">${V.bar(x.v / x.b.n, 'gold')}<small>${L(`${L.num(x.v || 0)} من ${amount(x.b.n)}`, `${x.v || 0} of ${amount(x.b.n)}`)}</small></div>`}
               </div></li>`;
           })
           .join('')}</ol>

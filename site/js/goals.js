@@ -81,9 +81,9 @@
     await D.updateMe((m2) => ({ goalDaily: withHist(m2, body) }));
     if (next.dir === 'up') {
       U.chime('ok');
-      U.toast(`${icon('target')}<span><b>${L('هدفك اليومي كبر!', 'Your daily goal grew!', 'كبر هدفك اليومي!')}</b> ${L(`حققته ${L.num(next.hits)} أيام من ٧، فبقى ${L.count(next.pages, 'page')}`, `You hit it ${next.hits} days out of 7, so it's now ${next.pages} pages`, `حققته ${L.num(next.hits)} أيام من ٧، فأصبح ${L.count(next.pages, 'page')}`)}</span>`, 'gold');
+      U.toast(`${icon('target')}<span><b>${L('هدفك اليومي كبر!', 'Your daily goal grew!', 'كبر هدفك اليومي!')}</b> ${L(`بقى ${L.count(next.pages, 'page')}`, `Now ${next.pages} pages`, `أصبح ${L.count(next.pages, 'page')}`)}</span>`, 'gold');
     } else if (next.dir === 'down') {
-      U.toast(`${icon('target')}<span>${L(`خففنا هدفك لـ${L.count(next.pages, 'page')} — على راحتك، وهيكبر تاني معاك`, `We eased your goal to ${next.pages} pages — no rush, it will grow again with you`, `خففنا هدفك إلى ${L.count(next.pages, 'page')} — على مهلك، وسيكبر معك من جديد`)}</span>`);
+      U.toast(`${icon('target')}<span>${L(`خففنا هدفك لـ${L.count(next.pages, 'page')}`, `We eased your goal to ${next.pages} pages`, `خففنا هدفك إلى ${L.count(next.pages, 'page')}`)}</span>`);
     }
     return next;
   };
@@ -106,7 +106,7 @@
     Goals.hits = (Goals.hits || 0) + 1;
     U.confetti(0.6);
     U.chime('ok');
-    U.toast(`${icon('target')}<span><b>${L('هدف النهارده اتحقق!', "Today's goal done!", 'تحقق هدف اليوم!')}</b> ${L(`${L.count(g.pages, 'page')} 🎯 تسلم إيدك`, `${g.pages} pages 🎯 nicely done`, `${L.count(g.pages, 'page')} 🎯 أحسنت`)}</span>`, 'gold');
+    U.toast(`${icon('target')}<span><b>${L('هدف النهارده اتحقق!', "Today's goal done!", 'تحقق هدف اليوم!')}</b> ${L(L.count(g.pages, 'page'), `${g.pages} pages`, L.count(g.pages, 'page'))}</span>`, 'gold');
   }
 
   /* ---------- firsts: celebrated once, across devices (my private doc: firsts {key: day}) ---------- */

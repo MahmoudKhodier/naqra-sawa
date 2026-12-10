@@ -115,7 +115,10 @@
     ].filter(Boolean);
     const active = chips.length ? `<div class="chips wrap sh-active">${chips.map(([t, k]) => `<button class="chip on" data-act="shelf-unfilter" data-k="${k}" aria-label="${L('شيل الفلتر', 'Remove filter', 'أزل التصفية')}"><span dir="auto">${esc(t)}</span>${icon('close')}</button>`).join('')}<span class="muted sm">${L.count(list.length, 'book')}</span></div>` : '';
     const listRow = lists.length && !f.list ? `<div class="chips sh-lists" role="list">${lists.slice(0, 12).map(([n, c]) => `<button class="chip" data-act="shelf-list-pick" data-list="${esc(n)}">${icon('layers')}<span dir="auto">${esc(n)}</span><small>${L.num(c)}</small></button>`).join('')}</div>` : '';
-    const owners = D.memberIds();
+    // the people row: me first, then whoever has the most books on their shelf, then the next (owner, ui-text
+    // round 3; a tie keeps the order they joined in)
+    const nBooks = new Map(D.memberIds().map((u) => [u, V.shelfItems(u).length]));
+    const owners = [...nBooks.keys()].sort((a, b) => (b === S.me) - (a === S.me) || nBooks.get(b) - nBooks.get(a));
     const shown = Math.max(PAGE, +opts.n || 0);
     // while the empty shelf's «ضيف كتب قريتها» shows, the header's «+» is the neutral tile (one blue add, shelf-r3-11)
     const quietAdd = mine && D.canWrite() && tab === 'read' && !list.length && !q && !nFilters;
@@ -144,8 +147,10 @@
         <span class="ss-goal"><b class="${won ? 'ss-won' : goal ? '' : D.canWrite() ? 'ss-cta' : ''}">${goalW}</b></span>
       </button>` : '';
     return `<div class="shelfpage">
+      ${/* ui-text r4 (me-r4-6): the blue «＋» says «ضيف كتاب» beside it on phones too (it was a bare «＋»); the empty
+         shelf's quiet one stays «＋» alone (its body has the worded button) */ ''}
       <header class="page-head shelf-head"><h1>${mine ? L('مكتبتي', 'My shelf') : L(`مكتبة ${esc(D.name(uid))}`, `${esc(D.name(uid))}'s shelf`)}</h1>
-        ${mine && D.canWrite() ? `<div class="row-btns"><button class="btn lib-add${quietAdd ? ' quiet' : ''}" data-act="shelf-add" aria-label="${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}" title="${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}">${icon('plus')}<span class="lib-add-w">${L('ضيف', 'Add', 'أضف')}</span></button><button class="ib round" data-act="shelf-more" aria-label="${L('المزيد', 'More')}">${icon('more')}</button></div>` : ''}</header>
+        ${mine && D.canWrite() ? `<div class="row-btns"><button class="btn lib-add${quietAdd ? ' quiet' : ''}" data-act="shelf-add" aria-label="${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}" title="${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}">${icon('plus')}<span class="lib-add-w">${L('ضيف كتاب', 'Add book', 'أضف كتابًا')}</span></button><button class="ib round" data-act="shelf-more" aria-label="${L('المزيد', 'More')}">${icon('more')}</button></div>` : ''}</header>
       ${owners.length > 1 ? `<div class="owners" role="tablist">${owners.map((u) => `<button class="owner${u === uid ? ' on' : ''}" data-act="shelf-of" data-uid="${esc(u)}" role="tab" aria-selected="${u === uid}">${D.avatar(u, 'sm')}<span>${u === S.me ? L('أنا', 'Me') : esc(D.name(u))}</span></button>`).join('')}</div>` : ''}
       ${mineSec ? `<div class="shelf-bar">${pill}${mineSec}</div>` : sum}
       <nav class="tabs" role="tablist">${Object.entries(STATUS).filter(([k]) => k !== 'dnf' || counts.dnf || tab === 'dnf').map(([k, t]) => `<button role="tab" class="tab${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-act="shelf-tab" data-st="${k}" data-uid="${esc(uid)}"><span>${L(...t)}</span>${counts[k] > 1 ? `<small>${L.num(counts[k])}</small>` : ''}</button>`).join('')}</nav>
@@ -223,7 +228,8 @@
       body = `${index}<ul class="shelf-list">${vis.map((it, i) => rowHtml(it, i)).join('')}</ul>`;
     }
     const left = list.length - vis.length;
-    const more = left > 0 ? `<button class="btn ghost sh-more" data-act="shelf-more-rows" data-n="${shown}">${L(`اعرض كمان (فاضل ${L.count(left, 'book')})`, `Show more (${left} left)`, `اعرض المزيد (بقي ${L.count(left, 'book', 'nom')})`)}</button>` : '';
+    const more = left > 0 ? `<button class="btn ghost sh-more" data-act="shelf-more-rows" data-n="${shown}">${/* ui-text me-r1-7: a label and the count left in a pill, as «اعرض الباقي ٢٤» on «أنا» (was «اعرض كمان (فاضل ٢٤ كتاب)»);
+      «كمان», not «الباقي»: a tap shows 160 more, not always all */ ''}${L('اعرض كمان', 'Show more', 'اعرض المزيد')} <span class="cnt">${L.num(left)}</span></button>` : '';
     // the search / sort / filter row sits under the wooden shelf, right above the list it filters (shelf-r3-4); its
     // id keeps the box focused while typing makes the shelf come and go (V.patch drops the unkeyed shelf around it)
     return spines + tools + body + more;
@@ -255,7 +261,15 @@
     const row = scr && scr.querySelector('.shelfpage .owners');
     if (!row) return;
     row.style.maxWidth = '';
-    const set = () => row.classList.toggle('peek', row.scrollWidth - row.clientWidth - Math.abs(row.scrollLeft) > 2);
+    /* ui-text r4 (me-r4-4): judged by the last chip's own edge, not scrollWidth (the chips' 44px touch areas made the
+       row "scroll" a few px when every chip fitted, and the fade washed the last one) */
+    const set = () => {
+      const last = row.lastElementChild;
+      if (!last) return row.classList.remove('peek');
+      const r = row.getBoundingClientRect(), c = last.getBoundingClientRect();
+      const rtl = getComputedStyle(row).direction === 'rtl';
+      row.classList.toggle('peek', rtl ? c.left < r.left - 2 : c.right > r.right + 2);
+    };
     set();
     if (!row._pk) {
       row._pk = 1;
@@ -401,9 +415,9 @@
     V.sheet({
       title: L('رفوفي', 'My shelves', 'رفوفي'),
       html: lists.length
-        ? `<p class="muted">${L('الرفوف دي بتعملها بنفسك: «كلاسيكيات»، «عايز أعيده»، «سلسلة كذا»… تحط فيها أي كتاب من صفحته.', 'Shelves you make yourself — “Classics”, “Re-read some day”… Put any book on one from its page.', 'رفوف تصنعها بنفسك: «كلاسيكيات»، «أريد إعادته»… ضع أي كتاب عليها من صفحته.')}</p>
+        ? `<p class="muted">${L('رفوف بتعملها بنفسك، وتحط فيها أي كتاب من «عدّل».', 'Shelves you make yourself; put any book on one from Edit.', 'رفوف تنشئها بنفسك، وتضع فيها أي كتاب من «عدّل».')}</p>
           <ul class="lists-edit">${lists.map(([n, c]) => `<li><span dir="auto">${esc(n)}</span><small>${L.count(c, 'book')}</small><button class="ib sm" data-ren="${esc(n)}" aria-label="${L('غيّر الاسم', 'Rename', 'أعد التسمية')}">${icon('edit')}</button><button class="ib sm" data-rm="${esc(n)}" aria-label="${L('امسح الرف', 'Delete shelf', 'احذف الرف')}">${icon('trash')}</button></li>`).join('')}</ul>`
-        : V.empty(L('لسه معندكش رفوف', 'No shelves yet', 'لا رفوف بعد'), L('افتح أي كتاب في مكتبتك ودوس «عدّل»، وتحت «رفوفي» اكتب اسم رف جديد.', 'Open any book on your shelf, tap Edit, and type a new shelf name under “My shelves”.', 'افتح أي كتاب في مكتبتك واضغط «عدّل»، ثم اكتب اسم رف جديد تحت «رفوفي».')),
+        : V.empty(L('لسه معندكش رفوف', 'No shelves yet', 'لا رفوف بعد'), L('افتح أي كتاب ودوس «عدّل» ← «رفوفي».', 'Open any book and tap Edit → “My shelves”.', 'افتح أي كتاب واضغط «عدّل» ← «رفوفي».')),
       onMount: (body, api) =>
         body.addEventListener('click', async (e) => {
           const r = e.target.closest('[data-ren]');
@@ -503,7 +517,8 @@
   V.shelfForm = (it = null) => {
     const v = it || { status: 'read', rating: 0, tags: [] };
     V.sheet({
-      title: it ? L('عدّل الكتاب', 'Edit book') : L('ضيف كتاب لمكتبتك', 'Add a book to your shelf', 'أضف كتابًا إلى مكتبتك'),
+      // ui-text r4 (me-r4-8): «ضيف كتاب» (the sheet opens from «مكتبتي»: «لمكتبتك» said it twice)
+      title: it ? L('عدّل الكتاب', 'Edit book') : L('ضيف كتاب', 'Add a book', 'أضف كتابًا'),
       // under the search, the name and author with the cover beside them at the end side, from the name's box to the
       // author's (the labels start at the page's edge like «الحالة», shelf-r7-1; the cover's own row pushed «رأيك في
       // الكتاب» under «احفظ», shelf-r6-3)
@@ -602,7 +617,7 @@
   V.bulkShelf = () => {
     V.sheet({
       title: L('ضيف الكتب اللي قريتها', 'Add books you have read', 'أضف الكتب التي قرأتها'),
-      html: `<p class="muted">${L('اكتب كل كتاب في سطر. لو عايز تكتب المؤلف حطه بعد شرطة: «العنوان - المؤلف».', 'One book per line. Add the author after a dash: “Title - Author”.', 'اكتب كل كتاب في سطر. لإضافة المؤلف ضعه بعد شرطة: «العنوان - المؤلف».')}</p>
+      html: `<p class="muted">${L('كتاب في كل سطر: «العنوان - المؤلف».', 'One book per line: “Title - Author”.', 'كتاب في كل سطر: «العنوان - المؤلف».')}</p>
         <textarea id="bulk-text" rows="8" dir="auto" autofocus placeholder="${L('ثلاثية غرناطة - رضوى عاشور\nعبقرية عمر - العقاد\nالأيام - طه حسين', 'Atomic Habits - James Clear\nSapiens - Yuval Noah Harari')}"></textarea>
         <div class="grid2"><div><label for="bulk-status">${L('الحالة', 'Status')}</label><select id="bulk-status"><option value="read">${L('قريته', 'Read', 'قرأته')}</option><option value="want">${L('عايز أقرأه', 'Want to read', 'أريد قراءته')}</option></select></div><div><label for="bulk-year">${L('سنة القراية (اختياري)', 'Year read (optional)', 'سنة القراءة (اختياري)')}</label><input id="bulk-year" type="number" min="1950" max="2100" placeholder="${new Date().getFullYear()}"></div></div>
         <p class="muted sm" id="bulk-count"></p>
@@ -660,10 +675,14 @@
     // status moves, or «عايز أقرأه» on a friend's book; above it «عدّل» and the red-tinted «شيله» as an equal pair,
     // and «اقترحه على الحلقة» full width under them
     const mineW = mine && D.canWrite();
+    /* ui-text r3 (me-r3-1): a book I read: «عدّل» (rating, review) is the common step, so it is the blue full-width
+       button at the foot; «قريته تاني» (rare) joins the red-tinted «شيله» as the quiet pair above it */
+    const readMine = mineW && !it.virtual && it.status === 'read';
+    const editB = (cls) => `<button class="btn${cls}" data-edit>${icon('edit')}${it.virtual ? L('قيّم الكتاب', 'Rate it') : L('عدّل', 'Edit')}</button>`;
     const move = mineW && !it.virtual
-      ? `${it.status === 'want' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('بدأت أقرأه', 'Started it', 'بدأت قراءته')}</button>` : ''}${it.status === 'dnf' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('رجعت أقرأه', 'Reading it again', 'عدت إلى قراءته')}</button>` : ''}${it.status === 'want' || it.status === 'reading' ? `<button class="btn jade" data-move="read">${icon('check')}${L('خلّصته', 'Finished it', 'أنهيته')}</button>` : ''}${it.status === 'reading' ? `<button class="btn ghost" data-move="dnf">${icon('close')}${L('سبته', 'Didn’t finish', 'لم أكمله')}</button>` : ''}${it.status === 'read' ? `<button class="btn" data-reread>${icon('refresh')}${L('قريته تاني', 'Read it again', 'قرأته مرة أخرى')}</button>` : ''}`
+      ? `${it.status === 'want' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('بدأت أقرأه', 'Started it', 'بدأت قراءته')}</button>` : ''}${it.status === 'dnf' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('رجعت أقرأه', 'Reading it again', 'عدت إلى قراءته')}</button>` : ''}${it.status === 'want' || it.status === 'reading' ? `<button class="btn jade" data-move="read">${icon('check')}${L('خلّصته', 'Finished it', 'أنهيته')}</button>` : ''}${it.status === 'reading' ? `<button class="btn ghost" data-move="dnf">${icon('close')}${L('سبته', 'Didn’t finish', 'لم أكمله')}</button>` : ''}${readMine ? editB('') : ''}`
       : !mine && D.canWrite() ? `<button class="btn" data-want>${icon('bookmark')}${L('عايز أقرأه', 'I want to read it', 'أريد قراءته')}</button>` : '';
-    const acts = `${mineW ? `<button class="btn ghost" data-edit>${icon('edit')}${it.virtual ? L('قيّم الكتاب', 'Rate it') : L('عدّل', 'Edit')}</button>${!it.virtual ? `<button class="btn ghost" data-del>${icon('trash')}${L('شيله', 'Remove', 'احذفه')}</button>` : ''}` : ''}${D.canWrite() && !it.together ? `<button class="btn ghost" data-prop>${icon('vote')}${L('اقترحه على الحلقة', 'Suggest to the circle')}</button>` : ''}`;
+    const acts = `${mineW ? `${readMine ? `<button class="btn ghost" data-reread>${icon('refresh')}${L('قريته تاني', 'Read it again', 'قرأته مرة أخرى')}</button>` : editB(' ghost')}${!it.virtual ? `<button class="btn ghost" data-del>${icon('trash')}${L('شيله', 'Remove', 'احذفه')}</button>` : ''}` : ''}${D.canWrite() && !it.together ? `<button class="btn ghost" data-prop>${icon('vote')}${L('اقترحه على الحلقة', 'Suggest to the circle')}</button>` : ''}`;
     V.sheet({
       // the status is a small pill on the title's side, ✕ alone at the other end; «✓ قريته» green-tinted (shelf-r4-5),
       // so the book's title (24px Naskh) still leads the sheet (shelf-r3-8)
@@ -745,7 +764,7 @@
           const reads = [...(it.reads || [])];
           if (it.finished) reads.push({ finished: it.finished });
           await V.saveShelfItem(it.id, { status: 'read', finished: m2, reads });
-          U.toast(L(`قريته ${L.num(reads.length + 1)} مرات 👏`, `Read ${reads.length + 1} times 👏`, `قرأته ${L.num(reads.length + 1)} مرات 👏`));
+          U.toast(L(`قريته ${L.num(reads.length + 1)} مرات`, `Read ${reads.length + 1} times`, `قرأته ${L.num(reads.length + 1)} مرات`));
         }),
     });
   };
@@ -775,7 +794,7 @@
           const n = U.clamp(+inp.value || 12, 1, 365);
           api.close();
           await D.updateMe((m2) => ({ goal: Object.assign({}, m2.goal || {}, { [year]: n }) }));
-          U.toast(L(`هدفك ${L.count(n, 'book')} السنة دي. يلا!`, `Goal set: ${n} books this year. Go!`, `هدفك ${L.count(n, 'book', 'nom')} هذا العام. هيا!`));
+          U.toast(L(`هدفك ${L.count(n, 'book')} السنة دي`, `Goal: ${n} books this year`, `هدفك ${L.count(n, 'book', 'nom')} هذا العام`));
         });
       },
     });

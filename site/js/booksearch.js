@@ -116,7 +116,7 @@
                 (b, i) => `<button type="button" class="bs-it" data-i="${i}">${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : V.genCover(b.title, b.author, 'xs')}<span><b dir="auto">${esc(b.title)}</b><small dir="auto">${esc([b.author, b.publisher, b.year].filter(Boolean).join(' • '))}${b.pages ? ` • ${L.count(b.pages, 'page')}` : ''}</small></span></button>`
               )
               .join('')
-          : `<p class="muted sm">${L('ملقيتش حاجة. اكتب البيانات بإيدك، وممكن تصوّر الغلاف.', 'Nothing found. Type the details yourself — you can photograph the cover too.', 'لا توجد نتائج. اكتب البيانات بنفسك، ويمكنك تصوير الغلاف أيضًا.')}</p>`;
+          : `<p class="muted sm">${L('ملقيتش حاجة، اكتب البيانات بإيدك.', 'Nothing found; type the details yourself.', 'لا توجد نتائج، اكتب البيانات بنفسك.')}</p>`;
       } catch (e) {
         out.innerHTML = `<p class="muted sm">${L('البحث مش متاح دلوقتي. اتأكد من النت.', 'Search is unavailable right now. Check your connection.', 'البحث غير متاح الآن. تأكد من اتصالك بالإنترنت.')}</p>`;
       }

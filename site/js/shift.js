@@ -41,7 +41,7 @@
     return `<div class="fs-sug" role="status">
       <div class="fs-top"><span class="fs-ic" aria-hidden="true">${icon('calendar')}</span><div class="fs-t">
         <b>${L('الحلقة كلها متأخرة في الكتاب ده', 'The whole circle fell behind here', 'تأخرت الحلقة كلها في هذا الكتاب')}</b>
-        <small>${L(`محدش خلّص من الورد ${L.num(st.w.n)} وطالع — نرحّل الخطة ونبدأ سوا من غير تراكم؟`, `Nobody finished from portion ${st.w.n} on — shift the plan for a fresh start together?`, `لم يُنهِ أحد من الورد ${L.num(st.w.n)} فصاعدًا — نرحّل الخطة ونبدأ معًا بلا تراكم؟`)}</small>
+        <small>${L(`محدش خلّص من الورد ${L.num(st.w.n)} وطالع`, `Nobody finished from portion ${st.w.n} on`, `لم يُنهِ أحد من الورد ${L.num(st.w.n)} فصاعدًا`)}</small>
       </div></div>
       ${can
         ? `<div class="fs-acts"><button class="btn sm" data-act="fresh-open" data-b="${esc(b.id)}">${icon('calendar')}${L('ظبّط الخطة', 'Adjust the plan', 'اضبط الخطة')}</button><button class="lnk sm" data-act="fresh-hide" data-b="${esc(b.id)}">${L('سيبها زي ما هي', 'Keep it as is', 'اتركها كما هي')}</button></div>`
@@ -115,14 +115,14 @@
           ${cleared ? `<p class="fs-p3">${icon('check')}<span>${L(`${L.count(cleared, 'wird')} متأخرين هيرجعوا على الميعاد للحلقة كلها.`, `${cleared} late portion${cleared > 1 ? 's' : ''} come back on time for the whole circle.`, `${L.count(cleared, 'wird')} متأخرة تعود إلى موعدها للحلقة كلها.`)}</span></p>` : ''}
           ${ahead.length ? `<p class="fs-note">${icon('info')}<span>${L(`أوراد من الورد ${L.num(w.n)} وبعده خلصانة عند ${names(ahead)} — بتفضل ✓ زي ما هي.`, `${names(ahead)} already finished portions from ${w.n} on — they stay ✓.`, `أوراد من الورد ${L.num(w.n)} فما بعده منتهية عند ${names(ahead)} — تبقى ✓ كما هي.`)}</span></p>` : ''}
           ${before.length ? `<p class="fs-note">${icon('flag')}<span>${L(`لسه قبله: ${before.slice(0, 3).map((x) => `${who(x.u)} (${L.num(x.w.n)})`).join('، ')}`, `Still before it: ${before.slice(0, 3).map((x) => `${who(x.u)} (${x.w.n})`).join(', ')}`, `ما زال قبله: ${before.slice(0, 3).map((x) => `${who(x.u)} (${L.num(x.w.n)})`).join('، ')}`)}</span></p>` : ''}
-          ${rest ? `<p class="fs-note">⏸<span>${L('في الاستراحة الكتاب بيستنّى، واللي يحب يقرا بتتحسبله. السلسلة بتكمل بأي قراية؛ لو الحلقة كلها هترتاح خلّوها أيام إجازة 🌴', 'During the break the book waits, and any reading still counts. Streaks go on with any reading; if the whole circle rests, make those days off 🌴', 'في الاستراحة ينتظر الكتاب، ومن يقرأ تُحسب له. تستمر السلسلة بأي قراءة؛ وإن كانت الحلقة كلها ستستريح فاجعلوها أيام إجازة 🌴')}</span></p>` : ''}
+          ${rest ? `<p class="fs-note">⏸<span>${L('الكتاب بيستنّى، وأي قراية بتتحسب وبتكمّل السلسلة. الحلقة كلها هترتاح؟ خلّوها أيام إجازة 🌴', 'The book waits; any reading counts and keeps streaks. Whole circle resting? Make them days off 🌴', 'ينتظر الكتاب، وأي قراءة تُحسب وتُكمل السلسلة. الحلقة كلها ستستريح؟ اجعلوها أيام إجازة 🌴')}</span></p>` : ''}
         </div>`;
     };
     V.sheet({
       title: L('بداية جديدة للكتاب', 'A fresh start for the book', 'بداية جديدة للكتاب'),
       cls: 'fs-sheet',
       html: `<div class="fs"><div id="fs-body">${html()}</div>
-        <button type="button" class="lnk sm fs-replan">${icon('layers')}${L('عايز كمان تقلّل عدد الصفحات في الورد؟', 'Fewer pages a portion too?', 'أتريد أيضًا تقليل صفحات الورد؟')}</button>
+        <button type="button" class="lnk sm fs-replan">${icon('layers')}${L('وصفحات أقل في الورد؟', 'Fewer pages a portion too?', 'وصفحات أقل في الورد؟')}</button>
         <div class="row-btns end"><button type="button" class="btn big full fs-go">${icon('check')}<span>${L('رحّل الخطة دلوقتي', 'Shift the plan now', 'رحّل الخطة الآن')}</span></button></div></div>`,
       onMount: (body, api) => {
         const redraw = () => {
@@ -175,7 +175,7 @@
     if (!r) return '';
     const until = r.until === U.addDays(U.today(), 1) ? L('لحد بكرة', 'until tomorrow', 'حتى الغد') : L(`لحد ${esc(L.day(r.until))}`, `until ${esc(L.day(r.until))}`, `حتى ${esc(L.day(r.until))}`);
     return `<section class="rest-strip" role="status"><span class="rs-ic" aria-hidden="true">⏸</span>
-      <p><b>${L(`الكتاب في استراحة ${until}`, `The book is on a break ${until}`, `الكتاب في استراحة ${until}`)}</b> <span>${L(`الورد ${L.num(r.w.n)} بيبدأ يومها، ولو حابب تقرا على راحتك بتتحسبلك.`, `Portion ${r.w.n} starts that day; any reading meanwhile still counts.`, `يبدأ الورد ${L.num(r.w.n)} يومها، ومن يقرأ على راحته تُحسب له.`)}</span></p>
+      <p><b>${L(`الكتاب في استراحة ${until}`, `The book is on a break ${until}`, `الكتاب في استراحة ${until}`)}</b> <span>${L(`الورد ${L.num(r.w.n)} بيبدأ يومها`, `Portion ${r.w.n} starts that day`, `يبدأ الورد ${L.num(r.w.n)} يومها`)}</span></p>
       ${V.canPlan(b) ? `<button class="pill lapis" data-act="rest-back" data-b="${esc(b.id)}">${L('رجّعه دلوقتي', 'Resume now', 'أعده الآن')}</button>` : ''}</section>`;
   };
   // back from the break today: the resting portion is due from today, the rest follow

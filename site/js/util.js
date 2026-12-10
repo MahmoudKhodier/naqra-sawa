@@ -286,6 +286,8 @@
     up: '<path d="M5 15l7-7 7 7"/>',
     down: '<path d="M5 9l7 7 7-7"/>',
     sort: '<path d="M8 20V4M4 8l4-4 4 4"/><path d="M16 4v16M12 16l4 4 4-4"/>',
+    // ‹ ›: the reader's page-turn buttons (Settings «زراير التقليب»; ui-text settings-r4-4)
+    pgturn: '<path d="M9.5 6 4 12l5.5 6"/><path d="m14.5 6 5.5 6-5.5 6"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     headphones: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3.5" y="14" width="4.5" height="6.5" rx="1.6"/><rect x="16" y="14" width="4.5" height="6.5" rx="1.6"/>',
     check: '<path d="m5 12.5 4.2 4.2L19 7"/>',
@@ -369,8 +371,12 @@
     panel: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15"/><path d="M17 8.5h1M17 11.5h1M17 14.5h1"/>',
     // Settings › «الأرقام» (climb52 settings-r5-4: it shared the list icon with «حط عناوين للفهرس»)
     hash: '<path d="M10 4 8 20M16 4l-2 16M5 9h15M4 15h15"/>',
+    // ui-text r2 (me-r2-8): «إحصائيات القراية» (the target means the goal: shelf, Settings › القراية)
+    chart: '<path d="M4 20h16"/><path d="M7 16v-4"/><path d="M12 16V7"/><path d="M17 16v-7"/>',
     // a stack of pictures: the book's «الصور» (the reader's bar)
     images: '<path d="M7 7V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2"/><rect x="3" y="7" width="14" height="14" rx="2"/><circle cx="7.6" cy="11.4" r="1.4"/><path d="m3.5 18.6 4.2-4 3.1 2.9 2-1.9 3.7 3.4"/>',
+    // majlis-r3-5: «@» in «المجلس»'s box, a line drawing the weight of 📷 and 🎙 beside it (the text glyph was heavier)
+    at: '<circle cx="12" cy="12" r="3.6"/><path d="M15.6 8.4v4.8a2.6 2.6 0 0 0 5.2 0V12a8.8 8.8 0 1 0-3.5 7"/>',
   };
   P.clap = P.cheer; // final-p-7
   U.icon = (name, cls = '') =>

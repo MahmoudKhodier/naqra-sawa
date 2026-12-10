@@ -349,7 +349,8 @@ const raceAll = async (p) => {
       const t = (await y.textContent('.sheet .cu')).replace(/\s+/g, ' ');
       // owner, 2026-12-10: nobody jumps to the circle's portion; the rest of the plan stays
       assert(!(await y.$('.sheet .cu .cu-with')) && !/كمّل مع الحلقة/.test(t), '«كمّل مع الحلقة» in «خطة اللحاق»: ' + t);
-      assert(/اختار السرعة اللي تريحك/.test(t) && (await y.$('.sheet .cu .cu-step [data-act="read"]')) && (await y.$('.sheet .cu .cu-btns .btn.big[data-act="read"]')) && (await y.$('.sheet .cu .cu-mark')), 'the rest of «خطة اللحاق»: ' + t);
+      // the speeds («~١٠ صفحات في اليوم»; ui-text took off their «اختار السرعة اللي تريحك:» heading, today-23)
+      assert(/صفحات في اليوم/.test(t) && (await y.$('.sheet .cu .cu-step [data-act="read"]')) && (await y.$('.sheet .cu .cu-btns .btn.big[data-act="read"]')) && (await y.$('.sheet .cu .cu-mark')), 'the rest of «خطة اللحاق»: ' + t);
       await pics(y, 'youssef-catchup-sheet', '.sheet');
       await closeAll(y);
       // an old choice («كمّل مع الحلقة», saved before 2026-12-10) stays honoured exactly

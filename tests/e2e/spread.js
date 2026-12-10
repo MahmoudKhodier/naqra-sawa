@@ -1144,13 +1144,13 @@ async function lookTile(p, way) {
       return 'ok';
     }, ['tile']);
 
-    await step('Laptop: ⋯ «الصفحتين مش قدام بعض؟ بدّلهم»: 1–2, 3–4, the sides follow, kept for the book; the pen works after it and in rows', async () => {
+    await step('Laptop: ⋯ «بدّل ترتيب الصفحتين»: 1–2, 3–4, the sides follow, kept for the book; the pen works after it and in rows', async () => {
       await p.evaluate(() => window.A.U.store.set('inkPrefs', Object.assign({}, window.A.U.store.get('inkPrefs', {}), { tips: { fingers: 9, hold: 9, mouse: 9, stylus: 9 } })));
       const flip = async () => {
         await p.click('#reader .rd-top [data-act="more"]');
         await p.waitForSelector('.sheet .mi');
         await T(300);
-        const ok = await p.evaluate(() => { const b = [...document.querySelectorAll('.sheet .mi')].find((x) => /بدّلهم/.test(x.textContent)); return b && (b.click(), true); });
+        const ok = await p.evaluate(() => { const b = [...document.querySelectorAll('.sheet .mi')].find((x) => /بدّل ترتيب الصفحتين/.test(x.textContent)); return b && (b.click(), true); });
         assert(ok, 'no pairing fix in ⋯');
         await T(800);
         await closeSheets(p);

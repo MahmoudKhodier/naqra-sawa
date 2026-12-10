@@ -283,6 +283,14 @@ async function joinCircle(browser, env, email, nick, code) {
       return `${await countOf(b, A)} books`;
     }, ['edited']);
 
+    await step('«مكتبتي»: the people row puts me first, then the member with the most books (owner, ui-text r3)', async () => {
+      await b.evaluate(() => window.A.V.go('shelf'));
+      await b.waitForSelector('.shelfpage .owners .owner');
+      const order = await b.evaluate(() => [...document.querySelectorAll('.shelfpage .owners .owner')].map((x) => x.dataset.uid));
+      // Sara (me, no books), then Mahmoud (2,999), then Laila (~200); they joined Mahmoud, Sara, Laila
+      assert(order.join() === [B, A, Lid].join(), 'chips order: ' + JSON.stringify(order));
+    }, ['edited']);
+
     await step('…after a reload (only what changed is fetched), and on a new phone (paged full fetch)', async () => {
       wb.reset();
       await T(7000); // the catch-up fetch 3 s after a burst of live rows, then the cache save

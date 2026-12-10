@@ -74,8 +74,10 @@
     if (!readMap(uid).size) return '';
     const name = esc(D.name(uid));
     const mineKeys = new Set(V.shelfItems(S.me).map(bkey));
+    // ui-text r2 (me-r2-10): the ring's ٪ and the books in common; «ذوقكم شبه بعض» said the heading («ذوقكم في القراية»)
+    // again (and also under 70٪)
     const head = t.score != null
-      ? `<div class="wm-score">${V.ring(t.score / 100, `<b>${pct(t.score)}</b>`, t.score >= 70 ? 'jade' : 'gold', 64)}<div><b class="wm-pct-t">${L('ذوقكم شبه بعض', 'Your tastes match', 'ذوقكما متشابه')}</b><small class="muted">${L(`${L.count(t.common, 'book')} مشتركة`, `${L.count(t.common, 'book')} in common`, `${L.count(t.common, 'book')} مشتركة`)}</small></div></div>`
+      ? `<div class="wm-score">${V.ring(t.score / 100, `<b>${pct(t.score)}</b>`, t.score >= 70 ? 'jade' : 'gold', 64)}<div><b class="wm-pct-t">${L(`${L.count(t.common, 'book')} مشتركة`, `${L.count(t.common, 'book')} in common`, `${L.count(t.common, 'book', 'nom')} مشتركة`)}</b></div></div>`
       : `<p class="muted wm-few">${L(`لسه مفيش كتب مشتركة كفاية (${L.of(t.common || 0, MIN_COMMON)})`, `Not enough books in common yet (${L.of(t.common || 0, MIN_COMMON)})`, `لا كتب مشتركة كافية بعد (${L.of(t.common || 0, MIN_COMMON)})`)}</p>`;
     const loved = t.loved.length
       ? `<h4 class="wm-h4">${icon('heart')}${L('كتب حبيتوها انتو الاتنين', 'Books you both loved', 'كتب أحببتماها كلاكما')}</h4><div class="wm-loved">${t.loved
@@ -106,7 +108,8 @@
         .join('')}</ol>`
       : '';
     const note = rest
-      ? `<p class="muted sm">${scored.length ? L(`و${L.count(rest, 'member')} لسه مفيش كتب مشتركة كفاية.`, `${L.count(rest, 'member')} without enough books in common yet.`, `و${L.count(rest, 'member')} بلا كتب مشتركة كافية بعد.`) : L(`لسه مفيش ${L.count(MIN_COMMON, 'book')} مشتركة مع حد`, `No one shares ${MIN_COMMON} books with you yet`, `لا أحد يشاركك ${L.count(MIN_COMMON, 'book')} بعد`)}</p>`
+      // ui-text r2 (me-r2-4): the line under the rows stands alone (it began with a dangling «و»)
+      ? `<p class="muted sm wm-rest">${scored.length ? L(`${L.count(rest, 'member')} لسه من غير كتب مشتركة كفاية.`, `${L.count(rest, 'member')} without enough books in common yet.`, `${L.count(rest, 'member', 'nom')} بلا كتب مشتركة كافية بعد.`) : L(`لسه مفيش ${L.count(MIN_COMMON, 'book')} مشتركة مع حد`, `No one shares ${MIN_COMMON} books with you yet`, `لا أحد يشاركك ${L.count(MIN_COMMON, 'book')} بعد`)}</p>`
       : '';
     return `<section class="card sect wm-card wm-taste" id="wm-taste"><header class="sec-h"><h2>${icon('users')}${L('أقرب ذوق ليك', 'Closest taste to yours', 'الأقرب إلى ذوقك')}</h2></header>${list}${note}</section>`;
   }

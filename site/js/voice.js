@@ -76,7 +76,7 @@
         ? L('السيرفر رفض الرسالة الصوتية: يمكن المساحة خلصت.', 'The server refused the voice message: maybe no space left.', 'رفض الخادم الرسالة الصوتية: ربما امتلأت المساحة.')
       : e && e.code === 'denied'
         ? L('السيرفر رفض الرسالة الصوتية: يمكن عدّيت ٣٠ صورة ورسالة صوتية النهارده، أو المساحة خلصت.', 'The server refused the voice message: maybe 30 pictures and voice messages today already, or no space left.', 'رفض الخادم الرسالة الصوتية: ربما تجاوزت ٣٠ صورة ورسالة صوتية اليوم، أو امتلأت المساحة.')
-        : L('الرسالة الصوتية مااتبعتتش. اتأكد من النت وجرّب تاني — لسه هنا.', "The voice message wasn't sent. Check your connection and try again — it's still here.", 'لم تُرسل الرسالة الصوتية. تأكد من اتصالك وحاول مجددًا — ما زالت هنا.');
+        : L('الرسالة الصوتية مااتبعتتش. اتأكد من النت وجرّب تاني.', "The voice message wasn't sent. Check your connection and try again.", 'لم تُرسل الرسالة الصوتية. تأكد من اتصالك وحاول مجددًا.');
 
   /* ---------- the mic ---------- */
   // an APK from before RECORD_AUDIO can't record (its WebView is refused the mic): it says to update

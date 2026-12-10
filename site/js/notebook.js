@@ -145,8 +145,9 @@
     const picBooks = myPicBooks(); // pictures I posted (or «صوري») keep a book on the shelf too
     if (!all.length && !Object.keys(stars()).length && !inkBooks.size && !picBooks.size) {
       return `<div class="quotes-page">${head(title0, false)}${V.empty(
+        // ui-text me-r1-2: one short line under the title (was «… وإنت بتقرا بيتجمع هنا.»)
         L('الدفتر لسه فاضي', 'Your notebook is empty', 'الدفتر فارغ بعد'),
-        L('اللي بتظلّله وتكتبه وإنت بتقرا بيتجمع هنا.', 'What you highlight and write while reading gathers here.', 'ما تظلّله وتكتبه أثناء القراءة يُجمع هنا.'),
+        L('اللي بتظلّله وتكتبه بيتجمع هنا.', 'What you highlight and write lands here.', 'ما تظلّله وتكتبه يُجمع هنا.'),
         `<div class="row-btns center">${S.books.size ? `<button class="btn" data-go="books">${icon('books')}${L('روح لكتبنا', 'Go to Our books', 'اذهب إلى كتبنا')}</button>` : ''}<button class="btn ghost" data-act="qn-import">${icon('upload')}${L('استورد ملاحظات', 'Import notes', 'استورد ملاحظات')}</button></div>`,
       )}</div>`;
     }
@@ -207,7 +208,7 @@
       const list = favs().filter(match);
       bodyHtml = Object.keys(stars()).length
         ? `${kindChips(favs())}${listHtml(list)}`
-        : V.empty(L('مفيش مفضلة لسه', 'No favourites yet', 'لا مفضلة بعد'), L('دوس ⭐ على أي اقتباس يعجبك.', 'Tap ⭐ on any quote you love.', 'اضغط ⭐ على أي اقتباس يعجبك.'));
+        : V.empty(L('مفيش مفضلة لسه', 'No favourites yet', 'لا مفضلة بعد'), L('دوس ⭐ على أي اقتباس.', 'Tap ⭐ on any quote.', 'اضغط ⭐ على أي اقتباس.'));
     } else if (v === 'all' || qn) {
       bodyHtml = `${kindChips(all)}${listHtml(all.filter(match))}`;
     } else {
@@ -249,6 +250,10 @@
             ${icon('fwd', 'flip-rtl')}</button>`;
         })
         .join('')}</div>`;
+      /* ui-text r3 (me-r3-8): one or two books left most of the screen empty: the three newest notes follow under a
+         small head («آخر اللي كتبته»), the same cards as «الكل» (a tap opens the note as there) */
+      const recent = gs.length <= 2 ? [...all].filter((n) => !kind || V.kindOf(n) === kind).sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))).slice(0, 3) : [];
+      if (recent.length) bodyHtml += `<h2 class="qn-recent-h">${L('آخر اللي كتبته', 'Latest you wrote', 'آخر ما كتبته')}</h2><div class="qn-list qn-recent">${recent.map((n) => card(n, { book: gs.length > 1 })).join('')}</div>`;
     }
     // the count once: «الكل ٦» on the kind chips, «٦ ملاحظات» on each book's row; no bare number by the title
     return `<div class="quotes-page">${head(title0, false)}
@@ -460,7 +465,7 @@
       return `<button type="button" class="card sect qn-entry" data-act="go-quotes">
         <span class="qn-e-ic">${icon('quote')}</span>
         <span class="qn-e-t"><b>${L('دفتر اقتباساتي', 'My quotes notebook', 'دفتر اقتباساتي')}<small>${L.count(all.length, 'note')}</small></b>
-        ${latest ? `<q dir="auto">${esc(latest.text)}</q><small dir="auto">${esc(titleOf(latest))}</small>` : `<small>${L('كل اللي بتظلّله وتكتبه في الكتب، في مكان واحد', 'Everything you highlight and write in the books, in one place', 'كل ما تظلّله وتكتبه في الكتب، في مكان واحد')}</small>`}</span>
+        ${/* ui-text me-r1-1: no explaining line when there is no quote yet: the name and the count say it */ ''}${latest ? `<q dir="auto">${esc(latest.text)}</q><small dir="auto">${esc(titleOf(latest))}</small>` : ''}</span>
         ${icon('fwd', 'flip-rtl')}
       </button>`;
     },

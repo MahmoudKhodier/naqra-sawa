@@ -146,7 +146,15 @@ async function openMore(p) {
   await closeSheets(p);
   await showBars(p);
   await p.click('.rd [data-act="more"]', { timeout: 8000 });
-  await p.waitForSelector('.rd-more .rdm-look', { timeout: 5000 });
+  await p.waitForSelector('.rd-more .mi', { timeout: 5000 });
+  await T(300);
+}
+
+/** «حجم الكلام وشكل الصفحة» from the ⋯ sheet's last row (reader-r3-3: the look rows left ⋯ for their own sheet). */
+async function openLook(p) {
+  await openMore(p);
+  await p.click('.rd-more .mi.rdm-go');
+  await p.waitForSelector('.rd-lk .rdm-look', { timeout: 5000 });
   await T(300);
 }
 
@@ -303,9 +311,9 @@ async function pickOpt(p, act, v) {
       return `zoom ${z}: ${mp.toFixed(1)} MP`;
     }, ['open', 'cdp']);
 
-    await step('Back to fit width from the ⋯ sheet (its size row keeps the sheet open)', async () => {
+    await step('Back to fit width from «حجم الكلام», opened from ⋯ (its size row keeps the sheet open)', async () => {
       await showBars(p);
-      await openMore(p);
+      await openLook(p);
       await p.click('.rd-more [data-lk="fit"]');
       await closeSheets(p);
       await T(800);
@@ -313,9 +321,9 @@ async function pickOpt(p, act, v) {
       assert(z === 1, 'zoom ' + z);
     }, ['open']);
 
-    await step('Page colour from the ⋯ sheet: day → sepia → night, kept once picked', async () => {
+    await step('Page colour from «حجم الكلام», opened from ⋯: day → sepia → night, kept once picked', async () => {
       const seen = [];
-      await openMore(p);
+      await openLook(p);
       for (const v of ['sepia', 'night', 'day']) {
         await p.click(`.rd-more [data-act="theme"][data-v="${v}"]`);
         seen.push(await p.$eval('.rd', (e) => e.dataset.theme));
@@ -324,7 +332,7 @@ async function pickOpt(p, act, v) {
       await closeSheets(p);
       await H.shot(p, 'r04-night');
       const kept = await p.evaluate(() => [JSON.parse(localStorage.getItem('qs:readerPrefs')).theme, JSON.parse(localStorage.getItem('qs:rdThemeSet'))]);
-      await openMore(p);
+      await openLook(p);
       await p.click('.rd-more [data-act="theme"][data-v="day"]');
       await closeSheets(p);
       assert(seen.join() === 'sepia,night,day', seen.join());
@@ -335,17 +343,22 @@ async function pickOpt(p, act, v) {
       await menu(p, 'صفحة صفحة');
       await T(900);
       const c0 = await cur(p);
+      // a turn under load can take longer than a fixed pause: wait (up to 5 s) for the page it should land on, and
+      // let the turn settle before the next gesture
+      const landed = async (want) => {
+        let c = await cur(p);
+        for (let t = 0; c !== want && t < 25; t++) { await T(200); c = await cur(p); }
+        await T(400);
+        return c;
+      };
       await swipe(ctx.cdp, 80, 320); // finger moves right → next page in an RTL book
-      await T(900);
-      const c1 = await cur(p);
+      const c1 = await landed(c0 + 1);
       await swipe(ctx.cdp, 320, 80); // back
-      await T(900);
-      const c2 = await cur(p);
+      const c2 = await landed(c0);
       // the left quarter → next in RTL (upright the page is cut to the words: the very edge holds its «وقفت هنا»
       // dots while the bars show, so a little further in)
       await tap(ctx.cdp, 50, 430);
-      await T(900);
-      const c3 = await cur(p);
+      const c3 = await landed(c0 + 1);
       await H.shot(p, 'r05-paged');
       assert(c1 === c0 + 1 && c2 === c0 && c3 === c0 + 1, `pages ${c0} → ${c1} → ${c2} → ${c3}`);
       return `${c0} → ${c1} → ${c2} → ${c3}`;
@@ -442,7 +455,7 @@ async function pickOpt(p, act, v) {
       });
       // the warning cuts in front of a message already on screen («اتحفظت ليك لوحدك»), after it slides away
       const warned = await p
-        .waitForFunction(() => [...document.querySelectorAll('.toast')].some((t) => /أطول من المسموح/.test(t.textContent)), null, { timeout: 4000 })
+        .waitForFunction(() => [...document.querySelectorAll('.toast')].some((t) => /اتقص آخر اللي لزقته/.test(t.textContent)), null, { timeout: 4000 })
         .then(() => true, () => false);
       assert(warned, 'no warning for a paste that does not fit');
       await closeSheets(p);

@@ -20,6 +20,9 @@
      rdMarks: whose highlights and notes show on the pages — everyone's, only mine, none (a clean page), or custom:
      rdMarksF = {hk: kinds hidden, hp: people hidden} (others' marks only; mine always show unless the page is clean). */
   const MARKS = ['all', 'mine', 'none', 'custom'];
+  // the reactions chip's mark in the eye panel: one outline thumb in the ink of the chip, like the other kinds' dots
+  // (reader-r4-6: a coloured 👍 read as «I reacted»)
+  const MK_THUMB = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10.5V20H4v-9.5z"/><path d="M7 10.5 11 3.5c1.4 0 2.4 1 2.1 2.5l-.6 3.5h5.6a2 2 0 0 1 2 2.3l-1.1 6.4a2.3 2.3 0 0 1-2.3 1.8H7"/></svg>';
   const MK_KINDS = ['hl', 'note', 'q', 'quote', 'react', 'head', 'ink', 'pic']; // 'ink': others' «خط إيدي» shared with the circle (ink-o.js); 'pic': the 📷 marks (pics.js)
   /* Emoji reactions on a line (long-press the page): one per member and line, in their own doc (col 'reacts'). */
   const RX_COL = A.V.RX_COL;
@@ -199,10 +202,10 @@
     if (st.mk) marksPanel(true);
     if (!quiet)
       U.toast(
-        v === 'all' ? L('إضافات الكل ظاهرة على الصفحات', "Everyone's highlights and notes are showing", 'إضافات الجميع ظاهرة على الصفحات')
-          : v === 'mine' ? L('خبّينا إضافات الباقيين — إضافاتك بس اللي ظاهرة', "Others' highlights and notes are hidden — only yours show", 'أخفينا إضافات الآخرين — إضافاتك فقط ظاهرة')
-            : v === 'none' ? L('صفحة نضيفة: كل الإضافات مخفية', 'Clean page: all highlights and notes are hidden', 'صفحة نظيفة: كل الإضافات مخفية')
-              : L('بنظهر اللي اخترته بس من إضافات الباقيين', "Showing only what you picked from others' marks", 'نُظهر ما اخترته فقط من إضافات الآخرين'),
+        v === 'all' ? L('إضافات الكل ظاهرة', "Everyone's marks show", 'إضافات الجميع ظاهرة')
+          : v === 'mine' ? L('إضافاتك بس اللي ظاهرة', 'Only your marks show', 'إضافاتك فقط ظاهرة')
+            : v === 'none' ? L('صفحة نضيفة', 'Clean page', 'صفحة نظيفة')
+              : L('إضافاتك واللي اخترته بس', 'Yours and what you picked', 'إضافاتك وما اخترته فقط'),
       );
   };
   const topPad = () => (st && st.land ? 40 : TOP_PAD); // sideways: room for the portion's tag at the top
@@ -418,6 +421,7 @@
     document.addEventListener('visibilitychange', st.onVis);
     st.onResize = U.debounce(() => {
       if (!st) return;
+      fitSub(); // the chapter's name under the title: its whole name again when there is room
       if (st.zm) zoomMenu(false); // the ٪ pill's menu: its place under the pill changed
       const land = isLand(), shape = shapeNow();
       let home = null; // «صفحتين» staying a spread on another way of holding the screen: that way's zoom
@@ -2015,8 +2019,8 @@
       if (!m) return;
       U.store.set('rdSpTip', true);
       t = sideOf(m) === 'l'
-        ? L('الصفحة التانية على الشمال: اسحب، أو دوس على حافة الشاشة', "The facing page is to the left: swipe, or tap the screen's edge", 'الصفحة المقابلة إلى اليسار: اسحب، أو اضغط حافة الشاشة')
-        : L('الصفحة التانية على اليمين: اسحب، أو دوس على حافة الشاشة', "The facing page is to the right: swipe, or tap the screen's edge", 'الصفحة المقابلة إلى اليمين: اسحب، أو اضغط حافة الشاشة');
+        ? L('الصفحة التانية على الشمال — اسحب أو دوس الحافة', 'The facing page is to the left — swipe or tap the edge', 'الصفحة المقابلة إلى اليسار — اسحب أو اضغط الحافة')
+        : L('الصفحة التانية على اليمين — اسحب أو دوس الحافة', 'The facing page is to the right — swipe or tap the edge', 'الصفحة المقابلة إلى اليمين — اسحب أو اضغط الحافة');
     } else t = L('دوس مرتين على صفحة تقرّبها', 'Double-tap a page to zoom in', 'انقر مرتين على صفحة لتقريبها');
     const rd = st.root.querySelector('.rd');
     let el = rd.querySelector('#rd-sptip');
@@ -2151,6 +2155,7 @@
       st.tbQ.clear();
       for (const [q, el] of els) tbMarks(q, el); // every read first, then every write
       for (const [q, el] of els) tbPlace(q, el);
+      if (st.browsing) browseFit(); // the buttons moved: keep the «بتتصفّح» bar off them
     });
   }
   function tbPlace(p, el) {
@@ -2383,7 +2388,22 @@
     if (cur) el.innerHTML = `${U.icon('list')}${path.length ? `<span class="par" dir="auto">${path.map((h) => U.esc(A.Hd.short(A.Hd.title(h)))).join(' › ')} ›</span>` : ''}<b dir="auto">${U.esc(A.Hd.title(cur))}</b>`;
     // the small line under it: the chapter it is in (the book's title when it is a chapter itself)
     const sub = st.root.querySelector('.rd-bt2');
-    if (sub) sub.textContent = cur && path.length ? A.Hd.title(path[0]) : st.book.title;
+    if (sub) {
+      sub.dataset.full = sub.title = cur && path.length ? A.Hd.title(path[0]) : st.book.title;
+      fitSub();
+    }
+  }
+  /* The small line's chapter, when it doesn't fit: its own name without the «الفصل الثالث:» before the colon
+     («هوامش القرّاء · الورد ٥»), so the words that name it survive the ellipsis. The whole name stays in its title,
+     the strip above and the contents. Measured again on a resize and when the bars come back. */
+  function fitSub() {
+    const sub = st && st.root.querySelector('.rd-bt2');
+    const full = sub && sub.dataset.full;
+    if (!full) return;
+    sub.textContent = full;
+    if (!sub.clientWidth || sub.scrollWidth <= sub.clientWidth + 1) return;
+    const m = full.match(/^(?=[^:：]*\p{L})[^:：]{1,40}[:：]\s*(\S.*)$/u);
+    if (m) sub.textContent = m[1];
   }
   function update() {
     if (!st) return;
@@ -3018,15 +3038,15 @@
       A.Ink.mode(st.mode === 'ink');
       retrimSoon(); // whole pages while it is on, trimmed around the ink again after
     }
-    // the how-to in full (upright, in the dock) and in a few words (sideways, a card in the rail under the tools)
+    // the how-to (upright, in the dock) and in fewer words (sideways, a card in the rail under the tools)
     const say = (ic, long, short) => `${ic}<span class="h-l">${long}</span><span class="h-s">${short}</span><button class="hint-x" data-act="mode-off">${U.icon('close')}<b>${L('إلغاء', 'Cancel')}</b></button>`;
     hint.innerHTML =
       st.mode === 'hl'
-        ? say(U.icon('hl'), L('اسحب على الجزء اللي عايز تظلّله', 'Drag over the passage you want to highlight', 'اسحب على الجزء الذي تريد تظليله'), L('اسحب على الكلام', 'Drag over text', 'اسحب على النص'))
+        ? say(U.icon('hl'), L('اسحب على الكلام', 'Drag over the words', 'اسحب على النص'), L('اسحب على الكلام', 'Drag over text', 'اسحب على النص'))
         : st.mode === 'pin'
-          ? say(U.icon('pin'), L('دوس على المكان اللي عايز تحط فيه ملاحظة', 'Tap where you want to pin a note', 'اضغط على المكان الذي تريد وضع ملاحظة فيه'), L('دوس مكانها', 'Tap its spot', 'اضغط مكانها'))
+          ? say(U.icon('pin'), L('دوس مكان الملاحظة', 'Tap where the note goes', 'اضغط مكان الملاحظة'), L('دوس مكانها', 'Tap its spot', 'اضغط مكانها'))
           : st.mode === 'head'
-            ? say(A.Hd.icon(1), L('دوس جنب العنوان عشان تحط علامته', 'Tap beside the heading to put its mark', 'اضغط بجانب العنوان لتضع علامته'), L('دوس جنب السطر', 'Tap by the title', 'اضغط بجانب السطر'))
+            ? say(A.Hd.icon(1), L('دوس جنب العنوان', 'Tap beside the heading', 'اضغط بجانب العنوان'), L('دوس جنب السطر', 'Tap by the title', 'اضغط بجانب السطر'))
             : '';
     for (const b of st.root.querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === st.mode);
   }
@@ -3330,7 +3350,7 @@
         } catch (er) {}
         mv.pin.classList.add('moving');
         U.buzz(12);
-        hint(mv.mine ? L('اسحبها لمكانها الجديد — هتتحرك عند الكل', 'Drag it to its new place — it moves for everyone', 'اسحبها إلى مكانها الجديد — ستتحرك عند الجميع') : L('بتحرّكها عندك بس — عند الباقيين هتفضل مكانها', 'Moving it on your screen only — it stays put for everyone else', 'تحرّكها على شاشتك فقط — ستبقى في مكانها عند الآخرين'));
+        hint(mv.mine ? L('اسحبها — هتتحرك عند الكل', 'Drag it — it moves for everyone', 'اسحبها — ستتحرك عند الجميع') : L('اسحبها — هتتحرك عندك بس', 'Drag it — it moves on your screen only', 'اسحبها — ستتحرك على شاشتك فقط'));
       }, 420);
     });
     st.pagesEl.addEventListener('pointermove', (e) => {
@@ -3363,7 +3383,7 @@
       try {
         if (!m.mine) {
           await D.privUpdate((cur) => Object.assign(cur, { moved: Object.assign({}, cur.moved, { [m.n.id]: { x, y } }) }));
-          U.toast(L('اتحرّكت عندك بس. تقدر ترجّعها من الملاحظة نفسها.', 'Moved on your screen only. Put it back from the note itself.', 'تحرّكت على شاشتك فقط. يمكنك إعادتها من الملاحظة نفسها.'));
+          U.toast(L('اتحرّكت عندك بس', 'Moved on your screen only', 'تحرّكت على شاشتك فقط'));
         } else if (m.n.my) {
           await D.update(D.myNotePath(m.n.id), { rect: Object.assign({}, m.n.rect, { x, y }) });
         } else if (m.n.priv) {
@@ -3757,11 +3777,12 @@
   }
 
   /* ---------- chrome (bars, prompts) ---------- */
+  // back is a shafted arrow (reader-r4-8): beside the page's round chevrons a bare chevron read as «next page»
   function shell() {
     const b = st.book;
     return `<div class="rd" data-theme="${st.theme}" data-mode="none">
       <header class="rd-top">
-        <button class="ib" data-act="close" aria-label="${L('رجوع', 'Back')}">${U.icon('back', 'flip')}</button>
+        <button class="ib" data-act="close" aria-label="${L('رجوع', 'Back')}"><svg class="ic flip" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12h-15"/><path d="m10.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
         <div class="rd-title"><button class="rd-hstrip" id="rd-hstrip" data-act="hd-toc" hidden></button><b class="rd-bt" dir="auto">${st.priv ? `<span class="rd-lock" title="${L('كتاب ليك لوحدك', 'A book only you can see', 'كتاب لك وحدك')}">${U.icon('lock')}</span>` : ''}${U.esc(b.title)}</b><small class="rd-sub"><span class="rd-bt2" dir="auto">${U.esc(b.title)}</span><span id="rd-wird"></span></small></div>
         <span class="rd-today" id="rd-today" hidden title="${L('صفحات قريتها في الجلسة دي', 'Pages read this session', 'صفحات قرأتها في هذه الجلسة')}">${U.icon('scroll')}<b>+${L.num(0)}</b></span>
         <div class="rd-qt" id="rd-qt" hidden></div>
@@ -3869,12 +3890,14 @@
     }
   }
 
-  /* «٣ ملاحظات من الحلقة مستنياك…», with the pages of the circle's «خط إيدي» waiting too (k pages). */
+  /* «من غير حرق» in one wording all over the reader (reader-r3-7: the eye's badge, the eye panel's row, the notes
+     panel): what waits and until when — «ملاحظتين مستخبية لحد ما توصل صفحاتها», the circle's «خط إيدي» pages too. */
   function aheadText(n, k) {
-    if (!k) return L(`${L.count(n, 'note')} من الحلقة مستنياك في الصفحات الجاية`, `${n} note${n > 1 ? 's' : ''} from the circle wait for you ahead`, `${L.count(n, 'note')} من الحلقة بانتظارك في الصفحات القادمة`);
+    const one = n === 1;
+    if (!k) return L(`${L.count(n, 'note')} مستخبية لحد ما توصل ${one ? 'صفحتها' : 'صفحاتها'}`, `${n} note${n > 1 ? 's' : ''} hidden until you reach ${one ? 'its page' : 'their pages'}`, `${L.count(n, 'note')} مخفية حتى تصل إلى ${one ? 'صفحتها' : 'صفحاتها'}`);
     const pg = L.count(k, 'page');
-    if (!n) return L(`خط إيد في ${pg} من الحلقة مستنياك في الصفحات الجاية`, `Handwriting on ${k} page${k > 1 ? 's' : ''} from the circle waits for you ahead`, `خط يد في ${pg} من الحلقة بانتظارك في الصفحات القادمة`);
-    return L(`${L.count(n, 'note')} وخط إيد في ${pg} من الحلقة مستنياك في الصفحات الجاية`, `${n} note${n > 1 ? 's' : ''} and handwriting on ${k} page${k > 1 ? 's' : ''} from the circle wait for you ahead`, `${L.count(n, 'note')} وخط يد في ${pg} من الحلقة بانتظارك في الصفحات القادمة`);
+    if (!n) return L(`خط إيد في ${pg} مستخبي لحد ما توصل له`, `Handwriting on ${k} page${k > 1 ? 's' : ''} hidden until you get there`, `خط يد في ${pg} مخفي حتى تصل إليه`);
+    return L(`${L.count(n, 'note')} وخط إيد في ${pg} مستخبيين لحد ما توصل لهم`, `${n} note${n > 1 ? 's' : ''} and handwriting on ${k} page${k > 1 ? 's' : ''} hidden until you get there`, `${L.count(n, 'note')} وخط يد في ${pg} مخفية حتى تصل إليها`);
   }
   /* Is page p drawn as read (the portion bar, its stars, «الورد ٣ ✓»)? Counted this session (waiting for the next
      save, or on its way), saved, or kept on this phone for a save later (offline, a failed save). Only for
@@ -4260,9 +4283,38 @@
     el.hidden = !st.browsing;
     st.root.querySelector('.rd').classList.toggle('browsing', st.browsing);
     if (st.browsing)
-      el.innerHTML = `<span class="rb-t">${U.icon('eye')}<span>${L('بتتصفّح — الصفحات هنا مش بتتحسب', "Looking around — these pages don't count", 'أنت تتصفح — هذه الصفحات لا تدخل في العدّ')}</span></span>
+      el.innerHTML = `<span class="rb-t">${U.icon('eye')}<span>${L('بتتصفّح — مش بتتحسب', "Looking around — not counted", 'تتصفح — لا تُحتسب')}</span></span>
         <span class="rb-acts"><button class="btn sm ghost" data-act="browse-back">${U.icon('back', 'flip')}${L(`ارجع لمكانك (ص ${L.num(st.front)})`, `Back to p. ${st.front}`, `عُد إلى مكانك (ص ${L.num(st.front)})`)}</button>
         <button class="btn sm" data-act="browse-here">${U.icon('play', 'flip-rtl')}${L('كمّل من هنا', 'Read from here', 'تابِع من هنا')}</button></span>`;
+    browseFit();
+    if (st.browsing) setTimeout(() => st && browseFit(), 350); // again once its slide-in has ended
+  }
+  /* The «بتتصفّح» bar never covers a page's turn button or its 44px touch area (sideways «صفحتين»: «الجاية» sits at the
+     later page's outer foot, under the bar): it gets narrower, still centred, leaving 8px clear; where that would leave
+     it under 300px it goes up above the button instead. Only inline sizes; reader.css keeps its look.
+     Only in «صفحتين»: one page under another (a phone upright) the buttons scroll past under the bar, and a bar
+     jumping up over them sat on the words, so a finger drag starting there didn't scroll. */
+  function browseFit() {
+    const el = st && st.root.querySelector('#rd-browse');
+    if (!el) return;
+    el.style.removeProperty('width');
+    el.style.removeProperty('bottom');
+    if (el.hidden || !st.spread) return;
+    const r = el.getBoundingClientRect();
+    if (!r.width) return;
+    const hit = [...st.root.querySelectorAll('.pg-turn')]
+      .filter((b) => b.offsetParent && getComputedStyle(b).display !== 'none')
+      .map((b) => {
+        const q = b.getBoundingClientRect(), m = Math.max(0, (TB_TOUCH - q.width) / 2);
+        return { l: q.left - m, r: q.right + m, t: q.top - m, b: q.bottom + m };
+      })
+      .filter((q) => q.r > q.l && q.r > r.left && q.l < r.right && q.b > r.top && q.t < r.bottom);
+    if (!hit.length) return;
+    const cx = (r.left + r.right) / 2;
+    let half = r.width / 2;
+    for (const q of hit) half = Math.min(half, q.l >= cx ? q.l - 8 - cx : q.r <= cx ? cx - q.r - 8 : 0);
+    if (half * 2 >= 300) el.style.width = Math.floor(half * 2) + 'px';
+    else el.style.bottom = Math.ceil(innerHeight - Math.min(...hit.map((q) => q.t)) + 8) + 'px';
   }
   R._state = () => st && { front: st.front, browsing: st.browsing, readAt: st.readAt, handAt: st.handAt, lastKnown: st.lastKnown, back: backElsewhere(), cur: st.cur, place: placeOf(st.bookId), pending: st.pending, dwell: Object.fromEntries(st.dwell), spread: { pages: onScreen(), both: !!st.spread && !!st.both, rows: rows(), slot: st.spread ? slotOf(st.cur) : null, way: st.way } };
 
@@ -4277,7 +4329,7 @@
       redrawOverlays();
       renderPanel();
     });
-    cheer(had ? L('شلت العلامة', 'Bookmark removed', 'أزلت العلامة') : L(`علّمت ص ${L.num(p)} — تقدر تسمّيها من قايمة الملاحظات`, `Bookmarked p. ${p} — name it from the notes list`, `علّمت ص ${L.num(p)} — يمكنك تسميتها من قائمة الملاحظات`));
+    cheer(had ? L('شلت العلامة', 'Bookmark removed', 'أزلت العلامة') : L(`علّمت ص ${L.num(p)}`, `Bookmarked p. ${p}`, `علّمت ص ${L.num(p)}`));
   }
   function nameBookmark(p) {
     const m = ((S.priv && S.priv.marks && S.priv.marks[st.bookId]) || {})[p];
@@ -4343,11 +4395,11 @@
     const from = counted.length ? counted[0] : st.cur;
     const to = counted.length ? counted[counted.length - 1] : st.cur;
     A.V.sheet({
-      title: L('شيل صفحات من المقروء', 'Un-count pages', 'أزل صفحات من المقروء'),
-      html: `<form class="form" id="uc-form"><p class="muted">${L('اتحسبت صفحات وإنت بس بتتفرّج؟ شيلها من اللي قريته — مش هتضيع حاجة تانية.', "Pages counted while you were only looking? Take them off what you've read — nothing else changes.", 'دخلت صفحات في العدّ وأنت تتصفح فقط؟ أزلها مما قرأته — لن يتغير شيء آخر.')}</p>
+      title: L('شيل من المقروء', 'Remove from pages read', 'أزل من المقروء'),
+      html: `<form class="form" id="uc-form">
         <div class="grid2"><div><label for="uc-from">${L('من صفحة', 'From page')}</label><input id="uc-from" type="number" min="1" max="${st.N}" value="${from}"></div>
         <div><label for="uc-to">${L('لحد صفحة', 'To page', 'إلى صفحة')}</label><input id="uc-to" type="number" min="1" max="${st.N}" value="${to}"></div></div>
-        <div class="row-btns end"><button class="btn">${U.icon('check')}${L('شيلها', 'Un-count', 'أزلها')}</button></div></form>`,
+        <div class="row-btns end"><button class="btn">${U.icon('check')}${L('شيلها', 'Remove', 'أزلها')}</button></div></form>`,
       onMount: (body, api) =>
         body.querySelector('#uc-form').addEventListener('submit', async (e) => {
           e.preventDefault();
@@ -4434,6 +4486,7 @@
       wEl.innerHTML = outside ? `<span class="rd-out">${L('خارج الأوراد', 'Outside the portions', 'خارج الأوراد')}</span>` : !curW ? '' : `${L(`الورد ${L.num(curW.n)}`, `Portion ${curW.n}`)}${doneAt || read >= total ? ' ✓' : ''}<span class="wp-of"> · ${where}</span>`;
       wEl.title = doneAt ? L(`خلّصته ${L.day(U.isoKey(doneAt))}`, `Done ${L.day(U.isoKey(doneAt))}`, `أنهيته ${L.day(U.isoKey(doneAt))}`) : '';
       barsClass('has-wird', !!curW);
+      fitSub(); // the room beside «الورد ٥ · ص ٣ من ٨» changed
     }
     wirdProgress(curW, prog);
     aheadUi(curW);
@@ -4492,7 +4545,7 @@
     s.textContent = multi
       ? L(`الجزء ص ${L.num(part.from)}–${L.num(part.to)} • ${L.num(Math.round(f * 100))}٪`, `Part p. ${part.from}–${part.to} • ${Math.round(f * 100)}%`)
       : f
-        ? L(`${L.num(Math.round(f * 100))}٪ — بعد كده هيفتح على طول من جهازك`, `${Math.round(f * 100)}% — next time it opens instantly from this device`, `${L.num(Math.round(f * 100))}٪ — في المرة القادمة سيفتح فورًا من جهازك`)
+        ? `${L.num(Math.round(f * 100))}٪`
         : '';
   }
 
@@ -4503,17 +4556,17 @@
     const status = e && e.status;
     const msg =
       e && e.code === 'noparts' && st.priv
-        ? L('الملف على جهاز تاني: الكتاب ده بيتقري من ملف على الجهاز اللي ضفته منه. اختار نفس الملف من الموبايل ده وكمّل من مكانك.', 'The file is on another device: this book reads from a file on the device you added it from. Pick the same file on this phone and go on where you were.', 'الملف على جهاز آخر: يُقرأ هذا الكتاب من ملف على الجهاز الذي أضفته منه. اختر الملف نفسه على هذا الهاتف وتابع من مكانك.')
+        ? L('الملف على جهاز تاني. اختار نفس الملف من الموبايل ده.', 'The file is on another device. Pick the same file on this phone.', 'الملف على جهاز آخر. اختر الملف نفسه على هذا الهاتف.')
         : e && e.code === 'noparts'
-        ? L('الكتاب ده مالوش ملف مرفوع. افتح نسختك من جهازك.', 'This book has no uploaded file. Open your own copy.', 'لا يوجد ملف مرفوع لهذا الكتاب. افتح نسختك من جهازك.')
+        ? L('الكتاب ده مالوش ملف مرفوع', 'This book has no uploaded file', 'لا يوجد ملف مرفوع لهذا الكتاب')
         : status === 403 || status === 404 || status === 401
-          ? L('مش قادر أجيب ملف الكتاب. يمكن اتمسح من الحلقة — جرّب تاني أو افتح نسختك من جهازك.', "Couldn't fetch the book file. It may have been removed — try again or open your own copy.", 'تعذّر جلب ملف الكتاب. ربما لم يعد موجودًا في الحلقة — حاول مجددًا أو افتح نسختك من جهازك.')
-          : L('حصلت مشكلة وإحنا بنفتح الكتاب. اتأكد من النت وجرّب تاني، أو افتح نسختك من جهازك.', 'Something went wrong opening the book. Check your connection and retry, or open your own copy.', 'حدثت مشكلة أثناء فتح الكتاب. تأكد من اتصالك بالإنترنت وحاول مجددًا، أو افتح نسختك من جهازك.');
+          ? L('مش قادر أجيب ملف الكتاب. يمكن اتمسح.', "Couldn't fetch the book file. It may have been removed.", 'تعذّر جلب ملف الكتاب. ربما حُذف.')
+          : L('مش قادر أفتح الكتاب. اتأكد من النت.', "Couldn't open the book. Check your connection.", 'تعذّر فتح الكتاب. تأكد من اتصالك بالإنترنت.');
     el.innerHTML = `<div class="rd-load-card err"><span class="star8 rubric"></span><b>${msg}</b>
       <div class="row-btns"><button class="btn" data-act="retry">${L('جرّب تاني', 'Try again', 'حاول مجددًا')}</button>
       <label class="btn ghost">${U.icon('upload')}${st.priv ? L('اختار الملف تاني', 'Pick the file again', 'اختر الملف مرة أخرى') : L('افتح نسخة من جهازي', 'Open my copy')}<input type="file" id="rd-localfile" accept="application/pdf,.pdf" hidden></label>
       <button class="btn ghost" data-act="close">${L('رجوع', 'Back')}</button></div>
-      <small>${L('النسخة اللي هتفتحها لازم تكون نفس الكتاب بنفس عدد الصفحات عشان الملاحظات تيجي في مكانها.', 'Your copy must be the same edition (same page count) so notes land in the right place.', 'يجب أن تكون النسخة التي ستفتحها من الطبعة نفسها وبعدد الصفحات نفسه لتظهر الملاحظات في مكانها.')}</small></div>`;
+      <small>${L('نسختك لازم تكون نفس الطبعة، بنفس عدد الصفحات.', 'Your copy must be the same edition, with the same page count.', 'يجب أن تكون نسختك من الطبعة نفسها، بعدد الصفحات نفسه.')}</small></div>`;
   }
 
   async function useLocalFile(file) {
@@ -4766,10 +4819,10 @@
           else renderPanel();
         }
       }
-      // the book's pictures inside the panel (pics.js: chips, «اعرض الكل», a tile, a locked tile); the click stops
-      // here: a chip re-draws the panel, and the app's own dispatcher (v-core) would see the button gone from
-      // #reader and run it a second time
-      else if (/^(ptab-f|ptab-more|ptab-open|pic-lock)$/.test(act) && A.V.actions && A.V.actions[act]) {
+      // the book's pictures inside the panel (pics.js: «كل الفصول ⌄», «اعرض الكل», a tile, a locked tile); the click
+      // stops here: «اعرض الكل» re-draws the panel, and the app's own dispatcher (v-core) would see the button gone
+      // from #reader and run it a second time
+      else if (/^(ptab-pl|ptab-more|ptab-open|pic-lock)$/.test(act) && A.V.actions && A.V.actions[act]) {
         e.stopPropagation();
         A.V.actions[act](t);
       }
@@ -4812,12 +4865,12 @@
       else if (act === 'foffer-never') {
         U.store.set('rdFocusAsk', false);
         hideOffer();
-        U.toast(L('تمام، مش هنعرضها تاني. تلاقيها في ⋯ وقت ما تحب.', "OK, we won't offer it again. It's always in the ⋯ menu.", 'حسنًا، لن نعرضها مجددًا. ستجدها في قائمة ⋯ متى شئت.'));
+        U.toast(L('مش هنعرضها تاني — تلاقيها في ⋯', "We won't offer it again — it's in ⋯", 'لن نعرضها مجددًا — تجدها في ⋯'));
       }
       else if (act === 'orient-never') {
         U.store.set('rdOrientAsk', false);
         hideOrient();
-        U.toast(L('تمام، مش هنسأل تاني. تقدر ترجّعه من الإعدادات.', "OK, we won't ask again. You can turn it back on in Settings.", 'حسنًا، لن نسأل مجددًا. يمكنك إعادته من الإعدادات.'));
+        U.toast(L('مش هنسأل تاني — ترجّعه من الإعدادات', "We won't ask again — it's back in Settings", 'لن نسأل مجددًا — أعده من الإعدادات'));
       }
       else if (act === 'retry') {
         const id = st.bookId, p = st.cur;
@@ -5086,6 +5139,7 @@
     st.uiHidden = !on;
     st.root.querySelector('.rd').classList.toggle('ui-off', st.uiHidden);
     if (st.uiHidden) dockOpen(false);
+    else fitSub();
     sysRefresh();
   }
   /* «اختصارات الكيبورد»: from «?» (or «؟») and the ⋯ sheet when there is a mouse. */
@@ -5148,13 +5202,14 @@
     const pre = [['all', L('الكل', 'All')], ['mine', L('بتاعي بس', 'Only mine', 'إضافاتي فقط')], ['none', L('صفحة نضيفة', 'Clean page', 'صفحة نظيفة')]];
     el.innerHTML = `<header class="mk-h"><b>${L('اللي يظهر على الصفحات', 'What shows on the pages', 'ما يظهر على الصفحات')}</b><button class="ib sm" data-act="mk-close" aria-label="${L('قفل', 'Close', 'إغلاق')}">${U.icon('close')}</button></header>
       <div class="seg mk-pre">${pre.map(([k, t]) => `<button class="${v === k ? 'on' : ''}" aria-pressed="${v === k}" data-act="mk-pre" data-v="${k}">${t}</button>`).join('')}</div>
+      ${v === 'none' ? `<p class="mk-foot">${L('إضافاتك كمان مخفية', 'Your own marks are hidden too', 'إضافاتك مخفية أيضًا')}</p>` : v === 'custom' ? `<p class="mk-foot">${L('إضافاتك بتفضل ظاهرة', 'Your own marks stay', 'إضافاتك تبقى ظاهرة')}</p>` : ''}
       <div class="mk-cols">
-        <section><span class="mk-l">${L('النوع', 'Kind', 'النوع')}</span><div class="mk-kinds">${MK_KINDS.filter((k) => (k !== 'ink' || oink.length) && (k !== 'pic' || A.Pics)).map((k) => { const kn = k === 'react' ? rxN : k === 'head' ? hdN : k === 'ink' ? oink.length : k === 'pic' ? picN : cnt((n) => (n.kind || 'hl') === k); return `<button class="chip${kOn(k) ? ' on' : ''}${k === 'ink' ? ' mk-oink' : ''}" aria-pressed="${kOn(k)}" data-act="mk-kind" data-k="${k}"><i class="mk-sw k-${k}"></i>${KN[k]}${kn ? `<small>${L.num(kn)}</small>` : ''}</button>`; }).join('')}${inkChip()}</div></section>
-        ${people.length ? `<section><span class="mk-l">${L('الناس', 'People', 'الأشخاص')}<span class="mk-pl"><button class="lnk sm" data-act="mk-people" data-v="all">${L('الكل', 'All')}</button><button class="lnk sm" data-act="mk-people" data-v="none">${L('محدش', 'Nobody', 'لا أحد')}</button></span></span>
-          <div class="mk-people">${people.map((u) => `<button class="mk-p${pOn(u) ? '' : ' off'}" aria-pressed="${pOn(u)}" data-act="mk-person" data-u="${U.esc(u)}">${D.avatar(u, 'sm')}<span dir="auto">${U.esc(D.name(u))}</span>${pcnt(u) ? `<i>${L.num(pcnt(u))}</i>` : ''}</button>`).join('')}</div></section>` : ''}
+        <section><span class="mk-l">${L('النوع', 'Kind', 'النوع')}</span><div class="mk-kinds">${MK_KINDS.filter((k) => (k !== 'ink' || oink.length) && (k !== 'pic' || A.Pics)).map((k) => { const kn = k === 'react' ? rxN : k === 'head' ? hdN : k === 'ink' ? oink.length : k === 'pic' ? picN : cnt((n) => (n.kind || 'hl') === k); return `<button class="chip${kOn(k) ? ' on' : ''}${k === 'ink' ? ' mk-oink' : ''}" aria-pressed="${kOn(k)}" data-act="mk-kind" data-k="${k}">${k === 'react' ? `<i class="mk-sw k-react" aria-hidden="true">${MK_THUMB}</i>` : `<i class="mk-sw k-${k}"></i>`}${KN[k]}${kn ? `<small>${L.num(kn)}</small>` : ''}</button>`; }).join('')}${inkChip()}</div></section>
+        ${people.length ? `<section><span class="mk-l">${L('الناس', 'People', 'الأشخاص')}<span class="mk-pl"><button class="lnk sm" data-act="mk-people" data-v="all">${L('كلهم', 'Everyone', 'الجميع')}</button><button class="lnk sm" data-act="mk-people" data-v="none">${L('محدش', 'Nobody', 'لا أحد')}</button></span></span>
+          <div class="mk-people">${people.map((u) => `<button class="mk-p${pOn(u) ? '' : ' off'}${pcnt(u) ? '' : ' zero'}" aria-pressed="${pOn(u)}" data-act="mk-person" data-u="${U.esc(u)}">${D.avatar(u, 'sm')}<span dir="auto">${U.esc(D.name(u))}</span>${pcnt(u) ? `<i>${L.num(pcnt(u))}</i>` : ''}</button>`).join('')}</div></section>` : ''}
       </div>
-      <button class="mk-ns" data-act="mk-nospoil" aria-pressed="${!!(A.V.noSpoil && A.V.noSpoil())}"><span>${L('من غير حرق', 'No spoilers', 'بلا حرق')}<small>${st.ahead ? `👀 ${st.aheadT || aheadText(st.ahead, 0)}` : L('إضافات الصفحات اللي لسه ماوصلتهاش تستناك', "Notes on pages you haven't reached wait for you", 'إضافات الصفحات التي لم تصلها تنتظرك')}</small></span><i class="sw${A.V.noSpoil && A.V.noSpoil() ? ' on' : ''}"></i></button>
-      <p class="mk-foot">${L('إضافاتك إنت بتفضل ظاهرة، إلا في «صفحة نضيفة».', 'Your own marks always show, except on a clean page.', 'إضافاتك تبقى ظاهرة دائمًا، إلا في «صفحة نظيفة».')}</p>`;
+      <button class="mk-ns" data-act="mk-nospoil" aria-pressed="${!!(A.V.noSpoil && A.V.noSpoil())}"><span>${L('من غير حرق', 'No spoilers', 'بلا حرق')}<small>${st.ahead ? `👀 ${st.aheadT || aheadText(st.ahead, 0)}` : L('إضافات الصفحات الجاية مستخبية لحد ما توصل لها', 'Notes ahead stay hidden until you get there', 'إضافات الصفحات القادمة مخفية حتى تصل إليها')}</small></span><i class="sw${A.V.noSpoil && A.V.noSpoil() ? ' on' : ''}"></i></button>
+`;
   }
   /* «خط إيدي»: my own ink on the pages on or off (rdInkShow, kept apart from the kinds of others' marks) */
   function inkChip() {
@@ -5328,9 +5383,9 @@
     }
     if (st.ptab === 'bm') {
       el.innerHTML = `${head}<div class="rp-list">${marks.length ? `<div class="rp-bms">${marks
-        .map((p) => `<div class="rp-bm"><button class="rp-bm-go" data-act="pgo" data-p="${p}"><b>${L('ص', 'p.')} ${L.num(p)}</b>${mk[p] && mk[p].t ? `<span dir="auto">${U.esc(mk[p].t)}</span>` : `<small>${L('من غير اسم', 'no name', 'بلا اسم')}</small>`}</button>
+        .map((p) => `<div class="rp-bm"><button class="rp-bm-go" data-act="pgo" data-p="${p}"><b>${L('ص', 'p.')} ${L.num(p)}</b>${mk[p] && mk[p].t ? `<span dir="auto">${U.esc(mk[p].t)}</span>` : ''}</button>
           <button class="ib sm" data-act="bm-name" data-p="${p}" aria-label="${L('سمّيها', 'Name it', 'سمّها')}">${U.icon('edit')}</button><button class="ib sm" data-act="bm-del" data-p="${p}" aria-label="${L('شيلها', 'Remove', 'أزلها')}">${U.icon('trash')}</button></div>`)
-        .join('')}</div>` : `<div class="empty sm"><span class="star8 faint"></span><p>${L('مفيش علامات لسه. دوس على 🔖 فوق عشان تعلّم الصفحة اللي إنت فيها، ليك إنت بس.', 'No bookmarks yet. Tap 🔖 at the top to mark the page you are on, just for you.', 'لا علامات بعد. اضغط 🔖 في الأعلى لتعلّم الصفحة التي أنت فيها، لك وحدك.')}</p></div>`}</div>`;
+        .join('')}</div>` : `<div class="empty sm"><span class="star8 faint"></span><p>${L('مفيش علامات لسه. علّم الصفحة من 🔖 فوق.', 'No bookmarks yet. Mark a page with 🔖 at the top.', 'لا علامات بعد. علّم الصفحة من 🔖 في الأعلى.')}</p></div>`}</div>`;
       return;
     }
     const w = G.wirds(b).find((x) => st.cur >= x.from && st.cur <= x.to) || G.myCurrent(b);
@@ -5351,8 +5406,8 @@
     const chip = (id, label) => `<button class="chip${f === id ? ' on' : ''}" data-act="pfilter" data-f="${id}">${label}</button>`;
     el.innerHTML = `${head}
       <div class="chips">${w ? chip('wird', L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)) : ''}${chip('all', L('الكل', 'All'))}${chip('mine', L('بتوعي', 'Mine', 'ملاحظاتي'))}${chip('q', L('أسئلة', 'Questions'))}</div>
-      ${locked ? `<p class="rp-locked">👀 ${L(`${L.count(locked, 'note')} مستخبية لحد ما توصل صفحاتها`, `${locked} note${locked > 1 ? 's' : ''} wait until you reach their pages`, `${L.count(locked, 'note')} مخفية حتى تصل إلى صفحاتها`)}</p>` : ''}
-      <div class="rp-list">${list.length ? list.map(noteRow).join('') : `<div class="empty sm"><span class="star8 faint"></span><p>${L('مفيش ملاحظات هنا لسه. استخدم «ظلّل» أو «ملاحظة» تحت وابدأ أول واحدة.', 'No notes here yet. Use Highlight or Note below to add the first one.', 'لا توجد ملاحظات هنا بعد. استخدم «ظلّل» أو «ملاحظة» في الأسفل وأضف أول ملاحظة.')}</p></div>`}</div>`;
+      ${locked ? `<p class="rp-locked">👀 ${aheadText(locked, 0)}</p>` : ''}
+      <div class="rp-list">${list.length ? list.map(noteRow).join('') : `<div class="empty sm"><span class="star8 faint"></span><p>${L('مفيش ملاحظات هنا لسه', 'No notes here yet', 'لا توجد ملاحظات هنا بعد')}</p></div>`}</div>`;
     if (!sidePanel(1100)) return;
     if (keepTab === 'notes:' + f) el.querySelector('.rp-list').scrollTop = keepTop;
     el.dataset.tab = 'notes:' + f;
@@ -5364,7 +5419,7 @@
   function noteRow(n) {
     const likes = n.likes ? Object.values(n.likes).filter(Boolean).length : 0;
     const rc = n.replies ? Object.values(n.replies).filter(Boolean).length : 0;
-    return `<button class="rp-item" data-act="pgo" data-p="${n.page}" data-nid="${U.esc(n.id)}">
+    return `<button class="rp-item" data-act="pgo" data-p="${n.page}" data-nid="${U.esc(n.id)}" data-k="${U.esc(n.kind || 'hl')}">
       <span class="rp-meta">${D.avatar(n.by, 'xs')}<b>${U.esc(D.name(n.by))}</b><span class="kind k-${U.esc(n.kind)}">${A.V.kindLabel(n.kind)}</span>${n.priv ? `<span class="kind">${U.icon('lock')}</span>` : ''}<span class="pgn">${L('ص', 'p.')} ${L.num(n.page)}</span></span>
       ${n.crop ? `<img class="rp-crop" src="${U.esc(n.crop)}" alt="">` : ''}
       ${n.text ? `<span class="rp-text" dir="auto">${U.esc(n.text)}</span>` : ''}
@@ -5372,8 +5427,20 @@
     </button>`;
   }
 
-  /* ⋯: the page's look on top (size and colour: taps there keep the sheet open, so the change shows behind it),
-     then the rest in four short groups: reading, this portion, the book, the view. */
+  /* ⋯ glyphs of their own (reader-r4-2: three rows shared the scroll and two the calendar): «شيل من المقروء» a tick
+     with an undo hook, the book's start a flag, its end a chequered flag, a portion ending here an arrow down to a
+     bar, a portion running on to here an arrow across to a bar (in the reading direction). */
+  const MENU_G = {
+    untick: '<path d="m4 8 2.8 2.8L12.5 5"/><path d="M8.5 19.5h7a4 4 0 0 0 0-8H13"/><path d="m11 17-2.5 2.5L11 22"/>',
+    bstart: '<path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/>',
+    bend: '<path d="M5 21V4"/><path d="M5 4h14v9H5"/><path d="M5 8.5h14M9.7 4v9M14.3 4v9"/>',
+    wend: '<path d="M12 3.5v11"/><path d="m7.5 10 4.5 4.5 4.5-4.5"/><path d="M5 19.5h14"/>',
+    wext: '<path d="M3.5 12h12"/><path d="m11 7.5 4.5 4.5-4.5 4.5"/><path d="M20 5v14"/>',
+  };
+  const menuIcon = (it) => (MENU_G[it.ic] ? `<svg class="ic${it.ic === 'wext' ? ' flip-rtl' : ''}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${MENU_G[it.ic]}</svg>` : U.icon(it.ic));
+
+  /* ⋯: the commands in four short groups (reading, this portion, the book, the view), then one row that opens
+     «حجم الكلام وشكل الصفحة» (reader-r3-3: the size and colour rows were here too, a copy of that sheet). */
   function moreMenu() {
     if (A.Use) A.Use.hit('rd.menu');
     const b = st.book;
@@ -5381,7 +5448,8 @@
     const marked = !!marks[st.cur];
     const hid = R.hiddenHere().length;
     const groups = [
-      [L('القراية', 'Reading', 'القراءة'), [
+      // the first group has no heading: «القراية» only repeated the sheet's title «اختيارات القراية» (reader-r4-4)
+      ['', [
         { ic: 'list', t: L('الفهرس', 'Contents'), fn: () => R.showContents() },
         { ic: 'bookmark', t: marked ? L('شيل علامة الصفحة', 'Remove the bookmark', 'أزل علامة الصفحة') : L('علّم الصفحة دي', 'Bookmark this page', 'علّم هذه الصفحة'), fn: () => (A.Use && A.Use.hit('rd.bm'), A.V.toggleMark(st.bookId, st.cur)) },
         A.Pics && A.Pics.canAdd(st.bookId) ? { ic: 'camera', cls: 'rd-pic-add', t: L('ضيف صورة للصفحة دي', 'Add a picture for this page', 'أضف صورة لهذه الصفحة'), fn: () => A.Pics.addSheet(st.bookId, { k: 'p', from: st.cur, to: st.cur }) } : null,
@@ -5391,7 +5459,7 @@
       ]],
       [L('الورد ده', 'This portion', 'هذا الورد'), [
         ...boundItems(),
-        st.counted.size || (D.prog(st.bookId) || {}).seen ? { ic: 'scroll', t: L('شيل من المقروء', 'Un-count pages', 'أزل صفحات من المقروء'), fn: uncountSheet } : null,
+        st.counted.size || (D.prog(st.bookId) || {}).seen ? { ic: 'untick', t: L('شيل من المقروء', 'Remove from pages read', 'أزل من المقروء'), fn: uncountSheet } : null,
       ]],
       [L('الكتاب', 'The book', 'الكتاب'), [
         ...rangeItems(),
@@ -5408,7 +5476,7 @@
             t: { scroll: L('تمرير', 'Scroll', 'تمرير'), paged: L('صفحة صفحة', 'Page by page', 'صفحة صفحة'), spread: L('صفحتين', 'Two pages', 'صفحتان') }[k],
             fn: () => setWay(k),
           }))
-          .concat(st.spreadPref ? [{ ic: 'swap', t: L('الصفحتين مش قدام بعض؟ بدّلهم', "Pages don't face each other? Shift them", 'الصفحتان غير متقابلتين؟ بدّلهما'), fn: flipPairs }] : [])
+          .concat(st.spreadPref ? [{ ic: 'swap', t: L('بدّل ترتيب الصفحتين', 'Shift the page pairs', 'بدّل ترتيب الصفحتين'), fn: flipPairs }] : [])
           : [st.pagedPref
             ? { ic: 'scroll', t: L('تمرير', 'Scroll', 'تمرير'), fn: () => setPaged(false) }
             : { ic: 'book', t: L('صفحة صفحة', 'Page by page', 'صفحة صفحة'), fn: () => setPaged(true) }]),
@@ -5423,12 +5491,12 @@
       .map(([t, list]) => {
         list = list.filter(Boolean);
         if (!list.length) return '';
-        return `<section class="rdm-g"><h4>${t}</h4><div class="menu">${list.map((it) => `<button class="mi${it.cls ? ' ' + it.cls : ''}" data-i="${items.push(it) - 1}">${U.icon(it.ic)}<span>${it.t}</span></button>`).join('')}</div></section>`;
+        return `<section class="rdm-g">${t ? `<h4>${t}</h4>` : ''}<div class="menu">${list.map((it) => `<button class="mi${it.cls ? ' ' + it.cls : ''}" data-i="${items.push(it) - 1}">${menuIcon(it)}<span>${it.t}</span></button>`).join('')}</div></section>`;
       })
       .join('');
-    // sideways the sheet is short: the commands first, the page's look (also behind «أأ» in the rail) at the end
-    const look = `<div class="rdm-look" tabindex="-1" autofocus>${lookHtml()}</div>`;
-    const html = st.land ? cmds + look : look + cmds;
+    // the page's look: one row to its own sheet (the dock's «أأ» opens the same), every way the phone is held
+    const lookAt = items.push({ fn: lookSheet }) - 1;
+    const html = cmds + `<section class="rdm-g rdm-lkg"><div class="menu"><button class="mi rdm-go" data-i="${lookAt}">${U.icon('sliders')}<span>${L('حجم الكلام وشكل الصفحة', 'Text size and page look', 'حجم النص وشكل الصفحة')}</span>${U.icon('fwd', 'flip-rtl')}</button></div></section>`;
     A.V.sheet({
       title: L('اختيارات القراية', 'Reading options', 'خيارات القراءة'),
       html,
@@ -5541,8 +5609,8 @@
     const sp = G.span(st.book);
     const p = st.cur;
     const items = [];
-    if (p !== sp.from && p <= sp.to) items.push({ ic: 'scroll', t: L('الكتاب يبدأ من الصفحة دي', 'The book starts on this page', 'الكتاب يبدأ من هذه الصفحة'), fn: () => A.V.rangeSheet(st.book, { from: p }) });
-    if (p !== sp.to && p >= sp.from) items.push({ ic: 'scroll', t: L('الكتاب يخلص عند الصفحة دي', 'The book ends on this page', 'الكتاب ينتهي عند هذه الصفحة'), fn: () => A.V.rangeSheet(st.book, { to: p }) });
+    if (p !== sp.from && p <= sp.to) items.push({ ic: 'bstart', t: L('حدّد بداية الكتاب هنا', 'Set book start here', 'حدّد بداية الكتاب هنا'), fn: () => A.V.rangeSheet(st.book, { from: p }) });
+    if (p !== sp.to && p >= sp.from) items.push({ ic: 'bend', t: L('حدّد نهاية الكتاب هنا', 'Set book end here', 'حدّد نهاية الكتاب هنا'), fn: () => A.V.rangeSheet(st.book, { to: p }) });
     return items;
   }
 
@@ -5558,9 +5626,9 @@
     // the portion's pages sheet, ending it on this page; there the owner picks where the difference goes
     const go = (i) => A.V.wirdPages(st.book, i, { to: st.cur });
     if (st.cur < w.to && ws[k + 1])
-      items.push({ ic: 'calendar', t: L(`الورد ${L.num(w.n)} يخلص هنا`, `End portion ${w.n} on this page`, `اجعل الورد ${L.num(w.n)} ينتهي في هذه الصفحة`), fn: () => go(k) });
+      items.push({ ic: 'wend', t: L(`الورد ${L.num(w.n)} يخلص هنا`, `End portion ${w.n} on this page`, `اجعل الورد ${L.num(w.n)} ينتهي في هذه الصفحة`), fn: () => go(k) });
     if (k > 0 && st.cur < w.to && st.cur - w.from < 5)
-      items.push({ ic: 'calendar', t: L(`الورد ${L.num(ws[k - 1].n)} يكمّل لهنا`, `Extend portion ${ws[k - 1].n} to this page`, `مُدّ الورد ${L.num(ws[k - 1].n)} حتى هذه الصفحة`), fn: () => go(k - 1) });
+      items.push({ ic: 'wext', t: L(`الورد ${L.num(ws[k - 1].n)} يكمّل لهنا`, `Extend portion ${ws[k - 1].n} to this page`, `مُدّ الورد ${L.num(ws[k - 1].n)} حتى هذه الصفحة`), fn: () => go(k - 1) });
     return items;
   }
 
@@ -5610,7 +5678,7 @@
   async function showToc() { // (kept for the file's outline alone; the panel's «الفهرس» tab replaces it)
     const list = await tocList();
     if (!st) return;
-    if (!list.length) return U.toast(L('الملف ده مالوش فهرس جواه. علّم الأماكن المهمة من «علّم الصفحة دي» في نفس القايمة.', 'This PDF has no table of contents. Bookmark important pages from this menu instead.', 'لا يوجد فهرس داخل هذا الملف. علّم الأماكن المهمة من «علّم هذه الصفحة» في القائمة نفسها.'));
+    if (!list.length) return U.toast(L('الملف ده مالوش فهرس', 'This PDF has no contents', 'لا يوجد فهرس في هذا الملف'));
     let on = -1;
     list.forEach((x, i) => x.p <= st.cur && (on = i));
     A.V.sheet({
@@ -5666,12 +5734,12 @@
     hideOffer();
     const last = +pre > 0 ? Math.min(180, Math.round(+pre)) : +U.store.get('rdFocusLen', 20) || 20;
     const custom = !FOCUS_LENS.includes(last);
-    const chip = (m) => `<button type="button" class="chip${m === last ? ' on' : ''}" data-min="${m}" role="radio" aria-checked="${m === last}">${L.count(m, 'minute')}</button>`;
+    const chip = (m) => `<button type="button" class="chip${m === last ? ' on' : ''}" data-min="${m}" role="radio" aria-checked="${m === last}" aria-label="${L.count(m, 'minute')}">${L.num(m)}</button>`;
     A.V.sheet({
       title: L('قعدة تركيز', 'Focus session', 'جلسة تركيز'),
       html: `<form class="form rf-form" id="rf-form">
-        <p class="muted">${L('هنخبّي كل حاجة ونسيبك مع الكتاب، والرسايل هتستناك لحد ما تخلّص. الوقت بيعدّ وإنت بتقرا بس.', "We'll hide everything and leave you with the book; messages wait until you're done. The clock only runs while you read.", 'سنخفي كل شيء ونتركك مع الكتاب، وستنتظرك الرسائل حتى تنتهي. لا يُحسب الوقت إلا وأنت تقرأ.')}</p>
-        <label id="rf-len-l">${L('المدة', 'How long', 'المدة')}</label>
+        <p class="muted">${L('الرسايل هتستناك، والوقت بيعدّ وإنت بتقرا بس.', 'Messages wait; the clock runs only while you read.', 'الرسائل تنتظرك، ولا يُحسب الوقت إلا وأنت تقرأ.')}</p>
+        <label id="rf-len-l">${L('المدة بالدقايق', 'Minutes', 'المدة بالدقائق')}</label>
         <div class="chips rf-lens" role="radiogroup" aria-labelledby="rf-len-l">${FOCUS_LENS.map(chip).join('')}<button type="button" class="chip${custom ? ' on' : ''}" data-min="custom" role="radio" aria-checked="${custom}">${L('مدة تانية', 'Other', 'مدة أخرى')}</button></div>
         <div class="rf-custom"${custom ? '' : ' hidden'}><label for="rf-mins">${L('كام دقيقة؟', 'How many minutes?', 'كم دقيقة؟')}</label><input id="rf-mins" inputmode="numeric" autocomplete="off" maxlength="3" value="${custom ? L.num(last, { useGrouping: false }) : ''}"></div>
         <label for="rf-goal">${L('هدف صفحات (لو حابب)', 'Page goal (optional)', 'هدف صفحات (اختياري)')}</label>
@@ -5812,7 +5880,7 @@
     const pr = focusPortion();
     const done = pr.read >= pr.total;
     const goal = f.goal
-      ? `<p class="rf-goal${f.pages >= f.goal ? ' hit' : ''}">${U.icon(f.pages >= f.goal ? 'check' : 'target')}${f.pages >= f.goal ? L(`وصلت لهدفك: ${L.count(f.goal, 'page')}`, `Goal reached: ${f.goal} pages`, `بلغت هدفك: ${L.count(f.goal, 'page')}`) : L(`${L.num(f.pages)} من ${L.count(f.goal, 'page')} — قرّبت`, `${f.pages} of ${f.goal} pages — getting there`, `${L.num(f.pages)} من ${L.count(f.goal, 'page')} — اقتربت`)}</p>`
+      ? `<p class="rf-goal${f.pages >= f.goal ? ' hit' : ''}">${U.icon(f.pages >= f.goal ? 'check' : 'target')}${f.pages >= f.goal ? L(`وصلت لهدفك: ${L.count(f.goal, 'page')}`, `Goal reached: ${f.goal} pages`, `بلغت هدفك: ${L.count(f.goal, 'page')}`) : L(`${L.num(f.pages)} من ${L.count(f.goal, 'page')}`, `${f.pages} of ${f.goal} pages`)}</p>`
       : '';
     const portion = `<div class="ss-wird">${A.V.star(pr.w ? L.num(pr.w.n) : '', 'gold sm')}<div><b>${pr.w ? L(`الورد ${L.num(pr.w.n)}`, `Portion ${pr.w.n}`) : L('الكتاب', 'The book')}</b>${A.V.bar(pr.read / pr.total, done ? 'jade' : 'gold')}<small>${L(`${L.num(pr.read)} من ${L.count(pr.total, 'page')}`, `${pr.read} of ${pr.total} pages`)}</small></div></div>`;
     let more = false;
@@ -5821,7 +5889,7 @@
       cls: 'celebrate',
       html: `<div class="ss rf-sum" id="rf-sum">
         <p class="ss-book" dir="auto">${U.esc(st.book.title)}</p>
-        <p class="muted">${f.timeUp ? L('خلّصت الوقت اللي حددته — برافو عليك!', 'You made it to the end — well done!', 'أكملت الوقت الذي حددته — أحسنت!') : L('خلّصت بدري؟ ولا يهمك، كل دقيقة بتفرق.', 'Ended early? No problem, every minute counts.', 'أنهيت مبكرًا؟ لا بأس، كل دقيقة تُحدث فرقًا.')}</p>
+        ${f.timeUp ? '' : `<p class="muted">${L('خلّصت بدري', 'Ended early', 'أنهيت مبكرًا')}</p>`}
         <div class="ss-stats">
           <div><b data-k="mins">${L.num(mins)}</b><small>${L('دقيقة تركيز', 'focused minutes', 'دقيقة تركيز')}</small></div>
           <div><b data-k="pages">${L.num(f.pages)}</b><small>${L('صفحة في القعدة', 'pages this session', 'صفحة في الجلسة')}</small></div>
@@ -5880,7 +5948,7 @@
     pop.querySelector('.rf-state').textContent = f.paused
       ? L('متوقفة مؤقتًا', 'Paused', 'متوقفة مؤقتًا')
       : f.idle
-        ? L('الوقت مستنيك لحد ما ترجع تقرا', 'The clock waits until you read again', 'ينتظرك الوقت حتى تعود إلى القراءة')
+        ? L('واقف لحد ما تقرا', 'Waiting till you read', 'متوقف حتى تقرأ')
         : L('فاضل', 'left', 'المتبقي');
     pop.querySelector('.rf-meta').innerHTML = `${U.icon('scroll')}<span>${f.goal ? L(`${L.num(f.pages)} من ${L.count(f.goal, 'page')}`, `${f.pages} of ${f.goal} pages`) : L(`${L.count(f.pages, 'page')} في القعدة دي`, `${f.pages} page${f.pages === 1 ? '' : 's'} this session`, `${L.count(f.pages, 'page')} في هذه الجلسة`)}</span>`;
     const btns = pop.querySelector('.rf-btns');
@@ -5918,7 +5986,7 @@
       if (busy) return tries < 3 && offerFocus(tries + 1);
       U.store.set('rdFocusOffered', U.today());
       const el = st.root.querySelector('#rd-foffer');
-      el.innerHTML = `<span class="rfo-t">${U.icon('clock')}<span>${L('قعدة تركيز؟ نخبّي كل حاجة ونسيبك تقرا', 'A focus session? We hide everything so you can read', 'جلسة تركيز؟ نخفي كل شيء لتقرأ')}</span></span>
+      el.innerHTML = `<span class="rfo-t">${U.icon('clock')}<span>${L('قعدة تركيز؟', 'Focus session?', 'جلسة تركيز؟')}</span></span>
         <button class="btn sm" data-act="foffer-go">${L('يلا', 'Start', 'ابدأ')}</button>
         <button class="ib sm" data-act="foffer-x" aria-label="${L('مش دلوقتي', 'Not now', 'ليس الآن')}">${U.icon('close')}</button>
         <button class="lnk rfo-never" data-act="foffer-never">${L('ماتعرضهاش تاني', "Don't offer again", 'لا تعرضها مجددًا')}</button>`;

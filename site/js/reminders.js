@@ -118,12 +118,17 @@
     await sub.unsubscribe().catch(() => {});
   }
 
+  /* ui-text r2 (settings-r2-4): an hour as a phone's clock says it, «٨:٠٠ م» / "8:00 PM" (was «٢٠:٠٠») */
+  R.hourText = (h) => {
+    const t = `${L.num(h % 12 || 12)}:${L.num(0, { minimumIntegerDigits: 2 })}`;
+    return h < 12 ? L(`${t} ص`, `${t} AM`) : L(`${t} م`, `${t} PM`);
+  };
   R.set = async (on, hour) => {
     try {
       if (P.native) on ? await scheduleNative(hour) : await cancelNative();
       else on ? await subscribeWeb(hour) : await unsubscribeWeb();
       U.store.set('remind', { on, hour });
-      if (on) U.toast(L(`هنفكّرك كل يوم الساعة ${L.num(hour)}:٠٠`, `We'll remind you every day at ${hour}:00`, `سنذكّرك كل يوم في الساعة ${L.num(hour)}:٠٠`));
+      if (on) U.toast(L(`هنفكّرك كل يوم الساعة ${R.hourText(hour)}`, `We'll remind you every day at ${R.hourText(hour)}`, `سنذكّرك كل يوم في الساعة ${R.hourText(hour)}`));
     } catch (e) {
       console.warn(e);
       U.toast(e && e.message === 'denied' ? L('لازم توافق على الإشعارات من إعدادات الموبايل', 'Allow notifications in your phone settings first', 'اسمح بالإشعارات من إعدادات الهاتف أولًا') : L('مقدرتش أفعّل التذكير', "Couldn't turn on reminders", 'تعذّر تفعيل التذكير'), 'warn');
@@ -151,12 +156,14 @@
   const dailySettings = () => {
     if (!R.available()) {
       if (!P.native && isIOS && !standalone() && P.cfg.vapidPublicKey)
-        return `<div class="set-row rem-ios"><span>${icon('clock')}${L('عشان التذكير يشتغل على آيفون: من Safari دوس مشاركة ← «إضافة إلى الشاشة الرئيسية» وافتح التطبيق من هناك.', 'For reminders on iPhone: in Safari tap Share → “Add to Home Screen”, then open the app from there.', 'لتفعيل التذكير على آيفون: في Safari اضغط مشاركة ← «إضافة إلى الشاشة الرئيسية» ثم افتح التطبيق من هناك.')}</span></div>`;
+        return `<div class="set-row rem-ios"><span>${icon('clock')}${L('التذكير على آيفون: Safari ← مشاركة ← «إضافة إلى الشاشة الرئيسية».', 'Reminders on iPhone: Safari → Share → “Add to Home Screen”.', 'التذكير على آيفون: Safari ← مشاركة ← «إضافة إلى الشاشة الرئيسية».')}</span></div>`;
       return '';
     }
     const p = pref();
-    const hours = Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${p.hour === h ? 'selected' : ''}>${L.num(h)}:${L.num(0, { minimumIntegerDigits: 2 })}</option>`).join('');
-    return `<div class="set-row"><span>${icon('clock')}${L('تذكير يومي بالورد', 'Daily reading reminder')}</span>
+    const hours = Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${p.hour === h ? 'selected' : ''}>${R.hourText(h)}</option>`).join('');
+    // ui-text r3 (settings-r3-2): a reminder at an hour is the clock again (the book read as «كتبنا»; «اقترح قعدة تركيز»
+    // is on another page); its hour box is capped so the label keeps one line
+    return `<div class="set-row set-rem-row"><span>${icon('bell')}${L('تذكير يومي بالورد', 'Daily reading reminder')}</span>
       <span class="rm-ctl"><select id="set-remind-hour" aria-label="${L('الساعة', 'Time')}" ${p.on ? '' : 'disabled'}>${hours}</select><label class="switch"><input type="checkbox" id="set-remind" ${p.on ? 'checked' : ''}><i></i></label></span></div>`;
   };
   V.reminderSettings = () => dailySettings() + inboxSettings();
@@ -326,8 +333,8 @@
     const api = V.sheet({
       title: `${icon('bell')} ${L('يوصلك التشجيع والردود؟', 'Get cheers and replies?', 'هل يصلك التشجيع والردود؟')}`,
       html: `<div class="inbox-ask">
-        <p>${L('لما حد في الحلقة يشجعك، أو يفكّرك بالورد، أو يرد على ملاحظتك أو رسالتك — يوصلك إشعار حتى لو التطبيق مقفول.', 'When someone in your circle cheers you on, nudges you about your reading, or replies to your note or message, you get a notification even when the app is closed.', 'عندما يشجعك أحد في الحلقة، أو يذكّرك بالورد، أو يرد على ملاحظتك أو رسالتك، يصلك إشعار حتى لو كان التطبيق مغلقًا.')}</p>
-        <p class="muted sm">${L('تقدر تقفلها في أي وقت من الإعدادات.', 'You can turn it off any time in Settings.', 'يمكنك إيقافها في أي وقت من الإعدادات.')}</p>
+        <p>${L('تشجيع أو تذكير أو رد من الحلقة يوصلك حتى لو التطبيق مقفول.', 'A cheer, nudge or reply from your circle reaches you even when the app is closed.', 'يصلك التشجيع أو التذكير أو الرد من الحلقة حتى لو كان التطبيق مغلقًا.')}</p>
+        <p class="muted sm">${L('تقدر تقفلها من الإعدادات.', 'You can turn it off in Settings.', 'يمكنك إيقافها من الإعدادات.')}</p>
         <div class="row-btns end"><button class="btn ghost" data-inbox-ask="no">${L('مش دلوقتي', 'Not now', 'ليس الآن')}</button><button class="btn" data-inbox-ask="yes">${icon('bell')}${L('أيوه، فعّلها', 'Yes, turn on', 'نعم، فعّلها')}</button></div>
       </div>`,
       onMount(body) {

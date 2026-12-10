@@ -72,7 +72,11 @@ const seed = (p, bookId, list) =>
           { t: 'sh', i: 's' + o.page, f: 'el', c: 'g', w: 42, p: [5800, y + 500, 8200, y + 1100] },
         ];
         if (o.words) s.push({ t: 'tx', i: 't' + o.page, c: 'p', z: 300, x: 2500, y: y + 2000, w: 5000, d: 'r', tx: o.words, ls: [o.words] });
-        const doc = { b: bookId, page: o.page, by: S.me, at: new Date(Date.now() - o.ago * 60000).toISOString(), v: 1, ar: 1414, s };
+        // pages meant for today (under an hour ago) stay after midnight: in the first hour of a day their minutes are
+        // squeezed into the part of the day gone by, in the same order (a run just after midnight split them)
+        const now = Date.now(), dayStart = new Date(now).setHours(0, 0, 0, 0);
+        const squeeze = o.ago < 60 ? Math.min(1, (now - dayStart - 5000) / 3600000) : 1;
+        const doc = { b: bookId, page: o.page, by: S.me, at: new Date(now - o.ago * 60000 * squeeze).toISOString(), v: 1, ar: 1414, s };
         if (o.th) {
           const pic = InkX.picture(doc);
           doc.th = pic.src;
@@ -86,6 +90,12 @@ const seed = (p, bookId, list) =>
   );
 
 /* The ink cards in the news: who, the line under the name, a picture, words, locked */
+// circle-r3-o1: the news' person filter is «كل الناس ⌄», a menu (data-v = the member's id, '' = everyone)
+const pickWho = async (p, u) => {
+  await p.click('.feed [data-act="news-who"]');
+  await p.click(`.menu-sheet .mi[data-v="${u}"]`);
+  await p.waitForSelector('.menu-sheet', { state: 'detached' }).catch(() => {});
+};
 const inkCards = (p) =>
   p.$$eval('#news-list .ncard.k-ink', (cs) =>
     cs.map((c) => ({
@@ -203,7 +213,6 @@ const inkCards = (p) =>
     });
 
     await step('The kind chip «خط إيدي» counts the ink cards (5) and the counts add up to «الكل»; picking it leaves only ink; a person narrows it', async () => {
-      await a.click('[data-act="news-filt"]');
       await a.waitForSelector('.feed-k [data-k="ink"]');
       const chips = await a.$$eval('.feed-k .chip.kf', (cs) => cs.map((e) => ({ k: e.dataset.kf, t: e.textContent.replace(/\s+/g, ' ').trim(), n: e.querySelector('small') ? e.querySelector('small').textContent : '' })));
       const num = (s) => +String(s).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
@@ -227,16 +236,15 @@ const inkCards = (p) =>
         return xs.length === 1 && xs[0].matches('.k-ink') && xs[0].querySelector('.nc-who b').textContent === 'سارة';
       });
       await a.fill('#news-q', '');
-      await a.click(`.feed-u [data-u="${ub}"]`);
+      await pickWho(a, ub);
       await until(a, 'only Sara', () => document.querySelectorAll('#news-list .ncard.k-ink').length === 2 && [...document.querySelectorAll('#news-list .nc-who b')].every((e) => e.textContent === 'سارة'));
-      await a.click(`.feed-u [data-u="${ub}"]`);
+      assert(/سارة/.test(await a.textContent('.feed [data-act="news-who"]')), 'the pill names the person');
+      await pickWho(a, '');
       await a.click('.feed-k [data-k=""]');
-      await a.click('[data-act="news-filt"]');
       return chips.map((x) => `${x.t}`).join(' · ');
     });
 
     await step('The kind chips are one row that slides sideways (circle-45 put back): a finger drag reaches the last chip, whole, and a tap on it picks it', async () => {
-      await a.click('[data-act="news-filt"]');
       await a.waitForSelector('.feed-k .chip.kf');
       await a.evaluate(() => window.scrollTo(0, 0));
       // this circle's few kinds fit a phone's width: the row is narrowed to 200px so it has to slide (the owner's
@@ -281,9 +289,8 @@ const inkCards = (p) =>
       return `slid ${Math.round(Math.abs(g1.sl - g0.sl))}px of ${g1.sw - g1.cw}; last «${g1.k}» picked; end fade ${fade || '?'}`;
       } finally {
         await cdp.detach().catch(() => {});
-        // back as the next steps expect it: «الكل», the filter folded
+        // back as the next steps expect it: «الكل»
         if (await a.$('.feed-k [data-k=""]:not(.on)')) await a.click('.feed-k [data-k=""]');
-        if (await a.$('.feed-k')) await a.click('[data-act="news-filt"]');
       }
     });
 
@@ -324,12 +331,10 @@ const inkCards = (p) =>
       assert(sara && sara.sub.startsWith('Handwriting') && sara.sub.includes('p. 5, 8'), 'English card: ' + JSON.stringify(sara));
       const lock = cards.find((x) => x.locked);
       assert(lock && /Waiting for you at p\. 30/.test(lock.lock) && lock.sub.startsWith('Handwriting'), 'English lock: ' + JSON.stringify(lock));
-      await a.click('[data-act="news-filt"]');
       const chip = await a.$eval('.feed-k [data-k="ink"]', (e) => e.textContent.replace(/\s+/g, ' ').trim());
       assert(/^Handwriting ?5$/.test(chip), 'chip: ' + chip);
       await a.$eval('#news-list .ncard.k-ink:not(.locked)', (e) => e.scrollIntoView({ block: 'center' }));
       await shot(a, 'inknews-en');
-      await a.click('[data-act="news-filt"]');
       return chip;
     });
 
