@@ -1489,7 +1489,7 @@
       html: `<div class="celeb"><div class="chest-open${c.big ? ' big' : ''}">${icon('chest')}</div>
         <h2>${t}</h2>
         <div class="xp-lines">${lines.join('')}</div>
-        <blockquote class="wisdom"><p dir="auto">${esc(L(w[0], w[2]))}</p><cite>${esc(L(w[1], w[3]))}</cite></blockquote>
+        <blockquote class="wisdom"><small class="wz-h">${L('حكمة النهارده', "Today's wisdom", 'حكمة اليوم')}</small><p dir="auto">${esc(L(w[0], w[2]))}</p><cite>${esc(L(w[1], w[3]))}</cite></blockquote>
         <button class="btn gold" data-close autofocus>${L('حلو!', 'Nice!', 'رائع!')}</button></div>`,
     });
     V.render();
