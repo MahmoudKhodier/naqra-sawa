@@ -274,3 +274,10 @@
 #screen .ptab .pg-grid:not(.one) > .pg-cell { flex: 0 0 128px; scroll-snap-align: start; }
 #screen .ptab .pg-grid:not(.one) > .pg-more { flex: 0 0 92px; aspect-ratio: auto; scroll-snap-align: end; }
 @media (min-width: 600px) { #screen .ptab .pg-grid:not(.one) > .pg-cell { flex-basis: 148px; } }
+
+/* ---- ui-text r4: the place picker (book-r4-7) ---- */
+/* book-r4-7 (judges, neon, opus): the panel under the choices is a neutral tray (its edge and fill kept, in the page's
+   neutral tones), so only the chosen tile and the chosen chapter are lapis (three nested blue boxes before); the empty
+   space above «تمام» is about 24px (it was ~30) */
+.plk-pane { border-color: var(--line); background: var(--card2); }
+.sheet.plk-sheet .sh-body .plk > .row-btns.foot { margin-top: 6px; }
