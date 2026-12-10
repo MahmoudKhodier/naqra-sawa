@@ -3708,6 +3708,10 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .ar-mate.idle, .ar-mate.wait { opacity: 1; }
 .ar-mate:is(.idle, .wait) .pl-st { opacity: .5; }
 .arena .ar-mate small { font-size: 12px; font-weight: 600; color: #ffffffb3; opacity: 1; }
+/* circle-fix-2: «لسه» and «فاضل ٦ أيام» read faint on the dark stage: «لسه» a lighter white (≈88%), the days left full white;
+   same size and weight (the hits keep their gold, .ar-n) */
+.arena .ar-mate small:not(.ar-n) { color: #ffffffe0; opacity: 1; }
+.arena .ar-t small { color: #fff; opacity: 1; }
 /* the boss's own line: a speech bubble beside it, inside the stage (its tail points at the monster) */
 .ar-say { position: absolute; z-index: 4; top: 78px; inset-inline-start: 4px; max-width: 92px; margin: 0; padding: 6px 10px; border-radius: 14px; background: #fff; color: #2b1f47; font: 700 var(--fs-cap)/1.45 var(--f-ui); box-shadow: 0 2px 0 rgb(0 0 0 / .3); text-wrap: balance; }
 .ar-say::after { content: ""; position: absolute; top: 10px; inset-inline-end: -7px; border-block: 6px solid transparent; border-inline-start: 8px solid #fff; }
