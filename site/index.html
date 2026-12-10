@@ -357,6 +357,10 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .cover.gen .gc-star { width: 28%; aspect-ratio: 1; clip-path: var(--star); background: var(--fg); opacity: .9; flex: 0 1 auto; min-height: 0; }
 .cover.gen b { flex: none; max-width: 100%; font: 700 clamp(7px, 13cqi, 19px)/1.25 var(--f-disp); overflow: hidden; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
 .cover.gen small { flex: none; font-size: clamp(6px, 8.5cqi, 12px); opacity: .85; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; }
+/* books-r3-4 (round 3, judges): dark: «كتبنا»'s reading card's track was its own fill (bg2 on the card); a step
+   lighter with a lighter edge, so the empty part reads as a track */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .books .rcard .rc-p .bar { background: var(--line); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink3) 30%, var(--line)); } }
+:root[data-theme="dark"] .books .rcard .rc-p .bar { background: var(--line); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink3) 30%, var(--line)); }
 /* books-r3-2 (round 3, judges): on a small made-up cover (40–46px in «كتبنا») the title's two lines touched: 1.35 */
 .cover.gen b { line-height: 1.35; }
 .cover.xs.gen { padding: 4px; } .cover.xs.gen b, .cover.xs.gen small { display: none; } .cover.xs.gen .gc-star { width: 50%; }
