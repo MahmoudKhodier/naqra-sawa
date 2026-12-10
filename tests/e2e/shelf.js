@@ -439,6 +439,35 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
       assert(req.minBuild === 15 && /android-latest/.test(req.url), 'install request: ' + JSON.stringify(req));
       return 'prompt with builds 13–15, «Later» respected, installs build ≥ 15';
     }, ['joined']);
+    await step('Settings › «عن التطبيق»: the version on one line and «أحدث نسخة ✓» under it, at 360–412px', async () => {
+      const vp = p.viewportSize();
+      await p.evaluate(async () => {
+        const A = window.A;
+        const app = A.P.plugin('App');
+        app.getInfo = async () => ({ build: '15' });
+        await A.Upd.check(true);
+        A.V.go('settings', { g: 'app' });
+      });
+      await p.waitForSelector('.settings .upd-row .upd-ok');
+      const out = [];
+      for (const w of [360, 390, 412]) {
+        await p.setViewportSize({ width: w, height: 800 });
+        await T(250);
+        const r = await p.evaluate(() => {
+          const row = document.querySelector('.settings .upd-row');
+          const v = row.querySelector('.upd-v'), ok = row.querySelector('.upd-ok'), btn = row.querySelector('[data-act="upd-check"]');
+          const lh = (e) => parseFloat(getComputedStyle(e).lineHeight) || 20;
+          const vr = v.getBoundingClientRect(), kr = ok.getBoundingClientRect(), br = btn.getBoundingClientRect();
+          const apart = (a) => a.right <= br.left + 1 || a.left >= br.right - 1;
+          return { v: v.textContent, ok: ok.textContent, vLines: Math.round(vr.height / lh(v)), okLines: Math.round(kr.height / lh(ok)), apart: apart(vr) && apart(kr), under: kr.top >= vr.bottom - 1, fits: v.scrollWidth <= v.clientWidth + 1 };
+        });
+        out.push(w + ':' + JSON.stringify(r));
+        assert(r.vLines === 1 && r.okLines === 1 && r.apart && r.under && r.fits && r.ok === 'أحدث نسخة ✓' && /١٥/.test(r.v), w + 'px: ' + JSON.stringify(r));
+      }
+      await H.shot(p, 's06b-settings-version');
+      await p.setViewportSize(vp);
+      return out.length + ' widths';
+    }, ['joined']);
     await step('Edit what I wrote: a note, a reply, a chat message, a suggestion, the book title and cover', async () => {
       await p.unroute('https://api.github.com/**').catch(() => {});
       await p.evaluate(() => {

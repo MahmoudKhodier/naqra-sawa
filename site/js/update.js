@@ -124,7 +124,9 @@
     const status = Upd.available()
       ? `<button class="btn sm" data-act="app-update">${L(`حدّث لنسخة ${L.num(Upd.latest.build)}`, `Update to ${Upd.latest.build}`, `حدّث إلى النسخة ${L.num(Upd.latest.build)}`)}</button>`
       : `<button class="btn ghost sm" data-act="upd-check">${Upd.checking ? L('بيدوّر…', 'Checking…', 'جارٍ البحث…') : L('دوّر على تحديث', 'Check for updates', 'ابحث عن تحديث')}</button>`;
-    return `<div class="set-row upd-row"><span>${icon('download')}${L('نسخة التطبيق', 'App version')}: <b>${Upd.current ? L.num(Upd.current) : '…'}</b>${Upd.latest && !Upd.available() ? ` <small class="muted">${L('(أحدث نسخة)', '(latest)')}</small>` : ''}</span>${status}
+    // the version on one line, its state a line under it (the settings rows' name + one line), so neither is squeezed
+    // into broken pieces beside the button at 360–412px (owner, ui-text r3; it was «(أحدث نسخة)» in brackets)
+    return `<div class="set-row upd-row"><span>${icon('download')}<span><span class="upd-v">${L('نسخة التطبيق', 'App version')}: <b>${Upd.current ? L.num(Upd.current) : '…'}</b></span>${Upd.latest && !Upd.available() ? `<small class="upd-ok">${L('أحدث نسخة ✓', 'Up to date ✓', 'أحدث نسخة ✓')}</small>` : ''}</span></span>${status}
       ${Upd.available() ? `<div class="upd-row-news">${newsList()}</div>` : ''}</div>`;
   };
   V.actions['upd-check'] = async () => {
