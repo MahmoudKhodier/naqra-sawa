@@ -12,6 +12,10 @@
 .mj-tt { display: inline-block; min-width: 0; max-width: 13em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; color: var(--ink); }
 .mj-sep { flex: none; color: var(--ink3); }
 .mj-tl { flex: none; white-space: nowrap; color: var(--lapis); }
+/* majlis-r2-4: on a message the book's title steps back (medium weight, ink2) so the sender's name and words lead; the
+   portion stays lapis and bold, the pill keeps its edge */
+.mj-tag .mj-tt { font-weight: 500; color: var(--ink2); }
+.mj-tag .mj-tl { font-weight: 700; }
 .bub > .mj-tag + p, .bub > .mj-tag + .re, .bub > .mj-tag + .pgrid { margin-top: 2px; }
 
 /* someone else's message past my reach («من غير حرق») */
