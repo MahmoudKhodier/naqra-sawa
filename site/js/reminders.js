@@ -163,7 +163,7 @@
     const hours = Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${p.hour === h ? 'selected' : ''}>${R.hourText(h)}</option>`).join('');
     // ui-text r3 (settings-r3-2): a reminder at an hour is the clock again (the book read as «كتبنا»; «اقترح قعدة تركيز»
     // is on another page); its hour box is capped so the label keeps one line
-    return `<div class="set-row set-rem-row"><span>${icon('clock')}${L('تذكير يومي بالورد', 'Daily reading reminder')}</span>
+    return `<div class="set-row set-rem-row"><span>${icon('bell')}${L('تذكير يومي بالورد', 'Daily reading reminder')}</span>
       <span class="rm-ctl"><select id="set-remind-hour" aria-label="${L('الساعة', 'Time')}" ${p.on ? '' : 'disabled'}>${hours}</select><label class="switch"><input type="checkbox" id="set-remind" ${p.on ? 'checked' : ''}><i></i></label></span></div>`;
   };
   V.reminderSettings = () => dailySettings() + inboxSettings();
