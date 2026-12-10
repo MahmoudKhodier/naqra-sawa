@@ -5235,7 +5235,8 @@
     const marked = !!marks[st.cur];
     const hid = R.hiddenHere().length;
     const groups = [
-      [L('القراية', 'Reading', 'القراءة'), [
+      // the first group has no heading: «القراية» only repeated the sheet's title «اختيارات القراية» (reader-r4-4)
+      ['', [
         { ic: 'list', t: L('الفهرس', 'Contents'), fn: () => R.showContents() },
         { ic: 'bookmark', t: marked ? L('شيل علامة الصفحة', 'Remove the bookmark', 'أزل علامة الصفحة') : L('علّم الصفحة دي', 'Bookmark this page', 'علّم هذه الصفحة'), fn: () => A.V.toggleMark(st.bookId, st.cur) },
         A.Pics && A.Pics.canAdd(st.bookId) ? { ic: 'camera', cls: 'rd-pic-add', t: L('ضيف صورة للصفحة دي', 'Add a picture for this page', 'أضف صورة لهذه الصفحة'), fn: () => A.Pics.addSheet(st.bookId, { k: 'p', from: st.cur, to: st.cur }) } : null,
@@ -5277,7 +5278,7 @@
       .map(([t, list]) => {
         list = list.filter(Boolean);
         if (!list.length) return '';
-        return `<section class="rdm-g"><h4>${t}</h4><div class="menu">${list.map((it) => `<button class="mi${it.cls ? ' ' + it.cls : ''}" data-i="${items.push(it) - 1}">${menuIcon(it)}<span>${it.t}</span></button>`).join('')}</div></section>`;
+        return `<section class="rdm-g">${t ? `<h4>${t}</h4>` : ''}<div class="menu">${list.map((it) => `<button class="mi${it.cls ? ' ' + it.cls : ''}" data-i="${items.push(it) - 1}">${menuIcon(it)}<span>${it.t}</span></button>`).join('')}</div></section>`;
       })
       .join('');
     // the page's look: one row to its own sheet (the dock's «أأ» opens the same), every way the phone is held
