@@ -5483,6 +5483,9 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
    each other (two ragged lines of 3 + 4 before); a column narrows to its longest word only when a phone is too narrow */
 .race .rc-key { display: grid; grid-template-columns: repeat(4, minmax(min-content, max-content)); gap: 0 12px; justify-content: start; }
 .race .rc-key > span { margin-inline-end: 0; white-space: normal; }
+/* today-r2-6: «الأوراد كلها»: the «الأول» star sits closer to its own dot, a touch smaller (it touched the next
+   column's ring) */
+.rc-mx .rc-mx-c.fst::after { top: -5px; inset-inline-end: -2px; width: 9px; height: 9px; }
 /* today-r7-14: quests sheet: a done quest's words in the second ink (they were full ink, as loud as the one still
    open); its green tint and ✓ stay */
 .card.quests .qlist li.done .q-go > div > span { color: var(--ink2); }
