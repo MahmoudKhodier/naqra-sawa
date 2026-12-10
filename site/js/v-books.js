@@ -447,16 +447,15 @@
   }
   const canOffB = (b) => (A.Off ? A.Off.canBook(b) : (S.isOwner || S.canEdit) && D.canWrite());
   /* The tab's quiet foot (climb 53 [P1], [P8]): the plan's facts (pace, end, catch-up), then the planner's tools:
-     «عدّل الخطة», the chapters view's «قسّم على الفصول» (its sheet says from which portion) and, in the calendar, the
-     day-off hint beside them; a member who can't change the plan sees the facts only. */
+     «عدّل الخطة» and the chapters view's «قسّم على الفصول» (its sheet says from which portion); a member who can't
+     change the plan sees the facts only. book-r3-1: the calendar's day-off hint sits under its key (wirdCal). */
   function planFoot(b, ws, v, facts) {
     const k0 = Math.max(0, ws.indexOf(G.myCurrent(b) || ws[0]));
     const split = v === 'ch' && V.canPlan(b) && A.Hd && A.Hd.list(b.id).some((h) => h.l === 1)
       ? `<button class="btn ghost sm wch-split" data-act="plan-bych" data-b="${esc(b.id)}" data-k="${k0}" aria-label="${esc(L(`قسّم الأوراد على الفصول من الورد ${L.num(ws[k0].n)}`, `Split the portions by chapter from portion ${ws[k0].n}`, `قسّم الأوراد على الفصول من الورد ${L.num(ws[k0].n)}`))}">${icon('layers')}${L('قسّم على الفصول', 'Split by chapter', 'قسّم على الفصول')}</button>`
       : '';
     const edit = V.canPlan(b) ? `<button class="btn ghost sm" data-act="plan" data-b="${esc(b.id)}">${icon('edit')}${L('عدّل الخطة', 'Edit plan')}</button>` : '';
-    const hint = v === 'cal' && canOffB(b) ? `<p class="wc-off-h">${L('دوس على يوم تعمله إجازة 🌴', 'Tap a day for a day off 🌴', 'المس يومًا لتجعله إجازة 🌴')}</p>` : '';
-    return `<div class="plan-foot">${facts}${edit || split || hint ? `<div class="plan-tools">${edit}${split}${hint}</div>` : ''}</div>`;
+    return `<div class="plan-foot">${facts}${edit || split ? `<div class="plan-tools">${edit}${split}</div>` : ''}</div>`;
   }
   // a phone that kept «قايمة» opens the calendar, which holds the list now
   const planView = () => (U.store.get('planView', 'cal') === 'ch' ? 'ch' : 'cal');
@@ -652,7 +651,9 @@
       }
     }
     return `<div class="wcal" role="grid">${top}${head}${rows}</div>
-      <p class="wc-key"><span><i class="k done"></i>${L('خلّصته', 'Done', 'أنهيته')}</span><span><i class="k part"></i>${L('قريت جزء', 'Started', 'قرأت جزءًا')}</span><span><i class="k cur"></i>${L('النهارده', 'Today', 'اليوم')}</span><span><i class="k late"></i>${L('متأخر', 'Late')}</span>${greys.map((k) => `<span><i class="k ${k}"></i>${G.preText(k)}</span>`).join('')}<span><i class="k-f"></i>${L('خلّصوه من الحلقة', 'Finished in the circle', 'أنهوه من الحلقة')}</span>${offc.none ? '' : `<span>🌴 ${L('إجازة', 'Day off', 'إجازة')}</span>`}${hasGap ? `<span>🔄 ${L('يوم تعويض', 'Catch-up day', 'يوم تعويض')}</span>` : ''}${hasRest ? `<span><i class="k rest"></i>${L('استراحة', 'Rest', 'استراحة')}</span>` : ''}${hasOdd ? `<span><b class="odd-k">${pagesShort(26)}</b>${L('مش بالحجم العادي', 'Not the usual size', 'ليس بالحجم المعتاد')}</span>` : ''}</p>`;
+      <p class="wc-key"><span><i class="k done"></i>${L('خلّصته', 'Done', 'أنهيته')}</span><span><i class="k part"></i>${L('قريت جزء', 'Started', 'قرأت جزءًا')}</span><span><i class="k cur"></i>${L('النهارده', 'Today', 'اليوم')}</span><span><i class="k late"></i>${L('متأخر', 'Late')}</span>${greys.map((k) => `<span><i class="k ${k}"></i>${G.preText(k)}</span>`).join('')}<span><i class="k-f"></i>${L('خلّصوه من الحلقة', 'Finished in the circle', 'أنهوه من الحلقة')}</span>${offc.none ? '' : `<span>🌴 ${L('إجازة', 'Day off', 'إجازة')}</span>`}${hasGap ? `<span>🔄 ${L('يوم تعويض', 'Catch-up day', 'يوم تعويض')}</span>` : ''}${hasRest ? `<span><i class="k rest"></i>${L('استراحة', 'Rest', 'استراحة')}</span>` : ''}${hasOdd ? `<span><b class="odd-k">${pagesShort(26)}</b>${L('مش بالحجم العادي', 'Not the usual size', 'ليس بالحجم المعتاد')}</span>` : ''}</p>${
+      // book-r3-1 (judges): the day-off hint explains the tiles, so it sits right under the key, not beside «عدّل الخطة»
+      canOff ? `<p class="wc-off-h">${L('دوس على يوم تعمله إجازة 🌴', 'Tap a day for a day off 🌴', 'المس يومًا لتجعله إجازة 🌴')}</p>` : ''}`;
   }
 
   /* One portion: progress, who finished, read / discuss / mark done. */
