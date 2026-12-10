@@ -6469,6 +6469,11 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
    opens its sheet) and «دفتر اقتباساتي»; the notebook's tile takes the quote kind's rose, not the rewards' gold */
 .badge-collection .bdg { box-shadow: var(--lip); }
 .badge-collection .bdg:active { transform: translateY(2px); box-shadow: none; }
+/* me-fix-1: earned tiles are the bright ones (the card's white, the edge, the lip); a locked one sits in the
+   recessed beige with its star a little faded (they were the other way round, so the locked looked brighter) */
+.badge-collection .bdg.got { background: var(--card); border-color: var(--line); }
+.badge-collection .bdg:not(.got) { background: var(--card2); border-color: var(--line); }
+.badge-collection .bdg:not(.got) .badge8 { opacity: .78; }
 .card.sect.qn-entry { box-shadow: var(--lip); }
 .card.sect.qn-entry:active { transform: translateY(2px); box-shadow: none; }
 .qn-entry .qn-e-ic { background: color-mix(in srgb, var(--k-quote) 14%, var(--card)); color: var(--k-quote); }
