@@ -5479,6 +5479,10 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 /* today-r2-4: «مين وصل فين» › «الكتاب كله»: a book still being read fills lapis, a finished one jade, as the rows of
    «الورد ٥» do (every bar here was jade, so «done» meant two things in one card) */
 .rc-lanes li:not(.full) .rc-fill { background: var(--lapis); }
+/* today-r2-5: «الأوراد كلها»'s key: every item kept, laid on four columns from the names' edge so the marks sit under
+   each other (two ragged lines of 3 + 4 before); a column narrows to its longest word only when a phone is too narrow */
+.race .rc-key { display: grid; grid-template-columns: repeat(4, minmax(min-content, max-content)); gap: 0 12px; justify-content: start; }
+.race .rc-key > span { margin-inline-end: 0; white-space: normal; }
 /* today-r7-14: quests sheet: a done quest's words in the second ink (they were full ink, as loud as the one still
    open); its green tint and ✓ stay */
 .card.quests .qlist li.done .q-go > div > span { color: var(--ink2); }
