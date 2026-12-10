@@ -1412,6 +1412,13 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .nt-main .pill { padding-inline: 12px; }
 .nt-main .nt-page { flex: 0 1 auto; min-width: 0; }
 .nt-main .nt-page > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* sheets-r3-3: my reply's edit/delete are 36px edged tiles with the lip (32px looked undersized beside the sheet's
+   other controls); each 44px to the finger (::after 4px round), 12px apart so the areas don't meet; pulled 4px into
+   the card's padding above and below (4px clear of its edge), so the reply's head grows by only 4px */
+.rep-acts { margin-block: -4px; }
+.rep-acts .ib.sm { width: 36px; height: 36px; border-radius: 11px; }
+.rep-acts .ib.sm .ic { width: 17px; height: 17px; }
+.rep-acts .ib.sm::after, .rep-acts .ib.sm:first-child::after, .rep-acts .ib.sm:last-child::after { inset: -4px; }
 .crop-prev { border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #fff; max-height: 200px; display: flex; justify-content: center; }
 .crop-prev img { max-height: 200px; object-fit: contain; }
 .pin-prev { display: flex; gap: 8px; align-items: center; color: var(--ink2); background: var(--bg2); padding: 10px 12px; border-radius: 12px; }
