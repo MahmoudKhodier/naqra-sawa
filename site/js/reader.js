@@ -4140,13 +4140,15 @@
   }
   /* The «بتتصفّح» bar never covers a page's turn button or its 44px touch area (sideways «صفحتين»: «الجاية» sits at the
      later page's outer foot, under the bar): it gets narrower, still centred, leaving 8px clear; where that would leave
-     it under 300px it goes up above the button instead. Only inline sizes; reader.css keeps its look. */
+     it under 300px it goes up above the button instead. Only inline sizes; reader.css keeps its look.
+     Only in «صفحتين»: one page under another (a phone upright) the buttons scroll past under the bar, and a bar
+     jumping up over them sat on the words, so a finger drag starting there didn't scroll. */
   function browseFit() {
     const el = st && st.root.querySelector('#rd-browse');
     if (!el) return;
     el.style.removeProperty('width');
     el.style.removeProperty('bottom');
-    if (el.hidden) return;
+    if (el.hidden || !st.spread) return;
     const r = el.getBoundingClientRect();
     if (!r.width) return;
     const hit = [...st.root.querySelectorAll('.pg-turn')]
