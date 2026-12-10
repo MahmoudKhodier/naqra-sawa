@@ -656,8 +656,9 @@
     }
     return `<div class="wcal" role="grid">${top}${head}${rows}</div>
       <p class="wc-key"><span><i class="k done"></i>${L('خلّصته', 'Done', 'أنهيته')}</span><span><i class="k part"></i>${L('قريت جزء', 'Started', 'قرأت جزءًا')}</span><span><i class="k cur"></i>${L('النهارده', 'Today', 'اليوم')}</span><span><i class="k late"></i>${L('متأخر', 'Late')}</span>${greys.map((k) => `<span><i class="k ${k}"></i>${G.preText(k)}</span>`).join('')}<span><i class="k-f"></i>${L('خلّصوه من الحلقة', 'Finished in the circle', 'أنهوه من الحلقة')}</span>${offc.none ? '' : `<span>🌴 ${L('إجازة', 'Day off', 'إجازة')}</span>`}${hasGap ? `<span>🔄 ${L('يوم تعويض', 'Catch-up day', 'يوم تعويض')}</span>` : ''}${hasRest ? `<span><i class="k rest"></i>${L('استراحة', 'Rest', 'استراحة')}</span>` : ''}${hasOdd ? `<span><b class="odd-k">${pagesShort(26)}</b>${L('مش بالحجم العادي', 'Not the usual size', 'ليس بالحجم المعتاد')}</span>` : ''}</p>${
-      // book-r3-1 (judges): the day-off hint explains the tiles, so it sits right under the key, not beside «عدّل الخطة»
-      canOff ? `<p class="wc-off-h">${L('دوس على يوم تعمله إجازة 🌴', 'Tap a day for a day off 🌴', 'المس يومًا لتجعله إجازة 🌴')}</p>` : ''}`;
+      // book-r3-1 (judges): the day-off hint explains the tiles, so it sits right under the key, not beside «عدّل الخطة»;
+      // book-r3-8: only while a day of the plan can still be made one (not under a plan that ended before `pastOk`)
+      canOff && lastDay >= pastOk ? `<p class="wc-off-h">${L('دوس على يوم تعمله إجازة 🌴', 'Tap a day for a day off 🌴', 'المس يومًا لتجعله إجازة 🌴')}</p>` : ''}`;
   }
 
   /* One portion: progress, who finished, read / discuss / mark done. */
