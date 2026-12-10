@@ -393,7 +393,8 @@
       const b = A.S.books.get(r.book);
       const live = A.S.loaded.prog && A.S.loaded.priv && b ? A.G.openFor(b, { w: A.G.myCurrent(b) }).p : 0;
       const page = live || +r.page || 0;
-      if (A.R.isOpen()) A.R.close(); // opened meanwhile
+      if (A.R.isOpen() && A.R.current && A.R.current().bookId === r.book) return; // the same book opened meanwhile (Today's button): left as it is
+      if (A.R.isOpen()) A.R.close(); // another one opened meanwhile
       return A.R.open(r.book, page ? { page } : {});
     }
     if (A.R.isOpen()) A.R.close();

@@ -95,15 +95,16 @@
 
   let last = '';
   let timer = 0;
-  W.push = () => {
+  W.push = (leaving) => {
     clearTimeout(timer);
     timer = 0;
     const p = plug();
     if (!p || !p.update || !S.me || !S.loaded.members || !S.loaded.books || !S.loaded.prog) return;
     // my place lives in my private doc, and a cached copy may be older than the server (another phone moved on, or
     // back by hand): wait for both (round 59; `naqra:fresh` bumps D.onChange, which schedules a push). Offline, this
-    // phone's own copy is the newest there is
-    if (!S.loaded.priv || !(D.fresh() || navigator.onLine === false)) return;
+    // phone's own copy is the newest there is; so is it on leaving the app (`leaving`) when the first refresh never
+    // finished (a weak signal): what I read here is in it
+    if (!S.loaded.priv || !(D.fresh() || navigator.onLine === false || leaving === true)) return;
     let data;
     try {
       data = W.data();
@@ -129,7 +130,7 @@
 
   D.onChange(W.schedule);
   // leaving the app (home button, screen off): the widget is up to date right away
-  document.addEventListener('visibilitychange', () => document.hidden && P.native && W.push());
+  document.addEventListener('visibilitychange', () => document.hidden && P.native && W.push(true));
   const setLang = L.set;
   L.set = function () {
     const r = setLang.apply(this, arguments);

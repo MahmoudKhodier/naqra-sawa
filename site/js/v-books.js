@@ -290,7 +290,8 @@
     const prog = D.prog(b.id);
     const at = G.openFor(b, { w: G.myCurrent(b) }); // the same page and words as Today's button (owner, 2026-12-08)
     // not started, though the reader would open past p. 1: pages only flipped through before my start with the
-    // circle (G.openFor); «ابدأ القراية» opens my portion's start, as Today does
+    // circle (G.openFor); «ابدأ القراية» opens my portion's start, as Today does (round 59: also when nothing was
+    // flipped through, a late joiner whose portion starts past p. 1)
     const flipped = !at.cont && G.myPlace(b) > 1;
     const ws = G.wirds(b);
     const pct = bookPct(b);
@@ -336,7 +337,7 @@
         <div class="card bp-card">
           ${out && D.canWrite() ? `<button class="btn big full bp-join" data-act="book-join" data-b="${esc(b.id)}">${icon('users')}${L('اقرا معاهم', 'Read with them', 'اقرأ معهم')}</button>` : ''}
           <div class="row-btns bp-actions">
-            <button class="btn big${out && D.canWrite() ? ' ghost' : ''}" data-act="read" data-b="${esc(b.id)}"${pct < 1 && (at.cont || flipped) ? ` data-p="${at.p}"` : ''}>${icon('play', 'flip-rtl')}<span class="bp-read-t">${pct >= 1 ? L('افتح الكتاب', 'Open book', 'افتح الكتاب') : at.cont ? L(`كمّل من ص ${L.num(at.p)}`, `Read from p. ${at.p}`, `تابِع من ص ${L.num(at.p)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</span></button>
+            <button class="btn big${out && D.canWrite() ? ' ghost' : ''}" data-act="read" data-b="${esc(b.id)}"${pct < 1 && (at.cont || flipped || at.p > 1) ? ` data-p="${at.p}"` : ''}>${icon('play', 'flip-rtl')}<span class="bp-read-t">${pct >= 1 ? L('افتح الكتاب', 'Open book', 'افتح الكتاب') : at.cont ? L(`كمّل من ص ${L.num(at.p)}`, `Read from p. ${at.p}`, `تابِع من ص ${L.num(at.p)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</span></button>
             ${b.status === 'done' && V.memoryBook ? `<button class="btn ghost" data-act="memory-book" data-b="${esc(b.id)}" aria-label="${L('ذكرى الكتاب', 'A keepsake', 'ذكرى الكتاب')}">${icon('trophy')}<span class="hide-xs">${L('ذكرى الكتاب', 'Keepsake', 'ذكرى الكتاب')}</span></button>` : ''}
             <button class="btn ghost" data-act="send-copy" data-b="${esc(b.id)}" aria-label="${L('ابعت نسخة', 'Send a copy', 'أرسل نسخة')}">${icon('share')}<span class="hide-xs">${L('ابعت نسخة', 'Send a copy', 'أرسل نسخة')}</span></button>
             <button class="btn ghost icon-only" data-act="book-menu" data-b="${esc(b.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button>

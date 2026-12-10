@@ -302,8 +302,11 @@
       front, front0: front, noteVisit, browsing: false, counted: new Set(),
       // round 59: `last` and the place go forward (past `base`, my place as the book opened: a member who hasn't
       // started opening their portion, a look) only once a page counts this session (`readAt`, the time the last one
-      // counted) or I move my place myself (`hand`; opened with `read`: reading there on purpose)
-      base, readAt: 0, hand: !!opts.read,
+      // counted) or I move my place myself (`handAt`, its time; opened with `read`: reading there on purpose). A place
+      // put by hand after both (on another phone) stays: `acted()`
+      base, readAt: 0, handAt: opts.read ? Date.now() : 0,
+      // `last` as this session last knew it (opened, then saved by it): lower later = moved back on another device
+      lastKnown: (prog && prog.last) || 0,
       // I moved my place myself («وقفت هنا», «كمّل من هنا», «شيل من المقروء»): the next save of `last` and of the place
       // may go back; each is used up once saved (a newer place from another device is never pulled back after)
       moved: null, // {last, place}
@@ -2657,7 +2660,9 @@
       // picture), but not over pages a long scroll or a jump runs through
       if (t >= 2 && prev > st.front) {
         st.front = prev;
-        U.store.set('last:' + st.bookId, prev);
+        // this phone's `last` (G.place's fallback before anything is saved) only once I read or moved my place
+        // myself this session: a skim never writes it (round 59)
+        if (acted()) U.store.set('last:' + st.bookId, prev);
       }
       if (st.spread) passOn(prev, p, t);
     }
@@ -2771,8 +2776,9 @@
     // ahead): a page before the saved `last` is written only when I moved there myself (round 44)
     const moved = !!(st.moved && st.moved.last);
     // `last` goes forward only by reading (a page counted this session) or by my own hand, never by a page only
-    // opened, skimmed or sat on (round 59, owner 2026-12-10: the 30 s on portion 10 that wrote `last` there)
-    const held = !keepLast && !moved && !st.hand && !st.readAt && st.front > prog0(bookId);
+    // opened, skimmed or sat on (round 59, owner 2026-12-10: the 30 s on portion 10 that wrote `last` there); and
+    // not over a place put by hand after that (on another phone, while this one stayed open): the pages still count
+    const held = !keepLast && !moved && st.front > prog0(bookId) && (!acted(placeOf(bookId)) || backElsewhere());
     const cur = keepLast || held ? prog0(bookId) : !moved && prog && prog.last > st.front ? prog.last : st.front;
     const fresh = pages.filter((p) => !(prog && U.rangesHas(prog.seen, p)));
     const secs = st.secsPending >= 30 ? st.secsPending : 0;
@@ -2790,6 +2796,7 @@
     try {
       if (fresh.length || (!held && (!prog || prog.last !== cur))) await D.saveProg(bookId, (c) => ({ seen: U.rangesAdd(c.seen, fresh), last: !moved && (c.last || 0) > cur ? c.last : cur }));
       progSaved = true;
+      if (!held && st && st.bookId === bookId) st.lastKnown = cur; // what this session put there
       if (moved && st && st.moved) st.moved = Object.assign({}, st.moved, { last: false }); // used up
       if (fresh.length || secs) await D.addPagesToday(fresh.length, secs);
       D.flushOutbox(); // and anything left from an earlier time offline
@@ -3941,6 +3948,23 @@
   /* On leaving (close, app to the background): remember the line you were reading — unless you were only
      looking around, or you put the line yourself on this page. */
   const prog0 = (id) => (D.prog(id) || {}).last || 0;
+  /* I read (a page counted, `st.readAt`) or moved my place by hand (`st.handAt`) this session — and, for `pl` a
+     place put by hand (here or on another phone), at or after it was put. The one test that lets `last` (flush) and
+     the place (savePlace) go on (round 59: a phone left open must not pull back over a newer place put by hand
+     elsewhere unless it counted pages after it). */
+  function acted(pl) {
+    const t = st ? Math.max(st.readAt || 0, st.handAt || 0) : 0;
+    if (!t) return false;
+    return !(pl && (pl.manual || pl.hand)) || t >= (Date.parse(pl.at || '') || 0);
+  }
+  /* `last` went back below what this session last knew, written after I last read or moved my place here: another
+     device moved it back by hand («وقفت هنا» there). Its place lives in another doc and may reach this phone later
+     than `last`; until I read on, neither `last` nor the place goes forward from here. */
+  function backElsewhere() {
+    const prog = st && D.prog(st.bookId);
+    if (!prog || !((prog.last || 0) < (st.lastKnown || 0))) return false;
+    return (Date.parse(prog.updatedAt || '') || 0) > Math.max(st.readAt || 0, st.handAt || 0);
+  }
   // page `end` is the end of a portion I marked done (its pages as marked) and page p is inside that portion
   const markedEnd = (end, p) => {
     const pr = D.prog(st.bookId);
@@ -3973,12 +3997,17 @@
     if (old && old.manual && old.p === p) return;
     // a «وقفت هنا» put by hand further on (read elsewhere, or on another device) stays, unless I moved it myself here
     if (old && old.manual && old.p > p && !(st.moved && st.moved.place)) return;
-    // Opening or skimming a page never moves my place; only reading or my own hand does (owner, 2026-12-10, round 59)
-    if (!st.hand && !(st.moved && st.moved.place)) {
-      // more than 2 pages past where I was, with no page counted this session (a jump the book opened at, a look)
-      if (!st.readAt && p > Math.max(st.base || 0, (old && old.p) || 0) + 2) return;
-      // a place put by hand (here or on another phone) stays unless pages counted here after it was put
-      if (old && (old.manual || old.hand) && old.p !== p && !(st.readAt > (Date.parse(old.at || '') || 0))) return;
+    // Opening or skimming a page never moves my place; only reading or my own hand does (owner, 2026-12-10, round 59).
+    // Within 2 pages of where I was it still follows the page (the line a third down, a page next to it)
+    if (!(st.moved && st.moved.place)) {
+      // `last` moved back on another device after I last read or moved here: its «وقفت هنا» may not be here yet
+      if (backElsewhere()) return;
+      // more than 2 pages past where I was, with no page counted and no place moved by hand this session (a jump the
+      // book opened at, a look)
+      if (!acted() && p > Math.max(st.base || 0, (old && old.p) || 0) + 2) return;
+      // a place put by hand (here or on another phone) stays unless I read or moved it myself here after it was put
+      // (the same test as flush's)
+      if (old && (old.manual || old.hand) && old.p !== p && !acted(old)) return;
     }
     // so does a place at the end of a portion I marked done when I'm still inside that portion: «خلّصته» from the
     // banner comes while the line a third down is on the page before, and a look back never moves my place; on that
@@ -3999,14 +4028,14 @@
     const back = was > p + 1 ? was : 0;
     focusOn(p, true); // a spread: «I am here» (the one sign that may also move back)
     st.front = p;
-    st.hand = true; // my own hand: `last` and the place may follow (round 59)
+    const at = U.nowIso();
+    st.handAt = Date.parse(at); // my own hand, now: `last` and the place may follow (round 59)
     st.moved = { last: true, place: false }; // the place is saved right here
     U.store.set('last:' + st.bookId, p);
     if (st.browsing) {
       st.browsing = false;
       browseUi();
     }
-    const at = U.nowIso();
     savePlaceDoc({ p, y, at, manual: true }).then(() => st && redrawOverlays());
     // the spots along the track show for a moment, to move the line a spot up or down
     const rd = st.root.querySelector('.rd');
@@ -4116,13 +4145,14 @@
   function readFromHere() {
     const from0 = st.front; // round 44: the pages jumped over (askOutside)
     st.front = st.cur;
-    st.hand = true; // my own hand: `last` and the place may follow (round 59)
+    const at = U.nowIso();
+    st.handAt = Date.parse(at); // my own hand, now: `last` and the place may follow (round 59)
     st.moved = { last: true, place: false }; // the place is saved right here
     U.store.set('last:' + st.bookId, st.cur);
     st.browsing = false;
     st.dwell.delete(st.cur);
     browseUi();
-    savePlaceDoc({ p: st.cur, y: 0, at: U.nowIso(), manual: false, hand: true }); // moved on purpose (Today goes on from it)
+    savePlaceDoc({ p: st.cur, y: 0, at, manual: false, hand: true }); // moved on purpose (Today goes on from it)
     chrome();
     askOutside(from0, st.front);
   }
@@ -5958,6 +5988,7 @@
     }
   }
   R._markSeen = (p) => st && markSeen(p); // for tests: count a page as read now
+  R._setPlace = (p, y = 0.2) => st && setPlace(p, y); // for tests: «وقفت هنا» by hand on page p
   R._uncount = (p) => st && (st.pending.delete(p), st.dwell.delete(p)); // for tests: forget this session's count of a page
   R._rxClose = () => rxClose(); // for tests
   R._bookId = () => st && st.bookId;
