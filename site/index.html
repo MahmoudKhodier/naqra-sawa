@@ -2161,6 +2161,10 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .wcal .wc-c.done { background: #157a46; border-color: #2a9a5c; } :root:not([data-theme="light"]) .wc-key .k.done { background: #157a46; } }
 :root[data-theme="dark"] .wcal .wc-c.done { border-color: #2a9a5c; }
 .wcal .wc-c.done .wc-d { color: rgb(255 255 255 / .88); }
+/* book-r3-2 (round 3, judges): a portion not reached yet is a white tile with its edge and the lip, its number in the
+   second ink (cream on the cream page read as disabled); done, today, late and the key stay as they were. Dark keeps
+   its own lighter fill (below) */
+.wcal .wc-c.soon:not(.today) { background: var(--card); border-color: var(--line); color: var(--ink2); box-shadow: var(--lip); }
 /* book-r3-6: the first month's name above the weekday letters (they sit right on their columns) */
 .wcal > .wc-mo.top { margin: 0 2px; }
 /* book-r3-1: every portion's tile says its pages again («٤ ص», owner 2026-11-27), at the small labels' 12px, sitting
