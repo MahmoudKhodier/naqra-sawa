@@ -6157,6 +6157,13 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 .badge8.tier2.got::before { background: linear-gradient(150deg, #f4f7fd, #c3cce0 42%, #8792b0 72%, #5d6884); }
 .badge8:not(.got), .bdg:not(.got) .badge8, .badge-collection .bdg:not(.got) .badge8, .bd-sheet .badge8:not(.got) { filter: none; opacity: 1; color: var(--card); }
 .badge8:not(.got)::before { background: color-mix(in srgb, var(--ink3) 38%, var(--card2)); }
+/* me-r2-3: what opens something on «أنا» says so with the pressed lip, as the taste rows do: the badge tiles (each
+   opens its sheet) and «دفتر اقتباساتي»; the notebook's tile takes the quote kind's rose, not the rewards' gold */
+.badge-collection .bdg { box-shadow: var(--lip); }
+.badge-collection .bdg:active { transform: translateY(2px); box-shadow: none; }
+.card.sect.qn-entry { box-shadow: var(--lip); }
+.card.sect.qn-entry:active { transform: translateY(2px); box-shadow: none; }
+.qn-entry .qn-e-ic { background: color-mix(in srgb, var(--k-quote) 14%, var(--card)); color: var(--k-quote); }
 /* today-o-1 (owner): the quests sheet's top row: «مهام النهارده» with its yellow «٢ من ٣» pill, then the quiet
    «بتتجدد بعد ١٤ ساعة» beside ✕ (moved there by questsHead in v-home.js); the card's own header row is not shown */
 .sh-body > .card.quests > header { display: none; }
