@@ -2792,27 +2792,35 @@
     const held = !keepLast && !moved && !down && st.front > prog0(bookId) && (!acted(placeOf(bookId)) || backElsewhere());
     const cur = keepLast || held ? prog0(bookId) : moved ? handP || st.front : !down && prog && prog.last > st.front ? prog.last : st.front;
     const dragAt = down ? st.dragged.at : '';
-    // a hand move forward: `last` grew at the place's own time (its `lastAt` never beats that place)
-    const handStamp = moved && st.moved.at ? { lastAt: st.moved.at } : {};
+    // a hand move forward with nothing read since: `last` grew at the place's own time (its `lastAt` never beats that
+    // place); read on after it, it grew by reading, now
+    const handStamp = handP && st.moved.at ? { lastAt: st.moved.at } : {};
     const fresh = pages.filter((p) => !(prog && U.rangesHas(prog.seen, p)));
     const secs = st.secsPending >= 30 ? st.secsPending : 0;
     if (secs) st.secsPending = 0;
     // the move is already saved (`last` is there): used up as well
     if (moved && prog && prog.last === cur) st.moved = Object.assign({}, st.moved, { last: false });
     if (!fresh.length && !secs && prog && prog.last === cur) return;
-    if (!fresh.length && !secs && !moved && Math.abs((st.lastSaved || 0) - cur) < 1) return;
+    if (!fresh.length && !secs && !moved && !down && Math.abs((st.lastSaved || 0) - cur) < 1) return;
     st.lastSaved = cur;
     // on their way: still drawn as read on the portion bar until the save lands (or waits in the outbox)
     const saving = st.saving;
     for (const p of fresh) saving.add(p);
     if (fresh.length && A.V && A.V.readNow) A.V.readNow(bookId, fresh); // read on this phone now (V.autoDone)
     let progSaved = false;
+    // brought down: this phone's copy says `cur` as soon as the save starts, so a close meanwhile is not "moved back
+    // elsewhere" (backElsewhere) and the place is saved
+    if (down) st.lastKnown = cur;
     try {
+      // what waits here for this book goes first (an earlier `last` saved offline must not land after this one)
+      if (down && U.store.get(D.outboxKey(), []).some((e) => e.b === bookId)) await D.flushOutbox();
       if (fresh.length || (!held && (!prog || prog.last !== cur))) {
         await D.saveProg(bookId, (c) => {
-          // down: brought down to where I read, unless `last` moved on after the place by hand meanwhile
-          const lst = moved ? cur : down ? (String(c.lastAt || '') > dragAt ? Math.max(c.last || 0, cur) : cur) : (c.last || 0) > cur ? c.last : cur;
-          return Object.assign({ seen: U.rangesAdd(c.seen, fresh), last: lst }, handStamp);
+          // down: brought down to where I read (its `lastAt` stamped: reading put it there), unless `last` moved on
+          // after the place by hand meanwhile
+          const kept = down && String(c.lastAt || '') > dragAt;
+          const lst = moved ? cur : down ? (kept ? Math.max(c.last || 0, cur) : cur) : (c.last || 0) > cur ? c.last : cur;
+          return Object.assign({ seen: U.rangesAdd(c.seen, fresh), last: lst }, handStamp, down && !kept ? { lastRead: 1 } : {});
         });
       }
       progSaved = true;
@@ -2823,9 +2831,11 @@
       D.flushOutbox(); // and anything left from an earlier time offline
     } catch (e) {
       // Offline or a failed save: the pages wait on this device (also after closing the book) for the next save.
-      // brought down (down) goes as a move too: sent as it is, not the furthest
-      D.outboxAdd(Object.assign({ b: bookId, seen: progSaved ? [] : fresh, last: progSaved ? 0 : cur, n: fresh.length, secs }, (moved || down) && !progSaved ? { mv: 1 } : {}));
-      if (down && !progSaved && st && st.bookId === bookId) st.dragged = null; // it waits in the outbox as a move
+      // brought down (down) goes as a move too: sent as it is, not the furthest, unless `last` moved on after that
+      // place by hand by then (`dn`: its time). `st.dragged` stays until a save lands, so every flush of this session
+      // goes the same way. A hand move with nothing read since keeps the place's own time for `lastAt` (`la`)
+      const ex = progSaved ? {} : Object.assign((moved || down) ? { mv: 1 } : {}, down ? { dn: dragAt } : {}, handStamp.lastAt ? { la: handStamp.lastAt } : {});
+      D.outboxAdd(Object.assign({ b: bookId, seen: progSaved ? [] : fresh, last: progSaved ? 0 : cur, n: fresh.length, secs }, ex));
       if (st) st.lastSaved = 0;
     }
     for (const p of fresh) saving.delete(p);
