@@ -439,7 +439,7 @@
       `<a href="#${id}" class="nv${r === id ? ' on' : ''}" data-go="${id}" ${r === id ? 'aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${badge ? `<i class="nv-b">${L.num(Math.min(badge, 99))}</i>` : ''}</a>`;
     el.innerHTML = `<div class="brand">${V.star('', 'gold sm')}<b>${L('نقرأ سوا', 'Read Together')}</b></div>
       ${item('home', 'home', L('اليوم', 'Today'), pokes)}
-      ${item('books', 'bookOpen', L('كتبنا', 'Books'))}
+      ${item('books', 'bookOpen', L('كتبنا', 'Our books'))}
       ${item('circle', 'users', L('الحلقة', 'Circle'), unreadCircle)}
       ${item('shelf', 'shelf', L('مكتبتي', 'My shelf'))}
       ${item('settings', 'gear', L('إعدادات', 'Settings'), A.Upd && A.Upd.nag() ? 1 : 0)}`;
