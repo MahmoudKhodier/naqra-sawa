@@ -3770,12 +3770,14 @@
     }
   }
 
-  /* «٣ ملاحظات من الحلقة مستنياك…», with the pages of the circle's «خط إيدي» waiting too (k pages). */
+  /* «من غير حرق» in one wording all over the reader (reader-r3-7: the eye's badge, the eye panel's row, the notes
+     panel): what waits and until when — «ملاحظتين مستخبية لحد ما توصل صفحاتها», the circle's «خط إيدي» pages too. */
   function aheadText(n, k) {
-    if (!k) return L(`${L.count(n, 'note')} مستنياك قدام`, `${n} note${n > 1 ? 's' : ''} ahead`, `${L.count(n, 'note')} بانتظارك لاحقًا`);
+    const one = n === 1;
+    if (!k) return L(`${L.count(n, 'note')} مستخبية لحد ما توصل ${one ? 'صفحتها' : 'صفحاتها'}`, `${n} note${n > 1 ? 's' : ''} hidden until you reach ${one ? 'its page' : 'their pages'}`, `${L.count(n, 'note')} مخفية حتى تصل إلى ${one ? 'صفحتها' : 'صفحاتها'}`);
     const pg = L.count(k, 'page');
-    if (!n) return L(`خط إيد في ${pg} مستنياك قدام`, `Handwriting on ${k} page${k > 1 ? 's' : ''} ahead`, `خط يد في ${pg} بانتظارك لاحقًا`);
-    return L(`${L.count(n, 'note')} وخط إيد في ${pg} مستنياك قدام`, `${n} note${n > 1 ? 's' : ''} and handwriting on ${k} page${k > 1 ? 's' : ''} ahead`, `${L.count(n, 'note')} وخط يد في ${pg} بانتظارك لاحقًا`);
+    if (!n) return L(`خط إيد في ${pg} مستخبي لحد ما توصل له`, `Handwriting on ${k} page${k > 1 ? 's' : ''} hidden until you get there`, `خط يد في ${pg} مخفي حتى تصل إليه`);
+    return L(`${L.count(n, 'note')} وخط إيد في ${pg} مستخبيين لحد ما توصل لهم`, `${n} note${n > 1 ? 's' : ''} and handwriting on ${k} page${k > 1 ? 's' : ''} hidden until you get there`, `${L.count(n, 'note')} وخط يد في ${pg} مخفية حتى تصل إليها`);
   }
   /* Is page p drawn as read (the portion bar, its stars, «الورد ٣ ✓»)? Counted this session (waiting for the next
      save, or on its way), saved, or kept on this phone for a save later (offline, a failed save). Only for
@@ -4994,7 +4996,7 @@
         ${people.length ? `<section><span class="mk-l">${L('الناس', 'People', 'الأشخاص')}<span class="mk-pl"><button class="lnk sm" data-act="mk-people" data-v="all">${L('الكل', 'All')}</button><button class="lnk sm" data-act="mk-people" data-v="none">${L('محدش', 'Nobody', 'لا أحد')}</button></span></span>
           <div class="mk-people">${people.map((u) => `<button class="mk-p${pOn(u) ? '' : ' off'}" aria-pressed="${pOn(u)}" data-act="mk-person" data-u="${U.esc(u)}">${D.avatar(u, 'sm')}<span dir="auto">${U.esc(D.name(u))}</span>${pcnt(u) ? `<i>${L.num(pcnt(u))}</i>` : ''}</button>`).join('')}</div></section>` : ''}
       </div>
-      <button class="mk-ns" data-act="mk-nospoil" aria-pressed="${!!(A.V.noSpoil && A.V.noSpoil())}"><span>${L('من غير حرق', 'No spoilers', 'بلا حرق')}<small>${st.ahead ? `👀 ${st.aheadT || aheadText(st.ahead, 0)}` : L('إضافات الصفحات الجاية تستناك', 'Notes ahead wait for you', 'إضافات الصفحات القادمة تنتظرك')}</small></span><i class="sw${A.V.noSpoil && A.V.noSpoil() ? ' on' : ''}"></i></button>
+      <button class="mk-ns" data-act="mk-nospoil" aria-pressed="${!!(A.V.noSpoil && A.V.noSpoil())}"><span>${L('من غير حرق', 'No spoilers', 'بلا حرق')}<small>${st.ahead ? `👀 ${st.aheadT || aheadText(st.ahead, 0)}` : L('إضافات الصفحات الجاية مستخبية لحد ما توصل لها', 'Notes ahead stay hidden until you get there', 'إضافات الصفحات القادمة مخفية حتى تصل إليها')}</small></span><i class="sw${A.V.noSpoil && A.V.noSpoil() ? ' on' : ''}"></i></button>
 `;
   }
   /* «خط إيدي»: my own ink on the pages on or off (rdInkShow, kept apart from the kinds of others' marks) */
