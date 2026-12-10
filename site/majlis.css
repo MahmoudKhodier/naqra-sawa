@@ -12,19 +12,7 @@
 .mj-tt { display: inline-block; min-width: 0; max-width: 13em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; color: var(--ink); }
 .mj-sep { flex: none; color: var(--ink3); }
 .mj-tl { flex: none; white-space: nowrap; color: var(--lapis); }
-/* majlis-r2-4: on a message the book's title steps back (medium weight, ink2) so the sender's name and words lead; the
-   portion stays lapis and bold, the pill keeps its edge */
-.mj-tag .mj-tt { font-weight: 500; color: var(--ink2); }
-.mj-tag .mj-tl { font-weight: 700; }
 .bub > .mj-tag + p, .bub > .mj-tag + .re, .bub > .mj-tag + .pgrid { margin-top: 2px; }
-/* majlis-r3-3: the pill steps back further beside the sender's name (title regular grey, the portion lapis semibold),
-   and the words start 6px under it */
-.mj-tag .mj-tt { font-weight: 400; }
-.mj-tag .mj-tl { font-weight: 600; }
-.circle-body.seg-chat .bub > header:has(> .mj-tag) { margin-bottom: 6px; }
-/* majlis-r4-2: the pill's title semibold too (600, as the portion): the regular face drew «في» without its dots and
-   read faint; it stays grey (ink2) so the lapis portion leads */
-.mj-tag .mj-tt { font-weight: 600; }
 
 /* someone else's message past my reach («من غير حرق») */
 .mj-lock { display: flex; align-items: center; gap: 6px; margin: 2px 0; color: var(--ink2); font-size: var(--fs-sm); }

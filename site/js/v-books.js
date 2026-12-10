@@ -871,7 +871,7 @@
     st.top = list.length ? list[0].id : '';
     const byId = new Map(S.msgs.map((m) => [m.id, m]));
     const flash = st.flash && st.flash.until > Date.now() ? st.flash.id : '';
-    let lastBy = null, lastT = '', lastDay = '', lastTag = '';
+    let lastBy = null, lastT = '', lastDay = '';
     const rows = [];
     for (const m of list) {
       const dk = U.isoKey(m.at) || '';
@@ -879,12 +879,10 @@
       if (dk !== lastDay) {
         rows.push(`<div class="day-line" role="separator"><span>${dayLine(dk)}</span></div>`);
         lastDay = dk;
-        lastTag = '';
         cont = false;
       }
       if (m.id === st.mark && !st.wait) {
         rows.push(`<div class="new-line" id="nl-${key}" role="separator"><span>${L('جديد', 'New', 'جديد')}</span></div>`);
-        lastTag = '';
         cont = false;
       }
       lastBy = m.by;
@@ -895,11 +893,7 @@
       // time, the pill and ⋯, with no name); only a follow-on bubble, which has no top line, keeps it above the words
       // «المجلس» (majlis.js): the message's tag (a book, a portion or a page) as a pill above its words; someone
       // else's message tagged past my reach is locked («من غير حرق»: no words, no pictures), and so is a quote of one
-      // majlis-r3-3: a run of messages with the same tag shows it once, on the first (a day line, «جديد» or another
-      // tag starts a new run)
-      const rk = stream && V.mjRef ? JSON.stringify(V.mjRef(m)) : '';
-      const tag = stream && V.mjTagPill && !(rk !== 'null' && rk === lastTag) ? V.mjTagPill(m) : '';
-      lastTag = rk;
+      const tag = stream && V.mjTagPill ? V.mjTagPill(m) : '';
       const lock = V.mjLock ? V.mjLock(m) : '';
       const reLock = re && V.mjLock && V.mjLock(re);
       // ⋯ sits inside the bubble (climb 52): at the end of the name row, or in the top corner of a follow-on bubble
