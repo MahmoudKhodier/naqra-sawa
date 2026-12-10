@@ -683,9 +683,13 @@
     // (no empty row) when I'm not with the circle
     const circleT = ci >= 0 ? L(`الحلقة في الورد ${L.num(ci + 1)}`, `The circle is on portion ${ci + 1}`, `الحلقة في الورد ${L.num(ci + 1)}`) : '';
     const label = `${who ? `${who.replace(/<[^>]+>/g, '')} • ` : ''}${L(`الأوراد: ${L.num(doneN)} من ${L.num(ws.length)} خلصوا`, `Portions: ${doneN} of ${ws.length} done`, `الأوراد المنتهية: ${L.num(doneN)} من ${L.num(ws.length)}`)}${circleT ? ` • ${circleT}` : ''}`;
+    // today-r3-1: the track takes the tile's whole width; the quiet ٪ chip sits on the row under it, opposite
+    // «✓ مع الحلقة» (it had shortened the track, where five faces crowd)
+    const cap = withCircle ? `<span class="wb-cap" aria-hidden="true"><small>${icon('check')}${L('مع الحلقة', 'With the circle', 'مع الحلقة')}</small></span>` : '';
+    const chip = pct ? `<span class="pct-chip">${L.num(pct)}${L.isAr() ? '٪' : '%'}</span>` : '';
     return `<button class="wbar" data-go="book-${esc(b.id)}" aria-label="${label}">
-      <span class="wb-row"><span class="wb-track" aria-hidden="true"><i class="wb-fill" style="width:${M}%"></i>${others}<b class="wb-me" style="--x:${M}%">${D.avatar(S.me, 'xs')}</b></span>${pct ? `<span class="pct-chip">${L.num(pct)}${L.isAr() ? '٪' : '%'}</span>` : ''}</span>
-      ${withCircle ? `<span class="wb-cap" aria-hidden="true"><small>${icon('check')}${L('مع الحلقة', 'With the circle', 'مع الحلقة')}</small></span>` : ''}
+      <span class="wb-row"><span class="wb-track" aria-hidden="true"><i class="wb-fill" style="width:${M}%"></i>${others}<b class="wb-me" style="--x:${M}%">${D.avatar(S.me, 'xs')}</b></span></span>
+      ${cap || chip ? `<span class="wb-foot">${cap}${chip}</span>` : ''}
     </button>`;
   }
   /* climb 52 r4: NEAR (7% of the track) is about 19px on a phone, so a face 20–26px from mine still hid part of it

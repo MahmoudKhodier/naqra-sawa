@@ -5565,6 +5565,11 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 /* today-r2-12: Today's card: the book bar sits as close under «خلّصته / مستعجل؟» as they sit under the read button
    (about 20px of air each side of the words; the bar had 26) */
 .hero > .hero-more + .wbar { margin-top: -4px; }
+/* today-r3-1: Today's book bar: the track spans the tile; the quiet ٪ chip sits on the row under it, at the end,
+   opposite «✓ مع الحلقة» (beside the track it cut ~60px off it, where five faces crowd) */
+.wbar .wb-foot { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.wbar .wb-foot > .wb-cap { flex: 0 1 auto; min-width: 0; }
+.wbar .wb-foot > .pct-chip { flex: none; margin-inline-start: auto; }
 /* today-r7-14: quests sheet: a done quest's words in the second ink (they were full ink, as loud as the one still
    open); its green tint and ✓ stay */
 .card.quests .qlist li.done .q-go > div > span { color: var(--ink2); }
