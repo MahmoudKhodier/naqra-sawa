@@ -90,8 +90,20 @@ async function placeHere(p) {
   return l;
 }
 async function gotoPage(p, n) {
-  await key(p, 'ل', 'KeyG');
-  assert((await p.evaluate(() => document.activeElement && document.activeElement.id)) === 'rd-pgin', 'G did not focus the page box');
+  // a sheet that comes by itself (the «أول مرة!» celebration after the marks «وقفت هنا» made, late on a busy
+  // machine) takes the keys; the tab brought to front may not have the keyboard yet: close it, wait for the
+  // focus, press again if it never came
+  const focused = () => p.evaluate(() => document.activeElement && document.activeElement.id === 'rd-pgin');
+  for (let i = 0; i < 3 && !(await focused()); i++) {
+    await closeSheets(p);
+    await p.bringToFront();
+    await key(p, 'ل', 'KeyG');
+    await until(p, 'page box focused', () => document.activeElement && document.activeElement.id === 'rd-pgin', null, 2500).catch(() => {});
+  }
+  if (!(await focused())) {
+    const why = await p.evaluate(() => ({ open: window.A.R.isOpen(), active: document.activeElement && (document.activeElement.id || document.activeElement.tagName), sheets: window.A.V.sheets.length, layers: [...document.querySelectorAll('#layers > *')].map((x) => x.className + ': ' + x.textContent.replace(/\s+/g, ' ').slice(0, 160)).slice(0, 4), hasFocus: document.hasFocus(), hidden: document.hidden, st: window.A.R._state && window.A.R._state() && { b: window.A.R._state().browsing, f: window.A.R._state().front, cur: window.A.R._state().cur } }));
+    throw new Error('G did not focus the page box: ' + JSON.stringify(why));
+  }
   await p.keyboard.type(String(n));
   await p.keyboard.press('Enter');
   await until(p, 'page ' + n, (n) => window.A.R.current().page === n, n);

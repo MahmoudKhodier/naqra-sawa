@@ -441,8 +441,8 @@
    "cont": true
   },
   "resumeAt": [
-   9,
-   9
+   8,
+   8
   ],
   "myCurrent": {
    "id": "w3",
@@ -725,7 +725,7 @@
   },
   "bookPage": {
    "button": "ابدأ القراية",
-   "page": null
+   "page": 5
   }
  },
  "plan-all-done-not-finished": {
@@ -960,7 +960,7 @@
   },
   "bookPage": {
    "button": "ابدأ القراية",
-   "page": null
+   "page": 21
   }
  },
  "plan-catch-at-5": {
@@ -1437,7 +1437,7 @@
   },
   "bookPage": {
    "button": "ابدأ القراية",
-   "page": null
+   "page": 3
   }
  },
  "plan-outbox-read-on-offline": {
@@ -2183,7 +2183,7 @@
   },
   "bookPage": {
    "button": "ابدأ القراية",
-   "page": null
+   "page": 21
   }
  },
  "bug5-circleplace-ignores-from": {

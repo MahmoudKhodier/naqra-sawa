@@ -165,6 +165,8 @@ async function seed(env, p, prog, place) {
 const PAGE_AT = 20; // my place in portion 3 (pp. 17–24)
 const C10 = 73; // portion 10's first page
 const iso = (minAgo) => new Date(Date.now() - minAgo * 60e3).toISOString();
+const hand = (pg, at = iso(30)) => ({ p: pg, y: 0.31, at, manual: true }); // «وقفت هنا» by hand on page pg
+const auto = (pg, at = iso(30)) => ({ p: pg, y: 0.42, at, manual: false }); // a place saved by itself
 function stateOf(c) {
   const t = iso(30);
   const prog = { in: iso(240), seen: [[17, PAGE_AT]], done: {}, doneR: {}, doneP: [], last: c.last };
@@ -184,7 +186,7 @@ function stateOf(c) {
 }
 
 /** Every way in, read on the phone as it is now (no tap that writes). */
-async function waysIn(p) {
+async function waysIn(p, o = {}) {
   const b = ctx.b;
   const out = {};
   await home(p);
@@ -231,7 +233,7 @@ async function waysIn(p) {
     await closeSheets(p);
     return { p: r.p, l: lbl(r.t) };
   };
-  out.sheet3 = await sheet('w3');
+  if (o.sheet3 !== false) out.sheet3 = await sheet('w3');
   if (g.cur && g.cur !== 3) out.sheetCur = await sheet('w' + g.cur);
   // «خطة اللحاق», when I'm behind
   if (g.late.length) {
@@ -267,6 +269,33 @@ async function readerWays(p) {
 
 const ROWS = [];
 const fmt = (x) => (x ? `${x.p ?? '—'} ${x.l || ''}`.trim() : '—');
+const arD = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+/* Round 59's review rows: one state, every way in, all at page `want.p` with «كمّل», Today's card on portion
+   `want.card` (its «خلّصته» too, and the widget's line); `want.catchUp`: «خطة اللحاق» must show. */
+async function wayRow(env, p, name, prog, place, want) {
+  let row = null;
+  await step('Seed + read every way in: ' + name, async () => {
+    await seed(env, p, prog, place);
+    const w = await waysIn(p, { sheet3: want.sheet3 !== false });
+    row = Object.assign({ c: { name } }, w);
+    ROWS.push(row);
+    return `cur ${w.cur}, place ${w.place.p}/${w.place.by}, Today ${fmt(w.today)} «${w.today.w}», book ${fmt(w.book)}, widget ${fmt(w.widget)}, quest ${fmt(w.quest)}${w.sheetCur ? ', sheet' + w.cur + ' ' + fmt(w.sheetCur) : ''}${w.catchUp ? ', catch-up ' + fmt(w.catchUp) : ''}, late ${JSON.stringify(w.start)}`;
+  }, ['b']);
+  if (!row) return;
+  await step(`«كمّل» at p. ${want.p}, card portion ${want.card}: ${name}`, async () => {
+    const bad = [];
+    for (const k of ['today', 'book', 'widget']) if (!(row[k] && row[k].p === want.p && /كمّل/.test(row[k].l))) bad.push(`${k} ${fmt(row[k])}`);
+    if (row.quest && row.quest.p !== want.p) bad.push('quest ' + fmt(row.quest));
+    if (row.sheetCur && !(row.sheetCur.p === want.p && /كمّل/.test(row.sheetCur.l))) bad.push('sheet' + row.cur + ' ' + fmt(row.sheetCur));
+    if (want.catchUp && !row.catchUp) bad.push('no «خطة اللحاق» (late ' + JSON.stringify(row.start) + ')');
+    if (row.catchUp && !(row.catchUp.p === want.p && /كمّل/.test(row.catchUp.l))) bad.push('catch-up ' + fmt(row.catchUp));
+    const cardT = 'الورد ' + arD(want.card);
+    if (!(row.today.w || '').includes(cardT) || row.today.done !== 'w' + want.card) bad.push(`card «${row.today.w}» «خلّصته» ${row.today.done}`);
+    if (row.widget && !(row.widget.line || '').includes(cardT)) bad.push(`widget line «${row.widget.line}»`);
+    assert(!bad.length, `${bad.join(', ')} [G.place ${row.place.p}/${row.place.by}, last ${row.last}]`);
+    return `all at p. ${want.p}; card «${row.today.w}»${row.catchUp ? '; «خطة اللحاق» ' + fmt(row.catchUp) : ''}`;
+  }, ['b']);
+}
 
 (async () => {
   const env = await H.start();
@@ -411,6 +440,30 @@ const fmt = (x) => (x ? `${x.p ?? '—'} ${x.l || ''}`.trim() : '—');
       const s = ctx.stale;
       assert(s.after.p === PAGE_AT && /كمّل/.test(s.after.t), JSON.stringify(s.after));
     }, ['stale']);
+
+    // ---------- Part 1c (round 59 review, Neon + Fable): the states the matrix left out ----------
+    const join10 = { k: 'join', w: 'w10', n: 10, at: iso(240) };
+    // a portion late for me: joined the book a week ago, «كمّل مع الحلقة» from portion 5 (due 5 days ago), so 5–9 are
+    // late and «خطة اللحاق» shows; my place 20 is before portion 5: it opens my place, «كمّل من ص ٢٠»
+    await wayRow(env, p, 'catch at 5 (portions 5–9 late), place by hand 20', { in: iso(7 * 1440 + 60), from: { k: 'catch', w: 'w5', n: 5, at: iso(1) }, seen: [[17, PAGE_AT]], done: {}, last: PAGE_AT }, hand(PAGE_AT), { p: PAGE_AT, card: 3, catchUp: true });
+    // pages of portion 10 read before «وقفت هنا» was put back at 20 by hand (Fable M2, B1): `last` 75. The place by
+    // hand stays: `last` moved before it (`lastAt`), whatever else rewrote the doc since (`updatedAt` now)
+    const read10 = { in: iso(240), from: join10, seen: [[17, PAGE_AT], [C10, C10 + 1]], done: {}, last: C10 + 2, lastAt: iso(60) };
+    await wayRow(env, p, 'join, 73–74 read before a place by hand at 20 (lastAt older than the place)', read10, hand(PAGE_AT), { p: PAGE_AT, card: 3 });
+    // the same with no `lastAt` at all (a progress doc from before round 59): the place by hand stays
+    await wayRow(env, p, 'join, 73–74 read, place by hand 20, no lastAt (an older doc)', Object.assign({}, read10, { lastAt: undefined }), hand(PAGE_AT), { p: PAGE_AT, card: 3 });
+    // a place saved by itself gives way to pages read past it: `last` 75, no further than the page after them
+    await wayRow(env, p, 'join, 73–74 read, place saved by itself at 20', read10, auto(PAGE_AT), { p: C10 + 2, card: 10 });
+    // `last` moved on after the place by hand (reading on another phone after it): it gives way too
+    await wayRow(env, p, 'join, 73–74 read after a place by hand at 20 (lastAt newer than the place)', Object.assign({}, read10, { lastAt: iso(5) }), hand(PAGE_AT), { p: C10 + 2, card: 10 });
+    // my place 1 or 2 pages before portion 10 (the old «more than 2 pages before» rule's blind spot): every portion
+    // button opens my place too
+    for (const pg of [C10 - 2, C10 - 1]) await wayRow(env, p, `join, place by hand at ${pg} (portion 9)`, { in: iso(240), from: join10, seen: [[66, pg]], done: {}, last: pg }, hand(pg), { p: pg, card: 9 });
+    // portion 3 already marked done and my place inside it (moved back to read again, or V.autoDone left it at 23):
+    // the card names the next portion not done (4), never a dead «خلّصته» on portion 3
+    const done3 = { in: iso(240), from: join10, seen: [[17, 24]], done: { w3: iso(60) }, doneR: { w3: [17, 24] }, doneP: [[17, 24]], last: 23 };
+    await wayRow(env, p, 'join, portion 3 done, place by hand 23', done3, hand(23), { p: 23, card: 4, sheet3: false });
+    await wayRow(env, p, 'join, portion 3 done, place saved by itself 23', done3, auto(23), { p: 23, card: 4, sheet3: false });
     }
 
     // ---------- Part 2: the walks, autoDone on (as in the app) ----------
@@ -596,6 +649,122 @@ const fmt = (x) => (x ? `${x.p ?? '—'} ${x.l || ''}`.trim() : '—');
       return hb.t;
     }, ['w3sv']);
 
+    // W4 (Neon H1): «وقفت هنا» by hand at 20, then offline: reading 21–24 waits in the outbox. Where I go on is 24
+    // already offline (the outbox's pages after the place count), and still once it is sent
+    await step('Walk 4: offline, «وقفت هنا» by hand at 20 then pages 21–24 read → Today «كمّل من ص ٢٤» offline and after sending', async () => {
+      const s = stateOf({ from: 'join', place: 'hand', marks: 'hand', last: PAGE_AT });
+      s.prog.updatedAt = iso(60); // the progress doc last written before the place (nothing else hides the outbox)
+      await seed(env, p, s.prog, s.place);
+      await p.evaluate((b) => window.A.R.open(b), ctx.b);
+      await opened(p, 'at my place');
+      assert((await p.evaluate(() => window.A.R.current().page)) === PAGE_AT, 'opened away from 20');
+      await ctx.context.setOffline(true);
+      try {
+        await p.evaluate(() => window.A.R._setPlace(window.A.R.current().page, 0.3));
+        await T(600);
+        await closeSheets(p);
+        for (let pg = PAGE_AT + 1; pg <= PAGE_AT + 4; pg++) {
+          await p.evaluate((n) => window.A.R.goTo(n), pg);
+          await until(p, 'at ' + pg, (n) => window.A.R.current().page === n, pg);
+          await p.evaluate((n) => window.A.R._markSeen(n), pg);
+        }
+        await T(400);
+        await closeBook(p);
+        await T(1500);
+        const off = await p.evaluate((b) => ({ place: window.A.G.place(b), box: window.A.D.outboxTo(b), saved: window.A.G.place(b, true) }), ctx.b);
+        await home(p);
+        const hb = await heroBtn(p);
+        ctx.w4off = { hb, off };
+        assert(off.box >= PAGE_AT + 4, 'the pages did not wait in the outbox: ' + JSON.stringify(off));
+        assert(hb.p === PAGE_AT + 4 && /كمّل/.test(hb.t), `offline: Today «${hb.t}» (p. ${hb.p}); ${JSON.stringify(off)}`);
+      } finally {
+        await ctx.context.setOffline(false);
+      }
+      await p.evaluate(() => window.dispatchEvent(new Event('online')));
+      await p.evaluate(() => window.A.D.flushOutbox());
+      await until(p, 'outbox sent', () => window.A.D.outboxCount() === 0, null, 20000);
+      await until(p, 'last 24 here', ([b, l]) => ((window.A.D.prog(b) || {}).last || 0) === l, [ctx.b, PAGE_AT + 4], 15000);
+      await home(p);
+      const hb = await heroBtn(p);
+      const sv = await onServer(env, ctx.b, ctx.me);
+      assert(hb.p === PAGE_AT + 4 && /كمّل/.test(hb.t), `after sending: Today «${hb.t}» (p. ${hb.p}); server last ${sv.last}, place ${JSON.stringify(sv.place)}`);
+      return `offline Today «${ctx.w4off.hb.t}»; after sending «${hb.t}», server last ${sv.last}`;
+    }, ['b']);
+
+    // W5 (Neon H2 / M3, Fable M3): phone 2 left open on p. 73 counted that page; then phone 1 puts «وقفت هنا» by hand
+    // at 20. Phone 2 closing (no page counted since) must not write `last` or its place back over it; once phone 2
+    // counts a page after it, it may
+    const phone2At73 = async () => {
+      const s = stateOf({ from: 'join', place: 'hand', marks: 'hand', last: C10 });
+      s.place = auto(C10, iso(20));
+      await seed(env, p, s.prog, s.place);
+      const p2 = (ctx.p2 = H.attachErrors(await p.context().newPage()));
+      await p2.goto(env.siteUrl, { waitUntil: 'load' });
+      await p2.waitForSelector('.shell #screen .home', { timeout: 20000 });
+      await p2.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
+      await until(p2, 'phone 2 fresh', () => window.A.D.fresh(), null, 20000);
+      await p2.evaluate((b) => window.A.R.open(b), ctx.b);
+      await opened(p2, 'phone 2');
+      const at = await p2.evaluate(() => window.A.R.current().page);
+      assert(at === C10, 'phone 2 opened at ' + at);
+      await p2.evaluate((n) => window.A.R._markSeen(n), C10); // a page counted on phone 2, before the place by hand
+      await T(1200);
+      // phone 1: the book at 20 (a look back), «وقفت هنا» by hand there, close
+      await p.bringToFront();
+      await p.evaluate(([b, pg]) => window.A.R.open(b, { page: pg }), [ctx.b, PAGE_AT]);
+      await opened(p, 'phone 1 at 20');
+      await p.evaluate(() => window.A.R._setPlace(window.A.R.current().page, 0.3));
+      await T(800);
+      await closeBook(p);
+      await until(p, 'phone 1 saved', ([b, pg]) => { const pl = (window.A.S.priv.place || {})[b]; return !!pl && pl.manual && pl.p === pg && (window.A.D.prog(b) || {}).last === pg; }, [ctx.b, PAGE_AT], 15000);
+      const mid = await onServer(env, ctx.b, ctx.me);
+      assert(mid.last === PAGE_AT && mid.place && mid.place.manual && mid.place.p === PAGE_AT, 'phone 1 on the server: ' + JSON.stringify(mid));
+      // phone 2 hears it (live, else a refresh)
+      await p2.bringToFront();
+      const heard = ([b, pg]) => { const pl = (window.A.S.priv.place || {})[b]; return !!pl && pl.manual && pl.p === pg && (window.A.D.prog(b) || {}).last === pg; };
+      await until(p2, 'phone 2 heard', heard, [ctx.b, PAGE_AT], 8000).catch(async () => {
+        await p2.evaluate(() => window.A.P.resync());
+        await until(p2, 'phone 2 heard (refresh)', heard, [ctx.b, PAGE_AT], 15000);
+      });
+      return p2;
+    };
+    await step('Walk 5: phone 2 counted p. 73, then phone 1 put «وقفت هنا» by hand at 20; phone 2 closes with nothing counted since → last 20 and the place by hand stay', async () => {
+      const p2 = await phone2At73();
+      await T(31000); // a half minute's seconds to save, as in the app
+      await p2.evaluate(() => window.A.R.close());
+      await T(2500);
+      const sv = await onServer(env, ctx.b, ctx.me);
+      await p2.close();
+      await p.bringToFront();
+      await home(p);
+      const hb = await heroBtn(p);
+      assert(sv.last === PAGE_AT && sv.place && sv.place.manual && sv.place.p === PAGE_AT, 'phone 2 wrote over the place by hand: ' + JSON.stringify(sv));
+      assert(hb.p === PAGE_AT && /كمّل/.test(hb.t), `phone 1's Today «${hb.t}» (p. ${hb.p})`);
+      return `server last ${sv.last}, place ${JSON.stringify(sv.place)}; Today «${hb.t}»`;
+    }, ['b']);
+    if (ctx.p2 && !ctx.p2.isClosed()) await ctx.p2.close();
+    await step('Walk 5: the same, but phone 2 counts p. 74 after the place by hand → `last` 74 goes on and Today follows the reading', async () => {
+      const p2 = await phone2At73();
+      await p2.evaluate((n) => window.A.R.goTo(n), C10 + 1);
+      await until(p2, 'at 74', (n) => window.A.R.current().page === n, C10 + 1);
+      await p2.evaluate((n) => window.A.R._markSeen(n), C10 + 1); // read after the place by hand
+      await T(600);
+      await p2.evaluate(() => window.A.R.close());
+      await T(2500);
+      const sv = await onServer(env, ctx.b, ctx.me);
+      await p2.close();
+      await p.bringToFront();
+      await until(p, 'phone 1 heard phone 2', ([b, l]) => ((window.A.D.prog(b) || {}).last || 0) === l, [ctx.b, C10 + 1], 10000).catch(() => p.evaluate(() => window.A.P.resync()));
+      await T(800);
+      await home(p);
+      const hb = await heroBtn(p);
+      const g = await p.evaluate((b) => window.A.G.place(b), ctx.b);
+      assert(sv.last === C10 + 1, 'server last ' + sv.last);
+      assert(hb.p >= C10 && /كمّل/.test(hb.t), `phone 1's Today «${hb.t}» (p. ${hb.p}); G.place ${JSON.stringify(g)}`);
+      return `server last ${sv.last}, place ${JSON.stringify(sv.place)}; Today «${hb.t}»`;
+    }, ['b']);
+    if (ctx.p2 && !ctx.p2.isClosed()) await ctx.p2.close();
+
     // ---------- Part 3 (round 59, owner 2026-12-10): «خلّصته» on the book while I don't read it asks how I start ----------
     const outOfBook = async () => {
       await seed(env, p, { in: 0, seen: [], done: {}, last: 1 }, null);
@@ -649,7 +818,8 @@ const fmt = (x) => (x ? `${x.p ?? '—'} ${x.l || ''}`.trim() : '—');
     }, ['b']);
 
     if (p) {
-      const errs = (p.__errors || []).filter((e) => !/favicon|ERR_ABORTED|404/.test(e));
+      // ERR_INTERNET_DISCONNECTED: Walk 4's saves while the context is offline (on purpose)
+      const errs = (p.__errors || []).filter((e) => !/favicon|ERR_ABORTED|404|ERR_INTERNET_DISCONNECTED/.test(e));
       await step('No page errors', async () => assert(!errs.length, errs.slice(0, 5).join('\n')));
     }
   } finally {

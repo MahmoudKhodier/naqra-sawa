@@ -441,6 +441,27 @@ function nativeStub() {
       await T(300);
     }, ['Widget: «no book yet», then the book and today\'s portion after a plan']);
 
+    // round 59: the page baked into the widget's data when it was pushed may be old (another phone moved on, a look
+    // ahead before the update): a tap opens where I am now (G.openFor, as Today's button), the baked page only when
+    // nothing fresh comes in time
+    await step('The widget\'s button opens where I am now, not a different page baked into its data', async () => {
+      await closeSheets(p);
+      const live = await p.evaluate((b) => { const { G, S } = window.A; const bk = S.books.get(b); return G.openFor(bk, { w: G.myCurrent(bk) }).p; }, bookId);
+      const n = await p.evaluate((b) => window.A.S.books.get(b).pages || 1, bookId);
+      const baked = live + 5 <= n ? live + 5 : Math.max(1, live - 5);
+      assert(baked !== live, 'no other page to bake');
+      await p.evaluate(([b, pg]) => {
+        window.__launch = { open: 'book', book: b, page: pg };
+        window.__launchFn && window.__launchFn({});
+      }, [bookId, baked]);
+      await until(p, 'reader open', (b) => window.A.R.isOpen() && window.A.R.current().bookId === b, bookId, 15000);
+      const at = await p.evaluate(() => window.A.R.current().page);
+      await p.evaluate(() => window.A.R.close());
+      await T(300);
+      assert(Math.abs(at - live) <= 1 && at !== baked, `opened p. ${at}; live ${live}, baked ${baked}`);
+      return `baked ${baked}, live ${live}, opened ${at}`;
+    }, ['Widget: «no book yet», then the book and today\'s portion after a plan']);
+
     await step('The daily reminder never asks Android for exact alarms (no «Alarms & reminders» screen): plain, with days off, after a plan change', async () => {
       await closeSheets(p);
       const exact = () => calls.filter((c) => c.plugin === 'LocalNotifications' && c.method === 'schedule').flatMap((c) => c.arg.notifications).filter((n) => n.isExactNotification !== false);
