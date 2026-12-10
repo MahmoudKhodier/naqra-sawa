@@ -809,6 +809,124 @@ async function wayRow(env, p, name, prog, place, want) {
       }, ['b']);
     }
 
+    // Round 59 review 3: the same dragged state (place by hand 20, `last` 75, pp. 73–74 read, no lastAt), the cases
+    // the first Walk 6 left out
+    const dragged6 = async () => {
+      const prog = { in: iso(240), from: { k: 'join', w: 'w10', n: 10, at: iso(240) }, seen: [[17, PAGE_AT], [C10, C10 + 1]], done: {}, doneR: {}, doneP: [], last: C10 + 2 };
+      await seed(env, p, prog, hand(PAGE_AT));
+      await home(p);
+      const hb0 = await heroBtn(p);
+      assert(hb0.p === PAGE_AT, 'before reading Today says ' + hb0.t);
+      await tapHero(p);
+      await opened(p, 'Today at 20');
+    };
+    const readPg = async (pg, flush) => {
+      if (pg > PAGE_AT) {
+        await p.evaluate((n) => window.A.R.goTo(n), pg);
+        await until(p, 'at ' + pg, (n) => window.A.R.current().page === n, pg);
+      }
+      await p.evaluate((n) => window.A.R._markSeen(n), pg);
+      if (flush) await p.evaluate(() => window.A.R.flush());
+    };
+    const todayNow = async () => {
+      await home(p);
+      return { hb: await heroBtn(p), g: await p.evaluate((b) => window.A.G.place(b), ctx.b) };
+    };
+    // Neon M1: p. 20 finished (already read, so nothing new to save), on to p. 21, closed within 30 s
+    await step('Walk 6: dragged state, p. 20 (already read) finished, on to 21, closed within 30 s → `last` comes down; Today 20–21, not 75', async () => {
+      await dragged6();
+      await readPg(PAGE_AT, false);
+      await p.evaluate((n) => window.A.R.goTo(n), PAGE_AT + 1);
+      await until(p, 'at 21', (n) => window.A.R.current().page === n, PAGE_AT + 1);
+      await T(500);
+      await closeBook(p);
+      await T(1500);
+      const sv = await onServer(env, ctx.b, ctx.me);
+      const { hb, g } = await todayNow();
+      assert(sv.last <= PAGE_AT + 1, 'server last ' + sv.last + ', place ' + JSON.stringify(sv.place));
+      assert(hb.p >= PAGE_AT && hb.p <= PAGE_AT + 1, `Today «${hb.t}» (p. ${hb.p}); G.place ${JSON.stringify(g)}`);
+      return `server last ${sv.last}, place ${JSON.stringify(sv.place)}; Today «${hb.t}»`;
+    }, ['b']);
+    // Fable M1: reading 20–23 offline, with two saves failing on the way, then back online
+    await step('Walk 6: dragged state, read 20–23 offline (saves fail twice), then online → `last` 23–24 on the server, Today 23–24', async () => {
+      await dragged6();
+      await ctx.context.setOffline(true);
+      let off;
+      try {
+        await readPg(PAGE_AT, false);
+        await readPg(PAGE_AT + 1, true);
+        await readPg(PAGE_AT + 2, true);
+        await readPg(PAGE_AT + 3, false);
+        await T(400);
+        await closeBook(p);
+        await T(1200);
+        off = await todayNow();
+      } finally {
+        await ctx.context.setOffline(false);
+      }
+      await p.evaluate(() => window.A.D.flushOutbox());
+      await until(p, 'outbox sent', () => window.A.D.outboxCount() === 0 && !(window.A.U.store.get(window.A.D.outboxKey(), []) || []).length, null, 20000);
+      await T(800);
+      const sv = await onServer(env, ctx.b, ctx.me);
+      const { hb, g } = await todayNow();
+      assert(off.hb.p >= PAGE_AT + 3 && off.hb.p <= PAGE_AT + 4, `offline Today «${off.hb.t}»`);
+      assert(sv.last >= PAGE_AT + 3 && sv.last <= PAGE_AT + 4, 'server last ' + sv.last + ', place ' + JSON.stringify(sv.place));
+      assert(hb.p >= PAGE_AT + 3 && hb.p <= PAGE_AT + 4 && /كمّل/.test(hb.t), `Today «${hb.t}» (p. ${hb.p}); G.place ${JSON.stringify(g)}`);
+      return `offline «${off.hb.t}»; server last ${sv.last}, place ${JSON.stringify(sv.place)}; Today «${hb.t}»`;
+    }, ['b']);
+    // the same, back online in the middle of the session (two saves failed, the next one lands)
+    await step('Walk 6: dragged state, read 20–22 offline (saves fail twice), online again, read 23 and close → `last` 23–24, Today 23–24', async () => {
+      await dragged6();
+      await ctx.context.setOffline(true);
+      try {
+        await readPg(PAGE_AT, false);
+        await readPg(PAGE_AT + 1, true);
+        await readPg(PAGE_AT + 2, true);
+      } finally {
+        await ctx.context.setOffline(false);
+      }
+      await readPg(PAGE_AT + 3, true);
+      await T(400);
+      await closeBook(p);
+      await p.evaluate(() => window.A.D.flushOutbox());
+      await until(p, 'outbox sent', () => !(window.A.U.store.get(window.A.D.outboxKey(), []) || []).length, null, 20000);
+      await T(800);
+      const sv = await onServer(env, ctx.b, ctx.me);
+      const { hb, g } = await todayNow();
+      assert(sv.last >= PAGE_AT + 3 && sv.last <= PAGE_AT + 4, 'server last ' + sv.last + ', place ' + JSON.stringify(sv.place));
+      assert(hb.p >= PAGE_AT + 3 && hb.p <= PAGE_AT + 4 && /كمّل/.test(hb.t), `Today «${hb.t}» (p. ${hb.p}); G.place ${JSON.stringify(g)}`);
+      return `server last ${sv.last}, place ${JSON.stringify(sv.place)}; Today «${hb.t}»`;
+    }, ['b']);
+    // Fable L1: the book closed while the save that brings `last` down is still on its way (a slow network): the
+    // place is saved where I read, not left at the place by hand
+    await step('Walk 6: dragged state, read 20–22, the book closed while the save bringing `last` down is on its way → the place goes on with the reading', async () => {
+      await dragged6();
+      await readPg(PAGE_AT, false);
+      await readPg(PAGE_AT + 1, false);
+      await readPg(PAGE_AT + 2, false);
+      let slow = 0;
+      await p.route('**/rpc/prog_merge', async (route) => {
+        slow++;
+        await T(4000);
+        route.continue().catch(() => {});
+      });
+      try {
+        await p.evaluate(() => { window.A.R.flush(); }); // on its way, not waited for
+        await T(400);
+        await p.evaluate(() => window.A.R.close());
+        await T(6000);
+      } finally {
+        await p.unroute('**/rpc/prog_merge');
+      }
+      await T(1000);
+      const sv = await onServer(env, ctx.b, ctx.me);
+      const { hb, g } = await todayNow();
+      assert(slow >= 1, 'no save went through the slow route');
+      assert(sv.place && sv.place.p >= PAGE_AT + 1 && !sv.place.manual, 'the place stayed: ' + JSON.stringify(sv.place) + ', last ' + sv.last);
+      assert(hb.p >= PAGE_AT + 1 && hb.p <= PAGE_AT + 3, `Today «${hb.t}» (p. ${hb.p}); G.place ${JSON.stringify(g)}`);
+      return `server last ${sv.last}, place ${JSON.stringify(sv.place)}; Today «${hb.t}»`;
+    }, ['b']);
+
     // W7 (round 59 review, Neon M1): «وقفت هنا» by hand, then a skim a few pages on (2.5 s a page, nothing counted)
     // and close: the new place by hand and `last` stay on it
     await step('Walk 7: «وقفت هنا» by hand at 20, then a skim to 24 with nothing counted → place by hand and last stay 20', async () => {
