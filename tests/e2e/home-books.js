@@ -179,7 +179,7 @@ async function pic(p, name, sel) {
       assert(bar.fill === '25%' && /٢٥/.test(await txt(a, '.hero .wbar .pct-chip')) && bar.me && bar.flag === '60%' && bar.faces === 1 && !bar.flagOld && bar.go === 'book-' + B1, 'bar: ' + JSON.stringify(bar));
       assert(/الحلقة في الورد ٧/.test(bar.label), 'bar label: ' + bar.label);
       assert(!(await a.$('.hero .catchup')) && !(await a.$('.hero .hi-slow')), 'the pink box or the catch-up line is still on the card');
-      assert(!(await a.$('.hero [data-act="join-sheet"]')) && !(await a.$('.hero .cu-row [data-act="read"]')), 'a button that moved is still on the card');
+      assert(!(await a.$('.hero .cu-row [data-act="read"]')), 'a button that moved is still on the card');
       const row = await txt(a, '.hero .cu-row');
       assert(/^الحلقة في الورد ٧/.test(row) && /خطة اللحاق/.test(row) && !/بس النهارده/.test(row), 'row: ' + row);
       // the row sits under «خلّصته / مستعجل؟»
@@ -200,7 +200,8 @@ async function pic(p, name, sel) {
       assert(/لو قريت (وردين|٣ أوراد) في اليوم هتلحقهم/.test(sh), 'no «لو قريت وردين…» in the sheet');
       assert(/اقرا ١٠ صفحات بس النهارده وانت كده بتقرّب/.test(sh), 'no small step in the sheet');
       assert(/يلا ١٠ صفحات/.test(await txt(a, '.sheet .cu .cu-step [data-act="read"]')), 'no «يلا ١٠ صفحات» in the sheet');
-      assert(await a.$('.sheet .cu .cu-with'), 'no «كمّل مع الحلقة من النهارده» in the sheet (4 late)');
+      // owner, 2026-12-10: no «كمّل مع الحلقة من النهارده» any more, however late
+      assert(!(await a.$('.sheet .cu .cu-with')) && !/كمّل مع الحلقة/.test(sh), '«كمّل مع الحلقة» in the sheet (4 late)');
       assert(/ابدأ من الورد ٣/.test(await txt(a, '.sheet .cu .cu-btns .btn.big')), 'main button');
       await pic(a, 'f1-sheet', '.sheet');
       // «يلا ١٠ صفحات» opens the book at my place in portion 3

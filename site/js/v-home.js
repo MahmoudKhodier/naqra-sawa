@@ -1070,10 +1070,11 @@
     U.toast(sent ? L(`التشجيع وصل لـ${L.count(sent, 'member')} 👏`, `Cheered ${sent} ${sent > 1 ? 'members' : 'member'} 👏`, `وصل التشجيع إلى ${L.count(sent, 'member')} 👏`) : L('اتبعت النهارده خلاص 🙂', 'Already sent today 🙂', 'أرسلته اليوم بالفعل 🙂'));
   };
 
-  /* ---------- a kind landing for a late joiner or someone far behind (round 34) ----------
-     One sheet, two edged tiles: start with the circle at its portion (the earlier ones «قبل ما تنضم», or «فوّتها»
-     for a member who fell behind; grey, no XP) or read from the first one at my own pace (a personal line: when
-     two portions a day catch the circle up). The choice is `prog.from` (G.startOf), so every phone paints it. */
+  /* ---------- a late joiner starts from the first portion at their own pace (round 34; owner, 2026-12-10) ----------
+     Nobody starts a book from its middle: there is no choice to make any more. A late start is «على مهلي»
+     (`prog.from = {k: 'slow', at}`, G.startOf): the earlier portions stay «قبل ما تنضم» until read, and a personal
+     line says when two portions a day catch the circle up. 'join' / 'catch' (start, or go on, with the circle at its
+     portion) are no longer written since 2026-12-10; members who chose them keep them. */
   const joinKey = (bid) => `joinAsk:${(A.P && A.P.circle && A.P.circle() && A.P.circle().id) || ''}:${bid}:${S.me}`;
   V.catchUpLine = (b) => {
     const c = G.catchUpDay(b);
@@ -1082,98 +1083,14 @@
     const when = c.days <= 0 ? L('النهارده', 'today', 'اليوم') : c.days === 1 ? L('بكرة', 'tomorrow', 'غدًا') : c.days < 7 ? L(`يوم ${day}`, `on ${day}`, `يوم ${day}`) : L(`يوم ${L.dayShort(c.d)}`, `on ${L.dayShort(c.d)}`, `يوم ${L.dayShort(c.d)}`);
     return L(`لو قريت ${L.count(c.k, 'wird')} في اليوم هتلحقهم ${when}`, `Read ${c.k} portions a day and you'll catch up ${when}`, `لو قرأت ${L.count(c.k, 'wird')} في اليوم فستلحق بهم ${when}`);
   };
-  /* The offer on Today's behind row: 3 or more portions late since my last choice. */
-  const offerCatch = (b, bh) => {
-    const s = G.startOf(b);
-    const since = s.at ? U.isoKey(s.at) : '';
-    return D.canWrite() && bh.late.filter((w) => !since || w.due >= since).length >= 3;
-  };
-  V.joinSheet = (bid, mode = 'join') => {
-    const b = S.books.get(bid);
-    const grp = b && G.groupCurrent(b);
-    if (!grp || !D.canWrite()) return;
-    U.store.set(joinKey(bid), U.today());
-    const ws = G.wirds(b);
-    const p = D.prog(bid);
-    const done = (p && p.done) || {};
-    const gi = ws.indexOf(grp);
-    const grey = ws.slice(0, gi).filter((w) => !done[w.id]).length; // the ones that would turn grey
-    const first = ws.find((w) => !done[w.id]) || ws[0];
-    const mine = G.myCurrent(b);
-    const isCatch = mode === 'catch';
-    const isBook = mode === 'book'; // «اقرا معاهم» on a book under way: the same choice, and the answer `in` with it
-    // «خلّصته» joined me (round 59): `in` and «على مهلي» are saved already; the sheet asks how I start
-    const isMark = mode === 'mark';
-    const k1 = isCatch ? 'catch' : 'join';
-    const t = `⁨${esc(b.title)}⁩`;
-    const lead = isBook || isMark
-      ? L(`الحلقة وصلت للورد ${L.num(grp.n)}. تحب تبدأ منين؟`, `The circle has reached portion ${grp.n}. Where would you like to start?`, `وصلت الحلقة إلى الورد ${L.num(grp.n)}. من أين تحب أن تبدأ؟`)
-      : isCatch
-      ? L(`الحلقة في الورد ${L.num(grp.n)}${mine ? ` وإنت في الورد ${L.num(mine.n)}` : ''}. تحب تكمّل إزاي؟`, `The circle is on portion ${grp.n}${mine ? `, you're on ${mine.n}` : ''}. How would you like to go on?`, `الحلقة في الورد ${L.num(grp.n)}${mine ? ` وأنت في الورد ${L.num(mine.n)}` : ''}. كيف تحب أن تكمل؟`)
-      : L(`الحلقة بتقرا «${t}» ووصلت للورد ${L.num(grp.n)}. تحب تبدأ منين؟`, `The circle is reading “${t}” and has reached portion ${grp.n}. Where would you like to start?`, `الحلقة تقرأ «${t}» ووصلت إلى الورد ${L.num(grp.n)}. من أين تحب أن تبدأ؟`);
-    const sub1 = isCatch
-      ? L(`${grey ? `الـ${L.count(grey, 'wird')} اللي فاتوك هيبانوا «فوّتها» بالرمادي، من غير XP` : 'من الورد ده وإنت ماشي مع الحلقة'}`, `${grey ? `The ${L.count(grey, 'wird')} you missed show as “Skipped” in grey, with no XP` : 'From this one on you are with the circle'}`, `${grey ? `ستظهر الأوراد التي فاتتك (${L.num(grey)}) «تجاوزها» بالرمادي، بلا XP` : 'من هذا الورد تمضي مع الحلقة'}`)
-      : L(`${grey ? `الأوراد اللي قبله هتبان «قبل ما تنضم»، مش متأخرة عليك` : 'ومن هنا وإنت ماشي مع الحلقة'}`, `${grey ? 'The ones before it show as “Before joining”, never as late' : 'From here on you are with the circle'}`, `${grey ? 'تظهر الأوراد التي قبله «قبل الانضمام»، ولا تُحسب متأخرة' : 'ومن هنا تمضي مع الحلقة'}`);
-    const line = V.catchUpLine(b) || L('اقرا على راحتك، والحلقة مستنياك', 'Read at your own pace; the circle is waiting for you', 'اقرأ على راحتك، والحلقة في انتظارك');
-    const tile = (k, star, title, sub, on) => `<button type="button" class="js-o${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-k="${k}">${star}<span class="js-t"><b>${title}</b><small>${sub}</small></span><i class="js-tick" aria-hidden="true">${icon('check')}</i></button>`;
-    V.sheet({
-      title: isMark ? L(`بقيت بتقرا ${t} معاهم — تبدأ منين؟`, `You're reading “${t}” with them — where do you start?`, `صرت تقرأ ${t} معهم — من أين تبدأ؟`) : isBook ? L(`تقرا ${t} معاهم؟`, `Read “${t}” with them?`, `تقرأ ${t} معهم؟`) : isCatch ? L('نكمّل إزاي؟', 'How shall we go on?', 'كيف نكمل؟') : L('أهلًا بيك في الحلقة 👋', 'Welcome to the circle 👋', 'أهلًا بك في الحلقة 👋'),
-      cls: 'jsheet-s',
-      html: `<div class="jsheet">
-        <p class="js-lead">${lead}</p>
-        <div class="js-opts" role="radiogroup">
-          ${tile(k1, V.star(L.num(grp.n), 'gold'), isCatch ? L('كمّل مع الحلقة من النهارده', 'Go on with the circle from today', 'أكمل مع الحلقة من اليوم') : L(`ابدأ مع الحلقة من الورد ${L.num(grp.n)}`, `Start with the circle at portion ${grp.n}`, `ابدأ مع الحلقة من الورد ${L.num(grp.n)}`), sub1, isCatch)}
-          ${tile('slow', V.star(L.num(first.n), 'lapis'), isCatch ? L('الحق اللي فاتني على مهلي', 'Catch up at my own pace', 'ألحق ما فاتني على مهلي') : L('ابدأ من الأول على مهلي', 'Start from the beginning at my pace', 'ابدأ من الأول على مهلي'), line, !isCatch)}
-        </div>
-        <p class="err-t js-err" role="alert" hidden></p>
-        <div class="row-btns end"><button class="btn big full js-go">${L('يلا بينا', "Let's go", 'هيا بنا')}</button></div>
-      </div>`,
-      onMount: (body, api) => {
-        let saved = false;
-        // the mark's join closed without «يلا بينا»: «على مهلي» as saved with the mark
-        if (isMark) api.onClose = () => !saved && V.joinedToast && V.joinedToast(b, 'slow');
-        body.addEventListener('click', async (e) => {
-          const o = e.target.closest('.js-o');
-          if (o) {
-            body.querySelectorAll('.js-o').forEach((x) => {
-              x.classList.toggle('on', x === o);
-              x.setAttribute('aria-checked', String(x === o));
-            });
-            return;
-          }
-          const go = e.target.closest('.js-go');
-          if (!go || go.disabled) return;
-          // joining: «من الأول على مهلي» is ticked (owner, 2026-12-08: nobody should start a book from its middle by default)
-          const k = (body.querySelector('.js-o.on') || {}).dataset.k || (isCatch ? k1 : 'slow');
-          const err = body.querySelector('.js-err');
-          const at = U.nowIso();
-          const data = { from: k === 'slow' ? { k, at } : { k, w: grp.id, n: grp.n, at } };
-          if (isBook) data.in = at; // I joined the book now (G.reads, G.joinDay)
-          // close only once it is saved (as «عدّل الكتاب» does): a failed save keeps the choice here with «جرّب تاني»
-          go.disabled = true;
-          err.hidden = true;
-          try {
-            await D.saveProg(bid, data);
-          } catch (x) {
-            go.disabled = false;
-            err.textContent = L('ماتحفظش. اتأكد من النت وجرّب تاني.', 'Not saved. Check your connection and try again.', 'لم يُحفظ. تأكد من اتصالك وحاول مجددًا.');
-            err.hidden = false;
-            return;
-          }
-          saved = true;
-          api.close();
-          if (isMark && V.joinedToast) return V.joinedToast(b, k, k === 'slow' ? 0 : grp.n);
-          U.toast(k === 'slow' ? L('تمام! من الأول على راحتك 📖', 'Done! From the start, at your pace 📖', 'تمّ! من البداية على راحتك 📖') : L(`تمام! إنت مع الحلقة من الورد ${L.num(grp.n)} 🎉`, `Done! You're with the circle from portion ${grp.n} 🎉`, `تمّ! أنت مع الحلقة من الورد ${L.num(grp.n)} 🎉`));
-        });
-      },
-    });
-  };
-  V.actions['join-sheet'] = (a) => V.joinSheet(a.dataset.b, a.dataset.m);
-  /* Shown by itself once (per phone and book) to a member who joined while the book was under way and hasn't chosen
-     or finished a portion yet: on Today, never over another sheet or the open book. */
-  const wantsJoinSheet = (b) => {
+  /* Saved by itself, once (per phone and book), for a member who joined while the book was under way and hasn't
+     chosen or finished a portion yet: on Today, never while a sheet or the book is open (where the join sheet used to
+     come), and only on a fresh copy online (saveProg writes the whole progress doc). Done only once it is saved; a
+     failed save is tried again on a later render or when the connection is back. No sheet, no toast: Today's card
+     then shows the first portion with its «لو قريت … هتلحقهم» line. */
+  const wantsSlowStart = (b) => {
     if (!b || !D.canWrite() || !D.joined() || U.store.get(joinKey(b.id), '')) return false;
-    // only a book I read; a book I joined by hand («اقرا معاهم», `in` = the time) was already chosen there
+    // only a book I read; a book I joined by hand («اقرا معاهم», `in` = the time) got its start there
     if (!G.reads(b)) return false;
     const p = D.prog(b.id);
     if (p && typeof p.in === 'string') return false;
@@ -1184,16 +1101,28 @@
     return G.joinDay(b) > ws[0].start; // joined after the plan began
   };
   let joinT = 0;
-  V.after.push(() => {
-    if (V.state.route !== 'home' || joinT) return;
-    const b = [...S.books.values()].find((x) => (x.status || 'reading') === 'reading' && wantsJoinSheet(x));
+  let joinSaving = false;
+  const slowStartSoon = () => {
+    if (V.state.route !== 'home' || joinT || joinSaving) return;
+    const b = [...S.books.values()].find((x) => (x.status || 'reading') === 'reading' && wantsSlowStart(x));
     if (!b) return;
-    joinT = setTimeout(() => {
+    joinT = setTimeout(async () => {
       joinT = 0;
-      if (V.state.route !== 'home' || V.sheets.length || (A.R && A.R.isOpen && A.R.isOpen()) || !wantsJoinSheet(b)) return;
-      V.joinSheet(b.id, 'join');
+      if (V.state.route !== 'home' || V.sheets.length || (A.R && A.R.isOpen && A.R.isOpen()) || !wantsSlowStart(b)) return;
+      if (!D.fresh() || navigator.onLine === false || joinSaving) return;
+      joinSaving = true;
+      try {
+        await D.saveProg(b.id, { from: { k: 'slow', at: U.nowIso() } });
+        U.store.set(joinKey(b.id), U.today());
+      } catch (e) {
+        // not saved: a later render, or the connection back, tries again
+      } finally {
+        joinSaving = false;
+      }
     }, 1200);
-  });
+  };
+  V.after.push(slowStartSoon);
+  window.addEventListener('online', () => setTimeout(slowStartSoon, 1500));
 
 
   /* Under the main card: today's quests as one quiet row («مهام النهارده ٢ من ٣», a step per quest towards the
@@ -1242,7 +1171,7 @@
     // my place is already past it, or well before it in a book I started (round 59): go on from there
     const past = startAt > first.to || startAt < first.from;
     // what left the Today card lives here: the whole catch-up (pages and time), when two a day catch up, the small
-    // step for today with its button, and «كمّل مع الحلقة من النهارده»
+    // step for today with its button
     const t = G.timeText(G.minutesFor(bh.pages));
     const ten = Math.min(10, bh.pages);
     const line = V.catchUpLine(b);
@@ -1266,7 +1195,6 @@
         <p class="muted sm">${L('ده بيحسب الصفحات اللي فاتتك + الأوراد الجاية في نفس المدة. اقرأ الأوراد بالترتيب، وكل ما تخلّص واحد علّمه.', 'This counts the pages you missed plus the portions due in that time. Read the portions in order and mark each one done.', 'يحسب هذا الصفحات التي فاتتك + الأوراد القادمة في المدة نفسها. اقرأ الأوراد بالترتيب، وكلما أنهيت وردًا علّمه.')}</p>
         <div class="cu-step"><span>${icon('bolt')}${L(`اقرا ${L.count(ten, 'page')} بس النهارده وانت كده بتقرّب`, `Just ${ten} pages today and you're closer`, `اقرأ ${L.count(ten, 'page')} فقط اليوم وستقترب`)}</span><button class="btn ghost sm" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1" data-close>${icon('play', 'flip-rtl')}${L(`يلا ${L.count(ten, 'page')}`, `Go: ${ten} pages`, `هيا: ${L.count(ten, 'page')}`)}</button></div>
         <div class="cu-btns">
-          ${offerCatch(b, bh) ? `<button class="btn ghost full cu-with" data-act="join-sheet" data-m="catch" data-b="${esc(b.id)}" data-close>${icon('users')}${L('كمّل مع الحلقة من النهارده', 'Go on with the circle from today', 'أكمل مع الحلقة من اليوم')}</button>` : ''}
           <button class="btn big full" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1" data-close>${icon('play', 'flip-rtl')}${past ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L(`ابدأ من الورد ${L.num(first.n)}`, `Start with portion ${first.n}`, `ابدأ من الورد ${L.num(first.n)}`)}</button>
         </div>
         <details class="cu-mark"><summary>${L('قريتهم برّه التطبيق؟ علّم إنهم خلصوا', 'Read them elsewhere? Mark them done', 'قرأتها خارج التطبيق؟ علّم أنها انتهت')}</summary>

@@ -2,7 +2,7 @@
    The choice is `prog.in` on my own progress doc (game.js G.reads): an ISO time = I joined the book then, 0 = «مش
    دلوقتي» / left, missing = no choice yet (the adder is in; a new book has nobody else; an older one keeps whoever
    already read in it). Here: the faces of who reads a book (V.readerFaces), joining (V.joinBook: before the plan's
-   second portion at once, later through V.joinSheet(bid, 'book') in v-home.js), leaving with «رجّعها»
+   second portion in with the circle, later from the first portion at my own pace), leaving with «رجّعها»
    (V.leaveBook), «مش دلوقتي» (V.skipBook), whether I answered (V.bookAsked), and the one-time step for the books
    that were there before (V.bookJoinStep): an old book I never opened is out, said once in a calm moment. Progress,
    notes and XP never change with any of it. */
@@ -40,26 +40,27 @@
     return !!p && p.in !== undefined && p.in !== null;
   };
 
-  /** «اقرا معاهم»: in at once while the plan is on its first portion (or has none); past that, the sheet asks where
-      to start (V.joinSheet 'book' saves `in` with the start). */
+  /** «اقرا معاهم»: in at once. Past the plan's first portion the start is «من الأول على مهلي» (`from.k` 'slow'),
+      saved with `in` (owner, 2026-12-10: nobody starts a book from its middle, so there is nothing to ask). A failed
+      save says so and leaves nothing half-saved. */
   V.joinBook = async (bid) => {
     const b = circleBook(bid);
     if (!b || !D.canWrite()) return;
     const grp = G.groupCurrent(b);
-    if (grp && G.wirds(b).indexOf(grp) >= 1) return V.joinSheet(bid, 'book');
+    const late = !!grp && G.wirds(b).indexOf(grp) >= 1;
+    const at = U.nowIso();
     try {
-      await D.saveProg(bid, { in: U.nowIso() });
+      await D.saveProg(bid, late ? { in: at, from: { k: 'slow', at } } : { in: at });
     } catch (e) {
-      return;
+      return U.toast(L('ماتحفظش، جرّب تاني', "Couldn't save, try again", 'لم يُحفظ، حاول مرة أخرى'), 'warn');
     }
     U.chime && U.chime('ok');
-    U.toast(L(`تمام! إنت بتقرا ${title(b)} مع الحلقة 👏`, `Done! You're reading ${title(b)} with the circle 👏`, `تمّ! أنت تقرأ ${title(b)} مع الحلقة 👏`));
+    U.toast(late ? L('تمام! من الأول على راحتك 📖', 'Done! From the start, at your pace 📖', 'تمّ! من البداية على راحتك 📖') : L(`تمام! إنت بتقرا ${title(b)} مع الحلقة 👏`, `Done! You're reading ${title(b)} with the circle 👏`, `تمّ! أنت تقرأ ${title(b)} مع الحلقة 👏`));
   };
 
   /** «خلّصته» on a circle book I don't read (round 41): the mark joins me then, as «اقرا معاهم» would — on the plan's
-      first portion `in` alone; past it (owner, 2026-12-10, round 59: never a start chosen silently) «من الأول على
-      مهلي» (`from.k` 'slow', the join sheet's tick) saved with the mark, then the join sheet asks how I start
-      (V.joinedAfterMark); a `from` I had stays. The fields to save with the mark, or null when I read it already.
+      first portion `in` alone; past it «من الأول على مهلي» (`from.k` 'slow') saved with the mark (owner, 2026-12-10:
+      the only late start); a `from` I had stays. The fields to save with the mark, or null when I read it already.
       Reading pages never joins anyone. */
   V.joinOnMark = (b, at) => {
     if (!b || !circleBook(b.id) || G.reads(b)) return null;
@@ -69,28 +70,15 @@
     if (grp && G.wirds(b).indexOf(grp) >= 1 && !(p && p.from)) out.from = { k: 'slow', at };
     return out;
   };
-  // the toast says how I read it now: «مع الحلقة من الورد N», or «على مهلك من الأول»
-  V.joinedToast = (b, k = '', n = 0) =>
+  // the toast says how I read it now: «على مهلك من الأول», or «مع الحلقة»
+  V.joinedToast = (b, k = '') =>
     U.toast(
       k === 'slow'
         ? L(`وبقيت بتقرا ${title(b)} على مهلك من الأول 👏`, `And you're now reading ${title(b)} at your own pace from the start 👏`, `وصرت تقرأ ${title(b)} على مهلك من البداية 👏`)
-        : n
-          ? L(`وبقيت بتقرا ${title(b)} مع الحلقة من الورد ${L.num(n)} 👏`, `And you're now reading ${title(b)} with the circle from portion ${n} 👏`, `وصرت تقرأ ${title(b)} مع الحلقة من الورد ${L.num(n)} 👏`)
-          : L(`وبقيت بتقرا ${title(b)} مع الحلقة 👏`, `And you're now reading ${title(b)} with the circle 👏`, `وصرت تقرأ ${title(b)} مع الحلقة 👏`),
+        : L(`وبقيت بتقرا ${title(b)} مع الحلقة 👏`, `And you're now reading ${title(b)} with the circle 👏`, `وصرت تقرأ ${title(b)} مع الحلقة 👏`),
     );
-  /* After the mark that joined me (round 59): on the first portion the toast; past it, once the mark's own sheet (its
-     celebration) is closed, the join sheet in 'mark' mode («على مهلي» ticked, as saved): «يلا بينا» saves the start
-     picked and its toast; closing it leaves «على مهلي» and says so. */
-  V.joinedAfterMark = (b, join) => {
-    if (!join || !join.from) return V.joinedToast(b);
-    let n = 0;
-    const ask = () => {
-      if (!S.books.get(b.id) || !G.reads(S.books.get(b.id))) return;
-      if (V.sheets.length) return n++ < 1200 && setTimeout(ask, 500);
-      V.joinSheet(b.id, 'mark');
-    };
-    setTimeout(ask, 400);
-  };
+  /* After the mark that joined me: its toast («على مهلك من الأول» past the first portion; no sheet since 2026-12-10). */
+  V.joinedAfterMark = (b, join) => V.joinedToast(b, join && join.from ? 'slow' : '');
 
   /* «مش هكمّل معاهم دلوقتي»: out of the book (never on Today, never late); «رجّعها» puts back the `in` it had. */
   let undoLeave = null;
@@ -243,8 +231,7 @@
           )
           .join('')}</ul>
         <div class="row-btns foot"><button type="button" class="btn" data-close>${L('تمام', 'OK', 'حسنًا')}</button></div>`,
-      // the sheet stays open with the rest of the list: a book I joined shows «✓ انضمّيت» (also when the join went
-      // through «تقرا … معاهم؟» on top of this sheet, which re-draws it from the data)
+      // the sheet stays open with the rest of the list: a book I joined shows «✓ انضمّيت»
       onMount: (body) => {
         body.addEventListener('click', async (e) => {
           const j = e.target.closest('[data-bj]');
@@ -252,7 +239,7 @@
           j.disabled = true;
           await V.joinBook(j.dataset.bj);
           marks(body);
-          if (!G.reads(circleBook(j.dataset.bj))) j.disabled = false; // not saved, or «تقرا … معاهم؟» still open
+          if (!G.reads(circleBook(j.dataset.bj))) j.disabled = false; // not saved
         });
       },
       onData: (body) => marks(body),

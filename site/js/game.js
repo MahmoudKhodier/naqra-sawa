@@ -739,7 +739,8 @@
      تنضم»); those from `pre` to `i` were skipped by their choice («فوّتها»); only from `i` on can one be missed
      (red). The choice is `prog.from = {k, w, n, at}` (their own progress doc, so every phone paints the same):
      'join' = start with the circle at portion w; 'catch' = go on with the circle from w after falling behind;
-     'slow' = read from the first one at their own pace (the earlier ones stay «قبل ما تنضم» until read). */
+     'slow' = read from the first one at their own pace (the earlier ones stay «قبل ما تنضم» until read).
+     Since 2026-12-10 the app writes only 'slow'; a 'join' / 'catch' saved before stays honoured as it was. */
   const startMemo = new Map();
   G.startOf = (book, uid = S.me) => {
     const ws = G.wirds(book);

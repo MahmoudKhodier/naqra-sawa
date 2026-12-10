@@ -3,10 +3,10 @@
  * A kind landing for a late joiner or someone far behind (round 34):
  *   - portions due before a member joined are «قبل ما تنضم» (grey, dashed), never the red «فاته»: Today's
  *     «الأوراد كلها» and «فاتهم أوراد», the «التقدّم» table, the plan calendar/list, the behind lines, quests;
- *   - the sheet a joiner gets by itself («ابدأ مع الحلقة من الورد N» / «ابدأ من الأول على مهلي»), the choice
- *     stored in their own progress doc (every phone paints the same);
- *   - a member 3+ portions behind gets «كمّل مع الحلقة من النهارده» on Today's behind row: the skipped ones turn
- *     «فوّتها» (grey), only portions missed after the choice are red; no XP for skipped portions.
+ *   - a late joiner gets «من الأول على مهلي» saved by itself (owner, 2026-12-10: no sheet, no «ابدأ مع الحلقة»),
+ *     in their own progress doc (every phone paints the same); a failed save is tried again later;
+ *   - «خطة اللحاق» no longer offers «كمّل مع الحلقة من النهارده»; an old 'join' / 'catch' choice stays honoured:
+ *     the skipped ones are «فوّتها» (grey), only portions missed after the choice are red; no XP for skipped ones.
  *
  *   node tests/e2e/joiner.js          (pictures in .ui-climb/notes34/joiner/shots, or SHOTS_DIR)
  */
@@ -169,37 +169,67 @@ const raceAll = async (p) => {
       assert(st.pre === 0 && st.i === 0, 'owner start: ' + JSON.stringify(st));
     });
 
-    await step('هدى joins today: a sheet by itself with «ابدأ مع الحلقة من الورد ٥» and «ابدأ من الأول على مهلي»', async () => {
+    await step('هدى joins today: no sheet; «من الأول على مهلي» (from slow) is saved by itself, once', async () => {
       h = await join('jo-hoda@test.local', 'هدى');
       hUid = await h.evaluate(() => window.A.S.me);
       await until(a, 'three members', () => window.A.S.members.size === 3, null, 15000);
       await until(a, 'her join date', (u) => !!window.A.P.joinedAt(u), hUid, 15000);
-      await h.waitForSelector('.jsheet .js-opts', { timeout: 8000 });
-      const tiles = await h.$$eval('.jsheet .js-o', (x) => x.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
-      assert(tiles.length === 2, 'tiles: ' + tiles.length);
-      assert(/ابدأ مع الحلقة من الورد ٥/.test(tiles[0]) && /قبل ما تنضم/.test(tiles[0]), 'tile 1: ' + tiles[0]);
-      assert(/ابدأ من الأول على مهلي/.test(tiles[1]) && /لو قريت (وردين|٣ أوراد) في اليوم هتلحقهم/.test(tiles[1]), 'tile 2: ' + tiles[1]);
-      assert(await h.$('.jsheet .row-btns .btn.full'), 'no full-width main button at the foot');
-      const box = await h.$eval('.jsheet .js-o', (e) => e.getBoundingClientRect().height);
-      assert(box >= 44, 'tile height ' + box);
-      await pics(h, 'joiner-sheet', '.sheet');
-      // «من الأول على مهلي» is ticked (owner, 2026-12-08); the choice moves to the first tile and back
-      assert(await h.$('.jsheet .js-o[data-k="slow"].on[aria-checked="true"]'), '«على مهلي» not ticked by default');
-      await h.click('.jsheet .js-o[data-k="join"]');
-      assert(await h.$('.jsheet .js-o[data-k="join"].on[aria-checked="true"]'), 'first tile not chosen');
-      await h.click('.jsheet .js-o[data-k="slow"]');
-      // not chosen yet: closed with ✕, nothing stored; it doesn't come back on this phone
-      await closeAll(h);
-      const from = await h.evaluate((id) => (window.A.D.prog(id) || {}).from || null, bookId);
-      assert(!from, 'stored without a choice: ' + JSON.stringify(from));
+      // owner, 2026-12-10: nobody starts a book from its middle; the sheet that asked is gone
+      await until(h, 'slow saved by itself', (id) => ((window.A.D.prog(id) || {}).from || {}).k === 'slow', bookId, 15000);
+      const f = await h.evaluate((id) => window.A.D.prog(id).from, bookId);
+      assert(f.at && !f.w && !f.n, 'from: ' + JSON.stringify(f));
+      const key = await h.evaluate(([c, id, u]) => window.A.U.store.get(`joinAsk:${c}:${id}:${u}`, ''), [cid, bookId, hUid]);
+      assert(key, 'joinAsk not marked done after the save');
+      assert(!(await h.evaluate(() => window.A.V.sheets.length)) && !(await h.$('.jsheet')), 'a sheet on her Today');
+      assert((await h.evaluate(() => typeof window.A.V.joinSheet)) === 'undefined', 'V.joinSheet still there');
+      await until(a, 'her start reached the owner', ([id, u]) => ((window.A.D.prog(id, u) || {}).from || {}).k === 'slow', [bookId, hUid], 15000);
+      // it is not written again: the same time after a few renders
       await h.evaluate(() => window.A.V.go('circle'));
       await h.evaluate(() => window.A.V.go('home'));
-      await T(1600);
-      assert(!(await h.$('.jsheet')), 'the sheet came back');
-      return tiles[1];
+      await T(1800);
+      const f2 = await h.evaluate((id) => window.A.D.prog(id).from, bookId);
+      assert(f2.at === f.at, 'written again: ' + JSON.stringify(f2));
+      return JSON.stringify(f);
     });
 
-    await step('Before she chooses: on the owner\'s Today her 4 early portions are grey «قبل ما تنضم», not red; «فاتهم أوراد» names only يوسف', async () => {
+    await step('A failed save of that start is tried again later (joinAsk stays open until it lands)', async () => {
+      const PROG_RPC = '**/rest/v1/rpc/prog_merge';
+      const ctx = h.context();
+      const e0 = (h.__errors || []).length;
+      // as if she had just joined: no start on the server, nothing marked on this phone
+      await env.fake.sql(`update public.docs set data = data - 'from', updated_at = now() where circle_id = $1 and col = 'prog' and id = $2`, [cid, bookId + '~' + hUid]);
+      await ctx.route('**/rest/v1/__query', (r) => {
+        let q = null;
+        try {
+          q = JSON.parse(r.request().postData() || 'null');
+        } catch (e) {}
+        return q && q.table === 'docs' && q.method === 'upsert' ? r.abort() : r.continue();
+      });
+      await ctx.route(PROG_RPC, (r) => r.abort());
+      let tried = 0;
+      try {
+        await h.evaluate(([c, id, u]) => window.A.U.store.del(`joinAsk:${c}:${id}:${u}`), [cid, bookId, hUid]);
+        await h.evaluate(() => window.A.P.resync());
+        await until(h, 'her start gone here', (id) => !(window.A.D.prog(id) || {}).from && window.A.D.fresh(), bookId, 15000);
+        await h.evaluate(() => window.A.V.go('circle'));
+        await h.evaluate(() => window.A.V.go('home'));
+        await T(3000);
+        const st = await h.evaluate(([c, id, u]) => ({ from: (window.A.D.prog(id) || {}).from || null, key: window.A.U.store.get(`joinAsk:${c}:${id}:${u}`, '') }), [cid, bookId, hUid]);
+        assert(!st.from && !st.key, 'after a failed save: ' + JSON.stringify(st));
+        tried = 1;
+      } finally {
+        await ctx.unroute('**/rest/v1/__query');
+        await ctx.unroute(PROG_RPC);
+      }
+      // a later render tries again
+      await h.evaluate(() => window.A.V.go('circle'));
+      await h.evaluate(() => window.A.V.go('home'));
+      await until(h, 'saved on a later try', ([c, id, u]) => ((window.A.D.prog(id) || {}).from || {}).k === 'slow' && !!window.A.U.store.get(`joinAsk:${c}:${id}:${u}`, ''), [cid, bookId, hUid], 15000);
+      if (h.__errors) h.__errors.splice(e0); // the blocked requests
+      return tried ? 'failed once, saved on the next render' : '';
+    });
+
+    await step('Her early portions: on the owner\'s Today her 4 early portions are grey «قبل ما تنضم», not red; «فاتهم أوراد» names only يوسف', async () => {
       await raceAll(a);
       const g = await grid(a);
       const hd = g['هدى'] || [];
@@ -249,7 +279,7 @@ const raceAll = async (p) => {
       assert(late === 0, 'G.behind(هدى) late: ' + late);
     });
 
-    await step('On her phone, before choosing: Today shows portion 1 at her pace with the personal line, no «متأخر»', async () => {
+    await step('On her phone: Today shows portion 1 at her pace with the personal line, no «متأخر»', async () => {
       await closeAll(h);
       await h.evaluate(() => window.A.V.go('home'));
       await h.waitForSelector('.hero .hi-w');
@@ -262,12 +292,13 @@ const raceAll = async (p) => {
       return line.trim();
     });
 
-    await step('She picks «ابدأ مع الحلقة من الورد ٥» (from the sheet): stored in her progress, Today is portion 5, every phone paints the same', async () => {
-      await h.evaluate((id) => window.A.V.joinSheet(id, 'join'), bookId);
-      await h.waitForSelector('.jsheet .js-o[data-k="slow"].on');
-      await h.click('.jsheet .js-o[data-k="join"]');
-      await h.waitForSelector('.jsheet .js-o[data-k="join"].on');
-      await h.click('.jsheet .js-go');
+    await step('Old data: a «ابدأ مع الحلقة من الورد ٥» saved before 2026-12-10 stays honoured: Today is portion 5, every phone paints the same', async () => {
+      // the choice is no longer offered; a member who made it keeps it exactly (written as the old sheet wrote it)
+      await h.evaluate(async (id) => {
+        const { D, S, G, U } = window.A;
+        const w = G.wirds(S.books.get(id))[4];
+        await D.saveProg(id, { from: { k: 'join', w: w.id, n: w.n, at: U.nowIso() } });
+      }, bookId);
       await until(h, 'stored', (id) => ((window.A.D.prog(id) || {}).from || {}).k === 'join', bookId);
       const f = await h.evaluate((id) => window.A.D.prog(id).from, bookId);
       assert(f.w === 'w5' && f.n === 5 && f.at, 'from: ' + JSON.stringify(f));
@@ -296,7 +327,7 @@ const raceAll = async (p) => {
       // (the list view is gone, owner 2026-12-08: the calendar's grey tiles and its key say it)
     });
 
-    await step('يوسف, 3 portions behind: «كمّل مع الحلقة من النهارده» on the behind row; after it the 3 are «فوّتها» (grey), no XP for them', async () => {
+    await step('يوسف, 3 portions behind: «خطة اللحاق» has no «كمّل مع الحلقة» any more; an old «catch» choice still makes the 3 «فوّتها» (grey), no XP for them', async () => {
       await closeAll(y);
       await y.evaluate(() => window.A.V.go('home'));
       // round 35: the behind row is one row on the card; «كمّل مع الحلقة من النهارده» is in its sheet
@@ -304,13 +335,19 @@ const raceAll = async (p) => {
       await pics(y, 'youssef-behind-row', '.hero');
       const xp0 = await a.evaluate((u) => window.A.G.of(u).xp, yUid);
       await y.click('.hero .cu-row');
-      await y.waitForSelector('.sheet .cu .cu-with');
-      await y.click('.sheet .cu .cu-with');
-      await y.waitForSelector('.jsheet .js-o[data-k="catch"]');
-      const t = await y.textContent('.jsheet');
-      assert(/كمّل مع الحلقة من النهارده/.test(t) && /فوّتها/.test(t) && /من غير XP/.test(t), 'sheet: ' + t.replace(/\s+/g, ' '));
-      await pics(y, 'youssef-sheet', '.sheet');
-      await y.click('.jsheet .js-go');
+      await y.waitForSelector('.sheet .cu .cu-btns');
+      const t = (await y.textContent('.sheet .cu')).replace(/\s+/g, ' ');
+      // owner, 2026-12-10: nobody jumps to the circle's portion; the rest of the plan stays
+      assert(!(await y.$('.sheet .cu .cu-with')) && !/كمّل مع الحلقة/.test(t), '«كمّل مع الحلقة» in «خطة اللحاق»: ' + t);
+      assert(/اختار السرعة اللي تريحك/.test(t) && (await y.$('.sheet .cu .cu-step [data-act="read"]')) && (await y.$('.sheet .cu .cu-btns .btn.big[data-act="read"]')) && (await y.$('.sheet .cu .cu-mark')), 'the rest of «خطة اللحاق»: ' + t);
+      await pics(y, 'youssef-catchup-sheet', '.sheet');
+      await closeAll(y);
+      // an old choice («كمّل مع الحلقة», saved before 2026-12-10) stays honoured exactly
+      await y.evaluate(async (id) => {
+        const { D, S, G, U } = window.A;
+        const w = G.wirds(S.books.get(id))[4];
+        await D.saveProg(id, { from: { k: 'catch', w: w.id, n: w.n, at: U.nowIso() } });
+      }, bookId);
       await until(y, 'stored', (id) => ((window.A.D.prog(id) || {}).from || {}).k === 'catch', bookId);
       // round 59 (owner, 2026-12-10): the card names the portion holding his place when it is before portion 5 (the
       // circle's, now his current one), the portion of the page its button opens; «الورد ٥» once he is there
@@ -355,13 +392,13 @@ const raceAll = async (p) => {
       assert(/وردين فايتين/.test(foot) && /شجّع يوسف/.test(foot) && (foot.match(/يوسف/g) || []).length === 1, 'missed: ' + foot);
       const bh = await y.evaluate((id) => window.A.G.behind(window.A.S.books.get(id)).late.map((w) => w.n).join(), bookId);
       assert(bh === '3,4', 'his late portions: ' + bh);
-      // two late since the choice: not offered again yet
+      // late again: «خطة اللحاق» still never offers «كمّل مع الحلقة»
       await closeAll(y);
       await y.evaluate(() => window.A.V.go('home'));
       await y.waitForSelector('.hero .cu-row');
       await y.click('.hero .cu-row');
       await y.waitForSelector('.sheet .cu');
-      assert(!(await y.$('.sheet .cu .cu-with')), 'offered again with only 2 late since the choice');
+      assert(!(await y.$('.sheet .cu .cu-with')), '«كمّل مع الحلقة» offered');
       await closeAll(y);
     });
 
@@ -383,20 +420,21 @@ const raceAll = async (p) => {
       await pics(h, 'hoda-today-slow', '.hero');
     });
 
-    await step('Three languages: the grey marks and the sheet in English and فصحى', async () => {
+    await step('Three languages: the grey marks and her pace line in English and فصحى', async () => {
       const out = [];
       for (const lang of ['en', 'ar']) {
         await h.evaluate((l) => window.A.L.set(l), lang);
-        await h.evaluate((id) => window.A.V.joinSheet(id, 'join'), bookId);
-        await h.waitForSelector('.jsheet');
-        const t = (await h.textContent('.jsheet')).replace(/\s+/g, ' ');
-        out.push(t.slice(0, 80));
-        if (lang === 'en') assert(/Start with the circle at portion 5/.test(t) && /Before joining/.test(t) && /portions a day/.test(t), 'en: ' + t);
-        else assert(/ابدأ مع الحلقة من الورد ٥/.test(t) && /قبل الانضمام/.test(t), 'ar: ' + t);
-        if (lang === 'en') await pics(h, 'hoda-sheet-en', '.sheet');
         await closeAll(h);
+        await h.evaluate(() => window.A.V.render());
+        await h.waitForSelector('.hero .hi-slow');
+        const t = (await h.textContent('.hero .hi-slow')).replace(/\s+/g, ' ');
+        out.push(t.trim());
+        if (lang === 'en') assert(/portions a day/.test(t), 'en: ' + t);
+        else assert(/في اليوم فستلحق بهم/.test(t), 'ar: ' + t);
+        if (lang === 'en') await pics(h, 'hoda-today-en', '.hero');
         const pre = await h.evaluate(() => window.A.G.preText('pre') + ' / ' + window.A.G.preText('skip'));
         out.push(pre);
+        assert(lang === 'en' ? /Before joining/.test(pre) : /قبل الانضمام/.test(pre), lang + ' grey mark: ' + pre);
       }
       await h.evaluate(() => window.A.L.set('eg'));
       return out.join(' | ');
