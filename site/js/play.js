@@ -90,8 +90,9 @@
     const togo = nx ? L(` • فاضل <b>${L.num(nextNeed - pages)}</b> على ${nx[0]}`, ` • <b>${nextNeed - pages}</b> more to ${nx[0]}`, ` • بقي <b>${L.num(nextNeed - pages)}</b> على ${nx[0]}`) : '';
     const line = `<p class="emo-h">${L(`قريت ${cnt}`, `${cnt} read`, `قرأت ${cnt}`)}${togo}</p>`;
     const shut = P.CHARS.filter((c) => !isOpen(c));
+    // ui-text r3 (settings-r3-3): a short label over the locked grid says what its numbers are
     return `${line}<div class="emo emo-chars">${P.CHARS.filter(isOpen).map(tile).join('')}</div>
-      ${shut.length ? `<div class="emo emo-chars emo-locked">${shut.map(tile).join('')}</div>` : ''}`;
+      ${shut.length ? `<p class="emo-lh">${icon('lock')}${L('بتتفتح بالقراية', 'Open as you read', 'تُفتح بالقراءة')}</p><div class="emo emo-chars emo-locked">${shut.map(tile).join('')}</div>` : ''}`;
   };
   /* The marks to pick from when joining: the open characters. */
   V.firstMarks = () => P.CHARS.filter((c) => !c[1]).map((c) => c[0]);
