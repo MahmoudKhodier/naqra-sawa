@@ -271,6 +271,7 @@
     </div>`;
     V.sheet({
       title: `🌴 ${L('يوم إجازة', 'A day off', 'يوم إجازة')}`,
+      needs: () => Off.canBook(S.books.get(b.id) || b),
       html: html(),
       onMount: (body, api) =>
         body.addEventListener('click', (e) => {

@@ -195,7 +195,8 @@
 
   /* ---------- the sheet ---------- */
   V.rangeSheet = (b, preset = {}) => {
-    if (!V.canRange(b)) return;
+    if (!b) return;
+    if (!V.canRange(b)) return (+b.pages || 0) > 1 && D.canWrite() ? V.noRole() : undefined;
     const priv = D.isPrivate(b.id);
     const N = +b.pages;
     const s0 = startOf(b);
@@ -248,6 +249,7 @@
         <button type="button" class="ib round" data-rs="${id}" data-d="1" aria-label="${L('صفحة أكتر', 'One page later', 'صفحة أكثر')}">+</button></div></div>`;
     V.sheet({
       title: L('صفحات الكتاب', "The book's pages", 'صفحات الكتاب'),
+      needs: () => V.canRange(S.books.get(b.id) || (S.myBooks && S.myBooks.get(b.id)) || b),
       cls: 'rg-sheet',
       html: `<form id="rg-form" class="wp-form">
         <p class="rg-help">${icon('info')}<span>${L('الغلاف والمقدمة والفهرس اللي في الآخر مش من الأوراد', "The cover, the introduction and the contents at the end aren't portions", 'الغلاف والمقدمة والفهرس الذي في الآخر ليست من الأوراد')}</span></p>

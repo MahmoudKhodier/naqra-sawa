@@ -686,7 +686,9 @@
   }, true);
   document.addEventListener('pointerdown', () => kbd(false), true);
 
-  V.sheet = ({ title = '', html = '', cls = '', onMount, onData, wide = false, top = false, side = '' }) => {
+  /* needs: for a sheet that only works with a role (owner/admin/planner tools): a test that it still does. When my role
+     changes while it is open (V.roleCheck) and the test fails, the sheet closes with «مابقتش مشرف». */
+  V.sheet = ({ title = '', html = '', cls = '', onMount, onData, wide = false, top = false, side = '', needs = null }) => {
     const wrap = document.createElement('div');
     // top: drops down from the top (notifications); side 'l' | 'r': a panel down that side, the rest of the screen in view
     wrap.className = 'sheet-wrap' + (top ? ' top' : '') + (side ? ` side side-${side}` : '');
@@ -695,7 +697,7 @@
       <div class="sh-body">${html}</div></section>`;
     document.getElementById('layers').appendChild(wrap);
     const prevFocus = document.activeElement;
-    const api = { el: wrap.querySelector('.sheet'), body: wrap.querySelector('.sh-body'), onData, closed: false };
+    const api = { el: wrap.querySelector('.sheet'), body: wrap.querySelector('.sh-body'), onData, needs, closed: false };
     api.hist = V.histPush('sheet');
     api.close = () => {
       if (api.closed) return;
@@ -877,6 +879,33 @@
     for (const s of V.sheets) if (s.onData) try { s.onData(s.body, s); V.arFields(s.body); A.Lot && A.Lot.mount(s.body); } catch (e) { console.error(e); }
   }
   V.refreshSheets = refreshSheets;
+  /* My role changed while the app is open (P.onRoleChange in auth.js): menus built for the old role close, a sheet
+     whose `needs` no longer holds closes, the others redraw (onData); V.roleHooks drop what can't work any more (the
+     plan's «رجّعها»). Returns how many sheets closed. */
+  V.roleHooks = [];
+  V.roleCheck = () => {
+    let shut = 0;
+    for (const s of V.sheets.slice()) {
+      let ok = true;
+      if (s.menu) ok = false;
+      else if (s.needs) try { ok = !!s.needs(); } catch (e) { ok = false; }
+      if (!ok) {
+        s.close();
+        if (!s.menu) shut++;
+      }
+    }
+    for (const f of V.roleHooks) try { f(); } catch (e) { console.error(e); }
+    refreshSheets();
+    return shut;
+  };
+  /* A tap on a tool my role no longer allows: say why instead of doing nothing. */
+  V.noRole = () =>
+    U.toast(
+      S.lostRole
+        ? L('مابقتش مشرف — التعديل ده لصاحب الحلقة والمشرفين', 'You’re no longer an admin — this is for the owner and admins', 'لم تعد مشرفًا — هذا التعديل لصاحب الحلقة والمشرفين')
+        : L('التعديل ده لصاحب الحلقة والمشرفين', 'This is for the owner and admins', 'هذا التعديل لصاحب الحلقة والمشرفين'),
+      'warn',
+    );
 
   // cls: an extra class on the sheet, for a menu with its own layout (the book's ⋯: `.bk-menu`)
   V.menu = (items, title, cls) => {
@@ -887,13 +916,15 @@
       title: title || L('اختيارات', 'Options', 'خيارات'),
       html,
       cls: 'menu-sheet' + (cls ? ' ' + cls : ''),
-      onMount: (body, api) =>
+      onMount: (body, api) => {
+        api.menu = true; // its items were picked for my role when it opened (V.roleCheck closes it on a change)
         body.addEventListener('click', (e) => {
           const b = e.target.closest('[data-i]');
           if (!b) return;
           api.close();
           items[+b.dataset.i].fn();
-        }),
+        });
+      },
     });
   };
   /* A setting with several choices, as one small button showing the current one (the choices open as a menu):

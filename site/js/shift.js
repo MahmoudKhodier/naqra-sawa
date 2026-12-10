@@ -75,7 +75,8 @@
     return out;
   };
   V.freshStart = (b, k0) => {
-    if (!b || !V.canPlan(b)) return;
+    if (!b) return;
+    if (!V.canPlan(b)) return V.noRole();
     const ws0 = G.wirds(b).map((w) => Object.assign({}, w));
     if (!ws0.length) return;
     const today = U.today();
@@ -120,6 +121,7 @@
     };
     V.sheet({
       title: L('بداية جديدة للكتاب', 'A fresh start for the book', 'بداية جديدة للكتاب'),
+      needs: () => V.canPlan(S.books.get(b.id) || b),
       cls: 'fs-sheet',
       html: `<div class="fs"><div id="fs-body">${html()}</div>
         <button type="button" class="lnk sm fs-replan">${icon('layers')}${L('وصفحات أقل في الورد؟', 'Fewer pages a portion too?', 'وصفحات أقل في الورد؟')}</button>

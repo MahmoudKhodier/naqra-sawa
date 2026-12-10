@@ -716,6 +716,7 @@
     // c53-P10: the head is one row: which portion, its pages and its day (the page's pill)
     V.sheet({
       cls: 'ws-s',
+      needs: tools ? () => V.canPlan(S.books.get(b.id) || b) : null, // its plan tools go with my role
       title: `<span class="ws-hn">${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}</span> <span class="ws-pp">${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}</span> ${wsWhen(w, st, done)}`,
       html: `<div class="wsheet">
         <div class="ws-prog">${V.bar(seen / total, done ? 'jade' : 'lapis')}<small class="pcs">${progT}</small></div>
@@ -1433,7 +1434,7 @@
   // «يوم زيادة»: the portion takes one more reading day, the ones after move a day
   V.actions['wird-extend'] = async (a) => {
     const p = portionAt(a);
-    if (!p) return;
+    if (!p) return V.noRole();
     const cfg = G.bookOffCfg(p.b);
     const due = G.addWork(p.w.due, 1, cfg);
     const out = relayAfter(p.ws, p.k, due, 0, cfg);
@@ -1444,7 +1445,8 @@
   // «يوم تعويض بعده»: a reading day with no new pages after it, to catch up; the ones after move a day
   V.actions['wird-gap'] = async (a) => {
     const p = portionAt(a);
-    if (!p || p.k >= p.ws.length - 1) return;
+    if (!p) return V.noRole();
+    if (p.k >= p.ws.length - 1) return;
     const cfg = G.bookOffCfg(p.b);
     const out = relayAfter(p.ws, p.k, p.w.due, 1, cfg);
     const day = G.nextOn(U.addDays(p.w.due, 1), cfg);
@@ -1469,6 +1471,12 @@
   /* A change of the plan: saved, told to the circle (a line in the news, from col 'offs' with kind 'plan'),
      and for a minute «رجّعها» puts it back as it was. */
   let undoPlan = null;
+  // my role went while «رجّعها» was up: it couldn't work any more, so it goes (the toast too)
+  V.roleHooks.push(() => {
+    if (!undoPlan || V.canPlan(S.books.get(undoPlan.b))) return;
+    undoPlan = null;
+    U.toastDrop((html) => html.includes('data-act="plan-undo"'));
+  });
   // a plan as a string that doesn't depend on key order (the server's jsonb hands keys back in its own order)
   const planKey = (ws) => {
     const norm = (x) => (Array.isArray(x) ? x.map(norm) : x && typeof x === 'object' ? Object.keys(x).sort().reduce((o, k) => ((o[k] = norm(x[k])), o), {}) : x);
@@ -1594,12 +1602,14 @@
   // difference goes, as with any change of pages)
   V.actions['wird-chend'] = (a) => {
     const p = portionAt(a);
-    const ch = p && chapterEndFor(p.b, p.ws, p.k);
+    if (!p) return V.noRole();
+    const ch = chapterEndFor(p.b, p.ws, p.k);
     if (ch) V.wirdPages(p.b, p.k, { to: ch.to });
   };
   V.actions['wird-replan'] = (a) => {
     const p = portionAt(a);
-    if (p) V.replan(p.b, p.k);
+    if (!p) return V.noRole();
+    V.replan(p.b, p.k);
   };
   V.replan = (b, k, preset = {}) => {
     const ws0 = G.wirds(b);
@@ -1624,6 +1634,7 @@
     };
     V.sheet({
       title: L(`قسّم الأوراد من الورد ${L.num(ws0[k].n)}`, `Re-split from portion ${ws0[k].n}`, `أعد تقسيم الأوراد من الورد ${L.num(ws0[k].n)}`),
+      needs: () => V.canPlan(S.books.get(b.id) || b),
       html: `<form id="rp-form" class="wp-form"><div id="rp-body">${html()}</div><div class="row-btns end"><button class="btn big">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
       onMount: (body, api) => {
         const redraw = () => (body.querySelector('#rp-body').innerHTML = html());
@@ -1663,7 +1674,8 @@
   /* A portion's pages, from its sheet or the reader's menu (preset: {to} = end it on that page). */
   V.wirdPages = (b, k, preset = {}) => {
     const ws0 = b ? G.wirds(b) : [];
-    if (!ws0[k] || !V.canPlan(b)) return;
+    if (!ws0[k]) return;
+    if (!V.canPlan(b)) return V.noRole();
     // (the first portion's start is the book's start: «صفحات الكتاب» moves it, so here it stays inside the range)
     const F0 = G.span(b).set ? G.span(b).from : 1;
     // the last portion may grow up to the book's own end (G.span: never into the indexes after it)
@@ -1749,6 +1761,7 @@
     };
     V.sheet({
       title: L(`صفحات الورد ${L.num(ws0[k].n)}`, `Pages of portion ${ws0[k].n}`),
+      needs: () => V.canPlan(S.books.get(b.id) || b),
       html: `<form id="wp-form" class="wp-form"><div id="wp-body">${html()}</div>
         <div class="row-btns end"><button class="btn big">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
       onMount: (body, api) => {

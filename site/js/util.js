@@ -455,6 +455,16 @@
     }
   };
 
+  /* Take a message off the screen (and out of the line) when what it offers can't work any more (the plan's «رجّعها»
+     after my role went). */
+  U.toastDrop = (test) => {
+    for (let i = toastQ.length - 1; i >= 0; i--) if (test(toastQ[i].html)) toastQ.splice(i, 1);
+    if (toastOn && !toastOn.done && test(toastOn.html)) {
+      toastOn.cut = true;
+      toastOn.end();
+    }
+  };
+
   /* While the circle loads: the outline of the home screen in soft grey instead of a spinner. */
   U.skeleton = (label) => `<div class="skel" role="status" aria-busy="true">
       <div class="sk-hud"><i class="sk-av"></i><span><i class="sk-l w60"></i><i class="sk-l w35"></i></span></div>

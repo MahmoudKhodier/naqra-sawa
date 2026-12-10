@@ -400,9 +400,24 @@
     const cur = circles.find((c) => c.id === U.store.get('circle', null)) || circles[0];
     U.store.set('circle', cur.id);
     A.CIRCLE = cur;
+    // My role as the server says (each fetch of members, the live channel). Only a change while the app knows my
+    // role says something: «بقيت مشرف في ⁨الحلقة⁩» / «مابقتش مشرف»; what my old role opened closes or redraws
+    // (V.roleCheck), and a tap on a tool I lost says why (V.noRole).
     P.onRoleChange = (role) => {
+      const was = S.meInfo ? (S.isOwner ? 'owner' : S.canEdit ? 'admin' : 'member') : '';
       S.isOwner = role === 'owner';
       S.canEdit = role === 'owner' || role === 'admin';
+      if (was && was !== role) {
+        const cn = `\u2068${esc((P.circle && P.circle().name) || cur.name || '')}\u2069`;
+        if (role === 'admin' && was === 'member') {
+          S.lostRole = false;
+          U.toast(L(`بقيت مشرف في ${cn}`, `You're now an admin in ${cn}`, `صرت مشرفًا في ${cn}`), 'gold');
+        } else if (role === 'member') {
+          S.lostRole = true;
+          U.toast(L('مابقتش مشرف', "You're no longer an admin", 'لم تعد مشرفًا'), 'warn');
+        }
+        if (V.roleCheck) V.roleCheck();
+      }
       D.bump();
     };
     P.onKicked = () => {

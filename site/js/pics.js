@@ -761,7 +761,7 @@
     return null;
   };
   Pics.move = (p, done) => {
-    if (!Pics.canMove(p)) return;
+    if (!Pics.canMove(p)) return V.noRole();
     Pics.placeSheet(p.b, p.ch || (p.pl && p.pl.k === 'w' ? p.pl.wid : ''), p.pl || { k: 'book' }, (pl) => {
       if (JSON.stringify(pl) === JSON.stringify(p.pl || { k: 'book' })) return;
       if (A.Use) A.Use.hit('pic.move');
@@ -776,7 +776,7 @@
   // pin / unpin change only `pin`, on the row as the server has it (a merge: a viewer opened before someone moved the
   // picture never writes its old place back); unpinned = null
   Pics.pin = (p, done) => {
-    if (!Pics.canPin(p)) return Promise.resolve(null);
+    if (!Pics.canPin(p)) return (V.noRole(), Promise.resolve(null));
     if (A.Use) A.Use.hit('pic.pin'); // pin or unpin
     const pin = p.pin ? null : U.nowIso();
     return D.update(docPath(p), { pin })
