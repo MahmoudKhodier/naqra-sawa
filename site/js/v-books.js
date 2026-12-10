@@ -1961,8 +1961,10 @@
         } catch (e) {}
         pdf.destroy().catch(() => {});
         const same = sizes.every((s) => s[0] === sizes[0][0] && s[1] === sizes[0][1]);
-        const t = (meta && meta.info && meta.info.Title) || '';
-        const au = (meta && meta.info && meta.info.Author) || '';
+        // the file's details without control characters (a NUL there would fail the save, see R.outlineOf)
+        const ctl = (x) => String(x || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+        const t = ctl(meta && meta.info && meta.info.Title);
+        const au = ctl(meta && meta.info && meta.info.Author);
         const metaTitle = t && t.length > 2 && !/^untitled|microsoft|\.(docx?|indd)/i.test(t) ? t : '';
         let title = pre.title || metaTitle || cleanFileName(file.name);
         let guessAuthor = '';

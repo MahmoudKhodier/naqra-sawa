@@ -5582,7 +5582,9 @@
           if (typeof dest === 'string') dest = await pdf.getDestination(dest);
           if (Array.isArray(dest) && dest[0] != null) p = typeof dest[0] === 'number' ? dest[0] + 1 : (await pdf.getPageIndex(dest[0])) + 1;
         } catch (e) {}
-        const t = String(it.title || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+        // a PDF's outline can pad a title with NUL and other control characters; the server refuses a NUL in a saved
+        // book (owner, 2026-12-10: «الفكر المنهجي عند المحدثين» would not add, with an «check your connection» toast)
+        const t = String(it.title || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
         if (t && p) out.push({ t, p: p + offset, d });
         if (d < 2 && it.items && it.items.length) await walk(it.items, d + 1);
       }
