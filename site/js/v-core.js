@@ -2043,9 +2043,11 @@
             const who = !h.length ? '' : x.got
               ? `<span class="bd-who" title="${esc(names)}">${faces}<small>${whoT}</small></span>`
               : `<span class="bd-who bd-who-end" title="${esc(names)}">${h.slice(0, 2).map((u) => D.avatar(u, 'xs')).join('')}<small>${whoT}</small></span>`;
+            // ui-text r4 (me-r4-1): the level being worked on says where I am beside its bar («٢٠ من ٣٠ يوم»), the
+            // later ones their goal only; the faces and name stay together at the title row's end
             return `<li class="${x.got ? 'got' : ''}">${V.badgeIcon(x.b, x.got, 'sm')}
               <div><span class="bd-name"><b>${esc(L(...x.b.t))}</b><i class="bd-tier t${x.b.tier || 1}">${V.tierName(x.b.tier)}</i>${x.got ? `<small class="jade-t bd-ok">${icon('check')}${L('اتفتح', 'Earned', 'مفتوح')}</small>` : who}</span>
-                ${x.got ? '' : `<div class="bd-prog">${V.bar(x.v / x.b.n, 'gold')}<small>${amount(x.b.n)}</small></div>`}
+                ${x.got ? '' : `<div class="bd-prog">${V.bar(x.v / x.b.n, 'gold')}<small>${x === next ? L(`${L.num(x.v || 0)} من ${amount(x.b.n)}`, `${x.v || 0} of ${amount(x.b.n)}`) : amount(x.b.n)}</small></div>`}
                 ${x.got ? who : ''}
               </div></li>`;
           })
