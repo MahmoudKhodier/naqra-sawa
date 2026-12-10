@@ -4214,7 +4214,7 @@
     const to = counted.length ? counted[counted.length - 1] : st.cur;
     A.V.sheet({
       title: L('شيل من المقروء', 'Remove from pages read', 'أزل من المقروء'),
-      html: `<form class="form" id="uc-form"><p class="muted">${L('هتتشال الصفحات دي بس، والباقي زي ما هو.', 'Only these pages come off; the rest stays.', 'تُزال هذه الصفحات فقط، ويبقى الباقي كما هو.')}</p>
+      html: `<form class="form" id="uc-form">
         <div class="grid2"><div><label for="uc-from">${L('من صفحة', 'From page')}</label><input id="uc-from" type="number" min="1" max="${st.N}" value="${from}"></div>
         <div><label for="uc-to">${L('لحد صفحة', 'To page', 'إلى صفحة')}</label><input id="uc-to" type="number" min="1" max="${st.N}" value="${to}"></div></div>
         <div class="row-btns end"><button class="btn">${U.icon('check')}${L('شيلها', 'Remove', 'أزلها')}</button></div></form>`,
