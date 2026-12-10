@@ -58,8 +58,9 @@
   // characters whose animation is mostly far away and tiny (the bee flies off): a still frame where they're big
   // (and the ones that are gone for part of their loop: eaten, vanished, flown off or burnt to ash; the dolphin
   // dives out and the shark is mostly fins; the bat's loop is three parts with a fraction of a frame between them,
-  // where its tile was caught empty)
-  const STILL = { '1f41d': 300, '1f369': 10, '1f355': 60, '1f308': 60, '1f366': 118, '1f344': 10, '1f6f8': 40, '1f4da': 90, '1f409': 70, '1f426_200d_1f525': 40, '1f42c': 44, '1f988': 70, '1f987': 10 };
+  // where its tile was caught empty; the ghost spins small and sideways for half its loop, a pale blob on the tile:
+  // settings-fix-4 holds it at rest, whole and upright)
+  const STILL = { '1f41d': 300, '1f369': 10, '1f355': 60, '1f308': 60, '1f366': 118, '1f344': 10, '1f6f8': 40, '1f4da': 90, '1f409': 70, '1f426_200d_1f525': 40, '1f42c': 44, '1f988': 70, '1f987': 10, '1f47b': 100 };
   P.stillOf = (e) => STILL[codeOf(e)] || 0; // the join screen's tiles too
   // a locked tile's pages, without a thousands mark («١٠٠٠», never «١,٠٠٠»): the tile and the line a tap on it shows
   const lockN = (n) => L.num(n, { useGrouping: false });
