@@ -4757,6 +4757,9 @@ button.wm-c:hover { border-color: var(--line); }
 .rd-foffer { position: absolute; z-index: 7; left: 50%; top: calc(70px + env(safe-area-inset-top, 0px)); transform: translate(-50%, -8px); opacity: 0; transition: opacity .25s, transform .25s; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px; padding: 10px 12px 6px; width: min(440px, calc(100vw - 24px)); background: var(--card); color: var(--ink); border-radius: 18px; box-shadow: var(--shadow-lg); border: 1.5px solid color-mix(in srgb, var(--lapis) 45%, transparent); }
 .rf-form .rf-lens { margin-top: 4px; }
 .rf-form .rf-lens .chip { font-variant-numeric: tabular-nums; }
+/* «قعدة تركيز»: the minute chips are full 44px targets, 8px apart (reader-r4-9; they were about 35px) */
+.rf-form .rf-lens { gap: 8px; }
+.rf-form .rf-lens .chip { min-height: 44px; min-width: 46px; justify-content: center; }
 .rf-sum .row-btns { width: 100%; max-width: 420px; }
 .rf-sum .row-btns .btn { flex: 1 1 auto; }
 .rf-goal { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--ink2); margin: 0; }
