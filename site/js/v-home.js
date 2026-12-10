@@ -688,7 +688,8 @@
     // the book is read whole (as «الكتاب كله», today-r2-4)
     const full = meF >= 1 || !!(D.prog(b.id) || {}).finished;
     const cap = withCircle ? `<span class="wb-cap" aria-hidden="true"><small>${icon('check')}${L('مع الحلقة', 'With the circle', 'مع الحلقة')}</small></span>` : '';
-    const chip = pct ? `<span class="pct-chip">${L.num(pct)}${L.isAr() ? '٪' : '%'}</span>` : '';
+    // today-r4-1: the chip names its measure («٤٥٪ من الكتاب»): bare, it read as the portion's or the circle's ٪
+    const chip = pct ? `<span class="pct-chip">${L(`${L.num(pct)}٪ من الكتاب`, `${pct}% of the book`, `${L.num(pct)}٪ من الكتاب`)}</span>` : '';
     return `<button class="wbar${full ? ' full' : ''}" data-go="book-${esc(b.id)}" aria-label="${label}">
       <span class="wb-row"><span class="wb-track" aria-hidden="true"><i class="wb-fill" style="width:${M}%"></i>${others}<b class="wb-me" style="--x:${M}%">${D.avatar(S.me, 'xs')}</b></span></span>
       ${cap || chip ? `<span class="wb-foot">${cap}${chip}</span>` : ''}

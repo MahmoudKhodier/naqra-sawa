@@ -212,7 +212,7 @@ const askSheet = (p) => p.$('.sheet-wrap .out-q');
       await a.evaluate(() => window.A.V.go('home'));
       await a.waitForSelector('.hero .pct-chip');
       const chip = await txt(a, '.hero .pct-chip');
-      assert(chip === '٢٥٪', 'chip: ' + chip);
+      assert(chip === '٢٥٪ من الكتاب', 'chip: ' + chip);
       // the status line counts pages read outside: portion 3 (9–12) has 2 left
       const st = await txt(a, '.hero .hi-st');
       assert(/فاضل صفحتين|فاضل ٢ صفحة/.test(st), 'status: ' + st);
