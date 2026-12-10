@@ -6176,6 +6176,9 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 /* me-r2-7: a shelf book's sheet: my own rating under the title is the sheet's largest stars (18px), not the smallest
    (14px under friends' 16px) */
 .sd .sd-info > .stars { font-size: 18px; gap: 2px; margin-top: 2px; }
+/* me-r2-11: in dark, a day with no reading keeps a visible 2px stub on the chart's base (it melted into the line) */
+:root[data-theme="dark"] .mst-bar.zero:not(.on) i { background: color-mix(in srgb, var(--ink3) 60%, var(--card)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mst-bar.zero:not(.on) i { background: color-mix(in srgb, var(--ink3) 60%, var(--card)); } }
 /* today-o-1 (owner): the quests sheet's top row: «مهام النهارده» with its yellow «٢ من ٣» pill, then the quiet
    «بتتجدد بعد ١٤ ساعة» beside ✕ (moved there by questsHead in v-home.js); the card's own header row is not shown */
 .sh-body > .card.quests > header { display: none; }
