@@ -784,6 +784,25 @@ const viewerMenu = async (p) => {
       return `${open.length} open + ${locked.length} locked; inbox «${line.trim().slice(0, 60)}»`;
     });
 
+    await step('back-where: a book page opened from the circle news («كل صور الكتاب») says «‹ الحلقة» and goes back to the news', async () => {
+      await closeAll(b);
+      await b.evaluate(() => window.A.V.go('circle', { seg: 'news' }));
+      await b.waitForSelector('#news-list .ncard.k-pic:not(.locked) .picc-all', { timeout: 15000 });
+      await b.evaluate(() => document.querySelector('#news-list .ncard.k-pic:not(.locked) .picc-all').scrollIntoView({ block: 'center' }));
+      await b.click('#news-list .ncard.k-pic:not(.locked) .picc-all');
+      await until(b, 'the book\'s «الصور»', (x) => window.A.V.state.route === 'book-' + x && (window.A.V.state.opts || {}).tab === 'pics' && !!document.querySelector('#screen .bp-bar > .back'), bid);
+      const k = await b.$eval('#screen .bp-bar > .back', (e) => ({ t: e.textContent.replace(/\s+/g, ' ').trim(), act: e.dataset.act || '' }));
+      assert(k.t === 'الحلقة' && k.act === 'back-to', 'the pill: ' + JSON.stringify(k));
+      // a tab changed on the book page is the same screen: back still goes to the news
+      await b.click('#screen .bookpage nav.tabs [data-tab="notes"]');
+      await T(300);
+      await b.click('#screen .bp-bar > .back');
+      await until(b, 'back on the news', () => window.A.V.state.route === 'circle' && !!document.querySelector('#news-list'));
+      const seg = await b.evaluate(() => (window.A.V.state.opts || {}).seg || '');
+      assert(seg === 'news', 'segment: ' + seg);
+      return '«‹ ' + k.t + '» → the news';
+    });
+
     await step('The PDF report: «الصور المتثبتة» with the pinned picture drawn, its caption and place (pages drawn to pictures)', async () => {
       await closeAll(a);
       await a.evaluate((x) => window.A.V.exportSheet({ b: x }), bid);

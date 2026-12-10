@@ -324,6 +324,69 @@ async function pic(p, name, sel) {
       await pic(a, 'two-books');
     });
 
+    await step('back-where: the book page\'s back pill names where I came from and goes back there: «اليوم» (card, bar) → «‹ اليوم»; a friend from it → «‹ the book» → the book still says «‹ اليوم»; «كتبنا» → «‹ كتبنا»; a fresh load on the book → «‹ كتبنا»', async () => {
+      const back = () => a.evaluate(() => {
+        const e = document.querySelector('#screen .bp-bar > .back, #screen .profile > .back');
+        return e ? { t: e.textContent.replace(/\s+/g, ' ').trim(), act: e.dataset.act || '', go: e.dataset.go || '', h: Math.round(e.getBoundingClientRect().height) } : null;
+      });
+      const onBook = (id) => until(a, 'the book page', (x) => window.A.V.state.route === 'book-' + x && !!document.querySelector('#screen .bp-bar > .back'), id);
+      // «اليوم» → the main card's cover → the book; its pill says «اليوم» and goes back there
+      await home(a);
+      await a.click('.hero .hero-cover');
+      await onBook(B1);
+      let k = await back();
+      assert(k && k.t === 'اليوم' && k.act === 'back-to' && k.h >= 44, 'from Today: ' + JSON.stringify(k));
+      await pic(a, 'back-where-from-today', '.bp-bar');
+      await a.click('#screen .bp-bar > .back');
+      await until(a, 'back on Today', () => window.A.V.state.route === 'home' && !!document.querySelector('#screen .home .hero'));
+      assert(await a.$(`.hb-tab.on[data-b="${B1}"]`), 'Today lost its book');
+      // the whole-book bar too; then a friend's profile from the book names the book, and the book still names «اليوم»
+      await a.click('.hero .wbar');
+      await onBook(B1);
+      assert((await back()).t === 'اليوم', 'from the bar: ' + JSON.stringify(await back()));
+      const t1 = await a.evaluate((id) => window.A.S.books.get(id).title, B1);
+      await a.evaluate(() => window.A.V.go('me', { uid: [...window.A.S.members.keys()].find((u) => u !== window.A.S.me) }));
+      await a.waitForSelector('#screen .profile > .back');
+      k = await back();
+      assert(k.t === t1 && k.act === 'back-to', 'a friend from the book: ' + JSON.stringify(k));
+      await a.click('#screen .profile > .back');
+      await onBook(B1);
+      assert((await back()).t === 'اليوم', 'the book after the friend: ' + JSON.stringify(await back()));
+      await a.click('#screen .bp-bar > .back');
+      await until(a, 'back on Today again', () => window.A.V.state.route === 'home');
+      // «كتبنا» → a book → «‹ كتبنا» → «كتبنا» (the book page is not left on the way back)
+      await a.click('#nav [data-go="books"]');
+      await a.waitForSelector(`#screen [data-go="book-${B1}"]`);
+      await a.click(`#screen [data-go="book-${B1}"]`);
+      await onBook(B1);
+      k = await back();
+      assert(k.t === 'كتبنا' && k.act === 'back-to', 'from «كتبنا»: ' + JSON.stringify(k));
+      await a.click('#screen .bp-bar > .back');
+      await until(a, 'back on «كتبنا»', () => window.A.V.state.route === 'books');
+      const tr = await a.evaluate(() => window.A.V.trail.map((x) => x.route));
+      assert(!tr.some((r) => r.startsWith('book-')), 'the book page stayed in the trail: ' + tr.join());
+      // English names the screen too
+      await a.evaluate(() => window.A.L.set('en'));
+      await a.evaluate(() => window.A.V.go('home'));
+      await a.waitForSelector('#screen .home .hero');
+      await a.click('.hero .hero-cover');
+      await onBook(B1);
+      assert((await back()).t === 'Today', 'English: ' + JSON.stringify(await back()));
+      await a.evaluate(() => window.A.L.set('eg'));
+      // a fresh start on the book's route: nowhere known to go back to → «كتبنا», as before
+      await a.evaluate((id) => { location.hash = '#book-' + id; }, B1);
+      await a.reload();
+      await a.waitForSelector('.shell #screen', { timeout: 20000 });
+      await a.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
+      await onBook(B1);
+      k = await back();
+      assert(k.t === 'كتبنا' && k.act === 'back-to', 'a fresh load: ' + JSON.stringify(k));
+      await a.click('#screen .bp-bar > .back');
+      await until(a, '«كتبنا» after a fresh load', () => window.A.V.state.route === 'books');
+      await home(a);
+      return 'اليوم / the book / كتبنا / Today / fresh load → كتبنا';
+    });
+
     await step('Private books: one in progress joins the strip with a lock; one not started and one finished do not', async () => {
       [P1, P2] = await a.evaluate(async () => {
         const { D, U } = window.A;
