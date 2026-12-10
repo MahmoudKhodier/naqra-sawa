@@ -155,14 +155,13 @@
       ${mineSec ? `<div class="shelf-bar">${pill}${mineSec}</div>` : sum}
       <nav class="tabs" role="tablist">${Object.entries(STATUS).filter(([k]) => k !== 'dnf' || counts.dnf || tab === 'dnf').map(([k, t]) => `<button role="tab" class="tab${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-act="shelf-tab" data-st="${k}" data-uid="${esc(uid)}"><span>${L(...t)}</span>${counts[k] > 1 ? `<small>${L.num(counts[k])}</small>` : ''}</button>`).join('')}</nav>
       ${list.length ? shelfRows(list, { shown, sort, tab, tools: tools + active + listRow }) : `${tools}${active}${listRow}`}
-      ${list.length ? '' : q || nFilters ? V.empty(L('مفيش كتاب كده', 'No book matches', 'لا يوجد كتاب مطابق'), '') : emptyShelf(tab === 'read' ? L('الرف فاضي', 'This shelf is empty', 'الرف فارغ') : L('لسه فاضي', 'Nothing here yet', 'لا شيء بعد'), mine && D.canWrite() && tab === 'read' ? `<p class="sh-empty-l">${L('كل كتاب تخلّصه يتحط هنا على الرف', 'Every book you finish goes on this shelf', 'كل كتاب تُنهيه يوضع هنا على الرف')}</p><div class="shelf-empty-acts"><button class="btn" data-act="bulk-shelf">${icon('plus')}${L('ضيف كتب قريتها', 'Add books you have read', 'أضف كتبًا قرأتها')}</button><button class="btn ghost" data-act="import-shelf">${L('استورد من Goodreads', 'Import from Goodreads', 'استورد من Goodreads')}</button></div>` : '')}
+      ${list.length ? '' : q || nFilters ? V.empty(L('مفيش كتاب كده', 'No book matches', 'لا يوجد كتاب مطابق'), '') : emptyShelf(tab === 'read' ? L('الرف فاضي', 'This shelf is empty', 'الرف فارغ') : L('لسه فاضي', 'Nothing here yet', 'لا شيء بعد'), mine && D.canWrite() && tab === 'read' ? `<div class="shelf-empty-acts"><button class="btn" data-act="bulk-shelf">${icon('plus')}${L('ضيف كتب قريتها', 'Add books you have read', 'أضف كتبًا قرأتها')}</button><button class="btn ghost" data-act="import-shelf">${L('استورد من Goodreads', 'Import from Goodreads', 'استورد من Goodreads')}</button></div>` : '')}
     </div>`;
   };
 
   /* An empty tab: the shelf itself, empty (the same edged card and wooden board as a full one) with three dashed
      places for books, the first with the book glyph of «كتبنا»'s empty cover; then its name and the ways to fill it
      (a pale grey star read as "disabled", shelf-r7-10). */
-  /* ui-text r4 (me-r4-5): my own empty «قريته» says what the shelf is for in one quiet line under its name */
   const emptyShelf = (title, acts) => `<div class="empty sh-empty"><div class="sh-ghost" aria-hidden="true"><i class="sg-bk">${icon('book')}</i><i></i><i></i></div><b>${title}</b>${acts}</div>`;
 
   /* One row: cover, title, the author alone (the date is a pill in the book's sheet, shelf-r3-6), ↻ for a book read
