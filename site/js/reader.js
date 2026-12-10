@@ -5736,7 +5736,7 @@
     pop.querySelector('.rf-state').textContent = f.paused
       ? L('متوقفة مؤقتًا', 'Paused', 'متوقفة مؤقتًا')
       : f.idle
-        ? L('الوقت مستنيك لحد ما ترجع تقرا', 'The clock waits until you read again', 'ينتظرك الوقت حتى تعود إلى القراءة')
+        ? L('واقف لحد ما تقرا', 'Waiting till you read', 'متوقف حتى تقرأ')
         : L('فاضل', 'left', 'المتبقي');
     pop.querySelector('.rf-meta').innerHTML = `${U.icon('scroll')}<span>${f.goal ? L(`${L.num(f.pages)} من ${L.count(f.goal, 'page')}`, `${f.pages} of ${f.goal} pages`) : L(`${L.count(f.pages, 'page')} في القعدة دي`, `${f.pages} page${f.pages === 1 ? '' : 's'} this session`, `${L.count(f.pages, 'page')} في هذه الجلسة`)}</span>`;
     const btns = pop.querySelector('.rf-btns');
