@@ -88,10 +88,10 @@
     const qn = arNorm(q);
     if (!qn) return '';
     // books-r3-1 (judges): in the list's order (reading, the circle's other books, up next, finished) and the list's
-    // compact rows; a reading card keeps its author only when the author is what matched (the title didn't)
+    // compact rows
     const rank = (b) => (isOther(b) ? 1 : { reading: 0, planned: 2, done: 3 }[b.status || 'reading'] ?? 2);
     const books = all.filter((b) => arNorm(`${b.title || ''} ${b.author || ''}`).includes(qn)).sort((x, y) => rank(x) - rank(y));
-    const byAu = (b) => !arNorm(b.title || '').includes(qn);
+    // books-r4-1 (judges): every book result keeps its one-line author (the box finds authors too)
     const groups = [];
     let n = 0;
     for (const b of all) {
@@ -107,7 +107,7 @@
         .join('')}</section>`);
     }
     if (!books.length && !groups.length) return `<p class="muted lib-none">${L(`مالقيتش كتاب ولا فصل فيه «${esc(q)}».`, `No book or chapter matches «${esc(q)}».`, `لم أجد كتابًا ولا فصلًا فيه «${esc(q)}».`)}</p>`;
-    return `${books.length ? `<section class="lib-sec"><h2>${L('كتب', 'Books', 'كتب')}${books.length > 1 ? ` <small class="cnt">${L.num(books.length)}</small>` : ''}</h2><div class="rcards">${books.map((b) => (isOther(b) ? otherRow(b) : (b.status || 'reading') === 'reading' ? rcard(b, true, byAu(b)) : tile(b))).join('')}</div></section>` : ''}
+    return `${books.length ? `<section class="lib-sec"><h2>${L('كتب', 'Books', 'كتب')}${books.length > 1 ? ` <small class="cnt">${L.num(books.length)}</small>` : ''}</h2><div class="rcards">${books.map((b) => (isOther(b) ? otherRow(b) : (b.status || 'reading') === 'reading' ? rcard(b, true, true) : tile(b))).join('')}</div></section>` : ''}
       ${groups.length ? `<section class="lib-sec"><h2>${L('في الفهارس', 'In the contents', 'في الفهارس')} <small class="cnt">${L.num(n)}</small></h2>${groups.join('')}</section>` : ''}`;
   }
   document.addEventListener('input', (e) => {
