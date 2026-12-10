@@ -522,9 +522,12 @@
       // `last` forward only by reading or my hand; older apps don't write it (their `last` alone never moves a hand
       // place; they still write the place itself).
       // Reading sent from the outbox carries the time it was read (`patch.lastAt`), not the time it was sent.
-      const lastAt = (+body.last || 0) > (+cur.last || 0) ? (p.lastAt && p.lastAt < body.updatedAt ? p.lastAt : body.updatedAt) : cur.lastAt;
+      // `patch.lastRead`: `last` brought down to where I read from a place by hand it was dragged past (the reader's
+      // `down`): that is reading too, so it is stamped though `last` went down.
+      const lastAt = (+body.last || 0) > (+cur.last || 0) || p.lastRead ? (p.lastAt && p.lastAt < body.updatedAt ? p.lastAt : body.updatedAt) : cur.lastAt;
       if (lastAt) body.lastAt = lastAt;
       else delete body.lastAt;
+      delete body.lastRead;
       delete body.id;
       const ref = S.db.doc(path);
       if (!ref.mergeProg) return ref.set(body);
@@ -564,6 +567,7 @@
         for (const p of e.seen || []) if (!m.seen.includes(p)) m.seen.push(p);
         m.last = e.mv && e.last ? e.last : Math.max(m.last || 0, e.last || 0); // a move by hand: as it is
         if (e.mv) m.mv = 1;
+        if (e.mv && e.last) for (const f of ['dn', 'la']) { if (e[f]) m[f] = e[f]; else delete m[f]; } // that move's times
         if (e.at && ((e.seen && e.seen.length) || e.last)) m.at = e.at; // the newest reading in it (not a time-only save)
         m.n = (m.n || 0) + (e.n || 0);
         m.secs = (m.secs || 0) + (e.secs || 0);
@@ -586,6 +590,8 @@
       if (kept && m.at) e.at = m.at;
       if (e.mv || (!e.last && m.mv)) e.mv = 1;
       else delete e.mv;
+      // the move kept is the older entry's: so are its place's time (`dn`) and its own time for `lastAt` (`la`)
+      if (kept) for (const f of ['dn', 'la']) { if (m[f]) e[f] = m[f]; else delete e[f]; }
     }
     list.push(Object.assign({ day, at: U.nowIso() }, e)); // `at`: G.place, reading after a place put by hand (round 59)
     if (list.length > 300) list = [list[0], ...obxFold(list.slice(1))]; // the first may be on its way: left as it is
@@ -630,8 +636,15 @@
       if ((e.seen && e.seen.length) || e.last) {
         // read on this phone today: "now" for V.autoDone even when sent before it looks (full points)
         if (e.seen && e.seen.length && (!e.day || e.day >= U.today()) && A.V && A.V.readNow) A.V.readNow(e.b, e.seen);
-        // a move by hand (mv) is kept as it is, back too; otherwise the furthest
-        await D.saveProg(e.b, (c) => Object.assign({ seen: U.rangesAdd(c.seen, e.seen || []), last: e.mv && e.last ? e.last : Math.max(c.last || 1, e.last || 0) }, e.at ? { lastAt: e.at } : {}));
+        // a move by hand (mv) is kept as it is, back too; otherwise the furthest. `dn`: `last` brought down to where I
+        // read from a dragged place by hand (round 59), as a move only while nothing moved `last` on after that place
+        // (`lastAt` newer than `dn`), and stamped as reading. `la`: a hand move's own time for `lastAt`
+        await D.saveProg(e.b, (c) => {
+          const dn = !!e.dn && !(String(c.lastAt || '') > e.dn);
+          const mv = e.mv && e.last && (!e.dn || dn);
+          const at = e.la || e.at;
+          return Object.assign({ seen: U.rangesAdd(c.seen, e.seen || []), last: mv ? e.last : Math.max(c.last || 1, e.last || 0) }, at ? { lastAt: at } : {}, dn && mv ? { lastRead: 1 } : {});
+        });
         // read the box again: reading that came in while that was saving is only there (only ever added after the first)
         list = U.store.get(key, []);
         if (list[0]) (list[0].seen = []), (list[0].last = 0);
