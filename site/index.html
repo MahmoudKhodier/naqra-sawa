@@ -3375,6 +3375,11 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .ts .ti > small { align-self: end; }
 .ts-g.sad .ts-h { color: var(--gold-t); }
 @media (max-height: 720px) { .ts .ti { height: 96px; } }
+/* circle-r4-4: a partial row starts at the start edge, as the pranks' rows do (the second «حاجات حلوة» row was
+   centred); the character's stage 88px and the balance 4px under it (a tall blank band sat between them) */
+.ts .throw-items { justify-content: flex-start; }
+@media (min-height: 721px) { .ts .ts-to .pl-st { width: 88px; height: 88px; } }
+.ts > .ts-to + p { margin-top: -6px; }
 .playc :is(.throw-items, .throw-friends.many) { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); }
 [dir="rtl"] .playc :is(.throw-items, .throw-friends.many) { -webkit-mask-image: linear-gradient(to left, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); mask-image: linear-gradient(to left, transparent, #000 var(--fade-s), #000 calc(100% - var(--fade-e)), transparent); }
 @supports (animation-timeline: scroll()) { .playc :is(.throw-items, .throw-friends.many) { animation: x-fade linear both; animation-timeline: scroll(self inline); } }

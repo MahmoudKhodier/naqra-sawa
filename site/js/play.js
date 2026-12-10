@@ -575,7 +575,8 @@
     // character is happy) first, then the pranks (it is sad); they ran together as one wall of 25
     const group = (mood, title) => `<section class="ts-g ${mood}"><h4 class="ts-h">${title}</h4><div class="throw-items">${P.ITEMS.filter((x) => x[4] === mood).map(tile).join('')}</div></section>`;
     const api = V.sheet({
-      title: L(`ارمي حاجة على ${esc(D.name(to))}`, `Throw something at ${esc(D.name(to))}`, `ارمِ شيئًا على ${esc(D.name(to))}`),
+      // circle-r4-4: the friend's name isolated (⁨…⁩) inside the Arabic title
+      title: L(`ارمي حاجة على ⁨${esc(D.name(to))}⁩`, `Throw something at ⁨${esc(D.name(to))}⁩`, `ارمِ شيئًا على ⁨${esc(D.name(to))}⁩`),
       html: `<div class="ts"><div class="ts-to"><span class="pl-st">${P.mascot(to, 'sheet')}</span></div>
         <p class="muted sm"><span class="coin sm">📄</span> <span class="ts-n">${have(coins)}</span></p>
         ${group('happy', L('حاجات حلوة', 'Nice things', 'أشياء لطيفة'))}${group('sad', L('مقالب', 'Pranks', 'مقالب'))}</div>`,
