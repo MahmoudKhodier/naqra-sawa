@@ -2888,6 +2888,10 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):has(> .btn.ghost.danger):has(> .btn.ghost:not(.danger)):not(:has(> [data-take])) { row-gap: 16px; column-gap: 10px; }
 .sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):has(> .btn.ghost.danger):has(> .btn.ghost:not(.danger)):not(:has(> [data-take])) > .btn.ghost { flex: 1 1 0; min-width: 0; }
 .sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):has(> .btn.ghost.danger):has(> .btn.ghost:not(.danger)):not(:has(> [data-take])) > .btn.ghost:not(.danger) { background: var(--card); border-color: var(--line); box-shadow: 0 3px 0 var(--line); color: var(--ink2); }
+/* sheets-r4-3: «إلغاء» first (the start side), the red «امسحها» after it at the end side and narrower (3:2), so the safe
+   choice sits under the reader's eye and delete is not the first thing under «احفظ»; both keep their edge and lip */
+.sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):has(> .btn.ghost.danger):has(> .btn.ghost:not(.danger)):not(:has(> [data-take])) > .btn.ghost:not(.danger) { flex: 3 1 0; }
+.sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):has(> .btn.ghost.danger):has(> .btn.ghost:not(.danger)):not(:has(> [data-take])) > .btn.ghost.danger { order: 1; flex: 2 1 0; }
 /* a sheet that drops down from the top, like phone notifications (V.sheet({top: true})) */
 .sheet-wrap.top { align-items: flex-start; }
 .sheet-wrap.top .sheet { border-radius: 0 0 24px 24px; max-height: min(80vh, 760px); padding-top: 0; padding-bottom: 22px; }
