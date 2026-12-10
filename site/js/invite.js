@@ -244,7 +244,7 @@
         <div class="row-btns foot"><button class="btn" data-share-card>${icon('share')}${L('ابعت الكارت واللينك', 'Send card and link', 'أرسل البطاقة والرابط')}</button>${navigator.share ? `<button class="btn ghost" data-share>${L('اللينك بس', 'Link only', 'الرابط فقط')}</button>` : ''}<button class="btn ghost" data-copy>${icon('copy')}${L('انسخ اللينك', 'Copy link', 'انسخ الرابط')}</button></div>
         <div class="inv-alt">
           <p class="inv-code"><span>${L('أو قولهم الكود', 'Or tell them the code', 'أو أخبرهم بالرمز')}</span><b class="code" dir="ltr">${esc(c.invite_code)}</b></p>
-          <code id="inv-url" dir="ltr">${esc(link)}</code>
+          <code id="inv-url" dir="ltr" hidden>${esc(link)}</code>
           ${canAdmin ? `<button class="lnk sm" data-reset>${L('اعمل لينك جديد (القديم يبطل)', 'Make a new link (the old one stops working)', 'أنشئ رابطًا جديدًا (يتوقف القديم)')}</button>` : ''}
         </div>`,
       onMount: (body) => {
@@ -274,7 +274,16 @@
             } catch (er) {}
           }
           if (e.target.closest('[data-copy]')) {
-            const ok = await U.copy(link, body.querySelector('#inv-url'));
+            const el = body.querySelector('#inv-url');
+            const ok = await U.copy(link, el);
+            // circle-fix-1: the raw link shows only when it couldn't be copied, selected to copy by hand
+            if (!ok && el) {
+              el.hidden = false;
+              const r = document.createRange();
+              r.selectNodeContents(el);
+              getSelection().removeAllRanges();
+              getSelection().addRange(r);
+            }
             U.toast(ok ? L('اتنسخ اللينك', 'Link copied', 'تم نسخ الرابط') : L('اختار اللينك وانسخه', 'Select the link to copy', 'حدّد الرابط وانسخه'));
           }
           if (e.target.closest('[data-reset]')) {

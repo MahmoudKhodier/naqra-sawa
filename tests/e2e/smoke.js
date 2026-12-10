@@ -135,7 +135,7 @@ const appState = (page) =>
       const p = pages.A;
       await p.click('[data-go="circle"]');
       await p.click('[data-act="invite"]');
-      await p.waitForSelector('#inv-url', { timeout: 10000 });
+      await p.waitForSelector('#inv-url', { state: 'attached', timeout: 10000 }); // hidden unless a copy fails (circle-fix-1)
       const link = (await p.textContent('#inv-url')).trim();
       const code = (await env.fake.sql('select invite_code from public.circles where id = $1', [ctx.circleId]))[0].invite_code;
       assert(link.endsWith('#join-' + code), `link ${link} does not carry invite code ${code}`);
