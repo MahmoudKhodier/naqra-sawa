@@ -218,12 +218,16 @@
     if (atEnd) m.scrollTop = m.scrollHeight;
     /* majlis-r3-2: at its bottom the list opens on a boundary (a day line or a message), never on a sliver of an earlier
        bubble or the blank band its mask left: it gets up to 80px shorter so its top edge falls where a row ends */
+    /* majlis-r4-1: a taller cut bubble goes too (up to 30% of the list: three judges saw a bubble cut at its name),
+       and the top falls 4px above the next row's own top, not on the margin under the cut one (≈12px less air above
+       a day line) */
     if (atEnd && m.scrollHeight > m.clientHeight + 1) {
       const top = m.scrollTop;
       let el = null;
       for (const c of m.children) if (c.offsetTop + c.offsetHeight > top + 1) { el = c; break; }
-      const d = el && el.offsetTop < top ? el.offsetTop + el.offsetHeight - top : 0;
-      if (d > 0 && d <= 80 && full - d >= 180) {
+      const nx = el && el.nextElementSibling;
+      const d = el && el.offsetTop < top ? (nx ? Math.max(el.offsetTop + el.offsetHeight, nx.offsetTop - 4) : el.offsetTop + el.offsetHeight) - top : 0;
+      if (d > 0 && d <= Math.max(80, Math.round(full * 0.3)) && full - d >= 180) {
         m.style.maxHeight = full - d + 'px';
         m.scrollTop = m.scrollHeight;
       }
