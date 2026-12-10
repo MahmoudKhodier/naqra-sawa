@@ -3846,7 +3846,8 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .mk-sw.k-head { background: var(--hd-1); transform: rotate(45deg); border-radius: 2px; width: 8px; height: 8px; margin: 1px; }
 /* reactions: a small edged round bubble like theirs in the margin (they had the default yellow square, the same as
    highlights: two kinds, one colour) */
-.mk-sw.k-react { background: var(--card); border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink2); }
+/* reactions: the 👍 the reaction pills use everywhere (reader-r3-6), not a colour: they are not a note kind */
+.mk-sw.k-react { width: auto; height: auto; background: none; border-radius: 0; font: normal 12px/1 var(--f-ui); }
 .hi-hd { display: flex; gap: 6px; align-items: flex-start; color: var(--ink2); font-weight: 500; font-size: var(--fs-cap); margin: 2px 0 0; line-height: 1.5; }
 .hi-hd .ic { width: 15px; height: 15px; flex: none; margin-top: 3px; color: var(--lapis); }
 .hi-hd > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
