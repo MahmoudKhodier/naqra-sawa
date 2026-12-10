@@ -149,10 +149,15 @@
 .circle-body > .takes { padding: 10px 12px 12px; }
 .circle-body > .takes header { margin-bottom: 6px; }
 .circle-body > .takes .ncard { padding: 8px 12px; gap: 4px; }
-.circle-body > .takes .ncard .nc-who { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 8px; }
-.circle-body > .takes .ncard .nc-who > .nc-top { display: contents; }
-.circle-body > .takes .ncard .nc-who > small { order: 1; flex: none; }
-.circle-body > .takes .ncard .nc-who > .nc-top > .nc-ago { order: 2; margin-inline-start: auto; }
 .circle-body > .takes .ncard .nc-acts { margin-top: 0; }
+/* majlis-r4-3: these are note cards (V.noteCard): the «خلاصة» pill goes back first on the line under the name, as on
+   every note card (CLAUDE.md, owner 2026-11-27; the name-row layout of majlis-r3-1 is undone). The buttons 40px (44px
+   to the finger), lip and edges kept; «عدّل خلاصتي / اكتب خلاصتك» 36px, 13px semibold, so the title leads. */
+.circle-body > .takes .ncard { gap: 6px; }
+.circle-body > .takes .ncard .nc-who { gap: 2px; }
+.circle-body > .takes .ncard .nc-acts .pill { min-height: 40px; }
+.circle-body > .takes .ncard .nc-acts .pill::after { inset: -2px 0; }
+.circle-body > .takes .ncard .nc-acts .nc-end .pill.icon { width: 40px; min-height: 40px; }
+.circle-body > .takes header .btn { min-height: 36px; padding-block: 0; padding-inline: 12px; font-size: 13px; font-weight: 600; }
 /* majlis-r3-4: an empty stream's star is the app's gold (the faint one nearly vanished on the card) */
 .circle-body.seg-chat .msgs > .empty .star8.faint { --c: var(--gold); --t: var(--gold-ink); }
