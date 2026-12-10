@@ -40,22 +40,67 @@
     return !!p && p.in !== undefined && p.in !== null;
   };
 
-  /** «اقرا معاهم»: in at once. Past the plan's first portion the start is «من الأول على مهلي» (`from.k` 'slow'),
-      saved with `in` (owner, 2026-12-10: nobody starts a book from its middle, so there is nothing to ask). A failed
-      save says so and leaves nothing half-saved. */
+  /** «اقرا معاهم»: on the plan's first portion (or no plan) in at once with a toast. Past it the welcome sheet
+      (V.welcomeSheet, owner's pick «ج», 2026-12-10): the start is «من الأول على مهلي» (`from.k` 'slow'), saved with
+      `in` by its «يلا نبدأ»; «مش دلوقتي» or closing it joins nothing. A failed save says so and leaves nothing
+      half-saved. */
   V.joinBook = async (bid) => {
     const b = circleBook(bid);
     if (!b || !D.canWrite()) return;
     const grp = G.groupCurrent(b);
-    const late = !!grp && G.wirds(b).indexOf(grp) >= 1;
-    const at = U.nowIso();
+    if (grp && G.wirds(b).indexOf(grp) >= 1) return V.welcomeSheet(b, { join: true });
     try {
-      await D.saveProg(bid, late ? { in: at, from: { k: 'slow', at } } : { in: at });
+      await D.saveProg(bid, { in: U.nowIso() });
     } catch (e) {
       return U.toast(L('ماتحفظش، جرّب تاني', "Couldn't save, try again", 'لم يُحفظ، حاول مرة أخرى'), 'warn');
     }
     U.chime && U.chime('ok');
-    U.toast(late ? L('تمام! من الأول على راحتك 📖', 'Done! From the start, at your pace 📖', 'تمّ! من البداية على راحتك 📖') : L(`تمام! إنت بتقرا ${title(b)} مع الحلقة 👏`, `Done! You're reading ${title(b)} with the circle 👏`, `تمّ! أنت تقرأ ${title(b)} مع الحلقة 👏`));
+    U.toast(L(`تمام! إنت بتقرا ${title(b)} مع الحلقة 👏`, `Done! You're reading ${title(b)} with the circle 👏`, `تمّ! أنت تقرأ ${title(b)} مع الحلقة 👏`));
+  };
+
+  /* The welcome for a late start (owner's pick «ج», 2026-12-10; mock-ups .ui-climb/notes59/welcome/): one sheet about
+     one book, no choice: where the circle is, that I start from the first portion at my pace and nothing is ever late
+     for me, the catch-up line, one button. join: «يلا نبدأ» saves `{in, from: slow}` and closes only once saved
+     (else the error line and the button again), «مش دلوقتي» joins nothing. Without join (the start was saved by
+     itself for a late joiner of the circle, v-home.js) the button only closes it. */
+  V.welcomeSheet = (b, o = {}) => {
+    if (!b) return;
+    const grp = G.groupCurrent(b);
+    const line = (V.catchUpLine && V.catchUpLine(b)) || L('اقرا على راحتك، والحلقة مستنياك', 'Read at your own pace; the circle is waiting for you', 'اقرأ على راحتك، والحلقة في انتظارك');
+    V.sheet({
+      title: L(`أهلًا بيك في ${title(b)}!`, `Welcome to “${title(b)}”!`, `أهلًا بك في ${title(b)}!`),
+      cls: 'wsheet-s',
+      html: `<div class="wsheet">
+        <div class="ws-wave" aria-hidden="true">👋</div>
+        <p class="js-lead">${grp ? L(`الحلقة وصلت للورد ${L.num(grp.n)}.`, `The circle has reached portion ${grp.n}.`, `وصلت الحلقة إلى الورد ${L.num(grp.n)}.`) + '<br>' : ''}${L('هتبدأ من الأول على مهلك، ومفيش أي ورد هيتحسب عليك متأخر.', "You'll start from the beginning at your own pace, and no portion will ever count as late for you.", 'ستبدأ من البداية على مهلك، ولن يُحسب عليك أي ورد متأخرًا.')}</p>
+        <p class="ws-tip">${icon('flag')}<span>${line}</span></p>
+        <p class="err-t ws-err" role="alert" hidden></p>
+        <div class="row-btns foot"><button class="btn big full ws-go"${o.join ? '' : ' data-close'}>${L('يلا نبدأ 📖', "Let's start 📖", 'هيا نبدأ 📖')}</button></div>
+        ${o.join ? `<button type="button" class="lnk ws-not" data-close>${L('مش دلوقتي', 'Not now', 'ليس الآن')}</button>` : ''}
+      </div>`,
+      onMount: (body, api) => {
+        if (!o.join) return;
+        body.addEventListener('click', async (e) => {
+          const go = e.target.closest('.ws-go');
+          if (!go || go.disabled) return;
+          const err = body.querySelector('.ws-err');
+          const at = U.nowIso();
+          go.disabled = true;
+          err.hidden = true;
+          try {
+            await D.saveProg(b.id, { in: at, from: { k: 'slow', at } });
+          } catch (x) {
+            go.disabled = false;
+            err.textContent = L('ماتحفظش. اتأكد من النت وجرّب تاني.', 'Not saved. Check your connection and try again.', 'لم يُحفظ. تأكد من اتصالك وحاول مجددًا.');
+            err.hidden = false;
+            return;
+          }
+          U.chime && U.chime('ok');
+          api.close();
+          U.toast(L('تمام! من الأول على راحتك 📖', 'Done! From the start, at your pace 📖', 'تمّ! من البداية على راحتك 📖'));
+        });
+      },
+    });
   };
 
   /** «خلّصته» on a circle book I don't read (round 41): the mark joins me then, as «اقرا معاهم» would — on the plan's

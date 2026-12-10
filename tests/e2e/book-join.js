@@ -297,35 +297,47 @@ const homeOn = async (p, id, cid) => {
       return 'in ' + v;
     });
 
-    await step('4. Mid-book → no sheet: «من الأول على مهلي» saved with `in`, never red; an old «ابدأ مع الحلقة» still greys the past', async () => {
+    await step('4. Mid-book → the welcome sheet (no choice): «مش دلوقتي» joins nothing, «يلا نبدأ» saves «على مهلي» with `in`, never red; an old «ابدأ مع الحلقة» still greys the past', async () => {
       await go(b, 'books', '#screen .books');
       await b.waitForSelector(`.lib-others.open .lx-join[data-b="${B2}"]`);
-      // owner, 2026-12-10: nobody starts a book from its middle, so nothing is asked; a save that fails says so
-      // («ماتحفظش، جرّب تاني»), never «تمام!», and leaves nothing half-saved
+      // owner, 2026-12-10 («ج»): nobody starts a book from its middle; one sheet says so, with one button
+      await b.click(`.lib-others .lx-join[data-b="${B2}"]`);
+      await b.waitForSelector('.sheet.wsheet-s .wsheet', { timeout: 8000 });
+      const ws = await b.$eval('.sheet.wsheet-s', (e) => ({ head: e.querySelector('.sh-head').textContent, lead: e.querySelector('.js-lead').textContent, tip: !!e.querySelector('.ws-tip'), go: !!e.querySelector('.ws-go'), not: !!e.querySelector('.ws-not'), tiles: e.querySelectorAll('.js-o').length }));
+      assert(/أهلًا بيك في/.test(ws.head) && /الحلقة وصلت للورد/.test(ws.lead) && /على مهلك/.test(ws.lead) && ws.tip && ws.go && ws.not && !ws.tiles, 'the welcome: ' + JSON.stringify(ws));
+      await T(700); // the sheet's slide in
+      await pic(b, '4-welcome');
+      // «مش دلوقتي» closes it and joins nothing
+      await b.click('.sheet.wsheet-s .ws-not');
+      await until(b, 'closed', () => !document.querySelector('.sheet.wsheet-s'));
+      const not = await b.evaluate((id) => ({ in: (window.A.D.prog(id) || {}).in, from: (window.A.D.prog(id) || {}).from || null }), B2);
+      assert(typeof not.in !== 'string' && !not.from, 'after «مش دلوقتي»: ' + JSON.stringify(not));
+      // a save that fails says so in the sheet, which stays with its button; nothing half-saved, no «تمام!»
+      await b.click(`.lib-others .lx-join[data-b="${B2}"]`);
+      await b.waitForSelector('.sheet.wsheet-s .ws-go', { timeout: 8000 });
       const e0 = b.__errors.length;
       await failDocs(b);
-      await b.click(`.lib-others .lx-join[data-b="${B2}"]`);
-      await until(b, 'the warn toast', () => [...document.querySelectorAll('#toasts .toast')].some((t) => /ماتحفظش/.test(t.textContent)), null, 8000);
+      await b.click('.sheet.wsheet-s .ws-go');
+      await b.waitForSelector('.sheet.wsheet-s .ws-err:not([hidden])', { timeout: 8000 });
       const fail = await b.evaluate((id) => ({
-        sheet: window.A.V.sheets.length,
+        open: !!document.querySelector('.sheet.wsheet-s'),
+        btn: !document.querySelector('.sheet.wsheet-s .ws-go').disabled,
         in: (window.A.D.prog(id) || {}).in,
         from: (window.A.D.prog(id) || {}).from || null,
         toasts: [...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent).join(' | '),
       }), B2);
       await healDocs(b);
       b.__errors.splice(e0); // the blocked request
-      assert(!fail.sheet && typeof fail.in !== 'string' && !fail.from, 'after a failed save: ' + JSON.stringify(fail));
+      assert(fail.open && fail.btn && typeof fail.in !== 'string' && !fail.from, 'after a failed save: ' + JSON.stringify(fail));
       assert(!/تمام!/.test(fail.toasts), 'a success toast after a failed save: ' + fail.toasts);
-      await closeAll(b);
-      await go(b, 'books', '#screen .books');
-      await b.waitForSelector(`.lib-others.open .lx-join[data-b="${B2}"]`);
-      await b.click(`.lib-others .lx-join[data-b="${B2}"]`);
+      // «يلا نبدأ» again: saved, closed, the slow toast
+      await b.click('.sheet.wsheet-s .ws-go');
       await until(b, 'in + slow', (id) => {
         const p = window.A.D.prog(id) || {};
         return typeof p.in === 'string' && p.from && p.from.k === 'slow' && p.in === p.from.at && !p.from.w;
       }, B2);
       await until(b, 'the slow toast', () => [...document.querySelectorAll('#toasts .toast')].some((t) => /من الأول على راحتك/.test(t.textContent)));
-      assert(!(await b.evaluate(() => window.A.V.sheets.length)), 'a sheet after «اقرا معاهم» mid-book');
+      await until(b, 'the welcome closed', () => !document.querySelector('.sheet.wsheet-s'));
       const st = await b.evaluate((id) => {
         const { G, S } = window.A;
         const bk = S.books.get(id);
@@ -336,15 +348,16 @@ const homeOn = async (p, id, cid) => {
       await b.waitForSelector('.hero');
       assert(!/متأخر/.test(await screenText(b)), '«متأخر» on سارة\'s Today');
       await pic(b, '5-sara-today-slow');
-      // هدى from the book page: «اقرا معاهم» → slow at once, no sheet
+      // هدى from the book page: «اقرا معاهم» → the same welcome, «يلا نبدأ» → slow
       await go(c, 'book-' + B2, '#screen .bp-card');
       await c.click('.bp-join');
+      await c.waitForSelector('.sheet.wsheet-s .ws-go', { timeout: 8000 });
+      await c.click('.sheet.wsheet-s .ws-go');
       await until(c, 'slow + in', (id) => {
         const p = window.A.D.prog(id) || {};
         return typeof p.in === 'string' && p.from && p.from.k === 'slow';
       }, B2);
-      await T(400);
-      assert(!(await c.evaluate(() => window.A.V.sheets.length)), 'a sheet after the book page\'s «اقرا معاهم»');
+      await until(c, 'the welcome closed', () => !document.querySelector('.sheet.wsheet-s'));
       // old data stays honoured: a start with the circle saved before 2026-12-10 ('join' at portion 5) greys the past
       // portions and makes portion 5 hers, on every phone
       await c.evaluate(async (id) => {

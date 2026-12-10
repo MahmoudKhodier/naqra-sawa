@@ -1086,8 +1086,8 @@
   /* Saved by itself, once (per phone and book), for a member who joined while the book was under way and hasn't
      chosen or finished a portion yet: on Today, never while a sheet or the book is open (where the join sheet used to
      come), and only on a fresh copy online (saveProg writes the whole progress doc). Done only once it is saved; a
-     failed save is tried again on a later render or when the connection is back. No sheet, no toast: Today's card
-     then shows the first portion with its «لو قريت … هتلحقهم» line. */
+     failed save is tried again on a later render or when the connection is back. Once saved, the welcome sheet
+     (V.welcomeSheet, bookjoin.js) says so, its button only closing it. */
   const wantsSlowStart = (b) => {
     if (!b || !D.canWrite() || !D.joined() || U.store.get(joinKey(b.id), '')) return false;
     // only a book I read; a book I joined by hand («اقرا معاهم», `in` = the time) got its start there
@@ -1114,6 +1114,8 @@
       try {
         await D.saveProg(b.id, { from: { k: 'slow', at: U.nowIso() } });
         U.store.set(joinKey(b.id), U.today());
+        // then the welcome (owner's pick «ج», 2026-12-10): saved already, so its button only closes it
+        if (V.welcomeSheet && V.state.route === 'home' && !V.sheets.length && !(A.R && A.R.isOpen && A.R.isOpen())) V.welcomeSheet(b);
       } catch (e) {
         // not saved: a later render, or the connection back, tries again
       } finally {

@@ -180,8 +180,14 @@ const raceAll = async (p) => {
       assert(f.at && !f.w && !f.n, 'from: ' + JSON.stringify(f));
       const key = await h.evaluate(([c, id, u]) => window.A.U.store.get(`joinAsk:${c}:${id}:${u}`, ''), [cid, bookId, hUid]);
       assert(key, 'joinAsk not marked done after the save');
-      assert(!(await h.evaluate(() => window.A.V.sheets.length)) && !(await h.$('.jsheet')), 'a sheet on her Today');
+      // then the welcome (owner's pick «ج»): saved already, so one button that only closes it, no «مش دلوقتي», no choice
+      await h.waitForSelector('.sheet.wsheet-s .ws-go', { timeout: 10000 });
+      const w = await h.$eval('.sheet.wsheet-s', (e) => ({ lead: e.querySelector('.js-lead').textContent, not: !!e.querySelector('.ws-not'), tiles: e.querySelectorAll('.js-o').length }));
+      assert(/على مهلك/.test(w.lead) && !w.not && !w.tiles, 'the welcome: ' + JSON.stringify(w));
+      assert(!(await h.$('.jsheet')), 'the old join sheet');
       assert((await h.evaluate(() => typeof window.A.V.joinSheet)) === 'undefined', 'V.joinSheet still there');
+      await h.click('.sheet.wsheet-s .ws-go');
+      await until(h, 'the welcome closed', () => !document.querySelector('.sheet.wsheet-s'));
       await until(a, 'her start reached the owner', ([id, u]) => ((window.A.D.prog(id, u) || {}).from || {}).k === 'slow', [bookId, hUid], 15000);
       // it is not written again: the same time after a few renders
       await h.evaluate(() => window.A.V.go('circle'));
@@ -226,6 +232,10 @@ const raceAll = async (p) => {
       await h.evaluate(() => window.A.V.go('home'));
       await until(h, 'saved on a later try', ([c, id, u]) => ((window.A.D.prog(id) || {}).from || {}).k === 'slow' && !!window.A.U.store.get(`joinAsk:${c}:${id}:${u}`, ''), [cid, bookId, hUid], 15000);
       if (h.__errors) h.__errors.splice(e0); // the blocked requests
+      // the welcome comes once it is saved; close it for the steps after
+      await h.waitForSelector('.sheet.wsheet-s .ws-go', { timeout: 10000 });
+      await h.click('.sheet.wsheet-s .ws-go');
+      await until(h, 'the welcome closed', () => !document.querySelector('.sheet.wsheet-s'));
       return tried ? 'failed once, saved on the next render' : '';
     });
 
