@@ -344,13 +344,15 @@ const stat = (p) => p.evaluate(() => (window.A.S.priv && window.A.S.priv.focus &
       await menu(p, 'Focus session');
       await p.waitForSelector('#rf-form', { timeout: 4000 });
       const txt = await p.$eval('#rf-form', (e) => e.textContent);
+      // the length chips are plain numbers («10», «15» …) under «Minutes»: check them one by one
+      const lens = await p.$$eval('#rf-form .rf-lens .chip', (els) => els.map((e) => e.textContent.trim()));
       await H.shot(p, 'focus-07-english');
       await p.keyboard.press('Escape');
       await T(300);
       await p.evaluate(() => window.A.R.close(true));
       await p.evaluate(() => window.A.L.set('eg'));
       await T(400);
-      assert(/Minutes/.test(txt) && /\b10\b/.test(txt) && /Page goal/.test(txt) && !/[؀-ۿ]/.test(txt), 'English sheet: ' + txt.slice(0, 200));
+      assert(/Minutes/.test(txt) && lens.includes('10') && /Page goal/.test(txt) && !/[؀-ۿ]/.test(txt), 'English sheet: ' + txt.slice(0, 200));
     }, ['ended']);
 
     await step('Saved for real: after a reload the private doc still has today’s focus sessions', async () => {
