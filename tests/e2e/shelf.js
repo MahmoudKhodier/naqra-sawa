@@ -51,6 +51,18 @@ async function until(page, what, fn, arg, timeout = 10000) {
 const closeSheets = async (p) => {
   for (let i = 0; i < 4 && (await p.$('.sheet-wrap')); i++) await p.keyboard.press('Escape').then(() => T(300));
 };
+/** Click, and once more after closing a sheet that opened late: a celebration held back while another sheet was open
+ *  (a new character, «أول مرة!») opens as soon as that one closes; on a busy runner (CI) that is just when the next
+ *  click comes, and it sits over the tab bar. */
+async function clickAgain(p, sel) {
+  try {
+    await p.click(sel, { timeout: 10000 });
+  } catch (e) {
+    await closeSheets(p);
+    await T(500);
+    await p.click(sel, { timeout: 15000 });
+  }
+}
 const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}));
 
 (async () => {
@@ -431,8 +443,12 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
       await p.evaluate(() => window.A.Upd.check(true));
       await T(500);
       assert(!(await p.$('.upd-ask')), 'asked again right after «Later»');
-      await p.click('[data-go="settings"]');
-      await T(400);
+      // a celebration held back while the prompt was open shows now (a slow box: just as the tab is tapped): let it
+      // open, close it, then tap «إعدادات» (once more, under anything that opened later still)
+      await T(1200);
+      await closeSheets(p);
+      await clickAgain(p, '[data-go="settings"]');
+      await until(p, 'Settings open', () => window.A.V.state.route === 'settings' && !!document.querySelector('.upd-row [data-act="app-update"]'));
       await p.click('.upd-row [data-act="app-update"]');
       await until(p, 'install requested', () => window.__inst.length === 1);
       const req = await p.evaluate(() => window.__inst[0]);
