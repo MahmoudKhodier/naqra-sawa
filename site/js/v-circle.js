@@ -873,8 +873,9 @@
         // one short value: the reminder (its time, or none) where this phone has one, else the sounds
         const h = find('notifications', '#set-remind-hour option[selected]');
         // (settings-r2-5: the English value is short, so "Reminders & sounds" keeps one line; "Reminder off" was tried
-        // in round 4 and broke both onto two lines at 390px)
-        if (find('notifications', '#set-remind')) return on('notifications', '#set-remind') ? L(`تذكير ${txt(h)}`, `At ${txt(h)}`, `تذكير ${txt(h)}`) : L('من غير تذكير', 'Off', 'دون تذكير');
+        // in round 4 and broke both onto two lines at 390px, "No reminder" in round 5 too; settings-fix-4: "No alarm" fits
+        // and, unlike "Off", doesn't read as if the sounds were off too)
+        if (find('notifications', '#set-remind')) return on('notifications', '#set-remind') ? L(`تذكير ${txt(h)}`, `At ${txt(h)}`, `تذكير ${txt(h)}`) : L('من غير تذكير', 'No alarm', 'دون تذكير');
         // sounds only: which of the two switches is on (a phone with no vibration: the sounds, on or off)
         const snd = on('notifications', '#set-sound'), vib = on('notifications', '#set-haptics');
         if (!find('notifications', '#set-haptics')) return snd ? L('شغّالة', 'On', 'مفعّلة') : L('مقفولة', 'Off', 'مغلقة');
