@@ -1117,9 +1117,8 @@
     const box = at && at.closest('.msgs');
     const key = box && box.id.startsWith('msgs-') ? box.id.slice(5) : V.threadKey(m.b, m.ch || 'gen');
     const anchor = document.querySelector(`.msg[data-mid="${CSS.escape(m.id)}"] .bub`) || a;
-    const items = V.rxOpen ? [{ ic: 'heart', t: L('تفاعل', 'React', 'تفاعل'), fn: () => setTimeout(() => V.rxOpen(anchor, 'msg', m.id), 250) }] : [];
+    const items = V.rxOpen ? [{ ic: 'heart', t: `👍❤️😂 ${L('تفاعل', 'React', 'تفاعل')}`, fn: () => setTimeout(() => V.rxOpen(anchor, 'msg', m.id), 250) }] : [];
     items.unshift({ ic: 'chat', t: L('رد', 'Reply'), fn: () => { V.replyTo = { key, mid: m.id }; if (V.mjReplyTag) V.mjReplyTag(key, m); V.render(); setTimeout(() => { const t = document.getElementById('in-' + key); t && t.focus(); }, 50); } });
-    // majlis-r2-6: «تفاعل» with its ♡ icon, no «👍❤️😂» before it (the bar that opens shows them)
     // a voice note (voice.js): no edit; deleted by its author, the owner or admins, its file with it
     if (m.aud && A.Voice) return V.menu(A.Voice.menu(m, items));
     // a picture message with no words: editing starts empty, and an emptied box puts the stand-in back (pt)
