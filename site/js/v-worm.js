@@ -106,7 +106,8 @@
         .join('')}</ol>`
       : '';
     const note = rest
-      ? `<p class="muted sm">${scored.length ? L(`و${L.count(rest, 'member')} لسه مفيش كتب مشتركة كفاية.`, `${L.count(rest, 'member')} without enough books in common yet.`, `و${L.count(rest, 'member')} بلا كتب مشتركة كافية بعد.`) : L(`لسه مفيش ${L.count(MIN_COMMON, 'book')} مشتركة مع حد`, `No one shares ${MIN_COMMON} books with you yet`, `لا أحد يشاركك ${L.count(MIN_COMMON, 'book')} بعد`)}</p>`
+      // ui-text r2 (me-r2-4): the line under the rows stands alone (it began with a dangling «و»)
+      ? `<p class="muted sm wm-rest">${scored.length ? L(`${L.count(rest, 'member')} لسه من غير كتب مشتركة كفاية.`, `${L.count(rest, 'member')} without enough books in common yet.`, `${L.count(rest, 'member', 'nom')} بلا كتب مشتركة كافية بعد.`) : L(`لسه مفيش ${L.count(MIN_COMMON, 'book')} مشتركة مع حد`, `No one shares ${MIN_COMMON} books with you yet`, `لا أحد يشاركك ${L.count(MIN_COMMON, 'book')} بعد`)}</p>`
       : '';
     return `<section class="card sect wm-card wm-taste" id="wm-taste"><header class="sec-h"><h2>${icon('users')}${L('أقرب ذوق ليك', 'Closest taste to yours', 'الأقرب إلى ذوقك')}</h2></header>${list}${note}</section>`;
   }

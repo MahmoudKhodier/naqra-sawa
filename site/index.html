@@ -6164,6 +6164,10 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 .card.sect.qn-entry { box-shadow: var(--lip); }
 .card.sect.qn-entry:active { transform: translateY(2px); box-shadow: none; }
 .qn-entry .qn-e-ic { background: color-mix(in srgb, var(--k-quote) 14%, var(--card)); color: var(--k-quote); }
+/* me-r2-4: the taste rows' ٪ sits in one fixed end column, so every bar starts and ends at the same x; the line under
+   the rows keeps 10px from them and the rows' inner edge */
+.wm-row .wm-pct { flex: none; min-width: 3.2em; text-align: end; }
+.wm-taste .wm-rest { margin: 10px 4px 0; }
 /* today-o-1 (owner): the quests sheet's top row: «مهام النهارده» with its yellow «٢ من ٣» pill, then the quiet
    «بتتجدد بعد ١٤ ساعة» beside ✕ (moved there by questsHead in v-home.js); the card's own header row is not shown */
 .sh-body > .card.quests > header { display: none; }
