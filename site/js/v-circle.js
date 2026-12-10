@@ -250,6 +250,10 @@
             moved = false;
             for (const x of rs) if (x.height && x.top < y && x.bottom > y) { y = x.bottom + 1; moved = true; }
           }
+          // majlis-r2-3: what is left of that row under the edge is only a sliver of bubble (its foot, no words): it
+          // goes whole too; an empty lozenge under the edge read as a stray button
+          const eb = el.getBoundingClientRect().bottom;
+          if (eb - y < 24) y = Math.max(y, eb);
           cut = Math.ceil(y - y0);
         }
       }
