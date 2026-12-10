@@ -70,7 +70,7 @@
       ${state.sent
         ? `<p class="lead">${L('بعتنا الكود على', 'Code sent to', 'أرسلنا الرمز إلى')} <b class="ob-mail" dir="ltr">${esc(state.email)}</b></p>
           <form id="auth-code" class="ob-form">
-            <label for="auth-otp">${L('اكتب الكود', 'Type the code', 'اكتب الرمز')}</label>
+            <label for="auth-otp" class="vh">${L('اكتب الكود', 'Type the code', 'اكتب الرمز')}</label>
             <div class="otp-box">
               <input id="auth-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required dir="ltr" class="otp" spellcheck="false" aria-describedby="auth-otp-help">
               <div class="otp-cells" aria-hidden="true">${'<i></i>'.repeat(6)}</div>

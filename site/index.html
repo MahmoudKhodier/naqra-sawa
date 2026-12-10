@@ -2721,6 +2721,9 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 .ob-form label, .ob-form .lbl { margin-top: 6px; }
 /* climb 52 (first-r2-13): one label look on sign-in, circles and joining (a plain «اسمك» beside a bold grey «شخصيتك» before) */
 .onboard .ob-form label, .onboard .ob-form .lbl { display: block; font-weight: 700; font-size: var(--fs-sm); color: var(--ink); }
+/* sheets-r2-11: the code screen: «اكتب الكود» is for screen readers only (the line above says the code was sent, the
+   six boxes say the rest); the boxes keep 12px under that line */
+#auth-code > .otp-box { margin-top: 6px; }
 .ob-form .btn { margin-top: 14px; }
 .ob-form .row .btn { margin-top: 0; min-width: 72px; }
 .emo { display: flex; gap: 6px; flex-wrap: wrap; }
