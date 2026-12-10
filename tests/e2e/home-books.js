@@ -322,6 +322,10 @@ async function pic(p, name, sel) {
       assert((await txt(a, '.race .rc-book bdi')) === t1, 'race book: ' + (await txt(a, '.race .rc-book bdi')));
       const box = await a.evaluate(() => [...document.querySelectorAll('.hb-tab')].map((e) => Math.round(e.getBoundingClientRect().height)));
       assert(box.every((h) => h >= 44), 'tab heights ' + box);
+      // owner, round 3 of «ui-text»: covers only (no title on the tab; the title is still its name)
+      const tt = await a.evaluate(() => [...document.querySelectorAll('.hb-tab')].map((e) => { const c = e.cloneNode(true); c.querySelectorAll('.cover').forEach((x) => x.remove()); return c.textContent.trim(); }).join(''));
+      assert(!tt && !(await a.$('.hb-tt')), 'words on the tabs: ' + tt);
+      assert((await a.getAttribute(`.hb-tab[data-b="${B2}"]`, 'aria-label')).startsWith('اللص والكلاب'), 'tab name: ' + (await a.getAttribute(`.hb-tab[data-b="${B2}"]`, 'aria-label')));
       await pic(a, 'two-books');
     });
 

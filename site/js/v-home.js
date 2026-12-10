@@ -203,16 +203,16 @@
       : s.k === 'rest' ? '<i class="hb-m rest" aria-hidden="true">⏸</i>'
         : s.k === 'today' && !s.doneToday ? '<i class="hb-m today"><span class="star8 xs"></span></i>'
           : s.doneToday || s.k === 'all' ? `<i class="hb-m ok">${icon('check')}</i>` : '';
-  /* A tab per book above the card: a small cover with its mark, the title in two lines at most. The chosen one is
-     lit like a chosen chip and a little wider. Up to three share the width; more slide sideways. */
+  /* A tab per book above the card (owner, round 3 of «ui-text»: covers only, so switching is easier): the cover with
+     its mark, lit like a chosen chip when it is the card's book. The title stays the button's name (aria-label). Tabs
+     keep their size; more than fit slide sideways. */
   function bookTabs(list, cur) {
-    return `<nav class="hb-tabs${list.length > 3 ? ' scroll' : ''}" role="tablist" aria-label="${L('الكتب اللي بقراها', 'Books I am reading', 'الكتب التي أقرؤها')}">
+    return `<nav class="hb-tabs scroll" role="tablist" aria-label="${L('الكتب اللي بقراها', 'Books I am reading', 'الكتب التي أقرؤها')}">
       ${list.map((b) => {
         const s = bookState(b);
         const on = b.id === cur.id;
         return `<button role="tab" aria-selected="${on}" class="hb-tab${on ? ' on' : ''} st-${s.k}" data-act="home-book" data-b="${esc(b.id)}" aria-label="${esc(b.title)} • ${stateText(s)}">
           <span class="hb-cv">${V.cover(b, 'xs')}${stateMark(s)}</span>
-          <b class="hb-tt" dir="auto">${esc(b.title)}</b>
         </button>`;
       }).join('')}
     </nav>`;
