@@ -1945,12 +1945,16 @@
       },
     });
     const whereNote = () => (cloud ? L('ونسخة منه على السيرفر.', 'A copy is kept on the server.', 'ونسخة منه على الخادم.') : L('والملف على موبايلك ده بس.', 'The file stays on this phone only.', 'والملف على هاتفك هذا فقط.'));
+    // books-r4-6 (judges: sol): the picker and the form's switch say the same thing (a hoisted function: pickHtml runs
+    // before this line), the circle downloads it only if
+    // it is uploaded
+    function upLine() { return L('لو رفعت الملف، كل الحلقة تقدر تنزّله', 'If you upload it, the whole circle can download it', 'إن رفعت الملف، تستطيع الحلقة كلها تنزيله'); }
     function pickHtml() {
       // the box says only «اختار ملف PDF» (dropping a file is offered where a mouse can: .ab-dnd); one line on who
       // sees the book; the 20 MB note waits for a file that big (formHtml)
       return `<label class="drop ab-drop" for="ab-file">${icon('upload')}<b>${L('اختار ملف PDF', 'Choose a PDF file', 'اختر ملف PDF')}</b><span class="ab-dnd">${L('أو اسحبه هنا', 'or drop it here', 'أو اسحبه هنا')}</span><input type="file" id="ab-file" accept="application/pdf,.pdf" hidden></label>
         <ul class="hints">
-          ${priv ? `<li>${icon('lock')}${L('الملف بيفضل على موبايلك، ومحدش غيرك يشوفه', 'The file stays on your phone, and only you see it', 'يبقى الملف على هاتفك، ولا يراه أحد غيرك')}</li>` : canUpload ? `<li>${icon('users')}${L('كل الحلقة تقدر تنزّله', 'The whole circle can download it', 'تستطيع الحلقة كلها تنزيله')}</li>` : `<li>${icon('info')}${L('الرفع مش متاح دلوقتي', 'Uploading is unavailable right now', 'الرفع غير متاح الآن')}</li>`}
+          ${priv ? `<li>${icon('lock')}${L('الملف بيفضل على موبايلك، ومحدش غيرك يشوفه', 'The file stays on your phone, and only you see it', 'يبقى الملف على هاتفك، ولا يراه أحد غيرك')}</li>` : canUpload ? `<li>${icon('users')}${upLine()}</li>` : `<li>${icon('info')}${L('الرفع مش متاح دلوقتي', 'Uploading is unavailable right now', 'الرفع غير متاح الآن')}</li>`}
           <li class="usage" id="ab-usage"></li>
         </ul>`;
     }
@@ -2077,7 +2081,7 @@
           <label class="my-up"><span class="my-up-t"><b>${L('احفظ نسخة على السيرفر', 'Keep a copy on the server', 'احفظ نسخة على الخادم')}</b><small class="muted">${canUpload ? L('تفتحه من أي جهاز، ومحدش غيرك يفتحه', 'Open it on any device; nobody else can', 'تفتحه من أي جهاز، ولا يفتحه أحد غيرك') : L('مش متاح دلوقتي.', 'Not available right now.', 'غير متاح الآن.')}</small></span><span class="switch"><input type="checkbox" id="ab-cloud" ${!canUpload ? 'disabled' : cloud ? 'checked' : ''}><i></i></span></label>
           <div class="row-btns end pin"><button class="btn big">${icon('lock')}${L('ضيفه ليا أنا بس', 'Add it just for me', 'أضفه لي وحدي')}</button></div>` : `<span class="lbl">${L('هنبدأه إمتى؟', 'When do we start?', 'متى نبدؤه؟')}</span>
           <div class="seg ab-when" role="radiogroup"><label class="sp on"><input type="radio" name="ab-status" value="reading" checked><span>${L('دلوقتي', 'Now', 'الآن')}</span></label><label class="sp"><input type="radio" name="ab-status" value="planned"><span>${L('بعدين', 'Later', 'لاحقًا')}</span></label></div>
-          <label class="my-up ab-up"><span class="my-up-t"><b>${L('ارفع الملف للحلقة', 'Upload the file to the circle', 'ارفع الملف إلى الحلقة')}</b></span><span class="switch"><input type="checkbox" id="ab-upload" ${canUpload ? 'checked' : 'disabled'}><i></i></span></label>
+          <label class="my-up ab-up"><span class="my-up-t"><b>${L('ارفع الملف للحلقة', 'Upload the file to the circle', 'ارفع الملف إلى الحلقة')}</b><small class="muted">${upLine()}</small></span><span class="switch"><input type="checkbox" id="ab-upload" ${canUpload ? 'checked' : 'disabled'}><i></i></span></label>
           <div class="row-btns end pin"><button class="btn big">${icon('check')}${L('ضيف الكتاب', 'Add the book', 'أضف الكتاب')}</button></div>`}
         </div></form>`;
     }
