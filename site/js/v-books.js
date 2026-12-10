@@ -2061,7 +2061,7 @@
       // (it was a ~100px row of the cover and a lone «٤٠ صفحة» pill). notes-r7-1: the search comes first, since a
       // pick fills the title and author under it
       return `<form id="ab-form" class="ab-form">
-        ${A.B ? A.B.box('ab-bs', L('دوّر على بيانات الكتاب', "Look up the book's details", 'ابحث عن بيانات الكتاب')) : ''}
+        ${A.B ? A.B.box('ab-bs') : ''}
         <div class="ab-head">
         <div class="ab-cover">${info.cover ? `<span class="cover lg"><img src="${esc(info.cover)}" alt=""></span>` : V.genCover(info.title, info.author, 'lg')}<small>${L.count(info.N, 'page')}${info.buf.byteLength >= 524288 ? ` • ${L(`${L.num(Math.round(info.buf.byteLength / 1048576))} ميجا`, `${Math.round(info.buf.byteLength / 1048576)} MB`)}` : ''}</small></div>
         <div class="form ab-names">

@@ -90,10 +90,9 @@
   };
 
   /* A search box that fills a form when a result is picked. onPick(book). No heading over it: its «دوّر» button
-     says what it does (shelf-r4-4); the box keeps the name for screen readers. books-r3-3: `label` (the add-a-book
-     form) puts a short visible label over it, like the form's own fields. */
-  B.box = (id, label) => `<div class="bsearch${label ? ' has-l' : ''}" id="${id}">
-      ${label ? `<label class="bs-l" for="${id}-q">${label}</label>` : ''}<div class="bs-row"><input id="${id}-q" type="search" dir="auto" autocomplete="off" aria-label="${L('دوّر على الكتاب', 'Look the book up', 'ابحث عن الكتاب')}" placeholder="${L('كتاب أو مؤلف أو ISBN', 'Book, author or ISBN', 'كتاب أو مؤلف أو ISBN')}"><button type="button" class="btn sm" data-bs-go>${L('دوّر', 'Search', 'ابحث')}</button></div>
+     says what it does (shelf-r4-4); the box keeps the name for screen readers. */
+  B.box = (id) => `<div class="bsearch" id="${id}">
+      <div class="bs-row"><input id="${id}-q" type="search" dir="auto" autocomplete="off" aria-label="${L('دوّر على الكتاب', 'Look the book up', 'ابحث عن الكتاب')}" placeholder="${L('كتاب أو مؤلف أو ISBN', 'Book, author or ISBN', 'كتاب أو مؤلف أو ISBN')}"><button type="button" class="btn sm" data-bs-go>${L('دوّر', 'Search', 'ابحث')}</button></div>
       <div class="bs-res" id="${id}-res" aria-live="polite"></div>
     </div>`;
   B.bind = (root, id, onPick) => {
