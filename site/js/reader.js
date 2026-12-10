@@ -2136,6 +2136,7 @@
       st.tbQ.clear();
       for (const [q, el] of els) tbMarks(q, el); // every read first, then every write
       for (const [q, el] of els) tbPlace(q, el);
+      if (st.browsing) browseFit(); // the buttons moved: keep the «بتتصفّح» bar off them
     });
   }
   function tbPlace(p, el) {
@@ -4134,6 +4135,33 @@
       el.innerHTML = `<span class="rb-t">${U.icon('eye')}<span>${L('بتتصفّح — مش بتتحسب', "Looking around — not counted", 'تتصفح — لا تُحتسب')}</span></span>
         <span class="rb-acts"><button class="btn sm ghost" data-act="browse-back">${U.icon('back', 'flip')}${L(`ارجع لمكانك (ص ${L.num(st.front)})`, `Back to p. ${st.front}`, `عُد إلى مكانك (ص ${L.num(st.front)})`)}</button>
         <button class="btn sm" data-act="browse-here">${U.icon('play', 'flip-rtl')}${L('كمّل من هنا', 'Read from here', 'تابِع من هنا')}</button></span>`;
+    browseFit();
+    if (st.browsing) setTimeout(() => st && browseFit(), 350); // again once its slide-in has ended
+  }
+  /* The «بتتصفّح» bar never covers a page's turn button or its 44px touch area (sideways «صفحتين»: «الجاية» sits at the
+     later page's outer foot, under the bar): it gets narrower, still centred, leaving 8px clear; where that would leave
+     it under 300px it goes up above the button instead. Only inline sizes; reader.css keeps its look. */
+  function browseFit() {
+    const el = st && st.root.querySelector('#rd-browse');
+    if (!el) return;
+    el.style.removeProperty('width');
+    el.style.removeProperty('bottom');
+    if (el.hidden) return;
+    const r = el.getBoundingClientRect();
+    if (!r.width) return;
+    const hit = [...st.root.querySelectorAll('.pg-turn')]
+      .filter((b) => b.offsetParent && getComputedStyle(b).display !== 'none')
+      .map((b) => {
+        const q = b.getBoundingClientRect(), m = Math.max(0, (TB_TOUCH - q.width) / 2);
+        return { l: q.left - m, r: q.right + m, t: q.top - m, b: q.bottom + m };
+      })
+      .filter((q) => q.r > q.l && q.r > r.left && q.l < r.right && q.b > r.top && q.t < r.bottom);
+    if (!hit.length) return;
+    const cx = (r.left + r.right) / 2;
+    let half = r.width / 2;
+    for (const q of hit) half = Math.min(half, q.l >= cx ? q.l - 8 - cx : q.r <= cx ? cx - q.r - 8 : 0);
+    if (half * 2 >= 300) el.style.width = Math.floor(half * 2) + 'px';
+    else el.style.bottom = Math.ceil(innerHeight - Math.min(...hit.map((q) => q.t)) + 8) + 'px';
   }
   R._state = () => st && { front: st.front, browsing: st.browsing, cur: st.cur, place: placeOf(st.bookId), pending: st.pending, dwell: Object.fromEntries(st.dwell), spread: { pages: onScreen(), both: !!st.spread && !!st.both, rows: rows(), slot: st.spread ? slotOf(st.cur) : null, way: st.way } };
 

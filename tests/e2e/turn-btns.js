@@ -401,7 +401,30 @@ async function addBook(p, file, lang) {
       await q.locator(`.pg[data-p="${b}"] .pg-turn.nx`).tap();
       await until(q, 'next spread', (b) => window.A.R._spread().pages[0] > b, b);
       const s2 = await q.evaluate(() => window.A.R._spread().pages);
-      return `${s.pages} → ${s2}`;
+      // looking around (2+ spreads on): the «بتتصفّح» bar shows and never covers «الجاية» (it sat on its outer foot)
+      for (let i = 0; i < 3 && !(await q.evaluate(() => window.A.R._state().browsing)); i++) {
+        const p0 = await q.evaluate(() => window.A.R._spread().pages);
+        await q.locator(`.pg[data-p="${p0[1]}"] .pg-turn.nx`).tap();
+        await until(q, 'next spread', (p) => window.A.R._spread().pages[0] > p, p0[1]);
+        await T(700);
+      }
+      assert(await q.evaluate(() => window.A.R._state().browsing), 'not looking around after three spreads');
+      await T(800); // the bar's slide-in
+      const s3 = await q.evaluate(() => window.A.R._spread().pages);
+      const hit = await q.evaluate((p) => {
+        const bar = document.querySelector('#rd-browse'), b = document.querySelector(`.pg[data-p="${p}"] .pg-turn.nx`);
+        if (!bar || bar.hidden || !b) return { bar: !!bar && !bar.hidden, b: !!b };
+        const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        const top = document.elementFromPoint(x, y), br = bar.getBoundingClientRect();
+        return { ok: !!top && !!top.closest('.pg-turn.nx'), on: top && top.className, bar: [Math.round(br.left), Math.round(br.top), Math.round(br.right), Math.round(br.bottom)], btn: [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)] };
+      }, s3[1]);
+      assert(hit.ok, '«الجاية» under the «بتتصفّح» bar: ' + JSON.stringify(hit));
+      await shot(q, 'land-spread-browsing');
+      await q.locator(`.pg[data-p="${s3[1]}"] .pg-turn.nx`).tap();
+      await until(q, 'next spread while looking around', (p) => window.A.R._spread().pages[0] > p, s3[1]);
+      await q.evaluate(() => { const b = document.querySelector('#reader [data-act="browse-back"]'); if (b && b.offsetParent) b.click(); });
+      await T(600);
+      return `${s.pages} → ${s2}; looking around at ${s3}, bar ${JSON.stringify(hit.bar)} clear of ${JSON.stringify(hit.btn)}`;
     }, ['ar']);
 
     await step('«تمرير»: next at a page\'s foot goes to the next page\'s top, previous to the page before', async () => {
