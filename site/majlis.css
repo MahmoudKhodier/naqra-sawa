@@ -120,3 +120,12 @@
   .bp-tabrow > .tabs .tab { padding-inline: 6px; }
 }
 @media (max-width: 380px) { .bp-tabrow > .tabs .tab { padding-inline: 4px; } }
+
+/* majlis-r2-2: a portion's «الخلاصات» above its thread sits tighter (it pushed the thread and the box down a whole
+   screen): no extra margin on the circle body's own 14px gap, less padding, the cards' gaps and the takeaway's line
+   height trimmed. Same card, stripe, kind pill and buttons. */
+.circle-body > .takes { margin: 0; padding: 12px; }
+.circle-body > .takes header { margin-bottom: 8px; }
+.circle-body > .takes .take-list { gap: 8px; }
+.circle-body > .takes .ncard { padding: 10px 12px; gap: 6px; }
+.circle-body > .takes .ncard.take .nc-text { line-height: 1.6; }
