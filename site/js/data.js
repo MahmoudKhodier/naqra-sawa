@@ -567,6 +567,7 @@
         for (const p of e.seen || []) if (!m.seen.includes(p)) m.seen.push(p);
         m.last = e.mv && e.last ? e.last : Math.max(m.last || 0, e.last || 0); // a move by hand: as it is
         if (e.mv) m.mv = 1;
+        if (e.mv && e.last) for (const f of ['dn', 'la']) { if (e[f]) m[f] = e[f]; else delete m[f]; } // that move's times
         if (e.at && ((e.seen && e.seen.length) || e.last)) m.at = e.at; // the newest reading in it (not a time-only save)
         m.n = (m.n || 0) + (e.n || 0);
         m.secs = (m.secs || 0) + (e.secs || 0);
@@ -589,6 +590,8 @@
       if (kept && m.at) e.at = m.at;
       if (e.mv || (!e.last && m.mv)) e.mv = 1;
       else delete e.mv;
+      // the move kept is the older entry's: so are its place's time (`dn`) and its own time for `lastAt` (`la`)
+      if (kept) for (const f of ['dn', 'la']) { if (m[f]) e[f] = m[f]; else delete e[f]; }
     }
     list.push(Object.assign({ day, at: U.nowIso() }, e)); // `at`: G.place, reading after a place put by hand (round 59)
     if (list.length > 300) list = [list[0], ...obxFold(list.slice(1))]; // the first may be on its way: left as it is
