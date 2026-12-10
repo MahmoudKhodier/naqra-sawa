@@ -785,7 +785,7 @@
     const fresh = idle ? null : others.filter((r) => r.done).sort((a, b2) => String(b2.t).localeCompare(String(a.t)))[0];
     let action = '';
     if (D.canWrite() && idle)
-      action = `<button class="pill lapis" data-act="poke" data-to="${esc(idle.uid)}" data-kind="cheer" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('cheer')}<span>${L(`شجّع <bdi>${esc(D.name(idle.uid))}</bdi>`, `Cheer <bdi>${esc(D.name(idle.uid))}</bdi> on`, `شجّع <bdi>${esc(D.name(idle.uid))}</bdi>`)}</span></button>`;
+      action = `<button class="pill lapis" data-act="poke" data-to="${esc(idle.uid)}" data-kind="cheer" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('cheer')}<span>${L(`شجّع <bdi>${esc(D.name(idle.uid))}</bdi>`, `Cheer <bdi>${esc(D.name(idle.uid))}</bdi>`, `شجّع <bdi>${esc(D.name(idle.uid))}</bdi>`)}</span></button>`;
     else if (D.canWrite() && fresh)
       action = `<button class="pill lapis" data-act="poke" data-to="${esc(fresh.uid)}" data-kind="cheer" data-why="done" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('sparkle')}<span>${L(`بارك لـ<bdi>${esc(D.name(fresh.uid))}</bdi>`, `Congratulate <bdi>${esc(D.name(fresh.uid))}</bdi>`, `هنّئ <bdi>${esc(D.name(fresh.uid))}</bdi>`)}</span></button>`;
     else if (liveOther) action = `<button class="pill jade" data-act="read" data-b="${esc(b.id)}" ${liveOther.liveAt ? `data-p="${liveOther.liveAt}"` : ''}><span class="pulse"></span><span>${L(`اقرا مع <bdi>${esc(D.name(liveOther.uid))}</bdi>`, `Read with <bdi>${esc(D.name(liveOther.uid))}</bdi>`, `اقرأ مع <bdi>${esc(D.name(liveOther.uid))}</bdi>`)}</span></button>`;
@@ -808,7 +808,7 @@
       const kind = behind ? 'poke' : 'cheer';
       const nm = esc(D.name(r.uid));
       const sent = [...S.pokes.values()].some((p) => p.from === S.me && p.to === r.uid && p.kind === kind && U.isoKey(p.at) === today && (p.b || '') === b.id);
-      const name = behind ? L(`ابعت تذكير لـ⁨${nm}⁩`, `Nudge ${nm}`, `ذكّر ⁨${nm}⁩`) : L(`شجّع ⁨${nm}⁩`, `Cheer ${nm} on`, `شجّع ⁨${nm}⁩`);
+      const name = behind ? L(`ابعت تذكير لـ⁨${nm}⁩`, `Nudge ${nm}`, `ذكّر ⁨${nm}⁩`) : L(`شجّع ⁨${nm}⁩`, `Cheer ⁨${nm}⁩`,`شجّع ⁨${nm}⁩`);
       const word = sent ? L('اتبعت', 'Sent', 'أُرسل') : behind ? L('تذكير', 'Nudge', 'ذكّر') : L('شجّع', 'Cheer', 'شجّع');
       return `<button class="rc-poke ${behind ? 'nudge' : 'cheer'}${sent ? ' sent' : ''}" data-act="poke" data-to="${esc(r.uid)}" data-kind="${kind}" data-b="${esc(b.id)}" aria-label="${sent ? `${name}: ${L('اتبعت النهارده', 'sent today', 'أُرسل اليوم')}` : name}">${icon(sent ? 'check' : behind ? 'hand' : 'cheer')}<span>${word}</span></button>`;
     };
@@ -957,7 +957,7 @@
     // the whole circle fell behind (round 36): a calm offer of a fresh start instead of a list of everyone
     const fresh = V.freshCard ? V.freshCard(b) : '';
     const foot = fresh || (missed.length
-      ? `<div class="rc-missed"><small${oneT ? ' class="rc-m1"' : ''}>${oneT ? `${D.avatar(missed[0].u, 'xs')}<span>${oneT}</span>` : L(`فاتهم أوراد: ${names}`, `Behind: ${names}`, `فاتتهم أوراد: ${names}`)}</small>${D.canWrite() ? `<button class="pill lapis" data-act="cheer-missed" data-b="${esc(b.id)}" data-to="${esc(missed.map((x) => x.u).join(','))}">${icon('cheer')}${missed.length > 1 ? L('شجّعهم كلهم', 'Cheer them all', 'شجّعهم جميعًا') : L(`شجّع ${esc(D.name(missed[0].u))}`, `Cheer ${esc(D.name(missed[0].u))}`)}</button>` : ''}</div>`
+      ? `<div class="rc-missed"><small${oneT ? ' class="rc-m1"' : ''}>${oneT ? `${D.avatar(missed[0].u, 'xs')}<span>${oneT}</span>` : L(`فاتهم أوراد: ${names}`, `Behind: ${names}`, `فاتتهم أوراد: ${names}`)}</small>${D.canWrite() ? `<button class="pill lapis" data-act="cheer-missed" data-b="${esc(b.id)}" data-to="${esc(missed.map((x) => x.u).join(','))}">${icon('cheer')}${missed.length > 1 ? L('شجّعهم كلهم', 'Cheer them all', 'شجّعهم جميعًا') : L(`شجّع <bdi>${esc(D.name(missed[0].u))}</bdi>`, `Cheer <bdi>${esc(D.name(missed[0].u))}</bdi>`)}</button>` : ''}</div>`
       : `<small class="rc-ok">${L('الكل ماشي مع الخطة', 'Everyone is on track', 'الجميع ماضٍ مع الخطة')}</small>`);
     // c53-T16: the key's items are words in one balanced paragraph (the CSS balances its lines: «4 + 3», never one item
     // alone on the last line)
