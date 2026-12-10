@@ -175,6 +175,9 @@ const cards = (p) => p.$$eval('.qn-list .qn', (x) => x.length);
         };
       });
       const got = { avg: await num(p, 'avg'), best: await num(p, 'best'), streak: await num(p, 'streak'), wday: await num(p, 'wday') };
+      // ui-text r3 (me-r3-2): the best streak says its unit beside the number («٢٠ يوم»)
+      const streakU = await p.$eval('#me-stats .mst-n[data-k="streak"] .mst-v > i', (e) => e.textContent.trim()).catch(() => '');
+      assert(/^(يوم|أيام|أسبوع|أسابيع)$/.test(streakU), 'the best streak has its unit: ' + streakU);
       // pages an hour is a time fact: it takes the average's place under «وقت» (climb52 me-r5-5)
       assert((await num(p, 'speed')) === null, 'pages an hour shows under «صفحات»');
       await p.evaluate(() => document.querySelector('#me-stats [data-act="mst-metric"][data-v="time"]').click());
