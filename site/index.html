@@ -2897,6 +2897,10 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
    choice sits under the reader's eye and delete is not the first thing under «احفظ»; both keep their edge and lip */
 .sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):has(> .btn.ghost.danger):has(> .btn.ghost:not(.danger)):not(:has(> [data-take])) > .btn.ghost:not(.danger) { flex: 3 1 0; }
 .sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):has(> .btn.ghost.danger):has(> .btn.ghost:not(.danger)):not(:has(> [data-take])) > .btn.ghost.danger { order: 1; flex: 2 1 0; }
+/* sheets-fix-1: «إلغاء» and the red «امسحها» are two equal halves 12px apart («إلغاء» at the start, «امسحها» at the end;
+   at 3:2 the pair looked uneven); both keep their edge and lip */
+.sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):has(> .btn.ghost.danger):has(> .btn.ghost:not(.danger)):not(:has(> [data-take])) { column-gap: 12px; }
+.sheet-wrap:not(.side) .sh-body :is(.row-btns.end, .row-btns.center, .row-btns.foot):has(> .btn.ghost.danger):has(> .btn.ghost:not(.danger)):not(:has(> [data-take])) > :is(.btn.ghost:not(.danger), .btn.ghost.danger) { flex: 1 1 0; }
 /* a sheet that drops down from the top, like phone notifications (V.sheet({top: true})) */
 .sheet-wrap.top { align-items: flex-start; }
 .sheet-wrap.top .sheet { border-radius: 0 0 24px 24px; max-height: min(80vh, 760px); padding-top: 0; padding-bottom: 22px; }
