@@ -626,6 +626,18 @@ async function consume(p, B1) {
   await settle(p, { maxWait: 15000 });
 }
 
+/* «وقفت هنا» back before the reader pictures: setLang takes the saved place away so Today starts from the viewer's
+   real page (today-r2-1), and the reader then showed no place line. Put it back the way it came before that change:
+   the reader opened on page 17 and left (as consume does), so the line sits where it did in the older pictures. */
+async function placeBack(p, B1) {
+  await closeAll(p);
+  await p.evaluate((b) => window.A.R.open(b, { page: 17 }), B1);
+  await p.waitForFunction(() => window.A.R.isOpen() && document.querySelector('.pg[data-p="17"] canvas'), null, { timeout: 30000 });
+  await T(1200);
+  await p.evaluate(() => window.A.R.close(true));
+  await settle(p, { maxWait: 15000 });
+}
+
 /* ------------------------------------------------------------------ first run (a new person, another circle) */
 async function firstRun(browser, env, code) {
   const ctx = await H.newContext(browser, VP);
@@ -1005,6 +1017,7 @@ async function shoot(p, S0) {
     }
     return { top: top ? Math.round(top.height) : 0, bot: bot ? Math.round(bot.height) : 0, share: Math.round(share * 1000) / 10, gap, land };
   }).then((m) => log(`  bars, ${label}: top ${m.top} px + dock ${m.bot} px = ${m.share}% of the height${m.land ? ' (side rails)' : ''}; blank above the first line ${m.gap} px`));
+  await placeBack(p, B1); // «وقفت هنا» on the reader pictures again (setLang took it away for Today)
   await closeAll(p);
   await view(p, 'reader', async () => {
     await p.evaluate(() => window.A.U.store.set('rdMoveTip', true)); // the move tip has its own pictures (reader-move-tip)
@@ -2083,7 +2096,10 @@ async function run(options = {}) {
         await setLang(lang);
         log(`${group} — ${lang}`);
         if (group === 'states') await extra.states(C, browser, env, S0, lang);
-        else await extra[group](C, S0.p, S0);
+        else {
+          if (group === 'reader') await placeBack(S0.p, S0.B1); // «وقفت هنا» as in the core reader pictures
+          await extra[group](C, S0.p, S0);
+        }
       }
     }
   } catch (e) {
@@ -2109,4 +2125,4 @@ async function run(options = {}) {
   if (!made.length) console.error('No captures produced for ONLY=' + (process.env.ONLY || ''));
   return { ...result, toolingFailed: !!(fatal || failed.length || result.missing.length || H.errors.length || !made.length) };
 }
-module.exports = { run, H, chromium, OUT, LANGS, THEMES, ONLY, GROUPS, selected, matchesGroup, VP, T, log, seed, consume, firstRun, shoot, moments, view, shot, closeAll, go, click, sheetUp, settle, setTheme, VIEWER, OTHERS, LONG, PDF, INIT };
+module.exports = { run, H, chromium, OUT, LANGS, THEMES, ONLY, GROUPS, selected, matchesGroup, VP, T, log, seed, consume, placeBack, firstRun, shoot, moments, view, shot, closeAll, go, click, sheetUp, settle, setTheme, VIEWER, OTHERS, LONG, PDF, INIT };
