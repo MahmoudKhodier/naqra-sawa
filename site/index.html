@@ -5025,6 +5025,11 @@ button.wm-c:hover { border-color: var(--line); }
 .cweek.boss .cw-btns > .btn, .cweek.boss .cw-btns > .btn.cw-main { --b: var(--card); --t: var(--lapis); min-width: 0; min-height: 44px; justify-content: center; text-align: center; white-space: normal; line-height: 1.25; border-color: var(--line); box-shadow: 0 3px 0 var(--line); color: var(--lapis); }
 .cweek.boss .cw-btns > .btn .ic { color: var(--lapis); }
 .cw-goal .cw-edit .ic { width: 15px; height: 15px; }
+/* circle-r4-3: «تفاصيل الأسبوع» leads again: lapis-tinted with a lapis edge and lip, bold, across the first row;
+   «الأسبوع اللي فات» | «غيّر الهدف» stay white edged tiles with lapis words under it. The health line «باقي ٢٦١ من ٣٠٠»
+   gets a taller line box (its digits' tops were cut) */
+.cweek.boss .cw-btns > .btn.cw-main { --b: var(--lapis-s); border-color: color-mix(in srgb, var(--lapis) 35%, var(--line)); box-shadow: 0 3px 0 color-mix(in srgb, var(--lapis) 35%, var(--line)); font-weight: 700; }
+.cweek.boss .ar-hp b { line-height: 1.6; padding-top: 1px; }
 .cw-today { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0; padding: 8px 10px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--line); font-weight: 600; font-size: var(--fs-sm); }
 .cweek.full .cw-today { background: color-mix(in srgb, var(--jade-s) 70%, var(--card)); color: var(--jade-t); border-color: color-mix(in srgb, var(--jade) 35%, var(--line)); }
 .cw-today .tt-avs { margin: 0; gap: 2px; }
