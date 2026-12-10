@@ -2,7 +2,7 @@
 /*
  * «صفحات الكتاب» (round 37): the book's own start and end pages, on a running plan.
  *   - the planner's sheet from the book's ⋯ (help line, − / + and typing, the live preview, the warning about
- *     reading that falls outside), the plan tab's pill and the reader's ⋯ («الكتاب يخلص عند الصفحة دي»);
+ *     reading that falls outside), the plan tab's pill and the reader's ⋯ («حدّد نهاية الكتاب هنا»);
  *   - the end cut on a running plan: a finished portion cut stays ✓ (V.reconcileDone), the one past goes; an
  *     unfinished one cut; the start moved later (dates stay), the end extended; the rules (V.rangePlan) for a start
  *     past today's portion (it hands its day on), the start earlier (joins / its own portion), the end later with a
@@ -325,14 +325,14 @@ const openRange = async (p, id) => {
       return JSON.stringify(m);
     });
 
-    await step('The reader\'s ⋯ at page 115: «الكتاب يخلص عند الصفحة دي» opens the sheet ending there; portion 12 (unfinished) is cut to 111–115', async () => {
+    await step('The reader\'s ⋯ at page 115: «حدّد نهاية الكتاب هنا» opens the sheet ending there; portion 12 (unfinished) is cut to 111–115', async () => {
       await a.evaluate((id) => window.A.R.open(id, { page: 115 }), bookId);
       await until(a, 'reader', () => window.A.R.isOpen() && document.querySelector('#rd-wird') && /الورد ١٢/.test(document.querySelector('#rd-wird').textContent), null, 20000);
       await a.click('.rd [data-act="more"]', { timeout: 8000 });
       await a.waitForSelector('.rd-more .mi');
       const items = await a.$$eval('.rd-more .mi', (x) => x.map((e) => e.textContent.trim()));
-      assert(items.includes('الكتاب يخلص عند الصفحة دي') && items.includes('الكتاب يبدأ من الصفحة دي'), 'items: ' + items.join(' | '));
-      await a.click('.rd-more .mi:has-text("الكتاب يخلص عند الصفحة دي")');
+      assert(items.includes('حدّد نهاية الكتاب هنا') && items.includes('حدّد بداية الكتاب هنا'), 'items: ' + items.join(' | '));
+      await a.click('.rd-more .mi:has-text("حدّد نهاية الكتاب هنا")');
       await a.waitForSelector('.rg-sheet #rg-to');
       const v = await a.$eval('#rg-to', (e) => e.value);
       assert(v === '115', 'to: ' + v);

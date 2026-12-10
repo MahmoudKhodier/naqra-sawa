@@ -4209,11 +4209,11 @@
     const from = counted.length ? counted[0] : st.cur;
     const to = counted.length ? counted[counted.length - 1] : st.cur;
     A.V.sheet({
-      title: L('شيل صفحات من المقروء', 'Un-count pages', 'أزل صفحات من المقروء'),
+      title: L('شيل من المقروء', 'Remove from pages read', 'أزل من المقروء'),
       html: `<form class="form" id="uc-form"><p class="muted">${L('هتتشال الصفحات دي بس، والباقي زي ما هو.', 'Only these pages come off; the rest stays.', 'تُزال هذه الصفحات فقط، ويبقى الباقي كما هو.')}</p>
         <div class="grid2"><div><label for="uc-from">${L('من صفحة', 'From page')}</label><input id="uc-from" type="number" min="1" max="${st.N}" value="${from}"></div>
         <div><label for="uc-to">${L('لحد صفحة', 'To page', 'إلى صفحة')}</label><input id="uc-to" type="number" min="1" max="${st.N}" value="${to}"></div></div>
-        <div class="row-btns end"><button class="btn">${U.icon('check')}${L('شيلها', 'Un-count', 'أزلها')}</button></div></form>`,
+        <div class="row-btns end"><button class="btn">${U.icon('check')}${L('شيلها', 'Remove', 'أزلها')}</button></div></form>`,
       onMount: (body, api) =>
         body.querySelector('#uc-form').addEventListener('submit', async (e) => {
           e.preventDefault();
@@ -5245,7 +5245,7 @@
       ]],
       [L('الورد ده', 'This portion', 'هذا الورد'), [
         ...boundItems(),
-        st.counted.size || (D.prog(st.bookId) || {}).seen ? { ic: 'untick', t: L('شيل من المقروء', 'Un-count pages', 'أزل صفحات من المقروء'), fn: uncountSheet } : null,
+        st.counted.size || (D.prog(st.bookId) || {}).seen ? { ic: 'untick', t: L('شيل من المقروء', 'Remove from pages read', 'أزل من المقروء'), fn: uncountSheet } : null,
       ]],
       [L('الكتاب', 'The book', 'الكتاب'), [
         ...rangeItems(),
@@ -5393,8 +5393,8 @@
     const sp = G.span(st.book);
     const p = st.cur;
     const items = [];
-    if (p !== sp.from && p <= sp.to) items.push({ ic: 'bstart', t: L('الكتاب يبدأ من الصفحة دي', 'The book starts on this page', 'الكتاب يبدأ من هذه الصفحة'), fn: () => A.V.rangeSheet(st.book, { from: p }) });
-    if (p !== sp.to && p >= sp.from) items.push({ ic: 'bend', t: L('الكتاب يخلص عند الصفحة دي', 'The book ends on this page', 'الكتاب ينتهي عند هذه الصفحة'), fn: () => A.V.rangeSheet(st.book, { to: p }) });
+    if (p !== sp.from && p <= sp.to) items.push({ ic: 'bstart', t: L('حدّد بداية الكتاب هنا', 'Set book start here', 'حدّد بداية الكتاب هنا'), fn: () => A.V.rangeSheet(st.book, { from: p }) });
+    if (p !== sp.to && p >= sp.from) items.push({ ic: 'bend', t: L('حدّد نهاية الكتاب هنا', 'Set book end here', 'حدّد نهاية الكتاب هنا'), fn: () => A.V.rangeSheet(st.book, { to: p }) });
     return items;
   }
 
