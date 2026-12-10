@@ -5385,35 +5385,36 @@
     const sw =[['day', L('نهار', 'Day', 'نهار')], ['sepia', L('سيبيا', 'Sepia', 'سيبيا')], ['night', L('ليل', 'Night', 'ليل')]];
     const fitT = st.spreadPref ? L('الصفحتين كلهم', 'Both pages whole', 'الصفحتان كاملتان') : st.pagedPref ? L('الصفحة كلها', 'Whole page', 'الصفحة كاملة') : wide ? (st.fitMode && st.wpage ? L('الصفحة كلها', 'Whole page', 'الصفحة كاملة') : L('كبّر الكلام', 'Larger text', 'كبّر الكلام')) : L('ملء العرض', 'Fit width');
     const wideRow = !(wide || spw) ? '' : `<div class="rdm-ways rdm-wfit" role="radiogroup" aria-label="${L('حجم الكلام', 'Text size', 'حجم النص')}">${(spw ? [
-      ['wpage', L('الصفحتين كلهم', 'Both pages whole', 'الصفحتان كاملتان')],
-      ['wtext', L('كبّر الكلام', 'Larger text', 'كبّر الكلام')],
+      ['wpage', L('الصفحتين كلهم', 'Both pages whole', 'الصفحتان كاملتان'), L('الصفحتين على قد الشاشة', 'Both pages fit the screen', 'الصفحتان بقدر الشاشة')],
+      ['wtext', L('كبّر الكلام', 'Larger text', 'كبّر الكلام'), L('كلام الصفحتين بعرض الشاشة', "Both pages' words across the screen", 'نص الصفحتين بعرض الشاشة')],
     ] : [
-      ['wpage', L('الصفحة كلها', 'Whole page', 'الصفحة كاملة')],
-      ['wtext', L('كبّر الكلام', 'Larger text', 'كبّر الكلام')],
-    ]).map(([k, t]) => {
+      ['wpage', L('الصفحة كلها', 'Whole page', 'الصفحة كاملة'), L('الصفحة على قد الشاشة', 'The page fits the screen', 'الصفحة بقدر الشاشة')],
+      ['wtext', L('كبّر الكلام', 'Larger text', 'كبّر الكلام'), L('الكلام بحجم مريح، والصفحة تنزل', 'Comfortable letters, the page scrolls', 'النص بحجم مريح، والصفحة تنزل')],
+    ]).map(([k, t, s]) => {
       const on = spw ? (k === 'wpage' ? !!st.paged : !!st.fitMode && !st.paged) : !!st.fitMode && (k === 'wpage') === !!st.wpage;
-      return `<button type="button" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}" data-lk="${k}"><b>${t}</b></button>`;
+      return `<button type="button" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}" data-lk="${k}"><b>${t}</b><small>${s}</small></button>`;
     }).join('')}</div>`;
-    // how the pages go, as tiles named by the way (one word or two; the names say it)
-    // a screen wider than tall: a third tile «صفحتين» (the open book); every tile has a small picture over its name and a short grey line under it
+    // how the pages go, as tiles that say what each does
+    // a screen wider than tall: a third tile «صفحتين» (the open book), each tile with a small picture over its name
     const three = spreadOk();
     // one set of names on every screen, upright and sideways (owner, 2026-11-29): «تمرير / صفحة صفحة / صفحتين»
-    // each with a short grey line saying what it is like (judges, round 2: the names alone left «تمرير» unclear)
-    const ways = [['scroll', L('تمرير', 'Scroll', 'تمرير'), L('ورا بعض', 'One long page', 'متتالية')], ['paged', L('صفحة صفحة', 'Page by page', 'صفحة صفحة'), L('زي الكتاب', 'Like a book', 'كالكتاب')]];
-    if (three) ways.push(['spread', L('صفحتين', 'Two pages', 'صفحتان'), L('كتاب مفتوح', 'Open book', 'كتاب مفتوح')]);
+    const ways = three
+      ? [['scroll', L('تمرير', 'Scroll', 'تمرير'), L('ورا بعض', 'One after another', 'متتالية')], ['paged', L('صفحة صفحة', 'Page by page', 'صفحة صفحة'), L('زي الكتاب', 'Like a book', 'كالكتاب')]]
+      : [['scroll', L('تمرير', 'Scroll', 'تمرير'), L('الصفحات ورا بعض', 'One page after another', 'الصفحات متتالية')], ['paged', L('صفحة صفحة', 'Page by page', 'صفحة صفحة'), L('تقلّب زي الكتاب', 'Turn them like a book', 'تقلّبها كالكتاب')]];
+    if (three) ways.push(['spread', L('صفحتين', 'Two pages', 'صفحتان'), L('كتاب مفتوح', 'An open book', 'كتاب مفتوح')]);
     const WG = {
       scroll: '<path d="M6 4.5h14M6 9h14M6 13.5h14M6 18h9"/>',
       paged: '<rect x="7.5" y="2.5" width="11" height="17" rx="1.5"/>',
       spread: '<path d="M13 4.5C10.5 3 7 2.6 3 3v15.5c4-.4 7.5 0 10 1.5 2.5-1.5 6-1.9 10-1.5V3c-4-.4-7.5 0-10 1.5zM13 4.5V20"/>',
     };
-    const glyph = (k) => `<svg class="wy-g" viewBox="0 0 26 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${WG[k]}</svg>`;
-    const pagesRow = `<div class="rdm-ways${three ? ' three' : ''}" role="radiogroup" aria-label="${L('الصفحات', 'Pages', 'الصفحات')}">${ways.map(([k, t, sub]) => {
+    const glyph = (k) => (three ? `<svg class="wy-g" viewBox="0 0 26 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${WG[k]}</svg>` : '');
+    const pagesRow = `<div class="rdm-ways${three ? ' three' : ''}" role="radiogroup" aria-label="${L('الصفحات', 'Pages', 'الصفحات')}">${ways.map(([k, t, s]) => {
       const on = three ? k === st.way : (k === 'paged') === !!st.pagedPref;
-      return `<button type="button" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}" data-lk="${k}">${glyph(k)}<b>${t}</b><small>${sub}</small></button>`;
+      return `<button type="button" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}" data-lk="${k}">${glyph(k)}<b>${t}</b><small>${s}</small></button>`;
     }).join('')}</div>`;
     return `<div class="rdm-row"><span class="rdm-l">${L('حجم الكلام', 'Text size', 'حجم النص')}</span>
         <div class="rdm-zoom"><button type="button" class="rdm-a" data-lk="zout" aria-label="${L('صغّر الكلام', 'Smaller text', 'صغّر النص')}"><span class="az s">${L('أ', 'A', 'أ')}</span><i>−</i></button><button type="button" class="rdm-pct${atFit ? ' on' : ''}" data-lk="fit" data-v="fit" aria-label="${fitT}"><b>${zoomText()}</b><small>${atText ? L('على قد الكلام', 'Fit the text', 'على قدر النص') : fitT}</small></button><button type="button" class="rdm-a" data-lk="zin" aria-label="${L('كبّر الكلام', 'Bigger text', 'كبّر النص')}"><span class="az">${L('أ', 'A', 'أ')}</span><i>+</i></button></div></div>
-      ${canText ? `<button type="button" class="rdm-text${atText ? ' on' : ''}" data-lk="text" aria-pressed="${!!atText}">${U.icon('fit')}<span>${L('على قد الكلام', 'Fit the text', 'على قدر النص')}<small>${!st.spreadPref ? L('من غير الهوامش البيضا', 'Without the white margins', 'دون الهوامش البيضاء') : st.land && !st.spOne ? L('كلام الصفحتين بعرض الشاشة', "Both pages' words across the screen", 'نص الصفحتين بعرض الشاشة') : L('صفحة واحدة بعرض الشاشة', 'One page across the screen', 'صفحة واحدة بعرض الشاشة')}</small></span></button>` : ''}
+      ${canText ? `<button type="button" class="rdm-text${atText ? ' on' : ''}" data-lk="text" aria-pressed="${!!atText}">${U.icon('fit')}<span>${L('على قد الكلام', 'Fit the text', 'على قدر النص')}<small>${!st.spreadPref ? L('الكلام بعرض الشاشة، من غير الهوامش البيضا', 'Text across the screen, without the white margins', 'النص بعرض الشاشة دون الهوامش البيضاء') : st.land && !st.spOne ? L('كلام الصفحتين بعرض الشاشة', "Both pages' words across the screen", 'نص الصفحتين بعرض الشاشة') : L('صفحة واحدة بعرض الشاشة', 'One page across the screen', 'صفحة واحدة بعرض الشاشة')}</small></span></button>` : ''}
       ${wideRow}
       ${full ? pagesRow : ''}
       <div class="rdm-row"><span class="rdm-l">${L('لون الصفحة', 'Page colour', 'لون الصفحة')}</span>
