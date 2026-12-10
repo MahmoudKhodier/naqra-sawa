@@ -6383,6 +6383,22 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
    as the number) — the stats card's four tiles and the three tiles over it */
 .mst-n .mst-v > i { font-weight: 400; font-size: .75rem; }
 .stat-tiles .stile b .u, .stat-tiles.n3 .stile b .u { font-weight: 400; }
+/* me-r3-3: «أنا» fits the stats card whole on the first screen, under the notebook card. The three tiles were 98px
+   (a 30px icon tile on a row of its own): the number leads the tile on its own line, the coloured icon tile (22px,
+   same tint and edge) sits beside the label under it, ~62px a tile. The stats card's chart is 90px (was 120), its four
+   tiles 48px, the switches and the total a few px closer, and the cards keep 12px between them */
+.stat-tiles.n3 .stile { grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; row-gap: 2px; padding: 8px 10px; }
+.stat-tiles.n3 .stile > b { grid-row: 1; grid-column: 1 / -1; }
+.stat-tiles.n3 .st-ic { grid-row: 2; grid-column: 1; width: 22px; height: 22px; border-radius: 7px; margin: 0; }
+.stat-tiles.n3 .stile .st-ic .ic { width: 13px; height: 13px; }
+.stat-tiles.n3 .stile > small { grid-row: 2; grid-column: 2; }
+.profile .mst, .profile .qn-entry { margin-bottom: 12px; }
+.profile .qn-entry { padding-block: 12px; }
+.mst-chart { height: 90px; }
+.mst-sub { margin-bottom: 6px; }
+.mst-read { margin: 0 0 4px; }
+.mst-nums { margin-top: 12px; }
+.mst-n { min-height: 48px; padding-block: 5px; }
 </style>
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="ink.css">
