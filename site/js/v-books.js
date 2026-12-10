@@ -328,10 +328,11 @@
       : icon('users');
     const whoLbl = L('مين وصل فين', 'Group progress', 'أين وصل كل واحد');
     const who = D.isPrivate(b.id) || !V.raceSheet ? '' : `<button type="button" class="btn ghost bp-who" data-act="book-who" data-b="${esc(b.id)}" aria-label="${whoLbl}" title="${whoLbl}">${whoFaces}</button>`;
+    // book-fix-2 (round 5): the time says of what («فاضل ٣٥ دقيقة في الكتاب»; the portion sheet says «للورد»)
     // book-r1-1: a book I read through has no time left to tell (it said «الكتاب كله ٣ ساعات ونص» under «افتح الكتاب»)
     // book-r3-o20 (owner, round 3): only the time left; the forecast pill («بدري بـ…» / «هتخلّصه …», `.bp-fc`) and its
     // toast are gone from this card (the catch-up pages stay in «الأوراد»'s foot)
-    const timeLine = b.pages && pct < 1 ? `<p class="bp-time">${icon('clock')}<span>${pct > 0 ? L(`فاضل ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`, `${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} left`, `بقي ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`) : L(`الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`, `The whole book: ${G.timeText(G.minutesFor(sp.n))}`, `الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`)}</span></p>` : '';
+    const timeLine = b.pages && pct < 1 ? `<p class="bp-time">${icon('clock')}<span>${pct > 0 ? L(`فاضل ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} في الكتاب`, `${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} left in the book`, `بقي ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} في الكتاب`) : L(`الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`, `The whole book: ${G.timeText(G.minutesFor(sp.n))}`, `الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`)}</span></p>` : '';
     return `<div class="bookpage">
       <div class="bp-bar"><button class="back" data-go="books">${icon('back', 'flip')}<span>${L('كتبنا', 'Our books')}</span></button>${who}${mjBtn}</div>
       <header class="bp-hero">
@@ -703,7 +704,7 @@
     // «٤ من ٤» (the bar takes the room)
     const timeT = done || seen >= total ? '' : G.timeText(G.minutesFor(left));
     // c53-P17: a small ⏱ sets the time apart from the pages left (not a bare gap)
-    const progT = timeT ? pcs(L(`فاضل ${L.count(left, 'page')}`, `${L.count(left, 'page')} left`, `بقي ${L.count(left, 'page', 'nom')}`), `${icon('clock', 'ws-clock')}${timeT}`) : L.of(seen, total);
+    const progT = timeT ? pcs(L(`فاضل ${L.count(left, 'page')}`, `${L.count(left, 'page')} left`, `بقي ${L.count(left, 'page', 'nom')}`), `${icon('clock', 'ws-clock')}${L(`${timeT} للورد`, `${timeT} for this portion`, `${timeT} للورد`)}`) : L.of(seen, total);
     const seenO = G.readIn(b, prog, w.from, w.to, 'said'); // «مقرتش فيه؟» takes pages read outside the app off too (round 44)
     const uncount = !done && seenO && D.canWrite() ? `<button class="ws-edit" data-act="wird-uncount" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('refresh')}<span>${L(`مقرتش فيه؟ شيل صفحاته (${L.num(seenO)})`, `Didn't read it? Uncount its pages (${seenO})`, `لم تقرأ فيه؟ أزل صفحاته (${L.num(seenO)})`)}</span></button>` : '';
     const tools = V.canPlan(b) ? planTools(b, w) : '';
