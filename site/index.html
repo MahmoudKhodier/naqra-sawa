@@ -6631,6 +6631,10 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
    their cards; the «١٨ من ٩٧» count is gold-tinted with a gold edge (badges are rewards: gold) */
 .sec-h h2 .bdg-h-ic { margin-inline-end: 8px; vertical-align: -3px; }
 .sec-h .cnt.bdg-cnt { background: var(--gold-s); color: var(--gold-t); border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); }
+/* me-r4-3: the notebook's ⋯ is the shelf's: a 44px rounded-square tile with its edge and a 2px lip (it was a flat circle) */
+.qn-head .ib.round[data-act="qn-menu"] { border-radius: 14px; box-shadow: 0 2px 0 var(--line); }
+.qn-head .ib.round[data-act="qn-menu"]::after { border-radius: 14px; }
+.qn-head .ib.round[data-act="qn-menu"]:active { transform: translateY(2px); box-shadow: none; }
 </style>
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="ink.css">
