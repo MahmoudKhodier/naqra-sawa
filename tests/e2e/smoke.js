@@ -241,7 +241,12 @@ const appState = (page) =>
       await until(p, 'note saved in B’s state', () => [...window.A.S.notes.values()].some((n) => n.kind === 'hl'));
       const n = (await appState(p)).notes[0];
       ctx.noteId = n.id;
-      const row = await env.fake.sql(`select data->>'kind' as kind, data->>'by' as by, updated_by::text from public.docs where circle_id = $1 and col = 'notes' and id = $2`, [ctx.circleId, n.id]);
+      // the note shows in B's state before its write reaches the server (CI caught the gap once): wait for the row
+      let row = [];
+      for (let i = 0; i < 50 && !row[0]; i++) {
+        row = await env.fake.sql(`select data->>'kind' as kind, data->>'by' as by, updated_by::text from public.docs where circle_id = $1 and col = 'notes' and id = $2`, [ctx.circleId, n.id]);
+        if (!row[0]) await T(200);
+      }
       assert(row[0] && row[0].kind === 'hl' && row[0].by === ctx.Buid && row[0].updated_by === ctx.Buid, 'note row not in docs: ' + JSON.stringify(row));
       await T(400);
       await H.shot(p, '08-B-highlight');
