@@ -2087,6 +2087,11 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .off-add { display: flex; gap: 8px; margin-top: 0; }
 .off-add input, .off-add .ar-date { flex: 1; min-width: 0; min-height: 44px; box-sizing: border-box; }
 .off-add > .btn { min-height: 44px; }
+/* circle-r4-7: the date field's calendar icon at its start edge, beside the date (it sat at the far end, next to
+   «＋ ضيف») */
+.off-add .ar-date > .ic { inset-inline: .85em auto; }
+.off-add .ar-date .ar-date-t { inset-inline: calc(.85em + 26px) .8em; }
+.off-add .ar-date > input { padding-inline-start: calc(.85em + 26px); }
 .off-add + p { margin-top: 6px; }
 .q-off { margin: 0 0 8px; font-size: var(--fs-cap); font-weight: 600; color: var(--jade-t); }
 .wc-off-h { margin: 6px 2px 0; }
