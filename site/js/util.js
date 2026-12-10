@@ -286,6 +286,8 @@
     up: '<path d="M5 15l7-7 7 7"/>',
     down: '<path d="M5 9l7 7 7-7"/>',
     sort: '<path d="M8 20V4M4 8l4-4 4 4"/><path d="M16 4v16M12 16l4 4 4-4"/>',
+    // ‹ ›: the reader's page-turn buttons (Settings «زراير التقليب»; ui-text settings-r4-4)
+    pgturn: '<path d="M9.5 6 4 12l5.5 6"/><path d="m14.5 6 5.5 6-5.5 6"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     headphones: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3.5" y="14" width="4.5" height="6.5" rx="1.6"/><rect x="16" y="14" width="4.5" height="6.5" rx="1.6"/>',
     check: '<path d="m5 12.5 4.2 4.2L19 7"/>',
