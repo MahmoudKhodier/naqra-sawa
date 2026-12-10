@@ -5552,6 +5552,9 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 .circle-body .ncard .nc-acts :is(.rxp, .nc-reply) { min-width: 56px; justify-content: center; }
 .circle-body .ncard .nc-acts .nc-end .pill.icon { width: 44px; min-height: 44px; }
 .circle-body .ncard .nc-acts .nc-end .pill.icon .ic { width: 18px; height: 18px; }
+/* circle-r4-2: the page, share and edit buttons are the same objects as react and reply (the tonal surface, the edge
+   and the lip); they stay icon-only and quieter in ink2 */
+.circle-body .ncard .nc-acts .nc-end .pill.icon.ghost[data-nid] { background: var(--card2); border: 1px solid color-mix(in srgb, var(--ink) 14%, var(--line)); box-shadow: var(--lip); color: var(--ink2); }
 /* circle-r6-9: the members' second line: the same small edged pills on every row (⭐ level, 🔥 streak, and a green
    «📖 ص ١٩» for someone reading now); numbers in ink, icons coloured, as in the top bar */
 .members small.mem-st { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 3px; }
