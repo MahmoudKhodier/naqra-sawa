@@ -5171,7 +5171,7 @@
     }
     if (st.ptab === 'bm') {
       el.innerHTML = `${head}<div class="rp-list">${marks.length ? `<div class="rp-bms">${marks
-        .map((p) => `<div class="rp-bm"><button class="rp-bm-go" data-act="pgo" data-p="${p}"><b>${L('ص', 'p.')} ${L.num(p)}</b>${mk[p] && mk[p].t ? `<span dir="auto">${U.esc(mk[p].t)}</span>` : `<small>${L('من غير اسم', 'no name', 'بلا اسم')}</small>`}</button>
+        .map((p) => `<div class="rp-bm"><button class="rp-bm-go" data-act="pgo" data-p="${p}"><b>${L('ص', 'p.')} ${L.num(p)}</b>${mk[p] && mk[p].t ? `<span dir="auto">${U.esc(mk[p].t)}</span>` : ''}</button>
           <button class="ib sm" data-act="bm-name" data-p="${p}" aria-label="${L('سمّيها', 'Name it', 'سمّها')}">${U.icon('edit')}</button><button class="ib sm" data-act="bm-del" data-p="${p}" aria-label="${L('شيلها', 'Remove', 'أزلها')}">${U.icon('trash')}</button></div>`)
         .join('')}</div>` : `<div class="empty sm"><span class="star8 faint"></span><p>${L('مفيش علامات لسه. علّم الصفحة من 🔖 فوق.', 'No bookmarks yet. Mark a page with 🔖 at the top.', 'لا علامات بعد. علّم الصفحة من 🔖 في الأعلى.')}</p></div>`}</div>`;
       return;
