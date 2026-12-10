@@ -5477,6 +5477,10 @@ button.wm-c:hover { border-color: var(--line); }
 .playc .sec-h { margin-bottom: 0; }
 .playc .throw-friends:not(.many) { display: flex; }
 .playc .throw-friends:not(.many) .tf { flex: 1 1 auto; }
+/* circle-r4-5: a thing's tile on the members tab gives its price a row of its own (the coin sat on the emoji's
+   foot): 56×60, the emoji in a 26px row, 4px, then the price; sizes of the emoji, coin and digits unchanged */
+.playc .ti { width: 56px; min-height: 60px; grid-template-rows: 26px 16px; align-content: center; gap: 4px; padding: 4px 2px 5px; }
+.playc .ti small { line-height: 1; }
 .circle-body.seg-members .card.members { padding-top: 10px; }
 /* ---- climb 52 r6: «اليوم» and the first run; scoped to those screens (today-r6-N, first-r6-N) ---- */
 /* today-r6-2: the cheers opened: one head row says what they are («تشجيع» with the clapping hand) and folds them with
