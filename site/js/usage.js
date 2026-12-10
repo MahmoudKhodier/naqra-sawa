@@ -65,6 +65,80 @@
     'plan.extend': ['تمديد ورد', 'Extending a portion', 'تمديد ورد'],
     'plan.gap': ['يوم تعويض', 'A catch-up day', 'يوم تعويض'],
     'plan.replan': ['تقسيم الأوراد من جديد', 'Splitting the portions again', 'تقسيم الأوراد من جديد'],
+    // round 59: every sub-tab and view, the boss, pictures, the reader's tools, views and colours, the app's theme.
+    // At most 120 keys (the server keeps 120 a member, circle and day; the phone 120 a day): this list stays within it,
+    // so no day can lose a key. 118 now.
+    'ci.news': ['«الحلقة»: الأخبار', '«Circle»: News', '«الحلقة»: الأخبار'],
+    'ci.chat': ['«الحلقة»: المجلس', '«Circle»: Majlis', '«الحلقة»: المجلس'],
+    'ci.board': ['«الحلقة»: الساحة', '«Circle»: Arena', '«الحلقة»: الساحة'],
+    'ci.members': ['«الحلقة»: الأعضاء', '«Circle»: Members', '«الحلقة»: الأعضاء'],
+    'bk.plan': ['صفحة الكتاب: الأوراد', 'Book page: Portions', 'صفحة الكتاب: الأوراد'],
+    'bk.notes': ['صفحة الكتاب: الملاحظات', 'Book page: Notes', 'صفحة الكتاب: الملاحظات'],
+    'bk.pics': ['صفحة الكتاب: الصور', 'Book page: Pictures', 'صفحة الكتاب: الصور'],
+    'pv.cal': ['الأوراد: التقويم', 'Portions: Calendar', 'الأوراد: التقويم'],
+    'pv.ch': ['الأوراد: الفصول', 'Portions: Chapters', 'الأوراد: الفصول'],
+    'set.reading': ['الإعدادات: القراية', 'Settings: Reading', 'الإعدادات: القراءة'],
+    'set.reader': ['الإعدادات: صفحة الكتاب', 'Settings: Book page', 'الإعدادات: صفحة الكتاب'],
+    'set.circle': ['الإعدادات: الحلقة', 'Settings: The circle', 'الإعدادات: الحلقة'],
+    'set.notifications': ['الإعدادات: التنبيهات والأصوات', 'Settings: Reminders & sounds', 'الإعدادات: التنبيهات والأصوات'],
+    'set.notes': ['الإعدادات: ملاحظاتي والبيانات', 'Settings: My notes & data', 'الإعدادات: ملاحظاتي وبياناتي'],
+    'set.app': ['الإعدادات: عن التطبيق', 'Settings: About the app', 'الإعدادات: عن التطبيق'],
+    'inbox.open': ['«الجديد ليك»', '«For you»', '«الجديد لك»'],
+    'nb.books': ['الدفتر: حسب الكتاب', 'Notebook: By book', 'الدفتر: حسب الكتاب'],
+    'nb.all': ['الدفتر: الكل', 'Notebook: All', 'الدفتر: الكل'],
+    'nb.stars': ['الدفتر: المفضلة', 'Notebook: Favourites', 'الدفتر: المفضلة'],
+    'sh.read': ['المكتبة: قريته', 'Shelf: Read', 'المكتبة: قرأته'],
+    'sh.reading': ['المكتبة: بقرأه', 'Shelf: Reading', 'المكتبة: أقرؤه'],
+    'sh.want': ['المكتبة: عايز أقرأه', 'Shelf: Want to read', 'المكتبة: أريد قراءته'],
+    'sh.dnf': ['المكتبة: سبته', 'Shelf: Didn’t finish', 'المكتبة: لم أكمله'],
+    'sh.friend': ['مكتبة واحد صاحبك', "A friend's shelf", 'مكتبة صديق'],
+    'boss.end': ['الزعيم: الإعادة لآخرها', 'Boss: replay watched to the end', 'الزعيم: الإعادة حتى آخرها'],
+    'boss.skip': ['الزعيم: تخطي الإعادة', 'Boss: replay skipped', 'الزعيم: تخطي الإعادة'],
+    'boss.tap': ['الزعيم: دوسة على الكارت', 'Boss: a tap on the card', 'الزعيم: لمسة على البطاقة'],
+    'pic.add': ['إضافة صورة لـ«الصور»', 'Adding a picture to «Pictures»', 'إضافة صورة إلى «الصور»'],
+    'pic.save': ['حفظ صورة في الموبايل', 'Saving a picture to the phone', 'حفظ صورة في الهاتف'],
+    'pic.move': ['تغيير مكان صورة', "Changing a picture's place", 'تغيير مكان صورة'],
+    'pic.pin': ['تثبيت صورة', 'Pinning a picture', 'تثبيت صورة'],
+    'pic.news': ['فتح صورة من الأخبار', 'Opening a picture from the news', 'فتح صورة من الأخبار'],
+    'pic.mark': ['📷 على الصفحة', '📷 on the page', '📷 على الصفحة'],
+    'rd.hl': ['القارئ: ظلّل', 'Reader: Highlight', 'القارئ: ظلّل'],
+    'rd.note': ['القارئ: ملاحظة', 'Reader: Note', 'القارئ: ملاحظة'],
+    'rd.head': ['القارئ: عنوان للفهرس', 'Reader: A contents heading', 'القارئ: عنوان للفهرس'],
+    'ink.hl': ['القلم: الفسفوري', 'Pen: Highlighter', 'القلم: الفسفوري'],
+    'ink.pen': ['القلم: القلم', 'Pen: Pen', 'القلم: القلم'],
+    'ink.er': ['القلم: الأستيكة', 'Pen: Eraser', 'القلم: الممحاة'],
+    'ink.las': ['القلم: التحديد', 'Pen: Lasso', 'القلم: التحديد'],
+    'ink.tx': ['القلم: كتابة', 'Pen: Text', 'القلم: كتابة'],
+    'ink.sh': ['القلم: أشكال', 'Pen: Shapes', 'القلم: أشكال'],
+    'ink.undo': ['القلم: رجّع أو عيد', 'Pen: Undo or redo', 'القلم: تراجع أو إعادة'],
+    'rd.eye': ['القارئ: العين', 'Reader: The eye', 'القارئ: العين'],
+    'eye.all': ['العين: الكل', 'Eye: Everyone', 'العين: الكل'],
+    'eye.mine': ['العين: بتاعتي', 'Eye: Mine', 'العين: إضافاتي'],
+    'eye.none': ['العين: ولا حاجة', 'Eye: None', 'العين: لا شيء'],
+    'pn.open': ['القارئ: لوحة الفهرس والملاحظات', 'Reader: Contents & notes panel', 'القارئ: لوحة الفهرس والملاحظات'],
+    'pn.toc': ['اللوحة: الفهرس', 'Panel: Contents', 'اللوحة: الفهرس'],
+    'pn.bm': ['اللوحة: علاماتي', 'Panel: Bookmarks', 'اللوحة: علاماتي'],
+    'pn.notes': ['اللوحة: الملاحظات', 'Panel: Notes', 'اللوحة: الملاحظات'],
+    'pn.pics': ['اللوحة: الصور', 'Panel: Pictures', 'اللوحة: الصور'],
+    'rd.bm': ['القارئ: علامة صفحة', 'Reader: Bookmark', 'القارئ: علامة صفحة'],
+    'rd.jump': ['القارئ: روح لصفحة', 'Reader: Go to a page', 'القارئ: انتقل إلى صفحة'],
+    'rd.look': ['القارئ: «حجم الكلام»', 'Reader: «Text size»', 'القارئ: «حجم النص»'],
+    'rd.zoom': ['القارئ: تكبير أو مقاس', 'Reader: Zoom or fit', 'القارئ: تكبير أو مقاس'],
+    'rd.turn': ['القارئ: زراير التقليب', 'Reader: Turn buttons', 'القارئ: أزرار التقليب'],
+    'rd.keys': ['القارئ: اختصارات الكيبورد', 'Reader: Keyboard shortcuts', 'القارئ: اختصارات لوحة المفاتيح'],
+    'rd.menu': ['القارئ: ⋯', 'Reader: ⋯', 'القارئ: ⋯'],
+    'rd.here': ['القارئ: «وقفت هنا» بإيدك', 'Reader: «Stopped here» by hand', 'القارئ: «توقفت هنا» يدويًا'],
+    'rd.rxbar': ['القارئ: شريط التفاعل على سطر', 'Reader: Reaction bar on a line', 'القارئ: شريط التفاعل على سطر'],
+    'rd.majlis': ['القارئ: «مجلس الكتاب»', "Reader: «The book's Majlis»", 'القارئ: «مجلس الكتاب»'],
+    'way.scroll': ['غيّر القراية لـ«تمرير»', 'Switched to «Scroll»', 'التحويل إلى «تمرير»'],
+    'way.paged': ['غيّر القراية لـ«صفحة صفحة»', 'Switched to «Page by page»', 'التحويل إلى «صفحة صفحة»'],
+    'way.spread': ['غيّر القراية لـ«صفحتين»', 'Switched to «Two pages»', 'التحويل إلى «صفحتان»'],
+    'pg.day': ['لون الصفحة: نهار', 'Page colour: Day', 'لون الصفحة: نهار'],
+    'pg.sepia': ['لون الصفحة: سيبيا', 'Page colour: Sepia', 'لون الصفحة: سيبيا'],
+    'pg.night': ['لون الصفحة: ليل', 'Page colour: Night', 'لون الصفحة: ليل'],
+    'th.light': ['شكل التطبيق: فاتح', 'App look: Light', 'مظهر التطبيق: فاتح'],
+    'th.dark': ['شكل التطبيق: غامق', 'App look: Dark', 'مظهر التطبيق: داكن'],
+    'th.system': ['شكل التطبيق: زي الموبايل', 'App look: System', 'مظهر التطبيق: حسب الهاتف'],
   };
   Use.KEYS = KEYS;
   Use.name = (k) => (KEYS[k] ? L(...KEYS[k]) : k);
@@ -190,6 +264,12 @@
     if (started || !S.me || !cid() || !A.D.fresh()) return;
     started = true;
     Use.hit('app.open');
+    // the app's look (light / dark / system), once a day per look on this phone
+    const th = U.store.get('theme', 'light');
+    if (['light', 'dark', 'system'].includes(th) && U.store.get('useTh', '') !== U.today() + th && Use.on() && !window.NAQRA_NO_USAGE) {
+      U.store.set('useTh', U.today() + th);
+      Use.hit('th.' + th);
+    }
     setTimeout(() => Use.flush(), 4000);
   });
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && Use.flush());

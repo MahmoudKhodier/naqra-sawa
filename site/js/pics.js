@@ -759,6 +759,7 @@
     if (!Pics.canMove(p)) return;
     Pics.placeSheet(p.b, p.ch || (p.pl && p.pl.k === 'w' ? p.pl.wid : ''), p.pl || { k: 'book' }, (pl) => {
       if (JSON.stringify(pl) === JSON.stringify(p.pl || { k: 'book' })) return;
+      if (A.Use) A.Use.hit('pic.move');
       rewrite(p, { pl })
         .then((q) => {
           U.toast(`📍 ${esc(Pics.plLabel(q.b, q.pl))} ✓`);
@@ -771,6 +772,7 @@
   // picture never writes its old place back); unpinned = null
   Pics.pin = (p, done) => {
     if (!Pics.canPin(p)) return Promise.resolve(null);
+    if (A.Use) A.Use.hit('pic.pin'); // pin or unpin
     const pin = p.pin ? null : U.nowIso();
     return D.update(docPath(p), { pin })
       .then(() => Pics.get(p.id) || Object.assign({}, p, { pin }))
@@ -863,7 +865,10 @@
   /* The viewer's ⋯ for one picture; on: {moved(q), deleted(), leave()} */
   const menuOf = (p, on) => {
     const items = [];
-    if (p && p.path) items.push({ ic: 'download', cls: 'pxm-save', t: L('احفظ في الصور', 'Save to Photos', 'احفظ في الصور'), fn: () => Pics.saveToPhotos(p) });
+    if (p && p.path) items.push({ ic: 'download', cls: 'pxm-save', t: L('احفظ في الصور', 'Save to Photos', 'احفظ في الصور'), fn: () => {
+      if (A.Use) A.Use.hit('pic.save');
+      return Pics.saveToPhotos(p);
+    } });
     if (Pics.canMove(p)) items.push({ ic: 'pin', cls: 'pxm-move', t: L('غيّر مكانها', 'Change its place', 'غيّر مكانها'), fn: () => Pics.move(p, (q) => on.moved && on.moved(q)) });
     if (Pics.canPin(p)) items.push({ ic: 'star', cls: 'pxm-pin', t: p.pin ? L('شيل التثبيت', 'Unpin it', 'أزل التثبيت') : L('ثبّتها', 'Pin it', 'ثبّتها'), fn: () => Pics.pin(p, (q) => on.moved && on.moved(q)) });
     // «اقرا الصفحة دي»: the page its place starts on (in the reader on this book: a jump, so «ارجع لمكانك» shows)
@@ -1565,6 +1570,7 @@
   V.actions['pics-news'] = (a) => {
     const list = a.dataset.ids.split(',').map((id) => Pics.get(id)).filter((p) => p && !Pics.locked(p));
     const i = list.findIndex((p) => p.id === a.dataset.p);
+    if (list.length && A.Use) A.Use.hit('pic.news');
     if (list.length) Pics.view(list, Math.max(0, i));
   };
   // «الجديد ليك»: a line per person, book and day for pictures others added (not the locked ones)
@@ -1743,6 +1749,7 @@
       U.toast(mine ? L('مش متأكد إن الصورة اتحفظت. افتح «صوري» تاني لما النت يرجع.', "Not sure the picture was saved. Open My pictures again once you're back online.", 'لست متأكدًا من حفظ الصورة. افتح «صوري» مرة أخرى حين يعود الاتصال.') : L('مش متأكد إن الصورة اتحفظت. بص على «الصور» لما النت يرجع.', "Not sure the picture was saved. Check Pictures once you're back online.", 'لست متأكدًا من حفظ الصورة. تحقّق من «الصور» حين يعود الاتصال.'), 'warn');
     else if (stop) U.toast(stop, 'warn');
     if (n && A.Use) A.Use.hit('pic.send');
+    if (n && A.Use) A.Use.hit('pic.add'); // into «الصور» (the tab, the reader's ⋯ / panel), no message
     if (n) U.toast(L(`اتحفظ ${L.count(n, 'picture')} ✓`, `${n === 1 ? 'Picture' : n + ' pictures'} saved ✓`, `حُفظ ${L.count(n, 'picture')} ✓`));
     return n;
   };

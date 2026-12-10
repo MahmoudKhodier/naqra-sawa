@@ -444,7 +444,12 @@
       api.onClose = () => !done && res(null);
     }));
 
-  V.actions['shelf-of'] = (a) => V.go('shelf', { uid: a.dataset.uid });
+  V.actions['shelf-of'] = (a) => {
+    // usage.js: another member's shelf opened from a chip (not the one already shown, not mine)
+    const cur = (V.state.route === 'shelf' && (V.state.opts || {}).uid) || S.me;
+    if (a.dataset.uid && a.dataset.uid !== S.me && a.dataset.uid !== cur && A.Use) A.Use.hit('sh.friend');
+    V.go('shelf', { uid: a.dataset.uid });
+  };
   V.actions['shelf-tab'] = (a) => V.go('shelf', { uid: a.dataset.uid, st: a.dataset.st, sort: (V.state.opts || {}).sort });
   document.addEventListener('input', (e) => {
     if (e.target.id !== 'sh-q' || V.state.route !== 'shelf') return;

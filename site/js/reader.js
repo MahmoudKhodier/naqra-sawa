@@ -1557,6 +1557,7 @@
      a light page even in a dark app). */
   function setTheme(v) {
     if (!st || !['day', 'sepia', 'night'].includes(v)) return;
+    if (v !== st.theme && A.Use) A.Use.hit('pg.' + v); // usage.js: the page colour picked
     st.theme = v;
     U.store.set('rdThemeSet', true);
     st.root.querySelector('.rd').dataset.theme = v;
@@ -1575,6 +1576,7 @@
     if (way === 'spread' && !spreadOk()) way = 'paged';
     const on = way !== 'scroll', sp = way === 'spread';
     if (st.paged === on && st.pagedPref === on && st.spread === sp && st.spreadPref === sp) return;
+    if (!auto && A.Use) A.Use.hit('way.' + way); // usage.js: a view picked by hand (the open one is rd.<way>)
     const p = st.cur, wasSp = st.spreadPref;
     if (on || st.paged) st.zoom = 1; // leaving page-by-page: from the whole page to the page width
     // upright on a phone the words stay across the screen whichever way the pages go
@@ -2912,6 +2914,9 @@
     if (!st) return;
     const was = st.mode;
     st.mode = st.mode === m ? 'none' : m;
+    // usage.js: a tool taken up (the pen counts as ink.on, in ink.js)
+    const useK = { hl: 'rd.hl', pin: 'rd.note', head: 'rd.head' }[st.mode];
+    if (useK && st.mode !== was && A.Use) A.Use.hit(useK);
     if (st.mode !== 'none') hideOrient(), hideOffer(); // the sideways hint never sits over a highlight or a note
     // «صفحتين» upright, both pages whole (too small to mark): a mark tool first goes home on the page being read
     if (st.mode !== 'none' && was === 'none' && st.spreadPref && st.paged && narrow() && spreadHomeZ() > st.fitZ) (st.mapFrom = null), spreadFit('refit', { p: st.cur });
@@ -3383,6 +3388,7 @@
   function ctxDo(t) {
     const p = +t.dataset.p, x = +t.dataset.x, y = +t.dataset.y;
     rxClose();
+    if (A.Use && (t.dataset.do === 'hl' || t.dataset.do === 'note')) A.Use.hit(t.dataset.do === 'hl' ? 'rd.hl' : 'rd.note'); // the right-click menu's
     if (t.dataset.do === 'hl' || t.dataset.do === 'note') focusOn(p);
     if (t.dataset.do === 'hl') hlLine(p, y);
     else if (t.dataset.do === 'note') A.V.composeNote({ bookId: st.bookId, page: p, rect: { x, y, w: 0, h: 0 }, crop: null, onlyMe: st.priv }, () => {});
@@ -3421,6 +3427,7 @@
      too. The pick flies to its line, bursts, and the line's bubble pops. */
   function rxBar(p, k, x, y, dragging) {
     rxClose();
+    if (A.Use) A.Use.hit('rd.rxbar'); // usage.js: the bar opened on a line (a pick is rx.line)
     const mine = S.reacts.get(rxId(p, k));
     const rs = [...S.reacts.values()].filter((r) => r.b === st.bookId && r.page === p && Math.round((r.y || 0) * RX_LINES) === k && r.e && R.showsReact(r));
     const el = document.createElement('div');
@@ -3972,6 +3979,7 @@
     const n = (st.placeN = (st.placeN || 0) + 1); // this act (a question still waiting for an older one is dropped)
     const old = placeOf(st.bookId);
     if (old && old.manual && old.p === p && Math.abs(old.y - y) < 0.03) return clearPlace();
+    if (A.Use) A.Use.hit('rd.here'); // usage.js: «وقفت هنا» put by hand
     // moved back from further on: ask about the pages between (askBack). «Further on» is the saved place or where
     // reading went on in this session (st.front), whichever is later: the saved place is only written on leaving.
     const was = Math.max((old && old.p) || 0, st.front || 0);
@@ -4119,6 +4127,7 @@
   function toggleBookmark(p = st.cur) {
     const marks = (S.priv && S.priv.marks && S.priv.marks[st.bookId]) || {};
     const had = !!marks[p];
+    if (A.Use) A.Use.hit('rd.bm');
     A.V.toggleMark(st.bookId, p, true).then(() => {
       if (!st) return;
       chrome();
@@ -4512,6 +4521,7 @@
           // Double tap: zoom in on that spot, or back to fit (upright on a phone: «على قد الكلام», where it is)
           clearTimeout(st.tapT);
           st.lastTap = null;
+          if (A.Use) A.Use.hit('rd.zoom'); // usage.js: a double tap zooms or fits
           if (st.spreadPref) return spreadDouble(e.clientX - r.left, e.clientY - r.top);
           const base = baseZoom();
           const tz = !st.pagedPref && narrow() && st.tb ? textZoom(st.tb) : 0;
@@ -4537,6 +4547,9 @@
         return;
       }
       const act = t.dataset.act;
+      // the usage counter (usage.js): the turn buttons, a zoom or fit by hand
+      if (A.Use && (act === 'turn' || act === 'pgturn')) A.Use.hit('rd.turn');
+      if (A.Use && /^(zin|zout|zoom|fit|wfit)$/.test(act)) A.Use.hit('rd.zoom');
       if (act === 'close') R.close();
       else if (act === 'turn') turn(+t.dataset.d || 1);
       else if (act === 'pgturn') tbTap(t);
@@ -4568,22 +4581,32 @@
         togglePanel(false);
         if (st.mode !== 'head') setMode('head');
       } else if (act === 'ptab') {
+        if (t.dataset.tab !== st.ptab && A.Use) A.Use.hit('pn.' + t.dataset.tab); // pn.toc / bm / notes / pics
         st.ptab = t.dataset.tab;
         U.store.set('rdPtab', st.ptab);
         renderPanel();
       }
       else if (act === 'mode-off') setMode(st.mode);
-      else if (act === 'panel') togglePanel();
+      else if (act === 'panel') {
+        if (!st.panel && A.Use) A.Use.hit('pn.open');
+        togglePanel();
+      }
       else if (act === 'more') moreMenu();
       else if (act === 'look') lookSheet();
-      else if (act === 'marks') marksPanel(!st.mk);
+      else if (act === 'marks') {
+        if (!st.mk && A.Use) A.Use.hit('rd.eye');
+        marksPanel(!st.mk);
+      }
       else if (act === 'ahead') U.toast(`👀 ${t.title}`);
       else if (act === 'rx-set') rxSet(+t.dataset.p, +t.dataset.k, t.dataset.e, t);
       else if (act === 'rx-show') {
         const r = t.getBoundingClientRect();
         rxBar(+t.dataset.p, +t.dataset.k, r.left + r.width / 2, r.top, false);
       }
-      else if (act === 'pic-m' && A.Pics) A.Pics.openPlace(A.Pics.startingAt(st.bookId, +t.dataset.p).filter(R.showsPic));
+      else if (act === 'pic-m' && A.Pics) {
+        if (A.Use) A.Use.hit('pic.mark');
+        A.Pics.openPlace(A.Pics.startingAt(st.bookId, +t.dataset.p).filter(R.showsPic));
+      }
       else if (act === 'rp-pic' && A.Pics) {
         const list = A.Pics.covering(st.bookId, st.cur);
         A.Pics.view(list, Math.max(0, list.findIndex((p) => p.id === t.dataset.p)));
@@ -4592,6 +4615,7 @@
         // the bar's 🖼: the panel on «الصور» (again: closes it)
         if (st.panel && st.ptab === 'pics') togglePanel(false);
         else {
+          if (A.Use) A.Use.hit('pn.pics');
           st.ptab = 'pics';
           if (!st.panel) togglePanel(true);
           else renderPanel();
@@ -4619,7 +4643,10 @@
         redrawOverlays();
         marksPanel(true);
       }
-      else if (act === 'mk-pre') R.setMarks(t.dataset.v, true);
+      else if (act === 'mk-pre') {
+        if (t.dataset.v !== R.marksPref() && A.Use) A.Use.hit('eye.' + t.dataset.v); // eye.all / mine / none
+        R.setMarks(t.dataset.v, true);
+      }
       else if (act === 'mk-kind') mkToggle('hk', t.dataset.k);
       else if (act === 'mk-person') mkToggle('hp', t.dataset.u);
       else if (act === 'mk-people') mkPeople(t.dataset.v === 'all');
@@ -4693,6 +4720,7 @@
     pin.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         const v = parseInt(String(pin.value).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)), 10);
+        if (v && A.Use) A.Use.hit('rd.jump'); // usage.js: a page typed in the page box
         if (v) goTo(v);
         pin.blur();
       }
@@ -4790,6 +4818,7 @@
       // the pen on: two fingers moving with no real pinch are a move of the page, not a zoom (the fit stays)
       const inkPan = st.mode === 'ink' && Math.abs(p.s - 1) < 0.06;
       const fm = st.fitMode;
+      if (!inkPan && Math.abs(p.s - 1) >= 0.06 && A.Use) A.Use.hit('rd.zoom'); // usage.js: a real pinch
       if (st.spread && !inkPan) focusOn(p.a.p); // «صفحتين»: a pinch on the second page is a sign (§4)
       setZoom(inkPan ? p.z0 : p.z0 * p.s, p.ax + p.dx, p.ay + p.dy, p.a);
       if (inkPan) st.fitMode = fm;
@@ -4881,6 +4910,7 @@
       // the notes panel, on its notes
       if (st.panel && st.ptab === 'notes') togglePanel(false);
       else {
+        if (A.Use) A.Use.hit('pn.notes');
         st.ptab = 'notes';
         U.store.set('rdPtab', 'notes');
         if (st.panel) renderPanel();
@@ -4894,6 +4924,9 @@
       if (pin) pin.focus();
     } else if (c === 'KeyF') barsShow(st.uiHidden);
     else if (c === 'Digit0' || c === 'Numpad0') fitHome();
+    else return; // a key the reader has nothing for
+    // usage.js: a shortcut the reader acted on (Esc and a key held down aside)
+    if (k !== 'Escape' && !e.repeat && A.Use) A.Use.hit('rd.keys');
   }
   /* 0 (and Ctrl/⌘+0): back to the fit, as a double tap does */
   function fitHome() {
@@ -5197,6 +5230,7 @@
   /* ⋯: the page's look on top (size and colour: taps there keep the sheet open, so the change shows behind it),
      then the rest in four short groups: reading, this portion, the book, the view. */
   function moreMenu() {
+    if (A.Use) A.Use.hit('rd.menu');
     const b = st.book;
     const marks = (S.priv && S.priv.marks && S.priv.marks[st.bookId]) || {};
     const marked = !!marks[st.cur];
@@ -5204,7 +5238,7 @@
     const groups = [
       [L('القراية', 'Reading', 'القراءة'), [
         { ic: 'list', t: L('الفهرس', 'Contents'), fn: () => R.showContents() },
-        { ic: 'bookmark', t: marked ? L('شيل علامة الصفحة', 'Remove the bookmark', 'أزل علامة الصفحة') : L('علّم الصفحة دي', 'Bookmark this page', 'علّم هذه الصفحة'), fn: () => A.V.toggleMark(st.bookId, st.cur) },
+        { ic: 'bookmark', t: marked ? L('شيل علامة الصفحة', 'Remove the bookmark', 'أزل علامة الصفحة') : L('علّم الصفحة دي', 'Bookmark this page', 'علّم هذه الصفحة'), fn: () => (A.Use && A.Use.hit('rd.bm'), A.V.toggleMark(st.bookId, st.cur)) },
         A.Pics && A.Pics.canAdd(st.bookId) ? { ic: 'camera', cls: 'rd-pic-add', t: L('ضيف صورة للصفحة دي', 'Add a picture for this page', 'أضف صورة لهذه الصفحة'), fn: () => A.Pics.addSheet(st.bookId, { k: 'p', from: st.cur, to: st.cur }) } : null,
         st.focus ? { ic: 'clock', t: L('خلّص قعدة التركيز', 'End the focus session', 'أنهِ جلسة التركيز'), fn: () => focusEnd(false) } : { ic: 'clock', t: L('قعدة تركيز', 'Focus session', 'جلسة تركيز'), fn: focusSheet },
         fine() ? { ic: 'question', t: L('اختصارات الكيبورد', 'Keyboard shortcuts', 'اختصارات لوحة المفاتيح'), fn: keysCard } : null,
@@ -5217,7 +5251,7 @@
       [L('الكتاب', 'The book', 'الكتاب'), [
         ...rangeItems(),
         // «المجلس» on this book, the new message tagged with the page on screen
-        st.priv ? null : { ic: 'chat', t: L('مجلس الكتاب', 'The book’s Majlis', 'مجلس الكتاب'), fn: () => { const p = st.cur; R.close(); A.V.openMajlis(b.id, { p }); } },
+        st.priv ? null : { ic: 'chat', t: L('مجلس الكتاب', 'The book’s Majlis', 'مجلس الكتاب'), fn: () => { const p = st.cur; if (A.Use) A.Use.hit('rd.majlis'); R.close(); A.V.openMajlis(b.id, { p }); } },
         A.V.exportSheet ? { ic: 'share', t: L('ابعت نسخة', 'Send a copy', 'أرسل نسخة'), fn: () => A.V.exportSheet({ b: b.id, send: true }) } : null,
         S.sample ? { ic: 'claude', t: L('اسأل Claude عن الصفحة دي', 'Ask Claude about this page', 'اسأل Claude عن هذه الصفحة'), fn: () => A.V.askPage(st.bookId, st.cur) } : null,
       ]],
@@ -5270,6 +5304,7 @@
     const lk = e.target.closest('[data-lk]');
     if (!lk || !st) return false;
     const v = lk.dataset.lk;
+    if (A.Use && /^(zin|zout|fit|text|wpage|wtext)$/.test(v)) A.Use.hit('rd.zoom'); // usage.js (a view or colour: setWay / setTheme)
     if (v === 'zin') setZoom(st.zoom * 1.15);
     else if (v === 'zout') setZoom(st.zoom / 1.15);
     else if (v === 'fit') wideOn() ? fitText('user') : setZoom(baseZoom());
@@ -5291,6 +5326,7 @@
      how the pages go. The same rows as the top of ⋯. */
   function lookSheet() {
     if (!st) return;
+    if (A.Use) A.Use.hit('rd.look');
     if (st.mode !== 'none') setMode(st.mode);
     A.V.sheet({
       title: L('حجم الكلام وشكل الصفحة', 'Text size and page look', 'حجم النص وشكل الصفحة'),

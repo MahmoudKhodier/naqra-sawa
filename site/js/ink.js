@@ -451,6 +451,7 @@
     const was = pr.tool;
     for (const [k, v] of Object.entries(patch)) pr[k] = plain(v) && plain(pr[k]) ? Object.assign({}, pr[k], v) : plain(v) ? Object.assign({}, v) : v;
     U.store.set('inkPrefs', pr);
+    if (pr.tool !== was && on) useTool(); // usage.js: another tool taken up
     if (pr.tool !== was) switchTool(was, pr.tool);
     rootAttrs();
     emit('tool');
@@ -1033,6 +1034,13 @@
     return tools.has(pr.tool) ? pr.tool : 'pen';
   };
   const activeDef = () => tools.get(activeName());
+  /* The usage counter (usage.js): one key per tool (the precise eraser counts as the eraser; never a colour). */
+  const USE_TOOL = { hl: 'ink.hl', pen: 'ink.pen', er: 'ink.er', erp: 'ink.er', las: 'ink.las', tx: 'ink.tx', sh: 'ink.sh' };
+  function useTool() {
+    const k = USE_TOOL[activeName()];
+    if (k && A.Use) A.Use.hit(k);
+  }
+  Ink.useUndo = () => A.Use && A.Use.hit('ink.undo'); // undo or redo by hand (ink-ui.js, the keys below)
   function switchTool(from, to) {
     if (!on) return;
     const a = tools.get(from), b = tools.get(to);
@@ -1562,6 +1570,7 @@
     }
     if (mod && !e.altKey && (c === 'KeyZ' || c === 'KeyY')) {
       e.preventDefault();
+      if (!e.repeat) Ink.useUndo();
       if (c === 'KeyY' || e.shiftKey) Ink.redo();
       else Ink.undo();
       return true;
@@ -1632,6 +1641,7 @@
       U.store.set('rdInkShow', true);
       on = true;
       if (A.Use) A.Use.hit('ink.on');
+      useTool(); // and the tool it starts with
       // a non-passive touch listener only while the pen is on (it would slow the page's own scrolling otherwise)
       ctx.sc.addEventListener('touchstart', onTouchStart, { capture: true, passive: false });
       rootAttrs();

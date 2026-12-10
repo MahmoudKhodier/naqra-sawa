@@ -338,6 +338,7 @@
   };
   V.actions['qn-back'] = () => (V.trail.length ? V.back() : V.go('me', {}, true));
   V.actions['qn-view'] = (a) => {
+    if (VIEWS.includes(a.dataset.v) && a.dataset.v !== viewNow(V.state.opts || {}) && A.Use) A.Use.hit('nb.' + a.dataset.v);
     U.store.set('qnView', a.dataset.v);
     setOpts({ v: a.dataset.v, k: '' });
   };
