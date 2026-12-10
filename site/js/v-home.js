@@ -217,6 +217,16 @@
       }).join('')}
     </nav>`;
   }
+  /* A sliver of the next book's card peeks in at the card's far side (in Arabic the left, where a pull to the right
+     brings it from), so it shows the card swipes (owner, round 3 of «ui-text»; it replaces round 54's «no hint»).
+     On the last book the one before peeks in on the other side. It only shows; the tabs and the pull switch. */
+  function bookPeek(list, cur) {
+    const i = list.indexOf(cur);
+    const nx = list[i + 1];
+    const b = nx || list[i - 1];
+    if (!b) return '';
+    return `<div class="hb-peek ${nx ? 'pk-nx' : 'pk-pv'}" aria-hidden="true">${V.cover(b, 'xs')}</div>`;
+  }
   // the strip keeps its sideways place when the page is drawn again (and the chosen tab comes into view)
   let tabsX = null;
   V.after = V.after || [];
@@ -271,7 +281,7 @@
     if (hb && hb.on) return hbBack(); // a second finger
     hb = null;
     const t = e.touches[0];
-    const card = e.target.closest && e.target.closest('#screen[data-route="home"] .hb-tabs ~ .hero');
+    const card = e.target.closest && e.target.closest('#screen[data-route="home"] .hb-deck > .hero');
     if (!card || e.touches.length !== 1 || e.target.closest('input, textarea, select, [contenteditable]')) return;
     if (t.clientX < 24 || t.clientX > innerWidth - 24) return; // the phone's back gesture
     if ((V.sheets && V.sheets.length) || (A.R && A.R.isOpen && A.R.isOpen())) return;
@@ -353,7 +363,8 @@
         ${A.Upd ? A.Upd.banner() : ''}
         ${V.sections('home', { primary, reading })}
         ${list.length > 1 ? bookTabs(list, cur) : ''}
-        ${mine ? myCard(cur) : primary ? heroCard(primary) : fresh ? startList() : othersN() ? othersCard() : noBooks()}
+        ${list.length > 1 ? `<div class="hb-deck">${bookPeek(list, cur)}${mine ? myCard(cur) : heroCard(primary)}</div>`
+          : mine ? myCard(cur) : primary ? heroCard(primary) : fresh ? startList() : othersN() ? othersCard() : noBooks()}
         ${pokesBlock()}
         ${A.Sess && !fresh ? A.Sess.todayRow() : ''}
         ${D.canWrite() && !fresh ? questsRow(primary) : ''}

@@ -676,15 +676,28 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .hb-m.my .ic { width: 11px; height: 11px; stroke-width: 2.6; }
 /* a sideways pull on the card switches books (v-home.js): it follows the finger (--hbx on #screen), springs back, or the
    new card slides in; the page never gets wider meanwhile (clip, with hidden for an older WebView) */
-.hb-tabs ~ .hero { touch-action: pan-y; }
+.hb-deck > .hero { touch-action: pan-y; }
 .screen.hb-on, .screen.hb-in-l, .screen.hb-in-r { overflow-x: hidden; overflow-x: clip; }
-.screen.hb-on .hb-tabs ~ .hero { transform: translateX(var(--hbx, 0)); opacity: var(--hbo, 1); will-change: transform; }
-.screen.hb-ease .hb-tabs ~ .hero { transition: transform .2s cubic-bezier(.2, .8, .2, 1), opacity .2s cubic-bezier(.2, .8, .2, 1); }
-.screen.hb-in-l .hb-tabs ~ .hero { animation: hbInL .19s cubic-bezier(.2, .8, .2, 1); }
-.screen.hb-in-r .hb-tabs ~ .hero { animation: hbInR .19s cubic-bezier(.2, .8, .2, 1); }
+.screen.hb-on .hb-deck > .hero { transform: translateX(var(--hbx, 0)); opacity: var(--hbo, 1); will-change: transform; }
+.screen.hb-ease .hb-deck > .hero { transition: transform .2s cubic-bezier(.2, .8, .2, 1), opacity .2s cubic-bezier(.2, .8, .2, 1); }
+.screen.hb-in-l .hb-deck > .hero { animation: hbInL .19s cubic-bezier(.2, .8, .2, 1); }
+.screen.hb-in-r .hb-deck > .hero { animation: hbInR .19s cubic-bezier(.2, .8, .2, 1); }
 @keyframes hbInL { from { opacity: .35; transform: translateX(-44px); } to { opacity: 1; transform: none; } }
 @keyframes hbInR { from { opacity: .35; transform: translateX(44px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .screen.hb-on .hb-tabs ~ .hero, .screen.hb-in-l .hb-tabs ~ .hero, .screen.hb-in-r .hb-tabs ~ .hero { transform: none; opacity: 1; transition: none; animation: none; } }
+@media (prefers-reduced-motion: reduce) { .screen.hb-on .hb-deck > .hero, .screen.hb-in-l .hb-deck > .hero, .screen.hb-in-r .hb-deck > .hero { transform: none; opacity: 1; transition: none; animation: none; } }
+/* the next book's card peeks in from the screen's edge beside the card (owner, round 3 of «ui-text»): a sliver in the
+   gutter, a little shorter than the card, cut by the screen's edge, a strip of its cover showing. In Arabic the next
+   book is on the left (a pull to the right brings it); on the last book the one before peeks in on the other side.
+   Only on a phone-wide page: on a wide one the column stands in the middle of the screen. */
+.hb-deck { position: relative; --pk-e: var(--gut-l); --pk-s: var(--gut-r); }
+[dir="ltr"] .hb-deck { --pk-e: var(--gut-r); --pk-s: var(--gut-l); }
+.hb-peek { position: absolute; inset-block: 18px; overflow: hidden; background: var(--card); border: 1.5px solid var(--line); box-shadow: var(--lip); pointer-events: none; }
+.hb-peek.pk-nx { inset-inline-end: calc(-1 * var(--pk-e)); width: calc(var(--pk-e) - 5px); border-inline-end: 0; border-start-start-radius: 14px; border-end-start-radius: 14px; }
+.hb-peek.pk-pv { inset-inline-start: calc(-1 * var(--pk-s)); width: calc(var(--pk-s) - 5px); border-inline-start: 0; border-start-end-radius: 14px; border-end-end-radius: 14px; }
+.hb-peek .cover.xs { position: absolute; inset-block-start: 14px; width: 44px; max-width: none; border-radius: 2px 5px 5px 2px; box-shadow: none; }
+.hb-peek.pk-nx .cover.xs { inset-inline-start: 4px; }
+.hb-peek.pk-pv .cover.xs { inset-inline-end: 4px; }
+@media (min-width: 1000px) { .hb-peek { display: none; } }
 /* a private book on the card: «لوحدي» with a small lock, in ink rather than the circle's blue */
 .hero-info .tag.my { display: inline-flex; align-items: center; gap: 4px; color: var(--ink2); }
 .hero-info .tag.my .ic { width: 13px; height: 13px; }
