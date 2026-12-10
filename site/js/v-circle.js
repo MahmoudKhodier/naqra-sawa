@@ -756,7 +756,7 @@
         <button class="set-me-av" data-go="me" aria-label="${L('ملفي', 'My profile')}">${D.avatar(S.me, 'xl')}</button>
         <form id="me-form" class="form inline"><label for="me-nick" class="vh">${L('اسمك', 'Your name', 'اسمك')}</label><div class="row"><span class="set-nick"${nickDir(m.nick) ? ` dir="${nickDir(m.nick)}"` : ''}>${icon('edit', 'set-nick-ic')}<input id="me-nick" maxlength="40" dir="auto" value="${esc(m.nick || '')}" data-saved="${esc(m.nick || '')}"></span><button class="btn sm set-save off${Date.now() - savedAt < SAVED_MS ? ' done' : ''}" aria-disabled="true"><span class="ss-t">${L('احفظ', 'Save')}</span>${icon('check', 'ss-ok')}</button></div></form>
       </div>
-      <details class="emo-pick"><summary>${setTile('palette').replace('set-ti', 'set-ti tn-gold')}<span>${L('غيّر علامتك', 'Change your mark', 'غيّر علامتك')}</span>${icon('down')}</summary>
+      <details class="emo-pick"><summary>${setTile('palette').replace('set-ti', 'set-ti tn-gold')}<span>${L('غيّر علامتك', 'Choose your character', 'غيّر علامتك')}</span>${icon('down')}</summary>
       ${V.markPicker ? `<div class="emo-all" role="radiogroup" aria-label="${L('علامتك', 'Your mark')}">${V.markPicker(m)}</div>` : `<div class="emo emo-all" role="radiogroup" aria-label="${L('علامتك', 'Your mark')}">
         <button type="button" class="emo-b letter${m.emoji ? '' : ' on'}" data-act="set-emoji" data-emo="" role="radio" aria-checked="${!m.emoji}" aria-label="${L('أول حرف من اسمي', 'First letter of my name')}">${esc(Array.from(D.name(S.me).trim())[0] || '؟')}</button>
         ${V.EMOJI.map((e) => `<button type="button" class="emo-b${m.emoji === e ? ' on' : ''}" data-act="set-emoji" data-emo="${e}" role="radio" aria-checked="${m.emoji === e}" aria-label="${e}">${e}</button>`).join('')}
@@ -883,8 +883,9 @@
       notifications: () => {
         // one short value: the reminder (its time, or none) where this phone has one, else the sounds
         const h = find('notifications', '#set-remind-hour option[selected]');
-        // (settings-r2-5: the English value is short, so "Reminders & sounds" keeps one line)
-        if (find('notifications', '#set-remind')) return on('notifications', '#set-remind') ? L(`تذكير ${txt(h)}`, `At ${txt(h)}`, `تذكير ${txt(h)}`) : L('من غير تذكير', 'Off', 'دون تذكير');
+        // (settings-r2-5: the English value is short, so "Reminders & sounds" keeps one line; settings-r4-6: "Reminder
+        // off", not "Off", which read as the whole group being off while the sounds were on)
+        if (find('notifications', '#set-remind')) return on('notifications', '#set-remind') ? L(`تذكير ${txt(h)}`, `At ${txt(h)}`, `تذكير ${txt(h)}`) : L('من غير تذكير', 'Reminder off', 'دون تذكير');
         // sounds only: which of the two switches is on (a phone with no vibration: the sounds, on or off)
         const snd = on('notifications', '#set-sound'), vib = on('notifications', '#set-haptics');
         if (!find('notifications', '#set-haptics')) return snd ? L('شغّالة', 'On', 'مفعّلة') : L('مقفولة', 'Off', 'مغلقة');
