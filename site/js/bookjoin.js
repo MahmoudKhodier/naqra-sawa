@@ -67,7 +67,8 @@
     if (grp && G.wirds(b).indexOf(grp) >= 1 && !(p && p.from)) out.from = { k: 'join', w: grp.id, n: grp.n, at };
     return out;
   };
-  V.joinedToast = (b) => U.toast(L(`وبقيت بتقرا ${title(b)} مع الحلقة 👏`, `And you're now reading ${title(b)} with the circle 👏`, `وصرت تقرأ ${title(b)} مع الحلقة 👏`));
+  // books-r2-6: a ✓ in front, no 👏 at the end (as «✓ إنت بتقرا … مع الحلقة», books-r1-3)
+  V.joinedToast = (b) => U.toast(L(`✓ وبقيت بتقرا ${title(b)} مع الحلقة`, `✓ And you're now reading ${title(b)} with the circle`, `✓ وصرت تقرأ ${title(b)} مع الحلقة`));
 
   /* «مش هكمّل معاهم دلوقتي»: out of the book (never on Today, never late); «رجّعها» puts back the `in` it had. */
   let undoLeave = null;
