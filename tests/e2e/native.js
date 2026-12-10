@@ -370,7 +370,9 @@ function nativeStub() {
       // the switch off: kept on the server; the flagged call is told so
       await p.click('#set-inbox-msg-row .switch');
       await untilNode('msgnew off on the server', async () => (await sql('select msgnew from public.devices'))[0].msgnew === false);
-      assert((await p.evaluate(() => window.A.U.store.get('msgNotif', true))) === false, 'the phone forgot it is off');
+      // the server's row changes before the RPC's answer reaches the phone, which only then keeps the switch
+      const kept = await p.waitForFunction(() => window.A.U.store.get('msgNotif', true) === false, null, { timeout: 5000 }).then(() => true, () => false);
+      assert(kept, 'the phone forgot it is off');
       await unlimit();
       const off = await phone({ p_token: token, p_since: hourAgo, p_caps: ['msgnew'], p_msince: hourAgo });
       assert(JSON.stringify(off.msgs) === '[]' && off.moff === true, 'switched off: ' + JSON.stringify(off));
