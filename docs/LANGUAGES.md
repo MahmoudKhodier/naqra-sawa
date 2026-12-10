@@ -53,7 +53,7 @@ These are referred to from other strings, so they keep exactly this wording.
 | حماية (streak freeze) · سلسلة (streak) | same | freeze · streak |
 | خلّصت الكتاب | أنهيت الكتاب | I finished it |
 | خلّصت | أنهيت | Done |
-| اقرأ الورد | اقرأ الورد | Read the portion |
+| اقرا الورد (مصري is always «اقرا»; «يلا نقرأ» stays) | اقرأ الورد | Read the portion |
 | ارجع لمكانك | عُد إلى مكانك | Back to … |
 | كمّل من هنا | تابِع من هنا | Read from here |
 | علّم الصفحة دي | علّم هذه الصفحة | Bookmark this page |

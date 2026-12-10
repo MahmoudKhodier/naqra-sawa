@@ -463,14 +463,16 @@
     const rd = D.readingNow ? D.readingNow().find((x) => x.uid === uid) : null;
     const rdb = rd && S.books.get(rd.b);
     const rdLine = rdb ? `<small class="mi-sub">${L('في القراية:', 'Reading:', 'في القراءة:')} <bdi>${esc(rdb.title)}</bdi>${rd.p ? ` ${L(`ص ${L.num(rd.p)}`, `p. ${rd.p}`, `ص ${L.num(rd.p)}`)}` : ''}</small>` : '';
-    const items = [{ ic: 'user', t: L(`ملف ${esc(D.name(uid))}`, `${esc(D.name(uid))}'s profile`) + rdLine, fn: () => V.go('me', { uid }) }];
+    // a member's menu names the member, each name in FSI/PDI (a Latin nickname inside Arabic, an Arabic one inside English)
+    const nm = `\u2068${esc(D.name(uid))}\u2069`;
+    const items = [{ ic: 'user', t: L(`ملف ${nm}`, `${nm}'s profile`, `ملف ${nm}`) + rdLine, fn: () => V.go('me', { uid }) }];
     if (uid !== S.me && myRole === 'owner' && theirRole !== 'owner')
       items.push(theirRole === 'admin'
-        ? { ic: 'user', t: L('شيل الإشراف', 'Remove admin', 'إلغاء الإشراف'), fn: async () => { await P.setRole(A.CIRCLE.id, uid, 'member').catch(() => U.toast(L('ماتعملش', 'Failed', 'تعذّر ذلك'), 'warn')); P.resync(); } }
-        : { ic: 'bolt', t: L(`إدّي ⁨${esc(D.name(uid))}⁩ الإشراف`, 'Make admin', `امنح ⁨${esc(D.name(uid))}⁩ الإشراف`), fn: async () => { await P.setRole(A.CIRCLE.id, uid, 'admin').catch(() => U.toast(L('ماتعملش', 'Failed', 'تعذّر ذلك'), 'warn')); P.resync(); } });
+        ? { ic: 'user', t: L(`شيل الإشراف من ${nm}`, `Remove ${nm}'s admin role`, `ألغِ إشراف ${nm}`), fn: async () => { await P.setRole(A.CIRCLE.id, uid, 'member').catch(() => U.toast(L('ماتعملش', 'Failed', 'تعذّر ذلك'), 'warn')); P.resync(); } }
+        : { ic: 'bolt', t: L(`إدّي ${nm} الإشراف`, `Make ${nm} an admin`, `امنح ${nm} الإشراف`), fn: async () => { await P.setRole(A.CIRCLE.id, uid, 'admin').catch(() => U.toast(L('ماتعملش', 'Failed', 'تعذّر ذلك'), 'warn')); P.resync(); } });
     if (uid !== S.me && (myRole === 'owner' || (myRole === 'admin' && theirRole === 'member')))
-      items.push({ ic: 'trash', danger: true, t: L(`شيل ⁨${esc(D.name(uid))}⁩ من الحلقة`, 'Remove from circle', `أزل ⁨${esc(D.name(uid))}⁩ من الحلقة`), fn: async () => {
-        if (!(await V.confirm(L(`هتشيل ${esc(D.name(uid))} من الحلقة.`, `Remove ${esc(D.name(uid))} from the circle?`, `ستزيل ${esc(D.name(uid))} من الحلقة.`), L('شيل', 'Remove', 'أزل'), true))) return;
+      items.push({ ic: 'trash', danger: true, t: L(`شيل ${nm} من الحلقة`, `Remove ${nm} from the circle`, `أزل ${nm} من الحلقة`), fn: async () => {
+        if (!(await V.confirm(L(`هتشيل ${nm} من الحلقة.`, `Remove ${nm} from the circle?`, `ستزيل ${nm} من الحلقة.`), L('شيل', 'Remove', 'أزل'), true))) return;
         await P.removeMember(A.CIRCLE.id, uid).catch(() => U.toast(L('ماتعملش', 'Failed', 'تعذّر ذلك'), 'warn'));
         P.resync();
       } });

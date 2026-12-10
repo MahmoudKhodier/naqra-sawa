@@ -10,7 +10,7 @@
    a day. When the three are done the day is recorded on my member doc (questDays), which is what everyone's XP
    counts (game.js). Tapping a quest takes you to it.
    Owner, 2026-12-06: they are about no one book. They are still picked as above (older apps read them so), but say
-   «خلّص ورد النهارده» / «اقرأ ١٠ صفحات» / «ظلّل أو اكتب ملاحظة النهارده» / «علّق أو اتفاعل مع إضافة من صحابك» /
+   «خلّص ورد النهارده» / «اقرا ١٠ صفحات» / «ظلّل أو اكتب ملاحظة النهارده» / «علّق أو اتفاعل مع إضافة من صحابك» /
    «ردّ على سؤال من أسئلة الحلقة», and any book I read ticks them (`r0`/`a0`: how many of friends' marks I had
    reacted to, questions answered, when picked). A cheer, a takeaway, a rating and a heading keep their target.
    Round 43 («ب + ج»): only kinds older apps know are stored; new meaning sits in extra fields they ignore:
@@ -510,7 +510,7 @@
         o.have = pagesToday();
         o.text = x.k === 'more'
           ? L(`ورد ونص: ${L.count(o.need, 'page')}`, `A portion and a half: ${o.need} pages`, `ورد ونصف: ${L.count(o.need, 'page')}`)
-          : L(`اقرأ ${L.count(o.need, 'page')}`, `Read ${o.need} pages`);
+          : L(`اقرا ${L.count(o.need, 'page')}`, `Read ${o.need} pages`, `اقرأ ${L.count(o.need, 'page')}`);
         if (x.k === 'more') o.short = L('ورد ونص', 'A portion and a half', 'ورد ونصف'); // the quests sheet: the pages are its count
         o.act = todayAct();
         break;

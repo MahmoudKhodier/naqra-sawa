@@ -120,7 +120,7 @@ const lbl = (t) => {
   if (/كمّل/.test(s)) return 'كمّل ' + (arNum(s) || '');
   if (/يلا نقرأ/.test(s)) return 'يلا نقرأ';
   if (/ابدأ القراية/.test(s)) return 'ابدأ القراية';
-  if (/اقرأ الورد/.test(s)) return 'اقرأ الورد';
+  if (/اقرا الورد/.test(s)) return 'اقرا الورد';
   if (/ابدأ من الورد/.test(s)) return s.replace(/.*(ابدأ من الورد\s*\S+).*/, '$1');
   return s.slice(0, 30);
 };
@@ -502,7 +502,7 @@ async function wayRow(env, p, name, prog, place, want) {
     }, ['w1']);
     // the 32 s on p. 73 saved `last` 73 and a place saved by itself at 73 with nothing read there; portion 3's sheet
     // then says «كمّل من ص ٧٣» (G.openFor 'portion': my place is past the portion's end, round 44's «read elsewhere»)
-    await step('Walk 1: portion 3\'s sheet opens portion 3 (p. 17, «اقرأ الورد»), not p. 73 where nothing was read', async () => {
+    await step('Walk 1: portion 3\'s sheet opens portion 3 (p. 17, «اقرا الورد»), not p. 73 where nothing was read', async () => {
       await home(p);
       await p.evaluate((b) => window.A.V.actions.wird({ dataset: { b, w: 'w3' } }), ctx.b);
       await p.waitForSelector('.sheet-wrap .ws-read', { timeout: 6000 });

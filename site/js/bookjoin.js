@@ -126,7 +126,7 @@
   /* After the mark that joined me: its toast («على مهلك من الأول» past the first portion; no sheet since 2026-12-10). */
   V.joinedAfterMark = (b, join) => V.joinedToast(b, join && join.from ? 'slow' : '');
 
-  /* «مش هكمّل معاهم دلوقتي»: out of the book (never on Today, never late); «رجّعها» puts back the `in` it had. */
+  /* «مش هكمّل دلوقتي»: out of the book (never on Today, never late); «رجّعها» puts back the `in` it had. */
   let undoLeave = null;
   /* What leaving writes: `in: 0`, and, when I was reading it, one more {at, in} added to `left` (every time I read it
      with the circle is kept, so a day gone by stays judged as it was: G.memberOffCfg; an older single record is the

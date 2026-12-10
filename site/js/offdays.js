@@ -298,8 +298,12 @@
     const b = a.dataset.b ? S.books.get(a.dataset.b) : null;
     const off = G.isOff(d, b ? G.bookOffCfg(b) : G.offCfg());
     const mine = !!b && !G.isOff(d) && off; // off for this book only
-    if (!canEdit() || d < Off.pastFrom())
-      return U.toast(off ? (mine ? L(`${dayName(d)} إجازة في ${bdi(b.title || '')} 🌴`, `${dayName(d)} is a day off in ${bdi(b.title || '')} 🌴`, `${dayName(d)} إجازة في ${bdi(b.title || '')} 🌴`) : L(`${dayName(d)} إجازة 🌴`, `${dayName(d)} is a day off 🌴`, `${dayName(d)} إجازة 🌴`)) : esc(dayName(d)));
+    if (!canEdit() || d < Off.pastFrom()) {
+      const what = off ? (mine ? L(`${dayName(d)} إجازة في ${bdi(b.title || '')} 🌴`, `${dayName(d)} is a day off in ${bdi(b.title || '')} 🌴`, `${dayName(d)} إجازة في ${bdi(b.title || '')} 🌴`) : L(`${dayName(d)} إجازة 🌴`, `${dayName(d)} is a day off 🌴`, `${dayName(d)} إجازة 🌴`)) : esc(dayName(d));
+      // a member who can't set days off is told why the tap does nothing more (walks-a #10)
+      const why = canEdit() ? '' : `<br><small>${L('أيام الإجازة بيحددها صاحب الحلقة والمشرفين', 'The owner and admins set the days off', 'أيام الإجازة يحددها صاحب الحلقة والمشرفون')}</small>`;
+      return U.toast(`<span>${what}${why}</span>`);
+    }
     const cfg = G.offCfg();
     const items = [];
     if (!off) items.push({ ic: 'calendar', t: offLabel(d), fn: () => (b ? Off.ask(b, d) : Off.addDate(d)) });
