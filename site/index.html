@@ -5773,6 +5773,16 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 .onboard .btn.wait, .onboard.join .btn.wait,
 .nt > .composer:has(> textarea:placeholder-shown) > .btn.icon-only,
 .sh-body:has(> #take-text:placeholder-shown) .btn[data-save] { --b: var(--card2); --bd: transparent; --t: color-mix(in srgb, var(--ink3) 90%, var(--card2)); background: var(--b); color: var(--t); border: 1px solid var(--line); box-shadow: none; filter: none; transform: none; }
+/* sheets-fix-2: that sand was the input's own fill, so the button under a field read as a second text box: a fill a
+   step darker than the field (light #e6e1d6, dark #2a2f3a), a 1px --line edge, --ink2 words (5.6:1 light, 7:1 dark),
+   no lip; still neutral, lapis and the lip only when live */
+:root { --btn-off: #e6e1d6; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --btn-off: #2a2f3a; } }
+:root[data-theme="dark"] { --btn-off: #2a2f3a; }
+.btn:not(.ghost):disabled,
+.onboard .btn.wait, .onboard.join .btn.wait,
+.nt > .composer:has(> textarea:placeholder-shown) > .btn.icon-only,
+.sh-body:has(> #take-text:placeholder-shown) .btn[data-save] { --b: var(--btn-off); --t: var(--ink2); }
 /* first-r7-2: empty Today: the locked step's disc is a clean «٢»; its lock is a 44px dashed grey tile in the row's end
    slot, centred under the buttons of steps ١ and ٣ (as a badge on the disc it crowded the numeral) */
 .first-steps .sl-steps .sl-t { flex: 1; min-width: 0; }
