@@ -456,7 +456,7 @@
 
   /* The way in: a small card on my «أنا» and an entry in the shelf's ⋯ menu. */
   V.addSection('me', {
-    order: 15, // ui-text r2 (me-r2-9): above the stats card (it sat under the fold); was 30
+    order: 30,
     render: (ctx) => {
       if (!ctx.mine) return '';
       const all = V.myQuotes();
