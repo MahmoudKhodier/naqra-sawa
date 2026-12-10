@@ -3098,6 +3098,10 @@ html { overscroll-behavior-y: contain; }
 @keyframes ctxin { from { transform: scale(.92); opacity: 0; } }
 .rx-bar.ctx .rx-pick { justify-content: center; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 @media (hover: hover) and (pointer: fine) { .rx-bar:not(.hovering) .rx-i:hover { transform: translateY(-3px) scale(1.18); } }
+/* «ضيف صورة هنا» under the emoji on a phone (owner's pick «أ», 2026-12-10): its own row in the card, a hairline above */
+.rx-pic { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin: 0 -4px -2px; padding: 0 12px; border: 0; border-top: 1px solid var(--line); border-radius: 0 0 16px 16px; background: none; color: var(--lapis); font: 700 var(--fs-sm)/1.2 var(--f-ui); cursor: pointer; }
+.rx-pic > .ic { width: 18px; height: 18px; flex: none; }
+.rx-pic.hov, .rx-pic:active { background: var(--lapis-s); }
 .ctx-menu { display: flex; flex-direction: column; gap: 4px; }
 .ctx-menu .mi { min-height: 44px; padding: 4px 8px; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--lip); font-size: var(--fs-sm); }
 .ctx-menu .mi > .ic:first-child { box-sizing: content-box; width: 16px; height: 16px; padding: 6px; border-radius: 9px; background: var(--lapis-s); color: var(--lapis); }

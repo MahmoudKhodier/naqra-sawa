@@ -1075,6 +1075,73 @@ const viewerMenu = async (p) => {
       return `y ${yLn}, ${rows.length} rows in the menu`;
     });
 
+    await step('pic-line on a phone (owner\'s pick «أ»): a long-press on a line → «ضيف صورة هنا» in its own row under the emoji, inside the card, over none of them; a tap opens «ضيف صورة» at that line; sliding the finger onto it and letting go does too', async () => {
+      const P0 = 14;
+      await closeAll(a);
+      await a.evaluate(([x, p]) => window.A.R.open(x, { page: p }), [bid, P0]);
+      await until(a, 'page painted', (p) => window.A.R.isOpen() && !!document.querySelector(`.pg[data-p="${p}"] canvas`), P0, 30000);
+      await T(900);
+      const l = await a.evaluate(async (pg) => {
+        const lines = (await window.A.R._lines(pg)) || [];
+        const r = document.querySelector(`.pg[data-p="${pg}"]`).getBoundingClientRect();
+        const top = document.querySelector('#reader .rd-top').getBoundingClientRect().bottom;
+        const bot = document.querySelector('#reader .rd-bot').getBoundingClientRect().top;
+        const vis = lines.filter((l) => l.x1 - l.x0 > 0.3 && r.top + l.t * r.height > top + 10 && r.top + l.b * r.height < bot - 10);
+        const ln = vis[Math.floor(vis.length * 0.7)];
+        return ln && { y: r.top + ((ln.t + ln.b) / 2) * r.height, xm: r.left + ((ln.x0 + ln.x1) / 2) * r.width, fy: (ln.t + ln.b) / 2 };
+      }, P0);
+      assert(l, 'no line of words on p. 14');
+      const press = async () => {
+        await a.mouse.move(l.xm, l.y);
+        await a.mouse.down();
+        await T(700);
+        await a.waitForSelector('#rx-bar:not(.ctx) .rx-pic', { timeout: 4000 });
+        await T(450); // the pop-in
+      };
+      await press();
+      await a.mouse.up();
+      await T(200);
+      // the row: under every emoji, inside the card and the screen, 44px to the finger, no emoji cut or covered
+      const g = await a.evaluate(() => {
+        const bar = document.querySelector('#rx-bar');
+        const R = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, h: b.height }; };
+        const em = [...bar.querySelectorAll('.rx-i')].map(R);
+        const pb = bar.querySelector('.rx-pic');
+        const hit = (x, y) => { const e = document.elementFromPoint(x, y); return e && e.closest('.rx-i'); };
+        return { bar: R(bar), pic: R(pb), em, txt: pb.textContent.trim(), last: bar.lastElementChild === pb, vw: innerWidth, vh: innerHeight,
+          seen: [...bar.querySelectorAll('.rx-i')].every((b) => { const r = b.getBoundingClientRect(); return hit(r.left + r.width / 2, r.top + r.height / 2) === b; }) };
+      });
+      assert(g.txt === 'ضيف صورة هنا' && g.last, 'the row: ' + g.txt);
+      assert(g.em.length === 10 && g.em.every((e) => e.b <= g.pic.t + 0.5), 'an emoji runs into the row: ' + JSON.stringify(g.em.map((e) => e.b)) + ' row ' + g.pic.t);
+      assert(g.em.every((e) => e.l >= g.bar.l && e.r <= g.bar.r && e.t >= g.bar.t), 'an emoji cut by the card');
+      assert(g.pic.l >= g.bar.l - 0.5 && g.pic.r <= g.bar.r + 0.5 && g.pic.b <= g.bar.b + 0.5 && g.pic.h >= 44, 'the row outside the card: ' + JSON.stringify(g.pic) + ' ' + JSON.stringify(g.bar));
+      assert(g.bar.t >= 0 && g.bar.b <= g.vh && g.bar.l >= 0 && g.bar.r <= g.vw, 'the card off the screen');
+      assert(g.seen, 'an emoji is covered');
+      assert(g.bar.b < l.y - 10 || g.bar.t > l.y + 10, 'the card hides the line pressed');
+      await pic(a, 'p-line-phone-bar-light');
+      // a tap: «ضيف صورة» at that line
+      await a.click('#rx-bar .rx-pic');
+      await a.waitForSelector('.lib-sheet');
+      assert(!(await a.$('#rx-bar:not(.out)')), 'the bar stayed open');
+      const pill = await a.textContent('.lib-sheet .pt-pl span');
+      assert(pill.includes(await num(a, P0)) && pill.includes('عند سطر'), 'pill: ' + pill);
+      await closeAll(a);
+      await T(300);
+      // slide onto it without lifting, then let go: the same
+      await press();
+      const pr = await a.$eval('#rx-bar .rx-pic', (e) => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+      for (let i = 1; i <= 8; i++) await a.mouse.move(l.xm + ((pr.x - l.xm) * i) / 8, l.y + ((pr.y - l.y) * i) / 8);
+      await T(100);
+      assert((await a.$('#rx-bar .rx-pic.hov')) && !(await a.$('#rx-bar .rx-i.hov')), 'the row is not the one lit');
+      await a.mouse.up();
+      await a.waitForSelector('.lib-sheet');
+      const rx = await a.evaluate((pg) => [...window.A.S.reacts.values()].filter((r) => r.page === pg).length, P0);
+      assert(!rx, 'an emoji was picked');
+      await closeAll(a);
+      await a.evaluate(() => window.A.R.close());
+      return `card ${Math.round(g.bar.b - g.bar.t)}px, row ${Math.round(g.pic.h)}px`;
+    });
+
     await step('No console errors', async () => {
       const errs = [...(a.__errors || []), ...(b.__errors || [])].filter((e) => !/favicon|fonts|404|status of 4\d\d/.test(e));
       assert(!errs.length, errs.slice(0, 4).join('\n'));

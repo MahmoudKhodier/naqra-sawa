@@ -3433,7 +3433,7 @@
     const box = pg.getBoundingClientRect();
     const fx = r4(U.clamp((cx - box.left) / box.width, 0, 1));
     const fy = r4(U.clamp((cy - box.top) / box.height, 0.01, 0.99));
-    rxBar(p, Math.round(fy * RX_LINES), cx, cy, false);
+    rxBar(p, Math.round(fy * RX_LINES), cx, cy, false, true);
     const el = st.rx && st.rx.el;
     if (!el) return;
     el.classList.add('ctx');
@@ -3517,7 +3517,7 @@
   /* The emoji bar at the finger, like Facebook's: the emoji pop in one after the other and move; sliding the
      finger over them (without lifting it) lifts the one under it with its name, letting go picks it; a tap works
      too. The pick flies to its line, bursts, and the line's bubble pops. */
-  function rxBar(p, k, x, y, dragging) {
+  function rxBar(p, k, x, y, dragging, ctx) {
     rxClose();
     if (A.Use) A.Use.hit('rd.rxbar'); // usage.js: the bar opened on a line (a pick is rx.line)
     const mine = S.reacts.get(rxId(p, k));
@@ -3527,8 +3527,13 @@
     el.id = 'rx-bar';
     // the 5×2 grid of rx.js; «شيل تفاعلي» sits at the end of the who-reacted row, and a tap on my lit one takes it back
     const at = `data-act="rx-set" data-p="${p}" data-k="${k}"`;
+    /* «ضيف صورة هنا» on a phone (owner's pick «أ», 2026-12-10): a row of its own under the emoji, inside the card,
+       never over them; the right-click card has it in its menu instead */
+    const pic = !ctx && A.Pics && A.Pics.canAdd(st.bookId)
+      ? `<button type="button" class="rx-pic" data-act="ctx" data-do="pic" data-p="${p}" data-x="0.5" data-y="${r4(k / RX_LINES)}">${U.icon('camera')}<span>${L('ضيف صورة هنا', 'A picture here', 'أضف صورة هنا')}</span></button>`
+      : '';
     el.innerHTML = `${rs.length || mine ? `<div class="rx-who">${rs.map((r) => `<span>${D.avatar(r.by, 'xs')}<b>${U.esc(r.e)}</b></span>`).join('')}${mine ? A.V.rxOff(at) : ''}</div>` : ''}
-      ${A.V.rxGrid(mine && mine.e, () => at)}`;
+      ${A.V.rxGrid(mine && mine.e, () => at)}${pic}`;
     st.root.querySelector('.rd').appendChild(el);
     if (A.Lot) A.Lot.mount(el);
     else el.querySelectorAll('.lot').forEach((i) => (i.textContent = i.dataset.fb));
@@ -3564,10 +3569,20 @@
       const hover = (cx, cy) => {
         if (!moved && Math.hypot(cx - x, cy - y) < 14) return null;
         moved = true;
-        const on = A.V.rxNear(el, cx, cy); // the nearest cell across and down the two rows
+        // the finger on «ضيف صورة هنا» lights it (letting go there opens it), never an emoji above it
+        const pb = el.querySelector('.rx-pic');
+        const pr = pb && pb.getBoundingClientRect();
+        const onPic = !!pr && cy >= pr.top && cy <= pr.bottom + 16 && cx >= pr.left - 12 && cx <= pr.right + 12;
+        if (pb) pb.classList.toggle('hov', onPic);
+        const on = onPic ? null : A.V.rxNear(el, cx, cy); // the nearest cell across and down the two rows
         for (const b of el.querySelectorAll('.rx-i')) b.classList.toggle('hov', b === on);
         el.classList.toggle('hovering', !!on);
         A.V.rxCap(el, on);
+        if (onPic) {
+          if (cur !== pb) U.buzz(8);
+          cur = pb;
+          return pb;
+        }
         if (on && on !== cur) U.buzz(8);
         cur = on;
         return on;
@@ -3587,8 +3602,9 @@
         const on = cx == null ? null : hover(cx, cy);
         el.classList.remove('hovering');
         A.V.rxCap(el, null);
-        for (const b of el.querySelectorAll('.rx-i.hov')) b.classList.remove('hov');
-        if (on) rxSet(p, k, on.dataset.e, on);
+        for (const b of el.querySelectorAll('.rx-i.hov, .rx-pic.hov')) b.classList.remove('hov');
+        if (on && on.classList.contains('rx-pic')) ctxDo(on);
+        else if (on) rxSet(p, k, on.dataset.e, on);
       };
       const tmv = (ev) => {
         if (ev.cancelable) ev.preventDefault();
