@@ -1485,6 +1485,8 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 /* sheets-r4-4: pretty, not balance: the lines run the full inner width (balance broke a short note into three lines at
    about 65% of the width, a wide gap beside it, most of all in English); still no word left alone on a last line */
 .nt-text.short { font-size: var(--fs-title); line-height: 1.6; text-wrap: pretty; }
+/* sheets-fix-4: in the note's sheet a short note's lines are balanced (its last line was one or two words) */
+.nt > .nt-text.short { text-wrap: balance; }
 .nt-text.striped { border-inline-start: 4px solid var(--kc, var(--line)); padding-inline-start: 12px; border-radius: 2px; }
 .nt-text[data-k="note"] { --kc: var(--k-note); } .nt-text[data-k="hl"] { --kc: var(--k-hl); } .nt-text[data-k="quote"] { --kc: var(--k-quote); } .nt-text[data-k="q"] { --kc: var(--k-q); } .nt-text[data-k="take"] { --kc: var(--k-take); }
 .nc-more { display: inline-block; margin-top: 2px; font-size: var(--fs-sm); font-weight: 700; color: var(--lapis); }
