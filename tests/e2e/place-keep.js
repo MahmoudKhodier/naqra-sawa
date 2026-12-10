@@ -90,8 +90,16 @@ async function placeHere(p) {
   return l;
 }
 async function gotoPage(p, n) {
-  await key(p, 'ل', 'KeyG');
-  assert((await p.evaluate(() => document.activeElement && document.activeElement.id)) === 'rd-pgin', 'G did not focus the page box');
+  // under load a celebration («أول مرة! أول ورد خلّصته!», from the pages «وقفت هنا» counted before it) can open over
+  // the book a moment after it opened, and the reader leaves its keys to an open sheet: closed, then G again
+  const focused = () => p.evaluate(() => document.activeElement && document.activeElement.id === 'rd-pgin');
+  for (let i = 0; i < 3; i++) {
+    await closeSheets(p);
+    await key(p, 'ل', 'KeyG');
+    if (await focused()) break;
+    await T(500);
+  }
+  assert(await focused(), 'G did not focus the page box');
   await p.keyboard.type(String(n));
   await p.keyboard.press('Enter');
   await until(p, 'page ' + n, (n) => window.A.R.current().page === n, n);
