@@ -6513,6 +6513,12 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 .hero .wbar .wb-fill { min-width: 8px; }
 .hero .wbar:not(.full) .wb-fill { background: color-mix(in srgb, var(--lapis) 70%, var(--card)); }
 .hero > .wbar { padding-top: 15px; gap: 11px; }
+/* today-r4-4: a face beside mine sits only as far out as the bar's code says (--g: up to 40% of it under my face),
+   not a whole face away; mine stays on top */
+.wbar .wb-o.with-me { translate: calc(100% + var(--g, 21px)) -50%; }
+.wbar .wb-o.with-me.ahead { translate: calc(-1 * var(--g, 21px)) -50%; }
+[dir="ltr"] .wbar .wb-o.with-me { translate: calc(-100% - var(--g, 21px)) -50%; }
+[dir="ltr"] .wbar .wb-o.with-me.ahead { translate: var(--g, 21px) -50%; }
 </style>
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="ink.css">

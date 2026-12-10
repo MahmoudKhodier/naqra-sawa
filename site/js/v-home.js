@@ -695,30 +695,38 @@
       ${cap || chip ? `<span class="wb-foot">${cap}${chip}</span>` : ''}
     </button>`;
   }
-  /* climb 52 r4: NEAR (7% of the track) is about 19px on a phone, so a face 20–26px from mine still hid part of it
-     (عمر's lion under my owl). Once drawn, the track's real width decides: a spot whose centre is under 26px from mine
-     moves beside my mark too, on the side where it really is (the side with room at the track's ends); mine stays on
-     top. Every face stays on the bar (owner's pick). */
+  /* climb 52 r4: NEAR (7% of the track) is about 19px on a phone, so the render's guess is checked once the track is
+     drawn. today-r4-4 (opus): a face near mine no longer moves a full face away (عمر at 48% was drawn at 55%, so he
+     looked further ahead than he was): every face stays at its own place and may slip under mine by up to 40% of a
+     face; only one closer than that moves, just far enough, on the side where it really is (the side with room at the
+     track's ends). Mine stays on top; every face stays on the bar (owner's pick). */
   V.after.push((scr) => {
     for (const tr of scr.querySelectorAll('.wbar .wb-track')) {
       const me = tr.querySelector('.wb-me');
       const tw = tr.clientWidth;
       if (!me || !tw) continue;
       const M = parseFloat(me.style.getPropertyValue('--x')) || 0;
-      const at = (k) => Math.min(tw - 12, Math.max(12, (k / 100) * tw)); // the CSS keeps faces 12px inside the ends
-      const m = at(M);
-      // final-p-4: 26px still left عمر's lion under my owl at 26px. A spot moves beside my mark when its faces (with
-      // their 2px rings) come within 3px of mine: my radius + its half width + the rings + 3px (31px for one face);
-      // the CSS then draws it 21px from my centre, so both show whole, mine on top
-      const rm = me.offsetWidth / 2 + 2;
-      for (const o of tr.querySelectorAll('.wb-o:not(.with-me)')) {
+      // the CSS keeps my face 12px and the others 10px inside the ends
+      const at = (k, e) => Math.min(tw - e, Math.max(e, (k / 100) * tw));
+      const m = at(M, 12);
+      const rm = me.offsetWidth / 2 + 2; // my face and its ring
+      for (const o of tr.querySelectorAll('.wb-o')) {
         const k = parseFloat(o.style.getPropertyValue('--x')) || 0;
-        const near = rm + o.offsetWidth / 2 + 2 + 3;
-        if (Math.abs(at(k) - m) >= near) continue;
-        const ahead = m < near ? true : m > tw - near ? false : k >= M;
+        const ow = o.offsetWidth;
+        const fw = (o.querySelector('.av') || o).offsetWidth;
+        const g = Math.max(0, Math.round(rm - 0.4 * fw)); // the nearest its edge may come to my centre
+        const edge = Math.abs(at(k, 10) - m) - ow / 2;
+        if (edge >= g) {
+          o.classList.remove('with-me', 'ahead');
+          o.style.removeProperty('--m');
+          o.style.removeProperty('--g');
+          continue;
+        }
+        const ahead = m - g - ow < 0 ? true : m + g + ow > tw ? false : k >= M;
         o.classList.add('with-me');
         o.classList.toggle('ahead', ahead);
         o.style.setProperty('--m', M + '%');
+        o.style.setProperty('--g', g + 'px');
       }
     }
   });
