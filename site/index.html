@@ -6505,6 +6505,14 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 /* today-r4-2: «خلّصته» is an action, not a state: its tick is drawn in the second ink like its words (jade read as
    «already done», the race card's «✓ خلّص»); it stays the owner's quiet text button */
 .hero-more .hero-done .ic { color: var(--ink2); }
+/* today-r4-3: the book bar under the read button: an 8px track (was 14) and a lighter fill, 70% lapis on the card, so
+   the button stays the card's only solid blue (two solid blue blocks one under the other); jade once read whole. The
+   tile keeps its height: 15px over the track and 11px under it, so my face and its ring clear the tile's edge and the
+   row under it as before */
+.hero .wbar .wb-track { height: 8px; }
+.hero .wbar .wb-fill { min-width: 8px; }
+.hero .wbar:not(.full) .wb-fill { background: color-mix(in srgb, var(--lapis) 70%, var(--card)); }
+.hero > .wbar { padding-top: 15px; gap: 11px; }
 </style>
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="ink.css">
