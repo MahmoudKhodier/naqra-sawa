@@ -6534,6 +6534,15 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
    short book title stays whole on one line («رحلة في / عالم الكتب» broke inside its «») */
 .inbox .ib-and { margin-inline-start: .14em; }
 .inbox .ib-bt { white-space: nowrap; }
+/* today-r4-10: dark: Today's main card keeps its lead where its shadow is lost: a lighter edge (#3e4454, the cards
+   under it keep --line #343946); the covers on Today are dimmed a little (a pale cover was the brightest thing on the
+   screen, brighter than the read button) */
+:root[data-theme="dark"] .card.hero { border-color: #3e4454; }
+:root[data-theme="dark"] .home .cover img, :root[data-theme="dark"] .home .cover.gen { filter: brightness(.86); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .card.hero { border-color: #3e4454; }
+  :root:not([data-theme="light"]) .home .cover img, :root:not([data-theme="light"]) .home .cover.gen { filter: brightness(.86); }
+}
 </style>
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="ink.css">
