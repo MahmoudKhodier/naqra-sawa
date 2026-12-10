@@ -115,7 +115,10 @@
     ].filter(Boolean);
     const active = chips.length ? `<div class="chips wrap sh-active">${chips.map(([t, k]) => `<button class="chip on" data-act="shelf-unfilter" data-k="${k}" aria-label="${L('شيل الفلتر', 'Remove filter', 'أزل التصفية')}"><span dir="auto">${esc(t)}</span>${icon('close')}</button>`).join('')}<span class="muted sm">${L.count(list.length, 'book')}</span></div>` : '';
     const listRow = lists.length && !f.list ? `<div class="chips sh-lists" role="list">${lists.slice(0, 12).map(([n, c]) => `<button class="chip" data-act="shelf-list-pick" data-list="${esc(n)}">${icon('layers')}<span dir="auto">${esc(n)}</span><small>${L.num(c)}</small></button>`).join('')}</div>` : '';
-    const owners = D.memberIds();
+    // the people row: me first, then whoever has the most books on their shelf, then the next (owner, ui-text
+    // round 3; a tie keeps the order they joined in)
+    const nBooks = new Map(D.memberIds().map((u) => [u, V.shelfItems(u).length]));
+    const owners = [...nBooks.keys()].sort((a, b) => (b === S.me) - (a === S.me) || nBooks.get(b) - nBooks.get(a));
     const shown = Math.max(PAGE, +opts.n || 0);
     // while the empty shelf's «ضيف كتب قريتها» shows, the header's «+» is the neutral tile (one blue add, shelf-r3-11)
     const quietAdd = mine && D.canWrite() && tab === 'read' && !list.length && !q && !nFilters;
