@@ -827,12 +827,12 @@
       return `<button class="rc-poke ${behind ? 'nudge' : 'cheer'}${sent ? ' sent' : ''}" data-act="poke" data-to="${esc(r.uid)}" data-kind="${kind}" data-b="${esc(b.id)}" aria-label="${sent ? `${name}: ${L('اتبعت النهارده', 'sent today', 'أُرسل اليوم')}` : name}">${icon(sent ? 'check' : behind ? 'hand' : 'cheer')}<span>${word}</span></button>`;
     };
     // c53-T14: a finished row says the key's own word beside the ✓ («خلّص», as «الأوراد كلها»'s key), in the sheet and on
-    // Today's card
+    // Today's card. today-fix-3: the impersonal «تمّ» (the key's word too): «خلّص / أنهى» beside a name is masculine
     const rowHtml = (r) => `<li><button class="rc-row${r.uid === S.me ? ' me' : ''}${r.done ? ' done' : ''}" data-act="who" data-uid="${esc(r.uid)}" data-b="${esc(b.id)}" data-w="${esc(w.id)}">
         <span class="rc-av-s">${D.avatar(r.uid, 'sm')}${r.live ? '<i class="on-dot"></i>' : ''}</span>
         <b dir="auto">${r.uid === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(r.uid))}</b>
         <i class="rc-mini"><i style="width:${Math.round(r.f * 100)}%"></i></i>
-        <small>${r.done ? L('✓ خلّص', '✓ Done', '✓ أنهى') : r.at ? `${L('ص', 'p.')} ${L.num(r.at)}` : L('لسه', 'Not yet', 'ليس بعد')}</small></button>${poke(r)}</li>`;
+        <small>${r.done ? L('✓ تمّ', '✓ Done', '✓ تمّ') : r.at ? `${L('ص', 'p.')} ${L.num(r.at)}` : L('لسه', 'Not yet', 'ليس بعد')}</small></button>${poke(r)}</li>`;
     const t0 = sheet ? sheetTab : raceTab;
     const tab = ['now', 'all', 'book'].includes(t0) ? t0 : 'now';
     // climb 52: the title is «مين وصل فين» on every tab; the first tab names the portion («الورد ٢٢»)
@@ -954,7 +954,7 @@
         if (grey) greys.add(grey);
         if (isLate) late++;
         if (isLate && seen) marks.add('hl'); // today-r3-5: started and missed: its own sample in the key
-        const t = done ? `${L('خلّص', 'done', 'أنهى')}${ld ? L(' بعد الميعاد', ', late', ' بعد الموعد') : ''}${fst ? L('، الأول', ', first', '، الأول') : ''}` : isLate ? L('فاته', 'missed', 'فاته') : seen ? L('بدأ', 'started', 'بدأ') : grey ? G.preText(grey) : L('لسه', 'not yet', 'ليس بعد');
+        const t = done ? `${L('تمّ', 'done', 'تمّ')}${ld ? L(' بعد الميعاد', ', late', ' بعد الموعد') : ''}${fst ? L('، الأول', ', first', '، الأول') : ''}` : isLate ? L('فاته', 'missed', 'فاته') : seen ? L('بدأ', 'started', 'بدأ') : grey ? G.preText(grey) : L('لسه', 'not yet', 'ليس بعد');
         body += `<i class="rc-mx-c${done ? ' d' : seen ? ' h' : ''}${ld ? ' ld' : ''}${fst ? ' fst' : ''}${isLate ? ' late' : ''}${grey ? ' ' + grey : ''}${w.id === cur.id ? ' cur' : ''}"${seen ? ` style="--f:${f}%"` : ''} title="${esc(D.name(u))} • ${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}: ${t}${seen ? ` (${L.of(seen, w.to - w.from + 1)})` : ''}"></i>`;
       }
       if (late && u !== S.me) missed.push({ u, late });
@@ -976,7 +976,7 @@
     // c53-T16: the key's items are words in one balanced paragraph (the CSS balances its lines: «4 + 3», never one item
     // alone on the last line)
     const keyItems = [
-      `<span><i class="rc-mx-c d"></i>${L('خلّص', 'Done', 'أنهى')}</span>`,
+      `<span><i class="rc-mx-c d"></i>${L('تمّ', 'Done', 'تمّ')}</span>`,
       marks.has('ld') ? `<span><i class="rc-mx-c d ld"></i>${L('بعد الميعاد', 'Late', 'بعد الموعد')}</span>` : '',
       marks.has('fst') ? `<span><i class="rc-mx-c d fst"></i>${L('الأول', 'First')}</span>` : '',
       `<span><i class="rc-mx-c h"></i>${L('بدأ', 'Started', 'بدأ')}</span>`,
