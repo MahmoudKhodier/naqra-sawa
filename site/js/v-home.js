@@ -939,6 +939,7 @@
         const grey = !seen && (st === 'pre' || st === 'skip') ? st : '';
         if (grey) greys.add(grey);
         if (isLate) late++;
+        if (isLate && seen) marks.add('hl'); // today-r3-5: started and missed: its own sample in the key
         const t = done ? `${L('خلّص', 'done', 'أنهى')}${ld ? L(' بعد الميعاد', ', late', ' بعد الموعد') : ''}${fst ? L('، الأول', ', first', '، الأول') : ''}` : isLate ? L('فاته', 'missed', 'فاته') : seen ? L('بدأ', 'started', 'بدأ') : grey ? G.preText(grey) : L('لسه', 'not yet', 'ليس بعد');
         body += `<i class="rc-mx-c${done ? ' d' : seen ? ' h' : ''}${ld ? ' ld' : ''}${fst ? ' fst' : ''}${isLate ? ' late' : ''}${grey ? ' ' + grey : ''}${w.id === cur.id ? ' cur' : ''}"${seen ? ` style="--f:${f}%"` : ''} title="${esc(D.name(u))} • ${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}: ${t}${seen ? ` (${L.of(seen, w.to - w.from + 1)})` : ''}"></i>`;
       }
@@ -967,6 +968,7 @@
       `<span><i class="rc-mx-c h"></i>${L('بدأ', 'Started', 'بدأ')}</span>`,
       `<span><i class="rc-mx-c"></i>${L('لسه', 'Not yet', 'ليس بعد')}</span>`,
       `<span><i class="rc-mx-c late"></i>${L('فاته', 'Missed', 'فاته')}</span>`,
+      marks.has('hl') ? `<span><i class="rc-mx-c h late" style="--f:50%"></i>${L('بدأ وفاته', 'Started, missed', 'بدأ وفاته')}</span>` : '',
       ...['pre', 'skip'].filter((k) => greys.has(k)).map((k) => `<span><i class="rc-mx-c ${k}"></i>${G.preText(k)}</span>`),
     ].filter(Boolean);
     // c53-T15: no track under the grid (it read as a grey scrollbar): only whole columns show, and the edge where more

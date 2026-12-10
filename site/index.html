@@ -5579,6 +5579,10 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 /* today-r3-4: «الكتاب كله»'s foot: «الحلقة كلها: ٣٧٪» at the start, the book's length «٤٠ صفحة» at the end, one line */
 .rc-labels:has(> .rc-len) { gap: 12px; }
 .rc-labels > span:has(+ .rc-len), .rc-labels > .rc-len { white-space: nowrap; }
+/* today-r3-5: «الأوراد كلها»'s key: four columns spread evenly across the card's width (r2-5's packed from the start,
+   so «بدأ» stood far off alone and the end side was empty); each column as wide as its widest item, so no Arabic
+   label breaks; a long English one still wraps inside its column on a narrow phone */
+.race .rc-key { grid-template-columns: repeat(4, auto); justify-content: space-between; column-gap: 8px; }
 /* today-r7-14: quests sheet: a done quest's words in the second ink (they were full ink, as loud as the one still
    open); its green tint and ✓ stay */
 .card.quests .qlist li.done .q-go > div > span { color: var(--ink2); }
