@@ -6427,6 +6427,11 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 /* settings-r3-1: «احفظ» while the name is the saved one rests flat: no lip, the card's surface, its edge and the third
    ink (it still read as ready to press); the blue button with the lip once the name differs, the green ✓ after a save */
 :root .settings-page .set-account .set-save.off:not(.done), :root:not([data-theme="light"]) .settings-page .set-account .set-save.off:not(.done) { box-shadow: none; background: var(--card2); border-color: var(--line); color: var(--ink3); cursor: default; }
+/* settings-r3-5: a row's «؟» is a visible little button: 28px (was 24), the card's surface, a 1px lapis-tinted edge,
+   «؟» in lapis; its finger area stays 44px (::after) */
+.set-q, .set-q > i { width: 28px; height: 28px; }
+.set-q > i { background: var(--card); border-color: color-mix(in srgb, var(--lapis) 35%, var(--line)); color: var(--lapis); font-size: 15px; }
+.set-q::after { inset: -8px; }
 </style>
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="ink.css">
