@@ -5717,11 +5717,14 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 /* sheets-r3-2: one «not yet» look for every main button that can't act yet, app-wide (an empty box's button and a
    disabled one): the chosen-chip tint (--lapis-s), lapis words at reduced strength, a 1px tinted edge and no lip, so
    it reads as "not ready" and not as a pressable button (the faded blue above still read as enabled: white words, a
-   lip). Same size and place; full blue once there is something to send. Ghost buttons keep their own look. */
+   lip). Same size and place; full blue once there is something to send. Ghost buttons keep their own look.
+   sheets-r4-1: neutral, not lapis (the lapis tint was also the chosen chip and the tonal action, words ≈2.5:1): the sand
+   surface (--card2), a 1px --line edge, grey words (--ink3 at 90%: 4.7:1 light, 5.5:1 dark), no lip; lapis and the lip
+   only when live. */
 .btn:not(.ghost):disabled,
 .onboard .btn.wait, .onboard.join .btn.wait,
 .nt > .composer:has(> textarea:placeholder-shown) > .btn.icon-only,
-.sh-body:has(> #take-text:placeholder-shown) .btn[data-save] { --b: var(--lapis-s); --bd: transparent; --t: color-mix(in srgb, var(--lapis) 58%, var(--lapis-s)); background: var(--b); color: var(--t); border: 1px solid color-mix(in srgb, var(--lapis) 18%, var(--lapis-s)); box-shadow: none; filter: none; transform: none; }
+.sh-body:has(> #take-text:placeholder-shown) .btn[data-save] { --b: var(--card2); --bd: transparent; --t: color-mix(in srgb, var(--ink3) 90%, var(--card2)); background: var(--b); color: var(--t); border: 1px solid var(--line); box-shadow: none; filter: none; transform: none; }
 /* first-r7-2: empty Today: the locked step's disc is a clean «٢»; its lock is a 44px dashed grey tile in the row's end
    slot, centred under the buttons of steps ١ and ٣ (as a badge on the disc it crowded the numeral) */
 .first-steps .sl-steps .sl-t { flex: 1; min-width: 0; }
