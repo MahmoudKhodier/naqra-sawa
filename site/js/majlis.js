@@ -294,7 +294,7 @@
     // both always there (the tag's row empty without one) and keyed: a redraw (V.patch) never shifts the box's
     // children, which would move the textarea being typed in (and blur it), nor puts one onto the other
     const top = `<div class="mj-draft" data-key="mjdr-${esc(key)}">${t && !sameTag(t, opts.mjDef) ? `<span class="mj-dp">${tagHtml(t)}<button type="button" class="mj-x" data-act="mj-untag" data-k="${esc(key)}" aria-label="${L('شيل الربط', 'Remove the tag', 'أزل الربط')}">${icon('close')}</button></span>` : ''}</div><div class="mj-pk" data-key="mjpk-${esc(key)}" data-k="${esc(key)}" data-rt-skip></div>`;
-    const at = `<button type="button" class="ib mj-at${PK && PK.key === key ? ' on' : ''}" data-act="mj-at" data-k="${esc(key)}" aria-label="${L('اربط الرسالة بكتاب أو ورد أو صفحة', 'Tag a book, portion or page', 'اربط الرسالة بكتاب أو ورد أو صفحة')}">@</button>`;
+    const at = `<button type="button" class="ib mj-at${PK && PK.key === key ? ' on' : ''}" data-act="mj-at" data-k="${esc(key)}" aria-label="${L('اربط الرسالة بكتاب أو ورد أو صفحة', 'Tag a book, portion or page', 'اربط الرسالة بكتاب أو ورد أو صفحة')}">${icon('at')}</button>`;
     // 📷: pictures belong to a book; with no tag yet, the picker asks which one first
     const cam = !A.Pics ? '' : t && A.Pics.can(t.b) ? A.Pics.button(w.b, w.ch, key) : picsOk() ? `<button type="button" class="ib pic-btn" data-act="mj-pic" data-k="${esc(key)}" aria-label="${L('ضيف صور', 'Add pictures', 'أضف صورًا')}">${icon('camera')}</button>` : '';
     // @ and 📷 sit inside the box at its end, as in WhatsApp (owner, 2026-12-06; majlis.css): @ steps out once there

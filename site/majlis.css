@@ -59,6 +59,8 @@
 .composer.mj-comp > :is(.vn-mic, button.btn.icon-only) { width: 48px; height: 48px; border-radius: 50%; }
 .composer.mj-comp > :is(.mj-at, .pic-btn) { position: absolute; bottom: 0; z-index: 1; display: inline-grid; place-items: center; width: 44px; height: 48px; padding: 0; border: 0; border-radius: 24px; background: none; box-shadow: none; color: var(--ink3, var(--ink2)); }
 .composer.mj-comp > .mj-at { font: 700 21px/1 var(--f-ui); }
+/* majlis-r3-5: «@» is a line icon now, the size and stroke of 📷 and 🎙 */
+.composer.mj-comp > .mj-at .ic { width: 22px; height: 22px; }
 .composer.mj-comp > :is(.mj-at, .pic-btn).on { color: var(--lapis); }
 /* the end slot (beside 🎙 / send) is 📷's, kept while typing (pictures can join words); @ sits before it and steps
    out once there are words (typing «@» still opens the picker; lit while the picker is open), or takes the end slot
