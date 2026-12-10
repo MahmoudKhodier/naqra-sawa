@@ -5780,6 +5780,9 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 /* book-r4-6 (judges, neon): «هيتصدّر ٦ ملاحظات» is a note on the button under it: 500 weight in the second ink (it was
    bold black, as loud as the title) */
 .ex-count { font-weight: 500; color: var(--ink2); }
+/* book-r4-8 (judges, neon): dark: the tabs' counts («١٦», «٨») a step lighter on a lighter pill (about 3.5:1 before) */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .bp-tabrow .tab small { background: var(--line); color: var(--ink2); } }
+:root[data-theme="dark"] .bp-tabrow .tab small { background: var(--line); color: var(--ink2); }
 /* book-r2-4: «مفيش خطة لسه» in an outlined card under the tabs (no shadow: the book's card above keeps it), a soft gold star */
 .plan-none { padding: 0; }
 .plan-none > .empty { padding: 24px 16px; }
