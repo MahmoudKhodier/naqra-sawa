@@ -17,6 +17,11 @@
 .mj-tag .mj-tt { font-weight: 500; color: var(--ink2); }
 .mj-tag .mj-tl { font-weight: 700; }
 .bub > .mj-tag + p, .bub > .mj-tag + .re, .bub > .mj-tag + .pgrid { margin-top: 2px; }
+/* majlis-r3-3: the pill steps back further beside the sender's name (title regular grey, the portion lapis semibold),
+   and the words start 6px under it */
+.mj-tag .mj-tt { font-weight: 400; }
+.mj-tag .mj-tl { font-weight: 600; }
+.circle-body.seg-chat .bub > header:has(> .mj-tag) { margin-bottom: 6px; }
 
 /* someone else's message past my reach («من غير حرق») */
 .mj-lock { display: flex; align-items: center; gap: 6px; margin: 2px 0; color: var(--ink2); font-size: var(--fs-sm); }
