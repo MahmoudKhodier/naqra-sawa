@@ -1419,6 +1419,8 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 /* sheets-r4-5: ⋯ follows the page pill with the row's own 6px gap (it was pushed to the row's far end, a ~45px hole that
    split the row into two groups); one gap for all four */
 .nt-main .nt-dots { margin-inline-start: 0; }
+/* sheets-fix-3: ⋯ is pinned to the row's end edge, so it lines up under the sheet's ✕ (it floated mid-row) */
+.nt-main .nt-dots { margin-inline-start: auto; }
 /* sheets-r3-3: my reply's edit/delete are 36px edged tiles with the lip (32px looked undersized beside the sheet's
    other controls); each 44px to the finger (::after 4px round), 12px apart so the areas don't meet; pulled 4px into
    the card's padding above and below (4px clear of its edge), so the reply's head grows by only 4px */
