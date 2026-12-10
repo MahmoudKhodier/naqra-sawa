@@ -77,7 +77,7 @@
       ${others.length ? othersSec(others) : ''}
       ${by('planned').length ? sec(L('الجاي', 'Up next', 'التالي'), by('planned'), '') : ''}
       ${by('done').length ? sec(L('خلّصناها', 'Finished together', 'أنهيناها'), by('done'), '') : ''}
-      ${proposalsBlock()}`}
+      ${proposalsBlock(!all.length)}`}
     </div>`;
   };
   /* What the search on «كتبنا» found: books by title or author, and headings of their contents (the hand ones
@@ -216,12 +216,13 @@
   }
 
   /* ---------- proposals & votes for the next book ---------- */
-  function proposalsBlock() {
+  function proposalsBlock(first = false) {
     const list = [...S.proposals.values()].filter((p) => !p.chosen).sort((a, b) => votes(b) - votes(a) || String(a.at).localeCompare(String(b.at)));
     // outlined (no shadow: the book card is the page's raised one); with no suggestions it is one row, the
     // title and «اقترح»
     return `<section class="card sect props${list.length ? '' : ' none'}">
-      <header><h2>${L('نقرأ إيه بعد كده؟', 'What should we read next?', 'ماذا نقرأ بعد ذلك؟')}</h2>${D.canWrite() ? `<button class="btn ghost sm" data-act="propose">${icon('plus')}${L('اقترح', 'Suggest')}</button>` : ''}</header>
+      <header><h2>${/* books-r4-8 (judges): «بعد كده» only once the circle has a book; English short enough to keep «+ Suggest» on
+        its row */ first ? L('نقرأ إيه؟', 'What to read?', 'ماذا نقرأ؟') : L('نقرأ إيه بعد كده؟', 'What next?', 'ماذا نقرأ بعد ذلك؟')}</h2>${D.canWrite() ? `<button class="btn ghost sm" data-act="propose">${icon('plus')}${L('اقترح', 'Suggest')}</button>` : ''}</header>
       ${list.length ? `<ul class="plist">${list.map((p, i) => {
         const mine = p.votes && p.votes[S.me];
         const n = votes(p);
