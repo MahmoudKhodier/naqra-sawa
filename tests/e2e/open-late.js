@@ -16,8 +16,9 @@
  *
  * Part 2, the walks (the real reader, autoDone on as in the app): how `prog.last` gets ahead of the place.
  *
- * Steps marked BUG are the owner's bug: they print «BUG: …» and do not fail the run while the bug is there; once one
- * passes it prints «XPASS» and fails, so the mark is taken off with the fix. OPEN_LATE_STRICT=1 makes BUG steps fail.
+ * Round 59's fix (owner, 2026-12-10: every way in opens where I am; opening or skimming a page never moves my place,
+ * only reading or my own hand does): the 28 steps that printed «BUG:» on main 2d1edbb are plain checks now. bugStep
+ * is kept for a known failure to come (it prints «BUG:», XPASS once it passes; OPEN_LATE_STRICT=1 makes it fail).
  *
  *   node tests/e2e/open-late.js
  */
@@ -342,14 +343,19 @@ const fmt = (x) => (x ? `${x.p ?? '—'} ${x.l || ''}`.trim() : '—');
             const check = async () => {
               const bad = BOOK_WAYS.filter((k) => !(row[k] && row[k].p === PAGE_AT && /كمّل/.test(row[k].l))).map((k) => `${k} ${fmt(row[k])}`);
               if (row.sheet3.p !== PAGE_AT) bad.push('sheet3 ' + fmt(row.sheet3));
+              // round 59: the reading quest, my current portion's sheet and «خطة اللحاق» name a portion ahead of my
+              // place (the circle's, for a start with the circle): they open my place too, «كمّل من ص ٢٠»
+              if (row.quest && row.quest.p !== PAGE_AT) bad.push('quest ' + fmt(row.quest));
+              if (row.sheetCur && !(row.sheetCur.p === PAGE_AT && /كمّل/.test(row.sheetCur.l))) bad.push('sheet' + row.cur + ' ' + fmt(row.sheetCur));
+              if (row.catchUp && !(row.catchUp.p === PAGE_AT && /كمّل/.test(row.catchUp.l))) bad.push('catch-up ' + fmt(row.catchUp));
               if (row.reader && row.reader.first !== PAGE_AT) bad.push('reader from Today ' + row.reader.first);
               if (row.reader && row.reader.again !== PAGE_AT) bad.push('reader again ' + row.reader.again);
               assert(!bad.length, `opens away from my place (p. ${PAGE_AT}): ${bad.join(', ')} [G.place ${row.place.p}/${row.place.by}, last ${row.last}]`);
               return `all at p. ${PAGE_AT}`;
             };
-            // known: `prog.last` more than 2 pages past the place wins over it (G.place, game.js)
-            if (last > PAGE_AT + 2) await bugStep(`«كمّل» at my place: ${name}`, check);
-            else await step(`«كمّل» at my place: ${name}`, check);
+            // `prog.last` more than 2 pages past the place (a page of portion 10 opened since) no longer wins over it
+            // (G.place: a place by hand never gives way to `last`; one saved by itself only to pages read past it)
+            await step(`«كمّل» at my place: ${name}`, check);
             row.ok = ok;
           }
 
@@ -389,7 +395,7 @@ const fmt = (x) => (x ? `${x.p ?? '—'} ${x.l || ''}`.trim() : '—');
       assert(!fresh0, 'the first refresh was not held back');
       return `before the refresh: ${fmt({ p: before.p, l: lbl(before.t) })}; after: ${fmt({ p: after.p, l: lbl(after.t) })}`;
     }, ['b']);
-    await bugStep('Stale copy: Today before the first refresh already says where I am (p. 20)', async () => {
+    await step('Stale copy: Today before the first refresh already says where I am (p. 20)', async () => {
       const s = ctx.stale;
       assert(s.before.p === PAGE_AT, `before the refresh Today says «${s.before.t}» (p. ${s.before.p}), the cached last 74 wins over the cached place 20`);
     }, ['stale']);
@@ -429,11 +435,13 @@ const fmt = (x) => (x ? `${x.p ?? '—'} ${x.l || ''}`.trim() : '—');
       await T(1500);
       const sv = await onServer(env, ctx.b, ctx.me);
       ctx.w1last = sv.last;
+      // round 59: half a minute on a page with none counted is not reading: `last` and the place stay
+      assert((sv.last || 0) < C10 && !sv.place, 'sitting on p. 73 moved my place: ' + JSON.stringify(sv));
       return 'server ' + JSON.stringify(sv);
     }, ['w1']);
     // the 32 s on p. 73 saved `last` 73 and a place saved by itself at 73 with nothing read there; portion 3's sheet
     // then says «كمّل من ص ٧٣» (G.openFor 'portion': my place is past the portion's end, round 44's «read elsewhere»)
-    await bugStep('Walk 1: portion 3\'s sheet opens portion 3 (p. 17, «اقرأ الورد»), not p. 73 where nothing was read', async () => {
+    await step('Walk 1: portion 3\'s sheet opens portion 3 (p. 17, «اقرأ الورد»), not p. 73 where nothing was read', async () => {
       await home(p);
       await p.evaluate((b) => window.A.V.actions.wird({ dataset: { b, w: 'w3' } }), ctx.b);
       await p.waitForSelector('.sheet-wrap .ws-read', { timeout: 6000 });
@@ -490,12 +498,16 @@ const fmt = (x) => (x ? `${x.p ?? '—'} ${x.l || ''}`.trim() : '—');
     await step('Walk 2: the reading quest\'s page and the hero\'s portion (portion 10) — where they open', async () => {
       const q = await p.evaluate((b) => (window.A.Q.list() || []).filter((x) => x.act && x.act.read === b).map((x) => ({ id: x.id, p: x.act.p, text: x.text })), ctx.b);
       ctx.w2q = q;
+      // round 59: the reading quests name the circle's portion 10, but open my place (p. 20)
+      assert(q.length && q.every((x) => x.p === PAGE_AT), 'quests open away from my place: ' + JSON.stringify(q));
       return JSON.stringify(q);
     }, ['w2']);
-    await step('Walk 2: opening portion 10 the quest\'s way (p. 73, a portion\'s button) is reading there; 32 s; close → what the server has', async () => {
+    await step('Walk 2: opening portion 10 the quest\'s old way (p. 73, a portion\'s button) is a look ahead; 32 s; close → what the server has', async () => {
       await p.evaluate((b) => window.A.R.open(b, { page: 73, wird: true }), ctx.b);
       await opened(p, 'quest');
       const s = await p.evaluate(() => ({ page: window.A.R.current().page, b: window.A.R._state().browsing, f: window.A.R._state().front }));
+      // round 59: a page more than 2 past my place, in a book I started, is a look ahead (the bar offers «كمّل من هنا»)
+      assert(s.page === C10 && s.b && s.f === PAGE_AT, 'opened as reading: ' + JSON.stringify(s));
       await T(32000);
       await closeBook(p);
       await T(1500);
@@ -506,7 +518,7 @@ const fmt = (x) => (x ? `${x.p ?? '—'} ${x.l || ''}`.trim() : '—');
     // nothing was read on p. 73 (32 s, no page turned), yet the reader's close wrote `last` 73 (flush: `secs`) and a
     // place saved by itself at 73 over «وقفت هنا» put by hand at 20 (savePlace keeps a hand place only when it is
     // further on)
-    await bugStep('Walk 2: after a visit to portion 10 with nothing read, «وقفت هنا» (hand, 20) stays and Today says «كمّل من ص ٢٠»', async () => {
+    await step('Walk 2: after a visit to portion 10 with nothing read, «وقفت هنا» (hand, 20) stays and Today says «كمّل من ص ٢٠»', async () => {
       await home(p);
       const hb = await heroBtn(p);
       ctx.w2hb = hb;
@@ -567,7 +579,7 @@ const fmt = (x) => (x ? `${x.p ?? '—'} ${x.l || ''}`.trim() : '—');
       return `phone 2 at ${s2}; phone 1 place ${JSON.stringify(pl)} (${placed || 'no hook'}); server after phone 1: last ${mid.last} place ${JSON.stringify(mid.place)}; after phone 2: last ${sv.last} place ${JSON.stringify(sv.place)}`;
     }, ['w3']);
     if (ctx.p2 && !ctx.p2.isClosed()) await ctx.p2.close();
-    await bugStep('Walk 3: phone 1\'s Today still says «كمّل من ص ٢٠» after phone 2 saved', async () => {
+    await step('Walk 3: phone 1\'s Today still says «كمّل من ص ٢٠» after phone 2 saved', async () => {
       await until(p, 'phone 1 heard phone 2', ([b, l]) => ((window.A.D.prog(b) || {}).last || 0) === l, [ctx.b, ctx.w3sv.last], 10000).catch(() => {});
       await home(p);
       const hb = await heroBtn(p);

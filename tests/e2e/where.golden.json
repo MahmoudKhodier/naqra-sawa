@@ -288,14 +288,14 @@
   }
  },
  "plan-hand-place-back": {
-  "myPlace": 10,
+  "myPlace": 3,
   "openAt": {
-   "p": 10,
+   "p": 3,
    "cont": true
   },
   "resumeAt": [
-   10,
-   10
+   3,
+   3
   ],
   "myCurrent": {
    "id": "w1",
@@ -323,17 +323,17 @@
    "pct": 100,
    "done": true,
    "progress": "قريت صفحاته كلها — علّم إنك خلّصته",
-   "page": 10,
+   "page": 3,
    "cta": "كمّل"
   },
   "today": {
-   "button": "كمّل من ص ١٠",
-   "page": 10,
+   "button": "كمّل من ص ٣",
+   "page": 3,
    "status": "قريت صفحاته كلها"
   },
   "bookPage": {
-   "button": "كمّل من ص ١٠",
-   "page": 10
+   "button": "كمّل من ص ٣",
+   "page": 3
   }
  },
  "plan-local-last-only": {
@@ -2000,8 +2000,8 @@
    "cont": true
   },
   "resumeAt": [
-   21,
-   21
+   5,
+   5
   ],
   "myCurrent": {
    "id": "w6",

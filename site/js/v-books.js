@@ -695,6 +695,7 @@
     const seen = G.readIn(b, prog, w.from, w.to, 'said'); // read here or outside the app (round 44)
     // an unfinished portion I'm already past (read elsewhere): its button goes on from my place; a done one opens
     // where it was (a look back, which never moves my place)
+    // (round 59: my place well before it, in a book I started, opens my place with «كمّل من ص N»)
     const startAt = G.openFor(b, done ? { w, mode: 'done' } : { w, mode: 'portion', inTo: false }).p;
     const takes = [...S.notes.values()].filter((n) => n.b === b.id && n.kind === 'take' && n.wid === w.id).length;
     const talk = takes + (V.mjUnread ? V.mjUnread({ b: b.id, w: w.id }) : 0);
@@ -716,7 +717,7 @@
       html: `<div class="wsheet">
         <div class="ws-prog">${V.bar(seen / total, done ? 'jade' : 'lapis')}<small class="pcs">${progT}</small></div>
         <div class="ws-acts">
-          <button class="btn big ws-read" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}"${done ? '' : ' data-wird="1"'} data-close>${icon('play', 'flip-rtl')}${startAt > w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('اقرأ الورد', 'Read it')}</button>
+          <button class="btn big ws-read" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}"${done ? '' : ' data-wird="1"'} data-close>${icon('play', 'flip-rtl')}${startAt !== w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('اقرأ الورد', 'Read it')}</button>
           <div class="row-btns two">
           ${D.canWrite() ? (done ? `<button class="btn ghost" data-act="unmark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('close')}${L('شيل علامة خلّصته', 'Unmark done', 'إلغاء علامة الإنهاء')}</button>` : `<button class="btn jade" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('check')}${L('خلّصته', 'Done', 'أنهيته')}</button>`) : ''}
           <button class="btn ghost" data-act="majlis" data-b="${esc(b.id)}" data-ch="${esc(w.id)}" data-close>${icon('chat')}${L('مجلس الورد', 'Majlis')}${talk ? ` <i class="ws-n">${L.num(talk)}</i>` : ''}</button>

@@ -99,6 +99,10 @@
     timer = 0;
     const p = plug();
     if (!p || !p.update || !S.me || !S.loaded.members || !S.loaded.books || !S.loaded.prog) return;
+    // my place lives in my private doc, and a cached copy may be older than the server (another phone moved on, or
+    // back by hand): wait for both (round 59; `naqra:fresh` bumps D.onChange, which schedules a push). Offline, this
+    // phone's own copy is the newest there is
+    if (!S.loaded.priv || !(D.fresh() || navigator.onLine === false)) return;
     let data;
     try {
       data = W.data();

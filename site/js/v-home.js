@@ -1229,7 +1229,8 @@
     const first = bh.late[0];
     const prog = D.prog(b.id);
     const startAt = G.openFor(b, { w: first, mode: 'portion', inTo: false }).p;
-    const past = startAt > first.to; // my place is already past it: go on from there
+    // my place is already past it, or well before it in a book I started (round 59): go on from there
+    const past = startAt > first.to || startAt < first.from;
     // what left the Today card lives here: the whole catch-up (pages and time), when two a day catch up, the small
     // step for today with its button, and «كمّل مع الحلقة من النهارده»
     const t = G.timeText(G.minutesFor(bh.pages));

@@ -240,7 +240,9 @@ const heroBtn = (p) => p.evaluate(() => {
       assert(q && q.p === 50 && q.w === '1', '«مستعجل؟»: ' + JSON.stringify(q)); // data-wird: a portion's button
       // the helpers every portion button uses (the reading quest's resumeIn and «خطة اللحاق» call G.resumeAt)
       const r = await p.evaluate((id) => { const { G, S } = window.A; const b = S.books.get(id); const w = G.wirds(b)[0]; return { place: G.myPlace(b), at: G.resumeAt(b, w), atIn: G.resumeAt(b, w, false), next: G.resumeAt(b, G.wirds(b)[7]) }; }, ctx.b);
-      assert(r.place === 50 && r.at === 50 && r.atIn === 50 && r.next === 57, 'resumeAt: ' + JSON.stringify(r));
+      // portion 8 (pp. 57–64) is ahead of my place: its button opens my place too (round 59, owner 2026-12-10: every
+      // way in opens where I am; it said 57 before)
+      assert(r.place === 50 && r.at === 50 && r.atIn === 50 && r.next === 50, 'resumeAt: ' + JSON.stringify(r));
       // (the old-style call «portion 1's first page as a portion's button» is gone with portion 1: «وقفت هنا» on 50 marked
       // it done, owner 2026-12-08; resumeAt above still sends its buttons to 50)
       return `sheet «${ws.t}», resumeAt ${JSON.stringify(r)}`;
