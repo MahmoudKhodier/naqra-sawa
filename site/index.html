@@ -1293,6 +1293,9 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .nt-head small { color: var(--ink3); }
 /* the kind's pill first in the line under the name, then the page and time, as on a note card (notes-p-3) */
 .nt-head small .kind { margin-inline-end: 8px; vertical-align: 1px; }
+/* sheets-r2-7: the open note's time sits beside its writer's name, as each reply's does (it stood alone at the far
+   edge); note cards in the lists keep theirs at the end */
+.nt-head .nc-top { justify-content: flex-start; }
 .nt-crop { margin: 0; border-radius: 8px; overflow: hidden; border-inline-start: 5px solid var(--c); background: #fff; }
 .nt-crop img { display: block; width: 100%; }
 .nt-text { font-size: 1.05rem; white-space: pre-wrap; overflow-wrap: anywhere; }
