@@ -443,21 +443,33 @@ function nativeStub() {
 
     await step('The daily reminder never asks Android for exact alarms (no «Alarms & reminders» screen): plain, with days off, after a plan change', async () => {
       await closeSheets(p);
+      // under load the reader closed by the step before can still be on its way out when this one starts, and the page's
+      // context is replaced under an evaluate: wait for the page to settle and ask again
+      const ev = async (fn, arg) => {
+        for (let i = 0; ; i++) {
+          try { return await p.evaluate(fn, arg); } catch (e) {
+            if (i >= 2 || !/context was destroyed|navigation/i.test(String(e && e.message))) throw e;
+            await p.waitForLoadState('load').catch(() => {});
+            await until(p, 'app back', () => !!(window.A && window.A.Remind && window.A.Off));
+            await T(500);
+          }
+        }
+      };
       const exact = () => calls.filter((c) => c.plugin === 'LocalNotifications' && c.method === 'schedule').flatMap((c) => c.arg.notifications).filter((n) => n.isExactNotification !== false);
       const n0 = count('LocalNotifications', 'schedule');
-      await p.evaluate(() => window.A.Remind.set(true, 20));
+      await ev(() => window.A.Remind.set(true, 20));
       await until(p, 'scheduled', () => true);
       await T(500);
       assert(count('LocalNotifications', 'schedule') > n0, 'nothing scheduled');
       // a day off: one reminder per reading day for three weeks
-      await p.evaluate(() => window.A.Off.addDate(window.A.U.addDays(window.A.U.today(), 2)));
+      await ev(() => window.A.Off.addDate(window.A.U.addDays(window.A.U.today(), 2)));
       await until(p, 'day off', () => window.A.G.isOff(window.A.U.addDays(window.A.U.today(), 2)));
       await T(800);
       const last = lastCall('LocalNotifications', 'schedule');
       assert(last.arg.notifications.length > 10, 'per-day reminders: ' + last.arg.notifications.length);
       // a plan change reschedules too
       const n1 = count('LocalNotifications', 'schedule');
-      await p.evaluate(async (id) => {
+      await ev(async (id) => {
         const { S, V, G } = window.A;
         const b = S.books.get(id);
         await V.savePlan(b, V.relayAfter(G.wirds(b), 1, G.wirds(b)[1].due, 1), { k: 'gap', n: 2 });
@@ -466,8 +478,8 @@ function nativeStub() {
       assert(count('LocalNotifications', 'schedule') > n1, 'not rescheduled after the plan changed');
       const ex = exact();
       assert(!ex.length, `${ex.length} reminders ask for an exact alarm: ` + JSON.stringify(ex[0]));
-      await p.evaluate(() => window.A.V.actions['plan-undo']());
-      await p.evaluate(() => window.A.Off.removeDate(window.A.U.addDays(window.A.U.today(), 2)));
+      await ev(() => window.A.V.actions['plan-undo']());
+      await ev(() => window.A.Off.removeDate(window.A.U.addDays(window.A.U.today(), 2)));
       await T(500);
       return `${count('LocalNotifications', 'schedule')} schedule calls, none exact`;
     }, ['Widget: «no book yet», then the book and today\'s portion after a plan']);

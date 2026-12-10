@@ -343,17 +343,22 @@ async function pickOpt(p, act, v) {
       await menu(p, 'صفحة صفحة');
       await T(900);
       const c0 = await cur(p);
+      // a turn under load can take longer than a fixed pause: wait (up to 5 s) for the page it should land on, and
+      // let the turn settle before the next gesture
+      const landed = async (want) => {
+        let c = await cur(p);
+        for (let t = 0; c !== want && t < 25; t++) { await T(200); c = await cur(p); }
+        await T(400);
+        return c;
+      };
       await swipe(ctx.cdp, 80, 320); // finger moves right → next page in an RTL book
-      await T(900);
-      const c1 = await cur(p);
+      const c1 = await landed(c0 + 1);
       await swipe(ctx.cdp, 320, 80); // back
-      await T(900);
-      const c2 = await cur(p);
+      const c2 = await landed(c0);
       // the left quarter → next in RTL (upright the page is cut to the words: the very edge holds its «وقفت هنا»
       // dots while the bars show, so a little further in)
       await tap(ctx.cdp, 50, 430);
-      await T(900);
-      const c3 = await cur(p);
+      const c3 = await landed(c0 + 1);
       await H.shot(p, 'r05-paged');
       assert(c1 === c0 + 1 && c2 === c0 && c3 === c0 + 1, `pages ${c0} → ${c1} → ${c2} → ${c3}`);
       return `${c0} → ${c1} → ${c2} → ${c3}`;
