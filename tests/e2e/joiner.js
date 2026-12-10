@@ -312,7 +312,19 @@ const raceAll = async (p) => {
       await pics(y, 'youssef-sheet', '.sheet');
       await y.click('.jsheet .js-go');
       await until(y, 'stored', (id) => ((window.A.D.prog(id) || {}).from || {}).k === 'catch', bookId);
-      await until(y, 'no longer behind', () => !document.querySelector('.hero .tag.late') && /الورد ٥ /.test((document.querySelector('.hero .hi-w') || {}).textContent || ''));
+      // round 59 (owner, 2026-12-10): the card names the portion holding his place when it is before portion 5 (the
+      // circle's, now his current one), the portion of the page its button opens; «الورد ٥» once he is there
+      await until(y, 'no longer behind', (id) => {
+        const { G, S } = window.A;
+        const b = S.books.get(id);
+        const btn = document.querySelector('.hero .btn.cta[data-act="read"]');
+        const p = btn ? +btn.dataset.p : 0;
+        const w = G.wirds(b).find((x) => p >= x.from && p <= x.to);
+        const cur = G.myCurrent(b);
+        const want = w && cur && w.from < cur.from ? w : cur;
+        const t = (document.querySelector('.hero .hi-w') || {}).textContent || '';
+        return cur && cur.n === 5 && !document.querySelector('.hero .cu-row') && !document.querySelector('.hero .tag.late') && !!want && t.includes(`الورد ${String(want.n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d])} `);
+      }, bookId);
       assert(!(await y.$('.hero .cu-row')), 'the behind row is still there');
       await until(a, 'his choice reached the owner', ([id, u]) => ((window.A.D.prog(id, u) || {}).from || {}).k === 'catch', [bookId, yUid]);
       await raceAll(a);

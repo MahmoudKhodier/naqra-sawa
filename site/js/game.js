@@ -902,6 +902,18 @@
     const n = G.span(b).to; // the book's own last page («صفحات الكتاب»), never into the index after it
     return { p: ends && here < n ? here + 1 : here, cont: true };
   };
+  /* The portion Today's card (and the widget) names (owner, 2026-12-10, round 59): my current portion, except for a
+     start with the circle ('join' / 'catch') while where I go on (openBook) is before that portion's start in a book
+     I started: the portion that holds my place («الورد ٣» over «كمّل من ص ٢٠», its pages, its «خلّصته»). The race
+     card, «خطة اللحاق», the circle's place and the late marks keep G.myCurrent. */
+  G.cardWird = (book, w = G.myCurrent(book)) => {
+    if (!w) return w;
+    const k = G.startOf(book).k;
+    if (k !== 'join' && k !== 'catch') return w;
+    const at = openBook(book, w);
+    if (!at.cont || at.p >= w.from) return w;
+    return G.wirds(book).find((x) => at.p >= x.from && at.p <= x.to) || w;
+  };
   G.myCurrent = (book, uid = S.me) => {
     const ws = G.wirds(book);
     const p = A.D.prog(book.id, uid);

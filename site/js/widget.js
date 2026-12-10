@@ -46,13 +46,14 @@
     const ws = G.wirds(b);
     const w = G.myCurrent(b);
     if (w) {
-      const total = w.to - w.from + 1;
-      const got = Math.min(total, U.rangesCountIn(seen, w.from, w.to));
+      const cw = G.cardWird ? G.cardWird(b, w) : w; // the portion Today's card names (round 59)
+      const total = cw.to - cw.from + 1;
+      const got = Math.min(total, U.rangesCountIn(seen, cw.from, cw.to));
       const at = G.openFor(b, { w }); // where I am, as Today's button (owner, 2026-12-08)
       const startAt = at.p;
       Object.assign(out, {
-        line: L(`الورد ${L.num(w.n)} • ص ${L.num(w.from)}–${L.num(w.to)}`, `Portion ${w.n} • p. ${w.from}–${w.to}`),
-        short: L(`الورد ${L.num(w.n)} • ${L.num(got)} من ${L.num(total)}`, `Portion ${w.n} • ${got} of ${total}`),
+        line: L(`الورد ${L.num(cw.n)} • ص ${L.num(cw.from)}–${L.num(cw.to)}`, `Portion ${cw.n} • p. ${cw.from}–${cw.to}`),
+        short: L(`الورد ${L.num(cw.n)} • ${L.num(got)} من ${L.num(total)}`, `Portion ${cw.n} • ${got} of ${total}`),
         pct: Math.round((got / total) * 100),
         done: got >= total,
         progress: got >= total ? L('قريت صفحاته كلها — علّم إنك خلّصته', 'You read every page — mark it done', 'قرأت صفحاته كلها — علّم أنك أنهيته') : L(`${L.num(got)} من ${L.count(total, 'page')}`, `${got} of ${total} pages`),

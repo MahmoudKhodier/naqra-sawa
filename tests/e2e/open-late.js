@@ -97,7 +97,8 @@ async function home(p) {
 const heroBtn = (p) => p.evaluate(() => {
   const b = document.querySelector('.hero .btn.cta[data-act="read"]');
   const w = document.querySelector('.hero .hi-w');
-  return b && { t: b.textContent.trim(), p: +b.dataset.p, w: w ? w.textContent.trim() : '' };
+  const d = document.querySelector('.hero .hero-done');
+  return b && { t: b.textContent.trim(), p: +b.dataset.p, w: w ? w.textContent.trim() : '', done: d ? d.dataset.w : '' };
 });
 async function tapHero(p) {
   const sel = '.hero .btn.cta[data-act="read"]';
@@ -188,7 +189,7 @@ async function waysIn(p) {
   const out = {};
   await home(p);
   const hb = await heroBtn(p);
-  out.today = { p: hb.p, l: lbl(hb.t), w: hb.w };
+  out.today = { p: hb.p, l: lbl(hb.t), w: hb.w, done: hb.done };
   const g = await p.evaluate((b) => {
     const { G, S, D, Q, Widget } = window.A;
     const book = S.books.get(b);
@@ -209,7 +210,7 @@ async function waysIn(p) {
     };
   }, b);
   Object.assign(out, { cur: g.cur, place: g.place, last: g.last, start: g.start });
-  out.widget = g.widget ? { p: g.widget.p, l: g.widget.cta } : null;
+  out.widget = g.widget ? { p: g.widget.p, l: g.widget.cta, line: g.widget.line } : null;
   out.quest = g.quest.length ? { p: g.quest[0].p, l: g.quest.map((x) => x.id).join('+') } : null;
   // the book page's button
   await p.evaluate((b) => window.A.V.go('book-' + b), b);
@@ -350,8 +351,15 @@ const fmt = (x) => (x ? `${x.p ?? '—'} ${x.l || ''}`.trim() : '—');
               if (row.catchUp && !(row.catchUp.p === PAGE_AT && /كمّل/.test(row.catchUp.l))) bad.push('catch-up ' + fmt(row.catchUp));
               if (row.reader && row.reader.first !== PAGE_AT) bad.push('reader from Today ' + row.reader.first);
               if (row.reader && row.reader.again !== PAGE_AT) bad.push('reader again ' + row.reader.again);
+              // round 59 (owner, 2026-12-10): Today's card names the portion holding my place (portion 3) when I
+              // started with the circle and read before its portion; its «خلّصته» marks that portion, and the
+              // widget's line names the same one. Otherwise my current portion, as before
+              const cardN = from === 'join' || from === 'catch' ? 3 : row.cur;
+              const cardT = 'الورد ' + '٠١٢٣٤٥٦٧٨٩'[cardN];
+              if (!(row.today.w || '').includes(cardT) || row.today.done !== 'w' + cardN) bad.push(`card «${row.today.w}» «خلّصته» ${row.today.done} (want portion ${cardN})`);
+              if (row.widget && !(row.widget.line || '').includes(cardT)) bad.push(`widget line «${row.widget.line}»`);
               assert(!bad.length, `opens away from my place (p. ${PAGE_AT}): ${bad.join(', ')} [G.place ${row.place.p}/${row.place.by}, last ${row.last}]`);
-              return `all at p. ${PAGE_AT}`;
+              return `all at p. ${PAGE_AT}; card «${row.today.w}»`;
             };
             // `prog.last` more than 2 pages past the place (a page of portion 10 opened since) no longer wins over it
             // (G.place: a place by hand never gives way to `last`; one saved by itself only to pages read past it)

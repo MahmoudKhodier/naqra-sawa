@@ -511,8 +511,11 @@
         ${bookBar(b, ws, null, false)}
       </section>`;
     }
-    const total = w.to - w.from + 1;
-    const seen = G.readIn(b, prog, w.from, w.to, 'said'); // read here or outside the app (round 44)
+    // the portion the card names: mine, or the one holding my place when I started with the circle and read before
+    // its portion (round 59: «الورد ٣» over «كمّل من ص ٢٠», never «الورد ١٠»)
+    const cw = G.cardWird(b, w);
+    const total = cw.to - cw.from + 1;
+    const seen = G.readIn(b, prog, cw.from, cw.to, 'said'); // read here or outside the app (round 44)
     const left = Math.max(0, total - seen);
     // where I am, as inside the book (owner, 2026-12-08): behind, ahead or reading earlier pages, the button goes on
     // from my page and says «كمّل من ص N»; «يلا نقرأ» only for a book I haven't started (G.openFor)
@@ -560,10 +563,10 @@
     // the end would offer the whole book (owner, 2026-12-08; council-faces)
     const pl0 = G.place(b.id, true);
     const myPlace = pl0 && pl0.by === 'hand' ? +pl0.p || 0 : 0;
-    const outPlan = !catchRow && !behind && D.canWrite() && V.outsidePlan && myPlace - 1 >= w.to ? V.outsidePlan(b, w.from, myPlace - 1, prog) : null;
+    const outPlan = !catchRow && !behind && D.canWrite() && V.outsidePlan && myPlace - 1 >= cw.to ? V.outsidePlan(b, cw.from, myPlace - 1, prog) : null;
     // only when one of them wasn't read in the app: a portion read here has its own «خلّصته» (owner, 2026-12-03)
     const outRow = outPlan && outPlan.whole.some((x) => !G.readHere(prog, x))
-      ? `<div class="hrow cu-row ready out-row"><button class="btn jade sm" data-act="mark-out" data-b="${esc(b.id)}" data-x="${w.from}" data-y="${myPlace - 1}">${icon('check')}${V.markWordsLbl(outPlan.whole)}</button></div>`
+      ? `<div class="hrow cu-row ready out-row"><button class="btn jade sm" data-act="mark-out" data-b="${esc(b.id)}" data-x="${cw.from}" data-y="${myPlace - 1}">${icon('check')}${V.markWordsLbl(outPlan.whole)}</button></div>`
       : '';
     // reading from the start at my own pace (or portions from before I joined): when two a day catch the circle up;
     // while the catch-up row shows, that line is in its sheet
@@ -575,14 +578,14 @@
     // whole-book bar and its line come last, a quiet tile at the card's foot, so the button follows the book at once.
     const extra = `${G.gapDay(b) ? `<p class="hi-gap">🔄 ${behind ? L('النهارده يوم تعويض: الحق اللي فاتك', 'Today is a catch-up day: catch up', 'اليوم يوم تعويض: الحق ما فاتك') : L('النهارده يوم تعويض: مفيش ورد جديد', 'Today is a catch-up day: no new portion', 'اليوم يوم تعويض: لا ورد جديد')}</p>` : ''}${slowLine ? `<p class="hi-slow">${icon('flag')}<span>${slowLine}</span></p>` : ''}`;
     return `<section class="card wcard hero${behind ? ' behind' : ''}">
-      ${head(`<p class="hi-w"><span>${L(`الورد ${L.num(w.n)} • ص ${L.num(w.from)}–${L.num(w.to)}`, `Portion ${w.n} • p. ${w.from}–${w.to}`)}</span></p>
+      ${head(`<p class="hi-w"><span>${L(`الورد ${L.num(cw.n)} • ص ${L.num(cw.from)}–${L.num(cw.to)}`, `Portion ${cw.n} • p. ${cw.from}–${cw.to}`)}</span></p>
         <p class="hi-sub hi-st">${icon(dueTxt ? 'clock' : 'file')}<span>${dueTxt ? `<b class="due ${st}">${dueTxt}</b>` : sub}</span></p>`)}
       ${extra ? `<div class="hi-meta">${extra}</div>` : ''}
       <div class="hero-acts">
         <button class="btn big cta" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1">${at.cont ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('يلا نقرأ', 'Start reading', 'لنقرأ')}${icon('play', 'flip-rtl')}</button>
       </div>
       <div class="hero-more">
-        ${D.canWrite() ? `<button class="lnk sm hero-done" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('check')}<span>${L('خلّصته', 'Done', 'أنهيته')}</span></button>` : ''}
+        ${D.canWrite() ? `<button class="lnk sm hero-done" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(cw.id)}">${icon('check')}<span>${L('خلّصته', 'Done', 'أنهيته')}</span></button>` : ''}
         <button class="lnk sm hero-quick" data-act="read-quick" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1">${icon('clock')}${L(`مستعجل؟ ${L.count(5, 'minute')}`, 'In a hurry? 5 minutes', `مستعجل؟ ${L.count(5, 'minute')}`)}</button>
       </div>
       ${catchRow}${outRow}
