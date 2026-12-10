@@ -195,7 +195,7 @@
       : '';
     const q = V.fbarQ({ id: 'news-q', value: newsF.q, ph: L('دوّر في الأخبار', 'Search the news', 'ابحث في الأخبار') });
     return `<section class="feed" aria-label="${L('آخر الأخبار', 'Latest', 'آخر الأخبار')}">
-      ${V.filterBar({ cls: 'news-bar', q, chips: newsChips(), pills: [who] })}
+      ${V.filterBar({ cls: 'news-bar', q, add: who, chips: newsChips() })}
       <div id="news-list">${body}</div></section>`;
   }
   /* The circle's chat: the messages take the room left above the bottom tabs, so the box to write in is in view

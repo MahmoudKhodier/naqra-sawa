@@ -6438,6 +6438,19 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 /* circle-r3-o1: the news' «كل الناس» menu: each member's face beside the name */
 .menu .mi.news-who-mi > span { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .feed > .fbar { margin: 0 0 12px; }
+/* circle-r4-1: the news' «كل الناس ⌄» sits on the search row, 8px from the box (two rows of filters, not three): the
+   same edged pill, as tall as the box (44px), up to 45% of the row (a long name ellipsized) */
+.news-bar > .fbar-top > .fbar-pick { position: relative; flex: 0 1 auto; max-width: 45%; min-width: 0; min-height: 44px; padding: 0 12px; gap: 6px; border-width: 1px; border-color: var(--line); background: var(--card); color: var(--ink2); font-weight: 600; }
+.news-bar > .fbar-top > .fbar-pick .ic { width: 16px; height: 16px; color: var(--ink3); flex: none; }
+.news-bar > .fbar-top > .fbar-pick > .ic:last-child { width: 14px; height: 14px; margin-inline-start: -2px; }
+.news-bar > .fbar-top > .fbar-pick > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.news-bar > .fbar-top > .fbar-pick > .av { flex: none; }
+.news-bar > .fbar-top > .fbar-pick.set { border-color: var(--ink3); color: var(--ink); }
+.news-bar > .fbar-top > .fbar-pick.set .ic { color: var(--ink2); }
+/* the kind chips under it: a 24px fade where more chips are (40px washed out the count of the last chip in view) */
+@keyframes x-fade24 { 0% { --fade-s: 0px; --fade-e: 24px; } 6% { --fade-s: 24px; } 94% { --fade-e: 24px; } 100% { --fade-s: 24px; --fade-e: 0px; } }
+@supports (animation-timeline: scroll()) { #screen .news-bar > .kfs { animation-name: x-fade24; } }
+@supports not (animation-timeline: scroll()) { #screen .news-bar > .kfs { --fade-e: 24px; } }
 /* books-r3-o1 (owner, round 3: «الكروت طويلة»): «كتبنا»'s cards are compact. A reading card: a 46px cover (was 64,
    about 96px tall, taller than the three lines beside it, so the card ran ~140px with a gap under the bar), 10px
    padding, the 17px title; ~92px a card. Up next and finished rows: a 40px cover (was 46) and 8px padding. Same card,
