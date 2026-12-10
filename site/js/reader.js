@@ -3661,11 +3661,12 @@
   }
 
   /* ---------- chrome (bars, prompts) ---------- */
+  // back is a shafted arrow (reader-r4-8): beside the page's round chevrons a bare chevron read as «next page»
   function shell() {
     const b = st.book;
     return `<div class="rd" data-theme="${st.theme}" data-mode="none">
       <header class="rd-top">
-        <button class="ib" data-act="close" aria-label="${L('رجوع', 'Back')}">${U.icon('back', 'flip')}</button>
+        <button class="ib" data-act="close" aria-label="${L('رجوع', 'Back')}"><svg class="ic flip" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12h-15"/><path d="m10.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
         <div class="rd-title"><button class="rd-hstrip" id="rd-hstrip" data-act="hd-toc" hidden></button><b class="rd-bt" dir="auto">${st.priv ? `<span class="rd-lock" title="${L('كتاب ليك لوحدك', 'A book only you can see', 'كتاب لك وحدك')}">${U.icon('lock')}</span>` : ''}${U.esc(b.title)}</b><small class="rd-sub"><span class="rd-bt2" dir="auto">${U.esc(b.title)}</span><span id="rd-wird"></span></small></div>
         <span class="rd-today" id="rd-today" hidden title="${L('صفحات قريتها في الجلسة دي', 'Pages read this session', 'صفحات قرأتها في هذه الجلسة')}">${U.icon('scroll')}<b>+${L.num(0)}</b></span>
         <div class="rd-qt" id="rd-qt" hidden></div>
