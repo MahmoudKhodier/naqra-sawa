@@ -118,12 +118,17 @@
     await sub.unsubscribe().catch(() => {});
   }
 
+  /* ui-text r2 (settings-r2-4): an hour as a phone's clock says it, «٨:٠٠ م» / "8:00 PM" (was «٢٠:٠٠») */
+  R.hourText = (h) => {
+    const t = `${L.num(h % 12 || 12)}:${L.num(0, { minimumIntegerDigits: 2 })}`;
+    return h < 12 ? L(`${t} ص`, `${t} AM`) : L(`${t} م`, `${t} PM`);
+  };
   R.set = async (on, hour) => {
     try {
       if (P.native) on ? await scheduleNative(hour) : await cancelNative();
       else on ? await subscribeWeb(hour) : await unsubscribeWeb();
       U.store.set('remind', { on, hour });
-      if (on) U.toast(L(`هنفكّرك كل يوم الساعة ${L.num(hour)}:٠٠`, `We'll remind you every day at ${hour}:00`, `سنذكّرك كل يوم في الساعة ${L.num(hour)}:٠٠`));
+      if (on) U.toast(L(`هنفكّرك كل يوم الساعة ${R.hourText(hour)}`, `We'll remind you every day at ${R.hourText(hour)}`, `سنذكّرك كل يوم في الساعة ${R.hourText(hour)}`));
     } catch (e) {
       console.warn(e);
       U.toast(e && e.message === 'denied' ? L('لازم توافق على الإشعارات من إعدادات الموبايل', 'Allow notifications in your phone settings first', 'اسمح بالإشعارات من إعدادات الهاتف أولًا') : L('مقدرتش أفعّل التذكير', "Couldn't turn on reminders", 'تعذّر تفعيل التذكير'), 'warn');
@@ -155,8 +160,9 @@
       return '';
     }
     const p = pref();
-    const hours = Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${p.hour === h ? 'selected' : ''}>${L.num(h)}:${L.num(0, { minimumIntegerDigits: 2 })}</option>`).join('');
-    return `<div class="set-row"><span>${icon('clock')}${L('تذكير يومي بالورد', 'Daily reading reminder')}</span>
+    const hours = Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${p.hour === h ? 'selected' : ''}>${R.hourText(h)}</option>`).join('');
+    // the book, not the clock: the clock is «اقترح قعدة تركيز» on «القراية» (settings-r2-4)
+    return `<div class="set-row"><span>${icon('bookOpen')}${L('تذكير يومي بالورد', 'Daily reading reminder')}</span>
       <span class="rm-ctl"><select id="set-remind-hour" aria-label="${L('الساعة', 'Time')}" ${p.on ? '' : 'disabled'}>${hours}</select><label class="switch"><input type="checkbox" id="set-remind" ${p.on ? 'checked' : ''}><i></i></label></span></div>`;
   };
   V.reminderSettings = () => dailySettings() + inboxSettings();
