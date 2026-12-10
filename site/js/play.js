@@ -92,7 +92,7 @@
     const shut = P.CHARS.filter((c) => !isOpen(c));
     // ui-text r3 (settings-r3-3): a short label over the locked grid says what its numbers are
     return `${line}<div class="emo emo-chars">${P.CHARS.filter(isOpen).map(tile).join('')}</div>
-      ${shut.length ? `<p class="emo-lh">${icon('lock')}${L('بتتفتح بالقراية', 'Open as you read', 'تُفتح بالقراءة')}</p><div class="emo emo-chars emo-locked">${shut.map(tile).join('')}</div>` : ''}`;
+      ${/* ui-text r4 (settings-r4-10): the heading says what the tiles' numbers are (pages read) */ ''}${shut.length ? `<p class="emo-lh">${icon('lock')}${L('بتتفتح بعدد الصفحات', 'Unlocked by pages read', 'تُفتح بعدد الصفحات')}</p><div class="emo emo-chars emo-locked">${shut.map(tile).join('')}</div>` : ''}`;
   };
   /* The marks to pick from when joining: the open characters. */
   V.firstMarks = () => P.CHARS.filter((c) => !c[1]).map((c) => c[0]);
