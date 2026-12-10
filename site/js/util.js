@@ -369,6 +369,8 @@
     panel: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15"/><path d="M17 8.5h1M17 11.5h1M17 14.5h1"/>',
     // Settings › «الأرقام» (climb52 settings-r5-4: it shared the list icon with «حط عناوين للفهرس»)
     hash: '<path d="M10 4 8 20M16 4l-2 16M5 9h15M4 15h15"/>',
+    // ui-text r2 (me-r2-8): «إحصائيات القراية» (the target means the goal: shelf, Settings › القراية)
+    chart: '<path d="M4 20h16"/><path d="M7 16v-4"/><path d="M12 16V7"/><path d="M17 16v-7"/>',
     // a stack of pictures: the book's «الصور» (the reader's bar)
     images: '<path d="M7 7V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2"/><rect x="3" y="7" width="14" height="14" rx="2"/><circle cx="7.6" cy="11.4" r="1.4"/><path d="m3.5 18.6 4.2-4 3.1 2.9 2-1.9 3.7 3.4"/>',
   };

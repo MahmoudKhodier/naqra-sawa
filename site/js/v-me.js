@@ -239,7 +239,7 @@
         ? `<button type="button" class="mst-n best" data-k="${k}" data-act="mst-best" data-day="${esc(pn.bestDay.k)}" data-tip="${esc(full)}" aria-label="${esc(`${t}: ${full}`)}">${val(k, n)}<small>${t}</small>${icon('fwd', 'flip-rtl mst-go')}</button>`
         : `<div class="mst-n" data-k="${k}"${full ? ` title="${esc(full)}"` : ''}>${val(k, n)}<small>${t}</small></div>`;
     return `<section class="card mst" id="me-stats" data-uid="${esc(uid)}">
-      <header class="sec-h"><h2>${icon('target')}${L('إحصائيات القراية', 'Reading stats', 'إحصاءات القراءة')}</h2></header>
+      <header class="sec-h"><h2>${icon('chart')}${L('إحصائيات القراية', 'Reading stats', 'إحصاءات القراءة')}</h2></header>
       <div class="mst-sub">${seg('mst-period', period, PERIODS.map((k) => [k, perName[k]]), L('الفترة', 'Period'), 'mst-per')}${mets.length > 1 ? seg('mst-metric', met, mets.map((k) => [k, metName[k]]), L('المقياس', 'Measure', 'المقياس'), 'mst-met') : ''}</div>
       ${chart(st, period, met)}
       <div class="mst-nums">${nums.map(tile).join('')}</div>
