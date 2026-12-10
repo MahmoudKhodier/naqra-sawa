@@ -92,7 +92,8 @@
     if (!m || m.by === S.me || !V.noSpoil || !V.noSpoil()) return '';
     const r = V.mjRef(m);
     const st = startOf(r);
-    if (st && st > D.reach(r.b)) return L(`مستنياك لما توصل ص ${L.num(st)} — من غير حرق 👀`, `Waiting for you at p. ${st} — no spoilers 👀`, `بانتظارك حين تصل ص ${L.num(st)} — بلا حرق 👀`);
+    // majlis-r2-7: the news' locked card's words (v-notes.js), beside the bubble's 🔒: no «— من غير حرق 👀» tail
+    if (st && st > D.reach(r.b)) return L(`تبان لما توصل ص ${L.num(st)}`, `Opens at p. ${st}`, `تظهر حين تصل ص ${L.num(st)}`);
     const re = m.re && depth < 8 ? msgById(m.re) : null;
     return re && re !== m ? V.mjLock(re, depth + 1) : '';
   };
