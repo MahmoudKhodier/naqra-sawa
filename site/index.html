@@ -5589,6 +5589,9 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 .sh-head:has(> .q-reset) > b { grid-column: 1; grid-row: 1; }
 .sh-head:has(> .q-reset) > .q-reset { grid-column: 1; grid-row: 2; min-width: 0; text-align: start; line-height: 1.4; }
 .sh-head:has(> .q-reset) > [data-close] { grid-column: 2; grid-row: 1 / span 2; }
+/* today-r3-8: the chest waiting for the three quests keeps its plain card (today-r7-2) but its tile is gold, as on
+   Today's quests row: the chest is a reward (it was grey in the sheet, gold on Today, in the same state) */
+.chest:not(.ready):not(.opened) .chest-ic { background: var(--gold-s); color: var(--gold-t); }
 /* today-r7-14: quests sheet: a done quest's words in the second ink (they were full ink, as loud as the one still
    open); its green tint and ✓ stay */
 .card.quests .qlist li.done .q-go > div > span { color: var(--ink2); }
