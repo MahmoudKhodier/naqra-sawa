@@ -6502,6 +6502,9 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .set-nav small, :root:not([data-theme="light"]) .set-nav .set-go { color: var(--ink2); } }
 /* today-r4-1: the main card's ٪ chip says what it measures («٤٥٪ من الكتاب»): the same quiet chip, 13px, one line */
 .hero .wbar .pct-chip { font-size: var(--fs-cap); white-space: nowrap; }
+/* today-r4-2: «خلّصته» is an action, not a state: its tick is drawn in the second ink like its words (jade read as
+   «already done», the race card's «✓ خلّص»); it stays the owner's quiet text button */
+.hero-more .hero-done .ic { color: var(--ink2); }
 </style>
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="ink.css">
