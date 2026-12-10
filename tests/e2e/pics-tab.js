@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /*
  * R3 (round 50): the «الصور» tab (site/js/pics.js), spec .ui-climb/notes48/spec-v2.md «R3» + owner change 6.
- * The book page's 5th tab: chips («الكل N», «الكتاب كله», a chip per portion, then per chapter once the book has
- * headings), sections (📌, «الكتاب كله», chapter › portion in book order, 6 then «اعرض الكل»), the caption search,
+ * The book page's 5th tab: the place menu («كل الأوراد ⌄», «الكتاب كله», a portion, then a chapter once the book has
+ * headings; book-r3-o3: the shared filter bar, it was a row of chips), sections (📌, «الكتاب كله», chapter › portion in book order, 6 then «اعرض الكل»), the caption search,
  * «＋ ضيف صورة» (no message, the place from «الصورة دي عن إيه؟»), the viewer's ⋯ (move, pin / unpin, delete,
  * «روح للمجلس» only for a picture with a message) with the server's guard behind each (the whole doc written again:
  * the upsert's update branch), locks for another member (tiles, search, reader, news, inbox), the reader's 📷 mark,
@@ -153,12 +153,29 @@ const tabState = (p) =>
   p.evaluate(() => {
     const q = (s) => [...document.querySelectorAll('#screen ' + s)];
     return {
-      chips: q('.ptab-chips .chip').map((c) => [...c.childNodes].map((n) => n.textContent.trim()).filter(Boolean).join(' ')),
       secs: q('.ps-sec').map((s) => ({ k: s.dataset.k, t: s.querySelector('.ps-h span').textContent.trim(), n: s.querySelectorAll('.pg-it').length, more: !!s.querySelector('.ps-more') })),
       tiles: q('.ptab .pg-it').length,
       locks: q('.ptab .pg-it.lock').length,
     };
   });
+// book-r3-o3: the place filter is one pill in the shared filter bar, «كل الفصول ⌄» / «كل الأوراد ⌄», opening a menu
+// (data-v = the place's key, '' = all; each item «name count»). scope: '#screen' or '#rd-panel'
+const placeMenu = async (p, scope = '#screen') => {
+  if (!(await p.$(`${scope} .ptab-pl`))) return [];
+  await p.click(`${scope} .ptab-pl`);
+  await p.waitForSelector('.menu-sheet .mi');
+  const items = await p.$$eval('.menu-sheet .mi', (x) => x.map((e) => ({ v: e.dataset.v, t: e.querySelector('span').textContent.replace(/\s+/g, ' ').trim(), on: e.classList.contains('on') })));
+  await p.click('.menu-sheet .mi.on');
+  await p.waitForSelector('.menu-sheet', { state: 'detached' }).catch(() => {});
+  await T(200);
+  return items;
+};
+const pickPlace = async (p, v, scope = '#screen') => {
+  await p.click(`${scope} .ptab-pl`);
+  await p.click(`.menu-sheet .mi[data-v="${v}"]`);
+  await p.waitForSelector('.menu-sheet', { state: 'detached' }).catch(() => {});
+  await T(200);
+};
 const viewerMenu = async (p) => {
   await p.waitForSelector('.pxv.in .pxv-more:not([hidden])');
   await p.click('.pxv-more');
@@ -273,8 +290,11 @@ const viewerMenu = async (p) => {
       await openTab(a, bid);
       const s = await tabState(a);
       const n = await num(a, 11);
-      assert(s.chips[0] === `الكل ${n}`, 'chips: ' + s.chips.join(' | '));
-      assert(s.chips.length === 5 && s.chips.includes(`الكتاب كله ${await num(a, 2)}`) && s.chips.includes(`الورد ${await num(a, 2)} ${await num(a, 7)}`) && s.chips.includes(`الورد ${await num(a, 8)} ${await num(a, 1)}`), 'chips: ' + s.chips.join(' | '));
+      assert(/كل الأوراد/.test(await a.textContent('#screen .ptab-pl')), 'the place pill: ' + (await a.textContent('#screen .ptab-pl')));
+      const pl = await placeMenu(a);
+      const chips = pl.map((x) => x.t);
+      assert(chips[0] === `كل الأوراد ${n}` && pl[0].on, 'places: ' + chips.join(' | '));
+      assert(chips.length === 5 && chips.includes(`الكتاب كله ${await num(a, 2)}`) && chips.includes(`الورد ${await num(a, 2)} ${await num(a, 7)}`) && chips.includes(`الورد ${await num(a, 8)} ${await num(a, 1)}`), 'places: ' + chips.join(' | '));
       assert(s.secs.map((x) => x.t).join(' / ') === ['الكتاب كله', `الورد ${await num(a, 2)}`, `الورد ${await num(a, 3)}`, `الورد ${await num(a, 8)}`].join(' / '), 'sections: ' + JSON.stringify(s.secs));
       const sw2 = s.secs[1];
       assert(sw2.n === 6 && sw2.more, 'portion 2 shows 6 then «اعرض الكل»: ' + JSON.stringify(sw2));
@@ -290,14 +310,17 @@ const viewerMenu = async (p) => {
       await pic(a, 'p-tab-row-end-phone-light');
       await a.click(`#screen .ps-sec[data-k="${sw2.k}"] .ps-more`);
       await until(a, 'all 7', (k) => document.querySelectorAll(`#screen .ps-sec[data-k="${k}"] .pg-it`).length === 7, sw2.k);
-      return s.chips.join(' | ');
+      return chips.join(' | ');
     });
 
-    await step('A chip narrows the sections; the search finds by caption («شجرة»), and says when nothing matches', async () => {
-      await a.click('#screen .ptab-chips .chip[data-f^="w:"]');
+    await step('A place narrows the sections; the search finds by caption («شجرة»), and says when nothing matches', async () => {
+      const w = (await placeMenu(a)).find((x) => /^w:/.test(x.v));
+      await pickPlace(a, w.v);
       let s = await tabState(a);
-      assert(s.secs.length === 1 && /الورد/.test(s.secs[0].t), 'one chip: ' + JSON.stringify(s));
-      await a.click('#screen .ptab-chips .chip[data-f=""]');
+      assert(s.secs.length === 1 && /الورد/.test(s.secs[0].t), 'one place: ' + JSON.stringify(s));
+      const pill = await a.$eval('#screen .ptab-pl', (e) => ({ t: e.textContent.trim(), set: e.classList.contains('set') }));
+      assert(pill.set && /الورد/.test(pill.t), 'the pill names the place: ' + JSON.stringify(pill));
+      await pickPlace(a, '');
       await a.fill('#screen .ptab-q', 'شجرة');
       await until(a, 'one found', () => document.querySelectorAll('#screen .ptab .pg-it').length === 1);
       const cap = await a.textContent('#screen .ptab .pg-cap');
@@ -318,7 +341,8 @@ const viewerMenu = async (p) => {
       await until(a, 'chapters', (x) => window.A.V.chaptersOf(window.A.S.books.get(x)).length === 2, bid);
       await openTab(a, bid);
       const s = await tabState(a);
-      assert(s.chips.length === 4 && /الفصل الأول/.test(s.chips[2]) && /الفصل الثاني/.test(s.chips[3]), 'chips: ' + s.chips.join(' | '));
+      const chips = (await placeMenu(a)).map((x) => x.t);
+      assert(chips.length === 4 && /^كل الفصول/.test(chips[0]) && /الفصل الأول/.test(chips[2]) && /الفصل الثاني/.test(chips[3]), 'places: ' + chips.join(' | '));
       const t = s.secs.map((x) => x.t);
       assert(t[0] === 'الكتاب كله' && /الفصل الأول ?الورد/.test(t[1]) && /الفصل الأول ?الورد/.test(t[2]) && /الفصل الثاني ?الورد/.test(t[3]), 'sections: ' + t.join(' / '));
       // c53-G6: between chapter and portion a chevron that points forward in Arabic (flipped), not a «›»
@@ -699,13 +723,14 @@ const viewerMenu = async (p) => {
       assert(!(await a.$('#rd-panel [data-act="pic-add"]')) && (await a.$('#rd-panel [data-act="rp-pic-add"]')), 'one add button, at the foot');
       await until(a, 'thumbs', () => [...document.querySelectorAll('#rd-panel .pg-it img')].slice(0, 4).every((i) => i.complete && i.naturalWidth > 0), null, 20000);
       await pic(a, 'p-reader-allpics-phone-light');
-      // a chip redraws the panel in place (still «الصور»)
-      await a.evaluate(() => { window.__pf = 0; const f = window.A.V.actions["ptab-f"]; window.A.V.actions["ptab-f"] = (x) => (window.__pf++, f(x)); });
-      await a.click('#rd-panel .ptab-chips .chip[data-f="book"]');
-      await until(a, 'chip on', () => { const c = document.querySelector('#rd-panel .ptab-chips .chip[data-f="book"]'); return c && c.classList.contains('on'); });
-      assert((await a.$$eval('#rd-panel .ps-sec', (x) => x.map((e) => e.dataset.k))).join() === 'book', 'the chip did not filter');
-      assert((await a.evaluate(() => window.__pf)) === 1, 'the chip ran ' + (await a.evaluate(() => window.__pf)) + ' times');
-      await a.click('#rd-panel .ptab-chips .chip[data-f=""]');
+      // the place menu redraws the panel in place (still «الصور»); its pill runs once (one menu)
+      await a.evaluate(() => { window.__pf = 0; const f = window.A.V.actions["ptab-pl"]; window.A.V.actions["ptab-pl"] = (x) => (window.__pf++, f(x)); });
+      await pickPlace(a, 'book', '#rd-panel');
+      await until(a, 'place set', () => { const c = document.querySelector('#rd-panel .ptab-pl'); return c && c.classList.contains('set'); });
+      assert((await a.$$eval('#rd-panel .ps-sec', (x) => x.map((e) => e.dataset.k))).join() === 'book', 'the place did not filter');
+      assert((await a.evaluate(() => window.__pf)) === 1, 'the pill ran ' + (await a.evaluate(() => window.__pf)) + ' times');
+      assert(!(await a.$('#rd-panel[hidden]')), 'the panel closed');
+      await pickPlace(a, '', '#rd-panel');
       await T(300);
       // the search keeps the keyboard (the list only)
       await a.fill('#rd-panel .ptab-q', 'المعركة');

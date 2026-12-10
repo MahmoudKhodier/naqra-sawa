@@ -153,13 +153,9 @@
 .kfs [data-kf="pic"] { --dc: var(--k-pic); }
 .mk-sw.k-pic { background: var(--k-pic); border-radius: 3px; }
 .ptab { display: grid; gap: 12px; }
-.ptab-head { display: flex; gap: 8px; align-items: center; }
-.ptab-search { flex: 1; min-width: 0; margin: 0; }
-.ptab-chips .chip { max-width: 15em; }
-.ptab-chips .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.ptab-chips .chip .hd-i { flex: none; }
-.ptab-chips .chip small { color: var(--ink3); margin-inline-start: 2px; }
-.ptab-chips .chip.on small { color: inherit; }
+.ptab > .fbar { margin: 0; }
+.ptab-pl { max-width: 100%; }
+.menu .mi small { color: var(--ink3); }
 .ptab-list { display: grid; gap: 16px; }
 .ps-sec { display: grid; gap: 8px; }
 .ps-h { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-body); font-weight: 700; color: var(--ink); }
@@ -183,9 +179,6 @@
 #screen .ptab .pg-cap { position: absolute; inset-inline: 1px; bottom: 1px; padding: 5px 8px; border-radius: 0 0 13px 13px; background: rgb(15 17 21 / .6); color: #fff; font-weight: 600; pointer-events: none; }
 /* book-r6-6: a darker strip (white words stay 5:1 or more over a light picture) */
 #screen .ptab .pg-cap { background: rgb(15 17 21 / .74); }
-/* book-r6-13: the chips slide out to the screen's edge and fade there (they stopped at the page's margin, so the last
-   one looked cut off) */
-#screen .ptab .ptab-chips { margin-left: calc(-1 * var(--gut-l)); margin-right: calc(-1 * var(--gut-r)); padding-left: var(--gut-l); padding-right: var(--gut-r); }
 .pg-pin { position: absolute; top: 5px; inset-inline-start: 5px; font-style: normal; font-size: 14px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 99px; background: var(--card); box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgb(0 0 0 / .15); }
 
 /* ---- R3: «＋ ضيف صورة» ---- */
@@ -216,7 +209,6 @@
 .rp-allpics .rp-pics { display: grid; gap: 6px; }
 .rp-allh { margin: 8px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: var(--fs-cap); font-weight: 700; color: var(--ink2); }
 .rp-allpics .pg-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
-.rp-allpics .ptab-chips { margin-inline: 0; }
 
 /* ---- book-r7-1 (round 7): the book page's tiles: a caption is a solid foot under the picture, inside the tile's own
    edge (13px/600, up to two lines, ink on the card), so the words are whole and nothing of the picture shows behind
@@ -232,8 +224,6 @@
 /* ---- G1 (climb 53): the «الصور» tab, the pictures first. The search a 44px pill like the shelf's (its box had a second
    frame inside), «＋» a tinted square beside it, the chapter in a lighter ink over each group, more room between groups,
    and an empty tab that is one card with its one button ---- */
-.ptab-search { min-height: 44px; padding-inline: 14px; border: 1px solid var(--line); border-radius: 99px; background: var(--card); }
-.ptab-search input.ptab-q:not(#_) { flex: 1; min-width: 0; min-height: 0; padding: 10px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: none; text-overflow: ellipsis; }
 .ptab-add { flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border-radius: 14px; border: 1.5px solid color-mix(in srgb, var(--lapis) 40%, var(--line)); background: var(--lapis-s); color: var(--lapis); box-shadow: 0 2px 0 color-mix(in srgb, var(--lapis) 40%, var(--line)); }
 .ptab-add .ic { width: 22px; height: 22px; }
 .ptab-add:active { transform: translateY(2px); box-shadow: none; }

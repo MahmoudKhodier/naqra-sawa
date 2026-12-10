@@ -6243,8 +6243,8 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
    with no scroll timelines keep the trailing fade */
 @keyframes x-fade40 { 0% { --fade-s: 0px; --fade-e: 40px; } 6% { --fade-s: 40px; } 94% { --fade-e: 40px; } 100% { --fade-s: 40px; --fade-e: 0px; } }
 #screen .notes-bar .notes-k { margin-left: calc(-1 * var(--gut-l)); margin-right: calc(-1 * var(--gut-r)); padding-left: var(--gut-l); padding-right: var(--gut-r); }
-@supports (animation-timeline: scroll()) { #screen :is(.notes-bar .notes-k, .ptab .ptab-chips) { animation-name: x-fade40; } }
-@supports not (animation-timeline: scroll()) { #screen :is(.notes-bar .notes-k, .ptab .ptab-chips) { --fade-e: 40px; } }
+@supports (animation-timeline: scroll()) { #screen .notes-bar .notes-k { animation-name: x-fade40; } }
+@supports not (animation-timeline: scroll()) { #screen .notes-bar .notes-k { --fade-e: 40px; } }
 /* circle-r2-9: the news filter's two sliding rows (kinds, «من:» people) do the same: out to the screen's edge, a 40px
    fade where more chips are; the people's row had no fade at all and cut a tile in half */
 #screen :is(.feed-k, .feed-u) { margin-left: calc(-1 * var(--gut-l)); margin-right: calc(-1 * var(--gut-r)); padding-left: var(--gut-l); padding-right: var(--gut-r); }

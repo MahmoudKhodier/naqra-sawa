@@ -1352,8 +1352,8 @@
   };
 
   /* ---------- R3: the «الصور» tab (the book page's 5th tab; on a private book, «صوري» in a sheet) ----------
-     Chips: «الكل N», «الكتاب كله», then a chip per chapter (a book with headings) else per portion, each with
-     pictures. Sections: 📌 pinned (they leave the lists below), «الكتاب كله», then chapter › portion in book order (by
+     The place (book-r3-o3: a menu «كل الفصول ⌄» in the shared filter bar, it was a row of chips): all, «الكتاب كله»,
+     then a chapter (a book with headings) else a portion, each with pictures. Sections: 📌 pinned (they leave the lists below), «الكتاب كله», then chapter › portion in book order (by
      where each picture's place starts), 6 each then «اعرض الكل». A search by caption (a locked picture's caption is
      never searched: it isn't shown). «＋ ضيف صورة» adds pictures with no message (Pics.addSheet). */
   const SHOW = 6;
@@ -1414,7 +1414,7 @@
     const all = Pics.of(bid);
     const n = new Map();
     for (const p of all) n.set(chipOf(bk, p), (n.get(chipOf(bk, p)) || 0) + 1);
-    const out = [['', L(`الكل ${L.num(all.length)}`, `All ${all.length}`, `الكل ${L.num(all.length)}`), all.length]];
+    const out = [['', bk.chs.length ? L('كل الفصول', 'All chapters', 'كل الفصول') : L('كل الأوراد', 'All portions', 'كل الأوراد'), all.length]];
     if (n.get('book')) out.push(['book', L('الكتاب كله', 'The whole book', 'الكتاب كله'), n.get('book')]);
     if (bk.chs.length) for (const c of bk.chs) n.get('c:' + c.c.id) && out.push(['c:' + c.c.id, chName(c), n.get('c:' + c.c.id), true]);
     else for (const w of bk.ws) n.get('w:' + w.id) && out.push(['w:' + w.id, wName(w), n.get('w:' + w.id)]);
@@ -1474,16 +1474,30 @@
     const priv = D.isPrivate(bid);
     const empty = `<div class="pg-empty"><span class="pg-empty-ic" aria-hidden="true">${icon('image')}</span><b>${priv ? L('لسه مفيش صور', 'No pictures yet', 'لا صور بعد') : L('لسه مفيش صور للكتاب ده', 'No pictures for this book yet', 'لا صور لهذا الكتاب بعد')}</b><small>${priv ? L('خريطة، ملخص، صورة صفحة — ليك إنت بس', 'A map, a summary, a page — just for you', 'خريطة، ملخص، صورة صفحة — لك وحدك') : L('خريطة، ملخص، صورة صفحة', 'A map, a summary, a page', 'خريطة، ملخص، صورة صفحة')}</small>${canAdd ? `<button type="button" class="btn" data-act="pic-add" data-b="${esc(bid)}">${icon('plus')}<span>${addL}</span></button>` : ''}</div>`;
     if (!all.length) return `<div class="ptab ptab-none" data-b="${esc(bid)}">${empty}${priv ? '<small class="muted pg-use" id="pg-use" data-rt-skip></small>' : ''}</div>`;
-    const head = `<div class="ptab-head"><label class="sh-search ptab-search">${icon('search')}<input class="ptab-q" type="search" dir="auto" enterkeyhint="search" autocomplete="off" data-b="${esc(bid)}" value="${esc(ts.q)}" placeholder="${L('دوّر في الوصف', 'Search the captions', 'ابحث في الوصف')}" aria-label="${L('دوّر في وصف الصور', 'Search the captions', 'ابحث في وصف الصور')}"></label>${add}</div>
-        ${chips.length > 2 ? `<div class="chips scroll ptab-chips">${chips.map(([k, t, n, ch]) => `<button type="button" class="chip${ts.f === k ? ' on' : ''}" aria-pressed="${ts.f === k}" data-act="ptab-f" data-b="${esc(bid)}" data-f="${esc(k)}">${ch && A.Hd ? A.Hd.icon(1) : ''}<span dir="auto">${esc(t)}</span>${k ? `<small>${L.num(n)}</small>` : ''}</button>`).join('')}</div>` : ''}`;
+    // book-r3-o3 (owner, round 3): the shared filter bar (V.filterBar, as the book's notes and the news): the search box
+    // with «＋» beside it, then the place as one menu pill, «كل الفصول ⌄» (the chapter's ◆) or «كل الأوراد ⌄»
+    const q = V.fbarQ({ cls: 'ptab-q', attrs: ` data-b="${esc(bid)}"`, value: ts.q, ph: L('دوّر في الوصف', 'Search the captions', 'ابحث في الوصف'), aria: L('دوّر في وصف الصور', 'Search the captions', 'ابحث في وصف الصور') });
+    const cur = chips.find(([k]) => k === ts.f) || chips[0];
+    const hasCh = chips.some(([, , , ch]) => ch);
+    const place = chips.length > 2 ? V.pickPill({ act: 'ptab-pl', attrs: ` data-b="${esc(bid)}"`, cls: 'ptab-pl', set: !!ts.f, ic: hasCh && A.Hd ? A.Hd.icon(1) : icon('calendar'), t: esc(cur[1]) }) : '';
+    const head = V.filterBar({ cls: 'ptab-bar', q, add, pills: [place] });
     return `<div class="ptab" data-b="${esc(bid)}">${head}<div class="ptab-list">${Pics.listHtml(bid)}</div>${priv ? '<small class="muted pg-use" id="pg-use" data-rt-skip></small>' : ''}</div>`;
   };
   // the book page's tab, and «صوري»'s sheet (its onData); inside the reader's panel, the panel (A.R.panel)
   const tabRedraw = (a) => (a && a.closest && a.closest('#rd-panel') && A.R && A.R.panel ? A.R.panel() : V.render());
-  V.actions['ptab-f'] = (a) => {
-    const ts = tsOf(a.dataset.b);
-    ts.f = ts.f === a.dataset.f ? '' : a.dataset.f;
-    tabRedraw(a);
+  // «كل الفصول ⌄»: the places with pictures and how many each, the chosen one ✓ (data-v = the place's key)
+  V.actions['ptab-pl'] = (a) => {
+    const bid = a.dataset.b;
+    const ts = tsOf(bid);
+    const chips = chipsOf(bid);
+    const hasCh = chips.some(([, , , ch]) => ch);
+    // where it was opened (the reader's panel or the page), known now: the pill may be drawn again while the menu is up
+    const inPanel = !!(a.closest && a.closest('#rd-panel'));
+    const redraw = () => (inPanel && A.R && A.R.panel ? A.R.panel() : V.render());
+    V.menu(
+      chips.map(([k, t, n]) => ({ v: k, ic: ts.f === k ? 'check' : 'blank', cls: ts.f === k ? 'on' : '', t: `<bdi>${esc(t)}</bdi> <small>${L.num(n)}</small>`, fn: () => ((ts.f = k), redraw()) })),
+      hasCh ? L('صور فصل', 'Pictures of a chapter', 'صور فصل') : L('صور ورد', 'Pictures of a portion', 'صور ورد'),
+    );
   };
   V.actions['ptab-more'] = (a) => {
     tsOf(a.dataset.b).open.add(a.dataset.k);

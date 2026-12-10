@@ -4614,10 +4614,10 @@
           else renderPanel();
         }
       }
-      // the book's pictures inside the panel (pics.js: chips, «اعرض الكل», a tile, a locked tile); the click stops
-      // here: a chip re-draws the panel, and the app's own dispatcher (v-core) would see the button gone from
-      // #reader and run it a second time
-      else if (/^(ptab-f|ptab-more|ptab-open|pic-lock)$/.test(act) && A.V.actions && A.V.actions[act]) {
+      // the book's pictures inside the panel (pics.js: «كل الفصول ⌄», «اعرض الكل», a tile, a locked tile); the click
+      // stops here: «اعرض الكل» re-draws the panel, and the app's own dispatcher (v-core) would see the button gone
+      // from #reader and run it a second time
+      else if (/^(ptab-pl|ptab-more|ptab-open|pic-lock)$/.test(act) && A.V.actions && A.V.actions[act]) {
         e.stopPropagation();
         A.V.actions[act](t);
       }
