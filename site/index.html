@@ -3707,6 +3707,13 @@ html.rx-hold, html.rx-hold * { -webkit-user-select: none !important; user-select
 .rp-tabs button small { font-size: .7rem; color: var(--ink3); }
 .rp-tabs button.on { background: var(--lapis-s); color: var(--lapis); }
 .rp-tabs button.on small { color: inherit; opacity: .8; }
+/* reader-r3-5: the panel's tabs are edged tiles with the lip (the chosen one lapis), and the reader's two panels
+   close with the sheets' round edged ✕ (the notes panel and «اللي يظهر على الصفحات») */
+.rp-tabs { gap: 6px; }
+.rp-tabs button { box-shadow: inset 0 0 0 1px var(--line), var(--lip); }
+.rp-tabs button.on { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lapis) 45%, var(--line)), var(--lip); }
+.rp-head > .ib[data-act="panel"], .mk-h > .ib[data-act="mk-close"] { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); box-shadow: var(--lip); }
+.rp-head > .ib[data-act="panel"] .ic, .mk-h > .ib[data-act="mk-close"] .ic { width: 18px; height: 18px; stroke-width: 2.2; }
 .rp-foot { display: flex; justify-content: center; padding: 6px 0 10px; }
 .hd-rows { gap: 0; }
 .hd-row { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: start; width: 100%; }
