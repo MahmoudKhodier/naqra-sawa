@@ -6152,6 +6152,11 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 /* me-r2-1: the chart's scale («١٧ صفحة» on the top line) sits at the line's far end, quiet, away from the total above
    the chart's start (it read as a second total) */
 .mst-chart > .mst-max { inset-inline: auto 0; font-weight: 400; font-size: .6875rem; }
+/* me-r2-2: an earned silver star is polished metal (a bright white-blue shine to a deep steel edge), not the grey
+   of a locked one; a locked star is flat: one even grey, no shine, its icon in the card's colour (star shape kept) */
+.badge8.tier2.got::before { background: linear-gradient(150deg, #f4f7fd, #c3cce0 42%, #8792b0 72%, #5d6884); }
+.badge8:not(.got), .bdg:not(.got) .badge8, .badge-collection .bdg:not(.got) .badge8, .bd-sheet .badge8:not(.got) { filter: none; opacity: 1; color: var(--card); }
+.badge8:not(.got)::before { background: color-mix(in srgb, var(--ink3) 38%, var(--card2)); }
 /* today-o-1 (owner): the quests sheet's top row: «مهام النهارده» with its yellow «٢ من ٣» pill, then the quiet
    «بتتجدد بعد ١٤ ساعة» beside ✕ (moved there by questsHead in v-home.js); the card's own header row is not shown */
 .sh-body > .card.quests > header { display: none; }
