@@ -6526,6 +6526,10 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 .chest .q-dots { gap: 4px; }
 .chest .q-dots + .q-wk-n { font-size: 12px; font-weight: 500; color: var(--ink2); margin: 0; }
 .chest .q-big .q-big-xp { margin-inline-start: 5px; unicode-bidi: isolate; }
+/* today-r4-6: «الأوراد كلها»: rows 9px apart (were 6), so a ★ on a dot clears the row above and stays inside «إنت»'s
+   band; my band reaches 4px past the dots (was 3). Columns keep their step, so as many portions fit as before */
+.race .rc-mx { row-gap: 9px; }
+.race .rc-mx-me { inset-block: -4px; }
 </style>
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="ink.css">
