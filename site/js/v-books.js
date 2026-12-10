@@ -1128,8 +1128,11 @@
     const anchor = document.querySelector(`.msg[data-mid="${CSS.escape(m.id)}"] .bub`) || a;
     const items = V.rxOpen ? [{ ic: 'heart', t: `👍❤️😂 ${L('تفاعل', 'React', 'تفاعل')}`, fn: () => setTimeout(() => V.rxOpen(anchor, 'msg', m.id), 250) }] : [];
     items.unshift({ ic: 'chat', t: L('رد', 'Reply'), fn: () => { V.replyTo = { key, mid: m.id }; if (V.mjReplyTag) V.mjReplyTag(key, m); V.render(); setTimeout(() => { const t = document.getElementById('in-' + key); t && t.focus(); }, 50); } });
+    // majlis-r2-1: the sheet names whose message it is («رسالة ⁨عمر⁩», mine «رسالتك»), not a bare «اختيارات»
+    const who = m.kind === 'ai' ? 'Claude' : esc(D.name(m.by));
+    const title = m.by === S.me && m.kind !== 'ai' ? L('رسالتك', 'Your message', 'رسالتك') : L(`رسالة ⁨${who}⁩`, `${who}’s message`, `رسالة ⁨${who}⁩`);
     // a voice note (voice.js): no edit; deleted by its author, the owner or admins, its file with it
-    if (m.aud && A.Voice) return V.menu(A.Voice.menu(m, items));
+    if (m.aud && A.Voice) return V.menu(A.Voice.menu(m, items), title);
     // a picture message with no words: editing starts empty, and an emptied box puts the stand-in back (pt)
     const stand = A.Pics && A.Pics.hideText(m);
     if (m.by === S.me && m.kind !== 'ai') items.push({ ic: 'edit', t: m.pics && stand ? L('اكتب كلام مع الصور', 'Add words to the pictures', 'أضف كلامًا إلى الصور') : L('عدّل الرسالة', 'Edit message'), fn: () => V.editText({ title: L('عدّل رسالتك', 'Edit your message'), value: stand ? '' : m.text, max: U.MAX.msg, allowEmpty: !!(m.pics && m.pics.length), onSave: (text) => (m.pics && !String(text).trim() ? D.update(`msgs/${m.id}`, { text: A.Pics.standIn(m.pics.length), pt: 1, edited: U.nowIso() }) : D.update(`msgs/${m.id}`, Object.assign({ text, edited: U.nowIso() }, m.pt ? { pt: 0 } : {}))) }) });
@@ -1147,7 +1150,7 @@
           else D.del(`msgs/${m.id}`);
         },
       });
-    V.menu(items);
+    V.menu(items, title);
   };
   V.actions['cancel-reply'] = () => {
     V.replyTo = null;
