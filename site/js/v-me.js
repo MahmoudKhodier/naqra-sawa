@@ -229,10 +229,15 @@
     nums.push(['streak', wk ? L.count(G.of(uid).bestWeekStreak || 0, 'week') : L.num(st.streakBest), L('أطول سلسلة', 'Best streak', 'أطول سلسلة')]);
     // English weekday names are long («Wednesday»): the short one fits the tile
     if (pn.busiest >= 0) nums.push(['wday', esc(L.isAr() ? weekdayLong(pn.busiest) : dfmt({ weekday: 'short' }).format(new Date(2026, 0, 4 + pn.busiest))), L('أنشط يوم', 'Busiest day', 'أنشط يوم')]);
+    /* ui-text r2 (me-r2-1): a page count says «صفحات» beside its number («٩ صفحات / لكل يوم قراية»: the bare «٩» left
+       the unit to guess); the number itself stays alone in its <b> */
+    const pageU = (n) => L(n >= 3 && n <= 10 ? 'صفحات' : 'صفحة', n === 1 ? 'page' : 'pages');
+    const unit = { avg: pn.avg, best: pn.bestDay && pn.bestDay.n, speed: pn.speed };
+    const val = (k, n) => (k in unit ? `<span class="mst-v"><b>${n}</b><i>${pageU(unit[k])}</i></span>` : `<b>${n}</b>`);
     const tile = ([k, n, t, full]) =>
       k === 'best'
-        ? `<button type="button" class="mst-n best" data-k="${k}" data-act="mst-best" data-day="${esc(pn.bestDay.k)}" data-tip="${esc(full)}" aria-label="${esc(`${t}: ${full}`)}"><b>${n}</b><small>${t}</small>${icon('fwd', 'flip-rtl mst-go')}</button>`
-        : `<div class="mst-n" data-k="${k}"${full ? ` title="${esc(full)}"` : ''}><b>${n}</b><small>${t}</small></div>`;
+        ? `<button type="button" class="mst-n best" data-k="${k}" data-act="mst-best" data-day="${esc(pn.bestDay.k)}" data-tip="${esc(full)}" aria-label="${esc(`${t}: ${full}`)}">${val(k, n)}<small>${t}</small>${icon('fwd', 'flip-rtl mst-go')}</button>`
+        : `<div class="mst-n" data-k="${k}"${full ? ` title="${esc(full)}"` : ''}>${val(k, n)}<small>${t}</small></div>`;
     return `<section class="card mst" id="me-stats" data-uid="${esc(uid)}">
       <header class="sec-h"><h2>${icon('target')}${L('إحصائيات القراية', 'Reading stats', 'إحصاءات القراءة')}</h2></header>
       <div class="mst-sub">${seg('mst-period', period, PERIODS.map((k) => [k, perName[k]]), L('الفترة', 'Period'), 'mst-per')}${mets.length > 1 ? seg('mst-metric', met, mets.map((k) => [k, metName[k]]), L('المقياس', 'Measure', 'المقياس'), 'mst-met') : ''}</div>

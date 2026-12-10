@@ -6144,6 +6144,14 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 /* settings-r2-8: «احفظ» before any edit is plainly not ready: the third ink and the plain edge (it read as a button
    waiting to be pressed); still a button with its edge and a 2px lip. Blue once the name changes, as before */
 :root .settings-page .set-account .set-save.off:not(.done), :root:not([data-theme="light"]) .settings-page .set-account .set-save.off:not(.done) { color: var(--ink3); border-color: var(--line); box-shadow: 0 2px 0 var(--line); }
+/* me-r2-1: the stats tiles' unit sits beside the number, a step down (the number keeps its 18px) */
+.mst-n .mst-v { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.mst-n .mst-v > b { flex: none; }
+.mst-n .mst-v > i { min-width: 0; font: 600 .78rem/1.2 var(--f-ui); font-style: normal; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mst-n.best .mst-v > i { color: var(--gold-t); }
+/* me-r2-1: the chart's scale («١٧ صفحة» on the top line) sits at the line's far end, quiet, away from the total above
+   the chart's start (it read as a second total) */
+.mst-chart > .mst-max { inset-inline: auto 0; font-weight: 400; font-size: .6875rem; }
 /* today-o-1 (owner): the quests sheet's top row: «مهام النهارده» with its yellow «٢ من ٣» pill, then the quiet
    «بتتجدد بعد ١٤ ساعة» beside ✕ (moved there by questsHead in v-home.js); the card's own header row is not shown */
 .sh-body > .card.quests > header { display: none; }
