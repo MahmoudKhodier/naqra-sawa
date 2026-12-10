@@ -6645,6 +6645,9 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 }
 .shelf-head .lib-add.quiet { width: 44px; padding: 0; }
 .shelf-head .lib-add.quiet .lib-add-w { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* settings-r4-1: «احفظ» while the name is the saved one: the card's white surface (the beige matched the name box and
+   read as a second field), its edge, no lip, the words at ~55% ink; the blue button with the lip once the name differs */
+:root .settings-page .set-account .set-save.off:not(.done), :root:not([data-theme="light"]) .settings-page .set-account .set-save.off:not(.done) { background: var(--card); color: color-mix(in srgb, var(--ink) 55%, var(--card)); }
 </style>
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="ink.css">
