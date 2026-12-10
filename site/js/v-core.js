@@ -1861,10 +1861,7 @@
     const covHtml = nCov ? A.Hd.coverHtml(bookId, w, { title: false }) : '';
     V.sheet({
       title: L(`خلاصتي في الورد ${L.num(w ? w.n : '')}`, `My takeaway • Portion ${w ? w.n : ''}`),
-      // sheets-r4-9: the question is the box's label above it (as the placeholder it went once typing began); the
-      // placeholder is a blank space so the empty box still sets the button's «not yet» look (:placeholder-shown)
-      html: `<label for="take-text" class="tk-q">${L('إيه أكتر فكرة فرقت معاك؟', 'What idea stayed with you?', 'ما الفكرة التي أثّرت فيك أكثر؟')}</label>
-        <textarea id="take-text" rows="5" dir="auto" maxlength="${U.MAX.take}" autofocus placeholder=" ">${esc(existing ? existing.text : U.store.get(`draft:take:${bookId}:${wid}`, ''))}</textarea>
+      html: `<textarea id="take-text" rows="5" dir="auto" maxlength="${U.MAX.take}" autofocus placeholder="${L('إيه أكتر فكرة فرقت معاك؟', 'What idea stayed with you?', 'ما الفكرة التي أثّرت فيك أكثر؟')}">${esc(existing ? existing.text : U.store.get(`draft:take:${bookId}:${wid}`, ''))}</textarea>
         ${covHtml ? `<details class="tk-cov"><summary>${icon('list')}<span>${L(`الورد ده فيه ${L.count(nCov, 'heading')}`, `This portion has ${L.count(nCov, 'heading')}`, `هذا الورد فيه ${L.count(nCov, 'heading', 'nom')}`)}</span>${icon('down', 'tk-chev')}</summary>${covHtml}</details>` : ''}
         <div class="row-btns end"><button class="btn" data-save>${icon('check')}${L('انشر الخلاصة', 'Share takeaway')}</button></div>`,
       onMount: (body, api) =>
