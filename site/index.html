@@ -6664,6 +6664,11 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
    it has (it was beige on the beige panel) */
 .settings-page .set-group > .set-row.sub { padding-inline-start: 45px; }
 .settings .set-row.sub .seg.swatches { background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+/* me-r4-7: the stats card's four tiles: the one that opens something («أحسن يوم ›») is a white button with its edge,
+   lip and chevron; the three passive ones keep the beige tile with its edge and no lip (all four looked alike). The
+   busiest day's word («السبت») is a step under the numbers (an Arabic word in the display face read heavier) */
+.mst-n.best { background: var(--card); }
+.mst-n[data-k="wday"] > b { font-size: 1rem; }
 </style>
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="ink.css">
