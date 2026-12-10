@@ -348,7 +348,7 @@ Development now happens on the owner's Windows 11 PC; the repo is `E:\Projects\F
 - Rough size: one agent per ~8 pictures to look at or ~10 items to write, up to about 6 at once. Judges stay one fresh agent each, as before.
 
 ## Conventions
-- Commits with user-visible changes carry `Whats-New: مصري || English || فصحى` lines (فصحى optional); `android.yml` collects them since the last APK into the release notes, and the app's update prompt shows the ones newer than the installed build. Keep them short and friendly.
+- Commits with user-visible changes carry `Whats-New: مصري || English || فصحى` lines (فصحى optional); `android.yml` collects them since the last APK into the release notes, and the app's update prompt shows the ones newer than the installed build. Keep them short and friendly. It reads main's first-parent commits only (`git log --first-parent`, 2026-12-11): a branch merged with a merge commit gives only the merge's own lines, so the merge message must carry the line(s) for the whole branch (PR #4, the «ui-text» climb, merges with one line: «تحسينات في الشكل وسهولة الاستخدام»); commits pushed or fast-forwarded onto main count one by one, as before.
 - Three languages: مصري (default, `eg`), العربية فصحى (`ar`), English. All user-facing strings go through `L('مصري', 'English', 'فصحى')` (third optional, falls back to the first); style guide and fixed names in `docs/LANGUAGES.md`. Avoid gendered third-person verbs about other members (use nouns like «تشجيع من سارة»).
 - Never store names/emails from auth in shared docs except the user's own chosen `nick` in their profile.
 - Keep every relative path relative (the site is served from a GitHub Pages sub-path and from `https://localhost` inside the APK).
