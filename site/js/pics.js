@@ -420,7 +420,8 @@
     }
   };
   const askOne = () => L('الصورة دي عن إيه؟', 'What is this picture about?', 'عمّ هذه الصورة؟');
-  const thinMsg = () => L('الصورة طويلة قوي — الكلام هيصغر؛ قصّها جزئين عشان يفضل واضح', 'This picture is very tall — its words will get small; cut it in two to keep them clear', 'الصورة طويلة جدًا — سيصغر الكلام؛ قصّها جزأين ليبقى واضحًا');
+  // majlis-r3-6: one short line (it was a sentence and a half): what happens, then what to do
+  const thinMsg = () => L('الصورة طويلة قوي والكلام هيصغر — قصّها جزئين', 'Too tall: its words will shrink — cut it in two', 'الصورة طويلة جدًا وسيصغر كلامها — قصّها جزأين');
   const shrinkMsg = (code) =>
     code === 'heic'
       ? L('الموبايل مش عارف يقرا الصورة دي (HEIC). غيّر إعداد الكاميرا لـ«الأكثر توافقًا» (JPEG) أو ابعتها سكرين شوت.', "This phone can't read that picture (HEIC). Set the camera to “Most compatible” (JPEG), or send a screenshot of it.", 'لا يستطيع الهاتف قراءة هذه الصورة (HEIC). غيّر إعداد الكاميرا إلى «الأكثر توافقًا» (JPEG)، أو أرسل لقطة شاشة لها.')
