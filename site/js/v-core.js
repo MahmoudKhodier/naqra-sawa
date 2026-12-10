@@ -246,7 +246,7 @@
     const uid = (st.opts || {}).uid;
     if (r === 'me' && uid && uid !== S.me) return D.name(uid);
     if (r.startsWith('book-')) {
-      const b = S.books.get(r.slice(5));
+      const b = D.book(r.slice(5)); // a private book too
       if (b) return b.title;
     }
     return (
@@ -258,7 +258,7 @@
         me: L('أنا', 'Me'),
         settings: L('الإعدادات', 'Settings', 'الإعدادات'),
         quotes: L('الدفتر', 'Notebook', 'الدفتر'),
-      }[r] || L('كتبنا', 'Our books')
+      }[r] || L('رجوع', 'Back') // a screen with no name of its own (a book that is gone)
     );
   };
   // asBack: the fixed screen is reached as a step back (the notebook's «أنا»), not as a new screen (the book's «كتبنا»)
