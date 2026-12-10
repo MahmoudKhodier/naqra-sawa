@@ -5568,6 +5568,10 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 /* book-r2-8: in a portion's sheet «اعمل الأحد، ١٥ نوفمبر إجازة 🌴» runs the column's width, 48px like «عدّل الخطة» above
    it (it was a narrower centred pill that broke the column's edges) */
 .ws-s .off-row > .btn { flex: 1; min-height: 48px; border-radius: 14px; }
+/* book-r2-11: on today's gold tile the «خلّصوه من الحلقة» line is a deep jade with a light rim (the jade was about
+   1.7:1 on the gold); on a late (red) tile it is white, as on a done one */
+.wcal .wc-c.cur .wc-f { background: color-mix(in srgb, var(--jade) 62%, #000); box-shadow: 0 0 0 1px rgb(255 255 255 / .55); }
+.wcal .wc-c.cur.late .wc-f { background: rgb(255 255 255 / .75); box-shadow: none; }
 /* book-r2-4: «مفيش خطة لسه» in an outlined card under the tabs (no shadow: the book's card above keeps it), a soft gold star */
 .plan-none { padding: 0; }
 .plan-none > .empty { padding: 24px 16px; }
