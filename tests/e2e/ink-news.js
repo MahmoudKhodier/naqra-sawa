@@ -72,7 +72,11 @@ const seed = (p, bookId, list) =>
           { t: 'sh', i: 's' + o.page, f: 'el', c: 'g', w: 42, p: [5800, y + 500, 8200, y + 1100] },
         ];
         if (o.words) s.push({ t: 'tx', i: 't' + o.page, c: 'p', z: 300, x: 2500, y: y + 2000, w: 5000, d: 'r', tx: o.words, ls: [o.words] });
-        const doc = { b: bookId, page: o.page, by: S.me, at: new Date(Date.now() - o.ago * 60000).toISOString(), v: 1, ar: 1414, s };
+        // pages meant for today (under an hour ago) stay after midnight: in the first hour of a day their minutes are
+        // squeezed into the part of the day gone by, in the same order (a run just after midnight split them)
+        const now = Date.now(), dayStart = new Date(now).setHours(0, 0, 0, 0);
+        const squeeze = o.ago < 60 ? Math.min(1, (now - dayStart - 5000) / 3600000) : 1;
+        const doc = { b: bookId, page: o.page, by: S.me, at: new Date(now - o.ago * 60000 * squeeze).toISOString(), v: 1, ar: 1414, s };
         if (o.th) {
           const pic = InkX.picture(doc);
           doc.th = pic.src;

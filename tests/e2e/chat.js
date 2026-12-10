@@ -466,7 +466,9 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       await openTalk(a, bid, 'gen');
       await closeAll(a);
       await a.evaluate(() => window.A.V.go('books'));
-      const d3 = await iso(a, 3 * 1440 + 30), d1 = await iso(a, 1440 + 30);
+      // noon of 3 days ago and of yesterday: «now − a day and 30 minutes» crossed a midnight in a run just after one
+      const noon = (days) => a.evaluate((n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return d.toISOString(); }, days);
+      const d3 = await noon(3), d1 = await noon(1);
       await post(b, [{ b: bid, text: 'الفصل الأول كان حلو قوي، خصوصًا الجزء بتاع البداية.', at: d3 }]);
       [old] = await post(a, [{ b: bid, text: 'فعلًا، وأنا عجبني إزاي ربط الأحداث ببعض.', at: plus(d3, 5) }]);
       await post(b, [{ b: bid, text: 'حد وصل للفصل التاني؟', at: d1 }]);
