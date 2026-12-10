@@ -2999,6 +2999,8 @@ button.wc-x.off { background: color-mix(in srgb, var(--jade) 10%, var(--card2));
 /* sheets-r4-6: the chest's wisdom card says what it is (a small label over the words: it read as a text field), and
    each XP row keeps its source and amount together, centred under the title (they sat at the box's two ends) */
 .wisdom .wz-h { display: block; margin-bottom: 2px; color: var(--ink3); font-size: var(--fs-cap); font-weight: 600; }
+/* sheets-fix-5: 10px between «حكمة النهارده» and the saying (the label sat 2–4px over its vowel marks) */
+.wisdom .wz-h { margin-bottom: 10px; }
 .celeb:has(.chest-open) .xp-lines > :is(span, small) { justify-content: center; gap: 10px; }
 /* climb 52 (first-r3-1): one layout for the four celebrations (portion done, level up, chest, new character): the
    header holds the handle and ✕ only; the art about 160px, centred; one centred title (24px, 800); at most one 15px
