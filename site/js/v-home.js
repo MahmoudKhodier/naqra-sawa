@@ -937,14 +937,14 @@
         if (fst) marks.add('fst');
         const seen = !done && U.rangesCountIn(so, w.from, w.to);
         const f = seen ? Math.max(8, Math.round((seen / (w.to - w.from + 1)) * 100)) : 0; // how much of it, as a slice
-        // due before they joined, or skipped by their choice: a grey dashed ring, never the red «فاته»
+        // due before they joined, or skipped by their choice: a grey dashed ring, never the red «فايت»
         const st = !done && w.due < today ? G.wirdStatus(b, w, u) : '';
         const isLate = st === 'late';
         const grey = !seen && (st === 'pre' || st === 'skip') ? st : '';
         if (grey) greys.add(grey);
         if (isLate) late++;
         if (isLate && seen) marks.add('hl'); // today-r3-5: started and missed: its own sample in the key
-        const t = done ? `${L('خلّص', 'done', 'أنهى')}${ld ? L(' بعد الميعاد', ', late', ' بعد الموعد') : ''}${fst ? L('، الأول', ', first', '، الأول') : ''}` : isLate ? L('فاته', 'missed', 'فاته') : seen ? L('بدأ', 'started', 'بدأ') : grey ? G.preText(grey) : L('لسه', 'not yet', 'ليس بعد');
+        const t = done ? `${L('خلّص', 'done', 'أنهى')}${ld ? L(' بعد الميعاد', ', late', ' بعد الموعد') : ''}${fst ? L('، الأول', ', first', '، الأول') : ''}` : isLate ? L('فايت', 'missed', 'فائت') : seen ? L('اتبدأ', 'started', 'بُدِئ') : grey ? G.preText(grey) : L('لسه', 'not yet', 'ليس بعد');
         body += `<i class="rc-mx-c${done ? ' d' : seen ? ' h' : ''}${ld ? ' ld' : ''}${fst ? ' fst' : ''}${isLate ? ' late' : ''}${grey ? ' ' + grey : ''}${w.id === cur.id ? ' cur' : ''}"${seen ? ` style="--f:${f}%"` : ''} title="${esc(D.name(u))} • ${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}: ${t}${seen ? ` (${L.of(seen, w.to - w.from + 1)})` : ''}"></i>`;
       }
       if (late && u !== S.me) missed.push({ u, late });
@@ -963,16 +963,17 @@
     const foot = fresh || (missed.length
       ? `<div class="rc-missed"><small${oneT ? ' class="rc-m1"' : ''}>${oneT ? `${D.avatar(missed[0].u, 'xs')}<span>${oneT}</span>` : L(`فاتهم أوراد: ${names}`, `Behind: ${names}`, `فاتتهم أوراد: ${names}`)}</small>${D.canWrite() ? `<button class="pill lapis" data-act="cheer-missed" data-b="${esc(b.id)}" data-to="${esc(missed.map((x) => x.u).join(','))}">${icon('cheer')}${missed.length > 1 ? L('شجّعهم كلهم', 'Cheer them all', 'شجّعهم جميعًا') : L(`شجّع <bdi>${esc(D.name(missed[0].u))}</bdi>`, `Cheer <bdi>${esc(D.name(missed[0].u))}</bdi>`)}</button>` : ''}</div>`
       : `<small class="rc-ok">${L('الكل ماشي مع الخطة', 'Everyone is on track', 'الجميع ماضٍ مع الخطة')}</small>`);
+    // grid-words (owner's call): «اتبدأ / فايت» say what the portion is, so they fit every reader (were «بدأ / فاته»)
     // c53-T16: the key's items are words in one balanced paragraph (the CSS balances its lines: «4 + 3», never one item
     // alone on the last line)
     const keyItems = [
       `<span><i class="rc-mx-c d"></i>${L('خلّص', 'Done', 'أنهى')}</span>`,
       marks.has('ld') ? `<span><i class="rc-mx-c d ld"></i>${L('بعد الميعاد', 'Late', 'بعد الموعد')}</span>` : '',
       marks.has('fst') ? `<span><i class="rc-mx-c d fst"></i>${L('الأول', 'First')}</span>` : '',
-      `<span><i class="rc-mx-c h"></i>${L('بدأ', 'Started', 'بدأ')}</span>`,
+      `<span><i class="rc-mx-c h"></i>${L('اتبدأ', 'Started', 'بُدِئ')}</span>`,
       `<span><i class="rc-mx-c"></i>${L('لسه', 'Not yet', 'ليس بعد')}</span>`,
-      `<span><i class="rc-mx-c late"></i>${L('فاته', 'Missed', 'فاته')}</span>`,
-      marks.has('hl') ? `<span><i class="rc-mx-c h late" style="--f:50%"></i>${L('بدأ وفاته', 'Started, missed', 'بدأ وفاته')}</span>` : '',
+      `<span><i class="rc-mx-c late"></i>${L('فايت', 'Missed', 'فائت')}</span>`,
+      marks.has('hl') ? `<span><i class="rc-mx-c h late" style="--f:50%"></i>${L('اتبدأ وفايت', 'Started, missed', 'بُدِئ وفائت')}</span>` : '',
       ...['pre', 'skip'].filter((k) => greys.has(k)).map((k) => `<span><i class="rc-mx-c ${k}"></i>${G.preText(k)}</span>`),
     ].filter(Boolean);
     // c53-T15: no track under the grid (it read as a grey scrollbar): only whole columns show, and the edge where more
