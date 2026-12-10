@@ -5779,6 +5779,11 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 .rc-key { display: block; line-height: 21px; text-wrap: balance; }
 .rc-key > span { display: inline-flex; vertical-align: top; min-height: 21px; margin-inline-end: 9px; white-space: nowrap; }
 .rc-key > span:last-child { margin-inline-end: 0; }
+/* book-r3-3 (round 3, judges): «مين وصل فين» (the sheet) › «الأوراد كلها»'s key wrapped 4 + 2 with holes: on a phone
+   three equal columns (3 × 2, the marks under each other), on one row where the sheet is wide enough */
+.race.rc-sheet .rc-key { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 10px; justify-content: stretch; }
+.race.rc-sheet .rc-key > span { margin: 0; min-width: 0; white-space: nowrap; }
+@media (min-width: 560px) { .race.rc-sheet .rc-key { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: max-content; gap: 2px 14px; justify-content: start; } }
 /* c53-T22: «مين وصل فين» › «الورد ٥»: the button beside each of the others says what it sends, one icon for one meaning:
    «👏 شجّع» (gold) for anyone on track or done, «✋ فكّر» (blue) for someone behind; one sent today is «✓ اتبعت» on a
    filled tint of its colour, with no lip. An edged pill, 36px seen and 44px to the finger; the column is as wide as its
