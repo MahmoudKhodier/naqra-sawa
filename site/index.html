@@ -6439,6 +6439,16 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 .books .rcard.rc-sm { padding: 8px 12px; }
 .books .rcard.rc-sm > .cover { width: 40px; }
 .books .rcards { gap: 8px; }
+/* «رتّب كتبك» by hold and drag (owner, 2026-12-11; v-books.js): «بنقرأ دلوقتي»'s cards are held, not selected or
+   dragged out as pictures; the lifted card is a little bigger with the lifted shadow above the others, which slide to
+   their new places (`translate`, so the press's `transform` stays); reduced motion = no slides. */
+.lib-now .rcards[data-bo-drag] > .rcard { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.lib-now .rcards[data-bo-drag] > .rcard img { -webkit-user-drag: none; }
+.books .rcards.bo-on > .rcard { transition: translate .18s cubic-bezier(.2, .8, .2, 1); }
+.books .rcards.bo-on > .rcard.bo-lift { position: relative; z-index: 6; transition: scale .15s, box-shadow .15s; scale: 1.03; transform: none; box-shadow: var(--lip), var(--shadow-lg); cursor: grabbing; }
+.books .rcards.bo-on > .rcard.bo-lift.bo-down { transition: translate .18s cubic-bezier(.2, .8, .2, 1), scale .18s, box-shadow .18s; scale: 1; }
+.books .rcards.bo-calm > .rcard, .books .rcards.bo-calm > .rcard.bo-lift { transition: none; }
+html.bo-dragging, html.bo-dragging * { -webkit-user-select: none; user-select: none; cursor: grabbing; }
 /* ==== ui-text r4: «كتبنا» (books-r4-N) ==== */
 /* books-r4-2 (judges: fable, neon): the search's «في الفهارس»: each book's name in the book face like its card above
    (it was the UI's bold), and a heading under a chapter steps in 16px a level (they were flush) */
