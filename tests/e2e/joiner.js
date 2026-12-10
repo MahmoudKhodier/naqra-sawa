@@ -178,8 +178,8 @@ const raceAll = async (p) => {
       await until(h, 'slow saved by itself', (id) => ((window.A.D.prog(id) || {}).from || {}).k === 'slow', bookId, 15000);
       const f = await h.evaluate((id) => window.A.D.prog(id).from, bookId);
       assert(f.at && !f.w && !f.n, 'from: ' + JSON.stringify(f));
-      const key = await h.evaluate(([c, id, u]) => window.A.U.store.get(`joinAsk:${c}:${id}:${u}`, ''), [cid, bookId, hUid]);
-      assert(key, 'joinAsk not marked done after the save');
+      // the copy on the phone shows «على مهلي» before the server answers; joinAsk is marked once it did
+      await until(h, 'joinAsk marked done after the save', ([c, id, u]) => !!window.A.U.store.get(`joinAsk:${c}:${id}:${u}`, ''), [cid, bookId, hUid], 10000);
       // then the welcome (owner's pick «ج»): saved already, so one button that only closes it, no «مش دلوقتي», no choice
       await h.waitForSelector('.sheet.wsheet-s .ws-go', { timeout: 10000 });
       const w = await h.$eval('.sheet.wsheet-s', (e) => ({ lead: e.querySelector('.js-lead').textContent, not: !!e.querySelector('.ws-not'), tiles: e.querySelectorAll('.js-o').length }));
