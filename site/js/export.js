@@ -126,6 +126,7 @@
     const pl = p.pl && typeof p.pl === 'object' ? p.pl : { k: 'book' };
     const place = { k: pl.k || 'book', label: A.Pics.plLabel(p.b, pl) };
     if (place.k !== 'book') Object.assign(place, { from: +pl.from || 0, to: +pl.to || +pl.from || 0 });
+    if (A.Pics.lineY(pl) != null) place.y = A.Pics.lineY(pl); // pic-line: at a line of its page (the label says so)
     const rec = Object.assign({ id: p.id, key: p.b, cap: p.cap || '', pl: place, by: p.by, name: D.name(p.by), at: p.at || '', w: +p.w || 0, h: +p.h || 0, priv: D.isPrivate(p.b), mine: p.by === S.me }, p.pin ? { pin: true } : {});
     // its files, for the PDF report's pinned pictures only: never written into a file (not enumerable: JSON and
     // Object.assign leave it out)
@@ -150,6 +151,7 @@
     const pl = { k };
     const from = Math.floor(+src.from || 0), to = Math.floor(+src.to || 0);
     if (k !== 'book' && from > 0) Object.assign(pl, { from, to: to >= from ? to : from });
+    if (k === 'p' && from > 0 && pl.to === from && typeof src.y === 'number' && src.y >= 0 && src.y <= 1) pl.y = Math.round(src.y * 10000) / 10000; // pic-line
     const out = { pl, label: String(src.label || e.label || '').slice(0, 160), cap: String(e.cap || '').slice(0, 2000), at: typeof e.at === 'string' ? e.at : '' };
     if (typeof e.id === 'string' && /^[A-Za-z0-9_.~:@+-]{1,80}$/.test(e.id)) out.id = e.id; // the picture's own id
     return out;
@@ -345,7 +347,8 @@
       // «الفهرس»: the headings in these books (everyone's; mine come back on restore)
       heads: A.Hd ? gs.filter((g) => g.info.book).flatMap((g) => A.Hd.hand(g.info.key).map((h) => ({ key: g.info.key, page: h.page, y: h.y, l: h.l, t: h.t || '', by: h.by, name: D.name(h.by), at: h.at || '', mine: h.by === S.me }))) : [],
       /* pictures (R2): lines only, no files, no paths, no links; a restore never makes them pictures again.
-         {id, key (= the book's key in books), title, cap ('' = none), pl: {k: 'book'|'p'|'w'|'r', from?, to?, label},
+         {id, key (= the book's key in books), title, cap ('' = none), pl: {k: 'book'|'p'|'w'|'r', from?, to?, y? (a line of a
+          one-page place, 0–1), label},
           by, name, at, w, h, priv (a private book's «صوري»), mine} */
       pics: gs.flatMap((g) => (g.pics || []).map((x) => Object.assign({ title: g.info.title }, x))),
       /* voice notes (round 50): lines only, no audio, no paths; a restore leaves them out (as the chat's words).

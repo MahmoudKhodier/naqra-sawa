@@ -2854,6 +2854,14 @@
     if (S.myNotes) for (const n of S.myNotes.values()) if (n.b === st.bookId && n.page === p && n.rect && n.kind !== 'arch') out.push(Object.assign({ by: S.me }, n, { priv: true, my: true }));
     return out;
   }
+  /* The middle of the line of words nearest y on page p (within 0.06 of the page), else y itself: «وقفت هنا» and a
+     picture's 📷 placed at a line (pic-line) sit on it. Only the lines already read (pageLines). */
+  function lineAt(p, y) {
+    const ls = st.lineCache && st.lineCache.get(p);
+    const mid = (l) => (l.t + l.b) / 2;
+    const ln = Array.isArray(ls) && ls.length ? ls.reduce((a, l) => (Math.abs(mid(l) - y) < Math.abs(mid(a) - y) ? l : a)) : null;
+    return ln && Math.abs(mid(ln) - y) < 0.06 ? mid(ln) : y;
+  }
   function drawOverlay(p, el) {
     const ov = el.querySelector('.pg-ov');
     if (!ov) return;
@@ -2912,12 +2920,36 @@
       if (popIt) st.rxPop = null;
       html += `<button class="rx-m${mine ? ' mine' : ''}${popIt ? ' pop' : ''}" data-act="rx-show" data-p="${p}" data-k="${k}" style="top:${(k / RX_LINES) * 100}%" aria-label="${L(`ردود فعل: ${L.num(rs.length)}`, `Reactions: ${rs.length}`)}">${top}${rs.length > 1 ? `<i>${L.num(rs.length)}</i>` : ''}</button>`;
     }
-    // «الصور» (R3): one 📷 in the end margin near the top of the first page of a picture's place (how many under it)
+    // «الصور» (R3): one 📷 in the end margin near the top of the first page of a picture's place (how many under it);
+    // pic-line: a picture placed at a line (pl.y) has its 📷 by that line (the nearest line of words, as «وقفت هنا»),
+    // several on one line fold into one; the rest stay at the top
     if (A.Pics) {
       const ps = A.Pics.startingAt(st.bookId, p).filter(R.showsPic);
       if (ps.length) {
         const y0 = st.cy ? Math.max(0, st.cy[p * 2]) : 0;
-        html += `<button class="rx-m pic-m${ps.some((x) => x.by === S.me) ? ' mine' : ''}" data-act="pic-m" data-p="${p}" style="top:${(y0 + 0.035) * 100}%" aria-label="${L(`صور الصفحة دي: ${L.num(ps.length)}`, `Pictures for this page: ${ps.length}`, `صور هذه الصفحة: ${L.num(ps.length)}`)}">📷${ps.length > 1 ? `<i>${L.num(ps.length)}</i>` : ''}</button>`;
+        const spots = new Map(); // 'top' or the line's place (a page fraction) → its pictures
+        let wait = false;
+        for (const x of ps) {
+          const ly = A.Pics.lineY(x.pl);
+          if (ly != null && !Array.isArray(st.lineCache && st.lineCache.get(p))) wait = true;
+          const at = ly == null ? 'top' : r4(lineAt(p, ly));
+          if (!spots.has(at)) spots.set(at, []);
+          spots.get(at).push(x);
+        }
+        for (const [at, xs] of spots) {
+          const top = at === 'top';
+          const y = top ? y0 + 0.035 : at;
+          const lab = top ? L(`صور الصفحة دي: ${L.num(xs.length)}`, `Pictures for this page: ${xs.length}`, `صور هذه الصفحة: ${L.num(xs.length)}`) : L(`صور عند السطر ده: ${L.num(xs.length)}`, `Pictures at this line: ${xs.length}`, `صور عند هذا السطر: ${L.num(xs.length)}`);
+          html += `<button class="rx-m pic-m${top ? '' : ' at-ln'}${xs.some((x) => x.by === S.me) ? ' mine' : ''}" data-act="pic-m" data-p="${p}" data-ids="${U.esc(xs.map((x) => x.id).join(','))}" style="top:${y * 100}%" aria-label="${lab}">📷${xs.length > 1 ? `<i>${L.num(xs.length)}</i>` : ''}</button>`;
+        }
+        // the page's lines not read yet: drawn again on them once they are
+        if (wait) {
+          const s0 = st;
+          pageLines(p).then(() => {
+            const el2 = st === s0 && st.els.get(p);
+            if (el2) drawOverlay(p, el2);
+          });
+        }
       }
     }
     // the circle's ink («خط إيدي»): who drew it, a small face at its start-top corner (ink-o.js; the strokes are a layer)
@@ -2928,11 +2960,7 @@
     const pl = placeOf(st.bookId);
     let plY = null; // where the line is drawn: the lit dot sits on it too
     if (pl && pl.p === p && (pl.manual || pl.y > 0.02)) {
-      const ls = st.lineCache && st.lineCache.get(p);
-      const mid = (l) => (l.t + l.b) / 2;
-      const ln = Array.isArray(ls) && ls.length ? ls.reduce((a, l) => (Math.abs(mid(l) - pl.y) < Math.abs(mid(a) - pl.y) ? l : a)) : null;
-      const at = ln && Math.abs(mid(ln) - pl.y) < 0.06 ? ln : null;
-      plY = at ? mid(at) : pl.y;
+      plY = lineAt(p, pl.y);
       const tab = `${U.icon('bookmark')}<span>${L('وقفت هنا', 'Stopped here', 'توقفت هنا')}</span>`;
       html += `<div class="place-line" style="top:${plY * 100}%"><button class="pl-tab" data-act="place-off" title="${L('وقفت هنا — دوس تشيلها', 'Stopped here — tap to remove', 'توقفت هنا — اضغط لإزالتها')}" aria-label="${L('شيل علامة وقفت هنا', 'Remove the stopped-here line', 'أزل علامة وقفت هنا')}">${tab}</button></div>`;
     }
@@ -3420,6 +3448,7 @@
     menu.innerHTML =
       it('hl', 'hl', L('ظلّل السطر ده', 'Highlight this line', 'ظلّل هذا السطر')) +
       it('note', 'pin', L('ملاحظة هنا', 'A note here', 'ملاحظة هنا')) +
+      (A.Pics && A.Pics.canAdd(st.bookId) ? it('pic', 'camera', L('ضيف صورة هنا', 'A picture here', 'أضف صورة هنا')) : '') +
       it('place', 'flag', onPlace ? L('شيل «وقفت هنا»', 'Remove “Stopped here”', 'أزل «توقفت هنا»') : L('وقفت هنا', 'Stopped here', 'توقفت هنا')) +
       it('mark', 'bookmark', marked ? L('شيل علامة الصفحة', 'Remove the bookmark', 'أزل علامة الصفحة') : L('علّم الصفحة', 'Bookmark this page'));
     el.appendChild(menu);
@@ -3448,6 +3477,15 @@
     else if (t.dataset.do === 'note') A.V.composeNote({ bookId: st.bookId, page: p, rect: { x, y, w: 0, h: 0 }, crop: null, onlyMe: st.priv }, () => {});
     else if (t.dataset.do === 'place') setPlace(p, y);
     else if (t.dataset.do === 'mark') toggleBookmark(p);
+    else if (t.dataset.do === 'pic') picHere(p, y);
+  }
+  /* «ضيف صورة هنا» (pic-line): «ضيف صورة» with its place at this line of the page (the nearest line of words, as
+     «وقفت هنا»: the 📷 sits by it on every phone, read or not) */
+  async function picHere(p, y) {
+    const s0 = st;
+    await pageLines(p);
+    if (st !== s0 || !A.Pics) return;
+    A.Pics.addSheet(st.bookId, { k: 'p', from: p, to: p, y: r4(U.clamp(lineAt(p, y), 0, 1)) });
   }
   /* «ظلّل السطر ده»: the line nearest y on page p, snapped to its words like a drag with «ظلّل» (a page with no
      words: a band across the text), then the usual compose sheet. */
@@ -4694,7 +4732,9 @@
       }
       else if (act === 'pic-m' && A.Pics) {
         if (A.Use) A.Use.hit('pic.mark');
-        A.Pics.openPlace(A.Pics.startingAt(st.bookId, +t.dataset.p).filter(R.showsPic));
+        // the pictures of this mark (pic-line: a page's top or one of its lines)
+        const ids = (t.dataset.ids || '').split(',');
+        A.Pics.openPlace(A.Pics.startingAt(st.bookId, +t.dataset.p).filter((x) => R.showsPic(x) && (!t.dataset.ids || ids.includes(x.id))));
       }
       else if (act === 'rp-pic' && A.Pics) {
         const list = A.Pics.covering(st.bookId, st.cur);

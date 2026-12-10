@@ -932,6 +932,149 @@ const viewerMenu = async (p) => {
       return 'ok';
     });
 
+    await step('pic-line: a right-click on a line → «ضيف صورة هنا» beside «ملاحظة هنا»; the 📷 by that line (two fold into «٢»); ⋯ «اقرا الصفحة دي» lands on the line (from the tab and in the reader); text and backup carry it; the 📍 sheet «ص ١٤ • عند السطر ده»: kept, «شيل السطر», another page', async () => {
+      const P0 = 14;
+      await closeAll(a);
+      assert(!(await a.evaluate(([x, p]) => window.A.Pics.startingAt(x, p).length, [bid, P0])), 'p. 14 has pictures already');
+      await a.evaluate(([x, p]) => window.A.R.open(x, { page: p }), [bid, P0]);
+      await until(a, 'page painted', (p) => window.A.R.isOpen() && !!document.querySelector(`.pg[data-p="${p}"] canvas`), P0, 30000);
+      await T(900);
+      // a line of words in view (as wide-keys.js): its middle on the screen and as a fraction of the page
+      const l = await a.evaluate(async (pg) => {
+        const lines = (await window.A.R._lines(pg)) || [];
+        const r = document.querySelector(`.pg[data-p="${pg}"]`).getBoundingClientRect();
+        const top = document.querySelector('#reader .rd-top').getBoundingClientRect().bottom;
+        const bot = document.querySelector('#reader .rd-bot').getBoundingClientRect().top;
+        const vis = lines.filter((l) => l.x1 - l.x0 > 0.3 && r.top + l.t * r.height > top + 10 && r.top + l.b * r.height < bot - 10);
+        const ln = vis[Math.floor(vis.length * 0.4)];
+        return ln && { y: r.top + ((ln.t + ln.b) / 2) * r.height, xm: r.left + ((ln.x0 + ln.x1) / 2) * r.width, fy: (ln.t + ln.b) / 2 };
+      }, P0);
+      assert(l, 'no line of words on p. 14');
+      await a.mouse.move(l.xm, l.y);
+      await a.mouse.click(l.xm, l.y, { button: 'right' });
+      await a.waitForSelector('#rx-bar.ctx .ctx-menu [data-do="pic"]', { timeout: 5000 });
+      const rows = await a.$$eval('#rx-bar.ctx .ctx-menu .mi', (x) => x.map((b) => b.dataset.do + ':' + b.textContent.trim()));
+      assert(rows[1].startsWith('note:') && rows[2] === 'pic:ضيف صورة هنا', 'menu: ' + rows.join(' | '));
+      await pic(a, 'p-line-menu-phone-light');
+      await a.click('#rx-bar.ctx [data-do="pic"]');
+      await a.waitForSelector('.lib-sheet');
+      const pill = await a.textContent('.lib-sheet .pt-pl span');
+      assert(pill.includes(await num(a, P0)) && pill.includes('عند سطر'), 'pill: ' + pill);
+      ids.ln = await addPics(a, bid, null, [files[2], files[3]], ['صورة عند السطر'], { open: true });
+      for (const id of ids.ln) {
+        const pl = (await doc(env, id)).data.pl;
+        assert(pl.k === 'p' && pl.from === P0 && pl.to === P0 && typeof pl.y === 'number' && Math.abs(pl.y - l.fy) < 0.002, 'place: ' + JSON.stringify(pl) + ' line ' + l.fy);
+      }
+      const yLn = (await doc(env, ids.ln[0])).data.pl.y;
+      // the mark: one, by the line, with «٢»; none at the page's top
+      const markAt = () =>
+        a.evaluate((pg) => {
+          const ms = [...document.querySelectorAll(`.pg-ov[data-p="${pg}"] .pic-m`)];
+          const r = document.querySelector(`.pg[data-p="${pg}"]`).getBoundingClientRect();
+          const sc = document.querySelector('#reader .rd-scroll').getBoundingClientRect();
+          return ms.map((m) => { const b = m.getBoundingClientRect(); return { ln: m.classList.contains('at-ln'), n: (m.querySelector('i') || {}).textContent || '', cy: b.top + b.height / 2, fy: (b.top + b.height / 2 - r.top) / r.height, sy: (b.top + b.height / 2 - sc.top) / sc.height, ids: m.dataset.ids }; });
+        }, P0);
+      await until(a, 'the mark at the line', (pg) => !!document.querySelector(`.pg-ov[data-p="${pg}"] .pic-m.at-ln`), P0);
+      let ms = await markAt();
+      assert(ms.length === 1 && ms[0].ln && ms[0].n === (await num(a, 2)), 'marks: ' + JSON.stringify(ms));
+      assert(Math.abs(ms[0].fy - yLn) < 0.004, `the mark is not by the line: ${ms[0].fy} vs ${yLn}`);
+      // beside that line on the screen (the one right-clicked; nothing scrolled since)
+      const l2 = await a.evaluate(([pg, fy]) => { const r = document.querySelector(`.pg[data-p="${pg}"]`).getBoundingClientRect(); return r.top + fy * r.height; }, [P0, l.fy]);
+      assert(Math.abs(ms[0].cy - l2) < 3, `mark ${ms[0].cy} vs line ${l2}`);
+      await pic(a, 'p-line-mark-phone-light');
+      await a.click(`.pg-ov[data-p="${P0}"] .pic-m.at-ln`);
+      await a.waitForSelector('.pm-sheet .pg-it');
+      assert((await a.$$('.pm-sheet .pg-it')).length === 2, 'the two at the line');
+      await closeAll(a);
+      // ⋯ «اقرا الصفحة دي» from the «الصور» tab: the reader opens with that line 22% down the screen, not the page's top
+      await a.evaluate(() => window.A.R.close());
+      await openTab(a, bid);
+      await a.click(`#screen .pg-it[data-pg="${ids.ln[0]}"]`);
+      await a.waitForSelector('.pxv.in');
+      await viewerMenu(a);
+      await a.click('.menu-sheet .mi.pxm-read');
+      await until(a, 'at p. 14', (pg) => window.A.R.isOpen() && window.A.R.current().page === pg && !document.querySelector('.pxv'), P0, 20000);
+      await until(a, 'the mark drawn', (pg) => !!document.querySelector(`.pg-ov[data-p="${pg}"] .pic-m.at-ln`), P0, 20000);
+      await T(1200);
+      ms = await markAt();
+      assert(Math.abs(ms[0].sy - 0.22) < 0.06, 'opened: the line at ' + ms[0].sy + ' of the screen');
+      await pic(a, 'p-line-jump-phone-light');
+      // … and in the reader, from another page
+      await a.evaluate(() => window.A.R.goTo(30));
+      await until(a, 'at p. 30', () => window.A.R.current().page === 30, null, 10000);
+      await T(700);
+      await a.evaluate((id) => window.A.Pics.view([window.A.Pics.get(id)], 0), ids.ln[1]);
+      await a.waitForSelector('.pxv.in');
+      await viewerMenu(a);
+      await a.click('.menu-sheet .mi.pxm-read');
+      await until(a, 'back at p. 14', (pg) => window.A.R.current().page === pg && !document.querySelector('.pxv'), P0, 10000);
+      await T(900);
+      ms = await markAt();
+      assert(Math.abs(ms[0].sy - 0.22) < 0.06, 'in the reader: the line at ' + ms[0].sy + ' of the screen');
+      await a.evaluate(() => window.A.R.close());
+      await closeAll(a);
+      // text and backup: the place with its line («ص ١٤ (عند سطر)», y in the backup)
+      const run = async (fmt, who) => {
+        await a.evaluate(([b, f]) => window.A.V.exportSheet({ b, fmt: f }), [bid, fmt]);
+        await a.waitForSelector(`.ex-fmt[data-fmt="${fmt}"].on`);
+        await a.$eval('.ex-more', (d) => (d.open = true));
+        await a.click(`[data-who="${who}"]`);
+        await a.evaluate(() => (window.A.V.lastExport = null));
+        await a.click('.ex [data-run]');
+        await until(a, fmt + ' made', () => !!window.A.V.lastExport, null, 20000);
+        const t = await a.evaluate(() => window.A.V.lastExport.blob.text());
+        await closeAll(a);
+        return t;
+      };
+      const label = `ص ${await num(a, P0)} (عند سطر)`;
+      const txt = await run('text', 'all');
+      assert(txt.includes(`📷 صورة عند السطر — ${label} — محمود`), 'text: ' + txt.split('\n').filter((x) => x.includes('📷')).join(' | '));
+      const j = JSON.parse(await run('backup', 'me'));
+      const bp = (j.pics || []).filter((x) => ids.ln.includes(x.id));
+      assert(bp.length === 2 && bp.every((x) => x.pl.k === 'p' && x.pl.from === P0 && x.pl.to === P0 && x.pl.y === yLn && x.pl.label === label), 'backup: ' + JSON.stringify(bp));
+      // 📍 «غيّر مكانها»: the sheet says the line; «تمام» keeps it (the page stays)
+      const moveSheet = async (id) => {
+        await closeAll(a);
+        await a.evaluate((id) => window.A.Pics.view([window.A.Pics.get(id)], 0), id);
+        await a.waitForSelector('.pxv.in');
+        await viewerMenu(a);
+        await a.click('.menu-sheet .mi.pxm-move');
+        await a.waitForSelector('.plk-sheet .plk-o[data-k="p"].on');
+        await T(300);
+      };
+      await moveSheet(ids.ln[0]);
+      const sub = await a.textContent('.plk-sheet .plk-o[data-k="p"] .plk-h small');
+      assert(sub === `ص ${await num(a, P0)} • عند السطر ده`, 'the choice: ' + sub);
+      assert(await a.isVisible('.plk-sheet .plk-ln [data-plk-ln]'), 'no «شيل السطر»');
+      await pic(a, 'p-line-place-sheet-phone-light');
+      await a.click('.plk-sheet [data-plk-ok]');
+      await T(1200);
+      assert(samePl((await doc(env, ids.ln[0])).data.pl, { k: 'p', from: P0, to: P0, y: yLn }), 'kept: ' + JSON.stringify((await doc(env, ids.ln[0])).data.pl));
+      // «شيل السطر»: the whole page (written whole: no y left behind)
+      await moveSheet(ids.ln[0]);
+      await a.click('.plk-sheet [data-plk-ln]');
+      assert(!(await a.$('.plk-sheet .plk-ln')) && !(await a.$('.plk-sheet .plk-o[data-k="p"] .plk-h small')), 'the line words stayed');
+      await a.click('.plk-sheet [data-plk-ok]');
+      await waitFor('the line dropped', async () => samePl((await doc(env, ids.ln[0])).data.pl, { k: 'p', from: P0, to: P0 }));
+      // another page: the line goes with the old page (the words hide; back to p. 14 they show again)
+      await moveSheet(ids.ln[1]);
+      await a.fill('.plk-sheet #plk-p', String(P0 + 1));
+      await T(200);
+      assert(!(await a.isVisible('.plk-sheet .plk-ln')), 'the line shown for another page');
+      await a.fill('.plk-sheet #plk-p', String(P0));
+      await T(200);
+      assert(await a.isVisible('.plk-sheet .plk-ln'), 'the line not back on its page');
+      await a.fill('.plk-sheet #plk-p', String(P0 + 1));
+      await a.click('.plk-sheet [data-plk-ok]');
+      await waitFor('moved to p. 15', async () => samePl((await doc(env, ids.ln[1])).data.pl, { k: 'p', from: P0 + 1, to: P0 + 1 }));
+      await closeAll(a);
+      // the reader: p. 14's picture now at the page's top, p. 15's too (no line any more)
+      await a.evaluate(([x, p]) => window.A.R.open(x, { page: p }), [bid, P0]);
+      await until(a, 'the top marks', ([a0, a1]) => { const m0 = document.querySelector(`.pg-ov[data-p="${a0}"] .pic-m`), m1 = document.querySelector(`.pg-ov[data-p="${a1}"] .pic-m`); return m0 && m1 && !m0.classList.contains('at-ln') && !m1.classList.contains('at-ln'); }, [P0, P0 + 1], 20000);
+      await a.evaluate(() => window.A.R.close());
+      return `y ${yLn}, ${rows.length} rows in the menu`;
+    });
+
     await step('No console errors', async () => {
       const errs = [...(a.__errors || []), ...(b.__errors || [])].filter((e) => !/favicon|fonts|404|status of 4\d\d/.test(e));
       assert(!errs.length, errs.slice(0, 4).join('\n'));

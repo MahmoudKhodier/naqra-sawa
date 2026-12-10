@@ -1205,6 +1205,21 @@ const pickFile = async (p, clickSel, file) => {
       await importFile(nineFile);
       await a.waitForSelector('.imp .ex-count.none');
       await closeAll(a);
+      // pic-line: a picture at a line of its page keeps its line (pl.y) and its label in the restored line; a y that
+      // isn't a fraction of the page is dropped
+      const lnFile = path.join(tmp, 'backup-pics-line.json');
+      const lnPic = (id, y, label) => ({ id, key: bookId, title: cap.title, cap: 'عند سطر ' + id, pl: { k: 'p', from: 11, to: 11, y, label }, by: j.me, name: 'محمود', at: batchAt, w: 800, h: 600, priv: false, mine: true });
+      fs.writeFileSync(lnFile, JSON.stringify(Object.assign({}, only, { pics: [lnPic('nbpic-ln1', 0.4321, 'ص ١١ (عند سطر)'), lnPic('nbpic-ln2', 7, 'ص ١١')] })));
+      await importFile(lnFile);
+      await a.click('.imp [data-run]');
+      await until(a, 'the line pictures', () => [...window.A.S.myNotes.values()].filter((n) => n.pic && /^nbpic-ln/.test(n.pic.id || '')).length === 2, null, 10000);
+      const lns = await a.evaluate(() => [...window.A.S.myNotes.values()].filter((n) => n.pic && /^nbpic-ln/.test(n.pic.id || '')).map((n) => ({ id: n.pic.id, pl: n.pic.pl, label: n.pic.label, page: n.page })));
+      const ln1 = lns.find((x) => x.id === 'nbpic-ln1'), ln2 = lns.find((x) => x.id === 'nbpic-ln2');
+      assert(ln1 && ln1.page === 11 && ln1.pl.k === 'p' && ln1.pl.from === 11 && ln1.pl.to === 11 && ln1.pl.y === 0.4321 && ln1.label === 'ص ١١ (عند سطر)', 'the line kept: ' + JSON.stringify(ln1));
+      assert(ln2 && ln2.page === 11 && !('y' in ln2.pl), 'a y past the page: ' + JSON.stringify(ln2));
+      await importFile(lnFile);
+      await a.waitForSelector('.imp .ex-count.none');
+      await closeAll(a);
       // and a backup without «pics» still opens (an older one)
       const old = Object.assign({}, j);
       delete old.pics;

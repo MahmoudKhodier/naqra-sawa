@@ -133,7 +133,7 @@ const key = (p, k, code, extra = {}) =>
       return JSON.stringify(bs);
     });
 
-    await step('Right-click on a line: the card at the pointer (reactions + 4 rows)', async () => {
+    await step('Right-click on a line: the card at the pointer (reactions + 5 rows)', async () => {
       await openBook(p, ctx.ar, 9);
       const l = await lineOn(p);
       assert(l, 'no line of words on the page');
@@ -148,7 +148,8 @@ const key = (p, k, code, extra = {}) =>
       await H.shot(p, 'wk01-context-card');
       assert(c.rx === 10 && c.ry === 2, `reactions in the card: ${c.rx} in ${c.ry} rows`); // two rows of five, as on a phone
       assert(c.w <= 260, 'card width ' + c.w);
-      assert(c.rows.length === 4 && c.rows[0].startsWith('hl:') && c.rows[3].startsWith('mark:'), 'rows: ' + c.rows.join(' | '));
+      // pic-line: «ضيف صورة هنا» beside «ملاحظة هنا»
+      assert(c.rows.length === 5 && c.rows[0].startsWith('hl:') && c.rows[1].startsWith('note:') && c.rows[2].startsWith('pic:') && c.rows[4].startsWith('mark:'), 'rows: ' + c.rows.join(' | '));
       assert(c.r[0] >= 0 && c.r[2] <= 1440 && c.r[1] >= 0 && c.r[3] <= 900, 'card off the screen: ' + c.r);
       assert(Math.abs(c.r[1] - l.y) < 20 || Math.abs(c.r[3] - l.y) < 20, `card not at the pointer: ${c.r} vs y ${Math.round(l.y)}`);
       await p.keyboard.press('Escape');
