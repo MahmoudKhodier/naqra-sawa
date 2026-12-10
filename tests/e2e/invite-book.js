@@ -245,6 +245,9 @@ const route = (p) => p.evaluate(() => window.A.V.state.route);
       assert(!(await b.evaluate(() => window.A.U.store.get('joinBook', null))), 'joinBook kept');
       await pic(b, '2-new-member-lands-on-book');
       await b.unroute('**/rest/v1/rpc/join_circle'); // a route left on the page can stall a later reload's scripts
+      // back-where: a landing has nowhere known to go back to: the book's pill says «كتبنا», as before
+      const pill = await b.$eval('#screen .bp-bar > .back', (e) => ({ t: e.textContent.replace(/\s+/g, ' ').trim(), fall: e.dataset.fall || '', trail: window.A.V.trail.length }));
+      assert(pill.t === 'كتبنا' && pill.fall === 'books' && pill.trail === 0, 'the landing\'s pill: ' + JSON.stringify(pill));
       // back = Today
       await b.evaluate(() => window.A.V.back());
       await b.waitForSelector('#screen .home');

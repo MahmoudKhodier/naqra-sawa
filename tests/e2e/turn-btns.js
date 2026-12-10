@@ -65,11 +65,11 @@ const sheets = (p) => p.evaluate(() => window.A.V.sheets.length);
 async function closeSheets(p) {
   for (let i = 0; i < 3 && (await sheets(p)); i++) await p.keyboard.press('Escape').then(() => T(300));
 }
-async function openBook(p, id, page) {
+async function openBook(p, id, page, o) {
   await closeSheets(p);
   await p.evaluate(() => window.A.R.isOpen() && window.A.R.close(true));
   await T(300);
-  await p.evaluate(([b, pg]) => window.A.R.open(b, pg ? { page: pg } : {}), [id, page || 0]);
+  await p.evaluate(([b, pg, o]) => window.A.R.open(b, Object.assign(pg ? { page: pg } : {}, o)), [id, page || 0, o || {}]);
   await until(p, 'reader open', () => window.A.R.isOpen() && !!document.querySelector('.pg canvas'), null, 30000);
   await T(700);
   await closeSheets(p);
@@ -382,7 +382,9 @@ async function addBook(p, file, lang) {
     }, ['en']);
 
     await step('«صفحتين»: next on the later page\'s outer bottom corner, previous on the earlier page\'s outer top; a tap turns two', async () => {
-      await openBook(q, ctx.ar, 10);
+      // read on from p. 10 («كمّل من هنا»): my place is p. 5 from the steps before, and opening a page more than 2
+      // past it is a look ahead (round 59), whose «بتتصفّح» bar sits over the later page's bottom corner
+      await openBook(q, ctx.ar, 10, { read: true });
       await q.evaluate(() => window.A.R._way('spread'));
       await T(1200);
       await q.evaluate(() => window.A.R._zoom(window.A.R._fitZ()));

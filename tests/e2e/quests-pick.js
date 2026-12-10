@@ -143,7 +143,14 @@ const reset = async (p) => {
       h = await joinAs('qp-hoda@test.local', 'هدى', code);
       y = await joinAs('qp-yousef@test.local', 'يوسف', code);
       await until(a, 'four members', () => window.A.S.members.size === 4, null, 20000);
+      // they joined today, after book 1's plan began: their phones save «على مهلي» by themselves (owner, 2026-12-10).
+      // This circle had them all along (joined_at moved back below), so no start of their own: mark it asked, wait for
+      // a save already on its way, and take any `from` back off the server
+      for (const p of [s, h, y]) await p.evaluate(([c, ids]) => ids.forEach((id) => window.A.U.store.set(`joinAsk:${c}:${id}:${window.A.S.me}`, window.A.U.today())), [cid, [B1, B2]]);
+      await T(2000);
+      await env.fake.sql(`update public.docs set data = data - 'from', updated_at = now() where circle_id = $1 and col = 'prog' and data ? 'from'`, [cid]);
       await env.fake.sql(`update public.circle_members set joined_at = now() - interval '60 days' where circle_id = $1`, [cid]);
+      for (const p of [s, h, y]) await p.evaluate(() => window.A.P.resync());
       await a.reload();
       await a.waitForSelector('.shell #screen', { timeout: 20000 });
       await a.evaluate(() => {

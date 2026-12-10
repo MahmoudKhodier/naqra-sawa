@@ -1101,6 +1101,7 @@
     if (b.hasAttribute('data-ink-n')) {
       const n = +b.dataset.inkN;
       UI.card(null);
+      if (K().undoTo && K().useUndo) K().useUndo();
       if (K().undoTo) K().undoTo(n);
       return refresh();
     }
@@ -1132,11 +1133,13 @@
     }
     if (k === 'undo') {
       if (inCard) return;
+      if (K().useUndo) K().useUndo();
       K().undo();
       return refresh();
     }
     if (k === 'redo') {
       if (b.classList.contains('off')) return;
+      if (K().useUndo) K().useUndo();
       K().redo();
       if (inCard) UI.card(null);
       return refresh();
@@ -1489,6 +1492,7 @@
     if (k === 'undo' || k === 'redo') {
       if (b.classList.contains('off')) return;
       if (card) UI.card(null);
+      if (I.useUndo) I.useUndo();
       I[k]();
       qRender();
       return refresh();

@@ -119,6 +119,10 @@
 @supports (animation-timeline: scroll()) { .plk-chs.chips.scroll { animation-name: plk-fade; } }
 .plk-note { margin: 0; display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--ink2); line-height: 1.4; }
 .plk-note:empty { display: none; }
+/* pic-line: a place at a line of the page («عند السطر ده» + «شيل السطر» under the page box) */
+.plk-ln { margin: 8px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; font-weight: 600; color: var(--ink2); line-height: 1.4; }
+.plk-ln[hidden], .plk-h small[hidden] { display: none; }
+.plk-ln .lnk { min-height: 44px; }
 .plk > .row-btns.foot { position: sticky; bottom: 0; z-index: 2; margin-top: 2px; padding: 8px 0 4px; background: var(--card); box-shadow: 0 -10px 10px -6px var(--card); }
 
 /* ---- the caption sheet ---- */

@@ -55,15 +55,20 @@ async function until(page, what, fn, arg, timeout = 15000) {
 }
 const sheets = (p) => p.evaluate(() => window.A.V.sheets.length);
 async function closeSheets(p) {
-  for (let i = 0; i < 3 && (await sheets(p)); i++) await p.keyboard.press('Escape').then(() => T(300));
-  // a celebration («أول مرة! أول ورد خلّصته!») waits for its own button: tap the top sheet's last button
-  for (let i = 0; i < 3 && (await sheets(p)); i++) {
-    await p.evaluate(() => {
-      const w = [...document.querySelectorAll('.sheet-wrap.in')].pop();
-      const b = w && [...w.querySelectorAll('.btn')].filter((x) => x.offsetParent).pop();
-      if (b) b.click();
-    });
-    await T(400);
+  for (let i = 0; i < 4 && (await sheets(p)); i++) {
+    const n = await sheets(p);
+    await p.keyboard.press('Escape').then(() => T(300));
+    // Escape reaches a sheet only with the focus inside it: the «أول مرة!» celebration that came while this test
+    // opened a portion's sheet over it and then the reader keeps none, and stays under the reader. Its own button
+    if ((await sheets(p)) >= n) {
+      await p.evaluate(() => {
+        const s = window.A.V.sheets[window.A.V.sheets.length - 1];
+        const x = s && s.el && s.el.querySelector('[data-close]');
+        if (x) x.click();
+        else if (s) s.close();
+      });
+      await T(300);
+    }
   }
 }
 const key = (p, k, code) =>
@@ -109,17 +114,18 @@ async function placeHere(p) {
   return l;
 }
 async function gotoPage(p, n) {
-  // under load a celebration («أول مرة! أول ورد خلّصته!», from the pages «وقفت هنا» counted before it) can open over
-  // the book a moment after it opened, and the reader leaves its keys to an open sheet: closed, then G again
+  // a sheet that comes by itself (the «أول مرة!» celebration after the marks «وقفت هنا» made, late on a busy
+  // machine) takes the keys; the tab brought to front may not have the keyboard yet: close it, wait for the
+  // focus, press again if it never came
   const focused = () => p.evaluate(() => document.activeElement && document.activeElement.id === 'rd-pgin');
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 3 && !(await focused()); i++) {
     await closeSheets(p);
+    await p.bringToFront();
     await key(p, 'ل', 'KeyG');
-    if (await focused()) break;
-    await T(500);
+    await until(p, 'page box focused', () => document.activeElement && document.activeElement.id === 'rd-pgin', null, 2500).catch(() => {});
   }
   if (!(await focused())) {
-    const why = await p.evaluate(() => ({ act: document.activeElement && (document.activeElement.id || document.activeElement.tagName + '.' + document.activeElement.className), sheets: window.A.V.sheets.length, open: !!document.querySelector('#reader .rd'), pgin: !!document.querySelector('#rd-pgin'), pginVis: !!(document.querySelector('#rd-pgin') || {}).offsetParent, hasFocus: document.hasFocus(), top: [...document.querySelectorAll('.sheet-wrap, .ov, .toast')].map((e) => e.className + ': ' + e.textContent.replace(/\s+/g, ' ').slice(0, 160)).slice(0, 5) }));
+    const why = await p.evaluate(() => ({ open: window.A.R.isOpen(), active: document.activeElement && (document.activeElement.id || document.activeElement.tagName), sheets: window.A.V.sheets.length, layers: [...document.querySelectorAll('#layers > *')].map((x) => x.className + ': ' + x.textContent.replace(/\s+/g, ' ').slice(0, 160)).slice(0, 4), hasFocus: document.hasFocus(), hidden: document.hidden, st: window.A.R._state && window.A.R._state() && { b: window.A.R._state().browsing, f: window.A.R._state().front, cur: window.A.R._state().cur } }));
     throw new Error('G did not focus the page box: ' + JSON.stringify(why));
   }
   await p.keyboard.type(String(n));
@@ -270,7 +276,9 @@ const heroBtn = (p) => p.evaluate(() => {
       assert(q && q.p === 50 && q.w === '1', '«مستعجل؟»: ' + JSON.stringify(q)); // data-wird: a portion's button
       // the helpers every portion button uses (the reading quest's resumeIn and «خطة اللحاق» call G.resumeAt)
       const r = await p.evaluate((id) => { const { G, S } = window.A; const b = S.books.get(id); const w = G.wirds(b)[0]; return { place: G.myPlace(b), at: G.resumeAt(b, w), atIn: G.resumeAt(b, w, false), next: G.resumeAt(b, G.wirds(b)[7]) }; }, ctx.b);
-      assert(r.place === 50 && r.at === 50 && r.atIn === 50 && r.next === 57, 'resumeAt: ' + JSON.stringify(r));
+      // portion 8 (pp. 57–64) is ahead of my place: its button opens my place too (round 59, owner 2026-12-10: every
+      // way in opens where I am; it said 57 before)
+      assert(r.place === 50 && r.at === 50 && r.atIn === 50 && r.next === 50, 'resumeAt: ' + JSON.stringify(r));
       // (the old-style call «portion 1's first page as a portion's button» is gone with portion 1: «وقفت هنا» on 50 marked
       // it done, owner 2026-12-08; resumeAt above still sends its buttons to 50)
       return `sheet «${ws.t}», resumeAt ${JSON.stringify(r)}`;

@@ -589,7 +589,7 @@
     const live = D.readingNow().find((x) => x.uid === uid);
     const rank = G.board('all').findIndex((x) => x.uid === uid) + 1;
     return `<div class="profile">
-      ${!mine ? `<button class="back" data-go="circle">${icon('back', 'flip')}<span>${L('الحلقة', 'Circle')}</span></button>` : ''}
+      ${!mine ? V.backPill('circle') : ''}
       ${(() => {
         const rk = rank ? `<span class="pf-rank">${icon('trophy')}${L(`المركز ${L.num(rank)}`, `Rank ${rank}`, `المركز ${L.num(rank)}`)}</span>` : '';
         const xp = `<div class="pf-xp">${V.bar(s.span ? s.cur / s.span : 0, 'gold big')}<small>${L(`فاضل ⁧${L.num(s.toNext)} XP⁩ للمستوى ${L.num(s.lv + 1)}`, `${s.toNext} XP to level ${s.lv + 1}`, `بقي ⁧${L.num(s.toNext)} XP⁩ للمستوى ${L.num(s.lv + 1)}`)}</small></div>`;

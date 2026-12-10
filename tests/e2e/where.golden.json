@@ -288,14 +288,14 @@
   }
  },
  "plan-hand-place-back": {
-  "myPlace": 10,
+  "myPlace": 3,
   "openAt": {
-   "p": 10,
+   "p": 3,
    "cont": true
   },
   "resumeAt": [
-   10,
-   10
+   3,
+   3
   ],
   "myCurrent": {
    "id": "w1",
@@ -323,17 +323,17 @@
    "pct": 100,
    "done": true,
    "progress": "قريت صفحاته كلها — علّم إنك خلّصته",
-   "page": 10,
+   "page": 3,
    "cta": "كمّل"
   },
   "today": {
-   "button": "كمّل من ص ١٠",
-   "page": 10,
+   "button": "كمّل من ص ٣",
+   "page": 3,
    "status": "قريت صفحاته كلها"
   },
   "bookPage": {
-   "button": "كمّل من ص ١٠",
-   "page": 10
+   "button": "كمّل من ص ٣",
+   "page": 3
   }
  },
  "plan-local-last-only": {
@@ -441,8 +441,8 @@
    "cont": true
   },
   "resumeAt": [
-   9,
-   9
+   8,
+   8
   ],
   "myCurrent": {
    "id": "w3",
@@ -725,7 +725,7 @@
   },
   "bookPage": {
    "button": "ابدأ القراية",
-   "page": null
+   "page": 5
   }
  },
  "plan-all-done-not-finished": {
@@ -960,7 +960,7 @@
   },
   "bookPage": {
    "button": "ابدأ القراية",
-   "page": null
+   "page": 21
   }
  },
  "plan-catch-at-5": {
@@ -1437,7 +1437,7 @@
   },
   "bookPage": {
    "button": "ابدأ القراية",
-   "page": null
+   "page": 3
   }
  },
  "plan-outbox-read-on-offline": {
@@ -2000,8 +2000,8 @@
    "cont": true
   },
   "resumeAt": [
-   21,
-   21
+   5,
+   5
   ],
   "myCurrent": {
    "id": "w6",
@@ -2021,8 +2021,8 @@
   "forecastLeft": 20,
   "circlePlace": null,
   "widget": {
-   "line": "الورد ٦ • ص ٢١–٢٤",
-   "short": "الورد ٦ • ٠ من ٤",
+   "line": "الورد ٢ • ص ٥–٨",
+   "short": "الورد ٢ • ٠ من ٤",
    "pct": 0,
    "done": false,
    "progress": "٠ من ٤ صفحات",
@@ -2183,7 +2183,7 @@
   },
   "bookPage": {
    "button": "ابدأ القراية",
-   "page": null
+   "page": 21
   }
  },
  "bug5-circleplace-ignores-from": {

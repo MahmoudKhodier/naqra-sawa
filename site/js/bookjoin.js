@@ -2,7 +2,7 @@
    The choice is `prog.in` on my own progress doc (game.js G.reads): an ISO time = I joined the book then, 0 = «مش
    دلوقتي» / left, missing = no choice yet (the adder is in; a new book has nobody else; an older one keeps whoever
    already read in it). Here: the faces of who reads a book (V.readerFaces), joining (V.joinBook: before the plan's
-   second portion at once, later through V.joinSheet(bid, 'book') in v-home.js), leaving with «رجّعها»
+   second portion in with the circle, later from the first portion at my own pace), leaving with «رجّعها»
    (V.leaveBook), «مش دلوقتي» (V.skipBook), whether I answered (V.bookAsked), and the one-time step for the books
    that were there before (V.bookJoinStep): an old book I never opened is out, said once in a calm moment. Progress,
    notes and XP never change with any of it. */
@@ -40,35 +40,91 @@
     return !!p && p.in !== undefined && p.in !== null;
   };
 
-  /** «اقرا معاهم»: in at once while the plan is on its first portion (or has none); past that, the sheet asks where
-      to start (V.joinSheet 'book' saves `in` with the start). */
+  /** «اقرا معاهم»: on the plan's first portion (or no plan) in at once with a toast. Past it the welcome sheet
+      (V.welcomeSheet, owner's pick «ج», 2026-12-10): the start is «من الأول على مهلي» (`from.k` 'slow'), saved with
+      `in` by its «يلا نبدأ»; «مش دلوقتي» or closing it joins nothing. A failed save says so and leaves nothing
+      half-saved. */
   V.joinBook = async (bid) => {
     const b = circleBook(bid);
     if (!b || !D.canWrite()) return;
     const grp = G.groupCurrent(b);
-    if (grp && G.wirds(b).indexOf(grp) >= 1) return V.joinSheet(bid, 'book');
+    if (grp && G.wirds(b).indexOf(grp) >= 1) return V.welcomeSheet(b, { join: true });
     try {
       await D.saveProg(bid, { in: U.nowIso() });
     } catch (e) {
-      return;
+      return U.toast(L('ماتحفظش، جرّب تاني', "Couldn't save, try again", 'لم يُحفظ، حاول مرة أخرى'), 'warn');
     }
     U.chime && U.chime('ok');
     U.toast(L(`✓ إنت بتقرا ${title(b)} مع الحلقة`, `✓ You're reading ${title(b)} with the circle`, `✓ أنت تقرأ ${title(b)} مع الحلقة`));
   };
 
+  /* The welcome for a late start (owner's pick «ج», 2026-12-10; mock-ups .ui-climb/notes59/welcome/): one sheet about
+     one book, no choice: where the circle is, that I start from the first portion at my pace and nothing is ever late
+     for me, the catch-up line, one button. join: «يلا نبدأ» saves `{in, from: slow}` and closes only once saved
+     (else the error line and the button again), «مش دلوقتي» joins nothing. Without join (the start was saved by
+     itself for a late joiner of the circle, v-home.js) the button only closes it. */
+  V.welcomeSheet = (b, o = {}) => {
+    if (!b) return;
+    const grp = G.groupCurrent(b);
+    const line = (V.catchUpLine && V.catchUpLine(b)) || L('اقرا على راحتك، والحلقة مستنياك', 'Read at your own pace; the circle is waiting for you', 'اقرأ على راحتك، والحلقة في انتظارك');
+    V.sheet({
+      title: L(`أهلًا بيك في ${title(b)}!`, `Welcome to “${title(b)}”!`, `أهلًا بك في ${title(b)}!`),
+      cls: 'wsheet-s',
+      html: `<div class="wsheet">
+        <div class="ws-wave" aria-hidden="true">👋</div>
+        <p class="js-lead">${grp ? L(`الحلقة وصلت للورد ${L.num(grp.n)}.`, `The circle has reached portion ${grp.n}.`, `وصلت الحلقة إلى الورد ${L.num(grp.n)}.`) + '<br>' : ''}${L('هتبدأ من الأول على مهلك، ومفيش أي ورد هيتحسب عليك متأخر.', "You'll start from the beginning at your own pace, and no portion will ever count as late for you.", 'ستبدأ من البداية على مهلك، ولن يُحسب عليك أي ورد متأخرًا.')}</p>
+        <p class="ws-tip">${icon('flag')}<span>${line}</span></p>
+        <p class="err-t ws-err" role="alert" hidden></p>
+        <div class="row-btns foot"><button class="btn big full ws-go"${o.join ? '' : ' data-close'}>${L('يلا نبدأ 📖', "Let's start 📖", 'هيا نبدأ 📖')}</button></div>
+        ${o.join ? `<button type="button" class="lnk ws-not" data-close>${L('مش دلوقتي', 'Not now', 'ليس الآن')}</button>` : ''}
+      </div>`,
+      onMount: (body, api) => {
+        if (!o.join) return;
+        body.addEventListener('click', async (e) => {
+          const go = e.target.closest('.ws-go');
+          if (!go || go.disabled) return;
+          const err = body.querySelector('.ws-err');
+          const at = U.nowIso();
+          go.disabled = true;
+          err.hidden = true;
+          try {
+            await D.saveProg(b.id, { in: at, from: { k: 'slow', at } });
+          } catch (x) {
+            go.disabled = false;
+            err.textContent = L('ماتحفظش. اتأكد من النت وجرّب تاني.', 'Not saved. Check your connection and try again.', 'لم يُحفظ. تأكد من اتصالك وحاول مجددًا.');
+            err.hidden = false;
+            return;
+          }
+          U.chime && U.chime('ok');
+          api.close();
+          U.toast(L('تمام! من الأول على راحتك 📖', 'Done! From the start, at your pace 📖', 'تمّ! من البداية على راحتك 📖'));
+        });
+      },
+    });
+  };
+
   /** «خلّصته» on a circle book I don't read (round 41): the mark joins me then, as «اقرا معاهم» would — on the plan's
-      first portion `in` alone, past it with the 'book' sheet's default «ابدأ مع الحلقة من الورد N» (a `from` I had
-      stays). The fields to save with the mark, or null when I read it already. Reading pages never joins anyone. */
+      first portion `in` alone; past it «من الأول على مهلي» (`from.k` 'slow') saved with the mark (owner, 2026-12-10:
+      the only late start); a `from` I had stays. The fields to save with the mark, or null when I read it already.
+      Reading pages never joins anyone. */
   V.joinOnMark = (b, at) => {
     if (!b || !circleBook(b.id) || G.reads(b)) return null;
     const grp = G.groupCurrent(b);
     const p = D.prog(b.id);
     const out = { in: at };
-    if (grp && G.wirds(b).indexOf(grp) >= 1 && !(p && p.from)) out.from = { k: 'join', w: grp.id, n: grp.n, at };
+    if (grp && G.wirds(b).indexOf(grp) >= 1 && !(p && p.from)) out.from = { k: 'slow', at };
     return out;
   };
-  // books-r2-6: a ✓ in front, no 👏 at the end (as «✓ إنت بتقرا … مع الحلقة», books-r1-3)
-  V.joinedToast = (b) => U.toast(L(`✓ وبقيت بتقرا ${title(b)} مع الحلقة`, `✓ And you're now reading ${title(b)} with the circle`, `✓ وصرت تقرأ ${title(b)} مع الحلقة`));
+  // the toast says how I read it now: «على مهلك من الأول», or «مع الحلقة». books-r2-6: a ✓ in front, no 👏 at the end
+  // (as «✓ إنت بتقرا … مع الحلقة», books-r1-3)
+  V.joinedToast = (b, k = '') =>
+    U.toast(
+      k === 'slow'
+        ? L(`✓ وبقيت بتقرا ${title(b)} على مهلك من الأول`, `✓ And you're now reading ${title(b)} at your own pace from the start`, `✓ وصرت تقرأ ${title(b)} على مهلك من البداية`)
+        : L(`✓ وبقيت بتقرا ${title(b)} مع الحلقة`, `✓ And you're now reading ${title(b)} with the circle`, `✓ وصرت تقرأ ${title(b)} مع الحلقة`),
+    );
+  /* After the mark that joined me: its toast («على مهلك من الأول» past the first portion; no sheet since 2026-12-10). */
+  V.joinedAfterMark = (b, join) => V.joinedToast(b, join && join.from ? 'slow' : '');
 
   /* «مش هكمّل معاهم دلوقتي»: out of the book (never on Today, never late); «رجّعها» puts back the `in` it had. */
   let undoLeave = null;
@@ -221,8 +277,7 @@
           )
           .join('')}</ul>
         <div class="row-btns foot"><button type="button" class="btn" data-close>${L('تمام', 'OK', 'حسنًا')}</button></div>`,
-      // the sheet stays open with the rest of the list: a book I joined shows «✓ انضمّيت» (also when the join went
-      // through «تقرا … معاهم؟» on top of this sheet, which re-draws it from the data)
+      // the sheet stays open with the rest of the list: a book I joined shows «✓ انضمّيت»
       onMount: (body) => {
         body.addEventListener('click', async (e) => {
           const j = e.target.closest('[data-bj]');
@@ -230,7 +285,7 @@
           j.disabled = true;
           await V.joinBook(j.dataset.bj);
           marks(body);
-          if (!G.reads(circleBook(j.dataset.bj))) j.disabled = false; // not saved, or «تقرا … معاهم؟» still open
+          if (!G.reads(circleBook(j.dataset.bj))) j.disabled = false; // not saved
         });
       },
       onData: (body) => marks(body),
@@ -272,6 +327,10 @@
     }
     U.store.set('joinBook', null);
     clearTimeout(landT);
+    // back-where: a landing has nowhere known to go back to, so the book's pill says «كتبنا» (the phone's back still
+    // ends on «اليوم», V.back's last step)
+    V.trail.length = 0;
+    V.state = { route: '', opts: {} };
     V.go(b ? 'book-' + b.id : 'books');
     return true;
   };

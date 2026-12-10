@@ -266,7 +266,10 @@
     // Where reading goes on: «وقفت هنا» (unless you read further on another device), else the last page read (G.place).
     const place = G.place(bookId, true); // «وقفت هنا» as saved: its line on the page
     const last = (prog && prog.last) || U.store.get('last:' + bookId, 1) || 1;
-    let front = U.clamp(G.place(bookId).p | 0, 1, N0);
+    const here0 = G.place(bookId);
+    let front = U.clamp(here0.p | 0, 1, N0);
+    // a place put by hand holding against a `last` more than 2 pages past it (flush: `down`)
+    const dragged = here0.by === 'hand' && ((prog && prog.last) || 0) > here0.p + 2 ? { at: here0.at || '', t: Date.parse(here0.at || '') || 0 } : null;
     // «كمّل من ص ١١» is the page you were on; «وقفت هنا» may be on the one next to it (the line a third down the
     // screen): open at the line, unless a note or a mark on that page is what's being opened
     if (opts.page && !opts.flash && place && place.p && opts.page === last && Math.abs(opts.page - place.p) <= 1 && Math.abs(front - place.p) <= 1) opts = Object.assign({}, opts, { page: place.p });
@@ -284,7 +287,13 @@
       start = front;
       opts = Object.assign({}, opts, { page: front }); // and onto the «وقفت هنا» line when it is there
     }
-    if (opts.page && !noteVisit && (opts.read || (myW && start >= myW.from && start <= myW.to && !past) || Math.abs(start - front) <= 2)) front = start;
+    // the mirror (round 59, owner 2026-12-10: opening a page never moves my place): my place is more than 2 pages
+    // before the page opened, in a book I started (a late joiner reading in portion 3 while my portion is the
+    // circle's 10): a look ahead, whatever opened it (the quest, a portion's sheet, «اقرا مع», «المجلس», a heading, a
+    // picture). «كمّل من هنا» or «وقفت هنا» makes it reading. Not started yet: opening my portion is reading, as before
+    const ahead = !!(myW && !opts.read && start > front + 2 && G.openFor(book, { w: myW }).cont);
+    const base = front; // my place as the book opened
+    if (opts.page && !noteVisit && (opts.read || (myW && start >= myW.from && start <= myW.to && !past && !ahead) || Math.abs(start - front) <= 2)) front = start;
     // how the pages go: upright the choice kept in readerPrefs; sideways scrolling unless the book look was picked;
     // «صفحتين» (rdWay) where it was picked for this way of holding the screen
     const shape0 = shapeNow(), way0 = wayOf(shape0);
@@ -297,6 +306,14 @@
       notesVer: -1, panel: null, filter: 'wird', lastTop: 0, trim: new Map(),
       pagedUp: !!prefs.paged, pagedPref: paged0, paged: paged0, startedAt: Date.now(), activeSecs: 0, secsPending: 0, userAt: 0, activeAt: Date.now(),
       front, front0: front, noteVisit, browsing: false, counted: new Set(),
+      // round 59: `last` and the place go forward (past `base`, my place as the book opened: a member who hasn't
+      // started opening their portion, a look) only once a page counts this session (`readAt`, the time the last one
+      // counted) or I move my place myself (`handAt`, its time; opened with `read`: reading there on purpose). A place
+      // put by hand after both (on another phone) stays: `acted()`
+      base, readAt: 0, handAt: opts.read ? Date.now() : 0,
+      // `last` as this session last knew it (opened, then saved by it): lower later = moved back on another device
+      lastKnown: (prog && prog.last) || 0,
+      dragged, // {at, t} of that place by hand, until `last` came down to where I read
       // I moved my place myself («وقفت هنا», «كمّل من هنا», «شيل من المقروء»): the next save of `last` and of the place
       // may go back; each is used up once saved (a newer place from another device is never pulled back after)
       moved: null, // {last, place}
@@ -1561,6 +1578,7 @@
      a light page even in a dark app). */
   function setTheme(v) {
     if (!st || !['day', 'sepia', 'night'].includes(v)) return;
+    if (v !== st.theme && A.Use) A.Use.hit('pg.' + v); // usage.js: the page colour picked
     st.theme = v;
     U.store.set('rdThemeSet', true);
     st.root.querySelector('.rd').dataset.theme = v;
@@ -1579,6 +1597,7 @@
     if (way === 'spread' && !spreadOk()) way = 'paged';
     const on = way !== 'scroll', sp = way === 'spread';
     if (st.paged === on && st.pagedPref === on && st.spread === sp && st.spreadPref === sp) return;
+    if (!auto && A.Use) A.Use.hit('way.' + way); // usage.js: a view picked by hand (the open one is rd.<way>)
     const p = st.cur, wasSp = st.spreadPref;
     if (on || st.paged) st.zoom = 1; // leaving page-by-page: from the whole page to the page width
     // upright on a phone the words stay across the screen whichever way the pages go
@@ -2667,7 +2686,9 @@
       // picture), but not over pages a long scroll or a jump runs through
       if (t >= 2 && prev > st.front) {
         st.front = prev;
-        U.store.set('last:' + st.bookId, prev);
+        // this phone's `last` (G.place's fallback before anything is saved) only once a page counted after my
+        // last hand move this session: a skim never writes it, after «وقفت هنا» neither (round 59)
+        if (st.readAt > (st.handAt || 0)) U.store.set('last:' + st.bookId, prev);
       }
       if (st.spread) passOn(prev, p, t);
     }
@@ -2748,6 +2769,7 @@
   }
   function markSeen(p) {
     if (st.browsing) return; // looking around doesn't count
+    st.readAt = Date.now(); // a page counted (read again too): reading, not a look (round 59)
     if (p > st.front) {
       st.front = p;
       U.store.set('last:' + st.bookId, p);
@@ -2779,29 +2801,63 @@
     // never back over a newer place (another phone left open on an older page, a session opened before a jump
     // ahead): a page before the saved `last` is written only when I moved there myself (round 44)
     const moved = !!(st.moved && st.moved.last);
-    const cur = keepLast ? prog0(bookId) : !moved && prog && prog.last > st.front ? prog.last : st.front;
+    // my hand moved my place and no page counted since: `last` goes to the page my hand put it on, not to a page
+    // skimmed to after it (round 59 review)
+    const handP = moved && st.moved.p && !(st.readAt > (st.handAt || 0)) ? st.moved.p : 0;
+    // the book opened on a place put by hand that holds against a `last` more than 2 pages past it (dragged there
+    // before the update, an older app, a close that never saved): once a page counts, `last` comes down to where I
+    // read, as a hand move does, unless reading moved it on after that place elsewhere (round 59 review)
+    const down = !moved && !keepLast && !!st.dragged && st.readAt > st.dragged.t && !backElsewhere();
+    // `last` goes forward only by reading (a page counted this session) or by my own hand, never by a page only
+    // opened, skimmed or sat on (round 59, owner 2026-12-10: the 30 s on portion 10 that wrote `last` there); and
+    // not over a place put by hand after that (on another phone, while this one stayed open): the pages still count
+    const held = !keepLast && !moved && !down && st.front > prog0(bookId) && (!acted(placeOf(bookId)) || backElsewhere());
+    const cur = keepLast || held ? prog0(bookId) : moved ? handP || st.front : !down && prog && prog.last > st.front ? prog.last : st.front;
+    const dragAt = down ? st.dragged.at : '';
+    // a hand move forward with nothing read since: `last` grew at the place's own time (its `lastAt` never beats that
+    // place); read on after it, it grew by reading, now
+    const handStamp = handP && st.moved.at ? { lastAt: st.moved.at } : {};
     const fresh = pages.filter((p) => !(prog && U.rangesHas(prog.seen, p)));
     const secs = st.secsPending >= 30 ? st.secsPending : 0;
     if (secs) st.secsPending = 0;
     // the move is already saved (`last` is there): used up as well
     if (moved && prog && prog.last === cur) st.moved = Object.assign({}, st.moved, { last: false });
     if (!fresh.length && !secs && prog && prog.last === cur) return;
-    if (!fresh.length && !secs && !moved && Math.abs((st.lastSaved || 0) - cur) < 1) return;
+    if (!fresh.length && !secs && !moved && !down && Math.abs((st.lastSaved || 0) - cur) < 1) return;
     st.lastSaved = cur;
     // on their way: still drawn as read on the portion bar until the save lands (or waits in the outbox)
     const saving = st.saving;
     for (const p of fresh) saving.add(p);
     if (fresh.length && A.V && A.V.readNow) A.V.readNow(bookId, fresh); // read on this phone now (V.autoDone)
     let progSaved = false;
+    // brought down: this phone's copy says `cur` as soon as the save starts, so a close meanwhile is not "moved back
+    // elsewhere" (backElsewhere) and the place is saved
+    if (down) st.lastKnown = cur;
     try {
-      if (fresh.length || !prog || prog.last !== cur) await D.saveProg(bookId, (c) => ({ seen: U.rangesAdd(c.seen, fresh), last: !moved && (c.last || 0) > cur ? c.last : cur }));
+      // what waits here for this book goes first (an earlier `last` saved offline must not land after this one)
+      if (down && U.store.get(D.outboxKey(), []).some((e) => e.b === bookId)) await D.flushOutbox();
+      if (fresh.length || (!held && (!prog || prog.last !== cur))) {
+        await D.saveProg(bookId, (c) => {
+          // down: brought down to where I read (its `lastAt` stamped: reading put it there), unless `last` moved on
+          // after the place by hand meanwhile
+          const kept = down && String(c.lastAt || '') > dragAt;
+          const lst = moved ? cur : down ? (kept ? Math.max(c.last || 0, cur) : cur) : (c.last || 0) > cur ? c.last : cur;
+          return Object.assign({ seen: U.rangesAdd(c.seen, fresh), last: lst }, handStamp, down && !kept ? { lastRead: 1 } : {});
+        });
+      }
       progSaved = true;
+      if (!held && st && st.bookId === bookId) st.lastKnown = cur; // what this session put there
+      if (down && st && st.bookId === bookId) st.dragged = null; // used up: `last` is where I read now
       if (moved && st && st.moved) st.moved = Object.assign({}, st.moved, { last: false }); // used up
       if (fresh.length || secs) await D.addPagesToday(fresh.length, secs);
       D.flushOutbox(); // and anything left from an earlier time offline
     } catch (e) {
       // Offline or a failed save: the pages wait on this device (also after closing the book) for the next save.
-      D.outboxAdd(Object.assign({ b: bookId, seen: progSaved ? [] : fresh, last: progSaved ? 0 : cur, n: fresh.length, secs }, moved && !progSaved ? { mv: 1 } : {}));
+      // brought down (down) goes as a move too: sent as it is, not the furthest, unless `last` moved on after that
+      // place by hand by then (`dn`: its time). `st.dragged` stays until a save lands, so every flush of this session
+      // goes the same way. A hand move with nothing read since keeps the place's own time for `lastAt` (`la`)
+      const ex = progSaved ? {} : Object.assign((moved || down) ? { mv: 1 } : {}, down ? { dn: dragAt } : {}, handStamp.lastAt ? { la: handStamp.lastAt } : {});
+      D.outboxAdd(Object.assign({ b: bookId, seen: progSaved ? [] : fresh, last: progSaved ? 0 : cur, n: fresh.length, secs }, ex));
       if (st) st.lastSaved = 0;
     }
     for (const p of fresh) saving.delete(p);
@@ -2817,6 +2873,14 @@
     // brought in from a backup (mine, or a friend's from another circle, kept only for me)
     if (S.myNotes) for (const n of S.myNotes.values()) if (n.b === st.bookId && n.page === p && n.rect && n.kind !== 'arch') out.push(Object.assign({ by: S.me }, n, { priv: true, my: true }));
     return out;
+  }
+  /* The middle of the line of words nearest y on page p (within 0.06 of the page), else y itself: «وقفت هنا» and a
+     picture's 📷 placed at a line (pic-line) sit on it. Only the lines already read (pageLines). */
+  function lineAt(p, y) {
+    const ls = st.lineCache && st.lineCache.get(p);
+    const mid = (l) => (l.t + l.b) / 2;
+    const ln = Array.isArray(ls) && ls.length ? ls.reduce((a, l) => (Math.abs(mid(l) - y) < Math.abs(mid(a) - y) ? l : a)) : null;
+    return ln && Math.abs(mid(ln) - y) < 0.06 ? mid(ln) : y;
   }
   function drawOverlay(p, el) {
     const ov = el.querySelector('.pg-ov');
@@ -2876,12 +2940,36 @@
       if (popIt) st.rxPop = null;
       html += `<button class="rx-m${mine ? ' mine' : ''}${popIt ? ' pop' : ''}" data-act="rx-show" data-p="${p}" data-k="${k}" style="top:${(k / RX_LINES) * 100}%" aria-label="${L(`ردود فعل: ${L.num(rs.length)}`, `Reactions: ${rs.length}`)}">${top}${rs.length > 1 ? `<i>${L.num(rs.length)}</i>` : ''}</button>`;
     }
-    // «الصور» (R3): one 📷 in the end margin near the top of the first page of a picture's place (how many under it)
+    // «الصور» (R3): one 📷 in the end margin near the top of the first page of a picture's place (how many under it);
+    // pic-line: a picture placed at a line (pl.y) has its 📷 by that line (the nearest line of words, as «وقفت هنا»),
+    // several on one line fold into one; the rest stay at the top
     if (A.Pics) {
       const ps = A.Pics.startingAt(st.bookId, p).filter(R.showsPic);
       if (ps.length) {
         const y0 = st.cy ? Math.max(0, st.cy[p * 2]) : 0;
-        html += `<button class="rx-m pic-m${ps.some((x) => x.by === S.me) ? ' mine' : ''}" data-act="pic-m" data-p="${p}" style="top:${(y0 + 0.035) * 100}%" aria-label="${L(`صور الصفحة دي: ${L.num(ps.length)}`, `Pictures for this page: ${ps.length}`, `صور هذه الصفحة: ${L.num(ps.length)}`)}">📷${ps.length > 1 ? `<i>${L.num(ps.length)}</i>` : ''}</button>`;
+        const spots = new Map(); // 'top' or the line's place (a page fraction) → its pictures
+        let wait = false;
+        for (const x of ps) {
+          const ly = A.Pics.lineY(x.pl);
+          if (ly != null && !Array.isArray(st.lineCache && st.lineCache.get(p))) wait = true;
+          const at = ly == null ? 'top' : r4(lineAt(p, ly));
+          if (!spots.has(at)) spots.set(at, []);
+          spots.get(at).push(x);
+        }
+        for (const [at, xs] of spots) {
+          const top = at === 'top';
+          const y = top ? y0 + 0.035 : at;
+          const lab = top ? L(`صور الصفحة دي: ${L.num(xs.length)}`, `Pictures for this page: ${xs.length}`, `صور هذه الصفحة: ${L.num(xs.length)}`) : L(`صور عند السطر ده: ${L.num(xs.length)}`, `Pictures at this line: ${xs.length}`, `صور عند هذا السطر: ${L.num(xs.length)}`);
+          html += `<button class="rx-m pic-m${top ? '' : ' at-ln'}${xs.some((x) => x.by === S.me) ? ' mine' : ''}" data-act="pic-m" data-p="${p}" data-ids="${U.esc(xs.map((x) => x.id).join(','))}" style="top:${y * 100}%" aria-label="${lab}">📷${xs.length > 1 ? `<i>${L.num(xs.length)}</i>` : ''}</button>`;
+        }
+        // the page's lines not read yet: drawn again on them once they are
+        if (wait) {
+          const s0 = st;
+          pageLines(p).then(() => {
+            const el2 = st === s0 && st.els.get(p);
+            if (el2) drawOverlay(p, el2);
+          });
+        }
       }
     }
     // the circle's ink («خط إيدي»): who drew it, a small face at its start-top corner (ink-o.js; the strokes are a layer)
@@ -2892,11 +2980,7 @@
     const pl = placeOf(st.bookId);
     let plY = null; // where the line is drawn: the lit dot sits on it too
     if (pl && pl.p === p && (pl.manual || pl.y > 0.02)) {
-      const ls = st.lineCache && st.lineCache.get(p);
-      const mid = (l) => (l.t + l.b) / 2;
-      const ln = Array.isArray(ls) && ls.length ? ls.reduce((a, l) => (Math.abs(mid(l) - pl.y) < Math.abs(mid(a) - pl.y) ? l : a)) : null;
-      const at = ln && Math.abs(mid(ln) - pl.y) < 0.06 ? ln : null;
-      plY = at ? mid(at) : pl.y;
+      plY = lineAt(p, pl.y);
       const tab = `${U.icon('bookmark')}<span>${L('وقفت هنا', 'Stopped here', 'توقفت هنا')}</span>`;
       html += `<div class="place-line" style="top:${plY * 100}%"><button class="pl-tab" data-act="place-off" title="${L('وقفت هنا — دوس تشيلها', 'Stopped here — tap to remove', 'توقفت هنا — اضغط لإزالتها')}" aria-label="${L('شيل علامة وقفت هنا', 'Remove the stopped-here line', 'أزل علامة وقفت هنا')}">${tab}</button></div>`;
     }
@@ -2932,6 +3016,9 @@
     if (!st) return;
     const was = st.mode;
     st.mode = st.mode === m ? 'none' : m;
+    // usage.js: a tool taken up (the pen counts as ink.on, in ink.js)
+    const useK = { hl: 'rd.hl', pin: 'rd.note', head: 'rd.head' }[st.mode];
+    if (useK && st.mode !== was && A.Use) A.Use.hit(useK);
     if (st.mode !== 'none') hideOrient(), hideOffer(); // the sideways hint never sits over a highlight or a note
     // «صفحتين» upright, both pages whole (too small to mark): a mark tool first goes home on the page being read
     if (st.mode !== 'none' && was === 'none' && st.spreadPref && st.paged && narrow() && spreadHomeZ() > st.fitZ) (st.mapFrom = null), spreadFit('refit', { p: st.cur });
@@ -3366,7 +3453,7 @@
     const box = pg.getBoundingClientRect();
     const fx = r4(U.clamp((cx - box.left) / box.width, 0, 1));
     const fy = r4(U.clamp((cy - box.top) / box.height, 0.01, 0.99));
-    rxBar(p, Math.round(fy * RX_LINES), cx, cy, false);
+    rxBar(p, Math.round(fy * RX_LINES), cx, cy, false, true);
     const el = st.rx && st.rx.el;
     if (!el) return;
     el.classList.add('ctx');
@@ -3381,6 +3468,7 @@
     menu.innerHTML =
       it('hl', 'hl', L('ظلّل السطر ده', 'Highlight this line', 'ظلّل هذا السطر')) +
       it('note', 'pin', L('ملاحظة هنا', 'A note here', 'ملاحظة هنا')) +
+      (A.Pics && A.Pics.canAdd(st.bookId) ? it('pic', 'camera', L('ضيف صورة هنا', 'A picture here', 'أضف صورة هنا')) : '') +
       it('place', 'flag', onPlace ? L('شيل «وقفت هنا»', 'Remove “Stopped here”', 'أزل «توقفت هنا»') : L('وقفت هنا', 'Stopped here', 'توقفت هنا')) +
       it('mark', 'bookmark', marked ? L('شيل علامة الصفحة', 'Remove the bookmark', 'أزل علامة الصفحة') : L('علّم الصفحة', 'Bookmark this page'));
     el.appendChild(menu);
@@ -3403,11 +3491,21 @@
   function ctxDo(t) {
     const p = +t.dataset.p, x = +t.dataset.x, y = +t.dataset.y;
     rxClose();
+    if (A.Use && (t.dataset.do === 'hl' || t.dataset.do === 'note')) A.Use.hit(t.dataset.do === 'hl' ? 'rd.hl' : 'rd.note'); // the right-click menu's
     if (t.dataset.do === 'hl' || t.dataset.do === 'note') focusOn(p);
     if (t.dataset.do === 'hl') hlLine(p, y);
     else if (t.dataset.do === 'note') A.V.composeNote({ bookId: st.bookId, page: p, rect: { x, y, w: 0, h: 0 }, crop: null, onlyMe: st.priv }, () => {});
     else if (t.dataset.do === 'place') setPlace(p, y);
     else if (t.dataset.do === 'mark') toggleBookmark(p);
+    else if (t.dataset.do === 'pic') picHere(p, y);
+  }
+  /* «ضيف صورة هنا» (pic-line): «ضيف صورة» with its place at this line of the page (the nearest line of words, as
+     «وقفت هنا»: the 📷 sits by it on every phone, read or not) */
+  async function picHere(p, y) {
+    const s0 = st;
+    await pageLines(p);
+    if (st !== s0 || !A.Pics) return;
+    A.Pics.addSheet(st.bookId, { k: 'p', from: p, to: p, y: r4(U.clamp(lineAt(p, y), 0, 1)) });
   }
   /* «ظلّل السطر ده»: the line nearest y on page p, snapped to its words like a drag with «ظلّل» (a page with no
      words: a band across the text), then the usual compose sheet. */
@@ -3439,8 +3537,9 @@
   /* The emoji bar at the finger, like Facebook's: the emoji pop in one after the other and move; sliding the
      finger over them (without lifting it) lifts the one under it with its name, letting go picks it; a tap works
      too. The pick flies to its line, bursts, and the line's bubble pops. */
-  function rxBar(p, k, x, y, dragging) {
+  function rxBar(p, k, x, y, dragging, ctx) {
     rxClose();
+    if (A.Use) A.Use.hit('rd.rxbar'); // usage.js: the bar opened on a line (a pick is rx.line)
     const mine = S.reacts.get(rxId(p, k));
     const rs = [...S.reacts.values()].filter((r) => r.b === st.bookId && r.page === p && Math.round((r.y || 0) * RX_LINES) === k && r.e && R.showsReact(r));
     const el = document.createElement('div');
@@ -3448,8 +3547,13 @@
     el.id = 'rx-bar';
     // the 5×2 grid of rx.js; «شيل تفاعلي» sits at the end of the who-reacted row, and a tap on my lit one takes it back
     const at = `data-act="rx-set" data-p="${p}" data-k="${k}"`;
+    /* «ضيف صورة هنا» on a phone (owner's pick «أ», 2026-12-10): a row of its own under the emoji, inside the card,
+       never over them; the right-click card has it in its menu instead */
+    const pic = !ctx && A.Pics && A.Pics.canAdd(st.bookId)
+      ? `<button type="button" class="rx-pic" data-act="ctx" data-do="pic" data-p="${p}" data-x="0.5" data-y="${r4(k / RX_LINES)}">${U.icon('camera')}<span>${L('ضيف صورة هنا', 'A picture here', 'أضف صورة هنا')}</span></button>`
+      : '';
     el.innerHTML = `${rs.length || mine ? `<div class="rx-who">${rs.map((r) => `<span>${D.avatar(r.by, 'xs')}<b>${U.esc(r.e)}</b></span>`).join('')}${mine ? A.V.rxOff(at) : ''}</div>` : ''}
-      ${A.V.rxGrid(mine && mine.e, () => at)}`;
+      ${A.V.rxGrid(mine && mine.e, () => at)}${pic}`;
     st.root.querySelector('.rd').appendChild(el);
     if (A.Lot) A.Lot.mount(el);
     else el.querySelectorAll('.lot').forEach((i) => (i.textContent = i.dataset.fb));
@@ -3485,10 +3589,20 @@
       const hover = (cx, cy) => {
         if (!moved && Math.hypot(cx - x, cy - y) < 14) return null;
         moved = true;
-        const on = A.V.rxNear(el, cx, cy); // the nearest cell across and down the two rows
+        // the finger on «ضيف صورة هنا» lights it (letting go there opens it), never an emoji above it
+        const pb = el.querySelector('.rx-pic');
+        const pr = pb && pb.getBoundingClientRect();
+        const onPic = !!pr && cy >= pr.top && cy <= pr.bottom + 16 && cx >= pr.left - 12 && cx <= pr.right + 12;
+        if (pb) pb.classList.toggle('hov', onPic);
+        const on = onPic ? null : A.V.rxNear(el, cx, cy); // the nearest cell across and down the two rows
         for (const b of el.querySelectorAll('.rx-i')) b.classList.toggle('hov', b === on);
         el.classList.toggle('hovering', !!on);
         A.V.rxCap(el, on);
+        if (onPic) {
+          if (cur !== pb) U.buzz(8);
+          cur = pb;
+          return pb;
+        }
         if (on && on !== cur) U.buzz(8);
         cur = on;
         return on;
@@ -3508,8 +3622,9 @@
         const on = cx == null ? null : hover(cx, cy);
         el.classList.remove('hovering');
         A.V.rxCap(el, null);
-        for (const b of el.querySelectorAll('.rx-i.hov')) b.classList.remove('hov');
-        if (on) rxSet(p, k, on.dataset.e, on);
+        for (const b of el.querySelectorAll('.rx-i.hov, .rx-pic.hov')) b.classList.remove('hov');
+        if (on && on.classList.contains('rx-pic')) ctxDo(on);
+        else if (on) rxSet(p, k, on.dataset.e, on);
       };
       const tmv = (ev) => {
         if (ev.cancelable) ev.preventDefault();
@@ -3950,6 +4065,24 @@
   /* On leaving (close, app to the background): remember the line you were reading — unless you were only
      looking around, or you put the line yourself on this page. */
   const prog0 = (id) => (D.prog(id) || {}).last || 0;
+  /* I read (a page counted, `st.readAt`) or moved my place by hand (`st.handAt`) this session — and, for `pl` a
+     place put by hand (here or on another phone), after it was put (strictly: my own «وقفت هنا» has `handAt` = its
+     `at`, so only a page counted after it acts; a peek or a skim right after it never replaces it). The one test
+     that lets `last` (flush) and the place (savePlace) go on (round 59: a phone left open must not pull back over a
+     newer place put by hand elsewhere unless it counted pages after it). */
+  function acted(pl) {
+    const t = st ? Math.max(st.readAt || 0, st.handAt || 0) : 0;
+    if (!t) return false;
+    return !(pl && (pl.manual || pl.hand)) || t > (Date.parse(pl.at || '') || 0);
+  }
+  /* `last` went back below what this session last knew, written after I last read or moved my place here: another
+     device moved it back by hand («وقفت هنا» there). Its place lives in another doc and may reach this phone later
+     than `last`; until I read on, neither `last` nor the place goes forward from here. */
+  function backElsewhere() {
+    const prog = st && D.prog(st.bookId);
+    if (!prog || !((prog.last || 0) < (st.lastKnown || 0))) return false;
+    return (Date.parse(prog.updatedAt || '') || 0) > Math.max(st.readAt || 0, st.handAt || 0);
+  }
   // page `end` is the end of a portion I marked done (its pages as marked) and page p is inside that portion
   const markedEnd = (end, p) => {
     const pr = D.prog(st.bookId);
@@ -3982,6 +4115,18 @@
     if (old && old.manual && old.p === p) return;
     // a «وقفت هنا» put by hand further on (read elsewhere, or on another device) stays, unless I moved it myself here
     if (old && old.manual && old.p > p && !(st.moved && st.moved.place)) return;
+    // Opening or skimming a page never moves my place; only reading or my own hand does (owner, 2026-12-10, round 59).
+    // Within 2 pages of where I was it still follows the page (the line a third down, a page next to it)
+    if (!(st.moved && st.moved.place)) {
+      // `last` moved back on another device after I last read or moved here: its «وقفت هنا» may not be here yet
+      if (backElsewhere()) return;
+      // more than 2 pages past where I was, with no page counted and no place moved by hand this session (a jump the
+      // book opened at, a look)
+      if (!acted() && p > Math.max(st.base || 0, (old && old.p) || 0) + 2) return;
+      // a place put by hand (here or on another phone) stays unless I read or moved it myself here after it was put
+      // (the same test as flush's)
+      if (old && (old.manual || old.hand) && old.p !== p && !acted(old)) return;
+    }
     // so does a place at the end of a portion I marked done when I'm still inside that portion: «خلّصته» from the
     // banner comes while the line a third down is on the page before, and a look back never moves my place; on that
     // very page too while it is the place the mark wrote (`mk`: taking the mark off puts the old place back)
@@ -3995,19 +4140,22 @@
     const n = (st.placeN = (st.placeN || 0) + 1); // this act (a question still waiting for an older one is dropped)
     const old = placeOf(st.bookId);
     if (old && old.manual && old.p === p && Math.abs(old.y - y) < 0.03) return clearPlace();
+    if (A.Use) A.Use.hit('rd.here'); // usage.js: «وقفت هنا» put by hand
     // moved back from further on: ask about the pages between (askBack). «Further on» is the saved place or where
     // reading went on in this session (st.front), whichever is later: the saved place is only written on leaving.
     const was = Math.max((old && old.p) || 0, st.front || 0);
     const back = was > p + 1 ? was : 0;
     focusOn(p, true); // a spread: «I am here» (the one sign that may also move back)
     st.front = p;
-    st.moved = { last: true, place: false }; // the place is saved right here
+    const at = U.nowIso();
+    st.handAt = Date.parse(at); // my own hand, now: `last` and the place may follow (round 59)
+    st.moved = { last: true, place: false, p, at }; // the place is saved right here; `last` goes to p (flush)
+    st.dragged = null; // my hand moved it: `last` follows it anyway
     U.store.set('last:' + st.bookId, p);
     if (st.browsing) {
       st.browsing = false;
       browseUi();
     }
-    const at = U.nowIso();
     savePlaceDoc({ p, y, at, manual: true }).then(() => st && redrawOverlays());
     // the spots along the track show for a moment, to move the line a spot up or down
     const rd = st.root.querySelector('.rd');
@@ -4117,12 +4265,15 @@
   function readFromHere() {
     const from0 = st.front; // round 44: the pages jumped over (askOutside)
     st.front = st.cur;
-    st.moved = { last: true, place: false }; // the place is saved right here
+    const at = U.nowIso();
+    st.handAt = Date.parse(at); // my own hand, now: `last` and the place may follow (round 59)
+    st.moved = { last: true, place: false, p: st.cur, at }; // the place is saved right here; `last` goes to it (flush)
+    st.dragged = null;
     U.store.set('last:' + st.bookId, st.cur);
     st.browsing = false;
     st.dwell.delete(st.cur);
     browseUi();
-    savePlaceDoc({ p: st.cur, y: 0, at: U.nowIso(), manual: false, hand: true }); // moved on purpose (Today goes on from it)
+    savePlaceDoc({ p: st.cur, y: 0, at, manual: false, hand: true }); // moved on purpose (Today goes on from it)
     chrome();
     askOutside(from0, st.front);
   }
@@ -4165,12 +4316,13 @@
     if (half * 2 >= 300) el.style.width = Math.floor(half * 2) + 'px';
     else el.style.bottom = Math.ceil(innerHeight - Math.min(...hit.map((q) => q.t)) + 8) + 'px';
   }
-  R._state = () => st && { front: st.front, browsing: st.browsing, cur: st.cur, place: placeOf(st.bookId), pending: st.pending, dwell: Object.fromEntries(st.dwell), spread: { pages: onScreen(), both: !!st.spread && !!st.both, rows: rows(), slot: st.spread ? slotOf(st.cur) : null, way: st.way } };
+  R._state = () => st && { front: st.front, browsing: st.browsing, readAt: st.readAt, handAt: st.handAt, lastKnown: st.lastKnown, back: backElsewhere(), cur: st.cur, place: placeOf(st.bookId), pending: st.pending, dwell: Object.fromEntries(st.dwell), spread: { pages: onScreen(), both: !!st.spread && !!st.both, rows: rows(), slot: st.spread ? slotOf(st.cur) : null, way: st.way } };
 
   /* ---------- bookmarks ---------- */
   function toggleBookmark(p = st.cur) {
     const marks = (S.priv && S.priv.marks && S.priv.marks[st.bookId]) || {};
     const had = !!marks[p];
+    if (A.Use) A.Use.hit('rd.bm');
     A.V.toggleMark(st.bookId, p, true).then(() => {
       if (!st) return;
       chrome();
@@ -4565,6 +4717,7 @@
           // Double tap: zoom in on that spot, or back to fit (upright on a phone: «على قد الكلام», where it is)
           clearTimeout(st.tapT);
           st.lastTap = null;
+          if (A.Use) A.Use.hit('rd.zoom'); // usage.js: a double tap zooms or fits
           if (st.spreadPref) return spreadDouble(e.clientX - r.left, e.clientY - r.top);
           const base = baseZoom();
           const tz = !st.pagedPref && narrow() && st.tb ? textZoom(st.tb) : 0;
@@ -4590,6 +4743,9 @@
         return;
       }
       const act = t.dataset.act;
+      // the usage counter (usage.js): the turn buttons, a zoom or fit by hand
+      if (A.Use && (act === 'turn' || act === 'pgturn')) A.Use.hit('rd.turn');
+      if (A.Use && /^(zin|zout|zoom|fit|wfit)$/.test(act)) A.Use.hit('rd.zoom');
       if (act === 'close') R.close();
       else if (act === 'turn') turn(+t.dataset.d || 1);
       else if (act === 'pgturn') tbTap(t);
@@ -4621,22 +4777,34 @@
         togglePanel(false);
         if (st.mode !== 'head') setMode('head');
       } else if (act === 'ptab') {
+        if (t.dataset.tab !== st.ptab && A.Use) A.Use.hit('pn.' + t.dataset.tab); // pn.toc / bm / notes / pics
         st.ptab = t.dataset.tab;
         U.store.set('rdPtab', st.ptab);
         renderPanel();
       }
       else if (act === 'mode-off') setMode(st.mode);
-      else if (act === 'panel') togglePanel();
+      else if (act === 'panel') {
+        if (!st.panel && A.Use) A.Use.hit('pn.open');
+        togglePanel();
+      }
       else if (act === 'more') moreMenu();
       else if (act === 'look') lookSheet();
-      else if (act === 'marks') marksPanel(!st.mk);
+      else if (act === 'marks') {
+        if (!st.mk && A.Use) A.Use.hit('rd.eye');
+        marksPanel(!st.mk);
+      }
       else if (act === 'ahead') U.toast(`👀 ${t.title}`);
       else if (act === 'rx-set') rxSet(+t.dataset.p, +t.dataset.k, t.dataset.e, t);
       else if (act === 'rx-show') {
         const r = t.getBoundingClientRect();
         rxBar(+t.dataset.p, +t.dataset.k, r.left + r.width / 2, r.top, false);
       }
-      else if (act === 'pic-m' && A.Pics) A.Pics.openPlace(A.Pics.startingAt(st.bookId, +t.dataset.p).filter(R.showsPic));
+      else if (act === 'pic-m' && A.Pics) {
+        if (A.Use) A.Use.hit('pic.mark');
+        // the pictures of this mark (pic-line: a page's top or one of its lines)
+        const ids = (t.dataset.ids || '').split(',');
+        A.Pics.openPlace(A.Pics.startingAt(st.bookId, +t.dataset.p).filter((x) => R.showsPic(x) && (!t.dataset.ids || ids.includes(x.id))));
+      }
       else if (act === 'rp-pic' && A.Pics) {
         const list = A.Pics.covering(st.bookId, st.cur);
         A.Pics.view(list, Math.max(0, list.findIndex((p) => p.id === t.dataset.p)));
@@ -4645,6 +4813,7 @@
         // the bar's 🖼: the panel on «الصور» (again: closes it)
         if (st.panel && st.ptab === 'pics') togglePanel(false);
         else {
+          if (A.Use) A.Use.hit('pn.pics');
           st.ptab = 'pics';
           if (!st.panel) togglePanel(true);
           else renderPanel();
@@ -4672,7 +4841,10 @@
         redrawOverlays();
         marksPanel(true);
       }
-      else if (act === 'mk-pre') R.setMarks(t.dataset.v, true);
+      else if (act === 'mk-pre') {
+        if (t.dataset.v !== R.marksPref() && A.Use) A.Use.hit('eye.' + t.dataset.v); // eye.all / mine / none
+        R.setMarks(t.dataset.v, true);
+      }
       else if (act === 'mk-kind') mkToggle('hk', t.dataset.k);
       else if (act === 'mk-person') mkToggle('hp', t.dataset.u);
       else if (act === 'mk-people') mkPeople(t.dataset.v === 'all');
@@ -4746,6 +4918,7 @@
     pin.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         const v = parseInt(String(pin.value).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)), 10);
+        if (v && A.Use) A.Use.hit('rd.jump'); // usage.js: a page typed in the page box
         if (v) goTo(v);
         pin.blur();
       }
@@ -4843,6 +5016,7 @@
       // the pen on: two fingers moving with no real pinch are a move of the page, not a zoom (the fit stays)
       const inkPan = st.mode === 'ink' && Math.abs(p.s - 1) < 0.06;
       const fm = st.fitMode;
+      if (!inkPan && Math.abs(p.s - 1) >= 0.06 && A.Use) A.Use.hit('rd.zoom'); // usage.js: a real pinch
       if (st.spread && !inkPan) focusOn(p.a.p); // «صفحتين»: a pinch on the second page is a sign (§4)
       setZoom(inkPan ? p.z0 : p.z0 * p.s, p.ax + p.dx, p.ay + p.dy, p.a);
       if (inkPan) st.fitMode = fm;
@@ -4934,6 +5108,7 @@
       // the notes panel, on its notes
       if (st.panel && st.ptab === 'notes') togglePanel(false);
       else {
+        if (A.Use) A.Use.hit('pn.notes');
         st.ptab = 'notes';
         U.store.set('rdPtab', 'notes');
         if (st.panel) renderPanel();
@@ -4947,6 +5122,9 @@
       if (pin) pin.focus();
     } else if (c === 'KeyF') barsShow(st.uiHidden);
     else if (c === 'Digit0' || c === 'Numpad0') fitHome();
+    else return; // a key the reader has nothing for
+    // usage.js: a shortcut the reader acted on (Esc and a key held down aside)
+    if (k !== 'Escape' && !e.repeat && A.Use) A.Use.hit('rd.keys');
   }
   /* 0 (and Ctrl/⌘+0): back to the fit, as a double tap does */
   function fitHome() {
@@ -5264,6 +5442,7 @@
   /* ⋯: the commands in four short groups (reading, this portion, the book, the view), then one row that opens
      «حجم الكلام وشكل الصفحة» (reader-r3-3: the size and colour rows were here too, a copy of that sheet). */
   function moreMenu() {
+    if (A.Use) A.Use.hit('rd.menu');
     const b = st.book;
     const marks = (S.priv && S.priv.marks && S.priv.marks[st.bookId]) || {};
     const marked = !!marks[st.cur];
@@ -5272,7 +5451,7 @@
       // the first group has no heading: «القراية» only repeated the sheet's title «اختيارات القراية» (reader-r4-4)
       ['', [
         { ic: 'list', t: L('الفهرس', 'Contents'), fn: () => R.showContents() },
-        { ic: 'bookmark', t: marked ? L('شيل علامة الصفحة', 'Remove the bookmark', 'أزل علامة الصفحة') : L('علّم الصفحة دي', 'Bookmark this page', 'علّم هذه الصفحة'), fn: () => A.V.toggleMark(st.bookId, st.cur) },
+        { ic: 'bookmark', t: marked ? L('شيل علامة الصفحة', 'Remove the bookmark', 'أزل علامة الصفحة') : L('علّم الصفحة دي', 'Bookmark this page', 'علّم هذه الصفحة'), fn: () => (A.Use && A.Use.hit('rd.bm'), A.V.toggleMark(st.bookId, st.cur)) },
         A.Pics && A.Pics.canAdd(st.bookId) ? { ic: 'camera', cls: 'rd-pic-add', t: L('ضيف صورة للصفحة دي', 'Add a picture for this page', 'أضف صورة لهذه الصفحة'), fn: () => A.Pics.addSheet(st.bookId, { k: 'p', from: st.cur, to: st.cur }) } : null,
         st.focus ? { ic: 'clock', t: L('خلّص قعدة التركيز', 'End the focus session', 'أنهِ جلسة التركيز'), fn: () => focusEnd(false) } : { ic: 'clock', t: L('قعدة تركيز', 'Focus session', 'جلسة تركيز'), fn: focusSheet },
         fine() ? { ic: 'question', t: L('اختصارات الكيبورد', 'Keyboard shortcuts', 'اختصارات لوحة المفاتيح'), fn: keysCard } : null,
@@ -5285,7 +5464,7 @@
       [L('الكتاب', 'The book', 'الكتاب'), [
         ...rangeItems(),
         // «المجلس» on this book, the new message tagged with the page on screen
-        st.priv ? null : { ic: 'chat', t: L('مجلس الكتاب', 'The book’s Majlis', 'مجلس الكتاب'), fn: () => { const p = st.cur; R.close(); A.V.openMajlis(b.id, { p }); } },
+        st.priv ? null : { ic: 'chat', t: L('مجلس الكتاب', 'The book’s Majlis', 'مجلس الكتاب'), fn: () => { const p = st.cur; if (A.Use) A.Use.hit('rd.majlis'); R.close(); A.V.openMajlis(b.id, { p }); } },
         A.V.exportSheet ? { ic: 'share', t: L('ابعت نسخة', 'Send a copy', 'أرسل نسخة'), fn: () => A.V.exportSheet({ b: b.id, send: true }) } : null,
         S.sample ? { ic: 'claude', t: L('اسأل Claude عن الصفحة دي', 'Ask Claude about this page', 'اسأل Claude عن هذه الصفحة'), fn: () => A.V.askPage(st.bookId, st.cur) } : null,
       ]],
@@ -5338,6 +5517,7 @@
     const lk = e.target.closest('[data-lk]');
     if (!lk || !st) return false;
     const v = lk.dataset.lk;
+    if (A.Use && /^(zin|zout|fit|text|wpage|wtext)$/.test(v)) A.Use.hit('rd.zoom'); // usage.js (a view or colour: setWay / setTheme)
     if (v === 'zin') setZoom(st.zoom * 1.15);
     else if (v === 'zout') setZoom(st.zoom / 1.15);
     else if (v === 'fit') wideOn() ? fitText('user') : setZoom(baseZoom());
@@ -5359,6 +5539,7 @@
      how the pages go. The same rows as the top of ⋯. */
   function lookSheet() {
     if (!st) return;
+    if (A.Use) A.Use.hit('rd.look');
     if (st.mode !== 'none') setMode(st.mode);
     A.V.sheet({
       title: L('حجم الكلام وشكل الصفحة', 'Text size and page look', 'حجم النص وشكل الصفحة'),
@@ -5469,7 +5650,9 @@
           if (typeof dest === 'string') dest = await pdf.getDestination(dest);
           if (Array.isArray(dest) && dest[0] != null) p = typeof dest[0] === 'number' ? dest[0] + 1 : (await pdf.getPageIndex(dest[0])) + 1;
         } catch (e) {}
-        const t = String(it.title || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+        // a PDF's outline can pad a title with NUL and other control characters; the server refuses a NUL in a saved
+        // book (owner, 2026-12-10: «الفكر المنهجي عند المحدثين» would not add, with an «check your connection» toast)
+        const t = String(it.title || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
         if (t && p) out.push({ t, p: p + offset, d });
         if (d < 2 && it.items && it.items.length) await walk(it.items, d + 1);
       }
@@ -6003,6 +6186,7 @@
     }
   }
   R._markSeen = (p) => st && markSeen(p); // for tests: count a page as read now
+  R._setPlace = (p, y = 0.2) => st && setPlace(p, y); // for tests: «وقفت هنا» by hand on page p
   R._uncount = (p) => st && (st.pending.delete(p), st.dwell.delete(p)); // for tests: forget this session's count of a page
   R._rxClose = () => rxClose(); // for tests
   R._bookId = () => st && st.bookId;

@@ -299,7 +299,8 @@
     const prog = D.prog(b.id);
     const at = G.openFor(b, { w: G.myCurrent(b) }); // the same page and words as Today's button (owner, 2026-12-08)
     // not started, though the reader would open past p. 1: pages only flipped through before my start with the
-    // circle (G.openFor); «ابدأ القراية» opens my portion's start, as Today does
+    // circle (G.openFor); «ابدأ القراية» opens my portion's start, as Today does (round 59: also when nothing was
+    // flipped through, a late joiner whose portion starts past p. 1)
     const flipped = !at.cont && G.myPlace(b) > 1;
     const ws = G.wirds(b);
     const pct = bookPct(b);
@@ -333,7 +334,7 @@
     // toast are gone from this card (the catch-up pages stay in «الأوراد»'s foot)
     const timeLine = b.pages && pct < 1 ? `<p class="bp-time">${icon('clock')}<span>${pct > 0 ? L(`فاضل ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`, `${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} left`, `بقي ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`) : L(`الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`, `The whole book: ${G.timeText(G.minutesFor(sp.n))}`, `الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`)}</span></p>` : '';
     return `<div class="bookpage">
-      <div class="bp-bar"><button class="back" data-go="books">${icon('back', 'flip')}<span>${L('كتبنا', 'Our books')}</span></button>${who}${mjBtn}</div>
+      <div class="bp-bar">${V.backPill('books')}${who}${mjBtn}</div>
       <header class="bp-hero">
         <div class="bp-top">
           ${V.coverTap(V.cover(b, 'bp'), b.title)}
@@ -348,7 +349,7 @@
         <div class="card bp-card">
           ${out && D.canWrite() ? `<button class="btn big full bp-join" data-act="book-join" data-b="${esc(b.id)}">${icon('users')}${L('اقرا معاهم', 'Read with them', 'اقرأ معهم')}</button>` : ''}
           <div class="row-btns bp-actions">
-            <button class="btn big${out && D.canWrite() ? ' ghost' : ''}" data-act="read" data-b="${esc(b.id)}"${pct < 1 && (at.cont || flipped) ? ` data-p="${at.p}"` : ''}>${icon('play', 'flip-rtl')}<span class="bp-read-t">${pct >= 1 ? L('افتح الكتاب', 'Open book', 'افتح الكتاب') : at.cont ? L(`كمّل من ص ${L.num(at.p)}`, `Read from p. ${at.p}`, `تابِع من ص ${L.num(at.p)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</span></button>
+            <button class="btn big${out && D.canWrite() ? ' ghost' : ''}" data-act="read" data-b="${esc(b.id)}"${pct < 1 && (at.cont || flipped || at.p > 1) ? ` data-p="${at.p}"` : ''}>${icon('play', 'flip-rtl')}<span class="bp-read-t">${pct >= 1 ? L('افتح الكتاب', 'Open book', 'افتح الكتاب') : at.cont ? L(`كمّل من ص ${L.num(at.p)}`, `Read from p. ${at.p}`, `تابِع من ص ${L.num(at.p)}`) : L('ابدأ القراية', 'Start reading', 'ابدأ القراءة')}</span></button>
             ${b.status === 'done' && V.memoryBook ? `<button class="btn ghost" data-act="memory-book" data-b="${esc(b.id)}" aria-label="${L('ذكرى الكتاب', 'A keepsake', 'ذكرى الكتاب')}">${icon('trophy')}<span class="hide-xs">${L('ذكرى الكتاب', 'Keepsake', 'ذكرى الكتاب')}</span></button>` : ''}
             <button class="btn ghost" data-act="send-copy" data-b="${esc(b.id)}" aria-label="${L('ابعت نسخة', 'Send a copy', 'أرسل نسخة')}">${icon('share')}<span class="hide-xs">${L('ابعت نسخة', 'Send a copy', 'أرسل نسخة')}</span></button>
             <button class="btn ghost icon-only" data-act="book-menu" data-b="${esc(b.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button>
@@ -388,7 +389,10 @@
     const opts = a.dataset.ch ? { tab: a.dataset.tab, ch: a.dataset.ch } : { tab: a.dataset.tab };
     // on the book's own page a tab changes in place: only its part is drawn again, the page doesn't jump
     if (V.state.route === 'book-' + a.dataset.b && !a.closest('.sheet')) {
+      const was = V.subView(V.state.route, V.state.opts || {});
       V.state.opts = Object.assign({}, V.state.opts, { ch: undefined }, opts);
+      const now = V.subView(V.state.route, V.state.opts);
+      if (now !== was && A.Use) A.Use.hit(now); // usage.js: bk.plan / notes / pics
       V.render();
       return bpTabsUp();
     }
@@ -560,6 +564,7 @@
      under it as long as the share of the others who finished it). The list view is gone (owner, 2026-12-08). Tapping
      a portion opens it; the owner and admins tap a day to make it a day off. */
   V.actions['plan-view'] = (a) => {
+    if (a.dataset.v !== planView() && (a.dataset.v === 'cal' || a.dataset.v === 'ch') && A.Use) A.Use.hit('pv.' + a.dataset.v);
     U.store.set('planView', a.dataset.v);
     V.render();
   };
@@ -693,6 +698,7 @@
     const seen = G.readIn(b, prog, w.from, w.to, 'said'); // read here or outside the app (round 44)
     // an unfinished portion I'm already past (read elsewhere): its button goes on from my place; a done one opens
     // where it was (a look back, which never moves my place)
+    // (round 59: my place well before it, in a book I started, opens my place with «كمّل من ص N»)
     const startAt = G.openFor(b, done ? { w, mode: 'done' } : { w, mode: 'portion', inTo: false }).p;
     const takes = [...S.notes.values()].filter((n) => n.b === b.id && n.kind === 'take' && n.wid === w.id).length;
     const talk = takes + (V.mjUnread ? V.mjUnread({ b: b.id, w: w.id }) : 0);
@@ -714,7 +720,7 @@
       html: `<div class="wsheet">
         <div class="ws-prog">${V.bar(seen / total, done ? 'jade' : 'lapis')}<small class="pcs">${progT}</small></div>
         <div class="ws-acts">
-          <button class="btn big ws-read" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}"${done ? '' : ' data-wird="1"'} data-close>${icon('play', 'flip-rtl')}${startAt > w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('اقرأ الورد', 'Read it')}</button>
+          <button class="btn big ws-read" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}"${done ? '' : ' data-wird="1"'} data-close>${icon('play', 'flip-rtl')}${startAt !== w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('اقرأ الورد', 'Read it')}</button>
           <div class="row-btns two">
           ${D.canWrite() ? (done ? `<button class="btn ghost" data-act="unmark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('close')}${L('شيل علامة خلّصته', 'Unmark done', 'إلغاء علامة الإنهاء')}</button>` : `<button class="btn jade" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('check')}${L('خلّصته', 'Done', 'أنهيته')}</button>`) : ''}
           <button class="btn ghost" data-act="majlis" data-b="${esc(b.id)}" data-ch="${esc(w.id)}" data-close>${icon('chat')}${L('مجلس الورد', 'Majlis')}${talk ? ` <i class="ws-n">${L.num(talk)}</i>` : ''}</button>
@@ -1988,8 +1994,10 @@
         } catch (e) {}
         pdf.destroy().catch(() => {});
         const same = sizes.every((s) => s[0] === sizes[0][0] && s[1] === sizes[0][1]);
-        const t = (meta && meta.info && meta.info.Title) || '';
-        const au = (meta && meta.info && meta.info.Author) || '';
+        // the file's details without control characters (a NUL there would fail the save, see R.outlineOf)
+        const ctl = (x) => String(x || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+        const t = ctl(meta && meta.info && meta.info.Title);
+        const au = ctl(meta && meta.info && meta.info.Author);
         const metaTitle = t && t.length > 2 && !/^untitled|microsoft|\.(docx?|indd)/i.test(t) ? t : '';
         let title = pre.title || metaTitle || cleanFileName(file.name);
         let guessAuthor = '';

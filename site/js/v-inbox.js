@@ -175,6 +175,7 @@
   });
 
   V.openInbox = () => {
+    if (A.Use) A.Use.hit('inbox.open');
     const seen = seenAt();
     const items = V.inboxItems();
     markSeen(items);

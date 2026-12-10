@@ -816,6 +816,25 @@ const viewerMenu = async (p) => {
       return `${open.length} open + ${locked.length} locked; inbox «${line.trim().slice(0, 60)}»`;
     });
 
+    await step('back-where: a book page opened from the circle news («كل صور الكتاب») says «‹ الحلقة» and goes back to the news', async () => {
+      await closeAll(b);
+      await b.evaluate(() => window.A.V.go('circle', { seg: 'news' }));
+      await b.waitForSelector('#news-list .ncard.k-pic:not(.locked) .picc-all', { timeout: 15000 });
+      await b.evaluate(() => document.querySelector('#news-list .ncard.k-pic:not(.locked) .picc-all').scrollIntoView({ block: 'center' }));
+      await b.click('#news-list .ncard.k-pic:not(.locked) .picc-all');
+      await until(b, 'the book\'s «الصور»', (x) => window.A.V.state.route === 'book-' + x && (window.A.V.state.opts || {}).tab === 'pics' && !!document.querySelector('#screen .bp-bar > .back'), bid);
+      const k = await b.$eval('#screen .bp-bar > .back', (e) => ({ t: e.textContent.replace(/\s+/g, ' ').trim(), act: e.dataset.act || '' }));
+      assert(k.t === 'الحلقة' && k.act === 'back-to', 'the pill: ' + JSON.stringify(k));
+      // a tab changed on the book page is the same screen: back still goes to the news
+      await b.click('#screen .bookpage nav.tabs [data-tab="notes"]');
+      await T(300);
+      await b.click('#screen .bp-bar > .back');
+      await until(b, 'back on the news', () => window.A.V.state.route === 'circle' && !!document.querySelector('#news-list'));
+      const seg = await b.evaluate(() => (window.A.V.state.opts || {}).seg || '');
+      assert(seg === 'news', 'segment: ' + seg);
+      return '«‹ ' + k.t + '» → the news';
+    });
+
     await step('The PDF report: «الصور المتثبتة» with the pinned picture drawn, its caption and place (pages drawn to pictures)', async () => {
       await closeAll(a);
       await a.evaluate((x) => window.A.V.exportSheet({ b: x }), bid);
@@ -943,6 +962,216 @@ const viewerMenu = async (p) => {
       await a.evaluate(() => window.A.R.close());
       await a.setViewportSize({ width: 390, height: 844 });
       return 'ok';
+    });
+
+    await step('pic-line: a right-click on a line → «ضيف صورة هنا» beside «ملاحظة هنا»; the 📷 by that line (two fold into «٢»); ⋯ «اقرا الصفحة دي» lands on the line (from the tab and in the reader); text and backup carry it; the 📍 sheet «ص ١٤ • عند السطر ده»: kept, «شيل السطر», another page', async () => {
+      const P0 = 14;
+      await closeAll(a);
+      assert(!(await a.evaluate(([x, p]) => window.A.Pics.startingAt(x, p).length, [bid, P0])), 'p. 14 has pictures already');
+      await a.evaluate(([x, p]) => window.A.R.open(x, { page: p }), [bid, P0]);
+      await until(a, 'page painted', (p) => window.A.R.isOpen() && !!document.querySelector(`.pg[data-p="${p}"] canvas`), P0, 30000);
+      await T(900);
+      // a line of words in view (as wide-keys.js): its middle on the screen and as a fraction of the page
+      const l = await a.evaluate(async (pg) => {
+        const lines = (await window.A.R._lines(pg)) || [];
+        const r = document.querySelector(`.pg[data-p="${pg}"]`).getBoundingClientRect();
+        const top = document.querySelector('#reader .rd-top').getBoundingClientRect().bottom;
+        const bot = document.querySelector('#reader .rd-bot').getBoundingClientRect().top;
+        const vis = lines.filter((l) => l.x1 - l.x0 > 0.3 && r.top + l.t * r.height > top + 10 && r.top + l.b * r.height < bot - 10);
+        const ln = vis[Math.floor(vis.length * 0.4)];
+        return ln && { y: r.top + ((ln.t + ln.b) / 2) * r.height, xm: r.left + ((ln.x0 + ln.x1) / 2) * r.width, fy: (ln.t + ln.b) / 2 };
+      }, P0);
+      assert(l, 'no line of words on p. 14');
+      await a.mouse.move(l.xm, l.y);
+      await a.mouse.click(l.xm, l.y, { button: 'right' });
+      await a.waitForSelector('#rx-bar.ctx .ctx-menu [data-do="pic"]', { timeout: 5000 });
+      const rows = await a.$$eval('#rx-bar.ctx .ctx-menu .mi', (x) => x.map((b) => b.dataset.do + ':' + b.textContent.trim()));
+      assert(rows[1].startsWith('note:') && rows[2] === 'pic:ضيف صورة هنا', 'menu: ' + rows.join(' | '));
+      await pic(a, 'p-line-menu-phone-light');
+      await a.click('#rx-bar.ctx [data-do="pic"]');
+      await a.waitForSelector('.lib-sheet');
+      const pill = await a.textContent('.lib-sheet .pt-pl span');
+      assert(pill.includes(await num(a, P0)) && pill.includes('عند سطر'), 'pill: ' + pill);
+      ids.ln = await addPics(a, bid, null, [files[2], files[3]], ['صورة عند السطر'], { open: true });
+      for (const id of ids.ln) {
+        const pl = (await doc(env, id)).data.pl;
+        assert(pl.k === 'p' && pl.from === P0 && pl.to === P0 && typeof pl.y === 'number' && Math.abs(pl.y - l.fy) < 0.002, 'place: ' + JSON.stringify(pl) + ' line ' + l.fy);
+      }
+      const yLn = (await doc(env, ids.ln[0])).data.pl.y;
+      // the mark: one, by the line, with «٢»; none at the page's top
+      const markAt = () =>
+        a.evaluate((pg) => {
+          const ms = [...document.querySelectorAll(`.pg-ov[data-p="${pg}"] .pic-m`)];
+          const r = document.querySelector(`.pg[data-p="${pg}"]`).getBoundingClientRect();
+          const sc = document.querySelector('#reader .rd-scroll').getBoundingClientRect();
+          return ms.map((m) => { const b = m.getBoundingClientRect(); return { ln: m.classList.contains('at-ln'), n: (m.querySelector('i') || {}).textContent || '', cy: b.top + b.height / 2, fy: (b.top + b.height / 2 - r.top) / r.height, sy: (b.top + b.height / 2 - sc.top) / sc.height, ids: m.dataset.ids }; });
+        }, P0);
+      await until(a, 'the mark at the line', (pg) => !!document.querySelector(`.pg-ov[data-p="${pg}"] .pic-m.at-ln`), P0);
+      let ms = await markAt();
+      assert(ms.length === 1 && ms[0].ln && ms[0].n === (await num(a, 2)), 'marks: ' + JSON.stringify(ms));
+      assert(Math.abs(ms[0].fy - yLn) < 0.004, `the mark is not by the line: ${ms[0].fy} vs ${yLn}`);
+      // beside that line on the screen (the one right-clicked; nothing scrolled since)
+      const l2 = await a.evaluate(([pg, fy]) => { const r = document.querySelector(`.pg[data-p="${pg}"]`).getBoundingClientRect(); return r.top + fy * r.height; }, [P0, l.fy]);
+      assert(Math.abs(ms[0].cy - l2) < 3, `mark ${ms[0].cy} vs line ${l2}`);
+      await pic(a, 'p-line-mark-phone-light');
+      await a.click(`.pg-ov[data-p="${P0}"] .pic-m.at-ln`);
+      await a.waitForSelector('.pm-sheet .pg-it');
+      assert((await a.$$('.pm-sheet .pg-it')).length === 2, 'the two at the line');
+      await closeAll(a);
+      // ⋯ «اقرا الصفحة دي» from the «الصور» tab: the reader opens with that line 22% down the screen, not the page's top
+      await a.evaluate(() => window.A.R.close());
+      await openTab(a, bid);
+      await a.click(`#screen .pg-it[data-pg="${ids.ln[0]}"]`);
+      await a.waitForSelector('.pxv.in');
+      await viewerMenu(a);
+      await a.click('.menu-sheet .mi.pxm-read');
+      await until(a, 'at p. 14', (pg) => window.A.R.isOpen() && window.A.R.current().page === pg && !document.querySelector('.pxv'), P0, 20000);
+      await until(a, 'the mark drawn', (pg) => !!document.querySelector(`.pg-ov[data-p="${pg}"] .pic-m.at-ln`), P0, 20000);
+      await T(1200);
+      ms = await markAt();
+      assert(Math.abs(ms[0].sy - 0.22) < 0.06, 'opened: the line at ' + ms[0].sy + ' of the screen');
+      await pic(a, 'p-line-jump-phone-light');
+      // … and in the reader, from another page
+      await a.evaluate(() => window.A.R.goTo(30));
+      await until(a, 'at p. 30', () => window.A.R.current().page === 30, null, 10000);
+      await T(700);
+      await a.evaluate((id) => window.A.Pics.view([window.A.Pics.get(id)], 0), ids.ln[1]);
+      await a.waitForSelector('.pxv.in');
+      await viewerMenu(a);
+      await a.click('.menu-sheet .mi.pxm-read');
+      await until(a, 'back at p. 14', (pg) => window.A.R.current().page === pg && !document.querySelector('.pxv'), P0, 10000);
+      await T(900);
+      ms = await markAt();
+      assert(Math.abs(ms[0].sy - 0.22) < 0.06, 'in the reader: the line at ' + ms[0].sy + ' of the screen');
+      await a.evaluate(() => window.A.R.close());
+      await closeAll(a);
+      // text and backup: the place with its line («ص ١٤ (عند سطر)», y in the backup)
+      const run = async (fmt, who) => {
+        await a.evaluate(([b, f]) => window.A.V.exportSheet({ b, fmt: f }), [bid, fmt]);
+        await a.waitForSelector(`.ex-fmt[data-fmt="${fmt}"].on`);
+        await a.$eval('.ex-more', (d) => (d.open = true));
+        await a.click(`[data-who="${who}"]`);
+        await a.evaluate(() => (window.A.V.lastExport = null));
+        await a.click('.ex [data-run]');
+        await until(a, fmt + ' made', () => !!window.A.V.lastExport, null, 20000);
+        const t = await a.evaluate(() => window.A.V.lastExport.blob.text());
+        await closeAll(a);
+        return t;
+      };
+      const label = `ص ${await num(a, P0)} (عند سطر)`;
+      const txt = await run('text', 'all');
+      assert(txt.includes(`📷 صورة عند السطر — ${label} — محمود`), 'text: ' + txt.split('\n').filter((x) => x.includes('📷')).join(' | '));
+      const j = JSON.parse(await run('backup', 'me'));
+      const bp = (j.pics || []).filter((x) => ids.ln.includes(x.id));
+      assert(bp.length === 2 && bp.every((x) => x.pl.k === 'p' && x.pl.from === P0 && x.pl.to === P0 && x.pl.y === yLn && x.pl.label === label), 'backup: ' + JSON.stringify(bp));
+      // 📍 «غيّر مكانها»: the sheet says the line; «تمام» keeps it (the page stays)
+      const moveSheet = async (id) => {
+        await closeAll(a);
+        await a.evaluate((id) => window.A.Pics.view([window.A.Pics.get(id)], 0), id);
+        await a.waitForSelector('.pxv.in');
+        await viewerMenu(a);
+        await a.click('.menu-sheet .mi.pxm-move');
+        await a.waitForSelector('.plk-sheet .plk-o[data-k="p"].on');
+        await T(300);
+      };
+      await moveSheet(ids.ln[0]);
+      const sub = await a.textContent('.plk-sheet .plk-o[data-k="p"] .plk-h small');
+      assert(sub === `ص ${await num(a, P0)} • عند السطر ده`, 'the choice: ' + sub);
+      assert(await a.isVisible('.plk-sheet .plk-ln [data-plk-ln]'), 'no «شيل السطر»');
+      await pic(a, 'p-line-place-sheet-phone-light');
+      await a.click('.plk-sheet [data-plk-ok]');
+      await T(1200);
+      assert(samePl((await doc(env, ids.ln[0])).data.pl, { k: 'p', from: P0, to: P0, y: yLn }), 'kept: ' + JSON.stringify((await doc(env, ids.ln[0])).data.pl));
+      // «شيل السطر»: the whole page (written whole: no y left behind)
+      await moveSheet(ids.ln[0]);
+      await a.click('.plk-sheet [data-plk-ln]');
+      assert(!(await a.$('.plk-sheet .plk-ln')) && !(await a.$('.plk-sheet .plk-o[data-k="p"] .plk-h small')), 'the line words stayed');
+      await a.click('.plk-sheet [data-plk-ok]');
+      await waitFor('the line dropped', async () => samePl((await doc(env, ids.ln[0])).data.pl, { k: 'p', from: P0, to: P0 }));
+      // another page: the line goes with the old page (the words hide; back to p. 14 they show again)
+      await moveSheet(ids.ln[1]);
+      await a.fill('.plk-sheet #plk-p', String(P0 + 1));
+      await T(200);
+      assert(!(await a.isVisible('.plk-sheet .plk-ln')), 'the line shown for another page');
+      await a.fill('.plk-sheet #plk-p', String(P0));
+      await T(200);
+      assert(await a.isVisible('.plk-sheet .plk-ln'), 'the line not back on its page');
+      await a.fill('.plk-sheet #plk-p', String(P0 + 1));
+      await a.click('.plk-sheet [data-plk-ok]');
+      await waitFor('moved to p. 15', async () => samePl((await doc(env, ids.ln[1])).data.pl, { k: 'p', from: P0 + 1, to: P0 + 1 }));
+      await closeAll(a);
+      // the reader: p. 14's picture now at the page's top, p. 15's too (no line any more)
+      await a.evaluate(([x, p]) => window.A.R.open(x, { page: p }), [bid, P0]);
+      await until(a, 'the top marks', ([a0, a1]) => { const m0 = document.querySelector(`.pg-ov[data-p="${a0}"] .pic-m`), m1 = document.querySelector(`.pg-ov[data-p="${a1}"] .pic-m`); return m0 && m1 && !m0.classList.contains('at-ln') && !m1.classList.contains('at-ln'); }, [P0, P0 + 1], 20000);
+      await a.evaluate(() => window.A.R.close());
+      return `y ${yLn}, ${rows.length} rows in the menu`;
+    });
+
+    await step('pic-line on a phone (owner\'s pick «أ»): a long-press on a line → «ضيف صورة هنا» in its own row under the emoji, inside the card, over none of them; a tap opens «ضيف صورة» at that line; sliding the finger onto it and letting go does too', async () => {
+      const P0 = 14;
+      await closeAll(a);
+      await a.evaluate(([x, p]) => window.A.R.open(x, { page: p }), [bid, P0]);
+      await until(a, 'page painted', (p) => window.A.R.isOpen() && !!document.querySelector(`.pg[data-p="${p}"] canvas`), P0, 30000);
+      await T(900);
+      const l = await a.evaluate(async (pg) => {
+        const lines = (await window.A.R._lines(pg)) || [];
+        const r = document.querySelector(`.pg[data-p="${pg}"]`).getBoundingClientRect();
+        const top = document.querySelector('#reader .rd-top').getBoundingClientRect().bottom;
+        const bot = document.querySelector('#reader .rd-bot').getBoundingClientRect().top;
+        const vis = lines.filter((l) => l.x1 - l.x0 > 0.3 && r.top + l.t * r.height > top + 10 && r.top + l.b * r.height < bot - 10);
+        const ln = vis[Math.floor(vis.length * 0.7)];
+        return ln && { y: r.top + ((ln.t + ln.b) / 2) * r.height, xm: r.left + ((ln.x0 + ln.x1) / 2) * r.width, fy: (ln.t + ln.b) / 2 };
+      }, P0);
+      assert(l, 'no line of words on p. 14');
+      const press = async () => {
+        await a.mouse.move(l.xm, l.y);
+        await a.mouse.down();
+        await T(700);
+        await a.waitForSelector('#rx-bar:not(.ctx) .rx-pic', { timeout: 4000 });
+        await T(450); // the pop-in
+      };
+      await press();
+      await a.mouse.up();
+      await T(200);
+      // the row: under every emoji, inside the card and the screen, 44px to the finger, no emoji cut or covered
+      const g = await a.evaluate(() => {
+        const bar = document.querySelector('#rx-bar');
+        const R = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, h: b.height }; };
+        const em = [...bar.querySelectorAll('.rx-i')].map(R);
+        const pb = bar.querySelector('.rx-pic');
+        const hit = (x, y) => { const e = document.elementFromPoint(x, y); return e && e.closest('.rx-i'); };
+        return { bar: R(bar), pic: R(pb), em, txt: pb.textContent.trim(), last: bar.lastElementChild === pb, vw: innerWidth, vh: innerHeight,
+          seen: [...bar.querySelectorAll('.rx-i')].every((b) => { const r = b.getBoundingClientRect(); return hit(r.left + r.width / 2, r.top + r.height / 2) === b; }) };
+      });
+      assert(g.txt === 'ضيف صورة هنا' && g.last, 'the row: ' + g.txt);
+      assert(g.em.length === 10 && g.em.every((e) => e.b <= g.pic.t + 0.5), 'an emoji runs into the row: ' + JSON.stringify(g.em.map((e) => e.b)) + ' row ' + g.pic.t);
+      assert(g.em.every((e) => e.l >= g.bar.l && e.r <= g.bar.r && e.t >= g.bar.t), 'an emoji cut by the card');
+      assert(g.pic.l >= g.bar.l - 0.5 && g.pic.r <= g.bar.r + 0.5 && g.pic.b <= g.bar.b + 0.5 && g.pic.h >= 44, 'the row outside the card: ' + JSON.stringify(g.pic) + ' ' + JSON.stringify(g.bar));
+      assert(g.bar.t >= 0 && g.bar.b <= g.vh && g.bar.l >= 0 && g.bar.r <= g.vw, 'the card off the screen');
+      assert(g.seen, 'an emoji is covered');
+      assert(g.bar.b < l.y - 10 || g.bar.t > l.y + 10, 'the card hides the line pressed');
+      await pic(a, 'p-line-phone-bar-light');
+      // a tap: «ضيف صورة» at that line
+      await a.click('#rx-bar .rx-pic');
+      await a.waitForSelector('.lib-sheet');
+      assert(!(await a.$('#rx-bar:not(.out)')), 'the bar stayed open');
+      const pill = await a.textContent('.lib-sheet .pt-pl span');
+      assert(pill.includes(await num(a, P0)) && pill.includes('عند سطر'), 'pill: ' + pill);
+      await closeAll(a);
+      await T(300);
+      // slide onto it without lifting, then let go: the same
+      await press();
+      const pr = await a.$eval('#rx-bar .rx-pic', (e) => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+      for (let i = 1; i <= 8; i++) await a.mouse.move(l.xm + ((pr.x - l.xm) * i) / 8, l.y + ((pr.y - l.y) * i) / 8);
+      await T(100);
+      assert((await a.$('#rx-bar .rx-pic.hov')) && !(await a.$('#rx-bar .rx-i.hov')), 'the row is not the one lit');
+      await a.mouse.up();
+      await a.waitForSelector('.lib-sheet');
+      const rx = await a.evaluate((pg) => [...window.A.S.reacts.values()].filter((r) => r.page === pg).length, P0);
+      assert(!rx, 'an emoji was picked');
+      await closeAll(a);
+      await a.evaluate(() => window.A.R.close());
+      return `card ${Math.round(g.bar.b - g.bar.t)}px, row ${Math.round(g.pic.h)}px`;
     });
 
     await step('No console errors', async () => {

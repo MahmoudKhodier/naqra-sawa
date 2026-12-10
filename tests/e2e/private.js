@@ -410,6 +410,42 @@ const noRecap = (p) =>
       return JSON.stringify(tries);
     }, ['book']);
 
+    // owner, 2026-12-10: «الفكر المنهجي عند المحدثين» would not add, for the circle or privately, with «ماتحفظش.
+    // اتأكد من النت»: an outline entry padded with NULs, which Postgres refuses in a saved book
+    await step('A PDF with NUL characters in its outline, title and author adds to the circle and privately', async () => {
+      const NUL = path.join(require('os').tmpdir(), `nul-book-${process.pid}.pdf`);
+      await require('./mocks/nul-book').make(PDF, NUL);
+      const clean = (s) => typeof s === 'string' && s.length > 0 && !/[\u0000-\u001f]/.test(s);
+      const check = (bk, where) => {
+        assert(bk, `no ${where} book saved`);
+        assert(clean(bk.title) && clean(bk.author) && bk.author === 'همام سعيد', `${where} title/author: ${JSON.stringify([bk.title, bk.author])}`);
+        assert(Array.isArray(bk.toc) && bk.toc.length === 2 && bk.toc.every((x) => clean(x.t)) && bk.toc[1].t === 'مفهوم السنة والحديث', `${where} toc: ${JSON.stringify(bk.toc)}`);
+      };
+      if (await a.evaluate(() => window.A.R.isOpen())) await a.evaluate(() => window.A.R.close(true));
+      await closeSheets(a);
+      await a.evaluate(() => window.A.V.go('books'));
+      await a.locator('[data-act="add-book"]:visible').first().click();
+      await a.setInputFiles('#ab-file', NUL);
+      await a.waitForSelector('#ab-form', { timeout: 30000 });
+      await a.click('#ab-form button.btn.big');
+      await until(a, 'circle book saved', () => [...window.A.S.books.values()].some((x) => /المحدثين/.test(x.title)), null, 30000);
+      check(await a.evaluate(() => [...window.A.S.books.values()].find((x) => /المحدثين/.test(x.title))), 'circle');
+      const rows = await env.fake.sql(`select data from public.docs where circle_id = $1 and col = 'books' and not deleted`, [ctx.circle]);
+      assert(rows.some((r) => /المحدثين/.test(r.data.title)), 'not on the server: ' + rows.length);
+      await T(500);
+      await closeSheets(a); // the plan wizard
+      await a.evaluate(() => window.A.V.go('shelf'));
+      await openMy(a);
+      await a.click('#mylib [data-act="my-add"]');
+      await a.setInputFiles('#ab-file', NUL);
+      await a.waitForSelector('#ab-form', { timeout: 30000 });
+      await a.click('#ab-form button.btn.big');
+      await until(a, 'private book saved', () => [...window.A.S.myBooks.values()].some((x) => /المحدثين/.test(x.title)), null, 30000);
+      check(await a.evaluate(() => [...window.A.S.myBooks.values()].find((x) => /المحدثين/.test(x.title))), 'private');
+      await a.evaluate(() => window.A.R.isOpen() && window.A.R.close(true));
+      require('fs').unlinkSync(NUL);
+    }, ['circle']);
+
     for (const [n, p] of [['A', a], ['A (second browser)', a2], ['B', b]]) {
       if (!p) continue;
       const errs = p.__errors.filter((e) => !/favicon|404 \(Not Found\)|status of 40[03]/.test(e));

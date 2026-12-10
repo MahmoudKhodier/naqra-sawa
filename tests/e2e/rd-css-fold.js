@@ -202,7 +202,17 @@ function loadDom() {
       ELS.push({ tag, id, cls: new Set(cls) });
     }
   }
+  for (const b of BUILT) {
+    const [, tag, cls] = /^(\w+)((?:\.[\w-]+)*)$/.exec(b);
+    ELS.push({ tag, id: '', cls: new Set(cls.split('.').filter(Boolean)) });
+  }
 }
+/* Elements reader.js builds (tag and every class, as written in its templates) in states the snapshot's matrix never
+   opens, so that they count as known elements too (cleanup A4/A5): the cards' insides (looking around, the landscape
+   hint, the focus offer, the end-of-portion question), the keyboard card's rows, a private book's lock, a station's
+   square in the portion bar. */
+const BUILT = ['span.rb-t', 'span.rb-acts', 'span.ro-t', 'button.lnk.ro-never', 'span.rfo-t', 'button.lnk.rfo-never',
+  'span.rd-out-qt', 'div.kb-rows', 'span.rd-lock', 'button.ib.rd-bm.on', 'div.rd-orient.in', 'div.rd-foffer.in', 'i.se', 'i.r.se', 'i.c.se', 'i.c.r.se', 'i.o.se', 'i.c.o.se'];
 /* The reader's root states a selector asks for on the `.rd` compound: classes it needs and classes it forbids
    (`:not(.x)`). `.rd.land …` and `.rd:not(.land) …` never hold together. */
 function rootState(sel) {
@@ -326,6 +336,16 @@ const KNOWN = [
   ['.rd-lookb .lk-g b', '.rd-title .rd-hstrip b', '*', '«أأ»\'s glyph in the dock vs the heading in the title'],
   ['.rd.land .rd-pg span', '.rd-bot .rd-hint > span.h-s', '*', 'the hint is no part of the page box: its spans are the hint\'s children'],
   ['.rd-bot .rd-pg span', '.rd-bot .rd-hint > span', '*', 'the hint is no part of the page box: its spans are the hint\'s children'],
+  // A4, the top bar
+  ['.rd-title b', '.rd-ahead b', '*', 'the book\'s title in the top bar vs the 👀 count\'s number in the dock'],
+  ['.rd-onlyme .ic', '*', '*', '.rd-onlyme is the «ليا بس» line in the note sheet, never part of the reader\'s bars'],
+  ['.rd-pages.ltr .pinb.mg', '*', '*', 'a mark on the page, never part of the reader\'s bars'],
+  // A5, the messages over the page
+  ['.rd.land .rd-focus', '.rd.ui-off .rd-focus', 'inset', 'inset-inline-end against top: two sides, neither sets the other (each top keeps its place)'],
+  ['.rd-prompt .ib', '.rd-bm.on', '*', 'a button in the end-of-portion banner (in the dock) vs the bookmark button in the top bar'],
+  ['.rd-prompt .ib', '.rd-bm[aria-pressed="true"]', '*', 'a button in the end-of-portion banner (in the dock) vs the bookmark button in the top bar'],
+  // A7, the margin marks (no level-4 heading in the snapshot's book, so its DOM can't tell these apart)
+  ['.rd.paged.booky .pill-edge.on', '.rd[data-theme="night"] .hdm .hd-i.l4', '*', 'the lit «وقفت هنا» dot is a button of its own, the heading icon an <i> inside a heading mark'],
 ];
 const sm = (k, s) => k === '*' || k === s;
 const known = (x, y) => KNOWN.find((k) => ((sm(k[0], x.sel) && sm(k[1], y.sel)) || (sm(k[0], y.sel) && sm(k[1], x.sel))) && (k[2] === '*' || k[2] === x.fam));
@@ -385,4 +405,5 @@ function main() {
   console.log(`entries ${A.length} → ${B.length}; dead ${deadA} → ${deadB}; live ${la.length} → ${lb.length}; differences ${bad}; order pairs to look at ${pairs} (${seen - pairs} known)`);
   process.exit(bad || pairs ? 1 : 0);
 }
-main();
+if (require.main === module) main();
+module.exports = { entries, specificity };

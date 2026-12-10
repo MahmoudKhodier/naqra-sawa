@@ -4,8 +4,10 @@
      A circle book's picture: one doc per picture, col 'pics' (S.pics):
        {b, by, at, path, th, w, h, kb, tkb, bg, cap?, pl, pin?, msg?, ch?}
        path = '<circle>/<book>/<uid>/<id>.webp' (or .jpg), th = the same with '_t' (the thumbnail);
-       pl   = {k:'book'} | {k:'p', from, to} | {k:'w', wid, from, to} | {k:'r', from, to, of?: {ch: [id, id]} | {w: [wid, wid]}}
+       pl   = {k:'book'} | {k:'p', from, to, y?} | {k:'w', wid, from, to} | {k:'r', from, to, of?: {ch: [id, id]} | {w: [wid, wid]}}
               (pages frozen when sent: a replan or a renamed chapter never moves it; the label is worked out when drawn).
+              y (pic-line): one page only (from === to), a line on it as a fraction of the page's height (0–1); the
+              reader's 📷 sits by that line. Older apps ignore it and draw the mark at the page's top.
      The message in «المجلس» is the ordinary msgs doc with pics: [id…] (1–10). With no words, text = «📷 صورة» and
        pt: 1: new apps hide that stand-in (old apps print it; a caption lives on the picture only, so old apps and the
        reply notification never show one).
@@ -41,6 +43,8 @@
 
   /* ---------- where a picture is (pl) ---------- */
   Pics.start = (pl) => (!pl || pl.k === 'book' ? 0 : Math.max(0, +pl.from || 0));
+  // the line a one-page place sits at (pl.y, 0–1), else null (the whole page)
+  Pics.lineY = (pl) => (pl && pl.k === 'p' && +pl.from === +pl.to && typeof pl.y === 'number' && pl.y >= 0 && pl.y <= 1 ? pl.y : null);
   const pp = (a, z) => (a === z ? L(`ص ${L.num(a)}`, `p. ${a}`, `ص ${L.num(a)}`) : L(`ص ${L.num(a)}–${L.num(z)}`, `pp. ${a}–${z}`, `ص ${L.num(a)}–${L.num(z)}`));
   Pics.plLabel = (bid, pl) => {
     if (!pl || pl.k === 'book') return L('الكتاب كله', 'The whole book', 'الكتاب كله');
@@ -61,7 +65,7 @@
         if (ia >= 0 && iz >= 0) return ia === iz ? L(`الفصل ${L.num(ia + 1)}`, `Chapter ${ia + 1}`, `الفصل ${L.num(ia + 1)}`) : L(`الفصل ${L.num(ia + 1)}–${L.num(iz + 1)}`, `Chapters ${ia + 1}–${iz + 1}`, `الفصول ${L.num(ia + 1)}–${L.num(iz + 1)}`);
       }
     }
-    return pp(+pl.from, +pl.to);
+    return pp(+pl.from, +pl.to) + (Pics.lineY(pl) != null ? ' ' + L('(عند سطر)', '(at a line)', '(عند سطر)') : '');
   };
   /* Locked for me («من غير حرق»): someone else's, placed past how far I've got — wherever it is drawn (a future
      portion's own «مجلس الورد» too: anyone can open that chip before reaching it). */
@@ -760,6 +764,7 @@
     if (!Pics.canMove(p)) return;
     Pics.placeSheet(p.b, p.ch || (p.pl && p.pl.k === 'w' ? p.pl.wid : ''), p.pl || { k: 'book' }, (pl) => {
       if (JSON.stringify(pl) === JSON.stringify(p.pl || { k: 'book' })) return;
+      if (A.Use) A.Use.hit('pic.move');
       rewrite(p, { pl })
         .then((q) => {
           U.toast(`📍 ${esc(Pics.plLabel(q.b, q.pl))} ✓`);
@@ -772,6 +777,7 @@
   // picture never writes its old place back); unpinned = null
   Pics.pin = (p, done) => {
     if (!Pics.canPin(p)) return Promise.resolve(null);
+    if (A.Use) A.Use.hit('pic.pin'); // pin or unpin
     const pin = p.pin ? null : U.nowIso();
     return D.update(docPath(p), { pin })
       .then(() => Pics.get(p.id) || Object.assign({}, p, { pin }))
@@ -864,7 +870,10 @@
   /* The viewer's ⋯ for one picture; on: {moved(q), deleted(), leave()} */
   const menuOf = (p, on) => {
     const items = [];
-    if (p && p.path) items.push({ ic: 'download', cls: 'pxm-save', t: L('احفظ في الصور', 'Save to Photos', 'احفظ في الصور'), fn: () => Pics.saveToPhotos(p) });
+    if (p && p.path) items.push({ ic: 'download', cls: 'pxm-save', t: L('احفظ في الصور', 'Save to Photos', 'احفظ في الصور'), fn: () => {
+      if (A.Use) A.Use.hit('pic.save');
+      return Pics.saveToPhotos(p);
+    } });
     if (Pics.canMove(p)) items.push({ ic: 'pin', cls: 'pxm-move', t: L('غيّر مكانها', 'Change its place', 'غيّر مكانها'), fn: () => Pics.move(p, (q) => on.moved && on.moved(q)) });
     if (Pics.canPin(p)) items.push({ ic: 'star', cls: 'pxm-pin', t: p.pin ? L('شيل التثبيت', 'Unpin it', 'أزل التثبيت') : L('ثبّتها', 'Pin it', 'ثبّتها'), fn: () => Pics.pin(p, (q) => on.moved && on.moved(q)) });
     // «اقرا الصفحة دي»: the page its place starts on (in the reader on this book: a jump, so «ارجع لمكانك» shows)
@@ -875,11 +884,14 @@
         fn: () => {
           if (on.leave) on.leave();
           const c = A.R.isOpen() ? A.R.current() : null;
+          // pic-line: at its line (as a heading from the contents), not the page's top
+          const y = Pics.lineY(p.pl);
           if (c && c.bookId === p.b) {
             if (A.R.panelAway) A.R.panelAway();
-            A.R.goTo(at);
+            if (y != null && A.R.goToY) A.R.goToY(at, y);
+            else A.R.goTo(at);
           }
-          else A.R.open(p.b, { page: at });
+          else A.R.open(p.b, y != null ? { page: at, y } : { page: at });
         },
       });
     if (Pics.msgOf(p)) items.push({ ic: 'chat', cls: 'pxm-majlis', t: L('روح للمجلس', 'Go to the Majlis', 'اذهب إلى المجلس'), fn: () => (on.leave && on.leave(), Pics.goMajlis(p)) });
@@ -1229,6 +1241,11 @@
     const chs = V.chaptersOf ? V.chaptersOf(book) : [];
     const cw = ws.find((w) => w.id === ch) || G.groupCurrent(book) || null;
     const N = Math.max(1, +book.pages || 1);
+    /* pic-line: a place at a line of one page («ضيف صورة هنا» in the reader's line menu) says so under «صفحة»; the line
+       stays while the page stays the same, «شيل السطر» (or another page) leaves the whole page */
+    let ly = Pics.lineY(cur);
+    const lyP = ly != null ? +cur.from : 0;
+    const lySub = () => (ly != null ? `${pp(lyP, lyP)} • ${L('عند السطر ده', 'At this line', 'عند هذا السطر')}` : '');
     let k = cur.k === 'r' ? (cur.of && cur.of.ch ? 'ch' : 'ww') : cur.k === 'w' ? (cw && cur.wid === cw.id ? 'w' : 'ww') : cur.k;
     // a choice this book can't show (no chapters, one portion or none) falls back to the whole book
     if ((k === 'ww' && ws.length < 2) || (k === 'ch' && !chs.length) || (k === 'w' && !cw) || !['book', 'w', 'p', 'ch', 'ww'].includes(k)) k = 'book';
@@ -1252,12 +1269,12 @@
       <div class="plk-os" role="radiogroup">
       ${opt('book', L('الكتاب كله', 'The whole book', 'الكتاب كله'))}
       ${cw ? opt('w', L('الورد ده', 'This portion', 'هذا الورد'), pp(cw.from, cw.to)) : ''}
-      ${opt('p', L('صفحة', 'A page', 'صفحة'))}
+      ${opt('p', L('صفحة', 'A page', 'صفحة'), lySub())}
       ${chs.length ? opt('ch', L('فصل', 'A chapter', 'فصل')) : ''}
       ${ws.length > 1 ? opt('ww', L('من ورد لورد', 'A few portions', 'من ورد إلى ورد')) : ''}
       </div>
       <div class="plk-pane">
-      ${part('p', `<label class="plk-in">${L('ص', 'p.', 'ص')} <input type="number" id="plk-p" min="1" max="${N}" value="${cur.k === 'p' ? +cur.from : (cw && cw.from) || 1}" inputmode="numeric"></label>`)}
+      ${part('p', `<label class="plk-in">${L('ص', 'p.', 'ص')} <input type="number" id="plk-p" min="1" max="${N}" value="${cur.k === 'p' ? +cur.from : (cw && cw.from) || 1}" inputmode="numeric"></label>${ly != null ? `<p class="plk-ln"><span>📍 ${L('عند السطر ده', 'At this line', 'عند هذا السطر')}</span> <button type="button" class="lnk sm" data-plk-ln>${L('شيل السطر', 'Drop the line', 'أزل السطر')}</button></p>` : ''}`)}
       ${chs.length ? part('ch', `<div class="chips scroll plk-chs">${chs.map((c, j) => `<button type="button" class="chip${c0 >= 0 && j >= c0 && j <= c1 ? ' on' : ''}" data-c="${j}"><span dir="auto">${esc(A.Hd ? A.Hd.short(A.Hd.title(c.c)) : '')}</span> <small aria-label="${pp(c.from, c.to)}">${c.from === c.to ? L.num(c.from) : `${L.num(c.from)}–${L.num(c.to)}`}</small></button>`).join('')}</div>`) : ''}
       ${ws.length > 1 ? part('ww', `<div class="plk-ww"><label>${L('من', 'From', 'من')} <select id="plk-wa">${wOpts(wa0)}</select></label><label>${L('لحد', 'To', 'إلى')} <select id="plk-wb">${wOpts(wb0)}</select></label></div>`) : ''}
       <p class="plk-note" aria-live="polite"></p>
@@ -1269,7 +1286,7 @@
       if (k === 'w' && cw) return portionPl(cw);
       if (k === 'p') {
         const p = Math.round(U.clamp(+body.querySelector('#plk-p').value || 1, 1, N));
-        return { k: 'p', from: p, to: p };
+        return ly != null && p === lyP ? { k: 'p', from: p, to: p, y: ly } : { k: 'p', from: p, to: p };
       }
       if (k === 'ch' && c0 >= 0) {
         const a = chs[c0], z = chs[c1];
@@ -1334,6 +1351,15 @@
             body.querySelectorAll('.plk-chs [data-c]').forEach((x) => x.classList.toggle('on', +x.dataset.c >= c0 && +x.dataset.c <= c1));
             return pick('ch');
           }
+          if (e.target.closest('[data-plk-ln]')) {
+            // the whole page: the line goes (and its words under «صفحة»)
+            ly = null;
+            const ln = body.querySelector('.plk-ln');
+            if (ln) ln.remove();
+            const sub = body.querySelector('.plk-o[data-k="p"] .plk-h small');
+            if (sub) sub.remove();
+            return pick('p');
+          }
           if (e.target.closest('[data-plk-ok]')) {
             const pl = read(body);
             if (!pl) return note(body);
@@ -1342,7 +1368,12 @@
           }
         });
         body.addEventListener('input', (e) => {
-          if (e.target.id === 'plk-p') pick('p');
+          if (e.target.id === 'plk-p') {
+            // another page: the line is that page's no more (back to it: the line again)
+            const off = Math.round(+e.target.value || 0) !== lyP;
+            for (const x of body.querySelectorAll('.plk-ln, .plk-o[data-k="p"] .plk-h small')) x.hidden = off;
+            pick('p');
+          }
           else if (/^plk-w/.test(e.target.id)) pick('ww');
         });
         body.addEventListener('change', (e) => /^plk-w/.test(e.target.id) && pick('ww'));
@@ -1586,6 +1617,7 @@
   V.actions['pics-news'] = (a) => {
     const list = a.dataset.ids.split(',').map((id) => Pics.get(id)).filter((p) => p && !Pics.locked(p));
     const i = list.findIndex((p) => p.id === a.dataset.p);
+    if (list.length && A.Use) A.Use.hit('pic.news');
     if (list.length) Pics.view(list, Math.max(0, i));
   };
   // «الجديد ليك»: a line per person, book and day for pictures others added (not the locked ones)
@@ -1764,6 +1796,7 @@
       U.toast(mine ? L('مش متأكد إن الصورة اتحفظت. افتح «صوري» تاني لما النت يرجع.', "Not sure the picture was saved. Open My pictures again once you're back online.", 'لست متأكدًا من حفظ الصورة. افتح «صوري» مرة أخرى حين يعود الاتصال.') : L('مش متأكد إن الصورة اتحفظت. بص على «الصور» لما النت يرجع.', "Not sure the picture was saved. Check Pictures once you're back online.", 'لست متأكدًا من حفظ الصورة. تحقّق من «الصور» حين يعود الاتصال.'), 'warn');
     else if (stop) U.toast(stop, 'warn');
     if (n && A.Use) A.Use.hit('pic.send');
+    if (n && A.Use) A.Use.hit('pic.add'); // into «الصور» (the tab, the reader's ⋯ / panel), no message
     if (n) U.toast(L(`اتحفظ ${L.count(n, 'picture')} ✓`, `${n === 1 ? 'Picture' : n + ' pictures'} saved ✓`, `حُفظ ${L.count(n, 'picture')} ✓`));
     return n;
   };

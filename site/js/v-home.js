@@ -520,8 +520,11 @@
         ${bookBar(b, ws, null, false)}
       </section>`;
     }
-    const total = w.to - w.from + 1;
-    const seen = G.readIn(b, prog, w.from, w.to, 'said'); // read here or outside the app (round 44)
+    // the portion the card names: mine, or the one holding my place when I started with the circle and read before
+    // its portion (round 59: «الورد ٣» over «كمّل من ص ٢٠», never «الورد ١٠»)
+    const cw = G.cardWird(b, w);
+    const total = cw.to - cw.from + 1;
+    const seen = G.readIn(b, prog, cw.from, cw.to, 'said'); // read here or outside the app (round 44)
     const left = Math.max(0, total - seen);
     // where I am, as inside the book (owner, 2026-12-08): behind, ahead or reading earlier pages, the button goes on
     // from my page and says «كمّل من ص N»; «يلا نقرأ» only for a book I haven't started (G.openFor)
@@ -569,10 +572,10 @@
     // the end would offer the whole book (owner, 2026-12-08; council-faces)
     const pl0 = G.place(b.id, true);
     const myPlace = pl0 && pl0.by === 'hand' ? +pl0.p || 0 : 0;
-    const outPlan = !catchRow && !behind && D.canWrite() && V.outsidePlan && myPlace - 1 >= w.to ? V.outsidePlan(b, w.from, myPlace - 1, prog) : null;
+    const outPlan = !catchRow && !behind && D.canWrite() && V.outsidePlan && myPlace - 1 >= cw.to ? V.outsidePlan(b, cw.from, myPlace - 1, prog) : null;
     // only when one of them wasn't read in the app: a portion read here has its own «خلّصته» (owner, 2026-12-03)
     const outRow = outPlan && outPlan.whole.some((x) => !G.readHere(prog, x))
-      ? `<div class="hrow cu-row ready out-row"><button class="btn jade sm" data-act="mark-out" data-b="${esc(b.id)}" data-x="${w.from}" data-y="${myPlace - 1}">${icon('check')}${V.markWordsLbl(outPlan.whole)}</button></div>`
+      ? `<div class="hrow cu-row ready out-row"><button class="btn jade sm" data-act="mark-out" data-b="${esc(b.id)}" data-x="${cw.from}" data-y="${myPlace - 1}">${icon('check')}${V.markWordsLbl(outPlan.whole)}</button></div>`
       : '';
     // reading from the start at my own pace (or portions from before I joined): when two a day catch the circle up;
     // while the catch-up row shows, that line is in its sheet
@@ -584,14 +587,14 @@
     // whole-book bar and its line come last, a quiet tile at the card's foot, so the button follows the book at once.
     const extra = `${G.gapDay(b) ? `<p class="hi-gap">🔄 ${behind ? L('يوم تعويض: الحق اللي فاتك', 'Catch-up day: catch up', 'يوم تعويض: الحق ما فاتك') : L('يوم تعويض، مفيش ورد جديد', 'Catch-up day, no new portion', 'يوم تعويض، لا ورد جديد')}</p>` : ''}${slowLine ? `<p class="hi-slow">${icon('flag')}<span>${slowLine}</span></p>` : ''}`;
     return `<section class="card wcard hero${behind ? ' behind' : ''}">
-      ${head(`<p class="hi-w"><span>${L(`الورد ${L.num(w.n)} • ص ${L.num(w.from)}–${L.num(w.to)}`, `Portion ${w.n} • p. ${w.from}–${w.to}`)}</span></p>
+      ${head(`<p class="hi-w"><span>${L(`الورد ${L.num(cw.n)} • ص ${L.num(cw.from)}–${L.num(cw.to)}`, `Portion ${cw.n} • p. ${cw.from}–${cw.to}`)}</span></p>
         <p class="hi-sub hi-st">${icon(dueTxt ? 'clock' : 'file')}<span>${dueTxt ? `<b class="due ${st}">${dueTxt}</b>` : sub}</span></p>`)}
       ${extra ? `<div class="hi-meta">${extra}</div>` : ''}
       <div class="hero-acts">
         <button class="btn big cta" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1">${at.cont ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('يلا نقرأ', 'Start reading', 'لنقرأ')}${icon('play', 'flip-rtl')}</button>
       </div>
       <div class="hero-more">
-        ${D.canWrite() ? `<button class="lnk sm hero-done" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}">${icon('check')}<span>${L('خلّصته', 'Done', 'أنهيته')}</span></button>` : ''}
+        ${D.canWrite() ? `<button class="lnk sm hero-done" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(cw.id)}">${icon('check')}<span>${L('خلّصته', 'Done', 'أنهيته')}</span></button>` : ''}
         <button class="lnk sm hero-quick" data-act="read-quick" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1">${icon('clock')}${L(`مستعجل؟ ${L.count(5, 'minute')}`, 'In a hurry? 5 minutes', `مستعجل؟ ${L.count(5, 'minute')}`)}</button>
       </div>
       ${catchRow}${outRow}
@@ -1089,10 +1092,11 @@
     U.toast(sent ? L(`التشجيع وصل لـ${L.count(sent, 'member')} 👏`, `Cheered ${sent} ${sent > 1 ? 'members' : 'member'} 👏`, `وصل التشجيع إلى ${L.count(sent, 'member')} 👏`) : L('اتبعت النهارده خلاص 🙂', 'Already sent today 🙂', 'أرسلته اليوم بالفعل 🙂'));
   };
 
-  /* ---------- a kind landing for a late joiner or someone far behind (round 34) ----------
-     One sheet, two edged tiles: start with the circle at its portion (the earlier ones «قبل ما تنضم», or «فوّتها»
-     for a member who fell behind; grey, no XP) or read from the first one at my own pace (a personal line: when
-     two portions a day catch the circle up). The choice is `prog.from` (G.startOf), so every phone paints it. */
+  /* ---------- a late joiner starts from the first portion at their own pace (round 34; owner, 2026-12-10) ----------
+     Nobody starts a book from its middle: there is no choice to make any more. A late start is «على مهلي»
+     (`prog.from = {k: 'slow', at}`, G.startOf): the earlier portions stay «قبل ما تنضم» until read, and a personal
+     line says when two portions a day catch the circle up. 'join' / 'catch' (start, or go on, with the circle at its
+     portion) are no longer written since 2026-12-10; members who chose them keep them. */
   const joinKey = (bid) => `joinAsk:${(A.P && A.P.circle && A.P.circle() && A.P.circle().id) || ''}:${bid}:${S.me}`;
   V.catchUpLine = (b) => {
     const c = G.catchUpDay(b);
@@ -1101,92 +1105,14 @@
     const when = c.days <= 0 ? L('النهارده', 'today', 'اليوم') : c.days === 1 ? L('بكرة', 'tomorrow', 'غدًا') : c.days < 7 ? L(`يوم ${day}`, `on ${day}`, `يوم ${day}`) : L(`يوم ${L.dayShort(c.d)}`, `on ${L.dayShort(c.d)}`, `يوم ${L.dayShort(c.d)}`);
     return L(`لو قريت ${L.count(c.k, 'wird')} في اليوم هتلحقهم ${when}`, `Read ${c.k} portions a day and you'll catch up ${when}`, `لو قرأت ${L.count(c.k, 'wird')} في اليوم فستلحق بهم ${when}`);
   };
-  /* The offer on Today's behind row: 3 or more portions late since my last choice. */
-  const offerCatch = (b, bh) => {
-    const s = G.startOf(b);
-    const since = s.at ? U.isoKey(s.at) : '';
-    return D.canWrite() && bh.late.filter((w) => !since || w.due >= since).length >= 3;
-  };
-  V.joinSheet = (bid, mode = 'join') => {
-    const b = S.books.get(bid);
-    const grp = b && G.groupCurrent(b);
-    if (!grp || !D.canWrite()) return;
-    U.store.set(joinKey(bid), U.today());
-    const ws = G.wirds(b);
-    const p = D.prog(bid);
-    const done = (p && p.done) || {};
-    const gi = ws.indexOf(grp);
-    const grey = ws.slice(0, gi).filter((w) => !done[w.id]).length; // the ones that would turn grey
-    const first = ws.find((w) => !done[w.id]) || ws[0];
-    const mine = G.myCurrent(b);
-    const isCatch = mode === 'catch';
-    const isBook = mode === 'book'; // «اقرا معاهم» on a book under way: the same choice, and the answer `in` with it
-    const k1 = isCatch ? 'catch' : 'join';
-    const t = `⁨${esc(b.title)}⁩`;
-    // the title asks; the lead only says where the circle is (sheets-r1-1)
-    const lead = isBook
-      ? L(`الحلقة في الورد ${L.num(grp.n)}`, `The circle is on portion ${grp.n}`, `الحلقة في الورد ${L.num(grp.n)}`)
-      : isCatch
-      ? L(`الحلقة في الورد ${L.num(grp.n)}${mine ? ` وإنت في الورد ${L.num(mine.n)}` : ''}`, `The circle is on portion ${grp.n}${mine ? `, you're on ${mine.n}` : ''}`, `الحلقة في الورد ${L.num(grp.n)}${mine ? ` وأنت في الورد ${L.num(mine.n)}` : ''}`)
-      : L(`الحلقة في الورد ${L.num(grp.n)} من «${t}»`, `The circle is on portion ${grp.n} of “${t}”`, `الحلقة في الورد ${L.num(grp.n)} من «${t}»`);
-    const sub1 = isCatch
-      ? L(`${grey ? `${L.count(grey, 'wird')} «فوّتها»، من غير XP` : 'مع الحلقة من هنا'}`, `${grey ? `${L.count(grey, 'wird')} “Skipped”, no XP` : 'With the circle from here'}`, `${grey ? `الأوراد الفائتة (${L.num(grey)}) «تجاوزها»، بلا XP` : 'مع الحلقة من هنا'}`)
-      : L(`${grey ? 'اللي قبله «قبل ما تنضم»، مش متأخر' : 'مع الحلقة من هنا'}`, `${grey ? 'Earlier ones “Before joining”, never late' : 'With the circle from here'}`, `${grey ? 'ما قبله «قبل الانضمام»، لا تأخير' : 'مع الحلقة من هنا'}`);
-    const line = V.catchUpLine(b) || L('الحلقة مستنياك', 'The circle will wait for you', 'الحلقة في انتظارك');
-    const tile = (k, star, title, sub, on) => `<button type="button" class="js-o${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-k="${k}">${star}<span class="js-t"><b>${title}</b><small>${sub}</small></span><i class="js-tick" aria-hidden="true">${icon('check')}</i></button>`;
-    V.sheet({
-      title: isBook ? L(`تقرا ${t} معاهم؟`, `Read “${t}” with them?`, `تقرأ ${t} معهم؟`) : isCatch ? L('نكمّل إزاي؟', 'How shall we go on?', 'كيف نكمل؟') : L('أهلًا بيك في الحلقة 👋', 'Welcome to the circle 👋', 'أهلًا بك في الحلقة 👋'),
-      cls: 'jsheet-s',
-      html: `<div class="jsheet">
-        <p class="js-lead">${lead}</p>
-        <div class="js-opts" role="radiogroup">
-          ${tile(k1, V.star(L.num(grp.n), 'gold'), isCatch ? L('كمّل مع الحلقة من النهارده', 'Go on with the circle from today', 'أكمل مع الحلقة من اليوم') : L(`ابدأ مع الحلقة من الورد ${L.num(grp.n)}`, `Start with the circle at portion ${grp.n}`, `ابدأ مع الحلقة من الورد ${L.num(grp.n)}`), sub1, isCatch)}
-          ${tile('slow', V.star(L.num(first.n), 'lapis'), isCatch ? L('الحق اللي فاتني على مهلي', 'Catch up at my own pace', 'ألحق ما فاتني على مهلي') : L('ابدأ من الأول على مهلي', 'Start from the beginning at my pace', 'ابدأ من الأول على مهلي'), line, !isCatch)}
-        </div>
-        <p class="err-t js-err" role="alert" hidden></p>
-        <div class="row-btns end"><button class="btn big full js-go">${L('يلا بينا', "Let's go", 'هيا بنا')}</button></div>
-      </div>`,
-      onMount: (body, api) => {
-        body.addEventListener('click', async (e) => {
-          const o = e.target.closest('.js-o');
-          if (o) {
-            body.querySelectorAll('.js-o').forEach((x) => {
-              x.classList.toggle('on', x === o);
-              x.setAttribute('aria-checked', String(x === o));
-            });
-            return;
-          }
-          const go = e.target.closest('.js-go');
-          if (!go || go.disabled) return;
-          // joining: «من الأول على مهلي» is ticked (owner, 2026-12-08: nobody should start a book from its middle by default)
-          const k = (body.querySelector('.js-o.on') || {}).dataset.k || (isCatch ? k1 : 'slow');
-          const err = body.querySelector('.js-err');
-          const at = U.nowIso();
-          const data = { from: k === 'slow' ? { k, at } : { k, w: grp.id, n: grp.n, at } };
-          if (isBook) data.in = at; // I joined the book now (G.reads, G.joinDay)
-          // close only once it is saved (as «عدّل الكتاب» does): a failed save keeps the choice here with «جرّب تاني»
-          go.disabled = true;
-          err.hidden = true;
-          try {
-            await D.saveProg(bid, data);
-          } catch (x) {
-            go.disabled = false;
-            err.textContent = L('ماتحفظش. اتأكد من النت وجرّب تاني.', 'Not saved. Check your connection and try again.', 'لم يُحفظ. تأكد من اتصالك وحاول مجددًا.');
-            err.hidden = false;
-            return;
-          }
-          api.close();
-          U.toast(k === 'slow' ? L('تمام! من الأول على راحتك 📖', 'Done! From the start, at your pace 📖', 'تمّ! من البداية على راحتك 📖') : L(`تمام! إنت مع الحلقة من الورد ${L.num(grp.n)} 🎉`, `Done! You're with the circle from portion ${grp.n} 🎉`, `تمّ! أنت مع الحلقة من الورد ${L.num(grp.n)} 🎉`));
-        });
-      },
-    });
-  };
-  V.actions['join-sheet'] = (a) => V.joinSheet(a.dataset.b, a.dataset.m);
-  /* Shown by itself once (per phone and book) to a member who joined while the book was under way and hasn't chosen
-     or finished a portion yet: on Today, never over another sheet or the open book. */
-  const wantsJoinSheet = (b) => {
+  /* Saved by itself, once (per phone and book), for a member who joined while the book was under way and hasn't
+     chosen or finished a portion yet: on Today, never while a sheet or the book is open (where the join sheet used to
+     come), and only on a fresh copy online (saveProg writes the whole progress doc). Done only once it is saved; a
+     failed save is tried again on a later render or when the connection is back. Once saved, the welcome sheet
+     (V.welcomeSheet, bookjoin.js) says so, its button only closing it. */
+  const wantsSlowStart = (b) => {
     if (!b || !D.canWrite() || !D.joined() || U.store.get(joinKey(b.id), '')) return false;
-    // only a book I read; a book I joined by hand («اقرا معاهم», `in` = the time) was already chosen there
+    // only a book I read; a book I joined by hand («اقرا معاهم», `in` = the time) got its start there
     if (!G.reads(b)) return false;
     const p = D.prog(b.id);
     if (p && typeof p.in === 'string') return false;
@@ -1197,16 +1123,30 @@
     return G.joinDay(b) > ws[0].start; // joined after the plan began
   };
   let joinT = 0;
-  V.after.push(() => {
-    if (V.state.route !== 'home' || joinT) return;
-    const b = [...S.books.values()].find((x) => (x.status || 'reading') === 'reading' && wantsJoinSheet(x));
+  let joinSaving = false;
+  const slowStartSoon = () => {
+    if (V.state.route !== 'home' || joinT || joinSaving) return;
+    const b = [...S.books.values()].find((x) => (x.status || 'reading') === 'reading' && wantsSlowStart(x));
     if (!b) return;
-    joinT = setTimeout(() => {
+    joinT = setTimeout(async () => {
       joinT = 0;
-      if (V.state.route !== 'home' || V.sheets.length || (A.R && A.R.isOpen && A.R.isOpen()) || !wantsJoinSheet(b)) return;
-      V.joinSheet(b.id, 'join');
+      if (V.state.route !== 'home' || V.sheets.length || (A.R && A.R.isOpen && A.R.isOpen()) || !wantsSlowStart(b)) return;
+      if (!D.fresh() || navigator.onLine === false || joinSaving) return;
+      joinSaving = true;
+      try {
+        await D.saveProg(b.id, { from: { k: 'slow', at: U.nowIso() } });
+        U.store.set(joinKey(b.id), U.today());
+        // then the welcome (owner's pick «ج», 2026-12-10): saved already, so its button only closes it
+        if (V.welcomeSheet && V.state.route === 'home' && !V.sheets.length && !(A.R && A.R.isOpen && A.R.isOpen())) V.welcomeSheet(b);
+      } catch (e) {
+        // not saved: a later render, or the connection back, tries again
+      } finally {
+        joinSaving = false;
+      }
     }, 1200);
-  });
+  };
+  V.after.push(slowStartSoon);
+  window.addEventListener('online', () => setTimeout(slowStartSoon, 1500));
 
 
   /* Under the main card: today's quests as one quiet row («مهام النهارده ٢ من ٣», a step per quest towards the
@@ -1252,9 +1192,10 @@
     const first = bh.late[0];
     const prog = D.prog(b.id);
     const startAt = G.openFor(b, { w: first, mode: 'portion', inTo: false }).p;
-    const past = startAt > first.to; // my place is already past it: go on from there
+    // my place is already past it, or well before it in a book I started (round 59): go on from there
+    const past = startAt > first.to || startAt < first.from;
     // what left the Today card lives here: the whole catch-up (pages and time), when two a day catch up, the small
-    // step for today with its button, and «كمّل مع الحلقة من النهارده»
+    // step for today with its button
     const t = G.timeText(G.minutesFor(bh.pages));
     const ten = Math.min(10, bh.pages);
     const line = V.catchUpLine(b);
@@ -1277,7 +1218,6 @@
         <ul class="cu-opts">${opts.map((o) => `<li><b>${o.d === 7 ? L('أسبوع', 'A week') : o.d === 14 ? L('أسبوعين', 'Two weeks') : L.count(o.d, 'day')}</b><span>${L(`~${L.count(o.n, 'page')} في اليوم`, `~${o.n} pages a day`)}</span></li>`).join('')}</ul>
         <div class="cu-step"><span>${icon('bolt')}${L(`اقرا ${L.count(ten, 'page')} بس النهارده`, `Just ${ten} pages today`, `اقرأ ${L.count(ten, 'page')} فقط اليوم`)}</span><button class="btn ghost sm" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1" data-close>${icon('play', 'flip-rtl')}${L('يلا', 'Go', 'هيا')}</button></div>
         <div class="cu-btns">
-          ${offerCatch(b, bh) ? `<button class="btn ghost full cu-with" data-act="join-sheet" data-m="catch" data-b="${esc(b.id)}" data-close>${icon('users')}${L('كمّل مع الحلقة من النهارده', 'Go on with the circle from today', 'أكمل مع الحلقة من اليوم')}</button>` : ''}
           <button class="btn big full" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1" data-close>${icon('play', 'flip-rtl')}${past ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L(`ابدأ من الورد ${L.num(first.n)}`, `Start with portion ${first.n}`, `ابدأ من الورد ${L.num(first.n)}`)}</button>
         </div>
         <details class="cu-mark"><summary>${L('قريتهم برّه التطبيق؟', 'Read them elsewhere?', 'قرأتها خارج التطبيق؟')}</summary>

@@ -585,6 +585,13 @@ async function pickOpt(p, act, v) {
       await p.evaluate(() => window.A.R._moveTip());
       await p.$eval(sel, (e) => e.scrollIntoView({ block: 'center' }));
       await p.waitForSelector('#rd-mvtip.in', { timeout: 6000 });
+      // the tip may show while the page still settles from the scroll: give it a moment to sit by its pin
+      await p
+        .waitForFunction((s) => {
+          const t = document.querySelector('#rd-mvtip').getBoundingClientRect();
+          return [...document.querySelectorAll(s)].some((e) => { const r = e.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - (t.left + t.width / 2), r.top + r.height / 2 - (t.top + t.height / 2)) < t.height + 60; });
+        }, sel, { timeout: 3000, polling: 100 })
+        .catch(() => {});
       const m = await p.evaluate((s) => {
         const tip = document.querySelector('#rd-mvtip'), t = tip.getBoundingClientRect();
         const near = [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect()).map((r) => Math.hypot(r.left + r.width / 2 - (t.left + t.width / 2), r.top + r.height / 2 - (t.top + t.height / 2)));

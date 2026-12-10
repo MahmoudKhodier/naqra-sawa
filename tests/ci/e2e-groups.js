@@ -16,7 +16,7 @@ const path = require('path');
 const TIMES = {
   chat: 220, 'where-suspects': 220, spread: 205, reader: 176, 'wide-tools': 174, notes: 161, 'turn-btns': 146,
   pics: 135, 'pics-tab': 113, 'wide-keys': 106, goals: 102, 'home-books': 95, notebook: 92, ink: 88,
-  'ink-share': 88, voice: 82, play: 79, 'place-keep': 79, 'place-heal': 40, 'wide-size': 74, 'ink-ui': 73, focus: 71,
+  'ink-share': 88, voice: 82, play: 79, 'place-keep': 79, 'place-heal': 40, 'open-late': 300, 'wide-size': 74, 'ink-ui': 73, focus: 71,
   'where-sheets': 70, 'quests-safe': 70, 'book-join': 68, shift: 67, heads: 63, 'wide-panel': 62, markback: 62,
   range: 57, 'ink-tools': 53, planedit: 51, session: 50, smoke: 47, shelf: 45, 'ink-others': 44, outside: 40,
   private: 39, 'invite-book': 39, joiner: 36, library: 34, ui: 34, native: 32, together: 31, autodone: 31,

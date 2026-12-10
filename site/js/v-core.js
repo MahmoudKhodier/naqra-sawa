@@ -201,6 +201,16 @@
 
   /* Where back goes: the screens you came through (not just «اليوم»). */
   V.trail = [];
+  /* The usage counter's key for the part of a screen shown (usage.js): the circle's tab, a book page's tab (an old
+     «talk» / «people» tab shows the portions), a settings page, a shelf's tab. '' = none. */
+  const subView = (route, o) => {
+    if (route === 'circle') return 'ci.' + (['news', 'chat', 'board', 'members'].includes(o.seg) ? o.seg : 'news');
+    if (/^book-/.test(route)) return 'bk.' + (o.tab === 'notes' || o.tab === 'pics' ? o.tab : 'plan');
+    if (route === 'settings') return o.g ? 'set.' + o.g : '';
+    if (route === 'shelf') return 'sh.' + (['read', 'reading', 'want', 'dnf'].includes(o.st) ? o.st : 'read');
+    return '';
+  };
+  V.subView = subView;
   V.go = (route, opts = {}, back) => {
     // an old way to a screen that moved (the book page's chat → «المجلس», majlis.js) goes to its new place
     if (V.routeFix && V.routeFix(route, opts)) return;
@@ -212,6 +222,9 @@
     V.state = { route, opts };
     // the usage counter (usage.js): a main screen reached by moving to it (not back, not a re-draw); the notebook
     if (!back && A.Use && (!prev || prev.route !== route)) A.Use.hit(route === 'quotes' ? 'nb.open' : 'go.' + route);
+    // … and the part of it shown (a circle or book tab, a settings page, a shelf tab), when that changes
+    const part = subView(route, opts);
+    if (!back && A.Use && part && (!prev || prev.route !== route || subView(prev.route, prev.opts || {}) !== part)) A.Use.hit(part);
     setHash('#' + route);
     V.render(true);
     const sc = document.getElementById('screen');
@@ -232,6 +245,48 @@
     if (prev) return V.go(prev.route, prev.opts, true), true;
     if (V.state.route !== 'home') return V.go('home', {}, true), true;
     return false;
+  };
+  /* A «‹ back» pill that names the screen it goes back to (back-where, 2026-12-10): the last screen in V.trail that is
+     not this one (the same route and person: a book page's own tabs are skipped), at its options (a tab, a segment),
+     the way back does. Nothing known before it (a link, an invite, a fresh start on this route): the fixed screen
+     `fall`, as before. */
+  const sameScreen = (t, cur) => t.route === cur.route && (t.opts || {}).uid === (cur.opts || {}).uid;
+  const backIndex = () => {
+    for (let i = V.trail.length - 1; i >= 0; i--) if (!sameScreen(V.trail[i], V.state)) return i;
+    return -1;
+  };
+  V.screenName = (st) => {
+    const r = st.route || '';
+    const uid = (st.opts || {}).uid;
+    if (r === 'me' && uid && uid !== S.me) return D.name(uid);
+    if (r.startsWith('book-')) {
+      const b = D.book(r.slice(5)); // a private book too
+      if (b) return b.title;
+    }
+    return (
+      {
+        home: L('اليوم', 'Today'),
+        books: L('كتبنا', 'Our books'),
+        circle: L('الحلقة', 'Circle'),
+        shelf: L('مكتبتي', 'My shelf'),
+        me: L('أنا', 'Me'),
+        settings: L('الإعدادات', 'Settings', 'الإعدادات'),
+        quotes: L('الدفتر', 'Notebook', 'الدفتر'),
+      }[r] || L('رجوع', 'Back') // a screen with no name of its own (a book that is gone)
+    );
+  };
+  // asBack: the fixed screen is reached as a step back (the notebook's «أنا»), not as a new screen (the book's «كتبنا»)
+  V.backPill = (fall, asBack) => {
+    const i = backIndex();
+    const name = V.screenName(i >= 0 ? V.trail[i] : { route: fall, opts: {} });
+    return `<button class="back" data-act="back-to" data-fall="${fall}"${asBack ? ' data-fb="1"' : ''}>${icon('back', 'flip')}<span dir="auto">${esc(name)}</span></button>`;
+  };
+  V.backTo = (fall, asBack) => {
+    const i = backIndex();
+    if (i < 0) return V.go(fall, {}, !!asBack);
+    const t = V.trail[i];
+    V.trail.length = i;
+    V.go(t.route, t.opts, true);
   };
   /* In the browser (not the app), the phone's back gesture moves through history: give each sheet and the open
      book a history step of its own, so back closes them instead of leaving the screen. */
@@ -1328,7 +1383,7 @@
       marking.set(bookId, Date.now());
     }
     placeToMark(bookId, w.to);
-    if (join) V.joinedToast(book);
+    if (join) V.joinedAfterMark(book, join); // the toast: with the circle, or (past the first portion) at my pace
     const outside = G.outMark(D.prog(bookId), wid); // part of it read outside the app: +20 only (round 44)
     const onTime = !outside && U.today() <= w.due;
     if (outside) someoneFirst = true; // no «first» line either
@@ -1392,7 +1447,7 @@
       });
       return Object.assign(o, join);
     });
-    if (join) V.joinedToast(book);
+    if (join) V.joinedAfterMark(book, join); // the toast: with the circle, or (past the first portion) at my pace
     if (!ws.length) return; // all of them were marked meanwhile (another device, a second tap)
     placeToMark(bookId, Math.max(...ws.map((w) => w.to)));
     U.confetti(1.3);
@@ -1571,7 +1626,7 @@
     } finally {
       marking.set(bookId, Date.now());
     }
-    if (join) V.joinedToast(book);
+    if (join) V.joinedAfterMark(book, join); // the toast: with the circle, or (past the first portion) at my pace
     if (snap) {
       for (const [k, x] of outUndos) if (Date.now() - x.at > 60000) outUndos.delete(k);
       outUndos.set(t, Object.assign({ bookId, day, t, at: Date.now() }, snap));
@@ -1978,6 +2033,7 @@
   V.actions['out-undo'] = (a) => V.outUndo(a); // «رجّعها» after «وقفت هنا» marked the pages before it
   V.actions['hud-sheet'] = () => V.hudSheet();
   V.actions['cover-big'] = (a) => V.coverBig(a.querySelector('.cover'));
+  V.actions['back-to'] = (a) => V.backTo(a.dataset.fall || 'books', !!a.dataset.fb); // V.backPill
   V.actions['pick-open'] = (a) => {
     const act = a.dataset.pk, cur = a.dataset.cur;
     let opts = [];
