@@ -5767,6 +5767,11 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 .hd-cov .hd-cr.l2 { padding-inline-start: 16px; }
 .hd-cov .hd-cr.l3 { padding-inline-start: 30px; }
 .hd-cov .hd-cr.l4 { padding-inline-start: 44px; }
+/* book-r4-3 (judges, neon): the «خلّصوه من الحلقة» line has its track the tile's width (the tile's own ink, faint), so
+   a short line reads as a share, not a stray dot; on the gold today tile the line is white like on a green one (the
+   deep jade on gold was muddy) */
+.wcal .wc-c:has(> .wc-f)::before { content: ''; position: absolute; bottom: 4px; inset-inline: 6px; height: 4px; border-radius: 2px; background: currentColor; opacity: .2; }
+.wcal .wc-c.cur .wc-f { background: #fff; box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold-ink) 35%, transparent); }
 /* book-r2-4: «مفيش خطة لسه» in an outlined card under the tabs (no shadow: the book's card above keeps it), a soft gold star */
 .plan-none { padding: 0; }
 .plan-none > .empty { padding: 24px 16px; }
