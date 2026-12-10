@@ -263,7 +263,10 @@
     // Where reading goes on: «وقفت هنا» (unless you read further on another device), else the last page read (G.place).
     const place = G.place(bookId, true); // «وقفت هنا» as saved: its line on the page
     const last = (prog && prog.last) || U.store.get('last:' + bookId, 1) || 1;
-    let front = U.clamp(G.place(bookId).p | 0, 1, N0);
+    const here0 = G.place(bookId);
+    let front = U.clamp(here0.p | 0, 1, N0);
+    // a place put by hand holding against a `last` more than 2 pages past it (flush: `down`)
+    const dragged = here0.by === 'hand' && ((prog && prog.last) || 0) > here0.p + 2 ? { at: here0.at || '', t: Date.parse(here0.at || '') || 0 } : null;
     // «كمّل من ص ١١» is the page you were on; «وقفت هنا» may be on the one next to it (the line a third down the
     // screen): open at the line, unless a note or a mark on that page is what's being opened
     if (opts.page && !opts.flash && place && place.p && opts.page === last && Math.abs(opts.page - place.p) <= 1 && Math.abs(front - place.p) <= 1) opts = Object.assign({}, opts, { page: place.p });
@@ -307,6 +310,7 @@
       base, readAt: 0, handAt: opts.read ? Date.now() : 0,
       // `last` as this session last knew it (opened, then saved by it): lower later = moved back on another device
       lastKnown: (prog && prog.last) || 0,
+      dragged, // {at, t} of that place by hand, until `last` came down to where I read
       // I moved my place myself («وقفت هنا», «كمّل من هنا», «شيل من المقروء»): the next save of `last` and of the place
       // may go back; each is used up once saved (a newer place from another device is never pulled back after)
       moved: null, // {last, place}
@@ -2660,9 +2664,9 @@
       // picture), but not over pages a long scroll or a jump runs through
       if (t >= 2 && prev > st.front) {
         st.front = prev;
-        // this phone's `last` (G.place's fallback before anything is saved) only once I read or moved my place
-        // myself this session: a skim never writes it (round 59)
-        if (acted()) U.store.set('last:' + st.bookId, prev);
+        // this phone's `last` (G.place's fallback before anything is saved) only once a page counted after my
+        // last hand move this session: a skim never writes it, after «وقفت هنا» neither (round 59)
+        if (st.readAt > (st.handAt || 0)) U.store.set('last:' + st.bookId, prev);
       }
       if (st.spread) passOn(prev, p, t);
     }
@@ -2775,11 +2779,21 @@
     // never back over a newer place (another phone left open on an older page, a session opened before a jump
     // ahead): a page before the saved `last` is written only when I moved there myself (round 44)
     const moved = !!(st.moved && st.moved.last);
+    // my hand moved my place and no page counted since: `last` goes to the page my hand put it on, not to a page
+    // skimmed to after it (round 59 review)
+    const handP = moved && st.moved.p && !(st.readAt > (st.handAt || 0)) ? st.moved.p : 0;
+    // the book opened on a place put by hand that holds against a `last` more than 2 pages past it (dragged there
+    // before the update, an older app, a close that never saved): once a page counts, `last` comes down to where I
+    // read, as a hand move does, unless reading moved it on after that place elsewhere (round 59 review)
+    const down = !moved && !keepLast && !!st.dragged && st.readAt > st.dragged.t && !backElsewhere();
     // `last` goes forward only by reading (a page counted this session) or by my own hand, never by a page only
     // opened, skimmed or sat on (round 59, owner 2026-12-10: the 30 s on portion 10 that wrote `last` there); and
     // not over a place put by hand after that (on another phone, while this one stayed open): the pages still count
-    const held = !keepLast && !moved && st.front > prog0(bookId) && (!acted(placeOf(bookId)) || backElsewhere());
-    const cur = keepLast || held ? prog0(bookId) : !moved && prog && prog.last > st.front ? prog.last : st.front;
+    const held = !keepLast && !moved && !down && st.front > prog0(bookId) && (!acted(placeOf(bookId)) || backElsewhere());
+    const cur = keepLast || held ? prog0(bookId) : moved ? handP || st.front : !down && prog && prog.last > st.front ? prog.last : st.front;
+    const dragAt = down ? st.dragged.at : '';
+    // a hand move forward: `last` grew at the place's own time (its `lastAt` never beats that place)
+    const handStamp = moved && st.moved.at ? { lastAt: st.moved.at } : {};
     const fresh = pages.filter((p) => !(prog && U.rangesHas(prog.seen, p)));
     const secs = st.secsPending >= 30 ? st.secsPending : 0;
     if (secs) st.secsPending = 0;
@@ -2794,15 +2808,24 @@
     if (fresh.length && A.V && A.V.readNow) A.V.readNow(bookId, fresh); // read on this phone now (V.autoDone)
     let progSaved = false;
     try {
-      if (fresh.length || (!held && (!prog || prog.last !== cur))) await D.saveProg(bookId, (c) => ({ seen: U.rangesAdd(c.seen, fresh), last: !moved && (c.last || 0) > cur ? c.last : cur }));
+      if (fresh.length || (!held && (!prog || prog.last !== cur))) {
+        await D.saveProg(bookId, (c) => {
+          // down: brought down to where I read, unless `last` moved on after the place by hand meanwhile
+          const lst = moved ? cur : down ? (String(c.lastAt || '') > dragAt ? Math.max(c.last || 0, cur) : cur) : (c.last || 0) > cur ? c.last : cur;
+          return Object.assign({ seen: U.rangesAdd(c.seen, fresh), last: lst }, handStamp);
+        });
+      }
       progSaved = true;
       if (!held && st && st.bookId === bookId) st.lastKnown = cur; // what this session put there
+      if (down && st && st.bookId === bookId) st.dragged = null; // used up: `last` is where I read now
       if (moved && st && st.moved) st.moved = Object.assign({}, st.moved, { last: false }); // used up
       if (fresh.length || secs) await D.addPagesToday(fresh.length, secs);
       D.flushOutbox(); // and anything left from an earlier time offline
     } catch (e) {
       // Offline or a failed save: the pages wait on this device (also after closing the book) for the next save.
-      D.outboxAdd(Object.assign({ b: bookId, seen: progSaved ? [] : fresh, last: progSaved ? 0 : cur, n: fresh.length, secs }, moved && !progSaved ? { mv: 1 } : {}));
+      // brought down (down) goes as a move too: sent as it is, not the furthest
+      D.outboxAdd(Object.assign({ b: bookId, seen: progSaved ? [] : fresh, last: progSaved ? 0 : cur, n: fresh.length, secs }, (moved || down) && !progSaved ? { mv: 1 } : {}));
+      if (down && !progSaved && st && st.bookId === bookId) st.dragged = null; // it waits in the outbox as a move
       if (st) st.lastSaved = 0;
     }
     for (const p of fresh) saving.delete(p);
@@ -3949,13 +3972,14 @@
      looking around, or you put the line yourself on this page. */
   const prog0 = (id) => (D.prog(id) || {}).last || 0;
   /* I read (a page counted, `st.readAt`) or moved my place by hand (`st.handAt`) this session — and, for `pl` a
-     place put by hand (here or on another phone), at or after it was put. The one test that lets `last` (flush) and
-     the place (savePlace) go on (round 59: a phone left open must not pull back over a newer place put by hand
-     elsewhere unless it counted pages after it). */
+     place put by hand (here or on another phone), after it was put (strictly: my own «وقفت هنا» has `handAt` = its
+     `at`, so only a page counted after it acts; a peek or a skim right after it never replaces it). The one test
+     that lets `last` (flush) and the place (savePlace) go on (round 59: a phone left open must not pull back over a
+     newer place put by hand elsewhere unless it counted pages after it). */
   function acted(pl) {
     const t = st ? Math.max(st.readAt || 0, st.handAt || 0) : 0;
     if (!t) return false;
-    return !(pl && (pl.manual || pl.hand)) || t >= (Date.parse(pl.at || '') || 0);
+    return !(pl && (pl.manual || pl.hand)) || t > (Date.parse(pl.at || '') || 0);
   }
   /* `last` went back below what this session last knew, written after I last read or moved my place here: another
      device moved it back by hand («وقفت هنا» there). Its place lives in another doc and may reach this phone later
@@ -4030,7 +4054,8 @@
     st.front = p;
     const at = U.nowIso();
     st.handAt = Date.parse(at); // my own hand, now: `last` and the place may follow (round 59)
-    st.moved = { last: true, place: false }; // the place is saved right here
+    st.moved = { last: true, place: false, p, at }; // the place is saved right here; `last` goes to p (flush)
+    st.dragged = null; // my hand moved it: `last` follows it anyway
     U.store.set('last:' + st.bookId, p);
     if (st.browsing) {
       st.browsing = false;
@@ -4147,7 +4172,8 @@
     st.front = st.cur;
     const at = U.nowIso();
     st.handAt = Date.parse(at); // my own hand, now: `last` and the place may follow (round 59)
-    st.moved = { last: true, place: false }; // the place is saved right here
+    st.moved = { last: true, place: false, p: st.cur, at }; // the place is saved right here; `last` goes to it (flush)
+    st.dragged = null;
     U.store.set('last:' + st.bookId, st.cur);
     st.browsing = false;
     st.dwell.delete(st.cur);
@@ -4166,7 +4192,7 @@
         <span class="rb-acts"><button class="btn sm ghost" data-act="browse-back">${U.icon('back', 'flip')}${L(`ارجع لمكانك (ص ${L.num(st.front)})`, `Back to p. ${st.front}`, `عُد إلى مكانك (ص ${L.num(st.front)})`)}</button>
         <button class="btn sm" data-act="browse-here">${U.icon('play', 'flip-rtl')}${L('كمّل من هنا', 'Read from here', 'تابِع من هنا')}</button></span>`;
   }
-  R._state = () => st && { front: st.front, browsing: st.browsing, cur: st.cur, place: placeOf(st.bookId), pending: st.pending, dwell: Object.fromEntries(st.dwell), spread: { pages: onScreen(), both: !!st.spread && !!st.both, rows: rows(), slot: st.spread ? slotOf(st.cur) : null, way: st.way } };
+  R._state = () => st && { front: st.front, browsing: st.browsing, readAt: st.readAt, handAt: st.handAt, lastKnown: st.lastKnown, back: backElsewhere(), cur: st.cur, place: placeOf(st.bookId), pending: st.pending, dwell: Object.fromEntries(st.dwell), spread: { pages: onScreen(), both: !!st.spread && !!st.both, rows: rows(), slot: st.spread ? slotOf(st.cur) : null, way: st.way } };
 
   /* ---------- bookmarks ---------- */
   function toggleBookmark(p = st.cur) {

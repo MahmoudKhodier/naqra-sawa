@@ -519,7 +519,8 @@
       const body = Object.assign({}, cur, p, { b: bookId, u: S.me, updatedAt: U.nowIso() });
       // `last` moved forward: when (round 59). `updatedAt` changes on every write (a mark, «وقفت هنا», a day's
       // seconds); G.place asks whether reading moved past a place put by hand after it was put. The reader moves
-      // `last` forward only by reading or my hand; older apps don't write it (their `last` never beats a hand place).
+      // `last` forward only by reading or my hand; older apps don't write it (their `last` alone never moves a hand
+      // place; they still write the place itself).
       // Reading sent from the outbox carries the time it was read (`patch.lastAt`), not the time it was sent.
       const lastAt = (+body.last || 0) > (+cur.last || 0) ? (p.lastAt && p.lastAt < body.updatedAt ? p.lastAt : body.updatedAt) : cur.lastAt;
       if (lastAt) body.lastAt = lastAt;
@@ -563,7 +564,7 @@
         for (const p of e.seen || []) if (!m.seen.includes(p)) m.seen.push(p);
         m.last = e.mv && e.last ? e.last : Math.max(m.last || 0, e.last || 0); // a move by hand: as it is
         if (e.mv) m.mv = 1;
-        if (e.at) m.at = e.at; // the newest reading in it
+        if (e.at && ((e.seen && e.seen.length) || e.last)) m.at = e.at; // the newest reading in it (not a time-only save)
         m.n = (m.n || 0) + (e.n || 0);
         m.secs = (m.secs || 0) + (e.secs || 0);
       }
@@ -580,7 +581,9 @@
     const at = noPages(e) ? list.findIndex((x, i) => i > 0 && x.b === e.b && x.day === day && noPages(x)) : -1;
     if (at > 0) {
       const m = list.splice(at, 1)[0];
+      const kept = !e.last && !!m.last; // the place kept is the older entry's: so is its time
       e = Object.assign({}, e, { secs: (m.secs || 0) + (e.secs || 0), last: e.last || m.last || 0 });
+      if (kept && m.at) e.at = m.at;
       if (e.mv || (!e.last && m.mv)) e.mv = 1;
       else delete e.mv;
     }
