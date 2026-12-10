@@ -6648,6 +6648,13 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 /* settings-r4-1: «احفظ» while the name is the saved one: the card's white surface (the beige matched the name box and
    read as a second field), its edge, no lip, the words at ~55% ink; the blue button with the lip once the name differs */
 :root .settings-page .set-account .set-save.off:not(.done), :root:not([data-theme="light"]) .settings-page .set-account .set-save.off:not(.done) { background: var(--card); color: color-mix(in srgb, var(--ink) 55%, var(--card)); }
+/* settings-r4-2: the name box's pencil sits at the end of the interface's line (the right in English, the left in
+   Arabic), whatever the name's own direction (it stayed on the left in English); the room for it is on that same
+   physical side, so a name written either way never runs under it */
+:root[dir="ltr"] .settings-page .set-account .set-nick-ic { inset-inline: auto; left: auto; right: 12px; }
+:root[dir="rtl"] .settings-page .set-account .set-nick-ic { inset-inline: auto; right: auto; left: 12px; }
+:root[dir="ltr"] .settings-page .set-account .set-nick input { padding-left: .8em; padding-right: 38px; }
+:root[dir="rtl"] .settings-page .set-account .set-nick input { padding-right: .8em; padding-left: 38px; }
 </style>
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="ink.css">
