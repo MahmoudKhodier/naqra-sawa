@@ -5641,6 +5641,10 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
    (15px/600, the second ink), so the two rows don't read as two equal titles */
 .wsheet .hd-cov .hd-cr.l1 .t { font-size: var(--fs-lg); font-weight: 700; }
 .wsheet .hd-cov .hd-cr:is(.l2, .l3, .l4) .t { font-size: var(--fs-body); font-weight: 600; color: var(--ink2); }
+/* book-r3-4 (round 3, judges): the chapter weighed like the sheet's title «الورد ٥»: 15px/600 in ink, a section under
+   it 14px/600 in the second ink */
+.wsheet .hd-cov .hd-cr.l1 .t { font-size: var(--fs-body); font-weight: 600; }
+.wsheet .hd-cov .hd-cr:is(.l2, .l3, .l4) .t { font-size: var(--fs-sm); }
 /* book-r7-4: the list's faces sit 8px after the pages they finished, with a small green ✓ before them («خلّصوه»), not
    in a column of their own in the middle of the row */
 /* book-r7-5: the now card is one line in every view: its pages, then (in the list) what is left of it, quiet */
@@ -5657,7 +5661,9 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 .bookpage .bp-warn .ic { color: var(--lapis); }
 /* book-r2-8: in a portion's sheet «اعمل الأحد، ١٥ نوفمبر إجازة 🌴» runs the column's width, 48px like «عدّل الخطة» above
    it (it was a narrower centred pill that broke the column's edges) */
-.ws-s .off-row > .btn { flex: 1; min-height: 48px; border-radius: 14px; }
+/* book-r3-4 (round 3, judges): the full-width button read as the sheet's main action; it is a centred pill as wide as
+   its words, 44px, with its edge and the lip (a rare action under «عدّل الخطة») */
+.ws-s .off-row > .btn { flex: none; max-width: 100%; min-height: 44px; padding-inline: 18px; border-radius: 99px; box-shadow: var(--lip); white-space: normal; }
 /* book-r2-11: on today's gold tile the «خلّصوه من الحلقة» line is a deep jade with a light rim (the jade was about
    1.7:1 on the gold); on a late (red) tile it is white, as on a done one */
 .wcal .wc-c.cur .wc-f { background: color-mix(in srgb, var(--jade) 62%, #000); box-shadow: 0 0 0 1px rgb(255 255 255 / .55); }
