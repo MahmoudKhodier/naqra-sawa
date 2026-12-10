@@ -5772,6 +5772,11 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
    deep jade on gold was muddy) */
 .wcal .wc-c:has(> .wc-f)::before { content: ''; position: absolute; bottom: 4px; inset-inline: 6px; height: 4px; border-radius: 2px; background: currentColor; opacity: .2; }
 .wcal .wc-c.cur .wc-f { background: #fff; box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold-ink) 35%, transparent); }
+/* book-r4-5 (judges, neon): «ابعت نسخة»: the four format tiles and the «مين وإيه؟» row are things to press: the pressed
+   lip under each (lapis under the chosen tile), edges and coloured icons kept */
+.ex-fmt { box-shadow: 0 3px 0 var(--line); }
+.ex-fmt.on { box-shadow: 0 3px 0 color-mix(in srgb, var(--lapis) 55%, var(--line)); }
+.ex-more { box-shadow: var(--lip); }
 /* book-r2-4: «مفيش خطة لسه» in an outlined card under the tabs (no shadow: the book's card above keeps it), a soft gold star */
 .plan-none { padding: 0; }
 .plan-none > .empty { padding: 24px 16px; }
