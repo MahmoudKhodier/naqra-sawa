@@ -773,7 +773,7 @@
       ${navigator.vibrate ? `<div class="set-row"><span>${icon('vibrate')}${L('اهتزاز خفيف', 'Light vibration', 'اهتزاز خفيف')}</span><label class="switch"><input type="checkbox" id="set-haptics" ${U.store.get('haptics', true) ? 'checked' : ''}><i></i></label></div>` : ''}
       ${readingSettings()}
       ${V.extraSettings ? V.extraSettings() : ''}
-      ${A.Use ? `<div class="set-row"><span>${icon('hash')}${V.setName(L('ساعدنا نحسّن التطبيق', 'Help improve the app', 'ساعدنا في تحسين التطبيق'), 'usage')}</span><label class="switch"><input type="checkbox" id="set-usage" ${A.Use.on() ? 'checked' : ''}><i></i></label></div>` : ''}
+      ${A.Use ? `<div class="set-row"><span>${icon('sparkle')}${V.setName(L('ساعدنا نحسّن التطبيق', 'Help improve the app', 'ساعدنا في تحسين التطبيق'), 'usage')}</span><label class="switch"><input type="checkbox" id="set-usage" ${A.Use.on() ? 'checked' : ''}><i></i></label></div>` : ''}
     </section>`;
     // Group extension rows here too: their controls and event hooks stay with the original row.
     const page = document.createElement('template');
