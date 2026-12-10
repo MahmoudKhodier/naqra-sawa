@@ -6557,6 +6557,10 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
    heading's leading), 12px from a heading to its card */
 .books .lib-sec { margin-bottom: 20px; }
 .books .lib-sec h2 { line-height: 1.25; margin-bottom: 12px; }
+/* books-fix-1 (round 5, judges): an up-next or finished card opens its book too, so it has the same quiet 18px ‹ at
+   its end, after the row's fact and centred on the cover (in the row, not over the fact); mirrored in English */
+.books .rcard.rc-sm > .ic.rc-go { position: static; flex: none; align-self: center; margin-inline-start: -4px; }
+:root[dir] .books .rcard.rc-sm:has(> .rc-go) .rc-b > .t-title { padding: 0; }
 /* ---- ui-text r3: «أنا», the shelf and Settings (me-r3-N, settings-r3-N) ---- */
 /* me-r3-2: a unit is a quiet word beside its number: regular weight, a step smaller, the second ink (it was as heavy
    as the number) — the stats card's four tiles and the three tiles over it */

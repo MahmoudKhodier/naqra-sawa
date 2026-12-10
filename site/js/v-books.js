@@ -211,7 +211,7 @@
     return `<button class="rcard rc-sm" data-go="book-${esc(b.id)}">
       ${V.cover(b, 'sm')}
       <span class="rc-b"><b class="t-title" dir="auto">${esc(b.title)}</b>${b.author ? `<small dir="auto">${esc(b.author)}</small>` : ''}
-        ${liveTag(readers)}</span>${end}
+        ${liveTag(readers)}</span>${end}${/* books-fix-1 (round 5): every book card opens its page, so each has the ‹ */ icon('fwd', 'rc-go')}
     </button>`;
   }
 
