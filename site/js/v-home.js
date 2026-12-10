@@ -1415,6 +1415,8 @@
     // what they count («يومين من ٥»); the squares' label already reads it out, so the caption is hidden from it
     // climb 52 r6: two lines: «صندوق النهارده +٣٠ XP», then the squares and one pill «الكبير +١٠٠ XP» (the squares say
     // the days, read aloud as «١ من ٥ أيام»; no «يوم واحد من ٥» caption)
+    // today-r2-7: the pill first, then its squares: «الكبير +١٠٠ XP ■□□□□» reads as the big chest's own days (the
+    // squares came first and their link to «الكبير» was a guess); still no caption
     const weekT = wk >= bigN
       ? L('✓ الصندوق الكبير اتفتح', '✓ Big chest opened', '✓ فُتح الصندوق الكبير')
       : `<i class="chest-xp q-big">${icon('gift')}${L(`الكبير ${L.xp(G.XP.bigChest)}`, `Big ${L.xp(G.XP.bigChest)}`, `الكبير ${L.xp(G.XP.bigChest)}`)}</i>`;
@@ -1425,7 +1427,7 @@
       <button class="chest${all ? ' ready' : ''}${opened ? ' opened' : ''}" data-act="chest" ${all && !opened ? '' : 'disabled'} aria-label="${L('صندوق المكافأة', 'Reward chest')}">
         <span class="chest-ic">${icon('chest')}</span>
         <span class="chest-t"><span class="chest-h"><b>${opened ? L('الصندوق اتفتح النهارده', 'Chest opened today', 'فُتح الصندوق اليوم') : all ? L('افتح الصندوق!', 'Open the chest!') : L('صندوق النهارده', "Today's chest", 'صندوق اليوم')} <i class="chest-xp">${opened ? '✓ ' : ''}${L.xp(G.XP.quests)}</i></b></span>
-          <small class="q-week"><span class="q-dots" role="img" aria-label="${L(`${L.of(wk, bigN)} أيام`, `${wk} of ${bigN} days`, `${L.of(wk, bigN)} أيام`)}">${dots}</span><span>${weekT}</span></small></span>
+          <small class="q-week"><span>${weekT}</span><span class="q-dots" role="img" aria-label="${L(`${L.of(wk, bigN)} أيام`, `${wk} of ${bigN} days`, `${L.of(wk, bigN)} أيام`)}">${dots}</span></small></span>
       </button>
     </section>`;
   }
