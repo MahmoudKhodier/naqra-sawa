@@ -1404,6 +1404,14 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .rep-acts .ib.sm { width: 32px; height: 32px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line), 0 2px 0 var(--line); }
 .rep-acts .ib.sm .ic { width: 16px; height: 16px; }
 .rep-acts .ib.sm::after, .rep-acts .ib.sm:first-child::after, .rep-acts .ib.sm:last-child::after { inset: -6px; }
+/* sheets-r3-1: the open note's front row stays one line on a phone upright (English «3 replies» pushed ⋯ alone onto a
+   second row): 6px gaps, 12px inside the pills, no wrapping; the page pill gives way first (its words end in … ).
+   A wide note (the container query above) keeps its wrapping row of every button. */
+.nt-main { flex-wrap: nowrap; gap: 6px; }
+.nt-main > * { flex: none; }
+.nt-main .pill { padding-inline: 12px; }
+.nt-main .nt-page { flex: 0 1 auto; min-width: 0; }
+.nt-main .nt-page > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crop-prev { border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #fff; max-height: 200px; display: flex; justify-content: center; }
 .crop-prev img { max-height: 200px; object-fit: contain; }
 .pin-prev { display: flex; gap: 8px; align-items: center; color: var(--ink2); background: var(--bg2); padding: 10px 12px; border-radius: 12px; }
