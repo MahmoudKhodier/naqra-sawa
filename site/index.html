@@ -5570,6 +5570,9 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 .wbar .wb-foot { display: flex; align-items: center; gap: 8px; min-height: 24px; }
 .wbar .wb-foot > .wb-cap { flex: 0 1 auto; min-width: 0; }
 .wbar .wb-foot > .pct-chip { flex: none; margin-inline-start: auto; }
+/* today-r3-2: the bar fills lapis while the book is being read and jade once it is read whole, as «الكتاب كله»'s
+   lanes (today-r2-4): jade means done in this palette */
+.wbar:not(.full) .wb-fill { background: var(--lapis); }
 /* today-r7-14: quests sheet: a done quest's words in the second ink (they were full ink, as loud as the one still
    open); its green tint and ✓ stay */
 .card.quests .qlist li.done .q-go > div > span { color: var(--ink2); }
