@@ -324,8 +324,9 @@
     const whoLbl = L('مين وصل فين', 'Group progress', 'أين وصل كل واحد');
     const who = D.isPrivate(b.id) || !V.raceSheet ? '' : `<button type="button" class="btn ghost bp-who" data-act="book-who" data-b="${esc(b.id)}" aria-label="${whoLbl}" title="${whoLbl}">${whoFaces}</button>`;
     // book-r1-1: a book I read through has no time left to tell (it said «الكتاب كله ٣ ساعات ونص» under «افتح الكتاب»)
-    const fcast = bpForecast(b);
-    const timeLine = (b.pages && pct < 1) || fcast ? `<p class="bp-time">${icon('clock')}${b.pages && pct < 1 ? `<span>${pct > 0 ? L(`فاضل ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`, `${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} left`, `بقي ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`) : L(`الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`, `The whole book: ${G.timeText(G.minutesFor(sp.n))}`, `الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`)}</span>` : ''}${fcast}</p>` : '';
+    // book-r3-o20 (owner, round 3): only the time left; the forecast pill («بدري بـ…» / «هتخلّصه …», `.bp-fc`) and its
+    // toast are gone from this card (the catch-up pages stay in «الأوراد»'s foot)
+    const timeLine = b.pages && pct < 1 ? `<p class="bp-time">${icon('clock')}<span>${pct > 0 ? L(`فاضل ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`, `${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))} left`, `بقي ${G.timeText(G.minutesFor(Math.round(sp.n * (1 - pct))))}`) : L(`الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`, `The whole book: ${G.timeText(G.minutesFor(sp.n))}`, `الكتاب كله ${G.timeText(G.minutesFor(sp.n))}`)}</span></p>` : '';
     return `<div class="bookpage">
       <div class="bp-bar"><button class="back" data-go="books">${icon('back', 'flip')}<span>${L('كتبنا', 'Our books')}</span></button>${who}${mjBtn}</div>
       <header class="bp-hero">
@@ -409,25 +410,6 @@
     return n > 60 ? 't-xl' : n > 34 ? 't-l' : n > 20 ? 't-m' : '';
   };
   V.actions['bp-title'] = (a) => a.classList.toggle('open');
-  /* «هتخلّصه يوم …» and how that sits with the plan, in one short line (the pages a day that catch up: «التقدّم»).
-     book-r5-1: this line (`.bp-time`) is the card's quiet foot, under the buttons, so the read button sits right under the bar. */
-  function bpForecast(b) {
-    const f = G.forecast(b);
-    if (!f) return '';
-    const today = U.today();
-    const when = f.date === today ? L('النهارده', 'today', 'اليوم') : f.date === U.addDays(today, 1) ? L('بكرة', 'tomorrow', 'غدًا') : L(L.dayShort(f.date), `on ${L.dayShort(f.date)}`, L.dayShort(f.date));
-    const d = f.diff;
-    const done = L(`هتخلّصه ${when}`, `Done ${when}`, `ستنهيه ${when}`);
-    // after the plan's last day: the day itself (owner, 2026-12-08: «متأخر» is said once, in portions, on «اليوم»)
-    const cmp = d == null ? '' : d > 0 ? L(`بدري ${G.byDays(d)}`, `${G.byDays(d)} early`, `مبكرًا ${G.byDays(d)}`) : d === 0 ? L('في الميعاد', 'on plan', 'في الموعد') : done;
-    // book-r6-1: the line holds two facts, the time left and how it sits with the plan (a small pill); the day it ends
-    // is the same forecast, so it is a tap on the pill away (a toast, as Today's «🌴 إجازة» chip) and in its label.
-    // With no plan to compare, the day itself stays.
-    if (!cmp) return `<span class="bp-fc"><span>${done}</span></span>`;
-    const say = d < 0 ? `${done}، ${L(`بعد آخر الخطة ${G.byDays(d)}`, `${G.byDays(d)} after the plan ends`, `بعد نهاية الخطة ${G.byDays(d)}`)}` : `${done}، ${cmp}`;
-    return `<span class="bp-fc${d < 0 ? ' late' : ''}"><button type="button" class="bp-fc-p ${d > 0 ? 'ahead' : d === 0 ? 'on' : 'late'}" data-act="bp-fc" data-say="${esc(say)}" aria-label="${esc(say)}">${cmp}</button></span>`;
-  }
-  V.actions['bp-fc'] = (a) => U.toast(a.dataset.say);
   // the pages a day that bring me back on the plan, when I read the book and am behind it: climb 53 [R1] the end of
   // the «الأوراد» tab's quiet line under today's portion (it was over the «التقدّم» table)
   function catchUpLine(b) {

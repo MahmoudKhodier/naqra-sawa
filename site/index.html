@@ -1627,32 +1627,14 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .bp-card .bp-prog { margin: 0; max-width: none; }
 .bp-card .bp-prog > b { white-space: nowrap; font-size: var(--fs-body); }
 .bp-card .bp-time { margin: 0; color: var(--ink2); }
-.bp-fc { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: var(--fs-cap); font-weight: 700; color: var(--jade-t); line-height: 1.5; }
-.bp-fc .ic { width: 15px; height: 15px; flex: none; margin-top: .2em; }
-.bp-fc.late { color: var(--gold-t); }
-/* book-r2-14: one quiet line: «فاضل ٣٥ دقيقة • هتخلّصه ١٩ نوفمبر» and a small pill for how it sits with the plan */
+/* book-r2-14: one quiet line: «فاضل ٣٥ دقيقة» (the forecast pill went in book-r3-o20) */
 .bp-card .bp-time { flex-wrap: wrap; align-items: center; gap: 4px 6px; font-weight: 500; }
 .bp-card .bp-time .ic { margin-top: 0; }
-.bp-card .bp-fc { display: contents; font-size: inherit; font-weight: inherit; color: inherit; }
-.bp-card .bp-fc > span::before { content: "•"; margin-inline-end: 6px; }
-.bp-card .bp-time > .ic + .bp-fc > span::before { content: none; }
-.bp-fc-p { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 99px; font: 600 12px/1 var(--f-ui); white-space: nowrap; color: var(--jade-t); background: var(--jade-s); border: 1px solid color-mix(in srgb, var(--jade) 35%, var(--line)); }
-/* book-r4-1: no «•»: the clock and the time left on the start side, «هتخلّصه …» with its pill on the end side
-   (under them only when the line can't hold both) */
-.bp-card .bp-fc { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-.bp-card .bp-time > span + .bp-fc { margin-inline-start: auto; }
-.bp-card .bp-fc > span::before { content: none; }
-.bp-fc-p.on { color: var(--ink2); background: var(--card2); border-color: var(--line); }
-.bp-fc-p.late { color: var(--gold-t); background: color-mix(in srgb, var(--gold) 12%, var(--card)); border-color: color-mix(in srgb, var(--gold) 40%, var(--line)); }
-/* book-r5-1: the time left and the forecast are the card's foot, under the buttons, in the quiet ink (the read button sits right under the bar) */
+/* book-r5-1: the time left is the card's foot, under the buttons, in the quiet ink (the read button sits right under the bar) */
 .bp-card .bp-actions + .bp-time { color: var(--ink3); margin-top: 2px; }
-/* book-r6-1: the pill is a button (the day it ends in a toast): one short line, the time left at the start, the pill
-   at the end; 44px to the finger */
+/* book-r6-1: one short line, the time left at the start */
 .bp-card .bp-time { flex-wrap: nowrap; }
 .bp-card .bp-time > span:first-of-type { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bp-card .bp-fc { flex: none; margin-inline-start: auto; }
-button.bp-fc-p { position: relative; cursor: pointer; box-shadow: none; }
-button.bp-fc-p::after { content: ""; position: absolute; inset: -11px -6px; }
 .ib.bp-edit { display: inline-grid; vertical-align: middle; width: 34px; height: 34px; margin-inline-start: 4px; color: var(--ink3); background: var(--bg2); border-radius: 50%; }
 .ib.bp-edit svg { width: 17px; height: 17px; }
 /* book-r3-11: the ✏️ beside the tag is a round edged tile with the lip, like «التقدّم»'s ✋ and cheer: 36px to the eye,
@@ -5619,13 +5601,7 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 /* book-r7-5: the now card is one line in every view: its pages, then (in the list) what is left of it, quiet */
 /* book-r7-8: 10px between the back pill «كتبنا» and the cover (its lip touched the cover's top edge) */
 .bookpage > .back { margin-bottom: 10px; }
-/* book-r7-9: «بدري بيوم» sits 8px after (6px gap + 2px) «فاضل ٣٥ دقيقة», one group at the start of the card's foot (it was alone at
-   the far edge with ~150px of nothing between) */
 .bookpage .bp-card .bp-time { justify-content: flex-start; }
-.bookpage .bp-card .bp-time > span + .bp-fc, .bookpage .bp-card .bp-fc { margin-inline-start: 2px; }
-/* book-r2-3: the forecast with no plan to compare («هتخلّصه ٢٢ ديسمبر», no pill) after the time is a second fact: a «•»
-   between them (they ran together with a space only) */
-.bookpage .bp-card .bp-time > span + .bp-fc > span:only-child::before { content: "•"; margin-inline: 4px 6px; }
 /* book-r2-6: «ذكرى الكتاب» on a finished book is the reward: its trophy in gold, on a gold-tinted tile with a gold edge
    (it was a grey icon like share and ⋯); its lip stays */
 .bp-actions > .btn.ghost[data-act="memory-book"] { --b: color-mix(in srgb, var(--gold) 12%, var(--card)); --bd: color-mix(in srgb, var(--gold) 35%, var(--line)); --t: var(--gold-t); border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); box-shadow: 0 3px 0 var(--bd); }
