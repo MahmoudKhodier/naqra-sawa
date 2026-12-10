@@ -1102,9 +1102,11 @@
     const mine = G.myCurrent(b);
     const isCatch = mode === 'catch';
     const isBook = mode === 'book'; // «اقرا معاهم» on a book under way: the same choice, and the answer `in` with it
+    // «خلّصته» joined me (round 59): `in` and «على مهلي» are saved already; the sheet asks how I start
+    const isMark = mode === 'mark';
     const k1 = isCatch ? 'catch' : 'join';
     const t = `⁨${esc(b.title)}⁩`;
-    const lead = isBook
+    const lead = isBook || isMark
       ? L(`الحلقة وصلت للورد ${L.num(grp.n)}. تحب تبدأ منين؟`, `The circle has reached portion ${grp.n}. Where would you like to start?`, `وصلت الحلقة إلى الورد ${L.num(grp.n)}. من أين تحب أن تبدأ؟`)
       : isCatch
       ? L(`الحلقة في الورد ${L.num(grp.n)}${mine ? ` وإنت في الورد ${L.num(mine.n)}` : ''}. تحب تكمّل إزاي؟`, `The circle is on portion ${grp.n}${mine ? `, you're on ${mine.n}` : ''}. How would you like to go on?`, `الحلقة في الورد ${L.num(grp.n)}${mine ? ` وأنت في الورد ${L.num(mine.n)}` : ''}. كيف تحب أن تكمل؟`)
@@ -1115,7 +1117,7 @@
     const line = V.catchUpLine(b) || L('اقرا على راحتك، والحلقة مستنياك', 'Read at your own pace; the circle is waiting for you', 'اقرأ على راحتك، والحلقة في انتظارك');
     const tile = (k, star, title, sub, on) => `<button type="button" class="js-o${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-k="${k}">${star}<span class="js-t"><b>${title}</b><small>${sub}</small></span><i class="js-tick" aria-hidden="true">${icon('check')}</i></button>`;
     V.sheet({
-      title: isBook ? L(`تقرا ${t} معاهم؟`, `Read “${t}” with them?`, `تقرأ ${t} معهم؟`) : isCatch ? L('نكمّل إزاي؟', 'How shall we go on?', 'كيف نكمل؟') : L('أهلًا بيك في الحلقة 👋', 'Welcome to the circle 👋', 'أهلًا بك في الحلقة 👋'),
+      title: isMark ? L(`بقيت بتقرا ${t} معاهم — تبدأ منين؟`, `You're reading “${t}” with them — where do you start?`, `صرت تقرأ ${t} معهم — من أين تبدأ؟`) : isBook ? L(`تقرا ${t} معاهم؟`, `Read “${t}” with them?`, `تقرأ ${t} معهم؟`) : isCatch ? L('نكمّل إزاي؟', 'How shall we go on?', 'كيف نكمل؟') : L('أهلًا بيك في الحلقة 👋', 'Welcome to the circle 👋', 'أهلًا بك في الحلقة 👋'),
       cls: 'jsheet-s',
       html: `<div class="jsheet">
         <p class="js-lead">${lead}</p>
@@ -1127,6 +1129,9 @@
         <div class="row-btns end"><button class="btn big full js-go">${L('يلا بينا', "Let's go", 'هيا بنا')}</button></div>
       </div>`,
       onMount: (body, api) => {
+        let saved = false;
+        // the mark's join closed without «يلا بينا»: «على مهلي» as saved with the mark
+        if (isMark) api.onClose = () => !saved && V.joinedToast && V.joinedToast(b, 'slow');
         body.addEventListener('click', async (e) => {
           const o = e.target.closest('.js-o');
           if (o) {
@@ -1155,7 +1160,9 @@
             err.hidden = false;
             return;
           }
+          saved = true;
           api.close();
+          if (isMark && V.joinedToast) return V.joinedToast(b, k, k === 'slow' ? 0 : grp.n);
           U.toast(k === 'slow' ? L('تمام! من الأول على راحتك 📖', 'Done! From the start, at your pace 📖', 'تمّ! من البداية على راحتك 📖') : L(`تمام! إنت مع الحلقة من الورد ${L.num(grp.n)} 🎉`, `Done! You're with the circle from portion ${grp.n} 🎉`, `تمّ! أنت مع الحلقة من الورد ${L.num(grp.n)} 🎉`));
         });
       },

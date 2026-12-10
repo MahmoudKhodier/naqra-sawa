@@ -596,6 +596,58 @@ const fmt = (x) => (x ? `${x.p ?? '—'} ${x.l || ''}`.trim() : '—');
       return hb.t;
     }, ['w3sv']);
 
+    // ---------- Part 3 (round 59, owner 2026-12-10): «خلّصته» on the book while I don't read it asks how I start ----------
+    const outOfBook = async () => {
+      await seed(env, p, { in: 0, seen: [], done: {}, last: 1 }, null);
+      await until(p, 'out of the book', (b) => !window.A.G.reads(window.A.S.books.get(b)), ctx.b);
+    };
+    // the mark (portion 3, the circle on 10) → its celebration → closed → the join sheet, «على مهلي» ticked
+    const markAndAsk = async () => {
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.go('home')); // no main card for a book I don't read
+      await T(400);
+      await p.evaluate((b) => window.A.V.markWird(b, 'w3'), ctx.b);
+      await p.waitForSelector('.sheet.celebrate', { timeout: 10000 });
+      const mid = await onServer(env, ctx.b, ctx.me);
+      await T(800);
+      assert(!(await p.$('.jsheet')), 'the join sheet over the celebration');
+      // close the mark's own sheets one at a time (its celebration, a «أول مرة!» after it) until the join sheet comes
+      for (let i = 0; i < 40 && !(await p.$('.jsheet')); i++) {
+        if (await sheets(p)) await p.keyboard.press('Escape');
+        await T(300);
+      }
+      await p.waitForSelector('.jsheet .js-o[data-k="slow"].on', { timeout: 10000 });
+      const title = (await p.textContent('.jsheet-s .sh-head')).replace(/\s+/g, ' ');
+      return { mid, title };
+    };
+    const toasts = () => p.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent).join(' | '));
+    await step('Mark joins: «خلّصته» on portion 3 of a book I left saves «على مهلي» with the mark, then asks with the join sheet («على مهلي» ticked); closing it keeps «على مهلي»', async () => {
+      await outOfBook();
+      const { mid, title } = await markAndAsk();
+      assert(mid.from && mid.from.k === 'slow' && mid.done.includes('w3'), 'saved with the mark: ' + JSON.stringify(mid));
+      assert(/تبدأ منين/.test(title), 'title: ' + title);
+      await p.keyboard.press('Escape');
+      await until(p, 'sheet closed', () => !document.querySelector('.jsheet'));
+      await until(p, 'the toast', () => [...document.querySelectorAll('#toasts .toast')].some((t) => /على مهلك/.test(t.textContent)));
+      const tt = await toasts();
+      assert(!/مع الحلقة/.test(tt), 'toasts: ' + tt);
+      const g = await p.evaluate((b) => { const { G, S, D } = window.A; const bk = S.books.get(b); return { reads: G.reads(bk), k: G.startOf(bk).k, cur: G.myCurrent(bk).n, from: D.prog(b).from }; }, ctx.b);
+      assert(g.reads && g.k === 'slow' && g.cur === 1, 'after closing: ' + JSON.stringify(g));
+      return tt.slice(0, 80);
+    }, ['b']);
+    await step('Mark joins: «ابدأ مع الحلقة» picked in that sheet → from join at 10, toast «مع الحلقة من الورد ١٠»', async () => {
+      await T(1600); // V.markWird's pause between two marks of a book
+      await outOfBook();
+      await markAndAsk();
+      await p.click('.jsheet .js-o[data-k="join"]');
+      await p.click('.jsheet .js-go');
+      await until(p, 'sheet closed', () => !document.querySelector('.jsheet'));
+      await until(p, 'the toast', () => [...document.querySelectorAll('#toasts .toast')].some((t) => /مع الحلقة من الورد ١٠/.test(t.textContent)));
+      const sv = await onServer(env, ctx.b, ctx.me);
+      assert(sv.from && sv.from.k === 'join' && sv.from.n === 10, 'server: ' + JSON.stringify(sv));
+      return JSON.stringify(sv.from);
+    }, ['b']);
+
     if (p) {
       const errs = (p.__errors || []).filter((e) => !/favicon|ERR_ABORTED|404/.test(e));
       await step('No page errors', async () => assert(!errs.length, errs.slice(0, 5).join('\n')));
