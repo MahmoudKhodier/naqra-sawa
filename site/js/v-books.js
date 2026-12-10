@@ -167,7 +167,7 @@
     // and the bar says how far the book is (shelf-r1-1)
     const dd = w ? U.diffDays(U.today(), w.due) : 0;
     const when = !w ? '' : nLate ? L(`متأخر ${L.count(nLate, 'wird')}`, `${nLate} portion${nLate > 1 ? 's' : ''} behind`, `متأخر بـ${L.count(nLate, 'wird')}`)
-      : dd === 0 ? L('النهارده', 'today', 'اليوم') : dd === 1 ? L('بكرة', 'tomorrow', 'غدًا') : dd < 0 ? '' : L.due(w.due);
+      : dd === 0 ? L('النهارده', 'Today', 'اليوم') : dd === 1 ? L('بكرة', 'Tomorrow', 'غدًا') : dd < 0 ? '' : L.due(w.due);
     return `<button class="rcard" data-go="book-${esc(b.id)}">
       ${V.cover(b, 'sm')}
       <span class="rc-b"><b class="t-title" dir="auto">${esc(b.title)}</b>${b.author && au ? `<small dir="auto">${esc(b.author)}</small>` : ''}
