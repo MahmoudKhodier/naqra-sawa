@@ -6282,6 +6282,20 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 /* circle-r3-o1: the news' «كل الناس» menu: each member's face beside the name */
 .menu .mi.news-who-mi > span { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .feed > .fbar { margin: 0 0 12px; }
+/* books-r3-o1 (owner, round 3: «الكروت طويلة»): «كتبنا»'s cards are compact. A reading card: a 46px cover (was 64,
+   about 96px tall, taller than the three lines beside it, so the card ran ~140px with a gap under the bar), 10px
+   padding, the 17px title; ~92px a card. Up next and finished rows: a 40px cover (was 46) and 8px padding. Same card,
+   edge, lip and shadow; the ‹ follows the title's line. */
+.books .rcard:not(.rc-sm):not(.lib-first) { padding: 10px 12px; gap: 12px; }
+.books .rcard:not(.rc-sm):not(.lib-first) > .cover { width: 46px; margin-top: 2px; }
+.books .rcard:not(.rc-sm):not(.lib-first) .rc-b { gap: 1px; }
+.books .rcard:not(.rc-sm):not(.lib-first) .rc-b .t-title { font-size: var(--fs-lg); }
+.books .rcard:not(.rc-sm):not(.lib-first) .rc-p { margin-top: 3px; }
+.books .rcard:not(.rc-sm):not(.lib-first) .t-live { margin-top: 2px; }
+.books .rcard > .ic.rc-go { top: 14px; }
+.books .rcard.rc-sm { padding: 8px 12px; }
+.books .rcard.rc-sm > .cover { width: 40px; }
+.books .rcards { gap: 8px; }
 </style>
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="ink.css">
