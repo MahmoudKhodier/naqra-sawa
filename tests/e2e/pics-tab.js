@@ -767,14 +767,12 @@ const viewerMenu = async (p) => {
       await pic(b, 'p-news-phone-dark');
       await setTheme(b, 'light');
       // the «صور» chip leaves only picture cards
-      await b.click('[data-act="news-filt"]');
       await b.waitForSelector('.feed-k [data-k="pic"]');
       await b.click('.feed-k [data-k="pic"]');
       await T(400);
       const kinds = await b.$$eval('#news-list > *', (x) => x.map((e) => e.className));
       assert(kinds.length && kinds.every((c) => /k-pic/.test(c)), 'filtered: ' + kinds.join(' | '));
-      await b.click('[data-act="news-filt"]');
-      await b.click('.news-on [data-f="k"]').catch(() => {});
+      await b.click('.feed-k [data-k=""]');
       // a tile opens the viewer on that card's pictures
       await b.click('#news-list .ncard.k-pic:not(.locked) .ptile');
       await b.waitForSelector('.pxv.in');

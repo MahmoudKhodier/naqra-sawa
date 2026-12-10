@@ -1715,12 +1715,13 @@ async function shoot(p, S0) {
   // ---- الحلقة
   log('circle');
   await view(p, 'circle-news', () => go(p, 'circle'), { pages: true, max: 4 });
-  // the news with «دوّر وفلتر» open: the kind filter shared with the book's notes and the notebook
+  // the news' filter bar (circle-r3-o1: always open; the kind filter shared with the book's notes and the notebook),
+  // with «كل الناس ⌄» open
   await view(p, 'circle-news-filter', async () => {
     await go(p, 'circle');
-    await click(p, '[data-act="news-filt"]');
-    await T(300);
     await p.evaluate(() => document.querySelector('.feed').scrollIntoView({ block: 'start' }));
+    await T(300);
+    await click(p, '.feed [data-act="news-who"]');
     await T(300);
   }, { sub: 'f' });
   await view(p, 'circle-chat', () => go(p, 'circle', { seg: 'chat' }));

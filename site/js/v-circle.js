@@ -75,10 +75,10 @@
   }
 
   /* ---------- «آخر الأخبار» (the circle's news; it used to live in v-home.js as V.feedBlock) ----------
-     Search, a kind and a person narrow it down, folded behind one small button so the news starts near the top
-     (what's chosen shows as small chips you can clear). Highlights in a row from the same person in the same book
+     Search, a kind and a person narrow it down, in the filter bar the book's notes have (V.filterBar; owner, round 3:
+     it was folded behind «دوّر وفلتر»). Highlights in a row from the same person in the same book
      fold into one card. «خلّص الورد» and the like are two calm lines: who and what, then the book and when. */
-  const newsF = { q: '', k: '', u: '', n: 20, open: false };
+  const newsF = { q: '', k: '', u: '', n: 20 };
   /* The kind filter: the note kinds as on the book's notes and in the notebook (V.kindChips: same names, order,
      counts), then the news' own two: portions (finished portions and books, plan changes, days off) and books. */
   const newsKindOf = (x) => (x.kind === 'hls' ? 'hl' : x.kind === 'note' ? (x.n.kind ? V.kindOf(x.n) : 'hl') : x.kind === 'ink' ? 'ink' : x.kind === 'pics' ? 'pic' : x.kind === 'shelf' || x.kind === 'newbook' ? 'books' : 'wird');
@@ -102,7 +102,6 @@
     for (const g of by.values()) g.list.sort((a, b) => a.page - b.page);
     return [...by.values()];
   }
-  const newsKindName = (k) => (V.NOTE_KINDS.includes(k) ? V.kindLabel(k) : (newsExtra().find(([v]) => v === k) || [])[1] || '');
   function newsItems() {
     const items = [];
     const pinned = V.pinnedIds ? V.pinnedIds() : new Set(); // shown on top instead
@@ -179,35 +178,24 @@
     if (run) html += `<div class="ev-run">${run}</div>`;
     return html + (list.length > top.length ? `<button class="btn ghost sm feed-more" data-act="news-more">${L(`اعرض أكتر (${L.num(list.length - top.length)})`, `Show more (${list.length - top.length})`, `اعرض المزيد (${L.num(list.length - top.length)})`)}</button>` : '');
   }
+  // the kind chips, counted on what the person and the words leave, so the numbers add up to «الكل»
+  const newsChips = () => {
+    const q = newsF.q.trim().toLowerCase();
+    const pool = newsItems().filter((x) => (!newsF.u || x.u === newsF.u) && (!q || newsText(x).includes(q)));
+    const n = (k) => pool.filter((x) => newsKindOf(x) === k).length;
+    return V.kindChips({ list: pool, cur: newsF.k, act: 'news-k', attr: 'data-k', all: '', cls: 'feed-k', kindOf: (x) => { const k = newsKindOf(x); return V.NOTE_KINDS.includes(k) ? k : ''; }, extra: newsExtra().map(([v, t]) => [v, t, n(v)]) });
+  };
+  /* circle-r3-o1 (owner, round 3): the book notes' filter bar (V.filterBar), always open: the search box, the kind
+     chips with counts, then «كل الناس ⌄» (the person, a menu like «كل الفصول»; it was a row of named tiles) */
   function newsBlock() {
     const body = newsList();
     if (!body) return '';
-    const people = D.memberIds();
-    const on = [newsF.k, newsF.u, newsF.q.trim()].filter(Boolean).length;
-    const open = newsF.open;
-    // what's chosen, as small chips that clear it (when the filters are folded)
-    const kindName = newsKindName(newsF.k);
-    const picked = !open && on
-      ? `<div class="news-on">${newsF.k ? `<button class="chip on" data-act="news-clear" data-f="k">${kindName}${icon('close')}</button>` : ''}${newsF.u ? `<button class="chip on" data-act="news-clear" data-f="u">${D.avatar(newsF.u, 'xs')}${esc(D.name(newsF.u))}${icon('close')}</button>` : ''}${newsF.q.trim() ? `<button class="chip on" data-act="news-clear" data-f="q">«${esc(newsF.q.trim().slice(0, 20))}»${icon('close')}</button>` : ''}</div>`
+    const who = D.memberIds().length > 1
+      ? V.pickPill({ act: 'news-who', cls: 'news-who', set: !!newsF.u, ic: newsF.u ? D.avatar(newsF.u, 'xs') : icon('users'), t: newsF.u ? esc(D.name(newsF.u)) : L('كل الناس', 'Everyone', 'الجميع') })
       : '';
-    /* circle-r5-1: no heading (it said the tab's name again): folded, the row is one field-like button «دوّر في
-       الأخبار…» that opens the filters; opened, the real search box with «اقفل» beside it */
-    const qPh = L('دوّر في الأخبار…', 'Search the news…', 'ابحث في الأخبار…');
+    const q = V.fbarQ({ id: 'news-q', value: newsF.q, ph: L('دوّر في الأخبار', 'Search the news', 'ابحث في الأخبار') });
     return `<section class="feed" aria-label="${L('آخر الأخبار', 'Latest', 'آخر الأخبار')}">
-      <header class="news-h${open ? ' open' : ''}">${open
-        ? `<label class="feed-q">${icon('search')}<input id="news-q" class="feed-q-in" type="search" enterkeyhint="search" placeholder="${qPh}" value="${esc(newsF.q)}" aria-label="${L('دوّر في الأخبار', 'Search the news', 'ابحث في الأخبار')}"></label>
-        <button class="pill ghost news-fbtn" data-act="news-filt" aria-expanded="true">${icon('close')}<span>${L('اقفل', 'Close', 'أغلق')}</span></button>`
-        : `<button class="feed-q news-fbtn as-q${on ? ' has' : ''}" data-act="news-filt" aria-expanded="false" aria-label="${L('دوّر وفلتر', 'Search & filter', 'ابحث وصفِّ')}">${icon('search')}<span>${qPh}</span>${on ? `<i>${L.num(on)}</i>` : ''}</button>`}</header>
-      ${open ? `<div class="feed-bar">
-        ${(() => {
-          // counted on what the person and the words leave, so the numbers add up to «الكل»
-          const q = newsF.q.trim().toLowerCase();
-          const pool = newsItems().filter((x) => (!newsF.u || x.u === newsF.u) && (!q || newsText(x).includes(q)));
-          const n = (k) => pool.filter((x) => newsKindOf(x) === k).length;
-          return V.kindChips({ list: pool, cur: newsF.k, act: 'news-k', attr: 'data-k', all: '', cls: 'feed-k', kindOf: (x) => { const k = newsKindOf(x); return V.NOTE_KINDS.includes(k) ? k : ''; }, extra: newsExtra().map(([v, t]) => [v, t, n(v)]) });
-        })()}
-        ${people.length > 1 ? `<div class="feed-u"><small>${L('من:', 'From:', 'من:')}</small>${people.map((u) => `<button class="feed-p${newsF.u === u ? ' on' : ''}${newsF.u && newsF.u !== u ? ' off' : ''}" aria-pressed="${newsF.u === u}" data-act="news-u" data-u="${esc(u)}" title="${esc(D.name(u))}" aria-label="${esc(D.name(u))}">${D.avatar(u, 'sm')}<span dir="auto">${esc(D.name(u))}</span></button>`).join('')}${newsF.u ? `<button class="lnk sm" data-act="news-u" data-u="">${L('الكل', 'All')}</button>` : ''}</div>` : ''}
-      </div>` : picked}
+      ${V.filterBar({ cls: 'news-bar', q, chips: newsChips(), pills: [who] })}
       <div id="news-list">${body}</div></section>`;
   }
   /* The circle's chat: the messages take the room left above the bottom tabs, so the box to write in is in view
@@ -281,37 +269,25 @@
     if (s && V.arFields) V.arFields(s);
   });
   addEventListener('resize', fitChat);
-  V.actions['news-filt'] = () => {
-    newsF.open = !newsF.open;
-    V.render();
-    if (!newsF.open) return;
-    setTimeout(() => {
-      // opened low on the screen (the «من:» row half under the tab bar): the heading goes up near the top, so every
-      // filter row shows (climb 52)
-      const bar = document.querySelector('.feed .feed-bar');
-      const nav = document.querySelector('.nav');
-      const foot = nav && getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().top : innerHeight;
-      const h0 = document.querySelector('.feed .news-h');
-      // …and when the heading row is cut by the top edge (it then sits 10px under it: scroll-margin-top)
-      if (bar && (bar.getBoundingClientRect().bottom > foot - 8 || (h0 && h0.getBoundingClientRect().top < 8))) {
-        const h = document.querySelector('.feed .news-h');
-        if (h) h.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-      }
-      const q = document.getElementById('news-q');
-      if (q) q.focus({ preventScroll: true });
-    }, 30);
-  };
   V.actions['news-k'] = (a) => ((newsF.k = a.dataset.k), (newsF.n = 20), V.render());
-  V.actions['news-u'] = (a) => ((newsF.u = newsF.u === a.dataset.u ? '' : a.dataset.u), (newsF.n = 20), V.render());
-  V.actions['news-clear'] = (a) => ((newsF[a.dataset.f] = ''), (newsF.n = 20), V.render());
-  V.actions['news-more'] = () => ((newsF.n += 20), V.render());
-  // typing only redraws the list, so the keyboard stays up
+  // «كل الناس ⌄»: everyone, then each member (face and name), the chosen one ✓ (data-v = the member's id)
+  V.actions['news-who'] = () => {
+    const pick = (u) => () => ((newsF.u = u), (newsF.n = 20), V.render());
+    V.menu(
+      [{ v: '', ic: newsF.u ? 'blank' : 'check', cls: newsF.u ? '' : 'on', t: L('كل الناس', 'Everyone', 'الجميع'), fn: pick('') }].concat(
+        D.memberIds().map((u) => ({ v: u, ic: newsF.u === u ? 'check' : 'blank', cls: `news-who-mi${newsF.u === u ? ' on' : ''}`, t: `${D.avatar(u, 'xs')}<bdi>${esc(D.name(u))}</bdi>`, fn: pick(u) })),
+      ),
+      L('أخبار مين؟', 'News from', 'أخبار مَن؟'),
+    );
+  };
+  // typing only redraws the list and the kind chips' counts, so the keyboard stays up
   document.addEventListener('input', (e) => {
     if (e.target.id !== 'news-q') return;
     newsF.q = e.target.value;
     newsF.n = 20;
     const el = document.getElementById('news-list');
     if (el) el.innerHTML = newsList();
+    V.fbarChips(e.target.closest('.fbar'), newsChips());
   });
 
   /* «خط إيدي» in the news: who, the book and the pages («ص ١٢، ١٣، ١٥»), the newest page's picture (th, made when
