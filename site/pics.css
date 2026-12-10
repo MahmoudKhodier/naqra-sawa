@@ -113,6 +113,10 @@
 .plk-chs .chip { min-height: 44px; flex: none; }
 .plk-chs .chip small { color: var(--ink3); font-size: var(--fs-cap); font-weight: 600; }
 .plk-chs .chip.on small { color: inherit; }
+/* book-r3-6 (round 3, judges): the chip cut at the panel's edge read as a cut label; a longer fade (64px) at the edge
+   where more chapters are makes it read as the next one sliding in */
+@keyframes plk-fade { 0% { --fade-s: 0px; --fade-e: 64px; } 8% { --fade-s: 64px; } 92% { --fade-e: 64px; } 100% { --fade-s: 64px; --fade-e: 0px; } }
+@supports (animation-timeline: scroll()) { .plk-chs.chips.scroll { animation-name: plk-fade; } }
 .plk-note { margin: 0; display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--ink2); line-height: 1.4; }
 .plk-note:empty { display: none; }
 .plk > .row-btns.foot { position: sticky; bottom: 0; z-index: 2; margin-top: 2px; padding: 8px 0 4px; background: var(--card); box-shadow: 0 -10px 10px -6px var(--card); }
