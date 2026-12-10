@@ -1855,14 +1855,13 @@
     const book = S.books.get(bookId);
     const w = G.wirds(book).find((x) => x.id === wid);
     // the box first; what the portion covered folds into one row under it (the same list, opened in place)
-    // sheets-r3-6: the row says what the count is («الورد ده فيه ٤ عناوين»; «٤ عناوين» alone read as a picker)
     const cov = A.Hd && w ? A.Hd.cover(bookId, w) : null;
     const nCov = cov ? cov.cont.length + cov.inside.length : 0;
     const covHtml = nCov ? A.Hd.coverHtml(bookId, w, { title: false }) : '';
     V.sheet({
       title: L(`خلاصتي في الورد ${L.num(w ? w.n : '')}`, `My takeaway • Portion ${w ? w.n : ''}`),
       html: `<textarea id="take-text" rows="5" dir="auto" maxlength="${U.MAX.take}" autofocus placeholder="${L('إيه أكتر فكرة فرقت معاك؟', 'What idea stayed with you?', 'ما الفكرة التي أثّرت فيك أكثر؟')}">${esc(existing ? existing.text : U.store.get(`draft:take:${bookId}:${wid}`, ''))}</textarea>
-        ${covHtml ? `<details class="tk-cov"><summary>${icon('list')}<span>${L(`الورد ده فيه ${L.count(nCov, 'heading')}`, `This portion has ${L.count(nCov, 'heading')}`, `هذا الورد فيه ${L.count(nCov, 'heading', 'nom')}`)}</span>${icon('down', 'tk-chev')}</summary>${covHtml}</details>` : ''}
+        ${covHtml ? `<details class="tk-cov"><summary>${icon('list')}<span>${L(L.count(nCov, 'heading'), L.count(nCov, 'heading'), L.count(nCov, 'heading', 'nom'))}</span>${icon('down', 'tk-chev')}</summary>${covHtml}</details>` : ''}
         <div class="row-btns end"><button class="btn" data-save>${icon('check')}${L('انشر الخلاصة', 'Share takeaway')}</button></div>`,
       onMount: (body, api) =>
         body.addEventListener('click', async (e) => {

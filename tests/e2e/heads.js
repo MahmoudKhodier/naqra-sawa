@@ -357,8 +357,8 @@ async function addHead(p, page, y) {
       // the takeaway: the box first, the list folded into one row under it, no «next portion» line there
       await a.waitForSelector('.sheet .tk-cov summary');
       const fold = await a.textContent('.sheet .tk-cov summary');
-      // the sheet's title names the portion; the fold says how many headings this portion has (sheets-r3-6)
-      assert(/الورد ده فيه ٥ عناوين/.test(fold) && !/في الورد/.test(fold), 'fold: ' + fold);
+      // the sheet's title names the portion; the fold says only how many (notes-r5-7)
+      assert(/٥ عناوين/.test(fold) && !/في الورد/.test(fold), 'fold: ' + fold);
       await a.click('.sheet .tk-cov summary');
       await a.waitForSelector('.sheet .tk-cov .hd-cov');
       const rows = await a.$$eval('.sheet .hd-cov .hd-cr', (x) => x.map((e) => e.className.match(/l\d/)[0]));
