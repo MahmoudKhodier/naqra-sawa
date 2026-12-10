@@ -1126,8 +1126,9 @@
     const box = at && at.closest('.msgs');
     const key = box && box.id.startsWith('msgs-') ? box.id.slice(5) : V.threadKey(m.b, m.ch || 'gen');
     const anchor = document.querySelector(`.msg[data-mid="${CSS.escape(m.id)}"] .bub`) || a;
-    const items = V.rxOpen ? [{ ic: 'heart', t: `👍❤️😂 ${L('تفاعل', 'React', 'تفاعل')}`, fn: () => setTimeout(() => V.rxOpen(anchor, 'msg', m.id), 250) }] : [];
+    const items = V.rxOpen ? [{ ic: 'heart', t: L('تفاعل', 'React', 'تفاعل'), fn: () => setTimeout(() => V.rxOpen(anchor, 'msg', m.id), 250) }] : [];
     items.unshift({ ic: 'chat', t: L('رد', 'Reply'), fn: () => { V.replyTo = { key, mid: m.id }; if (V.mjReplyTag) V.mjReplyTag(key, m); V.render(); setTimeout(() => { const t = document.getElementById('in-' + key); t && t.focus(); }, 50); } });
+    // majlis-r2-6: «تفاعل» with its ♡ icon, no «👍❤️😂» before it (the bar that opens shows them)
     // majlis-r2-1: the sheet names whose message it is («رسالة ⁨عمر⁩», mine «رسالتك»), not a bare «اختيارات»
     const who = m.kind === 'ai' ? 'Claude' : esc(D.name(m.by));
     const title = m.by === S.me && m.kind !== 'ai' ? L('رسالتك', 'Your message', 'رسالتك') : L(`رسالة ⁨${who}⁩`, `${who}’s message`, `رسالة ⁨${who}⁩`);
