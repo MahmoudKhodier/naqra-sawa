@@ -229,7 +229,7 @@ const reset = async (p) => {
       // picked by this app before 2026-12-06 on book 2's portion 2: now any book
       await setSet(a, [{ k: 'read', n: 3, b: B2, w: 'w2', s0 }, { k: 'talk' }, { k: 'hlW' }, { k: 'focus', m: 15, bonus: 1 }]);
       let l = await quests(a);
-      assert(l[0].words === 'اقرأ ٣ صفحات' && !l[0].book && !l[0].text.includes('q-bk') && l[0].have === 0, 'page quest: ' + JSON.stringify(l[0]));
+      assert(l[0].words === 'اقرا ٣ صفحات' && !l[0].book && !l[0].text.includes('q-bk') && l[0].have === 0, 'page quest: ' + JSON.stringify(l[0]));
       const mp = await a.evaluate(() => { const m = window.A.Q._t.mainPortion(); return m && m.b.id; });
       assert(l[0].act && l[0].act.read === mp, 'tap: ' + JSON.stringify(l[0].act) + ' Today: ' + mp);
       assert(l[1].need === 1 && /شارك/.test(l[1].text), 'talk: ' + JSON.stringify(l[1]));
@@ -243,7 +243,7 @@ const reset = async (p) => {
       await until(a, 'three pages tick it', () => window.A.Q.list()[0].done);
       await setSet(a, [{ k: 'read', n: 3 }, { k: 'talk' }, { k: 'hlW' }, { k: 'focus', m: 15, bonus: 1 }]);
       l = await quests(a);
-      assert(strip(l[0].text) === 'اقرأ ٣ صفحات' && !l[0].book && l[0].done, 'any book: ' + JSON.stringify(l[0]));
+      assert(strip(l[0].text) === 'اقرا ٣ صفحات' && !l[0].book && l[0].done, 'any book: ' + JSON.stringify(l[0]));
       // back to no pages today, so the steps below don't finish the day by accident
       await pagesToday(0);
       await until(a, 'no pages today', () => !window.A.G.of(window.A.S.me).days[window.A.U.today()]);

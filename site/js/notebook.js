@@ -331,7 +331,7 @@
         <span class="qn-src">${o.book ? `${icon('books')}<b dir="auto">${esc(info.title)}</b>` : ''}${n.pic && n.pic.label ? `<span class="qn-pl">📍 <bdi>${esc(String(n.pic.label))}</bdi></span>` : ''}</span>
       </button>
       <button type="button" class="qn-star${star ? ' on' : ''}" data-act="qn-star" data-nid="${esc(n.id)}" aria-pressed="${star}" aria-label="${L('المفضلة', 'Favourite', 'المفضلة')}">${icon('star')}</button>
-      ${long ? `<button type="button" class="qn-more" data-act="qn-more" data-nid="${esc(n.id)}" aria-expanded="${unfolded}">${unfolded ? L('اقفل', 'Show less', 'أغلق') : L('اقرأ الباقي', 'Read the rest', 'اقرأ الباقي')}</button>` : ''}
+      ${long ? `<button type="button" class="qn-more" data-act="qn-more" data-nid="${esc(n.id)}" aria-expanded="${unfolded}">${unfolded ? L('اقفل', 'Show less', 'أغلق') : L('اقرا الباقي', 'Read the rest', 'اقرأ الباقي')}</button>` : ''}
     </article>`;
   }
 

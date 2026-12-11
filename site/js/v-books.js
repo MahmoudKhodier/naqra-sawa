@@ -1080,11 +1080,12 @@
     // c53-P10: the head is one row: which portion, its pages and its day (the page's pill)
     V.sheet({
       cls: 'ws-s',
+      needs: tools ? () => V.canPlan(S.books.get(b.id) || b) : null, // its plan tools go with my role
       title: `<span class="ws-hn">${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}</span> <span class="ws-pp">${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}</span> ${wsWhen(w, st, done, ahead)}`,
       html: `<div class="wsheet">
         <div class="ws-prog">${V.bar(seen / total, done ? 'jade' : 'lapis')}<small class="pcs">${progT}</small></div>
         <div class="ws-acts">
-          <button class="btn big${ahead ? ' ghost' : ''} ws-read" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}"${done ? '' : ' data-wird="1"'} data-close>${icon('play', 'flip-rtl')}${startAt !== w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('اقرأ الورد', 'Read it')}</button>
+          <button class="btn big${ahead ? ' ghost' : ''} ws-read" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}"${done ? '' : ' data-wird="1"'} data-close>${icon('play', 'flip-rtl')}${startAt !== w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('اقرا الورد', 'Read it', 'اقرأ الورد')}</button>
           <div class="row-btns two">
           ${D.canWrite() ? (done ? `<button class="btn ghost" data-act="unmark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('close')}${L('شيل علامة خلّصته', 'Unmark done', 'إلغاء علامة الإنهاء')}</button>` : `<button class="btn jade" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('check')}${L('خلّصته', 'Done', 'أنهيته')}</button>`) : ''}
           <button class="btn ghost" data-act="majlis" data-b="${esc(b.id)}" data-ch="${esc(w.id)}" data-close>${icon('chat')}${L('مجلس الورد', 'Majlis')}${talk ? ` <i class="ws-n">${L.num(talk)}</i>` : ''}</button>
@@ -1797,7 +1798,7 @@
   // «يوم زيادة»: the portion takes one more reading day, the ones after move a day
   V.actions['wird-extend'] = async (a) => {
     const p = portionAt(a);
-    if (!p) return;
+    if (!p) return V.noRole();
     const cfg = G.bookOffCfg(p.b);
     const due = G.addWork(p.w.due, 1, cfg);
     const out = relayAfter(p.ws, p.k, due, 0, cfg);
@@ -1808,7 +1809,8 @@
   // «يوم تعويض بعده»: a reading day with no new pages after it, to catch up; the ones after move a day
   V.actions['wird-gap'] = async (a) => {
     const p = portionAt(a);
-    if (!p || p.k >= p.ws.length - 1) return;
+    if (!p) return V.noRole();
+    if (p.k >= p.ws.length - 1) return;
     const cfg = G.bookOffCfg(p.b);
     const out = relayAfter(p.ws, p.k, p.w.due, 1, cfg);
     const day = G.nextOn(U.addDays(p.w.due, 1), cfg);
@@ -1833,6 +1835,12 @@
   /* A change of the plan: saved, told to the circle (a line in the news, from col 'offs' with kind 'plan'),
      and for a minute «رجّعها» puts it back as it was. */
   let undoPlan = null;
+  // my role went while «رجّعها» was up: it couldn't work any more, so it goes (the toast too)
+  V.roleHooks.push(() => {
+    if (!undoPlan || V.canPlan(S.books.get(undoPlan.b))) return;
+    undoPlan = null;
+    U.toastDrop((html) => html.includes('data-act="plan-undo"'));
+  });
   // a plan as a string that doesn't depend on key order (the server's jsonb hands keys back in its own order)
   const planKey = (ws) => {
     const norm = (x) => (Array.isArray(x) ? x.map(norm) : x && typeof x === 'object' ? Object.keys(x).sort().reduce((o, k) => ((o[k] = norm(x[k])), o), {}) : x);
@@ -1860,6 +1868,7 @@
     try {
       await D.update(`books/${b.id}`, Object.assign({ wirds: ws }, rng ? { range: { from: what.from, to: what.to } } : {}));
     } catch (e) {
+      D.notSaved(e); // a refusal already said why (handleWriteError); a lost save says «النت» once
       return false;
     }
     if (what && what.k && A.Use) A.Use.hit('plan.' + what.k); // plan.shift / range / pages / extend / gap / replan (others dropped)
@@ -1957,12 +1966,14 @@
   // difference goes, as with any change of pages)
   V.actions['wird-chend'] = (a) => {
     const p = portionAt(a);
-    const ch = p && chapterEndFor(p.b, p.ws, p.k);
+    if (!p) return V.noRole();
+    const ch = chapterEndFor(p.b, p.ws, p.k);
     if (ch) V.wirdPages(p.b, p.k, { to: ch.to });
   };
   V.actions['wird-replan'] = (a) => {
     const p = portionAt(a);
-    if (p) V.replan(p.b, p.k);
+    if (!p) return V.noRole();
+    V.replan(p.b, p.k);
   };
   V.replan = (b, k, preset = {}) => {
     const ws0 = G.wirds(b);
@@ -1987,6 +1998,7 @@
     };
     V.sheet({
       title: L(`قسّم الأوراد من الورد ${L.num(ws0[k].n)}`, `Re-split from portion ${ws0[k].n}`, `أعد تقسيم الأوراد من الورد ${L.num(ws0[k].n)}`),
+      needs: () => V.canPlan(S.books.get(b.id) || b),
       html: `<form id="rp-form" class="wp-form"><div id="rp-body">${html()}</div><div class="row-btns end"><button class="btn big">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
       onMount: (body, api) => {
         const redraw = () => (body.querySelector('#rp-body').innerHTML = html());
@@ -2026,7 +2038,8 @@
   /* A portion's pages, from its sheet or the reader's menu (preset: {to} = end it on that page). */
   V.wirdPages = (b, k, preset = {}) => {
     const ws0 = b ? G.wirds(b) : [];
-    if (!ws0[k] || !V.canPlan(b)) return;
+    if (!ws0[k]) return;
+    if (!V.canPlan(b)) return V.noRole();
     // (the first portion's start is the book's start: «صفحات الكتاب» moves it, so here it stays inside the range)
     const F0 = G.span(b).set ? G.span(b).from : 1;
     // the last portion may grow up to the book's own end (G.span: never into the indexes after it)
@@ -2112,6 +2125,7 @@
     };
     V.sheet({
       title: L(`صفحات الورد ${L.num(ws0[k].n)}`, `Pages of portion ${ws0[k].n}`),
+      needs: () => V.canPlan(S.books.get(b.id) || b),
       html: `<form id="wp-form" class="wp-form"><div id="wp-body">${html()}</div>
         <div class="row-btns end"><button class="btn big">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
       onMount: (body, api) => {
@@ -2213,6 +2227,8 @@
 
   V.deleteBook = async (id) => {
     const b = S.books.get(id);
+    if (!b) return false;
+    if (!V.canPlan(b)) return V.noRole(); // the server lets only the adder, the owner and admins remove it
     const np = A.Pics ? A.Pics.of(id).length : 0;
     const picsT = np ? ' ' + L(`و${L.count(np, 'picture')} بتوعه هيتمسحوا كمان.`, `Its ${L.count(np, 'picture')} will be deleted too.`, `وستُحذف ${L.count(np, 'picture')} الخاصة به أيضًا.`) : '';
     if (!(await V.confirm(L(`هتشيل «${esc(b.title)}» من الحلقة. الملاحظات والمجلس هيختفوا معاه، بس النقاط اللي الكل كسبها بتفضل.`, `Remove “${esc(b.title)}” from the circle? Its notes and Majlis will disappear with it; the XP everyone earned stays.`, `ستزيل «${esc(b.title)}» من الحلقة، وستختفي معه الملاحظات والمجلس، أما النقاط التي كسبها الجميع فتبقى.`) + picsT, L('امسح', 'Remove', 'احذف'), true))) return;
@@ -2228,8 +2244,21 @@
         return false;
       }
     }
-    await D.set(`gone/${id}`, { title: b.title || '', wirds: b.wirds || [], at: U.nowIso() }); // keeps the XP earned on it
-    await D.del(`books/${id}`);
+    // `gone/<id>` keeps the XP earned on it. It goes first (a book removed without it would take that XP away),
+    // and is taken back when the book can't be removed (refused, or the connection dropped): a live book never
+    // keeps a `gone` copy (walks-b N1)
+    const gone = `gone/${id}`;
+    try {
+      await D.set(gone, { title: b.title || '', wirds: b.wirds || [], at: U.nowIso() });
+    } catch (e) {
+      return false; // D.set said why
+    }
+    try {
+      await D.del(`books/${id}`);
+    } catch (e) {
+      D.del(gone).catch(() => {});
+      return false;
+    }
     if (S.assets) for (const p of b.parts || []) S.assets.delete(p.id).catch(() => {});
     D.cacheDel(['lb:' + id, ...(b.parts || []).map((p) => 'a:' + p.id)]); // and this phone's copies of its file
     V.go('books');
@@ -2831,10 +2860,38 @@
   const fileAway = (b) => !!b && !(b.parts || []).length && D.localBook(b.id) === false;
   V.myFileAway = fileAway;
 
+  /* Private books stay in the circle they were added in. A member in 2+ circles with some in another one sees a line
+     under the tile, «كتبك لوحدك في ⁨حلقة ب⁩» (a tap opens that circle, as «بدّل»). The circles come from one small
+     query (P.myBooksElsewhere) once per opening of the app, kept on the phone (`myElse:<me>:<circle>`) so the line
+     shows at once next time. */
+  let elseAsked = false;
+  const elseKey = () => 'myElse:' + S.me + ':' + ((A.CIRCLE && A.CIRCLE.id) || '');
+  const myElsewhere = () => {
+    const mine = A.CIRCLES || [];
+    if (mine.length < 2 || !A.P.myBooksElsewhere) return [];
+    if (!elseAsked && navigator.onLine !== false) {
+      elseAsked = true;
+      const was = JSON.stringify(U.store.get(elseKey(), {}));
+      A.P.myBooksElsewhere()
+        .then((m) => {
+          U.store.set(elseKey(), m);
+          if (JSON.stringify(m) !== was) V.render();
+        })
+        .catch((e) => {
+          console.warn('private books elsewhere', e);
+          elseAsked = false;
+        });
+    }
+    const m = U.store.get(elseKey(), {}) || {};
+    return mine.filter((c) => c.id !== (A.CIRCLE || {}).id && m[c.id]);
+  };
   V.addSection('shelf', {
     order: 10,
     render: (ctx) => {
       if (!ctx.mine) return '';
+      const elsewhere = myElsewhere()
+        .map((c) => `<button type="button" class="my-else" data-act="circle-go" data-c="${esc(c.id)}">${icon('users')}<span>${L(`كتبك لوحدك في \u2068${esc(c.name)}\u2069`, `Your private books in \u2068${esc(c.name)}\u2069`, `كتبك الخاصة في \u2068${esc(c.name)}\u2069`)}</span>${icon('fwd', 'flip-rtl')}</button>`)
+        .join('');
       const list = V.myBooks();
       const unknown = list.filter((b) => !(b.parts || []).length && D.localBook(b.id) === undefined).map((b) => b.id);
       if (unknown.length) D.checkLocalBooks(unknown).then((changed) => changed && V.render());
@@ -2846,6 +2903,7 @@
       const add = D.canWrite() ? `<button class="btn ghost sm my-add" data-act="my-add">${icon('plus')}${L('ضيف', 'Add', 'أضف')}</button>` : '';
       return `<section class="mylib${open ? ' open' : ''}" id="mylib" aria-label="${name}">
         <button type="button" class="my-tile" data-act="my-fold" aria-expanded="${open}" aria-controls="my-panel" aria-label="${name}">${icon('lock')}<b>${L('كتبي لوحدي', 'Private books', 'كتبي وحدي')}</b>${list.length ? `<small class="cnt">${L.num(list.length)}</small>` : ''}${icon('down', 'my-chev')}</button>
+        ${elsewhere}
         <div class="my-panel" id="my-panel"${open ? '' : ' hidden'}>
           ${/* ui-text me-r1-8: the help line only while the panel is empty (it opens by itself once there are books, and
                said it on every visit); the add form keeps the full privacy note */ ''}<div class="my-top">${list.length ? '' : `<p>${L('الملف على موبايلك ومحدش في الحلقة بيشوفه. صفحاته بتتحسب في سلسلتك.', 'The file stays on your phone and nobody in the circle sees it. Its pages count for your streak.', 'الملف على هاتفك ولا يراه أحد في الحلقة. وتُحسب صفحاته في سلسلتك.')}</p>`}${add}</div>

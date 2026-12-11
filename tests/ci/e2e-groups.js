@@ -21,7 +21,7 @@ const TIMES = {
   range: 57, 'ink-tools': 53, planedit: 51, session: 50, smoke: 47, shelf: 45, 'ink-others': 44, outside: 40,
   private: 39, 'invite-book': 39, joiner: 36, library: 34, ui: 34, native: 32, together: 31, autodone: 31,
   young: 30, 'quests-pick': 30, offdays: 30, 'book-order': 29, usage: 28, 'quests-show': 28, me: 28,
-  'ink-news': 27, plan: 23, worm: 20, 'book-hero': 16, goodreads: 14, quests: 13, where: 12, 'leave-owner': 11,
+  'ink-news': 27, plan: 23, worm: 20, 'book-hero': 16, goodreads: 14, quests: 13, where: 12, 'leave-owner': 11, circles2: 30,
 };
 const DEFAULT = 60;
 

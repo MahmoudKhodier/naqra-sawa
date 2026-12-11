@@ -474,7 +474,8 @@
   };
 
   /* ---------- what was thrown at me: a scene, once, when I next open the app ---------- */
-  const seenKey = () => 'throwsSeen:' + S.me;
+  // per circle (priv is too): a throw seen in one circle never hides an older one in another
+  const seenKey = () => V.circleKey('throwsSeen');
   const seenAt = () => {
     const a = U.store.get(seenKey(), '') || '';
     const b = (S.priv && S.priv.throwsSeen) || '';
@@ -807,5 +808,5 @@
     P.checkReceived();
   };
   // a member's menu: throw something at them
-  if (V.addMemberMenu) V.addMemberMenu((uid) => (P.canThrowAt(uid) ? { ic: 'sparkle', t: L(`ارمي حاجة على ⁨${esc(D.name(uid))}⁩ 😄`, 'Throw something 😄', `ارمِ شيئًا على ⁨${esc(D.name(uid))}⁩ 😄`), fn: () => P.throwSheet(uid) } : null));
+  if (V.addMemberMenu) V.addMemberMenu((uid) => (P.canThrowAt(uid) ? { ic: 'sparkle', t: L(`ارمي حاجة على ⁨${esc(D.name(uid))}⁩ 😄`, `Throw something at ⁨${esc(D.name(uid))}⁩ 😄`, `ارمِ شيئًا على ⁨${esc(D.name(uid))}⁩ 😄`), fn: () => P.throwSheet(uid) } : null));
 })();

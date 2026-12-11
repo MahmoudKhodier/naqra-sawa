@@ -195,7 +195,8 @@
 
   /* ---------- the sheet ---------- */
   V.rangeSheet = (b, preset = {}) => {
-    if (!V.canRange(b)) return;
+    if (!b) return;
+    if (!V.canRange(b)) return (+b.pages || 0) > 1 && D.canWrite() ? V.noRole() : undefined;
     const priv = D.isPrivate(b.id);
     const N = +b.pages;
     const s0 = startOf(b);
@@ -248,6 +249,7 @@
         <button type="button" class="ib round" data-rs="${id}" data-d="1" aria-label="${L('صفحة أكتر', 'One page later', 'صفحة أكثر')}">+</button></div></div>`;
     V.sheet({
       title: L('صفحات الكتاب', "The book's pages", 'صفحات الكتاب'),
+      needs: () => V.canRange(S.books.get(b.id) || (S.myBooks && S.myBooks.get(b.id)) || b),
       cls: 'rg-sheet',
       html: `<form id="rg-form" class="wp-form">
         <p class="rg-help">${icon('info')}<span>${L('الغلاف والمقدمة والفهرس اللي في الآخر مش من الأوراد', "The cover, the introduction and the contents at the end aren't portions", 'الغلاف والمقدمة والفهرس الذي في الآخر ليست من الأوراد')}</span></p>
@@ -303,7 +305,7 @@
           if (!r) return;
           const what = { k: 'range', from: F, to: T, from0: sp.set ? sp.from : 0, to0: sp.set ? sp.to : 0, gone: r.gone.length, add: r.added.length, cut: r.changed.length };
           const ok2 = await V.savePlan(b, r.out, what, L(`الكتاب بقى من ص ${L.num(F)} لحد ص ${L.num(T)}`, `The book now runs p. ${F}–${T}`, `صار الكتاب من ص ${L.num(F)} إلى ص ${L.num(T)}`));
-          if (!ok2) U.toast(L('ماتحفظش. اتأكد من النت وجرّب تاني.', "Didn't save. Check your connection and try again.", 'لم يُحفظ. تأكد من الاتصال وحاول مجددًا.'), 'warn');
+          if (!ok2) return; // V.savePlan said why
         });
       },
     });
@@ -316,7 +318,7 @@
     try {
       await D.update(D.myBookPath(b.id), { range: { from: F, to: T } });
     } catch (e) {
-      return U.toast(L('ماتحفظش. اتأكد من النت وجرّب تاني.', "Didn't save. Check your connection and try again.", 'لم يُحفظ. تأكد من الاتصال وحاول مجددًا.'), 'warn');
+      return D.notSaved(e);
     }
     undoMine = { b: b.id, prev, at: Date.now() };
     U.chime('ok');

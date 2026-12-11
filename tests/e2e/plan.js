@@ -344,6 +344,121 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       return await ranges(a);
     });
 
+    await step('Demoted with a portion sheet open (walks 2026-12-11): «مابقتش مشرف», the sheet and «رجّعها» go; a dead tool says why', async () => {
+      const errs0 = (b.__errors || []).length;
+      await closeAll(b);
+      await b.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
+      await b.waitForSelector('.wcal');
+      // a plan change: «رجّعها» is up
+      await b.click('.wc-c:not(.cont)[data-w="w5"]');
+      await tools(b);
+      await b.click('.ws-plan [data-act="wird-extend"]');
+      await b.click('.sheet [data-yes]');
+      await b.waitForSelector('#toasts [data-act="plan-undo"]', { timeout: 8000 });
+      await closeAll(b);
+      // the portion sheet with the plan tools open
+      await b.click('.wc-c:not(.cont)[data-w="w4"]');
+      await tools(b);
+      await b.waitForSelector('.wsheet [data-act="wird-extend"]');
+      const err = await a.evaluate(([c, u]) => window.A.P.setRole(c, u, 'member').then(() => '', (e) => String(e.message || e)), [cid, bUid]);
+      assert(!err, 'setRole: ' + err);
+      await until(b, 'demoted', () => window.A.S.canEdit === false, null, 15000);
+      await until(b, 'the toast', () => /مابقتش مشرف/.test((document.getElementById('toasts') || {}).textContent || ''), null, 8000);
+      await until(b, 'the sheet closed', () => !document.querySelector('.wsheet'), null, 4000);
+      assert(!(await b.$('#toasts [data-act="plan-undo"]')), '«رجّعها» stayed after the role went');
+      await H.shot(b, 'plan-demoted');
+      // a tool tapped from a stale screen says why, never nothing (it shows after the demotion's own toast)
+      await b.evaluate((id) => { const x = document.createElement('button'); x.dataset.b = id; x.dataset.w = 'w4'; return window.A.V.actions['wird-extend'](x); }, bookId);
+      await until(b, 'why', () => /مابقتش مشرف — التعديل ده لصاحب الحلقة/.test((document.getElementById('toasts') || {}).textContent || ''), null, 12000);
+      assert(!(await b.$('.sheet [data-yes]')), 'the extend confirm opened for a member');
+      // the circle details check the role before opening
+      await b.evaluate(() => window.A.V.actions['edit-circle']());
+      await T(500);
+      assert(!(await b.$('#ec-form')), '«بيانات الحلقة» opened for a member');
+      b.__errors.splice(errs0, b.__errors.length - errs0, ...b.__errors.slice(errs0).filter((e) => !/status of 4\d\d|403|400/.test(e)));
+    });
+
+    await step('Made «مشرف» again with the app open: «بقيت مشرف في ⁨…⁩», and the tools are back', async () => {
+      await closeAll(b);
+      await b.evaluate(() => document.querySelectorAll('#toasts .toast').forEach((t) => t.remove()));
+      const err = await a.evaluate(([c, u]) => window.A.P.setRole(c, u, 'admin').then(() => '', (e) => String(e.message || e)), [cid, bUid]);
+      assert(!err, 'setRole: ' + err);
+      await until(b, 'promoted', () => window.A.S.canEdit === true, null, 15000);
+      await until(b, 'the toast', () => /بقيت مشرف في \u2068/.test((document.getElementById('toasts') || {}).textContent || ''), null, 8000);
+      await b.click('.wc-c:not(.cont)[data-w="w4"]');
+      await tools(b);
+      assert(await b.waitForSelector('.wsheet [data-act="wird-extend"]', { timeout: 4000, state: 'attached' }), 'no tools after the promotion');
+      await closeAll(b);
+    });
+
+    await step('A member\'s menu names the member in مصري, English and فصحى, the name in FSI/PDI (walks 2026-12-11)', async () => {
+      const name = await a.evaluate((u) => window.A.D.name(u), bUid);
+      const nm = '\u2068' + name + '\u2069';
+      const want = {
+        eg: [`ملف ${nm}`, `شيل الإشراف من ${nm}`, `ارمي حاجة على ${nm}`, `شيل ${nm} من الحلقة`],
+        en: [`${nm}'s profile`, `Remove ${nm}'s admin role`, `Throw something at ${nm}`, `Remove ${nm} from the circle`],
+        ar: [`ملف ${nm}`, `ألغِ إشراف ${nm}`, `ارمِ شيئًا على ${nm}`, `أزل ${nm} من الحلقة`],
+      };
+      try {
+        for (const lang of ['eg', 'en', 'ar']) {
+          await closeAll(a);
+          await a.evaluate((l) => window.A.L.set(l), lang);
+          await a.evaluate((u) => window.A.V.memberMenu(u), bUid);
+          await a.waitForSelector('.menu-sheet .mi');
+          const items = await a.$$eval('.menu-sheet .mi', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+          for (const w of want[lang]) assert(items.some((x) => x.includes(w)), `${lang}: no «${w}» in ${JSON.stringify(items)}`);
+        }
+        // the remove confirm puts the name in FSI/PDI too
+        await closeAll(a);
+        await a.evaluate(() => window.A.L.set('eg'));
+        await a.evaluate((u) => window.A.V.memberMenu(u), bUid);
+        await a.waitForSelector('.menu-sheet .mi.danger');
+        await a.click('.menu-sheet .mi.danger');
+        await a.waitForSelector('.sheet [data-yes]');
+        const t = await a.textContent('.sheet:has([data-yes]) .lead');
+        assert(t.includes(`هتشيل ${nm} من الحلقة`), 'confirm: ' + t);
+        await a.click('.sheet [data-no]');
+      } finally {
+        await a.evaluate(() => window.A.L.set('eg'));
+        await closeAll(a);
+      }
+    });
+
+    await step('Deleting the book (walks 2026-12-11): a member is told before anything is written; a delete that fails takes its `gone` copy back', async () => {
+      const goneRow = async () => (await env.fake.sql(`select deleted from public.docs where circle_id = $1 and col = 'gone' and id = $2`, [cid, bookId]))[0] || null;
+      // b is an admin again: the delete itself fails (the connection drops on it)
+      const errs0 = (b.__errors || []).length;
+      await closeAll(b);
+      await b.context().route('**/rest/v1/**', (rt) => {
+        const body = rt.request().postData() || '';
+        return /"deleted":\s*true/.test(body) && /"books"/.test(body) ? rt.abort('failed') : rt.continue();
+      });
+      try {
+        const p = b.evaluate((id) => window.A.V.deleteBook(id), bookId);
+        await b.waitForSelector('.sheet [data-yes]');
+        await b.click('.sheet [data-yes]');
+        const res = await p;
+        assert(res === false, 'deleteBook said ' + res);
+      } finally {
+        await b.context().unroute('**/rest/v1/**');
+      }
+      await T(800);
+      const g = await goneRow();
+      assert(!g || g.deleted === true, 'a live book kept its `gone` copy: ' + JSON.stringify(g));
+      assert(await b.evaluate((id) => window.A.S.books.has(id) && !(window.A.S.gone || new Map()).has(id), bookId), 'the book or its `gone` copy on the phone');
+      // a plain member: nothing is written, a toast says why
+      const err = await a.evaluate(([c, u]) => window.A.P.setRole(c, u, 'member').then(() => '', (e) => String(e.message || e)), [cid, bUid]);
+      assert(!err, 'setRole: ' + err);
+      await until(b, 'demoted', () => window.A.S.canEdit === false, null, 15000);
+      await closeAll(b);
+      const res2 = await b.evaluate((id) => window.A.V.deleteBook(id), bookId);
+      assert(!(await b.$('.sheet [data-yes]')), 'a member got the delete confirm');
+      await until(b, 'why', () => /التعديل ده لصاحب الحلقة/.test((document.getElementById('toasts') || {}).textContent || ''), null, 12000);
+      const g2 = await goneRow();
+      assert(!g2 || g2.deleted === true, 'a member wrote `gone`: ' + JSON.stringify(g2) + ' ' + res2);
+      b.__errors.splice(errs0, b.__errors.length - errs0, ...b.__errors.slice(errs0).filter((e) => !/status of 4\d\d|403|400|ERR_FAILED|requestfailed/.test(e)));
+    });
+
     await step('No errors in the console', async () => {
       const errs = [...(a.__errors || []), ...(b.__errors || [])].filter((e) => !/favicon|fonts|404/.test(e));
       assert(!errs.length, errs.slice(0, 4).join('\n'));

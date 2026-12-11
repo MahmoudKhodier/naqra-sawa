@@ -87,7 +87,7 @@
      a day gone by): a book counts on day d only from its plan's start (the first day a day off pushed it off, `start0`,
      still counts) to its end: its `doneAt` once finished (early or late), else its last due, or no end while it is
      still read past that; and only from the day I joined it (`prog.in` as a time) and, for each time I left it, until
-     the day before (`prog.left` = [{at, in}, …], written by «مش هكمّل معاهم» / «مش دلوقتي»; an older single {at, in}
+     the day before (`prog.left` = [{at, in}, …], written by «مش هكمّل دلوقتي» / «مش دلوقتي»; an older single {at, in}
      is the first one). A book with no plan counts from the day it was added the same way. */
   const dayOf = (t) => (typeof t === 'string' && Date.parse(t) > 0 ? U.isoKey(t) : '');
   // the times I left a book ([{at, in}], oldest first)
@@ -610,7 +610,7 @@
   };
   G.questText = (q) => {
     switch (q.id) {
-      case 'read': return L(`اقرأ ${L.count(q.need, 'page')}`, `Read ${q.need} pages`);
+      case 'read': return L(`اقرا ${L.count(q.need, 'page')}`, `Read ${q.need} pages`, `اقرأ ${L.count(q.need, 'page')}`);
       case 'note': return L('ظلّل أو اكتب ملاحظة في كتاب', 'Highlight or note something in a book');
       case 'talk': return L('شارك مرتين في النقاش أو الردود', 'Reply or post twice in a discussion');
       case 'like': return L('ادّي قلب لـ٣ ملاحظات من صحابك', "Like 3 of your friends' notes", 'سجّل إعجابك بـ٣ ملاحظات لأصدقائك');
@@ -1109,7 +1109,7 @@
       return {
         weekly: false, n: s.streak, risk: s.atRisk, best: s.best,
         unit: L.isAr() ? unitAfter(s.streak, 'يوم', 'أيام', 'يومًا') : s.streak === 1 ? 'day' : 'days',
-        hint: s.atRisk ? L('اقرأ النهارده عشان السلسلة متقطعش', 'Read today to keep your streak', 'اقرأ اليوم كي لا تنقطع سلسلتك') : L('أيام القراءة المتتالية', 'Reading streak'),
+        hint: s.atRisk ? L('اقرا النهارده عشان السلسلة متقطعش', 'Read today to keep your streak', 'اقرأ اليوم كي لا تنقطع سلسلتك') : L('أيام القراءة المتتالية', 'Reading streak'),
       };
     }
     const k = s.weekLeft;

@@ -8,26 +8,45 @@
   const Auth = (A.Auth = {});
   const app = () => document.getElementById('app');
   /* What waits on this phone to reach the server, in every circle (sign-out empties them all): reading pages
-     (outbox:<circle>; `away` = those in circles other than the open one, which only go out from there), inked pages
-     (inkOut:<circle>:<me> and the old inkOut:<me>) and queued reactions (rxQueue:<circle>:<me> and the old rxQueue:<me>). */
+     (outbox:<circle>), inked pages (inkOut:<circle>:<me> and the old inkOut:<me>, which moves into the open circle)
+     and queued reactions (rxQueue:<circle>:<me> and the old rxQueue:<me>). What waits in a circle other than the open
+     one only goes out from there: `in[<circle>] = {pages, ink, rx}` (`away` = those pages, as before). */
   Auth.waiting = () => {
     const me = S.me || '';
-    const here = D.outboxKey ? D.outboxKey() : '';
+    const cur = ((P.circle && P.circle()) || A.CIRCLE || {}).id || '';
     let ink = 0, rx = 0, pages = 0, away = 0;
+    const inC = {};
+    const add = (cid, k, n) => {
+      if (!n || !cid || cid === cur) return;
+      const o = inC[cid] || (inC[cid] = { pages: 0, ink: 0, rx: 0 });
+      o[k] += n;
+    };
+    // `<kind>:<circle>:<me>` → the circle; the old `<kind>:<me>` → the open one
+    const cidOf = (key, kind) => (key === kind + ':' + me ? cur : key.slice(kind.length + 1, -(me.length + 1)));
     try {
       for (const k of Object.keys(localStorage)) {
         if (!me || !k.startsWith('qs:')) continue;
         const key = k.slice(3);
-        if (key === 'rxQueue:' + me || (key.startsWith('rxQueue:') && key.endsWith(':' + me))) rx += (U.store.get(key, []) || []).length;
-        else if (key === 'inkOut:' + me || (key.startsWith('inkOut:') && key.endsWith(':' + me))) ink += Object.keys(U.store.get(key, null) || {}).length;
-        else if (key.startsWith('outbox:') && D.outboxCount) {
+        if (key === 'rxQueue:' + me || (key.startsWith('rxQueue:') && key.endsWith(':' + me))) {
+          const n = (U.store.get(key, []) || []).length;
+          rx += n;
+          add(cidOf(key, 'rxQueue'), 'rx', n);
+        } else if (key === 'inkOut:' + me || (key.startsWith('inkOut:') && key.endsWith(':' + me))) {
+          const n = Object.keys(U.store.get(key, null) || {}).length;
+          ink += n;
+          add(cidOf(key, 'inkOut'), 'ink', n);
+        } else if (key.startsWith('outbox:') && D.outboxCount) {
           const n = D.outboxCount(key);
           pages += n;
-          if (key !== here) away += n;
+          const cid = key.slice(7);
+          if (cid !== cur) {
+            away += n;
+            add(cid || '?', 'pages', n);
+          }
         }
       }
     } catch (e) {}
-    return { pages, away, ink, rx };
+    return { pages, away, ink, rx, in: inC };
   };
 
   // o.chars: three of the app's characters sit on the card's top edge (sign-in, circles); no words
@@ -224,13 +243,30 @@
         await Promise.all([D.flushOutbox && w.pages ? D.flushOutbox() : 0, A.Ink && A.Ink.sendNow && w.ink ? A.Ink.sendNow() : 0, V.rxFlush && w.rx ? V.rxFlush() : 0].map((x) => Promise.resolve(x).catch(() => {})));
         w = Auth.waiting();
         const rxN = (n) => L(`${L.num(n)} ${n === 1 || n > 10 ? 'تفاعل' : n === 2 ? 'تفاعلين' : 'تفاعلات'}`, `${n} reaction${n === 1 ? '' : 's'}`, `${L.num(n)} ${n === 1 || n > 10 ? 'تفاعل' : n === 2 ? 'تفاعلان' : 'تفاعلات'}`);
-        const what = [
-          w.pages ? L(`قراية ${L.count(w.pages, 'page')}`, `reading (${w.pages} pages)`, `قراءة ${L.count(w.pages, 'page')}`) + (w.away ? L(` (${L.count(w.away, 'page')} منهم في حلقة تانية: افتحها والنت شغال)`, ` (${w.away} of them in another circle: open it while online)`, ` (${L.count(w.away, 'page')} منها في حلقة أخرى: افتحها والاتصال متاح)`) : '') : '',
-          w.ink ? L(`خط إيدك على ${L.count(w.ink, 'page')}`, `your handwriting on ${w.ink} page${w.ink === 1 ? '' : 's'}`, `خط يدك على ${L.count(w.ink, 'page')}`) : '',
-          w.rx ? rxN(w.rx) : '',
+        const list = (o) => [
+          o.pages ? L(`قراية ${L.count(o.pages, 'page')}`, `reading (${o.pages} pages)`, `قراءة ${L.count(o.pages, 'page')}`) : '',
+          o.ink ? L(`خط إيدك على ${L.count(o.ink, 'page')}`, `your handwriting on ${o.ink} page${o.ink === 1 ? '' : 's'}`, `خط يدك على ${L.count(o.ink, 'page')}`) : '',
+          o.rx ? rxN(o.rx) : '',
         ].filter(Boolean).join(L('، ', ', ', '، '));
+        // what waits in another circle is named with its circle: it only goes out from there
+        const other = Object.entries(w.in || {});
+        const tot = other.reduce((t, [, o]) => ({ pages: t.pages + o.pages, ink: t.ink + o.ink, rx: t.rx + o.rx }), { pages: 0, ink: 0, rx: 0 });
+        const here = list({ pages: w.pages - tot.pages, ink: w.ink - tot.ink, rx: w.rx - tot.rx });
+        const cName = (cid) => {
+          const c = (A.CIRCLES || []).find((x) => x.id === cid);
+          return c && c.name ? `\u2068${esc(c.name)}\u2069` : L('حلقة تانية', 'another circle', 'حلقة أخرى');
+        };
+        const there = other.map(([cid, o]) => L(`في ${cName(cid)}: ${list(o)}`, `in ${cName(cid)}: ${list(o)}`, `في ${cName(cid)}: ${list(o)}`));
+        const what = [here, ...there].filter(Boolean).join(L('؛ ', '; ', '؛ '));
+        const open = other.length
+          ? other.length === 1
+            ? L(`اللي في ${cName(other[0][0])} بيتبعت لما تفتحها والنت شغال.`, `What waits in ${cName(other[0][0])} goes out when you open it online.`, `ما في ${cName(other[0][0])} يُرسل حين تفتحها والاتصال متاح.`)
+            : L('اللي في كل حلقة بيتبعت لما تفتحها والنت شغال.', 'What waits in each circle goes out when you open it online.', 'ما في كل حلقة يُرسل حين تفتحها والاتصال متاح.')
+          : '';
         const msg = [
-          what ? L(`لسه ما اتحفظتش: ${what}. لو خرجت دلوقتي هتضيع.`, `Not saved yet: ${what}. Signing out now loses them.`, `لم تُحفظ بعد: ${what}. الخروج الآن يُضيّعها.`) : '',
+          what ? L(`لسه ما اتحفظتش: ${what}.`, `Not saved yet: ${what}.`, `لم تُحفظ بعد: ${what}.`) : '',
+          open,
+          what ? L('لو خرجت دلوقتي هتضيع.', 'Signing out now loses them.', 'الخروج الآن يُضيّعها.') : '',
           files ? L(`الخروج بيمسح ملفات الكتب اللي بتقراها لوحدك (${L.count(files, 'book')}) وهتختار الملف تاني. ملاحظاتك وتقدّمك محفوظين.`, `Signing out deletes your private books' files (${files}); you'll pick the file again. Notes and progress stay.`, `الخروج يحذف ملفات كتبك الخاصة (${L.count(files, 'book')}) وستختار الملف مجددًا. ملاحظاتك وتقدّمك محفوظة.`) : '',
           L('تخرج برضه؟', 'Sign out anyway?', 'أتخرج على أي حال؟'),
         ].filter(Boolean).join(' ');
@@ -282,6 +318,57 @@
       return 'net';
     }
   };
+  /* An invite to another circle while I'm already in one asks first (walks-a #14): «تنضم لـ⁨حلقة ج⁩؟» with «انضم» /
+     «مش دلوقتي» (a link tapped by mistake made you a member). Resolves 'join' | 'no' | 'member' (I'm in it already:
+     open it as before, no question) | false (a wrong code: forgotten, as Auth.join does). A first sign-up through a
+     link and an invite to a circle I'm in are unchanged. `screen`: the app isn't drawn yet (on opening), so the
+     question takes the whole screen; else a sheet. */
+  Auth.askJoin = async (code, screen) => {
+    let info = null;
+    try {
+      info = await P.inviteCircle(code);
+    } catch (er) {
+      U.store.set('pendingJoin', null);
+      U.store.set('pendingJoinBook', null);
+      U.toast(L('كود الدعوة ده مش شغال. اطلب لينك جديد من صاحب الحلقة.', "That invite code doesn't work. Ask the circle owner for a new link.", 'رمز الدعوة هذا لا يعمل. اطلب رابطًا جديدًا من صاحب الحلقة.'), 'warn');
+      return false;
+    }
+    if (info && info.member) return 'member';
+    const cn = info && info.name ? `\u2068${esc(info.name)}\u2069` : '';
+    const q = cn ? L(`تنضم لـ${cn}؟`, `Join ${cn}?`, `أتنضم إلى ${cn}؟`) : L('تنضم للحلقة دي؟', 'Join this circle?', 'أتنضم إلى هذه الحلقة؟');
+    const help = L('دي حلقة تانية غير حلقتك. لو انضميت هتفتحها، وحلقتك بتفضل زي ما هي.', 'This is another circle. Joining opens it; your circle stays as it is.', 'هذه حلقة أخرى غير حلقتك. إن انضممت فستفتحها، وتبقى حلقتك كما هي.');
+    const btns = `<div class="row-btns end"><button type="button" class="btn ghost" data-jq="no">${L('مش دلوقتي', 'Not now', 'ليس الآن')}</button><button type="button" class="btn" data-jq="join" autofocus>${L('انضم', 'Join', 'انضم')}</button></div>`;
+    return new Promise((res) => {
+      if (screen) {
+        app().innerHTML = shell(`<div class="join-ask"><small class="eyebrow">${L('عندك دعوة لحلقة قراية 🎉', 'You have an invitation to a reading circle 🎉', 'لديك دعوة إلى حلقة قراءة 🎉')}</small><h1>${q}</h1><p class="lead">${help}</p>${btns}</div>`, { top: true });
+        app().querySelector('.join-ask').addEventListener('click', (e) => {
+          const b = e.target.closest('[data-jq]');
+          if (b) res(b.dataset.jq);
+        });
+        return;
+      }
+      let done = false;
+      const api = V.sheet({
+        title: L('دعوة لحلقة قراية 🎉', 'An invitation to a reading circle 🎉', 'دعوة إلى حلقة قراءة 🎉'),
+        cls: 'join-ask-s',
+        html: `<p class="lead join-q">${q}</p><p class="muted">${help}</p>${btns}`,
+        onMount: (body, a) =>
+          body.addEventListener('click', (e) => {
+            const b = e.target.closest('[data-jq]');
+            if (!b) return;
+            done = true;
+            res(b.dataset.jq);
+            a.close();
+          }),
+      });
+      api.onClose = () => !done && res('no');
+    });
+  };
+  // «مش دلوقتي»: the invite is forgotten (the link can be opened again)
+  const dropInvite = () => {
+    U.store.set('pendingJoin', null);
+    U.store.set('pendingJoinBook', null);
+  };
   const netLine = () => L('مقدرناش نوصل للحلقة دلوقتي. الدعوة لسه محفوظة.', "Couldn't reach the circle just now. Your invite is kept.", 'تعذّر الوصول إلى الحلقة الآن. دعوتك محفوظة.');
   const retryBtn = (cls) => `<button type="button" class="${cls}" data-auth="join-retry">${L('جرّب تاني', 'Try again', 'حاول مجددًا')}</button>`;
   Auth.netToast = () => U.toast(`<span>${netLine()}</span>${retryBtn('lnk undo')}`, 'undo');
@@ -303,7 +390,12 @@
     if (m && Auth.uid) {
       const book = bookOf(location.search);
       history.replaceState(null, '', noBook());
-      if ((await Auth.join(m[1].toLowerCase(), book)) === 'net') Auth.netToast();
+      const code = m[1].toLowerCase();
+      // already in a circle (the app is open): ask first, unless the link is for a circle I'm in
+      const ans = A.CIRCLE ? await Auth.askJoin(code) : 'join';
+      if (ans === false) return;
+      if (ans === 'no') return dropInvite();
+      if ((await Auth.join(code, book)) === 'net') Auth.netToast();
     }
   });
 
@@ -333,6 +425,14 @@
     Auth.session = session;
     const pending = Auth.readInvite();
     if (pending && !later) {
+      // already in a circle: «تنضم لـ⁨…⁩؟» first (a first sign-up joins at once, as before)
+      let known = U.store.get('circles:' + uid, null);
+      if (!known) known = await P.myCircles(uid).catch(() => []);
+      if ((known || []).length) {
+        const ans = await Auth.askJoin(pending, true);
+        if (ans === 'no') dropInvite();
+        if (ans === 'no' || ans === false) return Auth.enter(session, true);
+      }
       const ok = await Auth.join(pending, U.store.get('pendingJoinBook', null));
       if (ok === 'net') return Auth.joinRetry();
       if (ok !== false) return;
@@ -364,9 +464,24 @@
     const cur = circles.find((c) => c.id === U.store.get('circle', null)) || circles[0];
     U.store.set('circle', cur.id);
     A.CIRCLE = cur;
+    // My role as the server says (each fetch of members, the live channel). Only a change while the app knows my
+    // role says something: «بقيت مشرف في ⁨الحلقة⁩» / «مابقتش مشرف»; what my old role opened closes or redraws
+    // (V.roleCheck), and a tap on a tool I lost says why (V.noRole).
     P.onRoleChange = (role) => {
+      const was = S.meInfo ? (S.isOwner ? 'owner' : S.canEdit ? 'admin' : 'member') : '';
       S.isOwner = role === 'owner';
       S.canEdit = role === 'owner' || role === 'admin';
+      if (was && was !== role) {
+        const cn = `\u2068${esc((P.circle && P.circle().name) || cur.name || '')}\u2069`;
+        if (role === 'admin' && was === 'member') {
+          S.lostRole = false;
+          U.toast(L(`بقيت مشرف في ${cn}`, `You're now an admin in ${cn}`, `صرت مشرفًا في ${cn}`), 'gold');
+        } else if (role === 'member') {
+          S.lostRole = true;
+          U.toast(L('مابقتش مشرف', "You're no longer an admin", 'لم تعد مشرفًا'), 'warn');
+        }
+        if (V.roleCheck) V.roleCheck();
+      }
       D.bump();
     };
     P.onKicked = () => {
@@ -395,9 +510,16 @@
   };
 
   /* ---------- circle switcher, invites and members ---------- */
+  // open another of my circles, as «بدّل» does
+  V.switchCircle = (id) => {
+    if (!id || id === (A.CIRCLE || {}).id) return;
+    U.store.set('circle', id);
+    location.reload();
+  };
+  V.actions['circle-go'] = (a) => V.switchCircle(a.dataset.c);
   V.circleMenu = () => {
     const circles = A.CIRCLES || [];
-    const items = circles.map((c) => ({ ic: c.id === (A.CIRCLE || {}).id ? 'check' : 'users', t: esc(c.name), fn: () => { if (c.id !== A.CIRCLE.id) { U.store.set('circle', c.id); location.reload(); } } }));
+    const items = circles.map((c) => ({ ic: c.id === (A.CIRCLE || {}).id ? 'check' : 'users', t: esc(c.name), fn: () => V.switchCircle(c.id) }));
     items.push({ ic: 'plus', t: L('حلقة جديدة أو كود دعوة', 'New circle or invite code', 'حلقة جديدة أو رمز دعوة'), fn: () => Auth.circlesScreen(circles) });
     V.menu(items);
   };
@@ -412,14 +534,16 @@
     const rd = D.readingNow ? D.readingNow().find((x) => x.uid === uid) : null;
     const rdb = rd && S.books.get(rd.b);
     const rdLine = rdb ? `<small class="mi-sub">${L('في القراية:', 'Reading:', 'في القراءة:')} <bdi>${esc(rdb.title)}</bdi>${rd.p ? ` ${L(`ص ${L.num(rd.p)}`, `p. ${rd.p}`, `ص ${L.num(rd.p)}`)}` : ''}</small>` : '';
-    const items = [{ ic: 'user', t: L(`ملف ${esc(D.name(uid))}`, `${esc(D.name(uid))}'s profile`) + rdLine, fn: () => V.go('me', { uid }) }];
+    // a member's menu names the member, each name in FSI/PDI (a Latin nickname inside Arabic, an Arabic one inside English)
+    const nm = `\u2068${esc(D.name(uid))}\u2069`;
+    const items = [{ ic: 'user', t: L(`ملف ${nm}`, `${nm}'s profile`, `ملف ${nm}`) + rdLine, fn: () => V.go('me', { uid }) }];
     if (uid !== S.me && myRole === 'owner' && theirRole !== 'owner')
       items.push(theirRole === 'admin'
-        ? { ic: 'user', t: L('شيل الإشراف', 'Remove admin', 'إلغاء الإشراف'), fn: async () => { await P.setRole(A.CIRCLE.id, uid, 'member').catch(() => U.toast(L('ماتعملش', 'Failed', 'تعذّر ذلك'), 'warn')); P.resync(); } }
-        : { ic: 'bolt', t: L(`إدّي ⁨${esc(D.name(uid))}⁩ الإشراف`, 'Make admin', `امنح ⁨${esc(D.name(uid))}⁩ الإشراف`), fn: async () => { await P.setRole(A.CIRCLE.id, uid, 'admin').catch(() => U.toast(L('ماتعملش', 'Failed', 'تعذّر ذلك'), 'warn')); P.resync(); } });
+        ? { ic: 'user', t: L(`شيل الإشراف من ${nm}`, `Remove ${nm}'s admin role`, `ألغِ إشراف ${nm}`), fn: async () => { await P.setRole(A.CIRCLE.id, uid, 'member').catch(() => U.toast(L('ماتعملش', 'Failed', 'تعذّر ذلك'), 'warn')); P.resync(); } }
+        : { ic: 'bolt', t: L(`إدّي ${nm} الإشراف`, `Make ${nm} an admin`, `امنح ${nm} الإشراف`), fn: async () => { await P.setRole(A.CIRCLE.id, uid, 'admin').catch(() => U.toast(L('ماتعملش', 'Failed', 'تعذّر ذلك'), 'warn')); P.resync(); } });
     if (uid !== S.me && (myRole === 'owner' || (myRole === 'admin' && theirRole === 'member')))
-      items.push({ ic: 'trash', danger: true, t: L(`شيل ⁨${esc(D.name(uid))}⁩ من الحلقة`, 'Remove from circle', `أزل ⁨${esc(D.name(uid))}⁩ من الحلقة`), fn: async () => {
-        if (!(await V.confirm(L(`هتشيل ${esc(D.name(uid))} من الحلقة.`, `Remove ${esc(D.name(uid))} from the circle?`, `ستزيل ${esc(D.name(uid))} من الحلقة.`), L('شيل', 'Remove', 'أزل'), true))) return;
+      items.push({ ic: 'trash', danger: true, t: L(`شيل ${nm} من الحلقة`, `Remove ${nm} from the circle`, `أزل ${nm} من الحلقة`), fn: async () => {
+        if (!(await V.confirm(L(`هتشيل ${nm} من الحلقة.`, `Remove ${nm} from the circle?`, `ستزيل ${nm} من الحلقة.`), L('شيل', 'Remove', 'أزل'), true))) return;
         await P.removeMember(A.CIRCLE.id, uid).catch(() => U.toast(L('ماتعملش', 'Failed', 'تعذّر ذلك'), 'warn'));
         P.resync();
       } });

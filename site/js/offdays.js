@@ -102,7 +102,7 @@
     try {
       await D.set('meta/circle', nc);
     } catch (e) {
-      return U.toast(L('ماتحفظش. اتأكد من النت وجرّب تاني.', "Didn't save. Check your connection and try again.", 'لم يُحفظ. تأكد من الاتصال وحاول مجددًا.'), 'warn');
+      return D.notSaved(e); // a refusal already said why (handleWriteError); only a lost save says «النت»
     }
     let moved = 0;
     for (const b of S.books.values()) {
@@ -130,7 +130,7 @@
     try {
       await D.update(`books/${b.id}`, Object.assign({ off: next }, r ? { wirds: r } : {}));
     } catch (e) {
-      return U.toast(L('ماتحفظش. اتأكد من النت وجرّب تاني.', "Didn't save. Check your connection and try again.", 'لم يُحفظ. تأكد من الاتصال وحاول مجددًا.'), 'warn');
+      return D.notSaved(e); // a refusal already said why (handleWriteError); only a lost save says «النت»
     }
     // a plan line for older apps (see Off.text); this app reads `what` as the book's day off
     const n = { by: S.me, at: U.nowIso(), b: b.id, kind: 'plan', what: Object.assign({ k: 'off' }, news) };
@@ -271,6 +271,7 @@
     </div>`;
     V.sheet({
       title: `🌴 ${L('يوم إجازة', 'A day off', 'يوم إجازة')}`,
+      needs: () => Off.canBook(S.books.get(b.id) || b),
       html: html(),
       onMount: (body, api) =>
         body.addEventListener('click', (e) => {
@@ -297,8 +298,12 @@
     const b = a.dataset.b ? S.books.get(a.dataset.b) : null;
     const off = G.isOff(d, b ? G.bookOffCfg(b) : G.offCfg());
     const mine = !!b && !G.isOff(d) && off; // off for this book only
-    if (!canEdit() || d < Off.pastFrom())
-      return U.toast(off ? (mine ? L(`${dayName(d)} إجازة في ${bdi(b.title || '')} 🌴`, `${dayName(d)} is a day off in ${bdi(b.title || '')} 🌴`, `${dayName(d)} إجازة في ${bdi(b.title || '')} 🌴`) : L(`${dayName(d)} إجازة 🌴`, `${dayName(d)} is a day off 🌴`, `${dayName(d)} إجازة 🌴`)) : esc(dayName(d)));
+    if (!canEdit() || d < Off.pastFrom()) {
+      const what = off ? (mine ? L(`${dayName(d)} إجازة في ${bdi(b.title || '')} 🌴`, `${dayName(d)} is a day off in ${bdi(b.title || '')} 🌴`, `${dayName(d)} إجازة في ${bdi(b.title || '')} 🌴`) : L(`${dayName(d)} إجازة 🌴`, `${dayName(d)} is a day off 🌴`, `${dayName(d)} إجازة 🌴`)) : esc(dayName(d));
+      // a member who can't set days off is told why the tap does nothing more (walks-a #10)
+      const why = canEdit() ? '' : `<br><small>${L('أيام الإجازة بيحددها صاحب الحلقة والمشرفين', 'The owner and admins set the days off', 'أيام الإجازة يحددها صاحب الحلقة والمشرفون')}</small>`;
+      return U.toast(`<span>${what}${why}</span>`);
+    }
     const cfg = G.offCfg();
     const items = [];
     if (!off) items.push({ ic: 'calendar', t: offLabel(d), fn: () => (b ? Off.ask(b, d) : Off.addDate(d)) });

@@ -108,6 +108,16 @@
     if (error) throw error;
     return data;
   };
+  /* The circle an invite code is for, before joining it: {id, name, member} (RPC invite_circle, 20261211000000).
+     null when the server can't say (no connection, or a database without the RPC); a wrong code throws P0002. */
+  P.inviteCircle = async (code) => {
+    const { data, error } = await P.sb().rpc('invite_circle', { p_code: code });
+    if (error) {
+      if (error.code === 'P0002') throw error;
+      return null;
+    }
+    return data && data.id ? data : null;
+  };
   P.resetInvite = async (circleId) => {
     const { data, error } = await P.sb().rpc('reset_invite_code', { p_circle: circleId });
     if (error) throw error;
@@ -1240,6 +1250,15 @@
     P.joinedAt = (uid) => st.joined.get(uid || me) || ''; // when a member joined this circle (ISO), '' if not known yet
     P.memberRoles = () => [...st.roles]; // [[uid, role], …] for everyone in this circle
     P.circle = () => st.circle;
+    /* My private books in my other circles (they stay stored per circle): one small query, the circle of each live
+       `data/users/<me>/my/books` row outside this circle (the RLS shows only circles I'm in). → {circleId: count} */
+    P.myBooksElsewhere = async () => {
+      const { data, error } = await client.from('docs').select('circle_id').eq('col', `data/users/${me}/my/books`).eq('deleted', false).neq('circle_id', C).limit(500);
+      if (error) throw error;
+      const out = {};
+      for (const r of data || []) out[r.circle_id] = (out[r.circle_id] || 0) + 1;
+      return out;
+    };
 
     /* ---------- files (PDF books) ---------- */
     const bucket = client.storage.from('books');

@@ -508,7 +508,7 @@
   const savePins = async (fn) => {
     const c = S.circle || {};
     const pins = fn(pinsNow()).slice(-3);
-    await D.set('meta/circle', Object.assign({}, V.clean(c), { pins })).catch(() => U.toast(L('ماتحفظش. اتأكد من النت وجرّب تاني.', "Didn't save. Check your connection and try again.", 'لم يُحفظ. تأكد من الاتصال وحاول مجددًا.'), 'warn'));
+    await D.set('meta/circle', Object.assign({}, V.clean(c), { pins })).catch((e) => D.notSaved(e));
   };
   V.pinMenu = (n) => {
     if (!V.canPin()) return;
@@ -633,7 +633,7 @@
     return `<article class="ncard k-${esc(n.kind)}${isTake ? ' take' : ''}${opts.pinned ? ' is-pinned' : ''}">
       ${head}
       ${n.crop ? `<button class="nc-crop" data-act="open-note" data-nid="${esc(n.id)}" style="--c:${U.col(n.color)}"><img src="${esc(n.crop)}" alt="${esc(L('الجزء المظلّل', 'Highlighted passage'))}" loading="lazy"></button>` : ''}
-      ${n.text ? `<p class="nc-text${n.kind === 'quote' ? ' quote' : ''}" dir="auto" data-act="open-note" data-nid="${esc(n.id)}">${esc(n.text.length > 420 ? n.text.slice(0, 400).replace(/\s+\S*$/, '') + '…' : n.text)}</p>${n.text.length > 420 ? `<button class="lnk nc-more" data-act="open-note" data-nid="${esc(n.id)}">${L('اقرأ الباقي', 'Read more', 'اقرأ البقية')}</button>` : ''}` : ''}
+      ${n.text ? `<p class="nc-text${n.kind === 'quote' ? ' quote' : ''}" dir="auto" data-act="open-note" data-nid="${esc(n.id)}">${esc(n.text.length > 420 ? n.text.slice(0, 400).replace(/\s+\S*$/, '') + '…' : n.text)}</p>${n.text.length > 420 ? `<button class="lnk nc-more" data-act="open-note" data-nid="${esc(n.id)}">${L('اقرا الباقي', 'Read more', 'اقرأ البقية')}</button>` : ''}` : ''}
       <footer class="nc-acts">
         ${V.rxPill ? V.rxPill('note', n.id) : ''}
         <button class="pill nc-reply icon-n" data-act="open-note" data-nid="${esc(n.id)}" aria-label="${rc ? L.count(rc, 'reply') : L('ردّ', 'Reply', 'ردّ')}">${icon('chat')}${rc ? `<span>${L.num(rc)}</span>` : ''}</button>

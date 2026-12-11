@@ -361,7 +361,9 @@
     // one-line rows (cheers, today's quests) that open in place or in a sheet, then who is where.
     // the page's title, like the other tabs: the greeting and the date (the top bar above is the same everywhere)
     // climb 52 r3: the Hijri date is a small pill beside the day, not a second fact joined with «•»
-    const date = `<span>${esc(L.weekdayLong(U.today()))} ${esc(L.dayShort(U.today()))}</span>${V.showHijri && V.showHijri() && L.hijriShort ? `<span class="home-hj">${esc(L.hijriShort())}</span>` : ''}`;
+    // walks-a #12 (owner's «ماشي»): a member in 2+ circles sees which one is open, a pill like the Hijri date's
+    const cn = (A.CIRCLES || []).length > 1 ? ((A.P && A.P.circle && A.P.circle()) || A.CIRCLE || {}).name || '' : '';
+    const date = `<span>${esc(L.weekdayLong(U.today()))} ${esc(L.dayShort(U.today()))}</span>${V.showHijri && V.showHijri() && L.hijriShort ? `<span class="home-hj">${esc(L.hijriShort())}</span>` : ''}${cn ? `<span class="home-hj home-circ"><span class="vh">${L('الحلقة:', 'Circle:', 'الحلقة:')} </span><bdi>${esc(cn)}</bdi></span>` : ''}`;
     return `<div class="home simple">
       <header class="page-head home-hi"><h1 class="vh">${L('اليوم', 'Today')}</h1><p class="home-date">${date}${V.offBanner ? V.offBanner(primary) : ''}</p></header>
       <div class="home-main">
@@ -1301,7 +1303,7 @@
           ? L(`تشجيع من ${esc(D.name(p.from))}`, `${esc(D.name(p.from))} is cheering you on`, `تشجيع من ${esc(D.name(p.from))}`)
           : L(`تذكير من ${esc(D.name(p.from))} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراية'} 👋`, `${esc(D.name(p.from))} nudged you${w ? ` about portion ${w.n}` : ''} 👋`, `تذكير من ${esc(D.name(p.from))} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراءة'} 👋`);
       return `<div class="poke ${p.kind}">${D.avatar(p.from, 'sm')}<span class="pk-t"><b>${txt}</b><small>${L.ago(p.at)}</small></span>
-          ${p.kind === 'poke' && b ? `<button class="pill lapis pk-back" data-act="read" data-b="${esc(b.id)}">${L('اقرأ', 'Read')}</button>` : D.canWrite() ? `<button class="pill lapis pk-back" data-act="poke" data-to="${esc(p.from)}" data-kind="cheer">${L('ردّ 👏', 'Cheer back', 'ردّ 👏')}</button>` : ''}
+          ${p.kind === 'poke' && b ? `<button class="pill lapis pk-back" data-act="read" data-b="${esc(b.id)}">${L('اقرا', 'Read', 'اقرأ')}</button>` : D.canWrite() ? `<button class="pill lapis pk-back" data-act="poke" data-to="${esc(p.from)}" data-kind="cheer">${L('ردّ 👏', 'Cheer back', 'ردّ 👏')}</button>` : ''}
           <button class="ib sm" data-act="dismiss-poke" data-id="${esc(p.id)}" aria-label="${L('إخفاء', 'Dismiss')}">${icon('close')}</button></div>`;
     };
     if (ps.length === 1) return `<section class="pokes">${row(ps[0])}</section>`;

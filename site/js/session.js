@@ -137,7 +137,7 @@
     const old = id ? S.sessions.get(id) : null;
     if (old) b = old.b;
     const plans = [...S.books.values()].filter((x) => canNew(x.id));
-    if (b && !canPlan(b)) return;
+    if (b && !canPlan(b)) return V.noRole();
     if (!b && !plans.length) return;
     const book0 = S.books.get(b) || plans[0];
     const d0 = old ? new Date(old.start) : (() => {
@@ -150,6 +150,7 @@
     const wOpts = (bk) => `<option value="">${L('من غير', 'None', 'بلا')}</option>${G.wirds(bk).map((w) => `<option value="${esc(w.id)}"${old && old.w === w.id ? ' selected' : ''}>${wordW(w)} • ${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}</option>`).join('')}`;
     const api = V.sheet({
       title: `🎧 ${old ? L('عدّل الجلسة', 'Edit the session', 'عدّل الجلسة') : L('جلسة الكتاب', 'Book session', 'جلسة الكتاب')}`,
+      needs: () => (b ? canPlan(b) : [...S.books.values()].some((x) => canNew(x.id))),
       cls: 'ss-sheet',
       html: `<form id="ss-form" class="form">
         ${!old && !b && plans.length > 1 ? `<label for="ss-b">${L('الكتاب', 'Book', 'الكتاب')}</label><select id="ss-b">${plans.map((x) => `<option value="${esc(x.id)}"${x.id === book0.id ? ' selected' : ''}>${esc(x.title)}</option>`).join('')}</select>` : `<p class="ss-sbk">${V.cover(book0, 'xs')}<b dir="auto">${esc(book0.title)}</b></p>`}

@@ -75,7 +75,8 @@
     return out;
   };
   V.freshStart = (b, k0) => {
-    if (!b || !V.canPlan(b)) return;
+    if (!b) return;
+    if (!V.canPlan(b)) return V.noRole();
     const ws0 = G.wirds(b).map((w) => Object.assign({}, w));
     if (!ws0.length) return;
     const today = U.today();
@@ -120,6 +121,7 @@
     };
     V.sheet({
       title: L('بداية جديدة للكتاب', 'A fresh start for the book', 'بداية جديدة للكتاب'),
+      needs: () => V.canPlan(S.books.get(b.id) || b),
       cls: 'fs-sheet',
       html: `<div class="fs"><div id="fs-body">${html()}</div>
         <button type="button" class="lnk sm fs-replan">${icon('layers')}${L('وصفحات أقل في الورد؟', 'Fewer pages a portion too?', 'وصفحات أقل في الورد؟')}</button>
@@ -161,10 +163,7 @@
       ? L(`الكتاب في استراحة لحد ${L.day(sd)} ⏸`, `The book rests until ${L.day(sd)} ⏸`, `الكتاب في استراحة حتى ${L.day(sd)} ⏸`)
       : L(`بداية جديدة من الورد ${L.num(w.n)} 🌱`, `A fresh start from portion ${w.n} 🌱`, `بداية جديدة من الورد ${L.num(w.n)} 🌱`);
     const ok = await V.savePlan(b, out, what, msg);
-    if (!ok) {
-      U.toast(L('ماتحفظش. اتأكد من النت وجرّب تاني.', "Didn't save. Check your connection and try again.", 'لم يُحفظ. تأكد من الاتصال وحاول مجددًا.'), 'warn');
-      return null;
-    }
+    if (!ok) return null; // V.savePlan said why
     U.store.set(hideKey(b.id), ''); // a new stall later is offered again
     return out;
   };

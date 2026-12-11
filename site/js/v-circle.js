@@ -517,10 +517,12 @@
     return !s || /^[a-z][a-z0-9+.-]*:/i.test(s) ? s : 'https://' + s;
   };
   V.actions['edit-circle'] = () => {
+    if (!S.canEdit) return V.noRole(); // only the owner and admins (the menu hides it; a stale screen or a direct call)
     const c = S.circle || {};
     const v = V.voice();
     V.sheet({
       title: L('بيانات الحلقة', 'Circle details'),
+      needs: () => !!S.canEdit,
       html: `<form id="ec-form" class="form">
         <label for="ec-name">${L('اسم الحلقة', 'Circle name')}</label><input id="ec-name" maxlength="60" dir="auto" value="${esc(c.name || L('حلقة القراءة', 'Reading Circle'))}" required>
         <label for="ec-motto">${L('الشعار', 'Motto', 'الشعار')}</label><input id="ec-motto" maxlength="120" dir="auto" value="${esc(c.motto || '')}" placeholder="${L('مثلا: كل يوم ورد، وكل شهر كتاب', 'e.g. A portion a day, a book a month', 'مثلًا: كل يوم ورد، وكل شهر كتاب')}">
