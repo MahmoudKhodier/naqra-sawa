@@ -370,6 +370,7 @@ Development now happens on the owner's Windows 11 PC; the repo is `E:\Projects\F
 
 - B2-3 «الصفحة دي فيها مشكلة»: the reader's ⋯ («الكتاب» group, `.rd-ask-page`; not for the book's adder, never a private book): the page on screen, «ناقصة / مش واضحة / مقلوبة / غير كده», a note. The adder, owner and admins answer «اتصلّحت» / «مش دلوقتي».
 
+- B2-4 «رشّحها للتثبيت»: a circle note's ⋯ for who can't pin (`data-pinask`), not while pinned.
 
 - The portion sheet's rows: each change wraps `V.actions.wird` in its own block (`Asks.wsRow`), so one can be taken back alone.
 - Test: `tests/e2e/asks.js` (in `run-all.sh`; `SHOTS_DIR` for the pictures).

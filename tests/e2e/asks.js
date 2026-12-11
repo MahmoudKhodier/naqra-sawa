@@ -380,6 +380,35 @@ const lines = (p) => p.evaluate(() => [...document.querySelectorAll('.inbox li')
       return 'fixed';
     });
 
+    await step('B2-4: a note\'s ⋯ «رشّحها للتثبيت» (not for who can pin); the admin\'s «وافق» opens the pin menu; pinned → yes', async () => {
+      await closeAll(e);
+      await e.evaluate((n) => window.A.V.openNote(n), nid);
+      await e.waitForSelector('.nt [data-ntmore]');
+      await e.click('.nt [data-ntmore]');
+      await e.waitForSelector('.nt [data-pinask]');
+      await pic(e, 'b2-4-note-more');
+      await e.click('.nt [data-pinask]');
+      await e.waitForSelector('.ask-s .ask-q');
+      await pic(e, 'b2-4-sheet');
+      await e.click('.ask-s .row-btns.foot .btn');
+      const r = await askRow(env, (x) => x.k === 'pin', 'pin');
+      assert(r.nid === nid, JSON.stringify(r));
+      await closeAll(d);
+      await d.evaluate((n) => window.A.V.openNote(n), nid);
+      await d.waitForSelector('.nt [data-ntmore]');
+      await d.click('.nt [data-ntmore]');
+      await d.waitForSelector('.nt [data-pin]');
+      assert(!(await d.$('.nt [data-pinask]')), 'an admin is offered «رشّحها»');
+      await until(d, 'the request', (id) => window.A.S.asks.has(id), r.id);
+      await inbox(d);
+      await d.click(`[data-ask-yes="${r.id}"]`);
+      await d.waitForSelector('.menu .mi[data-i="0"]');
+      await pic(d, 'b2-4-admin-lands');
+      await d.click('.menu .mi[data-i="0"]');
+      await askRow(env, (x) => x.id === r.id && x.st === 'yes', 'pinned');
+      assert(await d.evaluate((n) => !!window.A.V.pinOf(n), nid), 'pinned');
+      return 'pinned';
+    });
 
   } finally {
     await browser.close().catch(() => {});
