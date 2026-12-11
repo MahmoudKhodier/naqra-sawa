@@ -675,6 +675,7 @@
           e.preventDefault();
           const title = body.querySelector('#pr-title').value.trim();
           if (!title) return;
+          if (A.B && A.B.coverBusy(body, 'pr-cover')) return U.toast(A.B.coverWaitMsg(), 'warn'); // B8-12
           const cover = A.B ? A.B.coverValue(body, 'pr-cover') : '';
           api.close();
           if (pre.editId) {
@@ -2357,6 +2358,7 @@
         f.addEventListener('change', (e) => langPick(f, e));
         f.addEventListener('submit', async (e) => {
           e.preventDefault();
+          if (A.B && A.B.coverBusy(body, 'eb-cover')) return U.toast(A.B.coverWaitMsg(), 'warn'); // B8-12
           // Read everything before anything closes, then close only once it is saved.
           const patch = {
             title: f.querySelector('#eb-title').value.replace(/\s+/g, ' ').trim() || b.title,

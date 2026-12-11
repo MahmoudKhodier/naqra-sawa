@@ -654,7 +654,7 @@
           A.B.bindCover(body, 'sf-cover', title);
           // a made-up cover shows the name as it is typed, as the shelf will (a blank slab before, shelf-r7-1)
           body.querySelector('#sf-title').addEventListener('input', () => {
-            if (!A.B.coverValue(body, 'sf-cover')) A.B.setCover(body, 'sf-cover', '', title());
+            if (!A.B.coverValue(body, 'sf-cover') && !A.B.coverBusy(body, 'sf-cover')) A.B.setCover(body, 'sf-cover', '', title());
           });
           A.B.bind(body, 'sf-bs', (b) => {
             body.querySelector('#sf-title').value = b.title;
@@ -707,6 +707,7 @@
           e.preventDefault();
           const title = body.querySelector('#sf-title').value.trim();
           if (!title) return;
+          if (A.B && A.B.coverBusy(body, 'sf-cover')) return U.toast(A.B.coverWaitMsg(), 'warn'); // B8-12
           const item = {
             title,
             author: body.querySelector('#sf-author').value.trim(),

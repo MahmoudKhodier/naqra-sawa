@@ -189,35 +189,57 @@
 ${coverInputs}
       ${o.short ? `<button type="button" class="btn ghost sm cf-off" data-cf-clear ${cover ? '' : 'hidden'}>${icon('trash')}${L('شيل الغلاف', 'Remove cover', 'احذف الغلاف')}</button>` : `<button type="button" class="lnk sm" data-cf-clear ${cover ? '' : 'hidden'}>${L('شيل الغلاف', 'Remove cover', 'احذف الغلاف')}</button>`}</div>
     </div>`;
-  B.setCover = (root, id, cover, title) => {
+  // `own`: bindCover's own step; any other (a search result, a typed title) replaces an upload still running (B8-12)
+  B.setCover = (root, id, cover, title, own) => {
     const w = root.querySelector('#' + id);
     if (!w) return;
+    if (!own && w._cg != null) {
+      w._cg++;
+      w.classList.remove('busy');
+    }
     w.dataset.cover = cover || '';
     w.querySelector('.cf-prev').innerHTML = V.coverOf({ cover, title: title || '' }, 'sm');
     w.querySelector('[data-cf-clear]').hidden = !cover;
   };
+  /* notes63 B8-12: a picked photo is only a preview (its data URL never goes into `data-cover`, which is what the forms
+     save: a 60 KB data URL is past a shelf row's 32 KB and failed the whole save) until its upload lands; then the
+     uploaded link is the cover. A failed upload puts the old cover back. `.busy` while it uploads (the forms wait:
+     B.coverBusy). Each pick or «شيل الغلاف» starts a new generation (`w._cg`), so an upload that ends after it is
+     ignored. The input is emptied after reading, so the same file can be picked again. */
   B.bindCover = (root, id, getTitle) => {
     const w = root.querySelector('#' + id);
     if (!w) return;
+    w._cg = 0;
+    const preview = (src) => {
+      w.querySelector('.cf-prev').innerHTML = V.coverOf({ cover: src, title: getTitle() || '' }, 'sm');
+      w.querySelector('[data-cf-clear]').hidden = false;
+    };
     w.addEventListener('change', async (e) => {
       const f = e.target.closest('[data-cf-file]');
       if (!f || !f.files[0]) return;
+      const file = f.files[0];
+      f.value = '';
+      const gen = ++w._cg;
+      const old = w.dataset.cover || '';
       try {
-        const { blob, dataUrl } = await B.coverFromFile(f.files[0]);
-        B.setCover(root, id, dataUrl, getTitle());
-        if (A.P && A.P.uploadCover) {
-          w.classList.add('busy');
-          const url = await A.P.uploadCover(blob);
-          B.setCover(root, id, url, getTitle());
-          w.classList.remove('busy');
-        }
-      } catch (er) {
+        const { blob, dataUrl } = await B.coverFromFile(file);
+        if (gen !== w._cg) return;
+        if (!(A.P && A.P.uploadCover)) return B.setCover(root, id, dataUrl, getTitle(), true);
+        preview(dataUrl);
+        w.classList.add('busy');
+        const url = await A.P.uploadCover(blob);
+        if (gen !== w._cg) return;
         w.classList.remove('busy');
+        B.setCover(root, id, url, getTitle(), true);
+      } catch (er) {
+        if (gen !== w._cg) return;
+        w.classList.remove('busy');
+        B.setCover(root, id, old, getTitle(), true);
         U.toast(L('مقدرتش أرفع الصورة', "Couldn't upload the picture", 'تعذر رفع الصورة'), 'warn');
       }
     });
     w.addEventListener('click', (e) => {
-      if (e.target.closest('[data-cf-clear]')) B.setCover(root, id, '', getTitle());
+      if (e.target.closest('[data-cf-clear]')) B.setCover(root, id, '', getTitle()); // an upload still running is dropped
       if (e.target.closest('.cf-up, [data-cf-pick]')) {
         e.preventDefault();
         B.pickCover(w);
@@ -231,6 +253,12 @@ ${coverInputs}
       B.pickCover(w);
     });
   };
+  // B8-12: the cover is still uploading (a form waits for it, or says so)
+  B.coverBusy = (root, id) => {
+    const w = root.querySelector('#' + id);
+    return !!(w && w.classList.contains('busy'));
+  };
+  B.coverWaitMsg = () => L('استنى الغلاف يترفع الأول', 'Wait for the cover to upload', 'انتظر حتى يُرفع الغلاف');
   B.coverValue = (root, id) => {
     const w = root.querySelector('#' + id);
     return w ? w.dataset.cover || '' : '';

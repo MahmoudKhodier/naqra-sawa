@@ -616,6 +616,53 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(p);
       return JSON.stringify(r);
     });
+    await step('B8-12: a cover photo is a preview until it uploads: saving waits, a failed upload puts the old cover back, a late upload is ignored, the same file picks again', async () => {
+      const png = path.join(__dirname, 'b8-cover.png');
+      require('fs').writeFileSync(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8z8AARwMB/1t+5gUAAAAASUVORK5CYII=', 'base64'));
+      const stub = (ms, ok) => p.evaluate(({ ms, ok }) => {
+        const P = window.A.P;
+        P.__up = P.__up || P.uploadCover;
+        P.uploadCover = () => new Promise((res, rej) => setTimeout(() => (ok ? res('https://covers.test/c' + Date.now() + '.jpg') : rej(new Error('offline'))), ms));
+      }, { ms, ok });
+      const cover = () => p.evaluate(() => document.querySelector('#sf-cover').dataset.cover);
+      try {
+        await closeSheets(p);
+        await p.evaluate(() => window.A.V.shelfForm());
+        await p.waitForSelector('#sf-cover');
+        await p.fill('#sf-title', 'كتاب بغلاف');
+        // a slow upload that fails: the preview shows, nothing is the saved value, «احفظ» waits, then the old cover is back
+        await stub(1500, false);
+        await p.setInputFiles('#sf-cover [data-cf-gal]', png);
+        await until(p, 'busy', () => document.querySelector('#sf-cover').classList.contains('busy'));
+        const mid = await p.evaluate(() => ({ v: document.querySelector('#sf-cover').dataset.cover, img: !!document.querySelector('#sf-cover .cf-prev img'), file: document.querySelector('#sf-cover [data-cf-gal]').value }));
+        assert(mid.v === '' && mid.img && mid.file === '', 'while uploading: ' + JSON.stringify(mid));
+        await H.shot(p, 'b8-12-uploading');
+        await p.click('#sf-form > .row-btns .btn');
+        await until(p, 'the wait toast', () => [...document.querySelectorAll('.toast')].some((x) => /استنى الغلاف/.test(x.textContent)));
+        assert(await p.$('#sf-form'), 'the form closed while uploading');
+        await until(p, 'the failure', () => !document.querySelector('#sf-cover').classList.contains('busy'), null, 5000);
+        const after = await p.evaluate(() => ({ v: document.querySelector('#sf-cover').dataset.cover, img: !!document.querySelector('#sf-cover .cf-prev img') }));
+        assert(after.v === '' && !after.img, 'after a failed upload: ' + JSON.stringify(after));
+        // a slow upload then «شيل الغلاف»: the upload, when it ends, changes nothing
+        await stub(1200, true);
+        await p.setInputFiles('#sf-cover [data-cf-gal]', png);
+        await until(p, 'busy again', () => document.querySelector('#sf-cover').classList.contains('busy'));
+        await p.click('#sf-cover [data-cf-clear]');
+        await T(1600);
+        assert((await cover()) === '', 'a late upload set the cover: ' + (await cover()));
+        // the same file again, uploads: the link is the cover, and the form saves it
+        await stub(200, true);
+        await p.setInputFiles('#sf-cover [data-cf-gal]', png);
+        await until(p, 'the link', () => /^https:\/\/covers\.test\//.test(document.querySelector('#sf-cover').dataset.cover), null, 5000);
+        await p.click('#sf-form > .row-btns .btn');
+        await until(p, 'saved', () => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).some((x) => x && x.title === 'كتاب بغلاف' && /^https:/.test(x.cover)), null, 15000);
+      } finally {
+        await p.evaluate(() => { const P = window.A.P; if (P.__up) P.uploadCover = P.__up; });
+        require('fs').rmSync(png, { force: true });
+        await closeSheets(p);
+      }
+      return 'ok';
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);
