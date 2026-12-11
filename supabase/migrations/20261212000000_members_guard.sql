@@ -130,12 +130,20 @@ returns bigint language sql stable security definer set search_path = '' as $$
    where o.bucket_id = 'books' and o.name like p_circle::text || '/%' and split_part(o.name, '/', 2) <> 'private';
 $$;
 
--- whether a plain member may add a circle book now (p_prop: the suggestion it is for; null = any): nobody, unless
--- the suggester block below replaces this
+-- whether a plain member may add a circle book now (p_prop: the suggestion it is for; null = any).
+-- B1-8b (the owner's default, its own commit so it can be taken back alone: then this returns false and only the
+-- owner and admins upload): the member whose own suggestion was accepted (`ok`), not refused (`no`) and has no book
+-- yet (`chosen`) uploads its file and adds its book, and so becomes the book's adder (and its planner).
 create or replace function public.member_may_add_book(p_circle uuid, p_prop text)
 returns boolean language plpgsql stable security definer set search_path = '' as $$
 begin
-  return false;
+  if (select auth.uid()) is null or not public.is_member(p_circle) then return false; end if;
+  return exists (select 1 from public.docs d
+                  where d.circle_id = p_circle and d.col = 'proposals' and not d.deleted
+                    and (p_prop is null or d.id = p_prop)
+                    and d.data ->> 'by' = (select auth.uid())::text
+                    and public.js_truthy(d.data -> 'ok') and not public.js_truthy(d.data -> 'no')
+                    and not public.js_truthy(d.data -> 'chosen'));
 end $$;
 
 create or replace function public.books_can_upload(p_name text, p_meta jsonb)

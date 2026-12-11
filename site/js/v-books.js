@@ -581,7 +581,9 @@
      with `proposal`); once the book is saved the server marks the suggestion `chosen` = the book's id, in the same
      write (docs_book_publish_*). Refused and chosen ones leave the list. */
   const propAdmin = () => D.canWrite() && !!(S.isOwner || S.canEdit);
-  V.propUpOk = (p) => !!p && V.canAddBook(); // who may upload an accepted suggestion's file
+  // who may upload an accepted suggestion's file: the owner and admins, and (B1-8b, the owner's default) the member who
+  // suggested it, who then becomes the book's adder (its planner); the server's member_may_add_book
+  V.propUpOk = (p) => !!p && (V.canAddBook() || (p.by === S.me && D.canWrite()));
   function proposalsBlock(first = false) {
     const list = [...S.proposals.values()].filter((p) => !p.chosen).sort((a, b) => !!b.ok - !!a.ok || votes(b) - votes(a) || String(a.at).localeCompare(String(b.at)));
     const admin = propAdmin();

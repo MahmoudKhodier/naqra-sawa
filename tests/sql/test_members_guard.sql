@@ -312,7 +312,7 @@ select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.i
                 'B1-7: … by an upsert too');
 select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'books', 'bkE',
                   '{"title": "E''s", "addedBy": "%s", "proposal": "pE"}')$$, t.v('E')), '42501',
-                'B1-7: … naming a suggestion doesn''t help while only admins upload');
+                'B1-7: … naming a suggestion that already has its book doesn''t help');
 select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'books', 'bkG', '{"title": "back", "addedBy": "%s"}')
                   on conflict (circle_id, col, id) do update set data = excluded.data, deleted = false$$, t.v('E')), '42501',
                 'B1-7: … nor bring back a removed book''s id');
@@ -376,3 +376,58 @@ select t.is((select data -> 'chosen' from docs where circle_id = t.id('cMG') and
             'B1-8: … and its suggestion is not marked (no half state)');
 commit;
 delete from storage.objects where bucket_id = 'books' and name = t.v('cMG') || '/huge.pdf';
+begin; select t.login('A'); select t.lives(format($$select doc_merge(t.id('cMG'), 'proposals', 'pB2', '{"no": {"by": "%s", "at": "z"}, "chosen": "no"}')$$, t.v('A')), 'B1-8: (setup) the owner turns pB2 down after all'); commit;
+
+-- ---------------------------------------------------------------------
+-- B1-8b: the suggester uploads the file of their own accepted suggestion (and becomes the book's adder)
+-- ---------------------------------------------------------------------
+begin;
+select t.login('E');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'proposals', 'pE5',
+                 '{"by": "%s", "title": "E''s fifth", "votes": {}}')$$, t.v('E')), 'B1-8b: (setup) E suggests pE5');
+select t.throws($$insert into storage.objects (bucket_id, name, owner, metadata) values ('books', t.v('cMG') || '/e5.pdf', t.id('E'), '{"size": 1000}')$$,
+                '42501', 'B1-8b: before it is accepted E cannot upload');
+select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'books', 'bkE5',
+                  '{"title": "E''s fifth", "addedBy": "%s", "proposal": "pE5", "parts": [], "wirds": []}')$$, t.v('E')), '42501',
+                'B1-8b: … nor add its book');
+commit;
+begin; select t.login('D'); select t.lives(format($$select doc_merge(t.id('cMG'), 'proposals', 'pE5', '{"ok": {"by": "%s", "at": "x"}}')$$, t.v('D')), 'B1-8b: (setup) the admin accepts pE5'); commit;
+begin;
+select t.login('B');
+select t.throws($$insert into storage.objects (bucket_id, name, owner, metadata) values ('books', t.v('cMG') || '/b5.pdf', t.id('B'), '{"size": 1000}')$$,
+                '42501', 'B1-8b: another plain member still cannot upload');
+select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'books', 'bkB5',
+                  '{"title": "E''s fifth", "addedBy": "%s", "proposal": "pE5", "parts": [], "wirds": []}')$$, t.v('B')), '42501',
+                'B1-8b: … nor add a book on E''s accepted suggestion');
+commit;
+begin;
+select t.login('E');
+select t.lives($$insert into storage.objects (bucket_id, name, owner, metadata) values ('books', t.v('cMG') || '/e5.pdf', t.id('E'), '{"size": 1000}')$$,
+               'B1-8b: accepted: E uploads its file');
+select t.throws($$insert into storage.objects (bucket_id, name, owner, metadata) values ('books', t.v('cMG') || '/sub/e5.pdf', t.id('E'), '{"size": 1000}')$$,
+                '42501', 'B1-8b: … only right in the circle''s folder');
+select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'books', 'bkE5x',
+                  '{"title": "something else", "addedBy": "%s", "parts": [], "wirds": []}')$$, t.v('E')), '42501',
+                'B1-8b: … but no other book without naming it');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'books', 'bkE5',
+                 '{"title": "E''s fifth", "addedBy": "%s", "proposal": "pE5", "parts": [{"id": "e5.pdf"}], "wirds": []}')$$, t.v('E')),
+               'B1-8b: E adds the book of their accepted suggestion');
+select t.is((select data ->> 'chosen' from docs where circle_id = t.id('cMG') and col = 'proposals' and id = 'pE5'), 'bkE5',
+            'B1-8b: … the suggestion is marked chosen with it');
+select t.lives($$select doc_merge(t.id('cMG'), 'books', 'bkE5', '{"wirds": [{"id": "w1", "due": "2026-12-20"}], "status": "reading"}')$$,
+               'B1-8b: E is the book''s adder, so plans it');
+select t.throws($$insert into storage.objects (bucket_id, name, owner, metadata) values ('books', t.v('cMG') || '/e6.pdf', t.id('E'), '{"size": 1000}')$$,
+                '42501', 'B1-8b: once its book is there E uploads nothing more');
+commit;
+-- a refused suggestion opens nothing
+begin;
+select t.login('E');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'proposals', 'pE6',
+                 '{"by": "%s", "title": "E''s sixth", "votes": {}}')$$, t.v('E')), 'B1-8b: (setup) E suggests pE6');
+commit;
+begin; select t.login('A'); select t.lives(format($$select doc_merge(t.id('cMG'), 'proposals', 'pE6', '{"ok": {"by": "%s", "at": "x"}, "no": {"by": "%s", "at": "y"}}')$$, t.v('A'), t.v('A')), 'B1-8b: (setup) accepted then turned down (no chosen)'); commit;
+begin;
+select t.login('E');
+select t.throws($$insert into storage.objects (bucket_id, name, owner, metadata) values ('books', t.v('cMG') || '/e7.pdf', t.id('E'), '{"size": 1000}')$$,
+                '42501', 'B1-8b: a turned-down suggestion uploads nothing');
+commit;
