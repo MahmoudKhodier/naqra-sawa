@@ -8,6 +8,8 @@
  *   - «محدش يفكّرني» (B4-2): `noNudge`, «مش عايز تذكير دلوقتي» on a friend's phone, the server refuses, cheers go;
  *     the one-a-day limit (B4-4) through the app and a raw write;
  *
+ *   - «كمّل على مهلي» (B4-3) in «خطة اللحاق»: from = slow, nothing late, ✓ and XP kept, the owner's card follows, «رجّعها»;
+ *
  *   node tests/e2e/away.js          (pictures with SHOTS_DIR)
  */
 'use strict';
@@ -395,6 +397,70 @@ const toastSays = (p, re) =>
       const n = (await env.fake.sql(`select count(*)::int n from public.docs where circle_id = $1 and col = 'pokes' and data ->> 'kind' = 'poke'`, [cid]))[0].n;
       assert(n === 1, 'reminders stored: ' + n);
       return raw;
+    });
+
+    await step('B4-3 «خطة اللحاق» has «كمّل على مهلي» for يوسف, who fell behind (he finished portion 2 late today)', async () => {
+      await y.evaluate(async (id) => {
+        const { D, S, G, U } = window.A;
+        const w = G.wirds(S.books.get(id))[1];
+        await D.saveProg(id, (c) => ({ done: Object.assign({}, c.done, { [w.id]: U.nowIso() }), seen: [[1, 8]], last: 9 }));
+      }, bookId);
+      await until(y, 'late on 2 now', (id) => window.A.G.behind(window.A.S.books.get(id)).late.length === 2, bookId, 10000);
+      await closeAll(y);
+      await y.evaluate(() => window.A.V.go('home'));
+      await y.waitForSelector('.hero .cu-row');
+      await y.click('.hero .cu-row');
+      await y.waitForSelector('.cu .cu-slow');
+      const t = (await y.textContent('.cu .cu-slow')).replace(/\s+/g, ' ');
+      assert(/هتكمّل من مكانك على راحتك، ومش هيتحسب عليك ورد متأخر/.test(t) && /كمّل على مهلي/.test(t), 'row: ' + t);
+      await shot(y, 'B4-3-sheet', '.sheet-wrap .sheet');
+    });
+
+    await step('B4-3 A tap saves from = slow: nothing late, finished portions keep ✓ and points; the owner\'s race card follows; «رجّعها» undoes', async () => {
+      const before = await y.evaluate((id) => {
+        const { S, G } = window.A;
+        const b = S.books.get(id);
+        return { xp: G.of(S.me).xp, st: G.wirds(b).slice(0, 5).map((w) => G.wirdStatus(b, w)) };
+      }, bookId);
+      assert(before.st.join(',') === 'done,late-done,late,late,now', 'before: ' + before.st.join(','));
+      await y.click('.cu .cu-slow [data-act="cu-slow"]');
+      await until(y, 'saved', (id) => ((window.A.D.prog(id) || {}).from || {}).k === 'slow', bookId, 10000);
+      const f = await y.evaluate((id) => window.A.D.prog(id).from, bookId);
+      assert(f.at && !f.w && !f.n, 'from: ' + JSON.stringify(f));
+      const after = await y.evaluate((id) => {
+        const { S, G } = window.A;
+        const b = S.books.get(id);
+        return { xp: G.of(S.me).xp, st: G.wirds(b).slice(0, 5).map((w) => G.wirdStatus(b, w)), late: G.behind(b).late.length };
+      }, bookId);
+      assert(after.st.join(',') === 'done,done,soon,soon,now' && after.late === 0, 'after: ' + JSON.stringify(after));
+      assert(after.xp === before.xp, `XP ${before.xp} → ${after.xp}`);
+      await until(y, 'the catch-up row gone', () => !document.querySelector('.hero .cu-row'));
+      await shot(y, 'B4-3-today');
+      // the owner's phone: «الأوراد كلها» has no red ring for him, «فاتهم أوراد» doesn't name him
+      await until(a, 'his start reached the owner', ([id, u]) => ((window.A.D.prog(id, u) || {}).from || {}).k === 'slow', [bookId, yUid], 15000);
+      const own = await a.evaluate(([id, u]) => window.A.G.wirds(window.A.S.books.get(id)).slice(0, 5).map((w) => window.A.G.wirdStatus(window.A.S.books.get(id), w, u)).join(','), [bookId, yUid]);
+      assert(own === 'done,done,soon,soon,now', 'owner sees: ' + own);
+      await closeAll(a);
+      await a.evaluate(() => window.A.V.go('home'));
+      await a.waitForSelector('.race .rc-tabs');
+      await a.click('[data-act="race-tab"][data-t="all"]');
+      await a.waitForSelector('.rc-mx');
+      await T(300);
+      await shot(a, 'B4-3-race-all', '.race');
+      await a.click('[data-act="race-tab"][data-t="now"]');
+      // undo
+      await y.waitForSelector('.toast [data-act="cu-slow-undo"]');
+      await y.click('.toast [data-act="cu-slow-undo"]');
+      await until(y, 'undone', (id) => !(window.A.D.prog(id) || {}).from, bookId, 10000);
+      const back = await y.evaluate((id) => window.A.G.behind(window.A.S.books.get(id)).late.length, bookId);
+      assert(back === 2, 'late after undo: ' + back);
+      return `${before.st.join(',')} → ${after.st.join(',')}, XP ${after.xp}`;
+    });
+
+    await step('B4-3 Already «على مهلي»: the sheet has no row (and a late joiner never sees it: never late)', async () => {
+      await y.evaluate(async (id) => window.A.D.saveProg(id, { from: { k: 'slow', at: window.A.U.nowIso() } }), bookId);
+      const row = await y.evaluate((id) => window.A.V.slowRow(window.A.S.books.get(id)), bookId);
+      assert(row === '', 'row: ' + row);
     });
 
     await step('No errors in the console', async () => {

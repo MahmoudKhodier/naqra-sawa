@@ -34,3 +34,8 @@
 
 /* a member's menu: the quiet line under «ملف …» */
 .menu .mi .mi-sub.away-l { color: var(--jade-t, var(--ink2)); }
+
+/* «خطة اللحاق»: «كمّل على مهلي» (B4-3), one edged block under the read button */
+.cu-slow { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg2); }
+.cu-slow p { margin: 0; color: var(--ink2); font-size: var(--fs-sm); }
+.cu-slow .btn { min-height: 44px; }
