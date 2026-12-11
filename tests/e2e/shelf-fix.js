@@ -1002,15 +1002,20 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
         } catch (e) {}
         return x && x.method && x.method !== 'select' ? r.abort() : r.continue();
       };
-      const failed = () => until(p, 'the failure toast', () => [...document.querySelectorAll('.toast')].some((x) => /ماتحفظش/.test(x.textContent)), null, 10000);
+      const failed = (what) => until(p, 'the failure toast', () => [...document.querySelectorAll('.toast')].some((x) => /ماتحفظش/.test(x.textContent)), null, 10000).catch(async (e) => {
+        const st = await p.evaluate(() => ({ toasts: [...document.querySelectorAll('.toast')].map((x) => x.textContent), sheets: [...document.querySelectorAll('.sheet')].map((x) => x.className), w97: (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).w97 || {}).status }));
+        throw new Error(`${what}: ${e.message} ${JSON.stringify(st)}`);
+      });
       const clearToasts = () => p.evaluate(() => document.querySelectorAll('.toast').forEach((x) => x.remove()));
       const out = [];
+      const blockRpc = (r) => r.abort(); // the goal is written by `profile_merge`
       await p.route('**/rest/v1/__query', block);
+      await p.route('**/rest/v1/rpc/profile_merge', blockRpc);
       try {
         await sheetOf(p, me, 'w97');
         await clearToasts();
         await p.click('.sheet.sd-sheet [data-move="reading"]');
-        await failed();
+        await failed('move');
         await T(300);
         assert(await p.$('.sheet.sd-sheet [data-move="reading"]'), 'the sheet closed on a failed move');
         out.push('move');
@@ -1019,7 +1024,7 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
         await p.waitForSelector('#rr-f');
         await clearToasts();
         await p.click('#rr-f .btn');
-        await failed();
+        await failed('reread');
         await T(300);
         assert(await p.$('#rr-f'), '«قريته تاني» closed on a failed save');
         out.push('reread');
@@ -1028,12 +1033,13 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
         await p.waitForSelector('#goal-form');
         await clearToasts();
         await p.click('#goal-form > .row-btns .btn');
-        await failed();
+        await failed('goal');
         await T(300);
         assert(await p.$('#goal-form'), 'the goal sheet closed on a failed save');
         out.push('goal');
       } finally {
         await p.unroute('**/rest/v1/__query', block);
+        await p.unroute('**/rest/v1/rpc/profile_merge', blockRpc);
       }
       await closeSheets(p);
       await sheetOf(p, me, 'w97');
