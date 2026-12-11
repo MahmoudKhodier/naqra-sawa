@@ -2042,7 +2042,8 @@
     // notes63 B8-1: my item for this book: linked to it (`together`), or (V.shelfItems shows it linked) the same title
     // and author on my shelf, which this sheet takes over instead of adding a second one
     const mine = V.shelfItems ? V.shelfItems(S.me).find((x) => x.together === bookId && !x.virtual) : null;
-    const month = U.today().slice(0, 7);
+    // B8-2: the month I finished it (`prog.finished`), not the month I rate it in (rating later is B6-4's way)
+    const month = U.isoKey((D.prog(bookId) || {}).finished || U.nowIso()).slice(0, 7);
     const r0 = (mine && +mine.rating) || 0;
     V.sheet({
       title: o.fin ? L('خلّصت الكتاب!', 'Book finished!', 'أنهيت الكتاب!') : L('قيّم الكتاب', 'Rate the book', 'قيّم الكتاب'),

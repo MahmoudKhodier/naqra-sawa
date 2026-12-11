@@ -3302,7 +3302,9 @@
           const rating = +body.querySelector('#mf-stars').dataset.v || 0;
           const review = body.querySelector('#mf-review').value.trim();
           api.close();
-          await V.saveShelfItem(null, { title: b.title, author: b.author || '', status: 'read', rating, review, finished: U.today().slice(0, 7), pages: b.pages, tags: [] });
+          // B8-2: the month I finished it, not the month it goes on the shelf
+          const fin = U.isoKey((D.prog(id) || {}).finished || U.nowIso()).slice(0, 7);
+          await V.saveShelfItem(null, { title: b.title, author: b.author || '', status: 'read', rating, review, finished: fin, pages: b.pages, tags: [] });
           D.saveProg(id, () => ({ shelved: U.nowIso() })).catch(() => {});
         });
       },

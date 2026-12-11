@@ -314,6 +314,32 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       assert(all.length === 1 && all[0].tags.join() === 'novel', 'one stored item, its tags kept: ' + JSON.stringify(all));
       return JSON.stringify(v[0]);
     });
+    await step('B8-2: rating a circle book later, and shelving a private book later, keep the month it was finished', async () => {
+      // her item gone: the finished book is the virtual 'tg-bkC' again (finished 30 Dec 2025); rated today
+      await q.evaluate(async () => {
+        const { D, S } = window.A;
+        await D.mutate(`shelf/${S.me}`, () => { const items = Object.assign({}, (S.shelf.get(S.me) || {}).items); delete items.sC; return { items }; });
+      });
+      await until(q, 'tg-bkC back', () => window.A.V.shelfItems(window.A.S.me).some((x) => x.id === 'tg-bkC'));
+      await q.evaluate(() => window.A.V.rateTogether('bkC'));
+      await q.waitForSelector('.sheet.rate-book [data-star="5"]');
+      await q.click('.sheet.rate-book [data-star="5"]');
+      await q.click('.sheet.rate-book [data-save]');
+      await until(q, 'the rated item', () => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).some((x) => x && x.together === 'bkC' && x.rating === 5), null, 15000);
+      const fin = await q.evaluate(() => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).find((x) => x && x.together === 'bkC').finished);
+      assert(fin === '2025-12', 'circle book: ' + fin);
+      // my private book, finished in November 2025, put on the shelf from its ⋯ today
+      await p.evaluate(async () => { const { D, S } = window.A; await D.set(`data/users/${S.me}/my/prog/my-b7`, { b: 'my-b7', u: S.me, finished: '2025-11-15T10:00:00.000Z', last: 40 }); });
+      await until(p, 'my private progress', () => !!(window.A.S.myProg.get('my-b7') || {}).finished);
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.shelvePrivate('my-b7'));
+      await p.waitForSelector('.sheet [data-save]');
+      await p.click('.sheet [data-save]');
+      await until(p, 'the private book on my shelf', () => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).some((x) => x && x.title === 'كتابي لوحدي'), null, 15000);
+      const pf = await p.evaluate(() => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).find((x) => x && x.title === 'كتابي لوحدي').finished);
+      assert(pf === '2025-11', 'private book: ' + pf);
+      return `${fin} • ${pf}`;
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);
