@@ -982,6 +982,61 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(p);
       return `${JSON.stringify(a.reads)} • ${b.finished}`;
     });
+    await step('B9-7: a status move, «قريته تاني» and the goal wait for the save: offline the sheet stays open (and closes once saved)', async () => {
+      await p.evaluate(async () => {
+        const { D, S } = window.A;
+        const t = new Date().toISOString();
+        await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, { w97: { title: 'كتاب ٩-٧', author: 'حد', status: 'want', at: t, updatedAt: t } }) }));
+      });
+      await until(p, 'w97', () => window.A.V.shelfItems(window.A.S.me).some((x) => x.id === 'w97'));
+      // the fake's one query endpoint: only writes fail (reads go on)
+      const block = (r) => {
+        let x = null;
+        try {
+          x = JSON.parse(r.request().postData() || 'null');
+        } catch (e) {}
+        return x && x.method && x.method !== 'select' ? r.abort() : r.continue();
+      };
+      const failed = () => until(p, 'the failure toast', () => [...document.querySelectorAll('.toast')].some((x) => /ماتحفظش/.test(x.textContent)), null, 10000);
+      const clearToasts = () => p.evaluate(() => document.querySelectorAll('.toast').forEach((x) => x.remove()));
+      const out = [];
+      await p.route('**/rest/v1/__query', block);
+      try {
+        await sheetOf(p, me, 'w97');
+        await clearToasts();
+        await p.click('.sheet.sd-sheet [data-move="reading"]');
+        await failed();
+        await T(300);
+        assert(await p.$('.sheet.sd-sheet [data-move="reading"]'), 'the sheet closed on a failed move');
+        out.push('move');
+        await sheetOf(p, me, 'd96');
+        await p.click('.sheet.sd-sheet [data-reread]');
+        await p.waitForSelector('#rr-f');
+        await clearToasts();
+        await p.click('#rr-f .btn');
+        await failed();
+        await T(300);
+        assert(await p.$('#rr-f'), '«قريته تاني» closed on a failed save');
+        out.push('reread');
+        await closeSheets(p);
+        await p.evaluate(() => window.A.V.actions['set-goal']());
+        await p.waitForSelector('#goal-form');
+        await clearToasts();
+        await p.click('#goal-form > .row-btns .btn');
+        await failed();
+        await T(300);
+        assert(await p.$('#goal-form'), 'the goal sheet closed on a failed save');
+        out.push('goal');
+      } finally {
+        await p.unroute('**/rest/v1/__query', block);
+      }
+      await closeSheets(p);
+      await sheetOf(p, me, 'w97');
+      await p.click('.sheet.sd-sheet [data-move="reading"]');
+      await until(p, 'saved and closed', () => !document.querySelector('.sheet.sd-sheet') && (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).w97 || {}).status === 'reading', null, 15000);
+      out.push('saved once online');
+      return out.join(', ');
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);

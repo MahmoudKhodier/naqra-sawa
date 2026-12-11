@@ -557,15 +557,13 @@
             const old = r.dataset.ren;
             const name = await V.ask(L('الاسم الجديد للرف', 'New name for the shelf', 'الاسم الجديد للرف'), old);
             if (!name || name === old) return;
-            api.close();
-            await rewrite((ls) => (ls.includes(old) ? [...new Set(ls.map((x) => (x === old ? name : x)))] : ls));
-            U.toast(L('اتغيّر اسم الرف', 'Shelf renamed', 'تمت إعادة تسمية الرف'));
+            // notes63 B9-7: closes once saved (a failed one keeps the sheet; the write's toast says why)
+            if (await V.sheetSave(r, api, () => rewrite((ls) => (ls.includes(old) ? [...new Set(ls.map((x) => (x === old ? name : x)))] : ls)))) U.toast(L('اتغيّر اسم الرف', 'Shelf renamed', 'تمت إعادة تسمية الرف'));
           }
           if (d) {
             const old = d.dataset.rm;
             if (!(await V.confirm(L(`هتمسح رف «⁨${esc(old)}⁩». الكتب نفسها هتفضل في مكتبتك.`, `Delete the “<bdi>${esc(old)}</bdi>” shelf? The books stay on your shelf.`, `ستحذف رف «⁨${esc(old)}⁩». تبقى الكتب نفسها في مكتبتك.`), L('امسحه', 'Delete', 'احذفه'), true))) return;
-            api.close();
-            await rewrite((ls) => (ls.includes(old) ? ls.filter((x) => x !== old) : ls));
+            await V.sheetSave(d, api, () => rewrite((ls) => (ls.includes(old) ? ls.filter((x) => x !== old) : ls))); // B9-7
           }
         }),
     });
@@ -933,9 +931,9 @@
         body.addEventListener('click', async (e) => {
           const mv = e.target.closest('[data-move]');
           if (mv) {
-            api.close();
             const status = mv.dataset.move;
-            await V.saveShelfItem(it.id, status === 'read' ? { status, finished: it.finished || month } : status === 'reading' ? { status, started: it.started || U.today(), finished: '' } : { status, finished: '' });
+            // notes63 B9-7: every quick move closes once saved (a failed one keeps the sheet, its toast says why)
+            if (!(await V.sheetSave(mv, api, () => V.saveShelfItem(it.id, status === 'read' ? { status, finished: it.finished || month } : status === 'reading' ? { status, started: it.started || U.today(), finished: '' } : { status, finished: '' })))) return;
             if (status === 'read') {
               setTimeout(() => (circ ? V.rateTogether(it.together) : V.shelfForm(Object.assign({}, it, { status: 'read', finished: it.finished || month }))), 500); // rate and review while it is fresh
             }
@@ -962,19 +960,18 @@
           if (e.target.closest('[data-del]') && unrate) {
             const still = it.status === 'read' ? L('لأنك قريته مع الحلقة', 'as you read it with the circle', 'لأنك قرأته مع الحلقة') : L('لأنك بتقراه مع الحلقة', 'as you read it with the circle', 'لأنك تقرؤه مع الحلقة');
             if (!(await V.confirm(L(`هتمسح تقييمك ورأيك في «⁨${esc(it.title)}⁩». الكتاب هيفضل في مكتبتك ${still}.`, `Clear your rating and review of “<bdi>${esc(it.title)}</bdi>”? The book stays on your shelf ${still}.`, `ستمسح تقييمك ورأيك في «⁨${esc(it.title)}⁩». سيبقى الكتاب في مكتبتك ${still}.`), L('امسحه', 'Clear', 'امسحه'), true))) return;
-            api.close();
-            await V.saveShelfItem(it.id, { rating: 0, review: '' });
+            await V.sheetSave(e.target.closest('[data-del]'), api, () => V.saveShelfItem(it.id, { rating: 0, review: '' })); // B9-7
             return;
           }
           if (e.target.closest('[data-del]')) {
             if (!(await V.confirm(L(`هتشيل «⁨${esc(it.title)}⁩» من مكتبتك.`, `Remove “<bdi>${esc(it.title)}</bdi>” from your shelf?`, `ستحذف «⁨${esc(it.title)}⁩» من مكتبتك.`), L('شيله', 'Remove', 'احذفه'), true))) return;
-            api.close();
-            await D.mutate(`shelf/${S.me}`, () => {
+            // B9-7: closes once removed
+            await V.sheetSave(e.target.closest('[data-del]'), api, () => D.mutate(`shelf/${S.me}`, () => {
               const cur = S.shelf.get(S.me) || {};
               const items = Object.assign({}, cur.items || {});
               delete items[it.id];
               return { items };
-            });
+            }));
           }
           if (e.target.closest('[data-mycopy]')) {
             api.close();
@@ -982,11 +979,14 @@
             return;
           }
           if (e.target.closest('[data-want]')) {
-            api.close();
             // the taste card's check (wm-want): a copy saved meanwhile is not added again
             const dup = V.shelfItems(S.me).find((y) => A.Imp.key(y.title, y.author) === k);
-            if (dup) return U.toast(L(`«⁨${esc(dup.title)}⁩» موجود في مكتبتك (${esc(L(...STATUS[dup.status]))})`, `“<bdi>${esc(dup.title)}</bdi>” is already on your shelf (${esc(STATUS[dup.status][1])})`, `«⁨${esc(dup.title)}⁩» موجود في مكتبتك (${esc(L(...STATUS[dup.status]))})`));
-            await V.saveShelfItem(null, { title: it.title, author: it.author || '', status: 'want', rating: 0, review: '', tags: it.tags || [], pages: +it.pages || 0, cover: it.cover || '', from: uid });
+            if (dup) {
+              api.close();
+              return U.toast(L(`«⁨${esc(dup.title)}⁩» موجود في مكتبتك (${esc(L(...STATUS[dup.status]))})`, `“<bdi>${esc(dup.title)}</bdi>” is already on your shelf (${esc(STATUS[dup.status][1])})`, `«⁨${esc(dup.title)}⁩» موجود في مكتبتك (${esc(L(...STATUS[dup.status]))})`));
+            }
+            // B9-7: closes once saved
+            await V.sheetSave(e.target.closest('[data-want]'), api, () => V.saveShelfItem(null, { title: it.title, author: it.author || '', status: 'want', rating: 0, review: '', tags: it.tags || [], pages: +it.pages || 0, cover: it.cover || '', from: uid }));
           }
           if (e.target.closest('[data-prop]')) {
             api.close();
@@ -1010,11 +1010,10 @@
         body.addEventListener('submit', async (e) => {
           e.preventDefault();
           const m2 = body.querySelector('#rr-m').value || month;
-          api.close();
           const reads = [...(it.reads || [])];
           reads.push({ finished: it.finished || '' });
-          await V.saveShelfItem(it.id, { status: 'read', finished: m2, reads });
-          U.toast(readTimes(reads.length + 1));
+          // B9-7: closes once saved (offline, the month picked stays)
+          if (await V.sheetSave(body.querySelector('#rr-f .btn'), api, () => V.saveShelfItem(it.id, { status: 'read', finished: m2, reads }))) U.toast(readTimes(reads.length + 1));
         }),
     });
   };
@@ -1042,8 +1041,8 @@
         body.addEventListener('submit', async (e) => {
           e.preventDefault();
           const n = U.clamp(+inp.value || 12, 1, 365);
-          api.close();
-          await D.updateMe((m2) => ({ goal: Object.assign({}, m2.goal || {}, { [year]: n }) }));
+          // notes63 B9-7: closes once saved
+          if (!(await V.sheetSave(body.querySelector('#goal-form > .row-btns .btn'), api, () => D.updateMe((m2) => ({ goal: Object.assign({}, m2.goal || {}, { [year]: n }) }))))) return;
           U.toast(L(`هدفك ${L.count(n, 'book')} السنة دي`, `Goal: ${n} books this year`, `هدفك ${L.count(n, 'book', 'nom')} هذا العام`));
         });
       },
