@@ -264,4 +264,23 @@
     if (seen !== null && k !== seen) afterChange();
     seen = k;
   });
+
+  /* ---------- «بلاش تذكير» (B4-2): `members/<me>.noNudge: 1` ----------
+     Others' «تذكير» for me is hidden (a cheer in its place, «مش عايز تذكير دلوقتي» in my menu) and the server
+     refuses it; cheers and congratulations still come. A switch in Settings › القراية, under the break. */
+  V.nudgeOffReason((uid) => ((S.members.get(uid) || {}).noNudge ? 'off' : ''));
+  const awayRow = V.awaySettings;
+  V.awaySettings = () => {
+    const base = awayRow();
+    if (!base) return '';
+    const on = !!(S.members.get(S.me) || {}).noNudge;
+    return `${base}<div class="set-row set-pace"><span>${icon('bell')}<span>${L('محدش يفكّرني', 'No reminders from others', 'لا يذكّرني أحد')}<small class="muted">${L('التشجيع يفضل يوصل', 'Cheers still come', 'يظل التشجيع يصل')}</small></span></span><label class="switch"><input type="checkbox" id="set-nonudge" ${on ? 'checked' : ''}><i></i></label></div>`;
+  };
+  document.addEventListener('change', (e) => {
+    if (e.target.id !== 'set-nonudge') return;
+    const on = e.target.checked;
+    D.updateMe(() => ({ noNudge: on ? 1 : undefined }))
+      .then(() => U.toast(on ? L('تمام، محدش هيفكّرك. التشجيع هيفضل يوصلك 👏', "Done: no reminders from others. Cheers still come 👏", 'حسنًا، لن يذكّرك أحد. سيظل التشجيع يصلك 👏') : L('صحابك يقدروا يفكّروك تاني', 'Friends can remind you again', 'يستطيع أصدقاؤك تذكيرك من جديد')))
+      .catch(() => (e.target.checked = !on));
+  });
 })();
