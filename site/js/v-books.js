@@ -575,17 +575,28 @@
   }
 
   /* ---------- proposals & votes for the next book ---------- */
+  /* notes63 B1-8: the owner and admins decide on each suggestion: «اقبله» (`ok = {by, at}`) or «مش دلوقتي» (`no = {by,
+     at, why?}` + `chosen: 'no'`, so older apps drop it from their list too). An accepted one waits for its file
+     («اتقبل ✓ — مستني الملف», first in the list) and «ارفع الملف» opens the add sheet with the suggestion (V.addBook
+     with `proposal`); once the book is saved the server marks the suggestion `chosen` = the book's id, in the same
+     write (docs_book_publish_*). Refused and chosen ones leave the list. */
+  const propAdmin = () => D.canWrite() && !!(S.isOwner || S.canEdit);
+  V.propUpOk = (p) => !!p && V.canAddBook(); // who may upload an accepted suggestion's file
   function proposalsBlock(first = false) {
-    const list = [...S.proposals.values()].filter((p) => !p.chosen).sort((a, b) => votes(b) - votes(a) || String(a.at).localeCompare(String(b.at)));
+    const list = [...S.proposals.values()].filter((p) => !p.chosen).sort((a, b) => !!b.ok - !!a.ok || votes(b) - votes(a) || String(a.at).localeCompare(String(b.at)));
+    const admin = propAdmin();
     // outlined (no shadow: the book card is the page's raised one); with no suggestions it is one row, the
     // title and «اقترح»
-    return `<section class="card sect props${list.length ? '' : ' none'}">
+    return `<section class="card sect props${list.length ? '' : ' none'}" id="props">
       <header><h2>${/* books-r4-8 (judges): «بعد كده» only once the circle has a book; English short enough to keep «+ Suggest» on
         its row */ first ? L('نقرأ إيه؟', 'What to read?', 'ماذا نقرأ؟') : L('نقرأ إيه بعد كده؟', 'What next?', 'ماذا نقرأ بعد ذلك؟')}</h2>${D.canWrite() ? `<button class="btn ghost sm" data-act="propose">${icon('plus')}${L('اقترح', 'Suggest')}</button>` : ''}</header>
       ${list.length ? `<ul class="plist">${list.map((p, i) => {
         const mine = p.votes && p.votes[S.me];
         const n = votes(p);
-        return `<li>${V.coverOf ? V.coverOf(p, 'xs') : V.genCover(p.title, p.author, 'xs')}<div class="pl-t"><b dir="auto">${esc(p.title)}</b><small>${p.author ? `<span dir="auto">${esc(p.author)}</span> • ` : ''}${p.pages ? `${L.count(+p.pages, 'page')} • ` : ''}${L('اقتراح', 'by')} ${esc(D.name(p.by))}</small>${p.note ? `<p dir="auto">${esc(p.note)}</p>` : ''}</div>
+        const acts = p.ok
+          ? `<div class="pl-acts"><span class="pl-okt">${icon('check')}${L('اتقبل — مستني الملف', 'Accepted — waiting for the file', 'قُبل — بانتظار الملف')}</span>${V.propUpOk(p) ? `<button type="button" class="btn sm pl-up" data-act="prop-up" data-id="${esc(p.id)}">${icon('upload')}${L('ارفع الملف', 'Upload the file', 'ارفع الملف')}</button>` : ''}</div>`
+          : admin ? `<div class="pl-acts"><button type="button" class="pill pl-ok" data-act="prop-ok" data-id="${esc(p.id)}">${icon('check')}${L('اقبله', 'Accept', 'اقبله')}</button><button type="button" class="pill pl-no" data-act="prop-no" data-id="${esc(p.id)}">${L('مش دلوقتي', 'Not now', 'ليس الآن')}</button></div>` : '';
+        return `<li class="${p.ok ? 'pl-acc' : ''}">${V.coverOf ? V.coverOf(p, 'xs') : V.genCover(p.title, p.author, 'xs')}<div class="pl-t"><b dir="auto">${esc(p.title)}</b><small>${p.author ? `<span dir="auto">${esc(p.author)}</span> • ` : ''}${p.pages ? `${L.count(+p.pages, 'page')} • ` : ''}${L('اقتراح', 'by')} ${esc(D.name(p.by))}</small>${p.note ? `<p dir="auto">${esc(p.note)}</p>` : ''}${acts}</div>
           <div class="pl-v">${i === 0 && n ? `<span class="lead-tag">${L('في المقدمة', 'Leading')}</span>` : ''}<button class="vote${mine ? ' on' : ''}" data-act="vote" data-id="${esc(p.id)}" ${D.canWrite() ? '' : 'disabled'}>${icon('vote')}<b>${L.num(n)}</b></button>
           ${S.canEdit || p.by === S.me ? `<button class="ib sm" data-act="prop-menu" data-id="${esc(p.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button>` : ''}</div></li>`;
       }).join('')}</ul>` : ''}
@@ -663,6 +674,60 @@
     const on = p.votes && p.votes[S.me];
     await D.update(`proposals/${p.id}`, { votes: { [S.me]: on ? false : U.nowIso() } });
     if (!on) U.chime('soft');
+  };
+  V.actions['prop-ok'] = async (a) => {
+    const p = S.proposals.get(a.dataset.id);
+    if (!p || p.ok || p.chosen) return;
+    if (!propAdmin()) return V.noRole();
+    a.disabled = true;
+    try {
+      await D.update(`proposals/${p.id}`, { ok: { by: S.me, at: U.nowIso() } });
+      U.chime('ok');
+      U.toast(L(`اتقبل ✓ — <bdi>«${esc(p.title)}»</bdi> مستني الملف`, `Accepted ✓ — “<bdi>${esc(p.title)}</bdi>” is waiting for its file`, `قُبل ✓ — <bdi>«${esc(p.title)}»</bdi> بانتظار الملف`));
+    } catch (e) {
+      a.disabled = false; // D.update said why
+    }
+  };
+  /* «مش دلوقتي»: a short reason if they like (the suggester sees it in «الجديد ليك»), then it leaves the list. */
+  V.actions['prop-no'] = (a) => {
+    const p = S.proposals.get(a.dataset.id);
+    if (!p || p.chosen) return;
+    if (!propAdmin()) return V.noRole();
+    V.sheet({
+      title: L('مش دلوقتي؟', 'Not now?', 'ليس الآن؟'),
+      needs: propAdmin,
+      html: `<form class="form" id="pn-form">
+        <p class="pn-what">${L(`<bdi>«${esc(p.title)}»</bdi> هيتشال من القايمة، و${esc(D.name(p.by))} هيعرف.`, `“<bdi>${esc(p.title)}</bdi>” leaves the list, and ${esc(D.name(p.by))} will know.`, `سيُزال <bdi>«${esc(p.title)}»</bdi> من القائمة، وسيعرف ${esc(D.name(p.by))}.`)}</p>
+        <label for="pn-why">${L('السبب (اختياري)', 'Why (optional)', 'السبب (اختياري)')}</label><textarea id="pn-why" rows="2" maxlength="200" dir="auto" placeholder="${L('مثلا: نخلّص اللي في إيدينا الأول', 'e.g. let us finish what we have first', 'مثلًا: ننهي ما بين أيدينا أولًا')}"></textarea>
+        <p class="err-t" id="pn-err" hidden></p>
+        <div class="row-btns end"><button class="btn">${L('مش دلوقتي', 'Not now', 'ليس الآن')}</button></div></form>`,
+      onMount: (body, api) => {
+        const f = body.querySelector('#pn-form');
+        f.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const why = f.querySelector('#pn-why').value.replace(/\s+/g, ' ').trim();
+          const btn = f.querySelector('.row-btns .btn');
+          btn.disabled = true;
+          try {
+            await D.update(`proposals/${p.id}`, { no: Object.assign({ by: S.me, at: U.nowIso() }, why ? { why } : {}), chosen: 'no' });
+            api.close();
+            U.toast(L('تمام، اتشال من القايمة', 'Done — it left the list', 'تم، أُزيل من القائمة'));
+          } catch (x) {
+            btn.disabled = false;
+            const err = f.querySelector('#pn-err');
+            err.textContent = L('ماتحفظش. اتأكد من النت وجرّب تاني.', 'Not saved. Check your connection and try again.', 'لم يُحفظ. تأكد من اتصالك وحاول مرة أخرى.');
+            err.hidden = false;
+          }
+        });
+      },
+    });
+  };
+  // «ارفع الملف» of an accepted suggestion: the add sheet, named after it
+  V.actions['prop-up'] = (a) => {
+    const p = S.proposals.get(a.dataset.id);
+    if (!p || !p.ok || p.chosen) return;
+    if (!V.propUpOk(p)) return V.noRole();
+    V.addBook({ title: p.title, author: p.author, proposal: p.id });
   };
   V.actions['prop-menu'] = (a) => {
     const p = S.proposals.get(a.dataset.id);
@@ -2593,6 +2658,7 @@
         return;
       }
       const doc = { title, author, lang, pages: info.N, size: info.size, parts, bytes: info.buf.byteLength, cover: info.cover || null, addedBy: S.me, addedAt: U.nowIso(), status, wirds: [], fp: info.fp || '' };
+      if (pre.proposal) doc.proposal = pre.proposal; // notes63 B1-8: the suggestion it comes from (marked chosen with it)
       if (info.sizes) doc.sizes = info.sizes;
       if (info.toc && info.toc.length) doc.toc = info.toc;
       try {

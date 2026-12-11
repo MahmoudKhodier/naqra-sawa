@@ -334,3 +334,45 @@ select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id
                  '{"title": "A''s second", "addedBy": "%s", "parts": [], "wirds": []}')$$, t.v('A')),
                'B1-7: the owner adds a book');
 commit;
+
+-- ---------------------------------------------------------------------
+-- B1-8: publishing an accepted suggestion marks it, in the same write; one book per suggestion
+-- ---------------------------------------------------------------------
+begin;
+select t.login('B');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'proposals', 'pB',
+                 '{"by": "%s", "title": "B''s pick", "votes": {}, "at": "2026-12-11T10:00:00Z"}')$$, t.v('B')), 'B1-8: (setup) B suggests pB');
+commit;
+begin;
+select t.login('D');
+select t.lives(format($$select doc_merge(t.id('cMG'), 'proposals', 'pB', '{"ok": {"by": "%s", "at": "2026-12-11T11:00:00Z"}}')$$, t.v('D')),
+               'B1-8: the admin accepts pB');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'books', 'bkPB',
+                 '{"title": "B''s pick", "addedBy": "%s", "proposal": "pB", "parts": [], "wirds": []}')$$, t.v('D')),
+               'B1-8: the admin publishes it (the book names its suggestion)');
+select t.is((select data ->> 'chosen' from docs where circle_id = t.id('cMG') and col = 'proposals' and id = 'pB'), 'bkPB',
+            'B1-8: … and the suggestion is marked chosen with the book, in the same write');
+select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'books', 'bkPB2',
+                  '{"title": "again", "addedBy": "%s", "proposal": "pB", "parts": [], "wirds": []}')$$, t.v('D')), '42501',
+                'B1-8: one suggestion makes one book at most');
+select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'books', 'bkPX',
+                  '{"title": "x", "addedBy": "%s", "proposal": "no-such", "parts": [], "wirds": []}')$$, t.v('D')), '42501',
+                'B1-8: a book cannot name a suggestion that isn''t there');
+commit;
+-- a failed save marks nothing: the book is refused (the circle over its cap), the suggestion stays waiting for it
+begin;
+select t.login('B');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'proposals', 'pB2',
+                 '{"by": "%s", "title": "B''s second", "votes": {}}')$$, t.v('B')), 'B1-8: (setup) B suggests pB2');
+commit;
+begin; select t.login('A'); select t.lives(format($$select doc_merge(t.id('cMG'), 'proposals', 'pB2', '{"ok": {"by": "%s", "at": "x"}}')$$, t.v('A')), 'B1-8: (setup) the owner accepts pB2'); commit;
+insert into storage.objects (bucket_id, name, owner, metadata) values ('books', t.v('cMG') || '/huge.pdf', t.id('A'), '{"size": 419430400}');
+begin;
+select t.login('A');
+select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'books', 'bkPB3',
+                  '{"title": "B''s second", "addedBy": "%s", "proposal": "pB2", "parts": [{"id": "huge"}], "wirds": []}')$$, t.v('A')), '42501',
+                'B1-8: (setup) the book''s save fails');
+select t.is((select data -> 'chosen' from docs where circle_id = t.id('cMG') and col = 'proposals' and id = 'pB2'), null::jsonb,
+            'B1-8: … and its suggestion is not marked (no half state)');
+commit;
+delete from storage.objects where bucket_id = 'books' and name = t.v('cMG') || '/huge.pdf';

@@ -6,3 +6,15 @@
 .pr-file.on { border-style: solid; color: var(--ink); font-weight: 700; }
 .pr-who { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: var(--fs-sm); color: var(--ink2); }
 .pr-who .ic { width: 18px; height: 18px; color: var(--gold-t); flex: none; }
+
+/* B1-8: a suggestion's decision row (owner and admins: «اقبله» / «مش دلوقتي»), and an accepted one waiting for its file */
+.plist .pl-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.pl-acts .pill { min-height: 44px; box-shadow: var(--lip); }
+.pl-acts .pill .ic { width: 16px; height: 16px; }
+.pl-acts .pl-ok { border-color: var(--jade); color: var(--jade-t); background: var(--jade-s, var(--card)); }
+.pl-acts .pl-no { color: var(--ink2); }
+.pl-okt { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 99px; font-size: var(--fs-sm); font-weight: 700; color: var(--jade-t); background: var(--jade-s, var(--card)); border: 1px solid var(--jade); }
+.pl-okt .ic { width: 14px; height: 14px; }
+.pl-acts .pl-up { min-height: 44px; }
+.plist li.pl-acc { border: 1px solid var(--jade); }
+.pn-what { margin: 0 0 10px; color: var(--ink2); }

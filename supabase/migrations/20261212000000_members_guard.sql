@@ -512,3 +512,55 @@ revoke all on function public.tg_docs_books_add_guard() from public, anon, authe
 drop trigger if exists docs_books_add_guard on public.docs;
 create trigger docs_books_add_guard before insert or update on public.docs
   for each row execute function public.tg_docs_books_add_guard();
+
+-- ---------------------------------------------------------------------
+-- B1-8: a suggestion published as a book: marked in the same transaction, at most one book
+-- ---------------------------------------------------------------------
+-- An accepted suggestion («اتقبل ✓ — مستني الملف») becomes a book through the add sheet, whose doc names it in
+-- `data.proposal`. Before the book is written its suggestion's row is locked (two adds at once wait for each other)
+-- and must be live and not chosen yet; after it is written the suggestion's `chosen` becomes the book's id, in the
+-- same transaction: a book saved always has its suggestion marked, a failed save marks nothing, and one suggestion
+-- makes one book at most. (The app still writes `chosen` itself after the save, for a database without this; the
+-- same value.)
+create or replace function public.tg_docs_book_publish_check()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  v_prop jsonb;
+begin
+  if new.col <> 'books' or new.deleted or coalesce(new.data ->> 'proposal', '') = '' then return new; end if;
+  if tg_op = 'INSERT' and exists (select 1 from public.docs d where d.circle_id = new.circle_id and d.col = new.col and d.id = new.id) then
+    return new;                                              -- an upsert: the update that follows decides
+  end if;
+  if tg_op = 'UPDATE' and not old.deleted then return new; end if;
+  select d.data into v_prop from public.docs d
+   where d.circle_id = new.circle_id and d.col = 'proposals' and d.id = new.data ->> 'proposal' and not d.deleted
+   for update;
+  if not found then
+    raise exception 'that suggestion is not there' using errcode = '42501';
+  end if;
+  if public.js_truthy(v_prop -> 'chosen') then
+    raise exception 'that suggestion already has its book' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+
+create or replace function public.tg_docs_book_publish_mark()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.col <> 'books' or new.deleted or coalesce(new.data ->> 'proposal', '') = '' then return null; end if;
+  if tg_op = 'UPDATE' and not old.deleted then return null; end if;
+  update public.docs set data = data || jsonb_build_object('chosen', new.id)
+   where circle_id = new.circle_id and col = 'proposals' and id = new.data ->> 'proposal' and not deleted
+     and not public.js_truthy(data -> 'chosen');
+  return null;
+end $$;
+
+revoke all on function public.tg_docs_book_publish_check() from public, anon, authenticated;
+revoke all on function public.tg_docs_book_publish_mark() from public, anon, authenticated;
+
+drop trigger if exists docs_book_publish_check on public.docs;
+create trigger docs_book_publish_check before insert or update on public.docs
+  for each row execute function public.tg_docs_book_publish_check();
+drop trigger if exists docs_book_publish_mark on public.docs;
+create trigger docs_book_publish_mark after insert or update on public.docs
+  for each row execute function public.tg_docs_book_publish_mark();
