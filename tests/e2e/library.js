@@ -289,6 +289,11 @@ async function joinCircle(browser, env, email, nick, code) {
       const order = await b.evaluate(() => [...document.querySelectorAll('.shelfpage .owners .owner')].map((x) => x.dataset.uid));
       // Sara (me, no books), then Mahmoud (2,999), then Laila (~200); they joined Mahmoud, Sara, Laila
       assert(order.join() === [B, A, Lid].join(), 'chips order: ' + JSON.stringify(order));
+      // face tiles (owner's pick «أ», 2026-12-11): each face carries its shelf's count (none at ٠), ungrouped
+      const badges = await b.evaluate(() => [...document.querySelectorAll('.shelfpage .owners .owner')].map((x) => { const n = window.A.V.shelfItems(x.dataset.uid).length; return [(x.querySelector('.of-n') || {}).textContent || '', n ? window.A.L.num(n, { useGrouping: false }) : '', x.querySelector('.of-nm').textContent]; }));
+      assert(badges[0][0] === '' && badges[0][2] === 'أنا', 'my tile (no books, no badge): ' + JSON.stringify(badges[0]));
+      assert(badges[1][0] === '٢٩٩٩' && badges.every(([t, want]) => t === want), 'the badges: ' + JSON.stringify(badges));
+      return badges.map((x) => `${x[2]} ${x[0] || '-'}`).join(' | ');
     }, ['edited']);
 
     await step('…after a reload (only what changed is fetched), and on a new phone (paged full fetch)', async () => {

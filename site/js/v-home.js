@@ -88,15 +88,20 @@
       .map((x) => x.b);
   };
   /* «اقرا معاهم» (2026-12-01): only the circle books I read with the circle (G.reads); the others wait on «كتبنا». */
+  // the circle's books in the order they are listed: the one whose portion is due first in front (ties: the newest)
+  const byDue = (list) => list
+    .map((b) => ({ b, due: (G.myCurrent(b) || {}).due || '9999' }))
+    .sort((x, y) => x.due.localeCompare(y.due) || String(y.b.addedAt).localeCompare(String(x.b.addedAt)))
+    .map((x) => x.b);
   const homeBooks = () => {
-    const circle = [...S.books.values()]
-      .filter((b) => (b.status || 'reading') === 'reading' && G.reads(b))
-      .map((b) => ({ b, due: (G.myCurrent(b) || {}).due || '9999' }))
-      .sort((x, y) => x.due.localeCompare(y.due) || String(y.b.addedAt).localeCompare(String(x.b.addedAt)))
-      .map((x) => x.b);
+    const circle = byDue([...S.books.values()].filter((b) => (b.status || 'reading') === 'reading' && G.reads(b)));
     return V.orderBooks(circle.concat(V.myBooks ? V.myBooks().filter(myReading) : []));
   };
   V.homeBooks = homeBooks;
+  /* The circle's books being read that I don't read, in one order for Today's «الحلقة بتقرا …» rows and «كتبنا»'s
+     «كتب تانية في الحلقة» (books-looks, 2026-12-11: the two screens listed them differently): the same rule as
+     V.homeBooks (due first, then the newest), then «رتّب كتبك» if the order names them. */
+  V.othersBooks = () => V.orderBooks(byDue([...S.books.values()].filter((b) => (b.status || 'reading') === 'reading' && !G.reads(b))));
   /* The sheet: the books I'm reading (the circle's and my own private ones), each with ↑ / ↓; «تمام» saves the
      order, «رجّع الترتيب العادي» forgets it (the book due first leads again). */
   V.actions['book-order'] = () => {
@@ -415,7 +420,7 @@
      joined. One book: the book itself (cover, title, where the circle is, who reads it) and «اقرا معاهم» as the
      card's one blue button. More: the count, then a row per book with its own «اقرا معاهم» (a lapis pill, as in the
      one-time sheet), and «شوف كتبنا» for the rest. */
-  const othersOf = () => [...S.books.values()].filter((b) => (b.status || 'reading') === 'reading' && !G.reads(b));
+  const othersOf = () => V.othersBooks();
   const othersN = () => othersOf().length;
   const OE_ROWS = 4;
   const whereLine = (b) => {

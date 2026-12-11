@@ -52,9 +52,20 @@
     // «بنقرأ دلوقتي» follows my own order when I set one (V.orderBooks, «رتّب كتبك» in v-home.js), else newest first;
     // it holds the books I read with the circle («اقرا معاهم»), the others wait in «كتب تانية في الحلقة» under it
     const by = (st) => (st === 'reading' && V.orderBooks ? V.orderBooks : (x) => x)(all.filter((b) => (b.status || 'reading') === st && (st !== 'reading' || G.reads(b))));
-    const others = all.filter(isOther);
-    const sec = (title, list, empty, rows, extra = '') =>
-      `<section class="lib-sec"><h2>${title}${list.length > 1 ? ` <small class="cnt">${L.num(list.length)}</small>` : ''}${extra}</h2>${list.length ? `<div class="rcards">${list.map((b) => (rows ? rcard(b, true) : tile(b))).join('')}</div>` : empty}</section>`;
+    // in Today's order of «الحلقة بتقرا …» (V.othersBooks), so the two screens agree
+    const others = V.othersBooks ? V.othersBooks() : all.filter(isOther);
+    // now: «بنقرأ دلوقتي», whose cards a hold and drag reorders (2+ books; «رتّب كتبك» by hold and drag, below), in
+    // the look picked on this phone (books-looks, owner's picks 2026-12-11): «ج» a slim row a book (the default) or
+    // «أ» a grid of covers, 3 a row (U.store `libView` = 'row' | 'grid'; one book is always a row)
+    const nowList = by('reading');
+    const look = nowList.length > 1 && U.store.get('libView', 'row') === 'grid' ? 'grid' : 'row';
+    const sec = (title, list, empty, rows, extra = '', now = false) =>
+      `<section class="lib-sec${now ? ' lib-now' : ''}"><h2>${title}${list.length > 1 ? ` <small class="cnt">${L.num(list.length)}</small>` : ''}${extra}</h2>${list.length ? `<div class="rcards${now ? ` rc-${look}s` : ''}"${now && list.length > 1 && D.canWrite() ? ' data-bo-drag' : ''}>${list.map((b) => (now ? nowCard(b, look) : rows ? rcard(b, true) : tile(b))).join('')}</div>` : empty}</section>`;
+    // «رتّب» and the look's two-way switch «☰ / ▦» beside the heading (2+ books)
+    const lookL = L('شكل الكتب', 'Layout', 'شكل الكتب');
+    const lookSeg = nowList.length > 1 ? `<span class="seg lib-look" role="group" aria-label="${lookL}">${[['row', 'list', L('سطر لكل كتاب', 'One row a book', 'سطر لكل كتاب')], ['grid', 'tiles', L('شبكة أغلفة', 'Grid of covers', 'شبكة أغلفة')]]
+      .map(([v, ic, t]) => `<button type="button" class="${look === v ? 'on' : ''}" data-act="lib-look" data-v="${v}" aria-pressed="${look === v}" aria-label="${t}" title="${t}">${icon(ic)}</button>`).join('')}</span>` : '';
+    const orderBtn = V.homeBooks && V.homeBooks().length > 1 ? `<button type="button" class="pill lib-order" data-act="book-order">${icon('sort')}<span>${L('رتّب', 'Order', 'رتّب')}</span></button>` : '';
     // nothing being read and nothing to join: a card the size of a book's, a dashed cover with a book glyph, that
     // opens the add sheet (the empty page was a heading, a grey line and blank). A book, not «＋»: the blue button
     // beside it is the one add sign (shelf-r6-5)
@@ -73,7 +84,7 @@
       <header class="page-head lib-head"><h1>${L('كتبنا', 'Our books')}</h1>${search}
         ${D.canWrite() ? `<button class="btn lib-add${quiet ? ' quiet' : ''}" data-act="add-book" aria-label="${addL}" title="${addL}">${icon('plus')}<span class="lib-add-w">${L('ضيف', 'Add', 'أضف')}</span></button>` : ''}</header>
       ${q ? libFound(all, q) : `${/* nothing being read in the circle: no «بنقرأ دلوقتي» over «ضيف أول كتاب», the card takes its place
-        (shelf-r4-3) */ ''}${!by('reading').length && !others.length ? `<section class="lib-sec lib-none-now">${noneNow}</section>` : sec(L('بنقرأ دلوقتي', 'Reading now', 'نقرأ الآن'), by('reading'), noneNow, true, V.homeBooks && V.homeBooks().length > 1 ? `<button type="button" class="pill lib-order" data-act="book-order">${icon('sort')}<span>${L('رتّب', 'Order', 'رتّب')}</span></button>` : '')}
+        (shelf-r4-3) */ ''}${!by('reading').length && !others.length ? `<section class="lib-sec lib-none-now">${noneNow}</section>` : sec(L('بنقرأ دلوقتي', 'Reading now', 'نقرأ الآن'), nowList, noneNow, true, orderBtn || lookSeg ? `<span class="lib-tools">${orderBtn}${lookSeg}</span>` : '', true)}
       ${others.length ? othersSec(others) : ''}
       ${by('planned').length ? sec(L('الجاي', 'Up next', 'التالي'), by('planned'), '') : ''}
       ${by('done').length ? sec(L('خلّصناها', 'Finished together', 'أنهيناها'), by('done'), '') : ''}
@@ -116,6 +127,286 @@
     V.render();
   });
 
+  /* ---------- «رتّب كتبك» by hold and drag (owner, 2026-12-11: «عايز الكتب ممكن تترتب بـ hold, drag and drop») ----------
+     In «بنقرأ دلوقتي» (`.lib-now .rcards[data-bo-drag]`: 2+ of my circle books; «كتب تانية في الحلقة», «خلّصناها» and
+     private books are not in it). A finger held 400ms without moving 8px lifts the card (a little bigger, the lifted
+     shadow, U.buzz); moving first is the page's scroll. A mouse lifts it after a 6px drag or the same hold. The lifted
+     card follows (up and down in the rows of look «ج»; both ways in the covers' grid of look «أ» and in the laptop's
+     grid, to the nearest place), the others slide to their new places, the page scrolls by
+     itself near the top bar and the tab bar; letting go saves through the sheet's write (`priv.bookOrder`, the private
+     books keep their places), so Today's strip and the widget follow. A second finger, the app going away, Esc or
+     touchcancel put everything back. A lift never presses the card (its click is swallowed). The «رتّب» sheet stays as
+     the accessible way. Re-draws wait while a card is up (they would reset its style), then run. Reduced motion: no
+     slides. */
+  const BO_HOLD = 400;
+  const boCalm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const BO_SEL = '#screen[data-route="books"] .lib-now .rcards[data-bo-drag] > .rcard[data-go^="book-"]';
+  let bo = null; // the press or the drag under way
+  let boDone = 0; // when a lift ended: the click it leaves behind is swallowed
+  let boLate = 0; // a re-draw asked for while a card was up (2: a forced one)
+  const render0 = V.render;
+  V.render = function (...args) {
+    if (bo && bo.on) {
+      boLate = Math.max(boLate, args[0] ? 2 : 1);
+      return;
+    }
+    return render0.apply(this, args);
+  };
+  V.bookDrag = () => !!(bo && bo.on);
+  const boCanStart = (card) =>
+    !!card && !(V.sheets && V.sheets.length) && !(A.R && A.R.isOpen && A.R.isOpen()) && card.parentElement.querySelectorAll(':scope > .rcard').length > 1;
+  function boPress(card, x, y, kind) {
+    boStop();
+    bo = { card, x, y, cx: x, cy: y, kind, on: false };
+    bo.timer = setTimeout(() => bo && bo.card === card && !bo.on && boLift(), BO_HOLD);
+  }
+  function boStop() { // forget a press that never lifted
+    if (bo && !bo.on) {
+      clearTimeout(bo.timer);
+      bo = null;
+    }
+  }
+  // the bars that cover the page's top and bottom (the auto-scroll starts at their edges)
+  const boEdges = () => {
+    const hud = document.querySelector('.hud');
+    const nav = document.querySelector('.nav');
+    const top = hud ? Math.max(0, hud.getBoundingClientRect().bottom) : 0;
+    const nr = nav && nav.offsetParent !== null ? nav.getBoundingClientRect() : null;
+    const bot = nr && nr.top > innerHeight / 2 ? nr.top : innerHeight;
+    return { top, bot };
+  };
+  function boLift() {
+    const d = bo;
+    const card = d.card;
+    const box = card.parentElement;
+    if (!card.isConnected || !box || !boCanStart(card)) return void (bo = null);
+    clearTimeout(d.timer);
+    d.on = true;
+    d.box = box;
+    d.cards = [...box.querySelectorAll(':scope > .rcard')];
+    d.from = d.cards.indexOf(card);
+    d.to = d.from;
+    d.sy = scrollY;
+    d.grid = getComputedStyle(box).display === 'grid';
+    // where each card sits now, in page terms (the page scrolls under the finger)
+    d.rects = d.cards.map((c) => {
+      const r = c.getBoundingClientRect();
+      return { x: r.left, y: r.top + scrollY, w: r.width, h: r.height };
+    });
+    d.gap = d.rects.length > 1 && !d.grid ? d.rects[1].y - (d.rects[0].y + d.rects[0].h) : 0;
+    box.classList.add('bo-on');
+    if (boCalm()) box.classList.add('bo-calm');
+    card.classList.add('bo-lift');
+    document.documentElement.classList.add('bo-dragging');
+    U.buzz('soft');
+    if (d.kind === 'touch') {
+      document.addEventListener('touchmove', boTouchMove, { passive: false });
+      document.addEventListener('touchend', boTouchEnd, { passive: false });
+      document.addEventListener('touchcancel', boCancelEv, { passive: true });
+    }
+    document.addEventListener('keydown', boKey, true);
+    window.addEventListener('blur', boCancelEv);
+    d.raf = requestAnimationFrame(boTick);
+    boMove(d.cx, d.cy);
+  }
+  // the lifted card under the finger, the others in their new places
+  function boMove(cx, cy) {
+    const d = bo;
+    if (!d || !d.on) return;
+    d.cx = cx;
+    d.cy = cy;
+    const dx = d.grid ? cx - d.x : 0;
+    const dy = cy + scrollY - (d.y + d.sy);
+    d.card.style.translate = `${dx}px ${dy}px`;
+    const me = d.rects[d.from];
+    const mx = me.x + me.w / 2 + dx;
+    const my = me.y + me.h / 2 + dy;
+    let to;
+    if (d.grid) {
+      // the nearest place in the grid
+      let best = Infinity;
+      d.rects.forEach((r, i) => {
+        const dd = Math.hypot(r.x + r.w / 2 - mx, r.y + r.h / 2 - my);
+        if (dd < best) (best = dd), (to = i);
+      });
+    } else to = d.rects.filter((r, i) => i !== d.from && r.y + r.h / 2 < my).length;
+    if (to === d.to) return;
+    d.to = to;
+    const order = boOrder(d);
+    if (d.grid) {
+      order.forEach((c, j) => {
+        if (c === d.card) return;
+        const i = d.cards.indexOf(c);
+        c.style.translate = `${d.rects[j].x - d.rects[i].x}px ${d.rects[j].y - d.rects[i].y}px`;
+      });
+    } else {
+      let y = d.rects[0].y;
+      order.forEach((c) => {
+        const i = d.cards.indexOf(c);
+        if (c !== d.card) c.style.translate = `0px ${y - d.rects[i].y}px`;
+        y += d.rects[i].h + d.gap;
+      });
+    }
+    U.buzz(6);
+  }
+  const boOrder = (d) => {
+    const o = d.cards.filter((c) => c !== d.card);
+    o.splice(d.to, 0, d.card);
+    return o;
+  };
+  // near the top bar or the tab bar the page scrolls by itself, faster the closer the finger
+  function boTick() {
+    const d = bo;
+    if (!d || !d.on) return;
+    const { top, bot } = boEdges();
+    const zone = 64;
+    let v = 0;
+    if (d.cy < top + zone) v = -Math.ceil(((top + zone - d.cy) / zone) * 14);
+    else if (d.cy > bot - zone) v = Math.ceil(((d.cy - (bot - zone)) / zone) * 14);
+    if (v) {
+      const y0 = scrollY;
+      scrollBy(0, v);
+      if (scrollY !== y0) boMove(d.cx, d.cy);
+    }
+    d.raf = requestAnimationFrame(boTick);
+  }
+  function boEnd(keep) {
+    const d = bo;
+    if (!d || !d.on) return;
+    bo = null;
+    boDone = Date.now();
+    cancelAnimationFrame(d.raf);
+    document.removeEventListener('touchmove', boTouchMove, { passive: false });
+    document.removeEventListener('touchend', boTouchEnd, { passive: false });
+    document.removeEventListener('touchcancel', boCancelEv, { passive: true });
+    document.removeEventListener('keydown', boKey, true);
+    window.removeEventListener('blur', boCancelEv);
+    document.documentElement.classList.remove('bo-dragging');
+    const order = keep ? boOrder(d) : d.cards;
+    const moved = keep && d.to !== d.from;
+    const settle = () => {
+      d.box.classList.remove('bo-on', 'bo-settle', 'bo-calm');
+      d.card.classList.remove('bo-lift', 'bo-down');
+      d.cards.forEach((c) => c.style.removeProperty('translate'));
+      if (moved) order.forEach((c) => d.box.appendChild(c)); // the new order on the page until the saved one re-draws
+      if (moved) boSave(order.map((c) => c.dataset.go.slice(5)));
+      if (boLate || moved) {
+        const force = boLate === 2;
+        boLate = 0;
+        V.render(force);
+      }
+    };
+    if (boCalm()) return settle();
+    // everything slides to where it lands: the lifted card to its new place (or back), the others with it
+    d.box.classList.add('bo-settle');
+    d.card.classList.add('bo-down');
+    if (!keep) d.cards.forEach((c) => c.style.setProperty('translate', '0px 0px'));
+    else {
+      const j = d.to;
+      if (d.grid) d.card.style.translate = `${d.rects[j].x - d.rects[d.from].x}px ${d.rects[j].y - d.rects[d.from].y}px`;
+      else {
+        let y = d.rects[0].y;
+        for (const c of order) {
+          if (c === d.card) break;
+          y += d.rects[d.cards.indexOf(c)].h + d.gap;
+        }
+        d.card.style.translate = `0px ${y - d.rects[d.from].y}px`;
+      }
+    }
+    setTimeout(settle, 200);
+  }
+  /* The sheet's write: my circle books in their new order in the places they held among the books I read (the
+     private ones keep theirs); the ids of books not shown now keep their places after. */
+  async function boSave(ids) {
+    if (!D.canWrite()) return;
+    const home = V.homeBooks ? V.homeBooks().map((b) => b.id) : ids;
+    const mine = new Set(ids);
+    const inHome = ids.filter((id) => home.includes(id));
+    let k = 0;
+    const all = home.map((id) => (mine.has(id) ? inHome[k++] : id)).concat(ids.filter((id) => !home.includes(id)));
+    const old = S.priv && Array.isArray(S.priv.bookOrder) ? S.priv.bookOrder : [];
+    const keep = old.filter((id) => !all.includes(id));
+    try {
+      await D.privUpdate((cur) => Object.assign(cur, { bookOrder: all.concat(keep) }));
+    } catch (err) {}
+  }
+  const boCancelEv = () => boEnd(false);
+  const boKey = (e) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    boEnd(false);
+  };
+  function boTouchMove(e) {
+    if (!bo || !bo.on) return;
+    if (e.cancelable) e.preventDefault(); // the page holds still while a card is up
+    if (e.touches.length !== 1) return boEnd(false);
+    boMove(e.touches[0].clientX, e.touches[0].clientY);
+  }
+  function boTouchEnd(e) {
+    if (!bo || !bo.on) return;
+    if (e.cancelable) e.preventDefault(); // no click from the lifted card
+    if (e.touches.length) return boEnd(false); // one of two fingers went up
+    boEnd(true);
+  }
+  document.addEventListener('touchstart', (e) => {
+    if (bo && bo.on) return boEnd(false); // a second finger
+    boStop();
+    if (e.touches.length !== 1) return;
+    const card = e.target.closest && e.target.closest(BO_SEL);
+    if (!boCanStart(card)) return;
+    boPress(card, e.touches[0].clientX, e.touches[0].clientY, 'touch');
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!bo || bo.on) return;
+    const t = e.touches[0];
+    // moving first is the page's scroll; a second finger is something else
+    if (e.touches.length !== 1 || Math.hypot(t.clientX - bo.x, t.clientY - bo.y) > 8) boStop();
+  }, { passive: true });
+  document.addEventListener('touchend', () => boStop(), { passive: true });
+  document.addEventListener('touchcancel', () => boStop(), { passive: true });
+  // a mouse: press on a card and drag 6px, or hold it
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    if (bo && bo.on) return;
+    const card = e.target.closest && e.target.closest(BO_SEL);
+    if (!boCanStart(card)) return boStop();
+    boPress(card, e.clientX, e.clientY, 'mouse');
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!bo || bo.kind !== 'mouse' || e.pointerType !== 'mouse') return;
+    if (bo.on) return boMove(e.clientX, e.clientY);
+    if (Math.hypot(e.clientX - bo.x, e.clientY - bo.y) > 6) {
+      bo.cx = e.clientX;
+      bo.cy = e.clientY;
+      boLift();
+    }
+  });
+  document.addEventListener('pointerup', (e) => {
+    if (!bo || bo.kind !== 'mouse' || e.pointerType !== 'mouse') return;
+    if (bo.on) boEnd(true);
+    else boStop();
+  });
+  document.addEventListener('pointercancel', (e) => {
+    if (bo && bo.kind === 'mouse' && e.pointerType === 'mouse') bo.on ? boEnd(false) : boStop();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) bo && bo.on ? boEnd(false) : boStop();
+  });
+  // the cover's picture is not dragged out, and a held finger never opens the picture's menu
+  document.addEventListener('dragstart', (e) => {
+    if (e.target.closest && e.target.closest(BO_SEL)) e.preventDefault();
+  });
+  document.addEventListener('contextmenu', (e) => {
+    if ((bo || Date.now() - boDone < 600) && e.target.closest && e.target.closest(BO_SEL)) e.preventDefault();
+  });
+  document.addEventListener('click', (e) => {
+    if (Date.now() - boDone > 600 || !e.target.closest || !e.target.closest('.rcards')) return;
+    boDone = 0;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+
   /* ---------- «اقرا معاهم» (2026-12-01): circle books being read that I don't read ----------
      One row under «بنقرأ دلوقتي» that opens in place («كتب تانية في الحلقة (N)», kept per phone), open by itself
      while one of them is still unanswered. Each: cover, title, who reads it, a blue «اقرا معاهم» and, unanswered,
@@ -152,6 +443,72 @@
     U.store.set('libOthers', a.getAttribute('aria-expanded') === 'true' ? '0' : '1');
     V.render(); // in place (V.patch keeps the page's scroll)
   };
+
+  V.actions['lib-look'] = (a) => {
+    U.store.set('libView', a.dataset.v === 'grid' ? 'grid' : 'row');
+    V.render(); // in place (V.patch keeps the page's scroll)
+  };
+
+  /* What a book I'm reading says (the same words on the full card, the row and the grid's tile): my portion and when
+     it is due, how far I am, who is in it right now. */
+  function nowInfo(b) {
+    const pct = bookPct(b);
+    const w = G.myCurrent(b);
+    const ws = G.wirds(b);
+    const st = w ? G.wirdStatus(b, w) : '';
+    // late in portions, as on «اليوم» («متأخر ٩ أوراد»), not days since my current one was due
+    const nLate = st === 'late' ? G.behind(b).late.length : 0;
+    const dd = w ? U.diffDays(U.today(), w.due) : 0;
+    const when = !w ? '' : nLate ? L(`متأخر ${L.count(nLate, 'wird')}`, `${nLate} portion${nLate > 1 ? 's' : ''} behind`, `متأخر بـ${L.count(nLate, 'wird')}`)
+      : dd === 0 ? L('النهارده', 'Today', 'اليوم') : dd === 1 ? L('بكرة', 'Tomorrow', 'غدًا') : dd < 0 ? '' : L.due(w.due);
+    const cls = !when ? '' : st === 'late' ? 'late' : dd === 0 ? 'now' : '';
+    // the grid's tag on a narrow cover: English says it shorter («3 behind»)
+    const tag = nLate && !L.isAr() ? `${nLate} behind` : when;
+    const portion = w ? L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`, `الورد ${L.num(w.n)}`) : '';
+    // where I am when no portion waits: every portion done, or no plan yet
+    const state = ws.length ? (w ? '' : L('خلّصت الأوراد', 'All portions done', 'أنهيت الأوراد')) : L('لسه مفيش خطة', 'No plan yet', 'لا خطة بعد');
+    const pctT = `${L.num(Math.round(pct * 100))}${L.isAr() ? '٪' : '%'}`;
+    // books-r3-1: no ٪ for a book with no plan that nobody here read yet
+    const showPct = !!ws.length || pct > 0;
+    const readers = D.readingNow(b.id);
+    const who = readers.length === 1 ? D.name(readers[0].uid) : '';
+    const live = !readers.length ? '' : who ? L(`⁨${who}⁩ في القراية`, `${who} is reading`, `⁨${who}⁩ في القراءة`)
+      : L(`${L.num(readers.length)} في القراية`, `${readers.length} reading`, `${L.num(readers.length)} في القراءة`);
+    // the whole card said in one line for a screen reader (the row and the tile show only part of it)
+    const label = [b.title, [portion, when].filter(Boolean).join(' ') || state, showPct ? pctT : '', live].filter(Boolean).join(L('، ', ', '));
+    return { pct, w, ws, st, nLate, dd, when, tag, cls, portion, state, pctT, showPct, readers, live, label };
+  }
+  // the first reader's face on the cover's corner with a green dot (+N when more); who it is is in the card's label
+  const liveFace = (x) => {
+    const rs = x.readers;
+    if (!rs.length) return '';
+    return `<span class="rl-face" title="${esc(x.live)}">${D.avatar(rs[0].uid, 'xs')}<i class="tl-dot"></i>${rs.length > 1 ? `<b>+${L.num(rs.length - 1)}</b>` : ''}</span>`;
+  };
+  const nowCard = (b, look) => (look === 'grid' ? gridCard(b) : rowCard(b));
+  /* «ج» (owner's pick, 2026-12-11): one slim edged row a book with the lip — a small cover (the first reader's face on
+     its corner), the title on one line, «النهارده» / «متأخر …» as a pill or else my portion's number, and a ٪ ring. */
+  function rowCard(b) {
+    const x = nowInfo(b);
+    const fact = x.cls ? `<span class="due rc-due ${x.cls}">${x.when}</span>` : `<span>${x.portion || x.state}</span>`;
+    return `<button class="rcard rc-row" data-go="book-${esc(b.id)}" aria-label="${esc(x.label)}">
+      <span class="rr-cv">${V.cover(b, 'xs')}${liveFace(x)}</span>
+      <span class="rc-b"><b class="t-title" dir="auto">${esc(b.title)}</b></span>
+      <small class="rc-w">${fact}</small>
+      ${x.showPct ? `<span class="rc-p">${V.ring(x.pct, `<small>${x.pctT}</small>`, x.pct >= 1 ? 'jade' : 'lapis', 40)}</span>` : ''}
+    </button>`;
+  }
+  /* «أ» (owner's pick): a grid of covers, 3 a row — «النهارده» / «متأخر …» on the cover's foot (half over its edge, so
+     it never covers a made-up cover's title, which sits from the top), the first reader on its top corner; under it
+     the title, my portion and ٪, and a thin bar. */
+  function gridCard(b) {
+    const x = nowInfo(b);
+    return `<button class="rcard rc-tile" data-go="book-${esc(b.id)}" aria-label="${esc(x.label)}">
+      <span class="rt-cv">${V.cover(b, '')}${x.cls ? `<span class="rt-tag due ${x.cls}">${x.tag}</span>` : ''}${liveFace(x)}</span>
+      <b class="t-title" dir="auto">${esc(b.title)}</b>
+      <span class="rt-m"><small class="rc-w">${x.portion || x.state}</small>${x.showPct ? `<small class="rt-pc">${x.pctT}</small>` : ''}</span>
+      ${x.showPct ? V.bar(x.pct, x.pct >= 1 ? 'jade' : 'lapis') : ''}
+    </button>`;
+  }
 
   /* A book being read: cover, title, my current portion and progress. Under «بنقرأ دلوقتي» no author (it is on the
      book page, shelf-r4-2); a search result keeps it (it may be what matched). */

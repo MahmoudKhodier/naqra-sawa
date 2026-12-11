@@ -733,6 +733,45 @@ async function pic(p, name, sel) {
       return h;
     });
 
+    // books-looks (2026-12-11): the circle's books I don't read (منى adds three; سارة looks) are listed in one order on both screens — Today's
+    // «الحلقة بتقرا …» rows and «كتبنا»'s «كتب تانية في الحلقة» (Today had the load order, «كتبنا» the newest first)
+    await step('«كتب تانية في الحلقة» in the order of Today\'s «الحلقة بتقرا …» rows', async () => {
+      const ids = await a.evaluate(async () => {
+        const { D, U } = window.A;
+        const t = U.today();
+        const out = [];
+        // added one after the other; the first added is due first, the newest due last
+        for (const [i, title] of ['كتاب الحلقة أ', 'كتاب الحلقة ب', 'كتاب الحلقة ج'].entries()) {
+          const id = 'hbother' + i;
+          const wirds = Array.from({ length: 4 }, (_, k) => ({ id: 'w' + (k + 1), n: k + 1, from: k * 10 + 1, to: (k + 1) * 10, start: U.addDays(t, k + i * 3), due: U.addDays(t, k + i * 3) }));
+          await D.set(`books/${id}`, { title, author: '', lang: 'ar', pages: 40, parts: [], cover: null, addedBy: window.A.S.me, addedAt: new Date(Date.now() + 60000 + i * 1000).toISOString(), status: 'reading', wirds });
+          out.push(id);
+        }
+        return out;
+      });
+      await until(s, 'three circle books on her phone', (ids) => ids.every((id) => window.A.S.books.has(id)), ids);
+      // the real rule on her phone (the older suites have everyone read every circle book): she reads none of them
+      await s.evaluate(() => (window.NAQRA_ALL_READ = 0));
+      try {
+        await home(s);
+        const why = await s.evaluate(() => ({ home: window.A.V.homeBooks().map((b) => b.id + ':' + b.status), others: window.A.V.othersBooks().map((b) => b.id), card: [...document.querySelectorAll('#screen .home-main > *')].map((e) => e.className).join(' | ') }));
+        assert(await s.$('#screen .home .oe-list .oe-main'), 'no «الحلقة بتقرا …» rows: ' + JSON.stringify(why));
+        const today = await s.evaluate(() => [...document.querySelectorAll('.home .oe-list .oe-main')].map((x) => x.dataset.go.slice(5)));
+        const fn = await s.evaluate(() => window.A.V.othersBooks().map((b) => b.id));
+        await s.evaluate(() => window.A.U.store.set('libOthers', '1'));
+        await s.evaluate(() => window.A.V.go('books'));
+        await s.waitForSelector('.lib-others .lx-list .lx-main');
+        const books = await s.evaluate(() => [...document.querySelectorAll('.lib-others .lx-main')].map((x) => x.dataset.go.slice(5)));
+        assert(today.length === 3 && today.join() === books.join() && books.join() === fn.join(), `Today ${today} vs «كتبنا» ${books} vs ${fn}`);
+        // the rule: the one due first in front, as Today's strip (not the newest first)
+        assert(books.join() === ids.join(), 'due first: ' + books.join() + ' (added ' + ids.join() + ')');
+        await pic(s, 'others-order-books');
+        return books.join(',');
+      } finally {
+        await s.evaluate(() => (window.NAQRA_ALL_READ = 1));
+      }
+    });
+
     await step('Round 42: the top of «اليوم» is one small line (no greeting): the date, and a day off as a chip; today\'s says the rest on a tap; tomorrow\'s opens the days off', async () => {
       await home(a);
       const hi = await a.evaluate(() => {

@@ -197,6 +197,70 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
       return `${it.length} books; statuses ${JSON.stringify(st)}`;
     }, ['joined']);
 
+    // owner's pick «أ» (2026-12-11): the people row is face tiles — the face, a book-count badge, the name under it
+    await step('«مكتبتي» people row: face tiles with the name and a book count, me first and lit; 5+ fit at 390, it slides; 360, dark, English and فصحى', async () => {
+      await p.evaluate(() => window.A.V.go('shelf'));
+      await p.waitForSelector('.shelfpage .owners.faces .owner');
+      const row = () => p.evaluate(() => {
+        const { S, V, L } = window.A;
+        const box = document.querySelector('.shelfpage .owners');
+        const ts = [...box.querySelectorAll('.owner')];
+        const t0 = ts[0].getBoundingClientRect();
+        const gap = parseFloat(getComputedStyle(box).columnGap) || 0;
+        return {
+          ids: ts.map((t) => t.dataset.uid),
+          me: S.me,
+          on: ts.filter((t) => t.classList.contains('on')).map((t) => t.dataset.uid),
+          sel: ts.filter((t) => t.getAttribute('aria-selected') === 'true').map((t) => t.dataset.uid),
+          tiles: ts.map((t) => {
+            const r = t.getBoundingClientRect(), f = t.querySelector('.of-av .av').getBoundingClientRect(), n = t.querySelector('.of-nm'), b = t.querySelector('.of-n');
+            const want = V.shelfItems(t.dataset.uid).length;
+            return { n: n.textContent, under: n.getBoundingClientRect().top >= f.bottom - 1, one: getComputedStyle(n).whiteSpace === 'nowrap' && getComputedStyle(n).textOverflow === 'ellipsis', badge: b ? b.textContent : '', want: want ? L.num(want, { useGrouping: false }) : '', onFace: b ? (() => { const x = b.getBoundingClientRect(); return x.top < f.bottom && x.bottom > f.top; })() : true, h: Math.round(r.height), edge: getComputedStyle(t).borderTopWidth, lip: getComputedStyle(t).boxShadow, label: t.getAttribute('aria-label') };
+          }),
+          fit: Math.floor((box.clientWidth + gap) / (t0.width + gap)),
+          slides: getComputedStyle(box).overflowX === 'auto' && getComputedStyle(box).flexWrap === 'nowrap',
+          sw: document.scrollingElement.scrollWidth <= innerWidth + 1,
+        };
+      });
+      let m = await row();
+      assert(m.ids[0] === m.me && m.on.join() === m.me && m.sel.join() === m.me, 'me first and lit: ' + JSON.stringify(m));
+      assert(m.tiles.every((t) => t.under && t.one && t.badge === t.want && t.onFace && t.h >= 44 && t.edge !== '0px' && /rgb/.test(t.lip)), 'tiles: ' + JSON.stringify(m.tiles));
+      assert(m.tiles[0].n === 'أنا' && m.tiles[0].badge && /كتب|كتاب/.test(m.tiles[0].label), 'my tile: ' + JSON.stringify(m.tiles[0]));
+      assert(m.fit >= 5 && m.slides && m.sw, `5+ tiles at 390 and a sliding row: ${JSON.stringify({ fit: m.fit, slides: m.slides, sw: m.sw })}`);
+      await H.shot(p, 's01b-people-row');
+      // a tap on سارة's face: her shelf, her tile lit
+      const sara = m.ids[1];
+      await p.click(`.shelfpage .owners .owner[data-uid="${sara}"]`);
+      await until(p, 'her shelf', (u) => (document.querySelector('.shelfpage .owners .owner.on') || {}).dataset?.uid === u && /سارة/.test(document.querySelector('.shelf-head h1').textContent), sara);
+      m = await row();
+      assert(m.ids[0] === m.me && m.on.join() === sara, 'her tile lit, me still first: ' + JSON.stringify(m.on));
+      await p.click(`.shelfpage .owners .owner[data-uid="${m.me}"]`);
+      await until(p, 'my shelf again', () => /مكتبتي/.test(document.querySelector('.shelf-head h1').textContent));
+      // 360, the three languages and dark
+      const vp = p.viewportSize();
+      await p.setViewportSize({ width: 360, height: 780 });
+      const setLang = (l) => p.evaluate((l) => { window.A.L.set(l); window.A.V.render(true); }, l).then(() => p.waitForTimeout(400));
+      try {
+      for (const [lang, me, re] of [['eg', 'أنا', /كتب|كتاب/], ['en', 'Me', /\d+ books?$/], ['ar', 'أنا', /كتب|كتاب/]]) {
+        await setLang(lang);
+        m = await row();
+        assert(m.tiles[0].n === me && re.test(m.tiles[0].label) && m.sw && m.fit >= 4, `${lang} at 360: ${JSON.stringify({ t: m.tiles[0], fit: m.fit, sw: m.sw })}`);
+        assert(m.tiles.every((t) => t.badge === t.want), `${lang} badges: ` + JSON.stringify(m.tiles.map((t) => [t.badge, t.want])));
+      }
+      await setLang('eg');
+      await p.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
+      await p.waitForTimeout(300);
+      const dark = await p.evaluate(() => { const t = document.querySelector('.shelfpage .owners .owner'); const s = getComputedStyle(t); return { bg: s.backgroundColor, edge: s.borderTopColor, badge: getComputedStyle(t.querySelector('.of-n')).color }; });
+      assert(dark.bg !== dark.edge, 'no edge in dark: ' + JSON.stringify(dark));
+      await H.shot(p, 's01c-people-row-dark-360');
+      } finally {
+        await setLang('eg');
+        await p.evaluate(() => (document.documentElement.dataset.theme = 'light'));
+        await p.setViewportSize(vp);
+      }
+      return m.tiles.map((t) => `${t.n} ${t.badge || '-'}`).join(' | ');
+    }, ['imported']);
+
     await step('Search and sort the shelf', async () => {
       // make the read tab long enough to show the tools
       await p.evaluate(async () => {
