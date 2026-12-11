@@ -39,7 +39,22 @@
      notes63 B8-1: a real item with the same title+author and no `together` is that circle book too (one item, one
      count): it is shown linked (`together`), and while the circle book is finished or read now its state wins over a
      manual «عايز أقرأه» / «سبته» (finished: «قريته» with the finish month; read now: «بقرأه»). Display only: the stored
-     item changes when it is rated (V.rateTogether) or edited. */
+     item changes when it is rated (V.rateTogether) or edited.
+     notes63 B9-2: a finished circle book is finished then: a linked «قريته» item with no date takes the circle's
+     finish month; one with an earlier date takes it too, its old date kept as a re-read (`reads`). While the circle
+     reads it, an old «قريته» copy is an earlier read: it stays as it is, and the book read now is 'rd-' beside it. Any
+     save of the item writes what is shown (V.shelfLinkPatch, in V.saveShelfItem). */
+  // B8-7: a date the sheet can write («2019», «2019-05», «2019-05-14»); an old broken one (bulk add) counts as none
+  const finOk = (f) => /^\d{4}(-\d{2}(-\d{2})?)?$/.test(String(f || ''));
+  // `a` is a read before the month `fin` (a year alone: an earlier year)
+  const before = (a, fin) => (a.length === 4 ? a < fin.slice(0, 4) : a.slice(0, 7) < fin);
+  const circleFinish = (x, fin) => {
+    if (x.status !== 'read') return Object.assign(x, { status: 'read', finished: fin });
+    const old = finOk(x.finished) ? String(x.finished) : '';
+    if (old && before(old, fin)) x.reads = [...(x.reads || []), { finished: old }];
+    if (!old || before(old, fin) || old === fin.slice(0, 4)) x.finished = fin; // (the same year alone: the same read, now with its month)
+    return x;
+  };
   V.shelfItems = (uid) => {
     const sh = S.shelf.get(uid);
     const items = Object.entries((sh && sh.items) || {}).filter(([, it]) => it && it.title).map(([id, it]) => Object.assign({ id }, it, STATUS[it.status] ? null : { status: 'read' })); // B8-16: an unknown status reads as «قريته»
@@ -67,7 +82,7 @@
       const real = byTg.get(p.b) || (b && byKey(b));
       if (real) {
         real.together = p.b;
-        if (real.status !== 'read') Object.assign(real, { status: 'read', finished: fin });
+        circleFinish(real, fin);
         continue;
       }
       if (b) items.push({ id: 'tg-' + b.id, title: b.title, author: b.author, status: 'read', together: b.id, finished: fin, at: p.finished, virtual: true, pages: b.pages });
@@ -78,11 +93,10 @@
       if (p && p.finished) continue;
       const tg = byTg.get(b.id);
       const real = tg || byKey(b);
-      if (real) {
-        // a manual «عايز أقرأه» / «سبته» says what the circle book is now; a read item of the same title is an
-        // earlier read (it stays as it is, unlinked)
-        if (real.status === 'want' || real.status === 'dnf') Object.assign(real, { status: 'reading', together: b.id });
-        else if (real.status === 'reading') real.together = b.id;
+      // a manual «عايز أقرأه» / «سبته» / «بقرأه» says what the circle book is now; a read item of the same title is an
+      // earlier read (it stays as it is, unlinked), and the book read now shows under «بقرأه» beside it (B9-2)
+      if (real && real.status !== 'read') {
+        Object.assign(real, { status: 'reading', together: b.id });
         continue;
       }
       const at = (p && typeof p.in === 'string' && p.in) || (p && p.joined) || b.addedAt || '';
@@ -591,17 +605,35 @@
     if (it) V.shelfDetail(uid, it);
   };
 
+  /* notes63 B9-2: what my stored item lacks of what the shelf shows for it, when V.shelfItems shows it as a circle book
+     (B8-1, B9-2): the link, «قريته» with the circle's finish month, an earlier read moved into `reads`. Any save of the
+     item writes it too (V.saveShelfItem, the Goodreads import), so the stored item says what the screen said. */
+  V.shelfLinkPatch = (id) => {
+    const st = (((S.shelf.get(S.me) || {}).items) || {})[id];
+    const shown = st && V.shelfItems(S.me).find((x) => x.id === id);
+    if (!shown || shown.virtual || !shown.together) return {};
+    const p = {};
+    if (st.together !== shown.together) p.together = shown.together;
+    if (shown.status === 'read') {
+      if (st.status !== 'read') p.status = 'read';
+      if (String(st.finished || '') !== String(shown.finished || '')) p.finished = shown.finished || '';
+      if (JSON.stringify(st.reads || []) !== JSON.stringify(shown.reads || [])) p.reads = shown.reads || [];
+    }
+    return p;
+  };
+
   V.saveShelfItem = async (id, item) => {
     if (!D.canWrite()) return;
     const iid = id || D.newId();
     const isNew = !id || String(id).startsWith('tg-');
     const realId = String(iid).startsWith('tg-') ? D.newId() : iid;
     const prev = id && S.shelf.get(S.me) && S.shelf.get(S.me).items ? S.shelf.get(S.me).items[id] : null;
+    const link = prev ? V.shelfLinkPatch(id) : {}; // B9-2: what is shown is what is saved (the caller's fields win)
     await D.mutate(`shelf/${S.me}`, () => {
       const cur = S.shelf.get(S.me) || {};
       const items = Object.assign({}, cur.items || {});
       const base = items[realId] || {};
-      items[realId] = V.clean(Object.assign({}, base, item, { at: base.at || U.nowIso(), updatedAt: U.nowIso() }));
+      items[realId] = V.clean(Object.assign({}, base, link, item, { at: base.at || U.nowIso(), updatedAt: U.nowIso() }));
       return { items };
     });
     const gain = (isNew && item.status === 'read' ? G.XP.shelf : 0) + (item.review && item.review.length >= 20 && !(prev && prev.review && prev.review.length >= 20) ? G.XP.review : 0);
@@ -803,9 +835,8 @@
     });
   };
 
-  // B8-7: a date the sheet can write («2019», «2019-05», «2019-05-14»); an old broken one (bulk add) is left out, so its
-  // sheet still opens
-  const finOk = (f) => /^\d{4}(-\d{2}(-\d{2})?)?$/.test(String(f || ''));
+  // (finOk, B8-7: a date the sheet can write; an old broken one is left out, so its sheet still opens; it is above
+  // V.shelfItems since B9-2)
   V.shelfDetail = (uid, it) => {
     const mine = uid === S.me;
     const book = it.together ? S.books.get(it.together) : null;

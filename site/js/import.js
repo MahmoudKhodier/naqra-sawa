@@ -181,6 +181,9 @@
       if (!ex.cover && it.cover) patch.cover = it.cover;
       if (!ex.grId && it.grId) patch.grId = it.grId;
       if (!(ex.lists && ex.lists.length) && it.lists && it.lists.length) patch.lists = it.lists;
+      // notes63 B9-2: my item shown as a circle book (B8-1: linked, read, the circle's month) is saved so, as rating it
+      // in the app does (a «عايز أقرأه» item stored with the file's stars stayed «عايز أقرأه» with no date)
+      if (Object.keys(patch).length && V.shelfLinkPatch) Object.assign(patch, V.shelfLinkPatch(ex.id), Object.assign({}, patch));
       if (Object.keys(patch).length) out.fill.push({ id: ex.id, patch });
       else out.same++;
     }

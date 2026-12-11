@@ -169,12 +169,13 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
 
     await step('B7-1: one row per book (a real item wins: together or same title+author), and never a private book', async () => {
       const reading = await rows(p, me, 'reading');
-      // I read all four reading books (I added them): bkA is my real item mA, bkB is my real «قريته» mB, so «بقرأه» =
-      // mA + rd-bkC + rd-bkD; no rd-bkA, no rd-bkB, no my-b7
-      assert(reading.slice().sort().join() === ['mA', 'rd-bkC', 'rd-bkD'].sort().join(), 'my reading: ' + reading);
+      // I read all four reading books (I added them): bkA is my real item mA, so «بقرأه» = mA + rd-bkC + rd-bkD, and
+      // rd-bkB (B9-2: my «قريته» mB of the same title is an earlier read, beside it); no rd-bkA, no my-b7
+      assert(reading.slice().sort().join() === ['mA', 'rd-bkB', 'rd-bkC', 'rd-bkD'].sort().join(), 'my reading: ' + reading);
       const all = await p.evaluate(() => window.A.V.shelfItems(window.A.S.me).map((x) => x.id));
-      assert(!all.some((x) => /my-b7|rd-bkA|rd-bkB|rd-bkE/.test(x)), 'items: ' + all);
-      const titles = await p.evaluate(() => { const k = window.A.V.shelfItems(window.A.S.me).map((x) => window.A.Imp.key(x.title, x.author)); return k.length === new Set(k).size; });
+      assert(!all.some((x) => /my-b7|rd-bkA|rd-bkE/.test(x)), 'items: ' + all);
+      // one row per book in each tab (an earlier «قريته» beside the same book read now is B9-2's)
+      const titles = await p.evaluate(() => { const k = window.A.V.shelfItems(window.A.S.me).map((x) => x.status + window.A.Imp.key(x.title, x.author)); return k.length === new Set(k).size; });
       assert(titles, 'a book twice');
       return 'mine: ' + reading.join(', ');
     });
@@ -223,7 +224,7 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       // عزازيل + رجال في الشمس (finished with the circle) + ثلاثية غرناطة + الأيام (reading with the circle) = ٤ (not ١٨)
       assert(her && her.n === '٤' && /٤ كتب/.test(her.label), 'her tile: ' + JSON.stringify(her));
       const mine = tiles.find((x) => x.u === me);
-      assert(tiles[0].u === me && mine.n === '٤', 'my tile first, ٤ (mA, mB, two circle books): ' + JSON.stringify(mine));
+      assert(tiles[0].u === me && mine.n === '٥', 'my tile first, ٥ (mA, mB, three circle books: rd-bkB beside mB since B9-2): ' + JSON.stringify(mine));
       // the order follows the same count: me, ليلى (٥), سارة (٤) — by every item it was سارة (١٨) first
       assert(tiles.map((x) => x.u).join() === [me, laila, sara].join(), 'order: ' + JSON.stringify(tiles));
       await H.shot(p, 'b7-2-people-row');
@@ -855,6 +856,47 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       const n = await q.evaluate(() => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).filter((x) => x && x.title === 'الطريق').length);
       assert(n === 1, 'copies of «الطريق»: ' + n);
       return mine.join('|');
+    });
+    await step('B9-2: a finished circle book is finished then: an old «قريته» takes the circle\'s month (its old date a re-read), one with no date too; a book read now shows under «بقرأه» beside an old «قريته»; saves, import and the rating quest follow', async () => {
+      const m = (k) => B9.fin[k].slice(0, 7);
+      const y = String(new Date().getFullYear());
+      const shown = await q.evaluate(() => Object.fromEntries(window.A.V.shelfItems(window.A.S.me).filter((x) => /^s9/.test(x.id) || /^rd-bk9/.test(x.id)).map((x) => [x.id, { st: x.status, f: x.finished || '', r: (x.reads || []).map((r) => r.finished).join(), tg: x.together || '' }])));
+      assert(shown.s9b.st === 'read' && shown.s9b.f === m('b') && shown.s9b.r === '2019-05' && shown.s9b.tg === 'bk9b', 's9b: ' + JSON.stringify(shown.s9b));
+      assert(shown.s9c.f === m('c') && shown.s9c.r === '', 's9c: ' + JSON.stringify(shown.s9c));
+      assert(shown.s9f.st === 'read' && shown.s9f.f === m('f'), 's9f: ' + JSON.stringify(shown.s9f));
+      // while reading: «اللص والكلاب» under «بقرأه» (rd-), her 2018 copy stays «قريته» as it was
+      assert(shown['rd-bk9d'] && shown['rd-bk9d'].st === 'reading' && shown.s9d.st === 'read' && shown.s9d.f === '2018' && !shown.s9d.tg, 'bk9d: ' + JSON.stringify([shown['rd-bk9d'], shown.s9d]));
+      const reading = await rows(q, sara, 'reading');
+      assert(reading.includes('rd-bk9d'), '«بقرأه»: ' + reading);
+      // on screen: «قريته مرتين» with both dates
+      await sheetOf(q, sara, 's9b');
+      const line = await q.evaluate(() => (document.querySelector('.sheet.sd-sheet .sd-reads') || {}).textContent || '');
+      assert(/قريته مرتين/.test(line), 'the sheet: ' + line);
+      await H.shot(q, 'b9-2-reread');
+      await closeSheets(q);
+      // the year counts them (they counted for nothing before)
+      const yr = await q.evaluate((y) => { const { V, S } = window.A; return V.finishList(S.me, y + '-01-01', y + '-12-31').length; }, y);
+      assert(yr >= 4, 'books this year: ' + yr);
+      // the rating quest offers one of them (finished days ago, its item added long ago)
+      const quest = await q.evaluate(() => window.A.Q._t.thinkOptions([]).filter((o) => o.k === 'rate').map((o) => o.id).join());
+      assert(/^s9[bcf]$/.test(quest), 'the rating quest: ' + quest);
+      // rating saves what is shown: s9b read, linked, the circle's month, 2019 in reads
+      await q.evaluate(() => window.A.V.rateTogether('bk9b'));
+      await q.waitForSelector('.sheet.rate-book [data-star="5"]');
+      await q.click('.sheet.rate-book [data-star="5"]');
+      await q.click('.sheet.rate-book [data-save]');
+      await until(q, 's9b saved', () => (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).s9b || {}).rating === 5, null, 15000);
+      const sb = await stored(q, 's9b');
+      assert(sb.status === 'read' && sb.together === 'bk9b' && sb.finished === m('b') && (sb.reads || []).map((r) => r.finished).join() === '2019-05', 'stored s9b: ' + JSON.stringify(sb));
+      // the Goodreads import on «ميرامار» (her «عايز أقرأه», finished with the circle): read, linked, dated
+      await q.evaluate(async () => { const { Imp } = window.A; await Imp.apply(Imp.plan([{ title: 'ميرامار', author: 'نجيب محفوظ', status: 'read', rating: 4, review: '', finished: '', tags: [] }]), false); });
+      await until(q, 's9f imported', () => (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).s9f || {}).rating === 4, null, 15000);
+      const sf = await stored(q, 's9f');
+      assert(sf.status === 'read' && sf.together === 'bk9f' && sf.finished === m('f'), 'stored s9f: ' + JSON.stringify(sf));
+      // another look changes nothing (what is stored is what is shown)
+      const again = await q.evaluate(() => JSON.stringify([window.A.V.shelfLinkPatch('s9b'), window.A.V.shelfLinkPatch('s9f')]));
+      assert(again === '[{},{}]', 'left to save: ' + again);
+      return `s9b ${shown.s9b.f} (+2019-05) • s9c ${shown.s9c.f} • quest ${quest}`;
     });
   } finally {
     console.log('\n==== console / page errors ====');

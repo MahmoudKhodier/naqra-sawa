@@ -163,6 +163,10 @@
   const finishedLately = (x) => {
     const f = String(x.finished || '');
     const at = x.updatedAt || x.at;
+    // notes63 B9-2: a circle book I finished, shown with the circle's month: the day I finished it (my own item of it
+    // keeps the day it was added, often months before)
+    const pf = x.together && x.status === 'read' && (D.prog(x.together) || {}).finished;
+    if (pf && f.slice(0, 7) === U.isoKey(pf).slice(0, 7)) return daysAgo(pf, 30);
     if (f.length > 7) return daysAgo(f, 30);
     if (f.length === 7) return f >= U.addDays(U.today(), -30).slice(0, 7) && daysAgo(at, 30);
     return !f && daysAgo(at, 30);
