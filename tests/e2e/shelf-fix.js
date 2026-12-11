@@ -983,7 +983,8 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await form('read');
       await until(p, 'read', () => (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).d96 || {}).status === 'read', null, 15000);
       const b = await stored(p, 'd96');
-      assert(b.finished === month && (b.reads || []).length === 1, 'into «قريته»: ' + JSON.stringify(b));
+      // notes63 B10-4: back into «قريته» with an empty month, its past read comes back as its date (no read added)
+      assert(b.finished === '2020-04' && (b.reads || []).length === 0, 'into «قريته»: ' + JSON.stringify(b));
       await closeSheets(p);
       return `${JSON.stringify(a.reads)} • ${b.finished}`;
     });
@@ -1281,6 +1282,31 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       assert(/قريته مرتين/.test(line2), 'twice: ' + line2);
       await closeSheets(p);
       return `${line} • ${b}`;
+    });
+    await step('B10-4: a book put out of «قريته» and back by mistake gets its last read back as its date: no read added, the year\'s count unchanged', async () => {
+      await putItems(p, { r10c: item10('كتاب رجعته لقريته', { status: 'read', finished: '2021-02', reads: [{ finished: '2018-01' }] }) });
+      await shelfHas(p, me, ['r10c']);
+      const y = String(new Date().getFullYear());
+      const yearN = () => p.evaluate((y) => { const { V, S } = window.A; return V.finishList(S.me, y + '-01-01', y + '-12-31').length; }, y);
+      const n0 = await yearN();
+      const form = async (st) => {
+        await closeSheets(p);
+        await p.evaluate(() => { const V = window.A.V; V.shelfForm(V.shelfItems(window.A.S.me).find((x) => x.id === 'r10c')); });
+        await p.waitForSelector(`input[name=sf-status][value=${st}]`);
+        await p.click(`label.sp:has(input[value=${st}])`);
+        await p.click('#sf-form > .row-btns .btn');
+        await until(p, st, (st) => (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).r10c || {}).status === st, st, 15000);
+      };
+      await form('want');
+      const a = await stored(p, 'r10c');
+      assert(a.finished === '' && (a.reads || []).map((r) => r.finished).join() === '2018-01,2021-02', 'out: ' + JSON.stringify(a));
+      await form('read');
+      const b = await stored(p, 'r10c');
+      assert(b.finished === '2021-02' && (b.reads || []).map((r) => r.finished).join() === '2018-01', 'back: ' + JSON.stringify(b));
+      const n1 = await yearN();
+      assert(n1 === n0, `the year's count ${n0} → ${n1}`);
+      await closeSheets(p);
+      return `${b.finished} (+${b.reads.map((r) => r.finished)}) • ${n0} → ${n1}`;
     });
   } finally {
     console.log('\n==== console / page errors ====');

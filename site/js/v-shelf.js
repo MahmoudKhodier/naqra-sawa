@@ -816,7 +816,13 @@
           // one put into «قريته» with an empty month is finished this month (else it never counted in the year)
           const was = String(item.finished || '');
           if (it && it.status === 'read' && item.status !== 'read' && finOk(was)) item.reads = [...(it.reads || []), { finished: was }];
-          if (it && it.status !== 'read' && item.status === 'read' && !was) item.finished = month;
+          // notes63 B10-4: back into «قريته» with an empty month after a past read: that read comes back as its date (a
+          // status picked by mistake and put back adds no read; a real second read has «قريته تاني»)
+          const past = (it && it.reads) || [];
+          if (it && it.status !== 'read' && item.status === 'read' && !was) {
+            if (past.length) Object.assign(item, { finished: String(past[past.length - 1].finished || ''), reads: past.slice(0, -1) });
+            else item.finished = month;
+          }
           if (item.status !== 'read') item.finished = ''; // B8-6: only a read book has a finish date (earlier reads stay in `reads`)
           if (A.B) {
             // notes63 B10-1: the circle book's data: cover the item shows (B9-12, a PDF's page up to 90 KB) is not
