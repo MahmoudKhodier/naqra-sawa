@@ -24,3 +24,8 @@
 /* B1-10: the add sheet of a suggestion made from a private book: its file, already on this phone */
 .ab-mine { width: 100%; justify-content: center; min-height: 44px; margin-bottom: 10px; box-shadow: var(--lip); color: var(--lapis); border-color: var(--lapis); }
 .ab-mine .ic { width: 18px; height: 18px; }
+
+/* B1-7: a plain member's «اقترح» on «كتبنا» keeps its word on a narrow phone (the owner's «ضيف» goes icon-only there),
+   so the change of meaning shows */
+.lib-head .lib-add.sug { width: auto; padding-inline: .85em; }
+.lib-head .lib-add.sug .lib-add-w { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }

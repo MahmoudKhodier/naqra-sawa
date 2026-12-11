@@ -84,7 +84,7 @@
     const quiet = !q && D.canWrite() && !by('reading').length && !others.length;
     return `<div class="books">
       <header class="page-head lib-head"><h1>${L('كتبنا', 'Our books')}</h1>${search}
-        ${D.canWrite() ? `<button class="btn lib-add${quiet ? ' quiet' : ''}" data-act="add-book" aria-label="${addL}" title="${addL}">${icon('plus')}<span class="lib-add-w">${sug ? L('اقترح', 'Suggest', 'اقترح') : L('ضيف', 'Add', 'أضف')}</span></button>` : ''}</header>
+        ${D.canWrite() ? `<button class="btn lib-add${quiet ? ' quiet' : ''}${sug ? ' sug' : ''}" data-act="add-book" aria-label="${addL}" title="${addL}">${icon('plus')}<span class="lib-add-w">${sug ? L('اقترح', 'Suggest', 'اقترح') : L('ضيف', 'Add', 'أضف')}</span></button>` : ''}</header>
       ${q ? libFound(all, q) : `${/* nothing being read in the circle: no «بنقرأ دلوقتي» over «ضيف أول كتاب», the card takes its place
         (shelf-r4-3) */ ''}${!by('reading').length && !others.length ? `<section class="lib-sec lib-none-now">${noneNow}</section>` : sec(L('بنقرأ دلوقتي', 'Reading now', 'نقرأ الآن'), nowList, noneNow, true, orderBtn || lookSeg ? `<span class="lib-tools">${orderBtn}${lookSeg}</span>` : '', true)}
       ${others.length ? othersSec(others) : ''}
