@@ -831,10 +831,11 @@ commit;
 -- 15. Storage: books (private, per circle) and covers (public, per user)
 -- =====================================================================
 begin;
-select t.login('B');
+-- since 20261212000000_members_guard.sql (notes63 B1-2) a plain member no longer uploads (test_members_guard.sql)
+select t.login('D');
 select t.lives($$insert into storage.objects (bucket_id, name, owner, metadata)
-                 values ('books', t.v('c1') || '/b1.pdf', t.id('B'), '{"size": 1000, "mimetype": "application/pdf"}')$$,
-               'books: member uploads into the circle folder');
+                 values ('books', t.v('c1') || '/b1.pdf', t.id('D'), '{"size": 1000, "mimetype": "application/pdf"}')$$,
+               'books: an admin uploads into the circle folder');
 select t.login('A');
 select t.lives($$insert into storage.objects (bucket_id, name, owner, metadata)
                  values ('books', t.v('c1') || '/b2.pdf', t.id('A'), '{"size": 2500}')$$, 'books: owner uploads');

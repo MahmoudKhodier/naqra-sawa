@@ -2267,6 +2267,26 @@
     V.go('books');
   };
 
+  /* notes63 B1-2: the circle details sheet (owner and admins): «ملفات الكتب: ١٢٠ من ٤٠٠ ميجا» over its bar, as the
+     pictures' line above it (pics.js usageHtml/usageFill); only from a database that has the cap (book_files_usage). */
+  V.bookFilesHtml = () =>
+    S.assets ? `<div class="ec-pics ec-books" id="ec-books" hidden><span class="ecp-t">${icon('file')}<span>${L('ملفات الكتب في الحلقة', "The circle's book files", 'ملفات الكتب في الحلقة')}</span></span><small class="muted ecp-u">…</small></div>` : '';
+  V.bookFilesFill = async (root) => {
+    const box = root && root.querySelector('#ec-books');
+    if (!box) return;
+    try {
+      const u = ((await S.assets.list()) || {}).usage;
+      if (!u || !u.cap) return;
+      const mb = (x) => L.num(Math.round(x / 1048576));
+      const n = `<b class="ecp-n">${mb(u.bytes)}</b>`;
+      const said = u.bytes > 0
+        ? L(`${n} من ${mb(u.maxBytes)} ميجا`, `${n} of ${Math.round(u.maxBytes / 1048576)} MB used`, `${n} من ${mb(u.maxBytes)} ميغابايت`)
+        : L(`لسه فاضية: ${mb(u.maxBytes)} ميجا`, `Empty so far: ${Math.round(u.maxBytes / 1048576)} MB`, `فارغة حتى الآن: ${mb(u.maxBytes)} ميغابايت`);
+      box.querySelector('.ecp-u').innerHTML = `<span>${said}</span>${V.bar(u.bytes / u.maxBytes, u.bytes / u.maxBytes > 0.85 ? 'rubric' : 'lapis')}`;
+      box.hidden = false;
+    } catch (e) {}
+  };
+
   /* ---------- add a book (upload, split, plan) ---------- */
   /* One path for both: a circle book (uploaded for everyone, then a reading plan), or a private one
      («مكتبتي الخاصة»: uploaded to my own folder, details in my private tree, no plan). */
@@ -2274,7 +2294,10 @@
   V.addPrivateBook = (pre = {}) => bookUploader(pre, true);
   function bookUploader(pre, priv) {
     let file = null, info = null, cloud = false; // cloud: a private book also kept on the server (off by default)
-    const canUpload = priv ? !!(S.assets && D.canUploadPrivate()) : !!S.assets;
+    // notes63 B1-2: a circle book's file goes up from the owner and admins, or with an accepted suggestion (the server's
+    // books_can_upload); anyone else would be refused after choosing it
+    const canUpload = priv ? !!(S.assets && D.canUploadPrivate()) : !!S.assets && (S.isOwner || S.canEdit || !!pre.proposal);
+    let room = null; // the circle's book PDFs and their cap ({bytes, maxBytes}), once known
     const api = V.sheet({
       title: priv ? `${icon('lock')} ${L('ضيف كتاب ليك لوحدك', 'Add a book just for you', 'أضف كتابًا لك وحدك')}` : L('ضيف كتاب للحلقة', 'Add a book to the circle', 'أضف كتابًا إلى الحلقة'),
       wide: true,
@@ -2283,6 +2306,7 @@
         if (!priv && S.assets && S.assets.list)
           S.assets.list().then((r) => {
             const u = r && r.usage;
+            if (u && u.cap) room = u;
             const el = body.querySelector('#ab-usage');
             if (!u || !u.maxBytes || !el) return;
             // behind a file icon in the same column as the line above (shelf-r3-15), the free room alone: «١ جيجا فاضية»
@@ -2494,6 +2518,8 @@
       const id = (priv ? 'my-' : '') + U.rid(10);
       let parts = [];
       try {
+        // the circle's cap for book PDFs (400 MB, B1-2): said before anything goes up (the server refuses past it)
+        if (upload && !priv && room && room.bytes + info.buf.byteLength > room.maxBytes) throw { code: 'quota_or_state' };
         if (upload) parts = await uploadParts();
         else if (priv) {
           progress(L('بحفظ الكتاب على موبايلك…', 'Keeping the book on your phone…', 'أحفظ الكتاب على هاتفك…'), 0.6);

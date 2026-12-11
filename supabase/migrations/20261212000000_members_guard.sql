@@ -105,3 +105,95 @@ revoke all on function public.tg_docs_book_state_guard() from public, anon, auth
 drop trigger if exists docs_book_state_guard on public.docs;
 create trigger docs_book_state_guard before update on public.docs
   for each row execute function public.tg_docs_book_state_guard();
+
+-- ---------------------------------------------------------------------
+-- B1-2: who uploads a circle book's PDF, and the circle's cap for them
+-- ---------------------------------------------------------------------
+-- Before, any member uploaded any number of PDFs (50 MB each) to '<circle>/…' in the `books` bucket; the whole
+-- project has 1 GB. Now:
+--   * who: the owner and admins, or a member allowed to add a book right now (member_may_add_book: the file of their
+--     own accepted suggestion, see the suggester block below; until then nobody else);
+--   * where: exactly '<circle>/<file>' (private books keep '<circle>/private/<uid>/<file>', unchanged);
+--   * the cap: the circle's book PDFs (every '<circle>/<file>' object, private ones not counted; sizes read like
+--     circle_storage_bytes, from metadata.size) stay within 400 MB. The upload policy is best effort (Storage may
+--     check it before the size is known, and a signed upload URL skips it), so a book doc that names files is
+--     refused too once the circle's book PDFs are over the cap (docs_book_files_cap): the app then removes the
+--     files it uploaded, as for any failed add.
+create or replace function public.book_files_cap()
+returns bigint language sql immutable set search_path = '' as $$ select 419430400::bigint $$;   -- 400 MB a circle
+
+-- bytes of a circle's book PDFs (private books not counted)
+create or replace function public.book_files_bytes(p_circle uuid)
+returns bigint language sql stable security definer set search_path = '' as $$
+  select coalesce(sum(case when o.metadata ->> 'size' ~ '^[0-9]{1,18}$' then (o.metadata ->> 'size')::bigint else 0 end), 0)::bigint
+    from storage.objects o
+   where o.bucket_id = 'books' and o.name like p_circle::text || '/%' and split_part(o.name, '/', 2) <> 'private';
+$$;
+
+-- whether a plain member may add a circle book now (p_prop: the suggestion it is for; null = any): nobody, unless
+-- the suggester block below replaces this
+create or replace function public.member_may_add_book(p_circle uuid, p_prop text)
+returns boolean language plpgsql stable security definer set search_path = '' as $$
+begin
+  return false;
+end $$;
+
+create or replace function public.books_can_upload(p_name text, p_meta jsonb)
+returns boolean language plpgsql stable security definer set search_path = '' as $$
+declare
+  f      text[] := string_to_array(p_name, '/');
+  v_c    uuid;
+  v_used bigint;
+  v_size bigint := case when p_meta ->> 'size' ~ '^[0-9]{1,18}$' then (p_meta ->> 'size')::bigint else 0 end;
+begin
+  if array_length(f, 1) <> 2 or not public.is_member_text(f[1]) then return false; end if;
+  v_c := f[1]::uuid;
+  if not (coalesce(public.member_role(v_c) in ('owner', 'admin'), false) or public.member_may_add_book(v_c, null)) then
+    return false;
+  end if;
+  v_used := public.book_files_bytes(v_c);
+  return v_used < public.book_files_cap() and v_used + v_size <= public.book_files_cap();   -- refused once at the line
+end $$;
+
+-- what the app shows (the add sheet, the circle details): {bytes, max}
+create or replace function public.book_files_usage(p_circle uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_member(p_circle) then
+    raise exception 'not a member of this circle' using errcode = '42501';
+  end if;
+  return jsonb_build_object('bytes', public.book_files_bytes(p_circle), 'max', public.book_files_cap());
+end $$;
+
+-- the backstop: a book doc naming files (new, written again, or its files changed) while the circle is over the cap
+create or replace function public.tg_docs_book_files_cap()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if (select auth.uid()) is null then return new; end if;   -- service role, maintenance jobs
+  if new.col <> 'books' or new.deleted then return new; end if;
+  if jsonb_typeof(new.data -> 'parts') <> 'array' or new.data -> 'parts' = '[]'::jsonb then return new; end if;
+  if tg_op = 'UPDATE' and not old.deleted and (old.data -> 'parts') is not distinct from (new.data -> 'parts') then return new; end if;
+  if public.book_files_bytes(new.circle_id) > public.book_files_cap() then
+    raise exception 'the circle''s book files are over their cap (storage limit)' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+
+revoke all on function public.book_files_bytes(uuid) from public, anon, authenticated;
+revoke all on function public.member_may_add_book(uuid, text) from public, anon, authenticated;
+revoke all on function public.books_can_upload(text, jsonb) from public, anon;
+grant execute on function public.books_can_upload(text, jsonb) to authenticated;
+revoke all on function public.book_files_usage(uuid) from public, anon;
+grant execute on function public.book_files_usage(uuid) to authenticated;
+revoke all on function public.tg_docs_book_files_cap() from public, anon, authenticated;
+revoke all on function public.book_files_cap() from public, anon;
+grant execute on function public.book_files_cap() to authenticated;
+
+drop policy if exists "books: members upload" on storage.objects;
+create policy "books: members upload" on storage.objects for insert to authenticated
+  with check (bucket_id = 'books' and coalesce((storage.foldername(name))[2], '') <> 'private'
+              and public.books_can_upload(name, metadata));
+
+drop trigger if exists docs_book_files_cap on public.docs;
+create trigger docs_book_files_cap before insert or update on public.docs
+  for each row execute function public.tg_docs_book_files_cap();

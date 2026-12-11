@@ -122,8 +122,8 @@ commit;
 -- ---------------------------------------------------------------------
 -- the books' PDF files
 -- ---------------------------------------------------------------------
+-- B's files go in as the service: a plain member no longer uploads (20261212000000_members_guard.sql, notes63 B1-2)
 begin;
-select t.login('B');
 select t.lives($$insert into storage.objects (bucket_id, name, owner) values ('books', t.v('cB') || '/b1.pdf', t.id('B'))$$, 'book files: (setup) B uploads b1');
 select t.lives($$insert into storage.objects (bucket_id, name, owner) values ('books', t.v('cB') || '/b2.pdf', t.id('B'))$$, 'book files: (setup) B uploads b2');
 commit;

@@ -87,3 +87,59 @@ select t.lives($$select doc_merge(t.id('cMG'), 'books', 'bk1', '{"status": "done
 select t.throws($$select doc_merge(t.id('cMG'), 'books', 'bk1', '{"status": "reading"}')$$, '42501',
                 'B1-1: … but cannot move it back');
 commit;
+
+-- ---------------------------------------------------------------------
+-- B1-2: who uploads a circle book's PDF, and the circle's 400 MB for them
+-- ---------------------------------------------------------------------
+select t.ok(not has_function_privilege('authenticated', 'public.book_files_bytes(uuid)', 'execute'),
+            'B1-2: book_files_bytes is for the definer helpers only');
+begin;
+select t.login('B');
+select t.throws($$insert into storage.objects (bucket_id, name, owner, metadata) values ('books', t.v('cMG') || '/m1.pdf', t.id('B'), '{"size": 1000}')$$,
+                '42501', 'B1-2: a plain member cannot upload a circle book''s file');
+select t.login('E');
+select t.lives($$insert into storage.objects (bucket_id, name, owner, metadata) values ('books', t.v('cMG') || '/private/' || t.v('E') || '/p1.pdf', t.id('E'), '{"size": 300000000}')$$,
+               'B1-2: … a member''s private books are as before (and not counted)');
+commit;
+begin;
+select t.login('D');
+select t.lives($$insert into storage.objects (bucket_id, name, owner, metadata) values ('books', t.v('cMG') || '/d1.pdf', t.id('D'), '{"size": 300000000}')$$,
+               'B1-2: an admin uploads (300 MB)');
+select t.throws($$insert into storage.objects (bucket_id, name, owner, metadata) values ('books', t.v('cMG') || '/sub/d2.pdf', t.id('D'), '{"size": 10}')$$,
+                '42501', 'B1-2: only right in the circle''s folder');
+select t.is((book_files_usage(t.id('cMG')) ->> 'bytes')::bigint, 300000000::bigint, 'B1-2: book_files_usage counts the circle''s book files, not private ones');
+select t.is((book_files_usage(t.id('cMG')) ->> 'max')::bigint, 419430400::bigint, 'B1-2: … and says the cap (400 MB)');
+select t.throws($$insert into storage.objects (bucket_id, name, owner, metadata) values ('books', t.v('cMG') || '/d2.pdf', t.id('D'), '{"size": 150000000}')$$,
+                '42501', 'B1-2: a file that would pass 400 MB is refused');
+select t.lives($$insert into storage.objects (bucket_id, name, owner, metadata) values ('books', t.v('cMG') || '/d3.pdf', t.id('D'), '{"size": 100000000}')$$,
+               'B1-2: one that fits goes up');
+commit;
+begin;
+select t.login('A');
+select t.lives($$insert into storage.objects (bucket_id, name, owner, metadata) values ('books', t.v('cMG') || '/a9.pdf', t.id('A'), '{}')$$,
+               'B1-2: (setup) a file whose size isn''t known yet (signed-URL style) slips in under the line');
+commit;
+-- the backstop: the circle is over 400 MB once d4 lands (as the service, past the policy)
+insert into storage.objects (bucket_id, name, owner, metadata) values ('books', t.v('cMG') || '/d4.pdf', t.id('D'), '{"size": 30000000}');
+begin;
+select t.login('A');
+select t.throws($$insert into storage.objects (bucket_id, name, owner, metadata) values ('books', t.v('cMG') || '/a10.pdf', t.id('A'), '{}')$$,
+                '42501', 'B1-2: over the line nothing goes up, even with no size');
+select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'books', 'bkOver',
+                  '{"title": "too much", "addedBy": "%s", "parts": [{"id": "x/d4.pdf"}]}')$$, t.v('A')), '42501',
+                'B1-2: a book naming files is refused while the circle is over the cap (backstop)');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'books', 'bkNoFile',
+                 '{"title": "no file", "addedBy": "%s", "parts": [], "wirds": []}')$$, t.v('A')),
+               'B1-2: … a book without a file still goes in');
+select t.lives($$select doc_merge(t.id('cMG'), 'books', 'bk1', '{"title": "A''s book, renamed"}')$$,
+               'B1-2: … and books already there still change');
+select t.is(t.affected($$delete from storage.objects where bucket_id = 'books' and name in (t.v('cMG') || '/d1.pdf', t.v('cMG') || '/d3.pdf')$$), 2::bigint,
+            'B1-2: (setup) the owner deletes two files');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'books', 'bkOver',
+                 '{"title": "fits now", "addedBy": "%s", "parts": [{"id": "x/d4.pdf"}]}')$$, t.v('A')),
+               'B1-2: under the cap again, a book with a file goes in');
+commit;
+begin;
+select t.login('C');
+select t.throws($$select book_files_usage(t.id('cMG'))$$, '42501', 'B1-2: an outsider gets no numbers');
+commit;
