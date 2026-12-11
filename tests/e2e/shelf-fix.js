@@ -507,7 +507,7 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(p);
       await p.evaluate(() => window.A.V.bulkShelf());
       await p.waitForSelector('#bulk-text');
-      await p.fill('#bulk-text', 'كتاب السنة الغلط - كاتب\n- مؤلف من غير كتاب');
+      await p.fill('#bulk-text', 'كتاب السنة الغلط - كاتب\n- مؤلف من غير كتاب\n— كاتب تاني\n|');
       await p.fill('#bulk-year', '99');
       await p.click('[data-bulk]');
       await until(p, 'the toast', () => [...document.querySelectorAll('.toast')].some((x) => /٤ أرقام/.test(x.textContent)));
@@ -519,6 +519,9 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await until(p, 'saved', () => !document.querySelector('#bulk-text'), null, 15000);
       const added = await p.evaluate(() => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).filter((x) => x && (x.title === 'كتاب السنة الغلط' || x.title === '')).map((x) => x.title + ':' + x.finished));
       assert(added.join() === 'كتاب السنة الغلط:2021', 'added: ' + added);
+      // B9-9: one line saved in all («- مؤلف من غير كتاب» is no book)
+      await until(p, 'the count', (n) => Object.keys((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).length >= n, n0 + 1, 15000);
+      assert((await count()) === n0 + 1, `added ${(await count()) - n0} items, not 1`);
       // an item an older app saved with a broken year opens
       await p.evaluate(async () => {
         const { D, S } = window.A;

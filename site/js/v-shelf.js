@@ -830,7 +830,9 @@
             .filter(Boolean)
             .slice(0, 200)
             .map((l) => {
-              const m = l.split(/\s+[-–—|]\s+/);
+              // notes63 B9-9: a separator at the start of the line («- مؤلف», the line is trimmed) splits too, so its
+              // title is empty and the line is dropped
+              const m = l.split(/(?:^|\s+)[-–—|](?:\s+|$)/);
               return { title: m[0].trim().slice(0, 140), author: (m[1] || '').trim().slice(0, 100) };
             })
             .filter((r) => r.title); // B8-7: «- مؤلف» alone is no book
