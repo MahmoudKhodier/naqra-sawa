@@ -143,3 +143,82 @@ select t.throws($$update docs set deleted = false, data = '{"b": "bB", "start": 
                   where circle_id = t.id('cS') and col = 'sessions' and id = 's3'$$, '42501',
                 'sessions: a deleted one comes back only from a planner');
 commit;
+
+-- «اقترح ميعاد تاني» (20261212020000_session_alt.sql): `alt` {uid: ISO} and `altAt` {uid: ISO}, own keys only; a new
+-- `alt` is in the future; a planner may take anyone's off (the app clears them when the session moves), never set them.
+-- s1 is live here: on bB (B added it), going {E: 0, B: 1}.
+select t.set('fut1', to_char((now() + interval '3 days') at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'));
+select t.set('fut2', to_char((now() + interval '4 days') at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'));
+select t.set('past', to_char((now() - interval '1 hour') at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'));
+select t.set('nowz', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'));
+begin;
+select t.login('E');  -- a plain member
+select t.lives(format($$select doc_merge(t.id('cS'), 'sessions', 's1', '{"alt": {"%s": "%s"}, "altAt": {"%s": "%s"}}')$$, t.v('E'), t.v('fut1'), t.v('E'), t.v('nowz')),
+               'sessions alt: a member suggests another time for themselves');
+select t.lives(format($$select doc_merge(t.id('cS'), 'sessions', 's1', '{"alt": {"%s": "%s"}, "altAt": {"%s": "%s"}}')$$, t.v('E'), t.v('fut2'), t.v('E'), t.v('nowz')),
+               'sessions alt: … and a new one replaces it');
+select t.is((select data -> 'alt' from docs where circle_id = t.id('cS') and col = 'sessions' and id = 's1'),
+            jsonb_build_object(t.v('E'), t.v('fut2')), 'sessions alt: one suggestion per member');
+select t.throws(format($$select doc_merge(t.id('cS'), 'sessions', 's1', '{"alt": {"%s": "%s"}}')$$, t.v('E'), t.v('past')), '42501',
+                'sessions alt: a time in the past is refused');
+select t.throws(format($$select doc_merge(t.id('cS'), 'sessions', 's1', '{"alt": {"%s": "soon"}}')$$, t.v('E')), '42501',
+                'sessions alt: … and words that are not a time');
+select t.throws(format($$select doc_merge(t.id('cS'), 'sessions', 's1', '{"alt": {"%s": 5}}')$$, t.v('E')), '42501',
+                'sessions alt: … and a number');
+select t.throws(format($$select doc_merge(t.id('cS'), 'sessions', 's1', '{"altAt": {"%s": "yesterday"}}')$$, t.v('E')), '42501',
+                'sessions alt: `altAt` is a time too');
+select t.throws(format($$select doc_merge(t.id('cS'), 'sessions', 's1', '{"alt": {"%s": "%s"}}')$$, t.v('B'), t.v('fut1')), '42501',
+                'sessions alt: a member never suggests for someone else');
+select t.throws(format($$select doc_merge(t.id('cS'), 'sessions', 's1', '{"altAt": {"%s": "%s"}}')$$, t.v('B'), t.v('nowz')), '42501',
+                'sessions alt: … nor writes their `altAt`');
+select t.throws($$update docs set data = jsonb_set(data, '{alt}', '"x"') where circle_id = t.id('cS') and col = 'sessions' and id = 's1'$$, '42501',
+                'sessions alt: `alt` stays a map');
+select t.throws(format($$select doc_merge(t.id('cS'), 'sessions', 's1', '{"alt": {"%s": "%s"}, "start": "%s"}')$$, t.v('E'), t.v('fut1'), t.v('fut1')), '42501',
+                'sessions alt: a suggestion never moves the session itself');
+select t.lives(format($$select doc_merge(t.id('cS'), 'sessions', 's1', '{"going": {"%s": 1}}')$$, t.v('E')),
+               'sessions alt: answering still works beside suggestions');
+select t.lives(format($$select doc_merge(t.id('cS'), 'sessions', 's1', '{"going": {"%s": 0}}')$$, t.v('E')),
+               'sessions alt: … both ways');
+commit;
+begin;
+select t.login('B');  -- the book's adder suggests too (their own key), and E may not touch it
+select t.lives(format($$select doc_merge(t.id('cS'), 'sessions', 's1', '{"alt": {"%s": "%s"}}')$$, t.v('B'), t.v('fut1')),
+               'sessions alt: (setup) B has a suggestion of their own');
+commit;
+begin;
+select t.login('E');
+select t.throws(format($$update docs set data = data #- '{alt,%s}' where circle_id = t.id('cS') and col = 'sessions' and id = 's1'$$, t.v('B')), '42501',
+                'sessions alt: a member cannot take off someone else''s suggestion');
+select t.throws(format($$select doc_merge(t.id('cS'), 'sessions', 's1', '{"alt": {"%s": null}}')$$, t.v('B')), '42501',
+                'sessions alt: … not with a null either');
+select t.lives(format($$select doc_merge(t.id('cS'), 'sessions', 's1', '{"alt": {"%s": null}, "altAt": {"%s": null}}')$$, t.v('E'), t.v('E')),
+               'sessions alt: a member takes their own off');
+select t.lives(format($$select doc_merge(t.id('cS'), 'sessions', 's1', '{"alt": {"%s": "%s"}, "altAt": {"%s": "%s"}}')$$, t.v('E'), t.v('fut1'), t.v('E'), t.v('nowz')),
+               'sessions alt: … and suggests again');
+commit;
+begin;
+select t.login('D');  -- an admin (a planner)
+select t.throws(format($$select doc_merge(t.id('cS'), 'sessions', 's1', '{"alt": {"%s": "%s"}}')$$, t.v('E'), t.v('fut2')), '42501',
+                'sessions alt: a planner never sets someone''s suggestion');
+select t.lives(format($$select doc_merge(t.id('cS'), 'sessions', 's1', '{"alt": {"%s": null}}')$$, t.v('B')),
+               'sessions alt: a planner takes one off');
+commit;
+begin;
+select t.login('B');
+select t.lives(format($$select doc_merge(t.id('cS'), 'sessions', 's1', '{"start": "%s", "changedAt": "%s", "alt": null, "altAt": null}')$$, t.v('fut1'), t.v('nowz')),
+               'sessions alt: the planner moves it to the suggested time and clears every suggestion');
+select t.is((select jsonb_build_array(data -> 'alt', data -> 'altAt', data -> 'start') from docs where circle_id = t.id('cS') and col = 'sessions' and id = 's1'),
+            jsonb_build_array('null'::jsonb, 'null'::jsonb, to_jsonb(t.v('fut1'))), 'sessions alt: … all gone, the new time kept');
+select t.is((select data -> 'going' from docs where circle_id = t.id('cS') and col = 'sessions' and id = 's1'),
+            format('{"%s": 0, "%s": 1}', t.v('E'), t.v('B'))::jsonb, 'sessions alt: … and the answers stay');
+select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cS'), 'sessions', 's6',
+                 '{"b": "bB", "start": "2026-12-20T18:00:00Z", "url": "https://x.org/r", "by": "%s", "status": "on", "going": {}, "alt": {"%s": "%s"}}')$$, t.v('B'), t.v('E'), t.v('fut1')), '42501',
+                'sessions alt: a new session carries nobody else''s suggestion');
+commit;
+begin;
+select t.login('E');
+select t.lives(format($$select doc_merge(t.id('cS'), 'sessions', 's1', '{"alt": {"%s": "%s"}}')$$, t.v('E'), t.v('fut2')),
+               'sessions alt: after a clear, a member suggests again');
+select t.throws($$select doc_merge(t.id('cS'), 'sessions', 's1', '{"note": "من عضو"}')$$, '42501',
+                'sessions alt: everything else stays a planner''s (a member cannot edit the note)');
+commit;

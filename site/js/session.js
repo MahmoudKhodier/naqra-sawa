@@ -3,6 +3,7 @@
      changedAt, cby?, going: {uid: 1 | 0}}. A cleared portion or note is ''. Guard
      `20261205000000_sessions_guard.sql`: a planner (V.canPlan: owner, admins, the book's adder) makes, edits, cancels;
      each member writes only their own `going` key (D.update merges it on the server, so two answers both stay).
+     notes63 B3: `alt: {uid: ISO}` + `altAt: {uid: ISO}`, a member's own suggested time («اقترح ميعاد تاني», below).
    - Made from the book's ⋯ «جلسة الكتاب» and the circle's ⋯ «جلسة جديدة» (planners only); one sheet makes, edits
      and cancels: the day and time (the phone's own time, stored ISO), the link (the circle's voice room by default),
      a portion and a note, both optional.
@@ -86,7 +87,9 @@
       <p class="ss-when"><b>${esc(Ss.when(s.start))}</b>${w ? `<span class="ss-w">${wordW(w)}</span>` : ''}</p>
       ${s.note ? `<p class="ss-note" dir="auto">${esc(s.note)}</p>` : ''}
       <div class="ss-who">${faces(s)}</div>
+      ${Ss.altGroups ? Ss.altGroups(s) : ''}
       <div class="ss-acts">${rsvp}${open}</div>
+      ${Ss.altMine ? Ss.altMine(s) : ''}
     </section>`;
   };
   // the top of «المجلس»: the cards (only this book's with the filter on)
@@ -133,14 +136,15 @@
   /* ---------- the sheet: make, edit, cancel ---------- */
   const pad = (n) => String(n).padStart(2, '0');
   const timeOf = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  Ss.sheet = (b, id) => {
+  // `pre` (an edit only): a time a member suggested («اقترح ميعاد تاني»), filled in for the planner to save
+  Ss.sheet = (b, id, pre) => {
     const old = id ? S.sessions.get(id) : null;
     if (old) b = old.b;
     const plans = [...S.books.values()].filter((x) => canNew(x.id));
     if (b && !canPlan(b)) return V.noRole();
     if (!b && !plans.length) return;
     const book0 = S.books.get(b) || plans[0];
-    const d0 = old ? new Date(old.start) : (() => {
+    const d0 = old && pre && !isNaN(new Date(pre)) ? new Date(pre) : old ? new Date(old.start) : (() => {
       const d = new Date(Date.now() + 864e5);
       d.setHours(20, 0, 0, 0);
       return d;
@@ -156,6 +160,7 @@
         ${!old && !b && plans.length > 1 ? `<label for="ss-b">${L('الكتاب', 'Book', 'الكتاب')}</label><select id="ss-b">${plans.map((x) => `<option value="${esc(x.id)}"${x.id === book0.id ? ' selected' : ''}>${esc(x.title)}</option>`).join('')}</select>` : `<p class="ss-sbk">${V.cover(book0, 'xs')}<b dir="auto">${esc(book0.title)}</b></p>`}
         <div class="ss-dt"><span><label for="ss-day">${L('اليوم', 'Day', 'اليوم')}</label><input id="ss-day" type="date" required min="${U.today()}" value="${U.dkey(d0)}"></span><span><label for="ss-time">${L('الساعة', 'Time', 'الساعة')}</label><input id="ss-time" type="time" required value="${timeOf(d0)}"></span></div>
         <small class="muted">${L('بتوقيت موبايلك', "In your phone's time", 'بتوقيت هاتفك')}</small>
+        ${old && pre && +new Date(pre) !== +new Date(old.start) ? `<p class="ss-alt-pre">${L(`ده الميعاد اللي اتقترح بدل ⁨${esc(Ss.when(old.start))}⁩. احفظ والجلسة تتنقل له، واللي قالوا «جاي» يفضلوا جايين.`, `This is the suggested time, instead of ⁨${esc(Ss.when(old.start))}⁩. Save to move the session; everyone coming stays coming.`, `هذا هو الموعد المقترح بدل ⁨${esc(Ss.when(old.start))}⁩. احفظ لتنتقل الجلسة إليه، ويبقى الحاضرون حاضرين.`)}</p>` : ''}
         <label for="ss-url">${L('اللينك', 'Link', 'الرابط')}</label><input id="ss-url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" maxlength="300" required value="${esc(url0)}" placeholder="https://discord.gg/…">
         <small class="ss-err" id="ss-err" role="alert" hidden>${L('اللينك لازم يبدأ كده: <bdi>https://</bdi>', 'The link must start with <bdi>https://</bdi>', 'يجب أن يبدأ الرابط هكذا: <bdi>https://</bdi>')}</small>
         <label for="ss-w">${L('الورد', 'Portion', 'الورد')} <small class="muted">${L('(لو حابب)', '(optional)', '(اختياري)')}</small></label><select id="ss-w">${wOpts(book0)}</select>
@@ -195,7 +200,9 @@
           // the sheet closes and says so once the write is in; a failed one keeps the sheet with what was typed
           save.disabled = true;
           try {
-            if (old) await D.update('sessions/' + old.id, Object.assign(fields, Ss.on(old) ? {} : { status: 'on' })); // the answers stay (only the planner's fields go)
+            // the answers stay (only the planner's fields go); a move clears every suggested time («اقترح ميعاد تاني»)
+            const moved = old && new Date(old.start).getTime() !== at.getTime();
+            if (old) await D.update('sessions/' + old.id, Object.assign(fields, Ss.on(old) ? {} : { status: 'on' }, moved && (old.alt || old.altAt) ? { alt: null, altAt: null } : {}));
             else await D.set('sessions/' + U.rid(), Object.assign({ b: sel ? sel.value : book0.id, by: S.me, at: U.nowIso(), status: 'on', going: { [S.me]: 1 } }, fields));
           } catch (err) {
             save.disabled = false;
@@ -212,6 +219,116 @@
   };
   V.actions['sess-new'] = (a) => Ss.sheet(a.dataset.b || '');
   V.actions['sess-edit'] = (a) => Ss.sheet('', a.dataset.id);
+
+  /* ---------- «اقترح ميعاد تاني» (notes63 B3): a member suggests another time, a planner picks one ----------
+     Two own keys on the session doc, written as `going` is (D.update → doc_merge): alt {uid: ISO} (one each, a new
+     one replaces it) and altAt {uid: ISO} (when). Guard 20261212020000_session_alt.sql: own keys only, a new `alt`
+     in the future; a planner may only take them off (a move clears them all, in the sheet's save above). */
+  const tOk = (iso) => typeof iso === 'string' && !isNaN(new Date(iso));
+  // the ones still open: a member's, a time to come, not the session's own time
+  Ss.alts = (s) => Object.entries((s && s.alt) || {}).filter(([u, iso]) => tOk(iso) && S.members.has(u) && new Date(iso).getTime() > Date.now() && new Date(iso).getTime() !== new Date(s.start).getTime());
+  Ss.myAlt = (s) => {
+    const x = ((s && s.alt) || {})[S.me];
+    return tOk(x) && new Date(x).getTime() > Date.now() ? x : null;
+  };
+  // by the minute: the most suggested first, then the soonest
+  Ss.altGroupsOf = (s) => {
+    const g = new Map();
+    for (const [u, iso] of Ss.alts(s)) {
+      const k = Math.floor(new Date(iso).getTime() / 60e3);
+      if (!g.has(k)) g.set(k, { at: new Date(k * 60e3).toISOString(), us: [] });
+      g.get(k).us.push(u);
+    }
+    return [...g.values()].sort((x, y) => y.us.length - x.us.length || x.at.localeCompare(y.at));
+  };
+  // the planner's card: each suggested time, counted, with faces; a tap opens the edit sheet with it filled in
+  Ss.altGroups = (s) => {
+    if (!Ss.on(s) || !canPlan(s.b) || !D.canWrite()) return '';
+    const gs = Ss.altGroupsOf(s);
+    if (!gs.length) return '';
+    const row = (g) => {
+      const n = g.us.length;
+      const when = esc(Ss.when(g.at));
+      const t = n > 1 ? L(`${L.num(n)} اقترحوا ⁨${when}⁩`, `${n} suggested ⁨${when}⁩`, `${L.num(n)} اقترحوا ⁨${when}⁩`) : L(`اقتراح ⁨${esc(D.name(g.us[0]))}⁩: ⁨${when}⁩`, `⁨${esc(D.name(g.us[0]))}⁩ suggested ⁨${when}⁩`, `اقتراح ⁨${esc(D.name(g.us[0]))}⁩: ⁨${when}⁩`);
+      return `<button type="button" class="ss-alt-g" data-act="sess-alt-pick" data-id="${esc(s.id)}" data-at="${esc(g.at)}"><span class="ss-avs" aria-hidden="true">${g.us.slice(0, 3).map((u) => D.avatar(u, 'sm')).join('')}</span><span class="ss-alt-t">${t}</span>${icon('fwd', 'flip-rtl')}</button>`;
+    };
+    return `<div class="ss-alts"><small class="ss-alts-h">${L('مواعيد تانية اتقترحت — دوس على واحد تنقل له الجلسة', 'Other times suggested — tap one to move the session', 'مواعيد أخرى مقترحة — اضغط على واحد لتنقل الجلسة إليه')}</small>${gs.slice(0, 3).map(row).join('')}</div>`;
+  };
+  // a member's card: a pill after «مش هقدر», else a quiet link under the segment; my suggestion once I sent one
+  Ss.altMine = (s) => {
+    if (!Ss.on(s) || !D.canWrite() || canPlan(s.b)) return '';
+    const mine = Ss.myAlt(s);
+    const a = `data-act="sess-alt" data-id="${esc(s.id)}"`;
+    if (mine) return `<button type="button" class="ss-alt-link mine" ${a}>${icon('clock')}<span>${L(`اقتراحك: ⁨${esc(Ss.when(mine))}⁩`, `Your suggestion: ⁨${esc(Ss.when(mine))}⁩`, `اقتراحك: ⁨${esc(Ss.when(mine))}⁩`)}</span><u>${L('غيّره', 'Change', 'غيّره')}</u></button>`;
+    if (Ss.mine(s) === 0) return `<button type="button" class="btn ghost ss-alt-btn" ${a}>${icon('clock')}${L('اقترح ميعاد تاني', 'Suggest another time', 'اقترح موعدًا آخر')}</button>`;
+    return `<button type="button" class="ss-alt-link" ${a}>${L('الميعاد مش مناسبك؟ اقترح ميعاد تاني', "Time doesn't suit you? Suggest another", 'الموعد لا يناسبك؟ اقترح موعدًا آخر')}</button>`;
+  };
+  // the picker: a day and a time in the phone's own time, stored ISO
+  Ss.altSheet = (id) => {
+    const s = S.sessions.get(id);
+    if (!s || !live(s) || !Ss.on(s) || !D.canWrite()) return;
+    const book = S.books.get(s.b);
+    const mine = Ss.myAlt(s);
+    const d0 = mine ? new Date(mine) : (() => {
+      const d = new Date(s.start);
+      d.setDate(d.getDate() + 1);
+      return d;
+    })();
+    return V.sheet({
+      title: `🕘 ${L('اقترح ميعاد تاني', 'Suggest another time', 'اقترح موعدًا آخر')}`,
+      cls: 'ss-sheet ss-alt-sheet',
+      html: `<form id="sa-form" class="form">
+        <p class="ss-sbk">${V.cover(book, 'xs')}<b dir="auto">${esc(book.title)}</b></p>
+        <p class="ss-alt-now">${L(`الجلسة دلوقتي: ⁨${esc(Ss.when(s.start))}⁩`, `The session now: ⁨${esc(Ss.when(s.start))}⁩`, `الجلسة الآن: ⁨${esc(Ss.when(s.start))}⁩`)}</p>
+        <div class="ss-dt"><span><label for="sa-day">${L('اليوم', 'Day', 'اليوم')}</label><input id="sa-day" type="date" required min="${U.today()}" value="${U.dkey(d0)}"></span><span><label for="sa-time">${L('الساعة', 'Time', 'الساعة')}</label><input id="sa-time" type="time" required value="${timeOf(d0)}"></span></div>
+        <small class="muted">${L('بتوقيت موبايلك. اللي بيخطط للكتاب هيشوف اقتراحك ويقدر ينقل الجلسة له.', "In your phone's time. Whoever plans the book will see it and can move the session.", 'بتوقيت هاتفك. سيرى مخطط الكتاب اقتراحك ويستطيع نقل الجلسة إليه.')}</small>
+        <small class="ss-err" id="sa-past" role="alert" hidden>${L('اختار ميعاد لسه جاي', 'Pick a time still to come', 'اختر موعدًا قادمًا')}</small>
+        <small class="ss-err" id="sa-ferr" role="alert" hidden>${L('الاقتراح ماتبعتش. اتأكد من النت وجرّب تاني.', "The suggestion wasn't sent. Check your connection and try again.", 'لم يُرسل الاقتراح. تأكد من اتصالك وحاول مجددًا.')}</small>
+        <div class="row-btns foot"><button class="btn" data-save>${icon('check')}${L('ابعت الاقتراح', 'Send the suggestion', 'أرسل الاقتراح')}</button></div>
+      </form>`,
+      onMount: (body, api) => {
+        const past = body.querySelector('#sa-past'), ferr = body.querySelector('#sa-ferr'), save = body.querySelector('[data-save]');
+        body.addEventListener('input', () => (past.hidden = true));
+        body.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (save.disabled) return;
+          ferr.hidden = true;
+          const day = body.querySelector('#sa-day').value, time = body.querySelector('#sa-time').value;
+          const at = new Date(`${day}T${time || '20:00'}`);
+          if (!day || isNaN(at)) return body.querySelector('#sa-day').focus();
+          if (at.getTime() <= Date.now() + 60e3) return void (past.hidden = false);
+          save.disabled = true;
+          try {
+            await D.update('sessions/' + s.id, { alt: { [S.me]: at.toISOString() }, altAt: { [S.me]: U.nowIso() } });
+          } catch (err) {
+            save.disabled = false;
+            ferr.hidden = false;
+            return;
+          }
+          api.close();
+          U.toast(L('اقتراحك اتبعت ✓', 'Suggestion sent ✓', 'أُرسل اقتراحك ✓'));
+        });
+      },
+    });
+  };
+  V.actions['sess-alt'] = (a) => Ss.altSheet(a.dataset.id);
+  V.actions['sess-alt-pick'] = (a) => {
+    const s = S.sessions.get(a.dataset.id);
+    if (!s) return;
+    if (!canPlan(s.b)) return V.noRole();
+    Ss.sheet('', s.id, a.dataset.at);
+  };
+  // «الجديد ليك», for the book's planners: one line per member's open suggestion (nouns, no gendered verb)
+  Ss.altItems = () => {
+    const out = [];
+    for (const s of Ss.upcoming()) {
+      if (!Ss.on(s) || !canPlan(s.b)) continue;
+      const when = (s && s.altAt) || {};
+      for (const [u, iso] of Ss.alts(s)) if (u !== S.me) out.push({ t: tOk(when[u]) ? when[u] : s.changedAt || s.at, kind: 'sessalt', who: u, b: s.b, book: S.books.get(s.b), x: { s, at: iso } });
+    }
+    return out;
+  };
+  Ss.altLine = (x, who, title) => L(`اقتراح ميعاد تاني لجلسة ${title} من ${who}: ${Ss.whenLong(x.at)} 🕘`, `${who} suggested another time for the ${title} session: ${Ss.whenLong(x.at)} 🕘`, `اقتراح موعد آخر لجلسة ${title} من ${who}: ${Ss.whenLong(x.at)} 🕘`);
 
   /* ---------- news and «الجديد ليك» ---------- */
   // a new one (when it was made) and a cancelled one (when it was cancelled); an answer makes no line
