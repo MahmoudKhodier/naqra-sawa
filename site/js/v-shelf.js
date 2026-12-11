@@ -305,10 +305,13 @@
     const cb = inCircle(it) ? S.books.get(it.together) : null;
     return cb && cb.cover ? Object.assign({}, it, { cover: cb.cover }) : it;
   };
+  // notes63 B10-3: how many times the book was read: its past reads, plus the current one only when it is «قريته»
+  const readsOf = (it) => ((it.reads && it.reads.length) || 0) + (it.status === 'read' ? 1 : 0);
   const rowHtml = (it, i) => {
     const words = it.author ? `<span dir="auto">${esc(it.author)}</span>` : '';
     const tg = tgWord(it);
-    const marks = it.reads && it.reads.length ? `<span class="re-n">${icon('refresh')}${L.num(it.reads.length + 1)}×</span>` : '';
+    const nRead = readsOf(it); // B10-3: the current read only on a read book; no badge for one read
+    const marks = nRead > 1 ? `<span class="re-n">${icon('refresh')}${L.num(nRead)}×</span>` : '';
     const badge = inCircle(it) ? `<span class="sl-tg" role="img" aria-label="${tg}" title="${tg}">${icon('users')}</span>` : '';
     return `<li id="sl-${i}"><button data-act="shelf-item" data-id="${esc(it.id)}"><span class="sl-cv">${V.coverOf ? V.coverOf(cvOf(it), 'xs') : V.genCover(it.title, it.author, 'xs')}${badge}</span><span class="sl-t"><b dir="auto">${esc(it.title)}</b>${words || marks ? `<small>${words}${marks ? `${words ? ' ' : ''}${marks}` : ''}</small>` : ''}</span>${it.rating ? V.stars(it.rating) : ''}</button></li>`;
   };
@@ -941,7 +944,7 @@
           ${it.rating ? V.stars(it.rating) : ''}
           <div class="meta-chips">${it.finished && it.status === 'read' && finOk(it.finished) ? `<span>${icon('calendar')}${it.finished.length === 4 ? L.num(+it.finished, { useGrouping: false }) : L.monthYear(it.finished)}</span>` : ''}${it.pages ? `<span>${icon('scroll')}${L.count(+it.pages, 'page')}</span>` : ''}${/* «قريناه سوا» only when no «في الحلقة» section says it (it was a chip, the list's 👥 badge and the section,
             shelf-r6-6) */ inCircle(it) && !others.length ? `<span class="gold-t">${icon('users')}${tgWord(it)}</span>` : ''}${(it.tags || []).map((t) => `<span>${tagName(t)}</span>`).join('')}${(it.lists || []).map((n) => `<span class="sd-list">${icon('layers')}<span dir="auto">${esc(n)}</span></span>`).join('')}</div>
-          ${it.reads && it.reads.length ? `<p class="sd-reads">${icon('refresh')}${readTimes(it.reads.length + 1)}<small>${[...it.reads.map((r) => r && r.finished), it.finished].filter(finOk).map((f2) => (f2.length === 4 ? L.num(+f2, { useGrouping: false }) : L.monthYear(f2))).join(' • ')}</small></p>` : ''}
+          ${it.reads && it.reads.length ? `<p class="sd-reads">${icon('refresh')}${readTimes(readsOf(it))}<small>${[...it.reads.map((r) => r && r.finished), it.finished].filter(finOk).map((f2) => (f2.length === 4 ? L.num(+f2, { useGrouping: false }) : L.monthYear(f2))).join(' • ')}</small></p>` : ''}
         </div></div>
         ${it.review ? `<blockquote class="review" dir="auto">${esc(it.review)}</blockquote>` : ''}
         ${/* one line per friend: face, name, stars; their status only when it isn't «قريته» (the heading says the
@@ -1020,8 +1023,8 @@
     });
   };
 
-  // «قريته مرتين», «قريته ٣ مرات» (B8-9: «٢ مرات» read oddly)
-  const readTimes = (n) => (n === 2 ? L('قريته مرتين', 'Read twice', 'قرأته مرتين') : L(`قريته ${L.num(n)} مرات`, `Read ${n} times`, `قرأته ${L.num(n)} مرات`));
+  // «قريته مرتين», «قريته ٣ مرات» (B8-9: «٢ مرات» read oddly); B10-3: one past read of a book not read now
+  const readTimes = (n) => (n === 1 ? L('قريته مرة قبل كده', 'Read once before', 'قرأته مرة من قبل') : n === 2 ? L('قريته مرتين', 'Read twice', 'قرأته مرتين') : L(`قريته ${L.num(n)} مرات`, `Read ${n} times`, `قرأته ${L.num(n)} مرات`));
   /* Read it again: the earlier finish goes into its history and the new one becomes the date shown. B8-9: a read
      with no date counts too (an undated earlier read is `{finished: ''}`). */
   V.reread = (it) => {

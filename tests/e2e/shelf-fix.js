@@ -1252,6 +1252,36 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(q);
       return `${c.join('|')} • ${e.join('|')}`;
     });
+    await step('B10-3: a book read once and moved out of «قريته» has no ↻ badge and says «قريته مرة قبل كده»; a re-read book still says ٢×', async () => {
+      await putItems(p, {
+        r10a: item10('كتاب قريته مرة وسبته', { status: 'want', finished: '', reads: [{ finished: '2020-05' }] }),
+        r10b: item10('كتاب قريته مرتين', { status: 'read', finished: '2021-03', reads: [{ finished: '2019-01' }] }),
+      });
+      await shelfHas(p, me, ['r10a', 'r10b']);
+      const badge = (st, id) => p.evaluate(async ({ st, id }) => {
+        const V = window.A.V;
+        while (V.sheets && V.sheets.length) V.sheets[V.sheets.length - 1].close();
+        V.go('shelf', { st });
+        await new Promise((r) => setTimeout(r, 300));
+        const b = document.querySelector(`.shelfpage .shelf-list [data-id="${id}"]`);
+        if (b) b.scrollIntoView({ block: 'center' });
+        return b ? ((b.querySelector('.re-n') || {}).textContent || '').trim() : null;
+      }, { st, id });
+      const a = await badge('want', 'r10a');
+      assert(a === '', 'once, now «عايز أقرأه»: ' + a);
+      await H.shot(p, 'b10-3-row');
+      const b = await badge('read', 'r10b');
+      assert(b === '٢×', 'twice: ' + b);
+      await sheetOf(p, me, 'r10a');
+      const line = await p.evaluate(() => (document.querySelector('.sheet.sd-sheet .sd-reads') || {}).textContent || '');
+      assert(/قريته مرة قبل كده/.test(line) && !/مرتين/.test(line), 'the sheet: ' + line);
+      await H.shot(p, 'b10-3-sheet');
+      await sheetOf(p, me, 'r10b');
+      const line2 = await p.evaluate(() => (document.querySelector('.sheet.sd-sheet .sd-reads') || {}).textContent || '');
+      assert(/قريته مرتين/.test(line2), 'twice: ' + line2);
+      await closeSheets(p);
+      return `${line} • ${b}`;
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);
