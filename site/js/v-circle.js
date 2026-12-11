@@ -541,9 +541,11 @@
           ${v ? `<button type="button" class="btn ghost sm ec-v-clear" data-v-clear>${icon('close')}${L('شيل الأوضة', 'Remove the room', 'أزل الغرفة')}</button>` : ''}
         </div>
         ${A.Pics ? A.Pics.usageHtml() : ''}
+        ${V.bookFilesHtml ? V.bookFilesHtml() : ''}
         <div class="row-btns foot"><button class="btn">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
       onMount: (body, api) => {
         if (A.Pics) A.Pics.usageFill(body);
+        if (V.bookFilesFill) V.bookFilesFill(body);
         const err = body.querySelector('#ec-v-err');
         body.querySelector('#ec-vurl').addEventListener('input', () => (err.hidden = true));
         const clr = body.querySelector('[data-v-clear]');

@@ -1280,6 +1280,10 @@
         return { id, url: id, sizeBytes: blob.size, contentType: 'application/pdf' };
       },
       list: async () => {
+        // notes63 B1-2: the circle's book PDFs and their cap, as the server counts them (book_files_usage); a database
+        // without it: the older total and the project's whole storage
+        const r = await client.rpc('book_files_usage', { p_circle: C });
+        if (!r.error && r.data && r.data.max) return { assets: [], usage: { files: 0, bytes: +r.data.bytes || 0, maxFiles: 0, maxBytes: +r.data.max, cap: true } };
         const { data } = await client.rpc('circle_storage_bytes', { p_circle: C });
         return { assets: [], usage: { files: 0, bytes: +data || 0, maxFiles: 0, maxBytes: (cfg.storageLimitMB || 1024) * 1048576 } };
       },

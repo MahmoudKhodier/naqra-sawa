@@ -69,20 +69,22 @@
     // nothing being read and nothing to join: a card the size of a book's, a dashed cover with a book glyph, that
     // opens the add sheet (the empty page was a heading, a grey line and blank). A book, not «＋»: the blue button
     // beside it is the one add sign (shelf-r6-5)
+    // notes63 B1-7: a plain member suggests (the same button opens the suggestion sheet, V.actions['add-book'])
+    const sug = !V.canAddBook();
     const firstCard = () =>
-      `<button class="rcard lib-first" data-act="add-book"><span class="lf-cv" aria-hidden="true">${icon('book')}</span><span class="rc-b"><b>${all.length ? L('ضيف كتاب', 'Add a book', 'أضف كتابًا') : L('ضيف أول كتاب', 'Add the first book', 'أضف أول كتاب')}</b></span></button>`;
+      `<button class="rcard lib-first" data-act="add-book"><span class="lf-cv" aria-hidden="true">${icon('book')}</span><span class="rc-b"><b>${sug ? (all.length ? L('اقترح كتاب', 'Suggest a book', 'اقترح كتابًا') : L('اقترح أول كتاب', 'Suggest the first book', 'اقترح أول كتاب')) : all.length ? L('ضيف كتاب', 'Add a book', 'أضف كتابًا') : L('ضيف أول كتاب', 'Add the first book', 'أضف أول كتاب')}</b></span></button>`;
     const noneNow = others.length ? `<p class="muted sm">${L('لسه مختارتش كتاب.', "You haven't picked one yet.", 'لم تختر كتابًا بعد.')}</p>`
       : D.canWrite() ? firstCard() : `<p class="muted sm">${L('مفيش كتاب دلوقتي.', 'No book right now.', 'لا كتاب الآن.')}</p>`;
     const q = String((V.state.opts || {}).q || '').trim();
     const search = all.length ? `<label class="sh-search lib-search">${icon('search')}<input id="lib-q" type="search" dir="auto" enterkeyhint="search" autocomplete="off" placeholder="${L('كتاب أو فصل', 'Search', 'كتاب أو فصل')}" value="${esc(q)}" aria-label="${L('دوّر في كتبنا', 'Search our books', 'ابحث في كتبنا')}"></label>` : '';
     // one row on top (owner, 2026-11-29): the title, the search taking the room between, «ضيف» a compact button
     // (on a narrow phone its icon only, named for screen readers; alone on an empty circle it keeps its words)
-    const addL = L('ضيف كتاب', 'Add a book', 'أضف كتابًا');
+    const addL = sug ? L('اقترح كتاب', 'Suggest a book', 'اقترح كتابًا') : L('ضيف كتاب', 'Add a book', 'أضف كتابًا');
     // while the body's «ضيف أول كتاب» card shows, the header's «+» is the neutral tile (one blue add, shelf-r3-11)
     const quiet = !q && D.canWrite() && !by('reading').length && !others.length;
     return `<div class="books">
       <header class="page-head lib-head"><h1>${L('كتبنا', 'Our books')}</h1>${search}
-        ${D.canWrite() ? `<button class="btn lib-add${quiet ? ' quiet' : ''}" data-act="add-book" aria-label="${addL}" title="${addL}">${icon('plus')}<span class="lib-add-w">${L('ضيف', 'Add', 'أضف')}</span></button>` : ''}</header>
+        ${D.canWrite() ? `<button class="btn lib-add${quiet ? ' quiet' : ''}${sug ? ' sug' : ''}" data-act="add-book" aria-label="${addL}" title="${addL}">${icon('plus')}<span class="lib-add-w">${sug ? L('اقترح', 'Suggest', 'اقترح') : L('ضيف', 'Add', 'أضف')}</span></button>` : ''}</header>
       ${q ? libFound(all, q) : `${/* nothing being read in the circle: no «بنقرأ دلوقتي» over «ضيف أول كتاب», the card takes its place
         (shelf-r4-3) */ ''}${!by('reading').length && !others.length ? `<section class="lib-sec lib-none-now">${noneNow}</section>` : sec(L('بنقرأ دلوقتي', 'Reading now', 'نقرأ الآن'), nowList, noneNow, true, orderBtn || lookSeg ? `<span class="lib-tools">${orderBtn}${lookSeg}</span>` : '', true)}
       ${others.length ? othersSec(others) : ''}
@@ -573,25 +575,45 @@
   }
 
   /* ---------- proposals & votes for the next book ---------- */
+  /* notes63 B1-8: the owner and admins decide on each suggestion: «اقبله» (`ok = {by, at}`) or «مش دلوقتي» (`no = {by,
+     at, why?}` + `chosen: 'no'`, so older apps drop it from their list too). An accepted one waits for its file
+     («اتقبل ✓ — مستني الملف», first in the list) and «ارفع الملف» opens the add sheet with the suggestion (V.addBook
+     with `proposal`); once the book is saved the server marks the suggestion `chosen` = the book's id, in the same
+     write (docs_book_publish_*). Refused and chosen ones leave the list. */
+  const propAdmin = () => D.canWrite() && !!(S.isOwner || S.canEdit);
+  // who may upload an accepted suggestion's file: the owner and admins, and (B1-8b, the owner's default) the member who
+  // suggested it, who then becomes the book's adder (its planner); the server's member_may_add_book
+  V.propUpOk = (p) => !!p && (V.canAddBook() || (p.by === S.me && D.canWrite()));
   function proposalsBlock(first = false) {
-    const list = [...S.proposals.values()].filter((p) => !p.chosen).sort((a, b) => votes(b) - votes(a) || String(a.at).localeCompare(String(b.at)));
+    const list = [...S.proposals.values()].filter((p) => !p.chosen).sort((a, b) => !!b.ok - !!a.ok || votes(b) - votes(a) || String(a.at).localeCompare(String(b.at)));
+    const admin = propAdmin();
+    // «في المقدمة» = the most-voted suggestion still waiting (accepted ones sort first and carry their own state)
+    const leadId = (list.find((p) => !p.ok) || {}).id;
     // outlined (no shadow: the book card is the page's raised one); with no suggestions it is one row, the
     // title and «اقترح»
-    return `<section class="card sect props${list.length ? '' : ' none'}">
+    return `<section class="card sect props${list.length ? '' : ' none'}" id="props">
       <header><h2>${/* books-r4-8 (judges): «بعد كده» only once the circle has a book; English short enough to keep «+ Suggest» on
         its row */ first ? L('نقرأ إيه؟', 'What to read?', 'ماذا نقرأ؟') : L('نقرأ إيه بعد كده؟', 'What next?', 'ماذا نقرأ بعد ذلك؟')}</h2>${D.canWrite() ? `<button class="btn ghost sm" data-act="propose">${icon('plus')}${L('اقترح', 'Suggest')}</button>` : ''}</header>
-      ${list.length ? `<ul class="plist">${list.map((p, i) => {
+      ${list.length ? `<ul class="plist">${list.map((p) => {
         const mine = p.votes && p.votes[S.me];
         const n = votes(p);
-        return `<li>${V.coverOf ? V.coverOf(p, 'xs') : V.genCover(p.title, p.author, 'xs')}<div class="pl-t"><b dir="auto">${esc(p.title)}</b><small>${p.author ? `<span dir="auto">${esc(p.author)}</span> • ` : ''}${L('اقتراح', 'by')} ${esc(D.name(p.by))}</small>${p.note ? `<p dir="auto">${esc(p.note)}</p>` : ''}</div>
-          <div class="pl-v">${i === 0 && n ? `<span class="lead-tag">${L('في المقدمة', 'Leading')}</span>` : ''}<button class="vote${mine ? ' on' : ''}" data-act="vote" data-id="${esc(p.id)}" ${D.canWrite() ? '' : 'disabled'}>${icon('vote')}<b>${L.num(n)}</b></button>
-          ${S.canEdit || p.by === S.me ? `<button class="ib sm" data-act="prop-menu" data-id="${esc(p.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button>` : ''}</div></li>`;
+        const acts = p.ok
+          ? `<div class="pl-acts"><span class="pl-okt">${icon('check')}${L('اتقبل — مستني الملف', 'Accepted — waiting for the file', 'قُبل — بانتظار الملف')}</span>${V.propUpOk(p) ? `<button type="button" class="btn sm pl-up" data-act="prop-up" data-id="${esc(p.id)}">${icon('upload')}${L('ارفع الملف', 'Upload the file', 'ارفع الملف')}</button>` : ''}</div>`
+          : admin ? `<div class="pl-acts"><button type="button" class="pill pl-ok" data-act="prop-ok" data-id="${esc(p.id)}">${icon('check')}${L('اقبله', 'Accept', 'اقبله')}</button><button type="button" class="pill pl-no" data-act="prop-no" data-id="${esc(p.id)}">${L('مش دلوقتي', 'Not now', 'ليس الآن')}</button></div>` : '';
+        return `<li class="${p.ok ? 'pl-acc' : ''}">${V.coverOf ? V.coverOf(p, 'xs') : V.genCover(p.title, p.author, 'xs')}<div class="pl-t"><b dir="auto">${esc(p.title)}</b><small>${p.author ? `<span dir="auto">${esc(p.author)}</span> • ` : ''}${p.pages ? `${L.count(+p.pages, 'page')} • ` : ''}${L('اقتراح', 'by')} ${esc(D.name(p.by))}</small>${p.note ? `<p dir="auto">${esc(p.note)}</p>` : ''}</div>
+          <div class="pl-v">${p.id === leadId && n ? `<span class="lead-tag">${L('في المقدمة', 'Leading')}</span>` : ''}<button class="vote${mine ? ' on' : ''}" data-act="vote" data-id="${esc(p.id)}" ${D.canWrite() ? '' : 'disabled'}>${icon('vote')}<b>${L.num(n)}</b></button>
+          ${S.canEdit || p.by === S.me ? `<button class="ib sm" data-act="prop-menu" data-id="${esc(p.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button>` : ''}</div>${acts}</li>`;
       }).join('')}</ul>` : ''}
     </section>`;
   }
   const votes = (p) => Object.values(p.votes || {}).filter(Boolean).length;
 
+  /* notes63 B1-7: who adds a circle book straight away (the server's docs_books_add_guard): the owner and admins. Anyone
+     else's «＋ ضيف» is «اقترح كتاب»: the suggestion sheet, then the admins decide («اقبله» / «مش دلوقتي»). */
+  V.canAddBook = () => D.canWrite() && !!(S.isOwner || S.canEdit);
   V.propose = (pre = {}) => {
+    let file = null; // {pages, bytes} of a PDF picked on this phone (never uploaded with the suggestion)
+    const fileLine = (f) => (f.pages ? L.count(f.pages, 'page') : '') + (f.pages && f.bytes ? ' • ' : '') + (f.bytes ? L(`${L.num(Math.max(1, Math.round(f.bytes / 1048576)))} ميجا`, `${Math.max(1, Math.round(f.bytes / 1048576))} MB`, `${L.num(Math.max(1, Math.round(f.bytes / 1048576)))} ميغابايت`) : '');
     V.sheet({
       title: pre.editId ? L('عدّل الاقتراح', 'Edit suggestion') : L('اقترح كتاب للحلقة', 'Suggest a book', 'اقترح كتابًا للحلقة'),
       html: `${A.B ? A.B.box('pr-bs') : ''}<form id="prop-form" class="form">
@@ -599,6 +621,8 @@
         <label for="pr-title">${L('اسم الكتاب', 'Title')}</label><input id="pr-title" required maxlength="140" dir="auto" value="${esc(pre.title || '')}" autofocus>
         <label for="pr-author">${L('المؤلف', 'Author')}</label><input id="pr-author" maxlength="100" dir="auto" value="${esc(pre.author || '')}">
         <label for="pr-note">${L('ليه الكتاب ده؟', 'Why this book?', 'لماذا هذا الكتاب؟')}</label><textarea id="pr-note" rows="3" maxlength="${U.MAX.suggest}" dir="auto">${esc(pre.note || '')}</textarea>
+        ${pre.editId ? '' : `<label class="pr-file"><input type="file" id="pr-file" accept="application/pdf,.pdf" hidden>${icon('file')}<span class="pr-file-t">${pre.pages ? fileLine(pre) : L('عندك الملف؟ اختاره (اختياري)', 'Have the file? Pick it (optional)', 'لديك الملف؟ اختره (اختياري)')}</span></label>`}
+        ${pre.editId || V.canAddBook() ? '' : `<p class="pr-who">${icon('users')}<span>${L('المشرفين هيشوفوه ويقرروا', 'The admins will see it and decide', 'سيراه المشرفون ويقررون')}</span></p>`}
         <div class="row-btns end"><button class="btn">${icon(pre.editId ? 'check' : 'vote')}${pre.editId ? L('احفظ', 'Save') : L('اقترح', 'Suggest')}</button></div></form>`,
       onMount: (body, api) => {
         if (A.B) {
@@ -609,6 +633,26 @@
             if (b.cover) A.B.setCover(body, 'pr-cover', b.cover, b.title);
           });
         }
+        // the PDF, if picked: its pages and size for the sheet and the suggestion's row; the file itself stays here
+        if (pre.pages) file = { pages: +pre.pages || 0, bytes: +pre.bytes || 0 };
+        body.addEventListener('change', async (e) => {
+          if (e.target.id !== 'pr-file' || !e.target.files[0]) return;
+          const f = e.target.files[0];
+          const t = body.querySelector('.pr-file-t');
+          if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) return U.toast(L('اختار ملف PDF', 'Please choose a PDF', 'اختر ملف PDF'), 'warn');
+          t.textContent = L('بقرأ الملف…', 'Reading the file…', 'أقرأ الملف…');
+          try {
+            const pdf = await A.R.openPdf(new Uint8Array(await f.arrayBuffer()));
+            file = { pages: pdf.numPages, bytes: f.size };
+            pdf.destroy().catch(() => {});
+            const ti = body.querySelector('#pr-title');
+            if (!ti.value.trim()) ti.value = cleanFileName(f.name);
+          } catch (x) {
+            file = { pages: 0, bytes: f.size };
+          }
+          t.textContent = fileLine(file);
+          body.querySelector('.pr-file').classList.add('on');
+        });
         body.addEventListener('submit', async (e) => {
           e.preventDefault();
           const title = body.querySelector('#pr-title').value.trim();
@@ -620,7 +664,8 @@
             return U.toast(L('اتعدّل ✓', 'Updated ✓', 'تم التعديل ✓'));
           }
           const id = D.newId();
-          await D.set(`proposals/${id}`, { title, author: body.querySelector('#pr-author').value.trim(), cover, note: body.querySelector('#pr-note').value.trim(), by: S.me, at: U.nowIso(), votes: { [S.me]: U.nowIso() } });
+          const extra = Object.assign(file && file.pages ? { pages: file.pages } : {}, file && file.bytes ? { bytes: file.bytes } : {}, pre.my ? { my: pre.my } : {});
+          await D.set(`proposals/${id}`, Object.assign({ title, author: body.querySelector('#pr-author').value.trim(), cover, note: body.querySelector('#pr-note').value.trim(), by: S.me, at: U.nowIso(), votes: { [S.me]: U.nowIso() } }, extra));
           U.toast(L('✓ الاقتراح نزل', '✓ Suggested', '✓ نُشر الاقتراح'));
         });
       },
@@ -634,13 +679,95 @@
     await D.update(`proposals/${p.id}`, { votes: { [S.me]: on ? false : U.nowIso() } });
     if (!on) U.chime('soft');
   };
+  /* notes63 B1-9: suggestions in «الجديد ليك», built on the phone from S.proposals (no push): for the owner and admins
+     each one waiting for them (`propose`, someone else's), for the suggester their own accepted (`propok`) or turned
+     down (`propno`, the reason as its quoted words). «كتبنا»'s tab counts the waiting ones for the owner and admins. */
+  const waiting = (p) => !!p && !p.ok && !p.no && !p.chosen;
+  V.propWaiting = () => (propAdmin() ? [...S.proposals.values()].filter(waiting).length : 0);
+  V.propInbox = () => {
+    const out = [];
+    const admin = propAdmin();
+    for (const p of S.proposals.values()) {
+      const book = { title: p.title || '' };
+      if (admin && waiting(p) && p.by !== S.me && p.at) out.push({ t: p.at, kind: 'propose', who: p.by, pid: p.id, book });
+      if (p.by !== S.me) continue;
+      if (p.no && p.no.at && p.no.by !== S.me) out.push({ t: p.no.at, kind: 'propno', who: p.no.by, pid: p.id, book, text: p.no.why || '' });
+      else if (p.ok && p.ok.at && p.ok.by !== S.me) out.push({ t: p.ok.at, kind: 'propok', who: p.ok.by, pid: p.id, book });
+    }
+    return out;
+  };
+  // «كتبنا» at the suggestions
+  V.openProps = () => {
+    V.go('books');
+    setTimeout(() => {
+      const el = document.getElementById('props');
+      if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }, 150);
+  };
+  V.actions['prop-ok'] = async (a) => {
+    const p = S.proposals.get(a.dataset.id);
+    if (!p || p.ok || p.chosen) return;
+    if (!propAdmin()) return V.noRole();
+    a.disabled = true;
+    try {
+      await D.update(`proposals/${p.id}`, { ok: { by: S.me, at: U.nowIso() } });
+      U.chime('ok');
+      U.toast(L(`اتقبل ✓ — <bdi>«${esc(p.title)}»</bdi> مستني الملف`, `Accepted ✓ — “<bdi>${esc(p.title)}</bdi>” is waiting for its file`, `قُبل ✓ — <bdi>«${esc(p.title)}»</bdi> بانتظار الملف`));
+    } catch (e) {
+      a.disabled = false; // D.update said why
+    }
+  };
+  /* «مش دلوقتي»: a short reason if they like (the suggester sees it in «الجديد ليك»), then it leaves the list. */
+  V.actions['prop-no'] = (a) => {
+    const p = S.proposals.get(a.dataset.id);
+    if (!p || p.chosen) return;
+    if (!propAdmin()) return V.noRole();
+    V.sheet({
+      title: L('مش دلوقتي؟', 'Not now?', 'ليس الآن؟'),
+      needs: propAdmin,
+      html: `<form class="form" id="pn-form">
+        <p class="pn-what">${L(`<bdi>«${esc(p.title)}»</bdi> هيتشال من القايمة، والسبب هيظهر عند ⁨${esc(D.name(p.by))}⁩ في «الجديد ليك».`, `“<bdi>${esc(p.title)}</bdi>” leaves the list; ${esc(D.name(p.by))} sees why in «For you».`, `سيُزال <bdi>«${esc(p.title)}»</bdi> من القائمة، ويظهر السبب عند ⁨${esc(D.name(p.by))}⁩ في «الجديد لك».`)}</p>
+        <label for="pn-why">${L('السبب (اختياري)', 'Why (optional)', 'السبب (اختياري)')}</label><textarea id="pn-why" rows="2" maxlength="200" dir="auto" placeholder="${L('مثلا: نخلّص اللي في إيدينا الأول', 'e.g. let us finish what we have first', 'مثلًا: ننهي ما بين أيدينا أولًا')}"></textarea>
+        <p class="err-t" id="pn-err" hidden></p>
+        <div class="row-btns end"><button class="btn">${L('مش دلوقتي', 'Not now', 'ليس الآن')}</button></div></form>`,
+      onMount: (body, api) => {
+        const f = body.querySelector('#pn-form');
+        f.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const why = f.querySelector('#pn-why').value.replace(/\s+/g, ' ').trim();
+          const btn = f.querySelector('.row-btns .btn');
+          btn.disabled = true;
+          try {
+            await D.update(`proposals/${p.id}`, { no: Object.assign({ by: S.me, at: U.nowIso() }, why ? { why } : {}), chosen: 'no' });
+            api.close();
+            U.toast(L('تمام، اتشال من القايمة', 'Done — it left the list', 'تم، أُزيل من القائمة'));
+          } catch (x) {
+            btn.disabled = false;
+            const err = f.querySelector('#pn-err');
+            err.textContent = L('ماتحفظش. اتأكد من النت وجرّب تاني.', 'Not saved. Check your connection and try again.', 'لم يُحفظ. تأكد من اتصالك وحاول مرة أخرى.');
+            err.hidden = false;
+          }
+        });
+      },
+    });
+  };
+  // «ارفع الملف» of an accepted suggestion: the add sheet, named after it
+  V.actions['prop-up'] = (a) => {
+    const p = S.proposals.get(a.dataset.id);
+    if (!p || !p.ok || p.chosen) return;
+    if (!V.propUpOk(p)) return V.noRole();
+    // B1-10: a suggestion made from my private book offers that same file, when it is on this phone
+    V.addBook(Object.assign({ title: p.title, author: p.author, proposal: p.id }, p.by === S.me && p.my ? { my: p.my } : {}));
+  };
   V.actions['prop-menu'] = (a) => {
     const p = S.proposals.get(a.dataset.id);
     if (!p) return;
     const items = [];
     if (S.canEdit || S.isOwner)
       items.push({ ic: 'books', t: L('نبدأ الكتاب ده (ارفع الملف)', 'Start this book (upload the file)', 'ابدأ هذا الكتاب (ارفع الملف)'), fn: () => V.addBook({ title: p.title, author: p.author, proposal: p.id }) });
-    if (p.by === S.me || S.canEdit || S.isOwner) items.push({ ic: 'edit', t: L('عدّل الاقتراح', 'Edit suggestion'), fn: () => V.propose(Object.assign({}, p, { editId: p.id })) });
+    // notes63 B1-5: only its author edits a suggestion (the server refuses anyone else, and the sheet closed before
+    // saving, so an admin's edit was lost without a word); admins keep «امسح»
+    if (p.by === S.me) items.push({ ic: 'edit', t: L('عدّل الاقتراح', 'Edit suggestion'), fn: () => V.propose(Object.assign({}, p, { editId: p.id })) });
     items.push({ ic: 'trash', danger: true, t: L('امسح الاقتراح', 'Delete suggestion', 'احذف الاقتراح'), fn: async () => (await V.confirm(L('هتمسح الاقتراح ده.', 'Delete this suggestion?', 'سيُحذف هذا الاقتراح.'), L('امسح', 'Delete', 'احذف'), true)) && D.del(`proposals/${p.id}`) });
     V.menu(items);
   };
@@ -2180,6 +2307,9 @@
   V.editBook = (id) => {
     const b = S.books.get(id);
     if (!b) return;
+    // notes63 B1-1: the status (and so «خلّصناه») is the planners' (owner, admins, the adder); the server refuses it from
+    // anyone else, so a plain member's sheet has the title, author, language and cover only
+    const canSt = V.canPlan(b);
     V.sheet({
       title: L('بيانات الكتاب', 'Book details'),
       html: `<form class="form" id="eb-form">
@@ -2188,8 +2318,8 @@
         <label for="eb-author">${L('المؤلف', 'Author')}</label><input id="eb-author" maxlength="100" dir="auto" enterkeyhint="done" value="${esc(b.author || '')}">
         ${langSeg('eb-lang', b.lang)}
         ${/* books-r4-9 (judges): the status is a three-part segment like «لغة الكتاب» above it (it was the area's only
-          native select); the hidden #eb-status keeps the value the save reads */ ''}<span class="lbl" id="eb-status-l">${L('الحالة', 'Status')}</span>
-        <div class="seg bk-lang bk-st" role="radiogroup" aria-labelledby="eb-status-l">${['reading', 'planned', 'done'].map((s) => `<label class="sp${(b.status || 'reading') === s ? ' on' : ''}"><input type="radio" name="eb-status-r" value="${s}" ${(b.status || 'reading') === s ? 'checked' : ''}><span>${{ reading: L('بنقرأه', 'Reading', 'نقرؤه'), planned: L('الجاي', 'Up next', 'التالي'), done: L('خلّصناه', 'Finished', 'أنهيناه') }[s]}</span></label>`).join('')}</div><input type="hidden" id="eb-status" value="${esc(b.status || 'reading')}">
+          native select); the hidden #eb-status keeps the value the save reads */ ''}${canSt ? `<span class="lbl" id="eb-status-l">${L('الحالة', 'Status')}</span>
+        <div class="seg bk-lang bk-st" role="radiogroup" aria-labelledby="eb-status-l">${['reading', 'planned', 'done'].map((s) => `<label class="sp${(b.status || 'reading') === s ? ' on' : ''}"><input type="radio" name="eb-status-r" value="${s}" ${(b.status || 'reading') === s ? 'checked' : ''}><span>${{ reading: L('بنقرأه', 'Reading', 'نقرؤه'), planned: L('الجاي', 'Up next', 'التالي'), done: L('خلّصناه', 'Finished', 'أنهيناه') }[s]}</span></label>`).join('')}</div><input type="hidden" id="eb-status" value="${esc(b.status || 'reading')}">` : ''}
         <p class="err-t" id="eb-err" hidden></p>
         <div class="row-btns end"><button class="btn">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
       onMount: (body, api) => {
@@ -2203,8 +2333,8 @@
             title: f.querySelector('#eb-title').value.replace(/\s+/g, ' ').trim() || b.title,
             author: f.querySelector('#eb-author').value.replace(/\s+/g, ' ').trim(),
             lang: f.querySelector('#eb-lang').value,
-            status: f.querySelector('#eb-status').value,
           };
+          if (canSt) patch.status = f.querySelector('#eb-status').value;
           if (A.B) patch.cover = A.B.coverValue(body, 'eb-cover') || null;
           const btn = f.querySelector('.row-btns button.btn');
           const err = f.querySelector('#eb-err');
@@ -2264,14 +2394,42 @@
     V.go('books');
   };
 
+  /* notes63 B1-2: the circle details sheet (owner and admins): «ملفات الكتب: ١٢٠ من ٤٠٠ ميجا» over its bar, as the
+     pictures' line above it (pics.js usageHtml/usageFill); only from a database that has the cap (book_files_usage). */
+  V.bookFilesHtml = () =>
+    S.assets ? `<div class="ec-pics ec-books" id="ec-books" hidden><span class="ecp-t">${icon('file')}<span>${L('ملفات الكتب في الحلقة', "The circle's book files", 'ملفات الكتب في الحلقة')}</span></span><small class="muted ecp-u">…</small></div>` : '';
+  V.bookFilesFill = async (root) => {
+    const box = root && root.querySelector('#ec-books');
+    if (!box) return;
+    try {
+      const u = ((await S.assets.list()) || {}).usage;
+      if (!u || !u.cap) return;
+      const mb = (x) => L.num(Math.round(x / 1048576));
+      // under 1 MB in كيلو: a rounded «٠» reads as a dot («• من ٤٠٠ ميجا»)
+      const small = u.bytes < 1048576;
+      const kb = Math.max(1, Math.round(u.bytes / 1024));
+      const n = `<b class="ecp-n">${small ? L(`${L.num(kb)} كيلو`, `${kb} KB`, `${L.num(kb)} كيلوبايت`) : mb(u.bytes)}</b>`;
+      const said = u.bytes > 0
+        ? L(`${n} من ${mb(u.maxBytes)} ميجا`, `${small ? n : `${n} MB`} of ${Math.round(u.maxBytes / 1048576)} MB used`, `${n} من ${mb(u.maxBytes)} ميغابايت`)
+        : L(`لسه فاضية: ${mb(u.maxBytes)} ميجا`, `Empty so far: ${Math.round(u.maxBytes / 1048576)} MB`, `فارغة حتى الآن: ${mb(u.maxBytes)} ميغابايت`);
+      box.querySelector('.ecp-u').innerHTML = `<span>${said}</span>${V.bar(u.bytes / u.maxBytes, u.bytes / u.maxBytes > 0.85 ? 'rubric' : 'lapis')}`;
+      box.hidden = false;
+    } catch (e) {}
+  };
+
   /* ---------- add a book (upload, split, plan) ---------- */
   /* One path for both: a circle book (uploaded for everyone, then a reading plan), or a private one
      («مكتبتي الخاصة»: uploaded to my own folder, details in my private tree, no plan). */
-  V.addBook = (pre = {}) => bookUploader(pre, false);
+  // a plain member's add is a suggestion (notes63 B1-7); with an accepted suggestion of theirs (pre.proposal) it uploads
+  V.addBook = (pre = {}) => (V.canAddBook() || pre.proposal ? bookUploader(pre, false) : V.propose(pre));
   V.addPrivateBook = (pre = {}) => bookUploader(pre, true);
   function bookUploader(pre, priv) {
     let file = null, info = null, cloud = false; // cloud: a private book also kept on the server (off by default)
-    const canUpload = priv ? !!(S.assets && D.canUploadPrivate()) : !!S.assets;
+    // notes63 B1-2: a circle book's file goes up from the owner and admins, or with an accepted suggestion (the server's
+    // books_can_upload); anyone else would be refused after choosing it
+    const canUpload = priv ? !!(S.assets && D.canUploadPrivate()) : !!S.assets && (S.isOwner || S.canEdit || !!pre.proposal);
+    let room = null; // the circle's book PDFs and their cap ({bytes, maxBytes}), once known
+    let mineBuf = null; // B1-10: the file of the private book a suggestion came from, when it is on this phone
     const api = V.sheet({
       title: priv ? `${icon('lock')} ${L('ضيف كتاب ليك لوحدك', 'Add a book just for you', 'أضف كتابًا لك وحدك')}` : L('ضيف كتاب للحلقة', 'Add a book to the circle', 'أضف كتابًا إلى الحلقة'),
       wide: true,
@@ -2280,6 +2438,7 @@
         if (!priv && S.assets && S.assets.list)
           S.assets.list().then((r) => {
             const u = r && r.usage;
+            if (u && u.cap) room = u;
             const el = body.querySelector('#ab-usage');
             if (!u || !u.maxBytes || !el) return;
             // behind a file icon in the same column as the line above (shelf-r3-15), the free room alone: «١ جيجا فاضية»
@@ -2313,6 +2472,29 @@
           file = e.target.files[0];
           await analyze();
         });
+        // B1-10: the private book this suggestion came from, when its file is on this phone (kept, or its one part cached)
+        if (!priv && pre.my) {
+          const mine = S.myBooks && S.myBooks.get(pre.my);
+          const parts = (mine && mine.parts) || [];
+          const keys = ['lb:' + pre.my].concat(parts.length === 1 ? ['a:' + parts[0].id] : []);
+          (async () => {
+            for (const k of keys) {
+              const buf = await U.cache.get(k).catch(() => null);
+              if (buf) return buf;
+            }
+            return null;
+          })().then((buf) => {
+            if (!buf) return;
+            mineBuf = buf;
+            const btn = body.querySelector('[data-ab-mine]');
+            if (btn) btn.hidden = false;
+          });
+          body.addEventListener('click', async (e) => {
+            if (!mineBuf || !e.target.closest('[data-ab-mine]')) return;
+            file = new File([mineBuf], `${cleanFileName((mine && mine.title) || pre.title || 'book')}.pdf`, { type: 'application/pdf' });
+            await analyze();
+          });
+        }
         body.addEventListener('dragover', (e) => {
           if (e.target.closest('.drop')) {
             e.preventDefault();
@@ -2345,6 +2527,7 @@
       // the box says only «اختار ملف PDF» (dropping a file is offered where a mouse can: .ab-dnd); one line on who
       // sees the book; the 20 MB note waits for a file that big (formHtml)
       return `<label class="drop ab-drop" for="ab-file">${icon('upload')}<b>${L('اختار ملف PDF', 'Choose a PDF file', 'اختر ملف PDF')}</b><span class="ab-dnd">${L('أو اسحبه هنا', 'or drop it here', 'أو اسحبه هنا')}</span><input type="file" id="ab-file" accept="application/pdf,.pdf" hidden></label>
+        ${!priv && pre.my ? `<button type="button" class="pill ab-mine" data-ab-mine${mineBuf ? '' : ' hidden'}>${icon('book')}${L('استخدم الملف اللي عندك', 'Use the file you have', 'استخدم الملف الذي لديك')}</button>` : ''}
         <ul class="hints">
           ${priv ? `<li>${icon('lock')}${L('الملف بيفضل على موبايلك، ومحدش غيرك يشوفه', 'The file stays on your phone, and only you see it', 'يبقى الملف على هاتفك، ولا يراه أحد غيرك')}</li>` : canUpload ? `<li>${icon('users')}${upLine()}</li>` : `<li>${icon('info')}${L('الرفع مش متاح دلوقتي', 'Uploading is unavailable right now', 'الرفع غير متاح الآن')}</li>`}
           <li class="usage" id="ab-usage"></li>
@@ -2491,6 +2674,8 @@
       const id = (priv ? 'my-' : '') + U.rid(10);
       let parts = [];
       try {
+        // the circle's cap for book PDFs (400 MB, B1-2): said before anything goes up (the server refuses past it)
+        if (upload && !priv && room && room.bytes + info.buf.byteLength > room.maxBytes) throw { code: 'quota_or_state' };
         if (upload) parts = await uploadParts();
         else if (priv) {
           progress(L('بحفظ الكتاب على موبايلك…', 'Keeping the book on your phone…', 'أحفظ الكتاب على هاتفك…'), 0.6);
@@ -2531,6 +2716,7 @@
         return;
       }
       const doc = { title, author, lang, pages: info.N, size: info.size, parts, bytes: info.buf.byteLength, cover: info.cover || null, addedBy: S.me, addedAt: U.nowIso(), status, wirds: [], fp: info.fp || '' };
+      if (pre.proposal) doc.proposal = pre.proposal; // notes63 B1-8: the suggestion it comes from (marked chosen with it)
       if (info.sizes) doc.sizes = info.sizes;
       if (info.toc && info.toc.length) doc.toc = info.toc;
       try {
@@ -3011,6 +3197,9 @@
       if (p && p.finished) items.push({ ic: 'books', t: L('حطه على رفّي في «قرأته»', 'Put it on my shelf as read', 'ضعه على رفّي في «قرأته»'), fn: () => V.shelvePrivate(b.id) });
     }
     if (V.exportSheet) items.push({ ic: 'share', t: L('ابعت نسخة', 'Send a copy', 'أرسل نسخة'), fn: () => V.exportSheet({ b: b.id, send: true }) });
+    // notes63 B1-10: suggest it to the circle (as a shelf item can): the sheet filled with its title, author and cover;
+    // its file, notes and progress stay mine
+    if (D.canWrite()) items.push({ ic: 'vote', cls: 'my-sug', t: L('اقترحه على الحلقة', 'Suggest it to the circle', 'اقترحه على الحلقة'), fn: () => V.propose({ title: b.title, author: b.author || '', cover: b.cover || '', my: b.id, pages: b.pages || 0, bytes: b.bytes || 0 }) });
     if (D.canWrite()) items.push({ ic: 'trash', danger: true, t: L('امسح الكتاب', 'Delete the book', 'احذف الكتاب'), fn: () => V.deletePrivate(b.id) });
     V.menu(items);
   };

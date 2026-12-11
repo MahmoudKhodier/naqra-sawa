@@ -52,7 +52,7 @@ select t.login('VA');
 select t.lives($$select set_member_role(t.id('cV'), t.id('VD'), 'admin')$$, 'voice: (setup) VD becomes admin');
 commit;
 begin;
-select t.login('VB');
+select set_config('role', 'supabase_admin', true), set_config('request.jwt.claim.sub', '', true); -- as the service: a plain member no longer adds books (notes63 B1-7)
 select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cV'), 'books', 'bkV', '{"title": "voice book", "addedBy": "%s"}')$$, t.v('VB')),
                'voice: (setup) VB adds bkV');
 select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cV'), 'books', 'bkV2', '{"title": "second", "addedBy": "%s"}')$$, t.v('VB')),

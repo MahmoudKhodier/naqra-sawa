@@ -110,7 +110,7 @@ select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id
                'pics: (setup) A adds bkA');
 commit;
 begin;
-select t.login('B');
+select set_config('role', 'supabase_admin', true), set_config('request.jwt.claim.sub', '', true); -- as the service: a plain member no longer adds books (notes63 B1-7)
 select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'books', 'bk1', '{"title": "B''s", "addedBy": "%s"}')$$, t.v('B')),
                'pics: (setup) B adds bk1');
 select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'books', 'bkGone', '{"title": "soon gone", "addedBy": "%s"}')$$, t.v('B')),
@@ -821,9 +821,10 @@ commit;
 -- 10. a live picture is judged on its stored book, never on the `b` the caller sends
 -- =====================================================================
 begin;
-select t.login('M');
+select set_config('role', 'supabase_admin', true), set_config('request.jwt.claim.sub', '', true); -- as the service: a plain member no longer adds books (notes63 B1-7)
 select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cQ'), 'books', 'bkM', '{"title": "M''s", "addedBy": "%s"}')$$, t.v('M')),
                'pics book: (setup) M adds bkM');
+select t.login('M');
 select t.throws($$update docs set deleted = true, data = '{"b": "no-such-book"}' where circle_id = t.id('cQ') and col = 'pics' and id = 'pk-0001'$$, '42501',
                 'pics book: a plain member cannot delete someone''s live picture by sending a made-up book');
 select t.throws($$update docs set deleted = true, data = '{"b": "bkM"}' where circle_id = t.id('cQ') and col = 'pics' and id = 'pk-0001'$$, '42501',

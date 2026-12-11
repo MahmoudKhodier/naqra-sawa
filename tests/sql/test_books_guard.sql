@@ -23,12 +23,13 @@ select t.login('A');
 select t.lives($$select set_member_role(t.id('cB'), t.id('D'), 'admin')$$, 'books guard: (setup) D becomes admin');
 commit;
 
--- B adds a book; A (the owner) adds one too
+-- B's book (added as the service: a plain member no longer adds books, notes63 B1-7); A (the owner) adds one too
 begin;
-select t.login('B');
+select set_config('role', 'supabase_admin', true), set_config('request.jwt.claim.sub', '', true); -- as the service: a plain member no longer adds books (notes63 B1-7)
 select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cB'), 'books', 'bkB',
                  '{"title": "B''s book", "addedBy": "%s", "parts": [{"id": "x.pdf"}], "wirds": [{"id": "w1", "due": "2026-11-10"}], "status": "reading"}')$$, t.v('B')),
-               'books guard: B adds a book in their own name');
+               'books guard: (setup) B''s book');
+select t.login('B');
 select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cB'), 'books', 'forged',
                  '{"title": "x", "addedBy": "%s"}')$$, t.v('A')), '42501', 'books guard: B cannot add a book in A''s name');
 select t.lives($$select doc_merge(t.id('cB'), 'books', 'bkB', '{"wirds": [{"id": "w1", "due": "2026-11-12"}]}')$$,
@@ -54,8 +55,9 @@ select t.lives($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"title": "A''s b
                'books guard: any member edits the book''s details');
 select t.lives($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"toc": [{"t": "Chapter 1", "p": 1}]}')$$,
                'books guard: any member saves its contents (the reader does)');
-select t.lives($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"status": "done", "doneAt": "2026-11-05T10:00:00Z"}')$$,
-               'books guard: any member moves it to «خلّصناها»');
+-- since 20261212000000_members_guard.sql (notes63 B1-1) only when everyone reading it finished (test_members_guard.sql)
+select t.throws($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"status": "done", "doneAt": "2026-11-05T10:00:00Z"}')$$, '42501',
+               'books guard: a plain member no longer moves it to «خلّصناها» by itself');
 select t.throws($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"wirds": [{"id": "w9", "due": "2026-12-01"}]}')$$, '42501',
                 'books guard: B cannot change the plan of A''s book');
 select t.throws($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"parts": [{"id": "evil.pdf"}]}')$$, '42501',
@@ -106,23 +108,23 @@ select t.lives($$update docs set deleted = true, data = '{}' where circle_id = t
 select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cB'), 'books', 'bkB', '{"title": "again", "addedBy": "%s"}')
                   on conflict (circle_id, col, id) do update set data = excluded.data, deleted = false$$, t.v('A')), '42501',
                 'books guard: a removed id cannot come back in someone else''s name');
-select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cB'), 'books', 'bkB', '{"title": "again", "addedBy": "%s"}')
-                  on conflict (circle_id, col, id) do update set data = excluded.data, deleted = false$$, t.v('B')),
-               'books guard: … but in your own name it does');
+select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cB'), 'books', 'bkB', '{"title": "again", "addedBy": "%s"}')
+                  on conflict (circle_id, col, id) do update set data = excluded.data, deleted = false$$, t.v('B')), '42501',
+                'books guard: … nor, since notes63 B1-7, in a plain member''s own name (only the owner and admins add books)');
 commit;
 
 -- other collections are not touched by this guard
 begin;
 select t.login('B');
-select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cB'), 'gone', 'g1', '{"title": "x"}')$$,
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cB'), 'scratch', 'g1', '{"title": "x"}')$$, -- 'gone' has a guard since notes63 B1-3
                'books guard: other collections are not affected');
 commit;
 
 -- ---------------------------------------------------------------------
 -- the books' PDF files
 -- ---------------------------------------------------------------------
+-- B's files go in as the service: a plain member no longer uploads (20261212000000_members_guard.sql, notes63 B1-2)
 begin;
-select t.login('B');
 select t.lives($$insert into storage.objects (bucket_id, name, owner) values ('books', t.v('cB') || '/b1.pdf', t.id('B'))$$, 'book files: (setup) B uploads b1');
 select t.lives($$insert into storage.objects (bucket_id, name, owner) values ('books', t.v('cB') || '/b2.pdf', t.id('B'))$$, 'book files: (setup) B uploads b2');
 commit;
