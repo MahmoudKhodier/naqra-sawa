@@ -9,6 +9,10 @@
  *     letting go saves the same order (reload, Today and the widget follow); a tap opens the book, a swipe scrolls;
  *     a second finger, Esc or the app going away put it back; 360px with the auto-scroll and reduced motion; a mouse
  *     (6px drag, a click still opens) and the laptop's grid.
+ *   - two looks (owner's picks, 2026-12-11): «ج» a slim row a book (the default) and «أ» a grid of covers, 3 a row,
+ *     switched by «☰ / ▦» beside «رتّب» and kept per phone (U.store libView) after a reload; each keeps the card's
+ *     facts (title, the «النهارده» / «متأخر» pill or the portion, ٪, the reader) and opens the book; the grid's tag
+ *     never covers a made-up cover's title; touch and mouse drags in the grid; 360px, dark, English and فصحى.
  *
  *   node tests/e2e/book-order.js          (pictures in tests/e2e/shots/book-order, or SHOTS_DIR)
  */
@@ -114,7 +118,7 @@ const reading = (p) => p.evaluate(() => [...[...document.querySelectorAll('.lib-
         const t = U.today();
         const mk = async (nid, title, shift, added) => {
           const wirds = b.wirds.map((w, i) => Object.assign({}, w, { start: U.addDays(t, i + shift), due: U.addDays(t, i + shift) }));
-          await D.set(`books/${nid}`, Object.assign({}, b, { title, wirds, addedAt: added }));
+          await D.set(`books/${nid}`, Object.assign({}, b, { title, wirds, addedAt: added }, shift < 0 ? { cover: null } : {}));
         };
         await mk('bk2orderx', 'كتاب تاني', 3, new Date(Date.now() + 1000).toISOString());
         await mk('bk3orderx', 'كتاب تالت', -4, new Date(Date.now() + 2000).toISOString());
@@ -424,6 +428,181 @@ const reading = (p) => p.evaluate(() => [...[...document.querySelectorAll('.lib-
       }
       await a.setViewportSize(VPT.viewport);
       return grid ? 'grid too' : 'no grid at 1280';
+    });
+
+    /* ---- the two looks (owner's picks, 2026-12-11) ---- */
+    const look = () => a.evaluate(() => {
+      const box = document.querySelector('.lib-now .rcards');
+      return { rows: box.classList.contains('rc-rows'), grid: box.classList.contains('rc-grids'), kept: window.A.U.store.get('libView', ''), on: (document.querySelector('[data-act="lib-look"].on') || {}).dataset?.v };
+    });
+    await step('«ج» rows by default: cover, title, the pill or the portion, the ٪ ring, the reader; a tap opens the book', async () => {
+      await a.evaluate(() => window.A.U.store.del('libView'));
+      await books0();
+      const l = await look();
+      assert(l.rows && !l.grid && l.on === 'row', 'not rows by default: ' + JSON.stringify(l));
+      // the switch sits beside «رتّب» in the heading
+      const head = await a.evaluate(() => { const h = document.querySelector('.lib-now h2'); const o = h.querySelector('.lib-order').getBoundingClientRect(); const s = h.querySelector('.lib-look').getBoundingClientRect(); return { both: !!h.querySelector('.lib-tools .lib-order + .lib-look'), dy: Math.abs((o.top + o.bottom) / 2 - (s.top + s.bottom) / 2), n: h.querySelectorAll('.lib-look button').length }; });
+      assert(head.both && head.dy < 3 && head.n === 2, 'the switch beside «رتّب»: ' + JSON.stringify(head));
+      // somebody reads the late book (a made-up cover) right now: their face on its cover, their name in the card's label
+      await s.evaluate((b) => window.A.D.presence({ b, p: 3 }), B3);
+      await until(a, 'the reader on the cover', (id) => !!document.querySelector(`.lib-now .rcard[data-go="book-${id}"] .rr-cv .rl-face .av`), B3, 15000);
+      const face = await a.evaluate((id) => document.querySelector(`.lib-now .rcard[data-go="book-${id}"]`).getAttribute('aria-label'), B3);
+      assert(/⁨?سارة⁩? في القراية/.test(face), 'the reader in the label: ' + face);
+      const r = await a.evaluate(() => {
+        const { S, D } = window.A;
+        const cards = [...document.querySelectorAll('.lib-now .rcards > .rcard.rc-row')];
+        return cards.map((c) => {
+          const id = c.dataset.go.slice(5);
+          const t = c.querySelector('.t-title');
+          const ring = c.querySelector('.rc-p .ring');
+          const r = c.getBoundingClientRect();
+          return { id, cover: !!c.querySelector('.rr-cv .cover'), title: t && t.textContent === S.books.get(id).title, one: t && getComputedStyle(t).whiteSpace === 'nowrap', w: c.querySelector('.rc-w').textContent.trim(), late: !!c.querySelector('.rc-w .rc-due.late'), pct: ring ? ring.textContent.trim() : '', h: Math.round(r.height), lip: getComputedStyle(c).boxShadow, label: c.getAttribute('aria-label') };
+        });
+      });
+      assert(r.length === 4 && r.every((x) => x.cover && x.title && x.one && /٪$/.test(x.pct) && x.h >= 48 && x.h <= 76 && /rgb/.test(x.lip)), 'rows: ' + JSON.stringify(r));
+      const late = r.filter((x) => x.late);
+      assert(late.length >= 1 && late.every((x) => /^متأخر /.test(x.w)), 'the «متأخر» pill: ' + JSON.stringify(r.map((x) => x.w)));
+      assert(r.filter((x) => !x.late).every((x) => /^الورد |^النهارده$/.test(x.w)), 'the portion: ' + JSON.stringify(r.map((x) => x.w)));
+      assert(r.every((x) => x.label.includes(x.pct) && x.label.length > 10), 'labels: ' + JSON.stringify(r.map((x) => x.label)));
+      // a tap opens the book page, whose back pill goes back to «كتبنا»
+      await a.click(`.lib-now .rcard[data-go="book-${r[1].id}"]`);
+      await until(a, 'the book page', (id) => window.A.V.state.route === 'book-' + id && !!document.querySelector('.bp-bar .back'), r[1].id);
+      const back = await a.evaluate(() => document.querySelector('.bp-bar .back').textContent.trim());
+      assert(/كتبنا/.test(back), 'the back pill: ' + back);
+      await pic(a, '9-rows');
+      return r.map((x) => x.w + ' ' + x.pct).join(' | ');
+    });
+
+    await step('«أ» a grid of covers, 3 a row: the tag on the cover never covers a made-up cover\'s title; the switch is kept after a reload', async () => {
+      await books0();
+      await a.click('[data-act="lib-look"][data-v="grid"]');
+      await until(a, 'the grid', () => !!document.querySelector('.lib-now .rcards.rc-grids > .rcard.rc-tile'));
+      let l = await look();
+      assert(l.grid && l.kept === 'grid' && l.on === 'grid', 'grid: ' + JSON.stringify(l));
+      const g = await a.evaluate(() => {
+        const ts = [...document.querySelectorAll('.lib-now .rcards > .rcard.rc-tile')].map((c) => {
+          const r = c.getBoundingClientRect();
+          const tag = c.querySelector('.rt-tag');
+          const gt = c.querySelector('.rt-cv .cover.gen b');
+          const hit = (el) => { if (!el || !gt) return false; const a = el.getBoundingClientRect(), b = gt.getBoundingClientRect(); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; };
+          const over = hit(tag) || hit(c.querySelector('.rl-face'));
+          return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), tag: tag ? tag.textContent : '', cut: tag ? tag.scrollWidth > tag.clientWidth + 1 : false, gen: !!gt, over, meta: (c.querySelector('.rt-m') || {}).textContent, bar: !!c.querySelector(':scope > .bar'), title: !!c.querySelector(':scope > .t-title') };
+        });
+        return { ts, cols: getComputedStyle(document.querySelector('.lib-now .rcards')).gridTemplateColumns.split(' ').length };
+      });
+      const t = g.ts;
+      assert(g.cols === 3 && t[0].y === t[1].y && t[1].y === t[2].y && t[3].y > t[0].y, '3 a row: ' + JSON.stringify(g));
+      assert(t.every((x) => x.bar && x.title && /٪/.test(x.meta) && /الورد|النهارده/.test(x.meta)), 'tile facts: ' + JSON.stringify(t));
+      const tagged = t.filter((x) => /متأخر/.test(x.tag));
+      assert(tagged.length >= 1 && tagged.every((x) => !x.cut), 'the «متأخر» tag: ' + JSON.stringify(t));
+      assert(t.some((x) => x.gen && x.tag) && t.every((x) => !x.over), 'a tag or a face covers a made-up cover\'s title: ' + JSON.stringify(t));
+      assert(await a.$('.lib-now .rc-tile .rt-cv:has(.cover.gen) .rl-face'), 'no reader on the made-up cover to check');
+      await pic(a, '10-grid');
+      // kept per phone: after a reload still the grid
+      await a.reload({ waitUntil: 'load' });
+      await a.waitForSelector('.shell #screen', { timeout: 20000 });
+      await a.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
+      await books0();
+      l = await look();
+      assert(l.grid && l.kept === 'grid', 'not kept after a reload: ' + JSON.stringify(l));
+      // only «بنقرأ دلوقتي» changes: the other sections keep their rows
+      const others = await a.evaluate(() => [...document.querySelectorAll('.books .lib-sec:not(.lib-now) .rcard')].every((c) => !c.classList.contains('rc-tile')));
+      assert(others, 'another section turned into tiles');
+      // a tap on a tile opens its book
+      const c = await cards();
+      await a.click(`.lib-now .rcard[data-go="book-${c[2].id}"]`);
+      await until(a, 'the book from a tile', (id) => window.A.V.state.route === 'book-' + id, c[2].id);
+      return t.map((x) => x.tag || '-').join(',');
+    });
+
+    await step('Drag in the grid: a touch hold moves a tile across a row and down; a mouse too', async () => {
+      await books0();
+      let c = await cards();
+      const before = c.map((x) => x.id);
+      // the first tile onto the third place (same row)
+      await touch('touchStart', [{ x: c[0].x, y: c[0].y }]);
+      await T(560);
+      assert(await lifted(), 'a tile did not lift');
+      for (let i = 1; i <= 10; i++) {
+        await touch('touchMove', [{ x: Math.round(c[0].x + ((c[2].x - c[0].x) * i) / 10), y: c[0].y }]);
+        await T(30);
+      }
+      const moved = await a.evaluate(() => [...document.querySelectorAll('.lib-now .rcards > .rcard:not(.bo-lift)')].map((x) => x.style.translate).filter((t) => t && !/^0px 0px$|^0px$/.test(t)).length);
+      await touch('touchEnd', []);
+      let want = [before[1], before[2], before[0], before[3]];
+      await until(a, 'the grid order saved', (w) => ((window.A.S.priv || {}).bookOrder || []).slice(0, 4).join(',') === w, want.join(','));
+      assert(moved === 2, 'the two tiles it passed did not slide: ' + moved);
+      await T(400);
+      assert((await a.evaluate(() => window.A.V.state.route)) === 'books', 'the lift opened the book');
+      assert((await reading(a)).join(',') === want.join(','), 'the grid after the drop: ' + (await reading(a)).join(','));
+      // the last tile (second row) up to the first place with a mouse
+      c = await cards();
+      await a.mouse.move(c[3].x, c[3].y);
+      await a.mouse.down();
+      await a.mouse.move(c[0].x, c[0].y, { steps: 14 });
+      await a.mouse.up();
+      want = [c[3].id, c[0].id, c[1].id, c[2].id];
+      await until(a, 'the mouse grid order saved', (w) => ((window.A.S.priv || {}).bookOrder || []).slice(0, 4).join(',') === w, want.join(','));
+      await T(400);
+      assert((await reading(a)).join(',') === want.join(','), 'the grid after the mouse: ' + (await reading(a)).join(','));
+      assert(await a.evaluate(() => [...document.querySelectorAll('.lib-now .rcards > .rcard')].every((x) => !x.style.translate)), 'a slide offset stayed');
+      return want.join(',');
+    });
+
+    await step('Both looks at 360px and in dark; English and فصحى labels', async () => {
+      await a.setViewportSize({ width: 360, height: 760 });
+      const fit = async (v) => {
+        await a.evaluate((v) => window.A.U.store.set('libView', v), v);
+        await books0();
+        return a.evaluate(() => {
+          const sw = document.scrollingElement.scrollWidth <= innerWidth + 1;
+          const h = document.querySelector('.lib-now h2').getBoundingClientRect();
+          const tools = document.querySelector('.lib-now .lib-tools').getBoundingClientRect();
+          const cards = [...document.querySelectorAll('.lib-now .rcards > .rcard')];
+          const inside = cards.every((c) => { const r = c.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; });
+          const pills = [...document.querySelectorAll('.lib-now .rc-due, .lib-now .rt-tag')].every((x) => x.scrollWidth <= x.clientWidth + 1);
+          const rings = [...document.querySelectorAll('.lib-now .rc-row .rc-p')].every((x) => { const r = x.getBoundingClientRect(); const c = x.closest('.rcard').getBoundingClientRect(); return r.left >= c.left && r.right <= c.right; });
+          return { sw, oneRow: h.height < 56 && tools.left >= h.left - 1, inside, pills, rings };
+        });
+      };
+      for (const v of ['row', 'grid']) {
+        const m = await fit(v);
+        assert(m.sw && m.oneRow && m.inside && m.pills && m.rings, `${v} at 360: ` + JSON.stringify(m));
+        await pic(a, `11-${v}-360`);
+      }
+      await a.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
+      await a.setViewportSize(VPT.viewport);
+      for (const v of ['row', 'grid']) {
+        await a.evaluate((v) => window.A.U.store.set('libView', v), v);
+        await books0();
+        const edge = await a.evaluate(() => getComputedStyle(document.querySelector('.lib-now .rcards > .rcard')).borderTopColor);
+        assert(!/rgba?\(0, 0, 0, 0\)/.test(edge), 'no edge in dark: ' + edge);
+        await pic(a, `12-${v}-dark`);
+      }
+      await a.evaluate(() => (document.documentElement.dataset.theme = 'light'));
+      const labels = {};
+      for (const [lang, row, grid, re] of [['en', 'One row a book', 'Grid of covers', /^(Portion \d+|Today|\d+ portions? behind)$/], ['ar', 'سطر لكل كتاب', 'شبكة أغلفة', /^(الورد |اليوم$|متأخر بـ)/]]) {
+        await a.evaluate((l) => window.A.L.set(l), lang);
+        await a.evaluate(() => window.A.U.store.set('libView', 'row'));
+        await books0();
+        const m = await a.evaluate(() => ({ seg: [...document.querySelectorAll('[data-act="lib-look"]')].map((b) => b.getAttribute('aria-label')), group: document.querySelector('.lib-look').getAttribute('aria-label'), w: [...document.querySelectorAll('.lib-now .rc-row .rc-w')].map((x) => x.textContent.trim()), pct: [...document.querySelectorAll('.lib-now .rc-row .rc-p')].map((x) => x.textContent.trim()) }));
+        assert(m.seg[0] === row && m.seg[1] === grid && m.group, `${lang} switch: ` + JSON.stringify(m));
+        assert(m.w.every((x) => re.test(x)), `${lang} rows: ` + JSON.stringify(m.w));
+        assert(m.pct.every((x) => (lang === 'en' ? /^\d+%$/ : /٪$/).test(x)), `${lang} ٪: ` + JSON.stringify(m.pct));
+        await pic(a, `13-rows-${lang}`);
+        labels[lang] = m.w.join(' / ');
+        // the grid's tags whole at 360 (English says «3 behind» there)
+        await a.setViewportSize({ width: 360, height: 760 });
+        await a.evaluate(() => window.A.U.store.set('libView', 'grid'));
+        await books0();
+        const tags = await a.evaluate(() => [...document.querySelectorAll('.lib-now .rt-tag')].map((x) => [x.textContent, x.scrollWidth <= x.clientWidth + 1]));
+        assert(tags.length && tags.every((x) => x[1]), `${lang} grid tags at 360: ` + JSON.stringify(tags));
+        await pic(a, `13-grid-${lang}-360`);
+        await a.setViewportSize(VPT.viewport);
+      }
+      await a.evaluate(() => window.A.L.set('eg'));
+      await a.evaluate(() => window.A.U.store.set('libView', 'row'));
+      return JSON.stringify(labels);
     });
 
     await step('The sheet in dark', async () => {

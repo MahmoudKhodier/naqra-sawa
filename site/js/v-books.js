@@ -53,9 +53,18 @@
     // it holds the books I read with the circle («اقرا معاهم»), the others wait in «كتب تانية في الحلقة» under it
     const by = (st) => (st === 'reading' && V.orderBooks ? V.orderBooks : (x) => x)(all.filter((b) => (b.status || 'reading') === st && (st !== 'reading' || G.reads(b))));
     const others = all.filter(isOther);
-    // now: «بنقرأ دلوقتي», whose cards a hold and drag reorders (2+ books; «رتّب كتبك» by hold and drag, below)
+    // now: «بنقرأ دلوقتي», whose cards a hold and drag reorders (2+ books; «رتّب كتبك» by hold and drag, below), in
+    // the look picked on this phone (books-looks, owner's picks 2026-12-11): «ج» a slim row a book (the default) or
+    // «أ» a grid of covers, 3 a row (U.store `libView` = 'row' | 'grid'; one book is always a row)
+    const nowList = by('reading');
+    const look = nowList.length > 1 && U.store.get('libView', 'row') === 'grid' ? 'grid' : 'row';
     const sec = (title, list, empty, rows, extra = '', now = false) =>
-      `<section class="lib-sec${now ? ' lib-now' : ''}"><h2>${title}${list.length > 1 ? ` <small class="cnt">${L.num(list.length)}</small>` : ''}${extra}</h2>${list.length ? `<div class="rcards"${now && list.length > 1 && D.canWrite() ? ' data-bo-drag' : ''}>${list.map((b) => (rows ? rcard(b, true) : tile(b))).join('')}</div>` : empty}</section>`;
+      `<section class="lib-sec${now ? ' lib-now' : ''}"><h2>${title}${list.length > 1 ? ` <small class="cnt">${L.num(list.length)}</small>` : ''}${extra}</h2>${list.length ? `<div class="rcards${now ? ` rc-${look}s` : ''}"${now && list.length > 1 && D.canWrite() ? ' data-bo-drag' : ''}>${list.map((b) => (now ? nowCard(b, look) : rows ? rcard(b, true) : tile(b))).join('')}</div>` : empty}</section>`;
+    // «رتّب» and the look's two-way switch «☰ / ▦» beside the heading (2+ books)
+    const lookL = L('شكل الكتب', 'Layout', 'شكل الكتب');
+    const lookSeg = nowList.length > 1 ? `<span class="seg lib-look" role="group" aria-label="${lookL}">${[['row', 'list', L('سطر لكل كتاب', 'One row a book', 'سطر لكل كتاب')], ['grid', 'tiles', L('شبكة أغلفة', 'Grid of covers', 'شبكة أغلفة')]]
+      .map(([v, ic, t]) => `<button type="button" class="${look === v ? 'on' : ''}" data-act="lib-look" data-v="${v}" aria-pressed="${look === v}" aria-label="${t}" title="${t}">${icon(ic)}</button>`).join('')}</span>` : '';
+    const orderBtn = V.homeBooks && V.homeBooks().length > 1 ? `<button type="button" class="pill lib-order" data-act="book-order">${icon('sort')}<span>${L('رتّب', 'Order', 'رتّب')}</span></button>` : '';
     // nothing being read and nothing to join: a card the size of a book's, a dashed cover with a book glyph, that
     // opens the add sheet (the empty page was a heading, a grey line and blank). A book, not «＋»: the blue button
     // beside it is the one add sign (shelf-r6-5)
@@ -74,7 +83,7 @@
       <header class="page-head lib-head"><h1>${L('كتبنا', 'Our books')}</h1>${search}
         ${D.canWrite() ? `<button class="btn lib-add${quiet ? ' quiet' : ''}" data-act="add-book" aria-label="${addL}" title="${addL}">${icon('plus')}<span class="lib-add-w">${L('ضيف', 'Add', 'أضف')}</span></button>` : ''}</header>
       ${q ? libFound(all, q) : `${/* nothing being read in the circle: no «بنقرأ دلوقتي» over «ضيف أول كتاب», the card takes its place
-        (shelf-r4-3) */ ''}${!by('reading').length && !others.length ? `<section class="lib-sec lib-none-now">${noneNow}</section>` : sec(L('بنقرأ دلوقتي', 'Reading now', 'نقرأ الآن'), by('reading'), noneNow, true, V.homeBooks && V.homeBooks().length > 1 ? `<button type="button" class="pill lib-order" data-act="book-order">${icon('sort')}<span>${L('رتّب', 'Order', 'رتّب')}</span></button>` : '', true)}
+        (shelf-r4-3) */ ''}${!by('reading').length && !others.length ? `<section class="lib-sec lib-none-now">${noneNow}</section>` : sec(L('بنقرأ دلوقتي', 'Reading now', 'نقرأ الآن'), nowList, noneNow, true, orderBtn || lookSeg ? `<span class="lib-tools">${orderBtn}${lookSeg}</span>` : '', true)}
       ${others.length ? othersSec(others) : ''}
       ${by('planned').length ? sec(L('الجاي', 'Up next', 'التالي'), by('planned'), '') : ''}
       ${by('done').length ? sec(L('خلّصناها', 'Finished together', 'أنهيناها'), by('done'), '') : ''}
@@ -432,6 +441,72 @@
     U.store.set('libOthers', a.getAttribute('aria-expanded') === 'true' ? '0' : '1');
     V.render(); // in place (V.patch keeps the page's scroll)
   };
+
+  V.actions['lib-look'] = (a) => {
+    U.store.set('libView', a.dataset.v === 'grid' ? 'grid' : 'row');
+    V.render(); // in place (V.patch keeps the page's scroll)
+  };
+
+  /* What a book I'm reading says (the same words on the full card, the row and the grid's tile): my portion and when
+     it is due, how far I am, who is in it right now. */
+  function nowInfo(b) {
+    const pct = bookPct(b);
+    const w = G.myCurrent(b);
+    const ws = G.wirds(b);
+    const st = w ? G.wirdStatus(b, w) : '';
+    // late in portions, as on «اليوم» («متأخر ٩ أوراد»), not days since my current one was due
+    const nLate = st === 'late' ? G.behind(b).late.length : 0;
+    const dd = w ? U.diffDays(U.today(), w.due) : 0;
+    const when = !w ? '' : nLate ? L(`متأخر ${L.count(nLate, 'wird')}`, `${nLate} portion${nLate > 1 ? 's' : ''} behind`, `متأخر بـ${L.count(nLate, 'wird')}`)
+      : dd === 0 ? L('النهارده', 'Today', 'اليوم') : dd === 1 ? L('بكرة', 'Tomorrow', 'غدًا') : dd < 0 ? '' : L.due(w.due);
+    const cls = !when ? '' : st === 'late' ? 'late' : dd === 0 ? 'now' : '';
+    // the grid's tag on a narrow cover: English says it shorter («3 behind»)
+    const tag = nLate && !L.isAr() ? `${nLate} behind` : when;
+    const portion = w ? L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`, `الورد ${L.num(w.n)}`) : '';
+    // where I am when no portion waits: every portion done, or no plan yet
+    const state = ws.length ? (w ? '' : L('خلّصت الأوراد', 'All portions done', 'أنهيت الأوراد')) : L('لسه مفيش خطة', 'No plan yet', 'لا خطة بعد');
+    const pctT = `${L.num(Math.round(pct * 100))}${L.isAr() ? '٪' : '%'}`;
+    // books-r3-1: no ٪ for a book with no plan that nobody here read yet
+    const showPct = !!ws.length || pct > 0;
+    const readers = D.readingNow(b.id);
+    const who = readers.length === 1 ? D.name(readers[0].uid) : '';
+    const live = !readers.length ? '' : who ? L(`⁨${who}⁩ في القراية`, `${who} is reading`, `⁨${who}⁩ في القراءة`)
+      : L(`${L.num(readers.length)} في القراية`, `${readers.length} reading`, `${L.num(readers.length)} في القراءة`);
+    // the whole card said in one line for a screen reader (the row and the tile show only part of it)
+    const label = [b.title, [portion, when].filter(Boolean).join(' ') || state, showPct ? pctT : '', live].filter(Boolean).join(L('، ', ', '));
+    return { pct, w, ws, st, nLate, dd, when, tag, cls, portion, state, pctT, showPct, readers, live, label };
+  }
+  // the first reader's face on the cover's corner with a green dot (+N when more); who it is is in the card's label
+  const liveFace = (x) => {
+    const rs = x.readers;
+    if (!rs.length) return '';
+    return `<span class="rl-face" title="${esc(x.live)}">${D.avatar(rs[0].uid, 'xs')}<i class="tl-dot"></i>${rs.length > 1 ? `<b>+${L.num(rs.length - 1)}</b>` : ''}</span>`;
+  };
+  const nowCard = (b, look) => (look === 'grid' ? gridCard(b) : rowCard(b));
+  /* «ج» (owner's pick, 2026-12-11): one slim edged row a book with the lip — a small cover (the first reader's face on
+     its corner), the title on one line, «النهارده» / «متأخر …» as a pill or else my portion's number, and a ٪ ring. */
+  function rowCard(b) {
+    const x = nowInfo(b);
+    const fact = x.cls ? `<span class="due rc-due ${x.cls}">${x.when}</span>` : `<span>${x.portion || x.state}</span>`;
+    return `<button class="rcard rc-row" data-go="book-${esc(b.id)}" aria-label="${esc(x.label)}">
+      <span class="rr-cv">${V.cover(b, 'xs')}${liveFace(x)}</span>
+      <span class="rc-b"><b class="t-title" dir="auto">${esc(b.title)}</b></span>
+      <small class="rc-w">${fact}</small>
+      ${x.showPct ? `<span class="rc-p">${V.ring(x.pct, `<small>${x.pctT}</small>`, x.pct >= 1 ? 'jade' : 'lapis', 40)}</span>` : ''}
+    </button>`;
+  }
+  /* «أ» (owner's pick): a grid of covers, 3 a row — «النهارده» / «متأخر …» on the cover's foot (half over its edge, so
+     it never covers a made-up cover's title, which sits from the top), the first reader on its top corner; under it
+     the title, my portion and ٪, and a thin bar. */
+  function gridCard(b) {
+    const x = nowInfo(b);
+    return `<button class="rcard rc-tile" data-go="book-${esc(b.id)}" aria-label="${esc(x.label)}">
+      <span class="rt-cv">${V.cover(b, '')}${x.cls ? `<span class="rt-tag due ${x.cls}">${x.tag}</span>` : ''}${liveFace(x)}</span>
+      <b class="t-title" dir="auto">${esc(b.title)}</b>
+      <span class="rt-m"><small class="rc-w">${x.portion || x.state}</small>${x.showPct ? `<small class="rt-pc">${x.pctT}</small>` : ''}</span>
+      ${x.showPct ? V.bar(x.pct, x.pct >= 1 ? 'jade' : 'lapis') : ''}
+    </button>`;
+  }
 
   /* A book being read: cover, title, my current portion and progress. Under «بنقرأ دلوقتي» no author (it is on the
      book page, shelf-r4-2); a search result keeps it (it may be what matched). */

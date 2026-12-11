@@ -6615,6 +6615,63 @@ html.bo-dragging, html.bo-dragging * { -webkit-user-select: none; user-select: n
    busiest day's word («السبت») is a step under the numbers (an Arabic word in the display face read heavier) */
 .mst-n.best { background: var(--card); }
 .mst-n[data-k="wday"] > b { font-size: 1rem; }
+/* ==== books-looks (owner's picks, 2026-12-11; mock-ups .ui-climb/notes60/looks) ==== */
+/* «كتبنا» → «بنقرأ دلوقتي»: «رتّب» and the look's switch «☰ / ▦» (a segmented pill) at the heading's far end */
+.lib-sec h2 .lib-tools { margin-inline-start: auto; align-self: center; display: flex; align-items: center; gap: 8px; }
+.lib-sec h2 .lib-tools .lib-order { margin-inline-start: 0; }
+.lib-look { flex: none; }
+.lib-look button { display: grid; place-items: center; width: 40px; min-height: 38px; padding: 0; }
+.lib-look button .ic { width: 19px; height: 19px; }
+.lib-look button.on { color: var(--lapis); }
+/* «ج»: one slim edged row a book with the lip (no shadow: lifted only while dragged) — a small cover with the first
+   reader's face on its corner, the title on one line, the pill or the portion, the ٪ ring */
+.books .lib-now .rcards.rc-rows { gap: 6px; }
+.books .lib-now .rcards > .rcard.rc-row { align-items: center; gap: 10px; min-height: 60px; padding: 6px; padding-inline: 8px 10px; border-radius: 14px; box-shadow: var(--lip); }
+.rc-row .rr-cv { position: relative; flex: none; display: block; }
+.rc-row .rr-cv .cover { display: block; width: 32px; box-shadow: 0 1px 0 var(--line); }
+.books .lib-now .rcards > .rcard.rc-row .rc-b { flex: 1; min-width: 0; }
+.books .lib-now .rcards > .rcard.rc-row .rc-b .t-title { display: block; font-size: 15px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0; }
+.rc-row > .rc-w { flex: none; display: flex; align-items: center; color: var(--ink2); font: 600 13px/1.2 var(--f-ui); white-space: nowrap; }
+.rc-row > .rc-w > * { flex: none; }
+.rc-row > .rc-p { flex: none; display: flex; }
+.rc-row .ring .rg-bg { stroke: var(--line); }
+.rc-row .ring .rg-in small { font: 700 11px/1 var(--f-ui); color: var(--ink); white-space: nowrap; letter-spacing: -.02em; }
+/* the reader on the cover: a small face with the green dot (+N), its edge the card's colour */
+.rl-face { position: absolute; display: inline-flex; align-items: center; pointer-events: none; }
+.rl-face .av { box-shadow: 0 0 0 2px var(--card); }
+.rl-face .tl-dot { position: absolute; inset-block-end: -2px; inset-inline-start: -2px; width: 8px; height: 8px; border-radius: 50%; background: var(--jade); box-shadow: 0 0 0 2px var(--card); }
+.rl-face b { margin-inline-start: -3px; padding: 0 4px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); font: 700 10px/14px var(--f-ui); color: var(--ink2); }
+.rc-row .rl-face { inset-block-end: -4px; inset-inline-end: -9px; }
+.rc-row .rl-face .av { width: 18px; height: 18px; font-size: 10px; }
+/* «أ»: a grid of covers, 3 a row (more on a wide screen) */
+.books .lib-now .rcards.rc-grids { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 600px) { .books .lib-now .rcards.rc-grids { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
+.books .lib-now .rcards > .rcard.rc-tile { flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; padding: 6px 6px 9px; border-radius: 14px; box-shadow: var(--lip); }
+.rc-tile .rt-cv { position: relative; display: block; margin-bottom: 9px; }
+.rc-tile .rt-cv .cover { display: block; width: 100%; border-radius: 4px 8px 8px 4px; box-shadow: 0 1px 0 var(--line); }
+/* «النهارده» / «متأخر …» on the cover's foot, half over its edge: a made-up cover's title is at its top and middle,
+   so the tag never covers it (the mock-up's tag on the top corner did) */
+.rc-tile .rt-tag { position: absolute; inset-block-end: -10px; inset-inline: -3px; width: fit-content; max-width: calc(100% + 6px); margin-inline: auto; padding: 1px 6px; border-radius: 99px; border: 1px solid var(--line); background: var(--card2); color: var(--ink2); font: 600 11px/1.5 var(--f-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 0 0 2px var(--card); }
+.rc-tile .rt-tag.now { background: var(--gold-s); border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); color: var(--gold-t); }
+.rc-tile .rt-tag.late { background: var(--rubric-s); border-color: color-mix(in srgb, var(--rubric) 50%, var(--line)); color: var(--rubric-t); }
+.rc-tile .rl-face { inset-block-start: 5px; inset-inline-end: 5px; }
+.rc-tile .rl-face .av { width: 22px; height: 22px; font-size: 12px; }
+/* a made-up cover's title starts under the reader's face (the face covered its first word) */
+.rc-tile .rt-cv:has(> .rl-face) > .cover.gen { padding-top: 30px; }
+.rc-tile > .t-title { display: block; padding-inline: 2px; font: 700 13.5px/1.4 var(--f-book); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc-tile .rt-m { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; min-width: 0; padding-inline: 2px; }
+.rc-tile .rt-m .rc-w { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink2); font: 600 12px/1.3 var(--f-ui); }
+.rc-tile .rt-pc { flex: none; color: var(--ink3); font: 600 11.5px/1.3 var(--f-ui); }
+.rc-tile > .bar { flex: none; height: 5px; min-width: 0; margin-inline: 2px; }
+/* dark: the rows and tiles keep the reading cards' lapis-tinted surface and edge, with the lip only */
+:root[data-theme="dark"] .books .lib-now .rcards > .rcard:is(.rc-row, .rc-tile):not(:active) { box-shadow: 0 2px 0 color-mix(in srgb, var(--lapis) 30%, #3a4052); }
+:root[data-theme="dark"] .rc-tile > .bar { background: var(--line); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink3) 30%, var(--line)); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .books .lib-now .rcards > .rcard:is(.rc-row, .rc-tile):not(:active) { box-shadow: 0 2px 0 color-mix(in srgb, var(--lapis) 30%, #3a4052); }
+  :root:not([data-theme="light"]) .rc-tile > .bar { background: var(--line); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink3) 30%, var(--line)); }
+}
+/* the lifted row or tile keeps the lifted shadow over the lip (the rules above are stronger than the drag's) */
+.books .lib-now .rcards.bo-on > .rcard.bo-lift:is(.rc-row, .rc-tile) { box-shadow: var(--lip), var(--shadow-lg); }
 </style>
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="ink.css">
