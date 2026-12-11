@@ -4122,7 +4122,12 @@
       if (backElsewhere()) return;
       // more than 2 pages past where I was, with no page counted and no place moved by hand this session (a jump the
       // book opened at, a look)
-      if (!acted() && p > Math.max(st.base || 0, (old && old.p) || 0) + 2) return;
+      const was = Math.max(st.base || 0, (old && old.p) || 0);
+      if (!acted() && p > was + 2) return;
+      // and before where I was, with no page counted and no place moved by hand this session: a page opened from a
+      // note, the notebook, the contents or a picture, a look back (walks 60, B1: «كمّل» went back from 5 to 3).
+      // Not even a page: the line a third down on the page before mine is already put on mine above
+      if (!acted() && p < was) return;
       // a place put by hand (here or on another phone) stays unless I read or moved it myself here after it was put
       // (the same test as flush's)
       if (old && (old.manual || old.hand) && old.p !== p && !acted(old)) return;
