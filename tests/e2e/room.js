@@ -6,6 +6,8 @@
  * kind chips, and a slimmer frame round the chat stream (its edge stays). Every touch area stays 44px.
  * notes61 (same day): the book page's «الملاحظات» and «الصور» tabs take the news filters' sizes (search box, «＋», kind
  * chips, menu pills); measured from the tabs to the first note / picture.
+ * notes62 «chips30» (same day, a mock-up): the kind chips of the news and «الملاحظات» and the menu pills of «الملاحظات»
+ * and «الصور» at 30px; .chip keeps its 34px elsewhere; the chosen chip, dots and counts stay.
  *
  * Measures the content area at 390×844 and 360×740 (printed as JSON lines «METRIC …»), checks the sizes, the 44px
  * areas, no sideways overflow, the tab bar on every tab and as the wide screen's sticky rail, and that the shared
@@ -101,11 +103,36 @@ const measure = (p) =>
       o.content = o.msgs && o.msgs.h;
     }
     if (document.querySelector('.seg-news')) {
-      Object.assign(o, { fbar: r('.news-bar'), q: r('.news-bar .fbar-q'), who: r('.news-bar .fbar-pick'), chips: r('.news-bar > .kfs'), list: r('#news-list') });
+      Object.assign(o, { fbar: r('.news-bar'), q: r('.news-bar .fbar-q'), who: r('.news-bar .fbar-pick'), chips: r('.news-bar > .kfs'), chip: r('.news-bar > .kfs .chip'), list: r('#news-list') });
       o.content = o.list && nav ? nav.top - o.list.top : null;
     }
     return o;
   });
+
+/* chips30: the slimmer kind chips keep their look: an edge, the chosen one lit in lapis, a 9px dot on the kinds, the
+   counts, the words on one line inside the chip */
+const chipLook = (p, bar) =>
+  p.evaluate((bar) => {
+    const cs = [...document.querySelectorAll(`${bar} > .kfs .chip`)];
+    if (!cs.length) return { ok: false, why: 'no chips' };
+    const on = cs.find((c) => c.classList.contains('on'));
+    if (!on) return { ok: false, why: 'no chosen chip' };
+    const s = getComputedStyle(on);
+    if (s.backgroundColor === getComputedStyle(cs.find((c) => c !== on) || on).backgroundColor) return { ok: false, why: 'the chosen chip looks like the others' };
+    if (cs.some((c) => parseFloat(getComputedStyle(c).borderTopWidth) < 1)) return { ok: false, why: 'an edge went' };
+    const dots = cs.filter((c) => c.matches('[data-kf]:not([data-kf=""]):not([data-kf="all"])')).map((c) => getComputedStyle(c, '::before').width);
+    if (!dots.length || dots.some((w) => w !== '9px')) return { ok: false, why: 'dots ' + dots.join('/') };
+    if (!cs.every((c) => c.querySelector('small'))) return { ok: false, why: 'a count went' };
+    // the words' drawn line box (a Range over the chip's text) stays inside the chip's edge
+    const tall = cs.filter((c) => {
+      const b = c.getBoundingClientRect(), rg = document.createRange();
+      rg.selectNodeContents(c);
+      const t = rg.getBoundingClientRect();
+      return t.top < b.top - 0.5 || t.bottom > b.bottom + 0.5;
+    }).map((c) => c.textContent.trim());
+    if (tall.length) return { ok: false, why: 'words spill: ' + tall.join(', ') };
+    return { ok: true };
+  }, bar);
 
 /* Every element of `sel` wholly on screen answers taps over a 44px run up and down through its middle and across it
    (its own box or a transparent ::after, which may reach further one way than the other), never taken by a neighbour.
@@ -270,6 +297,10 @@ const tapAreas = (p, sel, min = 44) =>
               assert(m.nav.top - m.card.bottom <= 14, `a band of ${m.nav.top - m.card.bottom}px between the card and the tab bar`);
             } else {
               assert(m.q.h <= 40 && m.who.h <= 40, `search ${m.q.h}px, person ${m.who.h}px`);
+              // chips30: 30px kind chips in a 44px row (7px above and under them for their touch areas)
+              assert(m.chip && m.chip.h === 30 && m.chips.h === 44, `news kind chips ${m.chip && m.chip.h}px in a ${m.chips && m.chips.h}px row`);
+              const look = await chipLook(a, '.news-bar');
+              assert(look.ok, 'news chips: ' + look.why);
               // the person's name and the search placeholder are not cut to nothing
               const ok = await a.evaluate(() => {
                 const s = document.querySelector('.news-bar .fbar-pick > span');
@@ -340,13 +371,15 @@ const tapAreas = (p, sel, min = 44) =>
             if (tab === 'notes') {
               // the kind chips as the news has them (its chip row less its 7px above and under)
               const news = M[`news-${w}`] && M[`news-${w}`].chips && M[`news-${w}`].chips.h - 14;
-              assert(m.chip && m.chip.h <= 34 && (!news || m.chip.h === news), `kind chips ${m.chip && m.chip.h}px (the news' ${news}px)`);
-              assert(m.pick && m.pick.h <= 34, `notes' menu pills ${m.pick && m.pick.h}px`);
-              assert(m.gain <= 150, `notes: ${m.gain}px from the tabs to the first note`);
+              assert(m.chip && m.chip.h === 30 && (!news || m.chip.h === news), `kind chips ${m.chip && m.chip.h}px (the news' ${news}px)`);
+              assert(m.pick && m.pick.h === 30, `notes' menu pills ${m.pick && m.pick.h}px`);
+              assert(m.gain <= 142, `notes: ${m.gain}px from the tabs to the first note`);
+              const look = await chipLook(a, '.notes-bar');
+              assert(look.ok, 'notes chips: ' + look.why);
             } else {
               assert(m.add && m.add.h === 38, `«＋» ${m.add && m.add.h}px`);
-              assert(m.pick && m.pick.h <= 34, `place pill ${m.pick && m.pick.h}px`);
-              assert(m.gain <= 132, `pictures: ${m.gain}px from the tabs to the first picture`);
+              assert(m.pick && m.pick.h === 30, `place pill ${m.pick && m.pick.h}px`);
+              assert(m.gain <= 128, `pictures: ${m.gain}px from the tabs to the first picture`);
             }
             // every edge and the lip stay (owner's taste): the search box, «＋» and the pills keep a 1px+ border
             const edges = await a.evaluate((tab) => [...document.querySelectorAll(`${tab === 'notes' ? '.notes-bar' : '.ptab-bar'} :is(.fbar-q, .ptab-add, .fbar-pick, .kfs .chip)`)].map((e) => parseFloat(getComputedStyle(e).borderTopWidth)), tab);
@@ -467,6 +500,16 @@ const tapAreas = (p, sel, min = 44) =>
         return s ? { h: Math.round(s.getBoundingClientRect().height), b: Math.round(s.querySelector('button').getBoundingClientRect().height) } : null;
       });
       await pic(a, 'book-plan-390-light');
+      // chips30: the 30px chips are only the three filter bars': a chip anywhere else keeps .chip's 34px
+      const other = await a.evaluate(() => {
+        const box = document.createElement('div');
+        box.innerHTML = '<span class="chip">كتب</span><div class="chips scroll kfs"><button class="chip kf" data-kf="note">ملاحظة <small>٢</small></button></div>';
+        document.getElementById('screen').appendChild(box);
+        const hs = [...box.querySelectorAll('.chip')].map((c) => Math.round(c.getBoundingClientRect().height));
+        box.remove();
+        return hs;
+      });
+      assert(other.every((x) => x === 34), 'a chip elsewhere is ' + other.join('/') + 'px (want 34)');
       console.log('METRIC ' + JSON.stringify({ phase: PHASE, notesSearch: nq, planSegs: rc }));
       // notes61: the book notes' search box is now the news' 38px one (44px to the finger; checked in its own step)
       assert(nq != null && nq >= 38, 'the book notes\' search box is ' + nq + 'px');

@@ -6779,6 +6779,16 @@ html.bo-dragging, html.bo-dragging * { -webkit-user-select: none; user-select: n
 :is(.notes-bar, .ptab-bar) > .fbar-sub { margin-top: -1px; }
 :is(.notes-bar, .ptab-bar) > .fbar-sub .fbar-pick { min-height: 34px; padding-inline: 11px; }
 :is(.notes-bar, .ptab-bar) > .fbar-sub .fbar-pick::after { inset: -6px 0; }
+/* ---- notes62 «chips30» (a mock-up for the owner): the kind chips of the news and «الملاحظات» and the menu pills of
+   «الملاحظات» and «الصور» at 30px (was 34). Only there: .chip keeps its 34px floor everywhere else. «كل الناس» stays the
+   search box's 38px partner in its row. Edges, the chosen chip's look, the dot and count stay; every touch area 44px ---- */
+/* the chips: their ::after (.kfs .chip.kf) reaches 7px above and under; the row's 7px above and under holds it, so the
+   areas start at the search box's edge and never reach the tabs */
+:is(.news-bar, .notes-bar) > .kfs .chip { min-height: 30px; }
+/* the pills: 6px of touch above (the row gap less the 1px the row comes up, so they meet the chips' areas without
+   overlapping), 8px under (in the bar's 12px foot) */
+:is(.notes-bar, .ptab-bar) > .fbar-sub .fbar-pick { min-height: 30px; }
+:is(.notes-bar, .ptab-bar) > .fbar-sub .fbar-pick::after { inset: -7px -1px -9px; } /* (from inside its 1px edge) */
 </style>
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="ink.css">
