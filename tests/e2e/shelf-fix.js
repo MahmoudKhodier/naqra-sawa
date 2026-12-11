@@ -1438,6 +1438,66 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       assert(added.join() === ['ثلاثية مستعملة/كاتب أول', 'كتاب بشرطة/', 'كتاب بنجمة/كاتب تاني', 'كتاب بنقطة/'].sort().join() && (await count()) === n0 + 4, 'added: ' + added.join());
       return `${ui.skip} • ${added.join(', ')}`;
     });
+    await step('B11-1: a «عايز أقرأه» item holding this month as a past read (moved out of «قريته») is «قريته» once I finish with the circle that month, counted once', async () => {
+      const fin = finOf(0);
+      await book10('bk11a', 'كتاب رجع لعايز', { status: 'done' });
+      await prog10('bk11a', sara, { finished: fin });
+      await until(q, 'bk11a', () => window.A.S.prog.has('bk11a~' + window.A.S.me), null, 20000);
+      const m = await q.evaluate((f) => window.A.U.isoKey(f).slice(0, 7), fin);
+      await putItems(q, { s11a: item10('كتاب رجع لعايز', { status: 'want', finished: '', reads: [{ finished: m }] }) });
+      await shelfHas(q, sara, ['s11a']);
+      const x = await q.evaluate(() => { const { V, S } = window.A; const x = V.shelfItems(S.me).find((y) => y.id === 's11a'); return { st: x.status, f: x.finished, r: (x.reads || []).length, n: V.shelfFinishes(x).length }; });
+      assert(x.st === 'read' && x.f === m && x.r === 0 && x.n === 1, 'shown: ' + JSON.stringify(x));
+      return JSON.stringify(x);
+    });
+    await step('B11-2: saving the linked item empties on the hidden copy only what it lent: its own stars and words stay when the linked item has its own', async () => {
+      const fin = finOf(30);
+      await book10('bk11b', 'كتاب ليه رأيين', { status: 'done' });
+      await prog10('bk11b', sara, { finished: fin });
+      await until(q, 'bk11b', () => window.A.S.prog.has('bk11b~' + window.A.S.me), null, 20000);
+      await putItems(q, {
+        s11b: item10('كتاب ليه رأيين', { status: 'read', together: 'bk11b', finished: fin.slice(0, 7), rating: 5, review: 'رأيي مع الحلقة' }),
+        s11b2: item10('كتاب ليه رأيين', { status: 'read', finished: '2017-04', tags: ['novel'], pages: 210, rating: 3, review: 'رأي قديم طويل من جودريدز' }),
+      });
+      await shelfHas(q, sara, ['s11b']);
+      await q.evaluate(() => { const { V, S } = window.A; const x = V.shelfItems(S.me).find((y) => y.id === 's11b'); return V.saveShelfItem('s11b', { rating: x.rating, review: x.review, tags: x.tags, pages: x.pages }); });
+      await until(q, 'saved', () => (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).s11b || {}).pages === 210, null, 15000);
+      const cp = await stored(q, 's11b2');
+      assert(cp && cp.rating === 3 && cp.review === 'رأي قديم طويل من جودريدز' && !(cp.tags || []).length && !cp.pages, 'the copy: ' + JSON.stringify(cp));
+      const st = await stored(q, 's11b');
+      assert(st.rating === 5 && st.review === 'رأيي مع الحلقة' && (st.tags || []).join() === 'novel', 'the item: ' + JSON.stringify(st));
+      return `copy ★${cp.rating}`;
+    });
+    await step('B11-3/4: a «قريته» item linked to a book I don\'t read is mine: «شيله» is there and takes its hidden old copy with it', async () => {
+      await book10('bk11c', 'كتاب سبته وعندي نسختين');
+      await until(q, 'bk11c', () => window.A.S.books.has('bk11c'), null, 20000);
+      await putItems(q, {
+        s11c: item10('كتاب سبته وعندي نسختين', { status: 'read', together: 'bk11c', finished: '2023-05' }),
+        s11c2: item10('كتاب سبته وعندي نسختين', { status: 'read', finished: '2019-02' }),
+      });
+      await shelfHas(q, sara, ['s11c']);
+      const btns = await sheetOf(q, sara, 's11c');
+      assert(btns.includes('شيله'), 'sheet: ' + btns.join('|'));
+      await q.click('.sheet.sd-sheet [data-del]');
+      await q.waitForSelector('.sheet [data-yes]');
+      await q.click('.sheet [data-yes]');
+      await until(q, 'both gone', () => { const it = (window.A.S.shelf.get(window.A.S.me) || {}).items || {}; return !it.s11c && !it.s11c2; }, null, 15000);
+      const left = await q.evaluate(() => window.A.V.shelfItems(window.A.S.me).filter((x) => x.title === 'كتاب سبته وعندي نسختين').length);
+      assert(left === 0, 'left on the shelf: ' + left);
+      await closeSheets(q);
+      return btns.join('|');
+    });
+    await step('B11-6: a pasted line starting with a direction mark loses the mark and its bullet', async () => {
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.bulkShelf());
+      await p.waitForSelector('#bulk-text');
+      await p.selectOption('#bulk-status', 'want');
+      await p.fill('#bulk-text', '‏- كتاب بعلامة اتجاه');
+      await T(200);
+      await p.click('[data-bulk]');
+      await until(p, 'saved', () => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).some((x) => x && x.title === 'كتاب بعلامة اتجاه'), null, 15000);
+      return 'ok';
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);

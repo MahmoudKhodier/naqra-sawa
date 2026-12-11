@@ -49,9 +49,15 @@
   // `a` is a read before the month `fin` (a year alone: an earlier year)
   const before = (a, fin) => (a.length === 4 ? a < fin.slice(0, 4) : a.slice(0, 7) < fin);
   const circleFinish = (x, fin) => {
+    const atFin = (r) => r && String(r.finished || '').slice(0, 7) === fin;
+    // notes63 B11-1: an item that isn't «قريته» (moved out of it in the form, B9-6) is the circle's read now: that
+    // month leaves `reads` (it is this read) and the item is «قريته» with the circle's month
+    if (x.status !== 'read') {
+      const reads = (x.reads || []).filter((r) => !atFin(r));
+      return Object.assign(x, { status: 'read', finished: fin }, reads.length !== (x.reads || []).length ? { reads } : null);
+    }
     // notes63 B10-5: the circle's month is a past read already («قريته تاني» with an earlier month): nothing changes
-    if ((x.reads || []).some((r) => r && String(r.finished || '').slice(0, 7) === fin)) return x;
-    if (x.status !== 'read') return Object.assign(x, { status: 'read', finished: fin });
+    if ((x.reads || []).some(atFin)) return x;
     const old = finOk(x.finished) ? String(x.finished) : '';
     if (old && before(old, fin)) x.reads = [...(x.reads || []), { finished: old }];
     if (!old || before(old, fin) || old === fin.slice(0, 4)) x.finished = fin; // (the same year alone: the same read, now with its month)
@@ -108,7 +114,8 @@
     // friend's «عايز أقرأه» copy, every row), as B8-13's rows and the sheet showed it
     for (const x of items) {
       const cb = x.together && S.books.get(x.together);
-      if (cb && cb.cover) x.cover = cb.cover;
+      // notes63 B11-5: an item's own cover wins (the form of a book I left shows and keeps the one I picked)
+      if (cb && cb.cover && (x.virtual || !x.cover)) x.cover = cb.cover;
     }
     return oneCopy(items);
   };
@@ -700,7 +707,17 @@
       const items = Object.assign({}, cur.items || {});
       const base = items[realId] || {};
       items[realId] = V.clean(Object.assign({}, base, link, item, { at: base.at || U.nowIso(), updatedAt: U.nowIso() }));
-      if (lent.length) for (const c of hid) if (items[c]) items[c] = Object.assign({}, items[c], ...lent.map((k) => ({ [k]: LENT[k] })), { updatedAt: U.nowIso() });
+      /* B11-2: only what the copy really lent: tags and «رفوفي» (their union is shown and saved), pages, stars and
+         words only where the stored item had none (else the copy's were never shown nor saved anywhere) or where this
+         save empties them («امسح تقييمي»: the copy's would show through); only fields the copy has, and only while
+         the item stays «قريته» (out of it, the copy shows again as it was) */
+      const has = (h, k) => (Array.isArray(h[k]) ? h[k].length > 0 : k === 'review' ? !!String(h[k] || '').trim() : +h[k] > 0);
+      const lentBy = lent.filter((k) => k === 'tags' || k === 'lists' || !(prev && has(prev, k)) || !has(item, k));
+      if (lentBy.length && items[realId].status === 'read') for (const c of hid) {
+        const h = items[c];
+        const drop = h ? lentBy.filter((k) => has(h, k)) : [];
+        if (drop.length) items[c] = Object.assign({}, h, ...drop.map((k) => ({ [k]: LENT[k] })), { updatedAt: U.nowIso() });
+      }
       return { items };
     });
     const gain = (isNew && item.status === 'read' ? G.XP.shelf : 0) + (item.review && item.review.length >= 20 && !(prev && prev.review && prev.review.length >= 20) ? G.XP.review : 0);
@@ -736,7 +753,8 @@
      «افتح الكتاب» alone, no «شيله», the locked form. An item linked to a book they left keeps its normal ways. */
   const circleBack = (it, uid) => {
     const b = it && it.together ? S.books.get(it.together) : null;
-    return !!b && (!!(D.prog(b.id, uid) || {}).finished || ((b.status || 'reading') === 'reading' && G.reads(b, uid)));
+    // (B11-4: a «قريته» item beside a book read now is an earlier read: the circle shows the book read now as 'rd-')
+    return !!b && (!!(D.prog(b.id, uid) || {}).finished || (it.status !== 'read' && (b.status || 'reading') === 'reading' && G.reads(b, uid)));
   };
 
   V.shelfForm = (it = null) => {
@@ -894,7 +912,7 @@
           body
             .querySelector('#bulk-text')
             .value.split('\n')
-            .map((l) => l.trim().replace(/^[-–•*]\s*/, ''))
+            .map((l) => l.trim().replace(/^[‎‏‪-‮⁦-⁩]+/, '').replace(/^[-–•*]\s*/, '')) // B11-6: direction marks first
             .filter(Boolean)
             .slice(0, 200)
             .map((l) => {
@@ -1012,7 +1030,7 @@
             // notes63 B9-7: every quick move closes once saved (a failed one keeps the sheet, its toast says why)
             if (!(await V.sheetSave(mv, api, () => V.saveShelfItem(it.id, status === 'read' ? { status, finished: it.finished || month } : status === 'reading' ? { status, started: it.started || U.today(), finished: '' } : { status, finished: '' })))) return;
             if (status === 'read') {
-              setTimeout(() => (circ ? V.rateTogether(it.together) : V.shelfForm(Object.assign({}, it, { status: 'read', finished: it.finished || month }))), 500); // rate and review while it is fresh
+              setTimeout(() => (back ? V.rateTogether(it.together) : V.shelfForm(Object.assign({}, it, { status: 'read', finished: it.finished || month }))), 500); // rate and review while it is fresh
             }
             return;
           }
@@ -1047,6 +1065,7 @@
               const cur = S.shelf.get(S.me) || {};
               const items = Object.assign({}, cur.items || {});
               delete items[it.id];
+              for (const c of it.hid || []) delete items[c]; // B11-3: its hidden old copies go with it (they'd come back bare)
               return { items };
             }));
           }
