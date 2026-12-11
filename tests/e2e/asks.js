@@ -346,6 +346,39 @@ const lines = (p) => p.evaluate(() => [...document.querySelectorAll('.inbox li')
       return 'gone';
     });
 
+    await step('B2-3: the reader\'s ⋯ «الصفحة دي فيها مشكلة»; the owner\'s «اتصلّحت»; the member\'s line', async () => {
+      await closeAll(e);
+      await e.evaluate((b) => window.A.R.open(b, { page: 5 }), bid);
+      await e.waitForSelector('#reader [data-act="more"]', { timeout: 20000 });
+      await T(800);
+      await e.click('#reader [data-act="more"]');
+      await e.waitForSelector('.rd-more .mi.rd-ask-page');
+      await pic(e, 'b2-3-menu');
+      await e.click('.rd-more .mi.rd-ask-page');
+      await e.waitForSelector('.ask-s #ask-p');
+      const onPage = await e.evaluate(() => (window.A.R.current() || {}).page);
+      // the box shows ٥ (V.arFields); the app reads «5» from .value
+      const pv = await e.evaluate(() => document.getElementById('ask-p').value);
+      assert(+pv === onPage, `the page on screen is prefilled: ${pv} vs ${onPage}`);
+      await e.click('.ask-s [data-r="blur"]');
+      assert(await e.evaluate(() => document.getElementById('ask-p').dataset.ar === 'n' && document.getElementById('ask-p').value === String((window.A.R.current() || {}).page)), 'the page box after a redraw');
+      await pic(e, 'b2-3-sheet');
+      await e.click('.ask-s .row-btns.foot .btn');
+      const r = await askRow(env, (x) => x.k === 'page', 'page');
+      assert(r.p === onPage && r.r === 'blur' && r.b === bid, JSON.stringify(r));
+      await e.evaluate(() => window.A.R.close());
+      await until(a, 'the request', (id) => window.A.S.asks.has(id), r.id);
+      await inbox(a);
+      const t = await askLine(a, r.id);
+      assert(/ص/.test(t) && /مش واضحة/.test(t) && /اتصلّحت/.test(t), 'line: ' + t);
+      await pic(a, 'b2-3-admin-inbox');
+      await a.click(`[data-ask-yes="${r.id}"]`);
+      await askRow(env, (x) => x.id === r.id && x.st === 'yes', 'fixed');
+      await until(e, 'the answer', (id) => window.A.Asks.inboxItems().some((x) => x.kind === 'askans' && x.a.id === id), r.id);
+      await inbox(e);
+      assert((await lines(e)).some((l) => /اتصلّحت/.test(l)), 'member line');
+      return 'fixed';
+    });
 
 
   } finally {

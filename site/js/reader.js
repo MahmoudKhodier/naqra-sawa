@@ -5492,6 +5492,8 @@
       ]],
       [L('الكتاب', 'The book', 'الكتاب'), [
         ...rangeItems(),
+        // a missing, blurry or upside-down page: tell whoever added the book (asks.js)
+        !st.priv && A.Asks && A.Asks.canAskPage(b) ? { ic: 'flag', cls: 'rd-ask-page', t: L('الصفحة دي فيها مشكلة', 'Something’s wrong with this page', 'في هذه الصفحة مشكلة'), fn: () => A.Asks.sheet('page', { b: b.id, p: st.cur }) } : null,
         // «المجلس» on this book, the new message tagged with the page on screen
         st.priv ? null : { ic: 'chat', t: L('مجلس الكتاب', 'The book’s Majlis', 'مجلس الكتاب'), fn: () => { const p = st.cur; if (A.Use) A.Use.hit('rd.majlis'); R.close(); A.V.openMajlis(b.id, { p }); } },
         A.V.exportSheet ? { ic: 'share', t: L('ابعت نسخة', 'Send a copy', 'أرسل نسخة'), fn: () => A.V.exportSheet({ b: b.id, send: true }) } : null,

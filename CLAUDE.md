@@ -368,6 +368,7 @@ Development now happens on the owner's Windows 11 PC; the repo is `E:\Projects\F
 
 - B2-2 «اطلب يوم زيادة للورد ده» / «الورد ده تقيل»: a non-planner's portion sheet (a portion still to read, a book I read). `V.noRole(ask)` takes `{k, b, w, d}`: the plan tools pass theirs (`wird-extend`/`wird-gap` → `more`; `wird-pages`/`wird-chend`/`wird-replan` → `heavy`) and the toast gains «اطلب» (`Asks.roleBtn`) for a member who may ask.
 
+- B2-3 «الصفحة دي فيها مشكلة»: the reader's ⋯ («الكتاب» group, `.rd-ask-page`; not for the book's adder, never a private book): the page on screen, «ناقصة / مش واضحة / مقلوبة / غير كده», a note. The adder, owner and admins answer «اتصلّحت» / «مش دلوقتي».
 
 
 - The portion sheet's rows: each change wraps `V.actions.wird` in its own block (`Asks.wsRow`), so one can be taken back alone.
