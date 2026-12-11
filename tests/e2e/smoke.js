@@ -782,7 +782,7 @@ const appState = (page) =>
       await p.click('[data-auth="signout"]');
       await p.waitForSelector('#auth-mail', { timeout: 15000 });
       const left = await p.evaluate(async () => ({ keys: Object.keys(localStorage), dbs: indexedDB.databases ? (await indexedDB.databases()).map((d) => d.name) : null }));
-      const bad = left.keys.filter((k) => k === 'qs-auth' || (k.startsWith('qs:') && !/^qs:(lang|uiLang|uiLangAr|theme|sound)$/.test(k)));
+      const bad = left.keys.filter((k) => k === 'qs-auth' || (k.startsWith('qs:') && !/^qs:(lang|uiLang|uiLangAr|theme|sound|meTab)$/.test(k)));
       assert(!left.dbs || !left.dbs.includes('qs-sync'), 'IndexedDB qs-sync still there');
       assert(!bad.length, `left in localStorage: ${bad.join(', ')} (IndexedDB after sign-out: ${JSON.stringify(left.dbs)})`);
       return `remaining IndexedDB: ${JSON.stringify(left.dbs)}`;

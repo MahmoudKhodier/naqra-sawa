@@ -81,8 +81,11 @@
     try {
       await P.sb().auth.signOut();
     } catch (e) {}
+    // kept: this phone's language and look, and `meTab` (did this phone run the app before «أنا» left the tab bar;
+    // nothing personal). Wiped, the reload would decide it again with the circles list gone and call an old phone
+    // new (v-core.js, walks 60 C4)
     try {
-      for (const k of Object.keys(localStorage)) if ((k.startsWith('qs:') && !/^qs:(lang|uiLang|uiLangAr|theme|sound)$/.test(k)) || k === 'qs-auth') localStorage.removeItem(k);
+      for (const k of Object.keys(localStorage)) if ((k.startsWith('qs:') && !/^qs:(lang|uiLang|uiLangAr|theme|sound|meTab)$/.test(k)) || k === 'qs-auth') localStorage.removeItem(k);
     } catch (e) {}
     try {
       indexedDB.deleteDatabase('qs-sync');
