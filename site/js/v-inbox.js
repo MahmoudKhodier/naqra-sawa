@@ -67,6 +67,8 @@
     }
     // pictures others added (R3): one line per person, book and day; none for a locked one («من غير حرق»)
     if (A.Pics) out.push(...A.Pics.inboxItems(notMine));
+    // requests to the admins (asks.js): who may answer them; the requester, the answer
+    if (A.Asks) out.push(...A.Asks.inboxItems());
     // «جلسة الكتاب»: a new one and a cancelled one by someone else, for a book I read or one I said «جاي» to
     if (A.Sess) for (const x of A.Sess.events()) if (x.u !== me && (!notMine(x.s.b) || A.Sess.mine(x.s) === 1)) out.push({ t: x.t, kind: x.cx ? 'sesscx' : 'sess', who: x.u, b: x.s.b, book: S.books.get(x.s.b), x });
     for (const t of (S.throws || new Map()).values()) if (t.to === me && t.by !== me && A.Play) out.push({ t: t.at, kind: 'throw', who: t.by, it: t.it, th: t });
@@ -150,11 +152,13 @@
       case 'pics': return L(`${x.n > 1 ? `${L.count(x.n, 'picture')} جديدة` : 'صورة جديدة'} من ${who} في ${title} 📷`, `${L.count(x.n, 'picture')} from ${who} in ${title} 📷`, `${x.n > 1 ? `${L.count(x.n, 'picture')} جديدة` : 'صورة جديدة'} من ${who} في ${title} 📷`);
       case 'sess':
       case 'sesscx': return A.Sess.inboxLine(x.x, who, title);
+      case 'ask':
+      case 'askans': return A.Asks.inboxLine(x, who, title);
       case 'throw': { const g = A.Play.glyph(A.Play.item(x.it, x.th)[1]), n = A.Play.itemName(x.it); return L(`${n} ${g} من ${who}`.trim(), `${n} ${g} from ${who}`.trim()); }
     }
     return '';
   };
-  const ICON = { sess: 'clock', sesscx: 'clock', pics: 'image', heads: 'list', reply: 'chat', thread: 'chat', like: 'heart', cheer: 'cheer', poke: 'hand', msgreply: 'chat', book: 'books', throw: 'sparkle', off: 'calendar', rrx: 'heart', evrx: 'heart' };
+  const ICON = { ask: 'hand', askans: 'hand', sess: 'clock', sesscx: 'clock', pics: 'image', heads: 'list', reply: 'chat', thread: 'chat', like: 'heart', cheer: 'cheer', poke: 'hand', msgreply: 'chat', book: 'books', throw: 'sparkle', off: 'calendar', rrx: 'heart', evrx: 'heart' };
 
   /* climb 52 r7: a quoted note ends on a whole word («…أهم من الإجابة…», never «الإجابة الـ…»): cut at a space here,
      then, once drawn, words come off the end until the line fits (fitWords) */
@@ -192,7 +196,7 @@
               // climb 52 r2: the kind is a small edged badge on the face's corner (it gave back a column of width).
               // today-r2-3: who and what take the whole width; the quoted words and the time share the small line under
               // it (the time held a column the card's full height, so titles wrapped onto a third line)
-              (x, i) => `<li class="${x.t > seen ? 'new' : ''}"><button data-i="${i}"><span class="ib-av">${D.avatar(x.who, 'md')}<span class="ib-ic k-${x.kind}">${icon(ICON[x.kind])}</span></span><span class="ib-t"><span class="ib-l">${line(x)}</span><span class="ib-m">${x.text ? `<small class="ib-q" dir="auto">${esc(cutWords(String(x.text), 140))}</small>` : ''}<small class="ib-when">${L.ago(x.t)}</small></span></span></button></li>`
+              (x, i) => `<li class="${x.t > seen ? 'new' : ''}${x.kind === 'ask' ? ' ib-ask' : ''}"><button data-i="${i}"><span class="ib-av">${D.avatar(x.who, 'md')}<span class="ib-ic k-${x.kind}">${icon(ICON[x.kind])}</span></span><span class="ib-t"><span class="ib-l">${line(x)}</span><span class="ib-m">${x.text ? `<small class="ib-q" dir="auto">${esc(cutWords(String(x.text), 140))}</small>` : ''}<small class="ib-when">${L.ago(x.t)}</small></span></span></button>${x.kind === 'ask' && A.Asks ? A.Asks.inboxActs(x) : ''}</li>`
             )
             .join('')}</ul>`
         : V.empty(L('مفيش جديد لسه', 'Nothing new yet', 'لا جديد بعد'), L('لما حد يرد عليك أو يشجعك هتلاقيه هنا.', 'Replies, likes and cheers for you will show up here.', 'عندما يرد عليك أحد أو يشجعك ستجد ذلك هنا.')),
@@ -212,10 +216,13 @@
             U.toast(L('تمام، كله اتقرا ✓', 'All caught up ✓', 'تم، قُرئ كل شيء ✓'));
             return;
           }
+          const ak = e.target.closest('[data-ask-yes], [data-ask-no]');
+          if (ak && A.Asks) return A.Asks.inboxClick(ak, api);
           const b = e.target.closest('[data-i]');
           if (!b) return;
           const x = items[+b.dataset.i];
           api.close();
+          if ((x.kind === 'ask' || x.kind === 'askans') && A.Asks) return A.Asks.tap(x);
           if (x.nid) V.openNote(x.nid, x.rid ? { rep: x.rid } : {}); // a reply: the list opens at it
           // «المجلس»: the whole stream, at that reply, lit
           else if (x.kind === 'msgreply') V.openMajlis ? V.openMajlis(null, null, x.mid) : V.go('circle', { seg: 'chat' });
