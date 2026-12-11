@@ -44,6 +44,7 @@
     pics: new Map(), // pictures of circle books, one doc per picture: col 'pics' (pics.js)
     myPics: new Map(), // «صوري»: my private books' pictures, data/users/<me>/my/pics (pics.js)
     sessions: new Map(), // «جلسة الكتاب»: a book's meetings, col 'sessions' (session.js)
+    asks: new Map(), // requests from members to the admins, col 'asks' (asks.js)
     priv: null,
     peers: [],
     profiles: {},
@@ -163,6 +164,7 @@
     listen(db.collection('ink'), 'ink', (s) => (S.ink = toMap(s))); // «قلم» shared with the circle (ink.js)
     listen(db.collection('pics'), 'pics', (s) => (S.pics = toMapKey(s))); // pictures in «المجلس» (pics.js)
     listen(db.collection('sessions'), 'sessions', (s) => (S.sessions = toMap(s))); // «جلسة الكتاب» (session.js)
+    listen(db.collection('asks'), 'asks', (s) => (S.asks = toMap(s))); // requests to the admins (asks.js)
     listen(db.collection(`data/users/${S.me}/my/pics`), 'myPics', (s) => (S.myPics = toMap(s))); // «صوري»: a private book's pictures
     listen(db.doc(`data/users/${S.me}/priv`), 'priv', (s) => {
       S.priv = s.exists ? s.data() : null;

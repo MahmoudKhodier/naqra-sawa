@@ -24,6 +24,7 @@ const TIMES = {
   'ink-news': 27, plan: 23, worm: 20, 'book-hero': 16, goodreads: 14, quests: 13, where: 12, 'leave-owner': 11, circles2: 30, room: 40,
   suggest: 35,
   away: 40,
+  asks: 45,
 };
 const DEFAULT = 60;
 
