@@ -259,3 +259,42 @@ select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id
 select t.lives(format($$select doc_merge(t.id('cMG'), 'proposals', 'pA', '{"no": {"by": "%s", "at": "x", "why": "later"}, "chosen": "no"}')$$, t.v('A')),
                'B1-4: the owner turns one down');
 commit;
+
+-- ---------------------------------------------------------------------
+-- B1-6: col 'offs' (news lines of days off and plan changes) needs the right it reports
+-- ---------------------------------------------------------------------
+begin;
+select t.login('E');
+select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'offs', 'oE1',
+                  '{"by": "%s", "at": "2026-12-11T10:00:00Z", "add": true, "date": "2026-12-12"}')$$, t.v('E')), '42501',
+                'B1-6: a plain member cannot announce a circle day off');
+select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'offs', 'oE2',
+                  '{"by": "%s", "at": "x", "kind": "plan", "b": "bk1", "what": {"k": "pages", "n": 2}}')$$, t.v('E')), '42501',
+                'B1-6: … nor a plan change of someone else''s book');
+select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'offs', 'oE3',
+                  '{"by": "%s", "at": "x", "kind": "plan", "b": "nope", "what": {"k": "off", "add": true, "date": "2026-12-12"}}')$$, t.v('E')), '42501',
+                'B1-6: … nor a day off of a book that isn''t there');
+commit;
+begin;
+select t.login('B');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'offs', 'oB1',
+                 '{"by": "%s", "at": "x", "kind": "plan", "b": "bkB", "what": {"k": "pages", "n": 1}, "end0": "", "end1": ""}')$$, t.v('B')),
+               'B1-6: the adder announces a plan change of their own book (V.savePlan)');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'offs', 'oB2',
+                 '{"by": "%s", "at": "x", "kind": "plan", "b": "bkB", "what": {"k": "off", "add": true, "date": "2026-12-12"}}')$$, t.v('B')),
+               'B1-6: … and its own day off');
+select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'offs', 'oB3',
+                  '{"by": "%s", "at": "x", "add": true, "wd": 5}')$$, t.v('B')), '42501',
+                'B1-6: … but not a day off for the whole circle');
+select t.lives($$update docs set deleted = true, data = '{}' where circle_id = t.id('cMG') and col = 'offs' and id = 'oB1'$$,
+               'B1-6: the author takes their line back («رجّعها»)');
+commit;
+begin;
+select t.login('D');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'offs', 'oD1',
+                 '{"by": "%s", "at": "x", "add": true, "date": "2026-12-12"}')$$, t.v('D')),
+               'B1-6: an admin announces a circle day off');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'offs', 'oD2',
+                 '{"by": "%s", "at": "x", "kind": "plan", "b": "bk1", "what": {"k": "pages", "n": 1}}')$$, t.v('D')),
+               'B1-6: … and a plan change of any book');
+commit;

@@ -570,8 +570,9 @@ begin;
 select t.login('B');
 select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('c1'), 'offs', 'go1',
                  '{"by": "%s", "add": true, "date": "2026-12-01"}')$$, t.v('D')), '42501', 'guard: no day-off news in someone else''s name');
-select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('c1'), 'offs', 'go2',
-                 '{"by": "%s", "add": true, "date": "2026-12-01"}')$$, t.v('B')), 'guard: day-off news in your own name');
+-- since 20261212000000_members_guard.sql (notes63 B1-6) a circle day off's news is the owner's and admins' (test_members_guard.sql)
+select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('c1'), 'offs', 'go2',
+                 '{"by": "%s", "add": true, "date": "2026-12-01"}')$$, t.v('B')), '42501', 'guard: a plain member''s day-off news, even in their own name');
 commit;
 -- «الفهرس»: anyone adds a heading in their own name; its author, the owner and admins fix or delete it
 begin;

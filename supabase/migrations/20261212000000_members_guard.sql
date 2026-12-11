@@ -449,3 +449,36 @@ revoke all on function public.tg_docs_author_guard() from public, anon, authenti
 drop trigger if exists docs_proposals_guard on public.docs;
 create trigger docs_proposals_guard before insert or update on public.docs
   for each row execute function public.tg_docs_proposals_guard();
+
+-- ---------------------------------------------------------------------
+-- B1-6: the news lines of col 'offs' need the right they report
+-- ---------------------------------------------------------------------
+-- A member could write an `offs` doc in their own name, and a «يوم إجازة / تعديل خطة» line showed in the news and
+-- «الجديد ليك» with nothing changed (Off.items, offdays.js). Its writers in the app: a circle day off (offdays.js
+-- change: {by, at, add, date | wd}) — the owner and admins; a book's own day off (changeBook: {kind: 'plan', b,
+-- what: {k: 'off', …}}) and every plan change (V.savePlan in v-books.js, shift.js, range.js: {kind: 'plan', b, what,
+-- end0, end1}) — that book's planners (owner, admins, its adder). A line naming a book that isn't live: the owner
+-- and admins. Deleting one stays as the author guard says (the author, the owner, an admin: «رجّعها»).
+create or replace function public.tg_docs_offs_guard()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  v_book jsonb;
+begin
+  if (select auth.uid()) is null then return new; end if;   -- service role, maintenance jobs
+  if new.col <> 'offs' or new.deleted then return new; end if;
+  if tg_op = 'UPDATE' and not old.deleted and old.data is not distinct from new.data then return new; end if;
+  if coalesce(public.member_role(new.circle_id) in ('owner', 'admin'), false) then return new; end if;
+  if new.data ->> 'kind' = 'plan' or coalesce(new.data ->> 'b', '') <> '' then
+    select d.data into v_book from public.docs d
+     where d.circle_id = new.circle_id and d.col = 'books' and d.id = new.data ->> 'b' and not d.deleted;
+    if found and public.book_planner(new.circle_id, v_book) then return new; end if;
+    raise exception 'only who plans that book writes its plan news' using errcode = '42501';
+  end if;
+  raise exception 'only the circle owner or an admin sets the circle''s days off' using errcode = '42501';
+end $$;
+
+revoke all on function public.tg_docs_offs_guard() from public, anon, authenticated;
+
+drop trigger if exists docs_offs_guard on public.docs;
+create trigger docs_offs_guard before insert or update on public.docs
+  for each row execute function public.tg_docs_offs_guard();
