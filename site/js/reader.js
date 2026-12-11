@@ -6008,8 +6008,10 @@
       const prompt = st.root.querySelector('#rd-prompt');
       // a short screen: not over the place toast or the end-of-portion banner (one message at a time)
       const crowded = shortScreen() && (Date.now() - (st.cheerAt || 0) < 3400 || (prompt && !prompt.hidden));
-      const szh = st.root.querySelector('#rd-szhint'); // the size hint, one tip at a time
-      const busy = st.mode !== 'none' || st.panel || document.querySelector('.sheet-wrap') || (orient && !orient.hidden) || (load && !load.hidden) || (szh && !szh.hidden) || Date.now() - (st.userAt || 0) < 1400 || crowded;
+      // the size hint (a phone's first open), one tip at a time: it stays until a tap, so wait for it to go and come
+      // then (its `off`, which clears `szOff` at once; `hidden` lags its fade), never give up on it (walks 60, B3)
+      if (st.szOff) return void (st.foWait = true);
+      const busy = st.mode !== 'none' || st.panel || document.querySelector('.sheet-wrap') || (orient && !orient.hidden) || (load && !load.hidden) || Date.now() - (st.userAt || 0) < 1400 || crowded;
       if (busy) return tries < 3 && offerFocus(tries + 1);
       U.store.set('rdFocusOffered', U.today());
       const el = st.root.querySelector('#rd-foffer');
@@ -6070,6 +6072,11 @@
         if (st) st.szOff = null;
         el.classList.remove('in');
         setTimeout(() => !el.classList.contains('in') && (el.hidden = true), 250);
+        // the focus offer that waited for it comes now (its own wait, then the usual checks)
+        if (st && st.foWait) {
+          st.foWait = false;
+          offerFocus();
+        }
       };
       st.szOff = off;
       document.addEventListener('pointerdown', off, true);

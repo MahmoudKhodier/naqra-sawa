@@ -131,7 +131,17 @@ const stat = (p) => p.evaluate(() => (window.A.S.priv && window.A.S.priv.focus &
     });
 
     await step('The chip is offered once a day when a book opens; ✕ hides it, and it is not offered again today', async () => {
+      // this phone's first open: the size hint comes first and stays until a tap or a key; one tip at a time
+      // (walks 60, B3), so the chip waits for it to go, then comes
+      let hint = !!(await p.$('#rd-szhint.in'));
+      if (!hint) hint = await p.waitForSelector('#rd-szhint.in', { timeout: 3000 }).then(() => true, () => false);
+      if (hint) {
+        await T(3500); // past the chip's own 2.6 s
+        assert(!(await p.$('#rd-foffer.in')), 'the chip showed with the size hint');
+        await p.keyboard.press('Shift'); // any key puts the hint away
+      }
       await until(p, 'offer chip', () => !!document.querySelector('#rd-foffer.in'), null, 8000);
+      assert(!(await p.$('#rd-szhint.in')), 'the size hint came back with the chip');
       await H.shot(p, 'focus-01-offer');
       const offered = await p.evaluate(() => window.A.U.store.get('rdFocusOffered', ''));
       assert(offered === (await today(p)), 'not remembered as offered today: ' + offered);
@@ -141,6 +151,7 @@ const stat = (p) => p.evaluate(() => (window.A.S.priv && window.A.S.priv.focus &
       await p.evaluate((id) => (window.A.R.close(true), window.A.R.open(id)), ctx.book.id);
       await T(3500);
       assert(!(await p.$('#rd-foffer.in')), 'offered twice in one day');
+      return hint ? 'the size hint first, the chip once it went' : 'no size hint (already shown on this phone)';
     }, ['open']);
 
     await step('Never offered during a tool mode; offered once the tool is put away, «يلا» opens the length sheet', async () => {
