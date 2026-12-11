@@ -459,6 +459,46 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       assert(left === 'read', 'on the shelf: ' + left);
       return del;
     });
+    await step('B8-6: a finish date can be cleared, a year alone is a line under the box, a book out of «قريته» loses it, a new «قريته» book starts this month', async () => {
+      const month = new Date().toISOString().slice(0, 7);
+      const mine = (title) => p.evaluate((t) => Object.entries((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).find(([, x]) => x && x.title === t), title);
+      // a new book: «قريته» with this month, and no month past it
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.shelfForm());
+      await p.waitForSelector('#sf-fin');
+      const nb = await p.evaluate(() => ({ v: document.querySelector('#sf-fin').value, max: document.querySelector('#sf-fin').max }));
+      assert(nb.v === month && nb.max === month, 'new book: ' + JSON.stringify(nb));
+      await p.fill('#sf-title', 'كتاب التاريخ');
+      await p.click('#sf-form > .row-btns .btn');
+      await until(p, 'saved', (m) => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).some((x) => x && x.title === 'كتاب التاريخ' && x.finished === m), month, 15000);
+      // «الأيام» (2019, a year alone): the line under the box, «امسح», saved empty
+      await closeSheets(p);
+      await p.evaluate(() => { const V = window.A.V; V.shelfForm(V.shelfItems(window.A.S.me).find((x) => x.id === 'mB')); });
+      await p.waitForSelector('.sf-fin-y [data-fin-clear]');
+      await H.shot(p, 'b8-6-year-line');
+      await p.click('.sf-fin-y [data-fin-clear]');
+      await p.click('#sf-form > .row-btns .btn');
+      await until(p, 'cleared', () => ((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).mB.finished === '', null, 15000);
+      // «كتاب التاريخ» moved to «عايز أقرأه» in the form: no finish date
+      const [hid] = await mine('كتاب التاريخ');
+      await closeSheets(p);
+      await p.evaluate((id) => { const V = window.A.V; V.shelfForm(V.shelfItems(window.A.S.me).find((x) => x.id === id)); }, hid);
+      await p.waitForSelector('input[name=sf-status][value=want]');
+      await p.click('label.sp:has(input[value=want])');
+      await p.click('#sf-form > .row-btns .btn');
+      await until(p, 'want, no date', (id) => { const x = ((window.A.S.shelf.get(window.A.S.me) || {}).items || {})[id]; return x.status === 'want' && x.finished === ''; }, hid, 15000);
+      // challenges count a current finish only for a read book
+      const n = await p.evaluate(async (m) => {
+        const { D, S, V } = window.A;
+        const t = new Date().toISOString();
+        await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, { b6r: { title: 'بقرأه وله تاريخ', author: 'حد', status: 'reading', finished: m, at: t, updatedAt: t } }) }));
+        const y = m.slice(0, 4);
+        return V.worm.progress(S.me, { kind: 'books', from: y + '-01-01', to: y + '-12-31' });
+      }, month);
+      const withIt = await p.evaluate((m) => window.A.V.shelfItems(window.A.S.me).filter((x) => x.status === 'read' && String(x.finished || '').startsWith(m.slice(0, 4))).length, month);
+      assert(n <= withIt, `challenge ${n} counts a book being read (read this year: ${withIt})`);
+      return `new ${nb.v} • 2019 cleared • want no date • challenge ${n}`;
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);

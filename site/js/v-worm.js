@@ -267,7 +267,7 @@
     if (it.virtual) {
       if (it.status === 'read' && it.at) out.push(U.isoKey(it.at)); // a circle book I read now ('rd-', B7-1) has no finish
     }
-    else if (it.finished && it.status !== 'want' && it.status !== 'dnf') out.push(String(it.finished));
+    else if (it.finished && it.status === 'read') out.push(String(it.finished)); // B8-6: a current finish only when read
     return out;
   };
   const inRange = (f, from, to) =>

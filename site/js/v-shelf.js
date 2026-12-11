@@ -594,7 +594,12 @@
   };
 
   V.shelfForm = (it = null) => {
-    const v = it || { status: 'read', rating: 0, tags: [] };
+    // B8-6: a new «قريته» book starts with this month (no month: it never counted in the year's challenge)
+    const month = U.today().slice(0, 7);
+    const v = it || { status: 'read', rating: 0, tags: [], finished: month };
+    // a year alone (bulk add, Goodreads) or a day can't show in the month box: the month box shows a day's month,
+    // a year is a line under it with «امسح»; either is kept as it is unless the box is changed
+    const fin0 = String(v.finished || '');
     V.sheet({
       // ui-text r4 (me-r4-8): «ضيف كتاب» (the sheet opens from «مكتبتي»: «لمكتبتك» said it twice)
       title: it ? L('عدّل الكتاب', 'Edit book') : L('ضيف كتاب', 'Add a book', 'أضف كتابًا'),
@@ -608,7 +613,7 @@
         <span class="lbl">${L('الحالة', 'Status')}</span>
         <div class="seg-pick">${Object.entries(STATUS).map(([k, t]) => `<label class="sp${v.status === k ? ' on' : ''}"><input type="radio" name="sf-status" value="${k}" ${v.status === k ? 'checked' : ''}><span>${L(...t)}</span></label>`).join('')}</div>
         <div class="sf-rate"><span class="lbl">${L('تقييمك', 'Your rating')}</span>${V.stars(v.rating || 0, true, 'sf-stars')}</div>
-        <div class="grid2"><div><label for="sf-fin">${L('خلّصته إمتى؟', 'Finished when?', 'متى أنهيته؟')}</label><input id="sf-fin" type="month" value="${esc(v.finished && v.finished.length === 7 ? v.finished : '')}"></div>
+        <div class="grid2"><div><label for="sf-fin">${L('خلّصته إمتى؟', 'Finished when?', 'متى أنهيته؟')}</label><input id="sf-fin" type="month" max="${month}" value="${esc(/^\d{4}-\d{2}/.test(fin0) ? fin0.slice(0, 7) : '')}">${/^\d{4}$/.test(fin0) ? `<small class="sf-fin-y muted">${L(`متسجّل سنة ${L.num(+fin0, { useGrouping: false })}`, `Saved as ${fin0}`, `مسجّل سنة ${L.num(+fin0, { useGrouping: false })}`)} <button type="button" class="lnk sm" data-fin-clear>${L('امسح', 'Clear', 'امسح')}</button></small>` : ''}</div>
           <div><label for="sf-pages">${L('عدد الصفحات', 'Pages')}</label><input id="sf-pages" type="number" min="0" max="20000" value="${esc(v.pages || '')}"></div></div>
         <label for="sf-review">${L('رأيك في الكتاب', 'Your review')} <small class="sf-xp">${L.xp(G.XP.review)}</small></label><textarea id="sf-review" rows="3" maxlength="${U.MAX.review}" dir="auto">${esc(v.review || '')}</textarea>
         <span class="lbl">${L('تصنيف', 'Tags')}</span>
@@ -663,6 +668,15 @@
             addList();
           }
         });
+        let finSet = false; // the month box was changed (or the year cleared): what it holds is the date now
+        const finBox = body.querySelector('#sf-fin');
+        ['input', 'change'].forEach((ev) => finBox.addEventListener(ev, () => (finSet = true)));
+        body.addEventListener('click', (e) => {
+          if (!e.target.closest('[data-fin-clear]')) return;
+          finSet = true;
+          finBox.value = '';
+          e.target.closest('.sf-fin-y').remove();
+        });
         body.addEventListener('change', () => body.querySelectorAll('.seg-pick .sp').forEach((l) => l.classList.toggle('on', l.querySelector('input').checked)));
         body.addEventListener('submit', async (e) => {
           e.preventDefault();
@@ -672,13 +686,14 @@
             title,
             author: body.querySelector('#sf-author').value.trim(),
             status: (body.querySelector('input[name=sf-status]:checked') || {}).value || 'read',
-            finished: body.querySelector('#sf-fin').value || (it && it.finished) || '',
+            finished: finSet ? finBox.value : fin0,
             pages: +body.querySelector('#sf-pages').value || 0,
             rating: +body.querySelector('#sf-stars').dataset.v || 0,
             review: body.querySelector('#sf-review').value.trim(),
             tags: [...body.querySelectorAll('#sf-tags .chip.on')].map((x) => x.dataset.tag),
             lists: [...new Set([...body.querySelectorAll('#sf-lists .chip.on')].map((x) => x.dataset.list).concat(body.querySelector('#sf-list-new').value.trim() ? [body.querySelector('#sf-list-new').value.trim().slice(0, 40)] : []))],
           };
+          if (item.status !== 'read') item.finished = ''; // B8-6: only a read book has a finish date (earlier reads stay in `reads`)
           if (A.B) item.cover = A.B.coverValue(body, 'sf-cover');
           if (it && it.together) item.together = it.together;
           if (!it) {
@@ -783,7 +798,7 @@
       html: `<div class="sd"><span class="sd-cv">${V.coverTap(book ? V.cover(book, 'md') : V.coverOf ? V.coverOf(it, 'md') : V.genCover(it.title, it.author, 'md'), it.title)}${it.together ? `<span class="sl-tg" role="img" aria-label="${tgWord(it)}" title="${tgWord(it)}">${icon('users')}</span>` : ''}</span>
         <div class="sd-info"><h2 dir="auto">${esc(it.title)}</h2>${it.author ? `<p class="muted" dir="auto">${esc(it.author)}</p>` : ''}
           ${it.rating ? V.stars(it.rating) : ''}
-          <div class="meta-chips">${it.finished ? `<span>${icon('calendar')}${it.finished.length === 4 ? L.num(+it.finished, { useGrouping: false }) : L.monthYear(it.finished)}</span>` : ''}${it.pages ? `<span>${icon('scroll')}${L.count(+it.pages, 'page')}</span>` : ''}${/* «قريناه سوا» only when no «في الحلقة» section says it (it was a chip, the list's 👥 badge and the section,
+          <div class="meta-chips">${it.finished && it.status === 'read' ? `<span>${icon('calendar')}${it.finished.length === 4 ? L.num(+it.finished, { useGrouping: false }) : L.monthYear(it.finished)}</span>` : ''}${it.pages ? `<span>${icon('scroll')}${L.count(+it.pages, 'page')}</span>` : ''}${/* «قريناه سوا» only when no «في الحلقة» section says it (it was a chip, the list's 👥 badge and the section,
             shelf-r6-6) */ it.together && !others.length ? `<span class="gold-t">${icon('users')}${tgWord(it)}</span>` : ''}${(it.tags || []).map((t) => `<span>${tagName(t)}</span>`).join('')}${(it.lists || []).map((n) => `<span class="sd-list">${icon('layers')}<span dir="auto">${esc(n)}</span></span>`).join('')}</div>
           ${it.reads && it.reads.length ? `<p class="sd-reads">${icon('refresh')}${L(`قريته ${L.num(it.reads.length + 1)} مرات`, `Read ${it.reads.length + 1} times`, `قرأته ${L.num(it.reads.length + 1)} مرات`)}<small>${[...it.reads.map((r) => r.finished), it.finished].filter(Boolean).map((f2) => (f2.length === 4 ? L.num(+f2, { useGrouping: false }) : L.monthYear(f2))).join(' • ')}</small></p>` : ''}
         </div></div>
@@ -801,7 +816,7 @@
           if (mv) {
             api.close();
             const status = mv.dataset.move;
-            await V.saveShelfItem(it.id, status === 'read' ? { status, finished: it.finished || month } : status === 'reading' ? { status, started: it.started || U.today() } : { status });
+            await V.saveShelfItem(it.id, status === 'read' ? { status, finished: it.finished || month } : status === 'reading' ? { status, started: it.started || U.today(), finished: '' } : { status, finished: '' });
             if (status === 'read') {
               setTimeout(() => (circ ? V.rateTogether(it.together) : V.shelfForm(Object.assign({}, it, { status: 'read', finished: it.finished || month }))), 500); // rate and review while it is fresh
             }
