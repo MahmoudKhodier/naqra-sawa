@@ -639,7 +639,8 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
         // a slow upload that fails: the preview shows, nothing is the saved value, «احفظ» waits, then the old cover is back
         await stub(1500, false);
         await p.setInputFiles('#sf-cover [data-cf-gal]', png);
-        await until(p, 'busy', () => document.querySelector('#sf-cover').classList.contains('busy'));
+        // (busy from the pick since B9-8: the preview comes once the photo is shrunk)
+        await until(p, 'busy', () => document.querySelector('#sf-cover').classList.contains('busy') && !!document.querySelector('#sf-cover .cf-prev img'));
         const mid = await p.evaluate(() => ({ v: document.querySelector('#sf-cover').dataset.cover, img: !!document.querySelector('#sf-cover .cf-prev img'), file: document.querySelector('#sf-cover [data-cf-gal]').value }));
         assert(mid.v === '' && mid.img && mid.file === '', 'while uploading: ' + JSON.stringify(mid));
         await H.shot(p, 'b8-12-uploading');
