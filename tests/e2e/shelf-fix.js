@@ -571,6 +571,24 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(p);
       return line;
     });
+    await step('B8-10: a Goodreads row for a circle book I finished (no item yet) makes its one real item with the stars and review', async () => {
+      await p.evaluate(async () => { await window.A.D.saveProg('bkD', () => ({ finished: '2025-10-05T10:00:00.000Z' })); });
+      await until(p, 'the virtual item', () => window.A.V.shelfItems(window.A.S.me).some((x) => x.id === 'tg-bkD'), null, 15000);
+      const r = await p.evaluate(async () => {
+        const { Imp, V, S } = window.A;
+        const plan = Imp.plan([{ title: 'الحرافيش', author: 'نجيب محفوظ', status: 'read', rating: 5, review: 'ملحمة', finished: '2020-01', tags: [] }]);
+        await Imp.apply(plan, true);
+        return { fill: plan.fill.length, add: plan.add.length };
+      });
+      assert(r.fill === 1 && r.add === 0, 'plan: ' + JSON.stringify(r));
+      await until(p, 'the real item', () => window.A.V.shelfItems(window.A.S.me).some((x) => x.together === 'bkD' && !x.virtual), null, 15000);
+      const its = await p.evaluate(() => window.A.V.shelfItems(window.A.S.me).filter((x) => x.together === 'bkD').map((x) => ({ v: !!x.virtual, r: x.rating, rv: x.review, f: x.finished })));
+      assert(its.length === 1 && !its[0].v && its[0].r === 5 && its[0].rv === 'ملحمة' && its[0].f === '2025-10', 'items: ' + JSON.stringify(its));
+      // again: nothing new
+      const again = await p.evaluate(() => { const pl = window.A.Imp.plan([{ title: 'الحرافيش', author: 'نجيب محفوظ', status: 'read', rating: 5, review: 'ملحمة', tags: [] }]); return pl.add.length + pl.fill.length; });
+      assert(again === 0, 'a second import: ' + again);
+      return JSON.stringify(its[0]);
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);

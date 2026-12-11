@@ -164,7 +164,13 @@
         continue;
       }
       if (ex.virtual) {
-        out.same++;
+        // notes63 B8-10: a circle book I finished, never saved as an item ('tg-'): the file's stars and review make one
+        // real item for it (`together`, the finish month from my progress), as rating it in the app does
+        const vp = {};
+        if (it.rating) vp.rating = it.rating;
+        if (it.review) vp.review = it.review;
+        if (Object.keys(vp).length) out.fill.push({ id: ex.id, patch: vp, make: Object.assign({ title: ex.title, author: ex.author || '', status: 'read', together: ex.together, finished: ex.finished || '', pages: +ex.pages || 0, tags: [] }, it.grId ? { grId: it.grId } : {}) });
+        else out.same++;
         continue;
       }
       const patch = {};
@@ -198,11 +204,16 @@
       const items = Object.assign({}, cur.items || {});
       for (const it of plan.add) items[D.newId()] = V.clean(Object.assign(prep(it), { at: t, updatedAt: t }));
       for (const f of plan.fill) {
-        if (!items[f.id]) continue;
+        if (!f.make && !items[f.id]) continue;
         const p = Object.assign({}, f.patch);
         if (p.review !== undefined) {
           if (withReviews) p.review = prep({ review: p.review }).review;
           else delete p.review;
+        }
+        if (f.make) {
+          // B8-10: a circle book finished in the app gets its one real item (not when only a review came and reviews stay out)
+          if (p.rating || p.review) items[D.newId()] = V.clean(Object.assign({}, f.make, p, { at: t, updatedAt: t }));
+          continue;
         }
         items[f.id] = Object.assign({}, items[f.id], p, { updatedAt: t });
       }
