@@ -598,9 +598,9 @@
         const acts = p.ok
           ? `<div class="pl-acts"><span class="pl-okt">${icon('check')}${L('اتقبل — مستني الملف', 'Accepted — waiting for the file', 'قُبل — بانتظار الملف')}</span>${V.propUpOk(p) ? `<button type="button" class="btn sm pl-up" data-act="prop-up" data-id="${esc(p.id)}">${icon('upload')}${L('ارفع الملف', 'Upload the file', 'ارفع الملف')}</button>` : ''}</div>`
           : admin ? `<div class="pl-acts"><button type="button" class="pill pl-ok" data-act="prop-ok" data-id="${esc(p.id)}">${icon('check')}${L('اقبله', 'Accept', 'اقبله')}</button><button type="button" class="pill pl-no" data-act="prop-no" data-id="${esc(p.id)}">${L('مش دلوقتي', 'Not now', 'ليس الآن')}</button></div>` : '';
-        return `<li class="${p.ok ? 'pl-acc' : ''}">${V.coverOf ? V.coverOf(p, 'xs') : V.genCover(p.title, p.author, 'xs')}<div class="pl-t"><b dir="auto">${esc(p.title)}</b><small>${p.author ? `<span dir="auto">${esc(p.author)}</span> • ` : ''}${p.pages ? `${L.count(+p.pages, 'page')} • ` : ''}${L('اقتراح', 'by')} ${esc(D.name(p.by))}</small>${p.note ? `<p dir="auto">${esc(p.note)}</p>` : ''}${acts}</div>
+        return `<li class="${p.ok ? 'pl-acc' : ''}">${V.coverOf ? V.coverOf(p, 'xs') : V.genCover(p.title, p.author, 'xs')}<div class="pl-t"><b dir="auto">${esc(p.title)}</b><small>${p.author ? `<span dir="auto">${esc(p.author)}</span> • ` : ''}${p.pages ? `${L.count(+p.pages, 'page')} • ` : ''}${L('اقتراح', 'by')} ${esc(D.name(p.by))}</small>${p.note ? `<p dir="auto">${esc(p.note)}</p>` : ''}</div>
           <div class="pl-v">${i === 0 && n ? `<span class="lead-tag">${L('في المقدمة', 'Leading')}</span>` : ''}<button class="vote${mine ? ' on' : ''}" data-act="vote" data-id="${esc(p.id)}" ${D.canWrite() ? '' : 'disabled'}>${icon('vote')}<b>${L.num(n)}</b></button>
-          ${S.canEdit || p.by === S.me ? `<button class="ib sm" data-act="prop-menu" data-id="${esc(p.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button>` : ''}</div></li>`;
+          ${S.canEdit || p.by === S.me ? `<button class="ib sm" data-act="prop-menu" data-id="${esc(p.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button>` : ''}</div>${acts}</li>`;
       }).join('')}</ul>` : ''}
     </section>`;
   }
@@ -724,7 +724,7 @@
       title: L('مش دلوقتي؟', 'Not now?', 'ليس الآن؟'),
       needs: propAdmin,
       html: `<form class="form" id="pn-form">
-        <p class="pn-what">${L(`<bdi>«${esc(p.title)}»</bdi> هيتشال من القايمة، و${esc(D.name(p.by))} هيعرف.`, `“<bdi>${esc(p.title)}</bdi>” leaves the list, and ${esc(D.name(p.by))} will know.`, `سيُزال <bdi>«${esc(p.title)}»</bdi> من القائمة، وسيعرف ${esc(D.name(p.by))}.`)}</p>
+        <p class="pn-what">${L(`<bdi>«${esc(p.title)}»</bdi> هيتشال من القايمة، والسبب هيظهر عند ⁨${esc(D.name(p.by))}⁩ في «الجديد ليك».`, `“<bdi>${esc(p.title)}</bdi>” leaves the list; ${esc(D.name(p.by))} sees why in «For you».`, `سيُزال <bdi>«${esc(p.title)}»</bdi> من القائمة، ويظهر السبب عند ⁨${esc(D.name(p.by))}⁩ في «الجديد لك».`)}</p>
         <label for="pn-why">${L('السبب (اختياري)', 'Why (optional)', 'السبب (اختياري)')}</label><textarea id="pn-why" rows="2" maxlength="200" dir="auto" placeholder="${L('مثلا: نخلّص اللي في إيدينا الأول', 'e.g. let us finish what we have first', 'مثلًا: ننهي ما بين أيدينا أولًا')}"></textarea>
         <p class="err-t" id="pn-err" hidden></p>
         <div class="row-btns end"><button class="btn">${L('مش دلوقتي', 'Not now', 'ليس الآن')}</button></div></form>`,
