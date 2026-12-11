@@ -807,7 +807,12 @@
           if (it && it.status === 'read' && item.status !== 'read' && finOk(was)) item.reads = [...(it.reads || []), { finished: was }];
           if (it && it.status !== 'read' && item.status === 'read' && !was) item.finished = month;
           if (item.status !== 'read') item.finished = ''; // B8-6: only a read book has a finish date (earlier reads stay in `reads`)
-          if (A.B) item.cover = A.B.coverValue(body, 'sf-cover');
+          if (A.B) {
+            // notes63 B10-1: the circle book's data: cover the item shows (B9-12, a PDF's page up to 90 KB) is not
+            // saved into it (a shelf row takes 32 KB): untouched, its own stored cover stays
+            const cv = A.B.coverValue(body, 'sf-cover');
+            item.cover = it && cv === v.cover && /^data:/i.test(cv) ? String(((((S.shelf.get(S.me) || {}).items) || {})[it.id] || {}).cover || '') : cv;
+          }
           if (it && it.together) item.together = it.together;
           if (!it) {
             const k = A.Imp.key(item.title, item.author);
@@ -995,7 +1000,7 @@
               return U.toast(L(`«⁨${esc(dup.title)}⁩» موجود في مكتبتك (${esc(L(...STATUS[dup.status]))})`, `“<bdi>${esc(dup.title)}</bdi>” is already on your shelf (${esc(STATUS[dup.status][1])})`, `«⁨${esc(dup.title)}⁩» موجود في مكتبتك (${esc(L(...STATUS[dup.status]))})`));
             }
             // B9-7: closes once saved
-            await V.sheetSave(e.target.closest('[data-want]'), api, () => V.saveShelfItem(null, { title: it.title, author: it.author || '', status: 'want', rating: 0, review: '', tags: it.tags || [], pages: +it.pages || 0, cover: it.cover || '', from: uid }));
+            await V.sheetSave(e.target.closest('[data-want]'), api, () => V.saveShelfItem(null, { title: it.title, author: it.author || '', status: 'want', rating: 0, review: '', tags: it.tags || [], pages: +it.pages || 0, cover: it.cover && !/^data:/i.test(it.cover) ? it.cover : '', from: uid })); // B10-1: never a data: cover (a PDF's page, over a row's 32 KB)
           }
           if (e.target.closest('[data-prop]')) {
             api.close();

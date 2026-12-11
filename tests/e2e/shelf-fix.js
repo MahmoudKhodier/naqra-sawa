@@ -1153,7 +1153,8 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await p.click('.sheet.sd-sheet [data-want]');
       await until(p, 'my copy', () => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).some((x) => x && x.title === 'موسم الهجرة إلى الشمال'), null, 15000);
       const mine = await p.evaluate(() => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).find((x) => x && x.title === 'موسم الهجرة إلى الشمال').cover);
-      assert(mine === cv, 'my copy\'s cover: ' + String(mine).slice(0, 30));
+      // notes63 B10-1: a data: cover (a PDF's page) is never copied into a shelf item (a row takes 32 KB); a link is
+      assert(mine === '', 'my copy\'s cover: ' + String(mine).slice(0, 30));
       // a book doc with no status is a book read now (as Today and «كتبنا» take it)
       await until(q, 'the old book', () => window.A.S.books.has('bk9n') && window.A.S.prog.has('bk9n~' + window.A.S.me), null, 15000);
       const reading = await rows(q, sara, 'reading');
@@ -1172,6 +1173,45 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       assert(gaps.n > 2 && gaps.min >= 10 && gaps.pad === '5px', 'index: ' + JSON.stringify(gaps));
       await H.shot(p, 'b9-12-letters');
       return JSON.stringify(gaps);
+    });
+
+    // ---- notes63 B10: «مكتبتي», council round 3 ----
+    const book10 = (id, title, extra = {}) => sql(`insert into public.docs (circle_id, col, id, data) values ($1, 'books', $2, $3::jsonb)`, [cid, id, JSON.stringify(Object.assign({ title, author: 'كاتب عشرة', pages: 30, status: 'reading', addedBy: me, addedAt: new Date(Date.now() - 60 * 864e5).toISOString(), wirds: [{ id: 'w1', n: 1, from: 1, to: 30, start: day(-4), due: day(2) }] }, extra))]);
+    const prog10 = (bk, u, data) => sql(`insert into public.docs (circle_id, col, id, data) values ($1, 'prog', $2, $3::jsonb)`, [cid, bk + '~' + u, JSON.stringify(Object.assign({ b: bk, u, in: 1 }, data))]);
+    const item10 = (title, x) => { const t = new Date().toISOString(); return Object.assign({ title, author: 'كاتب عشرة', rating: 0, review: '', tags: [], at: t, updatedAt: t }, x); };
+    const putItems = (pg, add) => pg.evaluate(async (add) => { const { D, S } = window.A; await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, add) })); }, add);
+    const shelfHas = (pg, uid, ids) => until(pg, 'the items ' + ids, ({ uid, ids }) => { const s = new Set(window.A.V.shelfItems(uid).map((x) => x.id)); return ids.every((i) => s.has(i)); }, { uid, ids }, 20000);
+    const myCopy10 = (pg, title) => pg.evaluate((t) => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).find((x) => x && x.title === t) || null, title);
+    await step('B10-1: «عايز أقرأه» on a friend\'s circle book with a PDF cover over 32 KB saves (without that cover), from her shelf and from the profile\'s taste card', async () => {
+      const big = 'data:image/jpeg;base64,' + 'A'.repeat(40000);
+      const fin = finOf(20);
+      await book10('bk10a', 'كتاب الغلاف الكبير', { status: 'done', cover: big });
+      await book10('bk10b', 'كتاب الغلاف الكبير التاني', { status: 'done', cover: big });
+      await prog10('bk10a', sara, { finished: fin });
+      await prog10('bk10b', sara, { finished: fin });
+      await until(q, 'the B10-1 books', () => window.A.S.prog.has('bk10b~' + window.A.S.me), null, 20000);
+      await putItems(q, {
+        s10a: item10('كتاب الغلاف الكبير', { status: 'read', together: 'bk10a', finished: fin.slice(0, 7), rating: 5 }),
+        s10b: item10('كتاب الغلاف الكبير التاني', { status: 'read', together: 'bk10b', finished: fin.slice(0, 7), rating: 5 }),
+      });
+      await shelfHas(p, sara, ['s10a', 's10b']);
+      await until(p, 'the big covers', (u) => window.A.V.shelfItems(u).filter((x) => /^s10[ab]$/.test(x.id)).every((x) => (x.cover || '').length > 32000), sara, 15000);
+      const clearToasts = () => p.evaluate(() => document.querySelectorAll('.toast').forEach((x) => x.remove()));
+      await clearToasts();
+      const btns = await sheetOf(p, sara, 's10a');
+      assert(btns.includes('عايز أقرأه'), 'sheet: ' + btns.join('|'));
+      await p.click('.sheet.sd-sheet [data-want]');
+      await until(p, 'my copy from her shelf', () => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).some((x) => x && x.title === 'كتاب الغلاف الكبير' && x.status === 'want'), null, 15000);
+      await closeSheets(p);
+      // the profile's «من كتب … المفضلة ومش عندك» (wm-want)
+      await p.evaluate((u) => window.A.V.actions['wm-want']({ dataset: { uid: u, id: 's10b' } }), sara);
+      await until(p, 'my copy from the taste card', () => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).some((x) => x && x.title === 'كتاب الغلاف الكبير التاني' && x.status === 'want'), null, 15000);
+      const a = await myCopy10(p, 'كتاب الغلاف الكبير');
+      const b = await myCopy10(p, 'كتاب الغلاف الكبير التاني');
+      assert(!a.cover && !b.cover, 'a data: cover was copied');
+      const toasts = await p.evaluate(() => [...document.querySelectorAll('.toast')].map((x) => x.textContent).join(' | '));
+      assert(!/أطول/.test(toasts), 'too large: ' + toasts);
+      return `${a.status} • ${b.status}`;
     });
   } finally {
     console.log('\n==== console / page errors ====');

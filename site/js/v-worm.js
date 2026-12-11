@@ -127,8 +127,15 @@
       U.toast(L(`«⁨${esc(dup.title)}⁩» موجود في مكتبتك${st ? ` (${esc(L(...st))})` : ''}`, `“<bdi>${esc(dup.title)}</bdi>” is already on your shelf${st ? ` (${esc(st[1])})` : ''}`, `«⁨${esc(dup.title)}⁩» موجود في مكتبتك${st ? ` (${esc(L(...st))})` : ''}`));
       return;
     }
+    // notes63 B10-1: a circle book's cover can be a PDF's page as a data: URL (up to 90 KB; a shelf row takes 32 KB):
+    // only a link is copied. Marked as added once saved (a failed save's toast says why; the button stays)
+    try {
+      await V.saveShelfItem(null, { title: it.title, author: it.author || '', status: 'want', rating: 0, review: '', tags: it.tags || [], pages: +it.pages || 0, cover: it.cover && !/^data:/i.test(it.cover) ? it.cover : '', from: uid });
+    } catch (e) {
+      return;
+    }
     added.add(k);
-    await V.saveShelfItem(null, { title: it.title, author: it.author || '', status: 'want', rating: 0, review: '', tags: it.tags || [], pages: +it.pages || 0, cover: it.cover || '', from: uid });
+    V.render();
   };
 
   /* ---------- «اختارلي كتاب»: a random pick from my want list ---------- */
