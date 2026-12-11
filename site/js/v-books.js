@@ -662,7 +662,7 @@
             return U.toast(L('اتعدّل ✓', 'Updated ✓', 'تم التعديل ✓'));
           }
           const id = D.newId();
-          const extra = Object.assign(file && file.pages ? { pages: file.pages } : {}, file && file.bytes ? { bytes: file.bytes } : {});
+          const extra = Object.assign(file && file.pages ? { pages: file.pages } : {}, file && file.bytes ? { bytes: file.bytes } : {}, pre.my ? { my: pre.my } : {});
           await D.set(`proposals/${id}`, Object.assign({ title, author: body.querySelector('#pr-author').value.trim(), cover, note: body.querySelector('#pr-note').value.trim(), by: S.me, at: U.nowIso(), votes: { [S.me]: U.nowIso() } }, extra));
           U.toast(L('✓ الاقتراح نزل', '✓ Suggested', '✓ نُشر الاقتراح'));
         });
@@ -754,7 +754,8 @@
     const p = S.proposals.get(a.dataset.id);
     if (!p || !p.ok || p.chosen) return;
     if (!V.propUpOk(p)) return V.noRole();
-    V.addBook({ title: p.title, author: p.author, proposal: p.id });
+    // B1-10: a suggestion made from my private book offers that same file, when it is on this phone
+    V.addBook(Object.assign({ title: p.title, author: p.author, proposal: p.id }, p.by === S.me && p.my ? { my: p.my } : {}));
   };
   V.actions['prop-menu'] = (a) => {
     const p = S.proposals.get(a.dataset.id);
@@ -2423,6 +2424,7 @@
     // books_can_upload); anyone else would be refused after choosing it
     const canUpload = priv ? !!(S.assets && D.canUploadPrivate()) : !!S.assets && (S.isOwner || S.canEdit || !!pre.proposal);
     let room = null; // the circle's book PDFs and their cap ({bytes, maxBytes}), once known
+    let mineBuf = null; // B1-10: the file of the private book a suggestion came from, when it is on this phone
     const api = V.sheet({
       title: priv ? `${icon('lock')} ${L('ضيف كتاب ليك لوحدك', 'Add a book just for you', 'أضف كتابًا لك وحدك')}` : L('ضيف كتاب للحلقة', 'Add a book to the circle', 'أضف كتابًا إلى الحلقة'),
       wide: true,
@@ -2465,6 +2467,29 @@
           file = e.target.files[0];
           await analyze();
         });
+        // B1-10: the private book this suggestion came from, when its file is on this phone (kept, or its one part cached)
+        if (!priv && pre.my) {
+          const mine = S.myBooks && S.myBooks.get(pre.my);
+          const parts = (mine && mine.parts) || [];
+          const keys = ['lb:' + pre.my].concat(parts.length === 1 ? ['a:' + parts[0].id] : []);
+          (async () => {
+            for (const k of keys) {
+              const buf = await U.cache.get(k).catch(() => null);
+              if (buf) return buf;
+            }
+            return null;
+          })().then((buf) => {
+            if (!buf) return;
+            mineBuf = buf;
+            const btn = body.querySelector('[data-ab-mine]');
+            if (btn) btn.hidden = false;
+          });
+          body.addEventListener('click', async (e) => {
+            if (!mineBuf || !e.target.closest('[data-ab-mine]')) return;
+            file = new File([mineBuf], `${cleanFileName((mine && mine.title) || pre.title || 'book')}.pdf`, { type: 'application/pdf' });
+            await analyze();
+          });
+        }
         body.addEventListener('dragover', (e) => {
           if (e.target.closest('.drop')) {
             e.preventDefault();
@@ -2497,6 +2522,7 @@
       // the box says only «اختار ملف PDF» (dropping a file is offered where a mouse can: .ab-dnd); one line on who
       // sees the book; the 20 MB note waits for a file that big (formHtml)
       return `<label class="drop ab-drop" for="ab-file">${icon('upload')}<b>${L('اختار ملف PDF', 'Choose a PDF file', 'اختر ملف PDF')}</b><span class="ab-dnd">${L('أو اسحبه هنا', 'or drop it here', 'أو اسحبه هنا')}</span><input type="file" id="ab-file" accept="application/pdf,.pdf" hidden></label>
+        ${!priv && pre.my ? `<button type="button" class="pill ab-mine" data-ab-mine${mineBuf ? '' : ' hidden'}>${icon('book')}${L('استخدم الملف اللي عندك', 'Use the file you have', 'استخدم الملف الذي لديك')}</button>` : ''}
         <ul class="hints">
           ${priv ? `<li>${icon('lock')}${L('الملف بيفضل على موبايلك، ومحدش غيرك يشوفه', 'The file stays on your phone, and only you see it', 'يبقى الملف على هاتفك، ولا يراه أحد غيرك')}</li>` : canUpload ? `<li>${icon('users')}${upLine()}</li>` : `<li>${icon('info')}${L('الرفع مش متاح دلوقتي', 'Uploading is unavailable right now', 'الرفع غير متاح الآن')}</li>`}
           <li class="usage" id="ab-usage"></li>
@@ -3166,6 +3192,9 @@
       if (p && p.finished) items.push({ ic: 'books', t: L('حطه على رفّي في «قرأته»', 'Put it on my shelf as read', 'ضعه على رفّي في «قرأته»'), fn: () => V.shelvePrivate(b.id) });
     }
     if (V.exportSheet) items.push({ ic: 'share', t: L('ابعت نسخة', 'Send a copy', 'أرسل نسخة'), fn: () => V.exportSheet({ b: b.id, send: true }) });
+    // notes63 B1-10: suggest it to the circle (as a shelf item can): the sheet filled with its title, author and cover;
+    // its file, notes and progress stay mine
+    if (D.canWrite()) items.push({ ic: 'vote', cls: 'my-sug', t: L('اقترحه على الحلقة', 'Suggest it to the circle', 'اقترحه على الحلقة'), fn: () => V.propose({ title: b.title, author: b.author || '', cover: b.cover || '', my: b.id, pages: b.pages || 0, bytes: b.bytes || 0 }) });
     if (D.canWrite()) items.push({ ic: 'trash', danger: true, t: L('امسح الكتاب', 'Delete the book', 'احذف الكتاب'), fn: () => V.deletePrivate(b.id) });
     V.menu(items);
   };

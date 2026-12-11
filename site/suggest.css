@@ -18,3 +18,7 @@
 .pl-acts .pl-up { min-height: 44px; }
 .plist li.pl-acc { border: 1px solid var(--jade); }
 .pn-what { margin: 0 0 10px; color: var(--ink2); }
+
+/* B1-10: the add sheet of a suggestion made from a private book: its file, already on this phone */
+.ab-mine { width: 100%; justify-content: center; min-height: 44px; margin-bottom: 10px; box-shadow: var(--lip); color: var(--lapis); border-color: var(--lapis); }
+.ab-mine .ic { width: 18px; height: 18px; }
