@@ -165,7 +165,8 @@
     if (!IN || !IN.seenMsgs || (A.CIRCLES || []).length > 1) return;
     const list = stream();
     const last = list[list.length - 1];
-    if (last && last.at !== toPhone && !unreadIn(list)) {
+    // a muted book's unread messages don't hold it back (notes63 B5-1: they never come to the phone either)
+    if (last && last.at !== toPhone && !unreadIn(loud(list))) {
       toPhone = last.at;
       IN.seenMsgs(last.at);
     }
@@ -212,8 +213,86 @@
     if (!(s[k] >= t)) s[k] = t;
     saveSeen(s);
   };
-  // unread messages: all of «المجلس» (one total), or a book's / a portion's
-  V.mjUnread = (f) => unreadIn(V.mjList(fkOf(f && bookOk(f.b) ? f : null)));
+  // unread messages: all of «المجلس» (one total, without the muted books', notes63 B5-1), or a book's / a portion's
+  V.mjUnread = (f) => {
+    const ff = f && bookOk(f.b) ? f : null;
+    const list = V.mjList(fkOf(ff));
+    return unreadIn(ff ? list : loud(list));
+  };
+
+  /* ---------- «اسكت رسايل الكتاب ده» (notes63 B5-1) ----------
+     My switch per circle book, in my private doc: priv.mjMute = {<book>: 1 | 0} (1 = muted; 0 = on though I don't
+     read it; no key = the default: quiet when I don't read the book, G.reads). A quiet book's messages don't light the
+     badge (the total, V.mjUnread()) and don't come as «المجلس» lines on the Android app: device_inbox reads the same
+     doc with the same rule (20261212040000_mj_mute.sql). Answers to my messages still count and still come (msgreply);
+     the book's own count (its filter, the book page's «💬 المجلس N») stays. A key is kept only when it differs from
+     the default, so joining or leaving a book moves an untouched one with it. Older apps ignore the key. */
+  const muteOf = (bid) => {
+    const m = S.priv && S.priv.mjMute;
+    const v = m && typeof m === 'object' ? m[bid] : undefined;
+    return v === 1 || v === true ? 1 : v === 0 || v === false ? 0 : null;
+  };
+  V.mjMuted = (bid) => {
+    if (!bookOk(bid)) return false;
+    const v = muteOf(bid);
+    return v != null ? !!v : !G.reads(S.books.get(bid));
+  };
+  // the messages that light the badge: none of a muted book's, except answers to mine
+  const loud = (list) => {
+    const quiet = new Map();
+    let mine = null;
+    return list.filter((m) => {
+      const r = V.mjRef(m);
+      const b = r && r.b;
+      if (!b) return true;
+      if (!quiet.has(b)) quiet.set(b, V.mjMuted(b));
+      if (!quiet.get(b)) return true;
+      mine = mine || new Set(S.msgs.filter((x) => x.by === S.me).map((x) => x.id));
+      return !!(m.re && mine.has(m.re));
+    });
+  };
+  V.mjMuteSet = async (bid, mute) => {
+    const b = S.books.get(bid);
+    if (!b || !bookOk(bid) || !D.canWrite()) return;
+    const v = mute === !G.reads(b) ? null : mute ? 1 : 0;
+    try {
+      await D.privUpdate((cur) => {
+        const m = Object.assign({}, cur.mjMute);
+        if (v == null) delete m[bid];
+        else m[bid] = v;
+        return Object.assign(cur, { mjMute: m });
+      });
+    } catch (e) {
+      return; // D.privUpdate said it wasn't saved
+    }
+    const t = esc(b.title);
+    U.toast(mute
+      ? L(`رسايل ⁨${t}⁩ مش هتنوّر الجرس ولا هتوصلك إشعار. الردود عليك هتوصل.`, `Messages about ⁨${t}⁩ won't light the badge or notify you. Replies to you still will.`, `لن تُضيء رسائل ⁨${t}⁩ الجرس ولن يصلك إشعار بها. الردود عليك ستصل.`)
+      : L(`رسايل ⁨${t}⁩ رجعت ✓`, `Messages about ⁨${t}⁩ are back on ✓`, `عادت رسائل ⁨${t}⁩ ✓`));
+    V.render();
+  };
+  // the switch's words: «اسكت…» / «رجّع…», and why it is quiet when nobody turned it off (I don't read the book)
+  const muteWords = (bid) => {
+    const on = V.mjMuted(bid);
+    return {
+      on,
+      ic: on ? 'bell' : 'bellOff',
+      t: on ? L('رجّع رسايل الكتاب ده', 'Unmute this book’s messages', 'أعِد رسائل هذا الكتاب') : L('اسكت رسايل الكتاب ده', 'Mute this book’s messages', 'أسكِت رسائل هذا الكتاب'),
+      why: on && muteOf(bid) == null ? L('ساكتة عشان مش بتقراه', 'Quiet because you don’t read it', 'صامتة لأنك لا تقرؤه') : '',
+    };
+  };
+  V.mjMuteBtn = (bid) => {
+    if (!bookOk(bid) || !D.canWrite()) return '';
+    const w = muteWords(bid);
+    return `<button type="button" class="pill ghost mj-mute${w.on ? ' on' : ''}" data-act="mj-mute" data-b="${esc(bid)}">${icon(w.ic)}<span>${w.t}</span></button>${w.why ? `<small class="mj-why">${w.why}</small>` : ''}`;
+  };
+  // the book's ⋯ (v-books.js)
+  V.mjMuteItem = (bid) => {
+    if (!bookOk(bid) || !D.canWrite()) return null;
+    const w = muteWords(bid);
+    return { ic: w.ic, cls: 'bkm-mute', t: w.t + (w.why ? ` <small>${w.why}</small>` : ''), fn: () => V.mjMuteSet(bid, !w.on) };
+  };
+  V.actions['mj-mute'] = (a) => V.mjMuteSet(a.dataset.b, !V.mjMuted(a.dataset.b));
 
   /* ---------- the box: its tag, the @ picker ---------- */
   const DRAFT = new Map(); // composer key → its tag ({b, w?, p?}) or null (taken off); none = the filter's
@@ -503,7 +582,7 @@
     const w = f && f.w ? wirdOf(book, f.w) : null;
     // the chip alone (notes-r5-3): no «٨ رسايل» beside it, the messages are right under it
     const pill = f
-      ? `<div class="mj-filter"><span class="mj-fp">${icon('filter')}${tagHtml(f)}<button type="button" class="mj-x" data-act="mj-unfilter" aria-label="${L('اعرض كل الرسايل', 'Show every message', 'اعرض كل الرسائل')}">${icon('close')}</button></span></div>`
+      ? `<div class="mj-filter"><span class="mj-fp">${icon('filter')}${tagHtml(f)}<button type="button" class="mj-x" data-act="mj-unfilter" aria-label="${L('اعرض كل الرسايل', 'Show every message', 'اعرض كل الرسائل')}">${icon('close')}</button></span>${V.mjMuteBtn(f.b)}</div>`
       : '';
     // the book or portion is in the tag above the box: the placeholder is one short word, never cut
     const ph = L('رسالة…', 'Message…', 'رسالة…');

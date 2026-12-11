@@ -1622,6 +1622,9 @@
     if (A.Sess && V.canPlan(b) && (b.status || 'reading') !== 'done') items.push({ ic: 'headphones', cls: 'sess-mi', t: L('جلسة الكتاب', 'Book session', 'جلسة الكتاب'), fn: () => A.Sess.sheet(b.id) });
     // an invite that lands the friend on this book (invite.js V.invite)
     if (V.invite && !D.isPrivate(b.id) && (b.status || 'reading') !== 'done') items.push({ ic: 'userAdd', cls: 'bkm-inv', t: L('اعزم صاحب', 'Invite a friend', 'ادعُ صديقًا'), fn: () => V.invite(b.id) });
+    // «اسكت رسايل الكتاب ده» / «رجّع…» (majlis.js, notes63 B5-1)
+    const mute = V.mjMuteItem && !D.isPrivate(b.id) ? V.mjMuteItem(b.id) : null;
+    if (mute) items.push(mute);
     if (V.memoryBook && b.status !== 'done' && (D.prog(b.id) || {}).finished) items.push({ ic: 'trophy', t: L('ذكرى الكتاب', 'Keepsake', 'ذكرى الكتاب'), fn: () => V.memoryBook(b.id) });
     if (D.canWrite()) {
       items.push({ ic: 'edit', t: L('عدّل البيانات', 'Edit details', 'عدّل البيانات'), fn: () => V.editBook(b.id) });

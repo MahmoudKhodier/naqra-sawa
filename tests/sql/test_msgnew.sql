@@ -39,8 +39,9 @@ select t.is((select msgnew from devices where user_id = t.id('A')), true, 'msgne
 -- A: one of A's own.
 begin;
 select t.login('A');
+-- A added it, so A reads it (a book its members don't read is quiet by default since 20261212040000_mj_mute.sql)
 select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cM'), 'books', 'bk',
-                 '{"title": "الأيام", "wirds": [{"id": "w1", "n": 1, "from": 1, "to": 10}]}')$$, 'msgnew: (setup) a book');
+                 '{"title": "الأيام", "wirds": [{"id": "w1", "n": 1, "from": 1, "to": 10}]}'::jsonb || jsonb_build_object('addedBy', t.v('A')))$$, 'msgnew: (setup) a book');
 select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cM'), 'books', 'bkGone', '{"title": "كتاب راح"}')$$,
                'msgnew: (setup) another book');
 select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cM'), 'msgs', 'mA0',
@@ -53,6 +54,8 @@ commit;
 
 begin;
 select t.login('B');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cM'), 'prog', 'bk~' || t.v('B'), jsonb_build_object('u', t.v('B'), 'in', 1))$$,
+               'msgnew: (setup) B reads the book too («اقرا معاهم»)');
 select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cM'), 'msgs', 'mOld',
                  jsonb_build_object('by', t.v('B'), 'b', '_c', 'ch', 'gen', 'text', 'قديمة', 'at', now() - interval '2 hours'))$$,
                'msgnew: (setup) an older message');
@@ -255,7 +258,7 @@ select t.is((select e ->> 'book' from jsonb_array_elements(t.v('rep')::jsonb -> 
 begin;
 select t.login('A');
 select t.lives($$insert into docs (circle_id, col, id, data)
-                 select t.id('cM'), 'books', 'bq' || i, jsonb_build_object('title', 'كتاب ' || i) from generate_series(1, 9) i$$,
+                 select t.id('cM'), 'books', 'bq' || i, jsonb_build_object('title', 'كتاب ' || i, 'addedBy', t.v('A')) from generate_series(1, 9) i$$,
                'msgnew: (setup) nine more books');
 commit;
 begin;
