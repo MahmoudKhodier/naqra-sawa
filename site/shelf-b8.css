@@ -5,3 +5,6 @@
 .sh-az { padding-top: 5px; }
 .sh-az button { position: relative; }
 .sh-az button::after { content: ''; position: absolute; inset: -5px; }
+
+/* B8-16: «صفحة الكتاب» in a circle book's sheet runs the full width, as «اقترحه على الحلقة» does */
+.sd-acts > .sd-page { grid-column: 1 / -1; }

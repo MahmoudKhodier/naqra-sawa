@@ -643,11 +643,11 @@
         <div class="pf-t"><h1 dir="auto">${esc(D.name(uid))}</h1><p class="pf-title"><span>${esc(G.title(s.lv))}</span>${rk}${streak}</p>${xpBar}${lv}</div>
       </header>`;
       })()}
-      ${!mine && D.canWrite() ? (() => {
+      ${/* notes63 B8-16: «مكتبة ⁨…⁩» for a read-only member too (it only reads); the cheer needs writing */ !mine ? (() => {
         // a full-width row under the hero: the blue cheer, then «مكتبة سارة» (whose shelf it is, beside «مكتبتي» in the tab bar)
         // only the name shrinks («…») so «مكتبة» / "shelf" always shows
         const nm = `<bdi class="nm">${esc(D.name(uid))}</bdi>`;
-        return `<div class="pf-acts"><button class="btn" data-act="poke" data-to="${esc(uid)}" data-kind="cheer">${icon('clap')}${L('ابعت تشجيع', 'Cheer', 'أرسل تشجيعًا')}</button><button class="btn ghost" data-go="shelf" data-uid="${esc(uid)}">${icon('shelf')}<span class="pf-lb">${L(`مكتبة&nbsp;${nm}`, `${nm}’s&nbsp;shelf`, `مكتبة&nbsp;${nm}`)}</span></button></div>`;
+        return `<div class="pf-acts">${D.canWrite() ? `<button class="btn" data-act="poke" data-to="${esc(uid)}" data-kind="cheer">${icon('clap')}${L('ابعت تشجيع', 'Cheer', 'أرسل تشجيعًا')}</button>` : ''}<button class="btn ghost" data-go="shelf" data-uid="${esc(uid)}">${icon('shelf')}<span class="pf-lb">${L(`مكتبة&nbsp;${nm}`, `${nm}’s&nbsp;shelf`, `مكتبة&nbsp;${nm}`)}</span></button></div>`;
       })() : ''}
       <section class="stat-tiles n3">
         ${(() => {

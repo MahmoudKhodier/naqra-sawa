@@ -731,6 +731,54 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await H.shot(q, 'b8-15-finished');
       return JSON.stringify(t);
     });
+    await step('B8-16: small slips: «صفحة الكتاب», the rating sheet\'s words, an unknown status, a member who left, «مكتبة …» for a read-only member', async () => {
+      // a circle book's sheet has «صفحة الكتاب» → the book's page
+      const id = await q.evaluate(() => window.A.V.shelfItems(window.A.S.me).find((x) => x.together === 'bkC').id);
+      await closeSheets(q);
+      await q.evaluate((id) => { const V = window.A.V; V.shelfDetail(window.A.S.me, V.shelfItems(window.A.S.me).find((x) => x.id === id)); }, id);
+      await q.waitForSelector('.sheet.sd-sheet .sd-page');
+      await H.shot(q, 'b8-16-book-page');
+      await q.click('.sheet.sd-sheet .sd-page');
+      await until(q, 'the book page', () => window.A.V.state.route === 'book-bkC' && !window.A.V.sheets.length);
+      // the rating sheet names a place that exists
+      await q.evaluate(() => window.A.V.rateTogether('bkC'));
+      await q.waitForSelector('.sheet.rate-book p');
+      const words = await q.evaluate(() => document.querySelector('.sheet.rate-book .celeb > p').textContent);
+      assert(/تحت «قريته»/.test(words) && !/قريناه سوا/.test(words), 'rating sheet: ' + words);
+      await closeSheets(q);
+      // an item with a status no app knows shows under «قريته» and opens
+      await q.evaluate(async () => {
+        const { D, S } = window.A;
+        const t = new Date().toISOString();
+        await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, { odd: { title: 'حالة غريبة', author: 'حد', status: 'abandoned', at: t, updatedAt: t } }) }));
+      });
+      await until(q, 'the odd item', () => window.A.V.shelfItems(window.A.S.me).some((x) => x.id === 'odd'));
+      const read = await rows(q, sara, 'read');
+      assert(read.includes('odd'), '«قريته»: ' + read);
+      await q.click('.shelfpage .shelf-list [data-id="odd"]');
+      await q.waitForSelector('.sheet.sd-sheet h2');
+      await closeSheets(q);
+      // a shelf opened for a member who is not (or no longer) in the circle: the screen and a tap are mine
+      await q.evaluate(() => window.A.V.go('shelf', { uid: '00000000-0000-4000-8000-00000000dead', st: 'read' }));
+      await T(300);
+      await q.click('.shelfpage .shelf-list [data-id="odd"]');
+      await q.waitForSelector('.sheet.sd-sheet h2');
+      await closeSheets(q);
+      // a read-only member sees «مكتبة ⁨…⁩» on a friend's profile (no cheer)
+      await closeSheets(p);
+      const pf = await p.evaluate(async (u) => {
+        const { V, S } = window.A;
+        S.readOnly = true;
+        V.go('me', { uid: u });
+        await new Promise((r) => setTimeout(r, 300));
+        const out = { shelf: !!document.querySelector('.pf-acts [data-go="shelf"]'), cheer: !!document.querySelector('.pf-acts [data-act="poke"]') };
+        S.readOnly = false;
+        V.render();
+        return out;
+      }, sara);
+      assert(pf.shelf && !pf.cheer, 'read-only profile: ' + JSON.stringify(pf));
+      return JSON.stringify(pf);
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);

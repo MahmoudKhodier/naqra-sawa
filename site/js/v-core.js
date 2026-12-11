@@ -2050,7 +2050,7 @@
       cls: o.fin ? 'celebrate' : 'celebrate rate-book',
       html: `<div class="celeb">${V.cover(book, o.fin ? 'lg spin-in' : 'lg')}<h2 dir="auto">${esc(book.title)}</h2>
         ${o.fin ? `<div class="xp-lines"><span class="gold-t">${L('خاتم الكتاب', 'Book finisher')} <b>${L.xp(G.XP.book)}</b></span></div>` : ''}
-        <p>${L('قيّم الكتاب واكتب رأيك — هيتحط في مكتبتك تحت «قريناه سوا»', "Rate it and add a review — it goes on your shelf under 'Read together'", 'قيّم الكتاب واكتب رأيك — سنضعه في مكتبتك تحت «قرأناه معًا»')}</p>
+        <p>${L('قيّم الكتاب واكتب رأيك — هيتحط في مكتبتك تحت «قريته»', "Rate it and add a review — it goes on your shelf under 'Read'", 'قيّم الكتاب واكتب رأيك — سنضعه في مكتبتك تحت «قرأته»')}</p>
         ${V.stars(r0, true, 'fin-stars')}
         <textarea id="fin-review" rows="3" dir="auto" maxlength="${U.MAX.review}" placeholder="${L('رأيك في سطرين (اختياري)', 'Your review (optional)')}">${esc((mine && mine.review) || '')}</textarea>
         <div class="row-btns center"><button class="btn" data-save autofocus>${o.fin || !mine ? L('احفظ في مكتبتي', 'Save to my shelf') : L('احفظ', 'Save')}</button></div></div>`,

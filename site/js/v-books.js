@@ -3228,7 +3228,7 @@
       if (V.rangeSheet && b.pages > 1) items.push({ ic: 'scroll', t: L('صفحات الكتاب', "The book's pages", 'صفحات الكتاب'), fn: () => V.rangeSheet(b) });
       // B8-4: not once it is on my shelf (put there from here, or the same title and author already there)
       const onShelf = (p && p.shelved) || (V.shelfItems && V.shelfItems(S.me).some((x) => A.Imp.key(x.title, x.author) === A.Imp.key(b.title, b.author)));
-      if (p && p.finished && !onShelf) items.push({ ic: 'books', t: L('حطه على رفّي في «قرأته»', 'Put it on my shelf as read', 'ضعه على رفّي في «قرأته»'), fn: () => V.shelvePrivate(b.id) });
+      if (p && p.finished && !onShelf) items.push({ ic: 'books', t: L('حطه على رفّي في «قريته»', 'Put it on my shelf as read', 'ضعه على رفّي في «قرأته»'), fn: () => V.shelvePrivate(b.id) });
     }
     if (V.exportSheet) items.push({ ic: 'share', t: L('ابعت نسخة', 'Send a copy', 'أرسل نسخة'), fn: () => V.exportSheet({ b: b.id, send: true }) });
     // notes63 B1-10: suggest it to the circle (as a shelf item can): the sheet filled with its title, author and cover;
@@ -3296,7 +3296,7 @@
       title: justDone ? L('خلّصت الكتاب!', 'Book finished!', 'أنهيت الكتاب!') : L('حطه على رفّك', 'Put it on your shelf', 'ضعه على رفّك'),
       cls: justDone ? 'celebrate' : '',
       html: `<div class="celeb">${V.cover(b, 'lg' + (justDone ? ' spin-in' : ''))}<h2 dir="auto">${esc(b.title)}</h2>
-        <p>${L('تحب تحطه على رفّك في «قرأته»؟ هيظهر للحلقة اسم الكتاب وتقييمك بس — الملف وملاحظاتك بيفضلوا ليك لوحدك.', 'Put it on your shelf as read? The circle will see only the title and your rating — the file and your notes stay yours alone.', 'هل تضعه على رفّك في «قرأته»؟ سيرى أعضاء الحلقة العنوان وتقييمك فقط — ويبقى الملف وملاحظاتك لك وحدك.')}</p>
+        <p>${L('تحب تحطه على رفّك في «قريته»؟ هيظهر للحلقة اسم الكتاب وتقييمك بس — الملف وملاحظاتك بيفضلوا ليك لوحدك.', 'Put it on your shelf as read? The circle will see only the title and your rating — the file and your notes stay yours alone.', 'هل تضعه على رفّك في «قرأته»؟ سيرى أعضاء الحلقة العنوان وتقييمك فقط — ويبقى الملف وملاحظاتك لك وحدك.')}</p>
         ${V.stars(0, true, 'mf-stars')}
         <textarea id="mf-review" rows="3" dir="auto" maxlength="${U.MAX.review}" placeholder="${L('رأيك في سطرين (اختياري)', 'Your review (optional)')}"></textarea>
         <div class="row-btns center"><button class="btn ghost" data-close>${L('لأ، خليه ليا', 'No, keep it to myself', 'لا، أبقِه لي')}</button><button class="btn" data-save autofocus>${icon('books')}${L('حطه على رفّي', 'Put it on my shelf', 'ضعه على رفّي')}</button></div></div>`,

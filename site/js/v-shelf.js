@@ -42,7 +42,7 @@
      item changes when it is rated (V.rateTogether) or edited. */
   V.shelfItems = (uid) => {
     const sh = S.shelf.get(uid);
-    const items = Object.entries((sh && sh.items) || {}).filter(([, it]) => it && it.title).map(([id, it]) => Object.assign({ id }, it));
+    const items = Object.entries((sh && sh.items) || {}).filter(([, it]) => it && it.title).map(([id, it]) => Object.assign({ id }, it, STATUS[it.status] ? null : { status: 'read' })); // B8-16: an unknown status reads as «قريته»
     const byTg = new Map();
     for (const x of items) if (x.together && !byTg.has(x.together)) byTg.set(x.together, x);
     let keys = null; // title+author → the first real item not linked to a book here, made only when a book needs it
@@ -232,7 +232,7 @@
     return `<div class="shelfpage">
       ${/* ui-text r4 (me-r4-6): the blue «＋» says «ضيف كتاب» beside it on phones too (it was a bare «＋»); the empty
          shelf's quiet one stays «＋» alone (its body has the worded button) */ ''}
-      <header class="page-head shelf-head"><h1>${mine ? L('مكتبتي', 'My shelf') : L(`مكتبة ${esc(D.name(uid))}`, `${esc(D.name(uid))}'s shelf`)}</h1>
+      <header class="page-head shelf-head"><h1>${mine ? L('مكتبتي', 'My shelf') : L(`مكتبة ⁨${esc(D.name(uid))}⁩`, `${esc(D.name(uid))}'s shelf`)}</h1>
         ${mine && D.canWrite() ? `<div class="row-btns"><button class="btn lib-add${quietAdd ? ' quiet' : ''}" data-act="shelf-add" aria-label="${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}" title="${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}">${icon('plus')}<span class="lib-add-w">${L('ضيف كتاب', 'Add book', 'أضف كتابًا')}</span></button><button class="ib round" data-act="shelf-more" aria-label="${L('المزيد', 'More')}">${icon('more')}</button></div>` : ''}</header>
       ${owners.length > 1 ? `<div class="owners faces" role="tablist" aria-label="${L('مكتبات الحلقة', 'Shelves in the circle', 'مكتبات الحلقة')}">${owners.map((u) => {
         const nm = u === S.me ? L('أنا', 'Me') : esc(D.name(u));
@@ -527,7 +527,7 @@
           }
           if (d) {
             const old = d.dataset.rm;
-            if (!(await V.confirm(L(`هتمسح رف «${esc(old)}». الكتب نفسها هتفضل في مكتبتك.`, `Delete the “${esc(old)}” shelf? The books stay on your shelf.`, `ستحذف رف «${esc(old)}». تبقى الكتب نفسها في مكتبتك.`), L('امسحه', 'Delete', 'احذفه'), true))) return;
+            if (!(await V.confirm(L(`هتمسح رف «⁨${esc(old)}⁩». الكتب نفسها هتفضل في مكتبتك.`, `Delete the “<bdi>${esc(old)}</bdi>” shelf? The books stay on your shelf.`, `ستحذف رف «⁨${esc(old)}⁩». تبقى الكتب نفسها في مكتبتك.`), L('امسحه', 'Delete', 'احذفه'), true))) return;
             api.close();
             await rewrite((ls) => (ls.includes(old) ? ls.filter((x) => x !== old) : ls));
           }
@@ -585,7 +585,8 @@
     ]);
   };
   V.actions['shelf-item'] = (a) => {
-    const uid = (V.state.opts && V.state.opts.uid) || S.me;
+    const o = V.state.opts || {};
+    const uid = o.uid && S.members.has(o.uid) ? o.uid : S.me; // B8-16: as the screen chose it (a member who left: mine)
     const it = V.shelfItems(uid).find((x) => x.id === a.dataset.id);
     if (it) V.shelfDetail(uid, it);
   };
@@ -738,7 +739,7 @@
           if (!it) {
             const k = A.Imp.key(item.title, item.author);
             const dup = V.shelfItems(S.me).find((x) => A.Imp.key(x.title, x.author) === k);
-            if (dup && !(await V.confirm(L(`«${esc(dup.title)}» موجود في مكتبتك (${esc(L(...STATUS[dup.status]))}). تضيفه تاني؟`, `“<bdi>${esc(dup.title)}</bdi>” is already on your shelf (${esc(STATUS[dup.status][1])}). Add it again?`, `«${esc(dup.title)}» موجود في مكتبتك (${esc(L(...STATUS[dup.status]))}). هل تضيفه مرة أخرى؟`), L('ضيفه', 'Add it', 'أضفه')))) return;
+            if (dup && !(await V.confirm(L(`«⁨${esc(dup.title)}⁩» موجود في مكتبتك (${esc(L(...STATUS[dup.status]))}). تضيفه تاني؟`, `“<bdi>${esc(dup.title)}</bdi>” is already on your shelf (${esc(STATUS[dup.status][1])}). Add it again?`, `«⁨${esc(dup.title)}⁩» موجود في مكتبتك (${esc(L(...STATUS[dup.status]))}). هل تضيفه مرة أخرى؟`), L('ضيفه', 'Add it', 'أضفه')))) return;
           }
           await V.sheetSave(body.querySelector('#sf-form > .row-btns .btn'), api, () => V.saveShelfItem(it ? it.id : null, item));
         });
@@ -837,7 +838,7 @@
       ? `${it.status === 'want' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('بدأت أقرأه', 'Started it', 'بدأت قراءته')}</button>` : ''}${it.status === 'dnf' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('رجعت أقرأه', 'Reading it again', 'عدت إلى قراءته')}</button>` : ''}${it.status === 'want' || it.status === 'reading' ? `<button class="btn jade" data-move="read">${icon('check')}${L('خلّصته', 'Finished it', 'أنهيته')}</button>` : ''}${it.status === 'reading' ? `<button class="btn ghost" data-move="dnf">${icon('close')}${L('سبته', 'Didn’t finish', 'لم أكمله')}</button>` : ''}${readMine ? editB('') : ''}`
       // B8-4: a friend's book I already have: my status (a tap opens my item) instead of «عايز أقرأه»
       : !mine && D.canWrite() ? (myCopy ? `<button class="btn ghost sd-mine" data-mycopy>${icon('check')}${L(`في مكتبتك: ${L(...STATUS[myCopy.status])}`, `On your shelf: ${STATUS[myCopy.status][1]}`, `في مكتبتك: ${L(...STATUS[myCopy.status])}`)}</button>` : `<button class="btn" data-want>${icon('bookmark')}${L('عايز أقرأه', 'I want to read it', 'أريد قراءته')}</button>`) : '';
-    const acts = `${mineW && !live ? `${readMine ? `<button class="btn ghost" data-reread>${icon('refresh')}${L('قريته تاني', 'Read it again', 'قرأته مرة أخرى')}</button>` : editB(' ghost')}${!it.virtual ? `<button class="btn ghost" data-del>${icon('trash')}${unrate ? L('امسح تقييمي', 'Clear my rating', 'امسح تقييمي') : L('شيله', 'Remove', 'احذفه')}</button>` : ''}` : ''}${D.canWrite() && !inCircle(it) ? `<button class="btn ghost" data-prop>${icon('vote')}${L('اقترحه على الحلقة', 'Suggest to the circle')}</button>` : ''}`;
+    const acts = `${mineW && !live ? `${readMine ? `<button class="btn ghost" data-reread>${icon('refresh')}${L('قريته تاني', 'Read it again', 'قرأته مرة أخرى')}</button>` : editB(' ghost')}${!it.virtual ? `<button class="btn ghost" data-del>${icon('trash')}${unrate ? L('امسح تقييمي', 'Clear my rating', 'امسح تقييمي') : L('شيله', 'Remove', 'احذفه')}</button>` : ''}` : ''}${D.canWrite() && !inCircle(it) ? `<button class="btn ghost" data-prop>${icon('vote')}${L('اقترحه على الحلقة', 'Suggest to the circle')}</button>` : ''}${/* B8-16: a way to the book (its reviews, notes, «ذكرى الكتاب»); a book read now has «افتح الكتاب» already */ inCircle(it) && !live ? `<button class="btn ghost sd-page" data-book>${icon('book')}${L('صفحة الكتاب', "The book's page", 'صفحة الكتاب')}</button>` : ''}`;
     V.sheet({
       // the status is a small pill on the title's side, ✕ alone at the other end; «✓ قريته» green-tinted (shelf-r4-5),
       // so the book's title (24px Naskh) still leads the sheet (shelf-r3-8)
@@ -896,7 +897,7 @@
             return;
           }
           if (e.target.closest('[data-del]')) {
-            if (!(await V.confirm(L(`هتشيل «${esc(it.title)}» من مكتبتك.`, `Remove “${esc(it.title)}” from your shelf?`, `ستحذف «${esc(it.title)}» من مكتبتك.`), L('شيله', 'Remove', 'احذفه'), true))) return;
+            if (!(await V.confirm(L(`هتشيل «⁨${esc(it.title)}⁩» من مكتبتك.`, `Remove “<bdi>${esc(it.title)}</bdi>” from your shelf?`, `ستحذف «⁨${esc(it.title)}⁩» من مكتبتك.`), L('شيله', 'Remove', 'احذفه'), true))) return;
             api.close();
             await D.mutate(`shelf/${S.me}`, () => {
               const cur = S.shelf.get(S.me) || {};

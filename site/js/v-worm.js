@@ -124,7 +124,7 @@
     const dup = V.shelfItems(S.me).find((x) => bkey(x) === k);
     if (dup) {
       const st = V.SHELF_STATUS && V.SHELF_STATUS[dup.status];
-      U.toast(L(`«${esc(dup.title)}» موجود في مكتبتك${st ? ` (${esc(L(...st))})` : ''}`, `“<bdi>${esc(dup.title)}</bdi>” is already on your shelf${st ? ` (${esc(st[1])})` : ''}`, `«${esc(dup.title)}» موجود في مكتبتك${st ? ` (${esc(L(...st))})` : ''}`));
+      U.toast(L(`«⁨${esc(dup.title)}⁩» موجود في مكتبتك${st ? ` (${esc(L(...st))})` : ''}`, `“<bdi>${esc(dup.title)}</bdi>” is already on your shelf${st ? ` (${esc(st[1])})` : ''}`, `«⁨${esc(dup.title)}⁩» موجود في مكتبتك${st ? ` (${esc(L(...st))})` : ''}`));
       return;
     }
     added.add(k);
@@ -351,7 +351,7 @@
     if (!ctx.mine) {
       const act = live.filter((c) => c.from <= t);
       if (!act.length) return '';
-      return `<section class="card sect wm-card wm-ch" id="wm-ch"><header class="sec-h"><h2>${icon('target')}${L(`تحديات ${esc(D.name(ctx.uid))}`, `${esc(D.name(ctx.uid))}'s challenges`, `تحديات ${esc(D.name(ctx.uid))}`)}</h2></header><div class="wm-chs">${act.map((c) => chRow(ctx.uid, c, false)).join('')}</div></section>`;
+      return `<section class="card sect wm-card wm-ch" id="wm-ch"><header class="sec-h"><h2>${icon('target')}${L(`تحديات ⁨${esc(D.name(ctx.uid))}⁩`, `${esc(D.name(ctx.uid))}'s challenges`, `تحديات ⁨${esc(D.name(ctx.uid))}⁩`)}</h2></header><div class="wm-chs">${act.map((c) => chRow(ctx.uid, c, false)).join('')}</div></section>`;
     }
     const past = all.filter((c) => c.to < t).sort((a, b) => String(b.to).localeCompare(String(a.to)));
     const canW = D.canWrite();

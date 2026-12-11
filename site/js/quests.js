@@ -582,7 +582,7 @@
         const it = shelfItemOf(x);
         o.ic = 'shelf';
         o.have = it && +it.rating > 0 ? 1 : 0;
-        o.text = it ? L(`قيّم «${esc(it.title)}» اللي خلّصته`, `Rate “${esc(it.title)}”, which you finished`, `قيّم «${esc(it.title)}» الذي أنهيته`) : L('قيّم كتاب خلّصته', 'Rate a book you finished', 'قيّم كتابًا أنهيته');
+        o.text = it ? L(`قيّم «⁨${esc(it.title)}⁩» اللي خلّصته`, `Rate “${esc(it.title)}”, which you finished`, `قيّم «⁨${esc(it.title)}⁩» الذي أنهيته`) : L('قيّم كتاب خلّصته', 'Rate a book you finished', 'قيّم كتابًا أنهيته');
         o.act = it ? { shelf: it.id } : null;
         break;
       }
