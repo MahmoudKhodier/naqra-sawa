@@ -761,13 +761,18 @@
     // B7-1: a circle book the member reads now ('rd-'): its way is the book's page, for me and for a friend (no
     // rating, no removing, no «عايز أقرأه»: it is the circle's book)
     const live = it.virtual && it.status === 'reading' && !!book;
+    /* B8-5: a book of this circle is edited as a circle book: «قيّم الكتاب» / «عدّل» open its rating sheet (stars and
+       words, V.rateTogether), never the full form where its status or title could un-finish or rename it; «شيله» on
+       my rated one is «امسح تقييمي» (the book stays: the circle's finish or reading brings it back) */
+    const circ = !!(it.together && S.books.has(it.together));
+    const unrate = circ && !it.virtual && (+it.rating > 0 || !!String(it.review || '').trim());
     const editB = (cls) => `<button class="btn${cls}" data-edit>${icon('edit')}${it.virtual ? L('قيّم الكتاب', 'Rate it') : L('عدّل', 'Edit')}</button>`;
     const move = live ? `<button class="btn" data-book>${icon('book')}${L('افتح الكتاب', 'Open the book', 'افتح الكتاب')}</button>`
       : mineW && !it.virtual
       ? `${it.status === 'want' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('بدأت أقرأه', 'Started it', 'بدأت قراءته')}</button>` : ''}${it.status === 'dnf' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('رجعت أقرأه', 'Reading it again', 'عدت إلى قراءته')}</button>` : ''}${it.status === 'want' || it.status === 'reading' ? `<button class="btn jade" data-move="read">${icon('check')}${L('خلّصته', 'Finished it', 'أنهيته')}</button>` : ''}${it.status === 'reading' ? `<button class="btn ghost" data-move="dnf">${icon('close')}${L('سبته', 'Didn’t finish', 'لم أكمله')}</button>` : ''}${readMine ? editB('') : ''}`
       // B8-4: a friend's book I already have: my status (a tap opens my item) instead of «عايز أقرأه»
       : !mine && D.canWrite() ? (myCopy ? `<button class="btn ghost sd-mine" data-mycopy>${icon('check')}${L(`في مكتبتك: ${L(...STATUS[myCopy.status])}`, `On your shelf: ${STATUS[myCopy.status][1]}`, `في مكتبتك: ${L(...STATUS[myCopy.status])}`)}</button>` : `<button class="btn" data-want>${icon('bookmark')}${L('عايز أقرأه', 'I want to read it', 'أريد قراءته')}</button>`) : '';
-    const acts = `${mineW && !live ? `${readMine ? `<button class="btn ghost" data-reread>${icon('refresh')}${L('قريته تاني', 'Read it again', 'قرأته مرة أخرى')}</button>` : editB(' ghost')}${!it.virtual ? `<button class="btn ghost" data-del>${icon('trash')}${L('شيله', 'Remove', 'احذفه')}</button>` : ''}` : ''}${D.canWrite() && !it.together ? `<button class="btn ghost" data-prop>${icon('vote')}${L('اقترحه على الحلقة', 'Suggest to the circle')}</button>` : ''}`;
+    const acts = `${mineW && !live ? `${readMine ? `<button class="btn ghost" data-reread>${icon('refresh')}${L('قريته تاني', 'Read it again', 'قرأته مرة أخرى')}</button>` : editB(' ghost')}${!it.virtual ? `<button class="btn ghost" data-del>${icon('trash')}${unrate ? L('امسح تقييمي', 'Clear my rating', 'امسح تقييمي') : L('شيله', 'Remove', 'احذفه')}</button>` : ''}` : ''}${D.canWrite() && !it.together ? `<button class="btn ghost" data-prop>${icon('vote')}${L('اقترحه على الحلقة', 'Suggest to the circle')}</button>` : ''}`;
     V.sheet({
       // the status is a small pill on the title's side, ✕ alone at the other end; «✓ قريته» green-tinted (shelf-r4-5),
       // so the book's title (24px Naskh) still leads the sheet (shelf-r3-8)
@@ -798,7 +803,7 @@
             const status = mv.dataset.move;
             await V.saveShelfItem(it.id, status === 'read' ? { status, finished: it.finished || month } : status === 'reading' ? { status, started: it.started || U.today() } : { status });
             if (status === 'read') {
-              setTimeout(() => V.shelfForm(Object.assign({}, it, { status: 'read', finished: it.finished || month })), 500); // rate and review while it is fresh
+              setTimeout(() => (circ ? V.rateTogether(it.together) : V.shelfForm(Object.assign({}, it, { status: 'read', finished: it.finished || month }))), 500); // rate and review while it is fresh
             }
             return;
           }
@@ -815,7 +820,15 @@
           if (e.target.closest('.sd-o')) api.close();
           if (e.target.closest('[data-edit]')) {
             api.close();
-            V.shelfForm(it);
+            if (circ) V.rateTogether(it.together);
+            else V.shelfForm(it);
+          }
+          if (e.target.closest('[data-del]') && unrate) {
+            const still = it.status === 'read' ? L('لأنك قريته مع الحلقة', 'as you read it with the circle', 'لأنك قرأته مع الحلقة') : L('لأنك بتقراه مع الحلقة', 'as you read it with the circle', 'لأنك تقرؤه مع الحلقة');
+            if (!(await V.confirm(L(`هتمسح تقييمك ورأيك في «⁨${esc(it.title)}⁩». الكتاب هيفضل في مكتبتك ${still}.`, `Clear your rating and review of “<bdi>${esc(it.title)}</bdi>”? The book stays on your shelf ${still}.`, `ستمسح تقييمك ورأيك في «⁨${esc(it.title)}⁩». سيبقى الكتاب في مكتبتك ${still}.`), L('امسحه', 'Clear', 'امسحه'), true))) return;
+            api.close();
+            await V.saveShelfItem(it.id, { rating: 0, review: '' });
+            return;
           }
           if (e.target.closest('[data-del]')) {
             if (!(await V.confirm(L(`هتشيل «${esc(it.title)}» من مكتبتك.`, `Remove “${esc(it.title)}” from your shelf?`, `ستحذف «${esc(it.title)}» من مكتبتك.`), L('شيله', 'Remove', 'احذفه'), true))) return;

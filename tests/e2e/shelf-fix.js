@@ -432,6 +432,33 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       assert(pn === 1, 'private book copies: ' + pn);
       return again;
     });
+    await step('B8-5: a circle book on the shelf is edited as one: «عدّل» opens the stars and words, «امسح تقييمي» keeps the book', async () => {
+      const tgId = await q.evaluate(() => window.A.V.shelfItems(window.A.S.me).find((x) => x.together === 'bkC' && !x.virtual).id);
+      const open = async () => {
+        await closeSheets(q);
+        await q.evaluate((id) => { const V = window.A.V; V.shelfDetail(window.A.S.me, V.shelfItems(window.A.S.me).find((x) => x.id === id)); }, tgId);
+        await q.waitForSelector('.sheet.sd-sheet');
+      };
+      await open();
+      await q.click('.sheet.sd-sheet [data-edit]');
+      await q.waitForSelector('.sheet.rate-book #fin-review');
+      assert(!(await q.$('#sf-form')), 'the full form opened');
+      const filled = await q.evaluate(() => document.querySelector('.sheet.rate-book #fin-stars').dataset.v);
+      assert(filled === '5', 'stars: ' + filled);
+      await open();
+      const del = await q.evaluate(() => document.querySelector('.sheet.sd-sheet [data-del]').textContent.trim());
+      assert(del === 'امسح تقييمي', 'the button: ' + del);
+      await H.shot(q, 'b8-5-unrate');
+      await q.click('.sheet.sd-sheet [data-del]');
+      await q.waitForSelector('.sheet [data-yes]');
+      const txt = await q.evaluate(() => document.querySelector('.sheet .lead').textContent);
+      assert(/هيفضل في مكتبتك/.test(txt), 'confirm: ' + txt);
+      await q.click('.sheet [data-yes]');
+      await until(q, 'rating cleared, book still read', (id) => { const it = ((window.A.S.shelf.get(window.A.S.me) || {}).items || {})[id]; return it && !it.rating && it.status === 'read'; }, tgId, 15000);
+      const left = await q.evaluate(() => window.A.V.shelfItems(window.A.S.me).filter((x) => x.together === 'bkC').map((x) => x.status).join());
+      assert(left === 'read', 'on the shelf: ' + left);
+      return del;
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);
