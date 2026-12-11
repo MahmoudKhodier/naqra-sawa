@@ -1,0 +1,12 @@
+/* «اقترح ميعاد تاني» (session.js, notes63 B3): a member's link / pill and picker. */
+
+/* a member: the pill after «مش هقدر», the quiet link for anyone else, my suggestion once sent */
+.ss-alt-btn { align-self: stretch; min-height: 44px; justify-content: center; border-radius: 999px; border-width: 1px; box-shadow: var(--lip); }
+.ss-alt-btn .ic { width: 18px; height: 18px; }
+.ss-alt-link { display: flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 44px; margin: -6px 0 -8px; padding: 0 2px; border: 0; background: none; color: var(--lapis); font: inherit; font-size: var(--fs-sm); font-weight: 600; text-align: start; }
+.ss-alt-link.mine { color: var(--ink2); }
+.ss-alt-link.mine .ic { width: 16px; height: 16px; color: var(--lapis); flex: none; }
+.ss-alt-link.mine u { color: var(--lapis); text-underline-offset: 3px; }
+
+/* the picker */
+.ss-alt-sheet .ss-alt-now { margin: 0; color: var(--ink2); font-size: var(--fs-sm); }
