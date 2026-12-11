@@ -2060,15 +2060,17 @@
           if (!e.target.closest('[data-save]')) return;
           const rating = +body.querySelector('#fin-stars').dataset.v || 0;
           const review = body.querySelector('#fin-review').value.trim();
-          api.close();
-          if (mine) {
-            // the stored item may be a manual «عايز أقرأه» / «بقرأه» of this book: it becomes the circle's, read
-            const st = ((S.shelf.get(S.me) || {}).items || {})[mine.id] || {};
-            const patch = { rating, review };
-            if (st.together !== bookId) patch.together = bookId;
-            if ((D.prog(bookId) || {}).finished && st.status !== 'read') Object.assign(patch, { status: 'read', finished: month });
-            await V.saveShelfItem(mine.id, patch);
-          } else await V.saveShelfItem(null, { title: book.title, author: book.author || '', status: 'read', rating, review, finished: month, pages: book.pages, together: bookId, tags: [] });
+          // B8-3: closes once saved; a failed save keeps the stars and the words
+          await V.sheetSave(e.target.closest('[data-save]'), api, async () => {
+            if (mine) {
+              // the stored item may be a manual «عايز أقرأه» / «بقرأه» of this book: it becomes the circle's, read
+              const st = ((S.shelf.get(S.me) || {}).items || {})[mine.id] || {};
+              const patch = { rating, review };
+              if (st.together !== bookId) patch.together = bookId;
+              if ((D.prog(bookId) || {}).finished && st.status !== 'read') Object.assign(patch, { status: 'read', finished: month });
+              await V.saveShelfItem(mine.id, patch);
+            } else await V.saveShelfItem(null, { title: book.title, author: book.author || '', status: 'read', rating, review, finished: month, pages: book.pages, together: bookId, tags: [] });
+          });
         });
       },
     });

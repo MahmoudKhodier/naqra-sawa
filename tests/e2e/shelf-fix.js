@@ -340,6 +340,60 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       assert(pf === '2025-11', 'private book: ' + pf);
       return `${fin} • ${pf}`;
     });
+    await step('B8-3: a failed save keeps the sheet open with what was typed (the shelf form, the rating sheet, bulk add); it closes once saved', async () => {
+      await closeSheets(q);
+      // the fake's one query endpoint: only writes of shelf rows fail (reads go on)
+      const block = (r) => {
+        let x = null;
+        try {
+          x = JSON.parse(r.request().postData() || 'null');
+        } catch (e) {}
+        return x && x.table === 'shelf_books' && x.method === 'upsert' ? r.abort() : r.continue();
+      };
+      await q.route('**/rest/v1/__query', block);
+      const out = [];
+      try {
+        // the shelf form
+        await q.evaluate(() => window.A.V.shelfForm());
+        await q.waitForSelector('#sf-title');
+        await q.fill('#sf-title', 'كتاب وقت النت فصل');
+        await q.fill('#sf-review', 'رأي طويل مكتوب بعناية ومش عايزه يضيع');
+        await q.click('#sf-form > .row-btns .btn');
+        await until(q, 'the toast', () => [...document.querySelectorAll('.toast')].some((x) => /ماتحفظش/.test(x.textContent)));
+        await T(300);
+        const kept = await q.evaluate(() => ({ open: !!document.querySelector('#sf-form'), t: (document.querySelector('#sf-title') || {}).value, r: (document.querySelector('#sf-review') || {}).value, btn: (document.querySelector('#sf-form > .row-btns .btn') || {}).disabled }));
+        assert(kept.open && kept.t === 'كتاب وقت النت فصل' && /بعناية/.test(kept.r) && kept.btn === false, 'form: ' + JSON.stringify(kept));
+        out.push('form');
+        await H.shot(q, 'b8-3-form-kept');
+        await closeSheets(q);
+        // the rating sheet
+        await q.evaluate(() => window.A.V.rateTogether('bkC'));
+        await q.waitForSelector('.sheet.rate-book #fin-review');
+        await q.fill('.sheet.rate-book #fin-review', 'كلام جديد عن الكتاب');
+        await q.click('.sheet.rate-book [data-save]');
+        await T(1500);
+        const r = await q.evaluate(() => ({ open: !!document.querySelector('.sheet.rate-book'), v: (document.querySelector('.sheet.rate-book #fin-review') || {}).value }));
+        assert(r.open && r.v === 'كلام جديد عن الكتاب', 'rating sheet: ' + JSON.stringify(r));
+        out.push('rating');
+        await closeSheets(q);
+        // bulk add
+        await q.evaluate(() => window.A.V.bulkShelf());
+        await q.waitForSelector('#bulk-text');
+        await q.fill('#bulk-text', 'كتاب أول - كاتب\nكتاب تاني - كاتب');
+        await q.click('[data-bulk]');
+        await T(1500);
+        const bk = await q.evaluate(() => (document.querySelector('#bulk-text') || {}).value || '');
+        assert(/كتاب تاني/.test(bk), 'bulk: ' + bk);
+        out.push('bulk');
+      } finally {
+        await q.unroute('**/rest/v1/__query', block);
+      }
+      // back online: the same bulk sheet saves and closes
+      await q.click('[data-bulk]');
+      await until(q, 'saved and closed', () => !document.querySelector('#bulk-text') && Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).some((x) => x && x.title === 'كتاب تاني'), null, 15000);
+      out.push('saved once online');
+      return out.join(', ');
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);

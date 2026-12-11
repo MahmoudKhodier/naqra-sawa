@@ -571,6 +571,28 @@
     else U.toast(L('اتحفظ في مكتبتك', 'Saved to your shelf', 'تم الحفظ في مكتبتك'));
   };
 
+  /* notes63 B8-3: a save from a sheet: its button is busy until the save lands, and the sheet closes only then. A
+     failed save keeps the sheet open with everything in it (the write's own toast says why: «ماتحفظش…»). */
+  V.sheetSave = async (btn, api, fn) => {
+    if (btn && btn.disabled) return false;
+    if (btn) {
+      btn.disabled = true;
+      btn.setAttribute('aria-busy', 'true');
+    }
+    try {
+      await fn();
+    } catch (e) {
+      return false;
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.removeAttribute('aria-busy');
+      }
+    }
+    api.close();
+    return true;
+  };
+
   V.shelfForm = (it = null) => {
     const v = it || { status: 'read', rating: 0, tags: [] };
     V.sheet({
@@ -664,8 +686,7 @@
             const dup = V.shelfItems(S.me).find((x) => A.Imp.key(x.title, x.author) === k);
             if (dup && !(await V.confirm(L(`«${esc(dup.title)}» موجود في مكتبتك (${esc(L(...STATUS[dup.status]))}). تضيفه تاني؟`, `“<bdi>${esc(dup.title)}</bdi>” is already on your shelf (${esc(STATUS[dup.status][1])}). Add it again?`, `«${esc(dup.title)}» موجود في مكتبتك (${esc(L(...STATUS[dup.status]))}). هل تضيفه مرة أخرى؟`), L('ضيفه', 'Add it', 'أضفه')))) return;
           }
-          api.close();
-          await V.saveShelfItem(it ? it.id : null, item);
+          await V.sheetSave(body.querySelector('#sf-form > .row-btns .btn'), api, () => V.saveShelfItem(it ? it.id : null, item));
         });
       },
     });
@@ -702,14 +723,15 @@
           if (!rows.length) return;
           const status = body.querySelector('#bulk-status').value;
           const y = body.querySelector('#bulk-year').value;
-          api.close();
           const t = U.nowIso();
-          await D.mutate(`shelf/${S.me}`, () => {
-            const cur = S.shelf.get(S.me) || {};
-            const items = Object.assign({}, cur.items || {});
-            for (const r of rows) items[D.newId()] = { title: r.title, author: r.author, status, finished: y ? String(y) : '', rating: 0, review: '', tags: [], pages: 0, at: t, updatedAt: t };
-            return { items };
-          });
+          const ok = await V.sheetSave(e.target.closest('[data-bulk]'), api, () =>
+            D.mutate(`shelf/${S.me}`, () => {
+              const cur = S.shelf.get(S.me) || {};
+              const items = Object.assign({}, cur.items || {});
+              for (const r of rows) items[D.newId()] = { title: r.title, author: r.author, status, finished: y ? String(y) : '', rating: 0, review: '', tags: [], pages: 0, at: t, updatedAt: t };
+              return { items };
+            }));
+          if (!ok) return;
           U.chime('ok');
           if (status === 'read') U.xpPop(rows.length * G.XP.shelf, L.count(rows.length, 'book'));
           V.go('shelf', { st: status });
