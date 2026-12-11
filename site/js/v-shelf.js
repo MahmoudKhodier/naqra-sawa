@@ -825,8 +825,9 @@
        button at the foot; «قريته تاني» (rare) joins the red-tinted «شيله» as the quiet pair above it */
     const readMine = mineW && !it.virtual && it.status === 'read';
     // B7-1: a circle book the member reads now ('rd-'): its way is the book's page, for me and for a friend (no
-    // rating, no removing, no «عايز أقرأه»: it is the circle's book)
-    const live = it.virtual && it.status === 'reading' && !!book;
+    // rating, no removing, no «عايز أقرأه»: it is the circle's book). notes63 B9-1: my own item of that book (linked,
+    // or the same title+author, B8-1) is the circle's too while the circle reads it: the same sheet
+    const live = !!book && it.status === 'reading' && (book.status || 'reading') === 'reading';
     /* B8-5: a book of this circle is edited as a circle book: «قيّم الكتاب» / «عدّل» open its rating sheet (stars and
        words, V.rateTogether), never the full form where its status or title could un-finish or rename it; «شيله» on
        my rated one is «امسح تقييمي» (the book stays: the circle's finish or reading brings it back) */

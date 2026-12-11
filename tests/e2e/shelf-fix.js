@@ -779,6 +779,83 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       assert(pf.shelf && !pf.cheer, 'read-only profile: ' + JSON.stringify(pf));
       return JSON.stringify(pf);
     });
+
+    // ---- notes63 B9: a circle book matched to my own item (title+author), dates and saves ----
+    const OLD = '2024-01-10T10:00:00.000Z';
+    const finOf = (k) => new Date(Date.now() - k * 864e5).toISOString();
+    const B9 = {};
+    // سارة's sheet for one of her items, on a phone: the buttons' words
+    const sheetOf = async (pg, uid, id) => {
+      await closeSheets(pg);
+      await pg.evaluate(({ uid, id }) => { const V = window.A.V; V.shelfDetail(uid, V.shelfItems(uid).find((x) => x.id === id)); }, { uid, id });
+      await pg.waitForSelector('.sheet.sd-sheet');
+      return pg.evaluate(() => [...document.querySelectorAll('.sheet.sd-sheet .btn')].map((b) => b.textContent.trim()));
+    };
+    const stored = (pg, id) => pg.evaluate((id) => ((window.A.S.shelf.get(window.A.S.me) || {}).items || {})[id] || null, id);
+    await step('B9 setup: circle books سارة had on her own shelf (want, dnf, read with an old date or none, two copies)', async () => {
+      const now = Date.now();
+      const wirds = [{ id: 'w1', n: 1, from: 1, to: 30, start: day(-4), due: day(2) }];
+      const book = (id, title, author, extra = {}) => sql(`insert into public.docs (circle_id, col, id, data) values ($1, 'books', $2, $3::jsonb)`, [cid, id, JSON.stringify(Object.assign({ title, author, pages: 30, status: 'reading', addedBy: me, addedAt: new Date(now - 5 * 864e5).toISOString(), wirds }, extra))]);
+      const prog = (bk, data) => sql(`insert into public.docs (circle_id, col, id, data) values ($1, 'prog', $2, $3::jsonb)`, [cid, bk + '~' + sara, JSON.stringify(Object.assign({ b: bk, u: sara, in: 1 }, data))]);
+      B9.fin = { b: finOf(2), c: finOf(1), e: finOf(3), f: finOf(1) };
+      await book('bk9a', 'بين القصرين', 'نجيب محفوظ');
+      await book('bk9b', 'قنديل أم هاشم', 'يحيى حقي');
+      await book('bk9c', 'السكرية', 'نجيب محفوظ');
+      await book('bk9d', 'اللص والكلاب', 'نجيب محفوظ');
+      await book('bk9e', 'زقاق المدق', 'نجيب محفوظ');
+      await book('bk9f', 'ميرامار', 'نجيب محفوظ');
+      await book('bk9g', 'الطريق', 'نجيب محفوظ');
+      await prog('bk9a', {});
+      await prog('bk9b', { finished: B9.fin.b });
+      await prog('bk9c', { finished: B9.fin.c });
+      await prog('bk9d', {});
+      await prog('bk9e', { finished: B9.fin.e });
+      await prog('bk9f', { finished: B9.fin.f });
+      await prog('bk9g', { in: 0 }); // a book she doesn't read with the circle
+      // her shelf now: only these (the steps above left many)
+      await q.evaluate(async ({ OLD, fe }) => {
+        const { D, S } = window.A;
+        const it = (title, author, x) => Object.assign({ title, author, rating: 0, review: '', tags: [], at: OLD, updatedAt: OLD }, x);
+        const items = {
+          s9a: it('بين القصرين', 'نجيب محفوظ', { status: 'dnf', rating: 3, review: 'رأي قديم من زمان', lists: ['كلاسيكيات'] }),
+          s9b: it('قنديل أم هاشم', 'يحيى حقي', { status: 'read', finished: '2019-05' }),
+          s9c: it('السكرية', 'نجيب محفوظ', { status: 'read', finished: '' }),
+          s9d: it('اللص والكلاب', 'نجيب محفوظ', { status: 'read', finished: '2018' }),
+          s9e: it('زقاق المدق', 'نجيب محفوظ', { status: 'read', together: 'bk9e', finished: fe, rating: 4 }),
+          s9e2: it('زقاق المدق', 'نجيب محفوظ', { status: 'read', finished: '2017-03', rating: 2 }),
+          s9f: it('ميرامار', 'نجيب محفوظ', { status: 'want', tags: ['novel'], lists: ['رف قديم'] }),
+          s9g: it('الطريق', 'نجيب محفوظ', { status: 'want' }),
+        };
+        await D.mutate(`shelf/${S.me}`, () => ({ items }));
+      }, { OLD, fe: B9.fin.e.slice(0, 7) });
+      for (const pg of [p, q]) {
+        await until(pg, 'the B9 books and progress', (u) => window.A.S.books.has('bk9g') && ['bk9a', 'bk9b', 'bk9c', 'bk9d', 'bk9e', 'bk9f', 'bk9g'].every((b) => window.A.S.prog.has(b + '~' + u)), sara, 20000);
+        await until(pg, 'her B9 shelf', (u) => { const its = (window.A.S.shelf.get(u) || {}).items || {}; return Object.keys(its).length === 8 && !!its.s9g; }, sara, 20000);
+      }
+      return Object.entries(B9.fin).map(([k, v]) => k + ' ' + v.slice(0, 10)).join(', ');
+    });
+    await step('B9-1: my own item of a circle book read now (a dnf item) is the circle\'s: only «افتح الكتاب», for me and a friend; its old stars are no review; rating finds my item by title', async () => {
+      const reading = await rows(q, sara, 'reading');
+      assert(reading.includes('s9a') && !reading.includes('rd-bk9a'), 'reading: ' + reading);
+      const mine = await sheetOf(q, sara, 's9a');
+      assert(mine.join('|') === 'افتح الكتاب', 'her sheet: ' + mine.join('|'));
+      await H.shot(q, 'b9-1-sheet');
+      const fr = await sheetOf(p, sara, 's9a');
+      assert(fr.join('|') === 'افتح الكتاب', 'a friend\'s sheet: ' + fr.join('|'));
+      await closeSheets(p);
+      await closeSheets(q);
+      const revs = await p.evaluate(() => window.A.V.bookReviews('bk9a').length);
+      assert(revs === 0, '«آراء الحلقة» has a review of a book in progress: ' + revs);
+      // «الطريق»: a circle book she doesn't read; her «عايز أقرأه» item of it is not linked, the rating sheet still takes it
+      await q.evaluate(() => window.A.V.rateTogether('bk9g'));
+      await q.waitForSelector('.sheet.rate-book [data-star="3"]');
+      await q.click('.sheet.rate-book [data-star="3"]');
+      await q.click('.sheet.rate-book [data-save]');
+      await until(q, 'saved into s9g', () => { const it = ((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).s9g; return it && it.rating === 3 && it.together === 'bk9g'; }, null, 15000);
+      const n = await q.evaluate(() => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).filter((x) => x && x.title === 'الطريق').length);
+      assert(n === 1, 'copies of «الطريق»: ' + n);
+      return mine.join('|');
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);
