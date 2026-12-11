@@ -2403,9 +2403,12 @@
       const u = ((await S.assets.list()) || {}).usage;
       if (!u || !u.cap) return;
       const mb = (x) => L.num(Math.round(x / 1048576));
-      const n = `<b class="ecp-n">${mb(u.bytes)}</b>`;
+      // under 1 MB in كيلو: a rounded «٠» reads as a dot («• من ٤٠٠ ميجا»)
+      const small = u.bytes < 1048576;
+      const kb = Math.max(1, Math.round(u.bytes / 1024));
+      const n = `<b class="ecp-n">${small ? L(`${L.num(kb)} كيلو`, `${kb} KB`, `${L.num(kb)} كيلوبايت`) : mb(u.bytes)}</b>`;
       const said = u.bytes > 0
-        ? L(`${n} من ${mb(u.maxBytes)} ميجا`, `${n} of ${Math.round(u.maxBytes / 1048576)} MB used`, `${n} من ${mb(u.maxBytes)} ميغابايت`)
+        ? L(`${n} من ${mb(u.maxBytes)} ميجا`, `${small ? n : `${n} MB`} of ${Math.round(u.maxBytes / 1048576)} MB used`, `${n} من ${mb(u.maxBytes)} ميغابايت`)
         : L(`لسه فاضية: ${mb(u.maxBytes)} ميجا`, `Empty so far: ${Math.round(u.maxBytes / 1048576)} MB`, `فارغة حتى الآن: ${mb(u.maxBytes)} ميغابايت`);
       box.querySelector('.ecp-u').innerHTML = `<span>${said}</span>${V.bar(u.bytes / u.maxBytes, u.bytes / u.maxBytes > 0.85 ? 'rubric' : 'lapis')}`;
       box.hidden = false;
