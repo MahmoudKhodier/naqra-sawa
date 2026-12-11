@@ -4134,8 +4134,10 @@
       if (p > Math.max(was, acted() ? st.reach || 0 : 0) + 2) return;
       // and before where I was, with no page counted and no place moved by hand this session: a page opened from a
       // note, the notebook, the contents or a picture, a look back (walks 60, B1: «كمّل» went back from 5 to 3).
-      // Not even a page: the line a third down on the page before mine is already put on mine above
-      if (!acted() && p < was) return;
+      // Not even a page: the line a third down on the page before mine is already put on mine above. Not after my
+      // hand took my line away this session (`unplaced`): where I was is gone, the page being read is kept (a spread:
+      // the line off p. 13, then p. 12 of the same spread read)
+      if (!acted() && !st.unplaced && p < was) return;
       // a place put by hand (here or on another phone) stays unless I read or moved it myself here after it was put
       // (the same test as flush's)
       if (old && (old.manual || old.hand) && old.p !== p && !acted(old)) return;
@@ -4232,6 +4234,7 @@
       .then(() => st && chrome());
   }
   function clearPlace() {
+    st.unplaced = true; // my hand took my line away: on leaving, a place before it may be kept (savePlace)
     savePlaceDoc(null).then(() => st && redrawOverlays());
   }
   function backToPlace() {
