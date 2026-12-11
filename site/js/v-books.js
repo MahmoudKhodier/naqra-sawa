@@ -677,6 +677,31 @@
     await D.update(`proposals/${p.id}`, { votes: { [S.me]: on ? false : U.nowIso() } });
     if (!on) U.chime('soft');
   };
+  /* notes63 B1-9: suggestions in «الجديد ليك», built on the phone from S.proposals (no push): for the owner and admins
+     each one waiting for them (`propose`, someone else's), for the suggester their own accepted (`propok`) or turned
+     down (`propno`, the reason as its quoted words). «كتبنا»'s tab counts the waiting ones for the owner and admins. */
+  const waiting = (p) => !!p && !p.ok && !p.no && !p.chosen;
+  V.propWaiting = () => (propAdmin() ? [...S.proposals.values()].filter(waiting).length : 0);
+  V.propInbox = () => {
+    const out = [];
+    const admin = propAdmin();
+    for (const p of S.proposals.values()) {
+      const book = { title: p.title || '' };
+      if (admin && waiting(p) && p.by !== S.me && p.at) out.push({ t: p.at, kind: 'propose', who: p.by, pid: p.id, book });
+      if (p.by !== S.me) continue;
+      if (p.no && p.no.at && p.no.by !== S.me) out.push({ t: p.no.at, kind: 'propno', who: p.no.by, pid: p.id, book, text: p.no.why || '' });
+      else if (p.ok && p.ok.at && p.ok.by !== S.me) out.push({ t: p.ok.at, kind: 'propok', who: p.ok.by, pid: p.id, book });
+    }
+    return out;
+  };
+  // «كتبنا» at the suggestions
+  V.openProps = () => {
+    V.go('books');
+    setTimeout(() => {
+      const el = document.getElementById('props');
+      if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }, 150);
+  };
   V.actions['prop-ok'] = async (a) => {
     const p = S.proposals.get(a.dataset.id);
     if (!p || p.ok || p.chosen) return;
