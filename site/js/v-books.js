@@ -131,7 +131,8 @@
      In «بنقرأ دلوقتي» (`.lib-now .rcards[data-bo-drag]`: 2+ of my circle books; «كتب تانية في الحلقة», «خلّصناها» and
      private books are not in it). A finger held 400ms without moving 8px lifts the card (a little bigger, the lifted
      shadow, U.buzz); moving first is the page's scroll. A mouse lifts it after a 6px drag or the same hold. The lifted
-     card follows (up and down; both ways in the wide grid), the others slide to their new places, the page scrolls by
+     card follows (up and down in the rows of look «ج»; both ways in the covers' grid of look «أ» and in the laptop's
+     grid, to the nearest place), the others slide to their new places, the page scrolls by
      itself near the top bar and the tab bar; letting go saves through the sheet's write (`priv.bookOrder`, the private
      books keep their places), so Today's strip and the widget follow. A second finger, the app going away, Esc or
      touchcancel put everything back. A lift never presses the card (its click is swallowed). The «رتّب» sheet stays as
