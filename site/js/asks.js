@@ -381,11 +381,18 @@
     });
   };
   V.actions['ask-new'] = (a) => Ak.sheet(a.dataset.k, { b: a.dataset.b, w: a.dataset.w, d: a.dataset.d, p: a.dataset.p, nid: a.dataset.nid });
+  // what a waiting button says it asked (two of them side by side must not read alike)
+  const ASKED = {
+    off: () => L('طلبت إجازة', 'Day off asked', 'طلبت إجازة'),
+    more: () => L('طلبت يوم زيادة', 'Day more asked', 'طلبت يومًا إضافيًا'),
+    heavy: () => L('قلت إنه تقيل', 'Said it’s heavy', 'قلت إنه ثقيل'),
+  };
   // a button that asks (or, with my request open, says so and opens it)
   Ak.btn = (k, ctx, label, cls = 'btn ghost sm') => {
     const mine = Ak.mine(k, ctx.b || '');
     const attrs = Object.entries(ctx).filter(([, v]) => v != null && v !== '').map(([n, v]) => ` data-${n}="${esc(String(v))}"`).join('');
-    return `<button type="button" class="${cls} ask-btn${mine ? ' asked' : ''}" data-act="ask-new" data-k="${k}"${attrs} data-close>${mine ? `${icon('clock')}${L('طلبت • مستني الرد', 'Asked • waiting', 'طلبت • في انتظار الرد')}` : label}</button>`;
+    const asked = `${icon('clock')}${(ASKED[k] || (() => L('طلبت', 'Asked', 'طلبت')))()} • ${L('مستني الرد', 'waiting', 'في انتظار الرد')}`;
+    return `<button type="button" class="${cls} ask-btn${mine ? ' asked' : ''}" data-act="ask-new" data-k="${k}"${attrs} data-close>${mine ? asked : label}</button>`;
   };
   // the read-only «أيام الإجازة» sheet (offdays.js): a member asks for one
   Ak.offBtn = () => (Ak.canAskOff(null) ? `<div class="ask-row">${Ak.btn('off', {}, `${icon('calendar')}${L('اطلب يوم إجازة', 'Ask for a day off', 'اطلب يوم إجازة')}`)}</div>` : '');
