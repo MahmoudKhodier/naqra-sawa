@@ -194,3 +194,68 @@ select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cMG')
 select t.lives($$update docs set deleted = true, data = '{}' where circle_id = t.id('cMG') and col = 'gone' and id = 'bkG'$$,
                'B1-3: … and may delete one');
 commit;
+
+-- ---------------------------------------------------------------------
+-- B1-4: suggestions: who decides (chosen, ok, no)
+-- ---------------------------------------------------------------------
+begin;
+select t.login('E');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'proposals', 'pE',
+                 '{"by": "%s", "title": "E''s pick", "votes": {"%s": "2026-12-11"}, "at": "2026-12-11T10:00:00Z"}')$$, t.v('E'), t.v('E')),
+               'B1-4: a member suggests a book');
+select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'proposals', 'pE2',
+                 '{"by": "%s", "title": "pre-approved", "ok": {"by": "%s", "at": "x"}}')$$, t.v('E'), t.v('E')), '42501',
+                'B1-4: … but not one already accepted');
+select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'proposals', 'pE3',
+                 '{"by": "%s", "title": "pre-chosen", "chosen": "bk1"}')$$, t.v('E')), '42501',
+                'B1-4: … nor one already chosen');
+commit;
+begin;
+select t.login('B');
+select t.lives(format($$select doc_merge(t.id('cMG'), 'proposals', 'pE', '{"votes": {"%s": "2026-12-11"}}')$$, t.v('B')),
+               'B1-4: another member votes');
+select t.throws(format($$select doc_merge(t.id('cMG'), 'proposals', 'pE', '{"votes": {"%s": false}}')$$, t.v('E')), '42501',
+                'B1-4: … only their own vote');
+select t.throws($$select doc_merge(t.id('cMG'), 'proposals', 'pE', '{"chosen": "x"}')$$, '42501',
+                'B1-4: a member cannot hide someone else''s suggestion (chosen)');
+select t.throws(format($$select doc_merge(t.id('cMG'), 'proposals', 'pE', '{"ok": {"by": "%s", "at": "x"}}')$$, t.v('B')), '42501',
+                'B1-4: … nor accept it');
+select t.throws(format($$select doc_merge(t.id('cMG'), 'proposals', 'pE', '{"no": {"by": "%s", "at": "x"}, "chosen": "no"}')$$, t.v('B')), '42501',
+                'B1-4: … nor turn it down');
+commit;
+begin;
+select t.login('E');
+select t.throws(format($$select doc_merge(t.id('cMG'), 'proposals', 'pE', '{"ok": {"by": "%s", "at": "x"}}')$$, t.v('E')), '42501',
+                'B1-4: the author cannot accept their own suggestion');
+select t.throws($$select doc_merge(t.id('cMG'), 'proposals', 'pE', '{"chosen": "bk1"}')$$, '42501',
+                'B1-4: … nor mark it chosen before it is accepted');
+select t.lives($$select doc_merge(t.id('cMG'), 'proposals', 'pE', '{"note": "really good", "edited": "x"}')$$,
+               'B1-4: the author still edits it');
+commit;
+begin;
+select t.login('D');
+select t.lives(format($$select doc_merge(t.id('cMG'), 'proposals', 'pE', '{"ok": {"by": "%s", "at": "2026-12-11T11:00:00Z"}}')$$, t.v('D')),
+               'B1-4: an admin accepts it');
+commit;
+begin;
+select t.login('E');
+select t.throws($$select doc_merge(t.id('cMG'), 'proposals', 'pE', '{"ok": null}')$$, '42501', 'B1-4: the author cannot take the acceptance off');
+select t.throws($$select doc_merge(t.id('cMG'), 'proposals', 'pE', '{"chosen": "bk1"}')$$, '42501',
+                'B1-4: accepted, the author marks it chosen only with a book made from it (bk1 isn''t)');
+commit;
+-- a book made from it (as the service), then the author may point chosen at it
+insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'books', 'bkFromE', jsonb_build_object('title', 'E''s pick', 'addedBy', t.v('E'), 'proposal', 'pE'));
+begin;
+select t.login('E');
+select t.lives($$select doc_merge(t.id('cMG'), 'proposals', 'pE', '{"chosen": "bkFromE"}')$$,
+               'B1-4: accepted and published: the author marks it chosen with its book');
+select t.throws($$select doc_merge(t.id('cMG'), 'proposals', 'pE', '{"chosen": null}')$$, '42501',
+                'B1-4: … and cannot take that back');
+commit;
+begin;
+select t.login('A');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'proposals', 'pA',
+                 '{"by": "%s", "title": "the owner''s", "votes": {}}')$$, t.v('A')), 'B1-4: (setup) the owner suggests one');
+select t.lives(format($$select doc_merge(t.id('cMG'), 'proposals', 'pA', '{"no": {"by": "%s", "at": "x", "why": "later"}, "chosen": "no"}')$$, t.v('A')),
+               'B1-4: the owner turns one down');
+commit;
