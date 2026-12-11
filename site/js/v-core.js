@@ -921,14 +921,15 @@
     refreshSheets();
     return shut;
   };
-  /* A tap on a tool my role no longer allows: say why instead of doing nothing. */
-  V.noRole = () =>
-    U.toast(
-      S.lostRole
-        ? L('مابقتش مشرف — التعديل ده لصاحب الحلقة والمشرفين', 'You’re no longer an admin — this is for the owner and admins', 'لم تعد مشرفًا — هذا التعديل لصاحب الحلقة والمشرفين')
-        : L('التعديل ده لصاحب الحلقة والمشرفين', 'This is for the owner and admins', 'هذا التعديل لصاحب الحلقة والمشرفين'),
-      'warn',
-    );
+  /* A tap on a tool my role no longer allows: say why instead of doing nothing. ask ({k, b, w, d}): a plan or
+     day-off tool, whose toast gains «اطلب» (asks.js) for a member who may ask for it. */
+  V.noRole = (ask) => {
+    const why = S.lostRole
+      ? L('مابقتش مشرف — التعديل ده لصاحب الحلقة والمشرفين', 'You’re no longer an admin — this is for the owner and admins', 'لم تعد مشرفًا — هذا التعديل لصاحب الحلقة والمشرفين')
+      : L('التعديل ده لصاحب الحلقة والمشرفين', 'This is for the owner and admins', 'هذا التعديل لصاحب الحلقة والمشرفين');
+    const btn = ask && A.Asks ? A.Asks.roleBtn(ask) : '';
+    U.toast(btn ? `<span>${why}</span>${btn}` : why, btn ? 'undo' : 'warn');
+  };
 
   // cls: an extra class on the sheet, for a menu with its own layout (the book's ⋯: `.bk-menu`)
   V.menu = (items, title, cls) => {

@@ -268,6 +268,83 @@ const lines = (p) => p.evaluate(() => [...document.querySelectorAll('.inbox li')
       return 'answered';
     });
 
+    let wNow;
+    await step('B2-2: a non-planner\'s portion sheet: «اطلب يوم زيادة» and «الورد ده تقيل»; the planner\'s has none', async () => {
+      const ws = await wirds(e);
+      const today = await day(e, 0);
+      wNow = ws.find((x) => x.start <= today && x.due >= today) || ws[ws.length - 1];
+      await portion(e, bid, wNow.id);
+      assert(await e.$('.ask-ws .ask-btn[data-k="more"]'), 'no «اطلب يوم زيادة»');
+      assert(await e.$('.ask-ws .ask-btn[data-k="heavy"]'), 'no «الورد ده تقيل»');
+      await pic(e, 'b2-2-portion');
+      await portion(a, bid, wNow.id);
+      assert(!(await a.$('.ask-ws .ask-btn')), 'the planner sees request buttons');
+      await e.click('.ask-ws .ask-btn[data-k="more"]');
+      await e.waitForSelector('.ask-s [data-ask-form]');
+      await pic(e, 'b2-2-sheet');
+      await e.click('.ask-s .row-btns.foot .btn');
+      const r1 = await askRow(env, (r) => r.k === 'more', 'more');
+      assert(r1.b === bid && r1.w === wNow.id, JSON.stringify(r1));
+      await portion(e, bid, wNow.id);
+      await e.click('.ask-ws .ask-btn[data-k="heavy"]');
+      await e.waitForSelector('.ask-s [data-ask-form]');
+      await e.fill('#ask-note', 'الصفحات دي طويلة');
+      await e.click('.ask-s .row-btns.foot .btn');
+      const r2 = await askRow(env, (r) => r.k === 'heavy', 'heavy');
+      assert(r2.note === 'الصفحات دي طويلة', JSON.stringify(r2));
+      return wNow.id;
+    });
+
+    await step('B2-2: V.noRole on a plan tool gains «اطلب» (opens the matching request)', async () => {
+      await closeAll(e);
+      await clearToasts(e);
+      const w2 = (await wirds(e)).find((x) => x.id !== wNow.id && x.due >= (new Date().toISOString().slice(0, 10)));
+      await e.evaluate(([b, w]) => window.A.V.actions['wird-extend']({ dataset: { b, w } }), [bid, w2.id]);
+      await until(e, 'the toast with «اطلب»', () => !!document.querySelector('#toasts .toast [data-act="ask-new"][data-k="more"]'));
+      await pic(e, 'b2-2-norole');
+      await e.click('#toasts .toast [data-act="ask-new"]');
+      await e.waitForSelector('.ask-s');
+      // one open «يوم زيادة» per book: the sheet shows the waiting one
+      assert(await e.$('.ask-s [data-ask-edit]'), 'the sheet should show the open request');
+      await closeAll(e);
+      return 'ok';
+    });
+
+    await step('B2-2: the owner\'s «وافق» on «يوم زيادة» opens «يوم زيادة ليه» (confirm), the plan moves, the request turns yes', async () => {
+      const r1 = await askRow(env, (r) => r.k === 'more', 'more');
+      await until(a, 'the request', (id) => window.A.S.asks.has(id), r1.id);
+      const due0 = (await wirds(a)).find((x) => x.id === wNow.id).due;
+      await inbox(a);
+      await a.click(`[data-ask-yes="${r1.id}"]`);
+      await until(a, 'the confirm', () => !!document.querySelector('.sheet [data-yes]'));
+      await pic(a, 'b2-2-admin-lands');
+      await a.click('.sheet [data-yes]');
+      await askRow(env, (r) => r.id === r1.id && r.st === 'yes', 'granted');
+      const due1 = (await wirds(a)).find((x) => x.id === wNow.id).due;
+      assert(due1 > due0, `due ${due0} → ${due1}`);
+      return `${due0} → ${due1}`;
+    });
+
+    await step('B2-2: the admin\'s «وافق» on «تقيل» opens «صفحاته»; the member withdraws it and the line goes', async () => {
+      const r2 = await askRow(env, (r) => r.k === 'heavy', 'heavy');
+      await until(d, 'the request', (id) => window.A.S.asks.has(id), r2.id);
+      await inbox(d);
+      assert(/تقيل/.test(await askLine(d, r2.id)), 'line');
+      await d.click(`[data-ask-yes="${r2.id}"]`);
+      await d.waitForSelector('#wp-form');
+      await pic(d, 'b2-2-admin-pages');
+      await closeAll(d);
+      // still open: nothing was saved
+      assert((await askRow(env, (r) => r.id === r2.id, 'heavy')).st === 'open', 'turned yes without a save');
+      await closeAll(e);
+      await e.evaluate(([b, w]) => window.A.Asks.sheet('heavy', { b, w }), [bid, wNow.id]);
+      await e.waitForSelector('.ask-s [data-ask-gone]');
+      await pic(e, 'b2-2-withdraw');
+      await e.click('.ask-s [data-ask-gone]');
+      await askRow(env, (r) => r.id === r2.id && r.st === 'gone', 'withdrawn');
+      await until(d, 'the line gone', (id) => !window.A.Asks.inboxItems().some((x) => x.a.id === id), r2.id);
+      return 'gone';
+    });
 
 
 

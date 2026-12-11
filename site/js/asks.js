@@ -541,5 +541,14 @@
     Ak.wsRow(x, Ak.btn('off', { b: x.b.id, d: x.d }, `🌴 ${L(`اطلب ${esc(dayName(x.d))} إجازة`, `Ask for ${esc(dayName(x.d))} off`, `اطلب ${esc(dayName(x.d))} إجازة`)}`));
   };
 
+  // B2-2: a reader who can't plan asks for a day more, or says the portion is heavy
+  const wirdPlan = V.actions.wird;
+  V.actions.wird = (a) => {
+    wirdPlan(a);
+    const x = wsOf(a);
+    if (!x || !liveW(x.b, x.w) || !Ak.canAskPlan(x.b)) return;
+    Ak.wsRow(x, Ak.btn('more', { b: x.b.id, w: x.w.id }, `${icon('calendar')}${L('اطلب يوم زيادة للورد ده', 'Ask for a day more', 'اطلب يوم زيادة لهذا الورد')}`) +
+      Ak.btn('heavy', { b: x.b.id, w: x.w.id }, `${icon('layers')}${L('الورد ده تقيل', 'This portion is heavy', 'هذا الورد ثقيل')}`));
+  };
 
 })();

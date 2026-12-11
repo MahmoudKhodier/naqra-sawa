@@ -366,6 +366,7 @@ Development now happens on the owner's Windows 11 PC; the repo is `E:\Projects\F
 - The request sheet (`Asks.sheet(k, ctx)`, `data-act="ask-new"`): what is asked, a note, «الطلب بيروح لـ…»; with my open request of that kind and book it shows it instead («طلبته … • مستني الرد», my note to change, «اسحب الطلب»); its buttons then read «طلبت • مستني الرد» (`.ask-btn.asked`).
 - B2-1 «اطلب يوم إجازة»: in a member's read-only «أيام الإجازة» (`Asks.offBtn`, every book), the toast of a tap on a coming day of a plan calendar (empty coming days inside the plan are buttons for members too, `askOff` in v-books.js), and a portion's sheet opened from a coming day.
 
+- B2-2 «اطلب يوم زيادة للورد ده» / «الورد ده تقيل»: a non-planner's portion sheet (a portion still to read, a book I read). `V.noRole(ask)` takes `{k, b, w, d}`: the plan tools pass theirs (`wird-extend`/`wird-gap` → `more`; `wird-pages`/`wird-chend`/`wird-replan` → `heavy`) and the toast gains «اطلب» (`Asks.roleBtn`) for a member who may ask.
 
 
 

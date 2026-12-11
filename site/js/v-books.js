@@ -1799,7 +1799,7 @@
   // «يوم زيادة»: the portion takes one more reading day, the ones after move a day
   V.actions['wird-extend'] = async (a) => {
     const p = portionAt(a);
-    if (!p) return V.noRole();
+    if (!p) return V.noRole({ k: 'more', b: a.dataset.b, w: a.dataset.w });
     const cfg = G.bookOffCfg(p.b);
     const due = G.addWork(p.w.due, 1, cfg);
     const out = relayAfter(p.ws, p.k, due, 0, cfg);
@@ -1810,7 +1810,7 @@
   // «يوم تعويض بعده»: a reading day with no new pages after it, to catch up; the ones after move a day
   V.actions['wird-gap'] = async (a) => {
     const p = portionAt(a);
-    if (!p) return V.noRole();
+    if (!p) return V.noRole({ k: 'more', b: a.dataset.b, w: a.dataset.w });
     if (p.k >= p.ws.length - 1) return;
     const cfg = G.bookOffCfg(p.b);
     const out = relayAfter(p.ws, p.k, p.w.due, 1, cfg);
@@ -1967,13 +1967,13 @@
   // difference goes, as with any change of pages)
   V.actions['wird-chend'] = (a) => {
     const p = portionAt(a);
-    if (!p) return V.noRole();
+    if (!p) return V.noRole({ k: 'heavy', b: a.dataset.b, w: a.dataset.w });
     const ch = chapterEndFor(p.b, p.ws, p.k);
     if (ch) V.wirdPages(p.b, p.k, { to: ch.to });
   };
   V.actions['wird-replan'] = (a) => {
     const p = portionAt(a);
-    if (!p) return V.noRole();
+    if (!p) return V.noRole({ k: 'heavy', b: a.dataset.b, w: a.dataset.w });
     V.replan(p.b, p.k);
   };
   V.replan = (b, k, preset = {}) => {
@@ -2040,7 +2040,7 @@
   V.wirdPages = (b, k, preset = {}) => {
     const ws0 = b ? G.wirds(b) : [];
     if (!ws0[k]) return;
-    if (!V.canPlan(b)) return V.noRole();
+    if (!V.canPlan(b)) return V.noRole({ k: 'heavy', b: b.id, w: ws0[k].id });
     // (the first portion's start is the book's start: «صفحات الكتاب» moves it, so here it stays inside the range)
     const F0 = G.span(b).set ? G.span(b).from : 1;
     // the last portion may grow up to the book's own end (G.span: never into the indexes after it)
