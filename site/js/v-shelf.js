@@ -57,6 +57,9 @@
     }
     return items;
   };
+  /* How many books a member's shelf says they have (notes63 B7-2): «قريته» + «بقرأه» (the circle books they read now
+     too); «عايز أقرأه» and «سبته» are not books they have read. The people row's badge, its label and its order. */
+  V.shelfCount = (uid) => V.shelfItems(uid).filter((x) => x.status === 'read' || x.status === 'reading').length;
   /* My own shelves («رفوف»): names with how many books are on each, biggest first. */
   V.shelfLists = (uid) => {
     const n = new Map();
@@ -130,8 +133,9 @@
     const listRow = lists.length && !f.list ? `<div class="chips sh-lists" role="list">${lists.slice(0, 12).map(([n, c]) => `<button class="chip" data-act="shelf-list-pick" data-list="${esc(n)}">${icon('layers')}<span dir="auto">${esc(n)}</span><small>${L.num(c)}</small></button>`).join('')}</div>` : '';
     // the people row: me first, then whoever has the most books on their shelf, then the next (owner, ui-text
     // round 3; a tie keeps the order they joined in). Face tiles (owner's pick «أ», 2026-12-11): the face with how
-    // many books are on that shelf as a badge (none at ٠), the name under it on one line
-    const nBooks = new Map(D.memberIds().map((u) => [u, V.shelfItems(u).length]));
+    // many books are on that shelf as a badge (none at ٠), the name under it on one line. The count is read + reading
+    // (B7-2: a long «عايز أقرأه» list made one member's number huge)
+    const nBooks = new Map(D.memberIds().map((u) => [u, V.shelfCount(u)]));
     const owners = [...nBooks.keys()].sort((a, b) => (b === S.me) - (a === S.me) || nBooks.get(b) - nBooks.get(a));
     const shown = Math.max(PAGE, +opts.n || 0);
     // while the empty shelf's «ضيف كتب قريتها» shows, the header's «+» is the neutral tile (one blue add, shelf-r3-11)

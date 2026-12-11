@@ -214,7 +214,7 @@ const items = (p) => p.evaluate(() => Object.values((window.A.S.shelf.get(window
           sel: ts.filter((t) => t.getAttribute('aria-selected') === 'true').map((t) => t.dataset.uid),
           tiles: ts.map((t) => {
             const r = t.getBoundingClientRect(), f = t.querySelector('.of-av .av').getBoundingClientRect(), n = t.querySelector('.of-nm'), b = t.querySelector('.of-n');
-            const want = V.shelfItems(t.dataset.uid).length;
+            const want = V.shelfCount(t.dataset.uid); // read + reading (notes63 B7-2)
             return { n: n.textContent, under: n.getBoundingClientRect().top >= f.bottom - 1, one: getComputedStyle(n).whiteSpace === 'nowrap' && getComputedStyle(n).textOverflow === 'ellipsis', badge: b ? b.textContent : '', want: want ? L.num(want, { useGrouping: false }) : '', onFace: b ? (() => { const x = b.getBoundingClientRect(); return x.top < f.bottom && x.bottom > f.top; })() : true, h: Math.round(r.height), edge: getComputedStyle(t).borderTopWidth, lip: getComputedStyle(t).boxShadow, label: t.getAttribute('aria-label') };
           }),
           fit: Math.floor((box.clientWidth + gap) / (t0.width + gap)),

@@ -201,6 +201,32 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       assert(!rate.some((x) => x.startsWith('rd-')), 'rate targets: ' + rate);
       return JSON.stringify(r);
     });
+    await step('B7-2: the badge on a face counts «قريته» + «بقرأه» (the circle books too), not «عايز أقرأه» or «سبته»', async () => {
+      const t = new Date().toISOString();
+      const items = { sr: { title: 'عزازيل', author: 'يوسف زيدان', status: 'read', finished: '2026-10', rating: 4, at: t, updatedAt: t }, sd: { title: 'كتاب سبته', author: 'حد', status: 'dnf', at: t, updatedAt: t } };
+      for (let i = 0; i < 12; i++) items['sw' + i] = { title: 'كتاب عايزة أقراه ' + i, author: 'مؤلف ' + i, status: 'want', at: t, updatedAt: t };
+      await sql(`insert into public.shelves (user_id, data) values ($1, $2::jsonb) on conflict (user_id) do update set data = excluded.data`, [sara, JSON.stringify({ items })]);
+      // ليلى: five books read, nothing else (more than سارة's four, fewer than her eighteen items)
+      const laila = '00000000-0000-4000-8000-0000000b7e02';
+      await sql(`insert into auth.users (id, email) values ($1, 'b7laila@test.local') on conflict do nothing`, [laila]);
+      await sql(`insert into public.profiles (user_id, data) values ($1, '{"nick": "ليلى"}') on conflict (user_id) do update set data = excluded.data`, [laila]);
+      await sql(`insert into public.circle_members (circle_id, user_id, role) values ($1, $2, 'member') on conflict do nothing`, [cid, laila]);
+      const li = {};
+      for (let i = 0; i < 5; i++) li['lr' + i] = { title: 'كتاب قريته ' + i, author: 'كاتب ' + i, status: 'read', finished: '2026-0' + (i + 1), at: t, updatedAt: t };
+      await sql(`insert into public.shelves (user_id, data) values ($1, $2::jsonb) on conflict (user_id) do update set data = excluded.data`, [laila, JSON.stringify({ items: li })]);
+      await until(p, 'both shelves and ليلى', ({ u, l }) => Object.keys((window.A.S.shelf.get(u) || {}).items || {}).length === 14 && Object.keys((window.A.S.shelf.get(l) || {}).items || {}).length === 5 && window.A.S.members.has(l), { u: sara, l: laila }, 20000);
+      await rows(p, me, 'read');
+      const tiles = await p.evaluate(() => [...document.querySelectorAll('.shelfpage .owners .owner')].map((x) => ({ u: x.dataset.uid, n: (x.querySelector('.of-n') || {}).textContent || '', label: x.getAttribute('aria-label') })));
+      const her = tiles.find((x) => x.u === sara);
+      // عزازيل + رجال في الشمس (finished with the circle) + ثلاثية غرناطة + الأيام (reading with the circle) = ٤ (not ١٨)
+      assert(her && her.n === '٤' && /٤ كتب/.test(her.label), 'her tile: ' + JSON.stringify(her));
+      const mine = tiles.find((x) => x.u === me);
+      assert(tiles[0].u === me && mine.n === '٤', 'my tile first, ٤ (mA, mB, two circle books): ' + JSON.stringify(mine));
+      // the order follows the same count: me, ليلى (٥), سارة (٤) — by every item it was سارة (١٨) first
+      assert(tiles.map((x) => x.u).join() === [me, laila, sara].join(), 'order: ' + JSON.stringify(tiles));
+      await H.shot(p, 'b7-2-people-row');
+      return tiles.map((x) => `${x.n}`).join(' | ');
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);
