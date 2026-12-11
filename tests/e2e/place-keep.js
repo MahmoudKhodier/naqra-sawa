@@ -433,6 +433,26 @@ const heroBtn = (p) => p.evaluate(() => {
       return hb.t;
     }, ['auto']);
 
+    await step('C3: one page counted, then pages skimmed past (2.5 s each): `last` and the place stop at the page read', async () => {
+      const pl = ctx.open;
+      await tapHero(p);
+      await opened(p, pl);
+      await closeSheets(p);
+      await readOn(pl, 5); // counts
+      for (let pg = pl + 1; pg < pl + 8; pg++) await readOn(pg, 2.5); // front follows, nothing counts
+      const s = await p.evaluate(() => window.A.R._state());
+      assert(s.front >= pl + 6 && s.reach === pl, 'skimmed: ' + JSON.stringify({ f: s.front, r: s.reach }));
+      await closeBook(p);
+      await T(1500);
+      const sv = await onServer(env, ctx.b, ctx.me);
+      assert(sv.last === pl, 'last skimmed on: ' + JSON.stringify(sv));
+      assert(sv.place && sv.place.p <= pl + 2, 'place skimmed on: ' + JSON.stringify(sv.place));
+      await home(p);
+      const hb = await heroBtn(p);
+      assert(hb.p >= pl && hb.p <= pl + 1, 'Today: ' + JSON.stringify(hb));
+      return 'last ' + sv.last + ', place ' + sv.place.p + ', ' + hb.t;
+    }, ['open']);
+
     if (p) {
       const errs = (p.__errors || []).filter((e) => !/favicon|ERR_ABORTED|404/.test(e));
       await step('No page errors', async () => assert(!errs.length, errs.slice(0, 5).join('\n')));

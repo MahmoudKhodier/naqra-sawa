@@ -311,6 +311,10 @@
       // counted) or I move my place myself (`handAt`, its time; opened with `read`: reading there on purpose). A place
       // put by hand after both (on another phone) stays: `acted()`
       base, readAt: 0, handAt: opts.read ? Date.now() : 0,
+      // the furthest page that counted this session, or the page my hand put my place on (`reach`): `last` and the
+      // place stop there (+2 for the place, the page being read), never at a page only skimmed past (`front` follows
+      // those too)
+      reach: opts.read ? start : 0,
       // `last` as this session last knew it (opened, then saved by it): lower later = moved back on another device
       lastKnown: (prog && prog.last) || 0,
       dragged, // {at, t} of that place by hand, until `last` came down to where I read
@@ -2686,9 +2690,8 @@
       // picture), but not over pages a long scroll or a jump runs through
       if (t >= 2 && prev > st.front) {
         st.front = prev;
-        // this phone's `last` (G.place's fallback before anything is saved) only once a page counted after my
-        // last hand move this session: a skim never writes it, after «وقفت هنا» neither (round 59)
-        if (st.readAt > (st.handAt || 0)) U.store.set('last:' + st.bookId, prev);
+        // this phone's `last` (G.place's fallback before anything is saved) is written only where a page counts
+        // (markSeen) or my hand moves my place: a page skimmed past never writes it (round 59; walks 60, C3)
       }
       if (st.spread) passOn(prev, p, t);
     }
@@ -2770,6 +2773,7 @@
   function markSeen(p) {
     if (st.browsing) return; // looking around doesn't count
     st.readAt = Date.now(); // a page counted (read again too): reading, not a look (round 59)
+    if (p > (st.reach || 0)) st.reach = p; // as far as reading went
     if (p > st.front) {
       st.front = p;
       U.store.set('last:' + st.bookId, p);
@@ -2804,6 +2808,9 @@
     // my hand moved my place and no page counted since: `last` goes to the page my hand put it on, not to a page
     // skimmed to after it (round 59 review)
     const handP = moved && st.moved.p && !(st.readAt > (st.handAt || 0)) ? st.moved.p : 0;
+    // where reading goes on, no further than the furthest page that counted or my hand put my place on: pages
+    // skimmed past after a page counted earlier in the session never move `last` (walks 60, C3)
+    const front = st.reach ? Math.min(st.front, st.reach) : st.front;
     // the book opened on a place put by hand that holds against a `last` more than 2 pages past it (dragged there
     // before the update, an older app, a close that never saved): once a page counts, `last` comes down to where I
     // read, as a hand move does, unless reading moved it on after that place elsewhere (round 59 review)
@@ -2811,8 +2818,8 @@
     // `last` goes forward only by reading (a page counted this session) or by my own hand, never by a page only
     // opened, skimmed or sat on (round 59, owner 2026-12-10: the 30 s on portion 10 that wrote `last` there); and
     // not over a place put by hand after that (on another phone, while this one stayed open): the pages still count
-    const held = !keepLast && !moved && !down && st.front > prog0(bookId) && (!acted(placeOf(bookId)) || backElsewhere());
-    const cur = keepLast || held ? prog0(bookId) : moved ? handP || st.front : !down && prog && prog.last > st.front ? prog.last : st.front;
+    const held = !keepLast && !moved && !down && front > prog0(bookId) && (!acted(placeOf(bookId)) || backElsewhere());
+    const cur = keepLast || held ? prog0(bookId) : moved ? handP || front : !down && prog && prog.last > front ? prog.last : front;
     const dragAt = down ? st.dragged.at : '';
     // a hand move forward with nothing read since: `last` grew at the place's own time (its `lastAt` never beats that
     // place); read on after it, it grew by reading, now
@@ -4120,10 +4127,11 @@
     if (!(st.moved && st.moved.place)) {
       // `last` moved back on another device after I last read or moved here: its «وقفت هنا» may not be here yet
       if (backElsewhere()) return;
-      // more than 2 pages past where I was, with no page counted and no place moved by hand this session (a jump the
-      // book opened at, a look)
+      // more than 2 pages past where I was (with a page counted or my place moved by hand this session: past the
+      // furthest page that counted or my hand put it on, `reach`), a jump the book opened at, a look, pages skimmed
+      // past (walks 60, C3)
       const was = Math.max(st.base || 0, (old && old.p) || 0);
-      if (!acted() && p > was + 2) return;
+      if (p > Math.max(was, acted() ? st.reach || 0 : 0) + 2) return;
       // and before where I was, with no page counted and no place moved by hand this session: a page opened from a
       // note, the notebook, the contents or a picture, a look back (walks 60, B1: «كمّل» went back from 5 to 3).
       // Not even a page: the line a third down on the page before mine is already put on mine above
@@ -4154,6 +4162,7 @@
     st.front = p;
     const at = U.nowIso();
     st.handAt = Date.parse(at); // my own hand, now: `last` and the place may follow (round 59)
+    st.reach = p; // reading goes on from my hand's page (back too)
     st.moved = { last: true, place: false, p, at }; // the place is saved right here; `last` goes to p (flush)
     st.dragged = null; // my hand moved it: `last` follows it anyway
     U.store.set('last:' + st.bookId, p);
@@ -4272,6 +4281,7 @@
     st.front = st.cur;
     const at = U.nowIso();
     st.handAt = Date.parse(at); // my own hand, now: `last` and the place may follow (round 59)
+    st.reach = st.cur; // reading goes on from my hand's page (back too)
     st.moved = { last: true, place: false, p: st.cur, at }; // the place is saved right here; `last` goes to it (flush)
     st.dragged = null;
     U.store.set('last:' + st.bookId, st.cur);
@@ -4321,7 +4331,7 @@
     if (half * 2 >= 300) el.style.width = Math.floor(half * 2) + 'px';
     else el.style.bottom = Math.ceil(innerHeight - Math.min(...hit.map((q) => q.t)) + 8) + 'px';
   }
-  R._state = () => st && { front: st.front, browsing: st.browsing, readAt: st.readAt, handAt: st.handAt, lastKnown: st.lastKnown, back: backElsewhere(), cur: st.cur, place: placeOf(st.bookId), pending: st.pending, dwell: Object.fromEntries(st.dwell), spread: { pages: onScreen(), both: !!st.spread && !!st.both, rows: rows(), slot: st.spread ? slotOf(st.cur) : null, way: st.way } };
+  R._state = () => st && { front: st.front, reach: st.reach, browsing: st.browsing, readAt: st.readAt, handAt: st.handAt, lastKnown: st.lastKnown, back: backElsewhere(), cur: st.cur, place: placeOf(st.bookId), pending: st.pending, dwell: Object.fromEntries(st.dwell), spread: { pages: onScreen(), both: !!st.spread && !!st.both, rows: rows(), slot: st.spread ? slotOf(st.cur) : null, way: st.way } };
 
   /* ---------- bookmarks ---------- */
   function toggleBookmark(p = st.cur) {
@@ -4426,6 +4436,7 @@
             /* the place still stands */
           } else {
             st.front = Math.max(1, a - 1);
+            if (st.reach) st.reach = Math.min(st.reach, st.front);
             st.moved = { last: true, place: true };
           }
           U.toast(L(`اتشالت ص ${L.num(a)}–${L.num(b)} من المقروء`, `Pages ${a}–${b} are no longer counted`, `لم تعد ص ${L.num(a)}–${L.num(b)} من المقروء`));
