@@ -49,6 +49,8 @@
   // `a` is a read before the month `fin` (a year alone: an earlier year)
   const before = (a, fin) => (a.length === 4 ? a < fin.slice(0, 4) : a.slice(0, 7) < fin);
   const circleFinish = (x, fin) => {
+    // notes63 B10-5: the circle's month is a past read already («قريته تاني» with an earlier month): nothing changes
+    if ((x.reads || []).some((r) => r && String(r.finished || '').slice(0, 7) === fin)) return x;
     if (x.status !== 'read') return Object.assign(x, { status: 'read', finished: fin });
     const old = finOk(x.finished) ? String(x.finished) : '';
     if (old && before(old, fin)) x.reads = [...(x.reads || []), { finished: old }];

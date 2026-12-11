@@ -1308,6 +1308,28 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(p);
       return `${b.finished} (+${b.reads.map((r) => r.finished)}) • ${n0} → ${n1}`;
     });
+    await step('B10-5: «قريته تاني» with a month before the circle\'s finish counts two reads, not three', async () => {
+      const fin = finOf(20);
+      await book10('bk10f', 'كتاب قريته تاني قبل الحلقة', { status: 'done' });
+      await prog10('bk10f', sara, { finished: fin });
+      await until(q, 'bk10f', () => window.A.S.prog.has('bk10f~' + window.A.S.me), null, 20000);
+      await putItems(q, { s10f: item10('كتاب قريته تاني قبل الحلقة', { status: 'read', together: 'bk10f', finished: fin.slice(0, 7), rating: 4 }) });
+      await shelfHas(q, sara, ['s10f']);
+      const btns = await sheetOf(q, sara, 's10f');
+      assert(btns.includes('قريته تاني'), 'sheet: ' + btns.join('|'));
+      await q.click('.sheet.sd-sheet [data-reread]');
+      await q.waitForSelector('#rr-m');
+      await q.fill('#rr-m', '2025-01');
+      await q.click('#rr-f .btn');
+      await until(q, 'saved', () => (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).s10f || {}).finished === '2025-01', null, 15000);
+      const sh = await q.evaluate(() => { const { V, S } = window.A; const x = V.shelfItems(S.me).find((y) => y.id === 's10f'); return { f: x.finished, r: (x.reads || []).map((r) => r.finished).join(), n: V.shelfFinishes(x).length }; });
+      assert(sh.f === '2025-01' && sh.r === fin.slice(0, 7) && sh.n === 2, 'shown: ' + JSON.stringify(sh));
+      await sheetOf(q, sara, 's10f');
+      const line = await q.evaluate(() => (document.querySelector('.sheet.sd-sheet .sd-reads') || {}).textContent || '');
+      assert(/قريته مرتين/.test(line), 'the sheet: ' + line);
+      await closeSheets(q);
+      return JSON.stringify(sh);
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);
