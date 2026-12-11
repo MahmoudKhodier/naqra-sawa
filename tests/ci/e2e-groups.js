@@ -27,6 +27,7 @@ const TIMES = {
   asks: 45,
   mjmute: 15,
   finished: 30,
+  'shelf-fix': 20,
 };
 const DEFAULT = 60;
 

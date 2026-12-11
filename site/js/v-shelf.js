@@ -32,7 +32,10 @@
   const PAGE = 80; // rows drawn at first; more come as you scroll
   const SPINES = 24; // the wooden shelf shows the first few only
 
-  /* Shelf items of a member, plus books finished together in the circle. */
+  /* Shelf items of a member, plus books finished together in the circle ('tg-<book>', «قريته»), plus (notes63 B7-1)
+     the circle books they read now ('rd-<book>', «بقرأه»: G.reads, the book's status `reading`, not finished by
+     them). A real item for the same book (`together`, or the same title+author) wins: one row per book. Never a
+     private book (S.books holds circle books only). Virtual items are never saved as they are. */
   V.shelfItems = (uid) => {
     const sh = S.shelf.get(uid);
     const items = Object.entries((sh && sh.items) || {}).filter(([, it]) => it && it.title).map(([id, it]) => Object.assign({ id }, it));
@@ -41,6 +44,16 @@
       if (p.u !== uid || !p.finished || linked.has(p.b)) continue;
       const b = S.books.get(p.b);
       if (b) items.push({ id: 'tg-' + b.id, title: b.title, author: b.author, status: 'read', together: b.id, finished: U.isoKey(p.finished).slice(0, 7), at: p.finished, virtual: true, pages: b.pages });
+    }
+    let keys = null; // title+author keys of the real items, made only when a circle book needs them
+    for (const b of S.books.values()) {
+      if (b.status !== 'reading' || linked.has(b.id) || D.isPrivate(b.id) || !G.reads(b, uid)) continue;
+      const p = D.prog(b.id, uid);
+      if (p && p.finished) continue;
+      if (!keys) keys = new Set(items.filter((x) => !x.virtual).map((x) => A.Imp.key(x.title, x.author)));
+      if (keys.has(A.Imp.key(b.title, b.author))) continue;
+      const at = (p && typeof p.in === 'string' && p.in) || (p && p.joined) || b.addedAt || '';
+      items.push({ id: 'rd-' + b.id, title: b.title, author: b.author, status: 'reading', together: b.id, at, virtual: true, pages: b.pages, cover: b.cover || '' });
     }
     return items;
   };
@@ -72,7 +85,7 @@
      count is there while the ring shows the target (no goal yet, shelf-r3-5). */
   const shelfNums = (all, yearN = null) => {
     const pages = all.filter((x) => x.status === 'read').reduce((s2, x) => s2 + (+x.pages || 0), 0);
-    const tg = all.filter((x) => x.together).length;
+    const tg = all.filter((x) => x.together && x.status === 'read').length; // finished with the circle (not «بقرأه», B7-1)
     return `${yearN ? `<span class="ss-n"><b>${L.num(yearN)}</b><small>${L('السنة دي', 'this year', 'هذا العام')}</small></span>` : ''}${pages ? `<span class="ss-n"><b>${L.num(pages)}</b><small>${L('صفحة', 'pages', 'صفحات')}</small></span>` : ''}${tg ? `<span class="ss-n"><b>${L.num(tg)}</b><small>${L('مع الحلقة', 'together', 'مع الحلقة')}</small></span>` : ''}`;
   };
   const yearDone = (all, year) => all.filter((x) => x.status === 'read' && String(x.finished || '').startsWith(year)).length;
@@ -169,12 +182,14 @@
      (a pale grey star read as "disabled", shelf-r7-10). */
   const emptyShelf = (title, acts) => `<div class="empty sh-empty"><div class="sh-ghost" aria-hidden="true"><i class="sg-bk">${icon('book')}</i><i></i><i></i></div><b>${title}</b>${acts}</div>`;
 
+  // a circle book: «قريناه سوا», or «بنقراه سوا» while the circle reads it (B7-1)
+  const tgWord = (it) => (it.status === 'reading' ? L('بنقراه سوا', 'Reading together', 'نقرؤه معًا') : L('قريناه سوا', 'Read together', 'قرأناه معًا'));
   /* One row: cover, title, the author alone (the date is a pill in the book's sheet, shelf-r3-6), ↻ for a book read
      again; a book read with the circle has an edged 👥 badge on its cover's corner (its words «قريناه سوا» are in
      the book's sheet). */
   const rowHtml = (it, i) => {
     const words = it.author ? `<span dir="auto">${esc(it.author)}</span>` : '';
-    const tg = L('قريناه سوا', 'Read together', 'قرأناه معًا');
+    const tg = tgWord(it);
     const marks = it.reads && it.reads.length ? `<span class="re-n">${icon('refresh')}${L.num(it.reads.length + 1)}×</span>` : '';
     const badge = it.together ? `<span class="sl-tg" role="img" aria-label="${tg}" title="${tg}">${icon('users')}</span>` : '';
     return `<li id="sl-${i}"><button data-act="shelf-item" data-id="${esc(it.id)}"><span class="sl-cv">${V.coverOf ? V.coverOf(it, 'xs') : V.genCover(it.title, it.author, 'xs')}${badge}</span><span class="sl-t"><b dir="auto">${esc(it.title)}</b>${words || marks ? `<small>${words}${marks ? `${words ? ' ' : ''}${marks}` : ''}</small>` : ''}</span>${it.rating ? V.stars(it.rating) : ''}</button></li>`;
@@ -198,7 +213,7 @@
         return `<button class="spine${it.together ? ' together' : ''}" data-act="shelf-item" data-id="${esc(it.id)}" data-wb="${w}" style="--bg:${bg};--fg:${fg};--h:${h}%;--w:${w}px" title="${esc(it.title)}">
           <span class="sp-body"><span class="sp-t" dir="auto" data-t="${esc(it.title)}">${esc(it.title)}</span>
           ${it.rating ? `<span class="sp-r" aria-label="${L.num(it.rating)} ★">${'★'.repeat(it.rating)}</span>` : ''}
-          ${it.together ? `<span class="sp-tg" aria-label="${L('قريناه سوا', 'Read together', 'قرأناه معًا')}"></span>` : ''}</span>
+          ${it.together ? `<span class="sp-tg" aria-label="${tgWord(it)}"></span>` : ''}</span>
         </button>`;
       })
       .join('')}</div></div>`;
@@ -683,11 +698,15 @@
     /* ui-text r3 (me-r3-1): a book I read: «عدّل» (rating, review) is the common step, so it is the blue full-width
        button at the foot; «قريته تاني» (rare) joins the red-tinted «شيله» as the quiet pair above it */
     const readMine = mineW && !it.virtual && it.status === 'read';
+    // B7-1: a circle book the member reads now ('rd-'): its way is the book's page, for me and for a friend (no
+    // rating, no removing, no «عايز أقرأه»: it is the circle's book)
+    const live = it.virtual && it.status === 'reading' && !!book;
     const editB = (cls) => `<button class="btn${cls}" data-edit>${icon('edit')}${it.virtual ? L('قيّم الكتاب', 'Rate it') : L('عدّل', 'Edit')}</button>`;
-    const move = mineW && !it.virtual
+    const move = live ? `<button class="btn" data-book>${icon('book')}${L('افتح الكتاب', 'Open the book', 'افتح الكتاب')}</button>`
+      : mineW && !it.virtual
       ? `${it.status === 'want' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('بدأت أقرأه', 'Started it', 'بدأت قراءته')}</button>` : ''}${it.status === 'dnf' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('رجعت أقرأه', 'Reading it again', 'عدت إلى قراءته')}</button>` : ''}${it.status === 'want' || it.status === 'reading' ? `<button class="btn jade" data-move="read">${icon('check')}${L('خلّصته', 'Finished it', 'أنهيته')}</button>` : ''}${it.status === 'reading' ? `<button class="btn ghost" data-move="dnf">${icon('close')}${L('سبته', 'Didn’t finish', 'لم أكمله')}</button>` : ''}${readMine ? editB('') : ''}`
       : !mine && D.canWrite() ? `<button class="btn" data-want>${icon('bookmark')}${L('عايز أقرأه', 'I want to read it', 'أريد قراءته')}</button>` : '';
-    const acts = `${mineW ? `${readMine ? `<button class="btn ghost" data-reread>${icon('refresh')}${L('قريته تاني', 'Read it again', 'قرأته مرة أخرى')}</button>` : editB(' ghost')}${!it.virtual ? `<button class="btn ghost" data-del>${icon('trash')}${L('شيله', 'Remove', 'احذفه')}</button>` : ''}` : ''}${D.canWrite() && !it.together ? `<button class="btn ghost" data-prop>${icon('vote')}${L('اقترحه على الحلقة', 'Suggest to the circle')}</button>` : ''}`;
+    const acts = `${mineW && !live ? `${readMine ? `<button class="btn ghost" data-reread>${icon('refresh')}${L('قريته تاني', 'Read it again', 'قرأته مرة أخرى')}</button>` : editB(' ghost')}${!it.virtual ? `<button class="btn ghost" data-del>${icon('trash')}${L('شيله', 'Remove', 'احذفه')}</button>` : ''}` : ''}${D.canWrite() && !it.together ? `<button class="btn ghost" data-prop>${icon('vote')}${L('اقترحه على الحلقة', 'Suggest to the circle')}</button>` : ''}`;
     V.sheet({
       // the status is a small pill on the title's side, ✕ alone at the other end; «✓ قريته» green-tinted (shelf-r4-5),
       // so the book's title (24px Naskh) still leads the sheet (shelf-r3-8)
@@ -695,11 +714,11 @@
       cls: 'sd-sheet',
       // the cover about as tall as the words beside it (a 45px hole was left under them, shelf-r7-4); a book read with
       // the circle has the list's gold 👥 badge on its corner
-      html: `<div class="sd"><span class="sd-cv">${V.coverTap(book ? V.cover(book, 'md') : V.coverOf ? V.coverOf(it, 'md') : V.genCover(it.title, it.author, 'md'), it.title)}${it.together ? `<span class="sl-tg" role="img" aria-label="${L('قريناه سوا', 'Read together', 'قرأناه معًا')}" title="${L('قريناه سوا', 'Read together', 'قرأناه معًا')}">${icon('users')}</span>` : ''}</span>
+      html: `<div class="sd"><span class="sd-cv">${V.coverTap(book ? V.cover(book, 'md') : V.coverOf ? V.coverOf(it, 'md') : V.genCover(it.title, it.author, 'md'), it.title)}${it.together ? `<span class="sl-tg" role="img" aria-label="${tgWord(it)}" title="${tgWord(it)}">${icon('users')}</span>` : ''}</span>
         <div class="sd-info"><h2 dir="auto">${esc(it.title)}</h2>${it.author ? `<p class="muted" dir="auto">${esc(it.author)}</p>` : ''}
           ${it.rating ? V.stars(it.rating) : ''}
           <div class="meta-chips">${it.finished ? `<span>${icon('calendar')}${it.finished.length === 4 ? L.num(+it.finished, { useGrouping: false }) : L.monthYear(it.finished)}</span>` : ''}${it.pages ? `<span>${icon('scroll')}${L.count(+it.pages, 'page')}</span>` : ''}${/* «قريناه سوا» only when no «في الحلقة» section says it (it was a chip, the list's 👥 badge and the section,
-            shelf-r6-6) */ it.together && !others.length ? `<span class="gold-t">${icon('users')}${L('قريناه سوا', 'Read together', 'قرأناه معًا')}</span>` : ''}${(it.tags || []).map((t) => `<span>${tagName(t)}</span>`).join('')}${(it.lists || []).map((n) => `<span class="sd-list">${icon('layers')}<span dir="auto">${esc(n)}</span></span>`).join('')}</div>
+            shelf-r6-6) */ it.together && !others.length ? `<span class="gold-t">${icon('users')}${tgWord(it)}</span>` : ''}${(it.tags || []).map((t) => `<span>${tagName(t)}</span>`).join('')}${(it.lists || []).map((n) => `<span class="sd-list">${icon('layers')}<span dir="auto">${esc(n)}</span></span>`).join('')}</div>
           ${it.reads && it.reads.length ? `<p class="sd-reads">${icon('refresh')}${L(`قريته ${L.num(it.reads.length + 1)} مرات`, `Read ${it.reads.length + 1} times`, `قرأته ${L.num(it.reads.length + 1)} مرات`)}<small>${[...it.reads.map((r) => r.finished), it.finished].filter(Boolean).map((f2) => (f2.length === 4 ? L.num(+f2, { useGrouping: false }) : L.monthYear(f2))).join(' • ')}</small></p>` : ''}
         </div></div>
         ${it.review ? `<blockquote class="review" dir="auto">${esc(it.review)}</blockquote>` : ''}
@@ -720,6 +739,11 @@
             if (status === 'read') {
               setTimeout(() => V.shelfForm(Object.assign({}, it, { status: 'read', finished: it.finished || month })), 500); // rate and review while it is fresh
             }
+            return;
+          }
+          if (e.target.closest('[data-book]')) {
+            api.close();
+            V.go('book-' + it.together);
             return;
           }
           if (e.target.closest('[data-reread]')) {

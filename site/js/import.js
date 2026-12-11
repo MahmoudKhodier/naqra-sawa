@@ -148,7 +148,8 @@
 
   /* Compare with what is already on my shelf: new books, books to complete (rating, review, date…), same. */
   Imp.plan = (items) => {
-    const mine = V.shelfItems(S.me);
+    // a circle book I read now ('rd-', notes63 B7-1) is not a book on my shelf yet: an earlier read of it still comes in
+    const mine = V.shelfItems(S.me).filter((x) => !(x.virtual && x.status === 'reading'));
     const byKey = new Map(mine.map((x) => [Imp.key(x.title, x.author), x]));
     const byGr = new Map(mine.filter((x) => x.grId).map((x) => [x.grId, x]));
     const seen = new Set();

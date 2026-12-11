@@ -1,0 +1,213 @@
+#!/usr/bin/env node
+/*
+ * «مكتبتي» fixes (notes63 B7). Two members on phones (390×844) with the real «اقرا معاهم» rule (allRead: false):
+ * me (منى, the owner, who added the circle books) and سارة.
+ *   - B7-1: the circle books a member reads now show under «بقرأه» on their shelf ('rd-<book>'), on their own phone
+ *     and on a friend's view of it; a finished one stays under «قريته»; a book they don't read, a done book and a
+ *     private book never; one row per book when a real shelf item is the same book; a tap opens the item's sheet
+ *     with «افتح الكتاب»; nothing that counts read books starts counting them.
+ *
+ *   node tests/e2e/shelf-fix.js
+ */
+'use strict';
+const path = require('path');
+const { execSync } = require('child_process');
+const H = require('./harness');
+
+function loadPlaywright() {
+  try {
+    return require('playwright');
+  } catch (e) {
+    return require(path.join(execSync('npm root -g').toString().trim(), 'playwright'));
+  }
+}
+const { chromium } = loadPlaywright();
+const T = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+async function step(name, fn) {
+  const t0 = Date.now();
+  try {
+    const d = await fn();
+    results.push('PASS');
+    console.log(`PASS  ${name}  (${Date.now() - t0} ms)${d ? '  — ' + d : ''}`);
+  } catch (e) {
+    results.push('FAIL');
+    console.log(`FAIL  ${name}\n      ${String((e && e.message) || e).split('\n').slice(0, 5).join('\n      ')}`);
+  }
+}
+const assert = (c, m) => {
+  if (!c) throw new Error(m);
+};
+async function until(p, what, fn, arg, timeout = 10000) {
+  try {
+    await p.waitForFunction(fn, arg, { timeout, polling: 100 });
+  } catch (e) {
+    throw new Error('timed out waiting for: ' + what);
+  }
+}
+const closeSheets = (p) =>
+  p.evaluate(() => {
+    const V = window.A.V;
+    while (V.sheets && V.sheets.length) V.sheets[V.sheets.length - 1].close();
+  }).then(() => T(250));
+const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
+
+(async () => {
+  const env = await H.start();
+  const browser = await chromium.launch();
+  const sql = (q, params) => env.fake.sql(q, params);
+  const vp = { allRead: false, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+  const pages = [];
+  let p, q, me, sara, cid;
+  // the rows of a shelf tab, as drawn: [id, …]
+  const rows = (pg, uid, st) =>
+    pg.evaluate(async ({ uid, st }) => {
+      const V = window.A.V;
+      while (V.sheets && V.sheets.length) V.sheets[V.sheets.length - 1].close();
+      V.go('shelf', { uid, st });
+      await new Promise((r) => setTimeout(r, 300));
+      return [...document.querySelectorAll('.shelfpage .shelf-list [data-act="shelf-item"]')].map((x) => x.dataset.id);
+    }, { uid, st });
+
+  try {
+    await step('Setup: منى\'s circle, سارة joins; four circle books, سارة reads two, finished one, left one out', async () => {
+      const a = await H.newUser(browser, env, 'b7me@test.local', vp);
+      p = a.page;
+      pages.push(p);
+      await p.fill('#cn-name', 'حلقة الروايات');
+      await p.click('#circle-new button');
+      await p.waitForSelector('#join-name', { timeout: 20000 });
+      await p.fill('#join-name', 'منى');
+      await p.click('#join-form button[type=submit]');
+      await p.waitForSelector('.shell #screen .home', { timeout: 15000 });
+      me = await p.evaluate(() => window.A.S.me);
+      cid = (await sql('select circle_id::text as c from public.circle_members where user_id = $1', [me]))[0].c;
+      const code = (await sql('select invite_code from public.circles where id = $1', [cid]))[0].invite_code;
+      const b = await H.newUser(browser, env, 'b7sara@test.local', Object.assign({ url: env.siteUrl + '#join-' + code }, vp));
+      q = b.page;
+      pages.push(q);
+      await q.waitForSelector('#join-name', { timeout: 20000 });
+      await q.fill('#join-name', 'سارة');
+      await q.click('#join-form button[type=submit]');
+      await q.waitForSelector('.shell #screen .home', { timeout: 15000 });
+      sara = await q.evaluate(() => window.A.S.me);
+      for (const pg of [p, q]) await pg.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
+      const wirds = [
+        { id: 'w1', n: 1, from: 1, to: 20, start: day(-4), due: day(-3) },
+        { id: 'w2', n: 2, from: 21, to: 40, start: day(-2), due: day(0) },
+        { id: 'w3', n: 3, from: 41, to: 60, start: day(1), due: day(2) },
+      ];
+      const now = Date.now();
+      const book = (id, title, author, k, status = 'reading') => sql(`insert into public.docs (circle_id, col, id, data) values ($1, 'books', $2, $3::jsonb)`, [cid, id, JSON.stringify({ title, author, pages: 60, status, addedBy: me, addedAt: new Date(now - k * 864e5).toISOString(), wirds })]);
+      await book('bkA', 'ثلاثية غرناطة', 'رضوى عاشور', 5);
+      await book('bkB', 'الأيام', 'طه حسين', 4);
+      await book('bkC', 'رجال في الشمس', 'غسان كنفاني', 30);
+      await book('bkD', 'الحرافيش', 'نجيب محفوظ', 3);
+      await book('bkE', 'موسم الهجرة إلى الشمال', 'الطيب صالح', 60, 'done');
+      const prog = (bk, u, data) => sql(`insert into public.docs (circle_id, col, id, data) values ($1, 'prog', $2, $3::jsonb)`, [cid, bk + '~' + u, JSON.stringify(Object.assign({ b: bk, u }, data))]);
+      await prog('bkA', sara, { in: new Date(now - 4 * 864e5).toISOString(), seen: [1, 2, 3, 4, 5], last: 5 });
+      await prog('bkB', sara, { in: 1 });
+      await prog('bkC', sara, { in: 1, finished: new Date(now - 10 * 864e5).toISOString(), seen: [1, 2, 3] });
+      await prog('bkD', sara, { in: 0 });
+      await prog('bkE', sara, { in: 1 }); // a done book (the circle moved it to «خلّصناها») she never finished
+      // my shelf: a real item for ثلاثية غرناطة (together) and one with the same title and author as الأيام
+      const t = new Date(now - 864e5).toISOString();
+      await sql(`insert into public.shelves (user_id, data) values ($1, $2::jsonb) on conflict (user_id) do update set data = excluded.data`, [me, JSON.stringify({ items: {
+        mA: { title: 'ثلاثية غرناطة', author: 'رضوى عاشور', status: 'reading', together: 'bkA', at: t, updatedAt: t },
+        mB: { title: 'الأيام', author: 'طه حسين', status: 'read', finished: '2019', rating: 5, at: t, updatedAt: t },
+      } })]);
+      // a private book I read: never on the shelf's «بقرأه» (it belongs to «🔒 كتبي لوحدي»)
+      await p.evaluate(async () => { const { D, U, S } = window.A; await D.set(`data/users/${S.me}/my/books/my-b7`, { title: 'كتابي لوحدي', author: 'حد', pages: 40, addedAt: U.nowIso(), status: 'reading' }); });
+      for (const pg of [p, q]) await until(pg, 'books, members and shelves', () => window.A.S.books.size === 5 && window.A.S.members.size === 2 && window.A.S.prog.size >= 5, null, 20000);
+      await until(p, 'my shelf and private book', () => (window.A.S.shelf.get(window.A.S.me) || {}).items && window.A.S.myBooks.has('my-b7'), null, 15000);
+      return 'circle ' + cid.slice(0, 8);
+    });
+
+    await step('B7-1: سارة\'s «بقرأه» has the two circle books she reads, «قريته» the one she finished; not the one she left nor the done one', async () => {
+      const reading = await rows(q, sara, 'reading');
+      assert(reading.length === 2 && reading.includes('rd-bkA') && reading.includes('rd-bkB'), 'reading: ' + reading);
+      const tab = await q.evaluate(() => { const t = document.querySelector('.shelfpage .tabs .tab.on'); return t.textContent; });
+      assert(/بقرأه/.test(tab) && /٢/.test(tab), 'the tab and its count: ' + tab);
+      assert(!(await q.$('.shelfpage .sh-empty')), 'no «لسه فاضي»');
+      const read = await rows(q, sara, 'read');
+      assert(read.join() === 'tg-bkC', 'read: ' + read);
+      // the row says it is read with the circle (the 👥 badge, «بنقراه سوا»)
+      await rows(q, sara, 'reading');
+      const badge = await q.getAttribute('.shelfpage .shelf-list li .sl-tg', 'aria-label');
+      assert(badge === 'بنقراه سوا', 'badge: ' + badge);
+      await H.shot(q, 'b7-1-reading-mine');
+      return `«بقرأه» ${reading.join(', ')} • «قريته» ${read.join(', ')}`;
+    });
+
+    await step('B7-1: a friend\'s view of سارة\'s shelf shows the same; a tap opens the sheet with «افتح الكتاب» → the book', async () => {
+      const reading = await rows(p, sara, 'reading');
+      assert(reading.length === 2 && reading.includes('rd-bkA') && reading.includes('rd-bkB'), 'reading (my phone): ' + reading);
+      await p.click('.shelfpage .shelf-list [data-id="rd-bkA"]');
+      await p.waitForSelector('.sheet.sd-sheet');
+      const sh = await p.evaluate(() => {
+        const s = document.querySelector('.sheet.sd-sheet');
+        return { st: s.querySelector('.sd-st').textContent, btns: [...s.querySelectorAll('.btn')].map((b) => b.textContent.trim()), others: [...s.querySelectorAll('.sd-o')].map((b) => b.textContent) };
+      });
+      assert(/بقرأه/.test(sh.st), 'status pill: ' + sh.st);
+      assert(sh.btns.join('|') === 'افتح الكتاب', 'only «افتح الكتاب» (no «عايز أقرأه», no rating): ' + sh.btns.join('|'));
+      // «في الحلقة»: me (my real item, «بقرأه»)
+      assert(sh.others.length === 1 && /بقرأه/.test(sh.others[0]), 'in the circle: ' + sh.others);
+      await H.shot(p, 'b7-1-friend-sheet');
+      await p.click('.sheet.sd-sheet [data-book]');
+      await until(p, 'the book page', () => window.A.V.state.route === 'book-bkA' && !window.A.V.sheets.length);
+      // her own phone: the same sheet, no «قيّم الكتاب», no «شيله»
+      await rows(q, sara, 'reading');
+      await q.click('.shelfpage .shelf-list [data-id="rd-bkB"]');
+      await q.waitForSelector('.sheet.sd-sheet');
+      const mine = await q.evaluate(() => [...document.querySelectorAll('.sheet.sd-sheet .btn')].map((b) => b.textContent.trim()).join('|'));
+      assert(mine === 'افتح الكتاب', 'her sheet: ' + mine);
+      await closeSheets(q);
+      return 'sheet: ' + sh.btns.join('|');
+    });
+
+    await step('B7-1: one row per book (a real item wins: together or same title+author), and never a private book', async () => {
+      const reading = await rows(p, me, 'reading');
+      // I read all four reading books (I added them): bkA is my real item mA, bkB is my real «قريته» mB, so «بقرأه» =
+      // mA + rd-bkC + rd-bkD; no rd-bkA, no rd-bkB, no my-b7
+      assert(reading.slice().sort().join() === ['mA', 'rd-bkC', 'rd-bkD'].sort().join(), 'my reading: ' + reading);
+      const all = await p.evaluate(() => window.A.V.shelfItems(window.A.S.me).map((x) => x.id));
+      assert(!all.some((x) => /my-b7|rd-bkA|rd-bkB|rd-bkE/.test(x)), 'items: ' + all);
+      const titles = await p.evaluate(() => { const k = window.A.V.shelfItems(window.A.S.me).map((x) => window.A.Imp.key(x.title, x.author)); return k.length === new Set(k).size; });
+      assert(titles, 'a book twice');
+      return 'mine: ' + reading.join(', ');
+    });
+
+    await step('B7-1: nothing that counts read books counts a book in progress (stats, challenges, the rating quest, reviews, import)', async () => {
+      const r = await q.evaluate((sara) => {
+        const { V, Imp } = window.A;
+        const items = V.shelfItems(sara);
+        const read = items.filter((x) => x.status === 'read').length;
+        const out = {
+          read,
+          challenge: V.worm.progress(sara, { kind: 'books', from: '2000-01-01', to: '2100-12-31' }),
+          yearBooks: V.readingStats ? V.readingStats(sara).booksYear : read,
+          reviews: V.bookReviews ? V.bookReviews('bkA').length : 0,
+          // the Goodreads import: a book I read now with the circle still comes in (an earlier read of it)
+          plan: Imp.plan([{ title: 'ثلاثية غرناطة', author: 'رضوى عاشور', status: 'read', finished: '2020-01' }]).add.length,
+        };
+        return out;
+      }, sara);
+      assert(r.read === 1 && r.challenge === 1, 'challenge counts only the finished one: ' + JSON.stringify(r));
+      assert(r.yearBooks <= 1, 'stats: ' + JSON.stringify(r));
+      assert(r.reviews === 0, 'reviews: ' + JSON.stringify(r));
+      assert(r.plan === 1, 'import plan: ' + JSON.stringify(r));
+      // a rating quest never targets a book in progress
+      const rate = await q.evaluate(() => window.A.V.shelfItems(window.A.S.me).filter((x) => x.status === 'read' && !(+x.rating > 0)).map((x) => x.id));
+      assert(!rate.some((x) => x.startsWith('rd-')), 'rate targets: ' + rate);
+      return JSON.stringify(r);
+    });
+  } finally {
+    console.log('\n==== console / page errors ====');
+    for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);
+    const bad = results.filter((r) => r === 'FAIL').length;
+    console.log(`==== ${results.length - bad} passed, ${bad} failed`);
+    await browser.close();
+    await env.stop();
+    process.exit(bad ? 1 : 0);
+  }
+})();

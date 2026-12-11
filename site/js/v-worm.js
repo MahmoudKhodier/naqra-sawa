@@ -264,7 +264,9 @@
   /* Finish dates of a shelf item: 'YYYY', 'YYYY-MM' or 'YYYY-MM-DD' (books finished together). */
   const finishes = (it) => {
     const out = (it.reads || []).map((r) => r && r.finished).filter(Boolean).map(String);
-    if (it.virtual && it.at) out.push(U.isoKey(it.at));
+    if (it.virtual) {
+      if (it.status === 'read' && it.at) out.push(U.isoKey(it.at)); // a circle book I read now ('rd-', B7-1) has no finish
+    }
     else if (it.finished && it.status !== 'want' && it.status !== 'dnf') out.push(String(it.finished));
     return out;
   };
