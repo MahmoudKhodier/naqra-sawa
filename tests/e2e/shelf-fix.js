@@ -1330,6 +1330,40 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(q);
       return JSON.stringify(sh);
     });
+    await step('B10-6: a hidden old copy lends its later date, tags, «رفوفي», pages, stars and words to the linked item; the form saves them, and a tag taken off stays off', async () => {
+      const fin = finOf(40);
+      const now = new Date().toISOString().slice(0, 7);
+      await book10('bk10g', 'كتاب ليه نسخة قديمة', { status: 'done' });
+      await prog10('bk10g', sara, { finished: fin });
+      await until(q, 'bk10g', () => window.A.S.prog.has('bk10g~' + window.A.S.me), null, 20000);
+      await putItems(q, {
+        s10g: item10('كتاب ليه نسخة قديمة', { status: 'read', together: 'bk10g', finished: fin.slice(0, 7) }),
+        s10g2: item10('كتاب ليه نسخة قديمة', { status: 'read', finished: now, reads: [{ finished: '2016' }], tags: ['history'], lists: ['رف النسخة'], pages: 320, rating: 4, review: 'رأي النسخة القديمة' }),
+      });
+      await shelfHas(q, sara, ['s10g']);
+      const shownG = () => q.evaluate(() => { const { V, S } = window.A; const its = V.shelfItems(S.me).filter((x) => x.title === 'كتاب ليه نسخة قديمة'); const x = its[0] || {}; return { ids: its.map((y) => y.id).join(), f: x.finished, r: (x.reads || []).map((r) => r.finished).join(), tags: (x.tags || []).join(), lists: (x.lists || []).join(), pages: x.pages, rating: x.rating, review: x.review || '', shelves: V.shelfLists(S.me).map((l) => l[0]).join() }; });
+      const a = await shownG();
+      assert(a.ids === 's10g' && a.f === now && a.r === fin.slice(0, 7) + ',2016', 'dates: ' + JSON.stringify(a));
+      assert(a.tags === 'history' && a.lists === 'رف النسخة' && +a.pages === 320 && a.rating === 4 && a.review === 'رأي النسخة القديمة' && a.shelves.includes('رف النسخة'), 'details: ' + JSON.stringify(a));
+      // the locked form shows them and saves them (a tag taken off)
+      const btns = await sheetOf(q, sara, 's10g');
+      assert(btns.includes('عدّل'), 'sheet: ' + btns.join('|'));
+      await q.click('.sheet.sd-sheet [data-edit]');
+      await q.waitForSelector('#sf-form.sf-locked');
+      await q.click('#sf-tags [data-tag="history"]');
+      await q.click('#sf-form > .row-btns .btn');
+      await until(q, 'saved', () => (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).s10g || {}).pages === 320, null, 15000);
+      const st = await stored(q, 's10g');
+      assert(st.finished === now && (st.reads || []).map((r) => r.finished).join() === fin.slice(0, 7) + ',2016' && (st.lists || []).join() === 'رف النسخة' && st.rating === 4 && st.review === 'رأي النسخة القديمة' && !(st.tags || []).length, 'stored: ' + JSON.stringify(st));
+      const cp = await stored(q, 's10g2');
+      assert(cp && cp.finished === now && !(cp.tags || []).length && !(cp.lists || []).length && !cp.rating && !cp.review, 'the copy: ' + JSON.stringify(cp));
+      const b = await shownG();
+      assert(b.tags === '' && b.lists === 'رف النسخة' && b.f === now, 'after: ' + JSON.stringify(b));
+      const left = await q.evaluate(() => JSON.stringify(window.A.V.shelfLinkPatch('s10g')));
+      assert(left === '{}', 'left to save: ' + left);
+      await closeSheets(q);
+      return `${b.f} (+${b.r}) • ${b.lists} • ${b.pages}`;
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);

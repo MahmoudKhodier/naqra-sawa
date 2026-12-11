@@ -115,7 +115,11 @@
   /* notes63 B9-3: two copies of one book made before B8-1 (a rated circle item plus a Goodreads or hand-added «قريته»
      copy): while my real item linked to a book here exists, an unlinked «قريته» item of the same title+author is not
      shown (one row, one count everywhere that reads the shelf). It stays stored as it is; an earlier date of it is
-     shown on the linked one as a re-read. */
+     shown on the linked one as a re-read.
+     notes63 B10-6: the copy lends the linked item what it lacks, display only: every valid date of the copy it doesn't
+     have (later ones too: the latest date is `finished`, the rest `reads`), the union of tags and «رفوفي», and pages,
+     stars and words where it has none. A save writes what is shown (the form, the rating sheet, V.shelfLinkPatch), and
+     V.saveShelfItem empties those fields on the copy (`hid`), so a tag taken off doesn't come back from it. */
   const oneCopy = (items) => {
     const here = (x) => !!(x.together && S.books.has(x.together));
     const linked = new Map();
@@ -128,9 +132,25 @@
       if (x.virtual || here(x) || x.status !== 'read') return true;
       const l = linked.get(A.Imp.key(x.title, x.author));
       if (!l) return true;
-      const have = new Set([l.finished, ...(l.reads || []).map((r) => r && r.finished)].map(String));
-      const more = [...(x.reads || []).map((r) => r && r.finished), x.finished].filter((f) => finOk(f) && !have.has(String(f)) && (!finOk(l.finished) || before(String(f), String(l.finished).slice(0, 7))));
-      if (more.length) l.reads = [...(l.reads || []), ...more.map((f) => ({ finished: String(f) }))];
+      const had = [l.finished, ...(l.reads || []).map((r) => r && r.finished)].filter(finOk).map(String);
+      // the same read: the same date, the same month, or a year alone in the same year
+      const same = (f, h) => f === h || (f.length > 4 && h.length > 4 ? f.slice(0, 7) === h.slice(0, 7) : f.slice(0, 4) === h.slice(0, 4));
+      const more = [];
+      for (const f of [...(x.reads || []).map((r) => r && r.finished), x.finished].filter(finOk).map(String)) if (![...had, ...more].some((h) => same(f, h))) more.push(f);
+      if (more.length) {
+        const ord = (f) => (f.length === 4 ? f + '-00' : f); // a year alone before its months
+        const all = [...(finOk(l.finished) ? [String(l.finished)] : []), ...more];
+        const top = all.reduce((a, b) => (ord(b) > ord(a) ? b : a));
+        l.reads = [...(l.reads || []), ...all.filter((f) => f !== top).map((f) => ({ finished: f }))];
+        l.finished = top;
+      }
+      if ((x.tags || []).length) l.tags = [...new Set([...(l.tags || []), ...x.tags])];
+      if ((x.lists || []).length) l.lists = [...new Set([...(l.lists || []), ...x.lists])];
+      if (!(+l.pages > 0) && +x.pages > 0) l.pages = x.pages;
+      if (!(+l.rating > 0) && +x.rating > 0) l.rating = x.rating;
+      if (!String(l.review || '').trim() && String(x.review || '').trim()) l.review = x.review;
+      if (!l.hid) Object.defineProperty(l, 'hid', { value: [], enumerable: false }); // never saved
+      l.hid.push(x.id);
       return false;
     });
   };
@@ -661,11 +681,16 @@
     const realId = String(iid).startsWith('tg-') ? D.newId() : iid;
     const prev = id && S.shelf.get(S.me) && S.shelf.get(S.me).items ? S.shelf.get(S.me).items[id] : null;
     const link = prev ? V.shelfLinkPatch(id) : {}; // B9-2: what is shown is what is saved (the caller's fields win)
+    // B10-6: the details a hidden copy lent this item, now saved on it, are let go on the copy
+    const hid = (prev && (V.shelfItems(S.me).find((x) => x.id === id) || {}).hid) || [];
+    const LENT = { tags: [], lists: [], pages: 0, rating: 0, review: '' };
+    const lent = Object.keys(LENT).filter((k) => k in item);
     await D.mutate(`shelf/${S.me}`, () => {
       const cur = S.shelf.get(S.me) || {};
       const items = Object.assign({}, cur.items || {});
       const base = items[realId] || {};
       items[realId] = V.clean(Object.assign({}, base, link, item, { at: base.at || U.nowIso(), updatedAt: U.nowIso() }));
+      if (lent.length) for (const c of hid) if (items[c]) items[c] = Object.assign({}, items[c], ...lent.map((k) => ({ [k]: LENT[k] })), { updatedAt: U.nowIso() });
       return { items };
     });
     const gain = (isNew && item.status === 'read' ? G.XP.shelf : 0) + (item.review && item.review.length >= 20 && !(prev && prev.review && prev.review.length >= 20) ? G.XP.review : 0);
