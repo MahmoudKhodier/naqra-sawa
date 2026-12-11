@@ -299,6 +299,35 @@
      most-liked notes and highlights with a pinned one, each with its book and page. `d` comes ready from
      v-together.js (V.recapPicture), which already left out private notes and pages most of the circle hasn't
      reached. o.theme: 'paper' | 'night'. */
+  /* A note's words as the week's picture shows them (owner2-week): one line, and no junk at either end, such as a
+     run of dots or «( . . .» left from the source («قال مالك … (٦٧/١) : ( . . . ....»), a stray colon or comma,
+     or a quote mark or bracket that never closes. For the picture only: the note keeps its words. */
+  const JUNK_END = /(?:\s*[.…·]){2,}\s*[)\]]?$|\s*…\s*[)\]]?$|\s*[(\[{«“‹:؛;،,\-–—_]+$/;
+  const JUNK_START = /^[(\[]?\s*(?:[.…·]\s*){2,}|^…\s*|^[)\]}»”›:؛;،,.\-–—_]+\s*/;
+  const nOf = (s, c) => s.split(c).length - 1;
+  V.recapWords = (text) => {
+    // a run of dots inside reads as one «…», and so does a bracket round it («( . . . لا يؤخذ … هواه . . . )»)
+    let t = String(text || '').replace(/\s+/g, ' ').replace(/[.…](?:\s*[.…]){2,}/g, '…').replace(/[(\[]\s*…\s*/g, '… ').replace(/\s*…\s*[)\]]/g, ' …').replace(/…(?:\s*…)+/g, '…').trim();
+    for (let k = 0; k < 20; k++) {
+      const was = t;
+      t = t.replace(JUNK_END, '').replace(JUNK_START, '').trim();
+      // a quote mark or bracket at an end with no partner; quote marks round the whole of it (the card says it's a
+      // quote) go, so dots just inside them go too
+      for (const [o, c] of [['"', '"'], ['«', '»'], ['“', '”'], ['(', ')'], ['[', ']']]) {
+        const opens = nOf(t, o), closes = o === c ? opens : nOf(t, c);
+        if (o !== '(' && o !== '[' && t.length > 2 && t.startsWith(o) && t.endsWith(c) && (o === c ? opens === 2 : opens === 1 && closes === 1)) {
+          t = t.slice(o.length, -c.length).trim();
+          continue;
+        }
+        if (o === c ? opens % 2 : opens !== closes) {
+          if (t.startsWith(o) && (o === c || opens > closes)) t = t.slice(o.length).trim();
+          else if (t.endsWith(c) && (o === c || closes > opens)) t = t.slice(0, -c.length).trim();
+        }
+      }
+      if (t === was) break;
+    }
+    return t;
+  };
   const KIND_COL = { paper: { quote: '#c2417a', hl: '#c9900f', note: '#2f6fd6', take: '#1f9a68' }, night: { quote: '#f28bb5', hl: '#f2c14e', note: '#7ea8f5', take: '#3fbf7a' } };
   V.recapCard = async (d, o = {}) => {
     if (document.fonts && document.fonts.ready) await document.fonts.ready.catch(() => {});
@@ -311,6 +340,8 @@
     const disp = (px, w = 700) => `${w} ${px}px "Readex Pro", "Amiri", "NS Emoji", system-ui, sans-serif`;
     const bookFont = (px, w = 400) => `${w} ${px}px "Amiri", "NS Emoji", "Noto Naskh Arabic", serif`;
     const emoFont = (px) => `${px}px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+    // owner2-week: a canvas doesn't ask for a font it draws with, so the first picture came out in the fallback serif
+    if (document.fonts && document.fonts.load) await Promise.all([bookFont(44), disp(36), disp(30, 600), disp(30, 500)].map((f) => document.fonts.load(f, 'ابت ١٢ abc').catch(() => {})));
     const rtl = L.isAr();
     const iso = (t) => `⁨${t}⁩`; // a name or title inside a sentence keeps its own direction
     const cv = document.createElement('canvas');
@@ -323,21 +354,22 @@
     const xs = (px) => (rtl ? W - px : px);
     const startAlign = rtl ? 'right' : 'left', endAlign = rtl ? 'left' : 'right';
     // the app, the week, the circle
-    star(ctx, W / 2, 132, 34, T.gold);
+    // owner2-week: the head and the numbers sit a little closer, so the quotes below get the room
+    star(ctx, W / 2, 120, 34, T.gold);
     ctx.textAlign = 'center';
     ctx.fillStyle = T.ink2;
     ctx.font = disp(32, 500);
-    ctx.fillText(`${L('نقرأ سوا', 'Read Together')} • ${L('ملخص الأسبوع', 'Our week', 'ملخص الأسبوع')}`, W / 2, 222);
+    ctx.fillText(`${L('نقرأ سوا', 'Read Together')} • ${L('ملخص الأسبوع', 'Our week', 'ملخص الأسبوع')}`, W / 2, 200);
     ctx.fillStyle = T.ink;
     ctx.font = disp(66);
-    wrap(ctx, d.circle || '', W - 2 * PAD, 1).forEach((ln) => ctx.fillText(iso(ln), W / 2, 318));
+    wrap(ctx, d.circle || '', W - 2 * PAD, 1).forEach((ln) => ctx.fillText(iso(ln), W / 2, 290));
     ctx.fillStyle = T.ink2;
     ctx.font = disp(34, 500);
-    ctx.fillText(d.range || '', W / 2, 376);
+    ctx.fillText(d.range || '', W / 2, 346);
     // the numbers
     const stats = [[d.total, L('صفحة مع بعض', 'pages together', 'صفحة معًا')], [d.portions, L('ورد خلص', 'portions done', 'وردًا منجزًا')]];
     if (d.full) stats.push([d.full, L('يوم كلنا قرينا', 'days we all read', 'يوم قرأنا كلنا')]);
-    const gap = 24, tw = (W - 2 * PAD - gap * (stats.length - 1)) / stats.length, ty = 420, th = 176;
+    const gap = 24, tw = (W - 2 * PAD - gap * (stats.length - 1)) / stats.length, ty = 386, th = 164;
     stats.forEach(([n, t], i) => {
       const x = rtl ? W - PAD - (i + 1) * tw - i * gap : PAD + i * (tw + gap);
       ctx.fillStyle = tile;
@@ -349,23 +381,25 @@
       ctx.textAlign = 'center';
       ctx.fillStyle = T.ink;
       ctx.font = disp(78);
-      ctx.fillText(L.num(n || 0), x + tw / 2, ty + 94);
+      ctx.fillText(L.num(n || 0), x + tw / 2, ty + 90);
       ctx.fillStyle = T.ink2;
       ctx.font = disp(28, 500);
-      ctx.fillText(t, x + tw / 2, ty + 142);
+      ctx.fillText(t, x + tw / 2, ty + 136);
       star(ctx, x + tw / 2, ty + 2, 12, T.gold);
     });
     // who read
-    let y = ty + th + 74;
+    let y = ty + th + 66;
     ctx.textAlign = startAlign;
     ctx.fillStyle = T.ink;
     ctx.font = disp(36);
     ctx.fillText(L('مين قرا الأسبوع ده', 'Who read this week', 'من قرأ هذا الأسبوع'), xs(PAD), y);
-    y += 28;
+    y += 24;
     const people = d.people || [];
-    // up to 5 a row; a bigger circle gets smaller faces, 6 a row (two rows at most, «+N» for the rest)
+    // up to 5 a row; a bigger circle gets smaller faces: 6 in one row, 7–12 in two even rows (4+3, 4+4 … 6+6; 7 was
+    // 6 + one alone), «+N» for the rest
     const big = people.length > 5;
-    const per = big ? 6 : 5, cw = (W - 2 * PAD) / per, R = big ? 46 : 54, RH = big ? 190 : 206;
+    const per = !big ? 5 : people.length <= 6 ? 6 : Math.min(6, Math.ceil(people.length / 2));
+    const cw = (W - 2 * PAD) / per, R = big ? 46 : 54, RH = big ? 180 : 200;
     const shown = people.length > per * 2 ? people.slice(0, per * 2 - 1) : people;
     const more = people.length - shown.length;
     const cells = shown.length + (more ? 1 : 0);
@@ -400,48 +434,87 @@
       }
       ctx.fillStyle = T.ink;
       ctx.font = disp(big ? 26 : 28, 600);
-      ctx.fillText(wrap(ctx, p.name, cw - 14, 1)[0] || '', cx, cy + R + 42);
+      ctx.fillText(wrap(ctx, p.name, cw - 14, 1)[0] || '', cx, cy + R + 40);
       ctx.fillStyle = T.ink2;
       ctx.font = disp(25, 500);
-      ctx.fillText(L(`${L.num(p.pages)} ص`, `${p.pages} p.`, `${L.num(p.pages)} ص`), cx, cy + R + 76);
+      ctx.fillText(L(`${L.num(p.pages)} ص`, `${p.pages} p.`, `${L.num(p.pages)} ص`), cx, cy + R + 72);
     }
-    y += (cells ? Math.ceil(cells / per) * RH : 0) + 46;
-    // the week's notes and highlights, and a pinned one. Measured first: when they don't all fit, the longest
-    // loses a line (one at least stays), then the last of the week's goes before the pinned one does.
-    const bottom = H - 226;
+    y += (cells ? Math.ceil(cells / per) * RH : 0) + 50;
+    // the week's notes and highlights, and a pinned one. owner2-week («الكلام المقتبس مش باين»): the old loop took a
+    // line from the longest card until every card had one, and only then dropped a card, never giving its lines back,
+    // so two one-line quotes sat over an empty band. Now every card first gets up to MINL lines; when they don't all
+    // fit that way at 44px nor at 40px, the last of the week's goes (before the pinned one does), and the room left
+    // goes back to the cards a line each in turn, up to the whole quote (MAXL at most).
+    const bottom = H - 214;
     const inW = W - 2 * PAD - 2 * 40 - 12;
-    const LH = 60;
+    const TOP = 66, BOT = 62, GAP = 16, MINL = 3, MAXL = 9;
+    const FONTS = [[44, 64], [40, 58]];
     const cards = [];
     for (const n of d.notes || []) {
-      ctx.font = bookFont(40);
-      const words = String(n.text || '').replace(/\s+/g, ' ').trim();
+      const words = V.recapWords(n.text);
       const crop = !words && n.crop ? await loadImg(n.crop) : null;
       if (!words && !crop) continue;
       const cropH = crop ? Math.min(140, (crop.height * inW) / crop.width) : 0;
-      cards.push({ n, words, crop, cropH, ls: words ? wrap(ctx, words, inW, 3) : [] });
+      cards.push({ n, words, crop, cropH, ls: [] });
     }
-    const hOf = (c) => 72 + (c.ls.length ? c.ls.length * LH + 4 : c.cropH + 18) + 62;
-    const need = () => (cards.length ? 14 + cards.reduce((t, c) => t + 16 + hOf(c), 0) : 0);
-    while (cards.length && y + need() > bottom) {
-      const long = cards.filter((c) => c.ls.length > 1).sort((a, b) => b.ls.length - a.ls.length)[0];
-      if (long) {
-        ctx.font = bookFont(40);
-        long.ls = wrap(ctx, long.words, inW, long.ls.length - 1);
-        continue;
+    const linesOf = (c, fs) => {
+      if (!c.words) return 0;
+      ctx.font = bookFont(fs);
+      return Math.min(MAXL, wrap(ctx, c.words, inW, 99).length);
+    };
+    const room = bottom - (y + 14);
+    const fixedOf = (set) => set.reduce((t, c) => t + GAP + TOP + BOT + (c.words ? 0 : c.cropH + 18), 0);
+    const sum = (a) => a.reduce((t, k) => t + k, 0);
+    let fit = null;
+    let set = cards.slice();
+    while (set.length && !fit) {
+      for (const [fs, LH] of FONTS) {
+        const full = set.map((c) => linesOf(c, fs));
+        const n = full.map((f) => Math.min(f, MINL));
+        let free = Math.floor((room - fixedOf(set)) / LH) - sum(n);
+        if (free < 0) continue;
+        for (let more = true; more && free > 0; ) {
+          more = false;
+          for (let i = 0; i < set.length && free > 0; i++)
+            if (n[i] < full[i]) {
+              n[i]++;
+              free--;
+              more = true;
+            }
+        }
+        fit = { set, fs, LH, n };
+        break;
       }
-      const drop = [...cards].reverse().find((c) => !c.n.pin) || cards[cards.length - 1];
-      cards.splice(cards.indexOf(drop), 1);
+      if (fit) break;
+      if (set.length === 1) {
+        // one card left and not 3 lines of room: as many lines as there is room for (none: no card)
+        const [fs, LH] = FONTS[FONTS.length - 1];
+        const k = Math.min(linesOf(set[0], fs), Math.floor((room - fixedOf(set)) / LH));
+        if (k >= 1 || (!set[0].words && room >= fixedOf(set))) fit = { set, fs, LH, n: [Math.max(0, k)] };
+        break;
+      }
+      const drop = [...set].reverse().find((c) => !c.n.pin) || set[set.length - 1];
+      set = set.filter((c) => c !== drop);
     }
-    if (cards.length) {
+    const shownCards = fit ? fit.set : [];
+    if (fit)
+      shownCards.forEach((c, i) => {
+        ctx.font = bookFont(fit.fs);
+        c.ls = c.words ? wrap(ctx, c.words, inW, fit.n[i]) : [];
+      });
+    // for the tests: how each quote came out
+    V.recapCard.last = { cards: shownCards.map((c) => ({ lines: c.ls.length, full: fit ? linesOf(c, fit.fs) : 0, cut: c.ls.some((l) => /…$/.test(l)), text: c.ls.join(' ') })), fs: fit ? fit.fs : 0, dropped: cards.length - shownCards.length, space: 0 };
+    if (shownCards.length) {
+      const { fs, LH } = fit;
       ctx.textAlign = startAlign;
       ctx.fillStyle = T.ink;
       ctx.font = disp(36);
       ctx.fillText(L('أحلى اللي كتبناه', 'Our best lines', 'أجمل ما كتبناه'), xs(PAD), y);
       y += 14;
-      for (const c of cards) {
+      for (const c of shownCards) {
         const { n, crop, cropH, ls } = c;
-        y += 16;
-        const ch = hOf(c);
+        y += GAP;
+        const ch = TOP + (ls.length ? ls.length * LH : cropH + 18) + BOT;
         const kc = KC[n.kind] || KC.note;
         ctx.fillStyle = tile;
         roundRect(ctx, PAD, y, W - 2 * PAD, ch, 30);
@@ -453,7 +526,7 @@
         roundRect(ctx, rtl ? W - PAD - 26 : PAD + 14, y + 22, 12, ch - 44, 6);
         ctx.fill();
         const x0 = rtl ? W - PAD - 52 : PAD + 52;
-        let yy = y + 54;
+        let yy = y + 48;
         // who and what
         ctx.textAlign = startAlign;
         ctx.fillStyle = T.ink;
@@ -471,15 +544,12 @@
           ctx.fillText(`${n.rxTop || '👍'} ${L.num(n.rx)}`, rtl ? PAD + 36 : W - PAD - 36, yy);
           ctx.textAlign = startAlign;
         }
-        yy = y + 72;
+        yy = y + TOP;
         if (ls.length) {
           ctx.fillStyle = T.ink;
-          ctx.font = bookFont(40);
-          for (const ln of ls) {
-            yy += LH;
-            ctx.fillText(ln, x0, yy - 14);
-          }
-          yy += 4;
+          ctx.font = bookFont(fs);
+          ls.forEach((ln, i) => ctx.fillText(ln, x0, yy + i * LH + Math.round(fs * 0.95)));
+          yy += ls.length * LH;
         } else if (crop) {
           const cwid = Math.min(inW, (crop.width * cropH) / crop.height);
           ctx.drawImage(crop, rtl ? x0 - cwid : x0, yy + 4, cwid, cropH);
@@ -494,6 +564,7 @@
         y += ch;
       }
     }
+    V.recapCard.last.space = Math.round(bottom - y);
     // the invitation at the bottom
     ctx.textAlign = 'center';
     ctx.fillStyle = T.gold;
