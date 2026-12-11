@@ -712,7 +712,7 @@
       title: L('ضيف الكتب اللي قريتها', 'Add books you have read', 'أضف الكتب التي قرأتها'),
       html: `<p class="muted">${L('كتاب في كل سطر: «العنوان - المؤلف».', 'One book per line: “Title - Author”.', 'كتاب في كل سطر: «العنوان - المؤلف».')}</p>
         <textarea id="bulk-text" rows="8" dir="auto" autofocus placeholder="${L('ثلاثية غرناطة - رضوى عاشور\nعبقرية عمر - العقاد\nالأيام - طه حسين', 'Atomic Habits - James Clear\nSapiens - Yuval Noah Harari')}"></textarea>
-        <div class="grid2"><div><label for="bulk-status">${L('الحالة', 'Status')}</label><select id="bulk-status"><option value="read">${L('قريته', 'Read', 'قرأته')}</option><option value="want">${L('عايز أقرأه', 'Want to read', 'أريد قراءته')}</option></select></div><div><label for="bulk-year">${L('سنة القراية (اختياري)', 'Year read (optional)', 'سنة القراءة (اختياري)')}</label><input id="bulk-year" type="number" min="1950" max="2100" placeholder="${new Date().getFullYear()}"></div></div>
+        <div class="grid2"><div><label for="bulk-status">${L('الحالة', 'Status')}</label><select id="bulk-status"><option value="read">${L('قريته', 'Read', 'قرأته')}</option><option value="want">${L('عايز أقرأه', 'Want to read', 'أريد قراءته')}</option></select></div><div><label for="bulk-year">${L('سنة القراية (اختياري)', 'Year read (optional)', 'سنة القراءة (اختياري)')}</label><input id="bulk-year" type="number" min="1950" max="${new Date().getFullYear()}" placeholder="${L.num(new Date().getFullYear(), { useGrouping: false })}"></div></div>
         <p class="muted sm" id="bulk-count"></p>
         <div class="row-btns end"><button class="btn" data-bulk>${icon('check')}${L('ضيفهم', 'Add them', 'أضفها')}</button></div>`,
       onMount: (body, api) => {
@@ -726,7 +726,8 @@
             .map((l) => {
               const m = l.split(/\s+[-–—|]\s+/);
               return { title: m[0].trim().slice(0, 140), author: (m[1] || '').trim().slice(0, 100) };
-            });
+            })
+            .filter((r) => r.title); // B8-7: «- مؤلف» alone is no book
         body.addEventListener('input', () => {
           const n = parse().length;
           const st = body.querySelector('#bulk-status').value;
@@ -737,7 +738,14 @@
           const rows = parse();
           if (!rows.length) return;
           const status = body.querySelector('#bulk-status').value;
-          const y = body.querySelector('#bulk-year').value;
+          // B8-7: the year only for «قريته», and only as four digits from 1950 to this year (the box isn't a form's
+          // field and turns to text in Arabic, so nothing else checks it; a broken one made the book's sheet throw)
+          const y0 = String(body.querySelector('#bulk-year').value || '').trim();
+          const yMax = new Date().getFullYear();
+          if (status === 'read' && y0 && !(/^\d{4}$/.test(y0) && +y0 >= 1950 && +y0 <= yMax)) {
+            return U.toast(L(`السنة تبقى ٤ أرقام من ${L.num(1950, { useGrouping: false })} لحد ${L.num(yMax, { useGrouping: false })}`, `The year is four digits, 1950 to ${yMax}`, `السنة أربعة أرقام من ${L.num(1950, { useGrouping: false })} إلى ${L.num(yMax, { useGrouping: false })}`), 'warn');
+          }
+          const y = status === 'read' ? y0 : '';
           const t = U.nowIso();
           const ok = await V.sheetSave(e.target.closest('[data-bulk]'), api, () =>
             D.mutate(`shelf/${S.me}`, () => {
@@ -755,6 +763,9 @@
     });
   };
 
+  // B8-7: a date the sheet can write («2019», «2019-05», «2019-05-14»); an old broken one (bulk add) is left out, so its
+  // sheet still opens
+  const finOk = (f) => /^\d{4}(-\d{2}(-\d{2})?)?$/.test(String(f || ''));
   V.shelfDetail = (uid, it) => {
     const mine = uid === S.me;
     const book = it.together ? S.books.get(it.together) : null;
@@ -798,9 +809,9 @@
       html: `<div class="sd"><span class="sd-cv">${V.coverTap(book ? V.cover(book, 'md') : V.coverOf ? V.coverOf(it, 'md') : V.genCover(it.title, it.author, 'md'), it.title)}${it.together ? `<span class="sl-tg" role="img" aria-label="${tgWord(it)}" title="${tgWord(it)}">${icon('users')}</span>` : ''}</span>
         <div class="sd-info"><h2 dir="auto">${esc(it.title)}</h2>${it.author ? `<p class="muted" dir="auto">${esc(it.author)}</p>` : ''}
           ${it.rating ? V.stars(it.rating) : ''}
-          <div class="meta-chips">${it.finished && it.status === 'read' ? `<span>${icon('calendar')}${it.finished.length === 4 ? L.num(+it.finished, { useGrouping: false }) : L.monthYear(it.finished)}</span>` : ''}${it.pages ? `<span>${icon('scroll')}${L.count(+it.pages, 'page')}</span>` : ''}${/* «قريناه سوا» only when no «في الحلقة» section says it (it was a chip, the list's 👥 badge and the section,
+          <div class="meta-chips">${it.finished && it.status === 'read' && finOk(it.finished) ? `<span>${icon('calendar')}${it.finished.length === 4 ? L.num(+it.finished, { useGrouping: false }) : L.monthYear(it.finished)}</span>` : ''}${it.pages ? `<span>${icon('scroll')}${L.count(+it.pages, 'page')}</span>` : ''}${/* «قريناه سوا» only when no «في الحلقة» section says it (it was a chip, the list's 👥 badge and the section,
             shelf-r6-6) */ it.together && !others.length ? `<span class="gold-t">${icon('users')}${tgWord(it)}</span>` : ''}${(it.tags || []).map((t) => `<span>${tagName(t)}</span>`).join('')}${(it.lists || []).map((n) => `<span class="sd-list">${icon('layers')}<span dir="auto">${esc(n)}</span></span>`).join('')}</div>
-          ${it.reads && it.reads.length ? `<p class="sd-reads">${icon('refresh')}${L(`قريته ${L.num(it.reads.length + 1)} مرات`, `Read ${it.reads.length + 1} times`, `قرأته ${L.num(it.reads.length + 1)} مرات`)}<small>${[...it.reads.map((r) => r.finished), it.finished].filter(Boolean).map((f2) => (f2.length === 4 ? L.num(+f2, { useGrouping: false }) : L.monthYear(f2))).join(' • ')}</small></p>` : ''}
+          ${it.reads && it.reads.length ? `<p class="sd-reads">${icon('refresh')}${L(`قريته ${L.num(it.reads.length + 1)} مرات`, `Read ${it.reads.length + 1} times`, `قرأته ${L.num(it.reads.length + 1)} مرات`)}<small>${[...it.reads.map((r) => r && r.finished), it.finished].filter(finOk).map((f2) => (f2.length === 4 ? L.num(+f2, { useGrouping: false }) : L.monthYear(f2))).join(' • ')}</small></p>` : ''}
         </div></div>
         ${it.review ? `<blockquote class="review" dir="auto">${esc(it.review)}</blockquote>` : ''}
         ${/* one line per friend: face, name, stars; their status only when it isn't «قريته» (the heading says the

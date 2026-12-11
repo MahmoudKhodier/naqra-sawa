@@ -499,6 +499,37 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       assert(n <= withIt, `challenge ${n} counts a book being read (read this year: ${withIt})`);
       return `new ${nb.v} • 2019 cleared • want no date • challenge ${n}`;
     });
+    await step('B8-7: «ضيف كذا كتاب» refuses a broken year, drops a line with no title, and an old broken date no longer breaks the sheet', async () => {
+      const count = () => p.evaluate(() => Object.keys((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).length);
+      const n0 = await count();
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.bulkShelf());
+      await p.waitForSelector('#bulk-text');
+      await p.fill('#bulk-text', 'كتاب السنة الغلط - كاتب\n- مؤلف من غير كتاب');
+      await p.fill('#bulk-year', '99');
+      await p.click('[data-bulk]');
+      await until(p, 'the toast', () => [...document.querySelectorAll('.toast')].some((x) => /٤ أرقام/.test(x.textContent)));
+      assert(await p.$('#bulk-text'), 'the sheet closed');
+      assert((await count()) === n0, 'saved with a broken year');
+      await H.shot(p, 'b8-7-year');
+      await p.fill('#bulk-year', '2021');
+      await p.click('[data-bulk]');
+      await until(p, 'saved', () => !document.querySelector('#bulk-text'), null, 15000);
+      const added = await p.evaluate(() => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).filter((x) => x && (x.title === 'كتاب السنة الغلط' || x.title === '')).map((x) => x.title + ':' + x.finished));
+      assert(added.join() === 'كتاب السنة الغلط:2021', 'added: ' + added);
+      // an item an older app saved with a broken year opens
+      await p.evaluate(async () => {
+        const { D, S } = window.A;
+        const t = new Date().toISOString();
+        await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, { bad7: { title: 'تاريخه بايظ', author: 'حد', status: 'read', finished: '20266', at: t, updatedAt: t } }) }));
+      });
+      await until(p, 'the broken item', () => window.A.V.shelfItems(window.A.S.me).some((x) => x.id === 'bad7'));
+      await closeSheets(p);
+      await p.evaluate(() => { const V = window.A.V; V.shelfDetail(window.A.S.me, V.shelfItems(window.A.S.me).find((x) => x.id === 'bad7')); });
+      await p.waitForSelector('.sheet.sd-sheet h2');
+      await closeSheets(p);
+      return added.join();
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);
