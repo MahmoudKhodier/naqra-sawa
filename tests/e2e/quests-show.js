@@ -187,7 +187,7 @@ const ctx = {};
       return JSON.stringify(r);
     });
 
-    await step('A quest done: a slim toast «✓ مهمة: … — فاضل اتنين للصندوق»', async () => {
+    await step('A quest done: a slim toast «✓ مهمة: …» with «فاضل اتنين للصندوق» under it; the words take the room (walks 60, X1)', async () => {
       await a.evaluate(() => (window.__toasts.length = 0));
       await a.evaluate((u) => window.A.V.poke(u, 'cheer', { quiet: true }), ctx.sara);
       await until(a, 'tick toast', () => window.__toasts.some((x) => /qtick/.test(x.cls))).catch(async (e) => {
@@ -195,10 +195,36 @@ const ctx = {};
       });
       const t = await ticks(a);
       assert(t.length === 1, 'ticks: ' + JSON.stringify(t));
-      assert(/^مهمة:/.test(t[0].t.trim()) && /شجّع/.test(t[0].t) && /سارة/.test(t[0].t) && /— فاضل اتنين للصندوق/.test(t[0].t), 'toast: ' + t[0].t);
+      assert(/^مهمة:/.test(t[0].t.trim()) && /شجّع/.test(t[0].t) && /سارة/.test(t[0].t) && /فاضل اتنين للصندوق/.test(t[0].t), 'toast: ' + t[0].t);
       assert(/badge/.test(t[0].cls), 'not the slim pill: ' + t[0].cls);
       await a.waitForSelector('#toasts .toast.qtick.in', { timeout: 8000 }).catch(() => {});
       await H.shot(a, 'quests-show-tick');
+      // the layout, on the toast itself and on a copy with a long quest's words: the words get the toast's width (two
+      // lines at most, never cut on the first), «فاضل…» on its own line under them, all inside the toast
+      const lay = await a.evaluate(() => {
+        const t0 = document.querySelector('#toasts .toast.qtick');
+        if (!t0) return null;
+        const measure = (t) => {
+          const box = (e) => e.getBoundingClientRect();
+          const m = t.querySelector('.qt-m'), x = t.querySelector('.qt-x'), l = t.querySelector('.qt-l');
+          const lh = parseFloat(getComputedStyle(m).lineHeight);
+          return {
+            xw: Math.round(box(x).width), tw: Math.round(box(t).width),
+            lines: Math.round(box(m).height / lh), cut: m.scrollHeight > m.clientHeight + 1,
+            under: box(l).top >= box(m).bottom - 1, inside: box(l).bottom <= box(t).bottom + 1 && box(m).top >= box(t).top - 1,
+          };
+        };
+        const own = measure(t0);
+        const c = t0.cloneNode(true);
+        c.querySelector('.qt-x').textContent = 'شارك في النقاش برد على سؤال في مجلس الورد ٣ من «كتاب طويل الاسم شوية»';
+        t0.parentNode.appendChild(c);
+        const long = measure(c);
+        c.remove();
+        return { own, long };
+      });
+      assert(lay, 'no tick toast on screen');
+      assert(!lay.own.cut && lay.own.lines === 1 && lay.own.under && lay.own.inside, 'the toast: ' + JSON.stringify(lay.own));
+      assert(lay.long.lines === 2 && lay.long.xw >= 200 && lay.long.under && lay.long.inside, 'a long quest: ' + JSON.stringify(lay.long));
       // the row moves on: still the portion first, «١ من ٣»
       await until(a, 'row 1 of 3', () => /١ من ٣/.test(document.querySelector('.home .qrow .qr-n').textContent));
       return t[0].t.trim();
@@ -225,7 +251,7 @@ const ctx = {};
       }, ctx.bookId);
       await until(a, 'tick toast', () => window.__toasts.some((x) => /qtick/.test(x.cls)));
       const t = await ticks(a);
-      assert(t.length === 1 && /— فاضل واحدة للصندوق/.test(t[0].t), 'toast: ' + JSON.stringify(t));
+      assert(t.length === 1 && /فاضل واحدة للصندوق/.test(t[0].t), 'toast: ' + JSON.stringify(t));
       return t[0].t.trim();
     });
 

@@ -1004,7 +1004,7 @@
   /* ---------- celebrations derived from data changes ---------- */
   let celebBase = null;
   /* A tick for each quest (round 43): a slim toast when one of today's quests goes from not done to done here,
-     «✓ مهمة: … — فاضل ٢ للصندوق». The baseline is taken in this session only once everything a quest is counted
+     «✓ مهمة: …» with «فاضل ٢ للصندوق» under it. The baseline is taken in this session only once everything a quest is counted
      from has come and the first refresh from the server is in (D.fresh), so nothing toasts on load or for quests
      done before the app opened (on another phone too). The last of the three gets the «all three» toast instead;
      the bonus done after the chest was opened gets «+٢٠ XP مكافأة» (once a day). */
@@ -1032,7 +1032,7 @@
       // the same quest as before (a swap or a replacement is a new one), and it just got done
       if (!x.done || prev.done[i] || prev.keys[i] !== cur.keys[i]) return;
       if (x.bonus) {
-        if (!opened) return void U.toast(`${icon('check')}<span class="qt"><b>${L('مهمة إضافية:', 'Bonus quest:', 'مهمة إضافية:')}</b> <span class="qt-x">${(x.words || G.questText(x))}</span></span>`, 'badge qtick');
+        if (!opened) return void U.toast(`${icon('check')}<span class="qt"><span class="qt-m"><b>${L('مهمة إضافية:', 'Bonus quest:', 'مهمة إضافية:')}</b> <span class="qt-x">${(x.words || G.questText(x))}</span></span></span>`, 'badge qtick');
         // the chest already showed its lines: the bonus's XP gets its own small toast, once a day
         const k = 'bonusSeen:' + S.me;
         if (U.store.get(k, '') === day) return;
@@ -1042,7 +1042,7 @@
       }
       if (!left) return; // the last one: «مهام النهارده خلصت» says it
       U.chime('soft');
-      U.toast(`${icon('check')}<span class="qt"><b>${L('مهمة:', 'Quest:', 'مهمة:')}</b> <span class="qt-x">${(x.words || G.questText(x))}</span> <span class="qt-l">— ${questLeft(left)}</span></span>`, 'badge qtick');
+      U.toast(`${icon('check')}<span class="qt"><span class="qt-m"><b>${L('مهمة:', 'Quest:', 'مهمة:')}</b> <span class="qt-x">${(x.words || G.questText(x))}</span></span> <span class="qt-l">${questLeft(left)}</span></span>`, 'badge qtick');
     });
   }
   V.celebrate = () => {
