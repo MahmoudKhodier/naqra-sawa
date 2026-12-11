@@ -128,6 +128,7 @@
       case 'rrx': return L(`${es} من ${whos} على ردك`, `${es} from ${whos} on your reply`, `${es} من ${whos} على ردك`);
       case 'evrx': return x.what === 'book' ? L(`${es} من ${whos} على إنك خلّصت ${title}`, `${es} from ${whos} on finishing ${title}`, `${es} من ${whos} على إنهائك ${title}`) : L(`${es} من ${whos} على الورد اللي خلّصته`, `${es} from ${whos} on the portion you finished`, `${es} من ${whos} على الورد الذي أنهيته`);
       case 'cheer': {
+        if (x.why === 'join' && V.joinLine) return V.joinLine(who, x.b); // «نادي حد من الحلقة» (notes63 B5-3)
         if (x.why !== 'done') return L(`تشجيع من ${who} 👏`, `${who} cheered you on 👏`, `تشجيع من ${who} 👏`);
         const b = S.books.get(x.b);
         const w = b && x.wid ? G.wirds(b).find((y) => y.id === x.wid) : null;

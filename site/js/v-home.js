@@ -772,8 +772,10 @@
       const fresh = V.freshCard ? V.freshCard(b) : '';
       // others in the circle, none of them in this book (yet): they join from the book's page; or bring a friend to
       // this very book (an invite that lands on it, invite.js)
+      // notes63 B5-3: or call someone from the circle to it («نادي حد من الحلقة», callfriend.js)
+      const call = V.canCall && V.canCall(b) ? `<button class="btn sm ghost rs-call" data-act="book-call" data-b="${esc(b.id)}">${icon('users')}${L('نادي حد من الحلقة', 'Call someone from the circle', 'نادِ أحدًا من الحلقة')}</button>` : '';
       if (D.memberIds().length > 1)
-        return `<section class="card race solo">${icon('users')}<div><b>${L('إنت لوحدك في الكتاب ده', "You're the only one reading this book", 'أنت وحدك في هذا الكتاب')}</b></div><button class="btn sm ghost rs-inv" data-act="invite" data-b="${esc(b.id)}">${icon('share')}${L('اعزم صاحب', 'Invite a friend', 'ادعُ صديقًا')}</button></section>${fresh}`;
+        return `<section class="card race solo${call ? ' has-call' : ''}">${icon('users')}<div><b>${L('إنت لوحدك في الكتاب ده', "You're the only one reading this book", 'أنت وحدك في هذا الكتاب')}</b></div>${call}<button class="btn sm ghost rs-inv" data-act="invite" data-b="${esc(b.id)}">${icon('share')}${L('اعزم صاحب', 'Invite a friend', 'ادعُ صديقًا')}</button></section>${fresh}`;
       return `<section class="card race solo">${icon('users')}<div><b>${L('القراية أحلى مع حد', 'Reading is better together', 'القراءة أجمل مع الآخرين')}</b></div><button class="btn sm rs-inv" data-act="invite" data-b="${esc(b.id)}">${icon('share')}${L('اعزم', 'Invite', 'ادعُ')}</button></section>${fresh}`;
     }
     const total = w.to - w.from + 1;
@@ -1298,21 +1300,24 @@
     const row = (p, inGroup) => {
       const b = S.books.get(p.b);
       const w = b && p.wid ? G.wirds(b).find((x) => x.id === p.wid) : null;
-      const txt = inGroup && p.kind === 'cheer' && p.why !== 'done'
+      const call = V.isJoinCall && V.isJoinCall(p); // «تعالى نقرا … سوا» (notes63 B5-3)
+      const txt = call
+        ? V.joinLine(`<bdi>${esc(D.name(p.from))}</bdi>`, p.b)
+        : inGroup && p.kind === 'cheer' && p.why !== 'done'
         ? `<bdi>${esc(D.name(p.from))}</bdi>`
         : p.kind === 'cheer' && p.why === 'done'
           ? L(`تهنئة من ${esc(D.name(p.from))}${w ? ` على الورد ${L.num(w.n)}` : ''} 🎉`, `<bdi>${esc(D.name(p.from))}</bdi> congratulates you${w ? ` on portion ${w.n}` : ''} 🎉`, `تهنئة من ${esc(D.name(p.from))}${w ? ` على الورد ${L.num(w.n)}` : ''} 🎉`)
           : p.kind === 'cheer'
           ? L(`تشجيع من ${esc(D.name(p.from))}`, `${esc(D.name(p.from))} is cheering you on`, `تشجيع من ${esc(D.name(p.from))}`)
           : L(`تذكير من ${esc(D.name(p.from))} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراية'} 👋`, `${esc(D.name(p.from))} nudged you${w ? ` about portion ${w.n}` : ''} 👋`, `تذكير من ${esc(D.name(p.from))} ${w ? `بالورد ${L.num(w.n)}` : 'بالقراءة'} 👋`);
-      return `<div class="poke ${p.kind}">${D.avatar(p.from, 'sm')}<span class="pk-t"><b>${txt}</b><small>${L.ago(p.at)}</small></span>
-          ${p.kind === 'poke' && b ? `<button class="pill lapis pk-back" data-act="read" data-b="${esc(b.id)}">${L('اقرا', 'Read', 'اقرأ')}</button>` : D.canWrite() ? `<button class="pill lapis pk-back" data-act="poke" data-to="${esc(p.from)}" data-kind="cheer">${L('ردّ 👏', 'Cheer back', 'ردّ 👏')}</button>` : ''}
+      return `<div class="poke ${p.kind}${call ? ' join' : ''}">${D.avatar(p.from, 'sm')}<span class="pk-t"><b>${txt}</b><small>${L.ago(p.at)}</small></span>
+          ${call ? (b && D.canWrite() ? `<button class="pill lapis pk-back pk-join" data-act="book-join" data-b="${esc(b.id)}">${L('اقرا معاهم', 'Read with them', 'اقرأ معهم')}</button>` : '') : p.kind === 'poke' && b ? `<button class="pill lapis pk-back" data-act="read" data-b="${esc(b.id)}">${L('اقرا', 'Read', 'اقرأ')}</button>` : D.canWrite() ? `<button class="pill lapis pk-back" data-act="poke" data-to="${esc(p.from)}" data-kind="cheer">${L('ردّ 👏', 'Cheer back', 'ردّ 👏')}</button>` : ''}
           <button class="ib sm" data-act="dismiss-poke" data-id="${esc(p.id)}" aria-label="${L('إخفاء', 'Dismiss')}">${icon('close')}</button></div>`;
     };
     if (ps.length === 1) return `<section class="pokes">${row(ps[0])}</section>`;
     // Several: one row that says who, with «ردّ على الكل» (one pill look for every answer, climb 52 r3); a tap on it shows each one.
     const from = [...new Set(ps.map((p) => p.from))];
-    const back = [...new Set(ps.filter((p) => p.kind === 'cheer').map((p) => p.from))];
+    const back = [...new Set(ps.filter((p) => p.kind === 'cheer' && !(V.isJoinCall && V.isJoinCall(p))).map((p) => p.from))];
     const nm = from.map((u) => esc(D.name(u)));
     const names = nm.length > 3 ? L(`${nm.slice(0, 2).join('، ')} و${L.num(nm.length - 2)} كمان`, `${nm.slice(0, 2).join(', ')} and ${nm.length - 2} more`, `${nm.slice(0, 2).join('، ')} و${L.num(nm.length - 2)} غيرهم`) : nm.length > 1 ? nm.slice(0, -1).join(L('، ', ', ')) + L(' و', ' and ') + nm[nm.length - 1] : nm[0];
     const kinds = new Set(ps.map((p) => p.kind));

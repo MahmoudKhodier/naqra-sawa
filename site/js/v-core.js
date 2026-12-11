@@ -998,6 +998,7 @@
     const dis = new Set([...U.store.get('dismissed:' + S.me, []), ...((S.priv && S.priv.pokeX) || [])]);
     const week = U.addDays(U.today(), -7);
     const doneNow = (p) => {
+      if (p.kind === 'cheer' && p.why === 'join') return !S.books.has(p.b) || G.reads(S.books.get(p.b)); // notes63 B5-3
       const pr = p.kind === 'poke' && p.b && p.wid && D.prog(p.b);
       return !!(pr && pr.done && pr.done[p.wid]);
     };
