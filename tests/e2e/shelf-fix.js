@@ -6,6 +6,8 @@
  *     and on a friend's view of it; a finished one stays under «قريته»; a book they don't read, a done book and a
  *     private book never; one row per book when a real shelf item is the same book; a tap opens the item's sheet
  *     with «افتح الكتاب»; nothing that counts read books starts counting them.
+ *   - B7-2: the badge on a face in the people row counts «قريته» + «بقرأه» only; the row's order follows it.
+ *   - B7-3: a tap on a cover asks «صوّر الغلاف / اختار من الصور»: the camera's input has `capture`, the gallery's not.
  *
  *   node tests/e2e/shelf-fix.js
  */
@@ -226,6 +228,61 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       assert(tiles.map((x) => x.u).join() === [me, laila, sara].join(), 'order: ' + JSON.stringify(tiles));
       await H.shot(p, 'b7-2-people-row');
       return tiles.map((x) => `${x.n}`).join(' | ');
+    });
+    await step('B7-3: a tap on the cover asks «صوّر الغلاف / اختار من الصور» (one input with capture, one without) in the shelf form, a suggestion and «بيانات الكتاب»', async () => {
+      const png = path.join(__dirname, 'b7-cover.png');
+      require('fs').writeFileSync(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8z8AARwMB/1t+5gUAAAAASUVORK5CYII=', 'base64'));
+      const out = [];
+      try {
+        for (const [open, field, tap] of [
+          [() => window.A.V.shelfForm(), '#sf-cover', '#sf-cover .cf-up'],
+          [() => window.A.V.propose(), '#pr-cover', '#pr-cover [data-cf-pick]'],
+          [() => window.A.V.editBook('bkA'), '#eb-cover', '#eb-cover [data-cf-pick]'],
+        ]) {
+          await closeSheets(p);
+          await p.evaluate(open);
+          await p.waitForSelector(tap);
+          await T(300);
+          const ins = await p.evaluate((f) => [...document.querySelectorAll(`${f} input[type=file]`)].map((x) => ({ cap: x.getAttribute('capture'), acc: x.accept, cam: x.hasAttribute('data-cf-cam'), gal: x.hasAttribute('data-cf-gal') })), field);
+          assert(ins.length === 2 && ins.some((x) => x.cam && x.cap === 'environment') && ins.some((x) => x.gal && x.cap === null) && ins.every((x) => x.acc === 'image/*'), `${field} inputs: ` + JSON.stringify(ins));
+          // the tap opens the choice, not a picker
+          let chooser = false;
+          const onChooser = () => (chooser = true);
+          p.on('filechooser', onChooser);
+          await p.click(tap);
+          await p.waitForSelector('.sheet.cf-pick');
+          const items = await p.evaluate(() => [...document.querySelectorAll('.sheet.cf-pick .mi')].map((x) => x.textContent.trim()));
+          assert(items.join('|') === 'صوّر الغلاف|اختار من الصور', `${field} choice: ` + items.join('|'));
+          assert(!chooser, `${field}: a picker opened on the tap`);
+          if (field === '#sf-cover') await H.shot(p, 'b7-3-choice');
+          // «اختار من الصور» opens the gallery's input (no capture); a picture from it becomes the cover
+          const [fc] = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), p.click('.sheet.cf-pick .mi.cf-pick-gal')]);
+          const cap = await fc.element().getAttribute("capture");
+          assert(cap === null, `${field}: the gallery input has capture=${cap}`);
+          await fc.setFiles(png);
+          await until(p, `${field} cover set`, (f) => !!(document.querySelector(f) || {}).dataset?.cover, field);
+          // «صوّر الغلاف» opens the camera's input
+          await p.click(tap);
+          await p.waitForSelector('.sheet.cf-pick');
+          const [fc2] = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), p.click('.sheet.cf-pick .mi.cf-pick-cam')]);
+          assert((await fc2.element().getAttribute("capture")) === 'environment', `${field}: the camera input`);
+          p.off('filechooser', onChooser);
+          out.push(field);
+        }
+        // the keyboard: Enter on the shelf form's cover asks too
+        await closeSheets(p);
+        await p.evaluate(() => window.A.V.shelfForm());
+        await p.waitForSelector('#sf-cover .cf-up');
+        await p.focus('#sf-cover .cf-up');
+        await p.keyboard.press('Enter');
+        await p.waitForSelector('.sheet.cf-pick');
+        // «دوّر» (the cover search) is still there
+        assert(await p.$('.sheet #sf-bs-q'), 'the search box');
+      } finally {
+        require('fs').rmSync(png, { force: true });
+        await closeSheets(p);
+      }
+      return out.join(', ');
     });
   } finally {
     console.log('\n==== console / page errors ====');
