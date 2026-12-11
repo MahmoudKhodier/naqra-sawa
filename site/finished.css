@@ -1,0 +1,5 @@
+/* notes63 B6: a finished book and the circle's reviews of it (v-books.js, reviews.js, v-circle.js) */
+
+/* B6-1: «كتبنا» → «خلّصته»: my stars under the title of the compact row (the row's far side keeps ✓ and the day) */
+.rcard.rc-sm .rc-b > .rc-stars { display: flex; line-height: 1; }
+.rcard.rc-sm .rc-b > .rc-stars .stars { font-size: 14px; }

@@ -45,13 +45,25 @@
 
   // against the book's own pages (G.span: «صفحات الكتاب», round 37), so the end of the plan is 100%
   const bookPct = (b, uid = S.me) => G.readPct(b, D.prog(b.id, uid));
+  /* notes63 B6-1: a circle book I read and finished («خلّصت الكتاب», `prog.finished`) while the circle still reads it
+     (status `reading`): «كتبنا» lists it under «خلّصته», not «بنقرأ دلوقتي». A book the circle marked `done` stays in
+     «خلّصناها» either way. */
+  const finAt = (b) => (D.prog(b.id) || {}).finished || '';
+  const finMine = (b) => (b.status || 'reading') === 'reading' && G.reads(b) && !!finAt(b);
+  // my stars for a circle book (my «قريناه سوا» shelf item), 0 when I didn't rate it
+  const myStars = (b) => {
+    const it = V.shelfItems ? V.shelfItems(S.me).find((x) => x.together === b.id && +x.rating > 0) : null;
+    return it ? +it.rating : 0;
+  };
 
   /* ---------- library ---------- */
   V.screens.books = () => {
     const all = [...S.books.values()].sort((a, b) => String(b.addedAt).localeCompare(String(a.addedAt)));
     // «بنقرأ دلوقتي» follows my own order when I set one (V.orderBooks, «رتّب كتبك» in v-home.js), else newest first;
     // it holds the books I read with the circle («اقرا معاهم»), the others wait in «كتب تانية في الحلقة» under it
-    const by = (st) => (st === 'reading' && V.orderBooks ? V.orderBooks : (x) => x)(all.filter((b) => (b.status || 'reading') === st && (st !== 'reading' || G.reads(b))));
+    // notes63 B6-1: a circle book I finished while the circle still reads it leaves «بنقرأ دلوقتي» for «خلّصته»
+    const by = (st) => (st === 'reading' && V.orderBooks ? V.orderBooks : (x) => x)(all.filter((b) => (b.status || 'reading') === st && (st !== 'reading' || (G.reads(b) && !finMine(b)))));
+    const fin = all.filter(finMine).sort((x, y) => String(finAt(y)).localeCompare(String(finAt(x))));
     // in Today's order of «الحلقة بتقرا …» (V.othersBooks), so the two screens agree
     const others = V.othersBooks ? V.othersBooks() : all.filter(isOther);
     // now: «بنقرأ دلوقتي», whose cards a hold and drag reorders (2+ books; «رتّب كتبك» by hold and drag, below), in
@@ -73,21 +85,23 @@
     const sug = !V.canAddBook();
     const firstCard = () =>
       `<button class="rcard lib-first" data-act="add-book"><span class="lf-cv" aria-hidden="true">${icon('book')}</span><span class="rc-b"><b>${sug ? (all.length ? L('اقترح كتاب', 'Suggest a book', 'اقترح كتابًا') : L('اقترح أول كتاب', 'Suggest the first book', 'اقترح أول كتاب')) : all.length ? L('ضيف كتاب', 'Add a book', 'أضف كتابًا') : L('ضيف أول كتاب', 'Add the first book', 'أضف أول كتاب')}</b></span></button>`;
+    // B6-1: every book I read finished: the line «مفيش كتاب دلوقتي.», never the add card (the circle has books)
     const noneNow = others.length ? `<p class="muted sm">${L('لسه مختارتش كتاب.', "You haven't picked one yet.", 'لم تختر كتابًا بعد.')}</p>`
-      : D.canWrite() ? firstCard() : `<p class="muted sm">${L('مفيش كتاب دلوقتي.', 'No book right now.', 'لا كتاب الآن.')}</p>`;
+      : D.canWrite() && !fin.length ? firstCard() : `<p class="muted sm">${L('مفيش كتاب دلوقتي.', 'No book right now.', 'لا كتاب الآن.')}</p>`;
     const q = String((V.state.opts || {}).q || '').trim();
     const search = all.length ? `<label class="sh-search lib-search">${icon('search')}<input id="lib-q" type="search" dir="auto" enterkeyhint="search" autocomplete="off" placeholder="${L('كتاب أو فصل', 'Search', 'كتاب أو فصل')}" value="${esc(q)}" aria-label="${L('دوّر في كتبنا', 'Search our books', 'ابحث في كتبنا')}"></label>` : '';
     // one row on top (owner, 2026-11-29): the title, the search taking the room between, «ضيف» a compact button
     // (on a narrow phone its icon only, named for screen readers; alone on an empty circle it keeps its words)
     const addL = sug ? L('اقترح كتاب', 'Suggest a book', 'اقترح كتابًا') : L('ضيف كتاب', 'Add a book', 'أضف كتابًا');
     // while the body's «ضيف أول كتاب» card shows, the header's «+» is the neutral tile (one blue add, shelf-r3-11)
-    const quiet = !q && D.canWrite() && !by('reading').length && !others.length;
+    const quiet = !q && D.canWrite() && !by('reading').length && !others.length && !fin.length;
     return `<div class="books">
       <header class="page-head lib-head"><h1>${L('كتبنا', 'Our books')}</h1>${search}
         ${D.canWrite() ? `<button class="btn lib-add${quiet ? ' quiet' : ''}${sug ? ' sug' : ''}" data-act="add-book" aria-label="${addL}" title="${addL}">${icon('plus')}<span class="lib-add-w">${sug ? L('اقترح', 'Suggest', 'اقترح') : L('ضيف', 'Add', 'أضف')}</span></button>` : ''}</header>
       ${q ? libFound(all, q) : `${/* nothing being read in the circle: no «بنقرأ دلوقتي» over «ضيف أول كتاب», the card takes its place
         (shelf-r4-3) */ ''}${!by('reading').length && !others.length ? `<section class="lib-sec lib-none-now">${noneNow}</section>` : sec(L('بنقرأ دلوقتي', 'Reading now', 'نقرأ الآن'), nowList, noneNow, true, orderBtn || lookSeg ? `<span class="lib-tools">${orderBtn}${lookSeg}</span>` : '', true)}
       ${others.length ? othersSec(others) : ''}
+      ${fin.length ? sec(L('خلّصته', 'I finished', 'أنهيته'), fin, '').replace('<section class="lib-sec">', '<section class="lib-sec lib-fin">') : ''}
       ${by('planned').length ? sec(L('الجاي', 'Up next', 'التالي'), by('planned'), '') : ''}
       ${by('done').length ? sec(L('خلّصناها', 'Finished together', 'أنهيناها'), by('done'), '') : ''}
       ${proposalsBlock(!all.length)}`}
@@ -102,7 +116,8 @@
     if (!qn) return '';
     // books-r3-1 (judges): in the list's order (reading, the circle's other books, up next, finished) and the list's
     // compact rows
-    const rank = (b) => (isOther(b) ? 1 : { reading: 0, planned: 2, done: 3 }[b.status || 'reading'] ?? 2);
+    // B6-1: a book I finished ranks with the finished ones, in their compact row
+    const rank = (b) => (isOther(b) ? 1 : finMine(b) ? 3 : { reading: 0, planned: 2, done: 3 }[b.status || 'reading'] ?? 2);
     const books = all.filter((b) => arNorm(`${b.title || ''} ${b.author || ''}`).includes(qn)).sort((x, y) => rank(x) - rank(y));
     // books-r4-1 (judges): every book result keeps its one-line author (the box finds authors too)
     const groups = [];
@@ -120,7 +135,7 @@
         .join('')}</section>`);
     }
     if (!books.length && !groups.length) return `<p class="muted lib-none">${L(`مالقيتش كتاب ولا فصل فيه «${esc(q)}».`, `No book or chapter matches «${esc(q)}».`, `لم أجد كتابًا ولا فصلًا فيه «${esc(q)}».`)}</p>`;
-    return `${books.length ? `<section class="lib-sec"><h2>${L('كتب', 'Books', 'كتب')}${books.length > 1 ? ` <small class="cnt">${L.num(books.length)}</small>` : ''}</h2><div class="rcards">${books.map((b) => (isOther(b) ? otherRow(b) : (b.status || 'reading') === 'reading' ? rcard(b, true, true) : tile(b))).join('')}</div></section>` : ''}
+    return `${books.length ? `<section class="lib-sec"><h2>${L('كتب', 'Books', 'كتب')}${books.length > 1 ? ` <small class="cnt">${L.num(books.length)}</small>` : ''}</h2><div class="rcards">${books.map((b) => (isOther(b) ? otherRow(b) : (b.status || 'reading') === 'reading' && !finMine(b) ? rcard(b, true, true) : tile(b))).join('')}</div></section>` : ''}
       ${groups.length ? `<section class="lib-sec"><h2>${L('في الفهارس', 'In the contents', 'في الفهارس')} <small class="cnt">${L.num(n)}</small></h2>${groups.join('')}</section>` : ''}`;
   }
   document.addEventListener('input', (e) => {
@@ -558,8 +573,11 @@
     // finished by me too: a green «✓ ٢٥ أكتوبر» (the day the circle finished it; the section's title already says
     // «خلّصناها»); finished by the circle, not me: how far I got («قريت ٤٠٪»), else the day; up next: the day it
     // starts once it has a plan (its pages are on the book page, in the line under its title)
-    const day = done && b.doneAt ? L.dayShort(String(b.doneAt).slice(0, 10)) : '';
-    const mine = done && pct >= 1;
+    // B6-1: finished by me while the circle reads on («خلّصته»): ✓ and the day I finished, my stars when I rated it
+    const fm = finMine(b);
+    const day = fm ? L.dayShort(U.isoKey(finAt(b))) : done && b.doneAt ? L.dayShort(String(b.doneAt).slice(0, 10)) : '';
+    const mine = fm || (done && pct >= 1);
+    const stars = fm ? myStars(b) : 0;
     const fact = done
       ? (pct > 0 && !mine ? L(`قريت ${L.num(Math.round(pct * 100))}٪`, `${Math.round(pct * 100)}% read`, `قرأت ${L.num(Math.round(pct * 100))}٪`) : mine ? '' : day)
       : ws.length ? L(`يبدأ ${L.dayShort(ws[0].start)}`, `starts ${L.dayShort(ws[0].start)}`, `يبدأ ${L.dayShort(ws[0].start)}`)
@@ -570,7 +588,7 @@
     return `<button class="rcard rc-sm" data-go="book-${esc(b.id)}">
       ${V.cover(b, 'sm')}
       <span class="rc-b"><b class="t-title" dir="auto">${esc(b.title)}</b>${b.author ? `<small dir="auto">${esc(b.author)}</small>` : ''}
-        ${liveTag(readers)}</span>${end}${/* books-fix-1 (round 5): every book card opens its page, so each has the ‹ */ icon('fwd', 'rc-go')}
+        ${stars ? `<span class="rc-stars">${V.stars(stars)}</span>` : ''}${liveTag(readers)}</span>${end}${/* books-fix-1 (round 5): every book card opens its page, so each has the ‹ */ icon('fwd', 'rc-go')}
     </button>`;
   }
 

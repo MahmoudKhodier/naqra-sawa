@@ -1,0 +1,158 @@
+#!/usr/bin/env node
+/*
+ * A finished book and the circle's reviews of it (notes63 B6). A lived-in circle: me (the owner) and a mate,
+ * two circle books being read, each with a plan.
+ *   - B6-1: «خلّصت الكتاب» on one of them moves it from «بنقرأ دلوقتي» to «خلّصته» on «كتبنا» (✓, the day, my
+ *     stars); the search ranks it with the finished ones; every book finished → «مفيش كتاب دلوقتي.», no add card.
+ *
+ *   node tests/e2e/finished.js
+ */
+'use strict';
+const path = require('path');
+const { execSync } = require('child_process');
+const H = require('./harness');
+
+function loadPlaywright() {
+  try {
+    return require('playwright');
+  } catch (e) {
+    return require(path.join(execSync('npm root -g').toString().trim(), 'playwright'));
+  }
+}
+const { chromium } = loadPlaywright();
+const T = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+async function step(name, fn) {
+  const t0 = Date.now();
+  try {
+    const d = await fn();
+    results.push('PASS');
+    console.log(`PASS  ${name}  (${Date.now() - t0} ms)${d ? '  — ' + d : ''}`);
+  } catch (e) {
+    results.push('FAIL');
+    console.log(`FAIL  ${name}\n      ${String((e && e.message) || e).split('\n').slice(0, 5).join('\n      ')}`);
+  }
+}
+const assert = (c, m) => {
+  if (!c) throw new Error(m);
+};
+async function until(p, what, fn, arg, timeout = 10000) {
+  try {
+    await p.waitForFunction(fn, arg, { timeout, polling: 100 });
+  } catch (e) {
+    throw new Error('timed out waiting for: ' + what);
+  }
+}
+const closeSheets = (p) =>
+  p.evaluate(() => {
+    const V = window.A.V;
+    while (V.sheets && V.sheets.length) V.sheets[V.sheets.length - 1].close();
+  }).then(() => T(250));
+const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
+
+(async () => {
+  const env = await H.start();
+  const browser = await chromium.launch();
+  const sql = (q, params) => env.fake.sql(q, params);
+  const vp = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+  let p, me, cid;
+  const mate = '00000000-0000-4000-8000-0000000b6e01';
+  const goBooks = async () => {
+    await closeSheets(p);
+    await p.evaluate(() => window.A.V.go('books'));
+    await p.waitForSelector('#screen[data-route="books"] .books');
+    await T(200);
+  };
+  // a member's progress doc, merged into what is there (or a new one)
+  const putProg = async (b, u, data) => {
+    const id = b + '~' + u;
+    const up = await sql(`update public.docs set data = data || $3::jsonb, deleted = false, updated_at = now() where circle_id = $1 and col = 'prog' and id = $2 returning id`, [cid, id, JSON.stringify(data)]);
+    if (!up.length) await sql(`insert into public.docs (circle_id, col, id, data) values ($1, 'prog', $2, $3::jsonb)`, [cid, id, JSON.stringify(Object.assign({ b, u }, data))]);
+  };
+  const secIds =(sel) => p.evaluate((s) => [...document.querySelectorAll(`${s} [data-go^="book-"]`)].map((x) => x.dataset.go.slice(5)), sel);
+
+  try {
+    await step('Setup: my circle, a mate, two circle books being read with a plan', async () => {
+      const u = await H.newUser(browser, env, 'b6fin@test.local', vp);
+      p = u.page;
+      await p.fill('#cn-name', 'حلقة الروايات');
+      await p.click('#circle-new button');
+      await p.waitForSelector('#join-name', { timeout: 20000 });
+      await p.fill('#join-name', 'منى');
+      await p.click('#join-form button[type=submit]');
+      await p.waitForSelector('.shell #screen .home', { timeout: 15000 });
+      await p.evaluate(() => (window.A.Goals.off = true));
+      me = await p.evaluate(() => window.A.S.me);
+      cid = (await sql('select circle_id::text as c from public.circle_members where user_id = $1', [me]))[0].c;
+      await sql(`insert into auth.users (id, email) values ($1, 'b6mate@test.local') on conflict do nothing`, [mate]);
+      await sql(`insert into public.profiles (user_id, data) values ($1, '{"nick": "سارة"}') on conflict (user_id) do update set data = excluded.data`, [mate]);
+      await sql(`insert into public.circle_members (circle_id, user_id, role) values ($1, $2, 'member') on conflict do nothing`, [cid, mate]);
+      const now = new Date().toISOString();
+      const wirds = [
+        { id: 'w1', n: 1, from: 1, to: 20, start: day(-4), due: day(-3) },
+        { id: 'w2', n: 2, from: 21, to: 40, start: day(-2), due: day(0) },
+        { id: 'w3', n: 3, from: 41, to: 60, start: day(1), due: day(2) },
+      ];
+      const book = (id, title, at) => sql(`insert into public.docs (circle_id, col, id, data) values ($1, 'books', $2, $3::jsonb)`, [cid, id, JSON.stringify({ title, author: 'مؤلف', pages: 60, status: 'reading', addedBy: me, addedAt: at, wirds })]);
+      await book('bkA', 'رواية النهر', now);
+      await book('bkB', 'تاريخ المدن', new Date(Date.now() - 1000).toISOString());
+      await until(p, 'both books and the mate', () => window.A.S.books.size === 2 && window.A.S.members.size === 2, null, 15000);
+      return 'circle ' + cid.slice(0, 8);
+    });
+
+    await step('B6-1: «خلّصت الكتاب» with stars and a review; the book moves to «خلّصته» on «كتبنا»', async () => {
+      await goBooks();
+      let now = await secIds('.lib-now');
+      assert(now.includes('bkA') && now.includes('bkB'), 'before: ' + now);
+      await p.evaluate(() => window.A.V.finishBook('bkA'));
+      await p.waitForSelector('.sheet #fin-stars');
+      await p.click('.sheet #fin-stars [data-star="4"]');
+      await p.fill('.sheet #fin-review', 'رواية جميلة جدًا، النهاية فاجأتني');
+      await p.click('.sheet [data-save]');
+      await until(p, 'my together item', () => window.A.V.shelfItems(window.A.S.me).some((x) => x.together === 'bkA' && x.rating === 4 && !x.virtual), null, 15000);
+      await goBooks();
+      now = await secIds('.lib-now');
+      const fin = await secIds('.lib-fin');
+      assert(!now.includes('bkA') && now.includes('bkB'), 'now: ' + now);
+      assert(JSON.stringify(fin) === '["bkA"]', 'fin: ' + fin);
+      const h = await p.textContent('.lib-fin h2');
+      assert(h.includes('خلّصته'), 'heading: ' + h);
+      assert(await p.$('.lib-fin .rcard.rc-sm .rc-done'), 'the ✓ and the day');
+      assert((await p.$$('.lib-fin .rc-stars .st.on')).length === 4, 'my four stars');
+      // order on the page: «بنقرأ دلوقتي», then «خلّصته» (no «الجاي» / «خلّصناها» here)
+      const order = await p.evaluate(() => [...document.querySelectorAll('.books > .lib-sec')].map((s) => s.className));
+      assert(order.indexOf('lib-sec lib-now') < order.indexOf('lib-sec lib-fin'), 'order: ' + order);
+      // «رتّب» needs two books left in «بنقرأ دلوقتي»: no drag on one
+      assert(!(await p.$('.lib-now .rcards[data-bo-drag]')), 'no drag on one book');
+      return 'bkA under «خلّصته» with ★★★★';
+    });
+
+    await step('B6-1: the search ranks a book I finished with the finished ones (its compact row)', async () => {
+      await p.evaluate(() => window.A.V.go('books', { q: 'ر' }));
+      await p.waitForSelector('.books .lib-sec .rcard');
+      const rows = await p.evaluate(() => [...document.querySelectorAll('.books .lib-sec .rcards > [data-go^="book-"]')].map((x) => x.dataset.go.slice(5) + (x.classList.contains('rc-sm') ? ':sm' : ':full')));
+      const a = rows.indexOf('bkA:sm');
+      const b = rows.indexOf('bkB:full');
+      assert(a >= 0 && b >= 0 && b < a, 'rows: ' + rows);
+      return rows.join(' ');
+    });
+
+    await step('B6-1: every book I read finished: «مفيش كتاب دلوقتي.», never the add card', async () => {
+      await putProg('bkB', me, { finished: new Date().toISOString(), last: 60 });
+      await until(p, 'bkB finished here', () => !!(window.A.D.prog('bkB') || {}).finished, null, 15000);
+      await goBooks();
+      const none = await p.textContent('.lib-none-now');
+      assert(none.includes('مفيش كتاب دلوقتي') && !(await p.$('.lib-first')), 'empty: ' + none);
+      assert(JSON.stringify(await secIds('.lib-fin')) === '["bkB","bkA"]', 'fin: ' + (await secIds('.lib-fin')));
+      await sql(`update public.docs set data = data - 'finished', updated_at = now() where circle_id = $1 and col = 'prog' and id = $2`, [cid, 'bkB~' + me]);
+      await until(p, 'bkB back to reading', () => !(window.A.D.prog('bkB') || {}).finished, null, 15000);
+      return none.trim();
+    });
+  } finally {
+    await browser.close().catch(() => {});
+    await env.stop().catch(() => {});
+  }
+  const fails = results.filter((r) => r === 'FAIL').length;
+  console.log(`\n${results.length - fails} passed, ${fails} failed`);
+  process.exit(fails ? 1 : 0);
+})();

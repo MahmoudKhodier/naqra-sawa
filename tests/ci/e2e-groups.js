@@ -26,6 +26,7 @@ const TIMES = {
   away: 40,
   asks: 45,
   mjmute: 15,
+  finished: 30,
 };
 const DEFAULT = 60;
 
