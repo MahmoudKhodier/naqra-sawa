@@ -884,26 +884,33 @@
       title: L('ضيف الكتب اللي قريتها', 'Add books you have read', 'أضف الكتب التي قرأتها'),
       html: `<p class="muted">${L('كتاب في كل سطر: «العنوان - المؤلف».', 'One book per line: “Title - Author”.', 'كتاب في كل سطر: «العنوان - المؤلف».')}</p>
         <textarea id="bulk-text" rows="8" dir="auto" autofocus placeholder="${L('ثلاثية غرناطة - رضوى عاشور\nعبقرية عمر - العقاد\nالأيام - طه حسين', 'Atomic Habits - James Clear\nSapiens - Yuval Noah Harari')}"></textarea>
+        <p class="muted sm" id="bulk-skip" hidden></p>
         <div class="grid2"><div><label for="bulk-status">${L('الحالة', 'Status')}</label><select id="bulk-status"><option value="read">${L('قريته', 'Read', 'قرأته')}</option><option value="want">${L('عايز أقرأه', 'Want to read', 'أريد قراءته')}</option></select></div><div><label for="bulk-year">${L('سنة القراية (اختياري)', 'Year read (optional)', 'سنة القراءة (اختياري)')}</label><input id="bulk-year" type="number" min="1950" max="${new Date().getFullYear()}" placeholder="${L.num(new Date().getFullYear(), { useGrouping: false })}"></div></div>
         <p class="muted sm" id="bulk-count"></p>
         <div class="row-btns end"><button class="btn" data-bulk>${icon('check')}${L('ضيفهم', 'Add them', 'أضفها')}</button></div>`,
       onMount: (body, api) => {
-        const parse = () =>
+        // notes63 B10-9: a pasted list's bullet («- », «– », «• », «* ») comes off a line before it is split
+        const lines = () =>
           body
             .querySelector('#bulk-text')
             .value.split('\n')
-            .map((l) => l.trim())
+            .map((l) => l.trim().replace(/^[-–•*]\s*/, ''))
             .filter(Boolean)
             .slice(0, 200)
             .map((l) => {
-              // notes63 B9-9: a separator at the start of the line («- مؤلف», the line is trimmed) splits too, so its
-              // title is empty and the line is dropped
+              // notes63 B9-9: a separator at the start of the line («— مؤلف», «| مؤلف»; a leading «-» is a bullet since
+              // B10-9) splits too, so its title is empty and the line is dropped
               const m = l.split(/(?:^|\s+)[-–—|](?:\s+|$)/);
               return { title: m[0].trim().slice(0, 140), author: (m[1] || '').trim().slice(0, 100) };
-            })
-            .filter((r) => r.title); // B8-7: «- مؤلف» alone is no book
+            });
+        const parse = () => lines().filter((r) => r.title); // B8-7: «— مؤلف» alone is no book
         body.addEventListener('input', () => {
-          const n = parse().length;
+          const all = lines();
+          const n = all.filter((r) => r.title).length;
+          // B10-9: the lines still left out (no title) are said under the box
+          const skip = body.querySelector('#bulk-skip');
+          skip.hidden = all.length === n;
+          skip.textContent = all.length > n ? L(`سطور مش هتتضاف (من غير اسم كتاب): ${L.num(all.length - n)}`, `Left out (no title): ${all.length - n} ${all.length - n === 1 ? 'line' : 'lines'}`, `أسطر لن تُضاف (بلا عنوان): ${L.num(all.length - n)}`) : '';
           const st = body.querySelector('#bulk-status').value;
           body.querySelector('#bulk-count').textContent = n ? L(`${L.count(n, 'book')}${st === 'read' ? ` • ${L.xp(n * G.XP.shelf)}` : ''}`, `${n} books${st === 'read' ? ` • +${n * G.XP.shelf} XP` : ''}`) : '';
         });

@@ -508,7 +508,8 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(p);
       await p.evaluate(() => window.A.V.bulkShelf());
       await p.waitForSelector('#bulk-text');
-      await p.fill('#bulk-text', 'كتاب السنة الغلط - كاتب\n- مؤلف من غير كتاب\n— كاتب تاني\n|');
+      // (B10-9: a leading «- » is a list's bullet now, so the author-only line starts with «—»)
+      await p.fill('#bulk-text', 'كتاب السنة الغلط - كاتب\n— مؤلف من غير كتاب\n— كاتب تاني\n|');
       await p.fill('#bulk-year', '99');
       await p.click('[data-bulk]');
       await until(p, 'the toast', () => [...document.querySelectorAll('.toast')].some((x) => /٤ أرقام/.test(x.textContent)));
@@ -520,7 +521,7 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await until(p, 'saved', () => !document.querySelector('#bulk-text'), null, 15000);
       const added = await p.evaluate(() => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).filter((x) => x && (x.title === 'كتاب السنة الغلط' || x.title === '')).map((x) => x.title + ':' + x.finished));
       assert(added.join() === 'كتاب السنة الغلط:2021', 'added: ' + added);
-      // B9-9: one line saved in all («- مؤلف من غير كتاب» is no book)
+      // B9-9: one line saved in all («— مؤلف من غير كتاب» is no book)
       await until(p, 'the count', (n) => Object.keys((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).length >= n, n0 + 1, 15000);
       assert((await count()) === n0 + 1, `added ${(await count()) - n0} items, not 1`);
       // an item an older app saved with a broken year opens
@@ -1415,6 +1416,25 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await p.click('#ask-f .btn');
       await until(p, 'renamed and closed', () => !document.querySelector('#ask-f') && !document.querySelector('.lists-edit') && window.A.V.shelfLists(window.A.S.me).some((l) => l[0] === 'رف عشرة الجديد'), null, 15000);
       return 'ok';
+    });
+    await step('B10-9: «ضيف كذا كتاب» takes a pasted dashed or bulleted list (the bullet comes off) and says how many lines are left out', async () => {
+      const count = () => p.evaluate(() => Object.keys((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).length);
+      const n0 = await count();
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.bulkShelf());
+      await p.waitForSelector('#bulk-text');
+      await p.selectOption('#bulk-status', 'want');
+      await p.fill('#bulk-text', '- ثلاثية مستعملة - كاتب أول\n• كتاب بنقطة\n* كتاب بنجمة – كاتب تاني\n– كتاب بشرطة\n— مؤلف لوحده');
+      await T(200);
+      const ui = await p.evaluate(() => { const s = document.querySelector('#bulk-skip'); return { skip: s && !s.hidden ? s.textContent : '', n: document.querySelector('#bulk-count').textContent }; });
+      assert(/١/.test(ui.skip) && /مش هتتضاف/.test(ui.skip) && /٤ كتب/.test(ui.n), 'the lines: ' + JSON.stringify(ui));
+      await H.shot(p, 'b10-9-bulk');
+      await p.click('[data-bulk]');
+      await until(p, 'saved', () => !document.querySelector('#bulk-text'), null, 15000);
+      await until(p, 'the count', (n) => Object.keys((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).length >= n, n0 + 4, 15000);
+      const added = await p.evaluate(() => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).filter((x) => x && /^(ثلاثية مستعملة|كتاب بنقطة|كتاب بنجمة|كتاب بشرطة|مؤلف لوحده)$/.test(x.title)).map((x) => x.title + '/' + (x.author || '')).sort());
+      assert(added.join() === ['ثلاثية مستعملة/كاتب أول', 'كتاب بشرطة/', 'كتاب بنجمة/كاتب تاني', 'كتاب بنقطة/'].sort().join() && (await count()) === n0 + 4, 'added: ' + added.join());
+      return `${ui.skip} • ${added.join(', ')}`;
     });
   } finally {
     console.log('\n==== console / page errors ====');
