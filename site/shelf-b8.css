@@ -1,0 +1,7 @@
+/* notes63 B8 («مكتبتي» fixes from the council audit). */
+
+/* B8-14: the letter index's 34px buttons reach 44px to the finger (a transparent ::after, as the chips have); the row
+   gets the room above its buttons so the area isn't cut by its own scrolling box */
+.sh-az { padding-top: 5px; }
+.sh-az button { position: relative; }
+.sh-az button::after { content: ''; position: absolute; inset: -5px; }

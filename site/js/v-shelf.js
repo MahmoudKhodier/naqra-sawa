@@ -111,8 +111,11 @@
     return k;
   };
   /* The letter a title or author starts with, with Arabic hamza forms and «ال» folded so the index stays short. */
+  // notes63 B8-14: «بالاسم» / «بالمؤلف» sort by the same folded words the index is made from («ال» and «the» off, hamza
+  // forms as ا), so each letter's button lands on that letter's block, in order
+  const fold = (s) => String(s || '').trim().replace(/^(ال|the\s+|a\s+)/i, '').replace(/^[أإآٱ]/, 'ا');
   const firstLetter = (s) => {
-    let t = String(s || '').trim().replace(/^(ال|the\s+|a\s+)/i, '');
+    const t = fold(s);
     const c = (t[0] || '#').toUpperCase().replace(/[أإآٱ]/, 'ا');
     return /[\p{L}]/u.test(c) ? c : '#';
   };
@@ -168,14 +171,18 @@
     const f = { rating: +opts.rating || 0, tag: opts.tag || '', list: opts.list || '' };
     const qn = q ? A.Imp.key(q, '').replace(/\|$/, '') : '';
     const loc = L.isAr() ? 'ar' : 'en';
+    // B8-14: «الأحدث» on «قريته» / «سبته»: dated books first, newest first, then the undated ones (one «من غير تاريخ»
+    // group at the end), each by when it was added; the other tabs by when it was added
+    const fk = (x) => (tab === 'read' || tab === 'dnf' ? String(x.finished || '') : '');
+    const recent = (a, b) => (fk(b) ? 1 : 0) - (fk(a) ? 1 : 0) || fk(b).localeCompare(fk(a)) || String(b.at || '').localeCompare(String(a.at || ''));
     const list = inTab
       .filter((x) => (!qn || searchKey(x).includes(qn)) && (!f.rating || (x.rating || 0) >= f.rating) && (!f.tag || (x.tags || []).includes(f.tag)) && (!f.list || (x.lists || []).includes(f.list)))
       .sort((a, b) =>
-        sort === 'title' ? String(a.title).localeCompare(String(b.title), loc)
-          : sort === 'author' ? String(a.author || '~').localeCompare(String(b.author || '~'), loc) || String(a.title).localeCompare(String(b.title), loc)
-            : sort === 'rating' ? (b.rating || 0) - (a.rating || 0) || String(b.finished || b.at).localeCompare(String(a.finished || a.at))
+        sort === 'title' ? fold(a.title).localeCompare(fold(b.title), loc)
+          : sort === 'author' ? fold(a.author || '~').localeCompare(fold(b.author || '~'), loc) || fold(a.title).localeCompare(fold(b.title), loc)
+            : sort === 'rating' ? (b.rating || 0) - (a.rating || 0) || recent(a, b)
               : sort === 'pages' ? (+b.pages || 0) - (+a.pages || 0)
-                : String(b.finished || b.at).localeCompare(String(a.finished || a.at)),
+                : recent(a, b),
       );
     const nFilters = (f.rating ? 1 : 0) + (f.tag ? 1 : 0) + (f.list ? 1 : 0);
     const lists = V.shelfLists(uid);

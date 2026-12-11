@@ -674,6 +674,49 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await H.shot(q, 'b8-13-cover');
       return id;
     });
+    await step('B8-14: «الأحدث» puts dated books first and one «من غير تاريخ» group last; the letter index sorts and jumps by the same letters, 44px to the finger', async () => {
+      const y = new Date().getFullYear();
+      await p.evaluate(async (y) => {
+        const { D, S } = window.A;
+        const add = {};
+        const at = (d) => new Date(Date.now() - d * 864e5).toISOString();
+        // read: 8 dated over two years, 6 undated added at different times (they sorted in between the years)
+        for (let i = 0; i < 8; i++) add['y' + i] = { title: 'كتاب مؤرخ ' + i, author: 'كاتب', status: 'read', finished: `${i < 4 ? y : y - 1}-0${(i % 4) + 1}`, at: at(400 - i), updatedAt: at(1) };
+        for (let i = 0; i < 6; i++) add['u' + i] = { title: 'كتاب من غير تاريخ ' + i, author: 'كاتب', status: 'read', finished: '', at: at(i * 120), updatedAt: at(1) };
+        // want: 32 titles, half starting with «ال»
+        const words = ['بيت', 'تفاحة', 'ثورة', 'جبل', 'حديقة', 'خيمة', 'دار', 'ذكرى', 'رحلة', 'زمن', 'سفر', 'شمس', 'صحراء', 'ضوء', 'طريق', 'ظل'];
+        words.forEach((w, i) => {
+          add['wa' + i] = { title: 'ال' + w, author: 'مؤلف', status: 'want', at: at(i), updatedAt: at(1) };
+          add['wb' + i] = { title: w + ' تاني', author: 'مؤلف', status: 'want', at: at(i), updatedAt: at(1) };
+        });
+        await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, add) }));
+      }, y);
+      await until(p, 'the items', () => Object.keys((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).filter((k) => /^(y|u|wa|wb)\d/.test(k)).length === 46, null, 20000);
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.go('shelf', { st: 'read', sort: 'recent' }));
+      await T(400);
+      const heads = await p.evaluate(() => [...document.querySelectorAll('.shelfpage .sh-year span')].map((x) => x.textContent));
+      assert(new Set(heads).size === heads.length && /غير تاريخ/.test(heads[heads.length - 1]) && heads.filter((h) => /غير تاريخ/.test(h)).length === 1, 'year groups: ' + heads.join(' | '));
+      await H.shot(p, 'b8-14-years');
+      await p.evaluate(() => window.A.V.go('shelf', { st: 'want', sort: 'title' }));
+      await T(400);
+      const idx = await p.evaluate(() => {
+        const out = [];
+        for (const b of document.querySelectorAll('.shelfpage .sh-az button')) {
+          const row = document.getElementById('sl-' + b.dataset.i);
+          const t = row ? row.querySelector('.sl-t b').textContent.trim().replace(/^ال/, '') : '';
+          out.push({ c: b.textContent, t, after: getComputedStyle(b, '::after').content });
+        }
+        return out;
+      });
+      assert(idx.length >= 16, 'index: ' + idx.length);
+      for (const x of idx) assert(x.t.startsWith(x.c), `«${x.c}» jumps to «${x.t}»`);
+      const letters = idx.map((x) => x.c);
+      assert(letters.join() === letters.slice().sort((a, b) => a.localeCompare(b, 'ar')).join(), 'order: ' + letters.join(' '));
+      assert(idx.every((x) => x.after && x.after !== 'none'), 'no touch area');
+      await H.shot(p, 'b8-14-letters');
+      return `${heads.join(' | ')} • ${letters.join('')}`;
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);
