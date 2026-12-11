@@ -431,6 +431,27 @@ const raceAll = async (p) => {
       await pics(h, 'hoda-today-slow', '.hero');
     });
 
+    await step('«على مهلي» on the circle\'s portion (5) sheet: no «النهارده», a plain read button, «خلّصته» stays; her own portion\'s sheet unchanged (walks 60, C5)', async () => {
+      const sheet = async (wid) => {
+        await closeAll(h);
+        await h.evaluate(([b, w]) => window.A.V.actions.wird({ dataset: { b, w } }), [bookId, wid]);
+        await h.waitForSelector('.sheet-wrap .ws-read', { timeout: 6000 });
+        await T(500);
+        return h.evaluate(() => {
+          const s = document.querySelector('.sheet-wrap .sheet');
+          const rd = s.querySelector('.ws-read');
+          return { day: (s.querySelector('.ws-day') || {}).textContent || '', ghost: rd.classList.contains('ghost'), bg: getComputedStyle(rd).backgroundColor, mark: !!s.querySelector('[data-act="mark-wird"]') };
+        });
+      };
+      const w5 = await sheet('w5');
+      await pics(h, 'hoda-sheet-w5', '.sheet-wrap .sheet');
+      const w1 = await sheet('w1');
+      await closeAll(h);
+      assert(!/النهارده/.test(w5.day) && w5.ghost && w5.mark, 'portion 5: ' + JSON.stringify(w5));
+      assert(!w1.ghost && w1.mark && w1.bg !== w5.bg, 'portion 1 (hers): ' + JSON.stringify(w1));
+      return `5: «${w5.day}» plain • 1: «${w1.day}»`;
+    });
+
     await step('Three languages: the grey marks and her pace line in English and فصحى', async () => {
       const out = [];
       for (const lang of ['en', 'ar']) {
