@@ -1058,9 +1058,25 @@
       if (!ctx.quiet) U.toast(L('اتبعت النهارده خلاص 🙂', 'Already sent today 🙂', 'أرسلته اليوم بالفعل 🙂'));
       return false;
     }
+    // notes63 B4: a reminder to someone on a break or with reminders off isn't sent (the server refuses it too)
+    const off = kind === 'poke' && V.nudgeOff ? V.nudgeOff(to) : '';
+    if (off) {
+      if (!ctx.quiet) U.toast(V.nudgeOffText(to, off));
+      return false;
+    }
     const id = D.newId();
     // why: 'done' = a cheer for finishing the portion («بارك لـ…»); the receiver's line says so
-    await D.set(`pokes/${id}`, Object.assign({ to, from: S.me, kind, at: U.nowIso(), b: ctx.b || '', wid: ctx.wid || '' }, ctx.why === 'done' ? { why: 'done' } : {}));
+    try {
+      await D.set(`pokes/${id}`, Object.assign({ to, from: S.me, kind, at: U.nowIso(), b: ctx.b || '', wid: ctx.wid || '' }, ctx.why === 'done' ? { why: 'done' } : {}));
+    } catch (e) {
+      // the server's nudge limit (20261212030000_pokes_guard.sql): one a day, or reminders off / a break on another phone
+      if (!(e && e.code === 'refused')) throw e;
+      if (!ctx.quiet)
+        U.toast(/^nudge limit/.test(e.message || '')
+          ? L('اتبعت النهارده خلاص 🙂', 'Already sent today 🙂', 'أرسلته اليوم بالفعل 🙂')
+          : V.nudgeOffText ? V.nudgeOffText(to, /break/.test(e.message || '') ? 'away' : 'off') : L('مش عايز تذكير دلوقتي', "Doesn't want reminders right now", 'لا يريد تذكيرًا الآن'));
+      return false;
+    }
     if (A.Use) A.Use.hit('poke');
     U.chime('soft');
     if (ctx.quiet) return true;
