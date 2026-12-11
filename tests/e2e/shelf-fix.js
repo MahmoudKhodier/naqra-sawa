@@ -941,6 +941,21 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       assert((st.tags || []).join() === 'novel' && (st.lists || []).join() === 'ثلاثية القاهرة', 'tags and lists: ' + JSON.stringify(st));
       return `${st.tags} • ${st.lists} • ${st.pages}`;
     });
+    await step('B9-5: an unrated circle book has no «شيله» (it would come straight back); after «امسح تقييمي» no «شيله» comes back either', async () => {
+      const c = await sheetOf(q, sara, 's9c');
+      assert(!c.includes('شيله') && !c.includes('امسح تقييمي'), 'unrated: ' + c.join('|'));
+      await H.shot(q, 'b9-5-unrated');
+      const e = await sheetOf(q, sara, 's9e');
+      assert(e.includes('امسح تقييمي'), 'rated: ' + e.join('|'));
+      await q.click('.sheet.sd-sheet [data-del]');
+      await q.waitForSelector('.sheet [data-yes]');
+      await q.click('.sheet [data-yes]');
+      await until(q, 'cleared', () => { const it = ((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).s9e; return it && !it.rating && it.status === 'read'; }, null, 15000);
+      const after = await sheetOf(q, sara, 's9e');
+      assert(!after.includes('شيله') && !after.includes('امسح تقييمي'), 'after clearing: ' + after.join('|'));
+      await closeSheets(q);
+      return `${c.join('|')} • ${after.join('|')}`;
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);
