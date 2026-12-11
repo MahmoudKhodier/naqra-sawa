@@ -587,19 +587,21 @@
   function proposalsBlock(first = false) {
     const list = [...S.proposals.values()].filter((p) => !p.chosen).sort((a, b) => !!b.ok - !!a.ok || votes(b) - votes(a) || String(a.at).localeCompare(String(b.at)));
     const admin = propAdmin();
+    // «في المقدمة» = the most-voted suggestion still waiting (accepted ones sort first and carry their own state)
+    const leadId = (list.find((p) => !p.ok) || {}).id;
     // outlined (no shadow: the book card is the page's raised one); with no suggestions it is one row, the
     // title and «اقترح»
     return `<section class="card sect props${list.length ? '' : ' none'}" id="props">
       <header><h2>${/* books-r4-8 (judges): «بعد كده» only once the circle has a book; English short enough to keep «+ Suggest» on
         its row */ first ? L('نقرأ إيه؟', 'What to read?', 'ماذا نقرأ؟') : L('نقرأ إيه بعد كده؟', 'What next?', 'ماذا نقرأ بعد ذلك؟')}</h2>${D.canWrite() ? `<button class="btn ghost sm" data-act="propose">${icon('plus')}${L('اقترح', 'Suggest')}</button>` : ''}</header>
-      ${list.length ? `<ul class="plist">${list.map((p, i) => {
+      ${list.length ? `<ul class="plist">${list.map((p) => {
         const mine = p.votes && p.votes[S.me];
         const n = votes(p);
         const acts = p.ok
           ? `<div class="pl-acts"><span class="pl-okt">${icon('check')}${L('اتقبل — مستني الملف', 'Accepted — waiting for the file', 'قُبل — بانتظار الملف')}</span>${V.propUpOk(p) ? `<button type="button" class="btn sm pl-up" data-act="prop-up" data-id="${esc(p.id)}">${icon('upload')}${L('ارفع الملف', 'Upload the file', 'ارفع الملف')}</button>` : ''}</div>`
           : admin ? `<div class="pl-acts"><button type="button" class="pill pl-ok" data-act="prop-ok" data-id="${esc(p.id)}">${icon('check')}${L('اقبله', 'Accept', 'اقبله')}</button><button type="button" class="pill pl-no" data-act="prop-no" data-id="${esc(p.id)}">${L('مش دلوقتي', 'Not now', 'ليس الآن')}</button></div>` : '';
         return `<li class="${p.ok ? 'pl-acc' : ''}">${V.coverOf ? V.coverOf(p, 'xs') : V.genCover(p.title, p.author, 'xs')}<div class="pl-t"><b dir="auto">${esc(p.title)}</b><small>${p.author ? `<span dir="auto">${esc(p.author)}</span> • ` : ''}${p.pages ? `${L.count(+p.pages, 'page')} • ` : ''}${L('اقتراح', 'by')} ${esc(D.name(p.by))}</small>${p.note ? `<p dir="auto">${esc(p.note)}</p>` : ''}</div>
-          <div class="pl-v">${i === 0 && n ? `<span class="lead-tag">${L('في المقدمة', 'Leading')}</span>` : ''}<button class="vote${mine ? ' on' : ''}" data-act="vote" data-id="${esc(p.id)}" ${D.canWrite() ? '' : 'disabled'}>${icon('vote')}<b>${L.num(n)}</b></button>
+          <div class="pl-v">${p.id === leadId && n ? `<span class="lead-tag">${L('في المقدمة', 'Leading')}</span>` : ''}<button class="vote${mine ? ' on' : ''}" data-act="vote" data-id="${esc(p.id)}" ${D.canWrite() ? '' : 'disabled'}>${icon('vote')}<b>${L.num(n)}</b></button>
           ${S.canEdit || p.by === S.me ? `<button class="ib sm" data-act="prop-menu" data-id="${esc(p.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button>` : ''}</div>${acts}</li>`;
       }).join('')}</ul>` : ''}
     </section>`;
