@@ -1364,6 +1364,26 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(q);
       return `${b.f} (+${b.r}) • ${b.lists} • ${b.pages}`;
     });
+    await step('B10-7: finishing a private book I have as «قريته ٢٠١٩» keeps 2019 as an earlier read', async () => {
+      await p.evaluate(async () => {
+        const { D, U, S } = window.A;
+        const t = new Date().toISOString();
+        await D.set(`data/users/${S.me}/my/books/my-b10`, { title: 'كتاب خاص ١٠', author: 'كاتب خاص', pages: 40, addedAt: U.nowIso(), status: 'reading' });
+        await D.set(`data/users/${S.me}/my/prog/my-b10`, { b: 'my-b10', u: S.me, finished: t, last: 40 });
+        await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, { pb10: { title: 'كتاب خاص ١٠', author: 'كاتب خاص', status: 'read', finished: '2019-03', at: t, updatedAt: t } }) }));
+      });
+      await until(p, 'the private book', () => window.A.S.myBooks.has('my-b10') && !!(window.A.S.myProg.get('my-b10') || {}).finished && window.A.V.shelfItems(window.A.S.me).some((x) => x.id === 'pb10'), null, 15000);
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.shelvePrivate('my-b10'));
+      await p.waitForSelector('.sheet [data-save]');
+      await p.click('.sheet [data-save]');
+      await until(p, 'finished again', () => (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).pb10 || {}).finished !== '2019-03', null, 15000);
+      const st = await stored(p, 'pb10');
+      const fin = await p.evaluate(() => window.A.U.isoKey(window.A.S.myProg.get('my-b10').finished).slice(0, 7));
+      assert(st.status === 'read' && st.finished === fin && (st.reads || []).map((r) => r.finished).join() === '2019-03', 'stored: ' + JSON.stringify(st));
+      await closeSheets(p);
+      return `${st.finished} (+2019-03)`;
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);

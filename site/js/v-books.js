@@ -3312,7 +3312,10 @@
           // B8-3: closes once saved; a failed save keeps the stars and the words
           // B8-4: the same book already on my shelf (finished again, or added by hand) is updated, never a second copy
           const ex = V.shelfItems(S.me).find((x) => !x.virtual && A.Imp.key(x.title, x.author) === A.Imp.key(b.title, b.author));
-          const ok = await V.sheetSave(e.target.closest('[data-save]'), api, () => (ex ? V.saveShelfItem(ex.id, Object.assign({ status: 'read', finished: fin }, rating ? { rating } : {}, review ? { review } : {})) : V.saveShelfItem(null, { title: b.title, author: b.author || '', status: 'read', rating, review, finished: fin, pages: b.pages, tags: [] })));
+          // notes63 B10-7: my copy read before, in another month, keeps that read (`reads`, as «قريته تاني» does)
+          const f0 = ex && ex.status === 'read' && /^\d{4}(-\d{2}(-\d{2})?)?$/.test(String(ex.finished || '')) ? String(ex.finished) : '';
+          const again = f0 && (f0.length === 4 ? f0 !== fin.slice(0, 4) : f0.slice(0, 7) !== fin) ? { reads: [...(ex.reads || []), { finished: f0 }] } : {};
+          const ok = await V.sheetSave(e.target.closest('[data-save]'), api, () => (ex ? V.saveShelfItem(ex.id, Object.assign({ status: 'read', finished: fin }, again, rating ? { rating } : {}, review ? { review } : {})) : V.saveShelfItem(null, { title: b.title, author: b.author || '', status: 'read', rating, review, finished: fin, pages: b.pages, tags: [] })));
           if (ok) D.saveProg(id, () => ({ shelved: U.nowIso() })).catch(() => {});
         });
       },
