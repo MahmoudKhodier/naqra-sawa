@@ -387,6 +387,72 @@ const heroBtn = (p) => p.evaluate(() => {
       return out.join(' | ');
     }, ['at2']);
 
+    // walks 60 (B1, C3): opening an earlier page moves nothing; pages skimmed past after one counted move nothing
+    const readOn = async (pg, s) => {
+      await until(p, s + ' s on p. ' + pg, ([pg, s]) => (window.A.R._state().dwell[pg] || 0) >= s, [pg, s], 30000);
+      await p.evaluate((n) => window.A.R.goTo(n), pg + 1);
+      await until(p, 'at ' + (pg + 1), (n) => window.A.R.current().page === n, pg + 1);
+    };
+    // (three pages: the place then sits after the end of portion 4, pp. 25–32, which «وقفت هنا» on 50 marked done; a
+    // place on that end has its own guard, markedEnd)
+    await step('Reading on from my place (pp. ' + (ctx.at2 || 30) + '–' + ((ctx.at2 || 30) + 2) + ' counted) leaves a place saved by itself past them', async () => {
+      const a = ctx.at2;
+      await p.evaluate(() => window.A.L.set('eg'));
+      await home(p);
+      await tapHero(p);
+      await opened(p, a);
+      await closeSheets(p);
+      await readOn(a, 5);
+      await readOn(a + 1, 5);
+      await readOn(a + 2, 5);
+      await T(2500);
+      await closeBook(p);
+      await until(p, 'last ' + (a + 2), ([b, n]) => (window.A.D.prog(b) || {}).last === n, [ctx.b, a + 2]);
+      await T(1000);
+      const sv = await onServer(env, ctx.b, ctx.me);
+      assert(sv.last === a + 2 && sv.place && !sv.place.manual && !sv.place.hand && sv.place.p === a + 3, 'server: ' + JSON.stringify(sv));
+      ctx.auto = sv.place.p;
+      return 'last ' + sv.last + ', place ' + JSON.stringify(sv.place);
+    }, ['at2']);
+
+    await step('B1: a page 2 before my place opened (a note, the notebook, the contents) and closed moves neither the place nor «كمّل»', async () => {
+      const pl = ctx.auto;
+      await p.evaluate(([b, n]) => window.A.R.open(b, { page: n }), [ctx.b, pl - 2]);
+      await opened(p, pl - 2);
+      const s = await p.evaluate(() => window.A.R._state());
+      assert(!s.browsing, 'within 2 pages it is not a look around: ' + JSON.stringify({ b: s.browsing, f: s.front }));
+      await T(3000);
+      await closeBook(p);
+      await T(1500);
+      const sv = await onServer(env, ctx.b, ctx.me);
+      assert(sv.place && sv.place.p === pl && sv.last === ctx.at2 + 2, 'moved back: ' + JSON.stringify(sv));
+      await home(p);
+      const hb = await heroBtn(p);
+      assert(hb.p === pl, 'Today: ' + JSON.stringify(hb));
+      ctx.open = hb.p;
+      return hb.t;
+    }, ['auto']);
+
+    await step('C3: one page counted, then pages skimmed past (2.5 s each): `last` and the place stop at the page read', async () => {
+      const pl = ctx.open;
+      await tapHero(p);
+      await opened(p, pl);
+      await closeSheets(p);
+      await readOn(pl, 5); // counts
+      for (let pg = pl + 1; pg < pl + 8; pg++) await readOn(pg, 2.5); // front follows, nothing counts
+      const s = await p.evaluate(() => window.A.R._state());
+      assert(s.front >= pl + 6 && s.reach === pl, 'skimmed: ' + JSON.stringify({ f: s.front, r: s.reach }));
+      await closeBook(p);
+      await T(1500);
+      const sv = await onServer(env, ctx.b, ctx.me);
+      assert(sv.last === pl, 'last skimmed on: ' + JSON.stringify(sv));
+      assert(sv.place && sv.place.p <= pl + 2, 'place skimmed on: ' + JSON.stringify(sv.place));
+      await home(p);
+      const hb = await heroBtn(p);
+      assert(hb.p >= pl && hb.p <= pl + 1, 'Today: ' + JSON.stringify(hb));
+      return 'last ' + sv.last + ', place ' + sv.place.p + ', ' + hb.t;
+    }, ['open']);
+
     if (p) {
       const errs = (p.__errors || []).filter((e) => !/favicon|ERR_ABORTED|404/.test(e));
       await step('No page errors', async () => assert(!errs.length, errs.slice(0, 5).join('\n')));

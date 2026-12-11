@@ -1198,6 +1198,66 @@ async function pickOpt(p, act, v) {
       return 'hint → sideways → released on close; once a day; Settings default applied';
     }, ['open']);
 
+    await step('First open (walks 60, B3): the size hint waits for the sideways offer, then for the «بتتصفّح» bar to go', async () => {
+      await closeSheets(p);
+      if (await p.evaluate(() => window.A.R.isOpen())) {
+        await showBars(p);
+        await p.click('.rd [data-act="close"]');
+        await T(700);
+        await closeSheets(p);
+      }
+      await p.evaluate(() => {
+        const A = window.A;
+        A.__realNative = A.P.native;
+        A.__realPlugin = A.P.plugin;
+        A.P.native = true;
+        const orig = A.__realPlugin;
+        const stub = { paint: async () => {}, fullscreen: async () => {}, orientation: async () => {} };
+        A.P.plugin = (n) => (n === 'SystemUi' ? stub : orig(n));
+        A.U.store.del('rdOrientAsked');
+        A.U.store.del('rdSizeHint');
+        A.U.store.set('rdOrientAsk', true);
+        A.U.store.set('rdOrient', 'auto');
+      });
+      const shown = (sel) => p.evaluate((sel) => { const e = document.querySelector(sel); return !!(e && !e.hidden && e.classList.contains('in')); }, sel);
+      try {
+        await p.evaluate((id) => window.A.R.open(id), ctx.book.id);
+        await p.waitForSelector('.rd-orient.in', { timeout: 5000 });
+        await T(2500); // past the hint's own 1.4 s
+        assert(!(await shown('#rd-szhint')), 'the size hint showed with the sideways offer');
+        await H.shot(p, 'r13b-offer-alone');
+        await p.click('.rd-orient [data-act="orient-x"]');
+        await p.waitForSelector('#rd-szhint.in', { timeout: 6000 });
+        assert(!(await shown('#rd-orient')), 'the offer came back with the hint');
+        await H.shot(p, 'r13c-size-hint-after');
+        await showBars(p);
+        await p.click('.rd [data-act="close"]');
+        await T(600);
+        await closeSheets(p);
+        // a look ahead on the first open: no hint over «ارجع لمكانك» until the bar goes
+        await p.evaluate(() => window.A.U.store.del('rdSizeHint'));
+        const far = await p.evaluate((id) => Math.min(window.A.S.books.get(id).pages, ((window.A.D.prog(id) || {}).last || 1) + 40), ctx.book.id);
+        await p.evaluate(([id, n]) => window.A.R.open(id, { page: n }), [ctx.book.id, far]);
+        await until(p, 'looking around', () => window.A.R.isOpen() && window.A.R._state().browsing, null, 8000);
+        await T(2500);
+        assert(!(await shown('#rd-szhint')), 'the size hint showed over the «بتتصفّح» bar');
+        await p.evaluate(() => document.querySelector('#rd-browse [data-act="browse-back"]').click());
+        await p.waitForSelector('#rd-szhint.in', { timeout: 6000 });
+        await showBars(p);
+        await p.click('.rd [data-act="close"]');
+        await T(500);
+        await closeSheets(p);
+      } finally {
+        await p.evaluate(() => {
+          const A = window.A;
+          A.P.native = A.__realNative;
+          A.P.plugin = A.__realPlugin;
+          A.U.store.set('rdSizeHint', true);
+        });
+      }
+      return 'offer alone → gone → the hint; a look ahead → back → the hint';
+    }, ['open']);
+
     await step('Settings for the «وقفت هنا» dots: how many, line colour, only with the bars, off', async () => {
       await closeSheets(p);
       if (await p.evaluate(() => window.A.R.isOpen())) {

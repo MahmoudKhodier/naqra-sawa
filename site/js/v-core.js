@@ -552,8 +552,23 @@
 
   /* «صفحتك بقت هنا ↑»: once per phone (`meHint`), a small tip under my picture saying «أنا» moved there from the tab
      bar. It waits for a calm screen (not «أنا», no sheet, no reader), never takes a tap (pointer-events: none), and goes
-     at the first touch, key, scroll, resize or another screen, or after 7 s. */
+     at the first touch, key, scroll, resize or another screen, or after 7 s. On a phone that never had the old tab it
+     says «صفحتك هنا ↑» (walks 60, C4): see `meTab`. It sits under Today's date line when it would cover it. */
   let hintT = 0, hintBye = null, hintRoute = '';
+  /* Did this phone know «أنا» in the tab bar? Every earlier build keeps the circles list once signed in
+     (`circles:<uid>`, auth.js), and sign-out clears it: a phone that has one ran the app before this build. Decided once,
+     at the first start of this build (before auth writes the list again), and kept (`meTab`: 'old' | 'new'), so a
+     reload during sign-in or a later start never turns a new phone into an old one. */
+  const meTab = (() => {
+    const v = U.store.get('meTab', null);
+    if (v === 'old' || v === 'new') return v;
+    let old = false;
+    try {
+      old = Object.keys(localStorage).some((k) => k.startsWith('qs:circles:'));
+    } catch (e) {}
+    U.store.set('meTab', old ? 'old' : 'new');
+    return old ? 'old' : 'new';
+  })();
   function meHint(hudEl) {
     if (hintBye && V.state.route !== hintRoute) hintBye(); // another screen (also one opened without a touch)
     if (hintT || U.store.get('meHint', false)) return;
@@ -566,7 +581,7 @@
       const tip = document.createElement('div');
       tip.className = 'me-hint';
       tip.setAttribute('role', 'status');
-      tip.textContent = L('صفحتك بقت هنا ↑', 'Your page is here now ↑', 'صفحتك أصبحت هنا ↑');
+      tip.textContent = meTab === 'old' ? L('صفحتك بقت هنا ↑', 'Your page is here now ↑', 'صفحتك أصبحت هنا ↑') : L('صفحتك هنا ↑', 'Your page is here ↑', 'صفحتك هنا ↑');
       // fixed under the picture (the top bar re-draws and, on phones, scrolls away; a scroll takes the tip with it)
       const pr = pic.getBoundingClientRect();
       const rtl = document.documentElement.dir === 'rtl';
@@ -574,6 +589,14 @@
       tip.style.insetInlineStart = `${Math.max(8, Math.round(rtl ? innerWidth - pr.right : pr.left))}px`;
       tip.style.setProperty('--hx', `${Math.round(pr.width / 2)}px`);
       document.body.appendChild(tip);
+      // never over Today's date line (its words, the day-off chip): under it then
+      const date = document.querySelector('#screen .home-date');
+      if (date) {
+        const rg = document.createRange();
+        rg.selectNodeContents(date);
+        const d = rg.getBoundingClientRect(), t = tip.getBoundingClientRect();
+        if (d.height && d.bottom > t.top && d.top < t.bottom && d.left < t.right && d.right > t.left) tip.style.top = `${Math.round(d.bottom + 10)}px`;
+      }
       requestAnimationFrame(() => tip.classList.add('in'));
       const bye = () => {
         hintBye = null;
@@ -1004,7 +1027,7 @@
   /* ---------- celebrations derived from data changes ---------- */
   let celebBase = null;
   /* A tick for each quest (round 43): a slim toast when one of today's quests goes from not done to done here,
-     «✓ مهمة: … — فاضل ٢ للصندوق». The baseline is taken in this session only once everything a quest is counted
+     «✓ مهمة: …» with «فاضل ٢ للصندوق» under it. The baseline is taken in this session only once everything a quest is counted
      from has come and the first refresh from the server is in (D.fresh), so nothing toasts on load or for quests
      done before the app opened (on another phone too). The last of the three gets the «all three» toast instead;
      the bonus done after the chest was opened gets «+٢٠ XP مكافأة» (once a day). */
@@ -1032,7 +1055,7 @@
       // the same quest as before (a swap or a replacement is a new one), and it just got done
       if (!x.done || prev.done[i] || prev.keys[i] !== cur.keys[i]) return;
       if (x.bonus) {
-        if (!opened) return void U.toast(`${icon('check')}<span class="qt"><b>${L('مهمة إضافية:', 'Bonus quest:', 'مهمة إضافية:')}</b> <span class="qt-x">${(x.words || G.questText(x))}</span></span>`, 'badge qtick');
+        if (!opened) return void U.toast(`${icon('check')}<span class="qt"><span class="qt-m"><b>${L('مهمة إضافية:', 'Bonus quest:', 'مهمة إضافية:')}</b> <span class="qt-x">${(x.words || G.questText(x))}</span></span></span>`, 'badge qtick');
         // the chest already showed its lines: the bonus's XP gets its own small toast, once a day
         const k = 'bonusSeen:' + S.me;
         if (U.store.get(k, '') === day) return;
@@ -1042,7 +1065,7 @@
       }
       if (!left) return; // the last one: «مهام النهارده خلصت» says it
       U.chime('soft');
-      U.toast(`${icon('check')}<span class="qt"><b>${L('مهمة:', 'Quest:', 'مهمة:')}</b> <span class="qt-x">${(x.words || G.questText(x))}</span> <span class="qt-l">— ${questLeft(left)}</span></span>`, 'badge qtick');
+      U.toast(`${icon('check')}<span class="qt"><span class="qt-m"><b>${L('مهمة:', 'Quest:', 'مهمة:')}</b> <span class="qt-x">${(x.words || G.questText(x))}</span></span> <span class="qt-l">${questLeft(left)}</span></span>`, 'badge qtick');
     });
   }
   V.celebrate = () => {

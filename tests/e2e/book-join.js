@@ -679,6 +679,37 @@ const homeOn = async (p, id, cid) => {
       return 'seen ' + JSON.stringify(row.seen);
     });
 
+    await step('9d. Back after leaving, with pages read: no first-time welcome, «رجعت تاني! كمّل من ص N» and «يلا» opens there (walks 60, C2)', async () => {
+      // سارة reads B2 «على مهلي» (step 4): pages 1–5 read, then she leaves it
+      await b.evaluate(async (id) => {
+        const { D, U } = window.A;
+        await D.saveProg(id, (c) => ({ seen: U.rangesAdd(c.seen, [1, 2, 3, 4, 5]), last: 5 }));
+      }, B2);
+      const from0 = await b.evaluate((id) => JSON.stringify((window.A.D.prog(id) || {}).from || null), B2);
+      await b.evaluate((id) => window.A.V.leaveBook(id), B2);
+      await until(b, 'left', (id) => (window.A.D.prog(id) || {}).in === 0, B2);
+      await go(b, 'book-' + B2, '#screen .bp-card');
+      await b.click('.bp-join');
+      await until(b, 'back in', (id) => typeof (window.A.D.prog(id) || {}).in === 'string', B2);
+      await b.waitForSelector('#toasts .toast .rj-go', { state: 'visible', timeout: 8000 });
+      await T(400);
+      const r = await b.evaluate((id) => {
+        const { G, S, D } = window.A;
+        const bk = S.books.get(id);
+        const t = [...document.querySelectorAll('#toasts .toast')].find((x) => x.querySelector('.rj-go'));
+        return { sheet: !!document.querySelector('.sheet.wsheet-s'), t: t.textContent, p: +t.querySelector('.rj-go').dataset.p, want: G.openFor(bk, { w: G.myCurrent(bk) }).p, from: JSON.stringify(D.prog(id).from || null), left: G.leftOf(D.prog(id)).length };
+      }, B2);
+      assert(!r.sheet, 'the first-time welcome showed again');
+      assert(/رجعت تاني!\s*كمّل من ص/.test(r.t) /* one sentence a line (V.splitLines) */ && r.p === r.want && r.p >= 5, 'toast: ' + JSON.stringify(r));
+      assert(r.from === from0 && r.left >= 1, 'from or left changed: ' + JSON.stringify(r) + ' was ' + from0);
+      await pic(b, '9d-sara-back-again');
+      await b.click('#toasts .toast .rj-go');
+      await until(b, 'the reader at ' + r.p, (n) => window.A.R.isOpen() && window.A.R.current().page === n, r.p, 20000);
+      await b.evaluate(() => window.A.R.close());
+      await until(b, 'closed', () => !window.A.R.isOpen());
+      return r.t.trim();
+    });
+
     await step('10. No console errors', async () => {
       const errs = [...(a.__errors || []), ...(b.__errors || []), ...(c.__errors || [])].filter((e) => !/favicon|fonts|404/.test(e));
       assert(!errs.length, errs.slice(0, 4).join(' | '));

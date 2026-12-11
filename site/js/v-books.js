@@ -1029,9 +1029,11 @@
   /* A portion's day beside its pages, said once: done / its day is today or tomorrow / late by N / «لحد …» for a
      long one under way / the day(s) of one to come (a done one's day is in the calendar and the list).
      c53-P10: the same pill as the page's portion row (gold now, red late, green done, neutral to come). */
-  const wsWhen = (w, st, done) => {
+  const wsWhen = (w, st, done, ahead) => {
     const [k, t] = done ? ['done', L('خلّصته ✓', 'Done ✓', 'أنهيته ✓')]
       : st === 'pre' || st === 'skip' ? [st, G.preText(st)]
+      // «على مهلي», a portion past mine I haven't read in: the circle's day, not mine (walks 60, C5: no «النهارده»)
+      : ahead ? ['soon', L('ورد الحلقة', "The circle's portion", 'ورد الحلقة')]
       : st === 'soon' && w.due < U.today() ? ['soon', L('على مهلك', 'At your pace', 'على مهلك')] // «على مهلي»: its day has gone by, never late
       : st === 'soon' ? ['soon', `${L.dayShort(w.start)}${w.due !== w.start ? ' – ' + L.dayShort(w.due) : ''}`]
       : st === 'late' ? [st, L('متأخر', 'Late', 'متأخر')] // one meaning of «متأخر» (owner, 2026-12-08): no count of days
@@ -1070,14 +1072,19 @@
     const seenO = G.readIn(b, prog, w.from, w.to, 'said'); // «مقرتش فيه؟» takes pages read outside the app off too (round 44)
     const uncount = !done && seenO && D.canWrite() ? `<button class="ws-edit" data-act="wird-uncount" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('refresh')}<span>${L(`مقرتش فيه؟ شيل صفحاته (${L.num(seenO)})`, `Didn't read it? Uncount its pages (${seenO})`, `لم تقرأ فيه؟ أزل صفحاته (${L.num(seenO)})`)}</span></button>` : '';
     const tools = V.canPlan(b) ? planTools(b, w) : '';
+    // «على مهلي» (from.k 'slow'), the portion due now, past my own and with nothing read in it (the circle's
+    // portion seen by a late joiner on portion 1; owner, 2026-12-11 «اوك»): no «النهارده», and its read button is a
+    // plain one (the main button belongs to my own portion); «خلّصته» stays, it is mine to use. My own is unchanged
+    const mine = !done && G.startOf(b).k === 'slow' ? G.myCurrent(b) : null;
+    const ahead = !!(mine && mine.id !== w.id && G.wirds(b).indexOf(mine) < G.wirds(b).indexOf(w) && !seen && st === 'now');
     // c53-P10: the head is one row: which portion, its pages and its day (the page's pill)
     V.sheet({
       cls: 'ws-s',
-      title: `<span class="ws-hn">${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}</span> <span class="ws-pp">${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}</span> ${wsWhen(w, st, done)}`,
+      title: `<span class="ws-hn">${L(`الورد ${L.num(w.n)}`, `Portion ${w.n}`)}</span> <span class="ws-pp">${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}</span> ${wsWhen(w, st, done, ahead)}`,
       html: `<div class="wsheet">
         <div class="ws-prog">${V.bar(seen / total, done ? 'jade' : 'lapis')}<small class="pcs">${progT}</small></div>
         <div class="ws-acts">
-          <button class="btn big ws-read" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}"${done ? '' : ' data-wird="1"'} data-close>${icon('play', 'flip-rtl')}${startAt !== w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('اقرأ الورد', 'Read it')}</button>
+          <button class="btn big${ahead ? ' ghost' : ''} ws-read" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}"${done ? '' : ' data-wird="1"'} data-close>${icon('play', 'flip-rtl')}${startAt !== w.from ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('اقرأ الورد', 'Read it')}</button>
           <div class="row-btns two">
           ${D.canWrite() ? (done ? `<button class="btn ghost" data-act="unmark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('close')}${L('شيل علامة خلّصته', 'Unmark done', 'إلغاء علامة الإنهاء')}</button>` : `<button class="btn jade" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(w.id)}" data-close>${icon('check')}${L('خلّصته', 'Done', 'أنهيته')}</button>`) : ''}
           <button class="btn ghost" data-act="majlis" data-b="${esc(b.id)}" data-ch="${esc(w.id)}" data-close>${icon('chat')}${L('مجلس الورد', 'Majlis')}${talk ? ` <i class="ws-n">${L.num(talk)}</i>` : ''}</button>
