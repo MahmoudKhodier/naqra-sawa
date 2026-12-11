@@ -249,6 +249,12 @@
       .sort((a, b) => String(a.at).localeCompare(String(b.at)));
   V.noteReplies = replies;
   V.likeCount = likeCount;
+  /* «سؤالي اتحل» (notes63 B5-2): the author of a question marks one reply as its answer, `ans = <reply id>` on the
+     note (the notes guard lets only the author change it). The answer = that reply while it is there; else none. */
+  V.qAns = (n) => (n && n.kind === 'q' && n.ans && replies(n).some((r) => r.id === n.ans) ? n.ans : '');
+  // the kind filter's «لسه مستنية إجابة» (the book's notes and the news, when «سؤال» is the kind picked)
+  V.qOpenPill = (on, attrs) =>
+    `<button type="button" class="pill ghost fbar-pick q-open${on ? ' set' : ''}" ${attrs} aria-pressed="${!!on}">${icon(on ? 'check' : 'clock')}<span>${L('لسه مستنية إجابة', 'Still unanswered', 'ما زالت بلا إجابة')}</span></button>`;
 
   /* Replies kept from a backup (only mine to see): in a note brought in (`arch`), or for a note of mine put back
      in the circle, in my own notes ({kind: 'arch', of: <note id>, arch}). arch = [{n: name, t: text, at}] */
@@ -287,7 +293,10 @@
     const body = (n) => {
       if (!n) return V.empty(L('الملاحظة دي اتمسحت', 'This note was deleted', 'تم حذف هذه الملاحظة'), '');
       const mine = n.by === S.me && !n.from;
-      const rs = replies(n);
+      // «سؤالي اتحل»: the answer first, marked; the question's author marks one (or takes the mark off)
+      const ansId = V.qAns(n);
+      const rs = ansId ? replies(n).sort((a, c) => (c.id === ansId) - (a.id === ansId)) : replies(n);
+      const canAns = n.kind === 'q' && mine && !n.my && !n.priv && D.canWrite();
       const arch = archOf(n);
       // the page is said once: by «افتح ص N» when that button shows (a book of the circle or mine), else here
       const where = n.page && n.kind !== 'take' && !book ? `${L('ص', 'p.')} ${L.num(n.page)}` : n.loc ? `${L('مكان', 'Loc.', 'موضع')} ${esc(L.num(String(n.loc)))}` : '';
@@ -317,8 +326,8 @@
           </div>
           ${more.trim() ? `<div class="nt-more${moreOpen ? '' : ' shut'}">${more}</div>` : ''}
         </div>
-        ${arch.length ? `<div class="replies arch"><p class="arch-h">${icon('lock')}<span>${L('ردود اتحفظت معاها (ليك بس)', 'Replies kept with it (only you)', 'ردود حُفظت معها (لك وحدك)')}</span></p>${arch.map((r) => `<div class="rep">${D.authorAvatar({ from: r.n || '؟' }, 'sm')}<div class="rep-b"><b>${esc(r.n || '')}</b><small>${L.ago(r.at)}</small><p dir="auto">${esc(r.t || '')}</p></div></div>`).join('')}</div>` : ''}
-        ${!n.priv ? `<div class="replies" id="nt-replies" data-keep-scroll="top">${rs.length ? rs.map((r) => `<div class="rep" data-rid="${esc(r.id)}">${D.avatar(r.by, 'sm')}<div class="rep-b"><div class="rep-h"><b>${esc(D.name(r.by))}</b><small>${L.ago(r.at)} ${V.editedTag(r)}</small>${r.by === S.me ? `<span class="rep-acts"><button class="ib sm" data-editrep="${esc(r.id)}" aria-label="${L('عدّل', 'Edit')}">${icon('edit')}</button><button class="ib sm del" data-delrep="${esc(r.id)}" aria-label="${L('امسح', 'Delete', 'احذف')}">${icon('trash')}</button></span>` : ''}</div><p dir="auto">${esc(r.text)}</p>${V.rxPill ? V.rxPill('rep', `${n.id}|${r.id}`, { cls: 'sm' }) : ''}</div></div>`).join('') : `<p class="muted sm">${L('لسه مفيش ردود', 'No replies yet', 'لا ردود بعد')}</p>`}</div>
+        ${arch.length ? `<div class="replies arch"><p class="arch-h">${icon('lock')}<span>${L('ردود اتحفظت معاها (ليك بس)', 'Replies kept with it (only you)', 'ردود حُفظت معها (لك وحدك)')}</span></p>${arch.map((r) => `<div class="rep${r.a ? ' ans' : ''}">${D.authorAvatar({ from: r.n || '؟' }, 'sm')}<div class="rep-b"><b>${esc(r.n || '')}</b><small>${L.ago(r.at)}</small>${r.a ? `<span class="rep-ans">${icon('check')}${L('الإجابة', 'The answer', 'الإجابة')}</span>` : ''}<p dir="auto">${esc(r.t || '')}</p></div></div>`).join('')}</div>` : ''}
+        ${!n.priv ? `<div class="replies" id="nt-replies" data-keep-scroll="top">${rs.length ? rs.map((r) => `<div class="rep${r.id === ansId ? ' ans' : ''}" data-rid="${esc(r.id)}">${D.avatar(r.by, 'sm')}<div class="rep-b"><div class="rep-h"><b>${esc(D.name(r.by))}</b><small>${L.ago(r.at)} ${V.editedTag(r)}</small>${r.id === ansId ? `<span class="rep-ans">${icon('check')}${L('الإجابة', 'The answer', 'الإجابة')}</span>` : ''}${r.by === S.me ? `<span class="rep-acts"><button class="ib sm" data-editrep="${esc(r.id)}" aria-label="${L('عدّل', 'Edit')}">${icon('edit')}</button><button class="ib sm del" data-delrep="${esc(r.id)}" aria-label="${L('امسح', 'Delete', 'احذف')}">${icon('trash')}</button></span>` : ''}</div><p dir="auto">${esc(r.text)}</p>${V.rxPill ? V.rxPill('rep', `${n.id}|${r.id}`, { cls: 'sm' }) : ''}${canAns ? `<button type="button" class="lnk rep-mark" data-ans="${r.id === ansId ? '' : esc(r.id)}">${r.id === ansId ? L('شيل علامة الإجابة', 'Unmark the answer', 'أزل علامة الإجابة') : `${icon('check')}${L('دي الإجابة', 'This is the answer', 'هذه هي الإجابة')}`}</button>` : ''}</div></div>`).join('') : `<p class="muted sm">${L('لسه مفيش ردود', 'No replies yet', 'لا ردود بعد')}</p>`}</div>
         ${D.canWrite() ? `<form class="composer" data-reply><textarea id="nt-reply-${esc(n.id)}" rows="1" dir="auto" maxlength="${U.MAX.reply}" placeholder="${L('اكتب ردك…', 'Write a reply…')}"></textarea><button class="btn icon-only" aria-label="${L('ابعت', 'Send', 'أرسل')}">${icon('send', 'flip-rtl')}</button></form>` : ''}` : ''}
       </div>`;
     };
@@ -382,6 +391,13 @@
             api.close();
             await D.del(D.myNotePath(n.id));
             return U.toast(L('اتمسحت', 'Deleted', 'حُذفت'));
+          }
+          // «دي الإجابة» / «شيل علامة الإجابة» (only the question's author sees them; the guard keeps `ans` theirs)
+          const ansB = q('[data-ans]');
+          if (ansB) {
+            const rid = ansB.dataset.ans || null;
+            await D.update(`notes/${n.id}`, { ans: rid });
+            return U.toast(rid ? L('✓ اتحلّت', '✓ Answered', '✓ حُلّت') : L('شِلت علامة الإجابة', 'Answer unmarked', 'أُزيلت علامة الإجابة'));
           }
           const hit = { like: q('[data-like]'), gopage: q('[data-gopage]'), unmove: q('[data-unmove]'), hideme: q('[data-hideme]'), editnote: q('[data-editnote]'), editrep: q('[data-editrep]'), delrep: q('[data-delrep]') };
           if (hit.like) return V.like(n.id);
@@ -637,6 +653,7 @@
       <footer class="nc-acts">
         ${V.rxPill ? V.rxPill('note', n.id) : ''}
         <button class="pill nc-reply icon-n" data-act="open-note" data-nid="${esc(n.id)}" aria-label="${rc ? L.count(rc, 'reply') : L('ردّ', 'Reply', 'ردّ')}">${icon('chat')}${rc ? `<span>${L.num(rc)}</span>` : ''}</button>
+        ${V.qAns(n) ? `<span class="nc-ans">${icon('check')}${L('اتحلّت', 'Answered', 'حُلّت')}</span>` : ''}
         <span class="nc-gap"></span>
         <span class="nc-end">${n.page && book && !isTake ? `<button class="pill ghost icon nc-page" data-act="note-page" data-nid="${esc(n.id)}" aria-label="${L(`روح لمكانها في ص ${L.num(n.page)}`, `Go to it on p. ${n.page}`, `اذهب إلى مكانها في ص ${L.num(n.page)}`)}" title="${L(`مكانها في الكتاب • ص ${L.num(n.page)}`, `Where it is in the book • p. ${n.page}`, `مكانها في الكتاب • ص ${L.num(n.page)}`)}">${icon('pin')}</button>` : ''}${(n.text || n.crop) && n.kind !== 'q' && V.storySheet ? `<button class="pill ghost icon" data-act="note-share" data-nid="${esc(n.id)}" aria-label="${L('شارك كصورة', 'Share as picture', 'شارك كصورة')}" title="${L('شارك كصورة', 'Share as picture', 'شارك كصورة')}">${icon('share')}</button>` : ''}${n.by === S.me && D.canWrite() ? `<button class="pill ghost icon" data-act="note-edit" data-nid="${esc(n.id)}" aria-label="${L('عدّل', 'Edit')}" title="${L('عدّل', 'Edit')}">${icon('edit')}</button>` : ''}</span>
       </footer>

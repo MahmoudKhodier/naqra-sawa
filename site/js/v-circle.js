@@ -78,7 +78,7 @@
      Search, a kind and a person narrow it down, in the filter bar the book's notes have (V.filterBar; owner, round 3:
      it was folded behind «دوّر وفلتر»). Highlights in a row from the same person in the same book
      fold into one card. «خلّص الورد» and the like are two calm lines: who and what, then the book and when. */
-  const newsF = { q: '', k: '', u: '', n: 20 };
+  const newsF = { q: '', k: '', u: '', n: 20, open: false }; // open: «لسه مستنية إجابة» with «سؤال» (notes63 B5-2)
   /* The kind filter: the note kinds as on the book's notes and in the notebook (V.kindChips: same names, order,
      counts), then the news' own two: portions (finished portions and books, plan changes, days off) and books. */
   const newsKindOf = (x) => (x.kind === 'hls' ? 'hl' : x.kind === 'note' ? (x.n.kind ? V.kindOf(x.n) : 'hl') : x.kind === 'ink' ? 'ink' : x.kind === 'pics' ? 'pic' : x.kind === 'shelf' || x.kind === 'newbook' ? 'books' : 'wird');
@@ -161,7 +161,7 @@
   function newsList() {
     const q = newsF.q.trim().toLowerCase();
     const all = newsItems();
-    const list = all.filter((x) => (!newsF.k || newsKindOf(x) === newsF.k) && (!newsF.u || x.u === newsF.u) && (!q || newsText(x).includes(q)));
+    const list = all.filter((x) => (!newsF.k || newsKindOf(x) === newsF.k) && (!newsF.u || x.u === newsF.u) && (!q || newsText(x).includes(q)) && !(newsF.open && newsF.k === 'q' && x.n && V.qAns(x.n)));
     const top = list.slice(0, newsF.n);
     if (!top.length) return all.length ? `<p class="feed-none muted">${L('مفيش أخبار بالشكل ده', 'Nothing matches', 'لا أخبار مطابقة')}</p>` : '';
     // activity lines in a row (portions done, books, days off) share one quiet card, so notes stand out between them
@@ -195,7 +195,7 @@
       : '';
     const q = V.fbarQ({ id: 'news-q', value: newsF.q, ph: L('دوّر في الأخبار', 'Search the news', 'ابحث في الأخبار') });
     return `<section class="feed" aria-label="${L('آخر الأخبار', 'Latest', 'آخر الأخبار')}">
-      ${V.filterBar({ cls: 'news-bar', q, add: who, chips: newsChips() })}
+      ${V.filterBar({ cls: 'news-bar', q, add: who, chips: newsChips(), pills: [newsF.k === 'q' && V.qOpenPill ? V.qOpenPill(newsF.open, 'data-act="news-qopen"') : ''] })}
       <div id="news-list">${body}</div></section>`;
   }
   /* The circle's chat: the messages take the room left above the bottom tabs, so the box to write in is in view
@@ -283,6 +283,7 @@
   });
   addEventListener('resize', fitChat);
   V.actions['news-k'] = (a) => ((newsF.k = a.dataset.k), (newsF.n = 20), V.render());
+  V.actions['news-qopen'] = () => ((newsF.open = !newsF.open), (newsF.n = 20), V.render());
   // «كل الناس ⌄»: everyone, then each member (face and name), the chosen one ✓ (data-v = the member's id)
   V.actions['news-who'] = () => {
     const pick = (u) => () => ((newsF.u = u), (newsF.n = 20), V.render());

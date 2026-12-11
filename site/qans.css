@@ -1,0 +1,15 @@
+/* «سؤالي اتحل» (notes63 B5-2, v-notes.js V.qAns): a question's answer. Tonal green = «done» (design system); edged
+   pills with the lip (owner's taste). */
+/* the card: ✓ «اتحلّت» beside the replies' pill */
+.nc-ans { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--jade) 45%, transparent); border-radius: 999px; background: var(--jade-s); color: var(--jade-t); font-size: var(--fs-cap); font-weight: 700; box-shadow: var(--lip); white-space: nowrap; }
+.nc-ans .ic { width: 14px; height: 14px; flex: none; }
+/* the sheet: the marked reply first, a green edge and its label */
+.rep.ans .rep-b { border-color: color-mix(in srgb, var(--jade) 55%, transparent); background: color-mix(in srgb, var(--bg2) 70%, var(--jade-s)); }
+.rep-ans { display: inline-flex; align-items: center; gap: 3px; flex: none; min-height: 24px; padding: 0 8px; border: 1px solid color-mix(in srgb, var(--jade) 45%, transparent); border-radius: 999px; background: var(--jade-s); color: var(--jade-t); font-size: var(--fs-cap); font-weight: 700; }
+.rep-ans .ic { width: 12px; height: 12px; }
+/* «دي الإجابة» / «شيل علامة الإجابة»: a quiet link under the reply, 44px to the finger */
+.rep-mark { position: relative; display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; color: var(--jade-t); font-size: var(--fs-sm); font-weight: 600; }
+.rep.ans .rep-mark { color: var(--ink3); }
+.rep-mark .ic { width: 14px; height: 14px; }
+.rep-mark::after { content: ''; position: absolute; inset: -12px -6px; }
+.rep-b .rep-mark { display: flex; width: fit-content; }

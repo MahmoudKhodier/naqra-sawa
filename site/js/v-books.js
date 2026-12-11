@@ -1539,9 +1539,11 @@
     if (q) list = list.filter((n) => arNorm(D.name(n.by) || '').includes(q) || (!V.isSpoiler(n) && arNorm(n.text || '').includes(q)));
     const pool = list;
     if (f !== 'all') list = list.filter((n) => V.kindOf(n) === f);
+    const open = f === 'q' && !!opts.nu; // «لسه مستنية إجابة» (notes63 B5-2)
+    if (open) list = list.filter((n) => !V.qAns(n));
     const sort = opts.ns || 'page';
     list.sort((x, y) => (sort === 'page' ? x.page - y.page || String(x.at).localeCompare(String(y.at)) : String(y.at).localeCompare(String(x.at))));
-    return { f, q, any, chs, ch, pool, list, sort };
+    return { f, q, any, chs, ch, pool, list, sort, open };
   };
   // the kind filter (same names, order and counts as the notebook and the news)
   const notesKinds = (b, o) => V.kindChips({ list: o.pool, cur: o.f, act: 'notes-f', attr: 'data-f', all: 'all', b: b.id, cls: 'notes-k' });
@@ -1565,7 +1567,8 @@
     const sortPill = V.pickPill({ act: 'notes-s', attrs: ` data-b="${esc(b.id)}"`, cls: 'notes-sort notes-pick', ic: icon(o.sort === 'page' ? 'list' : 'clock'), t: o.sort === 'page' ? L('بالصفحة', 'By page') : L('الأحدث', 'Newest') });
     const ph = L('دوّر في الملاحظات', 'Search the notes', 'ابحث في الملاحظات');
     const q = V.fbarQ({ cls: 'notes-q', attrs: ` data-b="${esc(b.id)}"`, value: opts.nq || '', ph });
-    return `${V.filterBar({ cls: 'notes-bar', subCls: 'notes-sub', q, chips: notesKinds(b, o), pills: [chPill, sortPill] })}
+    const qPill = o.f === 'q' && V.qOpenPill ? V.qOpenPill(o.open, `data-act="notes-qopen" data-b="${esc(b.id)}"`) : '';
+    return `${V.filterBar({ cls: 'notes-bar', subCls: 'notes-sub', q, chips: notesKinds(b, o), pills: [chPill, qPill, sortPill] })}
       <div class="notes-list">${notesList(o)}</div>`;
   }
   // typing in the notes' search redraws only the list and the kind chips' counts, so the keyboard stays up
@@ -1587,6 +1590,7 @@
     else V.go('book-' + b, V.state.opts);
   };
   V.actions['notes-f'] = (a) => notesOpts(a.dataset.b, { nf: a.dataset.f });
+  V.actions['notes-qopen'] = (a) => notesOpts(a.dataset.b, { nu: V.state.opts.nu ? '' : 1 });
   // c53-N6: the order is a choice of two, like the chapter: «بالصفحة» or «الأحدث», the current one ✓
   V.actions['notes-s'] = (a) => {
     const b = a.dataset.b;
