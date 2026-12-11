@@ -463,6 +463,45 @@ async function pic(p, name, sel) {
       await pic(a, 'second-tab');
     });
 
+    await step('owner2-cards: every book\'s card has one skeleton — the button, «خلّصته / مستعجل؟» and the bar sit at the same place with the catch-up line, the catch-up row or neither; those go in one slot under the bar', async () => {
+      const at = async (id) => {
+        await home(a);
+        await a.click(`.hb-tab[data-b="${id}"]`);
+        await until(a, 'card switched', (id) => !!document.querySelector(`.hb-tab.on[data-b="${id}"]`), id);
+        await T(300);
+        return a.evaluate(() => {
+          const h = document.querySelector('.hb-deck > .hero');
+          const top = h.getBoundingClientRect().top;
+          const y = (sel) => { const e = h.querySelector(sel); return e ? Math.round(e.getBoundingClientRect().top - top) : null; };
+          const bar = h.querySelector(':scope > .wbar');
+          const notes = [...h.querySelectorAll(':scope > .hero-note, :scope > .cu-row')];
+          return {
+            btn: y('.hero-acts .btn'), more: y('.hero-more'), bar: y(':scope > .wbar'), cover: Math.round(h.querySelector('.hero-cover').getBoundingClientRect().height),
+            slow: !!h.querySelector('.hi-slow'), row: !!h.querySelector('.cu-row'), meta: !!h.querySelector('.hi-meta'),
+            under: !!bar && notes.every((n) => n.getBoundingClientRect().top >= bar.getBoundingClientRect().bottom - 1 && n.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_PRECEDING),
+            look: notes.map((n) => { const c = getComputedStyle(n); return [Math.round(n.getBoundingClientRect().height) >= 44, c.borderTopWidth, c.borderRadius].join(); }),
+          };
+        });
+      };
+      const row = await at(B1); // behind: the catch-up row
+      const plain = await at(B2); // on time: nothing
+      // the same late book read «على مهلي»: the line «لو قريت … هتلحقهم …» in place of the row
+      await a.evaluate((id) => window.A.D.saveProg(id, { from: { k: 'slow', at: new Date().toISOString() } }), B1);
+      await until(a, 'slow saved', (id) => ((window.A.D.prog(id) || {}).from || {}).k === 'slow', B1);
+      const slow = await at(B1);
+      await pic(a, 'cards-slow', '.hb-deck > .hero');
+      await a.evaluate((id) => window.A.D.saveProg(id, { from: null }), B1);
+      await until(a, 'slow taken back', (id) => !(window.A.D.prog(id) || {}).from, B1);
+      await at(B2); // the steps after this one start on the second book, as the step before left it
+      const out = JSON.stringify({ row, plain, slow });
+      assert(row.row && !row.slow && slow.slow && !slow.row && !plain.row && !plain.slow, 'states: ' + out);
+      assert(!row.meta && !slow.meta && !plain.meta, 'the old slot between the cover and the button is back: ' + out);
+      for (const k of ['btn', 'more', 'bar', 'cover']) assert(row[k] === plain[k] && slow[k] === plain[k], `${k} moves between books: ` + out);
+      assert(row.under && slow.under, 'the line or the row is not under the bar: ' + out);
+      assert(slow.look[0] === row.look[0] && /^true,1px,/.test(slow.look[0]), 'the line and the row look different: ' + out);
+      return out;
+    });
+
     await step('A sideways pull on the card switches books (RTL: right = next), no wrap, guards (edge, vertical, a button, the race card), English reverses', async () => {
       const cdp = await a.context().newCDPSession(a);
       const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });

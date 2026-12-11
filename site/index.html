@@ -547,12 +547,7 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .upd-prog small { color: var(--ink2); font-variant-numeric: tabular-nums; }
 .upd-prog .bar { flex: none; width: 100%; }
 .hero { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
-.hi-meta { display: flex; flex-direction: column; gap: 4px; }
-.hi-meta > p { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: var(--fs-sm); line-height: 1.6; color: var(--ink2); }
-.hi-meta > p > .ic { width: 16px; height: 16px; flex: none; margin-top: 3px; color: var(--ink3); }
-.hi-meta .due { font-weight: 700; }
 .hi-dot { color: var(--ink3); }
-.hi-meta .hi-gap { font-weight: 700; }
 .hero.wcard::after { display: none; }
 .hero-top { display: flex; gap: 14px; align-items: stretch; }
 .hero-cover { flex: none; border-radius: 4px 10px 10px 4px; }
@@ -657,10 +652,9 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .hero-more .hero-quick { margin: 0; min-height: 44px; text-decoration: none; color: var(--ink2); font-weight: 600; }
 .hero-more .hero-quick .ic { color: var(--lapis); }
 .hero-more .hero-quick:only-child { margin: 0 auto; }
-.hi-meta .hi-sub .due { color: var(--ink); font-weight: 700; }
 .hero-info .tag.late { color: var(--rubric-t); }
 .hero-info .tag + .tag { margin-top: 2px; }
-/* Round 35/36: behind, ONE edged row under «خلّصته / مستعجل؟»; the whole row opens «خطة اللحاق», which holds the
+/* Round 35/36: behind, ONE edged row at the card's foot (under the bar since owner2-cards); the whole row opens «خطة اللحاق», which holds the
    rest. Round 36 (Neon's «خطوتك دلوقتي»): calm lapis, never red — «🚩 الحلقة في الورد ٢٧» + «خطة اللحاق ›». With
    portions read elsewhere it carries their green «علّم … خلصوا». */
 .hero .cu-row { min-height: 52px; padding: 6px 8px; gap: 10px; justify-content: space-between; background: color-mix(in srgb, var(--lapis) 6%, var(--card)); border-color: color-mix(in srgb, var(--lapis) 24%, var(--line)); box-shadow: 0 2px 0 color-mix(in srgb, var(--lapis) 18%, var(--line)); }
@@ -671,6 +665,14 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .hero .cu-row .cu-go .ic { width: 14px; height: 14px; }
 .hero .cu-row.ready { flex-wrap: wrap; }
 .hero .cu-row.ready .cu-open { flex: none; min-height: 44px; display: inline-flex; align-items: center; padding: 0; background: none; border: 0; font: inherit; }
+/* owner2-cards: one slot at the card's foot, under the bar, for what only some books have; every row there has one
+   look (the catch-up row's calm lapis tint and icon tile). A row that only says something (the 🔄 day,
+   «لو قريت وردين…») has no lip; the catch-up row and «علّم … خلصوا» are buttons and keep theirs. */
+.hero .hero-note { min-height: 52px; margin: 0; padding: 6px 8px; gap: 10px; background: color-mix(in srgb, var(--lapis) 6%, var(--card)); border-color: color-mix(in srgb, var(--lapis) 24%, var(--line)); box-shadow: none; font-size: var(--fs-sm); font-weight: 600; line-height: 1.45; color: var(--ink); }
+.hero .hero-note > span:last-child { flex: 1; min-width: 0; }
+.hero .hero-note .cu-ic { width: 30px; height: 30px; flex: none; border-radius: 9px; display: grid; place-items: center; background: var(--lapis-s); color: var(--lapis); font-size: 15px; line-height: 1; }
+.hero .hero-note .cu-ic .ic { width: 16px; height: 16px; }
+.hero.wcard:has(> .hrow:last-child) { padding-bottom: 16px; }
 .cu .cu-line { display: flex; gap: 8px; align-items: flex-start; margin: -4px 0 12px; color: var(--ink2); font-size: var(--fs-sm); }
 .cu .cu-line .ic { width: 16px; height: 16px; flex: none; margin-top: 3px; color: var(--lapis); }
 .cu .cu-step { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--gold) 9%, var(--card)); border: 1px solid color-mix(in srgb, var(--gold) 32%, var(--line)); font-size: var(--fs-sm); font-weight: 600; }
@@ -838,7 +840,6 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .wcal .wc-c small.odd { color: var(--rubric-t); opacity: 1; font-weight: 800; }
 .wcal .wc-c.done small.odd, .wcal .wc-c.cur small.odd { color: inherit; text-decoration: underline wavy; }
 .odd-k { color: var(--rubric-t); font-size: var(--fs-cap); margin-inline-end: 4px; }
-.hi-gap { margin: 4px 0 0; font-size: var(--fs-sm); font-weight: 700; color: var(--lapis); }
 .rp-by { margin: 8px 0 10px; }
 .rp-by button { font-size: var(--fs-sm); }
 .rp-sum { display: grid; gap: 2px; margin: 12px 0 4px; }
@@ -885,8 +886,6 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .wc-c.skip { background: repeating-linear-gradient(135deg, var(--card) 0 5px, var(--bg2) 5px 7px); }
 .wc-key .k.pre, .wc-key .k.skip { background: var(--card); border: 1px dashed var(--ink3); }
 .wc-key .k.skip { background: repeating-linear-gradient(135deg, var(--card) 0 3px, var(--bg2) 3px 5px); }
-.hi-meta .hi-slow { color: var(--ink2); }
-.hi-meta .hi-slow .ic { color: var(--lapis); }
 .js-lead { margin: 0 0 12px; color: var(--ink2); line-height: 1.7; }
 /* the welcome for a late start (bookjoin.js V.welcomeSheet, owner's pick «ج»): a wave, the lead, the catch-up line
    in an edged tip, one button, «مش دلوقتي» under it */

@@ -544,8 +544,8 @@
     const rest = !behind && G.resting ? G.resting(b) : null;
     const dueTxt = rest ? L(`استراحة لحد ${L.day(rest.until)}`, `On a break until ${L.day(rest.until)}`, `استراحة حتى ${L.day(rest.until)}`) : '';
     const ready = bh.readyToMark;
-    /* Behind (round 36, Neon's «خطوتك دلوقتي»): no «متأخر» and no red on the card. ONE calm lapis row under
-       «خلّصته / مستعجل؟» says where the circle is («🚩 الحلقة في الورد ٢٧», or «الخطة في الورد ٢٧» when the whole
+    /* Behind (round 36, Neon's «خطوتك دلوقتي»): no «متأخر» and no red on the card. ONE calm lapis row at the card's
+       foot (under the bar since owner2-cards) says where the circle is («🚩 الحلقة في الورد ٢٧», or «الخطة في الورد ٢٧» when the whole
        circle is behind the plan) + «خطة اللحاق ›»; the whole row opens the sheet, which says how many portions and
        holds the rest. Portions already read elsewhere keep their green «علّم … خلصوا» in the row. */
     const cp = circlePlace(b, ws);
@@ -585,11 +585,14 @@
     // how long). The chapter lives in the portion's sheet, the finish-date forecast on the book page. Then one
     // full-width read button and a quiet row of two text buttons: «خلّصته» and «مستعجل؟». climb 52 r5: the
     // whole-book bar and its line come last, a quiet tile at the card's foot, so the button follows the book at once.
-    const extra = `${G.gapDay(b) ? `<p class="hi-gap">🔄 ${behind ? L('يوم تعويض: الحق اللي فاتك', 'Catch-up day: catch up', 'يوم تعويض: الحق ما فاتك') : L('يوم تعويض، مفيش ورد جديد', 'Catch-up day, no new portion', 'يوم تعويض، لا ورد جديد')}</p>` : ''}${slowLine ? `<p class="hi-slow">${icon('flag')}<span>${slowLine}</span></p>` : ''}`;
+    // owner2-cards (owner, 2026-12-11: «ممكن تبقي تحت عشان متبقاش في كروت و كروت لأ»): every book's card has the same
+    // skeleton (cover block, button, «خلّصته / مستعجل؟», bar), so nothing jumps when the books are swiped. What only
+    // some books have (the 🔄 line, «لو قريت وردين…», the catch-up row, «علّم … خلصوا») goes in ONE slot at the foot,
+    // under the bar, as calm lapis rows of one look (`.hero-note`; the tappable ones keep their lip).
+    const extra = `${G.gapDay(b) ? `<p class="hrow hero-note hi-gap"><span class="cu-ic">🔄</span><span>${behind ? L('يوم تعويض: الحق اللي فاتك', 'Catch-up day: catch up', 'يوم تعويض: الحق ما فاتك') : L('يوم تعويض، مفيش ورد جديد', 'Catch-up day, no new portion', 'يوم تعويض، لا ورد جديد')}</span></p>` : ''}${slowLine ? `<p class="hrow hero-note hi-slow"><span class="cu-ic">${icon('flag')}</span><span>${slowLine}</span></p>` : ''}`;
     return `<section class="card wcard hero${behind ? ' behind' : ''}">
       ${head(`<p class="hi-w"><span>${L(`الورد ${L.num(cw.n)} • ص ${L.num(cw.from)}–${L.num(cw.to)}`, `Portion ${cw.n} • p. ${cw.from}–${cw.to}`)}</span></p>
         <p class="hi-sub hi-st">${icon(dueTxt ? 'clock' : 'file')}<span>${dueTxt ? `<b class="due ${st}">${dueTxt}</b>` : sub}</span></p>`)}
-      ${extra ? `<div class="hi-meta">${extra}</div>` : ''}
       <div class="hero-acts">
         <button class="btn big cta" data-act="read" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1">${at.cont ? L(`كمّل من ص ${L.num(startAt)}`, `Continue from p. ${startAt}`, `تابِع من ص ${L.num(startAt)}`) : L('يلا نقرأ', 'Start reading', 'لنقرأ')}${icon('play', 'flip-rtl')}</button>
       </div>
@@ -597,8 +600,8 @@
         ${D.canWrite() ? `<button class="lnk sm hero-done" data-act="mark-wird" data-b="${esc(b.id)}" data-w="${esc(cw.id)}">${icon('check')}<span>${L('خلّصته', 'Done', 'أنهيته')}</span></button>` : ''}
         <button class="lnk sm hero-quick" data-act="read-quick" data-b="${esc(b.id)}" data-p="${startAt}" data-wird="1">${icon('clock')}${L(`مستعجل؟ ${L.count(5, 'minute')}`, 'In a hurry? 5 minutes', `مستعجل؟ ${L.count(5, 'minute')}`)}</button>
       </div>
-      ${catchRow}${outRow}
       ${bookBar(b, ws, w, behind, cp, pct)}
+      ${extra}${catchRow}${outRow}
     </section>`;
   }
 
