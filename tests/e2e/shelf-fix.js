@@ -956,6 +956,32 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(q);
       return `${c.join('|')} • ${after.join('|')}`;
     });
+    await step('B9-6: out of «قريته» in the form the old finish becomes a past read; into «قريته» with an empty month it gets this month', async () => {
+      const month = new Date().toISOString().slice(0, 7);
+      await p.evaluate(async () => {
+        const { D, S } = window.A;
+        const t = new Date().toISOString();
+        await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, { d96: { title: 'كتاب تواريخ ٩', author: 'حد', status: 'read', finished: '2020-04', at: t, updatedAt: t } }) }));
+      });
+      await until(p, 'd96', () => window.A.V.shelfItems(window.A.S.me).some((x) => x.id === 'd96'));
+      const form = async (st) => {
+        await closeSheets(p);
+        await p.evaluate(() => { const V = window.A.V; V.shelfForm(V.shelfItems(window.A.S.me).find((x) => x.id === 'd96')); });
+        await p.waitForSelector(`input[name=sf-status][value=${st}]`);
+        await p.click(`label.sp:has(input[value=${st}])`);
+        await p.click('#sf-form > .row-btns .btn');
+      };
+      await form('reading');
+      await until(p, 'reading', () => (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).d96 || {}).status === 'reading', null, 15000);
+      const a = await stored(p, 'd96');
+      assert(a.finished === '' && (a.reads || []).map((r) => r.finished).join() === '2020-04', 'out of «قريته»: ' + JSON.stringify(a));
+      await form('read');
+      await until(p, 'read', () => (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).d96 || {}).status === 'read', null, 15000);
+      const b = await stored(p, 'd96');
+      assert(b.finished === month && (b.reads || []).length === 1, 'into «قريته»: ' + JSON.stringify(b));
+      await closeSheets(p);
+      return `${JSON.stringify(a.reads)} • ${b.finished}`;
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);

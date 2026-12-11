@@ -796,6 +796,11 @@
             status: (body.querySelector('input[name=sf-status]:checked') || {}).value || 'read',
             finished: finSet ? finBox.value : fin0,
           }, more);
+          // notes63 B9-6: a book taken out of «قريته» keeps its finish as a past read (`reads`, as «قريته تاني» does);
+          // one put into «قريته» with an empty month is finished this month (else it never counted in the year)
+          const was = String(item.finished || '');
+          if (it && it.status === 'read' && item.status !== 'read' && finOk(was)) item.reads = [...(it.reads || []), { finished: was }];
+          if (it && it.status !== 'read' && item.status === 'read' && !was) item.finished = month;
           if (item.status !== 'read') item.finished = ''; // B8-6: only a read book has a finish date (earlier reads stay in `reads`)
           if (A.B) item.cover = A.B.coverValue(body, 'sf-cover');
           if (it && it.together) item.together = it.together;
