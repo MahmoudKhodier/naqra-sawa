@@ -530,6 +530,29 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(p);
       return added.join();
     });
+    await step('B8-8: a book read with another circle is no «قريناه سوا» here: no 👥, not «مع الحلقة», and it can be suggested', async () => {
+      await q.evaluate(async () => {
+        const { D, S } = window.A;
+        const t = new Date().toISOString();
+        await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, { oc8: { title: 'كتاب من حلقة تانية', author: 'كاتب بعيد', status: 'read', finished: '2026-02', rating: 4, together: 'bk-elsewhere', at: t, updatedAt: t } }) }));
+      });
+      await until(p, 'her item on my phone', (u) => window.A.V.shelfItems(u).some((x) => x.id === 'oc8'), sara, 15000);
+      await rows(p, sara, 'read');
+      const r = await p.evaluate(() => {
+        const li = document.querySelector('.shelfpage .shelf-list [data-id="oc8"]');
+        const sp = document.querySelector('.shelfpage .spine[data-id="oc8"]');
+        const tgSp = document.querySelector('.shelfpage .spine[data-id="tg-bkC"], .shelfpage .spine.together');
+        return { badge: !!(li && li.querySelector('.sl-tg')), spine: !!(sp && sp.classList.contains('together')), circ: !!tgSp };
+      });
+      assert(!r.badge && !r.spine, 'marked as read together: ' + JSON.stringify(r));
+      await H.shot(p, 'b8-8-other-circle');
+      await p.click('.shelfpage .shelf-list [data-id="oc8"]');
+      await p.waitForSelector('.sheet.sd-sheet');
+      const sh = await p.evaluate(() => ({ prop: !!document.querySelector('.sheet.sd-sheet [data-prop]'), tg: !!document.querySelector('.sheet.sd-sheet .sl-tg, .sheet.sd-sheet .gold-t') }));
+      assert(sh.prop && !sh.tg, 'sheet: ' + JSON.stringify(sh));
+      await closeSheets(p);
+      return JSON.stringify(r);
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);
