@@ -106,6 +106,12 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       assert(now.includes('bkA') && now.includes('bkB'), 'before: ' + now);
       await p.evaluate(() => window.A.V.finishBook('bkA'));
       await p.waitForSelector('.sheet #fin-stars');
+      await T(1500); // the sheet's rise; a badge or level-up the finish earned may open over it (a moment sheet)
+      await p.evaluate(() => {
+        const V = window.A.V;
+        for (let i = 0; i < 5 && V.sheets.length && !V.sheets[V.sheets.length - 1].el.querySelector('#fin-stars'); i++) V.sheets[V.sheets.length - 1].close();
+      });
+      await T(400);
       await p.click('.sheet #fin-stars [data-star="4"]');
       await p.fill('.sheet #fin-review', 'رواية جميلة جدًا، النهاية فاجأتني');
       await p.click('.sheet [data-save]');
