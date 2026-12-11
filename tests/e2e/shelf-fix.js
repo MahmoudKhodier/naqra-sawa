@@ -1127,6 +1127,44 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(p);
       return menu.filter((x) => /رفّي/.test(x)).join();
     });
+    await step('B9-12: a circle book\'s item carries its real cover (a friend\'s «عايز أقرأه» copy too); an old book with no status is read now; the letter index\'s touch areas don\'t overlap', async () => {
+      const cv = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+      await sql(`update public.docs set data = jsonb_set(data, '{cover}', to_jsonb($3::text)) where circle_id = $1 and col = 'books' and id = $2`, [cid, 'bkE', cv]);
+      await sql(`insert into public.docs (circle_id, col, id, data) values ($1, 'books', 'bk9n', $2::jsonb)`, [cid, JSON.stringify({ title: 'كتاب قديم من غير حالة', author: 'حد', pages: 30, addedBy: me, addedAt: new Date().toISOString(), wirds: [] })]);
+      await sql(`insert into public.docs (circle_id, col, id, data) values ($1, 'prog', $2, $3::jsonb)`, [cid, 'bk9n~' + sara, JSON.stringify({ b: 'bk9n', u: sara, in: 1 })]);
+      await q.evaluate(async () => {
+        const { D, S } = window.A;
+        const t = new Date().toISOString();
+        await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, { s9h: { title: 'موسم الهجرة إلى الشمال', author: 'الطيب صالح', status: 'read', together: 'bkE', finished: '2026-01', rating: 5, at: t, updatedAt: t } }) }));
+      });
+      await until(p, 'her item and the cover', ({ u, cv }) => (window.A.S.books.get('bkE') || {}).cover === cv && window.A.V.shelfItems(u).some((x) => x.id === 's9h'), { u: sara, cv }, 15000);
+      const shownCv = await p.evaluate((u) => window.A.V.shelfItems(u).find((x) => x.id === 's9h').cover, sara);
+      assert(shownCv === cv, 'her item\'s cover: ' + String(shownCv).slice(0, 30));
+      const btns = await sheetOf(p, sara, 's9h');
+      assert(btns.includes('عايز أقرأه'), 'sheet: ' + btns.join('|'));
+      await p.click('.sheet.sd-sheet [data-want]');
+      await until(p, 'my copy', () => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).some((x) => x && x.title === 'موسم الهجرة إلى الشمال'), null, 15000);
+      const mine = await p.evaluate(() => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).find((x) => x && x.title === 'موسم الهجرة إلى الشمال').cover);
+      assert(mine === cv, 'my copy\'s cover: ' + String(mine).slice(0, 30));
+      // a book doc with no status is a book read now (as Today and «كتبنا» take it)
+      await until(q, 'the old book', () => window.A.S.books.has('bk9n') && window.A.S.prog.has('bk9n~' + window.A.S.me), null, 15000);
+      const reading = await rows(q, sara, 'reading');
+      assert(reading.includes('rd-bk9n'), '«بقرأه»: ' + reading);
+      // the letter index: 10px between the buttons (two 5px touch areas meet, none overlap)
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.go('shelf', { st: 'want', sort: 'title' }));
+      await T(400);
+      const gaps = await p.evaluate(() => {
+        const bs = [...document.querySelectorAll('.shelfpage .sh-az button')].map((b) => b.getBoundingClientRect());
+        const out = [];
+        for (let i = 1; i < bs.length; i++) out.push(Math.round(Math.max(bs[i].left, bs[i - 1].left) - Math.min(bs[i].right, bs[i - 1].right)));
+        const pad = getComputedStyle(document.querySelector('.shelfpage .sh-az')).paddingInlineStart;
+        return { min: Math.min(...out), n: bs.length, pad };
+      });
+      assert(gaps.n > 2 && gaps.min >= 10 && gaps.pad === '5px', 'index: ' + JSON.stringify(gaps));
+      await H.shot(p, 'b9-12-letters');
+      return JSON.stringify(gaps);
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);

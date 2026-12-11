@@ -88,7 +88,7 @@
       if (b) items.push({ id: 'tg-' + b.id, title: b.title, author: b.author, status: 'read', together: b.id, finished: fin, at: p.finished, virtual: true, pages: b.pages });
     }
     for (const b of S.books.values()) {
-      if (b.status !== 'reading' || D.isPrivate(b.id) || !G.reads(b, uid)) continue;
+      if ((b.status || 'reading') !== 'reading' || D.isPrivate(b.id) || !G.reads(b, uid)) continue; // B9-12: an old book with no status is read now, as everywhere else
       const p = D.prog(b.id, uid);
       if (p && p.finished) continue;
       const tg = byTg.get(b.id);
@@ -101,6 +101,12 @@
       }
       const at = (p && typeof p.in === 'string' && p.in) || (p && p.joined) || b.addedAt || '';
       items.push({ id: 'rd-' + b.id, title: b.title, author: b.author, status: 'reading', together: b.id, at, virtual: true, pages: b.pages, cover: b.cover || '' });
+    }
+    // notes63 B9-12: an item of a book of this circle carries the circle book's cover (the profile's taste lists, a
+    // friend's «عايز أقرأه» copy, every row), as B8-13's rows and the sheet showed it
+    for (const x of items) {
+      const cb = x.together && S.books.get(x.together);
+      if (cb && cb.cover) x.cover = cb.cover;
     }
     return oneCopy(items);
   };
