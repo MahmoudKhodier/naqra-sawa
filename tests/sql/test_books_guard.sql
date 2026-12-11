@@ -54,8 +54,9 @@ select t.lives($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"title": "A''s b
                'books guard: any member edits the book''s details');
 select t.lives($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"toc": [{"t": "Chapter 1", "p": 1}]}')$$,
                'books guard: any member saves its contents (the reader does)');
-select t.lives($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"status": "done", "doneAt": "2026-11-05T10:00:00Z"}')$$,
-               'books guard: any member moves it to «خلّصناها»');
+-- since 20261212000000_members_guard.sql (notes63 B1-1) only when everyone reading it finished (test_members_guard.sql)
+select t.throws($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"status": "done", "doneAt": "2026-11-05T10:00:00Z"}')$$, '42501',
+               'books guard: a plain member no longer moves it to «خلّصناها» by itself');
 select t.throws($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"wirds": [{"id": "w9", "due": "2026-12-01"}]}')$$, '42501',
                 'books guard: B cannot change the plan of A''s book');
 select t.throws($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"parts": [{"id": "evil.pdf"}]}')$$, '42501',

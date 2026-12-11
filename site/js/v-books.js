@@ -2180,6 +2180,9 @@
   V.editBook = (id) => {
     const b = S.books.get(id);
     if (!b) return;
+    // notes63 B1-1: the status (and so «خلّصناه») is the planners' (owner, admins, the adder); the server refuses it from
+    // anyone else, so a plain member's sheet has the title, author, language and cover only
+    const canSt = V.canPlan(b);
     V.sheet({
       title: L('بيانات الكتاب', 'Book details'),
       html: `<form class="form" id="eb-form">
@@ -2188,8 +2191,8 @@
         <label for="eb-author">${L('المؤلف', 'Author')}</label><input id="eb-author" maxlength="100" dir="auto" enterkeyhint="done" value="${esc(b.author || '')}">
         ${langSeg('eb-lang', b.lang)}
         ${/* books-r4-9 (judges): the status is a three-part segment like «لغة الكتاب» above it (it was the area's only
-          native select); the hidden #eb-status keeps the value the save reads */ ''}<span class="lbl" id="eb-status-l">${L('الحالة', 'Status')}</span>
-        <div class="seg bk-lang bk-st" role="radiogroup" aria-labelledby="eb-status-l">${['reading', 'planned', 'done'].map((s) => `<label class="sp${(b.status || 'reading') === s ? ' on' : ''}"><input type="radio" name="eb-status-r" value="${s}" ${(b.status || 'reading') === s ? 'checked' : ''}><span>${{ reading: L('بنقرأه', 'Reading', 'نقرؤه'), planned: L('الجاي', 'Up next', 'التالي'), done: L('خلّصناه', 'Finished', 'أنهيناه') }[s]}</span></label>`).join('')}</div><input type="hidden" id="eb-status" value="${esc(b.status || 'reading')}">
+          native select); the hidden #eb-status keeps the value the save reads */ ''}${canSt ? `<span class="lbl" id="eb-status-l">${L('الحالة', 'Status')}</span>
+        <div class="seg bk-lang bk-st" role="radiogroup" aria-labelledby="eb-status-l">${['reading', 'planned', 'done'].map((s) => `<label class="sp${(b.status || 'reading') === s ? ' on' : ''}"><input type="radio" name="eb-status-r" value="${s}" ${(b.status || 'reading') === s ? 'checked' : ''}><span>${{ reading: L('بنقرأه', 'Reading', 'نقرؤه'), planned: L('الجاي', 'Up next', 'التالي'), done: L('خلّصناه', 'Finished', 'أنهيناه') }[s]}</span></label>`).join('')}</div><input type="hidden" id="eb-status" value="${esc(b.status || 'reading')}">` : ''}
         <p class="err-t" id="eb-err" hidden></p>
         <div class="row-btns end"><button class="btn">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
       onMount: (body, api) => {
@@ -2203,8 +2206,8 @@
             title: f.querySelector('#eb-title').value.replace(/\s+/g, ' ').trim() || b.title,
             author: f.querySelector('#eb-author').value.replace(/\s+/g, ' ').trim(),
             lang: f.querySelector('#eb-lang').value,
-            status: f.querySelector('#eb-status').value,
           };
+          if (canSt) patch.status = f.querySelector('#eb-status').value;
           if (A.B) patch.cover = A.B.coverValue(body, 'eb-cover') || null;
           const btn = f.querySelector('.row-btns button.btn');
           const err = f.querySelector('#eb-err');
