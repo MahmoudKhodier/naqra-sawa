@@ -53,10 +53,23 @@
       }
     }
     if (cur) lines.push(cur);
+    // owner2-week: words go only while the «…» doesn't fit, never the line's only word (a name came out as a lone
+    // «…»); a word too long by itself for its line loses letters; no dots, comma or open bracket left before the «…»
+    const fits = (t) => ctx.measureText(t + '…').width <= maxW;
+    const clip = (t) => {
+      const ch = Array.from(t);
+      while (ch.length > 1 && !fits(ch.join(''))) ch.pop();
+      return ch.join('');
+    };
+    const ell = (t) => (t.replace(/[\s.…·,،:؛;\-–—(\[«“"']+$/, '') || t) + '…';
     if (lines.length > n) {
       lines.length = n;
-      lines[n - 1] = lines[n - 1].replace(/\s*\S*$/, '') + '…';
+      let last = lines[n - 1];
+      do last = last.replace(/\s*\S+$/, '');
+      while (/\s/.test(last) && !fits(last));
+      lines[n - 1] = ell(last || clip(lines[n - 1]));
     }
+    for (let i = 0; i < lines.length; i++) if (!/\s/.test(lines[i]) && ctx.measureText(lines[i]).width > maxW) lines[i] = ell(clip(lines[i]));
     return lines;
   }
   /* Shared with story.js (the quote as a story picture). */

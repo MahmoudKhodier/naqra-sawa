@@ -418,6 +418,122 @@ const closeAll = async (p) => {
       return `${img.w}×${img.h}, ${shared.files[0]}`;
     });
 
+    // owner2-week: the owner's «أسبوعنا» had names cut to «عب…» by «٢٠٨ صفحات (١٦ برّه التطبيق)» on the same line
+    await step('«أسبوعنا» rows read easily at 390 and 360: whole names (2 lines at most), the pages one number, the days and «برّه التطبيق» under them', async () => {
+      await closeAll(a);
+      // more members on this phone only (nothing written): long names, 3 words, pages read outside the app
+      await a.evaluate(() => {
+        const { S, U } = window.A;
+        const today = U.today();
+        S.books.set('wk-bk', { id: 'wk-bk', title: 'كتاب', pages: 400, wirds: [], status: 'reading' });
+        [['عبدالرحمن عبدالعزيز الشافعي', 0, 90], ['عبدالله الشافعي', 192, 16], ['أيمن', 5, 78], ['سهيله', 16, 1]].forEach(([nick, app, paper], i) => {
+          const id = 'wk-fake' + i;
+          S.members.set(id, { id, nick, emoji: '🦉', joinedAt: '2026-01-0' + (i + 1), days: app ? { [today]: app } : {} });
+          if (paper) S.prog.set('wk-bk_' + id, { u: id, b: 'wk-bk', ['outP@' + today]: [[1, paper]] });
+        });
+        S.ver = (S.ver || 0) + 1;
+      });
+      const out = [];
+      try {
+        for (const [w, lg] of [[390, 'eg'], [360, 'eg'], [360, 'en'], [360, 'ar']]) {
+          await a.setViewportSize({ width: w, height: 844 });
+          await a.evaluate((lg) => (window.A.L.set(lg), window.A.V.circleRecap(window.A.U.weekStart())), lg);
+          await a.waitForSelector('.circle-recap .cr-rows li');
+          await T(300);
+          const rows = await a.$$eval('.circle-recap .cr-rows li', (xs) =>
+            xs.map((li) => {
+              const nm = li.querySelector('.cr-nm'), pg = li.querySelector('.cr-m'), d = li.querySelector('.cr-d');
+              const r = (e) => e.getBoundingClientRect();
+              const lh = parseFloat(getComputedStyle(nm).lineHeight);
+              return {
+                name: nm.textContent,
+                lines: Math.round(r(nm).height / lh),
+                cut: nm.scrollHeight > nm.clientHeight + 1 || nm.scrollWidth > nm.clientWidth + 1,
+                // the pages beside the name, never over it; the outside-the-app part is not on the name's line
+                clash: r(pg).left < r(nm).right - 1 && r(pg).right > r(nm).left + 1,
+                pages: pg.textContent,
+                below: !d || r(d).top >= r(nm).top + lh * 0.8,
+                paper: /برّه|outside|خارج/.test(pg.textContent),
+                hasD: !!d,
+                over: li.scrollWidth > li.clientWidth + 1 || r(li).right > document.documentElement.clientWidth + 1,
+                edged: getComputedStyle(li).borderTopStyle === 'solid' && parseFloat(getComputedStyle(li).borderTopWidth) >= 1,
+                bar: !!li.querySelector('.cr-bar'),
+              };
+            })
+          );
+          await H.shot(a, `together-week-${w}-${lg}`);
+          const long = rows.find((x) => /عبدالرحمن عبدالعزيز/.test(x.name));
+          assert(long && !long.cut && long.lines <= 2, `${w} ${lg}: the 3-word name: ` + JSON.stringify(long));
+          for (const x of rows) {
+            assert(!x.cut && x.lines <= 2, `${w} ${lg}: name cut: ` + JSON.stringify(x));
+            assert(!x.clash && !x.paper && x.below && !x.over && x.edged && x.bar, `${w} ${lg}: row: ` + JSON.stringify(x));
+          }
+          const paperRows = await a.$$eval('.circle-recap .cr-d .cr-x', (xs) => xs.length);
+          assert(paperRows >= 4, `${w} ${lg}: «برّه التطبيق» beside the days: ${paperRows}`);
+          out.push(`${w} ${lg}: ${long.lines} line(s)`);
+          await closeAll(a);
+        }
+      } finally {
+        await a.evaluate(() => {
+          const { S } = window.A;
+          for (let i = 0; i < 4; i++) S.members.delete('wk-fake' + i), S.prog.delete('wk-bk_wk-fake' + i);
+          S.books.delete('wk-bk');
+          S.ver = (S.ver || 0) + 1;
+          window.A.L.set('eg');
+        });
+        await a.setViewportSize({ width: 390, height: 844 });
+      }
+      return out.join(' | ');
+    });
+
+    // owner2-week: «الكلام المقتبس مش باين»: every quote was cut to one line while the band under them stayed empty
+    await step('The week\'s picture: long quotes get several lines (no empty band), no dots from the source, a lone name never «…»', async () => {
+      await closeAll(a);
+      const LONG1 = 'قال مالك كما في التمهيد لابن عبد البر (٦٧/١) : ( . . . لا يؤخذ العلم من أربعة ويؤخذ ممن سوى ذلك: لا يؤخذ من سفيه معلن بالسفه وإن كان أروى الناس، ولا يؤخذ من كذاب يكذب في أحاديث الناس، ولا من صاحب هوى يدعو الناس إلى هواه . . . ) ....';
+      const LONG2 = '"لا بد أن يكون مع الإنسان أصول كلية يرد إليها الجزئيات ليتكلم بعلم وعدل، ثم يعرف الجزئيات كيف وقعت، وإلا فيبقى في كذب وجهل في الجزئيات، وجهل وظلم في الكليات..."';
+      const PIN = 'الخلاف في المسائل الاجتهادية لا يفسد للود قضية، والإنصاف أن تعرف لمخالفك قدره وفضله.';
+      const P8 = [['عبد الله', 208], ['محمود خضير', 106], ['عبدالرحمن', 90], ['أيمن', 83], ['أحمد', 26], ['أحمد حلمي', 23], ['سهيله', 17], ['ساره', 4]];
+      const people = (k) => P8.slice(0, k).map(([name, pages]) => ({ name, emoji: '🦉', letter: name[0], col: '#2a6f97', pages }));
+      const note = (text, o) => Object.assign({ kind: 'quote', kindLabel: 'اقتباس', who: 'محمود خضير', text, crop: '', book: 'منهجية التعامل مع المخالفين', page: 58, rx: 2, rxTop: '❤️', pin: false }, o);
+      const base = { circle: 'احتضان الملل', range: '٥ ديسمبر – ١١ ديسمبر', total: 553, portions: 46, full: 0 };
+      const sets = {
+        'big-long': Object.assign({}, base, { people: people(8), notes: [note(LONG1), note(LONG2, { page: 52 }), note(PIN, { kind: 'note', kindLabel: 'ملاحظة', who: 'أيمن', page: 12, rx: 0, pin: true })] }),
+        'owner-7': Object.assign({}, base, { people: people(7), notes: [note(LONG1), note(LONG2, { page: 52, rx: 0 })] }),
+        'small-short': Object.assign({}, base, { people: people(3), notes: [note('الصبر مفتاح الفرج'), note('العلم بالتعلم', { kind: 'hl', kindLabel: 'تظليل' }), note('اقرأ كل يوم ولو صفحة', { kind: 'note', kindLabel: 'ملاحظة', pin: true })] }),
+      };
+      const out = [];
+      for (const [k, d] of Object.entries(sets))
+        for (const theme of ['paper', 'night']) {
+          await savePic(a, `6-${k}-${theme}`, d, { theme });
+          const r = await a.evaluate(() => window.A.V.recapCard.last);
+          assert(r && r.cards.length, `${k} ${theme}: no quote on it: ` + JSON.stringify(r));
+          for (const c of r.cards) {
+            // a long quote with room under it gets more than one line, and the room is used
+            if (c.full > 1) assert(c.lines > 1, `${k} ${theme}: a long quote on one line: ` + JSON.stringify(r));
+            assert(c.lines === c.full || r.space < 100, `${k} ${theme}: a quote cut short over an empty band: ` + JSON.stringify(r));
+            assert(!/(\.\s*){2,}…?$|\(\s*\.|…\s*…/.test(c.text) && (c.text.match(/…/g) || []).length <= (c.cut ? 2 : 1), `${k} ${theme}: dots from the source: ` + c.text);
+            assert(!c.cut || /…$/.test(c.text), `${k} ${theme}: cut without «…»: ` + c.text);
+          }
+          assert(r.fs >= 40, `${k} ${theme}: words too small: ${r.fs}`);
+          if (k === 'small-short') assert(r.cards.length === 3 && r.cards.every((c) => c.lines === 1 && !c.cut), 'three short quotes: ' + JSON.stringify(r));
+          if (k === 'big-long') assert(r.cards.some((c) => c.lines >= 3) && r.cards.length >= 2, '7–8 readers and long quotes: ' + JSON.stringify(r));
+          out.push(`${k}/${theme}: ${r.cards.map((c) => c.lines).join('+')} lines @${r.fs}px, ${r.space}px left`);
+        }
+      // the quote's words on the picture lose the junk at the ends; the note itself keeps them
+      const w = await a.evaluate(([l1, l2]) => [window.A.V.recapWords(l1), window.A.V.recapWords(l2)], [LONG1, LONG2]);
+      assert(/^قال مالك/.test(w[0]) && /هواه$/.test(w[0]) && !/\(\s*\./.test(w[0]), 'LONG1 tidied: ' + w[0]);
+      assert(/^لا بد/.test(w[1]) && /الكليات$/.test(w[1]), 'LONG2 tidied: ' + w[1]);
+      // a name of one word too wide for its line keeps its letters with one «…»; a two-word name keeps its first word
+      const nm = await a.evaluate(() => {
+        const c = document.createElement('canvas').getContext('2d');
+        c.font = '600 26px "Readex Pro"';
+        const { wrap } = window.A.V.cardKit;
+        return [wrap(c, 'محمود خضير', c.measureText('محمود').width + 30, 1)[0], wrap(c, 'عبدالرحمنعبدالعزيز', 80, 1)[0]];
+      });
+      assert(nm[0] === 'محمود…' && nm[1].length > 2 && /…$/.test(nm[1]), 'names: ' + JSON.stringify(nm));
+      return out.join(' | ');
+    });
+
     await step('The week\'s recap pops up by itself in each of my circles (seen in one doesn\'t hide the other\'s)', async () => {
       await closeAll(a);
       // a day of the week the recap is about (Friday: this week; else last week), with reading in it

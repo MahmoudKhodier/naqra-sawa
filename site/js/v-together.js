@@ -176,14 +176,16 @@
     return { ws, we, rows, total: rows.reduce((t, r) => t + r.pages, 0), full, portions, best, open, finished };
   };
   // circle-r4-2: the pages and the days as two quiet pieces (no «•»)
-  // circle-r7-4: one fact leads each row: the pages, bold in ink beside the name; the days are a quiet word under them,
-  // at the end of the track; a row with no reading says «لسه» once (it said «من غير قراية» on every such row)
-  const rowLine = (r) => {
-    if (!r.pages) return `<span>${L('لسه', 'Not yet', 'ليس بعد')}</span>`; // the week is the sheet's title
-    const paper = r.paper ? L(` (${L.num(r.paper)} برّه التطبيق)`, ` (${r.paper} outside the app)`, ` (${L.num(r.paper)} خارج التطبيق)`) : '';
-    return `<span>${L(`${L.count(r.pages, 'page')}${paper}`, `${r.pages} pages${paper}`, `${L.count(r.pages, 'page')}${paper}`)}</span>`;
-  };
-  const rowDays = (r) => (r.pages ? `<small class="cr-d">${L(L.count(r.days, 'day'), `${r.days} ${r.days === 1 ? 'day' : 'days'}`, L.count(r.days, 'day'))}</small>` : '');
+  // circle-r7-4: one fact leads each row: the pages, bold in ink beside the name; a row with no reading says «لسه»
+  // once (it said «من غير قراية» on every such row)
+  // owner2-week: the pages are one number on the name's line; the days and the pages read outside the app go under
+  // it, beside the track, as a quiet detail (with them on the first line the names were cut to «عب…»)
+  const rowLine = (r) =>
+    `<b class="cr-m">${r.pages ? L(L.count(r.pages, 'page'), `${r.pages} ${r.pages === 1 ? 'page' : 'pages'}`, L.count(r.pages, 'page')) : L('لسه', 'Not yet', 'ليس بعد')}</b>`;
+  const rowDays = (r) =>
+    r.pages
+      ? `<small class="cr-d"><span>${L(L.count(r.days, 'day'), `${r.days} ${r.days === 1 ? 'day' : 'days'}`, L.count(r.days, 'day'))}</span>${r.paper ? `<span class="cr-x">${L(`${L.num(r.paper)} برّه التطبيق`, `${r.paper} outside the app`, `${L.num(r.paper)} خارج التطبيق`)}</span>` : ''}</small>`
+      : '';
   // «١٤–٢٠ نوفمبر» (the month once; two months: «٢٨ نوفمبر – ٤ ديسمبر»)
   const weekSpan = (a, b) => (a.slice(0, 7) === b.slice(0, 7) ? `${L.num(+a.slice(8))}–${L.dayShort(b)}` : `${L.dayShort(a)} – ${L.dayShort(b)}`);
   V.circleRecap = (ws) => {
@@ -209,7 +211,7 @@
             .join('')}
         </div>
         <ol class="cr-rows">${w.rows
-          .map((r, i) => `<li class="${r.u === S.me ? 'me' : ''}${r.pages ? '' : ' none'}${i === 0 && r.pages ? ' top' : ''}"><span class="cr-n">${i === 0 && r.pages ? `<span aria-hidden="true">👑</span><span class="vh">${L.num(1)}</span>` : L.num(i + 1)}</span>${D.avatar(r.u, 'sm')}<span class="cr-t"><b>${esc(D.name(r.u))}</b><small class="cr-m">${rowLine(r)}</small><i class="cr-bar" style="--f:${r.pages / max}"></i>${rowDays(r)}</span></li>`)
+          .map((r, i) => `<li class="${r.u === S.me ? 'me' : ''}${r.pages ? '' : ' none'}${i === 0 && r.pages ? ' top' : ''}"><span class="cr-n">${i === 0 && r.pages ? `<span aria-hidden="true">👑</span><span class="vh">${L.num(1)}</span>` : L.num(i + 1)}</span>${D.avatar(r.u, 'sm')}<span class="cr-t"><b class="cr-nm">${esc(D.name(r.u))}</b>${rowLine(r)}<span class="cr-l2"><i class="cr-bar" style="--f:${r.pages / max}"></i>${rowDays(r)}</span></span></li>`)
           .join('')}</ol>
         ${w.finished.length ? `<p class="gold-t">${icon('trophy')}${L('خلّصنا:', 'We finished:', 'أنهينا:')} ${w.finished.map((b) => `<bdi>«${esc(b.title)}»</bdi>`).join(L('، ', ', '))}</p>` : ''}
         ${w.best ? `<div class="recap-best"><small class="eyebrow">${L('الأحلى', 'The best', 'الأجمل')}</small>${V.noteCard(w.best.n, { showBook: V.newsShowsBook(w.best.n.b), meta: 'news', compact: true })}</div>` : ''}

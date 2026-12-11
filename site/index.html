@@ -4706,10 +4706,15 @@ button.wm-c:hover { border-color: var(--line); }
    reader (gold; lapis for mine); a row with no reading keeps its tile and an empty track, a little dimmed */
 .cr-rows li { position: relative; display: flex; gap: 10px; align-items: center; min-height: 56px; padding: 6px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
 .cr-n { width: 20px; flex: none; font-weight: 700; color: var(--ink3); text-align: center; }
-.cr-t { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 5px 10px; }
-.cr-t > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cr-m { display: inline-flex; gap: 8px; color: var(--ink3); font-size: var(--fs-cap); white-space: nowrap; }
-.cr-bar { grid-column: 1 / -1; position: relative; display: block; height: 6px; border-radius: 99px; background: var(--card2); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+/* owner2-week («الخط و العرض يبقى أفضل للقراءة»): line 1 = the name (its own room, 2 lines at most) and the pages, one
+   bold number; line 2 = the track and, beside it, the days and «برّه التطبيق» as a quiet detail (they were all on
+   line 1 and cut the names to «عب…»); the details go under the track only when the track would be shorter than 64px */
+.cr-t { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 4px 10px; }
+.cr-t > .cr-nm { min-width: 0; line-height: 1.3; overflow-wrap: break-word; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.cr-m { color: var(--ink3); font-size: var(--fs-cap); white-space: nowrap; }
+.cr-l2 { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.cr-l2 > .cr-bar { flex: 1 1 64px; }
+.cr-bar { position: relative; display: block; height: 6px; border-radius: 99px; background: var(--card2); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
 .cr-bar::after { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: calc(var(--f) * 100%); border-radius: inherit; background: var(--gold); }
 .cr-rows li.me .cr-bar::after { background: var(--lapis); }
 .cr-rows li.none > * { opacity: .7; }
@@ -6071,12 +6076,14 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .circle-body.seg-chat .card.chat { --chat-cue: rgb(0 0 0 / .5); } }
 :root[data-theme="dark"] .circle-body.seg-chat .card.chat { --chat-cue: rgb(0 0 0 / .5); }
 /* circle-r7-2: a recap tile at zero says «لسه» (.zero.yet: grey, 20px on the numbers' line height; v-together.js) */
-/* circle-r7-4: the recap's rows: one fact leads (the pages, 15px 800 in ink, beside the name); the days are a quiet
-   12px word under them at the end of the track; a row with no reading says «لسه» in grey (both are still there) */
+/* circle-r7-4: the recap's rows: one fact leads (the pages, 15px 800 in ink, beside the name); a row with no reading
+   says «لسه» in grey. owner2-week: the days are in --ink2 (were pale), «برّه التطبيق» beside them a step quieter */
 .circle-recap .cr-m { font-size: 15px; font-weight: 800; color: var(--ink); line-height: 1.3; font-variant-numeric: tabular-nums; }
 .circle-recap .cr-rows li.none .cr-m { font-size: var(--fs-cap); font-weight: 600; color: var(--ink3); }
-.circle-recap .cr-t:has(> .cr-d) > .cr-bar { grid-column: 1; align-self: center; }
-.circle-recap .cr-d { grid-column: 2; align-self: center; justify-self: end; font-size: var(--fs-cap); line-height: 1; color: var(--ink3); white-space: nowrap; }
+.circle-recap .cr-d { flex: 0 1 auto; display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 6px; margin-inline-start: auto; font-size: var(--fs-cap); line-height: 1.3; color: var(--ink2); font-weight: 600; }
+.circle-recap .cr-d > span { white-space: nowrap; }
+.circle-recap .cr-d > .cr-x { color: var(--ink3); font-weight: 500; }
+.circle-recap .cr-d > .cr-x::before { content: "·"; margin-inline-end: 6px; color: var(--ink3); }
 /* circle-r7-5: the members' rows ~58px (were 67): 5px above and below, the name's line 1.3, the pills 22px; the
    edge, the lip, the pills and the 44px ⋯ stay, and the fifth member comes into view above the tab bar */
 .circle-body.seg-members .members li > button { min-height: 58px; padding-block: 5px; }
