@@ -35,3 +35,12 @@
 .bp-revs .bpr-rate .ic { color: var(--gold-t); }
 .bpr-row .bpr-edit { flex: none; align-self: center; min-height: 44px; box-shadow: var(--lip); }
 .bpr-row .bpr-edit .ic { width: 15px; height: 15px; }
+
+/* B6-5: «خلّص الكتاب» in the circle's news: the member's stars and the first line of their review, one line, an
+   edged tile with the lip (a tap opens the book's page at «آراء الحلقة») */
+.ev .ev-rev { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 6px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card2); box-shadow: var(--lip); text-align: start; color: var(--ink2); }
+.ev .ev-rev:active { transform: translateY(1px); box-shadow: none; }
+.ev .ev-rev .stars { flex: none; font-size: 14px; }
+.ev .ev-rev .ev-rv-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
+/* the book's page opened from there scrolls the card under the top bar, not behind it */
+#bp-revs { scroll-margin-top: 72px; }

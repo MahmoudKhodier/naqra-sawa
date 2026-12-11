@@ -329,6 +329,27 @@
     if (A.R.isOpen() && A.R.bookId() === b) A.R.goTo(page);
     else A.R.open(b, { page });
   };
+  /* notes63 B6-5: «خلّص الكتاب» carries that member's stars and the first line of their review of the book (their
+     together shelf item), when they wrote one; a tap opens the book's page at «آراء الحلقة» (`revs`, the V.after hook
+     below). Display only: nothing new is stored. */
+  function finRev(x) {
+    const it = V.shelfItems ? V.shelfItems(x.u).find((y) => y.together === x.b.id && !y.virtual && (+y.rating > 0 || String(y.review || '').trim())) : null;
+    if (!it) return '';
+    const line = String(it.review || '').trim().split('\n')[0];
+    return `<button type="button" class="ev-rev" data-act="rev-go" data-b="${esc(x.b.id)}" aria-label="${L('آراء الحلقة', 'The circle’s reviews', 'آراء الحلقة')}">${+it.rating > 0 ? V.stars(+it.rating) : ''}${line ? `<span class="ev-rv-t" dir="auto">${esc(line)}</span>` : ''}</button>`;
+  }
+  V.actions['rev-go'] = (a) => V.go('book-' + a.dataset.b, { revs: 1 });
+  // the book's page opened with `revs`: «آراء الحلقة» scrolled into view once V.go has put the page at its top
+  V.after = V.after || [];
+  V.after.push(() => {
+    const o = V.state.opts;
+    if (!o || !o.revs || !String(V.state.route || '').startsWith('book-')) return;
+    delete o.revs;
+    setTimeout(() => {
+      const c = document.getElementById('bp-revs');
+      if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }, 60);
+  });
   function newsItem(x) {
     if (x.kind === 'note') return V.noteCard(x.n, { showBook: V.newsShowsBook(x.n.b), meta: 'news' });
     if (x.kind === 'ink') return inkCard(x);
@@ -346,7 +367,7 @@
     /* line 1: the news itself (ink, bold; a title whole, in FSI/PDI); line 2: who and when, as on the note cards
        (the name bold, the time grey; no bullets, no gendered verb about the member) (climb 52) */
     const t = (b) => `<bdi>${esc(b.title)}</bdi>`;
-    let what = '', extra = '', ic = 'sparkle', cls = '';
+    let what = '', extra = '', ic = 'sparkle', cls = '', rev = '';
     if (x.kind === 'wird') {
       const first = G.firstFinisher(x.b.id, x.w.id) === x.u;
       // the ✓ is the badge on the face; what the portion covered is in its sheet; its book (several read) the cover
@@ -358,6 +379,7 @@
       what = L(`خلص الكتاب: ${t(x.b)}`, `Finished: ${t(x.b)}`, `اكتمل الكتاب: ${t(x.b)}`);
       ic = 'trophy';
       cls = 'gold';
+      rev = finRev(x);
     } else if (x.kind === 'shelf') {
       const names = x.list.slice(0, 3).map((it) => `<bdi>«${esc(it.title)}»</bdi>`).join(L('، ', ', '));
       const more = x.list.length - 3;
@@ -383,7 +405,7 @@
     }
     // «خلّص الورد / الكتاب»: reactions (the first one to a friend's also cheers them on)
     const evKey = x.kind === 'wird' ? `wird|${x.u}|${x.b.id}|${x.w.id}` : x.kind === 'book' ? `book|${x.u}|${x.b.id}` : '';
-    return `<div class="ev ${cls}"><span class="ev-av">${D.avatar(x.u, 'sm')}<i class="ev-b">${icon(ic)}</i></span><p><span class="ev-l1 ev-w" dir="auto">${what}</span><small class="ev-l2"><b data-act="member" data-uid="${esc(x.u || '')}">${esc(D.name(x.u))}</b><span>${L.ago(x.t)}</span>${extra}</small></p>${evKey && x.u && V.rxPill ? V.rxPill('ev', evKey, { cls: 'sm', keep: true }) : ''}</div>`;
+    return `<div class="ev ${cls}"><span class="ev-av">${D.avatar(x.u, 'sm')}<i class="ev-b">${icon(ic)}</i></span><p><span class="ev-l1 ev-w" dir="auto">${what}</span><small class="ev-l2"><b data-act="member" data-uid="${esc(x.u || '')}">${esc(D.name(x.u))}</b><span>${L.ago(x.t)}</span>${extra}</small>${rev}</p>${evKey && x.u && V.rxPill ? V.rxPill('ev', evKey, { cls: 'sm', keep: true }) : ''}</div>`;
   }
 
   function boardSeg(mode, online) {

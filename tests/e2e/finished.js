@@ -327,6 +327,44 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       assert((await p.$$(`#bp-revs .bpr-row[data-u="${me}"] .st.on`)).length === 5, 'five stars on the card');
       return 'one item, ★★★★★';
     });
+
+    await step('B6-5: the news card «خلص الكتاب» carries the stars and the review\'s first line; a tap scrolls to «آراء الحلقة»', async () => {
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.go('circle', { seg: 'news' }));
+      const sel = `#news-list .ev .ev-rev[data-b="bkA"]`;
+      await p.waitForSelector('#news-list .ev');
+      // the mate's finish of bkA: their five stars and the first line of their words
+      const card = await p.evaluateHandle((s) => [...document.querySelectorAll(s)].find((b) => b.closest('.ev').querySelector('[data-uid]').dataset.uid !== window.A.S.me), sel);
+      assert(await card.evaluate((b) => !!b), 'no review line on the mate\'s card');
+      const got = await card.evaluate((b) => [b.querySelectorAll('.st.on').length, (b.querySelector('.ev-rv-t') || {}).textContent || '', b.closest('.ev').textContent]);
+      assert(got[0] === 5 && got[1].startsWith('من أحلى الروايات') && got[2].includes('خلص الكتاب'), 'card: ' + JSON.stringify(got).slice(0, 160));
+      // the third member reviewed without finishing (no card); a finish without a review has no line
+      await putProg('bkB', mate, { finished: new Date().toISOString(), last: 60 });
+      await until(p, 'the mate finished bkB', (u) => !!(window.A.D.prog('bkB', u) || {}).finished, mate, 15000);
+      await p.evaluate(() => window.A.V.render());
+      await T(300);
+      const bare = await p.evaluate((u) => [...document.querySelectorAll('#news-list .ev')].filter((e) => (e.querySelector('[data-uid]') || {}).dataset?.uid === u && e.textContent.includes('تاريخ المدن')).map((e) => !!e.querySelector('.ev-rev')), mate);
+      assert(bare.length === 1 && bare[0] === false, 'bkB finish card: ' + bare);
+      // (the list was drawn again: find the mate's line anew)
+      await p.evaluate((s) => {
+        const b = [...document.querySelectorAll(s)].find((x) => x.closest('.ev').querySelector('[data-uid]').dataset.uid !== window.A.S.me);
+        b.setAttribute('data-t', 'mate');
+        b.scrollIntoView({ block: 'center' });
+      }, sel);
+      await p.click(`${sel}[data-t="mate"]`);
+      await p.waitForSelector('.bookpage #bp-revs');
+      assert((await p.evaluate(() => window.A.V.state.route)) === 'book-bkA', 'route');
+      await until(p, 'the card in view at the top', () => {
+        const r = document.getElementById('bp-revs').getBoundingClientRect();
+        return r.top >= 0 && r.top < 160;
+      }, null, 5000);
+      return 'stars + line; scrolled';
+    });
+
+    await step('No page errors', async () => {
+      const errs = (p.__errors || []).filter((e) => !/favicon|fonts\.g|404 \(Not Found\)/.test(e));
+      assert(!errs.length, errs.slice(0, 3).join('\n'));
+    });
   } finally {
     await browser.close().catch(() => {});
     await env.stop().catch(() => {});
