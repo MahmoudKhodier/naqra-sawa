@@ -208,7 +208,7 @@
       <h4>${icon('calendar')}${L('أيام معيّنة', 'Particular days', 'أيام محددة')}</h4>
       ${dates.length ? `<ul class="off-list">${dates.map((d) => `<li><span>🌴 ${esc(dayName(d))}</span>${edit ? rmBtn(`data-rm="${d}"`) : ''}</li>`).join('')}</ul>` : edit ? '' : `<p class="muted sm">${L('مفيش أيام إجازة جاية.', 'No days off coming up.', 'لا أيام إجازة قادمة.')}</p>`}
       ${edit ? `<form class="off-add row"><input type="date" id="off-date" min="${Off.pastFrom()}" value="${U.addDays(today, 1)}" required><button class="btn sm">${icon('plus')}${L('ضيف', 'Add', 'أضف')}</button></form>
-      <p class="muted sm">${L('ينفع يوم فات، لحد أسبوع.', 'A past day works too, up to a week back.', 'يصلح يوم مضى، حتى أسبوع.')}</p>` : `<p class="muted sm">${L('صاحب الحلقة والمشرفين بس يقدروا يغيّروها.', 'Only the owner and admins can change these.', 'يغيّرها صاحب الحلقة والمشرفون فقط.')}</p>`}
+      <p class="muted sm">${L('ينفع يوم فات، لحد أسبوع.', 'A past day works too, up to a week back.', 'يصلح يوم مضى، حتى أسبوع.')}</p>` : `<p class="muted sm">${L('صاحب الحلقة والمشرفين بس يقدروا يغيّروها.', 'Only the owner and admins can change these.', 'يغيّرها صاحب الحلقة والمشرفون فقط.')}</p>${A.Asks ? A.Asks.offBtn() : ''}`}
       ${books ? `<div class="off-books"><h4>${icon('book')}<span>${L('إجازات كتاب واحد', 'Days off for one book', 'إجازات كتاب واحد')}</span></h4>${books}</div>` : ''}
     </div>`;
   };
@@ -250,7 +250,7 @@
 
   /* From a book: «الكتاب ده بس» (the default: the member started from this book) or «الكتب كلها»; that date only or
      the same day every week (from today on; not for a day gone by). */
-  Off.ask = (b, d) => {
+  Off.ask = (b, d, pre = {}) => {
     if (!b || !Off.canBook(b)) return Off.addDate(d);
     const past = d < U.today();
     // the circle reads only this book: no question, a day off for the whole circle (fix b1-A2: the weekly goal, the
@@ -258,7 +258,7 @@
     const solo = !readingBooks().some((x) => x.id !== b.id);
     if (solo && past) return Off.addDate(d);
     const wd = U.parseD(d).getDay();
-    const o = { who: solo ? 'all' : 'book', wk: false };
+    const o = { who: solo ? 'all' : pre.who || 'book', wk: false }; // pre.who: a member's request (asks.js)
     const pill = (attr, on, t) => `<button type="button" class="off-d${on ? ' on' : ''}" ${attr} aria-pressed="${on}">${t}</button>`;
     const html = () => `<div class="off-ask">
       <p class="lead">${L(`من خطة ${bdi(b.title || '')}`, `From the plan of ${bdi(b.title || '')}`, `من خطة ${bdi(b.title || '')}`)}</p>
@@ -302,7 +302,9 @@
       const what = off ? (mine ? L(`${dayName(d)} إجازة في ${bdi(b.title || '')} 🌴`, `${dayName(d)} is a day off in ${bdi(b.title || '')} 🌴`, `${dayName(d)} إجازة في ${bdi(b.title || '')} 🌴`) : L(`${dayName(d)} إجازة 🌴`, `${dayName(d)} is a day off 🌴`, `${dayName(d)} إجازة 🌴`)) : esc(dayName(d));
       // a member who can't set days off is told why the tap does nothing more (walks-a #10)
       const why = canEdit() ? '' : `<br><small>${L('أيام الإجازة بيحددها صاحب الحلقة والمشرفين', 'The owner and admins set the days off', 'أيام الإجازة يحددها صاحب الحلقة والمشرفون')}</small>`;
-      return U.toast(`<span>${what}${why}</span>`);
+      // …and may ask the owner and admins for that day (asks.js)
+      const ask = !canEdit() && d >= U.today() && !off && A.Asks ? A.Asks.roleBtn({ k: 'off', b: b && b.id, d }) : '';
+      return U.toast(`<span>${what}${why}</span>${ask}`, ask ? 'undo' : '');
     }
     const cfg = G.offCfg();
     const items = [];

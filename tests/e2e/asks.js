@@ -181,6 +181,92 @@ const lines = (p) => p.evaluate(() => [...document.querySelectorAll('.inbox li')
       return out.join(', ');
     });
 
+    await step('B2-1: the member\'s read-only «أيام الإجازة» has «اطلب يوم إجازة»: a day for every book', async () => {
+      await closeAll(e);
+      await e.evaluate(() => window.A.V.offSheet());
+      await e.waitForSelector('.offs');
+      await pic(e, 'b2-1-offsheet');
+      await T(600); // the sheet redraws as the data comes in (onData): tap by selector, not a held element
+      const btn = await e.$('.offs .ask-btn[data-k="off"]');
+      assert(btn, 'no «اطلب يوم إجازة» in the read-only sheet');
+      await e.click('.offs .ask-btn[data-k="off"]');
+      await e.waitForSelector('.ask-s [data-ask-form] #ask-d');
+      assert(!(await e.$('.ask-s [data-who]')), 'from the circle\'s sheet there is no book to pick');
+      const d2 = await day(e, 3);
+      await e.fill('#ask-d', d2);
+      await e.fill('#ask-note', 'عندنا سفر');
+      await pic(e, 'b2-1-sheet-all');
+      await e.click('.ask-s .row-btns.foot .btn');
+      const row = await askRow(env, (r) => r.k === 'off' && !r.b && r.st !== 'gone', 'circle day off');
+      assert(row.d === d2 && row.by === uidE && row.st === 'open' && row.note === 'عندنا سفر', JSON.stringify(row));
+      // the same button now says it is waiting
+      await until(e, 'asked', () => window.A.Asks.mine('off', ''));
+      await e.evaluate(() => window.A.V.offSheet());
+      await e.waitForSelector('.offs .ask-btn.asked');
+      return row.d;
+    });
+
+    await step('B2-1: a member\'s tap on a coming day of the plan says why, with «اطلب»: «الكتاب ده بس»', async () => {
+      await closeAll(e);
+      await clearToasts(e);
+      const d1 = await day(e, 1);
+      await e.evaluate(([b, d]) => window.A.V.actions['day-off']({ dataset: { b, d } }), [bid, d1]);
+      await until(e, 'the toast with «اطلب»', () => !!document.querySelector('#toasts .toast [data-act="ask-new"][data-k="off"]'));
+      await pic(e, 'b2-1-toast');
+      // the calendar: an empty coming day is a button for the member too (it was a plain number)
+      await e.click('#toasts .toast [data-act="ask-new"]');
+      await e.waitForSelector('.ask-s #ask-d');
+      assert((await e.evaluate(() => document.getElementById('ask-d').value)) === d1, 'the date is prefilled');
+      assert(await e.$('.ask-s [data-who="book"].on'), '«الكتاب ده بس» is the default');
+      await pic(e, 'b2-1-sheet-book');
+      await e.click('.ask-s .row-btns.foot .btn');
+      const row = await askRow(env, (r) => r.k === 'off' && r.b === bid, 'book day off');
+      assert(row.d === d1, JSON.stringify(row));
+      // the portion sheet opened from that day (a tile of the calendar) offers the same request, now waiting
+      const ws = await wirds(e);
+      const w = ws.find((x) => x.start <= d1 && x.due >= d1);
+      await portion(e, bid, w.id, d1);
+      assert(await e.$('.ask-ws .ask-btn.asked[data-k="off"]'), 'portion sheet: no waiting day-off button');
+      return d1;
+    });
+
+    await step('B2-1: the admin\'s inbox line «طلب من ⁨سارة⁩: …»; «وافق» opens the day-off tool with that date, and the request turns yes', async () => {
+      await until(d, 'two requests', () => window.A.Asks.inboxItems().filter((x) => x.kind === 'ask').length === 2);
+      await inbox(d);
+      const row = await askRow(env, (r) => r.k === 'off' && r.b === bid, 'book day off');
+      const t = await askLine(d, row.id);
+      assert(/طلب من/.test(t) && /سارة/.test(t) && /يوم إجازة/.test(t), 'line: ' + t);
+      await pic(d, 'b2-1-admin-inbox');
+      await d.click(`[data-ask-yes="${row.id}"]`);
+      await until(d, 'Off.ask', () => !!document.querySelector('.off-ask [data-off-go]'));
+      await pic(d, 'b2-1-admin-lands');
+      await d.click('.off-ask [data-off-go]');
+      const done = await askRow(env, (r) => r.id === row.id && r.st === 'yes', 'granted');
+      assert(done.ans && done.ans.by === uidD, JSON.stringify(done));
+      const off = await d.evaluate(([b, x]) => window.A.G.isOff(x, window.A.G.bookOffCfg(window.A.S.books.get(b))), [bid, row.d]);
+      assert(off, 'the day is off');
+      return 'yes';
+    });
+
+    await step('B2-1: the owner says «مش دلوقتي» with a reason; the member sees both answers', async () => {
+      const row = await askRow(env, (r) => r.k === 'off' && !r.b && r.st !== 'gone', 'circle day off');
+      await until(a, 'the request', (id) => window.A.S.asks.has(id), row.id);
+      await inbox(a);
+      await a.click(`[data-ask-no="${row.id}"]`);
+      await a.waitForSelector('.ask-s #ask-why');
+      await a.fill('#ask-why', 'نشوف الأسبوع الجاي');
+      await pic(a, 'b2-1-not-now');
+      await a.click('.ask-s .row-btns.foot .btn');
+      const no = await askRow(env, (r) => r.id === row.id && r.st === 'no', 'not now');
+      assert(no.ans.by === uidA && no.ans.why === 'نشوف الأسبوع الجاي', JSON.stringify(no));
+      await until(e, 'two answers', () => window.A.Asks.inboxItems().filter((x) => x.kind === 'askans').length === 2);
+      await inbox(e);
+      const ls = (await lines(e)).join(' / ');
+      assert(/موافقة من/.test(ls) && /هدى/.test(ls), 'yes line: ' + ls);
+      assert(/مش دلوقتي/.test(ls) && /نشوف الأسبوع الجاي/.test(ls), 'no line: ' + ls);
+      await pic(e, 'b2-1-member-answers');
+      return 'answered';
+    });
 
 
 

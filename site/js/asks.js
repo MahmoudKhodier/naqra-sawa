@@ -532,6 +532,14 @@
     return st !== 'done' && st !== 'late-done' && (b.status || 'reading') !== 'done' && w.due >= U.today();
   };
 
+  // B2-1: opened from a coming day of the calendar, a member asks for that day off
+  const wirdOff = V.actions.wird;
+  V.actions.wird = (a) => {
+    wirdOff(a);
+    const x = wsOf(a);
+    if (!x || !x.d || x.d < U.today() || !Ak.canAskOff(x.b) || G.isOff(x.d, G.bookOffCfg(x.b))) return;
+    Ak.wsRow(x, Ak.btn('off', { b: x.b.id, d: x.d }, `🌴 ${L(`اطلب ${esc(dayName(x.d))} إجازة`, `Ask for ${esc(dayName(x.d))} off`, `اطلب ${esc(dayName(x.d))} إجازة`)}`));
+  };
 
 
 })();

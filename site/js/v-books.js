@@ -954,6 +954,7 @@
     const lastDay = ws[ws.length - 1].due;
     const offc = G.bookOffCfg(b); // the circle's days off and this book's own (round 48)
     const canOff = canOffB(b);
+    const askOff = !canOff && !!A.Asks && A.Asks.canAskOff(b); // a member asks for a day off (asks.js)
     const pastOk = A.Off ? A.Off.pastFrom() : today;
     const others = Math.max(1, members.filter((u) => u !== S.me).length);
     const typ = G.typSize(ws);
@@ -1001,7 +1002,7 @@
         }
         if (!w) {
           // an empty day: a day off shows 🌴; the owner and admins can tap one to make it a day off
-          rows += off || (canOff && d >= pastOk && d >= ws[0].start)
+          rows += off || (canOff && d >= pastOk && d >= ws[0].start) || (askOff && d >= today && d >= ws[0].start && d <= lastDay)
             ? `<button class="wc-x${off ? ' off' : ''}${d === today ? ' today' : ''}" data-act="day-off" data-b="${esc(b.id)}" data-d="${d}" aria-label="${esc(L.day(d))}${off ? ' 🌴' : ''}">${dn}${off ? '🌴' : ''}</button>`
             : `<span class="wc-x${d === today ? ' today' : ''}">${d >= ws[0].start && d <= lastDay ? dn : ''}</span>`;
           continue;
