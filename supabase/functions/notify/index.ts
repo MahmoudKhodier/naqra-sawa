@@ -51,6 +51,8 @@ async function remind() {
     const prof = byUser.get(s.user_id) ?? {};
     const { day } = localNow(s.tz);
     if (prof.days && prof.days[day] > 0) continue; // already read today
+    const away = prof.away; // a personal break (notes63 B4-1): the daily reminder pauses
+    if (away && typeof away.from === "string" && typeof away.to === "string" && away.from <= day && day <= away.to) continue;
     const streakAtRisk = prof.lastActive && prof.lastActive !== day;
     await send(s, {
       title: t(s.lang, "وردك مستنيك 📖", "Your reading is waiting 📖", "وردك في انتظارك 📖"),

@@ -821,7 +821,8 @@
     // on a filled tint with no lip, and a tap on it still says «اتبعت النهارده خلاص»
     const poke = (r) => {
       if (!sheet || r.uid === S.me || !D.canWrite()) return '';
-      const behind = G.wirds(b).some((x) => G.wirdStatus(b, x, r.uid) === 'late');
+      // reminders off for them (a break, «بلاش تذكير»: notes63 B4): a cheer instead, which still reaches them
+      const behind = G.wirds(b).some((x) => G.wirdStatus(b, x, r.uid) === 'late') && !(V.nudgeOff && V.nudgeOff(r.uid));
       const kind = behind ? 'poke' : 'cheer';
       const nm = esc(D.name(r.uid));
       const sent = [...S.pokes.values()].some((p) => p.from === S.me && p.to === r.uid && p.kind === kind && U.isoKey(p.at) === today && (p.b || '') === b.id);
@@ -832,7 +833,7 @@
     // c53-T14: a finished row says the key's own word beside the ✓ («خلّص», as «الأوراد كلها»'s key), in the sheet and on
     // Today's card
     const rowHtml = (r) => `<li><button class="rc-row${r.uid === S.me ? ' me' : ''}${r.done ? ' done' : ''}" data-act="who" data-uid="${esc(r.uid)}" data-b="${esc(b.id)}" data-w="${esc(w.id)}">
-        <span class="rc-av-s">${D.avatar(r.uid, 'sm')}${r.live ? '<i class="on-dot"></i>' : ''}</span>
+        <span class="rc-av-s">${D.avatar(r.uid, 'sm')}${r.live ? '<i class="on-dot"></i>' : ''}${V.awayTag ? V.awayTag(r.uid) : ''}</span>
         <b dir="auto">${r.uid === S.me ? L('إنت', 'You', 'أنت') : esc(D.name(r.uid))}</b>
         <i class="rc-mini"><i style="width:${Math.round(r.f * 100)}%"></i></i>
         <small>${r.done ? L('✓ خلّص', '✓ Done', '✓ أنهى') : r.at ? `${L('ص', 'p.')} ${L.num(r.at)}` : L('لسه', 'Not yet', 'ليس بعد')}</small></button>${poke(r)}</li>`;
@@ -1269,14 +1270,14 @@
 
   V.actions.who = (a) => {
     const uid = a.dataset.uid;
-    const items = [{ ic: 'user', t: L(`ملف ${esc(D.name(uid))}`, `${esc(D.name(uid))}'s profile`), fn: () => V.go('me', { uid }) }];
+    const items = [{ ic: 'user', t: L(`ملف ${esc(D.name(uid))}`, `${esc(D.name(uid))}'s profile`) + (V.awayLine ? V.awayLine(uid) : ''), fn: () => V.go('me', { uid }) }];
     if (uid !== S.me && D.canWrite()) {
       items.unshift({ ic: 'clap', t: L('ابعت تشجيع', 'Send a cheer', 'أرسل تشجيعًا'), fn: () => V.poke(uid, 'cheer', { b: a.dataset.b, wid: a.dataset.w }) });
       const p = D.prog(a.dataset.b, uid);
       const bk = S.books.get(a.dataset.b);
       const ww = bk && G.wirds(bk).find((x) => x.id === a.dataset.w);
       const ws0 = ww ? G.wirdStatus(bk, ww, uid) : '';
-      if (!(p && p.done && p.done[a.dataset.w]) && (ws0 === 'late' || ws0 === 'now')) items.splice(1, 0, { ic: 'hand', t: L('ابعت تذكير بالورد', 'Send a reminder', 'أرسل تذكيرًا بالورد'), fn: () => V.poke(uid, 'poke', { b: a.dataset.b, wid: a.dataset.w }) });
+      if (!(p && p.done && p.done[a.dataset.w]) && (ws0 === 'late' || ws0 === 'now') && !(V.nudgeOff && V.nudgeOff(uid))) items.splice(1, 0, { ic: 'hand', t: L('ابعت تذكير بالورد', 'Send a reminder', 'أرسل تذكيرًا بالورد'), fn: () => V.poke(uid, 'poke', { b: a.dataset.b, wid: a.dataset.w }) });
     }
     V.menu(items);
   };

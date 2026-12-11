@@ -1,0 +1,36 @@
+/* My own pace (away.js; notes63 B4): the break's sheet, its row on «أنا», the 🌴 on a face. */
+
+/* the small 🌴 on the face of a member on a break (members list, «مين وصل فين»): a round badge on the face's lower
+   corner, its own edge in the card's colour (as the «بيقرا دلوقتي» dot) */
+.away-b { position: absolute; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--jade-s, #e3f2ea); box-shadow: 0 0 0 2px var(--card); font-size: 11px; line-height: 1; font-style: normal; pointer-events: none; }
+.members .away-b { inset-inline-start: 31px; top: 33px; }
+.rc-av-s .away-b { inset-inline-start: -4px; bottom: -4px; width: 16px; height: 16px; font-size: 10px; }
+
+/* «أنا»: one edged row with the lip (the owner's taste: a tappable thing is a visible object) */
+.away-row { margin: 0 0 12px; }
+.away-row .aw-ic { font-size: 22px; line-height: 1; flex: none; }
+.away-row .aw-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.away-row .aw-t small { color: var(--ink3); font-size: var(--fs-cap); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.away-row.on { border-color: color-mix(in srgb, var(--jade) 45%, var(--line)); background: color-mix(in srgb, var(--card) 90%, var(--jade-s, #e3f2ea)); }
+.away-row.on .aw-t small { color: var(--jade-t, var(--jade)); font-weight: 600; }
+.away-row .aw-go { flex: none; width: 18px; height: 18px; color: var(--ink3); }
+
+/* the sheet */
+.aw { display: flex; flex-direction: column; gap: 12px; }
+.aw-help { margin: 0; padding: 10px 14px; padding-inline-start: 30px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg2); color: var(--ink2); font-size: var(--fs-sm); display: flex; flex-direction: column; gap: 4px; }
+.aw-now { margin: 0; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--jade) 45%, var(--line)); border-radius: 14px; background: color-mix(in srgb, var(--card) 88%, var(--jade-s, #e3f2ea)); }
+.aw-now .aw-ic { font-size: 26px; line-height: 1; flex: none; }
+.aw-now span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.aw-now small { color: var(--ink3); font-size: var(--fs-cap); }
+.aw-dates { gap: 8px 12px; }
+.aw-dates > div { display: flex; flex-direction: column; gap: 4px; }
+.aw-dates label { font-weight: 600; font-size: var(--fs-sm); color: var(--ink2); }
+.aw-dates input { min-height: 44px; }
+.aw-n { margin: -4px 0 0; min-height: 1.2em; color: var(--ink3); font-size: var(--fs-cap); }
+.aw-why { margin: 0; padding: 0; border: 0; min-width: 0; }
+.aw-why legend { padding: 0; margin-bottom: 6px; font-weight: 600; font-size: var(--fs-sm); color: var(--ink2); }
+.aw-why .chip { min-height: 44px; padding-inline: 1em; box-shadow: var(--lip); }
+.aw-err { margin: 0; color: var(--rubric-t, var(--rubric)); font-size: var(--fs-sm); font-weight: 600; }
+
+/* a member's menu: the quiet line under «ملف …» */
+.menu .mi .mi-sub.away-l { color: var(--jade-t, var(--ink2)); }
