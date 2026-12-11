@@ -553,6 +553,24 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(p);
       return JSON.stringify(r);
     });
+    await step('B8-9: «قريته تاني» on a book with no date counts the earlier read, and two reads say «مرتين»', async () => {
+      await closeSheets(p);
+      await p.evaluate(() => { const V = window.A.V; V.shelfDetail(window.A.S.me, V.shelfItems(window.A.S.me).find((x) => x.id === 'mB')); });
+      await p.waitForSelector('.sheet.sd-sheet [data-reread]');
+      await p.click('.sheet.sd-sheet [data-reread]');
+      await p.waitForSelector('#rr-f');
+      await p.click('#rr-f .btn');
+      await until(p, 'the toast', () => [...document.querySelectorAll('.toast')].some((x) => /قريته مرتين/.test(x.textContent)), null, 15000);
+      const it = await p.evaluate(() => ((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).mB);
+      assert(it.reads && it.reads.length === 1, 'reads: ' + JSON.stringify(it.reads));
+      await p.evaluate(() => { const V = window.A.V; V.shelfDetail(window.A.S.me, V.shelfItems(window.A.S.me).find((x) => x.id === 'mB')); });
+      await p.waitForSelector('.sheet.sd-sheet .sd-reads');
+      const line = await p.evaluate(() => document.querySelector('.sheet.sd-sheet .sd-reads').textContent);
+      assert(/قريته مرتين/.test(line), 'sheet: ' + line);
+      await H.shot(p, 'b8-9-twice');
+      await closeSheets(p);
+      return line;
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);
