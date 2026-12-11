@@ -663,6 +663,17 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       }
       return 'ok';
     });
+    await step('B8-13: a circle book\'s row shows the circle book\'s cover (virtual and rated alike)', async () => {
+      const cv = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+      await sql(`update public.docs set data = jsonb_set(data, '{cover}', to_jsonb($3::text)) where circle_id = $1 and col = 'books' and id = $2`, [cid, 'bkC', cv]);
+      await until(q, 'the cover', (cv) => (window.A.S.books.get('bkC') || {}).cover === cv, cv, 15000);
+      await rows(q, sara, 'read');
+      const id = await q.evaluate(() => window.A.V.shelfItems(window.A.S.me).find((x) => x.together === 'bkC').id);
+      const src = await q.evaluate((id) => { const im = document.querySelector(`.shelfpage .shelf-list [data-id="${id}"] .sl-cv img`); return im ? im.getAttribute('src') : ''; }, id);
+      assert(src === cv, 'row cover: ' + src.slice(0, 40));
+      await H.shot(q, 'b8-13-cover');
+      return id;
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);

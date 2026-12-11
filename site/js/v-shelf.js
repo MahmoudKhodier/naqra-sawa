@@ -249,12 +249,18 @@
   /* One row: cover, title, the author alone (the date is a pill in the book's sheet, shelf-r3-6), ↻ for a book read
      again; a book read with the circle has an edged 👥 badge on its cover's corner (its words «قريناه سوا» are in
      the book's sheet). */
+  // notes63 B8-13: a book of this circle shows the circle book's own cover (the same as its sheet and page), else the
+  // item's saved one
+  const cvOf = (it) => {
+    const cb = inCircle(it) ? S.books.get(it.together) : null;
+    return cb && cb.cover ? Object.assign({}, it, { cover: cb.cover }) : it;
+  };
   const rowHtml = (it, i) => {
     const words = it.author ? `<span dir="auto">${esc(it.author)}</span>` : '';
     const tg = tgWord(it);
     const marks = it.reads && it.reads.length ? `<span class="re-n">${icon('refresh')}${L.num(it.reads.length + 1)}×</span>` : '';
     const badge = inCircle(it) ? `<span class="sl-tg" role="img" aria-label="${tg}" title="${tg}">${icon('users')}</span>` : '';
-    return `<li id="sl-${i}"><button data-act="shelf-item" data-id="${esc(it.id)}"><span class="sl-cv">${V.coverOf ? V.coverOf(it, 'xs') : V.genCover(it.title, it.author, 'xs')}${badge}</span><span class="sl-t"><b dir="auto">${esc(it.title)}</b>${words || marks ? `<small>${words}${marks ? `${words ? ' ' : ''}${marks}` : ''}</small>` : ''}</span>${it.rating ? V.stars(it.rating) : ''}</button></li>`;
+    return `<li id="sl-${i}"><button data-act="shelf-item" data-id="${esc(it.id)}"><span class="sl-cv">${V.coverOf ? V.coverOf(cvOf(it), 'xs') : V.genCover(it.title, it.author, 'xs')}${badge}</span><span class="sl-t"><b dir="auto">${esc(it.title)}</b>${words || marks ? `<small>${words}${marks ? `${words ? ' ' : ''}${marks}` : ''}</small>` : ''}</span>${it.rating ? V.stars(it.rating) : ''}</button></li>`;
   };
 
   /* Spines on a wooden shelf for the first few, then the list — in pages, by year when sorted by date, with a
