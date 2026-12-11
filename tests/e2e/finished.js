@@ -154,6 +154,59 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await until(p, 'bkB back to reading', () => !(window.A.D.prog('bkB') || {}).finished, null, 15000);
       return none.trim();
     });
+
+    // the phone's day moves the way quests-safe.js moves it (U.today), then comes back
+    const setDay = (k) => p.evaluate((k) => {
+      const { U } = window.A;
+      window.__today0 = window.__today0 || U.today;
+      const d = U.addDays(window.__today0(), k);
+      U.today = () => d;
+      window.A.V.render();
+      return d;
+    }, k);
+    const goHome = async () => {
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.go('home'));
+      await p.waitForSelector('#screen[data-route="home"] .home');
+      await T(200);
+    };
+    const homeIds = () => p.evaluate(() => window.A.V.homeBooks().map((b) => b.id));
+
+    await step('B6-2: on Today the book I finished stays the day I finished it', async () => {
+      await goHome();
+      const ids = await homeIds();
+      assert(ids.includes('bkA') && ids.includes('bkB'), 'today: ' + ids);
+      assert((await p.$$('.hb-tabs .hb-tab')).length === 2, 'two book tabs');
+      await p.evaluate(() => window.A.V.actions['home-book']({ dataset: { b: 'bkA' } }));
+      await p.waitForSelector('.hero');
+      const hero = await p.textContent('.hero');
+      // its portions aren't all marked here, so the card may be a portion's; the strip still has it
+      return 'strip: ' + ids.join(' ') + (hero.includes('وخلّصت الكتاب كمان') ? ' (hero: the book too)' : '');
+    });
+
+    await step('B6-2: the next day it is gone from Today: the strip, the card («رتّب كتبك» reads the same list), the widget', async () => {
+      await setDay(1);
+      await goHome();
+      const ids = await homeIds();
+      assert(JSON.stringify(ids) === '["bkB"]', 'tomorrow: ' + ids);
+      assert(!(await p.$('.hb-tabs')), 'no strip with one book');
+      assert(await p.$('.hero [data-go="book-bkB"]'), 'the card is bkB');
+      const w = await p.evaluate(() => (window.A.Widget.primary() || {}).id);
+      assert(w === 'bkB', 'widget: ' + w);
+      assert(await p.evaluate(() => window.A.V.finishedBefore(window.A.S.books.get('bkA')) && !window.A.V.finishedBefore(window.A.S.books.get('bkB'))), 'finishedBefore');
+      // every book I read finished before today: Today's own «no book» card, no new one
+      await putProg('bkB', me, { finished: new Date().toISOString() }); // today, so yesterday seen from tomorrow
+      await until(p, 'bkB finished', () => !!(window.A.D.prog('bkB') || {}).finished, null, 15000);
+      await p.evaluate(() => window.A.V.render());
+      await T(300);
+      assert(JSON.stringify(await homeIds()) === '[]', 'none left: ' + (await homeIds()));
+      const empty = await p.textContent('#screen .home .hero-empty');
+      assert(/الكتاب الجاي/.test(empty), 'empty card: ' + empty);
+      await sql(`update public.docs set data = data - 'finished', updated_at = now() where circle_id = $1 and col = 'prog' and id = $2`, [cid, 'bkB~' + me]);
+      await until(p, 'bkB back to reading', () => !(window.A.D.prog('bkB') || {}).finished, null, 15000);
+      await setDay(0);
+      return 'gone the next day; none left → «يلا نختار الكتاب الجاي»';
+    });
   } finally {
     await browser.close().catch(() => {});
     await env.stop().catch(() => {});

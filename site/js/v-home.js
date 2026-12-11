@@ -93,8 +93,16 @@
     .map((b) => ({ b, due: (G.myCurrent(b) || {}).due || '9999' }))
     .sort((x, y) => x.due.localeCompare(y.due) || String(y.b.addedAt).localeCompare(String(x.b.addedAt)))
     .map((x) => x.b);
+  /* notes63 B6-2: a circle book I finished («خلّصت الكتاب», `prog.finished`) stays on Today only the day I finished it
+     (the hero says «خلّصت كل الأوراد! وخلّصت الكتاب كمان»); from the next day it leaves the strip, the card, the
+     widget, «رتّب كتبك» and the reading quest, as a finished private book does (myReading). */
+  const finishedBefore = (b) => {
+    const f = (D.prog(b.id) || {}).finished;
+    return !!f && U.isoKey(f) < U.today();
+  };
+  V.finishedBefore = finishedBefore;
   const homeBooks = () => {
-    const circle = byDue([...S.books.values()].filter((b) => (b.status || 'reading') === 'reading' && G.reads(b)));
+    const circle = byDue([...S.books.values()].filter((b) => (b.status || 'reading') === 'reading' && G.reads(b) && !finishedBefore(b)));
     return V.orderBooks(circle.concat(V.myBooks ? V.myBooks().filter(myReading) : []));
   };
   V.homeBooks = homeBooks;
