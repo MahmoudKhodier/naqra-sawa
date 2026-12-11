@@ -116,7 +116,8 @@
     const active = chips.length ? `<div class="chips wrap sh-active">${chips.map(([t, k]) => `<button class="chip on" data-act="shelf-unfilter" data-k="${k}" aria-label="${L('شيل الفلتر', 'Remove filter', 'أزل التصفية')}"><span dir="auto">${esc(t)}</span>${icon('close')}</button>`).join('')}<span class="muted sm">${L.count(list.length, 'book')}</span></div>` : '';
     const listRow = lists.length && !f.list ? `<div class="chips sh-lists" role="list">${lists.slice(0, 12).map(([n, c]) => `<button class="chip" data-act="shelf-list-pick" data-list="${esc(n)}">${icon('layers')}<span dir="auto">${esc(n)}</span><small>${L.num(c)}</small></button>`).join('')}</div>` : '';
     // the people row: me first, then whoever has the most books on their shelf, then the next (owner, ui-text
-    // round 3; a tie keeps the order they joined in)
+    // round 3; a tie keeps the order they joined in). Face tiles (owner's pick «أ», 2026-12-11): the face with how
+    // many books are on that shelf as a badge (none at ٠), the name under it on one line
     const nBooks = new Map(D.memberIds().map((u) => [u, V.shelfItems(u).length]));
     const owners = [...nBooks.keys()].sort((a, b) => (b === S.me) - (a === S.me) || nBooks.get(b) - nBooks.get(a));
     const shown = Math.max(PAGE, +opts.n || 0);
@@ -151,7 +152,11 @@
          shelf's quiet one stays «＋» alone (its body has the worded button) */ ''}
       <header class="page-head shelf-head"><h1>${mine ? L('مكتبتي', 'My shelf') : L(`مكتبة ${esc(D.name(uid))}`, `${esc(D.name(uid))}'s shelf`)}</h1>
         ${mine && D.canWrite() ? `<div class="row-btns"><button class="btn lib-add${quietAdd ? ' quiet' : ''}" data-act="shelf-add" aria-label="${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}" title="${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}">${icon('plus')}<span class="lib-add-w">${L('ضيف كتاب', 'Add book', 'أضف كتابًا')}</span></button><button class="ib round" data-act="shelf-more" aria-label="${L('المزيد', 'More')}">${icon('more')}</button></div>` : ''}</header>
-      ${owners.length > 1 ? `<div class="owners" role="tablist">${owners.map((u) => `<button class="owner${u === uid ? ' on' : ''}" data-act="shelf-of" data-uid="${esc(u)}" role="tab" aria-selected="${u === uid}">${D.avatar(u, 'sm')}<span>${u === S.me ? L('أنا', 'Me') : esc(D.name(u))}</span></button>`).join('')}</div>` : ''}
+      ${owners.length > 1 ? `<div class="owners faces" role="tablist" aria-label="${L('مكتبات الحلقة', 'Shelves in the circle', 'مكتبات الحلقة')}">${owners.map((u) => {
+        const nm = u === S.me ? L('أنا', 'Me') : esc(D.name(u));
+        const n = nBooks.get(u);
+        return `<button class="owner${u === uid ? ' on' : ''}" data-act="shelf-of" data-uid="${esc(u)}" role="tab" aria-selected="${u === uid}" aria-label="${nm}${L('، ', ', ')}${L.count(n, 'book')}"><span class="of-av">${D.avatar(u, 'md')}${n ? `<i class="of-n">${L.num(n, { useGrouping: false })}</i>` : ''}</span><span class="of-nm" dir="auto">${nm}</span></button>`;
+      }).join('')}</div>` : ''}
       ${mineSec ? `<div class="shelf-bar">${pill}${mineSec}</div>` : sum}
       <nav class="tabs" role="tablist">${Object.entries(STATUS).filter(([k]) => k !== 'dnf' || counts.dnf || tab === 'dnf').map(([k, t]) => `<button role="tab" class="tab${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-act="shelf-tab" data-st="${k}" data-uid="${esc(uid)}"><span>${L(...t)}</span>${counts[k] > 1 ? `<small>${L.num(counts[k])}</small>` : ''}</button>`).join('')}</nav>
       ${list.length ? shelfRows(list, { shown, sort, tab, tools: tools + active + listRow }) : `${tools}${active}${listRow}`}
