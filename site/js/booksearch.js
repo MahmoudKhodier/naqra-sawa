@@ -221,12 +221,17 @@ ${coverInputs}
       f.value = '';
       const gen = ++w._cg;
       const old = w.dataset.cover || '';
+      // notes63 B9-8: busy from the pick, while the photo is still being shrunk (a save then waited for nothing and kept
+      // the old cover); cleared on every end of this generation (a newer one owns it)
+      w.classList.add('busy');
       try {
         const { blob, dataUrl } = await B.coverFromFile(file);
         if (gen !== w._cg) return;
-        if (!(A.P && A.P.uploadCover)) return B.setCover(root, id, dataUrl, getTitle(), true);
+        if (!(A.P && A.P.uploadCover)) {
+          w.classList.remove('busy');
+          return B.setCover(root, id, dataUrl, getTitle(), true);
+        }
         preview(dataUrl);
-        w.classList.add('busy');
         const url = await A.P.uploadCover(blob);
         if (gen !== w._cg) return;
         w.classList.remove('busy');

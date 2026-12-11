@@ -1037,6 +1037,35 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       out.push('saved once online');
       return out.join(', ');
     });
+    await step('B9-8: the cover is busy from the pick (while the photo shrinks): saving waits, typing the name doesn\'t drop the photo', async () => {
+      const png = path.join(__dirname, 'b9-cover.png');
+      require('fs').writeFileSync(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8z8AARwMB/1t+5gUAAAAASUVORK5CYII=', 'base64'));
+      try {
+        await closeSheets(p);
+        await p.evaluate(() => {
+          const { B, P } = window.A;
+          B.__cf = B.__cf || B.coverFromFile;
+          B.coverFromFile = (f) => new Promise((r) => setTimeout(r, 1200)).then(() => B.__cf(f));
+          P.__up = P.__up || P.uploadCover;
+          P.uploadCover = () => Promise.resolve('https://covers.test/b9.jpg');
+        });
+        await p.evaluate(() => window.A.V.shelfForm());
+        await p.waitForSelector('#sf-cover');
+        await p.setInputFiles('#sf-cover [data-cf-gal]', png);
+        const busy = await p.evaluate(() => document.querySelector('#sf-cover').classList.contains('busy'));
+        assert(busy, 'not busy while the photo shrinks');
+        await p.fill('#sf-title', 'كتاب ٩-٨');
+        await p.click('#sf-form > .row-btns .btn');
+        await until(p, 'the wait toast', () => [...document.querySelectorAll('.toast')].some((x) => /استنى الغلاف/.test(x.textContent)));
+        assert(await p.$('#sf-form'), 'saved while the photo shrank');
+        await until(p, 'the uploaded cover', () => document.querySelector('#sf-cover').dataset.cover === 'https://covers.test/b9.jpg' && !document.querySelector('#sf-cover').classList.contains('busy'), null, 8000);
+      } finally {
+        await p.evaluate(() => { const { B, P } = window.A; if (B.__cf) B.coverFromFile = B.__cf; if (P.__up) P.uploadCover = P.__up; });
+        require('fs').rmSync(png, { force: true });
+        await closeSheets(p);
+      }
+      return 'ok';
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);
