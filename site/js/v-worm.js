@@ -302,7 +302,8 @@
     const list = [...done.values()];
     if (c.kind === 'tag') return list.filter((x) => (x.tags || []).includes(c.tag)).length;
     if (c.kind === 'list') return list.filter((x) => (x.lists || []).includes(c.list)).length;
-    return list.length;
+    // books: every finish, re-reads too (notes63 B8-11, one rule with «مكتبتي» and «أنا»)
+    return V.finishList ? V.finishList(uid, from, to, items).length : list.length;
   };
   const chList = (uid) => {
     const m = S.members.get(uid);

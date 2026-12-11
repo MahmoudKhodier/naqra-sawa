@@ -589,6 +589,33 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       assert(again === 0, 'a second import: ' + again);
       return JSON.stringify(its[0]);
     });
+    await step('B8-11: «تحدي السنة», the goal sheet, «أنا»\'s stats and the challenges count the year\'s books one way (re-reads too)', async () => {
+      const y = String(new Date().getFullYear());
+      await p.evaluate(async (y) => {
+        const { D, S } = window.A;
+        const t = new Date().toISOString();
+        await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, { rr11: { title: 'كتاب قريته مرتين السنة دي', author: 'حد', status: 'read', finished: y + '-01', reads: [{ finished: y + '-01' }], at: t, updatedAt: t } }) }));
+      }, y);
+      await until(p, 'the item', () => window.A.V.shelfItems(window.A.S.me).some((x) => x.id === 'rr11'));
+      const r = await p.evaluate((y) => {
+        const { V, S } = window.A;
+        return {
+          list: V.finishList(S.me, y + '-01-01', y + '-12-31').length,
+          stats: V.readingStats(S.me).booksYear,
+          challenge: V.worm.progress(S.me, { kind: 'books', from: y + '-01-01', to: y + '-12-31' }),
+        };
+      }, y);
+      assert(r.list === r.stats && r.list === r.challenge, 'three counts: ' + JSON.stringify(r));
+      // the goal sheet says the same number
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.actions['set-goal']());
+      await p.waitForSelector('.goal-nums');
+      const g = await p.evaluate(() => document.querySelector('.goal-nums .ss-n b').textContent);
+      const want = await p.evaluate((n) => window.A.L.num(n), r.list);
+      assert(g === want, `goal sheet ${g} vs ${want}`);
+      await closeSheets(p);
+      return JSON.stringify(r);
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);

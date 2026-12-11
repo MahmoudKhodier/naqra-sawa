@@ -128,7 +128,28 @@
     const tg = all.filter((x) => inCircle(x) && x.status === 'read').length; // finished with the circle (not «بقرأه», B7-1)
     return `${yearN ? `<span class="ss-n"><b>${L.num(yearN)}</b><small>${L('السنة دي', 'this year', 'هذا العام')}</small></span>` : ''}${pages ? `<span class="ss-n"><b>${L.num(pages)}</b><small>${L('صفحة', 'pages', 'صفحات')}</small></span>` : ''}${tg ? `<span class="ss-n"><b>${L.num(tg)}</b><small>${L('مع الحلقة', 'together', 'مع الحلقة')}</small></span>` : ''}`;
   };
-  const yearDone = (all, year) => all.filter((x) => x.status === 'read' && String(x.finished || '').startsWith(year)).length;
+  /* notes63 B8-11: one rule for «books finished in a time» (the year's challenge here and in the goal sheet, «أنا»'s
+     stats, the challenges): every finish in it, re-reads included (`reads`); a current finish only on a read book; a
+     circle book finished in the app by its day. Two copies of one book (title+author) count as the one with more.
+     → the finish dates, 'YYYY' / 'YYYY-MM' / 'YYYY-MM-DD'. Its own commit, to take back alone. */
+  V.shelfFinishes = (it) => {
+    const out = (it.reads || []).map((r) => r && r.finished).filter(Boolean).map(String);
+    if (it.virtual) {
+      if (it.status === 'read' && it.at) out.push(U.isoKey(it.at));
+    } else if (it.finished && it.status === 'read') out.push(String(it.finished));
+    return out;
+  };
+  const inSpan = (f, from, to) => (f.length === 4 ? from <= f + '-01-01' && to >= f + '-12-31' : f.length === 7 ? f >= from.slice(0, 7) && f <= to.slice(0, 7) : f >= from && f <= to);
+  V.finishList = (uid, from, to, items = V.shelfItems(uid)) => {
+    const per = new Map();
+    for (const it of items) {
+      const fs2 = V.shelfFinishes(it).filter((f) => /^\d{4}(-\d{2}(-\d{2})?)?$/.test(f) && inSpan(f, from, to));
+      const k = A.Imp.key(it.title, it.author);
+      if (fs2.length > (per.get(k) || []).length) per.set(k, fs2);
+    }
+    return [].concat(...per.values());
+  };
+  const yearDone = (all, year) => V.finishList(null, year + '-01-01', year + '-12-31', all).length;
 
   V.screens.shelf = (opts = {}) => {
     const uid = opts.uid && S.members.has(opts.uid) ? opts.uid : S.me;
