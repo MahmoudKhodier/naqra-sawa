@@ -35,23 +35,56 @@
   /* Shelf items of a member, plus books finished together in the circle ('tg-<book>', «قريته»), plus (notes63 B7-1)
      the circle books they read now ('rd-<book>', «بقرأه»: G.reads, the book's status `reading`, not finished by
      them). A real item for the same book (`together`, or the same title+author) wins: one row per book. Never a
-     private book (S.books holds circle books only). Virtual items are never saved as they are. */
+     private book (S.books holds circle books only). Virtual items are never saved as they are.
+     notes63 B8-1: a real item with the same title+author and no `together` is that circle book too (one item, one
+     count): it is shown linked (`together`), and while the circle book is finished or read now its state wins over a
+     manual «عايز أقرأه» / «سبته» (finished: «قريته» with the finish month; read now: «بقرأه»). Display only: the stored
+     item changes when it is rated (V.rateTogether) or edited. */
   V.shelfItems = (uid) => {
     const sh = S.shelf.get(uid);
     const items = Object.entries((sh && sh.items) || {}).filter(([, it]) => it && it.title).map(([id, it]) => Object.assign({ id }, it));
-    const linked = new Set(items.filter((x) => x.together).map((x) => x.together));
+    const byTg = new Map();
+    for (const x of items) if (x.together && !byTg.has(x.together)) byTg.set(x.together, x);
+    let keys = null; // title+author → the first real item not linked to a book here, made only when a book needs it
+    const byKey = (b) => {
+      if (!keys) {
+        keys = new Map();
+        for (const x of items) {
+          const k = A.Imp.key(x.title, x.author);
+          // (a link to a book of another circle is no link here)
+          if ((!x.together || !S.books.has(x.together)) && !keys.has(k)) keys.set(k, x);
+        }
+      }
+      const k = A.Imp.key(b.title, b.author);
+      const x = keys.get(k);
+      if (x) keys.delete(k); // one item per circle book
+      return x;
+    };
     for (const p of S.prog.values()) {
-      if (p.u !== uid || !p.finished || linked.has(p.b)) continue;
+      if (p.u !== uid || !p.finished) continue;
       const b = S.books.get(p.b);
-      if (b) items.push({ id: 'tg-' + b.id, title: b.title, author: b.author, status: 'read', together: b.id, finished: U.isoKey(p.finished).slice(0, 7), at: p.finished, virtual: true, pages: b.pages });
+      const fin = U.isoKey(p.finished).slice(0, 7);
+      const real = byTg.get(p.b) || (b && byKey(b));
+      if (real) {
+        real.together = p.b;
+        if (real.status !== 'read') Object.assign(real, { status: 'read', finished: fin });
+        continue;
+      }
+      if (b) items.push({ id: 'tg-' + b.id, title: b.title, author: b.author, status: 'read', together: b.id, finished: fin, at: p.finished, virtual: true, pages: b.pages });
     }
-    let keys = null; // title+author keys of the real items, made only when a circle book needs them
     for (const b of S.books.values()) {
-      if (b.status !== 'reading' || linked.has(b.id) || D.isPrivate(b.id) || !G.reads(b, uid)) continue;
+      if (b.status !== 'reading' || D.isPrivate(b.id) || !G.reads(b, uid)) continue;
       const p = D.prog(b.id, uid);
       if (p && p.finished) continue;
-      if (!keys) keys = new Set(items.filter((x) => !x.virtual).map((x) => A.Imp.key(x.title, x.author)));
-      if (keys.has(A.Imp.key(b.title, b.author))) continue;
+      const tg = byTg.get(b.id);
+      const real = tg || byKey(b);
+      if (real) {
+        // a manual «عايز أقرأه» / «سبته» says what the circle book is now; a read item of the same title is an
+        // earlier read (it stays as it is, unlinked)
+        if (real.status === 'want' || real.status === 'dnf') Object.assign(real, { status: 'reading', together: b.id });
+        else if (real.status === 'reading') real.together = b.id;
+        continue;
+      }
       const at = (p && typeof p.in === 'string' && p.in) || (p && p.joined) || b.addedAt || '';
       items.push({ id: 'rd-' + b.id, title: b.title, author: b.author, status: 'reading', together: b.id, at, virtual: true, pages: b.pages, cover: b.cover || '' });
     }

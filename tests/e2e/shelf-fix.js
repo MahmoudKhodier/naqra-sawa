@@ -284,6 +284,36 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       }
       return out.join(', ');
     });
+
+    // ---- notes63 B8 ----
+    await step('B8-1: a circle book and my own item of the same title+author are one item (shown read, counted once); rating takes the item over', async () => {
+      // سارة had «رجال في الشمس» in «عايز أقرأه» before the circle read it; she finished it with the circle
+      await sql(`update public.docs set data = jsonb_set(data, '{finished}', '"2025-12-30T10:00:00.000Z"') where circle_id = $1 and col = 'prog' and id = $2`, [cid, 'bkC~' + sara]);
+      const t = new Date().toISOString();
+      await q.evaluate(async (t) => {
+        const { D, S } = window.A;
+        await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, { sC: { title: 'رجال في الشمس', author: 'غسان كنفاني', status: 'want', tags: ['novel'], at: t, updatedAt: t } }) }));
+      }, t);
+      await until(q, 'her item and the finish date', () => { const S = window.A.S; return !!((S.shelf.get(S.me) || {}).items || {}).sC && String((S.prog.get('bkC~' + S.me) || {}).finished).startsWith('2025'); }, null, 15000);
+      const v = await q.evaluate(() => window.A.V.shelfItems(window.A.S.me).filter((x) => window.A.Imp.key(x.title, x.author) === window.A.Imp.key('رجال في الشمس', 'غسان كنفاني')).map((x) => ({ id: x.id, st: x.status, tg: x.together, fin: x.finished })));
+      assert(v.length === 1 && v[0].id === 'sC' && v[0].st === 'read' && v[0].tg === 'bkC' && v[0].fin === '2025-12', 'one item, read with the circle: ' + JSON.stringify(v));
+      const read = await rows(q, sara, 'read');
+      assert(read.includes('sC') && !read.includes('tg-bkC'), '«قريته»: ' + read);
+      const want = await rows(q, sara, 'want');
+      assert(!want.includes('sC'), '«عايز أقرأه» still has it: ' + want);
+      // a friend's phone sees one item too
+      const fr = await p.evaluate((u) => window.A.V.shelfItems(u).filter((x) => x.title === 'رجال في الشمس').map((x) => x.id + ':' + x.status).join(), sara);
+      assert(fr === 'sC:read', 'my phone: ' + fr);
+      // rating it (the book page's «قيّم الكتاب») saves into that item, never a second one
+      await q.evaluate(() => window.A.V.rateTogether('bkC'));
+      await q.waitForSelector('.sheet.rate-book [data-star="4"]');
+      await q.click('.sheet.rate-book [data-star="4"]');
+      await q.click('.sheet.rate-book [data-save]');
+      await until(q, 'the item saved', () => { const S = window.A.S; const it = ((S.shelf.get(S.me) || {}).items || {}).sC; return it && it.rating === 4 && it.together === 'bkC' && it.status === 'read'; }, null, 15000);
+      const all = await q.evaluate(() => { const S = window.A.S; return Object.values((S.shelf.get(S.me) || {}).items || {}).filter((x) => x && x.title === 'رجال في الشمس').map((x) => ({ tags: x.tags, st: x.status })); });
+      assert(all.length === 1 && all[0].tags.join() === 'novel', 'one stored item, its tags kept: ' + JSON.stringify(all));
+      return JSON.stringify(v[0]);
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);

@@ -2039,7 +2039,10 @@
   V.rateTogether = (bookId, o = {}) => {
     const book = S.books.get(bookId);
     if (!book || !D.canWrite()) return;
+    // notes63 B8-1: my item for this book: linked to it (`together`), or (V.shelfItems shows it linked) the same title
+    // and author on my shelf, which this sheet takes over instead of adding a second one
     const mine = V.shelfItems ? V.shelfItems(S.me).find((x) => x.together === bookId && !x.virtual) : null;
+    const month = U.today().slice(0, 7);
     const r0 = (mine && +mine.rating) || 0;
     V.sheet({
       title: o.fin ? L('خلّصت الكتاب!', 'Book finished!', 'أنهيت الكتاب!') : L('قيّم الكتاب', 'Rate the book', 'قيّم الكتاب'),
@@ -2057,8 +2060,14 @@
           const rating = +body.querySelector('#fin-stars').dataset.v || 0;
           const review = body.querySelector('#fin-review').value.trim();
           api.close();
-          if (mine) await V.saveShelfItem(mine.id, { rating, review });
-          else await V.saveShelfItem(null, { title: book.title, author: book.author || '', status: 'read', rating, review, finished: U.today().slice(0, 7), pages: book.pages, together: bookId, tags: [] });
+          if (mine) {
+            // the stored item may be a manual «عايز أقرأه» / «بقرأه» of this book: it becomes the circle's, read
+            const st = ((S.shelf.get(S.me) || {}).items || {})[mine.id] || {};
+            const patch = { rating, review };
+            if (st.together !== bookId) patch.together = bookId;
+            if ((D.prog(bookId) || {}).finished && st.status !== 'read') Object.assign(patch, { status: 'read', finished: month });
+            await V.saveShelfItem(mine.id, patch);
+          } else await V.saveShelfItem(null, { title: book.title, author: book.author || '', status: 'read', rating, review, finished: month, pages: book.pages, together: bookId, tags: [] });
         });
       },
     });
