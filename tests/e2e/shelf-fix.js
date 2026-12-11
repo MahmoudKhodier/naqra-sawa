@@ -1183,6 +1183,8 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
     const item10 = (title, x) => { const t = new Date().toISOString(); return Object.assign({ title, author: 'كاتب عشرة', rating: 0, review: '', tags: [], at: t, updatedAt: t }, x); };
     const putItems = (pg, add) => pg.evaluate(async (add) => { const { D, S } = window.A; await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, add) })); }, add);
     const shelfHas = (pg, uid, ids) => until(pg, 'the items ' + ids, ({ uid, ids }) => { const s = new Set(window.A.V.shelfItems(uid).map((x) => x.id)); return ids.every((i) => s.has(i)); }, { uid, ids }, 20000);
+    // the books these steps add raise a level now and then: its sheet («يلا بينا») would cover the one under test
+    for (const pg of [p, q]) await pg.evaluate(() => { window.A.V.levelUp = () => {}; });
     const myCopy10 = (pg, title) => pg.evaluate((t) => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).find((x) => x && x.title === t) || null, title);
     await step('B10-1: «عايز أقرأه» on a friend\'s circle book with a PDF cover over 32 KB saves (without that cover), from her shelf and from the profile\'s taste card', async () => {
       const big = 'data:image/jpeg;base64,' + 'A'.repeat(40000);
