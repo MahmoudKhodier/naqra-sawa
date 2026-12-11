@@ -102,7 +102,29 @@
       const at = (p && typeof p.in === 'string' && p.in) || (p && p.joined) || b.addedAt || '';
       items.push({ id: 'rd-' + b.id, title: b.title, author: b.author, status: 'reading', together: b.id, at, virtual: true, pages: b.pages, cover: b.cover || '' });
     }
-    return items;
+    return oneCopy(items);
+  };
+  /* notes63 B9-3: two copies of one book made before B8-1 (a rated circle item plus a Goodreads or hand-added «قريته»
+     copy): while my real item linked to a book here exists, an unlinked «قريته» item of the same title+author is not
+     shown (one row, one count everywhere that reads the shelf). It stays stored as it is; an earlier date of it is
+     shown on the linked one as a re-read. */
+  const oneCopy = (items) => {
+    const here = (x) => !!(x.together && S.books.has(x.together));
+    const linked = new Map();
+    for (const x of items) if (!x.virtual && here(x) && x.status === 'read') {
+      const k = A.Imp.key(x.title, x.author);
+      if (!linked.has(k)) linked.set(k, x);
+    }
+    if (!linked.size) return items;
+    return items.filter((x) => {
+      if (x.virtual || here(x) || x.status !== 'read') return true;
+      const l = linked.get(A.Imp.key(x.title, x.author));
+      if (!l) return true;
+      const have = new Set([l.finished, ...(l.reads || []).map((r) => r && r.finished)].map(String));
+      const more = [...(x.reads || []).map((r) => r && r.finished), x.finished].filter((f) => finOk(f) && !have.has(String(f)) && (!finOk(l.finished) || before(String(f), String(l.finished).slice(0, 7))));
+      if (more.length) l.reads = [...(l.reads || []), ...more.map((f) => ({ finished: String(f) }))];
+      return false;
+    });
   };
   /* How many books a member's shelf says they have (notes63 B7-2): «قريته» + «بقرأه» (the circle books they read now
      too); «عايز أقرأه» and «سبته» are not books they have read. The people row's badge, its label and its order. */

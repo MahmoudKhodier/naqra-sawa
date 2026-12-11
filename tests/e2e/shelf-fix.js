@@ -898,6 +898,24 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       assert(again === '[{},{}]', 'left to save: ' + again);
       return `s9b ${shown.s9b.f} (+2019-05) • s9c ${shown.s9c.f} • quest ${quest}`;
     });
+    await step('B9-3: an old unlinked «قريته» copy of a circle book I have linked shows once (its date a re-read), on my phone and a friend\'s, and counts once', async () => {
+      const read = await rows(q, sara, 'read');
+      assert(read.includes('s9e') && !read.includes('s9e2'), '«قريته»: ' + read);
+      for (const pg of [q, p]) {
+        const r = await pg.evaluate((u) => {
+          const { V, Imp } = window.A;
+          const its = V.shelfItems(u).filter((x) => Imp.key(x.title, x.author) === Imp.key('زقاق المدق', 'نجيب محفوظ'));
+          return its.map((x) => x.id + ':' + (x.reads || []).map((r) => r.finished).join('+')).join();
+        }, sara);
+        assert(r === 's9e:2017-03', 'items: ' + r);
+      }
+      // the face's badge counts it once (every read or reading item has its own title)
+      const n = await p.evaluate((u) => { const { V, Imp } = window.A; const its = V.shelfItems(u).filter((x) => x.status === 'read' || x.status === 'reading'); return [V.shelfCount(u), new Set(its.map((x) => x.status + Imp.key(x.title, x.author))).size]; }, sara);
+      assert(n[0] === n[1], 'badge: ' + n);
+      // still stored
+      assert(!!(await stored(q, 's9e2')), 'the copy was removed');
+      return read.join(', ');
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);
