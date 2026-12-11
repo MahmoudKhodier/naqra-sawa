@@ -750,6 +750,7 @@
       .map((u) => ({ u, x: V.shelfItems(u).find((y) => A.Imp.key(y.title, y.author) === k) }))
       .filter((o) => o.x);
     const month = U.today().slice(0, 7);
+    const myCopy = mine ? null : V.shelfItems(S.me).find((y) => A.Imp.key(y.title, y.author) === k);
     // the sheet ends with its main step, full width (shelf-r3-7): «قريته تاني» (a blue button with the lip), the
     // status moves, or «عايز أقرأه» on a friend's book; above it «عدّل» and the red-tinted «شيله» as an equal pair,
     // and «اقترحه على الحلقة» full width under them
@@ -764,7 +765,8 @@
     const move = live ? `<button class="btn" data-book>${icon('book')}${L('افتح الكتاب', 'Open the book', 'افتح الكتاب')}</button>`
       : mineW && !it.virtual
       ? `${it.status === 'want' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('بدأت أقرأه', 'Started it', 'بدأت قراءته')}</button>` : ''}${it.status === 'dnf' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('رجعت أقرأه', 'Reading it again', 'عدت إلى قراءته')}</button>` : ''}${it.status === 'want' || it.status === 'reading' ? `<button class="btn jade" data-move="read">${icon('check')}${L('خلّصته', 'Finished it', 'أنهيته')}</button>` : ''}${it.status === 'reading' ? `<button class="btn ghost" data-move="dnf">${icon('close')}${L('سبته', 'Didn’t finish', 'لم أكمله')}</button>` : ''}${readMine ? editB('') : ''}`
-      : !mine && D.canWrite() ? `<button class="btn" data-want>${icon('bookmark')}${L('عايز أقرأه', 'I want to read it', 'أريد قراءته')}</button>` : '';
+      // B8-4: a friend's book I already have: my status (a tap opens my item) instead of «عايز أقرأه»
+      : !mine && D.canWrite() ? (myCopy ? `<button class="btn ghost sd-mine" data-mycopy>${icon('check')}${L(`في مكتبتك: ${L(...STATUS[myCopy.status])}`, `On your shelf: ${STATUS[myCopy.status][1]}`, `في مكتبتك: ${L(...STATUS[myCopy.status])}`)}</button>` : `<button class="btn" data-want>${icon('bookmark')}${L('عايز أقرأه', 'I want to read it', 'أريد قراءته')}</button>`) : '';
     const acts = `${mineW && !live ? `${readMine ? `<button class="btn ghost" data-reread>${icon('refresh')}${L('قريته تاني', 'Read it again', 'قرأته مرة أخرى')}</button>` : editB(' ghost')}${!it.virtual ? `<button class="btn ghost" data-del>${icon('trash')}${L('شيله', 'Remove', 'احذفه')}</button>` : ''}` : ''}${D.canWrite() && !it.together ? `<button class="btn ghost" data-prop>${icon('vote')}${L('اقترحه على الحلقة', 'Suggest to the circle')}</button>` : ''}`;
     V.sheet({
       // the status is a small pill on the title's side, ✕ alone at the other end; «✓ قريته» green-tinted (shelf-r4-5),
@@ -825,8 +827,16 @@
               return { items };
             });
           }
+          if (e.target.closest('[data-mycopy]')) {
+            api.close();
+            V.shelfDetail(S.me, myCopy);
+            return;
+          }
           if (e.target.closest('[data-want]')) {
             api.close();
+            // the taste card's check (wm-want): a copy saved meanwhile is not added again
+            const dup = V.shelfItems(S.me).find((y) => A.Imp.key(y.title, y.author) === k);
+            if (dup) return U.toast(L(`«⁨${esc(dup.title)}⁩» موجود في مكتبتك (${esc(L(...STATUS[dup.status]))})`, `“<bdi>${esc(dup.title)}</bdi>” is already on your shelf (${esc(STATUS[dup.status][1])})`, `«⁨${esc(dup.title)}⁩» موجود في مكتبتك (${esc(L(...STATUS[dup.status]))})`));
             await V.saveShelfItem(null, { title: it.title, author: it.author || '', status: 'want', rating: 0, review: '', tags: it.tags || [], pages: +it.pages || 0, cover: it.cover || '', from: uid });
           }
           if (e.target.closest('[data-prop]')) {

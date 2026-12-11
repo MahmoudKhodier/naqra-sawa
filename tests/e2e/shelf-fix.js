@@ -394,6 +394,44 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       out.push('saved once online');
       return out.join(', ');
     });
+    await step('B8-4: a friend\'s book I have shows my status, not «عايز أقرأه»; a tap adds one copy only; a shelved private book is not offered again', async () => {
+      const sheetBtns = async (pg, uid, id) => {
+        await closeSheets(pg);
+        await pg.evaluate(({ uid, id }) => { const V = window.A.V; V.shelfDetail(uid, V.shelfItems(uid).find((x) => x.id === id)); }, { uid, id });
+        await pg.waitForSelector('.sheet.sd-sheet');
+        return pg.evaluate(() => [...document.querySelectorAll('.sheet.sd-sheet .sd-move .btn')].map((b) => b.textContent.trim()).join('|'));
+      };
+      // سارة's «عزازيل»: I don't have it → «عايز أقرأه»; one tap adds it; the sheet then says it is mine
+      assert((await sheetBtns(p, sara, 'sr')) === 'عايز أقرأه', 'first');
+      await p.click('.sheet.sd-sheet [data-want]');
+      await until(p, 'my copy', () => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).filter((x) => x && x.title === 'عزازيل').length === 1, null, 15000);
+      const again = await sheetBtns(p, sara, 'sr');
+      assert(again === 'في مكتبتك: عايز أقرأه', 'then: ' + again);
+      await H.shot(p, 'b8-4-friend-mine');
+      await p.click('.sheet.sd-sheet [data-mycopy]');
+      await until(p, 'my own item open', () => /عايز أقرأه/.test((document.querySelector('.sheet.sd-sheet .sd-st') || {}).textContent || '') && !!document.querySelector('.sheet.sd-sheet [data-move]'));
+      const n = await p.evaluate(() => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).filter((x) => x && x.title === 'عزازيل').length);
+      assert(n === 1, 'copies: ' + n);
+      // her phone, my «الأيام» (she reads it with the circle): her status
+      const hers = await sheetBtns(q, me, 'mB');
+      assert(hers === 'في مكتبتك: بقرأه', 'her view: ' + hers);
+      await closeSheets(q);
+      // my private book, shelved in the B8-2 step: its ⋯ no longer offers «حطه على رفّي»; shelving it again updates the item
+      await closeSheets(p);
+      await until(p, 'shelved', () => !!(window.A.S.myProg.get('my-b7') || {}).shelved);
+      await p.evaluate(() => window.A.V.actions['my-menu']({ dataset: { b: 'my-b7' } }));
+      await T(300);
+      const menu = await p.evaluate(() => [...document.querySelectorAll('.sheet .mi')].map((x) => x.textContent.trim()));
+      assert(menu.length && !menu.some((x) => /رفّي/.test(x)), 'menu: ' + menu.join('|'));
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.shelvePrivate('my-b7', true));
+      await p.waitForSelector('.sheet [data-save]');
+      await p.click('.sheet [data-save]');
+      await until(p, 'closed', () => !document.querySelector('.sheet [data-save]'), null, 15000);
+      const pn = await p.evaluate(() => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).filter((x) => x && x.title === 'كتابي لوحدي').length);
+      assert(pn === 1, 'private book copies: ' + pn);
+      return again;
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);

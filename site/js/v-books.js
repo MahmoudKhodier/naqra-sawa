@@ -3223,7 +3223,9 @@
     if (D.canWrite()) {
       items.push({ ic: 'edit', t: L('غيّر الاسم', 'Rename', 'غيّر الاسم'), fn: () => V.renamePrivate(b.id) });
       if (V.rangeSheet && b.pages > 1) items.push({ ic: 'scroll', t: L('صفحات الكتاب', "The book's pages", 'صفحات الكتاب'), fn: () => V.rangeSheet(b) });
-      if (p && p.finished) items.push({ ic: 'books', t: L('حطه على رفّي في «قرأته»', 'Put it on my shelf as read', 'ضعه على رفّي في «قرأته»'), fn: () => V.shelvePrivate(b.id) });
+      // B8-4: not once it is on my shelf (put there from here, or the same title and author already there)
+      const onShelf = (p && p.shelved) || (V.shelfItems && V.shelfItems(S.me).some((x) => A.Imp.key(x.title, x.author) === A.Imp.key(b.title, b.author)));
+      if (p && p.finished && !onShelf) items.push({ ic: 'books', t: L('حطه على رفّي في «قرأته»', 'Put it on my shelf as read', 'ضعه على رفّي في «قرأته»'), fn: () => V.shelvePrivate(b.id) });
     }
     if (V.exportSheet) items.push({ ic: 'share', t: L('ابعت نسخة', 'Send a copy', 'أرسل نسخة'), fn: () => V.exportSheet({ b: b.id, send: true }) });
     // notes63 B1-10: suggest it to the circle (as a shelf item can): the sheet filled with its title, author and cover;
@@ -3304,7 +3306,9 @@
           // B8-2: the month I finished it, not the month it goes on the shelf
           const fin = U.isoKey((D.prog(id) || {}).finished || U.nowIso()).slice(0, 7);
           // B8-3: closes once saved; a failed save keeps the stars and the words
-          const ok = await V.sheetSave(e.target.closest('[data-save]'), api, () => V.saveShelfItem(null, { title: b.title, author: b.author || '', status: 'read', rating, review, finished: fin, pages: b.pages, tags: [] }));
+          // B8-4: the same book already on my shelf (finished again, or added by hand) is updated, never a second copy
+          const ex = V.shelfItems(S.me).find((x) => !x.virtual && A.Imp.key(x.title, x.author) === A.Imp.key(b.title, b.author));
+          const ok = await V.sheetSave(e.target.closest('[data-save]'), api, () => (ex ? V.saveShelfItem(ex.id, Object.assign({ status: 'read', finished: fin }, rating ? { rating } : {}, review ? { review } : {})) : V.saveShelfItem(null, { title: b.title, author: b.author || '', status: 'read', rating, review, finished: fin, pages: b.pages, tags: [] })));
           if (ok) D.saveProg(id, () => ({ shelved: U.nowIso() })).catch(() => {});
         });
       },
