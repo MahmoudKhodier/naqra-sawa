@@ -1,0 +1,8 @@
+/* notes63 B1: book suggestions with the admins' approval (v-books.js proposalsBlock / V.propose). */
+
+/* the suggestion sheet: the optional PDF picked on this phone (edged row with the lip, 44px), and who decides */
+.pr-file { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 12px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: 12px; background: var(--card2); color: var(--ink2); font-size: var(--fs-sm); cursor: pointer; box-shadow: var(--lip); }
+.pr-file .ic { width: 18px; height: 18px; color: var(--lapis); flex: none; }
+.pr-file.on { border-style: solid; color: var(--ink); font-weight: 700; }
+.pr-who { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: var(--fs-sm); color: var(--ink2); }
+.pr-who .ic { width: 18px; height: 18px; color: var(--gold-t); flex: none; }

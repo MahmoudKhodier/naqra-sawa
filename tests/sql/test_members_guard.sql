@@ -298,3 +298,39 @@ select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id
                  '{"by": "%s", "at": "x", "kind": "plan", "b": "bk1", "what": {"k": "pages", "n": 1}}')$$, t.v('D')),
                'B1-6: … and a plan change of any book');
 commit;
+
+-- ---------------------------------------------------------------------
+-- B1-7: who adds a circle book (a plain member suggests instead)
+-- ---------------------------------------------------------------------
+begin;
+select t.login('E');
+select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'books', 'bkE',
+                  '{"title": "E''s", "addedBy": "%s", "parts": [], "wirds": []}')$$, t.v('E')), '42501',
+                'B1-7: a plain member''s direct add is refused');
+select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'books', 'bkE',
+                  '{"title": "E''s", "addedBy": "%s"}') on conflict (circle_id, col, id) do update set data = excluded.data, deleted = false$$, t.v('E')), '42501',
+                'B1-7: … by an upsert too');
+select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'books', 'bkE',
+                  '{"title": "E''s", "addedBy": "%s", "proposal": "pE"}')$$, t.v('E')), '42501',
+                'B1-7: … naming a suggestion doesn''t help while only admins upload');
+select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'books', 'bkG', '{"title": "back", "addedBy": "%s"}')
+                  on conflict (circle_id, col, id) do update set data = excluded.data, deleted = false$$, t.v('E')), '42501',
+                'B1-7: … nor bring back a removed book''s id');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'data/users/%s/my/books', 'my-e1',
+                 '{"title": "mine", "pages": 10}')$$, t.v('E')),
+               'B1-7: a private book is still added directly');
+select t.lives($$select doc_merge(t.id('cMG'), 'books', 'bk1', '{"title": "A''s book"}')$$,
+               'B1-7: books already there still take a member''s details');
+commit;
+begin;
+select t.login('D');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'books', 'bkD',
+                 '{"title": "D''s", "addedBy": "%s", "parts": [], "wirds": []}')$$, t.v('D')),
+               'B1-7: an admin adds a book');
+commit;
+begin;
+select t.login('A');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'books', 'bkA2',
+                 '{"title": "A''s second", "addedBy": "%s", "parts": [], "wirds": []}')$$, t.v('A')),
+               'B1-7: the owner adds a book');
+commit;

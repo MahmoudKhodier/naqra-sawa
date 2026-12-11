@@ -136,7 +136,10 @@
     const shelf = S.shelf.get(S.me);
     const steps = [
       { id: 'invite', done: S.members.size > 1, t: L('اعزم صحابك أو عيلتك', 'Invite friends or family', 'ادعُ أصدقاءك أو عائلتك'), act: 'invite' },
-      { id: 'book', done: S.books.size > 0, t: L('ضيف أول كتاب', 'Add the first book', 'أضف أول كتاب'), act: 'add-book' },
+      // notes63 B1-7: a plain member suggests it (done once the circle has a book or a suggestion of theirs)
+      V.canAddBook && !V.canAddBook()
+        ? { id: 'book', done: S.books.size > 0 || [...S.proposals.values()].some((p) => p.by === S.me), t: L('اقترح أول كتاب', 'Suggest the first book', 'اقترح أول كتاب'), act: 'add-book' }
+        : { id: 'book', done: S.books.size > 0, t: L('ضيف أول كتاب', 'Add the first book', 'أضف أول كتاب'), act: 'add-book' },
       { id: 'plan', done: [...S.books.values()].some((b) => G.wirds(b).length), t: L('قسّم الكتاب أوراد', 'Split it into portions', 'قسّم الكتاب إلى أوراد'), act: 'first-plan' },
       { id: 'shelf', done: !!(shelf && Object.keys(shelf.items || {}).length), t: L('ضيف كتب قريتها قبل كده', 'Add books you have read', 'أضف كتبًا قرأتها من قبل'), act: 'bulk-shelf' },
       { id: 'remind', done: !!U.store.get('remind', { on: false }).on, t: L('فعّل التذكير اليومي', 'Turn on daily reminders'), act: 'go-settings', hide: !(A.Remind && A.Remind.available && A.Remind.available()) },

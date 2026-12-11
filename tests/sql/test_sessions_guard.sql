@@ -13,6 +13,7 @@ select t.set('codeS', invite_code) from circles where id = t.id('cS');
 begin;
 select t.login('B');
 select t.lives($$select join_circle(t.v('codeS'))$$, 'sessions: (setup) B joins cS');
+select set_config('role', 'supabase_admin', true), set_config('request.jwt.claim.sub', '', true); -- as the service: a plain member no longer adds books (notes63 B1-7)
 select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cS'), 'books', 'bB', '{"title": "كتاب ب", "addedBy": "%s"}')$$, t.v('B')),
                'sessions: (setup) B adds book bB');
 commit;

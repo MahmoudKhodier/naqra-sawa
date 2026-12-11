@@ -390,7 +390,8 @@
     const people = D.memberIds().length;
     const steps = [
       // climb 52 r7: one line, «أول كتاب»; that it is a PDF is said on its button («ضيف PDF»), not on a line of its own
-      { k: 'book', done: false, t: L('أول كتاب', 'First book', 'أول كتاب'), s: '', btn: canUp ? (c) => `<button class="btn sm ${c}" data-act="add-book">${icon('upload')}${L('ضيف PDF', 'Add a PDF', 'أضف PDF')}</button>` : null },
+      // notes63 B1-7: a plain member suggests it (the admins add it)
+      { k: 'book', done: false, t: L('أول كتاب', 'First book', 'أول كتاب'), s: '', btn: canUp ? (c) => (V.canAddBook && !V.canAddBook() ? `<button class="btn sm ${c}" data-act="add-book">${icon('vote')}${L('اقترح كتاب', 'Suggest a book', 'اقترح كتابًا')}</button>` : `<button class="btn sm ${c}" data-act="add-book">${icon('upload')}${L('ضيف PDF', 'Add a PDF', 'أضف PDF')}</button>`) : null },
       { k: 'plan', done: false, wait: true, t: L('خطة الأوراد', 'Daily plan', 'خطة الأوراد'), s: '', btn: null }, // the lock says it waits for the book
       { k: 'invite', done: people > 1, t: L('صحاب الحلقة', 'Circle friends', 'أصدقاء الحلقة'), s: people > 1 ? L(`الحلقة فيها ${L.count(people, 'member')}`, `${people} members so far`, `في الحلقة ${L.count(people, 'member')}`) : '', btn: (c) => `<button class="btn sm ${c}" data-act="invite">${icon('share')}${people > 1 ? L('اعزم تاني', 'Invite more', 'ادعُ المزيد') : L('اعزم', 'Invite', 'ادعُ')}</button>` },
     ];
@@ -414,7 +415,7 @@
     return `<section class="card hero-empty">
       <div class="he-art" aria-hidden="true">${[0, 1, 2].map((i) => `<span class="star8 ${['gold', 'lapis', 'jade'][i]}"></span>`).join('')}</div>
       <h2>${S.books.size ? L('يلا نختار الكتاب الجاي', "Let's pick our next book", 'لنختر الكتاب التالي') : L('يلا نختار أول كتاب', "Let's pick our first book", 'لنختر أول كتاب')}</h2>
-      <div class="row-btns center">${canUp ? `<button class="btn" data-act="add-book">${icon('upload')}${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}</button>` : ''}<button class="btn ghost" data-act="bulk-shelf">${icon('shelf')}${L('ضيف كتب قريتها', 'Add books I have read', 'أضف كتبًا قرأتها')}</button></div>
+      <div class="row-btns center">${canUp ? (V.canAddBook && !V.canAddBook() ? `<button class="btn" data-act="add-book">${icon('vote')}${L('اقترح كتاب', 'Suggest a book', 'اقترح كتابًا')}</button>` : `<button class="btn" data-act="add-book">${icon('upload')}${L('ضيف كتاب', 'Add a book', 'أضف كتابًا')}</button>`) : ''}<button class="btn ghost" data-act="bulk-shelf">${icon('shelf')}${L('ضيف كتب قريتها', 'Add books I have read', 'أضف كتبًا قرأتها')}</button></div>
     </section>`;
   }
 

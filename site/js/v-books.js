@@ -69,20 +69,22 @@
     // nothing being read and nothing to join: a card the size of a book's, a dashed cover with a book glyph, that
     // opens the add sheet (the empty page was a heading, a grey line and blank). A book, not «＋»: the blue button
     // beside it is the one add sign (shelf-r6-5)
+    // notes63 B1-7: a plain member suggests (the same button opens the suggestion sheet, V.actions['add-book'])
+    const sug = !V.canAddBook();
     const firstCard = () =>
-      `<button class="rcard lib-first" data-act="add-book"><span class="lf-cv" aria-hidden="true">${icon('book')}</span><span class="rc-b"><b>${all.length ? L('ضيف كتاب', 'Add a book', 'أضف كتابًا') : L('ضيف أول كتاب', 'Add the first book', 'أضف أول كتاب')}</b></span></button>`;
+      `<button class="rcard lib-first" data-act="add-book"><span class="lf-cv" aria-hidden="true">${icon('book')}</span><span class="rc-b"><b>${sug ? (all.length ? L('اقترح كتاب', 'Suggest a book', 'اقترح كتابًا') : L('اقترح أول كتاب', 'Suggest the first book', 'اقترح أول كتاب')) : all.length ? L('ضيف كتاب', 'Add a book', 'أضف كتابًا') : L('ضيف أول كتاب', 'Add the first book', 'أضف أول كتاب')}</b></span></button>`;
     const noneNow = others.length ? `<p class="muted sm">${L('لسه مختارتش كتاب.', "You haven't picked one yet.", 'لم تختر كتابًا بعد.')}</p>`
       : D.canWrite() ? firstCard() : `<p class="muted sm">${L('مفيش كتاب دلوقتي.', 'No book right now.', 'لا كتاب الآن.')}</p>`;
     const q = String((V.state.opts || {}).q || '').trim();
     const search = all.length ? `<label class="sh-search lib-search">${icon('search')}<input id="lib-q" type="search" dir="auto" enterkeyhint="search" autocomplete="off" placeholder="${L('كتاب أو فصل', 'Search', 'كتاب أو فصل')}" value="${esc(q)}" aria-label="${L('دوّر في كتبنا', 'Search our books', 'ابحث في كتبنا')}"></label>` : '';
     // one row on top (owner, 2026-11-29): the title, the search taking the room between, «ضيف» a compact button
     // (on a narrow phone its icon only, named for screen readers; alone on an empty circle it keeps its words)
-    const addL = L('ضيف كتاب', 'Add a book', 'أضف كتابًا');
+    const addL = sug ? L('اقترح كتاب', 'Suggest a book', 'اقترح كتابًا') : L('ضيف كتاب', 'Add a book', 'أضف كتابًا');
     // while the body's «ضيف أول كتاب» card shows, the header's «+» is the neutral tile (one blue add, shelf-r3-11)
     const quiet = !q && D.canWrite() && !by('reading').length && !others.length;
     return `<div class="books">
       <header class="page-head lib-head"><h1>${L('كتبنا', 'Our books')}</h1>${search}
-        ${D.canWrite() ? `<button class="btn lib-add${quiet ? ' quiet' : ''}" data-act="add-book" aria-label="${addL}" title="${addL}">${icon('plus')}<span class="lib-add-w">${L('ضيف', 'Add', 'أضف')}</span></button>` : ''}</header>
+        ${D.canWrite() ? `<button class="btn lib-add${quiet ? ' quiet' : ''}" data-act="add-book" aria-label="${addL}" title="${addL}">${icon('plus')}<span class="lib-add-w">${sug ? L('اقترح', 'Suggest', 'اقترح') : L('ضيف', 'Add', 'أضف')}</span></button>` : ''}</header>
       ${q ? libFound(all, q) : `${/* nothing being read in the circle: no «بنقرأ دلوقتي» over «ضيف أول كتاب», the card takes its place
         (shelf-r4-3) */ ''}${!by('reading').length && !others.length ? `<section class="lib-sec lib-none-now">${noneNow}</section>` : sec(L('بنقرأ دلوقتي', 'Reading now', 'نقرأ الآن'), nowList, noneNow, true, orderBtn || lookSeg ? `<span class="lib-tools">${orderBtn}${lookSeg}</span>` : '', true)}
       ${others.length ? othersSec(others) : ''}
@@ -583,7 +585,7 @@
       ${list.length ? `<ul class="plist">${list.map((p, i) => {
         const mine = p.votes && p.votes[S.me];
         const n = votes(p);
-        return `<li>${V.coverOf ? V.coverOf(p, 'xs') : V.genCover(p.title, p.author, 'xs')}<div class="pl-t"><b dir="auto">${esc(p.title)}</b><small>${p.author ? `<span dir="auto">${esc(p.author)}</span> • ` : ''}${L('اقتراح', 'by')} ${esc(D.name(p.by))}</small>${p.note ? `<p dir="auto">${esc(p.note)}</p>` : ''}</div>
+        return `<li>${V.coverOf ? V.coverOf(p, 'xs') : V.genCover(p.title, p.author, 'xs')}<div class="pl-t"><b dir="auto">${esc(p.title)}</b><small>${p.author ? `<span dir="auto">${esc(p.author)}</span> • ` : ''}${p.pages ? `${L.count(+p.pages, 'page')} • ` : ''}${L('اقتراح', 'by')} ${esc(D.name(p.by))}</small>${p.note ? `<p dir="auto">${esc(p.note)}</p>` : ''}</div>
           <div class="pl-v">${i === 0 && n ? `<span class="lead-tag">${L('في المقدمة', 'Leading')}</span>` : ''}<button class="vote${mine ? ' on' : ''}" data-act="vote" data-id="${esc(p.id)}" ${D.canWrite() ? '' : 'disabled'}>${icon('vote')}<b>${L.num(n)}</b></button>
           ${S.canEdit || p.by === S.me ? `<button class="ib sm" data-act="prop-menu" data-id="${esc(p.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button>` : ''}</div></li>`;
       }).join('')}</ul>` : ''}
@@ -591,7 +593,12 @@
   }
   const votes = (p) => Object.values(p.votes || {}).filter(Boolean).length;
 
+  /* notes63 B1-7: who adds a circle book straight away (the server's docs_books_add_guard): the owner and admins. Anyone
+     else's «＋ ضيف» is «اقترح كتاب»: the suggestion sheet, then the admins decide («اقبله» / «مش دلوقتي»). */
+  V.canAddBook = () => D.canWrite() && !!(S.isOwner || S.canEdit);
   V.propose = (pre = {}) => {
+    let file = null; // {pages, bytes} of a PDF picked on this phone (never uploaded with the suggestion)
+    const fileLine = (f) => (f.pages ? L.count(f.pages, 'page') : '') + (f.pages && f.bytes ? ' • ' : '') + (f.bytes ? L(`${L.num(Math.max(1, Math.round(f.bytes / 1048576)))} ميجا`, `${Math.max(1, Math.round(f.bytes / 1048576))} MB`, `${L.num(Math.max(1, Math.round(f.bytes / 1048576)))} ميغابايت`) : '');
     V.sheet({
       title: pre.editId ? L('عدّل الاقتراح', 'Edit suggestion') : L('اقترح كتاب للحلقة', 'Suggest a book', 'اقترح كتابًا للحلقة'),
       html: `${A.B ? A.B.box('pr-bs') : ''}<form id="prop-form" class="form">
@@ -599,6 +606,8 @@
         <label for="pr-title">${L('اسم الكتاب', 'Title')}</label><input id="pr-title" required maxlength="140" dir="auto" value="${esc(pre.title || '')}" autofocus>
         <label for="pr-author">${L('المؤلف', 'Author')}</label><input id="pr-author" maxlength="100" dir="auto" value="${esc(pre.author || '')}">
         <label for="pr-note">${L('ليه الكتاب ده؟', 'Why this book?', 'لماذا هذا الكتاب؟')}</label><textarea id="pr-note" rows="3" maxlength="${U.MAX.suggest}" dir="auto">${esc(pre.note || '')}</textarea>
+        ${pre.editId ? '' : `<label class="pr-file"><input type="file" id="pr-file" accept="application/pdf,.pdf" hidden>${icon('file')}<span class="pr-file-t">${pre.pages ? fileLine(pre) : L('عندك الملف؟ اختاره (اختياري)', 'Have the file? Pick it (optional)', 'لديك الملف؟ اختره (اختياري)')}</span></label>`}
+        ${pre.editId || V.canAddBook() ? '' : `<p class="pr-who">${icon('users')}<span>${L('المشرفين هيشوفوه ويقرروا', 'The admins will see it and decide', 'سيراه المشرفون ويقررون')}</span></p>`}
         <div class="row-btns end"><button class="btn">${icon(pre.editId ? 'check' : 'vote')}${pre.editId ? L('احفظ', 'Save') : L('اقترح', 'Suggest')}</button></div></form>`,
       onMount: (body, api) => {
         if (A.B) {
@@ -609,6 +618,26 @@
             if (b.cover) A.B.setCover(body, 'pr-cover', b.cover, b.title);
           });
         }
+        // the PDF, if picked: its pages and size for the sheet and the suggestion's row; the file itself stays here
+        if (pre.pages) file = { pages: +pre.pages || 0, bytes: +pre.bytes || 0 };
+        body.addEventListener('change', async (e) => {
+          if (e.target.id !== 'pr-file' || !e.target.files[0]) return;
+          const f = e.target.files[0];
+          const t = body.querySelector('.pr-file-t');
+          if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) return U.toast(L('اختار ملف PDF', 'Please choose a PDF', 'اختر ملف PDF'), 'warn');
+          t.textContent = L('بقرأ الملف…', 'Reading the file…', 'أقرأ الملف…');
+          try {
+            const pdf = await A.R.openPdf(new Uint8Array(await f.arrayBuffer()));
+            file = { pages: pdf.numPages, bytes: f.size };
+            pdf.destroy().catch(() => {});
+            const ti = body.querySelector('#pr-title');
+            if (!ti.value.trim()) ti.value = cleanFileName(f.name);
+          } catch (x) {
+            file = { pages: 0, bytes: f.size };
+          }
+          t.textContent = fileLine(file);
+          body.querySelector('.pr-file').classList.add('on');
+        });
         body.addEventListener('submit', async (e) => {
           e.preventDefault();
           const title = body.querySelector('#pr-title').value.trim();
@@ -620,7 +649,8 @@
             return U.toast(L('اتعدّل ✓', 'Updated ✓', 'تم التعديل ✓'));
           }
           const id = D.newId();
-          await D.set(`proposals/${id}`, { title, author: body.querySelector('#pr-author').value.trim(), cover, note: body.querySelector('#pr-note').value.trim(), by: S.me, at: U.nowIso(), votes: { [S.me]: U.nowIso() } });
+          const extra = Object.assign(file && file.pages ? { pages: file.pages } : {}, file && file.bytes ? { bytes: file.bytes } : {});
+          await D.set(`proposals/${id}`, Object.assign({ title, author: body.querySelector('#pr-author').value.trim(), cover, note: body.querySelector('#pr-note').value.trim(), by: S.me, at: U.nowIso(), votes: { [S.me]: U.nowIso() } }, extra));
           U.toast(L('✓ الاقتراح نزل', '✓ Suggested', '✓ نُشر الاقتراح'));
         });
       },
@@ -2292,7 +2322,8 @@
   /* ---------- add a book (upload, split, plan) ---------- */
   /* One path for both: a circle book (uploaded for everyone, then a reading plan), or a private one
      («مكتبتي الخاصة»: uploaded to my own folder, details in my private tree, no plan). */
-  V.addBook = (pre = {}) => bookUploader(pre, false);
+  // a plain member's add is a suggestion (notes63 B1-7); with an accepted suggestion of theirs (pre.proposal) it uploads
+  V.addBook = (pre = {}) => (V.canAddBook() || pre.proposal ? bookUploader(pre, false) : V.propose(pre));
   V.addPrivateBook = (pre = {}) => bookUploader(pre, true);
   function bookUploader(pre, priv) {
     let file = null, info = null, cloud = false; // cloud: a private book also kept on the server (off by default)

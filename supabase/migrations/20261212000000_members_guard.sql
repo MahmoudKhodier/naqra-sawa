@@ -482,3 +482,33 @@ revoke all on function public.tg_docs_offs_guard() from public, anon, authentica
 drop trigger if exists docs_offs_guard on public.docs;
 create trigger docs_offs_guard before insert or update on public.docs
   for each row execute function public.tg_docs_offs_guard();
+
+-- ---------------------------------------------------------------------
+-- B1-7: who adds a circle book
+-- ---------------------------------------------------------------------
+-- Before, any member added circle books. Now a new circle book (or a removed id written again) comes from the owner or
+-- an admin, or from a member allowed by member_may_add_book for the suggestion the doc names in `data.proposal`
+-- (their own accepted one: see the suggester block; until then nobody). A plain member suggests instead
+-- («اقترح كتاب», col 'proposals'). Private books are another col and stay as they were. An upsert of a key already
+-- there is judged by the update that follows (the books guard), as in the author guard.
+create or replace function public.tg_docs_books_add_guard()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if (select auth.uid()) is null then return new; end if;   -- service role, maintenance jobs
+  if new.col <> 'books' or new.deleted then return new; end if;
+  if tg_op = 'INSERT' and exists (select 1 from public.docs d where d.circle_id = new.circle_id and d.col = new.col and d.id = new.id) then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' and not old.deleted then return new; end if;
+  if coalesce(public.member_role(new.circle_id) in ('owner', 'admin'), false) then return new; end if;
+  if coalesce(new.data ->> 'proposal', '') <> '' and public.member_may_add_book(new.circle_id, new.data ->> 'proposal') then
+    return new;
+  end if;
+  raise exception 'only the circle owner or an admin adds a book; suggest it instead' using errcode = '42501';
+end $$;
+
+revoke all on function public.tg_docs_books_add_guard() from public, anon, authenticated;
+
+drop trigger if exists docs_books_add_guard on public.docs;
+create trigger docs_books_add_guard before insert or update on public.docs
+  for each row execute function public.tg_docs_books_add_guard();
