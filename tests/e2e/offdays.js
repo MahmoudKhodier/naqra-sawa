@@ -142,6 +142,39 @@ async function chooseOff(p, who, weekly) {
       await closeAll(b);
     });
 
+    await step('A member (walks 2026-12-11): a tapped day off says who sets them; the weekly pills look shown, not tappable; a refused change says so (never «النت»), a second one too', async () => {
+      const errs0 = (b.__errors || []).length;
+      await closeAll(b);
+      await b.evaluate((id) => window.A.V.go('book-' + id, { tab: 'plan' }), bookId);
+      await b.waitForSelector(`.wcal [data-d="${tom}"].off`);
+      await b.evaluate(() => document.querySelectorAll('#toasts .toast').forEach((t) => t.remove()));
+      await b.click(`.wcal [data-d="${tom}"].off`);
+      await until(b, 'day toast', () => /أيام الإجازة بيحددها صاحب الحلقة والمشرفين/.test((document.getElementById('toasts') || {}).textContent || ''));
+      assert(!(await b.$('.menu-sheet')), 'a member got the day-off menu');
+      // the weekly pills: no fill, a dashed edge (they can't be tapped)
+      await b.evaluate(() => window.A.V.offSheet());
+      await b.waitForSelector('.offs .off-d[disabled]');
+      const look = await b.$eval('.offs .off-wk .off-d[disabled]:not(.on)', (e) => { const cs = getComputedStyle(e); return { bg: cs.backgroundColor, bs: cs.borderTopStyle, sh: cs.boxShadow }; });
+      assert(/rgba\(0, 0, 0, 0\)|transparent/.test(look.bg) && look.bs === 'dashed', 'disabled pills look tappable: ' + JSON.stringify(look));
+      await H.shot(b, 'off-member-pills');
+      await closeAll(b);
+      // a refused change (a stale screen could still send one): the app's own refusal, never «اتأكد من النت»
+      const msg = () => b.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent.replace(/\s+/g, ' ')).join(' | '));
+      await b.evaluate(() => window.A.Off.setWeekly(5, true));
+      await until(b, 'refusal toast', () => /مش مسموح/.test((document.getElementById('toasts') || {}).textContent || ''));
+      await T(600);
+      let t = await msg();
+      assert(!/النت/.test(t), 'a refusal read as a network problem: ' + t);
+      // the same refusal a second later: the toast stays up and nudges (it never goes silent)
+      await b.evaluate(() => window.A.Off.setWeekly(5, true));
+      await until(b, 'nudged', () => !!document.querySelector('#toasts .toast.in.again'));
+      t = await msg();
+      assert(/مش مسموح/.test(t) && !/النت/.test(t), 'second refusal: ' + t);
+      assert(!(await b.evaluate(() => (window.A.S.circle.off || {}).weekly || [])).some((w) => w.d === 5 && !w.to), 'the refused weekly day was kept');
+      // the refused writes' 4xx in the console belong to this step
+      b.__errors.splice(errs0, b.__errors.length - errs0, ...b.__errors.slice(errs0).filter((e) => !/status of 4\d\d|403|400/.test(e)));
+    });
+
     await step('A day from the calendar: the portion\'s sheet offers «اعمل … إجازة»; taking it back moves them back', async () => {
       const d3 = await a.evaluate(() => window.A.U.addDays(window.A.U.today(), 3));
       const before = await wirds(a, bookId);
