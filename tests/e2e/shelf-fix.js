@@ -1213,6 +1213,45 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       assert(!/أطول/.test(toasts), 'too large: ' + toasts);
       return `${a.status} • ${b.status}`;
     });
+    await step('B10-2: a circle link is stored only for a finished book; an item linked to a book I left (or didn\'t finish) has its normal buttons and an open form', async () => {
+      await book10('bk10c', 'كتاب سبته مع الحلقة');
+      await book10('bk10d', 'كتاب بنقراه دلوقتي');
+      await book10('bk10e', 'كتاب خلص من غيري', { status: 'done' });
+      await prog10('bk10c', sara, { in: 0 }); // she left it
+      await prog10('bk10d', sara, {});
+      await prog10('bk10e', sara, {}); // the circle marked it done before she finished
+      await until(q, 'the B10-2 books', () => ['bk10c', 'bk10d', 'bk10e'].every((b) => window.A.S.prog.has(b + '~' + window.A.S.me)), null, 20000);
+      // as an import or a private book stored them before the fix: linked while the circle read them
+      await putItems(q, {
+        s10c: item10('كتاب سبته مع الحلقة', { status: 'want', together: 'bk10c' }),
+        s10d: item10('كتاب بنقراه دلوقتي', { status: 'want' }),
+        s10e: item10('كتاب خلص من غيري', { status: 'reading', together: 'bk10e' }),
+      });
+      await shelfHas(q, sara, ['s10c', 's10d', 's10e']);
+      // read now: shown as the circle's, but a save (an import's fill) doesn't store the link
+      const lp = await q.evaluate(() => JSON.stringify(window.A.V.shelfLinkPatch('s10d')));
+      assert(lp === '{}', 'link patch while read now: ' + lp);
+      await q.evaluate(() => window.A.V.saveShelfItem('s10d', { pages: 99 }));
+      await until(q, 's10d saved', () => (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).s10d || {}).pages === 99, null, 15000);
+      const d = await stored(q, 's10d');
+      assert(!d.together && d.status === 'want', 'stored s10d: ' + JSON.stringify(d));
+      const live = await sheetOf(q, sara, 's10d');
+      assert(live.join('|') === 'افتح الكتاب', 'read now: ' + live.join('|'));
+      // a book she left: «بدأت أقرأه», «خلّصته», «عدّل», «شيله»
+      const c = await sheetOf(q, sara, 's10c');
+      assert(c.includes('شيله') && c.includes('عدّل') && c.includes('خلّصته'), 'left: ' + c.join('|'));
+      await H.shot(q, 'b10-2-left');
+      await q.click('.sheet.sd-sheet [data-edit]');
+      await q.waitForSelector('#sf-form');
+      const open = await q.evaluate(() => !document.querySelector('#sf-form.sf-locked') && !!document.querySelector('#sf-form #sf-title') && !!document.querySelector('#sf-form input[name=sf-status]'));
+      assert(open, 'the form is locked');
+      await closeSheets(q);
+      // a done book she didn't finish: her «بقرأه» item has «سبته», «خلّصته», «عدّل», «شيله»
+      const e = await sheetOf(q, sara, 's10e');
+      assert(e.includes('شيله') && e.includes('سبته') && e.includes('خلّصته') && !e.includes('افتح الكتاب'), 'not finished: ' + e.join('|'));
+      await closeSheets(q);
+      return `${c.join('|')} • ${e.join('|')}`;
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);

@@ -638,14 +638,14 @@
   V.shelfLinkPatch = (id) => {
     const st = (((S.shelf.get(S.me) || {}).items) || {})[id];
     const shown = st && V.shelfItems(S.me).find((x) => x.id === id);
-    if (!shown || shown.virtual || !shown.together) return {};
+    // notes63 B10-2: only a finished circle book is stored linked; while the circle reads it the merge stays display only
+    // (B8-1), so an item of a book I leave later is not stuck as the circle's
+    if (!shown || shown.virtual || !shown.together || shown.status !== 'read') return {};
     const p = {};
     if (st.together !== shown.together) p.together = shown.together;
-    if (shown.status === 'read') {
-      if (st.status !== 'read') p.status = 'read';
-      if (String(st.finished || '') !== String(shown.finished || '')) p.finished = shown.finished || '';
-      if (JSON.stringify(st.reads || []) !== JSON.stringify(shown.reads || [])) p.reads = shown.reads || [];
-    }
+    if (st.status !== 'read') p.status = 'read';
+    if (String(st.finished || '') !== String(shown.finished || '')) p.finished = shown.finished || '';
+    if (JSON.stringify(st.reads || []) !== JSON.stringify(shown.reads || [])) p.reads = shown.reads || [];
     return p;
   };
 
@@ -691,6 +691,14 @@
     return true;
   };
 
+  /* notes63 B10-2: the circle would bring this item of its book back as its own (a 'tg-' or 'rd-' row): the member
+     finished the book, or the circle reads it now and so do they. Only then is the item the circle's: its sheet's
+     «افتح الكتاب» alone, no «شيله», the locked form. An item linked to a book they left keeps its normal ways. */
+  const circleBack = (it, uid) => {
+    const b = it && it.together ? S.books.get(it.together) : null;
+    return !!b && (!!(D.prog(b.id, uid) || {}).finished || ((b.status || 'reading') === 'reading' && G.reads(b, uid)));
+  };
+
   V.shelfForm = (it = null) => {
     // B8-6: a new «قريته» book starts with this month (no month: it never counted in the year's challenge)
     const month = U.today().slice(0, 7);
@@ -698,7 +706,7 @@
     /* notes63 B9-4: my item of a book of this circle (rated, or my own item matched by title, B8-1) keeps its title,
        author, status and dates from the circle (B8-5): the form shows them as words, without the search, the cover,
        «الحالة» and «خلّصته إمتى؟»; the stars, words, pages, tags and «رفوفي» stay editable */
-    const lockB = it && !it.virtual && it.together ? S.books.get(it.together) : null;
+    const lockB = it && !it.virtual && circleBack(it, S.me) ? S.books.get(it.together) : null; // B10-2: only one the circle brings back
     const lock = !!lockB;
     // a year alone (bulk add, Goodreads) or a day can't show in the month box: the month box shows a day's month,
     // a year is a line under it with «امسح»; either is kept as it is unless the box is changed
@@ -906,19 +914,21 @@
     // B7-1: a circle book the member reads now ('rd-'): its way is the book's page, for me and for a friend (no
     // rating, no removing, no «عايز أقرأه»: it is the circle's book). notes63 B9-1: my own item of that book (linked,
     // or the same title+author, B8-1) is the circle's too while the circle reads it: the same sheet
-    const live = !!book && it.status === 'reading' && (book.status || 'reading') === 'reading';
+    // notes63 B10-2: only while the circle would bring it back (I finished it, or the circle and I read it now)
+    const back = circleBack(it, uid);
+    const live = back && it.status === 'reading' && (book.status || 'reading') === 'reading';
     /* B8-5: a book of this circle is edited as a circle book: «قيّم الكتاب» / «عدّل» open its rating sheet (stars and
        words, V.rateTogether), never the full form where its status or title could un-finish or rename it; «شيله» on
        my rated one is «امسح تقييمي» (the book stays: the circle's finish or reading brings it back) */
     const circ = !!(it.together && S.books.has(it.together));
-    const unrate = circ && !it.virtual && (+it.rating > 0 || !!String(it.review || '').trim());
+    const unrate = back && !it.virtual && (+it.rating > 0 || !!String(it.review || '').trim()); // B10-2: else a plain «شيله»
     const editB = (cls) => `<button class="btn${cls}" data-edit>${icon('edit')}${it.virtual ? L('قيّم الكتاب', 'Rate it') : L('عدّل', 'Edit')}</button>`;
     const move = live ? `<button class="btn" data-book>${icon('book')}${L('افتح الكتاب', 'Open the book', 'افتح الكتاب')}</button>`
       : mineW && !it.virtual
       ? `${it.status === 'want' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('بدأت أقرأه', 'Started it', 'بدأت قراءته')}</button>` : ''}${it.status === 'dnf' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('رجعت أقرأه', 'Reading it again', 'عدت إلى قراءته')}</button>` : ''}${it.status === 'want' || it.status === 'reading' ? `<button class="btn jade" data-move="read">${icon('check')}${L('خلّصته', 'Finished it', 'أنهيته')}</button>` : ''}${it.status === 'reading' ? `<button class="btn ghost" data-move="dnf">${icon('close')}${L('سبته', 'Didn’t finish', 'لم أكمله')}</button>` : ''}${readMine ? editB('') : ''}`
       // B8-4: a friend's book I already have: my status (a tap opens my item) instead of «عايز أقرأه»
       : !mine && D.canWrite() ? (myCopy ? `<button class="btn ghost sd-mine" data-mycopy>${icon('check')}${L(`في مكتبتك: ${L(...STATUS[myCopy.status])}`, `On your shelf: ${STATUS[myCopy.status][1]}`, `في مكتبتك: ${L(...STATUS[myCopy.status])}`)}</button>` : `<button class="btn" data-want>${icon('bookmark')}${L('عايز أقرأه', 'I want to read it', 'أريد قراءته')}</button>`) : '';
-    const acts = `${mineW && !live ? `${readMine ? `<button class="btn ghost" data-reread>${icon('refresh')}${L('قريته تاني', 'Read it again', 'قرأته مرة أخرى')}</button>` : editB(' ghost')}${/* B9-5: an unrated circle book has nothing to remove: it stays, it is the circle's */ !it.virtual && (!circ || unrate) ? `<button class="btn ghost" data-del>${icon('trash')}${unrate ? L('امسح تقييمي', 'Clear my rating', 'امسح تقييمي') : L('شيله', 'Remove', 'احذفه')}</button>` : ''}` : ''}${D.canWrite() && !inCircle(it) ? `<button class="btn ghost" data-prop>${icon('vote')}${L('اقترحه على الحلقة', 'Suggest to the circle')}</button>` : ''}${/* B8-16: a way to the book (its reviews, notes, «ذكرى الكتاب»); a book read now has «افتح الكتاب» already */ inCircle(it) && !live ? `<button class="btn ghost sd-page" data-book>${icon('book')}${L('صفحة الكتاب', "The book's page", 'صفحة الكتاب')}</button>` : ''}`;
+    const acts = `${mineW && !live ? `${readMine ? `<button class="btn ghost" data-reread>${icon('refresh')}${L('قريته تاني', 'Read it again', 'قرأته مرة أخرى')}</button>` : editB(' ghost')}${/* B9-5: an unrated circle book has nothing to remove: it stays, it is the circle's */ !it.virtual && (!back || unrate) ? `<button class="btn ghost" data-del>${icon('trash')}${unrate ? L('امسح تقييمي', 'Clear my rating', 'امسح تقييمي') : L('شيله', 'Remove', 'احذفه')}</button>` : ''}` : ''}${D.canWrite() && !inCircle(it) ? `<button class="btn ghost" data-prop>${icon('vote')}${L('اقترحه على الحلقة', 'Suggest to the circle')}</button>` : ''}${/* B8-16: a way to the book (its reviews, notes, «ذكرى الكتاب»); a book read now has «افتح الكتاب» already */ inCircle(it) && !live ? `<button class="btn ghost sd-page" data-book>${icon('book')}${L('صفحة الكتاب', "The book's page", 'صفحة الكتاب')}</button>` : ''}`;
     V.sheet({
       // the status is a small pill on the title's side, ✕ alone at the other end; «✓ قريته» green-tinted (shelf-r4-5),
       // so the book's title (24px Naskh) still leads the sheet (shelf-r3-8)
