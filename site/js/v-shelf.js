@@ -587,10 +587,12 @@
           const d = e.target.closest('[data-rm]');
           if (r) {
             const old = r.dataset.ren;
-            const name = await V.ask(L('الاسم الجديد للرف', 'New name for the shelf', 'الاسم الجديد للرف'), old);
+            // notes63 B10-8: the rename is saved from the prompt, which stays open with what was typed until it is
+            // saved (a failed one's toast says why); then this sheet closes too (B9-7)
+            const name = await V.ask(L('الاسم الجديد للرف', 'New name for the shelf', 'الاسم الجديد للرف'), old, (nm) => (nm === old ? null : rewrite((ls) => (ls.includes(old) ? [...new Set(ls.map((x) => (x === old ? nm : x)))] : ls))));
             if (!name || name === old) return;
-            // notes63 B9-7: closes once saved (a failed one keeps the sheet; the write's toast says why)
-            if (await V.sheetSave(r, api, () => rewrite((ls) => (ls.includes(old) ? [...new Set(ls.map((x) => (x === old ? name : x)))] : ls)))) U.toast(L('اتغيّر اسم الرف', 'Shelf renamed', 'تمت إعادة تسمية الرف'));
+            api.close();
+            U.toast(L('اتغيّر اسم الرف', 'Shelf renamed', 'تمت إعادة تسمية الرف'));
           }
           if (d) {
             const old = d.dataset.rm;
@@ -600,18 +602,26 @@
         }),
     });
   };
-  /* A one-line question in a sheet; resolves to the text, or null. */
-  V.ask = V.ask || ((label, value = '') =>
+  /* A one-line question in a sheet; resolves to the text, or null. notes63 B10-8: with `save`, the sheet runs
+     save(text) itself (V.sheetSave) and closes only once it is saved; a failed save keeps it open with the text. */
+  V.ask = V.ask || ((label, value = '', save = null) =>
     new Promise((res) => {
       let done = false;
       const api = V.sheet({
         title: label,
         html: `<form class="form" id="ask-f"><input id="ask-v" maxlength="40" dir="auto" value="${esc(value)}" autofocus><div class="row-btns end"><button class="btn">${icon('check')}${L('تمام', 'OK', 'حسنًا')}</button></div></form>`,
         onMount: (body) =>
-          body.addEventListener('submit', (e) => {
+          body.addEventListener('submit', async (e) => {
             e.preventDefault();
-            done = true;
             const v = body.querySelector('#ask-v').value.trim();
+            if (save && v) {
+              if (await V.sheetSave(body.querySelector('#ask-f .btn'), api, async () => {
+                await save(v);
+                done = true;
+              })) res(v);
+              return;
+            }
+            done = true;
             api.close();
             res(v || null);
           }),

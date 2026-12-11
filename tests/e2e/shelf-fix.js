@@ -1384,6 +1384,38 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(p);
       return `${st.finished} (+2019-03)`;
     });
+    await step('B10-8: a failed rename of a shelf keeps the prompt open with the name typed; it closes once saved', async () => {
+      await putItems(p, { l10: item10('كتاب على رف', { status: 'read', finished: '2022-02', lists: ['رف عشرة'] }) });
+      await until(p, 'the shelf', () => window.A.V.shelfLists(window.A.S.me).some((l) => l[0] === 'رف عشرة'), null, 15000);
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.manageLists());
+      await p.waitForSelector('.lists-edit [data-ren="رف عشرة"]');
+      await p.click('.lists-edit [data-ren="رف عشرة"]');
+      await p.waitForSelector('#ask-v');
+      await p.fill('#ask-v', 'رف عشرة الجديد');
+      const block = (r) => {
+        let x = null;
+        try {
+          x = JSON.parse(r.request().postData() || 'null');
+        } catch (e) {}
+        return x && x.method && x.method !== 'select' ? r.abort() : r.continue();
+      };
+      await p.evaluate(() => document.querySelectorAll('.toast').forEach((x) => x.remove()));
+      await p.route('**/rest/v1/__query', block);
+      try {
+        await p.click('#ask-f .btn');
+        await until(p, 'the failure toast', () => [...document.querySelectorAll('.toast')].some((x) => /ماتحفظش/.test(x.textContent)), null, 10000);
+        await T(300);
+        const v = await p.evaluate(() => (document.querySelector('#ask-v') || {}).value);
+        assert(v === 'رف عشرة الجديد', 'the prompt after a failed save: ' + v);
+        await H.shot(p, 'b10-8-failed');
+      } finally {
+        await p.unroute('**/rest/v1/__query', block);
+      }
+      await p.click('#ask-f .btn');
+      await until(p, 'renamed and closed', () => !document.querySelector('#ask-f') && !document.querySelector('.lists-edit') && window.A.V.shelfLists(window.A.S.me).some((l) => l[0] === 'رف عشرة الجديد'), null, 15000);
+      return 'ok';
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);
