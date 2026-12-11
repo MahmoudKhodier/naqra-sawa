@@ -77,12 +77,30 @@ async function touchDrag(cdp, pts, stepMs = 16) {
         window.A.V.render(true);
       });
       await p.waitForSelector('.me-hint.in', { timeout: 6000 });
-      const tip = await p.evaluate(() => {
+      const tipNow = () => p.evaluate(() => {
         const t = document.querySelector('.me-hint').getBoundingClientRect();
         const pic = document.querySelector('#hud .hud-me').getBoundingClientRect();
-        return { text: document.querySelector('.me-hint').textContent, below: t.top >= pic.bottom, side: Math.abs(t.right - pic.right) < 12, pe: getComputedStyle(document.querySelector('.me-hint')).pointerEvents };
+        const rg = document.createRange();
+        rg.selectNodeContents(document.querySelector('#screen .home-date'));
+        const d = rg.getBoundingClientRect();
+        const over = d.bottom > t.top && d.top < t.bottom && d.left < t.right && d.right > t.left;
+        return { text: document.querySelector('.me-hint').textContent, below: t.top >= pic.bottom, side: Math.abs(t.right - pic.right) < 12, pe: getComputedStyle(document.querySelector('.me-hint')).pointerEvents, over };
       });
-      assert(tip.text === 'صفحتك بقت هنا ↑' && tip.below && tip.side && tip.pe === 'none', 'tip: ' + JSON.stringify(tip));
+      // a new phone (nothing of the app stored before this build): «صفحتك هنا», not «بقت» (walks 60, C4), clear of the date
+      const tip = await tipNow();
+      assert(tip.text === 'صفحتك هنا ↑' && tip.below && tip.side && tip.pe === 'none' && !tip.over, 'tip: ' + JSON.stringify(tip));
+      await H.shot(p, 'ui-me-tip-new');
+      // a phone the app ran on before (its circles list kept by an earlier build, `meTab` not decided yet): «بقت هنا»
+      await p.evaluate(() => {
+        localStorage.removeItem('qs:meTab');
+        localStorage.removeItem('qs:meHint');
+      });
+      await p.reload({ waitUntil: 'load' });
+      await p.waitForSelector('.shell #screen .home', { timeout: 20000 });
+      await p.waitForSelector('.me-hint.in', { timeout: 8000 });
+      const tip2 = await tipNow();
+      assert(tip2.text === 'صفحتك بقت هنا ↑' && tip2.below && !tip2.over, 'tip on an old phone: ' + JSON.stringify(tip2));
+      assert((await p.evaluate(() => localStorage.getItem('qs:meTab'))) === '"old"', 'meTab not kept');
       await p.click('[data-go="books"]');
       await until(p, 'the tip goes at a tap', () => !document.querySelector('.me-hint'));
       await p.evaluate(() => window.A.V.render(true));
