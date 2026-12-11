@@ -269,6 +269,64 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       assert((await p.textContent('.sheet.bpr-sheet .bpr-sum')).includes('٣ آراء'), 'count');
       return '٣ آراء';
     });
+
+    const myItems = (bid) => p.evaluate((b) => window.A.V.shelfItems(window.A.S.me).filter((x) => x.together === b && !x.virtual).map((x) => ({ id: x.id, rating: x.rating, review: x.review })), bid);
+
+    await step('B6-4: finished without rating: the card offers «قيّم الكتاب واكتب رأيك»; the sheet saves, no confetti, prog.finished kept', async () => {
+      // I finished bkB and closed the rating sheet (only the progress doc says so)
+      const fin0 = new Date(Date.now() - 2 * 3600e3).toISOString();
+      await putProg('bkB', me, { finished: fin0, last: 60 });
+      await until(p, 'bkB finished', (f) => (window.A.D.prog('bkB') || {}).finished === f, fin0, 15000);
+      await goBook('bkB');
+      await p.waitForSelector('#bp-revs .bpr-rate');
+      assert(!(await p.$('#bp-revs .bpr-row')), 'no rows yet');
+      assert((await p.textContent('#bp-revs .bpr-rate')).includes('قيّم الكتاب واكتب رأيك'), 'button');
+      await p.evaluate(() => (window.__chimes = 0, window.__confetti = 0, (() => {
+        const U = window.A.U;
+        const c0 = U.chime, f0 = U.confetti;
+        U.chime = (...a) => { if (a[0] === 'big') window.__chimes++; return c0.apply(U, a); };
+        U.confetti = (...a) => { window.__confetti++; return f0.apply(U, a); };
+      })()));
+      await p.click('#bp-revs .bpr-rate');
+      await p.waitForSelector('.sheet.rate-book #fin-stars');
+      const title = await p.textContent('.sheet.rate-book .sh-head b');
+      assert(title.includes('قيّم الكتاب') && !title.includes('خلّصت الكتاب'), 'title: ' + title);
+      assert(!(await p.$('.sheet.rate-book .xp-lines')), 'no XP line');
+      await T(400);
+      await p.click('.sheet.rate-book #fin-stars [data-star="3"]');
+      await p.fill('.sheet.rate-book #fin-review', 'مفيد بس طويل شوية');
+      await p.click('.sheet.rate-book [data-save]');
+      await until(p, 'my bkB item', () => window.A.V.shelfItems(window.A.S.me).some((x) => x.together === 'bkB' && x.rating === 3), null, 15000);
+      const fx = await p.evaluate(() => [window.__chimes, window.__confetti]);
+      assert(fx[0] === 0 && fx[1] === 0, 'chime/confetti: ' + fx);
+      assert((await p.evaluate(() => window.A.D.prog('bkB').finished)) === fin0, 'prog.finished written again');
+      await goBook('bkB');
+      await p.waitForSelector(`#bp-revs .bpr-row[data-u="${me}"]`);
+      assert(!(await p.$('#bp-revs .bpr-rate')), 'the button stays after a review');
+      return 'saved ★★★, finished kept';
+    });
+
+    await step('B6-4: «عدّل» on my row opens the sheet filled and updates the same item (no second one)', async () => {
+      const before = await myItems('bkB');
+      assert(before.length === 1, 'items before: ' + JSON.stringify(before));
+      await p.click(`#bp-revs .bpr-row[data-u="${me}"] .bpr-edit`);
+      await p.waitForSelector('.sheet.rate-book #fin-stars');
+      const filled = await p.evaluate(() => [document.querySelector('.sheet.rate-book #fin-stars').dataset.v, document.querySelector('.sheet.rate-book #fin-review').value]);
+      assert(filled[0] === '3' && filled[1] === 'مفيد بس طويل شوية', 'filled: ' + filled);
+      await T(400);
+      await p.click('.sheet.rate-book #fin-stars [data-star="5"]');
+      await p.fill('.sheet.rate-book #fin-review', 'غيّرت رأيي: الجزء الأخير يستاهل');
+      await p.click('.sheet.rate-book [data-save]');
+      await until(p, 'updated', () => window.A.V.shelfItems(window.A.S.me).some((x) => x.together === 'bkB' && x.rating === 5), null, 15000);
+      const after = await myItems('bkB');
+      assert(after.length === 1 && after[0].id === before[0].id && after[0].review.startsWith('غيّرت رأيي'), 'items after: ' + JSON.stringify(after));
+      const rows = await sql(`select count(*)::int as n from public.shelf_books where user_id = $1 and not deleted and data ->> 'together' = 'bkB'`, [me]);
+      assert(rows[0].n === 1, 'server rows: ' + rows[0].n);
+      await goBook('bkB');
+      await p.waitForSelector(`#bp-revs .bpr-row[data-u="${me}"]`);
+      assert((await p.$$(`#bp-revs .bpr-row[data-u="${me}"] .st.on`)).length === 5, 'five stars on the card');
+      return 'one item, ★★★★★';
+    });
   } finally {
     await browser.close().catch(() => {});
     await env.stop().catch(() => {});

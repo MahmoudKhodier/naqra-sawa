@@ -2030,15 +2030,26 @@
     U.confetti(priv ? 1.2 : 1.6);
     U.chime('big');
     if (priv) return V.shelvePrivate(bookId, true);
+    V.rateTogether(bookId, { fin: true });
+  };
+  /* notes63 B6-4: the rating sheet of a circle book, split out of V.finishBook so the book's page can open it later
+     («قيّم الكتاب واكتب رأيك», «عدّل» on my review, reviews.js). `fin`: just finished (the title «خلّصت الكتاب!» and
+     the XP line; the confetti and the chime are V.finishBook's). Else «قيّم الكتاب», filled with my stars and words
+     when I have them; saving updates my together shelf item (never a second one) or makes it. */
+  V.rateTogether = (bookId, o = {}) => {
+    const book = S.books.get(bookId);
+    if (!book || !D.canWrite()) return;
+    const mine = V.shelfItems ? V.shelfItems(S.me).find((x) => x.together === bookId && !x.virtual) : null;
+    const r0 = (mine && +mine.rating) || 0;
     V.sheet({
-      title: L('خلّصت الكتاب!', 'Book finished!', 'أنهيت الكتاب!'),
-      cls: 'celebrate',
-      html: `<div class="celeb">${V.cover(book, 'lg spin-in')}<h2 dir="auto">${esc(book.title)}</h2>
-        <div class="xp-lines"><span class="gold-t">${L('خاتم الكتاب', 'Book finisher')} <b>${L.xp(G.XP.book)}</b></span></div>
+      title: o.fin ? L('خلّصت الكتاب!', 'Book finished!', 'أنهيت الكتاب!') : L('قيّم الكتاب', 'Rate the book', 'قيّم الكتاب'),
+      cls: o.fin ? 'celebrate' : 'celebrate rate-book',
+      html: `<div class="celeb">${V.cover(book, o.fin ? 'lg spin-in' : 'lg')}<h2 dir="auto">${esc(book.title)}</h2>
+        ${o.fin ? `<div class="xp-lines"><span class="gold-t">${L('خاتم الكتاب', 'Book finisher')} <b>${L.xp(G.XP.book)}</b></span></div>` : ''}
         <p>${L('قيّم الكتاب واكتب رأيك — هيتحط في مكتبتك تحت «قريناه سوا»', "Rate it and add a review — it goes on your shelf under 'Read together'", 'قيّم الكتاب واكتب رأيك — سنضعه في مكتبتك تحت «قرأناه معًا»')}</p>
-        ${V.stars(0, true, 'fin-stars')}
-        <textarea id="fin-review" rows="3" dir="auto" maxlength="${U.MAX.review}" placeholder="${L('رأيك في سطرين (اختياري)', 'Your review (optional)')}"></textarea>
-        <div class="row-btns center"><button class="btn" data-save autofocus>${L('احفظ في مكتبتي', 'Save to my shelf')}</button></div></div>`,
+        ${V.stars(r0, true, 'fin-stars')}
+        <textarea id="fin-review" rows="3" dir="auto" maxlength="${U.MAX.review}" placeholder="${L('رأيك في سطرين (اختياري)', 'Your review (optional)')}">${esc((mine && mine.review) || '')}</textarea>
+        <div class="row-btns center"><button class="btn" data-save autofocus>${o.fin || !mine ? L('احفظ في مكتبتي', 'Save to my shelf') : L('احفظ', 'Save')}</button></div></div>`,
       onMount: (body, api) => {
         V.bindStars(body);
         body.addEventListener('click', async (e) => {
@@ -2046,7 +2057,8 @@
           const rating = +body.querySelector('#fin-stars').dataset.v || 0;
           const review = body.querySelector('#fin-review').value.trim();
           api.close();
-          await V.saveShelfItem(null, { title: book.title, author: book.author || '', status: 'read', rating, review, finished: U.today().slice(0, 7), pages: book.pages, together: bookId, tags: [] });
+          if (mine) await V.saveShelfItem(mine.id, { rating, review });
+          else await V.saveShelfItem(null, { title: book.title, author: book.author || '', status: 'read', rating, review, finished: U.today().slice(0, 7), pages: book.pages, together: bookId, tags: [] });
         });
       },
     });

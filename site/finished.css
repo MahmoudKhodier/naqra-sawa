@@ -28,3 +28,10 @@
 .bpr-sheet .bpr-sub { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 10px; color: var(--ink2); font-weight: 600; }
 .bpr-sheet .bpr-sub bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bpr-sheet .bpr-t { -webkit-line-clamp: 6; line-clamp: 6; }
+
+/* B6-4: rate later from the book's page: «قيّم الكتاب واكتب رأيك» (a quiet full-width button: the read button stays
+   the page's blue one) and «عدّل» beside my own row */
+.bp-revs .bpr-rate { width: 100%; min-height: 44px; justify-content: center; }
+.bp-revs .bpr-rate .ic { color: var(--gold-t); }
+.bpr-row .bpr-edit { flex: none; align-self: center; min-height: 44px; box-shadow: var(--lip); }
+.bpr-row .bpr-edit .ic { width: 15px; height: 15px; }

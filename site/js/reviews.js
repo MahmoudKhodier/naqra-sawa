@@ -41,16 +41,27 @@
     return `<div class="bpr-row${x.u === S.me ? ' me' : ''}" data-u="${esc(x.u)}">
       <button type="button" class="bpr-open" data-act="rev-open" data-u="${esc(x.u)}" data-id="${esc(x.it.id)}">${D.avatar(x.u, 'sm')}
         <span class="bpr-b"><span class="bpr-top"><b>${esc(name)}</b>${+x.it.rating > 0 ? V.stars(+x.it.rating) : ''}</span>${words ? `<span class="bpr-t" dir="auto">${esc(words)}</span>` : ''}</span></button>
+      ${/* B6-4: «عدّل» on my own row: the same sheet, filled, updating my item */ x.u === S.me && D.canWrite() && x.it.together ? `<button type="button" class="pill bpr-edit" data-act="rate-book" data-b="${esc(x.it.together)}" aria-label="${L('عدّل رأيك', 'Edit your review', 'عدّل رأيك')}">${icon('edit')}${L('عدّل', 'Edit')}</button>` : ''}
     </div>`;
+  };
+  /* B6-4: I finished the book (`prog.finished`) but never rated or reviewed it: the card offers the rating sheet
+     (V.rateTogether, v-core.js: no confetti, no chime, `prog.finished` left as it is), even with no review yet. */
+  const rateAsk = (b) => D.canWrite() && !!(D.prog(b.id) || {}).finished && !V.bookReviews(b.id).some((x) => x.u === S.me);
+  V.actions['rate-book'] = (a) => {
+    const sh = a.closest('.sheet');
+    if (sh) V.sheets.forEach((s) => s.el === sh && s.close());
+    V.rateTogether(a.dataset.b);
   };
   /* The card on the book page (v-books.js calls it between the hero and the tabs); '' when there is nothing to show. */
   V.reviewsCard = (b) => {
     if (!b || D.isPrivate(b.id) || !S.books.has(b.id)) return '';
     const list = V.bookReviews(b.id);
-    if (!list.length) return '';
+    const ask = rateAsk(b);
+    if (!list.length && !ask) return '';
     return `<section class="card sect bp-revs" id="bp-revs" aria-labelledby="bpr-h">
-      <header class="bpr-head"><h2 id="bpr-h">${icon('chat')}${L('آراء الحلقة', 'The circle’s reviews', 'آراء الحلقة')}</h2><small class="bpr-sum">${summary(list)}</small></header>
-      <div class="bpr-list">${list.slice(0, SHOW).map(row).join('')}</div>
+      <header class="bpr-head"><h2 id="bpr-h">${icon('chat')}${L('آراء الحلقة', 'The circle’s reviews', 'آراء الحلقة')}</h2>${list.length ? `<small class="bpr-sum">${summary(list)}</small>` : ''}</header>
+      ${ask ? `<button type="button" class="btn ghost bpr-rate" data-act="rate-book" data-b="${esc(b.id)}">${icon('star')}${L('قيّم الكتاب واكتب رأيك', 'Rate the book and write your review', 'قيّم الكتاب واكتب رأيك')}</button>` : ''}
+      ${list.length ? `<div class="bpr-list">${list.slice(0, SHOW).map(row).join('')}</div>` : ''}
       ${list.length > SHOW ? `<button type="button" class="pill bpr-all" data-act="rev-all" data-b="${esc(b.id)}">${L(`كل الآراء (${L.num(list.length)})`, `All reviews (${list.length})`, `كل الآراء (${L.num(list.length)})`)}</button>` : ''}
     </section>`;
   };
