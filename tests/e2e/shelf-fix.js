@@ -1102,6 +1102,31 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(p);
       return heads.join(' | ');
     });
+    await step('B9-11: a private book I finished that is on my shelf only as «عايز أقرأه» still offers «حطه على رفّي»; it moves that copy to «قريته»', async () => {
+      await p.evaluate(async () => {
+        const { D, U, S } = window.A;
+        const t = new Date().toISOString();
+        await D.set(`data/users/${S.me}/my/books/my-b9`, { title: 'كتاب خاص ٩', author: 'كاتب خاص', pages: 40, addedAt: U.nowIso(), status: 'reading' });
+        await D.set(`data/users/${S.me}/my/prog/my-b9`, { b: 'my-b9', u: S.me, finished: t, last: 40 });
+        await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, { pw9: { title: 'كتاب خاص ٩', author: 'كاتب خاص', status: 'want', at: t, updatedAt: t } }) }));
+      });
+      await until(p, 'the private book', () => window.A.S.myBooks.has('my-b9') && !!(window.A.S.myProg.get('my-b9') || {}).finished && window.A.V.shelfItems(window.A.S.me).some((x) => x.id === 'pw9'), null, 15000);
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.actions['my-menu']({ dataset: { b: 'my-b9' } }));
+      await T(300);
+      const menu = await p.evaluate(() => [...document.querySelectorAll('.sheet .mi')].map((x) => x.textContent.trim()));
+      assert(menu.some((x) => /رفّي/.test(x)), 'menu: ' + menu.join('|'));
+      await H.shot(p, 'b9-11-menu');
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.shelvePrivate('my-b9'));
+      await p.waitForSelector('.sheet [data-save]');
+      await p.click('.sheet [data-save]');
+      await until(p, 'moved to «قريته»', () => (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).pw9 || {}).status === 'read', null, 15000);
+      const n = await p.evaluate(() => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).filter((x) => x && x.title === 'كتاب خاص ٩').length);
+      assert(n === 1, 'copies: ' + n);
+      await closeSheets(p);
+      return menu.filter((x) => /رفّي/.test(x)).join();
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);
