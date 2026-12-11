@@ -208,7 +208,12 @@
     const bottom = nr && nr.top > innerHeight / 2 ? nr.top : innerHeight;
     const form = m.parentElement.querySelector('.composer');
     const top = m.getBoundingClientRect().top + scrollY;
-    const h = Math.round(bottom - top - (form ? form.offsetHeight + 12 : 0) - 26);
+    // under the list: the box and its margin, the card's foot and its gap to the tab bar (owner2 «room»: read from the
+    // CSS, --chat-gap; it was a fixed 12 + 26)
+    const card = m.closest('.card');
+    const cs = card ? getComputedStyle(card) : null;
+    const foot = cs ? parseFloat(cs.paddingBottom) + parseFloat(cs.borderBottomWidth) + (parseFloat(cs.getPropertyValue('--chat-gap')) || 15) : 26;
+    const h = Math.round(bottom - top - (form ? form.offsetHeight + (parseFloat(getComputedStyle(form).marginTop) || 0) : 0) - foot);
     // ui-text r3 fix: a quote's jump (msg-jump) is a smooth scroll that hasn't moved yet when the size change it
     // caused (majlis-r3-2's shorter list) brings fitChat back: for a second it doesn't count as «at the end», so it
     // isn't pulled back down

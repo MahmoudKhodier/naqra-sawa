@@ -6605,6 +6605,57 @@ html[dir="rtl"] .hero .hero-info .book-t > button { margin-left: auto; }
    busiest day's word («السبت») is a step under the numbers (an Arabic word in the display face read heavier) */
 .mst-n.best { background: var(--card); }
 .mst-n[data-k="wday"] > b { font-size: 1rem; }
+/* ---- owner2 «room» (owner, 2026-12-11: «مساحة العرض تكون مستغلة أقصى استغلال»): on phones the content of «المجلس»
+   and «الأخبار» gets the screen; every container, edge and pill stays, only slimmer; every touch area stays 44px ---- */
+/* the tab bar (every tab, phones upright): 44px items, a 24px active pill, 3px above and under (plus Android's inset);
+   the tab names keep their size. Sideways phones keep their rail, wide screens the sticky side rail (both later/wider) */
+@media (max-width: 899px) and (orientation: portrait), (max-width: 899px) and (min-height: 501px) {
+  .nav { padding-top: 3px; padding-bottom: calc(3px + env(safe-area-inset-bottom, 0px)); }
+  .nv { justify-content: center; min-height: 44px; padding: 1px 2px; gap: 1px; line-height: 1.25; }
+  .nv .ic { width: 20px; height: 20px; padding: 2px 13px; border-radius: 12px; }
+  .nv-b { top: 0; }
+  .screen { padding-bottom: 84px; }
+  #toasts:has(.toast.badge) { bottom: calc(66px + env(safe-area-inset-bottom, 0px)); }
+}
+/* the circle: less room above the name, 8px between header, segments and body */
+.screen:has(> .circle) { padding-top: 10px; }
+.circle { gap: 8px; }
+.circle-body { gap: 8px; }
+/* the header: the name with «اعزم», ✏️ and ⋯ as 36px tiles beside it (44px to the finger: ::after), the count and motto
+   line tight under them */
+.circle-head { gap: 2px 8px; }
+.ch-t h1 { line-height: 1.25; }
+.circle-head > .btn.sm { min-height: 36px; padding-block: 0; border-radius: 12px; }
+.circle-head > .btn.sm::after { inset: -6px -2px; } /* (insets count from inside its 2px edge) */
+.circle-head > .ib.round { width: 36px; height: 36px; }
+.circle-head > .ib.round .ic { width: 18px; height: 18px; }
+.circle-head > .ib.round::after { inset: -5px; } /* 1px edge + 4px */
+.circle-head > .ch-sub { line-height: 1.3; }
+/* «الأخبار / المجلس / الساحة / الأعضاء»: a 40px pill (34px segments, 44px to the finger) */
+.circle > .segs { padding: 3px; gap: 3px; border-radius: 14px; }
+.circle > .segs button { position: relative; min-height: 34px; border-radius: 11px; }
+.circle > .segs button::after { content: ""; position: absolute; inset: -5px 0; }
+/* the news filters: a 38px search box and person pill (44px to the finger), 34px kind chips, tighter gaps */
+.news-bar { gap: 7px; } /* = the chips row's pull-up below, so the row starts at the boxes' edge */
+.feed > .fbar.news-bar { margin-bottom: 0; } /* the feed's own 12px gap is enough */
+/* (their extra 6px of touch is above them: under them the chips' own 44px areas start) */
+.news-bar .fbar-q { position: relative; min-height: 0; height: 38px; }
+.news-bar .fbar-q::after { content: ""; position: absolute; inset: -7px -1px -1px; }
+.news-bar .fbar-q input.fbar-in:not(#_) { position: relative; z-index: 1; align-self: stretch; height: auto; padding-block: 0; }
+.news-bar > .fbar-top > .fbar-pick { min-height: 0; height: 38px; }
+.news-bar > .fbar-top > .fbar-pick::after { inset: -7px -1px -1px; }
+/* 30px chips; the row keeps 7px above and under them so their 44px areas aren't cut by its scroll edge */
+.news-bar > .kfs { padding-block: 7px; margin-top: -7px; }
+.news-bar > .kfs .chip { padding-block: .3em; line-height: 1.3; }
+/* «المجلس»: the card reaches 6px from the screen's sides (its edge and rounded corners stay), thin padding inside, the
+   box a step closer; it ends 6px above the tab bar (fitChat reads --chat-gap and the paddings) */
+.circle-body.seg-chat .card.chat { --chat-gap: 6px; padding: 2px 4px 4px; border-radius: 16px; }
+@media (max-width: 599px) { .circle-body.seg-chat .card.chat { margin-left: calc(6px - var(--gut-l)); margin-right: calc(6px - var(--gut-r)); } }
+.circle-body.seg-chat .chat .composer { margin-top: 6px; }
+.circle-body.seg-chat .chat .composer.mj-comp { margin-inline: 0; }
+.circle-body.seg-chat .composer.mj-comp > textarea { min-height: 44px; padding-block: 10px; border-radius: 22px; }
+.circle-body.seg-chat .composer.mj-comp > :is(.vn-mic, button.btn.icon-only) { width: 44px; height: 44px; }
+.circle-body.seg-chat .composer.mj-comp > :is(.mj-at, .pic-btn) { height: 44px; }
 </style>
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="ink.css">
