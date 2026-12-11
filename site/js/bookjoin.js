@@ -48,6 +48,8 @@
     const b = circleBook(bid);
     if (!b || !D.canWrite()) return;
     const grp = G.groupCurrent(b);
+    // back after leaving, with pages read or marks: no first-time welcome, «رجعت تاني!» (walks 60, C2)
+    if (backAgain(b)) return rejoin(b, grp);
     if (grp && G.wirds(b).indexOf(grp) >= 1) return V.welcomeSheet(b, { join: true });
     try {
       await D.saveProg(bid, { in: U.nowIso() });
@@ -56,6 +58,36 @@
     }
     U.chime && U.chime('ok');
     U.toast(L(`✓ إنت بتقرا ${title(b)} مع الحلقة`, `✓ You're reading ${title(b)} with the circle`, `✓ أنت تقرأ ${title(b)} مع الحلقة`));
+  };
+
+  /* Coming back to a book I left («مش هكمّل معاهم دلوقتي» / «مش دلوقتي»), with something read or marked in it: it was
+     never a first start, so no welcome sheet (owner, 2026-12-11: «ماشي كمّل من»). In at once (`in` = now: the days I was
+     out stay judged as they were, G.memberOffCfg), my `from` as it was; past the first portion with none, «على مهلي»
+     as a late start always is. Then one toast «رجعت تاني! كمّل من ص N» (where every button goes on, G.openFor) with
+     «يلا» to open the reader there. A first join is unchanged. */
+  const backAgain = (b) => {
+    const p = D.prog(b.id);
+    if (!p || G.reads(b) || !G.leftOf(p).length) return false;
+    return G.readOf(b, p, 'all').length > 0 || Object.keys(p.done || {}).length > 0;
+  };
+  const rejoin = async (b, grp) => {
+    const p = D.prog(b.id);
+    const at = U.nowIso();
+    const patch = { in: at };
+    if (grp && G.wirds(b).indexOf(grp) >= 1 && !(p && p.from)) patch.from = { k: 'slow', at };
+    try {
+      await D.saveProg(b.id, patch);
+    } catch (e) {
+      return U.toast(L('ماتحفظش، جرّب تاني', "Couldn't save, try again", 'لم يُحفظ، حاول مرة أخرى'), 'warn');
+    }
+    undoLeave = null; // the leave's «رجّعها» has nothing left to undo
+    U.chime && U.chime('ok');
+    const o = G.openFor(b, { w: G.myCurrent(b) });
+    const n = o.p || 1;
+    U.toast(
+      `${icon('book')}<span>${L(`رجعت تاني! كمّل من ص ${L.num(n)}`, `You're back! Continue from p. ${n}`, `عدت مجددًا! تابِع من ص ${L.num(n)}`)}</span><button type="button" class="lnk undo rj-go" data-act="read" data-b="${esc(b.id)}" data-p="${n}">${L('يلا', 'Go', 'هيا')}</button>`,
+      'undo',
+    );
   };
 
   /* The welcome for a late start (owner's pick «ج», 2026-12-10; mock-ups .ui-climb/notes59/welcome/): one sheet about
