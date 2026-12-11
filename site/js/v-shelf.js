@@ -155,7 +155,8 @@
     const c = (t[0] || '#').toUpperCase().replace(/[أإآٱ]/, 'ا');
     return /[\p{L}]/u.test(c) ? c : '#';
   };
-  const yearOf = (it) => (/^\d{4}/.test(it.finished || '') ? it.finished.slice(0, 4) : '');
+  // notes63 B9-10: only a valid date has a year (an old broken one, «99» or «20266», is no date)
+  const yearOf = (it) => (finOk(it.finished) ? String(it.finished).slice(0, 4) : '');
   /* notes63 B8-8: an item counts as «مع الحلقة» only when its book is in this circle (a shelf is one per member across
      every circle; `together` names a book of the circle it was read in): the 👥 badge, the spine's dot, the sheet's
      chip, «مع الحلقة» and hiding «اقترحه على الحلقة» */
@@ -209,7 +210,7 @@
     const loc = L.isAr() ? 'ar' : 'en';
     // B8-14: «الأحدث» on «قريته» / «سبته»: dated books first, newest first, then the undated ones (one «من غير تاريخ»
     // group at the end), each by when it was added; the other tabs by when it was added
-    const fk = (x) => (tab === 'read' || tab === 'dnf' ? String(x.finished || '') : '');
+    const fk = (x) => (tab === 'read' || tab === 'dnf' ? (finOk(x.finished) ? String(x.finished) : '') : ''); // B9-10: a broken date sorts as none
     const recent = (a, b) => (fk(b) ? 1 : 0) - (fk(a) ? 1 : 0) || fk(b).localeCompare(fk(a)) || String(b.at || '').localeCompare(String(a.at || ''));
     const list = inTab
       .filter((x) => (!qn || searchKey(x).includes(qn)) && (!f.rating || (x.rating || 0) >= f.rating) && (!f.tag || (x.tags || []).includes(f.tag)) && (!f.list || (x.lists || []).includes(f.list)))
@@ -695,7 +696,7 @@
     const lock = !!lockB;
     // a year alone (bulk add, Goodreads) or a day can't show in the month box: the month box shows a day's month,
     // a year is a line under it with «امسح»; either is kept as it is unless the box is changed
-    const fin0 = String(v.finished || '');
+    const fin0 = finOk(v.finished) ? String(v.finished) : ''; // B9-10: an old broken date shows (and saves) as none
     V.sheet({
       // ui-text r4 (me-r4-8): «ضيف كتاب» (the sheet opens from «مكتبتي»: «لمكتبتك» said it twice)
       title: it ? L('عدّل الكتاب', 'Edit book') : L('ضيف كتاب', 'Add a book', 'أضف كتابًا'),

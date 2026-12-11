@@ -1069,6 +1069,39 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       }
       return 'ok';
     });
+    await step('B9-10: an old broken date («99», «20266») counts as no date: in «الأحدث»\'s year groups and in the form', async () => {
+      await p.evaluate(async () => {
+        const { D, S } = window.A;
+        const t = new Date().toISOString();
+        await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, { bad9: { title: 'تاريخه بايظ برضه', author: 'حد', status: 'read', finished: '99', at: t, updatedAt: t } }) }));
+      });
+      await until(p, 'bad9', () => window.A.V.shelfItems(window.A.S.me).some((x) => x.id === 'bad9'));
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.go('shelf', { st: 'read', sort: 'recent', n: 2000 }));
+      await T(400);
+      const g = await p.evaluate(() => {
+        const out = [];
+        let cur = '';
+        for (const el of document.querySelectorAll('.shelfpage .sh-year, .shelfpage .shelf-list [data-act="shelf-item"]')) {
+          if (el.classList.contains('sh-year')) out.push({ h: (cur = el.querySelector('span').textContent), ids: [] });
+          else if (out.length) out[out.length - 1].ids.push(el.dataset.id);
+        }
+        return out;
+      });
+      const heads = g.map((x) => x.h);
+      assert(heads.length > 1 && new Set(heads).size === heads.length && /غير تاريخ/.test(heads[heads.length - 1]), 'year groups: ' + heads.join(' | '));
+      const last = g[g.length - 1].ids;
+      assert(last.includes('bad7') && last.includes('bad9'), 'the broken ones under «من غير تاريخ»: ' + last.join());
+      // the form: an empty month box, no year line; saved untouched, the broken date is gone
+      await p.evaluate(() => { const V = window.A.V; V.shelfForm(V.shelfItems(window.A.S.me).find((x) => x.id === 'bad7')); });
+      await p.waitForSelector('#sf-fin');
+      const f = await p.evaluate(() => ({ v: document.querySelector('#sf-fin').value, y: !!document.querySelector('.sf-fin-y') }));
+      assert(f.v === '' && !f.y, 'form: ' + JSON.stringify(f));
+      await p.click('#sf-form > .row-btns .btn');
+      await until(p, 'saved', () => (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).bad7 || {}).finished === '', null, 15000);
+      await closeSheets(p);
+      return heads.join(' | ');
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);
