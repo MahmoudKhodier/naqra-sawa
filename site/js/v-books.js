@@ -576,8 +576,9 @@
     // B6-1: finished by me while the circle reads on («خلّصته»): ✓ and the day I finished, my stars when I rated it
     const fm = finMine(b);
     const day = fm ? L.dayShort(U.isoKey(finAt(b))) : done && b.doneAt ? L.dayShort(String(b.doneAt).slice(0, 10)) : '';
-    const mine = fm || (done && pct >= 1);
-    const stars = fm ? myStars(b) : 0;
+    // notes63 B8-15: on «خلّصناها» too, a book I finished (`prog.finished`, «خلّصت الكتاب» or on paper) is mine, with my stars
+    const mine = fm || !!finAt(b) || (done && pct >= 1);
+    const stars = mine ? myStars(b) : 0;
     const fact = done
       ? (pct > 0 && !mine ? L(`قريت ${L.num(Math.round(pct * 100))}٪`, `${Math.round(pct * 100)}% read`, `قرأت ${L.num(Math.round(pct * 100))}٪`) : mine ? '' : day)
       : ws.length ? L(`يبدأ ${L.dayShort(ws[0].start)}`, `starts ${L.dayShort(ws[0].start)}`, `يبدأ ${L.dayShort(ws[0].start)}`)

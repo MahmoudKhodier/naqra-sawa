@@ -717,6 +717,20 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await H.shot(p, 'b8-14-letters');
       return `${heads.join(' | ')} • ${letters.join('')}`;
     });
+    await step('B8-15: «كتبنا» → «خلّصناها»: a book I finished (on paper too) shows ✓ and my stars, not «قريت ٥٪»', async () => {
+      const id = await q.evaluate(() => window.A.V.shelfItems(window.A.S.me).find((x) => x.together === 'bkC').id);
+      await q.evaluate((id) => window.A.V.saveShelfItem(id, { rating: 4 }), id);
+      await sql(`update public.docs set data = data || '{"status": "done", "doneAt": "2026-01-10"}'::jsonb where circle_id = $1 and col = 'books' and id = 'bkC'`, [cid]);
+      await until(q, 'done', () => (window.A.S.books.get('bkC') || {}).status === 'done', null, 15000);
+      await closeSheets(q);
+      await q.evaluate(() => window.A.V.go('books'));
+      await q.waitForSelector('.rcard[data-go="book-bkC"]');
+      const t = await q.evaluate(() => { const c = document.querySelector('.rcard[data-go="book-bkC"]'); return { done: !!c.querySelector('.rc-done'), stars: !!c.querySelector('.rc-stars'), end: (c.querySelector('.rc-end') || {}).textContent || '' }; });
+      assert(t.done && t.stars && !/٪/.test(t.end), 'tile: ' + JSON.stringify(t));
+      await q.evaluate(() => document.querySelector('.rcard[data-go="book-bkC"]').scrollIntoView({ block: 'center' }));
+      await H.shot(q, 'b8-15-finished');
+      return JSON.stringify(t);
+    });
   } finally {
     console.log('\n==== console / page errors ====');
     for (const pg of pages) for (const e of pg.__errors || []) console.log('  ' + e);
