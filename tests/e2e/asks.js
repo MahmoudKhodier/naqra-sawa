@@ -459,6 +459,6 @@ const lines = (p) => p.evaluate(() => [...document.querySelectorAll('.inbox li')
     await env.stop().catch(() => {});
   }
   const fail = results.filter((r) => r === 'FAIL').length;
-  console.log(`\n${results.length - fail} passed, ${fail} failed`);
+  console.log(`==== asks: ${results.length - fail} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();
