@@ -490,15 +490,16 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await p.click('#sf-form > .row-btns .btn');
       await until(p, 'want, no date', (id) => { const x = ((window.A.S.shelf.get(window.A.S.me) || {}).items || {})[id]; return x.status === 'want' && x.finished === ''; }, hid, 15000);
       // challenges count a current finish only for a read book
-      const n = await p.evaluate(async (m) => {
+      // (since B9-6 «كتاب التاريخ»'s finish this month is kept as a past read, so it counts: compare before and after)
+      const [withIt, n] = await p.evaluate(async (m) => {
         const { D, S, V } = window.A;
         const t = new Date().toISOString();
-        await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, { b6r: { title: 'بقرأه وله تاريخ', author: 'حد', status: 'reading', finished: m, at: t, updatedAt: t } }) }));
         const y = m.slice(0, 4);
-        return V.worm.progress(S.me, { kind: 'books', from: y + '-01-01', to: y + '-12-31' });
+        const before = V.worm.progress(S.me, { kind: 'books', from: y + '-01-01', to: y + '-12-31' });
+        await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, { b6r: { title: 'بقرأه وله تاريخ', author: 'حد', status: 'reading', finished: m, at: t, updatedAt: t } }) }));
+        return [before, V.worm.progress(S.me, { kind: 'books', from: y + '-01-01', to: y + '-12-31' })];
       }, month);
-      const withIt = await p.evaluate((m) => window.A.V.shelfItems(window.A.S.me).filter((x) => x.status === 'read' && String(x.finished || '').startsWith(m.slice(0, 4))).length, month);
-      assert(n <= withIt, `challenge ${n} counts a book being read (read this year: ${withIt})`);
+      assert(n === withIt, `challenge ${n} counts a book being read (without it: ${withIt})`);
       return `new ${nb.v} • 2019 cleared • want no date • challenge ${n}`;
     });
     await step('B8-7: «ضيف كذا كتاب» refuses a broken year, drops a line with no title, and an old broken date no longer breaks the sheet', async () => {
