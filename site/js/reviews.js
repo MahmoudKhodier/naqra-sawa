@@ -1,0 +1,77 @@
+/* «آراء الحلقة» (notes63 B6-3): the circle's reviews of a circle book, on its page under the hero card.
+   A review is a member's shelf item for the book (`together === book.id`, V.shelfItems in v-shelf.js) with stars
+   (`rating > 0`) or words (`review`); the virtual 'tg-<book>' item of a member who finished without rating is not
+   one. The shelf has no hidden or private items, so every review a member wrote shows. Never on a private book.
+   One quiet outlined card (no shadow: the hero card is the page's raised one): the heading with the average stars
+   and the count, the first two rows (mine first, then the newest), «كل الآراء (N)» for the rest in a sheet. A row
+   opens that member's shelf item (V.shelfDetail, as their profile does). */
+(function () {
+  'use strict';
+  const A = window.A;
+  const { U, L, S, D, V } = A;
+  const esc = U.esc;
+  const icon = U.icon;
+  const SHOW = 2;
+
+  const stamp = (it) => String(it.updatedAt || it.at || '');
+  /* Every member's review of the book: [{u, it}], mine first, then the newest. */
+  V.bookReviews = (bid) => {
+    if (!bid || D.isPrivate(bid) || !V.shelfItems) return [];
+    const out = [];
+    for (const u of D.memberIds()) {
+      const it = V.shelfItems(u).find((x) => x.together === bid && !x.virtual && (+x.rating > 0 || String(x.review || '').trim()));
+      if (it) out.push({ u, it });
+    }
+    return out.sort((a, b) => (b.u === S.me) - (a.u === S.me) || stamp(b.it).localeCompare(stamp(a.it)));
+  };
+  // «٣ آراء» / «3 reviews» / «٣ آراء»
+  const nRev = (n) =>
+    L(n === 1 ? 'رأي واحد' : n === 2 ? 'رأيين' : n <= 10 ? `${L.num(n)} آراء` : `${L.num(n)} رأي`,
+      n === 1 ? '1 review' : `${n} reviews`,
+      n === 1 ? 'رأي واحد' : n === 2 ? 'رأيان' : n <= 10 ? `${L.num(n)} آراء` : `${L.num(n)} رأيًا`);
+  // «★ ٤٫٥ · ٣ آراء» (no stars when nobody rated: the count alone)
+  const summary = (list) => {
+    const rs = list.map((x) => +x.it.rating || 0).filter((r) => r > 0);
+    const avg = rs.length ? Math.round((rs.reduce((a, b) => a + b, 0) / rs.length) * 10) / 10 : 0;
+    return `${avg ? `<span class="bpr-avg">★ ${L.num(avg, { maximumFractionDigits: 1 })}</span><span class="bpr-dot" aria-hidden="true">·</span>` : ''}<span>${nRev(list.length)}</span>`;
+  };
+  const row = (x) => {
+    const name = x.u === S.me ? L('إنت', 'You', 'أنت') : D.name(x.u);
+    const words = String(x.it.review || '').trim();
+    return `<div class="bpr-row${x.u === S.me ? ' me' : ''}" data-u="${esc(x.u)}">
+      <button type="button" class="bpr-open" data-act="rev-open" data-u="${esc(x.u)}" data-id="${esc(x.it.id)}">${D.avatar(x.u, 'sm')}
+        <span class="bpr-b"><span class="bpr-top"><b>${esc(name)}</b>${+x.it.rating > 0 ? V.stars(+x.it.rating) : ''}</span>${words ? `<span class="bpr-t" dir="auto">${esc(words)}</span>` : ''}</span></button>
+    </div>`;
+  };
+  /* The card on the book page (v-books.js calls it between the hero and the tabs); '' when there is nothing to show. */
+  V.reviewsCard = (b) => {
+    if (!b || D.isPrivate(b.id) || !S.books.has(b.id)) return '';
+    const list = V.bookReviews(b.id);
+    if (!list.length) return '';
+    return `<section class="card sect bp-revs" id="bp-revs" aria-labelledby="bpr-h">
+      <header class="bpr-head"><h2 id="bpr-h">${icon('chat')}${L('آراء الحلقة', 'The circle’s reviews', 'آراء الحلقة')}</h2><small class="bpr-sum">${summary(list)}</small></header>
+      <div class="bpr-list">${list.slice(0, SHOW).map(row).join('')}</div>
+      ${list.length > SHOW ? `<button type="button" class="pill bpr-all" data-act="rev-all" data-b="${esc(b.id)}">${L(`كل الآراء (${L.num(list.length)})`, `All reviews (${list.length})`, `كل الآراء (${L.num(list.length)})`)}</button>` : ''}
+    </section>`;
+  };
+  // a row: that member's shelf item, the same sheet their profile opens
+  V.actions['rev-open'] = (a) => {
+    const u = a.dataset.u;
+    const it = V.shelfItems(u).find((x) => x.id === a.dataset.id);
+    if (!it) return;
+    const sh = a.closest('.sheet');
+    if (sh) V.sheets.forEach((s) => s.el === sh && s.close());
+    V.shelfDetail(u, it);
+  };
+  // «كل الآراء (N)»: every review in a sheet, the same rows
+  V.actions['rev-all'] = (a) => {
+    const b = S.books.get(a.dataset.b);
+    if (!b) return;
+    const list = V.bookReviews(b.id);
+    V.sheet({
+      title: L('آراء الحلقة', 'The circle’s reviews', 'آراء الحلقة'),
+      cls: 'bpr-sheet',
+      html: `<p class="bpr-sub"><bdi dir="auto">${esc(b.title)}</bdi><small class="bpr-sum">${summary(list)}</small></p><div class="bpr-list">${list.map(row).join('')}</div>`,
+    });
+  };
+})();

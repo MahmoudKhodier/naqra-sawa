@@ -859,6 +859,7 @@
           ${timeLine}
         </div>
       </header>
+      ${/* notes63 B6-3: «آراء الحلقة» (reviews.js) */ V.reviewsCard ? V.reviewsCard(b) : ''}
       <div class="bp-tabrow"><nav class="tabs" role="tablist">${tabs
         .map(([k, ic, t]) => `<button role="tab" class="tab${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-act="book-tab" data-b="${esc(b.id)}" data-tab="${k}">${icon(ic)}<span>${t}</span>${k === 'notes' && noteCount ? `<small>${L.num(noteCount)}</small>` : ''}${k === 'pics' && picN > 0 ? `<small>${L.num(picN)}</small>` : ''}</button>`)
         .join('')}</nav></div>

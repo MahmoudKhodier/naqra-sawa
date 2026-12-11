@@ -207,6 +207,68 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await setDay(0);
       return 'gone the next day; none left → «يلا نختار الكتاب الجاي»';
     });
+
+    // a member's review: their shelf row for the circle book (as V.finishBook's sheet saves it)
+    const review = (u, id, rating, text, at) =>
+      sql(`insert into public.shelf_books (user_id, id, data) values ($1, $2, $3::jsonb) on conflict (user_id, id) do update set data = excluded.data, deleted = false`, [u, id, JSON.stringify({ title: 'رواية النهر', author: 'مؤلف', status: 'read', rating, review: text, finished: day(0).slice(0, 7), pages: 60, together: 'bkA', tags: [], at, updatedAt: at })]);
+    const goBook = async (bid) => {
+      await closeSheets(p);
+      await p.evaluate((b) => window.A.V.go('book-' + b), bid);
+      await p.waitForSelector(`.bookpage [data-act="book-menu"][data-b="${bid}"]`);
+      await T(200);
+    };
+
+    await step('B6-3: a book nobody reviewed has no «آراء الحلقة»; another member\'s review shows on the book\'s page', async () => {
+      await goBook('bkB');
+      assert(!(await p.$('#bp-revs')), 'a card on bkB');
+      await putProg('bkA', mate, { finished: new Date(Date.now() - 3600e3).toISOString(), last: 60 });
+      await review(mate, 'rvMate', 5, 'من أحلى الروايات اللي قريتها السنة دي. الشخصيات حقيقية جدًا والنهاية مفتوحة بشكل يخليك تفكر فيها أيام.', new Date(Date.now() - 3600e3).toISOString());
+      await until(p, 'the mate\'s review here', (u) => window.A.V.shelfItems(u).some((x) => x.id === 'rvMate'), mate, 15000);
+      await goBook('bkA');
+      await p.waitForSelector('#bp-revs');
+      // under the hero card, above the tabs
+      const where = await p.evaluate(() => {
+        const c = document.querySelector('#bp-revs');
+        return c.previousElementSibling.classList.contains('bp-hero') && !!c.nextElementSibling.querySelector('.tabs');
+      });
+      assert(where, 'not between the hero and the tabs');
+      const head = (await p.textContent('#bp-revs .bpr-head')).replace(/\s+/g, ' ');
+      assert(head.includes('آراء الحلقة') && head.includes('★ ٤٫٥') && head.includes('رأيين'), 'head: ' + head);
+      const rows = await p.$$eval('#bp-revs .bpr-row', (rs) => rs.map((r) => r.dataset.u));
+      assert(rows.length === 2 && rows[0] === me && rows[1] === mate, 'rows (mine first): ' + rows);
+      const t = await p.textContent(`#bp-revs .bpr-row[data-u="${mate}"] .bpr-t`);
+      assert(t.includes('من أحلى الروايات'), 'text: ' + t);
+      assert((await p.$$(`#bp-revs .bpr-row[data-u="${mate}"] .st.on`)).length === 5, 'five stars');
+      // clamped to three lines
+      const lines = await p.$eval(`#bp-revs .bpr-row[data-u="${mate}"] .bpr-t`, (e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)));
+      assert(lines <= 3, 'lines: ' + lines);
+      assert(!(await p.$('#bp-revs .bpr-all')), 'no «كل الآراء» with two');
+      // a tap opens that member's shelf item
+      await p.click(`#bp-revs .bpr-row[data-u="${mate}"] .bpr-open`);
+      await p.waitForSelector('.sheet.sd-sheet');
+      const sd = await p.textContent('.sheet.sd-sheet');
+      assert(sd.includes('رواية النهر') && sd.includes('من أحلى الروايات'), 'the shelf item: ' + sd.slice(0, 80));
+      return head.trim();
+    });
+
+    await step('B6-3: more than two: «كل الآراء (N)» opens all of them in a sheet', async () => {
+      const third = '00000000-0000-4000-8000-0000000b6e02';
+      await sql(`insert into auth.users (id, email) values ($1, 'b6third@test.local') on conflict do nothing`, [third]);
+      await sql(`insert into public.profiles (user_id, data) values ($1, '{"nick": "يوسف"}') on conflict (user_id) do update set data = excluded.data`, [third]);
+      await sql(`insert into public.circle_members (circle_id, user_id, role) values ($1, $2, 'member') on conflict do nothing`, [cid, third]);
+      await review(third, 'rvThird', 3, '', new Date().toISOString());
+      await until(p, 'the third review', (u) => window.A.S.members.has(u) && window.A.V.shelfItems(u).some((x) => x.id === 'rvThird'), third, 15000);
+      await goBook('bkA');
+      await p.waitForSelector('#bp-revs .bpr-all');
+      assert((await p.textContent('#bp-revs .bpr-all')).includes('كل الآراء (٣)'), 'button');
+      assert((await p.$$('#bp-revs .bpr-row')).length === 2, 'two rows on the card');
+      await p.click('#bp-revs .bpr-all');
+      await p.waitForSelector('.sheet.bpr-sheet');
+      const rows = await p.$$eval('.sheet.bpr-sheet .bpr-row', (rs) => rs.map((r) => r.dataset.u));
+      assert(rows.length === 3 && rows[0] === me && rows[1] === third && rows[2] === mate, 'sheet rows (mine, then newest): ' + rows);
+      assert((await p.textContent('.sheet.bpr-sheet .bpr-sum')).includes('٣ آراء'), 'count');
+      return '٣ آراء';
+    });
   } finally {
     await browser.close().catch(() => {});
     await env.stop().catch(() => {});
