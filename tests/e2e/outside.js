@@ -66,6 +66,17 @@ const txt = (p, sel) => p.$eval(sel, (e) => e.textContent.replace(/\s+/g, ' ').t
 const prog = (p, id) => p.evaluate((b) => JSON.parse(JSON.stringify(window.A.D.prog(b) || {})), id);
 /* Jump to page n (looking around), then «كمّل من هنا». */
 async function jumpHere(p, n) {
+  // a jump, not a glide: R.goTo scrolls smoothly through the pages between, and on a slow box the reading place
+  // (`front`) then follows it a few pages forward when the page it left had been in view ~2 s in all: the question
+  // started at p. 3 and portion 1 was no longer whole. With reduced motion goTo goes there in one step.
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  try {
+    await jumpTo(p, n);
+  } finally {
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
+  }
+}
+async function jumpTo(p, n) {
   // just after opening, the pages may not be laid out yet (the jump lands short): jump again until it lands
   for (let i = 0; i < 12; i++) {
     await p.evaluate((x) => window.A.R.goTo(x), n);
