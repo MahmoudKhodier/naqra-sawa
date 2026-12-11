@@ -713,7 +713,9 @@ const homeOn = async (p, id, cid) => {
     await step('9e. «نادي حد من الحلقة» (notes63 B5-3): from Today\'s «إنت لوحدك» row and the book\'s ⋯, a list of who doesn\'t read it; one invite per friend; she sees «تعالى نقرا … سوا» and joins from Today', async () => {
       // a new book only منى reads (she added it)
       const now = new Date().toISOString();
-      await env.fake.sql("insert into public.docs (circle_id, col, id, data) values ($1, 'books', 'bjcall', $2::jsonb)", [cid, JSON.stringify({ title: 'كتاب النداء', author: 'مؤلف', pages: 40, status: 'reading', addedBy: aUid, addedAt: now, wirds: [{ id: 'cw1', n: 1, from: 1, to: 10, due: now.slice(0, 10) }, { id: 'cw2', n: 2, from: 11, to: 20, due: new Date(Date.now() + 864e5).toISOString().slice(0, 10) }] })]);
+      // the app's own day (Cairo), not UTC's: between midnight and 2 am they differ and cw1 was past (the welcome sheet)
+      const [d0, d1] = await a.evaluate(() => [window.A.U.today(), window.A.U.addDays(window.A.U.today(), 1)]);
+      await env.fake.sql("insert into public.docs (circle_id, col, id, data) values ($1, 'books', 'bjcall', $2::jsonb)", [cid, JSON.stringify({ title: 'كتاب النداء', author: 'مؤلف', pages: 40, status: 'reading', addedBy: aUid, addedAt: now, wirds: [{ id: 'cw1', n: 1, from: 1, to: 10, due: d0 }, { id: 'cw2', n: 2, from: 11, to: 20, due: d1 }] })]);
       for (const p of [a, b, c]) await until(p, 'the book', () => window.A.S.books.has('bjcall'), null, 15000);
       // سارة's cheers so far are put away, so Today shows the invite alone
       await b.evaluate(() => window.A.V.dismissAllPokes());
