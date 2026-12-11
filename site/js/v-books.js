@@ -52,7 +52,8 @@
     // «بنقرأ دلوقتي» follows my own order when I set one (V.orderBooks, «رتّب كتبك» in v-home.js), else newest first;
     // it holds the books I read with the circle («اقرا معاهم»), the others wait in «كتب تانية في الحلقة» under it
     const by = (st) => (st === 'reading' && V.orderBooks ? V.orderBooks : (x) => x)(all.filter((b) => (b.status || 'reading') === st && (st !== 'reading' || G.reads(b))));
-    const others = all.filter(isOther);
+    // in Today's order of «الحلقة بتقرا …» (V.othersBooks), so the two screens agree
+    const others = V.othersBooks ? V.othersBooks() : all.filter(isOther);
     // now: «بنقرأ دلوقتي», whose cards a hold and drag reorders (2+ books; «رتّب كتبك» by hold and drag, below), in
     // the look picked on this phone (books-looks, owner's picks 2026-12-11): «ج» a slim row a book (the default) or
     // «أ» a grid of covers, 3 a row (U.store `libView` = 'row' | 'grid'; one book is always a row)
