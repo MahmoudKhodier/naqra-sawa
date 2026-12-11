@@ -318,6 +318,57 @@
       return 'net';
     }
   };
+  /* An invite to another circle while I'm already in one asks first (walks-a #14): «تنضم لـ⁨حلقة ج⁩؟» with «انضم» /
+     «مش دلوقتي» (a link tapped by mistake made you a member). Resolves 'join' | 'no' | 'member' (I'm in it already:
+     open it as before, no question) | false (a wrong code: forgotten, as Auth.join does). A first sign-up through a
+     link and an invite to a circle I'm in are unchanged. `screen`: the app isn't drawn yet (on opening), so the
+     question takes the whole screen; else a sheet. */
+  Auth.askJoin = async (code, screen) => {
+    let info = null;
+    try {
+      info = await P.inviteCircle(code);
+    } catch (er) {
+      U.store.set('pendingJoin', null);
+      U.store.set('pendingJoinBook', null);
+      U.toast(L('كود الدعوة ده مش شغال. اطلب لينك جديد من صاحب الحلقة.', "That invite code doesn't work. Ask the circle owner for a new link.", 'رمز الدعوة هذا لا يعمل. اطلب رابطًا جديدًا من صاحب الحلقة.'), 'warn');
+      return false;
+    }
+    if (info && info.member) return 'member';
+    const cn = info && info.name ? `\u2068${esc(info.name)}\u2069` : '';
+    const q = cn ? L(`تنضم لـ${cn}؟`, `Join ${cn}?`, `أتنضم إلى ${cn}؟`) : L('تنضم للحلقة دي؟', 'Join this circle?', 'أتنضم إلى هذه الحلقة؟');
+    const help = L('دي حلقة تانية غير حلقتك. لو انضميت هتفتحها، وحلقتك بتفضل زي ما هي.', 'This is another circle. Joining opens it; your circle stays as it is.', 'هذه حلقة أخرى غير حلقتك. إن انضممت فستفتحها، وتبقى حلقتك كما هي.');
+    const btns = `<div class="row-btns end"><button type="button" class="btn ghost" data-jq="no">${L('مش دلوقتي', 'Not now', 'ليس الآن')}</button><button type="button" class="btn" data-jq="join" autofocus>${L('انضم', 'Join', 'انضم')}</button></div>`;
+    return new Promise((res) => {
+      if (screen) {
+        app().innerHTML = shell(`<div class="join-ask"><small class="eyebrow">${L('عندك دعوة لحلقة قراية 🎉', 'You have an invitation to a reading circle 🎉', 'لديك دعوة إلى حلقة قراءة 🎉')}</small><h1>${q}</h1><p class="lead">${help}</p>${btns}</div>`, { top: true });
+        app().querySelector('.join-ask').addEventListener('click', (e) => {
+          const b = e.target.closest('[data-jq]');
+          if (b) res(b.dataset.jq);
+        });
+        return;
+      }
+      let done = false;
+      const api = V.sheet({
+        title: L('دعوة لحلقة قراية 🎉', 'An invitation to a reading circle 🎉', 'دعوة إلى حلقة قراءة 🎉'),
+        cls: 'join-ask-s',
+        html: `<p class="lead join-q">${q}</p><p class="muted">${help}</p>${btns}`,
+        onMount: (body, a) =>
+          body.addEventListener('click', (e) => {
+            const b = e.target.closest('[data-jq]');
+            if (!b) return;
+            done = true;
+            res(b.dataset.jq);
+            a.close();
+          }),
+      });
+      api.onClose = () => !done && res('no');
+    });
+  };
+  // «مش دلوقتي»: the invite is forgotten (the link can be opened again)
+  const dropInvite = () => {
+    U.store.set('pendingJoin', null);
+    U.store.set('pendingJoinBook', null);
+  };
   const netLine = () => L('مقدرناش نوصل للحلقة دلوقتي. الدعوة لسه محفوظة.', "Couldn't reach the circle just now. Your invite is kept.", 'تعذّر الوصول إلى الحلقة الآن. دعوتك محفوظة.');
   const retryBtn = (cls) => `<button type="button" class="${cls}" data-auth="join-retry">${L('جرّب تاني', 'Try again', 'حاول مجددًا')}</button>`;
   Auth.netToast = () => U.toast(`<span>${netLine()}</span>${retryBtn('lnk undo')}`, 'undo');
@@ -339,7 +390,12 @@
     if (m && Auth.uid) {
       const book = bookOf(location.search);
       history.replaceState(null, '', noBook());
-      if ((await Auth.join(m[1].toLowerCase(), book)) === 'net') Auth.netToast();
+      const code = m[1].toLowerCase();
+      // already in a circle (the app is open): ask first, unless the link is for a circle I'm in
+      const ans = A.CIRCLE ? await Auth.askJoin(code) : 'join';
+      if (ans === false) return;
+      if (ans === 'no') return dropInvite();
+      if ((await Auth.join(code, book)) === 'net') Auth.netToast();
     }
   });
 
@@ -369,6 +425,14 @@
     Auth.session = session;
     const pending = Auth.readInvite();
     if (pending && !later) {
+      // already in a circle: «تنضم لـ⁨…⁩؟» first (a first sign-up joins at once, as before)
+      let known = U.store.get('circles:' + uid, null);
+      if (!known) known = await P.myCircles(uid).catch(() => []);
+      if ((known || []).length) {
+        const ans = await Auth.askJoin(pending, true);
+        if (ans === 'no') dropInvite();
+        if (ans === 'no' || ans === false) return Auth.enter(session, true);
+      }
       const ok = await Auth.join(pending, U.store.get('pendingJoinBook', null));
       if (ok === 'net') return Auth.joinRetry();
       if (ok !== false) return;

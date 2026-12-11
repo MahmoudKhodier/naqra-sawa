@@ -108,6 +108,16 @@
     if (error) throw error;
     return data;
   };
+  /* The circle an invite code is for, before joining it: {id, name, member} (RPC invite_circle, 20261211000000).
+     null when the server can't say (no connection, or a database without the RPC); a wrong code throws P0002. */
+  P.inviteCircle = async (code) => {
+    const { data, error } = await P.sb().rpc('invite_circle', { p_code: code });
+    if (error) {
+      if (error.code === 'P0002') throw error;
+      return null;
+    }
+    return data && data.id ? data : null;
+  };
   P.resetInvite = async (circleId) => {
     const { data, error } = await P.sb().rpc('reset_invite_code', { p_circle: circleId });
     if (error) throw error;
