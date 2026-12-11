@@ -45,7 +45,7 @@ select t.lives($$insert into docs (circle_id, col, id, data) values
                'mj_mute: (setup) G adds two books');
 commit;
 begin;
-select t.login('MH');
+select set_config('role', 'supabase_admin', true), set_config('request.jwt.claim.sub', '', true); -- as the service: a plain member no longer adds books (notes63 B1-7)
 select t.lives($$insert into docs (circle_id, col, id, data) values
                  (t.id('cQ'), 'books', 'bN', jsonb_build_object('title', 'جديد', 'addedBy', t.v('MH'), 'addedAt', '2026-12-06T10:00:00Z')),
                  (t.id('cQ'), 'books', 'bOld', jsonb_build_object('title', 'قديم', 'addedBy', t.v('MH'), 'addedAt', '2026-11-01T10:00:00Z')),
