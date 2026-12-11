@@ -551,4 +551,20 @@
       Ak.btn('heavy', { b: x.b.id, w: x.w.id }, `${icon('layers')}${L('الورد ده تقيل', 'This portion is heavy', 'هذا الورد ثقيل')}`));
   };
 
+  // B2-5: «الورد تقيل؟» (a book I read whose plan is a week old); its planners see the counts under it
+  const wirdPace = V.actions.wird;
+  V.actions.wird = (a) => {
+    wirdPace(a);
+    const x = wsOf(a);
+    const pace = x && Ak.paceRow(x.b);
+    if (!pace) return;
+    let box = x.body.querySelector('.ask-ws');
+    if (!box) {
+      box = document.createElement('div');
+      box.className = 'ask-ws';
+      x.body.appendChild(box);
+    }
+    box.insertAdjacentHTML('beforeend', pace);
+    Ak.paceMount(box, x.b);
+  };
 })();

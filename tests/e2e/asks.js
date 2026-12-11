@@ -410,6 +410,50 @@ const lines = (p) => p.evaluate(() => [...document.querySelectorAll('.inbox li')
       return 'pinned';
     });
 
+    await step('B2-5: «الورد تقيل؟» in the portion sheet; no tally under 2 answers; the planner sees counts, nobody sees who', async () => {
+      // today's portion (its own lookup: this step stands without the B2-2 ones)
+      const today = await day(e, 0);
+      const ws = await wirds(e);
+      const wp = ws.find((x) => x.start <= today && x.due >= today) || ws[ws.length - 1];
+      await portion(e, bid, wp.id);
+      await e.waitForSelector('.pace [data-pace-v="3"]');
+      assert(!(await e.$('.pace [data-pace-t]')), 'a member sees a tally line');
+      await e.click('.pace [data-pace-v="3"]');
+      await until(e, 'chosen', () => !!document.querySelector('.pace [data-pace-v="3"].on'));
+      await T(600);
+      await pic(e, 'b2-5-pulse');
+      const rows = await sql(env, 'select uid::text, v from public.pace_votes');
+      assert(rows.length === 1 && rows[0].uid === uidE && rows[0].v === 3, JSON.stringify(rows));
+      // one answer: the planner sees nothing yet
+      await portion(a, bid, wp.id);
+      await T(1000);
+      assert(await a.$eval('.pace [data-pace-t]', (x) => x.hidden), 'tally shows with 1 answer');
+      // a second member answers
+      await portion(d, bid, wp.id);
+      await d.click('.pace [data-pace-v="2"]');
+      await T(800);
+      await portion(a, bid, wp.id);
+      await until(a, 'the tally', () => { const t = document.querySelector('.pace [data-pace-t]'); return t && !t.hidden; });
+      const t = await a.$eval('.pace [data-pace-t]', (x) => x.innerText);
+      assert(/١ شايفينه تقيل/.test(t) && /١ مناسب/.test(t), 'tally: ' + t);
+      await pic(a, 'b2-5-tally');
+      // nobody reads anyone's answer: the owner's own select sees none; a member's tally call is refused
+      const seen = await a.evaluate(async () => {
+        const { data } = await window.A.P.sb().from('pace_votes').select('uid, v');
+        return (data || []).length;
+      });
+      assert(seen === 0, 'the owner read answers: ' + seen);
+      const err = await e.evaluate(async (b) => {
+        const { error } = await window.A.P.sb().rpc('pace_tally', { p_circle: window.A.P.circle().id, p_book: b });
+        return error ? String(error.code) : 'answered';
+      }, bid);
+      assert(err === '42501', 'member tally: ' + err);
+      // my own answer comes back on another open (the row says it)
+      await e.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('pace:')).forEach((k) => localStorage.removeItem(k)));
+      await portion(e, bid, wp.id);
+      await until(e, 'my answer from the server', () => !!document.querySelector('.pace [data-pace-v="3"].on'));
+      return t.trim();
+    });
   } finally {
     await browser.close().catch(() => {});
     await env.stop().catch(() => {});

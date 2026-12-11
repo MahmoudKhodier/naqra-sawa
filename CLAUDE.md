@@ -372,5 +372,6 @@ Development now happens on the owner's Windows 11 PC; the repo is `E:\Projects\F
 
 - B2-4 «رشّحها للتثبيت»: a circle note's ⋯ for who can't pin (`data-pinask`), not while pinned.
 
+- B2-5 «الورد تقيل؟» (anonymous): table `pace_votes(circle_id, book, wk, uid, v)` (wk = `U.weekStart()`, v 1 خفيف / 2 مناسب / 3 تقيل عليّا), RLS: my own rows only (a week near today, a live book of a circle I'm in); RPC `pace_tally(circle, book)` (jsonb; planners only): the newest week's counts of members still in the circle, `{wk, few: true}` under 2 answers, `{}` with none — never who. The row sits in the portion sheet of a book I read once its plan is a week old (`Asks.paceOn`); my answer is kept on the phone (`pace:<circle>:<me>:<book>:<wk>`) and read back from the server; planners see «الأسبوع ده: ٣ شايفينه تقيل • …» under it.
 - The portion sheet's rows: each change wraps `V.actions.wird` in its own block (`Asks.wsRow`), so one can be taken back alone.
 - Test: `tests/e2e/asks.js` (in `run-all.sh`; `SHOTS_DIR` for the pictures).
