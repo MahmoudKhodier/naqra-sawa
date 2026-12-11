@@ -4,10 +4,12 @@
  * (owner: «مساحة العرض تكون مستغلة أقصى استغلال»): a shorter tab bar (every tab), a thinner segment control, a compact
  * circle header (smaller round tiles beside the name, a tight motto line), a thinner news search / person filter /
  * kind chips, and a slimmer frame round the chat stream (its edge stays). Every touch area stays 44px.
+ * notes61 (same day): the book page's «الملاحظات» and «الصور» tabs take the news filters' sizes (search box, «＋», kind
+ * chips, menu pills); measured from the tabs to the first note / picture.
  *
  * Measures the content area at 390×844 and 360×740 (printed as JSON lines «METRIC …»), checks the sizes, the 44px
  * areas, no sideways overflow, the tab bar on every tab and as the wide screen's sticky rail, and that the shared
- * pieces elsewhere (the race card's segments, the book notes' search box) kept their sizes.
+ * pieces elsewhere (the plan's segments) kept their sizes.
  *
  *   node tests/e2e/room.js                      (pictures in tests/e2e/shots/room, or SHOTS_DIR; PHASE=before|after
  *                                                names them; CHECK=0 only measures, for the old build)
@@ -191,6 +193,36 @@ const tapAreas = (p, sel, min = 44) =>
         await H.settled(a);
         await until(a, 'the motto after a reload', () => /الإيناس/.test((window.A.S.circle || {}).motto || ''), null, 20000);
       });
+      // notes61: three pictures in two portions (so the «الصور» tab has its place pill), through «＋ ضيف صورة»'s sheet
+      const files = await a.evaluate(async () => {
+        const out = [];
+        for (let i = 0; i < 3; i++) {
+          const c = document.createElement('canvas');
+          c.width = 480;
+          c.height = 360;
+          const x = c.getContext('2d');
+          x.fillStyle = `hsl(${i * 90} 60% 50%)`;
+          x.fillRect(0, 0, 480, 360);
+          const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+          const buf = new Uint8Array(await blob.arrayBuffer());
+          let s = '';
+          for (let j = 0; j < buf.length; j += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(j, j + 0x8000));
+          out.push(btoa(s));
+        }
+        return out;
+      });
+      for (const [k, n] of [[0, 2], [1, 1]]) {
+        const before = await a.evaluate((b) => window.A.Pics.of(b).length, bid);
+        await a.evaluate(([b, k]) => {
+          const w = window.A.S.books.get(b).wirds[k];
+          window.A.Pics.addSheet(b, { k: 'w', wid: w.id, from: w.from, to: w.to });
+        }, [bid, k]);
+        await a.waitForSelector('.lib-sheet input[data-pic-in]:not([capture])', { state: 'attached' });
+        await a.setInputFiles('.lib-sheet input[data-pic-in]:not([capture])', files.slice(0, n).map((f, i) => ({ name: `p${k}${i}.png`, mimeType: 'image/png', buffer: Buffer.from(f, 'base64') })));
+        await until(a, n + ' pictures ready', (n) => { const t = document.querySelector('.lib-sheet .pic-tray'); return t && t.querySelectorAll('.pt-it').length === n && !t.querySelector('.pt-it.prep'); }, n, 40000);
+        await a.click('.lib-sheet [data-act="pic-lib-send"]');
+        await until(a, 'pictures added', ([b, m]) => window.A.Pics.of(b).length >= m && !document.querySelector('.lib-sheet'), [bid, before + n], 40000);
+      }
       await a.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
       await a.addStyleTag({ content: '#toasts, .confetti, .conf { display: none !important; }' });
       await T(2500); // the first-quote celebration comes up a moment later
@@ -207,6 +239,8 @@ const tapAreas = (p, sel, min = 44) =>
           for (const seg of ['chat', 'news']) {
             await go(a, 'circle', { seg }, seg === 'chat' ? '.seg-chat .card.chat .msgs' : '.seg-news #news-list');
             await T(600); // fitChat after the paint
+            // on a busy machine fitChat may land a moment later: wait (up to 4 s) for the card to end above the tab bar
+            if (seg === 'chat') await a.waitForFunction(() => { const c = document.querySelector('.seg-chat .card.chat'), n = document.getElementById('nav'); return c && n && c.getBoundingClientRect().bottom <= n.getBoundingClientRect().top + 0.5; }, null, { timeout: 4000, polling: 100 }).catch(() => {});
             const m = await measure(a);
             if (th === THEMES[0]) {
               M[`${seg}-${w}`] = m;
@@ -243,6 +277,93 @@ const tapAreas = (p, sel, min = 44) =>
               });
               assert(ok, '«كل الناس» is cut');
             }
+          }
+        }
+        return out.join(', ');
+      });
+    }
+
+    /* notes61 (owner, 2026-12-11): the book page's «الملاحظات» and «الصور» tabs get the news filters' sizes (a 38px search
+       box and «＋», the news' 34px kind chips, 34px menu pills, 7px gaps): the content starts higher. Measured from the tabs' foot
+       (.bp-tabrow) to the first note card / picture. */
+    const tabMeasure = (p, tab) =>
+      p.evaluate((tab) => {
+        const r = (s) => {
+          const e = document.querySelector(s);
+          if (!e || !e.getClientRects().length) return null;
+          const b = e.getBoundingClientRect();
+          return { top: Math.round(b.top), bottom: Math.round(b.bottom), h: Math.round(b.height), left: Math.round(b.left), right: Math.round(b.right) };
+        };
+        const bar = tab === 'notes' ? '.notes-bar' : '.ptab-bar';
+        const tabs = r('.bp-tabrow');
+        const first = tab === 'notes' ? r('.notes-list .ncard') : r('.ptab-list .pg-it');
+        // nothing in the bar sticks out sideways or is cut: the pills' words, the search box inside the screen
+        const cut = [...document.querySelectorAll(`${bar} .fbar-pick > span`)].filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => s.textContent);
+        const out = [...document.querySelectorAll(`${bar} .fbar-q, ${bar} .ptab-add, ${bar} .fbar-pick`)].filter((e) => { const b = e.getBoundingClientRect(); return b.left < -0.5 || b.right > innerWidth + 0.5; }).map((e) => e.className);
+        return {
+          tabs, first, gain: tabs && first ? first.top - tabs.bottom : null,
+          q: r(`${bar} .fbar-q`), add: r(`${bar} .ptab-add`), chip: r(`${bar} .kfs .chip`), pick: r(`${bar} .fbar-pick`),
+          inH: (() => { const i = document.querySelector(`${bar} .fbar-q input`); return i ? Math.round(i.getBoundingClientRect().height) : null; })(),
+          cut, out, sw: document.documentElement.scrollWidth, vw: innerWidth,
+          // the search box's extra touch room above it never reaches into the tabs: every point of a tab is still the tab's
+          tabsTaken: [...document.querySelectorAll('.bp-tabrow .tab')].filter((t) => {
+            const b = t.getBoundingClientRect();
+            for (let y = Math.ceil(b.top); y < b.bottom; y++) {
+              const hit = document.elementFromPoint(b.left + b.width / 2, y + 0.5);
+              if (hit && hit.closest(bar)) return true;
+            }
+            return false;
+          }).map((t) => t.textContent.trim()),
+        };
+      }, tab);
+    for (const [w, h] of [[390, 844], [360, 740]]) {
+      await step(`The book's «الملاحظات» and «الصور» tabs at ${w}×${h}: slimmer filters, 44px areas, nothing cut or overflowing`, async () => {
+        await a.setViewportSize({ width: w, height: h });
+        await T(400);
+        const out = [];
+        for (const th of THEMES) {
+          await setTheme(a, th);
+          for (const tab of ['notes', 'pics']) {
+            await go(a, 'book-' + bid, { tab }, tab === 'notes' ? '.notes-list .ncard' : '.ptab-list .pg-it');
+            // the tab row near the screen's top, so the whole bar and the first note/picture are on screen
+            await a.evaluate(() => { const t = document.querySelector('.bp-tabrow'); window.scrollTo(0, Math.round(t.getBoundingClientRect().top + scrollY - 100)); });
+            await T(400);
+            const m = await tabMeasure(a, tab);
+            console.log('METRIC ' + JSON.stringify({ phase: PHASE, tab, w, h, theme: th, tabsToFirst: m.gain, q: m.q && m.q.h, add: m.add && m.add.h, chip: m.chip && m.chip.h, pick: m.pick && m.pick.h }));
+            if (th === THEMES[0]) out.push(`${tab} ${m.gain}px`);
+            await pic(a, `book-${tab}-${w}-${th}`);
+            assert(m.sw <= m.vw, `sideways overflow on ${tab}: ${m.sw} > ${m.vw}`);
+            assert(!m.out.length, `${tab}: out of the screen: ${m.out.join(', ')}`);
+            assert(!m.cut.length, `${tab}: cut pill words: ${m.cut.join(', ')}`);
+            if (!CHECK) continue;
+            assert(m.q && m.q.h === 38 && m.inH >= 30, `${tab}: search box ${m.q && m.q.h}px (input ${m.inH}px)`);
+            if (tab === 'notes') {
+              // the kind chips as the news has them (its chip row less its 7px above and under)
+              const news = M[`news-${w}`] && M[`news-${w}`].chips && M[`news-${w}`].chips.h - 14;
+              assert(m.chip && m.chip.h <= 34 && (!news || m.chip.h === news), `kind chips ${m.chip && m.chip.h}px (the news' ${news}px)`);
+              assert(m.pick && m.pick.h <= 34, `notes' menu pills ${m.pick && m.pick.h}px`);
+              assert(m.gain <= 150, `notes: ${m.gain}px from the tabs to the first note`);
+            } else {
+              assert(m.add && m.add.h === 38, `«＋» ${m.add && m.add.h}px`);
+              assert(m.pick && m.pick.h <= 34, `place pill ${m.pick && m.pick.h}px`);
+              assert(m.gain <= 132, `pictures: ${m.gain}px from the tabs to the first picture`);
+            }
+            // every edge and the lip stay (owner's taste): the search box, «＋» and the pills keep a 1px+ border
+            const edges = await a.evaluate((tab) => [...document.querySelectorAll(`${tab === 'notes' ? '.notes-bar' : '.ptab-bar'} :is(.fbar-q, .ptab-add, .fbar-pick, .kfs .chip)`)].map((e) => parseFloat(getComputedStyle(e).borderTopWidth)), tab);
+            assert(edges.length && edges.every((x) => x >= 1), `${tab}: an edge went: ${edges.join('/')}`);
+            if (tab === 'pics') {
+              const lip = await a.$eval('.ptab-bar .ptab-add', (e) => getComputedStyle(e).boxShadow);
+              assert(lip && lip !== 'none', '«＋» lost its lip');
+            }
+            const bar = tab === 'notes' ? '.notes-bar' : '.ptab-bar';
+            const bad = [
+              ...(await tapAreas(a, `${bar} .fbar-q`)),
+              ...(await tapAreas(a, `${bar} .ptab-add`)),
+              ...(await tapAreas(a, `${bar} .fbar-pick`)),
+              ...(await tapAreas(a, `${bar} .kfs .chip`)),
+            ];
+            assert(!bad.length, 'touch areas under 44px:\n' + bad.join('\n'));
+            assert(!m.tabsTaken.length, 'the filter bar takes taps from the tabs: ' + m.tabsTaken.join(', '));
           }
         }
         return out.join(', ');
@@ -331,7 +452,7 @@ const tapAreas = (p, sel, min = 44) =>
       return `rail ${m.w}×${m.h} at top ${m.top} after scrolling ${m.y}px; sideways ${land.items.join('/')}`;
     });
 
-    await step('Shared pieces elsewhere keep their sizes: the book notes\' search box and the plan\'s segments', async () => {
+    await step('Shared pieces elsewhere keep their sizes: the plan\'s segments (the book notes\' bar is notes61\'s, above)', async () => {
       await a.setViewportSize({ width: 390, height: 844 });
       await go(a, 'book-' + bid, { tab: 'notes' }, '.bookpage');
       const nq = await a.evaluate(() => {
@@ -347,7 +468,8 @@ const tapAreas = (p, sel, min = 44) =>
       });
       await pic(a, 'book-plan-390-light');
       console.log('METRIC ' + JSON.stringify({ phase: PHASE, notesSearch: nq, planSegs: rc }));
-      assert(nq != null && nq >= 44, 'the book notes\' search box is ' + nq + 'px');
+      // notes61: the book notes' search box is now the news' 38px one (44px to the finger; checked in its own step)
+      assert(nq != null && nq >= 38, 'the book notes\' search box is ' + nq + 'px');
       // its own look (a 44px pill of 38px buttons, as before this change): the circle's slimmer segments stay the circle's
       assert(rc && rc.h === 44 && rc.b === 38, 'the plan\'s segments ' + JSON.stringify(rc));
       return `book notes search ${nq}px, the plan's segments ${rc.h}px (buttons ${rc.b}px)`;

@@ -6760,6 +6760,25 @@ html.bo-dragging, html.bo-dragging * { -webkit-user-select: none; user-select: n
 .circle-body.seg-chat .composer.mj-comp > textarea { min-height: 44px; padding-block: 10px; border-radius: 22px; }
 .circle-body.seg-chat .composer.mj-comp > :is(.vn-mic, button.btn.icon-only) { width: 44px; height: 44px; }
 .circle-body.seg-chat .composer.mj-comp > :is(.mj-at, .pic-btn) { height: 44px; }
+/* ---- notes61 (owner, 2026-12-11): the book page's «الملاحظات» and «الصور» tabs take the news filters' sizes above, so
+   the three are one family and the notes / pictures start higher: a 38px search box (and «＋»), the kind chips as the
+   news has them (34px: .chip's own floor), 34px menu pills, 7px between the rows. Every box, chip and pill keeps its
+   edge, «＋» its lip; every touch area stays 44px ---- */
+:is(.notes-bar, .ptab-bar).fbar { gap: 7px; }
+/* (their extra 6px of touch is above them, in the 8px under the tabs: under them the next row's areas start) */
+:is(.notes-bar, .ptab-bar) .fbar-q { position: relative; min-height: 0; height: 38px; }
+:is(.notes-bar, .ptab-bar) .fbar-q::after { content: ""; position: absolute; inset: -7px -1px -1px; }
+:is(.notes-bar, .ptab-bar) .fbar-q input.fbar-in:not(#_) { position: relative; z-index: 1; align-self: stretch; height: auto; padding-block: 0; }
+.ptab-bar .ptab-add { position: relative; height: 38px; border-radius: 13px; }
+.ptab-bar .ptab-add::after { content: ""; position: absolute; inset: -7.5px -1.5px -1.5px; } /* (from inside its 1.5px edge) */
+/* the kind chips: the row keeps 7px above and under them so their 44px areas aren't cut by its scroll edge */
+.notes-bar > .kfs { padding-block: 7px; margin-top: -7px; }
+.notes-bar > .kfs .chip { padding-block: .3em; line-height: 1.3; }
+/* «كل الفصول ⌄», «بالصفحة ⌄», «كل الأوراد ⌄»: 34px pills like the chips, 46px to the finger (6px above, the row gap
+   less the 1px the row comes up; 6px under) */
+:is(.notes-bar, .ptab-bar) > .fbar-sub { margin-top: -1px; }
+:is(.notes-bar, .ptab-bar) > .fbar-sub .fbar-pick { min-height: 34px; padding-inline: 11px; }
+:is(.notes-bar, .ptab-bar) > .fbar-sub .fbar-pick::after { inset: -6px 0; }
 </style>
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="ink.css">
