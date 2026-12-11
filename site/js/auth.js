@@ -536,7 +536,7 @@
     const rdLine = rdb ? `<small class="mi-sub">${L('في القراية:', 'Reading:', 'في القراءة:')} <bdi>${esc(rdb.title)}</bdi>${rd.p ? ` ${L(`ص ${L.num(rd.p)}`, `p. ${rd.p}`, `ص ${L.num(rd.p)}`)}` : ''}</small>` : '';
     // a member's menu names the member, each name in FSI/PDI (a Latin nickname inside Arabic, an Arabic one inside English)
     const nm = `\u2068${esc(D.name(uid))}\u2069`;
-    const items = [{ ic: 'user', t: L(`ملف ${nm}`, `${nm}'s profile`, `ملف ${nm}`) + rdLine, fn: () => V.go('me', { uid }) }];
+    const items = [{ ic: 'user', t: L(`ملف ${nm}`, `${nm}'s profile`, `ملف ${nm}`) + rdLine + (V.awayLine ? V.awayLine(uid) : ''), fn: () => V.go('me', { uid }) }];
     if (uid !== S.me && myRole === 'owner' && theirRole !== 'owner')
       items.push(theirRole === 'admin'
         ? { ic: 'user', t: L(`شيل الإشراف من ${nm}`, `Remove ${nm}'s admin role`, `ألغِ إشراف ${nm}`), fn: async () => { await P.setRole(A.CIRCLE.id, uid, 'member').catch(() => U.toast(L('ماتعملش', 'Failed', 'تعذّر ذلك'), 'warn')); P.resync(); } }

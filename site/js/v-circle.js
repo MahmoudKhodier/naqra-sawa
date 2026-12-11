@@ -417,7 +417,7 @@
           const s = G.of(u);
           const reading = D.readingNow().find((x) => x.uid === u);
           const b = reading && S.books.get(reading.b);
-          return `<li><button data-act="${V.memberMenu ? 'member-menu' : 'member'}" data-uid="${esc(u)}">${D.avatar(u, 'md')}${online.has(u) ? '<i class="on-dot"></i>' : ''}<span><b>${esc(D.name(u))}${A.P && A.P.role && A.P.role(u) !== 'member' ? ` <i class="role-tag">${A.P.role(u) === 'owner' ? L('صاحب الحلقة', 'owner') : L('مشرف', 'admin')}</i>` : ''}</b>${memPills(s, reading)}</span>${icon('more')}</button></li>`;
+          return `<li><button data-act="${V.memberMenu ? 'member-menu' : 'member'}" data-uid="${esc(u)}">${D.avatar(u, 'md')}${online.has(u) ? '<i class="on-dot"></i>' : ''}${V.awayTag ? V.awayTag(u) : ''}<span><b>${esc(D.name(u))}${A.P && A.P.role && A.P.role(u) !== 'member' ? ` <i class="role-tag">${A.P.role(u) === 'owner' ? L('صاحب الحلقة', 'owner') : L('مشرف', 'admin')}</i>` : ''}</b>${memPills(s, reading)}</span>${icon('more')}</button></li>`;
         })
         .join('')}</ul>
       <button class="btn full" data-act="invite">${icon('share')}${L('اعزم صحابك', 'Invite friends', 'ادعُ أصدقاءك')}</button>
@@ -785,7 +785,7 @@
       else if (has('[data-act="lang"], [data-l], [data-act="digits"], [data-pk="theme"], #set-hijri')) group = 'look';
       else if (has('#set-sound, #set-haptics, [id^="rem-"], [id^="set-rem"], [id^="set-inbox"], [data-act="notif-perm"], [data-act="remind-perm"], .rem-ios')) group = 'notifications';
       else if (has('#set-throws, [data-act="circle-menu"], [data-act="leave-circle"]')) { group = 'circle'; reading = false; }
-      else if (has('#set-goal-row, #set-streak-row, #set-nospoil, #set-hdon, #set-rdfocus')) group = 'reading';
+      else if (has('#set-goal-row, #set-streak-row, #set-nospoil, #set-hdon, #set-rdfocus, .set-pace')) group = 'reading';
       else if (has('[data-act="set-backup"]')) {
         // «ملاحظاتي»: two plain rows, a backup going out of the app (down) and notes coming into it (up); each
         // label names the thing (the import says what it takes on a quiet line under it), its button the act.
@@ -929,6 +929,7 @@
     // each row is its name and its control; what it does sits behind «؟»
     return `<h3 class="set-h">${icon('book')}${L('القراءة', 'Reading')}</h3>
       ${V.goalSettings ? V.goalSettings() : ''}
+      ${V.awaySettings ? V.awaySettings() : ''}
       <div class="set-row"><span>${icon('lock')}${V.setName(L('من غير حرق', 'No spoilers', 'بلا حرق'), 'nospoil')}</span><label class="switch"><input type="checkbox" id="set-nospoil" ${V.noSpoil() ? 'checked' : ''}><i></i></label></div>
       <div class="set-row"><span>${icon('list')}${V.setName(L('حط عناوين للفهرس', 'Add contents headings', 'إضافة عناوين للفهرس'), 'hdon')}</span><label class="switch"><input type="checkbox" id="set-hdon" ${A.Hd && A.Hd.on() ? 'checked' : ''}><i></i></label></div>
       <div class="set-row"><span>${icon('clock')}${V.setName(L('اقترح قعدة تركيز', 'Suggest a focus session', 'اقترح جلسة تركيز'), 'focus')}</span><label class="switch"><input type="checkbox" id="set-rdfocus" ${R.focusAsk && R.focusAsk() ? 'checked' : ''}><i></i></label></div>

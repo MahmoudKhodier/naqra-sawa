@@ -23,6 +23,7 @@ const TIMES = {
   young: 30, 'quests-pick': 30, offdays: 30, 'book-order': 29, usage: 28, 'quests-show': 28, me: 28,
   'ink-news': 27, plan: 23, worm: 20, 'book-hero': 16, goodreads: 14, quests: 13, where: 12, 'leave-owner': 11, circles2: 30, room: 40,
   suggest: 35,
+  away: 40,
 };
 const DEFAULT = 60;
 

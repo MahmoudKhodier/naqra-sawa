@@ -129,8 +129,32 @@
     }
     return out;
   };
+  /* A personal break («أنا في إجازة», notes63 B4-1): `members/<uid>.away = {from, to, why?}` (the one now or coming,
+     or the last one, kept after it ends so the days stay judged as they were) and `awayLog = [{from, to}]` (earlier
+     ones, the last 60 days). Each is at most 14 days; at most 14 in any 30 (the app's check, away.js). */
+  const DAYK = /^\d{4}-\d\d-\d\d$/;
+  const spanOk = (x) => !!x && typeof x === 'object' && DAYK.test(x.from || '') && DAYK.test(x.to || '') && x.from <= x.to;
+  G.awaySpans = (uid = S.me) => {
+    const m = (S.members && S.members.get(uid)) || {};
+    return [m.away, ...(Array.isArray(m.awayLog) ? m.awayLog : [])].filter(spanOk).map((x) => ({ from: x.from, to: x.to }));
+  };
+  G.awayOn = (uid, d) => G.awaySpans(uid).some((x) => d >= x.from && d <= x.to);
+  // my break, when it is today or still to come ({from, to, why}), else null
+  G.awayOf = (uid = S.me) => {
+    const a = ((S.members && S.members.get(uid)) || {}).away;
+    return spanOk(a) && a.to >= U.today() ? a : null;
+  };
+  // the break I'm on today, else null
+  G.awayNow = (uid = S.me) => {
+    const a = G.awayOf(uid);
+    return a && a.from <= U.today() ? a : null;
+  };
   G.memberOffCfg = (uid = S.me) => {
     const base = G.offCfg();
+    // my break's days are days off for me: the streak waits, the reminders pause (B4-1)
+    for (const s of G.awaySpans(uid))
+      for (let d = s.from, i = 0; d <= s.to && i < 31; d = U.addDays(d, 1), i++) base.dates.add(d);
+    if (base.dates.size) base.none = false;
     const all = [];
     for (const b of S.books.values()) {
       if (!b || A.D.isPrivate(b.id)) continue;
@@ -985,7 +1009,8 @@
     const done = (p && p.done) || {};
     const seen = G.readOf(book, p, 'said'); // read outside the app counts as read (round 44)
     const s0 = G.startOf(book, uid);
-    const late = ws.filter((w, j) => !done[w.id] && w.due < t && j >= s0.i);
+    // a portion due on a day of my break is never late for me (notes63 B4-1)
+    const late = ws.filter((w, j) => !done[w.id] && w.due < t && j >= s0.i && !G.awayOn(uid, w.due));
     let pages = 0;
     const readyToMark = [];
     for (const w of late) {
@@ -1014,7 +1039,7 @@
     const t = U.today();
     if (p && p.done && p.done[w.id]) {
       const dk = U.isoKey(p.done[w.id]);
-      if (dk <= w.due) return 'done';
+      if (dk <= w.due || G.awayOn(uid, w.due)) return 'done'; // due on a day of my break (B4-1): never late
       return idxOf(G.wirds(book), w) < G.startOf(book, uid).i ? 'done' : 'late-done'; // read after joining: not late
     }
     if (w.due < t) {
@@ -1022,6 +1047,7 @@
       const s = G.startOf(book, uid);
       const j = idxOf(G.wirds(book), w);
       if (j >= 0 && j < s.i) return j < s.pre ? 'pre' : s.k === 'slow' ? 'soon' : 'skip'; // «على مهلي»: not read yet, no more
+      if (G.awayOn(uid, w.due)) return 'soon'; // due on a day of my break (B4-1): not read yet, never late
       return 'late';
     }
     if (w.start <= t) return 'now';

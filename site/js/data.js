@@ -198,6 +198,7 @@
   function handleWriteError(e) {
     const code = e && e.code;
     console.warn('write failed', e);
+    if (code === 'refused') return; // a rule the server keeps (the nudge limit): the caller says it in words
     if (code === 'invalid_argument' && (S.canWrite === false || S.canWrite == null)) {
       S.readOnly = true;
       D.bump();
