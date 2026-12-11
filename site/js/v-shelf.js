@@ -39,7 +39,22 @@
      notes63 B8-1: a real item with the same title+author and no `together` is that circle book too (one item, one
      count): it is shown linked (`together`), and while the circle book is finished or read now its state wins over a
      manual «عايز أقرأه» / «سبته» (finished: «قريته» with the finish month; read now: «بقرأه»). Display only: the stored
-     item changes when it is rated (V.rateTogether) or edited. */
+     item changes when it is rated (V.rateTogether) or edited.
+     notes63 B9-2: a finished circle book is finished then: a linked «قريته» item with no date takes the circle's
+     finish month; one with an earlier date takes it too, its old date kept as a re-read (`reads`). While the circle
+     reads it, an old «قريته» copy is an earlier read: it stays as it is, and the book read now is 'rd-' beside it. Any
+     save of the item writes what is shown (V.shelfLinkPatch, in V.saveShelfItem). */
+  // B8-7: a date the sheet can write («2019», «2019-05», «2019-05-14»); an old broken one (bulk add) counts as none
+  const finOk = (f) => /^\d{4}(-\d{2}(-\d{2})?)?$/.test(String(f || ''));
+  // `a` is a read before the month `fin` (a year alone: an earlier year)
+  const before = (a, fin) => (a.length === 4 ? a < fin.slice(0, 4) : a.slice(0, 7) < fin);
+  const circleFinish = (x, fin) => {
+    if (x.status !== 'read') return Object.assign(x, { status: 'read', finished: fin });
+    const old = finOk(x.finished) ? String(x.finished) : '';
+    if (old && before(old, fin)) x.reads = [...(x.reads || []), { finished: old }];
+    if (!old || before(old, fin) || old === fin.slice(0, 4)) x.finished = fin; // (the same year alone: the same read, now with its month)
+    return x;
+  };
   V.shelfItems = (uid) => {
     const sh = S.shelf.get(uid);
     const items = Object.entries((sh && sh.items) || {}).filter(([, it]) => it && it.title).map(([id, it]) => Object.assign({ id }, it, STATUS[it.status] ? null : { status: 'read' })); // B8-16: an unknown status reads as «قريته»
@@ -67,28 +82,55 @@
       const real = byTg.get(p.b) || (b && byKey(b));
       if (real) {
         real.together = p.b;
-        if (real.status !== 'read') Object.assign(real, { status: 'read', finished: fin });
+        circleFinish(real, fin);
         continue;
       }
       if (b) items.push({ id: 'tg-' + b.id, title: b.title, author: b.author, status: 'read', together: b.id, finished: fin, at: p.finished, virtual: true, pages: b.pages });
     }
     for (const b of S.books.values()) {
-      if (b.status !== 'reading' || D.isPrivate(b.id) || !G.reads(b, uid)) continue;
+      if ((b.status || 'reading') !== 'reading' || D.isPrivate(b.id) || !G.reads(b, uid)) continue; // B9-12: an old book with no status is read now, as everywhere else
       const p = D.prog(b.id, uid);
       if (p && p.finished) continue;
       const tg = byTg.get(b.id);
       const real = tg || byKey(b);
-      if (real) {
-        // a manual «عايز أقرأه» / «سبته» says what the circle book is now; a read item of the same title is an
-        // earlier read (it stays as it is, unlinked)
-        if (real.status === 'want' || real.status === 'dnf') Object.assign(real, { status: 'reading', together: b.id });
-        else if (real.status === 'reading') real.together = b.id;
+      // a manual «عايز أقرأه» / «سبته» / «بقرأه» says what the circle book is now; a read item of the same title is an
+      // earlier read (it stays as it is, unlinked), and the book read now shows under «بقرأه» beside it (B9-2)
+      if (real && real.status !== 'read') {
+        Object.assign(real, { status: 'reading', together: b.id });
         continue;
       }
       const at = (p && typeof p.in === 'string' && p.in) || (p && p.joined) || b.addedAt || '';
       items.push({ id: 'rd-' + b.id, title: b.title, author: b.author, status: 'reading', together: b.id, at, virtual: true, pages: b.pages, cover: b.cover || '' });
     }
-    return items;
+    // notes63 B9-12: an item of a book of this circle carries the circle book's cover (the profile's taste lists, a
+    // friend's «عايز أقرأه» copy, every row), as B8-13's rows and the sheet showed it
+    for (const x of items) {
+      const cb = x.together && S.books.get(x.together);
+      if (cb && cb.cover) x.cover = cb.cover;
+    }
+    return oneCopy(items);
+  };
+  /* notes63 B9-3: two copies of one book made before B8-1 (a rated circle item plus a Goodreads or hand-added «قريته»
+     copy): while my real item linked to a book here exists, an unlinked «قريته» item of the same title+author is not
+     shown (one row, one count everywhere that reads the shelf). It stays stored as it is; an earlier date of it is
+     shown on the linked one as a re-read. */
+  const oneCopy = (items) => {
+    const here = (x) => !!(x.together && S.books.has(x.together));
+    const linked = new Map();
+    for (const x of items) if (!x.virtual && here(x) && x.status === 'read') {
+      const k = A.Imp.key(x.title, x.author);
+      if (!linked.has(k)) linked.set(k, x);
+    }
+    if (!linked.size) return items;
+    return items.filter((x) => {
+      if (x.virtual || here(x) || x.status !== 'read') return true;
+      const l = linked.get(A.Imp.key(x.title, x.author));
+      if (!l) return true;
+      const have = new Set([l.finished, ...(l.reads || []).map((r) => r && r.finished)].map(String));
+      const more = [...(x.reads || []).map((r) => r && r.finished), x.finished].filter((f) => finOk(f) && !have.has(String(f)) && (!finOk(l.finished) || before(String(f), String(l.finished).slice(0, 7))));
+      if (more.length) l.reads = [...(l.reads || []), ...more.map((f) => ({ finished: String(f) }))];
+      return false;
+    });
   };
   /* How many books a member's shelf says they have (notes63 B7-2): «قريته» + «بقرأه» (the circle books they read now
      too); «عايز أقرأه» and «سبته» are not books they have read. The people row's badge, its label and its order. */
@@ -119,7 +161,8 @@
     const c = (t[0] || '#').toUpperCase().replace(/[أإآٱ]/, 'ا');
     return /[\p{L}]/u.test(c) ? c : '#';
   };
-  const yearOf = (it) => (/^\d{4}/.test(it.finished || '') ? it.finished.slice(0, 4) : '');
+  // notes63 B9-10: only a valid date has a year (an old broken one, «99» or «20266», is no date)
+  const yearOf = (it) => (finOk(it.finished) ? String(it.finished).slice(0, 4) : '');
   /* notes63 B8-8: an item counts as «مع الحلقة» only when its book is in this circle (a shelf is one per member across
      every circle; `together` names a book of the circle it was read in): the 👥 badge, the spine's dot, the sheet's
      chip, «مع الحلقة» and hiding «اقترحه على الحلقة» */
@@ -173,7 +216,7 @@
     const loc = L.isAr() ? 'ar' : 'en';
     // B8-14: «الأحدث» on «قريته» / «سبته»: dated books first, newest first, then the undated ones (one «من غير تاريخ»
     // group at the end), each by when it was added; the other tabs by when it was added
-    const fk = (x) => (tab === 'read' || tab === 'dnf' ? String(x.finished || '') : '');
+    const fk = (x) => (tab === 'read' || tab === 'dnf' ? (finOk(x.finished) ? String(x.finished) : '') : ''); // B9-10: a broken date sorts as none
     const recent = (a, b) => (fk(b) ? 1 : 0) - (fk(a) ? 1 : 0) || fk(b).localeCompare(fk(a)) || String(b.at || '').localeCompare(String(a.at || ''));
     const list = inTab
       .filter((x) => (!qn || searchKey(x).includes(qn)) && (!f.rating || (x.rating || 0) >= f.rating) && (!f.tag || (x.tags || []).includes(f.tag)) && (!f.list || (x.lists || []).includes(f.list)))
@@ -521,15 +564,13 @@
             const old = r.dataset.ren;
             const name = await V.ask(L('الاسم الجديد للرف', 'New name for the shelf', 'الاسم الجديد للرف'), old);
             if (!name || name === old) return;
-            api.close();
-            await rewrite((ls) => (ls.includes(old) ? [...new Set(ls.map((x) => (x === old ? name : x)))] : ls));
-            U.toast(L('اتغيّر اسم الرف', 'Shelf renamed', 'تمت إعادة تسمية الرف'));
+            // notes63 B9-7: closes once saved (a failed one keeps the sheet; the write's toast says why)
+            if (await V.sheetSave(r, api, () => rewrite((ls) => (ls.includes(old) ? [...new Set(ls.map((x) => (x === old ? name : x)))] : ls)))) U.toast(L('اتغيّر اسم الرف', 'Shelf renamed', 'تمت إعادة تسمية الرف'));
           }
           if (d) {
             const old = d.dataset.rm;
             if (!(await V.confirm(L(`هتمسح رف «⁨${esc(old)}⁩». الكتب نفسها هتفضل في مكتبتك.`, `Delete the “<bdi>${esc(old)}</bdi>” shelf? The books stay on your shelf.`, `ستحذف رف «⁨${esc(old)}⁩». تبقى الكتب نفسها في مكتبتك.`), L('امسحه', 'Delete', 'احذفه'), true))) return;
-            api.close();
-            await rewrite((ls) => (ls.includes(old) ? ls.filter((x) => x !== old) : ls));
+            await V.sheetSave(d, api, () => rewrite((ls) => (ls.includes(old) ? ls.filter((x) => x !== old) : ls))); // B9-7
           }
         }),
     });
@@ -591,17 +632,35 @@
     if (it) V.shelfDetail(uid, it);
   };
 
+  /* notes63 B9-2: what my stored item lacks of what the shelf shows for it, when V.shelfItems shows it as a circle book
+     (B8-1, B9-2): the link, «قريته» with the circle's finish month, an earlier read moved into `reads`. Any save of the
+     item writes it too (V.saveShelfItem, the Goodreads import), so the stored item says what the screen said. */
+  V.shelfLinkPatch = (id) => {
+    const st = (((S.shelf.get(S.me) || {}).items) || {})[id];
+    const shown = st && V.shelfItems(S.me).find((x) => x.id === id);
+    if (!shown || shown.virtual || !shown.together) return {};
+    const p = {};
+    if (st.together !== shown.together) p.together = shown.together;
+    if (shown.status === 'read') {
+      if (st.status !== 'read') p.status = 'read';
+      if (String(st.finished || '') !== String(shown.finished || '')) p.finished = shown.finished || '';
+      if (JSON.stringify(st.reads || []) !== JSON.stringify(shown.reads || [])) p.reads = shown.reads || [];
+    }
+    return p;
+  };
+
   V.saveShelfItem = async (id, item) => {
     if (!D.canWrite()) return;
     const iid = id || D.newId();
     const isNew = !id || String(id).startsWith('tg-');
     const realId = String(iid).startsWith('tg-') ? D.newId() : iid;
     const prev = id && S.shelf.get(S.me) && S.shelf.get(S.me).items ? S.shelf.get(S.me).items[id] : null;
+    const link = prev ? V.shelfLinkPatch(id) : {}; // B9-2: what is shown is what is saved (the caller's fields win)
     await D.mutate(`shelf/${S.me}`, () => {
       const cur = S.shelf.get(S.me) || {};
       const items = Object.assign({}, cur.items || {});
       const base = items[realId] || {};
-      items[realId] = V.clean(Object.assign({}, base, item, { at: base.at || U.nowIso(), updatedAt: U.nowIso() }));
+      items[realId] = V.clean(Object.assign({}, base, link, item, { at: base.at || U.nowIso(), updatedAt: U.nowIso() }));
       return { items };
     });
     const gain = (isNew && item.status === 'read' ? G.XP.shelf : 0) + (item.review && item.review.length >= 20 && !(prev && prev.review && prev.review.length >= 20) ? G.XP.review : 0);
@@ -636,23 +695,28 @@
     // B8-6: a new «قريته» book starts with this month (no month: it never counted in the year's challenge)
     const month = U.today().slice(0, 7);
     const v = it || { status: 'read', rating: 0, tags: [], finished: month };
+    /* notes63 B9-4: my item of a book of this circle (rated, or my own item matched by title, B8-1) keeps its title,
+       author, status and dates from the circle (B8-5): the form shows them as words, without the search, the cover,
+       «الحالة» and «خلّصته إمتى؟»; the stars, words, pages, tags and «رفوفي» stay editable */
+    const lockB = it && !it.virtual && it.together ? S.books.get(it.together) : null;
+    const lock = !!lockB;
     // a year alone (bulk add, Goodreads) or a day can't show in the month box: the month box shows a day's month,
     // a year is a line under it with «امسح»; either is kept as it is unless the box is changed
-    const fin0 = String(v.finished || '');
+    const fin0 = finOk(v.finished) ? String(v.finished) : ''; // B9-10: an old broken date shows (and saves) as none
     V.sheet({
       // ui-text r4 (me-r4-8): «ضيف كتاب» (the sheet opens from «مكتبتي»: «لمكتبتك» said it twice)
       title: it ? L('عدّل الكتاب', 'Edit book') : L('ضيف كتاب', 'Add a book', 'أضف كتابًا'),
       // under the search, the name and author with the cover beside them at the end side, from the name's box to the
       // author's (the labels start at the page's edge like «الحالة», shelf-r7-1; the cover's own row pushed «رأيك في
       // الكتاب» under «احفظ», shelf-r6-3)
-      html: `${A.B ? A.B.box('sf-bs') : ''}<form id="sf-form" class="form">
-        <div class="sf-top"><div class="sf-names">
+      html: `${A.B && !lock ? A.B.box('sf-bs') : ''}<form id="sf-form" class="form${lock ? ' sf-locked' : ''}">
+        ${lock ? `<div class="sf-lock">${V.cover(lockB, 'xs')}<span class="sf-lock-t"><b dir="auto">${esc(v.title)}</b>${v.author ? `<small class="muted" dir="auto">${esc(v.author)}</small>` : ''}<small class="muted">${icon('users')}${L('اسمه وحالته من الحلقة', 'Its title and status come from the circle', 'اسمه وحالته من الحلقة')}</small></span></div>` : `<div class="sf-top"><div class="sf-names">
           <label for="sf-title">${L('اسم الكتاب', 'Title')}</label><input id="sf-title" required maxlength="140" dir="auto" value="${esc(v.title || '')}" autofocus>
           <label for="sf-author">${L('المؤلف', 'Author')}</label><input id="sf-author" maxlength="100" dir="auto" value="${esc(v.author || '')}"></div>${A.B ? A.B.coverField('sf-cover', v.cover, v.title, { chip: true }) : ''}</div>
         <span class="lbl">${L('الحالة', 'Status')}</span>
-        <div class="seg-pick">${Object.entries(STATUS).map(([k, t]) => `<label class="sp${v.status === k ? ' on' : ''}"><input type="radio" name="sf-status" value="${k}" ${v.status === k ? 'checked' : ''}><span>${L(...t)}</span></label>`).join('')}</div>
+        <div class="seg-pick">${Object.entries(STATUS).map(([k, t]) => `<label class="sp${v.status === k ? ' on' : ''}"><input type="radio" name="sf-status" value="${k}" ${v.status === k ? 'checked' : ''}><span>${L(...t)}</span></label>`).join('')}</div>`}
         <div class="sf-rate"><span class="lbl">${L('تقييمك', 'Your rating')}</span>${V.stars(v.rating || 0, true, 'sf-stars')}</div>
-        <div class="grid2"><div><label for="sf-fin">${L('خلّصته إمتى؟', 'Finished when?', 'متى أنهيته؟')}</label><input id="sf-fin" type="month" max="${month}" value="${esc(/^\d{4}-\d{2}/.test(fin0) ? fin0.slice(0, 7) : '')}">${/^\d{4}$/.test(fin0) ? `<small class="sf-fin-y muted">${L(`متسجّل سنة ${L.num(+fin0, { useGrouping: false })}`, `Saved as ${fin0}`, `مسجّل سنة ${L.num(+fin0, { useGrouping: false })}`)} <button type="button" class="lnk sm" data-fin-clear>${L('امسح', 'Clear', 'امسح')}</button></small>` : ''}</div>
+        <div class="grid2">${lock ? '' : `<div><label for="sf-fin">${L('خلّصته إمتى؟', 'Finished when?', 'متى أنهيته؟')}</label><input id="sf-fin" type="month" max="${month}" value="${esc(/^\d{4}-\d{2}/.test(fin0) ? fin0.slice(0, 7) : '')}">${/^\d{4}$/.test(fin0) ? `<small class="sf-fin-y muted">${L(`متسجّل سنة ${L.num(+fin0, { useGrouping: false })}`, `Saved as ${fin0}`, `مسجّل سنة ${L.num(+fin0, { useGrouping: false })}`)} <button type="button" class="lnk sm" data-fin-clear>${L('امسح', 'Clear', 'امسح')}</button></small>` : ''}</div>`}
           <div><label for="sf-pages">${L('عدد الصفحات', 'Pages')}</label><input id="sf-pages" type="number" min="0" max="20000" value="${esc(v.pages || '')}"></div></div>
         <label for="sf-review">${L('رأيك في الكتاب', 'Your review')} <small class="sf-xp">${L.xp(G.XP.review)}</small></label><textarea id="sf-review" rows="3" maxlength="${U.MAX.review}" dir="auto">${esc(v.review || '')}</textarea>
         <span class="lbl">${L('تصنيف', 'Tags')}</span>
@@ -663,7 +727,7 @@
         <div class="row-btns end"><button class="btn">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
       onMount: (body, api) => {
         V.bindStars(body);
-        if (A.B) {
+        if (A.B && !lock) {
           const title = () => body.querySelector('#sf-title').value;
           A.B.bindCover(body, 'sf-cover', title);
           // a made-up cover shows the name as it is typed, as the shelf will (a blank slab before, shelf-r7-1)
@@ -709,7 +773,7 @@
         });
         let finSet = false; // the month box was changed (or the year cleared): what it holds is the date now
         const finBox = body.querySelector('#sf-fin');
-        ['input', 'change'].forEach((ev) => finBox.addEventListener(ev, () => (finSet = true)));
+        if (finBox) ['input', 'change'].forEach((ev) => finBox.addEventListener(ev, () => (finSet = true)));
         body.addEventListener('click', (e) => {
           if (!e.target.closest('[data-fin-clear]')) return;
           finSet = true;
@@ -719,20 +783,29 @@
         body.addEventListener('change', () => body.querySelectorAll('.seg-pick .sp').forEach((l) => l.classList.toggle('on', l.querySelector('input').checked)));
         body.addEventListener('submit', async (e) => {
           e.preventDefault();
-          const title = body.querySelector('#sf-title').value.trim();
-          if (!title) return;
-          if (A.B && A.B.coverBusy(body, 'sf-cover')) return U.toast(A.B.coverWaitMsg(), 'warn'); // B8-12
-          const item = {
-            title,
-            author: body.querySelector('#sf-author').value.trim(),
-            status: (body.querySelector('input[name=sf-status]:checked') || {}).value || 'read',
-            finished: finSet ? finBox.value : fin0,
+          const more = {
             pages: +body.querySelector('#sf-pages').value || 0,
             rating: +body.querySelector('#sf-stars').dataset.v || 0,
             review: body.querySelector('#sf-review').value.trim(),
             tags: [...body.querySelectorAll('#sf-tags .chip.on')].map((x) => x.dataset.tag),
             lists: [...new Set([...body.querySelectorAll('#sf-lists .chip.on')].map((x) => x.dataset.list).concat(body.querySelector('#sf-list-new').value.trim() ? [body.querySelector('#sf-list-new').value.trim().slice(0, 40)] : []))],
           };
+          // B9-4: a circle book's item saves only what the form shows (its link, status and dates: V.saveShelfItem)
+          if (lock) return V.sheetSave(body.querySelector('#sf-form > .row-btns .btn'), api, () => V.saveShelfItem(it.id, more));
+          const title = body.querySelector('#sf-title').value.trim();
+          if (!title) return;
+          if (A.B && A.B.coverBusy(body, 'sf-cover')) return U.toast(A.B.coverWaitMsg(), 'warn'); // B8-12
+          const item = Object.assign({
+            title,
+            author: body.querySelector('#sf-author').value.trim(),
+            status: (body.querySelector('input[name=sf-status]:checked') || {}).value || 'read',
+            finished: finSet ? finBox.value : fin0,
+          }, more);
+          // notes63 B9-6: a book taken out of «قريته» keeps its finish as a past read (`reads`, as «قريته تاني» does);
+          // one put into «قريته» with an empty month is finished this month (else it never counted in the year)
+          const was = String(item.finished || '');
+          if (it && it.status === 'read' && item.status !== 'read' && finOk(was)) item.reads = [...(it.reads || []), { finished: was }];
+          if (it && it.status !== 'read' && item.status === 'read' && !was) item.finished = month;
           if (item.status !== 'read') item.finished = ''; // B8-6: only a read book has a finish date (earlier reads stay in `reads`)
           if (A.B) item.cover = A.B.coverValue(body, 'sf-cover');
           if (it && it.together) item.together = it.together;
@@ -764,7 +837,9 @@
             .filter(Boolean)
             .slice(0, 200)
             .map((l) => {
-              const m = l.split(/\s+[-–—|]\s+/);
+              // notes63 B9-9: a separator at the start of the line («- مؤلف», the line is trimmed) splits too, so its
+              // title is empty and the line is dropped
+              const m = l.split(/(?:^|\s+)[-–—|](?:\s+|$)/);
               return { title: m[0].trim().slice(0, 140), author: (m[1] || '').trim().slice(0, 100) };
             })
             .filter((r) => r.title); // B8-7: «- مؤلف» alone is no book
@@ -803,9 +878,8 @@
     });
   };
 
-  // B8-7: a date the sheet can write («2019», «2019-05», «2019-05-14»); an old broken one (bulk add) is left out, so its
-  // sheet still opens
-  const finOk = (f) => /^\d{4}(-\d{2}(-\d{2})?)?$/.test(String(f || ''));
+  // (finOk, B8-7: a date the sheet can write; an old broken one is left out, so its sheet still opens; it is above
+  // V.shelfItems since B9-2)
   V.shelfDetail = (uid, it) => {
     const mine = uid === S.me;
     const book = it.together ? S.books.get(it.together) : null;
@@ -825,8 +899,9 @@
        button at the foot; «قريته تاني» (rare) joins the red-tinted «شيله» as the quiet pair above it */
     const readMine = mineW && !it.virtual && it.status === 'read';
     // B7-1: a circle book the member reads now ('rd-'): its way is the book's page, for me and for a friend (no
-    // rating, no removing, no «عايز أقرأه»: it is the circle's book)
-    const live = it.virtual && it.status === 'reading' && !!book;
+    // rating, no removing, no «عايز أقرأه»: it is the circle's book). notes63 B9-1: my own item of that book (linked,
+    // or the same title+author, B8-1) is the circle's too while the circle reads it: the same sheet
+    const live = !!book && it.status === 'reading' && (book.status || 'reading') === 'reading';
     /* B8-5: a book of this circle is edited as a circle book: «قيّم الكتاب» / «عدّل» open its rating sheet (stars and
        words, V.rateTogether), never the full form where its status or title could un-finish or rename it; «شيله» on
        my rated one is «امسح تقييمي» (the book stays: the circle's finish or reading brings it back) */
@@ -838,7 +913,7 @@
       ? `${it.status === 'want' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('بدأت أقرأه', 'Started it', 'بدأت قراءته')}</button>` : ''}${it.status === 'dnf' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('رجعت أقرأه', 'Reading it again', 'عدت إلى قراءته')}</button>` : ''}${it.status === 'want' || it.status === 'reading' ? `<button class="btn jade" data-move="read">${icon('check')}${L('خلّصته', 'Finished it', 'أنهيته')}</button>` : ''}${it.status === 'reading' ? `<button class="btn ghost" data-move="dnf">${icon('close')}${L('سبته', 'Didn’t finish', 'لم أكمله')}</button>` : ''}${readMine ? editB('') : ''}`
       // B8-4: a friend's book I already have: my status (a tap opens my item) instead of «عايز أقرأه»
       : !mine && D.canWrite() ? (myCopy ? `<button class="btn ghost sd-mine" data-mycopy>${icon('check')}${L(`في مكتبتك: ${L(...STATUS[myCopy.status])}`, `On your shelf: ${STATUS[myCopy.status][1]}`, `في مكتبتك: ${L(...STATUS[myCopy.status])}`)}</button>` : `<button class="btn" data-want>${icon('bookmark')}${L('عايز أقرأه', 'I want to read it', 'أريد قراءته')}</button>`) : '';
-    const acts = `${mineW && !live ? `${readMine ? `<button class="btn ghost" data-reread>${icon('refresh')}${L('قريته تاني', 'Read it again', 'قرأته مرة أخرى')}</button>` : editB(' ghost')}${!it.virtual ? `<button class="btn ghost" data-del>${icon('trash')}${unrate ? L('امسح تقييمي', 'Clear my rating', 'امسح تقييمي') : L('شيله', 'Remove', 'احذفه')}</button>` : ''}` : ''}${D.canWrite() && !inCircle(it) ? `<button class="btn ghost" data-prop>${icon('vote')}${L('اقترحه على الحلقة', 'Suggest to the circle')}</button>` : ''}${/* B8-16: a way to the book (its reviews, notes, «ذكرى الكتاب»); a book read now has «افتح الكتاب» already */ inCircle(it) && !live ? `<button class="btn ghost sd-page" data-book>${icon('book')}${L('صفحة الكتاب', "The book's page", 'صفحة الكتاب')}</button>` : ''}`;
+    const acts = `${mineW && !live ? `${readMine ? `<button class="btn ghost" data-reread>${icon('refresh')}${L('قريته تاني', 'Read it again', 'قرأته مرة أخرى')}</button>` : editB(' ghost')}${/* B9-5: an unrated circle book has nothing to remove: it stays, it is the circle's */ !it.virtual && (!circ || unrate) ? `<button class="btn ghost" data-del>${icon('trash')}${unrate ? L('امسح تقييمي', 'Clear my rating', 'امسح تقييمي') : L('شيله', 'Remove', 'احذفه')}</button>` : ''}` : ''}${D.canWrite() && !inCircle(it) ? `<button class="btn ghost" data-prop>${icon('vote')}${L('اقترحه على الحلقة', 'Suggest to the circle')}</button>` : ''}${/* B8-16: a way to the book (its reviews, notes, «ذكرى الكتاب»); a book read now has «افتح الكتاب» already */ inCircle(it) && !live ? `<button class="btn ghost sd-page" data-book>${icon('book')}${L('صفحة الكتاب', "The book's page", 'صفحة الكتاب')}</button>` : ''}`;
     V.sheet({
       // the status is a small pill on the title's side, ✕ alone at the other end; «✓ قريته» green-tinted (shelf-r4-5),
       // so the book's title (24px Naskh) still leads the sheet (shelf-r3-8)
@@ -865,9 +940,9 @@
         body.addEventListener('click', async (e) => {
           const mv = e.target.closest('[data-move]');
           if (mv) {
-            api.close();
             const status = mv.dataset.move;
-            await V.saveShelfItem(it.id, status === 'read' ? { status, finished: it.finished || month } : status === 'reading' ? { status, started: it.started || U.today(), finished: '' } : { status, finished: '' });
+            // notes63 B9-7: every quick move closes once saved (a failed one keeps the sheet, its toast says why)
+            if (!(await V.sheetSave(mv, api, () => V.saveShelfItem(it.id, status === 'read' ? { status, finished: it.finished || month } : status === 'reading' ? { status, started: it.started || U.today(), finished: '' } : { status, finished: '' })))) return;
             if (status === 'read') {
               setTimeout(() => (circ ? V.rateTogether(it.together) : V.shelfForm(Object.assign({}, it, { status: 'read', finished: it.finished || month }))), 500); // rate and review while it is fresh
             }
@@ -886,25 +961,26 @@
           if (e.target.closest('.sd-o')) api.close();
           if (e.target.closest('[data-edit]')) {
             api.close();
-            if (circ) V.rateTogether(it.together);
+            // B9-4: my real item of a circle book opens the form with its title, author, status and dates locked
+            // (lists, tags and pages stay editable); a virtual one is rated (that makes its item)
+            if (circ && it.virtual) V.rateTogether(it.together);
             else V.shelfForm(it);
           }
           if (e.target.closest('[data-del]') && unrate) {
             const still = it.status === 'read' ? L('لأنك قريته مع الحلقة', 'as you read it with the circle', 'لأنك قرأته مع الحلقة') : L('لأنك بتقراه مع الحلقة', 'as you read it with the circle', 'لأنك تقرؤه مع الحلقة');
             if (!(await V.confirm(L(`هتمسح تقييمك ورأيك في «⁨${esc(it.title)}⁩». الكتاب هيفضل في مكتبتك ${still}.`, `Clear your rating and review of “<bdi>${esc(it.title)}</bdi>”? The book stays on your shelf ${still}.`, `ستمسح تقييمك ورأيك في «⁨${esc(it.title)}⁩». سيبقى الكتاب في مكتبتك ${still}.`), L('امسحه', 'Clear', 'امسحه'), true))) return;
-            api.close();
-            await V.saveShelfItem(it.id, { rating: 0, review: '' });
+            await V.sheetSave(e.target.closest('[data-del]'), api, () => V.saveShelfItem(it.id, { rating: 0, review: '' })); // B9-7
             return;
           }
           if (e.target.closest('[data-del]')) {
             if (!(await V.confirm(L(`هتشيل «⁨${esc(it.title)}⁩» من مكتبتك.`, `Remove “<bdi>${esc(it.title)}</bdi>” from your shelf?`, `ستحذف «⁨${esc(it.title)}⁩» من مكتبتك.`), L('شيله', 'Remove', 'احذفه'), true))) return;
-            api.close();
-            await D.mutate(`shelf/${S.me}`, () => {
+            // B9-7: closes once removed
+            await V.sheetSave(e.target.closest('[data-del]'), api, () => D.mutate(`shelf/${S.me}`, () => {
               const cur = S.shelf.get(S.me) || {};
               const items = Object.assign({}, cur.items || {});
               delete items[it.id];
               return { items };
-            });
+            }));
           }
           if (e.target.closest('[data-mycopy]')) {
             api.close();
@@ -912,11 +988,14 @@
             return;
           }
           if (e.target.closest('[data-want]')) {
-            api.close();
             // the taste card's check (wm-want): a copy saved meanwhile is not added again
             const dup = V.shelfItems(S.me).find((y) => A.Imp.key(y.title, y.author) === k);
-            if (dup) return U.toast(L(`«⁨${esc(dup.title)}⁩» موجود في مكتبتك (${esc(L(...STATUS[dup.status]))})`, `“<bdi>${esc(dup.title)}</bdi>” is already on your shelf (${esc(STATUS[dup.status][1])})`, `«⁨${esc(dup.title)}⁩» موجود في مكتبتك (${esc(L(...STATUS[dup.status]))})`));
-            await V.saveShelfItem(null, { title: it.title, author: it.author || '', status: 'want', rating: 0, review: '', tags: it.tags || [], pages: +it.pages || 0, cover: it.cover || '', from: uid });
+            if (dup) {
+              api.close();
+              return U.toast(L(`«⁨${esc(dup.title)}⁩» موجود في مكتبتك (${esc(L(...STATUS[dup.status]))})`, `“<bdi>${esc(dup.title)}</bdi>” is already on your shelf (${esc(STATUS[dup.status][1])})`, `«⁨${esc(dup.title)}⁩» موجود في مكتبتك (${esc(L(...STATUS[dup.status]))})`));
+            }
+            // B9-7: closes once saved
+            await V.sheetSave(e.target.closest('[data-want]'), api, () => V.saveShelfItem(null, { title: it.title, author: it.author || '', status: 'want', rating: 0, review: '', tags: it.tags || [], pages: +it.pages || 0, cover: it.cover || '', from: uid }));
           }
           if (e.target.closest('[data-prop]')) {
             api.close();
@@ -940,11 +1019,10 @@
         body.addEventListener('submit', async (e) => {
           e.preventDefault();
           const m2 = body.querySelector('#rr-m').value || month;
-          api.close();
           const reads = [...(it.reads || [])];
           reads.push({ finished: it.finished || '' });
-          await V.saveShelfItem(it.id, { status: 'read', finished: m2, reads });
-          U.toast(readTimes(reads.length + 1));
+          // B9-7: closes once saved (offline, the month picked stays)
+          if (await V.sheetSave(body.querySelector('#rr-f .btn'), api, () => V.saveShelfItem(it.id, { status: 'read', finished: m2, reads }))) U.toast(readTimes(reads.length + 1));
         }),
     });
   };
@@ -972,8 +1050,8 @@
         body.addEventListener('submit', async (e) => {
           e.preventDefault();
           const n = U.clamp(+inp.value || 12, 1, 365);
-          api.close();
-          await D.updateMe((m2) => ({ goal: Object.assign({}, m2.goal || {}, { [year]: n }) }));
+          // notes63 B9-7: closes once saved
+          if (!(await V.sheetSave(body.querySelector('#goal-form > .row-btns .btn'), api, () => D.updateMe((m2) => ({ goal: Object.assign({}, m2.goal || {}, { [year]: n }) }))))) return;
           U.toast(L(`هدفك ${L.count(n, 'book')} السنة دي`, `Goal: ${n} books this year`, `هدفك ${L.count(n, 'book', 'nom')} هذا العام`));
         });
       },

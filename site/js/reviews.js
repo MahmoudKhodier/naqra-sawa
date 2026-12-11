@@ -19,7 +19,8 @@
     if (!bid || D.isPrivate(bid) || !V.shelfItems) return [];
     const out = [];
     for (const u of D.memberIds()) {
-      const it = V.shelfItems(u).find((x) => x.together === bid && !x.virtual && (+x.rating > 0 || String(x.review || '').trim()));
+      // notes63 B9-1: a read item only (an old «بقرأه» / «سبته» item of a book the circle reads now is no review of it)
+      const it = V.shelfItems(u).find((x) => x.together === bid && !x.virtual && x.status === 'read' && (+x.rating > 0 || String(x.review || '').trim()));
       if (it) out.push({ u, it });
     }
     return out.sort((a, b) => (b.u === S.me) - (a.u === S.me) || stamp(b.it).localeCompare(stamp(a.it)));

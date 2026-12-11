@@ -169,12 +169,13 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
 
     await step('B7-1: one row per book (a real item wins: together or same title+author), and never a private book', async () => {
       const reading = await rows(p, me, 'reading');
-      // I read all four reading books (I added them): bkA is my real item mA, bkB is my real «قريته» mB, so «بقرأه» =
-      // mA + rd-bkC + rd-bkD; no rd-bkA, no rd-bkB, no my-b7
-      assert(reading.slice().sort().join() === ['mA', 'rd-bkC', 'rd-bkD'].sort().join(), 'my reading: ' + reading);
+      // I read all four reading books (I added them): bkA is my real item mA, so «بقرأه» = mA + rd-bkC + rd-bkD, and
+      // rd-bkB (B9-2: my «قريته» mB of the same title is an earlier read, beside it); no rd-bkA, no my-b7
+      assert(reading.slice().sort().join() === ['mA', 'rd-bkB', 'rd-bkC', 'rd-bkD'].sort().join(), 'my reading: ' + reading);
       const all = await p.evaluate(() => window.A.V.shelfItems(window.A.S.me).map((x) => x.id));
-      assert(!all.some((x) => /my-b7|rd-bkA|rd-bkB|rd-bkE/.test(x)), 'items: ' + all);
-      const titles = await p.evaluate(() => { const k = window.A.V.shelfItems(window.A.S.me).map((x) => window.A.Imp.key(x.title, x.author)); return k.length === new Set(k).size; });
+      assert(!all.some((x) => /my-b7|rd-bkA|rd-bkE/.test(x)), 'items: ' + all);
+      // one row per book in each tab (an earlier «قريته» beside the same book read now is B9-2's)
+      const titles = await p.evaluate(() => { const k = window.A.V.shelfItems(window.A.S.me).map((x) => x.status + window.A.Imp.key(x.title, x.author)); return k.length === new Set(k).size; });
       assert(titles, 'a book twice');
       return 'mine: ' + reading.join(', ');
     });
@@ -223,7 +224,7 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       // عزازيل + رجال في الشمس (finished with the circle) + ثلاثية غرناطة + الأيام (reading with the circle) = ٤ (not ١٨)
       assert(her && her.n === '٤' && /٤ كتب/.test(her.label), 'her tile: ' + JSON.stringify(her));
       const mine = tiles.find((x) => x.u === me);
-      assert(tiles[0].u === me && mine.n === '٤', 'my tile first, ٤ (mA, mB, two circle books): ' + JSON.stringify(mine));
+      assert(tiles[0].u === me && mine.n === '٥', 'my tile first, ٥ (mA, mB, three circle books: rd-bkB beside mB since B9-2): ' + JSON.stringify(mine));
       // the order follows the same count: me, ليلى (٥), سارة (٤) — by every item it was سارة (١٨) first
       assert(tiles.map((x) => x.u).join() === [me, laila, sara].join(), 'order: ' + JSON.stringify(tiles));
       await H.shot(p, 'b7-2-people-row');
@@ -441,9 +442,10 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       };
       await open();
       await q.click('.sheet.sd-sheet [data-edit]');
-      await q.waitForSelector('.sheet.rate-book #fin-review');
-      assert(!(await q.$('#sf-form')), 'the full form opened');
-      const filled = await q.evaluate(() => document.querySelector('.sheet.rate-book #fin-stars').dataset.v);
+      // since B9-4: the form with its title, author, status and date locked (the stars and words, as the rating sheet)
+      await q.waitForSelector('#sf-form.sf-locked #sf-review');
+      assert(!(await q.$('#sf-form #sf-title')) && !(await q.$('#sf-form input[name=sf-status]')), 'the full form opened');
+      const filled = await q.evaluate(() => document.querySelector('#sf-form #sf-stars').dataset.v);
       assert(filled === '5', 'stars: ' + filled);
       await open();
       const del = await q.evaluate(() => document.querySelector('.sheet.sd-sheet [data-del]').textContent.trim());
@@ -488,15 +490,16 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await p.click('#sf-form > .row-btns .btn');
       await until(p, 'want, no date', (id) => { const x = ((window.A.S.shelf.get(window.A.S.me) || {}).items || {})[id]; return x.status === 'want' && x.finished === ''; }, hid, 15000);
       // challenges count a current finish only for a read book
-      const n = await p.evaluate(async (m) => {
+      // (since B9-6 «كتاب التاريخ»'s finish this month is kept as a past read, so it counts: compare before and after)
+      const [withIt, n] = await p.evaluate(async (m) => {
         const { D, S, V } = window.A;
         const t = new Date().toISOString();
-        await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, { b6r: { title: 'بقرأه وله تاريخ', author: 'حد', status: 'reading', finished: m, at: t, updatedAt: t } }) }));
         const y = m.slice(0, 4);
-        return V.worm.progress(S.me, { kind: 'books', from: y + '-01-01', to: y + '-12-31' });
+        const before = V.worm.progress(S.me, { kind: 'books', from: y + '-01-01', to: y + '-12-31' });
+        await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, { b6r: { title: 'بقرأه وله تاريخ', author: 'حد', status: 'reading', finished: m, at: t, updatedAt: t } }) }));
+        return [before, V.worm.progress(S.me, { kind: 'books', from: y + '-01-01', to: y + '-12-31' })];
       }, month);
-      const withIt = await p.evaluate((m) => window.A.V.shelfItems(window.A.S.me).filter((x) => x.status === 'read' && String(x.finished || '').startsWith(m.slice(0, 4))).length, month);
-      assert(n <= withIt, `challenge ${n} counts a book being read (read this year: ${withIt})`);
+      assert(n === withIt, `challenge ${n} counts a book being read (without it: ${withIt})`);
       return `new ${nb.v} • 2019 cleared • want no date • challenge ${n}`;
     });
     await step('B8-7: «ضيف كذا كتاب» refuses a broken year, drops a line with no title, and an old broken date no longer breaks the sheet', async () => {
@@ -505,7 +508,7 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(p);
       await p.evaluate(() => window.A.V.bulkShelf());
       await p.waitForSelector('#bulk-text');
-      await p.fill('#bulk-text', 'كتاب السنة الغلط - كاتب\n- مؤلف من غير كتاب');
+      await p.fill('#bulk-text', 'كتاب السنة الغلط - كاتب\n- مؤلف من غير كتاب\n— كاتب تاني\n|');
       await p.fill('#bulk-year', '99');
       await p.click('[data-bulk]');
       await until(p, 'the toast', () => [...document.querySelectorAll('.toast')].some((x) => /٤ أرقام/.test(x.textContent)));
@@ -517,6 +520,9 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await until(p, 'saved', () => !document.querySelector('#bulk-text'), null, 15000);
       const added = await p.evaluate(() => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).filter((x) => x && (x.title === 'كتاب السنة الغلط' || x.title === '')).map((x) => x.title + ':' + x.finished));
       assert(added.join() === 'كتاب السنة الغلط:2021', 'added: ' + added);
+      // B9-9: one line saved in all («- مؤلف من غير كتاب» is no book)
+      await until(p, 'the count', (n) => Object.keys((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).length >= n, n0 + 1, 15000);
+      assert((await count()) === n0 + 1, `added ${(await count()) - n0} items, not 1`);
       // an item an older app saved with a broken year opens
       await p.evaluate(async () => {
         const { D, S } = window.A;
@@ -633,7 +639,8 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
         // a slow upload that fails: the preview shows, nothing is the saved value, «احفظ» waits, then the old cover is back
         await stub(1500, false);
         await p.setInputFiles('#sf-cover [data-cf-gal]', png);
-        await until(p, 'busy', () => document.querySelector('#sf-cover').classList.contains('busy'));
+        // (busy from the pick since B9-8: the preview comes once the photo is shrunk)
+        await until(p, 'busy', () => document.querySelector('#sf-cover').classList.contains('busy') && !!document.querySelector('#sf-cover .cf-prev img'));
         const mid = await p.evaluate(() => ({ v: document.querySelector('#sf-cover').dataset.cover, img: !!document.querySelector('#sf-cover .cf-prev img'), file: document.querySelector('#sf-cover [data-cf-gal]').value }));
         assert(mid.v === '' && mid.img && mid.file === '', 'while uploading: ' + JSON.stringify(mid));
         await H.shot(p, 'b8-12-uploading');
@@ -778,6 +785,393 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       }, sara);
       assert(pf.shelf && !pf.cheer, 'read-only profile: ' + JSON.stringify(pf));
       return JSON.stringify(pf);
+    });
+
+    // ---- notes63 B9: a circle book matched to my own item (title+author), dates and saves ----
+    const OLD = '2024-01-10T10:00:00.000Z';
+    const finOf = (k) => new Date(Date.now() - k * 864e5).toISOString();
+    const B9 = {};
+    // سارة's sheet for one of her items, on a phone: the buttons' words
+    const sheetOf = async (pg, uid, id) => {
+      await closeSheets(pg);
+      await pg.evaluate(({ uid, id }) => { const V = window.A.V; V.shelfDetail(uid, V.shelfItems(uid).find((x) => x.id === id)); }, { uid, id });
+      await pg.waitForSelector('.sheet.sd-sheet');
+      return pg.evaluate(() => [...document.querySelectorAll('.sheet.sd-sheet .btn')].map((b) => b.textContent.trim()));
+    };
+    const stored = (pg, id) => pg.evaluate((id) => ((window.A.S.shelf.get(window.A.S.me) || {}).items || {})[id] || null, id);
+    await step('B9 setup: circle books سارة had on her own shelf (want, dnf, read with an old date or none, two copies)', async () => {
+      const now = Date.now();
+      const wirds = [{ id: 'w1', n: 1, from: 1, to: 30, start: day(-4), due: day(2) }];
+      const book = (id, title, author, extra = {}) => sql(`insert into public.docs (circle_id, col, id, data) values ($1, 'books', $2, $3::jsonb)`, [cid, id, JSON.stringify(Object.assign({ title, author, pages: 30, status: 'reading', addedBy: me, addedAt: new Date(now - 5 * 864e5).toISOString(), wirds }, extra))]);
+      const prog = (bk, data) => sql(`insert into public.docs (circle_id, col, id, data) values ($1, 'prog', $2, $3::jsonb)`, [cid, bk + '~' + sara, JSON.stringify(Object.assign({ b: bk, u: sara, in: 1 }, data))]);
+      B9.fin = { b: finOf(2), c: finOf(1), e: finOf(3), f: finOf(1) };
+      await book('bk9a', 'بين القصرين', 'نجيب محفوظ');
+      await book('bk9b', 'قنديل أم هاشم', 'يحيى حقي');
+      await book('bk9c', 'السكرية', 'نجيب محفوظ');
+      await book('bk9d', 'اللص والكلاب', 'نجيب محفوظ');
+      await book('bk9e', 'زقاق المدق', 'نجيب محفوظ');
+      await book('bk9f', 'ميرامار', 'نجيب محفوظ');
+      await book('bk9g', 'الطريق', 'نجيب محفوظ');
+      await prog('bk9a', {});
+      await prog('bk9b', { finished: B9.fin.b });
+      await prog('bk9c', { finished: B9.fin.c });
+      await prog('bk9d', {});
+      await prog('bk9e', { finished: B9.fin.e });
+      await prog('bk9f', { finished: B9.fin.f });
+      await prog('bk9g', { in: 0 }); // a book she doesn't read with the circle
+      // her shelf now: only these (the steps above left many)
+      await q.evaluate(async ({ OLD, fe }) => {
+        const { D, S } = window.A;
+        const it = (title, author, x) => Object.assign({ title, author, rating: 0, review: '', tags: [], at: OLD, updatedAt: OLD }, x);
+        const items = {
+          s9a: it('بين القصرين', 'نجيب محفوظ', { status: 'dnf', rating: 3, review: 'رأي قديم من زمان', lists: ['كلاسيكيات'] }),
+          s9b: it('قنديل أم هاشم', 'يحيى حقي', { status: 'read', finished: '2019-05' }),
+          s9c: it('السكرية', 'نجيب محفوظ', { status: 'read', finished: '' }),
+          s9d: it('اللص والكلاب', 'نجيب محفوظ', { status: 'read', finished: '2018' }),
+          s9e: it('زقاق المدق', 'نجيب محفوظ', { status: 'read', together: 'bk9e', finished: fe, rating: 4 }),
+          s9e2: it('زقاق المدق', 'نجيب محفوظ', { status: 'read', finished: '2017-03', rating: 2 }),
+          s9f: it('ميرامار', 'نجيب محفوظ', { status: 'want', tags: ['novel'], lists: ['رف قديم'] }),
+          s9g: it('الطريق', 'نجيب محفوظ', { status: 'want' }),
+        };
+        await D.mutate(`shelf/${S.me}`, () => ({ items }));
+      }, { OLD, fe: B9.fin.e.slice(0, 7) });
+      for (const pg of [p, q]) {
+        await until(pg, 'the B9 books and progress', (u) => window.A.S.books.has('bk9g') && ['bk9a', 'bk9b', 'bk9c', 'bk9d', 'bk9e', 'bk9f', 'bk9g'].every((b) => window.A.S.prog.has(b + '~' + u)), sara, 20000);
+        await until(pg, 'her B9 shelf', (u) => { const its = (window.A.S.shelf.get(u) || {}).items || {}; return Object.keys(its).length === 8 && !!its.s9g; }, sara, 20000);
+      }
+      return Object.entries(B9.fin).map(([k, v]) => k + ' ' + v.slice(0, 10)).join(', ');
+    });
+    await step('B9-1: my own item of a circle book read now (a dnf item) is the circle\'s: only «افتح الكتاب», for me and a friend; its old stars are no review; rating finds my item by title', async () => {
+      const reading = await rows(q, sara, 'reading');
+      assert(reading.includes('s9a') && !reading.includes('rd-bk9a'), 'reading: ' + reading);
+      const mine = await sheetOf(q, sara, 's9a');
+      assert(mine.join('|') === 'افتح الكتاب', 'her sheet: ' + mine.join('|'));
+      await H.shot(q, 'b9-1-sheet');
+      const fr = await sheetOf(p, sara, 's9a');
+      assert(fr.join('|') === 'افتح الكتاب', 'a friend\'s sheet: ' + fr.join('|'));
+      await closeSheets(p);
+      await closeSheets(q);
+      const revs = await p.evaluate(() => window.A.V.bookReviews('bk9a').length);
+      assert(revs === 0, '«آراء الحلقة» has a review of a book in progress: ' + revs);
+      // «الطريق»: a circle book she doesn't read; her «عايز أقرأه» item of it is not linked, the rating sheet still takes it
+      await q.evaluate(() => window.A.V.rateTogether('bk9g'));
+      await q.waitForSelector('.sheet.rate-book [data-star="3"]');
+      await q.click('.sheet.rate-book [data-star="3"]');
+      await q.click('.sheet.rate-book [data-save]');
+      await until(q, 'saved into s9g', () => { const it = ((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).s9g; return it && it.rating === 3 && it.together === 'bk9g'; }, null, 15000);
+      const n = await q.evaluate(() => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).filter((x) => x && x.title === 'الطريق').length);
+      assert(n === 1, 'copies of «الطريق»: ' + n);
+      return mine.join('|');
+    });
+    await step('B9-2: a finished circle book is finished then: an old «قريته» takes the circle\'s month (its old date a re-read), one with no date too; a book read now shows under «بقرأه» beside an old «قريته»; saves, import and the rating quest follow', async () => {
+      const m = (k) => B9.fin[k].slice(0, 7);
+      const y = String(new Date().getFullYear());
+      const shown = await q.evaluate(() => Object.fromEntries(window.A.V.shelfItems(window.A.S.me).filter((x) => /^s9/.test(x.id) || /^rd-bk9/.test(x.id)).map((x) => [x.id, { st: x.status, f: x.finished || '', r: (x.reads || []).map((r) => r.finished).join(), tg: x.together || '' }])));
+      assert(shown.s9b.st === 'read' && shown.s9b.f === m('b') && shown.s9b.r === '2019-05' && shown.s9b.tg === 'bk9b', 's9b: ' + JSON.stringify(shown.s9b));
+      assert(shown.s9c.f === m('c') && shown.s9c.r === '', 's9c: ' + JSON.stringify(shown.s9c));
+      assert(shown.s9f.st === 'read' && shown.s9f.f === m('f'), 's9f: ' + JSON.stringify(shown.s9f));
+      // while reading: «اللص والكلاب» under «بقرأه» (rd-), her 2018 copy stays «قريته» as it was
+      assert(shown['rd-bk9d'] && shown['rd-bk9d'].st === 'reading' && shown.s9d.st === 'read' && shown.s9d.f === '2018' && !shown.s9d.tg, 'bk9d: ' + JSON.stringify([shown['rd-bk9d'], shown.s9d]));
+      const reading = await rows(q, sara, 'reading');
+      assert(reading.includes('rd-bk9d'), '«بقرأه»: ' + reading);
+      // on screen: «قريته مرتين» with both dates
+      await sheetOf(q, sara, 's9b');
+      const line = await q.evaluate(() => (document.querySelector('.sheet.sd-sheet .sd-reads') || {}).textContent || '');
+      assert(/قريته مرتين/.test(line), 'the sheet: ' + line);
+      await H.shot(q, 'b9-2-reread');
+      await closeSheets(q);
+      // the year counts them (they counted for nothing before)
+      const yr = await q.evaluate((y) => { const { V, S } = window.A; return V.finishList(S.me, y + '-01-01', y + '-12-31').length; }, y);
+      assert(yr >= 4, 'books this year: ' + yr);
+      // the rating quest offers one of them (finished days ago, its item added long ago)
+      const quest = await q.evaluate(() => window.A.Q._t.thinkOptions([]).filter((o) => o.k === 'rate').map((o) => o.id).join());
+      assert(/^s9[bcf]$/.test(quest), 'the rating quest: ' + quest);
+      // rating saves what is shown: s9b read, linked, the circle's month, 2019 in reads
+      await q.evaluate(() => window.A.V.rateTogether('bk9b'));
+      await q.waitForSelector('.sheet.rate-book [data-star="5"]');
+      await q.click('.sheet.rate-book [data-star="5"]');
+      await q.click('.sheet.rate-book [data-save]');
+      await until(q, 's9b saved', () => (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).s9b || {}).rating === 5, null, 15000);
+      const sb = await stored(q, 's9b');
+      assert(sb.status === 'read' && sb.together === 'bk9b' && sb.finished === m('b') && (sb.reads || []).map((r) => r.finished).join() === '2019-05', 'stored s9b: ' + JSON.stringify(sb));
+      // the Goodreads import on «ميرامار» (her «عايز أقرأه», finished with the circle): read, linked, dated
+      await q.evaluate(async () => { const { Imp } = window.A; await Imp.apply(Imp.plan([{ title: 'ميرامار', author: 'نجيب محفوظ', status: 'read', rating: 4, review: '', finished: '', tags: [] }]), false); });
+      await until(q, 's9f imported', () => (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).s9f || {}).rating === 4, null, 15000);
+      const sf = await stored(q, 's9f');
+      assert(sf.status === 'read' && sf.together === 'bk9f' && sf.finished === m('f'), 'stored s9f: ' + JSON.stringify(sf));
+      // another look changes nothing (what is stored is what is shown)
+      const again = await q.evaluate(() => JSON.stringify([window.A.V.shelfLinkPatch('s9b'), window.A.V.shelfLinkPatch('s9f')]));
+      assert(again === '[{},{}]', 'left to save: ' + again);
+      return `s9b ${shown.s9b.f} (+2019-05) • s9c ${shown.s9c.f} • quest ${quest}`;
+    });
+    await step('B9-3: an old unlinked «قريته» copy of a circle book I have linked shows once (its date a re-read), on my phone and a friend\'s, and counts once', async () => {
+      const read = await rows(q, sara, 'read');
+      assert(read.includes('s9e') && !read.includes('s9e2'), '«قريته»: ' + read);
+      for (const pg of [q, p]) {
+        const r = await pg.evaluate((u) => {
+          const { V, Imp } = window.A;
+          const its = V.shelfItems(u).filter((x) => Imp.key(x.title, x.author) === Imp.key('زقاق المدق', 'نجيب محفوظ'));
+          return its.map((x) => x.id + ':' + (x.reads || []).map((r) => r.finished).join('+')).join();
+        }, sara);
+        assert(r === 's9e:2017-03', 'items: ' + r);
+      }
+      // the face's badge counts it once (every read or reading item has its own title)
+      const n = await p.evaluate((u) => { const { V, Imp } = window.A; const its = V.shelfItems(u).filter((x) => x.status === 'read' || x.status === 'reading'); return [V.shelfCount(u), new Set(its.map((x) => x.status + Imp.key(x.title, x.author))).size]; }, sara);
+      assert(n[0] === n[1], 'badge: ' + n);
+      // still stored
+      assert(!!(await stored(q, 's9e2')), 'the copy was removed');
+      return read.join(', ');
+    });
+    await step('B9-4: «عدّل» on a circle book\'s item (merged by title) opens the form with its title, status and date locked; tags, «رفوفي» and pages save', async () => {
+      const btns = await sheetOf(q, sara, 's9c');
+      assert(btns.includes('عدّل'), 'sheet: ' + btns.join('|'));
+      await q.click('.sheet.sd-sheet [data-edit]');
+      await q.waitForSelector('#sf-form.sf-locked');
+      const f = await q.evaluate(() => ({
+        title: !!document.querySelector('#sf-form #sf-title'), status: !!document.querySelector('#sf-form input[name=sf-status]'), fin: !!document.querySelector('#sf-form #sf-fin'),
+        search: !!document.querySelector('.sheet #sf-bs-q'), cover: !!document.querySelector('#sf-form #sf-cover'),
+        words: (document.querySelector('#sf-form .sf-lock') || {}).textContent || '', tags: !!document.querySelector('#sf-tags'), lists: !!document.querySelector('#sf-lists'), pages: !!document.querySelector('#sf-pages'),
+      }));
+      assert(!f.title && !f.status && !f.fin && !f.search && !f.cover, 'locked: ' + JSON.stringify(f));
+      assert(/السكرية/.test(f.words) && /من الحلقة/.test(f.words) && f.tags && f.lists && f.pages, 'editable: ' + JSON.stringify(f));
+      await q.click('#sf-tags [data-tag="novel"]');
+      await q.fill('#sf-list-new', 'ثلاثية القاهرة');
+      await q.click('#sf-lists [data-addlist]');
+      await q.fill('#sf-pages', '210');
+      await H.shot(q, 'b9-4-locked-form');
+      await q.click('#sf-form > .row-btns .btn');
+      await until(q, 'saved and closed', () => !document.querySelector('#sf-form') && (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).s9c || {}).pages === 210, null, 15000);
+      const st = await stored(q, 's9c');
+      assert(st.title === 'السكرية' && st.status === 'read' && st.together === 'bk9c' && st.finished === B9.fin.c.slice(0, 7), 'kept the circle\'s: ' + JSON.stringify(st));
+      assert((st.tags || []).join() === 'novel' && (st.lists || []).join() === 'ثلاثية القاهرة', 'tags and lists: ' + JSON.stringify(st));
+      return `${st.tags} • ${st.lists} • ${st.pages}`;
+    });
+    await step('B9-5: an unrated circle book has no «شيله» (it would come straight back); after «امسح تقييمي» no «شيله» comes back either', async () => {
+      const c = await sheetOf(q, sara, 's9c');
+      assert(!c.includes('شيله') && !c.includes('امسح تقييمي'), 'unrated: ' + c.join('|'));
+      await H.shot(q, 'b9-5-unrated');
+      const e = await sheetOf(q, sara, 's9e');
+      assert(e.includes('امسح تقييمي'), 'rated: ' + e.join('|'));
+      await q.click('.sheet.sd-sheet [data-del]');
+      await q.waitForSelector('.sheet [data-yes]');
+      await q.click('.sheet [data-yes]');
+      await until(q, 'cleared', () => { const it = ((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).s9e; return it && !it.rating && it.status === 'read'; }, null, 15000);
+      const after = await sheetOf(q, sara, 's9e');
+      assert(!after.includes('شيله') && !after.includes('امسح تقييمي'), 'after clearing: ' + after.join('|'));
+      await closeSheets(q);
+      return `${c.join('|')} • ${after.join('|')}`;
+    });
+    await step('B9-6: out of «قريته» in the form the old finish becomes a past read; into «قريته» with an empty month it gets this month', async () => {
+      const month = new Date().toISOString().slice(0, 7);
+      await p.evaluate(async () => {
+        const { D, S } = window.A;
+        const t = new Date().toISOString();
+        await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, { d96: { title: 'كتاب تواريخ ٩', author: 'حد', status: 'read', finished: '2020-04', at: t, updatedAt: t } }) }));
+      });
+      await until(p, 'd96', () => window.A.V.shelfItems(window.A.S.me).some((x) => x.id === 'd96'));
+      const form = async (st) => {
+        await closeSheets(p);
+        await p.evaluate(() => { const V = window.A.V; V.shelfForm(V.shelfItems(window.A.S.me).find((x) => x.id === 'd96')); });
+        await p.waitForSelector(`input[name=sf-status][value=${st}]`);
+        await p.click(`label.sp:has(input[value=${st}])`);
+        await p.click('#sf-form > .row-btns .btn');
+      };
+      await form('reading');
+      await until(p, 'reading', () => (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).d96 || {}).status === 'reading', null, 15000);
+      const a = await stored(p, 'd96');
+      assert(a.finished === '' && (a.reads || []).map((r) => r.finished).join() === '2020-04', 'out of «قريته»: ' + JSON.stringify(a));
+      await form('read');
+      await until(p, 'read', () => (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).d96 || {}).status === 'read', null, 15000);
+      const b = await stored(p, 'd96');
+      assert(b.finished === month && (b.reads || []).length === 1, 'into «قريته»: ' + JSON.stringify(b));
+      await closeSheets(p);
+      return `${JSON.stringify(a.reads)} • ${b.finished}`;
+    });
+    await step('B9-7: a status move, «قريته تاني» and the goal wait for the save: offline the sheet stays open (and closes once saved)', async () => {
+      await p.evaluate(async () => {
+        const { D, S } = window.A;
+        const t = new Date().toISOString();
+        await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, { w97: { title: 'كتاب ٩-٧', author: 'حد', status: 'want', at: t, updatedAt: t } }) }));
+      });
+      await until(p, 'w97', () => window.A.V.shelfItems(window.A.S.me).some((x) => x.id === 'w97'));
+      // the fake's one query endpoint: only writes fail (reads go on)
+      const block = (r) => {
+        let x = null;
+        try {
+          x = JSON.parse(r.request().postData() || 'null');
+        } catch (e) {}
+        return x && x.method && x.method !== 'select' ? r.abort() : r.continue();
+      };
+      const failed = (what) => until(p, 'the failure toast', () => [...document.querySelectorAll('.toast')].some((x) => /ماتحفظش/.test(x.textContent)), null, 10000).catch(async (e) => {
+        const st = await p.evaluate(() => ({ toasts: [...document.querySelectorAll('.toast')].map((x) => x.textContent), sheets: [...document.querySelectorAll('.sheet')].map((x) => x.className), w97: (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).w97 || {}).status }));
+        throw new Error(`${what}: ${e.message} ${JSON.stringify(st)}`);
+      });
+      const clearToasts = () => p.evaluate(() => document.querySelectorAll('.toast').forEach((x) => x.remove()));
+      const out = [];
+      const blockRpc = (r) => r.abort(); // the goal is written by `profile_merge`
+      await p.route('**/rest/v1/__query', block);
+      await p.route('**/rest/v1/rpc/profile_merge', blockRpc);
+      try {
+        await sheetOf(p, me, 'w97');
+        await clearToasts();
+        await p.click('.sheet.sd-sheet [data-move="reading"]');
+        await failed('move');
+        await T(300);
+        assert(await p.$('.sheet.sd-sheet [data-move="reading"]'), 'the sheet closed on a failed move');
+        out.push('move');
+        await sheetOf(p, me, 'd96');
+        await p.click('.sheet.sd-sheet [data-reread]');
+        await p.waitForSelector('#rr-f');
+        await clearToasts();
+        await p.click('#rr-f .btn');
+        await failed('reread');
+        await T(300);
+        assert(await p.$('#rr-f'), '«قريته تاني» closed on a failed save');
+        out.push('reread');
+        await closeSheets(p);
+        await p.evaluate(() => window.A.V.actions['set-goal']());
+        await p.waitForSelector('#goal-form');
+        await clearToasts();
+        await p.click('#goal-form > .row-btns .btn');
+        await failed('goal');
+        await T(300);
+        assert(await p.$('#goal-form'), 'the goal sheet closed on a failed save');
+        out.push('goal');
+      } finally {
+        await p.unroute('**/rest/v1/__query', block);
+        await p.unroute('**/rest/v1/rpc/profile_merge', blockRpc);
+      }
+      await closeSheets(p);
+      await sheetOf(p, me, 'w97');
+      await p.click('.sheet.sd-sheet [data-move="reading"]');
+      await until(p, 'saved and closed', () => !document.querySelector('.sheet.sd-sheet') && (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).w97 || {}).status === 'reading', null, 15000);
+      out.push('saved once online');
+      return out.join(', ');
+    });
+    await step('B9-8: the cover is busy from the pick (while the photo shrinks): saving waits, typing the name doesn\'t drop the photo', async () => {
+      const png = path.join(__dirname, 'b9-cover.png');
+      require('fs').writeFileSync(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8z8AARwMB/1t+5gUAAAAASUVORK5CYII=', 'base64'));
+      try {
+        await closeSheets(p);
+        await p.evaluate(() => {
+          const { B, P } = window.A;
+          B.__cf = B.__cf || B.coverFromFile;
+          B.coverFromFile = (f) => new Promise((r) => setTimeout(r, 1200)).then(() => B.__cf(f));
+          P.__up = P.__up || P.uploadCover;
+          P.uploadCover = () => Promise.resolve('https://covers.test/b9.jpg');
+        });
+        await p.evaluate(() => window.A.V.shelfForm());
+        await p.waitForSelector('#sf-cover');
+        await p.setInputFiles('#sf-cover [data-cf-gal]', png);
+        const busy = await p.evaluate(() => document.querySelector('#sf-cover').classList.contains('busy'));
+        assert(busy, 'not busy while the photo shrinks');
+        await p.fill('#sf-title', 'كتاب ٩-٨');
+        await p.click('#sf-form > .row-btns .btn');
+        await until(p, 'the wait toast', () => [...document.querySelectorAll('.toast')].some((x) => /استنى الغلاف/.test(x.textContent)));
+        assert(await p.$('#sf-form'), 'saved while the photo shrank');
+        await until(p, 'the uploaded cover', () => document.querySelector('#sf-cover').dataset.cover === 'https://covers.test/b9.jpg' && !document.querySelector('#sf-cover').classList.contains('busy'), null, 8000);
+      } finally {
+        await p.evaluate(() => { const { B, P } = window.A; if (B.__cf) B.coverFromFile = B.__cf; if (P.__up) P.uploadCover = P.__up; });
+        require('fs').rmSync(png, { force: true });
+        await closeSheets(p);
+      }
+      return 'ok';
+    });
+    await step('B9-10: an old broken date («99», «20266») counts as no date: in «الأحدث»\'s year groups and in the form', async () => {
+      await p.evaluate(async () => {
+        const { D, S } = window.A;
+        const t = new Date().toISOString();
+        await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, { bad9: { title: 'تاريخه بايظ برضه', author: 'حد', status: 'read', finished: '99', at: t, updatedAt: t } }) }));
+      });
+      await until(p, 'bad9', () => window.A.V.shelfItems(window.A.S.me).some((x) => x.id === 'bad9'));
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.go('shelf', { st: 'read', sort: 'recent', n: 2000 }));
+      await T(400);
+      const g = await p.evaluate(() => {
+        const out = [];
+        let cur = '';
+        for (const el of document.querySelectorAll('.shelfpage .sh-year, .shelfpage .shelf-list [data-act="shelf-item"]')) {
+          if (el.classList.contains('sh-year')) out.push({ h: (cur = el.querySelector('span').textContent), ids: [] });
+          else if (out.length) out[out.length - 1].ids.push(el.dataset.id);
+        }
+        return out;
+      });
+      const heads = g.map((x) => x.h);
+      assert(heads.length > 1 && new Set(heads).size === heads.length && /غير تاريخ/.test(heads[heads.length - 1]), 'year groups: ' + heads.join(' | '));
+      const last = g[g.length - 1].ids;
+      assert(last.includes('bad7') && last.includes('bad9'), 'the broken ones under «من غير تاريخ»: ' + last.join());
+      // the form: an empty month box, no year line; saved untouched, the broken date is gone
+      await p.evaluate(() => { const V = window.A.V; V.shelfForm(V.shelfItems(window.A.S.me).find((x) => x.id === 'bad7')); });
+      await p.waitForSelector('#sf-fin');
+      const f = await p.evaluate(() => ({ v: document.querySelector('#sf-fin').value, y: !!document.querySelector('.sf-fin-y') }));
+      assert(f.v === '' && !f.y, 'form: ' + JSON.stringify(f));
+      await p.click('#sf-form > .row-btns .btn');
+      await until(p, 'saved', () => (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).bad7 || {}).finished === '', null, 15000);
+      await closeSheets(p);
+      return heads.join(' | ');
+    });
+    await step('B9-11: a private book I finished that is on my shelf only as «عايز أقرأه» still offers «حطه على رفّي»; it moves that copy to «قريته»', async () => {
+      await p.evaluate(async () => {
+        const { D, U, S } = window.A;
+        const t = new Date().toISOString();
+        await D.set(`data/users/${S.me}/my/books/my-b9`, { title: 'كتاب خاص ٩', author: 'كاتب خاص', pages: 40, addedAt: U.nowIso(), status: 'reading' });
+        await D.set(`data/users/${S.me}/my/prog/my-b9`, { b: 'my-b9', u: S.me, finished: t, last: 40 });
+        await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, { pw9: { title: 'كتاب خاص ٩', author: 'كاتب خاص', status: 'want', at: t, updatedAt: t } }) }));
+      });
+      await until(p, 'the private book', () => window.A.S.myBooks.has('my-b9') && !!(window.A.S.myProg.get('my-b9') || {}).finished && window.A.V.shelfItems(window.A.S.me).some((x) => x.id === 'pw9'), null, 15000);
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.actions['my-menu']({ dataset: { b: 'my-b9' } }));
+      await T(300);
+      const menu = await p.evaluate(() => [...document.querySelectorAll('.sheet .mi')].map((x) => x.textContent.trim()));
+      assert(menu.some((x) => /رفّي/.test(x)), 'menu: ' + menu.join('|'));
+      await H.shot(p, 'b9-11-menu');
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.shelvePrivate('my-b9'));
+      await p.waitForSelector('.sheet [data-save]');
+      await p.click('.sheet [data-save]');
+      await until(p, 'moved to «قريته»', () => (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).pw9 || {}).status === 'read', null, 15000);
+      const n = await p.evaluate(() => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).filter((x) => x && x.title === 'كتاب خاص ٩').length);
+      assert(n === 1, 'copies: ' + n);
+      await closeSheets(p);
+      return menu.filter((x) => /رفّي/.test(x)).join();
+    });
+    await step('B9-12: a circle book\'s item carries its real cover (a friend\'s «عايز أقرأه» copy too); an old book with no status is read now; the letter index\'s touch areas don\'t overlap', async () => {
+      const cv = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+      await sql(`update public.docs set data = jsonb_set(data, '{cover}', to_jsonb($3::text)) where circle_id = $1 and col = 'books' and id = $2`, [cid, 'bkE', cv]);
+      await sql(`insert into public.docs (circle_id, col, id, data) values ($1, 'books', 'bk9n', $2::jsonb)`, [cid, JSON.stringify({ title: 'كتاب قديم من غير حالة', author: 'حد', pages: 30, addedBy: me, addedAt: new Date().toISOString(), wirds: [] })]);
+      await sql(`insert into public.docs (circle_id, col, id, data) values ($1, 'prog', $2, $3::jsonb)`, [cid, 'bk9n~' + sara, JSON.stringify({ b: 'bk9n', u: sara, in: 1 })]);
+      await q.evaluate(async () => {
+        const { D, S } = window.A;
+        const t = new Date().toISOString();
+        await D.mutate(`shelf/${S.me}`, () => ({ items: Object.assign({}, (S.shelf.get(S.me) || {}).items, { s9h: { title: 'موسم الهجرة إلى الشمال', author: 'الطيب صالح', status: 'read', together: 'bkE', finished: '2026-01', rating: 5, at: t, updatedAt: t } }) }));
+      });
+      await until(p, 'her item and the cover', ({ u, cv }) => (window.A.S.books.get('bkE') || {}).cover === cv && window.A.V.shelfItems(u).some((x) => x.id === 's9h'), { u: sara, cv }, 15000);
+      const shownCv = await p.evaluate((u) => window.A.V.shelfItems(u).find((x) => x.id === 's9h').cover, sara);
+      assert(shownCv === cv, 'her item\'s cover: ' + String(shownCv).slice(0, 30));
+      const btns = await sheetOf(p, sara, 's9h');
+      assert(btns.includes('عايز أقرأه'), 'sheet: ' + btns.join('|'));
+      await p.click('.sheet.sd-sheet [data-want]');
+      await until(p, 'my copy', () => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).some((x) => x && x.title === 'موسم الهجرة إلى الشمال'), null, 15000);
+      const mine = await p.evaluate(() => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).find((x) => x && x.title === 'موسم الهجرة إلى الشمال').cover);
+      assert(mine === cv, 'my copy\'s cover: ' + String(mine).slice(0, 30));
+      // a book doc with no status is a book read now (as Today and «كتبنا» take it)
+      await until(q, 'the old book', () => window.A.S.books.has('bk9n') && window.A.S.prog.has('bk9n~' + window.A.S.me), null, 15000);
+      const reading = await rows(q, sara, 'reading');
+      assert(reading.includes('rd-bk9n'), '«بقرأه»: ' + reading);
+      // the letter index: 10px between the buttons (two 5px touch areas meet, none overlap)
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.go('shelf', { st: 'want', sort: 'title' }));
+      await T(400);
+      const gaps = await p.evaluate(() => {
+        const bs = [...document.querySelectorAll('.shelfpage .sh-az button')].map((b) => b.getBoundingClientRect());
+        const out = [];
+        for (let i = 1; i < bs.length; i++) out.push(Math.round(Math.max(bs[i].left, bs[i - 1].left) - Math.min(bs[i].right, bs[i - 1].right)));
+        const pad = getComputedStyle(document.querySelector('.shelfpage .sh-az')).paddingInlineStart;
+        return { min: Math.min(...out), n: bs.length, pad };
+      });
+      assert(gaps.n > 2 && gaps.min >= 10 && gaps.pad === '5px', 'index: ' + JSON.stringify(gaps));
+      await H.shot(p, 'b9-12-letters');
+      return JSON.stringify(gaps);
     });
   } finally {
     console.log('\n==== console / page errors ====');

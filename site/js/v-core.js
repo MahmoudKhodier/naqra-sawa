@@ -2041,7 +2041,11 @@
     if (!book || !D.canWrite()) return;
     // notes63 B8-1: my item for this book: linked to it (`together`), or (V.shelfItems shows it linked) the same title
     // and author on my shelf, which this sheet takes over instead of adding a second one
-    const mine = V.shelfItems ? V.shelfItems(S.me).find((x) => x.together === bookId && !x.virtual) : null;
+    // notes63 B9-1: or, when nothing is linked, my item with the same title and author (not one linked to another book
+    // here), so the sheet never adds a second item
+    const all = V.shelfItems ? V.shelfItems(S.me) : [];
+    const bk = A.Imp.key(book.title, book.author);
+    const mine = all.find((x) => x.together === bookId && !x.virtual) || all.find((x) => !x.virtual && (!x.together || !S.books.has(x.together)) && A.Imp.key(x.title, x.author) === bk) || null;
     // B8-2: the month I finished it (`prog.finished`), not the month I rate it in (rating later is B6-4's way)
     const month = U.isoKey((D.prog(bookId) || {}).finished || U.nowIso()).slice(0, 7);
     const r0 = (mine && +mine.rating) || 0;

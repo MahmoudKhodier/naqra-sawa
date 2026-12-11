@@ -3227,7 +3227,8 @@
       items.push({ ic: 'edit', t: L('غيّر الاسم', 'Rename', 'غيّر الاسم'), fn: () => V.renamePrivate(b.id) });
       if (V.rangeSheet && b.pages > 1) items.push({ ic: 'scroll', t: L('صفحات الكتاب', "The book's pages", 'صفحات الكتاب'), fn: () => V.rangeSheet(b) });
       // B8-4: not once it is on my shelf (put there from here, or the same title and author already there)
-      const onShelf = (p && p.shelved) || (V.shelfItems && V.shelfItems(S.me).some((x) => A.Imp.key(x.title, x.author) === A.Imp.key(b.title, b.author)));
+      // notes63 B9-11: a copy in «عايز أقرأه» / «بقرأه» / «سبته» still wants it (V.shelvePrivate moves that copy to «قريته»)
+      const onShelf = (p && p.shelved) || (V.shelfItems && V.shelfItems(S.me).some((x) => x.status === 'read' && A.Imp.key(x.title, x.author) === A.Imp.key(b.title, b.author)));
       if (p && p.finished && !onShelf) items.push({ ic: 'books', t: L('حطه على رفّي في «قريته»', 'Put it on my shelf as read', 'ضعه على رفّي في «قرأته»'), fn: () => V.shelvePrivate(b.id) });
     }
     if (V.exportSheet) items.push({ ic: 'share', t: L('ابعت نسخة', 'Send a copy', 'أرسل نسخة'), fn: () => V.exportSheet({ b: b.id, send: true }) });
