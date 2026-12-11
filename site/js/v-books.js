@@ -640,7 +640,9 @@
     const items = [];
     if (S.canEdit || S.isOwner)
       items.push({ ic: 'books', t: L('نبدأ الكتاب ده (ارفع الملف)', 'Start this book (upload the file)', 'ابدأ هذا الكتاب (ارفع الملف)'), fn: () => V.addBook({ title: p.title, author: p.author, proposal: p.id }) });
-    if (p.by === S.me || S.canEdit || S.isOwner) items.push({ ic: 'edit', t: L('عدّل الاقتراح', 'Edit suggestion'), fn: () => V.propose(Object.assign({}, p, { editId: p.id })) });
+    // notes63 B1-5: only its author edits a suggestion (the server refuses anyone else, and the sheet closed before
+    // saving, so an admin's edit was lost without a word); admins keep «امسح»
+    if (p.by === S.me) items.push({ ic: 'edit', t: L('عدّل الاقتراح', 'Edit suggestion'), fn: () => V.propose(Object.assign({}, p, { editId: p.id })) });
     items.push({ ic: 'trash', danger: true, t: L('امسح الاقتراح', 'Delete suggestion', 'احذف الاقتراح'), fn: async () => (await V.confirm(L('هتمسح الاقتراح ده.', 'Delete this suggestion?', 'سيُحذف هذا الاقتراح.'), L('امسح', 'Delete', 'احذف'), true)) && D.del(`proposals/${p.id}`) });
     V.menu(items);
   };
