@@ -1,0 +1,9 @@
+/* notes63 B9 («مكتبتي», council round 2). */
+
+/* B9-4: a circle book's item in «عدّل الكتاب»: its cover, title and author as words (they are the circle's), the
+   line saying so under them */
+#sf-form > .sf-lock { display: flex; align-items: center; gap: 12px; padding: 2px 0 6px; }
+#sf-form > .sf-lock .sf-lock-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#sf-form > .sf-lock .sf-lock-t b { font-size: 1.05rem; }
+#sf-form > .sf-lock .sf-lock-t small { display: flex; align-items: center; gap: 4px; }
+#sf-form > .sf-lock .sf-lock-t small .ic { width: 14px; height: 14px; }

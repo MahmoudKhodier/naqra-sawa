@@ -690,6 +690,11 @@
     // B8-6: a new «قريته» book starts with this month (no month: it never counted in the year's challenge)
     const month = U.today().slice(0, 7);
     const v = it || { status: 'read', rating: 0, tags: [], finished: month };
+    /* notes63 B9-4: my item of a book of this circle (rated, or my own item matched by title, B8-1) keeps its title,
+       author, status and dates from the circle (B8-5): the form shows them as words, without the search, the cover,
+       «الحالة» and «خلّصته إمتى؟»; the stars, words, pages, tags and «رفوفي» stay editable */
+    const lockB = it && !it.virtual && it.together ? S.books.get(it.together) : null;
+    const lock = !!lockB;
     // a year alone (bulk add, Goodreads) or a day can't show in the month box: the month box shows a day's month,
     // a year is a line under it with «امسح»; either is kept as it is unless the box is changed
     const fin0 = String(v.finished || '');
@@ -699,14 +704,14 @@
       // under the search, the name and author with the cover beside them at the end side, from the name's box to the
       // author's (the labels start at the page's edge like «الحالة», shelf-r7-1; the cover's own row pushed «رأيك في
       // الكتاب» under «احفظ», shelf-r6-3)
-      html: `${A.B ? A.B.box('sf-bs') : ''}<form id="sf-form" class="form">
-        <div class="sf-top"><div class="sf-names">
+      html: `${A.B && !lock ? A.B.box('sf-bs') : ''}<form id="sf-form" class="form${lock ? ' sf-locked' : ''}">
+        ${lock ? `<div class="sf-lock">${V.cover(lockB, 'xs')}<span class="sf-lock-t"><b dir="auto">${esc(v.title)}</b>${v.author ? `<small class="muted" dir="auto">${esc(v.author)}</small>` : ''}<small class="muted">${icon('users')}${L('اسمه وحالته من الحلقة', 'Its title and status come from the circle', 'اسمه وحالته من الحلقة')}</small></span></div>` : `<div class="sf-top"><div class="sf-names">
           <label for="sf-title">${L('اسم الكتاب', 'Title')}</label><input id="sf-title" required maxlength="140" dir="auto" value="${esc(v.title || '')}" autofocus>
           <label for="sf-author">${L('المؤلف', 'Author')}</label><input id="sf-author" maxlength="100" dir="auto" value="${esc(v.author || '')}"></div>${A.B ? A.B.coverField('sf-cover', v.cover, v.title, { chip: true }) : ''}</div>
         <span class="lbl">${L('الحالة', 'Status')}</span>
-        <div class="seg-pick">${Object.entries(STATUS).map(([k, t]) => `<label class="sp${v.status === k ? ' on' : ''}"><input type="radio" name="sf-status" value="${k}" ${v.status === k ? 'checked' : ''}><span>${L(...t)}</span></label>`).join('')}</div>
+        <div class="seg-pick">${Object.entries(STATUS).map(([k, t]) => `<label class="sp${v.status === k ? ' on' : ''}"><input type="radio" name="sf-status" value="${k}" ${v.status === k ? 'checked' : ''}><span>${L(...t)}</span></label>`).join('')}</div>`}
         <div class="sf-rate"><span class="lbl">${L('تقييمك', 'Your rating')}</span>${V.stars(v.rating || 0, true, 'sf-stars')}</div>
-        <div class="grid2"><div><label for="sf-fin">${L('خلّصته إمتى؟', 'Finished when?', 'متى أنهيته؟')}</label><input id="sf-fin" type="month" max="${month}" value="${esc(/^\d{4}-\d{2}/.test(fin0) ? fin0.slice(0, 7) : '')}">${/^\d{4}$/.test(fin0) ? `<small class="sf-fin-y muted">${L(`متسجّل سنة ${L.num(+fin0, { useGrouping: false })}`, `Saved as ${fin0}`, `مسجّل سنة ${L.num(+fin0, { useGrouping: false })}`)} <button type="button" class="lnk sm" data-fin-clear>${L('امسح', 'Clear', 'امسح')}</button></small>` : ''}</div>
+        <div class="grid2">${lock ? '' : `<div><label for="sf-fin">${L('خلّصته إمتى؟', 'Finished when?', 'متى أنهيته؟')}</label><input id="sf-fin" type="month" max="${month}" value="${esc(/^\d{4}-\d{2}/.test(fin0) ? fin0.slice(0, 7) : '')}">${/^\d{4}$/.test(fin0) ? `<small class="sf-fin-y muted">${L(`متسجّل سنة ${L.num(+fin0, { useGrouping: false })}`, `Saved as ${fin0}`, `مسجّل سنة ${L.num(+fin0, { useGrouping: false })}`)} <button type="button" class="lnk sm" data-fin-clear>${L('امسح', 'Clear', 'امسح')}</button></small>` : ''}</div>`}
           <div><label for="sf-pages">${L('عدد الصفحات', 'Pages')}</label><input id="sf-pages" type="number" min="0" max="20000" value="${esc(v.pages || '')}"></div></div>
         <label for="sf-review">${L('رأيك في الكتاب', 'Your review')} <small class="sf-xp">${L.xp(G.XP.review)}</small></label><textarea id="sf-review" rows="3" maxlength="${U.MAX.review}" dir="auto">${esc(v.review || '')}</textarea>
         <span class="lbl">${L('تصنيف', 'Tags')}</span>
@@ -717,7 +722,7 @@
         <div class="row-btns end"><button class="btn">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
       onMount: (body, api) => {
         V.bindStars(body);
-        if (A.B) {
+        if (A.B && !lock) {
           const title = () => body.querySelector('#sf-title').value;
           A.B.bindCover(body, 'sf-cover', title);
           // a made-up cover shows the name as it is typed, as the shelf will (a blank slab before, shelf-r7-1)
@@ -763,7 +768,7 @@
         });
         let finSet = false; // the month box was changed (or the year cleared): what it holds is the date now
         const finBox = body.querySelector('#sf-fin');
-        ['input', 'change'].forEach((ev) => finBox.addEventListener(ev, () => (finSet = true)));
+        if (finBox) ['input', 'change'].forEach((ev) => finBox.addEventListener(ev, () => (finSet = true)));
         body.addEventListener('click', (e) => {
           if (!e.target.closest('[data-fin-clear]')) return;
           finSet = true;
@@ -773,20 +778,24 @@
         body.addEventListener('change', () => body.querySelectorAll('.seg-pick .sp').forEach((l) => l.classList.toggle('on', l.querySelector('input').checked)));
         body.addEventListener('submit', async (e) => {
           e.preventDefault();
-          const title = body.querySelector('#sf-title').value.trim();
-          if (!title) return;
-          if (A.B && A.B.coverBusy(body, 'sf-cover')) return U.toast(A.B.coverWaitMsg(), 'warn'); // B8-12
-          const item = {
-            title,
-            author: body.querySelector('#sf-author').value.trim(),
-            status: (body.querySelector('input[name=sf-status]:checked') || {}).value || 'read',
-            finished: finSet ? finBox.value : fin0,
+          const more = {
             pages: +body.querySelector('#sf-pages').value || 0,
             rating: +body.querySelector('#sf-stars').dataset.v || 0,
             review: body.querySelector('#sf-review').value.trim(),
             tags: [...body.querySelectorAll('#sf-tags .chip.on')].map((x) => x.dataset.tag),
             lists: [...new Set([...body.querySelectorAll('#sf-lists .chip.on')].map((x) => x.dataset.list).concat(body.querySelector('#sf-list-new').value.trim() ? [body.querySelector('#sf-list-new').value.trim().slice(0, 40)] : []))],
           };
+          // B9-4: a circle book's item saves only what the form shows (its link, status and dates: V.saveShelfItem)
+          if (lock) return V.sheetSave(body.querySelector('#sf-form > .row-btns .btn'), api, () => V.saveShelfItem(it.id, more));
+          const title = body.querySelector('#sf-title').value.trim();
+          if (!title) return;
+          if (A.B && A.B.coverBusy(body, 'sf-cover')) return U.toast(A.B.coverWaitMsg(), 'warn'); // B8-12
+          const item = Object.assign({
+            title,
+            author: body.querySelector('#sf-author').value.trim(),
+            status: (body.querySelector('input[name=sf-status]:checked') || {}).value || 'read',
+            finished: finSet ? finBox.value : fin0,
+          }, more);
           if (item.status !== 'read') item.finished = ''; // B8-6: only a read book has a finish date (earlier reads stay in `reads`)
           if (A.B) item.cover = A.B.coverValue(body, 'sf-cover');
           if (it && it.together) item.together = it.together;
@@ -940,7 +949,9 @@
           if (e.target.closest('.sd-o')) api.close();
           if (e.target.closest('[data-edit]')) {
             api.close();
-            if (circ) V.rateTogether(it.together);
+            // B9-4: my real item of a circle book opens the form with its title, author, status and dates locked
+            // (lists, tags and pages stay editable); a virtual one is rated (that makes its item)
+            if (circ && it.virtual) V.rateTogether(it.together);
             else V.shelfForm(it);
           }
           if (e.target.closest('[data-del]') && unrate) {

@@ -442,9 +442,10 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       };
       await open();
       await q.click('.sheet.sd-sheet [data-edit]');
-      await q.waitForSelector('.sheet.rate-book #fin-review');
-      assert(!(await q.$('#sf-form')), 'the full form opened');
-      const filled = await q.evaluate(() => document.querySelector('.sheet.rate-book #fin-stars').dataset.v);
+      // since B9-4: the form with its title, author, status and date locked (the stars and words, as the rating sheet)
+      await q.waitForSelector('#sf-form.sf-locked #sf-review');
+      assert(!(await q.$('#sf-form #sf-title')) && !(await q.$('#sf-form input[name=sf-status]')), 'the full form opened');
+      const filled = await q.evaluate(() => document.querySelector('#sf-form #sf-stars').dataset.v);
       assert(filled === '5', 'stars: ' + filled);
       await open();
       const del = await q.evaluate(() => document.querySelector('.sheet.sd-sheet [data-del]').textContent.trim());
@@ -915,6 +916,30 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       // still stored
       assert(!!(await stored(q, 's9e2')), 'the copy was removed');
       return read.join(', ');
+    });
+    await step('B9-4: «عدّل» on a circle book\'s item (merged by title) opens the form with its title, status and date locked; tags, «رفوفي» and pages save', async () => {
+      const btns = await sheetOf(q, sara, 's9c');
+      assert(btns.includes('عدّل'), 'sheet: ' + btns.join('|'));
+      await q.click('.sheet.sd-sheet [data-edit]');
+      await q.waitForSelector('#sf-form.sf-locked');
+      const f = await q.evaluate(() => ({
+        title: !!document.querySelector('#sf-form #sf-title'), status: !!document.querySelector('#sf-form input[name=sf-status]'), fin: !!document.querySelector('#sf-form #sf-fin'),
+        search: !!document.querySelector('.sheet #sf-bs-q'), cover: !!document.querySelector('#sf-form #sf-cover'),
+        words: (document.querySelector('#sf-form .sf-lock') || {}).textContent || '', tags: !!document.querySelector('#sf-tags'), lists: !!document.querySelector('#sf-lists'), pages: !!document.querySelector('#sf-pages'),
+      }));
+      assert(!f.title && !f.status && !f.fin && !f.search && !f.cover, 'locked: ' + JSON.stringify(f));
+      assert(/السكرية/.test(f.words) && /من الحلقة/.test(f.words) && f.tags && f.lists && f.pages, 'editable: ' + JSON.stringify(f));
+      await q.click('#sf-tags [data-tag="novel"]');
+      await q.fill('#sf-list-new', 'ثلاثية القاهرة');
+      await q.click('#sf-lists [data-addlist]');
+      await q.fill('#sf-pages', '210');
+      await H.shot(q, 'b9-4-locked-form');
+      await q.click('#sf-form > .row-btns .btn');
+      await until(q, 'saved and closed', () => !document.querySelector('#sf-form') && (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).s9c || {}).pages === 210, null, 15000);
+      const st = await stored(q, 's9c');
+      assert(st.title === 'السكرية' && st.status === 'read' && st.together === 'bk9c' && st.finished === B9.fin.c.slice(0, 7), 'kept the circle\'s: ' + JSON.stringify(st));
+      assert((st.tags || []).join() === 'novel' && (st.lists || []).join() === 'ثلاثية القاهرة', 'tags and lists: ' + JSON.stringify(st));
+      return `${st.tags} • ${st.lists} • ${st.pages}`;
     });
   } finally {
     console.log('\n==== console / page errors ====');
