@@ -144,7 +144,7 @@
       return `<form class="aw aw-form" novalidate>
         ${helpLines()}
         <div class="grid2 aw-dates"><div><label for="aw-from">${L('من', 'From', 'من')}</label><input id="aw-from" type="date" min="${t}" value="${t}" required></div>
-          <div><label for="aw-to">${L('لحد', 'To', 'إلى')}</label><input id="aw-to" type="date" min="${t}" max="${U.addDays(t, MAX - 1)}" value="${U.addDays(t, 6)}" required></div></div>
+          <div><label for="aw-to">${L('لحد', 'To', 'إلى')}</label><input id="aw-to" type="date" min="${t}" value="${U.addDays(t, 6)}" required></div></div>
         <p class="aw-n" aria-live="polite"></p>
         <fieldset class="aw-why"><legend>${L('ليه؟ (لو حابب)', 'Why? (optional)', 'لماذا؟ (اختياري)')}</legend>
           <div class="chips">${Object.keys(WHY).map((k) => `<button type="button" class="chip" data-why="${k}" aria-pressed="false">${WHY[k]()}</button>`).join('')}</div></fieldset>
@@ -166,10 +166,9 @@
           const f = body.querySelector('#aw-from');
           const to = body.querySelector('#aw-to');
           if (!f || !to) return;
-          if (f.value) {
-            to.min = f.value;
-            to.max = U.addDays(f.value, MAX - 1);
-          }
+          // no `max`: with min and max in one year Chromium draws the year as a read-only field over the words (the
+          // 14 days are checked on save)
+          if (f.value) to.min = f.value;
           const n = body.querySelector('.aw-n');
           if (n) n.textContent = f.value && to.value && to.value >= f.value ? L(`${L.count(days(f.value, to.value), 'day')}`, `${days(f.value, to.value)} days`, `${L.count(days(f.value, to.value), 'day', 'nom')}`) : '';
         };
