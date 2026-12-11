@@ -7,7 +7,8 @@
  * filter (another book's filter hides it); the member says «جاي» (the reminder 15 minutes before) and the faces; the
  * book page's line (the day before / the day); Today's row on the day; an edit moving it (the reminder rescheduled,
  * the answers kept); «مش هقدر» (the reminder off); cancel (the reminder off, the cancelled card); news and inbox lines
- * (none for an answer); notes63 B3 «اقترح ميعاد تاني» (a member suggests: the link, the pill, the picker); export lines (text and backup, no link). Pictures of the card, the sheet, Today's row and the
+ * (none for an answer); notes63 B3 «اقترح ميعاد تاني» (a member suggests, a planner picks: grouped, the inbox line,
+ * the edit sheet filled in, a move clears them); export lines (text and backup, no link). Pictures of the card, the sheet, Today's row and the
  * book page line, phone upright light and dark and one laptop.
  *
  *   node tests/e2e/session.js     (pictures in tests/e2e/shots/session, or SHOTS_DIR)
@@ -463,6 +464,41 @@ const laterToday = (p) =>
       await b.click('.ss-card [data-act="sess-go"][data-v="1"]');
       await serverRow(env, sid, (r) => r.going[uidB] === 1 && r.alt[uidB] === altIso, 'B coming again, suggestion kept');
       return `${altIso}; forged: ${err}`;
+    });
+
+    await step('B3: the planner sees the suggestions grouped and counted, «الجديد ليك» has a line; a tap fills the edit sheet; saving moves it, keeps the answers and clears every suggestion', async () => {
+      await majlis(a, bid);
+      await until(a, 'one suggestion', () => /اقتراح/.test((document.querySelector('.ss-card .ss-alt-g') || {}).textContent || ''));
+      const t1 = await a.evaluate(() => document.querySelector('.ss-card .ss-alt-g').textContent.replace(/\s+/g, ' '));
+      assert(/سارة/.test(t1), 'one suggestion: ' + t1);
+      const ib = await a.evaluate(() => window.A.V.inboxItems().filter((x) => x.kind === 'sessalt').map((x) => x.who));
+      assert(ib.length === 1 && ib[0] === uidB, 'planner inbox: ' + JSON.stringify(ib));
+      const ibB = await b.evaluate(() => window.A.V.inboxItems().filter((x) => x.kind === 'sessalt').length);
+      assert(ibB === 0, 'a member got a suggestion line: ' + ibB);
+      await a.evaluate(() => window.A.V.openInbox());
+      await a.waitForSelector('.inbox');
+      const line = await a.evaluate(() => [...document.querySelectorAll('.inbox li')].map((li) => li.innerText.replace(/\s+/g, ' ')).find((t) => /اقتراح ميعاد تاني لجلسة/.test(t)) || '');
+      assert(/سارة/.test(line), 'inbox line: ' + line);
+      await closeAll(a);
+      // a second member's suggestion at the same time (straight into the database, as another phone would): one row, counted
+      await sql(env, "update public.docs set data = jsonb_set(data, array['alt', $2::text], to_jsonb($3::text)) where col = 'sessions' and id = $1", [sid, uidA, altIso]);
+      await majlis(a, bid);
+      await until(a, 'two, grouped', () => document.querySelectorAll('.ss-card .ss-alt-g').length === 1 && /٢ اقترحوا/.test(document.querySelector('.ss-card .ss-alt-g').textContent));
+      await a.click('.ss-card .ss-alt-g');
+      await a.waitForSelector('#ss-form');
+      const f = await a.evaluate(() => ({ day: document.getElementById('ss-day').value, time: document.getElementById('ss-time').value, pre: !!document.querySelector('#ss-form .ss-alt-pre') }));
+      const want = await a.evaluate((iso) => window.A.U.dkey(new Date(iso)), altIso);
+      assert(f.day === want && f.time === '21:00' && f.pre, 'prefilled: ' + JSON.stringify(f));
+      await a.click('#ss-form [data-save]');
+      const row = await serverRow(env, sid, (r) => r.start === altIso, 'moved to the suggestion');
+      assert(row.alt === null && row.altAt === null, 'suggestions after the move: ' + JSON.stringify([row.alt, row.altAt]));
+      assert(row.going[uidA] === 1 && row.going[uidB] === 1, 'answers after the move: ' + JSON.stringify(row.going));
+      await until(a, 'no suggestions on the card', () => !document.querySelector('.ss-card .ss-alt-g'));
+      await majlis(b, bid);
+      await until(b, 'the plain link again', () => !!document.querySelector('.ss-card .ss-alt-link:not(.mine)'));
+      const ib2 = await a.evaluate(() => window.A.V.inboxItems().filter((x) => x.kind === 'sessalt').length);
+      assert(ib2 === 0, 'inbox lines after the move: ' + ib2);
+      return t1;
     });
 
     await step('Export: the text and the backup carry the session (no link)', async () => {
