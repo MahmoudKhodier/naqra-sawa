@@ -143,3 +143,54 @@ begin;
 select t.login('C');
 select t.throws($$select book_files_usage(t.id('cMG'))$$, '42501', 'B1-2: an outsider gets no numbers');
 commit;
+
+-- ---------------------------------------------------------------------
+-- B1-3: col 'gone' (what a removed book earned)
+-- ---------------------------------------------------------------------
+-- the service adds bkG (B's, with a plan) and bkH (A's)
+begin;
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'books', 'bkG',
+                 '{"title": "G", "addedBy": "%s", "wirds": [{"id": "w1", "from": 1, "to": 10, "due": "2026-12-01"}]}')$$, t.v('B')),
+               'B1-3: (setup) B''s book bkG');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'books', 'bkH',
+                 '{"title": "H", "addedBy": "%s"}')$$, t.v('A')), 'B1-3: (setup) A''s book bkH (no plan)');
+commit;
+begin;
+select t.login('E');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'gone', 'bkG', '{"title": "G", "wirds": [{"id": "w1", "from": 1, "to": 10, "due": "2026-12-01"}]}')$$,
+                '42501', 'B1-3: a member who can''t remove the book cannot write its gone/<id>');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'gone', 'fake', '{"title": "made up", "wirds": [{"id": "w1", "from": 1, "to": 500}]}')$$,
+                '42501', 'B1-3: … nor one for a book that isn''t there');
+commit;
+begin;
+select t.login('B');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'gone', 'bkG', '{"title": "G", "wirds": [{"id": "w1", "from": 1, "to": 999}]}')$$,
+                '42501', 'B1-3: the adder cannot make up portions (wirds must be the book''s)');
+select t.throws($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'gone', 'bkH', '{"title": "H", "wirds": []}')$$,
+                '42501', 'B1-3: a plain member cannot write gone for someone else''s book');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'gone', 'bkG', '{"title": "G", "wirds": [{"id": "w1", "from": 1, "to": 10, "due": "2026-12-01"}], "at": "2026-12-11T10:00:00Z"}')$$,
+               'B1-3: the adder writes gone/<id> with the book''s own portions (V.deleteBook)');
+select t.lives($$update docs set deleted = true, data = '{}' where circle_id = t.id('cMG') and col = 'gone' and id = 'bkG'$$,
+               'B1-3: … and takes it back while the book is still there (a failed removal)');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'gone', 'bkG', '{"title": "G", "wirds": [{"id": "w1", "from": 1, "to": 10, "due": "2026-12-01"}]}')
+                 on conflict (circle_id, col, id) do update set data = excluded.data, deleted = false$$,
+               'B1-3: (setup) written again');
+select t.lives($$update docs set deleted = true, data = '{}' where circle_id = t.id('cMG') and col = 'books' and id = 'bkG'$$,
+               'B1-3: (setup) B removes the book');
+select t.throws($$update docs set deleted = true, data = '{}' where circle_id = t.id('cMG') and col = 'gone' and id = 'bkG'$$,
+                '42501', 'B1-3: once the book is gone the adder cannot take its XP away');
+select t.throws($$select doc_merge(t.id('cMG'), 'gone', 'bkG', '{"wirds": []}')$$,
+                '42501', 'B1-3: … nor change it');
+commit;
+begin;
+select t.login('E');
+select t.throws($$update docs set deleted = true, data = '{}' where circle_id = t.id('cMG') and col = 'gone' and id = 'bkG'$$,
+                '42501', 'B1-3: a plain member cannot delete gone/<id> (everyone''s XP on that book)');
+commit;
+begin;
+select t.login('D');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cMG'), 'gone', 'bkH', '{"title": "H", "wirds": []}')$$,
+               'B1-3: an admin writes gone for any live book (no plan stored = [])');
+select t.lives($$update docs set deleted = true, data = '{}' where circle_id = t.id('cMG') and col = 'gone' and id = 'bkG'$$,
+               'B1-3: … and may delete one');
+commit;

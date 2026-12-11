@@ -119,6 +119,6 @@ commit;
 -- other collections are not touched by this guard
 begin;
 select t.login('B');
-select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cI'), 'gone', 'ig1', '{"title": "x"}')$$,
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cI'), 'scratch', 'ig1', '{"title": "x"}')$$, -- 'gone' has a guard since notes63 B1-3
                'ink guard: other collections are not affected');
 commit;

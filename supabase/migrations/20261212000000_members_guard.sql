@@ -197,3 +197,51 @@ create policy "books: members upload" on storage.objects for insert to authentic
 drop trigger if exists docs_book_files_cap on public.docs;
 create trigger docs_book_files_cap before insert or update on public.docs
   for each row execute function public.tg_docs_book_files_cap();
+
+-- ---------------------------------------------------------------------
+-- B1-3: col 'gone' (the XP earned on a removed book: V.deleteBook writes gone/<book id> = {title, wirds, at} first)
+-- ---------------------------------------------------------------------
+-- It had no guard: any member could delete one (everyone's XP on that book gone) or write a made-up one. Now:
+--   * written only by whoever may remove that book (the owner, an admin, its adder), for a live circle book of
+--     that id, with `wirds` exactly the book's stored `wirds` (no wirds stored = []);
+--   * deleted only by the owner and admins, or by the book's adder while the book is still live (the app takes it
+--     back when the book's removal fails).
+create or replace function public.tg_docs_gone_guard()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  v_book jsonb;
+  v_live boolean;
+begin
+  if (select auth.uid()) is null then return new; end if;   -- service role, maintenance jobs
+  if new.col <> 'gone' then return new; end if;
+  -- nothing changes (a demoted writer's re-save, a tombstone written again)
+  if tg_op = 'UPDATE' and old.deleted = new.deleted and old.data is not distinct from new.data then return new; end if;
+
+  select d.data into v_book from public.docs d
+   where d.circle_id = new.circle_id and d.col = 'books' and d.id = new.id and not d.deleted;
+  v_live := found;
+
+  if new.deleted then
+    if tg_op = 'UPDATE' and old.deleted then return new; end if;
+    if coalesce(public.member_role(new.circle_id) in ('owner', 'admin'), false) then return new; end if;
+    if v_live and coalesce((v_book ->> 'addedBy') = (select auth.uid())::text, false) then return new; end if;
+    raise exception 'only the circle owner or an admin can remove what a removed book earned' using errcode = '42501';
+  end if;
+
+  if not v_live then
+    raise exception 'gone/<id> is written only for a circle book of that id, as it is removed' using errcode = '42501';
+  end if;
+  if not public.book_planner(new.circle_id, v_book) then
+    raise exception 'only who may remove a book writes what it earned' using errcode = '42501';
+  end if;
+  if (new.data -> 'wirds') is distinct from coalesce(v_book -> 'wirds', '[]'::jsonb) then
+    raise exception 'gone/<id> keeps the book''s own portions' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+
+revoke all on function public.tg_docs_gone_guard() from public, anon, authenticated;
+
+drop trigger if exists docs_gone_guard on public.docs;
+create trigger docs_gone_guard before insert or update on public.docs
+  for each row execute function public.tg_docs_gone_guard();

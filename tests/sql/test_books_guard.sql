@@ -115,7 +115,7 @@ commit;
 -- other collections are not touched by this guard
 begin;
 select t.login('B');
-select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cB'), 'gone', 'g1', '{"title": "x"}')$$,
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cB'), 'scratch', 'g1', '{"title": "x"}')$$, -- 'gone' has a guard since notes63 B1-3
                'books guard: other collections are not affected');
 commit;
 
