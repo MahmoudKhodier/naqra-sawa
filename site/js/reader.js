@@ -4296,6 +4296,7 @@
     const el = st && st.root.querySelector('#rd-browse');
     if (!el) return;
     el.hidden = !st.browsing;
+    if (!st.browsing && st.szWait) sizeHint(); // the size hint waited for the bar to go
     st.root.querySelector('.rd').classList.toggle('browsing', st.browsing);
     if (st.browsing)
       el.innerHTML = `<span class="rb-t">${U.icon('eye')}<span>${L('بتتصفّح — مش بتتحسب', "Looking around — not counted", 'تتصفح — لا تُحتسب')}</span></span>
@@ -4369,8 +4370,10 @@
     if (!R.orientAsk() || isLand() || window.innerWidth >= window.innerHeight) return;
     if (!(A.Sys && A.Sys.canOrient()) && !(screen.orientation && screen.orientation.lock)) return;
     if (U.store.get('rdOrientAsked', '') === U.today()) return; // once a day at most
+    st.orientWait = true; // the size hint waits for it (it comes and goes first)
     st.orientT = setTimeout(() => {
-      if (!st || isLand() || st.mode !== 'none' || Date.now() - (st.userAt || 0) < 1400) return; // busy: not now
+      if (!st) return;
+      if (isLand() || st.mode !== 'none' || Date.now() - (st.userAt || 0) < 1400) return orientDone(); // busy: not now
       U.store.set('rdOrientAsked', U.today());
       const el = st.root.querySelector('#rd-orient');
       el.innerHTML = `<span class="ro-t">${U.icon('swap')}<span>${L('القراية بالعرض أريح للعين', 'Reading sideways is easier on the eyes', 'القراءة بالعرض أريح للعين')}</span></span>
@@ -4387,6 +4390,13 @@
     if (!el) return;
     el.classList.remove('in');
     setTimeout(() => st && (el.hidden = true), 250);
+    orientDone();
+  }
+  // the sideways offer went (or never came): the size hint that waited for it may come now
+  function orientDone() {
+    if (!st || !st.orientWait) return;
+    st.orientWait = false;
+    if (st.szWait) sizeHint();
   }
   async function orientTo(mode) {
     hideOrient();
@@ -5998,7 +6008,8 @@
       const prompt = st.root.querySelector('#rd-prompt');
       // a short screen: not over the place toast or the end-of-portion banner (one message at a time)
       const crowded = shortScreen() && (Date.now() - (st.cheerAt || 0) < 3400 || (prompt && !prompt.hidden));
-      const busy = st.mode !== 'none' || st.panel || document.querySelector('.sheet-wrap') || (orient && !orient.hidden) || (load && !load.hidden) || Date.now() - (st.userAt || 0) < 1400 || crowded;
+      const szh = st.root.querySelector('#rd-szhint'); // the size hint, one tip at a time
+      const busy = st.mode !== 'none' || st.panel || document.querySelector('.sheet-wrap') || (orient && !orient.hidden) || (load && !load.hidden) || (szh && !szh.hidden) || Date.now() - (st.userAt || 0) < 1400 || crowded;
       if (busy) return tries < 3 && offerFocus(tries + 1);
       U.store.set('rdFocusOffered', U.today());
       const el = st.root.querySelector('#rd-foffer');
@@ -6020,8 +6031,13 @@
       if (!st) return;
       const load = st.root.querySelector('#rd-load');
       const orient = st.root.querySelector('#rd-orient');
-      const busy = st.mode !== 'none' || st.panel || st.focus || st.uiHidden || document.querySelector('.sheet-wrap') || (load && !load.hidden) || (orient && !orient.hidden);
+      const foffer = st.root.querySelector('#rd-foffer');
+      // the sideways offer still to come or showing, or the «بتتصفّح» bar (its «ارجع لمكانك» sits where the hint
+      // goes): wait for it to go (orientDone, browseUi), one tip at a time (walks 60, B3)
+      if (st.orientWait || (orient && !orient.hidden) || st.browsing) return void (st.szWait = true);
+      const busy = st.mode !== 'none' || st.panel || st.focus || st.uiHidden || document.querySelector('.sheet-wrap') || (load && !load.hidden) || (foffer && !foffer.hidden);
       if (busy) return tries < 4 && sizeHint(tries + 1);
+      st.szWait = false;
       const btn = [...st.root.querySelectorAll('.rd-lookb, .rd-lookt')].find((b) => b.offsetWidth);
       if (!btn) return;
       U.store.set('rdSizeHint', true);
