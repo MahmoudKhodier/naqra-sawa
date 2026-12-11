@@ -417,7 +417,7 @@
     // a portion read before and only marked by itself today (V.autoDone's first pass) is not today's
     return !!p && !!p.done && Object.entries(p.done).some(([k, d]) => U.isoKey(d) === today() && G.autoOf(p, k) !== 'b');
   });
-  const cheeredToday = (u) => [...S.pokes.values()].some((p) => p.from === S.me && p.to === u && p.kind === 'cheer' && U.isoKey(p.at) === today());
+  const cheeredToday = (u) => [...S.pokes.values()].some((p) => p.from === S.me && p.to === u && p.kind === 'cheer' && p.why !== 'join' && U.isoKey(p.at) === today());
   /* The quests are about no one book (owner, 2026-12-06: all three came from the same book). Stored as before, so
      older apps still read them; here they say «خلّص ورد النهارده», «ظلّل أو اكتب ملاحظة النهارده», «علّق أو اتفاعل
      مع إضافة من صحابك», and anything in any book I read ticks them. A tap still goes somewhere: the book on Today's

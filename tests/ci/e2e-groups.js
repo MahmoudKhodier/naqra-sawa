@@ -25,6 +25,7 @@ const TIMES = {
   suggest: 35,
   away: 40,
   asks: 45,
+  mjmute: 15,
 };
 const DEFAULT = 60;
 
