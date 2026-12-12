@@ -446,10 +446,25 @@
     }
   };
 
+  /* notes64 fix4: sign-out takes this browser's web push with it (a shared phone): the server's row first, while still
+     signed in (≤ 2.5 s, best effort), then the browser's own subscription even when that failed, so the next account
+     here never gets the last one's reminders, «خاص» or mentions; it makes a fresh one when it turns reminders on. */
+  async function dropWebPush() {
+    if (P.native || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    const reg = await navigator.serviceWorker.getRegistration().catch(() => null);
+    const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription().catch(() => null) : null;
+    if (!sub) return;
+    const del = Promise.resolve()
+      .then(() => P.sb().from('push_subscriptions').delete().eq('endpoint', sub.endpoint))
+      .catch(() => {});
+    await Promise.race([del, new Promise((ok) => setTimeout(ok, 2500))]);
+    await sub.unsubscribe().catch(() => {});
+  }
+
   /* Sign-out (auth.js): stop the phone's checks, forget it on the server, empty the widget. Never waits > 4 s. */
   R.beforeSignOut = () =>
     Promise.race([
-      Promise.all([IN.disable().catch(() => {}), A.Widget && A.Widget.clear ? A.Widget.clear() : null]),
+      Promise.all([IN.disable().catch(() => {}), dropWebPush().catch(() => {}), A.Widget && A.Widget.clear ? A.Widget.clear() : null]),
       new Promise((ok) => setTimeout(ok, 4000)),
     ]);
 })();
