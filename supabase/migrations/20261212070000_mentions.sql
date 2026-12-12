@@ -3,15 +3,17 @@
 --   msgs/<id>.men = [{u, n}]   who the words mention: u = a member's uid, n = the name as it was put in the words
 --                              («@n»). Written by the app when the message is sent (≤10, never me, one each).
 --   docs_msgs_men_guard        on a new message (or a deleted id written again): `men`, when there, is an array of at
---                              most 10 objects {u, n}, u a uuid of a current member of the circle, never the author,
---                              not twice, n a non-empty string of at most 60 characters. After that `men` never
+--                              most 10 objects {u, n}, u a lowercase uuid of a current member of the circle, never the
+--                              author, not twice, n a non-empty string of at most 60 characters that the words hold as
+--                              «@n» (no hidden mentions: a push needs a visible @). After that `men` never
 --                              changes (an edit or a reaction merges and leaves it; a whole-doc write must carry it).
 --                              A message without `men` (older apps) passes as before. tg_docs_author_guard is left
 --                              alone. Errors: 42501 'mention refused …'.
 --   docs_notify_mention        AFTER INSERT (so an edit, a reaction or a retry of the same id never notifies again):
 --                              a live message with a non-empty `men` calls qs_call_notify({type: 'mention', circle,
 --                              msg}); `notify` reads the message itself, re-checks every target and sends no words.
---                              Does nothing where push.sql was never run (no qs_call_notify).
+--                              Does nothing where push.sql was never run (no qs_call_notify); a push that fails never
+--                              takes the message with it (logged and swallowed).
 --   device_inbox               re-created from 20261212064000_dm.sql (five arguments, `dms` kept) with one change: a phone whose
 --                              `caps` hold 'mention' (new APKs; older ones never send it and get what they got before)
 --                              gets a `mention` event (id 'n:<message>', who, circle, book; never words) for each new
@@ -29,7 +31,8 @@ revoke all on function public.msg_mentions(jsonb, text) from public, anon, authe
 
 -- is `men` a list a new message may carry? (reads circle_members as the definer; answers only a member of that
 -- circle, so nobody learns who is in a circle they are not in)
-create or replace function public.msg_men_ok(p_circle uuid, p_by text, p_men jsonb)
+drop function if exists public.msg_men_ok(uuid, text, jsonb);
+create or replace function public.msg_men_ok(p_circle uuid, p_by text, p_men jsonb, p_text text default '')
 returns boolean language plpgsql stable security definer set search_path = '' as $$
 declare
   e jsonb;
@@ -46,9 +49,10 @@ begin
        or jsonb_typeof(e -> 'n') is distinct from 'string' then
       return false;
     end if;
-    v_u := lower(e ->> 'u');
+    v_u := e ->> 'u';  -- lowercase only: msg_mentions, device_inbox and notify compare it as it is
     if v_u !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then return false; end if;
     if char_length(e ->> 'n') not between 1 and 60 then return false; end if;
+    if position('@' || (e ->> 'n') in coalesce(p_text, '')) = 0 then return false; end if;
     if v_u = lower(coalesce(p_by, '')) or v_u = any (v_seen) then return false; end if;
     if not exists (select 1 from public.circle_members m where m.circle_id = p_circle and m.user_id = v_u::uuid) then
       return false;
@@ -57,8 +61,8 @@ begin
   end loop;
   return true;
 end $$;
-revoke all on function public.msg_men_ok(uuid, text, jsonb) from public, anon;
-grant execute on function public.msg_men_ok(uuid, text, jsonb) to authenticated;
+revoke all on function public.msg_men_ok(uuid, text, jsonb, text) from public, anon;
+grant execute on function public.msg_men_ok(uuid, text, jsonb, text) to authenticated;
 
 create or replace function public.tg_docs_msgs_men_guard()
 returns trigger language plpgsql set search_path = '' as $$
@@ -72,7 +76,7 @@ begin
     return new;
   end if;
   if tg_op = 'INSERT' or old.deleted then
-    if not public.msg_men_ok(new.circle_id, coalesce(new.data ->> 'by', v_uid), new.data -> 'men') then
+    if not public.msg_men_ok(new.circle_id, coalesce(new.data ->> 'by', v_uid), new.data -> 'men', new.data ->> 'text') then
       raise exception 'mention refused: up to 10 other members of this circle' using errcode = '42501';
     end if;
     return new;
@@ -95,8 +99,12 @@ begin
   if new.col = 'msgs' and not new.deleted and jsonb_typeof(new.data -> 'men') = 'array'
      and jsonb_array_length(new.data -> 'men') > 0
      and to_regprocedure('public.qs_call_notify(jsonb)') is not null then
-    execute 'select public.qs_call_notify($1)'
-      using jsonb_build_object('type', 'mention', 'circle', new.circle_id, 'msg', new.id);
+    begin
+      execute 'select public.qs_call_notify($1)'
+        using jsonb_build_object('type', 'mention', 'circle', new.circle_id, 'msg', new.id);
+    exception when others then
+      raise warning 'mention push failed: %', sqlerrm;
+    end;
   end if;
   return null;
 end $$;
@@ -187,7 +195,9 @@ begin
     union all
     -- notes64 M: messages of others that mention me (never words: the server can't see how far I've got)
     select 'n:' || d.id, 'mention', public.device_inbox_ts(d.data ->> 'at'),
-           d.circle_id, d.data ->> 'by', nullif(d.data ->> 'b', ''), null, null
+           d.circle_id, d.data ->> 'by',
+           nullif(coalesce(nullif(case when jsonb_typeof(d.data -> 'ref') = 'object' then d.data -> 'ref' ->> 'b' end, ''),
+                           d.data ->> 'b'), ''), null, null
       from recent d
      where v_men and d.col = 'msgs' and coalesce(d.data ->> 'by', '') not in ('', v_uid)
        and coalesce(d.data ->> 'ch', '') !~ '^hd-'

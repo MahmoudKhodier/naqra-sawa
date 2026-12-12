@@ -5,6 +5,9 @@
  * two pages, unread on «خاص», the «المجلس» segment and «الحلقة», the «الجديد ليك» line, mute (no line, no count),
  * block (refused neutrally), reply with a quote, delete my own (a tombstone both see), the member's own switch and
  * the owner's circle switch, the member menu.
+ * notes64 fix1: the switches followed live (no refresh by hand), a thread opened with nothing sent hidden from the other
+ * person, DM.start on a thread that has history, a live message at the bottom scrolls in and is read, a list scrolled
+ * up isn't pulled down by a redraw, a catch-up after a delete counts once, the list rows are edged tiles.
  *
  *   node tests/e2e/dm.js          (pictures in tests/e2e/shots/dm, or SHOTS_DIR)
  */
@@ -125,7 +128,7 @@ async function pic(p, name) {
       await a.click('.dm-pill[data-dm="list"]');
       await a.waitForSelector('.dm-list .dm-empty', { timeout: 8000 });
       const t = await a.$eval('.dm-list .dm-empty', (e) => e.textContent.trim());
-      assert(/بينك وبينه بس/.test(t) && /المشرفين/.test(t), 'empty line: ' + t);
+      assert(/بينكم إنتوا الاتنين بس/.test(t) && /المشرفين/.test(t), 'empty line: ' + t);
       assert(await a.$('[data-act="dm-new"]'), '«رسالة جديدة»');
       await pic(a, '1-empty');
     });
@@ -153,6 +156,9 @@ async function pic(p, name) {
       const r = await a.$eval('.dm-row', (e) => e.textContent.replace(/\s+/g, ' ').trim());
       assert(/سارة/.test(r) && /خلّصتي الفصل/.test(r), 'row: ' + r);
       assert(await a.$('.dm-row.unread'), 'the row is unread');
+      // the owner's taste: an edged tile with the lip, not a hairline row
+      const look = await a.$eval('.dm-row', (e) => { const cs = getComputedStyle(e); return { bw: cs.borderTopWidth, sh: cs.boxShadow, r: parseFloat(cs.borderTopLeftRadius) }; });
+      assert(look.bw !== '0px' && look.sh !== 'none' && look.r >= 8, 'row look: ' + JSON.stringify(look));
       await pic(a, '2-list');
       await pic(b, '2-thread');
     });
@@ -304,7 +310,7 @@ async function pic(p, name) {
         return { ok: r[0] && r[0].v === true, r };
       }, 'circle dmOff');
       await b.waitForFunction(() => !!(window.A.S.circle || {}).dmOff, null, { timeout: 10000 });
-      await b.evaluate(() => window.A.DM._t.refresh());
+      // no refresh by hand: the thread follows the switch by itself (fix1 #9)
       await b.evaluate((t) => window.A.V.go('dm', { t }), tid);
       await b.waitForSelector('.dm-closed', { timeout: 8000 });
       const cl = await b.$eval('.dm-closed', (e) => e.textContent.trim());
@@ -330,6 +336,10 @@ async function pic(p, name) {
         const r = await env.fake.sql("select settings->'dmOff' v from public.circles where id = $1", [cid]);
         return { ok: r[0] && r[0].v == null, r };
       }, 'circle dmOff removed');
+      // and back: سارة's open thread gets its box again, still with no refresh by hand
+      await b.evaluate((t) => window.A.V.go('dm', { t }), tid);
+      await b.waitForSelector('.dm-comp textarea', { timeout: 10000 });
+      assert(!(await b.$('.dm-closed')), 'the closed line went');
     });
 
     await step('11. A member\'s menu names them: «رسالة خاصة لـ⁨هدى⁩» opens a new thread', async () => {
@@ -344,6 +354,66 @@ async function pic(p, name) {
       assert(/هدى/.test(top), 'thread with هدى: ' + top);
       const n = (await env.fake.sql('select count(*)::int n from public.dm_threads'))[0].n;
       assert(n === 2, 'threads: ' + n);
+    });
+
+    let tid2 = '';
+    const listEnd = (p) => p.evaluate(() => { const m = document.querySelector('.dm-chat .msgs'); return m ? { top: m.scrollTop, end: m.scrollTop + m.clientHeight >= m.scrollHeight - 30 } : null; });
+    await step('11b. The thread منى opened with nothing sent isn\'t in هدى\'s list (only the opener\'s)', async () => {
+      tid2 = await a.evaluate(() => window.A.V.state.opts.t);
+      const mine = await a.evaluate(() => window.A.P.dm.list());
+      assert(mine.some((t) => t.id === tid2), 'منى has it: ' + JSON.stringify(mine.map((t) => t.id)));
+      const hers = await c.evaluate(() => window.A.P.dm.list());
+      assert(!hers.some((t) => t.id === tid2), 'هدى sees it: ' + JSON.stringify(hers.map((t) => t.id)));
+      await T(800);
+      assert(!(await c.evaluate((id) => window.A.DM._t.T.has(id), tid2)), 'هدى\'s phone holds it');
+    });
+
+    await step('11c. A message, then هدى starts from منى\'s side while her phone has no thread yet: the history loads', async () => {
+      await send(a, 'أهلا يا هدى');
+      await a.waitForFunction(() => !document.querySelector('.dm-thread .msg.dm-pend') && document.querySelector('.dm-thread .msg.mine'), null, { timeout: 8000 });
+      await closeSheets(c);
+      // her list hasn't caught it yet: DM.start goes through dm_open, which hands back the thread that was there
+      await c.evaluate((u) => { window.A.DM._t.T.clear(); window.A.DM._t.M.clear(); return window.A.DM.start(u); }, ids['منى']);
+      await c.waitForFunction(() => [...document.querySelectorAll('.dm-thread .msg:not(.mine) p')].some((p) => /أهلا يا هدى/.test(p.textContent)), null, { timeout: 10000 });
+    });
+
+    await step('11d. هدى at the bottom: منى\'s live messages scroll into view and are read (the server too)', async () => {
+      await c.waitForFunction(() => window.A.DM.unread() === 0, null, { timeout: 8000 });
+      for (let i = 1; i <= 14; i++) await a.evaluate(([t, i]) => window.A.P.dm.send(t, 'سطر رقم ' + i + '\nوسطر تاني عشان القايمة تطول'), [tid2, i]);
+      await c.waitForFunction(() => [...document.querySelectorAll('.dm-thread .msg p')].some((p) => /سطر رقم 14/.test(p.textContent)), null, { timeout: 15000 });
+      await until(async () => {
+        const e = await listEnd(c);
+        return { ok: e && e.end && (await c.evaluate(() => window.A.DM.unread())) === 0, e };
+      }, 'هدى kept at the end with nothing unread');
+      await until(async () => {
+        const r = await env.fake.sql('select s.seen_seq, (select max(seq) from public.dm_messages where thread_id = $1) mx from public.dm_state s where s.thread_id = $1 and s.user_id = $2', [tid2, ids['هدى']]);
+        return { ok: r[0] && +r[0].seen_seq === +r[0].mx, r };
+      }, 'read on the server');
+      await pic(c, '11d-live');
+    });
+
+    await step('11e. Scrolled up, a redraw or a new message never pulls هدى down nor marks it read', async () => {
+      await c.evaluate(() => { const m = document.querySelector('.dm-chat .msgs'); m.scrollTop = 0; m.dispatchEvent(new Event('scroll')); });
+      await T(300);
+      await c.evaluate(() => { window.A.V.render(); window.A.V.render(); });
+      await T(400);
+      let e = await listEnd(c);
+      assert(e && e.top < 40, 'after a redraw: ' + JSON.stringify(e));
+      ids.n1 = (await a.evaluate((t) => window.A.P.dm.send(t, 'جديدة ١'), tid2)).id;
+      ids.n2 = (await a.evaluate((t) => window.A.P.dm.send(t, 'جديدة ٢'), tid2)).id;
+      await c.waitForFunction(() => window.A.DM.unread() === 2, null, { timeout: 10000 });
+      await T(400);
+      e = await listEnd(c);
+      assert(e && e.top < 40 && !e.end, 'after new ones: ' + JSON.stringify(e));
+    });
+
+    await step('11f. A catch-up after one of two unread was deleted counts it once (1 left, not 0)', async () => {
+      await c.evaluate(() => window.A.DM._t.st.unsub && window.A.DM._t.st.unsub());
+      await a.evaluate((id) => window.A.P.dm.del(id), ids.n1);
+      await c.evaluate(() => window.A.DM._t.catchUp());
+      const n = await c.evaluate((t) => window.A.DM._t.T.get(t).unread, tid2);
+      assert(n === 1, 'unread after the catch-up: ' + n);
+      await c.evaluate(() => { const d = window.A.DM._t; d.st.unsub = window.A.P.dm.subscribe(d.onRt); });
     });
 
     await step('12. Nobody else reads them: هدى\'s page holds none of سارة and منى\'s words', async () => {

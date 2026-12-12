@@ -1845,6 +1845,7 @@
     }
     if (!wasEnd) return;
     if (V.fitChat && box.matches('.seg-chat .chat .msgs')) V.fitChat(true);
+    else if (V.fitList && box.matches('.dm-chat .msgs')) V.fitList(box, true); // «خاص»'s thread (dm.js)
     box.scrollTop = box.scrollHeight;
   };
   document.addEventListener('input', (e) => V.growTa(e.target));
@@ -2796,7 +2797,9 @@
     let file = null, info = null, cloud = false; // cloud: a private book also kept on the server (off by default)
     // notes64 B: what the picked search result says about the book (A.BI.fromResult), saved with it as `info`; `pickN`
     // drops an Open Library description that comes after a newer pick
-    let picked = null, pickN = 0;
+    // pickedFor: the title and author the pick wrote (folded); retyped to another book at save time → no `info`
+    let picked = null, pickN = 0, pickedFor = null;
+    const fold = (s) => (V._arNorm ? V._arNorm(s || '') : String(s || '').toLowerCase()).replace(/\s+/g, '');
     // notes63 B1-2: a circle book's file goes up from the owner and admins, or with an accepted suggestion (the server's
     // books_can_upload); anyone else would be refused after choosing it
     const canUpload = priv ? !!(S.assets && D.canUploadPrivate()) : !!S.assets && (S.isOwner || S.canEdit || !!pre.proposal);
@@ -2950,6 +2953,10 @@
         const lang = script || (U.isArabic(title) || !metaTitle || !/[a-z]/i.test(title) ? 'ar' : 'en');
         const author = pre.author || (JUNK_AUTHOR.test(au.trim()) ? '' : au) || guessAuthor;
         Object.assign(info, { buf, N, sizes: same ? null : sizes, size: sizes[0], fp, title: title.trim(), author: (author || '').trim(), lang, toc });
+        // another file: a search pick made for the one before doesn't come with it
+        picked = null;
+        pickedFor = null;
+        pickN++;
         step(formHtml());
         if (A.B)
           A.B.bind(api.body, 'ab-bs', (b) => {
@@ -2957,6 +2964,7 @@
             api.body.querySelector('#ab-author').value = b.author;
             if (!A.BI) return;
             const n = ++pickN;
+            pickedFor = { t: fold(b.title), a: fold(b.author) };
             picked = A.BI.clean(Object.assign({}, b, { url: b.url || (b.wk ? 'https://openlibrary.org' + b.wk : '') }));
             if (!b.desc && b.wk) A.BI.fromResult(b).then((i) => n === pickN && (picked = i)).catch(() => {});
           });
@@ -2996,6 +3004,11 @@
       if (!title) return;
       const author = f.querySelector('#ab-author').value.trim();
       const lang = f.querySelector('#ab-lang').value;
+      // the pick's details belong to the book it named: a title or author retyped to something else drops them
+      // (an author touched up, «… (تحرير)», still names the same book: only one that shares nothing with it drops them)
+      const fa = fold(author);
+      const otherAuthor = fa && pickedFor && pickedFor.a && !fa.includes(pickedFor.a) && !pickedFor.a.includes(fa);
+      if (picked && pickedFor && (fold(title) !== pickedFor.t || otherAuthor)) picked = null;
       const status = (f.querySelector('input[name=ab-status]:checked') || {}).value || 'reading';
       if (priv) cloud = !!(f.querySelector('#ab-cloud') || {}).checked;
       const upload = canUpload && (priv ? cloud : f.querySelector('#ab-upload').checked);

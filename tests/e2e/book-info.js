@@ -204,6 +204,31 @@ async function stubHosts(context) {
       return `${JSON.stringify(i).length} bytes`;
     });
 
+    await step('notes64 fix1: a pick whose title is then retyped to another book saves no «عن الكتاب» (nor an unrelated author)', async () => {
+      for (const [title, author] of [['كتاب تاني خالص', ''], ['رواية النيل', 'كاتب تاني خالص']]) {
+        await closeSheets(a);
+        await a.evaluate(() => window.A.V.addBook());
+        await a.setInputFiles('#ab-file', PDF);
+        await a.waitForSelector('#ab-form', { timeout: 30000 });
+        await a.fill('#ab-bs-q', 'رواية النيل');
+        await a.press('#ab-bs-q', 'Enter');
+        await a.waitForSelector('#ab-bs .bs-it', { timeout: 10000 });
+        await a.click('#ab-bs .bs-it');
+        await a.fill('#ab-title', title);
+        if (author) await a.fill('#ab-author', author);
+        await a.$eval('#ab-upload', (e) => (e.checked = false));
+        await a.click('.ab-when label:nth-child(2)');
+        const before = await a.evaluate(() => window.A.S.books.size);
+        await a.click('#ab-form button.btn.big');
+        await until(a, 'the retyped book', (n) => window.A.S.books.size > n, before, 30000);
+        const id = await a.evaluate(([t, au]) => [...window.A.S.books.values()].filter((x) => x.title === t && (!au || x.author === au)).sort((x, y) => String(y.addedAt).localeCompare(String(x.addedAt)))[0].id, [title, author]);
+        const i = await infoOf(id);
+        assert(!i, `«${title}» / «${author}» carried info: ` + JSON.stringify(i));
+        await sql(`update public.docs set deleted = true where circle_id = $1 and col = 'books' and id = $2`, [ctx.circle, id]); // out of the later steps' way
+      }
+      await closeSheets(a);
+    });
+
     await step('ⓘ beside ✏️ opens «عن الكتاب»: the description folded, the facts, the source; A has the tools', async () => {
       await openBook(a, ctx.bk);
       const btn = await a.$eval('.bp-trow .bp-about', (e) => {

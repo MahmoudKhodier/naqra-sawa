@@ -249,9 +249,9 @@
   // notes64 A2: measured against what the screen shows (visualViewport: the keyboard open); `true` = keep it at its end
   // (V.growTa, when the list was there before the box grew); no 180px floor while the keyboard leaves less room
   let vhMax = 0, vwAt = 0;
-  const fitChat = (end) => {
-    const m = document.querySelector('.seg-chat .chat .msgs');
-    if (!m) return;
+  // notes64 fix1: the list's room, shared with «خاص»'s thread (dm.js, V.fitList): `m` the list, its foot the box (or the
+  // closed line) under it
+  const fitList = (m, end) => {
     const vh = window.visualViewport ? Math.min(innerHeight, visualViewport.height) : innerHeight;
     if (innerWidth !== vwAt) (vwAt = innerWidth), (vhMax = 0);
     vhMax = Math.max(vhMax, innerHeight, vh);
@@ -260,7 +260,7 @@
     const nav = document.getElementById('nav');
     const nr = nav && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect() : null;
     const bottom = nr && nr.top > vh / 2 ? Math.min(nr.top, vh) : vh;
-    const form = m.parentElement.querySelector('.composer');
+    const form = m.parentElement.querySelector('.composer, .dm-closed');
     const top = m.getBoundingClientRect().top + scrollY;
     // under the list: the box and its margin, the card's foot and its gap to the tab bar (owner2 «room»: read from the
     // CSS, --chat-gap; it was a fixed 12 + 26)
@@ -275,6 +275,12 @@
     const full = Math.max(kb ? 100 : 180, h);
     m.style.maxHeight = full + 'px';
     if (atEnd) m.scrollTop = m.scrollHeight;
+  };
+  V.fitList = fitList;
+  const fitChat = (end) => {
+    const m = document.querySelector('.seg-chat .chat .msgs');
+    if (!m) return;
+    fitList(m, end);
     /* majlis-fix-1: the list keeps its full height (the card reaches the tab bar, the box at its foot); majlis-r3-2 and
        r4-1 made it up to 30% shorter to open on a whole row, which left a band of empty page under the card. */
     // circle-r4-5: the top fade only once older messages are scrolled up behind it

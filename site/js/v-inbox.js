@@ -49,7 +49,7 @@
     for (const m of S.msgs) {
       if (m.by === me || /^hd-/.test(m.ch || '')) continue;
       const men = V.mjMenMe && V.mjMenMe(m);
-      if (men || (m.re && mine.has(m.re))) out.push({ t: m.at, kind: men ? 'mention' : 'msgreply', who: m.by, b: m.b, ch: m.ch || 'gen', mid: m.id, text: V.mjLock && V.mjLock(m) ? `🔒 ${L('من غير حرق', 'no spoilers', 'بلا حرق')}` : (A.Voice && A.Voice.quote(m)) || (A.Pics ? A.Pics.quote(m) : m.text) });
+      if (men || (m.re && mine.has(m.re))) out.push({ t: m.at, kind: men ? 'mention' : 'msgreply', who: m.by, b: (m.ref && m.ref.b) || m.b, ch: m.ch || 'gen', mid: m.id, text: V.mjLock && V.mjLock(m) ? `🔒 ${L('من غير حرق', 'no spoilers', 'بلا حرق')}` : (A.Voice && A.Voice.quote(m)) || (A.Pics ? A.Pics.quote(m) : m.text) });
     }
     for (const b of S.books.values()) if (b.addedBy && b.addedBy !== me && b.addedAt) out.push({ t: b.addedAt, kind: 'book', who: b.addedBy, b: b.id, book: b });
     // headings others put in a book's contents (one line per person, book and day), when I use «الفهرس»
@@ -213,7 +213,7 @@
               // climb 52 r2: the kind is a small edged badge on the face's corner (it gave back a column of width).
               // today-r2-3: who and what take the whole width; the quoted words and the time share the small line under
               // it (the time held a column the card's full height, so titles wrapped onto a third line)
-              (x, i) => `<li class="${x.t > seen ? 'new' : ''}${x.kind === 'ask' ? ' ib-ask' : ''}"><button data-i="${i}"><span class="ib-av">${D.avatar(x.who, 'md')}<span class="ib-ic k-${x.kind}">${icon(ICON[x.kind] || x.ic || 'chat')}</span></span><span class="ib-t"><span class="ib-l">${line(x)}</span><span class="ib-m">${x.text ? `<small class="ib-q" dir="auto">${esc(cutWords(String(x.text), 140))}</small>` : ''}<small class="ib-when">${L.ago(x.t)}</small></span></span></button>${x.kind === 'ask' && A.Asks ? A.Asks.inboxActs(x) : ''}</li>`
+              (x, i) => `<li class="${x.t > seen ? 'new' : ''}${x.kind === 'ask' ? ' ib-ask' : ''}"><button data-i="${i}"><span class="ib-av">${x.av || D.avatar(x.who, 'md')}<span class="ib-ic k-${x.kind}">${icon(ICON[x.kind] || x.ic || 'chat')}</span></span><span class="ib-t"><span class="ib-l">${line(x)}</span><span class="ib-m">${x.text ? `<small class="ib-q" dir="auto">${esc(cutWords(String(x.text), 140))}</small>` : ''}<small class="ib-when">${L.ago(x.t)}</small></span></span></button>${x.kind === 'ask' && A.Asks ? A.Asks.inboxActs(x) : ''}</li>`
             )
             .join('')}</ul>`
         : V.empty(L('مفيش جديد لسه', 'Nothing new yet', 'لا جديد بعد'), L('لما حد يرد عليك أو يشجعك هتلاقيه هنا.', 'Replies, likes and cheers for you will show up here.', 'عندما يرد عليك أحد أو يشجعك ستجد ذلك هنا.')),

@@ -10,11 +10,12 @@
 @media (hover: hover) { .dm-pill:not(.on):hover { color: var(--ink); background: var(--bg2); } }
 .dm-n { font-style: normal; min-width: 20px; height: 20px; line-height: 20px; padding: 0 6px; border-radius: 10px; background: var(--lapis); color: var(--on-lapis, #fff); font-size: 12px; font-weight: 700; text-align: center; }
 
-/* the list: a row per person, one edged card */
-.dm-list { padding: 4px 0; overflow: hidden; }
-.dm-rows { display: grid; }
-.dm-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 60px; padding: 10px 14px; text-align: start; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; font: inherit; }
-.dm-row:last-child { border-bottom: 0; }
+/* the list: a tile per person, edged with the lip (as «في الحلقة» rows / .hrow), 8px apart */
+.dm-list { display: grid; gap: 8px; }
+.dm-rows { display: grid; gap: 8px; }
+.dm-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 60px; padding: 10px 12px; text-align: start; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--lip); color: inherit; font: inherit; }
+.dm-row:active { transform: translateY(2px); box-shadow: none; }
+.dm-row.unread { border-color: var(--lapis); }
 @media (hover: hover) { .dm-row:hover { background: var(--bg2); } }
 .dm-rt { display: grid; gap: 2px; min-width: 0; }
 .dm-rt b { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--fs-body); }
@@ -27,7 +28,7 @@
 .dm-meta { display: grid; justify-items: end; gap: 4px; color: var(--ink3); font-size: var(--fs-cap, 12px); }
 .dm-empty, .dm-note { display: flex; align-items: center; gap: 8px; margin: 0; padding: 14px 16px; color: var(--ink2); }
 .dm-empty .ic, .dm-note .ic { flex: none; width: 18px; height: 18px; color: var(--lapis); }
-.dm-note { border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.dm-note { flex-wrap: wrap; }
 .dm-note .lnk { margin-inline-start: auto; min-height: 44px; }
 .dm-new-w { display: flex; justify-content: center; margin: 12px 0 4px; }
 .dm-new { color: var(--lapis); }
@@ -38,7 +39,7 @@
 .dm-who { display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex: 1; min-height: 44px; padding: 0 4px; background: none; border: 0; color: var(--ink); font: 700 var(--fs-body) var(--f-ui); text-align: start; }
 .dm-who bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dm-top .dm-more { flex: none; }
-.dm-chat .msgs { min-height: 180px; }
+.dm-chat .msgs { min-height: 100px; } /* V.fitList: 180px, 100 while the keyboard is up */
 .dm-older-w { display: flex; justify-content: center; padding: 4px 0 8px; }
 .dm-thread .msg.dm-pend { opacity: 0.7; }
 .dm-gone { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--ink3); font-style: italic; }

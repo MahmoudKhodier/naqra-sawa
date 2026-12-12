@@ -1410,9 +1410,11 @@
         if (error) throw dmErr(error);
         return (data || []).slice().reverse();
       },
-      // what changed in a thread since a time (new ones and deletes), after a reconnect
+      // what changed in a thread from a time on (new ones and deletes), after a reconnect: a page of SINCE in the order
+      // of updated_at, then id; dm.js asks again from the last one's time until a page comes back short
+      SINCE: 500,
       since: async (thread, at) => {
-        const { data, error } = await client.from('dm_messages').select(DM_COLS).eq('thread_id', thread).gt('updated_at', at).order('seq', { ascending: true }).limit(500);
+        const { data, error } = await client.from('dm_messages').select(DM_COLS).eq('thread_id', thread).gte('updated_at', at).order('updated_at', { ascending: true }).order('id', { ascending: true }).limit(500);
         if (error) throw dmErr(error);
         return data || [];
       },

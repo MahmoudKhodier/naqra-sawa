@@ -56,7 +56,7 @@
       at: o.at || U.nowIso(),
     };
   };
-  BI.has = (i) => !!i && !!(i.desc || i.publisher || i.year || i.first || (i.cats && i.cats.length) || i.isbn);
+  BI.has = (i) => !!i && !!(i.desc || i.publisher || i.year || i.first || (Array.isArray(i.cats) && i.cats.length) || i.isbn);
   BI.canEdit = (b) => !!b && D.canWrite() && (D.isPrivate(b.id) ? S.myBooks.has(b.id) : !!V.canPlan && V.canPlan(b));
   BI.show = (b) => !!b && (BI.has(b.info) || BI.canEdit(b));
   const pathOf = (id) => (D.isPrivate(id) ? D.myBookPath(id) : `books/${id}`);
@@ -77,7 +77,7 @@
     if (i.year) out.push(['year', L('السنة', 'Year', 'السنة'), yearNum(i.year)]);
     else if (i.first) out.push(['first', L('أول طبعة', 'First published', 'أول طبعة'), yearNum(i.first)]);
     if (i.publisher) out.push(['pub', L('الناشر', 'Publisher', 'الناشر'), i.publisher]);
-    if (i.cats && i.cats.length) out.push(['cats', L('التصنيف', 'Category', 'التصنيف'), i.cats.join('، ')]);
+    if (Array.isArray(i.cats) && i.cats.length) out.push(['cats', L('التصنيف', 'Category', 'التصنيف'), i.cats.join('، ')]);
     if (i.isbn) out.push(['isbn', 'ISBN', i.isbn]);
     return out;
   };
@@ -94,7 +94,8 @@
     return h.replace(/^www\./, '');
   };
   // a year in the app's digits, never grouped («١٩٨٨», not «١٬٩٨٨»)
-  const yearNum = (y) => L.num(+y, { useGrouping: false });
+  // a year that isn't a number (hand-made data) shows as it is, never «NaN»
+  const yearNum = (y) => (/^\d{1,4}$/.test(String(y).trim()) ? L.num(+y, { useGrouping: false }) : String(y));
   const SRC = { google: 'Google Books', openlibrary: 'Open Library', wikipedia: ['ويكيبيديا', 'Wikipedia', 'ويكيبيديا'] };
   const srcLabel = (s) => (Array.isArray(SRC[s]) ? L(...SRC[s]) : SRC[s] || '');
 
@@ -204,6 +205,7 @@
         const go = (m) => {
           mode = m;
           run++;
+          more = false; // a new pick's description starts folded
           paint(body);
         };
         body.addEventListener('click', async (e) => {

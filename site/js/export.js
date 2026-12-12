@@ -608,7 +608,9 @@
         const fl = A.BI.factLine(bi);
         if (fl) {
           ctx.font = `600 24px ${UI}`;
-          const ln = lines(ctx, fl, PW - 2 * M)[0] || '';
+          const fls = lines(ctx, fl, PW - 2 * M);
+          // one line: a longer one says so with «…» (it used to stop with no sign)
+          const ln = fls.length > 1 ? (fls[0] || '').replace(/\s*\S*$/, '') + ' …' : fls[0] || '';
           text(ln, rtl ? PW - M : M, y + 24, `600 24px ${UI}`, '#6b6352', rtl ? 'rtl' : 'ltr');
           y += 42;
         }

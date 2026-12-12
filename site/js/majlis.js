@@ -470,7 +470,12 @@
     // (and isn't a name picked already, «@سارة » then more words)
     const m = /(^|\s)@(\S[^@\n]{0,39})?$/.exec(ta.value.slice(0, caret));
     const q = (m && m[2]) || '';
-    if (m && (!/\s/.test(q) || (menWho(q).length && !(MEN.get(key) || []).some((x) => q.startsWith(x.n + ' '))))) {
+    // a name picked already followed by more words closes it, unless another member's longer name still fits
+    // («@سارة م…» while «سارة محمد» is in the circle); right after the pick («@سارة ») it stays shut
+    const pre = (MEN.get(key) || []).filter((x) => q.startsWith(x.n + ' '));
+    const who = m && /\s/.test(q) ? menWho(q) : [];
+    const open = !/\s/.test(q) || (who.length && (!pre.length || (who.some((u) => !pre.some((x) => x.u === u)) && !pre.some((x) => q === x.n + ' '))));
+    if (m && open) {
       const at = caret - q.length - 1;
       if (!PK || PK.key !== key || PK.at !== at) PK = { key, step: 'books', b: '', all: false, q, at, pic: false };
       else PK.q = q;
@@ -526,6 +531,15 @@
      «@n» still in the words is the member's current name, bold lapis, a tap = their profile; older apps print the
      words as they are. */
   const MEN = new Map(); // box key → [{u, n}] picked
+  // «@n» counts only as a word of its own: at the start or after a space or punctuation, and the end, a space or
+  // punctuation after it (a shorter name never lights the start of a longer «@word»); the same rule at send and drawn
+  const BND = /[\s.,!?؟،:؛()[\]«»"'…]/;
+  const menAt = (t, i, n) => t.startsWith('@' + n, i) && (i === 0 || BND.test(t[i - 1])) && (i + 1 + n.length >= t.length || BND.test(t[i + 1 + n.length]));
+  const menHas = (t, n) => {
+    for (let i = t.indexOf('@' + n); i >= 0; i = t.indexOf('@' + n, i + 1)) if (menAt(t, i, n)) return true;
+    return false;
+  };
+  V._menHas = menHas;
   const nameOf = (u) => Array.from(String(D.name(u) || '').trim()).slice(0, 60).join('');
   // members a typed query fits (Arabic folded, spaces ignored), those it starts first; never me
   const menWho = (q) => {
@@ -564,21 +578,22 @@
     const list = MEN.get(key) || [];
     MEN.delete(key);
     const out = [];
-    for (const x of list) if (x.u !== S.me && S.members.has(x.u) && String(text || '').includes('@' + x.n) && !out.some((y) => y.u === x.u)) out.push({ u: x.u, n: x.n });
+    for (const x of list) if (x.u !== S.me && S.members.has(x.u) && menHas(String(text || ''), x.n) && !out.some((y) => y.u === x.u)) out.push({ u: x.u, n: x.n });
     return out.slice(0, 10);
   };
   V.mjMenBack = (key, men) => men && men.length && MEN.set(key, [...men, ...(MEN.get(key) || [])]);
   const menList = (m) => (Array.isArray(m && m.men) ? m.men.filter((x) => x && typeof x.u === 'string' && typeof x.n === 'string' && x.n) : []);
-  // a message that mentions me (sent by someone else)
-  V.mjMenMe = (m) => !!m && m.by !== S.me && menList(m).some((x) => x.u === S.me);
+  // a message that mentions me (sent by someone else) and still does: an edit that took «@me» out of the words drops
+  // its «منشن من …» line (as the drawn mention goes)
+  V.mjMenMe = (m) => !!m && m.by !== S.me && menList(m).some((x) => x.u === S.me && menHas(String(m.text || ''), x.n));
   // the words with each mention drawn (escaped); no mentions: the words escaped, as before
   V.mjText = (m) => {
     const t = String((m && m.text) || '');
-    const men = menList(m).filter((x) => S.members.has(x.u) && t.includes('@' + x.n)).sort((a, b) => b.n.length - a.n.length);
+    const men = menList(m).filter((x) => S.members.has(x.u) && menHas(t, x.n)).sort((a, b) => b.n.length - a.n.length);
     if (!men.length) return esc(t);
     let out = '', i = 0, from = 0;
     while (i < t.length) {
-      const x = t[i] === '@' && (i === 0 || /\s/.test(t[i - 1])) ? men.find((y) => t.startsWith('@' + y.n, i)) : null;
+      const x = t[i] === '@' ? men.find((y) => menAt(t, i, y.n)) : null;
       if (!x) {
         i++;
         continue;

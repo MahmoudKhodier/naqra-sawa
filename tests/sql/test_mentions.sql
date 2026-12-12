@@ -27,7 +27,7 @@ commit;
 -- a message from D, as the app writes it, with the given `men`
 create function t.menmsg(p_id text, p_men jsonb, p_extra jsonb default '{}') returns text language sql as $$
   select format($f$insert into docs (circle_id, col, id, data) values (t.id('cX'), 'msgs', %L, %L::jsonb)$f$, p_id,
-    (jsonb_build_object('by', t.v('D'), 'b', '_c', 'ch', 'gen', 'text', '@سارة شوفي ده', 'at', now(), 're', '', 'react', '{}'::jsonb)
+    (jsonb_build_object('by', t.v('D'), 'b', '_c', 'ch', 'gen', 'text', '@سارة @دينا شوفوا ده', 'at', now(), 're', '', 'react', '{}'::jsonb)
      || case when p_men is null then '{}'::jsonb else jsonb_build_object('men', p_men) end || p_extra)::text);
 $$;
 grant execute on function t.menmsg(text, jsonb, jsonb) to public;
@@ -56,7 +56,24 @@ select t.throws(t.menmsg('bad8', t.men1('G') || t.men1('G')), '42501', 'mention:
 select t.throws(t.menmsg('bad9', (select jsonb_agg(jsonb_build_object('u', t.v('G'), 'n', 'x' || i)) from generate_series(1, 11) i)),
                 '42501', 'mention: … more than 10', 'mention refused%');
 select t.throws(t.menmsg('non1', t.men1('C')), '42501', 'mention: a member of no circle of mine is refused (C is outside cX)', 'mention refused%');
-select t.throws(t.menmsg('self1', t.men1('D', 'أنا')), '42501', 'mention: never myself', 'mention refused%');
+select t.throws(t.menmsg('self1', t.men1('D', 'سارة')), '42501', 'mention: never myself', 'mention refused%');
+-- notes64 fix1: no hidden mentions (each «@n» in the words), lowercase uids only (as msg_mentions and notify compare)
+select t.throws(t.menmsg('hid1', t.men1('G', 'منى')), '42501', 'mention: a name the words don''t hold as «@name» is refused', 'mention refused%');
+select t.throws(t.menmsg('hid2', t.men1('G'), '{"text": "سارة من غير @"}'::jsonb), '42501', 'mention: … the name without its @ too', 'mention refused%');
+commit;
+-- a member whose uid has letters in it (the others' are digits only)
+insert into auth.users (id, email) values ('00000000-0000-4000-8000-00000000abcd', 'hex@test');
+select t.set('HX', '00000000-0000-4000-8000-00000000abcd');
+begin;
+select t.login('HX');
+select t.lives($$select join_circle(t.v('codeX'))$$, 'mention: (setup) a member with letters in the uid joins cX');
+select t.login('D');
+select t.throws(t.menmsg('up1', jsonb_build_array(jsonb_build_object('u', upper(t.v('HX')), 'n', 'سارة'))), '42501',
+                'mention: an uppercase uid is refused', 'mention refused%');
+select t.lives(t.menmsg('up2', jsonb_build_array(jsonb_build_object('u', t.v('HX'), 'n', 'سارة'))), 'mention: … the same uid in lowercase passes');
+-- (gone again: the device_inbox counts below are G's)
+select t.is(t.affected($$update docs set deleted = true where circle_id = t.id('cX') and col = 'msgs' and id = 'up2'$$), 1::bigint,
+            'mention: (setup) that one is deleted again');
 commit;
 
 -- ---------- never changes after ----------
@@ -95,7 +112,7 @@ commit;
 -- ---------- the helper answers only a member of that circle ----------
 begin;
 select t.login('C');
-select t.is(msg_men_ok(t.id('cX'), t.v('C'), t.men1('G')), false, 'mention: msg_men_ok tells an outsider nothing (always false)');
+select t.is(msg_men_ok(t.id('cX'), t.v('C'), t.men1('G'), '@سارة'), false, 'mention: msg_men_ok tells an outsider nothing (always false)');
 commit;
 select t.ok(not has_function_privilege('authenticated', 'public.msg_mentions(jsonb, text)', 'execute'),
             'mention: msg_mentions is the server''s own');
@@ -173,4 +190,15 @@ commit;
 select t.is((select count(*) from t.pushes), 1::bigint, 'mention: one push call: the new message with mentions (no edit, retry or plain message)');
 select t.is((select payload from t.pushes), jsonb_build_object('type', 'mention', 'circle', t.id('cX'), 'msg', 'pu1'),
             'mention: … naming only the circle and the message (notify reads the rest)');
+drop function public.qs_call_notify(jsonb);
+-- a push that fails never takes the message with it
+create function public.qs_call_notify(payload jsonb) returns void language plpgsql security definer as $$
+begin
+  raise exception 'pg_net is down';
+end $$;
+begin;
+select t.login('D');
+select t.lives(t.menmsg('pu3', t.men1('G')), 'mention: a failing push doesn''t stop the message');
+commit;
+select t.is((select count(*) from docs where circle_id = t.id('cX') and col = 'msgs' and id = 'pu3'), 1::bigint, 'mention: … it is there');
 drop function public.qs_call_notify(jsonb);

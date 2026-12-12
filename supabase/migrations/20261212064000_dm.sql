@@ -4,7 +4,8 @@
 --   dm_threads(id, user_a, user_b, created_at, last_at)   one per pair (user_a < user_b), across circles: the history
 --                                                         survives leaving a circle
 --   dm_messages(id, thread_id, seq, sender, body, re, deleted, created_at, updated_at)
---                                                         text only (1–2000 characters); written only through
+--                                                         text only (1–2000 characters, the raw text: padding
+--                                                         counts; not only blanks); written only through
 --                                                         dm_send; a delete (dm_delete) blanks the body for good;
 --                                                         nothing else ever changes (dm_messages_freeze)
 --   dm_state(user_id, thread_id, seen_seq, muted, blocked, updated_at)
@@ -45,8 +46,12 @@ create table if not exists public.dm_messages (
   deleted    boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint dm_messages_body check ((deleted and body = '') or (not deleted and char_length(btrim(body)) between 1 and 2000))
+  constraint dm_messages_body check ((deleted and body = '') or (not deleted and char_length(body) <= 2000 and char_length(btrim(body, E' \t\r\n')) >= 1))
 );
+-- the first version measured only the trimmed text (padding with blanks passed the cap): put the check in its place
+alter table public.dm_messages drop constraint if exists dm_messages_body;
+alter table public.dm_messages add constraint dm_messages_body
+  check ((deleted and body = '') or (not deleted and char_length(body) <= 2000 and char_length(btrim(body, E' \t\r\n')) >= 1));
 create index if not exists dm_messages_thread_seq on public.dm_messages (thread_id, seq);
 create index if not exists dm_messages_sender_at on public.dm_messages (sender, created_at);
 create index if not exists dm_messages_updated on public.dm_messages (thread_id, updated_at);
@@ -155,7 +160,9 @@ begin
 end $$;
 
 -- The thread with p_other (made when there is none and I may send to them; their block doesn't stop it: it stays
--- unseen). An existing thread is always returned (its history), whatever the rules say now.
+-- unseen). An existing thread is always returned (its history), whatever the rules say now. The opener gets a dm_state
+-- row: dm_list shows a thread with no message yet only to whoever opened it (the other person sees it from the first
+-- message on).
 create or replace function public.dm_open(p_other uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -171,6 +178,7 @@ begin
   end if;
   select * into v_row from public.dm_threads where user_a = least(v_me, p_other) and user_b = greatest(v_me, p_other);
   if found then
+    insert into public.dm_state (user_id, thread_id) values (v_me, v_row.id) on conflict (user_id, thread_id) do nothing;
     return to_jsonb(v_row);
   end if;
   v_why := public.dm_why(v_me, p_other);
@@ -180,11 +188,14 @@ begin
   insert into public.dm_threads (user_a, user_b) values (least(v_me, p_other), greatest(v_me, p_other))
   on conflict (user_a, user_b) do nothing;
   select * into v_row from public.dm_threads where user_a = least(v_me, p_other) and user_b = greatest(v_me, p_other);
+  insert into public.dm_state (user_id, thread_id) values (v_me, v_row.id) on conflict (user_id, thread_id) do nothing;
   return to_jsonb(v_row);
 end $$;
 
--- Send: as me, into a thread of mine, when dm_why allows it; 30 a minute. p_id makes a retry safe (a message of mine
--- with that id already in that thread is returned as it is). p_re is kept only when it is a message of this thread.
+-- Send: as me, into a thread of mine, when dm_why allows it; 30 a minute (serialized per sender: two sends into two
+-- threads at once can't both count 29). p_id makes a retry safe (a message of mine with that id already in that
+-- thread is returned as it is). p_re is kept only when it is a message of this thread. The body is checked raw (≤ 2000
+-- with its padding) and must hold more than blanks.
 create or replace function public.dm_send(p_thread uuid, p_body text, p_re uuid default null, p_id uuid default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -193,11 +204,14 @@ declare
   v_other uuid;
   v_why   text;
   v_row   public.dm_messages;
-  v_now   timestamptz := clock_timestamp();
+  v_now   timestamptz;
 begin
   if v_me is null then
     raise exception 'not authenticated' using errcode = '42501';
   end if;
+  -- one send of mine at a time (the rate count below), across all my threads; a retry waits for its first try
+  perform pg_advisory_xact_lock(hashtext('dm-rate:' || v_me::text));
+  v_now := clock_timestamp();
   if p_id is not null then
     select * into v_row from public.dm_messages where id = p_id;
     if found then
@@ -211,7 +225,7 @@ begin
   if not found or (v_t.user_a <> v_me and v_t.user_b <> v_me) then
     raise exception 'dm not found' using errcode = '42501';
   end if;
-  if p_body is null or char_length(btrim(p_body)) not between 1 and 2000 then
+  if p_body is null or char_length(p_body) > 2000 or char_length(btrim(p_body, E' \t\r\n')) < 1 then
     raise exception 'dm body' using errcode = '22023';
   end if;
   v_other := case when v_t.user_a = v_me then v_t.user_b else v_t.user_a end;
@@ -284,7 +298,8 @@ begin
 end $$;
 
 -- My threads, newest first: [{id, other, nick?, last_at, last: {id, seq, sender, body, deleted, created_at}?, unread,
--- seen_seq, muted, blocked, why}] (why: as dm_can's; the other person's block is never told)
+-- seen_seq, muted, blocked, why}] (why: as dm_can's; the other person's block is never told). A thread with no
+-- message yet only for whoever opened it (my dm_state row): opening the screen and backing out tells the other nothing.
 create or replace function public.dm_list()
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -316,18 +331,24 @@ begin
              ) as j
         from public.dm_threads t
         left join public.dm_state s on s.user_id = v_me and s.thread_id = t.id
-       where t.user_a = v_me or t.user_b = v_me
+       where (t.user_a = v_me or t.user_b = v_me)
+         and (s.user_id is not null or exists (select 1 from public.dm_messages m where m.thread_id = t.id))
     ) x;
   return v_out;
 end $$;
 
--- Web push for a new message (supabase/setup/push.sql installs qs_call_notify; without it, nothing is sent)
+-- Web push for a new message (supabase/setup/push.sql installs qs_call_notify; without it, nothing is sent). A push
+-- that fails (pg_net, the vault) never takes the message with it: logged and swallowed.
 create or replace function public.dm_notify()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if to_regprocedure('public.qs_call_notify(jsonb)') is not null then
-    execute 'select public.qs_call_notify($1)'
-      using jsonb_build_object('type', 'dm', 'thread', new.thread_id, 'message', new.id);
+    begin
+      execute 'select public.qs_call_notify($1)'
+        using jsonb_build_object('type', 'dm', 'thread', new.thread_id, 'message', new.id);
+    exception when others then
+      raise warning 'dm push failed: %', sqlerrm;
+    end;
   end if;
   return null;
 end $$;

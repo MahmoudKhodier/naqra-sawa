@@ -305,6 +305,52 @@ const BOX = `[data-send][data-key="${KEY}"]`;
       assert(ch === '42501', 'changed: ' + ch);
     });
 
+    await step('notes64 fix1: «@name» counts only as a word of its own (drawn and sent alike); the server wants it in the words', async () => {
+      const r = await a.evaluate((u) => {
+        const V = window.A.V;
+        const drawn = (text, n) => (V.mjText({ by: 'x', text, men: [{ u, n }] }).match(/class="mj-men/g) || []).length;
+        return {
+          glued: drawn('@سارةمحمد هنا', 'سارة'), // a shorter name never lights the start of a longer «@word»
+          longer: drawn('@سارة أحمدي هنا', 'سارة أحمد'),
+          punct: drawn('(@سارة أحمد)، تمام', 'سارة أحمد'),
+          end: drawn('شوفي يا @سارة أحمد', 'سارة أحمد'),
+          inword: drawn('كلام@سارة أحمد', 'سارة أحمد'),
+          has: [V._menHas('@سارة أحمد؟', 'سارة أحمد'), V._menHas('@سارة أحمدx', 'سارة أحمد'), V._menHas('x@سارة أحمد', 'سارة أحمد')],
+        };
+      }, sara);
+      assert(r.glued === 0 && r.longer === 0 && r.inword === 0, 'lit inside a longer word: ' + JSON.stringify(r));
+      assert(r.punct === 1 && r.end === 1, 'missed with punctuation / at the end: ' + JSON.stringify(r));
+      assert(JSON.stringify(r.has) === '[true,false,false]', 'menHas: ' + JSON.stringify(r.has));
+      const hidden = await a.evaluate(async ([cid, u]) => {
+        const res = await window.A.P.sb().from('docs').insert({ circle_id: cid, col: 'msgs', id: 'hidden1', data: { by: window.A.S.me, b: '_c', ch: 'gen', text: 'كلام عادي', at: new Date().toISOString(), re: '', react: {}, men: [{ u, n: 'سارة أحمد' }] } });
+        return res.error && res.error.code;
+      }, [cid, sara]);
+      assert(hidden === '42501', 'a hidden mention went in: ' + hidden);
+    });
+
+    await step('notes64 fix1: a short name picked already doesn\'t close the picker for a longer name that starts with it', async () => {
+      const sara2 = '00000000-0000-4000-8000-0000000a6502';
+      await sql(`insert into auth.users (id, email) values ($1, 'm64d@test.local') on conflict do nothing`, [sara2]);
+      await sql(`insert into public.profiles (user_id, data) values ($1, '{"nick": "سارة"}') on conflict (user_id) do update set data = excluded.data`, [sara2]);
+      await sql(`insert into public.circle_members (circle_id, user_id, role) values ($1, $2, 'member') on conflict do nothing`, [cid, sara2]);
+      await until(a, 'four members', () => window.A.S.members.size === 4);
+      await majlis(a);
+      await a.fill(`${BOX} textarea`, '');
+      await a.click(`${BOX} textarea`);
+      await a.keyboard.type('@سارة');
+      await a.waitForSelector(`.mj-pk .mj-pk-u[data-u="${sara2}"]`);
+      await a.click(`.mj-pk .mj-pk-u[data-u="${sara2}"]`);
+      await T(200);
+      assert((await box(a)) === '@سارة ', 'the box: «' + (await box(a)) + '»');
+      assert(!(await picker(a)), 'the picker stayed open right after the pick');
+      await a.keyboard.type('و @سارة أ');
+      await T(200);
+      const pk = await picker(a);
+      assert(pk && pk.faces.includes(sara), 'the longer name\'s picker closed: ' + JSON.stringify(pk));
+      await a.keyboard.press('Escape');
+      await a.fill(`${BOX} textarea`, '');
+    });
+
     await step('No console errors', async () => {
       const errs = [...(a.__errors || []), ...(b.__errors || [])].filter((e) => !/favicon|fonts|404|42501|403|Forbidden/.test(e));
       assert(!errs.length, errs.slice(0, 4).join('\n'));

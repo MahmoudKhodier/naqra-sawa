@@ -59,7 +59,13 @@ select t.is((select count(*) from dm_messages where thread_id = t.id('tBC')), 2:
 select t.throws($$select dm_send(t.id('tBC'), '')$$, '22023', 'dm: an empty message is refused', 'dm body');
 select t.throws($$select dm_send(t.id('tBC'), repeat('ا', 2001))$$, '22023', 'dm: over 2000 characters is refused', 'dm body');
 select t.lives($$select dm_send(t.id('tBC'), repeat('ا', 2000))$$, 'dm: 2000 characters pass');
+-- notes64 fix1: the cap is on the raw text (padding counts), and blanks alone are no message
+select t.throws($$select dm_send(t.id('tBC'), 'x' || repeat(' ', 2500))$$, '22023', 'dm: one letter padded past 2000 is refused', 'dm body');
+select t.throws($$select dm_send(t.id('tBC'), 'x' || repeat(E'\n', 2000))$$, '22023', 'dm: … padded with new lines too', 'dm body');
+select t.throws($$select dm_send(t.id('tBC'), E' \n\t\n ')$$, '22023', 'dm: blanks and new lines only are refused', 'dm body');
 commit;
+select t.throws($$insert into public.dm_messages (thread_id, sender, body) values (t.id('tBC'), t.id('MB'), 'x' || repeat(' ', 2500))$$,
+                '23514', 'dm: the table''s own check refuses a padded body, whoever writes', '%dm_messages_body%');
 begin;
 select t.login('MC');
 select t.is((dm_open(t.id('MB')) ->> 'id'), t.v('tBC'), 'dm: MC opening it finds the same thread');
@@ -205,6 +211,28 @@ select t.throws($$select dm_open(t.id('MB'))$$, '42501', 'dm: no thread with som
 select t.is(dm_can(t.id('MB')) ->> 'why', 'apart', 'dm: dm_can says so');
 select t.throws($$select dm_open(t.id('MX'))$$, '22023', 'dm: no thread with myself', 'dm self');
 commit;
+
+-- ---------- notes64 fix1: a thread opened with nothing sent shows only to whoever opened it ----------
+-- (MO opens a thread with MB; MB writes the first message. MO sends nothing here: the rate check in run.sh counts MO's
+-- minute; MA's is counted by the rate step below.)
+begin;
+select t.login('MO');
+select t.set('tOA', (dm_open(t.id('MB')) ->> 'id'));
+select t.ok(exists (select 1 from jsonb_array_elements(dm_list()) j where j ->> 'id' = t.v('tOA')), 'dm: the opener sees the empty thread');
+select t.login('MB');
+select t.ok(not exists (select 1 from jsonb_array_elements(dm_list()) j where j ->> 'id' = t.v('tOA')), 'dm: … the other person doesn''t');
+commit;
+-- a push that fails never takes the message with it (a stand-in qs_call_notify that raises)
+create function public.qs_call_notify(payload jsonb) returns void language plpgsql security definer as $$
+begin
+  raise exception 'pg_net is down';
+end $$;
+begin;
+select t.login('MB');
+select t.lives($$select dm_send(t.id('tOA'), 'أهلا')$$, 'dm: a failing push doesn''t stop the message');
+select t.ok(exists (select 1 from jsonb_array_elements(dm_list()) j where j ->> 'id' = t.v('tOA')), 'dm: from the first message on, the other person sees it');
+commit;
+drop function public.qs_call_notify(jsonb);
 
 -- ---------- a quote from another thread is dropped ----------
 begin;

@@ -115,7 +115,9 @@
   };
   const byId = (box, id) => box.list.findIndex((m) => m.id === id);
   const sortBox = (box) => box.list.sort((a, b) => (a.pending ? Infinity : +a.seq) - (b.pending ? Infinity : +b.seq) || String(a.created_at).localeCompare(String(b.created_at)));
-  // a row from the server (a send's answer, realtime, a catch-up): into its thread's list and its last line
+  // a row from the server (a send's answer, realtime, a catch-up): into its thread's list and its last line.
+  // live: 'new' = a realtime row I hadn't seen (counts as unread), 'rt' = a realtime change of one I had; anything else
+  // (a catch-up, a send's or a delete's answer) never moves the count: dm_list worked it out already
   const merge = (row, live) => {
     if (!row || !row.id || !row.thread_id) return;
     const t = T.get(row.thread_id);
@@ -140,8 +142,8 @@
       t.at = row.created_at;
     }
     if (row.sender !== me() && +row.seq > t.seen) {
-      if (live && fresh && !row.deleted && (!box || byId(box, row.id) >= 0)) t.unread++;
-      else if (row.deleted && !wasDel) t.unread = Math.max(0, t.unread - 1);
+      if (live === 'new' && fresh && !row.deleted && (!box || byId(box, row.id) >= 0)) t.unread++;
+      else if (live && row.deleted && !wasDel) t.unread = Math.max(0, t.unread - 1);
     }
     if (row.sender === me() && +row.seq > t.seen) t.seen = +row.seq; // the server marks my own as read
     save();
@@ -154,7 +156,9 @@
       const t = T.get(ev.row.thread_id);
       const box = M.get(ev.row.thread_id);
       const known = (box && byId(box, ev.row.id) >= 0) || (t && t.last && t.last.id === ev.row.id);
-      merge(ev.row, ev.type === 'INSERT' || !known);
+      // at the bottom of this open thread before the redraw: the new one scrolls into view and is read (V.after)
+      if (ev.type === 'INSERT' && atEnd(ev.row.thread_id)) pin = ev.row.thread_id;
+      merge(ev.row, ev.type === 'INSERT' || !known ? 'new' : 'rt');
     } else if (ev.table === 'dm_threads') {
       if (!T.has(ev.row.id)) refreshSoon();
     } else if (ev.table === 'dm_state') {
@@ -174,14 +178,29 @@
     }
     redraw();
   };
+  // every change since the newest one held, page after page (by updated_at, then id; a page starts at the last time
+  // seen, so rows sharing it are read again and skipped), never only the first 500
   const catchUp = async () => {
     await refresh();
     for (const [id, box] of M) {
       if (!box.loaded) continue;
-      const at = box.list.filter((m) => !m.pending).reduce((a, m) => (m.updated_at > a ? m.updated_at : a), '');
+      let at = box.list.filter((m) => !m.pending).reduce((a, m) => (m.updated_at > a ? m.updated_at : a), '');
       if (!at) continue;
+      const had = new Set();
       try {
-        for (const r of await P.dm.since(id, at)) merge(r, false);
+        for (let i = 0; i < 100; i++) {
+          const rows = await P.dm.since(id, at);
+          let fresh = 0;
+          for (const r of rows) {
+            const k = r.id + '|' + r.updated_at;
+            if (had.has(k)) continue;
+            had.add(k);
+            fresh++;
+            merge(r, false);
+          }
+          if (rows.length < P.dm.SINCE || !fresh) break;
+          at = rows[rows.length - 1].updated_at;
+        }
       } catch (e) {}
     }
     redraw();
@@ -261,8 +280,8 @@
     try {
       const row = await P.dm.open(uid);
       if (!row || !row.id) return;
+      // a thread that was there already (another phone, before the list came) has its history: the screen loads it
       T.set(row.id, { id: row.id, other: uid, nick: '', last: null, unread: 0, seen: 0, muted: false, blocked: false, why: null, at: row.last_at || '' });
-      M.set(row.id, { list: [], more: false, loaded: true });
       DM.open(row.id);
       refreshSoon();
     } catch (e) {
@@ -328,9 +347,9 @@
   function listHtml() {
     const rows = [...T.values()].sort((a, b) => String(b.at).localeCompare(String(a.at)));
     const note = myOff()
-      ? `<p class="dm-note">${icon('lock')}<span>${L('إنت قافل الرسايل الخاصة', 'Your private messages are off', 'رسائلك الخاصة مغلقة')}</span><button type="button" class="lnk" data-act="dm-settings">${L('افتحها', 'Turn on', 'افتحها')}</button></p>`
+      ? `<p class="dm-note card sect">${icon('lock')}<span>${L('إنت قافل الرسايل الخاصة', 'Your private messages are off', 'رسائلك الخاصة مغلقة')}</span><button type="button" class="lnk" data-act="dm-settings">${L('افتحها', 'Turn on', 'افتحها')}</button></p>`
       : circleOff()
-      ? `<p class="dm-note">${icon('lock')}<span>${L('الرسايل الخاصة مقفولة في الحلقة دي', 'Private messages are off in this circle', 'الرسائل الخاصة مغلقة في هذه الحلقة')}</span></p>`
+      ? `<p class="dm-note card sect">${icon('lock')}<span>${L('الرسايل الخاصة مقفولة في الحلقة دي', 'Private messages are off in this circle', 'الرسائل الخاصة مغلقة في هذه الحلقة')}</span></p>`
       : '';
     const body = rows.length
       ? `<div class="dm-rows">${rows
@@ -341,10 +360,11 @@
           })
           .join('')}</div>`
       : st.ready || st.err
-      ? `<p class="dm-empty">${icon('lock')}<span>${L('الرسايل دي بينك وبينه بس، والمشرفين مايشوفوهاش.', 'Only the two of you see these — the admins don’t.', 'هذه الرسائل بينكما فقط، ولا يراها المشرفون.')}</span></p>`
-      : `<p class="dm-empty muted">${L('ثانية…', 'One moment…', 'لحظة…')}</p>`;
+      ? `<p class="dm-empty card sect">${icon('lock')}<span>${L('الرسايل دي بينكم إنتوا الاتنين بس، والمشرفين مايشوفوهاش.', 'Only the two of you see these — the admins don’t.', 'هذه الرسائل بينكما فقط، ولا يراها المشرفون.')}</span></p>`
+      : `<p class="dm-empty card sect muted">${L('ثانية…', 'One moment…', 'لحظة…')}</p>`;
     const canNew = !myOff() && !circleOff();
-    return `<section class="card sect dm-list">${note}${body}</section>${canNew ? `<div class="dm-new-w"><button type="button" class="btn ghost dm-new" data-act="dm-new">${icon('plus')}${L('رسالة جديدة', 'New message', 'رسالة جديدة')}</button></div>` : ''}`;
+    // each person an edged tile with the lip (the owner's taste: tappable rows are objects, not hairline rows)
+    return `<section class="dm-list">${note}${body}</section>${canNew ? `<div class="dm-new-w"><button type="button" class="btn ghost dm-new" data-act="dm-new">${icon('plus')}${L('رسالة جديدة', 'New message', 'رسالة جديدة')}</button></div>` : ''}`;
   }
   V.actions['dm-open'] = (a) => DM.open(a.dataset.t);
   V.actions['dm-settings'] = () => V.go('settings', { g: 'notifications' });
@@ -397,9 +417,10 @@
     const nm = nameOf(t);
     const member = S.members.has(t.other);
     const who = `${avatarOf(t.other, 'sm')}<b><bdi>${esc(nm)}</bdi></b>`;
-    // the «جديد» line: taken once when the thread opens (the first unread from the other person)
-    if (!MARK.has(t.id) && box.loaded) {
-      const first = t.unread ? box.list.find((m) => m.sender !== me() && !m.deleted && +m.seq > t.seen) : null;
+    // the «جديد» line: taken once when the thread opens (the first unread from the other person), never from a cached
+    // list still waiting for the server's (it has no new ones yet)
+    if (!MARK.has(t.id) && box.loaded && !box.stale) {
+      const first = box.list.find((m) => m.sender !== me() && !m.deleted && !m.pending && +m.seq > t.seen);
       MARK.set(t.id, first ? first.id : '');
     }
     const mark = MARK.get(t.id) || '';
@@ -429,7 +450,7 @@
         <div class="bub">${cont ? (m.deleted ? '' : more) : `<header${mine ? ' class="me-h"' : ''}>${time}${m.deleted ? '' : more}</header>`}
           ${m.deleted
             ? `<p class="dm-gone">${icon('trash')}<span>${L('اتمسحت', 'Deleted', 'حُذفت')}</span></p>`
-            : `${re ? `<button type="button" class="re" dir="auto" data-act="dm-jump" data-mid="${esc(re.id)}"><b>${esc(re.sender === me() ? L('إنت', 'You', 'أنت') : nm)}</b> ${esc(quote(re))}</button>` : ''}<p dir="auto">${esc(m.body)}</p>`}
+            : `${re ? `<button type="button" class="re" dir="auto" data-act="dm-jump" data-mid="${esc(re.id)}"><b><bdi>${esc(re.sender === me() ? L('إنت', 'You', 'أنت') : nm)}</bdi></b> ${esc(quote(re))}</button>` : ''}<p dir="auto">${esc(m.body)}</p>`}
         </div></div>`);
     }
     const replyTo = REPLY.has(t.id) ? ids.get(REPLY.get(t.id)) : null;
@@ -437,14 +458,14 @@
     const older = box.more ? `<div class="dm-older-w"><button type="button" class="btn ghost sm dm-older" data-act="dm-older" data-t="${esc(t.id)}">${L('رسايل أقدم', 'Older messages', 'رسائل أقدم')}</button></div>` : '';
     const empty = !rows.length
       ? box.loaded
-        ? `<div class="empty sm"><span class="th-eic">${icon('lock')}</span><p>${L('الرسايل دي بينك وبينه بس، والمشرفين مايشوفوهاش.', 'Only the two of you see these — the admins don’t.', 'هذه الرسائل بينكما فقط، ولا يراها المشرفون.')}</p></div>`
+        ? `<div class="empty sm"><span class="th-eic">${icon('lock')}</span><p>${L('الرسايل دي بينكم إنتوا الاتنين بس، والمشرفين مايشوفوهاش.', 'Only the two of you see these — the admins don’t.', 'هذه الرسائل بينكما فقط، ولا يراها المشرفون.')}</p></div>`
         : `<div class="empty sm"><p class="muted">${box.err ? L('محتاج إنترنت', 'You need a connection', 'تحتاج إلى اتصال') : L('ثانية…', 'One moment…', 'لحظة…')}</p></div>`
       : '';
     const composer = closed
       ? closed
       : `<form class="composer dm-comp" data-dm-send data-t="${esc(t.id)}">
-        ${replyTo ? `<div class="replying">${icon('chat')}<span dir="auto">${L('رد على', 'Replying to', 'ردًا على')} <b>${esc(replyTo.sender === me() ? L('رسالتك', 'your message', 'رسالتك') : nm)}</b>: ${esc(quote(replyTo).slice(0, 60))}</span><button type="button" class="ib sm" data-act="dm-unreply" data-t="${esc(t.id)}" aria-label="${L('إلغاء', 'Cancel')}">${icon('close')}</button></div>` : ''}
-        <textarea id="in-dm-${esc(t.id)}" rows="1" dir="auto" maxlength="${MAX}" placeholder="${esc(L(`رسالة لـ${bdi(nm)}…`, `Message ${bdi(nm)}…`, `رسالة إلى ${bdi(nm)}…`))}"></textarea>
+        ${replyTo ? `<div class="replying">${icon('chat')}<span dir="auto">${L('رد على', 'Replying to', 'ردًا على')} <b><bdi>${esc(replyTo.sender === me() ? L('رسالتك', 'your message', 'رسالتك') : nm)}</bdi></b>: ${esc(quote(replyTo).slice(0, 60))}</span><button type="button" class="ib sm" data-act="dm-unreply" data-t="${esc(t.id)}" aria-label="${L('إلغاء', 'Cancel')}">${icon('close')}</button></div>` : ''}
+        <textarea id="in-dm-${esc(t.id)}" rows="1" dir="auto" maxlength="${MAX}" placeholder="${esc(L(`رسالة لـ⁨${nm}⁩…`, `Message ⁨${nm}⁩…`, `رسالة إلى ⁨${nm}⁩…`))}"></textarea>
         <button class="btn icon-only" aria-label="${L('ابعت', 'Send', 'أرسل')}">${icon('send', 'flip-rtl')}</button></form>`;
     return `<div class="dm-page">
       <header class="dm-top">${back}${member ? `<button type="button" class="dm-who" data-act="dm-profile" data-uid="${esc(t.other)}">${who}</button>` : `<span class="dm-who">${who}</span>`}<button type="button" class="ib round dm-more" data-act="dm-more" data-t="${esc(t.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button></header>
@@ -491,7 +512,7 @@
     if (!m.deleted && m.body) items.push({ ic: 'copy', t: L('انسخ', 'Copy', 'انسخ'), fn: () => navigator.clipboard && navigator.clipboard.writeText(m.body).then(() => U.toast(L('اتنسخت', 'Copied', 'نُسخت')), () => {}) });
     if (m.sender === me() && !m.deleted)
       items.push({ ic: 'trash', danger: true, cls: 'dm-del-b', t: L('امسحها', 'Delete', 'احذفها'), fn: async () => {
-        if (!(await V.confirm(L('هتتمسح عندك وعنده.', 'It goes for both of you.', 'ستُحذف عندك وعنده.'), L('امسحها', 'Delete', 'احذفها'), true))) return;
+        if (!(await V.confirm(L('هتتمسح عند الاتنين.', 'It goes for both of you.', 'ستُحذف لدى الطرفين.'), L('امسحها', 'Delete', 'احذفها'), true))) return;
         try {
           merge(await P.dm.del(m.id), false);
           redraw();
@@ -533,22 +554,29 @@
       { ic: 'hand', cls: 'dm-block', danger: !t.blocked, t: t.blocked ? L(`شيل المنع عن ${nm}`, `Unblock ${nm}`, `ألغِ منع ${nm}`) : L(`امنع ${nm}`, `Block ${nm}`, `امنع ${nm}`), fn: () => V.actions['dm-block']({ dataset: { t: t.id, on: t.blocked ? '' : '1' } }) },
     ]);
   };
-  // sending: shown at once («بتتبعت…»), the server's row takes its place; a failure puts the words back in the box
+  // sending: shown at once («بتتبعت…»), the server's row takes its place; a failure puts the words back in the box.
+  // Words sent again after a failure keep the first try's id (UNSENT): if that try went in and only its answer got
+  // lost, dm_send hands back the same message instead of a second one
+  const UNSENT = new Map(); // thread id → {id, body}
   document.addEventListener('submit', async (e) => {
     const f = e.target.closest && e.target.closest('[data-dm-send]');
     if (!f) return;
     e.preventDefault();
     const id = f.dataset.t;
     const t = T.get(id);
+    const t0 = t;
     const ta = f.querySelector('textarea');
     const text = ta.value.trim();
     if (!t || !text) return;
     if (text.length > MAX) return U.toast(L(`الرسالة أطول من ${L.num(MAX)} حرف`, `Longer than ${MAX} characters`, `الرسالة أطول من ${L.num(MAX)} حرف`), 'warn');
     ta.value = '';
-    ta.style.height = '';
+    if (V.growTa) V.growTa(ta);
+    else ta.style.height = '';
     const re = REPLY.get(id) || null;
     REPLY.delete(id);
-    const mid = uuid();
+    const un = UNSENT.get(id);
+    const mid = un && un.body === text ? un.id : uuid();
+    UNSENT.delete(id);
     let box = M.get(id);
     if (!box) M.set(id, (box = { list: [], more: false, loaded: true }));
     const pend = { id: mid, thread_id: id, seq: 0, sender: me(), body: text, re, deleted: false, created_at: U.nowIso(), updated_at: U.nowIso(), pending: true };
@@ -563,8 +591,13 @@
       merge(await P.dm.send(id, text, re, mid), false);
       redraw();
     } catch (err) {
+      const t = T.get(id) || t0; // refresh() may have put new objects in T meanwhile
+      box = M.get(id) || box;
       const i = byId(box, mid);
-      if (i >= 0 && box.list[i].pending) box.list.splice(i, 1);
+      // a live event already brought it in: it went, whatever the answer said
+      if (i >= 0 && !box.list[i].pending) return redraw();
+      UNSENT.set(id, { id: mid, body: text });
+      if (i >= 0) box.list.splice(i, 1);
       if (t.last && t.last.id === mid) {
         const prev = box.list.filter((m) => !m.pending).pop() || null;
         t.last = prev;
@@ -577,6 +610,7 @@
       const ta2 = document.getElementById('in-dm-' + id);
       if (ta2 && V.restoreText) V.restoreText(ta2, text);
       else if (ta2 && !ta2.value) ta2.value = text;
+      if (ta2 && V.growTa) V.growTa(ta2);
     }
   });
   document.addEventListener('keydown', (e) => {
@@ -587,51 +621,58 @@
   });
 
   /* read up to the bottom of an open thread: marked on the server (all my phones), counts drawn again */
-  let markT = 0;
+  const markT = new Map(); // thread id → its timer (reading a second thread never drops the first one's mark)
   const readIfEnd = (el) => {
     const id = el.id.slice(4);
     const t = T.get(id);
     const box = M.get(id);
-    if (!t || !box || !box.loaded || document.hidden) return;
+    if (!t || !box || !box.loaded || box.stale || document.hidden) return;
     if (el.scrollTop + el.clientHeight < el.scrollHeight - 30) return;
     const last = box.list.filter((m) => !m.pending).pop();
     if (!last || (+last.seq <= t.seen && !t.unread)) return;
     t.seen = Math.max(t.seen, +last.seq);
     t.unread = 0;
     save();
-    clearTimeout(markT);
-    markT = setTimeout(() => {
+    clearTimeout(markT.get(id));
+    markT.set(id, setTimeout(() => {
+      markT.delete(id);
       P.dm.mark(id, { seen: t.seen }).catch(() => {});
       V.render();
-    }, 250);
+    }, 250));
   };
   document.addEventListener('scroll', (e) => e.target.id && String(e.target.id).startsWith('dmm-') && readIfEnd(e.target), true);
-  // the list takes the room down to the tab bar, the box in view (as the circle's chat, fitChat in v-circle.js)
-  const fit = () => {
+  // the list takes the room down to the tab bar, the box in view: the circle's chat's own fit (V.fitList, v-circle.js:
+  // what the screen shows with the keyboard open, a lower floor while it is up), again when the screen changes size
+  const fit = (end) => {
     const m = document.querySelector('.dm-chat .msgs');
-    if (!m) return;
-    const nav = document.getElementById('nav');
-    const nr = nav && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect() : null;
-    const bottom = nr && nr.top > innerHeight / 2 ? nr.top : innerHeight;
-    const foot = m.parentElement.querySelector('.composer, .dm-closed');
-    const card = m.closest('.card');
-    const cs = card ? getComputedStyle(card) : null;
-    const pad = cs ? parseFloat(cs.paddingBottom) + parseFloat(cs.borderBottomWidth) + (parseFloat(cs.getPropertyValue('--chat-gap')) || 15) : 26;
-    const h = Math.round(bottom - m.getBoundingClientRect().top - (foot ? foot.offsetHeight + (parseFloat(getComputedStyle(foot).marginTop) || 0) : 0) - pad);
-    const atEnd = m.scrollTop + m.clientHeight >= m.scrollHeight - 4;
-    m.style.maxHeight = Math.max(180, h) + 'px';
-    if (atEnd) m.scrollTop = m.scrollHeight;
+    if (m && V.fitList) V.fitList(m, end);
   };
+  addEventListener('resize', () => fit());
+  if (window.visualViewport) visualViewport.addEventListener('resize', () => fit());
+  // is the open thread's list at its end now (before a redraw adds to it)?
+  let pin = '';
+  function atEnd(id) {
+    const m = document.getElementById('dmm-' + id);
+    return !!m && m.scrollTop + m.clientHeight >= m.scrollHeight - 30;
+  }
   (V.after = V.after || []).push((root) => {
     if (!st.on && avail() && S.phase === 'ready') setTimeout(boot, 0);
     const m = root && root.querySelector && root.querySelector('.dm-chat .msgs');
     if (!m) return;
+    const id = m.id.slice(4);
+    const box = M.get(id);
     fit();
-    if (!m.dataset.dmInit && M.get(m.id.slice(4)) && M.get(m.id.slice(4)).loaded) {
-      m.dataset.dmInit = '1';
+    // the first scroll, once per thread shown (a data-rt-* attribute: the morph keeps it on this list, a thread opened
+    // again draws a new one); a cached list waiting for the server's sits at its end without counting as opened
+    if (!m.hasAttribute('data-rt-init') && box && box.loaded && !box.stale) {
+      m.setAttribute('data-rt-init', '');
       const nl = m.querySelector('.new-line');
       m.scrollTop = nl ? Math.min(m.scrollHeight, nl.offsetTop - 8) : m.scrollHeight;
-    }
+    } else if (!m.hasAttribute('data-rt-init') && box && box.stale && !m._dmStale) {
+      m._dmStale = 1;
+      m.scrollTop = m.scrollHeight;
+    } else if (pin === id) m.scrollTop = m.scrollHeight;
+    pin = '';
     readIfEnd(m);
   });
   // a back pill on the screen after a thread (a profile opened from it) says «‹ خاص»
@@ -661,7 +702,7 @@
       for (const t of T.values()) {
         if (!counts(t) || !t.unread || !t.last || t.last.sender === me()) continue;
         const nm = `<b><bdi>${esc(nameOf(t))}</bdi></b>`;
-        out.push({ t: t.last.created_at, kind: 'dm', who: t.other, ic: 'lock', line: () => L(`رسالة خاصة من ${nm}`, `Private message from ${nm}`, `رسالة خاصة من ${nm}`), go: () => DM.open(t.id) });
+        out.push({ t: t.last.created_at, kind: 'dm', who: t.other, av: avatarOf(t.other, 'md'), ic: 'lock', line: () => L(`رسالة خاصة من ${nm}`, `Private message from ${nm}`, `رسالة خاصة من ${nm}`), go: () => DM.open(t.id) });
         add = true;
       }
       if (add) out.sort((a, b) => String(b.t).localeCompare(String(a.t)));
@@ -696,6 +737,16 @@
     if (!!next.dmOff !== circleOff()) refreshSoon();
   };
 
+  /* the circle's switch, mine and the other person's, as they change: the list and an open thread follow (the
+     server's why comes again with dm_list) */
+  let offSig = null;
+  D.onChange(() => {
+    if (!avail() || !st.on) return;
+    const sig = [circleOff(), myOff(), ...[...T.values()].map((t) => t.other + ':' + !!(S.members.get(t.other) || {}).dmOff)].join('|');
+    if (offSig !== null && sig !== offSig) refreshSoon();
+    offSig = sig;
+  });
+
   /* ---------- the Android line's tap (reminders.js IN.launch) ---------- */
   DM.launch = (thread) => {
     if (A.R && A.R.isOpen && A.R.isOpen()) A.R.close();
@@ -704,5 +755,5 @@
   };
 
   // tests
-  DM._t = { T, M, st, refresh, catchUp };
+  DM._t = { T, M, st, refresh, catchUp, onRt };
 })();

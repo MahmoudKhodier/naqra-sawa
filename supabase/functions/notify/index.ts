@@ -5,7 +5,9 @@
 //  - {type: "dm", thread, message} (called by a trigger on a new private message) → «رسالة خاصة من ⁨الاسم⁩» to the
 //                      other person, never the words; skipped when they muted or blocked that thread or turned theirs off.
 //  - {type: "mention", circle, msg} (notes64 M; trigger docs_notify_mention, 20261212070000_mentions.sql, once when the
-//                      message goes in) → «منشن من ⁨الاسم⁩ في المجلس» to each member it mentions; never the words.
+//                      message goes in) → «منشن من ⁨الاسم⁩ في المجلس» to each member it mentions; never the words;
+//                      none to someone who blocked the sender in «خاص», none past 5 an hour from one sender to one target
+//                      (the «الجديد ليك» line still shows), none from a chapter's old `hd-` channel.
 // Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:…), NOTIFY_SECRET.
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided automatically.
 // Deploy with JWT verification off; requests must carry the x-notify-secret header instead.
@@ -126,19 +128,37 @@ async function dm(body: { thread?: string; message?: string }) {
 // notes64 M: the message is read here (nothing from the trigger's caller is trusted): its sender and every target must
 // still be members of the circle; never the sender; at most 10; the words never go (the server can't tell how far the
 // reader has got, «من غير حرق»). A tap opens that message (./?mj=<id>&c=<circle>, majlis.js).
+const MENTION_CAP = 5; // pushes an hour from one sender to one target
+async function mentionMuted(circle: string, msg: string, from: string, to: string) {
+  // blocked the sender in «خاص» (dm_state of the target's side of their thread)
+  const [a, b] = from < to ? [from, to] : [to, from];
+  const { data: th } = await sb.from("dm_threads").select("id").eq("user_a", a).eq("user_b", b).maybeSingle();
+  if (th) {
+    const { data: st } = await sb.from("dm_state").select("blocked").eq("user_id", to).eq("thread_id", th.id).maybeSingle();
+    if (st?.blocked) return true;
+  }
+  // the sender's other messages of the last hour that mention this target (this one left out)
+  const since = new Date(Date.now() - 3600e3).toISOString();
+  const { count } = await sb.from("docs").select("id", { count: "exact", head: true })
+    .eq("circle_id", circle).eq("col", "msgs").eq("deleted", false).neq("id", msg)
+    .gte("updated_at", since).contains("data", { by: from, men: [{ u: to }] });
+  return (count ?? 0) >= MENTION_CAP;
+}
 async function mention(body: { circle?: string; msg?: string }) {
   if (!body.circle || !body.msg) return 0;
   const { data: doc } = await sb.from("docs").select("data, deleted").eq("circle_id", body.circle).eq("col", "msgs").eq("id", body.msg).maybeSingle();
   if (!doc || doc.deleted) return 0;
   const d = (doc.data ?? {}) as Record<string, any>;
-  const from = typeof d.by === "string" ? d.by : "";
+  if (/^hd-/.test(String(d.ch || ""))) return 0;
+  const from = typeof d.by === "string" ? d.by.toLowerCase() : "";
   const men = Array.isArray(d.men) ? d.men : [];
-  const want = [...new Set(men.map((x: any) => (x && typeof x.u === "string" ? x.u : "")).filter((u: string) => u && u !== from))].slice(0, 10) as string[];
+  const want = [...new Set(men.map((x: any) => (x && typeof x.u === "string" ? x.u.toLowerCase() : "")).filter((u: string) => u && u !== from))].slice(0, 10) as string[];
   if (!from || !want.length) return 0;
   const { data: mem } = await sb.from("circle_members").select("user_id").eq("circle_id", body.circle).in("user_id", [from, ...want]);
   const inCircle = new Set((mem ?? []).map((m) => m.user_id as string));
   if (!inCircle.has(from)) return 0;
-  const to = want.filter((u) => inCircle.has(u));
+  const to: string[] = [];
+  for (const u of want) if (inCircle.has(u) && !(await mentionMuted(body.circle, body.msg, from, u))) to.push(u);
   if (!to.length) return 0;
   const { data: prof } = await sb.from("profiles").select("data").eq("user_id", from).maybeSingle();
   const name = String((prof?.data as Record<string, any>)?.nick || "").trim();
