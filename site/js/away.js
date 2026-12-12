@@ -282,44 +282,4 @@
       .then(() => U.toast(on ? L('تمام، محدش هيفكّرك. التشجيع هيفضل يوصلك 👏', "Done: no reminders from others. Cheers still come 👏", 'حسنًا، لن يذكّرك أحد. سيظل التشجيع يصلك 👏') : L('صحابك يقدروا يفكّروك تاني', 'Friends can remind you again', 'يستطيع أصدقاؤك تذكيرك من جديد')))
       .catch(() => (e.target.checked = !on));
   });
-
-  /* ---------- «كمّل على مهلي» after falling behind (B4-3) ----------
-     In «خطة اللحاق» (v-home.js) for a member who is late and not on «على مهلي» already: `prog.from = {k: 'slow', at}`,
-     the late joiners' mark (G.startOf: no days to keep, i = all portions), so my unread past portions turn grey
-     «على مهلك» and stop counting as late (the race card, the tabs, «فاتهم أوراد» follow). Finished ones keep their
-     ✓ and their points (XP counts `done` times, not the start). «رجّعها» for a minute puts my old `from` back. */
-  V.slowRow = (b) => {
-    if (!b || !D.canWrite() || G.startOf(b).k === 'slow') return '';
-    return `<div class="cu-slow"><p>${L('هتكمّل من مكانك على راحتك، ومش هيتحسب عليك ورد متأخر', "Go on from where you are at your own pace; no portion will count as late", 'ستكمل من مكانك على راحتك، ولن يُحسب عليك ورد متأخر')}</p>
-      <button class="btn ghost full" data-act="cu-slow" data-b="${esc(b.id)}">${icon('clock')}${L('كمّل على مهلي', "I'll go at my own pace", 'سأكمل على مهلي')}</button></div>`;
-  };
-  let slowUndo = null;
-  V.actions['cu-slow'] = async (a) => {
-    const b = S.books.get(a.dataset.b);
-    if (!b || !D.canWrite()) return;
-    const p = D.prog(b.id);
-    const prev = p && p.from ? p.from : undefined;
-    a.disabled = true;
-    try {
-      await D.saveProg(b.id, { from: { k: 'slow', at: U.nowIso() } });
-    } catch (e) {
-      a.disabled = false;
-      return;
-    }
-    V.sheets.slice().forEach((s) => s.close());
-    slowUndo = { b: b.id, prev, at: Date.now() };
-    U.toast(`<span>${L('تمام، على مهلك 🌿 مفيش ورد متأخر', 'Your own pace now 🌿 nothing is late', 'حسنًا، على مهلك 🌿 لا ورد متأخر')}</span><button type="button" class="lnk undo" data-act="cu-slow-undo">${L('رجّعها', 'Undo', 'تراجع')}</button>`, 'undo');
-  };
-  V.actions['cu-slow-undo'] = async () => {
-    const u = slowUndo;
-    slowUndo = null;
-    if (!u || Date.now() - u.at > 60000) return;
-    try {
-      await D.saveProg(u.b, { from: u.prev });
-    } catch (e) {
-      slowUndo = u;
-      return;
-    }
-    U.toast(L('رجعت زي ما كانت', 'Back as it was', 'عادت كما كانت'));
-  };
 })();
