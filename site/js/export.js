@@ -115,8 +115,27 @@
     }
     // voice notes (voice.js): the circle books' «المجلس», by who sent them; none under «⭐ only»
     const aud = A.Voice && !o.stars ? A.Voice.forExport(o, whoOk) : [];
-    return { notes: out, hidden, ink: A.InkX ? [...A.InkX.docs(o), ...others.docs] : [], hiddenInk: others.hidden, pics, hiddenPics, aud };
+    // notes63 B14-1: the circle's reviews of its books («آراء الحلقة»: stars and words), by who wrote them; someone
+    // else's of a book I haven't finished stays out («من غير حرق»); none under «⭐ only» (a review can't be starred)
+    const revs = [];
+    if (V.bookReviews && !o.stars) {
+      for (const bid of o.b ? [o.b] : [...S.books.keys()]) {
+        if (D.isPrivate(bid) || !S.books.has(bid)) continue;
+        for (const x of V.bookReviews(bid)) if (whoOk(x.u) && !V.reviewSpoils(x.u, bid)) revs.push(Object.assign({ b: bid, u: x.u }, x.it));
+      }
+    }
+    return { notes: out, hidden, ink: A.InkX ? [...A.InkX.docs(o), ...others.docs] : [], hiddenInk: others.hidden, pics, hiddenPics, aud, revs };
   }
+  // the formats that carry the reviews (B14-1): the text, the backup and the PDF report (not the book with its notes)
+  const revFmt = (f) => f === 'text' || f === 'backup' || f === 'pdf';
+  /* A review as it goes into a file: who (their colour and character, as a note's), the stars, the words, when. */
+  function revRecord(x) {
+    const r = { key: x.b, by: x.u, name: D.name(x.u), rating: +x.rating || 0, review: String(x.review || '').trim(), at: x.updatedAt || x.at || '', mine: x.u === S.me, col: D.color(x.u) };
+    const mk = D.mark(x.u);
+    if (mk) r.emo = mk;
+    return r;
+  }
+  const starLine = (n) => (n > 0 ? '★'.repeat(Math.min(5, n)) + '☆'.repeat(Math.max(0, 5 - n)) : '');
   /* A picture as it goes into the text and the backup: no files, no paths. */
   const picDay = (at) => {
     const k = U.isoKey(at);
@@ -195,7 +214,7 @@
     return x;
   }
   /* Books (newest note first), each with its notes in reading order, cut into its portions. */
-  function groups(list, o, ink = [], pics = [], aud = []) {
+  function groups(list, o, ink = [], pics = [], aud = [], revs = []) {
     const by = new Map();
     for (const n of list) {
       const k = keyOf(n);
@@ -232,6 +251,14 @@
     const sessOk = A.Sess && !o.stars;
     for (const s of sessIn(o)) if (!by.has(s.b)) by.set(s.b, { info: infoOf(s.b, null), notes: [], at: '', ink: [], pics: [], aud: [] });
     for (const g of by.values()) g.sess = sessOk && g.info.book && !g.info.priv ? A.Sess.forBook(g.info.key).map(A.Sess.record) : [];
+    // notes63 B14-1: the reviews, mine first then the newest (as «آراء الحلقة»); a book with reviews alone gets its group
+    for (const x of revFmt(o.fmt) ? revs : []) {
+      if (!by.has(x.b)) by.set(x.b, { info: infoOf(x.b, null), notes: [], at: '', ink: [], pics: [], aud: [], sess: [] });
+      const g = by.get(x.b);
+      (g.revs = g.revs || []).push(revRecord(x));
+      if (String(x.updatedAt || x.at || '') > g.at) g.at = String(x.updatedAt || x.at || '');
+    }
+    for (const g of by.values()) g.revs = g.revs || [];
     const gs = [...by.values()].sort((a, b) => b.at.localeCompare(a.at));
     for (const g of gs) {
       g.notes.sort((a, b) => pos(a) - pos(b) || String(a.at).localeCompare(String(b.at)));
@@ -273,7 +300,8 @@
       const gp = g.pics || [];
       const ga = g.aud || [];
       const gs0 = g.sess || [];
-      out.push([whoLine(o), [notesN(g) ? L.count(notesN(g), 'note') : '', g.ink.length ? inkLine(g.ink.length, g.ink) : '', gp.length ? L.count(gp.length, 'picture') : '', ga.length ? L.count(ga.length, 'voice') : '', gs0.length ? sessN(gs0.length) : ''].filter(Boolean).join(' + '), L.day(U.today())].filter(Boolean).join(' • '));
+      const gr = g.revs || [];
+      out.push([whoLine(o), [notesN(g) ? L.count(notesN(g), 'note') : '', g.ink.length ? inkLine(g.ink.length, g.ink) : '', gp.length ? L.count(gp.length, 'picture') : '', ga.length ? L.count(ga.length, 'voice') : '', gs0.length ? sessN(gs0.length) : '', gr.length && V.nRev ? V.nRev(gr.length) : ''].filter(Boolean).join(' + '), L.day(U.today())].filter(Boolean).join(' • '));
       out.push('');
       const printed = new Set();
       for (const part of g.parts) {
@@ -310,6 +338,15 @@
         out.push(`━━ 🎧 ${L('جلسات الكتاب', 'Book sessions', 'جلسات الكتاب')} ━━`, '');
         for (const x of g.sess) out.push(`• ${A.Sess.line(x)}`);
         out.push('');
+      }
+      // notes63 B14-1: the reviews: who, the stars and when, then the words
+      if (gr.length) {
+        out.push(`━━ ★ ${L('آراء الحلقة', 'The circle’s reviews', 'آراء الحلقة')} ━━`, '');
+        for (const x of gr) {
+          out.push(`• ${[x.name, starLine(x.rating), picDay(x.at)].filter(Boolean).join(' — ')}`);
+          if (x.review) out.push(x.review);
+          out.push('');
+        }
       }
       out.push('');
     }
@@ -358,6 +395,10 @@
          {id, key, title, start (ISO), w (portion number, 0 = none), note, by, name, status: 'on'|'cancelled', going
           (how many said «جاي»), me (my answer: 1 | 0 | null), line} */
       sess: gs.flatMap((g) => (g.sess || []).map((x) => Object.assign({ title: g.info.title }, x, { line: A.Sess ? A.Sess.line(x) : '' }))),
+      /* notes63 B14-1: the circle's reviews of these books, kept as they are: a restore leaves them out (they live on
+         each member's shelf, which a restore never touches, in this circle or another).
+         {key, title, by, name, rating (0–5), review, at, mine} */
+      revs: gs.flatMap((g) => (g.revs || []).map((x) => ({ key: x.key, title: g.info.title, by: x.by, name: x.name, rating: x.rating, review: x.review, at: x.at, mine: x.mine }))),
     };
   }
 
@@ -543,7 +584,7 @@
         y += 52;
       }
       y += 12;
-      const sub = `${whoLine(o)} • ${[notesN(g) ? L.count(notesN(g), 'note') : '', g.ink.length ? inkLine(g.ink.length, g.ink) : '', (g.pics || []).length ? `📌 ${L.count(g.pics.length, 'picture')}` : '', (g.aud || []).length ? L.count(g.aud.length, 'voice') : ''].filter(Boolean).join(' + ')}`;
+      const sub = `${whoLine(o)} • ${[notesN(g) ? L.count(notesN(g), 'note') : '', g.ink.length ? inkLine(g.ink.length, g.ink) : '', (g.pics || []).length ? `📌 ${L.count(g.pics.length, 'picture')}` : '', (g.aud || []).length ? L.count(g.aud.length, 'voice') : '', (g.revs || []).length && V.nRev ? V.nRev(g.revs.length) : ''].filter(Boolean).join(' + ')}`;
       text(sub, rtl ? tx1 : tx0, y + 26, `600 26px ${UI}`, '#2440a0', rtl ? 'rtl' : 'ltr');
       y += 42;
       text(`${L('اتصدّرت من «نقرأ سوا»', 'Exported from Read Together', 'صُدّرت من «نقرأ سوا»')} • ${L.day(U.today())}`, rtl ? tx1 : tx0, y + 22, `400 22px ${UI}`, '#9a917e', rtl ? 'rtl' : 'ltr');
@@ -706,6 +747,27 @@
         for (const x of g.aud) {
           await para(A.Voice.line(x), `400 26px ${UI}, ${EMOJI}`, 26, 44, '#1d1a14', M + 30, PW - M - 30, '#2440a0');
           y += 14;
+        }
+      }
+      // notes63 B14-1: «آراء الحلقة»: each member's mark and name, their stars, then their words
+      if ((g.revs || []).length) {
+        await ensure(170);
+        ctx.fillStyle = 'rgba(217,162,43,.14)';
+        V.cardKit.roundRect(ctx, M, y, PW - 2 * M, 62, 14);
+        ctx.fill();
+        text(`★ ${L('آراء الحلقة', 'The circle’s reviews', 'آراء الحلقة')}`, S0 + dir * 24, y + 42, `700 28px ${UI}`, '#8a5d07', rtl ? 'rtl' : 'ltr');
+        if (V.nRev) text(V.nRev(g.revs.length), PW - S0 - dir * 24, y + 41, `500 22px ${UI}`, '#9a7a3a', rtl ? 'ltr' : 'rtl');
+        y += 92;
+        for (const x of g.revs) {
+          await ensure(60 + (x.review ? 90 : 0));
+          drawAv(ctx, rtl ? S0 - 17 : S0 + 17, y + 19, 17, x);
+          ctx.font = `700 24px ${UI}`;
+          const nw = ctx.measureText(x.name).width;
+          text(x.name, rtl ? S0 - 44 : S0 + 44, y + 27, `700 24px ${UI}`, darker(x.col), rtl ? 'rtl' : 'ltr');
+          if (x.rating) text(starLine(x.rating), rtl ? S0 - 60 - nw : S0 + 60 + nw, y + 28, `400 26px ${UI}`, '#b8800e', rtl ? 'rtl' : 'ltr');
+          y += 52;
+          if (x.review) await para(x.review, `400 27px ${UI}`, 27, 43, '#1d1a14', M + 30, PW - M - 30, '#d9a22b');
+          y += 26;
         }
       }
     }
@@ -1285,6 +1347,8 @@
     const loved = recs.filter((n) => rxN(n) > 0 && !qIds.has(n.id) && n.kind !== 'take').sort((a, c) => rxN(c) - rxN(a)).slice(0, 3);
     const asks = recs.filter((n) => n.kind === 'q' && n.replies.length).sort((a, c) => c.replies.length - a.replies.length).slice(0, 5);
     const takes = recs.filter((n) => n.kind === 'take');
+    // notes63 B14-1: «آراء الحلقة» (stars and words), the spoiler-free ones as the notes above
+    const revs = V.bookReviews ? V.bookReviews(bookId).filter((x) => !V.reviewSpoils(x.u, bookId)).map((x) => revRecord(Object.assign({ b: bookId, u: x.u }, x.it))) : [];
     const bosses = G.bossWinList ? G.bossWinList().filter(([w0, d]) => d >= start && w0 <= end) : [];
     const chapters = A.Hd ? A.Hd.list(bookId).filter((h) => h.l === 1 && !A.Hd.hidden(h)) : [];
     const prog = (f) => onProg && onProg(f);
@@ -1426,6 +1490,21 @@
           y += 16;
         }
         y += 24;
+      }
+    }
+    // notes63 B14-1: everyone's review: the mark and name, the stars beside it, the words under them
+    if (revs.length) {
+      await ensure(340); // the heading keeps its first review with it (never alone at a page's foot)
+      await section(L('آراءكم', 'Your reviews', 'آراؤكم'));
+      for (const x of revs) {
+        await ensure(x.review ? 150 : 70);
+        await who(x, 26);
+        ctx.font = `700 26px ${UI}`;
+        const nw = ctx.measureText(x.name).width;
+        if (x.rating) text(starLine(x.rating), rtl ? S0 - 62 - nw : S0 + 62 + nw, y + 29, `400 28px ${UI}`, '#b8800e', D0);
+        y += 56;
+        if (x.review) await para(x.review, `400 26px ${UI}`, 26, 42, '#1d1a14', M + 30, PW - M - 30, '#d9a22b');
+        y += 30;
       }
     }
     prog(0.75);
@@ -1583,15 +1662,16 @@
       return [o.who === 'me' ? L('ملاحظاتي', 'Mine', 'ملاحظاتي') : o.who === 'all' ? L('الحلقة كلها', 'Whole circle', 'الحلقة كلها') : L(`${L.num(o.people.size)} من الناس`, `${o.people.size} people`, `${L.num(o.people.size)} من الأعضاء`), kinds, o.replies ? L('بالردود', 'With replies', 'بالردود') : L('من غير ردود', 'No replies', 'دون ردود'), o.stars ? '⭐' : ''].filter(Boolean).join(' • ');
     };
     const html = () => {
-      const { notes, hidden, ink, hiddenInk, pics: pics0, hiddenPics, aud: aud0 } = gather(o);
+      const { notes, hidden, ink, hiddenInk, pics: pics0, hiddenPics, aud: aud0, revs: revs0 } = gather(o);
       const pics = picsFor(o.fmt, pics0); // pictures go out as lines in the text and the backup; the PDF report draws the pinned ones
       const aud = audFmt(o.fmt) ? aud0 : []; // voice notes as lines in the text, the PDF report and the backup
       const sess = sessIn(o); // sessions as lines in the text and the backup
-      const books = new Set([...notes.map(keyOf), ...ink.map((d) => d.b), ...pics.map((p) => p.b), ...aud.map((m) => m.b), ...sess.map((s) => s.b)].filter((b) => b !== '_c')).size;
+      const revs = revFmt(o.fmt) ? revs0 : []; // B14-1: reviews in the text, the PDF report and the backup
+      const books = new Set([...notes.map(keyOf), ...ink.map((d) => d.b), ...pics.map((p) => p.b), ...aud.map((m) => m.b), ...sess.map((s) => s.b), ...revs.map((x) => x.b)].filter((b) => b !== '_c')).size;
       const o1 = Object.assign({}, o, { ink: true });
       const inkMine = A.InkX ? A.InkX.docs(o1).length : 0;
       const inkAll = inkMine + (A.InkX && A.InkX.others && o.fmt !== 'backup' ? A.InkX.others(o1).docs.length : 0); // the switch shows when there is ink in scope
-      const any = notes.length || ink.length || pics.length || aud.length || sess.length;
+      const any = notes.length || ink.length || pics.length || aud.length || sess.length || revs.length;
       const fmts = fmtsOf();
       const chip = (attr, v, on, t) => `<button type="button" class="chip${on ? ' on' : ''}" ${attr}="${esc(v)}" aria-pressed="${on}">${t}</button>`;
       const native = !!(A.P && A.P.native);
@@ -1618,7 +1698,7 @@
           <label class="ex-sw"><span>${L('الردود معاها', 'With the replies', 'مع الردود')}</span><span class="switch"><input type="checkbox" data-replies ${o.replies ? 'checked' : ''}><i></i></span></label>
           <label class="ex-sw"><span>⭐ ${L('المفضلة بس', 'Favourites only', 'المفضلة فقط')}</span><span class="switch"><input type="checkbox" data-stars ${o.stars ? 'checked' : ''}><i></i></span></label>
         </details>
-        <p class="ex-count${any ? '' : ' none'}" id="ex-count">${notes.length ? L(`هيتصدّر ${L.count(notes.length, 'note')}${books > 1 ? ` من ${L.count(books, 'book')}` : ''}`, `${L.count(notes.length, 'note')}${books > 1 ? ` from ${L.count(books, 'book')}` : ''} to export`, `ستُصدَّر ${L.count(notes.length, 'note')}${books > 1 ? ` من ${L.count(books, 'book')}` : ''}`) : ink.length || pics.length || aud.length || sess.length ? L('هيتصدّر', 'To export:', 'سيُصدَّر') : L('مفيش ملاحظات بالاختيارات دي', 'No notes with these choices', 'لا ملاحظات بهذه الاختيارات')}${ink.length ? ` ${notes.length ? '+ ' : ''}${esc(inkLine(ink.length, ink))}` : ''}${pics.length ? ` <span class="ex-npics">${notes.length || ink.length ? '+ ' : ''}${L.count(pics.length, 'picture')}</span>` : ''}${aud.length ? ` <span class="ex-naud">${notes.length || ink.length || pics.length ? '+ ' : ''}${L.count(aud.length, 'voice')}</span>` : ''}${sess.length ? ` <span class="ex-nsess">${notes.length || ink.length || pics.length || aud.length ? '+ ' : ''}🎧 ${sessN(sess.length)}</span>` : ''}${hiddenPics && picFmt(o.fmt) ? `<small>${L(`و${L.count(hiddenPics, 'picture')} مستخبية لحد ما توصل لمكانها 👀`, `and ${L.count(hiddenPics, 'picture')} hidden until you get there 👀`, `و${L.count(hiddenPics, 'picture')} مخفية حتى تصل إلى مكانها 👀`)}</small>` : ''}${hidden ? `<small>${L(`و${L.count(hidden, 'note')} مستخبية لحد ما توصل لصفحتها 👀`, `and ${L.count(hidden, 'note')} hidden until you reach their page 👀`, `و${L.count(hidden, 'note')} مخفية حتى تصل إلى صفحتها 👀`)}</small>` : ''}${hiddenInk ? `<small>${L(`وخط إيد في ${L.count(hiddenInk, 'page')} مستخبي لحد ما توصل له 👀`, `and handwriting on ${L.count(hiddenInk, 'page')} hidden until you get there 👀`, `وخط يد في ${L.count(hiddenInk, 'page')} مخفي حتى تصل إليه 👀`)}</small>` : ''}</p>
+        <p class="ex-count${any ? '' : ' none'}" id="ex-count">${notes.length ? L(`هيتصدّر ${L.count(notes.length, 'note')}${books > 1 ? ` من ${L.count(books, 'book')}` : ''}`, `${L.count(notes.length, 'note')}${books > 1 ? ` from ${L.count(books, 'book')}` : ''} to export`, `ستُصدَّر ${L.count(notes.length, 'note')}${books > 1 ? ` من ${L.count(books, 'book')}` : ''}`) : ink.length || pics.length || aud.length || sess.length || revs.length ? L('هيتصدّر', 'To export:', 'سيُصدَّر') : L('مفيش ملاحظات بالاختيارات دي', 'No notes with these choices', 'لا ملاحظات بهذه الاختيارات')}${ink.length ? ` ${notes.length ? '+ ' : ''}${esc(inkLine(ink.length, ink))}` : ''}${pics.length ? ` <span class="ex-npics">${notes.length || ink.length ? '+ ' : ''}${L.count(pics.length, 'picture')}</span>` : ''}${aud.length ? ` <span class="ex-naud">${notes.length || ink.length || pics.length ? '+ ' : ''}${L.count(aud.length, 'voice')}</span>` : ''}${sess.length ? ` <span class="ex-nsess">${notes.length || ink.length || pics.length || aud.length ? '+ ' : ''}🎧 ${sessN(sess.length)}</span>` : ''}${revs.length && V.nRev ? ` <span class="ex-nrevs">${notes.length || ink.length || pics.length || aud.length || sess.length ? '+ ' : ''}★ ${V.nRev(revs.length)}</span>` : ''}${hiddenPics && picFmt(o.fmt) ? `<small>${L(`و${L.count(hiddenPics, 'picture')} مستخبية لحد ما توصل لمكانها 👀`, `and ${L.count(hiddenPics, 'picture')} hidden until you get there 👀`, `و${L.count(hiddenPics, 'picture')} مخفية حتى تصل إلى مكانها 👀`)}</small>` : ''}${hidden ? `<small>${L(`و${L.count(hidden, 'note')} مستخبية لحد ما توصل لصفحتها 👀`, `and ${L.count(hidden, 'note')} hidden until you reach their page 👀`, `و${L.count(hidden, 'note')} مخفية حتى تصل إلى صفحتها 👀`)}</small>` : ''}${hiddenInk ? `<small>${L(`وخط إيد في ${L.count(hiddenInk, 'page')} مستخبي لحد ما توصل له 👀`, `and handwriting on ${L.count(hiddenInk, 'page')} hidden until you get there 👀`, `وخط يد في ${L.count(hiddenInk, 'page')} مخفي حتى تصل إليه 👀`)}</small>` : ''}</p>
         ${o.fmt === 'book' ? `<p class="muted sm ex-hint">${icon('info')}<span>${L('الكتب الكبيرة بتاخد شوية وقت على الموبايل.', 'Big books take a little while on a phone.', 'الكتب الكبيرة تستغرق وقتًا على الهاتف.')}</span></p>` : ''}
         ${aud.length ? `<p class="muted sm ex-hint ex-aud">${icon('info')}<span>${L('الرسايل الصوتية بتطلع سطور بس، من غير الصوت.', 'Voice messages go as lines only, not the audio.', 'تخرج الرسائل الصوتية سطورًا فقط، دون الصوت.')}</span></p>` : ''}
         ${pics.length ? `<p class="muted sm ex-hint ex-pics">${icon('info')}<span>${o.fmt === 'pdf' ? L('الصور المتثبتة 📌 في آخر كل كتاب.', 'Pinned pictures 📌 at the end of each book.', 'الصور المثبّتة 📌 في آخر كل كتاب.') : L('الصور بتطلع سطور بس، من غير ملفاتها.', 'Pictures go as lines only, not the files.', 'تخرج الصور سطورًا فقط، دون ملفاتها.')}</span></p>` : ''}
@@ -1666,7 +1746,7 @@
             else o.kinds.add(k);
           } else if (q('[data-copytext]')) {
             const gg = gather(o);
-            const ok = await U.copy(asText(groups(gg.notes, o, gg.ink, gg.pics, gg.aud), o));
+            const ok = await U.copy(asText(groups(gg.notes, o, gg.ink, gg.pics, gg.aud, gg.revs), o));
             if (ok && A.Use) A.Use.hit('exp.run');
             return U.toast(ok ? L('اتنسخ ✓ — الصقه في أي مكان', 'Copied ✓ — paste it anywhere', 'نُسخ ✓ — الصقه في أي مكان') : L('مقدرتش أنسخ', "Couldn't copy", 'تعذّر النسخ'), ok ? '' : 'warn');
           } else if (q('[data-run]')) return run();
@@ -1687,11 +1767,12 @@
           const gg = gather(o);
           const gp = picsFor(o.fmt, gg.pics); // the report draws the pinned ones; the book-with-notes PDF none
           const ga = audFmt(o.fmt) ? gg.aud : []; // the book with its notes carries no voice notes
-          if (!gg.notes.length && !gg.ink.length && !gp.length && !ga.length && !sessIn(o).length) return;
+          const gr = revFmt(o.fmt) ? gg.revs : []; // B14-1
+          if (!gg.notes.length && !gg.ink.length && !gp.length && !ga.length && !sessIn(o).length && !gr.length) return;
           if (A.Use) A.Use.hit('exp.run');
           busy = true;
           el.classList.add('busy');
-          const gs = groups(gg.notes, o, gg.ink, gp, ga);
+          const gs = groups(gg.notes, o, gg.ink, gp, ga, gr);
           const base = safeName(key ? info0.title : L('ملاحظاتي', 'my-notes', 'ملاحظاتي'));
           const day = U.today();
           try {

@@ -1,0 +1,245 @@
+#!/usr/bin/env node
+/*
+ * notes63 B14: reviews in the export and the notebook, shelf news, the review XP limit, a friend's shelf in neutral
+ * words, the «قريناه سوا» filter, exporting my shelf. A lived-in circle: me (the owner, «منى») and a mate («سارة»),
+ * two circle books: bkA finished by both of us (each with a review), bkC the mate finished and reviewed while I am
+ * still at its start (a review past my reach).
+ *
+ *   node tests/e2e/shelf-b14.js           (PICS=<dir> also writes the PDF pages it draws there)
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { execSync } = require('child_process');
+const H = require('./harness');
+
+function loadPlaywright() {
+  try {
+    return require('playwright');
+  } catch (e) {
+    return require(path.join(execSync('npm root -g').toString().trim(), 'playwright'));
+  }
+}
+const { chromium } = loadPlaywright();
+const T = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+async function step(name, fn) {
+  const t0 = Date.now();
+  try {
+    const d = await fn();
+    results.push('PASS');
+    console.log(`PASS  ${name}  (${Date.now() - t0} ms)${d ? '  — ' + d : ''}`);
+  } catch (e) {
+    results.push('FAIL');
+    console.log(`FAIL  ${name}\n      ${String((e && e.message) || e).split('\n').slice(0, 5).join('\n      ')}`);
+  }
+}
+const assert = (c, m) => {
+  if (!c) throw new Error(m);
+};
+async function until(p, what, fn, arg, timeout = 10000) {
+  try {
+    await p.waitForFunction(fn, arg, { timeout, polling: 100 });
+  } catch (e) {
+    throw new Error('timed out waiting for: ' + what);
+  }
+}
+const closeSheets = (p) =>
+  p.evaluate(() => {
+    const V = window.A.V;
+    while (V.sheets && V.sheets.length) V.sheets[V.sheets.length - 1].close();
+  }).then(() => T(250));
+const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
+const PICS = process.env.PICS || '';
+
+(async () => {
+  const env = await H.start();
+  const browser = await chromium.launch();
+  const sql = (q, params) => env.fake.sql(q, params);
+  const vp = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+  let p, me, cid;
+  const mate = '00000000-0000-4000-8000-0000000b1401';
+  const putProg = async (b, u, data) => {
+    const id = b + '~' + u;
+    const up = await sql(`update public.docs set data = data || $3::jsonb, deleted = false, updated_at = now() where circle_id = $1 and col = 'prog' and id = $2 returning id`, [cid, id, JSON.stringify(data)]);
+    if (!up.length) await sql(`insert into public.docs (circle_id, col, id, data) values ($1, 'prog', $2, $3::jsonb)`, [cid, id, JSON.stringify(Object.assign({ b, u }, data))]);
+  };
+  // a shelf row of a member (as the app saves it)
+  const shelfRow = (u, id, data) =>
+    sql(`insert into public.shelf_books (user_id, id, data) values ($1, $2, $3::jsonb) on conflict (user_id, id) do update set data = excluded.data, deleted = false`, [u, id, JSON.stringify(data)]);
+  const lastText = () => p.evaluate(() => window.A.V.lastExport.blob.text());
+  const runExport = async (opts, fmt) => {
+    await closeSheets(p);
+    await p.evaluate(() => (window.A.V.lastExport = null));
+    await p.evaluate((o) => window.A.V.exportSheet(o), opts);
+    await p.waitForSelector('.sheet.ex-sheet .ex');
+    await T(400); // the sheet's rise
+    await p.$eval(`.ex-fmt[data-fmt="${fmt}"]`, (e) => e.click());
+    await T(200);
+  };
+  const tap = (sel) => p.$eval(sel, (e) => e.click()).then(() => T(200));
+  const go = async () => {
+    await tap('.ex [data-run]');
+    await until(p, 'the file', () => window.A.V.lastExport && !document.querySelector('.ex.busy'), null, 30000);
+  };
+
+  try {
+    await step('Setup: my circle, a mate, two circle books with reviews', async () => {
+      const u = await H.newUser(browser, env, 'b14me@test.local', vp);
+      p = u.page;
+      await p.fill('#cn-name', 'حلقة الروايات');
+      await p.click('#circle-new button');
+      await p.waitForSelector('#join-name', { timeout: 20000 });
+      await p.fill('#join-name', 'منى');
+      await p.click('#join-form button[type=submit]');
+      await p.waitForSelector('.shell #screen .home', { timeout: 15000 });
+      await p.evaluate(() => (window.A.Goals.off = true));
+      me = await p.evaluate(() => window.A.S.me);
+      cid = (await sql('select circle_id::text as c from public.circle_members where user_id = $1', [me]))[0].c;
+      await sql(`insert into auth.users (id, email) values ($1, 'b14mate@test.local') on conflict do nothing`, [mate]);
+      await sql(`insert into public.profiles (user_id, data) values ($1, '{"nick": "سارة"}') on conflict (user_id) do update set data = excluded.data`, [mate]);
+      await sql(`insert into public.circle_members (circle_id, user_id, role) values ($1, $2, 'member') on conflict do nothing`, [cid, mate]);
+      const now = new Date().toISOString();
+      const wirds = [
+        { id: 'w1', n: 1, from: 1, to: 30, start: day(-10), due: day(-8) },
+        { id: 'w2', n: 2, from: 31, to: 60, start: day(-7), due: day(-5) },
+      ];
+      const book = (id, title, status) => sql(`insert into public.docs (circle_id, col, id, data) values ($1, 'books', $2, $3::jsonb)`, [cid, id, JSON.stringify({ title, author: 'مؤلف', pages: 60, status, addedBy: me, addedAt: now, wirds })]);
+      await book('bkA', 'رواية النهر', 'done');
+      await book('bkC', 'مدن الملح', 'reading');
+      const t1 = new Date(Date.now() - 3 * 864e5).toISOString();
+      await putProg('bkA', me, { finished: t1, last: 60 });
+      await putProg('bkA', mate, { finished: t1, last: 60 });
+      await putProg('bkC', mate, { finished: t1, last: 60 });
+      await putProg('bkC', me, { last: 5 });
+      await shelfRow(me, 'rvMe', { title: 'رواية النهر', author: 'مؤلف', status: 'read', rating: 4, review: 'النهاية فاجأتني، والشخصيات حقيقية', finished: t1.slice(0, 7), pages: 60, together: 'bkA', tags: [], at: t1, updatedAt: t1 });
+      await shelfRow(mate, 'rvMateA', { title: 'رواية النهر', author: 'مؤلف', status: 'read', rating: 5, review: 'من أحلى الروايات اللي قريتها السنة دي', finished: t1.slice(0, 7), pages: 60, together: 'bkA', tags: [], at: t1, updatedAt: t1 });
+      await shelfRow(mate, 'rvMateC', { title: 'مدن الملح', author: 'مؤلف', status: 'read', rating: 2, review: 'السر في آخر فصل: البطل يموت', finished: t1.slice(0, 7), pages: 60, together: 'bkC', tags: [], at: t1, updatedAt: t1 });
+      // one note of mine in bkA (the notebook lists books by their notes)
+      await sql('insert into public.docs (circle_id, col, id, data) values ($1, $2, $3, $4)', [cid, 'notes', 'nMeA', JSON.stringify({ b: 'bkA', page: 10, kind: 'quote', rect: { x: 0.1, y: 0.2, w: 0.6, h: 0.05 }, color: '', text: 'الكلام اللي بيفضل', by: me, at: t1, wid: 'w1', likes: {}, replies: {} })]);
+      await until(p, 'books, the mate and the reviews', (u) => window.A.S.books.size === 2 && window.A.S.members.size === 2 && window.A.V.bookReviews('bkA').length === 2 && window.A.V.bookReviews('bkC').length === 1 && !!window.A.V.shelfItems(u), mate, 15000);
+      return 'circle ' + cid.slice(0, 8);
+    });
+
+    await step('B14-1: the text export carries «آراء الحلقة» (stars, who, words) for whoever «مين» picks', async () => {
+      await runExport({ b: 'bkA' }, 'text');
+      // «مين»: the whole circle
+      await p.evaluate(() => document.querySelector('.ex-more').setAttribute('open', ''));
+      await tap('[data-who="all"]');
+      await T(200);
+      const cnt = await p.textContent('#ex-count');
+      assert(/رأيين/.test(cnt), 'count line: ' + cnt);
+      await go();
+      const t = await lastText();
+      assert(t.includes('آراء الحلقة') && t.includes('سارة — ★★★★★') && t.includes('من أحلى الروايات') && t.includes('منى — ★★★★☆') && t.includes('النهاية فاجأتني'), 'text:\n' + t.slice(0, 400));
+      // «أنا بس»: only mine
+      await runExport({ b: 'bkA' }, 'text');
+      await p.evaluate(() => document.querySelector('.ex-more').setAttribute('open', ''));
+      await tap('[data-who="me"]');
+      await T(200);
+      await go();
+      const t2 = await lastText();
+      assert(t2.includes('النهاية فاجأتني') && !t2.includes('من أحلى الروايات'), 'only me:\n' + t2.slice(0, 400));
+      return 'both, then mine only';
+    });
+
+    await step('B14-1: a review past my reach stays out («من غير حرق»); the backup keeps the reviews, a restore leaves them', async () => {
+      await runExport({}, 'backup');
+      await p.evaluate(() => document.querySelector('.ex-more').setAttribute('open', ''));
+      await tap('[data-who="all"]');
+      await T(200);
+      await go();
+      const j = JSON.parse(await lastText());
+      const revs = j.revs || [];
+      assert(revs.length === 2 && revs.every((r) => r.key === 'bkA') && revs.some((r) => r.by === mate && r.rating === 5 && r.name === 'سارة') && revs.some((r) => r.by === me && r.mine && r.review.startsWith('النهاية')), 'revs: ' + JSON.stringify(revs));
+      assert(!JSON.stringify(j).includes('البطل يموت'), 'the spoiler went out');
+      assert(j.books.some((b) => b.key === 'bkA'), 'bkA has its group with reviews alone');
+      // a restore of that file brings no review and adds no note or shelf item
+      const before = await p.evaluate(() => [window.A.S.myNotes.size, window.A.V.shelfItems(window.A.S.me).length]);
+      await closeSheets(p);
+      await p.evaluate(async (txt) => {
+        const f = new File([txt], 'b.json', { type: 'application/json' });
+        await window.A.V.importFile(f);
+      }, JSON.stringify(j));
+      await p.waitForSelector('.sheet .imp');
+      const run = await p.$('.sheet .imp [data-run]:not([disabled])');
+      if (run) await run.click();
+      await T(1200);
+      await closeSheets(p);
+      const after = await p.evaluate(() => [window.A.S.myNotes.size, window.A.V.shelfItems(window.A.S.me).length]);
+      assert(JSON.stringify(before) === JSON.stringify(after), `restore changed things: ${before} → ${after}`);
+      return `${revs.length} reviews, no spoiler`;
+    });
+
+    await step('B14-1: the PDF report and «ذكرى الكتاب» carry the reviews (drawn to pictures)', async () => {
+      await runExport({ b: 'bkA' }, 'pdf');
+      await p.evaluate(() => document.querySelector('.ex-more').setAttribute('open', ''));
+      await tap('[data-who="all"]');
+      await T(200);
+      await go();
+      const draw = (name) => p.evaluate(async () => {
+        const buf = new Uint8Array(await window.A.V.lastExport.blob.arrayBuffer());
+        const doc = await window.A.R.openPdf(buf);
+        const pg = await doc.getPage(doc.numPages);
+        const v = pg.getViewport({ scale: 1 });
+        const cv = document.createElement('canvas');
+        cv.width = v.width;
+        cv.height = v.height;
+        await pg.render({ canvasContext: cv.getContext('2d'), viewport: v }).promise;
+        return { n: doc.numPages, png: cv.toDataURL('image/png') };
+      });
+      const r = await draw();
+      assert(r.n >= 1, 'pages ' + r.n);
+      if (PICS) fs.writeFileSync(path.join(PICS, 'B14-1-report.png'), Buffer.from(r.png.split(',')[1], 'base64'));
+      await closeSheets(p);
+      await p.evaluate(() => (window.A.V.lastExport = null));
+      await p.evaluate(() => window.A.V.memoryBook('bkA'));
+      await p.waitForSelector('.sheet .ex.mem [data-run]');
+      await p.click('.sheet .ex.mem [data-run]');
+      await until(p, 'the keepsake', () => window.A.V.lastExport && /ذكرى/.test(window.A.V.lastExport.filename), null, 40000);
+      // the reviews' page: the one before the last
+      const m = await p.evaluate(async () => {
+        const buf = new Uint8Array(await window.A.V.lastExport.blob.arrayBuffer());
+        const doc = await window.A.R.openPdf(buf);
+        const out = [];
+        for (let i = 1; i <= doc.numPages; i++) {
+          const pg = await doc.getPage(i);
+          const v = pg.getViewport({ scale: 1 });
+          const cv = document.createElement('canvas');
+          cv.width = v.width;
+          cv.height = v.height;
+          await pg.render({ canvasContext: cv.getContext('2d'), viewport: v }).promise;
+          out.push(cv.toDataURL('image/png'));
+        }
+        return out;
+      });
+      if (PICS) m.forEach((png, i) => fs.writeFileSync(path.join(PICS, `B14-1-memory-${i + 1}.png`), Buffer.from(png.split(',')[1], 'base64')));
+      return `report ${r.n} pages, keepsake ${m.length} pages`;
+    });
+
+    await step('B14-1: the notebook\'s page of a book shows my stars and words; a tap opens my shelf item', async () => {
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.go('quotes', { bk: 'bkA' }));
+      await p.waitForSelector('.qn-bookpage .qn-rev');
+      const r = await p.$eval('.qn-rev', (e) => ({ st: e.querySelectorAll('.st.on').length, t: (e.querySelector('.qn-rev-t') || {}).textContent || '', h: Math.round(e.getBoundingClientRect().height) }));
+      assert(r.st === 4 && r.t.startsWith('النهاية فاجأتني') && r.h >= 44, JSON.stringify(r));
+      await p.click('.qn-rev');
+      await p.waitForSelector('.sheet.sd-sheet');
+      const sd = await p.textContent('.sheet.sd-sheet');
+      assert(sd.includes('رواية النهر'), 'sheet: ' + sd.slice(0, 80));
+      await closeSheets(p);
+      return '★★★★ + words';
+    });
+
+    await step('No page errors', async () => {
+      const errs = (p.__errors || []).filter((e) => !/favicon|fonts\.g|404 \(Not Found\)/.test(e));
+      assert(!errs.length, errs.slice(0, 3).join('\n'));
+    });
+  } finally {
+    await browser.close().catch(() => {});
+    await env.stop().catch(() => {});
+  }
+  const fails = results.filter((r) => r === 'FAIL').length;
+  console.log(`\n${results.length - fails} passed, ${fails} failed`);
+  process.exit(fails ? 1 : 0);
+})();

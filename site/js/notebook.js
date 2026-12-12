@@ -143,7 +143,7 @@
     const title0 = L('دفتر اقتباساتي', 'My quotes notebook', 'دفتر اقتباساتي');
     const inkBooks = A.InkX ? A.InkX.books() : new Map(); // «قلم»: book → inked pages (ink alone keeps a book on the shelf)
     const picBooks = myPicBooks(); // pictures I posted (or «صوري») keep a book on the shelf too
-    if (!all.length && !Object.keys(stars()).length && !inkBooks.size && !picBooks.size) {
+    if (!bk && !all.length && !Object.keys(stars()).length && !inkBooks.size && !picBooks.size) { // B14-1: a book's page still shows (my review)
       return `<div class="quotes-page">${head(title0, false)}${V.empty(
         // ui-text me-r1-2: one short line under the title (was «… وإنت بتقرا بيتجمع هنا.»)
         L('الدفتر لسه فاضي', 'Your notebook is empty', 'الدفتر فارغ بعد'),
@@ -182,14 +182,17 @@
       const cover = info.book ? V.cover(info.book, 'sm') : V.genCover(info.title, info.author, 'sm');
       const nPics = info.ext || info.gone ? 0 : picsOf(bk).length;
       // a book with pictures alone: no «nothing matches» under its row
-      const body = list.length || inkC.length ? byPortion(bk, info, list, inkC, !!qn) : !mine.length && !inkAll.length && nPics && !qn && !kind ? ' ' : '';
+      // notes63 B14-1: my stars and words about the book (my shelf item), an edged row under its head; a tap opens it
+      const rv = !info.gone && V.myReviewOf ? V.myReviewOf({ id: bk.startsWith('x:') ? '' : bk, title: info.title, author: info.author }) : null;
+      const rvRow = rv ? `<button type="button" class="qn-rev" data-act="qn-rev" data-id="${esc(rv.id)}" aria-label="${esc(L('رأيي في الكتاب', 'My review of the book', 'رأيي في الكتاب'))}">${+rv.rating > 0 ? V.stars(+rv.rating) : ''}${String(rv.review || '').trim() ? `<span class="qn-rev-t" dir="auto">${esc(String(rv.review).trim())}</span>` : ''}</button>` : '';
+      const body = list.length || inkC.length ? byPortion(bk, info, list, inkC, !!qn) : (!mine.length && !inkAll.length && (nPics || rv) && !qn && !kind) ? ' ' : '';
       // the book page's pattern: one block — the cover beside the title (two lines at most) and the author, ⋯ at the end
       // (was a title row of its own over a second row: 230px, now about 140); export is the ⋯ sheet's first row
       // (climb52 me-r4-9: a «صدّر» button here said it twice)
       return `<div class="quotes-page qn-bookpage">${head('', true)}
         <header class="qn-bhero">${V.coverTap(cover, info.title)}<div class="qn-bh-t"><h1 dir="auto">${esc(info.title)}</h1>${info.author ? `<small dir="auto">${esc(info.author)}</small>` : ''}${inkAll.length ? `<small>+ ${esc(A.InkX.pagesLine(inkAll.length))}</small>` : ''}
             <span class="qn-bh-f">${mine.length && !kindChips(mine) ? `<small class="qn-bk-n">${L.count(mine.length, 'note')}</small>` : ''}${info.ext ? `<span class="kind">${icon('upload')}Kindle</span>` : info.gone ? `<span class="kind">${removed()}</span>` : ''}</span></div></header>
-        ${nPics ? picsRow(bk, nPics) : ''}
+        ${rvRow}${nPics ? picsRow(bk, nPics) : ''}
         <div class="qn-tools">${search}${kindChips(mine)}</div>
         ${listHtml(list, body)}
       </div>`;
@@ -348,6 +351,11 @@
     setOpts({ v: a.dataset.v, k: '' });
   };
   V.actions['qn-kind'] = (a) => setOpts({ k: a.dataset.v });
+  // notes63 B14-1: my review's row opens my shelf item (its sheet has «عدّل» / «قيّم الكتاب»)
+  V.actions['qn-rev'] = (a) => {
+    const it = V.shelfItems ? V.shelfItems(S.me).find((x) => x.id === a.dataset.id) : null;
+    if (it) V.shelfDetail(S.me, it);
+  };
   V.actions['qn-book'] = (a) => {
     shown = PAGE;
     V.go('quotes', { bk: a.dataset.v, v: viewNow(V.state.opts || {}) });
