@@ -1,0 +1,273 @@
+-- Mentions in «المجلس» (notes64 M, 2026-12-12; council .ui-climb/notes64/council/ §4). Safe to re-run.
+--
+--   msgs/<id>.men = [{u, n}]   who the words mention: u = a member's uid, n = the name as it was put in the words
+--                              («@n»). Written by the app when the message is sent (≤10, never me, one each).
+--   docs_msgs_men_guard        on a new message (or a deleted id written again): `men`, when there, is an array of at
+--                              most 10 objects {u, n}, u a uuid of a current member of the circle, never the author,
+--                              not twice, n a non-empty string of at most 60 characters. After that `men` never
+--                              changes (an edit or a reaction merges and leaves it; a whole-doc write must carry it).
+--                              A message without `men` (older apps) passes as before. tg_docs_author_guard is left
+--                              alone. Errors: 42501 'mention refused …'.
+--   docs_notify_mention        AFTER INSERT (so an edit, a reaction or a retry of the same id never notifies again):
+--                              a live message with a non-empty `men` calls qs_call_notify({type: 'mention', circle,
+--                              msg}); `notify` reads the message itself, re-checks every target and sends no words.
+--                              Does nothing where push.sql was never run (no qs_call_notify).
+--   device_inbox               re-created from 20261204180000_msgnew.sql (never edited) with one change: a phone whose
+--                              `caps` hold 'mention' (new APKs; older ones never send it and get what they got before)
+--                              gets a `mention` event (id 'n:<message>', who, circle, book; never words) for each new
+--                              message of someone else that mentions me, and that message is then neither a
+--                              `msgreply` event nor counted in the folded `msgs` lines (one line per message).
+
+-- does this message mention me? (u is compared as text; a malformed men mentions nobody)
+create or replace function public.msg_mentions(p_data jsonb, p_uid text)
+returns boolean language sql immutable set search_path = '' as $$
+  select jsonb_typeof(p_data -> 'men') = 'array'
+     and exists (select 1 from jsonb_array_elements(p_data -> 'men') e
+                  where jsonb_typeof(e) = 'object' and e ->> 'u' = p_uid)
+$$;
+revoke all on function public.msg_mentions(jsonb, text) from public, anon, authenticated;
+
+-- is `men` a list a new message may carry? (reads circle_members as the definer; answers only a member of that
+-- circle, so nobody learns who is in a circle they are not in)
+create or replace function public.msg_men_ok(p_circle uuid, p_by text, p_men jsonb)
+returns boolean language plpgsql stable security definer set search_path = '' as $$
+declare
+  e jsonb;
+  v_u text;
+  v_seen text[] := '{}';
+begin
+  if p_men is null or jsonb_typeof(p_men) = 'null' then return true; end if;
+  if not exists (select 1 from public.circle_members m where m.circle_id = p_circle and m.user_id = auth.uid()) then
+    return false;
+  end if;
+  if jsonb_typeof(p_men) <> 'array' or jsonb_array_length(p_men) > 10 then return false; end if;
+  for e in select * from jsonb_array_elements(p_men) loop
+    if jsonb_typeof(e) <> 'object' or jsonb_typeof(e -> 'u') is distinct from 'string'
+       or jsonb_typeof(e -> 'n') is distinct from 'string' then
+      return false;
+    end if;
+    v_u := lower(e ->> 'u');
+    if v_u !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then return false; end if;
+    if char_length(e ->> 'n') not between 1 and 60 then return false; end if;
+    if v_u = lower(coalesce(p_by, '')) or v_u = any (v_seen) then return false; end if;
+    if not exists (select 1 from public.circle_members m where m.circle_id = p_circle and m.user_id = v_u::uuid) then
+      return false;
+    end if;
+    v_seen := v_seen || v_u;
+  end loop;
+  return true;
+end $$;
+revoke all on function public.msg_men_ok(uuid, text, jsonb) from public, anon;
+grant execute on function public.msg_men_ok(uuid, text, jsonb) to authenticated;
+
+create or replace function public.tg_docs_msgs_men_guard()
+returns trigger language plpgsql set search_path = '' as $$
+declare
+  v_uid text := (select auth.uid())::text;
+begin
+  if v_uid is null then return new; end if;                  -- service role, maintenance jobs
+  if new.col <> 'msgs' or new.deleted then return new; end if; -- tombstones carry no content
+  -- an upsert of a key already there: the UPDATE that follows judges it (as the author guard does)
+  if tg_op = 'INSERT' and exists (select 1 from public.docs d where d.circle_id = new.circle_id and d.col = new.col and d.id = new.id) then
+    return new;
+  end if;
+  if tg_op = 'INSERT' or old.deleted then
+    if not public.msg_men_ok(new.circle_id, coalesce(new.data ->> 'by', v_uid), new.data -> 'men') then
+      raise exception 'mention refused: up to 10 other members of this circle' using errcode = '42501';
+    end if;
+    return new;
+  end if;
+  if (old.data -> 'men') is distinct from (new.data -> 'men') then
+    raise exception 'mention refused: the mentions of a message never change' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+revoke all on function public.tg_docs_msgs_men_guard() from public, anon, authenticated;
+
+drop trigger if exists docs_msgs_men_guard on public.docs;
+create trigger docs_msgs_men_guard before insert or update on public.docs
+  for each row execute function public.tg_docs_msgs_men_guard();
+
+-- the push: once, when the message goes in
+create or replace function public.tg_docs_notify_mention()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.col = 'msgs' and not new.deleted and jsonb_typeof(new.data -> 'men') = 'array'
+     and jsonb_array_length(new.data -> 'men') > 0
+     and to_regprocedure('public.qs_call_notify(jsonb)') is not null then
+    execute 'select public.qs_call_notify($1)'
+      using jsonb_build_object('type', 'mention', 'circle', new.circle_id, 'msg', new.id);
+  end if;
+  return null;
+end $$;
+revoke all on function public.tg_docs_notify_mention() from public, anon, authenticated;
+
+drop trigger if exists docs_notify_mention on public.docs;
+create trigger docs_notify_mention after insert on public.docs
+  for each row execute function public.tg_docs_notify_mention();
+
+-- device_inbox: as in 20261204180000_msgnew.sql, plus the `mention` events (see the header). Same arguments, so the
+-- grants and PostgREST's call by names stay as they were.
+create or replace function public.device_inbox(p_token text, p_since timestamptz default null,
+                                               p_caps text[] default null, p_msince timestamptz default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_dev    public.devices;
+  v_uid    text;
+  v_now    timestamptz := clock_timestamp();
+  v_floor  timestamptz := clock_timestamp() - interval '3 days';
+  v_since  timestamptz;
+  v_msince timestamptz;
+  v_men    boolean := coalesce('mention' = any (p_caps), false); -- notes64 M: this phone shows «ذكرك …» lines
+  v_events jsonb;
+  v_msgs   jsonb;
+  v_out    jsonb;
+begin
+  if p_token is null or char_length(p_token) not between 32 and 200 then
+    return jsonb_build_object('events', '[]'::jsonb);
+  end if;
+  select * into v_dev from public.devices
+   where token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex')
+   for update;
+  if not found then
+    return jsonb_build_object('events', '[]'::jsonb);
+  end if;
+  if v_dev.last_seen is not null and v_dev.last_seen > v_now - interval '60 seconds' then
+    return jsonb_build_object('events', '[]'::jsonb, 'limited', true,
+                              'retry', ceil(extract(epoch from (v_dev.last_seen + interval '60 seconds' - v_now))));
+  end if;
+  update public.devices set last_seen = v_now where id = v_dev.id;
+
+  v_uid := v_dev.user_id::text;
+  v_since := greatest(coalesce(p_since, v_floor), v_floor);
+
+  with circles as (
+    select m.circle_id, c.name
+      from public.circle_members m join public.circles c on c.id = m.circle_id
+     where m.user_id = v_dev.user_id
+  ),
+  -- documents written since then (updated_at is server time; an hour of slack for phones whose clock runs ahead)
+  recent as (
+    select d.* from public.docs d join circles c on c.circle_id = d.circle_id
+     where d.col in ('pokes', 'notes', 'msgs') and not d.deleted
+       and d.updated_at > v_since - interval '1 hour'
+  ),
+  ev as (
+    -- cheers and nudges to me
+    select 'p:' || d.id as id,
+           case when d.data ->> 'kind' = 'cheer' then 'cheer' else 'poke' end as kind,
+           public.device_inbox_ts(d.data ->> 'at') as at,
+           d.circle_id, d.data ->> 'from' as by, d.data ->> 'b' as b, d.data ->> 'wid' as wid, null::text as text
+      from recent d
+     where d.col = 'pokes' and d.data ->> 'to' = v_uid and coalesce(d.data ->> 'from', '') <> v_uid
+    union all
+    -- replies by others to my notes
+    select 'r:' || d.id || ':' || r.key, 'reply', public.device_inbox_ts(r.value ->> 'at'),
+           d.circle_id, r.value ->> 'by', d.data ->> 'b', null, r.value ->> 'text'
+      from recent d
+      cross join lateral jsonb_each(case when jsonb_typeof(d.data -> 'replies') = 'object' then d.data -> 'replies' else '{}'::jsonb end) r
+     where d.col = 'notes' and d.data ->> 'by' = v_uid
+       and jsonb_typeof(r.value) = 'object'
+       and coalesce(r.value ->> 'by', '') not in ('', v_uid)
+       and coalesce(r.value ->> 'text', '') <> ''
+    union all
+    -- messages answering one of mine; no words when the answer or my message is at a page or portion
+    -- (the app may lock it «من غير حرق», and the server can't see how far I've got)
+    select 'm:' || d.id, 'msgreply', public.device_inbox_ts(d.data ->> 'at'),
+           d.circle_id, d.data ->> 'by', nullif(d.data ->> 'b', ''), null,
+           case when public.device_inbox_placed(d.data) or public.device_inbox_placed(o.data) then null
+                else d.data ->> 'text' end
+      from recent d
+      join public.docs o on o.circle_id = d.circle_id and o.col = 'msgs' and o.id = d.data ->> 're'
+                        and not o.deleted and o.data ->> 'by' = v_uid
+     where d.col = 'msgs' and coalesce(d.data ->> 'by', '') not in ('', v_uid)
+       and not (v_men and public.msg_mentions(d.data, v_uid))          -- notes64 M: that one is a «mention»
+    union all
+    -- notes64 M: messages of others that mention me (never words: the server can't see how far I've got)
+    select 'n:' || d.id, 'mention', public.device_inbox_ts(d.data ->> 'at'),
+           d.circle_id, d.data ->> 'by', nullif(d.data ->> 'b', ''), null, null
+      from recent d
+     where v_men and d.col = 'msgs' and coalesce(d.data ->> 'by', '') not in ('', v_uid)
+       and coalesce(d.data ->> 'ch', '') !~ '^hd-'
+       and public.msg_mentions(d.data, v_uid)
+  ),
+  picked as (
+    select * from ev
+     where at > v_since and at <= v_now + interval '5 minutes'
+     order by at desc
+     limit 20
+  )
+  select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+           'id', e.id,
+           'kind', e.kind,
+           'at', e.at,
+           'circle', c.name,
+           'from', nullif(btrim(p.data ->> 'nick'), ''),
+           'book', bk.data ->> 'title',
+           'wird', (select case when w ->> 'n' ~ '^\d{1,5}$' then (w ->> 'n')::int end
+                      from jsonb_array_elements(case when jsonb_typeof(bk.data -> 'wirds') = 'array' then bk.data -> 'wirds' else '[]'::jsonb end) w
+                     where e.wid is not null and e.wid <> '' and w ->> 'id' = e.wid limit 1),
+           'text', left(e.text, 120)
+         )) order by e.at), '[]'::jsonb)
+    into v_events
+    from picked e
+    join circles c on c.circle_id = e.circle_id
+    left join public.profiles p on p.user_id::text = e.by
+    left join public.docs bk on bk.circle_id = e.circle_id and bk.col = 'books' and bk.id = e.b
+                            and e.b is not null and e.b <> '' and not bk.deleted;
+
+  v_out := jsonb_build_object('events', v_events, 'now', v_now);
+  if p_caps is null or not ('msgnew' = any (p_caps)) then
+    return v_out; -- an older app: nothing new
+  end if;
+  if not v_dev.msgnew then
+    return v_out || jsonb_build_object('msgs', '[]'::jsonb, 'moff', true);
+  end if;
+
+  v_msince := greatest(coalesce(p_msince, v_now), v_floor);
+  with circles as (
+    select m.circle_id, c.name
+      from public.circle_members m join public.circles c on c.id = m.circle_id
+     where m.user_id = v_dev.user_id
+  ),
+  m as (
+    select d.circle_id, public.device_inbox_ts(d.data ->> 'at') as at,
+           nullif(coalesce(nullif(case when jsonb_typeof(d.data -> 'ref') = 'object' then d.data -> 'ref' ->> 'b' end, ''),
+                           d.data ->> 'b'), '') as b
+      from public.docs d join circles c on c.circle_id = d.circle_id
+     where d.col = 'msgs' and not d.deleted
+       and d.updated_at > v_msince - interval '1 hour'
+       and coalesce(d.data ->> 'by', '') not in ('', v_uid)
+       and coalesce(d.data ->> 'ch', '') !~ '^hd-'
+       and not exists (select 1 from public.docs o
+                        where o.circle_id = d.circle_id and o.col = 'msgs' and o.id = d.data ->> 're'
+                          and not o.deleted and o.data ->> 'by' = v_uid)
+       and not (v_men and public.msg_mentions(d.data, v_uid))          -- notes64 M: a «mention» line of its own
+  ),
+  tagged as (
+    select m.circle_id, m.at, bk.id as bid, bk.data ->> 'title' as title
+      from m
+      left join public.docs bk on bk.circle_id = m.circle_id and bk.col = 'books' and bk.id = m.b
+                              and m.b is not null and m.b <> '_c' and not bk.deleted
+     where m.at > v_msince and m.at <= v_now + interval '5 minutes'
+  ),
+  groups as (
+    select t.circle_id, t.bid, max(t.title) as title, count(*) as n, max(t.at) as at
+      from tagged t
+     group by t.circle_id, t.bid -- all of them: the phone's cursor moves past every one
+  )
+  select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+           'circle', c.name,
+           'bid', g.bid,
+           'book', nullif(btrim(g.title), ''),
+           'n', g.n,
+           'at', g.at
+         )) order by g.at), '[]'::jsonb)
+    into v_msgs
+    from groups g join circles c on c.circle_id = g.circle_id;
+
+  return v_out || jsonb_build_object('msgs', v_msgs);
+end $$;
+
+revoke all on function public.device_inbox(text, timestamptz, text[], timestamptz)   from public;
+grant execute on function public.device_inbox(text, timestamptz, text[], timestamptz) to anon, authenticated;

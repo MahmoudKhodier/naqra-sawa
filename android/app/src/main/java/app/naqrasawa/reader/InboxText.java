@@ -34,7 +34,7 @@ final class InboxText {
         return "en".equals(lang(lang)) ? "“" + s + "”" : "«" + s + "»";
     }
 
-    /** The notification's title for one event (kind = cheer | poke | reply | msgreply). */
+    /** The notification's title for one event (kind = cheer | poke | reply | msgreply | mention). */
     static String line(String kind, String from, String book, int wird, String lang) {
         String w = who(from, lang);
         boolean hasBook = book != null && !book.trim().isEmpty();
@@ -53,6 +53,15 @@ final class InboxText {
                     return pick(lang, "رد من " + w + " على ملاحظتك في " + q, w + " replied to your note in " + q, "رد من " + w + " على ملاحظتك في " + q);
                 }
                 return pick(lang, "رد من " + w + " على ملاحظتك", w + " replied to your note", "رد من " + w + " على ملاحظتك");
+            case "mention": {
+                // notes64 M: «ذكرك ⁨سارة⁩ في المجلس» / «… في مجلس «الكتاب»» (the name in FSI/PDI, as in the app)
+                String n = "\u2068" + w + "\u2069";
+                if (hasBook) {
+                    String q = quote(book.trim(), lang);
+                    return pick(lang, "ذكرك " + n + " في مجلس " + q, w + " mentioned you in the Majlis of " + q, "ذكرك " + n + " في مجلس " + q);
+                }
+                return pick(lang, "ذكرك " + n + " في المجلس", w + " mentioned you in the Majlis", "ذكرك " + n + " في المجلس");
+            }
             case "msgreply":
                 return pick(lang, "رد من " + w + " على رسالتك", w + " replied to your message", "رد من " + w + " على رسالتك");
             default:

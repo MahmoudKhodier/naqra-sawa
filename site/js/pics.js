@@ -615,7 +615,7 @@
 
   /* Send the tray with the box's words (v-books.js submit): upload each picture's two files, then its doc, then the
      message. Anything failing takes back what went (files and docs) and leaves the tray as it was. */
-  Pics.send = async ({ b, ch, key, text, re, ref, pl: plTag }) => {
+  Pics.send = async ({ b, ch, key, text, re, ref, pl: plTag, men }) => {
     const t = trayOf(key);
     if (!t || !t.items.length || t.busy) return false;
     if (t.items.some((x) => x.st !== 'ok')) return U.toast(L('استنى الصور تجهز…', 'Wait for the pictures to get ready…', 'انتظر حتى تجهز الصور…')), false;
@@ -655,7 +655,7 @@
       }
       msgTried = true;
       // the message's time is when it goes in (uploading 10 pictures can take a while; replies sent meanwhile come first)
-      await D.set(`msgs/${mid}`, Object.assign({ b, ch, by: S.me, text: text || Pics.standIn(ids.length), at: U.nowIso(), re: re || '', react: {}, pics: ids }, text ? {} : { pt: 1 }, ref ? { ref } : {}));
+      await D.set(`msgs/${mid}`, Object.assign({ b, ch, by: S.me, text: text || Pics.standIn(ids.length), at: U.nowIso(), re: re || '', react: {}, pics: ids }, text ? {} : { pt: 1 }, ref ? { ref } : {}, text && men && men.length ? { men } : {})); // men: notes64 M
     } catch (e) {
       console.warn('send pictures', e);
       // the message may have gone in with its answer lost on the way back: ask the server before taking anything back

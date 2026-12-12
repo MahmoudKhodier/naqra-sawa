@@ -371,7 +371,7 @@
     if ((!r || !r.open) && after) {
       U.store.set('launchInbox', null);
       if (after.c === U.store.get('circle', null) && Date.now() - after.at < 120000)
-        r = after.open === 'majlis' ? { open: 'majlis', book: after.book || '' } : { open: 'inbox' };
+        r = after.open === 'majlis' ? { open: 'majlis', book: after.book || '', msg: after.msg || '' } : { open: 'inbox' };
     }
     if (!r || !r.open) return;
     for (let i = 0; i < 60 && !(A.S.phase === 'ready' && A.S.loaded.books && A.D.joined()); i++) await new Promise((ok) => setTimeout(ok, 250));
@@ -381,7 +381,7 @@
       const curName = (P.circle && P.circle() && P.circle().name) || cur.name;
       const same = (A.CIRCLES || []).filter((c) => c.name === r.circle);
       if (curName !== r.circle && same.length === 1 && same[0].id !== cur.id) {
-        U.store.set('launchInbox', Object.assign({ c: same[0].id, at: Date.now() }, r.open === 'majlis' ? { open: 'majlis', book: r.book || '' } : {}));
+        U.store.set('launchInbox', Object.assign({ c: same[0].id, at: Date.now() }, r.open === 'majlis' ? { open: 'majlis', book: r.book || '', msg: r.msg || '' } : {}));
         U.store.set('circle', same[0].id);
         return location.reload();
       }
@@ -390,6 +390,8 @@
     if (r.open === 'majlis' && V.openMajlis) {
       if (A.R.isOpen()) A.R.close();
       while (V.sheets && V.sheets.length) V.sheets[V.sheets.length - 1].close();
+      for (let i = 0; i < 20 && r.msg && !A.S.loaded.msgs; i++) await new Promise((ok) => setTimeout(ok, 250));
+      if (r.msg && A.S.msgs.some((m) => m.id === r.msg)) return V.openMajlis(null, null, r.msg); // a mention (notes64 M)
       return V.openMajlis(r.book && A.S.books.get(r.book) ? r.book : null);
     }
     if (r.open === 'book' && r.book && A.S.books.get(r.book)) {

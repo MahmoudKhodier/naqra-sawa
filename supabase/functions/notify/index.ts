@@ -2,6 +2,8 @@
 //  - {type: "remind"}  (called hourly by pg_cron) → daily reading reminder to people whose chosen hour is now
 //                      and who have not read anything today.
 //  - {type: "poke", data, circle_id} (called by a trigger when someone sends a cheer/nudge) → notify the target.
+//  - {type: "mention", circle, msg} (notes64 M; trigger docs_notify_mention, 20261212070000_mentions.sql, once when the
+//                      message goes in) → «ذكرك ⁨الاسم⁩ في المجلس» to each member it mentions; never the words.
 // Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:…), NOTIFY_SECRET.
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided automatically.
 // Deploy with JWT verification off; requests must carry the x-notify-secret header instead.
@@ -92,13 +94,57 @@ async function poke(body: { circle_id: string; from?: string; data: Record<strin
   return (subs ?? []).length;
 }
 
+// notes64 M: the message is read here (nothing from the trigger's caller is trusted): its sender and every target must
+// still be members of the circle; never the sender; at most 10; the words never go (the server can't tell how far the
+// reader has got, «من غير حرق»). A tap opens that message (./?mj=<id>&c=<circle>, majlis.js).
+async function mention(body: { circle?: string; msg?: string }) {
+  if (!body.circle || !body.msg) return 0;
+  const { data: doc } = await sb.from("docs").select("data, deleted").eq("circle_id", body.circle).eq("col", "msgs").eq("id", body.msg).maybeSingle();
+  if (!doc || doc.deleted) return 0;
+  const d = (doc.data ?? {}) as Record<string, any>;
+  const from = typeof d.by === "string" ? d.by : "";
+  const men = Array.isArray(d.men) ? d.men : [];
+  const want = [...new Set(men.map((x: any) => (x && typeof x.u === "string" ? x.u : "")).filter((u: string) => u && u !== from))].slice(0, 10) as string[];
+  if (!from || !want.length) return 0;
+  const { data: mem } = await sb.from("circle_members").select("user_id").eq("circle_id", body.circle).in("user_id", [from, ...want]);
+  const inCircle = new Set((mem ?? []).map((m) => m.user_id as string));
+  if (!inCircle.has(from)) return 0;
+  const to = want.filter((u) => inCircle.has(u));
+  if (!to.length) return 0;
+  const { data: prof } = await sb.from("profiles").select("data").eq("user_id", from).maybeSingle();
+  const name = String((prof?.data as Record<string, any>)?.nick || "").trim();
+  // tagged with a book: «في مجلس «الكتاب»»
+  const ref = d.ref && typeof d.ref === "object" ? d.ref : {};
+  const bid = typeof ref.b === "string" && ref.b ? ref.b : typeof d.b === "string" && d.b !== "_c" ? d.b : "";
+  let book = "";
+  if (bid) {
+    const { data: bk } = await sb.from("docs").select("data").eq("circle_id", body.circle).eq("col", "books").eq("id", bid).eq("deleted", false).maybeSingle();
+    book = String((bk?.data as Record<string, any>)?.title || "").trim();
+  }
+  const { data: subs } = await sb.from("push_subscriptions").select("*").in("user_id", to);
+  const url = `./?mj=${encodeURIComponent(body.msg)}&c=${encodeURIComponent(body.circle)}`;
+  for (const s of (subs ?? []) as Sub[]) {
+    const who = name || t(s.lang, "حد", "Someone", "أحد");
+    const n = `\u2068${who}\u2069`;
+    await send(s, {
+      title: book
+        ? t(s.lang, `ذكرك ${n} في مجلس «${book}»`, `${who} mentioned you in the Majlis of “${book}”`, `ذكرك ${n} في مجلس «${book}»`)
+        : t(s.lang, `ذكرك ${n} في المجلس`, `${who} mentioned you in the Majlis`, `ذكرك ${n} في المجلس`),
+      body: "",
+      url,
+      tag: `mention-${body.msg}`,
+    });
+  }
+  return (subs ?? []).length;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("method not allowed", { status: 405 });
   const secret = Deno.env.get("NOTIFY_SECRET");
   if (!secret || req.headers.get("x-notify-secret") !== secret) return new Response("forbidden", { status: 403 });
   try {
     const body = await req.json();
-    const sent = body.type === "remind" ? await remind() : body.type === "poke" ? await poke(body) : 0;
+    const sent = body.type === "remind" ? await remind() : body.type === "poke" ? await poke(body) : body.type === "mention" ? await mention(body) : 0;
     return Response.json({ ok: true, sent });
   } catch (e) {
     console.error(e);

@@ -44,6 +44,9 @@ final class InboxCheck {
     private static final int MAX_SINGLE = 3; // more than this at once: one summary notification
     /** Sent to device_inbox: this app shows «المجلس» lines (older APKs never send it and get nothing new). */
     static final String CAP_MSGNEW = "msgnew";
+    /** Sent too: this app shows «ذكرك …» lines (notes64 M); device_inbox then sends `mention` events and leaves those
+     *  messages out of the folded «المجلس» counts and of `msgreply`. */
+    static final String CAP_MENTION = "mention";
     private static final String MSG_TAG = "naqra_msgnew"; // one notification per circle and book, under this tag
 
     private InboxCheck() {}
@@ -131,7 +134,7 @@ final class InboxCheck {
             body.put("p_since", p.getString("since", isoNow()));
             // «المجلس»: the capability flag and its own cursor (the time of the newest message shown or read)
             long msince = p.getLong("msince", 0);
-            body.put("p_caps", new JSONArray().put(CAP_MSGNEW));
+            body.put("p_caps", new JSONArray().put(CAP_MSGNEW).put(CAP_MENTION));
             if (msince > 0) body.put("p_msince", iso(msince));
             String rpc = url.replaceAll("/+$", "") + "/rest/v1/rpc/device_inbox";
             JSONObject res;
@@ -239,6 +242,7 @@ final class InboxCheck {
         String kind = e.optString("kind");
         String t = e.optString("text", "").trim();
         if (("reply".equals(kind) || "msgreply".equals(kind)) && !t.isEmpty()) return t;
+        if ("mention".equals(kind)) return ""; // never the words; the title names the book already
         String book = e.optString("book", "").trim();
         if (!book.isEmpty() && !"reply".equals(kind)) return InboxText.quote(book, lang);
         return "";
@@ -324,6 +328,15 @@ final class InboxCheck {
         return posted;
     }
 
+    /** A tap: «الجديد ليك»; a mention (id "n:<message>") opens «المجلس» at that message. */
+    private static android.app.PendingIntent tap(Context ctx, int nid, JSONObject e) {
+        String id = e.optString("id", "");
+        String circle = e.optString("circle", "");
+        if ("mention".equals(e.optString("kind")) && id.startsWith("n:") && id.length() > 2)
+            return Launch.pending(ctx, nid, "majlis", null, 0, circle, id.substring(2));
+        return Launch.pending(ctx, nid, "inbox", null, 0, circle);
+    }
+
     private static int show(Context ctx, List<JSONObject> list, String lang) {
         if (!canPost(ctx)) return 0;
         ensureChannel(ctx, lang);
@@ -341,7 +354,7 @@ final class InboxCheck {
                             .setContentTitle(title(e, lang))
                             .setAutoCancel(true)
                             .setCategory(NotificationCompat.CATEGORY_SOCIAL)
-                            .setContentIntent(Launch.pending(ctx, nid, "inbox", null, 0, e.optString("circle", "")));
+                            .setContentIntent(tap(ctx, nid, e));
                     String circle = e.optString("circle", "");
                     if (!circle.isEmpty()) b.setSubText(circle);
                     if (!body.isEmpty()) b.setContentText(body).setStyle(new NotificationCompat.BigTextStyle().bigText(body));
