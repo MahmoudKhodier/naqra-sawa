@@ -26,10 +26,12 @@
     return out.sort((a, b) => (b.u === S.me) - (a.u === S.me) || stamp(b.it).localeCompare(stamp(a.it)));
   };
   /* notes63 B14-1: a review is about the whole book, so «من غير حرق» reads it as a mark on its last page: someone
-     else's review of a circle book I haven't finished is past my reach (the export leaves it out, the news locks it) */
+     else's review of a circle book I haven't finished is past my reach (the export leaves it out, the news locks it).
+     Only a book I read with the circle (G.reads): one I don't read (never joined, «مش دلوقتي», left) shows its
+     reviews open (owner, 2026-12-12) */
   V.reviewSpoils = (u, bid) => {
     const b = S.books.get(bid);
-    return !!b && !!V.isSpoiler && V.isSpoiler({ by: u, b: bid, page: +b.pages || 1e9 });
+    return !!b && !!V.isSpoiler && (!A.G || A.G.reads(b)) && V.isSpoiler({ by: u, b: bid, page: +b.pages || 1e9 });
   };
   /* notes63 B14-1: my own stars and words about a book (circle or not): my shelf item linked to it, else the one with
      the same title and author; null when I wrote nothing */

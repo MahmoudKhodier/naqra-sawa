@@ -150,7 +150,7 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
         const s = document.querySelector('.sheet.sd-sheet');
         return { st: s.querySelector('.sd-st').textContent, btns: [...s.querySelectorAll('.btn')].map((b) => b.textContent.trim()), others: [...s.querySelectorAll('.sd-o')].map((b) => b.textContent) };
       });
-      assert(/بيتقرا/.test(sh.st), 'status pill (a friend\'s book, notes63 B14-4): ' + sh.st);
+      assert(/حالي/.test(sh.st), 'status pill (a friend\'s book, notes63 B14-4): ' + sh.st);
       assert(sh.btns.join('|') === 'افتح الكتاب', 'only «افتح الكتاب» (no «عايز أقرأه», no rating): ' + sh.btns.join('|'));
       // «في الحلقة»: me (my real item, «بقرأه»)
       assert(sh.others.length === 1 && /بقرأه/.test(sh.others[0]), 'in the circle: ' + sh.others);
