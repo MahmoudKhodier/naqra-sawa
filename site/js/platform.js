@@ -1297,6 +1297,12 @@
         return { deleted: true };
       },
     });
+    // notes63 B13-3: suggestions' files nothing needs any more (owner and admins; the owner's sweep): [{name, size}]
+    P.propStray = async () => {
+      const { data, error } = await client.rpc('prop_files_stray', { p_circle: C });
+      if (error) throw rpcMissing(error) ? err('unavailable', error.message) : mapErr(error);
+      return Array.isArray(data) ? data : [];
+    };
     P.uploadCover = async (blob) => {
       const path = `${me}/${A.U.rid(16)}.jpg`;
       const covers = client.storage.from('covers');

@@ -269,3 +269,38 @@ begin
 end $$;
 
 revoke all on function public.tg_docs_book_publish_mark() from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------
+-- B13-3: «مش دلوقتي», or the suggestion withdrawn or deleted, deletes its file; the owner's sweep finds what's left
+-- ---------------------------------------------------------------------
+-- The app deletes the file itself (Storage files go through the Storage API): the admin's «مش دلوقتي», the
+-- suggester's or an admin's «امسح الاقتراح» (the file first, then the doc), and the suggester's own phone for one of
+-- theirs that nothing needs any more. What is still left (an older app deleted or turned it down, a phone went
+-- offline) the owner's sweep deletes: suggestions' files an hour old that no live book names and no live suggestion
+-- still waiting (not turned down, no book yet) names. jsonb (the fake server can't load `returns table`).
+create or replace function public.prop_files_stray(p_circle uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not coalesce(public.member_role(p_circle) in ('owner', 'admin'), false) then
+    raise exception 'only the circle owner or an admin sweeps its files' using errcode = '42501';
+  end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('name', o.name,
+                     'size', case when o.metadata ->> 'size' ~ '^[0-9]{1,18}$' then (o.metadata ->> 'size')::bigint else 0 end) order by o.name)
+      from storage.objects o
+     where o.bucket_id = 'books' and split_part(o.name, '/', 1) = p_circle::text and split_part(o.name, '/', 2) = 'prop'
+       and o.created_at < now() - interval '1 hour'
+       and not exists (select 1 from public.docs b
+                        where b.circle_id = p_circle and b.col = 'books' and not b.deleted
+                          and jsonb_typeof(b.data -> 'parts') = 'array'
+                          and b.data -> 'parts' @> jsonb_build_array(jsonb_build_object('id', o.name)))
+       and not exists (select 1 from public.docs p
+                        where p.circle_id = p_circle and p.col = 'proposals' and not p.deleted
+                          and not public.js_truthy(p.data -> 'no') and not public.js_truthy(p.data -> 'chosen')
+                          and public.prop_has_file(p.data)
+                          and p.data -> 'file' -> 'parts' @> jsonb_build_array(jsonb_build_object('id', o.name)))
+  ), '[]'::jsonb);
+end $$;
+
+revoke all on function public.prop_files_stray(uuid) from public, anon;
+grant execute on function public.prop_files_stray(uuid) to authenticated;

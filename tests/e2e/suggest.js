@@ -231,6 +231,48 @@ const tabCount = (p) => p.evaluate(() => { const b = document.querySelector('#na
       await closeAll(b);
     });
 
+    await step('A suggestion\'s file goes with «مش دلوقتي», «امسح الاقتراح», an older app\'s refusal, and the owner\'s sweep (B13-3)', async () => {
+      const there = async (name) => (await env.fake.sql("select count(*)::int n from storage.objects where bucket_id = 'books' and name = $1", [name]))[0].n;
+      const fileOf = async (t) => { const q = await propBy(b, t); return q && q.file && q.file.parts[0].id; };
+      // «مش دلوقتي» by the admin
+      await suggest(b, 'كتاب سادس', true);
+      const f6 = await fileOf('كتاب سادس');
+      assert(f6 && (await there(f6)) === 1, 'uploaded');
+      await until(d, 'D sees it', () => [...window.A.S.proposals.values()].some((q) => q.title === 'كتاب سادس' && q.file));
+      await goBooks(d);
+      await d.locator('#props li', { hasText: 'كتاب سادس' }).locator('.pl-no').click();
+      await d.waitForSelector('#pn-form', { timeout: 5000 });
+      await d.click('#pn-form .row-btns .btn');
+      for (let i = 0; i < 50 && (await there(f6)); i++) await T(200);
+      assert((await there(f6)) === 0, '«مش دلوقتي» deleted its file');
+      // the suggester deletes their own: the file first, then the suggestion
+      await suggest(b, 'كتاب سابع', true);
+      const f7 = await fileOf('كتاب سابع');
+      await goBooks(b);
+      await b.locator('#props li', { hasText: 'كتاب سابع' }).locator('[data-act="prop-menu"]').click();
+      await b.waitForSelector('.menu-sheet .menu', { timeout: 5000 });
+      await b.locator('.menu-sheet .menu button', { hasText: 'امسح الاقتراح' }).click();
+      await b.waitForSelector('[data-yes]', { timeout: 5000 });
+      await b.click('[data-yes]');
+      await until(b, 'the suggestion gone', () => ![...window.A.S.proposals.values()].some((q) => q.title === 'كتاب سابع'));
+      assert((await there(f7)) === 0, 'its file deleted');
+      // an older app turns one down (no file delete there): the suggester's phone deletes it
+      await suggest(b, 'كتاب تامن', true);
+      const f8 = await fileOf('كتاب تامن');
+      await until(a, 'A sees it', () => [...window.A.S.proposals.values()].some((q) => q.title === 'كتاب تامن'));
+      await a.evaluate(() => { const q = [...window.A.S.proposals.values()].find((x) => x.title === 'كتاب تامن'); return window.A.D.update(`proposals/${q.id}`, { chosen: 'no' }); });
+      for (let i = 0; i < 60 && (await there(f8)); i++) await T(250);
+      assert((await there(f8)) === 0, 'the suggester\'s phone deleted it');
+      // left over (a suggestion that never got saved): the owner's sweep
+      const orphan = `${cid}/prop/${bUid}/lost1/x.pdf`;
+      await env.fake.sql("insert into storage.objects (bucket_id, name, owner, metadata, created_at) values ('books', $1, $2, '{\"size\": 1234}', now() - interval '2 hours')", [orphan, bUid]);
+      const keep = (await propBy(b, 'كتاب بسمة')).file.parts[0].id;
+      await closeAll(a);
+      const r = await a.evaluate(() => window.A.Pics.sweep().then((x) => x, (e) => ({ err: String(e && (e.code || e.message)) })));
+      assert(!r.err && r.n >= 1, 'sweep: ' + JSON.stringify(r));
+      assert((await there(orphan)) === 0 && (await there(keep)) === 1, 'the left-over file gone, a waiting one kept');
+    });
+
     await step('«اقبله» on a suggestion with its file publishes the book at once; the suggester is its adder (B13-2)', async () => {
       await goBooks(a);
       await a.locator('#props li', { hasText: 'كتاب بسمة' }).locator('.pl-ok').click();

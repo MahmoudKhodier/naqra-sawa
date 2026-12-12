@@ -1196,7 +1196,8 @@
     }
     if (files.length) await P.pics.remove(files.map((f) => f.name));
     const bytes = files.reduce((s, f) => s + (+f.size || 0), 0) + docs.reduce((s, d) => s + (+d.size || 0), 0);
-    return { n: files.length + docs.filter((d) => own(d.path)).length * 2, bytes };
+    const pf = V.propSweep ? await V.propSweep() : { n: 0, bytes: 0 }; // notes63 B13-3: suggestions' left-over files
+    return { n: files.length + docs.filter((d) => own(d.path)).length * 2 + pf.n, bytes: bytes + pf.bytes };
   };
   /* The circle details sheet (owner and admins): «صور الحلقة: …» and, for the owner, the sweep. */
   Pics.usageHtml = () =>

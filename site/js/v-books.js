@@ -883,6 +883,7 @@
           btn.disabled = true;
           try {
             await D.update(`proposals/${p.id}`, { no: Object.assign({ by: S.me, at: U.nowIso() }, why ? { why } : {}), chosen: 'no' });
+            V.propDropFile(p).catch(() => {}); // B13-3: its file goes (a failure is left to the owner's sweep)
             api.close();
             U.toast(L('تمام، اتشال من القايمة', 'Done — it left the list', 'تم، أُزيل من القائمة'));
           } catch (x) {
@@ -901,6 +902,55 @@
     if (!p || !V.propHasFile(p)) return;
     V.download({ title: p.title, parts: p.file.parts });
   };
+  /* notes63 B13-3: a suggestion's file goes when it is turned down or deleted («مش دلوقتي», «امسح الاقتراح»): the
+     uploader (its suggester), the owner and admins may delete it. Never one a live book uses. */
+  const propFilesFree = (p) => {
+    if (!V.propHasFile(p)) return [];
+    const used = new Set();
+    for (const b of S.books.values()) for (const x of b.parts || []) used.add(x.id);
+    return p.file.parts.map((x) => x.id).filter((id) => typeof id === 'string' && id.includes('/prop/') && !used.has(id));
+  };
+  V.propDropFile = async (p) => {
+    const ids = propFilesFree(p);
+    if (!ids.length || !S.assets) return;
+    for (const id of ids) await S.assets.delete(id);
+    D.cacheDel(ids.map((id) => 'a:' + id));
+  };
+  /* My own suggestion's file that nothing needs any more (turned down by an older app, or its book made from another
+     file by an older app's «ارفع الملف»): my phone deletes it, once per phone, when the data is fresh */
+  const cleanMine = () => {
+    if (!S.assets || !D.fresh() || navigator.onLine === false) return;
+    for (const p of S.proposals.values()) {
+      if (p.by !== S.me || !V.propHasFile(p)) continue;
+      const bk = p.chosen && p.chosen !== 'no' ? S.books.get(p.chosen) : null;
+      if (!(p.no || p.chosen === 'no' || bk)) continue;
+      const key = 'propClean:' + p.id;
+      if (U.store.get(key)) continue;
+      U.store.set(key, 1);
+      V.propDropFile(p).catch(() => U.store.set(key, 0));
+    }
+  };
+  let cleanT = 0;
+  D.onChange(() => {
+    clearTimeout(cleanT);
+    cleanT = setTimeout(cleanMine, 2000);
+  });
+  /* The owner's sweep (pics.js «نضّف الملفات القديمة») also deletes suggestions' files left over, as the server lists
+     them (prop_files_stray: an hour old, named by no live book and no suggestion still waiting) */
+  V.propSweep = async () => {
+    if (!A.P.propStray || !S.assets) return { n: 0, bytes: 0 };
+    let list;
+    try {
+      list = await A.P.propStray();
+    } catch (e) {
+      if (e && e.code === 'unavailable') return { n: 0, bytes: 0 };
+      throw e;
+    }
+    const C = A.P.circle().id;
+    list = list.filter((f) => f && typeof f.name === 'string' && f.name.startsWith(C + '/prop/') && !f.name.includes('..'));
+    for (const f of list) await S.assets.delete(f.name);
+    return { n: list.length, bytes: list.reduce((n, f) => n + (+f.size || 0), 0) };
+  };
   // «ارفع الملف» of an accepted suggestion: the add sheet, named after it
   V.actions['prop-up'] = (a) => {
     const p = S.proposals.get(a.dataset.id);
@@ -918,7 +968,16 @@
     // notes63 B1-5: only its author edits a suggestion (the server refuses anyone else, and the sheet closed before
     // saving, so an admin's edit was lost without a word); admins keep «امسح»
     if (p.by === S.me) items.push({ ic: 'edit', t: L('عدّل الاقتراح', 'Edit suggestion'), fn: () => V.propose(Object.assign({}, p, { editId: p.id })) });
-    items.push({ ic: 'trash', danger: true, t: L('امسح الاقتراح', 'Delete suggestion', 'احذف الاقتراح'), fn: async () => (await V.confirm(L('هتمسح الاقتراح ده.', 'Delete this suggestion?', 'سيُحذف هذا الاقتراح.'), L('امسح', 'Delete', 'احذف'), true)) && D.del(`proposals/${p.id}`) });
+    items.push({ ic: 'trash', danger: true, t: L('امسح الاقتراح', 'Delete suggestion', 'احذف الاقتراح'), fn: async () => {
+      if (!(await V.confirm(L('هتمسح الاقتراح ده.', 'Delete this suggestion?', 'سيُحذف هذا الاقتراح.'), L('امسح', 'Delete', 'احذف'), true))) return;
+      // B13-3: its file first (never a book's), then the suggestion; a file that won't go keeps the suggestion
+      try {
+        await V.propDropFile(p);
+      } catch (e) {
+        return U.toast(L('مقدرتش أمسح الملف. اتأكد من النت وجرّب تاني.', "Couldn't delete the file. Check your connection and try again.", 'تعذّر حذف الملف. تأكد من اتصالك وحاول مرة أخرى.'), 'warn');
+      }
+      D.del(`proposals/${p.id}`);
+    } });
     V.menu(items);
   };
 

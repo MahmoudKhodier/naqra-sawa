@@ -160,3 +160,45 @@ select t.lives(t.pfbook('bk5', 'B', 'pb5', t.pf('B', 'pb5', 'f.pdf')), 'B13-2: t
 select t.is((select data ->> 'chosen' from docs where circle_id = t.id('cPF') and col = 'proposals' and id = 'pb5'), 'bk5', 'B13-2: … chosen with it');
 select t.is((select data -> 'ok' ->> 'at' from docs where circle_id = t.id('cPF') and col = 'proposals' and id = 'pb5'), 'x', 'B13-2: … its acceptance untouched');
 commit;
+
+-- ---------------------------------------------------------------------
+-- B13-3: «مش دلوقتي» or a deleted suggestion deletes its file; the owner's sweep finds what's left
+-- ---------------------------------------------------------------------
+begin;
+select t.login('B');
+select t.lives($$select t.pfup('B', 'pb7', 'f.pdf', 1000)$$, 'B13-3: (setup) B uploads pb7''s file');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cPF'), 'proposals', 'pb7', t.pfdoc('B', 'pb7', 'f.pdf')::jsonb)$$, 'B13-3: (setup) B suggests pb7 with it');
+select t.lives($$select t.pfup('B', 'pb8', 'f.pdf', 1000)$$, 'B13-3: (setup) B uploads pb8''s file');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cPF'), 'proposals', 'pb8', t.pfdoc('B', 'pb8', 'f.pdf')::jsonb)$$, 'B13-3: (setup) B suggests pb8 with it');
+select t.lives($$select t.pfup('B', 'pb9', 'f.pdf', 1000)$$, 'B13-3: (setup) B uploads pb9''s file (never saved: a lost suggestion)');
+select t.lives($$select t.pfup('B', 'pb10', 'f.pdf', 1000)$$, 'B13-3: (setup) … and pb10''s, just now');
+commit;
+begin;
+select t.login('E');
+delete from storage.objects where bucket_id = 'books' and name = t.pf('B', 'pb7', 'f.pdf');
+commit;
+select t.is(t.pfsees(t.pf('B', 'pb7', 'f.pdf')), 1, 'B13-3: another plain member cannot delete a suggestion''s file');
+begin;
+select t.login('D');
+select t.lives(format($$select doc_merge(t.id('cPF'), 'proposals', 'pb7', '{"no": {"by": "%s", "at": "x"}, "chosen": "no"}')$$, t.v('D')), 'B13-3: «مش دلوقتي» on pb7');
+select t.lives($$delete from storage.objects where bucket_id = 'books' and name = t.pf('B', 'pb7', 'f.pdf')$$, 'B13-3: … and the admin deletes its file');
+commit;
+select t.is(t.pfsees(t.pf('B', 'pb7', 'f.pdf')), 0, 'B13-3: … gone from storage');
+begin;
+select t.login('B');
+select t.lives($$delete from storage.objects where bucket_id = 'books' and name = t.pf('B', 'pb3', 'ok.pdf')$$, 'B13-3: the suggester deletes their own file');
+commit;
+select t.is(t.pfsees(t.pf('B', 'pb3', 'ok.pdf')), 0, 'B13-3: … gone from storage');
+-- left behind: pb8 turned down by an older app (its file stays), pb9 never saved; all but pb10 an hour old
+begin; select t.login('A'); select t.lives(format($$select doc_merge(t.id('cPF'), 'proposals', 'pb8', '{"chosen": "no", "no": {"by": "%s", "at": "x"}}')$$, t.v('A')), 'B13-3: (setup) pb8 turned down, its file left'); commit;
+update storage.objects set created_at = now() - interval '2 hours' where bucket_id = 'books' and name like t.v('cPF') || '/prop/%' and name not like '%/pb10/%';
+begin;
+select t.login('A');
+select t.is((select array_agg(x ->> 'name' order by x ->> 'name') from jsonb_array_elements(prop_files_stray(t.id('cPF'))) x),
+            array[t.pf('B', 'pb8', 'f.pdf'), t.pf('B', 'pb9', 'f.pdf')],
+            'B13-3: the sweep lists a turned-down suggestion''s file and one no suggestion names, not a waiting one, a published one or a new one');
+select t.is((prop_files_stray(t.id('cPF')) -> 0 ->> 'size')::int, 1000, 'B13-3: … with their sizes');
+select t.lives($$delete from storage.objects where bucket_id = 'books' and name = t.pf('B', 'pb8', 'f.pdf')$$, 'B13-3: the owner deletes them');
+commit;
+begin; select t.login('D'); select t.lives($$select prop_files_stray(t.id('cPF'))$$, 'B13-3: an admin may list them too'); commit;
+begin; select t.login('E'); select t.throws($$select prop_files_stray(t.id('cPF'))$$, '42501', 'B13-3: a plain member may not'); commit;
