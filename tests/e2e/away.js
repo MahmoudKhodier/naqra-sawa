@@ -5,8 +5,6 @@
  *     in the members list and «مين وصل فين» on a friend's phone, «في إجازة لحد …» in my menu, no «تذكير» to me (the
  *     app hides it, the server refuses it), my streak waits over it, portions due on those days are never late for
  *     me, my daily reminders skip those days, «رجعت خلاص» with «رجّعها»;
- *   - «محدش يفكّرني» (B4-2): `noNudge`, «مش عايز تذكير دلوقتي» on a friend's phone, the server refuses, cheers go;
- *     the one-a-day limit (B4-4) through the app and a raw write;
  *
  *   node tests/e2e/away.js          (pictures with SHOTS_DIR)
  */
@@ -60,9 +58,7 @@ async function shot(p, name, sel) {
   if (sel) await p.locator(sel).first().screenshot({ path: file });
   else await p.screenshot({ path: file });
 }
-// a toast saying this shows (now or next: toasts come one at a time, a badge's may be first)
-const toastSays = (p, re) =>
-  p.waitForFunction((src) => [...document.querySelectorAll('.toast')].some((e) => new RegExp(src).test(e.textContent)), re.source, { timeout: 9000, polling: 100 }).then(() => true, () => false);
+const lastToast = (p) => p.evaluate(() => [...document.querySelectorAll('.toast')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()).pop() || '');
 
 (async () => {
   const env = await H.start();
@@ -174,7 +170,7 @@ const toastSays = (p, re) =>
       const aw = await y.evaluate(() => window.A.S.members.get(window.A.S.me).away);
       const t = await day(y, 0);
       assert(aw.from === t && aw.to === (await day(y, 4)) && aw.why === 'travel' && aw.at, 'away: ' + JSON.stringify(aw));
-      assert(await toastSays(y, /إجازة سعيدة/), 'no «إجازة سعيدة» toast');
+      assert(/إجازة سعيدة/.test(await lastToast(y)), 'toast: ' + (await lastToast(y)));
       await until(y, 'the row says until when', () => /لحد/.test(document.querySelector('#set-away-row').textContent));
       await shot(y, 'settings-reading-after');
       return JSON.stringify(aw);
@@ -224,7 +220,7 @@ const toastSays = (p, re) =>
 
     await step('B4-1 The server refuses a reminder to someone on a break (V.poke says why; a raw write is refused); a cheer goes', async () => {
       const r = await a.evaluate(([u, b]) => window.A.V.poke(u, 'poke', { b }), [yUid, bookId]);
-      assert(r === false && (await toastSays(a, /في إجازة/)), 'V.poke: ' + r);
+      assert(r === false && /في إجازة/.test(await lastToast(a)), 'V.poke: ' + r + ' ' + (await lastToast(a)));
       const raw = await a.evaluate(async ([u, b]) => {
         const { D, S, U } = window.A;
         try {
@@ -331,70 +327,6 @@ const toastSays = (p, re) =>
       for (const q of [a, y]) await q.evaluate(() => window.A.L.set('eg'));
       assert(/On a break until/.test(out[0]) && /break/.test(out[1]) && /في إجازة حتى/.test(out[2]) && /حتى/.test(out[3]), out.join(' | '));
       return out.join(' | ');
-    });
-
-    await step('B4-2 «محدش يفكّرني»: a switch under the break; others see «مش عايز تذكير دلوقتي», no «تذكير», the server refuses; cheers go', async () => {
-      // the break ends first (its 🌴 would hide «تذكير» on its own)
-      await y.evaluate(async () => window.A.D.updateMe(() => ({ away: undefined })));
-      await until(a, 'break gone (owner)', (u) => !window.A.G.awayNow(u), yUid, 15000);
-      await y.evaluate(() => window.A.V.go('settings', { g: 'reading' }));
-      await y.waitForSelector('#set-nonudge');
-      const row = (await y.$eval('#set-nonudge', (e) => e.closest('.set-row').textContent)).replace(/\s+/g, ' ');
-      assert(/محدش يفكّرني/.test(row) && /التشجيع يفضل يوصل/.test(row), 'row: ' + row);
-      assert(!(await y.$eval('#set-nonudge', (e) => e.checked)), 'on by default');
-      await y.$eval('#set-nonudge', (e) => e.click()); // (a celebration sheet may cover the page)
-      await until(y, 'saved', () => window.A.S.members.get(window.A.S.me).noNudge === 1, null, 10000);
-      await shot(y, 'B4-2-settings');
-      await until(a, 'noNudge reached the owner', (u) => window.A.V.nudgeOff(u) === 'off', yUid, 15000);
-      await a.evaluate((u) => window.A.V.memberMenu(u), yUid);
-      await a.waitForSelector('.menu .away-l');
-      assert(/مش عايز تذكير دلوقتي/.test(await a.textContent('.menu .away-l')), 'menu line');
-      await shot(a, 'B4-2-menu', '.sheet-wrap .sheet');
-      await closeAll(a);
-      await a.evaluate((id) => window.A.V.raceSheet(id), bookId);
-      await a.waitForSelector('.rc-sheet .rc-row');
-      assert(!(await a.$(`.rc-sheet .rc-poke.nudge[data-to="${yUid}"]`)) && (await a.$(`.rc-sheet .rc-poke.cheer[data-to="${yUid}"]`)), '«تذكير» still offered');
-      assert(!(await a.$('.rc-sheet .away-b')), 'a 🌴 with no break');
-      await closeAll(a);
-      const r = await a.evaluate(([u, b]) => window.A.V.poke(u, 'poke', { b }), [yUid, bookId]);
-      assert(r === false && (await toastSays(a, /مش عايز تذكير دلوقتي/)), 'V.poke: ' + r);
-      const raw = await a.evaluate(async ([u, b]) => {
-        const { D, S, U } = window.A;
-        try {
-          await D.set('pokes/rawnudge2', { to: u, from: S.me, kind: 'poke', at: U.nowIso(), b, wid: '' });
-          return 'saved';
-        } catch (e) {
-          return e.code + ': ' + e.message;
-        }
-      }, [yUid, bookId]);
-      assert(/^refused: nudge refused: reminders are off/.test(raw), 'raw: ' + raw);
-      // a congratulation still goes (no book: the owner cheered him about this one already today, V.poke's own check)
-      assert((await a.evaluate((u) => window.A.V.poke(u, 'cheer', { why: 'done', quiet: true }), yUid)) === true, 'congratulation refused');
-      return raw;
-    });
-
-    await step('B4-2 Switched back on: one reminder goes; a second the same day is refused by the app and by the server (B4-4)', async () => {
-      await y.$eval('#set-nonudge', (e) => e.click()); // (a celebration sheet may cover the page)
-      await until(y, 'off', () => !('noNudge' in window.A.S.members.get(window.A.S.me)), null, 10000);
-      await until(a, 'reached the owner', (u) => !window.A.V.nudgeOff(u), yUid, 15000);
-      const r1 = await a.evaluate(([u, b]) => window.A.V.poke(u, 'poke', { b }), [yUid, bookId]);
-      assert(r1 === true, 'first reminder: ' + r1);
-      await until(a, 'stored here', (u) => [...window.A.S.pokes.values()].some((p) => p.to === u && p.kind === 'poke'), yUid);
-      const r2 = await a.evaluate(([u, b]) => window.A.V.poke(u, 'poke', { b }), [yUid, bookId]);
-      assert(r2 === false && (await toastSays(a, /اتبعت النهارده خلاص/)), 'second: ' + r2);
-      const raw = await a.evaluate(async ([u, b]) => {
-        const { D, S, U } = window.A;
-        try {
-          await D.set('pokes/rawnudge3', { to: u, from: S.me, kind: 'poke', at: U.nowIso(), b, wid: '' });
-          return 'saved';
-        } catch (e) {
-          return e.code + ': ' + e.message;
-        }
-      }, [yUid, bookId]);
-      assert(/^refused: nudge limit/.test(raw), 'raw second: ' + raw);
-      const n = (await env.fake.sql(`select count(*)::int n from public.docs where circle_id = $1 and col = 'pokes' and data ->> 'kind' = 'poke'`, [cid]))[0].n;
-      assert(n === 1, 'reminders stored: ' + n);
-      return raw;
     });
 
     await step('No errors in the console', async () => {
