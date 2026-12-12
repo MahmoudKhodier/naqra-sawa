@@ -297,6 +297,76 @@ const PICS = process.env.PICS || '';
       return 'inbox kinds: ' + (inbox.join(' ') || 'none');
     });
 
+    // ---------- B14-3: the review XP limit ----------
+    await step('B14-3: G.reviewXp: the old rule before G.REVIEW_V2; from it once per book and three a day', async () => {
+      const r = await p.evaluate(() => {
+        const G = window.A.G;
+        const v0 = G.REVIEW_V2;
+        G.REVIEW_V2 = '2026-06-01';
+        const long = 'كلام كفاية عن الكتاب ده كله يعني';
+        const it = (title, at, extra) => Object.assign({ title, author: 'م', status: 'read', review: long, at, updatedAt: at }, extra || {});
+        const entries = [
+          ['o1', it('قديم', '2026-05-01T10:00:00Z', { updatedAt: '2026-05-03T10:00:00Z' })], // old: on its last save
+          ['o2', it('قديم', '2026-05-02T10:00:00Z')], // the same book, old: still counts (never taken away)
+          ['a', it('أ', '2026-07-01T10:00:00Z')],
+          ['b', it('ب', '2026-07-01T11:00:00Z')],
+          ['c', it('ج', '2026-07-01T12:00:00Z')],
+          ['d', it('د', '2026-07-01T13:00:00Z')], // the 4th that day: none
+          ['e', it('أ', '2026-07-02T10:00:00Z')], // «أ» again: none
+          ['f', it('هـ', '2026-05-20T10:00:00Z', { revAt: '2026-07-02T09:00:00Z' })], // added before, reviewed after: its review's day
+          ['g', it('و', '2026-07-03T10:00:00Z', { review: 'قصير' })], // under 20 characters: no review
+          ['h', it('قديم', '2026-07-04T10:00:00Z')], // a new copy of the old book: none
+        ];
+        const m = G.reviewXp(entries);
+        G.REVIEW_V2 = v0;
+        return [...m.entries()].map(([k, d]) => `${k}:${d}`).sort();
+      });
+      const want = ['a:2026-07-01', 'b:2026-07-01', 'c:2026-07-01', 'f:2026-07-02', 'o1:2026-05-03', 'o2:2026-05-02'];
+      assert(JSON.stringify(r) === JSON.stringify(want), 'got ' + JSON.stringify(r));
+      return r.join(' ');
+    });
+
+    await step('B14-3: in the app: three reviews a day at most (the B14-2 one + two of four new; two +٥ XP pop-ups), older ones keep their XP', async () => {
+      const today = await p.evaluate(() => window.A.U.today());
+      await p.evaluate((d) => {
+        window.A.G.REVIEW_V2 = d; // from today
+        window.A.S.ver++;
+      }, today);
+      const xp0 = await p.evaluate(() => {
+        const s = window.A.G.of(window.A.S.me);
+        return { reviews: s.reviews, xp: s.events.filter((e) => e.kind === 'review').length };
+      });
+      // the B14-1 reviews (written before today) earn under the old rule
+      assert(xp0.reviews >= 1 && xp0.xp === xp0.reviews, 'before: ' + JSON.stringify(xp0));
+      await p.evaluate(() => {
+        window.__pops = 0;
+        const U = window.A.U;
+        const f0 = U.xpPop;
+        U.xpPop = (n, l) => { if (n >= 5) window.__pops++; return f0.call(U, n, l); };
+      });
+      const long = 'رأيي في الكتاب ده بالتفصيل الممل';
+      for (const t of ['كتاب ١', 'كتاب ٢', 'كتاب ٣', 'كتاب ٤']) await p.evaluate(([t, r]) => window.A.V.saveShelfItem(null, { title: t, author: 'م', status: 'want', rating: 0, review: r, tags: [], pages: 0 }), [t, long]);
+      await until(p, 'four items', () => window.A.V.shelfItems(window.A.S.me).filter((x) => /^كتاب /.test(x.title)).length === 4, null, 10000);
+      const r = await p.evaluate((d) => {
+        window.A.S.ver++;
+        const s = window.A.G.of(window.A.S.me);
+        return { reviews: s.reviews, today: s.events.filter((e) => e.kind === 'review' && e.day === d).length, pops: window.__pops, rev: [...(window.A.S.shelf.get(window.A.S.me).items ? Object.values(window.A.S.shelf.get(window.A.S.me).items) : [])].filter((x) => /^كتاب /.test(x.title)).every((x) => !!x.revAt) };
+      }, today);
+      assert(r.today === 3 && r.reviews === xp0.reviews + 2 && r.pops === 2 && r.rev, 'after: ' + JSON.stringify(r));
+      // editing an earned review's words keeps its day and its XP
+      const id = await p.evaluate(() => Object.entries(window.A.S.shelf.get(window.A.S.me).items).find(([, x]) => x.title === 'كتاب ١')[0]);
+      const at0 = await p.evaluate((id) => window.A.S.shelf.get(window.A.S.me).items[id].revAt, id);
+      await p.evaluate((id) => window.A.V.saveShelfItem(id, { review: 'رأيي في الكتاب ده بعد ما فكرت تاني' }), id);
+      await T(300);
+      const r2 = await p.evaluate(([id, d]) => {
+        window.A.S.ver++;
+        return [window.A.S.shelf.get(window.A.S.me).items[id].revAt, window.A.G.of(window.A.S.me).events.filter((e) => e.kind === 'review' && e.day === d).length];
+      }, [id, today]);
+      assert(r2[0] === at0 && r2[1] === 3, 'after an edit: ' + JSON.stringify(r2));
+      await p.evaluate(() => (window.A.G.REVIEW_V2 = '2026-12-14'));
+      return `${r.today} earning today, ${r.pops} pop-ups`;
+    });
+
     await step('No page errors', async () => {
       const errs = (p.__errors || []).filter((e) => !/favicon|fonts\.g|404 \(Not Found\)/.test(e));
       assert(!errs.length, errs.slice(0, 3).join('\n'));

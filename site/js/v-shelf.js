@@ -702,6 +702,7 @@
     const hid = (prev && (V.shelfItems(S.me).find((x) => x.id === id) || {}).hid) || [];
     const LENT = { tags: [], lists: [], pages: 0, rating: 0, review: '' };
     const lent = Object.keys(LENT).filter((k) => k in item);
+    let revGain = null;
     await D.mutate(`shelf/${S.me}`, () => {
       const cur = S.shelf.get(S.me) || {};
       const items = Object.assign({}, cur.items || {});
@@ -713,6 +714,8 @@
       if (fin.status === 'read' && base.status && base.status !== 'read') fin.readAt = U.nowIso();
       const rv = (x) => `${+x.rating || 0}|${String(x.review || '').trim()}`;
       if ((+fin.rating > 0 || String(fin.review || '').trim()) && rv(fin) !== rv(base)) fin.rateAt = U.nowIso();
+      // notes63 B14-3: the day its words first became a review (the review XP's day; edits never move it)
+      if (G.isReview && G.isReview(fin) && !G.isReview(base)) fin.revAt = U.nowIso();
       /* B11-2: only what the copy really lent: tags and «رفوفي» (their union is shown and saved), pages, stars and
          words only where the stored item had none (else the copy's were never shown nor saved anywhere) or where this
          save empties them («امسح تقييمي»: the copy's would show through); only fields the copy has, and only while
@@ -724,9 +727,11 @@
         const drop = h ? lentBy.filter((k) => has(h, k)) : [];
         if (drop.length) items[c] = Object.assign({}, h, ...drop.map((k) => ({ [k]: LENT[k] })), { updatedAt: U.nowIso() });
       }
+      // B14-3: the XP pop-up says what game.js will count (once per book, a few a day)
+      if (G.reviewXp) revGain = G.reviewXp(Object.entries(items)).has(realId) && !G.reviewXp(Object.entries(cur.items || {})).has(realId);
       return { items };
     });
-    const gain = (isNew && item.status === 'read' ? G.XP.shelf : 0) + (item.review && item.review.length >= 20 && !(prev && prev.review && prev.review.length >= 20) ? G.XP.review : 0);
+    const gain = (isNew && item.status === 'read' ? G.XP.shelf : 0) + ((revGain === null ? item.review && item.review.length >= 20 && !(prev && prev.review && prev.review.length >= 20) : revGain) ? G.XP.review : 0);
     U.chime('soft');
     if (gain) U.xpPop(gain, L('مكتبتي', 'My shelf'));
     else U.toast(L('اتحفظ في مكتبتك', 'Saved to your shelf', 'تم الحفظ في مكتبتك'));
