@@ -3223,6 +3223,13 @@
       // notes63 B9-11: a copy in «عايز أقرأه» / «بقرأه» / «سبته» still wants it (V.shelvePrivate moves that copy to «قريته»)
       const onShelf = (p && p.shelved) || (V.shelfItems && V.shelfItems(S.me).some((x) => x.status === 'read' && A.Imp.key(x.title, x.author) === A.Imp.key(b.title, b.author)));
       if (p && p.finished && !onShelf) items.push({ ic: 'books', t: L('حطه على رفّي في «قريته»', 'Put it on my shelf as read', 'ضعه على رفّي في «قرأته»'), fn: () => V.shelvePrivate(b.id) });
+      // notes63 B12-7: otherwise my copy on the shelf says where it is, and a tap opens it (as on a friend's shelf)
+      else {
+        const k = A.Imp.key(b.title, b.author);
+        const copy = V.shelfItems ? V.shelfItems(S.me).find((x) => !x.virtual && A.Imp.key(x.title, x.author) === k) : null;
+        const st = copy && V.SHELF_STATUS && V.SHELF_STATUS[copy.status];
+        if (st) items.push({ ic: 'check', cls: 'my-has', t: L(`عندك في «${L(...st)}»`, `On your shelf: ${st[1]}`, `لديك في «${L(...st)}»`), fn: () => V.shelfDetail(S.me, copy) });
+      }
     }
     if (V.exportSheet) items.push({ ic: 'share', t: L('ابعت نسخة', 'Send a copy', 'أرسل نسخة'), fn: () => V.exportSheet({ b: b.id, send: true }) });
     // notes63 B1-10: suggest it to the circle (as a shelf item can): the sheet filled with its title, author and cover;

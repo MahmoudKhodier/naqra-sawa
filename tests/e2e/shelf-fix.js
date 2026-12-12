@@ -407,7 +407,7 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await p.click('.sheet.sd-sheet [data-want]');
       await until(p, 'my copy', () => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).filter((x) => x && x.title === 'عزازيل').length === 1, null, 15000);
       const again = await sheetBtns(p, sara, 'sr');
-      assert(again === 'في مكتبتك: عايز أقرأه', 'then: ' + again);
+      assert(again === 'عندك في «عايز أقرأه»', 'then: ' + again); // B12-7: said plainly, with ›
       await H.shot(p, 'b8-4-friend-mine');
       await p.click('.sheet.sd-sheet [data-mycopy]');
       await until(p, 'my own item open', () => /عايز أقرأه/.test((document.querySelector('.sheet.sd-sheet .sd-st') || {}).textContent || '') && !!document.querySelector('.sheet.sd-sheet [data-move]'));
@@ -415,7 +415,7 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       assert(n === 1, 'copies: ' + n);
       // her phone, my «الأيام» (she reads it with the circle): her status
       const hers = await sheetBtns(q, me, 'mB');
-      assert(hers === 'في مكتبتك: بقرأه', 'her view: ' + hers);
+      assert(hers === 'عندك في «بقرأه»', 'her view: ' + hers);
       await closeSheets(q);
       // my private book, shelved in the B8-2 step: its ⋯ no longer offers «حطه على رفّي»; shelving it again updates the item
       await closeSheets(p);
@@ -424,6 +424,10 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await T(300);
       const menu = await p.evaluate(() => [...document.querySelectorAll('.sheet .mi')].map((x) => x.textContent.trim()));
       assert(menu.length && !menu.some((x) => /رفّي/.test(x)), 'menu: ' + menu.join('|'));
+      // B12-7: instead, where my copy is; a tap opens it
+      assert(menu.includes('عندك في «قريته»'), 'menu: ' + menu.join('|'));
+      await p.click('.sheet .mi.my-has');
+      await until(p, 'my copy open', () => /قريته/.test((document.querySelector('.sheet.sd-sheet .sd-st') || {}).textContent || '') && /كتابي لوحدي/.test((document.querySelector('.sheet.sd-sheet h2') || {}).textContent || ''));
       await closeSheets(p);
       await p.evaluate(() => window.A.V.shelvePrivate('my-b7', true));
       await p.waitForSelector('.sheet [data-save]');

@@ -11,3 +11,6 @@
 /* B9-12: the letter index's 44px touch areas (B8-14's ::after, 5px out on each side) no longer overlap: 10px between
    the buttons, and 5px of room at the row's ends so the first and last aren't cut by its scrolling box */
 .sh-az { gap: 10px; padding-inline: 5px; }
+
+/* notes63 B12-7: «عندك في «…»» on a friend's book: the words, then › (a tap opens my copy) */
+.sd-move .sd-mine .sd-mine-go { width: 16px; height: 16px; margin-inline-start: 2px; color: var(--ink3); }
