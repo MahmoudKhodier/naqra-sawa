@@ -386,7 +386,7 @@ const lines = (p) => p.evaluate(() => [...document.querySelectorAll('.inbox li')
       return 'fixed';
     });
 
-    await step('B2-4: a note\'s ⋯ «رشّحها للتثبيت» (not for who can pin); the admin\'s «وافق» opens the pin menu; pinned → yes', async () => {
+    await step('B2-4: a note\'s ⋯ «اطلب تثبيتها» (B12-2; not for who can pin); the admin\'s «وافق» opens the pin menu; pinned → yes', async () => {
       await closeAll(e);
       await e.evaluate((n) => window.A.V.openNote(n), nid);
       await e.waitForSelector('.nt [data-ntmore]');
@@ -395,6 +395,9 @@ const lines = (p) => p.evaluate(() => [...document.querySelectorAll('.inbox li')
       await pic(e, 'b2-4-note-more');
       await e.click('.nt [data-pinask]');
       await e.waitForSelector('.ask-s .ask-q');
+      // B12-2: «اطلب تثبيتها»; the note's words in one line (the note is open behind the sheet)
+      const q1 = await e.evaluate(() => ({ t: document.querySelector('.ask-s .sh-head b').textContent, h: document.querySelector('.ask-s .ask-q').getBoundingClientRect().height }));
+      assert(/اطلب تثبيتها/.test(q1.t) && q1.h < 50, JSON.stringify(q1));
       await pic(e, 'b2-4-sheet');
       await e.click('.ask-s .row-btns.foot .btn');
       const r = await askRow(env, (x) => x.k === 'pin', 'pin');

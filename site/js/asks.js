@@ -80,7 +80,7 @@
       case 'page':
         return L(`ص ${L.num(a.p)} في ${t} فيها مشكلة: ${esc(reasonText(a.r))}`, `p. ${a.p} in ${t} has a problem: ${esc(reasonText(a.r))}`, `ص ${L.num(a.p)} في ${t} فيها مشكلة: ${esc(reasonText(a.r))}`);
       case 'pin':
-        return L('تثبيت ملاحظة فوق الأخبار', 'pinning a note on top of the news', 'تثبيت ملاحظة أعلى الأخبار');
+        return L('تثبيت ملاحظة', 'pinning a note', 'تثبيت ملاحظة'); // B12-2: the note's words follow in quotes
     }
     return '';
   };
@@ -253,7 +253,7 @@
     more: () => `${icon('calendar')} ${L('اطلب يوم زيادة', 'Ask for a day more', 'اطلب يوم زيادة')}`,
     heavy: () => `${icon('layers')} ${L('اطلب ورد أقصر', 'Ask for a shorter portion', 'اطلب وردًا أقصر')}`,
     page: () => `${icon('flag')} ${L('الصفحة دي فيها مشكلة', 'Something’s wrong with this page', 'في هذه الصفحة مشكلة')}`,
-    pin: () => `${icon('tack')} ${L('رشّحها للتثبيت', 'Suggest pinning it', 'رشّحها للتثبيت')}`,
+    pin: () => `${icon('tack')} ${L('اطلب تثبيتها', 'Ask to pin it', 'اطلب تثبيتها')}`,
   };
   // who the request goes to, one short line over the send button (B12-1: no «الطلب», no «(ضاف الكتاب)»)
   const toWhom = (k, b) =>
