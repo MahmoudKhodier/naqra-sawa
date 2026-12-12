@@ -283,7 +283,7 @@ begin
   return to_jsonb(v_row);
 end $$;
 
--- My threads, newest first: [{id, other, last_at, last: {id, seq, sender, body, deleted, created_at}?, unread,
+-- My threads, newest first: [{id, other, nick?, last_at, last: {id, seq, sender, body, deleted, created_at}?, unread,
 -- seen_seq, muted, blocked, why}] (why: as dm_can's; the other person's block is never told)
 create or replace function public.dm_list()
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
@@ -299,6 +299,9 @@ begin
       select t.last_at, jsonb_build_object(
                'id', t.id,
                'other', case when t.user_a = v_me then t.user_b else t.user_a end,
+               -- their chosen name, for someone who is in none of the circles open on my phone
+               'nick', (select nullif(btrim(p.data ->> 'nick'), '') from public.profiles p
+                         where p.user_id = case when t.user_a = v_me then t.user_b else t.user_a end),
                'created_at', t.created_at,
                'last_at', t.last_at,
                'last', (select jsonb_build_object('id', m.id, 'seq', m.seq, 'sender', m.sender, 'body', m.body,

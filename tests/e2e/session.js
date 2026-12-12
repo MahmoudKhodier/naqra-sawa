@@ -256,7 +256,8 @@ const laterToday = (p) =>
       await until(b, 'the card', () => !!document.querySelector('.circle-body .ss-card'));
       const r = await b.evaluate(() => {
         const body = document.querySelector('.circle-body');
-        const kids = [...body.children].map((x) => x.className);
+        // (the pills «المجلس | خاص», notes64 D, head «المجلس»; the stream's own blocks come after them)
+        const kids = [...body.children].filter((x) => !x.classList.contains('dm-pills')).map((x) => x.className);
         const c = document.querySelector('.ss-card');
         return { kids, text: c.innerText.replace(/\s+/g, ' '), href: c.querySelector('.ss-open').getAttribute('href'), target: c.querySelector('.ss-open').target, faces: c.querySelectorAll('.ss-avs .av').length };
       });

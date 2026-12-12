@@ -74,7 +74,8 @@ public class InboxPlugin extends Plugin {
         if (!token.equals(p.getString("token", ""))) {
             // a new token (new sign-in): start from now, nothing old pops up
             ed.putString("token", token).putString("since", InboxCheck.isoNow()).putString("seen", "[]")
-              .putLong("msince", System.currentTimeMillis()).remove("mcount");
+              .putLong("msince", System.currentTimeMillis()).remove("mcount")
+              .putLong("dsince", System.currentTimeMillis());
         }
         ed.apply();
         InboxCheck.ensureChannel(ctx, lang);
@@ -156,7 +157,7 @@ public class InboxPlugin extends Plugin {
         o.put("lastError", p.getString("lastError", null));
         o.put("since", p.getString("since", null));
         // what this APK's background check can show beyond cheers and replies (the web side shows its switches)
-        o.put("caps", new JSArray().put(InboxCheck.CAP_MSGNEW));
+        o.put("caps", new JSArray().put(InboxCheck.CAP_MSGNEW).put(InboxCheck.CAP_DM));
         String display;
         if (Build.VERSION.SDK_INT >= 33) {
             PermissionState s = getPermissionState("notifications");

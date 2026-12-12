@@ -65,6 +65,7 @@ select t.login('MC');
 select t.is((dm_open(t.id('MB')) ->> 'id'), t.v('tBC'), 'dm: MC opening it finds the same thread');
 select t.is((select count(*) from dm_messages where thread_id = t.id('tBC')), 3::bigint, 'dm: MC reads them');
 select t.is((select (j ->> 'unread')::int from jsonb_array_elements(dm_list()) j where j ->> 'id' = t.v('tBC')), 3, 'dm: MC has 3 unread');
+select t.is((select j ->> 'nick' from jsonb_array_elements(dm_list()) j where j ->> 'id' = t.v('tBC')), 'سارة', 'dm: dm_list names the other person');
 select t.set('m2', (dm_send(t.id('tBC'), 'تمام', t.id('m1')) ->> 'id'));
 select t.is((select re from dm_messages where id = t.id('m2')), t.id('m1'), 'dm: a reply keeps its quote');
 commit;

@@ -637,6 +637,7 @@
           <small class="ec-v-err" id="ec-v-err" role="alert" hidden>${L('اللينك لازم يبدأ كده: <bdi>https://</bdi>', 'The link must start with <bdi>https://</bdi>', 'يجب أن يبدأ الرابط هكذا: <bdi>https://</bdi>')}</small>
           ${v ? `<button type="button" class="btn ghost sm ec-v-clear" data-v-clear>${icon('close')}${L('شيل الأوضة', 'Remove the room', 'أزل الغرفة')}</button>` : ''}
         </div>
+        ${V.dmCircleRow ? V.dmCircleRow() : ''}
         ${A.Pics ? A.Pics.usageHtml() : ''}
         ${V.bookFilesHtml ? V.bookFilesHtml() : ''}
         <div class="row-btns foot"><button class="btn">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
@@ -680,6 +681,7 @@
             /* kept as is */
           } else if (url) next.voice = vname ? { url, name: vname } : { url };
           else delete next.voice;
+          if (V.dmCircleSave) V.dmCircleSave(body, next); // private messages on/off for the circle (dm.js)
           await D.set('meta/circle', next).catch(() => {});
         });
       },
@@ -721,7 +723,7 @@
         // a full-width row under the hero: the blue cheer, then «مكتبة سارة» (whose shelf it is, beside «مكتبتي» in the tab bar)
         // only the name shrinks («…») so «مكتبة» / "shelf" always shows
         const nm = `<bdi class="nm">${esc(D.name(uid))}</bdi>`;
-        return `<div class="pf-acts">${D.canWrite() ? `<button class="btn" data-act="poke" data-to="${esc(uid)}" data-kind="cheer">${icon('clap')}${L('ابعت تشجيع', 'Cheer', 'أرسل تشجيعًا')}</button>` : ''}<button class="btn ghost" data-go="shelf" data-uid="${esc(uid)}">${icon('shelf')}<span class="pf-lb">${L(`مكتبة&nbsp;${nm}`, `${nm}’s&nbsp;shelf`, `مكتبة&nbsp;${nm}`)}</span></button></div>`;
+        return `<div class="pf-acts">${D.canWrite() ? `<button class="btn" data-act="poke" data-to="${esc(uid)}" data-kind="cheer">${icon('clap')}${L('ابعت تشجيع', 'Cheer', 'أرسل تشجيعًا')}</button>` : ''}<button class="btn ghost" data-go="shelf" data-uid="${esc(uid)}">${icon('shelf')}<span class="pf-lb">${L(`مكتبة&nbsp;${nm}`, `${nm}’s&nbsp;shelf`, `مكتبة&nbsp;${nm}`)}</span></button>${V.dmBtn ? V.dmBtn(uid) : ''}</div>`;
       })() : ''}
       <section class="stat-tiles n3">
         ${(() => {
