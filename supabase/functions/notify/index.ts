@@ -2,6 +2,8 @@
 //  - {type: "remind"}  (called hourly by pg_cron) → daily reading reminder to people whose chosen hour is now
 //                      and who have not read anything today.
 //  - {type: "poke", data, circle_id} (called by a trigger when someone sends a cheer/nudge) → notify the target.
+//  - {type: "dm", thread, message} (called by a trigger on a new private message) → «رسالة خاصة من ⁨الاسم⁩» to the
+//                      other person, never the words; skipped when they muted or blocked that thread or turned theirs off.
 // Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:…), NOTIFY_SECRET.
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided automatically.
 // Deploy with JWT verification off; requests must carry the x-notify-secret header instead.
@@ -92,13 +94,40 @@ async function poke(body: { circle_id: string; from?: string; data: Record<strin
   return (subs ?? []).length;
 }
 
+// A private message (notes64 D): the receiver is worked out here from the thread, never taken from the caller.
+async function dm(body: { thread?: string; message?: string }) {
+  if (!body.thread || !body.message) return 0;
+  const { data: m } = await sb.from("dm_messages").select("id, thread_id, sender, deleted").eq("id", body.message).maybeSingle();
+  if (!m || m.deleted || m.thread_id !== body.thread) return 0;
+  const { data: th } = await sb.from("dm_threads").select("user_a, user_b").eq("id", m.thread_id).maybeSingle();
+  if (!th) return 0;
+  const to = th.user_a === m.sender ? th.user_b : th.user_a;
+  const { data: st } = await sb.from("dm_state").select("muted, blocked").eq("user_id", to).eq("thread_id", m.thread_id).maybeSingle();
+  if (st?.muted || st?.blocked) return 0;
+  const { data: profs } = await sb.from("profiles").select("user_id, data").in("user_id", [to, m.sender]);
+  const prof = (u: string) => ((profs ?? []).find((p) => p.user_id === u)?.data ?? {}) as Record<string, any>;
+  if (prof(to).dmOff === true) return 0;
+  const name = String(prof(m.sender).nick || "").trim();
+  const { data: subs } = await sb.from("push_subscriptions").select("*").eq("user_id", to);
+  for (const s of (subs ?? []) as Sub[]) {
+    const who = name ? `\u2068${name}\u2069` : t(s.lang, "حد من الحلقة", "someone in your circle", "أحد من الحلقة");
+    await send(s, {
+      title: t(s.lang, `رسالة خاصة من ${who}`, `Private message from ${who}`, `رسالة خاصة من ${who}`),
+      body: "",
+      url: `./?dm=${encodeURIComponent(m.thread_id)}`,
+      tag: `dm-${m.thread_id}`,
+    });
+  }
+  return (subs ?? []).length;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("method not allowed", { status: 405 });
   const secret = Deno.env.get("NOTIFY_SECRET");
   if (!secret || req.headers.get("x-notify-secret") !== secret) return new Response("forbidden", { status: 403 });
   try {
     const body = await req.json();
-    const sent = body.type === "remind" ? await remind() : body.type === "poke" ? await poke(body) : 0;
+    const sent = body.type === "remind" ? await remind() : body.type === "poke" ? await poke(body) : body.type === "dm" ? await dm(body) : 0;
     return Response.json({ ok: true, sent });
   } catch (e) {
     console.error(e);

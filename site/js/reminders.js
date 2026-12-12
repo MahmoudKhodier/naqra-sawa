@@ -386,6 +386,8 @@
         return location.reload();
       }
     }
+    // «رسالة خاصة من ⁨سارة⁩» (dm.js): that thread, whichever circle is open (threads belong to two people)
+    if (r.open === 'dm' && r.thread && A.DM) return A.DM.launch(r.thread);
     // «رسايل جديدة عن ⁨الكتاب⁩»: «المجلس» on that book's messages (the circle's whole stream when it has none)
     if (r.open === 'majlis' && V.openMajlis) {
       if (A.R.isOpen()) A.R.close();

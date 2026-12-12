@@ -264,7 +264,7 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
         assert(!(await p.$('.voice-row')), 'a row in «المجلس»');
         assert(!/أوضة الصوت/.test(await screenText(p)), 'a hint in «المجلس»');
         // («جلسة الكتاب»'s block, round 51, may come first: a planner's «＋ جلسة»)
-        assert(await p.$eval('.circle-body', (e) => [...e.children].find((x) => !x.classList.contains('ss-block')).classList.contains('mj-filter')), '«المجلس» does not start with its filter');
+        assert(await p.$eval('.circle-body', (e) => [...e.children].find((x) => !x.classList.contains('ss-block') && !x.classList.contains('dm-pills')).classList.contains('mj-filter')), '«المجلس» does not start with its filter');
       }
       assert(!(await b.$('[data-act="edit-circle"]')), 'the member can open the circle details');
       assert(!(await settings(env, cid)).voice, 'voice in settings');
@@ -316,7 +316,8 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       assert(!(await b.$('.voice-row')), 'the row on the news');
       await openTalk(b, null);
       await b.waitForSelector('.circle-body.seg-chat > .voice-row');
-      assert(await b.$eval('.circle-body', (e) => e.firstElementChild.classList.contains('voice-row')), '«المجلس» does not start with the row');
+      // (the pills «المجلس | خاص», notes64 D, sit above everything in «المجلس»: the stream's own blocks start after them)
+      assert(await b.$eval('.circle-body', (e) => [...e.children].find((x) => !x.classList.contains('dm-pills')).classList.contains('voice-row')), '«المجلس» does not start with the row');
       assert((await b.$$('.voice-row')).length === 1, 'more than one row');
       const row = await b.$eval('.voice-row', (e) => ({ href: e.getAttribute('href'), target: e.target, rel: e.rel, t: e.textContent.replace(/\s+/g, ' ').trim() }));
       assert(row.href === 'https://discord.gg/naqra-voice' && row.target === '_blank' && /noopener/.test(row.rel), 'row: ' + JSON.stringify(row));
@@ -329,10 +330,10 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       assert(look.bw === '1px' && look.sh && look.h >= 44, 'look: ' + JSON.stringify(look));
       // a book's filter and a portion's: still once, on top
       await openTalk(b, bid);
-      assert(await b.$eval('.circle-body', (e) => e.firstElementChild.classList.contains('voice-row')), 'a book\'s «المجلس» does not start with the row');
+      assert(await b.$eval('.circle-body', (e) => [...e.children].find((x) => !x.classList.contains('dm-pills')).classList.contains('voice-row')), 'a book\'s «المجلس» does not start with the row');
       const w1 = await b.evaluate((id) => window.A.S.books.get(id).wirds[0].id, bid);
       await openTalk(b, bid, w1);
-      assert(await b.$eval('.circle-body', (e) => e.firstElementChild.classList.contains('voice-row')), 'a portion\'s «المجلس» has no row');
+      assert(await b.$eval('.circle-body', (e) => [...e.children].find((x) => !x.classList.contains('dm-pills')).classList.contains('voice-row')), 'a portion\'s «المجلس» has no row');
       assert((await b.$$('.voice-row')).length === 1, 'more than one row under a filter');
       return row.t;
     });

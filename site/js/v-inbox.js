@@ -125,6 +125,7 @@
     // today-r4-8: «و» stands a little apart from the bold name before it («عمر ويوسف» read as one word)
     const and = (list) => list.slice(0, -1).join(L('، ', ', ')) + `<span class="ib-and">${L(' و', ' and ')}</span>` + list[list.length - 1];
     const whos = nm.length > 3 ? L(`${nm[0]}، ${nm[1]}<span class="ib-and"> و</span>${L.num(nm.length - 2)} كمان`, `${nm[0]}, ${nm[1]} and ${nm.length - 2} more`, `${nm[0]}، ${nm[1]} و${L.num(nm.length - 2)} غيرهم`) : nm.length > 1 ? and(nm) : who;
+    if (typeof x.line === 'function') return x.line(); // a line drawn by its own module (dm.js: «رسالة خاصة من …»)
     switch (x.kind) {
       case 'reply': return L(`رد من ${who} على ملاحظتك في ${title}`, `${who} replied to your note in ${title}`, `رد من ${who} على ملاحظتك في ${title}`);
       case 'thread': return L(`رد جديد من ${who} في نقاش شاركت فيه`, `${who} replied in a thread you're in`, `رد جديد من ${who} في نقاش شاركت فيه`);
@@ -202,7 +203,7 @@
               // climb 52 r2: the kind is a small edged badge on the face's corner (it gave back a column of width).
               // today-r2-3: who and what take the whole width; the quoted words and the time share the small line under
               // it (the time held a column the card's full height, so titles wrapped onto a third line)
-              (x, i) => `<li class="${x.t > seen ? 'new' : ''}${x.kind === 'ask' ? ' ib-ask' : ''}"><button data-i="${i}"><span class="ib-av">${D.avatar(x.who, 'md')}<span class="ib-ic k-${x.kind}">${icon(ICON[x.kind])}</span></span><span class="ib-t"><span class="ib-l">${line(x)}</span><span class="ib-m">${x.text ? `<small class="ib-q" dir="auto">${esc(cutWords(String(x.text), 140))}</small>` : ''}<small class="ib-when">${L.ago(x.t)}</small></span></span></button>${x.kind === 'ask' && A.Asks ? A.Asks.inboxActs(x) : ''}</li>`
+              (x, i) => `<li class="${x.t > seen ? 'new' : ''}${x.kind === 'ask' ? ' ib-ask' : ''}"><button data-i="${i}"><span class="ib-av">${D.avatar(x.who, 'md')}<span class="ib-ic k-${x.kind}">${icon(ICON[x.kind] || x.ic || 'chat')}</span></span><span class="ib-t"><span class="ib-l">${line(x)}</span><span class="ib-m">${x.text ? `<small class="ib-q" dir="auto">${esc(cutWords(String(x.text), 140))}</small>` : ''}<small class="ib-when">${L.ago(x.t)}</small></span></span></button>${x.kind === 'ask' && A.Asks ? A.Asks.inboxActs(x) : ''}</li>`
             )
             .join('')}</ul>`
         : V.empty(L('مفيش جديد لسه', 'Nothing new yet', 'لا جديد بعد'), L('لما حد يرد عليك أو يشجعك هتلاقيه هنا.', 'Replies, likes and cheers for you will show up here.', 'عندما يرد عليك أحد أو يشجعك ستجد ذلك هنا.')),
@@ -228,6 +229,7 @@
           if (!b) return;
           const x = items[+b.dataset.i];
           api.close();
+          if (typeof x.go === 'function') return x.go(); // its own module opens it (dm.js: the thread)
           if ((x.kind === 'ask' || x.kind === 'askans') && A.Asks) return A.Asks.tap(x);
           if (x.pid && V.openProps) V.openProps(); // a suggestion: «كتبنا» at the suggestions
           else if (x.nid) V.openNote(x.nid, x.rid ? { rep: x.rid } : {}); // a reply: the list opens at it

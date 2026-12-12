@@ -86,6 +86,12 @@ final class InboxText {
         return pick(lang, eg + " في المجلس", en + " in the Majlis", ar + " في المجلس");
     }
 
+    /** A private message: «رسالة خاصة من ⁨سارة⁩» (the name in FSI/PDI, as in the app), never its words. */
+    static String dmLine(String from, String lang) {
+        String w = "⁨" + who(from, lang) + "⁩";
+        return pick(lang, "رسالة خاصة من " + w, "Private message from " + w, "رسالة خاصة من " + w);
+    }
+
     static String summary(int n, String lang) {
         String c = num(n, lang);
         return pick(lang, "الجديد ليك (" + c + ")", n + " new for you", "الجديد لك (" + c + ")");

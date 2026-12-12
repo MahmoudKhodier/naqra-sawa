@@ -1,0 +1,367 @@
+#!/usr/bin/env node
+/*
+ * Private messages, «خاص» (notes64 D; site/js/dm.js, P.dm in platform.js, 20261212064000_dm.sql):
+ * the pills «المجلس | خاص» and their badges, a thread started from a profile, sending and receiving live between
+ * two pages, unread on «خاص», the «المجلس» segment and «الحلقة», the «الجديد ليك» line, mute (no line, no count),
+ * block (refused neutrally), reply with a quote, delete my own (a tombstone both see), the member's own switch and
+ * the owner's circle switch, the member menu.
+ *
+ *   node tests/e2e/dm.js          (pictures in tests/e2e/shots/dm, or SHOTS_DIR)
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { execSync } = require('child_process');
+const H = require('./harness');
+
+function loadPlaywright() {
+  try {
+    return require('playwright');
+  } catch (e) {
+    return require(path.join(execSync('npm root -g').toString().trim(), 'playwright'));
+  }
+}
+const { chromium } = loadPlaywright();
+const OUT = process.env.SHOTS_DIR ? path.resolve(process.env.SHOTS_DIR) : path.join(H.SHOTS, 'dm');
+const T = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+async function step(name, fn) {
+  const t0 = Date.now();
+  try {
+    const d = await fn();
+    results.push('PASS');
+    console.log(`PASS  ${name}  (${Date.now() - t0} ms)${d ? '  — ' + d : ''}`);
+  } catch (e) {
+    results.push('FAIL');
+    console.log(`FAIL  ${name}\n      ${String((e && e.message) || e).split('\n').slice(0, 6).join('\n      ')}`);
+  }
+}
+const assert = (c, m) => {
+  if (!c) throw new Error(m);
+};
+async function pic(p, name) {
+  fs.mkdirSync(OUT, { recursive: true });
+  await T(350);
+  await p.screenshot({ path: path.join(OUT, name + '.png') });
+}
+
+(async () => {
+  const env = await H.start();
+  const browser = await chromium.launch();
+  const VP = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 };
+  const SITE = env.siteUrl.replace(/\/?$/, '/');
+  const signIn = async (mail, url) => {
+    const ctx = await H.newContext(browser, VP);
+    const p = H.attachErrors(await ctx.newPage());
+    await p.goto(url, { waitUntil: 'load' });
+    await p.waitForSelector('#auth-mail', { timeout: 15000 });
+    await p.fill('#auth-mail', mail);
+    await p.click('#auth-email button[type=submit]');
+    await p.waitForSelector('#auth-otp', { timeout: 15000 });
+    await p.fill('#auth-otp', '123456');
+    await p.click('#auth-code button[type=submit]');
+    return p;
+  };
+  const joinForm = async (q, name) => {
+    await q.waitForSelector('#join-name', { timeout: 20000 });
+    await q.fill('#join-name', name);
+    await q.click('#join-form button[type=submit]');
+    await q.waitForSelector('.shell #screen', { timeout: 15000 });
+    await q.evaluate(() => window.A.Goals && (window.A.Goals.off = true));
+  };
+  const until = async (fn, what, ms = 12000) => {
+    const t0 = Date.now();
+    let v;
+    while (Date.now() - t0 < ms) {
+      v = await fn();
+      if (v && v.ok) return v;
+      await T(200);
+    }
+    throw new Error('timed out: ' + what + ' ' + JSON.stringify(v));
+  };
+  const closeSheets = (p) => p.evaluate(() => window.A.V.sheets.slice().forEach((s) => s.close()));
+  const toList = async (p) => {
+    await closeSheets(p);
+    await p.evaluate(() => window.A.V.go('circle', { seg: 'chat', dm: 'list' }));
+    await p.waitForSelector('.dm-list', { timeout: 8000 });
+  };
+  const badges = (p) =>
+    p.evaluate(() => {
+      const n = (s) => {
+        const el = document.querySelector(s);
+        return el ? el.textContent.replace(/[^\d٠-٩]/g, '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)) : '';
+      };
+      return { pill: n('.dm-pill[data-dm="list"] .dm-n'), seg: n('.segs [data-seg="chat"] .nv-b'), nav: n('#nav .nv[data-go="circle"] .nv-b'), dm: window.A.DM.unread() };
+    });
+  const lastToast = (p) => p.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent.replace(/\s+/g, ' ').trim()).pop() || '');
+  const send = async (p, text) => {
+    await p.fill('.dm-comp textarea', text);
+    await p.click('.dm-comp button.icon-only');
+  };
+  const ids = {};
+  let a, b, c, cid, tid;
+  try {
+    await step('1. Three members; «المجلس» has the pills «المجلس | خاص»; «خاص» is empty and says who sees it', async () => {
+      const A0 = await H.newUser(browser, env, 'dm-mona@test.local', VP);
+      a = A0.page;
+      await a.fill('#cn-name', 'حلقة الخاص');
+      await a.click('#circle-new button');
+      await joinForm(a, 'منى');
+      cid = await a.evaluate(() => window.A.P.circle().id);
+      const code = (await env.fake.sql('select invite_code from public.circles where id = $1', [cid]))[0].invite_code;
+      b = await signIn('dm-sara@test.local', `${SITE}#join-${code}`);
+      await joinForm(b, 'سارة');
+      c = await signIn('dm-hoda@test.local', `${SITE}#join-${code}`);
+      await joinForm(c, 'هدى');
+      for (const [n, p] of [['منى', a], ['سارة', b], ['هدى', c]]) ids[n] = await p.evaluate(() => window.A.S.me);
+      await a.waitForFunction(() => window.A.S.members.size === 3, null, { timeout: 10000 });
+      await a.evaluate(() => window.A.V.go('circle', { seg: 'chat' }));
+      await a.waitForSelector('.dm-pills', { timeout: 8000 });
+      const pills = await a.$$eval('.dm-pill', (els) => els.map((e) => e.textContent.trim()));
+      assert(pills.length === 2 && /المجلس/.test(pills[0]) && /خاص/.test(pills[1]), 'pills: ' + JSON.stringify(pills));
+      assert(await a.$('.dm-pill.on[data-dm=""]'), '«المجلس» is the one shown');
+      assert(await a.$('.seg-chat .chat'), 'the stream is still there under the pills');
+      await pic(a, '1-pills');
+      await a.click('.dm-pill[data-dm="list"]');
+      await a.waitForSelector('.dm-list .dm-empty', { timeout: 8000 });
+      const t = await a.$eval('.dm-list .dm-empty', (e) => e.textContent.trim());
+      assert(/بينك وبينه بس/.test(t) && /المشرفين/.test(t), 'empty line: ' + t);
+      assert(await a.$('[data-act="dm-new"]'), '«رسالة جديدة»');
+      await pic(a, '1-empty');
+    });
+
+    await step('2. سارة starts a thread from منى\'s profile and sends; منى gets it live with the badges', async () => {
+      await b.evaluate((u) => window.A.V.go('me', { uid: u }), ids['منى']);
+      await b.waitForSelector('.pf-acts .pf-dm', { timeout: 8000 });
+      await pic(b, '2-profile');
+      await b.click('.pf-acts .pf-dm');
+      await b.waitForSelector('.dm-page .dm-comp textarea', { timeout: 8000 });
+      const top = await b.$eval('.dm-top', (e) => e.textContent.replace(/\s+/g, ' ').trim());
+      assert(/خاص/.test(top) && /منى/.test(top), 'thread top: ' + top);
+      const ph = await b.$eval('.dm-comp textarea', (e) => e.placeholder);
+      assert(/منى/.test(ph), 'placeholder: ' + ph);
+      tid = await b.evaluate(() => window.A.V.state.opts.t);
+      await toList(a);
+      await send(b, 'أهلا يا منى، خلّصتي الفصل؟');
+      await b.waitForFunction(() => [...document.querySelectorAll('.dm-thread .msg.mine p')].some((p) => /خلّصتي الفصل/.test(p.textContent)) && !document.querySelector('.dm-thread .msg.dm-pend'), null, { timeout: 8000 });
+      const row = (await env.fake.sql('select sender, body from public.dm_messages where thread_id = $1', [tid]))[0];
+      assert(row && row.sender === ids['سارة'] && /خلّصتي/.test(row.body), 'on the server: ' + JSON.stringify(row));
+      await until(async () => {
+        const v = await badges(a);
+        return { ok: v.pill === '1' && v.seg === '1' && v.nav === '1', v };
+      }, 'منى\'s badges');
+      const r = await a.$eval('.dm-row', (e) => e.textContent.replace(/\s+/g, ' ').trim());
+      assert(/سارة/.test(r) && /خلّصتي الفصل/.test(r), 'row: ' + r);
+      assert(await a.$('.dm-row.unread'), 'the row is unread');
+      await pic(a, '2-list');
+      await pic(b, '2-thread');
+    });
+
+    await step('3. «الجديد ليك» has one line «رسالة خاصة من ⁨سارة⁩» (no words); a tap opens the thread', async () => {
+      const items = await a.evaluate(() => window.A.V.inboxItems().filter((x) => x.kind === 'dm').map((x) => x.line().replace(/<[^>]+>/g, '')));
+      assert(items.length === 1 && /رسالة خاصة من/.test(items[0]) && /سارة/.test(items[0]) && !/خلّصتي/.test(items[0]), 'lines: ' + JSON.stringify(items));
+      await a.evaluate(() => window.A.V.openInbox());
+      await a.waitForSelector('.inbox li button', { timeout: 5000 });
+      const li = await a.$$eval('.inbox li', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+      const i = li.findIndex((t) => /رسالة خاصة من/.test(t));
+      assert(i >= 0, 'inbox: ' + JSON.stringify(li));
+      await pic(a, '3-inbox');
+      await a.click(`.inbox li:nth-child(${i + 1}) button`);
+      await a.waitForSelector('.dm-page .dm-thread', { timeout: 8000 });
+      await a.waitForFunction(() => [...document.querySelectorAll('.dm-thread .msg:not(.mine) p')].some((p) => /خلّصتي الفصل/.test(p.textContent)), null, { timeout: 8000 });
+    });
+
+    await step('4. Read in the thread: the counts go to 0 on the server and on the page', async () => {
+      await until(async () => {
+        const v = await badges(a);
+        return { ok: v.dm === 0 && v.nav === '', v };
+      }, 'badges cleared');
+      await until(async () => {
+        const r = await env.fake.sql('select seen_seq from public.dm_state where thread_id = $1 and user_id = $2', [tid, ids['منى']]);
+        return { ok: r[0] && +r[0].seen_seq > 0, r };
+      }, 'seen on the server');
+    });
+
+    await step('5. منى answers with a quote; سارة sees it live, quote and all', async () => {
+      await a.click('.dm-thread .msg:not(.mine) .msg-more');
+      await a.waitForSelector('.menu-sheet .mi', { timeout: 5000 });
+      await a.click('.menu-sheet .mi:has-text("رد")');
+      await a.waitForSelector('.dm-comp .replying', { timeout: 5000 });
+      await send(a, 'لسه، بالليل إن شاء الله');
+      await b.waitForFunction(() => [...document.querySelectorAll('.dm-thread .msg:not(.mine)')].some((m) => /بالليل/.test(m.textContent) && m.querySelector('.re') && /خلّصتي/.test(m.querySelector('.re').textContent)), null, { timeout: 10000 });
+      await pic(b, '5-reply');
+    });
+
+    await step('6. Mute: no count and no «الجديد ليك» line for منى; the server keeps it', async () => {
+      await a.click('.dm-top .dm-more');
+      await a.waitForSelector('.menu-sheet .mi.dm-mute', { timeout: 5000 });
+      await a.click('.menu-sheet .mi.dm-mute');
+      await until(async () => {
+        const r = await env.fake.sql('select muted from public.dm_state where thread_id = $1 and user_id = $2', [tid, ids['منى']]);
+        return { ok: r[0] && r[0].muted === true, r };
+      }, 'muted on the server');
+      await toList(a);
+      await send(b, 'منى؟');
+      await a.waitForFunction(() => /منى؟/.test((document.querySelector('.dm-row') || {}).textContent || ''), null, { timeout: 10000 });
+      const v = await badges(a);
+      assert(v.dm === 0 && v.pill === '' && v.nav === '', 'muted counts: ' + JSON.stringify(v));
+      const n = await a.evaluate(() => window.A.V.inboxItems().filter((x) => x.kind === 'dm').length);
+      assert(n === 0, 'inbox lines while muted: ' + n);
+      // unmuted: the waiting message counts again
+      await a.evaluate((t) => window.A.V.go('dm', { t }), tid);
+      await a.waitForSelector('.dm-top .dm-more');
+      await a.click('.dm-top .dm-more');
+      await a.click('.menu-sheet .mi.dm-mute');
+      await until(async () => {
+        const r = await env.fake.sql('select muted from public.dm_state where thread_id = $1 and user_id = $2', [tid, ids['منى']]);
+        return { ok: r[0] && r[0].muted === false, r };
+      }, 'unmuted');
+    });
+
+    await step('7. Block: سارة\'s message is refused with a neutral word and never stored; she isn\'t told why', async () => {
+      await a.click('.dm-top .dm-more');
+      await a.click('.menu-sheet .mi.dm-block');
+      await a.waitForSelector('[data-yes]', { timeout: 5000 });
+      await a.click('[data-yes]');
+      await until(async () => {
+        const r = await env.fake.sql('select blocked from public.dm_state where thread_id = $1 and user_id = $2', [tid, ids['منى']]);
+        return { ok: r[0] && r[0].blocked === true, r };
+      }, 'blocked on the server');
+      await a.waitForSelector('.dm-closed', { timeout: 5000 });
+      const cl = await a.$eval('.dm-closed', (e) => e.textContent.trim());
+      assert(/مانع/.test(cl), 'منى sees her block: ' + cl);
+      await send(b, 'إنتي فين؟');
+      await until(async () => ({ ok: /مش هتقدر تبعت هنا دلوقتي/.test(await lastToast(b)), t: await lastToast(b) }), 'neutral refusal');
+      const n = (await env.fake.sql("select count(*)::int n from public.dm_messages where body = 'إنتي فين؟'"))[0].n;
+      assert(n === 0, 'stored: ' + n);
+      assert((await b.$eval('.dm-comp textarea', (e) => e.value)) === 'إنتي فين؟', 'the words stay in the box');
+      assert(!(await b.$('.dm-closed')), 'سارة has no «blocked» line');
+      await pic(b, '7-refused');
+      await a.click('.dm-closed [data-act="dm-block"]');
+      await until(async () => {
+        const r = await env.fake.sql('select blocked from public.dm_state where thread_id = $1 and user_id = $2', [tid, ids['منى']]);
+        return { ok: r[0] && r[0].blocked === false, r };
+      }, 'unblocked');
+    });
+
+    await step('8. سارة deletes her message: «اتمسحت» on both pages, the body gone from the server', async () => {
+      await b.fill('.dm-comp textarea', '');
+      await send(b, 'دي غلط');
+      await a.waitForFunction(() => [...document.querySelectorAll('.dm-thread .msg p')].some((p) => /دي غلط/.test(p.textContent)), null, { timeout: 10000 });
+      const mid = await b.evaluate(() => [...document.querySelectorAll('.dm-thread .msg.mine')].find((m) => /دي غلط/.test(m.textContent)).dataset.mid);
+      await b.click(`.dm-thread .msg[data-mid="${mid}"] .msg-more`);
+      await b.click('.menu-sheet .mi.dm-del-b');
+      await b.waitForSelector('[data-yes]', { timeout: 5000 });
+      await b.click('[data-yes]');
+      for (const p of [b, a]) await p.waitForFunction((m) => { const el = document.querySelector(`.dm-thread .msg[data-mid="${m}"]`); return el && el.querySelector('.dm-gone') && !/دي غلط/.test(el.textContent); }, mid, { timeout: 10000 });
+      const r = (await env.fake.sql('select body, deleted from public.dm_messages where id = $1', [mid]))[0];
+      assert(r.deleted === true && r.body === '', 'server: ' + JSON.stringify(r));
+      await pic(a, '8-deleted');
+    });
+
+    await step('9. هدى turns hers off in Settings: not in منى\'s picker, a tap on her profile says so', async () => {
+      await closeSheets(c);
+      await c.evaluate(() => window.A.V.go('settings', { g: 'notifications' }));
+      await c.waitForSelector('#set-inbox-dm', { timeout: 8000 });
+      await pic(c, '9-settings');
+      await c.click('#set-inbox-dm-row label.switch');
+      await until(async () => {
+        const r = await env.fake.sql("select data->'dmOff' v from public.profiles where user_id = $1", [ids['هدى']]);
+        return { ok: r[0] && r[0].v === true, r };
+      }, 'dmOff on the profile');
+      await a.waitForFunction((u) => !!(window.A.S.members.get(u) || {}).dmOff, ids['هدى'], { timeout: 10000 });
+      await toList(a);
+      await a.click('[data-act="dm-new"]');
+      await a.waitForSelector('.menu-sheet .mi.dm-pick', { timeout: 5000 });
+      const names = await a.$$eval('.menu-sheet .mi.dm-pick', (els) => els.map((e) => e.textContent.trim()));
+      assert(names.length === 1 && /سارة/.test(names[0]), 'picker: ' + JSON.stringify(names));
+      await closeSheets(a);
+      await a.evaluate((u) => window.A.V.go('me', { uid: u }), ids['هدى']);
+      await a.click('.pf-acts .pf-dm');
+      await until(async () => ({ ok: /مقفولة عند/.test(await lastToast(a)), t: await lastToast(a) }), 'off toast');
+      // her own «خاص» says so
+      await toList(c);
+      const note = await c.$eval('.dm-list .dm-note', (e) => e.textContent.trim());
+      assert(/قافل/.test(note), 'her note: ' + note);
+      await c.evaluate(() => window.A.V.go('settings', { g: 'notifications' }));
+      await c.waitForSelector('#set-inbox-dm');
+      await c.click('#set-inbox-dm-row label.switch');
+      await until(async () => {
+        const r = await env.fake.sql("select data->'dmOff' v from public.profiles where user_id = $1", [ids['هدى']]);
+        return { ok: r[0] && r[0].v === false, r };
+      }, 'dmOff off again');
+    });
+
+    await step('10. The owner turns them off for the circle: سارة\'s thread says so, no «رسالة جديدة»; on again', async () => {
+      await closeSheets(a);
+      await a.evaluate(() => window.A.V.actions['edit-circle']());
+      await a.waitForSelector('#ec-dm', { timeout: 5000 });
+      await pic(a, '10-details');
+      await a.click('.ec-dm label.switch');
+      await a.click('#ec-form .row-btns.foot .btn');
+      await until(async () => {
+        const r = await env.fake.sql("select settings->'dmOff' v from public.circles where id = $1", [cid]);
+        return { ok: r[0] && r[0].v === true, r };
+      }, 'circle dmOff');
+      await b.waitForFunction(() => !!(window.A.S.circle || {}).dmOff, null, { timeout: 10000 });
+      await b.evaluate(() => window.A.DM._t.refresh());
+      await b.evaluate((t) => window.A.V.go('dm', { t }), tid);
+      await b.waitForSelector('.dm-closed', { timeout: 8000 });
+      const cl = await b.$eval('.dm-closed', (e) => e.textContent.trim());
+      assert(/مقفولة في الحلقة/.test(cl), 'closed line: ' + cl);
+      await pic(b, '10-closed');
+      await toList(b);
+      assert(!(await b.$('[data-act="dm-new"]')), 'no «رسالة جديدة»');
+      // a member can't write it (the server refuses; the sheet isn't offered either)
+      const refused = await b.evaluate(async (id) => {
+        try {
+          await window.A.P.sb().rpc('circle_settings_merge', { p_circle: id, p_patch: {}, p_drop: [['dmOff']] }).then((r) => { if (r.error) throw r.error; });
+          return false;
+        } catch (e) {
+          return true;
+        }
+      }, cid);
+      assert(refused, 'a member turned it back on');
+      await a.evaluate(() => window.A.V.actions['edit-circle']());
+      await a.waitForSelector('#ec-dm', { timeout: 5000 });
+      await a.click('.ec-dm label.switch');
+      await a.click('#ec-form .row-btns.foot .btn');
+      await until(async () => {
+        const r = await env.fake.sql("select settings->'dmOff' v from public.circles where id = $1", [cid]);
+        return { ok: r[0] && r[0].v == null, r };
+      }, 'circle dmOff removed');
+    });
+
+    await step('11. A member\'s menu names them: «رسالة خاصة لـ⁨هدى⁩» opens a new thread', async () => {
+      await closeSheets(a);
+      await a.evaluate((u) => window.A.V.memberMenu(u), ids['هدى']);
+      await a.waitForSelector('.menu-sheet .mi.dm-mm', { timeout: 5000 });
+      const t = await a.$eval('.menu-sheet .mi.dm-mm', (e) => e.textContent.trim());
+      assert(/رسالة خاصة/.test(t) && /هدى/.test(t), 'item: ' + t);
+      await a.click('.menu-sheet .mi.dm-mm');
+      await a.waitForSelector('.dm-page .dm-comp', { timeout: 8000 });
+      const top = await a.$eval('.dm-top', (e) => e.textContent);
+      assert(/هدى/.test(top), 'thread with هدى: ' + top);
+      const n = (await env.fake.sql('select count(*)::int n from public.dm_threads'))[0].n;
+      assert(n === 2, 'threads: ' + n);
+    });
+
+    await step('12. Nobody else reads them: هدى\'s page holds none of سارة and منى\'s words', async () => {
+      const rows = await c.evaluate(async () => (await window.A.P.sb().from('dm_messages').select('body')).data || []);
+      assert(!rows.some((r) => /خلّصتي|بالليل/.test(r.body)), 'هدى read: ' + JSON.stringify(rows));
+      const list = await c.evaluate(() => window.A.P.dm.list());
+      assert(list.every((t) => t.other !== ids['سارة'] || false), 'هدى\'s threads: ' + JSON.stringify(list.map((t) => t.other)));
+    });
+
+    await step('13. No page errors', async () => {
+      const errs = [a, b, c].flatMap((p) => p.__errors.filter((e) => !/favicon|404 \(Not Found\)|Failed to load resource/.test(e)));
+      assert(!errs.length, errs.slice(0, 5).join('\n'));
+    });
+  } finally {
+    await browser.close();
+    await env.stop();
+  }
+  const pass = results.filter((r) => r === 'PASS').length;
+  console.log(`==== dm: ${pass}/${results.length} passed`);
+  process.exit(pass === results.length ? 0 : 1);
+})();
