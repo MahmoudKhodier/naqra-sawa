@@ -218,7 +218,9 @@
           if (p.rating || p.review) items[D.newId()] = V.clean(Object.assign({}, f.make, p, { at: t, updatedAt: t }));
           continue;
         }
-        items[f.id] = Object.assign({}, items[f.id], p, { updatedAt: t });
+        // notes63 B14-3: a review filled into a book already here counts from today (`revAt`), within the day's limit
+        const rv = G.isReview && G.isReview(p) && !G.isReview(items[f.id]) ? { revAt: t } : {};
+        items[f.id] = Object.assign({}, items[f.id], p, rv, { updatedAt: t });
       }
       return shelfBody(cur, { items });
     });

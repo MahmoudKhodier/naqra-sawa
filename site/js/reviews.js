@@ -25,11 +25,26 @@
     }
     return out.sort((a, b) => (b.u === S.me) - (a.u === S.me) || stamp(b.it).localeCompare(stamp(a.it)));
   };
+  /* notes63 B14-1: a review is about the whole book, so «من غير حرق» reads it as a mark on its last page: someone
+     else's review of a circle book I haven't finished is past my reach (the export leaves it out, the news locks it) */
+  V.reviewSpoils = (u, bid) => {
+    const b = S.books.get(bid);
+    return !!b && !!V.isSpoiler && V.isSpoiler({ by: u, b: bid, page: +b.pages || 1e9 });
+  };
+  /* notes63 B14-1: my own stars and words about a book (circle or not): my shelf item linked to it, else the one with
+     the same title and author; null when I wrote nothing */
+  V.myReviewOf = (info) => {
+    if (!info || !V.shelfItems || !A.Imp) return null;
+    const k = A.Imp.key(info.title || '', info.author || '');
+    const all = V.shelfItems(S.me).filter((x) => !x.virtual && (+x.rating > 0 || String(x.review || '').trim()));
+    return (info.id && all.find((x) => x.together === info.id)) || all.find((x) => A.Imp.key(x.title, x.author) === k) || null;
+  };
   // «٣ آراء» / «3 reviews» / «٣ آراء»
   const nRev = (n) =>
     L(n === 1 ? 'رأي واحد' : n === 2 ? 'رأيين' : n <= 10 ? `${L.num(n)} آراء` : `${L.num(n)} رأي`,
       n === 1 ? '1 review' : `${n} reviews`,
       n === 1 ? 'رأي واحد' : n === 2 ? 'رأيان' : n <= 10 ? `${L.num(n)} آراء` : `${L.num(n)} رأيًا`);
+  V.nRev = nRev; // B14-1: the export's counts
   // «★ ٤٫٥ · ٣ آراء» (no stars when nobody rated: the count alone)
   const summary = (list) => {
     const rs = list.map((x) => +x.it.rating || 0).filter((r) => r > 0);

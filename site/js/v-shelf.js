@@ -27,6 +27,17 @@
     dnf: ['سبته', 'Didn’t finish', 'لم أكمله'],
   };
   V.SHELF_STATUS = STATUS;
+  /* notes63 B14-4: on someone else's shelf the status words are about the book, not «I» (and not «he» / «she»):
+     «اتقرا / بيتقرا / لبعدين / اتساب» (option «أ» of B14-4's pictures). My own shelf keeps STATUS. */
+  V.SHELF_OTHER = {
+    read: ['اتقرا', 'Read', 'قُرئ'],
+    reading: ['بيتقرا', 'Reading', 'يُقرأ'],
+    want: ['لبعدين', 'To read', 'للقراءة لاحقًا'],
+    dnf: ['اتساب', 'Not finished', 'تُرك'],
+  };
+  // the status word for a shelf that is mine or someone else's
+  const stWord = (st, mine) => L(...((mine ? STATUS : V.SHELF_OTHER)[st] || STATUS[st] || STATUS.read));
+  V.shelfWord = stWord;
   V.SHELF_TAGS = TAGS;
   V.shelfTagName = (k) => tagName(k);
   const PAGE = 80; // rows drawn at first; more come as you scroll
@@ -240,7 +251,7 @@
     const inTab = all.filter((x) => x.status === tab);
     const q = String(opts.q || '').trim();
     const sort = opts.sort || 'recent';
-    const f = { rating: +opts.rating || 0, tag: opts.tag || '', list: opts.list || '' };
+    const f = { rating: +opts.rating || 0, tag: opts.tag || '', list: opts.list || '', tg: !!opts.tg };
     const qn = q ? A.Imp.key(q, '').replace(/\|$/, '') : '';
     const loc = L.isAr() ? 'ar' : 'en';
     // B8-14: «الأحدث» on «قريته» / «سبته»: dated books first, newest first, then the undated ones (one «من غير تاريخ»
@@ -248,7 +259,7 @@
     const fk = (x) => (tab === 'read' || tab === 'dnf' ? (finOk(x.finished) ? String(x.finished) : '') : ''); // B9-10: a broken date sorts as none
     const recent = (a, b) => (fk(b) ? 1 : 0) - (fk(a) ? 1 : 0) || fk(b).localeCompare(fk(a)) || String(b.at || '').localeCompare(String(a.at || ''));
     const list = inTab
-      .filter((x) => (!qn || searchKey(x).includes(qn)) && (!f.rating || (x.rating || 0) >= f.rating) && (!f.tag || (x.tags || []).includes(f.tag)) && (!f.list || (x.lists || []).includes(f.list)))
+      .filter((x) => (!qn || searchKey(x).includes(qn)) && (!f.rating || (x.rating || 0) >= f.rating) && (!f.tag || (x.tags || []).includes(f.tag)) && (!f.list || (x.lists || []).includes(f.list)) && (!f.tg || inCircle(x)))
       .sort((a, b) =>
         sort === 'title' ? fold(a.title).localeCompare(fold(b.title), loc)
           : sort === 'author' ? fold(a.author || '~').localeCompare(fold(b.author || '~'), loc) || fold(a.title).localeCompare(fold(b.title), loc)
@@ -265,9 +276,14 @@
       f.rating ? [`★ ${L.num(f.rating)}+`, 'rating'] : null,
       f.tag ? [tagName(f.tag), 'tag'] : null,
       f.list ? [f.list, 'list'] : null,
+      f.tg ? [tgWord({ status: tab }), 'tg'] : null, // B14-5
     ].filter(Boolean);
     const active = chips.length ? `<div class="chips wrap sh-active">${chips.map(([t, k]) => `<button class="chip on" data-act="shelf-unfilter" data-k="${k}" aria-label="${L('شيل الفلتر', 'Remove filter', 'أزل التصفية')}"><span dir="auto">${esc(t)}</span>${icon('close')}</button>`).join('')}<span class="muted sm">${L.count(list.length, 'book')}</span></div>` : '';
-    const listRow = lists.length && !f.list ? `<div class="chips sh-lists" role="list">${lists.slice(0, 12).map(([n, c]) => `<button class="chip" data-act="shelf-list-pick" data-list="${esc(n)}">${icon('layers')}<span dir="auto">${esc(n)}</span><small>${L.num(c)}</small></button>`).join('')}</div>` : '';
+    /* notes63 B14-5: «قريناه سوا» (the books read with the circle; «بنقراه سوا» on «بقرأه») is the first chip of the same
+       sliding row as «رفوفي», when the tab has some of them among other books */
+    const nTg = inTab.filter(inCircle).length;
+    const tgChip = nTg && nTg < inTab.length && !f.tg ? `<button class="chip sh-tg" data-act="shelf-tg">${icon('users')}<span>${tgWord({ status: tab })}</span><small>${L.num(nTg)}</small></button>` : '';
+    const listRow = tgChip || (lists.length && !f.list) ? `<div class="chips sh-lists" role="list">${tgChip}${f.list ? '' : lists.slice(0, 12).map(([n, c]) => `<button class="chip" data-act="shelf-list-pick" data-list="${esc(n)}">${icon('layers')}<span dir="auto">${esc(n)}</span><small>${L.num(c)}</small></button>`).join('')}</div>` : '';
     // the people row: me first, then whoever has the most books on their shelf, then the next (owner, ui-text
     // round 3; a tie keeps the order they joined in). Face tiles (owner's pick «أ», 2026-12-11): the face with how
     // many books are on that shelf as a badge (none at ٠), the name under it on one line. The count is read + reading
@@ -312,9 +328,9 @@
         return `<button class="owner${u === uid ? ' on' : ''}" data-act="shelf-of" data-uid="${esc(u)}" role="tab" aria-selected="${u === uid}" aria-label="${nm}${L('، ', ', ')}${L.count(n, 'book')}"><span class="of-av">${D.avatar(u, 'md')}${n ? `<i class="of-n">${L.num(n, { useGrouping: false })}</i>` : ''}</span><span class="of-nm" dir="auto">${nm}</span></button>`;
       }).join('')}</div>` : ''}
       ${mineSec ? `<div class="shelf-bar">${pill}${mineSec}</div>` : sum}
-      <nav class="tabs" role="tablist">${Object.entries(STATUS).filter(([k]) => k !== 'dnf' || counts.dnf || tab === 'dnf').map(([k, t]) => `<button role="tab" class="tab${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-act="shelf-tab" data-st="${k}" data-uid="${esc(uid)}"><span>${L(...t)}</span>${counts[k] > 1 ? `<small>${L.num(counts[k])}</small>` : ''}</button>`).join('')}</nav>
+      <nav class="tabs" role="tablist">${Object.entries(STATUS).filter(([k]) => k !== 'dnf' || counts.dnf || tab === 'dnf').map(([k, t]) => `<button role="tab" class="tab${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-act="shelf-tab" data-st="${k}" data-uid="${esc(uid)}"><span>${stWord(k, mine)}</span>${counts[k] > 1 ? `<small>${L.num(counts[k])}</small>` : ''}</button>`).join('')}</nav>
       ${list.length ? shelfRows(list, { shown, sort, tab, tools: tools + active + listRow }) : `${tools}${active}${listRow}`}
-      ${list.length ? '' : q || nFilters ? V.empty(L('مفيش كتاب كده', 'No book matches', 'لا يوجد كتاب مطابق'), '') : emptyShelf(tab === 'read' ? L('الرف فاضي', 'This shelf is empty', 'الرف فارغ') : L('لسه فاضي', 'Nothing here yet', 'لا شيء بعد'), mine && D.canWrite() && tab === 'read' ? `<div class="shelf-empty-acts"><button class="btn" data-act="bulk-shelf">${icon('plus')}${L('ضيف كتب قريتها', 'Add books you have read', 'أضف كتبًا قرأتها')}</button><button class="btn ghost" data-act="import-shelf">${L('استورد من Goodreads', 'Import from Goodreads', 'استورد من Goodreads')}</button></div>` : '')}
+      ${list.length ? '' : q || nFilters || f.tg ? V.empty(L('مفيش كتاب كده', 'No book matches', 'لا يوجد كتاب مطابق'), '') : emptyShelf(tab === 'read' ? L('الرف فاضي', 'This shelf is empty', 'الرف فارغ') : L('لسه فاضي', 'Nothing here yet', 'لا شيء بعد'), mine && D.canWrite() && tab === 'read' ? `<div class="shelf-empty-acts"><button class="btn" data-act="bulk-shelf">${icon('plus')}${L('ضيف كتب قريتها', 'Add books you have read', 'أضف كتبًا قرأتها')}</button><button class="btn ghost" data-act="import-shelf">${L('استورد من Goodreads', 'Import from Goodreads', 'استورد من Goodreads')}</button></div>` : '')}
     </div>`;
   };
 
@@ -535,6 +551,7 @@
   };
   V.actions['shelf-unfilter'] = (a) => setOpts({ [a.dataset.k]: '', n: 0 });
   V.actions['shelf-list-pick'] = (a) => setOpts({ list: a.dataset.list, n: 0 });
+  V.actions['shelf-tg'] = () => setOpts({ tg: 1, n: 0 }); // B14-5
   V.actions['shelf-filter'] = () => {
     const o = V.state.opts || {};
     const uid = o.uid && S.members.has(o.uid) ? o.uid : S.me;
@@ -664,6 +681,7 @@
       ...extra.filter((x) => x.add),
       { ic: 'download', t: L('استورد من Goodreads', 'Import from Goodreads'), fn: () => V.importShelf() },
       { ic: 'layers', t: L('رفوفي', 'My shelves', 'رفوفي'), fn: () => V.manageLists(), cls: 'mi-gap' },
+      { ic: 'share', t: L('صدّر مكتبتي', 'Export my shelf', 'صدّر مكتبتي'), fn: () => V.shelfExport() }, // B14-6
       ...extra.filter((x) => !x.add),
     ]);
   };
@@ -702,11 +720,20 @@
     const hid = (prev && (V.shelfItems(S.me).find((x) => x.id === id) || {}).hid) || [];
     const LENT = { tags: [], lists: [], pages: 0, rating: 0, review: '' };
     const lent = Object.keys(LENT).filter((k) => k in item);
+    let revGain = null;
     await D.mutate(`shelf/${S.me}`, () => {
       const cur = S.shelf.get(S.me) || {};
       const items = Object.assign({}, cur.items || {});
       const base = items[realId] || {};
       items[realId] = V.clean(Object.assign({}, base, link, item, { at: base.at || U.nowIso(), updatedAt: U.nowIso() }));
+      /* notes63 B14-2: when a book moved into «قريته» (`readAt`) and when its stars or words last changed (`rateAt`):
+         the circle's news reads them (older apps keep them as they are and never write them) */
+      const fin = items[realId];
+      if (fin.status === 'read' && base.status && base.status !== 'read') fin.readAt = U.nowIso();
+      const rv = (x) => `${+x.rating || 0}|${String(x.review || '').trim()}`;
+      if ((+fin.rating > 0 || String(fin.review || '').trim()) && rv(fin) !== rv(base)) fin.rateAt = U.nowIso();
+      // notes63 B14-3: the day its words first became a review (the review XP's day; edits never move it)
+      if (G.isReview && G.isReview(fin) && !G.isReview(base)) fin.revAt = U.nowIso();
       /* B11-2: only what the copy really lent: tags and «رفوفي» (their union is shown and saved), pages, stars and
          words only where the stored item had none (else the copy's were never shown nor saved anywhere) or where this
          save empties them («امسح تقييمي»: the copy's would show through); only fields the copy has, and only while
@@ -718,9 +745,11 @@
         const drop = h ? lentBy.filter((k) => has(h, k)) : [];
         if (drop.length) items[c] = Object.assign({}, h, ...drop.map((k) => ({ [k]: LENT[k] })), { updatedAt: U.nowIso() });
       }
+      // B14-3: the XP pop-up says what game.js will count (once per book, a few a day)
+      if (G.reviewXp) revGain = G.reviewXp(Object.entries(items)).has(realId) && !G.reviewXp(Object.entries(cur.items || {})).has(realId);
       return { items };
     });
-    const gain = (isNew && item.status === 'read' ? G.XP.shelf : 0) + (item.review && item.review.length >= 20 && !(prev && prev.review && prev.review.length >= 20) ? G.XP.review : 0);
+    const gain = (isNew && item.status === 'read' ? G.XP.shelf : 0) + ((revGain === null ? item.review && item.review.length >= 20 && !(prev && prev.review && prev.review.length >= 20) : revGain) ? G.XP.review : 0);
     U.chime('soft');
     if (gain) U.xpPop(gain, L('مكتبتي', 'My shelf'));
     else U.toast(L('اتحفظ في مكتبتك', 'Saved to your shelf', 'تم الحفظ في مكتبتك'));
@@ -1013,7 +1042,7 @@
     V.sheet({
       // the status is a small pill on the title's side, ✕ alone at the other end; «✓ قريته» green-tinted (shelf-r4-5),
       // so the book's title (24px Naskh) still leads the sheet (shelf-r3-8)
-      title: `<span class="sd-st${it.status === 'read' ? ' read' : ''}">${it.status === 'read' ? icon('check') : ''}${esc(L(...STATUS[it.status]))}</span>`,
+      title: `<span class="sd-st${it.status === 'read' ? ' read' : ''}">${it.status === 'read' ? icon('check') : ''}${esc(stWord(it.status, mine))}</span>`, // B14-4: a friend's in neutral words
       cls: 'sd-sheet',
       // the cover about as tall as the words beside it (a 45px hole was left under them, shelf-r7-4); a book read with
       // the circle has the list's gold 👥 badge on its corner
@@ -1022,13 +1051,13 @@
           ${it.rating ? V.stars(it.rating) : ''}
           <div class="meta-chips">${it.finished && it.status === 'read' && finOk(it.finished) ? `<span>${icon('calendar')}${it.finished.length === 4 ? L.num(+it.finished, { useGrouping: false }) : L.monthYear(it.finished)}</span>` : ''}${it.pages ? `<span>${icon('scroll')}${L.count(+it.pages, 'page')}</span>` : ''}${/* «قريناه سوا» only when no «في الحلقة» section says it (it was a chip, the list's 👥 badge and the section,
             shelf-r6-6) */ inCircle(it) && !others.length ? `<span class="gold-t">${icon('users')}${tgWord(it)}</span>` : ''}${(it.tags || []).map((t) => `<span>${tagName(t)}</span>`).join('')}${(it.lists || []).map((n) => `<span class="sd-list">${icon('layers')}<span dir="auto">${esc(n)}</span></span>`).join('')}</div>
-          ${it.reads && it.reads.length ? `<p class="sd-reads">${icon('refresh')}${readTimes(readsOf(it))}<small>${[...it.reads.map((r) => r && r.finished), it.finished].filter(finOk).map((f2) => (f2.length === 4 ? L.num(+f2, { useGrouping: false }) : L.monthYear(f2))).join(' • ')}</small></p>` : ''}
+          ${it.reads && it.reads.length ? `<p class="sd-reads">${icon('refresh')}${readTimes(readsOf(it), mine)}<small>${[...it.reads.map((r) => r && r.finished), it.finished].filter(finOk).map((f2) => (f2.length === 4 ? L.num(+f2, { useGrouping: false }) : L.monthYear(f2))).join(' • ')}</small></p>` : ''}
         </div></div>
         ${it.review ? `<blockquote class="review" dir="auto">${esc(it.review)}</blockquote>` : ''}
         ${/* one line per friend: face, name, stars; their status only when it isn't «قريته» (the heading says the
              rest, and that we read it together) */ ''}
         ${others.length ? `<div class="sd-others"><h4>${L('في الحلقة', 'In the circle')}</h4>${others
-          .map((o) => `<button class="sd-o" data-act="shelf-of" data-uid="${esc(o.u)}">${D.avatar(o.u, 'sm')}<span><b>${esc(D.name(o.u))}</b>${o.x.status !== 'read' ? `<small>${esc(L(...STATUS[o.x.status]))}</small>` : ''}</span>${o.x.rating ? V.stars(o.x.rating) : ''}</button>`)
+          .map((o) => `<button class="sd-o" data-act="shelf-of" data-uid="${esc(o.u)}">${D.avatar(o.u, 'sm')}<span><b>${esc(D.name(o.u))}</b>${o.x.status !== 'read' ? `<small>${esc(stWord(o.x.status, o.u === S.me))}</small>` : ''}</span>${o.x.rating ? V.stars(o.x.rating) : ''}</button>`)
           .join('')}</div>` : ''}
         ${acts ? `<div class="sd-acts">${acts}</div>` : ''}
         ${move ? `<div class="sd-move">${move}</div>` : ''}`,
@@ -1112,7 +1141,10 @@
   };
 
   // «قريته مرتين», «قريته ٣ مرات» (B8-9: «٢ مرات» read oddly); B10-3: one past read of a book not read now
-  const readTimes = (n) => (n === 1 ? L('قريته مرة قبل كده', 'Read once before', 'قرأته مرة من قبل') : n === 2 ? L('قريته مرتين', 'Read twice', 'قرأته مرتين') : L(`قريته ${L.num(n)} مرات`, `Read ${n} times`, `قرأته ${L.num(n)} مرات`));
+  // notes63 B14-4: on someone else's shelf «اتقرا مرتين» (about the book, as its status word)
+  const readTimes = (n, mine = true) => (!mine
+    ? (n === 1 ? L('اتقرا مرة قبل كده', 'Read once before', 'قُرئ مرة من قبل') : n === 2 ? L('اتقرا مرتين', 'Read twice', 'قُرئ مرتين') : L(`اتقرا ${L.num(n)} مرات`, `Read ${n} times`, `قُرئ ${L.num(n)} مرات`))
+    : n === 1 ? L('قريته مرة قبل كده', 'Read once before', 'قرأته مرة من قبل') : n === 2 ? L('قريته مرتين', 'Read twice', 'قرأته مرتين') : L(`قريته ${L.num(n)} مرات`, `Read ${n} times`, `قرأته ${L.num(n)} مرات`));
   /* Read it again: the earlier finish goes into its history and the new one becomes the date shown. B8-9: a read
      with no date counts too (an undated earlier read is `{finished: ''}`). */
   V.reread = (it) => {
@@ -1129,6 +1161,79 @@
           reads.push({ finished: it.finished || '' });
           // B9-7: closes once saved (offline, the month picked stays)
           if (await V.sheetSave(body.querySelector('#rr-f .btn'), api, () => V.saveShelfItem(it.id, { status: 'read', finished: m2, reads }))) U.toast(readTimes(reads.length + 1));
+        }),
+    });
+  };
+
+  /* notes63 B14-6: my shelf out of the app, from «مكتبتي»'s ⋯: a CSV in Goodreads' export columns (Goodreads and
+     StoryGraph import it; so does our own import, Imp.readExport: the round trip doubles nothing), or a plain text
+     list by status. Every book the shelf shows (the circle's finished and read-now ones too). Saved with V.download
+     (the APK's share sheet). */
+  const GR_SHELF = { read: 'read', reading: 'currently-reading', want: 'to-read', dnf: 'did-not-finish' };
+  const csvCell = (v) => {
+    const s = String(v == null ? '' : v);
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const grDate = (f) => (/^\d{4}-\d{2}-\d{2}$/.test(f) ? f.replace(/-/g, '/') : /^\d{4}-\d{2}$/.test(f) ? `${f.replace('-', '/')}/01` : /^\d{4}$/.test(f) ? f : '');
+  // Goodreads keeps a review as HTML: the words escaped, a line break as <br/> (Imp.readExport reads it back so)
+  const grReview = (t) => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r?\n/g, '<br/>');
+  V.shelfCsv = (items) => {
+    const head = ['Book Id', 'Title', 'Author', 'ISBN', 'ISBN13', 'My Rating', 'Number of Pages', 'Date Read', 'Date Added', 'Bookshelves', 'Exclusive Shelf', 'My Review', 'Read Count'];
+    const rows = items.map((it) => {
+      const isbn = String(it.isbn || '').replace(/[^0-9Xx]/g, '');
+      return [
+        it.grId || '', it.title || '', it.author || '',
+        isbn.length === 10 ? `="${isbn}"` : '', isbn.length === 13 ? `="${isbn}"` : '',
+        +it.rating || 0, +it.pages || '', it.status === 'read' && finOk(it.finished) ? grDate(String(it.finished)) : '',
+        it.at ? grDate(U.isoKey(it.at) || '') : '', (it.lists || []).join(', '), GR_SHELF[it.status] || 'read', grReview(it.review), readsOf(it),
+      ].map(csvCell).join(',');
+    });
+    return '\ufeff' + [head.join(','), ...rows].join('\r\n') + '\r\n';
+  };
+  V.shelfText = (items) => {
+    const out = [`${L('مكتبتي', 'My shelf')} — ${D.name(S.me)} — ${L.day(U.today())}`, ''];
+    for (const st of Object.keys(STATUS)) {
+      const xs = items.filter((x) => x.status === st).sort((a, b) => String((finOk(b.finished) && b.finished) || b.at || '').localeCompare(String((finOk(a.finished) && a.finished) || a.at || '')));
+      if (!xs.length) continue;
+      out.push(`━━ ${L(...STATUS[st])} (${L.num(xs.length)}) ━━`);
+      for (const x of xs) {
+        const when = st === 'read' && finOk(x.finished) ? (x.finished.length === 4 ? L.num(+x.finished, { useGrouping: false }) : L.monthYear(String(x.finished).slice(0, 7))) : '';
+        out.push(`• ${[x.title, x.author].filter(Boolean).join(' — ')}${+x.rating > 0 ? ' ' + '★'.repeat(+x.rating) : ''}${when ? ` (${when})` : ''}`);
+      }
+      out.push('');
+    }
+    out.push(L('— من «نقرأ سوا»', '— from Read Together', '— من «نقرأ سوا»'));
+    return out.join('\n');
+  };
+  V.shelfExport = () => {
+    let fmt = 'csv';
+    const native = !!(A.P && A.P.native);
+    const opt = (k, ic, t, d) => `<button type="button" class="ex-fmt${fmt === k ? ' on' : ''}" data-fmt="${k}" role="radio" aria-checked="${fmt === k}">${icon(ic)}<b>${t}</b><small>${d}</small></button>`;
+    const html = () => `<div class="ex shx"><div class="ex-fmts" role="radiogroup">${opt('csv', 'file', L('ملف Goodreads', 'Goodreads file', 'ملف Goodreads'), 'CSV')}${opt('text', 'note', L('قايمة نص', 'Text list', 'قائمة نصية'), L('لواتساب أو Notion', 'For WhatsApp or Notion', 'لواتساب أو Notion'))}</div>
+      <div class="row-btns ex-go foot"><button type="button" class="btn" data-run>${icon(native ? 'share' : 'download')}${native ? L('ابعت', 'Send', 'أرسل') : L('نزّل', 'Download', 'نزّل')}</button></div></div>`;
+    V.sheet({
+      title: L('صدّر مكتبتي', 'Export my shelf', 'صدّر مكتبتي'),
+      cls: 'ex-sheet',
+      html: html(),
+      onMount: (el, api) =>
+        el.addEventListener('click', async (e) => {
+          const f = e.target.closest('[data-fmt]');
+          if (f) {
+            fmt = f.dataset.fmt;
+            V.patch(el, html());
+            return;
+          }
+          if (!e.target.closest('[data-run]')) return;
+          const items = V.shelfItems(S.me);
+          const day = U.today();
+          const name = `${L('مكتبتي', 'my-shelf', 'مكتبتي')} — ${day}`;
+          const blob = fmt === 'csv' ? new Blob([V.shelfCsv(items)], { type: 'text/csv;charset=utf-8' }) : new Blob([V.shelfText(items)], { type: 'text/plain;charset=utf-8' });
+          const filename = `${name}.${fmt === 'csv' ? 'csv' : 'txt'}`;
+          V.lastExport = { blob, filename }; // for the tests
+          if (await V.download(blob, filename)) {
+            api.close();
+            U.toast(`✓ ${L('الملف جاهز', 'The file is ready', 'الملف جاهز')}`);
+          }
         }),
     });
   };
