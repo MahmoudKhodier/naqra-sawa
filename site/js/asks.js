@@ -153,7 +153,8 @@
   const PENDING_MS = 15 * 60e3;
   const done = (a) =>
     answer(a, 'yes').then(
-      () => U.toast(`${icon('check')}<span>${L(`اتقال لـ${bdi(D.name(a.by))} إن طلبه اتنفّذ`, `${bdi(D.name(a.by))} will see it was granted`, `أُبلغ ${bdi(D.name(a.by))} بتنفيذ الطلب`)}</span>`),
+      // B12-12b: no gendered «طلبه»; shorter
+      () => U.toast(`${icon('check')}<span>${L(`اتبعت الرد لـ${bdi(D.name(a.by))} ✓`, `${bdi(D.name(a.by))} will see it was granted`, `أُرسل الرد إلى ${bdi(D.name(a.by))} ✓`)}</span>`),
       (e) => D.notSaved(e),
     );
   Ak.yes = (a) => {
@@ -233,8 +234,7 @@
       cls: 'ask-s',
       html: `<form class="ask-f" data-ask-noform>
         <p class="lead">${L(`طلب من ${bdi(D.name(a.by))}: ${Ak.what(a)}`, `A request from ${bdi(D.name(a.by))}: ${Ak.what(a)}`, `طلب من ${bdi(D.name(a.by))}: ${Ak.what(a)}`)}</p>
-        <label class="ask-lb" for="ask-why">${L('السبب (لو حابب)', 'Why (optional)', 'السبب (اختياري)')}</label>
-        <textarea id="ask-why" rows="2" dir="auto" maxlength="300" placeholder="${L('مثلًا: نشوف الأسبوع الجاي', 'e.g. let’s see next week', 'مثلًا: نرى الأسبوع القادم')}"></textarea>
+        ${/* B12-12b: the label is the placeholder (one line less), as in the request sheet */ ''}<textarea id="ask-why" rows="2" dir="auto" maxlength="300" aria-label="${L('السبب (لو حابب)', 'Why (optional)', 'السبب (اختياري)')}" placeholder="${L('السبب (لو حابب): نشوف الأسبوع الجاي…', 'Why (optional): let’s see next week…', 'السبب (اختياري): نرى الأسبوع القادم…')}"></textarea>
         <div class="row-btns foot"><button class="btn">${icon('send', 'flip-rtl')}${L('ابعت الرد', 'Send the answer', 'أرسل الرد')}</button></div>
       </form>`,
       onMount: (body, api) =>

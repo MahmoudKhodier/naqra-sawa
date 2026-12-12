@@ -254,6 +254,7 @@ const lines = (p) => p.evaluate(() => [...document.querySelectorAll('.inbox li')
       await inbox(a);
       await a.click(`[data-ask-no="${row.id}"]`);
       await a.waitForSelector('.ask-s #ask-why');
+      assert(!(await a.$('.ask-s label[for="ask-why"]')) && /السبب/.test(await a.getAttribute('#ask-why', 'placeholder')), 'B12-12b: the label is the placeholder');
       await a.fill('#ask-why', 'نشوف الأسبوع الجاي');
       await pic(a, 'b2-1-not-now');
       await a.click('.ask-s .row-btns.foot .btn');
