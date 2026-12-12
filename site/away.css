@@ -34,3 +34,13 @@
 
 /* a member's menu: the quiet line under «ملف …» */
 .menu .mi .mi-sub.away-l { color: var(--jade-t, var(--ink2)); }
+
+/* B12-4: fewer lines in the sheet: the facts one short line each with an icon (no bullets), each date's label beside
+   its box (two rows instead of four) */
+.aw-help { list-style: none; padding-inline-start: 14px; }
+.aw-help li { display: flex; align-items: center; gap: 8px; }
+.aw-help li > span { flex: none; width: 1.2em; text-align: center; }
+.aw-dates { display: grid; gap: 8px; }
+.aw-dates > div { flex-direction: row; align-items: center; gap: 10px; }
+.aw-dates label { flex: none; min-width: 2.4em; }
+.aw-dates input { flex: 1; min-width: 0; }

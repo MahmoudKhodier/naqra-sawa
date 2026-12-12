@@ -140,14 +140,17 @@ const lastToast = (p) => p.evaluate(() => [...document.querySelectorAll('.toast'
       await closeAll(a);
     });
 
-    await step('B4-1 Settings › القراية: «أنا في إجازة»; 20 days are refused, so is a 14-in-30 overrun; 5 days from today are saved', async () => {
+    await step('B4-1 Settings › القراية: «إجازتي» (B12-4); 20 days are refused, so is a 14-in-30 overrun; 5 days from today are saved', async () => {
       await y.evaluate(() => window.A.V.go('settings', { g: 'reading' }));
       await y.waitForSelector('#set-away-row');
       const row = (await y.textContent('#set-away-row')).replace(/\s+/g, ' ');
-      assert(/أنا في إجازة/.test(row) && /مش في إجازة/.test(row), 'row: ' + row);
+      assert(/إجازتي/.test(row) && /خد إجازة/.test(row) && !/مش في إجازة/.test(row), 'row: ' + row);
       await shot(y, 'settings-reading');
       await y.click('#set-away-row [data-act="away-open"]');
       await y.waitForSelector('.aw-sheet #aw-from');
+      // B12-4: three one-line facts; each date's label beside its box
+      const look = await y.evaluate(() => ({ lis: [...document.querySelectorAll('.aw-help li')].map((l) => Math.round(l.getBoundingClientRect().height)), lb: (() => { const l = document.querySelector('label[for="aw-from"]').getBoundingClientRect(); const i = document.querySelector('#aw-from').getBoundingClientRect(); return Math.abs(l.top + l.height / 2 - (i.top + i.height / 2)) < 12; })() }));
+      assert(look.lis.length === 3 && look.lis.every((h) => h < 34) && look.lb, JSON.stringify(look));
       // too long
       await y.fill('#aw-to', await day(y, 19));
       await y.click('.aw-sheet .foot .btn');
@@ -170,7 +173,8 @@ const lastToast = (p) => p.evaluate(() => [...document.querySelectorAll('.toast'
       const aw = await y.evaluate(() => window.A.S.members.get(window.A.S.me).away);
       const t = await day(y, 0);
       assert(aw.from === t && aw.to === (await day(y, 4)) && aw.why === 'travel' && aw.at, 'away: ' + JSON.stringify(aw));
-      assert(/إجازة سعيدة/.test(await lastToast(y)), 'toast: ' + (await lastToast(y)));
+      // (a badge toast, «وسام جديد!», may come after it: look at every toast shown)
+      await until(y, 'the break toast', () => [...document.querySelectorAll('.toast')].some((e) => /إجازة سعيدة/.test(e.textContent)), null, 5000);
       await until(y, 'the row says until when', () => /لحد/.test(document.querySelector('#set-away-row').textContent));
       await shot(y, 'settings-reading-after');
       return JSON.stringify(aw);
@@ -180,7 +184,7 @@ const lastToast = (p) => p.evaluate(() => [...document.querySelectorAll('.toast'
       await y.evaluate(() => window.A.V.go('me'));
       await y.waitForSelector('.away-row.on');
       const t = (await y.textContent('.away-row')).replace(/\s+/g, ' ');
-      assert(/أنا في إجازة/.test(t) && /لحد/.test(t), 'row: ' + t);
+      assert(/في إجازة/.test(t) && /لحد/.test(t), 'row: ' + t);
       await y.click('.away-row');
       await y.waitForSelector('.aw-sheet .aw-now');
       assert(/رجعت خلاص/.test(await y.textContent('.aw-sheet .foot .btn')), 'no «رجعت خلاص»');
@@ -192,11 +196,11 @@ const lastToast = (p) => p.evaluate(() => [...document.querySelectorAll('.toast'
       await a.evaluate(() => window.A.V.go('circle', { seg: 'members' }));
       await a.waitForSelector('.members .away-b');
       const tag = await a.$eval('.members .away-b', (e) => ({ t: e.getAttribute('aria-label'), li: e.closest('button').dataset.uid }));
-      assert(tag.li === yUid && /في إجازة لحد/.test(tag.t), 'tag: ' + JSON.stringify(tag));
+      assert(tag.li === yUid && /إجازة لحد/.test(tag.t), 'tag: ' + JSON.stringify(tag));
       await shot(a, 'members');
       await a.evaluate((u) => window.A.V.memberMenu(u), yUid); // what a tap on his row does
       await a.waitForSelector('.menu .away-l');
-      assert(/في إجازة لحد/.test(await a.textContent('.menu .away-l')), 'menu line');
+      assert(/🌴 إجازة لحد/.test(await a.textContent('.menu .away-l')), 'menu line'); // B12-4: «🌴 إجازة لحد ١٥ ديسمبر»
       await shot(a, 'member-menu', '.sheet-wrap .sheet');
       await closeAll(a);
       // Today's race card and the book's «مين وصل فين»
@@ -214,13 +218,13 @@ const lastToast = (p) => p.evaluate(() => [...document.querySelectorAll('.toast'
       await a.click(`.rc-sheet .rc-row[data-uid="${yUid}"]`);
       await a.waitForSelector('.menu .mi');
       const items = await a.$$eval('.menu .mi', (es) => es.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
-      assert(!items.some((t) => /تذكير بالورد/.test(t)) && items.some((t) => /في إجازة لحد/.test(t)), 'menu: ' + items.join(' | '));
+      assert(!items.some((t) => /تذكير بالورد/.test(t)) && items.some((t) => /إجازة لحد/.test(t)), 'menu: ' + items.join(' | '));
       await closeAll(a);
     });
 
     await step('B4-1 The server refuses a reminder to someone on a break (V.poke says why; a raw write is refused); a cheer goes', async () => {
       const r = await a.evaluate(([u, b]) => window.A.V.poke(u, 'poke', { b }), [yUid, bookId]);
-      assert(r === false && /في إجازة/.test(await lastToast(a)), 'V.poke: ' + r + ' ' + (await lastToast(a)));
+      assert(r === false && /🌴 إجازة لحد/.test(await lastToast(a)), 'V.poke: ' + r + ' ' + (await lastToast(a)));
       const raw = await a.evaluate(async ([u, b]) => {
         const { D, S, U } = window.A;
         try {

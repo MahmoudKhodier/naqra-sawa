@@ -51,7 +51,8 @@
         const sent = sentTo(b.id, u);
         return `<li><button type="button" class="cf-row${sent ? ' sent' : ''}" data-cf="${esc(u)}"${sent ? ' disabled' : ''}>${D.avatar(u, 'md')}<b dir="auto">${esc(D.name(u))}</b><span class="cf-st">${sent ? `${icon('check')}${L('اتبعتت', 'Sent', 'أُرسلت')}` : `${icon('userAdd')}${L('نادي', 'Call', 'نادِ')}`}</span></button></li>`;
       };
-      return `<p class="cf-help muted">${L(`هيوصله «تعالى نقرا ⁨${esc(b.title)}⁩ سوا» ويبدأ معاك بضغطة`, `They get «come read ⁨${esc(b.title)}⁩ with me» and start with one tap`, `تصله «تعالَ نقرأ ⁨${esc(b.title)}⁩ معًا» ويبدأ معك بضغطة`)}</p><ul class="cf-list">${us.map(row).join('')}</ul>`;
+      // notes63 B12-12a: the message itself, no gendered «هيوصله» and no «ويبدأ معاك بضغطة» (the friend's row says it)
+      return `<p class="cf-help muted">${L(`الرسالة: «تعالى نقرا ⁨${esc(b.title)}⁩ سوا 📖»`, `The message: «Come read ⁨${esc(b.title)}⁩ with me 📖»`, `الرسالة: «تعالَ نقرأ ⁨${esc(b.title)}⁩ معًا 📖»`)}</p><ul class="cf-list">${us.map(row).join('')}</ul>`;
     };
     V.sheet({
       title: `${icon('users')} ${L('نادي حد من الحلقة', 'Call someone from the circle', 'نادِ أحدًا من الحلقة')}`,

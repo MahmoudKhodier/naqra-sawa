@@ -75,12 +75,12 @@
           : L(`يوم إجازة ${esc(dayName(a.d))} للكتب كلها`, `a day off on ${esc(dayName(a.d))} for every book`, `يوم إجازة ${esc(dayName(a.d))} لكل الكتب`);
       case 'more':
         return L(`يوم زيادة للورد ${L.num(w ? w.n : '')} في ${t}`, `a day more for portion ${w ? w.n : ''} in ${t}`, `يوم زيادة للورد ${L.num(w ? w.n : '')} في ${t}`);
-      case 'heavy':
-        return L(`الورد ${L.num(w ? w.n : '')} في ${t} تقيل`, `portion ${w ? w.n : ''} in ${t} is heavy`, `الورد ${L.num(w ? w.n : '')} في ${t} ثقيل`);
+      case 'heavy': // B12-1: asked as «اطلب ورد أقصر», so the line says what was asked
+        return L(`تقصير الورد ${L.num(w ? w.n : '')} في ${t}`, `a shorter portion ${w ? w.n : ''} in ${t}`, `تقصير الورد ${L.num(w ? w.n : '')} في ${t}`);
       case 'page':
         return L(`ص ${L.num(a.p)} في ${t} فيها مشكلة: ${esc(reasonText(a.r))}`, `p. ${a.p} in ${t} has a problem: ${esc(reasonText(a.r))}`, `ص ${L.num(a.p)} في ${t} فيها مشكلة: ${esc(reasonText(a.r))}`);
       case 'pin':
-        return L('تثبيت ملاحظة فوق الأخبار', 'pinning a note on top of the news', 'تثبيت ملاحظة أعلى الأخبار');
+        return L('تثبيت ملاحظة', 'pinning a note', 'تثبيت ملاحظة'); // B12-2: the note's words follow in quotes
     }
     return '';
   };
@@ -153,7 +153,8 @@
   const PENDING_MS = 15 * 60e3;
   const done = (a) =>
     answer(a, 'yes').then(
-      () => U.toast(`${icon('check')}<span>${L(`اتقال لـ${bdi(D.name(a.by))} إن طلبه اتنفّذ`, `${bdi(D.name(a.by))} will see it was granted`, `أُبلغ ${bdi(D.name(a.by))} بتنفيذ الطلب`)}</span>`),
+      // B12-12b: no gendered «طلبه»; shorter
+      () => U.toast(`${icon('check')}<span>${L(`اتبعت الرد لـ${bdi(D.name(a.by))} ✓`, `${bdi(D.name(a.by))} will see it was granted`, `أُرسل الرد إلى ${bdi(D.name(a.by))} ✓`)}</span>`),
       (e) => D.notSaved(e),
     );
   Ak.yes = (a) => {
@@ -233,8 +234,7 @@
       cls: 'ask-s',
       html: `<form class="ask-f" data-ask-noform>
         <p class="lead">${L(`طلب من ${bdi(D.name(a.by))}: ${Ak.what(a)}`, `A request from ${bdi(D.name(a.by))}: ${Ak.what(a)}`, `طلب من ${bdi(D.name(a.by))}: ${Ak.what(a)}`)}</p>
-        <label class="ask-lb" for="ask-why">${L('السبب (لو حابب)', 'Why (optional)', 'السبب (اختياري)')}</label>
-        <textarea id="ask-why" rows="2" dir="auto" maxlength="300" placeholder="${L('مثلًا: نشوف الأسبوع الجاي', 'e.g. let’s see next week', 'مثلًا: نرى الأسبوع القادم')}"></textarea>
+        ${/* B12-12b: the label is the placeholder (one line less), as in the request sheet */ ''}<textarea id="ask-why" rows="2" dir="auto" maxlength="300" aria-label="${L('السبب (لو حابب)', 'Why (optional)', 'السبب (اختياري)')}" placeholder="${L('السبب (لو حابب): نشوف الأسبوع الجاي…', 'Why (optional): let’s see next week…', 'السبب (اختياري): نرى الأسبوع القادم…')}"></textarea>
         <div class="row-btns foot"><button class="btn">${icon('send', 'flip-rtl')}${L('ابعت الرد', 'Send the answer', 'أرسل الرد')}</button></div>
       </form>`,
       onMount: (body, api) =>
@@ -251,18 +251,19 @@
   const TITLES = {
     off: () => `🌴 ${L('اطلب يوم إجازة', 'Ask for a day off', 'اطلب يوم إجازة')}`,
     more: () => `${icon('calendar')} ${L('اطلب يوم زيادة', 'Ask for a day more', 'اطلب يوم زيادة')}`,
-    heavy: () => `${icon('layers')} ${L('الورد ده تقيل', 'This portion is heavy', 'هذا الورد ثقيل')}`,
+    heavy: () => `${icon('layers')} ${L('اطلب ورد أقصر', 'Ask for a shorter portion', 'اطلب وردًا أقصر')}`,
     page: () => `${icon('flag')} ${L('الصفحة دي فيها مشكلة', 'Something’s wrong with this page', 'في هذه الصفحة مشكلة')}`,
-    pin: () => `${icon('tack')} ${L('رشّحها للتثبيت', 'Suggest pinning it', 'رشّحها للتثبيت')}`,
+    pin: () => `${icon('tack')} ${L('اطلب تثبيتها', 'Ask to pin it', 'اطلب تثبيتها')}`,
   };
-  // who the request goes to, said once at the top of the sheet
+  // who the request goes to, one short line over the send button (B12-1: no «الطلب», no «(ضاف الكتاب)»)
   const toWhom = (k, b) =>
     k === 'off' || k === 'pin'
-      ? L('الطلب بيروح لصاحب الحلقة والمشرفين.', 'It goes to the owner and the admins.', 'يذهب الطلب إلى صاحب الحلقة والمشرفين.')
+      ? L('بيروح لصاحب الحلقة والمشرفين', 'Goes to the owner and admins', 'يذهب إلى صاحب الحلقة والمشرفين')
       : b && b.addedBy && S.members.has(b.addedBy) && b.addedBy !== S.me
-        ? L(`الطلب بيروح لـ${bdi(D.name(b.addedBy))} (ضاف الكتاب) وللمشرفين.`, `It goes to ${bdi(D.name(b.addedBy))} (who added the book) and the admins.`, `يذهب الطلب إلى ${bdi(D.name(b.addedBy))} (أضاف الكتاب) وإلى المشرفين.`)
-        : L('الطلب بيروح للمشرفين.', 'It goes to the admins.', 'يذهب الطلب إلى المشرفين.');
+        ? L(`بيروح لـ${bdi(D.name(b.addedBy))} والمشرفين`, `Goes to ${bdi(D.name(b.addedBy))} and the admins`, `يذهب إلى ${bdi(D.name(b.addedBy))} والمشرفين`)
+        : L('بيروح للمشرفين', 'Goes to the admins', 'يذهب إلى المشرفين');
   const pill = (attr, on, t) => `<button type="button" class="off-d${on ? ' on' : ''}" ${attr} aria-pressed="${on}">${t}</button>`;
+  const noteLb = (k) => (k === 'page' ? L('كلمة توضّح (لو حابب)', 'A word more (optional)', 'كلمة توضيح (اختياري)') : L('كلمة للمشرف (لو حابب)', 'A word for them (optional)', 'كلمة للمشرف (اختياري)'));
   /* One sheet for every kind. ctx: {b (book id), w, d, p, nid}. With an open request of mine of that kind and book, it
      shows it: my note can change, or I take it back. */
   Ak.sheet = (k, ctx = {}) => {
@@ -298,17 +299,15 @@
     const form = () => `<form class="ask-f" data-ask-form>
         ${head() ? `<p class="lead">${head()}</p>` : ''}
         ${fields()}
-        <label class="ask-lb" for="ask-note">${k === 'page' ? L('كلمة توضّح (لو حابب)', 'A word more (optional)', 'كلمة توضيح (اختياري)') : L('كلمة للمشرف (لو حابب)', 'A word for them (optional)', 'كلمة للمشرف (اختياري)')}</label>
-        <textarea id="ask-note" rows="2" dir="auto" maxlength="300"></textarea>
-        <p class="muted sm">${toWhom(k, b)}</p>
+        ${/* B12-1: the note's label is its placeholder (one line less) */ ''}<textarea id="ask-note" rows="2" dir="auto" maxlength="300" aria-label="${noteLb(k)}" placeholder="${noteLb(k)}"></textarea>
+        <p class="muted sm ask-to">${icon('send', 'flip-rtl')}<span>${toWhom(k, b)}</span></p>
         <div class="row-btns foot"><button class="btn">${icon('send', 'flip-rtl')}${L('ابعت الطلب', 'Send the request', 'أرسل الطلب')}</button></div>
       </form>`;
     // my open request: what I asked, my note (it can change) and «اسحب الطلب»
     const status = (a) => `<form class="ask-f ask-mine" data-ask-edit="${esc(a.id)}">
         <p class="lead">${L(`طلبت ${Ak.what(a)}`, `You asked for ${Ak.what(a)}`, `طلبت ${Ak.what(a)}`)}</p>
         <p class="ask-wait">${icon('clock')}<span>${L(`طلبته ${L.ago(a.at)} • مستني الرد`, `Asked ${L.ago(a.at)} • waiting for an answer`, `طلبته ${L.ago(a.at)} • في انتظار الرد`)}</span></p>
-        <label class="ask-lb" for="ask-note">${L('كلمتك', 'Your note', 'كلمتك')}</label>
-        <textarea id="ask-note" rows="2" dir="auto" maxlength="300">${esc(a.note || '')}</textarea>
+        <textarea id="ask-note" rows="2" dir="auto" maxlength="300" aria-label="${L('كلمتك', 'Your note', 'كلمتك')}" placeholder="${L('كلمتك (لو حابب)', 'Your note (optional)', 'كلمتك (اختياري)')}">${esc(a.note || '')}</textarea>
         <div class="row-btns two foot"><button type="button" class="btn ghost" data-ask-gone>${icon('close')}${L('اسحب الطلب', 'Take it back', 'اسحب الطلب')}</button><button class="btn">${icon('check')}${L('احفظ', 'Save', 'احفظ')}</button></div>
       </form>`;
     const draw = () => {
@@ -373,7 +372,7 @@
           if (Ak.mine(k, doc.b || '')) return redraw(); // asked meanwhile (another device)
           api.close();
           D.set('asks/' + D.newId(), doc).then(
-            () => U.toast(`${icon('send', 'flip-rtl')}<span>${L('اتبعت الطلب. هتلاقي الرد في «الجديد ليك»', 'Request sent. The answer will be in «For you»', 'أُرسل الطلب. ستجد الرد في «الجديد لك»')}</span>`),
+            () => U.toast(`${icon('send', 'flip-rtl')}<span>${L('اتبعت الطلب ✓', 'Request sent ✓', 'أُرسل الطلب ✓')}</span>`),
             (err) => D.notSaved(err),
           );
         });
@@ -385,14 +384,17 @@
   const ASKED = {
     off: () => L('طلبت إجازة', 'Day off asked', 'طلبت إجازة'),
     more: () => L('طلبت يوم زيادة', 'Day more asked', 'طلبت يومًا إضافيًا'),
-    heavy: () => L('قلت إنه تقيل', 'Said it’s heavy', 'قلت إنه ثقيل'),
+    heavy: () => L('طلبت ورد أقصر', 'Shorter asked', 'طلبت وردًا أقصر'),
   };
-  // a button that asks (or, with my request open, says so and opens it)
+  // a button that asks (or, with my request open, says so and opens it). B12-1: waiting = the clock and the gold tint;
+  // «مستني الرد» is said in its label for a screen reader and in the sheet it opens
   Ak.btn = (k, ctx, label, cls = 'btn ghost sm') => {
     const mine = Ak.mine(k, ctx.b || '');
     const attrs = Object.entries(ctx).filter(([, v]) => v != null && v !== '').map(([n, v]) => ` data-${n}="${esc(String(v))}"`).join('');
-    const asked = `${icon('clock')}${(ASKED[k] || (() => L('طلبت', 'Asked', 'طلبت')))()} • ${L('مستني الرد', 'waiting', 'في انتظار الرد')}`;
-    return `<button type="button" class="${cls} ask-btn${mine ? ' asked' : ''}" data-act="ask-new" data-k="${k}"${attrs} data-close>${mine ? asked : label}</button>`;
+    const what = (ASKED[k] || (() => L('طلبت', 'Asked', 'طلبت')))();
+    const asked = `${icon('clock')}${what}`;
+    const aria = mine ? ` aria-label="${esc(`${what} • ${L('مستني الرد', 'waiting', 'في انتظار الرد')}`)}"` : '';
+    return `<button type="button" class="${cls} ask-btn${mine ? ' asked' : ''}" data-act="ask-new" data-k="${k}"${attrs}${aria} data-close>${mine ? asked : label}</button>`;
   };
   // the read-only «أيام الإجازة» sheet (offdays.js): a member asks for one
   Ak.offBtn = () => (Ak.canAskOff(null) ? `<div class="ask-row">${Ak.btn('off', {}, `${icon('calendar')}${L('اطلب يوم إجازة', 'Ask for a day off', 'اطلب يوم إجازة')}`)}</div>` : '');
@@ -418,7 +420,7 @@
   const VOTES = () => [
     [1, L('خفيف', 'Light', 'خفيف')],
     [2, L('مناسب', 'Just right', 'مناسب')],
-    [3, L('تقيل عليّا', 'Too heavy for me', 'ثقيل عليّ')],
+    [3, L('تقيل', 'Heavy', 'ثقيل')], // B12-3: the heading asks; the answer is one word
   ];
   const tallies = new Map(); // book → {at, t} (the planner's last answer from pace_tally)
   Ak.paceRow = (b) => {
@@ -427,7 +429,7 @@
     const v = myVote(b.id, wk);
     const plan = V.canPlan(b);
     return `<div class="pace" data-pace="${esc(b.id)}">
-      <div class="pace-h"><b>${L('الورد تقيل؟', 'Is the portion heavy?', 'هل الورد ثقيل؟')}</b><small>${icon('lock')}${L('محدش هيعرف إجابتك', 'Nobody sees your answer', 'لن يعرف أحد إجابتك')}</small></div>
+      <div class="pace-h"><b>${L('الورد تقيل؟', 'Is the portion heavy?', 'هل الورد ثقيل؟')}</b><small>${icon('lock')}${L('من غير اسمك', 'Nameless', 'دون اسمك')}</small></div>
       <div class="off-pick pace-v" role="group">${VOTES().map(([n, t]) => `<button type="button" class="off-d${v === n ? ' on' : ''}" data-pace-v="${n}" aria-pressed="${v === n}">${t}</button>`).join('')}</div>
       ${plan ? `<p class="pace-t" data-pace-t hidden></p>` : ''}
     </div>`;
@@ -435,11 +437,12 @@
   const tallyText = (t) => {
     if (!t || !(t.n >= 2)) return '';
     const parts = [];
-    if (t.heavy) parts.push(L(`${L.num(t.heavy)} شايفينه تقيل`, `${t.heavy} find it heavy`, `${L.num(t.heavy)} يرونه ثقيلًا`));
+    // B12-3: the counts in the answers' own words («٢ تقيل · ١ مناسب»); this week needs no name, last week says so
+    if (t.heavy) parts.push(L(`${L.num(t.heavy)} تقيل`, `${t.heavy} heavy`, `${L.num(t.heavy)} ثقيل`));
     if (t.ok) parts.push(L(`${L.num(t.ok)} مناسب`, `${t.ok} just right`, `${L.num(t.ok)} مناسب`));
     if (t.light) parts.push(L(`${L.num(t.light)} خفيف`, `${t.light} light`, `${L.num(t.light)} خفيف`));
-    const when = t.wk === U.weekStart() ? L('الأسبوع ده', 'This week', 'هذا الأسبوع') : L('الأسبوع اللي فات', 'Last week', 'الأسبوع الماضي');
-    return `${icon('chart')}<span><b>${when}:</b> ${parts.join(' • ')}</span>`;
+    const when = t.wk === U.weekStart() ? '' : `<b>${L('الأسبوع اللي فات:', 'Last week:', 'الأسبوع الماضي:')}</b> `;
+    return `${icon('chart')}<span>${when}${parts.join(' · ')}</span>`;
   };
   // the planner's tally line, filled when the server answers (hidden while fewer than 2 answered)
   Ak.paceTally = async (root, b) => {
@@ -496,7 +499,7 @@
         if (!c) throw new Error('offline');
         const { error } = await c.from('pace_votes').upsert({ circle_id: cid(), book: b.id, wk, uid: S.me, v, at: U.nowIso() }, { onConflict: 'circle_id,book,wk,uid' });
         if (error) throw error;
-        U.toast(L('شكرًا! اتسجّلت من غير اسمك', 'Thanks! Counted without your name', 'شكرًا! سُجّلت دون اسمك'));
+        U.toast(L('اتسجّل ✓', 'Counted ✓', 'سُجّل ✓'));
         Ak.paceTally(box, b);
       } catch (err) {
         paint(box, prev);
@@ -554,8 +557,10 @@
     wirdPlan(a);
     const x = wsOf(a);
     if (!x || !liveW(x.b, x.w) || !Ak.canAskPlan(x.b)) return;
-    Ak.wsRow(x, Ak.btn('more', { b: x.b.id, w: x.w.id }, `${icon('calendar')}${L('اطلب يوم زيادة للورد ده', 'Ask for a day more', 'اطلب يوم زيادة لهذا الورد')}`) +
-      Ak.btn('heavy', { b: x.b.id, w: x.w.id }, `${icon('layers')}${L('الورد ده تقيل', 'This portion is heavy', 'هذا الورد ثقيل')}`));
+    // B12-1: two short asks side by side (the sheet is the portion's already: no «للورد ده»); «ورد أقصر» says what is
+    // asked and stays apart from «الورد تقيل؟», the nameless vote under it
+    Ak.wsRow(x, Ak.btn('more', { b: x.b.id, w: x.w.id }, `${icon('calendar')}${L('اطلب يوم زيادة', 'Ask for a day more', 'اطلب يومًا إضافيًا')}`) +
+      Ak.btn('heavy', { b: x.b.id, w: x.w.id }, `${icon('layers')}${L('اطلب ورد أقصر', 'Ask for a shorter one', 'اطلب وردًا أقصر')}`));
   };
 
   // B2-5: «الورد تقيل؟» (a book I read whose plan is a week old); its planners see the counts under it

@@ -776,13 +776,13 @@
       // author's (the labels start at the page's edge like «الحالة», shelf-r7-1; the cover's own row pushed «رأيك في
       // الكتاب» under «احفظ», shelf-r6-3)
       html: `${A.B && !lock ? A.B.box('sf-bs') : ''}<form id="sf-form" class="form${lock ? ' sf-locked' : ''}">
-        ${lock ? `<div class="sf-lock">${V.cover(lockB, 'xs')}<span class="sf-lock-t"><b dir="auto">${esc(v.title)}</b>${v.author ? `<small class="muted" dir="auto">${esc(v.author)}</small>` : ''}<small class="muted">${icon('users')}${L('اسمه وحالته من الحلقة', 'Its title and status come from the circle', 'اسمه وحالته من الحلقة')}</small></span></div>` : `<div class="sf-top"><div class="sf-names">
+        ${lock ? `<div class="sf-lock">${V.cover(lockB, 'xs')}<span class="sf-lock-t"><b dir="auto">${esc(v.title)}</b><span class="sf-lock-l">${v.author ? `<small class="muted" dir="auto">${esc(v.author)}</small>` : ''}${/* B12-10: a small gold pill beside the author (was its own line «اسمه وحالته من الحلقة») */ `<small class="sf-lock-p" title="${esc(L('اسمه وحالته من الحلقة', 'Its title and status come from the circle', 'اسمه وحالته من الحلقة'))}">${icon('users')}${L('من الحلقة', 'From the circle', 'من الحلقة')}</small>`}</span></span></div>` : `<div class="sf-top"><div class="sf-names">
           <label for="sf-title">${L('اسم الكتاب', 'Title')}</label><input id="sf-title" required maxlength="140" dir="auto" value="${esc(v.title || '')}" autofocus>
           <label for="sf-author">${L('المؤلف', 'Author')}</label><input id="sf-author" maxlength="100" dir="auto" value="${esc(v.author || '')}"></div>${A.B ? A.B.coverField('sf-cover', v.cover, v.title, { chip: true }) : ''}</div>
         <span class="lbl">${L('الحالة', 'Status')}</span>
         <div class="seg-pick">${Object.entries(STATUS).map(([k, t]) => `<label class="sp${v.status === k ? ' on' : ''}"><input type="radio" name="sf-status" value="${k}" ${v.status === k ? 'checked' : ''}><span>${L(...t)}</span></label>`).join('')}</div>`}
         <div class="sf-rate"><span class="lbl">${L('تقييمك', 'Your rating')}</span>${V.stars(v.rating || 0, true, 'sf-stars')}</div>
-        <div class="grid2">${lock ? '' : `<div><label for="sf-fin">${L('خلّصته إمتى؟', 'Finished when?', 'متى أنهيته؟')}</label><input id="sf-fin" type="month" max="${month}" value="${esc(/^\d{4}-\d{2}/.test(fin0) ? fin0.slice(0, 7) : '')}">${/^\d{4}$/.test(fin0) ? `<small class="sf-fin-y muted">${L(`متسجّل سنة ${L.num(+fin0, { useGrouping: false })}`, `Saved as ${fin0}`, `مسجّل سنة ${L.num(+fin0, { useGrouping: false })}`)} <button type="button" class="lnk sm" data-fin-clear>${L('امسح', 'Clear', 'امسح')}</button></small>` : ''}</div>`}
+        <div class="grid2">${lock ? '' : `<div class="sf-fin-w"${/* B12-8: only a read book has a finish date: the box shows with «قريته» */ v.status === 'read' ? '' : ' hidden'}><label for="sf-fin">${L('خلّصته إمتى؟', 'Finished when?', 'متى أنهيته؟')}</label><input id="sf-fin" type="month" max="${month}" value="${esc(/^\d{4}-\d{2}/.test(fin0) ? fin0.slice(0, 7) : '')}">${/^\d{4}$/.test(fin0) ? `<small class="sf-fin-y muted">${L(`سنة ${L.num(+fin0, { useGrouping: false })}`, `Year ${fin0}`, `سنة ${L.num(+fin0, { useGrouping: false })}`)} <button type="button" class="lnk sm" data-fin-clear>${L('امسح', 'Clear', 'امسح')}</button></small>` : ''}</div>`}
           <div><label for="sf-pages">${L('عدد الصفحات', 'Pages')}</label><input id="sf-pages" type="number" min="0" max="20000" value="${esc(v.pages || '')}"></div></div>
         <label for="sf-review">${L('رأيك في الكتاب', 'Your review')} <small class="sf-xp">${L.xp(G.XP.review)}</small></label><textarea id="sf-review" rows="3" maxlength="${U.MAX.review}" dir="auto">${esc(v.review || '')}</textarea>
         <span class="lbl">${L('تصنيف', 'Tags')}</span>
@@ -846,7 +846,13 @@
           finBox.value = '';
           e.target.closest('.sf-fin-y').remove();
         });
-        body.addEventListener('change', () => body.querySelectorAll('.seg-pick .sp').forEach((l) => l.classList.toggle('on', l.querySelector('input').checked)));
+        body.addEventListener('change', () => {
+          body.querySelectorAll('.seg-pick .sp').forEach((l) => l.classList.toggle('on', l.querySelector('input').checked));
+          // B12-8: «خلّصته إمتى؟» only beside «قريته» (what the box holds stays: the save rules below are unchanged)
+          const fw = body.querySelector('.sf-fin-w');
+          const st = body.querySelector('input[name=sf-status]:checked');
+          if (fw && st) fw.hidden = st.value !== 'read';
+        });
         body.addEventListener('submit', async (e) => {
           e.preventDefault();
           const more = {
@@ -998,8 +1004,12 @@
       : mineW && !it.virtual
       ? `${it.status === 'want' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('بدأت أقرأه', 'Started it', 'بدأت قراءته')}</button>` : ''}${it.status === 'dnf' ? `<button class="btn" data-move="reading">${icon('play', 'flip-rtl')}${L('رجعت أقرأه', 'Reading it again', 'عدت إلى قراءته')}</button>` : ''}${it.status === 'want' || it.status === 'reading' ? `<button class="btn jade" data-move="read">${icon('check')}${L('خلّصته', 'Finished it', 'أنهيته')}</button>` : ''}${it.status === 'reading' ? `<button class="btn ghost" data-move="dnf">${icon('close')}${L('سبته', 'Didn’t finish', 'لم أكمله')}</button>` : ''}${readMine ? editB('') : ''}`
       // B8-4: a friend's book I already have: my status (a tap opens my item) instead of «عايز أقرأه»
-      : !mine && D.canWrite() ? (myCopy ? `<button class="btn ghost sd-mine" data-mycopy>${icon('check')}${L(`في مكتبتك: ${L(...STATUS[myCopy.status])}`, `On your shelf: ${STATUS[myCopy.status][1]}`, `في مكتبتك: ${L(...STATUS[myCopy.status])}`)}</button>` : `<button class="btn" data-want>${icon('bookmark')}${L('عايز أقرأه', 'I want to read it', 'أريد قراءته')}</button>`) : '';
-    const acts = `${mineW && !live ? `${readMine ? `<button class="btn ghost" data-reread>${icon('refresh')}${L('قريته تاني', 'Read it again', 'قرأته مرة أخرى')}</button>` : editB(' ghost')}${/* B9-5: an unrated circle book has nothing to remove: it stays, it is the circle's */ !it.virtual && (!back || unrate) ? `<button class="btn ghost" data-del>${icon('trash')}${unrate ? L('امسح تقييمي', 'Clear my rating', 'امسح تقييمي') : L('شيله', 'Remove', 'احذفه')}</button>` : ''}` : ''}${D.canWrite() && !inCircle(it) ? `<button class="btn ghost" data-prop>${icon('vote')}${L('اقترحه على الحلقة', 'Suggest to the circle')}</button>` : ''}${/* B8-16: a way to the book (its reviews, notes, «ذكرى الكتاب»); a book read now has «افتح الكتاب» already */ inCircle(it) && !live ? `<button class="btn ghost sd-page" data-book>${icon('book')}${L('صفحة الكتاب', "The book's page", 'صفحة الكتاب')}</button>` : ''}`;
+      // notes63 B12-7: said plainly, «عندك في «عايز أقرأه»» with › (a tap opens my copy; the owner didn't follow «في مكتبتك: …»)
+      : !mine && D.canWrite() ? (myCopy ? `<button class="btn ghost sd-mine" data-mycopy aria-label="${esc(L(`عندك في «${L(...STATUS[myCopy.status])}» — افتحه`, `You have it in “${STATUS[myCopy.status][1]}” — open it`, `لديك في «${L(...STATUS[myCopy.status])}» — افتحه`))}">${icon('check')}<span>${L(`عندك في «${L(...STATUS[myCopy.status])}»`, `You have it: ${STATUS[myCopy.status][1]}`, `لديك في «${L(...STATUS[myCopy.status])}»`)}</span>${icon('fwd', 'flip-rtl sd-mine-go')}</button>` : `<button class="btn" data-want>${icon('bookmark')}${L('عايز أقرأه', 'I want to read it', 'أريد قراءته')}</button>`) : '';
+    const acts = `${mineW && !live ? `${readMine ? `<button class="btn ghost" data-reread>${icon('refresh')}${L('قريته تاني', 'Read it again', 'قرأته مرة أخرى')}</button>` : editB(' ghost')}${/* B9-5: an unrated circle book has nothing to remove: it stays, it is the circle's */ !it.virtual && (!back || unrate) ? `<button class="btn ghost" data-del>${icon('trash')}${unrate ? L('امسح تقييمي', 'Clear my rating', 'امسح تقييمي') : L('شيله', 'Remove', 'احذفه')}</button>` : ''}` : ''}${D.canWrite() && !inCircle(it) ? `<button class="btn ghost" data-prop>${icon('vote')}${L('اقترحه على الحلقة', 'Suggest to the circle')}</button>` : ''}`; // (B8-16's «صفحة الكتاب» is a pill in the sheet's head since B12-9)
+    // notes63 B12-9: a way to the book (its reviews, notes, «ذكرى الكتاب») as a pill on the head's row, beside ✕, not a
+    // full-width row of its own; a book read now has «افتح الكتاب» already
+    const pageBtn = inCircle(it) && !live ? `<button type="button" class="pill sd-page">${icon('book')}${L('صفحة الكتاب', "The book's page", 'صفحة الكتاب')}</button>` : '';
     V.sheet({
       // the status is a small pill on the title's side, ✕ alone at the other end; «✓ قريته» green-tinted (shelf-r4-5),
       // so the book's title (24px Naskh) still leads the sheet (shelf-r3-8)
@@ -1022,7 +1032,15 @@
           .join('')}</div>` : ''}
         ${acts ? `<div class="sd-acts">${acts}</div>` : ''}
         ${move ? `<div class="sd-move">${move}</div>` : ''}`,
-      onMount: (body, api) =>
+      onMount: (body, api) => {
+        if (pageBtn) {
+          const head = api.el.querySelector('.sh-head > b');
+          head.insertAdjacentHTML('afterend', pageBtn);
+          head.nextElementSibling.addEventListener('click', () => {
+            api.close();
+            V.go('book-' + it.together);
+          });
+        }
         body.addEventListener('click', async (e) => {
           const mv = e.target.closest('[data-move]');
           if (mv) {
@@ -1088,7 +1106,8 @@
             api.close();
             V.propose({ title: it.title, author: it.author, cover: it.cover || '' });
           }
-        }),
+        });
+      },
     });
   };
 

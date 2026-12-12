@@ -294,7 +294,7 @@
       const more = `          ${V.toggleStar && D.canWrite() ? `<button class="nt-q nt-star${V.isStar(n.id) ? ' on' : ''}" data-star aria-pressed="${V.isStar(n.id)}">${icon('star')}<span>${V.isStar(n.id) ? L('في المفضلة', 'Favourite', 'في المفضلة') : L('المفضلة', 'Favourite', 'المفضلة')}</span></button>` : ''}
           ${(n.text || n.crop) && n.kind !== 'q' && V.storySheet ? `<button class="nt-q" data-story>${icon('share')}<span>${L('شارك كصورة', 'Share as picture', 'شارك كصورة')}</span></button>` : ''}
           ${n.text ? `<button class="nt-q" data-copy>${icon('copy')}<span>${L('انسخ', 'Copy', 'انسخ')}</span></button>` : ''}
-          ${A.Asks && A.Asks.canAskPin(n) && !V.pinOf(n.id) ? `<button class="nt-q" data-pinask>${icon('tack')}<span>${L('رشّحها للتثبيت', 'Suggest pinning', 'رشّحها للتثبيت')}</span></button>` : ''}
+          ${A.Asks && A.Asks.canAskPin(n) && !V.pinOf(n.id) ? `<button class="nt-q" data-pinask>${icon('tack')}<span>${/* B12-2: an «اطلب …» like the other requests */ L('اطلب تثبيتها', 'Ask to pin it', 'اطلب تثبيتها')}</span></button>` : ''}
           ${!n.priv && V.canPin() ? `<button class="nt-q${V.pinOf(n.id) ? ' on' : ''}" data-pin>${icon('tack')}<span>${V.pinOf(n.id) ? L('متثبّتة', 'Pinned', 'مثبّتة') : L('ثبّت', 'Pin', 'ثبّت')}</span></button>` : ''}
           ${mine && !n.my && D.canWrite() ? `<button class="nt-q" data-editnote>${icon('edit')}<span>${L('عدّل', 'Edit')}</span></button>` : ''}
           ${n.my && D.canWrite() ? `<button class="nt-q" data-editmy>${icon('edit')}<span>${L('عدّل', 'Edit')}</span></button><button class="nt-q danger" data-delmy>${icon('trash')}<span>${L('امسح', 'Delete', 'احذف')}</span></button>` : ''}

@@ -407,7 +407,7 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await p.click('.sheet.sd-sheet [data-want]');
       await until(p, 'my copy', () => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).filter((x) => x && x.title === 'عزازيل').length === 1, null, 15000);
       const again = await sheetBtns(p, sara, 'sr');
-      assert(again === 'في مكتبتك: عايز أقرأه', 'then: ' + again);
+      assert(again === 'عندك في «عايز أقرأه»', 'then: ' + again); // B12-7: said plainly, with ›
       await H.shot(p, 'b8-4-friend-mine');
       await p.click('.sheet.sd-sheet [data-mycopy]');
       await until(p, 'my own item open', () => /عايز أقرأه/.test((document.querySelector('.sheet.sd-sheet .sd-st') || {}).textContent || '') && !!document.querySelector('.sheet.sd-sheet [data-move]'));
@@ -415,7 +415,7 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       assert(n === 1, 'copies: ' + n);
       // her phone, my «الأيام» (she reads it with the circle): her status
       const hers = await sheetBtns(q, me, 'mB');
-      assert(hers === 'في مكتبتك: بقرأه', 'her view: ' + hers);
+      assert(hers === 'عندك في «بقرأه»', 'her view: ' + hers);
       await closeSheets(q);
       // my private book, shelved in the B8-2 step: its ⋯ no longer offers «حطه على رفّي»; shelving it again updates the item
       await closeSheets(p);
@@ -423,7 +423,11 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await p.evaluate(() => window.A.V.actions['my-menu']({ dataset: { b: 'my-b7' } }));
       await T(300);
       const menu = await p.evaluate(() => [...document.querySelectorAll('.sheet .mi')].map((x) => x.textContent.trim()));
-      assert(menu.length && !menu.some((x) => /رفّي/.test(x)), 'menu: ' + menu.join('|'));
+      assert(menu.length && !menu.some((x) => /^حطه/.test(x)), 'menu: ' + menu.join('|'));
+      // B12-7: instead, where my copy is; a tap opens it
+      assert(menu.includes('عندك في «قريته»'), 'menu: ' + menu.join('|'));
+      await p.click('.sheet .mi.my-has');
+      await until(p, 'my copy open', () => /قريته/.test((document.querySelector('.sheet.sd-sheet .sd-st') || {}).textContent || '') && /كتابي لوحدي/.test((document.querySelector('.sheet.sd-sheet h2') || {}).textContent || ''));
       await closeSheets(p);
       await p.evaluate(() => window.A.V.shelvePrivate('my-b7', true));
       await p.waitForSelector('.sheet [data-save]');
@@ -477,6 +481,7 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(p);
       await p.evaluate(() => { const V = window.A.V; V.shelfForm(V.shelfItems(window.A.S.me).find((x) => x.id === 'mB')); });
       await p.waitForSelector('.sf-fin-y [data-fin-clear]');
+      assert(/^سنة ٢٠١٩/.test((await p.textContent('.sf-fin-y')).trim()), 'year line'); // B12-8: «سنة ٢٠١٩ امسح»
       await H.shot(p, 'b8-6-year-line');
       await p.click('.sf-fin-y [data-fin-clear]');
       await p.click('#sf-form > .row-btns .btn');
@@ -486,6 +491,11 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(p);
       await p.evaluate((id) => { const V = window.A.V; V.shelfForm(V.shelfItems(window.A.S.me).find((x) => x.id === id)); }, hid);
       await p.waitForSelector('input[name=sf-status][value=want]');
+      await p.click('label.sp:has(input[value=want])');
+      // B12-8: the month box goes with «قريته» and comes back with it
+      assert(await p.$eval('.sf-fin-w', (e) => e.hidden), 'the month box stays beside «عايز أقرأه»');
+      await p.click('label.sp:has(input[value=read])');
+      assert(!(await p.$eval('.sf-fin-w', (e) => e.hidden)), 'no month box with «قريته»');
       await p.click('label.sp:has(input[value=want])');
       await p.click('#sf-form > .row-btns .btn');
       await until(p, 'want, no date', (id) => { const x = ((window.A.S.shelf.get(window.A.S.me) || {}).items || {})[id]; return x.status === 'want' && x.finished === ''; }, hid, 15000);
@@ -745,14 +755,17 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(q);
       await q.evaluate((id) => { const V = window.A.V; V.shelfDetail(window.A.S.me, V.shelfItems(window.A.S.me).find((x) => x.id === id)); }, id);
       await q.waitForSelector('.sheet.sd-sheet .sd-page');
+      // B12-9: a pill in the sheet's head, not a row of its own
+      assert(await q.evaluate(() => !!document.querySelector('.sheet.sd-sheet .sh-head > .sd-page') && !document.querySelector('.sheet.sd-sheet .sd-acts .sd-page')), 'the pill is not in the head');
       await H.shot(q, 'b8-16-book-page');
       await q.click('.sheet.sd-sheet .sd-page');
       await until(q, 'the book page', () => window.A.V.state.route === 'book-bkC' && !window.A.V.sheets.length);
       // the rating sheet names a place that exists
+      // (B12-6: the line shows only for a book not on my shelf yet; bkC is, so the sheet has none)
       await q.evaluate(() => window.A.V.rateTogether('bkC'));
-      await q.waitForSelector('.sheet.rate-book p');
-      const words = await q.evaluate(() => document.querySelector('.sheet.rate-book .celeb > p').textContent);
-      assert(/تحت «قريته»/.test(words) && !/قريناه سوا/.test(words), 'rating sheet: ' + words);
+      await q.waitForSelector('.sheet.rate-book #fin-stars');
+      const words = await q.evaluate(() => [...document.querySelectorAll('.sheet.rate-book .celeb > p')].map((x) => x.textContent).join(' '));
+      assert(!words && !/قريناه سوا/.test(words), 'rating sheet: ' + words);
       await closeSheets(q);
       // an item with a status no app knows shows under «قريته» and opens
       await q.evaluate(async () => {
@@ -934,7 +947,7 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
         words: (document.querySelector('#sf-form .sf-lock') || {}).textContent || '', tags: !!document.querySelector('#sf-tags'), lists: !!document.querySelector('#sf-lists'), pages: !!document.querySelector('#sf-pages'),
       }));
       assert(!f.title && !f.status && !f.fin && !f.search && !f.cover, 'locked: ' + JSON.stringify(f));
-      assert(/السكرية/.test(f.words) && /من الحلقة/.test(f.words) && f.tags && f.lists && f.pages, 'editable: ' + JSON.stringify(f));
+      assert(/السكرية/.test(f.words) && /من الحلقة/.test(f.words) && !/اسمه وحالته/.test(f.words) && f.tags && f.lists && f.pages, 'editable: ' + JSON.stringify(f)); // B12-10: «من الحلقة» pill
       await q.click('#sf-tags [data-tag="novel"]');
       await q.fill('#sf-list-new', 'ثلاثية القاهرة');
       await q.click('#sf-lists [data-addlist]');
@@ -1112,7 +1125,7 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(p);
       return heads.join(' | ');
     });
-    await step('B9-11: a private book I finished that is on my shelf only as «عايز أقرأه» still offers «حطه على رفّي»; it moves that copy to «قريته»', async () => {
+    await step('B9-11: a private book I finished that is on my shelf only as «عايز أقرأه» still offers «حطه في «قريته»» (B12-11); it moves that copy to «قريته»', async () => {
       await p.evaluate(async () => {
         const { D, U, S } = window.A;
         const t = new Date().toISOString();
@@ -1125,17 +1138,20 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await p.evaluate(() => window.A.V.actions['my-menu']({ dataset: { b: 'my-b9' } }));
       await T(300);
       const menu = await p.evaluate(() => [...document.querySelectorAll('.sheet .mi')].map((x) => x.textContent.trim()));
-      assert(menu.some((x) => /رفّي/.test(x)), 'menu: ' + menu.join('|'));
+      assert(menu.includes('حطه في «قريته»'), 'menu: ' + menu.join('|'));
       await H.shot(p, 'b9-11-menu');
       await closeSheets(p);
       await p.evaluate(() => window.A.V.shelvePrivate('my-b9'));
       await p.waitForSelector('.sheet [data-save]');
+      // B12-11: the title asks; one line with the lock says what the circle sees
+      const sh = await p.evaluate(() => ({ t: document.querySelector('.sheet.shelve-my .sh-head b').textContent, ps: [...document.querySelectorAll('.sheet.shelve-my .celeb > p')].map((x) => x.textContent.trim()) }));
+      assert(sh.t === 'حطه في «قريته»' && sh.ps.join('|') === 'الحلقة هتشوف اسمه وتقييمك بس، والملف ليك لوحدك', JSON.stringify(sh));
       await p.click('.sheet [data-save]');
       await until(p, 'moved to «قريته»', () => (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).pw9 || {}).status === 'read', null, 15000);
       const n = await p.evaluate(() => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).filter((x) => x && x.title === 'كتاب خاص ٩').length);
       assert(n === 1, 'copies: ' + n);
       await closeSheets(p);
-      return menu.filter((x) => /رفّي/.test(x)).join();
+      return menu.filter((x) => /قريته/.test(x)).join();
     });
     await step('B9-12: a circle book\'s item carries its real cover (a friend\'s «عايز أقرأه» copy too); an old book with no status is read now; the letter index\'s touch areas don\'t overlap', async () => {
       const cv = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';

@@ -11,3 +11,22 @@
 /* B9-12: the letter index's 44px touch areas (B8-14's ::after, 5px out on each side) no longer overlap: 10px between
    the buttons, and 5px of room at the row's ends so the first and last aren't cut by its scrolling box */
 .sh-az { gap: 10px; padding-inline: 5px; }
+
+/* notes63 B12-7: «عندك في «…»» on a friend's book: the words, then › (a tap opens my copy) */
+.sd-move .sd-mine .sd-mine-go { width: 16px; height: 16px; margin-inline-start: 2px; color: var(--ink3); }
+
+/* notes63 B12-8: «خلّصته إمتى؟» shows only with «قريته» */
+#sf-form .sf-fin-w[hidden] { display: none; }
+
+/* notes63 B12-9: «صفحة الكتاب» is a pill in the sheet's head, beside ✕ (was a full-width row over «عدّل») */
+.sd-sheet .sh-head > .sd-page { flex: none; min-height: 44px; gap: 6px; padding-inline: 14px; box-shadow: var(--lip); font: 600 var(--fs-sm)/1 var(--f-ui); }
+.sd-sheet .sh-head > .sd-page .ic { width: 16px; height: 16px; }
+
+/* notes63 B12-10: the locked form's head: the author and a small gold «👥 من الحلقة» pill on one line */
+#sf-form > .sf-lock .sf-lock-l { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+#sf-form > .sf-lock .sf-lock-p { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line)); background: var(--gold-s); color: var(--gold-t); font-weight: 600; }
+
+/* notes63 B12-11: «حطه في «قريته»» from a private book's ⋯: a smaller cover; the privacy fact one line with a lock */
+.sheet.shelve-my .celeb .cover.lg { width: 96px; }
+.celeb .sp-priv { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--ink3); font-size: var(--fs-sm); }
+.celeb .sp-priv .ic { flex: none; width: 14px; height: 14px; }
