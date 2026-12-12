@@ -1,0 +1,49 @@
+/* notes64 B: «عن الكتاب» (site/js/bookinfo.js). The ⓘ beside ✏️ on the book page, edged like it; the sheet: the
+   book in one small row, the description folded at 6 lines, the facts as quiet edged rows, the source as a pill,
+   the planner's tools as edged pills with the lip. No new colours. */
+.bookpage .bp-trow > .ib.bp-about { flex: none; width: 32px; height: 32px; margin: 2px 0 0; border: 1px solid var(--line); background: var(--card); box-shadow: var(--lip); color: var(--ink2); border-radius: 50%; }
+.bookpage .bp-trow > .ib.bp-about::after { inset: -6px; border-radius: 50%; }
+.bookpage .bp-trow > .ib.bp-about .ic { width: 17px; height: 17px; }
+.bookpage .bp-trow > .ib.bp-about.has { color: var(--lapis); }
+.bookpage .bp-trow > .ib.bp-about:active { transform: translateY(1px); box-shadow: none; }
+
+.bi-sheet .bi-book { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0 0 12px; }
+.bi-sheet .bi-book > span:last-child { min-width: 0; display: flex; flex-direction: column; }
+.bi-sheet .bi-book b { font: 700 var(--fs-body)/1.35 var(--f-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bi-sheet .bi-book small { color: var(--ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.bi-view { display: grid; gap: 12px; }
+.bi-desc { margin: 0; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.75; color: var(--ink); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; }
+.bi-desc-w.open .bi-desc { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
+.bi-desc-w .bi-more { min-height: 44px; padding: 0 2px; background: none; border: 0; font: inherit; font-weight: 700; color: var(--lapis); cursor: pointer; }
+.bi-desc-w .bi-more[hidden] { display: none; }
+
+.bi-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bi-facts li { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 3px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card2); min-width: 0; }
+.bi-facts li > span { flex: none; min-width: 4.5em; color: var(--ink3); font-size: var(--fs-sm); }
+.bi-facts li > b { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.bi-facts .bi-copy { flex: none; width: 30px; height: 30px; margin-block: -2px; border: 1px solid var(--line); background: var(--card); box-shadow: var(--lip); color: var(--ink2); }
+
+.bi-src { justify-self: start; text-decoration: none; min-height: 44px; box-shadow: var(--lip); }
+.bi-src .ic { width: 16px; height: 16px; color: var(--lapis); }
+.bi-none { margin: 4px 0; }
+
+.bi-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.bi-tools .pill, .bi-res .pill { min-height: 44px; box-shadow: var(--lip); cursor: pointer; }
+.bi-tools .pill .ic, .bi-res .pill .ic { width: 16px; height: 16px; }
+.bi-tools .bi-clear { color: var(--rubric-t); border-color: color-mix(in srgb, var(--rubric) 40%, var(--line)); box-shadow: 0 3px 0 color-mix(in srgb, var(--rubric) 30%, var(--line)); }
+.bi-tools .bi-clear .ic { color: var(--rubric); }
+
+.bi-findv { display: grid; gap: 10px; }
+.bi-findv .bs-row { display: flex; gap: 8px; }
+.bi-findv .bs-row input { flex: 1; min-width: 0; min-height: 44px; }
+.bi-findv .bs-row .btn { min-height: 44px; }
+.bi-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.bi-m { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: var(--lip); min-width: 0; }
+.bi-m > .cover { flex: none; }
+.bi-m-b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.bi-m-b b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.bi-m-b small { color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bi-m-b .bi-m-src { color: var(--ink3); font-size: var(--fs-cap); }
+.bi-m .bi-use { flex: none; min-height: 44px; }
+.bi-writef textarea { width: 100%; min-height: 9em; resize: vertical; line-height: 1.7; }

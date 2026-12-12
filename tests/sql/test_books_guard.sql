@@ -37,6 +37,9 @@ select t.lives($$select doc_merge(t.id('cB'), 'books', 'bkB', '{"wirds": [{"id":
 -- a book's own days off (book.off, round 48) go with its plan: its adder may set them (by design, as for wirds)
 select t.lives($$select doc_merge(t.id('cB'), 'books', 'bkB', '{"off": {"dates": ["2026-11-13"], "weekly": []}}')$$,
                'books guard: the adder sets their own book''s days off (book.off)');
+-- notes64 B: «عن الكتاب» (book.info) is outside the free list, so its adder fills it (no migration)
+select t.lives($$select doc_merge(t.id('cB'), 'books', 'bkB', '{"info": {"desc": "about it", "year": "1988", "src": "google", "url": "https://books.google.com/x"}}')$$,
+               'books guard: the adder writes «عن الكتاب» (book.info) on their own book');
 commit;
 
 begin;
@@ -66,6 +69,11 @@ select t.throws($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"off": {"dates"
                 'books guard: B (not the adder, not an admin) cannot set the days off of A''s book (book.off)');
 select t.throws($$update docs set data = data || '{"off": {"dates": ["2026-12-05"]}}' where circle_id = t.id('cB') and col = 'books' and id = 'bkA'$$, '42501',
                 'books guard: … not by a plain update either');
+-- notes64 B: «عن الكتاب» belongs to the adder, the owner and admins: a plain member neither fills, changes nor clears it
+select t.throws($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"info": {"desc": "a guess", "src": "hand"}}')$$, '42501',
+                'books guard: B (not the adder) cannot write «عن الكتاب» (book.info) on A''s book');
+select t.throws($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"info": null}')$$, '42501',
+                'books guard: … nor clear it');
 select t.throws(format($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"addedBy": "%s"}')$$, t.v('B')), '42501',
                 'books guard: B cannot take over A''s book');
 select t.throws($$update docs set deleted = true, data = '{}' where circle_id = t.id('cB') and col = 'books' and id = 'bkA'$$, '42501',
@@ -96,6 +104,10 @@ select t.lives($$select doc_merge(t.id('cB'), 'books', 'bkOld', '{"wirds": [{"id
                'books guard: an admin plans a book without addedBy');
 select t.lives($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"off": {"dates": ["2026-12-05"], "weekly": []}}')$$,
                'books guard: an admin sets the days off of someone else''s book');
+select t.lives($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"info": {"desc": "picked by the admin", "src": "openlibrary"}}')$$,
+               'books guard: an admin writes «عن الكتاب» (book.info) on someone else''s book');
+select t.lives($$select doc_merge(t.id('cB'), 'books', 'bkA', '{"info": null}')$$,
+               'books guard: … and clears it');
 select t.lives($$update docs set deleted = true, data = '{}' where circle_id = t.id('cB') and col = 'books' and id = 'bkOld'$$,
                'books guard: an admin removes a book');
 commit;

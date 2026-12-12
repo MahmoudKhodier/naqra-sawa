@@ -45,11 +45,14 @@
         cover: httpsify(img.thumbnail || img.smallThumbnail || '').replace('&edge=curl', ''),
         isbn: isbn ? isbn.identifier : '',
         desc: v.description || '',
+        // notes64 B: what «عن الكتاب» keeps (bookinfo.js): up to two categories and the volume's page
+        cats: (v.categories || []).slice(0, 2),
+        url: httpsify(v.infoLink || ''),
       };
     });
   }
   async function openLibrary(q) {
-    const p = new URLSearchParams({ q, limit: '10', fields: 'title,author_name,cover_i,first_publish_year,number_of_pages_median,language,isbn,publisher' });
+    const p = new URLSearchParams({ q, limit: '10', fields: 'key,title,author_name,cover_i,first_publish_year,number_of_pages_median,language,isbn,publisher' });
     const r = await fetch('https://openlibrary.org/search.json?' + p);
     if (!r.ok) throw new Error('openlibrary ' + r.status);
     const d = await r.json();
@@ -58,15 +61,19 @@
       title: x.title || '',
       author: (x.author_name || []).slice(0, 3).join('، '),
       publisher: (x.publisher || [])[0] || '',
-      year: x.first_publish_year ? String(x.first_publish_year) : '',
+      // notes64 B: the work's first publication, not this edition's year: «أول طبعة» wherever it shows
+      year: '',
+      first: x.first_publish_year ? String(x.first_publish_year) : '',
       pages: x.number_of_pages_median || 0,
       lang: (x.language || []).includes('ara') ? 'ar' : (x.language || [])[0] || '',
       cover: x.cover_i ? `https://covers.openlibrary.org/b/id/${x.cover_i}-M.jpg` : '',
       isbn: (x.isbn || [])[0] || '',
       desc: '',
+      wk: /^\/works\/OL\w+$/.test(x.key || '') ? x.key : '', // its description is one more call (B.workDesc)
     }));
   }
 
+  const filled = (v) => (Array.isArray(v) ? v.length > 0 : !!v);
   /* Search both sources; Arabic-language and covered results first; drop near-duplicates. */
   B.search = async (q) => {
     q = String(q || '').trim();
@@ -83,10 +90,54 @@
       if (!b.title) continue;
       const key = norm(b.title) + '|' + norm(b.author).split(' ')[0];
       const prev = seen.get(key);
-      if (!prev || (!prev.cover && b.cover) || (!prev.pages && b.pages)) seen.set(key, Object.assign({}, prev || {}, b, { cover: (prev && prev.cover) || b.cover, pages: (prev && prev.pages) || b.pages }));
+      // the first one found stays; a near-duplicate only fills what it lacks (it used to replace it whole when it
+      // brought a cover, and Open Library's empty description wiped Google's)
+      if (!prev) seen.set(key, b);
+      else {
+        const m = Object.assign({}, prev);
+        for (const k of Object.keys(b)) if (!filled(m[k]) && filled(b[k])) m[k] = b[k];
+        seen.set(key, m);
+      }
     }
     const score = (b) => (b.lang === 'ar' ? 4 : 0) + (b.cover ? 2 : 0) + (norm(b.title).includes(nq) ? 3 : 0) + (b.author ? 1 : 0);
     return [...seen.values()].sort((a, b) => score(b) - score(a)).slice(0, 14);
+  };
+
+  /* notes64 B («عن الكتاب», bookinfo.js): an Open Library work's description (a string or {value}), '' when none */
+  B.workDesc = async (wk) => {
+    if (!/^\/works\/OL\w+$/.test(wk || '')) return '';
+    const r = await fetch('https://openlibrary.org' + wk + '.json');
+    if (!r.ok) throw new Error('openlibrary ' + r.status);
+    const d = await r.json();
+    const v = d && d.description;
+    return typeof v === 'string' ? v : (v && typeof v.value === 'string' ? v.value : '');
+  };
+  /* Arabic Wikipedia, for Arabic books Google lacks: a search, then each page's summary (REST). `origin=*` makes the
+     search answer a browser on any site. Results in B.search's shape: {src: 'wikipedia', title, desc, cover, url}. */
+  B.wiki = async (q) => {
+    const p = new URLSearchParams({ action: 'query', list: 'search', srsearch: q, srlimit: '3', format: 'json', origin: '*' });
+    const r = await fetch('https://ar.wikipedia.org/w/api.php?' + p);
+    if (!r.ok) throw new Error('wikipedia ' + r.status);
+    const d = await r.json();
+    const titles = ((d.query && d.query.search) || []).map((x) => x.title).filter(Boolean).slice(0, 3);
+    const pages = await Promise.allSettled(
+      titles.map((t) =>
+        fetch('https://ar.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(t.replace(/ /g, '_'))).then((x) => {
+          if (!x.ok) throw new Error('wikipedia ' + x.status);
+          return x.json();
+        })
+      )
+    );
+    return pages
+      .filter((x) => x.status === 'fulfilled' && x.value && x.value.type !== 'disambiguation' && x.value.extract)
+      .map(({ value: v }) => ({
+        src: 'wikipedia',
+        title: v.title || '',
+        author: '',
+        desc: v.extract || '',
+        cover: httpsify((v.thumbnail && v.thumbnail.source) || ''),
+        url: httpsify((v.content_urls && v.content_urls.desktop && v.content_urls.desktop.page) || ''),
+      }));
   };
 
   /* A search box that fills a form when a result is picked. onPick(book). No heading over it: its «دوّر» button
@@ -113,7 +164,7 @@
         out.innerHTML = results.length
           ? results
               .map(
-                (b, i) => `<button type="button" class="bs-it" data-i="${i}">${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : V.genCover(b.title, b.author, 'xs')}<span><b dir="auto">${esc(b.title)}</b><small dir="auto">${esc([b.author, b.publisher, b.year].filter(Boolean).join(' • '))}${b.pages ? ` • ${L.count(b.pages, 'page')}` : ''}</small></span></button>`
+                (b, i) => `<button type="button" class="bs-it" data-i="${i}">${b.cover ? `<img src="${esc(b.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : V.genCover(b.title, b.author, 'xs')}<span><b dir="auto">${esc(b.title)}</b><small dir="auto">${esc([b.author, b.publisher, b.year || (b.first ? L(`أول طبعة ${b.first}`, `First published ${b.first}`, `أول طبعة ${b.first}`) : '')].filter(Boolean).join(' • '))}${b.pages ? ` • ${L.count(b.pages, 'page')}` : ''}</small></span></button>`
               )
               .join('')
           : `<p class="muted sm">${L('ملقيتش حاجة، اكتب البيانات بإيدك.', 'Nothing found; type the details yourself.', 'لا توجد نتائج، اكتب البيانات بنفسك.')}</p>`;

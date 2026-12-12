@@ -1043,7 +1043,7 @@
           ${V.coverTap(V.cover(b, 'bp'), b.title)}
           <div class="bp-info">
             <div class="bp-tagrow"><span class="bp-tag st-${esc(b.status || 'reading')}">${{ reading: L('بنقرأه دلوقتي', 'Reading now', 'نقرؤه الآن'), planned: L('الجاي', 'Up next', 'التالي'), done: L('خلّصناه', 'Finished', 'أنهيناه') }[b.status || 'reading']}</span><span class="bp-meta">${sp.set ? `${L('ص', 'p.')} ${L.num(sp.from)}–${L.num(sp.to)}` : L.count(b.pages || 0, 'page')}</span></div>
-            <div class="bp-trow"><h1 dir="auto" class="bp-title ${titleSize(b.title)}"${titleSize(b.title) === 't-xl' ? ' data-act="bp-title"' : ''} title="${esc(b.title)}">${esc(b.title)}</h1>${D.canWrite() ? `<button class="ib sm bp-edit" data-act="edit-book" data-b="${esc(b.id)}" aria-label="${L('عدّل اسم الكتاب', 'Edit the title')}">${icon('edit')}</button>` : ''}</div>
+            <div class="bp-trow"><h1 dir="auto" class="bp-title ${titleSize(b.title)}"${titleSize(b.title) === 't-xl' ? ' data-act="bp-title"' : ''} title="${esc(b.title)}">${esc(b.title)}</h1>${D.canWrite() ? `<button class="ib sm bp-edit" data-act="edit-book" data-b="${esc(b.id)}" aria-label="${L('عدّل اسم الكتاب', 'Edit the title')}">${icon('edit')}</button>` : ''}${/* notes64 B: «عن الكتاب» (bookinfo.js) */ V.bookInfoBtn ? V.bookInfoBtn(b) : ''}</div>
             ${b.author ? `<p class="bp-au" dir="auto">${esc(b.author)}</p>` : ''}
             ${/* book-fix-3 (round 5): says why («كل واحد بيفتح نسخته» alone read as cryptic) */ (b.parts || []).length ? '' : `<p class="bp-warn">${icon('info')}${L('الملف مش مرفوع، كل واحد يفتح نسخته', 'No shared file: each opens their own', 'الملف غير مرفوع، كل عضو يفتح نسخته')}</p>`}
             ${out && V.readerFaces ? `<div class="bp-rf">${V.readerFaces(b)}</div>` : ''}
@@ -2766,6 +2766,9 @@
   V.addPrivateBook = (pre = {}) => bookUploader(pre, true);
   function bookUploader(pre, priv) {
     let file = null, info = null, cloud = false; // cloud: a private book also kept on the server (off by default)
+    // notes64 B: what the picked search result says about the book (A.BI.fromResult), saved with it as `info`; `pickN`
+    // drops an Open Library description that comes after a newer pick
+    let picked = null, pickN = 0;
     // notes63 B1-2: a circle book's file goes up from the owner and admins, or with an accepted suggestion (the server's
     // books_can_upload); anyone else would be refused after choosing it
     const canUpload = priv ? !!(S.assets && D.canUploadPrivate()) : !!S.assets && (S.isOwner || S.canEdit || !!pre.proposal);
@@ -2924,6 +2927,10 @@
           A.B.bind(api.body, 'ab-bs', (b) => {
             api.body.querySelector('#ab-title').value = b.title;
             api.body.querySelector('#ab-author').value = b.author;
+            if (!A.BI) return;
+            const n = ++pickN;
+            picked = A.BI.clean(Object.assign({}, b, { url: b.url || (b.wk ? 'https://openlibrary.org' + b.wk : '') }));
+            if (!b.desc && b.wk) A.BI.fromResult(b).then((i) => n === pickN && (picked = i)).catch(() => {});
           });
       } catch (e) {
         console.warn(e);
@@ -2993,6 +3000,7 @@
         const mine = { title, author, lang, pages: info.N, size: info.size, parts, bytes: info.buf.byteLength, cover: info.cover || null, addedAt: U.nowIso(), fp: info.fp || '' };
         if (info.sizes) mine.sizes = info.sizes;
         if (info.toc && info.toc.length) mine.toc = info.toc;
+        if (picked && A.BI.has(picked)) mine.info = picked;
         try {
           await D.set(D.myBookPath(id), mine);
         } catch (e) {
@@ -3012,6 +3020,7 @@
       if (pre.proposal) doc.proposal = pre.proposal; // notes63 B1-8: the suggestion it comes from (marked chosen with it)
       if (info.sizes) doc.sizes = info.sizes;
       if (info.toc && info.toc.length) doc.toc = info.toc;
+      if (picked && A.BI.has(picked)) doc.info = picked; // notes64 B: never touches the title, author, pages or plan
       try {
         await D.set(`books/${id}`, doc);
       } catch (e) {
@@ -3435,6 +3444,8 @@
     const p = D.prog(b.id);
     const items = fileAway(b) ? [] : [{ ic: 'play', t: L('افتح الكتاب', 'Open the book'), fn: () => A.R.open(b.id) }];
     if (A.Hd && A.Hd.list(b.id).length) items.push({ ic: 'list', t: L('الفهرس', 'Contents'), fn: () => A.Hd.sheet(b.id) });
+    // notes64 B: «عن الكتاب» on the private book's own doc (it has no page of its own)
+    if (A.BI && A.BI.show(b)) items.push({ ic: 'info', cls: 'my-info', t: L('عن الكتاب', 'About the book', 'عن الكتاب'), fn: () => V.bookInfoSheet(b.id) });
     // «صوري»: pictures of this book for myself — the «الصور» tab in a sheet (a private book has no page; pics.js)
     if (A.Pics && A.P.pics) {
       const n = A.Pics.of(b.id).length;
