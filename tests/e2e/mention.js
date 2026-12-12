@@ -425,6 +425,9 @@ const BOX = `[data-send][data-key="${KEY}"]`;
       await a.waitForSelector(`.msg[data-mid="${m.id}"] .mj-men`);
       const chips = await a.$$eval(`.msg[data-mid="${m.id}"] .mj-men`, (els) => els.map((e) => e.textContent));
       assert(chips.length === 2 && chips.every((t) => t === '@سارة'), 'drawn: ' + JSON.stringify(chips));
+      // fix4: each chip opens its own member (the k-th «@سارة» = the k-th pick)
+      const uids = await a.$$eval(`.msg[data-mid="${m.id}"] .mj-men`, (els) => els.map((e) => e.dataset.uid));
+      assert(JSON.stringify(uids) === JSON.stringify([sara2, sara3]), 'chips\' members: ' + JSON.stringify(uids));
       // whichever of two same-name entries I am, first or second, I'm mentioned (the «منشن من …» line) and lit
       const me2 = await a.evaluate((u2) => {
         const V = window.A.V, me = window.A.S.me;
@@ -436,6 +439,33 @@ const BOX = `[data-send][data-key="${KEY}"]`;
         });
       }, sara2);
       assert(me2.every(Boolean), 'mentioned, lit, drawn once: ' + JSON.stringify(me2));
+    });
+
+    await step('notes64 fix4: a same-name member picked, erased, then the other one picked: only the second is mentioned', async () => {
+      const sara2 = '00000000-0000-4000-8000-0000000a6502';
+      const sara3 = '00000000-0000-4000-8000-0000000a6503';
+      await majlis(a);
+      await a.fill(`${BOX} textarea`, '');
+      await a.click(`${BOX} textarea`);
+      await a.keyboard.type('@سارة');
+      await a.waitForSelector(`.mj-pk .mj-pk-u[data-u="${sara2}"]`);
+      await a.click(`.mj-pk .mj-pk-u[data-u="${sara2}"]`);
+      await T(200);
+      // erased by hand
+      await a.keyboard.press('Control+A');
+      await a.keyboard.press('Backspace');
+      assert((await box(a)) === '', 'not erased: «' + (await box(a)) + '»');
+      await a.keyboard.type('@سارة');
+      await a.waitForSelector(`.mj-pk .mj-pk-u[data-u="${sara3}"]`);
+      await a.click(`.mj-pk .mj-pk-u[data-u="${sara3}"]`);
+      await T(200);
+      await a.keyboard.type('بس');
+      await send(a);
+      const m = await lastMine(a, '@سارة بس');
+      assert(m && Array.isArray(m.men) && m.men.length === 1 && m.men[0].u === sara3, 'sent: ' + JSON.stringify(m && m.men));
+      await a.waitForSelector(`.msg[data-mid="${m.id}"] .mj-men`);
+      const uids = await a.$$eval(`.msg[data-mid="${m.id}"] .mj-men`, (els) => els.map((e) => e.dataset.uid));
+      assert(JSON.stringify(uids) === JSON.stringify([sara3]), 'drawn: ' + JSON.stringify(uids));
     });
 
     await step('No console errors', async () => {

@@ -594,12 +594,20 @@
   V.actions['mj-pk-u'] = (a) => pickMan(a.dataset.u);
   // at send: the box's mentions still in the words (taken from the draft; V.mjMenBack puts them back if not sent)
   V.mjMenTake = (key, text) => {
-    const list = MEN.get(key) || [];
+    const list = (MEN.get(key) || []).filter((y) => y.u !== S.me && S.members.has(y.u));
     MEN.delete(key);
-    const out = [];
-    // a short name erased, or written over by a longer one at the same «@», mentions nobody
-    for (const { x } of menScan(String(text || ''), list.filter((y) => y.u !== S.me && S.members.has(y.u)))) if (!out.some((y) => y.u === x.u)) out.push({ u: x.u, n: x.n });
-    return out.slice(0, 10);
+    // a short name erased, or written over by a longer one at the same «@», mentions nobody; fix4: per name only as
+    // many picks as «@name» tokens are left, the latest picks first (a same-name member picked, erased, then the
+    // other one picked: only the second is sent)
+    const left = new Map(); // name → the «@» places it names
+    for (const { i, x } of menScan(String(text || ''), list)) left.set(x.n, (left.get(x.n) || new Set()).add(i));
+    const keep = new Set();
+    for (let k = list.length - 1; k >= 0; k--) {
+      const s = left.get(list[k].n);
+      if (s && s.size > [...keep].filter((j) => list[j].n === list[k].n).length) keep.add(k);
+    }
+    // in pick order, so the k-th «@name» in the words goes to the k-th pick of that name (V.mjText)
+    return list.filter((_, k) => keep.has(k)).map((x) => ({ u: x.u, n: x.n })).slice(0, 10);
   };
   V.mjMenBack = (key, men) => men && men.length && MEN.set(key, [...men, ...(MEN.get(key) || [])]);
   const menList = (m) => (Array.isArray(m && m.men) ? m.men.filter((x) => x && typeof x.u === 'string' && typeof x.n === 'string' && x.n) : []);
@@ -612,10 +620,24 @@
     // (someone who left still claims their «@name»: it is printed as words, never lit as a shorter member's name)
     const all = menScan(t, menList(m)).filter((h) => S.members.has(h.x.u));
     if (!all.length) return esc(t);
-    // one «@» named by two members with the same name is drawn once (me, if I'm one of them)
-    const at = new Map();
-    for (const h of all) if (!at.has(h.i) || h.x.u === S.me) at.set(h.i, h);
-    const hits = [...at.values()];
+    // fix4: same names: the k-th «@name» is the k-th entry of that name (in `men`'s order); with fewer «@name» than
+    // entries (an older message, an edit) the first ones are me first, as before
+    const ids = new Map(); // name → [uid] in men order
+    for (const h of all) {
+      const l = ids.get(h.x.n) || ids.set(h.x.n, []).get(h.x.n);
+      if (!l.includes(h.x.u)) l.push(h.x.u);
+    }
+    const at = new Map(); // «@» place → the name there
+    for (const h of all) at.set(h.i, h.x.n);
+    const used = new Map(); // name → «@name» drawn so far
+    const hits = [...at].map(([i, n]) => {
+      let l = ids.get(n);
+      const occ = [...at.values()].filter((y) => y === n).length;
+      if (occ < l.length && l.includes(S.me)) l = [S.me, ...l.filter((u) => u !== S.me)];
+      const k = used.get(n) || 0;
+      used.set(n, k + 1);
+      return { i, x: { u: l[Math.min(k, l.length - 1)], n } };
+    });
     let out = '', from = 0;
     for (const { i, x } of hits) {
       out += esc(t.slice(from, i)) + `<bdi class="mj-men${x.u === S.me ? ' me' : ''}" data-act="member" data-uid="${esc(x.u)}" role="button" tabindex="0">@${esc(D.name(x.u))}</bdi>`;
