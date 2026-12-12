@@ -322,6 +322,41 @@ async function stubHosts(context) {
       return 'src hand; folded ' + fold.h + 'px → ' + open.h + 'px';
     });
 
+    await step('notes64 fix4: a pick with nothing in it, or whose description fetch failed, keeps the saved info and says so', async () => {
+      const before = JSON.stringify(await infoOf('bkOld'));
+      assert(JSON.parse(before).src === 'hand', 'not the hand-written info: ' + before);
+      // Google answers a title-only book; Open Library's work description fails
+      const bare = (route) => json(route, { items: [{ id: 'bare', volumeInfo: { title: 'كتاب قديم فاضي' } }] });
+      const fail = (route) => route.fulfill({ status: 500, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' });
+      await a.context().route('https://www.googleapis.com/books/v1/**', bare);
+      await a.context().route('https://openlibrary.org/works/**', fail);
+      const toast = () => a.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent).join(' | '));
+      try {
+        await a.click('.bi-sheet .bi-find');
+        await a.waitForSelector('.bi-sheet .bi-list .bi-m', { timeout: 10000 });
+        const rows = await a.$$eval('.bi-sheet .bi-m', (xs) => xs.map((x) => x.querySelector('.bi-m-src').textContent + '|' + x.querySelector('b').textContent));
+        const ol = rows.findIndex((r) => r.startsWith('Open Library'));
+        const g = rows.findIndex((r) => r === 'Google Books|كتاب قديم فاضي');
+        assert(ol >= 0 && g >= 0, 'rows: ' + rows.join(' / '));
+        await a.click(`.bi-sheet .bi-use[data-i="${ol}"]`);
+        await until(a, 'the failed-description toast', () => /سيبت القديمة/.test([...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent).join()));
+        assert(/النبذة/.test(await toast()), 'toast: ' + (await toast()));
+        await a.waitForSelector(`.bi-sheet .bi-use[data-i="${g}"]:not([disabled])`);
+        await a.evaluate(() => document.getElementById('toasts').replaceChildren());
+        await a.click(`.bi-sheet .bi-use[data-i="${g}"]`);
+        await until(a, 'the empty-pick toast', () => /مفيش معلومات فيها، سيبت القديمة/.test([...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent).join()));
+        await T(500);
+        assert(JSON.stringify(await infoOf('bkOld')) === before, 'the saved info changed: ' + JSON.stringify(await infoOf('bkOld')));
+        assert(await a.$('.bi-sheet .bi-list'), 'the list closed');
+        await a.click('.bi-sheet .bi-back');
+        await a.waitForSelector('.bi-sheet .bi-view .bi-desc');
+        return 'kept twice';
+      } finally {
+        await a.context().unroute('https://www.googleapis.com/books/v1/**', bare);
+        await a.context().unroute('https://openlibrary.org/works/**', fail);
+      }
+    });
+
     await step('«شيل المعلومات» clears it (A), offline «دوّر تاني» says so and keeps what is saved', async () => {
       await a.click('.bi-sheet .bi-clear');
       await a.click('.sheet [data-yes]');

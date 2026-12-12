@@ -62,12 +62,15 @@
   const pathOf = (id) => (D.isPrivate(id) ? D.myBookPath(id) : `books/${id}`);
   BI.save = (id, info) => D.update(pathOf(id), { info: info && BI.has(info) ? BI.clean(info) : null });
 
-  /* A search result → info (an Open Library pick without a description asks for its work's, once). */
+  /* A search result → info (an Open Library pick without a description asks for its work's, once). A failed ask
+     marks it `descFail` (dropped by BI.clean at save): the pick sheet then keeps what was saved (fix4). */
   BI.fromResult = async (r) => {
-    let desc = r.desc || '';
-    if (!desc && r.wk && A.B && A.B.workDesc) desc = await A.B.workDesc(r.wk).catch(() => '');
+    let desc = r.desc || '', fail = false;
+    if (!desc && r.wk && A.B && A.B.workDesc) desc = await A.B.workDesc(r.wk).catch(() => ((fail = true), ''));
     const url = r.url || (r.wk ? 'https://openlibrary.org' + r.wk : '');
-    return BI.clean({ desc, publisher: r.publisher, year: r.year, first: r.first, cats: r.cats, isbn: r.isbn, lang: r.lang, src: r.src, url, at: U.nowIso() });
+    const info = BI.clean({ desc, publisher: r.publisher, year: r.year, first: r.first, cats: r.cats, isbn: r.isbn, lang: r.lang, src: r.src, url, at: U.nowIso() });
+    if (fail) info.descFail = true;
+    return info;
   };
 
   /* The facts that exist, as [label, value]: the sheet's rows, the export's line */
@@ -244,17 +247,34 @@
             if (!r) return;
             body.querySelectorAll('.bi-use').forEach((x) => (x.disabled = true));
             use.textContent = L('بحفظ…', 'Saving…', 'أحفظ…');
+            const again = () =>
+              api.closed ||
+              body.querySelectorAll('.bi-use').forEach((y) => {
+                y.disabled = false;
+                y.textContent = L('استخدم دي', 'Use this', 'استخدم هذه');
+              });
             try {
-              await BI.save(id, await BI.fromResult(r));
+              const info = await BI.fromResult(r);
+              // fix4: a pick with nothing in it (or whose description couldn't be fetched) never wipes what was saved
+              const b0 = D.book(id), had = !!b0 && BI.has(b0.info);
+              if (!BI.has(info) || (had && info.descFail)) {
+                U.toast(
+                  info.descFail && had
+                    ? L('مقدرتش أجيب النبذة، سيبت القديمة', "Couldn't fetch the description; kept the old details", 'تعذّر جلب النبذة، أبقيتُ القديمة')
+                    : had
+                      ? L('مفيش معلومات فيها، سيبت القديمة', 'Nothing in this one; kept the old details', 'لا معلومات فيها، أبقيتُ القديمة')
+                      : L('مفيش معلومات فيها', 'Nothing in this one', 'لا معلومات فيها'),
+                  'warn'
+                );
+                return again();
+              }
+              await BI.save(id, info);
               U.toast(`${icon('check')} ${L('اتحفظ', 'Saved', 'حُفظ')}`);
               if (!api.closed) go('info');
             } catch (x) {
               console.warn('book info', x);
               U.toast(notSaved(), 'warn'); // what was saved stays
-              if (!api.closed) body.querySelectorAll('.bi-use').forEach((y) => {
-                y.disabled = false;
-                y.textContent = L('استخدم دي', 'Use this', 'استخدم هذه');
-              });
+              again();
             }
           }
         });
