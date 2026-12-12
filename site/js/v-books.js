@@ -3534,7 +3534,8 @@
           // notes63 B10-7: my copy read before, in another month, keeps that read (`reads`, as «قريته تاني» does)
           const f0 = ex && ex.status === 'read' && /^\d{4}(-\d{2}(-\d{2})?)?$/.test(String(ex.finished || '')) ? String(ex.finished) : '';
           const again = f0 && (f0.length === 4 ? f0 !== fin.slice(0, 4) : f0.slice(0, 7) !== fin) ? { reads: [...(ex.reads || []), { finished: f0 }] } : {};
-          const ok = await V.sheetSave(e.target.closest('[data-save]'), api, () => (ex ? V.saveShelfItem(ex.id, Object.assign({ status: 'read', finished: fin }, again, rating ? { rating } : {}, review ? { review } : {})) : V.saveShelfItem(null, { title: b.title, author: b.author || '', status: 'read', rating, review, finished: fin, pages: b.pages, tags: [] })));
+          // notes63 B14-2: `pv` marks a book read alone: the circle's news never names it
+          const ok = await V.sheetSave(e.target.closest('[data-save]'), api, () => (ex ? V.saveShelfItem(ex.id, Object.assign({ status: 'read', finished: fin, pv: 1 }, again, rating ? { rating } : {}, review ? { review } : {})) : V.saveShelfItem(null, { title: b.title, author: b.author || '', status: 'read', rating, review, finished: fin, pages: b.pages, tags: [], pv: 1 })));
           if (ok) D.saveProg(id, () => ({ shelved: U.nowIso() })).catch(() => {});
         });
       },

@@ -707,6 +707,12 @@
       const items = Object.assign({}, cur.items || {});
       const base = items[realId] || {};
       items[realId] = V.clean(Object.assign({}, base, link, item, { at: base.at || U.nowIso(), updatedAt: U.nowIso() }));
+      /* notes63 B14-2: when a book moved into «قريته» (`readAt`) and when its stars or words last changed (`rateAt`):
+         the circle's news reads them (older apps keep them as they are and never write them) */
+      const fin = items[realId];
+      if (fin.status === 'read' && base.status && base.status !== 'read') fin.readAt = U.nowIso();
+      const rv = (x) => `${+x.rating || 0}|${String(x.review || '').trim()}`;
+      if ((+fin.rating > 0 || String(fin.review || '').trim()) && rv(fin) !== rv(base)) fin.rateAt = U.nowIso();
       /* B11-2: only what the copy really lent: tags and «رفوفي» (their union is shown and saved), pages, stars and
          words only where the stored item had none (else the copy's were never shown nor saved anywhere) or where this
          save empties them («امسح تقييمي»: the copy's would show through); only fields the copy has, and only while

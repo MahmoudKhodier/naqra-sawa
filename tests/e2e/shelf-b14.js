@@ -231,6 +231,72 @@ const PICS = process.env.PICS || '';
       return '★★★★ + words';
     });
 
+    // ---------- B14-2: shelf news ----------
+    const goNews = async () => {
+      await closeSheets(p);
+      await p.evaluate(() => window.A.V.go('circle', { seg: 'news' }));
+      await p.waitForSelector('#news-list');
+      await T(250);
+    };
+    // the news cards of a member that came from their shelf (B14-2's own kind)
+    const libCards = (u) => p.evaluate((u) => [...document.querySelectorAll('#news-list .ev')].filter((e) => e.querySelector('.ev-b') && (e.querySelector('[data-uid]') || {}).dataset?.uid === u && /^(تقييم|تقييمات|اتقرا|في المكتبة):/.test(e.querySelector('.ev-l1').textContent.trim())).map((e) => ({ l1: e.querySelector('.ev-l1').textContent.trim(), tiles: [...e.querySelectorAll('.lib-rev')].map((t) => ({ lock: t.classList.contains('locked'), st: t.querySelectorAll('.st.on').length, t: (t.querySelector('.ev-rv-t') || {}).textContent || '' })), all: e.textContent })), u);
+
+    await step('B14-2: a book of mine moved to «قريته», then rated: one card that day, a noun first («اتقرا»، then «تقييم»)', async () => {
+      const old = new Date(Date.now() - 5 * 864e5).toISOString();
+      await shelfRow(me, 'myWant', { title: 'ساق البامبو', author: 'سعود السنعوسي', status: 'want', rating: 0, review: '', tags: [], pages: 390, at: old, updatedAt: old });
+      await until(p, 'my want item', () => window.A.V.shelfItems(window.A.S.me).some((x) => x.id === 'myWant'), null, 15000);
+      await p.evaluate(() => window.A.V.saveShelfItem('myWant', { status: 'read', finished: new Date().toISOString().slice(0, 7) }));
+      await until(p, 'readAt stamped', () => !!((window.A.S.shelf.get(window.A.S.me).items || {}).myWant || {}).readAt, null, 10000);
+      await goNews();
+      let c = await libCards(me);
+      assert(c.length === 1 && c[0].l1 === 'اتقرا: «ساق البامبو»' && !c[0].tiles.length, 'after the move: ' + JSON.stringify(c));
+      await p.evaluate(() => window.A.V.saveShelfItem('myWant', { rating: 4, review: 'رواية عن الهوية\nوالسطر التاني' }));
+      await until(p, 'rateAt stamped', () => !!((window.A.S.shelf.get(window.A.S.me).items || {}).myWant || {}).rateAt, null, 10000);
+      await goNews();
+      c = await libCards(me);
+      assert(c.length === 1 && c[0].l1 === 'تقييم: «ساق البامبو»' && c[0].tiles.length === 1 && c[0].tiles[0].st === 4 && c[0].tiles[0].t === 'رواية عن الهوية', 'after rating: ' + JSON.stringify(c));
+      return c[0].l1;
+    });
+
+    await step('B14-2: a friend\'s day: two ratings in one card; a circle book past my reach is locked; a book read alone is never named', async () => {
+      const now = new Date().toISOString();
+      const old = new Date(Date.now() - 20 * 864e5).toISOString();
+      await shelfRow(mate, 'mtShelf', { title: 'عزازيل', author: 'يوسف زيدان', status: 'read', rating: 3, review: 'لغة حلوة بس طويلة', finished: '2026-01', tags: [], pages: 380, at: old, updatedAt: now, rateAt: now });
+      // her review of bkC (a circle book I am still at the start of), rated today (she finished it three days ago)
+      const t1 = new Date(Date.now() - 3 * 864e5).toISOString();
+      await shelfRow(mate, 'rvMateC', { title: 'مدن الملح', author: 'مؤلف', status: 'read', rating: 2, review: 'السر في آخر فصل: البطل يموت', finished: t1.slice(0, 7), pages: 60, together: 'bkC', tags: [], at: t1, updatedAt: now, rateAt: now });
+      await until(p, 'her items', (u) => window.A.V.shelfItems(u).some((x) => x.id === 'mtShelf') && !!(window.A.V.shelfItems(u).find((x) => x.id === 'rvMateC') || {}).rateAt, mate, 15000);
+      await goNews();
+      const c = await libCards(mate);
+      assert(c.length === 1, 'cards: ' + JSON.stringify(c));
+      assert(c[0].l1 === 'تقييمات: «عزازيل»، «مدن الملح»' || c[0].l1 === 'تقييمات: «مدن الملح»، «عزازيل»', 'line: ' + c[0].l1);
+      const open = c[0].tiles.find((t) => !t.lock), locked = c[0].tiles.find((t) => t.lock);
+      assert(open && open.st === 3 && open.t === 'لغة حلوة بس طويلة', 'open tile: ' + JSON.stringify(c[0].tiles));
+      assert(locked && locked.st === 0 && /من غير حرق/.test(locked.t) && !c[0].all.includes('البطل يموت'), 'locked tile: ' + JSON.stringify(c[0].tiles));
+      // a private book of hers put on her shelf (`pv`): «🔒 كتاب لوحده», never its title or words
+      await shelfRow(mate, 'mtPv', { title: 'مذكراتي السرية', author: 'س', status: 'read', rating: 5, review: 'كلام عن الكتاب', finished: '2026-12', tags: [], pages: 100, at: now, updatedAt: now, rateAt: now, pv: 1 });
+      await until(p, 'the pv item', (u) => window.A.V.shelfItems(u).some((x) => x.title === 'مذكراتي السرية'), mate, 15000);
+      await goNews();
+      const c2 = await libCards(mate);
+      const all = await p.textContent('#news-list');
+      assert(c2.length === 1 && c2[0].l1.includes('🔒 كتاب لوحده') && !all.includes('مذكراتي السرية') && !all.includes('كلام عن الكتاب'), 'pv: ' + JSON.stringify(c2));
+      // the kind chip «المكتبة» keeps these cards only
+      const chip = await p.$('.feed-k [data-k="lib"]');
+      assert(chip, 'no «المكتبة» chip');
+      await chip.evaluate((e) => e.click());
+      await T(300);
+      const kinds = await p.evaluate(() => [...document.querySelectorAll('#news-list .ev .ev-l1, #news-list .ncard')].map((e) => e.textContent.trim().split(':')[0]));
+      assert(kinds.length >= 2 && kinds.every((k) => /^(تقييم|تقييمات|اتقرا|في المكتبة)$/.test(k)), 'filtered: ' + kinds);
+      await p.evaluate(() => window.A.V.actions['news-k']({ dataset: { k: '' } }));
+      return c[0].l1;
+    });
+
+    await step('B14-2: nothing in «الجديد ليك» from a rating (the news only)', async () => {
+      const inbox = await p.evaluate(() => (window.A.V.inboxItems ? window.A.V.inboxItems() : []).map((x) => x.kind));
+      assert(!inbox.some((k) => /lib|rate|shelf/.test(String(k))), 'inbox: ' + inbox);
+      return 'inbox kinds: ' + (inbox.join(' ') || 'none');
+    });
+
     await step('No page errors', async () => {
       const errs = (p.__errors || []).filter((e) => !/favicon|fonts\.g|404 \(Not Found\)/.test(e));
       assert(!errs.length, errs.slice(0, 3).join('\n'));

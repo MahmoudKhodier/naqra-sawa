@@ -5,3 +5,8 @@
 .qn-rev:active { transform: translateY(1px); box-shadow: none; }
 .qn-rev .stars { flex: none; font-size: 14px; }
 .qn-rev .qn-rev-t { flex: 1; min-width: 0; font-size: var(--fs-sm); line-height: 1.6; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* B14-2: a rating's tile in the news (B6-5's `.ev-rev`); a locked one (a review past my reach) says so with a lock */
+.ev .lib-rev.locked { color: var(--ink3); }
+.ev .lib-rev.locked .ic { flex: none; width: 16px; height: 16px; }
+.ev .lib-rev + .lib-rev { margin-top: 4px; }

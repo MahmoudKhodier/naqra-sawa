@@ -81,8 +81,51 @@
   const newsF = { q: '', k: '', u: '', n: 20 };
   /* The kind filter: the note kinds as on the book's notes and in the notebook (V.kindChips: same names, order,
      counts), then the news' own two: portions (finished portions and books, plan changes, days off) and books. */
-  const newsKindOf = (x) => (x.kind === 'hls' ? 'hl' : x.kind === 'note' ? (x.n.kind ? V.kindOf(x.n) : 'hl') : x.kind === 'ink' ? 'ink' : x.kind === 'pics' ? 'pic' : x.kind === 'shelf' || x.kind === 'newbook' ? 'books' : 'wird');
-  const newsExtra = () => [['ink', V.kindLabel('ink')], ...(A.Pics ? [['pic', V.kindLabel('pic')]] : []), ['wird', L('الأوراد', 'Portions', 'الأوراد')], ['books', L('كتب', 'Books')]];
+  const newsKindOf = (x) => (x.kind === 'hls' ? 'hl' : x.kind === 'note' ? (x.n.kind ? V.kindOf(x.n) : 'hl') : x.kind === 'ink' ? 'ink' : x.kind === 'pics' ? 'pic' : x.kind === 'shelf' || x.kind === 'newbook' ? 'books' : x.kind === 'lib' ? 'lib' : 'wird');
+  const newsExtra = () => [['ink', V.kindLabel('ink')], ...(A.Pics ? [['pic', V.kindLabel('pic')]] : []), ['wird', L('الأوراد', 'Portions', 'الأوراد')], ['books', L('كتب', 'Books')], ['lib', L('المكتبة', 'Shelves', 'المكتبة')]];
+  /* notes63 B14-2: one card per member and day when they rate a book (`rateAt`: its stars or words changed, written by
+     V.saveShelfItem) or move one into «قريته» (`readAt`), their own shelf books and the circle's alike. Left to the
+     cards that already say it: the day a read book was added («جديد في المكتبة»: the same hour as `at`), a circle
+     book's move («خلص الكتاب») and its rating on the day it was finished (that card carries the review, B6-5). A book
+     read alone (`pv`, V.shelvePrivate) is never named; someone else's review of a circle book past my reach is locked. */
+  const hourOf = (t) => String(t || '').slice(0, 13);
+  function libItems() {
+    const out = [];
+    for (const sh of S.shelf.values()) {
+      const u = sh.id;
+      const byDay = new Map();
+      for (const [id, it] of Object.entries(sh.items || {})) {
+        if (!it || it.deleted) continue;
+        const circ = !!(it.together && S.books.has(it.together));
+        const evs = [];
+        // a book read alone has no «جديد في المكتبة» card (it would name it): its card is here, unnamed
+        if (it.pv && it.status === 'read' && (it.readAt || it.at)) evs.push(['read', it.readAt || it.at]);
+        else if (it.readAt && it.status === 'read' && !circ && hourOf(it.readAt) !== hourOf(it.at)) evs.push(['read', it.readAt]);
+        const rated = +it.rating > 0 || !!String(it.review || '').trim();
+        const added = !it.pv && it.status === 'read' && !it.together && hourOf(it.rateAt) === hourOf(it.at); // «جديد في المكتبة» has it
+        const finDay = circ && (D.prog(it.together, u) || {}).finished;
+        if (it.rateAt && rated && !added && !(finDay && U.dkey(new Date(finDay)) === U.dkey(new Date(it.rateAt)))) evs.push(['rate', it.rateAt]);
+        for (const [k, t] of evs) {
+          const d = new Date(t);
+          if (isNaN(d.getTime())) continue;
+          const dk = U.dkey(d);
+          if (!byDay.has(dk)) byDay.set(dk, new Map());
+          const m = byDay.get(dk);
+          const e = m.get(id) || { id, it, circ, t: '', read: false, rate: false };
+          e[k] = true;
+          if (t > e.t) e.t = t;
+          m.set(id, e);
+        }
+      }
+      for (const m of byDay.values()) {
+        const list = [...m.values()].sort((a, b) => b.t.localeCompare(a.t));
+        out.push({ t: list[0].t, kind: 'lib', u, list });
+      }
+    }
+    return out;
+  }
+  const libTitle = (e) => (e.it.pv ? L('كتاب لوحده', 'A book read alone', 'كتاب منفرد') : e.it.title || '');
+  const libLock = (u, e) => e.circ && V.reviewSpoils && V.reviewSpoils(u, e.it.together);
   /* «قلم» pages shared with the circle (col 'ink', S.ink; mine too): one card per person, book and day, its pages
      folded; pages past my reach («من غير حرق») fold only with each other, so a card is all open or all locked. */
   const inkSpoils = (d) => !!(V.isSpoiler && V.isSpoiler({ by: d.by, b: d.b, page: +d.page }));
@@ -118,13 +161,14 @@
     for (const sh of S.shelf.values()) {
       const groups = new Map();
       for (const it of Object.values(sh.items || {})) {
-        if (!it || it.status !== 'read' || it.together || !it.at) continue;
+        if (!it || it.status !== 'read' || it.together || !it.at || it.pv) continue; // B14-2: a book read alone isn't named
         const k = String(it.at).slice(0, 13);
         if (!groups.has(k)) groups.set(k, []);
         groups.get(k).push(it);
       }
       for (const list of groups.values()) items.push({ t: list[0].at, kind: 'shelf', u: sh.id, list });
     }
+    items.push(...libItems()); // B14-2
     for (const b of S.books.values()) if (b.addedAt) items.push({ t: b.addedAt, kind: 'newbook', u: b.addedBy, b });
     if (A.Off) for (const o of A.Off.items()) items.push({ t: o.at, kind: 'off', u: o.by, o });
     items.push(...inkItems());
@@ -152,6 +196,7 @@
     if (x.kind === 'note') parts.push(V.isSpoiler && V.isSpoiler(x.n) ? '' : x.n.text || '', (D.book(x.n.b) || {}).title || '');
     else if (x.kind === 'hls') parts.push(...x.list.map((n) => (V.isSpoiler && V.isSpoiler(n) ? '' : n.text || '')), (D.book(x.list[0].b) || {}).title || '');
     else if (x.kind === 'shelf') parts.push(...x.list.map((it) => `${it.title || ''} ${it.author || ''}`));
+    else if (x.kind === 'lib') parts.push(...x.list.map((e) => (e.it.pv ? libTitle(e) : `${e.it.title || ''} ${e.it.author || ''} ${libLock(x.u, e) ? '' : e.it.review || ''}`)));
     else if (x.kind === 'ink') parts.push(V.kindLabel('ink'), x.lock || !A.InkX ? '' : x.list.map((d) => A.InkX.words(d)).join(' '), (D.book(x.b) || {}).title || '');
     else if (x.kind === 'pics') parts.push(A.Pics.newsText(x));
     else if (x.kind === 'sess') parts.push(A.Sess.newsWhat(x), (S.books.get(x.s.b) || {}).title || '', x.s.note || '');
@@ -338,6 +383,11 @@
     return `<button type="button" class="ev-rev" data-act="rev-go" data-b="${esc(x.b.id)}" aria-label="${L('آراء الحلقة', 'The circle’s reviews', 'آراء الحلقة')}">${+it.rating > 0 ? V.stars(+it.rating) : ''}${line ? `<span class="ev-rv-t" dir="auto">${esc(line)}</span>` : ''}</button>`;
   }
   V.actions['rev-go'] = (a) => V.go('book-' + a.dataset.b, { revs: 1 });
+  // B14-2: a shelf book's review in the news opens that member's item (as their shelf does)
+  V.actions['lib-open'] = (a) => {
+    const it = V.shelfItems ? V.shelfItems(a.dataset.u).find((x) => x.id === a.dataset.id) : null;
+    if (it) V.shelfDetail(a.dataset.u, it);
+  };
   // the book's page opened with `revs`: «آراء الحلقة» scrolled into view once V.go has put the page at its top
   V.after = V.after || [];
   V.after.push(() => {
@@ -385,6 +435,28 @@
       const list = `${names}${more > 0 ? L(` و${L.num(more)} كمان`, ` and ${more} more`, ` و${L.num(more)} غيرها`) : ''}${x.list.length === 1 && x.list[0].rating ? ' ' + V.stars(x.list[0].rating) : ''}`;
       what = x.list.length === 1 ? L(`جديد في المكتبة: ${list}`, `New on the shelf: ${list}`, `جديد في المكتبة: ${list}`) : L(`${L.count(x.list.length, 'book')} في المكتبة: ${list}`, `${x.list.length} books on the shelf: ${list}`, `${L.count(x.list.length, 'book', 'nom')} في المكتبة: ${list}`);
       ic = 'shelf';
+    } else if (x.kind === 'lib') {
+      /* B14-2: a noun first, never a verb about the member: «تقييم: «…»» / «تقييمات: …», «اتقرا: «…»» (the book was
+         read), «في المكتبة: …» when a day has both; the stars and the first line of the words under it, a tile each */
+      const nm = (e) => (e.it.pv ? `🔒 ${esc(libTitle(e))}` : `<bdi>«${esc(e.it.title)}»</bdi>`);
+      const names = x.list.slice(0, 3).map(nm).join(L('، ', ', '));
+      const more = x.list.length - 3;
+      const list = `${names}${more > 0 ? L(` و${L.num(more)} كمان`, ` and ${more} more`, ` و${L.num(more)} غيرها`) : ''}`;
+      const nRate = x.list.filter((e) => e.rate).length;
+      what = nRate === x.list.length
+        ? (nRate === 1 ? L(`تقييم: ${list}`, `Rated: ${list}`, `تقييم: ${list}`) : L(`تقييمات: ${list}`, `Rated: ${list}`, `تقييمات: ${list}`))
+        : !nRate ? L(`اتقرا: ${list}`, `Read: ${list}`, `قُرئ: ${list}`) : L(`في المكتبة: ${list}`, `On the shelf: ${list}`, `في المكتبة: ${list}`);
+      rev = x.list.filter((e) => e.rate).slice(0, 3).map((e) => {
+        const words = e.it.pv ? '' : String(e.it.review || '').trim().split('\n')[0];
+        const stars = +e.it.rating > 0 ? V.stars(+e.it.rating) : '';
+        if (libLock(x.u, e)) return `<button type="button" class="ev-rev lib-rev locked" data-act="rev-go" data-b="${esc(e.it.together)}" aria-label="${esc(L(`رأي في «${e.it.title}»`, `A review of “${e.it.title}”`, `رأي في «${e.it.title}»`))}">${icon('lock')}<span class="ev-rv-t">${L('مستنياك لما تخلّصه — من غير حرق 👀', 'Waiting for you to finish it — no spoilers 👀', 'بانتظارك حين تنهيه — بلا حرق 👀')}</span></button>`;
+        const label = e.it.pv ? libTitle(e) : e.it.title;
+        return e.circ
+          ? `<button type="button" class="ev-rev lib-rev" data-act="rev-go" data-b="${esc(e.it.together)}" aria-label="${esc(label)}">${stars}${words ? `<span class="ev-rv-t" dir="auto">${esc(words)}</span>` : ''}</button>`
+          : `<button type="button" class="ev-rev lib-rev" data-act="lib-open" data-u="${esc(x.u)}" data-id="${esc(e.id)}" aria-label="${esc(label)}">${stars}${words ? `<span class="ev-rv-t" dir="auto">${esc(words)}</span>` : ''}</button>`;
+      }).join('');
+      ic = 'star';
+      cls = 'gold';
     } else if (x.kind === 'off') {
       what = A.Off.text(x.o);
       ic = 'calendar';
