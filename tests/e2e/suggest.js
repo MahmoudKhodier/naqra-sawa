@@ -200,6 +200,7 @@ const tabCount = (p) => p.evaluate(() => { const b = document.querySelector('#na
       await d.waitForSelector('.menu-sheet .menu', { timeout: 5000 });
       const items = await d.textContent('.menu-sheet .menu');
       assert(!/عدّل الاقتراح/.test(items) && /امسح الاقتراح/.test(items), 'admin\'s ⋯ on someone else\'s: ' + items);
+      assert(!/نبدأ الكتاب ده/.test(items), 'B13-4: no «نبدأ الكتاب ده (ارفع الملف)» for a suggestion with its file: ' + items);
       await closeAll(d);
       await goBooks(b);
       await b.click('#props [data-act="prop-menu"]');

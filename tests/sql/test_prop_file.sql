@@ -202,3 +202,26 @@ select t.lives($$delete from storage.objects where bucket_id = 'books' and name 
 commit;
 begin; select t.login('D'); select t.lives($$select prop_files_stray(t.id('cPF'))$$, 'B13-3: an admin may list them too'); commit;
 begin; select t.login('E'); select t.throws($$select prop_files_stray(t.id('cPF'))$$, '42501', 'B13-3: a plain member may not'); commit;
+
+-- ---------------------------------------------------------------------
+-- B13-4: B1-8b's upload after acceptance only for a suggestion that came without its file
+-- ---------------------------------------------------------------------
+-- (the server can't tell which suggestion an upload is for: a member with any accepted suggestion without its file
+-- may upload; so pb2 — B's, accepted in B13-1's setup — gets its book first)
+begin;
+select t.login('B');
+select t.lives($$insert into storage.objects (bucket_id, name, owner, metadata) values ('books', t.v('cPF') || '/b2.pdf', t.id('B'), '{"size": 1000}')$$,
+               'B13-4: one accepted without a file: the suggester uploads it (B1-8b)');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cPF'), 'books', 'bk2',
+                 '{"title": "pb2", "addedBy": "%s", "proposal": "pb2", "parts": [{"id": "%s"}], "wirds": []}')$$, t.v('B'), t.v('cPF') || '/b2.pdf'),
+               'B13-4: … and adds its book');
+select t.lives($$select t.pfup('B', 'pb11', 'f.pdf', 1000)$$, 'B13-4: (setup) B uploads pb11''s file');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cPF'), 'proposals', 'pb11', t.pfdoc('B', 'pb11', 'f.pdf')::jsonb)$$, 'B13-4: (setup) B suggests pb11 with it');
+commit;
+begin; select t.login('D'); select t.lives(format($$select doc_merge(t.id('cPF'), 'proposals', 'pb11', '{"ok": {"by": "%s", "at": "x"}}')$$, t.v('D')), 'B13-4: (setup) pb11 accepted (an older app: only ok)'); commit;
+begin;
+select t.login('B');
+select t.throws($$insert into storage.objects (bucket_id, name, owner, metadata) values ('books', t.v('cPF') || '/b11.pdf', t.id('B'), '{"size": 1000}')$$,
+                '42501', 'B13-4: an accepted suggestion with its file opens no second upload');
+select t.lives(t.pfbook('bk11', 'B', 'pb11', t.pf('B', 'pb11', 'f.pdf')), 'B13-4: … it is published from its file');
+commit;

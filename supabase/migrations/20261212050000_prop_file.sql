@@ -304,3 +304,43 @@ end $$;
 
 revoke all on function public.prop_files_stray(uuid) from public, anon;
 grant execute on function public.prop_files_stray(uuid) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- B13-4: B1-8b's upload after acceptance only for a suggestion that has no file
+-- ---------------------------------------------------------------------
+-- A plain member uploads a circle book's file ('<circle>/<file>') only for their own accepted suggestion that came
+-- without one; one with its file is published from that file («اقبله», or «نزّله للحلقة»), never a second upload.
+-- Still through member_may_add_book, so taking B1-8b back (it then answers false) closes this too.
+create or replace function public.member_may_upload_book(p_circle uuid)
+returns boolean language plpgsql stable security definer set search_path = '' as $$
+begin
+  if (select auth.uid()) is null or not public.is_member(p_circle) then return false; end if;
+  return exists (select 1 from public.docs d
+                  where d.circle_id = p_circle and d.col = 'proposals' and not d.deleted
+                    and d.data ->> 'by' = (select auth.uid())::text
+                    and public.js_truthy(d.data -> 'ok') and not public.js_truthy(d.data -> 'no')
+                    and not public.js_truthy(d.data -> 'chosen') and not public.prop_has_file(d.data)
+                    and public.member_may_add_book(p_circle, d.id));
+end $$;
+
+-- re-created whole from 20261212000000_members_guard.sql: member_may_add_book(v_c, null) → member_may_upload_book(v_c)
+create or replace function public.books_can_upload(p_name text, p_meta jsonb)
+returns boolean language plpgsql stable security definer set search_path = '' as $$
+declare
+  f      text[] := string_to_array(p_name, '/');
+  v_c    uuid;
+  v_used bigint;
+  v_size bigint := case when p_meta ->> 'size' ~ '^[0-9]{1,18}$' then (p_meta ->> 'size')::bigint else 0 end;
+begin
+  if array_length(f, 1) <> 2 or not public.is_member_text(f[1]) then return false; end if;
+  v_c := f[1]::uuid;
+  if not (coalesce(public.member_role(v_c) in ('owner', 'admin'), false) or public.member_may_upload_book(v_c)) then
+    return false;
+  end if;
+  v_used := public.book_files_bytes(v_c);
+  return v_used < public.book_files_cap() and v_used + v_size <= public.book_files_cap();   -- refused once at the line
+end $$;
+
+revoke all on function public.member_may_upload_book(uuid) from public, anon, authenticated;
+revoke all on function public.books_can_upload(text, jsonb) from public, anon;
+grant execute on function public.books_can_upload(text, jsonb) to authenticated;

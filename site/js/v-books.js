@@ -955,6 +955,7 @@
   V.actions['prop-up'] = (a) => {
     const p = S.proposals.get(a.dataset.id);
     if (!p || !p.ok || p.chosen) return;
+    if (V.propHasFile(p)) return V.actions['prop-pub'](a); // notes63 B13-4: one with its file is published from it, never uploaded again
     if (!V.propUpOk(p)) return V.noRole();
     // B1-10: a suggestion made from my private book offers that same file, when it is on this phone
     V.addBook(Object.assign({ title: p.title, author: p.author, proposal: p.id }, p.by === S.me && p.my ? { my: p.my } : {}));
@@ -963,7 +964,8 @@
     const p = S.proposals.get(a.dataset.id);
     if (!p) return;
     const items = [];
-    if (S.canEdit || S.isOwner)
+    // notes63 B13-4: not for a suggestion that came with its file («اقبله» makes its book from that file)
+    if ((S.canEdit || S.isOwner) && !V.propHasFile(p))
       items.push({ ic: 'books', t: L('نبدأ الكتاب ده (ارفع الملف)', 'Start this book (upload the file)', 'ابدأ هذا الكتاب (ارفع الملف)'), fn: () => V.addBook({ title: p.title, author: p.author, proposal: p.id }) });
     // notes63 B1-5: only its author edits a suggestion (the server refuses anyone else, and the sheet closed before
     // saving, so an admin's edit was lost without a word); admins keep «امسح»
