@@ -725,6 +725,8 @@ const homeOn = async (p, id, cid) => {
       await a.click('.race.solo .rs-call');
       await a.waitForSelector('.sheet.cf-sheet .cf-row');
       const names = await a.$$eval('.cf-sheet .cf-row b', (x) => x.map((e) => e.textContent).sort());
+      // B12-12a: the help line is the message itself
+      assert(/^الرسالة: «تعالى نقرا/.test((await a.textContent('.cf-sheet .cf-help')).trim()), 'help line');
       assert(names.length === 2 && names.includes('سارة'), 'who: ' + names);
       await T(700); // the sheet's slide-in
       await pic(a, '9e-call-sheet');
