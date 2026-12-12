@@ -1196,7 +1196,8 @@
     }
     if (files.length) await P.pics.remove(files.map((f) => f.name));
     const bytes = files.reduce((s, f) => s + (+f.size || 0), 0) + docs.reduce((s, d) => s + (+d.size || 0), 0);
-    return { n: files.length + docs.filter((d) => own(d.path)).length * 2, bytes };
+    const pf = V.propSweep ? await V.propSweep() : { n: 0, bytes: 0 }; // notes63 B13-3: suggestions' left-over files
+    return { n: files.length + docs.filter((d) => own(d.path)).length * 2 + pf.n, bytes: bytes + pf.bytes };
   };
   /* The circle details sheet (owner and admins): «صور الحلقة: …» and, for the owner, the sweep. */
   Pics.usageHtml = () =>
@@ -1226,6 +1227,7 @@
       const r = await Pics.sweep();
       U.toast(r.n ? L(`اتمسح ${L.count(r.n, 'file')} (${mb(r.bytes)} ميجا)`, `Deleted ${r.n} files (${mb(r.bytes)} MB)`, `حُذف ${L.count(r.n, 'file')} (${mb(r.bytes)} ميغابايت)`) : L('مفيش ملفات زيادة ✓', 'No stray files ✓', 'لا توجد ملفات زائدة ✓'));
       Pics.usageFill(a.closest('.sh-body') || document);
+      if (V.bookFilesFill) V.bookFilesFill(a.closest('.sh-body') || document);
     } catch (e) {
       if (e && e.code === 'stale') U.toast(L('استنى الحلقة تتحدّث الأول (محتاج إنترنت)، وجرّب تاني.', 'Wait for the circle to update first (needs the internet), then try again.', 'انتظر حتى تتحدّث الحلقة أولًا (يحتاج إلى الإنترنت)، ثم حاول مرة أخرى.'), 'warn');
       else delFail(e);

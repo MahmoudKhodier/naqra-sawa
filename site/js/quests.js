@@ -163,6 +163,10 @@
   const finishedLately = (x) => {
     const f = String(x.finished || '');
     const at = x.updatedAt || x.at;
+    // notes63 B9-2: a circle book I finished, shown with the circle's month: the day I finished it (my own item of it
+    // keeps the day it was added, often months before)
+    const pf = x.together && x.status === 'read' && (D.prog(x.together) || {}).finished;
+    if (pf && f.slice(0, 7) === U.isoKey(pf).slice(0, 7)) return daysAgo(pf, 30);
     if (f.length > 7) return daysAgo(f, 30);
     if (f.length === 7) return f >= U.addDays(U.today(), -30).slice(0, 7) && daysAgo(at, 30);
     return !f && daysAgo(at, 30);
@@ -417,7 +421,7 @@
     // a portion read before and only marked by itself today (V.autoDone's first pass) is not today's
     return !!p && !!p.done && Object.entries(p.done).some(([k, d]) => U.isoKey(d) === today() && G.autoOf(p, k) !== 'b');
   });
-  const cheeredToday = (u) => [...S.pokes.values()].some((p) => p.from === S.me && p.to === u && p.kind === 'cheer' && U.isoKey(p.at) === today());
+  const cheeredToday = (u) => [...S.pokes.values()].some((p) => p.from === S.me && p.to === u && p.kind === 'cheer' && p.why !== 'join' && U.isoKey(p.at) === today());
   /* The quests are about no one book (owner, 2026-12-06: all three came from the same book). Stored as before, so
      older apps still read them; here they say «خلّص ورد النهارده», «ظلّل أو اكتب ملاحظة النهارده», «علّق أو اتفاعل
      مع إضافة من صحابك», and anything in any book I read ticks them. A tap still goes somewhere: the book on Today's
@@ -582,7 +586,7 @@
         const it = shelfItemOf(x);
         o.ic = 'shelf';
         o.have = it && +it.rating > 0 ? 1 : 0;
-        o.text = it ? L(`قيّم «${esc(it.title)}» اللي خلّصته`, `Rate “${esc(it.title)}”, which you finished`, `قيّم «${esc(it.title)}» الذي أنهيته`) : L('قيّم كتاب خلّصته', 'Rate a book you finished', 'قيّم كتابًا أنهيته');
+        o.text = it ? L(`قيّم «⁨${esc(it.title)}⁩» اللي خلّصته`, `Rate “${esc(it.title)}”, which you finished`, `قيّم «⁨${esc(it.title)}⁩» الذي أنهيته`) : L('قيّم كتاب خلّصته', 'Rate a book you finished', 'قيّم كتابًا أنهيته');
         o.act = it ? { shelf: it.id } : null;
         break;
       }

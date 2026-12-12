@@ -123,8 +123,12 @@ const cards = (p) => p.$$eval('.qn-list .qn', (x) => x.length);
         };
         await D.mutate(`shelf/${S.me}`, () => ({ items }));
         await D.saveProg(b.id, () => ({ finished: U.nowIso() })); // finished with the circle: this month
+        // a removed book, made the way the app removes one: `gone/<id>` is written only for a live circle book of that
+        // id, with its stored portions (notes63 B1-3), then the book goes
         const goneId = D.newId();
+        await D.set(`books/${goneId}`, { title: 'كتاب قديم', author: '', pages: 10, addedBy: S.me, addedAt: U.nowIso() });
         await D.set(`gone/${goneId}`, { title: 'كتاب قديم', wirds: [], at: U.nowIso() });
+        await D.del(`books/${goneId}`);
         const note = (kind, page, text, i, bk = b.id) => D.set(`notes/${D.newId()}`, { b: bk, page, kind, text, rect: kind === 'take' ? null : { x: 0.1, y: 0.2, w: 0.6, h: 0.05 }, color: 'gold', by: S.me, at: iso(i), wid: '', likes: {}, replies: {} });
         await note('quote', 3, 'القراءة سفر بلا حقائب، ورفقة لا تخذلك.', 1);
         await note('note', 5, 'ملاحظة عن الفصل الأول', 2);

@@ -165,58 +165,105 @@
     });
 
   /* Cover field: preview + "photograph the cover" + remove. State lives in data-cover on the wrapper. */
-  // o.short (climb 52, «بيانات الكتاب»): «غيّر الغلاف» (the camera or a picture: the phone asks which)
+  // notes63 B7-3: a tap on the cover (or its button) asks «صوّر الغلاف / اختار من الصور» (B.pickCover): two hidden
+  // inputs, the camera's with `capture` and the gallery's without (one input with `capture="environment"` went straight
+  // to the camera on Android, so a picture from the gallery could never be the cover), as «المجلس»'s picture tray
+  // o.short (climb 52, «بيانات الكتاب»): «غيّر الغلاف»
   // and «شيل الغلاف» with a bin, red words and a red-tinted edge on a white fill, so «غيّر الغلاف» stays the stronger
   // one (notes-r6-11: the middle way between r4's red pill and r5's neutral ✕, which looked like the sheet's close)
   // o.chip (the shelf add form): the whole cover is «صورة الغلاف» (one label around the preview, shelf-r7-1; a 30px
   // chip on its corner was the only way in), a camera badge inside its lower corner says so; «شيل الغلاف» a ✕ chip
   // on its upper corner (each named for screen readers, a 44px touch area)
+  const coverInputs = '<input type="file" accept="image/*" capture="environment" hidden data-cf-file data-cf-cam><input type="file" accept="image/*" hidden data-cf-file data-cf-gal>';
+  B.pickCover = (w) =>
+    V.menu([
+      { ic: 'camera', cls: 'cf-pick-cam', t: L('صوّر الغلاف', 'Take a photo', 'صوّر الغلاف'), fn: () => w.querySelector('[data-cf-cam]').click() },
+      { ic: 'image', cls: 'cf-pick-gal', t: L('اختار من الصور', 'Choose from your photos', 'اختر من الصور'), fn: () => w.querySelector('[data-cf-gal]').click() },
+    ], L('غلاف الكتاب', 'Book cover', 'غلاف الكتاب'), 'cf-pick');
   B.coverField = (id, cover, title, o = {}) => o.chip ? `<div class="cover-field cf-chip" id="${id}" data-cover="${esc(cover || '')}">
-      <label class="cf-up" role="button" tabindex="0" aria-label="${L('صورة الغلاف', 'Cover photo', 'صورة الغلاف')}" title="${L('صورة الغلاف', 'Cover photo', 'صورة الغلاف')}"><span class="cf-prev">${V.coverOf({ cover, title: title || '' }, 'sm')}</span><span class="cf-cam" aria-hidden="true">${icon('camera')}</span><input type="file" accept="image/*" capture="environment" hidden data-cf-file></label>
+      <label class="cf-up" role="button" tabindex="0" aria-haspopup="menu" aria-label="${L('صورة الغلاف', 'Cover photo', 'صورة الغلاف')}" title="${L('صورة الغلاف', 'Cover photo', 'صورة الغلاف')}"><span class="cf-prev">${V.coverOf({ cover, title: title || '' }, 'sm')}</span><span class="cf-cam" aria-hidden="true">${icon('camera')}</span></label>${coverInputs}
       <button type="button" class="cf-x" data-cf-clear ${cover ? '' : 'hidden'} aria-label="${L('شيل الغلاف', 'Remove cover', 'احذف الغلاف')}" title="${L('شيل الغلاف', 'Remove cover', 'احذف الغلاف')}">${icon('close')}</button>
     </div>` : `<div class="cover-field" id="${id}" data-cover="${esc(cover || '')}">
       <span class="cf-prev">${V.coverOf({ cover, title: title || '' }, 'sm')}</span>
-      <div class="cf-acts${o.short ? ' row' : ''}"><label class="btn ghost sm">${icon('upload')}${o.short ? L('غيّر الغلاف', 'Change cover', 'غيّر الغلاف') : L('صورة الغلاف', 'Cover photo', 'صورة الغلاف')}<input type="file" accept="image/*" capture="environment" hidden data-cf-file></label>
+      <div class="cf-acts${o.short ? ' row' : ''}"><button type="button" class="btn ghost sm" data-cf-pick aria-haspopup="menu">${icon('upload')}${o.short ? L('غيّر الغلاف', 'Change cover', 'غيّر الغلاف') : L('صورة الغلاف', 'Cover photo', 'صورة الغلاف')}</button>
+${coverInputs}
       ${o.short ? `<button type="button" class="btn ghost sm cf-off" data-cf-clear ${cover ? '' : 'hidden'}>${icon('trash')}${L('شيل الغلاف', 'Remove cover', 'احذف الغلاف')}</button>` : `<button type="button" class="lnk sm" data-cf-clear ${cover ? '' : 'hidden'}>${L('شيل الغلاف', 'Remove cover', 'احذف الغلاف')}</button>`}</div>
     </div>`;
-  B.setCover = (root, id, cover, title) => {
+  // `own`: bindCover's own step; any other (a search result, a typed title) replaces an upload still running (B8-12)
+  B.setCover = (root, id, cover, title, own) => {
     const w = root.querySelector('#' + id);
     if (!w) return;
+    if (!own && w._cg != null) {
+      w._cg++;
+      w.classList.remove('busy');
+    }
     w.dataset.cover = cover || '';
     w.querySelector('.cf-prev').innerHTML = V.coverOf({ cover, title: title || '' }, 'sm');
     w.querySelector('[data-cf-clear]').hidden = !cover;
   };
+  /* notes63 B8-12: a picked photo is only a preview (its data URL never goes into `data-cover`, which is what the forms
+     save: a 60 KB data URL is past a shelf row's 32 KB and failed the whole save) until its upload lands; then the
+     uploaded link is the cover. A failed upload puts the old cover back. `.busy` while it uploads (the forms wait:
+     B.coverBusy). Each pick or «شيل الغلاف» starts a new generation (`w._cg`), so an upload that ends after it is
+     ignored. The input is emptied after reading, so the same file can be picked again. */
   B.bindCover = (root, id, getTitle) => {
     const w = root.querySelector('#' + id);
     if (!w) return;
+    w._cg = 0;
+    const preview = (src) => {
+      w.querySelector('.cf-prev').innerHTML = V.coverOf({ cover: src, title: getTitle() || '' }, 'sm');
+      w.querySelector('[data-cf-clear]').hidden = false;
+    };
     w.addEventListener('change', async (e) => {
       const f = e.target.closest('[data-cf-file]');
       if (!f || !f.files[0]) return;
+      const file = f.files[0];
+      f.value = '';
+      const gen = ++w._cg;
+      const old = w.dataset.cover || '';
+      // notes63 B9-8: busy from the pick, while the photo is still being shrunk (a save then waited for nothing and kept
+      // the old cover); cleared on every end of this generation (a newer one owns it)
+      w.classList.add('busy');
       try {
-        const { blob, dataUrl } = await B.coverFromFile(f.files[0]);
-        B.setCover(root, id, dataUrl, getTitle());
-        if (A.P && A.P.uploadCover) {
-          w.classList.add('busy');
-          const url = await A.P.uploadCover(blob);
-          B.setCover(root, id, url, getTitle());
+        const { blob, dataUrl } = await B.coverFromFile(file);
+        if (gen !== w._cg) return;
+        if (!(A.P && A.P.uploadCover)) {
           w.classList.remove('busy');
+          return B.setCover(root, id, dataUrl, getTitle(), true);
         }
-      } catch (er) {
+        preview(dataUrl);
+        const url = await A.P.uploadCover(blob);
+        if (gen !== w._cg) return;
         w.classList.remove('busy');
+        B.setCover(root, id, url, getTitle(), true);
+      } catch (er) {
+        if (gen !== w._cg) return;
+        w.classList.remove('busy');
+        B.setCover(root, id, old, getTitle(), true);
         U.toast(L('مقدرتش أرفع الصورة', "Couldn't upload the picture", 'تعذر رفع الصورة'), 'warn');
       }
     });
     w.addEventListener('click', (e) => {
-      if (e.target.closest('[data-cf-clear]')) B.setCover(root, id, '', getTitle());
+      if (e.target.closest('[data-cf-clear]')) B.setCover(root, id, '', getTitle()); // an upload still running is dropped
+      if (e.target.closest('.cf-up, [data-cf-pick]')) {
+        e.preventDefault();
+        B.pickCover(w);
+      }
     });
-    // the camera chip is a label with a button's role: Enter / Space open the picker too
+    // the cover is a label with a button's role: Enter / Space ask too
     w.addEventListener('keydown', (e) => {
       const up = (e.key === 'Enter' || e.key === ' ') && e.target.closest('.cf-up');
       if (!up) return;
       e.preventDefault();
-      up.querySelector('[data-cf-file]').click();
+      B.pickCover(w);
     });
   };
+  // B8-12: the cover is still uploading (a form waits for it, or says so)
+  B.coverBusy = (root, id) => {
+    const w = root.querySelector('#' + id);
+    return !!(w && w.classList.contains('busy'));
+  };
+  B.coverWaitMsg = () => L('استنى الغلاف يترفع الأول', 'Wait for the cover to upload', 'انتظر حتى يُرفع الغلاف');
   B.coverValue = (root, id) => {
     const w = root.querySelector('#' + id);
     return w ? w.dataset.cover || '' : '';

@@ -1,0 +1,47 @@
+/* Requests from members to the admins and «الورد تقيل؟» (asks.js; notes63 B2). Edged surfaces, pills and the lip stay
+   (the owner's taste); every button is a 44px target. */
+
+/* «الجديد ليك»: an open request is one card, its line on top and «وافق / مش دلوقتي» under it */
+.inbox li.ib-ask { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: var(--lip); overflow: hidden; }
+.inbox li.ib-ask.new { background: var(--lapis-s); border-color: color-mix(in srgb, var(--lapis) 30%, var(--line)); }
+.inbox li.ib-ask > button, .inbox li.ib-ask.new > button { border: 0; box-shadow: none; background: transparent; border-radius: 0; }
+.ask-acts { display: flex; gap: 8px; padding: 0 12px 12px; padding-inline-start: 58px; }
+.ask-acts .btn { flex: 1; min-height: 44px; justify-content: center; }
+.ask-st { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 999px; font-size: var(--fs-cap); font-weight: 700; white-space: nowrap; vertical-align: 1px; }
+.ask-st.yes { background: var(--jade-s); color: var(--jade-t); }
+.ask-st.no { background: var(--bg2); color: var(--ink2); border: 1px solid var(--line); }
+
+/* the request sheet */
+.ask-s .ask-f { display: flex; flex-direction: column; gap: 10px; }
+.ask-s .ask-f .lead { margin: 0; }
+.ask-s .ask-f h4 { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; }
+.ask-s .ask-f input[type="date"], .ask-s .ask-f input[type="number"] { width: 100%; min-height: 44px; }
+.ask-s .ask-f textarea { width: 100%; min-height: 64px; }
+.ask-s .ask-lb { font-weight: 600; font-size: var(--fs-sm); color: var(--ink2); }
+.ask-s .ask-rs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ask-s .ask-q { display: block; padding: 8px 12px; border: 1px solid var(--line); border-inline-start: 4px solid var(--gold); border-radius: 12px; background: var(--card2, var(--bg2)); color: var(--ink2); font-size: var(--fs-sm); quotes: none; overflow-wrap: anywhere; }
+/* B12-2: the note is open right behind the sheet: its words in one line here */
+.ask-s .ask-q { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ask-s .ask-wait { display: flex; align-items: center; gap: 6px; margin: 0; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line)); border-radius: 999px; background: var(--gold-s); color: var(--gold-t); font-size: var(--fs-sm); font-weight: 600; width: max-content; max-width: 100%; }
+.ask-s [data-ask-gone] { color: var(--rubric-t); }
+/* B12-1: who it goes to, one quiet line over the send button */
+.ask-s .ask-to { display: flex; align-items: center; gap: 6px; margin: 0; }
+.ask-s .ask-to .ic { flex: none; width: 14px; height: 14px; color: var(--ink3); }
+#off-date.ask-lit { outline: 3px solid color-mix(in srgb, var(--jade) 60%, transparent); outline-offset: 2px; }
+
+/* a non-planner's portion sheet, the read-only «أيام الإجازة»: the request buttons */
+.ask-ws { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.ask-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ask-ws .ask-row { margin-top: 0; }
+.ask-row .ask-btn { flex: 1 1 140px; min-height: 44px; justify-content: center; } /* B12-1: two short asks share a row */
+.ask-btn.asked { color: var(--gold-t); background: var(--gold-s); border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); }
+
+/* «الورد تقيل؟»: one row of three; the planner's counts under it */
+.pace { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-md, 16px); background: var(--card); box-shadow: var(--lip); }
+.pace-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.pace-h small { display: inline-flex; align-items: center; gap: 4px; color: var(--ink3); font-size: var(--fs-cap); }
+.pace-h small .ic { width: 13px; height: 13px; }
+.pace .pace-v { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pace-t { display: flex; align-items: center; gap: 6px; margin: 0; padding: 6px 10px; border-radius: 12px; background: var(--lapis-s); color: var(--lapis); font-size: var(--fs-sm); }
+.pace-t[hidden] { display: none; }
+.pace-t .ic { flex: none; width: 16px; height: 16px; }

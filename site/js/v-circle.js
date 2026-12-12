@@ -81,8 +81,51 @@
   const newsF = { q: '', k: '', u: '', n: 20 };
   /* The kind filter: the note kinds as on the book's notes and in the notebook (V.kindChips: same names, order,
      counts), then the news' own two: portions (finished portions and books, plan changes, days off) and books. */
-  const newsKindOf = (x) => (x.kind === 'hls' ? 'hl' : x.kind === 'note' ? (x.n.kind ? V.kindOf(x.n) : 'hl') : x.kind === 'ink' ? 'ink' : x.kind === 'pics' ? 'pic' : x.kind === 'shelf' || x.kind === 'newbook' ? 'books' : 'wird');
-  const newsExtra = () => [['ink', V.kindLabel('ink')], ...(A.Pics ? [['pic', V.kindLabel('pic')]] : []), ['wird', L('الأوراد', 'Portions', 'الأوراد')], ['books', L('كتب', 'Books')]];
+  const newsKindOf = (x) => (x.kind === 'hls' ? 'hl' : x.kind === 'note' ? (x.n.kind ? V.kindOf(x.n) : 'hl') : x.kind === 'ink' ? 'ink' : x.kind === 'pics' ? 'pic' : x.kind === 'newbook' ? 'books' : x.kind === 'lib' || x.kind === 'shelf' ? 'lib' : 'wird');
+  const newsExtra = () => [['ink', V.kindLabel('ink')], ...(A.Pics ? [['pic', V.kindLabel('pic')]] : []), ['wird', L('الأوراد', 'Portions', 'الأوراد')], ['books', L('كتب', 'Books')], ['lib', L('المكتبة', 'Shelves', 'المكتبة')]];
+  /* notes63 B14-2: one card per member and day when they rate a book (`rateAt`: its stars or words changed, written by
+     V.saveShelfItem) or move one into «قريته» (`readAt`), their own shelf books and the circle's alike. Left to the
+     cards that already say it: the day a read book was added («جديد في المكتبة»: the same hour as `at`), a circle
+     book's move («خلص الكتاب») and its rating on the day it was finished (that card carries the review, B6-5). A book
+     read alone (`pv`, V.shelvePrivate) is never named; someone else's review of a circle book past my reach is locked. */
+  const hourOf = (t) => String(t || '').slice(0, 13);
+  function libItems() {
+    const out = [];
+    for (const sh of S.shelf.values()) {
+      const u = sh.id;
+      const byDay = new Map();
+      for (const [id, it] of Object.entries(sh.items || {})) {
+        if (!it || it.deleted) continue;
+        const circ = !!(it.together && S.books.has(it.together));
+        const evs = [];
+        // a book read alone has no «جديد في المكتبة» card (it would name it): its card is here, unnamed
+        if (it.pv && it.status === 'read' && (it.readAt || it.at)) evs.push(['read', it.readAt || it.at]);
+        else if (it.readAt && it.status === 'read' && !circ && hourOf(it.readAt) !== hourOf(it.at)) evs.push(['read', it.readAt]);
+        const rated = +it.rating > 0 || !!String(it.review || '').trim();
+        const added = !it.pv && it.status === 'read' && !it.together && hourOf(it.rateAt) === hourOf(it.at); // «جديد في المكتبة» has it
+        const finDay = circ && (D.prog(it.together, u) || {}).finished;
+        if (it.rateAt && rated && !added && !(finDay && U.dkey(new Date(finDay)) === U.dkey(new Date(it.rateAt)))) evs.push(['rate', it.rateAt]);
+        for (const [k, t] of evs) {
+          const d = new Date(t);
+          if (isNaN(d.getTime())) continue;
+          const dk = U.dkey(d);
+          if (!byDay.has(dk)) byDay.set(dk, new Map());
+          const m = byDay.get(dk);
+          const e = m.get(id) || { id, it, circ, t: '', read: false, rate: false };
+          e[k] = true;
+          if (t > e.t) e.t = t;
+          m.set(id, e);
+        }
+      }
+      for (const m of byDay.values()) {
+        const list = [...m.values()].sort((a, b) => b.t.localeCompare(a.t));
+        out.push({ t: list[0].t, kind: 'lib', u, list });
+      }
+    }
+    return out;
+  }
+  const libTitle = (e) => (e.it.pv ? L('كتاب لوحده', 'A book read alone', 'كتاب منفرد') : e.it.title || '');
+  const libLock = (u, e) => e.circ && V.reviewSpoils && V.reviewSpoils(u, e.it.together);
   /* «قلم» pages shared with the circle (col 'ink', S.ink; mine too): one card per person, book and day, its pages
      folded; pages past my reach («من غير حرق») fold only with each other, so a card is all open or all locked. */
   const inkSpoils = (d) => !!(V.isSpoiler && V.isSpoiler({ by: d.by, b: d.b, page: +d.page }));
@@ -118,13 +161,14 @@
     for (const sh of S.shelf.values()) {
       const groups = new Map();
       for (const it of Object.values(sh.items || {})) {
-        if (!it || it.status !== 'read' || it.together || !it.at) continue;
+        if (!it || it.status !== 'read' || it.together || !it.at || it.pv) continue; // B14-2: a book read alone isn't named
         const k = String(it.at).slice(0, 13);
         if (!groups.has(k)) groups.set(k, []);
         groups.get(k).push(it);
       }
       for (const list of groups.values()) items.push({ t: list[0].at, kind: 'shelf', u: sh.id, list });
     }
+    items.push(...libItems()); // B14-2
     for (const b of S.books.values()) if (b.addedAt) items.push({ t: b.addedAt, kind: 'newbook', u: b.addedBy, b });
     if (A.Off) for (const o of A.Off.items()) items.push({ t: o.at, kind: 'off', u: o.by, o });
     items.push(...inkItems());
@@ -152,6 +196,7 @@
     if (x.kind === 'note') parts.push(V.isSpoiler && V.isSpoiler(x.n) ? '' : x.n.text || '', (D.book(x.n.b) || {}).title || '');
     else if (x.kind === 'hls') parts.push(...x.list.map((n) => (V.isSpoiler && V.isSpoiler(n) ? '' : n.text || '')), (D.book(x.list[0].b) || {}).title || '');
     else if (x.kind === 'shelf') parts.push(...x.list.map((it) => `${it.title || ''} ${it.author || ''}`));
+    else if (x.kind === 'lib') parts.push(...x.list.map((e) => (e.it.pv ? libTitle(e) : `${e.it.title || ''} ${e.it.author || ''} ${libLock(x.u, e) ? '' : e.it.review || ''}`)));
     else if (x.kind === 'ink') parts.push(V.kindLabel('ink'), x.lock || !A.InkX ? '' : x.list.map((d) => A.InkX.words(d)).join(' '), (D.book(x.b) || {}).title || '');
     else if (x.kind === 'pics') parts.push(A.Pics.newsText(x));
     else if (x.kind === 'sess') parts.push(A.Sess.newsWhat(x), (S.books.get(x.s.b) || {}).title || '', x.s.note || '');
@@ -328,6 +373,33 @@
     if (A.R.isOpen() && A.R.bookId() === b) A.R.goTo(page);
     else A.R.open(b, { page });
   };
+  /* notes63 B6-5: «خلّص الكتاب» carries that member's stars and the first line of their review of the book (their
+     together shelf item), when they wrote one; a tap opens the book's page at «آراء الحلقة» (`revs`, the V.after hook
+     below). Display only: nothing new is stored. */
+  function finRev(x) {
+    const it = V.shelfItems ? V.shelfItems(x.u).find((y) => y.together === x.b.id && !y.virtual && (+y.rating > 0 || String(y.review || '').trim())) : null;
+    if (!it) return '';
+    if (V.reviewSpoils && V.reviewSpoils(x.u, x.b.id)) return `<button type="button" class="ev-rev lib-rev locked" data-act="rev-go" data-b="${esc(x.b.id)}" aria-label="${L('آراء الحلقة', 'The circle’s reviews', 'آراء الحلقة')}">${icon('lock')}<span class="ev-rv-t">${L('مستنياك لما تخلّصه — من غير حرق 👀', 'Waiting for you to finish it — no spoilers 👀', 'بانتظارك حين تنهيه — بلا حرق 👀')}</span></button>`;
+    const line = String(it.review || '').trim().split('\n')[0];
+    return `<button type="button" class="ev-rev" data-act="rev-go" data-b="${esc(x.b.id)}" aria-label="${L('آراء الحلقة', 'The circle’s reviews', 'آراء الحلقة')}">${+it.rating > 0 ? V.stars(+it.rating) : ''}${line ? `<span class="ev-rv-t" dir="auto">${esc(line)}</span>` : ''}</button>`;
+  }
+  V.actions['rev-go'] = (a) => V.go('book-' + a.dataset.b, { revs: 1 });
+  // B14-2: a shelf book's review in the news opens that member's item (as their shelf does)
+  V.actions['lib-open'] = (a) => {
+    const it = V.shelfItems ? V.shelfItems(a.dataset.u).find((x) => x.id === a.dataset.id) : null;
+    if (it) V.shelfDetail(a.dataset.u, it);
+  };
+  // the book's page opened with `revs`: «آراء الحلقة» scrolled into view once V.go has put the page at its top
+  V.after = V.after || [];
+  V.after.push(() => {
+    const o = V.state.opts;
+    if (!o || !o.revs || !String(V.state.route || '').startsWith('book-')) return;
+    delete o.revs;
+    setTimeout(() => {
+      const c = document.getElementById('bp-revs');
+      if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }, 60);
+  });
   function newsItem(x) {
     if (x.kind === 'note') return V.noteCard(x.n, { showBook: V.newsShowsBook(x.n.b), meta: 'news' });
     if (x.kind === 'ink') return inkCard(x);
@@ -345,7 +417,7 @@
     /* line 1: the news itself (ink, bold; a title whole, in FSI/PDI); line 2: who and when, as on the note cards
        (the name bold, the time grey; no bullets, no gendered verb about the member) (climb 52) */
     const t = (b) => `<bdi>${esc(b.title)}</bdi>`;
-    let what = '', extra = '', ic = 'sparkle', cls = '';
+    let what = '', extra = '', ic = 'sparkle', cls = '', rev = '';
     if (x.kind === 'wird') {
       const first = G.firstFinisher(x.b.id, x.w.id) === x.u;
       // the ✓ is the badge on the face; what the portion covered is in its sheet; its book (several read) the cover
@@ -357,12 +429,37 @@
       what = L(`خلص الكتاب: ${t(x.b)}`, `Finished: ${t(x.b)}`, `اكتمل الكتاب: ${t(x.b)}`);
       ic = 'trophy';
       cls = 'gold';
+      rev = finRev(x);
     } else if (x.kind === 'shelf') {
       const names = x.list.slice(0, 3).map((it) => `<bdi>«${esc(it.title)}»</bdi>`).join(L('، ', ', '));
       const more = x.list.length - 3;
       const list = `${names}${more > 0 ? L(` و${L.num(more)} كمان`, ` and ${more} more`, ` و${L.num(more)} غيرها`) : ''}${x.list.length === 1 && x.list[0].rating ? ' ' + V.stars(x.list[0].rating) : ''}`;
       what = x.list.length === 1 ? L(`جديد في المكتبة: ${list}`, `New on the shelf: ${list}`, `جديد في المكتبة: ${list}`) : L(`${L.count(x.list.length, 'book')} في المكتبة: ${list}`, `${x.list.length} books on the shelf: ${list}`, `${L.count(x.list.length, 'book', 'nom')} في المكتبة: ${list}`);
       ic = 'shelf';
+    } else if (x.kind === 'lib') {
+      /* B14-2: a noun first, never a verb about the member: «تقييم: «…»» / «تقييمات: …», «اتقرا: «…»» (the book was
+         read), «في المكتبة: …» when a day has both; the stars and the first line of the words under it, a tile each */
+      const nm = (e) => (e.it.pv ? `🔒 ${esc(libTitle(e))}` : `<bdi>«${esc(e.it.title)}»</bdi>`);
+      const names = x.list.slice(0, 3).map(nm).join(L('، ', ', '));
+      const more = x.list.length - 3;
+      const list = `${names}${more > 0 ? L(` و${L.num(more)} كمان`, ` and ${more} more`, ` و${L.num(more)} غيرها`) : ''}`;
+      const nRate = x.list.filter((e) => e.rate).length;
+      what = nRate === x.list.length
+        ? (nRate === 1 ? L(`تقييم: ${list}`, `Rated: ${list}`, `تقييم: ${list}`) : L(`تقييمات: ${list}`, `Rated: ${list}`, `تقييمات: ${list}`))
+        : !nRate ? L(`اتقرا: ${list}`, `Read: ${list}`, `قُرئ: ${list}`) : L(`في المكتبة: ${list}`, `On the shelf: ${list}`, `في المكتبة: ${list}`);
+      rev = x.list.filter((e) => e.rate).slice(0, 3).map((e) => {
+        const words = e.it.pv ? '' : String(e.it.review || '').trim().split('\n')[0];
+        const stars = +e.it.rating > 0 ? V.stars(+e.it.rating) : '';
+        if (libLock(x.u, e)) return `<button type="button" class="ev-rev lib-rev locked" data-act="rev-go" data-b="${esc(e.it.together)}" aria-label="${esc(L(`رأي في «${e.it.title}»`, `A review of “${e.it.title}”`, `رأي في «${e.it.title}»`))}">${icon('lock')}<span class="ev-rv-t">${L('مستنياك لما تخلّصه — من غير حرق 👀', 'Waiting for you to finish it — no spoilers 👀', 'بانتظارك حين تنهيه — بلا حرق 👀')}</span></button>`;
+        const label = e.it.pv ? libTitle(e) : e.it.title;
+        if (!stars && !words) return '';
+        if (e.it.pv) return `<span class="ev-rev lib-rev" aria-label="${esc(label)}">${stars}</span>`;
+        return e.circ
+          ? `<button type="button" class="ev-rev lib-rev" data-act="rev-go" data-b="${esc(e.it.together)}" aria-label="${esc(label)}">${stars}${words ? `<span class="ev-rv-t" dir="auto">${esc(words)}</span>` : ''}</button>`
+          : `<button type="button" class="ev-rev lib-rev" data-act="lib-open" data-u="${esc(x.u)}" data-id="${esc(e.id)}" aria-label="${esc(label)}">${stars}${words ? `<span class="ev-rv-t" dir="auto">${esc(words)}</span>` : ''}</button>`;
+      }).join('');
+      ic = 'star';
+      cls = 'gold';
     } else if (x.kind === 'off') {
       what = A.Off.text(x.o);
       ic = 'calendar';
@@ -382,7 +479,7 @@
     }
     // «خلّص الورد / الكتاب»: reactions (the first one to a friend's also cheers them on)
     const evKey = x.kind === 'wird' ? `wird|${x.u}|${x.b.id}|${x.w.id}` : x.kind === 'book' ? `book|${x.u}|${x.b.id}` : '';
-    return `<div class="ev ${cls}"><span class="ev-av">${D.avatar(x.u, 'sm')}<i class="ev-b">${icon(ic)}</i></span><p><span class="ev-l1 ev-w" dir="auto">${what}</span><small class="ev-l2"><b data-act="member" data-uid="${esc(x.u || '')}">${esc(D.name(x.u))}</b><span>${L.ago(x.t)}</span>${extra}</small></p>${evKey && x.u && V.rxPill ? V.rxPill('ev', evKey, { cls: 'sm', keep: true }) : ''}</div>`;
+    return `<div class="ev ${cls}"><span class="ev-av">${D.avatar(x.u, 'sm')}<i class="ev-b">${icon(ic)}</i></span><p><span class="ev-l1 ev-w" dir="auto">${what}</span><small class="ev-l2"><b data-act="member" data-uid="${esc(x.u || '')}">${esc(D.name(x.u))}</b><span>${L.ago(x.t)}</span>${extra}</small>${rev}</p>${evKey && x.u && V.rxPill ? V.rxPill('ev', evKey, { cls: 'sm', keep: true }) : ''}</div>`;
   }
 
   function boardSeg(mode, online) {
@@ -417,7 +514,7 @@
           const s = G.of(u);
           const reading = D.readingNow().find((x) => x.uid === u);
           const b = reading && S.books.get(reading.b);
-          return `<li><button data-act="${V.memberMenu ? 'member-menu' : 'member'}" data-uid="${esc(u)}">${D.avatar(u, 'md')}${online.has(u) ? '<i class="on-dot"></i>' : ''}<span><b>${esc(D.name(u))}${A.P && A.P.role && A.P.role(u) !== 'member' ? ` <i class="role-tag">${A.P.role(u) === 'owner' ? L('صاحب الحلقة', 'owner') : L('مشرف', 'admin')}</i>` : ''}</b>${memPills(s, reading)}</span>${icon('more')}</button></li>`;
+          return `<li><button data-act="${V.memberMenu ? 'member-menu' : 'member'}" data-uid="${esc(u)}">${D.avatar(u, 'md')}${online.has(u) ? '<i class="on-dot"></i>' : ''}${V.awayTag ? V.awayTag(u) : ''}<span><b>${esc(D.name(u))}${A.P && A.P.role && A.P.role(u) !== 'member' ? ` <i class="role-tag">${A.P.role(u) === 'owner' ? L('صاحب الحلقة', 'owner') : L('مشرف', 'admin')}</i>` : ''}</b>${memPills(s, reading)}</span>${icon('more')}</button></li>`;
         })
         .join('')}</ul>
       <button class="btn full" data-act="invite">${icon('share')}${L('اعزم صحابك', 'Invite friends', 'ادعُ أصدقاءك')}</button>
@@ -541,9 +638,11 @@
           ${v ? `<button type="button" class="btn ghost sm ec-v-clear" data-v-clear>${icon('close')}${L('شيل الأوضة', 'Remove the room', 'أزل الغرفة')}</button>` : ''}
         </div>
         ${A.Pics ? A.Pics.usageHtml() : ''}
+        ${V.bookFilesHtml ? V.bookFilesHtml() : ''}
         <div class="row-btns foot"><button class="btn">${icon('check')}${L('احفظ', 'Save')}</button></div></form>`,
       onMount: (body, api) => {
         if (A.Pics) A.Pics.usageFill(body);
+        if (V.bookFilesFill) V.bookFilesFill(body);
         const err = body.querySelector('#ec-v-err');
         body.querySelector('#ec-vurl').addEventListener('input', () => (err.hidden = true));
         const clr = body.querySelector('[data-v-clear]');
@@ -618,11 +717,11 @@
         <div class="pf-t"><h1 dir="auto">${esc(D.name(uid))}</h1><p class="pf-title"><span>${esc(G.title(s.lv))}</span>${rk}${streak}</p>${xpBar}${lv}</div>
       </header>`;
       })()}
-      ${!mine && D.canWrite() ? (() => {
+      ${/* notes63 B8-16: «مكتبة ⁨…⁩» for a read-only member too (it only reads); the cheer needs writing */ !mine ? (() => {
         // a full-width row under the hero: the blue cheer, then «مكتبة سارة» (whose shelf it is, beside «مكتبتي» in the tab bar)
         // only the name shrinks («…») so «مكتبة» / "shelf" always shows
         const nm = `<bdi class="nm">${esc(D.name(uid))}</bdi>`;
-        return `<div class="pf-acts"><button class="btn" data-act="poke" data-to="${esc(uid)}" data-kind="cheer">${icon('clap')}${L('ابعت تشجيع', 'Cheer', 'أرسل تشجيعًا')}</button><button class="btn ghost" data-go="shelf" data-uid="${esc(uid)}">${icon('shelf')}<span class="pf-lb">${L(`مكتبة&nbsp;${nm}`, `${nm}’s&nbsp;shelf`, `مكتبة&nbsp;${nm}`)}</span></button></div>`;
+        return `<div class="pf-acts">${D.canWrite() ? `<button class="btn" data-act="poke" data-to="${esc(uid)}" data-kind="cheer">${icon('clap')}${L('ابعت تشجيع', 'Cheer', 'أرسل تشجيعًا')}</button>` : ''}<button class="btn ghost" data-go="shelf" data-uid="${esc(uid)}">${icon('shelf')}<span class="pf-lb">${L(`مكتبة&nbsp;${nm}`, `${nm}’s&nbsp;shelf`, `مكتبة&nbsp;${nm}`)}</span></button></div>`;
       })() : ''}
       <section class="stat-tiles n3">
         ${(() => {
@@ -705,7 +804,7 @@
   /* The longer help of a row, behind its small «؟» (the row itself keeps one line). */
   const SET_HELP = {
     // the circle details' «نضّف الملفات القديمة» (pics.js): its long wording lives here (climb 52)
-    sweep: () => [L('نضّف الملفات القديمة', 'Clean up old files', 'نظّف الملفات القديمة'), L('بيمسح الملفات اللي ملهاش صورة ولا رسالة في الحلقة، فيفضّي مكان.', 'Deletes the files no picture or message in the circle uses, to free up space.', 'يحذف الملفات التي لا تتبع صورة ولا رسالة في الحلقة، فيوفّر مساحة.')],
+    sweep: () => [L('نضّف الملفات القديمة', 'Clean up old files', 'نظّف الملفات القديمة'), L('بيمسح الملفات اللي مالهاش لازمة، فيفضّي مكان.', 'Deletes files nothing uses, to free up space.', 'يحذف الملفات التي لا حاجة لها، فيوفّر مساحة.')],
     hdon: () => [L('حط عناوين للفهرس', 'Add contents headings', 'إضافة عناوين للفهرس'), [L('ضيف عناوين من صفحة الكتاب لفهرس الحلقة.', "Add headings on the book page for the circle's contents.", 'أضف عناوين من صفحة الكتاب لفهرس الحلقة.'), L('عناوين صحابك بتظهر حتى لو قفلتها.', "Your friends' headings show even if you turn this off.", 'عناوين أصدقائك تظهر حتى لو أغلقته.')]],
     nospoil: () => [L('من غير حرق', 'No spoilers', 'بلا حرق'), L('ملاحظات الحلقة على صفحات لسه ماوصلتهاش بتستخبى لحد ما توصلها. تقدر تفتح واحدة بإيدك.', "The circle's notes on pages you haven't reached stay hidden until you get there. You can still open one yourself.", 'تختفي ملاحظات الحلقة على الصفحات التي لم تصلها بعد حتى تبلغها. ويمكنك فتح إحداها بنفسك.')],
     rdfull: () => [L('اخفي شريط الساعة', 'Hide the clock bar', 'أخفِ شريط الساعة'), L('وقت القراية بس. اسحب من فوق تشوف الساعة.', 'Only while reading. Swipe down from the top to see the clock.', 'أثناء القراءة فقط. اسحب من الأعلى لترى الساعة.')],
@@ -783,7 +882,7 @@
       else if (has('[data-act="lang"], [data-l], [data-act="digits"], [data-pk="theme"], #set-hijri')) group = 'look';
       else if (has('#set-sound, #set-haptics, [id^="rem-"], [id^="set-rem"], [id^="set-inbox"], [data-act="notif-perm"], [data-act="remind-perm"], .rem-ios')) group = 'notifications';
       else if (has('#set-throws, [data-act="circle-menu"], [data-act="leave-circle"]')) { group = 'circle'; reading = false; }
-      else if (has('#set-goal-row, #set-streak-row, #set-nospoil, #set-hdon, #set-rdfocus')) group = 'reading';
+      else if (has('#set-goal-row, #set-streak-row, #set-nospoil, #set-hdon, #set-rdfocus, .set-pace')) group = 'reading';
       else if (has('[data-act="set-backup"]')) {
         // «ملاحظاتي»: two plain rows, a backup going out of the app (down) and notes coming into it (up); each
         // label names the thing (the import says what it takes on a quiet line under it), its button the act.
@@ -927,6 +1026,7 @@
     // each row is its name and its control; what it does sits behind «؟»
     return `<h3 class="set-h">${icon('book')}${L('القراءة', 'Reading')}</h3>
       ${V.goalSettings ? V.goalSettings() : ''}
+      ${V.awaySettings ? V.awaySettings() : ''}
       <div class="set-row"><span>${icon('lock')}${V.setName(L('من غير حرق', 'No spoilers', 'بلا حرق'), 'nospoil')}</span><label class="switch"><input type="checkbox" id="set-nospoil" ${V.noSpoil() ? 'checked' : ''}><i></i></label></div>
       <div class="set-row"><span>${icon('list')}${V.setName(L('حط عناوين للفهرس', 'Add contents headings', 'إضافة عناوين للفهرس'), 'hdon')}</span><label class="switch"><input type="checkbox" id="set-hdon" ${A.Hd && A.Hd.on() ? 'checked' : ''}><i></i></label></div>
       <div class="set-row"><span>${icon('clock')}${V.setName(L('اقترح قعدة تركيز', 'Suggest a focus session', 'اقترح جلسة تركيز'), 'focus')}</span><label class="switch"><input type="checkbox" id="set-rdfocus" ${R.focusAsk && R.focusAsk() ? 'checked' : ''}><i></i></label></div>

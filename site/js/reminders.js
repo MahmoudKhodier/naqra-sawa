@@ -21,6 +21,7 @@
     try {
       for (const b of A.S.books.values()) {
         if ((b.status || 'reading') !== 'reading' || !A.G.reads(b)) continue; // a book I don't read never nags
+        if (A.V && A.V.finishedBefore && A.V.finishedBefore(b)) continue; // notes63 B6-2: nor one I finished (gone from Today)
         const bh = A.G.behind(b);
         late += bh.late.length;
         pages += bh.pages;
@@ -45,6 +46,7 @@
     try {
       for (const b of A.S.books.values()) {
         if ((b.status || 'reading') !== 'reading' || A.D.isPrivate(b.id) || !G.reads(b)) continue;
+        if (A.V && A.V.finishedBefore && A.V.finishedBefore(b)) continue; // notes63 B6-2: finished, off Today
         const ws = G.wirds(b);
         if (!ws.length) continue;
         const w = G.myCurrent(b);

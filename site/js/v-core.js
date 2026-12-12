@@ -494,7 +494,7 @@
       `<a href="#${id}" class="nv${r === id ? ' on' : ''}" data-go="${id}" ${r === id ? 'aria-current="page"' : ''}>${icon(ic)}<span>${label}</span>${badge ? `<i class="nv-b">${L.num(Math.min(badge, 99))}</i>` : ''}</a>`;
     el.innerHTML = `<div class="brand">${V.star('', 'gold sm')}<b>${L('نقرأ سوا', 'Read Together')}</b></div>
       ${item('home', 'home', L('اليوم', 'Today'), pokes)}
-      ${item('books', 'bookOpen', L('كتبنا', 'Our books'))}
+      ${item('books', 'bookOpen', L('كتبنا', 'Our books'), V.propWaiting ? V.propWaiting() : 0)}
       ${item('circle', 'users', L('الحلقة', 'Circle'), unreadCircle)}
       ${item('shelf', 'shelf', L('مكتبتي', 'My shelf'))}
       ${item('settings', 'gear', L('إعدادات', 'Settings'), A.Upd && A.Upd.nag() ? 1 : 0)}`;
@@ -921,14 +921,15 @@
     refreshSheets();
     return shut;
   };
-  /* A tap on a tool my role no longer allows: say why instead of doing nothing. */
-  V.noRole = () =>
-    U.toast(
-      S.lostRole
-        ? L('مابقتش مشرف — التعديل ده لصاحب الحلقة والمشرفين', 'You’re no longer an admin — this is for the owner and admins', 'لم تعد مشرفًا — هذا التعديل لصاحب الحلقة والمشرفين')
-        : L('التعديل ده لصاحب الحلقة والمشرفين', 'This is for the owner and admins', 'هذا التعديل لصاحب الحلقة والمشرفين'),
-      'warn',
-    );
+  /* A tap on a tool my role no longer allows: say why instead of doing nothing. ask ({k, b, w, d}): a plan or
+     day-off tool, whose toast gains «اطلب» (asks.js) for a member who may ask for it. */
+  V.noRole = (ask) => {
+    const why = S.lostRole
+      ? L('مابقتش مشرف — التعديل ده لصاحب الحلقة والمشرفين', 'You’re no longer an admin — this is for the owner and admins', 'لم تعد مشرفًا — هذا التعديل لصاحب الحلقة والمشرفين')
+      : L('التعديل ده لصاحب الحلقة والمشرفين', 'This is for the owner and admins', 'هذا التعديل لصاحب الحلقة والمشرفين');
+    const btn = ask && A.Asks ? A.Asks.roleBtn(ask) : '';
+    U.toast(btn ? `<span>${why}</span>${btn}` : why, btn ? 'undo' : 'warn');
+  };
 
   // cls: an extra class on the sheet, for a menu with its own layout (the book's ⋯: `.bk-menu`)
   V.menu = (items, title, cls) => {
@@ -998,6 +999,7 @@
     const dis = new Set([...U.store.get('dismissed:' + S.me, []), ...((S.priv && S.priv.pokeX) || [])]);
     const week = U.addDays(U.today(), -7);
     const doneNow = (p) => {
+      if (p.kind === 'cheer' && p.why === 'join') return !S.books.has(p.b) || G.reads(S.books.get(p.b)); // notes63 B5-3
       const pr = p.kind === 'poke' && p.b && p.wid && D.prog(p.b);
       return !!(pr && pr.done && pr.done[p.wid]);
     };
@@ -1058,9 +1060,25 @@
       if (!ctx.quiet) U.toast(L('اتبعت النهارده خلاص 🙂', 'Already sent today 🙂', 'أرسلته اليوم بالفعل 🙂'));
       return false;
     }
+    // notes63 B4: a reminder to someone on a break or with reminders off isn't sent (the server refuses it too)
+    const off = kind === 'poke' && V.nudgeOff ? V.nudgeOff(to) : '';
+    if (off) {
+      if (!ctx.quiet) U.toast(V.nudgeOffText(to, off));
+      return false;
+    }
     const id = D.newId();
     // why: 'done' = a cheer for finishing the portion («بارك لـ…»); the receiver's line says so
-    await D.set(`pokes/${id}`, Object.assign({ to, from: S.me, kind, at: U.nowIso(), b: ctx.b || '', wid: ctx.wid || '' }, ctx.why === 'done' ? { why: 'done' } : {}));
+    try {
+      await D.set(`pokes/${id}`, Object.assign({ to, from: S.me, kind, at: U.nowIso(), b: ctx.b || '', wid: ctx.wid || '' }, ctx.why === 'done' ? { why: 'done' } : {}));
+    } catch (e) {
+      // the server's nudge limit (20261212030000_pokes_guard.sql): one a day, or reminders off / a break on another phone
+      if (!(e && e.code === 'refused')) throw e;
+      if (!ctx.quiet)
+        U.toast(/^nudge limit/.test(e.message || '')
+          ? L('اتبعت النهارده خلاص 🙂', 'Already sent today 🙂', 'أرسلته اليوم بالفعل 🙂')
+          : V.nudgeOffText ? V.nudgeOffText(to, /break/.test(e.message || '') ? 'away' : 'off') : L('مش عايز تذكير دلوقتي', "Doesn't want reminders right now", 'لا يريد تذكيرًا الآن'));
+      return false;
+    }
     if (A.Use) A.Use.hit('poke');
     U.chime('soft');
     if (ctx.quiet) return true;
@@ -2012,23 +2030,51 @@
     U.confetti(priv ? 1.2 : 1.6);
     U.chime('big');
     if (priv) return V.shelvePrivate(bookId, true);
+    V.rateTogether(bookId, { fin: true });
+  };
+  /* notes63 B6-4: the rating sheet of a circle book, split out of V.finishBook so the book's page can open it later
+     («قيّم الكتاب واكتب رأيك», «عدّل» on my review, reviews.js). `fin`: just finished (the title «خلّصت الكتاب!» and
+     the XP line; the confetti and the chime are V.finishBook's). Else «قيّم الكتاب», filled with my stars and words
+     when I have them; saving updates my together shelf item (never a second one) or makes it. */
+  V.rateTogether = (bookId, o = {}) => {
+    const book = S.books.get(bookId);
+    if (!book || !D.canWrite()) return;
+    // notes63 B8-1: my item for this book: linked to it (`together`), or (V.shelfItems shows it linked) the same title
+    // and author on my shelf, which this sheet takes over instead of adding a second one
+    // notes63 B9-1: or, when nothing is linked, my item with the same title and author (not one linked to another book
+    // here), so the sheet never adds a second item
+    const all = V.shelfItems ? V.shelfItems(S.me) : [];
+    const bk = A.Imp.key(book.title, book.author);
+    const mine = all.find((x) => x.together === bookId && !x.virtual) || all.find((x) => !x.virtual && (!x.together || !S.books.has(x.together)) && A.Imp.key(x.title, x.author) === bk) || null;
+    // B8-2: the month I finished it (`prog.finished`), not the month I rate it in (rating later is B6-4's way)
+    const month = U.isoKey((D.prog(bookId) || {}).finished || U.nowIso()).slice(0, 7);
+    const r0 = (mine && +mine.rating) || 0;
     V.sheet({
-      title: L('خلّصت الكتاب!', 'Book finished!', 'أنهيت الكتاب!'),
-      cls: 'celebrate',
-      html: `<div class="celeb">${V.cover(book, 'lg spin-in')}<h2 dir="auto">${esc(book.title)}</h2>
-        <div class="xp-lines"><span class="gold-t">${L('خاتم الكتاب', 'Book finisher')} <b>${L.xp(G.XP.book)}</b></span></div>
-        <p>${L('قيّم الكتاب واكتب رأيك — هيتحط في مكتبتك تحت «قريناه سوا»', "Rate it and add a review — it goes on your shelf under 'Read together'", 'قيّم الكتاب واكتب رأيك — سنضعه في مكتبتك تحت «قرأناه معًا»')}</p>
-        ${V.stars(0, true, 'fin-stars')}
-        <textarea id="fin-review" rows="3" dir="auto" maxlength="${U.MAX.review}" placeholder="${L('رأيك في سطرين (اختياري)', 'Your review (optional)')}"></textarea>
-        <div class="row-btns center"><button class="btn" data-save autofocus>${L('احفظ في مكتبتي', 'Save to my shelf')}</button></div></div>`,
+      title: o.fin ? L('خلّصت الكتاب!', 'Book finished!', 'أنهيت الكتاب!') : L('قيّم الكتاب', 'Rate the book', 'قيّم الكتاب'),
+      cls: o.fin ? 'celebrate' : 'celebrate rate-book',
+      html: `<div class="celeb">${V.cover(book, o.fin ? 'lg spin-in' : 'lg')}<h2 dir="auto">${esc(book.title)}</h2>
+        ${o.fin ? `<div class="xp-lines"><span class="gold-t">${L('خاتم الكتاب', 'Book finisher')} <b>${L.xp(G.XP.book)}</b></span></div>` : ''}
+        ${/* B12-6: the stars and the box say «rate and review»; where it goes, only when it isn't on my shelf yet */ o.fin || !mine ? `<p>${L('هيتحط في مكتبتك تحت «قريته»', "It goes on your shelf under 'Read'", 'سنضعه في مكتبتك تحت «قرأته»')}</p>` : ''}
+        ${V.stars(r0, true, 'fin-stars')}
+        <textarea id="fin-review" rows="3" dir="auto" maxlength="${U.MAX.review}" placeholder="${L('رأيك في سطرين (اختياري)', 'Your review (optional)')}">${esc((mine && mine.review) || '')}</textarea>
+        <div class="row-btns center"><button class="btn" data-save autofocus>${o.fin || !mine ? L('احفظ في مكتبتي', 'Save to my shelf') : L('احفظ', 'Save')}</button></div></div>`,
       onMount: (body, api) => {
         V.bindStars(body);
         body.addEventListener('click', async (e) => {
           if (!e.target.closest('[data-save]')) return;
           const rating = +body.querySelector('#fin-stars').dataset.v || 0;
           const review = body.querySelector('#fin-review').value.trim();
-          api.close();
-          await V.saveShelfItem(null, { title: book.title, author: book.author || '', status: 'read', rating, review, finished: U.today().slice(0, 7), pages: book.pages, together: bookId, tags: [] });
+          // B8-3: closes once saved; a failed save keeps the stars and the words
+          await V.sheetSave(e.target.closest('[data-save]'), api, async () => {
+            if (mine) {
+              // the stored item may be a manual «عايز أقرأه» / «بقرأه» of this book: it becomes the circle's, read
+              const st = ((S.shelf.get(S.me) || {}).items || {})[mine.id] || {};
+              const patch = { rating, review };
+              if (st.together !== bookId) patch.together = bookId;
+              if ((D.prog(bookId) || {}).finished && st.status !== 'read') Object.assign(patch, { status: 'read', finished: month });
+              await V.saveShelfItem(mine.id, patch);
+            } else await V.saveShelfItem(null, { title: book.title, author: book.author || '', status: 'read', rating, review, finished: month, pages: book.pages, together: bookId, tags: [] });
+          });
         });
       },
     });

@@ -369,7 +369,8 @@ const ranges = (p) => p.evaluate(() => [...window.A.S.books.values()][0].wirds.m
       await H.shot(b, 'plan-demoted');
       // a tool tapped from a stale screen says why, never nothing (it shows after the demotion's own toast)
       await b.evaluate((id) => { const x = document.createElement('button'); x.dataset.b = id; x.dataset.w = 'w4'; return window.A.V.actions['wird-extend'](x); }, bookId);
-      await until(b, 'why', () => /مابقتش مشرف — التعديل ده لصاحب الحلقة/.test((document.getElementById('toasts') || {}).textContent || ''), null, 12000);
+      // notes63 B2: the words sit in a <span> beside «اطلب», so the toast's sentences go on two lines (« — » → <br>)
+      await until(b, 'why', () => /مابقتش مشرف\s*(—\s*)?التعديل ده لصاحب الحلقة/.test((document.getElementById('toasts') || {}).textContent || ''), null, 12000);
       assert(!(await b.$('.sheet [data-yes]')), 'the extend confirm opened for a member');
       // the circle details check the role before opening
       await b.evaluate(() => window.A.V.actions['edit-circle']());

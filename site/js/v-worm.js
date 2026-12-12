@@ -124,11 +124,18 @@
     const dup = V.shelfItems(S.me).find((x) => bkey(x) === k);
     if (dup) {
       const st = V.SHELF_STATUS && V.SHELF_STATUS[dup.status];
-      U.toast(L(`«${esc(dup.title)}» موجود في مكتبتك${st ? ` (${esc(L(...st))})` : ''}`, `“<bdi>${esc(dup.title)}</bdi>” is already on your shelf${st ? ` (${esc(st[1])})` : ''}`, `«${esc(dup.title)}» موجود في مكتبتك${st ? ` (${esc(L(...st))})` : ''}`));
+      U.toast(L(`«⁨${esc(dup.title)}⁩» موجود في مكتبتك${st ? ` (${esc(L(...st))})` : ''}`, `“<bdi>${esc(dup.title)}</bdi>” is already on your shelf${st ? ` (${esc(st[1])})` : ''}`, `«⁨${esc(dup.title)}⁩» موجود في مكتبتك${st ? ` (${esc(L(...st))})` : ''}`));
+      return;
+    }
+    // notes63 B10-1: a circle book's cover can be a PDF's page as a data: URL (up to 90 KB; a shelf row takes 32 KB):
+    // only a link is copied. Marked as added once saved (a failed save's toast says why; the button stays)
+    try {
+      await V.saveShelfItem(null, { title: it.title, author: it.author || '', status: 'want', rating: 0, review: '', tags: it.tags || [], pages: +it.pages || 0, cover: it.cover && !/^data:/i.test(it.cover) ? it.cover : '', from: uid });
+    } catch (e) {
       return;
     }
     added.add(k);
-    await V.saveShelfItem(null, { title: it.title, author: it.author || '', status: 'want', rating: 0, review: '', tags: it.tags || [], pages: +it.pages || 0, cover: it.cover || '', from: uid });
+    V.render();
   };
 
   /* ---------- «اختارلي كتاب»: a random pick from my want list ---------- */
@@ -264,8 +271,10 @@
   /* Finish dates of a shelf item: 'YYYY', 'YYYY-MM' or 'YYYY-MM-DD' (books finished together). */
   const finishes = (it) => {
     const out = (it.reads || []).map((r) => r && r.finished).filter(Boolean).map(String);
-    if (it.virtual && it.at) out.push(U.isoKey(it.at));
-    else if (it.finished && it.status !== 'want' && it.status !== 'dnf') out.push(String(it.finished));
+    if (it.virtual) {
+      if (it.status === 'read' && it.at) out.push(U.isoKey(it.at)); // a circle book I read now ('rd-', B7-1) has no finish
+    }
+    else if (it.finished && it.status === 'read') out.push(String(it.finished)); // B8-6: a current finish only when read
     return out;
   };
   const inRange = (f, from, to) =>
@@ -300,7 +309,8 @@
     const list = [...done.values()];
     if (c.kind === 'tag') return list.filter((x) => (x.tags || []).includes(c.tag)).length;
     if (c.kind === 'list') return list.filter((x) => (x.lists || []).includes(c.list)).length;
-    return list.length;
+    // books: every finish, re-reads too (notes63 B8-11, one rule with «مكتبتي» and «أنا»)
+    return V.finishList ? V.finishList(uid, from, to, items).length : list.length;
   };
   const chList = (uid) => {
     const m = S.members.get(uid);
@@ -348,7 +358,7 @@
     if (!ctx.mine) {
       const act = live.filter((c) => c.from <= t);
       if (!act.length) return '';
-      return `<section class="card sect wm-card wm-ch" id="wm-ch"><header class="sec-h"><h2>${icon('target')}${L(`تحديات ${esc(D.name(ctx.uid))}`, `${esc(D.name(ctx.uid))}'s challenges`, `تحديات ${esc(D.name(ctx.uid))}`)}</h2></header><div class="wm-chs">${act.map((c) => chRow(ctx.uid, c, false)).join('')}</div></section>`;
+      return `<section class="card sect wm-card wm-ch" id="wm-ch"><header class="sec-h"><h2>${icon('target')}${L(`تحديات ⁨${esc(D.name(ctx.uid))}⁩`, `${esc(D.name(ctx.uid))}'s challenges`, `تحديات ⁨${esc(D.name(ctx.uid))}⁩`)}</h2></header><div class="wm-chs">${act.map((c) => chRow(ctx.uid, c, false)).join('')}</div></section>`;
     }
     const past = all.filter((c) => c.to < t).sort((a, b) => String(b.to).localeCompare(String(a.to)));
     const canW = D.canWrite();

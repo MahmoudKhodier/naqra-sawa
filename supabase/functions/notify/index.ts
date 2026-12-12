@@ -51,6 +51,8 @@ async function remind() {
     const prof = byUser.get(s.user_id) ?? {};
     const { day } = localNow(s.tz);
     if (prof.days && prof.days[day] > 0) continue; // already read today
+    const away = prof.away; // a personal break (notes63 B4-1): the daily reminder pauses
+    if (away && typeof away.from === "string" && typeof away.to === "string" && away.from <= day && day <= away.to) continue;
     const streakAtRisk = prof.lastActive && prof.lastActive !== day;
     await send(s, {
       title: t(s.lang, "وردك مستنيك 📖", "Your reading is waiting 📖", "وردك في انتظارك 📖"),
@@ -74,8 +76,16 @@ async function poke(body: { circle_id: string; from?: string; data: Record<strin
   const { data: prof } = await sb.from("profiles").select("data").eq("user_id", d.from).maybeSingle();
   const name = (prof?.data as Record<string, any>)?.nick || "";
   const { data: subs } = await sb.from("push_subscriptions").select("*").eq("user_id", d.to);
+  // «نادي حد من الحلقة» (notes63 B5-3): a cheer with why "join" names the book
+  let book = "";
+  if (d.kind === "cheer" && d.why === "join" && typeof d.b === "string" && d.b) {
+    const { data: bk } = await sb.from("docs").select("data").eq("circle_id", body.circle_id).eq("col", "books").eq("id", d.b).eq("deleted", false).maybeSingle();
+    book = String((bk?.data as Record<string, any>)?.title || "");
+  }
   for (const s of (subs ?? []) as Sub[]) {
-    await send(s, d.kind === "cheer"
+    await send(s, d.kind === "cheer" && d.why === "join"
+      ? { title: t(s.lang, `${name}: تعالى نقرا سوا 📖`, `${name}: come read with me 📖`, `${name}: تعالَ نقرأ معًا 📖`), body: book ? `«${book}»` : t(s.lang, "كتاب في الحلقة", "A book in the circle", "كتاب في الحلقة"), url: "./", tag: "join" }
+      : d.kind === "cheer"
       ? { title: t(s.lang, `تشجيع من ${name} 👏`, `${name} cheered you on 👏`, `تشجيع من ${name} 👏`), body: t(s.lang, "كمّل كده!", "Keep going!", "واصل على هذا النحو!"), url: "./", tag: "cheer" }
       : { title: t(s.lang, `تذكير من ${name} 👋`, `${name} nudged you 👋`, `تذكير من ${name} 👋`), body: t(s.lang, "الحلقة مستنياك تخلّص الورد.", "The circle is waiting for you to finish the portion.", "الحلقة في انتظارك لتُتمّ الورد."), url: "./", tag: "nudge" });
   }

@@ -67,7 +67,9 @@
       if (m >= 1 && m <= 12) months[m - 1]++;
       else noMonth++;
     };
-    for (const it of V.shelfItems(uid)) {
+    // notes63 B8-11: the same finishes as the year's challenge (V.finishList)
+    if (V.finishList) for (const f of V.finishList(uid, year + '-01-01', year + '-12-31')) add(f);
+    else for (const it of V.shelfItems(uid)) {
       if (it.status !== 'read') continue;
       add(it.finished);
       if (Array.isArray(it.reads)) for (const r of it.reads) r && add(r.finished);

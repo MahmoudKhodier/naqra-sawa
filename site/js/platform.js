@@ -37,8 +37,10 @@
   const err = (code, message) => Object.assign(new Error(message || code), { code });
   const mapErr = (e) => {
     if (!e) return err('unavailable');
-    if (e.code && /^(invalid_argument|unavailable|quota_exceeded|too_large|declined)$/.test(e.code)) return e;
+    if (e.code && /^(invalid_argument|unavailable|quota_exceeded|too_large|declined|refused)$/.test(e.code)) return e;
     const c = String(e.code || '');
+    // the nudge limit (20261212030000_pokes_guard.sql): the caller says why, in words (V.poke)
+    if (c === '42501' && /^nudge (refused|limit)/.test(e.message || '')) return err('refused', e.message);
     if (c === '23514' && /data_check/.test(e.message || '')) return err('too_large', e.message);
     if (c === '42501' || c === 'PGRST301' || c === '23514' || c === '22P02' || c === 'P0002' || c === '23503') return err('invalid_argument', e.message);
     if (c === '54000' || /too large|payload/i.test(e.message || '')) return err('invalid_argument', e.message);
@@ -1269,7 +1271,9 @@
       upload: async (blob, opts = {}) => {
         if (!(blob instanceof Blob) || !blob.size) throw err('invalid_request');
         if (blob.size > 50 * 1024 * 1024) throw err('too_large');
-        const id = `${C}/${(crypto.randomUUID ? crypto.randomUUID() : A.U.rid(24)).replace(/-/g, '')}.pdf`;
+        // notes63 B13-1: a suggestion's file goes in its own folder, `prop/<my uid>/<suggestion id>` (opts.dir)
+        const dir = typeof opts.dir === 'string' && /^prop\/[0-9a-f-]{36}\/[A-Za-z0-9_-]{1,64}$/.test(opts.dir) ? opts.dir + '/' : '';
+        const id = `${C}/${dir}${(crypto.randomUUID ? crypto.randomUUID() : A.U.rid(24)).replace(/-/g, '')}.pdf`;
         const { error } = await bucket.upload(id, blob, { contentType: opts.type || blob.type || 'application/pdf', upsert: false, cacheControl: '31536000' });
         if (error) {
           const m = String(error.message || '') + ' ' + String(error.statusCode || '');
@@ -1280,6 +1284,10 @@
         return { id, url: id, sizeBytes: blob.size, contentType: 'application/pdf' };
       },
       list: async () => {
+        // notes63 B1-2: the circle's book PDFs and their cap, as the server counts them (book_files_usage); a database
+        // without it: the older total and the project's whole storage
+        const r = await client.rpc('book_files_usage', { p_circle: C });
+        if (!r.error && r.data && r.data.max) return { assets: [], usage: { files: 0, bytes: +r.data.bytes || 0, maxFiles: 0, maxBytes: +r.data.max, cap: true } };
         const { data } = await client.rpc('circle_storage_bytes', { p_circle: C });
         return { assets: [], usage: { files: 0, bytes: +data || 0, maxFiles: 0, maxBytes: (cfg.storageLimitMB || 1024) * 1048576 } };
       },
@@ -1289,6 +1297,12 @@
         return { deleted: true };
       },
     });
+    // notes63 B13-3: suggestions' files nothing needs any more (owner and admins; the owner's sweep): [{name, size}]
+    P.propStray = async () => {
+      const { data, error } = await client.rpc('prop_files_stray', { p_circle: C });
+      if (error) throw rpcMissing(error) ? err('unavailable', error.message) : mapErr(error);
+      return Array.isArray(data) ? data : [];
+    };
     P.uploadCover = async (blob) => {
       const path = `${me}/${A.U.rid(16)}.jpg`;
       const covers = client.storage.from('covers');

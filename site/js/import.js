@@ -71,7 +71,8 @@
   };
   const monthOf = (d) => {
     const m = /(\d{4})[/-](\d{1,2})/.exec(String(d || ''));
-    return m ? `${m[1]}-${m[2].padStart(2, '0')}` : '';
+    if (!m) return /^\s*(\d{4})\s*$/.test(String(d || '')) ? String(d).trim() : '';
+    return `${m[1]}-${m[2].padStart(2, '0')}`;
   };
   const statusOf = (s) => {
     const v = String(s || '').trim().toLowerCase();
@@ -148,7 +149,8 @@
 
   /* Compare with what is already on my shelf: new books, books to complete (rating, review, date…), same. */
   Imp.plan = (items) => {
-    const mine = V.shelfItems(S.me);
+    // a circle book I read now ('rd-', notes63 B7-1) is not a book on my shelf yet: an earlier read of it still comes in
+    const mine = V.shelfItems(S.me).filter((x) => !(x.virtual && x.status === 'reading'));
     const byKey = new Map(mine.map((x) => [Imp.key(x.title, x.author), x]));
     const byGr = new Map(mine.filter((x) => x.grId).map((x) => [x.grId, x]));
     const seen = new Set();
@@ -163,7 +165,13 @@
         continue;
       }
       if (ex.virtual) {
-        out.same++;
+        // notes63 B8-10: a circle book I finished, never saved as an item ('tg-'): the file's stars and review make one
+        // real item for it (`together`, the finish month from my progress), as rating it in the app does
+        const vp = {};
+        if (it.rating) vp.rating = it.rating;
+        if (it.review) vp.review = it.review;
+        if (Object.keys(vp).length) out.fill.push({ id: ex.id, patch: vp, make: Object.assign({ title: ex.title, author: ex.author || '', status: 'read', together: ex.together, finished: ex.finished || '', pages: +ex.pages || 0, tags: [] }, it.grId ? { grId: it.grId } : {}) });
+        else out.same++;
         continue;
       }
       const patch = {};
@@ -174,6 +182,9 @@
       if (!ex.cover && it.cover) patch.cover = it.cover;
       if (!ex.grId && it.grId) patch.grId = it.grId;
       if (!(ex.lists && ex.lists.length) && it.lists && it.lists.length) patch.lists = it.lists;
+      // notes63 B9-2: my item shown as a circle book (B8-1: linked, read, the circle's month) is saved so, as rating it
+      // in the app does (a «عايز أقرأه» item stored with the file's stars stayed «عايز أقرأه» with no date)
+      if (Object.keys(patch).length && V.shelfLinkPatch) Object.assign(patch, V.shelfLinkPatch(ex.id), Object.assign({}, patch));
       if (Object.keys(patch).length) out.fill.push({ id: ex.id, patch });
       else out.same++;
     }
@@ -197,13 +208,20 @@
       const items = Object.assign({}, cur.items || {});
       for (const it of plan.add) items[D.newId()] = V.clean(Object.assign(prep(it), { at: t, updatedAt: t }));
       for (const f of plan.fill) {
-        if (!items[f.id]) continue;
+        if (!f.make && !items[f.id]) continue;
         const p = Object.assign({}, f.patch);
         if (p.review !== undefined) {
           if (withReviews) p.review = prep({ review: p.review }).review;
           else delete p.review;
         }
-        items[f.id] = Object.assign({}, items[f.id], p, { updatedAt: t });
+        if (f.make) {
+          // B8-10: a circle book finished in the app gets its one real item (not when only a review came and reviews stay out)
+          if (p.rating || p.review) items[D.newId()] = V.clean(Object.assign({}, f.make, p, { at: t, updatedAt: t }));
+          continue;
+        }
+        // notes63 B14-3: a review filled into a book already here counts from today (`revAt`), within the day's limit
+        const rv = G.isReview && G.isReview(p) && !G.isReview(items[f.id]) ? { revAt: t } : {};
+        items[f.id] = Object.assign({}, items[f.id], p, rv, { updatedAt: t });
       }
       return shelfBody(cur, { items });
     });
@@ -305,7 +323,7 @@
           <li>${L(`${L.count(plan.add.length, 'book')} جديد${rated ? ` • ${L.num(rated)} بتقييمك` : ''}`, `${plan.add.length} new books${rated ? ` • ${rated} with your rating` : ''}`, `جديد: ${L.count(plan.add.length, 'book', 'nom')}${rated ? ` • ${L.num(rated)} مع تقييمك` : ''}`)}</li>
           ${plan.fill.length ? `<li>${L(`${L.count(plan.fill.length, 'book')} موجود عندك — هنكمّل الناقص (تقييم، رأي، تاريخ…)`, `${plan.fill.length} already on your shelf — missing details will be filled in`, `لديك من قبل ${L.count(plan.fill.length, 'book', 'nom')} — سنكمل البيانات الناقصة (التقييم، الرأي، التاريخ…)`)}</li>` : ''}
           ${plan.same ? `<li class="muted">${L(`${L.count(plan.same, 'book')} موجود بالفعل زي ما هو`, `${plan.same} already there as they are`, `لا تغيير في ${L.count(plan.same, 'book')}`)}</li>` : ''}
-          ${others.length ? `<li class="muted">${L(`مش هنستورد رفوف تانية: ${others.map(([k, n]) => `${esc(k)} (${L.num(n)})`).join('، ')}`, `Not importing other shelves: ${others.map(([k, n]) => `${esc(k)} (${n})`).join(', ')}`, `لن نستورد الرفوف الأخرى: ${others.map(([k, n]) => `${esc(k)} (${L.num(n)})`).join('، ')}`)}</li>` : ''}
+          ${others.length ? `<li class="muted">${L(`مش هنستورد رفوف تانية: ${others.map(([k, n]) => `⁨${esc(k)}⁩ (${L.num(n)})`).join('، ')}`, `Not importing other shelves: ${others.map(([k, n]) => `${esc(k)} (${n})`).join(', ')}`, `لن نستورد الرفوف الأخرى: ${others.map(([k, n]) => `${esc(k)} (${L.num(n)})`).join('، ')}`)}</li>` : ''}
           ${xp ? `<li class="gold-t">${L.xp(xp)}</li>` : ''}
         </ul>
         ${plan.add.length ? `<div class="imp-list">${plan.add.slice(0, 6).map((x) => `<span>${V.coverOf(x, 'xs')}<b dir="auto">${esc(x.title)}</b></span>`).join('')}${plan.add.length > 6 ? `<small class="muted">${L(`و${L.num(plan.add.length - 6)} كمان…`, `and ${plan.add.length - 6} more…`, `و${L.num(plan.add.length - 6)} أخرى…`)}</small>` : ''}</div>` : ''}

@@ -47,6 +47,40 @@
      in the streak below, so every phone agrees; days before keep the old rule: the freeze was simply lost). */
   G.CHEST_V2 = '2026-12-04'; // the day it ships (never earlier: XP on past days must not change)
   G.BIG_CHEST_DAYS = 5; // days with all quests in one week (Saturday to Friday) for the big chest
+  /* notes63 B14-3: review XP. A review is words of 20+ characters on a shelf item. Until G.REVIEW_V2 each one gave
+     +5 XP on the day it was last saved (any status, any source: a Goodreads import brought hundreds). From that day a
+     review counts once per book (title + author: two copies of one book are one review) and at most G.REVIEW_DAY a day,
+     its day being when its words first became a review (`revAt`, written by V.saveShelfItem and the import) or else
+     when the book was added. A review whose day is before G.REVIEW_V2 keeps the old rule, so no XP already earned goes.
+     `entries` = [[id, item]] of one member's stored shelf; the result maps each item that earns to the day it earns on.
+     The same on every phone: it reads only the stored items. */
+  G.REVIEW_V2 = '2026-12-13'; // the day after it ships (2026-12-12; never earlier: XP shown before must not drop)
+  G.REVIEW_DAY = 3;
+  G.isReview = (it) => !!it && String(it.review || '').trim().length >= 20;
+  G.reviewXp = (entries) => {
+    const out = new Map();
+    const list = entries
+      .filter(([, it]) => G.isReview(it))
+      .map(([id, it]) => ({ id, it, d: U.isoKey(it.revAt || it.at) || '' }))
+      .sort((a, b) => a.d.localeCompare(b.d) || String(a.it.at || '').localeCompare(String(b.it.at || '')) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const seen = new Set(), perDay = new Map();
+    for (const x of list) {
+      const k = A.Imp ? A.Imp.key(x.it.title, x.it.author) : String(x.it.title || '');
+      if (!x.d || x.d < G.REVIEW_V2) {
+        // the old rule: every review, on the day it was last saved
+        const d0 = U.isoKey(x.it.updatedAt || x.it.at);
+        if (d0) out.set(x.id, d0);
+        seen.add(k);
+        continue;
+      }
+      const n = perDay.get(x.d) || 0;
+      if (seen.has(k) || n >= G.REVIEW_DAY) continue;
+      perDay.set(x.d, n + 1);
+      seen.add(k);
+      out.set(x.id, x.d);
+    }
+    return out;
+  };
 
   /* ---------- days off («يوم إجازة») ----------
      meta/circle.off = { dates: ['2026-11-10', …], weekly: [{ d: 5, from: '2026-11-03', to?: '…' }, …] }
@@ -129,8 +163,32 @@
     }
     return out;
   };
+  /* A personal break («أنا في إجازة», notes63 B4-1): `members/<uid>.away = {from, to, why?}` (the one now or coming,
+     or the last one, kept after it ends so the days stay judged as they were) and `awayLog = [{from, to}]` (earlier
+     ones, the last 60 days). Each is at most 14 days; at most 14 in any 30 (the app's check, away.js). */
+  const DAYK = /^\d{4}-\d\d-\d\d$/;
+  const spanOk = (x) => !!x && typeof x === 'object' && DAYK.test(x.from || '') && DAYK.test(x.to || '') && x.from <= x.to;
+  G.awaySpans = (uid = S.me) => {
+    const m = (S.members && S.members.get(uid)) || {};
+    return [m.away, ...(Array.isArray(m.awayLog) ? m.awayLog : [])].filter(spanOk).map((x) => ({ from: x.from, to: x.to }));
+  };
+  G.awayOn = (uid, d) => G.awaySpans(uid).some((x) => d >= x.from && d <= x.to);
+  // my break, when it is today or still to come ({from, to, why}), else null
+  G.awayOf = (uid = S.me) => {
+    const a = ((S.members && S.members.get(uid)) || {}).away;
+    return spanOk(a) && a.to >= U.today() ? a : null;
+  };
+  // the break I'm on today, else null
+  G.awayNow = (uid = S.me) => {
+    const a = G.awayOf(uid);
+    return a && a.from <= U.today() ? a : null;
+  };
   G.memberOffCfg = (uid = S.me) => {
     const base = G.offCfg();
+    // my break's days are days off for me: the streak waits, the reminders pause (B4-1)
+    for (const s of G.awaySpans(uid))
+      for (let d = s.from, i = 0; d <= s.to && i < 31; d = U.addDays(d, 1), i++) base.dates.add(d);
+    if (base.dates.size) base.none = false;
     const all = [];
     for (const b of S.books.values()) {
       if (!b || A.D.isPrivate(b.id)) continue;
@@ -985,7 +1043,8 @@
     const done = (p && p.done) || {};
     const seen = G.readOf(book, p, 'said'); // read outside the app counts as read (round 44)
     const s0 = G.startOf(book, uid);
-    const late = ws.filter((w, j) => !done[w.id] && w.due < t && j >= s0.i);
+    // a portion due on a day of my break is never late for me (notes63 B4-1)
+    const late = ws.filter((w, j) => !done[w.id] && w.due < t && j >= s0.i && !G.awayOn(uid, w.due));
     let pages = 0;
     const readyToMark = [];
     for (const w of late) {
@@ -1014,7 +1073,7 @@
     const t = U.today();
     if (p && p.done && p.done[w.id]) {
       const dk = U.isoKey(p.done[w.id]);
-      if (dk <= w.due) return 'done';
+      if (dk <= w.due || G.awayOn(uid, w.due)) return 'done'; // due on a day of my break (B4-1): never late
       return idxOf(G.wirds(book), w) < G.startOf(book, uid).i ? 'done' : 'late-done'; // read after joining: not late
     }
     if (w.due < t) {
@@ -1022,6 +1081,7 @@
       const s = G.startOf(book, uid);
       const j = idxOf(G.wirds(book), w);
       if (j >= 0 && j < s.i) return j < s.pre ? 'pre' : s.k === 'slow' ? 'soon' : 'skip'; // «على مهلي»: not read yet, no more
+      if (G.awayOn(uid, w.due)) return 'soon'; // due on a day of my break (B4-1): not read yet, never late
       return 'late';
     }
     if (w.start <= t) return 'now';
@@ -1436,18 +1496,19 @@
     for (const sh of S.shelf.values()) {
       const s = get(sh.id);
       if (!s) continue;
-      const items = Object.values(sh.items || {}).filter(Boolean);
-      items.sort((a, b) => String(a.at).localeCompare(String(b.at)));
-      for (const it of items) {
+      const entries = Object.entries(sh.items || {}).filter(([, it]) => it);
+      entries.sort((a, b) => String(a[1].at).localeCompare(String(b[1].at)));
+      const revs = G.reviewXp(entries); // B14-3: which reviews earn, and on which day
+      for (const [id, it] of entries) {
         const day = U.isoKey(it.at);
         bump(s, U.isoKey(it.updatedAt || it.at), 'shelf');
         if (it.status === 'read') {
           s.shelfRead++;
           if (s.shelfRead <= 60) ev(s, day, G.XP.shelf, 'shelf');
         }
-        if (it.review && String(it.review).trim().length >= 20) {
+        if (revs.has(id)) {
           s.reviews++;
-          ev(s, U.isoKey(it.updatedAt || it.at), G.XP.review, 'review');
+          ev(s, revs.get(id), G.XP.review, 'review');
         }
       }
     }

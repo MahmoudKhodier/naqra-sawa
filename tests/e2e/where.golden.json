@@ -809,11 +809,7 @@
    "page": 30,
    "cta": "كمّل"
   },
-  "today": {
-   "button": "كمّل من ص ٣٠",
-   "page": 30,
-   "status": "قريت صفحاته كلها"
-  },
+  "today": null,
   "bookPage": {
    "button": "افتح الكتاب",
    "page": null
@@ -1691,11 +1687,7 @@
    "page": 40,
    "cta": "كمّل"
   },
-  "today": {
-   "button": "كمّل من ص ٤٠",
-   "page": null,
-   "status": null
-  },
+  "today": null,
   "bookPage": {
    "button": "افتح الكتاب",
    "page": null

@@ -710,6 +710,66 @@ const homeOn = async (p, id, cid) => {
       return r.t.trim();
     });
 
+    await step('9e. «نادي حد من الحلقة» (notes63 B5-3): from Today\'s «إنت لوحدك» row and the book\'s ⋯, a list of who doesn\'t read it; one invite per friend; she sees «تعالى نقرا … سوا» and joins from Today', async () => {
+      // a new book only منى reads (she added it)
+      const now = new Date().toISOString();
+      // the app's own day (Cairo), not UTC's: between midnight and 2 am they differ and cw1 was past (the welcome sheet)
+      const [d0, d1] = await a.evaluate(() => [window.A.U.today(), window.A.U.addDays(window.A.U.today(), 1)]);
+      await env.fake.sql("insert into public.docs (circle_id, col, id, data) values ($1, 'books', 'bjcall', $2::jsonb)", [cid, JSON.stringify({ title: 'كتاب النداء', author: 'مؤلف', pages: 40, status: 'reading', addedBy: aUid, addedAt: now, wirds: [{ id: 'cw1', n: 1, from: 1, to: 10, due: d0 }, { id: 'cw2', n: 2, from: 11, to: 20, due: d1 }] })]);
+      for (const p of [a, b, c]) await until(p, 'the book', () => window.A.S.books.has('bjcall'), null, 15000);
+      // سارة's cheers so far are put away, so Today shows the invite alone
+      await b.evaluate(() => window.A.V.dismissAllPokes());
+      await homeOn(a, 'bjcall', cid);
+      await a.waitForSelector('.race.solo.has-call .rs-call');
+      await pic(a, '9e-alone-row', '.race.solo.has-call');
+      await a.click('.race.solo .rs-call');
+      await a.waitForSelector('.sheet.cf-sheet .cf-row');
+      const names = await a.$$eval('.cf-sheet .cf-row b', (x) => x.map((e) => e.textContent).sort());
+      // B12-12a: the help line is the message itself
+      assert(/^الرسالة: «تعالى نقرا/.test((await a.textContent('.cf-sheet .cf-help')).trim()), 'help line');
+      assert(names.length === 2 && names.includes('سارة'), 'who: ' + names);
+      await T(700); // the sheet's slide-in
+      await pic(a, '9e-call-sheet');
+      await a.click(`.cf-sheet .cf-row[data-cf="${bUid}"]`);
+      await a.waitForSelector(`.cf-sheet .cf-row.sent[data-cf="${bUid}"]`);
+      const rows = await env.fake.sql("select data from public.docs where circle_id = $1 and col = 'pokes' and data ->> 'why' = 'join'", [cid]);
+      assert(rows.length === 1 && rows[0].data.to === bUid && rows[0].data.from === aUid && rows[0].data.kind === 'cheer' && rows[0].data.b === 'bjcall', 'poke: ' + JSON.stringify(rows));
+      // once per friend per book: the row stays «✓ اتبعتت», a second call sends nothing
+      assert(await a.$eval(`.cf-sheet .cf-row[data-cf="${bUid}"]`, (e) => e.disabled && /اتبعتت/.test(e.textContent)), 'the sent row');
+      assert((await a.evaluate((u) => window.A.V.callFriend('bjcall', u), bUid)) === false, 'sent twice');
+      await closeAll(a);
+      // the book's ⋯ has it too
+      await go(a, 'book-bjcall', '#screen .bp-card');
+      await a.click('.bookpage [data-act="book-menu"]');
+      await a.waitForSelector('.menu-sheet .bkm-call');
+      await closeAll(a);
+      // سارة: «الجديد ليك» and Today's cheers row
+      await until(b, 'the invite', () => window.A.V.myPokes().some((p) => p.why === 'join'), null, 15000);
+      const line = await b.evaluate(() => {
+        const x = window.A.V.inboxItems().find((i) => i.why === 'join');
+        return x ? x.kind + '|' + x.b : '';
+      });
+      assert(line === 'cheer|bjcall', 'inbox item: ' + line);
+      await b.evaluate(() => window.A.V.openInbox());
+      await b.waitForSelector('.inbox li');
+      const ib = await b.$eval('.inbox', (e) => e.textContent.replace(/\s+/g, ' '));
+      assert(/منى: تعالى نقرا «كتاب النداء» سوا/.test(ib), 'inbox: ' + ib.slice(0, 160));
+      await pic(b, '9e-friend-inbox');
+      await closeAll(b);
+      await go(b, 'home', '#screen .home');
+      await b.waitForSelector('.pokes .pk-join');
+      const row = await b.$eval('.pokes', (e) => e.textContent.replace(/\s+/g, ' '));
+      assert(/تعالى نقرا «كتاب النداء» سوا/.test(row) && /اقرا معاهم/.test(row) && !/ردّ 👏/.test(row), 'Today: ' + row);
+      await pic(b, '9e-friend-today', '.pokes');
+      await b.click('.pokes .pk-join');
+      await until(b, 'she reads it', () => window.A.G.reads(window.A.S.books.get('bjcall')), null, 10000);
+      await until(b, 'the row goes', () => !document.querySelector('.pokes .pk-join'), null, 5000);
+      // منى's list no longer has سارة
+      await until(a, 'she reads it (his phone)', (u) => window.A.G.reads(window.A.S.books.get('bjcall'), u), bUid, 10000);
+      assert(!(await a.evaluate((u) => window.A.V.callable(window.A.S.books.get('bjcall')).includes(u), bUid)), 'still callable');
+      return names.join(', ');
+    });
+
     await step('10. No console errors', async () => {
       const errs = [...(a.__errors || []), ...(b.__errors || []), ...(c.__errors || [])].filter((e) => !/favicon|fonts|404/.test(e));
       assert(!errs.length, errs.slice(0, 4).join(' | '));
