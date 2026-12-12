@@ -24,7 +24,7 @@
   const days = (a, b) => Math.round((U.parseD(b) - U.parseD(a)) / 864e5) + 1;
 
   /* ---------- what others see ---------- */
-  // why my reminders are off: 'away' (a break today), '' (they're on). B4-2 adds 'off' («بلاش تذكير»).
+  // why my reminders are off: 'away' (a break today), '' (they're on).
   const offReasons = [(uid) => (G.awayNow(uid) ? 'away' : '')];
   V.nudgeOff = (uid) => {
     for (const f of offReasons) {

@@ -12,7 +12,7 @@
 --     content (tg_docs_touch), so a reminder its sender deletes no longer counts: the app never deletes one, only a
 --     crafted request could, and then the member gets a second reminder that day (no worse than before);
 --   * refused to a member on a personal break today (`profiles.data.away = {from, to}`, Cairo's today in
---     from..to) or who turned reminders off (`profiles.data.noNudge` truthy).
+--     from..to).
 -- Cheers (`kind` 'cheer', any `why`) and invites (`kind` 'join' / 'invite', or `why` 'join'; notes63 B5) pass as
 -- before. The profile is read as the caller (RLS: people who share a circle); a profile the caller can't see
 -- refuses nothing.
@@ -73,9 +73,6 @@ begin
       select p.data into v_prof from public.profiles p where p.user_id = v_to::uuid;
     end if;
     if v_prof is not null then
-      if coalesce(v_prof ->> 'noNudge', '') in ('1', 'true') then
-        raise exception 'nudge refused: reminders are off for this member' using errcode = '42501';
-      end if;
       v_away := v_prof -> 'away';
       if jsonb_typeof(v_away) = 'object'
          and coalesce(v_away ->> 'from', '') ~ '^\d{4}-\d\d-\d\d$' and coalesce(v_away ->> 'to', '') ~ '^\d{4}-\d\d-\d\d$' then

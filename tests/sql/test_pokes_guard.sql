@@ -1,7 +1,7 @@
 -- =====================================================================
 -- The nudge limit (supabase/migrations/20261212030000_pokes_guard.sql, notes63 B4-4): a reminder (a poke that is not
 -- a cheer and not an invite) names its sender; one a Cairo day from me to the same member about the same book; none
--- to a member on a break today (`profiles.data.away`) or with reminders off (`noNudge`). Cheers and invites pass as
+-- to a member on a break today (`profiles.data.away`). Cheers and invites pass as
 -- before. Runs after test.sql.
 -- Cast: A owns cN; B, D and E are members (D is an admin).
 -- =====================================================================
@@ -161,25 +161,6 @@ select t.login('A');
 select t.lives(t.nudge('a7', 'A', 'E', 'bk3'), 'nudge: … and one with broken dates refuses nothing (no error)');
 commit;
 
--- E turns reminders off
-begin;
-select t.login('E');
-select t.lives($$update profiles set data = (data - 'away') || '{"noNudge": 1}' where user_id = auth.uid()$$, 'nudge: (setup) E turns reminders off');
-commit;
-begin;
-select t.login('B');
-select t.throws(t.nudge('o1', 'B', 'E', 'bk4'), '42501', 'nudge: no reminder to someone who turned them off', 'nudge refused%off%');
-select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cN'), 'pokes', 'o2',
-                 jsonb_build_object('to', t.v('E'), 'from', t.v('B'), 'kind', 'cheer', 'b', 'bk4'))$$, 'nudge: … cheers still go');
-commit;
-begin;
-select t.login('E');
-select t.lives($$update profiles set data = data - 'noNudge' where user_id = auth.uid()$$, 'nudge: (setup) E turns reminders back on');
-commit;
-begin;
-select t.login('B');
-select t.lives(t.nudge('o3', 'B', 'E', 'bk4'), 'nudge: … and reminders come again');
-commit;
 
 -- what is stored: only the reminders that passed
 select t.is((select count(*) from docs where circle_id = t.id('cN') and col = 'pokes' and data ->> 'kind' = 'poke' and coalesce(data ->> 'why', '') <> 'join' and not deleted),
