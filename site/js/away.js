@@ -21,6 +21,7 @@
   const whyText = (k) => (WHY[k] ? WHY[k]() : typeof k === 'string' ? esc(k.slice(0, 30)) : '');
   // «الخميس ١٥ ديسمبر»
   const dayText = (d) => `${L.weekdayLong(d)} ${L.dayShort(d)}`;
+  const dayS = (d) => L.dayShort(d); // B12-4: «١٥ ديسمبر» where a line must stay short (rows, a member's menu)
   const days = (a, b) => Math.round((U.parseD(b) - U.parseD(a)) / 864e5) + 1;
 
   /* ---------- what others see ---------- */
@@ -36,7 +37,7 @@
   V.nudgeOffReason = (f) => offReasons.push(f);
   V.nudgeOffText = (uid, why = V.nudgeOff(uid)) => {
     const a = G.awayNow(uid);
-    if (why === 'away' && a) return L(`🌴 في إجازة لحد ${dayText(a.to)}`, `🌴 On a break until ${dayText(a.to)}`, `🌴 في إجازة حتى ${dayText(a.to)}`);
+    if (why === 'away' && a) return L(`🌴 إجازة لحد ${dayS(a.to)}`, `🌴 On a break until ${dayS(a.to)}`, `🌴 في إجازة حتى ${dayS(a.to)}`);
     if (why === 'away') return L('🌴 في إجازة', '🌴 On a break', '🌴 في إجازة');
     return L('مش عايز تذكير دلوقتي', "Doesn't want reminders right now", 'لا يريد تذكيرًا الآن');
   };
@@ -143,19 +144,20 @@
       const t = U.today();
       return `<form class="aw aw-form" novalidate>
         ${helpLines()}
-        <div class="grid2 aw-dates"><div><label for="aw-from">${L('من', 'From', 'من')}</label><input id="aw-from" type="date" min="${t}" value="${t}" required></div>
+        <div class="aw-dates"><div><label for="aw-from">${L('من', 'From', 'من')}</label><input id="aw-from" type="date" min="${t}" value="${t}" required></div>
           <div><label for="aw-to">${L('لحد', 'To', 'إلى')}</label><input id="aw-to" type="date" min="${t}" value="${U.addDays(t, 6)}" required></div></div>
         <p class="aw-n" aria-live="polite"></p>
-        <fieldset class="aw-why"><legend>${L('ليه؟ (لو حابب)', 'Why? (optional)', 'لماذا؟ (اختياري)')}</legend>
+        <fieldset class="aw-why"><legend>${L('ليه؟', 'Why?', 'لماذا؟')}</legend>
           <div class="chips">${Object.keys(WHY).map((k) => `<button type="button" class="chip" data-why="${k}" aria-pressed="false">${WHY[k]()}</button>`).join('')}</div></fieldset>
         <p class="aw-err" role="alert" hidden></p>
         <div class="row-btns foot"><button class="btn">${L('ابدأ الإجازة', 'Start the break', 'ابدأ الإجازة')}</button></div>
       </form>`;
     };
+    // B12-4: the same three facts, one short line each, an icon in place of the bullet
     const helpLines = () => `<ul class="aw-help">
-        <li>${L('محدش هيقدر يبعتلك تذكير، والتشجيع يفضل يوصلك', "Nobody can send you a reminder; cheers still reach you", 'لن يستطيع أحد أن يرسل لك تذكيرًا، ويظل التشجيع يصلك')}</li>
-        <li>${L('سلسلتك تستنى، والتذكير اليومي يقف', 'Your streak waits and the daily reminder pauses', 'تنتظرك سلسلتك ويتوقف التذكير اليومي')}</li>
-        <li>${L('أوراد الأيام دي مش هتتحسب عليك متأخرة', "Those days' portions won't count as late", 'لن تُحسب عليك أوراد هذه الأيام متأخرة')}</li></ul>`;
+        <li><span aria-hidden="true">🔕</span>${L('مفيش تذكير، والتشجيع يوصل', 'No reminders; cheers still come', 'لا تذكير، ويصل التشجيع')}</li>
+        <li><span aria-hidden="true">🔥</span>${L('سلسلتك تستنى', 'Your streak waits', 'سلسلتك تنتظر')}</li>
+        <li><span aria-hidden="true">📖</span>${L('الأوراد مش هتتأخر عليك', "Portions won't count as late", 'لن تتأخر عليك الأوراد')}</li></ul>`;
     V.sheet({
       title: L('أنا في إجازة', "I'm on a break", 'أنا في إجازة'),
       html: draw(),
@@ -234,24 +236,27 @@
   V.actions['away-open'] = () => V.awaySheet();
 
   /* ---------- where I set it: Settings › القراية, and «أنا» ---------- */
+  // B12-4: nothing under the name when there is no break (the button says «خد إجازة»); a break says until / from when
   const state = () => {
     const a = G.awayOf();
-    if (!a) return L('مش في إجازة', 'Not on a break', 'لست في إجازة');
+    if (!a) return '';
     return a.from <= U.today()
-      ? L(`لحد ${dayText(a.to)}`, `Until ${dayText(a.to)}`, `حتى ${dayText(a.to)}`)
-      : L(`من ${dayText(a.from)}`, `From ${dayText(a.from)}`, `من ${dayText(a.from)}`);
+      ? L(`لحد ${dayS(a.to)}`, `Until ${dayS(a.to)}`, `حتى ${dayS(a.to)}`)
+      : L(`من ${dayS(a.from)}`, `From ${dayS(a.from)}`, `من ${dayS(a.from)}`);
   };
   V.awaySettings = () => {
     if (!D.canWrite() || !S.members.has(S.me)) return '';
     const a = G.awayOf();
-    return `<div class="set-row set-pace" id="set-away-row"><span>${icon('calendar')}<span>${L('أنا في إجازة', "I'm on a break", 'أنا في إجازة')}<small class="muted">${state()}</small></span></span><button class="btn ghost sm" data-act="away-open">${a ? L('غيّرها', 'Change', 'غيّرها') : L('خد إجازة', 'Take one', 'خذ إجازة')}</button></div>`;
+    return `<div class="set-row set-pace" id="set-away-row"><span>${icon('calendar')}<span>${L('إجازتي', 'My break', 'إجازتي')}${a ? `<small class="muted">${state()}</small>` : ''}</span></span><button class="btn ghost sm" data-act="away-open">${a ? L('غيّرها', 'Change', 'غيّرها') : L('خد إجازة', 'Take one', 'خذ إجازة')}</button></div>`;
   };
   V.addSection('me', {
     order: 15,
     render: (ctx) => {
       if (!ctx.mine || !D.canWrite() || !S.members.has(S.me)) return '';
       const a = G.awayOf();
-      return `<button type="button" class="hrow away-row${a ? ' on' : ''}" data-act="away-open"><span class="aw-ic" aria-hidden="true">🌴</span><span class="aw-t"><b>${L('أنا في إجازة', "I'm on a break", 'أنا في إجازة')}</b><small>${state()}</small></span>${icon('fwd', 'flip-rtl aw-go')}</button>`;
+      // B12-4: one line «خد إجازة» with no break; «في إجازة» / «إجازتك» + when, during or before one
+      const t = !a ? L('خد إجازة', 'Take a break', 'خذ إجازة') : a.from <= U.today() ? L('في إجازة', 'On a break', 'في إجازة') : L('إجازتك', 'Your break', 'إجازتك');
+      return `<button type="button" class="hrow away-row${a ? ' on' : ''}" data-act="away-open"><span class="aw-ic" aria-hidden="true">🌴</span><span class="aw-t"><b>${t}</b>${a ? `<small>${state()}</small>` : ''}</span>${icon('fwd', 'flip-rtl aw-go')}</button>`;
     },
   });
 
