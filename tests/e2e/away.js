@@ -173,7 +173,8 @@ const lastToast = (p) => p.evaluate(() => [...document.querySelectorAll('.toast'
       const aw = await y.evaluate(() => window.A.S.members.get(window.A.S.me).away);
       const t = await day(y, 0);
       assert(aw.from === t && aw.to === (await day(y, 4)) && aw.why === 'travel' && aw.at, 'away: ' + JSON.stringify(aw));
-      assert(/إجازة سعيدة/.test(await lastToast(y)), 'toast: ' + (await lastToast(y)));
+      // (a badge toast, «وسام جديد!», may come after it: look at every toast shown)
+      await until(y, 'the break toast', () => [...document.querySelectorAll('.toast')].some((e) => /إجازة سعيدة/.test(e.textContent)), null, 5000);
       await until(y, 'the row says until when', () => /لحد/.test(document.querySelector('#set-away-row').textContent));
       await shot(y, 'settings-reading-after');
       return JSON.stringify(aw);
