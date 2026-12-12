@@ -25,7 +25,6 @@ const TIMES = {
   suggest: 35,
   away: 40,
   asks: 45,
-  mjmute: 15,
   finished: 30,
   'shelf-fix': 85,
 };

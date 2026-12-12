@@ -1,9 +1,0 @@
-/* «اسكت رسايل الكتاب ده» (notes63 B5-1, majlis.js V.mjMuteBtn): beside the book's filter pill in «المجلس». An edged
-   pill (owner's taste), quiet until it is on; 44px to the finger. */
-.mj-mute { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink2); font-size: var(--fs-sm); font-weight: 600; box-shadow: var(--lip); }
-.mj-mute::after { content: ''; position: absolute; inset: -4px -2px; }
-.mj-mute .ic { width: 16px; height: 16px; flex: none; }
-.mj-mute.on { border-color: var(--gold-t); color: var(--gold-t); background: color-mix(in srgb, var(--card) 85%, var(--gold-t)); }
-.mj-why { color: var(--ink3); font-size: var(--fs-cap); }
-/* the book's ⋯ tile: why it is quiet, under its words */
-.bkm-mute small { display: block; color: var(--ink3); font-size: var(--fs-cap); font-weight: 500; }

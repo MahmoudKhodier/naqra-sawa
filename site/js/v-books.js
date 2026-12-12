@@ -1773,9 +1773,6 @@
     if (V.invite && !D.isPrivate(b.id) && (b.status || 'reading') !== 'done') items.push({ ic: 'userAdd', cls: 'bkm-inv', t: L('اعزم صاحب', 'Invite a friend', 'ادعُ صديقًا'), fn: () => V.invite(b.id) });
     // a circle friend who doesn't read it yet (callfriend.js, notes63 B5-3)
     if (V.canCall && V.canCall(b)) items.push({ ic: 'users', cls: 'bkm-call', t: L('نادي حد من الحلقة', 'Call someone from the circle', 'نادِ أحدًا من الحلقة'), fn: () => V.callSheet(b.id) });
-    // «اسكت رسايل الكتاب ده» / «رجّع…» (majlis.js, notes63 B5-1)
-    const mute = V.mjMuteItem && !D.isPrivate(b.id) ? V.mjMuteItem(b.id) : null;
-    if (mute) items.push(mute);
     if (V.memoryBook && b.status !== 'done' && (D.prog(b.id) || {}).finished) items.push({ ic: 'trophy', t: L('ذكرى الكتاب', 'Keepsake', 'ذكرى الكتاب'), fn: () => V.memoryBook(b.id) });
     if (D.canWrite()) {
       items.push({ ic: 'edit', t: L('عدّل البيانات', 'Edit details', 'عدّل البيانات'), fn: () => V.editBook(b.id) });
