@@ -27,6 +27,17 @@
     dnf: ['سبته', 'Didn’t finish', 'لم أكمله'],
   };
   V.SHELF_STATUS = STATUS;
+  /* notes63 B14-4: on someone else's shelf the status words are about the book, not «I» (and not «he» / «she»):
+     «اتقرا / بيتقرا / لبعدين / اتساب» (option «أ» of B14-4's pictures). My own shelf keeps STATUS. */
+  V.SHELF_OTHER = {
+    read: ['اتقرا', 'Read', 'قُرئ'],
+    reading: ['بيتقرا', 'Reading', 'يُقرأ'],
+    want: ['لبعدين', 'To read', 'للقراءة لاحقًا'],
+    dnf: ['اتساب', 'Not finished', 'تُرك'],
+  };
+  // the status word for a shelf that is mine or someone else's
+  const stWord = (st, mine) => L(...((mine ? STATUS : V.SHELF_OTHER)[st] || STATUS[st] || STATUS.read));
+  V.shelfWord = stWord;
   V.SHELF_TAGS = TAGS;
   V.shelfTagName = (k) => tagName(k);
   const PAGE = 80; // rows drawn at first; more come as you scroll
@@ -312,7 +323,7 @@
         return `<button class="owner${u === uid ? ' on' : ''}" data-act="shelf-of" data-uid="${esc(u)}" role="tab" aria-selected="${u === uid}" aria-label="${nm}${L('، ', ', ')}${L.count(n, 'book')}"><span class="of-av">${D.avatar(u, 'md')}${n ? `<i class="of-n">${L.num(n, { useGrouping: false })}</i>` : ''}</span><span class="of-nm" dir="auto">${nm}</span></button>`;
       }).join('')}</div>` : ''}
       ${mineSec ? `<div class="shelf-bar">${pill}${mineSec}</div>` : sum}
-      <nav class="tabs" role="tablist">${Object.entries(STATUS).filter(([k]) => k !== 'dnf' || counts.dnf || tab === 'dnf').map(([k, t]) => `<button role="tab" class="tab${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-act="shelf-tab" data-st="${k}" data-uid="${esc(uid)}"><span>${L(...t)}</span>${counts[k] > 1 ? `<small>${L.num(counts[k])}</small>` : ''}</button>`).join('')}</nav>
+      <nav class="tabs" role="tablist">${Object.entries(STATUS).filter(([k]) => k !== 'dnf' || counts.dnf || tab === 'dnf').map(([k, t]) => `<button role="tab" class="tab${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-act="shelf-tab" data-st="${k}" data-uid="${esc(uid)}"><span>${stWord(k, mine)}</span>${counts[k] > 1 ? `<small>${L.num(counts[k])}</small>` : ''}</button>`).join('')}</nav>
       ${list.length ? shelfRows(list, { shown, sort, tab, tools: tools + active + listRow }) : `${tools}${active}${listRow}`}
       ${list.length ? '' : q || nFilters ? V.empty(L('مفيش كتاب كده', 'No book matches', 'لا يوجد كتاب مطابق'), '') : emptyShelf(tab === 'read' ? L('الرف فاضي', 'This shelf is empty', 'الرف فارغ') : L('لسه فاضي', 'Nothing here yet', 'لا شيء بعد'), mine && D.canWrite() && tab === 'read' ? `<div class="shelf-empty-acts"><button class="btn" data-act="bulk-shelf">${icon('plus')}${L('ضيف كتب قريتها', 'Add books you have read', 'أضف كتبًا قرأتها')}</button><button class="btn ghost" data-act="import-shelf">${L('استورد من Goodreads', 'Import from Goodreads', 'استورد من Goodreads')}</button></div>` : '')}
     </div>`;
@@ -1024,7 +1035,7 @@
     V.sheet({
       // the status is a small pill on the title's side, ✕ alone at the other end; «✓ قريته» green-tinted (shelf-r4-5),
       // so the book's title (24px Naskh) still leads the sheet (shelf-r3-8)
-      title: `<span class="sd-st${it.status === 'read' ? ' read' : ''}">${it.status === 'read' ? icon('check') : ''}${esc(L(...STATUS[it.status]))}</span>`,
+      title: `<span class="sd-st${it.status === 'read' ? ' read' : ''}">${it.status === 'read' ? icon('check') : ''}${esc(stWord(it.status, mine))}</span>`, // B14-4: a friend's in neutral words
       cls: 'sd-sheet',
       // the cover about as tall as the words beside it (a 45px hole was left under them, shelf-r7-4); a book read with
       // the circle has the list's gold 👥 badge on its corner
@@ -1033,13 +1044,13 @@
           ${it.rating ? V.stars(it.rating) : ''}
           <div class="meta-chips">${it.finished && it.status === 'read' && finOk(it.finished) ? `<span>${icon('calendar')}${it.finished.length === 4 ? L.num(+it.finished, { useGrouping: false }) : L.monthYear(it.finished)}</span>` : ''}${it.pages ? `<span>${icon('scroll')}${L.count(+it.pages, 'page')}</span>` : ''}${/* «قريناه سوا» only when no «في الحلقة» section says it (it was a chip, the list's 👥 badge and the section,
             shelf-r6-6) */ inCircle(it) && !others.length ? `<span class="gold-t">${icon('users')}${tgWord(it)}</span>` : ''}${(it.tags || []).map((t) => `<span>${tagName(t)}</span>`).join('')}${(it.lists || []).map((n) => `<span class="sd-list">${icon('layers')}<span dir="auto">${esc(n)}</span></span>`).join('')}</div>
-          ${it.reads && it.reads.length ? `<p class="sd-reads">${icon('refresh')}${readTimes(readsOf(it))}<small>${[...it.reads.map((r) => r && r.finished), it.finished].filter(finOk).map((f2) => (f2.length === 4 ? L.num(+f2, { useGrouping: false }) : L.monthYear(f2))).join(' • ')}</small></p>` : ''}
+          ${it.reads && it.reads.length ? `<p class="sd-reads">${icon('refresh')}${readTimes(readsOf(it), mine)}<small>${[...it.reads.map((r) => r && r.finished), it.finished].filter(finOk).map((f2) => (f2.length === 4 ? L.num(+f2, { useGrouping: false }) : L.monthYear(f2))).join(' • ')}</small></p>` : ''}
         </div></div>
         ${it.review ? `<blockquote class="review" dir="auto">${esc(it.review)}</blockquote>` : ''}
         ${/* one line per friend: face, name, stars; their status only when it isn't «قريته» (the heading says the
              rest, and that we read it together) */ ''}
         ${others.length ? `<div class="sd-others"><h4>${L('في الحلقة', 'In the circle')}</h4>${others
-          .map((o) => `<button class="sd-o" data-act="shelf-of" data-uid="${esc(o.u)}">${D.avatar(o.u, 'sm')}<span><b>${esc(D.name(o.u))}</b>${o.x.status !== 'read' ? `<small>${esc(L(...STATUS[o.x.status]))}</small>` : ''}</span>${o.x.rating ? V.stars(o.x.rating) : ''}</button>`)
+          .map((o) => `<button class="sd-o" data-act="shelf-of" data-uid="${esc(o.u)}">${D.avatar(o.u, 'sm')}<span><b>${esc(D.name(o.u))}</b>${o.x.status !== 'read' ? `<small>${esc(stWord(o.x.status, o.u === S.me))}</small>` : ''}</span>${o.x.rating ? V.stars(o.x.rating) : ''}</button>`)
           .join('')}</div>` : ''}
         ${acts ? `<div class="sd-acts">${acts}</div>` : ''}
         ${move ? `<div class="sd-move">${move}</div>` : ''}`,
@@ -1123,7 +1134,10 @@
   };
 
   // «قريته مرتين», «قريته ٣ مرات» (B8-9: «٢ مرات» read oddly); B10-3: one past read of a book not read now
-  const readTimes = (n) => (n === 1 ? L('قريته مرة قبل كده', 'Read once before', 'قرأته مرة من قبل') : n === 2 ? L('قريته مرتين', 'Read twice', 'قرأته مرتين') : L(`قريته ${L.num(n)} مرات`, `Read ${n} times`, `قرأته ${L.num(n)} مرات`));
+  // notes63 B14-4: on someone else's shelf «اتقرا مرتين» (about the book, as its status word)
+  const readTimes = (n, mine = true) => (!mine
+    ? (n === 1 ? L('اتقرا مرة قبل كده', 'Read once before', 'قُرئ مرة من قبل') : n === 2 ? L('اتقرا مرتين', 'Read twice', 'قُرئ مرتين') : L(`اتقرا ${L.num(n)} مرات`, `Read ${n} times`, `قُرئ ${L.num(n)} مرات`))
+    : n === 1 ? L('قريته مرة قبل كده', 'Read once before', 'قرأته مرة من قبل') : n === 2 ? L('قريته مرتين', 'Read twice', 'قرأته مرتين') : L(`قريته ${L.num(n)} مرات`, `Read ${n} times`, `قرأته ${L.num(n)} مرات`));
   /* Read it again: the earlier finish goes into its history and the new one becomes the date shown. B8-9: a read
      with no date counts too (an undated earlier read is `{finished: ''}`). */
   V.reread = (it) => {

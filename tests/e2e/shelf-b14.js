@@ -367,6 +367,41 @@ const PICS = process.env.PICS || '';
       return `${r.today} earning today, ${r.pops} pop-ups`;
     });
 
+    // ---------- B14-4: a friend's shelf in neutral words ----------
+    const goShelf = async (o) => {
+      await closeSheets(p);
+      await p.evaluate((o) => window.A.V.go('shelf', o), o);
+      await p.waitForSelector('#screen[data-route="shelf"] .shelfpage');
+      await T(250);
+    };
+    const tabs = () => p.$$eval('.shelfpage .tabs .tab > span', (x) => x.map((e) => e.textContent.trim()));
+
+    await step('B14-4: a friend\'s shelf: tabs, the sheet\'s pill and «في الحلقة» say «اتقرا / بيتقرا / لبعدين»; mine keeps «قريته / عايز أقرأه»', async () => {
+      const old = new Date(Date.now() - 2 * 864e5).toISOString();
+      await shelfRow(mate, 'mtWant', { title: 'ساق البامبو', author: 'سعود السنعوسي', status: 'want', rating: 0, review: '', tags: [], pages: 390, at: old, updatedAt: old });
+      await until(p, 'her want item', (u) => window.A.V.shelfItems(u).some((x) => x.id === 'mtWant'), mate, 15000);
+      await goShelf({ uid: mate });
+      const t = await tabs();
+      assert(t.includes('اتقرا') && t.includes('لبعدين') && !t.some((x) => /قريته|عايز|بقرأه/.test(x)), 'her tabs: ' + t);
+      // her read book's sheet: the pill
+      await p.evaluate(() => window.A.V.actions['shelf-item']({ dataset: { id: 'mtShelf' } }));
+      await p.waitForSelector('.sheet.sd-sheet .sd-st');
+      const pill = (await p.textContent('.sheet.sd-sheet .sd-st')).trim();
+      assert(pill === 'اتقرا', 'pill: ' + pill);
+      await goShelf({});
+      const mt = await tabs();
+      assert(mt.includes('قريته') && mt.includes('عايز أقرأه'), 'my tabs: ' + mt);
+      // my book's sheet: her line under «في الحلقة» says «لبعدين»
+      await p.evaluate(() => window.A.V.actions['shelf-item']({ dataset: { id: 'myWant' } }));
+      await p.waitForSelector('.sheet.sd-sheet .sd-others');
+      const line = (await p.textContent(`.sheet.sd-sheet .sd-o[data-uid="${mate}"] small`)).trim();
+      assert(line === 'لبعدين', 'her line: ' + line);
+      const mine = (await p.textContent('.sheet.sd-sheet .sd-st')).trim();
+      assert(mine === 'قريته', 'my pill: ' + mine);
+      await closeSheets(p);
+      return `${t.join(' / ')} — mine ${mt.join(' / ')}`;
+    });
+
     await step('No page errors', async () => {
       const errs = (p.__errors || []).filter((e) => !/favicon|fonts\.g|404 \(Not Found\)/.test(e));
       assert(!errs.length, errs.slice(0, 3).join('\n'));
