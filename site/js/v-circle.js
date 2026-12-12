@@ -160,8 +160,9 @@
     }
     for (const sh of S.shelf.values()) {
       const groups = new Map();
-      for (const it of Object.values(sh.items || {})) {
-        if (!it || it.status !== 'read' || it.together || !it.at || it.pv) continue; // B14-2: a book read alone isn't named
+      for (const [id, it0] of Object.entries(sh.items || {})) {
+        if (!it0 || it0.deleted || it0.status !== 'read' || it0.together || !it0.at || it0.pv) continue; // B14-2: a book read alone isn't named
+        const it = Object.assign({}, it0, { id }); // notes64 A3: the id, so a tap opens that item
         const k = String(it.at).slice(0, 13);
         if (!groups.has(k)) groups.set(k, []);
         groups.get(k).push(it);
@@ -245,12 +246,20 @@
   }
   /* The circle's chat: the messages take the room left above the bottom tabs, so the box to write in is in view
      without scrolling the page (worked out again when the screen changes size, e.g. the keyboard). */
-  const fitChat = () => {
+  // notes64 A2: measured against what the screen shows (visualViewport: the keyboard open); `true` = keep it at its end
+  // (V.growTa, when the list was there before the box grew); no 180px floor while the keyboard leaves less room
+  let vhMax = 0, vwAt = 0;
+  const fitChat = (end) => {
     const m = document.querySelector('.seg-chat .chat .msgs');
     if (!m) return;
+    const vh = window.visualViewport ? Math.min(innerHeight, visualViewport.height) : innerHeight;
+    if (innerWidth !== vwAt) (vwAt = innerWidth), (vhMax = 0);
+    vhMax = Math.max(vhMax, innerHeight, vh);
+    const ae = document.activeElement;
+    const kb = !!ae && ae.matches('textarea, input') && vh < vhMax * 0.8;
     const nav = document.getElementById('nav');
     const nr = nav && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect() : null;
-    const bottom = nr && nr.top > innerHeight / 2 ? nr.top : innerHeight;
+    const bottom = nr && nr.top > vh / 2 ? Math.min(nr.top, vh) : vh;
     const form = m.parentElement.querySelector('.composer');
     const top = m.getBoundingClientRect().top + scrollY;
     // under the list: the box and its margin, the card's foot and its gap to the tab bar (owner2 «room»: read from the
@@ -262,8 +271,8 @@
     // ui-text r3 fix: a quote's jump (msg-jump) is a smooth scroll that hasn't moved yet when the size change it
     // caused (majlis-r3-2's shorter list) brings fitChat back: for a second it doesn't count as «at the end», so it
     // isn't pulled back down
-    const atEnd = !(m._jumpAt > Date.now() - 1000) && m.scrollTop + m.clientHeight >= m.scrollHeight - 4;
-    const full = Math.max(180, h);
+    const atEnd = end === true || (!(m._jumpAt > Date.now() - 1000) && m.scrollTop + m.clientHeight >= m.scrollHeight - 4);
+    const full = Math.max(kb ? 100 : 180, h);
     m.style.maxHeight = full + 'px';
     if (atEnd) m.scrollTop = m.scrollHeight;
     /* majlis-fix-1: the list keeps its full height (the card reaches the tab bar, the box at its foot); majlis-r3-2 and
@@ -327,6 +336,8 @@
     if (s && V.arFields) V.arFields(s);
   });
   addEventListener('resize', fitChat);
+  if (window.visualViewport) visualViewport.addEventListener('resize', () => fitChat());
+  V.fitChat = fitChat;
   V.actions['news-k'] = (a) => ((newsF.k = a.dataset.k), (newsF.n = 20), V.render());
   // «كل الناس ⌄»: everyone, then each member (face and name), the chosen one ✓ (data-v = the member's id)
   V.actions['news-who'] = () => {
@@ -364,7 +375,7 @@
     return `<article class="ncard k-ink inkc">
       ${V.newsHead({ by: x.u, tap: true, line: `<span class="nc-k">${V.kindLabel('ink')}</span> <span>${pg}</span>`, at: x.t, book: V.newsShowsBook(x.b) && book })}
       <button type="button" class="inkc-pic" data-act="ink-open" data-b="${esc(x.b)}" data-p="${+top.page}" aria-label="${open}" title="${open}">${pic ? `<img src="${esc(pic)}" alt="" loading="lazy">` : `<span>${A.InkX ? A.InkX.ic() : ''}</span>`}${pages.length > 1 ? `<i class="inkc-p">${L('ص', 'p.')} ${L.num(+top.page)}</i>` : ''}</button>
-      ${words ? `<p class="nc-text inkc-w" dir="auto">${esc(words.length > 220 ? words.slice(0, 200).replace(/\s+\S*$/, '') + '…' : words)}</p>` : ''}
+      ${words ? `<p class="nc-text inkc-w" dir="auto" data-act="ink-open" data-b="${esc(x.b)}" data-p="${+top.page}">${esc(words.length > 220 ? words.slice(0, 200).replace(/\s+\S*$/, '') + '…' : words)}</p>` : ''}
     </article>`;
   }
   V.actions['ink-open'] = (a) => {
@@ -400,6 +411,52 @@
       if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' });
     }, 60);
   });
+  /* notes64 A3: a news line opens what it is about (its text block, data-act="news-go"; inner buttons, the name, the
+     face and the reactions keep their own taps): a new or finished book → its page; shelf books → that member's
+     item (one) or shelf (several); ratings/reads → the circle book or that member's item, never a book read alone
+     (`pv`); a portion → its sheet; a plan change → the book's plan, a circle day off → the days off; a session → the
+     book's «المجلس». Nothing to open (a gone book, only `pv` books) = no tap, no pressed look. */
+  const shelfGo = (u, list) => (list.length === 1 ? `data-nk="item" data-u="${esc(u)}" data-id="${esc(list[0].id)}"` : list.length ? `data-nk="shelf" data-u="${esc(u)}"` : '');
+  function newsGo(x) {
+    const book = (id) => (id && S.books.has(id) ? `data-nk="book" data-b="${esc(id)}"` : '');
+    if (x.kind === 'newbook' || x.kind === 'book') return book(x.b && x.b.id);
+    if (x.kind === 'wird') return `data-nk="wird" data-b="${esc(x.b.id)}" data-w="${esc(x.w.id)}"`;
+    if (x.kind === 'shelf') return shelfGo(x.u, x.list.filter((it) => it.id));
+    if (x.kind === 'lib') {
+      const open = x.list.filter((e) => !e.it.pv);
+      if (open.length === 1 && open[0].circ) return book(open[0].it.together);
+      return shelfGo(x.u, open);
+    }
+    if (x.kind === 'off') return x.o.b ? (S.books.has(x.o.b) ? `data-nk="plan" data-b="${esc(x.o.b)}"` : '') : 'data-nk="off"';
+    if (x.kind === 'sess') return S.books.has(x.s.b) && V.openMajlis ? `data-nk="majlis" data-b="${esc(x.s.b)}"` : '';
+    return '';
+  }
+  V.actions['news-go'] = (a, e) => {
+    // a tap on something inside with its own job (a review tile, a book read alone's stars, a link) does only that
+    const t = e && e.target && e.target.closest ? e.target.closest('button, a, input, textarea, select, [data-rx], [data-act], [data-go], .ev-rev') : null;
+    if (t && t !== a) return;
+    if (e && e.type === 'click' && String(getSelection ? getSelection() : '').trim()) return; // selecting words
+    const d = a.dataset;
+    const b = d.b && S.books.get(d.b);
+    if (d.nk === 'book' && b) V.go('book-' + b.id);
+    else if (d.nk === 'plan' && b) V.go('book-' + b.id, { tab: 'plan' });
+    else if (d.nk === 'majlis' && b && V.openMajlis) V.openMajlis(b.id);
+    else if (d.nk === 'off' && V.offSheet) V.offSheet();
+    else if (d.nk === 'wird' && b) {
+      if (b && G.wirds(b).some((w) => w.id === d.w)) V.actions.wird({ dataset: { b: b.id, w: d.w } });
+      else V.go('book-' + b.id);
+    } else if (d.nk === 'item') {
+      const it = V.shelfItems ? V.shelfItems(d.u).find((y) => y.id === d.id) : null;
+      if (it) V.shelfDetail(d.u, it);
+      else V.go('shelf', { uid: d.u });
+    } else if (d.nk === 'shelf') V.go('shelf', { uid: d.u });
+  };
+  // a news line that opens something takes Enter and Space like a button
+  document.addEventListener('keydown', (e) => {
+    if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.matches || !e.target.matches('.ev-go')) return;
+    e.preventDefault();
+    V.actions['news-go'](e.target, { target: e.target, type: 'key' });
+  });
   function newsItem(x) {
     if (x.kind === 'note') return V.noteCard(x.n, { showBook: V.newsShowsBook(x.n.b), meta: 'news' });
     if (x.kind === 'ink') return inkCard(x);
@@ -411,7 +468,7 @@
       const p0 = ns[0].page, p1 = ns[ns.length - 1].page;
       return `<article class="ncard hls">
         ${V.newsHead({ by: x.u, tap: true, name: L(`${L.count(ns.length, 'highlight')} من ${esc(D.name(x.u))}`, `${ns.length} highlights from ${esc(D.name(x.u))}`, `${L.count(ns.length, 'highlight', 'nom')} من ${esc(D.name(x.u))}`), line: `<span>${L('ص', 'p.')} ${L.num(p0)}${p1 !== p0 ? `–${L.num(p1)}` : ''}</span>`, at: x.t, book: V.newsShowsBook(ns[0].b) && book })}
-        <div class="hls-row">${ns.slice(0, 4).map((n) => `<button class="hls-t" data-act="open-note" data-nid="${esc(n.id)}" style="--c:${U.col(n.color)}">${n.crop ? `<img src="${esc(n.crop)}" alt="" loading="lazy">` : `<span dir="auto">${esc((n.text || L('تظليل', 'Highlight')).slice(0, 40))}</span>`}</button>`).join('')}${ns.length > 4 ? `<span class="hls-more">+${L.num(ns.length - 4)}</span>` : ''}</div>
+        <div class="hls-row">${ns.slice(0, 4).map((n) => `<button class="hls-t" data-act="open-note" data-nid="${esc(n.id)}" style="--c:${U.col(n.color)}">${n.crop ? `<img src="${esc(n.crop)}" alt="" loading="lazy">` : `<span dir="auto">${esc((n.text || L('تظليل', 'Highlight')).slice(0, 40))}</span>`}</button>`).join('')}${ns.length > 4 ? `<button type="button" class="hls-more" data-act="book-tab" data-b="${esc(ns[0].b)}" data-tab="notes" aria-label="${esc(L(`كل التظليلات (${L.num(ns.length)})`, `All highlights (${ns.length})`, `كل التظليلات (${L.num(ns.length)})`))}">+${L.num(ns.length - 4)}</button>` : ''}</div>
       </article>`;
     }
     /* line 1: the news itself (ink, bold; a title whole, in FSI/PDI); line 2: who and when, as on the note cards
@@ -421,7 +478,7 @@
     if (x.kind === 'wird') {
       const first = G.firstFinisher(x.b.id, x.w.id) === x.u;
       // the ✓ is the badge on the face; what the portion covered is in its sheet; its book (several read) the cover
-      what = L(`الورد ${L.num(x.w.n)} خلص`, `Portion ${x.w.n} done`, `انتهى الورد ${L.num(x.w.n)}`) + (V.newsShowsBook(x.b.id) ? V.newsCover(x.b) : '');
+      what = L(`الورد ${L.num(x.w.n)} خلص`, `Portion ${x.w.n} done`, `انتهى الورد ${L.num(x.w.n)}`) + (V.newsShowsBook(x.b.id) ? V.newsCover(x.b, true) : '');
       if (first) extra = `<b class="ev-first">${L('أول من خلّصه', 'first to finish', 'أول من أنهاه')}</b>`;
       ic = 'check';
       cls = first ? 'gold' : 'jade';
@@ -479,7 +536,8 @@
     }
     // «خلّص الورد / الكتاب»: reactions (the first one to a friend's also cheers them on)
     const evKey = x.kind === 'wird' ? `wird|${x.u}|${x.b.id}|${x.w.id}` : x.kind === 'book' ? `book|${x.u}|${x.b.id}` : '';
-    return `<div class="ev ${cls}"><span class="ev-av">${D.avatar(x.u, 'sm')}<i class="ev-b">${icon(ic)}</i></span><p><span class="ev-l1 ev-w" dir="auto">${what}</span><small class="ev-l2"><b data-act="member" data-uid="${esc(x.u || '')}">${esc(D.name(x.u))}</b><span>${L.ago(x.t)}</span>${extra}</small>${rev}</p>${evKey && x.u && V.rxPill ? V.rxPill('ev', evKey, { cls: 'sm', keep: true }) : ''}</div>`;
+    const go = newsGo(x);
+    return `<div class="ev ${cls}"><span class="ev-av"${x.u ? ` data-act="member" data-uid="${esc(x.u)}"` : ''}>${D.avatar(x.u, 'sm')}<i class="ev-b">${icon(ic)}</i></span><p${go ? ` class="ev-go" data-act="news-go" role="button" tabindex="0" ${go}` : ''}><span class="ev-l1 ev-w" dir="auto">${what}</span><small class="ev-l2"><b data-act="member" data-uid="${esc(x.u || '')}">${esc(D.name(x.u))}</b><span>${L.ago(x.t)}</span>${extra}</small>${rev}</p>${evKey && x.u && V.rxPill ? V.rxPill('ev', evKey, { cls: 'sm', keep: true }) : ''}</div>`;
   }
 
   function boardSeg(mode, online) {
