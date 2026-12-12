@@ -749,10 +749,11 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await q.click('.sheet.sd-sheet .sd-page');
       await until(q, 'the book page', () => window.A.V.state.route === 'book-bkC' && !window.A.V.sheets.length);
       // the rating sheet names a place that exists
+      // (B12-6: the line shows only for a book not on my shelf yet; bkC is, so the sheet has none)
       await q.evaluate(() => window.A.V.rateTogether('bkC'));
-      await q.waitForSelector('.sheet.rate-book p');
-      const words = await q.evaluate(() => document.querySelector('.sheet.rate-book .celeb > p').textContent);
-      assert(/تحت «قريته»/.test(words) && !/قريناه سوا/.test(words), 'rating sheet: ' + words);
+      await q.waitForSelector('.sheet.rate-book #fin-stars');
+      const words = await q.evaluate(() => [...document.querySelectorAll('.sheet.rate-book .celeb > p')].map((x) => x.textContent).join(' '));
+      assert(!words && !/قريناه سوا/.test(words), 'rating sheet: ' + words);
       await closeSheets(q);
       // an item with a status no app knows shows under «قريته» and opens
       await q.evaluate(async () => {

@@ -59,9 +59,12 @@
     const list = V.bookReviews(b.id);
     const ask = rateAsk(b);
     if (!list.length && !ask) return '';
-    return `<section class="card sect bp-revs" id="bp-revs" aria-labelledby="bpr-h">
-      <header class="bpr-head"><h2 id="bpr-h">${icon('chat')}${L('آراء الحلقة', 'The circle’s reviews', 'آراء الحلقة')}</h2>${list.length ? `<small class="bpr-sum">${summary(list)}</small>` : ''}</header>
-      ${ask ? `<button type="button" class="btn ghost bpr-rate" data-act="rate-book" data-b="${esc(b.id)}">${icon('star')}${L('قيّم الكتاب واكتب رأيك', 'Rate the book and write your review', 'قيّم الكتاب واكتب رأيك')}</button>` : ''}
+    // B12-6: «قيّم الكتاب» (the sheet it opens has the words box); with no review yet it is a pill on the heading's
+    // row, so the card is one row
+    const rate = (cls) => `<button type="button" class="${cls} bpr-rate" data-act="rate-book" data-b="${esc(b.id)}">${icon('star')}${L('قيّم الكتاب', 'Rate the book', 'قيّم الكتاب')}</button>`;
+    return `<section class="card sect bp-revs${list.length ? '' : ' bpr-one'}" id="bp-revs" aria-labelledby="bpr-h">
+      <header class="bpr-head"><h2 id="bpr-h">${icon('chat')}${L('آراء الحلقة', 'The circle’s reviews', 'آراء الحلقة')}</h2>${list.length ? `<small class="bpr-sum">${summary(list)}</small>` : ask ? rate('pill') : ''}</header>
+      ${ask && list.length ? rate('btn ghost') : ''}
       ${list.length ? `<div class="bpr-list">${list.slice(0, SHOW).map(row).join('')}</div>` : ''}
       ${list.length > SHOW ? `<button type="button" class="pill bpr-all" data-act="rev-all" data-b="${esc(b.id)}">${/* B12-5: the count is in the heading */ L('كل الآراء', 'All reviews', 'كل الآراء')}</button>` : ''}
     </section>`;

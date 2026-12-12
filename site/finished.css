@@ -49,3 +49,9 @@
 .bpr-row .bpr-edit { width: 44px; padding: 0; justify-content: center; }
 .bpr-row .bpr-edit .ic { width: 17px; height: 17px; }
 .bp-revs { gap: 6px; padding-block: 10px; }
+
+/* B12-6: with no review yet, «قيّم الكتاب» is a pill on the heading's row (the card is one row) */
+.bp-revs.bpr-one .bpr-head { align-items: center; }
+.bp-revs .bpr-head .bpr-rate { width: auto; flex: none; min-height: 44px; box-shadow: var(--lip); }
+/* the rating sheet from the book's page: a smaller cover (the celebration keeps the big one) */
+.sheet.rate-book .celeb .cover.lg { width: 96px; }

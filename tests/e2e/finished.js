@@ -273,7 +273,7 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
 
     const myItems = (bid) => p.evaluate((b) => window.A.V.shelfItems(window.A.S.me).filter((x) => x.together === b && !x.virtual).map((x) => ({ id: x.id, rating: x.rating, review: x.review })), bid);
 
-    await step('B6-4: finished without rating: the card offers «قيّم الكتاب واكتب رأيك»; the sheet saves, no confetti, prog.finished kept', async () => {
+    await step('B6-4: finished without rating: the card offers «قيّم الكتاب» (B12-6: a pill on the heading row); the sheet saves, no confetti, prog.finished kept', async () => {
       // I finished bkB and closed the rating sheet (only the progress doc says so)
       const fin0 = new Date(Date.now() - 2 * 3600e3).toISOString();
       await putProg('bkB', me, { finished: fin0, last: 60 });
@@ -281,7 +281,10 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await goBook('bkB');
       await p.waitForSelector('#bp-revs .bpr-rate');
       assert(!(await p.$('#bp-revs .bpr-row')), 'no rows yet');
-      assert((await p.textContent('#bp-revs .bpr-rate')).includes('قيّم الكتاب واكتب رأيك'), 'button');
+      assert((await p.textContent('#bp-revs .bpr-rate')).trim() === 'قيّم الكتاب', 'button');
+      // B12-6: one row: the pill sits on the heading's line
+      const one = await p.evaluate(() => { const h = document.querySelector('#bp-revs .bpr-head h2').getBoundingClientRect(); const b = document.querySelector('#bp-revs .bpr-rate').getBoundingClientRect(); return b.top < h.bottom && b.bottom > h.top && !!document.querySelector('#bp-revs .bpr-head .bpr-rate'); });
+      assert(one, 'the pill is not on the heading row');
       await p.evaluate(() => (window.__chimes = 0, window.__confetti = 0, (() => {
         const U = window.A.U;
         const c0 = U.chime, f0 = U.confetti;
@@ -293,6 +296,9 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       const title = await p.textContent('.sheet.rate-book .sh-head b');
       assert(title.includes('قيّم الكتاب') && !title.includes('خلّصت الكتاب'), 'title: ' + title);
       assert(!(await p.$('.sheet.rate-book .xp-lines')), 'no XP line');
+      // B12-6: not on my shelf yet: one short line says where it goes; the cover is the smaller one
+      const rs = await p.evaluate(() => ({ t: document.querySelector('.sheet.rate-book .celeb > p').textContent, w: Math.round(document.querySelector('.sheet.rate-book .cover').getBoundingClientRect().width) }));
+      assert(rs.t === 'هيتحط في مكتبتك تحت «قريته»' && rs.w <= 100, JSON.stringify(rs));
       await T(400);
       await p.click('.sheet.rate-book #fin-stars [data-star="3"]');
       await p.fill('.sheet.rate-book #fin-review', 'مفيد بس طويل شوية');
