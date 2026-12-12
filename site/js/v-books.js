@@ -1629,7 +1629,7 @@
           ${re ? `<button type="button" class="re" dir="auto" data-act="msg-jump" data-mid="${esc(re.id)}" aria-label="${L('روح للرسالة دي', 'Go to this message', 'انتقل إلى هذه الرسالة')}"><b>${esc(D.name(re.by))}</b> ${reLock ? `🔒 ${L('من غير حرق', 'no spoilers', 'بلا حرق')}` : esc(quoteOf(re).slice(0, 90))}</button>` : ''}
           ${m.pics && A.Pics ? A.Pics.bubble(m, ch) : ''}
           ${m.aud && A.Voice ? A.Voice.bubble(m) : ''}
-          ${(A.Pics && A.Pics.hideText(m)) || (A.Voice && A.Voice.hideText(m)) ? '' : `<p dir="auto">${esc(m.text)}</p>`}
+          ${(A.Pics && A.Pics.hideText(m)) || (A.Voice && A.Voice.hideText(m)) ? '' : `<p dir="auto">${V.mjText ? V.mjText(m) : esc(m.text)}</p>`}
           ${reacts.length && V.rxPill ? `<div class="reacts">${V.rxPill('msg', m.id, { cls: 'sm' })}</div>` : ''}`}
         </div>
       </div>`);
@@ -1776,8 +1776,10 @@
       if (!A.Pics.can(to.b)) return V.mjAsk ? V.mjAsk(f.dataset.key) : undefined;
       const re = V.replyTo && V.replyTo.key === f.dataset.key ? V.replyTo.mid : '';
       tySet('');
-      const sent = await A.Pics.send({ b: to.b, ch: to.ch, key: f.dataset.key, text, re, ref: to.ref, pl: to.pl });
-      if (!sent) return;
+      // notes64 M: the box's mentions go only with words
+      const men = text && V.mjMenTake ? V.mjMenTake(f.dataset.key, text) : [];
+      const sent = await A.Pics.send({ b: to.b, ch: to.ch, key: f.dataset.key, text, re, ref: to.ref, pl: to.pl, men });
+      if (!sent) return V.mjMenBack && V.mjMenBack(f.dataset.key, men);
       // the box goes back to the filter's tag (tagged or not), and says so when the filter hides what went
       if (f.dataset.stream && V.mjSent) V.mjSent(f.dataset.key), V.mjShown && V.mjShown(f.dataset.key, to);
       const t2 = document.querySelector(`[data-send][data-key="${CSS.escape(f.dataset.key)}"] textarea`) || ta;
@@ -1797,10 +1799,13 @@
     const id = D.newId();
     // the tag goes with this message (the box goes back to the filter's, if any; put back if it isn't sent)
     const untag = f.dataset.stream && V.mjSent ? V.mjSent(f.dataset.key) : null;
+    // notes64 M: who the words mention (majlis.js), only those still in them
+    const men = V.mjMenTake ? V.mjMenTake(f.dataset.key, text) : [];
     try {
-      await D.set(`msgs/${id}`, Object.assign({ b: to.b, ch: to.ch, by: S.me, text, at: U.nowIso(), re, react: {} }, to.ref ? { ref: to.ref } : {}));
+      await D.set(`msgs/${id}`, Object.assign({ b: to.b, ch: to.ch, by: S.me, text, at: U.nowIso(), re, react: {} }, to.ref ? { ref: to.ref } : {}, men.length ? { men } : {}));
     } catch (err) {
       if (untag) untag();
+      if (V.mjMenBack) V.mjMenBack(f.dataset.key, men);
       // not sent (no connection…): the text goes back in the box so nothing typed is lost (D.set already warned)
       V.restoreText(document.querySelector(`[data-send][data-key="${CSS.escape(f.dataset.key)}"] textarea`) || ta, text);
       return;

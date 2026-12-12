@@ -45,7 +45,12 @@
     const mine = new Set(S.msgs.filter((m) => m.by === me).map((m) => m.id));
     // chapters' discussions were taken out (2026-11-28): replies left in them have nowhere to open
     // a reply past my reach («من غير حرق», a tagged one in «المجلس») shows no words here either
-    for (const m of S.msgs) if (m.re && mine.has(m.re) && m.by !== me && !/^hd-/.test(m.ch || '')) out.push({ t: m.at, kind: 'msgreply', who: m.by, b: m.b, ch: m.ch || 'gen', mid: m.id, text: V.mjLock && V.mjLock(m) ? `🔒 ${L('من غير حرق', 'no spoilers', 'بلا حرق')}` : (A.Voice && A.Voice.quote(m)) || (A.Pics ? A.Pics.quote(m) : m.text) });
+    // notes64 M: a message that mentions me is one line «ذكرك …» (also when it answers mine: never two lines)
+    for (const m of S.msgs) {
+      if (m.by === me || /^hd-/.test(m.ch || '')) continue;
+      const men = V.mjMenMe && V.mjMenMe(m);
+      if (men || (m.re && mine.has(m.re))) out.push({ t: m.at, kind: men ? 'mention' : 'msgreply', who: m.by, b: m.b, ch: m.ch || 'gen', mid: m.id, text: V.mjLock && V.mjLock(m) ? `🔒 ${L('من غير حرق', 'no spoilers', 'بلا حرق')}` : (A.Voice && A.Voice.quote(m)) || (A.Pics ? A.Pics.quote(m) : m.text) });
+    }
     for (const b of S.books.values()) if (b.addedBy && b.addedBy !== me && b.addedAt) out.push({ t: b.addedAt, kind: 'book', who: b.addedBy, b: b.id, book: b });
     // headings others put in a book's contents (one line per person, book and day), when I use «الفهرس»
     if (A.Hd && A.Hd.on()) {
@@ -150,6 +155,11 @@
         const bt = bk ? bdiT(bk.title) : '';
         return bk ? L(`رد من ${who} على رسالتك في مجلس ${bt}`, `${who} replied to your message in the Majlis of ${bt}`, `رد من ${who} على رسالتك في مجلس ${bt}`) : L(`رد من ${who} على رسالتك`, `${who} replied to your message`);
       }
+      case 'mention': {
+        const bk = x.b && x.b !== '_c' ? S.books.get(x.b) : null;
+        const bt = bk ? bdiT(bk.title) : '';
+        return bk ? L(`ذكرك ${who} في مجلس ${bt}`, `${who} mentioned you in the Majlis of ${bt}`, `ذكرك ${who} في مجلس ${bt}`) : L(`ذكرك ${who} في المجلس`, `${who} mentioned you in the Majlis`, `ذكرك ${who} في المجلس`);
+      }
       case 'book': return L(`كتاب جديد في الحلقة من ${who}: ${title}`, `${who} added a new book: ${title}`, `كتاب جديد في الحلقة من ${who}: ${title}`);
       case 'off': return L(`${who}: ${A.Off.text(x.o)}`, `${who}: ${A.Off.text(x.o)}`);
       case 'heads': return L(`في فهرس ${title}: ${L.count(x.n, 'heading')} من ${who}`, `${who} added ${L.count(x.n, 'heading')} to the contents of ${title}`, `في فهرس ${title}: ${L.count(x.n, 'heading')} من ${who}`);
@@ -165,7 +175,7 @@
     }
     return '';
   };
-  const ICON = { ask: 'hand', askans: 'hand', propose: 'vote', propok: 'check', propno: 'vote', sess: 'clock', sesscx: 'clock', pics: 'image', heads: 'list', reply: 'chat', thread: 'chat', like: 'heart', cheer: 'cheer', poke: 'hand', msgreply: 'chat', book: 'books', throw: 'sparkle', off: 'calendar', rrx: 'heart', evrx: 'heart' };
+  const ICON = { ask: 'hand', askans: 'hand', propose: 'vote', propok: 'check', propno: 'vote', sess: 'clock', sesscx: 'clock', pics: 'image', heads: 'list', reply: 'chat', thread: 'chat', like: 'heart', cheer: 'cheer', poke: 'hand', msgreply: 'chat', mention: 'at', book: 'books', throw: 'sparkle', off: 'calendar', rrx: 'heart', evrx: 'heart' };
 
   /* climb 52 r7: a quoted note ends on a whole word («…أهم من الإجابة…», never «الإجابة الـ…»): cut at a space here,
      then, once drawn, words come off the end until the line fits (fitWords) */
@@ -234,7 +244,7 @@
           if (x.pid && V.openProps) V.openProps(); // a suggestion: «كتبنا» at the suggestions
           else if (x.nid) V.openNote(x.nid, x.rid ? { rep: x.rid } : {}); // a reply: the list opens at it
           // «المجلس»: the whole stream, at that reply, lit
-          else if (x.kind === 'msgreply') V.openMajlis ? V.openMajlis(null, null, x.mid) : V.go('circle', { seg: 'chat' });
+          else if (x.kind === 'msgreply' || x.kind === 'mention') V.openMajlis ? V.openMajlis(null, null, x.mid) : V.go('circle', { seg: 'chat' });
           else if (x.kind === 'poke' && x.b && S.books.has(x.b)) A.R.open(x.b);
           else if (x.kind === 'throw' && A.Play) A.Play.throwSheet(x.who);
           else if (x.kind === 'heads' && A.Hd && D.book(x.b)) A.Hd.sheet(x.b);
