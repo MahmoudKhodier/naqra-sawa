@@ -444,7 +444,7 @@ const lines = (p) => p.evaluate(() => [...document.querySelectorAll('.inbox li')
       await portion(a, bid, wp.id);
       await until(a, 'the tally', () => { const t = document.querySelector('.pace [data-pace-t]'); return t && !t.hidden; });
       const t = await a.$eval('.pace [data-pace-t]', (x) => x.innerText);
-      assert(/١ شايفينه تقيل/.test(t) && /١ مناسب/.test(t), 'tally: ' + t);
+      assert(/١ تقيل/.test(t) && /١ مناسب/.test(t) && !/الأسبوع/.test(t), 'tally: ' + t); // B12-3: short, this week unnamed
       await pic(a, 'b2-5-tally');
       // nobody reads anyone's answer: the owner's own select sees none; a member's tally call is refused
       const seen = await a.evaluate(async () => {

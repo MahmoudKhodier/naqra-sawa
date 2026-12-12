@@ -420,7 +420,7 @@
   const VOTES = () => [
     [1, L('خفيف', 'Light', 'خفيف')],
     [2, L('مناسب', 'Just right', 'مناسب')],
-    [3, L('تقيل عليّا', 'Too heavy for me', 'ثقيل عليّ')],
+    [3, L('تقيل', 'Heavy', 'ثقيل')], // B12-3: the heading asks; the answer is one word
   ];
   const tallies = new Map(); // book → {at, t} (the planner's last answer from pace_tally)
   Ak.paceRow = (b) => {
@@ -429,7 +429,7 @@
     const v = myVote(b.id, wk);
     const plan = V.canPlan(b);
     return `<div class="pace" data-pace="${esc(b.id)}">
-      <div class="pace-h"><b>${L('الورد تقيل؟', 'Is the portion heavy?', 'هل الورد ثقيل؟')}</b><small>${icon('lock')}${L('محدش هيعرف إجابتك', 'Nobody sees your answer', 'لن يعرف أحد إجابتك')}</small></div>
+      <div class="pace-h"><b>${L('الورد تقيل؟', 'Is the portion heavy?', 'هل الورد ثقيل؟')}</b><small>${icon('lock')}${L('من غير اسمك', 'Nameless', 'دون اسمك')}</small></div>
       <div class="off-pick pace-v" role="group">${VOTES().map(([n, t]) => `<button type="button" class="off-d${v === n ? ' on' : ''}" data-pace-v="${n}" aria-pressed="${v === n}">${t}</button>`).join('')}</div>
       ${plan ? `<p class="pace-t" data-pace-t hidden></p>` : ''}
     </div>`;
@@ -437,11 +437,12 @@
   const tallyText = (t) => {
     if (!t || !(t.n >= 2)) return '';
     const parts = [];
-    if (t.heavy) parts.push(L(`${L.num(t.heavy)} شايفينه تقيل`, `${t.heavy} find it heavy`, `${L.num(t.heavy)} يرونه ثقيلًا`));
+    // B12-3: the counts in the answers' own words («٢ تقيل · ١ مناسب»); this week needs no name, last week says so
+    if (t.heavy) parts.push(L(`${L.num(t.heavy)} تقيل`, `${t.heavy} heavy`, `${L.num(t.heavy)} ثقيل`));
     if (t.ok) parts.push(L(`${L.num(t.ok)} مناسب`, `${t.ok} just right`, `${L.num(t.ok)} مناسب`));
     if (t.light) parts.push(L(`${L.num(t.light)} خفيف`, `${t.light} light`, `${L.num(t.light)} خفيف`));
-    const when = t.wk === U.weekStart() ? L('الأسبوع ده', 'This week', 'هذا الأسبوع') : L('الأسبوع اللي فات', 'Last week', 'الأسبوع الماضي');
-    return `${icon('chart')}<span><b>${when}:</b> ${parts.join(' • ')}</span>`;
+    const when = t.wk === U.weekStart() ? '' : `<b>${L('الأسبوع اللي فات:', 'Last week:', 'الأسبوع الماضي:')}</b> `;
+    return `${icon('chart')}<span>${when}${parts.join(' · ')}</span>`;
   };
   // the planner's tally line, filled when the server answers (hidden while fewer than 2 answered)
   Ak.paceTally = async (root, b) => {
@@ -498,7 +499,7 @@
         if (!c) throw new Error('offline');
         const { error } = await c.from('pace_votes').upsert({ circle_id: cid(), book: b.id, wk, uid: S.me, v, at: U.nowIso() }, { onConflict: 'circle_id,book,wk,uid' });
         if (error) throw error;
-        U.toast(L('شكرًا! اتسجّلت من غير اسمك', 'Thanks! Counted without your name', 'شكرًا! سُجّلت دون اسمك'));
+        U.toast(L('اتسجّل ✓', 'Counted ✓', 'سُجّل ✓'));
         Ak.paceTally(box, b);
       } catch (err) {
         paint(box, prev);
