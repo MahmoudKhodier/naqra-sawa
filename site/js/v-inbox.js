@@ -71,7 +71,6 @@
     if (A.Asks) out.push(...A.Asks.inboxItems());
     // «جلسة الكتاب»: a new one and a cancelled one by someone else, for a book I read or one I said «جاي» to
     if (A.Sess) for (const x of A.Sess.events()) if (x.u !== me && (!notMine(x.s.b) || A.Sess.mine(x.s) === 1)) out.push({ t: x.t, kind: x.cx ? 'sesscx' : 'sess', who: x.u, b: x.s.b, book: S.books.get(x.s.b), x });
-    if (A.Sess && A.Sess.altItems) out.push(...A.Sess.altItems()); // «اقترح ميعاد تاني»: for the book's planners
     for (const t of (S.throws || new Map()).values()) if (t.to === me && t.by !== me && A.Play) out.push({ t: t.at, kind: 'throw', who: t.by, it: t.it, th: t });
     // a plan change or a book's own day off: only for that book's readers
     if (A.Off) for (const o of A.Off.items()) if (o.by !== me && !(o.b && notMine(o.b))) out.push({ t: o.at, kind: 'off', who: o.by, o });
@@ -159,14 +158,13 @@
       case 'propose': return L(`اقتراح كتاب من ${who}: ${title} — مستني رأيك`, `${who} suggested ${title} — waiting for your say`, `اقتراح كتاب من ${who}: ${title} — بانتظار رأيك`);
       case 'propok': return L(`اقتراحك ${title} اتقبل 🎉`, `Your suggestion ${title} was accepted 🎉`, `قُبل اقتراحك ${title} 🎉`);
       case 'propno': return L(`اقتراحك ${title}: مش دلوقتي`, `Your suggestion ${title}: not now`, `اقتراحك ${title}: ليس الآن`);
-      case 'sessalt': return A.Sess.altLine(x.x, who, title);
       case 'ask':
       case 'askans': return A.Asks.inboxLine(x, who, title);
       case 'throw': { const g = A.Play.glyph(A.Play.item(x.it, x.th)[1]), n = A.Play.itemName(x.it); return L(`${n} ${g} من ${who}`.trim(), `${n} ${g} from ${who}`.trim()); }
     }
     return '';
   };
-  const ICON = { ask: 'hand', askans: 'hand', sessalt: 'clock', propose: 'vote', propok: 'check', propno: 'vote', sess: 'clock', sesscx: 'clock', pics: 'image', heads: 'list', reply: 'chat', thread: 'chat', like: 'heart', cheer: 'cheer', poke: 'hand', msgreply: 'chat', book: 'books', throw: 'sparkle', off: 'calendar', rrx: 'heart', evrx: 'heart' };
+  const ICON = { ask: 'hand', askans: 'hand', propose: 'vote', propok: 'check', propno: 'vote', sess: 'clock', sesscx: 'clock', pics: 'image', heads: 'list', reply: 'chat', thread: 'chat', like: 'heart', cheer: 'cheer', poke: 'hand', msgreply: 'chat', book: 'books', throw: 'sparkle', off: 'calendar', rrx: 'heart', evrx: 'heart' };
 
   /* climb 52 r7: a quoted note ends on a whole word («…أهم من الإجابة…», never «الإجابة الـ…»): cut at a space here,
      then, once drawn, words come off the end until the line fits (fitWords) */
@@ -238,7 +236,7 @@
           else if (x.kind === 'poke' && x.b && S.books.has(x.b)) A.R.open(x.b);
           else if (x.kind === 'throw' && A.Play) A.Play.throwSheet(x.who);
           else if (x.kind === 'heads' && A.Hd && D.book(x.b)) A.Hd.sheet(x.b);
-          else if ((x.kind === 'sess' || x.kind === 'sesscx' || x.kind === 'sessalt') && S.books.has(x.b) && V.openMajlis) V.openMajlis(x.b);
+          else if ((x.kind === 'sess' || x.kind === 'sesscx') && S.books.has(x.b) && V.openMajlis) V.openMajlis(x.b);
           else if (x.kind === 'pics' && S.books.has(x.b)) V.go('book-' + x.b, { tab: 'pics' });
           else if (x.kind === 'off') x.o && x.o.kind === 'plan' && S.books.has(x.o.b) ? V.go('book-' + x.o.b, { tab: 'plan' }) : V.offSheet();
           else if (x.b && S.books.has(x.b)) V.go('book-' + x.b);

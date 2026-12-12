@@ -1,4 +1,4 @@
-/* «اقترح ميعاد تاني» (session.js, notes63 B3): a member's link / pill and picker, the planner's suggested times. */
+/* «اقترح ميعاد تاني» (session.js, notes63 B3): a member's link / pill and picker. */
 
 /* a member: the pill after «مش هقدر», the quiet link for anyone else, my suggestion once sent */
 .ss-alt-btn { align-self: stretch; min-height: 44px; justify-content: center; border-radius: 999px; border-width: 1px; box-shadow: var(--lip); }
@@ -8,14 +8,5 @@
 .ss-alt-link.mine .ic { width: 16px; height: 16px; color: var(--lapis); flex: none; }
 .ss-alt-link.mine u { color: var(--lapis); text-underline-offset: 3px; }
 
-/* the planner: each suggested time, an edged row with the lip */
-.ss-alts { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.ss-alts-h { color: var(--ink3); font-size: var(--fs-cap); }
-.ss-alt-g { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 12px; border: 1px solid color-mix(in srgb, var(--lapis) 35%, var(--line)); border-radius: 14px; background: var(--lapis-s); box-shadow: var(--lip); color: var(--ink); font: inherit; text-align: start; min-width: 0; }
-.ss-alt-g .ss-avs { flex: none; }
-.ss-alt-g .ss-alt-t { flex: 1; min-width: 0; margin-inline-start: 6px; font-weight: 700; font-size: var(--fs-sm); color: var(--lapis); }
-.ss-alt-g > .ic { flex: none; width: 18px; height: 18px; color: var(--lapis); }
-
-/* the sheets */
+/* the picker */
 .ss-alt-sheet .ss-alt-now { margin: 0; color: var(--ink2); font-size: var(--fs-sm); }
-.ss-sheet .ss-alt-pre { margin: 2px 0; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--lapis) 35%, var(--line)); border-radius: 12px; background: var(--lapis-s); color: var(--ink); font-size: var(--fs-sm); }
