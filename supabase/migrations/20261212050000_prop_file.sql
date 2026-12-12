@@ -1,0 +1,158 @@
+-- notes63 B13: a book suggestion comes with its file; the admins' decision publishes it or drops it.
+-- Each block below is its own change (B13-1 … B13-4), so one can be taken back alone. Safe to re-run.
+--
+-- Where a suggestion's file lives: the `books` bucket, '<circle>/prop/<suggester uid>/<suggestion id>/<file>.pdf'.
+--   * the suggester uploads it while suggesting (before the suggestion is saved, or while it is still undecided);
+--   * until a live circle book names it, only the suggester, the owner and admins read it (an admin may open it to
+--     decide); once a book is published from it, every member reads it, as any circle book's file;
+--   * it counts toward the circle's 400 MB for book files (book_files_bytes counts every '<circle>/…' file but the
+--     private ones, so these too).
+--
+-- Replaces (re-created whole here; the earlier files are never edited):
+--   * policy "books: members read"        from 20261030002000_private_books.sql (now also leaves out 'prop/');
+--   * function tg_docs_books_guard()      from 20261105000100_books_guard.sql (B13-2: an admin's publish may name
+--                                           the suggester as the book's adder);
+--   * function books_can_upload()         from 20261212000000_members_guard.sql (B13-4);
+--   * function tg_docs_book_publish_mark() from 20261212000000_members_guard.sql (B13-2: also marks it accepted).
+
+-- ---------------------------------------------------------------------
+-- B13-1: the file goes up with the suggestion
+-- ---------------------------------------------------------------------
+-- whether a suggestion carries a file (`file.parts`, one part at least)
+create or replace function public.prop_has_file(p_data jsonb)
+returns boolean language sql immutable set search_path = '' as $$
+  select coalesce(jsonb_typeof(p_data -> 'file') = 'object'
+                  and jsonb_typeof(p_data -> 'file' -> 'parts') = 'array'
+                  and jsonb_array_length(p_data -> 'file' -> 'parts') > 0, false);
+$$;
+
+-- '<circle>/prop/<uid>/<suggestion id>/<file>.pdf', exactly
+create or replace function public.prop_file_name_ok(p_circle uuid, p_name text, p_uid text, p_prop text)
+returns boolean language sql immutable set search_path = '' as $$
+  select coalesce(p_prop ~ '^[A-Za-z0-9_-]{1,64}$' and p_uid ~ '^[0-9a-f-]{36}$'
+                  and p_name ~ ('^' || p_circle::text || '/prop/' || p_uid || '/' || p_prop || '/[A-Za-z0-9_-]{1,64}\.pdf$'), false);
+$$;
+
+-- the upload: my own folder, a suggestion not saved yet or mine and undecided, within the circle's 400 MB
+create or replace function public.books_prop_can_upload(p_name text, p_meta jsonb)
+returns boolean language plpgsql stable security definer set search_path = '' as $$
+declare
+  f      text[] := string_to_array(p_name, '/');
+  v_uid  text := (select auth.uid())::text;
+  v_c    uuid;
+  v_d    jsonb;
+  v_del  boolean;
+  v_used bigint;
+  v_size bigint := case when p_meta ->> 'size' ~ '^[0-9]{1,18}$' then (p_meta ->> 'size')::bigint else 0 end;
+begin
+  if v_uid is null or array_length(f, 1) <> 5 or f[2] <> 'prop' or not public.is_member_text(f[1]) then return false; end if;
+  v_c := f[1]::uuid;
+  if not public.prop_file_name_ok(v_c, p_name, v_uid, f[4]) then return false; end if;
+  select d.data, d.deleted into v_d, v_del from public.docs d
+   where d.circle_id = v_c and d.col = 'proposals' and d.id = f[4];
+  if found and (v_del or (v_d ->> 'by') is distinct from v_uid or public.js_truthy(v_d -> 'ok')
+                or public.js_truthy(v_d -> 'no') or public.js_truthy(v_d -> 'chosen')) then
+    return false;
+  end if;
+  v_used := public.book_files_bytes(v_c);
+  return v_used < public.book_files_cap() and v_used + v_size <= public.book_files_cap();   -- refused once at the line
+end $$;
+
+-- who reads it: the suggester, the owner and admins; every member once a live book of the circle names it
+create or replace function public.books_prop_can_read(p_name text)
+returns boolean language plpgsql stable security definer set search_path = '' as $$
+declare
+  f   text[] := string_to_array(p_name, '/');
+  v_c uuid;
+begin
+  if array_length(f, 1) <> 5 or f[2] <> 'prop' or not public.is_member_text(f[1]) then return false; end if;
+  v_c := f[1]::uuid;
+  if f[3] = (select auth.uid())::text then return true; end if;
+  if coalesce(public.member_role(v_c) in ('owner', 'admin'), false) then return true; end if;
+  return exists (select 1 from public.docs b
+                  where b.circle_id = v_c and b.col = 'books' and not b.deleted
+                    and jsonb_typeof(b.data -> 'parts') = 'array'
+                    and b.data -> 'parts' @> jsonb_build_array(jsonb_build_object('id', p_name)));
+end $$;
+
+revoke all on function public.prop_has_file(jsonb) from public, anon;
+grant execute on function public.prop_has_file(jsonb) to authenticated;
+revoke all on function public.prop_file_name_ok(uuid, text, text, text) from public, anon;
+grant execute on function public.prop_file_name_ok(uuid, text, text, text) to authenticated;
+revoke all on function public.books_prop_can_upload(text, jsonb) from public, anon;
+grant execute on function public.books_prop_can_upload(text, jsonb) to authenticated;
+revoke all on function public.books_prop_can_read(text) from public, anon;
+grant execute on function public.books_prop_can_read(text) to authenticated;
+
+-- every member reads a circle book's file, as before, but neither private files nor suggestions' files
+drop policy if exists "books: members read" on storage.objects;
+create policy "books: members read" on storage.objects for select to authenticated
+  using (bucket_id = 'books' and public.is_member_text((storage.foldername(name))[1])
+         and coalesce((storage.foldername(name))[2], '') not in ('private', 'prop'));
+drop policy if exists "books: suggestion read" on storage.objects;
+create policy "books: suggestion read" on storage.objects for select to authenticated
+  using (bucket_id = 'books' and coalesce((storage.foldername(name))[2], '') = 'prop'
+         and public.books_prop_can_read(name));
+drop policy if exists "books: suggestion upload" on storage.objects;
+create policy "books: suggestion upload" on storage.objects for insert to authenticated
+  with check (bucket_id = 'books' and coalesce((storage.foldername(name))[2], '') = 'prop'
+              and public.books_prop_can_upload(name, metadata));
+-- deleting one: "books: members delete" (20261105000100_books_guard.sql) already covers it: its uploader (the
+-- suggester), the owner or an admin
+
+-- the suggestion doc: `file = {parts: [{id, from, to, bytes}], size, sizes?, fp, lang, toc?, cover?}` — the book's
+-- details read from the PDF on the suggester's phone, so «اقبله» makes the book without the file. Only the suggester
+-- puts it there, naming files in their own folder of that suggestion that are really there, while it is undecided and
+-- the circle is within its cap (the upload policy is best effort, as in B1-2); once decided it never changes.
+create or replace function public.tg_docs_prop_file_guard()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid  text := (select auth.uid())::text;
+  v_old  jsonb;
+  v_f    jsonb;
+  v_p    jsonb;
+  v_n    int;
+begin
+  if v_uid is null then return new; end if;                  -- service role, maintenance jobs
+  if new.col <> 'proposals' or new.deleted then return new; end if;
+  if tg_op = 'INSERT' and exists (select 1 from public.docs d where d.circle_id = new.circle_id and d.col = new.col and d.id = new.id) then
+    return new;                                              -- an upsert: the update that follows decides
+  end if;
+  v_old := case when tg_op = 'UPDATE' and not old.deleted then old.data -> 'file' end;
+  v_f := new.data -> 'file';
+  if v_f is not distinct from v_old then return new; end if;
+  if tg_op = 'UPDATE' and not old.deleted
+     and (public.js_truthy(old.data -> 'ok') or public.js_truthy(old.data -> 'no') or public.js_truthy(old.data -> 'chosen')) then
+    raise exception 'a suggestion''s file stays as it was once it is decided' using errcode = '42501';
+  end if;
+  if v_f is null or jsonb_typeof(v_f) = 'null' then return new; end if;   -- taken off (the author guard says who)
+  if (new.data ->> 'by') is distinct from v_uid then
+    raise exception 'only the suggester puts a file on a suggestion' using errcode = '42501';
+  end if;
+  if jsonb_typeof(v_f) <> 'object' or jsonb_typeof(v_f -> 'parts') <> 'array' then
+    raise exception 'a suggestion''s file is {parts: [...]}' using errcode = '22023';
+  end if;
+  v_n := jsonb_array_length(v_f -> 'parts');
+  if v_n < 1 or v_n > 40 then
+    raise exception 'a suggestion''s file has 1 to 40 parts' using errcode = '22023';
+  end if;
+  for v_p in select * from jsonb_array_elements(v_f -> 'parts') loop
+    if jsonb_typeof(v_p) <> 'object' or jsonb_typeof(v_p -> 'id') <> 'string'
+       or not public.prop_file_name_ok(new.circle_id, v_p ->> 'id', v_uid, new.id) then
+      raise exception 'a suggestion''s file is in its suggester''s own folder of that suggestion' using errcode = '42501';
+    end if;
+    if not exists (select 1 from storage.objects o where o.bucket_id = 'books' and o.name = v_p ->> 'id') then
+      raise exception 'a suggestion''s file must be uploaded first' using errcode = '42501';
+    end if;
+  end loop;
+  if public.book_files_bytes(new.circle_id) > public.book_files_cap() then
+    raise exception 'the circle''s book files are over their cap (storage limit)' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+
+revoke all on function public.tg_docs_prop_file_guard() from public, anon, authenticated;
+
+drop trigger if exists docs_prop_file_guard on public.docs;
+create trigger docs_prop_file_guard before insert or update on public.docs
+  for each row execute function public.tg_docs_prop_file_guard();

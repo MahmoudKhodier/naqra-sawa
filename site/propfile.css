@@ -1,0 +1,15 @@
+/* notes63 B13: a book suggestion comes with its file (v-books.js V.propose / proposalsBlock). */
+
+/* B13-1: the suggestion sheet: the picked PDF's row and its ✕ (an edged 44px tile with the lip) */
+.pr-file-w { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.pr-file-w .pr-file { flex: 1; min-width: 0; margin-top: 0; }
+.pr-file-w .pr-x { width: 44px; height: 44px; border: 1px solid var(--line); background: var(--card); color: var(--ink2); box-shadow: var(--lip); }
+.pr-file-w .pr-x .ic { width: 18px; height: 18px; }
+.pr-file .pr-file-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the upload, in the sheet's place (the add sheet's look, .ab-prog) */
+.pr-prog .ab-prog { padding: 24px 10px; }
+
+/* the suggestions list: a small file mark before the pages, and the admins' «الملف» */
+.plist .pl-fi { display: inline-flex; vertical-align: -2px; margin-inline-end: 3px; color: var(--lapis); }
+.plist .pl-fi .ic { width: 13px; height: 13px; }
+.pl-acts .pl-file { color: var(--lapis); }

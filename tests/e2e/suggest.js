@@ -2,8 +2,8 @@
 /*
  * notes63 B1: book suggestions with the admins' approval, and what a plain member may no longer do alone.
  * An owner (أحمد), an admin (دينا) and a plain member (بسمة):
- *  - the plain member's «كتبنا» says «اقترح» (no «ضيف»); its sheet takes the PDF only to show its pages, says the
- *    admins decide, and uploads nothing
+ *  - the plain member's «كتبنا» says «اقترح» (no «ضيف»); its sheet says the admins decide; a PDF picked there goes up
+ *    with the suggestion (B13-1: its own folder `prop/<uid>/<id>/`, a failed upload brings the form back with why)
  *  - votes; «كتبنا»'s tab counts the waiting suggestions for the owner and admins; «عدّل الاقتراح» only for its author
  *  - «مش دلوقتي» with a reason (the suggester's inbox line), «اقبله» (the suggester's inbox line, «اتقبل — مستني الملف»)
  *  - the suggester uploads the file and becomes the book's adder; the admin uploads another accepted one
@@ -126,7 +126,7 @@ const tabCount = (p) => p.evaluate(() => { const b = document.querySelector('#na
       await until(b, 'the book on the member\'s phone', (id) => window.A.S.books.has(id), bookA);
     });
 
-    await step('A plain member\'s «كتبنا» says «اقترح»; the sheet shows the PDF\'s pages and uploads nothing', async () => {
+    await step('A plain member\'s «كتبنا» says «اقترح»; the sheet shows the PDF\'s pages and uploads it with the suggestion (B13-1)', async () => {
       await goBooks(b);
       const add = await b.textContent('#screen .lib-add');
       assert(/اقترح/.test(add) && !/ضيف/.test(add), 'header button: ' + add);
@@ -142,12 +142,40 @@ const tabCount = (p) => p.evaluate(() => { const b = document.querySelector('#na
       await until(b, 'pages shown', () => /٤٠ صفحة/.test((document.querySelector('.pr-file-t') || {}).textContent || ''), null, 20000);
       await b.fill('#pr-title', 'كتاب بسمة');
       await b.fill('#pr-note', 'كتاب حلو قوي');
+      assert(await b.isVisible('[data-pr-x]'), 'the file has its ✕');
+      // a failed upload: the form comes back with why, nothing saved (as the add sheet)
+      await b.evaluate(() => {
+        const S = window.A.S;
+        window.__assets = S.assets;
+        S.assets = Object.assign({}, S.assets, { upload: () => Promise.reject(Object.assign(new Error('x'), { code: 'upstream_error' })) });
+      });
       await b.click('#prop-form .row-btns .btn');
-      await until(b, 'saved', () => [...window.A.S.proposals.values()].some((q) => q.title === 'كتاب بسمة'));
+      await b.waitForSelector('#prop-form:not([hidden]) .pr-err:not([hidden])', { timeout: 10000 });
+      assert(/الرفع وقف/.test(await b.textContent('.pr-err')), 'the error line: ' + (await b.textContent('.pr-err')));
+      assert((await b.inputValue('#pr-title')) === 'كتاب بسمة' && /٤٠ صفحة/.test(await b.textContent('.pr-file-t')), 'the form as it was');
+      assert(!(await propBy(b, 'كتاب بسمة')), 'nothing saved');
+      // the upload goes through: its progress shows in the sheet's place, then the suggestion names the file
+      let go;
+      await b.exposeFunction('__b13go', () => new Promise((r) => (go = r)));
+      await b.evaluate(() => {
+        const S = window.A.S, real = window.__assets;
+        S.assets = Object.assign({}, real, { upload: async (blob, o) => { await window.__b13go(); return real.upload(blob, o); } });
+      });
+      await b.click('#prop-form .row-btns .btn');
+      await b.waitForSelector('.pr-prog:not([hidden]) .ab-prog', { timeout: 10000 });
+      assert(/برفع الملف/.test(await b.textContent('.pr-prog')) && await b.$('#prop-form[hidden]'), 'the progress in the form\'s place');
+      for (let i = 0; i < 50 && !go; i++) await T(100);
+      go();
+      await until(b, 'saved', () => [...window.A.S.proposals.values()].some((q) => q.title === 'كتاب بسمة'), null, 20000);
+      await b.evaluate(() => (window.A.S.assets = window.__assets));
       const p = await propBy(b, 'كتاب بسمة');
-      assert(p.pages === 40 && p.by === bUid && !p.ok && !p.chosen, 'the suggestion: ' + JSON.stringify(p));
-      const files1 = (await env.fake.sql("select count(*)::int n from storage.objects where bucket_id = 'books'"))[0].n;
-      assert(files1 === files0, `nothing uploaded (${files0} → ${files1})`);
+      assert(p.pages === 40 && p.by === bUid && !p.ok && !p.chosen, 'the suggestion: ' + JSON.stringify(p).slice(0, 300));
+      const f = p.file || {};
+      assert(Array.isArray(f.parts) && f.parts.length === 1 && f.parts[0].id.startsWith(`${cid}/prop/${bUid}/${p.id}/`) && f.parts[0].from === 1 && f.parts[0].to === 40, 'its file: ' + JSON.stringify(f.parts));
+      assert(Array.isArray(f.size) && f.lang && typeof f.fp === 'string', 'the book\'s details from the PDF: ' + JSON.stringify({ size: f.size, lang: f.lang }));
+      const files1 = (await env.fake.sql("select name from storage.objects where bucket_id = 'books'")).map((r) => r.name);
+      assert(files1.length === files0 + 1 && files1.includes(f.parts[0].id), `one file uploaded (${files0} → ${files1.length})`);
+      await until(b, 'the sheet closed', () => !document.querySelector('.sheet-wrap #prop-form'));
     });
 
     await step('Votes; «كتبنا»\'s tab counts waiting suggestions for the owner and admins; edit only for the author', async () => {
@@ -160,6 +188,12 @@ const tabCount = (p) => p.evaluate(() => { const b = document.querySelector('#na
       assert((await tabCount(b)) === '', 'no count for the plain member');
       await goBooks(d);
       assert(await d.isVisible('#props .pl-ok') && await d.isVisible('#props .pl-no'), 'the admin has «اقبله» / «مش دلوقتي»');
+      // B13-1: and «الملف» to open the suggestion's file (the server lets the admins read it)
+      assert(await d.isVisible('#props .pl-file') && await d.$('#props .pl-fi'), 'the admin has «الملف» and the file mark');
+      await goBooks(b);
+      assert(!(await b.$('#props .pl-file')) && await b.$('#props .pl-fi'), 'the member sees only the file mark');
+      const got = await d.evaluate(() => { const q = [...window.A.S.proposals.values()].find((x) => x.title === 'كتاب بسمة'); return window.A.R.partBytes(q.file.parts[0]).then((x) => x.byteLength, (e) => 'refused ' + (e && e.status)); });
+      assert(typeof got === 'number' && got > 1000, 'the admin reads the file: ' + got);
       assert(!(await b.$('#props .pl-ok')), 'the member has no decision buttons');
       await d.click('#props [data-act="prop-menu"]');
       await d.waitForSelector('.menu-sheet .menu', { timeout: 5000 });
