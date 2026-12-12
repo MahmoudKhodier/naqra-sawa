@@ -610,7 +610,18 @@
           ctx.font = `600 24px ${UI}`;
           const fls = lines(ctx, fl, PW - 2 * M);
           // one line: a longer one says so with «…» (it used to stop with no sign)
-          const ln = fls.length > 1 ? (fls[0] || '').replace(/\s*\S*$/, '') + ' …' : fls[0] || '';
+          // (the last word makes room for it only when the line has more than one; a single long word is cut by
+          // characters until «…» fits, never left as «…» alone: fix2 #14)
+          let ln = fls[0] || '';
+          if (fls.length > 1) {
+            const w = PW - 2 * M;
+            if (/\s/.test(ln.trim())) ln = ln.replace(/\s*\S*$/, '') + ' …';
+            else {
+              let ch = Array.from(ln.trim());
+              while (ch.length > 1 && ctx.measureText(ch.join('') + '…').width > w) ch.pop();
+              ln = ch.join('') + '…';
+            }
+          }
           text(ln, rtl ? PW - M : M, y + 24, `600 24px ${UI}`, '#6b6352', rtl ? 'rtl' : 'ltr');
           y += 42;
         }

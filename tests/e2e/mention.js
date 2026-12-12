@@ -351,6 +351,49 @@ const BOX = `[data-send][data-key="${KEY}"]`;
       await a.fill(`${BOX} textarea`, '');
     });
 
+    await step('fix2 #11: a short name and a longer one that starts with it: only the name the words hold is mentioned', async () => {
+      const sara2 = '00000000-0000-4000-8000-0000000a6502';
+      const scan = await a.evaluate(() => window.A.V._menScan('@سارة أحمد و@سارة، @سارة', [{ u: 's', n: 'سارة' }, { u: 'l', n: 'سارة أحمد' }]).map((h) => h.x.u + h.i));
+      assert(JSON.stringify(scan) === '["l0","s19"]', 'the scan (longest first, each «@» once, whole words): ' + JSON.stringify(scan));
+      await majlis(a);
+      await a.fill(`${BOX} textarea`, '');
+      await a.click(`${BOX} textarea`);
+      // the short one picked, then written over by the longer one at the same «@»
+      await a.keyboard.type('@سارة');
+      await a.waitForSelector(`.mj-pk .mj-pk-u[data-u="${sara2}"]`);
+      await a.click(`.mj-pk .mj-pk-u[data-u="${sara2}"]`);
+      await T(200);
+      await a.keyboard.type('أ');
+      await a.waitForSelector(`.mj-pk .mj-pk-u[data-u="${sara}"]`);
+      await a.click(`.mj-pk .mj-pk-u[data-u="${sara}"]`);
+      await T(200);
+      assert((await box(a)) === '@سارة أحمد ', 'the box: «' + (await box(a)) + '»');
+      await a.keyboard.type('بس');
+      await send(a);
+      const m = await lastMine(a, '@سارة أحمد بس');
+      assert(m && Array.isArray(m.men) && m.men.length === 1 && m.men[0].u === sara, 'written over: ' + JSON.stringify(m && m.men));
+      // both picked, then the short one erased: she is no longer mentioned
+      await a.click(`${BOX} textarea`);
+      await a.keyboard.type('@سارة');
+      await a.waitForSelector(`.mj-pk .mj-pk-u[data-u="${sara2}"]`);
+      await a.click(`.mj-pk .mj-pk-u[data-u="${sara2}"]`);
+      await T(200);
+      await a.keyboard.type('و @سارة أ');
+      await a.waitForSelector(`.mj-pk .mj-pk-u[data-u="${sara}"]`);
+      await a.click(`.mj-pk .mj-pk-u[data-u="${sara}"]`);
+      await T(200);
+      assert((await box(a)) === '@سارة و @سارة أحمد ', 'both: «' + (await box(a)) + '»');
+      await a.fill(`${BOX} textarea`, 'و @سارة أحمد تاني');
+      await a.dispatchEvent(`${BOX} textarea`, 'input');
+      await a.evaluate(() => document.querySelector('.mj-pk-x') && document.querySelector('.mj-pk-x').click());
+      await send(a);
+      const m2 = await lastMine(a, 'و @سارة أحمد تاني');
+      assert(m2 && Array.isArray(m2.men) && m2.men.length === 1 && m2.men[0].u === sara, 'the short one erased: ' + JSON.stringify(m2 && m2.men));
+      await a.waitForSelector(`.msg[data-mid="${m2.id}"] .mj-men`);
+      const chips = await a.$$eval(`.msg[data-mid="${m2.id}"] .mj-men`, (els) => els.map((e) => e.dataset.uid));
+      assert(chips.length === 1 && chips[0] === sara, 'drawn: ' + JSON.stringify(chips));
+    });
+
     await step('No console errors', async () => {
       const errs = [...(a.__errors || []), ...(b.__errors || [])].filter((e) => !/favicon|fonts|404|42501|403|Forbidden/.test(e));
       assert(!errs.length, errs.slice(0, 4).join('\n'));

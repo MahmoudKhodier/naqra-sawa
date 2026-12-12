@@ -9,15 +9,21 @@
 --                              changes (an edit or a reaction merges and leaves it; a whole-doc write must carry it).
 --                              A message without `men` (older apps) passes as before. tg_docs_author_guard is left
 --                              alone. Errors: 42501 'mention refused …'.
+--                              «@n» counts only as a word of its own (msg_men_tok: the app's boundary rule).
+--   mention_pushes             (fix2) one row per message and target, written by docs_notify_mention: pushed = false
+--                              when the target blocked the sender in «خاص» or the sender pushed 5 to them in the last
+--                              hour (counted on this table). Web push and Android both obey it.
 --   docs_notify_mention        AFTER INSERT (so an edit, a reaction or a retry of the same id never notifies again):
---                              a live message with a non-empty `men` calls qs_call_notify({type: 'mention', circle,
---                              msg}); `notify` reads the message itself, re-checks every target and sends no words.
---                              Does nothing where push.sql was never run (no qs_call_notify); a push that fails never
---                              takes the message with it (logged and swallowed).
+--                              a live message with a non-empty `men` (not an `hd-` channel) records each target's
+--                              decision, then, when someone is to be pushed, calls qs_call_notify({type: 'mention',
+--                              circle, msg}); `notify` pushes only the rows with pushed = true and sends no words.
+--                              Calls nothing where push.sql was never run (no qs_call_notify); a push or a decision
+--                              that fails never takes the message with it (logged and swallowed).
 --   device_inbox               re-created from 20261212064000_dm.sql (five arguments, `dms` kept) with one change: a phone whose
 --                              `caps` hold 'mention' (new APKs; older ones never send it and get what they got before)
 --                              gets a `mention` event (id 'n:<message>', who, circle, book; never words) for each new
---                              message of someone else that mentions me, and that message is then neither a
+--                              message of someone else that still mentions me (my «@n» a word in its words) and whose
+--                              mention_pushes row for me says pushed; a message that mentions me is then neither a
 --                              `msgreply` event nor counted in the folded `msgs` lines (one line per message).
 
 -- does this message mention me? (u is compared as text; a malformed men mentions nobody)
@@ -28,6 +34,62 @@ returns boolean language sql immutable set search_path = '' as $$
                   where jsonb_typeof(e) = 'object' and e ->> 'u' = p_uid)
 $$;
 revoke all on function public.msg_mentions(jsonb, text) from public, anon, authenticated;
+
+-- fix2 #11: does the text hold «@n» as a word of its own? At the start or after a blank or punctuation, and the end,
+-- a blank or punctuation after it (majlis.js's BND: the same characters). Never a substring («@سارةx», «x@سارة»).
+create or replace function public.msg_men_tok(p_text text, p_n text)
+returns boolean language plpgsql immutable set search_path = '' as $$
+declare
+  v_t   text := coalesce(p_text, '');
+  v_k   text := '@' || coalesce(p_n, '');
+  v_bnd text := E' \t\n\r\x0b\f.,!?؟،:؛()[]«»"''…                 　﻿';
+  v_i   int := 0;
+  v_p   int;
+  v_b   text;
+  v_a   text;
+begin
+  if coalesce(p_n, '') = '' then return false; end if;
+  loop
+    v_p := strpos(substr(v_t, v_i + 1), v_k);
+    exit when v_p = 0;
+    v_i := v_i + v_p;                                   -- where this «@» is (1-based)
+    v_b := case when v_i = 1 then '' else substr(v_t, v_i - 1, 1) end;
+    v_a := substr(v_t, v_i + char_length(v_k), 1);
+    if (v_b = '' or strpos(v_bnd, v_b) > 0) and (v_a = '' or strpos(v_bnd, v_a) > 0) then
+      return true;
+    end if;
+  end loop;
+  return false;
+end $$;
+revoke all on function public.msg_men_tok(text, text) from public, anon, authenticated;
+
+-- …and does this message still mention me: my entry in `men` with its «@n» a word in the words (an edit that took it
+-- out drops the Android line, as the app drops its «منشن من …» line)
+create or replace function public.msg_mentions_tok(p_data jsonb, p_uid text)
+returns boolean language sql immutable set search_path = '' as $$
+  select jsonb_typeof(p_data -> 'men') = 'array'
+     and exists (select 1 from jsonb_array_elements(p_data -> 'men') e
+                  where jsonb_typeof(e) = 'object' and e ->> 'u' = p_uid
+                    and public.msg_men_tok(p_data ->> 'text', e ->> 'n'))
+$$;
+revoke all on function public.msg_mentions_tok(jsonb, text) from public, anon, authenticated;
+
+-- fix2 #10: one push decision per message and target, made on the server when the message goes in (the trigger
+-- below), for web push (`notify`) and Android (`device_inbox`) alike. pushed = false when the target blocked the sender
+-- in «خاص» or the sender already pushed 5 to that target in the hour before (counted here: a delete, an edit or a
+-- reaction changes nothing). Server only (no grants, no policies); rows past 7 days go when that sender mentions again.
+create table if not exists public.mention_pushes (
+  circle_id uuid not null references public.circles (id) on delete cascade,
+  msg       text not null,
+  sender    uuid not null,
+  target    uuid not null,
+  at        timestamptz not null default now(),
+  pushed    boolean not null,
+  primary key (circle_id, msg, target)
+);
+create index if not exists mention_pushes_pair on public.mention_pushes (sender, target, at);
+alter table public.mention_pushes enable row level security;
+revoke all on table public.mention_pushes from public, anon, authenticated;
 
 -- is `men` a list a new message may carry? (reads circle_members as the definer; answers only a member of that
 -- circle, so nobody learns who is in a circle they are not in)
@@ -52,7 +114,7 @@ begin
     v_u := e ->> 'u';  -- lowercase only: msg_mentions, device_inbox and notify compare it as it is
     if v_u !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then return false; end if;
     if char_length(e ->> 'n') not between 1 and 60 then return false; end if;
-    if position('@' || (e ->> 'n') in coalesce(p_text, '')) = 0 then return false; end if;
+    if not public.msg_men_tok(p_text, e ->> 'n') then return false; end if; -- a whole «@n» word (fix2 #11)
     if v_u = lower(coalesce(p_by, '')) or v_u = any (v_seen) then return false; end if;
     if not exists (select 1 from public.circle_members m where m.circle_id = p_circle and m.user_id = v_u::uuid) then
       return false;
@@ -92,13 +154,46 @@ drop trigger if exists docs_msgs_men_guard on public.docs;
 create trigger docs_msgs_men_guard before insert or update on public.docs
   for each row execute function public.tg_docs_msgs_men_guard();
 
--- the push: once, when the message goes in
+-- the push: once, when the message goes in. Each target's decision goes into mention_pushes first (whether or not web
+-- push is installed: Android reads it too); `notify` is called only when someone is to be pushed. Nothing here ever
+-- takes the message with it (logged and swallowed).
 create or replace function public.tg_docs_notify_mention()
 returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  v_re  text := '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
+  v_by  uuid;
+  v_u   uuid;
+  v_ok  boolean;
+  v_any boolean := false;
+  e     jsonb;
 begin
-  if new.col = 'msgs' and not new.deleted and jsonb_typeof(new.data -> 'men') = 'array'
-     and jsonb_array_length(new.data -> 'men') > 0
-     and to_regprocedure('public.qs_call_notify(jsonb)') is not null then
+  if new.col <> 'msgs' or new.deleted or jsonb_typeof(new.data -> 'men') is distinct from 'array'
+     or jsonb_array_length(new.data -> 'men') = 0 or coalesce(new.data ->> 'ch', '') ~ '^hd-'
+     or lower(coalesce(new.data ->> 'by', '')) !~ v_re then
+    return null;
+  end if;
+  begin
+    v_by := lower(new.data ->> 'by')::uuid;
+    delete from public.mention_pushes where sender = v_by and at < now() - interval '7 days';
+    for e in select x from jsonb_array_elements(new.data -> 'men') x limit 10 loop
+      continue when jsonb_typeof(e) <> 'object' or coalesce(e ->> 'u', '') !~ v_re;
+      v_u := (e ->> 'u')::uuid;
+      continue when v_u = v_by;
+      v_ok := not exists (select 1 from public.dm_state s join public.dm_threads t on t.id = s.thread_id
+                           where s.user_id = v_u and s.blocked
+                             and t.user_a = least(v_by, v_u) and t.user_b = greatest(v_by, v_u))
+              and (select count(*) from public.mention_pushes p
+                    where p.sender = v_by and p.target = v_u and p.pushed and p.at > now() - interval '1 hour') < 5;
+      insert into public.mention_pushes (circle_id, msg, sender, target, at, pushed)
+      values (new.circle_id, new.id, v_by, v_u, now(), v_ok)
+      on conflict (circle_id, msg, target) do nothing;
+      if found and v_ok then v_any := true; end if;
+    end loop;
+  exception when others then
+    raise warning 'mention decision failed: %', sqlerrm;
+    return null;
+  end;
+  if v_any and to_regprocedure('public.qs_call_notify(jsonb)') is not null then
     begin
       execute 'select public.qs_call_notify($1)'
         using jsonb_build_object('type', 'mention', 'circle', new.circle_id, 'msg', new.id);
@@ -201,7 +296,9 @@ begin
       from recent d
      where v_men and d.col = 'msgs' and coalesce(d.data ->> 'by', '') not in ('', v_uid)
        and coalesce(d.data ->> 'ch', '') !~ '^hd-'
-       and public.msg_mentions(d.data, v_uid)
+       and public.msg_mentions_tok(d.data, v_uid)                       -- «@me» still a word in the words (fix2 #11)
+       and exists (select 1 from public.mention_pushes p                -- the server's push decision (fix2 #10)
+                    where p.circle_id = d.circle_id and p.msg = d.id and p.target = v_dev.user_id and p.pushed)
   ),
   picked as (
     select * from ev

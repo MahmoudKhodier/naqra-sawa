@@ -39,7 +39,9 @@
 .dm-who { display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex: 1; min-height: 44px; padding: 0 4px; background: none; border: 0; color: var(--ink); font: 700 var(--fs-body) var(--f-ui); text-align: start; }
 .dm-who bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dm-top .dm-more { flex: none; }
-.dm-chat .msgs { min-height: 100px; } /* V.fitList: 180px, 100 while the keyboard is up */
+/* V.fitList: 180px, 100 while the keyboard is up. Wins over index.html's `.thread.tall .msgs { min-height: 200px }`
+   (a min-height beats the fitter's max-height: the box went under the keyboard; fix2 #1) */
+.dm-chat .thread.tall .msgs { min-height: 100px; }
 .dm-older-w { display: flex; justify-content: center; padding: 4px 0 8px; }
 .dm-thread .msg.dm-pend { opacity: 0.7; }
 .dm-gone { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--ink3); font-style: italic; }

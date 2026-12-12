@@ -125,8 +125,11 @@ echo "== concurrency: two doc_merge calls on the same row at the same time"
 echo "== concurrency: two private messages from one sender at once never pass 30 a minute (notes64 fix1)"
 {
   # MO has written 29 in the last minute, into a thread with MB; then two sends into two threads at the same time
+  # (a second thread for MO, made here as the database: a first dm_send would count in MO's minute)
+  q "with x as (insert into public.dm_threads (user_a, user_b)
+       values (least(t.id('MO'), t.id('MA')), greatest(t.id('MO'), t.id('MA'))) returning id)
+     select t.set('tOB', id::text) from x" >/dev/null
   q "begin; select t.login('MO');
-     select t.set('tOB', dm_open(t.id('MA')) ->> 'id');
      select count(*) from generate_series(1, 29) g, lateral dm_send(t.id('tOA'), 'سطر ' || g);
      commit;" >/dev/null
   psql_admin -At -c "begin;

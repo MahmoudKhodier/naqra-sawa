@@ -6,8 +6,10 @@
 //                      other person, never the words; skipped when they muted or blocked that thread or turned theirs off.
 //  - {type: "mention", circle, msg} (notes64 M; trigger docs_notify_mention, 20261212070000_mentions.sql, once when the
 //                      message goes in) → «منشن من ⁨الاسم⁩ في المجلس» to each member it mentions; never the words;
-//                      none to someone who blocked the sender in «خاص», none past 5 an hour from one sender to one target
-//                      (the «الجديد ليك» line still shows), none from a chapter's old `hd-` channel.
+//                      only to the targets the server decided to push (mention_pushes.pushed, written by the trigger:
+//                      not someone who blocked the sender in «خاص», not past 5 an hour from one sender to one target;
+//                      the «الجديد ليك» line still shows), none from a chapter's old `hd-` channel.
+// A lookup that fails (who muted, blocked or turned theirs off; the push decisions) sends nothing.
 // Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:…), NOTIFY_SECRET.
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided automatically.
 // Deploy with JWT verification off; requests must carry the x-notify-secret header instead.
@@ -106,9 +108,10 @@ async function dm(body: { thread?: string; message?: string }) {
   const { data: th } = await sb.from("dm_threads").select("user_a, user_b").eq("id", m.thread_id).maybeSingle();
   if (!th) return 0;
   const to = th.user_a === m.sender ? th.user_b : th.user_a;
-  const { data: st } = await sb.from("dm_state").select("muted, blocked").eq("user_id", to).eq("thread_id", m.thread_id).maybeSingle();
-  if (st?.muted || st?.blocked) return 0;
-  const { data: profs } = await sb.from("profiles").select("user_id, data").in("user_id", [to, m.sender]);
+  const { data: st, error: stErr } = await sb.from("dm_state").select("muted, blocked").eq("user_id", to).eq("thread_id", m.thread_id).maybeSingle();
+  if (stErr || st?.muted || st?.blocked) return 0;
+  const { data: profs, error: pfErr } = await sb.from("profiles").select("user_id, data").in("user_id", [to, m.sender]);
+  if (pfErr) return 0;
   const prof = (u: string) => ((profs ?? []).find((p) => p.user_id === u)?.data ?? {}) as Record<string, any>;
   if (prof(to).dmOff === true) return 0;
   const name = String(prof(m.sender).nick || "").trim();
@@ -128,22 +131,6 @@ async function dm(body: { thread?: string; message?: string }) {
 // notes64 M: the message is read here (nothing from the trigger's caller is trusted): its sender and every target must
 // still be members of the circle; never the sender; at most 10; the words never go (the server can't tell how far the
 // reader has got, «من غير حرق»). A tap opens that message (./?mj=<id>&c=<circle>, majlis.js).
-const MENTION_CAP = 5; // pushes an hour from one sender to one target
-async function mentionMuted(circle: string, msg: string, from: string, to: string) {
-  // blocked the sender in «خاص» (dm_state of the target's side of their thread)
-  const [a, b] = from < to ? [from, to] : [to, from];
-  const { data: th } = await sb.from("dm_threads").select("id").eq("user_a", a).eq("user_b", b).maybeSingle();
-  if (th) {
-    const { data: st } = await sb.from("dm_state").select("blocked").eq("user_id", to).eq("thread_id", th.id).maybeSingle();
-    if (st?.blocked) return true;
-  }
-  // the sender's other messages of the last hour that mention this target (this one left out)
-  const since = new Date(Date.now() - 3600e3).toISOString();
-  const { count } = await sb.from("docs").select("id", { count: "exact", head: true })
-    .eq("circle_id", circle).eq("col", "msgs").eq("deleted", false).neq("id", msg)
-    .gte("updated_at", since).contains("data", { by: from, men: [{ u: to }] });
-  return (count ?? 0) >= MENTION_CAP;
-}
 async function mention(body: { circle?: string; msg?: string }) {
   if (!body.circle || !body.msg) return 0;
   const { data: doc } = await sb.from("docs").select("data, deleted").eq("circle_id", body.circle).eq("col", "msgs").eq("id", body.msg).maybeSingle();
@@ -151,14 +138,17 @@ async function mention(body: { circle?: string; msg?: string }) {
   const d = (doc.data ?? {}) as Record<string, any>;
   if (/^hd-/.test(String(d.ch || ""))) return 0;
   const from = typeof d.by === "string" ? d.by.toLowerCase() : "";
-  const men = Array.isArray(d.men) ? d.men : [];
-  const want = [...new Set(men.map((x: any) => (x && typeof x.u === "string" ? x.u.toLowerCase() : "")).filter((u: string) => u && u !== from))].slice(0, 10) as string[];
-  if (!from || !want.length) return 0;
-  const { data: mem } = await sb.from("circle_members").select("user_id").eq("circle_id", body.circle).in("user_id", [from, ...want]);
+  if (!from) return 0;
+  // the server's decision per target (20261212070000_mentions.sql: block and 5 an hour, made when the message went in)
+  const { data: pushes, error: puErr } = await sb.from("mention_pushes").select("target").eq("circle_id", body.circle).eq("msg", body.msg).eq("pushed", true);
+  if (puErr) return 0;
+  const want = [...new Set((pushes ?? []).map((x) => String(x.target).toLowerCase()).filter((u) => u && u !== from))].slice(0, 10);
+  if (!want.length) return 0;
+  const { data: mem, error: memErr } = await sb.from("circle_members").select("user_id").eq("circle_id", body.circle).in("user_id", [from, ...want]);
+  if (memErr) return 0;
   const inCircle = new Set((mem ?? []).map((m) => m.user_id as string));
   if (!inCircle.has(from)) return 0;
-  const to: string[] = [];
-  for (const u of want) if (inCircle.has(u) && !(await mentionMuted(body.circle, body.msg, from, u))) to.push(u);
+  const to = want.filter((u) => inCircle.has(u));
   if (!to.length) return 0;
   const { data: prof } = await sb.from("profiles").select("data").eq("user_id", from).maybeSingle();
   const name = String((prof?.data as Record<string, any>)?.nick || "").trim();

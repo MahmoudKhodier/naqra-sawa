@@ -8,6 +8,10 @@
  * notes64 fix1: the switches followed live (no refresh by hand), a thread opened with nothing sent hidden from the other
  * person, DM.start on a thread that has history, a live message at the bottom scrolls in and is read, a list scrolled
  * up isn't pulled down by a redraw, a catch-up after a delete counts once, the list rows are edged tiles.
+ * notes64 fix2: no thread row before the first message (the first send makes it, the other person sees it live), the
+ * box on screen at a keyboard-sized 360px viewport with a multi-line message, a failed load backs off (and retries on
+ * reconnect / «جرّب تاني»), a late confirmation leaves one bubble, an old thread opened from the other side takes its
+ * «جديد» line from the server's seen, invisible-only words aren't sent.
  *
  *   node tests/e2e/dm.js          (pictures in tests/e2e/shots/dm, or SHOTS_DIR)
  */
@@ -143,11 +147,16 @@ async function pic(p, name) {
       assert(/خاص/.test(top) && /منى/.test(top), 'thread top: ' + top);
       const ph = await b.$eval('.dm-comp textarea', (e) => e.placeholder);
       assert(/منى/.test(ph), 'placeholder: ' + ph);
+      // fix2 #5: nothing on the server until the first message (a stand-in on her phone)
       tid = await b.evaluate(() => window.A.V.state.opts.t);
+      assert(/^new-/.test(tid), 'a stand-in before the first message: ' + tid);
+      assert((await env.fake.sql('select count(*)::int n from public.dm_threads'))[0].n === 0, 'a thread row before the first message');
+      assert(!(await a.evaluate(async () => (await window.A.P.sb().from('dm_threads').select('id')).data.length)), 'منى reads a thread before the first message');
       await toList(a);
       await send(b, 'أهلا يا منى، خلّصتي الفصل؟');
       await b.waitForFunction(() => [...document.querySelectorAll('.dm-thread .msg.mine p')].some((p) => /خلّصتي الفصل/.test(p.textContent)) && !document.querySelector('.dm-thread .msg.dm-pend'), null, { timeout: 8000 });
-      const row = (await env.fake.sql('select sender, body from public.dm_messages where thread_id = $1', [tid]))[0];
+      tid = await b.evaluate(() => window.A.V.state.opts.t);
+      assert(/^[0-9a-f-]{36}$/.test(tid), 'the screen moved to the thread the first message made: ' + tid);      const row = (await env.fake.sql('select sender, body from public.dm_messages where thread_id = $1', [tid]))[0];
       assert(row && row.sender === ids['سارة'] && /خلّصتي/.test(row.body), 'on the server: ' + JSON.stringify(row));
       await until(async () => {
         const v = await badges(a);
@@ -353,28 +362,53 @@ async function pic(p, name) {
       const top = await a.$eval('.dm-top', (e) => e.textContent);
       assert(/هدى/.test(top), 'thread with هدى: ' + top);
       const n = (await env.fake.sql('select count(*)::int n from public.dm_threads'))[0].n;
-      assert(n === 2, 'threads: ' + n);
+      assert(n === 1, 'threads (none made by opening one): ' + n);
     });
 
     let tid2 = '';
     const listEnd = (p) => p.evaluate(() => { const m = document.querySelector('.dm-chat .msgs'); return m ? { top: m.scrollTop, end: m.scrollTop + m.clientHeight >= m.scrollHeight - 30 } : null; });
-    await step('11b. The thread منى opened with nothing sent isn\'t in هدى\'s list (only the opener\'s)', async () => {
+    await step('11b. A thread منى opened with nothing sent doesn\'t exist: nobody\'s list, no row, nothing live for هدى', async () => {
       tid2 = await a.evaluate(() => window.A.V.state.opts.t);
-      const mine = await a.evaluate(() => window.A.P.dm.list());
-      assert(mine.some((t) => t.id === tid2), 'منى has it: ' + JSON.stringify(mine.map((t) => t.id)));
+      assert(/^new-/.test(tid2), 'a stand-in: ' + tid2);
       const hers = await c.evaluate(() => window.A.P.dm.list());
-      assert(!hers.some((t) => t.id === tid2), 'هدى sees it: ' + JSON.stringify(hers.map((t) => t.id)));
+      assert(!hers.some((t) => t.other === ids['منى']), 'هدى sees it: ' + JSON.stringify(hers.map((t) => t.other)));
+      const rows = await c.evaluate(async () => (await window.A.P.sb().from('dm_threads').select('id')).data.length);
+      assert(rows === 0, 'هدى reads a thread row: ' + rows);
       await T(800);
-      assert(!(await c.evaluate((id) => window.A.DM._t.T.has(id), tid2)), 'هدى\'s phone holds it');
+      assert(!(await c.evaluate((u) => [...window.A.DM._t.T.values()].some((t) => t.other === u), ids['منى'])), 'هدى\'s phone holds it');
     });
 
     await step('11c. A message, then هدى starts from منى\'s side while her phone has no thread yet: the history loads', async () => {
       await send(a, 'أهلا يا هدى');
       await a.waitForFunction(() => !document.querySelector('.dm-thread .msg.dm-pend') && document.querySelector('.dm-thread .msg.mine'), null, { timeout: 8000 });
+      tid2 = await a.evaluate(() => window.A.V.state.opts.t);
+      assert(/^[0-9a-f-]{36}$/.test(tid2), 'the first message made the thread: ' + tid2);
+      // the box was kept (the stand-in's element ids stay: the keyboard isn't dropped)
+      assert(await a.evaluate(() => !!document.querySelector('.dm-comp textarea[id^="in-dm-new-"]')), 'the box kept its element');
       await closeSheets(c);
       // her list hasn't caught it yet: DM.start goes through dm_open, which hands back the thread that was there
       await c.evaluate((u) => { window.A.DM._t.T.clear(); window.A.DM._t.M.clear(); return window.A.DM.start(u); }, ids['منى']);
       await c.waitForFunction(() => [...document.querySelectorAll('.dm-thread .msg:not(.mine) p')].some((p) => /أهلا يا هدى/.test(p.textContent)), null, { timeout: 10000 });
+      // never read: «جديد» above it, taken once the server's seen came
+      await c.waitForSelector('.dm-thread .new-line', { timeout: 8000 });
+    });
+
+    await step('11c2. Read, then opened again from منى\'s side with no thread on the phone: no «جديد» line, at its end (fix2 #6)', async () => {
+      for (let i = 1; i <= 8; i++) await a.evaluate(([t, i]) => window.A.P.dm.send(t, 'قديمة ' + i + '\nسطر تاني'), [tid2, i]);
+      await c.waitForFunction(() => [...document.querySelectorAll('.dm-thread .msg p')].some((p) => /قديمة 8/.test(p.textContent)), null, { timeout: 10000 });
+      await c.evaluate(() => { const m = document.querySelector('.dm-chat .msgs'); m.scrollTop = m.scrollHeight; m.dispatchEvent(new Event('scroll')); });
+      await until(async () => {
+        const r = await env.fake.sql('select s.seen_seq, (select max(seq) from public.dm_messages where thread_id = $1) mx from public.dm_state s where s.thread_id = $1 and s.user_id = $2', [tid2, ids['هدى']]);
+        return { ok: r[0] && +r[0].seen_seq === +r[0].mx, r };
+      }, 'all read on the server');
+      await closeSheets(c);
+      await c.evaluate(() => window.A.V.go('circle', { seg: 'chat', dm: 'list' }));
+      await c.evaluate((u) => { window.A.DM._t.T.clear(); window.A.DM._t.M.clear(); return window.A.DM.start(u); }, ids['منى']);
+      await c.waitForFunction(() => [...document.querySelectorAll('.dm-thread .msg p')].some((p) => /قديمة 8/.test(p.textContent)), null, { timeout: 10000 });
+      await T(900);
+      assert(!(await c.$('.dm-thread .new-line')), 'a «جديد» line on messages read before');
+      const e = await listEnd(c);
+      assert(e && e.end, 'not at its end: ' + JSON.stringify(e));
     });
 
     await step('11d. هدى at the bottom: منى\'s live messages scroll into view and are read (the server too)', async () => {
@@ -416,6 +450,105 @@ async function pic(p, name) {
       await c.evaluate(() => { const d = window.A.DM._t; d.st.unsub = window.A.P.dm.subscribe(d.onRt); });
     });
 
+    await step('11g. A keyboard-sized 360px screen with a multi-line message: the box stays on screen (fix2 #1)', async () => {
+      await closeSheets(b);
+      await b.setViewportSize({ width: 360, height: 760 });
+      await b.evaluate((t) => window.A.V.go('dm', { t }), tid);
+      await b.waitForSelector('.dm-comp textarea');
+      await T(500);
+      await b.focus('.dm-comp textarea');
+      await b.setViewportSize({ width: 360, height: 520 }); // the keyboard up
+      await T(300);
+      await b.fill('.dm-comp textarea', 'سطر ١\nسطر ٢\nسطر ٣\nسطر ٤\nسطر ٥\nسطر ٦\nسطر ٧');
+      await T(300);
+      const r = await b.evaluate(() => {
+        window.scrollTo(0, 0);
+        const sc = document.getElementById('screen');
+        if (sc) sc.scrollTop = 0;
+        window.dispatchEvent(new Event('resize'));
+        const f = document.querySelector('.dm-comp').getBoundingClientRect();
+        const nav = document.getElementById('nav');
+        const nr = nav && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect() : null;
+        const bottom = nr && nr.top > innerHeight / 2 ? nr.top : innerHeight;
+        const m = document.querySelector('.dm-chat .msgs');
+        const cs = getComputedStyle(m);
+        return { fb: Math.round(f.bottom), bottom: Math.round(bottom), min: cs.minHeight, max: cs.maxHeight, h: m.clientHeight, ta: document.querySelector('.dm-comp textarea').offsetHeight };
+      });
+      await pic(b, '11g-keyboard');
+      assert(parseFloat(r.min) <= 100 && r.h <= parseFloat(r.max) + 1 && r.fb <= r.bottom + 2, 'the box under the fold: ' + JSON.stringify(r));
+      await b.fill('.dm-comp textarea', '');
+      await b.setViewportSize(VP.viewport);
+      return JSON.stringify(r);
+    });
+
+    await step('11h. A failed load backs off (no loop) and loads again on reconnect or «جرّب تاني» (fix2 #2)', async () => {
+      let calls = 0, block = true;
+      const rt = (route) => {
+        if (block && /"table":"dm_messages"/.test(route.request().postData() || '')) {
+          calls++;
+          return route.abort();
+        }
+        return route.continue();
+      };
+      await c.route('**/rest/v1/__query', rt);
+      // a list from the phone's cache (stale) whose newest page can't come
+      await c.evaluate((t) => { const box = window.A.DM._t.M.get(t); box.stale = true; box.retryAt = 0; box.fails = 0; window.A.V.render(); }, tid2);
+      await T(3000);
+      assert(calls >= 1 && calls <= 3, 'loads in 3 s while they fail (cached): ' + calls);
+      assert(await c.$('.dm-thread .msg'), 'the cached list still shows');
+      block = false;
+      await c.evaluate(() => window.dispatchEvent(new Event('online')));
+      await c.waitForFunction((t) => !window.A.DM._t.M.get(t).stale, tid2, { timeout: 8000 });
+      // nothing cached: «محتاج إنترنت» with «جرّب تاني», which loads it
+      block = true;
+      calls = 0;
+      await c.evaluate((t) => { window.A.DM._t.M.delete(t); window.A.V.go('circle', { seg: 'chat', dm: 'list' }); window.A.V.go('dm', { t }); }, tid2);
+      await c.waitForSelector('.dm-thread .dm-retry', { timeout: 8000 });
+      await T(2500);
+      assert(calls >= 1 && calls <= 3, 'loads in 2.5 s while they fail (nothing cached): ' + calls);
+      await pic(c, '11h-retry');
+      block = false;
+      await c.click('.dm-thread .dm-retry');
+      await c.waitForFunction(() => [...document.querySelectorAll('.dm-thread .msg p')].some((p) => /جديدة ٢/.test(p.textContent)), null, { timeout: 8000 });
+      await c.unroute('**/rest/v1/__query', rt);
+    });
+
+    await step('11i. A send whose answer is lost but went in: the words come back, then leave when it shows; one bubble (fix2 #4)', async () => {
+      await closeSheets(b);
+      await b.evaluate((t) => window.A.V.go('dm', { t }), tid);
+      await b.waitForSelector('.dm-comp textarea');
+      let held = null;
+      const rt = async (route) => {
+        const q = route.request();
+        held = { url: q.url(), headers: q.headers(), body: q.postData() };
+        await route.abort();
+      };
+      await b.route('**/rest/v1/rpc/dm_send', rt);
+      await send(b, 'وصلت ولا لأ؟');
+      await until(async () => ({ ok: (await b.$eval('.dm-comp textarea', (e) => e.value)) === 'وصلت ولا لأ؟' }), 'the words back in the box');
+      await b.unroute('**/rest/v1/rpc/dm_send', rt);
+      assert(held, 'the send was never asked');
+      // the first try went in after all (only its answer got lost): the server takes it now and the row comes live
+      const r = await b.request.post(held.url, { headers: held.headers, data: held.body });
+      assert(r.ok(), 'late send: ' + r.status());
+      await b.waitForFunction(() => [...document.querySelectorAll('.dm-thread .msg.mine p')].some((p) => /وصلت ولا لأ/.test(p.textContent)), null, { timeout: 10000 });
+      await T(500);
+      const v = await b.evaluate(() => ({ n: [...document.querySelectorAll('.dm-thread .msg.mine')].filter((m) => /وصلت ولا لأ/.test(m.textContent)).length, pend: document.querySelectorAll('.dm-thread .msg.dm-pend').length, box: document.querySelector('.dm-comp textarea').value }));
+      assert(v.n === 1 && v.pend === 0 && v.box === '', 'after the late row: ' + JSON.stringify(v));
+      const n = (await env.fake.sql("select count(*)::int n from public.dm_messages where body = 'وصلت ولا لأ؟'"))[0].n;
+      assert(n === 1, 'on the server: ' + n);
+    });
+
+    await step('11j. Invisible characters alone are no message (fix2 #9)', async () => {
+      const n0 = (await env.fake.sql('select count(*)::int n from public.dm_messages'))[0].n;
+      await send(b, '​‏ ⁦⁩﻿');
+      await T(800);
+      assert(!(await b.$('.dm-thread .msg.dm-pend')), 'a bubble for it');
+      const n1 = (await env.fake.sql('select count(*)::int n from public.dm_messages'))[0].n;
+      assert(n1 === n0, 'stored: ' + (n1 - n0));
+      await b.fill('.dm-comp textarea', '');
+    });
+
     await step('12. Nobody else reads them: هدى\'s page holds none of سارة and منى\'s words', async () => {
       const rows = await c.evaluate(async () => (await window.A.P.sb().from('dm_messages').select('body')).data || []);
       assert(!rows.some((r) => /خلّصتي|بالليل/.test(r.body)), 'هدى read: ' + JSON.stringify(rows));
@@ -424,7 +557,8 @@ async function pic(p, name) {
     });
 
     await step('13. No page errors', async () => {
-      const errs = [a, b, c].flatMap((p) => p.__errors.filter((e) => !/favicon|404 \(Not Found\)|Failed to load resource/.test(e)));
+      // (11h and 11i abort requests on purpose: those failures are the test's own)
+      const errs = [a, b, c].flatMap((p) => p.__errors.filter((e) => !/favicon|404 \(Not Found\)|Failed to load resource/.test(e) && !/^requestfailed: POST \S+\/rest\/v1\/(rpc\/dm_send|__query) — net::ERR_FAILED$/.test(e)));
       assert(!errs.length, errs.slice(0, 5).join('\n'));
     });
   } finally {

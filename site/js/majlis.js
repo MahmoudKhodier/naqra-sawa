@@ -540,6 +540,24 @@
     return false;
   };
   V._menHas = menHas;
+  // fix2 #11: the one rule for which «@…» names whom, at send, drawn and in «الجديد ليك»: the words read from the
+  // start, each «@» at a word's start taken once, by the longest name that fits there as a whole word («@سارة محمد»
+  // is سارة محمد, never also سارة). Returns [{i, x}] (x an entry {u, n} of `list`).
+  const menScan = (t, list) => {
+    const men = list.slice().sort((a, b) => b.n.length - a.n.length);
+    const out = [];
+    for (let i = 0; i < t.length; ) {
+      const x = t[i] === '@' ? men.find((y) => menAt(t, i, y.n)) : null;
+      if (!x) {
+        i++;
+        continue;
+      }
+      out.push({ i, x });
+      i += x.n.length + 1;
+    }
+    return out;
+  };
+  V._menScan = menScan;
   const nameOf = (u) => Array.from(String(D.name(u) || '').trim()).slice(0, 60).join('');
   // members a typed query fits (Arabic folded, spaces ignored), those it starts first; never me
   const menWho = (q) => {
@@ -578,29 +596,25 @@
     const list = MEN.get(key) || [];
     MEN.delete(key);
     const out = [];
-    for (const x of list) if (x.u !== S.me && S.members.has(x.u) && menHas(String(text || ''), x.n) && !out.some((y) => y.u === x.u)) out.push({ u: x.u, n: x.n });
+    // a short name erased, or written over by a longer one at the same «@», mentions nobody
+    for (const { x } of menScan(String(text || ''), list.filter((y) => y.u !== S.me && S.members.has(y.u)))) if (!out.some((y) => y.u === x.u)) out.push({ u: x.u, n: x.n });
     return out.slice(0, 10);
   };
   V.mjMenBack = (key, men) => men && men.length && MEN.set(key, [...men, ...(MEN.get(key) || [])]);
   const menList = (m) => (Array.isArray(m && m.men) ? m.men.filter((x) => x && typeof x.u === 'string' && typeof x.n === 'string' && x.n) : []);
   // a message that mentions me (sent by someone else) and still does: an edit that took «@me» out of the words drops
   // its «منشن من …» line (as the drawn mention goes)
-  V.mjMenMe = (m) => !!m && m.by !== S.me && menList(m).some((x) => x.u === S.me && menHas(String(m.text || ''), x.n));
+  V.mjMenMe = (m) => !!m && m.by !== S.me && menScan(String(m.text || ''), menList(m)).some((h) => h.x.u === S.me);
   // the words with each mention drawn (escaped); no mentions: the words escaped, as before
   V.mjText = (m) => {
     const t = String((m && m.text) || '');
-    const men = menList(m).filter((x) => S.members.has(x.u) && menHas(t, x.n)).sort((a, b) => b.n.length - a.n.length);
-    if (!men.length) return esc(t);
-    let out = '', i = 0, from = 0;
-    while (i < t.length) {
-      const x = t[i] === '@' ? men.find((y) => menAt(t, i, y.n)) : null;
-      if (!x) {
-        i++;
-        continue;
-      }
+    // (someone who left still claims their «@name»: it is printed as words, never lit as a shorter member's name)
+    const hits = menScan(t, menList(m)).filter((h) => S.members.has(h.x.u));
+    if (!hits.length) return esc(t);
+    let out = '', from = 0;
+    for (const { i, x } of hits) {
       out += esc(t.slice(from, i)) + `<bdi class="mj-men${x.u === S.me ? ' me' : ''}" data-act="member" data-uid="${esc(x.u)}" role="button" tabindex="0">@${esc(D.name(x.u))}</bdi>`;
-      i += x.n.length + 1;
-      from = i;
+      from = i + x.n.length + 1;
     }
     return out + esc(t.slice(from));
   };

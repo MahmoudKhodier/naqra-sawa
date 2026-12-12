@@ -2,7 +2,8 @@
 -- Never in `docs` (every member of a circle reads its docs): three tables of their own, readable only by the two.
 --
 --   dm_threads(id, user_a, user_b, created_at, last_at)   one per pair (user_a < user_b), across circles: the history
---                                                         survives leaving a circle
+--                                                         survives leaving a circle; made by the first dm_send (never
+--                                                         empty: dm_open only finds one)
 --   dm_messages(id, thread_id, seq, sender, body, re, deleted, created_at, updated_at)
 --                                                         text only (1–2000 characters, the raw text: padding
 --                                                         counts; not only blanks); written only through
@@ -46,12 +47,16 @@ create table if not exists public.dm_messages (
   deleted    boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint dm_messages_body check ((deleted and body = '') or (not deleted and char_length(body) <= 2000 and char_length(btrim(body, E' \t\r\n')) >= 1))
+  constraint dm_messages_body check ((deleted and body = '') or (not deleted and char_length(body) <= 2000))
 );
--- the first version measured only the trimmed text (padding with blanks passed the cap): put the check in its place
+-- the first version measured only the trimmed text (padding with blanks passed the cap): put the check in its place.
+-- Words = at least one character that is neither a blank nor invisible (zero-width U+200B–U+200F, U+2060–U+2064,
+-- U+FEFF, the bidi marks U+061C, U+202A–U+202E, U+2066–U+2069, and the Unicode spaces); dm.js says the same
+-- (DM.hasWords) and dm_send repeats it (fix2 #9)
 alter table public.dm_messages drop constraint if exists dm_messages_body;
 alter table public.dm_messages add constraint dm_messages_body
-  check ((deleted and body = '') or (not deleted and char_length(body) <= 2000 and char_length(btrim(body, E' \t\r\n')) >= 1));
+  check ((deleted and body = '') or (not deleted and char_length(body) <= 2000
+         and body ~ '[^ \t\n\r\v\f  ᠎ -‏ -  -⁤⁦-⁩　﻿؜]'));
 create index if not exists dm_messages_thread_seq on public.dm_messages (thread_id, seq);
 create index if not exists dm_messages_sender_at on public.dm_messages (sender, created_at);
 create index if not exists dm_messages_updated on public.dm_messages (thread_id, updated_at);
@@ -159,10 +164,10 @@ begin
   return jsonb_build_object('ok', v_why is null, 'why', v_why);
 end $$;
 
--- The thread with p_other (made when there is none and I may send to them; their block doesn't stop it: it stays
--- unseen). An existing thread is always returned (its history), whatever the rules say now. The opener gets a dm_state
--- row: dm_list shows a thread with no message yet only to whoever opened it (the other person sees it from the first
--- message on).
+-- The thread with p_other when there is one (its history, whatever the rules say now), else {id: null, other} once
+-- dm_why lets me write to them (their block doesn't stop it: the first send is then refused, neutrally). Nothing is
+-- written: the thread is made by the first dm_send (fix2 #5), so the other person never sees an empty one, by a
+-- select or realtime.
 create or replace function public.dm_open(p_other uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -178,25 +183,25 @@ begin
   end if;
   select * into v_row from public.dm_threads where user_a = least(v_me, p_other) and user_b = greatest(v_me, p_other);
   if found then
-    insert into public.dm_state (user_id, thread_id) values (v_me, v_row.id) on conflict (user_id, thread_id) do nothing;
     return to_jsonb(v_row);
   end if;
   v_why := public.dm_why(v_me, p_other);
   if v_why is not null and v_why <> 'blocked' then
     raise exception 'dm %', v_why using errcode = '42501';
   end if;
-  insert into public.dm_threads (user_a, user_b) values (least(v_me, p_other), greatest(v_me, p_other))
-  on conflict (user_a, user_b) do nothing;
-  select * into v_row from public.dm_threads where user_a = least(v_me, p_other) and user_b = greatest(v_me, p_other);
-  insert into public.dm_state (user_id, thread_id) values (v_me, v_row.id) on conflict (user_id, thread_id) do nothing;
-  return to_jsonb(v_row);
+  return jsonb_build_object('id', null, 'other', p_other);
 end $$;
 
--- Send: as me, into a thread of mine, when dm_why allows it; 30 a minute (serialized per sender: two sends into two
--- threads at once can't both count 29). p_id makes a retry safe (a message of mine with that id already in that
--- thread is returned as it is). p_re is kept only when it is a message of this thread. The body is checked raw (≤ 2000
--- with its padding) and must hold more than blanks.
-create or replace function public.dm_send(p_thread uuid, p_body text, p_re uuid default null, p_id uuid default null)
+-- Send: as me, into a thread of mine (p_thread), or to a person (p_thread null, p_to: their thread, made now when
+-- there is none, in the same transaction as its first message), when dm_why allows it; 30 a minute (serialized per
+-- sender: two sends into two threads at once can't both count 29). p_id makes a retry safe (a message of mine with
+-- that id already in that thread, or in my thread with p_to, is returned as it is). p_re is kept only when it is a
+-- message of this thread. The body is checked raw (≤ 2000 with its padding) and must hold words (not only blanks or
+-- invisible characters: the table's check).
+-- The first version had four arguments: dropped, so the call by names never meets two.
+drop function if exists public.dm_send(uuid, text, uuid, uuid);
+create or replace function public.dm_send(p_thread uuid, p_body text, p_re uuid default null, p_id uuid default null,
+                                          p_to uuid default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_me    uuid := auth.uid();
@@ -215,20 +220,31 @@ begin
   if p_id is not null then
     select * into v_row from public.dm_messages where id = p_id;
     if found then
-      if v_row.sender = v_me and v_row.thread_id = p_thread then
+      if v_row.sender = v_me and (v_row.thread_id = p_thread
+           or (p_thread is null and p_to is not null and exists (
+                 select 1 from public.dm_threads t where t.id = v_row.thread_id
+                    and t.user_a = least(v_me, p_to) and t.user_b = greatest(v_me, p_to)))) then
         return to_jsonb(v_row);
       end if;
       raise exception 'dm id taken' using errcode = '42501';
     end if;
   end if;
-  select * into v_t from public.dm_threads where id = p_thread for update;
-  if not found or (v_t.user_a <> v_me and v_t.user_b <> v_me) then
-    raise exception 'dm not found' using errcode = '42501';
+  if p_thread is null then
+    if p_to is null or p_to = v_me then
+      raise exception 'dm self' using errcode = '22023';
+    end if;
+    v_other := p_to;
+  else
+    select * into v_t from public.dm_threads where id = p_thread for update;
+    if not found or (v_t.user_a <> v_me and v_t.user_b <> v_me) then
+      raise exception 'dm not found' using errcode = '42501';
+    end if;
+    v_other := case when v_t.user_a = v_me then v_t.user_b else v_t.user_a end;
   end if;
-  if p_body is null or char_length(p_body) > 2000 or char_length(btrim(p_body, E' \t\r\n')) < 1 then
+  if p_body is null or char_length(p_body) > 2000
+     or p_body !~ '[^ \t\n\r\v\f  ᠎ -‏ -  -⁤⁦-⁩　﻿؜]' then
     raise exception 'dm body' using errcode = '22023';
   end if;
-  v_other := case when v_t.user_a = v_me then v_t.user_b else v_t.user_a end;
   v_why := public.dm_why(v_me, v_other);
   if v_why = 'blocked' then
     raise exception 'dm refused' using errcode = '42501';
@@ -237,6 +253,15 @@ begin
   end if;
   if (select count(*) from public.dm_messages where sender = v_me and created_at > v_now - interval '1 minute') >= 30 then
     raise exception 'dm rate' using errcode = '42501';
+  end if;
+  if p_thread is null then
+    -- the first message to them: their thread now (or the one they made a moment ago)
+    insert into public.dm_threads (user_a, user_b, created_at, last_at)
+    values (least(v_me, v_other), greatest(v_me, v_other), v_now, v_now)
+    on conflict (user_a, user_b) do nothing;
+    select * into v_t from public.dm_threads
+     where user_a = least(v_me, v_other) and user_b = greatest(v_me, v_other) for update;
+    p_thread := v_t.id;
   end if;
   if p_re is not null and not exists (select 1 from public.dm_messages where id = p_re and thread_id = p_thread) then
     p_re := null;
@@ -298,8 +323,8 @@ begin
 end $$;
 
 -- My threads, newest first: [{id, other, nick?, last_at, last: {id, seq, sender, body, deleted, created_at}?, unread,
--- seen_seq, muted, blocked, why}] (why: as dm_can's; the other person's block is never told). A thread with no
--- message yet only for whoever opened it (my dm_state row): opening the screen and backing out tells the other nothing.
+-- seen_seq, muted, blocked, why}] (why: as dm_can's; the other person's block is never told). A thread is made with
+-- its first message (dm_send); one with none (made by an older build of this file) is left out.
 create or replace function public.dm_list()
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -332,7 +357,7 @@ begin
         from public.dm_threads t
         left join public.dm_state s on s.user_id = v_me and s.thread_id = t.id
        where (t.user_a = v_me or t.user_b = v_me)
-         and (s.user_id is not null or exists (select 1 from public.dm_messages m where m.thread_id = t.id))
+         and exists (select 1 from public.dm_messages m where m.thread_id = t.id)
     ) x;
   return v_out;
 end $$;
@@ -361,13 +386,13 @@ revoke all on function public.dm_why(uuid, uuid)                          from p
 revoke all on function public.dm_notify()                                 from public, anon, authenticated;
 revoke all on function public.dm_can(uuid)                                from public, anon;
 revoke all on function public.dm_open(uuid)                               from public, anon;
-revoke all on function public.dm_send(uuid, text, uuid, uuid)             from public, anon;
+revoke all on function public.dm_send(uuid, text, uuid, uuid, uuid)       from public, anon;
 revoke all on function public.dm_delete(uuid)                             from public, anon;
 revoke all on function public.dm_mark(uuid, bigint, boolean, boolean)     from public, anon;
 revoke all on function public.dm_list()                                   from public, anon;
 grant execute on function public.dm_can(uuid)                             to authenticated;
 grant execute on function public.dm_open(uuid)                            to authenticated;
-grant execute on function public.dm_send(uuid, text, uuid, uuid)          to authenticated;
+grant execute on function public.dm_send(uuid, text, uuid, uuid, uuid)    to authenticated;
 grant execute on function public.dm_delete(uuid)                          to authenticated;
 grant execute on function public.dm_mark(uuid, bigint, boolean, boolean)  to authenticated;
 grant execute on function public.dm_list()                                to authenticated;

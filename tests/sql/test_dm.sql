@@ -38,7 +38,7 @@ select t.ok((select bool_and(c.relrowsecurity) from pg_class c join pg_namespace
               where n.nspname = 'public' and c.relname in ('dm_threads', 'dm_messages', 'dm_state')), 'dm: RLS on all three tables');
 select t.is((select count(*) from pg_publication_tables where pubname = 'supabase_realtime'
               and tablename in ('dm_threads', 'dm_messages', 'dm_state')), 3::bigint, 'dm: the three tables are in the realtime publication');
-select t.ok(not has_function_privilege('anon', 'public.dm_send(uuid, text, uuid, uuid)', 'execute'), 'dm: signed out, no sending');
+select t.ok(not has_function_privilege('anon', 'public.dm_send(uuid, text, uuid, uuid, uuid)', 'execute'), 'dm: signed out, no sending');
 select t.ok(not has_function_privilege('authenticated', 'public.dm_why(uuid, uuid)', 'execute'), 'dm: dm_why is not callable');
 select t.ok(not has_table_privilege('authenticated', 'public.dm_messages', 'insert'), 'dm: no direct insert');
 select t.ok(not has_table_privilege('authenticated', 'public.dm_messages', 'update'), 'dm: no direct update');
@@ -47,10 +47,14 @@ select t.ok(not has_table_privilege('authenticated', 'public.dm_state', 'update'
 -- ---------- a thread between MB and MC ----------
 begin;
 select t.login('MB');
-select t.set('tBC', (dm_open(t.id('MC')) ->> 'id'));
-select t.ok(t.v('tBC') is not null, 'dm: MB opens a thread with MC');
-select t.is((dm_open(t.id('MC')) ->> 'id'), t.v('tBC'), 'dm: … opening again gives the same thread');
-select t.set('m1', (dm_send(t.id('tBC'), 'إزيك؟') ->> 'id'));
+-- fix2 #5: opening writes nothing; the first message makes the thread
+select t.is((dm_open(t.id('MC')) ->> 'id'), null, 'dm: MB opens a thread with MC: nothing made yet (no id)');
+select t.is((dm_open(t.id('MC')) ->> 'other'), t.v('MC'), 'dm: … it names MC');
+select t.is((select count(*) from public.dm_threads), 0::bigint, 'dm: … no thread row');
+select t.set('m1', (dm_send(null, 'إزيك؟', null, null, t.id('MC')) ->> 'id'));
+select t.set('tBC', (select thread_id::text from dm_messages where id = t.id('m1')));
+select t.ok(t.v('tBC') is not null, 'dm: the first message to MC makes the thread');
+select t.is((dm_open(t.id('MC')) ->> 'id'), t.v('tBC'), 'dm: … opening again gives that thread');
 select t.is((select sender from dm_messages where id = t.id('m1')), t.id('MB'), 'dm: the server writes the sender');
 select t.set('m1b', (dm_send(t.id('tBC'), 'سؤال صغير', null, '00000000-0000-4000-8000-0000000000e1') ->> 'id'));
 select t.is((dm_send(t.id('tBC'), 'سؤال صغير', null, '00000000-0000-4000-8000-0000000000e1') ->> 'id'), t.v('m1b'),
@@ -63,14 +67,21 @@ select t.lives($$select dm_send(t.id('tBC'), repeat('ا', 2000))$$, 'dm: 2000 ch
 select t.throws($$select dm_send(t.id('tBC'), 'x' || repeat(' ', 2500))$$, '22023', 'dm: one letter padded past 2000 is refused', 'dm body');
 select t.throws($$select dm_send(t.id('tBC'), 'x' || repeat(E'\n', 2000))$$, '22023', 'dm: … padded with new lines too', 'dm body');
 select t.throws($$select dm_send(t.id('tBC'), E' \n\t\n ')$$, '22023', 'dm: blanks and new lines only are refused', 'dm body');
+-- fix2 #9: invisible characters alone are no message either
+select t.throws($$select dm_send(t.id('tBC'), E'\u200b\u200c\u200d')$$, '22023', 'dm: zero-width characters only are refused', 'dm body');
+select t.throws($$select dm_send(t.id('tBC'), E'\u200e\u200f\u061c \u2066\u2069\u202b\u202c')$$, '22023', 'dm: … bidi marks only', 'dm body');
+select t.throws($$select dm_send(t.id('tBC'), E'\ufeff\u2060\u00a0\u3000\u2009')$$, '22023', 'dm: … a BOM, a word joiner and Unicode spaces only', 'dm body');
+select t.lives($$select dm_send(t.id('tBC'), E'\u200fتمام\u200f')$$, 'dm: words wrapped in marks pass');
 commit;
+select t.throws($$insert into public.dm_messages (thread_id, sender, body) values (t.id('tBC'), t.id('MB'), E'\u200b\u2066 \u2069')$$,
+                '23514', 'dm: the table''s own check refuses an invisible body, whoever writes', '%dm_messages_body%');
 select t.throws($$insert into public.dm_messages (thread_id, sender, body) values (t.id('tBC'), t.id('MB'), 'x' || repeat(' ', 2500))$$,
                 '23514', 'dm: the table''s own check refuses a padded body, whoever writes', '%dm_messages_body%');
 begin;
 select t.login('MC');
 select t.is((dm_open(t.id('MB')) ->> 'id'), t.v('tBC'), 'dm: MC opening it finds the same thread');
-select t.is((select count(*) from dm_messages where thread_id = t.id('tBC')), 3::bigint, 'dm: MC reads them');
-select t.is((select (j ->> 'unread')::int from jsonb_array_elements(dm_list()) j where j ->> 'id' = t.v('tBC')), 3, 'dm: MC has 3 unread');
+select t.is((select count(*) from dm_messages where thread_id = t.id('tBC')), 4::bigint, 'dm: MC reads them');
+select t.is((select (j ->> 'unread')::int from jsonb_array_elements(dm_list()) j where j ->> 'id' = t.v('tBC')), 4, 'dm: MC has 4 unread');
 select t.is((select j ->> 'nick' from jsonb_array_elements(dm_list()) j where j ->> 'id' = t.v('tBC')), 'سارة', 'dm: dm_list names the other person');
 select t.set('m2', (dm_send(t.id('tBC'), 'تمام', t.id('m1')) ->> 'id'));
 select t.is((select re from dm_messages where id = t.id('m2')), t.id('m1'), 'dm: a reply keeps its quote');
@@ -187,7 +198,7 @@ select t.lives($$select circle_settings_merge(t.id('cDM'), '{"dmOff": true}'::js
 select t.login('MB');
 select t.throws($$select dm_send(t.id('tBC'), 'سلام')$$, '42501', 'dm: no sending in a circle with them off', 'dm closed');
 select t.throws($$select dm_open(t.id('MA'))$$, '42501', 'dm: … nor a new thread', 'dm closed');
-select t.is((select count(*) from dm_messages where thread_id = t.id('tBC')), 5::bigint, 'dm: the history still reads');
+select t.is((select count(*) from dm_messages where thread_id = t.id('tBC')), 6::bigint, 'dm: the history still reads');
 commit;
 -- another circle MB and MC share, without the switch: sending works there
 begin;
@@ -212,16 +223,19 @@ select t.is(dm_can(t.id('MB')) ->> 'why', 'apart', 'dm: dm_can says so');
 select t.throws($$select dm_open(t.id('MX'))$$, '22023', 'dm: no thread with myself', 'dm self');
 commit;
 
--- ---------- notes64 fix1: a thread opened with nothing sent shows only to whoever opened it ----------
+-- ---------- fix2 #5: a thread opened with nothing sent doesn't exist: nobody sees it ----------
 -- (MO opens a thread with MB; MB writes the first message. MO sends nothing here: the rate check in run.sh counts MO's
 -- minute; MA's is counted by the rate step below.)
 begin;
 select t.login('MO');
-select t.set('tOA', (dm_open(t.id('MB')) ->> 'id'));
-select t.ok(exists (select 1 from jsonb_array_elements(dm_list()) j where j ->> 'id' = t.v('tOA')), 'dm: the opener sees the empty thread');
+select t.is((dm_open(t.id('MB')) ->> 'id'), null, 'dm: MO opens a thread with MB: nothing made');
+select t.ok(not exists (select 1 from jsonb_array_elements(dm_list()) j where j ->> 'other' = t.v('MB')), 'dm: … not in MO''s list either');
 select t.login('MB');
-select t.ok(not exists (select 1 from jsonb_array_elements(dm_list()) j where j ->> 'id' = t.v('tOA')), 'dm: … the other person doesn''t');
+select t.is((select count(*) from dm_threads where user_a = least(t.id('MO'), t.id('MB')) and user_b = greatest(t.id('MO'), t.id('MB'))),
+            0::bigint, 'dm: MB finds no thread row before the first message');
 commit;
+select t.is((select count(*) from public.dm_threads where user_a = least(t.id('MO'), t.id('MB')) and user_b = greatest(t.id('MO'), t.id('MB'))),
+            0::bigint, 'dm: … there is none at all');
 -- a push that fails never takes the message with it (a stand-in qs_call_notify that raises)
 create function public.qs_call_notify(payload jsonb) returns void language plpgsql security definer as $$
 begin
@@ -229,7 +243,9 @@ begin
 end $$;
 begin;
 select t.login('MB');
-select t.lives($$select dm_send(t.id('tOA'), 'أهلا')$$, 'dm: a failing push doesn''t stop the message');
+select t.set('tOA', (dm_send(null, 'أهلا', null, null, t.id('MO')) ->> 'thread_id'));
+select t.ok(t.v('tOA') is not null, 'dm: a failing push doesn''t stop the message (the first one, which makes the thread)');
+select t.login('MO');
 select t.ok(exists (select 1 from jsonb_array_elements(dm_list()) j where j ->> 'id' = t.v('tOA')), 'dm: from the first message on, the other person sees it');
 commit;
 drop function public.qs_call_notify(jsonb);
@@ -237,10 +253,35 @@ drop function public.qs_call_notify(jsonb);
 -- ---------- a quote from another thread is dropped ----------
 begin;
 select t.login('MB');
-select t.set('tBA', (dm_open(t.id('MA')) ->> 'id'));
-select t.set('m3', (dm_send(t.id('tBA'), 'أهلا', t.id('m2')) ->> 'id'));
+select t.set('m3', (dm_send(null, 'أهلا', t.id('m2'), '00000000-0000-4000-8000-0000000000e3', t.id('MA')) ->> 'id'));
+select t.set('tBA', (select thread_id::text from dm_messages where id = t.id('m3')));
 select t.is((select re from dm_messages where id = t.id('m3')), null::uuid, 'dm: a quote of another thread''s message is dropped');
+-- a retry to the person (the first try's answer lost) gives that message, not a second thread or message
+select t.is((dm_send(null, 'أهلا', null, '00000000-0000-4000-8000-0000000000e3', t.id('MA')) ->> 'id'), t.v('m3'),
+            'dm: a first message sent again with its id gives the same one');
+select t.is((select count(*) from dm_messages where thread_id = t.id('tBA')), 1::bigint, 'dm: … still one');
+-- an id already used in another thread is refused (never handed back)
+select t.throws($$select dm_send(t.id('tBA'), 'سرقة', null, '00000000-0000-4000-8000-0000000000e1')$$, '42501',
+                'dm: a message id from another thread is refused', 'dm id taken');
+select t.throws($$select dm_send(null, 'سرقة', null, '00000000-0000-4000-8000-0000000000e1', t.id('MA'))$$, '42501',
+                'dm: … to a person too', 'dm id taken');
 commit;
+
+-- ---------- the push trigger: on a new message, never on a delete (a stand-in qs_call_notify records the calls) ----------
+create table t.dmpushes (payload jsonb);
+grant insert, select on t.dmpushes to public;
+create function public.qs_call_notify(payload jsonb) returns void language sql security definer as $$
+  insert into t.dmpushes values (payload);
+$$;
+begin;
+select t.login('MB');
+select t.set('m4', (dm_send(t.id('tBA'), 'رسالة ليها إشعار') ->> 'id'));
+select t.lives($$select dm_delete(t.id('m4'))$$, 'dm: (setup) and deleted');
+commit;
+select t.is((select count(*) from t.dmpushes), 1::bigint, 'dm: one push call: the send, not the delete');
+select t.is((select payload from t.dmpushes), jsonb_build_object('type', 'dm', 'thread', t.id('tBA'), 'message', t.id('m4')),
+            'dm: … naming only the thread and the message, never the words');
+drop function public.qs_call_notify(jsonb);
 
 -- ---------- the rate limit ----------
 begin;
@@ -279,6 +320,43 @@ select t.login('anon');
 select t.set('inb3', device_inbox(t.v('tkC'), null, array['dm'], null, now() - interval '10 minutes')::text);
 commit;
 select t.is(jsonb_array_length(t.v('inb3')::jsonb -> 'dms'), 0, 'dm: a muted thread has no line');
+-- fix2 tests: read, deleted, blocked, my switch off
+create function t.devfree(p_who text) returns void language sql security definer as $$
+  update public.devices set last_seen = null where user_id = t.id(p_who);
+$$;
+grant execute on function t.devfree(text) to public;
+create function t.dmline(p_thread text) returns int language plpgsql as $$
+declare v jsonb;
+begin
+  perform t.devfree('MC');
+  perform t.login('anon');
+  v := public.device_inbox(t.v('tkC'), null, array['dm'], null, now() - interval '10 minutes');
+  return coalesce((select (x ->> 'n')::int from jsonb_array_elements(v -> 'dms') x where x ->> 'thread' = p_thread), 0);
+end $$;
+grant execute on function t.dmline(text) to public;
+begin;
+select t.login('MC');
+select t.lives($$select dm_mark(t.id('tBC'), null, false)$$, 'dm: (setup) MC unmutes');
+select t.ok(t.dmline(t.v('tBC')) > 0, 'dm: (setup) unmuted, the line is back');
+select t.login('MC');
+select t.lives($$select dm_mark(t.id('tBC'), 999999)$$, 'dm: (setup) MC reads it all');
+select t.is(t.dmline(t.v('tBC')), 0, 'dm: messages already read have no line');
+select t.login('MB');
+select t.set('m5', (dm_send(t.id('tBC'), 'واحدة') ->> 'id'));
+select t.lives($$select dm_send(t.id('tBC'), 'اتنين')$$, 'dm: (setup) MB writes two');
+select t.lives($$select dm_delete(t.id('m5'))$$, 'dm: (setup) and deletes the first');
+select t.is(t.dmline(t.v('tBC')), 1, 'dm: a deleted message isn''t counted (1, not 2)');
+select t.login('MC');
+select t.lives($$select dm_mark(t.id('tBC'), null, null, true)$$, 'dm: (setup) MC blocks MB');
+select t.is(t.dmline(t.v('tBC')), 0, 'dm: a blocked thread has no line');
+select t.login('MC');
+select t.lives($$select dm_mark(t.id('tBC'), null, null, false)$$, 'dm: (setup) MC unblocks');
+select t.lives($$select profile_merge('{"dmOff": true}'::jsonb, '[]'::jsonb, '{}'::jsonb)$$, 'dm: (setup) MC turns theirs off');
+select t.is(t.dmline(t.v('tBC')), 0, 'dm: no line while my switch is off');
+select t.login('MC');
+select t.lives($$select profile_merge('{"dmOff": false}'::jsonb, '[]'::jsonb, '{}'::jsonb)$$, 'dm: (setup) MC turns them on again');
+select t.is(t.dmline(t.v('tBC')), 1, 'dm: … and the line is back');
+commit;
 
 -- ---------- leaving: no more sending, the history stays ----------
 begin;

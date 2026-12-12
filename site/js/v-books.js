@@ -1843,10 +1843,12 @@
       ta.style.height = Math.min(cap, Math.max(min, need)) + 'px';
       ta.style.overflowY = need > cap + 1 ? 'auto' : 'hidden';
     }
-    if (!wasEnd) return;
-    if (V.fitChat && box.matches('.seg-chat .chat .msgs')) V.fitChat(true);
-    else if (V.fitList && box.matches('.dm-chat .msgs')) V.fitList(box, true); // «خاص»'s thread (dm.js)
-    box.scrollTop = box.scrollHeight;
+    if (!box) return;
+    // the list always gives the box its room (also while reading older messages: the box grew either way); it is
+    // pinned to its end only when it was there (fix2 #1)
+    if (V.fitChat && box.matches('.seg-chat .chat .msgs')) V.fitChat(wasEnd);
+    else if (V.fitList && box.matches('.dm-chat .msgs')) V.fitList(box, wasEnd); // «خاص»'s thread (dm.js)
+    if (wasEnd) box.scrollTop = box.scrollHeight;
   };
   document.addEventListener('input', (e) => V.growTa(e.target));
   // a new width (turned sideways) wraps the lines again
@@ -3008,7 +3010,15 @@
       // (an author touched up, «… (تحرير)», still names the same book: only one that shares nothing with it drops them)
       const fa = fold(author);
       const otherAuthor = fa && pickedFor && pickedFor.a && !fa.includes(pickedFor.a) && !pickedFor.a.includes(fa);
-      if (picked && pickedFor && (fold(title) !== pickedFor.t || otherAuthor)) picked = null;
+      if (picked && pickedFor && (fold(title) !== pickedFor.t || otherAuthor)) {
+        // and a late Open Library answer for that pick can't bring them back during the upload (fix2 #13)
+        picked = null;
+        pickedFor = null;
+        pickN++;
+      }
+      // only what belongs to the title and author sent now: the pick as it is now, or its own late answer (same pickN)
+      const pickAt = pickN;
+      const infoNow = () => (pickN === pickAt && pickedFor && picked && A.BI.has(picked) ? picked : null);
       const status = (f.querySelector('input[name=ab-status]:checked') || {}).value || 'reading';
       if (priv) cloud = !!(f.querySelector('#ab-cloud') || {}).checked;
       const upload = canUpload && (priv ? cloud : f.querySelector('#ab-upload').checked);
@@ -3041,7 +3051,7 @@
         const mine = { title, author, lang, pages: info.N, size: info.size, parts, bytes: info.buf.byteLength, cover: info.cover || null, addedAt: U.nowIso(), fp: info.fp || '' };
         if (info.sizes) mine.sizes = info.sizes;
         if (info.toc && info.toc.length) mine.toc = info.toc;
-        if (picked && A.BI.has(picked)) mine.info = picked;
+        if (infoNow()) mine.info = infoNow();
         try {
           await D.set(D.myBookPath(id), mine);
         } catch (e) {
@@ -3061,7 +3071,7 @@
       if (pre.proposal) doc.proposal = pre.proposal; // notes63 B1-8: the suggestion it comes from (marked chosen with it)
       if (info.sizes) doc.sizes = info.sizes;
       if (info.toc && info.toc.length) doc.toc = info.toc;
-      if (picked && A.BI.has(picked)) doc.info = picked; // notes64 B: never touches the title, author, pages or plan
+      if (infoNow()) doc.info = infoNow(); // notes64 B: never touches the title, author, pages or plan
       try {
         await D.set(`books/${id}`, doc);
       } catch (e) {

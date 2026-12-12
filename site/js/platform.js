@@ -1398,7 +1398,8 @@
       },
       open: (other) => dmRpc('dm_open', { p_other: other }),
       can: (other) => dmRpc('dm_can', { p_other: other }),
-      send: (thread, body, re, id) => dmRpc('dm_send', { p_thread: thread, p_body: body, p_re: re || null, p_id: id || null }),
+      // into a thread, or (thread null) to a person: the first message makes their thread (fix2)
+      send: (thread, body, re, id, to) => dmRpc('dm_send', { p_thread: thread || null, p_body: body, p_re: re || null, p_id: id || null, p_to: to || null }),
       del: (id) => dmRpc('dm_delete', { p_id: id }),
       mark: (thread, o = {}) =>
         dmRpc('dm_mark', { p_thread: thread, p_seen: o.seen == null ? null : o.seen, p_muted: o.muted == null ? null : !!o.muted, p_blocked: o.blocked == null ? null : !!o.blocked }),
@@ -1410,13 +1411,24 @@
         if (error) throw dmErr(error);
         return (data || []).slice().reverse();
       },
-      // what changed in a thread from a time on (new ones and deletes), after a reconnect: a page of SINCE in the order
-      // of updated_at, then id; dm.js asks again from the last one's time until a page comes back short
+      // what changed in a thread after (at, after) (new ones and deletes), after a reconnect: a page of SINCE in the
+      // order of updated_at, then id, strictly after that pair (rows of the same time with a greater id, then later
+      // times), so a full page of one timestamp never stalls; dm.js asks again from the last one until a page comes
+      // back short. No `after`: from `at` on.
       SINCE: 500,
-      since: async (thread, at) => {
-        const { data, error } = await client.from('dm_messages').select(DM_COLS).eq('thread_id', thread).gte('updated_at', at).order('updated_at', { ascending: true }).order('id', { ascending: true }).limit(500);
+      since: async (thread, at, after) => {
+        const base = () => client.from('dm_messages').select(DM_COLS).eq('thread_id', thread);
+        let out = [];
+        if (after) {
+          const { data, error } = await base().eq('updated_at', at).gt('id', after).order('id', { ascending: true }).limit(500);
+          if (error) throw dmErr(error);
+          out = data || [];
+          if (out.length >= 500) return out;
+        }
+        const q = after ? base().gt('updated_at', at) : base().gte('updated_at', at);
+        const { data, error } = await q.order('updated_at', { ascending: true }).order('id', { ascending: true }).limit(500 - out.length);
         if (error) throw dmErr(error);
-        return data || [];
+        return out.concat(data || []);
       },
       // live changes for me (RLS sends only my threads and my own state): fn({table, type, row}); fn({type: 'reconnect'})
       subscribe: (fn) => {

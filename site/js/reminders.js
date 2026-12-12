@@ -392,9 +392,15 @@
     if (r.open === 'majlis' && V.openMajlis) {
       if (A.R.isOpen()) A.R.close();
       while (V.sheets && V.sheets.length) V.sheets[V.sheets.length - 1].close();
-      // a mention: the cached messages may not hold it yet; wait for it or for fresh data (as majlis.js's ?mj= does)
-      const fresh = () => A.S.loaded.msgs && ((A.D.fresh && A.D.fresh()) || navigator.onLine === false);
-      for (let i = 0; i < 60 && r.msg && !A.S.msgs.some((m) => m.id === r.msg) && !fresh(); i++) await new Promise((ok) => setTimeout(ok, 250));
+      // a mention: the cached messages may not hold it yet; wait for it or for fresh data (as majlis.js's ?mj= does).
+      // Back from the background (warm) the first refresh is long done: a catch-up is asked now and waited for (one
+      // that started after the tap, P.syncedAt), never the old «fresh» (fix2 #12)
+      const has = () => A.S.msgs.some((m) => m.id === r.msg);
+      const warm = !!(A.D.fresh && A.D.fresh());
+      const t0 = Date.now();
+      if (r.msg && warm && !has() && A.P && A.P.resync) A.P.resync();
+      const fresh = () => A.S.loaded.msgs && (navigator.onLine === false || (warm ? ((A.P && A.P.syncedAt) || 0) >= t0 : A.D.fresh && A.D.fresh()));
+      for (let i = 0; i < 60 && r.msg && !has() && !fresh(); i++) await new Promise((ok) => setTimeout(ok, 250));
       if (r.msg && A.S.msgs.some((m) => m.id === r.msg)) return V.openMajlis(null, null, r.msg); // a mention (notes64 M)
       return V.openMajlis(r.book && A.S.books.get(r.book) ? r.book : null);
     }

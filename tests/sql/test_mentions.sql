@@ -60,7 +60,17 @@ select t.throws(t.menmsg('self1', t.men1('D', 'سارة')), '42501', 'mention: n
 -- notes64 fix1: no hidden mentions (each «@n» in the words), lowercase uids only (as msg_mentions and notify compare)
 select t.throws(t.menmsg('hid1', t.men1('G', 'منى')), '42501', 'mention: a name the words don''t hold as «@name» is refused', 'mention refused%');
 select t.throws(t.menmsg('hid2', t.men1('G'), '{"text": "سارة من غير @"}'::jsonb), '42501', 'mention: … the name without its @ too', 'mention refused%');
+-- fix2 #11: «@n» only as a word of its own (the app's rule), never inside a longer word
+select t.throws(t.menmsg('tok1', t.men1('G'), '{"text": "@سارةمحمد هنا"}'::jsonb), '42501', 'mention: «@سارة» inside «@سارةمحمد» is refused', 'mention refused%');
+select t.throws(t.menmsg('tok2', t.men1('G'), '{"text": "x@سارة هنا"}'::jsonb), '42501', 'mention: … glued after a letter too', 'mention refused%');
+select t.lives(t.menmsg('tok3', t.men1('E', 'دينا محمد'), '{"text": "«@دينا محمد» شوفي، @سارة"}'::jsonb), 'mention: a name with a space, between punctuation, passes');
+select t.lives(t.menmsg('tok4', t.men1('E', 'دينا'), '{"text": "@دينا"}'::jsonb), 'mention: … and a name that is all the words');
+select t.is(t.affected($$update docs set deleted = true where circle_id = t.id('cX') and col = 'msgs' and id in ('tok3', 'tok4')$$), 2::bigint,
+            'mention: (setup) those two are deleted again (the counts below are G''s)');
 commit;
+select t.ok(msg_men_tok('@سارة، تعالي', 'سارة') and msg_men_tok('(@سارة)', 'سارة') and msg_men_tok(E'سطر\n@سارة', 'سارة')
+            and not msg_men_tok('@سارة محمد', 'سارة محمدين') and not msg_men_tok('a@سارة', 'سارة') and not msg_men_tok('@سارةx', 'سارة'),
+            'mention: msg_men_tok: boundaries before and after');
 -- a member whose uid has letters in it (the others' are digits only)
 insert into auth.users (id, email) values ('00000000-0000-4000-8000-00000000abcd', 'hex@test');
 select t.set('HX', '00000000-0000-4000-8000-00000000abcd');
@@ -198,7 +208,73 @@ begin
 end $$;
 begin;
 select t.login('D');
-select t.lives(t.menmsg('pu3', t.men1('G')), 'mention: a failing push doesn''t stop the message');
+select t.lives(t.menmsg('pu3', t.men1('E', 'دينا')), 'mention: a failing push doesn''t stop the message');
 commit;
 select t.is((select count(*) from docs where circle_id = t.id('cX') and col = 'msgs' and id = 'pu3'), 1::bigint, 'mention: … it is there');
 drop function public.qs_call_notify(jsonb);
+
+-- ---------- fix2 #10: the push decision, on the server, once per message and target (mention_pushes) ----------
+select t.ok(not has_table_privilege('authenticated', 'public.mention_pushes', 'select')
+            and not has_table_privilege('anon', 'public.mention_pushes', 'select'), 'mention: mention_pushes is the server''s own');
+select t.is((select array_agg(target::text || ':' || pushed order by msg) from public.mention_pushes where msg in ('ok1', 'pu1')),
+            array[t.v('G') || ':true', t.v('G') || ':true'], 'mention: the messages above were each recorded as pushed');
+create function t.menby(p_by text, p_id text, p_men jsonb, p_text text) returns text language sql as $$
+  select format($f$insert into docs (circle_id, col, id, data) values (t.id('cX'), 'msgs', %L, %L::jsonb)$f$, p_id,
+    jsonb_build_object('by', t.v(p_by), 'b', '_c', 'ch', 'gen', 'text', p_text, 'at', now(), 're', '', 'react', '{}'::jsonb, 'men', p_men)::text);
+$$;
+grant execute on function t.menby(text, text, jsonb, text) to public;
+create function t.pushed(p_msg text, p_to text) returns boolean language sql stable security definer as $$
+  select pushed from public.mention_pushes where circle_id = t.id('cX') and msg = p_msg and target = t.id(p_to);
+$$;
+grant execute on function t.pushed(text, text) to public;
+-- E mentions G five times in the hour: all pushed; the sixth isn't
+begin;
+select t.login('E');
+select t.lives(t.menby('E', 'e' || g, t.men1('G'), '@سارة رقم ' || g), 'mention: (setup) E mentions G, ' || g) from generate_series(1, 5) g;
+select t.lives(t.menby('E', 'e6', t.men1('G'), '@سارة تاني'), 'mention: (setup) a sixth time');
+commit;
+select t.ok(t.pushed('e1', 'G') and t.pushed('e5', 'G'), 'mention: five in the hour from E to G are pushed');
+select t.is(t.pushed('e6', 'G'), false, 'mention: the sixth isn''t (5 an hour from one sender to one target)');
+-- deleting one doesn't give a push back; a reaction or an edit doesn't count as one
+begin;
+select t.login('E');
+select t.is(t.affected($$update docs set deleted = true where circle_id = t.id('cX') and col = 'msgs' and id = 'e1'$$), 1::bigint, 'mention: (setup) E deletes the first');
+select t.lives(t.menby('E', 'e7', t.men1('G'), '@سارة بعد المسح'), 'mention: (setup) and mentions G again');
+select t.lives($$select doc_merge(t.id('cX'), 'msgs', 'e2', '{"text": "من غير منشن خلاص"}')$$, 'mention: (setup) E edits «@سارة» out of e2');
+select t.login('G');
+select t.lives($$select doc_merge(t.id('cX'), 'msgs', 'e3', jsonb_build_object('react', jsonb_build_object('heart', jsonb_build_object(t.v('G'), true))))$$,
+               'mention: (setup) G reacts to e3');
+commit;
+select t.is(t.pushed('e7', 'G'), false, 'mention: a delete doesn''t reset the count');
+select t.is((select count(*) from public.mention_pushes where sender = t.id('E') and target = t.id('G')), 7::bigint,
+            'mention: an edit or a reaction adds no decision (7 rows for 7 messages)');
+select t.is((select count(*) from public.mention_pushes where sender = t.id('E') and target = t.id('G') and pushed), 5::bigint,
+            'mention: … and changes none');
+-- G blocked HX in «خاص»: HX's mention is recorded unpushed (no web push, no Android line)
+with th as (insert into public.dm_threads (user_a, user_b) values (least(t.id('HX'), t.id('G')), greatest(t.id('HX'), t.id('G'))) returning id)
+insert into public.dm_state (user_id, thread_id, blocked) select t.id('G'), id, true from th;
+create table t.pushes2 (payload jsonb);
+grant insert, select on t.pushes2 to public;
+create function public.qs_call_notify(payload jsonb) returns void language sql security definer as $$
+  insert into t.pushes2 values (payload);
+$$;
+begin;
+select t.login('HX');
+select t.lives(t.menby('HX', 'hb1', t.men1('G'), '@سارة إنتي فين'), 'mention: (setup) HX, whom G blocked, mentions G');
+select t.lives(t.menby('HX', 'hb2', t.men1('E', 'دينا'), '@دينا إنتي فين'), 'mention: (setup) and E, who didn''t');
+commit;
+select t.is(t.pushed('hb1', 'G'), false, 'mention: someone who blocked the sender isn''t pushed');
+select t.is(t.pushed('hb2', 'E'), true, 'mention: … someone who didn''t is');
+select t.is((select count(*) from t.pushes2 where payload ->> 'msg' = 'hb1'), 0::bigint, 'mention: no push call when nobody is to be pushed');
+select t.is((select count(*) from t.pushes2 where payload ->> 'msg' in ('e6', 'e7', 'hb2')), 1::bigint, 'mention: … one when someone is (hb2)');
+drop function public.qs_call_notify(jsonb);
+-- Android obeys the same decisions, and a mention edited out drops its line
+update devices set last_seen = null where user_id = t.id('G');
+begin;
+select t.login('anon');
+select t.set('pushX', device_inbox(t.v('txA'), now() - interval '1 hour', array['msgnew', 'mention'], now() - interval '1 hour')::text);
+commit;
+select t.is((select array_agg(e ->> 'id' order by e ->> 'id') from jsonb_array_elements(t.v('pushX')::jsonb -> 'events') e
+              where e ->> 'kind' = 'mention' and e ->> 'id' ~ '^n:(e|hb)'),
+            array['n:e3', 'n:e4', 'n:e5'],
+            'mention: Android: E''s pushed ones still mentioning G (not the deleted e1, the edited e2, the capped e6/e7, the blocked hb1)');

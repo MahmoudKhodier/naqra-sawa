@@ -25,10 +25,28 @@
   const PAGE = 50;
 
   const DM = (A.DM = {});
-  const T = new Map(); // thread id → {id, other, nick, last, unread, seen, muted, blocked, why, at}
-  const M = new Map(); // thread id → {list (oldest first), more, loaded, loading}
+  // thread id → {id, other, nick, last, unread, seen, muted, blocked, why, at}; `stub`: its seen/unread aren't the
+  // server's yet (DM.start found it before the list did); `pend`: no thread on the server yet (fix2 #5: the first
+  // message makes it; its id is 'new-<their uid>' until then)
+  const T = new Map();
+  // thread id → {list (oldest first), more, loaded, loading, stale, err, fails, retryAt}
+  const M = new Map();
   const REPLY = new Map(); // thread id → message id being answered
-  const st = { on: false, ready: false, gone: false, unsub: null, err: '' };
+  // listed: this session's dm_list came (the cache's seen/unread may be old: the «جديد» line waits for it)
+  const st = { on: false, ready: false, listed: false, gone: false, unsub: null, err: '' };
+  // a thread made by its first message keeps its stand-in's element ids (`dmm-…`, `in-dm-…`): the morph keeps the
+  // list and the box (and the keyboard up)
+  const DK = new Map(); // real thread id → the stand-in id its screen was drawn with
+  const dk = (id) => DK.get(id) || id;
+  const idOf = (k) => {
+    for (const [id, k2] of DK) if (k2 === k) return id;
+    return k;
+  };
+  // words: something that isn't a blank nor invisible (zero-width, bidi marks, BOM, Unicode spaces), as the server
+  // checks (dm_messages_body, fix2 #9)
+  const WORDS = /[^\s᠎​-‏‪-‮⁠-⁤⁦-⁩؜]/;
+  DM.hasWords = (s) => WORDS.test(String(s || ''));
+  const metaOk = (t) => !!t && st.listed && !t.stub;
 
   const me = () => S.me;
   const avail = () => !!(P && P.dm) && !st.gone && !!S.me;
@@ -77,8 +95,8 @@
     saveT = setTimeout(() => {
       if (!avail()) return;
       const msgs = {};
-      for (const [id, b] of M) if (b.loaded) msgs[id] = b.list.filter((m) => !m.pending).slice(-PAGE);
-      P.dm.cachePut({ v: 1, me: me(), threads: [...T.values()], msgs }).catch(() => {});
+      for (const [id, b] of M) if (b.loaded && !String(id).startsWith('new-')) msgs[id] = b.list.filter((m) => !m.pending).slice(-PAGE);
+      P.dm.cachePut({ v: 1, me: me(), threads: [...T.values()].filter((t) => !t.pend).map((t) => Object.assign({}, t, { stub: false })), msgs }).catch(() => {});
     }, 800);
   };
   let drawT = 0;
@@ -99,8 +117,19 @@
         if (old && old.last && old.last.pending) t.last = old.last;
         T.set(t.id, t);
       }
+      // a thread not made yet stays; one the other person made meanwhile (or my first send just made) takes its place
+      for (const o of keep.values()) {
+        if (!o.pend) continue;
+        const real = [...T.values()].find((t) => t.other === o.other);
+        if (real) {
+          T.set(o.id, o);
+          adopt(o.id, real.id);
+        } else T.set(o.id, o);
+      }
       st.ready = true;
+      st.listed = true;
       st.err = '';
+      offSig = sigOf();
       save();
     } catch (e) {
       if (e && e.code === 'dm_missing') st.gone = true;
@@ -124,13 +153,28 @@
     const box = M.get(row.thread_id);
     let fresh = true, wasDel = false;
     if (box) {
-      const i = byId(box, row.id);
-      if (i >= 0) {
-        fresh = !!box.list[i].pending;
-        wasDel = !!box.list[i].deleted;
-        box.list[i] = row;
+      // upsert by id: one row per message, whatever came first (a pending one, a live one, a retry's)
+      const at = [];
+      box.list.forEach((m, i) => m.id === row.id && at.push(i));
+      if (at.length) {
+        fresh = at.every((i) => !!box.list[i].pending);
+        wasDel = at.some((i) => !!box.list[i].deleted);
+        box.list[at[0]] = row;
+        for (const i of at.slice(1).reverse()) box.list.splice(i, 1);
       } else box.list.push(row);
       sortBox(box);
+    }
+    // a send whose answer was lost (its words went back into the box) went in after all: the words leave the box and
+    // a send again won't make a second bubble (fix2 #4)
+    const un = UNSENT.get(row.thread_id);
+    if (un && un.id === row.id) {
+      UNSENT.delete(row.thread_id);
+      const ta = document.getElementById('in-dm-' + dk(row.thread_id));
+      if (ta && ta.value.trim() === un.body) {
+        ta.value = '';
+        if (V.growTa) V.growTa(ta);
+      }
+      if (un.re && REPLY.get(row.thread_id) === un.re) REPLY.delete(row.thread_id);
     }
     if (!t) return refreshSoon();
     if (t.last && t.last.id === row.id) {
@@ -178,31 +222,80 @@
     }
     redraw();
   };
-  // every change since the newest one held, page after page (by updated_at, then id; a page starts at the last time
-  // seen, so rows sharing it are read again and skipped), never only the first 500
-  const catchUp = async () => {
-    await refresh();
-    for (const [id, box] of M) {
-      if (!box.loaded) continue;
-      let at = box.list.filter((m) => !m.pending).reduce((a, m) => (m.updated_at > a ? m.updated_at : a), '');
-      if (!at) continue;
-      const had = new Set();
-      try {
-        for (let i = 0; i < 100; i++) {
-          const rows = await P.dm.since(id, at);
-          let fresh = 0;
-          for (const r of rows) {
-            const k = r.id + '|' + r.updated_at;
-            if (had.has(k)) continue;
-            had.add(k);
-            fresh++;
-            merge(r, false);
-          }
-          if (rows.length < P.dm.SINCE || !fresh) break;
-          at = rows[rows.length - 1].updated_at;
-        }
-      } catch (e) {}
+  // the newest change a list holds: (updated_at, id)
+  const cursorOf = (box) => {
+    let c = null;
+    for (const m of box.list) if (!m.pending && m.updated_at && (!c || m.updated_at > c.at || (m.updated_at === c.at && m.id > c.id))) c = { at: m.updated_at, id: m.id };
+    return c;
+  };
+  // a thread made by its first message (or found made by the other person): what was drawn under the stand-in id
+  // moves to the real one (its list, the box's draft marks, the screen shown)
+  function adopt(from, to) {
+    if (!from || from === to || !T.has(from)) return;
+    const p = T.get(from);
+    T.delete(from);
+    if (!T.has(to)) T.set(to, Object.assign({}, p, { id: to, pend: false, stub: true }));
+    DK.set(to, dk(from));
+    const a = M.get(from), b = M.get(to);
+    M.delete(from);
+    if (a) {
+      for (const m of a.list) m.thread_id = to;
+      if (b) {
+        for (const m of a.list) if (byId(b, m.id) < 0) b.list.push(m);
+        sortBox(b);
+      } else M.set(to, Object.assign(a, { stale: true, loaded: true })); // its history (theirs, if they wrote first)
     }
+    for (const map of [UNSENT, REPLY, MARK]) {
+      if (map.has(from) && !map.has(to)) map.set(to, map.get(from));
+      map.delete(from);
+    }
+    if (V.state && V.state.route === 'dm' && V.state.opts && V.state.opts.t === from) V.state.opts.t = to;
+    redraw();
+  }
+  // after a reconnect: every change since the newest one each list held before anything new came in (taken before
+  // refresh(): a live row meanwhile can't move it past what was missed), page after page strictly after (updated_at,
+  // id) (a full page of one timestamp never stalls). A list loaded empty that has messages now loads its newest page.
+  // A failed load tries again at once; a catch-up that fails part way marks that list stale (its newest page loads
+  // when shown) and tries again later.
+  let cuT = 0, cuFails = 0;
+  const catchUp = async () => {
+    clearTimeout(cuT);
+    const from = new Map();
+    for (const [id, box] of M) {
+      box.retryAt = 0;
+      box.fails = 0;
+      if (box.loaded && !box.stale && !String(id).startsWith('new-')) from.set(id, cursorOf(box));
+    }
+    await refresh();
+    let failed = !!st.err;
+    for (const [id, c] of from) {
+      const box = M.get(id), t = T.get(id);
+      if (!box || !t) continue;
+      if (!c) {
+        if (t.last) {
+          await load(id);
+          if (box.err) failed = true;
+        }
+        continue;
+      }
+      let cur = c;
+      try {
+        for (let i = 0; i < 200; i++) {
+          const rows = await P.dm.since(id, cur.at, cur.id);
+          for (const r of rows) merge(r, false);
+          if (rows.length < P.dm.SINCE) break;
+          const l = rows[rows.length - 1];
+          cur = { at: l.updated_at, id: l.id };
+        }
+      } catch (e) {
+        failed = true;
+        box.stale = true;
+      }
+    }
+    if (failed) {
+      cuFails++;
+      cuT = setTimeout(catchUp, Math.min(60e3, 5000 * 2 ** (cuFails - 1)));
+    } else cuFails = 0;
     redraw();
   };
   const boot = async () => {
@@ -225,7 +318,11 @@
     openAsked();
   };
   // a thread's messages: the newest page (the cache shows meanwhile), or older ones before the first shown
+  // A failed load never loops (fix2 #2): it waits 2 s, 4 s, … up to a minute before the screen asks again; a reconnect,
+  // opening the thread again or «جرّب تاني» asks at once. `err` = the last try failed (the screen says so when it has
+  // nothing to show).
   const load = async (id, older) => {
+    if (String(id).startsWith('new-')) return; // not on the server yet
     let box = M.get(id);
     if (!box) M.set(id, (box = { list: [], more: false, loaded: false }));
     if (box.loading) return;
@@ -238,22 +335,38 @@
         box.more = rows.length >= PAGE;
       } else {
         const pend = box.list.filter((m) => m.pending);
-        // the newest page replaces the cached one; older pages already drawn stay
+        // the newest page replaces the cached one; older pages already drawn stay, and so does a row that came in
+        // after the page was read (a send's answer, a live one)
         const oldest = rows.length ? +rows[0].seq : Infinity;
+        const newest = rows.length ? +rows[rows.length - 1].seq : 0;
+        const ids = new Set(rows.map((r) => r.id));
         const kept = box.stale ? [] : box.list.filter((m) => !m.pending && +m.seq < oldest);
-        box.list = kept.concat(rows, pend);
+        const later = box.list.filter((m) => !m.pending && +m.seq > newest && !ids.has(m.id));
+        box.list = kept.concat(rows, later, pend);
         box.more = kept.length ? box.more : rows.length >= PAGE;
         box.stale = false;
       }
       box.loaded = true;
+      box.err = false;
+      box.fails = 0;
+      box.retryAt = 0;
       sortBox(box);
       save();
     } catch (e) {
-      if (!box.loaded) box.err = true;
+      if (older) U.toast(L('محتاج إنترنت', 'You need a connection', 'تحتاج إلى اتصال'), 'warn');
+      else {
+        box.err = true;
+        box.fails = (box.fails || 0) + 1;
+        const wait = Math.min(60e3, 2000 * 2 ** (box.fails - 1));
+        box.retryAt = Date.now() + wait;
+        clearTimeout(box.rt);
+        box.rt = setTimeout(redraw, wait + 50);
+      }
     }
     box.loading = false;
     redraw();
   };
+  const needsLoad = (t, box) => !t.pend && (!box || ((!box.loaded || box.stale) && !box.loading && !(box.retryAt > Date.now())));
 
   /* ---------- opening ---------- */
   DM.open = (id) => {
@@ -279,11 +392,20 @@
     if (t) return DM.open(t.id);
     try {
       const row = await P.dm.open(uid);
-      if (!row || !row.id) return;
-      // a thread that was there already (another phone, before the list came) has its history: the screen loads it
-      T.set(row.id, { id: row.id, other: uid, nick: '', last: null, unread: 0, seen: 0, muted: false, blocked: false, why: null, at: row.last_at || '' });
+      if (!row) return;
+      if (threadWith(uid)) return DM.open(threadWith(uid).id); // the list brought it meanwhile
+      if (!row.id) {
+        // none yet (fix2 #5): a stand-in; the first message makes the thread on the server
+        const id = 'new-' + uid;
+        T.set(id, { id, other: uid, nick: '', last: null, unread: 0, seen: 0, muted: false, blocked: false, why: null, at: '', pend: true });
+        M.set(id, { list: [], more: false, loaded: true });
+        return DM.open(id);
+      }
+      // a thread that was there already (another phone, before the list came) has its history: the screen loads it;
+      // its seen comes with the list (fix2 #6: the «جديد» line and the first scroll wait for it)
+      T.set(row.id, { id: row.id, other: uid, nick: '', last: null, unread: 0, seen: 0, muted: false, blocked: false, why: null, at: row.last_at || '', stub: true });
       DM.open(row.id);
-      refreshSoon();
+      refresh();
     } catch (e) {
       U.toast(e && e.code === 'unavailable' ? L('محتاج إنترنت', 'You need a connection', 'تحتاج إلى اتصال') : errText(e, uid), 'warn');
     }
@@ -412,14 +534,15 @@
     const back = `<button class="back" data-act="dm-back">${icon('back', 'flip')}<span>${L('خاص', 'Private', 'خاص')}</span></button>`;
     if (!t) return `<div class="dm-page"><header class="dm-top">${back}</header>${st.ready ? V.empty(L('المحادثة دي مش موجودة', 'This conversation isn’t here', 'هذه المحادثة غير موجودة'), '') : `<p class="dm-empty muted">${L('ثانية…', 'One moment…', 'لحظة…')}</p>`}</div>`;
     let box = M.get(t.id);
-    if (!box || (!box.loaded && !box.loading && !box.err) || box.stale) setTimeout(() => load(t.id), 0);
+    if (needsLoad(t, box)) setTimeout(() => load(t.id), 0);
     box = box || { list: [], more: false, loaded: false };
+    const key = esc(dk(t.id));
     const nm = nameOf(t);
     const member = S.members.has(t.other);
     const who = `${avatarOf(t.other, 'sm')}<b><bdi>${esc(nm)}</bdi></b>`;
     // the «جديد» line: taken once when the thread opens (the first unread from the other person), never from a cached
-    // list still waiting for the server's (it has no new ones yet)
-    if (!MARK.has(t.id) && box.loaded && !box.stale) {
+    // list still waiting for the server's (it has no new ones yet), nor before the server's seen is known
+    if (!MARK.has(t.id) && box.loaded && !box.stale && metaOk(t)) {
       const first = box.list.find((m) => m.sender !== me() && !m.deleted && !m.pending && +m.seq > t.seen);
       MARK.set(t.id, first ? first.id : '');
     }
@@ -459,18 +582,20 @@
     const empty = !rows.length
       ? box.loaded
         ? `<div class="empty sm"><span class="th-eic">${icon('lock')}</span><p>${L('الرسايل دي بينكم إنتوا الاتنين بس، والمشرفين مايشوفوهاش.', 'Only the two of you see these — the admins don’t.', 'هذه الرسائل بينكما فقط، ولا يراها المشرفون.')}</p></div>`
-        : `<div class="empty sm"><p class="muted">${box.err ? L('محتاج إنترنت', 'You need a connection', 'تحتاج إلى اتصال') : L('ثانية…', 'One moment…', 'لحظة…')}</p></div>`
+        : box.err
+        ? `<div class="empty sm"><p class="muted">${L('محتاج إنترنت', 'You need a connection', 'تحتاج إلى اتصال')}</p><button type="button" class="btn ghost sm dm-retry" data-act="dm-retry" data-t="${esc(t.id)}">${icon('refresh')}${L('جرّب تاني', 'Try again', 'حاول مجددًا')}</button></div>`
+        : `<div class="empty sm"><p class="muted">${L('ثانية…', 'One moment…', 'لحظة…')}</p></div>`
       : '';
     const composer = closed
       ? closed
       : `<form class="composer dm-comp" data-dm-send data-t="${esc(t.id)}">
         ${replyTo ? `<div class="replying">${icon('chat')}<span dir="auto">${L('رد على', 'Replying to', 'ردًا على')} <b><bdi>${esc(replyTo.sender === me() ? L('رسالتك', 'your message', 'رسالتك') : nm)}</bdi></b>: ${esc(quote(replyTo).slice(0, 60))}</span><button type="button" class="ib sm" data-act="dm-unreply" data-t="${esc(t.id)}" aria-label="${L('إلغاء', 'Cancel')}">${icon('close')}</button></div>` : ''}
-        <textarea id="in-dm-${esc(t.id)}" rows="1" dir="auto" maxlength="${MAX}" placeholder="${esc(L(`رسالة لـ⁨${nm}⁩…`, `Message ⁨${nm}⁩…`, `رسالة إلى ⁨${nm}⁩…`))}"></textarea>
+        <textarea id="in-dm-${key}" rows="1" dir="auto" maxlength="${MAX}" placeholder="${esc(L(`رسالة لـ⁨${nm}⁩…`, `Message ⁨${nm}⁩…`, `رسالة إلى ⁨${nm}⁩…`))}"></textarea>
         <button class="btn icon-only" aria-label="${L('ابعت', 'Send', 'أرسل')}">${icon('send', 'flip-rtl')}</button></form>`;
     return `<div class="dm-page">
-      <header class="dm-top">${back}${member ? `<button type="button" class="dm-who" data-act="dm-profile" data-uid="${esc(t.other)}">${who}</button>` : `<span class="dm-who">${who}</span>`}<button type="button" class="ib round dm-more" data-act="dm-more" data-t="${esc(t.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button></header>
+      <header class="dm-top">${back}${member ? `<button type="button" class="dm-who" data-act="dm-profile" data-uid="${esc(t.other)}">${who}</button>` : `<span class="dm-who">${who}</span>`}${t.pend ? '' : `<button type="button" class="ib round dm-more" data-act="dm-more" data-t="${esc(t.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button>`}</header>
       <section class="card chat dm-chat"><div class="thread tall me-sides dm-thread">
-        <div class="msgs" id="dmm-${esc(t.id)}" data-keep-scroll>${older}${rows.join('') || empty}</div>
+        <div class="msgs" id="dmm-${key}" data-keep-scroll>${older}${rows.join('') || empty}</div>
         ${composer}
       </div></section>
     </div>`;
@@ -478,12 +603,17 @@
   V.actions['dm-back'] = () => V.go('circle', { seg: 'chat', dm: 'list' });
   V.actions['dm-profile'] = (a) => V.go('me', { uid: a.dataset.uid });
   V.actions['dm-older'] = async (a) => {
-    const box = document.getElementById('dmm-' + a.dataset.t);
+    const box = document.getElementById('dmm-' + dk(a.dataset.t));
     const h0 = box ? box.scrollHeight - box.scrollTop : 0;
     await load(a.dataset.t, true);
     V.render();
-    const b2 = document.getElementById('dmm-' + a.dataset.t);
+    const b2 = document.getElementById('dmm-' + dk(a.dataset.t));
     if (b2) b2.scrollTop = b2.scrollHeight - h0;
+  };
+  V.actions['dm-retry'] = (a) => {
+    const box = M.get(a.dataset.t);
+    if (box) (box.retryAt = 0), (box.fails = 0);
+    load(a.dataset.t);
   };
   V.actions['dm-unreply'] = (a) => {
     REPLY.delete(a.dataset.t);
@@ -507,7 +637,7 @@
       items.push({ ic: 'chat', t: L('رد', 'Reply'), fn: () => {
         REPLY.set(t.id, m.id);
         V.render();
-        setTimeout(() => { const ta = document.getElementById('in-dm-' + t.id); if (ta) ta.focus(); }, 30);
+        setTimeout(() => { const ta = document.getElementById('in-dm-' + dk(t.id)); if (ta) ta.focus(); }, 30);
       } });
     if (!m.deleted && m.body) items.push({ ic: 'copy', t: L('انسخ', 'Copy', 'انسخ'), fn: () => navigator.clipboard && navigator.clipboard.writeText(m.body).then(() => U.toast(L('اتنسخت', 'Copied', 'نُسخت')), () => {}) });
     if (m.sender === me() && !m.deleted)
@@ -525,9 +655,10 @@
   const setMine = async (t, o, ok) => {
     try {
       const row = await P.dm.mark(t.id, o);
+      const cur = T.get(t.id) || t; // refresh() may have put a new object in T meanwhile (fix2 #8)
       if (row) {
-        t.muted = !!row.muted;
-        t.blocked = !!row.blocked;
+        cur.muted = !!row.muted;
+        cur.blocked = !!row.blocked;
       }
       save();
       redraw();
@@ -562,12 +693,12 @@
     const f = e.target.closest && e.target.closest('[data-dm-send]');
     if (!f) return;
     e.preventDefault();
-    const id = f.dataset.t;
+    let id = f.dataset.t;
     const t = T.get(id);
     const t0 = t;
     const ta = f.querySelector('textarea');
     const text = ta.value.trim();
-    if (!t || !text) return;
+    if (!t || !DM.hasWords(text)) return;
     if (text.length > MAX) return U.toast(L(`الرسالة أطول من ${L.num(MAX)} حرف`, `Longer than ${MAX} characters`, `الرسالة أطول من ${L.num(MAX)} حرف`), 'warn');
     ta.value = '';
     if (V.growTa) V.growTa(ta);
@@ -580,23 +711,34 @@
     let box = M.get(id);
     if (!box) M.set(id, (box = { list: [], more: false, loaded: true }));
     const pend = { id: mid, thread_id: id, seq: 0, sender: me(), body: text, re, deleted: false, created_at: U.nowIso(), updated_at: U.nowIso(), pending: true };
-    box.list.push(pend);
+    // one row per id: a try already there is replaced, never doubled
+    const i0 = byId(box, mid);
+    if (i0 >= 0 && !box.list[i0].pending) return V.render(); // it went in already (a late confirmation)
+    if (i0 >= 0) box.list[i0] = pend;
+    else box.list.push(pend);
     t.last = pend;
     t.at = pend.created_at;
     MARK.set(id, '');
     V.render();
-    const lb = document.getElementById('dmm-' + id);
+    const lb = document.getElementById('dmm-' + dk(id));
     if (lb) lb.scrollTop = lb.scrollHeight;
     try {
-      merge(await P.dm.send(id, text, re, mid), false);
+      // a thread not made yet: the first message makes it (to the person, fix2 #5)
+      const row = await P.dm.send(t.pend ? null : id, text, re, mid, t.pend ? t.other : null);
+      if (row && row.thread_id && row.thread_id !== id && T.has(id) && T.get(id).pend) {
+        adopt(id, row.thread_id);
+        refreshSoon();
+      }
+      merge(row, false);
       redraw();
     } catch (err) {
+      if (!T.has(id) && t0.pend) id = ([...T.values()].find((x) => x.other === t0.other) || {}).id || id; // adopted meanwhile
       const t = T.get(id) || t0; // refresh() may have put new objects in T meanwhile
       box = M.get(id) || box;
       const i = byId(box, mid);
       // a live event already brought it in: it went, whatever the answer said
       if (i >= 0 && !box.list[i].pending) return redraw();
-      UNSENT.set(id, { id: mid, body: text });
+      UNSENT.set(id, { id: mid, body: text, re });
       if (i >= 0) box.list.splice(i, 1);
       if (t.last && t.last.id === mid) {
         const prev = box.list.filter((m) => !m.pending).pop() || null;
@@ -607,7 +749,7 @@
       U.toast(errText(err, t.other), 'warn');
       if (/^dm_(off|mineoff|closed|apart|iblocked)$/.test((err && err.code) || '')) refreshSoon();
       V.render();
-      const ta2 = document.getElementById('in-dm-' + id);
+      const ta2 = document.getElementById('in-dm-' + dk(id));
       if (ta2 && V.restoreText) V.restoreText(ta2, text);
       else if (ta2 && !ta2.value) ta2.value = text;
       if (ta2 && V.growTa) V.growTa(ta2);
@@ -623,10 +765,11 @@
   /* read up to the bottom of an open thread: marked on the server (all my phones), counts drawn again */
   const markT = new Map(); // thread id → its timer (reading a second thread never drops the first one's mark)
   const readIfEnd = (el) => {
-    const id = el.id.slice(4);
+    const id = idOf(el.id.slice(4));
     const t = T.get(id);
     const box = M.get(id);
-    if (!t || !box || !box.loaded || box.stale || document.hidden) return;
+    // never before the server's seen is known (a stand-in's 0 would mark what was read elsewhere as just read here)
+    if (!t || t.pend || !metaOk(t) || !box || !box.loaded || box.stale || document.hidden) return;
     if (el.scrollTop + el.clientHeight < el.scrollHeight - 30) return;
     const last = box.list.filter((m) => !m.pending).pop();
     if (!last || (+last.seq <= t.seen && !t.unread)) return;
@@ -652,24 +795,25 @@
   // is the open thread's list at its end now (before a redraw adds to it)?
   let pin = '';
   function atEnd(id) {
-    const m = document.getElementById('dmm-' + id);
+    const m = document.getElementById('dmm-' + dk(id));
     return !!m && m.scrollTop + m.clientHeight >= m.scrollHeight - 30;
   }
   (V.after = V.after || []).push((root) => {
     if (!st.on && avail() && S.phase === 'ready') setTimeout(boot, 0);
     const m = root && root.querySelector && root.querySelector('.dm-chat .msgs');
     if (!m) return;
-    const id = m.id.slice(4);
+    const id = idOf(m.id.slice(4));
     const box = M.get(id);
     fit();
     // the first scroll, once per thread shown (a data-rt-* attribute: the morph keeps it on this list, a thread opened
-    // again draws a new one); a cached list waiting for the server's sits at its end without counting as opened
-    if (!m.hasAttribute('data-rt-init') && box && box.loaded && !box.stale) {
+    // again draws a new one), once the «جديد» line is taken (the server's list and seen); a cached list waiting for
+    // the server's, or one whose seen isn't known yet, sits at its end without counting as opened
+    if (!m.hasAttribute('data-rt-init') && box && box.loaded && !box.stale && MARK.has(id)) {
       m.setAttribute('data-rt-init', '');
       const nl = m.querySelector('.new-line');
       m.scrollTop = nl ? Math.min(m.scrollHeight, nl.offsetTop - 8) : m.scrollHeight;
-    } else if (!m.hasAttribute('data-rt-init') && box && box.stale && !m._dmStale) {
-      m._dmStale = 1;
+    } else if (!m.hasAttribute('data-rt-init') && box && box.loaded && !m._dmEnd) {
+      m._dmEnd = 1;
       m.scrollTop = m.scrollHeight;
     } else if (pin === id) m.scrollTop = m.scrollHeight;
     pin = '';
@@ -683,6 +827,9 @@
   V.go = (route, opts, back) => {
     if (route !== 'dm') MARK.clear();
     else if (opts && opts.t && V.state && V.state.opts && V.state.opts.t !== opts.t) MARK.delete(opts.t);
+    // opening a thread again asks its messages at once, even right after a failure (fix2 #2)
+    const b = route === 'dm' && opts && opts.t ? M.get(opts.t) : null;
+    if (b) (b.retryAt = 0), (b.fails = 0);
     return go(route, opts, back);
   };
 
@@ -739,10 +886,14 @@
 
   /* the circle's switch, mine and the other person's, as they change: the list and an open thread follow (the
      server's why comes again with dm_list) */
+  // (fix2 #7: taken by refresh() too, so the first flip counts; a person who left the circle changes it as well)
   let offSig = null;
+  function sigOf() {
+    return [circleOff(), myOff(), ...[...T.values()].map((t) => t.other + ':' + (S.members.has(t.other) ? ((S.members.get(t.other) || {}).dmOff ? 2 : 1) : 0))].join('|');
+  }
   D.onChange(() => {
     if (!avail() || !st.on) return;
-    const sig = [circleOff(), myOff(), ...[...T.values()].map((t) => t.other + ':' + !!(S.members.get(t.other) || {}).dmOff)].join('|');
+    const sig = sigOf();
     if (offSig !== null && sig !== offSig) refreshSoon();
     offSig = sig;
   });
@@ -755,5 +906,5 @@
   };
 
   // tests
-  DM._t = { T, M, st, refresh, catchUp, onRt };
+  DM._t = { T, M, st, DK, refresh, catchUp, onRt, load };
 })();
