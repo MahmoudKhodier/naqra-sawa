@@ -1431,6 +1431,8 @@
         return out.concat(data || []);
       },
       // live changes for me (RLS sends only my threads and my own state): fn({table, type, row}); fn({type: 'reconnect'})
+      // each time the channel is up again, and fn({type: 'subscribed'}) the first time (fix3 #5: what came between the
+      // list and the channel is caught up then)
       subscribe: (fn) => {
         if (dmCh) client.removeChannel(dmCh);
         let first = true;
@@ -1442,7 +1444,7 @@
           .on('postgres_changes', { event: '*', schema: 'public', table: 'dm_state', filter: `user_id=eq.${me}` }, on('dm_state'));
         dmCh.subscribe((status) => {
           if (status !== 'SUBSCRIBED') return;
-          if (!first) fn({ type: 'reconnect' });
+          fn({ type: first ? 'subscribed' : 'reconnect' });
           first = false;
         });
         return () => {

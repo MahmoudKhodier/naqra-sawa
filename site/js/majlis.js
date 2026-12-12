@@ -542,7 +542,8 @@
   V._menHas = menHas;
   // fix2 #11: the one rule for which «@…» names whom, at send, drawn and in «الجديد ليك»: the words read from the
   // start, each «@» at a word's start taken once, by the longest name that fits there as a whole word («@سارة محمد»
-  // is سارة محمد, never also سارة). Returns [{i, x}] (x an entry {u, n} of `list`).
+  // is سارة محمد, never also سارة). Two members with the same name: both entries count at that «@» (fix3 #3; the
+  // server's msg_men_hits says the same). Returns [{i, x}] (x an entry {u, n} of `list`; several at one i then).
   const menScan = (t, list) => {
     const men = list.slice().sort((a, b) => b.n.length - a.n.length);
     const out = [];
@@ -552,7 +553,7 @@
         i++;
         continue;
       }
-      out.push({ i, x });
+      for (const y of men) if (y.n === x.n) out.push({ i, x: y });
       i += x.n.length + 1;
     }
     return out;
@@ -609,8 +610,12 @@
   V.mjText = (m) => {
     const t = String((m && m.text) || '');
     // (someone who left still claims their «@name»: it is printed as words, never lit as a shorter member's name)
-    const hits = menScan(t, menList(m)).filter((h) => S.members.has(h.x.u));
-    if (!hits.length) return esc(t);
+    const all = menScan(t, menList(m)).filter((h) => S.members.has(h.x.u));
+    if (!all.length) return esc(t);
+    // one «@» named by two members with the same name is drawn once (me, if I'm one of them)
+    const at = new Map();
+    for (const h of all) if (!at.has(h.i) || h.x.u === S.me) at.set(h.i, h);
+    const hits = [...at.values()];
     let out = '', from = 0;
     for (const { i, x } of hits) {
       out += esc(t.slice(from, i)) + `<bdi class="mj-men${x.u === S.me ? ' me' : ''}" data-act="member" data-uid="${esc(x.u)}" role="button" tabindex="0">@${esc(D.name(x.u))}</bdi>`;

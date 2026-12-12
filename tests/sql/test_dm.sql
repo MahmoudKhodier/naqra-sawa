@@ -71,6 +71,9 @@ select t.throws($$select dm_send(t.id('tBC'), E' \n\t\n ')$$, '22023', 'dm: blan
 select t.throws($$select dm_send(t.id('tBC'), E'\u200b\u200c\u200d')$$, '22023', 'dm: zero-width characters only are refused', 'dm body');
 select t.throws($$select dm_send(t.id('tBC'), E'\u200e\u200f\u061c \u2066\u2069\u202b\u202c')$$, '22023', 'dm: … bidi marks only', 'dm body');
 select t.throws($$select dm_send(t.id('tBC'), E'\ufeff\u2060\u00a0\u3000\u2009')$$, '22023', 'dm: … a BOM, a word joiner and Unicode spaces only', 'dm body');
+-- fix3 #9: the Hangul fillers, the braille blank, the soft hyphen and U+034F too
+select t.throws($$select dm_send(t.id('tBC'), E'\u3164')$$, '22023', 'dm: … a Hangul filler (U+3164) alone', 'dm body');
+select t.throws($$select dm_send(t.id('tBC'), E'\u115f\u1160\uffa0 \u2800\u00ad\u034f')$$, '22023', 'dm: … the other fillers, the braille blank, a soft hyphen', 'dm body');
 select t.lives($$select dm_send(t.id('tBC'), E'\u200fتمام\u200f')$$, 'dm: words wrapped in marks pass');
 commit;
 select t.throws($$insert into public.dm_messages (thread_id, sender, body) values (t.id('tBC'), t.id('MB'), E'\u200b\u2066 \u2069')$$,

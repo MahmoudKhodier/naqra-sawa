@@ -470,6 +470,14 @@
       return null;
     }
   }
+  // a line that goes on: the last word makes room for «…» only when the line has more than one; a single long
+  // word is cut by characters until «…» fits, never left as «…» alone (fix2 #14; the blurb's 8th line too, fix3)
+  function cutLine(ctx, ln, w) {
+    if (/\s/.test(ln.trim())) return ln.replace(/\s*\S*$/, '') + ' …';
+    const ch = Array.from(ln.trim());
+    while (ch.length > 1 && ctx.measureText(ch.join('') + '…').width > w) ch.pop();
+    return ch.join('') + '…';
+  }
   /* Lines of at most w pixels in the current font (long words broken), paragraphs kept. */
   function lines(ctx, text, w) {
     const out = [];
@@ -610,18 +618,7 @@
           ctx.font = `600 24px ${UI}`;
           const fls = lines(ctx, fl, PW - 2 * M);
           // one line: a longer one says so with «…» (it used to stop with no sign)
-          // (the last word makes room for it only when the line has more than one; a single long word is cut by
-          // characters until «…» fits, never left as «…» alone: fix2 #14)
-          let ln = fls[0] || '';
-          if (fls.length > 1) {
-            const w = PW - 2 * M;
-            if (/\s/.test(ln.trim())) ln = ln.replace(/\s*\S*$/, '') + ' …';
-            else {
-              let ch = Array.from(ln.trim());
-              while (ch.length > 1 && ctx.measureText(ch.join('') + '…').width > w) ch.pop();
-              ln = ch.join('') + '…';
-            }
-          }
+          const ln = fls.length > 1 ? cutLine(ctx, fls[0] || '', PW - 2 * M) : fls[0] || '';
           text(ln, rtl ? PW - M : M, y + 24, `600 24px ${UI}`, '#6b6352', rtl ? 'rtl' : 'ltr');
           y += 42;
         }
@@ -629,7 +626,7 @@
           ctx.font = `400 26px ${BOOK}`;
           const ls = bi.desc.split('\n').flatMap((p) => (p ? lines(ctx, p, PW - 2 * M) : []));
           const show = ls.slice(0, 8);
-          if (ls.length > 8) show[7] = show[7].replace(/\s*\S*$/, '') + ' …';
+          if (ls.length > 8) show[7] = cutLine(ctx, show[7], PW - 2 * M); // (the same cut: fix3, neon r3)
           for (const ln of show) {
             text(ln, firstStrong(ln) === 'rtl' ? PW - M : M, y + 28, `400 26px ${BOOK}`, '#3a352b');
             y += 40;

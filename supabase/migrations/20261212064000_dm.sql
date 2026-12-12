@@ -51,12 +51,14 @@ create table if not exists public.dm_messages (
 );
 -- the first version measured only the trimmed text (padding with blanks passed the cap): put the check in its place.
 -- Words = at least one character that is neither a blank nor invisible (zero-width U+200B–U+200F, U+2060–U+2064,
--- U+FEFF, the bidi marks U+061C, U+202A–U+202E, U+2066–U+2069, and the Unicode spaces); dm.js says the same
--- (DM.hasWords) and dm_send repeats it (fix2 #9)
+-- U+FEFF, the bidi marks U+061C, U+202A–U+202E, U+2066–U+2069, the Unicode spaces, and (fix3 #9) the soft hyphen
+-- U+00AD, U+034F, the Hangul fillers U+115F, U+1160, U+3164, U+FFA0 and the braille blank U+2800); dm.js says the
+-- same (DM.hasWords) and dm_send repeats it (fix2 #9). Every one is written as an escape (\uXXXX, read by the regex
+-- engine), never raw: an editor or a paste that drops one would change the set unseen.
 alter table public.dm_messages drop constraint if exists dm_messages_body;
 alter table public.dm_messages add constraint dm_messages_body
   check ((deleted and body = '') or (not deleted and char_length(body) <= 2000
-         and body ~ '[^ \t\n\r\v\f  ᠎ -‏ -  -⁤⁦-⁩　﻿؜]'));
+         and body ~ '[^ \t\n\r\v\f\u00A0\u00AD\u034F\u061C\u115F\u1160\u1680\u180E\u2000-\u200F\u2028-\u202F\u205F-\u2064\u2066-\u2069\u2800\u3000\u3164\uFEFF\uFFA0]'));
 create index if not exists dm_messages_thread_seq on public.dm_messages (thread_id, seq);
 create index if not exists dm_messages_sender_at on public.dm_messages (sender, created_at);
 create index if not exists dm_messages_updated on public.dm_messages (thread_id, updated_at);
@@ -242,7 +244,7 @@ begin
     v_other := case when v_t.user_a = v_me then v_t.user_b else v_t.user_a end;
   end if;
   if p_body is null or char_length(p_body) > 2000
-     or p_body !~ '[^ \t\n\r\v\f  ᠎ -‏ -  -⁤⁦-⁩　﻿؜]' then
+     or p_body !~ '[^ \t\n\r\v\f\u00A0\u00AD\u034F\u061C\u115F\u1160\u1680\u180E\u2000-\u200F\u2028-\u202F\u205F-\u2064\u2066-\u2069\u2800\u3000\u3164\uFEFF\uFFA0]' then
     raise exception 'dm body' using errcode = '22023';
   end if;
   v_why := public.dm_why(v_me, v_other);

@@ -155,6 +155,37 @@ echo "== concurrency: two private messages from one sender at once never pass 30
        from public.dm_messages where sender = t.id('MO') and created_at > now() - interval '1 minute'"
 } >>"$OUT" 2>&1 || true
 
+echo "== concurrency: two mentions from one sender at once never pass 5 an hour (notes64 fix3 #1)"
+{
+  # E has pushed 4 mentions to D this hour (test_mentions.sql's circle cX); then two more at the same time
+  q "begin; select t.login('E');
+     select t.lives(t.menby('E', 'cc' || g, jsonb_build_array(jsonb_build_object('u', t.v('D'), 'n', 'دال')), '@دال رقم ' || g), 'x')
+       from generate_series(1, 4) g;
+     commit;" >/dev/null
+  psql_admin -At -c "begin;
+    select t.login('E');
+    select t.lives(t.menby('E', 'cc5', jsonb_build_array(jsonb_build_object('u', t.v('D'), 'n', 'دال')), '@دال الخامسة'), 'x');
+    select pg_sleep(2);
+    commit;" >/dev/null 2>"$TMP/mnc1.err" &
+  P1=$!
+  sleep 0.5
+  psql_admin -At -c "begin;
+    select t.login('E');
+    select t.lives(t.menby('E', 'cc6', jsonb_build_array(jsonb_build_object('u', t.v('D'), 'n', 'دال')), '@دال السادسة'), 'x');
+    commit;" >/dev/null 2>"$TMP/mnc2.err" &
+  P2=$!
+  sleep 0.7
+  q "select t.ok(count(*) = 1, 'concurrency: the second mention waits for the first (one sender at a time)')
+       from pg_stat_activity where wait_event = 'advisory' and query like '%cc6%'"
+  wait "$P1" && wait "$P2" && echo "ok - concurrency: both mentions went in" \
+    || echo "not ok - concurrency: a mention failed # $(cat "$TMP/mnc1.err" "$TMP/mnc2.err")"
+  q "select t.is((select count(*) from public.docs where circle_id = t.id('cX') and col = 'msgs' and id in ('cc5', 'cc6')), 2::bigint,
+            'concurrency: both messages are there')"
+  q "select t.is((select array_agg(msg || ':' || pushed order by msg) from public.mention_pushes
+                   where sender = t.id('E') and target = t.id('D') and msg in ('cc5', 'cc6')),
+            array['cc5:true', 'cc6:false'], 'concurrency: the 5th is pushed, the 6th isn''t (not both)')"
+} >>"$OUT" 2>&1 || true
+
 PASS=$(grep -c '^ok' "$OUT" || true)
 FAIL=$(grep -c '^not ok' "$OUT" || true)
 ERRS=$(grep -cE '(^psql:.*(ERROR|FATAL)|^ERROR:)' "$OUT" || true)

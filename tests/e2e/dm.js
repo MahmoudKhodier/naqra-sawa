@@ -541,7 +541,11 @@ async function pic(p, name) {
 
     await step('11j. Invisible characters alone are no message (fix2 #9)', async () => {
       const n0 = (await env.fake.sql('select count(*)::int n from public.dm_messages'))[0].n;
-      await send(b, '​‏ ⁦⁩﻿');
+      // (escapes, never raw: zero-width, a bidi mark, a space, isolates, a BOM; fix3 #9: the Hangul filler U+3164, the
+      // braille blank and a soft hyphen)
+      await send(b, '\u200B\u200F \u2066\u2069\uFEFF');
+      await T(400);
+      await send(b, '\u3164\u2800\u00AD');
       await T(800);
       assert(!(await b.$('.dm-thread .msg.dm-pend')), 'a bubble for it');
       const n1 = (await env.fake.sql('select count(*)::int n from public.dm_messages'))[0].n;
@@ -554,6 +558,151 @@ async function pic(p, name) {
       assert(!rows.some((r) => /خلّصتي|بالليل/.test(r.body)), 'هدى read: ' + JSON.stringify(rows));
       const list = await c.evaluate(() => window.A.P.dm.list());
       assert(list.every((t) => t.other !== ids['سارة'] || false), 'هدى\'s threads: ' + JSON.stringify(list.map((t) => t.other)));
+    });
+
+    // ---------- fix3 (council r3) ----------
+    const hasSeqGap = (p, t) => p.evaluate(async (t) => {
+      const box = window.A.DM._t.M.get(t);
+      const mine = box.list.filter((m) => !m.pending).map((m) => +m.seq);
+      const lo = Math.min(...mine), hi = Math.max(...mine);
+      const { data } = await window.A.P.sb().from('dm_messages').select('seq').eq('thread_id', t).gte('seq', lo).lte('seq', hi);
+      const have = new Set(mine);
+      return { lo, hi, top: box.top, missing: data.map((r) => +r.seq).filter((s) => !have.has(s)).length, n: mine.length };
+    }, t);
+    await step('14. fix3 #4: a deletion outside the loaded page (live, then caught up) never moves «رسايل أقدم»; no message is skipped', async () => {
+      // 60 more from منى (made as the database, dated before this minute: the 30-a-minute cap), so هدى's newest page is 50 of many
+      await env.fake.sql("insert into public.dm_messages (thread_id, sender, body, created_at, updated_at) select $1, $2, 'كتير ' || g, now() - interval '2 minutes', now() - interval '2 minutes' from generate_series(1, 60) g", [tid2, ids['منى']]);
+      await T(1500); // (their live inserts reach هدى's phone first)
+      await closeSheets(c);
+      await c.evaluate((t) => { window.A.DM._t.M.delete(t); window.A.V.go('circle', { seg: 'chat', dm: 'list' }); window.A.V.go('dm', { t }); }, tid2);
+      await c.waitForFunction((t) => { const b = window.A.DM._t.M.get(t); return b && b.loaded && !b.stale && b.list.length >= 50; }, tid2, { timeout: 10000 });
+      const top0 = await c.evaluate((t) => window.A.DM._t.M.get(t).top, tid2);
+      // two of منى's older messages under that page: one deleted live, one while هدى's channel is down (a catch-up)
+      const old = await env.fake.sql('select id, seq from public.dm_messages where thread_id = $1 and sender = $2 and not deleted and seq < $3 order by seq desc limit 12', [tid2, ids['منى'], top0]);
+      assert(old.length >= 12, 'older ones: ' + old.length);
+      await a.evaluate((id) => window.A.P.dm.del(id), old[10].id);
+      await T(1200);
+      await c.evaluate(() => window.A.DM._t.st.unsub && window.A.DM._t.st.unsub());
+      await a.evaluate((id) => window.A.P.dm.del(id), old[11].id);
+      await c.evaluate(() => window.A.DM._t.catchUp());
+      const v = await c.evaluate(([t, ids]) => { const b = window.A.DM._t.M.get(t); return { top: b.top, more: b.more, strays: b.list.filter((m) => ids.includes(m.id)).length }; }, [tid2, [old[10].id, old[11].id]]);
+      assert(v.top === top0 && v.more && v.strays === 0, 'after the deletions: ' + JSON.stringify(v) + ' top0 ' + top0);
+      await c.evaluate(() => { const d = window.A.DM._t; d.st.unsub = window.A.P.dm.subscribe(d.onRt); });
+      await c.click('.dm-older');
+      await c.waitForFunction(([t, t0]) => window.A.DM._t.M.get(t).top < t0, [tid2, top0], { timeout: 8000 });
+      const g = await hasSeqGap(c, tid2);
+      assert(g.missing === 0, 'skipped after «رسايل أقدم»: ' + JSON.stringify(g));
+      const tomb = await c.evaluate(([t, ids]) => window.A.DM._t.M.get(t).list.filter((m) => ids.includes(m.id) && m.deleted).length, [tid2, [old[10].id, old[11].id]]);
+      assert(tomb === 2, 'the two tombstones in their places once their page came: ' + tomb);
+      return JSON.stringify(g);
+    });
+
+    await step('15. fix3 #5: a message between the list and the first subscription shows; back in the app, an open thread catches up', async () => {
+      await c.evaluate((t) => window.A.V.go('dm', { t }), tid2);
+      await c.waitForSelector('.dm-thread .msg');
+      await c.evaluate(() => window.A.DM._t.st.unsub && window.A.DM._t.st.unsub());
+      await a.evaluate((t) => window.A.P.dm.send(t, 'بين القايمة والقناة'), tid2);
+      await T(600);
+      assert(!(await c.evaluate(() => [...document.querySelectorAll('.dm-thread .msg p')].some((p) => /بين القايمة والقناة/.test(p.textContent)))), 'came with the channel down');
+      // a new channel (its first «subscribed»): what came before it is caught up
+      await c.evaluate(() => { const d = window.A.DM._t; d.st.unsub = window.A.P.dm.subscribe(d.onRt); });
+      await c.waitForFunction(() => [...document.querySelectorAll('.dm-thread .msg p')].some((p) => /بين القايمة والقناة/.test(p.textContent)), null, { timeout: 8000 });
+      // the app comes back to the front: the open thread's messages, not only the list's last line
+      await c.evaluate(() => window.A.DM._t.st.unsub && window.A.DM._t.st.unsub());
+      await a.evaluate((t) => window.A.P.dm.send(t, 'وإنتي برا التطبيق'), tid2);
+      await T(400);
+      await c.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await c.waitForFunction(() => [...document.querySelectorAll('.dm-thread .msg p')].some((p) => /وإنتي برا التطبيق/.test(p.textContent)), null, { timeout: 8000 });
+      await c.evaluate(() => { const d = window.A.DM._t; d.st.unsub = window.A.P.dm.subscribe(d.onRt); });
+    });
+
+    await step('16. fix3 #6: a load that brings my message while its send waits (and then fails) leaves one bubble, no «بتتبعت…»', async () => {
+      await closeSheets(b);
+      await b.evaluate((t) => window.A.V.go('dm', { t }), tid);
+      await b.waitForSelector('.dm-comp textarea');
+      await b.evaluate(() => window.A.DM._t.st.unsub && window.A.DM._t.st.unsub());
+      let release;
+      const gate = new Promise((ok) => (release = ok));
+      const rt = async (route) => {
+        await route.fetch(); // it goes in on the server…
+        await gate;
+        await route.abort(); // …and the answer is lost
+      };
+      await b.route('**/rest/v1/rpc/dm_send', rt);
+      await send(b, 'هتوصل مع التحميل');
+      await until(async () => ({ ok: (await env.fake.sql("select count(*)::int n from public.dm_messages where body = 'هتوصل مع التحميل'"))[0].n === 1 }), 'in on the server');
+      // the thread's newest page loads meanwhile (a reconnect, reopening it)
+      await b.evaluate(async (t) => { const box = window.A.DM._t.M.get(t); box.stale = true; await window.A.DM._t.load(t); }, tid);
+      release();
+      await T(800);
+      await b.unroute('**/rest/v1/rpc/dm_send', rt);
+      const v = await b.evaluate(() => ({ n: [...document.querySelectorAll('.dm-thread .msg.mine')].filter((m) => /هتوصل مع التحميل/.test(m.textContent)).length, pend: document.querySelectorAll('.dm-thread .msg.dm-pend').length, box: document.querySelector('.dm-comp textarea').value }));
+      assert(v.n === 1 && v.pend === 0 && v.box === '', 'after the load and the lost answer: ' + JSON.stringify(v));
+      // a send refused on the way (its words back in the box) that went in after all, seen first by a load: the words leave
+      let held = null;
+      const rt2 = async (route) => {
+        const q = route.request();
+        held = { url: q.url(), headers: q.headers(), body: q.postData() };
+        await route.abort();
+      };
+      await b.route('**/rest/v1/rpc/dm_send', rt2);
+      await send(b, 'رجعت للصندوق');
+      await until(async () => ({ ok: (await b.$eval('.dm-comp textarea', (e) => e.value)) === 'رجعت للصندوق' }), 'the words back in the box');
+      await b.unroute('**/rest/v1/rpc/dm_send', rt2);
+      const r = await b.request.post(held.url, { headers: held.headers, data: held.body });
+      assert(r.ok(), 'late send: ' + r.status());
+      await b.evaluate(async (t) => { const box = window.A.DM._t.M.get(t); box.stale = true; await window.A.DM._t.load(t); }, tid);
+      await T(300);
+      const w = await b.evaluate(() => ({ n: [...document.querySelectorAll('.dm-thread .msg.mine')].filter((m) => /رجعت للصندوق/.test(m.textContent)).length, box: document.querySelector('.dm-comp textarea').value, un: window.A.DM._t.UNSENT.size }));
+      assert(w.n === 1 && w.box === '' && w.un === 0, 'after the load: ' + JSON.stringify(w));
+      await b.evaluate(() => { const d = window.A.DM._t; d.st.unsub = window.A.P.dm.subscribe(d.onRt); });
+    });
+
+    await step('17. fix3 #7: a stand-in left empty is no row; it shows the closed line when the other person turns «خاص» off', async () => {
+      await closeSheets(c);
+      await c.evaluate((u) => window.A.DM.start(u), ids['سارة']);
+      await c.waitForFunction(() => /^new-/.test(window.A.V.state.opts.t || '') && document.querySelector('.dm-comp textarea'), null, { timeout: 8000 });
+      await toList(c);
+      const rows = await c.$$eval('.dm-row', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+      assert(!rows.some((r) => /سارة/.test(r)), 'an empty row for the stand-in: ' + JSON.stringify(rows));
+      await c.evaluate((u) => window.A.DM.start(u), ids['سارة']);
+      await c.waitForSelector('.dm-comp textarea', { timeout: 8000 });
+      // سارة turns hers off: the stand-in's box goes, the closed line says why (no refresh by hand)
+      await b.evaluate(() => window.A.D.updateMe(() => ({ dmOff: true })));
+      await c.waitForSelector('.dm-closed', { timeout: 10000 });
+      const cl = await c.$eval('.dm-closed', (e) => e.textContent.trim());
+      assert(/مقفولة عند/.test(cl), 'closed line: ' + cl);
+      await pic(c, '17-standin-closed');
+      await b.evaluate(() => window.A.D.updateMe(() => ({ dmOff: false })));
+      await c.waitForSelector('.dm-comp textarea', { timeout: 10000 });
+      // the owner turns «خاص» off for the circle: the server's why (dm_can) closes the stand-in too
+      await closeSheets(a);
+      await a.evaluate(() => window.A.V.actions['edit-circle']());
+      await a.waitForSelector('#ec-dm', { timeout: 5000 });
+      await a.click('.ec-dm label.switch');
+      await a.click('#ec-form .row-btns.foot .btn');
+      await c.waitForSelector('.dm-closed', { timeout: 10000 });
+      const cl2 = await c.$eval('.dm-closed', (e) => e.textContent.trim());
+      assert(/مقفولة في الحلقة/.test(cl2), 'closed line (circle): ' + cl2);
+      await a.evaluate(() => window.A.V.actions['edit-circle']());
+      await a.waitForSelector('#ec-dm', { timeout: 5000 });
+      await a.click('.ec-dm label.switch');
+      await a.click('#ec-form .row-btns.foot .btn');
+      await c.waitForSelector('.dm-comp textarea', { timeout: 10000 });
+    });
+
+    await step('18. fix3 #7/#8: سارة writes first while هدى\'s stand-in is open: «جديد» above it; the stand-in in the back trail opens it', async () => {
+      const sid = 'new-' + ids['سارة'];
+      await c.waitForFunction((k) => window.A.V.state.opts.t === k && window.A.DM._t.MARK.has(k), sid, { timeout: 8000 });
+      await b.evaluate((u) => window.A.P.dm.send(null, 'أنا اللي هبدأ', null, null, u), ids['هدى']);
+      await c.waitForFunction(() => /^[0-9a-f-]{36}$/.test(window.A.V.state.opts.t || '') && [...document.querySelectorAll('.dm-thread .msg:not(.mine) p')].some((p) => /أنا اللي هبدأ/.test(p.textContent)), null, { timeout: 10000 });
+      await c.waitForSelector('.dm-thread .new-line', { timeout: 8000 });
+      const real = await c.evaluate(() => window.A.V.state.opts.t);
+      // a screen with the stand-in id (a back step from her profile) opens the thread it became
+      await c.evaluate((k) => { window.A.V.go('me', { uid: k.slice(4) }); window.A.V.go('dm', { t: k }); }, sid);
+      await c.waitForFunction(() => [...document.querySelectorAll('.dm-thread .msg p')].some((p) => /أنا اللي هبدأ/.test(p.textContent)), null, { timeout: 8000 });
+      assert(!/مش موجودة/.test(await c.$eval('.dm-page', (e) => e.textContent)), '«المحادثة دي مش موجودة»');
+      return real.slice(0, 8);
     });
 
     await step('13. No page errors', async () => {

@@ -29,7 +29,9 @@
   // server's yet (DM.start found it before the list did); `pend`: no thread on the server yet (fix2 #5: the first
   // message makes it; its id is 'new-<their uid>' until then)
   const T = new Map();
-  // thread id → {list (oldest first), more, loaded, loading, stale, err, fails, retryAt}
+  // thread id → {list (oldest first), more, top, cu, loaded, loading, stale, err, fails, retryAt}; top = the seq of the
+  // oldest loaded page's first message: «رسايل أقدم» asks before it, and a row from below it that isn't there (a
+  // tombstone live or caught up, fix3 #4) waits for that page; cu = where a catch-up cut short goes on from
   const M = new Map();
   const REPLY = new Map(); // thread id → message id being answered
   // listed: this session's dm_list came (the cache's seen/unread may be old: the «جديد» line waits for it)
@@ -42,9 +44,10 @@
     for (const [id, k2] of DK) if (k2 === k) return id;
     return k;
   };
-  // words: something that isn't a blank nor invisible (zero-width, bidi marks, BOM, Unicode spaces), as the server
-  // checks (dm_messages_body, fix2 #9)
-  const WORDS = /[^\s᠎​-‏‪-‮⁠-⁤⁦-⁩؜]/;
+  // words: something that isn't a blank nor invisible (zero-width, bidi marks, BOM, Unicode spaces; fix3 #9: the soft
+  // hyphen, U+034F, the Hangul fillers and the braille blank), as the server checks (dm_messages_body, fix2 #9). Every
+  // one written as an escape, never raw (\s holds the spaces and U+FEFF)
+  const WORDS = /[^\s\u00AD\u034F\u061C\u115F\u1160\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\u2800\u3164\uFFA0]/;
   DM.hasWords = (s) => WORDS.test(String(s || ''));
   const metaOk = (t) => !!t && st.listed && !t.stub;
 
@@ -58,7 +61,8 @@
     const nm = threadWith(uid).nick;
     return `<span class="av av-${size}" style="--c:${esc(D.color(uid))}" title="${esc(nm)}"><span class="av-ch">${esc(Array.from(nm.trim())[0] || '؟')}</span></span>`;
   };
-  const bdi = (s) => `⁨${esc(s)}⁩`;
+  const bdi0 = (s) => `\u2068${s}\u2069`; // a name between FSI and PDI (unescaped)
+  const bdi = (s) => bdi0(esc(s));
   const threadWith = (uid) => [...T.values()].find((t) => t.other === uid) || null;
   const uuid = () => {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -117,14 +121,27 @@
         if (old && old.last && old.last.pending) t.last = old.last;
         T.set(t.id, t);
       }
-      // a thread not made yet stays; one the other person made meanwhile (or my first send just made) takes its place
+      // a thread not made yet stays; one the other person made meanwhile (or my first send just made) takes its place.
+      // A thread found by DM.start or a first send while this list was on its way stays too (neon r3)
+      const pend = [];
       for (const o of keep.values()) {
+        if (o.stub && !o.pend && !T.has(o.id)) T.set(o.id, o);
         if (!o.pend) continue;
         const real = [...T.values()].find((t) => t.other === o.other);
         if (real) {
           T.set(o.id, o);
           adopt(o.id, real.id);
-        } else T.set(o.id, o);
+        } else {
+          T.set(o.id, o);
+          pend.push(o);
+        }
+      }
+      // a stand-in's box follows the rules as they are now (fix3 #7: the other person or the circle turned «خاص» off)
+      for (const o of pend) {
+        try {
+          const r = await P.dm.can(o.other);
+          o.why = r && r.ok === false && r.why !== 'mineoff' ? r.why : null;
+        } catch (e) {}
       }
       st.ready = true;
       st.listed = true;
@@ -147,6 +164,20 @@
   // a row from the server (a send's answer, realtime, a catch-up): into its thread's list and its last line.
   // live: 'new' = a realtime row I hadn't seen (counts as unread), 'rt' = a realtime change of one I had; anything else
   // (a catch-up, a send's or a delete's answer) never moves the count: dm_list worked it out already
+  // a send whose answer was lost (its words went back into the box) went in after all: the words leave the box and
+  // a send again won't make a second bubble (fix2 #4); from merge and from load (fix3 #6)
+  function confirmed(row) {
+    const un = UNSENT.get(row.thread_id);
+    if (!un || un.id !== row.id) return;
+    UNSENT.delete(row.thread_id);
+    const ta = document.getElementById('in-dm-' + dk(row.thread_id));
+    if (ta && ta.value.trim() === un.body) {
+      ta.value = '';
+      if (V.growTa) V.growTa(ta);
+    }
+    if (un.re && REPLY.get(row.thread_id) === un.re) REPLY.delete(row.thread_id);
+  }
+  const topOf = (box) => box.top || +((box.list.find((m) => !m.pending) || {}).seq || 0);
   const merge = (row, live) => {
     if (!row || !row.id || !row.thread_id) return;
     const t = T.get(row.thread_id);
@@ -161,21 +192,10 @@
         wasDel = at.some((i) => !!box.list[i].deleted);
         box.list[at[0]] = row;
         for (const i of at.slice(1).reverse()) box.list.splice(i, 1);
-      } else box.list.push(row);
+      } else if (!(box.more && +row.seq < topOf(box))) box.list.push(row); // (below the loaded pages: it comes with them)
       sortBox(box);
     }
-    // a send whose answer was lost (its words went back into the box) went in after all: the words leave the box and
-    // a send again won't make a second bubble (fix2 #4)
-    const un = UNSENT.get(row.thread_id);
-    if (un && un.id === row.id) {
-      UNSENT.delete(row.thread_id);
-      const ta = document.getElementById('in-dm-' + dk(row.thread_id));
-      if (ta && ta.value.trim() === un.body) {
-        ta.value = '';
-        if (V.growTa) V.growTa(ta);
-      }
-      if (un.re && REPLY.get(row.thread_id) === un.re) REPLY.delete(row.thread_id);
-    }
+    confirmed(row);
     if (!t) return refreshSoon();
     if (t.last && t.last.id === row.id) {
       fresh = fresh && !!t.last.pending;
@@ -193,7 +213,7 @@
     save();
   };
   const onRt = (ev) => {
-    if (ev.type === 'reconnect') return catchUp();
+    if (ev.type === 'reconnect' || ev.type === 'subscribed') return catchUp();
     if (!ev.row) return;
     if (ev.table === 'dm_messages') {
       // a message I hadn't seen before (an insert, or a delete of one I never had)
@@ -224,6 +244,7 @@
   };
   // the newest change a list holds: (updated_at, id)
   const cursorOf = (box) => {
+    if (box.cu) return box.cu; // a catch-up cut short goes on from where it stopped (live rows may be newer)
     let c = null;
     for (const m of box.list) if (!m.pending && m.updated_at && (!c || m.updated_at > c.at || (m.updated_at === c.at && m.id > c.id))) c = { at: m.updated_at, id: m.id };
     return c;
@@ -246,7 +267,9 @@
       } else M.set(to, Object.assign(a, { stale: true, loaded: true })); // its history (theirs, if they wrote first)
     }
     for (const map of [UNSENT, REPLY, MARK]) {
-      if (map.has(from) && !map.has(to)) map.set(to, map.get(from));
+      // an empty «جديد» mark (the stand-in had nothing new) isn't carried: the thread's own first unread is taken
+      // once the server's seen comes (fix3 #8)
+      if (map.has(from) && !map.has(to) && !(map === MARK && !map.get(from))) map.set(to, map.get(from));
       map.delete(from);
     }
     if (V.state && V.state.route === 'dm' && V.state.opts && V.state.opts.t === from) V.state.opts.t = to;
@@ -265,9 +288,10 @@
       box.retryAt = 0;
       box.fails = 0;
       if (box.loaded && !box.stale && !String(id).startsWith('new-')) from.set(id, cursorOf(box));
+      else box.cu = null;
     }
     await refresh();
-    let failed = !!st.err;
+    let failed = !!st.err, more = false;
     for (const [id, c] of from) {
       const box = M.get(id), t = T.get(id);
       if (!box || !t) continue;
@@ -278,25 +302,40 @@
         }
         continue;
       }
-      let cur = c;
+      let cur = c, end = false;
       try {
         for (let i = 0; i < 200; i++) {
           const rows = await P.dm.since(id, cur.at, cur.id);
           for (const r of rows) merge(r, false);
-          if (rows.length < P.dm.SINCE) break;
+          if (rows.length < P.dm.SINCE) {
+            end = true;
+            break;
+          }
           const l = rows[rows.length - 1];
           cur = { at: l.updated_at, id: l.id };
         }
+        // 200 full pages: the next catch-up goes on from here (fix3 #4), never stops silently
+        box.cu = end ? null : cur;
+        if (!end) more = true;
       } catch (e) {
         failed = true;
         box.stale = true;
+        box.cu = null;
       }
     }
     if (failed) {
       cuFails++;
       cuT = setTimeout(catchUp, Math.min(60e3, 5000 * 2 ** (cuFails - 1)));
-    } else cuFails = 0;
+    } else {
+      cuFails = 0;
+      if (more) cuT = setTimeout(catchUp, 1000);
+    }
     redraw();
+  };
+  let cuSoonT = 0;
+  const catchUpSoon = () => {
+    clearTimeout(cuSoonT);
+    cuSoonT = setTimeout(catchUp, 400);
   };
   const boot = async () => {
     if (st.on || !P || !P.dm || !S.me) return;
@@ -305,7 +344,7 @@
       const c = await P.dm.cacheGet();
       if (c && c.v === 1 && c.me === S.me && !T.size) {
         for (const t of c.threads || []) T.set(t.id, t);
-        for (const [id, list] of Object.entries(c.msgs || {})) M.set(id, { list, more: list.length >= PAGE, loaded: true, stale: true });
+        for (const [id, list] of Object.entries(c.msgs || {})) M.set(id, { list, more: list.length >= PAGE, top: list.length ? +list[0].seq : 0, loaded: true, stale: true });
         st.ready = true;
         redraw();
       }
@@ -314,7 +353,8 @@
     if (st.gone) return;
     st.unsub = P.dm.subscribe(onRt);
     window.addEventListener('online', () => catchUp());
-    document.addEventListener('visibilitychange', () => !document.hidden && refreshSoon());
+    // back in the app: the list and every loaded thread's messages (fix3 #5)
+    document.addEventListener('visibilitychange', () => !document.hidden && catchUpSoon());
     openAsked();
   };
   // a thread's messages: the newest page (the cache shows meanwhile), or older ones before the first shown
@@ -328,23 +368,33 @@
     if (box.loading) return;
     box.loading = true;
     try {
-      const first = box.list.find((m) => !m.pending);
-      const rows = await P.dm.msgs(id, older && first ? { before: first.seq, limit: PAGE } : { limit: PAGE });
+      const top = topOf(box);
+      const rows = await P.dm.msgs(id, older && top ? { before: top, limit: PAGE } : { limit: PAGE });
+      const ids = new Set(rows.map((r) => r.id));
       if (older) {
-        box.list = rows.concat(box.list);
+        // the page before the oldest loaded one (never before a stray tombstone); a row there already gives way to it
+        box.list = rows.concat(box.list.filter((m) => !ids.has(m.id)));
         box.more = rows.length >= PAGE;
+        if (rows.length) box.top = +rows[0].seq;
       } else {
-        const pend = box.list.filter((m) => m.pending);
+        // a send still waiting whose message the page holds already went in: no second «بتتبعت…» (fix3 #6)
+        const pend = box.list.filter((m) => m.pending && !ids.has(m.id));
         // the newest page replaces the cached one; older pages already drawn stay, and so does a row that came in
         // after the page was read (a send's answer, a live one)
         const oldest = rows.length ? +rows[0].seq : Infinity;
         const newest = rows.length ? +rows[rows.length - 1].seq : 0;
-        const ids = new Set(rows.map((r) => r.id));
-        const kept = box.stale ? [] : box.list.filter((m) => !m.pending && +m.seq < oldest);
+        // (a list never loaded has no older pages: what came live while its first page was on its way is newer or in it)
+        const kept = box.stale || !box.loaded ? [] : box.list.filter((m) => !m.pending && +m.seq < oldest);
         const later = box.list.filter((m) => !m.pending && +m.seq > newest && !ids.has(m.id));
         box.list = kept.concat(rows, later, pend);
         box.more = kept.length ? box.more : rows.length >= PAGE;
+        box.top = kept.length && box.top ? Math.min(box.top, oldest) : rows.length ? oldest : 0;
         box.stale = false;
+        const t = T.get(id);
+        for (const r of rows) {
+          confirmed(r);
+          if (t && t.last && t.last.pending && t.last.id === r.id) t.last = r;
+        }
       }
       box.loaded = true;
       box.err = false;
@@ -467,7 +517,8 @@
     return `<span class="dm-last${m.deleted ? ' gone' : ''}" dir="auto">${mine}${esc(words)}</span>`;
   };
   function listHtml() {
-    const rows = [...T.values()].sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    // a stand-in left with nothing sent is no row (fix3 #7: it stays in T, so its screen and the back trail still work)
+    const rows = [...T.values()].filter((t) => !t.pend || t.last).sort((a, b) => String(b.at).localeCompare(String(a.at)));
     const note = myOff()
       ? `<p class="dm-note card sect">${icon('lock')}<span>${L('إنت قافل الرسايل الخاصة', 'Your private messages are off', 'رسائلك الخاصة مغلقة')}</span><button type="button" class="lnk" data-act="dm-settings">${L('افتحها', 'Turn on', 'افتحها')}</button></p>`
       : circleOff()
@@ -514,7 +565,8 @@
   const MARK = new Map(); // thread id → the first unread message when the thread opened (the «جديد» line)
   const closedLine = (t) => {
     const nm = bdi(nameOf(t));
-    const why = myOff() ? 'mineoff' : t.blocked ? 'iblocked' : t.why;
+    // a stand-in (no dm_list row) knows the other person's own switch at once; the rest from dm_can (refresh)
+    const why = myOff() ? 'mineoff' : t.blocked ? 'iblocked' : t.pend && (S.members.get(t.other) || {}).dmOff ? 'off' : t.why;
     if (!why) return '';
     const act =
       why === 'mineoff'
@@ -528,7 +580,7 @@
   };
   const quote = (m) => (m.deleted ? L('اتمسحت', 'Deleted', 'حُذفت') : String(m.body || '').replace(/\s+/g, ' ').slice(0, 90));
   V.screens.dm = (opts = {}) => {
-    const t = T.get(opts.t);
+    const t = T.get(opts.t) || T.get(idOf(opts.t)); // a stand-in id in the back trail: the thread it became (fix3 #7)
     if (!avail()) return `<div class="dm-page">${V.empty(L('الرسايل الخاصة مش متاحة دلوقتي', 'Private messages aren’t available right now', 'الرسائل الخاصة غير متاحة الآن'), '')}</div>`;
     if (!st.on) setTimeout(boot, 0);
     const back = `<button class="back" data-act="dm-back">${icon('back', 'flip')}<span>${L('خاص', 'Private', 'خاص')}</span></button>`;
@@ -590,7 +642,7 @@
       ? closed
       : `<form class="composer dm-comp" data-dm-send data-t="${esc(t.id)}">
         ${replyTo ? `<div class="replying">${icon('chat')}<span dir="auto">${L('رد على', 'Replying to', 'ردًا على')} <b><bdi>${esc(replyTo.sender === me() ? L('رسالتك', 'your message', 'رسالتك') : nm)}</bdi></b>: ${esc(quote(replyTo).slice(0, 60))}</span><button type="button" class="ib sm" data-act="dm-unreply" data-t="${esc(t.id)}" aria-label="${L('إلغاء', 'Cancel')}">${icon('close')}</button></div>` : ''}
-        <textarea id="in-dm-${key}" rows="1" dir="auto" maxlength="${MAX}" placeholder="${esc(L(`رسالة لـ⁨${nm}⁩…`, `Message ⁨${nm}⁩…`, `رسالة إلى ⁨${nm}⁩…`))}"></textarea>
+        <textarea id="in-dm-${key}" rows="1" dir="auto" maxlength="${MAX}" placeholder="${esc(L(`رسالة لـ${bdi0(nm)}…`, `Message ${bdi0(nm)}…`, `رسالة إلى ${bdi0(nm)}…`))}"></textarea>
         <button class="btn icon-only" aria-label="${L('ابعت', 'Send', 'أرسل')}">${icon('send', 'flip-rtl')}</button></form>`;
     return `<div class="dm-page">
       <header class="dm-top">${back}${member ? `<button type="button" class="dm-who" data-act="dm-profile" data-uid="${esc(t.other)}">${who}</button>` : `<span class="dm-who">${who}</span>`}${t.pend ? '' : `<button type="button" class="ib round dm-more" data-act="dm-more" data-t="${esc(t.id)}" aria-label="${L('اختيارات', 'Options', 'خيارات')}">${icon('more')}</button>`}</header>
@@ -735,9 +787,12 @@
       if (!T.has(id) && t0.pend) id = ([...T.values()].find((x) => x.other === t0.other) || {}).id || id; // adopted meanwhile
       const t = T.get(id) || t0; // refresh() may have put new objects in T meanwhile
       box = M.get(id) || box;
+      // a live event or a load already brought it in: it went, whatever the answer said (no pending twin left)
+      if (box.list.some((m) => m.id === mid && !m.pending)) {
+        box.list = box.list.filter((m) => !(m.id === mid && m.pending));
+        return redraw();
+      }
       const i = byId(box, mid);
-      // a live event already brought it in: it went, whatever the answer said
-      if (i >= 0 && !box.list[i].pending) return redraw();
       UNSENT.set(id, { id: mid, body: text, re });
       if (i >= 0) box.list.splice(i, 1);
       if (t.last && t.last.id === mid) {
@@ -746,6 +801,8 @@
         t.at = prev ? prev.created_at : t.at;
       }
       if (re) REPLY.set(id, re);
+      const why = /^dm_(off|closed|apart)$/.exec((err && err.code) || '');
+      if (why && t.pend) t.why = why[1]; // a stand-in shows the closed line at once (fix3 #7)
       U.toast(errText(err, t.other), 'warn');
       if (/^dm_(off|mineoff|closed|apart|iblocked)$/.test((err && err.code) || '')) refreshSoon();
       V.render();
@@ -906,5 +963,5 @@
   };
 
   // tests
-  DM._t = { T, M, st, DK, refresh, catchUp, onRt, load };
+  DM._t = { T, M, st, DK, MARK, UNSENT, refresh, catchUp, onRt, load };
 })();

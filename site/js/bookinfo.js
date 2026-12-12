@@ -82,13 +82,16 @@
     return out;
   };
   /* One line for the text export and the PDF report: «السنة ١٩٨٨ • الناشر دار الشروق • ISBN …» */
+  BI._srcName = (u) => srcName(u); // tests
   BI.factLine = (i) => BI.facts(i).map(([, k, v]) => `${k} ${v}`).join(' • ');
   const srcName = (u) => {
     let h = '';
     try {
       h = new URL(u).hostname;
     } catch (e) {}
-    if (/(^|\.)google(apis)?\.com$/.test(h) || /books\.google\./.test(h)) return 'Google Books';
+    // only Google's own hosts (books.google.com, books.google.com.eg, www.googleapis.com …), anchored at both ends:
+    // «books.google.evil.com» or «notgoogle.com» show their own hostname
+    if (/(^|\.)googleapis\.com$/.test(h) || /(^|\.)google\.(com|[a-z]{2})(\.[a-z]{2})?$/.test(h)) return 'Google Books';
     if (/(^|\.)openlibrary\.org$/.test(h)) return 'Open Library';
     if (/(^|\.)wikipedia\.org$/.test(h)) return L('ويكيبيديا', 'Wikipedia', 'ويكيبيديا');
     return h.replace(/^www\./, '');

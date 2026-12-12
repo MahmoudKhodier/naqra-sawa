@@ -278,3 +278,58 @@ select t.is((select array_agg(e ->> 'id' order by e ->> 'id') from jsonb_array_e
               where e ->> 'kind' = 'mention' and e ->> 'id' ~ '^n:(e|hb)'),
             array['n:e3', 'n:e4', 'n:e5'],
             'mention: Android: E''s pushed ones still mentioning G (not the deleted e1, the edited e2, the capped e6/e7, the blocked hb1)');
+
+-- ---------- fix3 #2: a message that isn't a mention event keeps its ordinary Android line ----------
+-- E is capped toward G (5 pushed this hour), HX is blocked by G, and D edits «@سارة» out of its answer mRe
+create function t.menre(p_by text, p_id text, p_men jsonb, p_text text) returns text language sql as $$
+  select format($f$insert into docs (circle_id, col, id, data) values (t.id('cX'), 'msgs', %L, %L::jsonb)$f$, p_id,
+    jsonb_build_object('by', t.v(p_by), 'b', '_c', 'ch', 'gen', 'text', p_text, 'at', now(), 're', 'mA', 'react', '{}'::jsonb, 'men', p_men)::text);
+$$;
+grant execute on function t.menre(text, text, jsonb, text) to public;
+begin;
+select t.login('E');
+select t.lives(t.menre('E', 'e8', t.men1('G'), '@سارة ردي عليا'), 'mention: (setup) E, capped, answers G''s message and mentions G');
+select t.login('HX');
+select t.lives(t.menre('HX', 'hb3', t.men1('G'), '@سارة دي إجابتي'), 'mention: (setup) HX, blocked by G, answers G''s message and mentions G');
+select t.login('D');
+select t.lives($$select doc_merge(t.id('cX'), 'msgs', 'mRe', '{"text": "إجابة من غير منشن"}')$$, 'mention: (setup) D edits «@سارة» out of its answer mRe');
+commit;
+select t.is(t.pushed('e8', 'G'), false, 'mention: (setup) e8 isn''t pushed (capped)');
+update devices set last_seen = null where user_id = t.id('G');
+begin;
+select t.login('anon');
+select t.set('fbX', device_inbox(t.v('txA'), now() - interval '1 hour', array['msgnew', 'mention'], now() - interval '1 hour')::text);
+commit;
+select t.is((select array_agg(e ->> 'id' order by e ->> 'id') from jsonb_array_elements(t.v('fbX')::jsonb -> 'events') e
+              where e ->> 'id' in ('m:e8', 'n:e8', 'm:hb3', 'n:hb3', 'm:mRe', 'n:mRe')),
+            array['m:e8', 'm:hb3', 'm:mRe'],
+            'mention: Android: a capped, a blocked and an edited-out mention that answer me keep their reply line (no mention line)');
+-- the folded «رسايل جديدة» count: old1, pu2, pu3, hb2 as before, and now e2 (edited out), e6, e7 (capped), hb1 (blocked)
+select t.is((select coalesce(sum((g ->> 'n')::int), 0) from jsonb_array_elements(t.v('fbX')::jsonb -> 'msgs') g where g ->> 'circle' = 'حلقة المنشن'),
+            8::bigint, 'mention: Android: a capped, a blocked or an edited-out mention is counted in the folded lines again');
+
+-- ---------- fix3 #3: one mention rule on the server, the app's (longest name at each «@»; same names all count) ----------
+select t.is(msg_men_hits('@سارة محمد هنا', jsonb_build_array(jsonb_build_object('u', 'g', 'n', 'سارة'), jsonb_build_object('u', 'e', 'n', 'سارة محمد'))),
+            array['e'], 'mention: msg_men_hits: the longest name takes the «@» (never the short one under it)');
+select t.is(msg_men_hits('@سارة و @سارة محمد', jsonb_build_array(jsonb_build_object('u', 'g', 'n', 'سارة'), jsonb_build_object('u', 'e', 'n', 'سارة محمد'))),
+            array['g', 'e'], 'mention: … each «@» once, in the order of the words');
+select t.is(msg_men_hits('@سارة شوفي', jsonb_build_array(jsonb_build_object('u', 'g', 'n', 'سارة'), jsonb_build_object('u', 'e', 'n', 'سارة'))),
+            array['g', 'e'], 'mention: … two entries with the same name both count at it');
+select t.is(msg_men_hits('x@سارة @سارةx', t.men1('G')), '{}'::text[], 'mention: … glued names claim nothing');
+begin;
+select t.login('D');
+select t.throws(t.menmsg('lm1', t.men1('G') || t.men1('E', 'سارة محمد'), '{"text": "@سارة محمد شوفي"}'::jsonb), '42501',
+                'mention: a short name only inside a longer one''s «@» is refused (a modified client)', 'mention refused%');
+select t.lives(t.menmsg('lm2', t.men1('G') || t.men1('E', 'سارة محمد'), '{"text": "@سارة محمد و @سارة"}'::jsonb),
+               'mention: … both, each at an «@» of its own, pass');
+select t.lives(t.menmsg('lm3', t.men1('G') || t.men1('E'), '{"text": "@سارة و @سارة"}'::jsonb),
+               'mention: two members with the same name, both picked, pass');
+select t.lives(t.menmsg('lm4', t.men1('G') || t.men1('E'), '{"text": "@سارة بس"}'::jsonb),
+               'mention: … one «@» of that name names both');
+commit;
+select t.ok(msg_mentions_tok((select data from docs where circle_id = t.id('cX') and col = 'msgs' and id = 'lm3'), t.v('G'))
+            and msg_mentions_tok((select data from docs where circle_id = t.id('cX') and col = 'msgs' and id = 'lm3'), t.v('E')),
+            'mention: Android''s test says both are mentioned');
+select t.ok(not msg_mentions_tok(jsonb_build_object('text', '@سارة محمد', 'men', t.men1('G') || t.men1('E', 'سارة محمد')), t.v('G'))
+            and msg_mentions_tok(jsonb_build_object('text', '@سارة محمد', 'men', t.men1('G') || t.men1('E', 'سارة محمد')), t.v('E')),
+            'mention: … and an edit that leaves only the longer name mentions only its member');

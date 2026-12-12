@@ -9,10 +9,13 @@
 --                              changes (an edit or a reaction merges and leaves it; a whole-doc write must carry it).
 --                              A message without `men` (older apps) passes as before. tg_docs_author_guard is left
 --                              alone. Errors: 42501 'mention refused …'.
---                              «@n» counts only as a word of its own (msg_men_tok: the app's boundary rule).
+--                              «@n» counts only as a word of its own (msg_men_tok: the app's boundary rule), and
+--                              (fix3) only where it is the longest name of `men` at that «@» (msg_men_hits: the app's
+--                              menScan; entries with the same name all count there).
 --   mention_pushes             (fix2) one row per message and target, written by docs_notify_mention: pushed = false
 --                              when the target blocked the sender in «خاص» or the sender pushed 5 to them in the last
---                              hour (counted on this table). Web push and Android both obey it.
+--                              hour (counted on this table; one sender at a time, fix3). Web push and Android both
+--                              obey it.
 --   docs_notify_mention        AFTER INSERT (so an edit, a reaction or a retry of the same id never notifies again):
 --                              a live message with a non-empty `men` (not an `hd-` channel) records each target's
 --                              decision, then, when someone is to be pushed, calls qs_call_notify({type: 'mention',
@@ -23,8 +26,10 @@
 --                              `caps` hold 'mention' (new APKs; older ones never send it and get what they got before)
 --                              gets a `mention` event (id 'n:<message>', who, circle, book; never words) for each new
 --                              message of someone else that still mentions me (my «@n» a word in its words) and whose
---                              mention_pushes row for me says pushed; a message that mentions me is then neither a
---                              `msgreply` event nor counted in the folded `msgs` lines (one line per message).
+--                              mention_pushes row for me says pushed; such a message is then neither a `msgreply`
+--                              event nor counted in the folded `msgs` lines (one line per message). One that isn't
+--                              a mention event (capped, the sender blocked, «@me» edited out) keeps its ordinary
+--                              line: its reply line or its place in the folded count (fix3 #2: device_inbox_men).
 
 -- does this message mention me? (u is compared as text; a malformed men mentions nobody)
 create or replace function public.msg_mentions(p_data jsonb, p_uid text)
@@ -35,6 +40,14 @@ returns boolean language sql immutable set search_path = '' as $$
 $$;
 revoke all on function public.msg_mentions(jsonb, text) from public, anon, authenticated;
 
+-- the characters a mention's «@n» may stand between (majlis.js's BND: \s and the punctuation), written as escapes,
+-- never raw (fix3 #9)
+create or replace function public.msg_men_bnd()
+returns text language sql immutable set search_path = '' as $f$
+  select E' \t\n\r\x0b\f.,!?\u061F\u060C:\u061B()[]\u00AB\u00BB"''\u2026\u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF'
+$f$;
+revoke all on function public.msg_men_bnd() from public, anon, authenticated;
+
 -- fix2 #11: does the text hold «@n» as a word of its own? At the start or after a blank or punctuation, and the end,
 -- a blank or punctuation after it (majlis.js's BND: the same characters). Never a substring («@سارةx», «x@سارة»).
 create or replace function public.msg_men_tok(p_text text, p_n text)
@@ -42,7 +55,7 @@ returns boolean language plpgsql immutable set search_path = '' as $$
 declare
   v_t   text := coalesce(p_text, '');
   v_k   text := '@' || coalesce(p_n, '');
-  v_bnd text := E' \t\n\r\x0b\f.,!?؟،:؛()[]«»"''…                 　﻿';
+  v_bnd text := public.msg_men_bnd();
   v_i   int := 0;
   v_p   int;
   v_b   text;
@@ -63,14 +76,63 @@ begin
 end $$;
 revoke all on function public.msg_men_tok(text, text) from public, anon, authenticated;
 
--- …and does this message still mention me: my entry in `men` with its «@n» a word in the words (an edit that took it
--- out drops the Android line, as the app drops its «منشن من …» line)
+-- fix3 #3: who the words mention, by the app's one rule (majlis.js menScan): the words read from the start, each «@»
+-- at a word's start taken once, by the longest name of `men` that fits there as a whole word; every entry with that
+-- name counts there (two members with the same name can both be mentioned). Returns their uids (as written).
+create or replace function public.msg_men_hits(p_text text, p_men jsonb)
+returns text[] language plpgsql immutable set search_path = '' as $$
+declare
+  v_t   text := coalesce(p_text, '');
+  v_len int := char_length(coalesce(p_text, ''));
+  v_bnd text := public.msg_men_bnd();
+  v_ns  text[];
+  v_out text[] := '{}';
+  v_i   int := 1;
+  v_p   int;
+  v_n   text;
+  v_hit text;
+  v_b   text;
+  v_a   text;
+begin
+  if jsonb_typeof(p_men) is distinct from 'array' then return v_out; end if;
+  select array_agg(x.n order by char_length(x.n) desc, x.n) into v_ns
+    from (select distinct e ->> 'n' as n from jsonb_array_elements(p_men) e
+           where jsonb_typeof(e) = 'object' and jsonb_typeof(e -> 'n') = 'string' and e ->> 'n' <> '') x;
+  if v_ns is null then return v_out; end if;
+  while v_i <= v_len loop
+    v_p := strpos(substr(v_t, v_i), '@');
+    exit when v_p = 0;
+    v_i := v_i + v_p - 1;                               -- where this «@» is (1-based)
+    v_hit := null;
+    v_b := case when v_i = 1 then '' else substr(v_t, v_i - 1, 1) end;
+    if v_b = '' or strpos(v_bnd, v_b) > 0 then
+      foreach v_n in array v_ns loop
+        if substr(v_t, v_i + 1, char_length(v_n)) = v_n then
+          v_a := substr(v_t, v_i + 1 + char_length(v_n), 1);
+          if v_a = '' or strpos(v_bnd, v_a) > 0 then
+            v_hit := v_n;
+            exit;
+          end if;
+        end if;
+      end loop;
+    end if;
+    if v_hit is null then
+      v_i := v_i + 1;
+    else
+      v_out := v_out || array(select e ->> 'u' from jsonb_array_elements(p_men) e
+                               where jsonb_typeof(e) = 'object' and jsonb_typeof(e -> 'u') = 'string' and e ->> 'n' = v_hit);
+      v_i := v_i + 1 + char_length(v_hit);
+    end if;
+  end loop;
+  return v_out;
+end $$;
+revoke all on function public.msg_men_hits(text, jsonb) from public, anon, authenticated;
+
+-- …and does this message still mention me: my entry in `men` claims an «@» of the words (msg_men_hits: an edit that
+-- took it out drops the Android line, as the app drops its «منشن من …» line)
 create or replace function public.msg_mentions_tok(p_data jsonb, p_uid text)
 returns boolean language sql immutable set search_path = '' as $$
-  select jsonb_typeof(p_data -> 'men') = 'array'
-     and exists (select 1 from jsonb_array_elements(p_data -> 'men') e
-                  where jsonb_typeof(e) = 'object' and e ->> 'u' = p_uid
-                    and public.msg_men_tok(p_data ->> 'text', e ->> 'n'))
+  select coalesce(p_uid = any (public.msg_men_hits(p_data ->> 'text', p_data -> 'men')), false)
 $$;
 revoke all on function public.msg_mentions_tok(jsonb, text) from public, anon, authenticated;
 
@@ -100,12 +162,14 @@ declare
   e jsonb;
   v_u text;
   v_seen text[] := '{}';
+  v_hits text[];
 begin
   if p_men is null or jsonb_typeof(p_men) = 'null' then return true; end if;
   if not exists (select 1 from public.circle_members m where m.circle_id = p_circle and m.user_id = auth.uid()) then
     return false;
   end if;
   if jsonb_typeof(p_men) <> 'array' or jsonb_array_length(p_men) > 10 then return false; end if;
+  v_hits := public.msg_men_hits(p_text, p_men);
   for e in select * from jsonb_array_elements(p_men) loop
     if jsonb_typeof(e) <> 'object' or jsonb_typeof(e -> 'u') is distinct from 'string'
        or jsonb_typeof(e -> 'n') is distinct from 'string' then
@@ -114,7 +178,9 @@ begin
     v_u := e ->> 'u';  -- lowercase only: msg_mentions, device_inbox and notify compare it as it is
     if v_u !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then return false; end if;
     if char_length(e ->> 'n') not between 1 and 60 then return false; end if;
-    if not public.msg_men_tok(p_text, e ->> 'n') then return false; end if; -- a whole «@n» word (fix2 #11)
+    -- a whole «@n» word (fix2 #11) that is the longest name of `men` at its «@» (fix3 #3: never a short name under
+    -- a longer one's «@», as the app draws it)
+    if not (v_u = any (v_hits)) then return false; end if;
     if v_u = lower(coalesce(p_by, '')) or v_u = any (v_seen) then return false; end if;
     if not exists (select 1 from public.circle_members m where m.circle_id = p_circle and m.user_id = v_u::uuid) then
       return false;
@@ -165,6 +231,7 @@ declare
   v_u   uuid;
   v_ok  boolean;
   v_any boolean := false;
+  v_now timestamptz;
   e     jsonb;
 begin
   if new.col <> 'msgs' or new.deleted or jsonb_typeof(new.data -> 'men') is distinct from 'array'
@@ -174,7 +241,11 @@ begin
   end if;
   begin
     v_by := lower(new.data ->> 'by')::uuid;
-    delete from public.mention_pushes where sender = v_by and at < now() - interval '7 days';
+    -- fix3 #1: one message of this sender at a time (two at once would each count without the other's rows), and the
+    -- hour measured from when the lock was had
+    perform pg_advisory_xact_lock(hashtext('men-rate:' || v_by::text));
+    v_now := clock_timestamp();
+    delete from public.mention_pushes where sender = v_by and at < v_now - interval '7 days';
     for e in select x from jsonb_array_elements(new.data -> 'men') x limit 10 loop
       continue when jsonb_typeof(e) <> 'object' or coalesce(e ->> 'u', '') !~ v_re;
       v_u := (e ->> 'u')::uuid;
@@ -183,9 +254,9 @@ begin
                            where s.user_id = v_u and s.blocked
                              and t.user_a = least(v_by, v_u) and t.user_b = greatest(v_by, v_u))
               and (select count(*) from public.mention_pushes p
-                    where p.sender = v_by and p.target = v_u and p.pushed and p.at > now() - interval '1 hour') < 5;
+                    where p.sender = v_by and p.target = v_u and p.pushed and p.at > v_now - interval '1 hour') < 5;
       insert into public.mention_pushes (circle_id, msg, sender, target, at, pushed)
-      values (new.circle_id, new.id, v_by, v_u, now(), v_ok)
+      values (new.circle_id, new.id, v_by, v_u, v_now, v_ok)
       on conflict (circle_id, msg, target) do nothing;
       if found and v_ok then v_any := true; end if;
     end loop;
@@ -208,6 +279,19 @@ revoke all on function public.tg_docs_notify_mention() from public, anon, authen
 drop trigger if exists docs_notify_mention on public.docs;
 create trigger docs_notify_mention after insert on public.docs
   for each row execute function public.tg_docs_notify_mention();
+
+-- fix3 #2: is this message a «mention» event for me on Android? «@me» still a word of it (the scan), not an `hd-`
+-- channel, and the server's push decision for me says pushed. The same test takes it out of `msgreply` and the folded
+-- `msgs` lines, so a message that is no mention event (capped, the sender blocked, «@me» edited out) keeps its
+-- ordinary line.
+create or replace function public.device_inbox_men(p_circle uuid, p_msg text, p_data jsonb, p_user uuid)
+returns boolean language sql stable set search_path = '' as $$
+  select coalesce(p_data ->> 'ch', '') !~ '^hd-'
+     and public.msg_mentions_tok(p_data, p_user::text)
+     and exists (select 1 from public.mention_pushes p
+                  where p.circle_id = p_circle and p.msg = p_msg and p.target = p_user and p.pushed)
+$$;
+revoke all on function public.device_inbox_men(uuid, text, jsonb, uuid) from public, anon, authenticated;
 
 -- device_inbox: as in 20261212064000_dm.sql (never edited: p_dsince and the `dms` lines), plus the `mention` events
 -- (see the header). The same five arguments, so the grants and PostgREST's call by names stay as they were. The
@@ -286,7 +370,7 @@ begin
       join public.docs o on o.circle_id = d.circle_id and o.col = 'msgs' and o.id = d.data ->> 're'
                         and not o.deleted and o.data ->> 'by' = v_uid
      where d.col = 'msgs' and coalesce(d.data ->> 'by', '') not in ('', v_uid)
-       and not (v_men and public.msg_mentions(d.data, v_uid))          -- notes64 M: that one is a «mention»
+       and not (v_men and public.device_inbox_men(d.circle_id, d.id, d.data, v_dev.user_id)) -- a «mention» (fix3 #2)
     union all
     -- notes64 M: messages of others that mention me (never words: the server can't see how far I've got)
     select 'n:' || d.id, 'mention', public.device_inbox_ts(d.data ->> 'at'),
@@ -295,10 +379,7 @@ begin
                            d.data ->> 'b'), ''), null, null
       from recent d
      where v_men and d.col = 'msgs' and coalesce(d.data ->> 'by', '') not in ('', v_uid)
-       and coalesce(d.data ->> 'ch', '') !~ '^hd-'
-       and public.msg_mentions_tok(d.data, v_uid)                       -- «@me» still a word in the words (fix2 #11)
-       and exists (select 1 from public.mention_pushes p                -- the server's push decision (fix2 #10)
-                    where p.circle_id = d.circle_id and p.msg = d.id and p.target = v_dev.user_id and p.pushed)
+       and public.device_inbox_men(d.circle_id, d.id, d.data, v_dev.user_id) -- «@me» a word, pushed (fix2 #10/#11)
   ),
   picked as (
     select * from ev
@@ -380,7 +461,7 @@ begin
        and not exists (select 1 from public.docs o
                         where o.circle_id = d.circle_id and o.col = 'msgs' and o.id = d.data ->> 're'
                           and not o.deleted and o.data ->> 'by' = v_uid)
-       and not (v_men and public.msg_mentions(d.data, v_uid))          -- notes64 M: a «mention» line of its own
+       and not (v_men and public.device_inbox_men(d.circle_id, d.id, d.data, v_dev.user_id)) -- its own line (fix3 #2)
   ),
   tagged as (
     select m.circle_id, m.at, bk.id as bid, bk.data ->> 'title' as title

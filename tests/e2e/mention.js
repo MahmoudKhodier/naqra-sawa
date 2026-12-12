@@ -394,6 +394,50 @@ const BOX = `[data-send][data-key="${KEY}"]`;
       assert(chips.length === 1 && chips[0] === sara, 'drawn: ' + JSON.stringify(chips));
     });
 
+    await step('fix3 #3: two members with the same name, both picked: both are sent, both drawn, both see their line', async () => {
+      const sara2 = '00000000-0000-4000-8000-0000000a6502';
+      const sara3 = '00000000-0000-4000-8000-0000000a6503';
+      await sql(`insert into auth.users (id, email) values ($1, 'm64e@test.local') on conflict do nothing`, [sara3]);
+      await sql(`insert into public.profiles (user_id, data) values ($1, '{"nick": "سارة"}') on conflict (user_id) do update set data = excluded.data`, [sara3]);
+      await sql(`insert into public.circle_members (circle_id, user_id, role) values ($1, $2, 'member') on conflict do nothing`, [cid, sara3]);
+      await until(a, 'five members', () => window.A.S.members.size === 5);
+      const scan = await a.evaluate(() => window.A.V._menScan('@سارة و @سارة أحمد', [{ u: 's2', n: 'سارة' }, { u: 'l', n: 'سارة أحمد' }, { u: 's3', n: 'سارة' }]).map((h) => h.x.u + h.i));
+      assert(JSON.stringify(scan) === '["s20","s30","l8"]', 'the scan (same names both at one «@»): ' + JSON.stringify(scan));
+      await majlis(a);
+      await a.fill(`${BOX} textarea`, '');
+      await a.click(`${BOX} textarea`);
+      await a.keyboard.type('@سارة');
+      await a.waitForSelector(`.mj-pk .mj-pk-u[data-u="${sara2}"]`);
+      await a.click(`.mj-pk .mj-pk-u[data-u="${sara2}"]`);
+      await T(200);
+      await a.keyboard.type('و @سارة');
+      await a.waitForSelector(`.mj-pk .mj-pk-u[data-u="${sara3}"]`);
+      await a.click(`.mj-pk .mj-pk-u[data-u="${sara3}"]`);
+      await T(200);
+      assert((await box(a)) === '@سارة و @سارة ', 'the box: «' + (await box(a)) + '»');
+      await a.keyboard.type('تعالوا');
+      await send(a);
+      const m = await lastMine(a, '@سارة و @سارة تعالوا');
+      const us = m && Array.isArray(m.men) ? m.men.map((x) => x.u).sort() : [];
+      assert(JSON.stringify(us) === JSON.stringify([sara2, sara3]), 'both sent: ' + JSON.stringify(m && m.men));
+      const row = (await sql("select data from public.docs where circle_id = $1 and col = 'msgs' and id = $2", [cid, m.id]))[0];
+      assert(row && Array.isArray(row.data.men) && row.data.men.length === 2, 'the server took both: ' + JSON.stringify(row && row.data));
+      await a.waitForSelector(`.msg[data-mid="${m.id}"] .mj-men`);
+      const chips = await a.$$eval(`.msg[data-mid="${m.id}"] .mj-men`, (els) => els.map((e) => e.textContent));
+      assert(chips.length === 2 && chips.every((t) => t === '@سارة'), 'drawn: ' + JSON.stringify(chips));
+      // whichever of two same-name entries I am, first or second, I'm mentioned (the «منشن من …» line) and lit
+      const me2 = await a.evaluate((u2) => {
+        const V = window.A.V, me = window.A.S.me;
+        const by = '00000000-0000-4000-8000-0000000a6501';
+        return [[{ u: u2, n: 'منى' }, { u: me, n: 'منى' }], [{ u: me, n: 'منى' }, { u: u2, n: 'منى' }]].flatMap((men) => {
+          const msg = { by, text: '@منى شوفي', men };
+          const html = V.mjText(msg);
+          return [V.mjMenMe(msg), /class="mj-men me"/.test(html), (html.match(/mj-men/g) || []).length === 1];
+        });
+      }, sara2);
+      assert(me2.every(Boolean), 'mentioned, lit, drawn once: ' + JSON.stringify(me2));
+    });
+
     await step('No console errors', async () => {
       const errs = [...(a.__errors || []), ...(b.__errors || [])].filter((e) => !/favicon|fonts|404|42501|403|Forbidden/.test(e));
       assert(!errs.length, errs.slice(0, 4).join('\n'));

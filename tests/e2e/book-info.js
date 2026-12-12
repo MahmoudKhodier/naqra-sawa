@@ -398,6 +398,12 @@ async function stubHosts(context) {
       return `report ${Math.round(out.pdf / 1024)} KB`;
     }, ['bk']);
 
+    await step('fix3 #10: the source says «Google Books» only for Google\'s own hosts, else the hostname', async () => {
+      const r = await a.evaluate(() => ['https://books.google.com/books?id=x', 'https://books.google.com.eg/books?id=x', 'https://www.googleapis.com/books/v1/volumes/x', 'https://books.google.co.uk/x', 'https://books.google.evil.com/x', 'https://notgoogle.com/x', 'https://google.com.example.org/x', 'https://www.example.com/books.google.x'].map((u) => window.A.BI._srcName(u)));
+      const want = ['Google Books', 'Google Books', 'Google Books', 'Google Books', 'books.google.evil.com', 'notgoogle.com', 'google.com.example.org', 'example.com'];
+      assert(JSON.stringify(r) === JSON.stringify(want), 'labels: ' + JSON.stringify(r));
+    });
+
     await step('No page errors', async () => {
       const errs = [a, b].flatMap((p) => (p ? p.__errors : [])).filter((e) => !/404|Failed to load resource|requestfailed|ERR_INTERNET_DISCONNECTED|WebSocket/.test(e));
       assert(!errs.length, errs.slice(0, 5).join('\n'));
