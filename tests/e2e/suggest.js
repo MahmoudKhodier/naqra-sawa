@@ -2,10 +2,11 @@
 /*
  * notes63 B1: book suggestions with the admins' approval, and what a plain member may no longer do alone.
  * An owner (أحمد), an admin (دينا) and a plain member (بسمة):
- *  - the plain member's «كتبنا» says «اقترح» (no «ضيف»); its sheet takes the PDF only to show its pages, says the
- *    admins decide, and uploads nothing
+ *  - the plain member's «كتبنا» says «اقترح» (no «ضيف»); its sheet says the admins decide; a PDF picked there goes up
+ *    with the suggestion (B13-1: its own folder `prop/<uid>/<id>/`, a failed upload brings the form back with why)
  *  - votes; «كتبنا»'s tab counts the waiting suggestions for the owner and admins; «عدّل الاقتراح» only for its author
- *  - «مش دلوقتي» with a reason (the suggester's inbox line), «اقبله» (the suggester's inbox line, «اتقبل — مستني الملف»)
+ *  - «مش دلوقتي» with a reason (the suggester's inbox line); «اقبله» on one with its file makes the book at once, the
+ *    suggester its adder (B13-2), «نزّله للحلقة» after an older app's «اقبله»; without a file «اتقبل — مستني الملف»
  *  - the suggester uploads the file and becomes the book's adder; the admin uploads another accepted one
  *  - «اقترحه على الحلقة» on a private book, then «استخدم الملف اللي عندك»
  *  - the plain member's «عدّل البيانات» has no status, and the server refuses a status change and a direct add
@@ -126,7 +127,7 @@ const tabCount = (p) => p.evaluate(() => { const b = document.querySelector('#na
       await until(b, 'the book on the member\'s phone', (id) => window.A.S.books.has(id), bookA);
     });
 
-    await step('A plain member\'s «كتبنا» says «اقترح»; the sheet shows the PDF\'s pages and uploads nothing', async () => {
+    await step('A plain member\'s «كتبنا» says «اقترح»; the sheet shows the PDF\'s pages and uploads it with the suggestion (B13-1)', async () => {
       await goBooks(b);
       const add = await b.textContent('#screen .lib-add');
       assert(/اقترح/.test(add) && !/ضيف/.test(add), 'header button: ' + add);
@@ -142,12 +143,40 @@ const tabCount = (p) => p.evaluate(() => { const b = document.querySelector('#na
       await until(b, 'pages shown', () => /٤٠ صفحة/.test((document.querySelector('.pr-file-t') || {}).textContent || ''), null, 20000);
       await b.fill('#pr-title', 'كتاب بسمة');
       await b.fill('#pr-note', 'كتاب حلو قوي');
+      assert(await b.isVisible('[data-pr-x]'), 'the file has its ✕');
+      // a failed upload: the form comes back with why, nothing saved (as the add sheet)
+      await b.evaluate(() => {
+        const S = window.A.S;
+        window.__assets = S.assets;
+        S.assets = Object.assign({}, S.assets, { upload: () => Promise.reject(Object.assign(new Error('x'), { code: 'upstream_error' })) });
+      });
       await b.click('#prop-form .row-btns .btn');
-      await until(b, 'saved', () => [...window.A.S.proposals.values()].some((q) => q.title === 'كتاب بسمة'));
+      await b.waitForSelector('#prop-form:not([hidden]) .pr-err:not([hidden])', { timeout: 10000 });
+      assert(/الرفع وقف/.test(await b.textContent('.pr-err')), 'the error line: ' + (await b.textContent('.pr-err')));
+      assert((await b.inputValue('#pr-title')) === 'كتاب بسمة' && /٤٠ صفحة/.test(await b.textContent('.pr-file-t')), 'the form as it was');
+      assert(!(await propBy(b, 'كتاب بسمة')), 'nothing saved');
+      // the upload goes through: its progress shows in the sheet's place, then the suggestion names the file
+      let go;
+      await b.exposeFunction('__b13go', () => new Promise((r) => (go = r)));
+      await b.evaluate(() => {
+        const S = window.A.S, real = window.__assets;
+        S.assets = Object.assign({}, real, { upload: async (blob, o) => { await window.__b13go(); return real.upload(blob, o); } });
+      });
+      await b.click('#prop-form .row-btns .btn');
+      await b.waitForSelector('.pr-prog:not([hidden]) .ab-prog', { timeout: 10000 });
+      assert(/برفع الملف/.test(await b.textContent('.pr-prog')) && await b.$('#prop-form[hidden]'), 'the progress in the form\'s place');
+      for (let i = 0; i < 50 && !go; i++) await T(100);
+      go();
+      await until(b, 'saved', () => [...window.A.S.proposals.values()].some((q) => q.title === 'كتاب بسمة'), null, 20000);
+      await b.evaluate(() => (window.A.S.assets = window.__assets));
       const p = await propBy(b, 'كتاب بسمة');
-      assert(p.pages === 40 && p.by === bUid && !p.ok && !p.chosen, 'the suggestion: ' + JSON.stringify(p));
-      const files1 = (await env.fake.sql("select count(*)::int n from storage.objects where bucket_id = 'books'"))[0].n;
-      assert(files1 === files0, `nothing uploaded (${files0} → ${files1})`);
+      assert(p.pages === 40 && p.by === bUid && !p.ok && !p.chosen, 'the suggestion: ' + JSON.stringify(p).slice(0, 300));
+      const f = p.file || {};
+      assert(Array.isArray(f.parts) && f.parts.length === 1 && f.parts[0].id.startsWith(`${cid}/prop/${bUid}/${p.id}/`) && f.parts[0].from === 1 && f.parts[0].to === 40, 'its file: ' + JSON.stringify(f.parts));
+      assert(Array.isArray(f.size) && f.lang && typeof f.fp === 'string', 'the book\'s details from the PDF: ' + JSON.stringify({ size: f.size, lang: f.lang }));
+      const files1 = (await env.fake.sql("select name from storage.objects where bucket_id = 'books'")).map((r) => r.name);
+      assert(files1.length === files0 + 1 && files1.includes(f.parts[0].id), `one file uploaded (${files0} → ${files1.length})`);
+      await until(b, 'the sheet closed', () => !document.querySelector('.sheet-wrap #prop-form'));
     });
 
     await step('Votes; «كتبنا»\'s tab counts waiting suggestions for the owner and admins; edit only for the author', async () => {
@@ -160,11 +189,18 @@ const tabCount = (p) => p.evaluate(() => { const b = document.querySelector('#na
       assert((await tabCount(b)) === '', 'no count for the plain member');
       await goBooks(d);
       assert(await d.isVisible('#props .pl-ok') && await d.isVisible('#props .pl-no'), 'the admin has «اقبله» / «مش دلوقتي»');
+      // B13-1: and «الملف» to open the suggestion's file (the server lets the admins read it)
+      assert(await d.isVisible('#props .pl-file') && await d.$('#props .pl-fi'), 'the admin has «الملف» and the file mark');
+      await goBooks(b);
+      assert(!(await b.$('#props .pl-file')) && await b.$('#props .pl-fi'), 'the member sees only the file mark');
+      const got = await d.evaluate(() => { const q = [...window.A.S.proposals.values()].find((x) => x.title === 'كتاب بسمة'); return window.A.R.partBytes(q.file.parts[0]).then((x) => x.byteLength, (e) => 'refused ' + (e && e.status)); });
+      assert(typeof got === 'number' && got > 1000, 'the admin reads the file: ' + got);
       assert(!(await b.$('#props .pl-ok')), 'the member has no decision buttons');
       await d.click('#props [data-act="prop-menu"]');
       await d.waitForSelector('.menu-sheet .menu', { timeout: 5000 });
       const items = await d.textContent('.menu-sheet .menu');
       assert(!/عدّل الاقتراح/.test(items) && /امسح الاقتراح/.test(items), 'admin\'s ⋯ on someone else\'s: ' + items);
+      assert(!/نبدأ الكتاب ده/.test(items), 'B13-4: no «نبدأ الكتاب ده (ارفع الملف)» for a suggestion with its file: ' + items);
       await closeAll(d);
       await goBooks(b);
       await b.click('#props [data-act="prop-menu"]');
@@ -196,14 +232,95 @@ const tabCount = (p) => p.evaluate(() => { const b = document.querySelector('#na
       await closeAll(b);
     });
 
-    await step('«اقبله»: the suggester\'s line, «اتقبل — مستني الملف», a tap on the admin\'s line opens the suggestions', async () => {
+    await step('A suggestion\'s file goes with «مش دلوقتي», «امسح الاقتراح», an older app\'s refusal, and the owner\'s sweep (B13-3)', async () => {
+      const there = async (name) => (await env.fake.sql("select count(*)::int n from storage.objects where bucket_id = 'books' and name = $1", [name]))[0].n;
+      const fileOf = async (t) => { const q = await propBy(b, t); return q && q.file && q.file.parts[0].id; };
+      // «مش دلوقتي» by the admin
+      await suggest(b, 'كتاب سادس', true);
+      const f6 = await fileOf('كتاب سادس');
+      assert(f6 && (await there(f6)) === 1, 'uploaded');
+      await until(d, 'D sees it', () => [...window.A.S.proposals.values()].some((q) => q.title === 'كتاب سادس' && q.file));
+      await goBooks(d);
+      await d.locator('#props li', { hasText: 'كتاب سادس' }).locator('.pl-no').click();
+      await d.waitForSelector('#pn-form', { timeout: 5000 });
+      await d.click('#pn-form .row-btns .btn');
+      for (let i = 0; i < 50 && (await there(f6)); i++) await T(200);
+      assert((await there(f6)) === 0, '«مش دلوقتي» deleted its file');
+      // the suggester deletes their own: the file first, then the suggestion
+      await suggest(b, 'كتاب سابع', true);
+      const f7 = await fileOf('كتاب سابع');
+      await goBooks(b);
+      await b.locator('#props li', { hasText: 'كتاب سابع' }).locator('[data-act="prop-menu"]').click();
+      await b.waitForSelector('.menu-sheet .menu', { timeout: 5000 });
+      await b.locator('.menu-sheet .menu button', { hasText: 'امسح الاقتراح' }).click();
+      await b.waitForSelector('[data-yes]', { timeout: 5000 });
+      await b.click('[data-yes]');
+      await until(b, 'the suggestion gone', () => ![...window.A.S.proposals.values()].some((q) => q.title === 'كتاب سابع'));
+      assert((await there(f7)) === 0, 'its file deleted');
+      // an older app turns one down (no file delete there): the suggester's phone deletes it
+      await suggest(b, 'كتاب تامن', true);
+      const f8 = await fileOf('كتاب تامن');
+      await until(a, 'A sees it', () => [...window.A.S.proposals.values()].some((q) => q.title === 'كتاب تامن'));
+      await a.evaluate(() => { const q = [...window.A.S.proposals.values()].find((x) => x.title === 'كتاب تامن'); return window.A.D.update(`proposals/${q.id}`, { chosen: 'no' }); });
+      for (let i = 0; i < 60 && (await there(f8)); i++) await T(250);
+      assert((await there(f8)) === 0, 'the suggester\'s phone deleted it');
+      // left over (a suggestion that never got saved): the owner's sweep
+      const orphan = `${cid}/prop/${bUid}/lost1/x.pdf`;
+      await env.fake.sql("insert into storage.objects (bucket_id, name, owner, metadata, created_at) values ('books', $1, $2, '{\"size\": 1234}', now() - interval '2 hours')", [orphan, bUid]);
+      const keep = (await propBy(b, 'كتاب بسمة')).file.parts[0].id;
+      await closeAll(a);
+      const r = await a.evaluate(() => window.A.Pics.sweep().then((x) => x, (e) => ({ err: String(e && (e.code || e.message)) })));
+      assert(!r.err && r.n >= 1, 'sweep: ' + JSON.stringify(r));
+      assert((await there(orphan)) === 0 && (await there(keep)) === 1, 'the left-over file gone, a waiting one kept');
+    });
+
+    await step('«اقبله» on a suggestion with its file publishes the book at once; the suggester is its adder (B13-2)', async () => {
       await goBooks(a);
       await a.locator('#props li', { hasText: 'كتاب بسمة' }).locator('.pl-ok').click();
-      await until(a, 'accepted', () => { const q = [...window.A.S.proposals.values()].find((x) => x.title === 'كتاب بسمة'); return q && q.ok && q.ok.by; });
+      await until(a, 'the book', () => [...window.A.S.books.values()].some((x) => x.title === 'كتاب بسمة'), null, 15000);
+      const r = await a.evaluate(() => { const x = [...window.A.S.books.values()].find((y) => y.title === 'كتاب بسمة'); return { id: x.id, by: x.addedBy, prop: x.proposal, parts: x.parts, status: x.status, pages: x.pages, size: x.size }; });
+      const p = await propBy(a, 'كتاب بسمة');
+      assert(r.by === bUid && r.prop === p.id && r.status === 'planned' && r.pages === 40 && Array.isArray(r.size), 'book: ' + JSON.stringify(r).slice(0, 300));
+      assert(r.parts.length === 1 && r.parts[0].id === p.file.parts[0].id, 'from the suggestion\'s own file');
+      let db;
+      for (let i = 0; i < 50; i++) {
+        db = await env.fake.sql("select data ->> 'chosen' c, data -> 'ok' ->> 'by' ok, (select count(*)::int from public.docs k where k.col = 'books' and k.id = $1 and not k.deleted) n from public.docs where col = 'proposals' and data ->> 'title' = 'كتاب بسمة'", [r.id]);
+        if (db[0].c) break;
+        await T(200);
+      }
+      assert(db[0].c === r.id && db[0].ok && db[0].n === 1, 'the book, chosen and accepted on the server: ' + JSON.stringify(db) + ' ' + JSON.stringify((a.__errors || []).slice(-3)));
+      await until(a, 'gone from the list', () => !/كتاب بسمة/.test((document.querySelector('#props') || {}).textContent || ''));
+      await until(b, 'the book on the member\'s phone', (id) => window.A.S.books.has(id), r.id);
+      await until(b, 'propok line', () => window.A.V.inboxItems().some((x) => x.kind === 'propok'));
+      assert(await b.evaluate((id) => window.A.V.canPlan(window.A.S.books.get(id)), r.id), 'the suggester plans their book');
+      // every member reads it now (the admin, with nothing cached)
+      const got = await d.evaluate((id) => window.A.P.fetchAsset(window.A.S.books.get(id).parts[0].id).then((y) => y.byteLength, () => 'refused'), r.id);
+      assert(typeof got === 'number' && got > 1000, 'read: ' + got);
+      await until(a, 'count back to ٠', () => !document.querySelector('#nav [data-go="books"] .nv-b'));
+    });
+
+    await step('Accepted where it wasn\'t published (an older admin app: only `ok`): «نزّله للحلقة» for the suggester', async () => {
+      await suggest(b, 'كتاب خامس', true);
+      await until(a, 'A sees it', () => [...window.A.S.proposals.values()].some((q) => q.title === 'كتاب خامس' && q.file));
+      await a.evaluate(() => { const q = [...window.A.S.proposals.values()].find((x) => x.title === 'كتاب خامس'); return window.A.D.update(`proposals/${q.id}`, { ok: { by: window.A.S.me, at: window.A.U.nowIso() } }); });
+      await until(b, '«نزّله للحلقة»', () => { window.A.V.state.route === 'books' || window.A.V.go('books'); return !!document.querySelector('#props li.pl-acc .pl-pub'); });
+      assert(!(await b.$('#props li.pl-acc .pl-up')), 'no «ارفع الملف» for a suggestion with its file');
+      await b.click('#props li.pl-acc .pl-pub');
+      await until(b, 'the book', () => [...window.A.S.books.values()].some((x) => x.title === 'كتاب خامس'), null, 15000);
+      const by = await b.evaluate(() => [...window.A.S.books.values()].find((x) => x.title === 'كتاب خامس').addedBy);
+      assert(by === bUid, 'the suggester is its adder');
+      await until(b, 'chosen', () => { const q = [...window.A.S.proposals.values()].find((x) => x.title === 'كتاب خامس'); return q && q.chosen && q.chosen !== 'no'; });
+    });
+
+    await step('«اقبله» without a file: «اتقبل — مستني الملف»; a tap on the admin\'s line opens the suggestions', async () => {
+      await suggest(b, 'كتاب رابع', false);
+      await until(a, 'A sees it', () => [...window.A.S.proposals.values()].some((q) => q.title === 'كتاب رابع'));
+      await goBooks(a);
+      await a.locator('#props li', { hasText: 'كتاب رابع' }).locator('.pl-ok').click();
+      await until(a, 'accepted', () => { const q = [...window.A.S.proposals.values()].find((x) => x.title === 'كتاب رابع'); return q && q.ok && q.ok.by; });
+      assert(!(await a.evaluate(() => [...window.A.S.books.values()].some((x) => x.title === 'كتاب رابع'))), 'no book without its file');
       await until(b, 'the member sees it accepted', () => /اتقبل — مستني الملف/.test((document.querySelector('#props') || {}).textContent || '') || (window.A.V.go('books'), false));
       assert(await b.isVisible('#props .pl-up'), 'the suggester has «ارفع الملف»');
-      await until(b, 'propok line', () => window.A.V.inboxItems().some((x) => x.kind === 'propok'));
-      await until(a, 'count back to ٠', () => !document.querySelector('#nav [data-go="books"] .nv-b'));
       // the admin's line for a new one opens «كتبنا» at the suggestions
       await suggest(b, 'كتاب تالت', false);
       await until(d, 'D has the line', () => window.A.V.inboxItems().some((x) => x.kind === 'propose' && x.book.title === 'كتاب تالت'));
@@ -215,19 +332,19 @@ const tabCount = (p) => p.evaluate(() => { const b = document.querySelector('#na
       await until(d, 'at the suggestions', () => window.A.V.state.route === 'books' && !!document.querySelector('#props'));
     });
 
-    await step('The suggester uploads the file and becomes the book\'s adder; the suggestion is chosen', async () => {
+    await step('The suggester uploads the file of an accepted suggestion without one and becomes the book\'s adder', async () => {
       await goBooks(b);
       await b.click('#props .pl-up');
       await b.setInputFiles('#ab-file', PDF);
       await b.waitForSelector('#ab-form', { timeout: 30000 });
       assert(await b.isChecked('#ab-upload'), 'the upload switch is on');
       await b.click('#ab-form button.btn.big');
-      await until(b, 'the book', () => [...window.A.S.books.values()].some((x) => x.title === 'كتاب بسمة'), null, 30000);
+      await until(b, 'the book', () => [...window.A.S.books.values()].some((x) => x.title === 'كتاب رابع'), null, 30000);
       await afterAdd(b);
-      const r = await b.evaluate(() => { const x = [...window.A.S.books.values()].find((y) => y.title === 'كتاب بسمة'); return { id: x.id, by: x.addedBy, prop: x.proposal, parts: (x.parts || []).length }; });
+      const r = await b.evaluate(() => { const x = [...window.A.S.books.values()].find((y) => y.title === 'كتاب رابع'); return { id: x.id, by: x.addedBy, prop: x.proposal, parts: (x.parts || []).length }; });
       assert(r.by === bUid && r.parts === 1, 'book: ' + JSON.stringify(r));
-      await until(b, 'chosen', (id) => { const q = [...window.A.S.proposals.values()].find((x) => x.title === 'كتاب بسمة'); return q && q.chosen === id; }, r.id);
-      const db = await env.fake.sql("select data ->> 'chosen' c from public.docs where col = 'proposals' and data ->> 'title' = 'كتاب بسمة'");
+      await until(b, 'chosen', (id) => { const q = [...window.A.S.proposals.values()].find((x) => x.title === 'كتاب رابع'); return q && q.chosen === id; }, r.id);
+      const db = await env.fake.sql("select data ->> 'chosen' c from public.docs where col = 'proposals' and data ->> 'title' = 'كتاب رابع'");
       assert(db[0].c === r.id, 'chosen on the server: ' + JSON.stringify(db));
       await closeAll(b);
       assert(await b.evaluate((id) => window.A.V.canPlan(window.A.S.books.get(id)), r.id), 'the suggester plans their book');

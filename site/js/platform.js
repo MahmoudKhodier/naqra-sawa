@@ -1271,7 +1271,9 @@
       upload: async (blob, opts = {}) => {
         if (!(blob instanceof Blob) || !blob.size) throw err('invalid_request');
         if (blob.size > 50 * 1024 * 1024) throw err('too_large');
-        const id = `${C}/${(crypto.randomUUID ? crypto.randomUUID() : A.U.rid(24)).replace(/-/g, '')}.pdf`;
+        // notes63 B13-1: a suggestion's file goes in its own folder, `prop/<my uid>/<suggestion id>` (opts.dir)
+        const dir = typeof opts.dir === 'string' && /^prop\/[0-9a-f-]{36}\/[A-Za-z0-9_-]{1,64}$/.test(opts.dir) ? opts.dir + '/' : '';
+        const id = `${C}/${dir}${(crypto.randomUUID ? crypto.randomUUID() : A.U.rid(24)).replace(/-/g, '')}.pdf`;
         const { error } = await bucket.upload(id, blob, { contentType: opts.type || blob.type || 'application/pdf', upsert: false, cacheControl: '31536000' });
         if (error) {
           const m = String(error.message || '') + ' ' + String(error.statusCode || '');
@@ -1295,6 +1297,12 @@
         return { deleted: true };
       },
     });
+    // notes63 B13-3: suggestions' files nothing needs any more (owner and admins; the owner's sweep): [{name, size}]
+    P.propStray = async () => {
+      const { data, error } = await client.rpc('prop_files_stray', { p_circle: C });
+      if (error) throw rpcMissing(error) ? err('unavailable', error.message) : mapErr(error);
+      return Array.isArray(data) ? data : [];
+    };
     P.uploadCover = async (blob) => {
       const path = `${me}/${A.U.rid(16)}.jpg`;
       const covers = client.storage.from('covers');
