@@ -28,12 +28,12 @@
   };
   V.SHELF_STATUS = STATUS;
   /* notes63 B14-4: on someone else's shelf the status words are about the book, not «I» (and not «he» / «she»):
-     «اتقرا / بيتقرا / لبعدين / اتساب» (option «أ» of B14-4's pictures). My own shelf keeps STATUS. */
+     «مقروء / حالي / مؤجّل / متوقّف» (owner's pick «ب» of B14-4's pictures, 2026-12-12). My own shelf keeps STATUS. */
   V.SHELF_OTHER = {
-    read: ['اتقرا', 'Read', 'قُرئ'],
-    reading: ['بيتقرا', 'Reading', 'يُقرأ'],
-    want: ['لبعدين', 'To read', 'للقراءة لاحقًا'],
-    dnf: ['اتساب', 'Not finished', 'تُرك'],
+    read: ['مقروء', 'Read', 'مقروء'],
+    reading: ['حالي', 'Reading', 'حالي'],
+    want: ['مؤجّل', 'To read', 'مؤجّل'],
+    dnf: ['متوقّف', 'Not finished', 'متوقّف'],
   };
   // the status word for a shelf that is mine or someone else's
   const stWord = (st, mine) => L(...((mine ? STATUS : V.SHELF_OTHER)[st] || STATUS[st] || STATUS.read));

@@ -291,6 +291,21 @@ const PICS = process.env.PICS || '';
       return c[0].l1;
     });
 
+    await step('B14-1: a circle book I don\'t read («مش دلوقتي»): her review of it is open (owner, 2026-12-12)', async () => {
+      await putProg('bkC', me, { in: 0 });
+      await until(p, 'my «مش دلوقتي»', () => (window.A.D.prog('bkC') || {}).in === 0, null, 15000);
+      assert(await p.evaluate((m) => !window.A.V.reviewSpoils(m, 'bkC'), mate), 'still a spoiler');
+      await goNews();
+      const c = await libCards(mate);
+      const tile = c.length ? c[0].tiles.find((t) => t.st === 2) : null;
+      assert(tile && !tile.lock && tile.t.includes('البطل يموت'), 'tile: ' + JSON.stringify(c));
+      // back in: locked again
+      await sql(`update public.docs set data = data - 'in', updated_at = now() where circle_id = $1 and col = 'prog' and id = $2`, [cid, 'bkC~' + me]);
+      await until(p, 'back in', () => (window.A.D.prog('bkC') || {}).in === undefined, null, 15000);
+      assert(await p.evaluate((m) => window.A.V.reviewSpoils(m, 'bkC'), mate), 'not locked again');
+      return 'open, then locked again';
+    });
+
     await step('B14-2: nothing in «الجديد ليك» from a rating (the news only)', async () => {
       const inbox = await p.evaluate(() => (window.A.V.inboxItems ? window.A.V.inboxItems() : []).map((x) => x.kind));
       assert(!inbox.some((k) => /lib|rate|shelf/.test(String(k))), 'inbox: ' + inbox);
@@ -377,26 +392,26 @@ const PICS = process.env.PICS || '';
     };
     const tabs = () => p.$$eval('.shelfpage .tabs .tab > span', (x) => x.map((e) => e.textContent.trim()));
 
-    await step('B14-4: a friend\'s shelf: tabs, the sheet\'s pill and «في الحلقة» say «اتقرا / بيتقرا / لبعدين»; mine keeps «قريته / عايز أقرأه»', async () => {
+    await step('B14-4: a friend\'s shelf: tabs, the sheet\'s pill and «في الحلقة» say «مقروء / حالي / مؤجّل»; mine keeps «قريته / عايز أقرأه»', async () => {
       const old = new Date(Date.now() - 2 * 864e5).toISOString();
       await shelfRow(mate, 'mtWant', { title: 'ساق البامبو', author: 'سعود السنعوسي', status: 'want', rating: 0, review: '', tags: [], pages: 390, at: old, updatedAt: old });
       await until(p, 'her want item', (u) => window.A.V.shelfItems(u).some((x) => x.id === 'mtWant'), mate, 15000);
       await goShelf({ uid: mate });
       const t = await tabs();
-      assert(t.includes('اتقرا') && t.includes('لبعدين') && !t.some((x) => /قريته|عايز|بقرأه/.test(x)), 'her tabs: ' + t);
+      assert(t.includes('مقروء') && t.includes('مؤجّل') && !t.some((x) => /قريته|عايز|بقرأه/.test(x)), 'her tabs: ' + t);
       // her read book's sheet: the pill
       await p.evaluate(() => window.A.V.actions['shelf-item']({ dataset: { id: 'mtShelf' } }));
       await p.waitForSelector('.sheet.sd-sheet .sd-st');
       const pill = (await p.textContent('.sheet.sd-sheet .sd-st')).trim();
-      assert(pill === 'اتقرا', 'pill: ' + pill);
+      assert(pill === 'مقروء', 'pill: ' + pill);
       await goShelf({});
       const mt = await tabs();
       assert(mt.includes('قريته') && mt.includes('عايز أقرأه'), 'my tabs: ' + mt);
-      // my book's sheet: her line under «في الحلقة» says «لبعدين»
+      // my book's sheet: her line under «في الحلقة» says «مؤجّل»
       await p.evaluate(() => window.A.V.actions['shelf-item']({ dataset: { id: 'myWant' } }));
       await p.waitForSelector('.sheet.sd-sheet .sd-others');
       const line = (await p.textContent(`.sheet.sd-sheet .sd-o[data-uid="${mate}"] small`)).trim();
-      assert(line === 'لبعدين', 'her line: ' + line);
+      assert(line === 'مؤجّل', 'her line: ' + line);
       const mine = (await p.textContent('.sheet.sd-sheet .sd-st')).trim();
       assert(mine === 'قريته', 'my pill: ' + mine);
       await closeSheets(p);
