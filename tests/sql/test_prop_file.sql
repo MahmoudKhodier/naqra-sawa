@@ -100,3 +100,63 @@ begin;
 select t.login('B');
 select t.throws($$select t.pfup('B', 'pb2', 'late.pdf', 1000)$$, '42501', 'B13-1: no upload into a decided suggestion''s folder');
 commit;
+
+-- ---------------------------------------------------------------------
+-- B13-2: «اقبله» publishes it: the book from that file, the suggester its adder, every member reads it
+-- ---------------------------------------------------------------------
+create or replace function t.pfdoc(p_uid text, p_prop text, p_file text) returns text language sql as $$
+  select format('{"by": "%s", "title": "%s", "votes": {}, "pages": 10, "file": {"parts": [{"id": "%s", "from": 1, "to": 10}], "size": [400, 600]}}',
+                t.v(p_uid), p_prop, t.pf(p_uid, p_prop, p_file))
+$$;
+create or replace function t.pfbook(p_id text, p_by text, p_prop text, p_part text) returns text language sql as $$
+  select format($q$insert into docs (circle_id, col, id, data) values (t.id('cPF'), 'books', '%s',
+                 '{"title": "%s", "addedBy": "%s", "proposal": "%s", "parts": [{"id": "%s", "from": 1, "to": 10}], "status": "planned", "wirds": []}')$q$,
+                p_id, p_prop, t.v(p_by), p_prop, p_part)
+$$;
+begin;
+select t.login('B');
+select t.lives($$select t.pfup('B', 'pb4', 'f.pdf', 1000)$$, 'B13-2: (setup) B uploads pb4''s file');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cPF'), 'proposals', 'pb4', t.pfdoc('B', 'pb4', 'f.pdf')::jsonb)$$, 'B13-2: (setup) B suggests pb4 with it');
+select t.lives($$select t.pfup('B', 'pb5', 'f.pdf', 1000)$$, 'B13-2: (setup) B uploads pb5''s file');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cPF'), 'proposals', 'pb5', t.pfdoc('B', 'pb5', 'f.pdf')::jsonb)$$, 'B13-2: (setup) B suggests pb5 with it');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cPF'), 'proposals', 'pb6', '{"by": "%s", "title": "pb6", "votes": {}}')$$, t.v('B')), 'B13-2: (setup) B suggests pb6, no file');
+commit;
+begin;
+select t.login('E');
+select t.lives(format($$insert into docs (circle_id, col, id, data) values (t.id('cPF'), 'proposals', 'pe2', '{"by": "%s", "title": "pe2", "votes": {}}')$$, t.v('E')), 'B13-2: (setup) E suggests pe2, no file');
+commit;
+begin;
+select t.login('D');
+select t.throws(t.pfbook('bkX', 'E', 'pb4', t.pf('B', 'pb4', 'f.pdf')), '42501', 'B13-2: an admin cannot name anyone but the suggester as the adder');
+select t.throws(t.pfbook('bkX', 'D', 'pb6', t.pf('B', 'pb5', 'f.pdf')), '42501', 'B13-2: a book cannot take another suggestion''s file');
+select t.throws(format($$insert into docs (circle_id, col, id, data) values (t.id('cPF'), 'books', 'bkX',
+                  '{"title": "x", "addedBy": "%s", "parts": [{"id": "%s"}], "wirds": []}')$$, t.v('D'), t.pf('B', 'pb5', 'f.pdf')),
+                '42501', 'B13-2: … nor a book naming no suggestion');
+select t.lives(t.pfbook('bk4', 'B', 'pb4', t.pf('B', 'pb4', 'f.pdf')), 'B13-2: «اقبله»: the admin writes the book from the file, the suggester its adder');
+select t.is((select data ->> 'chosen' from docs where circle_id = t.id('cPF') and col = 'proposals' and id = 'pb4'), 'bk4', 'B13-2: … the suggestion is chosen in the same write');
+select t.is((select data -> 'ok' ->> 'by' from docs where circle_id = t.id('cPF') and col = 'proposals' and id = 'pb4'), t.v('D'), 'B13-2: … and accepted, by the admin');
+select t.ok((select data -> 'ok' ->> 'at' from docs where circle_id = t.id('cPF') and col = 'proposals' and id = 'pb4') ~ '^\d{4}-\d\d-\d\dT', 'B13-2: … with its time');
+select t.throws(t.pfbook('bk4b', 'B', 'pb4', t.pf('B', 'pb4', 'f.pdf')), '42501', 'B13-2: once its book is there, no second book from it');
+commit;
+begin;
+select t.login('E');
+select t.is(t.pfsees(t.pf('B', 'pb4', 'f.pdf')), 1, 'B13-2: every member reads the published book''s file');
+select t.is(t.pfsees(t.pf('B', 'pb5', 'f.pdf')), 0, 'B13-2: … not a file still waiting');
+commit;
+begin; select t.login('D'); select t.lives(format($$select doc_merge(t.id('cPF'), 'proposals', 'pe2', '{"ok": {"by": "%s", "at": "x"}}')$$, t.v('D')), 'B13-2: (setup) the admin accepts pe2'); commit;
+begin;
+select t.login('E');
+select t.throws(t.pfbook('bkE', 'E', 'pe2', t.pf('B', 'pb5', 'f.pdf')), '42501', 'B13-2: a member with an accepted suggestion cannot publish someone else''s waiting file');
+commit;
+begin;
+select t.login('B');
+select t.lives($$select doc_merge(t.id('cPF'), 'books', 'bk4', '{"status": "reading", "wirds": [{"id": "w1", "due": "2026-12-20"}]}')$$, 'B13-2: the suggester plans the published book (its adder)');
+commit;
+-- an older admin app accepts without publishing (only `ok`): the suggester (or an admin) publishes it from the file
+begin; select t.login('D'); select t.lives(format($$select doc_merge(t.id('cPF'), 'proposals', 'pb5', '{"ok": {"by": "%s", "at": "x"}}')$$, t.v('D')), 'B13-2: (setup) an older admin app accepts pb5 only'); commit;
+begin;
+select t.login('B');
+select t.lives(t.pfbook('bk5', 'B', 'pb5', t.pf('B', 'pb5', 'f.pdf')), 'B13-2: the suggester publishes their accepted suggestion from its file');
+select t.is((select data ->> 'chosen' from docs where circle_id = t.id('cPF') and col = 'proposals' and id = 'pb5'), 'bk5', 'B13-2: … chosen with it');
+select t.is((select data -> 'ok' ->> 'at' from docs where circle_id = t.id('cPF') and col = 'proposals' and id = 'pb5'), 'x', 'B13-2: … its acceptance untouched');
+commit;

@@ -13,3 +13,6 @@
 .plist .pl-fi { display: inline-flex; vertical-align: -2px; margin-inline-end: 3px; color: var(--lapis); }
 .plist .pl-fi .ic { width: 13px; height: 13px; }
 .pl-acts .pl-file { color: var(--lapis); }
+
+/* B13-2: an accepted suggestion with a file whose book isn't made yet (an older app's «اقبله», a failed save) */
+.pl-acts .pl-pub { min-height: 44px; }

@@ -618,7 +618,10 @@
       ${list.length ? `<ul class="plist">${list.map((p) => {
         const mine = p.votes && p.votes[S.me];
         const n = votes(p);
-        const acts = p.ok
+        const acts = p.ok && V.propHasFile(p)
+          // B13-2: accepted, its book not made yet (an older app's «اقبله», or a save that failed): «نزّله للحلقة»
+          ? `<div class="pl-acts"><span class="pl-okt">${icon('check')}${L('اتقبل', 'Accepted', 'قُبل')}</span>${V.propUpOk(p) ? `<button type="button" class="btn sm pl-pub" data-act="prop-pub" data-id="${esc(p.id)}">${icon('books')}${L('نزّله للحلقة', 'Publish it', 'انشره للحلقة')}</button>` : ''}</div>`
+          : p.ok
           ? `<div class="pl-acts"><span class="pl-okt">${icon('check')}${L('اتقبل — مستني الملف', 'Accepted — waiting for the file', 'قُبل — بانتظار الملف')}</span>${V.propUpOk(p) ? `<button type="button" class="btn sm pl-up" data-act="prop-up" data-id="${esc(p.id)}">${icon('upload')}${L('ارفع الملف', 'Upload the file', 'ارفع الملف')}</button>` : ''}</div>`
           : admin ? `<div class="pl-acts"><button type="button" class="pill pl-ok" data-act="prop-ok" data-id="${esc(p.id)}">${icon('check')}${L('اقبله', 'Accept', 'اقبله')}</button><button type="button" class="pill pl-no" data-act="prop-no" data-id="${esc(p.id)}">${L('مش دلوقتي', 'Not now', 'ليس الآن')}</button>${/* B13-1: the admins open its file to decide */ V.propHasFile(p) ? `<button type="button" class="pill pl-file" data-act="prop-file" data-id="${esc(p.id)}">${icon('file')}${L('الملف', 'The file', 'الملف')}</button>` : ''}</div>` : '';
         return `<li class="${p.ok ? 'pl-acc' : ''}">${V.coverOf ? V.coverOf(p, 'xs') : V.genCover(p.title, p.author, 'xs')}<div class="pl-t"><b dir="auto">${esc(p.title)}</b><small>${p.author ? `<span dir="auto">${esc(p.author)}</span> • ` : ''}${p.pages ? `${V.propHasFile(p) ? `<span class="pl-fi" title="${L('الملف مرفوع', 'File uploaded', 'الملف مرفوع')}">${icon('file')}</span>` : ''}${L.count(+p.pages, 'page')} • ` : ''}${L('اقتراح', 'by')} ${esc(D.name(p.by))}</small>${p.note ? `<p dir="auto">${esc(p.note)}</p>` : ''}</div>
@@ -806,12 +809,51 @@
       if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
     }, 150);
   };
+  /* notes63 B13-2: a suggestion that came with its file becomes the circle's book at once, from that file and the
+     details read from it on the suggester's phone (`file`). Its suggester stays the adder and planner (the server lets
+     the owner and admins name them, docs_books_guard) and the server marks the suggestion accepted and chosen in the
+     same write. In «الجاي»: its planners start it and make its plan. */
+  V.propPublish = async (p) => {
+    const f = p.file;
+    const id = U.rid(10);
+    const last = f.parts[f.parts.length - 1] || {};
+    const doc = {
+      title: p.title, author: p.author || '', lang: f.lang || (U.isArabic(p.title) ? 'ar' : 'en'), pages: +p.pages || +last.to || 0, size: f.size,
+      parts: f.parts, bytes: +p.bytes || f.parts.reduce((n, x) => n + (+x.bytes || 0), 0), cover: p.cover || f.cover || null,
+      addedBy: p.by, addedAt: U.nowIso(), status: 'planned', wirds: [], fp: f.fp || '', proposal: p.id,
+    };
+    if (f.sizes) doc.sizes = f.sizes;
+    if (f.toc && f.toc.length) doc.toc = f.toc;
+    await D.set(`books/${id}`, doc);
+    // the server did both already; for a database without it
+    D.update(`proposals/${p.id}`, Object.assign({ chosen: id }, p.ok || !propAdmin() ? {} : { ok: { by: S.me, at: U.nowIso() } })).catch(() => {});
+    return id;
+  };
+  const pubToast = (p) => U.toast(L(`اتقبل ✓ — <bdi>«${esc(p.title)}»</bdi> نزل للحلقة`, `Accepted ✓ — “<bdi>${esc(p.title)}</bdi>” is now the circle's`, `قُبل ✓ — <bdi>«${esc(p.title)}»</bdi> نُشر للحلقة`));
+  V.actions['prop-pub'] = async (a) => {
+    const p = S.proposals.get(a.dataset.id);
+    if (!p || !p.ok || p.chosen || !V.propHasFile(p)) return;
+    if (!V.propUpOk(p)) return V.noRole();
+    a.disabled = true;
+    try {
+      await V.propPublish(p);
+      U.chime('ok');
+      pubToast(p);
+    } catch (e) {
+      a.disabled = false; // D.set said why
+    }
+  };
   V.actions['prop-ok'] = async (a) => {
     const p = S.proposals.get(a.dataset.id);
     if (!p || p.ok || p.chosen) return;
     if (!propAdmin()) return V.noRole();
     a.disabled = true;
     try {
+      if (V.propHasFile(p)) {
+        await V.propPublish(p);
+        U.chime('ok');
+        return pubToast(p);
+      }
       await D.update(`proposals/${p.id}`, { ok: { by: S.me, at: U.nowIso() } });
       U.chime('ok');
       U.toast(L(`اتقبل ✓ — <bdi>«${esc(p.title)}»</bdi> مستني الملف`, `Accepted ✓ — “<bdi>${esc(p.title)}</bdi>” is waiting for its file`, `قُبل ✓ — <bdi>«${esc(p.title)}»</bdi> بانتظار الملف`));

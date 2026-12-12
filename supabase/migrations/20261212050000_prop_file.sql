@@ -156,3 +156,116 @@ revoke all on function public.tg_docs_prop_file_guard() from public, anon, authe
 drop trigger if exists docs_prop_file_guard on public.docs;
 create trigger docs_prop_file_guard before insert or update on public.docs
   for each row execute function public.tg_docs_prop_file_guard();
+
+-- ---------------------------------------------------------------------
+-- B13-2: the decision publishes it
+-- ---------------------------------------------------------------------
+-- «اقبله» on a suggestion with a file writes the circle book at once, from that file, in its suggester's name: the
+-- suggester stays its adder and planner (B1-8b's intent). So the books guard (re-created whole from
+-- 20261105000100_books_guard.sql; only the INSERT branch changes) lets the owner or an admin add a book whose
+-- `addedBy` is the author of the live suggestion it names in `proposal`, while that suggestion has no book yet; anyone
+-- else still adds in their own name only.
+create or replace function public.tg_docs_books_guard()
+returns trigger language plpgsql set search_path = '' as $$
+declare
+  v_uid  text := (select auth.uid())::text;
+  v_by   text;
+  v_ok   boolean;
+  v_free constant text[] := array['title', 'author', 'lang', 'status', 'cover', 'toc', 'doneAt'];
+begin
+  if v_uid is null then return new; end if;                  -- service role, maintenance jobs
+  if new.col <> 'books' then return new; end if;
+
+  if tg_op = 'INSERT' or old.deleted then
+    -- a new book (or a removed id written again) is added in your own name; tombstones carry nothing and pass
+    if not new.deleted and new.data ? 'addedBy' and (new.data ->> 'addedBy') is distinct from v_uid then
+      -- notes63 B13-2: the owner or an admin publishing a suggestion names its suggester
+      if not (coalesce(public.member_role(new.circle_id) in ('owner', 'admin'), false)
+              and coalesce(new.data ->> 'proposal', '') <> ''
+              and exists (select 1 from public.docs p
+                           where p.circle_id = new.circle_id and p.col = 'proposals' and p.id = new.data ->> 'proposal'
+                             and not p.deleted and p.data ->> 'by' = new.data ->> 'addedBy'
+                             and not public.js_truthy(p.data -> 'chosen'))) then
+        raise exception 'you can only add a book in your own name' using errcode = '42501';
+      end if;
+    end if;
+    return new;
+  end if;
+
+  v_by := old.data ->> 'addedBy';
+  v_ok := (v_by is not null and v_by = v_uid) or coalesce(public.member_role(old.circle_id) in ('owner', 'admin'), false);
+
+  if new.deleted then
+    if v_ok then return new; end if;
+    raise exception 'only who added a book, or the circle owner or an admin, can remove it' using errcode = '42501';
+  end if;
+
+  if (new.data ->> 'addedBy') is distinct from v_by then
+    raise exception 'who added a book cannot change' using errcode = '42501';
+  end if;
+
+  if not v_ok and (new.data - v_free) is distinct from (old.data - v_free) then
+    raise exception 'only who added a book, or the circle owner or an admin, can change its plan or file' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+
+revoke all on function public.tg_docs_books_guard() from public, anon, authenticated;
+
+-- a circle book names a suggestion's file only when it is that suggestion's book (`proposal`), the file in its
+-- suggester's folder of it: so no other book (and no other suggestion's book) can publish a waiting file
+create or replace function public.tg_docs_book_prop_parts()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  v_prop text := coalesce(new.data ->> 'proposal', '');
+  v_by   text;
+  v_p    jsonb;
+  v_id   text;
+begin
+  if (select auth.uid()) is null then return new; end if;   -- service role, maintenance jobs
+  if new.col <> 'books' or new.deleted or jsonb_typeof(new.data -> 'parts') <> 'array' then return new; end if;
+  if tg_op = 'INSERT' and exists (select 1 from public.docs d where d.circle_id = new.circle_id and d.col = new.col and d.id = new.id) then
+    return new;                                              -- an upsert: the update that follows decides
+  end if;
+  if tg_op = 'UPDATE' and not old.deleted and (old.data -> 'parts') is not distinct from (new.data -> 'parts') then return new; end if;
+  for v_p in select * from jsonb_array_elements(new.data -> 'parts') loop
+    v_id := case when jsonb_typeof(v_p) = 'object' then v_p ->> 'id' end;
+    if coalesce(split_part(v_id, '/', 2), '') <> 'prop' and coalesce(split_part(v_id, '/', 1), '') <> 'prop' then continue; end if;
+    if v_by is null then
+      select p.data ->> 'by' into v_by from public.docs p
+       where p.circle_id = new.circle_id and p.col = 'proposals' and p.id = v_prop and not p.deleted;
+    end if;
+    if v_prop = '' or v_by is null or not public.prop_file_name_ok(new.circle_id, v_id, v_by, v_prop) then
+      raise exception 'a book takes a suggestion''s file only as that suggestion''s book' using errcode = '42501';
+    end if;
+  end loop;
+  return new;
+end $$;
+
+revoke all on function public.tg_docs_book_prop_parts() from public, anon, authenticated;
+
+drop trigger if exists docs_book_prop_parts on public.docs;
+create trigger docs_book_prop_parts before insert or update on public.docs
+  for each row execute function public.tg_docs_book_prop_parts();
+
+-- the suggestion is marked with its book in the same write (re-created whole from 20261212000000_members_guard.sql),
+-- and now also accepted (`ok = {by, at}`) when the owner or an admin published it without accepting it first: so
+-- «اقبله» is one write, and the suggester's «اتقبل» line (B1-9) has its time
+create or replace function public.tg_docs_book_publish_mark()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.col <> 'books' or new.deleted or coalesce(new.data ->> 'proposal', '') = '' then return null; end if;
+  if tg_op = 'UPDATE' and not old.deleted then return null; end if;
+  update public.docs
+     set data = data || jsonb_build_object('chosen', new.id)
+              || case when not public.js_truthy(data -> 'ok') and (select auth.uid()) is not null
+                           and coalesce(public.member_role(new.circle_id) in ('owner', 'admin'), false)
+                      then jsonb_build_object('ok', jsonb_build_object('by', (select auth.uid())::text,
+                                                    'at', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')))
+                      else '{}'::jsonb end
+   where circle_id = new.circle_id and col = 'proposals' and id = new.data ->> 'proposal' and not deleted
+     and not public.js_truthy(data -> 'chosen');
+  return null;
+end $$;
+
+revoke all on function public.tg_docs_book_publish_mark() from public, anon, authenticated;
