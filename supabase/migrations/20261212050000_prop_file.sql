@@ -204,6 +204,11 @@ begin
     raise exception 'who added a book cannot change' using errcode = '42501';
   end if;
 
+  -- the suggestion a book came from never changes (a book re-pointed at a waiting suggestion would open its file)
+  if (new.data ->> 'proposal') is distinct from (old.data ->> 'proposal') then
+    raise exception 'a book''s suggestion cannot change' using errcode = '42501';
+  end if;
+
   if not v_ok and (new.data - v_free) is distinct from (old.data - v_free) then
     raise exception 'only who added a book, or the circle owner or an admin, can change its plan or file' using errcode = '42501';
   end if;
@@ -213,12 +218,14 @@ end $$;
 revoke all on function public.tg_docs_books_guard() from public, anon, authenticated;
 
 -- a circle book names a suggestion's file only when it is that suggestion's book (`proposal`), the file in its
--- suggester's folder of it: so no other book (and no other suggestion's book) can publish a waiting file
+-- suggester's folder of it and one of the files the suggestion names: so no other book (and no other suggestion's
+-- book) can publish a waiting file. A live book changing its parts must already be that suggestion's chosen book.
 create or replace function public.tg_docs_book_prop_parts()
 returns trigger language plpgsql security definer set search_path = '' as $$
 declare
   v_prop text := coalesce(new.data ->> 'proposal', '');
   v_by   text;
+  v_pd   jsonb;
   v_p    jsonb;
   v_id   text;
 begin
@@ -231,11 +238,16 @@ begin
   for v_p in select * from jsonb_array_elements(new.data -> 'parts') loop
     v_id := case when jsonb_typeof(v_p) = 'object' then v_p ->> 'id' end;
     if coalesce(split_part(v_id, '/', 2), '') <> 'prop' and coalesce(split_part(v_id, '/', 1), '') <> 'prop' then continue; end if;
-    if v_by is null then
-      select p.data ->> 'by' into v_by from public.docs p
+    if v_pd is null then
+      select p.data into v_pd from public.docs p
        where p.circle_id = new.circle_id and p.col = 'proposals' and p.id = v_prop and not p.deleted;
+      v_by := v_pd ->> 'by';
     end if;
-    if v_prop = '' or v_by is null or not public.prop_file_name_ok(new.circle_id, v_id, v_by, v_prop) then
+    if v_prop = '' or v_by is null or not public.prop_file_name_ok(new.circle_id, v_id, v_by, v_prop)
+       or not public.prop_has_file(v_pd)
+       or not (v_pd -> 'file' -> 'parts') @> jsonb_build_array(jsonb_build_object('id', v_id))
+       or not exists (select 1 from storage.objects o where o.bucket_id = 'books' and o.name = v_id)
+       or (tg_op = 'UPDATE' and not old.deleted and (v_pd ->> 'chosen') is distinct from new.id) then
       raise exception 'a book takes a suggestion''s file only as that suggestion''s book' using errcode = '42501';
     end if;
   end loop;

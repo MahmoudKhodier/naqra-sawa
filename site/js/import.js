@@ -71,7 +71,8 @@
   };
   const monthOf = (d) => {
     const m = /(\d{4})[/-](\d{1,2})/.exec(String(d || ''));
-    return m ? `${m[1]}-${m[2].padStart(2, '0')}` : '';
+    if (!m) return /^\s*(\d{4})\s*$/.test(String(d || '')) ? String(d).trim() : '';
+    return `${m[1]}-${m[2].padStart(2, '0')}`;
   };
   const statusOf = (s) => {
     const v = String(s || '').trim().toLowerCase();

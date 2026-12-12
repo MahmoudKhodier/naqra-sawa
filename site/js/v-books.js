@@ -640,6 +640,7 @@
     // (`facts`) it goes up with the suggestion, to `prop/<me>/<suggestion id>/` in the books bucket (only I, the owner
     // and admins read it until a book is made from it)
     let file = null;
+    let reading = 0; // a PDF being read (its generation: ✕ or a second pick drops an older read)
     const canUp = !!S.assets && D.canWrite();
     const fileLine = (f) => (f.pages ? L.count(f.pages, 'page') : '') + (f.pages && f.bytes ? ' • ' : '') + (f.bytes ? L(`${L.num(Math.max(1, Math.round(f.bytes / 1048576)))} ميجا`, `${Math.max(1, Math.round(f.bytes / 1048576))} MB`, `${L.num(Math.max(1, Math.round(f.bytes / 1048576)))} ميغابايت`) : '');
     const pickWords = () => L('عندك الملف؟ اختاره (اختياري)', 'Have the file? Pick it (optional)', 'لديك الملف؟ اختره (اختياري)');
@@ -674,6 +675,7 @@
         body.addEventListener('click', (e) => {
           if (!e.target.closest('[data-pr-x]')) return;
           file = pre.pages ? { pages: +pre.pages || 0, bytes: +pre.bytes || 0 } : null;
+          reading = 0;
           const inp = body.querySelector('#pr-file');
           if (inp) inp.value = '';
           body.querySelector('.pr-file-t').textContent = file ? fileLine(file) : pickWords();
@@ -688,15 +690,20 @@
           if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) return U.toast(L('اختار ملف PDF', 'Please choose a PDF', 'اختر ملف PDF'), 'warn');
           t.textContent = L('بقرأ الملف…', 'Reading the file…', 'أقرأ الملف…');
           showErr('');
+          const gen = (reading = Date.now() + Math.random());
           try {
             const buf = await f.arrayBuffer();
             const pdf = await A.R.openPdf(new Uint8Array(buf.slice(0)));
             const facts = canUp ? await pdfFacts(pdf) : null;
+            if (reading !== gen) return pdf.destroy().catch(() => {});
+            reading = 0;
             file = Object.assign({ pages: pdf.numPages, bytes: f.size }, canUp ? { buf, facts } : {});
             pdf.destroy().catch(() => {});
             const ti = body.querySelector('#pr-title');
             if (!ti.value.trim()) ti.value = cleanFileName(f.name);
           } catch (x) {
+            if (reading !== gen) return;
+            reading = 0;
             // a file that can't be read can't become the book: it isn't sent
             file = pre.pages ? { pages: +pre.pages || 0, bytes: +pre.bytes || 0 } : null;
             e.target.value = '';
@@ -713,6 +720,7 @@
           const title = body.querySelector('#pr-title').value.trim();
           if (!title) return;
           if (A.B && A.B.coverBusy(body, 'pr-cover')) return U.toast(A.B.coverWaitMsg(), 'warn'); // B8-12
+          if (reading) return U.toast(L('استنى الملف يتقري الأول', 'Wait for the file to be read first', 'انتظر قراءة الملف أولًا'), 'warn');
           const cover = A.B ? A.B.coverValue(body, 'pr-cover') : '';
           const author = body.querySelector('#pr-author').value.trim();
           const note = body.querySelector('#pr-note').value.trim();
@@ -763,7 +771,7 @@
               : c === 'quota_or_state' ? L('مساحة الحلقة خلصت. شيل الملف وابعت الاقتراح من غيره.', 'The circle is out of storage. Remove the file and send the suggestion without it.', 'نفدت مساحة الحلقة. أزل الملف وأرسل الاقتراح دونه.')
                 : c === 'too_large' ? L('صفحة واحدة في الملف أكبر من ٢٠ ميجا. صغّر الملف وجرّب تاني.', 'A single page is over 20 MB. Compress the PDF and try again.', 'إحدى صفحات الملف أكبر من ٢٠ ميغابايت. صغّر حجم الملف وحاول مرة أخرى.')
                   : c === 'rate_limited' ? L('رفعنا كتير ورا بعض. استنى دقيقة وجرّب تاني.', 'Too many uploads at once. Wait a minute and try again.', 'عمليات رفع كثيرة متتالية. انتظر دقيقة وحاول مرة أخرى.')
-                    : c === 'split' ? L('مقدرتش أقسّم الملف ده. صغّره لأقل من ٢٠ ميجا أو شيله وابعت الاقتراح من غيره.', "Couldn't split this file. Compress it under 20 MB, or remove it and send the suggestion without it.", 'تعذّر تقسيم هذا الملف. صغّره إلى أقل من ٢٠ ميغابايت أو أزله وأرسل الاقتراح دونه.')
+                    : c === 'split' ? L('الملف كبير قوي. صغّره أو ابعت من غيره.', 'The file is too big. Compress it or send without it.', 'الملف كبير جدًا. صغّره أو أرسل دونه.')
                       : L('الرفع وقف. اتأكد من النت وجرّب تاني.', 'The upload stopped. Check your connection and try again.', 'توقّف الرفع. تأكد من اتصالك وحاول مرة أخرى.'));
             pg.hidden = true;
             form.hidden = false;

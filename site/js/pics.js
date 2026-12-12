@@ -1227,6 +1227,7 @@
       const r = await Pics.sweep();
       U.toast(r.n ? L(`اتمسح ${L.count(r.n, 'file')} (${mb(r.bytes)} ميجا)`, `Deleted ${r.n} files (${mb(r.bytes)} MB)`, `حُذف ${L.count(r.n, 'file')} (${mb(r.bytes)} ميغابايت)`) : L('مفيش ملفات زيادة ✓', 'No stray files ✓', 'لا توجد ملفات زائدة ✓'));
       Pics.usageFill(a.closest('.sh-body') || document);
+      if (V.bookFilesFill) V.bookFilesFill(a.closest('.sh-body') || document);
     } catch (e) {
       if (e && e.code === 'stale') U.toast(L('استنى الحلقة تتحدّث الأول (محتاج إنترنت)، وجرّب تاني.', 'Wait for the circle to update first (needs the internet), then try again.', 'انتظر حتى تتحدّث الحلقة أولًا (يحتاج إلى الإنترنت)، ثم حاول مرة أخرى.'), 'warn');
       else delFail(e);

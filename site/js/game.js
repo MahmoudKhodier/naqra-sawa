@@ -54,7 +54,7 @@
      when the book was added. A review whose day is before G.REVIEW_V2 keeps the old rule, so no XP already earned goes.
      `entries` = [[id, item]] of one member's stored shelf; the result maps each item that earns to the day it earns on.
      The same on every phone: it reads only the stored items. */
-  G.REVIEW_V2 = '2026-12-14'; // the day it ships (never earlier: XP shown before must not drop)
+  G.REVIEW_V2 = '2026-12-13'; // the day after it ships (2026-12-12; never earlier: XP shown before must not drop)
   G.REVIEW_DAY = 3;
   G.isReview = (it) => !!it && String(it.review || '').trim().length >= 20;
   G.reviewXp = (entries) => {

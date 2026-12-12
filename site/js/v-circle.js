@@ -81,7 +81,7 @@
   const newsF = { q: '', k: '', u: '', n: 20 };
   /* The kind filter: the note kinds as on the book's notes and in the notebook (V.kindChips: same names, order,
      counts), then the news' own two: portions (finished portions and books, plan changes, days off) and books. */
-  const newsKindOf = (x) => (x.kind === 'hls' ? 'hl' : x.kind === 'note' ? (x.n.kind ? V.kindOf(x.n) : 'hl') : x.kind === 'ink' ? 'ink' : x.kind === 'pics' ? 'pic' : x.kind === 'shelf' || x.kind === 'newbook' ? 'books' : x.kind === 'lib' ? 'lib' : 'wird');
+  const newsKindOf = (x) => (x.kind === 'hls' ? 'hl' : x.kind === 'note' ? (x.n.kind ? V.kindOf(x.n) : 'hl') : x.kind === 'ink' ? 'ink' : x.kind === 'pics' ? 'pic' : x.kind === 'newbook' ? 'books' : x.kind === 'lib' || x.kind === 'shelf' ? 'lib' : 'wird');
   const newsExtra = () => [['ink', V.kindLabel('ink')], ...(A.Pics ? [['pic', V.kindLabel('pic')]] : []), ['wird', L('الأوراد', 'Portions', 'الأوراد')], ['books', L('كتب', 'Books')], ['lib', L('المكتبة', 'Shelves', 'المكتبة')]];
   /* notes63 B14-2: one card per member and day when they rate a book (`rateAt`: its stars or words changed, written by
      V.saveShelfItem) or move one into «قريته» (`readAt`), their own shelf books and the circle's alike. Left to the
@@ -379,6 +379,7 @@
   function finRev(x) {
     const it = V.shelfItems ? V.shelfItems(x.u).find((y) => y.together === x.b.id && !y.virtual && (+y.rating > 0 || String(y.review || '').trim())) : null;
     if (!it) return '';
+    if (V.reviewSpoils && V.reviewSpoils(x.u, x.b.id)) return `<button type="button" class="ev-rev lib-rev locked" data-act="rev-go" data-b="${esc(x.b.id)}" aria-label="${L('آراء الحلقة', 'The circle’s reviews', 'آراء الحلقة')}">${icon('lock')}<span class="ev-rv-t">${L('مستنياك لما تخلّصه — من غير حرق 👀', 'Waiting for you to finish it — no spoilers 👀', 'بانتظارك حين تنهيه — بلا حرق 👀')}</span></button>`;
     const line = String(it.review || '').trim().split('\n')[0];
     return `<button type="button" class="ev-rev" data-act="rev-go" data-b="${esc(x.b.id)}" aria-label="${L('آراء الحلقة', 'The circle’s reviews', 'آراء الحلقة')}">${+it.rating > 0 ? V.stars(+it.rating) : ''}${line ? `<span class="ev-rv-t" dir="auto">${esc(line)}</span>` : ''}</button>`;
   }
@@ -451,6 +452,8 @@
         const stars = +e.it.rating > 0 ? V.stars(+e.it.rating) : '';
         if (libLock(x.u, e)) return `<button type="button" class="ev-rev lib-rev locked" data-act="rev-go" data-b="${esc(e.it.together)}" aria-label="${esc(L(`رأي في «${e.it.title}»`, `A review of “${e.it.title}”`, `رأي في «${e.it.title}»`))}">${icon('lock')}<span class="ev-rv-t">${L('مستنياك لما تخلّصه — من غير حرق 👀', 'Waiting for you to finish it — no spoilers 👀', 'بانتظارك حين تنهيه — بلا حرق 👀')}</span></button>`;
         const label = e.it.pv ? libTitle(e) : e.it.title;
+        if (!stars && !words) return '';
+        if (e.it.pv) return `<span class="ev-rev lib-rev" aria-label="${esc(label)}">${stars}</span>`;
         return e.circ
           ? `<button type="button" class="ev-rev lib-rev" data-act="rev-go" data-b="${esc(e.it.together)}" aria-label="${esc(label)}">${stars}${words ? `<span class="ev-rv-t" dir="auto">${esc(words)}</span>` : ''}</button>`
           : `<button type="button" class="ev-rev lib-rev" data-act="lib-open" data-u="${esc(x.u)}" data-id="${esc(e.id)}" aria-label="${esc(label)}">${stars}${words ? `<span class="ev-rv-t" dir="auto">${esc(words)}</span>` : ''}</button>`;
@@ -801,7 +804,7 @@
   /* The longer help of a row, behind its small «؟» (the row itself keeps one line). */
   const SET_HELP = {
     // the circle details' «نضّف الملفات القديمة» (pics.js): its long wording lives here (climb 52)
-    sweep: () => [L('نضّف الملفات القديمة', 'Clean up old files', 'نظّف الملفات القديمة'), L('بيمسح الملفات اللي ملهاش صورة ولا رسالة ولا اقتراح مستني في الحلقة، فيفضّي مكان.', 'Deletes the files no picture or message in the circle uses, to free up space.', 'يحذف الملفات التي لا تتبع صورة ولا رسالة في الحلقة، فيوفّر مساحة.')],
+    sweep: () => [L('نضّف الملفات القديمة', 'Clean up old files', 'نظّف الملفات القديمة'), L('بيمسح الملفات اللي مالهاش لازمة، فيفضّي مكان.', 'Deletes files nothing uses, to free up space.', 'يحذف الملفات التي لا حاجة لها، فيوفّر مساحة.')],
     hdon: () => [L('حط عناوين للفهرس', 'Add contents headings', 'إضافة عناوين للفهرس'), [L('ضيف عناوين من صفحة الكتاب لفهرس الحلقة.', "Add headings on the book page for the circle's contents.", 'أضف عناوين من صفحة الكتاب لفهرس الحلقة.'), L('عناوين صحابك بتظهر حتى لو قفلتها.', "Your friends' headings show even if you turn this off.", 'عناوين أصدقائك تظهر حتى لو أغلقته.')]],
     nospoil: () => [L('من غير حرق', 'No spoilers', 'بلا حرق'), L('ملاحظات الحلقة على صفحات لسه ماوصلتهاش بتستخبى لحد ما توصلها. تقدر تفتح واحدة بإيدك.', "The circle's notes on pages you haven't reached stay hidden until you get there. You can still open one yourself.", 'تختفي ملاحظات الحلقة على الصفحات التي لم تصلها بعد حتى تبلغها. ويمكنك فتح إحداها بنفسك.')],
     rdfull: () => [L('اخفي شريط الساعة', 'Hide the clock bar', 'أخفِ شريط الساعة'), L('وقت القراية بس. اسحب من فوق تشوف الساعة.', 'Only while reading. Swipe down from the top to see the clock.', 'أثناء القراءة فقط. اسحب من الأعلى لترى الساعة.')],

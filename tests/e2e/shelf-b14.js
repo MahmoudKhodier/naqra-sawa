@@ -329,6 +329,7 @@ const PICS = process.env.PICS || '';
     await step('B14-3: in the app: three reviews a day at most (the B14-2 one + two of four new; two +٥ XP pop-ups), older ones keep their XP', async () => {
       const today = await p.evaluate(() => window.A.U.today());
       await p.evaluate((d) => {
+        window.__rv0 = window.A.G.REVIEW_V2;
         window.A.G.REVIEW_V2 = d; // from today
         window.A.S.ver++;
       }, today);
@@ -363,7 +364,7 @@ const PICS = process.env.PICS || '';
         return [window.A.S.shelf.get(window.A.S.me).items[id].revAt, window.A.G.of(window.A.S.me).events.filter((e) => e.kind === 'review' && e.day === d).length];
       }, [id, today]);
       assert(r2[0] === at0 && r2[1] === 3, 'after an edit: ' + JSON.stringify(r2));
-      await p.evaluate(() => (window.A.G.REVIEW_V2 = '2026-12-14'));
+      await p.evaluate(() => (window.A.G.REVIEW_V2 = window.__rv0));
       return `${r.today} earning today, ${r.pops} pop-ups`;
     });
 

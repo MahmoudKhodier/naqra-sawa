@@ -152,6 +152,50 @@ begin;
 select t.login('B');
 select t.lives($$select doc_merge(t.id('cPF'), 'books', 'bk4', '{"status": "reading", "wirds": [{"id": "w1", "due": "2026-12-20"}]}')$$, 'B13-2: the suggester plans the published book (its adder)');
 commit;
+-- (council b1214) a book's adder cannot point their book at someone's waiting suggestion to open its file
+begin;
+select t.login('E');
+select t.lives($$select t.pfup('E', 'pe3', 'f.pdf', 1000)$$, 'B13-2: (setup) E uploads pe3''s file');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cPF'), 'proposals', 'pe3', t.pfdoc('E', 'pe3', 'f.pdf')::jsonb)$$, 'B13-2: (setup) E suggests pe3 with it');
+commit;
+begin;
+select t.login('B');
+select t.throws(format($$select doc_merge(t.id('cPF'), 'books', 'bk4', '{"proposal": "pe3", "parts": [{"id": "%s", "from": 1, "to": 10}]}')$$, t.pf('E', 'pe3', 'f.pdf')),
+                '42501', 'B13-2: the adder cannot re-point their book at a waiting suggestion and its file');
+select t.throws($$select doc_merge(t.id('cPF'), 'books', 'bk4', '{"proposal": "pe3"}')$$, '42501', 'B13-2: … nor change the suggestion a book came from');
+commit;
+begin;
+select t.login('D');
+select t.throws(format($$select doc_merge(t.id('cPF'), 'books', 'bk4', '{"proposal": "pe3", "parts": [{"id": "%s", "from": 1, "to": 10}]}')$$, t.pf('E', 'pe3', 'f.pdf')),
+                '42501', 'B13-2: … not even an admin');
+commit;
+begin;
+select t.login('E');
+select t.is(t.pfsees(t.pf('E', 'pe3', 'f.pdf')), 1, 'B13-2: (check) the suggester still reads their waiting file');
+commit;
+begin;
+select t.login('B');
+select t.is(t.pfsees(t.pf('E', 'pe3', 'f.pdf')), 0, 'B13-2: … and the others still don''t');
+commit;
+-- a book takes only a file its suggestion names, not another file left in the same folder
+begin;
+select t.login('B');
+select t.lives($$select t.pfup('B', 'pb12', 'a.pdf', 1000)$$, 'B13-2: (setup) B uploads pb12''s file');
+select t.lives($$select t.pfup('B', 'pb12', 'b.pdf', 1000)$$, 'B13-2: (setup) … and a second file into the same folder');
+select t.lives($$insert into docs (circle_id, col, id, data) values (t.id('cPF'), 'proposals', 'pb12', t.pfdoc('B', 'pb12', 'a.pdf')::jsonb)$$, 'B13-2: (setup) B suggests pb12 naming a.pdf');
+commit;
+begin;
+select t.login('D');
+select t.throws(t.pfbook('bk12', 'B', 'pb12', t.pf('B', 'pb12', 'b.pdf')), '42501', 'B13-2: the book cannot take a file its suggestion does not name');
+commit;
+-- … nor a file that is gone (deleted while the suggestion stayed)
+delete from storage.objects where bucket_id = 'books' and name = t.pf('B', 'pb12', 'a.pdf');
+begin;
+select t.login('D');
+select t.throws(t.pfbook('bk12', 'B', 'pb12', t.pf('B', 'pb12', 'a.pdf')), '42501', 'B13-2: … nor a file that is no longer there');
+commit;
+delete from storage.objects where bucket_id = 'books' and name like t.v('cPF') || '/prop/%' and (name like '%/pb12/%' or name like '%/pe3/%');
+update docs set deleted = true where circle_id = t.id('cPF') and col = 'proposals' and id in ('pb12', 'pe3');
 -- an older admin app accepts without publishing (only `ok`): the suggester (or an admin) publishes it from the file
 begin; select t.login('D'); select t.lives(format($$select doc_merge(t.id('cPF'), 'proposals', 'pb5', '{"ok": {"by": "%s", "at": "x"}}')$$, t.v('D')), 'B13-2: (setup) an older admin app accepts pb5 only'); commit;
 begin;

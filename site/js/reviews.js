@@ -54,6 +54,8 @@
   const row = (x) => {
     const name = x.u === S.me ? L('إنت', 'You', 'أنت') : D.name(x.u);
     const words = String(x.it.review || '').trim();
+    if (x.u !== S.me && V.reviewSpoils(x.u, x.it.together)) return `<div class="bpr-row locked" data-u="${esc(x.u)}"><span class="bpr-open">${D.avatar(x.u, 'sm')}
+        <span class="bpr-b"><span class="bpr-top"><b>${esc(name)}</b>${+x.it.rating > 0 ? V.stars(+x.it.rating) : ''}</span>${words ? `<span class="bpr-t">${icon('lock')} ${L('الرأي مستنيك لما تخلّص الكتاب — من غير حرق', 'This review waits until you finish — no spoilers', 'الرأي بانتظارك حين تنهي الكتاب — بلا حرق')}</span>` : ''}</span></span></div>`;
     return `<div class="bpr-row${x.u === S.me ? ' me' : ''}" data-u="${esc(x.u)}">
       <button type="button" class="bpr-open" data-act="rev-open" data-u="${esc(x.u)}" data-id="${esc(x.it.id)}">${D.avatar(x.u, 'sm')}
         <span class="bpr-b"><span class="bpr-top"><b>${esc(name)}</b>${+x.it.rating > 0 ? V.stars(+x.it.rating) : ''}</span>${words ? `<span class="bpr-t" dir="auto">${esc(words)}</span>` : ''}</span></button>

@@ -154,7 +154,7 @@
   const done = (a) =>
     answer(a, 'yes').then(
       // B12-12b: no gendered «طلبه»; shorter
-      () => U.toast(`${icon('check')}<span>${L(`اتبعت الرد لـ${bdi(D.name(a.by))} ✓`, `${bdi(D.name(a.by))} will see it was granted`, `أُرسل الرد إلى ${bdi(D.name(a.by))} ✓`)}</span>`),
+      () => U.toast(`${icon('check')}<span>${L(`اتبعت الرد لـ${bdi(D.name(a.by))}`, `Reply sent to ${bdi(D.name(a.by))}`, `أُرسل الرد إلى ${bdi(D.name(a.by))}`)}</span>`),
       (e) => D.notSaved(e),
     );
   Ak.yes = (a) => {
