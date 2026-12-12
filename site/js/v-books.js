@@ -1685,6 +1685,7 @@
   });
   V.after.push((root) => {
     for (const m of root.querySelectorAll('.msgs')) {
+      if (m.id.startsWith('dmm-')) continue; // a private thread places itself (dm.js: at its «جديد» line)
       const st = m.id.startsWith('msgs-') && TH.get(m.id.slice(5));
       // held for the first refresh: shown at its bottom meanwhile (no «جديد» line yet, nothing read), placed (at the
       // end or the line) when it lands
@@ -2968,7 +2969,7 @@
             const n = ++pickN;
             pickedFor = { t: fold(b.title), a: fold(b.author) };
             picked = A.BI.clean(Object.assign({}, b, { url: b.url || (b.wk ? 'https://openlibrary.org' + b.wk : '') }));
-            if (!b.desc && b.wk) A.BI.fromResult(b).then((i) => n === pickN && (picked = i)).catch(() => {});
+            if (!b.desc && b.wk) A.BI.fromResult(b).then((i) => n === pickN && (picked = A.BI.clean(i))).catch(() => {});
           });
       } catch (e) {
         console.warn(e);

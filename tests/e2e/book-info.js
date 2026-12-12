@@ -357,6 +357,33 @@ async function stubHosts(context) {
       }
     });
 
+    await step('notes64 r5: a pick with facts but no description keeps the description written by hand, takes the facts', async () => {
+      const before = await infoOf('bkOld');
+      assert(before && before.desc, 'no description saved: ' + JSON.stringify(before));
+      const facts = (route) => json(route, { items: [{ id: 'facts', volumeInfo: { title: 'كتاب قديم بس سنة', publisher: 'دار التجربة', publishedDate: '1999' } }] });
+      await a.context().route('https://www.googleapis.com/books/v1/**', facts);
+      try {
+        await a.click('.bi-sheet .bi-find');
+        await a.waitForSelector('.bi-sheet .bi-list .bi-m', { timeout: 10000 });
+        const rows = await a.$$eval('.bi-sheet .bi-m', (xs) => xs.map((x) => x.querySelector('.bi-m-src').textContent + '|' + x.querySelector('b').textContent));
+        const g = rows.findIndex((r) => r === 'Google Books|كتاب قديم بس سنة');
+        assert(g >= 0, 'rows: ' + rows.join(' / '));
+        await a.click(`.bi-sheet .bi-use[data-i="${g}"]`);
+        let now = null;
+        for (let k = 0; k < 50; k++) {
+          now = await infoOf('bkOld');
+          if (now && now.publisher === 'دار التجربة') break;
+          await T(100);
+        }
+        assert(now && now.publisher === 'دار التجربة' && now.year === '1999', 'the facts were not taken: ' + JSON.stringify(now));
+        assert(now.desc === before.desc, 'the description was lost: ' + JSON.stringify(now));
+        await a.waitForSelector('.bi-sheet .bi-view .bi-desc');
+        return 'kept';
+      } finally {
+        await a.context().unroute('https://www.googleapis.com/books/v1/**', facts);
+      }
+    });
+
     await step('«شيل المعلومات» clears it (A), offline «دوّر تاني» says so and keeps what is saved', async () => {
       await a.click('.bi-sheet .bi-clear');
       await a.click('.sheet [data-yes]');

@@ -705,6 +705,38 @@ async function pic(p, name) {
       return real.slice(0, 8);
     });
 
+    await step('19. r5: a thread first opened with a long backlog of new ones opens at its «جديد» line, not at the end, nothing read', async () => {
+      // سارة ↔ هدى (منى is near the 30-a-minute cap by now)
+      const r0 = await env.fake.sql('select id from public.dm_threads where (user_a = $1 and user_b = $2) or (user_a = $2 and user_b = $1)', [ids['سارة'], ids['هدى']]);
+      const t3 = r0[0] && r0[0].id;
+      assert(t3, 'no thread between سارة and هدى');
+      const allRead = () => until(async () => {
+        const r = await env.fake.sql('select s.seen_seq, (select max(seq) from public.dm_messages where thread_id = $1) mx from public.dm_state s where s.thread_id = $1 and s.user_id = $2', [t3, ids['هدى']]);
+        return { ok: r[0] && +r[0].seen_seq === +r[0].mx, r };
+      }, 'all read before the backlog');
+      await closeSheets(c);
+      await c.evaluate((u) => { window.A.DM._t.T.clear(); window.A.DM._t.M.clear(); return window.A.DM.start(u); }, ids['سارة']);
+      await c.waitForSelector('.dm-chat .msgs', { timeout: 8000 });
+      await T(600);
+      await c.evaluate(() => { const m = document.querySelector('.dm-chat .msgs'); m.scrollTop = m.scrollHeight; m.dispatchEvent(new Event('scroll')); });
+      await allRead();
+      await closeSheets(c);
+      await c.evaluate(() => window.A.V.go('circle', { seg: 'chat', dm: 'list' }));
+      for (let i = 1; i <= 12; i++) await b.evaluate(([t, i]) => window.A.P.dm.send(t, 'متراكمة ' + i + '\nسطر تاني\nوسطر تالت\nورابع\nوخامس'), [t3, i]);
+      await c.evaluate((u) => { window.A.DM._t.T.clear(); window.A.DM._t.M.clear(); return window.A.DM.start(u); }, ids['سارة']);
+      await c.waitForFunction(() => [...document.querySelectorAll('.dm-thread .msg p')].some((p) => /متراكمة 12/.test(p.textContent)), null, { timeout: 10000 });
+      await c.waitForSelector('.dm-thread .new-line', { timeout: 8000 });
+      await T(900);
+      const r = await c.evaluate(() => {
+        const m = document.querySelector('.dm-chat .msgs'), nl = m.querySelector('.new-line');
+        const a = m.getBoundingClientRect(), b = nl.getBoundingClientRect();
+        return { inView: b.top >= a.top - 2 && b.bottom <= a.bottom + 2, end: m.scrollTop + m.clientHeight >= m.scrollHeight - 30, unread: window.A.DM.unread() };
+      });
+      assert(r.inView && !r.end, 'not at the «جديد» line: ' + JSON.stringify(r));
+      assert(r.unread >= 12, 'read before scrolling: ' + JSON.stringify(r));
+      await pic(c, '19-backlog');
+    });
+
     await step('13. No page errors', async () => {
       // (11h and 11i abort requests on purpose: those failures are the test's own)
       const errs = [a, b, c].flatMap((p) => p.__errors.filter((e) => !/favicon|404 \(Not Found\)|Failed to load resource/.test(e) && !/^requestfailed: POST \S+\/rest\/v1\/(rpc\/dm_send|__query) — net::ERR_FAILED$/.test(e)));

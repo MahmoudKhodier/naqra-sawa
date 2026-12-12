@@ -607,9 +607,17 @@
       if (s && s.size > [...keep].filter((j) => list[j].n === list[k].n).length) keep.add(k);
     }
     // in pick order, so the k-th «@name» in the words goes to the k-th pick of that name (V.mjText)
-    return list.filter((_, k) => keep.has(k)).map((x) => ({ u: x.u, n: x.n })).slice(0, 10);
+    return list
+      .filter((_, k) => keep.has(k))
+      .filter((x, k, a) => a.findIndex((y) => y.u === x.u) === k) // one entry per member (the server refuses a double)
+      .map((x) => ({ u: x.u, n: x.n }))
+      .slice(0, 10);
   };
-  V.mjMenBack = (key, men) => men && men.length && MEN.set(key, [...men, ...(MEN.get(key) || [])]);
+  V.mjMenBack = (key, men) => {
+    if (!men || !men.length) return;
+    const cur = MEN.get(key) || []; // picked again while it was sending: that later pick stays, the old one goes
+    MEN.set(key, [...men.filter((x) => !cur.some((y) => y.u === x.u)), ...cur]);
+  };
   const menList = (m) => (Array.isArray(m && m.men) ? m.men.filter((x) => x && typeof x.u === 'string' && typeof x.n === 'string' && x.n) : []);
   // a message that mentions me (sent by someone else) and still does: an edit that took «@me» out of the words drops
   // its «منشن من …» line (as the drawn mention goes)

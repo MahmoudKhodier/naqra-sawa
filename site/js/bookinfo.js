@@ -268,6 +268,8 @@
                 );
                 return again();
               }
+              // r5: a pick with facts but no description keeps the description saved before (one written by hand)
+              if (had && !info.desc && b0.info.desc) info.desc = b0.info.desc;
               await BI.save(id, info);
               U.toast(`${icon('check')} ${L('اتحفظ', 'Saved', 'حُفظ')}`);
               if (!api.closed) go('info');

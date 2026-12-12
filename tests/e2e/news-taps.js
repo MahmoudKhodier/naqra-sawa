@@ -118,7 +118,7 @@ const ago = (h) => new Date(Date.now() - h * 36e5).toISOString();
       await shelfRow(mate, 'sh1', { title: 'الكتاب الوحيد', author: 'أ', status: 'read', at: ago(50), updatedAt: ago(50), tags: [] });
       await shelfRow(mate, 'sh2', { title: 'كتاب اتنين أ', author: 'ب', status: 'read', at: ago(60), updatedAt: ago(60), tags: [] });
       await shelfRow(mate, 'sh3', { title: 'كتاب اتنين ب', author: 'ج', status: 'read', at: ago(60), updatedAt: ago(60), tags: [] });
-      await shelfRow(mate, 'rt1', { title: 'كتاب متقيّم', author: 'د', status: 'read', rating: 4, at: ago(400), rateAt: ago(20), updatedAt: ago(20), tags: [] });
+      await shelfRow(mate, 'rt1', { title: 'كتاب متقيّم', author: 'د', status: 'read', rating: 4, at: ago(400), rateAt: ago(36), updatedAt: ago(36), tags: [] }); // a day+ from the book read alone: its own card at any hour
       await shelfRow(mate, 'pv1', { title: 'سر', author: 'س', status: 'read', pv: 1, at: ago(10), readAt: ago(10), updatedAt: ago(10), tags: [] });
       // days off: the circle's, a book's, a gone book's
       await doc('offs', 'of1', { by: me, at: ago(5), add: true, date: day(3) });
