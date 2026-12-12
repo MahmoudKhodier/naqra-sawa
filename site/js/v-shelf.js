@@ -681,6 +681,7 @@
       ...extra.filter((x) => x.add),
       { ic: 'download', t: L('استورد من Goodreads', 'Import from Goodreads'), fn: () => V.importShelf() },
       { ic: 'layers', t: L('رفوفي', 'My shelves', 'رفوفي'), fn: () => V.manageLists(), cls: 'mi-gap' },
+      { ic: 'share', t: L('صدّر مكتبتي', 'Export my shelf', 'صدّر مكتبتي'), fn: () => V.shelfExport() }, // B14-6
       ...extra.filter((x) => !x.add),
     ]);
   };
@@ -1160,6 +1161,79 @@
           reads.push({ finished: it.finished || '' });
           // B9-7: closes once saved (offline, the month picked stays)
           if (await V.sheetSave(body.querySelector('#rr-f .btn'), api, () => V.saveShelfItem(it.id, { status: 'read', finished: m2, reads }))) U.toast(readTimes(reads.length + 1));
+        }),
+    });
+  };
+
+  /* notes63 B14-6: my shelf out of the app, from «مكتبتي»'s ⋯: a CSV in Goodreads' export columns (Goodreads and
+     StoryGraph import it; so does our own import, Imp.readExport: the round trip doubles nothing), or a plain text
+     list by status. Every book the shelf shows (the circle's finished and read-now ones too). Saved with V.download
+     (the APK's share sheet). */
+  const GR_SHELF = { read: 'read', reading: 'currently-reading', want: 'to-read', dnf: 'did-not-finish' };
+  const csvCell = (v) => {
+    const s = String(v == null ? '' : v);
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const grDate = (f) => (/^\d{4}-\d{2}-\d{2}$/.test(f) ? f.replace(/-/g, '/') : /^\d{4}-\d{2}$/.test(f) ? `${f.replace('-', '/')}/01` : /^\d{4}$/.test(f) ? f : '');
+  // Goodreads keeps a review as HTML: the words escaped, a line break as <br/> (Imp.readExport reads it back so)
+  const grReview = (t) => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r?\n/g, '<br/>');
+  V.shelfCsv = (items) => {
+    const head = ['Book Id', 'Title', 'Author', 'ISBN', 'ISBN13', 'My Rating', 'Number of Pages', 'Date Read', 'Date Added', 'Bookshelves', 'Exclusive Shelf', 'My Review', 'Read Count'];
+    const rows = items.map((it) => {
+      const isbn = String(it.isbn || '').replace(/[^0-9Xx]/g, '');
+      return [
+        it.grId || '', it.title || '', it.author || '',
+        isbn.length === 10 ? `="${isbn}"` : '', isbn.length === 13 ? `="${isbn}"` : '',
+        +it.rating || 0, +it.pages || '', it.status === 'read' && finOk(it.finished) ? grDate(String(it.finished)) : '',
+        it.at ? grDate(U.isoKey(it.at) || '') : '', (it.lists || []).join(', '), GR_SHELF[it.status] || 'read', grReview(it.review), readsOf(it),
+      ].map(csvCell).join(',');
+    });
+    return '\ufeff' + [head.join(','), ...rows].join('\r\n') + '\r\n';
+  };
+  V.shelfText = (items) => {
+    const out = [`${L('مكتبتي', 'My shelf')} — ${D.name(S.me)} — ${L.day(U.today())}`, ''];
+    for (const st of Object.keys(STATUS)) {
+      const xs = items.filter((x) => x.status === st).sort((a, b) => String((finOk(b.finished) && b.finished) || b.at || '').localeCompare(String((finOk(a.finished) && a.finished) || a.at || '')));
+      if (!xs.length) continue;
+      out.push(`━━ ${L(...STATUS[st])} (${L.num(xs.length)}) ━━`);
+      for (const x of xs) {
+        const when = st === 'read' && finOk(x.finished) ? (x.finished.length === 4 ? L.num(+x.finished, { useGrouping: false }) : L.monthYear(String(x.finished).slice(0, 7))) : '';
+        out.push(`• ${[x.title, x.author].filter(Boolean).join(' — ')}${+x.rating > 0 ? ' ' + '★'.repeat(+x.rating) : ''}${when ? ` (${when})` : ''}`);
+      }
+      out.push('');
+    }
+    out.push(L('— من «نقرأ سوا»', '— from Read Together', '— من «نقرأ سوا»'));
+    return out.join('\n');
+  };
+  V.shelfExport = () => {
+    let fmt = 'csv';
+    const native = !!(A.P && A.P.native);
+    const opt = (k, ic, t, d) => `<button type="button" class="ex-fmt${fmt === k ? ' on' : ''}" data-fmt="${k}" role="radio" aria-checked="${fmt === k}">${icon(ic)}<b>${t}</b><small>${d}</small></button>`;
+    const html = () => `<div class="ex shx"><div class="ex-fmts" role="radiogroup">${opt('csv', 'file', L('ملف Goodreads', 'Goodreads file', 'ملف Goodreads'), 'CSV')}${opt('text', 'note', L('قايمة نص', 'Text list', 'قائمة نصية'), L('لواتساب أو Notion', 'For WhatsApp or Notion', 'لواتساب أو Notion'))}</div>
+      <div class="row-btns ex-go foot"><button type="button" class="btn" data-run>${icon(native ? 'share' : 'download')}${native ? L('ابعت', 'Send', 'أرسل') : L('نزّل', 'Download', 'نزّل')}</button></div></div>`;
+    V.sheet({
+      title: L('صدّر مكتبتي', 'Export my shelf', 'صدّر مكتبتي'),
+      cls: 'ex-sheet',
+      html: html(),
+      onMount: (el, api) =>
+        el.addEventListener('click', async (e) => {
+          const f = e.target.closest('[data-fmt]');
+          if (f) {
+            fmt = f.dataset.fmt;
+            V.patch(el, html());
+            return;
+          }
+          if (!e.target.closest('[data-run]')) return;
+          const items = V.shelfItems(S.me);
+          const day = U.today();
+          const name = `${L('مكتبتي', 'my-shelf', 'مكتبتي')} — ${day}`;
+          const blob = fmt === 'csv' ? new Blob([V.shelfCsv(items)], { type: 'text/csv;charset=utf-8' }) : new Blob([V.shelfText(items)], { type: 'text/plain;charset=utf-8' });
+          const filename = `${name}.${fmt === 'csv' ? 'csv' : 'txt'}`;
+          V.lastExport = { blob, filename }; // for the tests
+          if (await V.download(blob, filename)) {
+            api.close();
+            U.toast(`✓ ${L('الملف جاهز', 'The file is ready', 'الملف جاهز')}`);
+          }
         }),
     });
   };

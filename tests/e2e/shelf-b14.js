@@ -423,6 +423,64 @@ const PICS = process.env.PICS || '';
       return `${all.length} → 1 → ${all.length}`;
     });
 
+    // ---------- B14-6: export my shelf ----------
+    await step('B14-6: «صدّر مكتبتي» from the ⋯: a Goodreads CSV that our import reads back as the same shelf (nothing new), and a text list', async () => {
+      const old = new Date(Date.now() - 9 * 864e5).toISOString();
+      await shelfRow(me, 'myDnf', { title: 'الحرافيش, الجزء الأول', author: 'نجيب محفوظ', status: 'dnf', rating: 2, review: 'قال "طويلة" <جدًا>،\nوبعدين & سبتها', tags: [], lists: ['كلاسيكيات'], pages: 560, isbn: '9789770900000', at: old, updatedAt: old });
+      await until(p, 'my dnf item', () => window.A.V.shelfItems(window.A.S.me).some((x) => x.id === 'myDnf'), null, 15000);
+      await goShelf({});
+      await p.$eval('[data-act="shelf-more"]', (e) => e.click());
+      await p.waitForSelector('.menu .mi');
+      const mi = await p.$$('.menu .mi');
+      let hit = null;
+      for (const m of mi) if ((await m.textContent()).includes('صدّر مكتبتي')) hit = m;
+      assert(hit, 'no «صدّر مكتبتي» in the ⋯');
+      await hit.evaluate((e) => e.click());
+      await p.waitForSelector('.sheet .ex.shx');
+      await T(400);
+      await p.evaluate(() => (window.A.V.lastExport = null));
+      await p.$eval('.ex.shx [data-run]', (e) => e.click());
+      await until(p, 'the csv', () => window.A.V.lastExport && /\.csv$/.test(window.A.V.lastExport.filename), null, 10000);
+      const r = await p.evaluate(async () => {
+        const { V, S, Imp } = window.A;
+        const csv = await V.lastExport.blob.text();
+        const mine = V.shelfItems(S.me);
+        const back = Imp.readExport(csv);
+        const plan = Imp.plan(back.items);
+        const diff = [];
+        // «سبته» goes out as Goodreads' `did-not-finish`, which the import leaves out on purpose (and says so)
+        const dnf = mine.filter((x) => x.status === 'dnf');
+        for (const x of mine.filter((x) => x.status !== 'dnf')) {
+          const y = back.items.find((z) => Imp.key(z.title, z.author) === Imp.key(x.title, x.author));
+          if (!y) { diff.push('missing ' + x.title); continue; }
+          const fm = /^\d{4}-\d{2}/.test(String(x.finished || '')) && x.status === 'read' ? String(x.finished).slice(0, 7) : '';
+          for (const [k, a, b] of [['status', x.status, y.status], ['rating', +x.rating || 0, y.rating], ['review', String(x.review || '').trim(), y.review], ['finished', fm, y.finished], ['lists', (x.lists || []).join('|'), (y.lists || []).join('|')], ['pages', +x.pages || 0, y.pages]])
+            if (a !== b) diff.push(`${x.title} ${k}: ${JSON.stringify(a)} ≠ ${JSON.stringify(b)}`);
+        }
+        // the import's own rule (B7-1): a circle book I read now ('rd-') is not on my shelf yet, so it is the one "new" book
+        const add = plan.add.filter((z) => !mine.some((x) => String(x.id).startsWith('rd-') && Imp.key(x.title, x.author) === Imp.key(z.title, z.author))).length;
+        const row = Imp.parseCsv(csv).find((c) => /الحرافيش/.test(c[1])) || [];
+        return { n: mine.length - dnf.length, back: back.items.length, nDnf: dnf.length, left: back.otherShelves['did-not-finish'] || 0, add, rd: plan.add.length - add, fill: plan.fill.map((f) => Object.keys(f.patch).join('+')), diff, head: csv.split('\r\n')[0], dnf: [row[1], row[4], row[10]].join('|') };
+      });
+      // nothing new but that, and only a missing cover filled (from the ISBN)
+      assert(r.n === r.back && r.nDnf === 1 && r.left === 1 && !r.diff.length && r.add === 0 && r.fill.every((f) => f === 'cover'), JSON.stringify(r));
+      assert(/^﻿?Book Id,Title,Author,ISBN,ISBN13,My Rating/.test(r.head) && r.dnf === 'الحرافيش, الجزء الأول|="9789770900000"|did-not-finish', 'head/dnf row: ' + r.head + ' ' + r.dnf);
+      // the sheet closed once the file was saved; the text list
+      await until(p, 'the sheet closes once saved', () => !document.querySelector('.sheet .ex.shx'), null, 8000);
+      await p.evaluate(() => window.A.V.shelfExport());
+      await p.waitForSelector('.sheet .ex.shx');
+      await T(400);
+      await p.$eval('.ex.shx [data-fmt="text"]', (e) => e.click());
+      await T(200);
+      await p.evaluate(() => (window.A.V.lastExport = null));
+      await p.$eval('.ex.shx [data-run]', (e) => e.click());
+      await until(p, 'the text', () => window.A.V.lastExport && /\.txt$/.test(window.A.V.lastExport.filename), null, 10000);
+      const t = await lastText();
+      assert(/━━ قريته \(/.test(t) && /━━ سبته \(/.test(t) && t.includes('• ساق البامبو — سعود السنعوسي ★★★★') && t.includes('• الحرافيش, الجزء الأول — نجيب محفوظ ★★'), 'text:\n' + t.slice(0, 500));
+      await closeSheets(p);
+      return `${r.n} books out and back, fill: ${r.fill.join(' ') || 'none'}`;
+    });
+
     await step('No page errors', async () => {
       const errs = (p.__errors || []).filter((e) => !/favicon|fonts\.g|404 \(Not Found\)/.test(e));
       assert(!errs.length, errs.slice(0, 3).join('\n'));
