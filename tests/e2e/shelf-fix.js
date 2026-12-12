@@ -423,7 +423,7 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await p.evaluate(() => window.A.V.actions['my-menu']({ dataset: { b: 'my-b7' } }));
       await T(300);
       const menu = await p.evaluate(() => [...document.querySelectorAll('.sheet .mi')].map((x) => x.textContent.trim()));
-      assert(menu.length && !menu.some((x) => /رفّي/.test(x)), 'menu: ' + menu.join('|'));
+      assert(menu.length && !menu.some((x) => /^حطه/.test(x)), 'menu: ' + menu.join('|'));
       // B12-7: instead, where my copy is; a tap opens it
       assert(menu.includes('عندك في «قريته»'), 'menu: ' + menu.join('|'));
       await p.click('.sheet .mi.my-has');
@@ -1125,7 +1125,7 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(p);
       return heads.join(' | ');
     });
-    await step('B9-11: a private book I finished that is on my shelf only as «عايز أقرأه» still offers «حطه على رفّي»; it moves that copy to «قريته»', async () => {
+    await step('B9-11: a private book I finished that is on my shelf only as «عايز أقرأه» still offers «حطه في «قريته»» (B12-11); it moves that copy to «قريته»', async () => {
       await p.evaluate(async () => {
         const { D, U, S } = window.A;
         const t = new Date().toISOString();
@@ -1138,17 +1138,20 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await p.evaluate(() => window.A.V.actions['my-menu']({ dataset: { b: 'my-b9' } }));
       await T(300);
       const menu = await p.evaluate(() => [...document.querySelectorAll('.sheet .mi')].map((x) => x.textContent.trim()));
-      assert(menu.some((x) => /رفّي/.test(x)), 'menu: ' + menu.join('|'));
+      assert(menu.includes('حطه في «قريته»'), 'menu: ' + menu.join('|'));
       await H.shot(p, 'b9-11-menu');
       await closeSheets(p);
       await p.evaluate(() => window.A.V.shelvePrivate('my-b9'));
       await p.waitForSelector('.sheet [data-save]');
+      // B12-11: the title asks; one line with the lock says what the circle sees
+      const sh = await p.evaluate(() => ({ t: document.querySelector('.sheet.shelve-my .sh-head b').textContent, ps: [...document.querySelectorAll('.sheet.shelve-my .celeb > p')].map((x) => x.textContent.trim()) }));
+      assert(sh.t === 'حطه في «قريته»' && sh.ps.join('|') === 'الحلقة هتشوف اسمه وتقييمك بس، والملف ليك لوحدك', JSON.stringify(sh));
       await p.click('.sheet [data-save]');
       await until(p, 'moved to «قريته»', () => (((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).pw9 || {}).status === 'read', null, 15000);
       const n = await p.evaluate(() => Object.values((window.A.S.shelf.get(window.A.S.me) || {}).items || {}).filter((x) => x && x.title === 'كتاب خاص ٩').length);
       assert(n === 1, 'copies: ' + n);
       await closeSheets(p);
-      return menu.filter((x) => /رفّي/.test(x)).join();
+      return menu.filter((x) => /قريته/.test(x)).join();
     });
     await step('B9-12: a circle book\'s item carries its real cover (a friend\'s «عايز أقرأه» copy too); an old book with no status is read now; the letter index\'s touch areas don\'t overlap', async () => {
       const cv = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';

@@ -3222,7 +3222,7 @@
       // B8-4: not once it is on my shelf (put there from here, or the same title and author already there)
       // notes63 B9-11: a copy in «عايز أقرأه» / «بقرأه» / «سبته» still wants it (V.shelvePrivate moves that copy to «قريته»)
       const onShelf = (p && p.shelved) || (V.shelfItems && V.shelfItems(S.me).some((x) => x.status === 'read' && A.Imp.key(x.title, x.author) === A.Imp.key(b.title, b.author)));
-      if (p && p.finished && !onShelf) items.push({ ic: 'books', t: L('حطه على رفّي في «قريته»', 'Put it on my shelf as read', 'ضعه على رفّي في «قرأته»'), fn: () => V.shelvePrivate(b.id) });
+      if (p && p.finished && !onShelf) items.push({ ic: 'books', cls: 'my-shelve', t: L('حطه في «قريته»', 'Put it in “Read”', 'ضعه في «قرأته»'), fn: () => V.shelvePrivate(b.id) }); // B12-11: says where, in three words
       // notes63 B12-7: otherwise my copy on the shelf says where it is, and a tap opens it (as on a friend's shelf)
       else {
         const k = A.Imp.key(b.title, b.author);
@@ -3294,10 +3294,13 @@
     const b = S.myBooks.get(id);
     if (!b) return;
     V.sheet({
-      title: justDone ? L('خلّصت الكتاب!', 'Book finished!', 'أنهيت الكتاب!') : L('حطه على رفّك', 'Put it on your shelf', 'ضعه على رفّك'),
-      cls: justDone ? 'celebrate' : '',
+      // B12-11: the question is the title (or after «خلّصت الكتاب!» one short line); the privacy fact is one line with
+      // a lock; from the ⋯ the cover is the smaller one (the celebration keeps the big one)
+      title: justDone ? L('خلّصت الكتاب!', 'Book finished!', 'أنهيت الكتاب!') : L('حطه في «قريته»', 'Put it in “Read”', 'ضعه في «قرأته»'),
+      cls: justDone ? 'celebrate' : 'shelve-my',
       html: `<div class="celeb">${V.cover(b, 'lg' + (justDone ? ' spin-in' : ''))}<h2 dir="auto">${esc(b.title)}</h2>
-        <p>${L('تحب تحطه على رفّك في «قريته»؟ هيظهر للحلقة اسم الكتاب وتقييمك بس — الملف وملاحظاتك بيفضلوا ليك لوحدك.', 'Put it on your shelf as read? The circle will see only the title and your rating — the file and your notes stay yours alone.', 'هل تضعه على رفّك في «قرأته»؟ سيرى أعضاء الحلقة العنوان وتقييمك فقط — ويبقى الملف وملاحظاتك لك وحدك.')}</p>
+        ${justDone ? `<p>${L('تحطه في «قريته»؟', 'Put it in “Read”?', 'هل تضعه في «قرأته»؟')}</p>` : ''}
+        <p class="sp-priv">${icon('lock')}<span>${L('الحلقة هتشوف اسمه وتقييمك بس، والملف ليك لوحدك', 'The circle sees only its title and your rating; the file is yours alone', 'سترى الحلقة عنوانه وتقييمك فقط، والملف لك وحدك')}</span></p>
         ${V.stars(0, true, 'mf-stars')}
         <textarea id="mf-review" rows="3" dir="auto" maxlength="${U.MAX.review}" placeholder="${L('رأيك في سطرين (اختياري)', 'Your review (optional)')}"></textarea>
         <div class="row-btns center"><button class="btn ghost" data-close>${L('لأ، خليه ليا', 'No, keep it to myself', 'لا، أبقِه لي')}</button><button class="btn" data-save autofocus>${icon('books')}${L('حطه على رفّي', 'Put it on my shelf', 'ضعه على رفّي')}</button></div></div>`,
