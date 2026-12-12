@@ -251,7 +251,7 @@
     const inTab = all.filter((x) => x.status === tab);
     const q = String(opts.q || '').trim();
     const sort = opts.sort || 'recent';
-    const f = { rating: +opts.rating || 0, tag: opts.tag || '', list: opts.list || '' };
+    const f = { rating: +opts.rating || 0, tag: opts.tag || '', list: opts.list || '', tg: !!opts.tg };
     const qn = q ? A.Imp.key(q, '').replace(/\|$/, '') : '';
     const loc = L.isAr() ? 'ar' : 'en';
     // B8-14: «الأحدث» on «قريته» / «سبته»: dated books first, newest first, then the undated ones (one «من غير تاريخ»
@@ -259,7 +259,7 @@
     const fk = (x) => (tab === 'read' || tab === 'dnf' ? (finOk(x.finished) ? String(x.finished) : '') : ''); // B9-10: a broken date sorts as none
     const recent = (a, b) => (fk(b) ? 1 : 0) - (fk(a) ? 1 : 0) || fk(b).localeCompare(fk(a)) || String(b.at || '').localeCompare(String(a.at || ''));
     const list = inTab
-      .filter((x) => (!qn || searchKey(x).includes(qn)) && (!f.rating || (x.rating || 0) >= f.rating) && (!f.tag || (x.tags || []).includes(f.tag)) && (!f.list || (x.lists || []).includes(f.list)))
+      .filter((x) => (!qn || searchKey(x).includes(qn)) && (!f.rating || (x.rating || 0) >= f.rating) && (!f.tag || (x.tags || []).includes(f.tag)) && (!f.list || (x.lists || []).includes(f.list)) && (!f.tg || inCircle(x)))
       .sort((a, b) =>
         sort === 'title' ? fold(a.title).localeCompare(fold(b.title), loc)
           : sort === 'author' ? fold(a.author || '~').localeCompare(fold(b.author || '~'), loc) || fold(a.title).localeCompare(fold(b.title), loc)
@@ -276,9 +276,14 @@
       f.rating ? [`★ ${L.num(f.rating)}+`, 'rating'] : null,
       f.tag ? [tagName(f.tag), 'tag'] : null,
       f.list ? [f.list, 'list'] : null,
+      f.tg ? [tgWord({ status: tab }), 'tg'] : null, // B14-5
     ].filter(Boolean);
     const active = chips.length ? `<div class="chips wrap sh-active">${chips.map(([t, k]) => `<button class="chip on" data-act="shelf-unfilter" data-k="${k}" aria-label="${L('شيل الفلتر', 'Remove filter', 'أزل التصفية')}"><span dir="auto">${esc(t)}</span>${icon('close')}</button>`).join('')}<span class="muted sm">${L.count(list.length, 'book')}</span></div>` : '';
-    const listRow = lists.length && !f.list ? `<div class="chips sh-lists" role="list">${lists.slice(0, 12).map(([n, c]) => `<button class="chip" data-act="shelf-list-pick" data-list="${esc(n)}">${icon('layers')}<span dir="auto">${esc(n)}</span><small>${L.num(c)}</small></button>`).join('')}</div>` : '';
+    /* notes63 B14-5: «قريناه سوا» (the books read with the circle; «بنقراه سوا» on «بقرأه») is the first chip of the same
+       sliding row as «رفوفي», when the tab has some of them among other books */
+    const nTg = inTab.filter(inCircle).length;
+    const tgChip = nTg && nTg < inTab.length && !f.tg ? `<button class="chip sh-tg" data-act="shelf-tg">${icon('users')}<span>${tgWord({ status: tab })}</span><small>${L.num(nTg)}</small></button>` : '';
+    const listRow = tgChip || (lists.length && !f.list) ? `<div class="chips sh-lists" role="list">${tgChip}${f.list ? '' : lists.slice(0, 12).map(([n, c]) => `<button class="chip" data-act="shelf-list-pick" data-list="${esc(n)}">${icon('layers')}<span dir="auto">${esc(n)}</span><small>${L.num(c)}</small></button>`).join('')}</div>` : '';
     // the people row: me first, then whoever has the most books on their shelf, then the next (owner, ui-text
     // round 3; a tie keeps the order they joined in). Face tiles (owner's pick «أ», 2026-12-11): the face with how
     // many books are on that shelf as a badge (none at ٠), the name under it on one line. The count is read + reading
@@ -325,7 +330,7 @@
       ${mineSec ? `<div class="shelf-bar">${pill}${mineSec}</div>` : sum}
       <nav class="tabs" role="tablist">${Object.entries(STATUS).filter(([k]) => k !== 'dnf' || counts.dnf || tab === 'dnf').map(([k, t]) => `<button role="tab" class="tab${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-act="shelf-tab" data-st="${k}" data-uid="${esc(uid)}"><span>${stWord(k, mine)}</span>${counts[k] > 1 ? `<small>${L.num(counts[k])}</small>` : ''}</button>`).join('')}</nav>
       ${list.length ? shelfRows(list, { shown, sort, tab, tools: tools + active + listRow }) : `${tools}${active}${listRow}`}
-      ${list.length ? '' : q || nFilters ? V.empty(L('مفيش كتاب كده', 'No book matches', 'لا يوجد كتاب مطابق'), '') : emptyShelf(tab === 'read' ? L('الرف فاضي', 'This shelf is empty', 'الرف فارغ') : L('لسه فاضي', 'Nothing here yet', 'لا شيء بعد'), mine && D.canWrite() && tab === 'read' ? `<div class="shelf-empty-acts"><button class="btn" data-act="bulk-shelf">${icon('plus')}${L('ضيف كتب قريتها', 'Add books you have read', 'أضف كتبًا قرأتها')}</button><button class="btn ghost" data-act="import-shelf">${L('استورد من Goodreads', 'Import from Goodreads', 'استورد من Goodreads')}</button></div>` : '')}
+      ${list.length ? '' : q || nFilters || f.tg ? V.empty(L('مفيش كتاب كده', 'No book matches', 'لا يوجد كتاب مطابق'), '') : emptyShelf(tab === 'read' ? L('الرف فاضي', 'This shelf is empty', 'الرف فارغ') : L('لسه فاضي', 'Nothing here yet', 'لا شيء بعد'), mine && D.canWrite() && tab === 'read' ? `<div class="shelf-empty-acts"><button class="btn" data-act="bulk-shelf">${icon('plus')}${L('ضيف كتب قريتها', 'Add books you have read', 'أضف كتبًا قرأتها')}</button><button class="btn ghost" data-act="import-shelf">${L('استورد من Goodreads', 'Import from Goodreads', 'استورد من Goodreads')}</button></div>` : '')}
     </div>`;
   };
 
@@ -546,6 +551,7 @@
   };
   V.actions['shelf-unfilter'] = (a) => setOpts({ [a.dataset.k]: '', n: 0 });
   V.actions['shelf-list-pick'] = (a) => setOpts({ list: a.dataset.list, n: 0 });
+  V.actions['shelf-tg'] = () => setOpts({ tg: 1, n: 0 }); // B14-5
   V.actions['shelf-filter'] = () => {
     const o = V.state.opts || {};
     const uid = o.uid && S.members.has(o.uid) ? o.uid : S.me;

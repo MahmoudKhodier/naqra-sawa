@@ -402,6 +402,27 @@ const PICS = process.env.PICS || '';
       return `${t.join(' / ')} — mine ${mt.join(' / ')}`;
     });
 
+    // ---------- B14-5: «قريناه سوا» ----------
+    await step('B14-5: «قريناه سوا» is the first chip of the one sliding filter row; it keeps the circle\'s books, ✕ takes it off', async () => {
+      await goShelf({ st: 'read' });
+      const ids = () => p.$$eval('.shelfpage .shelf-list [data-id]', (x) => x.map((e) => e.dataset.id));
+      const all = await ids();
+      assert(all.includes('rvMe') && all.includes('myWant'), 'all: ' + all);
+      const row = await p.$eval('.shelfpage .sh-lists', (r) => ({ first: r.firstElementChild.className, t: r.firstElementChild.textContent.trim(), wrap: getComputedStyle(r).flexWrap }));
+      assert(/sh-tg/.test(row.first) && row.t.startsWith('قريناه سوا') && row.wrap !== 'wrap', 'row: ' + JSON.stringify(row));
+      await p.$eval('.shelfpage .sh-tg', (e) => e.click());
+      await T(300);
+      const only = await ids();
+      assert(JSON.stringify(only) === '["rvMe"]', 'filtered: ' + only);
+      const act = (await p.textContent('.shelfpage .sh-active')).trim();
+      assert(act.includes('قريناه سوا'), 'active: ' + act);
+      assert(!(await p.$('.shelfpage .sh-tg')), 'the chip stays in the row while on');
+      await p.$eval('.shelfpage .sh-active [data-k="tg"]', (e) => e.click());
+      await T(300);
+      assert((await ids()).length === all.length, 'back: ' + (await ids()));
+      return `${all.length} → 1 → ${all.length}`;
+    });
+
     await step('No page errors', async () => {
       const errs = (p.__errors || []).filter((e) => !/favicon|fonts\.g|404 \(Not Found\)/.test(e));
       assert(!errs.length, errs.slice(0, 3).join('\n'));
