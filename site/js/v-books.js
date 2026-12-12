@@ -1645,7 +1645,7 @@
       <div class="msgs" id="msgs-${key}" data-keep-scroll>${rows.length ? rows.join('') : `<div class="empty sm">${opts.emptyIc ? `<span class="th-eic">${icon(opts.emptyIc)}</span>` : '<span class="star8 faint"></span>'}<p>${opts.empty || L('لسه مفيش رسايل', 'No messages yet', 'لا رسائل بعد')}</p></div>`}</div>
       <div class="th-float"><button type="button" class="new-pill" data-act="msgs-end" data-k="${key}"${st.pill ? '' : ' hidden'}>${L('رسايل جديدة', 'New messages', 'رسائل جديدة')} <i>${L.num(st.pill)}</i> ↓</button><p class="typing" data-tk="${esc(tk)}" aria-live="polite"${typing ? '' : ' hidden'}>${typing}</p></div>
       ${D.canWrite() ? `<form class="composer${mj ? ' mj-comp' : ''}" data-send data-b="${esc(wb)}" data-ch="${esc(wch)}" data-key="${key}"${mj ? ` data-stream="1" data-tk="${esc(tk)}"` : ''}>
-        ${replyTo ? `<div class="replying">${icon('chat')}<span dir="auto">${L('رد على', 'Replying to', 'ردًا على')} <b>${esc(D.name(replyTo.by))}</b>: ${esc(quoteOf(replyTo).slice(0, 60))}</span><button type="button" class="ib sm" data-act="cancel-reply" aria-label="${L('إلغاء', 'Cancel')}">${icon('close')}</button></div>` : ''}
+        ${replyTo ? `<div class="replying">${icon('chat')}<span dir="auto">${L('رد على', 'Replying to', 'ردًا على')} <b><bdi>${esc(D.name(replyTo.by))}</bdi></b>: ${esc(quoteOf(replyTo).slice(0, 60))}</span><button type="button" class="ib sm" data-act="cancel-reply" aria-label="${L('إلغاء', 'Cancel')}">${icon('close')}</button></div>` : ''}
         ${mj ? mj.top : ''}
         ${A.Pics ? A.Pics.tray(wb, wch, key, mj && mj.pl) : ''}
         ${mj ? mj.tools : A.Pics ? A.Pics.button(b, ch, key) : ''}
@@ -1781,7 +1781,7 @@
       // the box goes back to the filter's tag (tagged or not), and says so when the filter hides what went
       if (f.dataset.stream && V.mjSent) V.mjSent(f.dataset.key), V.mjShown && V.mjShown(f.dataset.key, to);
       const t2 = document.querySelector(`[data-send][data-key="${CSS.escape(f.dataset.key)}"] textarea`) || ta;
-      if (t2.value.trim() === text) (t2.value = ''), (t2.style.height = '');
+      if (t2.value.trim() === text) (t2.value = ''), V.growTa(t2);
       if (re) V.replyTo = null;
       V.render();
       const box = document.getElementById('msgs-' + f.dataset.key);
@@ -1790,7 +1790,7 @@
     }
     if (!text) return;
     ta.value = '';
-    ta.style.height = '';
+    V.growTa(ta);
     tySet('');
     const re = V.replyTo && V.replyTo.key === f.dataset.key ? V.replyTo.mid : '';
     V.replyTo = null;
@@ -1816,12 +1816,35 @@
       e.target.form.requestSubmit();
     }
   });
-  document.addEventListener('input', (e) => {
-    if (e.target.matches('.composer textarea')) {
-      e.target.style.height = 'auto';
-      e.target.style.height = Math.min(160, e.target.scrollHeight) + 'px';
+  /* notes64 A2: the box to write in grows with its lines (every .composer: «المجلس», the note sheet's reply, the ask
+     box). Measured border-box (scrollHeight leaves out the 2px borders, which cut the top line), up to 160px or ~30%
+     of what the screen shows (the keyboard open), scrolling inside only there; empty = back to one line. The morph
+     keeps a textarea's style (v-core.js), so a redraw no longer drops the height. A list that was at its end stays
+     there; someone reading older messages keeps their place. */
+  V.growTa = (ta) => {
+    if (!ta || !ta.matches || !ta.matches('.composer textarea')) return;
+    const th = ta.closest('.thread');
+    const box = th && th.querySelector('.msgs');
+    const wasEnd = !!box && box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+    if (!ta.value) (ta.style.height = ''), (ta.style.overflowY = '');
+    else {
+      const cs = getComputedStyle(ta);
+      const vh = window.visualViewport ? visualViewport.height : innerHeight;
+      const min = parseFloat(cs.minHeight) || 0;
+      const cap = Math.max(min, Math.min(160, Math.round(vh * 0.3)));
+      const bd = cs.boxSizing === 'border-box' ? parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth) : 0;
+      ta.style.height = 'auto';
+      const need = ta.scrollHeight + bd;
+      ta.style.height = Math.min(cap, Math.max(min, need)) + 'px';
+      ta.style.overflowY = need > cap + 1 ? 'auto' : 'hidden';
     }
-  });
+    if (!wasEnd) return;
+    if (V.fitChat && box.matches('.seg-chat .chat .msgs')) V.fitChat(true);
+    box.scrollTop = box.scrollHeight;
+  };
+  document.addEventListener('input', (e) => V.growTa(e.target));
+  // a new width (turned sideways) wraps the lines again
+  addEventListener('resize', () => document.querySelectorAll('.composer textarea').forEach((t) => t.value && V.growTa(t)));
   V.actions.react = async (a) => {
     const m = S.msgs.find((x) => x.id === a.dataset.mid);
     if (!m || !D.canWrite()) return;

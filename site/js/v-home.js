@@ -1463,7 +1463,9 @@
           const b = S.books.get(x.b);
           const cv = b && V.newsShowsBook && V.newsShowsBook(x.b) ? V.newsCover(b) : '';
           const where = x.p ? `${L('ص', 'p.')} ${L.num(x.p)}` : b ? `<bdi>${esc(b.title)}</bdi>` : '';
-          return `<button class="live-it" data-act="read" data-b="${esc(x.b)}" ${x.p ? `data-p="${x.p}"` : ''} aria-label="${esc(`${go}: ${D.name(x.uid)}${b ? ` — ${b.title}` : ''}${x.p ? ` ${L('ص', 'p.')} ${x.p}` : ''}`)}"><span class="live-av">${D.avatar(x.uid, 'md')}<i class="on-dot"></i></span><span><b>${esc(D.name(x.uid))}</b><small class="live-w"><span class="live-t">${L('في القراية', 'Reading', 'في القراءة')}</span>${where ? `<span>${where}</span>` : ''}${x.p ? cv : ''}</small></span><span class="join">${go}</span></button>`;
+          // notes64 A3: «من غير حرق» on and the friend past my reach: open at my own place (their page would spoil it)
+          const pAt = x.p && !(V.noSpoil && V.noSpoil() && x.p > D.reach(x.b)) ? x.p : 0;
+          return `<button class="live-it" data-act="read" data-b="${esc(x.b)}" ${pAt ? `data-p="${pAt}"` : ''} aria-label="${esc(`${go}: ${D.name(x.uid)}${b ? ` — ${b.title}` : ''}${x.p ? ` ${L('ص', 'p.')} ${x.p}` : ''}`)}"><span class="live-av">${D.avatar(x.uid, 'md')}<i class="on-dot"></i></span><span><b>${esc(D.name(x.uid))}</b><small class="live-w"><span class="live-t">${L('في القراية', 'Reading', 'في القراءة')}</span>${where ? `<span>${where}</span>` : ''}${x.p ? cv : ''}</small></span><span class="join">${go}</span></button>`;
         })
         .join('')}</div>
     </section>`;

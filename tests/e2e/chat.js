@@ -1360,6 +1360,83 @@ const saveEdit = (p) => p.click('#ec-form .row-btns.foot .btn');
       return JSON.stringify(r);
     });
 
+    /* notes64 A1: a reply to a very long message (and to one long unbroken word) at 360px: the reply bar keeps to the
+       box's width, the page never slides sideways, the ✕ stays on the screen */
+    await step('notes64 A1: replying to a long message at 360px: no sideways scroll, the ✕ inside the screen', async () => {
+      await a.setViewportSize({ width: 360, height: 740 });
+      await openTalk(a, bid, 'gen');
+      const long = 'رسالة طويلة جدا '.repeat(30);
+      const word = 'ا'.repeat(400) + 'abcdefghij'.repeat(20);
+      const ids = await post(b, [{ b: bid, text: long }, { b: bid, text: word }]);
+      await until(a, 'both came', (ids) => ids.every((id) => window.A.S.msgs.some((m) => m.id === id)), ids);
+      const out = [];
+      for (const mid of ids) {
+        await a.evaluate(([k, mid]) => { window.A.V.replyTo = { key: k, mid }; window.A.V.render(); }, [keyGen, mid]);
+        await a.waitForSelector(`[data-send][data-key="${keyGen}"] .replying`);
+        await a.focus(`#in-${keyGen}`);
+        await T(300);
+        const r = await a.evaluate((k) => {
+          const f = document.querySelector(`[data-send][data-key="${k}"]`);
+          const x = f.querySelector('.replying [data-act="cancel-reply"]').getBoundingClientRect();
+          const bar = f.querySelector('.replying').getBoundingClientRect();
+          return { sw: document.documentElement.scrollWidth, bw: document.body.scrollWidth, vw: innerWidth, xl: x.left, xr: x.right, bar: bar.width, form: f.getBoundingClientRect().width, sx: scrollX };
+        }, keyGen);
+        out.push(r);
+        assert(r.sw === r.vw && r.bw <= r.vw, 'the page is wider than the screen: ' + JSON.stringify(r));
+        assert(r.xl >= 0 && r.xr <= r.vw, 'the ✕ is off the screen: ' + JSON.stringify(r));
+        assert(r.bar <= r.form + 0.5, 'the bar is wider than the box: ' + JSON.stringify(r));
+      }
+      // a sent reply's quote stays inside its bubble too
+      await a.fill(`#in-${keyGen}`, 'رد');
+      await a.click(`[data-send][data-key="${keyGen}"] button.btn.icon-only`);
+      await until(a, 'the reply drawn', (k) => [...document.querySelectorAll(`#msgs-${k} .bub > .re`)].length > 0, keyGen);
+      await T(300);
+      const sw = await a.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+      assert(sw[0] === sw[1], 'a sent quote widened the page: ' + sw);
+      await pic(a, 'n64-reply-360');
+      return JSON.stringify(out[0]);
+    });
+
+    /* notes64 A2: the box grows with its lines (border-box, so the first line shows whole), keeps its height through a
+       redraw (a message from someone else), scrolls inside at its cap and goes back to one line once sent */
+    await step('notes64 A2: the message box grows, keeps its height on a redraw, scrolls at its cap, resets when sent', async () => {
+      await openTalk(a, bid, 'gen');
+      const sel = `#in-${keyGen}`;
+      const m = (k) => a.evaluate((k) => {
+        const t = document.getElementById('in-' + k);
+        const box = document.getElementById('msgs-' + k);
+        return { h: t.offsetHeight, sh: t.scrollHeight, ch: t.clientHeight, st: t.scrollTop, oy: getComputedStyle(t).overflowY, style: t.style.height, min: parseFloat(getComputedStyle(t).minHeight), end: box.scrollTop + box.clientHeight >= box.scrollHeight - 30 };
+      }, k);
+      await a.evaluate((k) => { const b = document.getElementById('msgs-' + k); b.scrollTop = b.scrollHeight; }, keyGen);
+      const one = await m(keyGen);
+      await a.focus(sel);
+      await a.keyboard.type('سطر واحد\nسطر اتنين\nسطر تلاتة', { delay: 10 });
+      const three = await m(keyGen);
+      assert(three.h > one.h + 20, 'did not grow: ' + JSON.stringify([one, three]));
+      assert(three.sh <= three.ch && three.st === 0, 'the first line is cut: ' + JSON.stringify(three));
+      assert(three.end, 'the list left its end while the box grew');
+      // a redraw (a message from someone else) keeps the height
+      const [mid] = await post(b, [{ b: bid, text: 'رسالة وإنت بتكتب' }]);
+      await until(a, 'drawn', (id) => !!document.querySelector(`.msg[data-mid="${id}"]`), mid);
+      await a.evaluate(() => window.A.V.render());
+      await T(300);
+      const after = await m(keyGen);
+      assert(after.h === three.h && after.style === three.style, 'the redraw dropped the height: ' + JSON.stringify([three, after]));
+      // more lines: the cap (≤160px, ~30% of the screen), scrolling inside only there
+      await a.keyboard.type('\nأربعة\nخمسة\nستة\nسبعة\nتمانية\nتسعة\nعشرة', { delay: 10 });
+      const cap = await m(keyGen);
+      const want = Math.max(cap.min, Math.min(160, Math.round(740 * 0.3)));
+      assert(Math.abs(cap.h - want) <= 1 && cap.oy === 'auto' && cap.sh > cap.ch, 'not held at its cap: ' + JSON.stringify(cap) + ' want ' + want);
+      // sent: one line again
+      await a.click(`[data-send][data-key="${keyGen}"] button.btn.icon-only`);
+      await until(a, 'emptied', (s) => document.querySelector(s).value === '', sel);
+      await T(300);
+      const sent = await m(keyGen);
+      assert(sent.h === one.h && !sent.style, 'not reset after sending: ' + JSON.stringify([one, sent]));
+      await a.setViewportSize({ width: 390, height: 844 });
+      return `1 line ${one.h}px, 3 lines ${three.h}px, cap ${cap.h}px`;
+    });
+
     await step('No console errors', async () => {
       const errs = [...(a.__errors || []), ...(b.__errors || [])].filter((e) => !/favicon|fonts|404/.test(e));
       assert(!errs.length, errs.slice(0, 4).join('\n'));
