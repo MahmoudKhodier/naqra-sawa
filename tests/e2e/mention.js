@@ -178,7 +178,7 @@ const BOX = `[data-send][data-key="${KEY}"]`;
     });
 
     let mid2;
-    await step('Her «الجديد ليك»: «ذكرك ⁨منى⁩ في المجلس» once; also once when the message answers hers; a tap opens the message', async () => {
+    await step('Her «الجديد ليك»: «منشن من ⁨منى⁩ في المجلس» once; also once when the message answers hers; a tap opens the message', async () => {
       // she writes; I answer her and mention her in the same message
       await majlis(b);
       await b.fill(`${BOX} textarea`, 'سؤال عن الفصل');
@@ -210,8 +210,8 @@ const BOX = `[data-send][data-key="${KEY}"]`;
       await b.evaluate(() => window.A.V.openInbox());
       await b.waitForSelector('.inbox li');
       const lines = await b.$$eval('.inbox li .ib-l', (els) => els.map((e) => e.textContent));
-      const mine = lines.filter((l) => /ذكرك/.test(l));
-      assert(mine.length === 2 && mine.every((l) => l === 'ذكرك منى في المجلس'), 'lines: ' + JSON.stringify(lines));
+      const mine = lines.filter((l) => /منشن من/.test(l));
+      assert(mine.length === 2 && mine.every((l) => l === 'منشن من منى في المجلس'), 'lines: ' + JSON.stringify(lines));
       assert(!lines.some((l) => /رد من منى على رسالتك/.test(l)), 'a reply line too: ' + JSON.stringify(lines));
       await shot(b, 'inbox');
       await b.evaluate((id) => { const i = window.A.V.inboxItems().findIndex((x) => x.mid === id); document.querySelector(`.inbox [data-i="${i}"]`).click(); }, mid2);

@@ -44,7 +44,7 @@ final class InboxCheck {
     private static final int MAX_SINGLE = 3; // more than this at once: one summary notification
     /** Sent to device_inbox: this app shows «المجلس» lines (older APKs never send it and get nothing new). */
     static final String CAP_MSGNEW = "msgnew";
-    /** Sent too: this app shows «ذكرك …» lines (notes64 M); device_inbox then sends `mention` events and leaves those
+    /** Sent too: this app shows «منشن من …» lines (notes64 M); device_inbox then sends `mention` events and leaves those
      *  messages out of the folded «المجلس» counts and of `msgreply`. */
     static final String CAP_MENTION = "mention";
     private static final String MSG_TAG = "naqra_msgnew"; // one notification per circle and book, under this tag

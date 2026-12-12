@@ -5,7 +5,7 @@
 //  - {type: "dm", thread, message} (called by a trigger on a new private message) → «رسالة خاصة من ⁨الاسم⁩» to the
 //                      other person, never the words; skipped when they muted or blocked that thread or turned theirs off.
 //  - {type: "mention", circle, msg} (notes64 M; trigger docs_notify_mention, 20261212070000_mentions.sql, once when the
-//                      message goes in) → «ذكرك ⁨الاسم⁩ في المجلس» to each member it mentions; never the words.
+//                      message goes in) → «منشن من ⁨الاسم⁩ في المجلس» to each member it mentions; never the words.
 // Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:…), NOTIFY_SECRET.
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided automatically.
 // Deploy with JWT verification off; requests must carry the x-notify-secret header instead.
@@ -157,8 +157,8 @@ async function mention(body: { circle?: string; msg?: string }) {
     const n = `\u2068${who}\u2069`;
     await send(s, {
       title: book
-        ? t(s.lang, `ذكرك ${n} في مجلس «${book}»`, `${who} mentioned you in the Majlis of “${book}”`, `ذكرك ${n} في مجلس «${book}»`)
-        : t(s.lang, `ذكرك ${n} في المجلس`, `${who} mentioned you in the Majlis`, `ذكرك ${n} في المجلس`),
+        ? t(s.lang, `منشن من ${n} في مجلس «${book}»`, `Mention from ${who} in the Majlis of “${book}”`, `إشارة من ${n} في مجلس «${book}»`)
+        : t(s.lang, `منشن من ${n} في المجلس`, `Mention from ${who} in the Majlis`, `إشارة من ${n} في المجلس`),
       body: "",
       url,
       tag: `mention-${body.msg}`,

@@ -155,7 +155,7 @@
 
 /* notes64 M: mentions. The picker's members first: a sliding row of edged face tiles with the lip (as «مكتبتي»'s
    people row), the name under the face on one line; in a bubble a mention is the member's name, bold lapis (mine a
-   little stronger, on a lapis tint); «الجديد ليك»'s «ذكرك …» badge is lapis like a reply's. */
+   little stronger, on a lapis tint); «الجديد ليك»'s «منشن من …» badge is lapis like a reply's. */
 .mj-pk-ppl { display: flex; flex: none; gap: 6px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 1px 1px 4px; }
 .mj-pk-ppl::-webkit-scrollbar { display: none; }
 .mj-pk-u { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 66px; padding: 6px 4px 5px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); box-shadow: var(--lip); }

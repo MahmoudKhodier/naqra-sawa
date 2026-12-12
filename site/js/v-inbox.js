@@ -45,7 +45,7 @@
     const mine = new Set(S.msgs.filter((m) => m.by === me).map((m) => m.id));
     // chapters' discussions were taken out (2026-11-28): replies left in them have nowhere to open
     // a reply past my reach («من غير حرق», a tagged one in «المجلس») shows no words here either
-    // notes64 M: a message that mentions me is one line «ذكرك …» (also when it answers mine: never two lines)
+    // notes64 M: a message that mentions me is one line «منشن من …» (also when it answers mine: never two lines)
     for (const m of S.msgs) {
       if (m.by === me || /^hd-/.test(m.ch || '')) continue;
       const men = V.mjMenMe && V.mjMenMe(m);
@@ -158,7 +158,7 @@
       case 'mention': {
         const bk = x.b && x.b !== '_c' ? S.books.get(x.b) : null;
         const bt = bk ? bdiT(bk.title) : '';
-        return bk ? L(`ذكرك ${who} في مجلس ${bt}`, `${who} mentioned you in the Majlis of ${bt}`, `ذكرك ${who} في مجلس ${bt}`) : L(`ذكرك ${who} في المجلس`, `${who} mentioned you in the Majlis`, `ذكرك ${who} في المجلس`);
+        return bk ? L(`منشن من ${who} في مجلس ${bt}`, `Mention from ${who} in the Majlis of ${bt}`, `إشارة من ${who} في مجلس ${bt}`) : L(`منشن من ${who} في المجلس`, `Mention from ${who} in the Majlis`, `إشارة من ${who} في المجلس`);
       }
       case 'book': return L(`كتاب جديد في الحلقة من ${who}: ${title}`, `${who} added a new book: ${title}`, `كتاب جديد في الحلقة من ${who}: ${title}`);
       case 'off': return L(`${who}: ${A.Off.text(x.o)}`, `${who}: ${A.Off.text(x.o)}`);
