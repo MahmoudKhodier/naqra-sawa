@@ -7,7 +7,7 @@
  * filter (another book's filter hides it); the member says «جاي» (the reminder 15 minutes before) and the faces; the
  * book page's line (the day before / the day); Today's row on the day; an edit moving it (the reminder rescheduled,
  * the answers kept); «مش هقدر» (the reminder off); cancel (the reminder off, the cancelled card); news and inbox lines
- * (none for an answer); notes63 B3 «اقترح ميعاد تاني» (a member suggests: the link, the pill, the picker); export lines (text and backup, no link). Pictures of the card, the sheet, Today's row and the
+ * (none for an answer); export lines (text and backup, no link). Pictures of the card, the sheet, Today's row and the
  * book page line, phone upright light and dark and one laptop.
  *
  *   node tests/e2e/session.js     (pictures in tests/e2e/shots/session, or SHOTS_DIR)
@@ -421,50 +421,6 @@ const laterToday = (p) =>
       return `asked ${asks}×, then scheduled`;
     });
 
-    // notes63 B3 «اقترح ميعاد تاني» (20261212020000_session_alt.sql): `alt` {uid: ISO} + `altAt` {uid: ISO}, own keys
-    let altIso;
-    await step('B3: a member suggests another time — the quiet link, the pill after «مش هقدر», the picker (a past time refused), the card; the server refuses one for someone else', async () => {
-      await majlis(b, bid);
-      await until(b, 'the quiet link', () => !!document.querySelector('.ss-card .ss-alt-link:not(.mine)') && !document.querySelector('.ss-card .ss-alt-btn'));
-      await majlis(a, bid);
-      assert(!(await a.$('.ss-card .ss-alt-link, .ss-card .ss-alt-btn')), 'the planner has the member\'s link');
-      await majlis(b, bid);
-      await b.click('.ss-card [data-act="sess-go"][data-v="0"]');
-      await until(b, 'the pill after «مش هقدر»', () => /اقترح ميعاد تاني/.test((document.querySelector('.ss-card .ss-alt-btn') || {}).textContent || '') && !document.querySelector('.ss-card .ss-alt-link'));
-      await b.click('.ss-card .ss-alt-btn');
-      await b.waitForSelector('#sa-form');
-      const today = await b.evaluate(() => window.A.U.today());
-      await b.fill('#sa-day', today);
-      await b.fill('#sa-time', '00:00');
-      await b.click('#sa-form [data-save]');
-      await until(b, 'the past-time line', () => !document.getElementById('sa-past').hidden);
-      const day = await b.evaluate(() => window.A.U.addDays(window.A.U.today(), 2));
-      await b.fill('#sa-day', day);
-      await b.fill('#sa-time', '21:00');
-      altIso = await b.evaluate((d) => new Date(`${d}T21:00`).toISOString(), day);
-      await b.click('#sa-form [data-save]');
-      await until(b, 'my suggestion', ([id, u]) => ((window.A.S.sessions.get(id).alt || {})[u] || '') !== '' && !document.getElementById('sa-form'), [sid, uidB]);
-      const row = await serverRow(env, sid, (r) => r.alt && r.alt[uidB] === altIso, 'B suggested');
-      assert(row.altAt && typeof row.altAt[uidB] === 'string' && row.going[uidB] === 0, 'row: ' + JSON.stringify(row));
-      await until(b, 'my suggestion on the card', () => /اقتراحك/.test((document.querySelector('.ss-card .ss-alt-link.mine') || {}).textContent || '') && !document.querySelector('.ss-card .ss-alt-btn'));
-      // never for someone else (the database refuses it)
-      const err = await b.evaluate(async ([id, u, iso]) => {
-        try {
-          await window.A.D.update('sessions/' + id, { alt: { [u]: iso } });
-          return 'saved';
-        } catch (e) {
-          return String((e && (e.code || e.message)) || e);
-        }
-      }, [sid, uidA, altIso]);
-      await T(600);
-      const r2 = await serverRow(env, sid, () => true, 'after the forged one');
-      assert(!(r2.alt || {})[uidA], 'a suggestion for someone else was saved: ' + err);
-      // «جاي» again (the export below counts two): the suggestion stays
-      await b.click('.ss-card [data-act="sess-go"][data-v="1"]');
-      await serverRow(env, sid, (r) => r.going[uidB] === 1 && r.alt[uidB] === altIso, 'B coming again, suggestion kept');
-      return `${altIso}; forged: ${err}`;
-    });
-
     await step('Export: the text and the backup carry the session (no link)', async () => {
       const r = await b.evaluate(async (bk) => {
         const E = window.A.Export;
@@ -600,7 +556,7 @@ const laterToday = (p) =>
     });
 
     await step('No errors in the console', async () => {
-      const errs = [...a.__errors, ...b.__errors].filter((e) => !/favicon|ERR_ABORTED|ERR_FAILED|status of 40[034]|Failed to load resource|42501|only who plans|suggest a time only|Failed to fetch|write failed/.test(e)); // the forged session and suggestion is refused on purpose; a save refused by the network on purpose
+      const errs = [...a.__errors, ...b.__errors].filter((e) => !/favicon|ERR_ABORTED|ERR_FAILED|status of 40[034]|Failed to load resource|42501|only who plans|Failed to fetch|write failed/.test(e)); // the forged session is refused on purpose; a save refused by the network on purpose
       assert(!errs.length, errs.slice(0, 5).join('\n'));
     });
   } catch (e) {
