@@ -10,3 +10,8 @@
 .ev .lib-rev.locked { color: var(--ink3); }
 .ev .lib-rev.locked .ic { flex: none; width: 16px; height: 16px; }
 .ev .lib-rev + .lib-rev { margin-top: 4px; }
+/* council b1214: tiles that open nothing (a book read alone, a review past my reach on the book page) have no lip */
+.ev span.ev-rev, .bpr-row.locked .bpr-open { box-shadow: none; }
+.ev span.ev-rev:active, .bpr-row.locked .bpr-open:active { transform: none; }
+.bpr-row.locked .bpr-t { color: var(--ink3); }
+.bpr-row.locked .bpr-t .ic { width: 14px; height: 14px; vertical-align: -2px; }

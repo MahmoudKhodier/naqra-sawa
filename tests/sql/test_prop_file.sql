@@ -163,6 +163,8 @@ select t.login('B');
 select t.throws(format($$select doc_merge(t.id('cPF'), 'books', 'bk4', '{"proposal": "pe3", "parts": [{"id": "%s", "from": 1, "to": 10}]}')$$, t.pf('E', 'pe3', 'f.pdf')),
                 '42501', 'B13-2: the adder cannot re-point their book at a waiting suggestion and its file');
 select t.throws($$select doc_merge(t.id('cPF'), 'books', 'bk4', '{"proposal": "pe3"}')$$, '42501', 'B13-2: … nor change the suggestion a book came from');
+select t.lives(format($$select doc_merge(t.id('cPF'), 'books', 'bk4', '{"parts": [{"id": "%s", "from": 1, "to": 12}]}')$$, t.pf('B', 'pb4', 'f.pdf')),
+               'B13-2: … while changing its parts with its own suggestion''s file still works');
 commit;
 begin;
 select t.login('D');

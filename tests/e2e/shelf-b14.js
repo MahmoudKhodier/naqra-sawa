@@ -286,7 +286,7 @@ const PICS = process.env.PICS || '';
       await chip.evaluate((e) => e.click());
       await T(300);
       const kinds = await p.evaluate(() => [...document.querySelectorAll('#news-list .ev .ev-l1, #news-list .ncard')].map((e) => e.textContent.trim().split(':')[0]));
-      assert(kinds.length >= 2 && kinds.every((k) => /^(تقييم|تقييمات|اتقرا|في المكتبة)$/.test(k)), 'filtered: ' + kinds);
+      assert(kinds.length >= 2 && kinds.every((k) => /^(تقييم|تقييمات|اتقرا|في المكتبة|جديد في المكتبة)$/.test(k)), 'filtered: ' + kinds);
       await p.evaluate(() => window.A.V.actions['news-k']({ dataset: { k: '' } }));
       return c[0].l1;
     });
