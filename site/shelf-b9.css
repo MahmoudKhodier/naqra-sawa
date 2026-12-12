@@ -14,3 +14,6 @@
 
 /* notes63 B12-7: «عندك في «…»» on a friend's book: the words, then › (a tap opens my copy) */
 .sd-move .sd-mine .sd-mine-go { width: 16px; height: 16px; margin-inline-start: 2px; color: var(--ink3); }
+
+/* notes63 B12-8: «خلّصته إمتى؟» shows only with «قريته» */
+#sf-form .sf-fin-w[hidden] { display: none; }

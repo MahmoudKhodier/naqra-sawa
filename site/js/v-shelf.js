@@ -782,7 +782,7 @@
         <span class="lbl">${L('الحالة', 'Status')}</span>
         <div class="seg-pick">${Object.entries(STATUS).map(([k, t]) => `<label class="sp${v.status === k ? ' on' : ''}"><input type="radio" name="sf-status" value="${k}" ${v.status === k ? 'checked' : ''}><span>${L(...t)}</span></label>`).join('')}</div>`}
         <div class="sf-rate"><span class="lbl">${L('تقييمك', 'Your rating')}</span>${V.stars(v.rating || 0, true, 'sf-stars')}</div>
-        <div class="grid2">${lock ? '' : `<div><label for="sf-fin">${L('خلّصته إمتى؟', 'Finished when?', 'متى أنهيته؟')}</label><input id="sf-fin" type="month" max="${month}" value="${esc(/^\d{4}-\d{2}/.test(fin0) ? fin0.slice(0, 7) : '')}">${/^\d{4}$/.test(fin0) ? `<small class="sf-fin-y muted">${L(`متسجّل سنة ${L.num(+fin0, { useGrouping: false })}`, `Saved as ${fin0}`, `مسجّل سنة ${L.num(+fin0, { useGrouping: false })}`)} <button type="button" class="lnk sm" data-fin-clear>${L('امسح', 'Clear', 'امسح')}</button></small>` : ''}</div>`}
+        <div class="grid2">${lock ? '' : `<div class="sf-fin-w"${/* B12-8: only a read book has a finish date: the box shows with «قريته» */ v.status === 'read' ? '' : ' hidden'}><label for="sf-fin">${L('خلّصته إمتى؟', 'Finished when?', 'متى أنهيته؟')}</label><input id="sf-fin" type="month" max="${month}" value="${esc(/^\d{4}-\d{2}/.test(fin0) ? fin0.slice(0, 7) : '')}">${/^\d{4}$/.test(fin0) ? `<small class="sf-fin-y muted">${L(`سنة ${L.num(+fin0, { useGrouping: false })}`, `Year ${fin0}`, `سنة ${L.num(+fin0, { useGrouping: false })}`)} <button type="button" class="lnk sm" data-fin-clear>${L('امسح', 'Clear', 'امسح')}</button></small>` : ''}</div>`}
           <div><label for="sf-pages">${L('عدد الصفحات', 'Pages')}</label><input id="sf-pages" type="number" min="0" max="20000" value="${esc(v.pages || '')}"></div></div>
         <label for="sf-review">${L('رأيك في الكتاب', 'Your review')} <small class="sf-xp">${L.xp(G.XP.review)}</small></label><textarea id="sf-review" rows="3" maxlength="${U.MAX.review}" dir="auto">${esc(v.review || '')}</textarea>
         <span class="lbl">${L('تصنيف', 'Tags')}</span>
@@ -846,7 +846,13 @@
           finBox.value = '';
           e.target.closest('.sf-fin-y').remove();
         });
-        body.addEventListener('change', () => body.querySelectorAll('.seg-pick .sp').forEach((l) => l.classList.toggle('on', l.querySelector('input').checked)));
+        body.addEventListener('change', () => {
+          body.querySelectorAll('.seg-pick .sp').forEach((l) => l.classList.toggle('on', l.querySelector('input').checked));
+          // B12-8: «خلّصته إمتى؟» only beside «قريته» (what the box holds stays: the save rules below are unchanged)
+          const fw = body.querySelector('.sf-fin-w');
+          const st = body.querySelector('input[name=sf-status]:checked');
+          if (fw && st) fw.hidden = st.value !== 'read';
+        });
         body.addEventListener('submit', async (e) => {
           e.preventDefault();
           const more = {

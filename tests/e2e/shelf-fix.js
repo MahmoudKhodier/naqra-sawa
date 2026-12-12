@@ -481,6 +481,7 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(p);
       await p.evaluate(() => { const V = window.A.V; V.shelfForm(V.shelfItems(window.A.S.me).find((x) => x.id === 'mB')); });
       await p.waitForSelector('.sf-fin-y [data-fin-clear]');
+      assert(/^سنة ٢٠١٩/.test((await p.textContent('.sf-fin-y')).trim()), 'year line'); // B12-8: «سنة ٢٠١٩ امسح»
       await H.shot(p, 'b8-6-year-line');
       await p.click('.sf-fin-y [data-fin-clear]');
       await p.click('#sf-form > .row-btns .btn');
@@ -490,6 +491,11 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(p);
       await p.evaluate((id) => { const V = window.A.V; V.shelfForm(V.shelfItems(window.A.S.me).find((x) => x.id === id)); }, hid);
       await p.waitForSelector('input[name=sf-status][value=want]');
+      await p.click('label.sp:has(input[value=want])');
+      // B12-8: the month box goes with «قريته» and comes back with it
+      assert(await p.$eval('.sf-fin-w', (e) => e.hidden), 'the month box stays beside «عايز أقرأه»');
+      await p.click('label.sp:has(input[value=read])');
+      assert(!(await p.$eval('.sf-fin-w', (e) => e.hidden)), 'no month box with «قريته»');
       await p.click('label.sp:has(input[value=want])');
       await p.click('#sf-form > .row-btns .btn');
       await until(p, 'want, no date', (id) => { const x = ((window.A.S.shelf.get(window.A.S.me) || {}).items || {})[id]; return x.status === 'want' && x.finished === ''; }, hid, 15000);
