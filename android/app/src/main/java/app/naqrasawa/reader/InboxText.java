@@ -97,7 +97,7 @@ final class InboxText {
 
     /** A private message: «رسالة خاصة من ⁨سارة⁩» (the name in FSI/PDI, as in the app), never its words. */
     static String dmLine(String from, String lang) {
-        String w = "⁨" + who(from, lang) + "⁩";
+        String w = "\u2068" + who(from, lang) + "\u2069";
         return pick(lang, "رسالة خاصة من " + w, "Private message from " + w, "رسالة خاصة من " + w);
     }
 
