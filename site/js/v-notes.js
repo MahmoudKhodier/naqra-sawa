@@ -437,6 +437,7 @@
           const text = ta.value.trim();
           if (!text || !n) return;
           ta.value = '';
+          if (V.growTa) V.growTa(ta);
           ta.dataset.fresh = '1';
           setTimeout(() => delete ta.dataset.fresh, 400);
           try {
@@ -605,8 +606,10 @@
     const reading = [...S.books.values()].filter((x) => (x.status || 'reading') === 'reading').length;
     return reading > 1 || (b.status || 'reading') !== 'reading';
   };
-  V.newsCover = (book) => (book ? `<span class="nc-cv" role="img" aria-label="${esc(book.title)}" title="${esc(book.title)}">${V.cover(book, 'xs')}</span>` : '');
-  V.newsHead = (o) => `<header>${D.avatar(o.by, 'sm')}<div class="nc-who nw">${V.ncTop(`<b${o.tap ? ` data-act="member" data-uid="${esc(o.by)}"` : ''}>${o.name || esc(D.name(o.by))}</b>`, o.at, o.edited)}${o.line || o.book ? `<small class="nc-l2">${o.line || ''}${V.newsCover(o.book)}</small>` : ''}</div>${o.pin ? `<span class="nc-pinl">${icon('tack')}${L('متثبّت', 'Pinned', 'مثبّت')}</span>` : ''}</header>`;
+  // notes64 A3: `tap` = the cover opens the book's page (a card that isn't itself a book link; never inside a button)
+  V.newsCover = (book, tap) => (!book ? '' : tap ? `<button type="button" class="nc-cv go" data-go="book-${esc(book.id)}" aria-label="${esc(book.title)}" title="${esc(book.title)}">${V.cover(book, 'xs')}</button>` : `<span class="nc-cv" role="img" aria-label="${esc(book.title)}" title="${esc(book.title)}">${V.cover(book, 'xs')}</span>`);
+  // with `tap`, the face opens the profile as the name does, and the cover the book
+  V.newsHead = (o) => `<header>${o.tap ? D.avatar(o.by, 'sm').replace(/^<span /, `<span data-act="member" data-uid="${esc(o.by)}" `) : D.avatar(o.by, 'sm')}<div class="nc-who nw">${V.ncTop(`<b${o.tap ? ` data-act="member" data-uid="${esc(o.by)}"` : ''}>${o.name || esc(D.name(o.by))}</b>`, o.at, o.edited)}${o.line || o.book ? `<small class="nc-l2">${o.line || ''}${V.newsCover(o.book, o.tap)}</small>` : ''}</div>${o.pin ? `<span class="nc-pinl">${icon('tack')}${L('متثبّت', 'Pinned', 'مثبّت')}</span>` : ''}</header>`;
   V.noteCard = (n, opts = {}) => {
     if (V.isSpoiler(n)) return V.lockedCard(n, opts);
     const book = D.book(n.b);

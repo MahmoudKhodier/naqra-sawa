@@ -1434,7 +1434,7 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .cdot.on { box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--ink); }
 
 /* composer */
-.composer { display: flex; gap: 8px; align-items: flex-end; margin-top: 10px; flex-wrap: wrap; }
+.composer { display: flex; gap: 8px; align-items: flex-end; margin-top: 10px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
 .composer textarea { flex: 1; min-height: 44px; max-height: 160px; resize: none; border-radius: 14px; }
 ::placeholder { color: var(--ink3); opacity: 1; }
 :root[dir="rtl"] :is(textarea, input)[dir="auto"]:placeholder-shown { direction: rtl; }
@@ -1484,11 +1484,14 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 .nt-text[data-k="note"] { --kc: var(--k-note); } .nt-text[data-k="hl"] { --kc: var(--k-hl); } .nt-text[data-k="quote"] { --kc: var(--k-quote); } .nt-text[data-k="q"] { --kc: var(--k-q); } .nt-text[data-k="take"] { --kc: var(--k-take); }
 .nc-more { display: inline-block; margin-top: 2px; font-size: var(--fs-sm); font-weight: 700; color: var(--lapis); }
 .composer.tall textarea { min-height: 60px; }
-.replying { flex-basis: 100%; display: flex; align-items: center; gap: 8px; font-size: var(--fs-cap); color: var(--ink2); background: var(--bg2); padding: 6px 10px; border-radius: 10px; }
+/* notes64 A1: the bar is held to the box's width (its nowrap quote widened the page, which slid sideways); no
+   overflow: hidden here, so the ✕'s 44px touch area isn't cut */
+.replying { flex: 0 0 100%; width: 100%; max-width: 100%; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: var(--fs-cap); color: var(--ink2); background: var(--bg2); padding: 6px 10px; border-radius: 10px; }
 .replying span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.replying > .ic, .replying > .ib { flex: none; }
 
 /* threads */
-.thread { display: flex; flex-direction: column; }
+.thread { display: flex; flex-direction: column; min-width: 0; }
 .msgs { display: flex; flex-direction: column; gap: 4px; max-height: 58vh; overflow-y: auto; padding: 4px 2px; overscroll-behavior: contain; }
 .thread.tall .msgs { max-height: 62vh; min-height: 200px; }
 .msg { display: flex; gap: 8px; align-items: flex-start; position: relative; margin-top: 8px; }
@@ -1514,6 +1517,7 @@ button.lnk { display: inline-flex; align-items: center; gap: 6px; min-height: 44
 /* with a mouse ⋯ rides on the bubble's top corner away from the face (in Arabic others' faces are on the left now) */
 @media (hover: hover) { [dir="rtl"] .circle-body.seg-chat .thread.me-sides .msg:not(.me-end) .bub .msg-more { inset-inline-end: auto; inset-inline-start: -10px; } }
 .bub p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bub > .re { max-width: 100%; min-width: 0; }
 .bub .re { font-size: var(--fs-cap); color: var(--ink2); border-inline-start: 3px solid var(--lapis); padding-inline-start: 8px; margin: 2px 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reacts { display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
 .rx { display: inline-flex; gap: 3px; align-items: center; padding: 1px 7px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); font-size: var(--fs-cap); }
@@ -6789,12 +6793,24 @@ html.bo-dragging, html.bo-dragging * { -webkit-user-select: none; user-select: n
    overlapping), 8px under (in the bar's 12px foot) */
 :is(.notes-bar, .ptab-bar) > .fbar-sub .fbar-pick { min-height: 30px; }
 :is(.notes-bar, .ptab-bar) > .fbar-sub .fbar-pick::after { inset: -7px -1px -9px; } /* (from inside its 1px edge) */
+/* ---- notes64 A3: news lines open what they are about. Only a line that opens something looks pressable (its text
+   block, .ev-go); a press on a button or name inside doesn't light the line. The face opens the profile like the name,
+   a small cover the book, «+N» the book's notes ---- */
+.ev-go { cursor: pointer; border-radius: 8px; margin: -4px -6px; padding: 4px 6px; -webkit-tap-highlight-color: transparent; }
+.ev-go:active:not(:has(button:active, [data-act]:active, .ev-rev:active)) { background: var(--bg2); }
+.ev-go:focus-visible { outline: 2px solid var(--lapis); outline-offset: 2px; }
+@media (hover: hover) { .ev-go:hover:not(:has(button:hover, [data-act]:hover)) .ev-l1 { color: var(--lapis); } }
+.ev-av[data-act], .ncard header > .av[data-act], .inkc-w[data-act] { cursor: pointer; }
+.nc-cv.go { position: relative; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; }
+.nc-cv.go::after { content: ''; position: absolute; inset: -10px -8px; }
+.hls-more { border: 1px solid var(--line); box-shadow: var(--lip); font-family: inherit; cursor: pointer; min-width: 44px; }
 </style>
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="ink.css">
 <link rel="stylesheet" href="pics.css">
 <link rel="stylesheet" href="voice.css">
 <link rel="stylesheet" href="majlis.css">
+<link rel="stylesheet" href="dm.css">
 <link rel="stylesheet" href="session.css">
 <link rel="stylesheet" href="suggest.css">
 <link rel="stylesheet" href="propfile.css">
@@ -6805,6 +6821,7 @@ html.bo-dragging, html.bo-dragging * { -webkit-user-select: none; user-select: n
 <link rel="stylesheet" href="shelf-b8.css">
 <link rel="stylesheet" href="shelf-b9.css">
 <link rel="stylesheet" href="shelf-b14.css">
+<link rel="stylesheet" href="bookinfo.css">
 </head>
 <body>
 <div id="app"></div>
@@ -6832,6 +6849,7 @@ html.bo-dragging, html.bo-dragging * { -webkit-user-select: none; user-select: n
 <script src="js/v-inbox.js"></script>
 <script src="js/v-extra.js"></script>
 <script src="js/booksearch.js"></script>
+<script src="js/bookinfo.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/reminders.js"></script>
 <script src="js/update.js"></script>
@@ -6858,6 +6876,7 @@ html.bo-dragging, html.bo-dragging * { -webkit-user-select: none; user-select: n
 <script src="js/pics.js"></script>
 <script src="js/voice.js"></script>
 <script src="js/majlis.js"></script>
+<script src="js/dm.js"></script>
 <script src="js/session.js"></script>
 <script src="js/away.js"></script>
 <script src="js/asks.js"></script>

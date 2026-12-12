@@ -332,6 +332,74 @@ async function touchDrag(cdp, pts, stepMs = 16) {
       }
     });
 
+    await step('notes64 fix4: sign-out drops this browser\'s web push (server and browser); the next account subscribes for itself only', async () => {
+      // A stand-in push manager (the test site is http on 127.0.0.1: no service worker); its subscription lives in
+      // localStorage under a key sign-out keeps, as a real browser keeps its own.
+      const ctx = await H.newContext(browser, { viewport: { width: 390, height: 844 } });
+      await ctx.addInitScript(() => {
+        const KEY = 'fakePushSub';
+        const make = (ep) => ({ endpoint: ep, toJSON: () => ({ endpoint: ep, keys: { p256dh: 'k', auth: 'a' } }), unsubscribe: async () => (localStorage.removeItem(KEY), true) });
+        const pm = {
+          getSubscription: async () => (localStorage.getItem(KEY) ? make(localStorage.getItem(KEY)) : null),
+          subscribe: async () => {
+            const ep = 'https://push.example/' + Math.random().toString(36).slice(2);
+            localStorage.setItem(KEY, ep);
+            return make(ep);
+          },
+        };
+        const reg = { pushManager: pm };
+        if (!('PushManager' in window)) window.PushManager = function () {};
+        Object.defineProperty(navigator.serviceWorker, 'ready', { get: () => Promise.resolve(reg) });
+        navigator.serviceWorker.getRegistration = async () => reg;
+        Object.defineProperty(Notification, 'permission', { get: () => 'granted' });
+      });
+      const subs = () => env.fake.sql('select endpoint, user_id::text as u from public.push_subscriptions order by endpoint');
+      const local = (q) => q.evaluate(() => localStorage.getItem('fakePushSub'));
+      const signIn = async (email, name) => {
+        const { page } = await H.newUser(browser, env, email, { context: ctx });
+        await page.fill('#cn-name', 'حلقة ' + name);
+        await page.click('#circle-new button');
+        await page.waitForSelector('#join-name', { timeout: 20000 });
+        await page.fill('#join-name', name);
+        await page.click('#join-form button[type=submit]');
+        await page.waitForSelector('.shell #screen .home', { timeout: 15000 });
+        await page.evaluate(() => window.A.Remind.set(true, 20));
+        return { page, uid: await page.evaluate(() => window.A.S.me) };
+      };
+      const signOut = async (q) => {
+        for (let i = 0; i < 3 && (await q.$('.sheet-wrap')); i++) await q.keyboard.press('Escape').then(() => T(300));
+        await q.evaluate(() => window.A.V.go('settings'));
+        await q.click('[data-auth="signout"]');
+        await q.waitForSelector('#auth-mail', { timeout: 15000 });
+      };
+      try {
+        const one = await signIn('push1@test.local', 'سارة');
+        const ep1 = await local(one.page);
+        let s = await subs();
+        assert(ep1 && s.length === 1 && s[0].endpoint === ep1 && s[0].u === one.uid, 'first subscription: ' + JSON.stringify(s));
+        await signOut(one.page);
+        s = await subs();
+        assert(!s.length, 'the first account\'s row is still on the server: ' + JSON.stringify(s));
+        assert(!(await local(one.page)), 'the browser kept its subscription');
+        await one.page.close();
+        // the second account turns reminders on: a fresh subscription, in its name only
+        const two = await signIn('push2@test.local', 'منى');
+        const ep2 = await local(two.page);
+        s = await subs();
+        assert(ep2 && ep2 !== ep1 && s.length === 1 && s[0].u === two.uid, 'second subscription: ' + JSON.stringify(s));
+        // the server can't be reached: the browser still unsubscribes
+        // (the fake client sends every table query to /rest/v1/__query, the table in its body)
+        await ctx.route(/\/rest\/v1\//, (r) => (/push_subscriptions/.test(r.request().postData() || '') ? r.abort('internetdisconnected') : r.continue()));
+        await signOut(two.page);
+        assert(!(await local(two.page)), 'the browser kept its subscription when the server call failed');
+        s = await subs();
+        assert(s.length === 1 && s[0].u === two.uid, 'the server delete was not blocked: ' + JSON.stringify(s));
+        return 'the failed delete left its row; the browser unsubscribed anyway';
+      } finally {
+        await ctx.close().catch(() => {});
+      }
+    });
+
     await step('No errors in the console', async () => {
       const errs = (p.__errors || []).filter((e) => !/favicon|fonts|404|INTERNET_DISCONNECTED|Failed to fetch/.test(e));
       assert(!errs.length, errs.slice(0, 4).join('\n'));

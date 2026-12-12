@@ -1,0 +1,58 @@
+/* «خاص»: private messages (notes64 D, site/js/dm.js). The thread reuses the chat's own look (.thread .msgs .msg .bub
+   .composer .day-line .new-line from index.html); only what is new lives here. */
+
+/* «المجلس | خاص»: two edged pills with the lip above the stream (the owner's pick, mock-up notes64/dm-options ١) */
+.dm-pills { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 10px; }
+.dm-pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink2); font: 600 var(--fs-sm) var(--f-ui); box-shadow: var(--lip); position: relative; }
+.dm-pill::after { content: ''; position: absolute; inset: -2px 0; } /* a 44px touch area */
+.dm-pill .ic { width: 15px; height: 15px; }
+.dm-pill.on { background: var(--lapis-s); border-color: var(--lapis); color: var(--lapis); box-shadow: none; }
+@media (hover: hover) { .dm-pill:not(.on):hover { color: var(--ink); background: var(--bg2); } }
+.dm-n { font-style: normal; min-width: 20px; height: 20px; line-height: 20px; padding: 0 6px; border-radius: 10px; background: var(--lapis); color: var(--on-lapis, #fff); font-size: 12px; font-weight: 700; text-align: center; }
+
+/* the list: a tile per person, edged with the lip (as «في الحلقة» rows / .hrow), 8px apart */
+.dm-list { display: grid; gap: 8px; }
+.dm-rows { display: grid; gap: 8px; }
+.dm-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 60px; padding: 10px 12px; text-align: start; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--lip); color: inherit; font: inherit; }
+.dm-row:active { transform: translateY(2px); box-shadow: none; }
+.dm-row.unread { border-color: var(--lapis); }
+@media (hover: hover) { .dm-row:hover { background: var(--bg2); } }
+.dm-rt { display: grid; gap: 2px; min-width: 0; }
+.dm-rt b { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--fs-body); }
+.dm-rt b bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dm-tag { display: inline-flex; color: var(--ink3); }
+.dm-tag .ic { width: 14px; height: 14px; }
+.dm-last { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink2); font-size: var(--fs-sm); }
+.dm-last.gone { font-style: italic; }
+.dm-row.unread .dm-last { color: var(--ink); font-weight: 600; }
+.dm-meta { display: grid; justify-items: end; gap: 4px; color: var(--ink3); font-size: var(--fs-cap, 12px); }
+.dm-empty, .dm-note { display: flex; align-items: center; gap: 8px; margin: 0; padding: 14px 16px; color: var(--ink2); }
+.dm-empty .ic, .dm-note .ic { flex: none; width: 18px; height: 18px; color: var(--lapis); }
+.dm-note { flex-wrap: wrap; }
+.dm-note .lnk { margin-inline-start: auto; min-height: 44px; }
+.dm-new-w { display: flex; justify-content: center; margin: 12px 0 4px; }
+.dm-new { color: var(--lapis); }
+
+/* the thread: «‹ خاص», their face and name, ⋯ */
+.dm-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; min-width: 0; }
+.dm-top .back { margin: 0; flex: none; }
+.dm-who { display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex: 1; min-height: 44px; padding: 0 4px; background: none; border: 0; color: var(--ink); font: 700 var(--fs-body) var(--f-ui); text-align: start; }
+.dm-who bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dm-top .dm-more { flex: none; }
+/* V.fitList: 180px, 100 while the keyboard is up. Wins over index.html's `.thread.tall .msgs { min-height: 200px }`
+   (a min-height beats the fitter's max-height: the box went under the keyboard; fix2 #1) */
+.dm-chat .thread.tall .msgs { min-height: 100px; }
+.dm-older-w { display: flex; justify-content: center; padding: 4px 0 8px; }
+.dm-thread .msg.dm-pend { opacity: 0.7; }
+.dm-gone { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--ink3); font-style: italic; }
+.dm-gone .ic { width: 14px; height: 14px; }
+.dm-closed { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-sm, 12px); background: var(--bg2); color: var(--ink2); }
+.dm-closed .ic { flex: none; width: 16px; height: 16px; color: var(--ink3); }
+.dm-closed .lnk { margin-inline-start: auto; min-height: 44px; }
+
+/* a member's profile: «رسالة خاصة» on its own row under the cheer and their shelf */
+.pf-acts .pf-dm { grid-column: 1 / -1; }
+
+/* the circle's details: the circle-wide switch */
+.ec-dm { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm, 12px); }
+.ec-dm .ecp-t { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }

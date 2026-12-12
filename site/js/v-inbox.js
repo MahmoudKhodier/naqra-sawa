@@ -45,7 +45,12 @@
     const mine = new Set(S.msgs.filter((m) => m.by === me).map((m) => m.id));
     // chapters' discussions were taken out (2026-11-28): replies left in them have nowhere to open
     // a reply past my reach («من غير حرق», a tagged one in «المجلس») shows no words here either
-    for (const m of S.msgs) if (m.re && mine.has(m.re) && m.by !== me && !/^hd-/.test(m.ch || '')) out.push({ t: m.at, kind: 'msgreply', who: m.by, b: m.b, ch: m.ch || 'gen', mid: m.id, text: V.mjLock && V.mjLock(m) ? `🔒 ${L('من غير حرق', 'no spoilers', 'بلا حرق')}` : (A.Voice && A.Voice.quote(m)) || (A.Pics ? A.Pics.quote(m) : m.text) });
+    // notes64 M: a message that mentions me is one line «منشن من …» (also when it answers mine: never two lines)
+    for (const m of S.msgs) {
+      if (m.by === me || /^hd-/.test(m.ch || '')) continue;
+      const men = V.mjMenMe && V.mjMenMe(m);
+      if (men || (m.re && mine.has(m.re))) out.push({ t: m.at, kind: men ? 'mention' : 'msgreply', who: m.by, b: (m.ref && m.ref.b) || m.b, ch: m.ch || 'gen', mid: m.id, text: V.mjLock && V.mjLock(m) ? `🔒 ${L('من غير حرق', 'no spoilers', 'بلا حرق')}` : (A.Voice && A.Voice.quote(m)) || (A.Pics ? A.Pics.quote(m) : m.text) });
+    }
     for (const b of S.books.values()) if (b.addedBy && b.addedBy !== me && b.addedAt) out.push({ t: b.addedAt, kind: 'book', who: b.addedBy, b: b.id, book: b });
     // headings others put in a book's contents (one line per person, book and day), when I use «الفهرس»
     if (A.Hd && A.Hd.on()) {
@@ -125,6 +130,7 @@
     // today-r4-8: «و» stands a little apart from the bold name before it («عمر ويوسف» read as one word)
     const and = (list) => list.slice(0, -1).join(L('، ', ', ')) + `<span class="ib-and">${L(' و', ' and ')}</span>` + list[list.length - 1];
     const whos = nm.length > 3 ? L(`${nm[0]}، ${nm[1]}<span class="ib-and"> و</span>${L.num(nm.length - 2)} كمان`, `${nm[0]}, ${nm[1]} and ${nm.length - 2} more`, `${nm[0]}، ${nm[1]} و${L.num(nm.length - 2)} غيرهم`) : nm.length > 1 ? and(nm) : who;
+    if (typeof x.line === 'function') return x.line(); // a line drawn by its own module (dm.js: «رسالة خاصة من …»)
     switch (x.kind) {
       case 'reply': return L(`رد من ${who} على ملاحظتك في ${title}`, `${who} replied to your note in ${title}`, `رد من ${who} على ملاحظتك في ${title}`);
       case 'thread': return L(`رد جديد من ${who} في نقاش شاركت فيه`, `${who} replied in a thread you're in`, `رد جديد من ${who} في نقاش شاركت فيه`);
@@ -149,6 +155,11 @@
         const bt = bk ? bdiT(bk.title) : '';
         return bk ? L(`رد من ${who} على رسالتك في مجلس ${bt}`, `${who} replied to your message in the Majlis of ${bt}`, `رد من ${who} على رسالتك في مجلس ${bt}`) : L(`رد من ${who} على رسالتك`, `${who} replied to your message`);
       }
+      case 'mention': {
+        const bk = x.b && x.b !== '_c' ? S.books.get(x.b) : null;
+        const bt = bk ? bdiT(bk.title) : '';
+        return bk ? L(`منشن من ${who} في مجلس ${bt}`, `Mention from ${who} in the Majlis of ${bt}`, `إشارة من ${who} في مجلس ${bt}`) : L(`منشن من ${who} في المجلس`, `Mention from ${who} in the Majlis`, `إشارة من ${who} في المجلس`);
+      }
       case 'book': return L(`كتاب جديد في الحلقة من ${who}: ${title}`, `${who} added a new book: ${title}`, `كتاب جديد في الحلقة من ${who}: ${title}`);
       case 'off': return L(`${who}: ${A.Off.text(x.o)}`, `${who}: ${A.Off.text(x.o)}`);
       case 'heads': return L(`في فهرس ${title}: ${L.count(x.n, 'heading')} من ${who}`, `${who} added ${L.count(x.n, 'heading')} to the contents of ${title}`, `في فهرس ${title}: ${L.count(x.n, 'heading')} من ${who}`);
@@ -164,7 +175,7 @@
     }
     return '';
   };
-  const ICON = { ask: 'hand', askans: 'hand', propose: 'vote', propok: 'check', propno: 'vote', sess: 'clock', sesscx: 'clock', pics: 'image', heads: 'list', reply: 'chat', thread: 'chat', like: 'heart', cheer: 'cheer', poke: 'hand', msgreply: 'chat', book: 'books', throw: 'sparkle', off: 'calendar', rrx: 'heart', evrx: 'heart' };
+  const ICON = { ask: 'hand', askans: 'hand', propose: 'vote', propok: 'check', propno: 'vote', sess: 'clock', sesscx: 'clock', pics: 'image', heads: 'list', reply: 'chat', thread: 'chat', like: 'heart', cheer: 'cheer', poke: 'hand', msgreply: 'chat', mention: 'at', book: 'books', throw: 'sparkle', off: 'calendar', rrx: 'heart', evrx: 'heart' };
 
   /* climb 52 r7: a quoted note ends on a whole word («…أهم من الإجابة…», never «الإجابة الـ…»): cut at a space here,
      then, once drawn, words come off the end until the line fits (fitWords) */
@@ -202,7 +213,7 @@
               // climb 52 r2: the kind is a small edged badge on the face's corner (it gave back a column of width).
               // today-r2-3: who and what take the whole width; the quoted words and the time share the small line under
               // it (the time held a column the card's full height, so titles wrapped onto a third line)
-              (x, i) => `<li class="${x.t > seen ? 'new' : ''}${x.kind === 'ask' ? ' ib-ask' : ''}"><button data-i="${i}"><span class="ib-av">${D.avatar(x.who, 'md')}<span class="ib-ic k-${x.kind}">${icon(ICON[x.kind])}</span></span><span class="ib-t"><span class="ib-l">${line(x)}</span><span class="ib-m">${x.text ? `<small class="ib-q" dir="auto">${esc(cutWords(String(x.text), 140))}</small>` : ''}<small class="ib-when">${L.ago(x.t)}</small></span></span></button>${x.kind === 'ask' && A.Asks ? A.Asks.inboxActs(x) : ''}</li>`
+              (x, i) => `<li class="${x.t > seen ? 'new' : ''}${x.kind === 'ask' ? ' ib-ask' : ''}"><button data-i="${i}"><span class="ib-av">${x.av || D.avatar(x.who, 'md')}<span class="ib-ic k-${x.kind}">${icon(ICON[x.kind] || x.ic || 'chat')}</span></span><span class="ib-t"><span class="ib-l">${line(x)}</span><span class="ib-m">${x.text ? `<small class="ib-q" dir="auto">${esc(cutWords(String(x.text), 140))}</small>` : ''}<small class="ib-when">${L.ago(x.t)}</small></span></span></button>${x.kind === 'ask' && A.Asks ? A.Asks.inboxActs(x) : ''}</li>`
             )
             .join('')}</ul>`
         : V.empty(L('مفيش جديد لسه', 'Nothing new yet', 'لا جديد بعد'), L('لما حد يرد عليك أو يشجعك هتلاقيه هنا.', 'Replies, likes and cheers for you will show up here.', 'عندما يرد عليك أحد أو يشجعك ستجد ذلك هنا.')),
@@ -228,11 +239,12 @@
           if (!b) return;
           const x = items[+b.dataset.i];
           api.close();
+          if (typeof x.go === 'function') return x.go(); // its own module opens it (dm.js: the thread)
           if ((x.kind === 'ask' || x.kind === 'askans') && A.Asks) return A.Asks.tap(x);
           if (x.pid && V.openProps) V.openProps(); // a suggestion: «كتبنا» at the suggestions
           else if (x.nid) V.openNote(x.nid, x.rid ? { rep: x.rid } : {}); // a reply: the list opens at it
           // «المجلس»: the whole stream, at that reply, lit
-          else if (x.kind === 'msgreply') V.openMajlis ? V.openMajlis(null, null, x.mid) : V.go('circle', { seg: 'chat' });
+          else if (x.kind === 'msgreply' || x.kind === 'mention') V.openMajlis ? V.openMajlis(null, null, x.mid) : V.go('circle', { seg: 'chat' });
           else if (x.kind === 'poke' && x.b && S.books.has(x.b)) A.R.open(x.b);
           else if (x.kind === 'throw' && A.Play) A.Play.throwSheet(x.who);
           else if (x.kind === 'heads' && A.Hd && D.book(x.b)) A.Hd.sheet(x.b);

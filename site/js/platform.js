@@ -1371,6 +1371,90 @@
       there: async (path) => !!(await P.pics.get(path)),
       msgThere: (id) => P.pics.there('msgs/' + id),
     });
+    /* ---------- private messages (notes64 D, dm.js): tables dm_threads / dm_messages / dm_state, never `docs` ----------
+       Threads belong to two people, not to a circle (so this doesn't depend on C). Every write is an RPC the server
+       checks (dm_open / dm_send / dm_delete / dm_mark); reads go through RLS (only the two). Errors come back as
+       `dm_<why>` (dm_off, dm_apart, dm_closed, dm_mineoff, dm_iblocked, dm_refused, dm_rate, dm_body, dm_not) or
+       `dm_missing` (a database without the migration: dm.js then hides «خاص»). The cache is one IndexedDB entry per
+       signed-in user in 'qs-sync', which sign-out deletes. */
+    const dmErr = (e) => {
+      const m = /^dm (\w+)/.exec((e && e.message) || '');
+      if (m) return err('dm_' + m[1], e.message);
+      if (e && (rpcMissing(e) || e.code === 'PGRST205' || e.code === '42P01')) return err('dm_missing', e.message);
+      return mapErr(e);
+    };
+    const dmRpc = async (fn, args) => {
+      const { data, error } = await client.rpc(fn, args);
+      if (error) throw dmErr(error);
+      return data;
+    };
+    const DM_COLS = 'id, thread_id, seq, sender, body, re, deleted, created_at, updated_at';
+    let dmCh = null;
+    P.dm = Object.freeze({
+      me: () => me,
+      list: async () => {
+        const d = await dmRpc('dm_list', {});
+        return Array.isArray(d) ? d : [];
+      },
+      open: (other) => dmRpc('dm_open', { p_other: other }),
+      can: (other) => dmRpc('dm_can', { p_other: other }),
+      // into a thread, or (thread null) to a person: the first message makes their thread (fix2)
+      send: (thread, body, re, id, to) => dmRpc('dm_send', { p_thread: thread || null, p_body: body, p_re: re || null, p_id: id || null, p_to: to || null }),
+      del: (id) => dmRpc('dm_delete', { p_id: id }),
+      mark: (thread, o = {}) =>
+        dmRpc('dm_mark', { p_thread: thread, p_seen: o.seen == null ? null : o.seen, p_muted: o.muted == null ? null : !!o.muted, p_blocked: o.blocked == null ? null : !!o.blocked }),
+      // a thread's messages, newest `limit` (older than `before` = a seq), returned oldest first
+      msgs: async (thread, o = {}) => {
+        let q = client.from('dm_messages').select(DM_COLS).eq('thread_id', thread);
+        if (o.before) q = q.lt('seq', o.before);
+        const { data, error } = await q.order('seq', { ascending: false }).limit(o.limit || 50);
+        if (error) throw dmErr(error);
+        return (data || []).slice().reverse();
+      },
+      // what changed in a thread after (at, after) (new ones and deletes), after a reconnect: a page of SINCE in the
+      // order of updated_at, then id, strictly after that pair (rows of the same time with a greater id, then later
+      // times), so a full page of one timestamp never stalls; dm.js asks again from the last one until a page comes
+      // back short. No `after`: from `at` on.
+      SINCE: 500,
+      since: async (thread, at, after) => {
+        const base = () => client.from('dm_messages').select(DM_COLS).eq('thread_id', thread);
+        let out = [];
+        if (after) {
+          const { data, error } = await base().eq('updated_at', at).gt('id', after).order('id', { ascending: true }).limit(500);
+          if (error) throw dmErr(error);
+          out = data || [];
+          if (out.length >= 500) return out;
+        }
+        const q = after ? base().gt('updated_at', at) : base().gte('updated_at', at);
+        const { data, error } = await q.order('updated_at', { ascending: true }).order('id', { ascending: true }).limit(500 - out.length);
+        if (error) throw dmErr(error);
+        return out.concat(data || []);
+      },
+      // live changes for me (RLS sends only my threads and my own state): fn({table, type, row}); fn({type: 'reconnect'})
+      // each time the channel is up again, and fn({type: 'subscribed'}) the first time (fix3 #5: what came between the
+      // list and the channel is caught up then)
+      subscribe: (fn) => {
+        if (dmCh) client.removeChannel(dmCh);
+        let first = true;
+        const on = (table) => (p) => fn({ table, type: p.eventType, row: p.new && Object.keys(p.new).length ? p.new : null });
+        dmCh = client
+          .channel('dm-' + me)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'dm_messages' }, on('dm_messages'))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'dm_threads' }, on('dm_threads'))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'dm_state', filter: `user_id=eq.${me}` }, on('dm_state'));
+        dmCh.subscribe((status) => {
+          if (status !== 'SUBSCRIBED') return;
+          fn({ type: first ? 'subscribed' : 'reconnect' });
+          first = false;
+        });
+        return () => {
+          if (dmCh) client.removeChannel(dmCh);
+          dmCh = null;
+        };
+      },
+      cacheGet: () => idb.get('dm:' + me),
+      cachePut: (v) => idb.put('dm:' + me, v),
+    });
     P.fetchAsset = async (id, onProg) => {
       const { data, error } = await bucket.createSignedUrl(id, 3600);
       if (error || !data) throw Object.assign(new Error('signed url'), { status: 403 });

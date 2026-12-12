@@ -11,6 +11,7 @@
    - «من غير حرق»: someone else's message tagged with a page or portion that starts past my reach is a locked bubble.
    - The tag is picked with «@» typed at the start of a word, or the @ inside the box beside 📷: the circle's books, then the
      whole book, its portions (the current one first) or a page. One tag a message; it sits above the box with ✕.
+     notes64 M: the same picker shows the members first (faces): a face puts «@الاسم » in the words (mentions below).
    - V.openMajlis(b, ch, mid): the one way in. With a book (and a portion), «المجلس» shows only that book's (or
      portion's) messages under one filter pill «📖 ⁨title⁩ › الورد ٣ ✕», and the box starts with that tag; with a page
      (the reader) the box starts with the page. With mid, the stream goes to that message and lights it.
@@ -294,7 +295,7 @@
     // both always there (the tag's row empty without one) and keyed: a redraw (V.patch) never shifts the box's
     // children, which would move the textarea being typed in (and blur it), nor puts one onto the other
     const top = `<div class="mj-draft" data-key="mjdr-${esc(key)}">${t && !sameTag(t, opts.mjDef) ? `<span class="mj-dp">${tagHtml(t)}<button type="button" class="mj-x" data-act="mj-untag" data-k="${esc(key)}" aria-label="${L('شيل الربط', 'Remove the tag', 'أزل الربط')}">${icon('close')}</button></span>` : ''}</div><div class="mj-pk" data-key="mjpk-${esc(key)}" data-k="${esc(key)}" data-rt-skip></div>`;
-    const at = `<button type="button" class="ib mj-at${PK && PK.key === key ? ' on' : ''}" data-act="mj-at" data-k="${esc(key)}" aria-label="${L('اربط الرسالة بكتاب أو ورد أو صفحة', 'Tag a book, portion or page', 'اربط الرسالة بكتاب أو ورد أو صفحة')}">${icon('at')}</button>`;
+    const at = `<button type="button" class="ib mj-at${PK && PK.key === key ? ' on' : ''}" data-act="mj-at" data-k="${esc(key)}" aria-label="${L('اذكر حد أو اربط بكتاب', 'Mention someone or tag a book', 'اذكر أحدًا أو اربط بكتاب')}">${icon('at')}</button>`;
     // 📷: pictures belong to a book; with no tag yet, the picker asks which one first
     const cam = !A.Pics ? '' : t && A.Pics.can(t.b) ? A.Pics.button(w.b, w.ch, key) : picsOk() ? `<button type="button" class="ib pic-btn" data-act="mj-pic" data-k="${esc(key)}" aria-label="${L('ضيف صور', 'Add pictures', 'أضف صورًا')}">${icon('camera')}</button>` : '';
     // @ and 📷 sit inside the box at its end, as in WhatsApp (owner, 2026-12-06; majlis.css): @ steps out once there
@@ -325,6 +326,8 @@
     const rank = (b) => ({ reading: 0, planned: 1, done: 2 })[b.status || 'reading'] ?? 1;
     return [...S.books.values()].filter((b) => bookOk(b.id)).sort((x, y) => rank(x) - rank(y) || String(y.addedAt || '').localeCompare(String(x.addedAt || '')));
   };
+  // notes64 M: the members' faces, a sliding row of edged tiles (a tap = a mention)
+  const facesHtml = (us) => (us.length ? `<div class="mj-pk-ppl">${us.map((u) => `<button type="button" class="mj-pk-u" data-act="mj-pk-u" data-u="${esc(u)}">${D.avatar(u, 'md')}<bdi class="mj-pk-un">${esc(D.name(u))}</bdi></button>`).join('')}</div>` : '');
   const row = (attrs, inner, cls = '') => `<button type="button" class="mj-pk-r${cls}" ${attrs}>${inner}</button>`;
   const pkHtml = () => {
     if (!PK) return '';
@@ -332,10 +335,14 @@
     if (PK.step === 'books' || !bookOk(PK.b)) {
       const norm = V._arNorm || ((s) => String(s || '').toLowerCase());
       const q = norm(PK.q || '');
-      const list = books().filter((b) => !q || norm(b.title).includes(q) || norm(b.author || '').includes(q));
-      return `<div class="mj-pk-in" role="dialog" aria-label="${L('اربط بكتاب', 'Tag a book', 'اربط بكتاب')}">
-        <header><b>${PK.pic ? L('الصور دي عن أنهي كتاب؟', 'Which book are these pictures about?', 'عن أي كتاب هذه الصور؟') : L('اربط رسالتك بكتاب', 'Tag your message with a book', 'اربط رسالتك بكتاب')}</b>${x}</header>
-        <div class="mj-pk-l">${list.length ? list.map((b) => row(`data-act="mj-pk-b" data-b="${esc(b.id)}"`, `${V.cover(b, 'xs')}<span class="mj-pk-t" dir="auto">${esc(b.title)}</span>${icon('fwd', 'flip-rtl mj-pk-go')}`)).join('') : `<p class="muted mj-pk-none">${L('مفيش كتاب بالاسم ده', 'No book by that name', 'لا يوجد كتاب بهذا الاسم')}</p>`}</div>
+      // notes64 M: the circle's members first (faces + names, never me), then the books; pictures ask a book only
+      const ppl = PK.pic ? [] : menWho(PK.q);
+      const list = /\s/.test(PK.q || '') ? [] : books().filter((b) => !q || norm(b.title).includes(q) || norm(b.author || '').includes(q));
+      const faces = facesHtml(ppl);
+      const none = !ppl.length && !list.length ? `<p class="muted mj-pk-none">${PK.pic ? L('مفيش كتاب بالاسم ده', 'No book by that name', 'لا يوجد كتاب بهذا الاسم') : L('مفيش حد ولا كتاب بالاسم ده', 'Nobody and no book by that name', 'لا أحد ولا كتاب بهذا الاسم')}</p>` : '';
+      return `<div class="mj-pk-in" role="dialog" aria-label="${PK.pic ? L('اربط بكتاب', 'Tag a book', 'اربط بكتاب') : L('اذكر حد أو اربط بكتاب', 'Mention someone or tag a book', 'اذكر أحدًا أو اربط بكتاب')}">
+        <header><b>${PK.pic ? L('الصور دي عن أنهي كتاب؟', 'Which book are these pictures about?', 'عن أي كتاب هذه الصور؟') : L('اذكر حد أو اربط بكتاب', 'Mention someone or tag a book', 'اذكر أحدًا أو اربط بكتاب')}</b>${x}</header>
+        <div class="mj-pk-l">${faces}${list.map((b) => row(`data-act="mj-pk-b" data-b="${esc(b.id)}"`, `${V.cover(b, 'xs')}<span class="mj-pk-t" dir="auto">${esc(b.title)}</span>${icon('fwd', 'flip-rtl mj-pk-go')}`)).join('')}${none}</div>
       </div>`;
     }
     const book = S.books.get(PK.b);
@@ -350,11 +357,14 @@
     const page = Math.max(1, prog.last || sp.from || 1);
     const pw = (w) => `${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}`;
     // the box's tag is the filter's own (its pill hidden): taking it off lives here, first
+    // notes64 M: opened straight here (the @ tile on a tagged box): the members' faces still come first
+    const ppl = PK.direct && !PK.pic ? menWho('') : [];
+    const faces = facesHtml(ppl);
     const off = !PK.pic && sameTag(draftOf(PK.key), DEF.get(PK.key)) ? row(`data-act="mj-untag" data-k="${esc(PK.key)}"`, `<span class="mj-pk-ic" aria-hidden="true">${icon('close')}</span><span class="mj-pk-t">${L('من غير ربط', 'No tag', 'بلا ربط')}</span>`) : '';
     return `<div class="mj-pk-in" role="dialog" aria-label="${esc(book.title)}">
       <header><button type="button" class="ib sm mj-pk-back" data-act="mj-pk-back" aria-label="${L('الكتب', 'Books', 'الكتب')}">${icon('back', 'flip')}</button><b dir="auto">${esc(book.title)}</b>${x}</header>
       <div class="mj-pk-l">
-        ${off}${row(`data-act="mj-pk-pick" data-b="${esc(book.id)}"`, `<span class="mj-pk-ic" aria-hidden="true">📖</span><span class="mj-pk-t">${L('الكتاب كله', 'The whole book', 'الكتاب كله')}</span>`)}
+        ${faces}${off}${row(`data-act="mj-pk-pick" data-b="${esc(book.id)}"`, `<span class="mj-pk-ic" aria-hidden="true">📖</span><span class="mj-pk-t">${L('الكتاب كله', 'The whole book', 'الكتاب كله')}</span>`)}
         ${list.map((w) => row(`data-act="mj-pk-pick" data-b="${esc(book.id)}" data-w="${esc(w.id)}"`, `<span class="mj-pk-t">${wordW(w)}</span><small>${pw(w)}</small>${w === cur ? `<i class="mj-pk-now">${L('دلوقتي', 'now', 'الآن')}</i>` : ''}`, w === cur ? ' cur' : '')).join('')}
         ${ws.length > list.length ? row('data-act="mj-pk-all"', `<span class="mj-pk-t">${L('كل الأوراد', 'All portions', 'كل الأوراد')}</span><small>${L.num(ws.length)}</small>`, ' more') : ''}
         <div class="mj-pk-pg"><label><span>${L('صفحة…', 'A page…', 'صفحة…')}</span><input type="number" min="1" max="${Math.max(1, +book.pages || 9999)}" value="${page}" inputmode="numeric" data-mj-page aria-label="${L('رقم الصفحة', 'Page number', 'رقم الصفحة')}"></label><button type="button" class="btn sm" data-act="mj-pk-page" data-b="${esc(book.id)}">${L('تمام', 'Done', 'تم')}</button></div>
@@ -370,6 +380,14 @@
         el._pk = html;
         el.innerHTML = html;
       }
+      // notes64 M: never taller than the room above the box (under the top bar), so its header stays in sight on a
+      // short «المجلس» (the faces made it taller); the rows scroll inside
+      if (html) {
+        const hud = document.getElementById('hud');
+        const top = hud ? Math.max(0, hud.getBoundingClientRect().bottom) : 0;
+        const room = Math.round(el.parentElement.getBoundingClientRect().top - 6 - top - 8);
+        el.style.setProperty('--pk-room', Math.max(180, room) + 'px');
+      }
     }
     for (const b of document.querySelectorAll('.mj-at[data-k]')) b.classList.toggle('on', !!PK && PK.key === b.dataset.k);
   };
@@ -377,7 +395,7 @@
     PK = Object.assign({ key, step: 'books', b: '', all: false, q: '', at: -1, pic: false }, o);
     // a book already tagged: straight to its portions and pages
     const t = draftOf(key);
-    if (o.step == null && PK.at < 0 && t) Object.assign(PK, { step: 'book', b: t.b });
+    if (o.step == null && PK.at < 0 && t) Object.assign(PK, { step: 'book', b: t.b, direct: true });
     paint();
   };
   const closePk = () => {
@@ -394,9 +412,9 @@
     const ta = taOf(key);
     if (!ta || !PK || PK.at < 0) return;
     const v = ta.value;
-    const m = /^@[^\s@]*/.exec(v.slice(PK.at));
-    if (!m) return;
-    let a = PK.at, z = PK.at + m[0].length;
+    const typed = '@' + (PK.q || '');
+    if (v.slice(PK.at, PK.at + typed.length) !== typed) return;
+    let a = PK.at, z = PK.at + typed.length;
     if (v[z] === ' ' && (a === 0 || v[a - 1] === ' ')) z++;
     ta.value = v.slice(0, a) + v.slice(z);
     ta.setSelectionRange(a, a);
@@ -429,7 +447,7 @@
     U.toast(L('الصور لازم تبقى عن كتاب: اختار كتاب أو شيلها.', 'Pictures go with a book: pick one or take them out.', 'الصور تكون عن كتاب: اختر كتابًا أو أزلها.'), 'warn');
   };
   V.actions['mj-pk-close'] = () => closePk();
-  V.actions['mj-pk-back'] = () => PK && (Object.assign(PK, { step: 'books', b: '', all: false }), paint());
+  V.actions['mj-pk-back'] = () => PK && (Object.assign(PK, { step: 'books', b: '', all: false, direct: false }), paint());
   V.actions['mj-pk-b'] = (a) => PK && (Object.assign(PK, { step: 'book', b: a.dataset.b, all: false }), paint());
   V.actions['mj-pk-all'] = () => PK && ((PK.all = true), paint());
   V.actions['mj-pk-pick'] = (a) => pick(a.dataset.w ? { b: a.dataset.b, w: a.dataset.w } : { b: a.dataset.b });
@@ -448,11 +466,19 @@
     if (!f) return;
     const key = f.dataset.key;
     const caret = ta.selectionStart || 0;
-    const m = /(^|\s)@([^\s@]*)$/.exec(ta.value.slice(0, caret));
-    if (m) {
-      const at = caret - m[2].length - 1;
-      if (!PK || PK.key !== key || PK.at !== at) PK = { key, step: 'books', b: '', all: false, q: m[2], at, pic: false };
-      else PK.q = m[2];
+    // notes64 M: a name may have spaces: past a space it stays open while what was typed still matches a member
+    // (and isn't a name picked already, «@سارة » then more words)
+    const m = /(^|\s)@(\S[^@\n]{0,39})?$/.exec(ta.value.slice(0, caret));
+    const q = (m && m[2]) || '';
+    // a name picked already followed by more words closes it, unless another member's longer name still fits
+    // («@سارة م…» while «سارة محمد» is in the circle); right after the pick («@سارة ») it stays shut
+    const pre = (MEN.get(key) || []).filter((x) => q.startsWith(x.n + ' '));
+    const who = m && /\s/.test(q) ? menWho(q) : [];
+    const open = !/\s/.test(q) || (who.length && (!pre.length || (who.some((u) => !pre.some((x) => x.u === u)) && !pre.some((x) => q === x.n + ' '))));
+    if (m && open) {
+      const at = caret - q.length - 1;
+      if (!PK || PK.key !== key || PK.at !== at) PK = { key, step: 'books', b: '', all: false, q, at, pic: false };
+      else PK.q = q;
       return paint();
     }
     if (PK && PK.key === key && PK.at >= 0) closePk();
@@ -474,6 +500,13 @@
         return pickPage(PK.b);
       }
       if (e.target.matches && e.target.matches('[data-stream] textarea') && PK.step === 'books' && PK.at >= 0) {
+        // the first member, else the first book
+        const u = document.querySelector('.mj-pk [data-act="mj-pk-u"]');
+        if (u) {
+          e.preventDefault();
+          e.stopPropagation();
+          return pickMan(u.dataset.u);
+        }
         const first = document.querySelector('.mj-pk [data-act="mj-pk-b"]');
         if (!first) return;
         e.preventDefault();
@@ -489,6 +522,173 @@
     if (!PK || !e.target.closest) return;
     if (e.target.closest('.mj-pk, .mj-at, [data-act="mj-pic"]') || e.target.closest(`[data-send][data-key="${CSS.escape(PK.key)}"] textarea`)) return;
     closePk();
+  });
+
+  /* ---------- notes64 M: mentions ----------
+     Picked in the picker above (typed «@…» or the @ tile): «@الاسم » goes into the words and {u, n} into the box's
+     draft (MEN, by box key). Sent: `men = [{u, n}]` on the message (≤10, never me, only those whose «@n» is still in
+     the words, one each); the server checks it and never lets it change (20261212070000_mentions.sql). Shown: each
+     «@n» still in the words is the member's current name, bold lapis, a tap = their profile; older apps print the
+     words as they are. */
+  const MEN = new Map(); // box key → [{u, n}] picked
+  // «@n» counts only as a word of its own: at the start or after a space or punctuation, and the end, a space or
+  // punctuation after it (a shorter name never lights the start of a longer «@word»); the same rule at send and drawn
+  const BND = /[\s.,!?؟،:؛()[\]«»"'…]/;
+  const menAt = (t, i, n) => t.startsWith('@' + n, i) && (i === 0 || BND.test(t[i - 1])) && (i + 1 + n.length >= t.length || BND.test(t[i + 1 + n.length]));
+  const menHas = (t, n) => {
+    for (let i = t.indexOf('@' + n); i >= 0; i = t.indexOf('@' + n, i + 1)) if (menAt(t, i, n)) return true;
+    return false;
+  };
+  V._menHas = menHas;
+  // fix2 #11: the one rule for which «@…» names whom, at send, drawn and in «الجديد ليك»: the words read from the
+  // start, each «@» at a word's start taken once, by the longest name that fits there as a whole word («@سارة محمد»
+  // is سارة محمد, never also سارة). Two members with the same name: both entries count at that «@» (fix3 #3; the
+  // server's msg_men_hits says the same). Returns [{i, x}] (x an entry {u, n} of `list`; several at one i then).
+  const menScan = (t, list) => {
+    const men = list.slice().sort((a, b) => b.n.length - a.n.length);
+    const out = [];
+    for (let i = 0; i < t.length; ) {
+      const x = t[i] === '@' ? men.find((y) => menAt(t, i, y.n)) : null;
+      if (!x) {
+        i++;
+        continue;
+      }
+      for (const y of men) if (y.n === x.n) out.push({ i, x: y });
+      i += x.n.length + 1;
+    }
+    return out;
+  };
+  V._menScan = menScan;
+  const nameOf = (u) => Array.from(String(D.name(u) || '').trim()).slice(0, 60).join('');
+  // members a typed query fits (Arabic folded, spaces ignored), those it starts first; never me
+  const menWho = (q) => {
+    const norm = V._arNorm || ((s) => String(s || '').toLowerCase());
+    const k = norm(q || '');
+    if (/\s/.test(q || '') && !k) return [];
+    const us = D.memberIds().filter((u) => u !== S.me && S.members.has(u));
+    if (!k) return us;
+    const hit = us.filter((u) => norm(D.name(u)).includes(k));
+    return [...hit.filter((u) => norm(D.name(u)).startsWith(k)), ...hit.filter((u) => !norm(D.name(u)).startsWith(k))];
+  };
+  const pickMan = (u) => {
+    const key = PK && PK.key;
+    const ta = key && taOf(key);
+    const n = nameOf(u);
+    if (!ta || !n || u === S.me) return closePk();
+    const v = ta.value;
+    let a, z;
+    const typed = '@' + (PK.q || '');
+    if (PK.at >= 0 && v.slice(PK.at, PK.at + typed.length) === typed) (a = PK.at), (z = PK.at + typed.length);
+    else (a = ta.selectionStart == null ? v.length : ta.selectionStart), (z = ta.selectionEnd == null ? a : ta.selectionEnd);
+    let ins = `@${n} `;
+    if (a > 0 && !/\s/.test(v[a - 1])) ins = ' ' + ins;
+    if (v[z] === ' ') z++;
+    ta.value = v.slice(0, a) + ins + v.slice(z);
+    const c = a + ins.length;
+    ta.setSelectionRange(c, c);
+    MEN.set(key, [...(MEN.get(key) || []).filter((x) => x.u !== u), { u, n }]);
+    closePk();
+    V.growTa(ta);
+    ta.focus({ preventScroll: true });
+  };
+  V.actions['mj-pk-u'] = (a) => pickMan(a.dataset.u);
+  // at send: the box's mentions still in the words (taken from the draft; V.mjMenBack puts them back if not sent)
+  V.mjMenTake = (key, text) => {
+    const list = (MEN.get(key) || []).filter((y) => y.u !== S.me && S.members.has(y.u));
+    MEN.delete(key);
+    // a short name erased, or written over by a longer one at the same «@», mentions nobody; fix4: per name only as
+    // many picks as «@name» tokens are left, the latest picks first (a same-name member picked, erased, then the
+    // other one picked: only the second is sent)
+    const left = new Map(); // name → the «@» places it names
+    for (const { i, x } of menScan(String(text || ''), list)) left.set(x.n, (left.get(x.n) || new Set()).add(i));
+    const keep = new Set();
+    for (let k = list.length - 1; k >= 0; k--) {
+      const s = left.get(list[k].n);
+      if (s && s.size > [...keep].filter((j) => list[j].n === list[k].n).length) keep.add(k);
+    }
+    // in pick order, so the k-th «@name» in the words goes to the k-th pick of that name (V.mjText)
+    return list
+      .filter((_, k) => keep.has(k))
+      .filter((x, k, a) => a.findIndex((y) => y.u === x.u) === k) // one entry per member (the server refuses a double)
+      .map((x) => ({ u: x.u, n: x.n }))
+      .slice(0, 10);
+  };
+  V.mjMenBack = (key, men) => {
+    if (!men || !men.length) return;
+    const cur = MEN.get(key) || []; // picked again while it was sending: that later pick stays, the old one goes
+    MEN.set(key, [...men.filter((x) => !cur.some((y) => y.u === x.u)), ...cur]);
+  };
+  const menList = (m) => (Array.isArray(m && m.men) ? m.men.filter((x) => x && typeof x.u === 'string' && typeof x.n === 'string' && x.n) : []);
+  // a message that mentions me (sent by someone else) and still does: an edit that took «@me» out of the words drops
+  // its «منشن من …» line (as the drawn mention goes)
+  V.mjMenMe = (m) => !!m && m.by !== S.me && menScan(String(m.text || ''), menList(m)).some((h) => h.x.u === S.me);
+  // the words with each mention drawn (escaped); no mentions: the words escaped, as before
+  V.mjText = (m) => {
+    const t = String((m && m.text) || '');
+    // (someone who left still claims their «@name»: it is printed as words, never lit as a shorter member's name)
+    const all = menScan(t, menList(m)).filter((h) => S.members.has(h.x.u));
+    if (!all.length) return esc(t);
+    // fix4: same names: the k-th «@name» is the k-th entry of that name (in `men`'s order); with fewer «@name» than
+    // entries (an older message, an edit) the first ones are me first, as before
+    const ids = new Map(); // name → [uid] in men order
+    for (const h of all) {
+      const l = ids.get(h.x.n) || ids.set(h.x.n, []).get(h.x.n);
+      if (!l.includes(h.x.u)) l.push(h.x.u);
+    }
+    const at = new Map(); // «@» place → the name there
+    for (const h of all) at.set(h.i, h.x.n);
+    const used = new Map(); // name → «@name» drawn so far
+    const hits = [...at].map(([i, n]) => {
+      let l = ids.get(n);
+      const occ = [...at.values()].filter((y) => y === n).length;
+      if (occ < l.length && l.includes(S.me)) l = [S.me, ...l.filter((u) => u !== S.me)];
+      const k = used.get(n) || 0;
+      used.set(n, k + 1);
+      return { i, x: { u: l[Math.min(k, l.length - 1)], n } };
+    });
+    let out = '', from = 0;
+    for (const { i, x } of hits) {
+      out += esc(t.slice(from, i)) + `<bdi class="mj-men${x.u === S.me ? ' me' : ''}" data-act="member" data-uid="${esc(x.u)}" role="button" tabindex="0">@${esc(D.name(x.u))}</bdi>`;
+      from = i + x.n.length + 1;
+    }
+    return out + esc(t.slice(from));
+  };
+  document.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.mj-men')) {
+      e.preventDefault();
+      e.target.click();
+    }
+  });
+  // a mention's push opens …/?mj=<message>&c=<circle>: that message in «المجلس» (another of my circles: switched to)
+  let mjLink = null;
+  try {
+    const sp = new URLSearchParams(location.search);
+    if (sp.get('mj')) mjLink = { id: sp.get('mj'), c: sp.get('c') || '', t: Date.now() };
+  } catch (e) {}
+  V.after.push(() => {
+    if (!mjLink || !S.me || !D.joined() || !S.loaded.msgs) return;
+    const cur = A.CIRCLE && A.CIRCLE.id;
+    const x = mjLink;
+    let moved = '';
+    try {
+      moved = sessionStorage.getItem('mjMoved') || '';
+    } catch (e) {}
+    if (x.c && cur && x.c !== cur && (A.CIRCLES || []).some((c) => c.id === x.c) && moved !== x.id) {
+      try {
+        sessionStorage.setItem('mjMoved', x.id); // once: never a loop of reloads
+      } catch (e) {
+        return;
+      }
+      U.store.set('circle', x.c);
+      return location.reload();
+    }
+    const there = S.msgs.some((m) => m.id === x.id);
+    if (!there && !(D.fresh && D.fresh()) && Date.now() - x.t < 15000) return;
+    mjLink = null;
+    try {
+      history.replaceState(history.state, '', location.pathname + location.hash);
+    } catch (e) {}
+    if (there) setTimeout(() => V.openMajlis(null, null, x.id), 0);
   });
 
   /* ---------- the circle tab's «المجلس» ---------- */

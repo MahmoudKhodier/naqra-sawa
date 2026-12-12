@@ -122,6 +122,70 @@ echo "== concurrency: two doc_merge calls on the same row at the same time"
        from public.docs where circle_id = t.id('c1') and col = 'notes' and id = 'conc'"
 } >>"$OUT" 2>&1 || true
 
+echo "== concurrency: two private messages from one sender at once never pass 30 a minute (notes64 fix1)"
+{
+  # MO has written 29 in the last minute, into a thread with MB; then two sends into two threads at the same time
+  # (a second thread for MO, made here as the database: a first dm_send would count in MO's minute)
+  q "with x as (insert into public.dm_threads (user_a, user_b)
+       values (least(t.id('MO'), t.id('MA')), greatest(t.id('MO'), t.id('MA'))) returning id)
+     select t.set('tOB', id::text) from x" >/dev/null
+  q "begin; select t.login('MO');
+     select count(*) from generate_series(1, 29) g, lateral dm_send(t.id('tOA'), 'سطر ' || g);
+     commit;" >/dev/null
+  psql_admin -At -c "begin;
+    select t.login('MO');
+    select 1 from dm_send(t.id('tOA'), 'الـ٣٠');
+    select pg_sleep(2);
+    commit;" >/dev/null 2>"$TMP/dmc1.err" &
+  P1=$!
+  sleep 0.5
+  psql_admin -At -c "begin;
+    select t.login('MO');
+    select 1 from dm_send(t.id('tOB'), 'الـ٣١ في محادثة تانية');
+    commit;" >/dev/null 2>"$TMP/dmc2.err" &
+  P2=$!
+  sleep 0.7
+  q "select t.ok(count(*) = 1, 'concurrency: the second send waits for the first (one sender at a time)')
+       from pg_stat_activity where wait_event_type = 'Lock' and query like '%dm_send%'"
+  wait "$P1" && echo "ok - concurrency: the 30th went in" || echo "not ok - concurrency: the 30th failed # $(cat "$TMP/dmc1.err")"
+  if wait "$P2"; then echo "not ok - concurrency: the 31st passed"
+  elif grep -q 'dm rate' "$TMP/dmc2.err"; then echo "ok - concurrency: the 31st, in another thread, is refused (dm rate)"
+  else echo "not ok - concurrency: the 31st failed otherwise # $(cat "$TMP/dmc2.err")"; fi
+  q "select t.is(count(*), 30::bigint, 'concurrency: 30 from MO in the minute, not 31')
+       from public.dm_messages where sender = t.id('MO') and created_at > now() - interval '1 minute'"
+} >>"$OUT" 2>&1 || true
+
+echo "== concurrency: two mentions from one sender at once never pass 5 an hour (notes64 fix3 #1)"
+{
+  # E has pushed 4 mentions to D this hour (test_mentions.sql's circle cX); then two more at the same time
+  q "begin; select t.login('E');
+     select t.lives(t.menby('E', 'cc' || g, jsonb_build_array(jsonb_build_object('u', t.v('D'), 'n', 'دال')), '@دال رقم ' || g), 'x')
+       from generate_series(1, 4) g;
+     commit;" >/dev/null
+  psql_admin -At -c "begin;
+    select t.login('E');
+    select t.lives(t.menby('E', 'cc5', jsonb_build_array(jsonb_build_object('u', t.v('D'), 'n', 'دال')), '@دال الخامسة'), 'x');
+    select pg_sleep(2);
+    commit;" >/dev/null 2>"$TMP/mnc1.err" &
+  P1=$!
+  sleep 0.5
+  psql_admin -At -c "begin;
+    select t.login('E');
+    select t.lives(t.menby('E', 'cc6', jsonb_build_array(jsonb_build_object('u', t.v('D'), 'n', 'دال')), '@دال السادسة'), 'x');
+    commit;" >/dev/null 2>"$TMP/mnc2.err" &
+  P2=$!
+  sleep 0.7
+  q "select t.ok(count(*) = 1, 'concurrency: the second mention waits for the first (one sender at a time)')
+       from pg_stat_activity where wait_event = 'advisory' and query like '%cc6%'"
+  wait "$P1" && wait "$P2" && echo "ok - concurrency: both mentions went in" \
+    || echo "not ok - concurrency: a mention failed # $(cat "$TMP/mnc1.err" "$TMP/mnc2.err")"
+  q "select t.is((select count(*) from public.docs where circle_id = t.id('cX') and col = 'msgs' and id in ('cc5', 'cc6')), 2::bigint,
+            'concurrency: both messages are there')"
+  q "select t.is((select array_agg(msg || ':' || pushed order by msg) from public.mention_pushes
+                   where sender = t.id('E') and target = t.id('D') and msg in ('cc5', 'cc6')),
+            array['cc5:true', 'cc6:false'], 'concurrency: the 5th is pushed, the 6th isn''t (not both)')"
+} >>"$OUT" 2>&1 || true
+
 PASS=$(grep -c '^ok' "$OUT" || true)
 FAIL=$(grep -c '^not ok' "$OUT" || true)
 ERRS=$(grep -cE '(^psql:.*(ERROR|FATAL)|^ERROR:)' "$OUT" || true)

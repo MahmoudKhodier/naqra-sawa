@@ -359,7 +359,8 @@
   const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute('data-key') || n.id || '' : '');
   const same = (a, b) => a.nodeType === b.nodeType && (a.nodeType !== 1 || (a.tagName === b.tagName && keyOf(a) === keyOf(b)));
   function morphAttrs(a, b) {
-    for (const at of Array.from(a.attributes)) if (!b.hasAttribute(at.name) && !at.name.startsWith('data-rt')) a.removeAttribute(at.name);
+    // notes64 A2: a textarea keeps its style (the height the box grew to, V.growTa); a redraw used to drop it
+    for (const at of Array.from(a.attributes)) if (!b.hasAttribute(at.name) && !at.name.startsWith('data-rt') && !(at.name === 'style' && a.tagName === 'TEXTAREA')) a.removeAttribute(at.name);
     for (const at of Array.from(b.attributes)) if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
     if (a.tagName === 'INPUT' && document.activeElement !== a) {
       if (a.type === 'checkbox' || a.type === 'radio') a.checked = b.hasAttribute('checked');

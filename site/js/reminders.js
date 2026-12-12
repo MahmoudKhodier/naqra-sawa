@@ -371,7 +371,7 @@
     if ((!r || !r.open) && after) {
       U.store.set('launchInbox', null);
       if (after.c === U.store.get('circle', null) && Date.now() - after.at < 120000)
-        r = after.open === 'majlis' ? { open: 'majlis', book: after.book || '' } : { open: 'inbox' };
+        r = after.open === 'majlis' ? { open: 'majlis', book: after.book || '', msg: after.msg || '' } : { open: 'inbox' };
     }
     if (!r || !r.open) return;
     for (let i = 0; i < 60 && !(A.S.phase === 'ready' && A.S.loaded.books && A.D.joined()); i++) await new Promise((ok) => setTimeout(ok, 250));
@@ -381,15 +381,27 @@
       const curName = (P.circle && P.circle() && P.circle().name) || cur.name;
       const same = (A.CIRCLES || []).filter((c) => c.name === r.circle);
       if (curName !== r.circle && same.length === 1 && same[0].id !== cur.id) {
-        U.store.set('launchInbox', Object.assign({ c: same[0].id, at: Date.now() }, r.open === 'majlis' ? { open: 'majlis', book: r.book || '' } : {}));
+        U.store.set('launchInbox', Object.assign({ c: same[0].id, at: Date.now() }, r.open === 'majlis' ? { open: 'majlis', book: r.book || '', msg: r.msg || '' } : {}));
         U.store.set('circle', same[0].id);
         return location.reload();
       }
     }
+    // «رسالة خاصة من ⁨سارة⁩» (dm.js): that thread, whichever circle is open (threads belong to two people)
+    if (r.open === 'dm' && r.thread && A.DM) return A.DM.launch(r.thread);
     // «رسايل جديدة عن ⁨الكتاب⁩»: «المجلس» on that book's messages (the circle's whole stream when it has none)
     if (r.open === 'majlis' && V.openMajlis) {
       if (A.R.isOpen()) A.R.close();
       while (V.sheets && V.sheets.length) V.sheets[V.sheets.length - 1].close();
+      // a mention: the cached messages may not hold it yet; wait for it or for fresh data (as majlis.js's ?mj= does).
+      // Back from the background (warm) the first refresh is long done: a catch-up is asked now and waited for (one
+      // that started after the tap, P.syncedAt), never the old «fresh» (fix2 #12)
+      const has = () => A.S.msgs.some((m) => m.id === r.msg);
+      const warm = !!(A.D.fresh && A.D.fresh());
+      const t0 = Date.now();
+      if (r.msg && warm && !has() && A.P && A.P.resync) A.P.resync();
+      const fresh = () => A.S.loaded.msgs && (navigator.onLine === false || (warm ? ((A.P && A.P.syncedAt) || 0) >= t0 : A.D.fresh && A.D.fresh()));
+      for (let i = 0; i < 60 && r.msg && !has() && !fresh(); i++) await new Promise((ok) => setTimeout(ok, 250));
+      if (r.msg && A.S.msgs.some((m) => m.id === r.msg)) return V.openMajlis(null, null, r.msg); // a mention (notes64 M)
       return V.openMajlis(r.book && A.S.books.get(r.book) ? r.book : null);
     }
     if (r.open === 'book' && r.book && A.S.books.get(r.book)) {
@@ -434,10 +446,25 @@
     }
   };
 
+  /* notes64 fix4: sign-out takes this browser's web push with it (a shared phone): the server's row first, while still
+     signed in (≤ 2.5 s, best effort), then the browser's own subscription even when that failed, so the next account
+     here never gets the last one's reminders, «خاص» or mentions; it makes a fresh one when it turns reminders on. */
+  async function dropWebPush() {
+    if (P.native || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    const reg = await navigator.serviceWorker.getRegistration().catch(() => null);
+    const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription().catch(() => null) : null;
+    if (!sub) return;
+    const del = Promise.resolve()
+      .then(() => P.sb().from('push_subscriptions').delete().eq('endpoint', sub.endpoint))
+      .catch(() => {});
+    await Promise.race([del, new Promise((ok) => setTimeout(ok, 2500))]);
+    await sub.unsubscribe().catch(() => {});
+  }
+
   /* Sign-out (auth.js): stop the phone's checks, forget it on the server, empty the widget. Never waits > 4 s. */
   R.beforeSignOut = () =>
     Promise.race([
-      Promise.all([IN.disable().catch(() => {}), A.Widget && A.Widget.clear ? A.Widget.clear() : null]),
+      Promise.all([IN.disable().catch(() => {}), dropWebPush().catch(() => {}), A.Widget && A.Widget.clear ? A.Widget.clear() : null]),
       new Promise((ok) => setTimeout(ok, 4000)),
     ]);
 })();

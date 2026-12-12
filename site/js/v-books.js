@@ -1043,7 +1043,7 @@
           ${V.coverTap(V.cover(b, 'bp'), b.title)}
           <div class="bp-info">
             <div class="bp-tagrow"><span class="bp-tag st-${esc(b.status || 'reading')}">${{ reading: L('بنقرأه دلوقتي', 'Reading now', 'نقرؤه الآن'), planned: L('الجاي', 'Up next', 'التالي'), done: L('خلّصناه', 'Finished', 'أنهيناه') }[b.status || 'reading']}</span><span class="bp-meta">${sp.set ? `${L('ص', 'p.')} ${L.num(sp.from)}–${L.num(sp.to)}` : L.count(b.pages || 0, 'page')}</span></div>
-            <div class="bp-trow"><h1 dir="auto" class="bp-title ${titleSize(b.title)}"${titleSize(b.title) === 't-xl' ? ' data-act="bp-title"' : ''} title="${esc(b.title)}">${esc(b.title)}</h1>${D.canWrite() ? `<button class="ib sm bp-edit" data-act="edit-book" data-b="${esc(b.id)}" aria-label="${L('عدّل اسم الكتاب', 'Edit the title')}">${icon('edit')}</button>` : ''}</div>
+            <div class="bp-trow"><h1 dir="auto" class="bp-title ${titleSize(b.title)}"${titleSize(b.title) === 't-xl' ? ' data-act="bp-title"' : ''} title="${esc(b.title)}">${esc(b.title)}</h1>${D.canWrite() ? `<button class="ib sm bp-edit" data-act="edit-book" data-b="${esc(b.id)}" aria-label="${L('عدّل اسم الكتاب', 'Edit the title')}">${icon('edit')}</button>` : ''}${/* notes64 B: «عن الكتاب» (bookinfo.js) */ V.bookInfoBtn ? V.bookInfoBtn(b) : ''}</div>
             ${b.author ? `<p class="bp-au" dir="auto">${esc(b.author)}</p>` : ''}
             ${/* book-fix-3 (round 5): says why («كل واحد بيفتح نسخته» alone read as cryptic) */ (b.parts || []).length ? '' : `<p class="bp-warn">${icon('info')}${L('الملف مش مرفوع، كل واحد يفتح نسخته', 'No shared file: each opens their own', 'الملف غير مرفوع، كل عضو يفتح نسخته')}</p>`}
             ${out && V.readerFaces ? `<div class="bp-rf">${V.readerFaces(b)}</div>` : ''}
@@ -1629,7 +1629,7 @@
           ${re ? `<button type="button" class="re" dir="auto" data-act="msg-jump" data-mid="${esc(re.id)}" aria-label="${L('روح للرسالة دي', 'Go to this message', 'انتقل إلى هذه الرسالة')}"><b>${esc(D.name(re.by))}</b> ${reLock ? `🔒 ${L('من غير حرق', 'no spoilers', 'بلا حرق')}` : esc(quoteOf(re).slice(0, 90))}</button>` : ''}
           ${m.pics && A.Pics ? A.Pics.bubble(m, ch) : ''}
           ${m.aud && A.Voice ? A.Voice.bubble(m) : ''}
-          ${(A.Pics && A.Pics.hideText(m)) || (A.Voice && A.Voice.hideText(m)) ? '' : `<p dir="auto">${esc(m.text)}</p>`}
+          ${(A.Pics && A.Pics.hideText(m)) || (A.Voice && A.Voice.hideText(m)) ? '' : `<p dir="auto">${V.mjText ? V.mjText(m) : esc(m.text)}</p>`}
           ${reacts.length && V.rxPill ? `<div class="reacts">${V.rxPill('msg', m.id, { cls: 'sm' })}</div>` : ''}`}
         </div>
       </div>`);
@@ -1645,7 +1645,7 @@
       <div class="msgs" id="msgs-${key}" data-keep-scroll>${rows.length ? rows.join('') : `<div class="empty sm">${opts.emptyIc ? `<span class="th-eic">${icon(opts.emptyIc)}</span>` : '<span class="star8 faint"></span>'}<p>${opts.empty || L('لسه مفيش رسايل', 'No messages yet', 'لا رسائل بعد')}</p></div>`}</div>
       <div class="th-float"><button type="button" class="new-pill" data-act="msgs-end" data-k="${key}"${st.pill ? '' : ' hidden'}>${L('رسايل جديدة', 'New messages', 'رسائل جديدة')} <i>${L.num(st.pill)}</i> ↓</button><p class="typing" data-tk="${esc(tk)}" aria-live="polite"${typing ? '' : ' hidden'}>${typing}</p></div>
       ${D.canWrite() ? `<form class="composer${mj ? ' mj-comp' : ''}" data-send data-b="${esc(wb)}" data-ch="${esc(wch)}" data-key="${key}"${mj ? ` data-stream="1" data-tk="${esc(tk)}"` : ''}>
-        ${replyTo ? `<div class="replying">${icon('chat')}<span dir="auto">${L('رد على', 'Replying to', 'ردًا على')} <b>${esc(D.name(replyTo.by))}</b>: ${esc(quoteOf(replyTo).slice(0, 60))}</span><button type="button" class="ib sm" data-act="cancel-reply" aria-label="${L('إلغاء', 'Cancel')}">${icon('close')}</button></div>` : ''}
+        ${replyTo ? `<div class="replying">${icon('chat')}<span dir="auto">${L('رد على', 'Replying to', 'ردًا على')} <b><bdi>${esc(D.name(replyTo.by))}</bdi></b>: ${esc(quoteOf(replyTo).slice(0, 60))}</span><button type="button" class="ib sm" data-act="cancel-reply" aria-label="${L('إلغاء', 'Cancel')}">${icon('close')}</button></div>` : ''}
         ${mj ? mj.top : ''}
         ${A.Pics ? A.Pics.tray(wb, wch, key, mj && mj.pl) : ''}
         ${mj ? mj.tools : A.Pics ? A.Pics.button(b, ch, key) : ''}
@@ -1685,6 +1685,7 @@
   });
   V.after.push((root) => {
     for (const m of root.querySelectorAll('.msgs')) {
+      if (m.id.startsWith('dmm-')) continue; // a private thread places itself (dm.js: at its «جديد» line)
       const st = m.id.startsWith('msgs-') && TH.get(m.id.slice(5));
       // held for the first refresh: shown at its bottom meanwhile (no «جديد» line yet, nothing read), placed (at the
       // end or the line) when it lands
@@ -1776,12 +1777,14 @@
       if (!A.Pics.can(to.b)) return V.mjAsk ? V.mjAsk(f.dataset.key) : undefined;
       const re = V.replyTo && V.replyTo.key === f.dataset.key ? V.replyTo.mid : '';
       tySet('');
-      const sent = await A.Pics.send({ b: to.b, ch: to.ch, key: f.dataset.key, text, re, ref: to.ref, pl: to.pl });
-      if (!sent) return;
+      // notes64 M: the box's mentions go only with words
+      const men = text && V.mjMenTake ? V.mjMenTake(f.dataset.key, text) : [];
+      const sent = await A.Pics.send({ b: to.b, ch: to.ch, key: f.dataset.key, text, re, ref: to.ref, pl: to.pl, men });
+      if (!sent) return V.mjMenBack && V.mjMenBack(f.dataset.key, men);
       // the box goes back to the filter's tag (tagged or not), and says so when the filter hides what went
       if (f.dataset.stream && V.mjSent) V.mjSent(f.dataset.key), V.mjShown && V.mjShown(f.dataset.key, to);
       const t2 = document.querySelector(`[data-send][data-key="${CSS.escape(f.dataset.key)}"] textarea`) || ta;
-      if (t2.value.trim() === text) (t2.value = ''), (t2.style.height = '');
+      if (t2.value.trim() === text) (t2.value = ''), V.growTa(t2);
       if (re) V.replyTo = null;
       V.render();
       const box = document.getElementById('msgs-' + f.dataset.key);
@@ -1790,17 +1793,20 @@
     }
     if (!text) return;
     ta.value = '';
-    ta.style.height = '';
+    V.growTa(ta);
     tySet('');
     const re = V.replyTo && V.replyTo.key === f.dataset.key ? V.replyTo.mid : '';
     V.replyTo = null;
     const id = D.newId();
     // the tag goes with this message (the box goes back to the filter's, if any; put back if it isn't sent)
     const untag = f.dataset.stream && V.mjSent ? V.mjSent(f.dataset.key) : null;
+    // notes64 M: who the words mention (majlis.js), only those still in them
+    const men = V.mjMenTake ? V.mjMenTake(f.dataset.key, text) : [];
     try {
-      await D.set(`msgs/${id}`, Object.assign({ b: to.b, ch: to.ch, by: S.me, text, at: U.nowIso(), re, react: {} }, to.ref ? { ref: to.ref } : {}));
+      await D.set(`msgs/${id}`, Object.assign({ b: to.b, ch: to.ch, by: S.me, text, at: U.nowIso(), re, react: {} }, to.ref ? { ref: to.ref } : {}, men.length ? { men } : {}));
     } catch (err) {
       if (untag) untag();
+      if (V.mjMenBack) V.mjMenBack(f.dataset.key, men);
       // not sent (no connection…): the text goes back in the box so nothing typed is lost (D.set already warned)
       V.restoreText(document.querySelector(`[data-send][data-key="${CSS.escape(f.dataset.key)}"] textarea`) || ta, text);
       return;
@@ -1816,12 +1822,38 @@
       e.target.form.requestSubmit();
     }
   });
-  document.addEventListener('input', (e) => {
-    if (e.target.matches('.composer textarea')) {
-      e.target.style.height = 'auto';
-      e.target.style.height = Math.min(160, e.target.scrollHeight) + 'px';
+  /* notes64 A2: the box to write in grows with its lines (every .composer: «المجلس», the note sheet's reply, the ask
+     box). Measured border-box (scrollHeight leaves out the 2px borders, which cut the top line), up to 160px or ~30%
+     of what the screen shows (the keyboard open), scrolling inside only there; empty = back to one line. The morph
+     keeps a textarea's style (v-core.js), so a redraw no longer drops the height. A list that was at its end stays
+     there; someone reading older messages keeps their place. */
+  V.growTa = (ta) => {
+    if (!ta || !ta.matches || !ta.matches('.composer textarea')) return;
+    const th = ta.closest('.thread');
+    const box = th && th.querySelector('.msgs');
+    const wasEnd = !!box && box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+    if (!ta.value) (ta.style.height = ''), (ta.style.overflowY = '');
+    else {
+      const cs = getComputedStyle(ta);
+      const vh = window.visualViewport ? visualViewport.height : innerHeight;
+      const min = parseFloat(cs.minHeight) || 0;
+      const cap = Math.max(min, Math.min(160, Math.round(vh * 0.3)));
+      const bd = cs.boxSizing === 'border-box' ? parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth) : 0;
+      ta.style.height = 'auto';
+      const need = ta.scrollHeight + bd;
+      ta.style.height = Math.min(cap, Math.max(min, need)) + 'px';
+      ta.style.overflowY = need > cap + 1 ? 'auto' : 'hidden';
     }
-  });
+    if (!box) return;
+    // the list always gives the box its room (also while reading older messages: the box grew either way); it is
+    // pinned to its end only when it was there (fix2 #1)
+    if (V.fitChat && box.matches('.seg-chat .chat .msgs')) V.fitChat(wasEnd);
+    else if (V.fitList && box.matches('.dm-chat .msgs')) V.fitList(box, wasEnd); // «خاص»'s thread (dm.js)
+    if (wasEnd) box.scrollTop = box.scrollHeight;
+  };
+  document.addEventListener('input', (e) => V.growTa(e.target));
+  // a new width (turned sideways) wraps the lines again
+  addEventListener('resize', () => document.querySelectorAll('.composer textarea').forEach((t) => t.value && V.growTa(t)));
   V.actions.react = async (a) => {
     const m = S.msgs.find((x) => x.id === a.dataset.mid);
     if (!m || !D.canWrite()) return;
@@ -2766,6 +2798,11 @@
   V.addPrivateBook = (pre = {}) => bookUploader(pre, true);
   function bookUploader(pre, priv) {
     let file = null, info = null, cloud = false; // cloud: a private book also kept on the server (off by default)
+    // notes64 B: what the picked search result says about the book (A.BI.fromResult), saved with it as `info`; `pickN`
+    // drops an Open Library description that comes after a newer pick
+    // pickedFor: the title and author the pick wrote (folded); retyped to another book at save time → no `info`
+    let picked = null, pickN = 0, pickedFor = null;
+    const fold = (s) => (V._arNorm ? V._arNorm(s || '') : String(s || '').toLowerCase()).replace(/\s+/g, '');
     // notes63 B1-2: a circle book's file goes up from the owner and admins, or with an accepted suggestion (the server's
     // books_can_upload); anyone else would be refused after choosing it
     const canUpload = priv ? !!(S.assets && D.canUploadPrivate()) : !!S.assets && (S.isOwner || S.canEdit || !!pre.proposal);
@@ -2919,11 +2956,20 @@
         const lang = script || (U.isArabic(title) || !metaTitle || !/[a-z]/i.test(title) ? 'ar' : 'en');
         const author = pre.author || (JUNK_AUTHOR.test(au.trim()) ? '' : au) || guessAuthor;
         Object.assign(info, { buf, N, sizes: same ? null : sizes, size: sizes[0], fp, title: title.trim(), author: (author || '').trim(), lang, toc });
+        // another file: a search pick made for the one before doesn't come with it
+        picked = null;
+        pickedFor = null;
+        pickN++;
         step(formHtml());
         if (A.B)
           A.B.bind(api.body, 'ab-bs', (b) => {
             api.body.querySelector('#ab-title').value = b.title;
             api.body.querySelector('#ab-author').value = b.author;
+            if (!A.BI) return;
+            const n = ++pickN;
+            pickedFor = { t: fold(b.title), a: fold(b.author) };
+            picked = A.BI.clean(Object.assign({}, b, { url: b.url || (b.wk ? 'https://openlibrary.org' + b.wk : '') }));
+            if (!b.desc && b.wk) A.BI.fromResult(b).then((i) => n === pickN && (picked = A.BI.clean(i))).catch(() => {});
           });
       } catch (e) {
         console.warn(e);
@@ -2961,6 +3007,19 @@
       if (!title) return;
       const author = f.querySelector('#ab-author').value.trim();
       const lang = f.querySelector('#ab-lang').value;
+      // the pick's details belong to the book it named: a title or author retyped to something else drops them
+      // (an author touched up, «… (تحرير)», still names the same book: only one that shares nothing with it drops them)
+      const fa = fold(author);
+      const otherAuthor = fa && pickedFor && pickedFor.a && !fa.includes(pickedFor.a) && !pickedFor.a.includes(fa);
+      if (picked && pickedFor && (fold(title) !== pickedFor.t || otherAuthor)) {
+        // and a late Open Library answer for that pick can't bring them back during the upload (fix2 #13)
+        picked = null;
+        pickedFor = null;
+        pickN++;
+      }
+      // only what belongs to the title and author sent now: the pick as it is now, or its own late answer (same pickN)
+      const pickAt = pickN;
+      const infoNow = () => (pickN === pickAt && pickedFor && picked && A.BI.has(picked) ? picked : null);
       const status = (f.querySelector('input[name=ab-status]:checked') || {}).value || 'reading';
       if (priv) cloud = !!(f.querySelector('#ab-cloud') || {}).checked;
       const upload = canUpload && (priv ? cloud : f.querySelector('#ab-upload').checked);
@@ -2993,6 +3052,7 @@
         const mine = { title, author, lang, pages: info.N, size: info.size, parts, bytes: info.buf.byteLength, cover: info.cover || null, addedAt: U.nowIso(), fp: info.fp || '' };
         if (info.sizes) mine.sizes = info.sizes;
         if (info.toc && info.toc.length) mine.toc = info.toc;
+        if (infoNow()) mine.info = infoNow();
         try {
           await D.set(D.myBookPath(id), mine);
         } catch (e) {
@@ -3012,6 +3072,7 @@
       if (pre.proposal) doc.proposal = pre.proposal; // notes63 B1-8: the suggestion it comes from (marked chosen with it)
       if (info.sizes) doc.sizes = info.sizes;
       if (info.toc && info.toc.length) doc.toc = info.toc;
+      if (infoNow()) doc.info = infoNow(); // notes64 B: never touches the title, author, pages or plan
       try {
         await D.set(`books/${id}`, doc);
       } catch (e) {
@@ -3435,6 +3496,8 @@
     const p = D.prog(b.id);
     const items = fileAway(b) ? [] : [{ ic: 'play', t: L('افتح الكتاب', 'Open the book'), fn: () => A.R.open(b.id) }];
     if (A.Hd && A.Hd.list(b.id).length) items.push({ ic: 'list', t: L('الفهرس', 'Contents'), fn: () => A.Hd.sheet(b.id) });
+    // notes64 B: «عن الكتاب» on the private book's own doc (it has no page of its own)
+    if (A.BI && A.BI.show(b)) items.push({ ic: 'info', cls: 'my-info', t: L('عن الكتاب', 'About the book', 'عن الكتاب'), fn: () => V.bookInfoSheet(b.id) });
     // «صوري»: pictures of this book for myself — the «الصور» tab in a sheet (a private book has no page; pics.js)
     if (A.Pics && A.P.pics) {
       const n = A.Pics.of(b.id).length;

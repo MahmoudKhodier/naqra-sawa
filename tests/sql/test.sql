@@ -114,7 +114,7 @@ select t.is((select count(*) from pg_class c join pg_namespace n on n.oid = c.re
               where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity),
             0::bigint, 'structure: RLS is enabled on every public table');
 select t.is((select array_agg(tablename::text order by tablename) from pg_publication_tables
-              where pubname = 'supabase_realtime'),
+              where pubname = 'supabase_realtime' and tablename::text not like 'dm\_%'), -- private messages: test_dm.sql
             array['circle_members', 'circles', 'docs', 'profiles', 'shelf_books', 'shelves'],
             'structure: realtime publication carries the 5 synced tables');
 select t.ok(exists (select 1 from storage.buckets where id = 'books' and public = false

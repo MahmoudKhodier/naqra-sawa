@@ -272,7 +272,8 @@
         ].filter(Boolean).join(' ');
         if ((what || files) && !(await V.confirm(msg, L('اخرج برضه', 'Sign out anyway', 'اخرج على أي حال'), true))) return;
       }
-      // Android app: stop the cheer/reply notifications, forget this phone on the server, empty the widget.
+      // Android app: stop the cheer/reply notifications, forget this phone on the server, empty the widget; the web:
+      // this browser's push subscription goes (server and browser).
       if (A.Remind && A.Remind.beforeSignOut) await A.Remind.beforeSignOut();
       P.signOut();
     }

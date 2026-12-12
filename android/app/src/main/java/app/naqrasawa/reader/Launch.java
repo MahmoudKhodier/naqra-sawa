@@ -11,13 +11,17 @@ import com.getcapacitor.JSObject;
  * read once by the web side through Inbox.takeLaunch() (and the "launch" event).
  *   naqra_open = "inbox" | "home" | "book" | "majlis"; naqra_book = book id, naqra_page = page (for "book");
  *   naqra_circle = the circle's name (for "inbox" and "majlis": the app opens that circle's «الجديد ليك» or
- *   «المجلس»); for "majlis" naqra_book (optional) = the book whose messages «المجلس» opens on.
+ *   «المجلس»); for "majlis" naqra_book (optional) = the book whose messages «المجلس» opens on, naqra_msg (optional,
+ *   a mention, notes64 M) = the message «المجلس» opens at.
+ *   "dm": naqra_thread = the private messages' thread to open (any circle: threads belong to two people).
  */
 final class Launch {
     static final String OPEN = "naqra_open";
     static final String BOOK = "naqra_book";
     static final String PAGE = "naqra_page";
     static final String CIRCLE = "naqra_circle";
+    static final String THREAD = "naqra_thread";
+    static final String MSG = "naqra_msg";
 
     private static JSObject pending;
 
@@ -39,8 +43,20 @@ final class Launch {
     }
 
     static PendingIntent pending(Context ctx, int requestCode, String open, String book, int page, String circle) {
-        return PendingIntent.getActivity(ctx, requestCode, intent(ctx, open, book, page, circle),
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        return pending(ctx, requestCode, open, book, page, circle, null);
+    }
+
+    static PendingIntent pending(Context ctx, int requestCode, String open, String book, int page, String circle, String msg) {
+        Intent i = intent(ctx, open, book, page, circle);
+        if (msg != null && !msg.isEmpty()) i.putExtra(MSG, msg);
+        return PendingIntent.getActivity(ctx, requestCode, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    static PendingIntent pendingDm(Context ctx, int requestCode, String thread) {
+        Intent i = intent(ctx, "dm", null, 0, null);
+        i.setAction("app.naqrasawa.reader.OPEN_dm_" + requestCode); // one intent per thread (extras alone don't make them differ)
+        i.putExtra(THREAD, thread);
+        return PendingIntent.getActivity(ctx, requestCode, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     /** Remembers the intent's target (and removes it from the intent so it is used once). */
@@ -54,10 +70,16 @@ final class Launch {
         if (p > 0) o.put("page", p);
         String c = i.getStringExtra(CIRCLE);
         if (c != null) o.put("circle", c);
+        String t = i.getStringExtra(THREAD);
+        if (t != null) o.put("thread", t);
+        String m = i.getStringExtra(MSG);
+        if (m != null) o.put("msg", m);
         i.removeExtra(OPEN);
         i.removeExtra(BOOK);
         i.removeExtra(PAGE);
         i.removeExtra(CIRCLE);
+        i.removeExtra(THREAD);
+        i.removeExtra(MSG);
         pending = o;
         return o;
     }

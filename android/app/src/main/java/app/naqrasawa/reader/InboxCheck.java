@@ -44,7 +44,13 @@ final class InboxCheck {
     private static final int MAX_SINGLE = 3; // more than this at once: one summary notification
     /** Sent to device_inbox: this app shows «المجلس» lines (older APKs never send it and get nothing new). */
     static final String CAP_MSGNEW = "msgnew";
+    /** Sent too: this app shows «منشن من …» lines (notes64 M); device_inbox then sends `mention` events and leaves those
+     *  messages out of the folded «المجلس» counts and of `msgreply`. */
+    static final String CAP_MENTION = "mention";
     private static final String MSG_TAG = "naqra_msgnew"; // one notification per circle and book, under this tag
+    /** Sent to device_inbox: this app shows private messages' lines (notes64 D; older APKs never send it). */
+    static final String CAP_DM = "dm";
+    private static final String DM_TAG = "naqra_dm"; // one notification per thread, under this tag
 
     private InboxCheck() {}
 
@@ -131,20 +137,28 @@ final class InboxCheck {
             body.put("p_since", p.getString("since", isoNow()));
             // «المجلس»: the capability flag and its own cursor (the time of the newest message shown or read)
             long msince = p.getLong("msince", 0);
-            body.put("p_caps", new JSONArray().put(CAP_MSGNEW));
+            body.put("p_caps", new JSONArray().put(CAP_MSGNEW).put(CAP_DM).put(CAP_MENTION));
             if (msince > 0) body.put("p_msince", iso(msince));
+            // private messages: their own cursor (the newest line shown); the server leaves out what the app read
+            long dsince = p.getLong("dsince", 0);
+            if (dsince > 0) body.put("p_dsince", iso(dsince));
             String rpc = url.replaceAll("/+$", "") + "/rest/v1/rpc/device_inbox";
-            JSONObject res;
-            try {
-                res = post(rpc, key, body.toString());
-            } catch (Exception e) {
-                // a database without 20261204180000_msgnew.sql doesn't know the two new arguments: ask as before
-                String m = String.valueOf(e.getMessage());
-                if (!m.contains("PGRST202") && !m.startsWith("HTTP 404")) throw e;
-                body.remove("p_caps");
-                body.remove("p_msince");
-                res = post(rpc, key, body.toString());
+            JSONObject res = null;
+            // a database without 20261212064000_dm.sql doesn't know p_dsince, one without 20261204180000_msgnew.sql
+            // not p_caps / p_msince either: ask again without them, one step at a time
+            String[][] steps = { {}, { "p_dsince" }, { "p_caps", "p_msince" } };
+            for (int s = 0; s < steps.length && res == null; s++) {
+                boolean changed = s == 0;
+                for (String k : steps[s]) if (body.has(k)) { body.remove(k); changed = true; }
+                if (!changed) continue;
+                try {
+                    res = post(rpc, key, body.toString());
+                } catch (Exception e) {
+                    String m = String.valueOf(e.getMessage());
+                    if (s == steps.length - 1 || (!m.contains("PGRST202") && !m.startsWith("HTTP 404"))) throw e;
+                }
             }
+            if (res == null) res = new JSONObject();
             p.edit().putString("lastCheck", isoNow()).remove("lastError").apply();
             if (res.optBoolean("limited", false)) {
                 out.put("ok", true);
@@ -175,6 +189,7 @@ final class InboxCheck {
             ed.apply();
             int posted = fresh.isEmpty() ? 0 : show(ctx, fresh, lang);
             posted += msgs(ctx, p, res, msince, lang);
+            posted += dms(ctx, p, res, dsince, lang);
             out.put("ok", true);
             out.put("events", fresh.size());
             out.put("posted", posted);
@@ -239,6 +254,7 @@ final class InboxCheck {
         String kind = e.optString("kind");
         String t = e.optString("text", "").trim();
         if (("reply".equals(kind) || "msgreply".equals(kind)) && !t.isEmpty()) return t;
+        if ("mention".equals(kind)) return ""; // never the words; the title names the book already
         String book = e.optString("book", "").trim();
         if (!book.isEmpty() && !"reply".equals(kind)) return InboxText.quote(book, lang);
         return "";
@@ -324,6 +340,66 @@ final class InboxCheck {
         return posted;
     }
 
+    /**
+     * Private messages: one notification per thread from the answer's `dms` ([{thread, from?, n, at}]), «رسالة خاصة
+     * من ⁨سارة⁩», never the words. A tap opens that thread. Moves the cursor to the newest one; the first look after an
+     * update (no cursor yet) starts from the server's time.
+     */
+    private static int dms(Context ctx, SharedPreferences p, JSONObject res, long dsince, String lang) {
+        JSONArray lines = res.optJSONArray("dms");
+        if (lines == null) return 0; // an older database, or nothing asked
+        if (dsince <= 0) {
+            long now = millis(res.optString("now", ""));
+            p.edit().putLong("dsince", now > 0 ? now : System.currentTimeMillis()).apply();
+            return 0;
+        }
+        long newest = dsince;
+        List<JSONObject> fresh = new ArrayList<>();
+        for (int i = 0; i < lines.length(); i++) {
+            JSONObject g = lines.optJSONObject(i);
+            if (g == null || g.optString("thread", "").isEmpty()) continue;
+            long at = millis(g.optString("at", ""));
+            if (at <= dsince) continue;
+            if (at > newest) newest = at;
+            fresh.add(g);
+        }
+        if (newest > dsince) p.edit().putLong("dsince", newest).apply();
+        if (fresh.isEmpty() || !canPost(ctx)) return 0;
+        ensureChannel(ctx, lang);
+        NotificationManagerCompat nm = NotificationManagerCompat.from(ctx);
+        int color = ContextCompat.getColor(ctx, R.color.naqra_lapis);
+        int posted = 0;
+        try {
+            for (JSONObject g : fresh) {
+                String thread = g.optString("thread", "");
+                int id = ("dm|" + thread).hashCode() & 0x3fffffff;
+                int n = g.optInt("n", 1);
+                NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL)
+                        .setSmallIcon(R.drawable.ic_stat_naqra)
+                        .setColor(color)
+                        .setContentTitle(InboxText.dmLine(g.optString("from", ""), lang))
+                        .setAutoCancel(true)
+                        .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                        .setContentIntent(Launch.pendingDm(ctx, id, thread));
+                if (n > 1) b.setNumber(n);
+                nm.notify(DM_TAG, id, b.build());
+                posted++;
+            }
+        } catch (SecurityException se) {
+            return posted;
+        } catch (Exception ignored) {}
+        return posted;
+    }
+
+    /** A tap: «الجديد ليك»; a mention (id "n:<message>") opens «المجلس» at that message. */
+    private static android.app.PendingIntent tap(Context ctx, int nid, JSONObject e) {
+        String id = e.optString("id", "");
+        String circle = e.optString("circle", "");
+        if ("mention".equals(e.optString("kind")) && id.startsWith("n:") && id.length() > 2)
+            return Launch.pending(ctx, nid, "majlis", null, 0, circle, id.substring(2));
+        return Launch.pending(ctx, nid, "inbox", null, 0, circle);
+    }
+
     private static int show(Context ctx, List<JSONObject> list, String lang) {
         if (!canPost(ctx)) return 0;
         ensureChannel(ctx, lang);
@@ -341,7 +417,7 @@ final class InboxCheck {
                             .setContentTitle(title(e, lang))
                             .setAutoCancel(true)
                             .setCategory(NotificationCompat.CATEGORY_SOCIAL)
-                            .setContentIntent(Launch.pending(ctx, nid, "inbox", null, 0, e.optString("circle", "")));
+                            .setContentIntent(tap(ctx, nid, e));
                     String circle = e.optString("circle", "");
                     if (!circle.isEmpty()) b.setSubText(circle);
                     if (!body.isEmpty()) b.setContentText(body).setStyle(new NotificationCompat.BigTextStyle().bigText(body));

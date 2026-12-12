@@ -26,7 +26,7 @@ commit;
 select t.ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                          where n.nspname = 'public' and p.proname = 'device_inbox' and p.pronargs = 2),
             'msgnew: the old two-argument device_inbox is gone (no ambiguous overloads)');
-select t.ok(has_function_privilege('anon', 'public.device_inbox(text, timestamptz, text[], timestamptz)', 'execute'),
+select t.ok(has_function_privilege('anon', 'public.device_inbox(text, timestamptz, text[], timestamptz, timestamptz)', 'execute'),
             'msgnew: the closed app (anon key) may still ask for its inbox');
 select t.ok(not has_function_privilege('anon', 'public.device_msgnew(text, boolean)', 'execute'),
             'msgnew: the switch needs a signed-in account');

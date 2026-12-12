@@ -152,3 +152,17 @@
 /* majlis-r4-4: an empty «المجلس» shows a lapis speech bubble on a lapis-tinted disc (gold is for rewards) */
 .th-eic { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--lapis-s); border: 1px solid color-mix(in srgb, var(--lapis) 25%, var(--line)); color: var(--lapis); }
 .th-eic .ic { width: 24px; height: 24px; }
+
+/* notes64 M: mentions. The picker's members first: a sliding row of edged face tiles with the lip (as «مكتبتي»'s
+   people row), the name under the face on one line; in a bubble a mention is the member's name, bold lapis (mine a
+   little stronger, on a lapis tint); «الجديد ليك»'s «منشن من …» badge is lapis like a reply's. */
+.mj-pk-ppl { display: flex; flex: none; gap: 6px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 1px 1px 4px; }
+.mj-pk-ppl::-webkit-scrollbar { display: none; }
+.mj-pk-u { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 66px; padding: 6px 4px 5px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); box-shadow: var(--lip); }
+.mj-pk-u:hover { border-color: var(--lapis); }
+.mj-pk-un { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-cap); font-weight: 600; }
+.mj-men { font-weight: 700; color: var(--lapis); cursor: pointer; }
+.mj-men.me { font-weight: 800; padding-inline: 2px; border-radius: 4px; background: var(--lapis-s); }
+.ib-ic.k-mention { background: var(--lapis-s); color: var(--lapis); }
+/* the picker never grows past the room above the box (majlis.js sets --pk-room): its header stays under the top bar */
+.mj-pk-in { max-height: min(380px, 56vh, var(--pk-room, 380px)); }
