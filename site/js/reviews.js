@@ -42,7 +42,7 @@
     return `<div class="bpr-row${x.u === S.me ? ' me' : ''}" data-u="${esc(x.u)}">
       <button type="button" class="bpr-open" data-act="rev-open" data-u="${esc(x.u)}" data-id="${esc(x.it.id)}">${D.avatar(x.u, 'sm')}
         <span class="bpr-b"><span class="bpr-top"><b>${esc(name)}</b>${+x.it.rating > 0 ? V.stars(+x.it.rating) : ''}</span>${words ? `<span class="bpr-t" dir="auto">${esc(words)}</span>` : ''}</span></button>
-      ${/* B6-4: «عدّل» on my own row: the same sheet, filled, updating my item */ x.u === S.me && D.canWrite() && x.it.together ? `<button type="button" class="pill bpr-edit" data-act="rate-book" data-b="${esc(x.it.together)}" aria-label="${L('عدّل رأيك', 'Edit your review', 'عدّل رأيك')}">${icon('edit')}${L('عدّل', 'Edit')}</button>` : ''}
+      ${/* B6-4: «عدّل» on my own row: the same sheet, filled, updating my item */ x.u === S.me && D.canWrite() && x.it.together ? `<button type="button" class="pill bpr-edit" data-act="rate-book" data-b="${esc(x.it.together)}" aria-label="${L('عدّل رأيك', 'Edit your review', 'عدّل رأيك')}" title="${L('عدّل رأيك', 'Edit your review', 'عدّل رأيك')}">${icon('edit')}</button>` : /* B12-5: the ✏️ alone, so my words keep the row's width */ ''}
     </div>`;
   };
   /* B6-4: I finished the book (`prog.finished`) but never rated or reviewed it: the card offers the rating sheet
@@ -63,7 +63,7 @@
       <header class="bpr-head"><h2 id="bpr-h">${icon('chat')}${L('آراء الحلقة', 'The circle’s reviews', 'آراء الحلقة')}</h2>${list.length ? `<small class="bpr-sum">${summary(list)}</small>` : ''}</header>
       ${ask ? `<button type="button" class="btn ghost bpr-rate" data-act="rate-book" data-b="${esc(b.id)}">${icon('star')}${L('قيّم الكتاب واكتب رأيك', 'Rate the book and write your review', 'قيّم الكتاب واكتب رأيك')}</button>` : ''}
       ${list.length ? `<div class="bpr-list">${list.slice(0, SHOW).map(row).join('')}</div>` : ''}
-      ${list.length > SHOW ? `<button type="button" class="pill bpr-all" data-act="rev-all" data-b="${esc(b.id)}">${L(`كل الآراء (${L.num(list.length)})`, `All reviews (${list.length})`, `كل الآراء (${L.num(list.length)})`)}</button>` : ''}
+      ${list.length > SHOW ? `<button type="button" class="pill bpr-all" data-act="rev-all" data-b="${esc(b.id)}">${/* B12-5: the count is in the heading */ L('كل الآراء', 'All reviews', 'كل الآراء')}</button>` : ''}
     </section>`;
   };
   // a row: that member's shelf item, the same sheet their profile opens

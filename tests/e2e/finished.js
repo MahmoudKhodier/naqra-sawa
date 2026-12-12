@@ -251,7 +251,7 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       return head.trim();
     });
 
-    await step('B6-3: more than two: «كل الآراء (N)» opens all of them in a sheet', async () => {
+    await step('B6-3: more than two: «كل الآراء» (B12-5: no count, the heading has it) opens all of them in a sheet', async () => {
       const third = '00000000-0000-4000-8000-0000000b6e02';
       await sql(`insert into auth.users (id, email) values ($1, 'b6third@test.local') on conflict do nothing`, [third]);
       await sql(`insert into public.profiles (user_id, data) values ($1, '{"nick": "يوسف"}') on conflict (user_id) do update set data = excluded.data`, [third]);
@@ -260,7 +260,8 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await until(p, 'the third review', (u) => window.A.S.members.has(u) && window.A.V.shelfItems(u).some((x) => x.id === 'rvThird'), third, 15000);
       await goBook('bkA');
       await p.waitForSelector('#bp-revs .bpr-all');
-      assert((await p.textContent('#bp-revs .bpr-all')).includes('كل الآراء (٣)'), 'button');
+      const all = (await p.textContent('#bp-revs .bpr-all')).trim();
+      assert(all === 'كل الآراء', 'button: ' + all); // B12-5: the count is in the heading
       assert((await p.$$('#bp-revs .bpr-row')).length === 2, 'two rows on the card');
       await p.click('#bp-revs .bpr-all');
       await p.waitForSelector('.sheet.bpr-sheet');
@@ -309,6 +310,9 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
     await step('B6-4: «عدّل» on my row opens the sheet filled and updates the same item (no second one)', async () => {
       const before = await myItems('bkB');
       assert(before.length === 1, 'items before: ' + JSON.stringify(before));
+      // B12-5: a round ✏️ pill, named for a screen reader
+      const ed = await p.$eval(`#bp-revs .bpr-row[data-u="${me}"] .bpr-edit`, (e) => ({ t: e.textContent.trim(), a: e.getAttribute('aria-label'), w: Math.round(e.getBoundingClientRect().width) }));
+      assert(!ed.t && /عدّل رأيك/.test(ed.a) && ed.w >= 44 && ed.w <= 48, JSON.stringify(ed));
       await p.click(`#bp-revs .bpr-row[data-u="${me}"] .bpr-edit`);
       await p.waitForSelector('.sheet.rate-book #fin-stars');
       const filled = await p.evaluate(() => [document.querySelector('.sheet.rate-book #fin-stars').dataset.v, document.querySelector('.sheet.rate-book #fin-review').value]);

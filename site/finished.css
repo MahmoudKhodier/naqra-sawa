@@ -44,3 +44,8 @@
 .ev .ev-rev .ev-rv-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
 /* the book's page opened from there scrolls the card under the top bar, not behind it */
 #bp-revs { scroll-margin-top: 72px; }
+
+/* B12-5: «عدّل» on my row is a round ✏️ pill (44px), so the words beside it don't wrap early; the card's rows sit closer */
+.bpr-row .bpr-edit { width: 44px; padding: 0; justify-content: center; }
+.bpr-row .bpr-edit .ic { width: 17px; height: 17px; }
+.bp-revs { gap: 6px; padding-block: 10px; }
