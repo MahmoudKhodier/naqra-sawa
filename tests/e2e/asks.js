@@ -269,19 +269,25 @@ const lines = (p) => p.evaluate(() => [...document.querySelectorAll('.inbox li')
     });
 
     let wNow;
-    await step('B2-2: a non-planner\'s portion sheet: «اطلب يوم زيادة» and «الورد ده تقيل»; the planner\'s has none', async () => {
+    await step('B2-2: a non-planner\'s portion sheet: «اطلب يوم زيادة» and «اطلب ورد أقصر» (B12-1); the planner\'s has none', async () => {
       const ws = await wirds(e);
       const today = await day(e, 0);
       wNow = ws.find((x) => x.start <= today && x.due >= today) || ws[ws.length - 1];
       await portion(e, bid, wNow.id);
       assert(await e.$('.ask-ws .ask-btn[data-k="more"]'), 'no «اطلب يوم زيادة»');
-      assert(await e.$('.ask-ws .ask-btn[data-k="heavy"]'), 'no «الورد ده تقيل»');
+      assert(await e.$('.ask-ws .ask-btn[data-k="heavy"]'), 'no «اطلب ورد أقصر»');
+      // B12-1: the two asks share one row
+      const tops = await e.$$eval('.ask-ws .ask-btn', (xs) => xs.map((x) => Math.round(x.getBoundingClientRect().top)));
+      assert(tops.length === 2 && tops[0] === tops[1], 'one row: ' + tops);
       await pic(e, 'b2-2-portion');
       await portion(a, bid, wNow.id);
       assert(!(await a.$('.ask-ws .ask-btn')), 'the planner sees request buttons');
       await e.click('.ask-ws .ask-btn[data-k="more"]');
       await e.waitForSelector('.ask-s [data-ask-form]');
       await pic(e, 'b2-2-sheet');
+      // B12-1: the note's label is its placeholder; who it goes to is one short line
+      const sh = await e.evaluate(() => ({ ph: document.querySelector('#ask-note').placeholder, lb: !!document.querySelector('.ask-s label[for="ask-note"]'), to: (document.querySelector('.ask-s .ask-to') || {}).textContent || '' }));
+      assert(/كلمة للمشرف/.test(sh.ph) && !sh.lb && /^بيروح ل/.test(sh.to.trim()), JSON.stringify(sh));
       await e.click('.ask-s .row-btns.foot .btn');
       const r1 = await askRow(env, (r) => r.k === 'more', 'more');
       assert(r1.b === bid && r1.w === wNow.id, JSON.stringify(r1));
@@ -329,7 +335,7 @@ const lines = (p) => p.evaluate(() => [...document.querySelectorAll('.inbox li')
       const r2 = await askRow(env, (r) => r.k === 'heavy', 'heavy');
       await until(d, 'the request', (id) => window.A.S.asks.has(id), r2.id);
       await inbox(d);
-      assert(/تقيل/.test(await askLine(d, r2.id)), 'line');
+      assert(/تقصير الورد/.test(await askLine(d, r2.id)), 'line'); // B12-1: what was asked
       await d.click(`[data-ask-yes="${r2.id}"]`);
       await d.waitForSelector('#wp-form');
       await pic(d, 'b2-2-admin-pages');

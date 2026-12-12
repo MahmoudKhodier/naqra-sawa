@@ -22,13 +22,16 @@
 .ask-s .ask-q { display: block; padding: 8px 12px; border: 1px solid var(--line); border-inline-start: 4px solid var(--gold); border-radius: 12px; background: var(--card2, var(--bg2)); color: var(--ink2); font-size: var(--fs-sm); quotes: none; overflow-wrap: anywhere; }
 .ask-s .ask-wait { display: flex; align-items: center; gap: 6px; margin: 0; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line)); border-radius: 999px; background: var(--gold-s); color: var(--gold-t); font-size: var(--fs-sm); font-weight: 600; width: max-content; max-width: 100%; }
 .ask-s [data-ask-gone] { color: var(--rubric-t); }
+/* B12-1: who it goes to, one quiet line over the send button */
+.ask-s .ask-to { display: flex; align-items: center; gap: 6px; margin: 0; }
+.ask-s .ask-to .ic { flex: none; width: 14px; height: 14px; color: var(--ink3); }
 #off-date.ask-lit { outline: 3px solid color-mix(in srgb, var(--jade) 60%, transparent); outline-offset: 2px; }
 
 /* a non-planner's portion sheet, the read-only «أيام الإجازة»: the request buttons */
 .ask-ws { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
 .ask-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .ask-ws .ask-row { margin-top: 0; }
-.ask-row .ask-btn { flex: 1 1 auto; min-height: 44px; justify-content: center; }
+.ask-row .ask-btn { flex: 1 1 140px; min-height: 44px; justify-content: center; } /* B12-1: two short asks share a row */
 .ask-btn.asked { color: var(--gold-t); background: var(--gold-s); border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); }
 
 /* «الورد تقيل؟»: one row of three; the planner's counts under it */
