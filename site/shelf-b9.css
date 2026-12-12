@@ -21,3 +21,7 @@
 /* notes63 B12-9: «صفحة الكتاب» is a pill in the sheet's head, beside ✕ (was a full-width row over «عدّل») */
 .sd-sheet .sh-head > .sd-page { flex: none; min-height: 44px; gap: 6px; padding-inline: 14px; box-shadow: var(--lip); font: 600 var(--fs-sm)/1 var(--f-ui); }
 .sd-sheet .sh-head > .sd-page .ic { width: 16px; height: 16px; }
+
+/* notes63 B12-10: the locked form's head: the author and a small gold «👥 من الحلقة» pill on one line */
+#sf-form > .sf-lock .sf-lock-l { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+#sf-form > .sf-lock .sf-lock-p { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line)); background: var(--gold-s); color: var(--gold-t); font-weight: 600; }

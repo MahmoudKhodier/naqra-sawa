@@ -947,7 +947,7 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
         words: (document.querySelector('#sf-form .sf-lock') || {}).textContent || '', tags: !!document.querySelector('#sf-tags'), lists: !!document.querySelector('#sf-lists'), pages: !!document.querySelector('#sf-pages'),
       }));
       assert(!f.title && !f.status && !f.fin && !f.search && !f.cover, 'locked: ' + JSON.stringify(f));
-      assert(/السكرية/.test(f.words) && /من الحلقة/.test(f.words) && f.tags && f.lists && f.pages, 'editable: ' + JSON.stringify(f));
+      assert(/السكرية/.test(f.words) && /من الحلقة/.test(f.words) && !/اسمه وحالته/.test(f.words) && f.tags && f.lists && f.pages, 'editable: ' + JSON.stringify(f)); // B12-10: «من الحلقة» pill
       await q.click('#sf-tags [data-tag="novel"]');
       await q.fill('#sf-list-new', 'ثلاثية القاهرة');
       await q.click('#sf-lists [data-addlist]');

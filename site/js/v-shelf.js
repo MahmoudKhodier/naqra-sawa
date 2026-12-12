@@ -776,7 +776,7 @@
       // author's (the labels start at the page's edge like «الحالة», shelf-r7-1; the cover's own row pushed «رأيك في
       // الكتاب» under «احفظ», shelf-r6-3)
       html: `${A.B && !lock ? A.B.box('sf-bs') : ''}<form id="sf-form" class="form${lock ? ' sf-locked' : ''}">
-        ${lock ? `<div class="sf-lock">${V.cover(lockB, 'xs')}<span class="sf-lock-t"><b dir="auto">${esc(v.title)}</b>${v.author ? `<small class="muted" dir="auto">${esc(v.author)}</small>` : ''}<small class="muted">${icon('users')}${L('اسمه وحالته من الحلقة', 'Its title and status come from the circle', 'اسمه وحالته من الحلقة')}</small></span></div>` : `<div class="sf-top"><div class="sf-names">
+        ${lock ? `<div class="sf-lock">${V.cover(lockB, 'xs')}<span class="sf-lock-t"><b dir="auto">${esc(v.title)}</b><span class="sf-lock-l">${v.author ? `<small class="muted" dir="auto">${esc(v.author)}</small>` : ''}${/* B12-10: a small gold pill beside the author (was its own line «اسمه وحالته من الحلقة») */ `<small class="sf-lock-p" title="${esc(L('اسمه وحالته من الحلقة', 'Its title and status come from the circle', 'اسمه وحالته من الحلقة'))}">${icon('users')}${L('من الحلقة', 'From the circle', 'من الحلقة')}</small>`}</span></span></div>` : `<div class="sf-top"><div class="sf-names">
           <label for="sf-title">${L('اسم الكتاب', 'Title')}</label><input id="sf-title" required maxlength="140" dir="auto" value="${esc(v.title || '')}" autofocus>
           <label for="sf-author">${L('المؤلف', 'Author')}</label><input id="sf-author" maxlength="100" dir="auto" value="${esc(v.author || '')}"></div>${A.B ? A.B.coverField('sf-cover', v.cover, v.title, { chip: true }) : ''}</div>
         <span class="lbl">${L('الحالة', 'Status')}</span>
