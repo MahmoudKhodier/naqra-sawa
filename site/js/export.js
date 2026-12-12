@@ -292,11 +292,23 @@
   const whereOf = (n) => (n.page && n.kind !== 'take' ? `${L('ص', 'p.')} ${L.num(n.page)}` : n.kpage ? `${L('ص', 'p.')} ${L.num(n.kpage)} (Kindle)` : n.loc ? `${L('مكان', 'Loc.', 'موضع')} ${L.num(String(n.loc))}` : '');
   const portionTitle = (w) => (w ? `${L('الورد', 'Portion', 'الورد')} ${L.num(w.n)} • ${L('ص', 'p.')} ${L.num(w.from)}–${L.num(w.to)}` : L('برّه الأوراد', 'Outside the portions', 'خارج الأوراد'));
 
+  // notes64 B: the book's saved «عن الكتاب» (book.info, bookinfo.js), or null
+  const aboutOf = (g) => {
+    const i = g && g.info && g.info.book && g.info.book.info;
+    return A.BI && A.BI.has(i) ? i : null;
+  };
+
   /* ================= ٣ plain text ================= */
   function asText(gs, o) {
     const out = [];
     for (const g of gs) {
       out.push(`${g.info.majlis ? '💬' : '📖'} ${g.info.title}${g.info.author ? ' — ' + g.info.author : ''}`);
+      // notes64 B: «عن الكتاب» in one short block under the title: the facts on a line, then the description
+      const bi = aboutOf(g);
+      if (bi) {
+        if (A.BI.factLine(bi)) out.push(`ℹ ${A.BI.factLine(bi)}`);
+        if (bi.desc) out.push(bi.desc);
+      }
       const gp = g.pics || [];
       const ga = g.aud || [];
       const gs0 = g.sess || [];
@@ -371,7 +383,7 @@
           ? { key: i.key, title: i.title, author: '', ext: true, majlis: true } // voice lines only: a restore leaves them out
           : i.ext
           ? { key: i.key, title: i.title, author: i.author, ext: true }
-          : { key: i.key, id: i.id, title: i.title, author: i.author, pages: i.pages || 0, fp: i.fp || '', priv: !!i.priv, wirds: g.ws.map((w) => ({ id: w.id, n: w.n, from: w.from, to: w.to })) };
+          : Object.assign({ key: i.key, id: i.id, title: i.title, author: i.author, pages: i.pages || 0, fp: i.fp || '', priv: !!i.priv, wirds: g.ws.map((w) => ({ id: w.id, n: w.n, from: w.from, to: w.to })) }, aboutOf(g) ? { info: aboutOf(g) } : {}); // notes64 B: «عن الكتاب» (a restore leaves books as they are)
       }),
       notes: gs.flatMap((g) => g.notes.filter((n) => n.kind !== 'ink').map((n) => {
         const x = Object.assign({}, n);
@@ -590,6 +602,28 @@
       text(`${L('اتصدّرت من «نقرأ سوا»', 'Exported from Read Together', 'صُدّرت من «نقرأ سوا»')} • ${L.day(U.today())}`, rtl ? tx1 : tx0, y + 22, `400 22px ${UI}`, '#9a917e', rtl ? 'rtl' : 'ltr');
       y += 36;
       y = Math.max(y, cover ? y0 + ch : y) + 36;
+      // notes64 B: «عن الكتاب»: the facts on a line and the description (8 lines at most), the width of the page
+      const bi = aboutOf(g);
+      if (bi) {
+        const fl = A.BI.factLine(bi);
+        if (fl) {
+          ctx.font = `600 24px ${UI}`;
+          const ln = lines(ctx, fl, PW - 2 * M)[0] || '';
+          text(ln, rtl ? PW - M : M, y + 24, `600 24px ${UI}`, '#6b6352', rtl ? 'rtl' : 'ltr');
+          y += 42;
+        }
+        if (bi.desc) {
+          ctx.font = `400 26px ${BOOK}`;
+          const ls = bi.desc.split('\n').flatMap((p) => (p ? lines(ctx, p, PW - 2 * M) : []));
+          const show = ls.slice(0, 8);
+          if (ls.length > 8) show[7] = show[7].replace(/\s*\S*$/, '') + ' …';
+          for (const ln of show) {
+            text(ln, firstStrong(ln) === 'rtl' ? PW - M : M, y + 28, `400 26px ${BOOK}`, '#3a352b');
+            y += 40;
+          }
+        }
+        y += 24;
+      }
       ctx.fillStyle = '#d9a22b';
       ctx.fillRect(M, y, PW - 2 * M, 3);
       y += 40;
