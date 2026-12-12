@@ -27,7 +27,7 @@ select t.ok(not has_table_privilege('authenticated', 'public.devices', 'select')
             and not has_table_privilege('authenticated', 'public.devices', 'insert'),
             'device inbox: nobody reads or writes the devices table directly');
 -- (since 20261204180000_msgnew.sql the function takes two more optional arguments; the phone's old call still fits)
-select t.ok(has_function_privilege('anon', 'public.device_inbox(text, timestamptz, text[], timestamptz)', 'execute'),
+select t.ok(has_function_privilege('anon', 'public.device_inbox(text, timestamptz, text[], timestamptz, timestamptz)', 'execute'),
             'device inbox: the closed app (anon key) may ask for its inbox');
 select t.ok(not has_function_privilege('anon', 'public.register_device(text, text)', 'execute'),
             'device inbox: registering needs a signed-in account');
