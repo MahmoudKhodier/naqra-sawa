@@ -1006,7 +1006,10 @@
       // B8-4: a friend's book I already have: my status (a tap opens my item) instead of «عايز أقرأه»
       // notes63 B12-7: said plainly, «عندك في «عايز أقرأه»» with › (a tap opens my copy; the owner didn't follow «في مكتبتك: …»)
       : !mine && D.canWrite() ? (myCopy ? `<button class="btn ghost sd-mine" data-mycopy aria-label="${esc(L(`عندك في «${L(...STATUS[myCopy.status])}» — افتحه`, `You have it in “${STATUS[myCopy.status][1]}” — open it`, `لديك في «${L(...STATUS[myCopy.status])}» — افتحه`))}">${icon('check')}<span>${L(`عندك في «${L(...STATUS[myCopy.status])}»`, `You have it: ${STATUS[myCopy.status][1]}`, `لديك في «${L(...STATUS[myCopy.status])}»`)}</span>${icon('fwd', 'flip-rtl sd-mine-go')}</button>` : `<button class="btn" data-want>${icon('bookmark')}${L('عايز أقرأه', 'I want to read it', 'أريد قراءته')}</button>`) : '';
-    const acts = `${mineW && !live ? `${readMine ? `<button class="btn ghost" data-reread>${icon('refresh')}${L('قريته تاني', 'Read it again', 'قرأته مرة أخرى')}</button>` : editB(' ghost')}${/* B9-5: an unrated circle book has nothing to remove: it stays, it is the circle's */ !it.virtual && (!back || unrate) ? `<button class="btn ghost" data-del>${icon('trash')}${unrate ? L('امسح تقييمي', 'Clear my rating', 'امسح تقييمي') : L('شيله', 'Remove', 'احذفه')}</button>` : ''}` : ''}${D.canWrite() && !inCircle(it) ? `<button class="btn ghost" data-prop>${icon('vote')}${L('اقترحه على الحلقة', 'Suggest to the circle')}</button>` : ''}${/* B8-16: a way to the book (its reviews, notes, «ذكرى الكتاب»); a book read now has «افتح الكتاب» already */ inCircle(it) && !live ? `<button class="btn ghost sd-page" data-book>${icon('book')}${L('صفحة الكتاب', "The book's page", 'صفحة الكتاب')}</button>` : ''}`;
+    const acts = `${mineW && !live ? `${readMine ? `<button class="btn ghost" data-reread>${icon('refresh')}${L('قريته تاني', 'Read it again', 'قرأته مرة أخرى')}</button>` : editB(' ghost')}${/* B9-5: an unrated circle book has nothing to remove: it stays, it is the circle's */ !it.virtual && (!back || unrate) ? `<button class="btn ghost" data-del>${icon('trash')}${unrate ? L('امسح تقييمي', 'Clear my rating', 'امسح تقييمي') : L('شيله', 'Remove', 'احذفه')}</button>` : ''}` : ''}${D.canWrite() && !inCircle(it) ? `<button class="btn ghost" data-prop>${icon('vote')}${L('اقترحه على الحلقة', 'Suggest to the circle')}</button>` : ''}`; // (B8-16's «صفحة الكتاب» is a pill in the sheet's head since B12-9)
+    // notes63 B12-9: a way to the book (its reviews, notes, «ذكرى الكتاب») as a pill on the head's row, beside ✕, not a
+    // full-width row of its own; a book read now has «افتح الكتاب» already
+    const pageBtn = inCircle(it) && !live ? `<button type="button" class="pill sd-page">${icon('book')}${L('صفحة الكتاب', "The book's page", 'صفحة الكتاب')}</button>` : '';
     V.sheet({
       // the status is a small pill on the title's side, ✕ alone at the other end; «✓ قريته» green-tinted (shelf-r4-5),
       // so the book's title (24px Naskh) still leads the sheet (shelf-r3-8)
@@ -1029,7 +1032,15 @@
           .join('')}</div>` : ''}
         ${acts ? `<div class="sd-acts">${acts}</div>` : ''}
         ${move ? `<div class="sd-move">${move}</div>` : ''}`,
-      onMount: (body, api) =>
+      onMount: (body, api) => {
+        if (pageBtn) {
+          const head = api.el.querySelector('.sh-head > b');
+          head.insertAdjacentHTML('afterend', pageBtn);
+          head.nextElementSibling.addEventListener('click', () => {
+            api.close();
+            V.go('book-' + it.together);
+          });
+        }
         body.addEventListener('click', async (e) => {
           const mv = e.target.closest('[data-move]');
           if (mv) {
@@ -1095,7 +1106,8 @@
             api.close();
             V.propose({ title: it.title, author: it.author, cover: it.cover || '' });
           }
-        }),
+        });
+      },
     });
   };
 

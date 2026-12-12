@@ -755,6 +755,8 @@ const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
       await closeSheets(q);
       await q.evaluate((id) => { const V = window.A.V; V.shelfDetail(window.A.S.me, V.shelfItems(window.A.S.me).find((x) => x.id === id)); }, id);
       await q.waitForSelector('.sheet.sd-sheet .sd-page');
+      // B12-9: a pill in the sheet's head, not a row of its own
+      assert(await q.evaluate(() => !!document.querySelector('.sheet.sd-sheet .sh-head > .sd-page') && !document.querySelector('.sheet.sd-sheet .sd-acts .sd-page')), 'the pill is not in the head');
       await H.shot(q, 'b8-16-book-page');
       await q.click('.sheet.sd-sheet .sd-page');
       await until(q, 'the book page', () => window.A.V.state.route === 'book-bkC' && !window.A.V.sheets.length);
