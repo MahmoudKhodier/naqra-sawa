@@ -164,6 +164,6 @@ commit;
 
 -- what is stored: only the reminders that passed
 select t.is((select count(*) from docs where circle_id = t.id('cN') and col = 'pokes' and data ->> 'kind' = 'poke' and coalesce(data ->> 'why', '') <> 'join' and not deleted),
-            10::bigint, 'nudge: only the reminders that passed are stored (n1 n4 n9 n10 d1 a4 a5 a6 a7 o3; n3 deleted)');
+            9::bigint, 'nudge: only the reminders that passed are stored (n1 n4 n9 n10 d1 a4 a5 a6 a7; n3 deleted)');
 
 drop function t.nudge(text, text, text, text, jsonb);
