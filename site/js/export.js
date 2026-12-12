@@ -162,17 +162,12 @@
     for (const x of S.myNotes.values()) if (x.kind === 'arch' && x.of === n.id) return x.arch || [];
     return [];
   };
-  /* A reply as a line: «↩ ✓ الإجابة — سارة: …» for a question's answer («سؤالي اتحل», notes63 B5-2) */
-  const repLine = (r, t) => `↩ ${r.ans ? `✓ ${L('الإجابة', 'The answer', 'الإجابة')} — ` : ''}${r.name}: ${t == null ? r.text : t}`;
   /* A note as it goes into a file. */
   function record(n, o) {
     const reps = [];
     if (o.replies) {
-      // a question's answer goes first and says so (`ans`), as in the app; a reply kept from a backup carries `a`
-      const ans = V.qAns ? V.qAns(n) : '';
-      for (const r of V.noteReplies(n)) reps.push(Object.assign({ by: r.by, name: D.name(r.by), text: r.text, at: r.at }, r.id === ans ? { ans: true } : {}));
-      for (const r of archOf(n)) reps.push(Object.assign({ by: '', name: r.n || '', text: r.t || '', at: r.at || '' }, r.a ? { ans: true } : {}));
-      reps.sort((a, c) => !!c.ans - !!a.ans);
+      for (const r of V.noteReplies(n)) reps.push({ by: r.by, name: D.name(r.by), text: r.text, at: r.at });
+      for (const r of archOf(n)) reps.push({ by: '', name: r.n || '', text: r.t || '', at: r.at || '' });
     }
     const x = {
       id: n.id, key: keyOf(n), b: n.b || '', page: n.page || 0, rect: n.rect || null, kind: n.kind || 'note', color: n.color || '', text: n.text || '', at: n.at || '', edited: n.edited || '',
@@ -294,7 +289,7 @@
           else if (n.kind === 'ink') out.push(L('(خط بالإيد من غير كلام)', '(handwriting without typed words)', '(خط باليد دون كلام)'));
           else out.push(L('(تظليل من غير كلام)', '(a highlight without words)', '(تظليل دون نص)'));
           if (n.rx) out.push(`    ${rxLine(n.rx)}`);
-          for (const r of n.replies) out.push(`    ${repLine(r)}`);
+          for (const r of n.replies) out.push(`    ↩ ${r.name}: ${r.text}`);
           out.push('');
         }
       }
@@ -645,7 +640,7 @@
           }
           for (const r of n.replies) {
             y += 6;
-            await para(repLine(r), `400 23px ${UI}`, 23, 36, '#5f584a', rtl ? M + 30 : M + 80, rtl ? PW - M - 80 : PW - M - 30);
+            await para(`↩ ${r.name}: ${r.text}`, `400 23px ${UI}`, 23, 36, '#5f584a', rtl ? M + 30 : M + 80, rtl ? PW - M - 80 : PW - M - 30);
           }
           y += 22;
           if (y < BOTTOM - 10) {
@@ -761,7 +756,7 @@
     const { PDFHexString, PDFString } = window.PDFLib;
     const ctx = doc.context;
     const [cr, cg, cb] = hexRgb(col || U.col(n.color, '#f2c94c'));
-    const body = [n.text || '', n.rx ? rxLine(n.rx) : '', ...n.replies.map((r) => repLine(r))].filter(Boolean).join('\n\n') || V.kindLabel(n.kind);
+    const body = [n.text || '', n.rx ? rxLine(n.rx) : '', ...n.replies.map((r) => `↩ ${r.name}: ${r.text}`)].filter(Boolean).join('\n\n') || V.kindLabel(n.kind);
     const common = { Type: 'Annot', F: 4, C: [cr, cg, cb], T: PDFHexString.fromText(n.name || ''), Contents: PDFHexString.fromText(`${V.kindLabel(n.kind)} — ${body}`), M: PDFString.of(pdfDate(n.edited || n.at)), NM: PDFString.of('naqra-' + n.id), P: page.ref };
     const r = n.rect;
     let dict;
@@ -839,7 +834,7 @@
       const words = n.text ? (n.kind === 'quote' || n.kind === 'hl' ? `«${cap(n.text, 420)}»` : cap(n.text, 420)) : L('(تظليل من غير كلام)', '(a highlight without words)', '(تظليل دون نص)');
       for (const ln of lines(mc, words, x1 - x0 - 46).slice(0, 5)) block.push({ kind: 'text', t: ln, book: n.kind === 'quote' || n.kind === 'hl', h: 36 });
       mc.font = `400 22px ${UI}`;
-      for (const r of n.replies.slice(0, 2)) for (const ln of lines(mc, repLine(r, cap(r.text, 160)), x1 - x0 - 80).slice(0, 2)) block.push({ kind: 'rep', t: ln, h: 32 });
+      for (const r of n.replies.slice(0, 2)) for (const ln of lines(mc, `↩ ${r.name}: ${cap(r.text, 160)}`, x1 - x0 - 80).slice(0, 2)) block.push({ kind: 'rep', t: ln, h: 32 });
       if (n.replies.length > 2) block.push({ kind: 'rep', t: L(`و${L.num(n.replies.length - 2)} ردود كمان`, `and ${n.replies.length - 2} more replies`, `و${L.num(n.replies.length - 2)} ردود أخرى`), h: 32 });
       const bh = block.reduce((t, b) => t + b.h, 0) + 14;
       if (shown && (h + bh) / k > maxPt) break;
@@ -1411,7 +1406,7 @@
       for (const n of asks) {
         await noteBlock(n, false);
         y -= 20;
-        for (const r of n.replies.slice(0, 3)) await para(repLine(r), `400 24px ${UI}`, 24, 38, '#5f584a', rtl ? M + 30 : M + 80, rtl ? PW - M - 80 : PW - M - 30);
+        for (const r of n.replies.slice(0, 3)) await para(`↩ ${r.name}: ${r.text}`, `400 24px ${UI}`, 24, 38, '#5f584a', rtl ? M + 30 : M + 80, rtl ? PW - M - 80 : PW - M - 30);
         y += 30;
       }
     }
@@ -1949,7 +1944,7 @@
       const w = (old && ws.find((x) => x.n === old.n)) || (n.page ? ws.find((x) => n.page >= x.from && n.page <= x.to) : null);
       return w ? w.id : '';
     };
-    const archOfRec = (n, keepMine) => (n.replies || []).filter((r) => r && r.text && (keepMine || r.by !== data.me)).map((r) => Object.assign({ n: r.name || '', t: r.text, at: r.at || '' }, r.ans ? { a: 1 } : {})); // a: the question's answer (B5-2)
+    const archOfRec = (n, keepMine) => (n.replies || []).filter((r) => r && r.text && (keepMine || r.by !== data.me)).map((r) => ({ n: r.name || '', t: r.text, at: r.at || '' }));
     for (const it of p.circle) {
       const n = it.n;
       const id = D.newId();

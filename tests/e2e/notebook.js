@@ -516,56 +516,6 @@ const pickFile = async (p, clickSel, file) => {
       await closeAll(a);
     });
 
-    await step('«سؤالي اتحل» (notes63 B5-2) in the files: the text says which reply was the answer, the backup keeps it, a restore keeps it on the reply kept for me', async () => {
-      // her reply to my question; I mark it as the answer
-      const rid = await b.evaluate(async (q) => {
-        const { D, S } = window.A;
-        const r = D.newId();
-        await D.update(`notes/${q}`, { replies: { [r]: { by: S.me, text: 'عشان أبوه طرده', at: new Date().toISOString() } } });
-        return r;
-      }, ids.q);
-      await until(a, 'her reply', ([q, r]) => !!((window.A.S.notes.get(q) || {}).replies || {})[r], [ids.q, rid]);
-      await a.evaluate(([q, r]) => window.A.D.update(`notes/${q}`, { ans: r }), [ids.q, rid]);
-      await until(a, 'marked', ([q, r]) => window.A.V.qAns(window.A.S.notes.get(q)) === r, [ids.q, rid]);
-      await closeAll(a);
-      await a.evaluate((bid) => window.A.V.exportSheet({ b: bid }), bookId);
-      await a.waitForSelector('.ex .ex-fmts');
-      await a.$eval('.ex-more', (d) => (d.open = true));
-      await a.click('[data-who="all"]');
-      await a.click('.ex-fmt[data-fmt="text"]');
-      await a.click('.ex [data-run]');
-      await T(600);
-      const t = await lastText(a);
-      assert(t.includes('↩ ✓ الإجابة — سارة: عشان أبوه طرده'), 'the text: ' + t.slice(t.indexOf('ليه البطل'), t.indexOf('ليه البطل') + 200));
-      await a.click('.ex-fmt[data-fmt="backup"]');
-      await a.click('.ex [data-run]');
-      await T(600);
-      const j = JSON.parse(await lastText(a));
-      const q = j.notes.find((n) => n.id === ids.q);
-      assert(q && q.replies.length === 1 && q.replies[0].ans === true, 'backup: ' + JSON.stringify(q && q.replies));
-      const qFile = path.join(tmp, 'backup-answer.json');
-      fs.writeFileSync(qFile, JSON.stringify(j));
-      await closeAll(a);
-      // the question goes; the restore brings it back with her reply kept for me, still the answer
-      await a.evaluate((q) => window.A.D.del(`notes/${q}`), ids.q);
-      await until(a, 'deleted', (q) => !window.A.S.notes.has(q), ids.q);
-      await a.evaluate(() => window.A.V.go('quotes', { v: 'books' }));
-      await a.click('[data-act="qn-menu"]');
-      await pickFile(a, '.mi:has-text("استورد")', qFile);
-      await a.waitForSelector('.imp [data-run]:not([disabled])');
-      await a.click('.imp [data-run]');
-      await until(a, 'back', () => [...window.A.S.notes.values()].some((n) => n.text === 'ليه البطل مشي من البيت؟'), null, 10000);
-      const nq = await a.evaluate(() => [...window.A.S.notes.values()].find((n) => n.text === 'ليه البطل مشي من البيت؟').id);
-      ids.q = nq;
-      await until(a, 'the kept reply', (q) => [...window.A.S.myNotes.values()].some((x) => x.kind === 'arch' && x.of === q), nq);
-      const arch = await a.evaluate((q) => [...window.A.S.myNotes.values()].find((x) => x.kind === 'arch' && x.of === q).arch, nq);
-      assert(arch.length === 1 && arch[0].a === 1 && arch[0].n === 'سارة', 'kept: ' + JSON.stringify(arch));
-      await a.evaluate((q) => window.A.V.openNote(q), nq);
-      await a.waitForSelector('.replies.arch .rep.ans .rep-ans');
-      await closeAll(a);
-      return 'text, backup, restore';
-    });
-
     await step('Kindle: «My Clippings.txt» → two books (bookmark out, an edited highlight once); again → nothing', async () => {
       await a.evaluate(() => window.A.V.go('quotes', { v: 'books' }));
       await a.click('[data-act="qn-menu"]');
