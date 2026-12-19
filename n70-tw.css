@@ -1,0 +1,105 @@
+/* notes70 tweaks: the owner's answers on the n68 review (brief .ui-climb/notes70/tweaks-brief.md; report
+   .ui-climb/notes70/tw/report.md). Items 2 and 3 are class changes in v-together.js / v-circle.js only. */
+
+/* ---- 1. the circle's top, shorter (أفكار ٣١ option «ب», owner's pick; the mock was .ui-climb/notes67/n68/ic/mock-31-b.css) ---- */
+.circle { gap: 6px; }
+/* the head is one row: the name on one line (ellipsized; its full words in `title`) and «⋯», a 34px tile (44px to the
+   finger: ::after from inside its 1px edge) */
+.circle-head { flex-wrap: nowrap; gap: 0 6px; }
+.circle-head .ch-t h1 { display: block; font-size: 1.12rem; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.circle-head > .ib.round { width: 34px; height: 34px; }
+.circle-head > .ib.round::after { inset: -10px -6px -2px; } /* 32 + 12 = 44 each way (from inside its 1px edge); 2px down, so it meets the tabs' area in the 6px gap */
+/* «٥ أعضاء • الشعار» at the top of «الأعضاء» */
+.circle-body.seg-members > .mem-sub { margin: 0; padding-inline: 2px; font-size: var(--fs-cap); line-height: 1.45; color: var(--ink2); overflow-wrap: anywhere; }
+/* the tabs: 30px segments in a 34px pill, 44px to the finger (::after 6px above: 4px past the pill, meeting «⋯»'s area in the 6px gap; 8px under: the gap to the body, no further) */
+.circle > .segs { padding: 2px; margin-bottom: 2px; } /* 8px to the body: room for the tabs' areas under them */
+.circle > .segs button { min-height: 30px; padding-block: 0; font-size: .9rem; }
+.circle > .segs button::after { inset: -6px 0 -8px; }
+/* «في القراية»: one line a reader (28px face, the name and «في القراية • ص ١٩ • the book» side by side), a 40px row
+   with 44px to the finger (::after 2px above and under) */
+.circle-body .live { padding: 3px 10px; }
+.circle-body .live-it { position: relative; min-height: 40px; padding: 2px 0; gap: 8px; }
+.circle-body .live-it::after { content: ""; position: absolute; inset: -2px 0; }
+.circle-body .live-it .live-av .av { width: 28px; height: 28px; font-size: 16px; }
+.circle-body .live-it > span:not(.live-av):not(.join) { flex-direction: row; align-items: baseline; flex-wrap: nowrap; column-gap: 6px; min-width: 0; }
+.circle-body .live-it > span:not(.live-av):not(.join) > b { flex: none; }
+.circle-body .live-it > span:not(.live-av):not(.join) > small { min-width: 0; }
+.circle-body .live-it .join { min-height: 32px; padding: 3px 10px; font-size: .8rem; }
+/* the news: 8px between the reader row, the filters and the first card */
+.circle-body.seg-news { gap: 8px; }
+.circle-body.seg-news > .live + .news-top { margin-top: 0; }
+.circle-body.seg-news > .news-top { margin-bottom: 2px; }
+.circle-body.seg-news > .news-top:first-child { margin-top: 4px; } /* right under the tabs (no one reading now): the round buttons' and chips' areas reach 6px above the row, the tabs' 6px under them */
+/* the filters, one row (v-circle.js newsBlock): a round 🔍, a round «كل الناس», the kind chips sliding beside them */
+.fbar.news-bar.nb1 { position: relative; flex-direction: row; align-items: center; gap: 6px; }
+.qn-tools.nb1 { min-height: 40px; }
+.news-bar.nb1 > .nb-r { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; background: var(--card); border: 1px solid var(--line); box-shadow: var(--lip); color: var(--ink2); }
+.news-bar.nb1 > .nb-r::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; } /* 32 + 12 = 44 */
+.news-bar.nb1 > .nb-q::after { inset-inline: -12px 0; border-radius: 12px; } /* the row's first: its area reaches into the gutter, never under «كل الناس»'s */
+.news-bar.nb1 > .nb-r .ic { width: 18px; height: 18px; }
+.news-bar.nb1 > .nb-r:active { transform: translateY(1px); box-shadow: none; }
+/* a search in effect: the 🔍 lit as a chosen chip (lapis tint and edge), with a dot */
+.news-bar.nb1 > .nb-q.on { background: var(--lapis-s); border-color: color-mix(in srgb, var(--lapis) 60%, transparent); color: var(--lapis); }
+.news-bar.nb1 > .nb-q > .nb-dot { position: absolute; top: -1px; inset-inline-end: -1px; width: 10px; height: 10px; border-radius: 50%; background: var(--lapis); box-shadow: 0 0 0 2px var(--bg); }
+/* a person picked: their face fills the round button, a darker edge */
+.news-bar.nb1 > .nb-who.set { border-color: var(--ink3); }
+.news-bar.nb1 > .nb-who > .av { width: 26px; height: 26px; font-size: 15px; box-shadow: none; }
+/* the chips: the row slides to the screen's end edge; 7px above and under the 30px chips hold their 44px areas, and
+   the row takes 5px less on each side so it lines up with the 34px buttons */
+#screen .news-bar.nb1 > .kfs:not(#_) { flex: 1 1 auto; min-width: 0; margin-block: -5px; padding-block: 7px; }
+[dir="rtl"] #screen .news-bar.nb1 > .kfs:not(#_) { margin-right: 0; padding-right: 0; }
+[dir="ltr"] #screen .news-bar.nb1 > .kfs:not(#_) { margin-left: 0; padding-left: 0; }
+/* the search box, opened over that row (the row stays under it, hidden, so nothing below moves): a 38px box and a
+   round 38px ✕ that clears and closes */
+.news-bar.nb1 > .nq-box { position: absolute; inset: -2px 0; z-index: 3; display: flex; align-items: center; gap: 6px; background: var(--bg); }
+.news-bar.nb1 > .nq-box[hidden] { display: none; }
+.news-bar.nb1.q-open > :not(.nq-box) { visibility: hidden; }
+.news-bar.nb1 > .nq-box > .fbar-q { flex: 1; }
+.news-bar.nb1 > .nq-box > .fbar-q::after { inset: -4px -1px; }
+.news-bar.nb1 > .nq-box input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; } /* the round ✕ beside it does that */
+.news-bar.nb1 > .nq-box > .nq-x { position: relative; flex: none; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; background: var(--card); border: 1px solid var(--line); box-shadow: var(--lip); color: var(--ink2); }
+.news-bar.nb1 > .nq-box > .nq-x::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
+.news-bar.nb1 > .nq-box > .nq-x .ic { width: 16px; height: 16px; }
+
+/* ---- 4. a cheer on Today walks away (رجوع: اليوم ٩; v-home.js pkLeave / the swipe) ---- */
+.pokes .poke { position: relative; }
+#screen .pokes .poke[data-pid] { touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+/* the finger's offset lives on #screen (--pkx: a redraw mid-swipe keeps it); `translate`, not `transform`, so the
+   row's slide-in animation never replays */
+#screen .pokes .poke.pk-drag { translate: var(--pkx, 0px) 0; cursor: grabbing; }
+#screen .pokes .poke.pk-back { transition: translate .2s cubic-bezier(.2, .8, .3, 1.2); }
+.screen:has(.pokes .pk-drag, .pokes .pk-fly) { overflow-x: hidden; overflow-x: clip; }
+/* off it goes, sideways from where the finger left it, fading (280ms ease-in); reduced motion: --pk-dir is 0, a fade */
+.pokes .poke.pk-fly { animation: pk-fly .28s ease-in forwards; pointer-events: none; }
+@keyframes pk-fly {
+  from { translate: var(--pk-x0, 0px) 0; opacity: 1; }
+  to { translate: calc(var(--pk-x0, 0px) + var(--pk-dir, 1) * 110%) 0; opacity: 0; }
+}
+/* then the room closes (200ms): an opened line … */
+.pokes .poke.pk-fly.pk-shut { translate: calc(var(--pk-x0, 0px) + var(--pk-dir, 1) * 110%) 0; opacity: 0; overflow: hidden; animation: pk-lshut .2s ease forwards; }
+@keyframes pk-lshut {
+  from { height: var(--pk-h); min-height: 0; }
+  to { height: 0; min-height: 0; padding-block: 0; border-top-width: 0; }
+}
+/* … or the whole card, with the gap after it (or before it, when it is last) */
+.home .pokes.pk-shut { box-sizing: border-box; overflow: hidden; pointer-events: none; animation: pk-shut .2s ease forwards; }
+@keyframes pk-shut {
+  from { height: var(--pk-h); }
+  to { height: 0; margin-top: var(--pk-mt, 0px); margin-bottom: var(--pk-mb, 0px); border-width: 0; opacity: 0; }
+}
+/* no × to the eye: «إخفاء» stays for screen readers and the keyboard (a 36px round tile at the row's end while focused
+   from the keyboard) */
+.pokes .poke > .pk-x { position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.pokes .poke > .pk-x:focus-visible { top: 50%; inset-inline-end: 6px; z-index: 2; display: grid; place-items: center; width: 36px; height: 36px; margin-top: -18px; overflow: visible; clip-path: none; border-radius: 50%; background: var(--card); border: 1px solid var(--line); color: var(--ink2); box-shadow: var(--lip); outline: 2px solid var(--lapis); outline-offset: 2px; }
+.pokes .poke > .pk-x .ic { width: 14px; height: 14px; }
+/* the ✓ after «ردّ» pops and stays (the row itself goes next): no fold */
+.pokes .poke > .pk-ok:disabled, .pokes .pk-all.pk-ok:disabled { animation: pk-ok70 .45s cubic-bezier(.3, .7, .3, 1) both; }
+@keyframes pk-ok70 {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pokes .poke > .pk-ok:disabled, .pokes .pk-all.pk-ok:disabled { animation: none; }
+  #screen .pokes .poke.pk-back { transition: none; }
+}

@@ -1,0 +1,18 @@
+/* «حصلت مشكلة؟ ابعتهالنا» (Settings › عن التطبيق; errlog.js): what will be sent, as an edged card, then the last
+   errors, the optional box and one full-width «ابعت». */
+.er-sheet .lead { margin: 0 0 8px; font-size: var(--fs-body); }
+.er-info { margin: 0 0 12px; padding: 4px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card2); }
+.er-info .er-r { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); min-width: 0; }
+.er-info .er-r:first-child { border-top: 0; }
+.er-info dt { color: var(--ink2); font-size: var(--fs-sm); flex: none; }
+.er-info dd { margin: 0; font-size: var(--fs-sm); color: var(--ink); min-width: 0; overflow-wrap: anywhere; text-align: end; }
+.er-h { margin: 4px 0 6px; font-size: var(--fs-body); }
+.er-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; max-height: 220px; overflow-y: auto; }
+.er-list li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; align-items: baseline; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card); }
+.er-list .er-k { font-size: var(--fs-cap); color: var(--rubric-t); font-weight: 600; }
+.er-list code { font-size: var(--fs-cap); overflow-wrap: anywhere; color: var(--ink); text-align: left; }
+.er-list small { grid-column: 2; color: var(--ink3); font-size: var(--fs-cap); }
+.er-none { margin: 0 0 12px; }
+.er-words { width: 100%; box-sizing: border-box; min-height: 76px; }
+/* the count beside «آخر الأخطاء»: a small edged pill (a bare «١» read as an alif) */
+.er-h .er-n { display: inline-block; min-width: 22px; margin-inline-start: 6px; padding: 0 7px; border: 1px solid var(--line); border-radius: 999px; background: var(--card2); color: var(--ink2); font-size: var(--fs-cap); font-weight: 600; line-height: 20px; text-align: center; vertical-align: 2px; }

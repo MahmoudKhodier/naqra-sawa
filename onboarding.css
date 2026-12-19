@@ -1,0 +1,31 @@
+/* A single welcome card above the screen the member is going to. */
+.sheet-wrap:has(> .welcome) { align-items: center; padding: 14px; }
+.sheet.welcome { width: min(100%, 390px); border: 1px solid var(--line); border-radius: var(--r); padding: 20px 16px 4px; }
+.welcome .sh-head { display: none; }
+.welcome-card { text-align: center; }
+.welcome-card h2 { margin: 10px 0 5px; font-size: var(--fs-xl); }
+.welcome-card p { margin: 0; min-height: 3.2em; font-size: .9rem; line-height: 1.6; text-wrap: balance; color: var(--ink2); }
+.welcome-dots { display: flex; gap: 6px; justify-content: center; margin: 18px 0; }
+.welcome-dots i { border-radius: 10px; width: 7px; height: 7px; background: var(--line); }
+.welcome-dots .on { background: var(--lapis); width: 20px; }
+.welcome-card .lnk { min-height: 44px; padding: 0 14px; margin-top: 6px; }
+
+.me-hint.tab-tip { inset-inline: 0; margin-inline: auto; width: max-content; z-index: 45; text-align: center; }
+.me-hint.tab-tip::before { display: none; }
+.ar-t .set-q { vertical-align: middle; margin-inline-start: 4px; text-shadow: none; }
+.ar-t .set-q > i { background: var(--card); }
+.sh-head:has(.q-reset) > b { gap: 4px; }
+
+.guide-list { padding-block: 4px; }
+.guide-row { display: flex; align-items: center; gap: 8px; padding-block: 11px; }
+.guide-row + .guide-row { border-top: 1px solid var(--line); }
+.guide-row > span { flex: 1; min-width: 0; }
+.guide-row b { font-weight: 600; }
+.guide-row small { display: block; margin-top: 3px; }
+.guide-row .btn { flex: none; }
+.guide-terms { margin-top: 14px; }
+.guide-terms h2 { margin: 0; font-size: var(--fs-lg); }
+.guide-terms dl { display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; font-size: var(--fs-sm); }
+.guide-terms dt { font-weight: 700; }
+.guide-terms dd { margin: 0; color: var(--ink2); }
+.guide-widget { margin-bottom: 14px; border-top: 1px solid var(--line); padding-top: 12px; font-size: var(--fs-sm); }
