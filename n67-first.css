@@ -1,0 +1,148 @@
+/* notes67 UI climb area 9 r1 */
+/* First run: sign-in, the code, circles, joining, empty Today, empty «كتبنا». Item numbers are the brief's
+   (.ui-climb/notes67/ui/brief-r1-first.md). */
+
+/* #7: one card position on every auth step. The trio's centre sits at --ob-mid from the top (it reaches 32px into the
+   card and is 96px tall, so its centre is 16px above the card's top edge) and the card grows downwards, so nothing jumps
+   between sign-in, the code, circles and joining. A card with no trio (joining, the invite question, no connection)
+   starts at the same line. */
+.onboard { --ob-mid: 150px; align-content: start; padding-top: calc(var(--ob-mid) + 16px - 40px + env(safe-area-inset-top, 0px)); padding-bottom: 76px; }
+@media (max-height: 680px) { .onboard { --ob-mid: 124px; } }
+.onboard:has(> .ob-after) { align-content: start; }
+.onboard:not(.has-chars) > .ob-card { margin-top: 40px; }
+/* the stars keep at least 16px clear of where the card can be: the big gold one ends above the card's top (its spin stays
+   inside its 110px radius), the jade one sits beside the trio under the corner buttons, the two at the foot sit in the
+   page's bottom room (76px under the card) */
+.onboard .ob-art .star8:nth-child(1) { top: -100px; }
+.onboard .ob-art .star8:nth-child(3), .onboard:has(> .ob-top) .ob-art .star8:nth-child(3) { top: calc(var(--ob-mid) - 50px + env(safe-area-inset-top, 0px)); }
+.onboard:has(> .ob-top) .ob-art .star8:nth-child(3) { inset-inline-end: 4%; }
+.onboard .ob-art .star8:nth-child(2) { bottom: -60px; }
+.onboard .ob-art .star8:nth-child(4) { bottom: 18px; }
+
+/* #4 (r2 #4, r3 #1, r4 #1 in place): a main button that waits (an empty box, no valid email, under six digits, no name;
+   also the circles screen's «ادخل» and «اعمل») is a warm neutral fill (--ob-wait-b, set in round 4's section), a 1px
+   --line edge, no lip and no shadow (the lip says "press me"), its words a muted ink at ≥4.5:1 on that fill; no lapis
+   on it anywhere. Solid lapis, white words and the lip once ready, as before. Only the first-run screens. */
+.onboard .btn.wait, .onboard.join .btn.wait {
+  --b: var(--ob-wait-b); --bd: transparent; --t: var(--ob-wait-t);
+  background: var(--b); color: var(--t); border: 1px solid var(--line); box-shadow: none; filter: none;
+}
+.onboard .btn.wait:active, .onboard.join .btn.wait:active { box-shadow: none; transform: none; top: 0; }
+
+/* #1 (r2 #6 in place): under the circles card, 24px under it: «خروج» an edged 44px pill; «امسح حسابي» on its own line
+   16px under it, centred, a smaller red-tinted pill (36px to the eye, a 44px touch area), 14px --rubric-t words, a 1px
+   rubric edge and its lip; never lapis */
+.ob-after { flex-direction: column; align-items: center; gap: 16px; }
+.ob-after > :is(.ob-out, .ob-del) { margin: 0; border-radius: 99px; font-weight: 600; }
+.ob-after > .ob-out { min-height: 44px; padding: 0 18px; font-size: var(--fs-sm); box-shadow: 0 3px 0 var(--line); }
+.ob-after > .ob-del { --del-e: color-mix(in srgb, var(--rubric) 55%, var(--card)); position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 14px; font-size: 14px; line-height: 1.2; color: var(--rubric-t); background: color-mix(in srgb, var(--rubric) 7%, var(--card)); border: 1px solid var(--del-e); box-shadow: 0 2px 0 var(--del-e); transition: transform .08s, box-shadow .08s; }
+.ob-after > .ob-del::after { content: ""; position: absolute; inset: -4px 0; }
+.ob-after > .ob-del:active { transform: translateY(2px); box-shadow: 0 0 0 var(--del-e); }
+
+/* #3: the circles screen: each way in its own inner panel (1px edge, radius 16, padding 14, no shadow: the card has
+   it), led by a coloured icon tile (gold envelope: the invite; lapis ＋: a new circle), «أو» on the 12px gap */
+.circles-pick { display: flex; flex-direction: column; }
+.circles-pick > .ob-opt { margin: 0; padding: 14px; gap: 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); box-shadow: none; }
+.circles-pick > :is(h1, .clist) + .ob-opt { margin-top: 14px; }
+.ob-opt .opt-h { display: flex; align-items: center; gap: 10px; }
+.onboard .ob-opt .opt-h > label { margin: 0; font-size: var(--fs-body); }
+.ob-opt .opt-ic { flex: none; width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; }
+.ob-opt .opt-ic .ic { width: 20px; height: 20px; }
+.ob-opt.opt-inv .opt-ic { background: var(--gold-s); color: var(--gold-t); }
+.ob-opt.opt-new .opt-ic { background: var(--lapis-s); color: var(--lapis); }
+.ob-opt .row .btn { margin-top: 0; }
+.circles-pick > .ob-or { position: relative; z-index: 1; height: 12px; display: flex; align-items: center; justify-content: center; }
+.circles-pick > .ob-or > span { display: inline-flex; align-items: center; min-height: 24px; padding: 0 12px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); font-size: var(--fs-cap); font-weight: 700; line-height: 1; color: var(--ink2); }
+
+/* #6 (r2 #5 in place): the code screen in one order: the six boxes, «ادخل» 16px under them, the help line «مش لاقيه؟ …»
+   (14px, muted, centred), then «غيّر الإيميل» and «ابعت تاني» as one centred pair 8px under it, 12px apart */
+#auth-code > .btn[type=submit] { margin-top: 16px; }
+#auth-code > .ob-help { margin: 14px 0 0; font-size: var(--fs-sm); line-height: 1.5; text-align: center; text-wrap: balance; }
+#auth-code > .ob-pair { justify-content: center; gap: 12px; margin-top: 8px; }
+#auth-code > .ob-pair > .btn { margin-top: 0; min-height: 44px; }
+
+/* #2: one tip look for both first-run tips (Today's «صفحتك هنا ↑» and «كتبنا»'s «كتب الحلقة كلها هنا»): the lapis tint
+   with a 1px lapis edge, no drop shadow */
+.me-hint { --tip-edge: color-mix(in srgb, var(--lapis) 60%, var(--lapis-s)); background: var(--lapis-s); border: 1px solid var(--tip-edge); box-shadow: none; }
+.me-hint::before { background: var(--lapis-s); border-color: var(--tip-edge); }
+.me-hint.tab-tip.nav-tip:not(#_) { background: var(--lapis-s); border-color: var(--tip-edge); color: var(--ink); box-shadow: none; }
+.me-hint.tab-tip.nav-tip.at-tab:not(#_)::after { background: var(--lapis-s); border-color: var(--tip-edge); }
+/* (r2 #3 in place) while Today's tip shows it hangs from the top bar under my picture and the date line moves down
+   under it (v-core.js sets --mh-slot: the room from the date line's place to 8px under the tip); the card follows. It
+   moves down at once (the tip fades in over it, never over the date) and eases back up when the tip goes. */
+body:not(.mh-slot) #screen .home > .home-hi { transition: margin-top .2s; }
+body.mh-slot #screen .home > .home-hi { margin-top: var(--mh-slot, 0px); transition: none; }
+@media (prefers-reduced-motion: reduce) { body:not(.mh-slot) #screen .home > .home-hi { transition: none; } }
+
+/* #8: «كتبنا» with no book yet: my character (64px) and one 15px line above the dashed cover and «ضيف أول كتاب» */
+.books .rcard.lib-first.has-intro { flex-wrap: wrap; row-gap: 12px; padding-top: 16px; }
+.lib-first .lf-intro { flex: 1 0 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.lib-first .lf-me { width: 64px; height: 64px; display: grid; place-items: center; font-size: 40px; line-height: 1; }
+.lib-first .lf-me .lot { width: 64px; height: 64px; display: grid; place-items: center; font-size: 44px; }
+.lib-first .lf-me .av { width: 56px; height: 56px; font-size: 26px; }
+.lib-first .lf-line { max-width: 30em; font: 400 15px/22px var(--f-ui); color: var(--ink2); text-wrap: balance; } /* r2 #9: regular, muted: it explains, the button's words stay the title */
+
+/* #9: empty Today, step ٢: the locked tile fills the end slot (as wide as the buttons of steps ١ and ٣, 120px) with its
+   dashed edge and lock, so its edge lines up with theirs */
+.first-steps .sl-lock-t { width: 120px; }
+.first-steps .sl-lock-t > i { width: 100%; height: 44px; border-radius: 12px; }
+
+/* notes67 UI climb area 9 round 2 */
+/* Item numbers are .ui-climb/notes67/ui/brief-r2-first.md's. #1, #5, #7 are words and order in auth.js / v-home.js;
+   #3, #4, #5, #6 and #9 changed round 1's rules above in place. */
+
+/* #2: on the first-run screens with no top bar (sign-in, the code, circles, joining, the invite question) a toast sits
+   12px under the EN and theme buttons (16px down, 46px tall, a 3px lip), never over them. A badge toast keeps its place
+   at the foot; every other screen keeps its toasts where they are. */
+body:has(.onboard > .ob-top) #toasts:not(:has(.toast.badge)) { top: calc(16px + 46px + 3px + 12px + env(safe-area-inset-top, 0px)); }
+
+/* #8: empty Today: «يلا نبدأ الحلقة» is the card's title, 22px in the display face (it was the step titles' size); the
+   step numbers say each row's state: ١ solid lapis (the one to do, as before), ٣ a lapis outline (open), ٢ dashed
+   (locked, as before) */
+.first-steps > h2 { font: 700 22px/1.3 var(--f-disp); color: var(--ink); }
+.first-steps .sl-steps li.later .sl-n { background: var(--card); color: var(--lapis); border: 1.5px solid var(--lapis); }
+
+/* notes67 UI climb area 9 round 3 */
+/* Item numbers are .ui-climb/notes67/ui/brief-r3-first.md's. #4 is the robot's still frame in play.js (STILL). */
+
+/* #1 (replaced by round 4's #1, in round 1's #4 rule above: full lapis words made the waiting button look ready) */
+
+/* #2: «امسح حسابي» stays on its own line under «خروج», 36px to the eye with its 44px touch area, now 24px under it, and
+   neutral: the card surface (white in light), a 1px --line edge and a neutral lip; only its words are --rubric-t */
+.ob-after { gap: 24px; }
+.ob-after > .ob-del { --del-e: var(--line); background: var(--card); border-color: var(--line); box-shadow: 0 2px 0 var(--line); }
+
+/* #3 (r4 #2 in place): «كتبنا»'s empty cover slot beside «ضيف أول كتاب» is a 1.5px dashed lapis edge again (as round
+   2), on the lapis tint with the book icon: the solid lapis edge read as a chosen, tappable control */
+.lib-first .lf-cv { border: 1.5px dashed color-mix(in srgb, var(--lapis) 55%, var(--line)); }
+
+/* notes67 UI climb area 9 round 4 */
+/* Item numbers are .ui-climb/notes67/ui/brief-r4-first.md's. #1 and #2 changed the rules above in place; #3's words
+   and #4's are in auth.js / v-home.js; #5 is the .solo class in v-books.js (index.html's rules then keep the words). */
+
+/* #1: the waiting button's colours. Light: #596278 on #ebe8e0 ≈ 4.98:1; dark: #aab4cc on #252a38 ≈ 6.89:1. Ready (as
+   before): white on #2441a3 ≈ 8.9:1 light, white on #3d5ce0 ≈ 5.5:1 dark. */
+:root { --ob-wait-b: #ebe8e0; --ob-wait-t: #596278; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ob-wait-b: #252a38; --ob-wait-t: #aab4cc; } }
+:root[data-theme="dark"] { --ob-wait-b: #252a38; --ob-wait-t: #aab4cc; }
+
+/* #3: the code step says what to do. Its brand head steps back (the trio three-quarters size: the owl 96→72px, fox
+   and turtle 76→57px, reaching 24px into the card; «نقرأ سوا» 32→24px) and the task «اكتب الكود اللي وصلك» is a 17px
+   bold line in its place, «بعتنا الكود على …» under it. The boxes rest on the normal field edge (1.5px --line); lapis
+   only on the focused box (1.5px too, so nothing moves). */
+.onboard.has-chars:has(#auth-code) .ob-card { padding-top: 40px; }
+.onboard.has-chars:has(#auth-code) .ob-chars { transform: translate(-50%, calc(-100% + 24px)); }
+.onboard.has-chars:has(#auth-code) .ob-chars > * { width: 57px; height: 57px; padding: 7px; margin: 0 -4px; font-size: 33px; }
+.onboard.has-chars:has(#auth-code) .ob-chars > :nth-child(2) { width: 72px; height: 72px; padding: 8px; font-size: 42px; }
+.onboard.has-chars:has(#auth-code) .ob-card > h1 { font-size: 24px; line-height: 1.3; }
+.onboard.has-chars .ob-card > .ob-task { margin: 0; font: 700 17px/1.45 var(--f-ui); color: var(--ink); text-align: center; text-wrap: balance; }
+.onboard.has-chars .ob-card > h1 + .ob-task { margin-top: -4px; }
+.onboard.has-chars .ob-card > .ob-task + .lead { margin-top: -6px; }
+#auth-code .otp-cells i:not(.on) { border: 1.5px solid color-mix(in srgb, var(--ink3) 80%, transparent); } /* r4 fix: --line was ~1.2:1 on the cream box (judges f4); a muted ink edge reads as a field in both themes */
+#auth-code .otp-cells i.on { border-width: 1.5px; }
+
+/* #4: empty Today, step ٢: the dashed tile says when it opens, «بعد أول كتاب» (13px, muted) beside the 🔒, inside the
+   same 120×44 tile (English wraps to two lines in it) */
+.first-steps .sl-lock-t > i { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; font-style: normal; }
+.first-steps .sl-lock-t .sl-lock-ic { flex: none; display: grid; place-items: center; }
+.first-steps .sl-lock-t small { min-width: 0; font: 600 13px/1.2 var(--f-ui); color: var(--ink3); text-align: center; text-wrap: balance; }

@@ -1,0 +1,12 @@
+/* notes73 ws-streak: clearer freezes in «حصيلتك», the two hints, Today's «آخر فرصة» row (streak.js) */
+
+/* «حصيلتك»: only the snowflakes held and their count */
+.hud-sheet .n73-fz.fz-0 b { color: var(--ink2); }
+/* today not read with no freeze: the last chance takes the flame's colour */
+.hud-sheet .hs-tile.flame.hero .hs-x.hs-last { color: var(--flame-t); }
+
+/* Today's «آخر فرصة» row: a quiet .hrow (edge, lip) with a gold flame in its tile */
+.stk-warn .stk-ic { width: 36px; height: 36px; flex: none; border-radius: 11px; display: grid; place-items: center; background: var(--gold-s); }
+.stk-warn .stk-ic .ic { width: 20px; height: 20px; color: var(--gold-t); fill: var(--gold); }
+.stk-warn .stk-t { flex: 1; min-width: 0; font-weight: 600; font-size: var(--fs-sm); line-height: 1.45; }
+.stk-warn .stk-go { width: 16px; height: 16px; flex: none; color: var(--ink3); }

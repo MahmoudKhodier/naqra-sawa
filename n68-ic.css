@@ -1,0 +1,44 @@
+/* n68 ic: ideas ٢٩ ٣٢ ٣٣ ٣٥ ٤١ (.ui-climb/notes67/n68/ideas.txt; report .ui-climb/notes67/n68/ic/report.md) */
+
+/* أفكار ٢٩: a news card names its book on the line it already has (the kind / page line under the name; the event's
+   first line; the «في القراية» row): the 16×22 cover and the book's short title after it, ellipsized, never a line of
+   its own. Only when the news holds more than one book (V.newsShowsBook), as the cover alone was. The line keeps one
+   line: the title gives way first (down to about 6em), then the other facts */
+.nc-cv.nc-bkn { align-items: center; gap: 5px; min-width: 0; max-width: 100%; }
+.nc-bkn .nc-bkt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--ink2); }
+.nc-who.nw small.nc-l2:has(> .nc-bkn) { flex-wrap: nowrap; min-width: 0; }
+.nc-who.nw small.nc-l2:has(> .nc-bkn) > span:not(.nc-k) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-who.nw small.nc-l2:has(> .nc-bkn) > .nc-k { flex: none; }
+.nc-who.nw small.nc-l2 > .nc-bkn { flex: 0 1000 auto; min-width: 6em; }
+/* a finished portion: «الورد ٤ خلص» then the cover and title on its one line (the clamp's second line is not used) */
+.ev .ev-l1:has(> .nc-bkn) { display: flex; align-items: center; gap: 6px; white-space: nowrap; min-width: 0; }
+.ev .ev-l1 > .nc-bkn { flex: 0 1 auto; min-width: 0; margin: 0; }
+.ev-l1 .nc-bkn .nc-bkt { font-size: var(--fs-sm); }
+.circle-body .live-it small.live-w > .nc-bkn { flex: 0 1000 auto; min-width: 6em; }
+.circle-body .live-it small.live-w > :not(.nc-bkn) { flex: none; }
+
+/* أفكار ٣٢: the ✏️ («غيّر الهدف») and «؟» on the boss's dark stage are see-through with a light edge (and the lip),
+   not white tiles that drew the eye from the monster; white glyphs. Each keeps a 44×44 touch area (::after) */
+.arena .ar-t .ar-edit { background: rgb(255 255 255 / .1); border: 1px solid rgb(255 255 255 / .42); color: #fff; box-shadow: 0 2px 0 rgb(0 0 0 / .35); }
+.arena .ar-t .ar-edit::after { inset: -10px -8px; } /* from inside its 1px edge: 28×24 + this = 44×44 */
+.arena .ar-t .ar-edit:active { background: rgb(255 255 255 / .22); }
+.arena .ar-t .set-q > i { background: rgb(255 255 255 / .1); border: 1px solid rgb(255 255 255 / .42); color: #fff; box-shadow: 0 2px 0 rgb(0 0 0 / .35); }
+.arena .ar-t .set-q:is(:active, :focus-visible) > i { background: rgb(255 255 255 / .22); border-color: #fff; color: #fff; }
+.arena .ar-t .set-q::after { inset: -8px; }
+
+/* أفكار ٣٣: the weekly recap's foot in two colours: «ابعتها صورة» the blue main button (plain `.btn`), «تمام» beside it
+   gold-tinted (the circle's layer), an edged tile with the gold lip */
+.btn.gold-soft { --b: var(--gold-s); --bd: color-mix(in srgb, var(--gold) 55%, transparent); --t: var(--gold-t); border: 1.5px solid color-mix(in srgb, var(--gold) 60%, transparent); box-shadow: 0 3px 0 var(--bd); }
+
+/* أفكار ٣٥: the throw sheet in two steps (play.js `P.throwSheet`): the lit thing is the chosen chip's lapis, and the
+   sheet ends in one full-width main button «ارمي 🍅 على ⁨سارة⁩» in the sheets' sticky foot; five a row stays */
+.ts.two .ti.on { border-color: var(--lapis); background: var(--lapis-s); transform: none; } /* stays in its row (the 5-a-row check reads the tops) */
+.ts.two .ti[aria-pressed] { cursor: pointer; }
+.ts-foot { margin-top: 12px; }
+.ts-foot > .ts-go { flex: 1 1 100%; width: 100%; min-height: 50px; min-width: 0; }
+.ts-go .ts-go-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* أفكار ٤١: the streak badge's level in progress says what its count is: «أطول سلسلة» under «٢٠ من ٣٠ يوم», in the
+   same fixed column at the bar's end, so the bars still line up */
+.bd-sheet .bd-prog small:has(> .bd-k) { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.bd-prog .bd-k { font-size: .72rem; font-weight: 500; color: var(--ink3); line-height: 1.1; }

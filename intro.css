@@ -1,0 +1,50 @@
+/* notes73 r5 (js/intro.js): the introduction to «مشاهد ومكافآت» and the first-time tips.
+   The sheet's cards are the Settings cards (exp.css), a little smaller, their pictures moving. */
+.exp-intro .sh-head b { display: inline-flex; align-items: center; gap: 8px; }
+.exp-intro .exp-list { gap: 8px; }
+.exp-intro .exp-row { padding: 8px; padding-inline-end: 12px; }
+.exp-intro .exp-try { width: 108px; }
+.exp-intro .exp-info { cursor: default; gap: 2px; }
+.exp-intro .exp-info small { font-weight: 400; }
+.exp-intro .exp-row .switch { flex: none; }
+.ei-where { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 12px 0 0; font-size: var(--fs-cap); color: var(--ink2); }
+.ei-where .ic { width: 15px; height: 15px; }
+.exp-intro .row-btns.foot { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom, 0px)); z-index: 2; margin-block: 0 calc(-20px - env(safe-area-inset-bottom, 0px)); padding-block: 10px calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--card); }
+@media (max-width: 349px) { .exp-intro .exp-try { width: 84px; } }
+
+/* The stills' own cut-outs, each moving a little. A scene added later moves by the first rule. */
+@media (prefers-reduced-motion: no-preference) {
+  .exp-intro .exp-art > * { animation: ei-breathe 5s ease-in-out infinite; }
+  .exp-intro .exp-art > :is(.al-scene, .boat-thumb, .exst-room, .exp-postcard, .exp-monster) { animation: none; }
+  .exp-intro .al-rise { transform-origin: 50% 80%; animation: ei-peek 3.6s cubic-bezier(.3, 1.3, .5, 1) infinite; }
+  .exp-intro .boat-hull { animation: ei-sail 5s ease-in-out infinite; }
+  .exp-intro .boat-sun { animation: ei-glow 5s ease-in-out infinite; }
+  .exp-intro .exst-me { animation: ei-hop 3.4s ease-in-out .5s infinite; }
+  .exp-intro .exst-light { animation: ei-glow 3.4s ease-in-out .5s infinite; }
+  .exp-intro .exp-postcard > div { animation: ei-card 4.4s ease-in-out .3s infinite; }
+  .exp-intro .exp-monster > span { transform-origin: 50% 90%; animation: ei-growl 3s ease-in-out .7s infinite; }
+}
+@keyframes ei-breathe { 50% { transform: scale(1.07); } }
+@keyframes ei-peek { 0%, 100% { transform: translateY(34%) scale(.8); } 22%, 78% { transform: none; } }
+@keyframes ei-sail { 0%, 100% { transform: translateX(9%) rotate(2deg); } 25% { transform: translate(-6%, -3%) rotate(-3deg); } 50% { transform: translateX(-24%) rotate(2deg); } 75% { transform: translate(-6%, 2%) rotate(-2deg); } }
+@keyframes ei-glow { 50% { opacity: .62; } }
+@keyframes ei-hop { 0%, 62%, 100% { transform: none; } 12% { transform: scale(1.05, .92); } 28% { transform: translateY(-13%) scale(.97, 1.04); } 44% { transform: scale(1.03, .96); } }
+@keyframes ei-card { 0%, 100% { transform: translateY(5%) rotate(-6deg); } 50% { transform: translateY(-5%) rotate(3deg); } }
+@keyframes ei-growl { 0%, 60%, 100% { transform: none; } 15% { transform: rotate(-7deg) scale(1.06); } 32% { transform: rotate(7deg) scale(1.06); } 46% { transform: rotate(-3deg); } }
+
+/* ---------- a tip: over a sheet or the reader's bar, never on a page's words; it takes no tap ---------- */
+.exp-tip {
+  position: fixed; z-index: 64; inset-inline: 12px; width: fit-content; max-width: calc(100vw - 24px); margin-inline: auto; padding: 7px 14px 8px;
+  border: 1px solid color-mix(in srgb, var(--lapis) 60%, var(--lapis-s)); border-radius: 14px; background: var(--lapis-s); color: var(--ink);
+  text-align: center; pointer-events: none; opacity: 0; transform: translateY(5px); transition: opacity .2s, transform .2s;
+}
+.exp-tip.in { opacity: 1; transform: none; }
+.exp-tip b { display: block; font: 700 var(--fs-sm)/1.4 var(--f-ui); }
+.exp-tip small { display: flex; align-items: center; justify-content: center; gap: 4px; font: 400 var(--fs-cap)/1.4 var(--f-ui); color: var(--ink2); }
+/* in the reader it has the bar's one row over the boat */
+.exp-tip[data-tip="boat"] { padding-block: 2px 3px; }
+.exp-tip[data-tip="boat"] :is(b, small) { line-height: 1.25; }
+.exp-tip .ic { width: 13px; height: 13px; }
+.exp-tip::after { content: ""; position: absolute; left: calc(50% - 6px); bottom: -7px; width: 11px; height: 11px; background: inherit; border: solid color-mix(in srgb, var(--lapis) 60%, var(--lapis-s)); border-width: 0 1px 1px 0; rotate: 45deg; }
+.exp-tip.below::after { bottom: auto; top: -7px; rotate: 225deg; }
+@media (prefers-reduced-motion: reduce) { .exp-tip { transition: none; transform: none; } }

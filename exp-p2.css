@@ -1,0 +1,184 @@
+/* notes72 «مسرح الختام» (exp-stage.js). The default state is the finished illustration. */
+.exst-book { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exst { --move: cubic-bezier(.2,.8,.2,1); --pop: cubic-bezier(.2,.9,.3,1.3); width: 100%; max-width: 420px; margin-inline: auto; display: grid; gap: 16px; min-width: 0; }
+.exst-result { min-width: 0; text-align: center; padding-block-start: 4px; }
+.exst-title { font-size: 26px; line-height: 1.4; color: var(--ink); }
+.exst-summary { margin: 8px auto 0; }
+.exst-summary > div { padding-block: 7px; }
+.exst-streak:not(:empty) { margin-top: 8px; }
+.exst-streak .ss-streak { justify-content: center; margin: 0; font-size: var(--fs-sm); }
+.exst-pills { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.exst-pills.reserve, .exst-pills:has(> b:not([hidden])) { min-height: 30px; margin-top: 15px; }
+.exst-pills b { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; border-radius: 50px; padding: 2px 11px; font-size: var(--fs-cap); font-weight: 700; line-height: 1.45; border: 1px solid var(--line); }
+.exst-pills .ic { flex: none; width: 15px; height: 15px; stroke-width: 2.35; }
+.exst-pills .exst-new { color: var(--gold-t); background: var(--gold-s); border-color: color-mix(in srgb,var(--gold) 58%,var(--line)); }
+.exst-pills .exst-wird { color: var(--jade-t); background: var(--jade-s); border-color: color-mix(in srgb,var(--jade) 42%,var(--line)); }
+.exst-wait { color: var(--ink2); background: var(--card2); }
+.exst .row-btns.foot { grid-column: 1 / -1; }
+.exst-week { position: relative; margin-top: 23px; background: var(--card2); border-radius: 16px; padding: 12px 14px 14px; border: 1px solid var(--line); }
+.exst-week > div { display: flex; align-items: center; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; line-height: 1.5; }
+.exw-t { color: var(--ink); }
+.exw-total { margin-inline-start: auto; font-size: var(--fs-sm); color: var(--ink2); font-weight: 700; }
+.exw-bar { display: block; height: 10px; margin-top: 10px; border-radius: 12px; overflow: hidden; background: var(--line); box-shadow: inset 0 1px 2px #120c2433; }
+.exw-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--lapis-f); transform: translateX(calc(var(--side, 1) * (1 - var(--fill)) * 100%)); box-shadow: inset 0 -2px 0 #0d163214; }
+[dir="ltr"] .exw-bar > i { --side: -1; }
+.exst-por { margin-top: 10px; background: var(--gold-s); border: 1px solid color-mix(in srgb,var(--gold) 30%,var(--line)); border-radius: 16px; padding: 9px 14px 11px; }
+.exst-por > div { display: flex; align-items: center; justify-content: space-between; gap: 4px 10px; line-height: 1.5; }
+.exo-t { color: var(--ink); min-width: 0; }
+.exo-t small { font-weight: 400; color: var(--ink2); }
+.exo-n { flex: none; font-size: var(--fs-sm); color: var(--ink2); font-weight: 700; }
+.exo-bar { display: block; height: 10px; margin-top: 6px; border-radius: 12px; overflow: hidden; background: var(--line); }
+.exo-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--gold); transform: translateX(calc(var(--side, 1) * (1 - var(--fill)) * 100%)); }
+[dir="ltr"] .exo-bar > i { --side: -1; }
+[data-exst-por]:not(:empty) + .exst-week { margin-top: 8px; padding-block: 9px 11px; }
+.exst-week.won .exw-bar > i { background: var(--jade); }
+.exst-week.won .exw-t { color: var(--jade-t); }
+.exst-week.won { border-color: color-mix(in srgb,var(--jade) 34%,var(--line)); }
+.exw-burst { position: absolute; inset-inline-end: 29px; bottom: 15px; pointer-events: none; }
+.exw-burst i { opacity: 0; position: absolute; width: 4px; height: 8px; border-radius: 3px; background: var(--gold); }
+.exw-burst i:nth-child(odd) { background: var(--jade); }
+.exw-burst i:nth-child(3n) { background: var(--lapis); }
+
+/* Desk layers are aligned to the illustration. Only the writing, hands and character stay upright in the mirror. */
+.exst-room { position: relative; isolation: isolate; contain: layout paint; aspect-ratio: 360 / 252; width: 100%; overflow: hidden; border-radius: 18px; container-type: inline-size; background: #221934; --sky: #192c65; --dusk: #6656a1; --horizon: #ed8686; --wall: #412637; --night: .04; --lit: .75; }
+.exst-room::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 1px solid #47234e38; box-shadow: inset 0 0 20px #24113533; pointer-events: none; }
+:root[data-theme="dark"] .exst-room { --sky: #0d1439; --dusk: #253c7b; --horizon: #875492; --wall: #171a30; --night: .29; --lit: 1; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .exst-room { --sky: #0d1439; --dusk: #253c7b; --horizon: #875492; --wall: #171a30; --night: .29; --lit: 1; }
+}
+[dir="ltr"] .exst-room, [dir="ltr"] .exst-me > i, [dir="ltr"] .exst-medal svg, [dir="ltr"] .exst-count { scale: -1 1; }
+.exst-room > * { position: absolute; display: block; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.exst-room > [hidden], .exst-pills > [hidden] { display: none; }
+.exst-dim { background: #0b102e; opacity: var(--night); }
+.exst-room .exst-light { background: radial-gradient(ellipse closest-side at 79% 40%,#fffee0 3%,#ffe98482 18%,#ffc55100 77%), radial-gradient(ellipse 42% 52% at 79% 49%,#ffda6794,#ffb82d00 92%); opacity: var(--lit); transform-origin: 79% 40%; }
+.exst-light::before, .exst-light::after { content: ""; position: absolute; }
+.exst-light::before { left: 50%; top: 39%; width: 50%; height: 41%; background: linear-gradient(#ffea68a8,#ffb14400); clip-path: polygon(39% 0,76% 0,100% 100%,0 100%); }
+.exst-light::after { left: 45%; top: 59%; width: 63%; height: 26%; background: radial-gradient(ellipse closest-side,#ffda77ed,#ffbc4d00); }
+.exst-room .exst-steam { inset: auto auto 37% 4%; width: 12%; height: auto; opacity: .56; }
+.exst-room .exst-me { inset: 13.5% auto auto 31%; width: 38%; height: auto; aspect-ratio: 1; transform-origin: center 88%; }
+.exst-me .lot { contain: strict; display: grid; place-items: center; width: 100%; height: 100%; font-size: 27cqw; line-height: 1; font-style: normal; }
+.exst-me .lot svg { width: 100%; height: 100%; }
+.exst-me .lot[data-lot="1f41d"] svg { transform: scale(1.6); }
+.exst-room .exst-leaf { inset: 51.587% auto auto 50%; width: 33.333%; height: auto; transform-origin: left 60%; opacity: 0; }
+.exst-room .exst-count { inset: 57.3% auto auto 54%; width: 23.5%; height: 23.8%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #773926; font: 700 4.7cqw/1.2 var(--f-disp); rotate: -4deg; }
+.exst-count .exst-digit { position: relative; width: 100%; text-align: center; height: 1em; overflow: hidden; contain: strict; font-size: 10.5cqw; line-height: 1; color: #713021; margin-bottom: .55cqw; }
+.exst-digit b { position: relative; display: block; }
+.exst-reel { position: absolute; inset: auto 0 100%; }
+.exst-reel span { display: block; height: 1em; }
+.exst-count.long .exst-digit { font-size: 8.5cqw; }
+.exst-count.longer .exst-digit { font-size: 6.5cqw; }
+.exst-room .exst-medal { inset: 54% auto auto 23.9%; width: 21%; height: auto; aspect-ratio: 80/82; transform-origin: center 75%; rotate: 5deg; }
+.exst-medal svg { display: block; width: 100%; height: 100%; }
+.exst-medal i { position: absolute; inset: 7%; overflow: hidden; border-radius: 50%; }
+.exst-medal i::before { content: ""; display: block; width: 100%; height: 100%; background: linear-gradient(112deg,transparent 26%,#ffffffe6 37% 43%,transparent 44% 49%,#fff9b8 50% 54%,transparent 55%); opacity: 0; }
+.exst-room .exst-spark { inset: 50% auto auto 40%; width: 8%; height: auto; opacity: 0; }
+.exst-room .exst-spark:last-child { inset: 68% auto auto 17%; width: 6%; }
+.exst-room .exst-rays { inset: -11% auto auto 5%; width: 90%; height: auto; aspect-ratio: 1; opacity: 0; background: repeating-conic-gradient(#ffda61a8 0deg 10deg,transparent 11deg 24deg); mask-image: radial-gradient(closest-side,#000 33%,transparent); }
+.earned .exst-lines { opacity: 0; }
+.earned .exst-rays { opacity: .44; }
+
+/* Keep seven trial cases in one swipeable row with Replay always in reach. */
+.exp-demo:has([data-exp-id="stage"]) .exp-demo-tools { flex-wrap: nowrap; margin-bottom: 2px; }
+.exp-demo:has([data-exp-id="stage"]) .exp-vars { flex-wrap: nowrap; overflow-x: auto; padding: 4px 2px; scrollbar-width: thin; }
+.exp-demo:has([data-exp-id="stage"]) :is(.exp-var,.exp-again) { flex: none; white-space: nowrap; min-height: 44px; }
+.exp-demo:has([data-exp-id="stage"]) .exp-var b { display: none; }
+.exp-stage[data-exp-id="stage"] { padding: 0; background: transparent; border: 0; overflow: visible; }
+.exp-stage[data-exp-id="stage"] .exst-week { margin-top: 16px; }
+@media (max-height: 740px) {
+  .exst { gap: 9px; }
+  .exst .exst-week { margin-top: 12px; }
+  .exst-pills.reserve, .exst-pills:has(> b:not([hidden])) { margin-top: 9px; }
+}
+/* a short phone: the button stays in sight, the words slide under it (notes73 r7; as `.row-btns.pin`) */
+@media (orientation: portrait) and (max-height: 740px) {
+  .exp-stage-sh .row-btns.foot { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom, 0px)); z-index: 2; margin: 0 calc(-1 * var(--gut-r)) calc(-20px - env(safe-area-inset-bottom, 0px)) calc(-1 * var(--gut-l)); padding: 8px var(--gut-r) calc(14px + env(safe-area-inset-bottom, 0px)) var(--gut-l); background: var(--card); border-top: 1px solid var(--line); }
+}
+@media (orientation: landscape) and (max-height: 530px) {
+  .sheet.exp-stage-sh, .sheet.exp-demo:has([data-exp-id="stage"]) { max-width: 750px; max-height: 97vh; padding-bottom: 9px; }
+  .exp-stage-sh .sh-head { padding-block: 9px 5px; }
+  .exst { max-width: none; grid-template-columns: minmax(0,.95fr) minmax(0,1.05fr); gap: 2px 18px; align-items: center; }
+  .exst-summary b { font-size: 1.2rem; }
+  .exst-title { font-size: 21px; }
+  .exst-week { padding-block: 8px 10px; }
+  .exst-room { max-width: 82vh; justify-self: center; }
+}
+
+/* 0–720 light and paper, 540–1240 tally, 690–1330 hop, 1200–2000 strike, 1660–2480 weekly finish.
+   Only the play class enables motion. Removing it anywhere exposes the settled composition. */
+.playing .exst-room { animation: deskIn .42s .09s var(--move) backwards; }
+.playing .exst-dim { animation: deskFade .42s .18s ease-out backwards; }
+.playing .exst-light { animation: deskLamp .64s .19s ease-out backwards; }
+.playing .exst-steam { animation: deskSteam 1.72s .52s ease-in-out backwards; }
+.playing .exst-leaf { animation: deskTurn .43s .34s ease-in-out backwards; }
+.playing .exst-leaf + .exst-leaf { animation-delay: .42s; }
+.playing .exst-count { animation: deskCount .43s .55s var(--pop) backwards; }
+.playing .exst-me { animation: deskHop .68s .65s ease-in-out backwards; }
+.playing .exst-title { animation: deskIn .4s .25s var(--move) backwards; }
+.playing .exst-summary { animation: deskIn .4s .32s var(--move) backwards; }
+.playing .exst-wird, .playing .exst-wait { animation: deskPop .31s 1.13s var(--pop) backwards; }
+.playing.earned .exst-lines { animation: deskFade .16s calc(var(--drop) + .15s) backwards; }
+.playing.earned .exst-rays { animation: deskRays .83s var(--drop) var(--move) backwards; }
+.playing.earned .exst-medal { animation: deskStrike .64s var(--drop) linear backwards; }
+.playing.earned .exst-medal i::before { animation: deskShine .45s calc(var(--drop) + .36s) ease-out; }
+.playing.earned .exst-spark { animation: deskSpark .44s calc(var(--drop) + .33s) var(--move); }
+.playing.earned .exst-spark:last-child { animation-delay: calc(var(--drop) + .41s); }
+.playing.earned .exst-new { animation: deskPop .39s calc(var(--drop) + .32s) var(--pop) backwards; }
+.playing .go .exw-bar > i { animation: deskFill .42s var(--wait) var(--move) backwards; }
+.playing .cheer .exw-t { animation: deskWin .36s var(--move); }
+.playing .cheer .exw-burst i { animation: deskBurst .4s ease-out; }
+@keyframes deskIn { from { transform: translateY(10px); opacity: 0; } }
+@keyframes deskFade { from { opacity: .68; } }
+@keyframes deskLamp {
+  0% { transform: scale(.09); opacity: 0; }
+  22% { transform: scale(.78); opacity: .82; }
+  36% { transform: scale(.69); opacity: .57; }
+  68% { transform: scale(1.09); opacity: 1; }
+}
+@keyframes deskSteam {
+  0% { transform: translateY(36%) scale(.7); opacity: 0; }
+  24% { transform: translate(-3%,6%); opacity: .82; }
+  59% { transform: translate(10%,-18%) skewX(13deg); opacity: .52; }
+  77% { transform: translate(-4%,-46%) scale(1.1); opacity: 0; }
+  78% { transform: translateY(30%) scale(.8); opacity: 0; }
+}
+@keyframes deskTurn {
+  0% { opacity: 1; transform: scale(1,1) skewY(0deg); }
+  25% { transform: scale(.78,1) skewY(-12deg); }
+  50% { transform: scale(.015,1.05) skewY(-26deg); }
+  74% { transform: scale(-.76,1) skewY(-12deg); }
+  95% { transform: scale(-1,1) skewY(0deg); opacity: 1; }
+  100% { transform: scale(-1,1) skewY(0deg); opacity: 0; }
+}
+@keyframes deskCount { from { transform: scale(.68) translateY(8px); opacity: 0; } }
+@keyframes deskHop {
+  0% { opacity: 0; transform: translate(-6%,76%) rotate(-9deg) scale(.72,.63); }
+  12% { opacity: 1; transform: translate(-5%,38%) rotate(-8deg) scale(.94,.76); animation-timing-function: cubic-bezier(.18,.66,.36,1); }
+  43% { transform: translate(1%,-19%) rotate(6deg) scale(.98,1.04); animation-timing-function: cubic-bezier(.56,0,.86,.5); }
+  70% { transform: translateY(3%) rotate(-2deg) scale(1.09,.9); }
+  85% { transform: translateY(-3%) scale(.98,1.03); }
+}
+@keyframes deskPop { from { transform: translateY(5px) scale(.65); opacity: 0; } }
+@keyframes deskRays {
+  0% { transform: scale(.48) rotate(-19deg); opacity: 0; }
+  57% { transform: scale(1.16) rotate(-4deg); opacity: .96; }
+}
+@keyframes deskStrike {
+  0% { transform: translate(-47%,-109%) rotate(-37deg) scale(.24); opacity: 0; }
+  20% { transform: translate(-43%,-120%) rotate(-22deg) scale(1.14); opacity: 1; animation-timing-function: cubic-bezier(.55,0,.93,.6); }
+  49% { transform: translateY(4%) rotate(4deg) scale(1.1,.84); animation-timing-function: ease-out; }
+  68% { transform: translateY(-16%) rotate(-5deg) scale(.97,1.06); animation-timing-function: ease-in; }
+  84% { transform: translateY(1%) rotate(1deg) scale(1.02,.97); }
+}
+@keyframes deskShine { 0% { transform: translateX(-86%); opacity: 0; } 20%,70% { opacity: .97; } 100% { transform: translateX(86%); opacity: 0; } }
+@keyframes deskSpark { 0% { transform: translateY(60%) scale(0) rotate(-35deg); } 40% { transform: scale(1.06); opacity: 1; } 100% { transform: translateY(-34%) rotate(38deg) scale(.1); opacity: 0; } }
+@keyframes deskFill { from { transform: translateX(calc(var(--side, 1) * (1 - var(--before)) * 100%)); } }
+@keyframes deskWin { 35% { transform: scale(1.045); } }
+@keyframes deskBurst {
+  0% { opacity: 1; transform: rotate(calc(var(--i) * 24deg)) translateY(0); }
+  42% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(calc(var(--i) * 24deg)) translateY(-39px) rotate(140deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-wrap .sheet.exp-stage-sh, .sheet-wrap .sheet.exp-demo:has([data-exp-id="stage"]) { transform: none; transition: opacity .12s; }
+  .exst, .exst * { animation: none !important; }
+}

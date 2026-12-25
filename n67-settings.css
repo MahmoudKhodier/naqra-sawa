@@ -1,0 +1,230 @@
+/* notes67 UI climb area 8 round 1 */
+/* Settings («الإعدادات»): brief `.ui-climb/notes67/ui/brief-r1-settings.md`. Scoped to the settings page. */
+
+/* 1. «امسح حسابي» stands apart: its own edged card (no shadow) 24px under the others (the cards' 16px margins
+   collapse into this one), a rubric icon tile, and the red-tinted pill with the lip of a sheet's «امسحها» */
+.settings-page .set-del-card { margin-top: 24px; }
+.settings-page .set-del-card .set-ti { --tc: var(--rubric); --tg: var(--rubric-t); }
+.settings-page .set-del-acc .btn[data-act="delete-account"] { --b: var(--rubric-s); --t: var(--rubric-t); --bd: color-mix(in srgb, var(--rubric) 40%, var(--line)); background: var(--rubric-s); color: var(--rubric-t); border-color: var(--bd); box-shadow: 0 3px 0 var(--bd); }
+.settings-page .set-del-acc .btn[data-act="delete-account"]:active { box-shadow: 0 1px 0 var(--bd); }
+
+/* 2. Notifications blocked: a gold-tinted notice at the top of its card (settings() puts it first), a bell struck
+   through on a gold tile, and in the browser a small edged pill «إزاي أفتحها؟» that opens the help sheet */
+.settings-page .settings .set-row.set-notice { min-height: 0; margin: 12px 0 6px; padding: 10px 12px; gap: 10px; border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line)); border-radius: 14px; background: var(--gold-s); }
+.settings-page .settings .set-row.set-notice + .set-row { border-top: 0; }
+.settings-page .set-notice .set-ti { --tc: var(--gold); --tg: var(--gold-t); background: var(--card); }
+.settings-page .set-notice > span:first-child { font-weight: 600; line-height: 1.4; }
+.set-howto { position: relative; flex: none; display: inline-flex; align-items: center; min-height: 34px; padding: 4px 12px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--gold) 55%, var(--line)); background: var(--card); box-shadow: 0 2px 0 color-mix(in srgb, var(--gold) 40%, var(--line)); color: var(--ink); font: 700 var(--fs-cap)/1.2 var(--f-ui); white-space: nowrap; cursor: pointer; }
+.set-howto::after { content: ""; position: absolute; inset: -5px -2px; }
+.set-howto:active { transform: translateY(2px); box-shadow: none; }
+
+/* 3. The main page's order is set in settings(); the help card keeps its look (a plain edged card of one row) */
+
+/* 4. The account card's «احفظ»: hidden while the name is the saved one (the field takes the whole row); a changed
+   name shows it as the blue .btn with its lip; the ✓ after a save still shows for its moment */
+:root .settings-page .set-account .set-save.off:not(.done), :root:not([data-theme="light"]) .settings-page .set-account .set-save.off:not(.done) { display: none; }
+
+/* 5. The next character: in «غيّر علامتك»'s row, its face on a 32px gold-edged tile and «فاضل ٤١ صفحة»; the open
+   picker has the same line with a 6px gold bar over the grid (the row's copy steps aside while it is open).
+   Round 2 (r2-1): the name and the teaser share one wrapping box (`.emo-pl`): the name keeps one line; when both don't
+   fit (English: "Choose your character" wrapped to three one-word lines), the teaser goes to a second line under the
+   name, at its start edge (space-between leaves a lone item at the start); when they fit (Arabic, فصحى) one row, the
+   teaser at the end beside the chevron, as before.
+   Round 4 (r4-4): two lines in Arabic too, as English: «غيّر علامتك», then the face and «فاضل ٤١ صفحة» at the start edge,
+   the gold bar under that second line only; 12px above and under inside the row; the face has the locked tiles' small
+   lock on its corner (`.emo-nx-lk`, play.js) */
+.emo-pick summary > span { min-width: 0; }
+.emo-pick summary > .emo-pl { flex: 1; min-width: 0; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; justify-content: center; gap: 6px; }
+.emo-pl > .emo-pl-t { min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.emo-pl > .emo-nx { flex: none; display: inline-flex; align-items: center; gap: 6px; font-weight: 400; }
+.emo-pick[open] .emo-pl > .emo-nx { display: none; }
+.emo-nx-f { position: relative; flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--gold) 60%, var(--line)); background: color-mix(in srgb, var(--gold) 10%, var(--card)); font-style: normal; }
+.emo-nx-f .char-poster { font-size: 19px; line-height: 1; }
+.emo-nx-f .lot.char-poster { display: block; width: 22px; height: 22px; }
+.emo-pick summary .emo-nx small, .emo-nxl small { color: var(--gold-t); font: 600 var(--fs-cap)/1.3 var(--f-ui); white-space: nowrap; }
+.emo-nxl { display: flex; align-items: center; gap: 10px; margin: 2px 2px 12px; }
+.emo-nx-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.emo-nx-bar { display: block; height: 6px; border-radius: 99px; background: var(--card2); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.emo-nx-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--gold); }
+
+/* 6. One icon per row: the icons themselves are in util.js (alarm, usersbell, chatlock, belloff, shield) */
+
+/* 7. The daily goal: a 6px jade bar on an edged track under «هدف يومي», «٢ من ٧» beside it in 13px bold ink; the
+   help line stays under it */
+.settings .set-row .goal-bar { display: flex; align-items: center; gap: 8px; margin: 3px 0 1px; }
+.goal-bar .gb-track { flex: 1; min-width: 48px; max-width: 140px; display: block; height: 6px; border-radius: 99px; background: var(--card2); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.goal-bar .gb-track > i { display: block; height: 100%; border-radius: inherit; background: var(--jade); }
+.goal-bar > b { flex: none; color: var(--ink); font: 700 13px/1.2 var(--f-ui); white-space: nowrap; }
+
+/* Keep Check beside the version when it fits. Update always fills the row below the notes. */
+.settings .set-row.upd-row > span:first-child { flex: 999 1 max-content; max-width: 100%; }
+.settings .set-row.upd-row > .btn { flex: 1 1 max-content; max-width: 100%; white-space: normal; box-shadow: var(--lip); }
+.settings .set-row.upd-row > [data-act="app-update"] { flex-basis: 100%; font-size: var(--fs-body); }
+.upd-row-news > :is(.upd-news, p) { margin: 0; overflow-wrap: anywhere; }
+.settings .set-row.upd-row > .btn:active { box-shadow: none; }
+
+/* 8. «اللغة» and «الأرقام»: the segment stays beside its label while both fit; when it drops under the label it takes
+   the full row in equal parts (44px tall). The label grows 999 times faster, so on a shared line the segment gains
+   under a pixel; alone on its line it gets it all */
+.settings-page .settings .set-row:is(:has(> .seg [data-l="en"]), :has(> .seg [data-act="digits"])) { flex-wrap: wrap; }
+.settings-page .settings .set-row:is(:has(> .seg [data-l="en"]), :has(> .seg [data-act="digits"])) > span:first-child { flex: 999 0 max-content; min-width: 0; }
+.settings-page .settings .set-row:is(:has(> .seg [data-l="en"]), :has(> .seg [data-act="digits"])) > .seg { flex: 1 0 auto; }
+.settings-page .settings .set-row > .seg:has([data-l="en"]) > button { flex: 1 1 0; min-width: max-content; min-height: 44px; }
+.settings-page .settings .set-row > .seg:has([data-act="digits"]) > button { flex: 1 1 0; min-height: 44px; }
+
+/* 9. A group's name and what it is set to: at least 12px apart. The row's tile gives back its 4px end margin (the
+   row's 12px gap is the space, as on the rows of a group's page), so "Reminders & sounds" and "No reminder" share a
+   line at 390px */
+.settings-page .set-nav > span { column-gap: 12px; }
+.settings-page .set-nav .set-ti { margin-inline-end: 0; }
+
+/* 10. Dark: a field has its own fill, apart from the buttons'; the icon strokes on the tinted tiles a step lighter.
+   Round 2 (r2-2): the near-black fill and bright thick edge read as a hole or as focused: the fill is one step under
+   the card (#1a1e28) with a 1px --line edge at rest, and the lapis ring only while it has focus (no shift: the ring is
+   the 1px edge + a 1px shadow).
+   Round 3 (r3-4): one dark well tone for the name field, the language track and the digits track (and the number boxes):
+   #141821, between the page and the card, with the 1px #343946 edge; the lapis edge only on the focused field */
+:root[data-theme="dark"] .settings-page :is(.set-nick input, .set-row input.set-num, .set-row select.set-num) { background: #141821; border: 1px solid #343946; box-shadow: none; }
+:root[data-theme="dark"] .settings-page .set-row > .seg:is(:has([data-l]), :has([data-act="digits"])) { background: #141821; box-shadow: inset 0 0 0 1px #343946; }
+:root[data-theme="dark"] .settings-page :is(.set-nick input, .set-row input.set-num, .set-row select.set-num):focus { border-color: var(--lapis); box-shadow: 0 0 0 1px var(--lapis); }
+:root[data-theme="dark"] .settings-page .set-ti { color: color-mix(in srgb, var(--tg, var(--ink2)) 78%, #fff); }
+:root[data-theme="dark"] .settings-page .set-ti .ic { stroke-width: 2.1; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .settings-page :is(.set-nick input, .set-row input.set-num, .set-row select.set-num) { background: #141821; border: 1px solid #343946; box-shadow: none; }
+  :root:not([data-theme="light"]) .settings-page .set-row > .seg:is(:has([data-l]), :has([data-act="digits"])) { background: #141821; box-shadow: inset 0 0 0 1px #343946; }
+  :root:not([data-theme="light"]) .settings-page :is(.set-nick input, .set-row input.set-num, .set-row select.set-num):focus { border-color: var(--lapis); box-shadow: 0 0 0 1px var(--lapis); }
+  :root:not([data-theme="light"]) .settings-page .set-ti { color: color-mix(in srgb, var(--tg, var(--ink2)) 78%, #fff); }
+  :root:not([data-theme="light"]) .settings-page .set-ti .ic { stroke-width: 2.1; }
+}
+
+/* notes67 UI climb area 8 round 2 */
+/* brief `.ui-climb/notes67/ui/brief-r2-settings.md`. Items 1 and 2 changed round 1's rules in place (5 and 10 above);
+   item 3 is the order of the rows (v-circle.js settings()) */
+
+/* r2-4. The reminder's time while its switch is off: quiet ink (50%), no lip, digits at weight 600 (the thin pale «٨:٠٠»
+   read as set, and its zeros as dots); the edge stays and it can be tapped as before.
+   Round 4 (r4-7): at 50% «٨:٠٠ م» was about 2:1: the words take the third ink (--ink3: 5.4:1 light, about 7:1 dark),
+   still quieter than the ink of an on reminder; only the edge is dimmed */
+.settings-page .settings .set-rem-row .rm-ctl select:disabled { color: var(--ink3); -webkit-text-fill-color: var(--ink3); border-color: color-mix(in srgb, var(--line) 55%, var(--card)); box-shadow: none; font-weight: 600; }
+
+/* r2-5. One raised card: the account card (picture, name, character) has the page's shadow; the lists of groups are
+   outlined cards (settings() drops `.sect` from the one and gives it to the others). In dark the raised card is a step
+   lighter, as Today's main card (--card set on it, so the character box inside follows) */
+:root[data-theme="dark"] .settings-page .set-account:not(.sect) { --card: #1e2230; background: var(--card); box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), var(--shadow); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .settings-page .set-account:not(.sect) { --card: #1e2230; background: var(--card); box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), var(--shadow); }
+}
+
+/* r2-6. The controls of a group share one column on the card's end edge (subgrid): name | control, the column as wide
+   as the widest of their controls (capped at 44% of the card: `fit-content(44%)`, the r2 fix that keeps «الكل ⌄» /
+   «دايمًا ⌄» inside the card; a menu pill's own 44% cap is a share of its column there, so it may fill the column).
+   Rows without a «؟», the sub-rows and the notice span the whole card as before.
+   Round 3 (r3-1): the «؟» is back 8px after its name's last word (index.html's `.settings-page .set-tl { gap: 8px }`),
+   a 28px ring with its 44px touch area (`::after`, inset -8px); round 2's own «؟» column (name | «؟» | control) is gone:
+   on short names it floated ~100px from its words and 18px from the switch, their touch areas nearly meeting */
+@supports (grid-template-columns: subgrid) {
+  .settings-page .set-group:has(> .set-row:not(.sub) > span:first-child .set-q) { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(44%); column-gap: 12px; row-gap: 0; align-content: start; }
+  .settings-page .set-group:has(> .set-row:not(.sub) > span:first-child .set-q) > * { grid-column: 1 / -1; min-width: 0; }
+  .settings-page .set-group:has(> .set-row:not(.sub) > span:first-child .set-q) > .set-row:not(.sub):has(> span:first-child .set-q):has(> :nth-child(2)) { display: grid; grid-template-columns: subgrid; align-items: center; }
+  .settings-page .set-group:has(> .set-row:not(.sub) > span:first-child .set-q) > .set-row:not(.sub):has(> span:first-child .set-q):has(> :nth-child(2)) > span:first-child { grid-column: 1; min-width: 0; }
+  .settings-page .set-group:has(> .set-row:not(.sub) > span:first-child .set-q) > .set-row:not(.sub):has(> span:first-child .set-q):has(> :nth-child(2)) > :last-child { grid-column: 2; justify-self: end; max-width: 100%; }
+}
+
+/* r2-7. «خد إجازة» opens a sheet, so it is not a menu value («يكبر معايا» keeps the white pill and chevron): a 🌴 and the
+   jade tonal look with the lip.
+   Round 4 (r4-2): jade means «done», and this is an action: the button keeps the plain `.btn ghost sm` look of «نزّل»
+   (card surface, edge and lip; no override here), with its 🌴 and words */
+.settings-page .btn.set-away-b { gap: 6px; }
+.set-away-b .aw-g { font-size: 16px; line-height: 1; }
+
+/* r2-8. The chosen line colour: a ✓ inside its swatch (white on the deep colours, dark ink on the light gold; in dark
+   every swatch is light, so dark ink on all), beside the second ring it already had */
+.seg.swatches button.on i { position: relative; --ck: #fff; }
+.seg.swatches button.on[data-v="gold"] i { --ck: var(--gold-ink); }
+.seg.swatches button.on i::after { content: ""; position: absolute; inset: 3px; background: var(--ck); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+:root[data-theme="dark"] .seg.swatches button.on i { --ck: #14161c; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .seg.swatches button.on i { --ck: #14161c; } }
+
+/* notes67 UI climb area 8 round 3 */
+/* brief `.ui-climb/notes67/ui/brief-r3-settings.md`. Item 1 changed round 2's r2-6 in place (and settings() no longer
+   moves the «؟»), item 4 round 1's dark fields (10); items 2 and 3 are in settings() (v-circle.js) */
+
+/* r3-2. «التنبيهات والأصوات» in two cards under the grey labels «صفحة الكتاب» uses (`.set-part`), built in settings():
+   the browser notice is now the first thing in «الإشعارات», 18px under the card's top (its r1 12px margin + the card's
+   6px), so no new rule */
+
+/* r3-5. «هدف يومي» in two tiers: the icon, the name and «يكبر معايا» on the top line; under them, from the name's edge
+   (past the 34px tile and the 12px gap) to the card's end, the 6px jade bar across with «٢ من ٧» at its end, and the
+   help line under it; 8px between the tiers and between the bar and the line.
+   Round 4 (r4-1): the tier came out a ~93px stub: `.settings .set-row > :not(:first-child) { flex: none }` (index.html)
+   outranked `.set-goal2 > .goal-tier`, so it took its content's width. Now it runs the row's whole inner width (from the
+   name's start edge to the card's end padding, ~274px at 390), the bar 8px tall with radius 4, «٢ من ٧» bold at its end,
+   6px to the grey line under it */
+.settings .set-row.set-goal2 { flex-wrap: wrap; row-gap: 8px; }
+.settings .set-row.set-goal2 > span:first-child { flex: 1 1 auto; min-width: 0; }
+.settings .set-row.set-goal2 > .goal-tier { flex: 1 0 100%; width: 100%; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding-inline-start: 46px; box-sizing: border-box; }
+.settings .set-goal2 .goal-tier .goal-bar { margin: 0; gap: 8px; }
+.settings .set-goal2 .goal-tier .gb-track { flex: 1 1 auto; max-width: none; height: 8px; border-radius: 4px; }
+.set-goal2 .goal-tier > small { font-size: .76rem; line-height: 1.5; color: var(--ink3); }
+
+/* r3-6. The account card shows the way to the next character: in «غيّر علامتك»'s row (closed), under its words, the 4px
+   gold bar the open picker draws (filled pages read / pages needed), across the words' column (Arabic: under the name
+   and «فاضل ٤١ صفحة» on one line; English: under the second line). The member's character 64px (was 48). The card
+   keeps its one shadow */
+.emo-pl > .emo-nx-rb { flex: none; align-self: stretch; height: 4px; margin: 0; }
+.emo-pick[open] .emo-pl > .emo-nx-rb { display: none; }
+.settings-page .set-account .set-me-av .av.av-xl { width: 64px; height: 64px; font-size: 28px; }
+
+/* r3-7. The name box: the name sits at the interface's start, beside the face, and clear of the pencil at its end (the
+   38px kept on that side), whatever its own direction: in English «محمود» ran right against the pencil, far from the
+   face. The field keeps dir="auto", so the letters still follow the name's own direction. (A bare `text-align: start`
+   on a dir="auto" field resolves to the name's own start, the right for «محمود», which is where it already sat: so the
+   interface's start side is named) */
+:root[dir="ltr"] .settings-page .set-account .set-nick input { text-align: left; }
+:root[dir="rtl"] .settings-page .set-account .set-nick input { text-align: right; }
+
+/* notes67 UI climb area 8 round 4 */
+/* brief `.ui-climb/notes67/ui/brief-r4-settings.md`. Items 1, 2, 4 and 7 changed earlier rules in place (r3-5, r2-7,
+   r1-5 with r3-6, r2-4); item 3 is built in settings() (v-circle.js), item 4's lock in play.js, item 9's class in
+   v-circle.js's `set-help`. Item 5: the notifications page's second card is already `.sect` (no shadow; only the first
+   card casts one), so no rule */
+
+/* r4-3. Notifications blocked: the notice and the rows it blocks (reminder, friends'; cheers and «المجلس» on the APK) in
+   one inset panel, as the sand panel under «النقط» (card2 fill, 1px edge, radius 14). It reaches 9px into the card's
+   padding so the rows inside keep their icons and controls in line with the rows outside; their icons and names at
+   60% while it shows (the switches and the time stay as they are). «الرسايل الخاصة» follows after a divider */
+.settings-page .settings .set-blk { margin: 12px -9px; padding: 0 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--card2); }
+.settings-page .settings .set-blk > .set-row.set-notice { margin: 8px 0 2px; }
+.settings-page .settings .set-blk > .set-row:not(.set-notice) > span:first-child { opacity: .6; }
+.settings-page .settings .set-blk + .set-row { border-top: 1px solid var(--line); }
+
+/* r4-4. The small lock of the locked tiles on the next character's corner (closed row only) */
+.emo-nx-lk { position: absolute; bottom: -5px; inset-inline-end: -5px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); color: var(--ink2); font-style: normal; }
+.emo-nx-lk .ic { width: 10px; height: 10px; margin: 0; }
+.settings-page .emo-pick summary { padding-block: 12px; }
+
+/* r4-6. Dark: the empty part of the way to the next character was almost the card's colour: the track takes --line
+   (#343946) with a 1px edge a step lighter, as the other empty tracks show an edge */
+:root[data-theme="dark"] .emo-nx-bar { background: var(--line); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 80%, var(--ink3)); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .emo-nx-bar { background: var(--line); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 80%, var(--ink3)); }
+}
+
+/* r4-8. «؟» reads as an object: the controls' sand fill and warm edge with their lip (as the segments' track and the
+   menu pills), same 28px, same 44px touch area, same place; lapis while pressed or focused */
+.settings-page .set-q > i { background: var(--card2); border-color: var(--line); box-shadow: 0 2px 0 var(--line); }
+.settings-page .set-q:active > i, .settings-page .set-q:focus-visible > i { background: var(--lapis-s); border-color: var(--lapis); color: var(--lapis); box-shadow: none; }
+
+/* r4-9. The help sheet: its title at the 20px step, the words 15px/1.6 in the secondary ink, 12px between sentences */
+.set-help-sh .sh-head > b { font-size: var(--fs-title); }
+.set-help-sh .sh-body > .lead { font-size: var(--fs-body); line-height: 1.6; color: var(--ink2); }
+.set-help-sh .sh-body > .lead + .lead { margin-top: 2px; }
+
+/* r4 fix (judges g4: Astra, Opus, Sol). In the blocked panel the reminder's time box stayed bright white, the loudest
+   thing in a muted row: it takes the panel's sand fill. The two-line character row was ~34px taller than round 3 and
+   pushed «المظهر» under the fold: 8px above and under it and 4px between its lines win back about 12px */
+.settings-page .settings .set-blk .rm-ctl select { background-color: var(--card2); }
+.settings-page .emo-pick summary { padding-block: 8px; }
+.settings-page .emo-pick summary > .emo-pl { gap: 4px; }
+/* r4 fix 2 (judge g4 Fable): the lock on the next character's corner nearly touched the gold bar; 4px more above the bar (the row stays ~8px shorter than round 4) */
+.settings-page .emo-pick summary > .emo-pl > .emo-nx-rb { margin-top: 4px; }

@@ -1,0 +1,69 @@
+/* notes67 K: a paper book of my own (paper.js): the add sheet's second choice, its form, the shelf row and Today's
+   card line, and the «وصلت لصفحة كام؟» sheet. The app's tokens; edged rows with the lip. */
+
+/* the private add sheet: «كتاب ورقي · من غير ملف», an edged row under the PDF picker */
+.ab-paper { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; margin-top: 10px; padding: 8px 14px; font: inherit; text-align: start; color: var(--ink); background: var(--card); border: 1.5px solid var(--line); border-radius: var(--r-md, 14px); box-shadow: var(--lip); cursor: pointer; }
+.ab-mine-row { margin: 0 0 12px; }
+.ab-drop ~ .ab-mine-row { margin: 10px 0 0; }
+.ab-mine-row .ab-paper-ic { background: var(--lapis-s); color: var(--lapis); }
+.ab-mine-row .ab-paper-ic .ic { width: 20px; height: 20px; }
+/* a PDF I already have */
+.ab-have { display: flex; align-items: center; gap: 12px; padding: 12px; background: var(--card); border: 1.5px solid var(--line); border-radius: var(--r-md, 14px); box-shadow: var(--lip); }
+.ab-have > span:last-child { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ab-have small { color: var(--ink2); font-size: var(--fs-sm); }
+.ab-have-acts { flex-direction: column; align-items: stretch; margin-top: 16px; }
+.ab-have-acts .lnk { min-height: 44px; align-self: center; }
+.ab-paper:active { transform: translateY(1px); box-shadow: none; }
+.ab-paper-ic { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 12px; background: var(--gold-s, var(--bg2)); border: 1px solid var(--line); font-size: 20px; }
+.ab-paper-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ab-paper-t b { font: 700 var(--fs-lg) var(--f-disp); }
+.ab-paper-t small { color: var(--ink2); font-size: var(--fs-sm); }
+.ab-paper > .ic { width: 18px; height: 18px; color: var(--ink3); flex: none; }
+
+/* the paper form: name and author beside the cover (as the shelf's add form) */
+#pb-form > .bsearch { margin-bottom: 4px; }
+#pb-form > .sf-top { display: grid; grid-template-columns: minmax(0, 1fr) 86px; gap: 4px 12px; align-items: end; }
+#pb-form > .sf-top > .sf-names { display: contents; }
+#pb-form > .sf-top > .sf-names > label { grid-column: 1; }
+#pb-form > .sf-top > .sf-names > input { grid-column: 1; }
+#pb-form > .sf-top > .sf-names > label:first-child { margin-top: 4px; }
+#pb-form > .sf-top > .sf-names > #pb-title { grid-row: 2; }
+#pb-form > .sf-top > .sf-names > label[for="pb-author"] { grid-row: 3; }
+#pb-form > .sf-top > .sf-names > #pb-author { grid-row: 4; }
+#pb-form > .sf-top > .cf-chip { position: relative; grid-column: 2; grid-row: 2 / 5; align-self: stretch; min-height: 120px; margin: 0; padding: 0; }
+#pb-form .cf-chip > .cf-up { position: relative; display: block; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 4px 8px 8px 4px; background: none; color: inherit; font: inherit; cursor: pointer; }
+#pb-form .cf-chip > .cf-up:active { transform: translateY(1px); }
+#pb-form .cf-chip > .cf-up:focus-visible { outline: 2px solid var(--lapis); outline-offset: 3px; }
+#pb-form .cf-chip .cf-prev { display: block; width: 100%; height: 100%; }
+#pb-form .cf-chip .cf-prev .cover { display: flex; width: 100%; height: 100%; aspect-ratio: auto; }
+#pb-form .cf-chip .cf-prev .cover.gen { justify-content: center; padding: 10px 8px 34px; }
+#pb-form .cf-chip .cf-prev .cover.gen .gc-star { width: 30%; flex: none; }
+#pb-form .cf-chip .cf-prev .cover.gen b { font-size: 12px; -webkit-line-clamp: 3; }
+#pb-form .cf-chip .cf-prev .cover > img { width: 100%; height: 100%; object-fit: cover; }
+#pb-form .cf-chip .cf-cam { position: absolute; inset-block-end: 6px; inset-inline-end: 6px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); color: var(--lapis); box-shadow: var(--lip); pointer-events: none; }
+#pb-form .cf-chip .cf-cam .ic { width: 17px; height: 17px; }
+#pb-form .cf-chip .cf-x { position: absolute; inset-block-start: 6px; inset-inline-end: 6px; display: grid; place-items: center; width: 26px; height: 26px; margin: 0; padding: 0; border-radius: 50%; background: var(--card); border: 1px solid var(--line); color: var(--ink2); cursor: pointer; }
+#pb-form .cf-chip .cf-x[hidden] { display: none; }
+#pb-form .cf-chip .cf-x .ic { width: 13px; height: 13px; stroke-width: 2.4; }
+#pb-form .cf-chip .cf-x::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+#pb-form .cf-chip.busy > .cf-up { opacity: .6; }
+#pb-form #pb-pages { max-width: 10em; }
+
+/* the shelf row and Today's card: «📖 ورقي • ص ٤٠ من ٣٢٠» */
+.my-hero .my-pp { color: var(--ink2); font-variant-numeric: tabular-nums; }
+
+/* «وصلت لصفحة كام؟» */
+.pl { display: flex; flex-direction: column; gap: 12px; }
+.pl-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pl-head .cover { width: 40px; flex: none; }
+.pl-t { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pl-t b { font: 700 var(--fs-lg)/1.35 var(--f-book); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-t small { display: inline-flex; align-items: center; gap: 4px; color: var(--ink2); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.pl-t small .ic { width: 14px; height: 14px; flex: none; }
+.pl-step { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 12px; border-radius: var(--r-md, 14px); background: var(--bg2); border: 1px solid var(--line); }
+.pl-step .ib.round { font-size: 1.4rem; font-weight: 700; box-shadow: var(--lip); }
+.pl-step .ib.round:active { transform: translateY(1px); box-shadow: none; }
+.pl-step input { width: 6.5em; min-height: 52px; text-align: center; font: 700 1.6rem var(--f-disp); font-variant-numeric: tabular-nums; border-radius: 12px; }
+.pl-say { min-height: 1.5em; margin: 0; text-align: center; font-weight: 600; color: var(--ink2); }
+.pl-say.ok { color: var(--jade-t); font-size: var(--fs-lg); }
+.pl-say.warn { color: var(--rubric-t); }

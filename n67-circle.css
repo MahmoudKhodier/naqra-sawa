@@ -1,0 +1,305 @@
+/* notes67 UI climb area 6 round 1 */
+/* «الحلقة» (circle tab): the news, «الساحة», «الأعضاء», the throw sheet, «بيانات الحلقة» and the weekly recap.
+   Brief `.ui-climb/notes67/ui/brief-r1-circle.md`; the item numbers below are the brief's. */
+:root { --n67c-warm: #a9793c; } /* r4 #4: a mid bronze, 3.4:1 on the light track #f3f0e8 (the tan #c4b49b was 1.8:1 and read empty) */
+:root[data-theme="dark"] { --n67c-warm: #b5844a; } /* 4.7:1 on the dark track #20242d */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --n67c-warm: #b5844a; } }
+
+/* 1. the news' search, «كل الناس» and kind chips now sit right under «في القراية» (v-circle.js newsSeg), above the
+   pinned card; the bar keeps its own rows and sizes (no CSS needed: the news' 12px gap spaces it) */
+
+/* 2. «قراية النهارده | ٣ من ٥»: a 1×14px divider with 8px each side (a «•» touching «٣» read as «٣٠»); a screen
+   reader still hears the hidden «•» */
+.cw-today .cw-sep { position: relative; display: inline-block; width: 1px; height: 14px; margin-inline: 8px; vertical-align: -2px; background: currentColor; opacity: .35; }
+
+/* 3. the boss's health: «باقي ٢٦١ من ٣٠٠» on a small dark pill centred on the bar, so no tick runs through its digits
+   (same type size); the bar 4px taller to hold the pill */
+.cweek.arc .ar-hp { height: 20px; border-radius: 10px; }
+.cweek.arc .ar-hp b { inset: 2px auto 2px auto; left: 50%; transform: translateX(-50%); z-index: 1; display: flex; align-items: center; height: 16px; padding: 0 8px; border-radius: 99px; background: rgb(18 10 40 / .9); box-shadow: 0 0 0 1px rgb(255 255 255 / .16); line-height: 16px; white-space: nowrap; }
+
+/* 4. «تفاصيل الأسبوع» (the tonal main one) and «الأسبوع اللي فات» share one row; «غيّر الهدف» is the small edged ✏️ pill
+   beside «؟» in the boss's header (v-together.js `editPill`, its words its aria-label), a 44px touch area; r2 #1: 30×26,
+   in the header row's end group beside «فاضل ٦ أيام» (play.js `.ar-te`), no margin of its own */
+.ar-t .ar-edit { position: relative; display: inline-grid; place-items: center; width: 30px; height: 26px; margin: 0; padding: 0; vertical-align: middle; border-radius: 99px; background: var(--card); border: 1px solid color-mix(in srgb, var(--lapis) 35%, var(--line)); box-shadow: 0 2px 0 rgb(0 0 0 / .35); color: var(--lapis); text-shadow: none; }
+.ar-t .ar-edit::after { content: ""; position: absolute; inset: -9px -3px; border-radius: 99px; }
+.ar-t .ar-edit .ic { width: 15px; height: 15px; }
+.ar-t .ar-edit:active { transform: translateY(2px); box-shadow: none; }
+
+/* 5. the hits under the characters: no ‹ after «-١٩» (play.js; it read as «more»); the tap stays (no CSS) */
+
+/* 6. the weekly recap */
+/* (a) every row is the same grid: rank | face | the name over the track | one status column (pages over days, or
+   «لسه») | the ‹ slot, kept empty on rows that don't open; so all tracks share their start, end and maximum.
+   r2 #2: the column is 5.5em in every row (no wider one for three digits) and the count keeps its unit on its line
+   («١٩ صفحة» and «٩ صفحات» broke onto two lines while «١١ صفحة» fitted); «يومين» under it, the bar takes the rest */
+.circle-recap .cr-t { display: grid; grid-template-columns: minmax(0, 1fr) var(--crw, 5.5em); align-items: start; column-gap: 8px; row-gap: 4px; }
+.circle-recap .cr-t > .cr-nm { grid-column: 1; grid-row: 1; }
+.circle-recap .cr-t > .cr-m { grid-column: 2; grid-row: 1; justify-self: stretch; min-width: 0; text-align: start; white-space: nowrap; }
+.circle-recap .cr-t > .cr-l2 { display: contents; }
+.circle-recap .cr-l2 > .cr-bar { grid-column: 1; grid-row: 2; align-self: center; }
+.circle-recap .cr-l2 > .cr-d { grid-column: 2; grid-row: 2; justify-self: stretch; justify-content: flex-start; margin: 0; min-width: 0; }
+.circle-recap .cr-d > span.cr-x { white-space: normal; flex-basis: 100%; }
+.circle-recap .cr-rows li.none { padding-inline-end: 34px; } /* the 12px ‹ and its 10px gap that the open rows have */
+/* e2e fix after the merge: at 360 the fixed column left the name 120px and a 3-word name («عبدالرحمن عبدالعزيز
+   الشافعي», the owner's own circle) was cut on its 2nd line (owner2-week: whole names, 2 lines at most). On narrow
+   phones the row's gaps and side padding give the name ~22px back; the column and its alignment stay */
+@media (max-width: 380px) {
+  .circle-recap .cr-rows li:not(.pb-li), .circle-recap .cr-rows li.pb-li > .pb-who { gap: 6px; padding-inline: 8px; }
+  .circle-recap .cr-rows li.none { padding-inline-end: 26px; } /* 8px + the ‹'s 12px and its 6px gap */
+  .circle-recap .cr-t { column-gap: 6px; }
+}
+/* (b) gold only on the crowned row, lapis on mine, a warm neutral on the others; the days 13px regular --ink2 */
+.circle-recap .cr-bar::after { background: var(--n67c-warm); }
+.circle-recap .cr-rows li.me .cr-bar::after { background: var(--lapis); }
+.circle-recap .cr-rows li.top .cr-bar::after { background: var(--gold); }
+.circle-recap .cr-d { font-size: 13px; font-weight: 400; color: var(--ink2); }
+/* (c) the three tiles: the number on one row at the top of every tile, the label in a two-line slot under it, the ‹ in
+   the same top-end corner on the ones that open (r2 #3: a tile at zero says «لسه» again, on the numbers' line) */
+.circle-recap .ss-stats > :is(div, button.pb-open) { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; padding: 10px 8px; }
+.circle-recap .ss-stats > :is(div, button.pb-open) > b { line-height: 1.1; }
+.circle-recap .ss-stats > :is(div, button.pb-open) > small { display: block; min-height: calc(2 * 1.35em); line-height: 1.35; text-align: center; }
+.circle-recap .ss-stats > button.pb-open > small > .pb-go { position: absolute; top: calc(10px + 1.6rem * 1.1 / 2 - 6px); inset-inline-end: 8px; } /* r3 #4: on the end edge, centred on the number's line (it sat in the top corner, far from the number; a margin, not a transform: .flip-rtl's scaleX) */
+
+/* 7. «أخبار مين؟»: an unchosen box is a 24px white square with a 1.5px edge (it was a pale borderless square, like a
+   missing picture), in the same 34px slot; the chosen one stays the filled lapis ✓ */
+.sheet.news-who-menu .menu > .mi:not(.on) > .ic:first-child { box-sizing: border-box; width: 24px; height: 24px; margin: 5px; padding: 0; border-radius: 7px; background: var(--card); border: 1.5px solid var(--line); }
+
+/* 8. the throw sheet: notes67 made it 4 tiles a row (r1–r4); n68 (owner) puts back the 5 a row and the 104px tiles of
+   index.html («circle-r3-4»), so nothing of #8 is left here */
+
+/* 9. «ارمي حاجة على صاحبك»: the picked thing as a badge on each friend's top corner (play.js `.tf-it`). r3 #1 (r2 had
+   put it inside the tile, where its disc hid half of سارة's fox and هدى's cat): as round 1 had it, a 22px badge on the
+   tile's top END corner, about half outside the tile (inset-inline: mirrored in English), the character whole beside the
+   name; the row keeps 8px over the tiles (6px more room above it than before) so a sliding row's edge doesn't cut it */
+.playc .throw-friends { padding-top: 8px; margin-top: -2px; }
+.playc .tf { position: relative; }
+.playc .tf > .tf-it { position: absolute; top: -8px; inset-inline-end: -6px; z-index: 1; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); box-shadow: 0 1px 0 var(--line); font: 13px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", var(--f-ui); pointer-events: none; }
+
+/* 10a. «اقرا سوا» is a lapis tonal button with the lip (jade means done); the green live dot stays */
+.circle-body .live-it .join { background: var(--lapis-s); color: var(--lapis); border: 1.5px solid color-mix(in srgb, var(--lapis) 35%, transparent); box-shadow: 0 2px 0 color-mix(in srgb, var(--lapis) 35%, transparent); }
+/* 10b. r3 #7: one chosen-segment look on the circle tab, the app's `.seg` (index.html): «الأخبار / المجلس / الساحة /
+   الأعضاء» and the ranking's «الأسبوع ده / كل الوقت». The track keeps its inset 1px edge; the chosen one is a raised
+   surface with the soft lapis edge and no shadow: white in light (it had a shadow and no edge), in dark a surface
+   lighter than the track (`--n67c-on`; round 1's --card was darker than the track and looked sunken) */
+:root { --n67c-on: var(--card); }
+:root[data-theme="dark"] { --n67c-on: #2b3042; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --n67c-on: #2b3042; } }
+.circle > .segs { box-shadow: inset 0 0 0 1px var(--line); }
+.circle > .segs button.on, .circle-body.seg-members .seg:not(.swatches) button.on { background: var(--n67c-on); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--lapis) 60%, transparent); }
+/* 10c. a note card's reply button takes the white surface, edge and lip of the page and share buttons (it shared the
+   grey of the empty 👍 and looked switched off); only the empty 👍 stays grey */
+.circle-body .ncard .nc-acts .pill.nc-reply:not(#_):not(#_) { background: var(--card); border: 1px solid color-mix(in srgb, var(--ink3) 45%, var(--line)); box-shadow: var(--lip); color: var(--ink2); }
+.circle-body .ncard .nc-acts .pill.nc-reply:not(#_):not(#_):active { transform: translateY(1px); box-shadow: none; }
+
+/* 11. «بيانات الحلقة»: «أيام الإجازة» opens something, so it is a white surface with a 1px edge and the lip, its ‹ kept
+   (it was flat beige like the «أوضة الصوت» group); the save button stays in view as the sheet's foot */
+.ec-off { background: var(--card); border: 1px solid var(--line); box-shadow: var(--lip); }
+.ec-off:active { transform: translateY(2px); box-shadow: none; }
+.sh-body #ec-form > .row-btns.foot { position: sticky; bottom: 0; z-index: 2; padding: 10px 0 4px; background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 48px 0 var(--card); }
+
+/* notes67 UI climb area 6 round 2 */
+/* Brief `.ui-climb/notes67/ui/brief-r2-circle.md`; the item numbers below are its. Items 2, 4 and 5 changed round 1's
+   rules in place above; 3 is in v-together.js (and here), 6 in v-circle.js (and here). */
+
+/* 1. the boss stage: «غيّر الهدف» is in the header row (play.js `.ar-te`, beside «فاضل ٦ أيام»), so the header is one
+   line and the health bar sits right under it. The arena is a grid: row 1 = the header and the bar (in the flow, so a
+   name that wraps to two lines pushes the stage down with it), row 2 = the stage, where the monster, its floor and the
+   bubble are placed from 12px under the bar (an absolute box placed in a grid row takes that row as its frame). The
+   monster is 136px (was 160), smaller only when a two-line header leaves less room, so its foot keeps clear of the
+   characters as before; the stage keeps its 300px height. The bar keeps round 1's dark pill behind «باقي ٢٦١ من ٣٠٠». */
+.cweek.arc .arena { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.cweek.arc .ar-plate { position: relative; inset: auto; grid-row: 1; grid-column: 1; margin: 10px 12px 0; }
+.cweek.arc .ar-t { min-height: 28px; line-height: 1.35; }
+.cweek.arc .ar-t > span:first-child { min-width: 0; }
+.cweek.arc .ar-t > .ar-te { display: flex; flex: none; align-items: center; gap: 6px; }
+.cweek.arc .ar-say { grid-row: 2; grid-column: 1; }
+.cweek.arc .ar-say { top: 12px; }
+
+/* 3. the recap's tiles: «لسه» (20px, grey) sits in a number-high line, so the three labels start on one line too,
+   whether a label wraps («الأوراد اللي خلصت») or not; the ‹ stay in the top-end corner (round 1) */
+.circle-recap .ss-stats > :is(div, button.pb-open) > b { min-height: calc(1.6rem * 1.1); }
+.circle-recap .ss-stats > div.yet > b { line-height: calc(1.6rem * 1.1); white-space: nowrap; }
+
+/* notes67 UI climb area 6 round 3 */
+/* Brief `.ui-climb/notes67/ui/brief-r3-circle.md`; the item numbers below are its. Items 1, 2 (the row start), 4 (the ‹)
+   and 7 changed earlier rules in place above; 3 is also in v-together.js, 8 in v-circle.js / v-core.js (V.menu's
+   `foot`), 11 in play.js. */
+
+/* 2. the throw sheet. (a) n68: the lone last tile as a full-width row went with the 4 columns (5 a row again, its
+   rows starting at the start edge as index.html has them). (b) The fox 88px (every height) with the balance beside it
+   as an edged coin pill. */
+.ts { flex-direction: row; flex-wrap: wrap; justify-content: center; column-gap: 12px; row-gap: 10px; }
+.ts > .ts-g { flex: 1 0 100%; }
+.ts .ts-to .pl-st:not(#_) { width: 88px; height: 88px; }
+.ts > .ts-to + p.muted { display: inline-flex; align-items: center; gap: 6px; margin: 0; min-height: 36px; padding: 4px 14px 4px 8px; border-radius: 99px; background: var(--card); border: 1px solid color-mix(in srgb, var(--gold) 40%, var(--line)); color: var(--ink); font-weight: 700; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ts > .ts-to + p.muted .coin.sm { width: 22px; height: 22px; font-size: .62rem; vertical-align: 0; }
+
+/* 3. the recap's «تمام» in a sticky foot (v-together.js `.row-btns.pin.cr-foot`: the sheets' own sticky foot, with the
+   safe-area padding and a 1px top edge), full width, so it always shows whole; colour and words unchanged */
+.circle-recap > .row-btns.cr-foot { align-self: stretch; grid-column: 1 / -1; margin-top: 0; }
+.circle-recap > .row-btns.cr-foot > .btn { flex: 1 1 100%; margin: 0; }
+@media (min-width: 560px) and (orientation: landscape) and (max-height: 500px) {
+  /* sideways the sheet's sides are 20px and its foot 12px */
+  .sheet-wrap:not(.side) .sh-body .circle-recap > .row-btns.cr-foot { bottom: calc(-12px - env(safe-area-inset-bottom, 0px)); margin: 0 -20px calc(-12px - env(safe-area-inset-bottom, 0px)); padding: 8px 20px calc(8px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* 4. the recap's tile that doesn't open («أيام قرينا كلنا»): the same 1px edge as the ones that do, no lip, no ‹;
+   «لسه» stays at zero */
+.circle-recap .ss-stats > div { background: var(--card2); border: 1px solid var(--line); box-shadow: none; } /* r4 #4: the warm cream of the track (as round 2), so it reads as not tappable */
+
+/* 5. the recap's «لسه» rows: the bar and the character stay faded, the name and «لسه» in a readable neutral
+   (`--n67c-yet`: #626773 on white is 5.7:1; dark --ink3 on the card is about 7:1), same sizes */
+:root { --n67c-yet: #626773; }
+:root[data-theme="dark"] { --n67c-yet: var(--ink3); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --n67c-yet: var(--ink3); } }
+.circle-recap .cr-rows li.none > .cr-t { opacity: 1; }
+.circle-recap .cr-rows li.none .cr-bar { opacity: .7; } /* (.cr-l2 is display: contents, so the bar itself) */
+.circle-recap .cr-rows li.none > .cr-t > :is(.cr-nm, .cr-m) { color: var(--n67c-yet); }
+
+/* 6. the news: one 8px step between the title row, the tabs, the live row, the search and the chips (.circle's gap is
+   8px: the first two were already), 12px before the first card; 10px between cards and 12px inside them. Every
+   container, edge and 44px area stays (the search box's 7px of touch above it fits in the 8px; the chips' row keeps
+   its 7px above and under them) */
+.circle-body.seg-news { gap: 10px; }
+.circle-body.seg-news > .live + .news-top { margin-top: -2px; } /* 10 − 2 = 8 */
+.circle-body.seg-news .news-bar { gap: 8px; } /* the chips' row comes up 7px: 1px + its 7px padding = 8px */
+.circle-body.seg-news > .news-top { margin-bottom: -5px; } /* the row's 7px under the chips + 10 − 5 = 12 */
+.circle-body.seg-news #news-list { gap: 10px; }
+.circle-body.seg-news > .pinned { display: flex; flex-direction: column; gap: 10px; }
+.circle-body.seg-news .ncard { padding: 12px; } /* (n68-rb: the kind stripe is the 4px start border again, so 12px inside it) */
+
+/* 9. «بيانات الحلقة»: a 24px fade of the sheet's ground over the list's foot, above the sticky «احفظ», and 16px over
+   it, so the next card is either clearly peeking or hidden (a 20px sliver of a card read as a cut box) */
+.sh-body #ec-form > .row-btns.foot { margin-top: 16px; }
+.sh-body #ec-form > .row-btns.foot::before { content: ""; position: absolute; inset-inline: 0; bottom: 100%; height: 24px; margin-bottom: 1px; background: linear-gradient(to top, var(--card), color-mix(in srgb, var(--card) 0%, transparent)); pointer-events: none; }
+.sheet:has(#ec-form) { scroll-padding-bottom: 96px; } /* a field focused by the keyboard lands clear of the foot */
+
+/* 10. dark: a pinned note card is tinted gold as in light (it was the plain surface; only the edge showed it) */
+:root[data-theme="dark"] .ncard.is-pinned { background: color-mix(in srgb, var(--gold) 8%, var(--card)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ncard.is-pinned { background: color-mix(in srgb, var(--gold) 8%, var(--card)); } }
+
+/* 11. the boss's header: in English and فصحى at 360px the one-row header would wrap («Boss of the week: The
+   Notification Robot» alone is about the row's width), so «فاضل ٦ أيام» is a small dark pill at the end of the health
+   bar's row in every language (play.js `.ar-hpr` / `.ar-left`), the bar taking the rest; the header keeps the title,
+   «؟» and the planners' ✏️ */
+/* r4 #2: the pill beside the bar left it ~55% wide with its label over a third of it, so the bar takes the whole inner
+   width (row 2 of the plate) and «فاضل ٦ أيام» stays an edged pill in the stage's empty top corner opposite the speech
+   bubble (the bubble sits at the inline start, so the pill at the inline end: left in Arabic, right in English), 12px in
+   from the corner: placed from the plate (position: relative), whose foot is the stage's top and whose side is 12px in */
+.cweek.arc .ar-hpr { display: block; min-width: 0; }
+.cweek.arc .ar-hpr > .ar-hp { width: 100%; min-width: 0; }
+.cweek.arc .ar-hpr > .ar-left { position: absolute; top: calc(100% + 12px); inset-inline-end: 0; z-index: 4; display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 99px; background: rgb(18 10 40 / .9); box-shadow: 0 0 0 1px rgb(255 255 255 / .16); color: #fff; font-size: .7rem; font-weight: 700; line-height: 20px; white-space: nowrap; text-shadow: none; }
+
+/* notes67 UI climb area 6 round 4 */
+/* Brief `.ui-climb/notes67/ui/brief-r4-circle.md`; the item numbers below are its. Items 2 («فاضل ٦ أيام»), 3 (the throw
+   tiles), 4 (the bars' bronze, the static tile's cream) and 5 (round 2's LTR-only fade) changed earlier rules in place
+   above; 1 is also in v-together.js, 5 and 6 in v-circle.js. */
+
+/* 1. the recap's foot: «ابعتها صورة» and «تمام» in one row in the sticky foot (the foot covered «ابعتها صورة» when it
+   sat above it), 8px apart, 50px tall; «ابعتها صورة» keeps its look (white, edged, share icon). Halves in Arabic; when
+   its words need more (English) it keeps them on one line and «تمام» takes the rest */
+.circle-recap > .row-btns.cr-foot.two { flex-wrap: nowrap; gap: 8px; }
+.circle-recap > .row-btns.cr-foot > .btn { height: 50px; min-height: 50px; padding-block: 0; }
+.circle-recap > .row-btns.cr-foot.two > .btn { flex: 1 1 0; width: auto; min-width: 0; }
+.circle-recap > .row-btns.cr-foot.two > .cr-pic { min-width: fit-content; padding-inline: 14px; white-space: nowrap; }
+
+
+/* 6. «أخبار مين؟»: «كل الناس» has the 👥 of its pill in the faces' slot (a face's 20px), so its label starts where the
+   names do */
+.sheet.news-who-menu .mi > span > .nw-all { flex: none; display: grid; place-items: center; width: 20px; height: 20px; color: var(--ink2); }
+.sheet.news-who-menu .mi.on > span > .nw-all { color: inherit; }
+.sheet.news-who-menu .mi > span > .nw-all > .ic { width: 18px; height: 18px; margin: 0; }
+
+/* 7. the news cards' four action pills: 36px tall to the eye (they read ~40), each with a 44px touch area (`::after`),
+   18px icons, 8px apart; edges and lips stay. The round ones are 36×36 circles. The row keeps 4px over and under them
+   inside its clip (.nc-acts hides its overflow), so the 44px areas aren't cut; its place in the card is unchanged */
+.circle-body .ncard .nc-acts { padding-block: 4px; margin-block: 1px -4px; gap: 8px; }
+.circle-body .ncard .nc-acts .nc-end { gap: 8px; }
+.circle-body .ncard .nc-acts .pill:not(#_) { height: 36px; min-height: 36px; }
+.circle-body .ncard .nc-acts .pill:not(#_)::after { inset: -4px 0; }
+.circle-body .ncard .nc-acts .nc-end .pill.icon:not(#_) { width: 36px; height: 36px; min-height: 36px; } /* (height too: the notes tab's 40×40 rule in index.html, merged in from another area, left them 36×40 ovals) */
+.circle-body .ncard .nc-acts .nc-end .pill.icon:not(#_)::after { inset: -4px; }
+.circle-body .ncard .nc-acts .pill:not(#_) .ic { width: 18px; height: 18px; }
+/* r4 fix (judges c4: Astra, Opus): the empty boxes in «أخبار مين؟» had a --line edge (~1.3:1 on white); a muted ink edge reads as a box in both themes */
+.sheet.news-who-menu .menu > .mi:not(.on) > .ic:first-child { border-color: color-mix(in srgb, var(--ink3) 80%, transparent); }
+
+/* Compact ranking. Keep the top corners clear for presence and leave, the bottom ones for rank and level. */
+.mem-compact .mem-level {
+  z-index: 2; display: inline-flex; align-items: center; gap: 2px; white-space: nowrap;
+  padding: 2px 4px; border: 1px solid var(--line); border-radius: 99px; background: var(--card);
+  font-size: 11px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink);
+}
+.mem-level .ic { width: 11px; height: 11px; color: var(--gold); fill: currentColor; }
+.mem-compact .mem-face :is(.on-dot, .away-b) { z-index: 2; }
+.mem-compact .mem-face .away-b { top: -4px; inset-inline: 20px auto; }
+/* The first three: three steps of their own metal, the same in both themes. */
+.mem-compact .podium { gap: 6px; margin: 30px 0 16px; }
+.mem-compact .pd { --m1: #fff4c9; --m2: #ffd454; --m3: #c98a12; --mt: #452b00; --d: 60px; color: var(--mt); }
+.mem-compact .pd.silver { --m1: #fdfeff; --m2: #cfd9e8; --m3: #7f8da8; --mt: #22304a; }
+.mem-compact .pd.bronze { --m1: #ffe9d6; --m2: #e8ab78; --m3: #a45d2a; --mt: #451f06; }
+.mem-compact .pd.gold { --d: 76px; }
+.pd-hero { position: relative; z-index: 1; display: grid; place-items: center; width: var(--d); height: var(--d); margin-bottom: -13px; }
+.mem-compact .pd .mem-face { display: block; width: 82%; height: 82%; }
+.mem-compact .pd .pd-av { display: block; width: 100%; height: 100%; margin: 0; padding: 7%; box-sizing: border-box; overflow: visible; box-shadow: 0 0 0 2px var(--m1), 0 0 0 4px var(--m2), 0 0 0 5px var(--m3), 0 4px 8px 3px rgb(0 0 0 / .22); }
+.pd-av .lot > svg { display: block; }
+.pd-av .mascot-st { font-size: calc(var(--d) * .46); }
+.pd-laurel { position: absolute; width: 146%; height: 146%; left: -23%; top: -19%; color: color-mix(in srgb, var(--m2) 55%, var(--m3)); }
+.pd-laurel path:not([fill]) { stroke: var(--m1); stroke-width: .8; }
+.pd-crown { position: absolute; z-index: 3; top: -23px; left: 50%; margin-left: -17px; width: 34px; text-align: center; font-style: normal; font-size: 30px; line-height: 1; filter: drop-shadow(0 2px 1px rgb(0 0 0 / .3)); transform-origin: 50% 90%; animation: pdcrown 3.6s ease-in-out infinite; }
+.mem-compact .pd.gold .pd-hero::before { content: ""; position: absolute; z-index: -1; inset: -34px; border-radius: 50%; background: repeating-conic-gradient(color-mix(in srgb, #ffcf40 55%, transparent) 0 9deg, transparent 9deg 24deg); mask-image: radial-gradient(#000 40%, transparent 70%); animation: spin 40s linear infinite; }
+.mem-compact .pd .mem-level { position: absolute; z-index: 3; bottom: -5px; inset-inline-end: -13px; }
+.mem-compact .pd .mem-face .away-b { inset-inline: auto -8px; }
+.mem-compact .pd-base { padding: 17px 4px 8px; gap: 0; justify-items: center; overflow: hidden; border: 1px solid var(--m3); border-radius: 12px 12px 6px 6px; background: linear-gradient(172deg, var(--m1), var(--m2) 58%, color-mix(in srgb, var(--m2) 62%, var(--m3))); box-shadow: inset 0 2px 0 #ffffffb0, inset 0 -3px 0 color-mix(in srgb, var(--m3) 45%, transparent), 0 3px 0 var(--m3); }
+.mem-compact .pd-base::before { content: ""; position: absolute; inset: -10% auto -10% -60%; width: 40%; background: linear-gradient(90deg, transparent, #ffffffa6, transparent); transform: skewX(-18deg); animation: pdshine 5.5s 1.2s ease-in-out infinite; }
+.mem-compact .pd.silver .pd-base::before { animation-delay: 1.8s; }
+.mem-compact .pd.bronze .pd-base::before { animation-delay: 2.4s; }
+.mem-compact .pd-base .star8 { --sz: 32px; --c: var(--m3); --t: #fff; position: relative; inset: auto; }
+.mem-compact .pd-base .star8 b { font-size: 15px; }
+.mem-compact .pd-base > b { max-width: 100%; font-size: var(--fs-body); line-height: 1.45; }
+.mem-compact .pd small { position: relative; color: inherit; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.mem-compact .pd.gold .pd-base { padding-bottom: 32px; background: linear-gradient(172deg, var(--m1), var(--m2) 58%, color-mix(in srgb, var(--m2) 62%, var(--m3))); border-color: var(--m3); }
+.mem-compact .pd.silver .pd-base { padding-bottom: 18px; }
+.mem-compact .pd.gold .av { box-shadow: 0 0 0 2px var(--m1), 0 0 0 5px var(--m2), 0 0 0 6px var(--m3), 0 5px 10px 4px rgb(0 0 0 / .25); }
+.mem-compact .pd-base .role-tag { position: relative; margin: 0; line-height: 17px; color: inherit; background: #ffffff70; border-color: transparent; }
+.mem-compact .podium:has(.role-tag) .pd-base:not(:has(.role-tag))::after { content: ""; height: 17px; }
+.mem-compact .pd:active .pd-base { box-shadow: none; }
+/* they step up as the tab opens: third, second, then the first */
+.mem-compact .pd { animation: pdrise .5s .06s cubic-bezier(.2, 1.3, .4, 1) backwards; }
+.mem-compact .pd.silver { animation-delay: .18s; }
+.mem-compact .pd.gold { animation-delay: .32s; }
+@keyframes pdrise { from { opacity: 0; transform: translateY(34px); } }
+@keyframes pdshine { 0%, 62% { left: -60%; } 86%, 100% { left: 130%; } }
+@keyframes pdcrown { 50% { transform: translateY(-3px) rotate(5deg); } }
+@media (prefers-reduced-motion: reduce) { .mem-compact :is(.pd, .pd-crown, .pd-hero::before, .pd-base::before) { animation: none !important; } }
+.lb-chase { white-space: nowrap; display: inline-flex !important; align-items: center; gap: 4px; color: var(--gold-t) !important; font-weight: 600; }
+.lb-chase .ic { width: 13px; height: 13px; }
+.circle-body.seg-members .mem-compact .lb li > button { min-height: 46px; padding-block: 4px; gap: 8px; }
+.circle-body.seg-members .mem-compact .lb li > button > .ic:last-child { width: 28px; height: 28px; padding: 5px; }
+.mem-compact .lb .mem-face { flex-direction: column; align-items: flex-start; }
+.mem-compact .lb .mem-level { margin-top: -10px; margin-inline-start: 10px; }
+.mem-compact .lb-n > b { display: flex; align-items: center; flex-wrap: wrap; gap: 1px 6px; }
+.mem-compact .lb-n bdi { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mem-compact .lb-n .role-tag { margin: 0; }
+.mem-compact .lb-xp { flex-direction: row; align-items: baseline; gap: 4px; direction: ltr; color: var(--lapis); }
+.mem-compact .lb-xp b { font-size: 1rem; }
+@media (max-width: 359px) {
+  .mem-compact .pd .mem-level { inset-inline-end: -5px; }
+  .circle-body.seg-members .mem-compact .lb li > button { gap: 5px; }
+  .mem-compact .lb-xp { flex-direction: column; align-items: center; gap: 0; }
+  .mem-compact .lb-xp b { font-size: var(--fs-sm); }
+}
+.menu .mi .mem-st { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.menu .mi .mp-lv { max-width: 100%; height: auto; min-height: 24px; white-space: normal; }
+.menu .mi:has(.mem-st) > span { min-width: 0; overflow-wrap: anywhere; }
+.mem-menu-grid .menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mem-menu-grid .menu .mi > span { min-width: 0; overflow-wrap: anywhere; }
+.mem-menu-grid:not(.no-lead) .menu > .mi:first-child, .mem-menu-grid .menu > .mi.danger { grid-column: 1 / -1; }
+.mem-menu-grid .menu > .mi:not(:first-child, .danger), .mem-menu-grid.no-lead .menu > .mi:not(.danger) {
+  flex-direction: column; justify-content: center; text-align: center; gap: 4px; font-size: var(--fs-sm);
+}
+/* If a permission or preference leaves one last action, keep it centred across both columns (`no-lead`: a menu with
+   no full-width first row, v-books.js my-menu). */
+.mem-menu-grid:not(.no-lead) .menu > .mi:nth-child(even):is(:last-child, :has(+ .danger)):not(.danger),
+.mem-menu-grid.no-lead .menu > .mi:nth-child(odd):is(:last-child, :has(+ .danger)):not(.danger) {
+  grid-column: 1 / -1; flex-direction: row; gap: 8px;
+}

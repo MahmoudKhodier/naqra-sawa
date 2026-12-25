@@ -1,0 +1,348 @@
+/* notes72 · «المركب». Hang from the original progress slot, outside the measured header.
+   Move the header itself far enough to carry the whole scene away in its usual transition. */
+.rd.boating .rd-top > .boat-scene { position: absolute; inset: calc(100% - 6px) 12px auto; }
+.rd.boating:not(.land).ui-off .rd-top { transform: translateY(calc(-110% - 44px)); pointer-events: none; }
+@media (min-width: 900px) {
+  .rd.boating.has-panel { --boat-side: calc(var(--rp-w) + 2 * var(--rp-gap)); }
+  .rd.boating.has-panel .rd-top > .boat-scene { inset-inline-end: calc(12px + var(--boat-side)); }
+}
+.boat-scene {
+  position: relative; height: 50px; overflow: hidden; contain: layout paint; border-radius: 12px;
+}
+.boat-view {
+  --sky: #a3dcfa; --haze: #fff1c8; --hill: #99c3cd; --ridge: #6daaba; --rock: #4c8984;
+  --water: #4fd2cc; --deep: #13748e; --gulls: #28566b;
+  --rim: #065b8d38; --day: block; --night: none; --moon: none; --sun: #ffb651; --ray: #fff2a5cf;
+  --paper: #fffdf6f5; --navy: #163853;
+}
+.boat-scene::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 1px 0 var(--rim); pointer-events: none; }
+/* The track sits on the same dark foreground in every landscape. Night paper
+   swaps the sky and the two layers of cut paper, leaving the rider bright. */
+.boat-view[data-scene="dunes"] {
+  --sky: #ff9377; --haze: #fff3ad; --hill: #ed9564; --ridge: #bd5740; --sand: #ffc55c;
+  --water: #e68a3c; --deep: #803745; --gulls: #69304c; --sun: #fff2b8;
+}
+.boat-view[data-scene="city"] {
+  --sky: #90ccf7; --haze: #ffdfa6; --hill: #b98999; --ridge: #705b80;
+  --water: #235974; --deep: #173955; --windows: #ffe79d;
+}
+.boat-view[data-scene="train"] {
+  --sky: #79cef5; --haze: #fffad1; --hill: #6796ae; --ridge: #96c655;
+  --water: #38936b; --deep: #134942; --snow: #fffef0;
+}
+.boat-view[data-scene="space"] {
+  --sky: #35307f; --haze: #b471ce; --night: block; --day: none; --sun: #74e9dd;
+  --deep: #2f2863; --water: #6354a1;
+}
+.boat-view.night, :root[data-theme="dark"] .boat-view, .rd[data-theme="night"] .boat-view {
+  --sand: #9e6792; --sky: #102047; --haze: #505b92; --hill: #344e7e; --ridge: #223d69; --rock: #152e47;
+  --water: #347fac; --deep: #092f54; --gulls: #d8e9fc;
+  --rim: #a6dbff45; --day: none; --night: block; --moon: radial-gradient(circle at 28% 26%, transparent 39%, black 41%);
+  --sun: #fff6bb; --ray: #fff49cf5; --paper: #102141ed; --navy: #eff7ff;
+}
+:is(.boat-view.night, :root[data-theme="dark"] .boat-view, .rd[data-theme="night"] .boat-view)[data-scene="dunes"] {
+  --sky: #211547; --haze: #a87389; --hill: #98577a; --ridge: #67314e; --sand: #fdb974; --water: #b96b59; --deep: #683349;
+}
+:is(.boat-view.night, :root[data-theme="dark"] .boat-view, .rd[data-theme="night"] .boat-view)[data-scene="train"] {
+  --ridge: #1e575c; --water: #338974; --deep: #113b45; --snow: #bbcff6;
+}
+:is(.boat-view.night, :root[data-theme="dark"] .boat-view, .rd[data-theme="night"] .boat-view)[data-scene="city"] {
+  --haze: #785c97; --hill: #554576; --ridge: #31365f; --water: #1b3052; --deep: #0d2245;
+}
+:is(.boat-view.night, :root[data-theme="dark"] .boat-view, .rd[data-theme="night"] .boat-view)[data-scene="space"] {
+  --sky: #100c37; --haze: #533e89; --water: #534da0; --deep: #221b50;
+}
+[data-scene="space"] .boat-art { --moon: none; }
+[data-scene="space"] .boat-horizon { inset: 0; width: 100%; height: 34px; }
+[data-scene="space"] .boat-stars { height: 30px; }
+[data-scene="space"] .boat-stars.distant { background-size: 59px 13px; }
+[data-scene="city"] .boat-sun, [data-scene="train"] .boat-sun { top: 2px; width: 14px; height: 14px; }
+.boat-scene:not([data-scene="boat"]) .boat-art {
+  background: linear-gradient(var(--sky), var(--haze) 27px, var(--water) 30px, var(--deep) 39px, var(--deep) 43px, transparent);
+}
+.boat-scene:not([data-scene="boat"]) .boat-coast { height: 34px; }
+.boat-scene:not([data-scene="boat"]) .boat-gleam.small { left: 103px; top: 19px; }
+.boat-scene:not([data-scene="boat"]) .boat-beam { width: 80px; height: 36px; top: -18px; opacity: .7; }
+[data-scene="dunes"] .boat-mate.lot { left: 16px; top: 0; width: 16px; height: 16px; }
+[data-scene="dunes"] .boat-light { left: 28px; top: 7px; }
+[data-scene="city"] .boat-mate.lot { left: 19px; top: 16px; width: 14px; height: 14px; }
+[data-scene="city"] .boat-light { left: 20px; top: 5px; }
+[data-scene="space"] .boat-light { top: 18px; }
+[data-scene="space"] .boat-sun { background: linear-gradient(20deg,#3893a7 35%,#75f8eb 36% 46%,#3ebcce 48% 70%,#b5fff1 71%); box-shadow: inset -5px -2px #342d804f; }
+.boat-orbit { left: 19%; top: 15px; width: 9px; height: 9px; border-radius: 50%; background: #ff956f; box-shadow: inset -3px -2px #c03b70, 35px 2px 0 -2px #ffd990; }
+[data-scene="space"] .boat-flock { color: transparent; width: 35px; height: 9px; top: 2px; background: linear-gradient(100deg,#ffffdc,transparent); clip-path: polygon(0 80%,8% 55%,100% 0,8% 100%); }
+[data-scene="space"] .boat-mate.lot { left: 15px; top: 10px; width: 14px; height: 14px; }
+[data-scene="train"] .boat-light { top: 15px; }
+[data-scene="train"] .boat-mate.lot { left: 30px; top: 8px; width: 14px; height: 14px; }
+[data-scene="train"] .boat-art::before {
+  content: ""; position: absolute; z-index: 1; inset: 33px 0 auto; height: 3px; border-top: 1px solid #fcdfa5;
+  background: repeating-linear-gradient(90deg,#633940 0 4px,#164234 4px 8px);
+}
+.boat-art, .boat-art > *, .boat-landmark > * { position: absolute; }
+.boat-landmark { inset: 0; }
+.boat-art { inset: 0; background: linear-gradient(var(--sky), var(--haze)) 0 0/100% 27px no-repeat; direction: ltr; }
+:root[dir="ltr"] .boat-art { scale: -1 1; }
+.boat-coast { inset: 0 0 auto; width: 100%; height: 30px; }
+.boat-stars { display: var(--night); inset: 0 0 auto; height: 20px; animation: boat-twinkle 4.8s ease-in-out infinite; background:
+  radial-gradient(circle at 33px 5px,#fff 1px,transparent 1.3px) 0 0/137px 24px,
+  radial-gradient(circle at 68px 13px,#fff9 1px,transparent 1.3px) 0 0/111px 24px; }
+.boat-stars.distant { background: radial-gradient(circle at 53px 8px,#ffe4a2 .9px,transparent 1.3px) 0 0/69px 20px; animation-duration: 3.6s; animation-delay: -1.4s; }
+/* Each tile travels exactly one repeat. The short count animations move the parents. */
+.boat-clouds { display: var(--day); inset: 3px -240px auto 0; height: 18px; animation: boat-sky 48s linear infinite;
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='18' fill='white'><path opacity='.76' d='M28 13q2-4 8-4a6 6 0 0 1 8-4q10-11 18 2 9-2 13 6Z'/><path opacity='.49' d='M134 8q3-4 9-3 6-9 14 0 7-1 10 3Zm51 9q4-4 11-4 7-8 15 0 6-1 10 4Z'/></svg>") repeat-x; }
+.boat-sun { width: 17px; height: 17px; top: 5px; right: 76px; border-radius: 50%; background: var(--sun); box-shadow: 0 0 12px #fff2ad; mask-image: var(--moon); }
+.boat-water { inset: 26px 0 0; background: linear-gradient(var(--water), var(--deep) 15px, var(--deep) 17px, transparent); }
+.boat-far, .boat-near { position: absolute; inset: 0 -16px; }
+.boat-swell, .boat-ripple { position: absolute; inset: 0 -144px 0 0; }
+.boat-swell { animation: boat-swell 18s linear infinite;
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='144' height='9'><path fill='%23095786' opacity='.22' d='M0 3Q20-1 40 3T80 3T112 3T144 3V9H0Z'/><path fill='none' stroke='%23d5ffff' stroke-width='1.3' stroke-linecap='round' opacity='.69' d='M6 2q14-2 28 0m12 2 7 1m18-1q14-3 22-3m12 1 8 1m8 1 11 1'/></svg>") repeat-x; }
+.boat-ripple { animation: boat-ripple 8s linear infinite;
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='23' fill='none' stroke='%23eeffff' stroke-linecap='round'><path stroke-width='1.5' opacity='.74' d='M2 7h6m4 0q5-2 12-1m20 2 12-1m5 0h3m17-2q7 2 19 1m8 1h4'/><path stroke-width='1.1' opacity='.48' d='M0 19q13 2 27 0t29 0m10 1 9-1m14 0q14-2 31 0'/></svg>") repeat-x; }
+.boat-reflection { position: absolute; top: 1px; right: 74px; width: 21px; height: 8px; background: repeating-linear-gradient(transparent 0 1px,#ffefa580 1px 2px,transparent 2px 3px); clip-path: polygon(0 0,100% 0,60% 100%,40% 100%); }
+.boat-shimmer { display: var(--night); position: absolute; top: 1px; right: 69px; width: 30px; height: 9px; animation: boat-glint 3.2s ease-in-out infinite;
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='9'><path stroke='%23fff8c2' stroke-width='1.4' stroke-linecap='round' d='M5 1h16m4 0h3M1 4h4m4 0h15M11 7h7'/></svg>"); }
+.boat-tower { left: 0; top: 1px; width: 52px; height: 34px; }
+.boat-light { left: 21.5px; top: 9px; opacity: 0; }
+.boat-lamp { position: absolute; width: 36px; height: 36px; left: -18px; top: -18px; background: radial-gradient(circle,#fff 0 6%,#fff180 10%,#ffcf48c2 22%,#ffe58969 37%,transparent 68%); }
+.boat-beam { position: absolute; width: clamp(90px, 32vw, 204px); height: 27px; top: -13px; left: 0; transform-origin: left center; clip-path: polygon(0 45%,100% 0,100% 100%,0 55%); background: linear-gradient(90deg,#fffbd2,var(--ray) 58%,transparent); }
+.boat-flock { top: 5px; left: 58%; width: 31px; color: var(--gulls); }
+.boat-scene.departing .boat-flock { left: 43%; }
+.boat-gleam { left: 104px; top: 1px; font: 17px/1 sans-serif; color: #fff9bb; text-shadow: 0 0 4px #efa12a; opacity: 0; }
+.boat-gleam.small { left: 90px; top: 13px; font-size: 11px; }
+.boat-scene.lit :is(.boat-light, .boat-gleam) { opacity: 1; }
+.boat-scene.lit .boat-flock { opacity: 0; }
+.boat-run { left: 0; top: 0; }
+.boat-bob { position: absolute; left: -26px; top: 1px; width: 52px; height: 34px; transform-origin: 50% 80%; animation: boat-bob 4.6s ease-in-out infinite; }
+/* The vehicle's parts share its 52 × 34 frame, so a pivot is a point of the drawing. The slow idle is here,
+   one loop a part, each a little out of step with the next; a page's move (exp-boat.js, `rides`) turns the
+   groups around them. Every loop begins, and may be stopped, on a finished picture. */
+.boat-hull, .boat-p { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 50% 80%; }
+.boat-fx { position: absolute; left: -26px; top: 1px; width: 52px; height: 34px; }
+.boat-p { overflow: visible; }
+.boat-mate.lot { transform-origin: 50% 88%; }
+:is(.boat-dust, .boat-spark, .boat-chuff, .boat-wake, .boat-bow, .boat-burner, .boat-glow) { opacity: 0; }
+/* the boat */
+.boat-sail, .boat-breeze { transform-origin: 18.4px 23px; }
+.boat-jib, .boat-luff { transform-origin: 15.6px 23px; }
+.boat-flag { transform-origin: 17.6px 3.8px; transform: rotate(16deg); }
+.boat-f1 { transform-origin: 17.6px 3.8px; }
+.boat-f2 { transform-origin: 21.5px 3.8px; }
+.boat-f3 { transform-origin: 25.3px 3.8px; }
+.boat-bow { transform-origin: 9px 31px; }
+.boat-wake { transform-origin: 47px 31px; }
+.boat-breeze { animation: boat-breathe 3.7s ease-in-out infinite; }
+.boat-luff { animation: boat-breathe 3.7s ease-in-out -2.9s infinite; }
+.boat-f1 { animation: boat-ripple-flag 1.9s ease-in-out infinite; }
+.boat-f2 { animation: boat-ripple-flag 1.9s ease-in-out -1.5s infinite; }
+.boat-f3 { animation: boat-ripple-flag 1.9s ease-in-out -1.1s infinite; }
+.boat-lap { animation: boat-lap 4.6s ease-in-out infinite; }
+.boat-seat { transform-origin: 80% 82%; animation: boat-seat 4.6s ease-in-out -.5s infinite; }
+@keyframes boat-breathe { 0%, 100% { transform: none; } 50% { transform: scaleX(1.1) skewX(-3deg); } }
+@keyframes boat-ripple-flag { 0%, 100% { transform: skewY(-13deg); } 50% { transform: skewY(13deg); } }
+@keyframes boat-lap { 0%, 100% { transform: translate(-1.4px,.4px); } 50% { transform: translate(1.6px,-.5px); } }
+@keyframes boat-seat { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2.6deg); } }
+/* the camels */
+[data-scene="dunes"] .boat-bob { animation: none; }
+.boat-trunk { transform-origin: 24px 23px; }
+.boat-neck { transform-origin: 16px 20.5px; }
+.boat-head { transform-origin: 16px 20.5px; animation: boat-head 6.4s ease-in-out infinite; }
+[data-scene="dunes"] .boat-cloth { transform-origin: 24px 14px; }
+.boat-torso { transform-origin: 24px 23px; animation: boat-chest 3.8s ease-in-out infinite; }
+[data-scene="dunes"] .boat-seat { animation: boat-lift 3.8s ease-in-out infinite; }
+.boat-tail { transform-origin: 34.8px 16.6px; animation: boat-flick 5.2s ease-in-out infinite; }
+.boat-calf { transform-origin: 46px 31px; }
+.boat-calfneck { transform-origin: 44.5px 23.6px; animation: boat-head 4.7s ease-in-out -2.1s infinite; }
+.boat-dust { transform-origin: 35px 31px; }
+@keyframes boat-head { 0%, 100% { transform: rotate(0deg); } 30% { transform: rotate(-4deg); } 46% { transform: rotate(-3deg); } 74% { transform: rotate(3deg); } }
+@keyframes boat-chest { 0%, 100% { transform: none; } 45% { transform: scale(1.018,1.055); } }
+@keyframes boat-lift { 0%, 100% { transform: none; } 45% { transform: translateY(-.8px); } }
+@keyframes boat-flick { 0%, 62%, 100% { transform: none; } 70% { transform: rotate(-34deg); } 77% { transform: rotate(12deg); } 84% { transform: rotate(-20deg); } 92% { transform: rotate(5deg); } }
+/* the rocket */
+[data-scene="space"] .boat-bob { animation: boat-hover 4.8s ease-in-out infinite; }
+[data-scene="space"] .boat-seat { transform-origin: 22px 17px; animation: boat-adrift 6.2s ease-in-out infinite; }
+.boat-flame { transform-origin: 31px 17px; transform: scale(.68,.86); }
+.boat-fire, .boat-core { transform-origin: 31px 17px; }
+.boat-fire { animation: boat-fire 1.5s ease-in-out infinite; }
+.boat-core { animation: boat-fire 1.1s ease-in-out -.4s infinite; }
+.boat-spark { transform-origin: 41.5px 17.6px; }
+@keyframes boat-hover { 0%, 100% { transform: translateY(1.1px) rotate(-1.4deg); } 50% { transform: translateY(-1.3px) rotate(1.6deg); } }
+@keyframes boat-adrift { 0%, 100% { transform: translate(-.4px,.4px) rotate(-3deg); } 50% { transform: translate(.6px,-.5px) rotate(4deg); } }
+@keyframes boat-fire { 0%, 100% { transform: none; } 30% { transform: scale(1.22,.94); } 55% { transform: scale(.86,1.04); } 78% { transform: scale(1.1,.97); } }
+/* the balloon */
+[data-scene="city"] .boat-bob { transform-origin: 26px 12px; animation: boat-float 5.6s ease-in-out infinite; }
+[data-scene="city"] .boat-hull { transform-origin: 26px 20px; }
+.boat-dome { transform-origin: 26px 20.4px; }
+.boat-gores { transform-origin: 26px 20.4px; animation: boat-turn 9s ease-in-out infinite; }
+.boat-basket { transform-origin: 26px 20px; }
+[data-scene="city"] .boat-seat { animation: none; }
+.boat-swing { transform-origin: 26px 20px; animation: boat-swing 5.6s ease-in-out -1.1s infinite; }
+.boat-burner { transform-origin: 26px 20.4px; }
+@keyframes boat-float { 0%, 100% { transform: translateY(1px) rotate(-1.6deg); } 50% { transform: translateY(-1.1px) rotate(1.8deg); } }
+@keyframes boat-turn { 0%, 100% { transform: skewX(4.5deg) scaleX(.97); } 50% { transform: skewX(-4.5deg) scaleX(1.02); } }
+@keyframes boat-swing { 0%, 100% { transform: rotate(3.4deg); } 50% { transform: rotate(-3.4deg); } }
+/* the train: its wheels are laid by the place on the track, so they only turn when it rolls */
+[data-scene="train"] .boat-bob { animation: none; }
+.boat-engine { transform-origin: 26px 28px; }
+.boat-boiler { transform-origin: 20px 26px; animation: boat-steam-up 2.6s ease-in-out infinite; }
+[data-scene="train"] .boat-seat { animation: boat-nod 5.2s ease-in-out infinite; }
+.boat-wheel.sm { transform-origin: 11.4px 28.9px; }
+.boat-wheel.w1 { transform-origin: 22px 27.5px; }
+.boat-wheel.w2 { transform-origin: 36px 27.5px; }
+.boat-chuff, .boat-steam { transform-origin: 12px 8.5px; }
+.boat-steam { opacity: .85; animation: boat-steam 5.2s ease-out infinite; }
+.boat-steam.n1 { transform: translate(6px,-2.4px) scale(.8); animation-delay: -2.6s; }
+@keyframes boat-steam-up { 0%, 100% { transform: none; } 50% { transform: scale(1.006,1.035); } }
+@keyframes boat-nod { 0%, 100% { transform: rotate(0deg); } 40% { transform: rotate(-3deg); } 70% { transform: rotate(2deg); } }
+@keyframes boat-steam { 0% { opacity: 0; transform: translateY(2.5px) scale(.3); } 22% { opacity: .9; } 100% { opacity: 0; transform: translate(12px,-4.5px) scale(1.25); } }
+.boat-scene .boat-loop { animation-play-state: paused; }
+.boat-scene.moving .boat-loop { animation-play-state: running; }
+.rd:is(.ui-off:not(.boat-peek, .boat-stay), .focusing) .boat-scene .boat-loop { animation-play-state: paused; }
+@keyframes boat-sky { to { transform: translateX(-240px); } }
+@keyframes boat-swell { to { transform: translateX(-144px); } }
+@keyframes boat-ripple { from { transform: translateX(-120px); } to { transform: translateX(0); } }
+@keyframes boat-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .32; } }
+@keyframes boat-glint { 0%, 100% { opacity: .5; transform: scaleX(.68); } 50% { opacity: 1; transform: scaleX(1.16); } }
+@keyframes boat-bob {
+  0%, 100% { transform: translateY(.7px) rotate(1.6deg); }
+  45% { transform: translateY(-1.1px) rotate(-2.5deg); }
+  72% { transform: translateY(-.2px) rotate(.4deg); }
+}
+.boat-mate.lot { position: absolute; left: 32px; top: 9px; width: 19px; height: 19px; }
+.boat-mate.lot > svg { width: 100%; height: 100%; }
+.boat-status { position: absolute; top: 5px; inset-inline-start: 6px; display: grid; justify-items: start; pointer-events: none; }
+.boat-scene.departing .boat-status { inset-inline: auto 54px; justify-items: end; }
+.boat-scene:not(.lit) .boat-done { position: absolute; }
+.boat-status b { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 3px; height: 23px; border-radius: 999px; border: 1px solid #15467424; padding: 0 8px; color: var(--navy); background: var(--paper); font: 700 12px/1.3 var(--f-ui); white-space: nowrap; box-shadow: 0 1px 0 #082c4236; }
+.boat-status .boat-done { background: var(--jade-s); color: var(--jade-t); border-color: color-mix(in srgb,var(--jade) 42%,transparent); opacity: 0; }
+.boat-done .ic { width: 14px; height: 14px; stroke-width: 3; }
+.boat-scene.lit .boat-count { opacity: 0; }
+.boat-scene.lit .boat-done { opacity: 1; }
+
+/* .boat-track is the same markup, held briefly across a turn and used in the fixture. */
+.rd.boating #rd-wprog, .rd.land.boating .wl-segs, .boat-track {
+  position: absolute; display: flex; bottom: 9px; inset-inline: 7px; height: 5px;
+  /* Leave room at the ends for half the 52px rider and the landmark behind it. */
+  z-index: 1; padding: 0; padding-inline: 21px 38px; border: none; border-radius: 3px; gap: 3px; background: none;
+}
+.rd.boating #rd-wprog { inset-inline: 19px calc(19px + var(--boat-side, 0px)); top: calc(100% + 30px); bottom: auto; }
+.boat-scene.arriving { z-index: 2; }
+:is(.rd.boating #rd-wprog, .rd.land.boating .wl-segs, .boat-track) {
+  --read: color-mix(in srgb,var(--gold) 58%,#ffefa3);
+  --done: color-mix(in srgb,var(--jade) 32%,#9bffc1);
+  --empty: #062a4f88;
+}
+:is(.rd.boating #rd-wprog, .rd.land.boating .wl-segs, .boat-track) i {
+  position: relative; flex: 1; min-width: 0; background: var(--empty); box-shadow: inset 0 0 0 1px #e7ffff25; border-radius: 3px; transition: none;
+}
+:is(.rd.boating #rd-wprog, .rd.land.boating .wl-segs, .boat-track) i.r { background: var(--read); box-shadow: inset 0 1px #fff7; }
+:is(.rd.boating #rd-wprog, .rd.land.boating .wl-segs, .boat-track) i.o { background: repeating-linear-gradient(135deg,var(--read) 0 2px,var(--empty) 2px 4px); }
+:is(.rd.boating #rd-wprog.done, .rd.boating #rd-wline.done .wl-segs, .boat-scene.lit .boat-track) i { --read: var(--done); }
+:is(.rd.boating #rd-wprog, .rd.land.boating .wl-segs, .boat-track) i.c { outline: 1px solid #fff; outline-offset: .5px; }
+:is(.rd.boating #rd-wprog, .rd.land.boating .wl-segs, .boat-track) i.se { margin-inline-end: 9px; }
+:is(.rd.boating #rd-wprog, .rd.land.boating .wl-segs, .boat-track) i.se::after {
+  content: ""; position: absolute; width: 9px; height: 9px; top: -2px; inset-inline-end: -10.5px;
+  background: #e0fbffbd; clip-path: polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%);
+}
+:is(.rd.boating #rd-wprog, .rd.land.boating .wl-segs, .boat-track) i.se:is(.r,.o)::after { background: var(--read); }
+.rd.boating :is(#rd-wprog.many, #rd-wline.many .wl-segs) { background: var(--empty); }
+.boat-track i > span { position: absolute; inset: 0; opacity: 0; border-radius: inherit; background: color-mix(in srgb,var(--gold) 58%,#ffefa3); }
+.boat-track i.o > span { background: repeating-linear-gradient(135deg,var(--gold) 0 2px,var(--empty) 2px 4px); }
+/* Sideways, the existing progress line already clears both rails and the
+   safe area. Slide up inside that slot so only the progress track remains. */
+.rd.land.boating #rd-wline {
+  top: max(2px, env(safe-area-inset-top, 0px)); height: 50px; overflow: hidden;
+  border-radius: 11px; transition: transform .28s cubic-bezier(.2,.8,.2,1), opacity .2s;
+}
+.rd.land.boating #rd-wprog { display: none; }
+.rd.land.boating:not(.ui-off) #rd-wline:not(.tucked) .boat-scene { pointer-events: auto; }
+.rd.land.boating #rd-wline .wl-segs { margin: 0; }
+.rd.land.boating #rd-wline :is(.boat-scene, .wl-segs) { transition: transform .28s cubic-bezier(.2,.8,.2,1); }
+.rd.land.boating #rd-wline.tucked .boat-scene { transform: translateY(-100%); }
+.rd.land.boating #rd-wline.tucked .wl-segs { transform: translateY(-34px); }
+.rd.land.boating #rd-wline .wl-segs::before {
+  content: ""; position: absolute; z-index: -1; inset: -2px -3px; border-radius: 8px;
+  background: #28546c; opacity: 0; transition: opacity .2s;
+}
+.rd.land.boating #rd-wline.tucked .wl-segs::before { opacity: 1; }
+.rd.land.boating #rd-wline.tucked .boat-loop { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .rd.land.boating #rd-wline, .rd.land.boating #rd-wline :is(.boat-scene, .wl-segs),
+  .rd.land.boating #rd-wline .wl-segs::before { transition: none; }
+}
+/* One card: the preview beside the switch, illustrated choices, then two plain rows. */
+.settings .set-row.exp-row.is-on[data-exp="boat"] { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding-bottom: 4px; }
+.settings [data-exp="boat"].is-on > .exp-r1 { display: contents; }
+.settings [data-exp="boat"].is-on .switch { grid-area: 1 / 3; }
+.settings [data-exp="boat"].is-on > .exp-sl { padding: 0; }
+.settings-page .set-group > .set-row.sub[data-exp-sub^="boat."] {
+  padding: 7px 0; margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none;
+}
+.settings-page .set-group > .set-row.sub[data-exp-sub="boat.scene"] { padding: 8px 0 16px; border: 0; }
+.settings .set-row[data-exp-sub="boat.scene"] > span { display: none; }
+.settings .set-row[data-exp-sub="boat.land"] > .pick { max-width: 70%; }
+.boat-tiles { width: 100%; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px 8px; }
+.boat-tiles button {
+  position: relative; display: grid; grid-template-rows: 40px 1fr; align-items: center; gap: 4px; padding: 4px 4px 6px; color: var(--ink);
+  background: var(--card); border: 1px solid var(--line); border-radius: 13px; box-shadow: var(--lip);
+  font: 600 var(--fs-cap)/1.4 var(--f-ui); text-align: center; cursor: pointer;
+}
+.boat-tiles button[aria-pressed="true"] {
+  background: var(--lapis-s); color: var(--lapis); border-color: var(--lapis);
+  box-shadow: 0 2px 0 var(--lapis), inset 0 0 0 1px var(--lapis);
+}
+.boat-tiles button > .ic {
+  position: absolute; inset: -4px auto auto -4px; width: 21px; height: 21px; padding: 2px; border-radius: 50%;
+  background: var(--lapis-f); color: var(--on-lapis-f); border: 2px solid var(--card); stroke-width: 3;
+}
+.boat-tiles button:active { transform: translateY(2px); box-shadow: none; }
+.boat-tiles button:focus-visible { outline: 2px solid var(--lapis); outline-offset: 2px; }
+/* Miniatures share the reader's palettes and cut-outs, always still. */
+.boat-thumb {
+  position: relative; display: block; height: 40px; border-radius: 9px; overflow: hidden; direction: ltr;
+  background: linear-gradient(var(--sky),var(--haze) 70%,var(--water) 90%,var(--deep));
+}
+.boat-thumb > * { position: absolute; }
+.boat-thumb .boat-coast, .boat-thumb .boat-horizon { top: 6px; height: 34px; }
+.boat-thumb .boat-water { top: 32px; }
+.boat-thumb .boat-sun { width: 12px; height: 12px; top: 4px; right: 6px; }
+.boat-thumb .boat-tower { width: 37px; height: 25px; top: 12px; left: 1px; }
+.boat-thumb .boat-hull { inset: 2px 11% 2px auto; width: 52px; height: 36px; }
+.boat-thumb .boat-loop { animation: none; }
+.boat-thumb[data-scene="shuffle"] { display: grid; place-items: center; color: #fff; background: linear-gradient(115deg,#16849c 0 28%,#3553ac 28% 72%,#7851a9 72%); }
+.boat-thumb[data-scene="shuffle"] svg { width: 28px; height: 28px; }
+@media (max-width: 359px) {
+  .settings .set-row.exp-row.is-on[data-exp="boat"] { gap: 8px; }
+  .settings [data-exp="boat"].is-on .set-ti { display: none; }
+  .boat-tiles { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (min-width: 790px) {
+  .boat-tiles { grid-template-columns: repeat(6,minmax(0,1fr)); }
+}
+/* One exit (the shared full-width Done) and one row of preview controls. */
+.exp-demo:has([data-exp-id="boat"]) .sh-head > .ib { display: none; }
+.exp-demo:has([data-exp-id="boat"]) .sh-head { padding-block: 24px 14px; }
+.exp-stage[data-exp-id="boat"] { display: grid; gap: 12px; min-height: 0; padding: 10px 9px 12px; }
+.boat-controls { display: flex; gap: 8px; }
+.boat-controls button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; min-width: 44px;
+  padding: 0; border-radius: 12px; border: 1px solid var(--line); color: var(--lapis); background: var(--card);
+  box-shadow: var(--lip); font: 700 var(--fs-sm)/1.3 var(--f-ui); cursor: pointer;
+}
+.boat-controls svg { width: 19px; height: 19px; }
+.boat-controls .boat-step { flex: 1; }
+.boat-controls button:active { transform: translateY(2px); box-shadow: none; }
+.boat-controls button:disabled { color: var(--ink3); opacity: .6; }
+.boat-wave[aria-pressed="true"] .ic, .boat-wave[aria-pressed="false"] svg:first-child { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .boat-controls .boat-wave { display: none; }
+}
+
+/* With the bars away the portion's squares stay in view (owner, 2026-12-25: nothing showed): the thin line upright, the
+   stations sideways, the whole scene with «يفضل ظاهر» (.boat-stay). r16: on a turn by hand or a page counted the scene
+   comes out a moment, its vehicle seen moving (reader.js boatPeek, ~1.4 s, longer while it still moves). Upright the top
+   bar slides only as far as the scene hanging under it, over the thin line; sideways the scene comes out of the stations. */
+.rd.boating.boat-peek:not(.land).ui-off .rd-top { transform: translateY(calc(-100% + 6px)); }
+.rd.boating.boat-peek:not(.land).ui-off #rd-wline { opacity: 0; }
+.rd.land.boating.boat-peek #rd-wline.tucked :is(.boat-scene, .wl-segs) { transform: none; }
+.rd.land.boating.boat-peek #rd-wline.tucked .wl-segs::before { opacity: 0; }
+.rd.land.boating.boat-peek:not(.focusing) #rd-wline.tucked .boat-scene.moving .boat-loop { animation-play-state: running; }
