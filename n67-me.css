@@ -1,0 +1,261 @@
+/* notes67 UI climb area 7 round 1 */
+/* «أنا», a friend's profile, the badge sheet, the notebook and «مكتبتي» (brief .ui-climb/notes67/ui/brief-r1-me.md) */
+
+/* #1 the reading chart's pages bars: lapis at a light tint (about 3:1 on the card: 58% lapis in light, 55% in dark),
+   today full lapis in both themes, the best day gold like the gold «أحسن يوم» tile; a day with no pages keeps its stub.
+   The unsplit part of a bar by book (pagesbreak.css `i.pb-stk`, grey there) takes the same tint; where the books'
+   colours fill today's or the best day's bar, a 3px cap in lapis or gold still marks it. The time (jade) and books
+   (gold) charts keep their colours */
+.mst-chart.lapis { --bar: color-mix(in srgb, var(--lapis) 58%, var(--card)); }
+:root[data-theme="dark"] .mst-chart.lapis { --bar: color-mix(in srgb, var(--lapis) 55%, var(--card)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mst-chart.lapis { --bar: color-mix(in srgb, var(--lapis) 55%, var(--card)); } }
+:root .mst-chart.lapis .mst-bar:not(.zero) > i { background: var(--bar); }
+:root .mst-chart.lapis .mst-bar:is(.now, .on):not(.zero) > i { background: var(--lapis); }
+:root .mst-chart.lapis .mst-bar.best > i { background: var(--gold); }
+@media (hover: hover) { :root .mst-chart.lapis .mst-bar:not(.future):not(.zero):hover > i { background: var(--lapis); } }
+:root .mst-chart.lapis .mst-bar.now:not(.zero) > i.pb-stk:has(> s) { border-top: 3px solid var(--lapis); }
+:root .mst-chart.lapis .mst-bar.best > i.pb-stk:has(> s) { border-top: 3px solid var(--gold); }
+
+/* #3 the three tiles over the stats card: three grid columns in every language (they sized to their words). r2 #1: on
+   phones the middle one («٣٠٩ صفحة / من البداية ›», the tappable one) has more room and «خلصت» the least, so each label
+   stays on one line beside its icon («وقت القراية» about 66px, «من البداية ›» 71, «منذ البداية ›» 74, «خلصت» 40):
+   about 121/129/92px at 390 and 110/117/84 at 360 (where the tiles' padding is 6px). English keeps three equal
+   columns (its longest label is «finished»). Where even that can't hold a label (a section under 20rem: a 320px
+   phone) each tile stacks icon, number and label, one line each; only very large text still wraps a label or a
+   number with its unit, rather than cut it */
+.stat-tiles.n3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); container: n67t / inline-size; }
+@media (max-width: 520px) { :root:not([lang="en"]) .stat-tiles.n3 { grid-template-columns: minmax(0, 1.06fr) minmax(0, 1.13fr) minmax(0, .81fr); } }
+.stat-tiles.n3 .stile { min-width: 0; }
+.stat-tiles.n3 .stile > :is(b, small) { min-width: 0; }
+.stat-tiles.n3 .stile > b { white-space: normal; }
+.stat-tiles.n3 .stile > b .dur { flex-wrap: wrap; row-gap: 0; }
+.stat-tiles.n3 .stile > small { white-space: normal; overflow-wrap: break-word; }
+/* notes67 merge fix: «من البداية ›» is a flex row (pagesbreak.css); at very large text (200%) «البداية» alone fills
+   the tile, so the ‹ goes under it rather than pushing the label past the tile's edge (cut). One line as before
+   whenever both fit */
+.stat-tiles.n3 .stile.pb-open > small { flex-wrap: wrap; row-gap: 0; }
+@container n67t (max-width: 20rem) {
+  .stat-tiles.n3 .stile { grid-template-columns: minmax(0, 1fr); }
+  .stat-tiles.n3 .stile > .st-ic { grid-row: 1; grid-column: 1; margin-bottom: 2px; }
+  .stat-tiles.n3 .stile > b { grid-row: 2; grid-column: 1; }
+  .stat-tiles.n3 .stile > small { grid-row: 3; grid-column: 1; }
+}
+
+/* #4 the period's total: «٢١٥ صفحة» stays the big line; «٢٤ يوم قراية ›» goes on its own line under it (the same in
+   every language). r2 #3: that line is a small edged pill (34px, 1px edge, the lip, a lapis ‹; v-me.js `.mst-dpill`):
+   it opens a sheet and looked like plain text. The whole button (total and pill, 44px and more) stays the target and
+   presses the pill. The line keeps room for both while the 30 days' pages show, so a tapped bar's one-line readout
+   doesn't make the chart jump. r3 #1: the pill shares the number's row: the number at the start, the pill at the end,
+   centred on the number, 12px apart at least; only when both can't fit (a long total, large text) the pill drops under
+   the number (a lone item on a wrapped line goes to the start) */
+.mst-read .pb-open:has(> .mst-dpill) { display: flex; flex: 1 1 100%; min-width: 0; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.mst-read .mst-dpill { display: inline-flex; align-items: center; gap: 4px; height: 34px; padding-inline: 12px 8px; border: 1px solid var(--line); border-radius: 99px; background: var(--card); box-shadow: var(--lip); white-space: nowrap; }
+.mst-read .mst-dpill > .mst-days { margin: 0; font: 500 var(--fs-cap)/1 var(--f-ui); color: var(--ink2); }
+.mst-read .mst-dpill > .pb-go { width: 14px; height: 14px; color: var(--lapis); }
+.mst-read .pb-open:active > .mst-dpill { transform: translateY(2px); box-shadow: none; }
+.mst-read > .mst-days { flex-basis: 100%; margin-inline-start: 0; }
+.mst:has(> .mst-chart.lapis[data-per="d30"]) .mst-read { min-height: 44px; }
+
+/* #5 the stats card's switches: «صفحات | وقت» is a compact segment at the end of the title row (its buttons 34px,
+   their touch area 44px by `.seg button::after`), the period takes the full row under it */
+.mst > .sec-h { flex-wrap: nowrap; gap: 8px; }
+.mst > .sec-h h2 { min-width: 0; }
+.mst > .sec-h .seg.mst-met { flex: none; }
+.mst > .sec-h .seg.mst-met button { min-height: 34px; padding: .2em .7em; font-size: .78rem; white-space: nowrap; }
+.mst-sub .seg.mst-per { flex: 1 1 100%; }
+
+/* #6a a friend's streak pill: gold-tinted (red/pink read as danger), the flame orange */
+.pf-streak.hot { background: var(--gold-s); border-color: color-mix(in srgb, var(--gold) 60%, transparent); color: var(--gold-t); }
+.pf-streak.hot .ic { color: var(--flame); fill: var(--flame); }
+/* #6b a friend's actions: «ابعت تشجيع» full width (the main one), then «مكتبة سارة» and «رسالة خاصة» as equal
+   halves; whichever is alone on its row takes it whole */
+.pf-acts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pf-acts > [data-act="poke"] { grid-column: 1 / -1; }
+.pf-acts > .pf-dm { grid-column: auto; }
+.pf-acts > [data-go="shelf"]:last-child { grid-column: 1 / -1; }
+.pf-acts > .pf-dm > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* #7 the streak sheet: under «٢٠ يوم / أطول سلسلة», «سلسلتك دلوقتي ٩ أيام» at 15px with the orange flame */
+.bd-hero .bd-cur { display: inline-flex; align-items: center; gap: 6px; margin: 6px 0 0; font: 500 var(--fs-body)/1.4 var(--f-ui); color: var(--ink2); }
+.bd-hero .bd-cur .ic { width: 18px; height: 18px; flex: none; color: var(--flame); fill: var(--flame); }
+.bd-hero .bd-cur b { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.bd-sheet > .row-btns.foot { margin-top: 16px; }
+.bd-sheet > .row-btns.foot > .btn { width: 100%; }
+
+/* notes67 UI climb area 7 round 2 */
+/* (brief .ui-climb/notes67/ui/brief-r2-me.md; #1 the tiles' columns, #2 the tip's room and #3 the reading days' pill
+   are round 1's rules above, changed in place) */
+
+/* #4 the badge sheet's levels: the one in progress has a 1.5px lapis edge (its padding a half pixel less, so nothing
+   moves); the ones after it draw their medal and bar at 60%; the tip («❄ حماية بعد كل ٧ أيام ورا بعض») is centred.
+   r3 #6: the counts («٢٠ من ٣٠ يوم») are one fixed column at the end edge, end-aligned, so every bar has one length
+   (round 2 started each count by its bar, and they ended in three places). The column is 6.5em in Arabic: «٢٠ من ٣٦٥
+   يوم» is about 80px at 13px, past the 5.5em (72px) the brief offered; 7.5em in English («20 of 365 days»). A longer
+   count (a big goal) widens its own row rather than spill */
+.bd-tiers li.cur { border: 1.5px solid var(--lapis); padding: 9.5px; }
+.bd-tiers li.far > .badge8 { opacity: .6; }
+.bd-tiers li.far .bd-prog > .bar { opacity: .6; }
+.bd-sheet .bd-prog small { flex: 0 0 6.5em; min-width: max-content; text-align: end; }
+:root[lang="en"] .bd-sheet .bd-prog small { flex-basis: 7.5em; }
+.bd-sheet .bd-tip { justify-content: center; text-align: center; }
+
+/* #5 dark: what opens something on «أنا» (the middle tile over the stats card, the stats card's tiles with a ‹, the
+   reading days' pill) is one step brighter than the card with a crisper edge and the lip; the stats card's tiles that
+   only say are recessed (a step darker than the card), as light's beige ones are under the white ones */
+:root[data-theme="dark"] :is(.stat-tiles .stile.pb-open, .mst-n.pb-open, .mst-n.best, .mst-read .mst-dpill) { background: #202533; border-color: #4a5166; }
+:root[data-theme="dark"] :is(.stat-tiles .stile.pb-open, .mst-n.pb-open, .mst-n.best):not(:active),
+:root[data-theme="dark"] .mst-read .pb-open:not(:active) > .mst-dpill { box-shadow: 0 2px 0 #4a5166; }
+:root[data-theme="dark"] .mst-n:not(.pb-open):not(.best) { background: color-mix(in srgb, var(--bg) 55%, var(--card)); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) :is(.stat-tiles .stile.pb-open, .mst-n.pb-open, .mst-n.best, .mst-read .mst-dpill) { background: #202533; border-color: #4a5166; }
+  :root:not([data-theme="light"]) :is(.stat-tiles .stile.pb-open, .mst-n.pb-open, .mst-n.best):not(:active),
+  :root:not([data-theme="light"]) .mst-read .pb-open:not(:active) > .mst-dpill { box-shadow: 0 2px 0 #4a5166; }
+  :root:not([data-theme="light"]) .mst-n:not(.pb-open):not(.best) { background: color-mix(in srgb, var(--bg) 55%, var(--card)); }
+}
+
+/* notes67 UI climb area 7 round 3 */
+/* (brief .ui-climb/notes67/ui/brief-r3-me.md; #1's row and #6's count column are round 1's and round 2's rules above,
+   changed in place) */
+
+/* #1 the stats card's gaps: period segment → the number's row 12px, that row → the chart 12px (to the eye: the row is
+   44px for the finger, the number and the 34px pill sit about 4px inside it) */
+.mst .mst-sub { margin-bottom: 8px; }
+.mst .mst-read { margin: 0 0 9px; }
+
+/* #2 «الأوسمة» (n68: under the stats card, v-circle.js order 21; notes67 had it right under the head card) as one sliding row of the same tiles (v-me.js): the earned tiles, then
+   «الجاية» and its tiles, then «اعرض الباقي ١٢» as the row's last tile; the row runs to the card's edges (its 18px
+   padding) so the next tile peeks there. Every tile in the row has one width and one height.
+   r4 #2: a compact strip, the whole card about 192px (it was 220–440px and pushed the chart under the fold): the head
+   row 44px («الأوسمة» at the start, «١٩ من ٩٧» at the end) right over the tiles; no «اتفتحت» line (read out only,
+   `.vh`); «الجاية» a small label inside the row between the two groups (a hairline above and under it, like a
+   divider), so it takes no line of its own; tiles 96 × 120px: the medal 48px, the name in a fixed two-line area
+   (centred), the level word or the count pinned to the tile's foot, so every one sits on one line across tiles */
+.profile > .badge-collection { margin-bottom: 12px; padding: 4px 18px 12px; }
+.badge-collection > .sec-h { min-height: 44px; margin-bottom: 4px; flex-wrap: nowrap; }
+.badge-collection > .sec-h h2 { min-width: 0; }
+.badge-collection > .sec-h .cnt { flex: none; }
+.badge-collection .bdg-slide { display: grid; grid-auto-flow: column; grid-template-rows: auto; grid-auto-columns: max-content; column-gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin-inline: -18px; padding: 0 18px 4px; scroll-padding-inline: 18px; }
+.badge-collection .bdg-slide::-webkit-scrollbar { display: none; }
+.badge-collection .bdg-grp { display: contents; }
+.badge-collection .bdg-slide .bdg-label:not(.vh) { grid-row: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; margin: 0; padding-inline: 2px; font: 600 12px/1.2 var(--f-ui); color: var(--ink3); white-space: nowrap; }
+.badge-collection .bdg-slide .bdg-label:not(.vh)::before, .badge-collection .bdg-slide .bdg-label:not(.vh)::after { content: ""; flex: 1; width: 1px; background: var(--line); }
+.badge-collection .bdg-slide > .bdg-grp > .badges, .badge-collection .bdg-slide > .bdg-rest { grid-row: 1; display: flex; align-items: stretch; gap: 8px; }
+.badge-collection .bdg-slide .bdg { flex: none; width: 96px; height: 120px; justify-content: flex-start; gap: 4px; padding: 6px; }
+.badge-collection .bdg-slide .bdg .badge8 { --sz: 48px; }
+.badge-collection .bdg-slide .bdg > b { display: flex; align-items: center; justify-content: center; width: 100%; height: 2.6em; overflow: hidden; font-size: var(--fs-cap); line-height: 1.3; }
+.badge-collection .bdg-slide .bdg > small { margin-top: auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 16px; }
+.badge-collection .bdg-slide > .bdg-more { grid-row: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 96px; height: 120px; min-height: 44px; padding: 8px 6px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card); box-shadow: var(--lip); color: var(--lapis); font: 600 var(--fs-cap)/1.35 var(--f-ui); text-align: center; cursor: pointer; }
+.badge-collection .bdg-slide > .bdg-more:active { transform: translateY(2px); box-shadow: none; }
+.badge-collection .bdg-slide > .bdg-more .ic { width: 16px; height: 16px; }
+/* the character in the head card from 56px to 72px (its level star with it) */
+.pf-hero:is(.pf-mine, .pf-friend) .pf-av .av.av-xl { width: 72px; height: 72px; font-size: 30px; }
+.pf-hero:is(.pf-mine, .pf-friend) .pf-av .lvl-big { --sz: 30px; bottom: -6px; inset-inline-end: -9px; }
+
+/* #5 the people row: when every tile fits (five members on a phone) they spread across the whole row; from six on
+   they overflow, where space-between acts as the start (the row slides and the next tile peeks, as before) */
+@media (max-width: 520px) { .shelfpage .owners.faces:has(> .owner:nth-child(5)) { justify-content: space-between; } }
+
+/* #6 a locked medal on the badge sheet takes its level's colour, desaturated, instead of one grey (an earned one stays
+   in full colour); in dark it is mixed into the card so it stays quiet */
+.bd-sheet .badge8:not(.got).tier1 { --lk: #d2b8a0; }
+.bd-sheet .badge8:not(.got).tier2 { --lk: #b9bcc4; }
+.bd-sheet .badge8:not(.got).tier3 { --lk: #d9c79a; }
+.bd-sheet .badge8:not(.got).tier4 { --lk: #b7d6de; }
+.bd-sheet .badge8:not(.got)::before { background: var(--lk); }
+:root[data-theme="dark"] .bd-sheet .badge8:not(.got)::before { background: color-mix(in srgb, var(--lk) 42%, var(--card)); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .bd-sheet .badge8:not(.got)::before { background: color-mix(in srgb, var(--lk) 42%, var(--card)); } }
+
+/* #7 where I am: on «أنا» and the screens under it (the notebook; the badge sheet opens over «أنا») the top bar's
+   mark and name sit in a lapis-tinted capsule. Leave room for the whole progress ring. */
+.hud-who.on { position: relative; isolation: isolate; gap: 6px; padding-block: 4px; padding-inline: 4px 8px; }
+.hud-row:has(> .hud-who.on) { gap: 8px; }
+.hud-who.on::before { content: ""; position: absolute; z-index: -1; inset: 0; border: 1px solid var(--lapis); border-radius: 99px; background: var(--lapis-s); }
+
+/* #8 the notebook card on «أنا»: the marks stay in the page's direction around the words (<bdi>, notebook.js); the words
+   alone shorten with «…» at their own end, so the closing mark always shows */
+.qn-e-t q { display: flex; min-width: 0; overflow: hidden; }
+.qn-e-t q::before, .qn-e-t q::after { flex: none; }
+.qn-e-t q > bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* notes67 UI climb area 7 round 4 */
+/* (brief .ui-climb/notes67/ui/brief-r4-me.md; #2's strip and #3's capsule padding are round 3's rules above, changed in
+   place) */
+
+/* #1 my level's title («Finest companion») wraps to two lines beside the rank pill before it ever shortens with «…»;
+   where even two lines can't hold it (v-me.js `fitRank` adds `rk-down`) the pill moves to the end of the XP line
+   («146 XP to level 8  🏆 Rank 1»): the copy there shows and the one in the title row goes. The character stays 72px.
+   The same in Arabic and فصحى */
+.pf-mine .pf-title b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: break-word; }
+.pf-mine .pf-title > .pf-rank { flex: none; }
+.pf-xpl { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+.pf-xpl > small { min-width: 0; }
+.pf-xpl > .pf-rank { display: none; }
+.pf-mine.rk-down .pf-title > .pf-rank { display: none; }
+.pf-mine.rk-down .pf-xpl > .pf-rank { display: inline-flex; }
+
+/* #3 the top bar's pill: 12px at its two outer sides, 8px each side of the hairline between streak and level (it was
+   11px on all four); when the name can't keep its ~7 letters, «أيام» goes (`nounit`). n68: the level is its star and
+   number only, so there is no `tight` step any more */
+.hud-stats > .hchip.flame { padding-inline: 12px 8px; }
+.hud-stats > .hchip.lvl { padding-inline: 8px 12px; }
+#hud.nounit .hchip.flame > span { display: none; }
+@media (max-width: 380px) { .hud-stats > .hchip.flame { padding-inline: 10px 7px; } .hud-stats > .hchip.lvl { padding-inline: 7px 10px; } }
+
+/* #4 a friend's header: the title («دودة كتب»), the rank pill and the streak pill on one row; the two pills are one
+   group (v-circle.js `.pf-pills`) that wraps under the title together only when the row can't hold them, so the cheer
+   rises by the streak's old row (~28px) */
+.pf-friend .pf-title { gap: 4px 6px; }
+.pf-friend .pf-pills { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
+.pf-friend .pf-pills > :is(.pf-rank, .pf-streak) { padding-inline: 8px; }
+
+/* #5 the badge sheet's locked medals: the glyph in its level's dark text shade (the level pill's ink: the level's colour
+   mixed into the ink), muted into the medal's tint at the same strength, instead of white that vanished on the pale
+   gold and diamond ones; in dark the same mix comes out light on the dark medal */
+.bd-sheet .badge8:not(.got).tier1 { --tc: #c4823f; }
+.bd-sheet .badge8:not(.got).tier2 { --tc: #8a93a8; }
+.bd-sheet .badge8:not(.got).tier3 { --tc: var(--gold); }
+.bd-sheet .badge8:not(.got).tier4 { --tc: #1f9fc4; }
+.bd-sheet .badge8:not(.got) { color: color-mix(in srgb, color-mix(in srgb, var(--tc) 55%, var(--ink)) 80%, var(--lk)); }
+:root[data-theme="dark"] .bd-sheet .badge8:not(.got) { color: color-mix(in srgb, color-mix(in srgb, var(--tc) 55%, var(--ink)) 80%, color-mix(in srgb, var(--lk) 42%, var(--card))); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .bd-sheet .badge8:not(.got) { color: color-mix(in srgb, color-mix(in srgb, var(--tc) 55%, var(--ink)) 80%, color-mix(in srgb, var(--lk) 42%, var(--card))); } }
+/* r4 fix (judges a4: Astra, Opus): a two-line medal name filled its 2.6em box exactly, so a deep tail (the ع of «ما تقطع») was cut by the box's overflow; 4px more room under the second line */
+.badge-collection .bdg-slide .bdg > b { height: calc(2.6em + 4px); padding-bottom: 2px; box-sizing: border-box; }
+/* r4 fix 2 (judges a4: Fable, Opus): the tier word's ي lost its dots under a 16px line with overflow hidden; give the line room under its letters */
+.badge-collection .bdg-slide .bdg > small { line-height: 20px; padding-bottom: 2px; }
+
+/* n68 أفكار ٤٢: my stars inside a shelf book's status pill («✓ قريته ★★★★★»), tapped right there (v-shelf.js
+   shelfDetail). Each star is 24px wide on the pill's 28px, with a 44px-tall touch area; an unrated star is the light
+   track with an edge, as in the form; a friend's stars only show */
+.sd-sheet .sh-head > b:has(.sd-st.has-st) { overflow: visible; max-height: none; }
+.sd-sheet .sd-st.has-st { gap: 6px; padding-inline-end: 6px; }
+.sd-sheet .sd-st .stars { flex: none; font-size: 15px; gap: 1px; }
+.sd-sheet .sd-st .stars.edit { gap: 0; margin: 0; font-size: 18px; }
+.sd-sheet .sd-st .stars.edit button { position: relative; width: 24px; height: 28px; padding: 0; color: var(--bg2); -webkit-text-stroke: 1px color-mix(in srgb, var(--ink3) 75%, transparent); }
+.sd-sheet .sd-st .stars.edit button.on { color: var(--gold); -webkit-text-stroke: 1px var(--gold-d); }
+.sd-sheet .sd-st .stars.edit button::after { content: ""; position: absolute; inset: -8px 0; }
+.sd-sheet .sd-st .stars.edit button:active { transform: scale(1.2); }
+
+/* n68 أفكار ٤٤: a notebook card's «شارك» and «افتح الصفحة» (notebook.js `cardActs`): quiet edged pills with the lip in
+   one row under the words (the card's open area keeps a little less room under them), 34px to the eye, 44px to the
+   finger; they wrap whole if the words are long */
+.qn:has(> .qn-acts) > .qn-main { padding-bottom: 6px; }
+.qn > .qn-more + .qn-acts { margin-top: -6px; }
+.qn > .qn-acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 14px 12px; }
+.qn-acts .qn-act { position: relative; min-height: 34px; padding: 0 12px; gap: 6px; border-width: 1px; background: var(--card); color: var(--ink2); font: 600 var(--fs-cap)/1 var(--f-ui); box-shadow: var(--lip); }
+.qn-acts .qn-act::after { content: ""; position: absolute; inset: -5px -2px; }
+.qn-acts .qn-act .ic { width: 15px; height: 15px; flex: none; color: var(--ink3); }
+.qn-acts .qn-act:active { transform: translateY(1px); box-shadow: none; }
+@media (hover: hover) { .qn-acts .qn-act:hover { background: var(--card2); } }
+
+/* n68 أفكار ٤٠: «مكتبتي»'s first-time tip «دي كتبك إنت…» is a tip card in the page under the title (v-shelf.js
+   `shelfTip`), in the look of the app's other tips (Today's and «كتبنا»'s: the lapis tint, a 1px lapis edge, ink words),
+   so it covers nothing; no pointer, it sits on the page it is about */
+.shelfpage > .shelf-tip { --tip-edge: color-mix(in srgb, var(--lapis) 60%, var(--lapis-s)); display: flex; align-items: center; gap: 8px; margin: -2px 0 12px; padding: 9px 14px; border-radius: 14px; background: var(--lapis-s); border: 1px solid var(--tip-edge); color: var(--ink); font: 700 var(--fs-sm)/1.4 var(--f-ui); }
+.shelfpage > .shelf-tip .ic { width: 18px; height: 18px; flex: none; color: var(--lapis); }
+
+/* n68 أفكار ٤٢ (2): on a phone, a circle book's head has «صفحة الكتاب» beside the pill too; with my stars in the pill
+   there is no room for its words, so it is the edged 44px pill with the book icon alone (its name stays its label) */
+@media (max-width: 560px) {
+  .sd-sheet .sh-head:has(.sd-st.has-st) > .sd-page { width: 44px; padding: 0; justify-content: center; }
+  .sd-sheet .sh-head:has(.sd-st.has-st) > .sd-page .sd-page-w { display: none; }
+}

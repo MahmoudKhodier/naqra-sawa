@@ -1,0 +1,17 @@
+/* notes63 B14: reviews in the notebook and the news, a friend's shelf, «قريناه سوا», exporting my shelf. */
+
+/* B14-1: my stars and words on a book's page of the notebook: one edged row with the lip under its head */
+.qn-rev { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0 0 12px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card2); box-shadow: var(--lip); text-align: start; color: var(--ink2); }
+.qn-rev:active { transform: translateY(1px); box-shadow: none; }
+.qn-rev .stars { flex: none; font-size: 14px; }
+.qn-rev .qn-rev-t { flex: 1; min-width: 0; font-size: var(--fs-sm); line-height: 1.6; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* B14-2: a rating's tile in the news (B6-5's `.ev-rev`); a locked one (a review past my reach) says so with a lock */
+.ev .lib-rev.locked { color: var(--ink3); }
+.ev .lib-rev.locked .ic { flex: none; width: 16px; height: 16px; }
+.ev .lib-rev + .lib-rev { margin-top: 4px; }
+/* council b1214: tiles that open nothing (a book read alone, a review past my reach on the book page) have no lip */
+.ev span.ev-rev, .bpr-row.locked .bpr-open { box-shadow: none; }
+.ev span.ev-rev:active, .bpr-row.locked .bpr-open:active { transform: none; }
+.bpr-row.locked .bpr-t { color: var(--ink3); }
+.bpr-row.locked .bpr-t .ic { width: 14px; height: 14px; vertical-align: -2px; }

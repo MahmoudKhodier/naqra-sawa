@@ -1,0 +1,225 @@
+/* The heading and stats entry always share a row. Wrap the two controls as
+   equal groups only when the type really needs it. */
+.mem-compact > header { margin-bottom:10px; gap:6px; }
+.mem-compact .wk-open { min-height:36px; padding:0 10px; color:var(--lapis); gap:6px; }
+.wk-open .ic { width:16px; height:16px; }
+.lb-filters { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:18px; }
+.lb-filters .seg { flex:1.55 1 9em; min-width:0; padding-inline:2px; }
+.lb-filters .seg.lb-by { flex:1 1 7em; min-width:max-content; }
+.lb-filters .seg button { flex:auto; min-width:44px; font-size:var(--fs-sm); padding:4px 2px; min-height:34px; line-height:1.35; }
+.mem-compact .pd-base .role-tag { border-radius:10px; padding:0 4px; font-size:11px; max-width:100%; }
+.week-recap .sh-head { flex-wrap:wrap; gap:9px 12px; padding:18px 0 8px; }
+/* stats-r3-10: the sheet's name under the handle (the sheet also opens by itself on Fridays). stats-r4-3: a title, not a
+   caption: 14px 600, about 10px from the handle and 12px from the weeks */
+.wk-name { flex:1 0 100%; text-align:center; font:600 var(--fs-sm)/20px var(--f-ui); color:var(--ink2); }
+/* stats-r1-3: older | the week | newer are one edged object with one lip, the same place and size in every state: the
+   list open keeps its arrows (dimmed), «كل الأسابيع» has «الأسبوع ده» as its end segment; × stands apart from it */
+.wk-pick { flex:1; min-width:0; display:grid; grid-template-columns:44px minmax(0,1fr) 44px; min-height:48px; border:1px solid var(--line); border-radius:15px; background:var(--card); box-shadow:var(--lip); }
+.wk-pick.wk-all { grid-template-columns:minmax(0,1fr) auto; }
+.wk-pick > button { min-height:46px; }
+.wk-pick > button + button { border-inline-start:1px solid var(--line); }
+.wk-pick > :first-child { border-start-start-radius:14px; border-end-start-radius:14px; }
+.wk-pick > :last-child { border-start-end-radius:14px; border-end-end-radius:14px; }
+.wk-pick > button:enabled:active { background:color-mix(in srgb,var(--ink) 7%,transparent); }
+.wk-seg { display:grid; place-items:center; color:var(--ink); }
+.wk-seg .ic { width:20px; height:20px; }
+.wk-seg:disabled .ic { opacity:.25; }
+.wk-pick:has(.wk-period[aria-expanded=true]) { box-shadow:none; } /* stats-r2-8: the list open: the arrows are off, flat and faint */
+/* stats-r2-1: in «كل الأسابيع» the title is tinted, as what is open now; «الأسبوع ده» is the way back: ink, only as
+   wide as its words (both were bold blue on white, a switch with nothing chosen). stats-r3-5: its chevron after the
+   words, as on everything here that goes somewhere (before them it read as a breadcrumb) */
+.wk-seg.wk-now { display:inline-flex; align-items:center; justify-content:center; gap:4px; padding-inline:14px 10px; font:500 var(--fs-sm)/1.3 var(--f-ui); white-space:nowrap; }
+.wk-seg.wk-now .ic { width:16px; height:16px; }
+.wk-seg.wk-now:disabled { color:var(--ink3); }
+@media (orientation:landscape) and (max-height:500px) { .week-recap .sh-head { padding-bottom:8px; flex-wrap:nowrap; padding-top:4px; } .wk-name { flex:none; } } /* its lip touched the tiles; the name at the row's start: height is short here */
+.wk-period { display:grid; place-items:center; min-width:0; padding:3px 4px; color:var(--lapis); }
+.wk-all .wk-period { background:var(--lapis-s); }
+.wk-period[aria-expanded=true] { box-shadow:inset 0 -2px var(--lapis); } /* stats-r4-7: the list open: the caret turned and a line under it; the tint only says «chosen» */
+.wk-period > span { display:grid; justify-items:center; min-width:0; text-align:center; font:700 .9rem/1.3 var(--f-ui); }
+.wk-period b { display:inline-flex; align-items:center; gap:4px; }
+.wk-period small { white-space:nowrap; }
+.wk-period small,.wk-list small { font:500 .76rem/1.4 var(--f-ui); color:var(--ink2); }
+.wk-period .ic,.wk-list .ic,.wk-graph .ic { width:16px; height:16px; flex:none; }
+.wk-period[aria-expanded=true] .ic { transform:rotate(180deg); }
+:dir(ltr) .wk-prev { transform:scaleX(-1); }
+/* stats-r1-8: the note about whose pages these are sits right under the readers it explains */
+.wk-scope { text-align:start; margin:-6px 0 4px; font-size:var(--fs-cap); }
+.wk-facts,.wk-graph,.wk-list,.wk-scope { grid-column:1/-1; width:100%; min-width:0; }
+.wk-caption,.wk-axis,.wk-best,.wk-facts { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.wk-facts { gap:0; color:var(--ink2); font-size:var(--fs-sm); border:1px solid var(--line); border-radius:14px; background:var(--card); }
+.wk-facts > span { flex:1 1 auto; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:0 6px; padding:9px 8px; }
+.wk-facts > span + span { border-inline-start:1px solid var(--line); }
+.wk-facts .ic { width:16px; height:16px; color:var(--lapis); }
+.wk-facts b { color:var(--ink); }
+/* stats-r2-11: the books we finished: a gold row with an edge and no lip (it doesn't open), as the facts' strip */
+.wk-done { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; margin:0; padding:9px 12px; border:1px solid color-mix(in srgb,var(--gold) 40%,var(--line)); border-radius:14px; background:var(--gold-s); color:var(--gold-t); font:600 var(--fs-sm)/1.5 var(--f-ui); text-align:start; }
+.wk-done .ic { width:18px; height:18px; }
+.wk-graph { border:1px solid var(--line); background:var(--card); border-radius:18px; padding:12px; }
+.wk-caption { flex-wrap:wrap; font-size:var(--fs-sm); text-align:start; } /* stats-r4-6: at the start, as every heading here */
+.wk-caption b { flex:1 1 auto; }
+.wk-steps { display:flex; gap:8px; margin-inline-start:auto; }
+.wk-caption .btn { padding:4px 9px; }
+/* stats-r1-7: a value above each bar (gold on the best); past 9 weeks there is room for the best one's only */
+/* stats-r4-6: 80px for the highest week and 23px over it for its value; three lines (0, half, top), never through a value
+   (v-together.js `labelAt`); flat bars */
+.wk-bars { --rule:linear-gradient(var(--line),var(--line)); display:flex; box-sizing:border-box; height:104px; padding-top:23px; align-items:stretch; margin-top:4px; border-bottom:1px solid var(--line); background:var(--rule) 0 0/100% 1px no-repeat content-box,var(--rule) 0 50%/100% 1px no-repeat content-box; }
+.wk-bars button { position:relative; flex:1; min-width:0; padding:0; display:flex; align-items:flex-end; justify-content:center; }
+.wk-bars small { position:absolute; bottom:var(--at); left:50%; transform:translateX(-50%); font:700 12px/14px var(--f-ui); font-variant-numeric:tabular-nums; color:var(--ink2); white-space:nowrap; }
+.wk-bars .empty small { color:var(--ink3); }
+.wk-bars:has(> :nth-child(10)) > :nth-child(-n+2) > small { left:auto; inset-inline-start:0; transform:none; } /* thin bars: a value at an end stays in the card */
+.wk-bars:has(> :nth-child(10)) > :nth-last-child(-n+2) > small { left:auto; inset-inline-end:0; transform:none; }
+.wk-bars .peak small { color:var(--gold-t); }
+.wk-bars i { height:max(4px,var(--height)); width:min(75%,34px); border-radius:6px 6px 1px 1px; background:var(--wk-bar); }
+.wk-bars .empty i { height:1px; border-radius:0; background:var(--ink3); }
+.wk-list [data-week=all] { color:var(--lapis); }
+.wk-list [data-week=all] small { margin-inline-start:auto; font-size:var(--fs-cap); }
+.wk-list [data-week] { scroll-margin-block:10px; }
+/* stats-r1-4: the door to «كل الأسابيع» is an edged pill, with the name and icon the week list gives it. stats-r2-9: a
+   neutral edge and ink words (only its icons are blue). stats-r4-2: at the end of the members' heading row (under the
+   heading, at the end, when the two don't fit): 36px to the eye (the ::before), 44px to the finger; 16px from the tiles */
+.cr-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; width:100%; min-height:20px; margin-block:4px -8px; text-align:start; }
+.wk-overview { position:relative; isolation:isolate; display:inline-flex; align-items:center; gap:7px; min-height:44px; margin-block:-4px; margin-inline-start:auto; padding:0 13px; color:var(--ink); font:500 var(--fs-sm)/1.4 var(--f-ui); }
+.wk-overview::before { content:""; position:absolute; z-index:-1; inset:4px 0; border:1px solid var(--line); border-radius:99px; background:var(--card); box-shadow:var(--lip); }
+.wk-overview:active { transform:translateY(2px); }
+.wk-overview:active::before { box-shadow:none; }
+@media (orientation:landscape) and (max-height:500px) { .cr-head { margin-block:4px 0; } }
+.wk-overview .ic { width:18px; height:18px; color:var(--lapis); }
+.wk-overview .ic:last-child { width:14px; height:14px; }
+.wk-bars .peak i { background:var(--gold); }
+.wk-bars button[aria-pressed=true] { background:color-mix(in srgb,var(--lapis) 11%,transparent); box-shadow:0 2px var(--lapis); }
+.wk-axis { font-size:var(--fs-cap); color:var(--ink2); margin-top:6px; }
+.wk-axis.each { align-items:flex-start; gap:0; }
+.wk-axis.each span { flex:1; min-width:0; display:grid; justify-items:center; line-height:1.35; }
+.wk-axis.each b { font-weight:500; }
+.wk-axis.each small { font-size:12px; white-space:nowrap; }
+.wk-best { padding-top:9px; font-size:var(--fs-sm); text-align:start; }
+.wk-best .ic { color:var(--gold); }
+.wk-best .nw { white-space:nowrap; }
+.wk-best .wk-sp { word-spacing:3px; } /* stats-r3-8: the space after «:» was too thin to see */
+.wk-best b { margin-inline-start:auto; white-space:nowrap; }
+.wk-list { display:grid; gap:7px; }
+.wk-list button { display:flex; align-items:center; gap:8px; min-height:52px; text-align:start; padding:8px 12px; font-weight:600; font-size:var(--fs-sm); color:var(--ink); border:1px solid var(--line); background:var(--card); border-radius:14px; box-shadow:var(--lip); }
+.wk-list button[aria-pressed=true] { border-color:var(--lapis); background:color-mix(in srgb,var(--lapis) 7%,var(--card)); }
+.wk-list span { display:grid; }
+.wk-list strong { margin-inline-start:auto; font-weight:700; white-space:nowrap; }
+.wk-list [aria-pressed=true] strong { color:var(--lapis); } /* stats-r3-3: blue only for the chosen week (and «كل الأسابيع») */
+.wk-list strong .ic { margin-inline-end:6px; color:var(--gold); vertical-align:-4px; }
+.wk-list .wk-on { color:var(--lapis); stroke-width:2.6; } /* stats-r3-6: the week shown now: ✓ where the others have ‹ */
+.wk-list strong.none { color:var(--ink3); font-weight:500; }
+/* stats-r1-1: the best note and the open questions take the sheet's width, as the rows do (centred in the column, the
+   questions were only as wide as their buttons: 236 of 328px) */
+.circle-recap > :is(.recap-best,.cr-open) { width:100%; max-width:none; }
+/* stats-r1-2: a question's buttons are 44px here (the shared card draws them 40px with a transparent 44px area): the
+   card has the sheet's width now, so they fit with 8px between them */
+.week-recap .cr-open .ncard .nc-acts .pill:not(#_) { min-height:44px; }
+.week-recap .cr-open .ncard .nc-acts .nc-end .pill.icon:not(#_) { width:44px; height:44px; min-height:44px; }
+.week-recap .cr-open .ncard .nc-acts .pill:not(#_)::after { inset:0; }
+@media (min-width:341px) { .week-recap .cr-open .ncard footer.nc-acts:not(#_), .week-recap .cr-open .ncard footer.nc-acts .nc-end:not(#_) { column-gap:8px; } }
+/* stats-r2-10: the best note's count is the question's reaction pill (blue when I reacted too). stats-r3-9: as tall and
+   with its lip too: a tap opens the note, where the reactions are. An open question asks for a reply, so that is the
+   blue-tinted one, with its word */
+.week-recap .recap-best .rx-sum { justify-content:center; min-width:56px; min-height:44px; padding-inline:12px; border:1px solid color-mix(in srgb,var(--ink) 14%,var(--line)); border-radius:99px; background:var(--card2); box-shadow:var(--lip); color:var(--ink); }
+.week-recap .recap-best .ncard.compact:active .rx-sum { transform:translateY(2px); box-shadow:none; }
+.week-recap .recap-best .rx-sum.on { background:color-mix(in srgb,var(--lapis) 12%,var(--card)); border-color:color-mix(in srgb,var(--lapis) 35%,var(--line)); color:var(--lapis); }
+.week-recap .cr-open .ncard .nc-acts .pill.nc-reply:not(#_) { background:var(--lapis-s); border-color:color-mix(in srgb,var(--lapis) 35%,var(--line)); color:var(--lapis); font-weight:700; }
+/* stats-r1-6: once the sheet scrolls, its header has the foot's 1px edge from side to side and a short fade under it
+   (rows were cut in mid-air); `.scrolled` is set in v-together.js */
+.week-recap .sh-head::after { content:""; position:absolute; top:100%; left:calc(-1 * var(--gut-l)); right:calc(-1 * var(--gut-r)); height:9px; background:linear-gradient(var(--line) 0 1px,var(--card) 1px,color-mix(in srgb,var(--card) 0%,transparent)); opacity:0; transition:opacity .15s; pointer-events:none; }
+.week-recap .sh-head.scrolled::after { opacity:1; }
+.bh-mine.btn { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) auto; gap:0; align-items:center; width:100%; padding:7px 5px; }
+.bh-mine span { display:grid; gap:2px; justify-items:center; color:var(--ink2); font-size:var(--fs-cap); line-height:1.4; }
+.bh-mine span+span { border-inline-start:1px solid var(--line); }
+.bh-mine bdi { display:flex; align-items:center; gap:4px; }
+.bh-mine bdi :is(.ic,svg),.bh-mine>.ic { width:16px; height:16px; }
+.bh-mine small { grid-column:1/-1; color:var(--ink2); padding-top:5px; }
+.bh-list p { margin-block:12px; }
+.bh-mine bdi, .bh-list bdi { font-size:1rem; font-weight:800; color:var(--lapis); }
+.bh-list > div { display:flex; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); gap:10px; }
+.bh-list small { margin-inline-start:auto; color:var(--ink2); }
+.bh-list svg,.ar-party .ar-n svg { width:1.1em; height:1.1em; }
+/* «سنتي في القراية» on «أنا»: an edged row with the lip like the album's entry, lapis where the album is gold; the
+   story's sunrise with my character in it at its start, a gold «play» at its end */
+.hrow.year-story { min-height:72px; gap:12px; padding:8px 10px; margin-block:0 12px; background:linear-gradient(108deg,var(--card),var(--lapis-s)); border-color:color-mix(in srgb,var(--lapis) 40%,var(--line)); box-shadow:0 2px color-mix(in srgb,var(--lapis) 40%,var(--line)); }
+.hrow-w > .hrow.year-story { margin-block:0; } /* on Today (V.doneRow) */
+@media (max-width:359px) { .hrow-w > .year-story { gap:8px; } .hrow-w > .year-story .ys-ic { width:44px; height:44px; } .hrow-w > .year-story .ys-ic .mascot { width:34px; height:34px; font-size:29px; } .hrow-w > .year-story .ys-go { width:32px; height:32px; } .hrow-w > .year-story .ys-t b { font-size:14px; } }
+.hrow.year-story:active { transform:translateY(2px); box-shadow:none; }
+.year-story .ys-ic { position:relative; isolation:isolate; overflow:hidden; flex:none; display:grid; place-items:center; width:54px; height:54px; border-radius:15px; border:2px solid var(--gold); background:linear-gradient(var(--s1),var(--s2)); }
+.year-story .ys-ic:before { content:""; position:absolute; z-index:-1; inset:-40%; background:repeating-conic-gradient(#fff 0 11deg,transparent 11deg 22.5deg); opacity:.6; }
+.year-story .ys-ic .mascot { width:42px; height:42px; font-size:36px; line-height:1.1; }
+/* two years or more: the row, then a quiet pill to all of them */
+.year-row { display:grid; justify-items:center; margin-bottom:12px; }
+.year-row .year-story { margin-bottom:8px; }
+.year-all { min-height:36px; }
+.year-story .ys-t { flex:1; min-width:0; }
+.year-story .ys-t b { display:block; }
+.year-story .ys-t small { display:block; color:var(--ink2); font-size:13px; }
+.ys-go { flex:none; display:grid; place-items:center; width:38px; height:38px; border-radius:50%; color:var(--gold-ink); background:var(--gold); box-shadow:0 2px 0 var(--gold-d); }
+.ys-go .ic { width:18px; height:18px; fill:currentColor; margin-left:2px; }
+.yr-tile .ys-go { width:32px; height:32px; }
+#reading-sync { position:fixed; bottom:calc(76px + env(safe-area-inset-bottom)); inset-inline:0; margin-inline:auto; width:max-content; max-width:94vw; pointer-events:none; z-index:90; color:var(--ink2); background:var(--card); border:1px solid var(--line); font:600 13px/1.6 var(--f-ui); border-radius:14px; padding:4px 10px; box-shadow:0 2px 3px #04234215; }
+body:has(.rd, .sheet, .w26) #reading-sync { display:none; }
+.boat-signal:not(:empty) { pointer-events:none; position:relative; grid-area:1 / 2; margin-inline-start:6px; display:flex; align-items:center; gap:5px; max-width:132px; padding:0 9px 0 5px; height:23px; background:#092740ed; color:#fff; border-radius:999px; border:1px solid #ffffff91; box-shadow:0 2px 4px #00183045; font:700 12px/1.4 var(--f-ui); white-space:nowrap; }
+.boat-signal > span:last-child { overflow:hidden; text-overflow:ellipsis; }
+.boat-scene.sig-tight .boat-signal { visibility:hidden; } /* keeps its room: hiding it must not move the row and measure again */
+.boat-signal:not(.passing) .sig-star { font-size:14px; line-height:1; }
+/* in the scene's status row, after its count (n75 review: centred over the scene it covered «٠ من ٨», at an end it
+   covered the vehicle); the row already keeps clear of the vehicle (`.departing`) */
+.boat-scene.departing .boat-signal:not(:empty) { grid-area:1 / 1; margin-inline:0 6px; }
+.boat-scene.departing .boat-status:has(.boat-signal:not(:empty)) > b { grid-area:1 / 2; }
+.sig-star { color:#70f4c7; font-size:13px; }
+/* n76: the chip a moment over the page while the bars are away (exp-boat.js `blink`) */
+.boat-flash { position:absolute; z-index:30; inset-inline:0; top:calc(env(safe-area-inset-top, 0px) + 10px); display:flex; justify-content:center; pointer-events:none; opacity:0; transform:translateY(-8px); transition:opacity .25s, transform .25s; }
+.boat-flash.on { opacity:1; transform:none; }
+.boat-flash .boat-signal { grid-area:auto; margin:0; max-width:220px; height:28px; padding-inline:6px 12px; font-size:13px; }
+.rd:not(.ui-off) .boat-flash { display:none; }
+.boat-signal.passing { background:linear-gradient(110deg,#ffe18d,#fff4c8 52%,#ffd36f); border-color:#fff2bc; color:#5a3313; }
+.passing .sig-star { color:#a25309; font-size:17px; }
+@media (prefers-reduced-motion:no-preference) {
+ .boat-signal.passing:not(.still) { animation:pass-friend 2.55s cubic-bezier(.2,.75,.18,1) both; }
+ .passing:not(.still) .sig-star { animation:pass-star .76s .16s both; }
+ .passing:not(.still) .sig-tail i { width:5px; height:5px; background:#ffe48d; box-shadow:0 0 5px #ffdd6b; position:absolute; top:45%; inset-inline-start:0; transform:rotate(45deg); animation:pass-light .9s .2s ease-out both; }
+ .passing .sig-tail i:nth-child(2) { top:12%; animation-delay:.29s; }
+ .passing .sig-tail i:nth-child(3) { top:75%; animation-delay:.39s; }
+}
+@keyframes pass-friend { 0% { opacity:0; transform:translate(-40px,6px) scale(.75); } 15% { opacity:1; transform:translate(4px,0) scale(1.05); } 25%,85% { opacity:1; transform:none; } 100% { opacity:0; transform:translate(10px,-6px) scale(.94); } }
+@keyframes pass-star { from { transform:rotate(-150deg) scale(.1); } 65% { transform:rotate(18deg) scale(1.4); } to { transform:none; } }
+@keyframes pass-light { from { opacity:0; } 25% { opacity:1; } to { opacity:0; transform:translateX(30px) rotate(220deg) scale(.3); } }
+
+/* Google's sign-in button, in Google's own look: white with a grey edge, its four-colour «G», dark text (dark: #131314) */
+.g-btn { display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:44px; padding:0 18px; border-radius:22px;
+  background:#fff; color:#1f1f1f; border:1px solid #747775; font:600 var(--fs-body, 15px)/1.4 var(--f-ui); cursor:pointer; box-shadow:0 2px 0 #74777533; }
+.g-btn.full { display:flex; width:100%; }
+.g-btn.sm { min-height:38px; padding:0 14px; gap:8px; font-size:var(--fs-sm, 14px); position:relative; }
+.g-btn.sm::after { content:""; position:absolute; inset:-4px 0; }
+.g-btn:active { transform:translateY(1px); box-shadow:none; }
+.g-btn:disabled { opacity:.6; }
+.g-btn .g-mark { width:20px; height:20px; flex:none; }
+.g-tile { display:grid !important; place-items:center; width:32px; height:32px; border-radius:10px; background:#fff; border:1px solid var(--line); flex:none; }
+.g-tile .g-mark { width:18px; height:18px; }
+:root[data-theme=dark] .g-btn { background:#131314; color:#e3e3e3; border-color:#8e918f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) .g-btn { background:#131314; color:#e3e3e3; border-color:#8e918f; } }
+.google-login { margin-block-start:12px; }
+.g-hint { margin:12px 0; }
+.g-hint .hrow { min-height:60px; }
+.g-hint .g-tile { width:40px; height:40px; border-radius:12px; }
+.g-hint .g-tile .g-mark { width:22px; height:22px; }
+.g-hint .gh-t { flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.45; }
+.g-hint .gh-t small { color:var(--ink2); font-size:var(--fs-cap); }
+.google-picker { display:flex; justify-content:center; margin:12px 0; min-height:44px; }
+.google-account small { overflow-wrap:anywhere; }
+/* stats-r1-5: the three tiles: one label size, weight and ink; the days we all read, which don't open, in a soft green
+   with a green edge and no lip (nothing yet: the plain cream).
+   stats-r2-4: the pages lead with a bigger number. All three numbers stand on one line: the same box, and a strut
+   (::before) as tall as the biggest one. stats-r3-2: three equal tiles.
+   stats-r4-5: every label has two lines. stats-r4-9: one height for every week, view, width and language: the ‹ chip is
+   out of the flow in the corner (n67-circle.css) and every number, of one digit or four, stands under it */
+.week-recap .circle-recap .ss-stats { max-width:none; grid-template-columns:repeat(3,minmax(0,1fr)); }
+.week-recap .circle-recap .ss-stats > :is(div,button.pb-open) { gap:0; padding:29px 6px 3px; }
+.week-recap .circle-recap .ss-stats > :is(div,button.pb-open) > b { height:1.625rem; min-height:0; line-height:1.625rem; white-space:nowrap; }
+.week-recap .circle-recap .ss-stats > :is(div,button.pb-open) > b::before { content:"\200b"; font-size:1.75rem; }
+.week-recap .circle-recap .ss-stats > button.pb-open:first-child > b { font-size:1.75rem; }
+.week-recap .circle-recap .ss-stats > button.pb-open.long:first-child > b { font-size:1.6rem; }
+.week-recap .circle-recap .ss-stats > :is(div,button.pb-open) > small { min-height:calc(2 * 1.25em); max-width:5.6em; font:500 var(--fs-cap)/1.25 var(--f-ui); color:var(--ink2); }
+.week-recap .circle-recap .ss-stats > :last-child > small:not(:dir(ltr)) { max-width:5.2em; }
+@media (max-width:340px) { .week-recap .circle-recap .ss-stats > button.pb-open:not(.long):first-child > b { font-size:1.65rem; } }
+.week-recap .circle-recap .ss-stats > div.jade-t { background:var(--jade-s); border-color:color-mix(in srgb,var(--jade) 35%,var(--line)); }

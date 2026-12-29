@@ -1,0 +1,43 @@
+/* My own book: the head of its two sheets, its ⋯ sheet, and «خطتي». */
+.my-bk .sh-head .bkm-t .cover.xs { width: 34px; }
+.my-bk .sh-head .bkm-t > span:not(.cover) > small { display: block; overflow: hidden; text-overflow: ellipsis; font: 600 var(--fs-sm)/1.5 var(--f-ui); color: var(--ink2); }
+.mp-sheet .sh-head .bkm-t > span { font: 700 var(--fs-lg)/1.4 var(--f-disp); }
+/* the ⋯ sheet: the member menu's grid (n67-circle.css .mem-menu-grid) under the main action, blue as every `.btn` */
+.my-menu .menu > .mi.lead { justify-content: center; gap: 8px; min-height: 54px; margin-bottom: 4px; background: var(--lapis-f); border-color: var(--lapis-f); color: var(--on-lapis-f); box-shadow: 0 4px 0 var(--lapis-fd); font-size: var(--fs-lg); font-weight: 700; }
+.my-menu .menu > .mi.lead > .ic:first-child { width: 20px; height: 20px; padding: 0; background: none; color: inherit; }
+.my-menu .menu > .mi.lead:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--lapis-fd); }
+.my-menu .menu > .mi:not(.lead, .danger) { line-height: 1.35; }
+/* r5 (owner: «تبقى في النص»): the bin and its words in the middle, as the main action */
+.my-menu .menu > .mi.danger { justify-content: center; gap: 8px; margin-top: 4px; }
+
+/* «خطتي» shares the circle plan's fields and preview, and Today's quiet action row. */
+.mp-actions > *, .mp-pill, .mp-remove { display: flex; align-items: center; gap: 6px; }
+.mp-sheet .plan-form .seg.pl-mode { margin-top: 4px; }
+.mp-sheet .plan-form .pl-one { margin: 12px 0; }
+/* the field is the one thing to type: white with an edge, not one more beige bar; the number as in «وصلت لصفحة كام؟» */
+.mp-sheet .plan-form :is(#mp-per, #mp-end) { height: 52px; padding-block: 0; background: var(--card); }
+.mp-sheet .plan-form #mp-per { text-align: center; font: 700 1.5rem/1.2 var(--f-disp); }
+.mp-sheet .plan-form .pl-presets .chip { grid-column: span 3; min-height: 44px; }
+.mp-sheet .pv:empty, .mp-sheet .pl-presets:empty { display: none; }
+.mp-sheet .pv .pv-sum small, .mp-sheet .pv .pv-list .star8.xs b, .mp-sheet .pv .pv-fin > span { color: var(--lapis); }
+.mp-sheet .pv .pv-list .star8 { --c: var(--lapis-s); }
+.mp-sheet .mp-remove { display: flex; width: fit-content; min-height: 44px; margin: 8px auto 0; color: var(--ink2); text-decoration: none; }
+.mp-pill { width: fit-content; max-width: 100%; min-height: 44px; padding: 5px 12px; font: 600 var(--fs-cap)/1.55 var(--f-ui); border-radius: 24px; color: var(--lapis); background: var(--lapis-s); border: 1px solid var(--line); }
+button.mp-pill { box-shadow: var(--lip); }
+.mp-pill .ic, .mp-actions .ic, .mp-remove .ic { width: 16px; height: 16px; flex: none; }
+.hero .mp-actions { font-size: var(--fs-cap); font-weight: 600; gap: 0 10px; }
+.mp-actions .mp-undo { min-height: 44px; margin: 0; text-decoration: none; }
+.mp-ok { color: var(--jade-t); }
+.mp-pace { color: var(--ink2); }
+
+/* My own book's page (notes73 r4): the circle book's page (index.html `.bookpage`) with its own tag and notes. */
+.bookpage .bp-tag.my { gap: 4px; background: var(--card2); color: var(--ink2); box-shadow: inset 0 0 0 1px var(--line); }
+.bookpage .bp-tag.my .ic { width: 13px; height: 13px; }
+.bookpage .bp-paper { margin: 4px 0 0; font-size: var(--fs-cap); color: var(--ink2); font-variant-numeric: tabular-nums; }
+.bookpage.mine .bp-actions > label.btn { cursor: pointer; }
+.bookpage.mine .ngrid > .qn { break-inside: avoid; margin-bottom: 10px; }
+.ncard.alone { cursor: pointer; }
+.ncard.alone .nc-top > small:first-child { min-width: 0; }
+.ncard.alone .nc-crop, .ncard.alone .nc-crop img { display: block; }
+.ncard.alone .qn-crop { display: block; }
+/* the title on the shelf row opens that page */

@@ -1,0 +1,168 @@
+/* Pick text or area in place of Highlight. Only a draft needs the adjustment toolbar. */
+.rd.selecting :is(#rd-foffer,#rd-sptip,#rd-cheer,#rd-browse,.rd-prompt) { visibility:hidden; }
+.rd.selecting .rd-bot { overflow:visible; transform:none; }
+.rd.selecting:not(.sel-picking) .rd-botrow > :not(.selection) { pointer-events:none; }
+.rd.selecting:not(.sel-picking) .rd-tools { visibility:hidden; }
+.rd.sel-picking .selection { display:none!important; }
+.rd .sel-modes { display:none; }
+.rd.sel-picking .rd-tools .sel-modes { display:contents; }
+.rd.sel-picking .rd-tools [data-tool=hl] { display:none; }
+.rd.sel-picking .rd-tools .sel-modes .tool,
+.rd.sel-picking:not(.land) .rd-tools .tool { flex-direction:column; gap:1px; font-size:12px; line-height:1.2; padding:0; }
+.rd.sel-picking .rd-tools .sel-modes .tool[data-pick] span,
+.rd.sel-picking:not(.land) .rd-tools .tool[data-tool] span { display:inline; white-space:nowrap; }
+.rd.sel-picking .sel-modes .tool .ic,
+.rd.sel-picking:not(.land) .rd-tools .tool .ic { width:18px; height:18px; }
+.rd.sel-picking .sel-modes .tool.on { background:var(--lapis); color:var(--on-lapis); }
+.rd.wtools.sel-picking:not(.land,.qt-in) .rd-tools { width:min(100%,440px); }
+@media (max-width:460px) {
+  .rd.sel-picking:not(.land):dir(ltr) .rd-tools .tool[data-tool] span { display:none; }
+}
+/* On tablets with quick tools already at the top, use the vacant dock slot. */
+.rd.qt-in.sel-picking:not(.land) .rd-bot .rd-tools { display:flex!important; grid-area:dock; margin-inline:5px; }
+.rd.qt-in.sel-picking:not(.land) .rd-tools > .tool { display:none; }
+.rd.land.sel-picking .rd-tools { flex:none; max-height:100%; overflow-y:auto; scrollbar-width:none; }
+.rd.land.sel-picking .rd-tools .tool { flex-shrink:0; }
+.rd.land.sel-picking.sel-no-page .rd-pg { position:absolute; visibility:hidden; }
+@media (max-height:340px) {
+  .rd.land.sel-picking .rd-tools:has(.tool-hd):has(.rd-picsb:not([hidden])) { gap:4px; padding-bottom:0; border-bottom:0; }
+}
+.rd.selecting .rd-botrow { position:relative; }
+.rd.selecting:not(.land,.sel-picking) .rd-bot .rd-botrow .rd-tools { display:none; }
+.rd.selecting:not(.land,.sel-picking) .rd-bot .rd-botrow::before { display:none; }
+.rd.selecting:not(.land) .selection { grid-row:2; grid-column:1/-1; justify-self:center; border-top:1px solid var(--rd-sep); padding-top:4px; }
+.rd.selecting .rd-scroll { touch-action:none; overflow:hidden; scroll-snap-type:none!important; }
+.rd.selecting .pg-ov { visibility:hidden; }
+.rd.selecting .pg.sel-page { z-index:2; }
+.rd.selecting .sel-layer { touch-action:none; cursor:crosshair; }
+.rd.selecting .sel-lens { display:block; }
+.rd.selecting .sel-lens[hidden] { display:none; }
+.rd[data-theme=night] .sel-lens { filter:invert(.88) hue-rotate(180deg) brightness(1.02) contrast(.92); }
+.rd[data-theme=night] .sel-layer i { mix-blend-mode:screen; opacity:.45; }
+.sel-private { width:100%; border-radius:12px; max-height:34vh; object-fit:contain; }
+.rd .selection { color:var(--rd-ink); min-width:0; max-width:480px; width:100%; user-select:none; -webkit-user-select:none; }
+.selection [hidden] { display:none!important; }
+.sel-main,.sel-actions { display:flex; align-items:center; gap:5px; }
+.sel-main > button:not(.sel-dot) { flex-direction:column; font-size:12px; line-height:1.1; gap:1px; padding-inline:3px; }
+.sel-main > .sel-dot { flex-direction:column; gap:0; }
+.sel-main > .sel-dot .ic { width:18px; height:11px; }
+.rd:not(.land) .selection { display:flex; align-items:center; justify-content:space-between; gap:4px; }
+.rd:not(.land) .sel-main { flex:1; }
+.rd:not(.land) .sel-main > button { flex:1; }
+.rd:not(.land) .sel-actions button { padding:0; }
+.rd:not(.land) .sel-actions span { display:none; }
+@media(max-width:360px) {
+  .rd:not(.land) .selection button { min-width:38px; position:relative; }
+  /* the look stays 38px; the touch area reaches 44px (notes71) */
+  .rd:not(.land) .selection button::after { content:""; position:absolute; inset:0 min(0px,calc((100% - 44px) / 2)); }
+  .rd:not(.land) :is(.sel-main,.sel-actions) { gap:3px; }
+}
+
+.selection button { display:inline-flex; flex:none; align-items:center; justify-content:center; gap:4px; min-width:44px; height:44px; padding:0 6px; border:1px solid var(--rd-sep); border-radius:14px; background:var(--rd-btn); color:var(--rd-ink); box-shadow:0 2px 0 var(--rd-sep); font:700 .85rem/1.2 var(--f-ui); }
+.selection .ic { width:20px; height:20px; }
+.selection button:disabled { opacity:.45; }
+.selection button.on, .selection .sel-ok { background:var(--lapis-f); color:var(--on-lapis-f); border-color:transparent; }
+.selection.marked .sel-message, .rd.land .sel-message { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+.sel-message { font:600 .79rem/1.35 var(--f-ui); color:var(--rd-ink3); }
+.rd[data-theme=night] .selection { --lapis-f:#97b4ff; --on-lapis-f:#101b39; }
+.sel-colors,.sel-ends,.rd.land .sel-options { display:flex; position:fixed; z-index:10; gap:4px; padding:4px; border-radius:18px; background:var(--rd-solid); border:1px solid var(--rd-sep); box-shadow:var(--rd-float); }
+.rd.land .sel-options { flex-direction:column; }
+.rd.land .sel-colors { position:static; padding:0; border:0; box-shadow:none; }
+.rd.land .sel-actions button { flex:1; }
+.rd.land .sel-actions:not(:has(button:not([hidden]))) { display:none; }
+.rd.selecting .rd-top .rd-title { pointer-events:none; }
+.rd.selecting.sel-new .pg-ov .hlb.priv { visibility:visible; pointer-events:none; }
+.rd.selecting.sel-new .hlb.priv .hl-tag { display:none; }
+.selection [data-sel=next] { background:color-mix(in srgb,var(--lapis-f) 16%,var(--rd-solid)); }
+.sel-colors .sel-dot { border-color:transparent; box-shadow:none; }
+.sel-dot i { display:grid; place-items:center; width:24px; height:24px; border-radius:50%; background:var(--marker); box-shadow:inset 0 -2px 0 #0002; }
+.sel-dot.on i::before { content:'✓'; color:#15244c; font-weight:bold; font-size:15px; }
+.rd.land .selection { position:absolute; top:0; left:50%; margin-left:-22px; width:44px; }
+.sel-foot:empty { display:none; }
+.rd.land .sel-main { position:absolute; top:0; width:100%; flex-direction:column; gap:var(--slot-gap); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; padding-bottom:2px; }
+.rd.land .sel-main:not(.sel-foot) { scroll-snap-type:y proximity; overflow-anchor:none; touch-action:pan-y; }
+.rd.land .sel-main:not(.sel-foot) > button { scroll-snap-align:start; }
+.rd.land .selection.can-scroll::after { content:""; pointer-events:none; position:absolute; left:50%; top:var(--cue-y); width:6px; height:6px; border:solid var(--rd-ink3); border-width:0 2px 2px 0; transform:translate(-50%,-70%) rotate(45deg); }
+.rd.land .selection.can-scroll.at-end::after { transform:translate(-50%,-30%) rotate(225deg); }
+.rd.land .sel-main > button { width:var(--slot-size); height:var(--slot-size); padding:0; font-size:11px; }
+.rd.land .sel-main .ic { width:18px; height:18px; }
+.rd.land .sel-main .sel-dot .ic { height:10px; }
+.rd.land .sel-main .sel-ok span { display:none; }
+.rd.land .sel-main .sel-ok .ic { width:23px; height:23px; }
+.sel-layer { position:absolute; inset:0 }
+.sel-layer i { position:absolute; background:var(--marker); opacity:.58; mix-blend-mode:multiply; pointer-events:none; }
+/* notes71 D: a handle = a 2px stem down its end word's edge (the element, height set inline), the knob on the
+   stem's top (start) or foot (end), and the knob's 44px touch area beyond it (::after), as before */
+.sel-layer b { position:absolute; width:2px; transform:translateX(-50%); background:var(--lapis-f); border-radius:1px; }
+.sel-layer b:before, .sel-layer b:after { content:""; position:absolute; left:50%; transform:translateX(-50%); }
+.sel-layer b:before { bottom:100%; width:17px; height:17px; border-radius:50%; box-shadow:0 1px 4px #0004; border:2px solid var(--rd-solid); background:var(--lapis-f); }
+.sel-layer b:after { bottom:100%; width:44px; height:44px; }
+.sel-layer b[data-end=b]:before, .sel-layer b[data-end=b]:after { bottom:auto; top:100%; }
+.sel-lens { position:fixed; z-index:65; pointer-events:none; width:174px; height:62px; border:2px solid var(--rd-line); border-radius:24px; box-shadow:0 4px 14px #0003; }
+.rd[data-theme=night] .sel-layer b, .rd[data-theme=night] .sel-layer b:before { background:#90b5ff; }
+.sel-layer b.active:before { outline:4px solid color-mix(in srgb,var(--lapis-f) 35%,transparent); }
+
+.hl-refine { display:flex; gap:8px; container-type:inline-size; }
+.hl-refine .btn { flex:1; padding:6px 4px; min-height:44px; gap:4px; font-size:var(--fs-sm); white-space:normal; }
+.hl-refine [data-refine=next] { flex:1.32; line-height:1.25; padding-block:3px; }
+.hl-refine .ic { width:18px; height:18px; }
+@container (max-width:280px) {
+  .hl-refine [data-refine=next] .ic { display:none; }
+}
+.hl-compose .crop-prev img { max-width:100%; max-height:20vh; }
+.hl-compose button.crop-prev { position:relative; display:block; width:100%; padding:0; height:112px; flex:none; }
+.hl-compose button.crop-prev img { position:absolute; inset:0; width:100%; height:100%; max-height:none; object-fit:cover; object-position:top; }
+.hl-compose button.crop-prev span { position:absolute; inset:auto 0 0; display:flex; align-items:center; justify-content:center; gap:5px; height:34px; background:var(--lapis-s); color:var(--lapis); font-size:var(--fs-cap); font-weight:700; box-shadow:0 -8px 9px -3px var(--card); }
+.hl-compose button.crop-prev .ic { width:16px; height:16px; }
+.hl-whole { width:100%; height:auto; display:block; border-radius:10px; }
+.hl-compose .vis .sp { flex:1; justify-content:center; padding-inline:4px; }
+.hl-compose #nk-kinds { margin-block:2px 6px; }
+.hl-compose .sh-body:has(> #nk-text) > .row-btns.end { flex-wrap:nowrap; }
+.hl-compose .sh-body:has(> #nk-text) > .row-btns.end > .btn:not(.ghost) { flex:1; }
+@media (max-height:260px) {
+  .hl-compose .hl-refine { display:none; }
+}
+@media (max-width:559px) and (max-height:720px) {
+  .hl-compose .sh-body { gap:8px; }
+  .hl-compose .crop-prev img { max-height:70px; }
+  .hl-compose button.crop-prev { height:80px; }
+  .hl-compose #nk-text { min-height:62px; height:62px; }
+  .hl-compose .vis { margin-top:0; }
+  .hl-compose .sh-body:has(> #nk-text) > .row-btns.end { margin-top:0; }
+}
+@media (min-width:560px) and (orientation:landscape) and (max-height:500px) {
+  body:has(.rd.land) .sheet-wrap:not(.side):has(.hl-compose) { padding-inline:max(clamp(12px,50vw - 272px,76px),env(safe-area-inset-left),env(safe-area-inset-right)); }
+  .hl-compose .sh-body:has(> #nk-text) { grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:12px; }
+  .hl-compose .sh-body:has(> #nk-text) > #nk-text { grid-row:1 / span 2; min-height:74px; }
+  .hl-compose .sh-body:has(> #nk-text) > :is(.vis,.rd-onlyme) { grid-column:2; grid-row:3; align-self:center; margin:0; }
+  .hl-compose .sh-body:has(> #nk-text) > .row-btns { grid-column:2; grid-row:4; margin:0; padding:0; position:static; box-shadow:none; }
+  .hl-compose .sh-body:has(> #nk-text) > .row-btns.end > .btn:not(.ghost) { min-height:44px; font-size:var(--fs-body); }
+  .hl-compose .row-btns > .btn { padding:6px 10px; }
+  .hl-compose .crop-prev img { max-height:15vh; }
+  .hl-compose button.crop-prev { height:clamp(58px,19vh,84px); }
+  .hl-compose button.crop-prev span { height:27px; }
+  .hl-compose .hl-refine .btn { font-size:var(--fs-cap); }
+  .hl-compose .colors { margin:6px; }
+}
+@media (min-width:560px) and (orientation:landscape) and (max-height:340px) {
+  .hl-compose .sh-body { row-gap:7px; padding-bottom:2px; }
+}
+
+/* notes71 C: «انسخ» beside «عدّل الحدود» in the note box (the words copied in one tap; a scan's read off its picture),
+   and the line under the text box while «اقتباس» reads a scan's words */
+.hl-refine [data-refine=copy] { flex:none; padding-inline:14px; }
+@container (max-width:440px) { /* a phone: «انسخ» stacks its icon and the next button drops its chevron, so the row keeps its two lines */
+  .hl-refine [data-refine=copy] { flex-direction:column; gap:1px; padding:3px 10px; line-height:1.15; }
+  .hl-refine [data-refine=copy] ~ [data-refine=next] .ic, .hl-refine [data-refine=next]:has(~ [data-refine=copy]) .ic { display:none; }
+}
+.nk-ocr { display:flex; align-items:center; gap:6px; margin:-2px 0 0; font-size:var(--fs-cap); color:var(--ink3); }
+.nk-ocr[hidden] { display:none; }
+/* notes73: the words being read off a scan show as a turning ring (both places), and in «انسخ النص» as a pill where
+   the button goes, filling as the reading goes on; reduced motion: the ring stands still, the fill jumps */
+.ocr-spin { width:16px; height:16px; flex:none; border-radius:50%; border:2.5px solid color-mix(in srgb, var(--lapis) 22%, transparent); border-top-color:var(--lapis); animation:spin .8s linear infinite; }
+.nk-ocr .ocr-spin { width:13px; height:13px; border-width:2px; }
+.ocr-busy { position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; gap:10px; width:100%; min-height:50px; padding:8px 16px; border-radius:var(--r-md, 14px); background:var(--lapis-s); color:var(--lapis); border:1.5px solid color-mix(in srgb, var(--lapis) 35%, transparent); font-weight:700; }
+.ocr-busy[hidden] { display:none; }
+.ocr-busy .ocr-spin { width:20px; height:20px; }
+.ocr-busy i { position:absolute; inset:auto 0 0; inset-inline-start:0; height:4px; width:var(--ocr-p, 0%); background:var(--lapis); opacity:.55; transition:width .3s ease-out; }
+@media (prefers-reduced-motion:reduce) { .ocr-spin { animation:none; } .ocr-busy i { transition:none; } }

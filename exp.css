@@ -1,0 +1,113 @@
+/* «تجربة القراية» (notes70 P0, site/js/exp.js): the Settings rows, the demo sheet, the trial pill in the top bar.
+   Experiences add their own styles in their own files (P1: exp-reader.css …); only the frame lives here. */
+
+/* ---------- Picture cards ---------- */
+.exp-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.exp-row {
+  display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px; padding-inline-end: 14px;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--lip);
+}
+.exp-row.is-on { border-color: color-mix(in srgb, var(--lapis) 40%, var(--line)); }
+.exp-info, .exp-try { position: relative; min-height: 44px; cursor: pointer; border: 0; padding: 0; background: none; color: var(--ink); font: inherit; }
+.exp-info { flex: 1; min-width: 0; text-align: start; align-self: stretch; display: flex; flex-direction: column; justify-content: center; gap: 5px; }
+.exp-info b { font-size: var(--fs-body); font-weight: 800; line-height: 1.45; }
+.exp-info small { display: flex; align-items: center; gap: 4px; font-size: var(--fs-cap); font-weight: 600; line-height: 1.45; color: var(--ink2); }
+.exp-info .ic { width: 14px; height: 14px; flex: none; stroke-width: 2.6; color: var(--lapis); }
+.exp-info[data-act="exp-options"] small { color: var(--lapis); }
+.exp-info:active { color: var(--lapis); }
+.exp-row > .pick { max-width: 32%; min-height: 44px; }
+.exp-row .switch, .exp-controls .switch { display: block; height: 44px; }
+.exp-row .switch i, .exp-controls .switch i { inset-block: 7px; }
+.exp-row .switch input:checked + i, .exp-controls .switch input:checked + i { background: var(--lapis-f); }
+:is(.exp-row,.exp-options) :is(button:focus-visible, .switch:has(:focus-visible)) { outline: 2px solid var(--lapis); outline-offset: 2px; }
+.exp-try { flex: none; width: min(35%, 124px); aspect-ratio: 1.4; border-radius: 14px; box-shadow: var(--lip); }
+.exp-try > i {
+  position: absolute; z-index: 1; inset-inline-end: 4px; bottom: 4px; display: grid; place-items: center;
+  width: 25px; height: 25px; border-radius: 50%; color: #fff; background: #152a56df; border: 1px solid #ffffffe6;
+  box-shadow: 0 2px 3px #16234744;
+}
+.exp-try > i .ic { width: 13px; height: 13px; fill: currentColor; }
+.exp-art { overflow: hidden; isolation: isolate; display: grid; place-items: center; position: absolute; inset: 0; border-radius: inherit; background: var(--card2); color: var(--lapis); }
+.exp-art::after { content: ""; position: absolute; inset: 0; border: 1px solid #07183726; border-radius: inherit; pointer-events: none; }
+.exp-art > .ic { width: 38%; height: 55%; }
+.exp-art :is(.exst-room, .al-scene) { width: 102%; border-radius: 0; }
+.exp-art .boat-thumb { width: 100%; height: 100%; border-radius: 0; }
+.exp-art .boat-thumb .boat-coast, .exp-art .boat-thumb .boat-horizon { top: 25%; height: 64%; }
+.exp-art .boat-thumb .boat-water { top: 78%; }
+.exp-art .boat-thumb .boat-hull { top: 18%; right: 9%; width: 61%; height: 63%; }
+.exp-art .boat-thumb .boat-tower { top: 33%; left: -3%; width: 43%; height: 41%; }
+.exp-art .boat-thumb .boat-sun { top: 9%; right: 7%; }
+.exp-postcard { width: 100%; height: 100%; display: grid; place-items: center; background: linear-gradient(135deg, #26798f, var(--eq-dye)); }
+.exp-postcard > div { box-sizing: border-box; display: flex; align-items: center; gap: 9%; padding: 7%; width: 84%; height: 73%; border: 3px solid #fff8e6; border-radius: 6px; background: #fff8e6; box-shadow: 0 2px 0 #cea775, 0 4px 8px #05122857; rotate: -6deg; color: #8d472f; text-align: center; }
+.exp-postcard i { flex: none; width: 34%; height: 92%; border-radius: 3px; overflow: hidden; background: #103f57; box-shadow: 1px 2px 0 #704939; rotate: -4deg; }
+.exp-postcard .eq-sea { height: 62%; margin-top: 32%; border-radius: 0; }
+.exp-postcard span { flex: 1; display: grid; gap: 7%; justify-items: start; }
+.exp-postcard .ic { width: 34%; height: auto; }
+.exp-postcard u { height: 4px; width: 100%; border-radius: 3px; background: #d9bf97; }
+.exp-postcard u:last-child { width: 60%; }
+.exp-art .exp-monster { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 0; container-type: inline-size; }
+.exp-monster > span { z-index: 1; font: 50cqw/1 var(--f-ui); filter: drop-shadow(0 4px 3px #09041d66); }
+.exp-tree { position: absolute; inset: 0; }
+.exp-tree > img { position: absolute; inset: 0; width: 100%; }
+.exp-tree > img + img { height: 100%; }
+@media (max-width: 349px) {
+  .exp-row { gap: 8px; padding: 8px; }
+  .exp-try { width: 32%; }
+  .exp-info b { font-size: var(--fs-sm); }
+}
+
+/* ---------- Options sheet ---------- */
+@media (max-width: 359px) {
+  .exp-options .exp-controls { padding-inline: 8px; }
+  .exp-options .exp-control { padding-block: 4px; }
+  .exp-options .exp-control:has(.boat-tiles) { padding-block: 9px; }
+}
+.exp-options .lead { color: var(--ink2); font-size: var(--fs-sm); margin: 0; }
+.exp-controls { display: grid; gap: 0; padding: 0 12px; background: var(--card2); border: 1px solid var(--line); border-radius: var(--r-md); }
+.exp-control { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; font-weight: 600; font-size: var(--fs-sm); }
+.exp-control + .exp-control { border-top: 1px solid var(--line); }
+.exp-control small { display: block; color: var(--ink2); font-weight: 400; font-size: var(--fs-cap); }
+.exp-control:has(.boat-tiles) { padding-block: 14px; }
+.exp-control .pick { max-width: 70%; min-height: 44px; }
+.exp-options .exp-scope { display: flex; width: 100%; }
+.exp-scope button, .exp-mine, .exp-peek, .exp-follow { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.exp-options .exp-scope button { min-height: 44px; flex: 1; padding-inline: 5px; }
+.exp-mine { align-self: start; color: var(--ink2); }
+.exp-scenes { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+.exp-tile { display: grid; gap: 6px; }
+.exp-choose, .exp-follow, .exp-peek {
+  position: relative; border: 1px solid var(--line); border-radius: 16px; padding: 5px;
+  background: var(--card); box-shadow: var(--lip); color: var(--ink); font: 700 var(--fs-body)/1.5 var(--f-ui); cursor: pointer;
+}
+.exp-choose { display: grid; gap: 8px; justify-items: center; padding-bottom: 9px; }
+.exp-choose .exp-art { position: relative; width: 100%; aspect-ratio: 1.4; border-radius: 11px; }
+.exp-follow { min-height: 48px; width: 100%; padding-inline: 28px; }
+.exp-peek { min-height: 44px; border-radius: 999px; color: var(--lapis); background: var(--lapis-s); font-size: var(--fs-sm); }
+.exp-choose[aria-pressed=true], .exp-follow[aria-pressed=true] { background: var(--lapis-s); color: var(--lapis); border-color: var(--lapis); box-shadow: inset 0 0 0 1px var(--lapis), 0 2px 0 var(--lapis); }
+.exp-tick { position: absolute; z-index: 1; top: -4px; inset-inline-end: -4px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--card); background: var(--lapis-f); color: var(--on-lapis-f); }
+.exp-tick .ic { width: 16px; height: 16px; stroke-width: 3; }
+:is(.exp-try, .exp-choose, .exp-follow, .exp-peek):active { transform: translateY(2px); box-shadow: none; }
+
+/* ---------- the trial pill in the top bar («🧪 تجربة», trial build only) ---------- */
+.exp-hud { position: relative; flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--gold) 55%, var(--line)); background: var(--gold-s); color: var(--gold-t); font: inherit; font-size: var(--fs-cap); font-weight: 700; box-shadow: 0 2px 0 color-mix(in srgb, var(--gold) 35%, var(--line)); cursor: pointer; white-space: nowrap; }
+.exp-hud::after { content: ""; position: absolute; inset: -6px -2px; }
+.exp-hud > i { font-style: normal; font-size: 14px; line-height: 1; }
+.exp-hud:active { transform: translateY(2px); box-shadow: none; }
+@media (max-width: 380px) { .exp-hud > span { display: none; } .exp-hud { padding: 0 8px; } }
+
+/* ---------- the demo sheet ---------- */
+.exp-demo .sh-head b { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.exp-tag { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--gold) 55%, var(--line)); background: var(--gold-s); color: var(--gold-t); font-size: var(--fs-cap); font-weight: 700; }
+.exp-demo-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.exp-vars { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 auto; min-width: 0; }
+.exp-var, .exp-again { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink2); font: inherit; font-size: var(--fs-sm); font-weight: 600; box-shadow: var(--lip); cursor: pointer; }
+.exp-var::after, .exp-again::after { content: ""; position: absolute; inset: -4px -2px; }
+.exp-var > b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--card2); border: 1px solid var(--line); font-size: var(--fs-cap); }
+.exp-var.on { background: var(--lapis-s); border-color: var(--lapis); color: var(--lapis); }
+.exp-var.on > b { background: var(--lapis); border-color: var(--lapis); color: #fff; }
+.exp-again { margin-inline-start: auto; }
+.exp-again .ic { width: 16px; height: 16px; }
+.exp-var:active, .exp-again:active { transform: translateY(2px); box-shadow: none; }
+/* the experience draws here, from the fixture only */
+.exp-stage { position: relative; min-height: 160px; border-radius: 16px; border: 1px solid var(--line); background: var(--card2); padding: 14px; overflow: hidden; }
+.exp-stage:empty::before { content: ""; display: block; min-height: 130px; }

@@ -1,0 +1,390 @@
+/* Ink («قلم») styles. B owns this file; A and C add under their own banners. */
+
+/* ==== B: the strip and its cards (ink-ui.js) ==== */
+/* While the pen is on the dock's row (upright, wide) or the tools rail (sideways) is the strip: the other tools,
+   the page box and «أأ» give it their room, and the bars never hide. */
+.rd[data-mode="ink"] .rd-bot :is(.rd-dockb, .rd-tools, .rd-wtag, .rd-hint) { display: none !important; }
+.rd[data-mode="ink"]:not(.qt-in) .rd-bot :is(.tool-eye-w, .rd-lookb) { display: none !important; } /* the strip in the top bar (T, below): the dock keeps them */
+/* a tablet or a laptop with the strip in the dock: the page box stays beside it (the strip folds to make room,
+   ink-ui.js measure) */
+.rd[data-mode="ink"]:not(.qt-in):not(.wtools) .rd-bot .rd-pg { display: none !important; }
+.rd.wtools:not(.land):not(.qt-in)[data-mode="ink"] .rd-bot .rd-pg { flex: none; }
+.rd[data-mode="ink"] :is(.rd-top, .rd-bot) { transform: none !important; opacity: 1 !important; }
+.rd:not(.land)[data-mode="ink"] .rd-botrow { display: flex; align-items: center; }
+.rd:not(.land)[data-mode="ink"] .rd-botrow::before { display: none; }
+.rd.land[data-mode="ink"] .rd-top .zl { display: inline-grid !important; }
+@media (max-height: 340px) {
+  .rd.land[data-mode="ink"] :is(.rd-top, .rd-acts) { gap: 2px; }
+}
+.rd.land[data-mode="ink"] .rd-botrow { justify-content: flex-start; }
+/* Restore the browsing and end-of-portion banners after inking. */
+.rd[data-mode="ink"] :is(.rd-browse, .rd-prompt) { display: none !important; }
+.rd-ink[hidden] { display: none !important; }
+.rd-ink { --lip: 0 2px 0 var(--rd-sep); display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; width: 100%; color: var(--rd-ink); }
+.rd-ink button, .ink-card button:not(.btn) { font-family: var(--f-ui); color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.rd-ink button:active, .ink-card button:not(.btn):active { transform: scale(.94); }
+.rd[data-theme="night"] .rd-ink { --rubric-t: #ff8a6b; --gold-t: #f0b35a; }
+.rd[data-theme="night"] :is(.ink-card, .ink-tip) { --lapis: #92a8ff; --lapis-s: #1c2340; --on-lapis: #0b1020; --rubric: #ff8a6b; --rubric-s: #2e1712; --rubric-t: #ff8a6b; }
+/* the tools: one edged track, the chosen tile lapis */
+.ink-track { flex: none; display: flex; padding: 1px; border-radius: 15px; background: var(--rd-btn); box-shadow: inset 0 0 0 1px var(--rd-sep), 0 2px 0 var(--rd-sep); }
+.ink-t { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; height: 44px; padding: 0; border-radius: 14px; background: none; font: 700 var(--fs-cap)/1 var(--f-ui); white-space: nowrap; }
+.ink-t .ic { width: 22px; height: 22px; }
+.ink-t.on { background: var(--lapis-s); color: var(--lapis); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--lapis) 55%, transparent); }
+.ink-t[data-g="hl"]:not(.on) .ic { color: var(--gold-t); }
+.ink-t[data-g="er"]:not(.on) .ic { color: var(--rubric-t); }
+.ink-band { stroke: var(--ink-band, currentColor); }
+/* the dot: the colour at its width, on a disc of the paper (ink shows as it will on the page) */
+.ink-dot { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--rd-page); box-shadow: inset 0 0 0 1px var(--rd-sep), 0 2px 0 var(--rd-sep); }
+.ink-dot.off { opacity: .45; cursor: default; }
+.ink-dd { display: block; width: var(--d); height: var(--d); border-radius: 50%; background: var(--c); }
+.ink-dd.hl { height: calc(var(--d) * .72); border-radius: 3px; opacity: .72; }
+.ink-er-ring { display: block; box-sizing: border-box; width: var(--d); height: var(--d); border-radius: 50%; border: 2px solid color-mix(in srgb, var(--pg-ink) 60%, transparent); background: color-mix(in srgb, var(--pg-ink) 8%, transparent); }
+.ink-lasdot { display: block; width: 22px; height: 22px; border-radius: 50%; border: 2px dashed var(--c); }
+.ink-az { font: 700 1em/1 var(--f-ui); }
+/* Undo and redo keep their places when the stack is empty. */
+.ink-b { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 14px; background: var(--rd-btn); box-shadow: inset 0 0 0 1px var(--rd-sep), 0 2px 0 var(--rd-sep); }
+.ink-b .ic { width: 22px; height: 22px; }
+.ink-b.off { opacity: .4; }
+.ink-b[aria-expanded="true"], .ink-t[aria-expanded="true"]:not(.on) { background: var(--rd-btn-h); }
+/* «تم»: the blue main pill at the end */
+.ink-done { flex: none; margin-inline-start: auto; display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 56px; height: 44px; padding: 0 9px; border-radius: 99px; background: var(--lapis-f); color: var(--on-lapis-f) !important; box-shadow: 0 3px 0 var(--lapis-fd); font: 700 var(--fs-sm)/1 var(--f-ui); }
+.ink-done .ic { width: 18px; height: 18px; }
+/* wide: the recent colours beside the dot on one paper tray, the widths as one edged track */
+.ink-tray { flex: none; display: flex; align-items: center; padding: 1px 1px 1px 4px; border-radius: 99px; background: var(--rd-page); box-shadow: inset 0 0 0 1px var(--rd-sep), 0 2px 0 var(--rd-sep); }
+.ink-tray .ink-dot { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pg-ink) 22%, transparent); margin-inline-start: 2px; }
+.ink-wtrack { flex: none; display: flex; padding: 1px; border-radius: 15px; background: var(--rd-page); box-shadow: inset 0 0 0 1px var(--rd-sep), 0 2px 0 var(--rd-sep); }
+.rd-ink :is(.ink-sw, .ink-w) { flex: none; }
+/* The tool rail inherits the reader's own margins, border and padding. */
+.rd.land .rd-ink { flex-direction: column; align-self: stretch; }
+.ink-primary, .ink-edit, .ink-context, .ink-pair { display: flex; align-items: center; gap: 6px; }
+.rd.land .ink-primary { flex: 1; flex-direction: column; }
+.rd.land .ink-primary > button { flex: none; width: 44px; }
+.rd.land .ink-done { flex-direction: column; gap: 0; min-width: 44px; padding: 0; margin: 0; border-radius: 14px; font-size: 12px; }
+.ink-page { margin-top: auto; padding: 4px 0; font: 700 13px/1.2 var(--f-ui); text-align: center; color: var(--rd-ink3); }
+.ink-primary .ink-t:not(.on), .ink-edit .ink-t:not(.on), .ink-aux .ink-t:not(.on), .rd-ink > .ink-t:not(.on), .ink-finger {
+  background: var(--rd-btn); box-shadow: inset 0 0 0 1px var(--rd-sep), var(--lip);
+}
+.ink-edit, .rd-ink:is([data-fit="m"], [data-fit="l"]) { flex-wrap: wrap; justify-content: center; }
+.ink-edit .ink-t, .ink-aux .ink-t, .rd-ink > .ink-t, .ink-finger { flex: none; flex-direction: column; gap: 1px; font: 700 11px/1.2 var(--f-ui); padding: 0 5px; }
+.ink-edit .ink-t .ic, .rd-ink > .ink-t .ic { width: 19px; height: 19px; }
+.ink-t:is([data-ink="hist"], [data-ink="las"]) .ic { color: var(--lapis); }
+.ink-t[data-ink="tx"] .ic { color: var(--jade); }
+.ink-t[data-ink="sh"] .ic { color: var(--gold-t); }
+.ink-finger { display: flex; align-items: center; justify-content: center; height: 44px; min-width: 44px; border-radius: 14px; cursor: pointer; }
+.ink-finger input { width: 17px; height: 17px; margin: 0; accent-color: var(--lapis); }
+.rd-ink .ink-trash { color: var(--rubric-t); margin-inline-start: 4px; background: transparent; border: 1px solid color-mix(in srgb, var(--rubric-t) 65%, transparent); box-shadow: var(--lip); }
+.rd.land .ink-edit {
+  position: fixed; left: var(--rail-l); right: var(--rail-r); bottom: var(--rail-b);
+  width: max-content; max-width: calc(100% - var(--rail-l) - var(--rail-r)); margin: auto;
+  padding: 4px 6px; border-radius: 20px; border: 1px solid var(--rd-sep); box-shadow: var(--rd-float); background: var(--rd-solid);
+}
+/* The drawing rail is at inline-end by default, inline-start when swapped. */
+.rd.land:not(.swap) :is(.ink-edit, .ink-context, .ink-actions) { flex-direction: row-reverse; }
+.rd.land:not(.swap) .ink-trash { margin-inline: 0 4px; }
+/* Upright, keep the outer edges of the dock and the exact last grid column of .rd-tools. */
+.rd-ink:is([data-fit="s"], [data-fit="xs"]) { flex-direction: column-reverse; gap: 7px; }
+.rd:not(.land) .ink-primary {
+  display: grid; width: 100%; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.rd:not(.land) .rd-bot:has(.tool-hd) .ink-primary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ink-pens {
+  grid-column: 1 / -2; display: grid; grid-template-columns: repeat(5, minmax(44px, 1fr));
+  margin-inline-end: -4px; gap: clamp(0px, calc((100% - 220px) / 4), 6px);
+}
+.ink-primary :is(.ink-b, .ink-done) { width: 100%; margin: 0; }
+.ink-edit .ink-actions { display: contents; }
+.rd.land .ink-edit .ink-actions { display: flex; align-items: center; gap: 6px; }
+.rd:not(.land) .ink-edit { width: 100%; gap: 6px 2px; justify-content: space-between; }
+.rd:not(.land) .ink-edit .ink-context { flex-basis: 100%; order: -1; justify-content: center; }
+.rd:not(.land) .ink-edit .ink-t { padding: 0 1px; font-size: 10px; }
+.rd:not(.land) .ink-edit .ink-t span { white-space: normal; max-width: 45px; }
+.rd:not(.land) .ink-edit .ink-share { flex-direction: column; padding: 0 1px; gap: 2px; border-radius: 15px; font-size: 10px; }
+.rd:not(.land) .ink-edit .ink-share .ic { height: 17px; }
+.rd:not(.land) .ink-edit [data-ink="hist"] { gap: 0; line-height: 1.05; }
+.rd:not(.land) .ink-edit [data-ink="hist"] .ic { height: 16px; }
+.rd:not(.land) .ink-edit .ink-trash { margin-inline-start: 2px; }
+@media (max-width: 350px) {
+  .rd:not(.land) .ink-edit { justify-content: center; }
+  .rd:not(.land) .ink-primary { grid-template-columns: minmax(220px, 1fr) 60px; }
+  .ink-pens { margin-inline-end: 0; }
+}
+@media (min-width: 780px) {
+  .rd.land .ink-edit:not(:has(.ink-context)) .ink-t { flex-direction: row; gap: 5px; padding: 0 10px; font-size: 13px; }
+}
+.rd-ink[data-fit="m"] { gap: 3px; }
+.rd-ink[data-fit="m"] .ink-share { flex-direction: column; gap: 1px; font-size: 12px; padding: 0 2px; border-radius: 14px; }
+.rd-ink[data-fit="m"] > .ink-t { padding: 0 2px; }
+/* the pointer over the page shows the tool (ink-ui.js sets --ink-cur: a crosshair, a ring of the eraser's size, a caret, an arrow) */
+.rd[data-mode="ink"][data-ink-tool] .pg-ov { cursor: var(--ink-cur, crosshair); }
+
+/* The cards: one at a time, an edged rounded card with a shadow (it floats), over its tile (beside the rail sideways). */
+.ink-card { position: absolute; z-index: 8; display: flex; flex-direction: column; width: max-content; max-width: calc(100% - 16px); box-sizing: border-box; padding: 10px; border-radius: 18px; background: var(--rd-solid); color: var(--rd-ink); border: 1px solid var(--rd-sep); box-shadow: 0 2px 4px rgb(0 0 0 / .08), 0 14px 36px rgb(0 0 0 / .22); font: 500 var(--fs-sm)/1.35 var(--f-ui); }
+.ink-card.side { max-width: calc(100% - var(--rail-l) - var(--rail-r) - 8px); }
+.ink-cb { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.ink-arrow { position: absolute; width: 14px; height: 14px; bottom: -8px; box-sizing: border-box; background: var(--rd-solid); border: solid var(--rd-sep); border-width: 0 1px 1px 0; transform: rotate(45deg); pointer-events: none; }
+.ink-arrow[hidden] { display: none; }
+.ink-card.side .ink-arrow { bottom: auto; }
+.ink-card.side[data-side="l"] .ink-arrow { left: -8px; border-width: 0 0 1px 1px; }
+.ink-card.side[data-side="r"] .ink-arrow { right: -8px; border-width: 1px 1px 0 0; }
+.ink-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ink-cols { display: flex; gap: 12px; align-items: flex-start; }
+.ink-cols > .ink-col { flex: none; }
+/* sideways the card is short and narrow: colours in one column, then the tips and the widths each standing up */
+.rd.land .ink-card .ink-cols > .ink-col:last-child { flex-direction: row; align-items: flex-start; }
+.rd.land .ink-card .ink-cols .ink-seg { flex-direction: column; }
+.rd.land .ink-card .ink-cols .ink-ws { flex-direction: column; flex: none; }
+.rd.land .ink-card .ink-cols .ink-ws .ink-w { flex: none; width: 44px; }
+.rd.land .ink-card .ink-sws.big { grid-template-columns: repeat(4, 44px); }
+.rd.land .ink-card .ink-sws.big .ink-sw { width: 44px; height: 44px; }
+.rd.land .ink-card .ink-sws.big .ink-sw > i { width: 34px; height: 34px; }
+/* In landscape keep stroke and tip next to the width scale. */
+.rd.land .ink-card .ink-cols > .ink-col:last-child:has(.ink-row + .ink-hlm) { display: grid; grid-template-columns: auto auto; align-content:start; gap: 6px; }
+.rd.land .ink-card .ink-cols .ink-row + .ink-hlm { grid-column: 1; grid-row:1; }
+.rd.land .ink-card .ink-cols .ink-row + .ink-hlm + .ink-ws { grid-column: 2; grid-row: 1 / span 2; }
+@media (min-width: 640px) {
+  .rd.land .ink-card .ink-cols .ink-hlm .ink-seg, .rd.land .ink-card .ink-cols .ink-row:has(+ .ink-hlm) .ink-seg { flex-direction:row; }
+  .rd.land .ink-card .ink-cols .ink-row:has(+ .ink-hlm) button { padding-inline:4px; min-width:54px; }
+}
+@media (max-width: 640px) {
+  .rd.land .ink-card .ink-sws.pal { grid-template-columns: repeat(4, 44px); }
+}
+.ink-row { display: flex; flex-direction: column; gap: 2px; }
+.ink-cap { font: 600 var(--fs-cap)/1.3 var(--f-ui); color: var(--rd-ink3); padding-inline: 4px; }
+/* colours and widths sit on a piece of the paper, so they look as they will on the page */
+.ink-paper { display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 14px; background: var(--rd-page); box-shadow: inset 0 0 0 1px var(--rd-sep); }
+.ink-paper .ink-cap { color: color-mix(in srgb, var(--pg-ink) 62%, transparent); }
+.ink-sws { display: grid; grid-template-columns: repeat(var(--n, 4), 44px); }
+.ink-sws.big { grid-template-columns: repeat(4, 50px); }
+.ink-sw { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: none; }
+.ink-sws.big .ink-sw { width: 50px; height: 50px; }
+.ink-sw > i { display: block; width: 30px; height: 30px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1.5px rgb(0 0 0 / .1); }
+.ink-sws.big .ink-sw > i { width: 36px; height: 36px; }
+.ink-sw.on > i { box-shadow: 0 0 0 3px var(--rd-page), 0 0 0 5px var(--pg-ink); }
+.ink-tray .ink-sw > i { width: 26px; height: 26px; }
+.ink-add > .ic { width: 30px; height: 30px; padding: 6px; box-sizing: border-box; border-radius: 50%; color: var(--pg-ink); border: 1.5px dashed color-mix(in srgb, var(--pg-ink) 45%, transparent); }
+.ink-ws { flex-direction: row; gap: 0; padding: 1px; }
+.ink-w { display: grid; place-items: center; flex: 1; min-width: 44px; height: 44px; padding: 0; border-radius: 13px; background: none; color: var(--pg-ink); }
+.ink-w.on { background: color-mix(in srgb, var(--lapis) 12%, transparent); box-shadow: inset 0 0 0 2px var(--lapis); }
+.rd[data-theme="night"] .ink-w.on { box-shadow: inset 0 0 0 2px #92a8ff; }
+.ink-wl { display: block; width: 22px; height: var(--h); border-radius: 99px; background: var(--c); }
+.ink-wl.hl { width: 24px; border-radius: 2px; opacity: .62; }
+/* a row of choices (the pen's tips, the eraser's kinds, the shapes): a segment like .seg */
+.ink-seg { display: flex; gap: 2px; padding: 2px; border-radius: 14px; background: var(--rd-btn); box-shadow: inset 0 0 0 1px var(--rd-sep); }
+.ink-seg button { flex: 1 1 auto; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 64px; min-height: 44px; padding: 0 10px; border-radius: 12px; background: none; font: 600 var(--fs-sm)/1.2 var(--f-ui); white-space: nowrap; }
+.ink-seg button.on { background: var(--lapis-s); color: var(--lapis); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--lapis) 55%, transparent); }
+.ink-shapes button { min-width: 58px; min-height: 54px; padding: 4px 6px; }
+.ink-shapes button .ic { width: 22px; height: 22px; }
+.ink-shapes small { font: 600 var(--fs-cap)/1.1 var(--f-ui); }
+/* Folded quick tools on small laptops */
+.ink-tiles { display: grid; grid-template-columns: repeat(3, minmax(88px, 1fr)); gap: 8px; }
+.ink-tiles .ink-t { flex-direction: column; height: 60px; background: var(--rd-btn); }
+.ink-ttl > .ic { width: 18px; height: 18px; color: var(--lapis); }
+.ink-card .ink-hl { display: flex; flex-direction: column; gap: 6px; padding-bottom: 2px; }
+.ink-clear { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 6px 14px; border-radius: 99px; background: var(--rubric-s); color: var(--rubric-t) !important; border: 1px solid color-mix(in srgb, var(--rubric) 35%, transparent); box-shadow: var(--lip); font: 600 var(--fs-sm)/1.25 var(--f-ui); }
+.ink-clear .ic { width: 18px; height: 18px; }
+/* history: a row per step, newest first */
+.ink-ttl { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 4px; font: 700 var(--fs-sm)/1.3 var(--f-ui); }
+.ink-hr { display: flex; align-items: center; gap: 10px; width: 100%; min-width: min(260px, calc(100vw - 60px)); min-height: 44px; padding: 4px 12px; border-radius: 12px; background: var(--rd-btn); box-shadow: inset 0 0 0 1px var(--rd-sep), 0 2px 0 var(--rd-sep); text-align: start; }
+.ink-hr .ic { width: 18px; height: 18px; color: var(--rd-ink3); }
+.ink-hr span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ink-hr small { flex: none; color: var(--rd-ink3); font-size: var(--fs-cap); }
+.ink-empty { margin: 4px; max-width: 240px; color: var(--rd-ink3); }
+/* «لون جديد»: a preview on the paper, two sliders, «ضيف اللون» */
+.ink-new { width: min(280px, calc(100vw - 40px)); }
+.ink-bk { display: grid; place-items: center; width: 44px; height: 44px; margin: -6px; padding: 0; border-radius: 12px; background: none; }
+.ink-prev { flex-direction: row; align-items: center; justify-content: center; gap: 18px; height: 60px; padding: 0; }
+.ink-prev i { display: block; width: 38px; height: 38px; border-radius: 50%; background: var(--c); }
+.ink-prev i.ln { width: 96px; height: 6px; border-radius: 99px; }
+.ink-sl { display: flex; flex-direction: column; gap: 0; }
+.ink-sl input { width: 100%; height: 44px; min-height: 44px; margin: 0; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; -webkit-appearance: none; appearance: none; direction: ltr; }
+.ink-sl input::-webkit-slider-runnable-track { height: 14px; border-radius: 99px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .14); }
+.ink-sl input::-moz-range-track { height: 14px; border-radius: 99px; }
+.ink-sl input.hue::-webkit-slider-runnable-track { background: linear-gradient(to right, hsl(0 72% 50%), hsl(60 72% 50%), hsl(120 72% 50%), hsl(180 72% 50%), hsl(240 72% 50%), hsl(300 72% 50%), hsl(360 72% 50%)); }
+.ink-sl input.hue::-moz-range-track { background: linear-gradient(to right, hsl(0 72% 50%), hsl(60 72% 50%), hsl(120 72% 50%), hsl(180 72% 50%), hsl(240 72% 50%), hsl(300 72% 50%), hsl(360 72% 50%)); }
+.ink-sl input.shade::-webkit-slider-runnable-track { background: linear-gradient(to right, hsl(var(--h) 72% 18%), hsl(var(--h) 72% 50%), hsl(var(--h) 72% 82%)); }
+.ink-sl input.shade::-moz-range-track { background: linear-gradient(to right, hsl(var(--h) 72% 18%), hsl(var(--h) 72% 50%), hsl(var(--h) 72% 82%)); }
+.ink-sl input::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -7px; border-radius: 50%; background: #fff; border: 2px solid #1b1f2a; box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
+.ink-sl input::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 2px solid #1b1f2a; }
+.ink-addb { width: 100%; }
+/* a one-time tip: a tinted card above the dock (beside the rail sideways), never a sentence in the strip */
+.ink-tip { position: absolute; z-index: 7; display: flex; align-items: center; gap: 10px; width: max-content; max-width: min(360px, calc(100% - 32px)); box-sizing: border-box; padding: 10px 14px; border-radius: 16px; background: var(--lapis-s); color: var(--rd-ink); border: 1px solid color-mix(in srgb, var(--lapis) 35%, transparent); box-shadow: 0 8px 24px rgb(0 0 0 / .14); font: 600 var(--fs-sm)/1.4 var(--f-ui); animation: ink-in .25s ease-out; cursor: pointer; }
+.ink-tip .ic { flex: none; width: 22px; height: 22px; color: var(--lapis); }
+.ink-tip.side { max-width: min(300px, calc(100% - var(--rail-l) - var(--rail-r) - 16px)); }
+@keyframes ink-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .ink-tip { animation: none; } }
+
+/* ==== S: who sees my ink, «الحلقة / ليا بس» (ink-ui.js, «خط إيدي يبان للحلقة» 2026-12-01) ==== */
+/* Sharing follows the page in view. */
+.ink-share { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 44px; min-width: 44px; padding: 0 10px; border: 0; border-radius: 99px; background: var(--rd-btn); box-shadow: inset 0 0 0 1px var(--rd-sep), 0 2px 0 var(--rd-sep); font: 700 var(--fs-sm)/1 var(--f-ui); white-space: nowrap; }
+.ink-share .ic { flex: none; width: 20px; height: 20px; color: var(--rd-ink3); }
+.ink-share.shared { background: var(--lapis-s); color: var(--lapis) !important; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--lapis) 50%, transparent), 0 2px 0 color-mix(in srgb, var(--lapis) 35%, transparent); }
+.ink-share.shared .ic { color: var(--lapis); }
+.ink-stip .ink-arrow { background: var(--lapis-s); border-color: color-mix(in srgb, var(--lapis) 35%, transparent); }
+.ink-stip.down .ink-arrow { bottom: auto; top: -8px; border-width: 1px 0 0 1px; }
+/* the one-time sheet «خطك اللي رسمته قبل كده بقى بيبان للحلقة» */
+.ink-old .sh-head b .ic { width: 20px; height: 20px; color: var(--lapis); vertical-align: -4px; }
+.ink-old-n { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; padding: 10px 12px; border-radius: 14px; background: var(--card2, var(--bg2)); border: 1px solid var(--line); color: var(--ink2); font-size: var(--fs-sm); line-height: 1.5; }
+.ink-old-n .ic { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--ink3); }
+
+/* ==== A: core (ink.js) ==== */
+/* The pen on: the overlay takes the pointer (its marks don't: hit tests are on the model), one finger draws. The text
+   tool (data-ink-touch="pan") and stylus mode (data-ink-sty: fingers scroll) leave the page's own scrolling on. */
+.rd[data-mode="ink"] .pg-ov { pointer-events: auto; touch-action: none; cursor: crosshair; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.rd[data-mode="ink"] .pg-ov > * { pointer-events: none; }
+.rd[data-mode="ink"]:is([data-ink-touch="pan"], [data-ink-sty]) .pg-ov { touch-action: pan-x pan-y pinch-zoom; }
+.rd[data-mode="ink"][data-ink-tool="er"] .pg-ov { cursor: cell; }
+.rd[data-mode="ink"][data-ink-tool="tx"] .pg-ov { cursor: text; }
+.rd[data-mode="ink"][data-ink-tool="las"] .pg-ov { cursor: default; }
+/* while the pen is on, other people's marks under the finger don't open or light (the reader's own rules already
+   hide the «وقفت هنا» dots and the reactions' bubbles) */
+.rd[data-mode="ink"] .pg-ov > :is(.hlb, .pinb, .hdm, .mt, .mg-grp) { pointer-events: none; }
+/* my ink: two layers, the first children of .pg-ov, under the highlights' buttons and the pins */
+.pg-ov > svg.ink-l { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none !important; }
+svg.ink-l { stroke-linecap: round; }
+svg.ink-l path, svg.ink-l g { fill: none; stroke-linejoin: round; }
+svg.ink-l g > path[stroke="none"] { stroke: none; }
+svg.ink-l text { stroke: none; font-family: var(--f-ui); font-weight: 500; }
+/* the highlighter is a tint over the words, the recipe of .hlb on the layer: strokes inside are solid, so mine
+   don't darken where they cross */
+.pg-ov > svg.ink-hl { opacity: .42; mix-blend-mode: multiply; }
+.rd[data-theme="night"] .pg-ov > svg.ink-hl { opacity: .3; mix-blend-mode: screen; }
+/* the whole-stroke eraser: what it has passed over fades until the finger lifts */
+svg.ink-l .ink-gone { opacity: .15; }
+/* named inks on each paper (custom colours are drawn as picked; 'k' is the paper's own ink, --pg-ink) */
+.rd { --ink-r: #d23b3b; --ink-b: #2f5fd0; --ink-g: #1f8a5b; --ink-o: #d9730d; --ink-p: #7a45c9; --ink-n: #8a5a2b; --ink-y: #6b7280; }
+.rd[data-theme="night"] { --ink-r: #ff7b72; --ink-b: #8ab4ff; --ink-g: #5fd19a; --ink-o: #ffa657; --ink-p: #c39bff; --ink-n: #d2a679; --ink-y: #a3acb9; }
+/* the eye panel's chip «خط إيدي» */
+.mk-sw.k-ink { background: var(--rd-ink, var(--ink)); border-radius: 2px; transform: rotate(-35deg) scaleX(.45); }
+
+
+/* ==== C: lasso, text, shapes (ink-tools.js) ==== */
+/* The selection: a dashed box with four corner dots (the finger's reach is 26px, worked out in ink-tools.js), and
+   its bar above (below when there is no room). HTML beside .pg-ov, so an overlay redraw keeps it. */
+.pg > .ink-sel { position: absolute; z-index: 5; box-sizing: border-box; border: 1.5px dashed var(--lapis); border-radius: 6px; background: color-mix(in srgb, var(--lapis) 6%, transparent); pointer-events: none; }
+.pg > .ink-sel.busy > .ink-bar { visibility: hidden; }
+.ink-sel > .ink-h { position: absolute; width: 14px; height: 14px; margin: -8px; border-radius: 50%; background: var(--rd-solid, #fff); border: 2px solid var(--lapis); box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
+.ink-sel > .ink-h.nw { left: 0; top: 0; } .ink-sel > .ink-h.ne { left: 100%; top: 0; }
+.ink-sel > .ink-h.sw { left: 0; top: 100%; } .ink-sel > .ink-h.se { left: 100%; top: 100%; }
+/* each dot has a 44px round touch area (it may stick out of the page; ink.js sends it to the dot's page) */
+.rd[data-mode="ink"] .ink-sel > .ink-h { pointer-events: auto; touch-action: none; }
+.ink-sel > .ink-h::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; }
+.ink-sel > .ink-h:is(.nw, .se) { cursor: nwse-resize; } .ink-sel > .ink-h:is(.ne, .sw) { cursor: nesw-resize; }
+.ink-sel > .ink-bar { position: absolute; left: 50%; bottom: calc(100% + 24px); transform: translate(calc(-50% + var(--sx, 0px)), var(--sy, 0px)); display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: var(--rd-solid, #fff); border: 1px solid var(--rd-sep, var(--line)); box-shadow: var(--rd-float); pointer-events: auto; white-space: nowrap; direction: inherit; }
+.ink-sel > .ink-bar.below { bottom: auto; top: calc(100% + 24px); } /* 24px: clear of the corners' touch areas */
+.ink-sb { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; min-width: 44px; padding: 0 10px; border-radius: 12px; background: var(--rd-btn); border: 1px solid var(--rd-sep, var(--line)); box-shadow: 0 2px 0 var(--rd-sep, var(--line)); color: var(--rd-ink); font: 600 var(--fs-sm, 14px)/1 var(--f-ui); cursor: pointer; }
+.ink-bar.compact .ink-sb span { display: none; }
+.ink-sb:active { transform: translateY(1px); box-shadow: none; }
+.ink-sb > svg { width: 18px; height: 18px; flex: none; }
+.ink-sb.del { background: var(--rubric-s); color: var(--rubric-t, var(--rubric)); border-color: color-mix(in srgb, var(--rubric) 35%, transparent); box-shadow: 0 2px 0 color-mix(in srgb, var(--rubric) 30%, transparent); }
+@media (max-width: 400px) { .ink-sel > .ink-bar .ink-sb:not(.del) > svg + span { font-size: 13px; } .ink-sb { padding: 0 8px; } }
+/* the lasso's loop as it is drawn */
+svg.ink-l path.ink-loop { stroke: var(--lapis); stroke-linecap: round; stroke-linejoin: round; }
+/* the precise eraser's ring under the finger */
+.pg > .ink-ring { position: absolute; z-index: 5; aspect-ratio: 1; min-width: 8px; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--rd-ink) 70%, transparent); background: color-mix(in srgb, var(--rd-page, #fff) 40%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--rd-page, #fff) 70%, transparent); pointer-events: none; }
+/* a text box being typed: the words as they will sit on the page, an edge round it, and its pill above */
+.pg > .ink-ed { position: absolute; z-index: 6; min-width: 1.2em; min-height: 1.5em; box-sizing: content-box; padding: 0; margin: -3px; border: 1.5px dashed color-mix(in srgb, var(--lapis) 70%, transparent); border-radius: 4px; background: color-mix(in srgb, var(--rd-page, #fff) 55%, transparent); font-family: var(--f-ui); font-weight: 500; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; outline: none; cursor: text; unicode-bidi: plaintext; -webkit-user-select: text; user-select: text; touch-action: auto; pointer-events: auto; }
+.pg > .ink-ed:empty::before { content: '\200b'; }
+.pg > .ink-pill { position: absolute; z-index: 7; display: flex; gap: 4px; padding: 4px; margin-top: -10px; transform: translate(0, -100%); border-radius: 16px; background: var(--rd-solid, #fff); border: 1px solid var(--rd-sep, var(--line)); box-shadow: var(--rd-float); pointer-events: auto; white-space: nowrap; }
+.pg > .ink-pill.rtl { transform: translate(-100%, -100%); }
+.ink-pill > button { min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 12px; background: var(--rd-btn); border: 1px solid var(--rd-sep, var(--line)); box-shadow: 0 2px 0 var(--rd-sep, var(--line)); color: var(--rd-ink); font: 600 15px/1 var(--f-ui); cursor: pointer; }
+.ink-pill > button.ok { background: var(--lapis-f, var(--lapis)); border-color: var(--lapis-fd, var(--lapis)); box-shadow: 0 2px 0 var(--lapis-fd, var(--lapis)); color: var(--on-lapis-f, #fff); }
+/* the grip moves the box; the side handles (the lasso's dot) set its width, a 44px touch area reaching outward */
+.ink-pill > button.mv { padding: 0 8px; touch-action: none; cursor: grab; }
+.ink-pill > button.mv.on { cursor: grabbing; }
+.ink-pill > button.mv > svg { width: 20px; height: 20px; vertical-align: middle; }
+.pg > .ink-eh { position: absolute; z-index: 7; width: 14px; height: 14px; margin: -7px 0 0 -9px; box-sizing: border-box; border-radius: 50%; background: var(--rd-solid, #fff); border: 2px solid var(--lapis); box-shadow: 0 1px 3px rgb(0 0 0 / .25); pointer-events: auto; touch-action: none; cursor: ew-resize; }
+.pg > .ink-eh.r { margin-left: -5px; }
+.pg > .ink-eh.on { background: var(--lapis); }
+.pg > .ink-eh::after { content: ""; position: absolute; top: -17px; left: -31px; width: 44px; height: 44px; }
+.pg > .ink-eh.r::after { left: -3px; }
+
+/* ==== T: the quick tools in the top bar (ink-ui.js UI.quick; a laptop, a tablet sideways: the reader ≥1000px wide) ==== */
+.rd-qt[hidden] { display: none !important; }
+.rd-qt { flex: none; display: flex; align-items: center; gap: 6px; margin-inline: auto; min-width: 0; color: var(--rd-ink); }
+.rd.qt-in:not(.land) .rd-title { flex: 0 1 auto; } /* the title keeps to its words; the room left goes around the tools */
+.qt-box { display: flex; align-items: center; gap: 6px; }
+/* each group one edged track with the lip (like .seg / the strip's track) */
+.qt-g { flex: none; display: flex; align-items: center; padding: 1px; border-radius: 15px; background: var(--rd-btn); box-shadow: inset 0 0 0 1px var(--rd-sep), 0 2px 0 var(--rd-sep); }
+.qt-t, .qt-p { position: relative; display: inline-grid; place-items: center; min-width: 44px; height: 44px; padding: 0; border: 0; border-radius: 14px; background: none; color: inherit; font: 700 var(--fs-sm)/1 var(--f-ui); white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .15s, color .15s, transform .1s; }
+.qt-t .ic { width: 22px; height: 22px; }
+.qt-t:active, .qt-p:active { transform: scale(.94); }
+.qt-t.on, .qt-p.on { background: var(--lapis-s); color: var(--lapis); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--lapis) 55%, transparent); }
+.qt-t.off { opacity: .4; cursor: default; }
+/* the reading tools carry their words while there is room */
+.qt-rt { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 10px; }
+.qt-rt[data-tool="hl"]:not(.on) .ic { color: var(--gold-t); }
+.qt-rt[data-tool="pin"]:not(.on) .ic { color: var(--jade); }
+.qt-t[data-g="er"]:not(.on) .ic { color: var(--rubric-t); }
+.qt-t[data-g="more"]:not(.on) .ic { color: var(--rd-ink3); }
+/* the quick pens stand on a piece of the paper, so their colours look as they will on the page */
+.qt-pens { background: var(--rd-page); }
+.qt-p { width: 44px; }
+.qt-pg { width: 20px; height: 32px; overflow: visible; transition: transform .15s; }
+.qt-pg .qf { fill: var(--c); }
+.qt-pg .qb { fill: color-mix(in srgb, var(--pg-ink) 28%, var(--rd-page)); }
+.qt-pg .qh { fill: var(--rd-page); opacity: .45; }
+.qt-pg .qo { fill: none; stroke: color-mix(in srgb, var(--pg-ink) 30%, transparent); stroke-width: 1; }
+.qt-p.on .qt-pg { transform: translateY(-2px); }
+.qt-sep { flex: none; align-self: stretch; width: 0; margin: 8px 2px; border-inline-start: 1px solid var(--rd-sep); }
+.qt-more { display: none; }
+/* Dot, widths and Done join the quick pens. */
+.rd-qt > .rd-ink { flex: none; width: auto; gap: 8px; }
+.rd-qt > .rd-ink .ink-done { margin-inline-start: 0; padding: 0 12px; }
+/* folding when it doesn't fit (ink-ui.js qMeasure, in turn): q-widths the widths go into the dot's card, q-words the
+   reading tools lose their words, q-read they step aside (the pen on), q-pens2 two pens of each (the pen on, after
+   q-extras), q-pens1 one pen of each (the one in use), q-extras moves lasso/text/shapes to the dock during ink or «⋯ كمان» before it, q-ur undo and redo
+   go (the pen off) */
+.rd-qt.q-pens2 .qt-p3:not(.cur) { display: none; }
+.rd-qt.q-widths .ink-wtrack { display: none; }
+.rd-qt.q-words .qt-rt { width: 44px; padding: 0; justify-content: center; }
+.rd-qt.q-words .qt-rt span { display: none; }
+.rd-qt.q-read .qt-read { display: none; }
+.rd-qt.q-pens1 .qt-p:not(.cur), .rd-qt.q-pens1 .qt-sep { display: none; }
+.rd-qt.q-extras .qt-x { display: none; }
+.rd-qt:not(.pen).q-extras .qt-more { display: inline-grid; }
+.ink-aux { display: contents; }
+.ink-aux > div { display: flex; grid-row: 1; align-items: center; gap: 6px; }
+.ink-additions { grid-column: 1; justify-self: start; }
+.ink-actions { grid-column: 7; justify-self: end; }
+.ink-aux .ink-share { margin: 0; }
+.rd:not(:has(.rd-qt.q-extras)) .ink-aux .ink-context { display: none; }
+.rd-qt.q-ur .qt-ur { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .qt-t:not(.on):not(.off):hover, .qt-p:not(.on):hover { background: var(--rd-btn-h); }
+  .qt-p:not(.on):hover .qt-pg { transform: translateY(-2px); }
+}
+:root.kbd .rd-qt :is(.qt-t, .qt-p):focus-visible { outline: 2px solid var(--lapis); outline-offset: 1px; }
+/* a card from the top bar hangs under its tile */
+.ink-card.down .ink-arrow { top: -8px; bottom: auto; border-width: 1px 0 0 1px; }
+/* the pen on with its strip up there: the dock keeps its resting layout (the eye, the page box, «أأ»; the eye's count not cut) */
+.rd.qt-in:not(.land)[data-mode="ink"] .rd-botrow { display: grid; }
+.rd.qt-in:not(.land)[data-mode="ink"] .rd-bot { padding-left: var(--gut-l); padding-right: var(--gut-r); }
+
+/* ==== Others' ink in the reader (ink-o.js): the circle's «خط إيدي» ==== */
+/* their strokes: one read-only layer under mine (z-index keeps it there even when my layers put themselves first
+   again), the same recipe as mine: the highlighter a tint group, the pens over it */
+.pg-ov > svg.ink-o { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; overflow: visible; pointer-events: none !important; }
+svg.ink-o { stroke-linecap: round; }
+svg.ink-o path, svg.ink-o g { fill: none; stroke-linejoin: round; }
+svg.ink-o g > path[stroke="none"] { stroke: none; }
+svg.ink-o text { stroke: none; font-family: var(--f-ui); font-weight: 500; }
+svg.ink-o .ink-o-hl { opacity: .42; mix-blend-mode: multiply; }
+.rd[data-theme="night"] svg.ink-o .ink-o-hl { opacity: .3; mix-blend-mode: screen; }
+/* who drew it: their small face at the ink's start-top corner, quiet until touched (like friends' highlights), a 44px
+   touch area */
+.pg-ov > .inko-f { position: absolute; left: var(--x1); z-index: 1; display: grid; place-items: center; width: 22px; height: 22px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; transform: translate(-50%, -50%); cursor: pointer; opacity: .5; filter: saturate(.35); transition: opacity .2s, filter .2s; -webkit-tap-highlight-color: transparent; }
+.rd-pages.ltr .pg-ov > .inko-f { left: var(--x0); }
+.pg-ov > .inko-f::after { content: ""; position: absolute; top: calc(50% - 22px); left: calc(50% - 22px); width: 44px; height: 44px; }
+.pg-ov > .inko-f .av { box-shadow: 0 0 0 1.5px var(--rd-page, #fff); }
+.rd[data-theme="night"] .pg-ov > .inko-f { opacity: .75; filter: saturate(.6); }
+.pg-ov > .inko-f:is(:active, :focus-visible, .lit), .rd:has(#rd-mk:not([hidden])) .pg-ov > .inko-f { opacity: 1; filter: none; }
+@media (hover: hover) and (pointer: fine) { .pg-ov > .inko-f:hover { opacity: 1; filter: none; } }
+.rd .rd-pages.mk .pg .pg-ov > .inko-f { transform: translate(-50%, -50%) scale(var(--mk)); }
+.rd:is([data-mode="ink"], [data-mode="hl"], [data-mode="pin"], [data-mode="head"]) .pg-ov > .inko-f { pointer-events: none; }
+/* a tap on the face: a small card «خط إيدي ⁨سارة⁩ • ص ١٢» over it, its arrow at the face */
+.inko-pop { --ip-bg: var(--rd-solid, var(--card)); --ip-sep: var(--rd-sep, var(--line)); position: fixed; z-index: 2000; display: flex; align-items: center; gap: 8px; max-width: min(300px, calc(100vw - 16px)); padding: 8px 14px 8px 10px; background: var(--ip-bg); color: var(--rd-ink, var(--ink)); border: 1px solid var(--ip-sep); border-radius: 18px; box-shadow: 0 2px 4px rgb(0 0 0 / .08), 0 14px 36px rgb(0 0 0 / .22); font: 700 var(--fs-sm, 14px)/1.4 var(--f-ui); animation: slideIn .2s both; }
+.inko-pop .ic { flex: none; width: 18px; height: 18px; color: var(--rd-ink3, var(--ink3)); }
+.inko-pop .av { flex: none; }
+.inko-pop::after { content: ""; position: absolute; left: var(--ax, 50%); width: 12px; height: 12px; background: var(--ip-bg); transform: rotate(45deg); border-radius: 2px; }
+.inko-pop[data-side="t"]::after { bottom: -7px; border-right: 1px solid var(--ip-sep); border-bottom: 1px solid var(--ip-sep); }
+.inko-pop[data-side="b"]::after { top: -7px; border-left: 1px solid var(--ip-sep); border-top: 1px solid var(--ip-sep); }
